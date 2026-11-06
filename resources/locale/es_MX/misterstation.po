@@ -1343,6 +1343,9 @@ msgstr "ACTIVAR RED INALAMBRICA"
 msgid "WI-FI NETWORKS"
 msgstr "REDES INALAMBRICAS"
 
+msgid "N/A"
+msgstr "NO DISPONIBLE"
+
 msgid "WI-FI COUNTRY"
 msgstr "PAÍS DE LA RED INALAMBRICA"
 
@@ -1594,6 +1597,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "MANTÉN PULSADO DURANTE {} S PARA OMITIR"
 msgstr[1] "MANTÉN PULSADO DURANTE {} S PARA OMITIR"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "MAYÚSCULAS, MINÚSCULAS Y CARACTERES ESPECIALES"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "MAYÚS"
+
+msgid "SPACE"
+msgstr "ESPACIO"
 
 #. Batocera: START
 msgid "start"

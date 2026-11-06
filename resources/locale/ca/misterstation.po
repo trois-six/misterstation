@@ -1338,6 +1338,9 @@ msgstr "ACTIVAR WI-FI"
 msgid "WI-FI NETWORKS"
 msgstr "XARXES WI-FI"
 
+msgid "N/A"
+msgstr "N/D"
+
 msgid "WI-FI COUNTRY"
 msgstr "PAÍS DE LA WI-FI"
 
@@ -1589,6 +1592,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "MANTINGUES PRESSIONAT {} SEGONS PER OMETRE"
 msgstr[1] "MANTENIU PREMUT DURANT {} SEGONS PER OMETRE"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "ALTERNA ENTRE MAJÚSCULES, MINÚSCULES I ESPECIALS"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "ESPAI"
 
 #. Batocera: START
 msgid "start"

@@ -1,0 +1,2162 @@
+# Korean translations of MiSTerStation's own messages, the
+# ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
+# them into resources/locale/ko/misterstation.po; Batocera's
+# translation wins when both exist.
+# "# machine translation, to review" marks a translation no one has
+# reviewed yet: a reviewer corrects the msgstr if needed and deletes that
+# line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+# machine translation, to review
+msgid "Editing the '{}' Collection. Add/remove games with Y."
+msgstr "'{}' 컬렉션 편집 중. Y로 게임을 추가/제거하세요."
+
+# machine translation, to review
+msgid "Finished editing the '{}' Collection."
+msgstr "'{}' 컬렉션 편집을 마쳤습니다."
+
+# machine translation, to review
+msgid "Press again to remove from '{}'"
+msgstr "'{}'에서 제거하려면 다시 누르세요"
+
+# machine translation, to review
+msgid "ZAPAROO"
+msgstr "ZAPAROO"
+
+# machine translation, to review
+msgid "add star"
+msgstr "별 추가"
+
+# machine translation, to review
+msgid "Result name"
+msgstr "결과 이름"
+
+# machine translation, to review
+msgid "Result desc"
+msgstr "결과 설명"
+
+# machine translation, to review
+msgid "FINISH"
+msgstr "완료"
+
+# machine translation, to review
+msgid "DOWNLOADING VIDEO"
+msgstr "비디오 다운로드 중"
+
+# machine translation, to review
+msgid "RANDOM GAME COLLECTION SETTINGS"
+msgstr "무작위 게임 컬렉션 설정"
+
+# machine translation, to review
+msgid "FINISH EDITING '{}' COLLECTION"
+msgstr "'{}' 컬렉션 편집 완료"
+
+# machine translation, to review
+msgid "SORT CUSTOM COLLECTIONS AND SYSTEMS"
+msgstr "커스텀 컬렉션 및 시스템 정렬"
+
+# machine translation, to review
+msgid "SHOW PARENTHESIS IN COLLECTIONS"
+msgstr "컬렉션에서 괄호 표시"
+
+# machine translation, to review
+msgid "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL."
+msgstr "(Y) 두 번 눌러 즐겨찾기/컬렉션에서 제거"
+
+# machine translation, to review
+msgid "ADD/REMOVE GAMES WHILE SCREENSAVER TO"
+msgstr "화면 보호기 중 게임 추가/제거 대상"
+
+# machine translation, to review
+msgid "<DEFAULT>"
+msgstr "<기본값>"
+
+# machine translation, to review
+msgid "Failed creating '{}' Collection. See log for details."
+msgstr "'{}' 컬렉션을 만들지 못했습니다. 자세한 내용은 로그를 확인하세요."
+
+# machine translation, to review
+msgid "COLLECTIONS PER GENRE"
+msgstr "장르별 컬렉션"
+
+# machine translation, to review
+msgid "COLLECTIONS PER ARCADE SYSTEM"
+msgstr "아케이드 시스템별 컬렉션"
+
+# machine translation, to review
+msgid "DYNAMIC GAME COLLECTIONS"
+msgstr "다이나믹 게임 컬렉션"
+
+# machine translation, to review
+msgid "BLUETOOTH DEVICES"
+msgstr "블루투스 장치"
+
+# machine translation, to review
+msgid "MAIN_MISTER MAPPINGS"
+msgstr "MAIN_MISTER 매핑"
+
+# machine translation, to review
+msgid "DEFINED"
+msgstr "정의됨"
+
+# machine translation, to review
+msgid "GAMECONTROLLERDB"
+msgstr "GAMECONTROLLERDB"
+
+# machine translation, to review
+msgid "MAIN'S DEFAULT"
+msgstr "MAIN 기본값"
+
+# machine translation, to review
+msgid ""
+"RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+msgstr "{}의 MAIN_MISTER 매핑을 재설정할까요? 각 코어의 매핑을 포함해 파일 {}개가 삭제됩니다."
+
+# machine translation, to review
+msgid "COULD NOT DELETE THE MAPPING FILES: {}"
+msgstr "매핑 파일을 삭제할 수 없음: {}"
+
+# machine translation, to review
+msgid "RIGHT ANALOG STICK CHANGES VOLUME"
+msgstr "오른쪽 아날로그 스틱으로 볼륨 조절"
+
+# machine translation, to review
+msgid "Move the right stick up/down to raise or lower the audio volume."
+msgstr "오른쪽 스틱을 위/아래로 움직여 오디오 볼륨을 높이거나 낮춥니다."
+
+# machine translation, to review
+msgid "Unlocked on: {} - HARDCORE MODE"
+msgstr "잠금 해제됨: {} - 하드코어 모드"
+
+# machine translation, to review
+msgid "FILTER GAMELIST"
+msgstr "게임목록 필터"
+
+# machine translation, to review
+msgid "JUMP TO ..."
+msgstr "바로 이동 ..."
+
+# machine translation, to review
+msgid "ADD/REMOVE GAMES TO THIS GAME COLLECTION"
+msgstr "이 게임 컬렉션에 게임 추가/제거"
+
+# machine translation, to review
+msgid "GET NEW RANDOM GAMES"
+msgstr "새 무작위 게임 가져오기"
+
+# machine translation, to review
+msgid ""
+"The \"Random Video\" screensaver shows videos from your gamelist.\n"
+"\n"
+"If you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n"
+"\n"
+"More options in the \"UI Settings\" > \"Video Screensaver\" menu."
+msgstr ""
+"\"무작위 비디오\" 화면 보호기는 게임목록의 비디오를 보여줍니다.\n"
+"\n"
+"비디오가 없거나, 여러 번 연속으로 선택한 게임에 비디오가 없으면 검은 화면이 표시됩니다.\n"
+"\n"
+"더 많은 옵션은 \"사용자 인터페이스 설정\" > \"비디오 화면 보호기\" 메뉴에 있습니다."
+
+# machine translation, to review
+msgid "SYSTEM SLEEP AFTER"
+msgstr "시스템 절전 시작"
+
+# machine translation, to review
+msgid ""
+"One time note: Enabling the system sleep time will trigger user-defined scripts."
+msgstr "일회성 안내: 시스템 절전 시간을 활성화하면 사용자 정의 스크립트가 실행됩니다."
+
+# machine translation, to review
+msgid ""
+"\n"
+"Please see Retropie/Emulationstation Wiki on events for details."
+msgstr ""
+"\n"
+"자세한 내용은 Retropie/Emulationstation 위키의 이벤트 항목을 참조하세요."
+
+# machine translation, to review
+msgid ""
+"The system sleep delay is enabled, but is less than or equal to the screen saver start delay."
+msgstr "시스템 절전 지연이 활성화되어 있지만 화면 보호기 시작 지연보다 작거나 같습니다."
+
+# machine translation, to review
+msgid ""
+"\n"
+"\n"
+"Adjusted system sleep time to {} minutes."
+msgstr ""
+"\n"
+"\n"
+"시스템 절전 시간을 {}분으로 조정했습니다."
+
+# machine translation, to review
+msgid "OTHER SETTINGS"
+msgstr "기타 설정"
+
+# machine translation, to review
+msgid "SCRAPE RATINGS"
+msgstr "평점 스크랩"
+
+# machine translation, to review
+msgid "AUDIO CARD"
+msgstr "오디오 카드"
+
+# machine translation, to review
+msgid "AUDIO DEVICE"
+msgstr "오디오 장치"
+
+# machine translation, to review
+msgid "ENABLE VIDEO AUDIO"
+msgstr "비디오 오디오 활성화"
+
+# machine translation, to review
+msgid "OMX PLAYER AUDIO DEVICE"
+msgstr "OMX 플레이어 오디오 장치"
+
+# machine translation, to review
+msgid "UI MODE"
+msgstr "UI 모드"
+
+# machine translation, to review
+msgid ""
+"You are changing the UI to a restricted mode:\n"
+"{}\n"
+msgstr ""
+"UI를 제한 모드로 변경합니다:\n"
+"{}\n"
+
+# machine translation, to review
+msgid "This will hide most menu-options to prevent changes to the system.\n"
+msgstr "시스템 변경을 막기 위해 대부분의 메뉴 옵션이 숨겨집니다.\n"
+
+# machine translation, to review
+msgid "To unlock and return to the full UI, enter this code: \n"
+msgstr "잠금을 해제하고 전체 UI로 돌아가려면 다음 코드를 입력하세요: \n"
+
+# machine translation, to review
+msgid "TRANSITION STYLE"
+msgstr "전환 방식"
+
+# machine translation, to review
+msgid "Files sorted"
+msgstr "파일 정렬됨"
+
+# machine translation, to review
+msgid "USE FULL SCREEN PAGING FOR LB/RB"
+msgstr "LB/RB로 전체 화면 페이지 넘김"
+
+# machine translation, to review
+msgid "DISABLE START MENU IN KID MODE"
+msgstr "아동 모드에서 시작 메뉴 비활성화"
+
+# machine translation, to review
+msgid "SAVE METADATA"
+msgstr "메타데이터 저장"
+
+# machine translation, to review
+msgid "ASYNC FILE IO"
+msgstr "비동기 파일 입출력"
+
+# machine translation, to review
+msgid "INDEX FILES DURING SCREENSAVER"
+msgstr "화면 보호기 중 파일 색인"
+
+# machine translation, to review
+msgid "RESTART EMULATIONSTATION"
+msgstr "EMULATIONSTATION 다시 시작"
+
+# machine translation, to review
+msgid "ANTI-ALIASING (MSAA)"
+msgstr "안티에일리어싱 (MSAA)"
+
+# machine translation, to review
+msgid "DIRECTORY DEPTH TO INDEX"
+msgstr "색인할 디렉터리 깊이"
+
+# machine translation, to review
+msgid "UNLIMITED"
+msgstr "무제한"
+
+# machine translation, to review
+msgid ""
+"Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
+msgstr "각 ROM 폴더 안에서 검색할 최대 깊이로, 파일이 많은 하위 폴더를 무시합니다."
+
+# machine translation, to review
+msgid "RANDOM COLLECTION"
+msgstr "무작위 컬렉션"
+
+# machine translation, to review
+msgid "INCLUDE SYSTEMS"
+msgstr "시스템 포함"
+
+# machine translation, to review
+msgid "INCLUDE AUTO COLLECTIONS"
+msgstr "자동 컬렉션 포함"
+
+# machine translation, to review
+msgid "INCLUDE CUSTOM COLLECTIONS"
+msgstr "커스텀 컬렉션 포함"
+
+# machine translation, to review
+msgid "EXCLUDE GAMES FROM"
+msgstr "게임 제외 대상"
+
+# machine translation, to review
+msgid "<NONE>"
+msgstr "<없음>"
+
+# machine translation, to review
+msgid "MAX GAMES"
+msgstr "최대 게임 수"
+
+# machine translation, to review
+msgid "INCLUDE GAMES FROM"
+msgstr "게임 포함 대상"
+
+# machine translation, to review
+msgid "WEB API KEY"
+msgstr "웹 API 키"
+
+# machine translation, to review
+msgid "GAME {} OF {} - {}"
+msgstr "게임 {}/{} - {}"
+
+# machine translation, to review
+msgid "NO GAMES WERE SCRAPED."
+msgstr "스크랩된 게임이 없습니다."
+
+# machine translation, to review
+msgid "SCRAPING IN PROGRESS"
+msgstr "스크랩 진행 중"
+
+# machine translation, to review
+msgid "STOP"
+msgstr "중지"
+
+# machine translation, to review
+msgid "{} GAME SUCCESSFULLY SCRAPED!"
+msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
+msgstr[0] "게임 {}개를 성공적으로 스크랩했습니다!"
+
+# machine translation, to review
+msgid "{} GAME SKIPPED."
+msgid_plural "{} GAMES SKIPPED."
+msgstr[0] "게임 {}개를 건너뛰었습니다."
+
+# machine translation, to review
+msgid "EUROPE"
+msgstr "유럽"
+
+# machine translation, to review
+msgid "USA"
+msgstr "미국"
+
+# machine translation, to review
+msgid "JAPAN"
+msgstr "일본"
+
+# machine translation, to review
+msgid "WORLD"
+msgstr "전 세계"
+
+# machine translation, to review
+msgid "HFSDB"
+msgstr "HFSDB"
+
+# machine translation, to review
+msgid "SWAP MEDIA AFTER (SECS)"
+msgstr "다음 시간 후 미디어 변경 (초)"
+
+# machine translation, to review
+msgid "STRETCH MEDIA"
+msgstr "미디어 늘리기"
+
+# machine translation, to review
+msgid "BACKGROUND AUDIO"
+msgstr "배경 오디오"
+
+# machine translation, to review
+msgid "CUSTOM MEDIA DIR RECURSIVE"
+msgstr "커스텀 이미지 디렉터리 하위 포함"
+
+# machine translation, to review
+msgid "VIDEO RESOLUTION"
+msgstr "비디오 해상도"
+
+# machine translation, to review
+msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
+msgstr "VLC: 화면 보호기 비디오 해상도"
+
+# machine translation, to review
+msgid "GAME INFO ALIGNMENT"
+msgstr "게임 정보 정렬"
+
+# machine translation, to review
+msgid "OMX: GAME INFO ALIGNMENT"
+msgstr "OMX: 게임 정보 정렬"
+
+# machine translation, to review
+msgid "OMX: GAME INFO FONT SIZE"
+msgstr "OMX: 게임 정보 글꼴 크기"
+
+# machine translation, to review
+msgid "OMX: PATH TO FONT FILE"
+msgstr "OMX: 글꼴 파일 경로"
+
+# machine translation, to review
+msgid "OMX: PATH TO ITALIC FONT FILE"
+msgstr "OMX: 기울임꼴 글꼴 파일 경로"
+
+# machine translation, to review
+msgid "GOT IT!"
+msgstr "알겠습니다!"
+
+# machine translation, to review
+msgid "CONTROLLERS"
+msgstr "컨트롤러"
+
+# machine translation, to review
+msgid "VIDEO & AUDIO"
+msgstr "비디오 & 오디오"
+
+# machine translation, to review
+msgid "DATE & TIME"
+msgstr "날짜 & 시간"
+
+# machine translation, to review
+msgid "UPDATES"
+msgstr "업데이트"
+
+# machine translation, to review
+msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
+msgstr "잘못된 PIN 코드: 1~16자"
+
+# machine translation, to review
+msgid "INVALID PASSKEY: 6 DIGITS"
+msgstr "잘못된 패스키: 숫자 6자리"
+
+# machine translation, to review
+msgid "STATUS"
+msgstr "상태"
+
+# machine translation, to review
+msgid "UNAVAILABLE"
+msgstr "사용할 수 없음"
+
+# machine translation, to review
+msgid "SERVICE NOT RUNNING"
+msgstr "서비스가 실행 중이 아님"
+
+# machine translation, to review
+msgid "BLUETOOTH ADAPTER"
+msgstr "블루투스 어댑터"
+
+# machine translation, to review
+msgid "RESET THE USB BLUETOOTH ADAPTER"
+msgstr "USB 블루투스 어댑터 재설정"
+
+# machine translation, to review
+msgid "PUT YOUR PAD IN PAIRING MODE"
+msgstr "패드를 페어링 모드로 전환하세요"
+
+# machine translation, to review
+msgid "SEARCH FOR DEVICES"
+msgstr "장치 검색"
+
+# machine translation, to review
+msgid "PAIRED DEVICES"
+msgstr "페어링된 장치"
+
+# machine translation, to review
+msgid "NO PAIRED DEVICES"
+msgstr "페어링된 장치 없음"
+
+# machine translation, to review
+msgid "DEVICES IN RANGE"
+msgstr "범위 내 장치"
+
+# machine translation, to review
+msgid "FORGET ALL DEVICES"
+msgstr "모든 장치 제거"
+
+# machine translation, to review
+msgid "FORGET EVERY PAIRED BLUETOOTH DEVICE?"
+msgstr "페어링된 블루투스 장치를 모두 제거할까요?"
+
+# machine translation, to review
+msgid "RESET THE BLUETOOTH ADAPTER"
+msgstr "블루투스 어댑터 재설정"
+
+# machine translation, to review
+msgid "NO USB BLUETOOTH ADAPTER FOUND"
+msgstr "USB 블루투스 어댑터를 찾을 수 없음"
+
+# machine translation, to review
+msgid "USB BLUETOOTH ADAPTER RESET"
+msgstr "USB 블루투스 어댑터 재설정됨"
+
+# machine translation, to review
+msgid "ADDRESS"
+msgstr "주소"
+
+# machine translation, to review
+msgid "TRUSTED"
+msgstr "신뢰됨"
+
+# machine translation, to review
+msgid "FORGET THIS DEVICE"
+msgstr "이 장치 제거"
+
+# machine translation, to review
+msgid "NO CONTROLLERS DETECTED"
+msgstr "감지된 컨트롤러 없음"
+
+# machine translation, to review
+msgid "BLUETOOTH SETTINGS"
+msgstr "블루투스 설정"
+
+# machine translation, to review
+msgid "ES CONFIGURATION"
+msgstr "ES 구성"
+
+# machine translation, to review
+msgid "MISTER MAPPING"
+msgstr "MISTER 매핑"
+
+# machine translation, to review
+msgid "PER-CORE MAPPINGS"
+msgstr "코어별 매핑"
+
+# machine translation, to review
+msgid "DEFINE BUTTONS"
+msgstr "버튼 정의"
+
+# machine translation, to review
+msgid "RESET MISTER MAPPINGS"
+msgstr "MISTER 매핑 재설정"
+
+# machine translation, to review
+msgid "MISTER MAPPINGS RESET"
+msgstr "MISTER 매핑 재설정됨"
+
+# machine translation, to review
+msgid "Afghanistan"
+msgstr "아프가니스탄"
+
+# machine translation, to review
+msgid "Albania"
+msgstr "알바니아"
+
+# machine translation, to review
+msgid "Algeria"
+msgstr "알제리"
+
+# machine translation, to review
+msgid "Andorra"
+msgstr "안도라"
+
+# machine translation, to review
+msgid "Angola"
+msgstr "앙골라"
+
+# machine translation, to review
+msgid "Anguilla"
+msgstr "앵귈라"
+
+# machine translation, to review
+msgid "Antarctica"
+msgstr "남극"
+
+# machine translation, to review
+msgid "Antigua & Barbuda"
+msgstr "앤티가 바부다"
+
+# machine translation, to review
+msgid "Argentina"
+msgstr "아르헨티나"
+
+# machine translation, to review
+msgid "Armenia"
+msgstr "아르메니아"
+
+# machine translation, to review
+msgid "Aruba"
+msgstr "아루바"
+
+# machine translation, to review
+msgid "Australia"
+msgstr "호주"
+
+# machine translation, to review
+msgid "Austria"
+msgstr "오스트리아"
+
+# machine translation, to review
+msgid "Azerbaijan"
+msgstr "아제르바이잔"
+
+# machine translation, to review
+msgid "Bahamas"
+msgstr "바하마"
+
+# machine translation, to review
+msgid "Bahrain"
+msgstr "바레인"
+
+# machine translation, to review
+msgid "Bangladesh"
+msgstr "방글라데시"
+
+# machine translation, to review
+msgid "Barbados"
+msgstr "바베이도스"
+
+# machine translation, to review
+msgid "Belarus"
+msgstr "벨라루스"
+
+# machine translation, to review
+msgid "Belgium"
+msgstr "벨기에"
+
+# machine translation, to review
+msgid "Belize"
+msgstr "벨리즈"
+
+# machine translation, to review
+msgid "Benin"
+msgstr "베냉"
+
+# machine translation, to review
+msgid "Bermuda"
+msgstr "버뮤다"
+
+# machine translation, to review
+msgid "Bhutan"
+msgstr "부탄"
+
+# machine translation, to review
+msgid "Bolivia"
+msgstr "볼리비아"
+
+# machine translation, to review
+msgid "Bosnia & Herzegovina"
+msgstr "보스니아 헤르체고비나"
+
+# machine translation, to review
+msgid "Botswana"
+msgstr "보츠와나"
+
+# machine translation, to review
+msgid "Bouvet Island"
+msgstr "부베섬"
+
+# machine translation, to review
+msgid "Brazil"
+msgstr "브라질"
+
+# machine translation, to review
+msgid "Britain (UK)"
+msgstr "영국 (UK)"
+
+# machine translation, to review
+msgid "British Indian Ocean Territory"
+msgstr "영국령 인도양 지역"
+
+# machine translation, to review
+msgid "Brunei"
+msgstr "브루나이"
+
+# machine translation, to review
+msgid "Bulgaria"
+msgstr "불가리아"
+
+# machine translation, to review
+msgid "Burkina Faso"
+msgstr "부르키나파소"
+
+# machine translation, to review
+msgid "Burundi"
+msgstr "부룬디"
+
+# machine translation, to review
+msgid "Cambodia"
+msgstr "캄보디아"
+
+# machine translation, to review
+msgid "Cameroon"
+msgstr "카메룬"
+
+# machine translation, to review
+msgid "Canada"
+msgstr "캐나다"
+
+# machine translation, to review
+msgid "Cape Verde"
+msgstr "카보베르데"
+
+# machine translation, to review
+msgid "Caribbean NL"
+msgstr "네덜란드령 카리브"
+
+# machine translation, to review
+msgid "Cayman Islands"
+msgstr "케이맨 제도"
+
+# machine translation, to review
+msgid "Central African Rep."
+msgstr "중앙아프리카 공화국"
+
+# machine translation, to review
+msgid "Chad"
+msgstr "차드"
+
+# machine translation, to review
+msgid "Chile"
+msgstr "칠레"
+
+# machine translation, to review
+msgid "China"
+msgstr "중국"
+
+# machine translation, to review
+msgid "Christmas Island"
+msgstr "크리스마스섬"
+
+# machine translation, to review
+msgid "Cocos (Keeling) Islands"
+msgstr "코코스 (킬링) 제도"
+
+# machine translation, to review
+msgid "Colombia"
+msgstr "콜롬비아"
+
+# machine translation, to review
+msgid "Comoros"
+msgstr "코모로"
+
+# machine translation, to review
+msgid "Congo (Dem. Rep.)"
+msgstr "콩고 (민주 공화국)"
+
+# machine translation, to review
+msgid "Congo (Rep.)"
+msgstr "콩고 (공화국)"
+
+# machine translation, to review
+msgid "Cook Islands"
+msgstr "쿡 제도"
+
+# machine translation, to review
+msgid "Costa Rica"
+msgstr "코스타리카"
+
+# machine translation, to review
+msgid "Croatia"
+msgstr "크로아티아"
+
+# machine translation, to review
+msgid "Cuba"
+msgstr "쿠바"
+
+# machine translation, to review
+msgid "Curaçao"
+msgstr "퀴라소"
+
+# machine translation, to review
+msgid "Cyprus"
+msgstr "키프로스"
+
+# machine translation, to review
+msgid "Czech Republic"
+msgstr "체코"
+
+# machine translation, to review
+msgid "Côte d’Ivoire"
+msgstr "코트디부아르"
+
+# machine translation, to review
+msgid "Denmark"
+msgstr "덴마크"
+
+# machine translation, to review
+msgid "Djibouti"
+msgstr "지부티"
+
+# machine translation, to review
+msgid "Dominica"
+msgstr "도미니카 연방"
+
+# machine translation, to review
+msgid "Dominican Republic"
+msgstr "도미니카 공화국"
+
+# machine translation, to review
+msgid "East Timor"
+msgstr "동티모르"
+
+# machine translation, to review
+msgid "Ecuador"
+msgstr "에콰도르"
+
+# machine translation, to review
+msgid "Egypt"
+msgstr "이집트"
+
+# machine translation, to review
+msgid "El Salvador"
+msgstr "엘살바도르"
+
+# machine translation, to review
+msgid "Equatorial Guinea"
+msgstr "적도 기니"
+
+# machine translation, to review
+msgid "Eritrea"
+msgstr "에리트레아"
+
+# machine translation, to review
+msgid "Estonia"
+msgstr "에스토니아"
+
+# machine translation, to review
+msgid "Eswatini (Swaziland)"
+msgstr "에스와티니 (스와질란드)"
+
+# machine translation, to review
+msgid "Ethiopia"
+msgstr "에티오피아"
+
+# machine translation, to review
+msgid "Falkland Islands"
+msgstr "포클랜드 제도"
+
+# machine translation, to review
+msgid "Faroe Islands"
+msgstr "페로 제도"
+
+# machine translation, to review
+msgid "Fiji"
+msgstr "피지"
+
+# machine translation, to review
+msgid "Finland"
+msgstr "핀란드"
+
+# machine translation, to review
+msgid "France"
+msgstr "프랑스"
+
+# machine translation, to review
+msgid "French Guiana"
+msgstr "프랑스령 기아나"
+
+# machine translation, to review
+msgid "French Polynesia"
+msgstr "프랑스령 폴리네시아"
+
+# machine translation, to review
+msgid "French S. Terr."
+msgstr "프랑스령 남방 지역"
+
+# machine translation, to review
+msgid "Gabon"
+msgstr "가봉"
+
+# machine translation, to review
+msgid "Gambia"
+msgstr "감비아"
+
+# machine translation, to review
+msgid "Georgia"
+msgstr "조지아"
+
+# machine translation, to review
+msgid "Germany"
+msgstr "독일"
+
+# machine translation, to review
+msgid "Ghana"
+msgstr "가나"
+
+# machine translation, to review
+msgid "Gibraltar"
+msgstr "지브롤터"
+
+# machine translation, to review
+msgid "Greece"
+msgstr "그리스"
+
+# machine translation, to review
+msgid "Greenland"
+msgstr "그린란드"
+
+# machine translation, to review
+msgid "Grenada"
+msgstr "그레나다"
+
+# machine translation, to review
+msgid "Guadeloupe"
+msgstr "과들루프"
+
+# machine translation, to review
+msgid "Guam"
+msgstr "괌"
+
+# machine translation, to review
+msgid "Guatemala"
+msgstr "과테말라"
+
+# machine translation, to review
+msgid "Guernsey"
+msgstr "건지"
+
+# machine translation, to review
+msgid "Guinea"
+msgstr "기니"
+
+# machine translation, to review
+msgid "Guinea-Bissau"
+msgstr "기니비사우"
+
+# machine translation, to review
+msgid "Guyana"
+msgstr "가이아나"
+
+# machine translation, to review
+msgid "Haiti"
+msgstr "아이티"
+
+# machine translation, to review
+msgid "Heard Island & McDonald Islands"
+msgstr "허드 맥도널드 제도"
+
+# machine translation, to review
+msgid "Honduras"
+msgstr "온두라스"
+
+# machine translation, to review
+msgid "Hong Kong"
+msgstr "홍콩"
+
+# machine translation, to review
+msgid "Hungary"
+msgstr "헝가리"
+
+# machine translation, to review
+msgid "Iceland"
+msgstr "아이슬란드"
+
+# machine translation, to review
+msgid "India"
+msgstr "인도"
+
+# machine translation, to review
+msgid "Indonesia"
+msgstr "인도네시아"
+
+# machine translation, to review
+msgid "Iran"
+msgstr "이란"
+
+# machine translation, to review
+msgid "Iraq"
+msgstr "이라크"
+
+# machine translation, to review
+msgid "Ireland"
+msgstr "아일랜드"
+
+# machine translation, to review
+msgid "Isle of Man"
+msgstr "맨섬"
+
+# machine translation, to review
+msgid "Israel"
+msgstr "이스라엘"
+
+# machine translation, to review
+msgid "Italy"
+msgstr "이탈리아"
+
+# machine translation, to review
+msgid "Jamaica"
+msgstr "자메이카"
+
+# machine translation, to review
+msgid "Japan"
+msgstr "일본"
+
+# machine translation, to review
+msgid "Jersey"
+msgstr "저지"
+
+# machine translation, to review
+msgid "Jordan"
+msgstr "요르단"
+
+# machine translation, to review
+msgid "Kazakhstan"
+msgstr "카자흐스탄"
+
+# machine translation, to review
+msgid "Kenya"
+msgstr "케냐"
+
+# machine translation, to review
+msgid "Kiribati"
+msgstr "키리바시"
+
+# machine translation, to review
+msgid "Korea (North)"
+msgstr "북한"
+
+# machine translation, to review
+msgid "Korea (South)"
+msgstr "대한민국"
+
+# machine translation, to review
+msgid "Kuwait"
+msgstr "쿠웨이트"
+
+# machine translation, to review
+msgid "Kyrgyzstan"
+msgstr "키르기스스탄"
+
+# machine translation, to review
+msgid "Laos"
+msgstr "라오스"
+
+# machine translation, to review
+msgid "Latvia"
+msgstr "라트비아"
+
+# machine translation, to review
+msgid "Lebanon"
+msgstr "레바논"
+
+# machine translation, to review
+msgid "Lesotho"
+msgstr "레소토"
+
+# machine translation, to review
+msgid "Liberia"
+msgstr "라이베리아"
+
+# machine translation, to review
+msgid "Libya"
+msgstr "리비아"
+
+# machine translation, to review
+msgid "Liechtenstein"
+msgstr "리히텐슈타인"
+
+# machine translation, to review
+msgid "Lithuania"
+msgstr "리투아니아"
+
+# machine translation, to review
+msgid "Luxembourg"
+msgstr "룩셈부르크"
+
+# machine translation, to review
+msgid "Macau"
+msgstr "마카오"
+
+# machine translation, to review
+msgid "Madagascar"
+msgstr "마다가스카르"
+
+# machine translation, to review
+msgid "Malawi"
+msgstr "말라위"
+
+# machine translation, to review
+msgid "Malaysia"
+msgstr "말레이시아"
+
+# machine translation, to review
+msgid "Maldives"
+msgstr "몰디브"
+
+# machine translation, to review
+msgid "Mali"
+msgstr "말리"
+
+# machine translation, to review
+msgid "Malta"
+msgstr "몰타"
+
+# machine translation, to review
+msgid "Marshall Islands"
+msgstr "마셜 제도"
+
+# machine translation, to review
+msgid "Martinique"
+msgstr "마르티니크"
+
+# machine translation, to review
+msgid "Mauritania"
+msgstr "모리타니"
+
+# machine translation, to review
+msgid "Mauritius"
+msgstr "모리셔스"
+
+# machine translation, to review
+msgid "Mayotte"
+msgstr "마요트"
+
+# machine translation, to review
+msgid "Mexico"
+msgstr "멕시코"
+
+# machine translation, to review
+msgid "Micronesia"
+msgstr "미크로네시아"
+
+# machine translation, to review
+msgid "Moldova"
+msgstr "몰도바"
+
+# machine translation, to review
+msgid "Monaco"
+msgstr "모나코"
+
+# machine translation, to review
+msgid "Mongolia"
+msgstr "몽골"
+
+# machine translation, to review
+msgid "Montenegro"
+msgstr "몬테네그로"
+
+# machine translation, to review
+msgid "Montserrat"
+msgstr "몬트세랫"
+
+# machine translation, to review
+msgid "Morocco"
+msgstr "모로코"
+
+# machine translation, to review
+msgid "Mozambique"
+msgstr "모잠비크"
+
+# machine translation, to review
+msgid "Myanmar (Burma)"
+msgstr "미얀마 (버마)"
+
+# machine translation, to review
+msgid "Namibia"
+msgstr "나미비아"
+
+# machine translation, to review
+msgid "Nauru"
+msgstr "나우루"
+
+# machine translation, to review
+msgid "Nepal"
+msgstr "네팔"
+
+# machine translation, to review
+msgid "Netherlands"
+msgstr "네덜란드"
+
+# machine translation, to review
+msgid "New Caledonia"
+msgstr "뉴칼레도니아"
+
+# machine translation, to review
+msgid "New Zealand"
+msgstr "뉴질랜드"
+
+# machine translation, to review
+msgid "Nicaragua"
+msgstr "니카라과"
+
+# machine translation, to review
+msgid "Niger"
+msgstr "니제르"
+
+# machine translation, to review
+msgid "Nigeria"
+msgstr "나이지리아"
+
+# machine translation, to review
+msgid "Niue"
+msgstr "니우에"
+
+# machine translation, to review
+msgid "Norfolk Island"
+msgstr "노퍽섬"
+
+# machine translation, to review
+msgid "North Macedonia"
+msgstr "북마케도니아"
+
+# machine translation, to review
+msgid "Northern Mariana Islands"
+msgstr "북마리아나 제도"
+
+# machine translation, to review
+msgid "Norway"
+msgstr "노르웨이"
+
+# machine translation, to review
+msgid "Oman"
+msgstr "오만"
+
+# machine translation, to review
+msgid "Pakistan"
+msgstr "파키스탄"
+
+# machine translation, to review
+msgid "Palau"
+msgstr "팔라우"
+
+# machine translation, to review
+msgid "Palestine"
+msgstr "팔레스타인"
+
+# machine translation, to review
+msgid "Panama"
+msgstr "파나마"
+
+# machine translation, to review
+msgid "Papua New Guinea"
+msgstr "파푸아뉴기니"
+
+# machine translation, to review
+msgid "Paraguay"
+msgstr "파라과이"
+
+# machine translation, to review
+msgid "Peru"
+msgstr "페루"
+
+# machine translation, to review
+msgid "Philippines"
+msgstr "필리핀"
+
+# machine translation, to review
+msgid "Pitcairn"
+msgstr "핏케언 제도"
+
+# machine translation, to review
+msgid "Poland"
+msgstr "폴란드"
+
+# machine translation, to review
+msgid "Portugal"
+msgstr "포르투갈"
+
+# machine translation, to review
+msgid "Puerto Rico"
+msgstr "푸에르토리코"
+
+# machine translation, to review
+msgid "Qatar"
+msgstr "카타르"
+
+# machine translation, to review
+msgid "Romania"
+msgstr "루마니아"
+
+# machine translation, to review
+msgid "Russia"
+msgstr "러시아"
+
+# machine translation, to review
+msgid "Rwanda"
+msgstr "르완다"
+
+# machine translation, to review
+msgid "Réunion"
+msgstr "레위니옹"
+
+# machine translation, to review
+msgid "Samoa (American)"
+msgstr "사모아 (미국령)"
+
+# machine translation, to review
+msgid "Samoa (western)"
+msgstr "사모아 (서부)"
+
+# machine translation, to review
+msgid "San Marino"
+msgstr "산마리노"
+
+# machine translation, to review
+msgid "Sao Tome & Principe"
+msgstr "상투메 프린시페"
+
+# machine translation, to review
+msgid "Saudi Arabia"
+msgstr "사우디아라비아"
+
+# machine translation, to review
+msgid "Senegal"
+msgstr "세네갈"
+
+# machine translation, to review
+msgid "Serbia"
+msgstr "세르비아"
+
+# machine translation, to review
+msgid "Seychelles"
+msgstr "세이셸"
+
+# machine translation, to review
+msgid "Sierra Leone"
+msgstr "시에라리온"
+
+# machine translation, to review
+msgid "Singapore"
+msgstr "싱가포르"
+
+# machine translation, to review
+msgid "Slovakia"
+msgstr "슬로바키아"
+
+# machine translation, to review
+msgid "Slovenia"
+msgstr "슬로베니아"
+
+# machine translation, to review
+msgid "Solomon Islands"
+msgstr "솔로몬 제도"
+
+# machine translation, to review
+msgid "Somalia"
+msgstr "소말리아"
+
+# machine translation, to review
+msgid "South Africa"
+msgstr "남아프리카 공화국"
+
+# machine translation, to review
+msgid "South Georgia & the South Sandwich Islands"
+msgstr "사우스조지아 사우스샌드위치 제도"
+
+# machine translation, to review
+msgid "South Sudan"
+msgstr "남수단"
+
+# machine translation, to review
+msgid "Spain"
+msgstr "스페인"
+
+# machine translation, to review
+msgid "Sri Lanka"
+msgstr "스리랑카"
+
+# machine translation, to review
+msgid "St Barthelemy"
+msgstr "생바르텔레미"
+
+# machine translation, to review
+msgid "St Helena"
+msgstr "세인트헬레나"
+
+# machine translation, to review
+msgid "St Kitts & Nevis"
+msgstr "세인트키츠 네비스"
+
+# machine translation, to review
+msgid "St Lucia"
+msgstr "세인트루시아"
+
+# machine translation, to review
+msgid "St Maarten (Dutch)"
+msgstr "신트마르턴 (네덜란드령)"
+
+# machine translation, to review
+msgid "St Martin (French)"
+msgstr "생마르탱 (프랑스령)"
+
+# machine translation, to review
+msgid "St Pierre & Miquelon"
+msgstr "생피에르 미클롱"
+
+# machine translation, to review
+msgid "St Vincent"
+msgstr "세인트빈센트"
+
+# machine translation, to review
+msgid "Sudan"
+msgstr "수단"
+
+# machine translation, to review
+msgid "Suriname"
+msgstr "수리남"
+
+# machine translation, to review
+msgid "Svalbard & Jan Mayen"
+msgstr "스발바르 얀마옌"
+
+# machine translation, to review
+msgid "Sweden"
+msgstr "스웨덴"
+
+# machine translation, to review
+msgid "Switzerland"
+msgstr "스위스"
+
+# machine translation, to review
+msgid "Syria"
+msgstr "시리아"
+
+# machine translation, to review
+msgid "Taiwan"
+msgstr "대만"
+
+# machine translation, to review
+msgid "Tajikistan"
+msgstr "타지키스탄"
+
+# machine translation, to review
+msgid "Tanzania"
+msgstr "탄자니아"
+
+# machine translation, to review
+msgid "Thailand"
+msgstr "태국"
+
+# machine translation, to review
+msgid "Togo"
+msgstr "토고"
+
+# machine translation, to review
+msgid "Tokelau"
+msgstr "토켈라우"
+
+# machine translation, to review
+msgid "Tonga"
+msgstr "통가"
+
+# machine translation, to review
+msgid "Trinidad & Tobago"
+msgstr "트리니다드 토바고"
+
+# machine translation, to review
+msgid "Tunisia"
+msgstr "튀니지"
+
+# machine translation, to review
+msgid "Turkey"
+msgstr "튀르키예"
+
+# machine translation, to review
+msgid "Turkmenistan"
+msgstr "투르크메니스탄"
+
+# machine translation, to review
+msgid "Turks & Caicos Is"
+msgstr "터크스 케이커스 제도"
+
+# machine translation, to review
+msgid "Tuvalu"
+msgstr "투발루"
+
+# machine translation, to review
+msgid "Uganda"
+msgstr "우간다"
+
+# machine translation, to review
+msgid "Ukraine"
+msgstr "우크라이나"
+
+# machine translation, to review
+msgid "United Arab Emirates"
+msgstr "아랍에미리트"
+
+# machine translation, to review
+msgid "United States"
+msgstr "미국"
+
+# machine translation, to review
+msgid "Uruguay"
+msgstr "우루과이"
+
+# machine translation, to review
+msgid "US minor outlying islands"
+msgstr "미국령 군소 제도"
+
+# machine translation, to review
+msgid "Uzbekistan"
+msgstr "우즈베키스탄"
+
+# machine translation, to review
+msgid "Vanuatu"
+msgstr "바누아투"
+
+# machine translation, to review
+msgid "Vatican City"
+msgstr "바티칸 시국"
+
+# machine translation, to review
+msgid "Venezuela"
+msgstr "베네수엘라"
+
+# machine translation, to review
+msgid "Vietnam"
+msgstr "베트남"
+
+# machine translation, to review
+msgid "Virgin Islands (UK)"
+msgstr "버진아일랜드 (영국령)"
+
+# machine translation, to review
+msgid "Virgin Islands (US)"
+msgstr "버진아일랜드 (미국령)"
+
+# machine translation, to review
+msgid "Wallis & Futuna"
+msgstr "왈리스 푸투나"
+
+# machine translation, to review
+msgid "Western Sahara"
+msgstr "서사하라"
+
+# machine translation, to review
+msgid "Yemen"
+msgstr "예멘"
+
+# machine translation, to review
+msgid "Zambia"
+msgstr "잠비아"
+
+# machine translation, to review
+msgid "Zimbabwe"
+msgstr "짐바브웨"
+
+# machine translation, to review
+msgid "Åland Islands"
+msgstr "올란드 제도"
+
+# machine translation, to review
+msgid "CLOCK"
+msgstr "시계"
+
+# machine translation, to review
+msgid "DATE AND TIME"
+msgstr "날짜 및 시간"
+
+# machine translation, to review
+msgid "SYNC CLOCK NOW"
+msgstr "지금 시계 동기화"
+
+# machine translation, to review
+msgid "SYNCHRONIZING THE CLOCK..."
+msgstr "시계 동기화 중..."
+
+# machine translation, to review
+msgid "REAL-TIME CLOCK"
+msgstr "실시간 시계"
+
+# machine translation, to review
+msgid "SAVE TIME TO THE RTC"
+msgstr "RTC에 시간 저장"
+
+# machine translation, to review
+msgid "SAVING THE TIME..."
+msgstr "시간 저장 중..."
+
+# machine translation, to review
+msgid "TIME SAVED TO THE RTC"
+msgstr "RTC에 시간 저장됨"
+
+# machine translation, to review
+msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
+msgstr "먼저 시계를 동기화해야 함"
+
+# machine translation, to review
+msgid "ETHERNET"
+msgstr "이더넷"
+
+# machine translation, to review
+msgid "MAC ADDRESS"
+msgstr "MAC 주소"
+
+# machine translation, to review
+msgid "SETTING THE TIME ZONE..."
+msgstr "시간대 설정 중..."
+
+# machine translation, to review
+msgid "CURRENT ADDRESS"
+msgstr "현재 주소"
+
+# machine translation, to review
+msgid "NO ETHERNET"
+msgstr "이더넷 없음"
+
+# machine translation, to review
+msgid "AT THE NEXT RESTART"
+msgstr "다음 재시작 시"
+
+# machine translation, to review
+msgid "INVALID IN U-BOOT.TXT"
+msgstr "U-BOOT.TXT 값이 잘못됨"
+
+# machine translation, to review
+msgid "USE A RANDOM ADDRESS"
+msgstr "무작위 주소 사용"
+
+# machine translation, to review
+msgid "LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER"
+msgstr "로컬 관리 주소, 이 MISTER 고유"
+
+# machine translation, to review
+msgid "ENTER AN ADDRESS"
+msgstr "주소 입력"
+
+# machine translation, to review
+msgid "SAVING THE MAC ADDRESS..."
+msgstr "MAC 주소 저장 중..."
+
+# machine translation, to review
+msgid "VERSIONS"
+msgstr "버전"
+
+# machine translation, to review
+msgid "NETWORK"
+msgstr "네트워크"
+
+# machine translation, to review
+msgid "MISTER.INI"
+msgstr "MISTER.INI"
+
+# machine translation, to review
+msgid "INI FILE"
+msgstr "INI 파일"
+
+# machine translation, to review
+msgid "SETTINGS FOR"
+msgstr "설정 대상"
+
+# machine translation, to review
+msgid "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"
+msgstr "코어별 설정이 모든 코어 공통 설정을 대체함"
+
+# machine translation, to review
+msgid "ERRORS IN THE FILE"
+msgstr "파일 오류"
+
+# machine translation, to review
+msgid "MORE OPTIONS"
+msgstr "추가 옵션"
+
+# machine translation, to review
+msgid "CHANGES"
+msgstr "변경 사항"
+
+# machine translation, to review
+msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
+msgstr "이 메뉴를 나갈 때 저장, 다음 코어 시작 시 적용"
+
+# machine translation, to review
+msgid "CORE NAME"
+msgstr "코어 이름"
+
+# machine translation, to review
+msgid "SAVING MISTER.INI..."
+msgstr "MISTER.INI 저장 중..."
+
+# machine translation, to review
+msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
+msgstr "MISTER.INI 저장됨: 다음 코어 시작 시 적용"
+
+# machine translation, to review
+msgid "APPLY"
+msgstr "적용"
+
+# machine translation, to review
+msgid "DISCARD"
+msgstr "버리기"
+
+# machine translation, to review
+msgid "NETWORK STATUS"
+msgstr "네트워크 상태"
+
+# machine translation, to review
+msgid "WI-FI"
+msgstr "WI-FI"
+
+# machine translation, to review
+msgid "ETHERNET SETTINGS"
+msgstr "이더넷 설정"
+
+# machine translation, to review
+msgid "WI-FI ADAPTER"
+msgstr "WI-FI 어댑터"
+
+# machine translation, to review
+msgid "WI-FI NETWORKS"
+msgstr "WI-FI 네트워크"
+
+# machine translation, to review
+msgid "WI-FI IP SETTINGS"
+msgstr "WI-FI IP 설정"
+
+# machine translation, to review
+msgid "CONNECTION"
+msgstr "연결"
+
+# machine translation, to review
+msgid "SIGNAL"
+msgstr "신호"
+
+# machine translation, to review
+msgid "SAVED NETWORKS"
+msgstr "저장된 네트워크"
+
+# machine translation, to review
+msgid "AVAILABLE NETWORKS"
+msgstr "사용 가능한 네트워크"
+
+# machine translation, to review
+msgid "ADD A HIDDEN NETWORK"
+msgstr "숨겨진 네트워크 추가"
+
+# machine translation, to review
+msgid "FORGET THIS NETWORK"
+msgstr "이 네트워크 제거"
+
+# machine translation, to review
+msgid "NETWORK NAME (SSID)"
+msgstr "네트워크 이름 (SSID)"
+
+# machine translation, to review
+msgid "INVALID NETWORK NAME: 1 TO 32 CHARACTERS"
+msgstr "잘못된 네트워크 이름: 1~32자"
+
+# machine translation, to review
+msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
+msgstr "WI-FI 키 (개방형 네트워크는 비워 둠)"
+
+# machine translation, to review
+msgid "IP CONFIGURATION"
+msgstr "IP 구성"
+
+# machine translation, to review
+msgid "GATEWAY"
+msgstr "게이트웨이"
+
+# machine translation, to review
+msgid "DNS SERVERS"
+msgstr "DNS 서버"
+
+# machine translation, to review
+msgid "NETWORK SETTINGS UNCHANGED"
+msgstr "네트워크 설정 변경 없음"
+
+# machine translation, to review
+msgid "KEEP"
+msgstr "유지"
+
+# machine translation, to review
+msgid "REVERT"
+msgstr "되돌리기"
+
+# machine translation, to review
+msgid "PREVIOUS NETWORK SETTINGS RESTORED"
+msgstr "이전 네트워크 설정 복원됨"
+
+# machine translation, to review
+msgid "PASSWORDS"
+msgstr "비밀번호"
+
+# machine translation, to review
+msgid "SAMBA PASSWORD"
+msgstr "SAMBA 비밀번호"
+
+# machine translation, to review
+msgid "SSH"
+msgstr "SSH"
+
+# machine translation, to review
+msgid "SSH HOST KEYS"
+msgstr "SSH 호스트 키"
+
+# machine translation, to review
+msgid "GENERATE NEW HOST KEYS"
+msgstr "새 호스트 키 생성"
+
+# machine translation, to review
+msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
+msgstr "이전에 연결한 SSH 클라이언트에 호스트 키 변경 경고가 표시됨"
+
+# machine translation, to review
+msgid "GENERATING SSH HOST KEYS..."
+msgstr "SSH 호스트 키 생성 중..."
+
+# machine translation, to review
+msgid "NEW SSH HOST KEYS GENERATED"
+msgstr "새 SSH 호스트 키 생성됨"
+
+# machine translation, to review
+msgid "GENERATE THE HOST KEYS"
+msgstr "호스트 키 생성"
+
+# machine translation, to review
+msgid "FTP"
+msgstr "FTP"
+
+# machine translation, to review
+msgid "ANONYMOUS FTP"
+msgstr "익명 FTP"
+
+# machine translation, to review
+msgid "DENY ANONYMOUS UPLOADS"
+msgstr "익명 업로드 거부"
+
+# machine translation, to review
+msgid "NOT KEPT AFTER LINUX UPDATES"
+msgstr "리눅스 업데이트 후 유지되지 않음"
+
+# machine translation, to review
+msgid "UPDATING THE FTP SETTINGS..."
+msgstr "FTP 설정 업데이트 중..."
+
+# machine translation, to review
+msgid "ANONYMOUS UPLOADS DENIED"
+msgstr "익명 업로드 거부됨"
+
+# machine translation, to review
+msgid "CHANGE THE FTP SETTINGS"
+msgstr "FTP 설정 변경"
+
+# machine translation, to review
+msgid "MANAGE SERVICES"
+msgstr "서비스 관리"
+
+# machine translation, to review
+msgid "NETWORK SERVICES"
+msgstr "네트워크 서비스"
+
+# machine translation, to review
+msgid "MISTER STORAGE"
+msgstr "MISTER 저장소"
+
+# machine translation, to review
+msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
+msgstr "MISTER가 코어, 설정, 세이브를 보관하는 곳"
+
+# machine translation, to review
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "사용하려면 MISTER가 다시 시작됨"
+
+# machine translation, to review
+msgid "SWITCH TO USB"
+msgstr "USB로 전환"
+
+# machine translation, to review
+msgid "NO USB DRIVE FOUND"
+msgstr "USB 드라이브를 찾을 수 없음"
+
+# machine translation, to review
+msgid "DRIVES"
+msgstr "드라이브"
+
+# machine translation, to review
+msgid "NETWORK SHARES"
+msgstr "네트워크 공유"
+
+# machine translation, to review
+msgid "CHANGING THE STORAGE..."
+msgstr "저장소 변경 중..."
+
+# machine translation, to review
+msgid ""
+"THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
+"RESTART NOW?"
+msgstr ""
+"새 저장소는 MISTER가 다시 시작된 후 사용됩니다.\n"
+"지금 다시 시작할까요?"
+
+# machine translation, to review
+msgid "RESTART"
+msgstr "다시 시작"
+
+# machine translation, to review
+msgid "LATER"
+msgstr "나중에"
+
+# machine translation, to review
+msgid "RESTARTING..."
+msgstr "다시 시작하는 중..."
+
+# machine translation, to review
+msgid "CIFS"
+msgstr "CIFS"
+
+# machine translation, to review
+msgid "NOT SUPPORTED BY THE KERNEL"
+msgstr "커널에서 지원하지 않음"
+
+# machine translation, to review
+msgid "ACTIONS"
+msgstr "작업"
+
+# machine translation, to review
+msgid "MOUNT NOW"
+msgstr "지금 마운트"
+
+# machine translation, to review
+msgid "UNMOUNT"
+msgstr "마운트 해제"
+
+# machine translation, to review
+msgid "SETTINGS FILE"
+msgstr "설정 파일"
+
+# machine translation, to review
+msgid "SAVING..."
+msgstr "저장 중..."
+
+# machine translation, to review
+msgid "NETWORK SHARES MOUNTED"
+msgstr "네트워크 공유 마운트됨"
+
+# machine translation, to review
+msgid "NETWORK SHARES UNMOUNTED"
+msgstr "네트워크 공유 마운트 해제됨"
+
+# machine translation, to review
+msgid "MISTER UPDATES"
+msgstr "MISTER 업데이트"
+
+# machine translation, to review
+msgid "LINUX VERSION"
+msgstr "리눅스 버전"
+
+# machine translation, to review
+msgid "RESTART MISTER"
+msgstr "MISTER 다시 시작"
+
+# machine translation, to review
+msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
+msgstr "MAIN_MISTER 업데이트를 완료하려면"
+
+# machine translation, to review
+msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
+msgstr "코어, MAIN_MISTER 및 DOWNLOADER.INI의 기타 파일"
+
+# machine translation, to review
+msgid "DATABASES"
+msgstr "데이터베이스"
+
+# machine translation, to review
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+# machine translation, to review
+msgid "LINUX UPDATE"
+msgstr "리눅스 업데이트"
+
+# machine translation, to review
+msgid "UPDATE STARTED"
+msgstr "업데이트 시작됨"
+
+# machine translation, to review
+msgid "UPDATES AVAILABLE"
+msgstr "업데이트 있음"
+
+# machine translation, to review
+msgid "MISTER IS UP TO DATE"
+msgstr "MISTER가 최신 상태임"
+
+# machine translation, to review
+msgid "UPDATE CANCELLED"
+msgstr "업데이트 취소됨"
+
+# machine translation, to review
+msgid "NEW VERSION"
+msgstr "새 버전"
+
+# machine translation, to review
+msgid "SAFEGUARDS"
+msgstr "안전 검사"
+
+# machine translation, to review
+msgid "MEMORY"
+msgstr "메모리"
+
+# machine translation, to review
+msgid "FREE SPACE"
+msgstr "여유 공간"
+
+# machine translation, to review
+msgid "BOOT DISK"
+msgstr "부팅 디스크"
+
+# machine translation, to review
+msgid "CANNOT INSTALL"
+msgstr "설치할 수 없음"
+
+# machine translation, to review
+msgid "A SAFEGUARD ABOVE IS NOT MET"
+msgstr "위의 안전 검사 중 충족되지 않은 항목이 있음"
+
+# machine translation, to review
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "업데이트가 진행 중입니다: 끝난 후 다시 시도하세요."
+
+# machine translation, to review
+msgid "LINUX IS UP TO DATE"
+msgstr "리눅스가 최신 상태임"
+
+# machine translation, to review
+msgid "LINUX UPDATE CANCELLED"
+msgstr "리눅스 업데이트 취소됨"
+
+# machine translation, to review
+msgid "ENABLE WEB API"
+msgstr "웹 API 활성화"
+
+# machine translation, to review
+msgid "WEB API TOKEN"
+msgstr "웹 API 토큰"
+
+# machine translation, to review
+msgid "ALLOW DESTRUCTIVE WEB API REQUESTS"
+msgstr "파괴적인 웹 API 요청 허용"
+
+# machine translation, to review
+msgid "Quit, reboot and game deletion requests"
+msgstr "종료, 재부팅 및 게임 삭제 요청"
+
+# machine translation, to review
+msgid ""
+"WEB API TOKEN\n"
+"{}"
+msgstr ""
+"웹 API 토큰\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
+"RESTART NOW?"
+msgstr ""
+"게임을 실행하려면 시스템 업데이트 후 다시 시작해야 합니다.\n"
+"지금 다시 시작할까요?"
+
+# machine translation, to review
+msgid "RESTART NOW"
+msgstr "지금 다시 시작"
+
+# machine translation, to review
+msgid "search/random"
+msgstr "검색/무작위"
+
+# machine translation, to review
+msgid "stop editing"
+msgstr "편집 중지"
+
+# machine translation, to review
+msgid "PRESS F4 TO QUIT AT ANY TIME."
+msgstr "언제든지 F4를 눌러 종료할 수 있습니다."
+
+# machine translation, to review
+msgid "BUTTON A / EAST"
+msgstr "A 버튼 / 오른쪽"
+
+# machine translation, to review
+msgid "BUTTON B / SOUTH"
+msgstr "B 버튼 / 아래쪽"
+
+# machine translation, to review
+msgid "BUTTON X / NORTH"
+msgstr "X 버튼 / 위쪽"
+
+# machine translation, to review
+msgid "BUTTON Y / WEST"
+msgstr "Y 버튼 / 왼쪽"
+
+# machine translation, to review
+msgid "LEFT ANALOG UP"
+msgstr "왼쪽 아날로그 위"
+
+# machine translation, to review
+msgid "LEFT ANALOG DOWN"
+msgstr "왼쪽 아날로그 아래"
+
+# machine translation, to review
+msgid "LEFT ANALOG LEFT"
+msgstr "왼쪽 아날로그 왼쪽"
+
+# machine translation, to review
+msgid "LEFT ANALOG RIGHT"
+msgstr "왼쪽 아날로그 오른쪽"
+
+# machine translation, to review
+msgid "RIGHT ANALOG UP"
+msgstr "오른쪽 아날로그 위"
+
+# machine translation, to review
+msgid "RIGHT ANALOG DOWN"
+msgstr "오른쪽 아날로그 아래"
+
+# machine translation, to review
+msgid "RIGHT ANALOG LEFT"
+msgstr "오른쪽 아날로그 왼쪽"
+
+# machine translation, to review
+msgid "RIGHT ANALOG RIGHT"
+msgstr "오른쪽 아날로그 오른쪽"
+
+# machine translation, to review
+msgid "HOTKEY ENABLE"
+msgstr "단축키 활성화"
+
+# machine translation, to review
+msgid "Could not save the mapping for MiSTer cores: {}"
+msgstr "MiSTer 코어용 매핑을 저장할 수 없습니다: {}"
+
+# machine translation, to review
+msgid ""
+"CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\n"
+"OSD MENU: {}"
+msgstr ""
+"컨트롤러 매핑이 MISTER 코어용으로도 저장되었습니다.\n"
+"OSD 메뉴: {}"
+
+# machine translation, to review
+msgid "NOT IN MISTER'S MAPPING"
+msgstr "MISTER 매핑에 없음"
+
+# machine translation, to review
+msgid "SAME INPUT AS ANOTHER BUTTON"
+msgstr "다른 버튼과 같은 입력"
+
+# machine translation, to review
+msgid "AXIS DIRECTION MISTER IGNORES"
+msgstr "MISTER가 무시하는 축 방향"
+
+# machine translation, to review
+msgid "SEEN AS A KEYBOARD KEY BY MISTER"
+msgstr "MISTER에서 키보드 키로 인식됨"
+
+# machine translation, to review
+msgid "DIAGONAL"
+msgstr "대각선"
+
+# machine translation, to review
+msgid "NOT ON THIS DEVICE"
+msgstr "이 장치에 없음"
+
+# machine translation, to review
+msgid "NOT A JOYSTICK INPUT"
+msgstr "조이스틱 입력이 아님"
+
+# machine translation, to review
+msgid "IGNORED ({}): {}"
+msgstr "무시됨 ({}): {}"

@@ -1323,6 +1323,9 @@ msgstr "HOSTNAAM"
 msgid "ENABLE WI-FI"
 msgstr "WI-FI INSCHAKELEN"
 
+msgid "N/A"
+msgstr "N/A"
+
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI LAND"
 
@@ -1574,6 +1577,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "HOUD {}S INGEDRUKT OM OVER TE SLAAN"
 msgstr[1] "HOUD {}S INGEDRUKT OM OVER TE SLAAN"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "SHIFTS VOOR HOGER,LAGER EN SPECIAAL"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "SPATIE"
 
 #. Batocera: START
 msgid "start"

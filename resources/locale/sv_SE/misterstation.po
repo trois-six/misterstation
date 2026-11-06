@@ -1338,6 +1338,9 @@ msgstr "AKTIVERA WI-FI"
 msgid "WI-FI NETWORKS"
 msgstr "WI-FI-NÄTVERK"
 
+msgid "N/A"
+msgstr "-"
+
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI LAND"
 
@@ -1589,6 +1592,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "HÅLL INTRYCKT I {} S FÖR ATT HOPPA ÖVER"
 msgstr[1] "HÅLL INTRYCKT I {} S FÖR ATT HOPPA ÖVER"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "VÄXLAR FÖR ÖVRE, NEDRE OCH SPECIAL"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SKIFT"
+
+msgid "SPACE"
+msgstr "RUM"
 
 #. Batocera: START
 msgid "start"

@@ -1338,6 +1338,9 @@ msgstr "GAITU WIFIA"
 msgid "WI-FI NETWORKS"
 msgstr "WIFI SAREAK"
 
+msgid "N/A"
+msgstr "E/E"
+
 msgid "WI-FI COUNTRY"
 msgstr "WIFI HERRIALDEA"
 
@@ -1589,6 +1592,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "EUTSI {} S SALTATZEKO"
 msgstr[1] "EUTSI {} S SALTATZEKO"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "SHIFT: MAIUSKULAK, MINUSKULAK ETA KARAKTERE BEREZIAK"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "ZURIUNEA"
 
 #. Batocera: START
 msgid "start"

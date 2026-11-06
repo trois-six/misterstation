@@ -1309,6 +1309,9 @@ msgstr "Názov hostiteľa"
 msgid "ENABLE WI-FI"
 msgstr "Povoliť Wi-Fi"
 
+msgid "N/A"
+msgstr "N/A"
+
 msgid "WI-FI COUNTRY"
 msgstr "Krajina WI-FI"
 
@@ -1564,6 +1567,18 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "Podržte {}S na preskočenie"
 msgstr[1] "Podržte {}S na preskočenie"
 msgstr[2] "Podržte {}S na preskočenie"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "Zdvih pre horný, dolný a špeciálny"
+
+msgid "ALT GR"
+msgstr "Alt Gr"
+
+msgid "SHIFT"
+msgstr "Shift"
+
+msgid "SPACE"
+msgstr "Medzera"
 
 #. Batocera: START
 msgid "start"

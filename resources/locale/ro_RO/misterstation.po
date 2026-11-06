@@ -1337,6 +1337,9 @@ msgstr "ACTIVEAZĂ WI-FI"
 msgid "WI-FI NETWORKS"
 msgstr "REȚELE WI-FI"
 
+msgid "N/A"
+msgstr "N/A"
+
 msgid "WI-FI COUNTRY"
 msgstr "ȚARĂ WI-FI"
 
@@ -1592,6 +1595,18 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "ȚINE APĂSAT {}S PENTRU A OMITE"
 msgstr[1] "ȚINE APĂSAT {}S PENTRU A OMITE"
 msgstr[2] "ȚINE APĂSAT {}S PENTRU A OMITE"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "SHIFT PENTRU MAJUSCULE, MINUSCULE ȘI SPECIALE"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "SPAȚIU"
 
 #. Batocera: START
 msgid "start"

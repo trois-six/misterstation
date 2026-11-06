@@ -703,6 +703,9 @@ msgstr "QUICHATZ QUICÒM"
 msgid "ALREADY TAKEN"
 msgstr "JA PRES"
 
+msgid "SPACE"
+msgstr "ESPACI"
+
 #. Batocera: START
 msgid "start"
 msgstr "COMENÇAR"

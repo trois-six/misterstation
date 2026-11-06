@@ -2,11 +2,19 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: wanger, mikakunin,王二,monyxie
+# Completed with scripts/locale-extra/zh_CN.po (messages Batocera
+# does not translate), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: zh_CN\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Editing the '{}' Collection. Add/remove games with Y."
+msgstr "正在编辑合辑“{}”。按 Y 添加/移除游戏。"
+
+msgid "Finished editing the '{}' Collection."
+msgstr "合辑“{}”编辑完成。"
 
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
@@ -15,6 +23,9 @@ msgstr "添加 '{}' 到 '{}'"
 #. Batocera: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "移除 '{}' 从 '{}'"
+
+msgid "Press again to remove from '{}'"
+msgstr "再按一次从“{}”中移除"
 
 msgid "QUIT"
 msgstr "退出"
@@ -41,6 +52,9 @@ msgstr "否"
 msgid "PLEASE WAIT"
 msgstr "请稍候"
 
+msgid "ZAPAROO"
+msgstr "ZAPAROO"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "为这场游戏写一个NFC标签"
 
@@ -56,6 +70,15 @@ msgstr "为作者写入标签…"
 #. Batocera: CANCEL
 msgid "cancel"
 msgstr "取消"
+
+msgid "add star"
+msgstr "加星"
+
+msgid "Result name"
+msgstr "结果名称"
+
+msgid "Result desc"
+msgstr "结果描述"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -84,6 +107,9 @@ msgstr "玩家数:"
 msgid "WORKING..."
 msgstr "进行中…"
 
+msgid "FINISH"
+msgstr "完成"
+
 msgid "NO GAMES FOUND - SKIP"
 msgstr "未发现游戏 - 跳过"
 
@@ -98,6 +124,9 @@ msgstr "正在下载"
 
 msgid "SEARCH FOR"
 msgstr "搜索方式按"
+
+msgid "DOWNLOADING VIDEO"
+msgstr "正在下载视频"
 
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
@@ -115,8 +144,14 @@ msgstr "显示的游戏平台"
 msgid "GROUPED SYSTEMS"
 msgstr "已分组系统"
 
+msgid "RANDOM GAME COLLECTION SETTINGS"
+msgstr "随机游戏合辑设置"
+
 msgid "CREATE CUSTOM COLLECTION"
 msgstr "创建自定合辑"
+
+msgid "FINISH EDITING '{}' COLLECTION"
+msgstr "完成编辑合辑“{}”"
 
 msgid "CREATE NEW EDITABLE COLLECTION"
 msgstr "新建可编辑合辑"
@@ -151,6 +186,9 @@ msgstr "排序合辑和系统"
 msgid "SORT SYSTEMS"
 msgstr "排序系统"
 
+msgid "SORT CUSTOM COLLECTIONS AND SYSTEMS"
+msgstr "排序自定义合辑和系统"
+
 msgid "GROUP CUSTOM COLLECTIONS"
 msgstr "对自定义合辑进行分组"
 
@@ -167,6 +205,9 @@ msgstr "总是"
 msgid "SHOW SYSTEM NAME IN COLLECTIONS"
 msgstr "在合辑中显示系统名称"
 
+msgid "SHOW PARENTHESIS IN COLLECTIONS"
+msgstr "在合辑中显示括号内容"
+
 msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
 msgstr "在合辑中显示隐藏系统的游戏"
 
@@ -178,6 +219,15 @@ msgstr "不显示仅包含一个系统的组"
 
 msgid "UPDATE GAMELISTS"
 msgstr "更新游戏列表"
+
+msgid "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL."
+msgstr "按两次 (Y) 从收藏/合辑中移除"
+
+msgid "ADD/REMOVE GAMES WHILE SCREENSAVER TO"
+msgstr "屏保时添加/移除游戏到"
+
+msgid "<DEFAULT>"
+msgstr "<默认>"
 
 msgid "BACK"
 msgstr "返回"
@@ -191,14 +241,26 @@ msgstr "输入名称"
 msgid "CREATE FROM THEME"
 msgstr "根据主题创建"
 
+msgid "Failed creating '{}' Collection. See log for details."
+msgstr "创建合辑“{}”失败。详情请查看日志。"
+
 msgid "SELECT COLLECTIONS"
 msgstr "选择合辑"
 
 msgid "AUTOMATIC GAME COLLECTIONS"
 msgstr "自动归类游戏合辑"
 
+msgid "COLLECTIONS PER GENRE"
+msgstr "按类型合辑"
+
+msgid "COLLECTIONS PER ARCADE SYSTEM"
+msgstr "按街机系统合辑"
+
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "自定游戏合辑"
+
+msgid "DYNAMIC GAME COLLECTIONS"
+msgstr "动态游戏合辑"
 
 #. Batocera: BACK
 msgid "back"
@@ -221,6 +283,9 @@ msgstr "SINDEN枪设置"
 
 msgid "BLUETOOTH"
 msgstr "蓝牙"
+
+msgid "BLUETOOTH DEVICES"
+msgstr "蓝牙设备"
 
 msgid "DISPLAY OPTIONS"
 msgstr "视图画面选项"
@@ -292,9 +357,28 @@ msgstr "蓝色"
 msgid "BORDER RATIO"
 msgstr "边框比率"
 
+msgid "MAIN_MISTER MAPPINGS"
+msgstr "MAIN_MISTER 映射"
+
+msgid "DEFINED"
+msgstr "已定义"
+
+msgid "GAMECONTROLLERDB"
+msgstr "GAMECONTROLLERDB"
+
+msgid "MAIN'S DEFAULT"
+msgstr "MAIN 默认"
+
 #. Batocera: Unknown
 msgid "UNKNOWN"
 msgstr "未知"
+
+msgid ""
+"RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+msgstr "重置 {} 的 MAIN_MISTER 映射？将删除 {} 个文件，包括各个核心的映射。"
+
+msgid "COULD NOT DELETE THE MAPPING FILES: {}"
+msgstr "无法删除映射文件：{}"
 
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
 msgstr "在EmulationStation中互换确认键和取消键"
@@ -392,6 +476,9 @@ msgstr "截图文件夹"
 #. Batocera: SELECT
 msgid "select"
 msgstr "选择"
+
+msgid "Unlocked on: {} - HARDCORE MODE"
+msgstr "解锁于：{} - 硬核模式"
 
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "这个游戏还没有取得任何成就"
@@ -501,8 +588,14 @@ msgstr "导航"
 msgid "RESET FILTERS"
 msgstr "重置筛选"
 
+msgid "FILTER GAMELIST"
+msgstr "筛选游戏列表"
+
 msgid "SELECT RANDOM GAME"
 msgstr "随机选择游戏"
+
+msgid "JUMP TO ..."
+msgstr "跳转到..."
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -513,6 +606,12 @@ msgstr "游戏排序方式"
 
 msgid "COLLECTION"
 msgstr "合辑"
+
+msgid "ADD/REMOVE GAMES TO THIS GAME COLLECTION"
+msgstr "在此游戏合辑中添加/移除游戏"
+
+msgid "GET NEW RANDOM GAMES"
+msgstr "获取新的随机游戏"
 
 msgid "VIEW OPTIONS"
 msgstr "视图选项"
@@ -540,6 +639,19 @@ msgstr "屏保控制选项"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "屏保样式"
 
+msgid ""
+"The \"Random Video\" screensaver shows videos from your gamelist.\n"
+"\n"
+"If you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n"
+"\n"
+"More options in the \"UI Settings\" > \"Video Screensaver\" menu."
+msgstr ""
+"“随机视频”屏保会播放游戏列表中的视频。\n"
+"\n"
+"如果您没有视频，或者连续多次选中的游戏都没有视频，将默认显示黑屏。\n"
+"\n"
+"更多选项请见“用户界面设置” > “视频屏保”菜单。"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "屏保启动时停止音乐"
 
@@ -549,6 +661,33 @@ msgstr "屏保-随机视频设置"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "屏保-幻灯片设置"
+
+msgid "SYSTEM SLEEP AFTER"
+msgstr "系统休眠等待时间"
+
+msgid ""
+"One time note: Enabling the system sleep time will trigger user-defined scripts."
+msgstr "一次性提示：启用系统休眠时间将触发用户自定义脚本。"
+
+msgid ""
+"\n"
+"Please see Retropie/Emulationstation Wiki on events for details."
+msgstr ""
+"\n"
+"详情请参阅 Retropie/Emulationstation Wiki 中关于事件的说明。"
+
+msgid ""
+"The system sleep delay is enabled, but is less than or equal to the screen saver start delay."
+msgstr "系统休眠延迟已启用，但小于或等于屏保启动延迟。"
+
+msgid ""
+"\n"
+"\n"
+"Adjusted system sleep time to {} minutes."
+msgstr ""
+"\n"
+"\n"
+"已将系统休眠时间调整为 {} 分钟。"
 
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
@@ -573,6 +712,9 @@ msgstr "用户界面设置"
 msgid "GAME SETTINGS"
 msgstr "游戏设置"
 
+msgid "OTHER SETTINGS"
+msgstr "其他设置"
+
 msgid "CONFIGURE INPUT"
 msgstr "配置控制器"
 
@@ -591,14 +733,45 @@ msgstr "解锁用户界面模式"
 msgid "SCRAPE FROM"
 msgstr "游戏数据来源网站"
 
+msgid "SCRAPE RATINGS"
+msgstr "抓取评分"
+
 msgid "SCRAPE NOW"
 msgstr "开始抓取"
 
 msgid "SYSTEM VOLUME"
 msgstr "系统音量"
 
+msgid "AUDIO CARD"
+msgstr "声卡"
+
+msgid "AUDIO DEVICE"
+msgstr "音频设备"
+
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "启用导航声音"
+
+msgid "ENABLE VIDEO AUDIO"
+msgstr "启用视频声音"
+
+msgid "OMX PLAYER AUDIO DEVICE"
+msgstr "OMX 播放器音频设备"
+
+msgid "UI MODE"
+msgstr "用户界面模式"
+
+msgid ""
+"You are changing the UI to a restricted mode:\n"
+"{}\n"
+msgstr ""
+"您正在将界面切换为受限模式：\n"
+"{}\n"
+
+msgid "This will hide most menu-options to prevent changes to the system.\n"
+msgstr "这将隐藏大部分菜单选项，以防止对系统进行更改。\n"
+
+msgid "To unlock and return to the full UI, enter this code: \n"
+msgstr "要解锁并返回完整界面，请输入此代码：\n"
 
 msgid "Do you want to proceed?"
 msgstr "是否继续?"
@@ -612,6 +785,9 @@ msgstr "快速系统选择"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "循环画面转场"
 
+msgid "TRANSITION STYLE"
+msgstr "过渡样式"
+
 msgid "THEME SET"
 msgstr "主题集"
 
@@ -621,6 +797,12 @@ msgstr "主题配置"
 #. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "排序时忽略前导"
+
+msgid "Files sorted"
+msgstr "文件已排序"
+
+msgid "USE FULL SCREEN PAGING FOR LB/RB"
+msgstr "LB/RB 整屏翻页"
 
 msgid "START ON SYSTEM"
 msgstr "启动到系统"
@@ -641,6 +823,9 @@ msgstr "显示帮助"
 msgid "ENABLE FILTERS"
 msgstr "启用游戏筛选"
 
+msgid "DISABLE START MENU IN KID MODE"
+msgstr "儿童模式下禁用开始菜单"
+
 msgid "VRAM LIMIT"
 msgstr "限制 VRAM"
 
@@ -648,9 +833,15 @@ msgstr "限制 VRAM"
 msgid "POWER SAVER MODES"
 msgstr "省电模式"
 
+msgid "SAVE METADATA"
+msgstr "保存元数据"
+
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
 msgstr "仅解析游戏列表"
+
+msgid "ASYNC FILE IO"
+msgstr "异步文件 IO"
 
 msgid "SEARCH FOR LOCAL ART"
 msgstr "在磁盘上查找预览图"
@@ -662,6 +853,9 @@ msgstr "显示隐藏文件"
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "使用OMX播放器（硬件加速）"
 
+msgid "INDEX FILES DURING SCREENSAVER"
+msgstr "屏保时索引文件"
+
 msgid "SHOW FRAMERATE"
 msgstr "显示帧率"
 
@@ -671,6 +865,9 @@ msgstr "确定要配置输入吗？"
 
 msgid "REALLY RESTART?"
 msgstr "是否重新启动?"
+
+msgid "RESTART EMULATIONSTATION"
+msgstr "重启EmulationStation"
 
 msgid "REALLY QUIT?"
 msgstr "确定退出?"
@@ -786,6 +983,16 @@ msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr "减少扫描完整的游戏列表时的延迟，增加启动时间"
 
+msgid "DIRECTORY DEPTH TO INDEX"
+msgstr "索引目录深度"
+
+msgid "UNLIMITED"
+msgstr "无限制"
+
+msgid ""
+"Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
+msgstr "每个 ROM 文件夹内扫描的最大深度，用于忽略包含大量文件的子文件夹。"
+
 msgid "THREADED LOADING"
 msgstr "线程载入中"
 
@@ -850,8 +1057,32 @@ msgstr "保存"
 msgid "DELETE"
 msgstr "删除"
 
+msgid "RANDOM COLLECTION"
+msgstr "随机合辑"
+
+msgid "INCLUDE SYSTEMS"
+msgstr "包含系统"
+
+msgid "INCLUDE AUTO COLLECTIONS"
+msgstr "包含自动合辑"
+
+msgid "INCLUDE CUSTOM COLLECTIONS"
+msgstr "包含自定义合辑"
+
+msgid "EXCLUDE GAMES FROM"
+msgstr "排除游戏来源"
+
+msgid "<NONE>"
+msgstr "<无>"
+
+msgid "MAX GAMES"
+msgstr "最大游戏数"
+
 msgid "ALL"
 msgstr "所有数据"
+
+msgid "INCLUDE GAMES FROM"
+msgstr "包含游戏来源"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -865,6 +1096,9 @@ msgstr "用户名"
 
 msgid "PASSWORD"
 msgstr "密码"
+
+msgid "WEB API KEY"
+msgstr "WEB API 密钥"
 
 msgid "RETROACHIEVEMENTS UNLOCK SOUND"
 msgstr "成就解锁声音"
@@ -922,8 +1156,28 @@ msgstr "删除"
 msgid "copy to free slot"
 msgstr "复制到空存档槽"
 
+msgid "GAME {} OF {} - {}"
+msgstr "游戏 {}/{} - {}"
+
+msgid "NO GAMES WERE SCRAPED."
+msgstr "未抓取任何游戏。"
+
+msgid "SCRAPING IN PROGRESS"
+msgstr "正在抓取"
+
 msgid "SYSTEM"
 msgstr "系统"
+
+msgid "STOP"
+msgstr "停止"
+
+msgid "{} GAME SUCCESSFULLY SCRAPED!"
+msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
+msgstr[0] "成功抓取 {} 个游戏！"
+
+msgid "{} GAME SKIPPED."
+msgid_plural "{} GAMES SKIPPED."
+msgstr[0] "已跳过 {} 个游戏。"
 
 msgid "LAST DAY"
 msgstr "最近一天"
@@ -1000,6 +1254,18 @@ msgstr "LOGO数据"
 msgid "PREFERED REGION"
 msgstr "首选区域"
 
+msgid "EUROPE"
+msgstr "欧洲"
+
+msgid "USA"
+msgstr "美国"
+
+msgid "JAPAN"
+msgstr "日本"
+
+msgid "WORLD"
+msgstr "世界"
+
 msgid "OVERWRITE NAMES"
 msgstr "覆盖名称"
 
@@ -1048,6 +1314,9 @@ msgstr "客户端ID"
 msgid "CLIENT SECRET"
 msgstr "客户端密钥"
 
+msgid "HFSDB"
+msgstr "HFSDB"
+
 msgid "SHOW DATE TIME"
 msgstr "显示日期时间"
 
@@ -1063,6 +1332,15 @@ msgstr "使用悬浮蒙版图片作为游戏信息"
 msgid "DECORATION SET USED"
 msgstr "使用的装饰框"
 
+msgid "SWAP MEDIA AFTER (SECS)"
+msgstr "媒体切换间隔（秒）"
+
+msgid "STRETCH MEDIA"
+msgstr "拉伸媒体"
+
+msgid "BACKGROUND AUDIO"
+msgstr "背景音频"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "使用自定图像"
@@ -1070,6 +1348,9 @@ msgstr "使用自定图像"
 #. Batocera: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "自定图像目录"
+
+msgid "CUSTOM MEDIA DIR RECURSIVE"
+msgstr "递归扫描自定图像目录"
 
 #. Batocera: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
@@ -1225,6 +1506,27 @@ msgstr "显示游戏信息"
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "视频静音"
 
+msgid "VIDEO RESOLUTION"
+msgstr "视频分辨率"
+
+msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
+msgstr "VLC：屏保视频分辨率"
+
+msgid "GAME INFO ALIGNMENT"
+msgstr "游戏信息对齐"
+
+msgid "OMX: GAME INFO ALIGNMENT"
+msgstr "OMX：游戏信息对齐"
+
+msgid "OMX: GAME INFO FONT SIZE"
+msgstr "OMX：游戏信息字号"
+
+msgid "OMX: PATH TO FONT FILE"
+msgstr "OMX：字体文件路径"
+
+msgid "OMX: PATH TO ITALIC FONT FILE"
+msgstr "OMX：斜体字体文件路径"
+
 msgid "USE CUSTOM VIDEOS"
 msgstr "使用自定视频"
 
@@ -1236,6 +1538,9 @@ msgstr "使用自定义目录的子目录中的视频"
 
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "自定义视频文件扩展名"
+
+msgid "GOT IT!"
+msgstr "知道了！"
 
 msgid "ACCOUNTS"
 msgstr "账户"
@@ -1270,6 +1575,9 @@ msgstr "屏幕阅读器（文本到语音）"
 msgid "NETWORK SETTINGS"
 msgstr "网络设置"
 
+msgid "CONTROLLERS"
+msgstr "手柄"
+
 msgid "SERVICES"
 msgstr "服务"
 
@@ -1279,9 +1587,39 @@ msgstr "安全性保护"
 msgid "STORAGE"
 msgstr "存储"
 
+msgid "VIDEO & AUDIO"
+msgstr "视频和音频"
+
+msgid "DATE & TIME"
+msgstr "日期和时间"
+
+msgid "UPDATES"
+msgstr "更新"
+
+msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
+msgstr "PIN 码无效：需 1 到 16 个字符"
+
+msgid "INVALID PASSKEY: 6 DIGITS"
+msgstr "配对密钥无效：需 6 位数字"
+
+msgid "STATUS"
+msgstr "状态"
+
+msgid "UNAVAILABLE"
+msgstr "不可用"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "请稍候..."
+
+msgid "SERVICE NOT RUNNING"
+msgstr "服务未运行"
+
+msgid "BLUETOOTH ADAPTER"
+msgstr "蓝牙适配器"
+
+msgid "RESET THE USB BLUETOOTH ADAPTER"
+msgstr "重置 USB 蓝牙适配器"
 
 msgid "ENABLE BLUETOOTH"
 msgstr "启用蓝牙"
@@ -1289,16 +1627,52 @@ msgstr "启用蓝牙"
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "自动配对蓝牙键盘"
 
+msgid "PUT YOUR PAD IN PAIRING MODE"
+msgstr "请将手柄置于配对模式"
+
+msgid "SEARCH FOR DEVICES"
+msgstr "搜索设备"
+
+msgid "PAIRED DEVICES"
+msgstr "已配对设备"
+
+msgid "NO PAIRED DEVICES"
+msgstr "无已配对设备"
+
+msgid "DEVICES IN RANGE"
+msgstr "附近的设备"
+
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "搜索中..."
 
+msgid "FORGET ALL DEVICES"
+msgstr "忘记所有设备"
+
+msgid "FORGET EVERY PAIRED BLUETOOTH DEVICE?"
+msgstr "忘记所有已配对的蓝牙设备？"
+
+msgid "RESET THE BLUETOOTH ADAPTER"
+msgstr "重置蓝牙适配器"
+
+msgid "NO USB BLUETOOTH ADAPTER FOUND"
+msgstr "未找到 USB 蓝牙适配器"
+
+msgid "USB BLUETOOTH ADAPTER RESET"
+msgstr "USB 蓝牙适配器已重置"
+
 msgid "DEVICE OPTIONS"
 msgstr "设备选项"
+
+msgid "ADDRESS"
+msgstr "地址"
 
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "电池"
+
+msgid "TRUSTED"
+msgstr "已信任"
 
 msgid "DISCONNECT"
 msgstr "断开连接"
@@ -1306,20 +1680,932 @@ msgstr "断开连接"
 msgid "CONNECT"
 msgstr "连接"
 
+msgid "FORGET THIS DEVICE"
+msgstr "忘记此设备"
+
+msgid "NO CONTROLLERS DETECTED"
+msgstr "未检测到手柄"
+
+msgid "BLUETOOTH SETTINGS"
+msgstr "蓝牙设置"
+
+msgid "ES CONFIGURATION"
+msgstr "ES 配置"
+
+msgid "MISTER MAPPING"
+msgstr "MISTER 映射"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "各核心映射"
+
+msgid "DEFINE BUTTONS"
+msgstr "定义按键"
+
+msgid "RESET MISTER MAPPINGS"
+msgstr "重置 MISTER 映射"
+
+msgid "MISTER MAPPINGS RESET"
+msgstr "MISTER 映射已重置"
+
+msgid "Afghanistan"
+msgstr "阿富汗"
+
+msgid "Albania"
+msgstr "阿尔巴尼亚"
+
+msgid "Algeria"
+msgstr "阿尔及利亚"
+
+msgid "Andorra"
+msgstr "安道尔"
+
+msgid "Angola"
+msgstr "安哥拉"
+
+msgid "Anguilla"
+msgstr "安圭拉"
+
+msgid "Antarctica"
+msgstr "南极洲"
+
+msgid "Antigua & Barbuda"
+msgstr "安提瓜和巴布达"
+
+msgid "Argentina"
+msgstr "阿根廷"
+
+msgid "Armenia"
+msgstr "亚美尼亚"
+
+msgid "Aruba"
+msgstr "阿鲁巴"
+
+msgid "Australia"
+msgstr "澳大利亚"
+
+msgid "Austria"
+msgstr "奥地利"
+
+msgid "Azerbaijan"
+msgstr "阿塞拜疆"
+
+msgid "Bahamas"
+msgstr "巴哈马"
+
+msgid "Bahrain"
+msgstr "巴林"
+
+msgid "Bangladesh"
+msgstr "孟加拉国"
+
+msgid "Barbados"
+msgstr "巴巴多斯"
+
+msgid "Belarus"
+msgstr "白俄罗斯"
+
+msgid "Belgium"
+msgstr "比利时"
+
+msgid "Belize"
+msgstr "伯利兹"
+
+msgid "Benin"
+msgstr "贝宁"
+
+msgid "Bermuda"
+msgstr "百慕大"
+
+msgid "Bhutan"
+msgstr "不丹"
+
+msgid "Bolivia"
+msgstr "玻利维亚"
+
+msgid "Bosnia & Herzegovina"
+msgstr "波黑"
+
+msgid "Botswana"
+msgstr "博茨瓦纳"
+
+msgid "Bouvet Island"
+msgstr "布韦岛"
+
+msgid "Brazil"
+msgstr "巴西"
+
+msgid "Britain (UK)"
+msgstr "英国（UK）"
+
+msgid "British Indian Ocean Territory"
+msgstr "英属印度洋领地"
+
+msgid "Brunei"
+msgstr "文莱"
+
+msgid "Bulgaria"
+msgstr "保加利亚"
+
+msgid "Burkina Faso"
+msgstr "布基纳法索"
+
+msgid "Burundi"
+msgstr "布隆迪"
+
+msgid "Cambodia"
+msgstr "柬埔寨"
+
+msgid "Cameroon"
+msgstr "喀麦隆"
+
+msgid "Canada"
+msgstr "加拿大"
+
+msgid "Cape Verde"
+msgstr "佛得角"
+
+msgid "Caribbean NL"
+msgstr "荷属加勒比"
+
+msgid "Cayman Islands"
+msgstr "开曼群岛"
+
+msgid "Central African Rep."
+msgstr "中非"
+
+msgid "Chad"
+msgstr "乍得"
+
+msgid "Chile"
+msgstr "智利"
+
+msgid "China"
+msgstr "中国"
+
+msgid "Christmas Island"
+msgstr "圣诞岛"
+
+msgid "Cocos (Keeling) Islands"
+msgstr "科科斯（基林）群岛"
+
+msgid "Colombia"
+msgstr "哥伦比亚"
+
+msgid "Comoros"
+msgstr "科摩罗"
+
+msgid "Congo (Dem. Rep.)"
+msgstr "刚果（金）"
+
+msgid "Congo (Rep.)"
+msgstr "刚果（布）"
+
+msgid "Cook Islands"
+msgstr "库克群岛"
+
+msgid "Costa Rica"
+msgstr "哥斯达黎加"
+
+msgid "Croatia"
+msgstr "克罗地亚"
+
+msgid "Cuba"
+msgstr "古巴"
+
+msgid "Curaçao"
+msgstr "库拉索"
+
+msgid "Cyprus"
+msgstr "塞浦路斯"
+
+msgid "Czech Republic"
+msgstr "捷克"
+
+msgid "Côte d’Ivoire"
+msgstr "科特迪瓦"
+
+msgid "Denmark"
+msgstr "丹麦"
+
+msgid "Djibouti"
+msgstr "吉布提"
+
+msgid "Dominica"
+msgstr "多米尼克"
+
+msgid "Dominican Republic"
+msgstr "多米尼加"
+
+msgid "East Timor"
+msgstr "东帝汶"
+
+msgid "Ecuador"
+msgstr "厄瓜多尔"
+
+msgid "Egypt"
+msgstr "埃及"
+
+msgid "El Salvador"
+msgstr "萨尔瓦多"
+
+msgid "Equatorial Guinea"
+msgstr "赤道几内亚"
+
+msgid "Eritrea"
+msgstr "厄立特里亚"
+
+msgid "Estonia"
+msgstr "爱沙尼亚"
+
+msgid "Eswatini (Swaziland)"
+msgstr "埃斯瓦蒂尼（斯威士兰）"
+
+msgid "Ethiopia"
+msgstr "埃塞俄比亚"
+
+msgid "Falkland Islands"
+msgstr "福克兰群岛"
+
+msgid "Faroe Islands"
+msgstr "法罗群岛"
+
+msgid "Fiji"
+msgstr "斐济"
+
+msgid "Finland"
+msgstr "芬兰"
+
+msgid "France"
+msgstr "法国"
+
+msgid "French Guiana"
+msgstr "法属圭亚那"
+
+msgid "French Polynesia"
+msgstr "法属波利尼西亚"
+
+msgid "French S. Terr."
+msgstr "法属南部领地"
+
+msgid "Gabon"
+msgstr "加蓬"
+
+msgid "Gambia"
+msgstr "冈比亚"
+
+msgid "Georgia"
+msgstr "格鲁吉亚"
+
+msgid "Germany"
+msgstr "德国"
+
+msgid "Ghana"
+msgstr "加纳"
+
+msgid "Gibraltar"
+msgstr "直布罗陀"
+
+msgid "Greece"
+msgstr "希腊"
+
+msgid "Greenland"
+msgstr "格陵兰"
+
+msgid "Grenada"
+msgstr "格林纳达"
+
+msgid "Guadeloupe"
+msgstr "瓜德罗普"
+
+msgid "Guam"
+msgstr "关岛"
+
+msgid "Guatemala"
+msgstr "危地马拉"
+
+msgid "Guernsey"
+msgstr "根西岛"
+
+msgid "Guinea"
+msgstr "几内亚"
+
+msgid "Guinea-Bissau"
+msgstr "几内亚比绍"
+
+msgid "Guyana"
+msgstr "圭亚那"
+
+msgid "Haiti"
+msgstr "海地"
+
+msgid "Heard Island & McDonald Islands"
+msgstr "赫德岛和麦克唐纳群岛"
+
+msgid "Honduras"
+msgstr "洪都拉斯"
+
+msgid "Hong Kong"
+msgstr "中国香港"
+
+msgid "Hungary"
+msgstr "匈牙利"
+
+msgid "Iceland"
+msgstr "冰岛"
+
+msgid "India"
+msgstr "印度"
+
+msgid "Indonesia"
+msgstr "印度尼西亚"
+
+msgid "Iran"
+msgstr "伊朗"
+
+msgid "Iraq"
+msgstr "伊拉克"
+
+msgid "Ireland"
+msgstr "爱尔兰"
+
+msgid "Isle of Man"
+msgstr "马恩岛"
+
+msgid "Israel"
+msgstr "以色列"
+
+msgid "Italy"
+msgstr "意大利"
+
+msgid "Jamaica"
+msgstr "牙买加"
+
+msgid "Japan"
+msgstr "日本"
+
+msgid "Jersey"
+msgstr "泽西岛"
+
+msgid "Jordan"
+msgstr "约旦"
+
+msgid "Kazakhstan"
+msgstr "哈萨克斯坦"
+
+msgid "Kenya"
+msgstr "肯尼亚"
+
+msgid "Kiribati"
+msgstr "基里巴斯"
+
+msgid "Korea (North)"
+msgstr "朝鲜"
+
+msgid "Korea (South)"
+msgstr "韩国"
+
+msgid "Kuwait"
+msgstr "科威特"
+
+msgid "Kyrgyzstan"
+msgstr "吉尔吉斯斯坦"
+
+msgid "Laos"
+msgstr "老挝"
+
+msgid "Latvia"
+msgstr "拉脱维亚"
+
+msgid "Lebanon"
+msgstr "黎巴嫩"
+
+msgid "Lesotho"
+msgstr "莱索托"
+
+msgid "Liberia"
+msgstr "利比里亚"
+
+msgid "Libya"
+msgstr "利比亚"
+
+msgid "Liechtenstein"
+msgstr "列支敦士登"
+
+msgid "Lithuania"
+msgstr "立陶宛"
+
+msgid "Luxembourg"
+msgstr "卢森堡"
+
+msgid "Macau"
+msgstr "中国澳门"
+
+msgid "Madagascar"
+msgstr "马达加斯加"
+
+msgid "Malawi"
+msgstr "马拉维"
+
+msgid "Malaysia"
+msgstr "马来西亚"
+
+msgid "Maldives"
+msgstr "马尔代夫"
+
+msgid "Mali"
+msgstr "马里"
+
+msgid "Malta"
+msgstr "马耳他"
+
+msgid "Marshall Islands"
+msgstr "马绍尔群岛"
+
+msgid "Martinique"
+msgstr "马提尼克"
+
+msgid "Mauritania"
+msgstr "毛里塔尼亚"
+
+msgid "Mauritius"
+msgstr "毛里求斯"
+
+msgid "Mayotte"
+msgstr "马约特"
+
+msgid "Mexico"
+msgstr "墨西哥"
+
+msgid "Micronesia"
+msgstr "密克罗尼西亚"
+
+msgid "Moldova"
+msgstr "摩尔多瓦"
+
+msgid "Monaco"
+msgstr "摩纳哥"
+
+msgid "Mongolia"
+msgstr "蒙古"
+
+msgid "Montenegro"
+msgstr "黑山"
+
+msgid "Montserrat"
+msgstr "蒙特塞拉特"
+
+msgid "Morocco"
+msgstr "摩洛哥"
+
+msgid "Mozambique"
+msgstr "莫桑比克"
+
+msgid "Myanmar (Burma)"
+msgstr "缅甸"
+
+msgid "Namibia"
+msgstr "纳米比亚"
+
+msgid "Nauru"
+msgstr "瑙鲁"
+
+msgid "Nepal"
+msgstr "尼泊尔"
+
+msgid "Netherlands"
+msgstr "荷兰"
+
+msgid "New Caledonia"
+msgstr "新喀里多尼亚"
+
+msgid "New Zealand"
+msgstr "新西兰"
+
+msgid "Nicaragua"
+msgstr "尼加拉瓜"
+
+msgid "Niger"
+msgstr "尼日尔"
+
+msgid "Nigeria"
+msgstr "尼日利亚"
+
+msgid "Niue"
+msgstr "纽埃"
+
+msgid "Norfolk Island"
+msgstr "诺福克岛"
+
+msgid "North Macedonia"
+msgstr "北马其顿"
+
+msgid "Northern Mariana Islands"
+msgstr "北马里亚纳群岛"
+
+msgid "Norway"
+msgstr "挪威"
+
+msgid "Oman"
+msgstr "阿曼"
+
+msgid "Pakistan"
+msgstr "巴基斯坦"
+
+msgid "Palau"
+msgstr "帕劳"
+
+msgid "Palestine"
+msgstr "巴勒斯坦"
+
+msgid "Panama"
+msgstr "巴拿马"
+
+msgid "Papua New Guinea"
+msgstr "巴布亚新几内亚"
+
+msgid "Paraguay"
+msgstr "巴拉圭"
+
+msgid "Peru"
+msgstr "秘鲁"
+
+msgid "Philippines"
+msgstr "菲律宾"
+
+msgid "Pitcairn"
+msgstr "皮特凯恩"
+
+msgid "Poland"
+msgstr "波兰"
+
+msgid "Portugal"
+msgstr "葡萄牙"
+
+msgid "Puerto Rico"
+msgstr "波多黎各"
+
+msgid "Qatar"
+msgstr "卡塔尔"
+
+msgid "Romania"
+msgstr "罗马尼亚"
+
+msgid "Russia"
+msgstr "俄罗斯"
+
+msgid "Rwanda"
+msgstr "卢旺达"
+
+msgid "Réunion"
+msgstr "留尼汪"
+
+msgid "Samoa (American)"
+msgstr "萨摩亚（美属）"
+
+msgid "Samoa (western)"
+msgstr "萨摩亚（西部）"
+
+msgid "San Marino"
+msgstr "圣马力诺"
+
+msgid "Sao Tome & Principe"
+msgstr "圣多美和普林西比"
+
+msgid "Saudi Arabia"
+msgstr "沙特阿拉伯"
+
+msgid "Senegal"
+msgstr "塞内加尔"
+
+msgid "Serbia"
+msgstr "塞尔维亚"
+
+msgid "Seychelles"
+msgstr "塞舌尔"
+
+msgid "Sierra Leone"
+msgstr "塞拉利昂"
+
+msgid "Singapore"
+msgstr "新加坡"
+
+msgid "Slovakia"
+msgstr "斯洛伐克"
+
+msgid "Slovenia"
+msgstr "斯洛文尼亚"
+
+msgid "Solomon Islands"
+msgstr "所罗门群岛"
+
+msgid "Somalia"
+msgstr "索马里"
+
+msgid "South Africa"
+msgstr "南非"
+
+msgid "South Georgia & the South Sandwich Islands"
+msgstr "南乔治亚和南桑威奇群岛"
+
+msgid "South Sudan"
+msgstr "南苏丹"
+
+msgid "Spain"
+msgstr "西班牙"
+
+msgid "Sri Lanka"
+msgstr "斯里兰卡"
+
+msgid "St Barthelemy"
+msgstr "圣巴泰勒米"
+
+msgid "St Helena"
+msgstr "圣赫勒拿"
+
+msgid "St Kitts & Nevis"
+msgstr "圣基茨和尼维斯"
+
+msgid "St Lucia"
+msgstr "圣卢西亚"
+
+msgid "St Maarten (Dutch)"
+msgstr "圣马丁（荷属）"
+
+msgid "St Martin (French)"
+msgstr "圣马丁（法属）"
+
+msgid "St Pierre & Miquelon"
+msgstr "圣皮埃尔和密克隆"
+
+msgid "St Vincent"
+msgstr "圣文森特"
+
+msgid "Sudan"
+msgstr "苏丹"
+
+msgid "Suriname"
+msgstr "苏里南"
+
+msgid "Svalbard & Jan Mayen"
+msgstr "斯瓦尔巴和扬马延"
+
+msgid "Sweden"
+msgstr "瑞典"
+
+msgid "Switzerland"
+msgstr "瑞士"
+
+msgid "Syria"
+msgstr "叙利亚"
+
+msgid "Taiwan"
+msgstr "中国台湾"
+
+msgid "Tajikistan"
+msgstr "塔吉克斯坦"
+
+msgid "Tanzania"
+msgstr "坦桑尼亚"
+
+msgid "Thailand"
+msgstr "泰国"
+
+msgid "Togo"
+msgstr "多哥"
+
+msgid "Tokelau"
+msgstr "托克劳"
+
+msgid "Tonga"
+msgstr "汤加"
+
+msgid "Trinidad & Tobago"
+msgstr "特立尼达和多巴哥"
+
+msgid "Tunisia"
+msgstr "突尼斯"
+
+msgid "Turkey"
+msgstr "土耳其"
+
+msgid "Turkmenistan"
+msgstr "土库曼斯坦"
+
+msgid "Turks & Caicos Is"
+msgstr "特克斯和凯科斯群岛"
+
+msgid "Tuvalu"
+msgstr "图瓦卢"
+
+msgid "Uganda"
+msgstr "乌干达"
+
+msgid "Ukraine"
+msgstr "乌克兰"
+
+msgid "United Arab Emirates"
+msgstr "阿联酋"
+
+msgid "United States"
+msgstr "美国"
+
+msgid "Uruguay"
+msgstr "乌拉圭"
+
+msgid "US minor outlying islands"
+msgstr "美国本土外小岛屿"
+
+msgid "Uzbekistan"
+msgstr "乌兹别克斯坦"
+
+msgid "Vanuatu"
+msgstr "瓦努阿图"
+
+msgid "Vatican City"
+msgstr "梵蒂冈"
+
+msgid "Venezuela"
+msgstr "委内瑞拉"
+
+msgid "Vietnam"
+msgstr "越南"
+
+msgid "Virgin Islands (UK)"
+msgstr "维尔京群岛（英属）"
+
+msgid "Virgin Islands (US)"
+msgstr "维尔京群岛（美属）"
+
+msgid "Wallis & Futuna"
+msgstr "瓦利斯和富图纳"
+
+msgid "Western Sahara"
+msgstr "西撒哈拉"
+
+msgid "Yemen"
+msgstr "也门"
+
+msgid "Zambia"
+msgstr "赞比亚"
+
+msgid "Zimbabwe"
+msgstr "津巴布韦"
+
+msgid "Åland Islands"
+msgstr "奥兰群岛"
+
 msgid "TIME ZONE"
 msgstr "时区"
+
+msgid "CLOCK"
+msgstr "时钟"
+
+msgid "DATE AND TIME"
+msgstr "日期和时间"
+
+msgid "SYNC CLOCK NOW"
+msgstr "立即同步时钟"
+
+msgid "SYNCHRONIZING THE CLOCK..."
+msgstr "正在同步时钟..."
+
+msgid "REAL-TIME CLOCK"
+msgstr "实时时钟"
+
+msgid "SAVE TIME TO THE RTC"
+msgstr "将时间保存到 RTC"
+
+msgid "SAVING THE TIME..."
+msgstr "正在保存时间..."
+
+msgid "TIME SAVED TO THE RTC"
+msgstr "时间已保存到 RTC"
+
+msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
+msgstr "必须先同步时钟"
+
+msgid "ETHERNET"
+msgstr "以太网"
+
+msgid "MAC ADDRESS"
+msgstr "MAC 地址"
+
+msgid "SETTING THE TIME ZONE..."
+msgstr "正在设置时区..."
+
+msgid "CURRENT ADDRESS"
+msgstr "当前地址"
+
+msgid "NO ETHERNET"
+msgstr "无以太网"
+
+msgid "AT THE NEXT RESTART"
+msgstr "下次重启时"
+
+msgid "INVALID IN U-BOOT.TXT"
+msgstr "U-BOOT.TXT 中的值无效"
+
+msgid "USE A RANDOM ADDRESS"
+msgstr "使用随机地址"
+
+msgid "LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER"
+msgstr "本地管理地址，此 MISTER 独有"
+
+msgid "ENTER AN ADDRESS"
+msgstr "输入地址"
+
+msgid "SAVING THE MAC ADDRESS..."
+msgstr "正在保存 MAC 地址..."
+
+msgid "VERSIONS"
+msgstr "版本"
+
+msgid "NETWORK"
+msgstr "网络"
+
+msgid "MISTER.INI"
+msgstr "MISTER.INI"
+
+msgid "INI FILE"
+msgstr "INI 文件"
+
+msgid "SETTINGS FOR"
+msgstr "设置适用于"
+
+msgid "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"
+msgstr "单个核心的设置会覆盖全部核心的设置"
+
+msgid "ERRORS IN THE FILE"
+msgstr "文件中的错误"
+
+msgid "MORE OPTIONS"
+msgstr "更多选项"
+
+msgid "CHANGES"
+msgstr "更改"
+
+msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
+msgstr "离开此菜单时保存，下次启动核心时生效"
+
+msgid "CORE NAME"
+msgstr "核心名称"
+
+msgid "SAVING MISTER.INI..."
+msgstr "正在保存 MISTER.INI..."
+
+msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
+msgstr "MISTER.INI 已保存：下次启动核心时生效"
+
+msgid "APPLY"
+msgstr "应用"
+
+msgid "DISCARD"
+msgstr "放弃"
 
 msgid "IP ADDRESS"
 msgstr "IP地址"
 
+msgid "NETWORK STATUS"
+msgstr "网络状态"
+
+msgid "WI-FI"
+msgstr "WI-FI"
+
 msgid "HOSTNAME"
 msgstr "主机名"
+
+msgid "ETHERNET SETTINGS"
+msgstr "以太网设置"
+
+msgid "WI-FI ADAPTER"
+msgstr "WI-FI 适配器"
 
 msgid "ENABLE WI-FI"
 msgstr "启用 WI-FI"
 
+msgid "WI-FI NETWORKS"
+msgstr "WI-FI 网络"
+
+msgid "N/A"
+msgstr "N/A"
+
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI国家代码"
+
+msgid "WI-FI IP SETTINGS"
+msgstr "WI-FI IP 设置"
+
+msgid "CONNECTION"
+msgstr "连接"
+
+msgid "SIGNAL"
+msgstr "信号"
+
+msgid "SAVED NETWORKS"
+msgstr "已保存的网络"
+
+msgid "AVAILABLE NETWORKS"
+msgstr "可用网络"
 
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
@@ -1328,11 +2614,180 @@ msgstr "正在查询WI-FI网络..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "未发现可用的WI-FI网络"
 
+msgid "ADD A HIDDEN NETWORK"
+msgstr "添加隐藏网络"
+
+msgid "FORGET THIS NETWORK"
+msgstr "忘记此网络"
+
+msgid "NETWORK NAME (SSID)"
+msgstr "网络名称（SSID）"
+
+msgid "INVALID NETWORK NAME: 1 TO 32 CHARACTERS"
+msgstr "网络名称无效：需 1 到 32 个字符"
+
+msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
+msgstr "WI-FI 密钥（开放网络请留空）"
+
+msgid "IP CONFIGURATION"
+msgstr "IP 配置"
+
+msgid "GATEWAY"
+msgstr "网关"
+
+msgid "DNS SERVERS"
+msgstr "DNS 服务器"
+
+msgid "NETWORK SETTINGS UNCHANGED"
+msgstr "网络设置未更改"
+
+msgid "KEEP"
+msgstr "保留"
+
+msgid "REVERT"
+msgstr "还原"
+
+msgid "PREVIOUS NETWORK SETTINGS RESTORED"
+msgstr "已恢复先前的网络设置"
+
+msgid "PASSWORDS"
+msgstr "密码"
+
 msgid "ROOT PASSWORD"
 msgstr "管理员密码"
 
+msgid "SAMBA PASSWORD"
+msgstr "SAMBA 密码"
+
+msgid "SSH"
+msgstr "SSH"
+
+msgid "SSH HOST KEYS"
+msgstr "SSH 主机密钥"
+
+msgid "GENERATE NEW HOST KEYS"
+msgstr "生成新的主机密钥"
+
+msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
+msgstr "之前连接过的 SSH 客户端会提示主机密钥已更改"
+
+msgid "GENERATING SSH HOST KEYS..."
+msgstr "正在生成 SSH 主机密钥..."
+
+msgid "NEW SSH HOST KEYS GENERATED"
+msgstr "已生成新的 SSH 主机密钥"
+
+msgid "GENERATE THE HOST KEYS"
+msgstr "生成主机密钥"
+
+msgid "FTP"
+msgstr "FTP"
+
+msgid "ANONYMOUS FTP"
+msgstr "匿名 FTP"
+
+msgid "DENY ANONYMOUS UPLOADS"
+msgstr "禁止匿名上传"
+
+msgid "NOT KEPT AFTER LINUX UPDATES"
+msgstr "LINUX 更新后不保留"
+
+msgid "UPDATING THE FTP SETTINGS..."
+msgstr "正在更新 FTP 设置..."
+
+msgid "ANONYMOUS UPLOADS DENIED"
+msgstr "已禁止匿名上传"
+
+msgid "CHANGE THE FTP SETTINGS"
+msgstr "更改 FTP 设置"
+
+msgid "MANAGE SERVICES"
+msgstr "管理服务"
+
+msgid "NETWORK SERVICES"
+msgstr "网络服务"
+
+msgid "MISTER STORAGE"
+msgstr "MISTER 存储"
+
+msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
+msgstr "MISTER 存放核心、设置和存档的位置"
+
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "MISTER 将重启以启用"
+
+msgid "SWITCH TO USB"
+msgstr "切换到 USB"
+
+msgid "NO USB DRIVE FOUND"
+msgstr "未找到 USB 驱动器"
+
+msgid "DRIVES"
+msgstr "驱动器"
+
 msgid "EJECT"
 msgstr "弹出磁盘"
+
+msgid "NETWORK SHARES"
+msgstr "网络共享"
+
+msgid "CHANGING THE STORAGE..."
+msgstr "正在更改存储..."
+
+msgid ""
+"THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
+"RESTART NOW?"
+msgstr ""
+"MISTER 重启后将使用新的存储。\n"
+"立即重启？"
+
+msgid "RESTART"
+msgstr "重启"
+
+msgid "LATER"
+msgstr "稍后"
+
+msgid "RESTARTING..."
+msgstr "正在重启..."
+
+msgid "CIFS"
+msgstr "CIFS"
+
+msgid "NOT SUPPORTED BY THE KERNEL"
+msgstr "内核不支持"
+
+msgid "ACTIONS"
+msgstr "操作"
+
+msgid "MOUNT NOW"
+msgstr "立即挂载"
+
+msgid "UNMOUNT"
+msgstr "取消挂载"
+
+msgid "SETTINGS FILE"
+msgstr "设置文件"
+
+msgid "SAVING..."
+msgstr "正在保存..."
+
+msgid "NETWORK SHARES MOUNTED"
+msgstr "网络共享已挂载"
+
+msgid "NETWORK SHARES UNMOUNTED"
+msgstr "网络共享已取消挂载"
+
+msgid "MISTER UPDATES"
+msgstr "MISTER 更新"
+
+msgid "LINUX VERSION"
+msgstr "LINUX 版本"
+
+msgid "RESTART MISTER"
+msgstr "重启 MISTER"
+
+msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
+msgstr "以完成 MAIN_MISTER 的更新"
 
 msgid "CHECK FOR UPDATES"
 msgstr "检查更新"
@@ -1340,12 +2795,85 @@ msgstr "检查更新"
 msgid "START UPDATE"
 msgstr "开始更新"
 
+msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
+msgstr "核心、MAIN_MISTER 及 DOWNLOADER.INI 中的其他文件"
+
+msgid "DATABASES"
+msgstr "数据库"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+msgid "LINUX UPDATE"
+msgstr "LINUX 更新"
+
+msgid "UPDATE STARTED"
+msgstr "更新已开始"
+
+msgid "UPDATES AVAILABLE"
+msgstr "有可用更新"
+
+msgid "MISTER IS UP TO DATE"
+msgstr "MISTER 已是最新版本"
+
+msgid "UPDATE CANCELLED"
+msgstr "更新已取消"
+
 #. Batocera: Installed
 msgid "INSTALLED"
 msgstr "已安装"
 
+msgid "NEW VERSION"
+msgstr "新版本"
+
+msgid "SAFEGUARDS"
+msgstr "安全检查"
+
+msgid "MEMORY"
+msgstr "内存"
+
+msgid "FREE SPACE"
+msgstr "可用空间"
+
+msgid "BOOT DISK"
+msgstr "启动盘"
+
+msgid "CANNOT INSTALL"
+msgstr "无法安装"
+
+msgid "A SAFEGUARD ABOVE IS NOT MET"
+msgstr "上方有一项安全检查未通过"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "正在进行更新：请在其结束后重试。"
+
+msgid "LINUX IS UP TO DATE"
+msgstr "LINUX 已是最新版本"
+
+msgid "LINUX UPDATE CANCELLED"
+msgstr "LINUX 更新已取消"
+
+msgid "ENABLE WEB API"
+msgstr "启用 WEB API"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "启用公共WEB API访问"
+
+msgid "WEB API TOKEN"
+msgstr "WEB API 令牌"
+
+msgid "ALLOW DESTRUCTIVE WEB API REQUESTS"
+msgstr "允许破坏性 WEB API 请求"
+
+msgid "Quit, reboot and game deletion requests"
+msgstr "退出、重启和删除游戏的请求"
+
+msgid ""
+"WEB API TOKEN\n"
+"{}"
+msgstr ""
+"WEB API 令牌\n"
+"{}"
 
 msgid "GO TO LETTER"
 msgstr "跳转至首字母"
@@ -1379,6 +2907,16 @@ msgstr "随机"
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "快速进入"
+
+msgid ""
+"A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
+"RESTART NOW?"
+msgstr ""
+"系统更新需要重启后才能启动游戏。\n"
+"立即重启？"
+
+msgid "RESTART NOW"
+msgstr "立即重启"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1444,6 +2982,9 @@ msgstr "选项"
 msgid "favorite"
 msgstr "收藏"
 
+msgid "search/random"
+msgstr "搜索/随机"
+
 msgid ""
 "CALIBRATING GUN\n"
 "Fire on targets to calibrate"
@@ -1480,6 +3021,9 @@ msgstr "更改"
 msgid "move cursor"
 msgstr "移动鼠标"
 
+msgid "stop editing"
+msgstr "停止编辑"
+
 #. Batocera: EDIT
 msgid "edit"
 msgstr "编辑"
@@ -1492,6 +3036,9 @@ msgstr "未检测到游戏手柄"
 
 msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
 msgstr "请按住控制器上的任意按键以继续配置。"
+
+msgid "PRESS F4 TO QUIT AT ANY TIME."
+msgstr "随时按 F4 退出。"
 
 msgid "PRESS ESC OR A HOTKEY TO CANCEL."
 msgstr "按ESC或热键取消。"
@@ -1516,6 +3063,18 @@ msgstr "方向键右"
 msgid "SELECT"
 msgstr "选择"
 
+msgid "BUTTON A / EAST"
+msgstr "A 键 / 东"
+
+msgid "BUTTON B / SOUTH"
+msgstr "B 键 / 南"
+
+msgid "BUTTON X / NORTH"
+msgstr "X 键 / 北"
+
+msgid "BUTTON Y / WEST"
+msgstr "Y 键 / 西"
+
 msgid "LEFT SHOULDER"
 msgstr "左肩键"
 
@@ -1536,6 +3095,33 @@ msgstr "左摇杆按下"
 msgid "RIGHT THUMB"
 msgstr "右摇杆按下"
 
+msgid "LEFT ANALOG UP"
+msgstr "左摇杆上"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "左摇杆下"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "左摇杆左"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "左摇杆右"
+
+msgid "RIGHT ANALOG UP"
+msgstr "右摇杆上"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "右摇杆下"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "右摇杆左"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "右摇杆右"
+
+msgid "HOTKEY ENABLE"
+msgstr "热键启用"
+
 msgid "CONFIGURING"
 msgstr "配置"
 
@@ -1555,6 +3141,40 @@ msgstr "长按任意键跳过"
 msgid "-NOT DEFINED-"
 msgstr "-未定义-"
 
+msgid "Could not save the mapping for MiSTer cores: {}"
+msgstr "无法保存 MiSTer 核心的映射：{}"
+
+msgid ""
+"CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\n"
+"OSD MENU: {}"
+msgstr ""
+"手柄按键映射也已为 MISTER 核心保存。\n"
+"OSD 菜单：{}"
+
+msgid "NOT IN MISTER'S MAPPING"
+msgstr "不在 MISTER 的映射中"
+
+msgid "SAME INPUT AS ANOTHER BUTTON"
+msgstr "与另一按键的输入相同"
+
+msgid "AXIS DIRECTION MISTER IGNORES"
+msgstr "MISTER 忽略的轴方向"
+
+msgid "SEEN AS A KEYBOARD KEY BY MISTER"
+msgstr "被 MISTER 视为键盘按键"
+
+msgid "DIAGONAL"
+msgstr "斜向"
+
+msgid "NOT ON THIS DEVICE"
+msgstr "此设备上没有"
+
+msgid "NOT A JOYSTICK INPUT"
+msgstr "非手柄输入"
+
+msgid "IGNORED ({}): {}"
+msgstr "已忽略（{}）：{}"
+
 msgid "PRESS ANYTHING"
 msgstr "按任意键"
 
@@ -1565,6 +3185,18 @@ msgstr "按键已被占用"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "长按 {}S 跳过"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "SHIFT键可切换大小写或特殊字符"
+
+msgid "ALT GR"
+msgstr "右ALT键"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "空格"
 
 #. Batocera: START
 msgid "start"

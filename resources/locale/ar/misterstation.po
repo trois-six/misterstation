@@ -1335,6 +1335,9 @@ msgstr "تفعيل الواي فاي"
 msgid "WI-FI NETWORKS"
 msgstr "شبكات الواي فاي"
 
+msgid "N/A"
+msgstr "غير متاح"
+
 msgid "WI-FI COUNTRY"
 msgstr "دولة الواي فاي"
 
@@ -1602,6 +1605,18 @@ msgstr[2] "اضغط مطولا لـ {} للتجاهل"
 msgstr[3] "اضغط مطولا لـ {} للتجاهل"
 msgstr[4] "اضغط مطولا لـ {} للتجاهل"
 msgstr[5] "اضغط مطولا لـ {} للتجاهل"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "تبديل لـ عالي، منخفض وخاص"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "تبديل (shift)"
+
+msgid "SPACE"
+msgstr "مسافة"
 
 #. Batocera: START
 msgid "start"

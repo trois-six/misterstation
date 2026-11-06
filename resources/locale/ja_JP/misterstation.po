@@ -2,11 +2,19 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: mikakunin
+# Completed with scripts/locale-extra/ja_JP.po (messages Batocera
+# does not translate), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: ja_JP\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Editing the '{}' Collection. Add/remove games with Y."
+msgstr "コレクション '{}' を編集中。Yでゲームを追加/削除します。"
+
+msgid "Finished editing the '{}' Collection."
+msgstr "コレクション '{}' の編集を終了しました。"
 
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
@@ -15,6 +23,9 @@ msgstr "'{}' を '{}' に追加しました"
 #. Batocera: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "'{}' を '{}' から削除しました"
+
+msgid "Press again to remove from '{}'"
+msgstr "もう一度押すと '{}' から削除"
 
 msgid "QUIT"
 msgstr "終了"
@@ -41,6 +52,9 @@ msgstr "いいえ"
 msgid "PLEASE WAIT"
 msgstr "お待ちください"
 
+msgid "ZAPAROO"
+msgstr "ZAPAROO"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "このゲーム用のNFCタグを作成"
 
@@ -56,6 +70,15 @@ msgstr "NFCタグを書き込みしています…"
 #. Batocera: CANCEL
 msgid "cancel"
 msgstr "キャンセル"
+
+msgid "add star"
+msgstr "星を追加"
+
+msgid "Result name"
+msgstr "結果の名前"
+
+msgid "Result desc"
+msgstr "結果の説明"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -84,6 +107,9 @@ msgstr "プレイヤー数:"
 msgid "WORKING..."
 msgstr "処理中…"
 
+msgid "FINISH"
+msgstr "終了"
+
 msgid "NO GAMES FOUND - SKIP"
 msgstr "ゲームが見つかりません - スキップ"
 
@@ -98,6 +124,9 @@ msgstr "ダウンロード中"
 
 msgid "SEARCH FOR"
 msgstr "検索"
+
+msgid "DOWNLOADING VIDEO"
+msgstr "動画をダウンロード中"
 
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
@@ -115,8 +144,14 @@ msgstr "表示するシステム"
 msgid "GROUPED SYSTEMS"
 msgstr "システムのグループ化"
 
+msgid "RANDOM GAME COLLECTION SETTINGS"
+msgstr "ランダムゲームコレクション設定"
+
 msgid "CREATE CUSTOM COLLECTION"
 msgstr "コレクション作成"
+
+msgid "FINISH EDITING '{}' COLLECTION"
+msgstr "コレクション '{}' の編集を終了"
 
 msgid "CREATE NEW EDITABLE COLLECTION"
 msgstr "コレクションを作成"
@@ -151,6 +186,9 @@ msgstr "コレクションとシステムの並べ替え"
 msgid "SORT SYSTEMS"
 msgstr "各システムの並び替え"
 
+msgid "SORT CUSTOM COLLECTIONS AND SYSTEMS"
+msgstr "カスタムコレクションとシステムの並べ替え"
+
 msgid "GROUP CUSTOM COLLECTIONS"
 msgstr "カスタムコレクションのグループ化"
 
@@ -167,6 +205,9 @@ msgstr "常に"
 msgid "SHOW SYSTEM NAME IN COLLECTIONS"
 msgstr "コレクションにシステム名を表示"
 
+msgid "SHOW PARENTHESIS IN COLLECTIONS"
+msgstr "コレクションで括弧内を表示"
+
 msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
 msgstr "非表示システムにあるゲームをコレクションに表示"
 
@@ -178,6 +219,15 @@ msgstr "システムが1つしかないグループは表示しない"
 
 msgid "UPDATE GAMELISTS"
 msgstr "ゲームリストを更新"
+
+msgid "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL."
+msgstr "(Y)を2回押すとお気に入り/コレクションから削除"
+
+msgid "ADD/REMOVE GAMES WHILE SCREENSAVER TO"
+msgstr "スクリーンセーバー中のゲーム追加/削除先"
+
+msgid "<DEFAULT>"
+msgstr "<標準>"
 
 msgid "BACK"
 msgstr "戻る"
@@ -191,14 +241,26 @@ msgstr "コレクション名 登録"
 msgid "CREATE FROM THEME"
 msgstr "テーマから作成（テーマで用意されたコレクション）"
 
+msgid "Failed creating '{}' Collection. See log for details."
+msgstr "コレクション '{}' の作成に失敗しました。詳細はログを参照してください。"
+
 msgid "SELECT COLLECTIONS"
 msgstr "コレクションを選択"
 
 msgid "AUTOMATIC GAME COLLECTIONS"
 msgstr "基本ゲームコレクション"
 
+msgid "COLLECTIONS PER GENRE"
+msgstr "ジャンル別コレクション"
+
+msgid "COLLECTIONS PER ARCADE SYSTEM"
+msgstr "アーケードシステム別コレクション"
+
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "マイコレクション"
+
+msgid "DYNAMIC GAME COLLECTIONS"
+msgstr "システム・項目別コレクション"
 
 #. Batocera: BACK
 msgid "back"
@@ -221,6 +283,9 @@ msgstr "シンデン ライトガン 設定"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "BLUETOOTH DEVICES"
+msgstr "BLUETOOTH デバイス"
 
 msgid "DISPLAY OPTIONS"
 msgstr "表示設定"
@@ -292,9 +357,28 @@ msgstr "青"
 msgid "BORDER RATIO"
 msgstr "境界サイズ"
 
+msgid "MAIN_MISTER MAPPINGS"
+msgstr "MAIN_MISTER ボタン設定"
+
+msgid "DEFINED"
+msgstr "設定済み"
+
+msgid "GAMECONTROLLERDB"
+msgstr "GAMECONTROLLERDB"
+
+msgid "MAIN'S DEFAULT"
+msgstr "MAIN の標準"
+
 #. Batocera: Unknown
 msgid "UNKNOWN"
 msgstr "---"
+
+msgid ""
+"RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+msgstr "{} の MAIN_MISTER ボタン設定をリセットしますか？各コアのボタン設定を含む {} 個のファイルが削除されます。"
+
+msgid "COULD NOT DELETE THE MAPPING FILES: {}"
+msgstr "ボタン設定ファイルを削除できませんでした: {}"
 
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
 msgstr "ESメニューの 決定 とキャンセル のボタン入れ替え"
@@ -392,6 +476,9 @@ msgstr "スクリーンショットフォルダ"
 #. Batocera: SELECT
 msgid "select"
 msgstr "セレクト(選択)"
+
+msgid "Unlocked on: {} - HARDCORE MODE"
+msgstr "ロック解除: {} - ハードコアモード"
 
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "このゲームにはまだアチーブメントがありません"
@@ -501,8 +588,14 @@ msgstr "操作"
 msgid "RESET FILTERS"
 msgstr "フィルタのリセット"
 
+msgid "FILTER GAMELIST"
+msgstr "ゲームリストのフィルタ"
+
 msgid "SELECT RANDOM GAME"
 msgstr "ランダムにゲーム選択"
+
+msgid "JUMP TO ..."
+msgstr "ジャンプ ..."
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -513,6 +606,12 @@ msgstr "ゲームの並び替え"
 
 msgid "COLLECTION"
 msgstr "コレクション"
+
+msgid "ADD/REMOVE GAMES TO THIS GAME COLLECTION"
+msgstr "このコレクションにゲームを追加/削除"
+
+msgid "GET NEW RANDOM GAMES"
+msgstr "新しいランダムゲームを取得"
 
 msgid "VIEW OPTIONS"
 msgstr "表示設定"
@@ -540,6 +639,19 @@ msgstr "スクリーンセーバー操作(スタートでそのゲームを開�
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "スクリーンセーバー種類"
 
+msgid ""
+"The \"Random Video\" screensaver shows videos from your gamelist.\n"
+"\n"
+"If you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n"
+"\n"
+"More options in the \"UI Settings\" > \"Video Screensaver\" menu."
+msgstr ""
+"「ランダム動画」スクリーンセーバーはゲームリストの動画を表示します。\n"
+"\n"
+"動画がない場合や、選ばれたゲームに数回続けて動画がない場合は、黒い画面になります。\n"
+"\n"
+"その他の設定は「ユーザーインターフェイス 設定」>「映像スクリーンセーバー」メニューにあります。"
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "スクリーンセーバー実行時音楽を停止"
 
@@ -549,6 +661,33 @@ msgstr "映像スクリーンセーバー設定"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "スライドショーセーバー設定"
+
+msgid "SYSTEM SLEEP AFTER"
+msgstr "システムスリープ開始時間"
+
+msgid ""
+"One time note: Enabling the system sleep time will trigger user-defined scripts."
+msgstr "注意(一度のみ表示): システムスリープ時間を有効にすると、ユーザー定義のスクリプトが実行されます。"
+
+msgid ""
+"\n"
+"Please see Retropie/Emulationstation Wiki on events for details."
+msgstr ""
+"\n"
+"詳しくは Retropie/Emulationstation Wiki のイベントの項目を参照してください。"
+
+msgid ""
+"The system sleep delay is enabled, but is less than or equal to the screen saver start delay."
+msgstr "システムスリープ時間が有効ですが、スクリーンセーバー開始時間以下になっています。"
+
+msgid ""
+"\n"
+"\n"
+"Adjusted system sleep time to {} minutes."
+msgstr ""
+"\n"
+"\n"
+"システムスリープ時間を {} 分に調整しました。"
 
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
@@ -573,6 +712,9 @@ msgstr "ユーザーインターフェイス 設定"
 msgid "GAME SETTINGS"
 msgstr "ゲーム(エミュレータ)設定"
 
+msgid "OTHER SETTINGS"
+msgstr "その他の設定"
+
 msgid "CONFIGURE INPUT"
 msgstr "ボタン設定"
 
@@ -591,14 +733,45 @@ msgstr "ユーザーインターフェイスモードのロック解除"
 msgid "SCRAPE FROM"
 msgstr "スクレイプ元"
 
+msgid "SCRAPE RATINGS"
+msgstr "評価をスクレイプ"
+
 msgid "SCRAPE NOW"
 msgstr "取得開始"
 
 msgid "SYSTEM VOLUME"
 msgstr "メイン音量"
 
+msgid "AUDIO CARD"
+msgstr "オーディオカード"
+
+msgid "AUDIO DEVICE"
+msgstr "オーディオデバイス"
+
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "操作音を有効"
+
+msgid "ENABLE VIDEO AUDIO"
+msgstr "動画音声を有効"
+
+msgid "OMX PLAYER AUDIO DEVICE"
+msgstr "OMX PLAYER オーディオデバイス"
+
+msgid "UI MODE"
+msgstr "UIモード"
+
+msgid ""
+"You are changing the UI to a restricted mode:\n"
+"{}\n"
+msgstr ""
+"UIを制限モードに変更します:\n"
+"{}\n"
+
+msgid "This will hide most menu-options to prevent changes to the system.\n"
+msgstr "システムの変更を防ぐため、ほとんどのメニュー項目が非表示になります。\n"
+
+msgid "To unlock and return to the full UI, enter this code: \n"
+msgstr "ロックを解除して通常のUIに戻るには、このコードを入力してください: \n"
 
 msgid "Do you want to proceed?"
 msgstr "続行しますか？"
@@ -612,6 +785,9 @@ msgstr "クイックシステム選択"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "メニュー回転(カルーセル)効果"
 
+msgid "TRANSITION STYLE"
+msgstr "画面遷移スタイル"
+
 msgid "THEME SET"
 msgstr "テーマ選択"
 
@@ -621,6 +797,12 @@ msgstr "テーマ設定"
 #. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "ソート時に「The,a,an」を無視"
+
+msgid "Files sorted"
+msgstr "ファイルを並べ替えました"
+
+msgid "USE FULL SCREEN PAGING FOR LB/RB"
+msgstr "LB/RBで1画面ずつスクロール"
 
 msgid "START ON SYSTEM"
 msgstr "最初に表示するシステム"
@@ -641,6 +823,9 @@ msgstr "オンスクリーン ヘルプ"
 msgid "ENABLE FILTERS"
 msgstr "ゲームフィルタを有効"
 
+msgid "DISABLE START MENU IN KID MODE"
+msgstr "キッズモードでスタートメニューを無効"
+
 msgid "VRAM LIMIT"
 msgstr "VRAM 制限(ESテーマ用)"
 
@@ -648,9 +833,15 @@ msgstr "VRAM 制限(ESテーマ用)"
 msgid "POWER SAVER MODES"
 msgstr "省電力モード(小型マシン用)"
 
+msgid "SAVE METADATA"
+msgstr "メタ情報を保存"
+
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
 msgstr "ゲームリストを更新しない"
+
+msgid "ASYNC FILE IO"
+msgstr "ファイルの非同期読み書き"
 
 msgid "SEARCH FOR LOCAL ART"
 msgstr "ローカルアートの検索"
@@ -662,6 +853,9 @@ msgstr "非表示設定ファイルを表示"
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "OMX PLAYERを使用(ハードウェア)"
 
+msgid "INDEX FILES DURING SCREENSAVER"
+msgstr "スクリーンセーバー中にファイルをインデックス化"
+
 msgid "SHOW FRAMERATE"
 msgstr "フレームレート表示"
 
@@ -671,6 +865,9 @@ msgstr "ボタン設定してもよろしいですか？"
 
 msgid "REALLY RESTART?"
 msgstr "本当に再起動しますか？"
+
+msgid "RESTART EMULATIONSTATION"
+msgstr "EMULATIONSTATION を再起動"
 
 msgid "REALLY QUIT?"
 msgstr "本当に終了しますか？"
@@ -862,8 +1059,32 @@ msgstr "保存"
 msgid "DELETE"
 msgstr "削除"
 
+msgid "RANDOM COLLECTION"
+msgstr "ランダムコレクション"
+
+msgid "INCLUDE SYSTEMS"
+msgstr "含めるシステム"
+
+msgid "INCLUDE AUTO COLLECTIONS"
+msgstr "含める基本コレクション"
+
+msgid "INCLUDE CUSTOM COLLECTIONS"
+msgstr "含めるカスタムコレクション"
+
+msgid "EXCLUDE GAMES FROM"
+msgstr "ゲームを除外するコレクション"
+
+msgid "<NONE>"
+msgstr "<無し>"
+
+msgid "MAX GAMES"
+msgstr "最大ゲーム数"
+
 msgid "ALL"
 msgstr "すべて"
+
+msgid "INCLUDE GAMES FROM"
+msgstr "ゲームの取得元"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -877,6 +1098,9 @@ msgstr "ユーザー名"
 
 msgid "PASSWORD"
 msgstr "パスワード"
+
+msgid "WEB API KEY"
+msgstr "WEB API キー"
 
 msgid "RETROACHIEVEMENTS UNLOCK SOUND"
 msgstr "RETROACHIEVEMENTロック解除効果音"
@@ -934,8 +1158,28 @@ msgstr "削除"
 msgid "copy to free slot"
 msgstr "空スロットにコピー"
 
+msgid "GAME {} OF {} - {}"
+msgstr "ゲーム {}/{} - {}"
+
+msgid "NO GAMES WERE SCRAPED."
+msgstr "スクレイプされたゲームはありません。"
+
+msgid "SCRAPING IN PROGRESS"
+msgstr "スクレイプ中"
+
 msgid "SYSTEM"
 msgstr "システム"
+
+msgid "STOP"
+msgstr "中止"
+
+msgid "{} GAME SUCCESSFULLY SCRAPED!"
+msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
+msgstr[0] "{} 本のゲームをスクレイプしました！"
+
+msgid "{} GAME SKIPPED."
+msgid_plural "{} GAMES SKIPPED."
+msgstr[0] "{} 本のゲームをスキップしました。"
 
 msgid "LAST DAY"
 msgstr "昨日"
@@ -1012,6 +1256,18 @@ msgstr "ロゴ(マーキー) ソース元"
 msgid "PREFERED REGION"
 msgstr "ゲーム優先リージョン<region>"
 
+msgid "EUROPE"
+msgstr "ヨーロッパ"
+
+msgid "USA"
+msgstr "アメリカ"
+
+msgid "JAPAN"
+msgstr "日本"
+
+msgid "WORLD"
+msgstr "ワールド"
+
 msgid "OVERWRITE NAMES"
 msgstr "名前を上書き"
 
@@ -1060,6 +1316,9 @@ msgstr "クライアントID"
 msgid "CLIENT SECRET"
 msgstr "隠しクライアント"
 
+msgid "HFSDB"
+msgstr "HFSDB"
+
 msgid "SHOW DATE TIME"
 msgstr "日時を表示"
 
@@ -1075,6 +1334,15 @@ msgstr "ゲーム情報としてマーキーを使用"
 msgid "DECORATION SET USED"
 msgstr "使用するベゼル"
 
+msgid "SWAP MEDIA AFTER (SECS)"
+msgstr "メディア変更時間(秒)"
+
+msgid "STRETCH MEDIA"
+msgstr "メディアを拡大"
+
+msgid "BACKGROUND AUDIO"
+msgstr "バックグラウンド音声"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "カスタム画像を使用"
@@ -1082,6 +1350,9 @@ msgstr "カスタム画像を使用"
 #. Batocera: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "カスタム画像のディレクトリ"
+
+msgid "CUSTOM MEDIA DIR RECURSIVE"
+msgstr "カスタム画像のディレクトリ(サブフォルダ含む)"
 
 #. Batocera: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
@@ -1237,6 +1508,27 @@ msgstr "ゲーム情報を表示"
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "動画音声をミュート"
 
+msgid "VIDEO RESOLUTION"
+msgstr "動画の解像度"
+
+msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
+msgstr "VLC: スクリーンセーバー動画の解像度"
+
+msgid "GAME INFO ALIGNMENT"
+msgstr "ゲーム情報の配置"
+
+msgid "OMX: GAME INFO ALIGNMENT"
+msgstr "OMX: ゲーム情報の配置"
+
+msgid "OMX: GAME INFO FONT SIZE"
+msgstr "OMX: ゲーム情報のフォントサイズ"
+
+msgid "OMX: PATH TO FONT FILE"
+msgstr "OMX: フォントファイルのパス"
+
+msgid "OMX: PATH TO ITALIC FONT FILE"
+msgstr "OMX: 斜体フォントファイルのパス"
+
 msgid "USE CUSTOM VIDEOS"
 msgstr "カスタム動画を使用"
 
@@ -1248,6 +1540,9 @@ msgstr "カスタムディレクトリのサブフォルダの動画を使用"
 
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "カスタム動画ファイル拡張子"
+
+msgid "GOT IT!"
+msgstr "了解！"
 
 msgid "ACCOUNTS"
 msgstr "アカウント"
@@ -1282,6 +1577,9 @@ msgstr "スクリーンリーダー（音声合成）"
 msgid "NETWORK SETTINGS"
 msgstr "ネットワーク設定"
 
+msgid "CONTROLLERS"
+msgstr "コントローラー"
+
 msgid "SERVICES"
 msgstr "サービス(その他の機能)"
 
@@ -1291,9 +1589,39 @@ msgstr "セキュリティ"
 msgid "STORAGE"
 msgstr "ストレージ"
 
+msgid "VIDEO & AUDIO"
+msgstr "映像と音声"
+
+msgid "DATE & TIME"
+msgstr "日付と時刻"
+
+msgid "UPDATES"
+msgstr "更新"
+
+msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
+msgstr "無効なPINコード: 1〜16文字"
+
+msgid "INVALID PASSKEY: 6 DIGITS"
+msgstr "無効なパスキー: 6桁の数字"
+
+msgid "STATUS"
+msgstr "状態"
+
+msgid "UNAVAILABLE"
+msgstr "利用不可"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "お待ちください..."
+
+msgid "SERVICE NOT RUNNING"
+msgstr "サービスが実行されていません"
+
+msgid "BLUETOOTH ADAPTER"
+msgstr "BLUETOOTH アダプター"
+
+msgid "RESET THE USB BLUETOOTH ADAPTER"
+msgstr "USB BLUETOOTH アダプターをリセット"
 
 msgid "ENABLE BLUETOOTH"
 msgstr "BLUETOOTH を有効"
@@ -1301,16 +1629,52 @@ msgstr "BLUETOOTH を有効"
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "BLUETOOTH コントローラーをペアリング"
 
+msgid "PUT YOUR PAD IN PAIRING MODE"
+msgstr "パッドをペアリングモードにしてください"
+
+msgid "SEARCH FOR DEVICES"
+msgstr "デバイスを検索"
+
+msgid "PAIRED DEVICES"
+msgstr "ペアリング済みデバイス"
+
+msgid "NO PAIRED DEVICES"
+msgstr "ペアリング済みデバイスはありません"
+
+msgid "DEVICES IN RANGE"
+msgstr "近くのデバイス"
+
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "検索中..."
 
+msgid "FORGET ALL DEVICES"
+msgstr "すべてのデバイスを削除"
+
+msgid "FORGET EVERY PAIRED BLUETOOTH DEVICE?"
+msgstr "ペアリング済みの BLUETOOTH デバイスをすべて削除しますか？"
+
+msgid "RESET THE BLUETOOTH ADAPTER"
+msgstr "BLUETOOTH アダプターをリセット"
+
+msgid "NO USB BLUETOOTH ADAPTER FOUND"
+msgstr "USB BLUETOOTH アダプターが見つかりません"
+
+msgid "USB BLUETOOTH ADAPTER RESET"
+msgstr "USB BLUETOOTH アダプターをリセットしました"
+
 msgid "DEVICE OPTIONS"
 msgstr "デバイスオプション"
+
+msgid "ADDRESS"
+msgstr "アドレス"
 
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "バッテリー"
+
+msgid "TRUSTED"
+msgstr "信頼済み"
 
 msgid "DISCONNECT"
 msgstr "接続解除"
@@ -1318,14 +1682,905 @@ msgstr "接続解除"
 msgid "CONNECT"
 msgstr "接続"
 
+msgid "FORGET THIS DEVICE"
+msgstr "このデバイスを削除"
+
+msgid "NO CONTROLLERS DETECTED"
+msgstr "コントローラーが検出されません"
+
+msgid "BLUETOOTH SETTINGS"
+msgstr "BLUETOOTH 設定"
+
+msgid "ES CONFIGURATION"
+msgstr "ES のボタン設定"
+
+msgid "MISTER MAPPING"
+msgstr "MISTER ボタン設定"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "コア別ボタン設定"
+
+msgid "DEFINE BUTTONS"
+msgstr "ボタンを割り当て"
+
+msgid "RESET MISTER MAPPINGS"
+msgstr "MISTER ボタン設定をリセット"
+
+msgid "MISTER MAPPINGS RESET"
+msgstr "MISTER ボタン設定をリセットしました"
+
+msgid "Afghanistan"
+msgstr "アフガニスタン"
+
+msgid "Albania"
+msgstr "アルバニア"
+
+msgid "Algeria"
+msgstr "アルジェリア"
+
+msgid "Andorra"
+msgstr "アンドラ"
+
+msgid "Angola"
+msgstr "アンゴラ"
+
+msgid "Anguilla"
+msgstr "アンギラ"
+
+msgid "Antarctica"
+msgstr "南極"
+
+msgid "Antigua & Barbuda"
+msgstr "アンティグア・バーブーダ"
+
+msgid "Argentina"
+msgstr "アルゼンチン"
+
+msgid "Armenia"
+msgstr "アルメニア"
+
+msgid "Aruba"
+msgstr "アルバ"
+
+msgid "Australia"
+msgstr "オーストラリア"
+
+msgid "Austria"
+msgstr "オーストリア"
+
+msgid "Azerbaijan"
+msgstr "アゼルバイジャン"
+
+msgid "Bahamas"
+msgstr "バハマ"
+
+msgid "Bahrain"
+msgstr "バーレーン"
+
+msgid "Bangladesh"
+msgstr "バングラデシュ"
+
+msgid "Barbados"
+msgstr "バルバドス"
+
+msgid "Belarus"
+msgstr "ベラルーシ"
+
+msgid "Belgium"
+msgstr "ベルギー"
+
+msgid "Belize"
+msgstr "ベリーズ"
+
+msgid "Benin"
+msgstr "ベナン"
+
+msgid "Bermuda"
+msgstr "バミューダ"
+
+msgid "Bhutan"
+msgstr "ブータン"
+
+msgid "Bolivia"
+msgstr "ボリビア"
+
+msgid "Bosnia & Herzegovina"
+msgstr "ボスニア・ヘルツェゴビナ"
+
+msgid "Botswana"
+msgstr "ボツワナ"
+
+msgid "Bouvet Island"
+msgstr "ブーベ島"
+
+msgid "Brazil"
+msgstr "ブラジル"
+
+msgid "Britain (UK)"
+msgstr "イギリス (英国)"
+
+msgid "British Indian Ocean Territory"
+msgstr "イギリス領インド洋地域"
+
+msgid "Brunei"
+msgstr "ブルネイ"
+
+msgid "Bulgaria"
+msgstr "ブルガリア"
+
+msgid "Burkina Faso"
+msgstr "ブルキナファソ"
+
+msgid "Burundi"
+msgstr "ブルンジ"
+
+msgid "Cambodia"
+msgstr "カンボジア"
+
+msgid "Cameroon"
+msgstr "カメルーン"
+
+msgid "Canada"
+msgstr "カナダ"
+
+msgid "Cape Verde"
+msgstr "カーボベルデ"
+
+msgid "Caribbean NL"
+msgstr "カリブ・オランダ"
+
+msgid "Cayman Islands"
+msgstr "ケイマン諸島"
+
+msgid "Central African Rep."
+msgstr "中央アフリカ"
+
+msgid "Chad"
+msgstr "チャド"
+
+msgid "Chile"
+msgstr "チリ"
+
+msgid "China"
+msgstr "中国"
+
+msgid "Christmas Island"
+msgstr "クリスマス島"
+
+msgid "Cocos (Keeling) Islands"
+msgstr "ココス (キーリング) 諸島"
+
+msgid "Colombia"
+msgstr "コロンビア"
+
+msgid "Comoros"
+msgstr "コモロ"
+
+msgid "Congo (Dem. Rep.)"
+msgstr "コンゴ (民主共和国)"
+
+msgid "Congo (Rep.)"
+msgstr "コンゴ (共和国)"
+
+msgid "Cook Islands"
+msgstr "クック諸島"
+
+msgid "Costa Rica"
+msgstr "コスタリカ"
+
+msgid "Croatia"
+msgstr "クロアチア"
+
+msgid "Cuba"
+msgstr "キューバ"
+
+msgid "Curaçao"
+msgstr "キュラソー"
+
+msgid "Cyprus"
+msgstr "キプロス"
+
+msgid "Czech Republic"
+msgstr "チェコ"
+
+msgid "Côte d’Ivoire"
+msgstr "コートジボワール"
+
+msgid "Denmark"
+msgstr "デンマーク"
+
+msgid "Djibouti"
+msgstr "ジブチ"
+
+msgid "Dominica"
+msgstr "ドミニカ国"
+
+msgid "Dominican Republic"
+msgstr "ドミニカ共和国"
+
+msgid "East Timor"
+msgstr "東ティモール"
+
+msgid "Ecuador"
+msgstr "エクアドル"
+
+msgid "Egypt"
+msgstr "エジプト"
+
+msgid "El Salvador"
+msgstr "エルサルバドル"
+
+msgid "Equatorial Guinea"
+msgstr "赤道ギニア"
+
+msgid "Eritrea"
+msgstr "エリトリア"
+
+msgid "Estonia"
+msgstr "エストニア"
+
+msgid "Eswatini (Swaziland)"
+msgstr "エスワティニ (スワジランド)"
+
+msgid "Ethiopia"
+msgstr "エチオピア"
+
+msgid "Falkland Islands"
+msgstr "フォークランド諸島"
+
+msgid "Faroe Islands"
+msgstr "フェロー諸島"
+
+msgid "Fiji"
+msgstr "フィジー"
+
+msgid "Finland"
+msgstr "フィンランド"
+
+msgid "France"
+msgstr "フランス"
+
+msgid "French Guiana"
+msgstr "フランス領ギアナ"
+
+msgid "French Polynesia"
+msgstr "フランス領ポリネシア"
+
+msgid "French S. Terr."
+msgstr "フランス領南方地域"
+
+msgid "Gabon"
+msgstr "ガボン"
+
+msgid "Gambia"
+msgstr "ガンビア"
+
+msgid "Georgia"
+msgstr "ジョージア"
+
+msgid "Germany"
+msgstr "ドイツ"
+
+msgid "Ghana"
+msgstr "ガーナ"
+
+msgid "Gibraltar"
+msgstr "ジブラルタル"
+
+msgid "Greece"
+msgstr "ギリシャ"
+
+msgid "Greenland"
+msgstr "グリーンランド"
+
+msgid "Grenada"
+msgstr "グレナダ"
+
+msgid "Guadeloupe"
+msgstr "グアドループ"
+
+msgid "Guam"
+msgstr "グアム"
+
+msgid "Guatemala"
+msgstr "グアテマラ"
+
+msgid "Guernsey"
+msgstr "ガーンジー"
+
+msgid "Guinea"
+msgstr "ギニア"
+
+msgid "Guinea-Bissau"
+msgstr "ギニアビサウ"
+
+msgid "Guyana"
+msgstr "ガイアナ"
+
+msgid "Haiti"
+msgstr "ハイチ"
+
+msgid "Heard Island & McDonald Islands"
+msgstr "ハード島・マクドナルド諸島"
+
+msgid "Honduras"
+msgstr "ホンジュラス"
+
+msgid "Hong Kong"
+msgstr "香港"
+
+msgid "Hungary"
+msgstr "ハンガリー"
+
+msgid "Iceland"
+msgstr "アイスランド"
+
+msgid "India"
+msgstr "インド"
+
+msgid "Indonesia"
+msgstr "インドネシア"
+
+msgid "Iran"
+msgstr "イラン"
+
+msgid "Iraq"
+msgstr "イラク"
+
+msgid "Ireland"
+msgstr "アイルランド"
+
+msgid "Isle of Man"
+msgstr "マン島"
+
+msgid "Israel"
+msgstr "イスラエル"
+
+msgid "Italy"
+msgstr "イタリア"
+
+msgid "Jamaica"
+msgstr "ジャマイカ"
+
+msgid "Japan"
+msgstr "日本"
+
+msgid "Jersey"
+msgstr "ジャージー"
+
+msgid "Jordan"
+msgstr "ヨルダン"
+
+msgid "Kazakhstan"
+msgstr "カザフスタン"
+
+msgid "Kenya"
+msgstr "ケニア"
+
+msgid "Kiribati"
+msgstr "キリバス"
+
+msgid "Korea (North)"
+msgstr "北朝鮮"
+
+msgid "Korea (South)"
+msgstr "韓国"
+
+msgid "Kuwait"
+msgstr "クウェート"
+
+msgid "Kyrgyzstan"
+msgstr "キルギス"
+
+msgid "Laos"
+msgstr "ラオス"
+
+msgid "Latvia"
+msgstr "ラトビア"
+
+msgid "Lebanon"
+msgstr "レバノン"
+
+msgid "Lesotho"
+msgstr "レソト"
+
+msgid "Liberia"
+msgstr "リベリア"
+
+msgid "Libya"
+msgstr "リビア"
+
+msgid "Liechtenstein"
+msgstr "リヒテンシュタイン"
+
+msgid "Lithuania"
+msgstr "リトアニア"
+
+msgid "Luxembourg"
+msgstr "ルクセンブルク"
+
+msgid "Macau"
+msgstr "マカオ"
+
+msgid "Madagascar"
+msgstr "マダガスカル"
+
+msgid "Malawi"
+msgstr "マラウイ"
+
+msgid "Malaysia"
+msgstr "マレーシア"
+
+msgid "Maldives"
+msgstr "モルディブ"
+
+msgid "Mali"
+msgstr "マリ"
+
+msgid "Malta"
+msgstr "マルタ"
+
+msgid "Marshall Islands"
+msgstr "マーシャル諸島"
+
+msgid "Martinique"
+msgstr "マルティニーク"
+
+msgid "Mauritania"
+msgstr "モーリタニア"
+
+msgid "Mauritius"
+msgstr "モーリシャス"
+
+msgid "Mayotte"
+msgstr "マヨット"
+
+msgid "Mexico"
+msgstr "メキシコ"
+
+msgid "Micronesia"
+msgstr "ミクロネシア"
+
+msgid "Moldova"
+msgstr "モルドバ"
+
+msgid "Monaco"
+msgstr "モナコ"
+
+msgid "Mongolia"
+msgstr "モンゴル"
+
+msgid "Montenegro"
+msgstr "モンテネグロ"
+
+msgid "Montserrat"
+msgstr "モントセラト"
+
+msgid "Morocco"
+msgstr "モロッコ"
+
+msgid "Mozambique"
+msgstr "モザンビーク"
+
+msgid "Myanmar (Burma)"
+msgstr "ミャンマー (ビルマ)"
+
+msgid "Namibia"
+msgstr "ナミビア"
+
+msgid "Nauru"
+msgstr "ナウル"
+
+msgid "Nepal"
+msgstr "ネパール"
+
+msgid "Netherlands"
+msgstr "オランダ"
+
+msgid "New Caledonia"
+msgstr "ニューカレドニア"
+
+msgid "New Zealand"
+msgstr "ニュージーランド"
+
+msgid "Nicaragua"
+msgstr "ニカラグア"
+
+msgid "Niger"
+msgstr "ニジェール"
+
+msgid "Nigeria"
+msgstr "ナイジェリア"
+
+msgid "Niue"
+msgstr "ニウエ"
+
+msgid "Norfolk Island"
+msgstr "ノーフォーク島"
+
+msgid "North Macedonia"
+msgstr "北マケドニア"
+
+msgid "Northern Mariana Islands"
+msgstr "北マリアナ諸島"
+
+msgid "Norway"
+msgstr "ノルウェー"
+
+msgid "Oman"
+msgstr "オマーン"
+
+msgid "Pakistan"
+msgstr "パキスタン"
+
+msgid "Palau"
+msgstr "パラオ"
+
+msgid "Palestine"
+msgstr "パレスチナ"
+
+msgid "Panama"
+msgstr "パナマ"
+
+msgid "Papua New Guinea"
+msgstr "パプアニューギニア"
+
+msgid "Paraguay"
+msgstr "パラグアイ"
+
+msgid "Peru"
+msgstr "ペルー"
+
+msgid "Philippines"
+msgstr "フィリピン"
+
+msgid "Pitcairn"
+msgstr "ピトケアン"
+
+msgid "Poland"
+msgstr "ポーランド"
+
+msgid "Portugal"
+msgstr "ポルトガル"
+
+msgid "Puerto Rico"
+msgstr "プエルトリコ"
+
+msgid "Qatar"
+msgstr "カタール"
+
+msgid "Romania"
+msgstr "ルーマニア"
+
+msgid "Russia"
+msgstr "ロシア"
+
+msgid "Rwanda"
+msgstr "ルワンダ"
+
+msgid "Réunion"
+msgstr "レユニオン"
+
+msgid "Samoa (American)"
+msgstr "サモア (アメリカ領)"
+
+msgid "Samoa (western)"
+msgstr "サモア (西サモア)"
+
+msgid "San Marino"
+msgstr "サンマリノ"
+
+msgid "Sao Tome & Principe"
+msgstr "サントメ・プリンシペ"
+
+msgid "Saudi Arabia"
+msgstr "サウジアラビア"
+
+msgid "Senegal"
+msgstr "セネガル"
+
+msgid "Serbia"
+msgstr "セルビア"
+
+msgid "Seychelles"
+msgstr "セーシェル"
+
+msgid "Sierra Leone"
+msgstr "シエラレオネ"
+
+msgid "Singapore"
+msgstr "シンガポール"
+
+msgid "Slovakia"
+msgstr "スロバキア"
+
+msgid "Slovenia"
+msgstr "スロベニア"
+
+msgid "Solomon Islands"
+msgstr "ソロモン諸島"
+
+msgid "Somalia"
+msgstr "ソマリア"
+
+msgid "South Africa"
+msgstr "南アフリカ"
+
+msgid "South Georgia & the South Sandwich Islands"
+msgstr "サウスジョージア・サウスサンドウィッチ諸島"
+
+msgid "South Sudan"
+msgstr "南スーダン"
+
+msgid "Spain"
+msgstr "スペイン"
+
+msgid "Sri Lanka"
+msgstr "スリランカ"
+
+msgid "St Barthelemy"
+msgstr "サン・バルテルミー"
+
+msgid "St Helena"
+msgstr "セントヘレナ"
+
+msgid "St Kitts & Nevis"
+msgstr "セントクリストファー・ネイビス"
+
+msgid "St Lucia"
+msgstr "セントルシア"
+
+msgid "St Maarten (Dutch)"
+msgstr "シント・マールテン (オランダ領)"
+
+msgid "St Martin (French)"
+msgstr "サン・マルタン (フランス領)"
+
+msgid "St Pierre & Miquelon"
+msgstr "サンピエール・ミクロン"
+
+msgid "St Vincent"
+msgstr "セントビンセント"
+
+msgid "Sudan"
+msgstr "スーダン"
+
+msgid "Suriname"
+msgstr "スリナム"
+
+msgid "Svalbard & Jan Mayen"
+msgstr "スバールバル・ヤンマイエン"
+
+msgid "Sweden"
+msgstr "スウェーデン"
+
+msgid "Switzerland"
+msgstr "スイス"
+
+msgid "Syria"
+msgstr "シリア"
+
+msgid "Taiwan"
+msgstr "台湾"
+
+msgid "Tajikistan"
+msgstr "タジキスタン"
+
+msgid "Tanzania"
+msgstr "タンザニア"
+
+msgid "Thailand"
+msgstr "タイ"
+
+msgid "Togo"
+msgstr "トーゴ"
+
+msgid "Tokelau"
+msgstr "トケラウ"
+
+msgid "Tonga"
+msgstr "トンガ"
+
+msgid "Trinidad & Tobago"
+msgstr "トリニダード・トバゴ"
+
+msgid "Tunisia"
+msgstr "チュニジア"
+
+msgid "Turkey"
+msgstr "トルコ"
+
+msgid "Turkmenistan"
+msgstr "トルクメニスタン"
+
+msgid "Turks & Caicos Is"
+msgstr "タークス・カイコス諸島"
+
+msgid "Tuvalu"
+msgstr "ツバル"
+
+msgid "Uganda"
+msgstr "ウガンダ"
+
+msgid "Ukraine"
+msgstr "ウクライナ"
+
+msgid "United Arab Emirates"
+msgstr "アラブ首長国連邦"
+
+msgid "United States"
+msgstr "アメリカ合衆国"
+
+msgid "Uruguay"
+msgstr "ウルグアイ"
+
+msgid "US minor outlying islands"
+msgstr "合衆国領有小離島"
+
+msgid "Uzbekistan"
+msgstr "ウズベキスタン"
+
+msgid "Vanuatu"
+msgstr "バヌアツ"
+
+msgid "Vatican City"
+msgstr "バチカン"
+
+msgid "Venezuela"
+msgstr "ベネズエラ"
+
+msgid "Vietnam"
+msgstr "ベトナム"
+
+msgid "Virgin Islands (UK)"
+msgstr "バージン諸島 (イギリス領)"
+
+msgid "Virgin Islands (US)"
+msgstr "バージン諸島 (アメリカ領)"
+
+msgid "Wallis & Futuna"
+msgstr "ウォリス・フツナ"
+
+msgid "Western Sahara"
+msgstr "西サハラ"
+
+msgid "Yemen"
+msgstr "イエメン"
+
+msgid "Zambia"
+msgstr "ザンビア"
+
+msgid "Zimbabwe"
+msgstr "ジンバブエ"
+
+msgid "Åland Islands"
+msgstr "オーランド諸島"
+
 msgid "TIME ZONE"
 msgstr "タイムゾーン"
+
+msgid "CLOCK"
+msgstr "時計"
+
+msgid "DATE AND TIME"
+msgstr "日付と時刻"
+
+msgid "SYNC CLOCK NOW"
+msgstr "今すぐ時計を同期"
+
+msgid "SYNCHRONIZING THE CLOCK..."
+msgstr "時計を同期中..."
+
+msgid "REAL-TIME CLOCK"
+msgstr "リアルタイムクロック"
+
+msgid "SAVE TIME TO THE RTC"
+msgstr "時刻を RTC に保存"
+
+msgid "SAVING THE TIME..."
+msgstr "時刻を保存中..."
+
+msgid "TIME SAVED TO THE RTC"
+msgstr "時刻を RTC に保存しました"
+
+msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
+msgstr "先に時計を同期する必要があります"
+
+msgid "ETHERNET"
+msgstr "イーサネット"
+
+msgid "MAC ADDRESS"
+msgstr "MAC アドレス"
+
+msgid "SETTING THE TIME ZONE..."
+msgstr "タイムゾーンを設定中..."
+
+msgid "CURRENT ADDRESS"
+msgstr "現在のアドレス"
+
+msgid "NO ETHERNET"
+msgstr "イーサネットなし"
+
+msgid "AT THE NEXT RESTART"
+msgstr "次回の再起動時"
+
+msgid "INVALID IN U-BOOT.TXT"
+msgstr "U-BOOT.TXT の値が無効"
+
+msgid "USE A RANDOM ADDRESS"
+msgstr "ランダムなアドレスを使用"
+
+msgid "LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER"
+msgstr "ローカル管理、この MISTER 固有"
+
+msgid "ENTER AN ADDRESS"
+msgstr "アドレスを入力"
+
+msgid "SAVING THE MAC ADDRESS..."
+msgstr "MAC アドレスを保存中..."
+
+msgid "VERSIONS"
+msgstr "バージョン情報"
+
+msgid "NETWORK"
+msgstr "ネットワーク"
+
+msgid "MISTER.INI"
+msgstr "MISTER.INI"
+
+msgid "INI FILE"
+msgstr "INI ファイル"
+
+msgid "SETTINGS FOR"
+msgstr "設定対象"
+
+msgid "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"
+msgstr "コア別の設定は全コア共通の設定より優先されます"
+
+msgid "ERRORS IN THE FILE"
+msgstr "ファイル内のエラー"
+
+msgid "MORE OPTIONS"
+msgstr "その他のオプション"
+
+msgid "CHANGES"
+msgstr "変更"
+
+msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
+msgstr "このメニューを閉じると保存され、次のコア起動時に適用されます"
+
+msgid "CORE NAME"
+msgstr "コア名"
+
+msgid "SAVING MISTER.INI..."
+msgstr "MISTER.INI を保存中..."
+
+msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
+msgstr "MISTER.INI を保存しました: 次のコア起動時に適用されます"
+
+msgid "APPLY"
+msgstr "適用"
+
+msgid "DISCARD"
+msgstr "破棄"
 
 msgid "IP ADDRESS"
 msgstr "IP アドレス"
 
+msgid "NETWORK STATUS"
+msgstr "ネットワーク状態"
+
+msgid "WI-FI"
+msgstr "WI-FI"
+
 msgid "HOSTNAME"
 msgstr "ホスト名"
+
+msgid "ETHERNET SETTINGS"
+msgstr "イーサネット設定"
+
+msgid "WI-FI ADAPTER"
+msgstr "WI-FI アダプター"
 
 msgid "ENABLE WI-FI"
 msgstr "WI-FI 有効"
@@ -1333,8 +2588,26 @@ msgstr "WI-FI 有効"
 msgid "WI-FI NETWORKS"
 msgstr "Wi-Fiネットワーク"
 
+msgid "N/A"
+msgstr "該当なし"
+
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI 使用国"
+
+msgid "WI-FI IP SETTINGS"
+msgstr "WI-FI IP 設定"
+
+msgid "CONNECTION"
+msgstr "接続"
+
+msgid "SIGNAL"
+msgstr "信号強度"
+
+msgid "SAVED NETWORKS"
+msgstr "保存済みネットワーク"
+
+msgid "AVAILABLE NETWORKS"
+msgstr "利用可能なネットワーク"
 
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
@@ -1343,11 +2616,180 @@ msgstr "WI-FIネットワークの検索..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "WI-FI ネットワークが見つかりません"
 
+msgid "ADD A HIDDEN NETWORK"
+msgstr "非表示ネットワークを追加"
+
+msgid "FORGET THIS NETWORK"
+msgstr "このネットワークを削除"
+
+msgid "NETWORK NAME (SSID)"
+msgstr "ネットワーク名 (SSID)"
+
+msgid "INVALID NETWORK NAME: 1 TO 32 CHARACTERS"
+msgstr "無効なネットワーク名: 1〜32文字"
+
+msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
+msgstr "WI-FI キー (オープンネットワークは空欄)"
+
+msgid "IP CONFIGURATION"
+msgstr "IP 設定"
+
+msgid "GATEWAY"
+msgstr "ゲートウェイ"
+
+msgid "DNS SERVERS"
+msgstr "DNS サーバー"
+
+msgid "NETWORK SETTINGS UNCHANGED"
+msgstr "ネットワーク設定は変更されていません"
+
+msgid "KEEP"
+msgstr "維持"
+
+msgid "REVERT"
+msgstr "元に戻す"
+
+msgid "PREVIOUS NETWORK SETTINGS RESTORED"
+msgstr "以前のネットワーク設定に戻しました"
+
+msgid "PASSWORDS"
+msgstr "パスワード"
+
 msgid "ROOT PASSWORD"
 msgstr "ルートパスワード"
 
+msgid "SAMBA PASSWORD"
+msgstr "SAMBA パスワード"
+
+msgid "SSH"
+msgstr "SSH"
+
+msgid "SSH HOST KEYS"
+msgstr "SSH ホストキー"
+
+msgid "GENERATE NEW HOST KEYS"
+msgstr "新しいホストキーを生成"
+
+msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
+msgstr "以前接続した SSH クライアントはホストキーの変更を警告します"
+
+msgid "GENERATING SSH HOST KEYS..."
+msgstr "SSH ホストキーを生成中..."
+
+msgid "NEW SSH HOST KEYS GENERATED"
+msgstr "新しい SSH ホストキーを生成しました"
+
+msgid "GENERATE THE HOST KEYS"
+msgstr "ホストキーの生成"
+
+msgid "FTP"
+msgstr "FTP"
+
+msgid "ANONYMOUS FTP"
+msgstr "匿名 FTP"
+
+msgid "DENY ANONYMOUS UPLOADS"
+msgstr "匿名アップロードを拒否"
+
+msgid "NOT KEPT AFTER LINUX UPDATES"
+msgstr "LINUX の更新後は保持されません"
+
+msgid "UPDATING THE FTP SETTINGS..."
+msgstr "FTP 設定を更新中..."
+
+msgid "ANONYMOUS UPLOADS DENIED"
+msgstr "匿名アップロードを拒否しました"
+
+msgid "CHANGE THE FTP SETTINGS"
+msgstr "FTP 設定の変更"
+
+msgid "MANAGE SERVICES"
+msgstr "サービスを管理"
+
+msgid "NETWORK SERVICES"
+msgstr "ネットワークサービス"
+
+msgid "MISTER STORAGE"
+msgstr "MISTER ストレージ"
+
+msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
+msgstr "MISTER のコア、設定、セーブデータの保存先"
+
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "MISTER の再起動後に使用されます"
+
+msgid "SWITCH TO USB"
+msgstr "USB に切り替え"
+
+msgid "NO USB DRIVE FOUND"
+msgstr "USB ドライブが見つかりません"
+
+msgid "DRIVES"
+msgstr "ドライブ"
+
 msgid "EJECT"
 msgstr "取り出し"
+
+msgid "NETWORK SHARES"
+msgstr "ネットワーク共有"
+
+msgid "CHANGING THE STORAGE..."
+msgstr "ストレージを変更中..."
+
+msgid ""
+"THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
+"RESTART NOW?"
+msgstr ""
+"新しいストレージは MISTER の再起動後に使用されます。\n"
+"今すぐ再起動しますか？"
+
+msgid "RESTART"
+msgstr "再起動"
+
+msgid "LATER"
+msgstr "後で"
+
+msgid "RESTARTING..."
+msgstr "再起動中..."
+
+msgid "CIFS"
+msgstr "CIFS"
+
+msgid "NOT SUPPORTED BY THE KERNEL"
+msgstr "カーネルが対応していません"
+
+msgid "ACTIONS"
+msgstr "操作"
+
+msgid "MOUNT NOW"
+msgstr "今すぐマウント"
+
+msgid "UNMOUNT"
+msgstr "アンマウント"
+
+msgid "SETTINGS FILE"
+msgstr "設定ファイル"
+
+msgid "SAVING..."
+msgstr "保存中..."
+
+msgid "NETWORK SHARES MOUNTED"
+msgstr "ネットワーク共有をマウントしました"
+
+msgid "NETWORK SHARES UNMOUNTED"
+msgstr "ネットワーク共有をアンマウントしました"
+
+msgid "MISTER UPDATES"
+msgstr "MISTER の更新"
+
+msgid "LINUX VERSION"
+msgstr "LINUX バージョン"
+
+msgid "RESTART MISTER"
+msgstr "MISTER を再起動"
+
+msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
+msgstr "MAIN_MISTER の更新を完了します"
 
 msgid "CHECK FOR UPDATES"
 msgstr "更新を確認"
@@ -1355,12 +2797,85 @@ msgstr "更新を確認"
 msgid "START UPDATE"
 msgstr "更新 開始"
 
+msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
+msgstr "コア、MAIN_MISTER、DOWNLOADER.INI のその他のファイル"
+
+msgid "DATABASES"
+msgstr "データベース"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+msgid "LINUX UPDATE"
+msgstr "LINUX の更新"
+
+msgid "UPDATE STARTED"
+msgstr "更新を開始しました"
+
+msgid "UPDATES AVAILABLE"
+msgstr "更新があります"
+
+msgid "MISTER IS UP TO DATE"
+msgstr "MISTER は最新です"
+
+msgid "UPDATE CANCELLED"
+msgstr "更新をキャンセルしました"
+
 #. Batocera: Installed
 msgid "INSTALLED"
 msgstr "インストール済"
 
+msgid "NEW VERSION"
+msgstr "新しいバージョン"
+
+msgid "SAFEGUARDS"
+msgstr "安全確認"
+
+msgid "MEMORY"
+msgstr "メモリ"
+
+msgid "FREE SPACE"
+msgstr "空き容量"
+
+msgid "BOOT DISK"
+msgstr "起動ディスク"
+
+msgid "CANNOT INSTALL"
+msgstr "インストールできません"
+
+msgid "A SAFEGUARD ABOVE IS NOT MET"
+msgstr "上記の安全確認を満たしていません"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "更新を実行中です: 終了後にもう一度お試しください。"
+
+msgid "LINUX IS UP TO DATE"
+msgstr "LINUX は最新です"
+
+msgid "LINUX UPDATE CANCELLED"
+msgstr "LINUX の更新をキャンセルしました"
+
+msgid "ENABLE WEB API"
+msgstr "WEB API を有効"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "パブリック WEB API アクセスを有効"
+
+msgid "WEB API TOKEN"
+msgstr "WEB API トークン"
+
+msgid "ALLOW DESTRUCTIVE WEB API REQUESTS"
+msgstr "破壊的な WEB API リクエストを許可"
+
+msgid "Quit, reboot and game deletion requests"
+msgstr "終了、再起動、ゲーム削除のリクエスト"
+
+msgid ""
+"WEB API TOKEN\n"
+"{}"
+msgstr ""
+"WEB API トークン\n"
+"{}"
 
 msgid "GO TO LETTER"
 msgstr "英数字に移動"
@@ -1394,6 +2909,16 @@ msgstr "ランダム"
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "クイック アクセス"
+
+msgid ""
+"A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
+"RESTART NOW?"
+msgstr ""
+"ゲームを起動する前に、システム更新のため再起動が必要です。\n"
+"今すぐ再起動しますか？"
+
+msgid "RESTART NOW"
+msgstr "今すぐ再起動"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1459,6 +2984,9 @@ msgstr "設定"
 msgid "favorite"
 msgstr "お気に入り"
 
+msgid "search/random"
+msgstr "検索/ランダム"
+
 msgid ""
 "CALIBRATING GUN\n"
 "Fire on targets to calibrate"
@@ -1495,6 +3023,9 @@ msgstr "変更"
 msgid "move cursor"
 msgstr "カーソル移動"
 
+msgid "stop editing"
+msgstr "編集終了"
+
 #. Batocera: EDIT
 msgid "edit"
 msgstr "編集"
@@ -1507,6 +3038,9 @@ msgstr "ゲームパッドが検出されませんでした"
 
 msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
 msgstr "ボタンを押し続けると、 コントローラーの設定をします"
+
+msgid "PRESS F4 TO QUIT AT ANY TIME."
+msgstr "F4 を押すと、いつでも終了します"
 
 msgid "PRESS ESC OR A HOTKEY TO CANCEL."
 msgstr "ESC またはホットキーを押すと、キャンセルします"
@@ -1531,6 +3065,18 @@ msgstr "十字キー右"
 msgid "SELECT"
 msgstr "セレクト(選択)"
 
+msgid "BUTTON A / EAST"
+msgstr "A ボタン / 東"
+
+msgid "BUTTON B / SOUTH"
+msgstr "B ボタン / 南"
+
+msgid "BUTTON X / NORTH"
+msgstr "X ボタン / 北"
+
+msgid "BUTTON Y / WEST"
+msgstr "Y ボタン / 西"
+
 msgid "LEFT SHOULDER"
 msgstr "左 ショルダー(L1)"
 
@@ -1551,6 +3097,33 @@ msgstr "左 アナログST押(L3)"
 msgid "RIGHT THUMB"
 msgstr "右 アナログST押(R3)"
 
+msgid "LEFT ANALOG UP"
+msgstr "左アナログST 上"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "左アナログST 下"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "左アナログST 左"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "左アナログST 右"
+
+msgid "RIGHT ANALOG UP"
+msgstr "右アナログST 上"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "右アナログST 下"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "右アナログST 左"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "右アナログST 右"
+
+msgid "HOTKEY ENABLE"
+msgstr "ホットキー"
+
 msgid "CONFIGURING"
 msgstr "設定中"
 
@@ -1570,6 +3143,40 @@ msgstr "キー/ボタンを押し続けるとスキップ"
 msgid "-NOT DEFINED-"
 msgstr "-未割当-"
 
+msgid "Could not save the mapping for MiSTer cores: {}"
+msgstr "MiSTer コア用のボタン設定を保存できませんでした: {}"
+
+msgid ""
+"CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\n"
+"OSD MENU: {}"
+msgstr ""
+"ボタン設定は MISTER コア用にも保存されました。\n"
+"OSD メニュー: {}"
+
+msgid "NOT IN MISTER'S MAPPING"
+msgstr "MISTER のボタン設定に無い"
+
+msgid "SAME INPUT AS ANOTHER BUTTON"
+msgstr "他のボタンと同じ入力"
+
+msgid "AXIS DIRECTION MISTER IGNORES"
+msgstr "MISTER が無視する軸方向"
+
+msgid "SEEN AS A KEYBOARD KEY BY MISTER"
+msgstr "MISTER ではキーボードのキー扱い"
+
+msgid "DIAGONAL"
+msgstr "斜め"
+
+msgid "NOT ON THIS DEVICE"
+msgstr "このデバイスに無い"
+
+msgid "NOT A JOYSTICK INPUT"
+msgstr "ジョイスティック入力ではない"
+
+msgid "IGNORED ({}): {}"
+msgstr "無視 ({}): {}"
+
 msgid "PRESS ANYTHING"
 msgstr "割当ボタンを押す"
 
@@ -1580,6 +3187,18 @@ msgstr "既に割り当て済み"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "{}S 長押しでスキップ"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "大文字,小文字,特殊記号用の SHIFT"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT(文字種変更)"
+
+msgid "SPACE"
+msgstr "空白"
 
 #. Batocera: START
 msgid "start"

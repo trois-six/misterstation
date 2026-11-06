@@ -1145,6 +1145,15 @@ msgstr[0] "ЗАТИСНІТЬ {}S ДЛЯ ПРОПУСКУ"
 msgstr[1] "ЗАТИСНІТЬ {}S ДЛЯ ПРОПУСКУ"
 msgstr[2] "ЗАТИСНІТЬ {}S ДЛЯ ПРОПУСКУ"
 
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "SHIFT ДЛЯ РЕЄСТРУ ТА СИМВОЛІВ"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "ПРОБІЛ"
+
 #. Batocera: START
 msgid "start"
 msgstr "ПОЧАТИ"

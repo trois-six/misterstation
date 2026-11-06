@@ -1,0 +1,2150 @@
+# Simplified Chinese translations of MiSTerStation's own messages, the
+# ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
+# them into resources/locale/zh_CN/misterstation.po; Batocera's
+# translation wins when both exist.
+# "# machine translation, to review" marks a translation no one has
+# reviewed yet: a reviewer corrects the msgstr if needed and deletes that
+# line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: zh_CN\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+# machine translation, to review
+msgid "Editing the '{}' Collection. Add/remove games with Y."
+msgstr "正在编辑合辑“{}”。按 Y 添加/移除游戏。"
+
+# machine translation, to review
+msgid "Finished editing the '{}' Collection."
+msgstr "合辑“{}”编辑完成。"
+
+# machine translation, to review
+msgid "Press again to remove from '{}'"
+msgstr "再按一次从“{}”中移除"
+
+# machine translation, to review
+msgid "ZAPAROO"
+msgstr "ZAPAROO"
+
+# machine translation, to review
+msgid "add star"
+msgstr "加星"
+
+# machine translation, to review
+msgid "Result name"
+msgstr "结果名称"
+
+# machine translation, to review
+msgid "Result desc"
+msgstr "结果描述"
+
+# machine translation, to review
+msgid "FINISH"
+msgstr "完成"
+
+# machine translation, to review
+msgid "DOWNLOADING VIDEO"
+msgstr "正在下载视频"
+
+# machine translation, to review
+msgid "RANDOM GAME COLLECTION SETTINGS"
+msgstr "随机游戏合辑设置"
+
+# machine translation, to review
+msgid "FINISH EDITING '{}' COLLECTION"
+msgstr "完成编辑合辑“{}”"
+
+# machine translation, to review
+msgid "SORT CUSTOM COLLECTIONS AND SYSTEMS"
+msgstr "排序自定义合辑和系统"
+
+# machine translation, to review
+msgid "SHOW PARENTHESIS IN COLLECTIONS"
+msgstr "在合辑中显示括号内容"
+
+# machine translation, to review
+msgid "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL."
+msgstr "按两次 (Y) 从收藏/合辑中移除"
+
+# machine translation, to review
+msgid "ADD/REMOVE GAMES WHILE SCREENSAVER TO"
+msgstr "屏保时添加/移除游戏到"
+
+# machine translation, to review
+msgid "<DEFAULT>"
+msgstr "<默认>"
+
+# machine translation, to review
+msgid "Failed creating '{}' Collection. See log for details."
+msgstr "创建合辑“{}”失败。详情请查看日志。"
+
+# machine translation, to review
+msgid "COLLECTIONS PER GENRE"
+msgstr "按类型合辑"
+
+# machine translation, to review
+msgid "COLLECTIONS PER ARCADE SYSTEM"
+msgstr "按街机系统合辑"
+
+# machine translation, to review
+msgid "DYNAMIC GAME COLLECTIONS"
+msgstr "动态游戏合辑"
+
+# machine translation, to review
+msgid "BLUETOOTH DEVICES"
+msgstr "蓝牙设备"
+
+# machine translation, to review
+msgid "MAIN_MISTER MAPPINGS"
+msgstr "MAIN_MISTER 映射"
+
+# machine translation, to review
+msgid "DEFINED"
+msgstr "已定义"
+
+# machine translation, to review
+msgid "GAMECONTROLLERDB"
+msgstr "GAMECONTROLLERDB"
+
+# machine translation, to review
+msgid "MAIN'S DEFAULT"
+msgstr "MAIN 默认"
+
+# machine translation, to review
+msgid ""
+"RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+msgstr "重置 {} 的 MAIN_MISTER 映射？将删除 {} 个文件，包括各个核心的映射。"
+
+# machine translation, to review
+msgid "COULD NOT DELETE THE MAPPING FILES: {}"
+msgstr "无法删除映射文件：{}"
+
+# machine translation, to review
+msgid "Unlocked on: {} - HARDCORE MODE"
+msgstr "解锁于：{} - 硬核模式"
+
+# machine translation, to review
+msgid "FILTER GAMELIST"
+msgstr "筛选游戏列表"
+
+# machine translation, to review
+msgid "JUMP TO ..."
+msgstr "跳转到..."
+
+# machine translation, to review
+msgid "ADD/REMOVE GAMES TO THIS GAME COLLECTION"
+msgstr "在此游戏合辑中添加/移除游戏"
+
+# machine translation, to review
+msgid "GET NEW RANDOM GAMES"
+msgstr "获取新的随机游戏"
+
+# machine translation, to review
+msgid ""
+"The \"Random Video\" screensaver shows videos from your gamelist.\n"
+"\n"
+"If you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n"
+"\n"
+"More options in the \"UI Settings\" > \"Video Screensaver\" menu."
+msgstr ""
+"“随机视频”屏保会播放游戏列表中的视频。\n"
+"\n"
+"如果您没有视频，或者连续多次选中的游戏都没有视频，将默认显示黑屏。\n"
+"\n"
+"更多选项请见“用户界面设置” > “视频屏保”菜单。"
+
+# machine translation, to review
+msgid "SYSTEM SLEEP AFTER"
+msgstr "系统休眠等待时间"
+
+# machine translation, to review
+msgid ""
+"One time note: Enabling the system sleep time will trigger user-defined scripts."
+msgstr "一次性提示：启用系统休眠时间将触发用户自定义脚本。"
+
+# machine translation, to review
+msgid ""
+"\n"
+"Please see Retropie/Emulationstation Wiki on events for details."
+msgstr ""
+"\n"
+"详情请参阅 Retropie/Emulationstation Wiki 中关于事件的说明。"
+
+# machine translation, to review
+msgid ""
+"The system sleep delay is enabled, but is less than or equal to the screen saver start delay."
+msgstr "系统休眠延迟已启用，但小于或等于屏保启动延迟。"
+
+# machine translation, to review
+msgid ""
+"\n"
+"\n"
+"Adjusted system sleep time to {} minutes."
+msgstr ""
+"\n"
+"\n"
+"已将系统休眠时间调整为 {} 分钟。"
+
+# machine translation, to review
+msgid "OTHER SETTINGS"
+msgstr "其他设置"
+
+# machine translation, to review
+msgid "SCRAPE RATINGS"
+msgstr "抓取评分"
+
+# machine translation, to review
+msgid "AUDIO CARD"
+msgstr "声卡"
+
+# machine translation, to review
+msgid "AUDIO DEVICE"
+msgstr "音频设备"
+
+# machine translation, to review
+msgid "ENABLE VIDEO AUDIO"
+msgstr "启用视频声音"
+
+# machine translation, to review
+msgid "OMX PLAYER AUDIO DEVICE"
+msgstr "OMX 播放器音频设备"
+
+# machine translation, to review
+msgid "UI MODE"
+msgstr "用户界面模式"
+
+# machine translation, to review
+msgid ""
+"You are changing the UI to a restricted mode:\n"
+"{}\n"
+msgstr ""
+"您正在将界面切换为受限模式：\n"
+"{}\n"
+
+# machine translation, to review
+msgid "This will hide most menu-options to prevent changes to the system.\n"
+msgstr "这将隐藏大部分菜单选项，以防止对系统进行更改。\n"
+
+# machine translation, to review
+msgid "To unlock and return to the full UI, enter this code: \n"
+msgstr "要解锁并返回完整界面，请输入此代码：\n"
+
+# machine translation, to review
+msgid "TRANSITION STYLE"
+msgstr "过渡样式"
+
+# machine translation, to review
+msgid "Files sorted"
+msgstr "文件已排序"
+
+# machine translation, to review
+msgid "USE FULL SCREEN PAGING FOR LB/RB"
+msgstr "LB/RB 整屏翻页"
+
+# machine translation, to review
+msgid "DISABLE START MENU IN KID MODE"
+msgstr "儿童模式下禁用开始菜单"
+
+# machine translation, to review
+msgid "SAVE METADATA"
+msgstr "保存元数据"
+
+# machine translation, to review
+msgid "ASYNC FILE IO"
+msgstr "异步文件 IO"
+
+# machine translation, to review
+msgid "INDEX FILES DURING SCREENSAVER"
+msgstr "屏保时索引文件"
+
+# machine translation, to review
+msgid "RESTART EMULATIONSTATION"
+msgstr "重启EmulationStation"
+
+# machine translation, to review
+msgid "DIRECTORY DEPTH TO INDEX"
+msgstr "索引目录深度"
+
+# machine translation, to review
+msgid "UNLIMITED"
+msgstr "无限制"
+
+# machine translation, to review
+msgid ""
+"Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
+msgstr "每个 ROM 文件夹内扫描的最大深度，用于忽略包含大量文件的子文件夹。"
+
+# machine translation, to review
+msgid "RANDOM COLLECTION"
+msgstr "随机合辑"
+
+# machine translation, to review
+msgid "INCLUDE SYSTEMS"
+msgstr "包含系统"
+
+# machine translation, to review
+msgid "INCLUDE AUTO COLLECTIONS"
+msgstr "包含自动合辑"
+
+# machine translation, to review
+msgid "INCLUDE CUSTOM COLLECTIONS"
+msgstr "包含自定义合辑"
+
+# machine translation, to review
+msgid "EXCLUDE GAMES FROM"
+msgstr "排除游戏来源"
+
+# machine translation, to review
+msgid "<NONE>"
+msgstr "<无>"
+
+# machine translation, to review
+msgid "MAX GAMES"
+msgstr "最大游戏数"
+
+# machine translation, to review
+msgid "INCLUDE GAMES FROM"
+msgstr "包含游戏来源"
+
+# machine translation, to review
+msgid "WEB API KEY"
+msgstr "WEB API 密钥"
+
+# machine translation, to review
+msgid "GAME {} OF {} - {}"
+msgstr "游戏 {}/{} - {}"
+
+# machine translation, to review
+msgid "NO GAMES WERE SCRAPED."
+msgstr "未抓取任何游戏。"
+
+# machine translation, to review
+msgid "SCRAPING IN PROGRESS"
+msgstr "正在抓取"
+
+# machine translation, to review
+msgid "STOP"
+msgstr "停止"
+
+# machine translation, to review
+msgid "{} GAME SUCCESSFULLY SCRAPED!"
+msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
+msgstr[0] "成功抓取 {} 个游戏！"
+
+# machine translation, to review
+msgid "{} GAME SKIPPED."
+msgid_plural "{} GAMES SKIPPED."
+msgstr[0] "已跳过 {} 个游戏。"
+
+# machine translation, to review
+msgid "EUROPE"
+msgstr "欧洲"
+
+# machine translation, to review
+msgid "USA"
+msgstr "美国"
+
+# machine translation, to review
+msgid "JAPAN"
+msgstr "日本"
+
+# machine translation, to review
+msgid "WORLD"
+msgstr "世界"
+
+# machine translation, to review
+msgid "HFSDB"
+msgstr "HFSDB"
+
+# machine translation, to review
+msgid "SWAP MEDIA AFTER (SECS)"
+msgstr "媒体切换间隔（秒）"
+
+# machine translation, to review
+msgid "STRETCH MEDIA"
+msgstr "拉伸媒体"
+
+# machine translation, to review
+msgid "BACKGROUND AUDIO"
+msgstr "背景音频"
+
+# machine translation, to review
+msgid "CUSTOM MEDIA DIR RECURSIVE"
+msgstr "递归扫描自定图像目录"
+
+# machine translation, to review
+msgid "VIDEO RESOLUTION"
+msgstr "视频分辨率"
+
+# machine translation, to review
+msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
+msgstr "VLC：屏保视频分辨率"
+
+# machine translation, to review
+msgid "GAME INFO ALIGNMENT"
+msgstr "游戏信息对齐"
+
+# machine translation, to review
+msgid "OMX: GAME INFO ALIGNMENT"
+msgstr "OMX：游戏信息对齐"
+
+# machine translation, to review
+msgid "OMX: GAME INFO FONT SIZE"
+msgstr "OMX：游戏信息字号"
+
+# machine translation, to review
+msgid "OMX: PATH TO FONT FILE"
+msgstr "OMX：字体文件路径"
+
+# machine translation, to review
+msgid "OMX: PATH TO ITALIC FONT FILE"
+msgstr "OMX：斜体字体文件路径"
+
+# machine translation, to review
+msgid "GOT IT!"
+msgstr "知道了！"
+
+# machine translation, to review
+msgid "CONTROLLERS"
+msgstr "手柄"
+
+# machine translation, to review
+msgid "VIDEO & AUDIO"
+msgstr "视频和音频"
+
+# machine translation, to review
+msgid "DATE & TIME"
+msgstr "日期和时间"
+
+# machine translation, to review
+msgid "UPDATES"
+msgstr "更新"
+
+# machine translation, to review
+msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
+msgstr "PIN 码无效：需 1 到 16 个字符"
+
+# machine translation, to review
+msgid "INVALID PASSKEY: 6 DIGITS"
+msgstr "配对密钥无效：需 6 位数字"
+
+# machine translation, to review
+msgid "STATUS"
+msgstr "状态"
+
+# machine translation, to review
+msgid "UNAVAILABLE"
+msgstr "不可用"
+
+# machine translation, to review
+msgid "SERVICE NOT RUNNING"
+msgstr "服务未运行"
+
+# machine translation, to review
+msgid "BLUETOOTH ADAPTER"
+msgstr "蓝牙适配器"
+
+# machine translation, to review
+msgid "RESET THE USB BLUETOOTH ADAPTER"
+msgstr "重置 USB 蓝牙适配器"
+
+# machine translation, to review
+msgid "PUT YOUR PAD IN PAIRING MODE"
+msgstr "请将手柄置于配对模式"
+
+# machine translation, to review
+msgid "SEARCH FOR DEVICES"
+msgstr "搜索设备"
+
+# machine translation, to review
+msgid "PAIRED DEVICES"
+msgstr "已配对设备"
+
+# machine translation, to review
+msgid "NO PAIRED DEVICES"
+msgstr "无已配对设备"
+
+# machine translation, to review
+msgid "DEVICES IN RANGE"
+msgstr "附近的设备"
+
+# machine translation, to review
+msgid "FORGET ALL DEVICES"
+msgstr "忘记所有设备"
+
+# machine translation, to review
+msgid "FORGET EVERY PAIRED BLUETOOTH DEVICE?"
+msgstr "忘记所有已配对的蓝牙设备？"
+
+# machine translation, to review
+msgid "RESET THE BLUETOOTH ADAPTER"
+msgstr "重置蓝牙适配器"
+
+# machine translation, to review
+msgid "NO USB BLUETOOTH ADAPTER FOUND"
+msgstr "未找到 USB 蓝牙适配器"
+
+# machine translation, to review
+msgid "USB BLUETOOTH ADAPTER RESET"
+msgstr "USB 蓝牙适配器已重置"
+
+# machine translation, to review
+msgid "ADDRESS"
+msgstr "地址"
+
+# machine translation, to review
+msgid "TRUSTED"
+msgstr "已信任"
+
+# machine translation, to review
+msgid "FORGET THIS DEVICE"
+msgstr "忘记此设备"
+
+# machine translation, to review
+msgid "NO CONTROLLERS DETECTED"
+msgstr "未检测到手柄"
+
+# machine translation, to review
+msgid "BLUETOOTH SETTINGS"
+msgstr "蓝牙设置"
+
+# machine translation, to review
+msgid "ES CONFIGURATION"
+msgstr "ES 配置"
+
+# machine translation, to review
+msgid "MISTER MAPPING"
+msgstr "MISTER 映射"
+
+# machine translation, to review
+msgid "PER-CORE MAPPINGS"
+msgstr "各核心映射"
+
+# machine translation, to review
+msgid "DEFINE BUTTONS"
+msgstr "定义按键"
+
+# machine translation, to review
+msgid "RESET MISTER MAPPINGS"
+msgstr "重置 MISTER 映射"
+
+# machine translation, to review
+msgid "MISTER MAPPINGS RESET"
+msgstr "MISTER 映射已重置"
+
+# machine translation, to review
+msgid "Afghanistan"
+msgstr "阿富汗"
+
+# machine translation, to review
+msgid "Albania"
+msgstr "阿尔巴尼亚"
+
+# machine translation, to review
+msgid "Algeria"
+msgstr "阿尔及利亚"
+
+# machine translation, to review
+msgid "Andorra"
+msgstr "安道尔"
+
+# machine translation, to review
+msgid "Angola"
+msgstr "安哥拉"
+
+# machine translation, to review
+msgid "Anguilla"
+msgstr "安圭拉"
+
+# machine translation, to review
+msgid "Antarctica"
+msgstr "南极洲"
+
+# machine translation, to review
+msgid "Antigua & Barbuda"
+msgstr "安提瓜和巴布达"
+
+# machine translation, to review
+msgid "Argentina"
+msgstr "阿根廷"
+
+# machine translation, to review
+msgid "Armenia"
+msgstr "亚美尼亚"
+
+# machine translation, to review
+msgid "Aruba"
+msgstr "阿鲁巴"
+
+# machine translation, to review
+msgid "Australia"
+msgstr "澳大利亚"
+
+# machine translation, to review
+msgid "Austria"
+msgstr "奥地利"
+
+# machine translation, to review
+msgid "Azerbaijan"
+msgstr "阿塞拜疆"
+
+# machine translation, to review
+msgid "Bahamas"
+msgstr "巴哈马"
+
+# machine translation, to review
+msgid "Bahrain"
+msgstr "巴林"
+
+# machine translation, to review
+msgid "Bangladesh"
+msgstr "孟加拉国"
+
+# machine translation, to review
+msgid "Barbados"
+msgstr "巴巴多斯"
+
+# machine translation, to review
+msgid "Belarus"
+msgstr "白俄罗斯"
+
+# machine translation, to review
+msgid "Belgium"
+msgstr "比利时"
+
+# machine translation, to review
+msgid "Belize"
+msgstr "伯利兹"
+
+# machine translation, to review
+msgid "Benin"
+msgstr "贝宁"
+
+# machine translation, to review
+msgid "Bermuda"
+msgstr "百慕大"
+
+# machine translation, to review
+msgid "Bhutan"
+msgstr "不丹"
+
+# machine translation, to review
+msgid "Bolivia"
+msgstr "玻利维亚"
+
+# machine translation, to review
+msgid "Bosnia & Herzegovina"
+msgstr "波黑"
+
+# machine translation, to review
+msgid "Botswana"
+msgstr "博茨瓦纳"
+
+# machine translation, to review
+msgid "Bouvet Island"
+msgstr "布韦岛"
+
+# machine translation, to review
+msgid "Brazil"
+msgstr "巴西"
+
+# machine translation, to review
+msgid "Britain (UK)"
+msgstr "英国（UK）"
+
+# machine translation, to review
+msgid "British Indian Ocean Territory"
+msgstr "英属印度洋领地"
+
+# machine translation, to review
+msgid "Brunei"
+msgstr "文莱"
+
+# machine translation, to review
+msgid "Bulgaria"
+msgstr "保加利亚"
+
+# machine translation, to review
+msgid "Burkina Faso"
+msgstr "布基纳法索"
+
+# machine translation, to review
+msgid "Burundi"
+msgstr "布隆迪"
+
+# machine translation, to review
+msgid "Cambodia"
+msgstr "柬埔寨"
+
+# machine translation, to review
+msgid "Cameroon"
+msgstr "喀麦隆"
+
+# machine translation, to review
+msgid "Canada"
+msgstr "加拿大"
+
+# machine translation, to review
+msgid "Cape Verde"
+msgstr "佛得角"
+
+# machine translation, to review
+msgid "Caribbean NL"
+msgstr "荷属加勒比"
+
+# machine translation, to review
+msgid "Cayman Islands"
+msgstr "开曼群岛"
+
+# machine translation, to review
+msgid "Central African Rep."
+msgstr "中非"
+
+# machine translation, to review
+msgid "Chad"
+msgstr "乍得"
+
+# machine translation, to review
+msgid "Chile"
+msgstr "智利"
+
+# machine translation, to review
+msgid "China"
+msgstr "中国"
+
+# machine translation, to review
+msgid "Christmas Island"
+msgstr "圣诞岛"
+
+# machine translation, to review
+msgid "Cocos (Keeling) Islands"
+msgstr "科科斯（基林）群岛"
+
+# machine translation, to review
+msgid "Colombia"
+msgstr "哥伦比亚"
+
+# machine translation, to review
+msgid "Comoros"
+msgstr "科摩罗"
+
+# machine translation, to review
+msgid "Congo (Dem. Rep.)"
+msgstr "刚果（金）"
+
+# machine translation, to review
+msgid "Congo (Rep.)"
+msgstr "刚果（布）"
+
+# machine translation, to review
+msgid "Cook Islands"
+msgstr "库克群岛"
+
+# machine translation, to review
+msgid "Costa Rica"
+msgstr "哥斯达黎加"
+
+# machine translation, to review
+msgid "Croatia"
+msgstr "克罗地亚"
+
+# machine translation, to review
+msgid "Cuba"
+msgstr "古巴"
+
+# machine translation, to review
+msgid "Curaçao"
+msgstr "库拉索"
+
+# machine translation, to review
+msgid "Cyprus"
+msgstr "塞浦路斯"
+
+# machine translation, to review
+msgid "Czech Republic"
+msgstr "捷克"
+
+# machine translation, to review
+msgid "Côte d’Ivoire"
+msgstr "科特迪瓦"
+
+# machine translation, to review
+msgid "Denmark"
+msgstr "丹麦"
+
+# machine translation, to review
+msgid "Djibouti"
+msgstr "吉布提"
+
+# machine translation, to review
+msgid "Dominica"
+msgstr "多米尼克"
+
+# machine translation, to review
+msgid "Dominican Republic"
+msgstr "多米尼加"
+
+# machine translation, to review
+msgid "East Timor"
+msgstr "东帝汶"
+
+# machine translation, to review
+msgid "Ecuador"
+msgstr "厄瓜多尔"
+
+# machine translation, to review
+msgid "Egypt"
+msgstr "埃及"
+
+# machine translation, to review
+msgid "El Salvador"
+msgstr "萨尔瓦多"
+
+# machine translation, to review
+msgid "Equatorial Guinea"
+msgstr "赤道几内亚"
+
+# machine translation, to review
+msgid "Eritrea"
+msgstr "厄立特里亚"
+
+# machine translation, to review
+msgid "Estonia"
+msgstr "爱沙尼亚"
+
+# machine translation, to review
+msgid "Eswatini (Swaziland)"
+msgstr "埃斯瓦蒂尼（斯威士兰）"
+
+# machine translation, to review
+msgid "Ethiopia"
+msgstr "埃塞俄比亚"
+
+# machine translation, to review
+msgid "Falkland Islands"
+msgstr "福克兰群岛"
+
+# machine translation, to review
+msgid "Faroe Islands"
+msgstr "法罗群岛"
+
+# machine translation, to review
+msgid "Fiji"
+msgstr "斐济"
+
+# machine translation, to review
+msgid "Finland"
+msgstr "芬兰"
+
+# machine translation, to review
+msgid "France"
+msgstr "法国"
+
+# machine translation, to review
+msgid "French Guiana"
+msgstr "法属圭亚那"
+
+# machine translation, to review
+msgid "French Polynesia"
+msgstr "法属波利尼西亚"
+
+# machine translation, to review
+msgid "French S. Terr."
+msgstr "法属南部领地"
+
+# machine translation, to review
+msgid "Gabon"
+msgstr "加蓬"
+
+# machine translation, to review
+msgid "Gambia"
+msgstr "冈比亚"
+
+# machine translation, to review
+msgid "Georgia"
+msgstr "格鲁吉亚"
+
+# machine translation, to review
+msgid "Germany"
+msgstr "德国"
+
+# machine translation, to review
+msgid "Ghana"
+msgstr "加纳"
+
+# machine translation, to review
+msgid "Gibraltar"
+msgstr "直布罗陀"
+
+# machine translation, to review
+msgid "Greece"
+msgstr "希腊"
+
+# machine translation, to review
+msgid "Greenland"
+msgstr "格陵兰"
+
+# machine translation, to review
+msgid "Grenada"
+msgstr "格林纳达"
+
+# machine translation, to review
+msgid "Guadeloupe"
+msgstr "瓜德罗普"
+
+# machine translation, to review
+msgid "Guam"
+msgstr "关岛"
+
+# machine translation, to review
+msgid "Guatemala"
+msgstr "危地马拉"
+
+# machine translation, to review
+msgid "Guernsey"
+msgstr "根西岛"
+
+# machine translation, to review
+msgid "Guinea"
+msgstr "几内亚"
+
+# machine translation, to review
+msgid "Guinea-Bissau"
+msgstr "几内亚比绍"
+
+# machine translation, to review
+msgid "Guyana"
+msgstr "圭亚那"
+
+# machine translation, to review
+msgid "Haiti"
+msgstr "海地"
+
+# machine translation, to review
+msgid "Heard Island & McDonald Islands"
+msgstr "赫德岛和麦克唐纳群岛"
+
+# machine translation, to review
+msgid "Honduras"
+msgstr "洪都拉斯"
+
+# machine translation, to review
+msgid "Hong Kong"
+msgstr "中国香港"
+
+# machine translation, to review
+msgid "Hungary"
+msgstr "匈牙利"
+
+# machine translation, to review
+msgid "Iceland"
+msgstr "冰岛"
+
+# machine translation, to review
+msgid "India"
+msgstr "印度"
+
+# machine translation, to review
+msgid "Indonesia"
+msgstr "印度尼西亚"
+
+# machine translation, to review
+msgid "Iran"
+msgstr "伊朗"
+
+# machine translation, to review
+msgid "Iraq"
+msgstr "伊拉克"
+
+# machine translation, to review
+msgid "Ireland"
+msgstr "爱尔兰"
+
+# machine translation, to review
+msgid "Isle of Man"
+msgstr "马恩岛"
+
+# machine translation, to review
+msgid "Israel"
+msgstr "以色列"
+
+# machine translation, to review
+msgid "Italy"
+msgstr "意大利"
+
+# machine translation, to review
+msgid "Jamaica"
+msgstr "牙买加"
+
+# machine translation, to review
+msgid "Japan"
+msgstr "日本"
+
+# machine translation, to review
+msgid "Jersey"
+msgstr "泽西岛"
+
+# machine translation, to review
+msgid "Jordan"
+msgstr "约旦"
+
+# machine translation, to review
+msgid "Kazakhstan"
+msgstr "哈萨克斯坦"
+
+# machine translation, to review
+msgid "Kenya"
+msgstr "肯尼亚"
+
+# machine translation, to review
+msgid "Kiribati"
+msgstr "基里巴斯"
+
+# machine translation, to review
+msgid "Korea (North)"
+msgstr "朝鲜"
+
+# machine translation, to review
+msgid "Korea (South)"
+msgstr "韩国"
+
+# machine translation, to review
+msgid "Kuwait"
+msgstr "科威特"
+
+# machine translation, to review
+msgid "Kyrgyzstan"
+msgstr "吉尔吉斯斯坦"
+
+# machine translation, to review
+msgid "Laos"
+msgstr "老挝"
+
+# machine translation, to review
+msgid "Latvia"
+msgstr "拉脱维亚"
+
+# machine translation, to review
+msgid "Lebanon"
+msgstr "黎巴嫩"
+
+# machine translation, to review
+msgid "Lesotho"
+msgstr "莱索托"
+
+# machine translation, to review
+msgid "Liberia"
+msgstr "利比里亚"
+
+# machine translation, to review
+msgid "Libya"
+msgstr "利比亚"
+
+# machine translation, to review
+msgid "Liechtenstein"
+msgstr "列支敦士登"
+
+# machine translation, to review
+msgid "Lithuania"
+msgstr "立陶宛"
+
+# machine translation, to review
+msgid "Luxembourg"
+msgstr "卢森堡"
+
+# machine translation, to review
+msgid "Macau"
+msgstr "中国澳门"
+
+# machine translation, to review
+msgid "Madagascar"
+msgstr "马达加斯加"
+
+# machine translation, to review
+msgid "Malawi"
+msgstr "马拉维"
+
+# machine translation, to review
+msgid "Malaysia"
+msgstr "马来西亚"
+
+# machine translation, to review
+msgid "Maldives"
+msgstr "马尔代夫"
+
+# machine translation, to review
+msgid "Mali"
+msgstr "马里"
+
+# machine translation, to review
+msgid "Malta"
+msgstr "马耳他"
+
+# machine translation, to review
+msgid "Marshall Islands"
+msgstr "马绍尔群岛"
+
+# machine translation, to review
+msgid "Martinique"
+msgstr "马提尼克"
+
+# machine translation, to review
+msgid "Mauritania"
+msgstr "毛里塔尼亚"
+
+# machine translation, to review
+msgid "Mauritius"
+msgstr "毛里求斯"
+
+# machine translation, to review
+msgid "Mayotte"
+msgstr "马约特"
+
+# machine translation, to review
+msgid "Mexico"
+msgstr "墨西哥"
+
+# machine translation, to review
+msgid "Micronesia"
+msgstr "密克罗尼西亚"
+
+# machine translation, to review
+msgid "Moldova"
+msgstr "摩尔多瓦"
+
+# machine translation, to review
+msgid "Monaco"
+msgstr "摩纳哥"
+
+# machine translation, to review
+msgid "Mongolia"
+msgstr "蒙古"
+
+# machine translation, to review
+msgid "Montenegro"
+msgstr "黑山"
+
+# machine translation, to review
+msgid "Montserrat"
+msgstr "蒙特塞拉特"
+
+# machine translation, to review
+msgid "Morocco"
+msgstr "摩洛哥"
+
+# machine translation, to review
+msgid "Mozambique"
+msgstr "莫桑比克"
+
+# machine translation, to review
+msgid "Myanmar (Burma)"
+msgstr "缅甸"
+
+# machine translation, to review
+msgid "Namibia"
+msgstr "纳米比亚"
+
+# machine translation, to review
+msgid "Nauru"
+msgstr "瑙鲁"
+
+# machine translation, to review
+msgid "Nepal"
+msgstr "尼泊尔"
+
+# machine translation, to review
+msgid "Netherlands"
+msgstr "荷兰"
+
+# machine translation, to review
+msgid "New Caledonia"
+msgstr "新喀里多尼亚"
+
+# machine translation, to review
+msgid "New Zealand"
+msgstr "新西兰"
+
+# machine translation, to review
+msgid "Nicaragua"
+msgstr "尼加拉瓜"
+
+# machine translation, to review
+msgid "Niger"
+msgstr "尼日尔"
+
+# machine translation, to review
+msgid "Nigeria"
+msgstr "尼日利亚"
+
+# machine translation, to review
+msgid "Niue"
+msgstr "纽埃"
+
+# machine translation, to review
+msgid "Norfolk Island"
+msgstr "诺福克岛"
+
+# machine translation, to review
+msgid "North Macedonia"
+msgstr "北马其顿"
+
+# machine translation, to review
+msgid "Northern Mariana Islands"
+msgstr "北马里亚纳群岛"
+
+# machine translation, to review
+msgid "Norway"
+msgstr "挪威"
+
+# machine translation, to review
+msgid "Oman"
+msgstr "阿曼"
+
+# machine translation, to review
+msgid "Pakistan"
+msgstr "巴基斯坦"
+
+# machine translation, to review
+msgid "Palau"
+msgstr "帕劳"
+
+# machine translation, to review
+msgid "Palestine"
+msgstr "巴勒斯坦"
+
+# machine translation, to review
+msgid "Panama"
+msgstr "巴拿马"
+
+# machine translation, to review
+msgid "Papua New Guinea"
+msgstr "巴布亚新几内亚"
+
+# machine translation, to review
+msgid "Paraguay"
+msgstr "巴拉圭"
+
+# machine translation, to review
+msgid "Peru"
+msgstr "秘鲁"
+
+# machine translation, to review
+msgid "Philippines"
+msgstr "菲律宾"
+
+# machine translation, to review
+msgid "Pitcairn"
+msgstr "皮特凯恩"
+
+# machine translation, to review
+msgid "Poland"
+msgstr "波兰"
+
+# machine translation, to review
+msgid "Portugal"
+msgstr "葡萄牙"
+
+# machine translation, to review
+msgid "Puerto Rico"
+msgstr "波多黎各"
+
+# machine translation, to review
+msgid "Qatar"
+msgstr "卡塔尔"
+
+# machine translation, to review
+msgid "Romania"
+msgstr "罗马尼亚"
+
+# machine translation, to review
+msgid "Russia"
+msgstr "俄罗斯"
+
+# machine translation, to review
+msgid "Rwanda"
+msgstr "卢旺达"
+
+# machine translation, to review
+msgid "Réunion"
+msgstr "留尼汪"
+
+# machine translation, to review
+msgid "Samoa (American)"
+msgstr "萨摩亚（美属）"
+
+# machine translation, to review
+msgid "Samoa (western)"
+msgstr "萨摩亚（西部）"
+
+# machine translation, to review
+msgid "San Marino"
+msgstr "圣马力诺"
+
+# machine translation, to review
+msgid "Sao Tome & Principe"
+msgstr "圣多美和普林西比"
+
+# machine translation, to review
+msgid "Saudi Arabia"
+msgstr "沙特阿拉伯"
+
+# machine translation, to review
+msgid "Senegal"
+msgstr "塞内加尔"
+
+# machine translation, to review
+msgid "Serbia"
+msgstr "塞尔维亚"
+
+# machine translation, to review
+msgid "Seychelles"
+msgstr "塞舌尔"
+
+# machine translation, to review
+msgid "Sierra Leone"
+msgstr "塞拉利昂"
+
+# machine translation, to review
+msgid "Singapore"
+msgstr "新加坡"
+
+# machine translation, to review
+msgid "Slovakia"
+msgstr "斯洛伐克"
+
+# machine translation, to review
+msgid "Slovenia"
+msgstr "斯洛文尼亚"
+
+# machine translation, to review
+msgid "Solomon Islands"
+msgstr "所罗门群岛"
+
+# machine translation, to review
+msgid "Somalia"
+msgstr "索马里"
+
+# machine translation, to review
+msgid "South Africa"
+msgstr "南非"
+
+# machine translation, to review
+msgid "South Georgia & the South Sandwich Islands"
+msgstr "南乔治亚和南桑威奇群岛"
+
+# machine translation, to review
+msgid "South Sudan"
+msgstr "南苏丹"
+
+# machine translation, to review
+msgid "Spain"
+msgstr "西班牙"
+
+# machine translation, to review
+msgid "Sri Lanka"
+msgstr "斯里兰卡"
+
+# machine translation, to review
+msgid "St Barthelemy"
+msgstr "圣巴泰勒米"
+
+# machine translation, to review
+msgid "St Helena"
+msgstr "圣赫勒拿"
+
+# machine translation, to review
+msgid "St Kitts & Nevis"
+msgstr "圣基茨和尼维斯"
+
+# machine translation, to review
+msgid "St Lucia"
+msgstr "圣卢西亚"
+
+# machine translation, to review
+msgid "St Maarten (Dutch)"
+msgstr "圣马丁（荷属）"
+
+# machine translation, to review
+msgid "St Martin (French)"
+msgstr "圣马丁（法属）"
+
+# machine translation, to review
+msgid "St Pierre & Miquelon"
+msgstr "圣皮埃尔和密克隆"
+
+# machine translation, to review
+msgid "St Vincent"
+msgstr "圣文森特"
+
+# machine translation, to review
+msgid "Sudan"
+msgstr "苏丹"
+
+# machine translation, to review
+msgid "Suriname"
+msgstr "苏里南"
+
+# machine translation, to review
+msgid "Svalbard & Jan Mayen"
+msgstr "斯瓦尔巴和扬马延"
+
+# machine translation, to review
+msgid "Sweden"
+msgstr "瑞典"
+
+# machine translation, to review
+msgid "Switzerland"
+msgstr "瑞士"
+
+# machine translation, to review
+msgid "Syria"
+msgstr "叙利亚"
+
+# machine translation, to review
+msgid "Taiwan"
+msgstr "中国台湾"
+
+# machine translation, to review
+msgid "Tajikistan"
+msgstr "塔吉克斯坦"
+
+# machine translation, to review
+msgid "Tanzania"
+msgstr "坦桑尼亚"
+
+# machine translation, to review
+msgid "Thailand"
+msgstr "泰国"
+
+# machine translation, to review
+msgid "Togo"
+msgstr "多哥"
+
+# machine translation, to review
+msgid "Tokelau"
+msgstr "托克劳"
+
+# machine translation, to review
+msgid "Tonga"
+msgstr "汤加"
+
+# machine translation, to review
+msgid "Trinidad & Tobago"
+msgstr "特立尼达和多巴哥"
+
+# machine translation, to review
+msgid "Tunisia"
+msgstr "突尼斯"
+
+# machine translation, to review
+msgid "Turkey"
+msgstr "土耳其"
+
+# machine translation, to review
+msgid "Turkmenistan"
+msgstr "土库曼斯坦"
+
+# machine translation, to review
+msgid "Turks & Caicos Is"
+msgstr "特克斯和凯科斯群岛"
+
+# machine translation, to review
+msgid "Tuvalu"
+msgstr "图瓦卢"
+
+# machine translation, to review
+msgid "Uganda"
+msgstr "乌干达"
+
+# machine translation, to review
+msgid "Ukraine"
+msgstr "乌克兰"
+
+# machine translation, to review
+msgid "United Arab Emirates"
+msgstr "阿联酋"
+
+# machine translation, to review
+msgid "United States"
+msgstr "美国"
+
+# machine translation, to review
+msgid "Uruguay"
+msgstr "乌拉圭"
+
+# machine translation, to review
+msgid "US minor outlying islands"
+msgstr "美国本土外小岛屿"
+
+# machine translation, to review
+msgid "Uzbekistan"
+msgstr "乌兹别克斯坦"
+
+# machine translation, to review
+msgid "Vanuatu"
+msgstr "瓦努阿图"
+
+# machine translation, to review
+msgid "Vatican City"
+msgstr "梵蒂冈"
+
+# machine translation, to review
+msgid "Venezuela"
+msgstr "委内瑞拉"
+
+# machine translation, to review
+msgid "Vietnam"
+msgstr "越南"
+
+# machine translation, to review
+msgid "Virgin Islands (UK)"
+msgstr "维尔京群岛（英属）"
+
+# machine translation, to review
+msgid "Virgin Islands (US)"
+msgstr "维尔京群岛（美属）"
+
+# machine translation, to review
+msgid "Wallis & Futuna"
+msgstr "瓦利斯和富图纳"
+
+# machine translation, to review
+msgid "Western Sahara"
+msgstr "西撒哈拉"
+
+# machine translation, to review
+msgid "Yemen"
+msgstr "也门"
+
+# machine translation, to review
+msgid "Zambia"
+msgstr "赞比亚"
+
+# machine translation, to review
+msgid "Zimbabwe"
+msgstr "津巴布韦"
+
+# machine translation, to review
+msgid "Åland Islands"
+msgstr "奥兰群岛"
+
+# machine translation, to review
+msgid "CLOCK"
+msgstr "时钟"
+
+# machine translation, to review
+msgid "DATE AND TIME"
+msgstr "日期和时间"
+
+# machine translation, to review
+msgid "SYNC CLOCK NOW"
+msgstr "立即同步时钟"
+
+# machine translation, to review
+msgid "SYNCHRONIZING THE CLOCK..."
+msgstr "正在同步时钟..."
+
+# machine translation, to review
+msgid "REAL-TIME CLOCK"
+msgstr "实时时钟"
+
+# machine translation, to review
+msgid "SAVE TIME TO THE RTC"
+msgstr "将时间保存到 RTC"
+
+# machine translation, to review
+msgid "SAVING THE TIME..."
+msgstr "正在保存时间..."
+
+# machine translation, to review
+msgid "TIME SAVED TO THE RTC"
+msgstr "时间已保存到 RTC"
+
+# machine translation, to review
+msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
+msgstr "必须先同步时钟"
+
+# machine translation, to review
+msgid "ETHERNET"
+msgstr "以太网"
+
+# machine translation, to review
+msgid "MAC ADDRESS"
+msgstr "MAC 地址"
+
+# machine translation, to review
+msgid "SETTING THE TIME ZONE..."
+msgstr "正在设置时区..."
+
+# machine translation, to review
+msgid "CURRENT ADDRESS"
+msgstr "当前地址"
+
+# machine translation, to review
+msgid "NO ETHERNET"
+msgstr "无以太网"
+
+# machine translation, to review
+msgid "AT THE NEXT RESTART"
+msgstr "下次重启时"
+
+# machine translation, to review
+msgid "INVALID IN U-BOOT.TXT"
+msgstr "U-BOOT.TXT 中的值无效"
+
+# machine translation, to review
+msgid "USE A RANDOM ADDRESS"
+msgstr "使用随机地址"
+
+# machine translation, to review
+msgid "LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER"
+msgstr "本地管理地址，此 MISTER 独有"
+
+# machine translation, to review
+msgid "ENTER AN ADDRESS"
+msgstr "输入地址"
+
+# machine translation, to review
+msgid "SAVING THE MAC ADDRESS..."
+msgstr "正在保存 MAC 地址..."
+
+# machine translation, to review
+msgid "VERSIONS"
+msgstr "版本"
+
+# machine translation, to review
+msgid "NETWORK"
+msgstr "网络"
+
+# machine translation, to review
+msgid "MISTER.INI"
+msgstr "MISTER.INI"
+
+# machine translation, to review
+msgid "INI FILE"
+msgstr "INI 文件"
+
+# machine translation, to review
+msgid "SETTINGS FOR"
+msgstr "设置适用于"
+
+# machine translation, to review
+msgid "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"
+msgstr "单个核心的设置会覆盖全部核心的设置"
+
+# machine translation, to review
+msgid "ERRORS IN THE FILE"
+msgstr "文件中的错误"
+
+# machine translation, to review
+msgid "MORE OPTIONS"
+msgstr "更多选项"
+
+# machine translation, to review
+msgid "CHANGES"
+msgstr "更改"
+
+# machine translation, to review
+msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
+msgstr "离开此菜单时保存，下次启动核心时生效"
+
+# machine translation, to review
+msgid "CORE NAME"
+msgstr "核心名称"
+
+# machine translation, to review
+msgid "SAVING MISTER.INI..."
+msgstr "正在保存 MISTER.INI..."
+
+# machine translation, to review
+msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
+msgstr "MISTER.INI 已保存：下次启动核心时生效"
+
+# machine translation, to review
+msgid "APPLY"
+msgstr "应用"
+
+# machine translation, to review
+msgid "DISCARD"
+msgstr "放弃"
+
+# machine translation, to review
+msgid "NETWORK STATUS"
+msgstr "网络状态"
+
+# machine translation, to review
+msgid "WI-FI"
+msgstr "WI-FI"
+
+# machine translation, to review
+msgid "ETHERNET SETTINGS"
+msgstr "以太网设置"
+
+# machine translation, to review
+msgid "WI-FI ADAPTER"
+msgstr "WI-FI 适配器"
+
+# machine translation, to review
+msgid "WI-FI NETWORKS"
+msgstr "WI-FI 网络"
+
+# machine translation, to review
+msgid "WI-FI IP SETTINGS"
+msgstr "WI-FI IP 设置"
+
+# machine translation, to review
+msgid "CONNECTION"
+msgstr "连接"
+
+# machine translation, to review
+msgid "SIGNAL"
+msgstr "信号"
+
+# machine translation, to review
+msgid "SAVED NETWORKS"
+msgstr "已保存的网络"
+
+# machine translation, to review
+msgid "AVAILABLE NETWORKS"
+msgstr "可用网络"
+
+# machine translation, to review
+msgid "ADD A HIDDEN NETWORK"
+msgstr "添加隐藏网络"
+
+# machine translation, to review
+msgid "FORGET THIS NETWORK"
+msgstr "忘记此网络"
+
+# machine translation, to review
+msgid "NETWORK NAME (SSID)"
+msgstr "网络名称（SSID）"
+
+# machine translation, to review
+msgid "INVALID NETWORK NAME: 1 TO 32 CHARACTERS"
+msgstr "网络名称无效：需 1 到 32 个字符"
+
+# machine translation, to review
+msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
+msgstr "WI-FI 密钥（开放网络请留空）"
+
+# machine translation, to review
+msgid "IP CONFIGURATION"
+msgstr "IP 配置"
+
+# machine translation, to review
+msgid "GATEWAY"
+msgstr "网关"
+
+# machine translation, to review
+msgid "DNS SERVERS"
+msgstr "DNS 服务器"
+
+# machine translation, to review
+msgid "NETWORK SETTINGS UNCHANGED"
+msgstr "网络设置未更改"
+
+# machine translation, to review
+msgid "KEEP"
+msgstr "保留"
+
+# machine translation, to review
+msgid "REVERT"
+msgstr "还原"
+
+# machine translation, to review
+msgid "PREVIOUS NETWORK SETTINGS RESTORED"
+msgstr "已恢复先前的网络设置"
+
+# machine translation, to review
+msgid "PASSWORDS"
+msgstr "密码"
+
+# machine translation, to review
+msgid "SAMBA PASSWORD"
+msgstr "SAMBA 密码"
+
+# machine translation, to review
+msgid "SSH"
+msgstr "SSH"
+
+# machine translation, to review
+msgid "SSH HOST KEYS"
+msgstr "SSH 主机密钥"
+
+# machine translation, to review
+msgid "GENERATE NEW HOST KEYS"
+msgstr "生成新的主机密钥"
+
+# machine translation, to review
+msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
+msgstr "之前连接过的 SSH 客户端会提示主机密钥已更改"
+
+# machine translation, to review
+msgid "GENERATING SSH HOST KEYS..."
+msgstr "正在生成 SSH 主机密钥..."
+
+# machine translation, to review
+msgid "NEW SSH HOST KEYS GENERATED"
+msgstr "已生成新的 SSH 主机密钥"
+
+# machine translation, to review
+msgid "GENERATE THE HOST KEYS"
+msgstr "生成主机密钥"
+
+# machine translation, to review
+msgid "FTP"
+msgstr "FTP"
+
+# machine translation, to review
+msgid "ANONYMOUS FTP"
+msgstr "匿名 FTP"
+
+# machine translation, to review
+msgid "DENY ANONYMOUS UPLOADS"
+msgstr "禁止匿名上传"
+
+# machine translation, to review
+msgid "NOT KEPT AFTER LINUX UPDATES"
+msgstr "LINUX 更新后不保留"
+
+# machine translation, to review
+msgid "UPDATING THE FTP SETTINGS..."
+msgstr "正在更新 FTP 设置..."
+
+# machine translation, to review
+msgid "ANONYMOUS UPLOADS DENIED"
+msgstr "已禁止匿名上传"
+
+# machine translation, to review
+msgid "CHANGE THE FTP SETTINGS"
+msgstr "更改 FTP 设置"
+
+# machine translation, to review
+msgid "MANAGE SERVICES"
+msgstr "管理服务"
+
+# machine translation, to review
+msgid "NETWORK SERVICES"
+msgstr "网络服务"
+
+# machine translation, to review
+msgid "MISTER STORAGE"
+msgstr "MISTER 存储"
+
+# machine translation, to review
+msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
+msgstr "MISTER 存放核心、设置和存档的位置"
+
+# machine translation, to review
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "MISTER 将重启以启用"
+
+# machine translation, to review
+msgid "SWITCH TO USB"
+msgstr "切换到 USB"
+
+# machine translation, to review
+msgid "NO USB DRIVE FOUND"
+msgstr "未找到 USB 驱动器"
+
+# machine translation, to review
+msgid "DRIVES"
+msgstr "驱动器"
+
+# machine translation, to review
+msgid "NETWORK SHARES"
+msgstr "网络共享"
+
+# machine translation, to review
+msgid "CHANGING THE STORAGE..."
+msgstr "正在更改存储..."
+
+# machine translation, to review
+msgid ""
+"THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
+"RESTART NOW?"
+msgstr ""
+"MISTER 重启后将使用新的存储。\n"
+"立即重启？"
+
+# machine translation, to review
+msgid "RESTART"
+msgstr "重启"
+
+# machine translation, to review
+msgid "LATER"
+msgstr "稍后"
+
+# machine translation, to review
+msgid "RESTARTING..."
+msgstr "正在重启..."
+
+# machine translation, to review
+msgid "CIFS"
+msgstr "CIFS"
+
+# machine translation, to review
+msgid "NOT SUPPORTED BY THE KERNEL"
+msgstr "内核不支持"
+
+# machine translation, to review
+msgid "ACTIONS"
+msgstr "操作"
+
+# machine translation, to review
+msgid "MOUNT NOW"
+msgstr "立即挂载"
+
+# machine translation, to review
+msgid "UNMOUNT"
+msgstr "取消挂载"
+
+# machine translation, to review
+msgid "SETTINGS FILE"
+msgstr "设置文件"
+
+# machine translation, to review
+msgid "SAVING..."
+msgstr "正在保存..."
+
+# machine translation, to review
+msgid "NETWORK SHARES MOUNTED"
+msgstr "网络共享已挂载"
+
+# machine translation, to review
+msgid "NETWORK SHARES UNMOUNTED"
+msgstr "网络共享已取消挂载"
+
+# machine translation, to review
+msgid "MISTER UPDATES"
+msgstr "MISTER 更新"
+
+# machine translation, to review
+msgid "LINUX VERSION"
+msgstr "LINUX 版本"
+
+# machine translation, to review
+msgid "RESTART MISTER"
+msgstr "重启 MISTER"
+
+# machine translation, to review
+msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
+msgstr "以完成 MAIN_MISTER 的更新"
+
+# machine translation, to review
+msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
+msgstr "核心、MAIN_MISTER 及 DOWNLOADER.INI 中的其他文件"
+
+# machine translation, to review
+msgid "DATABASES"
+msgstr "数据库"
+
+# machine translation, to review
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+# machine translation, to review
+msgid "LINUX UPDATE"
+msgstr "LINUX 更新"
+
+# machine translation, to review
+msgid "UPDATE STARTED"
+msgstr "更新已开始"
+
+# machine translation, to review
+msgid "UPDATES AVAILABLE"
+msgstr "有可用更新"
+
+# machine translation, to review
+msgid "MISTER IS UP TO DATE"
+msgstr "MISTER 已是最新版本"
+
+# machine translation, to review
+msgid "UPDATE CANCELLED"
+msgstr "更新已取消"
+
+# machine translation, to review
+msgid "NEW VERSION"
+msgstr "新版本"
+
+# machine translation, to review
+msgid "SAFEGUARDS"
+msgstr "安全检查"
+
+# machine translation, to review
+msgid "MEMORY"
+msgstr "内存"
+
+# machine translation, to review
+msgid "FREE SPACE"
+msgstr "可用空间"
+
+# machine translation, to review
+msgid "BOOT DISK"
+msgstr "启动盘"
+
+# machine translation, to review
+msgid "CANNOT INSTALL"
+msgstr "无法安装"
+
+# machine translation, to review
+msgid "A SAFEGUARD ABOVE IS NOT MET"
+msgstr "上方有一项安全检查未通过"
+
+# machine translation, to review
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "正在进行更新：请在其结束后重试。"
+
+# machine translation, to review
+msgid "LINUX IS UP TO DATE"
+msgstr "LINUX 已是最新版本"
+
+# machine translation, to review
+msgid "LINUX UPDATE CANCELLED"
+msgstr "LINUX 更新已取消"
+
+# machine translation, to review
+msgid "ENABLE WEB API"
+msgstr "启用 WEB API"
+
+# machine translation, to review
+msgid "WEB API TOKEN"
+msgstr "WEB API 令牌"
+
+# machine translation, to review
+msgid "ALLOW DESTRUCTIVE WEB API REQUESTS"
+msgstr "允许破坏性 WEB API 请求"
+
+# machine translation, to review
+msgid "Quit, reboot and game deletion requests"
+msgstr "退出、重启和删除游戏的请求"
+
+# machine translation, to review
+msgid ""
+"WEB API TOKEN\n"
+"{}"
+msgstr ""
+"WEB API 令牌\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
+"RESTART NOW?"
+msgstr ""
+"系统更新需要重启后才能启动游戏。\n"
+"立即重启？"
+
+# machine translation, to review
+msgid "RESTART NOW"
+msgstr "立即重启"
+
+# machine translation, to review
+msgid "search/random"
+msgstr "搜索/随机"
+
+# machine translation, to review
+msgid "stop editing"
+msgstr "停止编辑"
+
+# machine translation, to review
+msgid "PRESS F4 TO QUIT AT ANY TIME."
+msgstr "随时按 F4 退出。"
+
+# machine translation, to review
+msgid "BUTTON A / EAST"
+msgstr "A 键 / 东"
+
+# machine translation, to review
+msgid "BUTTON B / SOUTH"
+msgstr "B 键 / 南"
+
+# machine translation, to review
+msgid "BUTTON X / NORTH"
+msgstr "X 键 / 北"
+
+# machine translation, to review
+msgid "BUTTON Y / WEST"
+msgstr "Y 键 / 西"
+
+# machine translation, to review
+msgid "LEFT ANALOG UP"
+msgstr "左摇杆上"
+
+# machine translation, to review
+msgid "LEFT ANALOG DOWN"
+msgstr "左摇杆下"
+
+# machine translation, to review
+msgid "LEFT ANALOG LEFT"
+msgstr "左摇杆左"
+
+# machine translation, to review
+msgid "LEFT ANALOG RIGHT"
+msgstr "左摇杆右"
+
+# machine translation, to review
+msgid "RIGHT ANALOG UP"
+msgstr "右摇杆上"
+
+# machine translation, to review
+msgid "RIGHT ANALOG DOWN"
+msgstr "右摇杆下"
+
+# machine translation, to review
+msgid "RIGHT ANALOG LEFT"
+msgstr "右摇杆左"
+
+# machine translation, to review
+msgid "RIGHT ANALOG RIGHT"
+msgstr "右摇杆右"
+
+# machine translation, to review
+msgid "HOTKEY ENABLE"
+msgstr "热键启用"
+
+# machine translation, to review
+msgid "Could not save the mapping for MiSTer cores: {}"
+msgstr "无法保存 MiSTer 核心的映射：{}"
+
+# machine translation, to review
+msgid ""
+"CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\n"
+"OSD MENU: {}"
+msgstr ""
+"手柄按键映射也已为 MISTER 核心保存。\n"
+"OSD 菜单：{}"
+
+# machine translation, to review
+msgid "NOT IN MISTER'S MAPPING"
+msgstr "不在 MISTER 的映射中"
+
+# machine translation, to review
+msgid "SAME INPUT AS ANOTHER BUTTON"
+msgstr "与另一按键的输入相同"
+
+# machine translation, to review
+msgid "AXIS DIRECTION MISTER IGNORES"
+msgstr "MISTER 忽略的轴方向"
+
+# machine translation, to review
+msgid "SEEN AS A KEYBOARD KEY BY MISTER"
+msgstr "被 MISTER 视为键盘按键"
+
+# machine translation, to review
+msgid "DIAGONAL"
+msgstr "斜向"
+
+# machine translation, to review
+msgid "NOT ON THIS DEVICE"
+msgstr "此设备上没有"
+
+# machine translation, to review
+msgid "NOT A JOYSTICK INPUT"
+msgstr "非手柄输入"
+
+# machine translation, to review
+msgid "IGNORED ({}): {}"
+msgstr "已忽略（{}）：{}"

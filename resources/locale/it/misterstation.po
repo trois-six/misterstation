@@ -2,11 +2,19 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: Luca Della Santina
+# Completed with scripts/locale-extra/it.po (messages Batocera
+# does not translate), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: it\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Editing the '{}' Collection. Add/remove games with Y."
+msgstr "Modifica della collezione '{}'. Aggiungi/rimuovi giochi con Y."
+
+msgid "Finished editing the '{}' Collection."
+msgstr "Modifica della collezione '{}' terminata."
 
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
@@ -15,6 +23,9 @@ msgstr "Aggiunto' {}' a '{}'"
 #. Batocera: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "Rimosso '{}' da '{}'"
+
+msgid "Press again to remove from '{}'"
+msgstr "Premi di nuovo per rimuovere da '{}'"
 
 msgid "QUIT"
 msgstr "ESCI"
@@ -41,6 +52,9 @@ msgstr "NO"
 msgid "PLEASE WAIT"
 msgstr "ATTENDERE PREGO"
 
+msgid "ZAPAROO"
+msgstr "ZAPAROO"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SCRIVI UN TAG NFC PER QUESTO GIOCO"
 
@@ -56,6 +70,15 @@ msgstr "POSIZIONA UN TAG SULLO SCRITTORE NFC"
 #. Batocera: CANCEL
 msgid "cancel"
 msgstr "ANNULLA"
+
+msgid "add star"
+msgstr "AGGIUNGI STELLA"
+
+msgid "Result name"
+msgstr "Nome risultato"
+
+msgid "Result desc"
+msgstr "Descr. risultato"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -84,6 +107,9 @@ msgstr "GIOCATORI:"
 msgid "WORKING..."
 msgstr "ATTENDERE…"
 
+msgid "FINISH"
+msgstr "TERMINA"
+
 msgid "NO GAMES FOUND - SKIP"
 msgstr "NESSUN GIOCO TROVATO - SALTA"
 
@@ -98,6 +124,9 @@ msgstr "DOWNLOADING"
 
 msgid "SEARCH FOR"
 msgstr "CERCA PER"
+
+msgid "DOWNLOADING VIDEO"
+msgstr "DOWNLOAD VIDEO IN CORSO"
 
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
@@ -115,8 +144,14 @@ msgstr "SISTEMI VISUALIZZATI"
 msgid "GROUPED SYSTEMS"
 msgstr "SISTEMI RAGGRUPPATI"
 
+msgid "RANDOM GAME COLLECTION SETTINGS"
+msgstr "OPZIONI COLLEZIONE GIOCHI CASUALI"
+
 msgid "CREATE CUSTOM COLLECTION"
 msgstr "CREA COLLEZIONE PERSONALIZZATA"
+
+msgid "FINISH EDITING '{}' COLLECTION"
+msgstr "TERMINA MODIFICA COLLEZIONE '{}'"
 
 msgid "CREATE NEW EDITABLE COLLECTION"
 msgstr "CREA UNA COLLEZIONE MODIFICABILE"
@@ -151,6 +186,9 @@ msgstr "ORDINA COLLEZIONI E SISTEMI"
 msgid "SORT SYSTEMS"
 msgstr "ORDINA SISTEMI"
 
+msgid "SORT CUSTOM COLLECTIONS AND SYSTEMS"
+msgstr "ORDINA COLLEZIONI PERSONALIZZATE E SISTEMI"
+
 msgid "GROUP CUSTOM COLLECTIONS"
 msgstr "GUPPO COLLEZIONI PERSONALIZZATE"
 
@@ -167,6 +205,9 @@ msgstr "SEMPRE"
 msgid "SHOW SYSTEM NAME IN COLLECTIONS"
 msgstr "MOSTRA IL NOME DEL SISTEMA NELLE COLLEZIONI"
 
+msgid "SHOW PARENTHESIS IN COLLECTIONS"
+msgstr "MOSTRA PARENTESI NELLE COLLEZIONI"
+
 msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
 msgstr "MOSTRA I GIOCHI DEI SISTEMI NASCOSTI NELLE COLLEZIONI"
 
@@ -178,6 +219,15 @@ msgstr "NON MOSTRARE GRUPPI CON UN SOLO SISTEMA"
 
 msgid "UPDATE GAMELISTS"
 msgstr "AGGIORNA LISTA DEI GIOCHI"
+
+msgid "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL."
+msgstr "PREMI (Y) DUE VOLTE PER RIMUOVERE DA PREF./COLL."
+
+msgid "ADD/REMOVE GAMES WHILE SCREENSAVER TO"
+msgstr "AGGIUNGI/RIMUOVI GIOCHI DAL SALVASCHERMO A"
+
+msgid "<DEFAULT>"
+msgstr "<PREDEFINITA>"
 
 msgid "BACK"
 msgstr "INDIETRO"
@@ -191,14 +241,26 @@ msgstr "INSERISCI NOME"
 msgid "CREATE FROM THEME"
 msgstr "CREA DAL TEMA"
 
+msgid "Failed creating '{}' Collection. See log for details."
+msgstr "Impossibile creare la collezione '{}'. Vedi il log per i dettagli."
+
 msgid "SELECT COLLECTIONS"
 msgstr "SELEZIONA COLLEZIONE"
 
 msgid "AUTOMATIC GAME COLLECTIONS"
 msgstr "COLLEZIONI AUTOMATICHE GIOCHI"
 
+msgid "COLLECTIONS PER GENRE"
+msgstr "COLLEZIONI PER GENERE"
+
+msgid "COLLECTIONS PER ARCADE SYSTEM"
+msgstr "COLLEZIONI PER SISTEMA ARCADE"
+
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "COLLEZIONI GIOCHI PERSONALIZZATE"
+
+msgid "DYNAMIC GAME COLLECTIONS"
+msgstr "COLLEZIONI DINAMICHE GIOCHI"
 
 #. Batocera: BACK
 msgid "back"
@@ -221,6 +283,9 @@ msgstr "IMPOSTAZIONE PISTOLA SINDEN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "BLUETOOTH DEVICES"
+msgstr "DISPOSITIVI BLUETOOTH"
 
 msgid "DISPLAY OPTIONS"
 msgstr "OPZIONI SCHERMO"
@@ -292,9 +357,29 @@ msgstr "BLU"
 msgid "BORDER RATIO"
 msgstr "PROPORZIONE BORDI"
 
+msgid "MAIN_MISTER MAPPINGS"
+msgstr "MAPPATURE MAIN_MISTER"
+
+msgid "DEFINED"
+msgstr "DEFINITA"
+
+msgid "GAMECONTROLLERDB"
+msgstr "GAMECONTROLLERDB"
+
+msgid "MAIN'S DEFAULT"
+msgstr "PREDEFINITA DI MAIN"
+
 #. Batocera: Unknown
 msgid "UNKNOWN"
 msgstr "Sconosciuto"
+
+msgid ""
+"RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+msgstr ""
+"RESETTARE LE MAPPATURE MAIN_MISTER DI {}? {} FILE SARANNO ELIMINATI, INCLUSE LE MAPPATURE DI OGNI CORE."
+
+msgid "COULD NOT DELETE THE MAPPING FILES: {}"
+msgstr "IMPOSSIBILE ELIMINARE I FILE DI MAPPATURA: {}"
 
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
 msgstr "SCAMBIA I BOTTONI CONFERMA & CANCELLA IN EMULATIONSTATION"
@@ -304,6 +389,12 @@ msgstr "Scambia le funzionalità dei bottoni sud e est"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "UTILIZZO DI ES SOLO PER IL PRIMO CONTROLLER"
+
+msgid "RIGHT ANALOG STICK CHANGES VOLUME"
+msgstr "ANALOGICO DESTRO REGOLA IL VOLUME"
+
+msgid "Move the right stick up/down to raise or lower the audio volume."
+msgstr "Muovi l'analogico destro su/giù per alzare o abbassare il volume."
 
 msgid "EMULATOR SETTINGS"
 msgstr "IMPOSTAZIONI EMULATORE"
@@ -386,6 +477,9 @@ msgstr "CARTELLA SCREENSHOT"
 #. Batocera: SELECT
 msgid "select"
 msgstr "SELEZIONA"
+
+msgid "Unlocked on: {} - HARDCORE MODE"
+msgstr "Sbloccato il: {} - MODALITÀ HARDCORE"
 
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "QUESTO GIOCO NON HA TROFEI AL MOMENTO"
@@ -495,8 +589,14 @@ msgstr "NAVIGAZIONE"
 msgid "RESET FILTERS"
 msgstr "RESETTA FILTRI"
 
+msgid "FILTER GAMELIST"
+msgstr "FILTRA LISTA GIOCHI"
+
 msgid "SELECT RANDOM GAME"
 msgstr "SELEZIONA GIOCO CASUALE"
+
+msgid "JUMP TO ..."
+msgstr "VAI A ..."
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -507,6 +607,12 @@ msgstr "ORDINA I GIOCHI PER"
 
 msgid "COLLECTION"
 msgstr "COLLEZIONE"
+
+msgid "ADD/REMOVE GAMES TO THIS GAME COLLECTION"
+msgstr "AGGIUNGI/RIMUOVI GIOCHI DA QUESTA COLLEZIONE"
+
+msgid "GET NEW RANDOM GAMES"
+msgstr "OTTIENI NUOVI GIOCHI CASUALI"
 
 msgid "VIEW OPTIONS"
 msgstr "MOSTRA OPZIONI"
@@ -534,6 +640,19 @@ msgstr "CONTROLLI SCREENSAVER"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "MODALITÀ SALVASCHERMO"
 
+msgid ""
+"The \"Random Video\" screensaver shows videos from your gamelist.\n"
+"\n"
+"If you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n"
+"\n"
+"More options in the \"UI Settings\" > \"Video Screensaver\" menu."
+msgstr ""
+"Il salvaschermo \"Video casuali\" mostra i video della tua lista giochi.\n"
+"\n"
+"Se non hai video, o se in diversi tentativi consecutivi i giochi selezionati non hanno video, lo schermo resterà nero.\n"
+"\n"
+"Altre opzioni nel menu \"Impostazioni interfaccia utente\" > \"Salvaschermo video\"."
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "FERMA MUSICA DURANTE IL SALVASCHERMO"
 
@@ -543,6 +662,35 @@ msgstr "OPZIONI VIDEO CASUALI SU SALVASCHERMO"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "OPZIONI SALVASCHERMO - PRESENTAZIONE"
+
+msgid "SYSTEM SLEEP AFTER"
+msgstr "SOSPENSIONE SISTEMA DOPO"
+
+msgid ""
+"One time note: Enabling the system sleep time will trigger user-defined scripts."
+msgstr ""
+"Nota (mostrata una sola volta): attivare il tempo di sospensione del sistema avvierà gli script definiti dall'utente."
+
+msgid ""
+"\n"
+"Please see Retropie/Emulationstation Wiki on events for details."
+msgstr ""
+"\n"
+"Per i dettagli consulta la wiki di Retropie/Emulationstation sugli eventi."
+
+msgid ""
+"The system sleep delay is enabled, but is less than or equal to the screen saver start delay."
+msgstr ""
+"Il ritardo di sospensione del sistema è attivo, ma è minore o uguale al ritardo di avvio del salvaschermo."
+
+msgid ""
+"\n"
+"\n"
+"Adjusted system sleep time to {} minutes."
+msgstr ""
+"\n"
+"\n"
+"Tempo di sospensione del sistema impostato a {} minuti."
 
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
@@ -567,6 +715,9 @@ msgstr "IMPOSTAZIONI INTERFACCIA UTENTE"
 msgid "GAME SETTINGS"
 msgstr "IMPOSTAZIONI GIOCO"
 
+msgid "OTHER SETTINGS"
+msgstr "ALTRE IMPOSTAZIONI"
+
 msgid "CONFIGURE INPUT"
 msgstr "CONFIGURAZIONE INPUT"
 
@@ -585,14 +736,47 @@ msgstr "SBLOCCA MODALITÀ INTERFACCIA UTENTE"
 msgid "SCRAPE FROM"
 msgstr "SCARICA INFO DA"
 
+msgid "SCRAPE RATINGS"
+msgstr "SCARICA VOTI"
+
 msgid "SCRAPE NOW"
 msgstr "SCARICA INFO ORA"
 
 msgid "SYSTEM VOLUME"
 msgstr "VOLUME DI SISTEMA"
 
+msgid "AUDIO CARD"
+msgstr "SCHEDA AUDIO"
+
+msgid "AUDIO DEVICE"
+msgstr "DISPOSITIVO AUDIO"
+
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "ABILITA SUONI DI NAVIGAZIONE"
+
+msgid "ENABLE VIDEO AUDIO"
+msgstr "ABILITA AUDIO VIDEO"
+
+msgid "OMX PLAYER AUDIO DEVICE"
+msgstr "DISPOSITIVO AUDIO OMX PLAYER"
+
+msgid "UI MODE"
+msgstr "MODALITÀ UI"
+
+msgid ""
+"You are changing the UI to a restricted mode:\n"
+"{}\n"
+msgstr ""
+"Stai passando l'interfaccia a una modalità limitata:\n"
+"{}\n"
+
+msgid "This will hide most menu-options to prevent changes to the system.\n"
+msgstr ""
+"Questo nasconderà la maggior parte delle opzioni dei menu per impedire modifiche al sistema.\n"
+
+msgid "To unlock and return to the full UI, enter this code: \n"
+msgstr ""
+"Per sbloccare e tornare all'interfaccia completa, inserisci questo codice: \n"
 
 msgid "Do you want to proceed?"
 msgstr "Vuoi procedere?"
@@ -606,6 +790,9 @@ msgstr "SELEZIONE RAPIDA SISTEMA"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "TRANSIZIONI A GIOSTRA"
 
+msgid "TRANSITION STYLE"
+msgstr "STILE TRANSIZIONE"
+
 msgid "THEME SET"
 msgstr "TEMA SELEZIONATO"
 
@@ -615,6 +802,12 @@ msgstr "CONFIGURAZIONE DEL TEMA"
 #. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "IGNORA GLI ARTICOLI DURANTE L'ORDINAMENTO"
+
+msgid "Files sorted"
+msgstr "File ordinati"
+
+msgid "USE FULL SCREEN PAGING FOR LB/RB"
+msgstr "LB/RB SCORRONO DI UNA PAGINA INTERA"
 
 msgid "START ON SYSTEM"
 msgstr "SISTEMA DI AVVIO"
@@ -635,6 +828,9 @@ msgstr "MOSTRA AIUTO SU SCHERMO"
 msgid "ENABLE FILTERS"
 msgstr "ABILITA IL FILTRAGGIO DEI GIOCHI"
 
+msgid "DISABLE START MENU IN KID MODE"
+msgstr "DISATTIVA MENU START IN MODALITÀ BAMBINI"
+
 msgid "VRAM LIMIT"
 msgstr "LIMITE VRAM"
 
@@ -642,9 +838,15 @@ msgstr "LIMITE VRAM"
 msgid "POWER SAVER MODES"
 msgstr "MODALITÀ DI SALVATAGGIO ENERGETICO"
 
+msgid "SAVE METADATA"
+msgstr "SALVA INFORMAZIONI"
+
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
 msgstr "ORGANIZZA SOLO LE LISTE DEI GIOCHI"
+
+msgid "ASYNC FILE IO"
+msgstr "I/O FILE ASINCRONO"
 
 msgid "SEARCH FOR LOCAL ART"
 msgstr "RICERCA IMMAGINI IN LOCALE"
@@ -656,6 +858,9 @@ msgstr "MOSTRA FILE NASCOSTI"
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "USA OMX PLAYER (ACCELERAZIONE HARDWARE)"
 
+msgid "INDEX FILES DURING SCREENSAVER"
+msgstr "INDICIZZA FILE DURANTE IL SALVASCHERMO"
+
 msgid "SHOW FRAMERATE"
 msgstr "MOSTRA FRAMERATE"
 
@@ -665,6 +870,9 @@ msgstr "SEI SICURO DI CONFIGURARLO?"
 
 msgid "REALLY RESTART?"
 msgstr "RIAVVIARE?"
+
+msgid "RESTART EMULATIONSTATION"
+msgstr "RIAVVIA EMULATIONSTATION"
 
 msgid "REALLY QUIT?"
 msgstr "VUOI USCIRE?"
@@ -720,6 +928,9 @@ msgstr "OPZIONI VIDEO"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "ANTI-ALIASING (MSAA)"
+msgstr "ANTI-ALIASING (MSAA)"
 
 msgid "DISABLED"
 msgstr "DISATTIVATO"
@@ -779,6 +990,17 @@ msgstr "PRECARICA MEDIA GIOCHI ALL'AVVIO"
 msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr "Precarica tutti i media dei giochi, riducendo i tempi di caricamento"
+
+msgid "DIRECTORY DEPTH TO INDEX"
+msgstr "PROFONDITÀ CARTELLE DA INDICIZZARE"
+
+msgid "UNLIMITED"
+msgstr "ILLIMITATA"
+
+msgid ""
+"Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
+msgstr ""
+"Profondità massima analizzata in ogni cartella ROM, per ignorare le sottocartelle con molti file."
 
 msgid "THREADED LOADING"
 msgstr "CARICAMENTO ACCODATO"
@@ -844,8 +1066,32 @@ msgstr "SALVA"
 msgid "DELETE"
 msgstr "ELIMINA"
 
+msgid "RANDOM COLLECTION"
+msgstr "COLLEZIONE CASUALE"
+
+msgid "INCLUDE SYSTEMS"
+msgstr "INCLUDI SISTEMI"
+
+msgid "INCLUDE AUTO COLLECTIONS"
+msgstr "INCLUDI COLLEZIONI AUTOMATICHE"
+
+msgid "INCLUDE CUSTOM COLLECTIONS"
+msgstr "INCLUDI COLLEZIONI PERSONALIZZATE"
+
+msgid "EXCLUDE GAMES FROM"
+msgstr "ESCLUDI GIOCHI DA"
+
+msgid "<NONE>"
+msgstr "<NESSUNA>"
+
+msgid "MAX GAMES"
+msgstr "GIOCHI MAX"
+
 msgid "ALL"
 msgstr "TUTTI"
+
+msgid "INCLUDE GAMES FROM"
+msgstr "INCLUDI GIOCHI DA"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -859,6 +1105,9 @@ msgstr "NOME UTENTE"
 
 msgid "PASSWORD"
 msgstr "PASSWORD"
+
+msgid "WEB API KEY"
+msgstr "CHIAVE WEB API"
 
 msgid "RETROACHIEVEMENTS UNLOCK SOUND"
 msgstr "SUONO DI SBLOCCO TROFEO"
@@ -916,8 +1165,30 @@ msgstr "ELIMINA"
 msgid "copy to free slot"
 msgstr "COPIA SU SLOT LIBERO"
 
+msgid "GAME {} OF {} - {}"
+msgstr "GIOCO {} DI {} - {}"
+
+msgid "NO GAMES WERE SCRAPED."
+msgstr "NESSUNA INFO SCARICATA."
+
+msgid "SCRAPING IN PROGRESS"
+msgstr "SCRAPING IN CORSO"
+
 msgid "SYSTEM"
 msgstr "SISTEMA"
+
+msgid "STOP"
+msgstr "FERMA"
+
+msgid "{} GAME SUCCESSFULLY SCRAPED!"
+msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
+msgstr[0] "INFO SCARICATE PER {} GIOCO!"
+msgstr[1] "INFO SCARICATE PER {} GIOCHI!"
+
+msgid "{} GAME SKIPPED."
+msgid_plural "{} GAMES SKIPPED."
+msgstr[0] "{} GIOCO SALTATO."
+msgstr[1] "{} GIOCHI SALTATI."
 
 msgid "LAST DAY"
 msgstr "ULTIMO GIORNO"
@@ -994,6 +1265,18 @@ msgstr "SORGENTE LOGO"
 msgid "PREFERED REGION"
 msgstr "REGIONE PREFERITA"
 
+msgid "EUROPE"
+msgstr "EUROPA"
+
+msgid "USA"
+msgstr "USA"
+
+msgid "JAPAN"
+msgstr "GIAPPONE"
+
+msgid "WORLD"
+msgstr "MONDO"
+
 msgid "OVERWRITE NAMES"
 msgstr "SOVRASCRIVI NOMI"
 
@@ -1042,6 +1325,9 @@ msgstr "ID CLIENT"
 msgid "CLIENT SECRET"
 msgstr "CLIENT SEGRETO"
 
+msgid "HFSDB"
+msgstr "HFSDB"
+
 msgid "SHOW DATE TIME"
 msgstr "MOSTRA L'ORA"
 
@@ -1057,6 +1343,15 @@ msgstr "USA BANNER COME INFO DI GIOCO"
 msgid "DECORATION SET USED"
 msgstr "SET DECORAZIONE USATO"
 
+msgid "SWAP MEDIA AFTER (SECS)"
+msgstr "DURATA MEDIA (IN SEC)"
+
+msgid "STRETCH MEDIA"
+msgstr "ESTENDI MEDIA"
+
+msgid "BACKGROUND AUDIO"
+msgstr "AUDIO DI SOTTOFONDO"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "USA IMMAGINI PERSONALIZZATE"
@@ -1064,6 +1359,9 @@ msgstr "USA IMMAGINI PERSONALIZZATE"
 #. Batocera: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "DIR. IMMAGINI PERSONALIZZATE"
+
+msgid "CUSTOM MEDIA DIR RECURSIVE"
+msgstr "DIR. IMMAGINI PERSONALIZZATE RICORSIVA"
 
 #. Batocera: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
@@ -1219,6 +1517,27 @@ msgstr "MOSTRA INFORMAZIONI DEL GIOCO"
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "MUTA AUDIO DEL VIDEO"
 
+msgid "VIDEO RESOLUTION"
+msgstr "RISOLUZIONE VIDEO"
+
+msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
+msgstr "VLC: RISOLUZIONE VIDEO SALVASCHERMO"
+
+msgid "GAME INFO ALIGNMENT"
+msgstr "ALLINEAMENTO INFO GIOCO"
+
+msgid "OMX: GAME INFO ALIGNMENT"
+msgstr "OMX: ALLINEAMENTO INFO GIOCO"
+
+msgid "OMX: GAME INFO FONT SIZE"
+msgstr "OMX: DIMENSIONE CARATTERI INFO GIOCO"
+
+msgid "OMX: PATH TO FONT FILE"
+msgstr "OMX: PERCORSO FILE CARATTERE"
+
+msgid "OMX: PATH TO ITALIC FONT FILE"
+msgstr "OMX: PERCORSO FILE CARATTERE CORSIVO"
+
 msgid "USE CUSTOM VIDEOS"
 msgstr "USA VIDEO PERSONALIZZATI"
 
@@ -1230,6 +1549,9 @@ msgstr "USA VIDEO NELLA SOTTOCARTELLA DELLA DIRECTORY PERSON."
 
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "ESTENSIONI FILE VIDEO PERSONALIZZATE"
+
+msgid "GOT IT!"
+msgstr "HO CAPITO!"
 
 msgid "ACCOUNTS"
 msgstr "ACCOUNTS"
@@ -1264,6 +1586,9 @@ msgstr "SINTESI VOCALE (TEXT TO SPEECH)"
 msgid "NETWORK SETTINGS"
 msgstr "OPZIONI RETE"
 
+msgid "CONTROLLERS"
+msgstr "CONTROLLER"
+
 msgid "SERVICES"
 msgstr "SERVIZI"
 
@@ -1273,9 +1598,39 @@ msgstr "SICUREZZA"
 msgid "STORAGE"
 msgstr "ARCHIVIO"
 
+msgid "VIDEO & AUDIO"
+msgstr "VIDEO & AUDIO"
+
+msgid "DATE & TIME"
+msgstr "DATA & ORA"
+
+msgid "UPDATES"
+msgstr "AGGIORNAMENTI"
+
+msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
+msgstr "CODICE PIN NON VALIDO: DA 1 A 16 CARATTERI"
+
+msgid "INVALID PASSKEY: 6 DIGITS"
+msgstr "PASSKEY NON VALIDA: 6 CIFRE"
+
+msgid "STATUS"
+msgstr "STATO"
+
+msgid "UNAVAILABLE"
+msgstr "NON DISPONIBILE"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ATTENDERE PREGO..."
+
+msgid "SERVICE NOT RUNNING"
+msgstr "SERVIZIO NON ATTIVO"
+
+msgid "BLUETOOTH ADAPTER"
+msgstr "ADATTATORE BLUETOOTH"
+
+msgid "RESET THE USB BLUETOOTH ADAPTER"
+msgstr "RESETTA L'ADATTATORE BLUETOOTH USB"
 
 msgid "ENABLE BLUETOOTH"
 msgstr "ABILITA BLUETOOTH"
@@ -1283,16 +1638,52 @@ msgstr "ABILITA BLUETOOTH"
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "ASSOCIA PADS BLUETOOTH AUTOMATICAMENTE"
 
+msgid "PUT YOUR PAD IN PAIRING MODE"
+msgstr "METTI IL PAD IN MODALITÀ ASSOCIAZIONE"
+
+msgid "SEARCH FOR DEVICES"
+msgstr "CERCA DISPOSITIVI"
+
+msgid "PAIRED DEVICES"
+msgstr "DISPOSITIVI ASSOCIATI"
+
+msgid "NO PAIRED DEVICES"
+msgstr "NESSUN DISPOSITIVO ASSOCIATO"
+
+msgid "DEVICES IN RANGE"
+msgstr "DISPOSITIVI VICINI"
+
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Cercando..."
 
+msgid "FORGET ALL DEVICES"
+msgstr "DIMENTICA DISPOSITIVI"
+
+msgid "FORGET EVERY PAIRED BLUETOOTH DEVICE?"
+msgstr "DIMENTICARE TUTTI I DISPOSITIVI BLUETOOTH ASSOCIATI?"
+
+msgid "RESET THE BLUETOOTH ADAPTER"
+msgstr "RESETTA L'ADATTATORE BLUETOOTH"
+
+msgid "NO USB BLUETOOTH ADAPTER FOUND"
+msgstr "NESSUN ADATTATORE BLUETOOTH USB TROVATO"
+
+msgid "USB BLUETOOTH ADAPTER RESET"
+msgstr "ADATTATORE BLUETOOTH USB RESETTATO"
+
 msgid "DEVICE OPTIONS"
 msgstr "OPZIONI DISPOSITIVO"
+
+msgid "ADDRESS"
+msgstr "INDIRIZZO"
 
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batteria"
+
+msgid "TRUSTED"
+msgstr "AFFIDABILE"
 
 msgid "DISCONNECT"
 msgstr "DISCONNETTI"
@@ -1300,20 +1691,932 @@ msgstr "DISCONNETTI"
 msgid "CONNECT"
 msgstr "CONNETTI"
 
+msgid "FORGET THIS DEVICE"
+msgstr "DIMENTICA DISPOSITIVO"
+
+msgid "NO CONTROLLERS DETECTED"
+msgstr "NESSUN CONTROLLER RILEVATO"
+
+msgid "BLUETOOTH SETTINGS"
+msgstr "IMPOSTAZIONI BLUETOOTH"
+
+msgid "ES CONFIGURATION"
+msgstr "CONFIGURAZIONE ES"
+
+msgid "MISTER MAPPING"
+msgstr "MAPPATURA MISTER"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "MAPPATURE PER CORE"
+
+msgid "DEFINE BUTTONS"
+msgstr "DEFINISCI PULSANTI"
+
+msgid "RESET MISTER MAPPINGS"
+msgstr "RESETTA MAPPATURE MISTER"
+
+msgid "MISTER MAPPINGS RESET"
+msgstr "MAPPATURE MISTER RESETTATE"
+
+msgid "Afghanistan"
+msgstr "Afghanistan"
+
+msgid "Albania"
+msgstr "Albania"
+
+msgid "Algeria"
+msgstr "Algeria"
+
+msgid "Andorra"
+msgstr "Andorra"
+
+msgid "Angola"
+msgstr "Angola"
+
+msgid "Anguilla"
+msgstr "Anguilla"
+
+msgid "Antarctica"
+msgstr "Antartide"
+
+msgid "Antigua & Barbuda"
+msgstr "Antigua e Barbuda"
+
+msgid "Argentina"
+msgstr "Argentina"
+
+msgid "Armenia"
+msgstr "Armenia"
+
+msgid "Aruba"
+msgstr "Aruba"
+
+msgid "Australia"
+msgstr "Australia"
+
+msgid "Austria"
+msgstr "Austria"
+
+msgid "Azerbaijan"
+msgstr "Azerbaigian"
+
+msgid "Bahamas"
+msgstr "Bahamas"
+
+msgid "Bahrain"
+msgstr "Bahrein"
+
+msgid "Bangladesh"
+msgstr "Bangladesh"
+
+msgid "Barbados"
+msgstr "Barbados"
+
+msgid "Belarus"
+msgstr "Bielorussia"
+
+msgid "Belgium"
+msgstr "Belgio"
+
+msgid "Belize"
+msgstr "Belize"
+
+msgid "Benin"
+msgstr "Benin"
+
+msgid "Bermuda"
+msgstr "Bermuda"
+
+msgid "Bhutan"
+msgstr "Bhutan"
+
+msgid "Bolivia"
+msgstr "Bolivia"
+
+msgid "Bosnia & Herzegovina"
+msgstr "Bosnia ed Erzegovina"
+
+msgid "Botswana"
+msgstr "Botswana"
+
+msgid "Bouvet Island"
+msgstr "Isola Bouvet"
+
+msgid "Brazil"
+msgstr "Brasile"
+
+msgid "Britain (UK)"
+msgstr "Gran Bretagna (UK)"
+
+msgid "British Indian Ocean Territory"
+msgstr "Territorio britannico dell'Oceano Indiano"
+
+msgid "Brunei"
+msgstr "Brunei"
+
+msgid "Bulgaria"
+msgstr "Bulgaria"
+
+msgid "Burkina Faso"
+msgstr "Burkina Faso"
+
+msgid "Burundi"
+msgstr "Burundi"
+
+msgid "Cambodia"
+msgstr "Cambogia"
+
+msgid "Cameroon"
+msgstr "Camerun"
+
+msgid "Canada"
+msgstr "Canada"
+
+msgid "Cape Verde"
+msgstr "Capo Verde"
+
+msgid "Caribbean NL"
+msgstr "Caraibi olandesi"
+
+msgid "Cayman Islands"
+msgstr "Isole Cayman"
+
+msgid "Central African Rep."
+msgstr "Rep. Centrafricana"
+
+msgid "Chad"
+msgstr "Ciad"
+
+msgid "Chile"
+msgstr "Cile"
+
+msgid "China"
+msgstr "Cina"
+
+msgid "Christmas Island"
+msgstr "Isola di Natale"
+
+msgid "Cocos (Keeling) Islands"
+msgstr "Isole Cocos (Keeling)"
+
+msgid "Colombia"
+msgstr "Colombia"
+
+msgid "Comoros"
+msgstr "Comore"
+
+msgid "Congo (Dem. Rep.)"
+msgstr "Congo (Rep. Dem.)"
+
+msgid "Congo (Rep.)"
+msgstr "Congo (Rep.)"
+
+msgid "Cook Islands"
+msgstr "Isole Cook"
+
+msgid "Costa Rica"
+msgstr "Costa Rica"
+
+msgid "Croatia"
+msgstr "Croazia"
+
+msgid "Cuba"
+msgstr "Cuba"
+
+msgid "Curaçao"
+msgstr "Curaçao"
+
+msgid "Cyprus"
+msgstr "Cipro"
+
+msgid "Czech Republic"
+msgstr "Repubblica Ceca"
+
+msgid "Côte d’Ivoire"
+msgstr "Costa d’Avorio"
+
+msgid "Denmark"
+msgstr "Danimarca"
+
+msgid "Djibouti"
+msgstr "Gibuti"
+
+msgid "Dominica"
+msgstr "Dominica"
+
+msgid "Dominican Republic"
+msgstr "Repubblica Dominicana"
+
+msgid "East Timor"
+msgstr "Timor Est"
+
+msgid "Ecuador"
+msgstr "Ecuador"
+
+msgid "Egypt"
+msgstr "Egitto"
+
+msgid "El Salvador"
+msgstr "El Salvador"
+
+msgid "Equatorial Guinea"
+msgstr "Guinea Equatoriale"
+
+msgid "Eritrea"
+msgstr "Eritrea"
+
+msgid "Estonia"
+msgstr "Estonia"
+
+msgid "Eswatini (Swaziland)"
+msgstr "Eswatini (Swaziland)"
+
+msgid "Ethiopia"
+msgstr "Etiopia"
+
+msgid "Falkland Islands"
+msgstr "Isole Falkland"
+
+msgid "Faroe Islands"
+msgstr "Isole Fær Øer"
+
+msgid "Fiji"
+msgstr "Figi"
+
+msgid "Finland"
+msgstr "Finlandia"
+
+msgid "France"
+msgstr "Francia"
+
+msgid "French Guiana"
+msgstr "Guyana francese"
+
+msgid "French Polynesia"
+msgstr "Polinesia francese"
+
+msgid "French S. Terr."
+msgstr "Terre australi francesi"
+
+msgid "Gabon"
+msgstr "Gabon"
+
+msgid "Gambia"
+msgstr "Gambia"
+
+msgid "Georgia"
+msgstr "Georgia"
+
+msgid "Germany"
+msgstr "Germania"
+
+msgid "Ghana"
+msgstr "Ghana"
+
+msgid "Gibraltar"
+msgstr "Gibilterra"
+
+msgid "Greece"
+msgstr "Grecia"
+
+msgid "Greenland"
+msgstr "Groenlandia"
+
+msgid "Grenada"
+msgstr "Grenada"
+
+msgid "Guadeloupe"
+msgstr "Guadalupa"
+
+msgid "Guam"
+msgstr "Guam"
+
+msgid "Guatemala"
+msgstr "Guatemala"
+
+msgid "Guernsey"
+msgstr "Guernsey"
+
+msgid "Guinea"
+msgstr "Guinea"
+
+msgid "Guinea-Bissau"
+msgstr "Guinea-Bissau"
+
+msgid "Guyana"
+msgstr "Guyana"
+
+msgid "Haiti"
+msgstr "Haiti"
+
+msgid "Heard Island & McDonald Islands"
+msgstr "Isole Heard e McDonald"
+
+msgid "Honduras"
+msgstr "Honduras"
+
+msgid "Hong Kong"
+msgstr "Hong Kong"
+
+msgid "Hungary"
+msgstr "Ungheria"
+
+msgid "Iceland"
+msgstr "Islanda"
+
+msgid "India"
+msgstr "India"
+
+msgid "Indonesia"
+msgstr "Indonesia"
+
+msgid "Iran"
+msgstr "Iran"
+
+msgid "Iraq"
+msgstr "Iraq"
+
+msgid "Ireland"
+msgstr "Irlanda"
+
+msgid "Isle of Man"
+msgstr "Isola di Man"
+
+msgid "Israel"
+msgstr "Israele"
+
+msgid "Italy"
+msgstr "Italia"
+
+msgid "Jamaica"
+msgstr "Giamaica"
+
+msgid "Japan"
+msgstr "Giappone"
+
+msgid "Jersey"
+msgstr "Jersey"
+
+msgid "Jordan"
+msgstr "Giordania"
+
+msgid "Kazakhstan"
+msgstr "Kazakistan"
+
+msgid "Kenya"
+msgstr "Kenya"
+
+msgid "Kiribati"
+msgstr "Kiribati"
+
+msgid "Korea (North)"
+msgstr "Corea (Nord)"
+
+msgid "Korea (South)"
+msgstr "Corea (Sud)"
+
+msgid "Kuwait"
+msgstr "Kuwait"
+
+msgid "Kyrgyzstan"
+msgstr "Kirghizistan"
+
+msgid "Laos"
+msgstr "Laos"
+
+msgid "Latvia"
+msgstr "Lettonia"
+
+msgid "Lebanon"
+msgstr "Libano"
+
+msgid "Lesotho"
+msgstr "Lesotho"
+
+msgid "Liberia"
+msgstr "Liberia"
+
+msgid "Libya"
+msgstr "Libia"
+
+msgid "Liechtenstein"
+msgstr "Liechtenstein"
+
+msgid "Lithuania"
+msgstr "Lituania"
+
+msgid "Luxembourg"
+msgstr "Lussemburgo"
+
+msgid "Macau"
+msgstr "Macao"
+
+msgid "Madagascar"
+msgstr "Madagascar"
+
+msgid "Malawi"
+msgstr "Malawi"
+
+msgid "Malaysia"
+msgstr "Malaysia"
+
+msgid "Maldives"
+msgstr "Maldive"
+
+msgid "Mali"
+msgstr "Mali"
+
+msgid "Malta"
+msgstr "Malta"
+
+msgid "Marshall Islands"
+msgstr "Isole Marshall"
+
+msgid "Martinique"
+msgstr "Martinica"
+
+msgid "Mauritania"
+msgstr "Mauritania"
+
+msgid "Mauritius"
+msgstr "Mauritius"
+
+msgid "Mayotte"
+msgstr "Mayotte"
+
+msgid "Mexico"
+msgstr "Messico"
+
+msgid "Micronesia"
+msgstr "Micronesia"
+
+msgid "Moldova"
+msgstr "Moldavia"
+
+msgid "Monaco"
+msgstr "Monaco"
+
+msgid "Mongolia"
+msgstr "Mongolia"
+
+msgid "Montenegro"
+msgstr "Montenegro"
+
+msgid "Montserrat"
+msgstr "Montserrat"
+
+msgid "Morocco"
+msgstr "Marocco"
+
+msgid "Mozambique"
+msgstr "Mozambico"
+
+msgid "Myanmar (Burma)"
+msgstr "Myanmar (Birmania)"
+
+msgid "Namibia"
+msgstr "Namibia"
+
+msgid "Nauru"
+msgstr "Nauru"
+
+msgid "Nepal"
+msgstr "Nepal"
+
+msgid "Netherlands"
+msgstr "Paesi Bassi"
+
+msgid "New Caledonia"
+msgstr "Nuova Caledonia"
+
+msgid "New Zealand"
+msgstr "Nuova Zelanda"
+
+msgid "Nicaragua"
+msgstr "Nicaragua"
+
+msgid "Niger"
+msgstr "Niger"
+
+msgid "Nigeria"
+msgstr "Nigeria"
+
+msgid "Niue"
+msgstr "Niue"
+
+msgid "Norfolk Island"
+msgstr "Isola Norfolk"
+
+msgid "North Macedonia"
+msgstr "Macedonia del Nord"
+
+msgid "Northern Mariana Islands"
+msgstr "Isole Marianne Settentrionali"
+
+msgid "Norway"
+msgstr "Norvegia"
+
+msgid "Oman"
+msgstr "Oman"
+
+msgid "Pakistan"
+msgstr "Pakistan"
+
+msgid "Palau"
+msgstr "Palau"
+
+msgid "Palestine"
+msgstr "Palestina"
+
+msgid "Panama"
+msgstr "Panama"
+
+msgid "Papua New Guinea"
+msgstr "Papua Nuova Guinea"
+
+msgid "Paraguay"
+msgstr "Paraguay"
+
+msgid "Peru"
+msgstr "Perù"
+
+msgid "Philippines"
+msgstr "Filippine"
+
+msgid "Pitcairn"
+msgstr "Pitcairn"
+
+msgid "Poland"
+msgstr "Polonia"
+
+msgid "Portugal"
+msgstr "Portogallo"
+
+msgid "Puerto Rico"
+msgstr "Porto Rico"
+
+msgid "Qatar"
+msgstr "Qatar"
+
+msgid "Romania"
+msgstr "Romania"
+
+msgid "Russia"
+msgstr "Russia"
+
+msgid "Rwanda"
+msgstr "Ruanda"
+
+msgid "Réunion"
+msgstr "Riunione"
+
+msgid "Samoa (American)"
+msgstr "Samoa (americane)"
+
+msgid "Samoa (western)"
+msgstr "Samoa (occidentali)"
+
+msgid "San Marino"
+msgstr "San Marino"
+
+msgid "Sao Tome & Principe"
+msgstr "São Tomé e Príncipe"
+
+msgid "Saudi Arabia"
+msgstr "Arabia Saudita"
+
+msgid "Senegal"
+msgstr "Senegal"
+
+msgid "Serbia"
+msgstr "Serbia"
+
+msgid "Seychelles"
+msgstr "Seychelles"
+
+msgid "Sierra Leone"
+msgstr "Sierra Leone"
+
+msgid "Singapore"
+msgstr "Singapore"
+
+msgid "Slovakia"
+msgstr "Slovacchia"
+
+msgid "Slovenia"
+msgstr "Slovenia"
+
+msgid "Solomon Islands"
+msgstr "Isole Salomone"
+
+msgid "Somalia"
+msgstr "Somalia"
+
+msgid "South Africa"
+msgstr "Sudafrica"
+
+msgid "South Georgia & the South Sandwich Islands"
+msgstr "Georgia del Sud e Isole Sandwich Australi"
+
+msgid "South Sudan"
+msgstr "Sudan del Sud"
+
+msgid "Spain"
+msgstr "Spagna"
+
+msgid "Sri Lanka"
+msgstr "Sri Lanka"
+
+msgid "St Barthelemy"
+msgstr "Saint-Barthélemy"
+
+msgid "St Helena"
+msgstr "Sant'Elena"
+
+msgid "St Kitts & Nevis"
+msgstr "Saint Kitts e Nevis"
+
+msgid "St Lucia"
+msgstr "Santa Lucia"
+
+msgid "St Maarten (Dutch)"
+msgstr "Sint Maarten (olandese)"
+
+msgid "St Martin (French)"
+msgstr "Saint-Martin (francese)"
+
+msgid "St Pierre & Miquelon"
+msgstr "Saint-Pierre e Miquelon"
+
+msgid "St Vincent"
+msgstr "Saint Vincent"
+
+msgid "Sudan"
+msgstr "Sudan"
+
+msgid "Suriname"
+msgstr "Suriname"
+
+msgid "Svalbard & Jan Mayen"
+msgstr "Svalbard e Jan Mayen"
+
+msgid "Sweden"
+msgstr "Svezia"
+
+msgid "Switzerland"
+msgstr "Svizzera"
+
+msgid "Syria"
+msgstr "Siria"
+
+msgid "Taiwan"
+msgstr "Taiwan"
+
+msgid "Tajikistan"
+msgstr "Tagikistan"
+
+msgid "Tanzania"
+msgstr "Tanzania"
+
+msgid "Thailand"
+msgstr "Thailandia"
+
+msgid "Togo"
+msgstr "Togo"
+
+msgid "Tokelau"
+msgstr "Tokelau"
+
+msgid "Tonga"
+msgstr "Tonga"
+
+msgid "Trinidad & Tobago"
+msgstr "Trinidad e Tobago"
+
+msgid "Tunisia"
+msgstr "Tunisia"
+
+msgid "Turkey"
+msgstr "Turchia"
+
+msgid "Turkmenistan"
+msgstr "Turkmenistan"
+
+msgid "Turks & Caicos Is"
+msgstr "Isole Turks e Caicos"
+
+msgid "Tuvalu"
+msgstr "Tuvalu"
+
+msgid "Uganda"
+msgstr "Uganda"
+
+msgid "Ukraine"
+msgstr "Ucraina"
+
+msgid "United Arab Emirates"
+msgstr "Emirati Arabi Uniti"
+
+msgid "United States"
+msgstr "Stati Uniti"
+
+msgid "Uruguay"
+msgstr "Uruguay"
+
+msgid "US minor outlying islands"
+msgstr "Isole minori esterne degli USA"
+
+msgid "Uzbekistan"
+msgstr "Uzbekistan"
+
+msgid "Vanuatu"
+msgstr "Vanuatu"
+
+msgid "Vatican City"
+msgstr "Città del Vaticano"
+
+msgid "Venezuela"
+msgstr "Venezuela"
+
+msgid "Vietnam"
+msgstr "Vietnam"
+
+msgid "Virgin Islands (UK)"
+msgstr "Isole Vergini (UK)"
+
+msgid "Virgin Islands (US)"
+msgstr "Isole Vergini (USA)"
+
+msgid "Wallis & Futuna"
+msgstr "Wallis e Futuna"
+
+msgid "Western Sahara"
+msgstr "Sahara Occidentale"
+
+msgid "Yemen"
+msgstr "Yemen"
+
+msgid "Zambia"
+msgstr "Zambia"
+
+msgid "Zimbabwe"
+msgstr "Zimbabwe"
+
+msgid "Åland Islands"
+msgstr "Isole Åland"
+
 msgid "TIME ZONE"
 msgstr "FUSO ORARIO"
+
+msgid "CLOCK"
+msgstr "OROLOGIO"
+
+msgid "DATE AND TIME"
+msgstr "DATA E ORA"
+
+msgid "SYNC CLOCK NOW"
+msgstr "SINCRONIZZA OROLOGIO"
+
+msgid "SYNCHRONIZING THE CLOCK..."
+msgstr "SINCRONIZZAZIONE OROLOGIO..."
+
+msgid "REAL-TIME CLOCK"
+msgstr "OROLOGIO RTC"
+
+msgid "SAVE TIME TO THE RTC"
+msgstr "SALVA L'ORA NELL'RTC"
+
+msgid "SAVING THE TIME..."
+msgstr "SALVATAGGIO DELL'ORA..."
+
+msgid "TIME SAVED TO THE RTC"
+msgstr "ORA SALVATA NELL'RTC"
+
+msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
+msgstr "PRIMA BISOGNA SINCRONIZZARE L'OROLOGIO"
+
+msgid "ETHERNET"
+msgstr "ETHERNET"
+
+msgid "MAC ADDRESS"
+msgstr "INDIRIZZO MAC"
+
+msgid "SETTING THE TIME ZONE..."
+msgstr "IMPOSTAZIONE FUSO ORARIO..."
+
+msgid "CURRENT ADDRESS"
+msgstr "INDIRIZZO ATTUALE"
+
+msgid "NO ETHERNET"
+msgstr "NESSUNA ETHERNET"
+
+msgid "AT THE NEXT RESTART"
+msgstr "AL PROSSIMO RIAVVIO"
+
+msgid "INVALID IN U-BOOT.TXT"
+msgstr "NON VALIDO IN U-BOOT.TXT"
+
+msgid "USE A RANDOM ADDRESS"
+msgstr "USA UN INDIRIZZO CASUALE"
+
+msgid "LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER"
+msgstr "AMMINISTRATO LOCALMENTE, UNICO PER QUESTO MISTER"
+
+msgid "ENTER AN ADDRESS"
+msgstr "INSERISCI UN INDIRIZZO"
+
+msgid "SAVING THE MAC ADDRESS..."
+msgstr "SALVATAGGIO INDIRIZZO MAC..."
+
+msgid "VERSIONS"
+msgstr "VERSIONI"
+
+msgid "NETWORK"
+msgstr "RETE"
+
+msgid "MISTER.INI"
+msgstr "MISTER.INI"
+
+msgid "INI FILE"
+msgstr "FILE INI"
+
+msgid "SETTINGS FOR"
+msgstr "IMPOSTAZIONI PER"
+
+msgid "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"
+msgstr "LE IMPOSTAZIONI DI UN CORE SOSTITUISCONO QUELLE DI TUTTI I CORE"
+
+msgid "ERRORS IN THE FILE"
+msgstr "ERRORI NEL FILE"
+
+msgid "MORE OPTIONS"
+msgstr "ALTRE OPZIONI"
+
+msgid "CHANGES"
+msgstr "MODIFICHE"
+
+msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
+msgstr "SALVATE ALL'USCITA DA QUESTO MENU, USATE ALL'AVVIO DEL PROSSIMO CORE"
+
+msgid "CORE NAME"
+msgstr "NOME DEL CORE"
+
+msgid "SAVING MISTER.INI..."
+msgstr "SALVATAGGIO MISTER.INI..."
+
+msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
+msgstr "MISTER.INI SALVATO: USATO ALL'AVVIO DEL PROSSIMO CORE"
+
+msgid "APPLY"
+msgstr "APPLICA"
+
+msgid "DISCARD"
+msgstr "SCARTA"
 
 msgid "IP ADDRESS"
 msgstr "INDIRIZZO IP"
 
+msgid "NETWORK STATUS"
+msgstr "STATO RETE"
+
+msgid "WI-FI"
+msgstr "WI-FI"
+
 msgid "HOSTNAME"
 msgstr "NOME HOST"
+
+msgid "ETHERNET SETTINGS"
+msgstr "IMPOSTAZIONI ETHERNET"
+
+msgid "WI-FI ADAPTER"
+msgstr "ADATTATORE WI-FI"
 
 msgid "ENABLE WI-FI"
 msgstr "ATTIVA WI-FI"
 
+msgid "WI-FI NETWORKS"
+msgstr "RETI WI-FI"
+
+msgid "N/A"
+msgstr "N/A"
+
 msgid "WI-FI COUNTRY"
 msgstr "PAESE WI-FI"
+
+msgid "WI-FI IP SETTINGS"
+msgstr "IMPOSTAZIONI IP WI-FI"
+
+msgid "CONNECTION"
+msgstr "CONNESSIONE"
+
+msgid "SIGNAL"
+msgstr "SEGNALE"
+
+msgid "SAVED NETWORKS"
+msgstr "RETI SALVATE"
+
+msgid "AVAILABLE NETWORKS"
+msgstr "RETI DISPONIBILI"
 
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
@@ -1322,11 +2625,181 @@ msgstr "RICERCA RETI WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NESSUNA RETE WI-FI TROVATA"
 
+msgid "ADD A HIDDEN NETWORK"
+msgstr "AGGIUNGI UNA RETE NASCOSTA"
+
+msgid "FORGET THIS NETWORK"
+msgstr "DIMENTICA QUESTA RETE"
+
+msgid "NETWORK NAME (SSID)"
+msgstr "NOME RETE (SSID)"
+
+msgid "INVALID NETWORK NAME: 1 TO 32 CHARACTERS"
+msgstr "NOME RETE NON VALIDO: DA 1 A 32 CARATTERI"
+
+msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
+msgstr "CHIAVE WI-FI (VUOTA PER UNA RETE APERTA)"
+
+msgid "IP CONFIGURATION"
+msgstr "CONFIGURAZIONE IP"
+
+msgid "GATEWAY"
+msgstr "GATEWAY"
+
+msgid "DNS SERVERS"
+msgstr "SERVER DNS"
+
+msgid "NETWORK SETTINGS UNCHANGED"
+msgstr "IMPOSTAZIONI DI RETE INVARIATE"
+
+msgid "KEEP"
+msgstr "MANTIENI"
+
+msgid "REVERT"
+msgstr "RIPRISTINA"
+
+msgid "PREVIOUS NETWORK SETTINGS RESTORED"
+msgstr "IMPOSTAZIONI DI RETE PRECEDENTI RIPRISTINATE"
+
+msgid "PASSWORDS"
+msgstr "PASSWORD"
+
 msgid "ROOT PASSWORD"
 msgstr "PASSWORD DI ROOT"
 
+msgid "SAMBA PASSWORD"
+msgstr "PASSWORD SAMBA"
+
+msgid "SSH"
+msgstr "SSH"
+
+msgid "SSH HOST KEYS"
+msgstr "CHIAVI HOST SSH"
+
+msgid "GENERATE NEW HOST KEYS"
+msgstr "GENERA NUOVE CHIAVI HOST"
+
+msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
+msgstr ""
+"I CLIENT SSH GIÀ CONNESSI IN PRECEDENZA SEGNALERANNO UNA CHIAVE HOST CAMBIATA"
+
+msgid "GENERATING SSH HOST KEYS..."
+msgstr "GENERAZIONE CHIAVI HOST SSH..."
+
+msgid "NEW SSH HOST KEYS GENERATED"
+msgstr "NUOVE CHIAVI HOST SSH GENERATE"
+
+msgid "GENERATE THE HOST KEYS"
+msgstr "GENERARE LE CHIAVI HOST"
+
+msgid "FTP"
+msgstr "FTP"
+
+msgid "ANONYMOUS FTP"
+msgstr "FTP ANONIMO"
+
+msgid "DENY ANONYMOUS UPLOADS"
+msgstr "NEGA UPLOAD ANONIMI"
+
+msgid "NOT KEPT AFTER LINUX UPDATES"
+msgstr "NON MANTENUTO DOPO GLI AGGIORNAMENTI LINUX"
+
+msgid "UPDATING THE FTP SETTINGS..."
+msgstr "AGGIORNAMENTO IMPOSTAZIONI FTP..."
+
+msgid "ANONYMOUS UPLOADS DENIED"
+msgstr "UPLOAD ANONIMI NEGATI"
+
+msgid "CHANGE THE FTP SETTINGS"
+msgstr "MODIFICARE LE IMPOSTAZIONI FTP"
+
+msgid "MANAGE SERVICES"
+msgstr "GESTISCI SERVIZI"
+
+msgid "NETWORK SERVICES"
+msgstr "SERVIZI DI RETE"
+
+msgid "MISTER STORAGE"
+msgstr "ARCHIVIO MISTER"
+
+msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
+msgstr "DOVE MISTER CONSERVA CORE, IMPOSTAZIONI E SALVATAGGI"
+
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "MISTER SI RIAVVIA PER USARLO"
+
+msgid "SWITCH TO USB"
+msgstr "PASSA A USB"
+
+msgid "NO USB DRIVE FOUND"
+msgstr "NESSUN DISCO USB TROVATO"
+
+msgid "DRIVES"
+msgstr "DISCHI"
+
 msgid "EJECT"
 msgstr "ESPELLI"
+
+msgid "NETWORK SHARES"
+msgstr "CONDIVISIONI DI RETE"
+
+msgid "CHANGING THE STORAGE..."
+msgstr "CAMBIO ARCHIVIO..."
+
+msgid ""
+"THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
+"RESTART NOW?"
+msgstr ""
+"IL NUOVO ARCHIVIO SARÀ USATO DOPO IL RIAVVIO DI MISTER.\n"
+"RIAVVIARE ORA?"
+
+msgid "RESTART"
+msgstr "RIAVVIA"
+
+msgid "LATER"
+msgstr "PIÙ TARDI"
+
+msgid "RESTARTING..."
+msgstr "RIAVVIO..."
+
+msgid "CIFS"
+msgstr "CIFS"
+
+msgid "NOT SUPPORTED BY THE KERNEL"
+msgstr "NON SUPPORTATO DAL KERNEL"
+
+msgid "ACTIONS"
+msgstr "AZIONI"
+
+msgid "MOUNT NOW"
+msgstr "MONTA ORA"
+
+msgid "UNMOUNT"
+msgstr "SMONTA"
+
+msgid "SETTINGS FILE"
+msgstr "FILE IMPOSTAZIONI"
+
+msgid "SAVING..."
+msgstr "SALVATAGGIO..."
+
+msgid "NETWORK SHARES MOUNTED"
+msgstr "CONDIVISIONI DI RETE MONTATE"
+
+msgid "NETWORK SHARES UNMOUNTED"
+msgstr "CONDIVISIONI DI RETE SMONTATE"
+
+msgid "MISTER UPDATES"
+msgstr "AGGIORNAMENTI MISTER"
+
+msgid "LINUX VERSION"
+msgstr "VERSIONE LINUX"
+
+msgid "RESTART MISTER"
+msgstr "RIAVVIA MISTER"
+
+msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
+msgstr "PER COMPLETARE L'AGGIORNAMENTO DI MAIN_MISTER"
 
 msgid "CHECK FOR UPDATES"
 msgstr "CONTROLLA PER AGGIORNAMENTI"
@@ -1334,12 +2807,85 @@ msgstr "CONTROLLA PER AGGIORNAMENTI"
 msgid "START UPDATE"
 msgstr "INIZIA AGGIORNAMENTO"
 
+msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
+msgstr "CORE, MAIN_MISTER E GLI ALTRI FILE DI DOWNLOADER.INI"
+
+msgid "DATABASES"
+msgstr "DATABASE"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+msgid "LINUX UPDATE"
+msgstr "AGGIORNAMENTO LINUX"
+
+msgid "UPDATE STARTED"
+msgstr "AGGIORNAMENTO AVVIATO"
+
+msgid "UPDATES AVAILABLE"
+msgstr "AGGIORNAMENTI DISPONIBILI"
+
+msgid "MISTER IS UP TO DATE"
+msgstr "MISTER È AGGIORNATO"
+
+msgid "UPDATE CANCELLED"
+msgstr "AGGIORNAMENTO ANNULLATO"
+
 #. Batocera: Installed
 msgid "INSTALLED"
 msgstr "Installato"
 
+msgid "NEW VERSION"
+msgstr "NUOVA VERSIONE"
+
+msgid "SAFEGUARDS"
+msgstr "REQUISITI"
+
+msgid "MEMORY"
+msgstr "MEMORIA"
+
+msgid "FREE SPACE"
+msgstr "SPAZIO LIBERO"
+
+msgid "BOOT DISK"
+msgstr "DISCO DI AVVIO"
+
+msgid "CANNOT INSTALL"
+msgstr "NON INSTALLABILE"
+
+msgid "A SAFEGUARD ABOVE IS NOT MET"
+msgstr "UN REQUISITO QUI SOPRA NON È SODDISFATTO"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "UN AGGIORNAMENTO È IN CORSO: RIPROVA AL TERMINE."
+
+msgid "LINUX IS UP TO DATE"
+msgstr "LINUX È AGGIORNATO"
+
+msgid "LINUX UPDATE CANCELLED"
+msgstr "AGGIORNAMENTO LINUX ANNULLATO"
+
+msgid "ENABLE WEB API"
+msgstr "ABILITA WEB API"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "ABILITA LE WEB API DI ACCESSO PUBBLICO"
+
+msgid "WEB API TOKEN"
+msgstr "TOKEN WEB API"
+
+msgid "ALLOW DESTRUCTIVE WEB API REQUESTS"
+msgstr "CONSENTI RICHIESTE WEB API DISTRUTTIVE"
+
+msgid "Quit, reboot and game deletion requests"
+msgstr "Richieste di uscita, riavvio ed eliminazione giochi"
+
+msgid ""
+"WEB API TOKEN\n"
+"{}"
+msgstr ""
+"TOKEN WEB API\n"
+"{}"
 
 msgid "GO TO LETTER"
 msgstr "VAI ALLA LETTERA"
@@ -1374,6 +2920,16 @@ msgstr "casuale"
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "ACCESSO RAPIDO"
+
+msgid ""
+"A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
+"RESTART NOW?"
+msgstr ""
+"UN AGGIORNAMENTO DI SISTEMA RICHIEDE UN RIAVVIO PRIMA DI POTER AVVIARE I GIOCHI.\n"
+"RIAVVIARE ORA?"
+
+msgid "RESTART NOW"
+msgstr "RIAVVIA ORA"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1439,6 +2995,9 @@ msgstr "OPZIONI"
 msgid "favorite"
 msgstr "Preferito"
 
+msgid "search/random"
+msgstr "CERCA/CASUALE"
+
 msgid ""
 "CALIBRATING GUN\n"
 "Fire on targets to calibrate"
@@ -1476,6 +3035,9 @@ msgstr "MODIFICA"
 msgid "move cursor"
 msgstr "SPOSTA IL CURSORE"
 
+msgid "stop editing"
+msgstr "FINE MODIFICA"
+
 #. Batocera: EDIT
 msgid "edit"
 msgstr "MODIFICA"
@@ -1488,6 +3050,9 @@ msgstr "NESSUN CONTROLLER RILEVATO"
 
 msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
 msgstr "TIENI PREMUTO UN PULSANTE SUL TUO CONTROLLER PER CONFIGURARLO."
+
+msgid "PRESS F4 TO QUIT AT ANY TIME."
+msgstr "PREMI F4 PER USCIRE IN QUALSIASI MOMENTO."
 
 msgid "PRESS ESC OR A HOTKEY TO CANCEL."
 msgstr "PREMI ESC O UN HOTKEY PER CANCELLARE."
@@ -1513,6 +3078,18 @@ msgstr "D-PAD DESTRA"
 msgid "SELECT"
 msgstr "SELEZIONA"
 
+msgid "BUTTON A / EAST"
+msgstr "PULSANTE A / EST"
+
+msgid "BUTTON B / SOUTH"
+msgstr "PULSANTE B / SUD"
+
+msgid "BUTTON X / NORTH"
+msgstr "PULSANTE X / NORD"
+
+msgid "BUTTON Y / WEST"
+msgstr "PULSANTE Y / OVEST"
+
 msgid "LEFT SHOULDER"
 msgstr "SPALLA SINISTRA"
 
@@ -1533,6 +3110,33 @@ msgstr "PREMI ANALOGICO SINISTRO"
 msgid "RIGHT THUMB"
 msgstr "PREMMI ANALOGICO DESTRO"
 
+msgid "LEFT ANALOG UP"
+msgstr "ANALOGICO SX - SU"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "ANALOGICO SX - GIÙ"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "ANALOGICO SX - SINISTRA"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "ANALOGICO SX - DESTRA"
+
+msgid "RIGHT ANALOG UP"
+msgstr "ANALOGICO DX - SU"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "ANALOGICO DX - GIÙ"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "ANALOGICO DX - SINISTRA"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ANALOGICO DX - DESTRA"
+
+msgid "HOTKEY ENABLE"
+msgstr "ABILITA HOTKEY"
+
 msgid "CONFIGURING"
 msgstr "CONFIGURAZIONE"
 
@@ -1552,6 +3156,40 @@ msgstr "TIENI PREMUTO UN PULSANTE PER SALTARE"
 msgid "-NOT DEFINED-"
 msgstr "-NON CONFIGURATO-"
 
+msgid "Could not save the mapping for MiSTer cores: {}"
+msgstr "Impossibile salvare la mappatura per i core MiSTer: {}"
+
+msgid ""
+"CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\n"
+"OSD MENU: {}"
+msgstr ""
+"MAPPATURA DEL CONTROLLER SALVATA ANCHE PER I CORE MISTER.\n"
+"MENU OSD: {}"
+
+msgid "NOT IN MISTER'S MAPPING"
+msgstr "NON NELLA MAPPATURA DI MISTER"
+
+msgid "SAME INPUT AS ANOTHER BUTTON"
+msgstr "STESSO INPUT DI UN ALTRO PULSANTE"
+
+msgid "AXIS DIRECTION MISTER IGNORES"
+msgstr "DIREZIONE ASSE IGNORATA DA MISTER"
+
+msgid "SEEN AS A KEYBOARD KEY BY MISTER"
+msgstr "VISTO DA MISTER COME TASTO DELLA TASTIERA"
+
+msgid "DIAGONAL"
+msgstr "DIAGONALE"
+
+msgid "NOT ON THIS DEVICE"
+msgstr "NON SU QUESTO DISPOSITIVO"
+
+msgid "NOT A JOYSTICK INPUT"
+msgstr "NON È UN INPUT JOYSTICK"
+
+msgid "IGNORED ({}): {}"
+msgstr "IGNORATI ({}): {}"
+
 msgid "PRESS ANYTHING"
 msgstr "PREMI UN PULSANTE"
 
@@ -1563,6 +3201,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "PREMI PER {}S PER SALTARE"
 msgstr[1] "PREMI PER {}S PER SALTARE"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "PREMI SHIFT PER MAIUSCOLE, MINUSCOLE E SPECIALI"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "SPAZIO"
 
 #. Batocera: START
 msgid "start"

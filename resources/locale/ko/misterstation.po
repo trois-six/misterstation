@@ -2,11 +2,19 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: DDinghoya, Korean
+# Completed with scripts/locale-extra/ko.po (messages Batocera
+# does not translate), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: ko\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
+
+msgid "Editing the '{}' Collection. Add/remove games with Y."
+msgstr "'{}' 컬렉션 편집 중. Y로 게임을 추가/제거하세요."
+
+msgid "Finished editing the '{}' Collection."
+msgstr "'{}' 컬렉션 편집을 마쳤습니다."
 
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
@@ -15,6 +23,9 @@ msgstr "'{}'을(를) '{}'에 추가함"
 #. Batocera: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "'{}'에서 '{}'을(를) 제거함"
+
+msgid "Press again to remove from '{}'"
+msgstr "'{}'에서 제거하려면 다시 누르세요"
 
 msgid "QUIT"
 msgstr "종료"
@@ -41,6 +52,9 @@ msgstr "아니요"
 msgid "PLEASE WAIT"
 msgstr "잠시만 기다려주세요"
 
+msgid "ZAPAROO"
+msgstr "ZAPAROO"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "이 게임에 사용할 NFC 태그 작성"
 
@@ -56,6 +70,15 @@ msgstr "작성자에게 태그를 붙이세요…"
 #. Batocera: CANCEL
 msgid "cancel"
 msgstr "취소"
+
+msgid "add star"
+msgstr "별 추가"
+
+msgid "Result name"
+msgstr "결과 이름"
+
+msgid "Result desc"
+msgstr "결과 설명"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -84,6 +107,9 @@ msgstr "플레이어:"
 msgid "WORKING..."
 msgstr "작업 중…"
 
+msgid "FINISH"
+msgstr "완료"
+
 msgid "NO GAMES FOUND - SKIP"
 msgstr "게임을 찾을 수 없음 - 건너뛰기"
 
@@ -98,6 +124,9 @@ msgstr "다운로드 중"
 
 msgid "SEARCH FOR"
 msgstr "검색"
+
+msgid "DOWNLOADING VIDEO"
+msgstr "비디오 다운로드 중"
 
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
@@ -115,8 +144,14 @@ msgstr "시스템 보이기"
 msgid "GROUPED SYSTEMS"
 msgstr "시스템 그룹"
 
+msgid "RANDOM GAME COLLECTION SETTINGS"
+msgstr "무작위 게임 컬렉션 설정"
+
 msgid "CREATE CUSTOM COLLECTION"
 msgstr "커스텀 컬렉션 만들기"
+
+msgid "FINISH EDITING '{}' COLLECTION"
+msgstr "'{}' 컬렉션 편집 완료"
 
 msgid "CREATE NEW EDITABLE COLLECTION"
 msgstr "새 편집가능 컬렉션 만들기"
@@ -151,6 +186,9 @@ msgstr "컬렉션 및 시스템 정렬"
 msgid "SORT SYSTEMS"
 msgstr "시스템 정렬"
 
+msgid "SORT CUSTOM COLLECTIONS AND SYSTEMS"
+msgstr "커스텀 컬렉션 및 시스템 정렬"
+
 msgid "GROUP CUSTOM COLLECTIONS"
 msgstr "커스텀 컬렉션 그룹"
 
@@ -167,6 +205,9 @@ msgstr "항상"
 msgid "SHOW SYSTEM NAME IN COLLECTIONS"
 msgstr "컬렉션에서 시스템 이름 표시"
 
+msgid "SHOW PARENTHESIS IN COLLECTIONS"
+msgstr "컬렉션에서 괄호 표시"
+
 msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
 msgstr "컬렉션의 숨겨진 시스템 게임 표시"
 
@@ -178,6 +219,15 @@ msgstr "하나의 시스템만 있는 그룹을 표시하지 않기"
 
 msgid "UPDATE GAMELISTS"
 msgstr "게임목록 업데이트"
+
+msgid "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL."
+msgstr "(Y) 두 번 눌러 즐겨찾기/컬렉션에서 제거"
+
+msgid "ADD/REMOVE GAMES WHILE SCREENSAVER TO"
+msgstr "화면 보호기 중 게임 추가/제거 대상"
+
+msgid "<DEFAULT>"
+msgstr "<기본값>"
 
 msgid "BACK"
 msgstr "뒤로 가기"
@@ -191,14 +241,26 @@ msgstr "이름 입력"
 msgid "CREATE FROM THEME"
 msgstr "테마에서 만들기"
 
+msgid "Failed creating '{}' Collection. See log for details."
+msgstr "'{}' 컬렉션을 만들지 못했습니다. 자세한 내용은 로그를 확인하세요."
+
 msgid "SELECT COLLECTIONS"
 msgstr "컬렉션 선택"
 
 msgid "AUTOMATIC GAME COLLECTIONS"
 msgstr "자동 게임 컬렉션"
 
+msgid "COLLECTIONS PER GENRE"
+msgstr "장르별 컬렉션"
+
+msgid "COLLECTIONS PER ARCADE SYSTEM"
+msgstr "아케이드 시스템별 컬렉션"
+
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "커스텀 게임 컬렉션"
+
+msgid "DYNAMIC GAME COLLECTIONS"
+msgstr "다이나믹 게임 컬렉션"
 
 #. Batocera: BACK
 msgid "back"
@@ -221,6 +283,9 @@ msgstr "신덴 건 설정"
 
 msgid "BLUETOOTH"
 msgstr "블루투스"
+
+msgid "BLUETOOTH DEVICES"
+msgstr "블루투스 장치"
 
 msgid "DISPLAY OPTIONS"
 msgstr "디스플레이 옵션"
@@ -292,9 +357,28 @@ msgstr "파란색"
 msgid "BORDER RATIO"
 msgstr "테두리 비율"
 
+msgid "MAIN_MISTER MAPPINGS"
+msgstr "MAIN_MISTER 매핑"
+
+msgid "DEFINED"
+msgstr "정의됨"
+
+msgid "GAMECONTROLLERDB"
+msgstr "GAMECONTROLLERDB"
+
+msgid "MAIN'S DEFAULT"
+msgstr "MAIN 기본값"
+
 #. Batocera: Unknown
 msgid "UNKNOWN"
 msgstr "알 수 없음"
+
+msgid ""
+"RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+msgstr "{}의 MAIN_MISTER 매핑을 재설정할까요? 각 코어의 매핑을 포함해 파일 {}개가 삭제됩니다."
+
+msgid "COULD NOT DELETE THE MAPPING FILES: {}"
+msgstr "매핑 파일을 삭제할 수 없음: {}"
 
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
 msgstr "에뮬레이션스테이션에서 확인 / 취소 버튼 전환"
@@ -304,6 +388,12 @@ msgstr "남쪽과 동쪽 버튼의 기능을 전환"
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "첫 번째 조이스틱으로만 에뮬레이션스테이션 제어"
+
+msgid "RIGHT ANALOG STICK CHANGES VOLUME"
+msgstr "오른쪽 아날로그 스틱으로 볼륨 조절"
+
+msgid "Move the right stick up/down to raise or lower the audio volume."
+msgstr "오른쪽 스틱을 위/아래로 움직여 오디오 볼륨을 높이거나 낮춥니다."
 
 msgid "EMULATOR SETTINGS"
 msgstr "에뮬레이터 설정"
@@ -386,6 +476,9 @@ msgstr "스크린샷 폴더"
 #. Batocera: SELECT
 msgid "select"
 msgstr "선택"
+
+msgid "Unlocked on: {} - HARDCORE MODE"
+msgstr "잠금 해제됨: {} - 하드코어 모드"
 
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "현재 게임은 도전과제가 아직 없음"
@@ -495,8 +588,14 @@ msgstr "네비게이션"
 msgid "RESET FILTERS"
 msgstr "필터 재설정"
 
+msgid "FILTER GAMELIST"
+msgstr "게임목록 필터"
+
 msgid "SELECT RANDOM GAME"
 msgstr "무작위 게임 선택"
+
+msgid "JUMP TO ..."
+msgstr "바로 이동 ..."
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -507,6 +606,12 @@ msgstr "다음으로 게임 정렬"
 
 msgid "COLLECTION"
 msgstr "컬렉션"
+
+msgid "ADD/REMOVE GAMES TO THIS GAME COLLECTION"
+msgstr "이 게임 컬렉션에 게임 추가/제거"
+
+msgid "GET NEW RANDOM GAMES"
+msgstr "새 무작위 게임 가져오기"
 
 msgid "VIEW OPTIONS"
 msgstr "옵션 보기"
@@ -534,6 +639,19 @@ msgstr "화면 보호기 제어"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "화면 보호기 유형"
 
+msgid ""
+"The \"Random Video\" screensaver shows videos from your gamelist.\n"
+"\n"
+"If you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n"
+"\n"
+"More options in the \"UI Settings\" > \"Video Screensaver\" menu."
+msgstr ""
+"\"무작위 비디오\" 화면 보호기는 게임목록의 비디오를 보여줍니다.\n"
+"\n"
+"비디오가 없거나, 여러 번 연속으로 선택한 게임에 비디오가 없으면 검은 화면이 표시됩니다.\n"
+"\n"
+"더 많은 옵션은 \"사용자 인터페이스 설정\" > \"비디오 화면 보호기\" 메뉴에 있습니다."
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "화면 보호기 실행시 음악 중지"
 
@@ -543,6 +661,33 @@ msgstr "무작위 비디오 화면 보호기 설정"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "슬라이스쇼 화면 보호기 설정"
+
+msgid "SYSTEM SLEEP AFTER"
+msgstr "시스템 절전 시작"
+
+msgid ""
+"One time note: Enabling the system sleep time will trigger user-defined scripts."
+msgstr "일회성 안내: 시스템 절전 시간을 활성화하면 사용자 정의 스크립트가 실행됩니다."
+
+msgid ""
+"\n"
+"Please see Retropie/Emulationstation Wiki on events for details."
+msgstr ""
+"\n"
+"자세한 내용은 Retropie/Emulationstation 위키의 이벤트 항목을 참조하세요."
+
+msgid ""
+"The system sleep delay is enabled, but is less than or equal to the screen saver start delay."
+msgstr "시스템 절전 지연이 활성화되어 있지만 화면 보호기 시작 지연보다 작거나 같습니다."
+
+msgid ""
+"\n"
+"\n"
+"Adjusted system sleep time to {} minutes."
+msgstr ""
+"\n"
+"\n"
+"시스템 절전 시간을 {}분으로 조정했습니다."
 
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
@@ -567,6 +712,9 @@ msgstr "사용자 인터페이스 설정"
 msgid "GAME SETTINGS"
 msgstr "게임 설정"
 
+msgid "OTHER SETTINGS"
+msgstr "기타 설정"
+
 msgid "CONFIGURE INPUT"
 msgstr "입력 구성"
 
@@ -585,14 +733,45 @@ msgstr "사용자 인터페이스 모드 해제"
 msgid "SCRAPE FROM"
 msgstr "스크랩 출처"
 
+msgid "SCRAPE RATINGS"
+msgstr "평점 스크랩"
+
 msgid "SCRAPE NOW"
 msgstr "스크랩 시작"
 
 msgid "SYSTEM VOLUME"
 msgstr "시스템 볼륨"
 
+msgid "AUDIO CARD"
+msgstr "오디오 카드"
+
+msgid "AUDIO DEVICE"
+msgstr "오디오 장치"
+
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "탐색 사운드 활성화"
+
+msgid "ENABLE VIDEO AUDIO"
+msgstr "비디오 오디오 활성화"
+
+msgid "OMX PLAYER AUDIO DEVICE"
+msgstr "OMX 플레이어 오디오 장치"
+
+msgid "UI MODE"
+msgstr "UI 모드"
+
+msgid ""
+"You are changing the UI to a restricted mode:\n"
+"{}\n"
+msgstr ""
+"UI를 제한 모드로 변경합니다:\n"
+"{}\n"
+
+msgid "This will hide most menu-options to prevent changes to the system.\n"
+msgstr "시스템 변경을 막기 위해 대부분의 메뉴 옵션이 숨겨집니다.\n"
+
+msgid "To unlock and return to the full UI, enter this code: \n"
+msgstr "잠금을 해제하고 전체 UI로 돌아가려면 다음 코드를 입력하세요: \n"
 
 msgid "Do you want to proceed?"
 msgstr "계속 진행할까요?"
@@ -606,6 +785,9 @@ msgstr "빠른 시스템 선택"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "회전메뉴 화면전환"
 
+msgid "TRANSITION STYLE"
+msgstr "전환 방식"
+
 msgid "THEME SET"
 msgstr "테마 설정"
 
@@ -615,6 +797,12 @@ msgstr "테마 구성"
 #. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "정렬 시 주요 항목 무시"
+
+msgid "Files sorted"
+msgstr "파일 정렬됨"
+
+msgid "USE FULL SCREEN PAGING FOR LB/RB"
+msgstr "LB/RB로 전체 화면 페이지 넘김"
 
 msgid "START ON SYSTEM"
 msgstr "시스템에서 시작"
@@ -635,6 +823,9 @@ msgstr "도움말 표시"
 msgid "ENABLE FILTERS"
 msgstr "게임 필터 활성화"
 
+msgid "DISABLE START MENU IN KID MODE"
+msgstr "아동 모드에서 시작 메뉴 비활성화"
+
 msgid "VRAM LIMIT"
 msgstr "VRAM 제한"
 
@@ -642,9 +833,15 @@ msgstr "VRAM 제한"
 msgid "POWER SAVER MODES"
 msgstr "절전 모드"
 
+msgid "SAVE METADATA"
+msgstr "메타데이터 저장"
+
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
 msgstr "게임목록만 분석"
+
+msgid "ASYNC FILE IO"
+msgstr "비동기 파일 입출력"
 
 msgid "SEARCH FOR LOCAL ART"
 msgstr "내부 ART 이미지 검색"
@@ -656,6 +853,9 @@ msgstr "숨김 파일 표시"
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "OMX 플레이어 사용 (하드웨어 가속)"
 
+msgid "INDEX FILES DURING SCREENSAVER"
+msgstr "화면 보호기 중 파일 색인"
+
 msgid "SHOW FRAMERATE"
 msgstr "프레임 속도 표시"
 
@@ -665,6 +865,9 @@ msgstr "입력 구성을 진행할까요?"
 
 msgid "REALLY RESTART?"
 msgstr "정말 다시 시작할까요?"
+
+msgid "RESTART EMULATIONSTATION"
+msgstr "EMULATIONSTATION 다시 시작"
 
 msgid "REALLY QUIT?"
 msgstr "정말 종료할까요?"
@@ -718,6 +921,9 @@ msgstr "비디오 옵션"
 
 msgid "VSYNC"
 msgstr "수직 동기화"
+
+msgid "ANTI-ALIASING (MSAA)"
+msgstr "안티에일리어싱 (MSAA)"
 
 msgid "DISABLED"
 msgstr "비활성화"
@@ -776,6 +982,16 @@ msgstr "부팅 시 메타데이터 미디어 미리 불러옴"
 msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr "완전히 스크렙한 게임 리스트를 스크롤링 할 때 지연을 감소, 부팅 시간 증가"
+
+msgid "DIRECTORY DEPTH TO INDEX"
+msgstr "색인할 디렉터리 깊이"
+
+msgid "UNLIMITED"
+msgstr "무제한"
+
+msgid ""
+"Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
+msgstr "각 ROM 폴더 안에서 검색할 최대 깊이로, 파일이 많은 하위 폴더를 무시합니다."
 
 msgid "THREADED LOADING"
 msgstr "스레드된 불러오기"
@@ -841,8 +1057,32 @@ msgstr "저장"
 msgid "DELETE"
 msgstr "삭제"
 
+msgid "RANDOM COLLECTION"
+msgstr "무작위 컬렉션"
+
+msgid "INCLUDE SYSTEMS"
+msgstr "시스템 포함"
+
+msgid "INCLUDE AUTO COLLECTIONS"
+msgstr "자동 컬렉션 포함"
+
+msgid "INCLUDE CUSTOM COLLECTIONS"
+msgstr "커스텀 컬렉션 포함"
+
+msgid "EXCLUDE GAMES FROM"
+msgstr "게임 제외 대상"
+
+msgid "<NONE>"
+msgstr "<없음>"
+
+msgid "MAX GAMES"
+msgstr "최대 게임 수"
+
 msgid "ALL"
 msgstr "모두"
+
+msgid "INCLUDE GAMES FROM"
+msgstr "게임 포함 대상"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -856,6 +1096,9 @@ msgstr "사용자 이름"
 
 msgid "PASSWORD"
 msgstr "비밀번호"
+
+msgid "WEB API KEY"
+msgstr "웹 API 키"
 
 msgid "RETROACHIEVEMENTS UNLOCK SOUND"
 msgstr "레트로도전과제 잠금 해제 사운드"
@@ -913,8 +1156,28 @@ msgstr "삭제"
 msgid "copy to free slot"
 msgstr "비어있는 슬롯에 복사"
 
+msgid "GAME {} OF {} - {}"
+msgstr "게임 {}/{} - {}"
+
+msgid "NO GAMES WERE SCRAPED."
+msgstr "스크랩된 게임이 없습니다."
+
+msgid "SCRAPING IN PROGRESS"
+msgstr "스크랩 진행 중"
+
 msgid "SYSTEM"
 msgstr "시스템"
+
+msgid "STOP"
+msgstr "중지"
+
+msgid "{} GAME SUCCESSFULLY SCRAPED!"
+msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
+msgstr[0] "게임 {}개를 성공적으로 스크랩했습니다!"
+
+msgid "{} GAME SKIPPED."
+msgid_plural "{} GAMES SKIPPED."
+msgstr[0] "게임 {}개를 건너뛰었습니다."
 
 msgid "LAST DAY"
 msgstr "마지막 날"
@@ -991,6 +1254,18 @@ msgstr "로고 출처"
 msgid "PREFERED REGION"
 msgstr "선호 지역"
 
+msgid "EUROPE"
+msgstr "유럽"
+
+msgid "USA"
+msgstr "미국"
+
+msgid "JAPAN"
+msgstr "일본"
+
+msgid "WORLD"
+msgstr "전 세계"
+
 msgid "OVERWRITE NAMES"
 msgstr "이름 덮어쓰기"
 
@@ -1039,6 +1314,9 @@ msgstr "클라이언트 ID"
 msgid "CLIENT SECRET"
 msgstr "클라이언트 비밀ㅋ"
 
+msgid "HFSDB"
+msgstr "HFSDB"
+
 msgid "SHOW DATE TIME"
 msgstr "날짜 시간 표시"
 
@@ -1054,6 +1332,15 @@ msgstr "게임 정보로 마퀴 사용"
 msgid "DECORATION SET USED"
 msgstr "꾸미기 설정 사용됨"
 
+msgid "SWAP MEDIA AFTER (SECS)"
+msgstr "다음 시간 후 미디어 변경 (초)"
+
+msgid "STRETCH MEDIA"
+msgstr "미디어 늘리기"
+
+msgid "BACKGROUND AUDIO"
+msgstr "배경 오디오"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "커스텀 이미지 사용"
@@ -1061,6 +1348,9 @@ msgstr "커스텀 이미지 사용"
 #. Batocera: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "커스텀 이미지 디렉터리"
+
+msgid "CUSTOM MEDIA DIR RECURSIVE"
+msgstr "커스텀 이미지 디렉터리 하위 포함"
 
 #. Batocera: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
@@ -1216,6 +1506,27 @@ msgstr "게임 정보 표시"
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "비디오 음소거"
 
+msgid "VIDEO RESOLUTION"
+msgstr "비디오 해상도"
+
+msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
+msgstr "VLC: 화면 보호기 비디오 해상도"
+
+msgid "GAME INFO ALIGNMENT"
+msgstr "게임 정보 정렬"
+
+msgid "OMX: GAME INFO ALIGNMENT"
+msgstr "OMX: 게임 정보 정렬"
+
+msgid "OMX: GAME INFO FONT SIZE"
+msgstr "OMX: 게임 정보 글꼴 크기"
+
+msgid "OMX: PATH TO FONT FILE"
+msgstr "OMX: 글꼴 파일 경로"
+
+msgid "OMX: PATH TO ITALIC FONT FILE"
+msgstr "OMX: 기울임꼴 글꼴 파일 경로"
+
 msgid "USE CUSTOM VIDEOS"
 msgstr "커스텀 비디오 사용"
 
@@ -1227,6 +1538,9 @@ msgstr "커스텀 디렉터리의 하위 폴더에 있는 비디오 사용"
 
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "커스텀 비디오 파일 확장자"
+
+msgid "GOT IT!"
+msgstr "알겠습니다!"
 
 msgid "ACCOUNTS"
 msgstr "계정"
@@ -1261,6 +1575,9 @@ msgstr "스크린 리더 (텍스트 음성 변환)"
 msgid "NETWORK SETTINGS"
 msgstr "네트워크 설정"
 
+msgid "CONTROLLERS"
+msgstr "컨트롤러"
+
 msgid "SERVICES"
 msgstr "서비스"
 
@@ -1270,9 +1587,39 @@ msgstr "보안"
 msgid "STORAGE"
 msgstr "저장소"
 
+msgid "VIDEO & AUDIO"
+msgstr "비디오 & 오디오"
+
+msgid "DATE & TIME"
+msgstr "날짜 & 시간"
+
+msgid "UPDATES"
+msgstr "업데이트"
+
+msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
+msgstr "잘못된 PIN 코드: 1~16자"
+
+msgid "INVALID PASSKEY: 6 DIGITS"
+msgstr "잘못된 패스키: 숫자 6자리"
+
+msgid "STATUS"
+msgstr "상태"
+
+msgid "UNAVAILABLE"
+msgstr "사용할 수 없음"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "잠시만 기다려주세요..."
+
+msgid "SERVICE NOT RUNNING"
+msgstr "서비스가 실행 중이 아님"
+
+msgid "BLUETOOTH ADAPTER"
+msgstr "블루투스 어댑터"
+
+msgid "RESET THE USB BLUETOOTH ADAPTER"
+msgstr "USB 블루투스 어댑터 재설정"
 
 msgid "ENABLE BLUETOOTH"
 msgstr "블루투스 활성화"
@@ -1280,16 +1627,52 @@ msgstr "블루투스 활성화"
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "블루투스 패드를 자동으로 페어링"
 
+msgid "PUT YOUR PAD IN PAIRING MODE"
+msgstr "패드를 페어링 모드로 전환하세요"
+
+msgid "SEARCH FOR DEVICES"
+msgstr "장치 검색"
+
+msgid "PAIRED DEVICES"
+msgstr "페어링된 장치"
+
+msgid "NO PAIRED DEVICES"
+msgstr "페어링된 장치 없음"
+
+msgid "DEVICES IN RANGE"
+msgstr "범위 내 장치"
+
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "검색 중..."
 
+msgid "FORGET ALL DEVICES"
+msgstr "모든 장치 제거"
+
+msgid "FORGET EVERY PAIRED BLUETOOTH DEVICE?"
+msgstr "페어링된 블루투스 장치를 모두 제거할까요?"
+
+msgid "RESET THE BLUETOOTH ADAPTER"
+msgstr "블루투스 어댑터 재설정"
+
+msgid "NO USB BLUETOOTH ADAPTER FOUND"
+msgstr "USB 블루투스 어댑터를 찾을 수 없음"
+
+msgid "USB BLUETOOTH ADAPTER RESET"
+msgstr "USB 블루투스 어댑터 재설정됨"
+
 msgid "DEVICE OPTIONS"
 msgstr "장치 옵션"
+
+msgid "ADDRESS"
+msgstr "주소"
 
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "배터리"
+
+msgid "TRUSTED"
+msgstr "신뢰됨"
 
 msgid "DISCONNECT"
 msgstr "연결 해제"
@@ -1297,20 +1680,932 @@ msgstr "연결 해제"
 msgid "CONNECT"
 msgstr "연결"
 
+msgid "FORGET THIS DEVICE"
+msgstr "이 장치 제거"
+
+msgid "NO CONTROLLERS DETECTED"
+msgstr "감지된 컨트롤러 없음"
+
+msgid "BLUETOOTH SETTINGS"
+msgstr "블루투스 설정"
+
+msgid "ES CONFIGURATION"
+msgstr "ES 구성"
+
+msgid "MISTER MAPPING"
+msgstr "MISTER 매핑"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "코어별 매핑"
+
+msgid "DEFINE BUTTONS"
+msgstr "버튼 정의"
+
+msgid "RESET MISTER MAPPINGS"
+msgstr "MISTER 매핑 재설정"
+
+msgid "MISTER MAPPINGS RESET"
+msgstr "MISTER 매핑 재설정됨"
+
+msgid "Afghanistan"
+msgstr "아프가니스탄"
+
+msgid "Albania"
+msgstr "알바니아"
+
+msgid "Algeria"
+msgstr "알제리"
+
+msgid "Andorra"
+msgstr "안도라"
+
+msgid "Angola"
+msgstr "앙골라"
+
+msgid "Anguilla"
+msgstr "앵귈라"
+
+msgid "Antarctica"
+msgstr "남극"
+
+msgid "Antigua & Barbuda"
+msgstr "앤티가 바부다"
+
+msgid "Argentina"
+msgstr "아르헨티나"
+
+msgid "Armenia"
+msgstr "아르메니아"
+
+msgid "Aruba"
+msgstr "아루바"
+
+msgid "Australia"
+msgstr "호주"
+
+msgid "Austria"
+msgstr "오스트리아"
+
+msgid "Azerbaijan"
+msgstr "아제르바이잔"
+
+msgid "Bahamas"
+msgstr "바하마"
+
+msgid "Bahrain"
+msgstr "바레인"
+
+msgid "Bangladesh"
+msgstr "방글라데시"
+
+msgid "Barbados"
+msgstr "바베이도스"
+
+msgid "Belarus"
+msgstr "벨라루스"
+
+msgid "Belgium"
+msgstr "벨기에"
+
+msgid "Belize"
+msgstr "벨리즈"
+
+msgid "Benin"
+msgstr "베냉"
+
+msgid "Bermuda"
+msgstr "버뮤다"
+
+msgid "Bhutan"
+msgstr "부탄"
+
+msgid "Bolivia"
+msgstr "볼리비아"
+
+msgid "Bosnia & Herzegovina"
+msgstr "보스니아 헤르체고비나"
+
+msgid "Botswana"
+msgstr "보츠와나"
+
+msgid "Bouvet Island"
+msgstr "부베섬"
+
+msgid "Brazil"
+msgstr "브라질"
+
+msgid "Britain (UK)"
+msgstr "영국 (UK)"
+
+msgid "British Indian Ocean Territory"
+msgstr "영국령 인도양 지역"
+
+msgid "Brunei"
+msgstr "브루나이"
+
+msgid "Bulgaria"
+msgstr "불가리아"
+
+msgid "Burkina Faso"
+msgstr "부르키나파소"
+
+msgid "Burundi"
+msgstr "부룬디"
+
+msgid "Cambodia"
+msgstr "캄보디아"
+
+msgid "Cameroon"
+msgstr "카메룬"
+
+msgid "Canada"
+msgstr "캐나다"
+
+msgid "Cape Verde"
+msgstr "카보베르데"
+
+msgid "Caribbean NL"
+msgstr "네덜란드령 카리브"
+
+msgid "Cayman Islands"
+msgstr "케이맨 제도"
+
+msgid "Central African Rep."
+msgstr "중앙아프리카 공화국"
+
+msgid "Chad"
+msgstr "차드"
+
+msgid "Chile"
+msgstr "칠레"
+
+msgid "China"
+msgstr "중국"
+
+msgid "Christmas Island"
+msgstr "크리스마스섬"
+
+msgid "Cocos (Keeling) Islands"
+msgstr "코코스 (킬링) 제도"
+
+msgid "Colombia"
+msgstr "콜롬비아"
+
+msgid "Comoros"
+msgstr "코모로"
+
+msgid "Congo (Dem. Rep.)"
+msgstr "콩고 (민주 공화국)"
+
+msgid "Congo (Rep.)"
+msgstr "콩고 (공화국)"
+
+msgid "Cook Islands"
+msgstr "쿡 제도"
+
+msgid "Costa Rica"
+msgstr "코스타리카"
+
+msgid "Croatia"
+msgstr "크로아티아"
+
+msgid "Cuba"
+msgstr "쿠바"
+
+msgid "Curaçao"
+msgstr "퀴라소"
+
+msgid "Cyprus"
+msgstr "키프로스"
+
+msgid "Czech Republic"
+msgstr "체코"
+
+msgid "Côte d’Ivoire"
+msgstr "코트디부아르"
+
+msgid "Denmark"
+msgstr "덴마크"
+
+msgid "Djibouti"
+msgstr "지부티"
+
+msgid "Dominica"
+msgstr "도미니카 연방"
+
+msgid "Dominican Republic"
+msgstr "도미니카 공화국"
+
+msgid "East Timor"
+msgstr "동티모르"
+
+msgid "Ecuador"
+msgstr "에콰도르"
+
+msgid "Egypt"
+msgstr "이집트"
+
+msgid "El Salvador"
+msgstr "엘살바도르"
+
+msgid "Equatorial Guinea"
+msgstr "적도 기니"
+
+msgid "Eritrea"
+msgstr "에리트레아"
+
+msgid "Estonia"
+msgstr "에스토니아"
+
+msgid "Eswatini (Swaziland)"
+msgstr "에스와티니 (스와질란드)"
+
+msgid "Ethiopia"
+msgstr "에티오피아"
+
+msgid "Falkland Islands"
+msgstr "포클랜드 제도"
+
+msgid "Faroe Islands"
+msgstr "페로 제도"
+
+msgid "Fiji"
+msgstr "피지"
+
+msgid "Finland"
+msgstr "핀란드"
+
+msgid "France"
+msgstr "프랑스"
+
+msgid "French Guiana"
+msgstr "프랑스령 기아나"
+
+msgid "French Polynesia"
+msgstr "프랑스령 폴리네시아"
+
+msgid "French S. Terr."
+msgstr "프랑스령 남방 지역"
+
+msgid "Gabon"
+msgstr "가봉"
+
+msgid "Gambia"
+msgstr "감비아"
+
+msgid "Georgia"
+msgstr "조지아"
+
+msgid "Germany"
+msgstr "독일"
+
+msgid "Ghana"
+msgstr "가나"
+
+msgid "Gibraltar"
+msgstr "지브롤터"
+
+msgid "Greece"
+msgstr "그리스"
+
+msgid "Greenland"
+msgstr "그린란드"
+
+msgid "Grenada"
+msgstr "그레나다"
+
+msgid "Guadeloupe"
+msgstr "과들루프"
+
+msgid "Guam"
+msgstr "괌"
+
+msgid "Guatemala"
+msgstr "과테말라"
+
+msgid "Guernsey"
+msgstr "건지"
+
+msgid "Guinea"
+msgstr "기니"
+
+msgid "Guinea-Bissau"
+msgstr "기니비사우"
+
+msgid "Guyana"
+msgstr "가이아나"
+
+msgid "Haiti"
+msgstr "아이티"
+
+msgid "Heard Island & McDonald Islands"
+msgstr "허드 맥도널드 제도"
+
+msgid "Honduras"
+msgstr "온두라스"
+
+msgid "Hong Kong"
+msgstr "홍콩"
+
+msgid "Hungary"
+msgstr "헝가리"
+
+msgid "Iceland"
+msgstr "아이슬란드"
+
+msgid "India"
+msgstr "인도"
+
+msgid "Indonesia"
+msgstr "인도네시아"
+
+msgid "Iran"
+msgstr "이란"
+
+msgid "Iraq"
+msgstr "이라크"
+
+msgid "Ireland"
+msgstr "아일랜드"
+
+msgid "Isle of Man"
+msgstr "맨섬"
+
+msgid "Israel"
+msgstr "이스라엘"
+
+msgid "Italy"
+msgstr "이탈리아"
+
+msgid "Jamaica"
+msgstr "자메이카"
+
+msgid "Japan"
+msgstr "일본"
+
+msgid "Jersey"
+msgstr "저지"
+
+msgid "Jordan"
+msgstr "요르단"
+
+msgid "Kazakhstan"
+msgstr "카자흐스탄"
+
+msgid "Kenya"
+msgstr "케냐"
+
+msgid "Kiribati"
+msgstr "키리바시"
+
+msgid "Korea (North)"
+msgstr "북한"
+
+msgid "Korea (South)"
+msgstr "대한민국"
+
+msgid "Kuwait"
+msgstr "쿠웨이트"
+
+msgid "Kyrgyzstan"
+msgstr "키르기스스탄"
+
+msgid "Laos"
+msgstr "라오스"
+
+msgid "Latvia"
+msgstr "라트비아"
+
+msgid "Lebanon"
+msgstr "레바논"
+
+msgid "Lesotho"
+msgstr "레소토"
+
+msgid "Liberia"
+msgstr "라이베리아"
+
+msgid "Libya"
+msgstr "리비아"
+
+msgid "Liechtenstein"
+msgstr "리히텐슈타인"
+
+msgid "Lithuania"
+msgstr "리투아니아"
+
+msgid "Luxembourg"
+msgstr "룩셈부르크"
+
+msgid "Macau"
+msgstr "마카오"
+
+msgid "Madagascar"
+msgstr "마다가스카르"
+
+msgid "Malawi"
+msgstr "말라위"
+
+msgid "Malaysia"
+msgstr "말레이시아"
+
+msgid "Maldives"
+msgstr "몰디브"
+
+msgid "Mali"
+msgstr "말리"
+
+msgid "Malta"
+msgstr "몰타"
+
+msgid "Marshall Islands"
+msgstr "마셜 제도"
+
+msgid "Martinique"
+msgstr "마르티니크"
+
+msgid "Mauritania"
+msgstr "모리타니"
+
+msgid "Mauritius"
+msgstr "모리셔스"
+
+msgid "Mayotte"
+msgstr "마요트"
+
+msgid "Mexico"
+msgstr "멕시코"
+
+msgid "Micronesia"
+msgstr "미크로네시아"
+
+msgid "Moldova"
+msgstr "몰도바"
+
+msgid "Monaco"
+msgstr "모나코"
+
+msgid "Mongolia"
+msgstr "몽골"
+
+msgid "Montenegro"
+msgstr "몬테네그로"
+
+msgid "Montserrat"
+msgstr "몬트세랫"
+
+msgid "Morocco"
+msgstr "모로코"
+
+msgid "Mozambique"
+msgstr "모잠비크"
+
+msgid "Myanmar (Burma)"
+msgstr "미얀마 (버마)"
+
+msgid "Namibia"
+msgstr "나미비아"
+
+msgid "Nauru"
+msgstr "나우루"
+
+msgid "Nepal"
+msgstr "네팔"
+
+msgid "Netherlands"
+msgstr "네덜란드"
+
+msgid "New Caledonia"
+msgstr "뉴칼레도니아"
+
+msgid "New Zealand"
+msgstr "뉴질랜드"
+
+msgid "Nicaragua"
+msgstr "니카라과"
+
+msgid "Niger"
+msgstr "니제르"
+
+msgid "Nigeria"
+msgstr "나이지리아"
+
+msgid "Niue"
+msgstr "니우에"
+
+msgid "Norfolk Island"
+msgstr "노퍽섬"
+
+msgid "North Macedonia"
+msgstr "북마케도니아"
+
+msgid "Northern Mariana Islands"
+msgstr "북마리아나 제도"
+
+msgid "Norway"
+msgstr "노르웨이"
+
+msgid "Oman"
+msgstr "오만"
+
+msgid "Pakistan"
+msgstr "파키스탄"
+
+msgid "Palau"
+msgstr "팔라우"
+
+msgid "Palestine"
+msgstr "팔레스타인"
+
+msgid "Panama"
+msgstr "파나마"
+
+msgid "Papua New Guinea"
+msgstr "파푸아뉴기니"
+
+msgid "Paraguay"
+msgstr "파라과이"
+
+msgid "Peru"
+msgstr "페루"
+
+msgid "Philippines"
+msgstr "필리핀"
+
+msgid "Pitcairn"
+msgstr "핏케언 제도"
+
+msgid "Poland"
+msgstr "폴란드"
+
+msgid "Portugal"
+msgstr "포르투갈"
+
+msgid "Puerto Rico"
+msgstr "푸에르토리코"
+
+msgid "Qatar"
+msgstr "카타르"
+
+msgid "Romania"
+msgstr "루마니아"
+
+msgid "Russia"
+msgstr "러시아"
+
+msgid "Rwanda"
+msgstr "르완다"
+
+msgid "Réunion"
+msgstr "레위니옹"
+
+msgid "Samoa (American)"
+msgstr "사모아 (미국령)"
+
+msgid "Samoa (western)"
+msgstr "사모아 (서부)"
+
+msgid "San Marino"
+msgstr "산마리노"
+
+msgid "Sao Tome & Principe"
+msgstr "상투메 프린시페"
+
+msgid "Saudi Arabia"
+msgstr "사우디아라비아"
+
+msgid "Senegal"
+msgstr "세네갈"
+
+msgid "Serbia"
+msgstr "세르비아"
+
+msgid "Seychelles"
+msgstr "세이셸"
+
+msgid "Sierra Leone"
+msgstr "시에라리온"
+
+msgid "Singapore"
+msgstr "싱가포르"
+
+msgid "Slovakia"
+msgstr "슬로바키아"
+
+msgid "Slovenia"
+msgstr "슬로베니아"
+
+msgid "Solomon Islands"
+msgstr "솔로몬 제도"
+
+msgid "Somalia"
+msgstr "소말리아"
+
+msgid "South Africa"
+msgstr "남아프리카 공화국"
+
+msgid "South Georgia & the South Sandwich Islands"
+msgstr "사우스조지아 사우스샌드위치 제도"
+
+msgid "South Sudan"
+msgstr "남수단"
+
+msgid "Spain"
+msgstr "스페인"
+
+msgid "Sri Lanka"
+msgstr "스리랑카"
+
+msgid "St Barthelemy"
+msgstr "생바르텔레미"
+
+msgid "St Helena"
+msgstr "세인트헬레나"
+
+msgid "St Kitts & Nevis"
+msgstr "세인트키츠 네비스"
+
+msgid "St Lucia"
+msgstr "세인트루시아"
+
+msgid "St Maarten (Dutch)"
+msgstr "신트마르턴 (네덜란드령)"
+
+msgid "St Martin (French)"
+msgstr "생마르탱 (프랑스령)"
+
+msgid "St Pierre & Miquelon"
+msgstr "생피에르 미클롱"
+
+msgid "St Vincent"
+msgstr "세인트빈센트"
+
+msgid "Sudan"
+msgstr "수단"
+
+msgid "Suriname"
+msgstr "수리남"
+
+msgid "Svalbard & Jan Mayen"
+msgstr "스발바르 얀마옌"
+
+msgid "Sweden"
+msgstr "스웨덴"
+
+msgid "Switzerland"
+msgstr "스위스"
+
+msgid "Syria"
+msgstr "시리아"
+
+msgid "Taiwan"
+msgstr "대만"
+
+msgid "Tajikistan"
+msgstr "타지키스탄"
+
+msgid "Tanzania"
+msgstr "탄자니아"
+
+msgid "Thailand"
+msgstr "태국"
+
+msgid "Togo"
+msgstr "토고"
+
+msgid "Tokelau"
+msgstr "토켈라우"
+
+msgid "Tonga"
+msgstr "통가"
+
+msgid "Trinidad & Tobago"
+msgstr "트리니다드 토바고"
+
+msgid "Tunisia"
+msgstr "튀니지"
+
+msgid "Turkey"
+msgstr "튀르키예"
+
+msgid "Turkmenistan"
+msgstr "투르크메니스탄"
+
+msgid "Turks & Caicos Is"
+msgstr "터크스 케이커스 제도"
+
+msgid "Tuvalu"
+msgstr "투발루"
+
+msgid "Uganda"
+msgstr "우간다"
+
+msgid "Ukraine"
+msgstr "우크라이나"
+
+msgid "United Arab Emirates"
+msgstr "아랍에미리트"
+
+msgid "United States"
+msgstr "미국"
+
+msgid "Uruguay"
+msgstr "우루과이"
+
+msgid "US minor outlying islands"
+msgstr "미국령 군소 제도"
+
+msgid "Uzbekistan"
+msgstr "우즈베키스탄"
+
+msgid "Vanuatu"
+msgstr "바누아투"
+
+msgid "Vatican City"
+msgstr "바티칸 시국"
+
+msgid "Venezuela"
+msgstr "베네수엘라"
+
+msgid "Vietnam"
+msgstr "베트남"
+
+msgid "Virgin Islands (UK)"
+msgstr "버진아일랜드 (영국령)"
+
+msgid "Virgin Islands (US)"
+msgstr "버진아일랜드 (미국령)"
+
+msgid "Wallis & Futuna"
+msgstr "왈리스 푸투나"
+
+msgid "Western Sahara"
+msgstr "서사하라"
+
+msgid "Yemen"
+msgstr "예멘"
+
+msgid "Zambia"
+msgstr "잠비아"
+
+msgid "Zimbabwe"
+msgstr "짐바브웨"
+
+msgid "Åland Islands"
+msgstr "올란드 제도"
+
 msgid "TIME ZONE"
 msgstr "시간대"
+
+msgid "CLOCK"
+msgstr "시계"
+
+msgid "DATE AND TIME"
+msgstr "날짜 및 시간"
+
+msgid "SYNC CLOCK NOW"
+msgstr "지금 시계 동기화"
+
+msgid "SYNCHRONIZING THE CLOCK..."
+msgstr "시계 동기화 중..."
+
+msgid "REAL-TIME CLOCK"
+msgstr "실시간 시계"
+
+msgid "SAVE TIME TO THE RTC"
+msgstr "RTC에 시간 저장"
+
+msgid "SAVING THE TIME..."
+msgstr "시간 저장 중..."
+
+msgid "TIME SAVED TO THE RTC"
+msgstr "RTC에 시간 저장됨"
+
+msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
+msgstr "먼저 시계를 동기화해야 함"
+
+msgid "ETHERNET"
+msgstr "이더넷"
+
+msgid "MAC ADDRESS"
+msgstr "MAC 주소"
+
+msgid "SETTING THE TIME ZONE..."
+msgstr "시간대 설정 중..."
+
+msgid "CURRENT ADDRESS"
+msgstr "현재 주소"
+
+msgid "NO ETHERNET"
+msgstr "이더넷 없음"
+
+msgid "AT THE NEXT RESTART"
+msgstr "다음 재시작 시"
+
+msgid "INVALID IN U-BOOT.TXT"
+msgstr "U-BOOT.TXT 값이 잘못됨"
+
+msgid "USE A RANDOM ADDRESS"
+msgstr "무작위 주소 사용"
+
+msgid "LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER"
+msgstr "로컬 관리 주소, 이 MISTER 고유"
+
+msgid "ENTER AN ADDRESS"
+msgstr "주소 입력"
+
+msgid "SAVING THE MAC ADDRESS..."
+msgstr "MAC 주소 저장 중..."
+
+msgid "VERSIONS"
+msgstr "버전"
+
+msgid "NETWORK"
+msgstr "네트워크"
+
+msgid "MISTER.INI"
+msgstr "MISTER.INI"
+
+msgid "INI FILE"
+msgstr "INI 파일"
+
+msgid "SETTINGS FOR"
+msgstr "설정 대상"
+
+msgid "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"
+msgstr "코어별 설정이 모든 코어 공통 설정을 대체함"
+
+msgid "ERRORS IN THE FILE"
+msgstr "파일 오류"
+
+msgid "MORE OPTIONS"
+msgstr "추가 옵션"
+
+msgid "CHANGES"
+msgstr "변경 사항"
+
+msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
+msgstr "이 메뉴를 나갈 때 저장, 다음 코어 시작 시 적용"
+
+msgid "CORE NAME"
+msgstr "코어 이름"
+
+msgid "SAVING MISTER.INI..."
+msgstr "MISTER.INI 저장 중..."
+
+msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
+msgstr "MISTER.INI 저장됨: 다음 코어 시작 시 적용"
+
+msgid "APPLY"
+msgstr "적용"
+
+msgid "DISCARD"
+msgstr "버리기"
 
 msgid "IP ADDRESS"
 msgstr "IP 주소"
 
+msgid "NETWORK STATUS"
+msgstr "네트워크 상태"
+
+msgid "WI-FI"
+msgstr "WI-FI"
+
 msgid "HOSTNAME"
 msgstr "호스트 이름"
+
+msgid "ETHERNET SETTINGS"
+msgstr "이더넷 설정"
+
+msgid "WI-FI ADAPTER"
+msgstr "WI-FI 어댑터"
 
 msgid "ENABLE WI-FI"
 msgstr "WI-FI 활성화"
 
+msgid "WI-FI NETWORKS"
+msgstr "WI-FI 네트워크"
+
+msgid "N/A"
+msgstr "해당 사항 없음"
+
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI 국가"
+
+msgid "WI-FI IP SETTINGS"
+msgstr "WI-FI IP 설정"
+
+msgid "CONNECTION"
+msgstr "연결"
+
+msgid "SIGNAL"
+msgstr "신호"
+
+msgid "SAVED NETWORKS"
+msgstr "저장된 네트워크"
+
+msgid "AVAILABLE NETWORKS"
+msgstr "사용 가능한 네트워크"
 
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
@@ -1319,11 +2614,180 @@ msgstr "WI-FI 네트워크 검색 중..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "Wi-Fi 네트워크를 찾을 수 없음"
 
+msgid "ADD A HIDDEN NETWORK"
+msgstr "숨겨진 네트워크 추가"
+
+msgid "FORGET THIS NETWORK"
+msgstr "이 네트워크 제거"
+
+msgid "NETWORK NAME (SSID)"
+msgstr "네트워크 이름 (SSID)"
+
+msgid "INVALID NETWORK NAME: 1 TO 32 CHARACTERS"
+msgstr "잘못된 네트워크 이름: 1~32자"
+
+msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
+msgstr "WI-FI 키 (개방형 네트워크는 비워 둠)"
+
+msgid "IP CONFIGURATION"
+msgstr "IP 구성"
+
+msgid "GATEWAY"
+msgstr "게이트웨이"
+
+msgid "DNS SERVERS"
+msgstr "DNS 서버"
+
+msgid "NETWORK SETTINGS UNCHANGED"
+msgstr "네트워크 설정 변경 없음"
+
+msgid "KEEP"
+msgstr "유지"
+
+msgid "REVERT"
+msgstr "되돌리기"
+
+msgid "PREVIOUS NETWORK SETTINGS RESTORED"
+msgstr "이전 네트워크 설정 복원됨"
+
+msgid "PASSWORDS"
+msgstr "비밀번호"
+
 msgid "ROOT PASSWORD"
 msgstr "관리자 비밀번호"
 
+msgid "SAMBA PASSWORD"
+msgstr "SAMBA 비밀번호"
+
+msgid "SSH"
+msgstr "SSH"
+
+msgid "SSH HOST KEYS"
+msgstr "SSH 호스트 키"
+
+msgid "GENERATE NEW HOST KEYS"
+msgstr "새 호스트 키 생성"
+
+msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
+msgstr "이전에 연결한 SSH 클라이언트에 호스트 키 변경 경고가 표시됨"
+
+msgid "GENERATING SSH HOST KEYS..."
+msgstr "SSH 호스트 키 생성 중..."
+
+msgid "NEW SSH HOST KEYS GENERATED"
+msgstr "새 SSH 호스트 키 생성됨"
+
+msgid "GENERATE THE HOST KEYS"
+msgstr "호스트 키 생성"
+
+msgid "FTP"
+msgstr "FTP"
+
+msgid "ANONYMOUS FTP"
+msgstr "익명 FTP"
+
+msgid "DENY ANONYMOUS UPLOADS"
+msgstr "익명 업로드 거부"
+
+msgid "NOT KEPT AFTER LINUX UPDATES"
+msgstr "리눅스 업데이트 후 유지되지 않음"
+
+msgid "UPDATING THE FTP SETTINGS..."
+msgstr "FTP 설정 업데이트 중..."
+
+msgid "ANONYMOUS UPLOADS DENIED"
+msgstr "익명 업로드 거부됨"
+
+msgid "CHANGE THE FTP SETTINGS"
+msgstr "FTP 설정 변경"
+
+msgid "MANAGE SERVICES"
+msgstr "서비스 관리"
+
+msgid "NETWORK SERVICES"
+msgstr "네트워크 서비스"
+
+msgid "MISTER STORAGE"
+msgstr "MISTER 저장소"
+
+msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
+msgstr "MISTER가 코어, 설정, 세이브를 보관하는 곳"
+
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "사용하려면 MISTER가 다시 시작됨"
+
+msgid "SWITCH TO USB"
+msgstr "USB로 전환"
+
+msgid "NO USB DRIVE FOUND"
+msgstr "USB 드라이브를 찾을 수 없음"
+
+msgid "DRIVES"
+msgstr "드라이브"
+
 msgid "EJECT"
 msgstr "꺼내기"
+
+msgid "NETWORK SHARES"
+msgstr "네트워크 공유"
+
+msgid "CHANGING THE STORAGE..."
+msgstr "저장소 변경 중..."
+
+msgid ""
+"THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
+"RESTART NOW?"
+msgstr ""
+"새 저장소는 MISTER가 다시 시작된 후 사용됩니다.\n"
+"지금 다시 시작할까요?"
+
+msgid "RESTART"
+msgstr "다시 시작"
+
+msgid "LATER"
+msgstr "나중에"
+
+msgid "RESTARTING..."
+msgstr "다시 시작하는 중..."
+
+msgid "CIFS"
+msgstr "CIFS"
+
+msgid "NOT SUPPORTED BY THE KERNEL"
+msgstr "커널에서 지원하지 않음"
+
+msgid "ACTIONS"
+msgstr "작업"
+
+msgid "MOUNT NOW"
+msgstr "지금 마운트"
+
+msgid "UNMOUNT"
+msgstr "마운트 해제"
+
+msgid "SETTINGS FILE"
+msgstr "설정 파일"
+
+msgid "SAVING..."
+msgstr "저장 중..."
+
+msgid "NETWORK SHARES MOUNTED"
+msgstr "네트워크 공유 마운트됨"
+
+msgid "NETWORK SHARES UNMOUNTED"
+msgstr "네트워크 공유 마운트 해제됨"
+
+msgid "MISTER UPDATES"
+msgstr "MISTER 업데이트"
+
+msgid "LINUX VERSION"
+msgstr "리눅스 버전"
+
+msgid "RESTART MISTER"
+msgstr "MISTER 다시 시작"
+
+msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
+msgstr "MAIN_MISTER 업데이트를 완료하려면"
 
 msgid "CHECK FOR UPDATES"
 msgstr "업데이트 확인"
@@ -1331,12 +2795,85 @@ msgstr "업데이트 확인"
 msgid "START UPDATE"
 msgstr "업데이트 시작"
 
+msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
+msgstr "코어, MAIN_MISTER 및 DOWNLOADER.INI의 기타 파일"
+
+msgid "DATABASES"
+msgstr "데이터베이스"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+msgid "LINUX UPDATE"
+msgstr "리눅스 업데이트"
+
+msgid "UPDATE STARTED"
+msgstr "업데이트 시작됨"
+
+msgid "UPDATES AVAILABLE"
+msgstr "업데이트 있음"
+
+msgid "MISTER IS UP TO DATE"
+msgstr "MISTER가 최신 상태임"
+
+msgid "UPDATE CANCELLED"
+msgstr "업데이트 취소됨"
+
 #. Batocera: Installed
 msgid "INSTALLED"
 msgstr "설치됨"
 
+msgid "NEW VERSION"
+msgstr "새 버전"
+
+msgid "SAFEGUARDS"
+msgstr "안전 검사"
+
+msgid "MEMORY"
+msgstr "메모리"
+
+msgid "FREE SPACE"
+msgstr "여유 공간"
+
+msgid "BOOT DISK"
+msgstr "부팅 디스크"
+
+msgid "CANNOT INSTALL"
+msgstr "설치할 수 없음"
+
+msgid "A SAFEGUARD ABOVE IS NOT MET"
+msgstr "위의 안전 검사 중 충족되지 않은 항목이 있음"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "업데이트가 진행 중입니다: 끝난 후 다시 시도하세요."
+
+msgid "LINUX IS UP TO DATE"
+msgstr "리눅스가 최신 상태임"
+
+msgid "LINUX UPDATE CANCELLED"
+msgstr "리눅스 업데이트 취소됨"
+
+msgid "ENABLE WEB API"
+msgstr "웹 API 활성화"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "공용 웹 API 접근 활성화"
+
+msgid "WEB API TOKEN"
+msgstr "웹 API 토큰"
+
+msgid "ALLOW DESTRUCTIVE WEB API REQUESTS"
+msgstr "파괴적인 웹 API 요청 허용"
+
+msgid "Quit, reboot and game deletion requests"
+msgstr "종료, 재부팅 및 게임 삭제 요청"
+
+msgid ""
+"WEB API TOKEN\n"
+"{}"
+msgstr ""
+"웹 API 토큰\n"
+"{}"
 
 msgid "GO TO LETTER"
 msgstr "단어로 이동"
@@ -1370,6 +2907,16 @@ msgstr "무작위"
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "빠른 연결"
+
+msgid ""
+"A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
+"RESTART NOW?"
+msgstr ""
+"게임을 실행하려면 시스템 업데이트 후 다시 시작해야 합니다.\n"
+"지금 다시 시작할까요?"
+
+msgid "RESTART NOW"
+msgstr "지금 다시 시작"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1435,6 +2982,9 @@ msgstr "옵션"
 msgid "favorite"
 msgstr "즐겨찾기"
 
+msgid "search/random"
+msgstr "검색/무작위"
+
 msgid ""
 "CALIBRATING GUN\n"
 "Fire on targets to calibrate"
@@ -1471,6 +3021,9 @@ msgstr "변경"
 msgid "move cursor"
 msgstr "커서 이동"
 
+msgid "stop editing"
+msgstr "편집 중지"
+
 #. Batocera: EDIT
 msgid "edit"
 msgstr "편집"
@@ -1483,6 +3036,9 @@ msgstr "감지된 게임패드 없음"
 
 msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
 msgstr "구성하려면 장치의 버튼을 길게 누르세요."
+
+msgid "PRESS F4 TO QUIT AT ANY TIME."
+msgstr "언제든지 F4를 눌러 종료할 수 있습니다."
 
 msgid "PRESS ESC OR A HOTKEY TO CANCEL."
 msgstr "취소하려면 ESC 또는 단축키를 누르세요."
@@ -1507,6 +3063,18 @@ msgstr "십자 패드 오른쪽"
 msgid "SELECT"
 msgstr "선택"
 
+msgid "BUTTON A / EAST"
+msgstr "A 버튼 / 오른쪽"
+
+msgid "BUTTON B / SOUTH"
+msgstr "B 버튼 / 아래쪽"
+
+msgid "BUTTON X / NORTH"
+msgstr "X 버튼 / 위쪽"
+
+msgid "BUTTON Y / WEST"
+msgstr "Y 버튼 / 왼쪽"
+
 msgid "LEFT SHOULDER"
 msgstr "왼쪽 숄더"
 
@@ -1527,6 +3095,33 @@ msgstr "왼쪽 스틱 누르기"
 msgid "RIGHT THUMB"
 msgstr "오른쪽 스틱 누르기"
 
+msgid "LEFT ANALOG UP"
+msgstr "왼쪽 아날로그 위"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "왼쪽 아날로그 아래"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "왼쪽 아날로그 왼쪽"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "왼쪽 아날로그 오른쪽"
+
+msgid "RIGHT ANALOG UP"
+msgstr "오른쪽 아날로그 위"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "오른쪽 아날로그 아래"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "오른쪽 아날로그 왼쪽"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "오른쪽 아날로그 오른쪽"
+
+msgid "HOTKEY ENABLE"
+msgstr "단축키 활성화"
+
 msgid "CONFIGURING"
 msgstr "구성 중"
 
@@ -1546,6 +3141,40 @@ msgstr "건너뛰려면 아무 버튼이나 누름"
 msgid "-NOT DEFINED-"
 msgstr "-정의되지 않음-"
 
+msgid "Could not save the mapping for MiSTer cores: {}"
+msgstr "MiSTer 코어용 매핑을 저장할 수 없습니다: {}"
+
+msgid ""
+"CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\n"
+"OSD MENU: {}"
+msgstr ""
+"컨트롤러 매핑이 MISTER 코어용으로도 저장되었습니다.\n"
+"OSD 메뉴: {}"
+
+msgid "NOT IN MISTER'S MAPPING"
+msgstr "MISTER 매핑에 없음"
+
+msgid "SAME INPUT AS ANOTHER BUTTON"
+msgstr "다른 버튼과 같은 입력"
+
+msgid "AXIS DIRECTION MISTER IGNORES"
+msgstr "MISTER가 무시하는 축 방향"
+
+msgid "SEEN AS A KEYBOARD KEY BY MISTER"
+msgstr "MISTER에서 키보드 키로 인식됨"
+
+msgid "DIAGONAL"
+msgstr "대각선"
+
+msgid "NOT ON THIS DEVICE"
+msgstr "이 장치에 없음"
+
+msgid "NOT A JOYSTICK INPUT"
+msgstr "조이스틱 입력이 아님"
+
+msgid "IGNORED ({}): {}"
+msgstr "무시됨 ({}): {}"
+
 msgid "PRESS ANYTHING"
 msgstr "아무 버튼이나 누름"
 
@@ -1556,6 +3185,18 @@ msgstr "이미 사용 중"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "건너뛰려면 {} 초 동안 누름"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "대문자, 소문자, 특수문자를 위한 시프트 키"
+
+msgid "ALT GR"
+msgstr "알트 GR 키"
+
+msgid "SHIFT"
+msgstr "시프트 키"
+
+msgid "SPACE"
+msgstr "스페이스"
 
 #. Batocera: START
 msgid "start"

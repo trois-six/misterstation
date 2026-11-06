@@ -1,0 +1,2132 @@
+# European Portuguese translations of MiSTerStation's own messages, the
+# ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
+# them into resources/locale/pt_PT/misterstation.po; Batocera's
+# translation wins when both exist.
+# "# machine translation, to review" marks a translation no one has
+# reviewed yet: a reviewer corrects the msgstr if needed and deletes that
+# line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: pt_PT\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# machine translation, to review
+msgid "Editing the '{}' Collection. Add/remove games with Y."
+msgstr "A editar a coleção '{}'. Adicione/remova jogos com Y."
+
+# machine translation, to review
+msgid "Finished editing the '{}' Collection."
+msgstr "Edição da coleção '{}' concluída."
+
+# machine translation, to review
+msgid "Press again to remove from '{}'"
+msgstr "Pressione novamente para remover de '{}'"
+
+# machine translation, to review
+msgid "ZAPAROO"
+msgstr "ZAPAROO"
+
+# machine translation, to review
+msgid "add star"
+msgstr "ADICIONAR ESTRELA"
+
+# machine translation, to review
+msgid "Result name"
+msgstr "Nome do resultado"
+
+# machine translation, to review
+msgid "Result desc"
+msgstr "Descr. resultado"
+
+# machine translation, to review
+msgid "FINISH"
+msgstr "CONCLUIR"
+
+# machine translation, to review
+msgid "DOWNLOADING VIDEO"
+msgstr "A TRANSFERIR VÍDEO"
+
+# machine translation, to review
+msgid "RANDOM GAME COLLECTION SETTINGS"
+msgstr "DEFINIÇÕES DA COLEÇÃO DE JOGOS ALEATÓRIOS"
+
+# machine translation, to review
+msgid "FINISH EDITING '{}' COLLECTION"
+msgstr "CONCLUIR EDIÇÃO DA COLEÇÃO '{}'"
+
+# machine translation, to review
+msgid "SORT CUSTOM COLLECTIONS AND SYSTEMS"
+msgstr "ORDENAR COLEÇÕES PERSONALIZADAS E SISTEMAS"
+
+# machine translation, to review
+msgid "SHOW PARENTHESIS IN COLLECTIONS"
+msgstr "MOSTRAR PARÊNTESES NAS COLEÇÕES"
+
+# machine translation, to review
+msgid "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL."
+msgstr "PRESSIONE (Y) DUAS VEZES PARA REMOVER DE FAV./COL."
+
+# machine translation, to review
+msgid "ADD/REMOVE GAMES WHILE SCREENSAVER TO"
+msgstr "COLEÇÃO PARA ADICIONAR/REMOVER NA PROTEÇÃO DE ECRÃ"
+
+# machine translation, to review
+msgid "<DEFAULT>"
+msgstr "<PREDEFINIDO>"
+
+# machine translation, to review
+msgid "Failed creating '{}' Collection. See log for details."
+msgstr "Falha ao criar a coleção '{}'. Consulte o registo para mais detalhes."
+
+# machine translation, to review
+msgid "COLLECTIONS PER GENRE"
+msgstr "COLEÇÕES POR GÉNERO"
+
+# machine translation, to review
+msgid "COLLECTIONS PER ARCADE SYSTEM"
+msgstr "COLEÇÕES POR SISTEMA ARCADE"
+
+# machine translation, to review
+msgid "DYNAMIC GAME COLLECTIONS"
+msgstr "COLEÇÕES DE JOGOS DINÂMICAS"
+
+# machine translation, to review
+msgid "BLUETOOTH DEVICES"
+msgstr "DISPOSITIVOS BLUETOOTH"
+
+# machine translation, to review
+msgid "MAIN_MISTER MAPPINGS"
+msgstr "MAPEAMENTOS DO MAIN_MISTER"
+
+# machine translation, to review
+msgid "DEFINED"
+msgstr "DEFINIDO"
+
+# machine translation, to review
+msgid "GAMECONTROLLERDB"
+msgstr "GAMECONTROLLERDB"
+
+# machine translation, to review
+msgid "MAIN'S DEFAULT"
+msgstr "PREDEFINIÇÃO DO MAIN"
+
+# machine translation, to review
+msgid "RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+msgstr "REPOR OS MAPEAMENTOS DO MAIN_MISTER DE {}? {} FICHEIRO(S) SERÁ(ÃO) ELIMINADO(S), INCLUINDO OS MAPEAMENTOS DE CADA CORE."
+
+# machine translation, to review
+msgid "COULD NOT DELETE THE MAPPING FILES: {}"
+msgstr "NÃO FOI POSSÍVEL ELIMINAR OS FICHEIROS DE MAPEAMENTO: {}"
+
+# machine translation, to review
+msgid "Unlocked on: {} - HARDCORE MODE"
+msgstr "Desbloqueado em: {} - MODO HARDCORE"
+
+# machine translation, to review
+msgid "FILTER GAMELIST"
+msgstr "FILTRAR LISTA DE JOGOS"
+
+# machine translation, to review
+msgid "JUMP TO ..."
+msgstr "SALTAR PARA ..."
+
+# machine translation, to review
+msgid "ADD/REMOVE GAMES TO THIS GAME COLLECTION"
+msgstr "ADICIONAR/REMOVER JOGOS DESTA COLEÇÃO"
+
+# machine translation, to review
+msgid "GET NEW RANDOM GAMES"
+msgstr "OBTER NOVOS JOGOS ALEATÓRIOS"
+
+# machine translation, to review
+msgid ""
+"The \"Random Video\" screensaver shows videos from your gamelist.\n"
+"\n"
+"If you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n"
+"\n"
+"More options in the \"UI Settings\" > \"Video Screensaver\" menu."
+msgstr ""
+"A proteção de ecrã \"Vídeo aleatório\" mostra vídeos da sua lista de jogos.\n"
+"\n"
+"Se não tiver vídeos, ou se em várias tentativas seguidas os jogos escolhidos não tiverem vídeos, o ecrã ficará preto.\n"
+"\n"
+"Mais opções no menu \"Ajustes de interface do utilizador\" > \"Proteção de ecrã com vídeo\"."
+
+# machine translation, to review
+msgid "SYSTEM SLEEP AFTER"
+msgstr "SUSPENDER O SISTEMA APÓS"
+
+# machine translation, to review
+msgid "One time note: Enabling the system sleep time will trigger user-defined scripts."
+msgstr "Aviso único: ativar o tempo de suspensão do sistema irá acionar scripts definidos pelo utilizador."
+
+# machine translation, to review
+msgid ""
+"\n"
+"Please see Retropie/Emulationstation Wiki on events for details."
+msgstr ""
+"\n"
+"Consulte a Wiki do Retropie/Emulationstation sobre eventos para mais detalhes."
+
+# machine translation, to review
+msgid "The system sleep delay is enabled, but is less than or equal to the screen saver start delay."
+msgstr "O tempo de suspensão do sistema está ativado, mas é inferior ou igual ao tempo de início da proteção de ecrã."
+
+# machine translation, to review
+msgid ""
+"\n"
+"\n"
+"Adjusted system sleep time to {} minutes."
+msgstr ""
+"\n"
+"\n"
+"Tempo de suspensão do sistema ajustado para {} minutos."
+
+# machine translation, to review
+msgid "OTHER SETTINGS"
+msgstr "OUTRAS DEFINIÇÕES"
+
+# machine translation, to review
+msgid "SCRAPE RATINGS"
+msgstr "OBTER CLASSIFICAÇÕES"
+
+# machine translation, to review
+msgid "AUDIO CARD"
+msgstr "PLACA DE SOM"
+
+# machine translation, to review
+msgid "AUDIO DEVICE"
+msgstr "DISPOSITIVO DE ÁUDIO"
+
+# machine translation, to review
+msgid "ENABLE VIDEO AUDIO"
+msgstr "ATIVAR SOM DOS VÍDEOS"
+
+# machine translation, to review
+msgid "OMX PLAYER AUDIO DEVICE"
+msgstr "DISPOSITIVO DE ÁUDIO DO OMX PLAYER"
+
+# machine translation, to review
+msgid "UI MODE"
+msgstr "MODO DA INTERFACE"
+
+# machine translation, to review
+msgid ""
+"You are changing the UI to a restricted mode:\n"
+"{}\n"
+msgstr ""
+"Está a mudar a interface para um modo restrito:\n"
+"{}\n"
+
+# machine translation, to review
+msgid "This will hide most menu-options to prevent changes to the system.\n"
+msgstr "Isto irá ocultar a maioria das opções do menu para impedir alterações ao sistema.\n"
+
+# machine translation, to review
+msgid "To unlock and return to the full UI, enter this code: \n"
+msgstr "Para desbloquear e voltar à interface completa, introduza este código: \n"
+
+# machine translation, to review
+msgid "TRANSITION STYLE"
+msgstr "ESTILO DE TRANSIÇÃO"
+
+# machine translation, to review
+msgid "Files sorted"
+msgstr "Ficheiros ordenados"
+
+# machine translation, to review
+msgid "USE FULL SCREEN PAGING FOR LB/RB"
+msgstr "PAGINAÇÃO DE ECRÃ INTEIRO COM LB/RB"
+
+# machine translation, to review
+msgid "DISABLE START MENU IN KID MODE"
+msgstr "DESATIVAR MENU PRINCIPAL NO MODO INFANTIL"
+
+# machine translation, to review
+msgid "SAVE METADATA"
+msgstr "GUARDAR INFORMAÇÕES"
+
+# machine translation, to review
+msgid "ASYNC FILE IO"
+msgstr "E/S ASSÍNCRONA"
+
+# machine translation, to review
+msgid "INDEX FILES DURING SCREENSAVER"
+msgstr "INDEXAR FICHEIROS NA PROTEÇÃO DE ECRÃ"
+
+# machine translation, to review
+msgid "RESTART EMULATIONSTATION"
+msgstr "REINICIAR O EMULATIONSTATION"
+
+# machine translation, to review
+msgid "RANDOM COLLECTION"
+msgstr "COLEÇÃO ALEATÓRIA"
+
+# machine translation, to review
+msgid "INCLUDE SYSTEMS"
+msgstr "INCLUIR SISTEMAS"
+
+# machine translation, to review
+msgid "INCLUDE AUTO COLLECTIONS"
+msgstr "INCLUIR COLEÇÕES AUTOMÁTICAS"
+
+# machine translation, to review
+msgid "INCLUDE CUSTOM COLLECTIONS"
+msgstr "INCLUIR COLEÇÕES PERSONALIZADAS"
+
+# machine translation, to review
+msgid "EXCLUDE GAMES FROM"
+msgstr "EXCLUIR JOGOS DE"
+
+# machine translation, to review
+msgid "<NONE>"
+msgstr "<NENHUM>"
+
+# machine translation, to review
+msgid "MAX GAMES"
+msgstr "MÁX. DE JOGOS"
+
+# machine translation, to review
+msgid "INCLUDE GAMES FROM"
+msgstr "INCLUIR JOGOS DE"
+
+# machine translation, to review
+msgid "WEB API KEY"
+msgstr "CHAVE DA API WEB"
+
+# machine translation, to review
+msgid "GAME {} OF {} - {}"
+msgstr "JOGO {} DE {} - {}"
+
+# machine translation, to review
+msgid "NO GAMES WERE SCRAPED."
+msgstr "NENHUMA MEDIA OBTIDA."
+
+# machine translation, to review
+msgid "SCRAPING IN PROGRESS"
+msgstr "PROCURA EM CURSO"
+
+# machine translation, to review
+msgid "STOP"
+msgstr "PARAR"
+
+# machine translation, to review
+msgid "{} GAME SUCCESSFULLY SCRAPED!"
+msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
+msgstr[0] "MEDIA DE {} JOGO OBTIDA COM SUCESSO!"
+msgstr[1] "MEDIA DE {} JOGOS OBTIDA COM SUCESSO!"
+
+# machine translation, to review
+msgid "{} GAME SKIPPED."
+msgid_plural "{} GAMES SKIPPED."
+msgstr[0] "{} JOGO IGNORADO."
+msgstr[1] "{} JOGOS IGNORADOS."
+
+# machine translation, to review
+msgid "EUROPE"
+msgstr "EUROPA"
+
+# machine translation, to review
+msgid "USA"
+msgstr "EUA"
+
+# machine translation, to review
+msgid "JAPAN"
+msgstr "JAPÃO"
+
+# machine translation, to review
+msgid "WORLD"
+msgstr "MUNDO"
+
+# machine translation, to review
+msgid "HFSDB"
+msgstr "HFSDB"
+
+# machine translation, to review
+msgid "SWAP MEDIA AFTER (SECS)"
+msgstr "TROCAR MEDIA APÓS (SEG)"
+
+# machine translation, to review
+msgid "STRETCH MEDIA"
+msgstr "ESTICAR MEDIA"
+
+# machine translation, to review
+msgid "BACKGROUND AUDIO"
+msgstr "SOM DE FUNDO"
+
+# machine translation, to review
+msgid "CUSTOM MEDIA DIR RECURSIVE"
+msgstr "INCLUIR SUBPASTAS DO DIR. PERSONALIZADO"
+
+# machine translation, to review
+msgid "VIDEO RESOLUTION"
+msgstr "RESOLUÇÃO DO VÍDEO"
+
+# machine translation, to review
+msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
+msgstr "VLC: RESOLUÇÃO DO VÍDEO DA PROTEÇÃO DE ECRÃ"
+
+# machine translation, to review
+msgid "GAME INFO ALIGNMENT"
+msgstr "ALINHAMENTO DA INFO DO JOGO"
+
+# machine translation, to review
+msgid "OMX: GAME INFO ALIGNMENT"
+msgstr "OMX: ALINHAMENTO DA INFO DO JOGO"
+
+# machine translation, to review
+msgid "OMX: GAME INFO FONT SIZE"
+msgstr "OMX: TAM. DA FONTE DA INFO DO JOGO"
+
+# machine translation, to review
+msgid "OMX: PATH TO FONT FILE"
+msgstr "OMX: CAMINHO DO FICHEIRO DE FONTE"
+
+# machine translation, to review
+msgid "OMX: PATH TO ITALIC FONT FILE"
+msgstr "OMX: CAMINHO DA FONTE ITÁLICA"
+
+# machine translation, to review
+msgid "GOT IT!"
+msgstr "ENTENDIDO!"
+
+# machine translation, to review
+msgid "CONTROLLERS"
+msgstr "COMANDOS"
+
+# machine translation, to review
+msgid "VIDEO & AUDIO"
+msgstr "VÍDEO & ÁUDIO"
+
+# machine translation, to review
+msgid "DATE & TIME"
+msgstr "DATA & HORA"
+
+# machine translation, to review
+msgid "UPDATES"
+msgstr "ATUALIZAÇÕES"
+
+# machine translation, to review
+msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
+msgstr "CÓDIGO PIN INVÁLIDO: 1 A 16 CARACTERES"
+
+# machine translation, to review
+msgid "INVALID PASSKEY: 6 DIGITS"
+msgstr "CHAVE DE ACESSO INVÁLIDA: 6 DÍGITOS"
+
+# machine translation, to review
+msgid "STATUS"
+msgstr "ESTADO"
+
+# machine translation, to review
+msgid "UNAVAILABLE"
+msgstr "INDISPONÍVEL"
+
+# machine translation, to review
+msgid "SERVICE NOT RUNNING"
+msgstr "SERVIÇO NÃO ESTÁ EM EXECUÇÃO"
+
+# machine translation, to review
+msgid "BLUETOOTH ADAPTER"
+msgstr "ADAPTADOR BLUETOOTH"
+
+# machine translation, to review
+msgid "RESET THE USB BLUETOOTH ADAPTER"
+msgstr "REINICIAR O ADAPTADOR BLUETOOTH USB"
+
+# machine translation, to review
+msgid "PUT YOUR PAD IN PAIRING MODE"
+msgstr "PONHA O COMANDO EM MODO DE EMPARELHAMENTO"
+
+# machine translation, to review
+msgid "SEARCH FOR DEVICES"
+msgstr "PROCURAR DISPOSITIVOS"
+
+# machine translation, to review
+msgid "PAIRED DEVICES"
+msgstr "DISPOSITIVOS EMPARELHADOS"
+
+# machine translation, to review
+msgid "NO PAIRED DEVICES"
+msgstr "NENHUM DISPOSITIVO EMPARELHADO"
+
+# machine translation, to review
+msgid "DEVICES IN RANGE"
+msgstr "DISPOSITIVOS AO ALCANCE"
+
+# machine translation, to review
+msgid "FORGET ALL DEVICES"
+msgstr "ESQUECER TODOS OS DISPOSITIVOS"
+
+# machine translation, to review
+msgid "FORGET EVERY PAIRED BLUETOOTH DEVICE?"
+msgstr "ESQUECER TODOS OS DISPOSITIVOS BLUETOOTH EMPARELHADOS?"
+
+# machine translation, to review
+msgid "RESET THE BLUETOOTH ADAPTER"
+msgstr "REINICIAR O ADAPTADOR BLUETOOTH"
+
+# machine translation, to review
+msgid "NO USB BLUETOOTH ADAPTER FOUND"
+msgstr "NENHUM ADAPTADOR BLUETOOTH USB ENCONTRADO"
+
+# machine translation, to review
+msgid "USB BLUETOOTH ADAPTER RESET"
+msgstr "ADAPTADOR BLUETOOTH USB REINICIADO"
+
+# machine translation, to review
+msgid "ADDRESS"
+msgstr "ENDEREÇO"
+
+# machine translation, to review
+msgid "TRUSTED"
+msgstr "DE CONFIANÇA"
+
+# machine translation, to review
+msgid "FORGET THIS DEVICE"
+msgstr "ESQUECER ESTE DISPOSITIVO"
+
+# machine translation, to review
+msgid "NO CONTROLLERS DETECTED"
+msgstr "NENHUM COMANDO DETECTADO"
+
+# machine translation, to review
+msgid "BLUETOOTH SETTINGS"
+msgstr "DEFINIÇÕES DE BLUETOOTH"
+
+# machine translation, to review
+msgid "ES CONFIGURATION"
+msgstr "CONFIGURAÇÃO DO ES"
+
+# machine translation, to review
+msgid "MISTER MAPPING"
+msgstr "MAPEAMENTO DO MISTER"
+
+# machine translation, to review
+msgid "PER-CORE MAPPINGS"
+msgstr "MAPEAMENTOS POR CORE"
+
+# machine translation, to review
+msgid "DEFINE BUTTONS"
+msgstr "DEFINIR BOTÕES"
+
+# machine translation, to review
+msgid "RESET MISTER MAPPINGS"
+msgstr "REPOR MAPEAMENTOS DO MISTER"
+
+# machine translation, to review
+msgid "MISTER MAPPINGS RESET"
+msgstr "MAPEAMENTOS DO MISTER REPOSTOS"
+
+# machine translation, to review
+msgid "Afghanistan"
+msgstr "Afeganistão"
+
+# machine translation, to review
+msgid "Albania"
+msgstr "Albânia"
+
+# machine translation, to review
+msgid "Algeria"
+msgstr "Argélia"
+
+# machine translation, to review
+msgid "Andorra"
+msgstr "Andorra"
+
+# machine translation, to review
+msgid "Angola"
+msgstr "Angola"
+
+# machine translation, to review
+msgid "Anguilla"
+msgstr "Anguila"
+
+# machine translation, to review
+msgid "Antarctica"
+msgstr "Antártida"
+
+# machine translation, to review
+msgid "Antigua & Barbuda"
+msgstr "Antígua e Barbuda"
+
+# machine translation, to review
+msgid "Argentina"
+msgstr "Argentina"
+
+# machine translation, to review
+msgid "Armenia"
+msgstr "Arménia"
+
+# machine translation, to review
+msgid "Aruba"
+msgstr "Aruba"
+
+# machine translation, to review
+msgid "Australia"
+msgstr "Austrália"
+
+# machine translation, to review
+msgid "Austria"
+msgstr "Áustria"
+
+# machine translation, to review
+msgid "Azerbaijan"
+msgstr "Azerbaijão"
+
+# machine translation, to review
+msgid "Bahamas"
+msgstr "Baamas"
+
+# machine translation, to review
+msgid "Bahrain"
+msgstr "Barém"
+
+# machine translation, to review
+msgid "Bangladesh"
+msgstr "Bangladesh"
+
+# machine translation, to review
+msgid "Barbados"
+msgstr "Barbados"
+
+# machine translation, to review
+msgid "Belarus"
+msgstr "Bielorrússia"
+
+# machine translation, to review
+msgid "Belgium"
+msgstr "Bélgica"
+
+# machine translation, to review
+msgid "Belize"
+msgstr "Belize"
+
+# machine translation, to review
+msgid "Benin"
+msgstr "Benim"
+
+# machine translation, to review
+msgid "Bermuda"
+msgstr "Bermudas"
+
+# machine translation, to review
+msgid "Bhutan"
+msgstr "Butão"
+
+# machine translation, to review
+msgid "Bolivia"
+msgstr "Bolívia"
+
+# machine translation, to review
+msgid "Bosnia & Herzegovina"
+msgstr "Bósnia e Herzegovina"
+
+# machine translation, to review
+msgid "Botswana"
+msgstr "Botsuana"
+
+# machine translation, to review
+msgid "Bouvet Island"
+msgstr "Ilha Bouvet"
+
+# machine translation, to review
+msgid "Brazil"
+msgstr "Brasil"
+
+# machine translation, to review
+msgid "Britain (UK)"
+msgstr "Grã-Bretanha (Reino Unido)"
+
+# machine translation, to review
+msgid "British Indian Ocean Territory"
+msgstr "Território Britânico do Oceano Índico"
+
+# machine translation, to review
+msgid "Brunei"
+msgstr "Brunei"
+
+# machine translation, to review
+msgid "Bulgaria"
+msgstr "Bulgária"
+
+# machine translation, to review
+msgid "Burkina Faso"
+msgstr "Burkina Faso"
+
+# machine translation, to review
+msgid "Burundi"
+msgstr "Burundi"
+
+# machine translation, to review
+msgid "Cambodia"
+msgstr "Camboja"
+
+# machine translation, to review
+msgid "Cameroon"
+msgstr "Camarões"
+
+# machine translation, to review
+msgid "Canada"
+msgstr "Canadá"
+
+# machine translation, to review
+msgid "Cape Verde"
+msgstr "Cabo Verde"
+
+# machine translation, to review
+msgid "Caribbean NL"
+msgstr "Caraíbas Neerlandesas"
+
+# machine translation, to review
+msgid "Cayman Islands"
+msgstr "Ilhas Caimão"
+
+# machine translation, to review
+msgid "Central African Rep."
+msgstr "Rep. Centro-Africana"
+
+# machine translation, to review
+msgid "Chad"
+msgstr "Chade"
+
+# machine translation, to review
+msgid "Chile"
+msgstr "Chile"
+
+# machine translation, to review
+msgid "China"
+msgstr "China"
+
+# machine translation, to review
+msgid "Christmas Island"
+msgstr "Ilha do Natal"
+
+# machine translation, to review
+msgid "Cocos (Keeling) Islands"
+msgstr "Ilhas Cocos (Keeling)"
+
+# machine translation, to review
+msgid "Colombia"
+msgstr "Colômbia"
+
+# machine translation, to review
+msgid "Comoros"
+msgstr "Comores"
+
+# machine translation, to review
+msgid "Congo (Dem. Rep.)"
+msgstr "Congo (Rep. Dem.)"
+
+# machine translation, to review
+msgid "Congo (Rep.)"
+msgstr "Congo (Rep.)"
+
+# machine translation, to review
+msgid "Cook Islands"
+msgstr "Ilhas Cook"
+
+# machine translation, to review
+msgid "Costa Rica"
+msgstr "Costa Rica"
+
+# machine translation, to review
+msgid "Croatia"
+msgstr "Croácia"
+
+# machine translation, to review
+msgid "Cuba"
+msgstr "Cuba"
+
+# machine translation, to review
+msgid "Curaçao"
+msgstr "Curaçau"
+
+# machine translation, to review
+msgid "Cyprus"
+msgstr "Chipre"
+
+# machine translation, to review
+msgid "Czech Republic"
+msgstr "República Checa"
+
+# machine translation, to review
+msgid "Côte d’Ivoire"
+msgstr "Costa do Marfim"
+
+# machine translation, to review
+msgid "Denmark"
+msgstr "Dinamarca"
+
+# machine translation, to review
+msgid "Djibouti"
+msgstr "Jibuti"
+
+# machine translation, to review
+msgid "Dominica"
+msgstr "Domínica"
+
+# machine translation, to review
+msgid "Dominican Republic"
+msgstr "República Dominicana"
+
+# machine translation, to review
+msgid "East Timor"
+msgstr "Timor-Leste"
+
+# machine translation, to review
+msgid "Ecuador"
+msgstr "Equador"
+
+# machine translation, to review
+msgid "Egypt"
+msgstr "Egito"
+
+# machine translation, to review
+msgid "El Salvador"
+msgstr "El Salvador"
+
+# machine translation, to review
+msgid "Equatorial Guinea"
+msgstr "Guiné Equatorial"
+
+# machine translation, to review
+msgid "Eritrea"
+msgstr "Eritreia"
+
+# machine translation, to review
+msgid "Estonia"
+msgstr "Estónia"
+
+# machine translation, to review
+msgid "Eswatini (Swaziland)"
+msgstr "Essuatíni (Suazilândia)"
+
+# machine translation, to review
+msgid "Ethiopia"
+msgstr "Etiópia"
+
+# machine translation, to review
+msgid "Falkland Islands"
+msgstr "Ilhas Falkland"
+
+# machine translation, to review
+msgid "Faroe Islands"
+msgstr "Ilhas Faroé"
+
+# machine translation, to review
+msgid "Fiji"
+msgstr "Fiji"
+
+# machine translation, to review
+msgid "Finland"
+msgstr "Finlândia"
+
+# machine translation, to review
+msgid "France"
+msgstr "França"
+
+# machine translation, to review
+msgid "French Guiana"
+msgstr "Guiana Francesa"
+
+# machine translation, to review
+msgid "French Polynesia"
+msgstr "Polinésia Francesa"
+
+# machine translation, to review
+msgid "French S. Terr."
+msgstr "Terr. Austrais Franceses"
+
+# machine translation, to review
+msgid "Gabon"
+msgstr "Gabão"
+
+# machine translation, to review
+msgid "Gambia"
+msgstr "Gâmbia"
+
+# machine translation, to review
+msgid "Georgia"
+msgstr "Geórgia"
+
+# machine translation, to review
+msgid "Germany"
+msgstr "Alemanha"
+
+# machine translation, to review
+msgid "Ghana"
+msgstr "Gana"
+
+# machine translation, to review
+msgid "Gibraltar"
+msgstr "Gibraltar"
+
+# machine translation, to review
+msgid "Greece"
+msgstr "Grécia"
+
+# machine translation, to review
+msgid "Greenland"
+msgstr "Gronelândia"
+
+# machine translation, to review
+msgid "Grenada"
+msgstr "Granada"
+
+# machine translation, to review
+msgid "Guadeloupe"
+msgstr "Guadalupe"
+
+# machine translation, to review
+msgid "Guam"
+msgstr "Guame"
+
+# machine translation, to review
+msgid "Guatemala"
+msgstr "Guatemala"
+
+# machine translation, to review
+msgid "Guernsey"
+msgstr "Guernsey"
+
+# machine translation, to review
+msgid "Guinea"
+msgstr "Guiné"
+
+# machine translation, to review
+msgid "Guinea-Bissau"
+msgstr "Guiné-Bissau"
+
+# machine translation, to review
+msgid "Guyana"
+msgstr "Guiana"
+
+# machine translation, to review
+msgid "Haiti"
+msgstr "Haiti"
+
+# machine translation, to review
+msgid "Heard Island & McDonald Islands"
+msgstr "Ilha Heard e Ilhas McDonald"
+
+# machine translation, to review
+msgid "Honduras"
+msgstr "Honduras"
+
+# machine translation, to review
+msgid "Hong Kong"
+msgstr "Hong Kong"
+
+# machine translation, to review
+msgid "Hungary"
+msgstr "Hungria"
+
+# machine translation, to review
+msgid "Iceland"
+msgstr "Islândia"
+
+# machine translation, to review
+msgid "India"
+msgstr "Índia"
+
+# machine translation, to review
+msgid "Indonesia"
+msgstr "Indonésia"
+
+# machine translation, to review
+msgid "Iran"
+msgstr "Irão"
+
+# machine translation, to review
+msgid "Iraq"
+msgstr "Iraque"
+
+# machine translation, to review
+msgid "Ireland"
+msgstr "Irlanda"
+
+# machine translation, to review
+msgid "Isle of Man"
+msgstr "Ilha de Man"
+
+# machine translation, to review
+msgid "Israel"
+msgstr "Israel"
+
+# machine translation, to review
+msgid "Italy"
+msgstr "Itália"
+
+# machine translation, to review
+msgid "Jamaica"
+msgstr "Jamaica"
+
+# machine translation, to review
+msgid "Japan"
+msgstr "Japão"
+
+# machine translation, to review
+msgid "Jersey"
+msgstr "Jersey"
+
+# machine translation, to review
+msgid "Jordan"
+msgstr "Jordânia"
+
+# machine translation, to review
+msgid "Kazakhstan"
+msgstr "Cazaquistão"
+
+# machine translation, to review
+msgid "Kenya"
+msgstr "Quénia"
+
+# machine translation, to review
+msgid "Kiribati"
+msgstr "Quiribáti"
+
+# machine translation, to review
+msgid "Korea (North)"
+msgstr "Coreia (do Norte)"
+
+# machine translation, to review
+msgid "Korea (South)"
+msgstr "Coreia (do Sul)"
+
+# machine translation, to review
+msgid "Kuwait"
+msgstr "Kuwait"
+
+# machine translation, to review
+msgid "Kyrgyzstan"
+msgstr "Quirguistão"
+
+# machine translation, to review
+msgid "Laos"
+msgstr "Laos"
+
+# machine translation, to review
+msgid "Latvia"
+msgstr "Letónia"
+
+# machine translation, to review
+msgid "Lebanon"
+msgstr "Líbano"
+
+# machine translation, to review
+msgid "Lesotho"
+msgstr "Lesoto"
+
+# machine translation, to review
+msgid "Liberia"
+msgstr "Libéria"
+
+# machine translation, to review
+msgid "Libya"
+msgstr "Líbia"
+
+# machine translation, to review
+msgid "Liechtenstein"
+msgstr "Listenstaine"
+
+# machine translation, to review
+msgid "Lithuania"
+msgstr "Lituânia"
+
+# machine translation, to review
+msgid "Luxembourg"
+msgstr "Luxemburgo"
+
+# machine translation, to review
+msgid "Macau"
+msgstr "Macau"
+
+# machine translation, to review
+msgid "Madagascar"
+msgstr "Madagáscar"
+
+# machine translation, to review
+msgid "Malawi"
+msgstr "Maláui"
+
+# machine translation, to review
+msgid "Malaysia"
+msgstr "Malásia"
+
+# machine translation, to review
+msgid "Maldives"
+msgstr "Maldivas"
+
+# machine translation, to review
+msgid "Mali"
+msgstr "Mali"
+
+# machine translation, to review
+msgid "Malta"
+msgstr "Malta"
+
+# machine translation, to review
+msgid "Marshall Islands"
+msgstr "Ilhas Marshall"
+
+# machine translation, to review
+msgid "Martinique"
+msgstr "Martinica"
+
+# machine translation, to review
+msgid "Mauritania"
+msgstr "Mauritânia"
+
+# machine translation, to review
+msgid "Mauritius"
+msgstr "Maurícia"
+
+# machine translation, to review
+msgid "Mayotte"
+msgstr "Maiote"
+
+# machine translation, to review
+msgid "Mexico"
+msgstr "México"
+
+# machine translation, to review
+msgid "Micronesia"
+msgstr "Micronésia"
+
+# machine translation, to review
+msgid "Moldova"
+msgstr "Moldávia"
+
+# machine translation, to review
+msgid "Monaco"
+msgstr "Mónaco"
+
+# machine translation, to review
+msgid "Mongolia"
+msgstr "Mongólia"
+
+# machine translation, to review
+msgid "Montenegro"
+msgstr "Montenegro"
+
+# machine translation, to review
+msgid "Montserrat"
+msgstr "Monserrate"
+
+# machine translation, to review
+msgid "Morocco"
+msgstr "Marrocos"
+
+# machine translation, to review
+msgid "Mozambique"
+msgstr "Moçambique"
+
+# machine translation, to review
+msgid "Myanmar (Burma)"
+msgstr "Myanmar (Birmânia)"
+
+# machine translation, to review
+msgid "Namibia"
+msgstr "Namíbia"
+
+# machine translation, to review
+msgid "Nauru"
+msgstr "Nauru"
+
+# machine translation, to review
+msgid "Nepal"
+msgstr "Nepal"
+
+# machine translation, to review
+msgid "Netherlands"
+msgstr "Países Baixos"
+
+# machine translation, to review
+msgid "New Caledonia"
+msgstr "Nova Caledónia"
+
+# machine translation, to review
+msgid "New Zealand"
+msgstr "Nova Zelândia"
+
+# machine translation, to review
+msgid "Nicaragua"
+msgstr "Nicarágua"
+
+# machine translation, to review
+msgid "Niger"
+msgstr "Níger"
+
+# machine translation, to review
+msgid "Nigeria"
+msgstr "Nigéria"
+
+# machine translation, to review
+msgid "Niue"
+msgstr "Niuê"
+
+# machine translation, to review
+msgid "Norfolk Island"
+msgstr "Ilha Norfolk"
+
+# machine translation, to review
+msgid "North Macedonia"
+msgstr "Macedónia do Norte"
+
+# machine translation, to review
+msgid "Northern Mariana Islands"
+msgstr "Ilhas Marianas do Norte"
+
+# machine translation, to review
+msgid "Norway"
+msgstr "Noruega"
+
+# machine translation, to review
+msgid "Oman"
+msgstr "Omã"
+
+# machine translation, to review
+msgid "Pakistan"
+msgstr "Paquistão"
+
+# machine translation, to review
+msgid "Palau"
+msgstr "Palau"
+
+# machine translation, to review
+msgid "Palestine"
+msgstr "Palestina"
+
+# machine translation, to review
+msgid "Panama"
+msgstr "Panamá"
+
+# machine translation, to review
+msgid "Papua New Guinea"
+msgstr "Papua-Nova Guiné"
+
+# machine translation, to review
+msgid "Paraguay"
+msgstr "Paraguai"
+
+# machine translation, to review
+msgid "Peru"
+msgstr "Peru"
+
+# machine translation, to review
+msgid "Philippines"
+msgstr "Filipinas"
+
+# machine translation, to review
+msgid "Pitcairn"
+msgstr "Pitcairn"
+
+# machine translation, to review
+msgid "Poland"
+msgstr "Polónia"
+
+# machine translation, to review
+msgid "Portugal"
+msgstr "Portugal"
+
+# machine translation, to review
+msgid "Puerto Rico"
+msgstr "Porto Rico"
+
+# machine translation, to review
+msgid "Qatar"
+msgstr "Catar"
+
+# machine translation, to review
+msgid "Romania"
+msgstr "Roménia"
+
+# machine translation, to review
+msgid "Russia"
+msgstr "Rússia"
+
+# machine translation, to review
+msgid "Rwanda"
+msgstr "Ruanda"
+
+# machine translation, to review
+msgid "Réunion"
+msgstr "Reunião"
+
+# machine translation, to review
+msgid "Samoa (American)"
+msgstr "Samoa (Americana)"
+
+# machine translation, to review
+msgid "Samoa (western)"
+msgstr "Samoa (Ocidental)"
+
+# machine translation, to review
+msgid "San Marino"
+msgstr "São Marinho"
+
+# machine translation, to review
+msgid "Sao Tome & Principe"
+msgstr "São Tomé e Príncipe"
+
+# machine translation, to review
+msgid "Saudi Arabia"
+msgstr "Arábia Saudita"
+
+# machine translation, to review
+msgid "Senegal"
+msgstr "Senegal"
+
+# machine translation, to review
+msgid "Serbia"
+msgstr "Sérvia"
+
+# machine translation, to review
+msgid "Seychelles"
+msgstr "Seicheles"
+
+# machine translation, to review
+msgid "Sierra Leone"
+msgstr "Serra Leoa"
+
+# machine translation, to review
+msgid "Singapore"
+msgstr "Singapura"
+
+# machine translation, to review
+msgid "Slovakia"
+msgstr "Eslováquia"
+
+# machine translation, to review
+msgid "Slovenia"
+msgstr "Eslovénia"
+
+# machine translation, to review
+msgid "Solomon Islands"
+msgstr "Ilhas Salomão"
+
+# machine translation, to review
+msgid "Somalia"
+msgstr "Somália"
+
+# machine translation, to review
+msgid "South Africa"
+msgstr "África do Sul"
+
+# machine translation, to review
+msgid "South Georgia & the South Sandwich Islands"
+msgstr "Ilhas Geórgia do Sul e Sandwich do Sul"
+
+# machine translation, to review
+msgid "South Sudan"
+msgstr "Sudão do Sul"
+
+# machine translation, to review
+msgid "Spain"
+msgstr "Espanha"
+
+# machine translation, to review
+msgid "Sri Lanka"
+msgstr "Sri Lanka"
+
+# machine translation, to review
+msgid "St Barthelemy"
+msgstr "São Bartolomeu"
+
+# machine translation, to review
+msgid "St Helena"
+msgstr "Santa Helena"
+
+# machine translation, to review
+msgid "St Kitts & Nevis"
+msgstr "São Cristóvão e Neves"
+
+# machine translation, to review
+msgid "St Lucia"
+msgstr "Santa Lúcia"
+
+# machine translation, to review
+msgid "St Maarten (Dutch)"
+msgstr "São Martinho (Neerlandês)"
+
+# machine translation, to review
+msgid "St Martin (French)"
+msgstr "São Martinho (Francês)"
+
+# machine translation, to review
+msgid "St Pierre & Miquelon"
+msgstr "São Pedro e Miquelão"
+
+# machine translation, to review
+msgid "St Vincent"
+msgstr "São Vicente"
+
+# machine translation, to review
+msgid "Sudan"
+msgstr "Sudão"
+
+# machine translation, to review
+msgid "Suriname"
+msgstr "Suriname"
+
+# machine translation, to review
+msgid "Svalbard & Jan Mayen"
+msgstr "Svalbard e Jan Mayen"
+
+# machine translation, to review
+msgid "Sweden"
+msgstr "Suécia"
+
+# machine translation, to review
+msgid "Switzerland"
+msgstr "Suíça"
+
+# machine translation, to review
+msgid "Syria"
+msgstr "Síria"
+
+# machine translation, to review
+msgid "Taiwan"
+msgstr "Taiwan"
+
+# machine translation, to review
+msgid "Tajikistan"
+msgstr "Tajiquistão"
+
+# machine translation, to review
+msgid "Tanzania"
+msgstr "Tanzânia"
+
+# machine translation, to review
+msgid "Thailand"
+msgstr "Tailândia"
+
+# machine translation, to review
+msgid "Togo"
+msgstr "Togo"
+
+# machine translation, to review
+msgid "Tokelau"
+msgstr "Toquelau"
+
+# machine translation, to review
+msgid "Tonga"
+msgstr "Tonga"
+
+# machine translation, to review
+msgid "Trinidad & Tobago"
+msgstr "Trindade e Tobago"
+
+# machine translation, to review
+msgid "Tunisia"
+msgstr "Tunísia"
+
+# machine translation, to review
+msgid "Turkey"
+msgstr "Turquia"
+
+# machine translation, to review
+msgid "Turkmenistan"
+msgstr "Turquemenistão"
+
+# machine translation, to review
+msgid "Turks & Caicos Is"
+msgstr "Ilhas Turcas e Caicos"
+
+# machine translation, to review
+msgid "Tuvalu"
+msgstr "Tuvalu"
+
+# machine translation, to review
+msgid "Uganda"
+msgstr "Uganda"
+
+# machine translation, to review
+msgid "Ukraine"
+msgstr "Ucrânia"
+
+# machine translation, to review
+msgid "United Arab Emirates"
+msgstr "Emirados Árabes Unidos"
+
+# machine translation, to review
+msgid "United States"
+msgstr "Estados Unidos"
+
+# machine translation, to review
+msgid "Uruguay"
+msgstr "Uruguai"
+
+# machine translation, to review
+msgid "US minor outlying islands"
+msgstr "Ilhas Menores Distantes dos EUA"
+
+# machine translation, to review
+msgid "Uzbekistan"
+msgstr "Usbequistão"
+
+# machine translation, to review
+msgid "Vanuatu"
+msgstr "Vanuatu"
+
+# machine translation, to review
+msgid "Vatican City"
+msgstr "Cidade do Vaticano"
+
+# machine translation, to review
+msgid "Venezuela"
+msgstr "Venezuela"
+
+# machine translation, to review
+msgid "Vietnam"
+msgstr "Vietname"
+
+# machine translation, to review
+msgid "Virgin Islands (UK)"
+msgstr "Ilhas Virgens (Reino Unido)"
+
+# machine translation, to review
+msgid "Virgin Islands (US)"
+msgstr "Ilhas Virgens (EUA)"
+
+# machine translation, to review
+msgid "Wallis & Futuna"
+msgstr "Wallis e Futuna"
+
+# machine translation, to review
+msgid "Western Sahara"
+msgstr "Sara Ocidental"
+
+# machine translation, to review
+msgid "Yemen"
+msgstr "Iémen"
+
+# machine translation, to review
+msgid "Zambia"
+msgstr "Zâmbia"
+
+# machine translation, to review
+msgid "Zimbabwe"
+msgstr "Zimbabué"
+
+# machine translation, to review
+msgid "Åland Islands"
+msgstr "Ilhas Åland"
+
+# machine translation, to review
+msgid "CLOCK"
+msgstr "RELÓGIO"
+
+# machine translation, to review
+msgid "DATE AND TIME"
+msgstr "DATA E HORA"
+
+# machine translation, to review
+msgid "SYNC CLOCK NOW"
+msgstr "SINCRONIZAR AGORA"
+
+# machine translation, to review
+msgid "SYNCHRONIZING THE CLOCK..."
+msgstr "A SINCRONIZAR O RELÓGIO..."
+
+# machine translation, to review
+msgid "REAL-TIME CLOCK"
+msgstr "RELÓGIO DE TEMPO REAL"
+
+# machine translation, to review
+msgid "SAVE TIME TO THE RTC"
+msgstr "GUARDAR HORA NO RTC"
+
+# machine translation, to review
+msgid "SAVING THE TIME..."
+msgstr "A GUARDAR A HORA..."
+
+# machine translation, to review
+msgid "TIME SAVED TO THE RTC"
+msgstr "HORA GUARDADA NO RTC"
+
+# machine translation, to review
+msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
+msgstr "O RELÓGIO TEM DE SER SINCRONIZADO PRIMEIRO"
+
+# machine translation, to review
+msgid "ETHERNET"
+msgstr "ETHERNET"
+
+# machine translation, to review
+msgid "MAC ADDRESS"
+msgstr "ENDEREÇO MAC"
+
+# machine translation, to review
+msgid "SETTING THE TIME ZONE..."
+msgstr "A DEFINIR O FUSO HORÁRIO..."
+
+# machine translation, to review
+msgid "CURRENT ADDRESS"
+msgstr "ENDEREÇO ATUAL"
+
+# machine translation, to review
+msgid "NO ETHERNET"
+msgstr "SEM ETHERNET"
+
+# machine translation, to review
+msgid "AT THE NEXT RESTART"
+msgstr "NO PRÓXIMO REINÍCIO"
+
+# machine translation, to review
+msgid "INVALID IN U-BOOT.TXT"
+msgstr "INVÁLIDO EM U-BOOT.TXT"
+
+# machine translation, to review
+msgid "USE A RANDOM ADDRESS"
+msgstr "USAR UM ENDEREÇO ALEATÓRIO"
+
+# machine translation, to review
+msgid "LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER"
+msgstr "ADMINISTRADO LOCALMENTE, ÚNICO PARA ESTE MISTER"
+
+# machine translation, to review
+msgid "ENTER AN ADDRESS"
+msgstr "INTRODUZIR UM ENDEREÇO"
+
+# machine translation, to review
+msgid "SAVING THE MAC ADDRESS..."
+msgstr "A GUARDAR O ENDEREÇO MAC..."
+
+# machine translation, to review
+msgid "VERSIONS"
+msgstr "VERSÕES"
+
+# machine translation, to review
+msgid "NETWORK"
+msgstr "REDE"
+
+# machine translation, to review
+msgid "MISTER.INI"
+msgstr "MISTER.INI"
+
+# machine translation, to review
+msgid "INI FILE"
+msgstr "FICHEIRO INI"
+
+# machine translation, to review
+msgid "SETTINGS FOR"
+msgstr "DEFINIÇÕES PARA"
+
+# machine translation, to review
+msgid "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"
+msgstr "AS DEFINIÇÕES DE UM CORE SUBSTITUEM AS DE TODOS OS CORES"
+
+# machine translation, to review
+msgid "ERRORS IN THE FILE"
+msgstr "ERROS NO FICHEIRO"
+
+# machine translation, to review
+msgid "MORE OPTIONS"
+msgstr "MAIS OPÇÕES"
+
+# machine translation, to review
+msgid "CHANGES"
+msgstr "ALTERAÇÕES"
+
+# machine translation, to review
+msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
+msgstr "GUARDADAS AO SAIR DESTE MENU, USADAS QUANDO O PRÓXIMO CORE INICIAR"
+
+# machine translation, to review
+msgid "CORE NAME"
+msgstr "NOME DO CORE"
+
+# machine translation, to review
+msgid "SAVING MISTER.INI..."
+msgstr "A GUARDAR MISTER.INI..."
+
+# machine translation, to review
+msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
+msgstr "MISTER.INI GUARDADO: USADO QUANDO O PRÓXIMO CORE INICIAR"
+
+# machine translation, to review
+msgid "APPLY"
+msgstr "APLICAR"
+
+# machine translation, to review
+msgid "DISCARD"
+msgstr "DESCARTAR"
+
+# machine translation, to review
+msgid "NETWORK STATUS"
+msgstr "ESTADO DA REDE"
+
+# machine translation, to review
+msgid "WI-FI"
+msgstr "WIFI"
+
+# machine translation, to review
+msgid "ETHERNET SETTINGS"
+msgstr "DEFINIÇÕES DE ETHERNET"
+
+# machine translation, to review
+msgid "WI-FI ADAPTER"
+msgstr "ADAPTADOR WIFI"
+
+# machine translation, to review
+msgid "WI-FI IP SETTINGS"
+msgstr "DEFINIÇÕES DE IP DO WIFI"
+
+# machine translation, to review
+msgid "CONNECTION"
+msgstr "LIGAÇÃO"
+
+# machine translation, to review
+msgid "SIGNAL"
+msgstr "SINAL"
+
+# machine translation, to review
+msgid "SAVED NETWORKS"
+msgstr "REDES GUARDADAS"
+
+# machine translation, to review
+msgid "AVAILABLE NETWORKS"
+msgstr "REDES DISPONÍVEIS"
+
+# machine translation, to review
+msgid "ADD A HIDDEN NETWORK"
+msgstr "ADICIONAR UMA REDE OCULTA"
+
+# machine translation, to review
+msgid "FORGET THIS NETWORK"
+msgstr "ESQUECER ESTA REDE"
+
+# machine translation, to review
+msgid "NETWORK NAME (SSID)"
+msgstr "NOME DA REDE (SSID)"
+
+# machine translation, to review
+msgid "INVALID NETWORK NAME: 1 TO 32 CHARACTERS"
+msgstr "NOME DE REDE INVÁLIDO: 1 A 32 CARACTERES"
+
+# machine translation, to review
+msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
+msgstr "SENHA DO WIFI (VAZIA PARA REDE ABERTA)"
+
+# machine translation, to review
+msgid "IP CONFIGURATION"
+msgstr "CONFIGURAÇÃO DE IP"
+
+# machine translation, to review
+msgid "GATEWAY"
+msgstr "GATEWAY"
+
+# machine translation, to review
+msgid "DNS SERVERS"
+msgstr "SERVIDORES DNS"
+
+# machine translation, to review
+msgid "NETWORK SETTINGS UNCHANGED"
+msgstr "DEFINIÇÕES DE REDE INALTERADAS"
+
+# machine translation, to review
+msgid "KEEP"
+msgstr "MANTER"
+
+# machine translation, to review
+msgid "REVERT"
+msgstr "REVERTER"
+
+# machine translation, to review
+msgid "PREVIOUS NETWORK SETTINGS RESTORED"
+msgstr "DEFINIÇÕES DE REDE ANTERIORES RESTAURADAS"
+
+# machine translation, to review
+msgid "PASSWORDS"
+msgstr "PALAVRAS-PASSE"
+
+# machine translation, to review
+msgid "SAMBA PASSWORD"
+msgstr "PALAVRA-PASSE DO SAMBA"
+
+# machine translation, to review
+msgid "SSH"
+msgstr "SSH"
+
+# machine translation, to review
+msgid "SSH HOST KEYS"
+msgstr "CHAVES DE HOST SSH"
+
+# machine translation, to review
+msgid "GENERATE NEW HOST KEYS"
+msgstr "GERAR NOVAS CHAVES DE HOST"
+
+# machine translation, to review
+msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
+msgstr "OS CLIENTES SSH QUE JÁ SE LIGARAM VÃO INDICAR UMA CHAVE DE HOST ALTERADA"
+
+# machine translation, to review
+msgid "GENERATING SSH HOST KEYS..."
+msgstr "A GERAR CHAVES DE HOST SSH..."
+
+# machine translation, to review
+msgid "NEW SSH HOST KEYS GENERATED"
+msgstr "NOVAS CHAVES DE HOST SSH GERADAS"
+
+# machine translation, to review
+msgid "GENERATE THE HOST KEYS"
+msgstr "GERAR AS CHAVES DE HOST"
+
+# machine translation, to review
+msgid "FTP"
+msgstr "FTP"
+
+# machine translation, to review
+msgid "ANONYMOUS FTP"
+msgstr "FTP ANÓNIMO"
+
+# machine translation, to review
+msgid "DENY ANONYMOUS UPLOADS"
+msgstr "RECUSAR ENVIOS ANÓNIMOS"
+
+# machine translation, to review
+msgid "NOT KEPT AFTER LINUX UPDATES"
+msgstr "NÃO É MANTIDO APÓS ATUALIZAÇÕES DO LINUX"
+
+# machine translation, to review
+msgid "UPDATING THE FTP SETTINGS..."
+msgstr "A ATUALIZAR AS DEFINIÇÕES DE FTP..."
+
+# machine translation, to review
+msgid "ANONYMOUS UPLOADS DENIED"
+msgstr "ENVIOS ANÓNIMOS RECUSADOS"
+
+# machine translation, to review
+msgid "CHANGE THE FTP SETTINGS"
+msgstr "ALTERAR AS DEFINIÇÕES DE FTP"
+
+# machine translation, to review
+msgid "MANAGE SERVICES"
+msgstr "GERIR SERVIÇOS"
+
+# machine translation, to review
+msgid "NETWORK SERVICES"
+msgstr "SERVIÇOS DE REDE"
+
+# machine translation, to review
+msgid "MISTER STORAGE"
+msgstr "ARMAZENAMENTO DO MISTER"
+
+# machine translation, to review
+msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
+msgstr "ONDE O MISTER GUARDA OS SEUS CORES, DEFINIÇÕES E JOGOS GRAVADOS"
+
+# machine translation, to review
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "O MISTER REINICIA PARA O USAR"
+
+# machine translation, to review
+msgid "SWITCH TO USB"
+msgstr "MUDAR PARA USB"
+
+# machine translation, to review
+msgid "NO USB DRIVE FOUND"
+msgstr "NENHUMA UNIDADE USB ENCONTRADA"
+
+# machine translation, to review
+msgid "DRIVES"
+msgstr "UNIDADES"
+
+# machine translation, to review
+msgid "NETWORK SHARES"
+msgstr "PARTILHAS DE REDE"
+
+# machine translation, to review
+msgid "CHANGING THE STORAGE..."
+msgstr "A ALTERAR O ARMAZENAMENTO..."
+
+# machine translation, to review
+msgid ""
+"THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
+"RESTART NOW?"
+msgstr ""
+"O NOVO ARMAZENAMENTO SERÁ USADO QUANDO O MISTER REINICIAR.\n"
+"REINICIAR AGORA?"
+
+# machine translation, to review
+msgid "RESTART"
+msgstr "REINICIAR"
+
+# machine translation, to review
+msgid "LATER"
+msgstr "MAIS TARDE"
+
+# machine translation, to review
+msgid "RESTARTING..."
+msgstr "A REINICIAR..."
+
+# machine translation, to review
+msgid "CIFS"
+msgstr "CIFS"
+
+# machine translation, to review
+msgid "NOT SUPPORTED BY THE KERNEL"
+msgstr "NÃO SUPORTADO PELO KERNEL"
+
+# machine translation, to review
+msgid "ACTIONS"
+msgstr "AÇÕES"
+
+# machine translation, to review
+msgid "MOUNT NOW"
+msgstr "MONTAR AGORA"
+
+# machine translation, to review
+msgid "UNMOUNT"
+msgstr "DESMONTAR"
+
+# machine translation, to review
+msgid "SETTINGS FILE"
+msgstr "FICHEIRO DE DEFINIÇÕES"
+
+# machine translation, to review
+msgid "SAVING..."
+msgstr "A GUARDAR..."
+
+# machine translation, to review
+msgid "NETWORK SHARES MOUNTED"
+msgstr "PARTILHAS DE REDE MONTADAS"
+
+# machine translation, to review
+msgid "NETWORK SHARES UNMOUNTED"
+msgstr "PARTILHAS DE REDE DESMONTADAS"
+
+# machine translation, to review
+msgid "MISTER UPDATES"
+msgstr "ATUALIZAÇÕES DO MISTER"
+
+# machine translation, to review
+msgid "LINUX VERSION"
+msgstr "VERSÃO DO LINUX"
+
+# machine translation, to review
+msgid "RESTART MISTER"
+msgstr "REINICIAR O MISTER"
+
+# machine translation, to review
+msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
+msgstr "PARA CONCLUIR A ATUALIZAÇÃO DO MAIN_MISTER"
+
+# machine translation, to review
+msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
+msgstr "CORES, MAIN_MISTER E OS OUTROS FICHEIROS DO DOWNLOADER.INI"
+
+# machine translation, to review
+msgid "DATABASES"
+msgstr "BASES DE DADOS"
+
+# machine translation, to review
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+# machine translation, to review
+msgid "LINUX UPDATE"
+msgstr "ATUALIZAÇÃO DO LINUX"
+
+# machine translation, to review
+msgid "UPDATE STARTED"
+msgstr "ATUALIZAÇÃO INICIADA"
+
+# machine translation, to review
+msgid "UPDATES AVAILABLE"
+msgstr "ATUALIZAÇÕES DISPONÍVEIS"
+
+# machine translation, to review
+msgid "MISTER IS UP TO DATE"
+msgstr "O MISTER ESTÁ ATUALIZADO"
+
+# machine translation, to review
+msgid "UPDATE CANCELLED"
+msgstr "ATUALIZAÇÃO CANCELADA"
+
+# machine translation, to review
+msgid "NEW VERSION"
+msgstr "NOVA VERSÃO"
+
+# machine translation, to review
+msgid "SAFEGUARDS"
+msgstr "SALVAGUARDAS"
+
+# machine translation, to review
+msgid "MEMORY"
+msgstr "MEMÓRIA"
+
+# machine translation, to review
+msgid "FREE SPACE"
+msgstr "ESPAÇO LIVRE"
+
+# machine translation, to review
+msgid "BOOT DISK"
+msgstr "DISCO DE ARRANQUE"
+
+# machine translation, to review
+msgid "CANNOT INSTALL"
+msgstr "IMPOSSÍVEL INSTALAR"
+
+# machine translation, to review
+msgid "A SAFEGUARD ABOVE IS NOT MET"
+msgstr "UMA SALVAGUARDA ACIMA NÃO É CUMPRIDA"
+
+# machine translation, to review
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "ESTÁ A DECORRER UMA ATUALIZAÇÃO: TENTE NOVAMENTE QUANDO TERMINAR."
+
+# machine translation, to review
+msgid "LINUX IS UP TO DATE"
+msgstr "O LINUX ESTÁ ATUALIZADO"
+
+# machine translation, to review
+msgid "LINUX UPDATE CANCELLED"
+msgstr "ATUALIZAÇÃO DO LINUX CANCELADA"
+
+# machine translation, to review
+msgid "ENABLE WEB API"
+msgstr "ATIVAR API WEB"
+
+# machine translation, to review
+msgid "WEB API TOKEN"
+msgstr "TOKEN DA API WEB"
+
+# machine translation, to review
+msgid "ALLOW DESTRUCTIVE WEB API REQUESTS"
+msgstr "PERMITIR PEDIDOS DESTRUTIVOS DA API WEB"
+
+# machine translation, to review
+msgid "Quit, reboot and game deletion requests"
+msgstr "Pedidos para sair, reiniciar e eliminar jogos"
+
+# machine translation, to review
+msgid ""
+"WEB API TOKEN\n"
+"{}"
+msgstr ""
+"TOKEN DA API WEB\n"
+"{}"
+
+# machine translation, to review
+msgid ""
+"A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
+"RESTART NOW?"
+msgstr ""
+"UMA ATUALIZAÇÃO DO SISTEMA EXIGE UM REINÍCIO ANTES DE PODER INICIAR JOGOS.\n"
+"REINICIAR AGORA?"
+
+# machine translation, to review
+msgid "RESTART NOW"
+msgstr "REINICIAR AGORA"
+
+# machine translation, to review
+msgid "search/random"
+msgstr "PROCURAR/ALEATÓRIO"
+
+# machine translation, to review
+msgid "stop editing"
+msgstr "TERMINAR EDIÇÃO"
+
+# machine translation, to review
+msgid "PRESS F4 TO QUIT AT ANY TIME."
+msgstr "PRESSIONE F4 PARA SAIR A QUALQUER MOMENTO."
+
+# machine translation, to review
+msgid "BUTTON A / EAST"
+msgstr "BOTÃO A / ESTE"
+
+# machine translation, to review
+msgid "BUTTON B / SOUTH"
+msgstr "BOTÃO B / SUL"
+
+# machine translation, to review
+msgid "BUTTON X / NORTH"
+msgstr "BOTÃO X / NORTE"
+
+# machine translation, to review
+msgid "BUTTON Y / WEST"
+msgstr "BOTÃO Y / OESTE"
+
+# machine translation, to review
+msgid "LEFT ANALOG UP"
+msgstr "ANALÓGICO ESQUERDO - CIMA"
+
+# machine translation, to review
+msgid "LEFT ANALOG DOWN"
+msgstr "ANALÓGICO ESQUERDO - BAIXO"
+
+# machine translation, to review
+msgid "LEFT ANALOG LEFT"
+msgstr "ANALÓGICO ESQUERDO - ESQUERDA"
+
+# machine translation, to review
+msgid "LEFT ANALOG RIGHT"
+msgstr "ANALÓGICO ESQUERDO - DIREITA"
+
+# machine translation, to review
+msgid "RIGHT ANALOG UP"
+msgstr "ANALÓGICO DIREITO - CIMA"
+
+# machine translation, to review
+msgid "RIGHT ANALOG DOWN"
+msgstr "ANALÓGICO DIREITO - BAIXO"
+
+# machine translation, to review
+msgid "RIGHT ANALOG LEFT"
+msgstr "ANALÓGICO DIREITO - ESQUERDA"
+
+# machine translation, to review
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ANALÓGICO DIREITO - DIREITA"
+
+# machine translation, to review
+msgid "HOTKEY ENABLE"
+msgstr "ATIVAR TECLA DE ATALHO"
+
+# machine translation, to review
+msgid "Could not save the mapping for MiSTer cores: {}"
+msgstr "Não foi possível guardar o mapeamento para os cores MiSTer: {}"
+
+# machine translation, to review
+msgid ""
+"CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\n"
+"OSD MENU: {}"
+msgstr ""
+"MAPEAMENTO DO COMANDO TAMBÉM GUARDADO PARA OS CORES MISTER.\n"
+"MENU OSD: {}"
+
+# machine translation, to review
+msgid "NOT IN MISTER'S MAPPING"
+msgstr "FORA DO MAPEAMENTO DO MISTER"
+
+# machine translation, to review
+msgid "SAME INPUT AS ANOTHER BUTTON"
+msgstr "MESMA ENTRADA QUE OUTRO BOTÃO"
+
+# machine translation, to review
+msgid "AXIS DIRECTION MISTER IGNORES"
+msgstr "DIREÇÃO DE EIXO IGNORADA PELO MISTER"
+
+# machine translation, to review
+msgid "SEEN AS A KEYBOARD KEY BY MISTER"
+msgstr "VISTA COMO TECLA DE TECLADO PELO MISTER"
+
+# machine translation, to review
+msgid "DIAGONAL"
+msgstr "DIAGONAL"
+
+# machine translation, to review
+msgid "NOT ON THIS DEVICE"
+msgstr "AUSENTE NO DISPOSITIVO"
+
+# machine translation, to review
+msgid "NOT A JOYSTICK INPUT"
+msgstr "NÃO É UMA ENTRADA DE JOYSTICK"
+
+# machine translation, to review
+msgid "IGNORED ({}): {}"
+msgstr "IGNORADOS ({}): {}"

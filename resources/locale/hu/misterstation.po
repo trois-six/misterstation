@@ -1307,6 +1307,9 @@ msgstr "HOSZTNÉV"
 msgid "ENABLE WI-FI"
 msgstr "WI-FI ENGEDÉLYEZÉSE"
 
+msgid "N/A"
+msgstr "Ismeretlen"
+
 msgid "WI-FI COUNTRY"
 msgstr "WI-FI ORSZÁG"
 
@@ -1558,6 +1561,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "NYOMD {} MÁSODPERCIG A KIHAGYÁSHOZ"
 msgstr[1] "NYOMD {} MÁSODPERCIG A KIHAGYÁSHOZ"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "VÁLTÁS NAGYBETŰ, KISBETŰ, SPECIÁLIS KÖZÖTT"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "SZÓKÖZ"
 
 #. Batocera: START
 msgid "start"

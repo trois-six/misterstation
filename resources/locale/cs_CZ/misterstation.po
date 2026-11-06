@@ -1475,6 +1475,18 @@ msgstr[0] "PODRŽET PRO {}S K PŘESKOČENÍ"
 msgstr[1] "PODRŽET PRO {}S K PŘESKOČENÍ"
 msgstr[2] "PODRŽET PRO {}S K PŘESKOČENÍ"
 
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "SHIFTY PRO HORNÍ, DOLNÍ A SPECIÁLNÍ"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "SPACE"
+
 #. Batocera: START
 msgid "start"
 msgstr "START"

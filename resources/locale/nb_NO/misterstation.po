@@ -1463,6 +1463,18 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "HOLD I {}S FOR Å HOPPE OVER"
 msgstr[1] "HOLD I {}S FOR Å HOPPE OVER"
 
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "SKIFT TEGN"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "Mellomrom"
+
 #. Batocera: START
 msgid "start"
 msgstr "START"

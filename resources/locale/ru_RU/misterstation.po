@@ -2,11 +2,19 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: Ckau, Russian
+# Completed with scripts/locale-extra/ru_RU.po (messages Batocera
+# does not translate), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Language: ru_RU\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "Editing the '{}' Collection. Add/remove games with Y."
+msgstr "Редактирование коллекции '{}'. Добавляйте/удаляйте игры кнопкой Y."
+
+msgid "Finished editing the '{}' Collection."
+msgstr "Редактирование коллекции '{}' завершено."
 
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
@@ -15,6 +23,9 @@ msgstr "'{}' добавлено в '{}'"
 #. Batocera: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "'{}' удалено из '{}'"
+
+msgid "Press again to remove from '{}'"
+msgstr "Нажмите ещё раз, чтобы удалить из '{}'"
 
 msgid "QUIT"
 msgstr "ВЫХОД"
@@ -41,6 +52,9 @@ msgstr "НЕТ"
 msgid "PLEASE WAIT"
 msgstr "ПОДОЖДИТЕ"
 
+msgid "ZAPAROO"
+msgstr "ZAPAROO"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ЗАПИСАТЬ NFC-МЕТКУ ДЛЯ ЭТОЙ ИГРЫ"
 
@@ -56,6 +70,15 @@ msgstr "ПРИЛОЖИТЕ МЕТКУ К ЗАПИСЫВАЮЩЕМУ УСТРОЙ
 #. Batocera: CANCEL
 msgid "cancel"
 msgstr "ОТМЕНА"
+
+msgid "add star"
+msgstr "ОЦЕНИТЬ"
+
+msgid "Result name"
+msgstr "Название результата"
+
+msgid "Result desc"
+msgstr "Описание результата"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -84,6 +107,9 @@ msgstr "ИГРОКОВ:"
 msgid "WORKING..."
 msgstr "ОБРАБОТКА…"
 
+msgid "FINISH"
+msgstr "ЗАВЕРШИТЬ"
+
 msgid "NO GAMES FOUND - SKIP"
 msgstr "ИГРЫ НЕ НАЙДЕНЫ - ПРОПУСТИТЬ"
 
@@ -98,6 +124,9 @@ msgstr "ЗАГРУЗКА"
 
 msgid "SEARCH FOR"
 msgstr "ПОИСК ДЛЯ"
+
+msgid "DOWNLOADING VIDEO"
+msgstr "ЗАГРУЗКА ВИДЕО"
 
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
@@ -115,8 +144,14 @@ msgstr "ОТОБРАЖЕНИЕ СИСТЕМ"
 msgid "GROUPED SYSTEMS"
 msgstr "СГРУППИРОВАННЫЕ СИСТЕМЫ"
 
+msgid "RANDOM GAME COLLECTION SETTINGS"
+msgstr "НАСТРОЙКИ КОЛЛЕКЦИИ СЛУЧАЙНЫХ ИГР"
+
 msgid "CREATE CUSTOM COLLECTION"
 msgstr "СОЗДАТЬ СВОЮ КОЛЛЕКЦИЮ"
+
+msgid "FINISH EDITING '{}' COLLECTION"
+msgstr "ЗАВЕРШИТЬ РЕДАКТИРОВАНИЕ КОЛЛЕКЦИИ '{}'"
 
 msgid "CREATE NEW EDITABLE COLLECTION"
 msgstr "СОЗДАТЬ НОВУЮ КОЛЛЕКЦИЮ"
@@ -151,6 +186,9 @@ msgstr "СОРТИРОВКА КОЛЛЕКЦИЙ И СИСТЕМ"
 msgid "SORT SYSTEMS"
 msgstr "СОРТИРОВКА СИСТЕМ"
 
+msgid "SORT CUSTOM COLLECTIONS AND SYSTEMS"
+msgstr "СОРТИРОВКА СВОИХ КОЛЛЕКЦИЙ И СИСТЕМ"
+
 msgid "GROUP CUSTOM COLLECTIONS"
 msgstr "ГРУППИРОВАТЬ СВОИ КОЛЛЕКЦИИ"
 
@@ -167,6 +205,9 @@ msgstr "ВСЕГДА"
 msgid "SHOW SYSTEM NAME IN COLLECTIONS"
 msgstr "ОТОБРАЖАТЬ СИСТЕМУ В НАЗВАНИИ"
 
+msgid "SHOW PARENTHESIS IN COLLECTIONS"
+msgstr "ПОКАЗЫВАТЬ СКОБКИ В КОЛЛЕКЦИЯХ"
+
 msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
 msgstr "ПОКАЗАТЬ ИГРЫ ИЗ СПРЯТАННЫХ СИСТЕМ В КОЛЛЕКЦИИ"
 
@@ -178,6 +219,15 @@ msgstr "НЕ ПОКАЗЫВАТЬ ГРУППЫ С ОДНОЙ СИСТЕМОЙ"
 
 msgid "UPDATE GAMELISTS"
 msgstr "ОБНОВИТЬ СПИСОК ИГР"
+
+msgid "PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL."
+msgstr "НАЖМИТЕ (Y) ДВАЖДЫ ДЛЯ УДАЛЕНИЯ ИЗ ИЗБР./КОЛЛ."
+
+msgid "ADD/REMOVE GAMES WHILE SCREENSAVER TO"
+msgstr "ДОБАВЛЯТЬ/УДАЛЯТЬ ИГРЫ ИЗ ЗАСТАВКИ В"
+
+msgid "<DEFAULT>"
+msgstr "<ПО УМОЛЧАНИЮ>"
 
 msgid "BACK"
 msgstr "НАЗАД"
@@ -191,14 +241,26 @@ msgstr "ВВЕДИТЕ ИМЯ"
 msgid "CREATE FROM THEME"
 msgstr "СОЗДАТЬ ИЗ ТЕМЫ"
 
+msgid "Failed creating '{}' Collection. See log for details."
+msgstr "Не удалось создать коллекцию '{}'. Подробности в журнале."
+
 msgid "SELECT COLLECTIONS"
 msgstr "ВЫБОР КОЛЛЕКЦИИ"
 
 msgid "AUTOMATIC GAME COLLECTIONS"
 msgstr "АВТО-КОЛЛЕКЦИИ ИГР"
 
+msgid "COLLECTIONS PER GENRE"
+msgstr "КОЛЛЕКЦИИ ПО ЖАНРАМ"
+
+msgid "COLLECTIONS PER ARCADE SYSTEM"
+msgstr "КОЛЛЕКЦИИ ПО АРКАДНЫМ СИСТЕМАМ"
+
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "КОЛЛЕКЦИИ ИГР"
+
+msgid "DYNAMIC GAME COLLECTIONS"
+msgstr "ДИНАМИЧЕСКИЕ КОЛЛЕКЦИИ ИГР"
 
 #. Batocera: BACK
 msgid "back"
@@ -221,6 +283,9 @@ msgstr "НАСТРОЙКИ SINDEN GUN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "BLUETOOTH DEVICES"
+msgstr "УСТРОЙСТВА BLUETOOTH"
 
 msgid "DISPLAY OPTIONS"
 msgstr "НАСТРОЙКИ ЭКРАНА"
@@ -292,9 +357,29 @@ msgstr "СИНИЙ"
 msgid "BORDER RATIO"
 msgstr "СООТНОШЕНИЕ РАМКИ"
 
+msgid "MAIN_MISTER MAPPINGS"
+msgstr "СОПОСТАВЛЕНИЯ MAIN_MISTER"
+
+msgid "DEFINED"
+msgstr "ЗАДАНО"
+
+msgid "GAMECONTROLLERDB"
+msgstr "GAMECONTROLLERDB"
+
+msgid "MAIN'S DEFAULT"
+msgstr "ПО УМОЛЧАНИЮ MAIN"
+
 #. Batocera: Unknown
 msgid "UNKNOWN"
 msgstr "Неизвестно"
+
+msgid ""
+"RESET MAIN_MISTER'S MAPPINGS OF {}? {} FILE(S) WILL BE DELETED, INCLUDING THE MAPPINGS OF EACH CORE."
+msgstr ""
+"СБРОСИТЬ СОПОСТАВЛЕНИЯ MAIN_MISTER ДЛЯ {}? БУДЕТ УДАЛЕНО ФАЙЛОВ: {}, ВКЛЮЧАЯ СОПОСТАВЛЕНИЯ КАЖДОГО ЯДРА."
+
+msgid "COULD NOT DELETE THE MAPPING FILES: {}"
+msgstr "НЕ УДАЛОСЬ УДАЛИТЬ ФАЙЛЫ СОПОСТАВЛЕНИЙ: {}"
 
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
 msgstr "ПЕРЕКЛЮЧЕНИЕ КНОПОК ПОДТВЕРЖДЕНИЯ И ОТМЕНЫ В EMULATIONSTATION"
@@ -304,6 +389,13 @@ msgstr "Меняет местами функции \"Южной\" и \"Вост�
 
 msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "УПРАВЛЯТЬ EMULATIONSTATION ТОЛЬКО ПЕРВЫМ КОНТРОЛЛЕРОМ"
+
+msgid "RIGHT ANALOG STICK CHANGES VOLUME"
+msgstr "ПРАВЫЙ СТИК МЕНЯЕТ ГРОМКОСТЬ"
+
+msgid "Move the right stick up/down to raise or lower the audio volume."
+msgstr ""
+"Двигайте правый стик вверх/вниз, чтобы увеличить или уменьшить громкость."
 
 msgid "EMULATOR SETTINGS"
 msgstr "НАСТРОЙКИ ЭМУЛЯТОРА"
@@ -386,6 +478,9 @@ msgstr "ПАПКА СКРИНШОТОВ"
 #. Batocera: SELECT
 msgid "select"
 msgstr "ВЫБОР"
+
+msgid "Unlocked on: {} - HARDCORE MODE"
+msgstr "Получено: {} - РЕЖИМ ХАРДКОРА"
 
 msgid "THIS GAME HAS NO ACHIEVEMENTS YET"
 msgstr "ИГРА НЕ ИМЕЕТ ДОСТИЖЕНИЙ"
@@ -495,8 +590,14 @@ msgstr "НАВИГАЦИЯ"
 msgid "RESET FILTERS"
 msgstr "СБРОСИТЬ ФИЛЬТРЫ"
 
+msgid "FILTER GAMELIST"
+msgstr "ФИЛЬТР СПИСКА ИГР"
+
 msgid "SELECT RANDOM GAME"
 msgstr "ВЫБРАТЬ СЛУЧАЙНУЮ ИГРУ"
+
+msgid "JUMP TO ..."
+msgstr "ПЕРЕЙТИ К ..."
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -507,6 +608,12 @@ msgstr "СОРТИРОВКА ПО"
 
 msgid "COLLECTION"
 msgstr "КОЛЛЕКЦИЯ"
+
+msgid "ADD/REMOVE GAMES TO THIS GAME COLLECTION"
+msgstr "ДОБАВИТЬ/УДАЛИТЬ ИГРЫ В ЭТОЙ КОЛЛЕКЦИИ"
+
+msgid "GET NEW RANDOM GAMES"
+msgstr "ПОЛУЧИТЬ НОВЫЕ СЛУЧАЙНЫЕ ИГРЫ"
 
 msgid "VIEW OPTIONS"
 msgstr "НАСТРОЙКИ"
@@ -534,6 +641,19 @@ msgstr "УПРАВЛЕНИЕ ЗАСТАВКОЙ"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "ПОВЕДЕНИЕ ЗАСТАВКИ"
 
+msgid ""
+"The \"Random Video\" screensaver shows videos from your gamelist.\n"
+"\n"
+"If you do not have videos, or if in several consecutive attempts the games it selects don't have videos it will default to black.\n"
+"\n"
+"More options in the \"UI Settings\" > \"Video Screensaver\" menu."
+msgstr ""
+"Заставка «Случайное видео» показывает видео из вашего списка игр.\n"
+"\n"
+"Если видео нет или если в нескольких попытках подряд у выбранных игр не оказалось видео, будет показан чёрный экран.\n"
+"\n"
+"Дополнительные параметры в меню «Настройки интерфейса» > «Видео заставка»."
+
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "ОТКЛЮЧИТЬ МУЗЫКУ В ЗАСТАВКЕ"
 
@@ -543,6 +663,35 @@ msgstr "НАСТРОЙКИ ВИДЕО ЗАСТАВКИ"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "НАСТРОЙКИ СЛАЙДШОУ ЗАСТАВКИ"
+
+msgid "SYSTEM SLEEP AFTER"
+msgstr "СПЯЩИЙ РЕЖИМ ЧЕРЕЗ"
+
+msgid ""
+"One time note: Enabling the system sleep time will trigger user-defined scripts."
+msgstr ""
+"Разовое уведомление: включение спящего режима системы будет запускать пользовательские скрипты."
+
+msgid ""
+"\n"
+"Please see Retropie/Emulationstation Wiki on events for details."
+msgstr ""
+"\n"
+"Подробности о событиях см. в Wiki Retropie/Emulationstation."
+
+msgid ""
+"The system sleep delay is enabled, but is less than or equal to the screen saver start delay."
+msgstr ""
+"Задержка спящего режима включена, но она меньше или равна задержке запуска заставки."
+
+msgid ""
+"\n"
+"\n"
+"Adjusted system sleep time to {} minutes."
+msgstr ""
+"\n"
+"\n"
+"Время до спящего режима изменено на {} мин."
 
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
@@ -567,6 +716,9 @@ msgstr "НАСТРОЙКИ ИНТЕРФЕЙСА"
 msgid "GAME SETTINGS"
 msgstr "ИГРОВЫЕ НАСТРОЙКИ"
 
+msgid "OTHER SETTINGS"
+msgstr "ДРУГИЕ НАСТРОЙКИ"
+
 msgid "CONFIGURE INPUT"
 msgstr "НАСТРОЙКИ УПРАВЛЕНИЯ"
 
@@ -585,14 +737,46 @@ msgstr "РАЗБЛОКИРОВАТЬ ИНТЕРФЕЙС"
 msgid "SCRAPE FROM"
 msgstr "ЗАГРУЗКА ИЗ"
 
+msgid "SCRAPE RATINGS"
+msgstr "ЗАГРУЖАТЬ РЕЙТИНГИ"
+
 msgid "SCRAPE NOW"
 msgstr "ЗАГРУЗИТЬ ДАННЫЕ"
 
 msgid "SYSTEM VOLUME"
 msgstr "ГРОМКОСТЬ СИСТЕМЫ"
 
+msgid "AUDIO CARD"
+msgstr "ЗВУКОВАЯ КАРТА"
+
+msgid "AUDIO DEVICE"
+msgstr "АУДИО УСТРОЙСТВО"
+
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "ВКЛЮЧИТЬ ЗВУКИ НАВИГАЦИИ"
+
+msgid "ENABLE VIDEO AUDIO"
+msgstr "ВКЛЮЧИТЬ ЗВУК В ВИДЕО"
+
+msgid "OMX PLAYER AUDIO DEVICE"
+msgstr "АУДИО УСТРОЙСТВО OMX ПЛЕЕРА"
+
+msgid "UI MODE"
+msgstr "РЕЖИМ ИНТЕРФЕЙСА"
+
+msgid ""
+"You are changing the UI to a restricted mode:\n"
+"{}\n"
+msgstr ""
+"Вы переключаете интерфейс в ограниченный режим:\n"
+"{}\n"
+
+msgid "This will hide most menu-options to prevent changes to the system.\n"
+msgstr ""
+"Большинство пунктов меню будут скрыты, чтобы предотвратить изменения системы.\n"
+
+msgid "To unlock and return to the full UI, enter this code: \n"
+msgstr "Чтобы разблокировать и вернуть полный интерфейс, введите этот код: \n"
 
 msgid "Do you want to proceed?"
 msgstr "Вы хотите продолжить?"
@@ -606,6 +790,9 @@ msgstr "БЫСТРОЕ ПЕРЕКЛЮЧЕНИЕ СИСТЕМ"
 msgid "CAROUSEL TRANSITIONS"
 msgstr "АНИМАЦИЯ КАРУСЕЛИ"
 
+msgid "TRANSITION STYLE"
+msgstr "СТИЛЬ ПЕРЕХОДОВ"
+
 msgid "THEME SET"
 msgstr "ТЕМА"
 
@@ -615,6 +802,12 @@ msgstr "НАСТРОЙКА ТЕМЫ"
 #. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "ИГНОРИРОВАТЬ АРТИКЛЬ ПРИ СОРТИРОВКЕ"
+
+msgid "Files sorted"
+msgstr "Файлы отсортированы"
+
+msgid "USE FULL SCREEN PAGING FOR LB/RB"
+msgstr "ПРОКРУТКА LB/RB ПО ЦЕЛОМУ ЭКРАНУ"
 
 msgid "START ON SYSTEM"
 msgstr "СИСТЕМА ПО УМОЛЧАНИЮ"
@@ -635,6 +828,9 @@ msgstr "ЭКРАННЫЕ ПОДСКАЗКИ"
 msgid "ENABLE FILTERS"
 msgstr "ВКЛЮЧИТЬ ФИЛЬТРАЦИЮ ИГР"
 
+msgid "DISABLE START MENU IN KID MODE"
+msgstr "ОТКЛЮЧИТЬ МЕНЮ START В ДЕТСКОМ РЕЖИМЕ"
+
 msgid "VRAM LIMIT"
 msgstr "ЛИМИТ VRAM"
 
@@ -642,9 +838,15 @@ msgstr "ЛИМИТ VRAM"
 msgid "POWER SAVER MODES"
 msgstr "РЕЖИМ ЭНЕРГОСБЕРЕЖЕНИЯ"
 
+msgid "SAVE METADATA"
+msgstr "СОХРАНЕНИЕ МЕТАДАННЫХ"
+
 #. Batocera: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
 msgstr "СЧИТЫВАТЬ ТОЛЬКО GAMESLIST.XML (УСК. ЗАГРУЗКУ)"
+
+msgid "ASYNC FILE IO"
+msgstr "АСИНХР. ВВОД-ВЫВОД"
 
 msgid "SEARCH FOR LOCAL ART"
 msgstr "ПОИСК ЛОКАЛЬНЫХ ИЗОБРАЖЕНИЙ"
@@ -656,6 +858,9 @@ msgstr "ПОКАЗАТЬ СКРЫТЫЕ ФАЙЛЫ"
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "ИСП. OMX ПЛЕЕР (АППАРАТНОЕ УСКОРЕНИЕ)"
 
+msgid "INDEX FILES DURING SCREENSAVER"
+msgstr "ИНДЕКСИРОВАТЬ ФАЙЛЫ ВО ВРЕМЯ ЗАСТАВКИ"
+
 msgid "SHOW FRAMERATE"
 msgstr "ПОКАЗАТЬ ЧАСТОТУ КАДРОВ"
 
@@ -665,6 +870,9 @@ msgstr "ВЫ УВЕРЕНЫ, ЧТО ХОТИТЕ НАСТРОИТЬ УПРАВЛ
 
 msgid "REALLY RESTART?"
 msgstr "ПЕРЕЗАГРУЗИТЬ СИСТЕМУ?"
+
+msgid "RESTART EMULATIONSTATION"
+msgstr "ПЕРЕЗАПУСТИТЬ EMULATIONSTATION"
 
 msgid "REALLY QUIT?"
 msgstr "ВЫЙТИ?"
@@ -719,6 +927,9 @@ msgstr "НАСТРОЙКИ ВИДЕО"
 
 msgid "VSYNC"
 msgstr "VSYNC"
+
+msgid "ANTI-ALIASING (MSAA)"
+msgstr "СГЛАЖИВАНИЕ (MSAA)"
 
 msgid "DISABLED"
 msgstr "ОТКЛЮЧЕНО"
@@ -779,6 +990,17 @@ msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr ""
 "Уменьшает лаги во время просмотра списка игр, увеличивает время загрузки"
+
+msgid "DIRECTORY DEPTH TO INDEX"
+msgstr "ГЛУБИНА ИНДЕКСАЦИИ ПАПОК"
+
+msgid "UNLIMITED"
+msgstr "БЕЗ ОГРАНИЧЕНИЙ"
+
+msgid ""
+"Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
+msgstr ""
+"Максимальная глубина сканирования в каждой папке ROM, чтобы пропускать подпапки с большим количеством файлов."
 
 msgid "THREADED LOADING"
 msgstr "МНОГОПОТОЧНАЯ ЗАГРУЗКА"
@@ -844,8 +1066,32 @@ msgstr "СОХРАНИТЬ"
 msgid "DELETE"
 msgstr "УДАЛИТЬ"
 
+msgid "RANDOM COLLECTION"
+msgstr "СЛУЧАЙНАЯ КОЛЛЕКЦИЯ"
+
+msgid "INCLUDE SYSTEMS"
+msgstr "ВКЛЮЧИТЬ СИСТЕМЫ"
+
+msgid "INCLUDE AUTO COLLECTIONS"
+msgstr "ВКЛЮЧИТЬ АВТО-КОЛЛЕКЦИИ"
+
+msgid "INCLUDE CUSTOM COLLECTIONS"
+msgstr "ВКЛЮЧИТЬ СВОИ КОЛЛЕКЦИИ"
+
+msgid "EXCLUDE GAMES FROM"
+msgstr "ИСКЛЮЧИТЬ ИГРЫ ИЗ"
+
+msgid "<NONE>"
+msgstr "<НЕТ>"
+
+msgid "MAX GAMES"
+msgstr "МАКС. ИГР"
+
 msgid "ALL"
 msgstr "ВСЕ"
+
+msgid "INCLUDE GAMES FROM"
+msgstr "ВКЛЮЧИТЬ ИГРЫ ИЗ"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -859,6 +1105,9 @@ msgstr "ИМЯ ПОЛЬЗОВАТЕЛЯ"
 
 msgid "PASSWORD"
 msgstr "ПАРОЛЬ"
+
+msgid "WEB API KEY"
+msgstr "КЛЮЧ WEB API"
 
 msgid "RETROACHIEVEMENTS UNLOCK SOUND"
 msgstr "ЗВУК ПОЛУЧЕНИЯ РЕТРОДОСТИЖЕНИЙ"
@@ -916,8 +1165,32 @@ msgstr "УДАЛИТЬ"
 msgid "copy to free slot"
 msgstr "КОПИРОВАТЬ В СВОБОДНЫЙ СЛОТ"
 
+msgid "GAME {} OF {} - {}"
+msgstr "ИГРА {} ИЗ {} - {}"
+
+msgid "NO GAMES WERE SCRAPED."
+msgstr "НИ ОДНА ИГРА НЕ ОБРАБОТАНА."
+
+msgid "SCRAPING IN PROGRESS"
+msgstr "ИДЁТ ЗАГРУЗКА ДАННЫХ"
+
 msgid "SYSTEM"
 msgstr "СИСТЕМА"
+
+msgid "STOP"
+msgstr "СТОП"
+
+msgid "{} GAME SUCCESSFULLY SCRAPED!"
+msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
+msgstr[0] "{} ИГРА УСПЕШНО ОБРАБОТАНА!"
+msgstr[1] "{} ИГРЫ УСПЕШНО ОБРАБОТАНЫ!"
+msgstr[2] "{} ИГР УСПЕШНО ОБРАБОТАНО!"
+
+msgid "{} GAME SKIPPED."
+msgid_plural "{} GAMES SKIPPED."
+msgstr[0] "{} ИГРА ПРОПУЩЕНА."
+msgstr[1] "{} ИГРЫ ПРОПУЩЕНЫ."
+msgstr[2] "{} ИГР ПРОПУЩЕНО."
 
 msgid "LAST DAY"
 msgstr "ПОСЛЕДНИЙ ДЕНЬ"
@@ -994,6 +1267,18 @@ msgstr "СТИЛЬ ЛОГОТИПА"
 msgid "PREFERED REGION"
 msgstr "ПРЕДПОЧИТАЕМЫЙ РЕГИОН"
 
+msgid "EUROPE"
+msgstr "ЕВРОПА"
+
+msgid "USA"
+msgstr "США"
+
+msgid "JAPAN"
+msgstr "ЯПОНИЯ"
+
+msgid "WORLD"
+msgstr "МИР"
+
 msgid "OVERWRITE NAMES"
 msgstr "ПЕРЕЗАПИСЫВАТЬ НАЗВАНИЯ"
 
@@ -1042,6 +1327,9 @@ msgstr "CLIENT ID"
 msgid "CLIENT SECRET"
 msgstr "CLIENT SECRET"
 
+msgid "HFSDB"
+msgstr "HFSDB"
+
 msgid "SHOW DATE TIME"
 msgstr "ПОКАЗАТЬ ДАТУ И ВРЕМЯ"
 
@@ -1057,6 +1345,15 @@ msgstr "ИСПОЛЬЗОВАТЬ БАНЕР КАК ИНФОРМАЦИЮ О ИГ�
 msgid "DECORATION SET USED"
 msgstr "ИСПОЛЬЗУЕТСЯ НАБОР РАМОК (ОВЕРЛЕЕВ)"
 
+msgid "SWAP MEDIA AFTER (SECS)"
+msgstr "СМЕНА МЕДИА ЧЕРЕЗ (СЕК)"
+
+msgid "STRETCH MEDIA"
+msgstr "РАСТЯГИВАТЬ МЕДИА"
+
+msgid "BACKGROUND AUDIO"
+msgstr "ФОНОВЫЙ ЗВУК"
+
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "ПОЛЬЗОВАТЕЛЬСКИЕ ИЗОБРАЖЕНИЯ"
@@ -1064,6 +1361,9 @@ msgstr "ПОЛЬЗОВАТЕЛЬСКИЕ ИЗОБРАЖЕНИЯ"
 #. Batocera: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "КАТАЛОГ ПОЛЬЗ. ИЗОБРАЖЕНИЙ"
+
+msgid "CUSTOM MEDIA DIR RECURSIVE"
+msgstr "СВОЯ ПАПКА МЕДИА РЕКУРСИВНО"
 
 #. Batocera: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
@@ -1219,6 +1519,27 @@ msgstr "ПОКАЗАТЬ ИНФОРМАЦИЮ ОБ ИГРЕ"
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "ОТКЛЮЧИТЬ ЗВУК В ВИДЕО"
 
+msgid "VIDEO RESOLUTION"
+msgstr "РАЗРЕШЕНИЕ ВИДЕО"
+
+msgid "VLC: SCREENSAVER VIDEO RESOLUTION"
+msgstr "VLC: РАЗРЕШЕНИЕ ВИДЕО ЗАСТАВКИ"
+
+msgid "GAME INFO ALIGNMENT"
+msgstr "ВЫРАВНИВАНИЕ ИНФО ОБ ИГРЕ"
+
+msgid "OMX: GAME INFO ALIGNMENT"
+msgstr "OMX: ВЫРАВНИВАНИЕ ИНФО ОБ ИГРЕ"
+
+msgid "OMX: GAME INFO FONT SIZE"
+msgstr "OMX: РАЗМЕР ШРИФТА ИНФО ОБ ИГРЕ"
+
+msgid "OMX: PATH TO FONT FILE"
+msgstr "OMX: ПУТЬ К ФАЙЛУ ШРИФТА"
+
+msgid "OMX: PATH TO ITALIC FONT FILE"
+msgstr "OMX: ПУТЬ К ФАЙЛУ КУРСИВА"
+
 msgid "USE CUSTOM VIDEOS"
 msgstr "ИСПОЛЬЗОВАТЬ ПОЛЬЗ. ВИДЕО"
 
@@ -1230,6 +1551,9 @@ msgstr "ИСПОЛЬЗОВАТЬ ВИДЕО ИЗ ПОДПАПКИ ПОЛЬЗ. К
 
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "РАСШИРЕНИЕ ПОЛЬЗ. ВИДЕО"
+
+msgid "GOT IT!"
+msgstr "ПОНЯТНО!"
 
 msgid "ACCOUNTS"
 msgstr "АККАУНТЫ"
@@ -1264,6 +1588,9 @@ msgstr "ЭКРАННЫЙ ДИКТОР (ТЕКСТ В РЕЧЬ)"
 msgid "NETWORK SETTINGS"
 msgstr "НАСТРОЙКИ СЕТИ"
 
+msgid "CONTROLLERS"
+msgstr "КОНТРОЛЛЕРЫ"
+
 msgid "SERVICES"
 msgstr "СЕРВИСЫ"
 
@@ -1273,9 +1600,39 @@ msgstr "БЕЗОПАСНОСТЬ"
 msgid "STORAGE"
 msgstr "МЕСТО ХРАНЕНИЯ"
 
+msgid "VIDEO & AUDIO"
+msgstr "ВИДЕО И ЗВУК"
+
+msgid "DATE & TIME"
+msgstr "ДАТА И ВРЕМЯ"
+
+msgid "UPDATES"
+msgstr "ОБНОВЛЕНИЯ"
+
+msgid "INVALID PIN CODE: 1 TO 16 CHARACTERS"
+msgstr "НЕВЕРНЫЙ PIN-КОД: ОТ 1 ДО 16 СИМВОЛОВ"
+
+msgid "INVALID PASSKEY: 6 DIGITS"
+msgstr "НЕВЕРНЫЙ КЛЮЧ ДОСТУПА: 6 ЦИФР"
+
+msgid "STATUS"
+msgstr "СОСТОЯНИЕ"
+
+msgid "UNAVAILABLE"
+msgstr "НЕДОСТУПНО"
+
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ПОДОЖДИТЕ..."
+
+msgid "SERVICE NOT RUNNING"
+msgstr "СЛУЖБА НЕ ЗАПУЩЕНА"
+
+msgid "BLUETOOTH ADAPTER"
+msgstr "АДАПТЕР BLUETOOTH"
+
+msgid "RESET THE USB BLUETOOTH ADAPTER"
+msgstr "СБРОСИТЬ USB-АДАПТЕР BLUETOOTH"
 
 msgid "ENABLE BLUETOOTH"
 msgstr "ВКЛЮЧИТЬ BLUETOOTH"
@@ -1283,16 +1640,52 @@ msgstr "ВКЛЮЧИТЬ BLUETOOTH"
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "АВТОМАТИЧЕСКОЕ СОПРЯЖЕНИЕ BLUETOOTH УСТРОЙСТВ"
 
+msgid "PUT YOUR PAD IN PAIRING MODE"
+msgstr "ПЕРЕВЕДИТЕ ГЕЙМПАД В РЕЖИМ СОПРЯЖЕНИЯ"
+
+msgid "SEARCH FOR DEVICES"
+msgstr "ПОИСК УСТРОЙСТВ"
+
+msgid "PAIRED DEVICES"
+msgstr "СОПРЯЖЁННЫЕ УСТРОЙСТВА"
+
+msgid "NO PAIRED DEVICES"
+msgstr "НЕТ СОПРЯЖЁННЫХ УСТРОЙСТВ"
+
+msgid "DEVICES IN RANGE"
+msgstr "УСТРОЙСТВА ПОБЛИЗОСТИ"
+
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Поиск..."
 
+msgid "FORGET ALL DEVICES"
+msgstr "ЗАБЫТЬ ВСЕ УСТРОЙСТВА"
+
+msgid "FORGET EVERY PAIRED BLUETOOTH DEVICE?"
+msgstr "ЗАБЫТЬ ВСЕ СОПРЯЖЁННЫЕ УСТРОЙСТВА BLUETOOTH?"
+
+msgid "RESET THE BLUETOOTH ADAPTER"
+msgstr "СБРОСИТЬ АДАПТЕР BLUETOOTH"
+
+msgid "NO USB BLUETOOTH ADAPTER FOUND"
+msgstr "USB-АДАПТЕР BLUETOOTH НЕ НАЙДЕН"
+
+msgid "USB BLUETOOTH ADAPTER RESET"
+msgstr "USB-АДАПТЕР BLUETOOTH СБРОШЕН"
+
 msgid "DEVICE OPTIONS"
 msgstr "ОПЦИИ УСТРОЙСТВА"
+
+msgid "ADDRESS"
+msgstr "АДРЕС"
 
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Батарея"
+
+msgid "TRUSTED"
+msgstr "ДОВЕРЕННОЕ"
 
 msgid "DISCONNECT"
 msgstr "ОТКЛЮЧИТЬ"
@@ -1300,20 +1693,933 @@ msgstr "ОТКЛЮЧИТЬ"
 msgid "CONNECT"
 msgstr "ПОДКЛЮЧИТЬ"
 
+msgid "FORGET THIS DEVICE"
+msgstr "ЗАБЫТЬ ЭТО УСТРОЙСТВО"
+
+msgid "NO CONTROLLERS DETECTED"
+msgstr "КОНТРОЛЛЕРЫ НЕ ОБНАРУЖЕНЫ"
+
+msgid "BLUETOOTH SETTINGS"
+msgstr "НАСТРОЙКИ BLUETOOTH"
+
+msgid "ES CONFIGURATION"
+msgstr "НАСТРОЙКА ES"
+
+msgid "MISTER MAPPING"
+msgstr "СОПОСТАВЛЕНИЕ MISTER"
+
+msgid "PER-CORE MAPPINGS"
+msgstr "СОПОСТАВЛЕНИЯ ЯДЕР"
+
+msgid "DEFINE BUTTONS"
+msgstr "НАЗНАЧИТЬ КНОПКИ"
+
+msgid "RESET MISTER MAPPINGS"
+msgstr "СБРОСИТЬ СОПОСТАВЛЕНИЯ MISTER"
+
+msgid "MISTER MAPPINGS RESET"
+msgstr "СОПОСТАВЛЕНИЯ MISTER СБРОШЕНЫ"
+
+msgid "Afghanistan"
+msgstr "Афганистан"
+
+msgid "Albania"
+msgstr "Албания"
+
+msgid "Algeria"
+msgstr "Алжир"
+
+msgid "Andorra"
+msgstr "Андорра"
+
+msgid "Angola"
+msgstr "Ангола"
+
+msgid "Anguilla"
+msgstr "Ангилья"
+
+msgid "Antarctica"
+msgstr "Антарктида"
+
+msgid "Antigua & Barbuda"
+msgstr "Антигуа и Барбуда"
+
+msgid "Argentina"
+msgstr "Аргентина"
+
+msgid "Armenia"
+msgstr "Армения"
+
+msgid "Aruba"
+msgstr "Аруба"
+
+msgid "Australia"
+msgstr "Австралия"
+
+msgid "Austria"
+msgstr "Австрия"
+
+msgid "Azerbaijan"
+msgstr "Азербайджан"
+
+msgid "Bahamas"
+msgstr "Багамы"
+
+msgid "Bahrain"
+msgstr "Бахрейн"
+
+msgid "Bangladesh"
+msgstr "Бангладеш"
+
+msgid "Barbados"
+msgstr "Барбадос"
+
+msgid "Belarus"
+msgstr "Беларусь"
+
+msgid "Belgium"
+msgstr "Бельгия"
+
+msgid "Belize"
+msgstr "Белиз"
+
+msgid "Benin"
+msgstr "Бенин"
+
+msgid "Bermuda"
+msgstr "Бермуды"
+
+msgid "Bhutan"
+msgstr "Бутан"
+
+msgid "Bolivia"
+msgstr "Боливия"
+
+msgid "Bosnia & Herzegovina"
+msgstr "Босния и Герцеговина"
+
+msgid "Botswana"
+msgstr "Ботсвана"
+
+msgid "Bouvet Island"
+msgstr "Остров Буве"
+
+msgid "Brazil"
+msgstr "Бразилия"
+
+msgid "Britain (UK)"
+msgstr "Великобритания"
+
+msgid "British Indian Ocean Territory"
+msgstr "Британская территория в Индийском океане"
+
+msgid "Brunei"
+msgstr "Бруней"
+
+msgid "Bulgaria"
+msgstr "Болгария"
+
+msgid "Burkina Faso"
+msgstr "Буркина-Фасо"
+
+msgid "Burundi"
+msgstr "Бурунди"
+
+msgid "Cambodia"
+msgstr "Камбоджа"
+
+msgid "Cameroon"
+msgstr "Камерун"
+
+msgid "Canada"
+msgstr "Канада"
+
+msgid "Cape Verde"
+msgstr "Кабо-Верде"
+
+msgid "Caribbean NL"
+msgstr "Карибские Нидерланды"
+
+msgid "Cayman Islands"
+msgstr "Каймановы острова"
+
+msgid "Central African Rep."
+msgstr "Центральноафриканская Респ."
+
+msgid "Chad"
+msgstr "Чад"
+
+msgid "Chile"
+msgstr "Чили"
+
+msgid "China"
+msgstr "Китай"
+
+msgid "Christmas Island"
+msgstr "Остров Рождества"
+
+msgid "Cocos (Keeling) Islands"
+msgstr "Кокосовые (Килинг) острова"
+
+msgid "Colombia"
+msgstr "Колумбия"
+
+msgid "Comoros"
+msgstr "Коморы"
+
+msgid "Congo (Dem. Rep.)"
+msgstr "Конго (Дем. Респ.)"
+
+msgid "Congo (Rep.)"
+msgstr "Конго (Респ.)"
+
+msgid "Cook Islands"
+msgstr "Острова Кука"
+
+msgid "Costa Rica"
+msgstr "Коста-Рика"
+
+msgid "Croatia"
+msgstr "Хорватия"
+
+msgid "Cuba"
+msgstr "Куба"
+
+msgid "Curaçao"
+msgstr "Кюрасао"
+
+msgid "Cyprus"
+msgstr "Кипр"
+
+msgid "Czech Republic"
+msgstr "Чехия"
+
+msgid "Côte d’Ivoire"
+msgstr "Кот-д’Ивуар"
+
+msgid "Denmark"
+msgstr "Дания"
+
+msgid "Djibouti"
+msgstr "Джибути"
+
+msgid "Dominica"
+msgstr "Доминика"
+
+msgid "Dominican Republic"
+msgstr "Доминиканская Республика"
+
+msgid "East Timor"
+msgstr "Восточный Тимор"
+
+msgid "Ecuador"
+msgstr "Эквадор"
+
+msgid "Egypt"
+msgstr "Египет"
+
+msgid "El Salvador"
+msgstr "Сальвадор"
+
+msgid "Equatorial Guinea"
+msgstr "Экваториальная Гвинея"
+
+msgid "Eritrea"
+msgstr "Эритрея"
+
+msgid "Estonia"
+msgstr "Эстония"
+
+msgid "Eswatini (Swaziland)"
+msgstr "Эсватини (Свазиленд)"
+
+msgid "Ethiopia"
+msgstr "Эфиопия"
+
+msgid "Falkland Islands"
+msgstr "Фолклендские острова"
+
+msgid "Faroe Islands"
+msgstr "Фарерские острова"
+
+msgid "Fiji"
+msgstr "Фиджи"
+
+msgid "Finland"
+msgstr "Финляндия"
+
+msgid "France"
+msgstr "Франция"
+
+msgid "French Guiana"
+msgstr "Французская Гвиана"
+
+msgid "French Polynesia"
+msgstr "Французская Полинезия"
+
+msgid "French S. Terr."
+msgstr "Французские Южные терр."
+
+msgid "Gabon"
+msgstr "Габон"
+
+msgid "Gambia"
+msgstr "Гамбия"
+
+msgid "Georgia"
+msgstr "Грузия"
+
+msgid "Germany"
+msgstr "Германия"
+
+msgid "Ghana"
+msgstr "Гана"
+
+msgid "Gibraltar"
+msgstr "Гибралтар"
+
+msgid "Greece"
+msgstr "Греция"
+
+msgid "Greenland"
+msgstr "Гренландия"
+
+msgid "Grenada"
+msgstr "Гренада"
+
+msgid "Guadeloupe"
+msgstr "Гваделупа"
+
+msgid "Guam"
+msgstr "Гуам"
+
+msgid "Guatemala"
+msgstr "Гватемала"
+
+msgid "Guernsey"
+msgstr "Гернси"
+
+msgid "Guinea"
+msgstr "Гвинея"
+
+msgid "Guinea-Bissau"
+msgstr "Гвинея-Бисау"
+
+msgid "Guyana"
+msgstr "Гайана"
+
+msgid "Haiti"
+msgstr "Гаити"
+
+msgid "Heard Island & McDonald Islands"
+msgstr "Остров Херд и острова Макдональд"
+
+msgid "Honduras"
+msgstr "Гондурас"
+
+msgid "Hong Kong"
+msgstr "Гонконг"
+
+msgid "Hungary"
+msgstr "Венгрия"
+
+msgid "Iceland"
+msgstr "Исландия"
+
+msgid "India"
+msgstr "Индия"
+
+msgid "Indonesia"
+msgstr "Индонезия"
+
+msgid "Iran"
+msgstr "Иран"
+
+msgid "Iraq"
+msgstr "Ирак"
+
+msgid "Ireland"
+msgstr "Ирландия"
+
+msgid "Isle of Man"
+msgstr "Остров Мэн"
+
+msgid "Israel"
+msgstr "Израиль"
+
+msgid "Italy"
+msgstr "Италия"
+
+msgid "Jamaica"
+msgstr "Ямайка"
+
+msgid "Japan"
+msgstr "Япония"
+
+msgid "Jersey"
+msgstr "Джерси"
+
+msgid "Jordan"
+msgstr "Иордания"
+
+msgid "Kazakhstan"
+msgstr "Казахстан"
+
+msgid "Kenya"
+msgstr "Кения"
+
+msgid "Kiribati"
+msgstr "Кирибати"
+
+msgid "Korea (North)"
+msgstr "Корея (Северная)"
+
+msgid "Korea (South)"
+msgstr "Корея (Южная)"
+
+msgid "Kuwait"
+msgstr "Кувейт"
+
+msgid "Kyrgyzstan"
+msgstr "Киргизия"
+
+msgid "Laos"
+msgstr "Лаос"
+
+msgid "Latvia"
+msgstr "Латвия"
+
+msgid "Lebanon"
+msgstr "Ливан"
+
+msgid "Lesotho"
+msgstr "Лесото"
+
+msgid "Liberia"
+msgstr "Либерия"
+
+msgid "Libya"
+msgstr "Ливия"
+
+msgid "Liechtenstein"
+msgstr "Лихтенштейн"
+
+msgid "Lithuania"
+msgstr "Литва"
+
+msgid "Luxembourg"
+msgstr "Люксембург"
+
+msgid "Macau"
+msgstr "Макао"
+
+msgid "Madagascar"
+msgstr "Мадагаскар"
+
+msgid "Malawi"
+msgstr "Малави"
+
+msgid "Malaysia"
+msgstr "Малайзия"
+
+msgid "Maldives"
+msgstr "Мальдивы"
+
+msgid "Mali"
+msgstr "Мали"
+
+msgid "Malta"
+msgstr "Мальта"
+
+msgid "Marshall Islands"
+msgstr "Маршалловы Острова"
+
+msgid "Martinique"
+msgstr "Мартиника"
+
+msgid "Mauritania"
+msgstr "Мавритания"
+
+msgid "Mauritius"
+msgstr "Маврикий"
+
+msgid "Mayotte"
+msgstr "Майотта"
+
+msgid "Mexico"
+msgstr "Мексика"
+
+msgid "Micronesia"
+msgstr "Микронезия"
+
+msgid "Moldova"
+msgstr "Молдова"
+
+msgid "Monaco"
+msgstr "Монако"
+
+msgid "Mongolia"
+msgstr "Монголия"
+
+msgid "Montenegro"
+msgstr "Черногория"
+
+msgid "Montserrat"
+msgstr "Монтсеррат"
+
+msgid "Morocco"
+msgstr "Марокко"
+
+msgid "Mozambique"
+msgstr "Мозамбик"
+
+msgid "Myanmar (Burma)"
+msgstr "Мьянма (Бирма)"
+
+msgid "Namibia"
+msgstr "Намибия"
+
+msgid "Nauru"
+msgstr "Науру"
+
+msgid "Nepal"
+msgstr "Непал"
+
+msgid "Netherlands"
+msgstr "Нидерланды"
+
+msgid "New Caledonia"
+msgstr "Новая Каледония"
+
+msgid "New Zealand"
+msgstr "Новая Зеландия"
+
+msgid "Nicaragua"
+msgstr "Никарагуа"
+
+msgid "Niger"
+msgstr "Нигер"
+
+msgid "Nigeria"
+msgstr "Нигерия"
+
+msgid "Niue"
+msgstr "Ниуэ"
+
+msgid "Norfolk Island"
+msgstr "Остров Норфолк"
+
+msgid "North Macedonia"
+msgstr "Северная Македония"
+
+msgid "Northern Mariana Islands"
+msgstr "Северные Марианские острова"
+
+msgid "Norway"
+msgstr "Норвегия"
+
+msgid "Oman"
+msgstr "Оман"
+
+msgid "Pakistan"
+msgstr "Пакистан"
+
+msgid "Palau"
+msgstr "Палау"
+
+msgid "Palestine"
+msgstr "Палестина"
+
+msgid "Panama"
+msgstr "Панама"
+
+msgid "Papua New Guinea"
+msgstr "Папуа — Новая Гвинея"
+
+msgid "Paraguay"
+msgstr "Парагвай"
+
+msgid "Peru"
+msgstr "Перу"
+
+msgid "Philippines"
+msgstr "Филиппины"
+
+msgid "Pitcairn"
+msgstr "Питкэрн"
+
+msgid "Poland"
+msgstr "Польша"
+
+msgid "Portugal"
+msgstr "Португалия"
+
+msgid "Puerto Rico"
+msgstr "Пуэрто-Рико"
+
+msgid "Qatar"
+msgstr "Катар"
+
+msgid "Romania"
+msgstr "Румыния"
+
+msgid "Russia"
+msgstr "Россия"
+
+msgid "Rwanda"
+msgstr "Руанда"
+
+msgid "Réunion"
+msgstr "Реюньон"
+
+msgid "Samoa (American)"
+msgstr "Самоа (Американское)"
+
+msgid "Samoa (western)"
+msgstr "Самоа (Западное)"
+
+msgid "San Marino"
+msgstr "Сан-Марино"
+
+msgid "Sao Tome & Principe"
+msgstr "Сан-Томе и Принсипи"
+
+msgid "Saudi Arabia"
+msgstr "Саудовская Аравия"
+
+msgid "Senegal"
+msgstr "Сенегал"
+
+msgid "Serbia"
+msgstr "Сербия"
+
+msgid "Seychelles"
+msgstr "Сейшелы"
+
+msgid "Sierra Leone"
+msgstr "Сьерра-Леоне"
+
+msgid "Singapore"
+msgstr "Сингапур"
+
+msgid "Slovakia"
+msgstr "Словакия"
+
+msgid "Slovenia"
+msgstr "Словения"
+
+msgid "Solomon Islands"
+msgstr "Соломоновы Острова"
+
+msgid "Somalia"
+msgstr "Сомали"
+
+msgid "South Africa"
+msgstr "ЮАР"
+
+msgid "South Georgia & the South Sandwich Islands"
+msgstr "Южная Георгия и Южные Сандвичевы острова"
+
+msgid "South Sudan"
+msgstr "Южный Судан"
+
+msgid "Spain"
+msgstr "Испания"
+
+msgid "Sri Lanka"
+msgstr "Шри-Ланка"
+
+msgid "St Barthelemy"
+msgstr "Сен-Бартелеми"
+
+msgid "St Helena"
+msgstr "Остров Святой Елены"
+
+msgid "St Kitts & Nevis"
+msgstr "Сент-Китс и Невис"
+
+msgid "St Lucia"
+msgstr "Сент-Люсия"
+
+msgid "St Maarten (Dutch)"
+msgstr "Синт-Мартен (Нидерланды)"
+
+msgid "St Martin (French)"
+msgstr "Сен-Мартен (Франция)"
+
+msgid "St Pierre & Miquelon"
+msgstr "Сен-Пьер и Микелон"
+
+msgid "St Vincent"
+msgstr "Сент-Винсент"
+
+msgid "Sudan"
+msgstr "Судан"
+
+msgid "Suriname"
+msgstr "Суринам"
+
+msgid "Svalbard & Jan Mayen"
+msgstr "Шпицберген и Ян-Майен"
+
+msgid "Sweden"
+msgstr "Швеция"
+
+msgid "Switzerland"
+msgstr "Швейцария"
+
+msgid "Syria"
+msgstr "Сирия"
+
+msgid "Taiwan"
+msgstr "Тайвань"
+
+msgid "Tajikistan"
+msgstr "Таджикистан"
+
+msgid "Tanzania"
+msgstr "Танзания"
+
+msgid "Thailand"
+msgstr "Таиланд"
+
+msgid "Togo"
+msgstr "Того"
+
+msgid "Tokelau"
+msgstr "Токелау"
+
+msgid "Tonga"
+msgstr "Тонга"
+
+msgid "Trinidad & Tobago"
+msgstr "Тринидад и Тобаго"
+
+msgid "Tunisia"
+msgstr "Тунис"
+
+msgid "Turkey"
+msgstr "Турция"
+
+msgid "Turkmenistan"
+msgstr "Туркмения"
+
+msgid "Turks & Caicos Is"
+msgstr "Теркс и Кайкос"
+
+msgid "Tuvalu"
+msgstr "Тувалу"
+
+msgid "Uganda"
+msgstr "Уганда"
+
+msgid "Ukraine"
+msgstr "Украина"
+
+msgid "United Arab Emirates"
+msgstr "ОАЭ"
+
+msgid "United States"
+msgstr "США"
+
+msgid "Uruguay"
+msgstr "Уругвай"
+
+msgid "US minor outlying islands"
+msgstr "Внешние малые острова США"
+
+msgid "Uzbekistan"
+msgstr "Узбекистан"
+
+msgid "Vanuatu"
+msgstr "Вануату"
+
+msgid "Vatican City"
+msgstr "Ватикан"
+
+msgid "Venezuela"
+msgstr "Венесуэла"
+
+msgid "Vietnam"
+msgstr "Вьетнам"
+
+msgid "Virgin Islands (UK)"
+msgstr "Виргинские острова (Брит.)"
+
+msgid "Virgin Islands (US)"
+msgstr "Виргинские острова (США)"
+
+msgid "Wallis & Futuna"
+msgstr "Уоллис и Футуна"
+
+msgid "Western Sahara"
+msgstr "Западная Сахара"
+
+msgid "Yemen"
+msgstr "Йемен"
+
+msgid "Zambia"
+msgstr "Замбия"
+
+msgid "Zimbabwe"
+msgstr "Зимбабве"
+
+msgid "Åland Islands"
+msgstr "Аландские острова"
+
 msgid "TIME ZONE"
 msgstr "ЧАСОВОЙ ПОЯС"
+
+msgid "CLOCK"
+msgstr "ЧАСЫ"
+
+msgid "DATE AND TIME"
+msgstr "ДАТА И ВРЕМЯ"
+
+msgid "SYNC CLOCK NOW"
+msgstr "СИНХРОНИЗИРОВАТЬ ЧАСЫ"
+
+msgid "SYNCHRONIZING THE CLOCK..."
+msgstr "СИНХРОНИЗАЦИЯ ЧАСОВ..."
+
+msgid "REAL-TIME CLOCK"
+msgstr "ЧАСЫ РЕАЛЬНОГО ВРЕМЕНИ"
+
+msgid "SAVE TIME TO THE RTC"
+msgstr "СОХРАНИТЬ ВРЕМЯ В RTC"
+
+msgid "SAVING THE TIME..."
+msgstr "СОХРАНЕНИЕ ВРЕМЕНИ..."
+
+msgid "TIME SAVED TO THE RTC"
+msgstr "ВРЕМЯ СОХРАНЕНО В RTC"
+
+msgid "THE CLOCK MUST BE SYNCHRONIZED FIRST"
+msgstr "СНАЧАЛА НУЖНО СИНХРОНИЗИРОВАТЬ ЧАСЫ"
+
+msgid "ETHERNET"
+msgstr "ETHERNET"
+
+msgid "MAC ADDRESS"
+msgstr "MAC-АДРЕС"
+
+msgid "SETTING THE TIME ZONE..."
+msgstr "УСТАНОВКА ЧАСОВОГО ПОЯСА..."
+
+msgid "CURRENT ADDRESS"
+msgstr "ТЕКУЩИЙ АДРЕС"
+
+msgid "NO ETHERNET"
+msgstr "НЕТ ETHERNET"
+
+msgid "AT THE NEXT RESTART"
+msgstr "ПОСЛЕ ПЕРЕЗАГРУЗКИ"
+
+msgid "INVALID IN U-BOOT.TXT"
+msgstr "НЕВЕРНЫЙ В U-BOOT.TXT"
+
+msgid "USE A RANDOM ADDRESS"
+msgstr "ИСПОЛЬЗОВАТЬ СЛУЧАЙНЫЙ АДРЕС"
+
+msgid "LOCALLY ADMINISTERED, UNIQUE TO THIS MISTER"
+msgstr "ЛОКАЛЬНО АДМИНИСТРИРУЕМЫЙ, УНИКАЛЬНЫЙ ДЛЯ ЭТОГО MISTER"
+
+msgid "ENTER AN ADDRESS"
+msgstr "ВВЕСТИ АДРЕС"
+
+msgid "SAVING THE MAC ADDRESS..."
+msgstr "СОХРАНЕНИЕ MAC-АДРЕСА..."
+
+msgid "VERSIONS"
+msgstr "ВЕРСИИ"
+
+msgid "NETWORK"
+msgstr "СЕТЬ"
+
+msgid "MISTER.INI"
+msgstr "MISTER.INI"
+
+msgid "INI FILE"
+msgstr "INI-ФАЙЛ"
+
+msgid "SETTINGS FOR"
+msgstr "НАСТРОЙКИ ДЛЯ"
+
+msgid "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"
+msgstr "НАСТРОЙКИ ЯДРА ЗАМЕНЯЮТ ОБЩИЕ ДЛЯ ВСЕХ ЯДЕР"
+
+msgid "ERRORS IN THE FILE"
+msgstr "ОШИБКИ В ФАЙЛЕ"
+
+msgid "MORE OPTIONS"
+msgstr "ДОПОЛНИТЕЛЬНО"
+
+msgid "CHANGES"
+msgstr "ИЗМЕНЕНИЯ"
+
+msgid "SAVED WHEN LEAVING THIS MENU, USED WHEN THE NEXT CORE STARTS"
+msgstr ""
+"СОХРАНЯЮТСЯ ПРИ ВЫХОДЕ ИЗ МЕНЮ, ПРИМЕНЯЮТСЯ ПРИ ЗАПУСКЕ СЛЕДУЮЩЕГО ЯДРА"
+
+msgid "CORE NAME"
+msgstr "ИМЯ ЯДРА"
+
+msgid "SAVING MISTER.INI..."
+msgstr "СОХРАНЕНИЕ MISTER.INI..."
+
+msgid "MISTER.INI SAVED: USED WHEN THE NEXT CORE STARTS"
+msgstr "MISTER.INI СОХРАНЁН: ПРИМЕНИТСЯ ПРИ ЗАПУСКЕ СЛЕДУЮЩЕГО ЯДРА"
+
+msgid "APPLY"
+msgstr "ПРИМЕНИТЬ"
+
+msgid "DISCARD"
+msgstr "ОТБРОСИТЬ"
 
 msgid "IP ADDRESS"
 msgstr "IP АДРЕС"
 
+msgid "NETWORK STATUS"
+msgstr "СОСТОЯНИЕ СЕТИ"
+
+msgid "WI-FI"
+msgstr "WI-FI"
+
 msgid "HOSTNAME"
 msgstr "ИМЯ ХОСТА"
+
+msgid "ETHERNET SETTINGS"
+msgstr "НАСТРОЙКИ ETHERNET"
+
+msgid "WI-FI ADAPTER"
+msgstr "АДАПТЕР WI-FI"
 
 msgid "ENABLE WI-FI"
 msgstr "ВКЛЮЧИТЬ WI-FI"
 
+msgid "WI-FI NETWORKS"
+msgstr "СЕТИ WI-FI"
+
+msgid "N/A"
+msgstr "N/A"
+
 msgid "WI-FI COUNTRY"
 msgstr "СТРАНА WI-FI"
+
+msgid "WI-FI IP SETTINGS"
+msgstr "НАСТРОЙКИ IP WI-FI"
+
+msgid "CONNECTION"
+msgstr "ПОДКЛЮЧЕНИЕ"
+
+msgid "SIGNAL"
+msgstr "СИГНАЛ"
+
+msgid "SAVED NETWORKS"
+msgstr "СОХРАНЁННЫЕ СЕТИ"
+
+msgid "AVAILABLE NETWORKS"
+msgstr "ДОСТУПНЫЕ СЕТИ"
 
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
@@ -1322,11 +2628,180 @@ msgstr "ПОИСК WI-FI СЕТИ..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "СЕТЬ WI-FI НЕ НАЙДЕНА"
 
+msgid "ADD A HIDDEN NETWORK"
+msgstr "ДОБАВИТЬ СКРЫТУЮ СЕТЬ"
+
+msgid "FORGET THIS NETWORK"
+msgstr "ЗАБЫТЬ ЭТУ СЕТЬ"
+
+msgid "NETWORK NAME (SSID)"
+msgstr "ИМЯ СЕТИ (SSID)"
+
+msgid "INVALID NETWORK NAME: 1 TO 32 CHARACTERS"
+msgstr "НЕВЕРНОЕ ИМЯ СЕТИ: ОТ 1 ДО 32 СИМВОЛОВ"
+
+msgid "WI-FI KEY (EMPTY FOR AN OPEN NETWORK)"
+msgstr "ПАРОЛЬ WI-FI (ПУСТО ДЛЯ ОТКРЫТОЙ СЕТИ)"
+
+msgid "IP CONFIGURATION"
+msgstr "НАСТРОЙКА IP"
+
+msgid "GATEWAY"
+msgstr "ШЛЮЗ"
+
+msgid "DNS SERVERS"
+msgstr "DNS-СЕРВЕРЫ"
+
+msgid "NETWORK SETTINGS UNCHANGED"
+msgstr "НАСТРОЙКИ СЕТИ НЕ ИЗМЕНЕНЫ"
+
+msgid "KEEP"
+msgstr "ОСТАВИТЬ"
+
+msgid "REVERT"
+msgstr "ВЕРНУТЬ"
+
+msgid "PREVIOUS NETWORK SETTINGS RESTORED"
+msgstr "ПРЕДЫДУЩИЕ НАСТРОЙКИ СЕТИ ВОССТАНОВЛЕНЫ"
+
+msgid "PASSWORDS"
+msgstr "ПАРОЛИ"
+
 msgid "ROOT PASSWORD"
 msgstr "ПАРОЛЬ АДМИНИСТРАТОРА"
 
+msgid "SAMBA PASSWORD"
+msgstr "ПАРОЛЬ SAMBA"
+
+msgid "SSH"
+msgstr "SSH"
+
+msgid "SSH HOST KEYS"
+msgstr "КЛЮЧИ ХОСТА SSH"
+
+msgid "GENERATE NEW HOST KEYS"
+msgstr "СОЗДАТЬ НОВЫЕ КЛЮЧИ ХОСТА"
+
+msgid "SSH CLIENTS THAT CONNECTED BEFORE WILL REPORT A CHANGED HOST KEY"
+msgstr "SSH-КЛИЕНТЫ, ПОДКЛЮЧАВШИЕСЯ РАНЕЕ, СООБЩАТ ОБ ИЗМЕНЕНИИ КЛЮЧА ХОСТА"
+
+msgid "GENERATING SSH HOST KEYS..."
+msgstr "СОЗДАНИЕ КЛЮЧЕЙ ХОСТА SSH..."
+
+msgid "NEW SSH HOST KEYS GENERATED"
+msgstr "НОВЫЕ КЛЮЧИ ХОСТА SSH СОЗДАНЫ"
+
+msgid "GENERATE THE HOST KEYS"
+msgstr "СОЗДАТЬ КЛЮЧИ ХОСТА"
+
+msgid "FTP"
+msgstr "FTP"
+
+msgid "ANONYMOUS FTP"
+msgstr "АНОНИМНЫЙ FTP"
+
+msgid "DENY ANONYMOUS UPLOADS"
+msgstr "ЗАПРЕТИТЬ АНОНИМНУЮ ЗАГРУЗКУ"
+
+msgid "NOT KEPT AFTER LINUX UPDATES"
+msgstr "СБРАСЫВАЕТСЯ ПРИ ОБНОВЛЕНИИ LINUX"
+
+msgid "UPDATING THE FTP SETTINGS..."
+msgstr "ОБНОВЛЕНИЕ НАСТРОЕК FTP..."
+
+msgid "ANONYMOUS UPLOADS DENIED"
+msgstr "АНОНИМНАЯ ЗАГРУЗКА ЗАПРЕЩЕНА"
+
+msgid "CHANGE THE FTP SETTINGS"
+msgstr "ИЗМЕНИТЬ НАСТРОЙКИ FTP"
+
+msgid "MANAGE SERVICES"
+msgstr "УПРАВЛЕНИЕ СЕРВИСАМИ"
+
+msgid "NETWORK SERVICES"
+msgstr "СЕТЕВЫЕ СЕРВИСЫ"
+
+msgid "MISTER STORAGE"
+msgstr "МЕСТО ХРАНЕНИЯ MISTER"
+
+msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
+msgstr "ГДЕ MISTER ХРАНИТ ЯДРА, НАСТРОЙКИ И СОХРАНЕНИЯ"
+
+msgid "MISTER RESTARTS TO USE IT"
+msgstr "MISTER ПЕРЕЗАГРУЗИТСЯ ДЛЯ ПРИМЕНЕНИЯ"
+
+msgid "SWITCH TO USB"
+msgstr "ПЕРЕКЛЮЧИТЬ НА USB"
+
+msgid "NO USB DRIVE FOUND"
+msgstr "USB-НАКОПИТЕЛЬ НЕ НАЙДЕН"
+
+msgid "DRIVES"
+msgstr "НАКОПИТЕЛИ"
+
 msgid "EJECT"
 msgstr "ИЗВЛЕЧЬ"
+
+msgid "NETWORK SHARES"
+msgstr "СЕТЕВЫЕ ПАПКИ"
+
+msgid "CHANGING THE STORAGE..."
+msgstr "СМЕНА МЕСТА ХРАНЕНИЯ..."
+
+msgid ""
+"THE NEW STORAGE IS USED ONCE MISTER RESTARTS.\n"
+"RESTART NOW?"
+msgstr ""
+"НОВОЕ МЕСТО ХРАНЕНИЯ БУДЕТ ИСПОЛЬЗОВАНО ПОСЛЕ ПЕРЕЗАГРУЗКИ MISTER.\n"
+"ПЕРЕЗАГРУЗИТЬ СЕЙЧАС?"
+
+msgid "RESTART"
+msgstr "ПЕРЕЗАГРУЗИТЬ"
+
+msgid "LATER"
+msgstr "ПОЗЖЕ"
+
+msgid "RESTARTING..."
+msgstr "ПЕРЕЗАГРУЗКА..."
+
+msgid "CIFS"
+msgstr "CIFS"
+
+msgid "NOT SUPPORTED BY THE KERNEL"
+msgstr "НЕ ПОДДЕРЖИВАЕТСЯ ЯДРОМ LINUX"
+
+msgid "ACTIONS"
+msgstr "ДЕЙСТВИЯ"
+
+msgid "MOUNT NOW"
+msgstr "СМОНТИРОВАТЬ"
+
+msgid "UNMOUNT"
+msgstr "РАЗМОНТИРОВАТЬ"
+
+msgid "SETTINGS FILE"
+msgstr "ФАЙЛ НАСТРОЕК"
+
+msgid "SAVING..."
+msgstr "СОХРАНЕНИЕ..."
+
+msgid "NETWORK SHARES MOUNTED"
+msgstr "СЕТЕВЫЕ ПАПКИ СМОНТИРОВАНЫ"
+
+msgid "NETWORK SHARES UNMOUNTED"
+msgstr "СЕТЕВЫЕ ПАПКИ РАЗМОНТИРОВАНЫ"
+
+msgid "MISTER UPDATES"
+msgstr "ОБНОВЛЕНИЯ MISTER"
+
+msgid "LINUX VERSION"
+msgstr "ВЕРСИЯ LINUX"
+
+msgid "RESTART MISTER"
+msgstr "ПЕРЕЗАГРУЗИТЬ MISTER"
+
+msgid "TO FINISH THE UPDATE OF MAIN_MISTER"
+msgstr "ДЛЯ ЗАВЕРШЕНИЯ ОБНОВЛЕНИЯ MAIN_MISTER"
 
 msgid "CHECK FOR UPDATES"
 msgstr "ПРОВЕРИТЬ ОБНОВЛЕНИЯ"
@@ -1334,12 +2809,85 @@ msgstr "ПРОВЕРИТЬ ОБНОВЛЕНИЯ"
 msgid "START UPDATE"
 msgstr "ЗАПУСТИТЬ ОБНОВЛЕНИЕ"
 
+msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
+msgstr "ЯДРА, MAIN_MISTER И ДРУГИЕ ФАЙЛЫ ИЗ DOWNLOADER.INI"
+
+msgid "DATABASES"
+msgstr "БАЗЫ ДАННЫХ"
+
+msgid "DOWNLOADER.INI"
+msgstr "DOWNLOADER.INI"
+
+msgid "LINUX UPDATE"
+msgstr "ОБНОВЛЕНИЕ LINUX"
+
+msgid "UPDATE STARTED"
+msgstr "ОБНОВЛЕНИЕ ЗАПУЩЕНО"
+
+msgid "UPDATES AVAILABLE"
+msgstr "ДОСТУПНЫ ОБНОВЛЕНИЯ"
+
+msgid "MISTER IS UP TO DATE"
+msgstr "У MISTER ПОСЛЕДНЯЯ ВЕРСИЯ"
+
+msgid "UPDATE CANCELLED"
+msgstr "ОБНОВЛЕНИЕ ОТМЕНЕНО"
+
 #. Batocera: Installed
 msgid "INSTALLED"
 msgstr "Установлено"
 
+msgid "NEW VERSION"
+msgstr "НОВАЯ ВЕРСИЯ"
+
+msgid "SAFEGUARDS"
+msgstr "ПРОВЕРКИ"
+
+msgid "MEMORY"
+msgstr "ПАМЯТЬ"
+
+msgid "FREE SPACE"
+msgstr "СВОБОДНОЕ МЕСТО"
+
+msgid "BOOT DISK"
+msgstr "ЗАГРУЗОЧНЫЙ ДИСК"
+
+msgid "CANNOT INSTALL"
+msgstr "УСТАНОВКА НЕВОЗМОЖНА"
+
+msgid "A SAFEGUARD ABOVE IS NOT MET"
+msgstr "ОДНА ИЗ ПРОВЕРОК ВЫШЕ НЕ ПРОЙДЕНА"
+
+msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
+msgstr "ИДЁТ ОБНОВЛЕНИЕ: ПОВТОРИТЕ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
+
+msgid "LINUX IS UP TO DATE"
+msgstr "У LINUX ПОСЛЕДНЯЯ ВЕРСИЯ"
+
+msgid "LINUX UPDATE CANCELLED"
+msgstr "ОБНОВЛЕНИЕ LINUX ОТМЕНЕНО"
+
+msgid "ENABLE WEB API"
+msgstr "ВКЛЮЧИТЬ WEB API"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "ВКЛЮЧИТЬ ПУБЛИЧНЫЙ ДОСТУП К WEB API"
+
+msgid "WEB API TOKEN"
+msgstr "ТОКЕН WEB API"
+
+msgid "ALLOW DESTRUCTIVE WEB API REQUESTS"
+msgstr "РАЗРЕШИТЬ ОПАСНЫЕ ЗАПРОСЫ WEB API"
+
+msgid "Quit, reboot and game deletion requests"
+msgstr "Запросы на выход, перезагрузку и удаление игр"
+
+msgid ""
+"WEB API TOKEN\n"
+"{}"
+msgstr ""
+"ТОКЕН WEB API\n"
+"{}"
 
 msgid "GO TO LETTER"
 msgstr "ПЕРЕЙТИ К СИМВОЛУ"
@@ -1375,6 +2923,16 @@ msgstr "случайно"
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "БЫСТРЫЙ ДОСТУП"
+
+msgid ""
+"A SYSTEM UPDATE NEEDS A RESTART BEFORE GAMES CAN BE LAUNCHED.\n"
+"RESTART NOW?"
+msgstr ""
+"ПОСЛЕ ОБНОВЛЕНИЯ СИСТЕМЫ НУЖНА ПЕРЕЗАГРУЗКА, ЧТОБЫ ЗАПУСКАТЬ ИГРЫ.\n"
+"ПЕРЕЗАГРУЗИТЬ СЕЙЧАС?"
+
+msgid "RESTART NOW"
+msgstr "ПЕРЕЗАГРУЗИТЬ СЕЙЧАС"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1440,6 +2998,9 @@ msgstr "НАСТРОЙКИ"
 msgid "favorite"
 msgstr "Избранное"
 
+msgid "search/random"
+msgstr "ПОИСК/СЛУЧАЙНО"
+
 msgid ""
 "CALIBRATING GUN\n"
 "Fire on targets to calibrate"
@@ -1478,6 +3039,9 @@ msgstr "ИЗМЕНИТЬ"
 msgid "move cursor"
 msgstr "ПЕРЕДВИНУТЬ КУРСОР"
 
+msgid "stop editing"
+msgstr "ЗАВЕРШИТЬ ПРАВКУ"
+
 #. Batocera: EDIT
 msgid "edit"
 msgstr "РЕДАКТИРОВАТЬ"
@@ -1490,6 +3054,9 @@ msgstr "КОНТРОЛЛЕРЫ НЕ ОБНАРУЖЕНЫ"
 
 msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
 msgstr "УДЕРЖИВАЙТЕ КНОПКУ НА УСТРОЙСТВЕ ДЛЯ НАСТРОЙКИ."
+
+msgid "PRESS F4 TO QUIT AT ANY TIME."
+msgstr "НАЖМИТЕ F4 ДЛЯ ВЫХОДА В ЛЮБОЙ МОМЕНТ."
 
 msgid "PRESS ESC OR A HOTKEY TO CANCEL."
 msgstr "НАЖМИТЕ ESC ИЛИ ХОТКЕЙ ДЛЯ ОТМЕНЫ."
@@ -1516,6 +3083,18 @@ msgstr "D-PAD ВПРАВО"
 msgid "SELECT"
 msgstr "ВЫБОР"
 
+msgid "BUTTON A / EAST"
+msgstr "КНОПКА A / ПРАВАЯ"
+
+msgid "BUTTON B / SOUTH"
+msgstr "КНОПКА B / НИЖНЯЯ"
+
+msgid "BUTTON X / NORTH"
+msgstr "КНОПКА X / ВЕРХНЯЯ"
+
+msgid "BUTTON Y / WEST"
+msgstr "КНОПКА Y / ЛЕВАЯ"
+
 msgid "LEFT SHOULDER"
 msgstr "ЛЕВЫЙ БАМПЕР"
 
@@ -1536,6 +3115,33 @@ msgstr "НАЖАТИЕ ЛЕВОГО СТИКА"
 msgid "RIGHT THUMB"
 msgstr "НАЖАТИЕ ПРАВОГО СТИКА"
 
+msgid "LEFT ANALOG UP"
+msgstr "ЛЕВЫЙ АНАЛОГ ВВЕРХ"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "ЛЕВЫЙ АНАЛОГ ВНИЗ"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "ЛЕВЫЙ АНАЛОГ ВЛЕВО"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "ЛЕВЫЙ АНАЛОГ ВПРАВО"
+
+msgid "RIGHT ANALOG UP"
+msgstr "ПРАВЫЙ АНАЛОГ ВВЕРХ"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "ПРАВЫЙ АНАЛОГ ВНИЗ"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "ПРАВЫЙ АНАЛОГ ВЛЕВО"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ПРАВЫЙ АНАЛОГ ВПРАВО"
+
+msgid "HOTKEY ENABLE"
+msgstr "АКТИВАЦИЯ ХОТКЕЕВ"
+
 msgid "CONFIGURING"
 msgstr "НАСТРОЙКА"
 
@@ -1555,6 +3161,40 @@ msgstr "УДЕРЖИВАЙТЕ КНОПКУ ДЛЯ ПРОПУСКА"
 msgid "-NOT DEFINED-"
 msgstr "-НЕ НАЗНАЧЕНО-"
 
+msgid "Could not save the mapping for MiSTer cores: {}"
+msgstr "Не удалось сохранить сопоставление для ядер MiSTer: {}"
+
+msgid ""
+"CONTROLLER MAPPING ALSO SAVED FOR MISTER CORES.\n"
+"OSD MENU: {}"
+msgstr ""
+"СОПОСТАВЛЕНИЕ КОНТРОЛЛЕРА ТАКЖЕ СОХРАНЕНО ДЛЯ ЯДЕР MISTER.\n"
+"МЕНЮ OSD: {}"
+
+msgid "NOT IN MISTER'S MAPPING"
+msgstr "НЕТ В СОПОСТАВЛЕНИИ MISTER"
+
+msgid "SAME INPUT AS ANOTHER BUTTON"
+msgstr "ТОТ ЖЕ ВВОД, ЧТО У ДРУГОЙ КНОПКИ"
+
+msgid "AXIS DIRECTION MISTER IGNORES"
+msgstr "НАПРАВЛЕНИЕ ОСИ, ИГНОРИРУЕМОЕ MISTER"
+
+msgid "SEEN AS A KEYBOARD KEY BY MISTER"
+msgstr "MISTER ВИДИТ КАК КЛАВИШУ КЛАВИАТУРЫ"
+
+msgid "DIAGONAL"
+msgstr "ДИАГОНАЛЬ"
+
+msgid "NOT ON THIS DEVICE"
+msgstr "НЕТ НА ЭТОМ УСТРОЙСТВЕ"
+
+msgid "NOT A JOYSTICK INPUT"
+msgstr "НЕ ВВОД ДЖОЙСТИКА"
+
+msgid "IGNORED ({}): {}"
+msgstr "ПРОПУЩЕНО ({}): {}"
+
 msgid "PRESS ANYTHING"
 msgstr "НАЖМИТЕ ЛЮБУЮ КНОПКУ"
 
@@ -1567,6 +3207,18 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "УДЕРЖИВАЙТЕ {}S ДЛЯ ПРОПУСКА"
 msgstr[1] "УДЕРЖИВАЙТЕ {}S ДЛЯ ПРОПУСКА"
 msgstr[2] "УДЕРЖИВАЙТЕ {}S ДЛЯ ПРОПУСКА"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "SHIFT ДЛЯ РЕГИСТРА И СИМВОЛОВ"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "ПРОБЕЛ"
 
 #. Batocera: START
 msgid "start"

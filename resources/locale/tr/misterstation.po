@@ -1337,6 +1337,9 @@ msgstr "WİFİ ETKİNLEŞTİR"
 msgid "WI-FI NETWORKS"
 msgstr "WİFİ AĞLARI"
 
+msgid "N/A"
+msgstr "YOK"
+
 msgid "WI-FI COUNTRY"
 msgstr "WİFİ ÜLKESİ"
 
@@ -1588,6 +1591,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "GEÇMEK İÇİN {}S BASILI TUT"
 msgstr[1] "GEÇMEK İÇİN {}S BASILI TUT"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "ÜST, ALT VE ÖZEL İÇİN SEÇENEKLER"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "BOŞLUK"
 
 #. Batocera: START
 msgid "start"

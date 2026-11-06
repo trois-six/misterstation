@@ -1468,6 +1468,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "長按 {} 秒跳過"
 
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "SHIFT 鍵可用於切換大小寫或特殊符號"
+
+msgid "ALT GR"
+msgstr "修飾鍵"
+
+msgid "SHIFT"
+msgstr "SHIFT 鍵"
+
+msgid "SPACE"
+msgstr "空白鍵"
+
 #. Batocera: START
 msgid "start"
 msgstr "開始"

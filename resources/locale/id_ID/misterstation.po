@@ -1323,6 +1323,9 @@ msgstr "NAMA HOST"
 msgid "ENABLE WI-FI"
 msgstr "AKTIFKAN WI-FI"
 
+msgid "N/A"
+msgstr "N/A"
+
 msgid "WI-FI COUNTRY"
 msgstr "NEGARA WI-FI"
 
@@ -1570,6 +1573,18 @@ msgstr "SUDAH DIGUNAKAN"
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "TAHAN {} UNTUK LEWATI"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "TEKAN SHIFT UNTUK ATAS, BAWAH, DAN SPESIAL"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "SHIFT"
+
+msgid "SPACE"
+msgstr "SPASI"
 
 #. Batocera: START
 msgid "start"

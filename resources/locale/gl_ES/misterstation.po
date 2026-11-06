@@ -1324,6 +1324,9 @@ msgstr "NOME DO EQUIPO"
 msgid "ENABLE WI-FI"
 msgstr "ACTIVAR WI-FI"
 
+msgid "N/A"
+msgstr "N/D"
+
 msgid "WI-FI COUNTRY"
 msgstr "PAÍS DA WI-FI"
 
@@ -1575,6 +1578,18 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "MANTÉN PULSADO {}S PARA OMITIR"
 msgstr[1] "MANTER PULSADOS {}S PARA OMITIR"
+
+msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
+msgstr "MAIÚSC. PARA MAIÚSCULAS, MINÚSCULAS E ESPECIAIS"
+
+msgid "ALT GR"
+msgstr "ALT GR"
+
+msgid "SHIFT"
+msgstr "MAIÚSCULA"
+
+msgid "SPACE"
+msgstr "ESPAZO"
 
 #. Batocera: START
 msgid "start"
