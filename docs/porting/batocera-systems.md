@@ -4,7 +4,7 @@ title: "Batocera systems: es_systems.cfg extensions, groups, emulators, scan, st
 description: "How MiSTerStation adds Batocera's system model to SystemData (system metadata, groups, emulators and cores, configuration overlays, gamelists next to the ROMs, the scan rules, hidden and empty systems, multi-disc content, statistics, per-system overrides, theme variables), Batocera's platform list and the directory listing cache, with their costs and the Batocera bugs fixed."
 tags: [porting, batocera, systems, es-systems, scan, groups, emulators, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D14, D23-D32, D35, E1, G-5, V14)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -30,7 +30,7 @@ behavior[^batocera-system-data], not copied.
 | D23 `<manufacturer>`, `<release>`, `<hardware>` | `SystemMetadata`, `get_system_metadata`, `get_system_metadata_or_default`, `resources/systems.tsv` |
 | D24 per-system hidden extensions | `get_hidden_extensions` (`<system>.HiddenExt`); the filtering belongs to the list builder (`file_data.rs`) |
 | D25 group systems | `SystemData::create_grouped_systems`, `is_group_system`, `is_group_child_system`, `get_parent_group_system`, `get_all_group_names`, `get_group_child_system_names` |
-| D26 `es_systems_custom.cfg`, `es_systems_*.cfg` | `get_config_path`, `load_additional_config` |
+| D26 `es_systems_custom.cfg`, `es_systems_*.cfg` | `get_config_path`, `load_additional_config`; `load_system_named` (`loadSystem(name, fullMode = false)`: one system outside the list, no theme, for the web API's `/addgames`) |
 | D27 extensions without case, comma lists | `SystemEnvironmentData::is_valid_extension`, `read_list` |
 | D28 hidden systems | `hidden_systems`, `is_hidden`, `is_visible` |
 | D29 empty systems | `load_empty_systems`, `load_system`, `is_visible` |

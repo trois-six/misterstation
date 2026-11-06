@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -18,6 +18,9 @@ sources:
   - id: es-main
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp
     title: EmulationStation main.cpp
+  - id: es-image-component
+    resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ImageComponent.cpp
+    title: EmulationStation ImageComponent.cpp
   - id: sdl-sysjoystick
     resource: https://github.com/libsdl-org/SDL/blob/release-2.26.5/src/joystick/linux/SDL_sysjoystick.c
     title: SDL 2.26.5 Linux joystick driver
@@ -451,13 +454,14 @@ memory traffic on a static screen:
   allocates nothing (before: one `Vec<Vertex>` per draw call, the command
   vector regrown every frame, and every command cloned into the
   backend's copy of the previous frame).
-- **Comparison in place.** The dirty area is still the union of the
-  bounds of the commands outside the common prefix and suffix of the two
-  lists; two commands are equal exactly as `DrawCmd`'s `==` says (same
-  primitive, blend, clip, texture object and version, and vertex slices
-  equal as `f32`s), read from both arenas without copying: the dirty
-  rectangles are the same as before (test
-  `diff_area_matches_the_owned_command_diff`).
+- **Comparison in place.** Two commands are equal exactly as
+  `DrawCmd`'s `==` says (same primitive, blend, clip, texture object and
+  version, and vertex slices equal as `f32`s), read from both arenas
+  without copying. The changed area is a few rectangles (see "Dirty
+  rectangles" below), never more than the
+  union of the bounds of the commands outside the common prefix and
+  suffix of the two lists, the single dirty area of the first version
+  (test `diff_rects_cover_the_changed_commands_inside_the_old_diff`).
 - **Memory.** Two arenas of 20 bytes per vertex and two command vectors
   of 56 bytes per command (52 on ARMv7), sized by the largest recent
   frame (vector growth doubles: up to twice that). The busiest profiled
@@ -501,6 +505,76 @@ A NaN coordinate makes identical words unequal under `==`, so keeping the
 dirty rectangles exactly as before needs a NaN check per vertex at
 record time; measured, that check costs about what the faster comparison
 saves on the PC (no net `Ir` gain), so the simpler `==` stays.
+
+### Dirty rectangles
+
+ES's `ImageComponent::fadeIn` fades an image in over 15 frames (255 / 15
+of opacity per frame, "1/4 second if running at 60 frames per second")
+when its texture was not loaded yet when first drawn[^es-image-component]. A
+menu's row arrows and help icons load that way the first time a menu
+shows them, so about 250 ms of frames follow a menu opening, with or
+without a Batocera theme. ES redraws the whole screen every frame anyway;
+here, the arrows at the right edge of the menu and an icon of the help
+bar at the bottom left changed in each of those frames, and the single
+dirty box spanning them covered the menu and the help bar: about 500,000
+pixels drawn over again, about 49 M instructions per frame (1.2-1.6 M
+pixels of draw-command area per frame with the background and the
+overlay). The fade itself is ES's and is kept with its timing.
+
+`software::diff_rects` now compares, past the common prefix and suffix,
+the commands pair by pair (the `i`-th of each list's rest; a command one
+list has beyond the other's end is a change), and each pair that differs
+adds the bounds of both commands to a `DirtyRects`: at most eight
+rectangles, on the stack, that never overlap (a rectangle overlapping or
+adjacent to another, whose bounding box is no larger than both, is
+merged; past eight, the two whose bounding box adds the least area are).
+Consecutive changes that touch (the glyphs of a text) are gathered
+before. Each rectangle is cleared (with the opaque-layer rule below) and
+the list replayed over it; a pixel no changed command covers is drawn by
+the same commands in the same order in both frames, so it is unchanged.
+The frame is presented once: `Surface::present_rects` gets the
+rectangles and their bounding box; windows present the box (the pixels
+between the rectangles are the same), the framebuffer waits for the
+vertical blank once and copies only the rectangles.
+
+A partial repaint must give the pixels of a full one. `software::rect`
+stepped the texel column from the first pixel drawn, so a quad cut on its
+left by the clip (a dirty rectangle through a scaled image) could pick
+another texel column than when drawn whole, by 16.16 rounding: `u` now
+steps from the quad's own first column whatever the clip. Quads not cut
+on their left (every full-screen frame of the comparisons with ES) draw
+exactly as before; the RetroPie screen comparisons stay at 2,988, 3,379
+and 6,038 pixels. Tests: `repainting_an_area_gives_the_whole_frame_there`
+(3,000 random lists, a random area repainted over garbage, compared with
+the whole list drawn over black), `repainting_the_dirty_rectangles_gives_the_whole_frame`
+(3,000 frames, each changing, moving, adding or removing a few commands
+of the previous one), `dirty_rects_stay_disjoint_and_bounded`.
+
+Measured with the wave 6 harness (labels `leftovers-before` /
+`leftovers-after`, callgrind on the PC, frame log for the pixels):
+
+| Scenario / phase | Before | After |
+|---|---|---|
+| `menu` / settle (main menu opening and its fade) | 1,138 M instructions; rect loops 664 M | 570 M; 81 M |
+| `menu` / open-scraper (fade frames after the opening) | 18.0 M pixels drawn in 15 frames | 0.18 M |
+| `menu` / whole walk (12 phases) | 6,938 M instructions | 4,992 M (-28 %) |
+| `menus-batocera` / main-menu (carbon, menu blur) | 870 M instructions; 23.9 M pixels drawn in the 15 fade frames | 455 M; 0.15 M |
+| `menus-batocera` / submenu, option-popup, msgbox, text-entry | 2,156 / 2,839 / 2,485 / 3,598 M instructions | 960 / 1,806 / 1,621 / 1,985 M |
+| `menus-batocera` / whole scenario | 14,062 M instructions | 8,617 M (-39 %) |
+
+The other phases gain too: a cursor move that changed the selected row
+and the help bar, or a text field and its menu's buttons, repainted
+everything between them. DE10-Nano estimate (600 M instructions per
+second): a fade frame after a menu opening drops from about 49 M
+instructions (80 ms: the fade ran at about 12 frames per second, 1.2 s of
+CPU per opening) to under 1 M (about 1 ms: the 15 frames take their
+250 ms), and the framebuffer copies two small rectangles instead of
+about 400,000 pixels (1.6 MB) per frame. Cost: a list walk per extra
+rectangle (8 at most, a few thousand instructions), no memory. Harness
+screenshots are identical to the previous build's, except the `menu`
+shots taken while the system view's info bar animation is frozen under
+the menu, which differ the same way between two runs of the previous
+build.
 
 ### Pixel loops
 
@@ -711,6 +785,7 @@ same `Blitter`.
 [^es-inputmanager]: EmulationStation InputManager.cpp
 [^es-inputconfig]: EmulationStation InputConfig.h
 [^es-renderer]: EmulationStation Renderer.cpp
+[^es-image-component]: EmulationStation ImageComponent.cpp
 [^sdl-sysjoystick]: SDL 2.26.5 Linux joystick driver
 [^sdl-sysjoystick-h]: SDL 2.26.5 struct joystick_hwdata
 [^sdl-sysjoystick-230]: SDL 2.30.0 Linux joystick driver

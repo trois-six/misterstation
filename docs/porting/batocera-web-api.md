@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -109,7 +109,7 @@ unless stated.
 | `GET /emukill` | server thread | MiSTer: `load_core menu.rbf` unless `/tmp/CORENAME` is `MENU`; elsewhere `SIGTERM` to the processes descending from MiSTerStation while a game runs (Batocera runs `batocera-es-swissknife --emukill`) |
 | `GET /quit`, `/restart` | posted | `quitES(QUIT)`, `quitES(REBOOT)`; destructive |
 | `GET /quit?confirm=menu` | posted | the main menu's QUIT menu (`gui_menu::open_quit_menu`, Batocera's `openQuitMenu_static`, which it ran on the HTTP thread) |
-| `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none. A system that is not loaded (an empty one, say) is loaded from `es_systems.cfg` for the request, as Batocera's `loadSystem(name, false)`: named without case, the `es_systems_*.cfg` overlays applied, its folder scanned and gamelist read; the games written, it answers `201` "201 Game added. System not updated" and the game lists are reloaded (`GuiMenu::updateGameLists(false)`, posted). `404` when no file names the system, or it has no path or extension |
+| `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none. A system that is not loaded (an empty one, say) is loaded from `es_systems.cfg` for the request, as Batocera's `loadSystem(name, false)` (`SystemData::load_system_named`, the start-up parsing): named without case, the `es_systems_*.cfg` overlays applied, its folder scanned and gamelist read, no theme loaded; the games written, it answers `201` "201 Game added. System not updated" and the game lists are reloaded (`GuiMenu::updateGameLists(false)`, posted). `404` when no file names the system, or it has no path or extension |
 | `POST /removegames/{s}` | UI thread | the game menu's DELETE GAME for each entry, recovery entry removed; destructive |
 | `POST /storage/event` | | not served: Batocera's USB storage scripts |
 
@@ -225,6 +225,7 @@ folders. The NFC scripts of Batocera (`batocera-nfc`) are not taken.
 | On, idle | one thread blocked in `accept` (stack reserved, a few KB touched), one socket, the UI thread's queue (`ui_thread`, also used by other features). No timer, no polling |
 | Per request | one request head buffer (at most 16 KB), the answer; library routes: one posted function (or one per 32 KB part of a game list) |
 | Game list of 5000 games | about 160 parts of 32 KB; never the whole document in memory (Batocera builds it in one string) |
+| `/addgames` on a system not loaded | `es_systems.cfg` and its overlays parsed once (the start-up parsing, `SystemData::load_system_named`), the folder scanned, the gamelist read; no theme loaded (Batocera's `withTheme` off; the port's first version parsed the system's theme, tens of ms of SD card reads with a full theme, for a system destroyed at the end of the request) |
 | Zaparoo, not running | nothing at startup; one refused connection to 127.0.0.1 when the game menu opens (tens of microseconds) |
 | Zaparoo, running | one `/health` exchange when the game menu opens (at most 100 ms), none once it answered |
 | Binary (armv7 release, DE10-Nano build) | +110 KB (10 209 408 to 10 320 240 bytes, stripped; text +109.6 KB), measured on 2026-11-02. The UI-thread wait is type-erased (one copy of the channel code): the first version, generic, cost +185 KB |

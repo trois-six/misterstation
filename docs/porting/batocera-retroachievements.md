@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:41:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -419,9 +419,10 @@ the game menu's GAME MEDIA has VIEW THIS GAME'S ACHIEVEMENTS
   `cheevos` action (theme elements' `action` property, mouse clicks)
   opens the profile (`gui_retro_achievements::open_from_system_view`)
   when `retro_achievements::is_active()` and `RetroachievementsMenuitem`
-  is off; without a network (no default route, the status overlay's
-  cached check), "YOU ARE NOT CONNECTED TO A NETWORK" instead. The other
-  actions are Batocera's too (`navigationbar` / `back`, `search`,
+  is off; without a network (no interface address beyond the machine:
+  `system_status::ip_address_connected`, the theme installer's check, as
+  Batocera's `getIpAddress`), "YOU ARE NOT CONNECTED TO A NETWORK"
+  instead. The other actions are Batocera's too (`navigationbar` / `back`, `search`,
   `launch` / `open`, `random`, `prev`, `next`); `netplay` (Batocera's
   netplay lobby) is unknown here. Nothing calls `on_action` until the
   theme `action` property and mouse input exist (the game list's

@@ -4,7 +4,7 @@ title: Batocera content installer and theme downloader (features A13, W7)
 description: How MiSTerStation adds Batocera's background download and install queue with its progress card and toasts, and its theme downloader (Batocera's public theme list, previews, install, update and remove into ES's theme folder), with atomic replacement, free-space checks, costs and the differences from Batocera.
 tags: [batocera, porting, content, themes, downloads, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -31,7 +31,7 @@ default[^decisions]. Not part of RetroPie ES.
 | `BatoceraTheme`, `ApiSystem::getThemesUrl`, `getUpdateUrl`, `getBatoceraThemesList`, `isThemeInstalled`, `installBatoceraTheme`, `uninstallBatoceraTheme`, `getGitRepositoryDefaultBranch`, `downloadGitRepository`, `unzipFile` | `app::content_installer` (`BatoceraTheme`, `get_themes_url`, `get_update_url`, `get_themes_list`, `InstalledThemes`, `install_theme`, `uninstall_theme`), `core::utils::zip` (`Options::INSTALLER`, `Archive::extract_all`) |
 | `GuiThemeInstaller`, `GuiBatoceraThemeEntry` | `app::guis::gui_theme_installer` (`open`, `ThemeEntry`, `PreviewBox`) |
 | `GuiMenu::openUpdatesSettings` (DOWNLOADS group) | `gui_theme_installer::open_updates_and_downloads`, `add_downloads_rows` |
-| `GuiMenu::checkNetwork` | `gui_theme_installer::is_connected` (`getifaddrs`) |
+| `GuiMenu::checkNetwork`, `ApiSystem::getIpAddress() != "NOT CONNECTED"` | `gui_theme_installer::is_connected` -> `system_status::ip_address_connected` (`getifaddrs`, shared with the `cheevos` action) |
 
 ## The queue (A13)
 

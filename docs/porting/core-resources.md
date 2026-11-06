@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -198,6 +198,11 @@ labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
 
 ## Deliberate differences
 
+* **Canonical font paths remembered.** `Font::get` canonicalizes a path
+  once (`canonical_font_path`, at most 64 paths) where ES does it on
+  every call: a symlink in a font's path changed while the frontend runs
+  is not seen until 64 other font paths were asked for. The result is
+  ES's `getCanonicalPath` otherwise (see "Performance (wave 6)").
 * **Texture data split.** ES shares one mutex-guarded `TextureData` with the
   loader thread. Here `TextureDataShared` (`Arc`, `Send + Sync`) holds the
   path, RAM pixels, sizes and status; `TextureData` (`Rc`, main thread)
@@ -347,6 +352,22 @@ result depended on the order in which the tile and the hidden
 `md_image` sharing its texture were sized (the same build, before,
 drew the tiles differently from run to run); with the fix, runs are
 identical.
+
+Font paths (wave 6, labels `leftovers-before` / `leftovers-after`):
+`Font::get` canonicalized its path on every call, one `lstat` per path
+component, and a theme's texts and every menu row ask for their font
+again and again. `font::canonical_font_path` keeps the canonical path of
+each path it was given, at most 64 paths (the cache starts over when
+full; a theme names a handful of font files): a few KB.
+
+| Change | Scenario | Before | After | DE10-Nano estimate |
+|---|---|---|---|---|
+| Canonical font paths kept | `menus-batocera` (carbon, batocera dialect) | 71,937 `lstat` / `statx` calls; `Cabin-Regular.ttf` itself stat'ed 422 times | 69,592 (-2,345: about 150 canonicalizations of a 16-component path); 347 | with `/media/fat/...` paths (about 6 components), about 900 fewer `lstat` calls over the scenario: 2-4 ms of system calls |
+
+The rest of the theme's `lstat` traffic in that scenario comes from the
+Batocera theme path resolution (`theme_data::batocera`, `~/` and `./`
+paths canonicalized per property), not from fonts. With RetroPie themes
+the menus use the bundled `:/` fonts, which were never canonicalized.
 
 Looked at and left as is:
 
