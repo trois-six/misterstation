@@ -30,9 +30,10 @@
 //! Performance (same results as ES): [`generic_path`] borrows a path that
 //! is already generic instead of copying it (every function here
 //! normalizes its arguments first, like ES), strings built here from
-//! valid strings are not validated as UTF-8 again, and [`exists_as`] lets
+//! valid strings are not validated as UTF-8 again, [`exists_as`] lets
 //! a caller answer [`exists`] for another spelling of a file already
-//! `stat`ed.
+//! `stat`ed, and [`exists`]'s cache keeps each folder once for all its
+//! paths (`ExistsIndex`).
 
 use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
@@ -45,8 +46,52 @@ use crate::core::test_lock;
 
 static HOME_PATH: Mutex<String> = Mutex::new(String::new());
 static EXE_PATH: Mutex<String> = Mutex::new(String::new());
-static PATH_EXISTS_INDEX: LazyLock<Mutex<HashMap<String, bool>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
+static PATH_EXISTS_INDEX: LazyLock<Mutex<ExistsIndex>> =
+    LazyLock::new(|| Mutex::new(ExistsIndex::default()));
+
+/// ES's `pathExistsIndex` (path string as given -> `exists` answer), stored
+/// by folder: the part of a path up to its last `/` is kept once for all
+/// the paths of that folder, each path keeps only its file name. The games
+/// of a gamelist share their folder, so with 8,050 games the index holds
+/// the file names and a table per folder instead of 8,050 full paths
+/// (1.37 MB of strings and 0.96 MB of table in the harness's large home).
+/// Same keys as ES's map: the split is exact (`folder + name == path`),
+/// nothing is normalized.
+#[derive(Debug, Default)]
+struct ExistsIndex {
+    folders: HashMap<Box<str>, HashMap<Box<str>, bool>>,
+}
+
+impl ExistsIndex {
+    /// `path` as (folder with its trailing `/`, file name); a path without
+    /// `/` has an empty folder.
+    fn split(path: &str) -> (&str, &str) {
+        path.split_at(path.rfind('/').map_or(0, |i| i + 1))
+    }
+
+    fn get(&self, path: &str) -> Option<bool> {
+        let (folder, name) = Self::split(path);
+        self.folders.get(folder)?.get(name).copied()
+    }
+
+    fn insert(&mut self, path: &str, answer: bool) {
+        let (folder, name) = Self::split(path);
+        let names = match self.folders.get_mut(folder) {
+            Some(names) => names,
+            None => self.folders.entry(folder.into()).or_default(),
+        };
+        match names.get_mut(name) {
+            Some(known) => *known = answer,
+            None => {
+                names.insert(name.into(), answer);
+            }
+        }
+    }
+
+    fn clear(&mut self) {
+        self.folders.clear();
+    }
+}
 
 /// The listed folders (generic path) and the names of their entries.
 static LISTINGS: LazyLock<Mutex<HashMap<String, HashSet<Box<str>>>>> =
@@ -234,7 +279,7 @@ fn update_listing(path: &str, present: bool) {
 /// Records a file written without this module (downloads, renames...):
 /// [`exists`] reports it from now on.
 pub fn note_file_created(path: &str) {
-    lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), true);
+    lock(&PATH_EXISTS_INDEX).insert(path, true);
     update_listing(path, true);
 }
 
@@ -820,7 +865,7 @@ pub fn remove_file(path: &str) -> bool {
     // try to remove file
     let removed = std::fs::remove_file(&*generic).is_ok();
     if removed {
-        lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), false);
+        lock(&PATH_EXISTS_INDEX).insert(path, false);
         update_listing(&generic, false);
     }
     removed
@@ -841,7 +886,7 @@ pub fn create_directory(path: &str) -> bool {
 
     // try to create directory
     if mkdir(&generic) {
-        lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), true);
+        lock(&PATH_EXISTS_INDEX).insert(path, true);
         update_listing(&generic, true);
         return true;
     }
@@ -857,7 +902,7 @@ pub fn create_directory(path: &str) -> bool {
     // try to create directory again now that the parent should exist
     let created = mkdir(&generic);
     if created {
-        lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), true);
+        lock(&PATH_EXISTS_INDEX).insert(path, true);
         update_listing(&generic, true);
     }
     created
@@ -867,7 +912,7 @@ pub fn create_directory(path: &str) -> bool {
 /// module documentation).
 pub fn exists(path: &str) -> bool {
     // Fast path: return cached result without doing any I/O.
-    if let Some(&cached) = lock(&PATH_EXISTS_INDEX).get(path) {
+    if let Some(cached) = lock(&PATH_EXISTS_INDEX).get(path) {
         return cached;
     }
 
@@ -881,7 +926,7 @@ pub fn exists(path: &str) -> bool {
     // when it tries to acquire the same mutex (e.g. Scripting::fireEvent).
     let result = std::fs::metadata(&*generic_path(path)).is_ok();
 
-    lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), result);
+    lock(&PATH_EXISTS_INDEX).insert(path, result);
 
     result
 }
@@ -891,7 +936,7 @@ pub fn exists(path: &str) -> bool {
 /// `folder/..` pair): the file is `stat`ed once for all its spellings, and
 /// `path` is cached like [`exists`] does.
 pub fn exists_as(path: &str, same_file: &str) -> bool {
-    if let Some(&cached) = lock(&PATH_EXISTS_INDEX).get(path) {
+    if let Some(cached) = lock(&PATH_EXISTS_INDEX).get(path) {
         return cached;
     }
     if let Some(listed) = listed_exists(path) {
@@ -900,7 +945,7 @@ pub fn exists_as(path: &str, same_file: &str) -> bool {
 
     let result = exists(same_file);
 
-    lock(&PATH_EXISTS_INDEX).insert(path.to_owned(), result);
+    lock(&PATH_EXISTS_INDEX).insert(path, result);
 
     result
 }
@@ -1435,6 +1480,56 @@ mod tests {
         assert!(!exists(&other));
         assert!(!std::path::Path::new(&other).exists());
         assert!(remove_file(&other));
+    }
+
+    #[test]
+    fn exists_index_answers_like_a_map_of_whole_paths() {
+        // ES's map: the path string as given, nothing normalized
+        let paths = [
+            "",
+            "/",
+            "//",
+            "a",
+            "a/",
+            "/a",
+            "/a/",
+            "a//b",
+            "/a/b",
+            "/a/b/",
+            "/a//b",
+            "./a",
+            "/a/./b",
+            "/a/../b",
+            "b",
+            "/b",
+            "/a/bc",
+            "/ab/c",
+            "/a/b/c.sfc",
+            "/a/b/c.SFC",
+        ];
+        let mut index = ExistsIndex::default();
+        let mut map = HashMap::new();
+        for (i, p) in paths.iter().enumerate() {
+            assert_eq!(index.get(p), None, "{p:?}");
+            index.insert(p, i % 3 == 0);
+            map.insert(p.to_string(), i % 3 == 0);
+        }
+        // a later answer replaces the earlier one, like the map's insert
+        for p in ["/a/b", "a", "", "/a/b/"] {
+            let answer = !map[p];
+            index.insert(p, answer);
+            map.insert(p.to_string(), answer);
+        }
+        for p in paths {
+            assert_eq!(index.get(p), map.get(p).copied(), "{p:?}");
+        }
+        for p in ["/a/b/c", "/a/b//", "c.sfc", "/x", "/a/b/c.sf"] {
+            assert_eq!(index.get(p), None, "{p:?}");
+        }
+        // the folder of the games is kept once
+        assert_eq!(index.folders["/a/b/"].len(), 3);
+        index.clear();
+        assert!(paths.iter().all(|p| index.get(p).is_none()));
     }
 
     #[test]
