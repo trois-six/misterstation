@@ -51,7 +51,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::fmt::{self, Display, Write as _};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 pub use self::binding::{Binding, BindingSource, BoundValue};
 pub use self::environment::{DialectSetting, ThemeEnvironment, environment, set_environment};
@@ -868,38 +868,28 @@ fn resolve_theme_relative_path(path: &str, theme_file: &str) -> String {
 /// what failed. During a theme loading pass (a [`FileCacheScope`] alive on
 /// this thread, see [`in_pass`]) each file is read and parsed once.
 fn load_xml_file(path: &str) -> Result<Arc<XmlDocument>, &'static str> {
-    let shared = in_pass();
-    let key = if shared {
-        file_cache_key(path)
-    } else {
-        Cow::Borrowed(path)
-    };
-    if shared && let Some(Some(cached)) = with_pass(|p| p.files.get(&*key).cloned()) {
-        return cached;
-    }
-
-    // (parsed outside the lock: the threaded loading parses other files
-    // meanwhile)
-    let mut doc = XmlDocument::new();
-    let res = doc.load_file(path);
-    let result = if res.ok() {
-        Ok(Arc::new(doc))
-    } else {
-        Err(res.description())
-    };
-
-    if shared {
-        // another thread may have parsed it meanwhile: keep one
-        if let Some(kept) = with_pass(|p| {
-            p.files
-                .entry(key.into_owned())
-                .or_insert(result.clone())
-                .clone()
-        }) {
-            return kept;
+    let parse = || {
+        let mut doc = XmlDocument::new();
+        let res = doc.load_file(path);
+        if res.ok() {
+            Ok(Arc::new(doc))
+        } else {
+            Err(res.description())
         }
+    };
+    if !in_pass() {
+        return parse();
     }
-    result
+
+    // One slot per file: the first thread asking for it parses it (outside
+    // the pass's lock: the threaded loading parses other files meanwhile),
+    // the others asking for the same file wait for that parse instead of
+    // reading and parsing it again.
+    let key = file_cache_key(path);
+    match with_pass(|p| p.files.entry(key.into_owned()).or_default().clone()) {
+        Some(slot) => slot.get_or_init(parse).clone(),
+        None => parse(),
+    }
 }
 
 /// The key of the theme file `path` in the pass's cache: `path` without its
@@ -1011,12 +1001,16 @@ fn bounded_insert<V>(map: &mut HashMap<String, V>, key: &str, value: V) {
     map.insert(key.to_owned(), value);
 }
 
+/// A theme file of a loading pass: filled by the first thread that asks
+/// for it (see [`load_xml_file`]).
+type ParsedFileSlot = Arc<OnceLock<Result<Arc<XmlDocument>, &'static str>>>;
+
 /// What a theme loading pass shares between its threads (see
 /// [`FileCacheScope`]).
 #[derive(Default)]
 struct LoadingPass {
     /// The parsed theme files, by [`file_cache_key`].
-    files: HashMap<String, Result<Arc<XmlDocument>, &'static str>>,
+    files: HashMap<String, ParsedFileSlot>,
     /// The folders [`is_real_folder`] checked.
     real_folders: HashMap<String, bool>,
     /// The canonical paths [`theme_canonical_path`] computed, by path.
@@ -2954,6 +2948,39 @@ mod tests {
         // the next pass reads it again
         assert_eq!(load_text("b"), "two");
         assert!(LOADING_PASS.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn threads_asking_for_a_file_together_share_one_parse() {
+        let _lock = fs::test_home_lock();
+        let dir = Dir::new();
+        let path = dir.write("carbon.xml", &theme(r#"<view name="basic"/>"#));
+        let missing = format!("{}/missing.xml", dir.path);
+        let missing_error = load_xml_file(&missing).err().unwrap();
+        let _pass = FileCacheScope::new();
+        let start = std::sync::Barrier::new(8);
+        let docs = std::thread::scope(|s| {
+            let workers: Vec<_> = (0..8)
+                .map(|_| {
+                    s.spawn(|| {
+                        let _worker = FileCacheScope::new();
+                        start.wait();
+                        (load_xml_file(&path), load_xml_file(&missing))
+                    })
+                })
+                .collect();
+            workers
+                .into_iter()
+                .map(|w| w.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        let first = docs[0].0.as_ref().unwrap();
+        for (doc, missing) in &docs {
+            // the same document: one read and parse for every thread
+            assert!(Arc::ptr_eq(doc.as_ref().unwrap(), first));
+            assert_eq!(missing.as_ref().err(), Some(&missing_error));
+        }
+        assert!(Arc::ptr_eq(&load_xml_file(&path).unwrap(), first));
     }
 
     #[test]
