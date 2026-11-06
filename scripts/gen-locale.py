@@ -18,6 +18,8 @@ strings), so this script:
    case, then through `scripts/locale-map.tsv` (an ES message Batocera
    reworded, mapped by hand to the Batocera message with the same meaning
    in the same place); a message found nowhere stays untranslated;
+   a message with a context (`tr_ctx`) the extra file translates takes
+   that translation (Batocera has no such context);
 3. completes it with `scripts/locale-extra/<language>.po`, the
    hand-maintained translations of the messages Batocera lacks
    (MiSTerStation's own): Batocera's translation wins when both exist;
@@ -54,7 +56,7 @@ BUTTONS = ('a', 'b', 'x', 'y', 'l', 'r', 'lr', 'lt', 'rt', 'start', 'select',
            'up/down', 'left/right', 'up/down/left/right', 'up', 'down',
            'left', 'right', 'joystick', 'F1')
 
-STR = r'"((?:\\.|[^"\\])*)"'
+STR = r'"((?:\\[\s\S]|[^"\\])*)"'
 
 # The hand-maintained translations of the messages Batocera lacks.
 EXTRA_DIR = os.path.join(ROOT, 'scripts', 'locale-extra')
@@ -93,9 +95,55 @@ def unescape_rust(s):
     return ''.join(out)
 
 
+def module_end(text, i):
+    """The end of the block whose `{` is just before `i` (strings, chars
+    and comments skipped)."""
+    depth = 1
+    while i < len(text) and depth:
+        if text.startswith('//', i):
+            i = text.find('\n', i)
+            if i < 0:
+                return len(text)
+            continue
+        raw = None
+        if text[i] == 'r' and not (text[i - 1].isalnum() or text[i - 1] == '_'):
+            raw = re.compile(r'r(#*)"').match(text, i)
+        if raw:
+            end = text.find('"' + raw.group(1), raw.end())
+            i = len(text) if end < 0 else end + 1 + len(raw.group(1))
+            continue
+        c = text[i]
+        if c == '"':
+            m = re.compile(STR).match(text, i)
+            i = m.end() if m else i + 1
+            continue
+        if c == "'":
+            m = re.compile(r"'(?:\\.|\\u\{[0-9a-fA-F]+\}|[^'\\])'").match(text, i)
+            i = m.end() if m else i + 1
+            continue
+        if c == '{':
+            depth += 1
+        elif c == '}':
+            depth -= 1
+        i += 1
+    return i
+
+
 def strip_tests(text):
-    m = re.search(r'#\[cfg\(test\)\]\s*\n\s*mod ', text)
-    return text[:m.start()] if m else text
+    """`text` without its inline test modules (`#[cfg(test)] mod x { }`;
+    a `mod tests;` file is skipped by the walk), line numbers kept."""
+    out = []
+    pos = 0
+    pattern = r'#\[cfg\(test\)\]\s*\n\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{'
+    for m in re.finditer(pattern, text):
+        if m.start() < pos:
+            continue
+        end = module_end(text, m.end())
+        out.append(text[pos:m.start()])
+        out.append('\n' * text.count('\n', m.start(), end))
+        pos = end
+    out.append(text[pos:])
+    return ''.join(out)
 
 
 # (ctx, msgid) -> where the message is first used ("src/...rs:LINE"),
@@ -118,7 +166,7 @@ def extract():
             def seen(key, m):
                 LOCS.setdefault(key, '%s:%d' % (rel, text.count('\n', 0, m.start()) + 1))
                 return key
-            for m in re.finditer(r'\b(?:tr|n_)\(\s*' + STR + r'\s*\)', text):
+            for m in re.finditer(r'\b(?:tr|n_)\(\s*' + STR + r'\s*,?\s*\)', text):
                 msgs.setdefault(seen((None, unescape_rust(m.group(1))), m), None)
             for m in re.finditer(r'\btr_ctx\(\s*' + STR + r'\s*,\s*' + STR, text):
                 msgs.setdefault(seen((unescape_rust(m.group(1)), unescape_rust(m.group(2))), m),
@@ -509,7 +557,10 @@ def main():
         missing = set()
         used_extra = set()
         for (ctx, mid), plural in msgs.items():
-            e = find(mid)
+            # a message with a context (a word Batocera uses with another
+            # meaning) takes the extra translation of that context first
+            own = ctx is not None and extra and (ctx, mid) in extra
+            e = None if own else find(mid)
             if e is None or not batocera_fits(e, mid, plural):
                 missing.add(mid)
                 x = extra.get((ctx, mid)) if extra else None
