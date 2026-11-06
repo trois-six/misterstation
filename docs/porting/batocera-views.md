@@ -296,7 +296,8 @@ default, cannot be told apart from "unset"; a per-system BEFORE NAME
 `GameNameFormatter::for_list` gives no formatter with a RetroPie theme
 and the opt-in decorations off: the list takes ES's names directly (no
 cost per entry). Grid tiles and carousel items have no flag (a text has
-no image); the `fullName` bindings exist only in `batocera` themes.
+no image); the `fullName` bindings exist only in `batocera` themes and
+always get all of Batocera's decorations (`GameNameFormatter::batocera`).
 
 ## System view navigation (N5) and quick search (F7)
 
