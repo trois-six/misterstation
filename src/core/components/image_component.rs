@@ -473,6 +473,12 @@ impl ImageComponent {
         self.set_image_plain(path, tile);
     }
 
+    /// `setImage(path, tile, ..., allowMultiImagePlaylist = false)`: the
+    /// file shown as is, a `.gif`'s first frame (Batocera's web images).
+    pub fn set_image_no_playlist(&mut self, path: &str, tile: bool) {
+        self.set_image_plain(path, tile);
+    }
+
     /// `setImage` of a file shown as is (not a playlist).
     fn set_image_plain(&mut self, path: &str, tile: bool) {
         // Batocera bug fixed: a playlist kept running after the image was

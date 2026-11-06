@@ -256,7 +256,7 @@ impl WebImageComponent {
             if path.is_empty() {
                 self.image.set_image_texture(None);
             } else {
-                self.image.set_image(path, tile);
+                self.image.set_image_no_playlist(path, tile);
             }
             return;
         }
@@ -289,7 +289,7 @@ impl WebImageComponent {
             }
 
             if keep_loading_local {
-                self.image.set_image(&local_file, tile);
+                self.image.set_image_no_playlist(&local_file, tile);
                 self.local_file = local_file;
                 return;
             }
@@ -397,7 +397,7 @@ impl GuiComponent for WebImageComponent {
             } else {
                 // the download replaced the file only on success
                 let local_file = self.local_file.clone();
-                self.image.set_image(&local_file, false);
+                self.image.set_image_no_playlist(&local_file, false);
             }
         }
     }
