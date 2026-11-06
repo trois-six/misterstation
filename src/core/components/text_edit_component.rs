@@ -11,6 +11,14 @@
 //! the frame delta and asks the main loop for one wake-up when it ends
 //! (`power_saver::wake_in`): no timer of its own. A field that is not a
 //! password costs one `bool` test per text or cursor change.
+//!
+//! Batocera (with a `batocera` menu theme; ES's cursor with RetroPie
+//! themes): the cursor blinks while editing (shown for the first half of
+//! each [`BLINK_TIME`] period, always while it moves) and is shown at a
+//! quarter of its opacity while not editing. The blink counts in `update`
+//! with the frame delta and asks the main loop for a wake-up at each
+//! change (`power_saver::wake_in`): no timer; a field that is not edited
+//! changes nothing.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -37,6 +45,9 @@ const TEXT_PADDING_VERT: i32 = 2;
 
 const CURSOR_REPEAT_START_DELAY: i32 = 500;
 const CURSOR_REPEAT_SPEED: i32 = 28; // lower is faster
+
+/// Batocera's `BLINKTIME`: the cursor's blink period, in milliseconds.
+pub const BLINK_TIME: i32 = 1000;
 
 /// `std::string::npos` for [`TextEditComponent::set_cursor`].
 pub const NPOS: usize = usize::MAX;
@@ -100,6 +111,11 @@ pub struct TextEditComponent {
     /// The cursor color: the text color with a `batocera` menu theme
     /// (Batocera), else ES's black.
     cursor_color: u32,
+    /// Batocera's cursor (a `batocera` menu theme): blinking, and shown
+    /// faint while not editing.
+    batocera_cursor: bool,
+    /// `mBlinkTime` (Batocera): the time into the blink period.
+    blink_time: i32,
 }
 
 impl Default for TextEditComponent {
@@ -140,6 +156,8 @@ impl TextEditComponent {
             } else {
                 0x000000FF
             },
+            batocera_cursor: theme.themed,
+            blink_time: 0,
         };
         c.base.add_child(r#box);
 
@@ -255,6 +273,38 @@ impl TextEditComponent {
         input_manager::start_text_input();
         self.editing = true;
         self.update_help_prompts();
+        self.wake_for_blink();
+    }
+
+    /// Whether the cursor shows now: ES, while editing; Batocera, while
+    /// not editing (faint), and while editing in the first half of the
+    /// blink period or while it moves.
+    pub fn cursor_shown(&self) -> bool {
+        if !self.batocera_cursor {
+            return self.editing;
+        }
+        !self.editing || self.blink_time < BLINK_TIME / 2 || self.cursor_repeat_dir != 0
+    }
+
+    /// The main loop wakes up for the blink's next change while editing
+    /// (Batocera's cursor), even when idle.
+    fn wake_for_blink(&self) {
+        if self.batocera_cursor && self.editing {
+            power_saver::wake_in(BLINK_TIME / 2 - self.blink_time % (BLINK_TIME / 2));
+        }
+    }
+
+    /// Batocera's `update` blink count.
+    fn update_blink(&mut self, delta_time: i32) {
+        let half = BLINK_TIME / 2;
+        let shown = self.blink_time < half;
+        self.blink_time += delta_time;
+        if self.blink_time >= BLINK_TIME {
+            self.blink_time = 0;
+        }
+        if shown != (self.blink_time < half) {
+            self.wake_for_blink();
+        }
     }
 
     /// `stopEditing`.
@@ -536,6 +586,11 @@ impl GuiComponent for TextEditComponent {
             {
                 // up and down: nothing yet (ES leaves both as "TODO")
             } else if cursor_left || cursor_right {
+                // Batocera: the blink starts again, the cursor shown
+                if self.batocera_cursor {
+                    self.blink_time = 0;
+                    self.wake_for_blink();
+                }
                 self.cursor_repeat_dir = if cursor_left { -1 } else { 1 };
                 self.cursor_repeat_timer = -(CURSOR_REPEAT_START_DELAY - CURSOR_REPEAT_SPEED);
                 self.move_cursor(self.cursor_repeat_dir);
@@ -560,6 +615,9 @@ impl GuiComponent for TextEditComponent {
     }
 
     fn update(&mut self, delta_time: i32) {
+        if self.batocera_cursor {
+            self.update_blink(delta_time);
+        }
         self.update_cursor_repeat(delta_time);
         self.update_reveal(delta_time);
 
@@ -596,18 +654,28 @@ impl GuiComponent for TextEditComponent {
         renderer::pop_clip_rect();
 
         // draw cursor
-        if self.editing {
+        if self.cursor_shown() {
             let cursor_pos = self.render_cursor_pos();
 
             let font_height = self.font.get_height(DEFAULT_LINE_SPACING);
             let cursor_height = font_height * 0.8;
+            let color = if !self.batocera_cursor {
+                self.cursor_color
+            } else if self.editing {
+                // Batocera: the text color at the component's opacity
+                (self.cursor_color & 0xFFFFFF00) | u32::from(self.get_opacity())
+            } else {
+                // a quarter of it while not editing
+                (self.cursor_color & 0xFFFFFF00)
+                    | u32::from((f32::from(self.get_opacity()) * 0.25) as u8)
+            };
             renderer::draw_rect(
                 cursor_pos.x,
                 cursor_pos.y + (font_height - cursor_height) / 2.0,
                 2.0,
                 cursor_height,
-                self.cursor_color,
-                self.cursor_color,
+                color,
+                color,
             );
         }
     }
@@ -938,6 +1006,75 @@ mod tests {
             m.font
                 .get_wrapped_text_cursor_offset(&shown, area, shown.len(), DEFAULT_LINE_SPACING)
         );
+        input_manager::start_text_input();
+    }
+
+    #[test]
+    fn batocera_cursor_blinks_while_editing_and_is_faint_otherwise() {
+        use crate::core::components::menu_theme::{MenuTheme, set_menu_theme};
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        set_menu_theme(Some(MenuTheme {
+            themed: true,
+            text_color: 0x969696FF,
+            ..MenuTheme::default()
+        }));
+        let mut t = TextEditComponent::new();
+        let h = t.get_size().y;
+        t.set_size(200.0, h);
+        let cursor = |t: &mut TextEditComponent| {
+            t.render(&Transform::IDENTITY);
+            rec.frame()
+                .iter()
+                .rev()
+                .find(|c| c.texture.is_none() && c.verts[0].pos.y > 0.0)
+                .map(|c| c.verts[0].col)
+        };
+
+        // not editing: a quarter of the opacity
+        assert!(t.cursor_shown());
+        assert_eq!(cursor(&mut t), Some(0x9696963F));
+
+        t.on_focus_gained();
+        let kb = keyboard();
+        assert!(t.input(&kb, key(SDLK_a, 1)));
+        assert!(t.is_editing());
+        assert_eq!(cursor(&mut t), Some(0x969696FF));
+        // hidden in the second half of the period, shown again after it
+        t.update(499);
+        assert!(t.cursor_shown());
+        t.update(1);
+        assert!(!t.cursor_shown());
+        assert_eq!(cursor(&mut t), None);
+        t.update(499);
+        assert!(!t.cursor_shown());
+        t.update(1);
+        assert!(t.cursor_shown());
+        // moving it shows it at once
+        t.update(600);
+        assert!(!t.cursor_shown());
+        let pad = joystick();
+        assert!(t.input(&pad, Input::new(0, InputType::Hat, 0, 8, true)));
+        assert!(t.cursor_shown());
+        t.input(&pad, Input::new(0, InputType::Hat, 0, 0, true));
+
+        set_menu_theme(None);
+        input_manager::start_text_input();
+    }
+
+    #[test]
+    fn es_cursor_shows_only_while_editing_and_never_blinks() {
+        use crate::core::components::menu_theme::set_menu_theme;
+        let _lock = test_util::settings_lock();
+        set_menu_theme(None);
+        let mut t = editing(200.0);
+        assert!(t.cursor_shown());
+        t.update(700);
+        assert!(t.cursor_shown());
+        let kb = keyboard();
+        t.input(&kb, key(SDLK_ESCAPE, 1));
+        assert!(!t.is_editing());
+        assert!(!t.cursor_shown());
         input_manager::start_text_input();
     }
 
