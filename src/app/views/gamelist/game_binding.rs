@@ -189,7 +189,7 @@ pub fn game_property(file: &FileDataRef, path: &str) -> Option<BoundValue> {
         // GameNameFormatter (V4): the decorated name (bindings are only in
         // `batocera` themes); a text has no image, so no region flag
         "fullName" | "fullNameNoFavorite" | "fullNameNoTags" => {
-            let formatter = GameNameFormatter::new(&file.get_system());
+            let formatter = GameNameFormatter::batocera(&file.get_system());
             let (folder_icon, favorite, tags) = match path {
                 "fullName" => (true, true, true),
                 "fullNameNoFavorite" => (false, false, true),

@@ -221,6 +221,13 @@ impl GameNameFormatter {
         Self::with_dialect(system, system.get_theme().is_batocera())
     }
 
+    /// `GameNameFormatter(system)` with every Batocera decoration: what a
+    /// `batocera` theme's bindings (`fullName`...) show, whatever the
+    /// bound game's system.
+    pub fn batocera(system: &SystemData) -> Self {
+        Self::with_dialect(system, true)
+    }
+
     /// The formatter of a game list's names, `None` when it would change
     /// no name (a RetroPie theme with the opt-in decorations off): the list
     /// then takes ES's names as they are, at no cost per entry.
