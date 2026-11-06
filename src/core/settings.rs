@@ -691,20 +691,25 @@ impl Settings {
             node.attribute("value").map_or("", |a| a.value())
         }
 
-        for node in doc.root().children_named("bool") {
+        // Batocera: its es_settings.cfg wraps the settings in a <config>
+        // element; ES's has them at the top level. Both are read (without
+        // this, a Batocera file read as empty and was saved back with the
+        // defaults only).
+        let root = doc.child("config").unwrap_or_else(|| doc.root());
+        for node in root.children_named("bool") {
             self.set_bool(name(node), pugixml::as_bool(value(node)));
         }
-        for node in doc.root().children_named("int") {
+        for node in root.children_named("int") {
             self.set_int(name(node), pugixml::as_int(value(node)));
         }
-        for node in doc.root().children_named("float") {
+        for node in root.children_named("float") {
             self.set_float(name(node), pugixml::as_float(value(node)));
         }
-        for node in doc.root().children_named("string") {
+        for node in root.children_named("string") {
             self.set_string(name(node), value(node));
         }
 
-        for node in doc.root().children_named("map") {
+        for node in root.children_named("map") {
             let map_name = name(node);
             let map_type = node.attribute("type").map_or("", |a| a.value());
             if map_type == "int" {
@@ -1613,6 +1618,21 @@ mod tests {
         assert_eq!(s.get_string("SlideshowScreenSaverMediaDir"), "/media");
         assert!(!s.map_int_map.contains_key("Odd"));
         assert_eq!(s.get_float("F"), 2.5);
+
+        // Batocera's file: the settings in a <config> element
+        let batocera = dir.path().join("batocera.cfg").to_str().unwrap().to_owned();
+        std::fs::write(
+            &batocera,
+            "<?xml version=\"1.0\"?>\n<config>\n\t<string name=\"ThemeSet\" value=\"NeoGeo\" />\n\
+             \t<bool name=\"EnableSounds\" value=\"true\" />\n\
+             \t<int name=\"MaxVRAM\" value=\"216\" />\n</config>\n",
+        )
+        .unwrap();
+        let mut b = defaults();
+        b.load_file_from(&batocera);
+        assert_eq!(b.get_string("ThemeSet"), "NeoGeo");
+        assert!(b.get_bool("EnableSounds"));
+        assert_eq!(b.get_int("MaxVRAM"), 216);
 
         // unparsable file: nothing changes
         let bad = dir.path().join("bad.cfg").to_str().unwrap().to_owned();
