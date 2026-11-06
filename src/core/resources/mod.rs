@@ -1,5 +1,6 @@
 //! Port of `es-core/src/resources`.
 
+pub mod animated_image;
 pub mod font;
 pub mod resource_manager;
 pub mod rtl;

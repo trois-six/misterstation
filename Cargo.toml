@@ -85,6 +85,10 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 freetype-sys-nopng = { version = "0.24", features = ["bundled"] }
 # ImageIO (FreeImage in ES): the formats themes and scraped media use.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "tga", "ico"] }
+# Animated `.gif` / `.apng` images of batocera themes, decoded frame by
+# frame into reused buffers: the decoders `image` already builds.
+gif = { version = "0.14", default-features = false, features = ["std"] }
+png = { version = "0.18", default-features = false }
 libc = "0.2"
 log = { version = "0.4", features = ["std"] }
 rand = "0.9"

@@ -22,8 +22,9 @@ use crate::core::renderer::{self, Pixels, TextureRef};
 use crate::core::settings;
 use crate::core::utils::file_system_util;
 
-/// `TextureKeyType`: canonical path and tile flag.
-type TextureKeyType = (String, bool);
+/// `TextureKeyType`: canonical path, tile flag and Batocera's share id
+/// (0: shared by every image; see [`share_id`]).
+type TextureKeyType = (String, bool, u64);
 
 thread_local! {
     /// `sTextureDataManager`: the texture data manager manages loading and
@@ -98,6 +99,27 @@ impl Drop for BakedTexture {
 /// Bytes held by baked effect variants.
 pub fn get_baked_mem_usage() -> usize {
     BAKED_BYTES.with(Cell::get)
+}
+
+thread_local! {
+    /// Bytes held by animated images besides their textures (the files and
+    /// the decoding buffers, see `animated_image`), counted in `MaxVRAM`.
+    static ANIMATION_BYTES: Cell<usize> = const { Cell::new(0) };
+}
+
+/// Adds `delta` bytes to the memory of animated images.
+pub fn add_animation_mem(delta: isize) {
+    let _ = ANIMATION_BYTES.try_with(|b| b.set(b.get().saturating_add_signed(delta)));
+}
+
+/// Batocera's `shareId` of an image with `shared` false: textures are
+/// shared only between the images of the same element name (`getTag`).
+/// Never 0 (the id of shared textures).
+pub fn share_id(name: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    name.hash(&mut h);
+    h.finish().max(1)
 }
 
 /// Runs `f` on `sTextureDataManager`.
@@ -222,6 +244,40 @@ impl TextureResource {
             .set(Vec2::new(data.source_width(), data.source_height()));
     }
 
+    /// An animation frame (see `animated_image`): the texture without a
+    /// path shows `rgba` (`width x height`, rows bottom-up). Once uploaded,
+    /// the renderer texture is updated in place (`Renderer::updateTexture`);
+    /// the image's size is its source size, so components size it like a
+    /// file's image.
+    pub fn set_frame_pixels(&self, rgba: &[u8], width: usize, height: usize) {
+        let Some(data) = &self.texture_data else {
+            log::error!("TextureResource::setFramePixels on a file texture");
+            return;
+        };
+        match data.texture() {
+            Some(texture)
+                if texture.width() as usize == width && texture.height() as usize == height =>
+            {
+                texture.update(0, 0, width as u32, height as u32, rgba);
+            }
+            _ => {
+                data.release_vram();
+                data.release_ram();
+                data.init_from_rgba(rgba, width, height);
+            }
+        }
+        self.size.set(Vec2i::new(width as i32, height as i32));
+        self.source_size.set(Vec2::new(width as f32, height as f32));
+    }
+
+    /// Whether a texture without a path holds its pixels (in RAM or
+    /// uploaded): false once `Window::deinit` released them.
+    pub fn has_pixels(&self) -> bool {
+        self.texture_data
+            .as_ref()
+            .is_some_and(|d| d.load_status() == LoadStatus::Loaded)
+    }
+
     /// `getSize`.
     pub fn get_size(&self) -> Vec2i {
         self.size.get()
@@ -280,6 +336,24 @@ impl TextureResource {
         bound: Option<Vec2>,
         grow: bool,
     ) -> Rc<TextureResource> {
+        Self::get_shared(path, tile, force_load, dynamic, block, bound, grow, 0)
+    }
+
+    /// [`TextureResource::get_bounded`] with Batocera's share id: an image
+    /// whose `shared` property is false gets a texture of its own, shared
+    /// only with the images of the same element name ([`share_id`]; 0:
+    /// shared with every image).
+    #[allow(clippy::too_many_arguments)]
+    pub fn get_shared(
+        path: &str,
+        tile: bool,
+        force_load: bool,
+        dynamic: bool,
+        block: bool,
+        bound: Option<Vec2>,
+        grow: bool,
+        share: u64,
+    ) -> Rc<TextureResource> {
         let bound = draw_bound(bound, tile);
         // Avoid getCanonicalPath here — it calls stat on every path component
         // to resolve symlinks, which blocks the main thread. Use
@@ -316,8 +390,8 @@ impl TextureResource {
         };
         // (the path loaded, and the key)
         let (path, key): (Option<String>, TextureKeyType) = match same_file {
-            Some(same_file) => (Some(canonical_path), (same_file, tile)),
-            None => (None, (canonical_path, tile)),
+            Some(same_file) => (Some(canonical_path), (same_file, tile, share)),
+            None => (None, (canonical_path, tile, share)),
         };
         let found = TEXTURE_MAP.with(|map| map.borrow().get(&key).and_then(Weak::upgrade));
         if let Some(tex) = found {
@@ -643,6 +717,8 @@ pub fn get_total_mem_usage() -> usize {
     });
     // Baked effect variants (batocera themes; 0 otherwise)
     total += get_baked_mem_usage();
+    // Animated images' files and buffers (batocera themes; 0 otherwise)
+    total += ANIMATION_BYTES.with(Cell::get);
     // The resident resource SVG rasters (not in ES)
     total + svg_cache::mem_usage()
 }
