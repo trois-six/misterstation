@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:43:47Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:21:05Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -27,7 +27,7 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| SVG edges are anti-aliased by resvg, so vector images differ from ES on their edges (system view: 726 pixels of 921,600 beyond 2 %)[^es-reference] | nanosvg's rasterizer | Port nanosvg's rasterizer for pixel-identical SVGs |
+| The carousel's logos and the game list's header logo still differ from ES on their edges (part of the 2829 system and 3144 gamelist differing pixels)[^es-reference] | the same rasters (svg_pixels) drawn by llvmpipe | find whether the height they are rasterized at or the software renderer's sampling at sub-pixel positions and scales differs |
 
 # Input (CEC)
 
@@ -46,10 +46,11 @@ sources:
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept deliberately: unwinding tables cost binary size and a panic is a bug to fix |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
 | RetroAchievements: no hash for Atari Jaguar CD CHD images (CHD metadata has no sessions), encrypted 3DS programs (they need the console's keys) and GameCube/Wii compressed containers (RVZ, WIA, GCZ, WBFS); unlocking on MiSTer once a Main_MiSTer release supports it[^retroachievements] | readers for those formats if wanted; MiSTer detection hook |
-| Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates | measure on the DE10-Nano |
-| The extra translations of ten languages await human review; Batocera's es_features catalogs are not loaded | review scripts/locale-extra/*.po (see [the locale notes](/porting/batocera-locale.md)); load the feature catalogs |
+| Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates; Batocera's feature catalogs (es-features.po: 9-11 ms and 630 KB on a PC) | measure on the DE10-Nano |
+| The extra translations of ten languages await human review | review scripts/locale-extra/*.po (see [the locale notes](/porting/batocera-locale.md)) |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
-| Batocera theme properties not rendered yet: video `<shader>` `shadow` / `scanlines` / `crt` / `blur` / `border` / GLSL files on pictures (`shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); `menuShader` under the frames of the game scraper, multi-scraper, save-state, volume, notification and info popups and the theme installer; Batocera's menu layout and the hard-coded ES fonts and colors left in some application GUIs[^theme-rendering] | see the rendering notes' "Deferred" list |
+| Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); `MenuFontScale` on the menu theme's fonts (needs the output size in the theme environment); the theme installer's wider window; Batocera's small-screen adjustments outside the menus' layout (message box icon and alignment, slider knob, carousel font)[^theme-rendering] | see the rendering notes' "Deferred" list |
+| Batocera behaviors kept out of the menu theming: the menus' slide-in animations, the text cursor's blink, the RESET button of the text-edit popup[^theme-rendering] | port them with Batocera's behavior by default |
 | Grid tile video (`showVideoAtDelay`): decode cost and start latency estimated, not measured; untested with a real video file[^theme-rendering] | measure on the DE10-Nano with carbon's Tiles view and video files |
 
 [^core-theme]: ThemeData porting notes
