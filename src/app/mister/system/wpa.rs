@@ -2245,20 +2245,52 @@ pub struct WifiMonitor {
     queue: Arc<CommandQueue>,
 }
 
-/// The workers of closed Wi-Fi menus still saving and detaching.
-static CLOSING: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
+/// The workers of closed Wi-Fi menus still saving and detaching, and how
+/// many of them a [`wait_closed`] is joining right now.
+struct Closing {
+    threads: Vec<std::thread::JoinHandle<()>>,
+    joining: usize,
+}
+
+static CLOSING: Mutex<Closing> = Mutex::new(Closing {
+    threads: Vec::new(),
+    joining: 0,
+});
+
+/// Signalled when a [`wait_closed`] has joined the workers it took.
+static CLOSED: std::sync::Condvar = std::sync::Condvar::new();
 
 /// Waits until the workers of closed Wi-Fi menus have saved the daemon's
 /// configuration and detached from it (at most the cleanup timeout per
 /// request when the daemon hangs; at once otherwise). Called before a new
 /// Wi-Fi worker starts, so two sessions never talk to the daemon at the
 /// same time, and before a reboot or power-off.
+///
+/// Several threads may wait at once (a reboot from a worker while the menu
+/// thread opens another Wi-Fi menu): each returns only once every closing
+/// worker has ended, including the ones another waiter is joining.
 pub fn wait_closed() {
-    let closing = std::mem::take(&mut *CLOSING.lock().unwrap_or_else(PoisonError::into_inner));
-    for thread in closing {
-        if thread.join().is_err() {
-            log::error!("MiSTer system worker panicked");
+    let mut closing = CLOSING.lock().unwrap_or_else(PoisonError::into_inner);
+    loop {
+        if !closing.threads.is_empty() {
+            let threads = std::mem::take(&mut closing.threads);
+            let n = threads.len();
+            closing.joining += n;
+            drop(closing);
+            for thread in threads {
+                if thread.join().is_err() {
+                    log::error!("MiSTer system worker panicked");
+                }
+            }
+            closing = CLOSING.lock().unwrap_or_else(PoisonError::into_inner);
+            closing.joining -= n;
+            CLOSED.notify_all();
+            continue;
         }
+        if closing.joining == 0 {
+            return;
+        }
+        closing = CLOSED.wait(closing).unwrap_or_else(PoisonError::into_inner);
     }
 }
 
@@ -2301,8 +2333,8 @@ impl Drop for WifiMonitor {
     fn drop(&mut self) {
         if let Some(thread) = self.worker.stop_detached() {
             let mut closing = CLOSING.lock().unwrap_or_else(PoisonError::into_inner);
-            closing.retain(|t| !t.is_finished());
-            closing.push(thread);
+            closing.threads.retain(|t| !t.is_finished());
+            closing.threads.push(thread);
         }
     }
 }
@@ -3316,6 +3348,23 @@ mod tests {
         wait_closed();
         assert_eq!(fake.with(|m| m.saved.len()), 1);
         assert!(fake.log().contains(&"REMOVE_NETWORK 2".to_owned()));
+    }
+
+    #[test]
+    fn every_waiter_waits_for_the_workers_another_one_joins() {
+        use std::sync::atomic::{AtomicBool, Ordering};
+        static DONE: AtomicBool = AtomicBool::new(false);
+        let worker = std::thread::spawn(|| {
+            std::thread::sleep(std::time::Duration::from_millis(200));
+            DONE.store(true, Ordering::SeqCst);
+        });
+        CLOSING.lock().unwrap().threads.push(worker);
+        // one waiter takes the worker, the other finds the list empty
+        let first = std::thread::spawn(wait_closed);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        wait_closed();
+        assert!(DONE.load(Ordering::SeqCst));
+        first.join().unwrap();
     }
 
     #[test]
