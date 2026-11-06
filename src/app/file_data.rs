@@ -1398,7 +1398,7 @@ impl FileData {
             Some(spec) => launch_mister_core(spec, self.get_path(), &choice),
             None => {
                 log::info!("\t{command}");
-                let exit_code = exit_code_of(platform::run_system_command(&command));
+                let exit_code = exit_code_of(platform::run_system_command(&run_command(&command)));
 
                 if exit_code != 0 {
                     log::warn!("...launch terminated with nonzero exit code {exit_code}!");
@@ -1795,6 +1795,30 @@ fn write_game_info_xml(game: &FileData, file: &str) -> String {
             String::new()
         }
     }
+}
+
+/// The shell command a game command runs as: itself (ES), or on a Batocera
+/// installation Batocera's (`ProcessStartInfo::run`): the compositor
+/// variables the environment lacks exported first, the output in
+/// Batocera's launch logs (`/dev/null` when the log is disabled), see
+/// `installation::batocera_launch_command`. Cost there: one listing of
+/// `XDG_RUNTIME_DIR` per launch, only when `SWAYSOCK` is missing.
+fn run_command(command: &str) -> String {
+    if !crate::core::installation::is_batocera() {
+        return command.to_owned();
+    }
+    let env = crate::core::installation::compositor_env(
+        |name| std::env::var(name).ok(),
+        |dir| {
+            file_system_util::get_dir_content(dir, false)
+                .iter()
+                .map(|f| file_system_util::get_file_name(f))
+                .collect()
+        },
+    );
+    let log_dir =
+        (log::max_level() != log::LevelFilter::Off).then(|| crate::core::paths::get().log.clone());
+    crate::core::installation::batocera_launch_command(command, &env, log_dir.as_deref())
 }
 
 /// The exit code of a `system()` wait status: the process's exit code,

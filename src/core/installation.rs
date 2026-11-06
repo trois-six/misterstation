@@ -62,6 +62,97 @@ pub fn is_batocera_marker(marker: &str) -> bool {
     std::path::Path::new(marker).is_file()
 }
 
+/// The compositor variables a game needs and the environment lacks, on a
+/// Batocera installation under Wayland (`WAYLAND_DISPLAY` set).
+///
+/// Batocera's ES inherits its compositor's environment: sway starts
+/// Batocera's launcher (`exec emulationstation-standalone` in
+/// `/etc/sway/config`) with `SWAYSOCK`, `I3SOCK`, `WAYLAND_DISPLAY`,
+/// `DISPLAY` and `XDG_SESSION_TYPE` set, and `emulatorlauncher` asks sway
+/// for the outputs with `swaymsg`, which needs `SWAYSOCK` (or `I3SOCK`).
+/// Started in place of Batocera's ES by that launcher, MiSTerStation
+/// inherits them too and this adds nothing; started another way (a shell,
+/// a test script exporting only `WAYLAND_DISPLAY`), the sway socket is the
+/// `sway-ipc.*.sock` file in `XDG_RUNTIME_DIR` (`/var/run` on Batocera,
+/// its `/etc/profile.d/xdg.sh`; Batocera's sway names it
+/// `sway-ipc.0.sock`), and the session type is `wayland`.
+///
+/// `env` reads a variable, `list_dir` gives the file names of a folder.
+pub fn compositor_env(
+    env: impl Fn(&str) -> Option<String>,
+    list_dir: impl Fn(&str) -> Vec<String>,
+) -> Vec<(&'static str, String)> {
+    let set = |name: &str| env(name).is_some_and(|v| !v.is_empty());
+    let mut vars = Vec::new();
+    if !set("WAYLAND_DISPLAY") {
+        return vars;
+    }
+    if !set("SWAYSOCK") || !set("I3SOCK") {
+        let runtime = env("XDG_RUNTIME_DIR")
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "/var/run".to_owned());
+        let mut sockets: Vec<String> = list_dir(&runtime)
+            .into_iter()
+            .filter(|f| f.starts_with("sway-ipc.") && f.ends_with(".sock"))
+            .collect();
+        sockets.sort();
+        let socket = env("SWAYSOCK")
+            .filter(|v| !v.is_empty())
+            .or_else(|| env("I3SOCK").filter(|v| !v.is_empty()))
+            .or_else(|| sockets.first().map(|f| format!("{runtime}/{f}")));
+        if let Some(socket) = socket {
+            if !set("SWAYSOCK") {
+                vars.push(("SWAYSOCK", socket.clone()));
+            }
+            if !set("I3SOCK") {
+                vars.push(("I3SOCK", socket));
+            }
+        }
+    }
+    if !set("XDG_SESSION_TYPE") {
+        vars.push(("XDG_SESSION_TYPE", "wayland".to_owned()));
+    }
+    vars
+}
+
+/// `'value'` for `sh`.
+fn shell_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
+}
+
+/// The shell command Batocera's ES runs for a game command
+/// (`ProcessStartInfo::run`): the command's error output in
+/// `<log dir>/es_launch_stderr.log` and the first 300 lines of its output
+/// in `<log dir>/es_launch_stdout.log` (`/dev/null` both when the log is
+/// disabled, `log_dir` `None`), its exit status kept; preceded by the
+/// exports of `env` (see [`compositor_env`]).
+pub fn batocera_launch_command(
+    command: &str,
+    env: &[(&str, String)],
+    log_dir: Option<&str>,
+) -> String {
+    let mut exports = String::new();
+    for (name, value) in env {
+        exports.push_str("export ");
+        exports.push_str(name);
+        exports.push('=');
+        exports.push_str(&shell_quote(value));
+        exports.push_str("; ");
+    }
+    let (stderr, stdout) = match log_dir {
+        Some(dir) => (
+            shell_quote(&format!("{dir}/es_launch_stderr.log")),
+            shell_quote(&format!("{dir}/es_launch_stdout.log")),
+        ),
+        None => ("/dev/null".to_owned(), "/dev/null".to_owned()),
+    };
+    // getting the output when in a pipe is not easy (Batocera's comment):
+    // the status goes through file descriptor 3
+    format!(
+        "(((({exports}{command} 2> {stderr} ; echo $? >&3) | head -300 > {stdout}) 3>&1) | (read xs; exit $xs))"
+    )
+}
+
 #[cfg(test)]
 static TEST_BATOCERA: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
 
@@ -153,6 +244,103 @@ mod tests {
                 "/etc/emulationstation/es_systems.cfg"
             }
         );
+    }
+
+    #[test]
+    fn compositor_variables_are_found_when_missing() {
+        let env = |vars: &'static [(&'static str, &'static str)]| {
+            move |name: &str| {
+                vars.iter()
+                    .find(|(n, _)| *n == name)
+                    .map(|(_, v)| (*v).to_owned())
+            }
+        };
+        let run = |dir: &str| {
+            assert_eq!(dir, "/var/run");
+            vec![
+                "wayland-1".to_owned(),
+                "sway-ipc.0.sock".to_owned(),
+                "seatd.sock".to_owned(),
+            ]
+        };
+        // not under Wayland: nothing
+        assert!(compositor_env(env(&[]), run).is_empty());
+        // Batocera's test kit: only WAYLAND_DISPLAY and XDG_RUNTIME_DIR
+        assert_eq!(
+            compositor_env(
+                env(&[
+                    ("WAYLAND_DISPLAY", "wayland-1"),
+                    ("XDG_RUNTIME_DIR", "/var/run")
+                ]),
+                run
+            ),
+            [
+                ("SWAYSOCK", "/var/run/sway-ipc.0.sock".to_owned()),
+                ("I3SOCK", "/var/run/sway-ipc.0.sock".to_owned()),
+                ("XDG_SESSION_TYPE", "wayland".to_owned()),
+            ]
+        );
+        // under Batocera's launcher: everything inherited
+        assert!(
+            compositor_env(
+                env(&[
+                    ("WAYLAND_DISPLAY", "wayland-1"),
+                    ("SWAYSOCK", "/var/run/sway-ipc.0.sock"),
+                    ("I3SOCK", "/var/run/sway-ipc.0.sock"),
+                    ("XDG_SESSION_TYPE", "wayland"),
+                ]),
+                |_: &str| -> Vec<String> { panic!("no listing needed") }
+            )
+            .is_empty()
+        );
+        // only I3SOCK: SWAYSOCK takes it; no sway socket: none
+        assert_eq!(
+            compositor_env(
+                env(&[
+                    ("WAYLAND_DISPLAY", "wayland-1"),
+                    ("I3SOCK", "/run/i3.sock"),
+                    ("XDG_SESSION_TYPE", "wayland"),
+                ]),
+                run
+            ),
+            [("SWAYSOCK", "/run/i3.sock".to_owned())]
+        );
+        assert_eq!(
+            compositor_env(
+                env(&[("WAYLAND_DISPLAY", "wayland-0"), ("XDG_SESSION_TYPE", "x")]),
+                |_: &str| vec!["wayland-0".to_owned()]
+            ),
+            []
+        );
+    }
+
+    #[test]
+    fn launch_commands_are_batocera_s() {
+        assert_eq!(
+            batocera_launch_command("emulatorlauncher -rom 'a b.zip'", &[], None),
+            "((((emulatorlauncher -rom 'a b.zip' 2> /dev/null ; echo $? >&3) | head -300 > /dev/null) 3>&1) | (read xs; exit $xs))"
+        );
+        assert_eq!(
+            batocera_launch_command(
+                "run",
+                &[("SWAYSOCK", "/var/run/sway-ipc.0.sock".to_owned())],
+                Some("/userdata/system/logs")
+            ),
+            "((((export SWAYSOCK='/var/run/sway-ipc.0.sock'; run 2> '/userdata/system/logs/es_launch_stderr.log' ; echo $? >&3) | head -300 > '/userdata/system/logs/es_launch_stdout.log') 3>&1) | (read xs; exit $xs))"
+        );
+        // the exit status goes through
+        let status = crate::core::platform::run_system_command(&batocera_launch_command(
+            "echo out; sh -c 'exit 3'",
+            &[("MSTEST_VAR", "it's".to_owned())],
+            None,
+        ));
+        assert_eq!(libc::WEXITSTATUS(status), 3);
+        let status = crate::core::platform::run_system_command(&batocera_launch_command(
+            "test \"$MSTEST_VAR\" = \"it's\"",
+            &[("MSTEST_VAR", "it's".to_owned())],
+            None,
+        ));
+        assert_eq!(libc::WEXITSTATUS(status), 0);
     }
 
     #[test]
