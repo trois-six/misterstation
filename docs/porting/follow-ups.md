@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T11:35:34Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T11:39:20Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -56,7 +56,7 @@ sources:
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates | measure on the DE10-Nano |
 | The extra translations of ten languages await human review; Batocera's es_features catalogs are not loaded | review scripts/locale-extra/*.po (see [the locale notes](/porting/batocera-locale.md)); load the feature catalogs |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
-| Batocera theme properties not rendered yet: image `.gif` / `.apng` / `.m3u` playlists and `shared`; video `<shader>`, `minSize`, `linearSmooth`; `menuShader` (needs a renderer function rasterizing the current display list into a rectangle, or a blur of the cached fadeShader frame); the 4 px `vscrolleffect` fades of vertical text marquees; the grid tile's `gridtile.*` sub-elements (carbon's selected-tile `animateColor` goes through them)[^theme-rendering] | see the rendering notes' "Deferred" list |
+| Batocera theme properties not rendered yet: video `<shader>`, `minSize`, `linearSmooth`; `menuShader` (needs a renderer function rasterizing the current display list into a rectangle, or a blur of the cached fadeShader frame); the 4 px `vscrolleffect` fades of vertical text marquees; the grid tile's per-tile video (`gridtile.video`, `showVideoAtDelay`, `:videoplaying` variants)[^theme-rendering] | see the rendering notes' "Deferred" list |
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes
