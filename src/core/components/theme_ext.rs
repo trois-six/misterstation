@@ -656,10 +656,10 @@ pub fn play_storyboard(comp: &ComponentRef, event: &str) -> bool {
 }
 
 fn restore_animator<C: Themed + ?Sized>(c: &mut C, animator: Box<StoryboardAnimator>) {
-    if let Some(ext) = c.theme_ext_slot().as_mut() {
-        if ext.animator.is_none() {
-            ext.animator = Some(animator);
-        }
+    if let Some(ext) = c.theme_ext_slot().as_mut()
+        && ext.animator.is_none()
+    {
+        ext.animator = Some(animator);
     }
 }
 
@@ -962,13 +962,13 @@ fn update_bindings_with(comp: &ComponentRef, src: &dyn BindingSource) {
         }
 
         // Storyboards: bindings on the `enabled` property
-        if let Some(ext) = t.theme_ext_slot().as_mut() {
-            if let Some(animator) = ext.animator.as_mut() {
-                let sb = animator.storyboard().clone();
-                for (i, anim) in sb.animations.iter().enumerate() {
-                    if let Some(b) = &anim.enabled_binding {
-                        animator.set_enabled(i, b.resolve_bool(src));
-                    }
+        if let Some(ext) = t.theme_ext_slot().as_mut()
+            && let Some(animator) = ext.animator.as_mut()
+        {
+            let sb = animator.storyboard().clone();
+            for (i, anim) in sb.animations.iter().enumerate() {
+                if let Some(b) = &anim.enabled_binding {
+                    animator.set_enabled(i, b.resolve_bool(src));
                 }
             }
         }

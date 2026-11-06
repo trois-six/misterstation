@@ -885,10 +885,10 @@ impl GuiComponent for ComponentList {
             }
         } else {
             // no input handler assigned, do the default, which is to give it to the rightmost element in the row
-            if let Some(last) = row.value_element() {
-                if last.component.borrow_mut().input(config, input) {
-                    return true;
-                }
+            if let Some(last) = row.value_element()
+                && last.component.borrow_mut().input(config, input)
+            {
+                return true;
             }
         }
 

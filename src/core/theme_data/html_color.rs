@@ -185,10 +185,10 @@ pub fn parse(str: &str) -> u32 {
         return 0;
     }
 
-    if str.as_bytes()[0].is_ascii_lowercase() {
-        if let Some(rgb) = named(str) {
-            return (rgb << 8) | 0xFF;
-        }
+    if str.as_bytes()[0].is_ascii_lowercase()
+        && let Some(rgb) = named(str)
+    {
+        return (rgb << 8) | 0xFF;
     }
 
     let hex = str.strip_prefix('#').unwrap_or(str);

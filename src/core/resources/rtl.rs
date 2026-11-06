@@ -209,17 +209,17 @@ pub fn shape(line: &str) -> Cow<'_, str> {
         let after_joining = prev(i).is_some_and(|p| joins_next(kinds[p]));
         let linked_prev = after_joining && joins_prev(kind);
         // lam followed by alef: one ligature, isolated or final
-        if c == '\u{0644}' {
-            if let Some((n, lig)) = next(i).and_then(|n| lam_alef(chars[n]).map(|l| (n, l))) {
-                let form = if linked_prev { lig + 1 } else { lig };
-                out.push(char::from_u32(form).unwrap_or(c));
-                // the marks between them stay after the ligature
-                for &m in &chars[i + 1..n] {
-                    out.push(m);
-                }
-                skip = Some(n);
-                continue;
+        if c == '\u{0644}'
+            && let Some((n, lig)) = next(i).and_then(|n| lam_alef(chars[n]).map(|l| (n, l)))
+        {
+            let form = if linked_prev { lig + 1 } else { lig };
+            out.push(char::from_u32(form).unwrap_or(c));
+            // the marks between them stay after the ligature
+            for &m in &chars[i + 1..n] {
+                out.push(m);
             }
+            skip = Some(n);
+            continue;
         }
         let linked_next = joins_next(kind) && next(i).is_some_and(|n| joins_prev(kinds[n]));
         let offset = match (kind, linked_prev, linked_next) {

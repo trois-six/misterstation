@@ -272,11 +272,11 @@ impl MenuTheme {
             }
         }
 
-        if let Some(elem) = theme.get_element("menu", "menugrid", "menuGrid") {
-            if elem.has("separatorColor") {
-                m.grid.has_separator_color = true;
-                m.grid.separator_color = elem.get_uint("separatorColor");
-            }
+        if let Some(elem) = theme.get_element("menu", "menugrid", "menuGrid")
+            && elem.has("separatorColor")
+        {
+            m.grid.has_separator_color = true;
+            m.grid.separator_color = elem.get_uint("separatorColor");
         }
 
         if let Some(elem) = theme.get_element("menu", "menutextsmall", "menuTextSmall") {
@@ -379,10 +379,10 @@ impl MenuTheme {
             }
         }
 
-        if let Some(elem) = theme.get_element("menu", "menuslider", "menuSlider") {
-            if let Some(path) = existing(elem, "path") {
-                m.icons.knob = path;
-            }
+        if let Some(elem) = theme.get_element("menu", "menuslider", "menuSlider")
+            && let Some(path) = existing(elem, "path")
+        {
+            m.icons.knob = path;
         }
 
         if let Some(elem) = theme.get_element("menu", "menuicons", "menuIcons") {

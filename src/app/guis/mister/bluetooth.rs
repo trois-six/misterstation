@@ -168,10 +168,10 @@ impl BtSession {
     fn update_agent(&self, state: &BtState) {
         let shown = self.agent.get();
         let current = state.agent.as_ref();
-        if let (Some((id, _)), Some(req)) = (shown, current) {
-            if id == req.id {
-                return;
-            }
+        if let (Some((id, _)), Some(req)) = (shown, current)
+            && id == req.id
+        {
+            return;
         }
         if let Some((_, Some(gui))) = shown {
             live::close_gui(gui);

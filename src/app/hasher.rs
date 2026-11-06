@@ -210,12 +210,13 @@ pub fn get_md5(file_name: &str, from_zip_contents: bool) -> String {
         }
     }
 
-    if from_zip_contents && ext == ".7z" {
-        if let Some(md5) = seven_zip_md5(file_name) {
-            return md5;
-        }
-        // if there's no file or many files ? get md5 of archive
+    if from_zip_contents
+        && ext == ".7z"
+        && let Some(md5) = seven_zip_md5(file_name)
+    {
+        return md5;
     }
+    // if there's no file or many files ? get md5 of archive
 
     let ret = get_file_md5(file_name);
 
@@ -363,11 +364,12 @@ pub fn screen_scraper_rom_query(
         query.push_str(&params.cached_md5.to_uppercase());
         upper_crc(&mut query);
     } else {
-        if params.has_content_files && lower_extension(&file_name_to_hash) == ".m3u" {
-            if let Some(first) = first_content_file(&params.path) {
-                file_name_to_hash = first;
-                length = file_size(&file_name_to_hash);
-            }
+        if params.has_content_files
+            && lower_extension(&file_name_to_hash) == ".m3u"
+            && let Some(first) = first_content_file(&params.path)
+        {
+            file_name_to_hash = first;
+            length = file_size(&file_name_to_hash);
         }
 
         // Use md5 to search scrapped game
@@ -776,10 +778,9 @@ fn apply_results(generation: u64, index: usize, results: &[(&'static str, String
             .borrow_mut()
             .iter_mut()
             .find(|run| run.generation == generation)
+            && run.on_game_hashed.is_none()
         {
-            if run.on_game_hashed.is_none() {
-                run.on_game_hashed = callback;
-            }
+            run.on_game_hashed = callback;
         }
     });
 }

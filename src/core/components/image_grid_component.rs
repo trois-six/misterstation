@@ -380,10 +380,10 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
     fn cursor_changed(&mut self, state: CursorState) {
         let cursor = self.list.cursor;
         if self.last_cursor == cursor {
-            if state == CursorState::Stopped {
-                if let Some(cb) = &self.cursor_changed_callback {
-                    cb(state);
-                }
+            if state == CursorState::Stopped
+                && let Some(cb) = &self.cursor_changed_callback
+            {
+                cb(state);
             }
 
             return;
@@ -451,11 +451,11 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
 
             let mut old_pos = Vec3::ZERO;
 
-            if let Some(o) = old_tile {
-                if old_tile != new_tile {
-                    old_pos = self.tiles[o].get_background_position();
-                    self.tiles[o].set_selected(false, true, None, true);
-                }
+            if let Some(o) = old_tile
+                && old_tile != new_tile
+            {
+                old_pos = self.tiles[o].get_background_position();
+                self.tiles[o].set_selected(false, true, None, true);
             }
 
             if let Some(n) = new_tile {
@@ -704,10 +704,10 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
 
             tile.reset();
             tile.set_visible(false);
-            if let Some(t) = &mut self.template {
-                if let Some(inst) = t.instances.get_mut(tile_pos as usize) {
-                    inst.0 = None;
-                }
+            if let Some(t) = &mut self.template
+                && let Some(inst) = t.instances.get_mut(tile_pos as usize)
+            {
+                inst.0 = None;
             }
         } else {
             let entry = &self.list.entries[img_pos as usize];
@@ -753,22 +753,22 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
 
             // the template instance of the tile: bound once per entry,
             // `activate` / `deactivate` on selection changes
-            if let Some(t) = &mut self.template {
-                if let Some(inst) = t.instances.get_mut(tile_pos as usize) {
-                    if inst.0 != Some(img_pos) {
-                        inst.0 = Some(img_pos);
-                        if let Some(binder) = &t.binder {
-                            binder(&self.list.entries[img_pos as usize].object, &inst.2);
-                        }
+            if let Some(t) = &mut self.template
+                && let Some(inst) = t.instances.get_mut(tile_pos as usize)
+            {
+                if inst.0 != Some(img_pos) {
+                    inst.0 = Some(img_pos);
+                    if let Some(binder) = &t.binder {
+                        binder(&self.list.entries[img_pos as usize].object, &inst.2);
                     }
-                    let selected = img_pos == cursor;
-                    if selected != inst.1 {
-                        inst.1 = selected;
-                        theme_ext::play_storyboard(
-                            &inst.2,
-                            if selected { "activate" } else { "deactivate" },
-                        );
-                    }
+                }
+                let selected = img_pos == cursor;
+                if selected != inst.1 {
+                    inst.1 = selected;
+                    theme_ext::play_storyboard(
+                        &inst.2,
+                        if selected { "activate" } else { "deactivate" },
+                    );
                 }
             }
         }
@@ -1157,15 +1157,15 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
             // batocera `<itemTemplate>`: replaces the tile drawing
             let binder = self.template.take().and_then(|t| t.binder);
-            if theme.is_batocera() {
-                if let Some(template) = elem.item_template() {
-                    self.template = Some(Box::new(GridTemplate {
-                        theme: theme.clone(),
-                        element: template.clone(),
-                        instances: Vec::new(),
-                        binder,
-                    }));
-                }
+            if theme.is_batocera()
+                && let Some(template) = elem.item_template()
+            {
+                self.template = Some(Box::new(GridTemplate {
+                    theme: theme.clone(),
+                    element: template.clone(),
+                    instances: Vec::new(),
+                    binder,
+                }));
             }
         }
 

@@ -210,14 +210,13 @@ impl<T: Send + 'static> GuiLoading<T> {
 
     /// `mBusyAnim.setText(text); mBusyAnim.setSize(mSize)`.
     fn set_busy_text(&mut self, text: &str) {
-        if let Some(label) = &self.busy_text {
-            if let Some(label) = label
+        if let Some(label) = &self.busy_text
+            && let Some(label) = label
                 .borrow_mut()
                 .as_any_mut()
                 .downcast_mut::<TextComponent>()
-            {
-                label.set_text(text);
-            }
+        {
+            label.set_text(text);
         }
         let size = self.get_size();
         self.busy_anim.borrow_mut().set_size_v(size);

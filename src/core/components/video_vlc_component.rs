@@ -1124,11 +1124,11 @@ mod tests {
             if c.is_playing() {
                 assert_eq!(c.video().video_size(), (64, 48));
                 assert_eq!(c.get_size(), Vec2::new(64.0, 48.0));
-                if let Some(tex) = frame.first().and_then(|cmd| cmd.texture.clone()) {
-                    if let Pixels::Rgba(p) = &*tex.pixels() {
-                        let px = p[p.len() / 2];
-                        red = (px >> 16) & 0xFF > 200 && px & 0xFF < 60;
-                    }
+                if let Some(tex) = frame.first().and_then(|cmd| cmd.texture.clone())
+                    && let Pixels::Rgba(p) = &*tex.pixels()
+                {
+                    let px = p[p.len() / 2];
+                    red = (px >> 16) & 0xFF > 200 && px & 0xFF < 60;
                 }
             }
             std::thread::sleep(std::time::Duration::from_millis(16));

@@ -489,17 +489,18 @@ fn process_game(
     }
 
     let thumb_source = settings::get_string("ScrapperThumbSrc");
-    if !thumb_source.is_empty() && thumb_source != image_source {
-        if let Some(art) = find_media(&medias, &thumb_source) {
-            result.set_url("thumbnail", art, "");
-        }
+    if !thumb_source.is_empty()
+        && thumb_source != image_source
+        && let Some(art) = find_media(&medias, &thumb_source)
+    {
+        result.set_url("thumbnail", art, "");
     }
 
     let logo_source = settings::get_string("ScrapperLogoSrc");
-    if !logo_source.is_empty() {
-        if let Some(art) = find_media(&medias, &logo_source) {
-            result.set_url("marquee", art, "");
-        }
+    if !logo_source.is_empty()
+        && let Some(art) = find_media(&medias, &logo_source)
+    {
+        result.set_url("marquee", art, "");
     }
 
     for (setting, key, source) in [
@@ -507,10 +508,10 @@ fn process_game(
         ("ScrapeFanart", "fanart", "fanart"),
         ("ScrapeBoxBack", "boxback", "box-2D-back"),
     ] {
-        if settings::get_bool(setting) {
-            if let Some(art) = find_media(&medias, source) {
-                result.set_url(key, art, "");
-            }
+        if settings::get_bool(setting)
+            && let Some(art) = find_media(&medias, source)
+        {
+            result.set_url(key, art, "");
         }
     }
 

@@ -537,15 +537,15 @@ pub fn inherited_value(storage_name: &str, stored: &str) -> String {
 
     // Look if we are using a "per-game" setting, then compute the system
     // setting name
-    if let Some(start) = storage_name.find("[\"") {
-        if let Some(end) = storage_name.find("\"]") {
-            system_setting = Cow::Owned(format!(
-                "{}{}",
-                &storage_name[..start],
-                &storage_name[end + 2..]
-            ));
-            query_system_setting = true;
-        }
+    if let Some(start) = storage_name.find("[\"")
+        && let Some(end) = storage_name.find("\"]")
+    {
+        system_setting = Cow::Owned(format!(
+            "{}{}",
+            &storage_name[..start],
+            &storage_name[end + 2..]
+        ));
+        query_system_setting = true;
     }
 
     // First find the global option
@@ -977,10 +977,10 @@ impl Builder {
             let name = node.name();
             if name == "sharedFeature" {
                 let mut found = attr(node, "name").and_then(|n| self.shared_by(|f| f.name == n));
-                if found.is_none() {
-                    if let Some(v) = attr(node, "value") {
-                        found = self.shared_by(|f| f.value == v);
-                    }
+                if found.is_none()
+                    && let Some(v) = attr(node, "value")
+                {
+                    found = self.shared_by(|f| f.value == v);
                 }
                 if let Some(i) = found {
                     ret.push(self.override_shared(i, node));
@@ -1274,10 +1274,10 @@ static CACHE: Mutex<Option<Cached>> = Mutex::new(None);
 pub fn get() -> Option<Arc<CustomFeatures>> {
     test_lock::assert_read("custom_features::get");
     let user_dir = paths::get().user_emulation_station.clone();
-    if let Some((dir, catalog)) = &*CACHE.lock().unwrap_or_else(PoisonError::into_inner) {
-        if *dir == user_dir {
-            return catalog.clone();
-        }
+    if let Some((dir, catalog)) = &*CACHE.lock().unwrap_or_else(PoisonError::into_inner)
+        && *dir == user_dir
+    {
+        return catalog.clone();
     }
     let catalog = CustomFeatures::load(&user_dir, SYSTEM_DIR).map(Arc::new);
     *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = Some((user_dir, catalog.clone()));

@@ -173,12 +173,11 @@ impl ImageBatocera {
             },
             ..ImageEffects::default()
         };
-        if self.shader_enabled {
-            if let Some((path, params)) = &self.shader {
-                if let Some(with) = fx.with_shader(path, params) {
-                    fx = with;
-                }
-            }
+        if self.shader_enabled
+            && let Some((path, params)) = &self.shader
+            && let Some(with) = fx.with_shader(path, params)
+        {
+            fx = with;
         }
         fx
     }
@@ -402,10 +401,10 @@ impl ImageComponent {
     /// once if its pixels are reduced too much, so frames are drawn as
     /// with the whole image. Free when the bound is infinite.
     fn check_vram_bound(&mut self, trans: &Transform) {
-        if let Some(bound) = self.pending_bound.take() {
-            if let Some(texture) = self.texture.clone() {
-                self.request_vram_bound(&texture, bound);
-            }
+        if let Some(bound) = self.pending_bound.take()
+            && let Some(texture) = self.texture.clone()
+        {
+            self.request_vram_bound(&texture, bound);
         }
         if self.vram_bound.x == f32::INFINITY && self.vram_bound.y == f32::INFINITY {
             return;
@@ -969,21 +968,20 @@ impl GuiComponent for ImageComponent {
             self.update_playlist(delta_time);
         }
 
-        if self.async_pending {
-            if let Some(texture) = &self.texture {
-                if texture.update_texture_size() {
-                    let size = texture.get_size();
-                    log::debug!(
-                        "ImageComponent::update: async load complete for {} size={}x{} time={}ms",
-                        self.texture_path,
-                        size.x,
-                        size.y,
-                        get_ticks().wrapping_sub(self.async_start_time)
-                    );
-                    self.async_pending = false;
-                    self.resize();
-                }
-            }
+        if self.async_pending
+            && let Some(texture) = &self.texture
+            && texture.update_texture_size()
+        {
+            let size = texture.get_size();
+            log::debug!(
+                "ImageComponent::update: async load complete for {} size={}x{} time={}ms",
+                self.texture_path,
+                size.x,
+                size.y,
+                get_ticks().wrapping_sub(self.async_start_time)
+            );
+            self.async_pending = false;
+            self.resize();
         }
     }
 
@@ -1318,10 +1316,10 @@ impl ImageComponent {
                 }
                 renderer::draw_triangle_strips(&self.vertices);
 
-                if let Some(b) = &self.bato {
-                    if b.reflection != Vec2::ZERO {
-                        self.draw_reflection(b.reflection, b.reflect_on_frame);
-                    }
+                if let Some(b) = &self.bato
+                    && b.reflection != Vec2::ZERO
+                {
+                    self.draw_reflection(b.reflection, b.reflect_on_frame);
                 }
 
                 self.base.render_children(&trans);
@@ -1353,10 +1351,11 @@ impl ImageComponent {
             return None;
         }
         let id = Rc::as_ptr(texture) as usize;
-        if let Some((baked, for_id, for_size)) = &b.baked {
-            if *for_id == id && *for_size == size {
-                return Some(baked.clone());
-            }
+        if let Some((baked, for_id, for_size)) = &b.baked
+            && *for_id == id
+            && *for_size == size
+        {
+            return Some(baked.clone());
         }
         let fx = b.effects(size);
         if fx.is_identity() {
@@ -1551,10 +1550,10 @@ impl ImageComponent {
             Some(Playlist::Animated(_, anim)) => {
                 // the texture was updated in place: only baked effects
                 // are computed again
-                if anim.update(delta_time) {
-                    if let Some(b) = &mut self.bato {
-                        b.baked = None;
-                    }
+                if anim.update(delta_time)
+                    && let Some(b) = &mut self.bato
+                {
+                    b.baked = None;
                 }
                 return;
             }
@@ -1714,10 +1713,10 @@ impl Themed for ImageComponent {
                 let b = self.bato.get_or_insert_with(Default::default);
                 if prop == "enabled" {
                     b.shader_enabled = *f as i32 != 0;
-                } else if let Some((_, params)) = &mut b.shader {
-                    if let Some((_, v)) = params.iter_mut().find(|(n, _)| n == prop) {
-                        *v = crate::core::theme_data::expr::std_to_string(f64::from(*f));
-                    }
+                } else if let Some((_, params)) = &mut b.shader
+                    && let Some((_, v)) = params.iter_mut().find(|(n, _)| n == prop)
+                {
+                    *v = crate::core::theme_data::expr::std_to_string(f64::from(*f));
                 }
                 b.baked = None;
             }

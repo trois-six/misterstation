@@ -750,10 +750,10 @@ pub fn unlock_sounds() -> Vec<String> {
         };
         for entry in entries.flatten() {
             let name = entry.file_name().to_string_lossy().into_owned();
-            if let Some(stem) = name.strip_suffix(".ogg") {
-                if !sounds.iter().any(|s| s == stem) {
-                    sounds.push(stem.to_owned());
-                }
+            if let Some(stem) = name.strip_suffix(".ogg")
+                && !sounds.iter().any(|s| s == stem)
+            {
+                sounds.push(stem.to_owned());
             }
         }
     }

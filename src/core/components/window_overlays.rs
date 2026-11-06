@@ -816,20 +816,20 @@ pub fn render(transform: &Transform, gui_count: usize) {
     }
     with(|o| {
         let menu_open = gui_count >= 2;
-        if !menu_open || !o.settings.full_screen_menus {
-            if let Some(clock) = &mut o.clock {
-                clock.render(transform);
-            }
+        if (!menu_open || !o.settings.full_screen_menus)
+            && let Some(clock) = &mut o.clock
+        {
+            clock.render(transform);
         }
-        if !menu_open || !o.settings.small_screen {
-            if let Some(activity) = &mut o.activity {
-                activity.render(transform);
-            }
+        if (!menu_open || !o.settings.small_screen)
+            && let Some(activity) = &mut o.activity
+        {
+            activity.render(transform);
         }
-        if !menu_open || !o.settings.full_screen_menus {
-            if let Some(battery) = &mut o.battery {
-                battery.render(transform);
-            }
+        if (!menu_open || !o.settings.full_screen_menus)
+            && let Some(battery) = &mut o.battery
+        {
+            battery.render(transform);
         }
         renderer::set_matrix(transform);
     });

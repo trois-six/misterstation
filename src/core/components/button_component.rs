@@ -155,10 +155,10 @@ impl GuiComponent for ButtonComponent {
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         if config.is_mapped_to("a", input) && input.value != 0 {
-            if self.enabled {
-                if let Some(f) = self.pressed_func.clone() {
-                    f();
-                }
+            if self.enabled
+                && let Some(f) = self.pressed_func.clone()
+            {
+                f();
             }
             return true;
         }

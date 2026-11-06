@@ -223,10 +223,8 @@ pub(crate) fn test_state() -> TestState {
 pub(crate) fn restore_test_state((level, open): TestState) {
     REPORTING_LEVEL.store(level, Ordering::Relaxed);
     log::set_max_level(get_reporting_level().to_filter());
-    if !open {
-        if let Some(mut output) = file().take() {
-            let _ = output.flush();
-        }
+    if !open && let Some(mut output) = file().take() {
+        let _ = output.flush();
     }
 }
 

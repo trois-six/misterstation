@@ -255,11 +255,9 @@ pub fn remove_gui(id: ComponentId) {
         Some((gui, was_top && !w.gui_stack.is_empty()))
     });
     if let Some((gui, new_top)) = removed {
-        if new_top {
-            if let Some(top) = peek_gui() {
-                request_help_prompts_update();
-                call_top_window(top, true);
-            }
+        if new_top && let Some(top) = peek_gui() {
+            request_help_prompts_update();
+            call_top_window(top, true);
         }
         defer(move || drop(gui));
     }

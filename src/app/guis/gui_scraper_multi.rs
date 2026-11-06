@@ -427,10 +427,10 @@ fn keep_user_metadata(metadata: &mut MetaDataList, previous: &MetaDataList) {
     for mdd in previous.get_mdd() {
         // ES bug fixed: the user's sort name was replaced by the result's
         // (always empty)
-        if mdd.is_statistic || matches!(mdd.key, "favorite" | "hidden" | "kidgame" | "sortname") {
-            if let Some(value) = previous.get_opt(mdd.key) {
-                metadata.set(mdd.key, value.to_owned());
-            }
+        if (mdd.is_statistic || matches!(mdd.key, "favorite" | "hidden" | "kidgame" | "sortname"))
+            && let Some(value) = previous.get_opt(mdd.key)
+        {
+            metadata.set(mdd.key, value.to_owned());
         }
     }
 }

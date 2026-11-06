@@ -1139,20 +1139,20 @@ impl Joystick {
     pub fn poll_all_values(&mut self, state: &DeviceState, out: &mut VecDeque<Event>) {
         // Poll all axis
         for code in ABS_X..ABS_MAX {
-            if self.config.has_abs[code] {
-                if let Some(v) = state.abs[code] {
-                    let v = self.config.abs_correct[code].apply(v);
-                    self.private_axis(self.config.abs_map[code], v, out);
-                }
+            if self.config.has_abs[code]
+                && let Some(v) = state.abs[code]
+            {
+                let v = self.config.abs_correct[code].apply(v);
+                self.private_axis(self.config.abs_map[code], v, out);
             }
         }
         // Poll all digital hats
         for code in ABS_HAT0X..=ABS_HAT3Y {
             let base = code - ABS_HAT0X;
-            if self.config.has_hat[base / 2] {
-                if let Some(v) = state.abs[code] {
-                    self.handle_hat(base / 2, base % 2, v, out);
-                }
+            if self.config.has_hat[base / 2]
+                && let Some(v) = state.abs[code]
+            {
+                self.handle_hat(base / 2, base % 2, v, out);
             }
         }
         // Poll all buttons
@@ -1453,27 +1453,27 @@ impl EvdevEventSource {
         }
         // Opening input devices can generate synchronous device I/O, so
         // avoid it if we can
-        if let Some(mtime) = dir_mtime(&self.opts.input_dir) {
-            if mtime != self.last_dir_mtime || force {
-                let mut nodes: Vec<(i32, i32, Vec<u8>)> = std::fs::read_dir(&self.opts.input_dir)
-                    .map(|d| {
-                        d.flatten()
-                            .map(|e| e.file_name().as_bytes().to_vec())
-                            .filter(|n| Self::is_event_node(n))
-                            .map(|n| {
-                                let num = atoi(&n[5..]);
-                                (num, self.event_joystick_index(num), n)
-                            })
-                            .collect()
-                    })
-                    .unwrap_or_default();
-                nodes.sort_by(|a, b| sort_entries((a.0, a.1), (b.0, b.1)));
-                for (_, _, n) in nodes {
-                    let path = self.opts.input_dir.join(std::ffi::OsStr::from_bytes(&n));
-                    self.maybe_add_device(&path);
-                }
-                self.last_dir_mtime = mtime;
+        if let Some(mtime) = dir_mtime(&self.opts.input_dir)
+            && (mtime != self.last_dir_mtime || force)
+        {
+            let mut nodes: Vec<(i32, i32, Vec<u8>)> = std::fs::read_dir(&self.opts.input_dir)
+                .map(|d| {
+                    d.flatten()
+                        .map(|e| e.file_name().as_bytes().to_vec())
+                        .filter(|n| Self::is_event_node(n))
+                        .map(|n| {
+                            let num = atoi(&n[5..]);
+                            (num, self.event_joystick_index(num), n)
+                        })
+                        .collect()
+                })
+                .unwrap_or_default();
+            nodes.sort_by(|a, b| sort_entries((a.0, a.1), (b.0, b.1)));
+            for (_, _, n) in nodes {
+                let path = self.opts.input_dir.join(std::ffi::OsStr::from_bytes(&n));
+                self.maybe_add_device(&path);
             }
+            self.last_dir_mtime = mtime;
         }
         self.last_detect = Some(now);
     }

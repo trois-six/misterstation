@@ -78,10 +78,10 @@ pub fn set_music_hooks(hooks: Option<MusicHooks>) {
 
 /// Runs a music hook when `StopMusicOnScreenSaver` is on.
 fn music_hook(pick: fn(&MusicHooks) -> fn()) {
-    if let Some(hooks) = MUSIC_HOOKS.with(Cell::get) {
-        if settings::get_bool("StopMusicOnScreenSaver") {
-            pick(&hooks)();
-        }
+    if let Some(hooks) = MUSIC_HOOKS.with(Cell::get)
+        && settings::get_bool("StopMusicOnScreenSaver")
+    {
+        pick(&hooks)();
     }
 }
 
@@ -720,12 +720,12 @@ impl ScreenSaver for SystemScreenSaver {
     /// `stopScreenSaver(toResume = false)`.
     fn stop_screen_saver(&mut self, to_resume: bool) {
         remove_title_path();
-        if self.stop_background_audio {
-            if let Some(audio) = self.background_audio.take() {
-                audio.stop();
-                // if we were playing audio, we paused PS
-                power_saver::resume();
-            }
+        if self.stop_background_audio
+            && let Some(audio) = self.background_audio.take()
+        {
+            audio.stop();
+            // if we were playing audio, we paused PS
+            power_saver::resume();
         }
 
         // so that we stop the background audio next time, unless we're restarting the screensaver
@@ -759,11 +759,11 @@ impl ScreenSaver for SystemScreenSaver {
         // ES bug fixed: `mThread` is never initialized by the constructor, so
         // ES joins a garbage pointer when indexing is on and no thread was
         // ever started; `None` here.
-        if settings::get_bool("BackgroundIndexing") {
-            if let Some(thread) = self.thread.take() {
-                self.exit.store(true, Ordering::SeqCst);
-                let _ = thread.join();
-            }
+        if settings::get_bool("BackgroundIndexing")
+            && let Some(thread) = self.thread.take()
+        {
+            self.exit.store(true, Ordering::SeqCst);
+            let _ = thread.join();
         }
 
         // we need this to loop through different videos
@@ -805,12 +805,11 @@ impl ScreenSaver for SystemScreenSaver {
             }
 
             // Check if slideshow then loop background music
-            if slideshow {
-                if let Some(audio) = &self.background_audio {
-                    if !audio.is_playing() {
-                        audio.play();
-                    }
-                }
+            if slideshow
+                && let Some(audio) = &self.background_audio
+                && !audio.is_playing()
+            {
+                audio.play();
             }
         } else if self.image_screensaver.is_some() && slideshow {
             Self::set_background();
@@ -818,28 +817,29 @@ impl ScreenSaver for SystemScreenSaver {
             // Only render the image if the state requires it
             let opacity = 255 - (self.opacity * 255.0) as u8;
             let viewport = self.viewport();
-            if let Some(image) = &mut self.image_screensaver {
-                if self.state >= State::FadeInVideo && image.has_image() {
-                    image.set_opacity(opacity);
+            if let Some(image) = &mut self.image_screensaver
+                && self.state >= State::FadeInVideo
+                && image.has_image()
+            {
+                image.set_opacity(opacity);
 
-                    let clipped = viewport.push_clip();
-                    image.render(&Transform::IDENTITY);
-                    if clipped {
-                        renderer::pop_clip_rect();
-                    }
+                let clipped = viewport.push_clip();
+                image.render(&Transform::IDENTITY);
+                if clipped {
+                    renderer::pop_clip_rect();
+                }
 
-                    // Batocera's game info, decoration and clock
-                    if let Some(overlay) = &mut self.overlay {
-                        overlay.render(opacity, Some(opacity));
-                    }
+                // Batocera's game info, decoration and clock
+                if let Some(overlay) = &mut self.overlay {
+                    overlay.render(opacity, Some(opacity));
                 }
             }
 
             // Check if we need to restart the background audio
-            if let Some(audio) = &self.background_audio {
-                if !audio.is_playing() {
-                    audio.play();
-                }
+            if let Some(audio) = &self.background_audio
+                && !audio.is_playing()
+            {
+                audio.play();
             }
         } else if self.state != State::Inactive {
             renderer::set_matrix(&Transform::IDENTITY);
@@ -1050,12 +1050,13 @@ impl MediaProbe {
 
     /// `getVideoPath()`.
     fn video_path(&self, local_art: bool) -> String {
-        if self.video.is_empty() && local_art {
-            if let Some(base) = &self.local_art_base {
-                let path = format!("{base}-video.mp4");
-                if file_system_util::exists(&path) {
-                    return path;
-                }
+        if self.video.is_empty()
+            && local_art
+            && let Some(base) = &self.local_art_base
+        {
+            let path = format!("{base}-video.mp4");
+            if file_system_util::exists(&path) {
+                return path;
             }
         }
         self.video.clone()

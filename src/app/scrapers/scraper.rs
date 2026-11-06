@@ -664,10 +664,10 @@ impl<P: ScraperHttpProcess> AsyncHandle for ScraperHttpRequest<P> {
 
 impl<P: ScraperHttpProcess> ScraperRequest for ScraperHttpRequest<P> {
     fn wait(&mut self) {
-        if !self.over_quota.wait() {
-            if let Some(req) = &mut self.req {
-                req.wait();
-            }
+        if !self.over_quota.wait()
+            && let Some(req) = &mut self.req
+        {
+            req.wait();
         }
     }
 
@@ -1480,10 +1480,9 @@ impl ImageDownloadHandle {
             .req
             .get_response_header("Content-Type")
             .and_then(content_type_extension)
+            && true_ext != ext
         {
-            if true_ext != ext {
-                final_path = change_extension(&self.save_path, &true_ext);
-            }
+            final_path = change_extension(&self.save_path, &true_ext);
         }
 
         if self.streamed {
@@ -1932,10 +1931,10 @@ pub(crate) mod test_util {
             let routes: Vec<TestRoute> = routes
                 .into_iter()
                 .map(|mut r| {
-                    if let Ok(text) = std::str::from_utf8(&r.body) {
-                        if text.contains("{base}") {
-                            r.body = text.replace("{base}", &base).into_bytes();
-                        }
+                    if let Ok(text) = std::str::from_utf8(&r.body)
+                        && text.contains("{base}")
+                    {
+                        r.body = text.replace("{base}", &base).into_bytes();
                     }
                     r
                 })

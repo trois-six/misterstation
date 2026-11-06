@@ -384,16 +384,15 @@ impl StoryboardAnimator {
             for i in 0..self.storyboard.animations.len() {
                 let a = &self.storyboard.animations[i];
                 // Sound is always initially empty
-                if self.enabled[i] && a.kind != AnimationKind::Sound {
-                    if let Some(v) = comp.get_property(&a.property) {
-                        if !self
-                            .initial_properties
-                            .iter()
-                            .any(|(n, _)| n == &a.property)
-                        {
-                            self.initial_properties.push((a.property.clone(), v));
-                        }
-                    }
+                if self.enabled[i]
+                    && a.kind != AnimationKind::Sound
+                    && let Some(v) = comp.get_property(&a.property)
+                    && !self
+                        .initial_properties
+                        .iter()
+                        .any(|(n, _)| n == &a.property)
+                {
+                    self.initial_properties.push((a.property.clone(), v));
                 }
             }
 
@@ -439,10 +438,10 @@ impl StoryboardAnimator {
                 elapsed,
             );
 
-            if !self.is_disabled(&animation.property) {
-                if let Some(value) = &self.current[i].value {
-                    comp.set_property(&animation.property, value);
-                }
+            if !self.is_disabled(&animation.property)
+                && let Some(value) = &self.current[i].value
+            {
+                comp.set_property(&animation.property, value);
             }
 
             if ended {

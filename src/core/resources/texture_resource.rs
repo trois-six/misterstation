@@ -87,10 +87,10 @@ impl Drop for BakedTexture {
     fn drop(&mut self) {
         let _ = BAKED_BYTES.try_with(|b| b.set(b.get().saturating_sub(self.bytes)));
         let _ = BAKED.try_with(|map| {
-            if let Ok(mut map) = map.try_borrow_mut() {
-                if map.get(&self.key).is_some_and(|w| w.strong_count() == 0) {
-                    map.remove(&self.key);
-                }
+            if let Ok(mut map) = map.try_borrow_mut()
+                && map.get(&self.key).is_some_and(|w| w.strong_count() == 0)
+            {
+                map.remove(&self.key);
             }
         });
     }
@@ -731,13 +731,13 @@ impl IReloadable for TextureResource {
             Some(data) => Some(data.clone()),
         };
 
-        if let Some(data) = data {
-            if data.load_status() == LoadStatus::Loaded {
-                data.release_vram();
-                data.release_ram();
+        if let Some(data) = data
+            && data.load_status() == LoadStatus::Loaded
+        {
+            data.release_vram();
+            data.release_ram();
 
-                return true;
-            }
+            return true;
         }
 
         false
@@ -747,10 +747,10 @@ impl IReloadable for TextureResource {
     fn reload(&self) {
         // For dynamically loaded textures the texture manager will load them
         // on demand. For manually loaded textures we have to reload them here
-        if let Some(data) = &self.texture_data {
-            if data.load_status() == LoadStatus::Loading {
-                data.load();
-            }
+        if let Some(data) = &self.texture_data
+            && data.load_status() == LoadStatus::Loading
+        {
+            data.load();
         }
 
         // Uncomment this 2 lines in future release in order to reload texture

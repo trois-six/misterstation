@@ -421,10 +421,8 @@ fn update_notification_hold() {
     } else if !animating && held {
         power_saver::release();
     }
-    if !animating {
-        if let Some(ms) = next_change {
-            power_saver::wake_in(ms);
-        }
+    if !animating && let Some(ms) = next_change {
+        power_saver::wake_in(ms);
     }
 }
 
@@ -942,11 +940,12 @@ fn on_sleep() {
 
     let got_errors = scripting::fire_event("sleep", &[]);
 
-    if got_errors == 0 && with(|w| w.render_screen_saver) {
-        if let Some(ss) = screen_saver() {
-            ss.borrow_mut().stop_screen_saver(false);
-            with(|w| w.render_screen_saver = false);
-        }
+    if got_errors == 0
+        && with(|w| w.render_screen_saver)
+        && let Some(ss) = screen_saver()
+    {
+        ss.borrow_mut().stop_screen_saver(false);
+        with(|w| w.render_screen_saver = false);
     }
 }
 

@@ -153,12 +153,13 @@ impl Binding {
     pub fn resolve_uint(&self, src: &dyn BindingSource) -> u32 {
         let xp = self.text(src, false);
         let mut value = expr::to_integer(&xp) as u32;
-        if xp != "0" && xp != "1" {
-            if let Some(Value::Number(n)) = self.evaluate(src) {
-                // Batocera bug fixed: Batocera converts the result to an
-                // `int`, which overflows for colors of red 0x80 or more
-                value = n as i64 as u32;
-            }
+        if xp != "0"
+            && xp != "1"
+            && let Some(Value::Number(n)) = self.evaluate(src)
+        {
+            // Batocera bug fixed: Batocera converts the result to an
+            // `int`, which overflows for colors of red 0x80 or more
+            value = n as i64 as u32;
         }
         value
     }

@@ -449,13 +449,13 @@ impl VideoPlayer for VideoFfmpegComponent {
         }
         self.paused = false;
         v.is_playing = true;
-        if let Some(ring) = &self.ring {
-            if audio_out::claim(ring) {
-                if self.audio_started {
-                    ring.start();
-                }
-                super::notify_playing(true);
+        if let Some(ring) = &self.ring
+            && audio_out::claim(ring)
+        {
+            if self.audio_started {
+                ring.start();
             }
+            super::notify_playing(true);
         }
         if let Some(media) = &self.media {
             media.resume();

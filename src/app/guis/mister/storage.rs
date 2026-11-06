@@ -776,10 +776,10 @@ fn on_job_done() {
             &[&e],
         )),
     }
-    if let Some(screen) = running.screen {
-        if screen.gui().is_some() {
-            screen.refresh();
-        }
+    if let Some(screen) = running.screen
+        && screen.gui().is_some()
+    {
+        screen.refresh();
     }
 }
 

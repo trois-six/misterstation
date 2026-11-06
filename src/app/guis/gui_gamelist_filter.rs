@@ -184,10 +184,10 @@ fn key_label(r#type: FilterIndexType, key: &str) -> String {
     }
 
     // a tag with its icon
-    if r#type == FilterIndexType::TagFilter {
-        if let [icon] = file_tag::get_display_icons(key)[..] {
-            return format!("{icon} {key}");
-        }
+    if r#type == FilterIndexType::TagFilter
+        && let [icon] = file_tag::get_display_icons(key)[..]
+    {
+        return format!("{icon} {key}");
     }
 
     key.to_owned()

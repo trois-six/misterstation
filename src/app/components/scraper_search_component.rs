@@ -711,12 +711,10 @@ impl ScraperSearchComponent {
         } else {
             let mut row = ComponentListRow::new();
             for i in 0..self.scraper_results.len() {
-                if grouped {
-                    if let Some((_, name)) = groups.iter().find(|(start, _)| *start == i) {
-                        self.result_list
-                            .borrow_mut()
-                            .add_group(&string_util::to_upper(name), false);
-                    }
+                if grouped && let Some((_, name)) = groups.iter().find(|(start, _)| *start == i) {
+                    self.result_list
+                        .borrow_mut()
+                        .add_group(&string_util::to_upper(name), false);
                 }
                 row.elements.clear();
                 row.add_element(

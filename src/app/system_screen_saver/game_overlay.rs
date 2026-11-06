@@ -360,10 +360,10 @@ impl GameOverlay {
                 let image = decoration_image(&sets[set], &system);
                 if !image.is_empty() {
                     let info_file = image.replace(".png", ".info");
-                    if let Ok(json) = std::fs::read(&info_file) {
-                        if let Some(viewport) = info_viewport(&json, screen) {
-                            self.viewport = viewport;
-                        }
+                    if let Ok(json) = std::fs::read(&info_file)
+                        && let Some(viewport) = info_viewport(&json, screen)
+                    {
+                        self.viewport = viewport;
                     }
 
                     if screen.1 <= screen.0 {
@@ -508,11 +508,11 @@ impl GameOverlay {
                 label.render(&t);
             }
 
-            if self.decoration.is_none() || !self.decoration_names_system {
-                if let Some(label) = &mut self.label_system {
-                    label.set_opacity(info);
-                    label.render(&t);
-                }
+            if (self.decoration.is_none() || !self.decoration_names_system)
+                && let Some(label) = &mut self.label_system
+            {
+                label.set_opacity(info);
+                label.render(&t);
             }
         }
 

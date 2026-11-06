@@ -220,10 +220,11 @@ impl Splash {
         let mut image_path = image.to_owned();
 
         let background_theme = theme.get_element(VIEW, "background", "image");
-        if let Some(e) = background_theme {
-            if e.has("path") && resource_manager::file_exists(e.get_string("path")) {
-                image_path = e.get_string("path").to_owned();
-            }
+        if let Some(e) = background_theme
+            && e.has("path")
+            && resource_manager::file_exists(e.get_string("path"))
+        {
+            image_path = e.get_string("path").to_owned();
         }
 
         let mut background = ImageComponent::new_ex(true, false);
@@ -273,10 +274,10 @@ impl Splash {
         }
 
         // Splash background
-        if let Some(e) = theme.get_element(VIEW, "splash", "splash") {
-            if e.has("backgroundColor") {
-                background_color = e.get_uint("backgroundColor");
-            }
+        if let Some(e) = theme.get_element(VIEW, "splash", "splash")
+            && e.has("backgroundColor")
+        {
+            background_color = e.get_uint("backgroundColor");
         }
 
         // Progressbar

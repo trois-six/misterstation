@@ -999,10 +999,11 @@ impl<T: 'static> IListComponent for CarouselComponent<T> {
         self.base.cancel_animation(2);
 
         if self.last_cursor == self.list.cursor {
-            if state == CursorState::Stopped && self.last_cursor_state != state {
-                if let Some(cb) = &self.cursor_changed_callback {
-                    cb(state);
-                }
+            if state == CursorState::Stopped
+                && self.last_cursor_state != state
+                && let Some(cb) = &self.cursor_changed_callback
+            {
+                cb(state);
             }
 
             self.last_cursor_state = state;
@@ -1062,10 +1063,10 @@ impl<T: 'static> IListComponent for CarouselComponent<T> {
                 continue;
             }
 
-            if let Some(logo) = logo_at(i) {
-                if select_storyboard(&logo, "scroll") {
-                    start_storyboard(&logo);
-                }
+            if let Some(logo) = logo_at(i)
+                && select_storyboard(&logo, "scroll")
+            {
+                start_storyboard(&logo);
             }
         }
 

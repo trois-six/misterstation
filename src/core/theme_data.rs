@@ -1437,14 +1437,14 @@ impl ThemeData {
         // parse resolution
         let resolution = root.child("resolution").map_or("", |n| n.text().get());
 
-        if !resolution.is_empty() {
-            if let Some(divider) = resolution.find(' ') {
-                let w = &resolution[..divider];
-                let h = &resolution[divider..];
+        if !resolution.is_empty()
+            && let Some(divider) = resolution.find(' ')
+        {
+            let w = &resolution[..divider];
+            let h = &resolution[divider..];
 
-                self.resolution.x = atof(w);
-                self.resolution.y = atof(h);
-            }
+            self.resolution.x = atof(w);
+            self.resolution.y = atof(h);
         }
 
         self.parse_variables(root)?;

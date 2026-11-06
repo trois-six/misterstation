@@ -746,10 +746,10 @@ fn es_indexable_key(game: &FileData, t: FilterIndexType, secondary: bool) -> Str
         }
         RatingsFilter if !secondary => {
             let rating = md.get("rating");
-            if !rating.is_empty() {
-                if let (value, 1..) = crate::app::meta_data::strtod(rating) {
-                    key = ((value * 5.0 + 0.5) as i32).max(0).to_string() + " STARS";
-                }
+            if !rating.is_empty()
+                && let (value, 1..) = crate::app::meta_data::strtod(rating)
+            {
+                key = ((value * 5.0 + 0.5) as i32).max(0).to_string() + " STARS";
             }
         }
         FavoritesFilter | HiddenFilter | KidgameFilter => {

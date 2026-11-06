@@ -81,10 +81,8 @@ impl IGameListView for FakeView {
         ));
         let parent = game.get_parent();
         game.destroy();
-        if refresh_view {
-            if let Some(parent) = parent {
-                self.on_file_changed(&parent, FileChangeType::FileRemoved);
-            }
+        if refresh_view && let Some(parent) = parent {
+            self.on_file_changed(&parent, FileChangeType::FileRemoved);
         }
     }
     fn get_name(&self) -> &'static str {

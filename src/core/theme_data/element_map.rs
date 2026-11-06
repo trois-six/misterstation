@@ -758,10 +758,10 @@ pub fn find_property_from_base_class(
     let mut current = type_name;
     for _ in 0..BASE_CLASSES.len() {
         let (_, base) = BASE_CLASSES.iter().find(|(t, _)| *t == current)?;
-        if let Some((_, map)) = find_element_type(base) {
-            if let Some(found) = find_property(map, name) {
-                return Some(found);
-            }
+        if let Some((_, map)) = find_element_type(base)
+            && let Some(found) = find_property(map, name)
+        {
+            return Some(found);
         }
         current = base;
     }

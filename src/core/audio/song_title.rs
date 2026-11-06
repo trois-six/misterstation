@@ -29,12 +29,11 @@ const MAX_TEXT_FRAME: u32 = 64 * 1024;
 pub fn song_name(song: &str) -> String {
     let ext = fs::get_extension(song).to_ascii_lowercase();
     // chiptunes mod song titles parsing
-    if let Some((title_offset, title_break)) = mod_title_layout(&ext) {
-        if let Some(name) = mod_title(song, title_offset, title_break) {
-            if !name.is_empty() {
-                return name;
-            }
-        }
+    if let Some((title_offset, title_break)) = mod_title_layout(&ext)
+        && let Some(name) = mod_title(song, title_offset, title_break)
+        && !name.is_empty()
+    {
+        return name;
     }
 
     // now only mp3 will be parsed for ID3: .ogg, .wav and .flac will display file name

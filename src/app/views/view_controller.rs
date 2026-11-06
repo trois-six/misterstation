@@ -298,12 +298,12 @@ pub fn view_transition_style(theme: Option<&ThemeData>) -> String {
     let mut transition_style = settings::get_string("TransitionStyle");
 
     // check <theme defaultTransition> value
-    if transition_style.is_empty() || transition_style == "auto" {
-        if let Some(default_transition) = theme.map(ThemeData::default_transition) {
-            if !default_transition.is_empty() && default_transition != "auto" {
-                transition_style = default_transition.to_owned();
-            }
-        }
+    if (transition_style.is_empty() || transition_style == "auto")
+        && let Some(default_transition) = theme.map(ThemeData::default_transition)
+        && !default_transition.is_empty()
+        && default_transition != "auto"
+    {
+        transition_style = default_transition.to_owned();
     }
 
     if power_saver_instant() {
@@ -412,11 +412,11 @@ pub fn save_state() {
         _ => None,
     };
 
-    if let Some(active_system) = active_system {
-        if settings::get_string("LastSystem") != active_system.get_name() {
-            settings::set_string("LastSystem", active_system.get_name());
-            settings::save_file();
-        }
+    if let Some(active_system) = active_system
+        && settings::get_string("LastSystem") != active_system.get_name()
+    {
+        settings::set_string("LastSystem", active_system.get_name());
+        settings::save_file();
     }
 }
 
@@ -724,14 +724,12 @@ impl ViewController {
     /// view's cursor, else the system shown.
     pub fn get_selected_system(&self) -> Option<SystemDataRef> {
         let state = self.state.borrow().clone();
-        if state.viewing == ViewMode::SystemSelect {
-            if let Some(sv) = self.system_list_view.borrow().as_ref() {
-                if let Ok(sv) = sv.try_borrow() {
-                    if !sv.entries().is_empty() {
-                        return Some(sv.get_selected_system());
-                    }
-                }
-            }
+        if state.viewing == ViewMode::SystemSelect
+            && let Some(sv) = self.system_list_view.borrow().as_ref()
+            && let Ok(sv) = sv.try_borrow()
+            && !sv.entries().is_empty()
+        {
+            return Some(sv.get_selected_system());
         }
         state.system
     }
@@ -773,10 +771,9 @@ impl ViewController {
             dest = dest.get_parent_group_system();
         } else if dest.is_collection()
             && self.get_system_id(&dest) == system_data::with_system_vector(|v| v.len()) as i32
+            && let Some(bundle) = collection_system_manager::get_custom_collections_bundle()
         {
-            if let Some(bundle) = collection_system_manager::get_custom_collections_bundle() {
-                dest = bundle;
-            }
+            dest = bundle;
         }
         let system = &dest;
 

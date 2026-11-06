@@ -799,14 +799,14 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             let list = option_list(&feat.name, &entries, &selected);
 
             let mut desc = feat.description.clone();
-            if !inherited.is_empty() {
-                if let Some((display_name, _)) = entries.iter().find(|(_, v)| *v == inherited) {
-                    let current = format!("Current setting : {display_name}");
-                    if desc.is_empty() {
-                        desc = current;
-                    } else {
-                        desc = desc + "\n" + &current;
-                    }
+            if !inherited.is_empty()
+                && let Some((display_name, _)) = entries.iter().find(|(_, v)| *v == inherited)
+            {
+                let current = format!("Current setting : {display_name}");
+                if desc.is_empty() {
+                    desc = current;
+                } else {
+                    desc = desc + "\n" + &current;
                 }
             }
 

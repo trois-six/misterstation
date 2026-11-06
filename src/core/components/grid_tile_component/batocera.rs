@@ -734,25 +734,25 @@ impl GridTileComponent {
         }
 
         // Other controls (Favorite / Marquee / Overlay)
-        if m.favorite.loaded {
-            if let Some(i) = &mut b.favorite {
-                update_image(i, &m.favorite, offset, area, false);
-            }
+        if m.favorite.loaded
+            && let Some(i) = &mut b.favorite
+        {
+            update_image(i, &m.favorite, offset, area, false);
         }
-        if m.cheevos.loaded {
-            if let Some(i) = &mut b.cheevos {
-                update_image(i, &m.cheevos, offset, area, false);
-            }
+        if m.cheevos.loaded
+            && let Some(i) = &mut b.cheevos
+        {
+            update_image(i, &m.cheevos, offset, area, false);
         }
-        if m.marquee.loaded {
-            if let Some(i) = &mut b.marquee {
-                update_image(i, &m.marquee, offset, area, true);
-            }
+        if m.marquee.loaded
+            && let Some(i) = &mut b.marquee
+        {
+            update_image(i, &m.marquee, offset, area, true);
         }
-        if m.overlay.loaded {
-            if let Some(i) = &mut b.overlay {
-                update_image(i, &m.overlay, offset, area, false);
-            }
+        if m.overlay.loaded
+            && let Some(i) = &mut b.overlay
+        {
+            update_image(i, &m.overlay, offset, area, false);
         }
 
         // Background when SelectionMode == "image"
@@ -895,11 +895,13 @@ impl GridTileComponent {
 
         let ref_z = self.image.borrow().get_z_index();
         let mut overlay_drawn = false;
-        if let Some(o) = &mut b.overlay {
-            if o.has_image() && o.is_visible() && o.get_z_index() < ref_z {
-                o.render(&trans);
-                overlay_drawn = true;
-            }
+        if let Some(o) = &mut b.overlay
+            && o.has_image()
+            && o.is_visible()
+            && o.get_z_index() < ref_z
+        {
+            o.render(&trans);
+            overlay_drawn = true;
         }
         for e in &b.extras {
             let mut e = e.borrow_mut();
@@ -1013,21 +1015,21 @@ impl GridTileComponent {
 
     /// `setFavorite`.
     pub fn set_favorite(&mut self, favorite: bool) {
-        if let Some(f) = self.bato.as_mut().and_then(|b| b.favorite.as_mut()) {
-            if f.is_visible() != favorite {
-                f.set_visible(favorite);
-                self.bato.as_mut().unwrap().dirty = true;
-            }
+        if let Some(f) = self.bato.as_mut().and_then(|b| b.favorite.as_mut())
+            && f.is_visible() != favorite
+        {
+            f.set_visible(favorite);
+            self.bato.as_mut().unwrap().dirty = true;
         }
     }
 
     /// `setCheevos`.
     pub fn set_cheevos(&mut self, cheevos: bool) {
-        if let Some(c) = self.bato.as_mut().and_then(|b| b.cheevos.as_mut()) {
-            if c.is_visible() != cheevos {
-                c.set_visible(cheevos);
-                self.bato.as_mut().unwrap().dirty = true;
-            }
+        if let Some(c) = self.bato.as_mut().and_then(|b| b.cheevos.as_mut())
+            && c.is_visible() != cheevos
+        {
+            c.set_visible(cheevos);
+            self.bato.as_mut().unwrap().dirty = true;
         }
     }
 
@@ -1124,12 +1126,11 @@ impl GridTileComponent {
         } else if let Some(b) = &self.bato {
             for comp in &b.extras {
                 let mut c = comp.borrow_mut();
-                if let Some(t) = theme_ext::as_themed(&mut *c) {
-                    if theme_ext::select_storyboard(t, "")
-                        || theme_ext::select_storyboard(t, "scroll")
-                    {
-                        theme_ext::start_storyboard(t);
-                    }
+                if let Some(t) = theme_ext::as_themed(&mut *c)
+                    && (theme_ext::select_storyboard(t, "")
+                        || theme_ext::select_storyboard(t, "scroll"))
+                {
+                    theme_ext::start_storyboard(t);
                 }
             }
         }
@@ -1160,12 +1161,11 @@ impl GridTileComponent {
         for e in &b.extras {
             let mut c = e.borrow_mut();
             c.on_hide();
-            if selected {
-                if let Some(t) = theme_ext::as_themed(&mut *c) {
-                    if theme_ext::is_storyboard_running(t, "") {
-                        theme_ext::deselect_storyboard(t, true);
-                    }
-                }
+            if selected
+                && let Some(t) = theme_ext::as_themed(&mut *c)
+                && theme_ext::is_storyboard_running(t, "")
+            {
+                theme_ext::deselect_storyboard(t, true);
             }
         }
     }

@@ -402,10 +402,10 @@ fn perform(
     }
 
     let result = transfer(agent, url, options, cancel, progress, file);
-    if let Some(output) = output {
-        if !matches!(&result, Ok(reply) if (200..=299).contains(&reply.code)) {
-            let _ = std::fs::remove_file(temp_stream_path(output));
-        }
+    if let Some(output) = output
+        && !matches!(&result, Ok(reply) if (200..=299).contains(&reply.code))
+    {
+        let _ = std::fs::remove_file(temp_stream_path(output));
     }
     result
 }
@@ -733,11 +733,11 @@ impl HttpReq {
     /// Batocera's `wait()`: blocks until the request completes (for worker
     /// threads, never the UI thread); true on success.
     pub fn wait(&mut self) -> bool {
-        if self.status == Status::InProgress {
-            if let Some(rx) = &self.result {
-                let outcome = rx.recv().ok();
-                self.complete(outcome);
-            }
+        if self.status == Status::InProgress
+            && let Some(rx) = &self.result
+        {
+            let outcome = rx.recv().ok();
+            self.complete(outcome);
         }
         self.status == Status::Success
     }

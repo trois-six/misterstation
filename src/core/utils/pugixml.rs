@@ -631,29 +631,32 @@ fn guess_buffer_encoding(data: &[u8]) -> XmlEncoding {
     }
 
     // no known BOM detected; parse declaration
-    if d0 == 0x3c && d1 == 0x3f && d2 == 0x78 && d3 == 0x6d {
-        if let Some(enc) = parse_declaration_encoding(data) {
-            // iso-8859-1 (case-insensitive)
-            if enc.len() == 10
-                && (enc[0] | b' ') == b'i'
-                && (enc[1] | b' ') == b's'
-                && (enc[2] | b' ') == b'o'
-                && &enc[3..] == b"-8859-1"
-            {
-                return E::Latin1;
-            }
+    if d0 == 0x3c
+        && d1 == 0x3f
+        && d2 == 0x78
+        && d3 == 0x6d
+        && let Some(enc) = parse_declaration_encoding(data)
+    {
+        // iso-8859-1 (case-insensitive)
+        if enc.len() == 10
+            && (enc[0] | b' ') == b'i'
+            && (enc[1] | b' ') == b's'
+            && (enc[2] | b' ') == b'o'
+            && &enc[3..] == b"-8859-1"
+        {
+            return E::Latin1;
+        }
 
-            // latin1 (case-insensitive)
-            if enc.len() == 6
-                && (enc[0] | b' ') == b'l'
-                && (enc[1] | b' ') == b'a'
-                && (enc[2] | b' ') == b't'
-                && (enc[3] | b' ') == b'i'
-                && (enc[4] | b' ') == b'n'
-                && enc[5] == b'1'
-            {
-                return E::Latin1;
-            }
+        // latin1 (case-insensitive)
+        if enc.len() == 6
+            && (enc[0] | b' ') == b'l'
+            && (enc[1] | b' ') == b'a'
+            && (enc[2] | b' ') == b't'
+            && (enc[3] | b' ') == b'i'
+            && (enc[4] | b' ') == b'n'
+            && enc[5] == b'1'
+        {
+            return E::Latin1;
         }
     }
 

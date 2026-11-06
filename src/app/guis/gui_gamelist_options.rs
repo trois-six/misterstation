@@ -181,13 +181,12 @@ mod ext {
         let vc = view_controller::get();
         vc.go_to_start();
         vc.reload_all(false);
-        if let Some(name) = go_to {
-            if let Some(system) = collection_system_manager::get_custom_collection_systems()
+        if let Some(name) = go_to
+            && let Some(system) = collection_system_manager::get_custom_collection_systems()
                 .get(name)
                 .map(|d| d.system.clone())
-            {
-                vc.go_to_system_view(&system);
-            }
+        {
+            vc.go_to_system_view(&system);
         }
     }
 

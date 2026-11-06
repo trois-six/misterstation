@@ -35,10 +35,10 @@ pub(super) fn accepts_child(type_name: &str, child: &str) -> bool {
     if child.is_empty() {
         return false;
     }
-    if let Some((_, map)) = element_map::find_element_type(type_name) {
-        if element_map::find_property(map, child).is_some() {
-            return true;
-        }
+    if let Some((_, map)) = element_map::find_element_type(type_name)
+        && element_map::find_property(map, child).is_some()
+    {
+        return true;
     }
     child == "storyboard"
         || child == "shader"
@@ -321,23 +321,21 @@ impl ThemeData {
         // Batocera's theme name rule: these themes' system carousels
         // default to the "fade & slide" transition
         let theme_name = self.bext().env.theme_set.to_ascii_lowercase();
-        if theme_name.contains("next-pixel") || theme_name.contains("alekfull") {
-            if let Some((_, view)) = self.views.iter_mut().find(|(k, _)| *k == "system") {
-                if let Some((_, carousel)) = view
-                    .elements
-                    .iter_mut()
-                    .find(|(k, _)| k == "systemcarousel")
-                {
-                    let current = carousel
-                        .get_property("defaultTransition")
-                        .map(|p| p.s.as_str());
-                    if current.is_none() || current == Some("instant") {
-                        carousel.set(
-                            "defaultTransition",
-                            PropertyValue::String("fade & slide".to_owned()),
-                        );
-                    }
-                }
+        if (theme_name.contains("next-pixel") || theme_name.contains("alekfull"))
+            && let Some((_, view)) = self.views.iter_mut().find(|(k, _)| *k == "system")
+            && let Some((_, carousel)) = view
+                .elements
+                .iter_mut()
+                .find(|(k, _)| k == "systemcarousel")
+        {
+            let current = carousel
+                .get_property("defaultTransition")
+                .map(|p| p.s.as_str());
+            if current.is_none() || current == Some("instant") {
+                carousel.set(
+                    "defaultTransition",
+                    PropertyValue::String("fade & slide".to_owned()),
+                );
             }
         }
 
@@ -413,11 +411,11 @@ impl ThemeData {
         }
 
         let mut val = node.text().get().to_owned();
-        if key == "variable" {
-            if let (Some(name), Some(value)) = (node.attribute("name"), node.attribute("value")) {
-                key = name.value();
-                val = self.resolve_b(value.value());
-            }
+        if key == "variable"
+            && let (Some(name), Some(value)) = (node.attribute("name"), node.attribute("value"))
+        {
+            key = name.value();
+            val = self.resolve_b(value.value());
         }
 
         let (text, number) = if val == "true" || val == "false" {
@@ -512,15 +510,15 @@ impl ThemeData {
                         .collect(),
                 )
             };
-            if let Some(values) = arch_list("ifArch") {
-                if !values.iter().any(|v| *v == env.arch) {
-                    return false;
-                }
+            if let Some(values) = arch_list("ifArch")
+                && !values.iter().any(|v| *v == env.arch)
+            {
+                return false;
             }
-            if let Some(values) = arch_list("ifNotArch") {
-                if values.iter().any(|v| *v == env.arch) {
-                    return false;
-                }
+            if let Some(values) = arch_list("ifNotArch")
+                && values.iter().any(|v| *v == env.arch)
+            {
+                return false;
             }
         }
 
@@ -567,10 +565,10 @@ impl ThemeData {
                 _ => ext.setting(&format!("subset.{subset}")),
             };
         }
-        if selected.is_empty() {
-            if let Some((_, v)) = ext.subset_defaults.iter().find(|(k, _)| k == subset) {
-                selected = v.clone();
-            }
+        if selected.is_empty()
+            && let Some((_, v)) = ext.subset_defaults.iter().find(|(k, _)| k == subset)
+        {
+            selected = v.clone();
         }
         selected
     }
@@ -717,10 +715,10 @@ impl ThemeData {
                     Some(s) => s,
                     None => self.resolve_b(attr("subSetDisplayName")),
                 };
-            if sub_set_display_name.is_empty() {
-                if let Some(v) = self.variables.get(&format!("subset.{subset}")) {
-                    sub_set_display_name = v.clone();
-                }
+            if sub_set_display_name.is_empty()
+                && let Some(v) = self.variables.get(&format!("subset.{subset}"))
+            {
+                sub_set_display_name = v.clone();
             }
             let applies_to_raw = overrides
                 .and_then(|o| o.applies_to)
@@ -1214,10 +1212,12 @@ impl ThemeData {
             let name = node.name();
 
             let mut found = element_map::find_property(type_map, name);
-            if found.is_none() && root_name == "control" && element.r#type != "control" {
-                if let Some((_, map)) = element_map::find_element_type(element.r#type) {
-                    found = element_map::find_property(map, name);
-                }
+            if found.is_none()
+                && root_name == "control"
+                && element.r#type != "control"
+                && let Some((_, map)) = element_map::find_element_type(element.r#type)
+            {
+                found = element_map::find_property(map, name);
             }
 
             // <text><text>...</text></text>: a property without element

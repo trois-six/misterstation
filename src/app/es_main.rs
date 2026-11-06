@@ -809,10 +809,8 @@ impl LaunchPlatform for SharedPlatform {
         drop(events);
         let mut state = self.0.borrow_mut();
         state.close();
-        if for_core {
-            if let Some(screen) = &mut state.screen {
-                screen.release_for_core();
-            }
+        if for_core && let Some(screen) = &mut state.screen {
+            screen.release_for_core();
         }
     }
 

@@ -139,35 +139,35 @@ impl TheGamesDBJSONRequestResources {
         }
 
         for _ in 0..MAX_WAIT_ITER {
-            if let Some(req) = &mut self.gamesdb_developers_resource_request {
-                if save_resource(
+            if let Some(req) = &mut self.gamesdb_developers_resource_request
+                && save_resource(
                     Some(req),
                     &mut self.gamesdb_new_developers_map,
                     "developers",
                     &gen_file_path(DEVELOPERS_JSON_FILE),
-                ) {
-                    self.gamesdb_developers_resource_request = None;
-                }
+                )
+            {
+                self.gamesdb_developers_resource_request = None;
             }
-            if let Some(req) = &mut self.gamesdb_publishers_resource_request {
-                if save_resource(
+            if let Some(req) = &mut self.gamesdb_publishers_resource_request
+                && save_resource(
                     Some(req),
                     &mut self.gamesdb_new_publishers_map,
                     "publishers",
                     &gen_file_path(PUBLISHERS_JSON_FILE),
-                ) {
-                    self.gamesdb_publishers_resource_request = None;
-                }
+                )
+            {
+                self.gamesdb_publishers_resource_request = None;
             }
-            if let Some(req) = &mut self.gamesdb_genres_resource_request {
-                if save_resource(
+            if let Some(req) = &mut self.gamesdb_genres_resource_request
+                && save_resource(
                     Some(req),
                     &mut self.gamesdb_new_genres_map,
                     "genres",
                     &gen_file_path(GENRES_JSON_FILE),
-                ) {
-                    self.gamesdb_genres_resource_request = None;
-                }
+                )
+            {
+                self.gamesdb_genres_resource_request = None;
             }
 
             if self.gamesdb_developers_resource_request.is_none()

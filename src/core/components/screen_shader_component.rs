@@ -121,10 +121,10 @@ impl Themed for ScreenShaderComponent {
         if name == "path" {
             return Some(PropValue::Str(self.shader_path.clone()));
         }
-        if !matches!(name, "pos" | "size" | "zIndex" | "visible") {
-            if let Some((_, v)) = self.parameters.iter().find(|(n, _)| n == name) {
-                return Some(PropValue::Str(v.clone()));
-            }
+        if !matches!(name, "pos" | "size" | "zIndex" | "visible")
+            && let Some((_, v)) = self.parameters.iter().find(|(n, _)| n == name)
+        {
+            return Some(PropValue::Str(v.clone()));
         }
         theme_ext::get_shared_property(self, name)
     }

@@ -382,14 +382,14 @@ impl AudioCvt {
         for filter in &self.filters {
             // A float source (or a float buffer after a byteswap) enters the
             // float filters as raw bytes.
-            if !matches!(filter, Filter::Byteswap | Filter::ToF32(_)) {
-                if let Buf::Bytes(b) = &buf {
-                    let f: Vec<f32> = b[..len_cvt / 4 * 4]
-                        .chunks_exact(4)
-                        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
-                        .collect();
-                    buf = Buf::F32(f);
-                }
+            if !matches!(filter, Filter::Byteswap | Filter::ToF32(_))
+                && let Buf::Bytes(b) = &buf
+            {
+                let f: Vec<f32> = b[..len_cvt / 4 * 4]
+                    .chunks_exact(4)
+                    .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                    .collect();
+                buf = Buf::F32(f);
             }
             buf = match (*filter, buf) {
                 (Filter::Byteswap, Buf::Bytes(mut b)) => {

@@ -376,10 +376,8 @@ fn run(s: &Session, path: &str) {
                 // only grows: no allocation once the buffers exist
                 buf.resize(w as usize * h as usize * 4, 0);
                 let ok = media.convert(&mut buf, w, h);
-                if ok {
-                    if let Some(fx) = effects {
-                        fx.apply(&mut buf, w as usize, h as usize);
-                    }
+                if ok && let Some(fx) = effects {
+                    fx.apply(&mut buf, w as usize, h as usize);
                 }
                 let mut st = lock(&s.state);
                 if ok {

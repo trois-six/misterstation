@@ -356,10 +356,11 @@ pub(crate) fn seven_zip_single_file_size(listing: &str) -> Option<u64> {
                 folder |= f.trim() == "+";
             }
         }
-        if let (Some(path), Some(size)) = (path, size) {
-            if !folder && !path.ends_with(".txt") {
-                files.push(size);
-            }
+        if let (Some(path), Some(size)) = (path, size)
+            && !folder
+            && !path.ends_with(".txt")
+        {
+            files.push(size);
         }
     }
     match files.as_slice() {

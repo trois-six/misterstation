@@ -365,11 +365,12 @@ impl ComponentGrid {
             //spread out on search axis+
             while in_bounds(self.cursor, self.grid_size) {
                 let cursor_entry = self.get_cell_at(self.cursor);
-                if let Some(e) = cursor_entry {
-                    if self.cells[e].can_focus && cursor_entry != current_cursor_entry {
-                        self.on_cursor_moved(orig_cursor, self.cursor);
-                        return true;
-                    }
+                if let Some(e) = cursor_entry
+                    && self.cells[e].can_focus
+                    && cursor_entry != current_cursor_entry
+                {
+                    self.on_cursor_moved(orig_cursor, self.cursor);
+                    return true;
                 }
 
                 self.cursor =
@@ -380,11 +381,12 @@ impl ComponentGrid {
             self.cursor = cur_dir_pos;
             while in_bounds(self.cursor, self.grid_size) {
                 let cursor_entry = self.get_cell_at(self.cursor);
-                if let Some(e) = cursor_entry {
-                    if self.cells[e].can_focus && cursor_entry != current_cursor_entry {
-                        self.on_cursor_moved(orig_cursor, self.cursor);
-                        return true;
-                    }
+                if let Some(e) = cursor_entry
+                    && self.cells[e].can_focus
+                    && cursor_entry != current_cursor_entry
+                {
+                    self.on_cursor_moved(orig_cursor, self.cursor);
+                    return true;
                 }
 
                 self.cursor =
@@ -469,14 +471,13 @@ impl GuiComponent for ComponentGrid {
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if let Some(cursor_entry) = self.get_cell_at(self.cursor) {
-            if self.cells[cursor_entry]
+        if let Some(cursor_entry) = self.get_cell_at(self.cursor)
+            && self.cells[cursor_entry]
                 .component
                 .borrow_mut()
                 .input(config, input)
-            {
-                return true;
-            }
+        {
+            return true;
         }
 
         if input.value == 0 {

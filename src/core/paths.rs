@@ -209,10 +209,10 @@ impl Paths {
         }
         for &key in FILE_KEYS {
             let file = fs::resolve_relative_path(key, relative_to, true, true);
-            if fs::is_regular_file(&file) {
-                if let Some(field) = self.field(key) {
-                    *field = file;
-                }
+            if fs::is_regular_file(&file)
+                && let Some(field) = self.field(key)
+            {
+                *field = file;
             }
         }
     }
@@ -259,10 +259,11 @@ pub fn get() -> Arc<Paths> {
     test_lock::assert_read("paths::get");
     let home = fs::get_home_path();
     let exe = fs::get_exe_path();
-    if let Some((h, e, paths)) = &*CACHE.lock().unwrap_or_else(PoisonError::into_inner) {
-        if *h == home && *e == exe {
-            return paths.clone();
-        }
+    if let Some((h, e, paths)) = &*CACHE.lock().unwrap_or_else(PoisonError::into_inner)
+        && *h == home
+        && *e == exe
+    {
+        return paths.clone();
     }
     let paths = Arc::new(Paths::load(&home, &exe));
     *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = Some((home, exe, paths.clone()));

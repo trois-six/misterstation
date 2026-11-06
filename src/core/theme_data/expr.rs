@@ -312,13 +312,14 @@ fn tokenize(src: &str, as_color: bool) -> Result<Vec<Tok>, ExprError> {
             while j < b.len() && b[j].is_ascii_whitespace() {
                 j += 1;
             }
-            if j < b.len() && b[j] == b'(' {
-                if let Some(dot) = ident.rfind('.').filter(|&d| d > 0 && d + 1 < ident.len()) {
-                    toks.push(Tok::Ident(ident[..dot].to_owned()));
-                    toks.push(Tok::Dot);
-                    toks.push(Tok::Ident(ident[dot + 1..].to_owned()));
-                    continue;
-                }
+            if j < b.len()
+                && b[j] == b'('
+                && let Some(dot) = ident.rfind('.').filter(|&d| d > 0 && d + 1 < ident.len())
+            {
+                toks.push(Tok::Ident(ident[..dot].to_owned()));
+                toks.push(Tok::Dot);
+                toks.push(Tok::Ident(ident[dot + 1..].to_owned()));
+                continue;
             }
             match ident {
                 "and" => toks.push(Tok::Op(BinOp::And)),

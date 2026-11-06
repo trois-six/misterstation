@@ -388,11 +388,12 @@ impl GuiComponent for GuiMsgBox {
             return true;
         }
 
-        if let Some(f) = self.accelerator_func.clone() {
-            if config.is_mapped_to("b", input) && input.value != 0 {
-                f();
-                return true;
-            }
+        if let Some(f) = self.accelerator_func.clone()
+            && config.is_mapped_to("b", input)
+            && input.value != 0
+        {
+            f();
+            return true;
         }
 
         // GuiComponent::input

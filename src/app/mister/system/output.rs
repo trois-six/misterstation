@@ -713,11 +713,12 @@ impl VideoMode {
         }
         let mut cnt = values.len();
         let mut refresh = None;
-        if cnt == 2 && tokens.len() > 2 {
-            if let Some(f) = strtod_whole(tokens[2]) {
-                refresh = Some(f);
-                cnt = 3;
-            }
+        if cnt == 2
+            && tokens.len() > 2
+            && let Some(f) = strtod_whole(tokens[2])
+        {
+            refresh = Some(f);
+            cnt = 3;
         }
         let mut flags = VideoFlags::default();
         for flag in &tokens[cnt..] {

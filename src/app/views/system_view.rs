@@ -797,10 +797,10 @@ impl SystemView {
             }
         }
         // Batocera: <view name="system" extraTransition="...">
-        if let Some(info) = theme.view_info("system") {
-            if !info.extra_transition.is_empty() {
-                self.extra_transition = info.extra_transition.clone();
-            }
+        if let Some(info) = theme.view_info("system")
+            && !info.extra_transition.is_empty()
+        {
+            self.extra_transition = info.extra_transition.clone();
         }
 
         if theme.get_element("system", "systemInfo", "text").is_some() {
@@ -1553,10 +1553,10 @@ impl GuiComponent for SystemView {
 
     fn update(&mut self, delta_time: i32) {
         // Batocera: a long press on Y selects a random system
-        if self.y_button.is_long_pressed(delta_time) {
-            if let Some(system) = SystemData::get_random_system() {
-                self.set_cursor_system(&system);
-            }
+        if self.y_button.is_long_pressed(delta_time)
+            && let Some(system) = SystemData::get_random_system()
+        {
+            self.set_cursor_system(&system);
         }
 
         self.list_update(delta_time);

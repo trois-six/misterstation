@@ -142,23 +142,23 @@ pub fn get_dir_content(path: &str, recursive: bool) -> Vec<String> {
     let mut content_list = Vec::new();
 
     // only parse the directory, if it's a directory
-    if is_directory(&path) {
-        if let Ok(dir) = std::fs::read_dir(&*path) {
-            // loop over all files in the directory
-            // (read_dir already ignores "." and "..")
-            for entry in dir.flatten() {
-                let full_name = entry_path(&path, &entry.file_name());
+    if is_directory(&path)
+        && let Ok(dir) = std::fs::read_dir(&*path)
+    {
+        // loop over all files in the directory
+        // (read_dir already ignores "." and "..")
+        for entry in dir.flatten() {
+            let full_name = entry_path(&path, &entry.file_name());
 
-                // ES merges the sub-list here; the final sort makes the
-                // order of insertion irrelevant
-                let sub = recursive && is_directory(&full_name);
-                if sub {
-                    let children = get_dir_content(&full_name, true);
-                    content_list.push(full_name);
-                    content_list.extend(children);
-                } else {
-                    content_list.push(full_name);
-                }
+            // ES merges the sub-list here; the final sort makes the
+            // order of insertion irrelevant
+            let sub = recursive && is_directory(&full_name);
+            if sub {
+                let children = get_dir_content(&full_name, true);
+                content_list.push(full_name);
+                content_list.extend(children);
+            } else {
+                content_list.push(full_name);
             }
         }
     }
@@ -364,10 +364,10 @@ pub fn get_home_path() -> String {
     }
 
     // check for HOME environment variable
-    if home_path.is_empty() {
-        if let Some(env_home) = std::env::var_os("HOME") {
-            home_path = generic_path(&String::from_utf8_lossy(env_home.as_bytes())).into_owned();
-        }
+    if home_path.is_empty()
+        && let Some(env_home) = std::env::var_os("HOME")
+    {
+        home_path = generic_path(&String::from_utf8_lossy(env_home.as_bytes())).into_owned();
     }
 
     // no homepath found, fall back to current working directory

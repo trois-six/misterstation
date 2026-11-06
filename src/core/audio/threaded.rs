@@ -342,12 +342,10 @@ fn run(output: &Output, mut sink: Box<dyn PcmSink>, chunk: usize) {
                 None => clock = Some((now, 0)),
             }
         }
-        if !failed {
-            if let Err(e) = sink.write(&out) {
-                log::error!("Audio output error: {e}");
-                // keep the device clocked so sounds still advance and end
-                failed = true;
-            }
+        if !failed && let Err(e) = sink.write(&out) {
+            log::error!("Audio output error: {e}");
+            // keep the device clocked so sounds still advance and end
+            failed = true;
         }
         if let Some((_, written)) = clock.as_mut() {
             *written += out_frames;

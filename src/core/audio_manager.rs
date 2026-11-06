@@ -580,10 +580,10 @@ fn music_files() -> Vec<String> {
         dirs.join("\n"),
         if any_system { "" } else { system_name.as_str() }
     );
-    if let Some((k, files)) = cached {
-        if k == key {
-            return files;
-        }
+    if let Some((k, files)) = cached
+        && k == key
+    {
+        return files;
     }
 
     let mut musics = Vec::new();
@@ -887,21 +887,23 @@ pub fn change_playlist(theme: &ThemeData, system_theme_folder: &str, force: bool
     let elem = theme.get_element("system", "directory", "sound");
 
     if settings::get_bool("audio.thememusics") {
-        if let Some(elem) = elem {
-            if elem.has("path") && !settings::get_bool("audio.persystem") {
-                let dir = elem.get_string("path").to_owned();
-                with_state(|s| s.current_theme_music_directory = dir);
-            }
+        if let Some(elem) = elem
+            && elem.has("path")
+            && !settings::get_bool("audio.persystem")
+        {
+            let dir = elem.get_string("path").to_owned();
+            with_state(|s| s.current_theme_music_directory = dir);
         }
 
         let mut bg_sound = String::new();
 
-        if let Some(elem) = theme.get_element("system", "bgsound", "sound") {
-            if elem.has("path") && fs::exists(elem.get_string("path")) {
-                bg_sound = fs::get_canonical_path(elem.get_string("path"));
-                if bg_sound == get_current_song_path() {
-                    return;
-                }
+        if let Some(elem) = theme.get_element("system", "bgsound", "sound")
+            && elem.has("path")
+            && fs::exists(elem.get_string("path"))
+        {
+            bg_sound = fs::get_canonical_path(elem.get_string("path"));
+            if bg_sound == get_current_song_path() {
+                return;
             }
         }
 

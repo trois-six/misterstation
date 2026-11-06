@@ -306,12 +306,13 @@ impl GuiSettings {
         };
         gui.base.add_child(gui.menu.clone());
 
-        if !custom_button.is_empty() && custom_button != "-----" {
-            if let Some(func) = func {
-                gui.menu
-                    .borrow_mut()
-                    .add_button(custom_button, custom_button, move || func());
-            }
+        if !custom_button.is_empty()
+            && custom_button != "-----"
+            && let Some(func) = func
+        {
+            gui.menu
+                .borrow_mut()
+                .add_button(custom_button, custom_button, move || func());
         }
 
         if custom_button != "-----" {
@@ -773,10 +774,8 @@ impl GuiSettings {
             } else {
                 system_conf::set_bool(&id, state)
             };
-            if changed {
-                if let Some(on_changed) = &on_changed {
-                    on_changed();
-                }
+            if changed && let Some(on_changed) = &on_changed {
+                on_changed();
             }
         });
 
@@ -820,10 +819,8 @@ impl GuiSettings {
         self.add_save_func(move || {
             let selected = list.borrow().get_selected();
             let changed = set_string_value(&id, &selected, store_in_settings);
-            if changed {
-                if let Some(on_changed) = &on_changed {
-                    on_changed();
-                }
+            if changed && let Some(on_changed) = &on_changed {
+                on_changed();
             }
         });
 
@@ -873,10 +870,8 @@ impl GuiSettings {
                     changed
                 }
             };
-            if changed {
-                if let Some(on_changed) = &on_changed {
-                    on_changed();
-                }
+            if changed && let Some(on_changed) = &on_changed {
+                on_changed();
             }
         });
 

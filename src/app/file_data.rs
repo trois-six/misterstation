@@ -387,10 +387,10 @@ impl FileData {
             parent.remove_child(self);
         }
 
-        if self.r#type == FileType::Game {
-            if let Some(system) = self.system.upgrade() {
-                system.get_index().borrow_mut().remove_from_index(self);
-            }
+        if self.r#type == FileType::Game
+            && let Some(system) = self.system.upgrade()
+        {
+            system.get_index().borrow_mut().remove_from_index(self);
         }
 
         if let Some(folder) = &self.folder {

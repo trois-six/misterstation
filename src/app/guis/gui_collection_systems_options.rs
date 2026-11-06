@@ -990,14 +990,14 @@ fn apply_settings(state: &State) {
         .default_screen_saver_collection
         .borrow()
         .get_selected_objects();
-    if let Some(selected_collection) = selection.first() {
-        if !selected_collection.is_empty() {
-            let enabled_collections = state.custom_option_list.borrow().get_selected_objects();
-            for name in &enabled_collections {
-                if name == selected_collection {
-                    enabled_collection_name = selected_collection.clone();
-                    break;
-                }
+    if let Some(selected_collection) = selection.first()
+        && !selected_collection.is_empty()
+    {
+        let enabled_collections = state.custom_option_list.borrow().get_selected_objects();
+        for name in &enabled_collections {
+            if name == selected_collection {
+                enabled_collection_name = selected_collection.clone();
+                break;
             }
         }
     }

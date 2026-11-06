@@ -363,10 +363,12 @@ impl<T: 'static> TextListComponent<T> {
     /// The width of the selected entry's text, as `update` measures it.
     fn cursor_text_length(&mut self) -> f32 {
         let name = &self.list.entries[self.list.cursor as usize].name;
-        if let Some(m) = &self.marquee_text {
-            if Rc::ptr_eq(&m.font, &self.font) && m.uppercase == self.uppercase && m.name == *name {
-                return m.length;
-            }
+        if let Some(m) = &self.marquee_text
+            && Rc::ptr_eq(&m.font, &self.font)
+            && m.uppercase == self.uppercase
+            && m.name == *name
+        {
+            return m.length;
         }
 
         let length = if self.uppercase {
@@ -399,10 +401,10 @@ impl<T: 'static> TextListComponent<T> {
     /// The marquee speed: `mFont->sizeText("ABCDEFGHIJKLMNOPQRSTUVWXYZ").x() *
     /// 0.247f`.
     fn marquee_speed(&mut self) -> f32 {
-        if let Some((font, speed)) = &self.marquee_speed {
-            if Rc::ptr_eq(font, &self.font) {
-                return *speed;
-            }
+        if let Some((font, speed)) = &self.marquee_speed
+            && Rc::ptr_eq(font, &self.font)
+        {
+            return *speed;
         }
 
         let speed = self

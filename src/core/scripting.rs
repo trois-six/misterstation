@@ -251,17 +251,17 @@ impl Registry {
         let mut singles = Vec::new();
 
         for root in &roots {
-            if let Some(w) = &mut watcher {
-                if !w.watch_root(root) {
-                    watcher = None;
-                }
+            if let Some(w) = &mut watcher
+                && !w.watch_root(root)
+            {
+                watcher = None;
             }
             for entry in file_system_util::get_dir_content(root, false) {
                 if file_system_util::is_directory(&entry) {
-                    if let Some(w) = &mut watcher {
-                        if !w.watch(&entry) {
-                            watcher = None;
-                        }
+                    if let Some(w) = &mut watcher
+                        && !w.watch(&entry)
+                    {
+                        watcher = None;
                     }
                     let scripts = executable_scripts(&entry);
                     if !scripts.is_empty() {
@@ -578,10 +578,10 @@ mod tests {
     /// Waits (up to 5 s) for the background scripts to write `path`.
     fn wait_for(path: &str, expected: &str) -> String {
         for _ in 0..500 {
-            if let Ok(text) = std::fs::read_to_string(path) {
-                if text == expected {
-                    return text;
-                }
+            if let Ok(text) = std::fs::read_to_string(path)
+                && text == expected
+            {
+                return text;
             }
             std::thread::sleep(std::time::Duration::from_millis(10));
         }

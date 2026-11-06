@@ -559,10 +559,10 @@ fn finished(outcome: Outcome) {
 /// Reloads the screen if it is open.
 fn refresh_screen() {
     let screen = with_state(|s| s.screen.clone()).flatten();
-    if let Some(screen) = screen {
-        if screen.gui().is_some() {
-            screen.refresh();
-        }
+    if let Some(screen) = screen
+        && screen.gui().is_some()
+    {
+        screen.refresh();
     }
 }
 
@@ -797,10 +797,10 @@ fn start_linux(backend: &Arc<dyn UpdatesBackend>, release: Release) {
         Ok(()) => {
             with_state(|s| s.running = Some(Running::Linux));
             // back to the update screen, which shows the update running
-            if let Some(top) = window::peek_gui_id() {
-                if crate::app::guis::mister::system_screen::is_titled(top, tr("LINUX UPDATE")) {
-                    crate::app::guis::gui_settings::delete_gui(top);
-                }
+            if let Some(top) = window::peek_gui_id()
+                && crate::app::guis::mister::system_screen::is_titled(top, tr("LINUX UPDATE"))
+            {
+                crate::app::guis::gui_settings::delete_gui(top);
             }
             refresh_screen();
         }
