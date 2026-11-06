@@ -533,13 +533,12 @@ impl DetailedGameListView {
                 Some(list.get_selected().clone())
             }
         };
-        // Batocera (X2): `FileData::setSelectedGame` (not while scrolling),
-        // only while the view is shown (Batocera's `updateInfoPanel` returns
+        // Batocera (X2): `FileData::setSelectedGame` for the game the panel
+        // shows (none while scrolling fast, unless `ScrollLoadMedias` asks
+        // for every game: Batocera's `isScrolling()` is false then), only
+        // while the view is shown (Batocera's `updateInfoPanel` returns
         // early when hidden; ES's panel is still updated here)
-        if let Some(file) = file
-            .as_ref()
-            .filter(|_| self.basic.simple.showing && !self.basic.list.borrow().is_scrolling())
-        {
+        if let Some(file) = file.as_ref().filter(|_| self.basic.simple.showing) {
             super::set_selected_game(file);
         }
 
@@ -778,7 +777,8 @@ impl GuiComponent for DetailedGameListView {
         }
         let file = {
             let list = self.basic.list.borrow();
-            (list.size() != 0 && !list.is_scrolling()).then(|| list.get_selected().clone())
+            (list.size() != 0 && !is_scrolling_without_medias(list.is_scrolling()))
+                .then(|| list.get_selected().clone())
         };
         if let Some(file) = file {
             super::set_selected_game(&file);
@@ -877,6 +877,48 @@ mod tests {
         v.input(&keyboard(), key("up", 1));
         v.input(&keyboard(), key("up", 0));
         assert_eq!(tts::take_spoken(), alpha);
+        tts::finish();
+    }
+
+    #[test]
+    fn fast_scrolls_announce_every_game_with_scroll_load_medias() {
+        use crate::core::text_to_speech::test_support as tts;
+        let env = setup();
+        let files: Vec<String> = (0..40).map(|i| format!("g{i:02}.nes")).collect();
+        let files: Vec<&str> = files.iter().map(String::as_str).collect();
+        let s = add_system(&env, "nes", &files);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        v.on_show();
+        tts::start(None);
+        let config = keyboard();
+
+        // ES's default: nothing while the list scrolls fast, the game it
+        // stops on when released
+        v.input(&config, key("down", 1));
+        assert_eq!(tts::take_texts().len(), 1);
+        v.update(600);
+        v.update(200);
+        assert!(v.basic.list.borrow().is_scrolling());
+        assert!(tts::take_texts().is_empty());
+        v.input(&config, key("down", 0));
+        let stopped = v.basic.list.borrow().get_selected().get_name();
+        assert_eq!(tts::take_texts(), [stopped]);
+
+        // Batocera's `ScrollLoadMedias`: every game passed is announced
+        // (and fires `game-selected`), the panel follows it
+        settings::set_bool("ScrollLoadMedias", true);
+        v.input(&config, key("down", 1));
+        v.update(600);
+        v.update(200);
+        assert!(v.basic.list.borrow().is_scrolling());
+        let spoken = tts::take_texts();
+        let cursor = v.basic.list.borrow().get_selected().get_name();
+        assert!(spoken.len() >= 3, "{spoken:?}");
+        assert_eq!(spoken.last(), Some(&cursor));
+        assert_eq!(text(&v.md.name), cursor);
+        v.input(&config, key("down", 0));
+        settings::set_bool("ScrollLoadMedias", false);
         tts::finish();
     }
 

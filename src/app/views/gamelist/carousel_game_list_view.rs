@@ -193,11 +193,9 @@ impl CarouselGameListView {
                 Some(list.get_selected().clone())
             }
         };
-        // Batocera (X2): `FileData::setSelectedGame`, while shown and stopped
-        if let Some(file) = file
-            .as_ref()
-            .filter(|_| self.simple.showing && !self.list.borrow().is_scrolling())
-        {
+        // Batocera (X2): `FileData::setSelectedGame` for the game the panel
+        // shows (every game with `ScrollLoadMedias`), while shown
+        if let Some(file) = file.as_ref().filter(|_| self.simple.showing) {
             super::set_selected_game(file);
         }
 

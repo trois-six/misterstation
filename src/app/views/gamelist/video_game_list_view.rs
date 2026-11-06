@@ -180,13 +180,12 @@ impl VideoGameListView {
                 Some(list.get_selected().clone())
             }
         };
-        // Batocera (X2): `FileData::setSelectedGame` (not while scrolling),
-        // only while the view is shown (Batocera's `updateInfoPanel` returns
+        // Batocera (X2): `FileData::setSelectedGame` for the game the panel
+        // shows (none while scrolling fast, unless `ScrollLoadMedias` asks
+        // for every game: Batocera's `isScrolling()` is false then), only
+        // while the view is shown (Batocera's `updateInfoPanel` returns
         // early when hidden; ES's panel is still updated here)
-        if let Some(file) = file
-            .as_ref()
-            .filter(|_| self.basic.simple.showing && !self.basic.list.borrow().is_scrolling())
-        {
+        if let Some(file) = file.as_ref().filter(|_| self.basic.simple.showing) {
             super::set_selected_game(file);
         }
 

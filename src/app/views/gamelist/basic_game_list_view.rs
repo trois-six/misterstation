@@ -9,6 +9,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
+use super::detailed_game_list_view::is_scrolling_without_medias;
 use super::game_name_formatter;
 use super::i_game_list_view::{self, IGameListView, add_child};
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
@@ -168,10 +169,13 @@ pub trait BasicGameListViewImpl: SimpleGameListView {
     }
 
     /// The selected entry, `None` while the list is empty or scrolling
-    /// (what Batocera binds its extras and info panel to).
+    /// fast (what Batocera binds its extras and info panel to; with
+    /// `ScrollLoadMedias`, Batocera's `isScrolling()` is false: every
+    /// entry passed).
     fn basic_selected_file(&self) -> Option<FileDataRef> {
         let list = self.basic().list.borrow();
-        (list.size() != 0 && !list.is_scrolling()).then(|| list.get_selected().clone())
+        (list.size() != 0 && !is_scrolling_without_medias(list.is_scrolling()))
+            .then(|| list.get_selected().clone())
     }
 
     /// `BasicGameListView::getCursor`.
