@@ -17,6 +17,7 @@ use std::rc::Rc;
 use crate::app::file_data::FileChangeType;
 use crate::app::file_sorts::{self, Comparator};
 use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
@@ -90,9 +91,17 @@ impl GuiFastSelect {
         let size = gui.base.size();
 
         let theme = gui.game_list.borrow().get_theme();
+        // Batocera has no fast select: with a `batocera` theme, what the
+        // theme's `fastSelect` view does not style takes the menu look
+        // (the frame, the title for the letter, the text for the sort)
+        let menu = menu_theme();
+        let menu = menu.themed.then_some(menu);
 
         {
             let mut background = gui.background.borrow_mut();
+            if let Some(menu) = &menu {
+                menu.apply_frame(&mut background);
+            }
             background.apply_theme(&theme, "fastSelect", "windowBackground", PATH);
             background.fit_to(size, Vec3::ZERO, Vec2::ZERO);
         }
@@ -102,6 +111,10 @@ impl GuiFastSelect {
             let mut letter = gui.letter_text.borrow_mut();
             letter.set_size(size.x, size.y * 0.75);
             letter.set_horizontal_alignment(Alignment::Center);
+            if let Some(menu) = &menu {
+                letter.set_font(Some(menu.title_font()));
+                letter.set_color(menu.title_color);
+            }
             letter.apply_theme(&theme, "fastSelect", "letter", FONT_PATH | COLOR);
             // TODO - set font size
         }
@@ -112,6 +125,10 @@ impl GuiFastSelect {
             sort.set_position(0.0, size.y * 0.75, 0.0);
             sort.set_size(size.x, size.y * 0.25);
             sort.set_horizontal_alignment(Alignment::Center);
+            if let Some(menu) = &menu {
+                sort.set_font(Some(menu.text_font()));
+                sort.set_color(menu.text_color);
+            }
             sort.apply_theme(&theme, "fastSelect", "subtext", FONT_PATH | COLOR);
             // TODO - set font size
         }

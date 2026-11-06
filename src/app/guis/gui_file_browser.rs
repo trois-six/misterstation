@@ -22,6 +22,7 @@ use std::rc::{Rc, Weak};
 
 use crate::app::guis::gui_settings::system_help_style;
 use crate::core::components::menu_component::MenuComponent;
+use crate::core::components::menu_theme::full_screen_menus;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
@@ -371,8 +372,16 @@ fn navigate_to(menu: &Rc<RefCell<MenuComponent>>, state: &Rc<RefCell<BrowserStat
     }
 
     // centerWindow
-    let w = m.get_size().x;
-    m.set_size(w, renderer::get_screen_height() as f32 * 0.875);
+    if full_screen_menus() {
+        // Batocera: full-screen menus (a `batocera` menu theme)
+        m.set_size(
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+    } else {
+        let w = m.get_size().x;
+        m.set_size(w, renderer::get_screen_height() as f32 * 0.875);
+    }
     let size = m.get_size();
     m.set_position(
         (renderer::get_screen_width() as f32 - size.x) / 2.0,

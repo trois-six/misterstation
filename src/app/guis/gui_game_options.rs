@@ -48,7 +48,9 @@ use crate::app::scrapers::scraper::{ScraperSearchParams, ScraperSearchResult};
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::gamelist::hooks;
 use crate::app::views::ui_mode_controller;
-use crate::core::components::menu_component::MenuComponent;
+use crate::core::components::image_component::ImageComponent;
+use crate::core::components::menu_component::{MenuComponent, MenuTitleImage};
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
@@ -479,9 +481,21 @@ impl GuiGameOptions {
             system: system.clone(),
         });
 
-        // the game's name as title (Batocera shows its marquee instead
-        // when there is one: a restyle, ES's look is kept)
+        // the game's name as title; with a `batocera` menu theme, its
+        // marquee in place of the title when there is one (Batocera; ES's
+        // look is kept with RetroPie themes)
         let menu = gui_component::make(MenuComponent::new(&game.get_name()));
+        if menu_theme().themed {
+            let logo = game.get_marquee_path();
+            if !logo.is_empty() && file_system_util::exists(&logo) {
+                let image = gui_component::make(ImageComponent::new());
+                image.borrow_mut().set_image(&logo, false);
+                let mut m = menu.borrow_mut();
+                // a subtitle line under the image's height, hidden by it
+                m.set_subtitle("fake");
+                m.set_title_image(Some(MenuTitleImage::image(image)), true);
+            }
+        }
         base.add_child(menu.clone());
 
         let full = ui_mode_controller::is_ui_mode_full();

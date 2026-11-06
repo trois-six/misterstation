@@ -24,6 +24,7 @@ use crate::app::retro_achievements::{
     self as ra, Account, RetroAchievementGame, RetroAchievementInfo, cache,
 };
 use crate::core::components::component_list::{ComponentListRow, UpdateType};
+use crate::core::components::menu_component::MenuTitleImage;
 use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::text_component::TextComponent;
 use crate::core::components::web_image_component::WebImageComponent;
@@ -389,33 +390,15 @@ pub fn center_window(s: &mut GuiSettings) {
     );
 }
 
-/// The image drawn at the left of a menu's title (Batocera's
-/// `setTitleImage`).
-pub struct TitleImage(Rc<RefCell<WebImageComponent>>);
-
-impl TitleImage {
-    pub fn new(url: &str) -> Self {
-        let image = gui_component::make(WebImageComponent::new());
-        image.borrow_mut().set_image(url, false);
-        Self(image)
-    }
-
-    pub fn update(&self, delta_time: i32) {
-        self.0.borrow_mut().update(delta_time);
-    }
-
-    /// Draws the image in the title row of `s`'s menu.
-    pub fn render(&self, s: &mut GuiSettings, parent_trans: &Transform) {
-        let menu = s.menu().clone();
-        let mut menu = menu.borrow_mut();
-        let height = menu.get_title_height() * 0.8;
-        let pad = menu.get_title_height() * 0.1;
-        let trans = *parent_trans * s.get_transform() * menu.get_transform();
-        let mut image = self.0.borrow_mut();
-        image.image_mut().set_max_size(height, height);
-        image.set_position(pad * 2.0, pad, 0.0);
-        image.render(&trans);
-    }
+/// Batocera's `setTitleImage(image)`: the downloaded image `url` in the
+/// header of `s`'s menu, at the right of the title (the header updates
+/// it, which downloads it when first drawn).
+pub fn set_title_image(s: &GuiSettings, url: &str) {
+    let image = gui_component::make(WebImageComponent::new());
+    image.borrow_mut().set_image(url, false);
+    s.menu()
+        .borrow_mut()
+        .set_title_image(Some(MenuTitleImage::web(image)), false);
 }
 
 // The profile -----------------------------------------------------------------
@@ -537,7 +520,6 @@ pub fn game_progress(game: &RetroAchievementGame) -> String {
 /// `GuiRetroAchievements`.
 pub struct GuiRetroAchievements {
     settings: GuiSettings,
-    title_image: Option<TitleImage>,
     /// The local games, by RetroAchievements id.
     games: HashMap<String, FileDataRef>,
 }
@@ -552,7 +534,6 @@ impl GuiRetroAchievements {
             s.set_subtitle(&ra.error);
             return Self {
                 settings: s,
-                title_image: None,
                 games: HashMap::new(),
             };
         }
@@ -566,7 +547,9 @@ impl GuiRetroAchievements {
         }
         s.set_subtitle(&txt);
 
-        let title_image = (!ra.userpic.is_empty()).then(|| TitleImage::new(&ra.userpic));
+        if !ra.userpic.is_empty() {
+            set_title_image(&s, &ra.userpic);
+        }
 
         let games = ra::local_games();
         for game in &ra.games {
@@ -618,11 +601,7 @@ impl GuiRetroAchievements {
             })));
 
         center_window(&mut s);
-        Self {
-            settings: s,
-            title_image,
-            games,
-        }
+        Self { settings: s, games }
     }
 
     /// The menu (tests).
@@ -660,16 +639,10 @@ impl GuiComponent for GuiRetroAchievements {
 
     fn update(&mut self, delta_time: i32) {
         self.settings.update(delta_time);
-        if let Some(image) = &self.title_image {
-            image.update(delta_time);
-        }
     }
 
     fn render(&mut self, parent_trans: &Transform) {
         self.settings.render(parent_trans);
-        if let Some(image) = &self.title_image {
-            image.render(&mut self.settings, parent_trans);
-        }
     }
 
     fn get_help_style(&mut self) -> HelpStyle {

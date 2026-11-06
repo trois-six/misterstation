@@ -14,6 +14,7 @@ use super::gui_screensaver_options::{
     forward_screensaver_options,
 };
 use crate::core::components::component_list::ComponentListRow;
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
@@ -25,7 +26,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::locale::{n_, tr};
 use crate::core::math;
 use crate::core::power_saver;
-use crate::core::resources::font::{Alignment, Font, font_size_small};
+use crate::core::resources::font::Alignment;
 use crate::core::settings;
 #[cfg(feature = "omxplayer")]
 use crate::core::window;
@@ -287,11 +288,12 @@ impl GuiVideoScreensaverOptions {
 }
 
 /// `std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF)`.
+/// Batocera: the menu theme's font and color (the same by default).
 fn small_text() -> Rc<std::cell::RefCell<TextComponent>> {
     gui_component::make(TextComponent::with_text(
         "",
-        Font::get(font_size_small() as i32, Font::get_default_path()),
-        0x777777FF,
+        menu_theme().text_small_font(),
+        menu_theme().text_small_color,
         Alignment::start(),
     ))
 }

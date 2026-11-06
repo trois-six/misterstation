@@ -14,6 +14,7 @@ use super::gui_screensaver_options::{
     forward_screensaver_options,
 };
 use crate::core::components::component_list::ComponentListRow;
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -21,7 +22,7 @@ use crate::core::gui_component::{self, ComponentRef, GuiComponent};
 use crate::core::locale::tr;
 use crate::core::math::{self, Vec2};
 use crate::core::power_saver;
-use crate::core::resources::font::{Alignment, Font, font_size_medium, font_size_small};
+use crate::core::resources::font::Alignment;
 use crate::core::settings;
 use crate::core::utils::string_util;
 
@@ -144,7 +145,7 @@ impl GuiSlideshowScreensaverOptions {
         // set y-size >0 on last TextComponent in menu to assure proper fit into available row height
         sss_video_filter.borrow_mut().set_size_v(Vec2::new(
             0.0,
-            Font::get(font_size_small() as i32, Font::get_default_path()).get_letter_height(),
+            menu_theme().text_small_font().get_letter_height(),
         ));
         s.add_editable_text_component(
             &row,
@@ -175,8 +176,8 @@ impl GuiSlideshowScreensaverOptions {
 
         let lbl = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(label),
-            Font::get(font_size_medium() as i32, Font::get_default_path()),
-            0x777777FF,
+            menu_theme().text_font(),
+            menu_theme().text_color,
             Alignment::start(),
         ));
         row.add_element(lbl, true, true); // label
@@ -188,11 +189,12 @@ impl GuiSlideshowScreensaverOptions {
 }
 
 /// `std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF)`.
+/// Batocera: the menu theme's font and color (the same by default).
 fn small_text() -> Rc<RefCell<TextComponent>> {
     gui_component::make(TextComponent::with_text(
         "",
-        Font::get(font_size_small() as i32, Font::get_default_path()),
-        0x777777FF,
+        menu_theme().text_small_font(),
+        menu_theme().text_small_color,
         Alignment::start(),
     ))
 }

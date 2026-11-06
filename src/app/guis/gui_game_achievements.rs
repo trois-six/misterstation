@@ -15,7 +15,9 @@ use std::rc::Rc;
 
 use crate::app::file_data::FileDataRef;
 use crate::app::guis::gui_loading::GuiLoading;
-use crate::app::guis::gui_retro_achievements::{AchievementRow, TitleImage, center_window, launch};
+use crate::app::guis::gui_retro_achievements::{
+    AchievementRow, center_window, launch, set_title_image,
+};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::retro_achievements::{
     self as ra, Account, Achievement, GameInfoAndUserProgress, cache,
@@ -115,7 +117,6 @@ pub fn summary(info: &GameInfoAndUserProgress) -> String {
 /// `GuiGameAchievements`.
 pub struct GuiGameAchievements {
     settings: GuiSettings,
-    title_image: TitleImage,
     /// The local game (`mFile`).
     file: Option<FileDataRef>,
 }
@@ -152,12 +153,9 @@ impl GuiGameAchievements {
                 .add_row_ex(&list_row, false, false, &a.id);
         }
 
+        set_title_image(&s, &info.image_url());
         center_window(&mut s);
-        Self {
-            settings: s,
-            title_image: TitleImage::new(&info.image_url()),
-            file,
-        }
+        Self { settings: s, file }
     }
 
     /// The menu (tests).
@@ -186,12 +184,10 @@ impl GuiComponent for GuiGameAchievements {
 
     fn update(&mut self, delta_time: i32) {
         self.settings.update(delta_time);
-        self.title_image.update(delta_time);
     }
 
     fn render(&mut self, parent_trans: &Transform) {
         self.settings.render(parent_trans);
-        self.title_image.render(&mut self.settings, parent_trans);
     }
 
     fn get_help_style(&mut self) -> HelpStyle {

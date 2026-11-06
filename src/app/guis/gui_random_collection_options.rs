@@ -16,7 +16,8 @@ use crate::app::collection_system_manager::{
 };
 use crate::app::system_data::{self, SystemDataRef};
 use crate::core::components::component_list::ComponentListRow;
-use crate::core::components::menu_component::{MenuComponent, make_arrow};
+use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
@@ -24,7 +25,7 @@ use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::tr;
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font, font_size_medium};
+use crate::core::resources::font::{Alignment, Font};
 use crate::core::settings;
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -61,9 +62,10 @@ pub struct GuiRandomCollectionOptions {
     state: Rc<State>,
 }
 
-/// `Font::get(FONT_SIZE_MEDIUM)`.
+/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
+/// the same font by default).
 fn font_medium() -> Rc<Font> {
-    Font::get(font_size_medium() as i32, Font::get_default_path())
+    menu_theme().text_font()
 }
 
 impl GuiRandomCollectionOptions {
@@ -100,12 +102,9 @@ impl GuiRandomCollectionOptions {
         menu.borrow_mut()
             .add_button(tr("CANCEL"), "cancel", move || delete_gui(id));
 
-        let menu_width = menu.borrow().get_size().x;
-        menu.borrow_mut().set_position(
-            (renderer::get_screen_width() as f32 - menu_width) / 2.0,
-            renderer::get_screen_height() as f32 * 0.15,
-            0.0,
-        );
+        // Batocera: centered when menus are full screen
+        let pos = menu_position(menu.borrow().get_size());
+        menu.borrow_mut().set_position(pos.x, pos.y, 0.0);
 
         Self { base, menu, state }
     }
@@ -131,18 +130,24 @@ fn initialize_menu(
     // get collections
     {
         let weak = weak.clone();
-        add_entry(menu, tr("INCLUDE SYSTEMS"), 0x777777FF, true, move || {
-            if let Some(state) = weak.upgrade() {
-                select_systems(&state);
-            }
-        });
+        add_entry(
+            menu,
+            tr("INCLUDE SYSTEMS"),
+            menu_theme().text_color,
+            true,
+            move || {
+                if let Some(state) = weak.upgrade() {
+                    select_systems(&state);
+                }
+            },
+        );
     }
     {
         let weak = weak.clone();
         add_entry(
             menu,
             tr("INCLUDE AUTO COLLECTIONS"),
-            0x777777FF,
+            menu_theme().text_color,
             true,
             move || {
                 if let Some(state) = weak.upgrade() {
@@ -156,7 +161,7 @@ fn initialize_menu(
         add_entry(
             menu,
             tr("INCLUDE CUSTOM COLLECTIONS"),
-            0x777777FF,
+            menu_theme().text_color,
             true,
             move || {
                 if let Some(state) = weak.upgrade() {
@@ -370,7 +375,7 @@ fn select_entries(
                 gui_component::make(TextComponent::with_text(
                     &string_util::to_upper(&label),
                     font_medium(),
-                    0x777777FF,
+                    menu_theme().text_color,
                     Alignment::start(),
                 )),
                 true,

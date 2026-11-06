@@ -11,6 +11,7 @@ use super::gui_slideshow_screensaver_options::GuiSlideshowScreensaverOptions;
 use super::gui_video_screensaver_options::GuiVideoScreensaverOptions;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::menu_component::make_arrow;
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
@@ -20,7 +21,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::locale::{self, n_, tr};
 use crate::core::math;
 use crate::core::power_saver;
-use crate::core::resources::font::{Alignment, Font, font_size_medium};
+use crate::core::resources::font::Alignment;
 use crate::core::settings::{self, ONE_MINUTE_IN_MS};
 use crate::core::window;
 
@@ -192,11 +193,12 @@ impl GuiGeneralScreensaverOptions {
 }
 
 /// `std::make_shared<TextComponent>(mWindow, text, Font::get(FONT_SIZE_MEDIUM), 0x777777FF)`.
+/// Batocera: the menu theme's font and color (the same by default).
 fn medium_text(text: &str) -> Rc<std::cell::RefCell<TextComponent>> {
     gui_component::make(TextComponent::with_text(
         text,
-        Font::get(font_size_medium() as i32, Font::get_default_path()),
-        0x777777FF,
+        menu_theme().text_font(),
+        menu_theme().text_color,
         Alignment::start(),
     ))
 }
@@ -384,5 +386,43 @@ mod tests {
         env.press(KEY_START);
         assert_eq!(window::get_gui_stack_size(), 1);
         set_defaults();
+    }
+
+    /// A `batocera` menu theme: the rows take the menu theme's text font
+    /// and color (ES's hard-coded ones with RetroPie themes), and the menu
+    /// fills a small screen, centered.
+    #[test]
+    fn batocera_menu_theme_styles_the_rows() {
+        use crate::core::components::i_list::IListComponent;
+        use crate::core::components::test_util::use_blur_menu_theme;
+        use crate::core::gui_component::GuiComponent;
+        let _env = Env::new();
+        set_defaults();
+        let label = |s: &GuiGeneralScreensaverOptions| {
+            let menu = s.menu().borrow();
+            let list = menu.list().borrow();
+            let c = list.ilist().entries[0].data.elements[0].component.clone();
+            let c = c.borrow();
+            let t = c.as_any().downcast_ref::<TextComponent>().unwrap();
+            (t.get_color(), t.get_font().unwrap())
+        };
+        use_blur_menu_theme(true);
+        let s = GuiGeneralScreensaverOptions::new("SS");
+        let (color, font) = label(&s);
+        assert_eq!(color, 0x969696FF);
+        assert!(Rc::ptr_eq(
+            &font,
+            &crate::core::components::menu_theme::menu_theme().text_font()
+        ));
+        settings::set_string("FullScreenMenu", "true");
+        let s = GuiGeneralScreensaverOptions::new("SS");
+        assert_eq!(s.menu().borrow().get_position().y, 0.0);
+        assert_eq!(s.menu().borrow().get_size().y, 720.0);
+        settings::set_string("FullScreenMenu", "");
+
+        use_blur_menu_theme(false);
+        let s = GuiGeneralScreensaverOptions::new("SS");
+        assert_eq!(label(&s).0, 0x777777FF);
+        assert_eq!(s.menu().borrow().get_position().y, 720.0 * 0.15);
     }
 }

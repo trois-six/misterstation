@@ -45,6 +45,7 @@ use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{
     MenuFrameShader, make_button_grid, title_vert_padding,
 };
+use crate::core::components::menu_theme::full_screen_menus;
 use crate::core::components::menu_theme::{MenuTheme, menu_theme};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::option_list_component::OptionListComponent;
@@ -956,9 +957,18 @@ impl GuiMetaDataEd {
         };
 
         // resize + center
-        let width = renderer::get_screen_height()
-            .min((renderer::get_screen_width() as f32 * 0.90) as i32) as f32;
-        gui.set_size(width, renderer::get_screen_height() as f32 * 0.82);
+        if full_screen_menus() {
+            // Batocera: full-screen menus (a `batocera` menu theme)
+            gui.set_size(
+                renderer::get_screen_width() as f32,
+                renderer::get_screen_height() as f32,
+            );
+        } else {
+            let width = renderer::get_screen_height()
+                .min((renderer::get_screen_width() as f32 * 0.90) as i32)
+                as f32;
+            gui.set_size(width, renderer::get_screen_height() as f32 * 0.82);
+        }
         let size = gui.get_size();
         gui.set_position(
             (renderer::get_screen_width() as f32 - size.x) / 2.0,

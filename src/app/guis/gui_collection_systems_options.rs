@@ -54,7 +54,8 @@ use crate::app::file_filter_index::CollectionFilter;
 use crate::app::platform_id::PlatformId;
 use crate::app::system_data::{self, SystemData};
 use crate::core::components::component_list::ComponentListRow;
-use crate::core::components::menu_component::{MenuComponent, make_arrow};
+use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -63,8 +64,7 @@ use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{self, tr};
-use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font, font_size_medium, font_size_small};
+use crate::core::resources::font::{Alignment, Font};
 use crate::core::settings;
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -314,9 +314,10 @@ pub struct GuiCollectionSystemsOptions {
     state: Rc<State>,
 }
 
-/// `Font::get(FONT_SIZE_MEDIUM)`.
+/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
+/// the same font by default).
 fn font_medium() -> Rc<Font> {
-    Font::get(font_size_medium() as i32, Font::get_default_path())
+    menu_theme().text_font()
 }
 
 /// `std::make_shared<SwitchComponent>(mWindow)` set to the `setting`.
@@ -436,7 +437,7 @@ fn initialize_menu(
     add_entry(
         menu,
         tr("RANDOM GAME COLLECTION SETTINGS"),
-        0x777777FF,
+        menu_theme().text_color,
         true,
         open_random_collection_settings,
     );
@@ -453,7 +454,7 @@ fn initialize_menu(
                     &[&string_util::to_upper(editing)],
                 ),
                 font_medium(),
-                0x777777FF,
+                menu_theme().text_color,
                 Alignment::start(),
             )),
             true,
@@ -474,7 +475,7 @@ fn initialize_menu(
         ] {
             let weak = weak.clone();
             let unused_folders = unused_folders.clone();
-            add_entry(menu, label, 0x777777FF, true, move || {
+            add_entry(menu, label, menu_theme().text_color, true, move || {
                 create_custom_collection(&weak, &unused_folders, label, dynamic);
             });
         }
@@ -572,9 +573,13 @@ fn initialize_menu(
     // there is no options catalog (GAME SETTINGS then only holds tools
     // and accounts)
     if crate::app::custom_features::get().is_none() {
-        add_entry(menu, tr("UPDATE GAMELISTS"), 0x777777FF, false, || {
-            super::gui_menu::update_game_lists(true)
-        });
+        add_entry(
+            menu,
+            tr("UPDATE GAMELISTS"),
+            menu_theme().text_color,
+            false,
+            || super::gui_menu::update_game_lists(true),
+        );
     }
 
     // double press to remove from favorites
@@ -625,12 +630,9 @@ fn initialize_menu(
         });
     }
 
-    let menu_width = menu.borrow().get_size().x;
-    menu.borrow_mut().set_position(
-        (renderer::get_screen_width() as f32 - menu_width) / 2.0,
-        renderer::get_screen_height() as f32 * 0.15,
-        0.0,
-    );
+    // Batocera: centered when menus are full screen
+    let pos = menu_position(menu.borrow().get_size());
+    menu.borrow_mut().set_position(pos.x, pos.y, 0.0);
 
     State {
         id,
@@ -768,8 +770,8 @@ fn create_custom_collection(
 
         let theme_folder = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(name),
-            Font::get(font_size_small() as i32, Font::get_default_path()),
-            0x777777FF,
+            menu_theme().text_small_font(),
+            menu_theme().text_small_color,
             Alignment::start(),
         ));
         row.add_element(theme_folder, true, true);

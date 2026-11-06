@@ -38,7 +38,7 @@ use crate::app::views::view_controller;
 use crate::app::volume_control;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::{MenuComponent, make_arrow};
+use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
 use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
@@ -1325,12 +1325,9 @@ impl GuiUnlockUiMode {
             renderer::get_screen_width() as f32,
             renderer::get_screen_height() as f32,
         );
-        let menu_width = gui.menu.borrow().get_size().x;
-        gui.menu.borrow_mut().set_position(
-            (gui.base.size().x - menu_width) / 2.0,
-            renderer::get_screen_height() as f32 * 0.15,
-            0.0,
-        );
+        // Batocera: centered when menus are full screen
+        let pos = menu_position(gui.menu.borrow().get_size());
+        gui.menu.borrow_mut().set_position(pos.x, pos.y, 0.0);
         gui
     }
 

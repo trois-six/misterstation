@@ -35,7 +35,7 @@ use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::ui_mode_controller;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::MenuComponent;
+use crate::core::components::menu_component::{MenuComponent, menu_position};
 use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
@@ -47,7 +47,7 @@ use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::tr;
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font, font_size_medium};
+use crate::core::resources::font::Alignment;
 use crate::core::utils::string_util;
 use crate::core::window;
 
@@ -314,8 +314,8 @@ impl GuiGamelistFilter {
             row.add_element(
                 gui_component::make(TextComponent::with_text(
                     tr("RESET ALL FILTERS"),
-                    Font::get(font_size_medium() as i32, Font::get_default_path()),
-                    0x777777FF,
+                    menu_theme().text_font(),
+                    menu_theme().text_color,
                     Alignment::start(),
                 )),
                 true,
@@ -336,12 +336,9 @@ impl GuiGamelistFilter {
             .borrow_mut()
             .add_button(tr("BACK"), "back", move || state.apply_filters());
 
-        let menu_size = self.menu.borrow().get_size();
-        self.menu.borrow_mut().set_position(
-            (renderer::get_screen_width() as f32 - menu_size.x) / 2.0,
-            renderer::get_screen_height() as f32 * 0.15,
-            0.0,
-        );
+        // Batocera: centered when menus are full screen
+        let pos = menu_position(self.menu.borrow().get_size());
+        self.menu.borrow_mut().set_position(pos.x, pos.y, 0.0);
     }
 
     /// `addTextFilterToMenu` (Batocera, dynamic collections).

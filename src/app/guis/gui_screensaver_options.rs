@@ -17,7 +17,8 @@ use super::gui_settings::{
 use crate::app::guis::gui_file_browser::{FileTypes, GuiFileBrowser, OkCallback};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::MenuComponent;
+use crate::core::components::menu_component::{MenuComponent, menu_position};
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -30,7 +31,7 @@ use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{n_, tr};
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font, font_size_medium};
+use crate::core::resources::font::Alignment;
 use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
@@ -66,12 +67,9 @@ impl GuiScreensaverOptions {
             renderer::get_screen_width() as f32,
             renderer::get_screen_height() as f32,
         );
-        let menu_width = gui.menu.borrow().get_size().x;
-        gui.menu.borrow_mut().set_position(
-            (gui.base.size().x - menu_width) / 2.0,
-            renderer::get_screen_height() as f32 * 0.15,
-            0.0,
-        );
+        // Batocera: centered when menus are full screen
+        let pos = menu_position(gui.menu.borrow().get_size());
+        gui.menu.borrow_mut().set_position(pos.x, pos.y, 0.0);
 
         // ~GuiScreensaverOptions: just calls save(). ES quirk: being called
         // from the base destructor, the virtual call runs this class's
@@ -116,8 +114,8 @@ impl GuiScreensaverOptions {
 
         let lbl = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(label),
-            Font::get(font_size_medium() as i32, Font::get_default_path()),
-            0x777777FF,
+            menu_theme().text_font(),
+            menu_theme().text_color,
             Alignment::start(),
         ));
         let letter_height = lbl
@@ -179,8 +177,8 @@ impl GuiScreensaverOptions {
 
         let lbl = gui_component::make(TextComponent::with_text(
             &string_util::to_upper(label),
-            Font::get(font_size_medium() as i32, Font::get_default_path()),
-            0x777777FF,
+            menu_theme().text_font(),
+            menu_theme().text_color,
             Alignment::start(),
         ));
         let letter_height = lbl

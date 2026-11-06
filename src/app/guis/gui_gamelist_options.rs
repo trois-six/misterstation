@@ -63,7 +63,7 @@ use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{self, tr};
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font, font_size_medium};
+use crate::core::resources::font::{Alignment, Font};
 use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
@@ -264,18 +264,20 @@ pub fn entries_letters(files: &[FileDataRef]) -> Vec<String> {
     letters.into_iter().collect()
 }
 
-/// `Font::get(FONT_SIZE_MEDIUM)`.
+/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
+/// the same font by default).
 fn font_medium() -> Rc<Font> {
-    Font::get(font_size_medium() as i32, Font::get_default_path())
+    menu_theme().text_font()
 }
 
 /// A row label: `TextComponent(window, text, Font::get(FONT_SIZE_MEDIUM),
-/// 0x777777FF)`.
+/// 0x777777FF)` (Batocera: the menu theme's text font and color, the same
+/// by default).
 fn label(text: &str) -> Rc<RefCell<TextComponent>> {
     gui_component::make(TextComponent::with_text(
         text,
         font_medium(),
-        0x777777FF,
+        menu_theme().text_color,
         Alignment::start(),
     ))
 }

@@ -40,14 +40,13 @@ use crate::app::scrapers::scraper::{
 };
 use crate::app::scrapers::threaded_scraper::{self, ScrapeSearch};
 use crate::app::system_data::{self, SystemDataRef};
-use crate::core::components::menu_component::MenuComponent;
+use crate::core::components::menu_component::{MenuComponent, menu_position};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{n_, tr};
-use crate::core::renderer;
 use crate::core::utils::{file_system_util, time_util};
 use crate::core::{settings, window};
 
@@ -447,12 +446,9 @@ impl GuiScraperStart {
             window::remove_gui(id);
         });
 
-        let menu_size = menu.borrow().get_size();
-        menu.borrow_mut().set_position(
-            (renderer::get_screen_width() as f32 - menu_size.x) / 2.0,
-            renderer::get_screen_height() as f32 * 0.15,
-            0.0,
-        );
+        // Batocera: centered when menus are full screen
+        let pos = menu_position(menu.borrow().get_size());
+        menu.borrow_mut().set_position(pos.x, pos.y, 0.0);
 
         Self { base, menu, state }
     }
