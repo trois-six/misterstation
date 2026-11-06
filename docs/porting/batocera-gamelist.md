@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T11:46:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:16:24Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -127,7 +127,20 @@ mouse click), see "Changes needed elsewhere".
   unchanged: Batocera's `IList` fades it in and out with the scroll tier
   whatever `ScrollLoadMedias` says (the setting only makes `isScrolling()`
   false and every cursor change `CURSOR_STOPPED`), and its text list and
-  grid draw it unconditionally, as `i_list.rs` does.
+  grid draw it unconditionally, as `i_list.rs` does. Since
+  `isScrolling()` is false, Batocera's `FileData::setSelectedGame` runs
+  for every game the scroll passes, in every view (the basic list's
+  extras follow them too): the `game-selected` scripts fire and the
+  screen reader speaks each name, each one interrupting the previous one
+  (`is_scrolling_without_medias` gates them as it gates the panel). Cost
+  without a script or a screen reader, per game passed (at most about 60
+  per second at the fastest tier, one per 16 ms): the reader's flag, then
+  `scripting::fire_event`'s registry check (the script folders' names
+  built, one non-blocking inotify read, a hash lookup), measured at about
+  1 us per game on the development machine (about 10 to 20 us estimated
+  on the A9: about 0.1 % of a core during the fastest scroll); with a
+  `game-selected` script, one process spawned per game passed, as
+  Batocera.
 * V9 folder preview, in every dialect: a folder without description shows
   "This folder contains N game(s), including:" and its first six
   displayed entries, and, when it has no image, the image of its first
@@ -135,8 +148,10 @@ mouse click), see "Changes needed elsewhere".
   entry) and one image path lookup per game until one is found, on cursor
   moves onto a folder only. The 3x2 thumbnail mosaic of Batocera is not
   drawn (it needs image children inside `ImageComponent`).
-* V12 elements (`BatoceraDetails`, Batocera themes only): `md_marquee`,
-  `md_fanart`, `md_titleshot`, `md_boxart`, `md_wheel`, `md_cartridge`,
+* V12 elements (`BatoceraDetails`, Batocera themes only): `md_marquee`
+  (Batocera's info panel has no other marquee: with a Batocera theme the
+  detailed, video and grid views hide ES's marquee and no longer load its
+  image, so `md_marquee` is drawn once), `md_fanart`, `md_titleshot`, `md_boxart`, `md_wheel`, `md_cartridge`,
   `md_boxback`, `md_mix` (with Batocera's fallbacks) and their `_only`
   forms; `md_flag` (`:/flags/<flag>.png` of `lang_parser::get_flag`, the
   language detected on first use); images shown by a property:

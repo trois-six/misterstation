@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera theme dialect: rendering in the core components"
-description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements, video picture effects and sizes, the menus themed by the menu view, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once), with their costs."
+description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T16:22:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:16:24Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -299,6 +299,26 @@ read the grid's view, a custom view's name included, where ES's read
 | `gridtile` `selectionMode` (`image`), `imageSizeMode`, `reflexion` | the background framing the image, the image's fit, its mirror |
 | children of the default `gridtile` | drawn by z-index around the image; `activate` / `deactivate` / `scroll` storyboards follow the selection |
 
+The grid's `showVideoAtDelay` (milliseconds; negative turns it off) gives
+the tiles Batocera's per-tile video (`TileVideo`): the selected tile plays
+its game's video after that delay, growing from its center (Batocera's
+`size` effect), above the image (z-index 11), themed by a `gridtile` or
+`gridtile.video` video element (its path aside). With `imageSizeMode
+minSize` the video covers the image area (cropped, the image's
+`roundCorners`) and the image is no longer drawn once it faded in; else
+it fills the image's column. While it fades in, the `:videoplaying`
+variants (`gridtile:videoplaying` or `gridtile.text:videoplaying`,
+`gridtile.image:videoplaying`, `gridtile.marquee:videoplaying`,
+`gridtile.overlay:videoplaying`; the favorite and achievements flags keep
+their `:selected` ones, as in Batocera) are mixed in from the selected
+ones (a cubic ease in), and used once it faded in. Deselecting the tile
+(moving, the fastest scroll tier, a theme change) stops it. One video at
+most decodes in the grid: the player is created when a tile with a video
+is first selected, and only the selected tile is given its game's path
+(`ImageGridObject::video_path`, looked up for that tile only: Batocera
+gives every tile its path, checking each file exists); the other tiles
+create, open and decode nothing.
+
 The `:selected` values are mixed with the default ones by the selection
 zoom. The `gridtile` properties ES has keep ES's rendering (decisions C18
 to C20: the selected tile's size and colors, the padding and corner size
@@ -328,14 +348,16 @@ renderer; a RetroPie video's `picture_effects()` is `None` and the decoder
 tests one `Option` per picture.
 
 * `<shader>`: the shaders the software renderer bakes into images and
-  that apply to a picture alone, `grayscale` (with `colorize`) and
-  `negative` (with `saturation`), are applied to each picture with the
-  other picture effects, through the screen effects' code; `shadow`
-  (drawn inside the image's quad from its alpha), `crt`, `pixelate`,
-  `blur` and theme GLSL files are not rendered on videos (they would be a
-  per-picture blur or a per-frame pass; Batocera's GL 2.1 renderer drops
-  the latter too). The snapshot keeps its own (Batocera's
-  `mStaticImage.setCustomShader`, see "Deferred").
+  that apply to a picture alone are applied to each picture with the
+  other picture effects: `grayscale` (with `colorize`) and `negative`
+  (with `saturation`) through the screen effects' code, `pixelate`
+  (`pixelSize` over the drawn size: each texel takes the color of its
+  cell's first texel, as the shader samples it; one pass copying whole
+  rows, no allocation). The snapshot image gets the video's shader
+  (Batocera's `mStaticImage.setCustomShader`,
+  `ImageComponent::set_custom_shader`), baked as an image's. Not rendered
+  on pictures (see "Deferred"): `shadow`, `scanlines`, `crt`, `blur`,
+  `border` and theme GLSL files.
 * `minSize` (Batocera's `setMinSize`, `batocera` dialect): the video
   covers the box, its overflowing sides cut equally (`crop`). The player
   lays the box out as with `size`; `VideoBase::picture_crop` gives the
@@ -348,12 +370,11 @@ tests one `Option` per picture.
   (Batocera's `mStaticImage.setMaxSize`). A box with a zero side is laid
   out as `size` does (Batocera would cut the whole picture).
 * `linearSmooth` (Batocera: the video texture's `GL_LINEAR`
-  magnification): the FFmpeg player then converts each picture to the
-  drawn size even when it is larger than the video (its scaler
-  interpolates, bilinear on the A9 build), instead of the video's size
-  magnified by the renderer with ES's nearest filter. The libVLC player
-  (PC builds) keeps its pictures at the video's size, magnified as every
-  texture (see "Deviations").
+  magnification): the players then convert each picture to the drawn
+  size even when it is larger than the video (their scalers interpolate:
+  bilinear on the A9 FFmpeg build; libVLC is asked for pictures of that
+  size, `video::smooth_video_size`), instead of the video's size
+  magnified by the renderer with ES's nearest filter.
 
 ## Menu theming
 
@@ -530,16 +551,16 @@ frame; here:
 
 | Batocera (GL, per draw or frame) | MiSTerStation | Cost |
 |---|---|---|
-| image `saturation`, `<shader>` `grayscale` / `negative` / `shadow`, `roundCorners` | baked once into a texture variant (`TextureResource::baked`): keyed by texture, size and effects, shared, counted in `MaxVRAM`; reduced to about the display size when the source is twice as large or more | bake: one pass over the (reduced) image, about 3 to 8 ms once for a 600x800 source on the A9; draw: a plain image draw |
+| image `saturation`, `<shader>` `grayscale` / `negative` / `shadow` / `pixelate`, `roundCorners` | baked once into a texture variant (`TextureResource::baked`): keyed by texture, size and effects, shared, counted in `MaxVRAM`; reduced to about the display size when the source is twice as large or more | bake: one pass over the (reduced) image, about 3 to 8 ms once for a 600x800 source on the A9; draw: a plain image draw |
 | image `reflexion` | one more quad with a vertex alpha gradient, like Batocera | one image draw when dirty |
 | text `reflexion` (every glyph redrawn with gradient colors) | the text's coverage baked once into an alpha texture, one mirrored quad with the gradient in its vertex colors | `w x h` bytes per text; one quad per draw |
-| video `saturation`, `roundCorners` (shader uniforms, stencil) | applied to each picture where the player converts it | FFmpeg: on the decoder thread, about 1 ms per 320x240 picture for the saturation, a few thousand pixels for the corners; nothing on the UI thread |
+| video `saturation`, `roundCorners`, `<shader>` `grayscale` / `negative` / `pixelate` (shader uniforms, stencil) | applied to each picture where the player converts it | FFmpeg: on the decoder thread, about 1 ms per 320x240 picture for the saturation, a few thousand pixels for the corners; nothing on the UI thread |
 | `vscrolleffect` (top and bottom 4 px of a vertical marquee fading) | the glyphs crossing the bands cut at their edges, the alpha ramp in the vertex colors | the text recorded twice per drawn frame (once offscreen); glyphs outside the box dropped |
 | text glow (1 + 8 x size redraws per frame) | the text rasterized once offscreen (`record_offscreen` + `software::rasterize`), the ring of copies composited into one alpha layer (`1 - prod(1 - a c)`, exact up to rounding) | `(w + 4g)(h + 4g)` bytes; one draw instead of 8g + 1; rebuilt on text, style or opacity change |
 | `screenshader` `grayscale` / `negative` / `scanlines` (copy + pass + texture per frame) | recorded per frame (`push_screen_effect`), applied while the dirty rows are copied to the framebuffer (`Blitter`), or to a copy of the dirty area for other surfaces | a few operations per changed pixel; 0 on a static screen; the shadow frame stays clean |
 | `fadeShader` blur behind menus (kawase 5/9 passes at full size) | `MenuBackgroundShader`: the frozen frame read back once (`capture_frame`), reduced 2x (360 lines) or 4x (720 lines), three box passes each way, bilinear upsample, cached until the stack is back to one GUI | 360p: about 5 to 15 ms once, 0.9 MB while a menu is open; 0 per frame |
 | `menuShader` (post-process shader of the menu frame, e.g. carbon's `gaussianblur.glsl` or `blur.glsl`, each frame on its first draw, cached) | `MenuShaderLayer`: the commands recorded so far rasterized over the frame's inside plus 50 px (`rasterize_recorded`), the same reduced-resolution blur (carbon's disc: same deviation, 65 / 49 gain), the inside kept as a texture until the frame moves; skipped while the frame is opaque | 360p: about 22 M instructions (36 ms) once per menu opened, 341 KB while it is open; 0 per frame |
-| `crt`, `pixelate`, region `blur`, custom GLSL | not rendered by the software renderer (like Batocera's GL 2.1 renderer) | 0 |
+| `crt`, region `blur`, custom GLSL; `pixelate` as a screen shader | not rendered by the software renderer (like Batocera's GL 2.1 renderer) | 0 |
 
 Scanline rows follow GL's row parity (rows counted from the bottom).
 
@@ -565,7 +586,9 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | `shared` false | 0 | 0 | one more texture of the file |
 | Grid tile parts | a component per themed part and tile | layout of the changed tiles, setters only on changed values | the parts drawn; labels with glow rasterized once per text |
 | Video `minSize`, `<shader>` tint | 0 | 0 | a texture coordinate crop; the tint: one pass over each picture with the other picture effects (FFmpeg: on the decoder thread, about 1 ms per 320x240 picture) |
-| Video `linearSmooth` (FFmpeg) | 0 | 0 | the scaler outputs the drawn size: a 320x240 video in a 640x480 box converts 4 times the pixels on the decoder thread (bilinear), the renderer copies instead of magnifying |
+| Video `linearSmooth` | 0 | 0 | the scaler outputs the drawn size: a 320x240 video in a 640x480 box converts 4 times the pixels on the decoder thread (FFmpeg, bilinear; libVLC: its own threads, a buffer and texture of the drawn size), the renderer copies instead of magnifying |
+| Video and image `pixelate` | 0 | images: baked once | videos: one pass per picture with the other picture effects, whole rows copied (`memcpy`) and the first row of each cell read texel by texel (320x240: well under 0.5 ms on the decoder thread) |
+| Grid tile video (`showVideoAtDelay`) | 0: no player until a tile with a video is selected | the selected tile's video path looked up (metadata, local art cached), the path compared; a player created the first time each tile is selected (a `VideoComponent`, about 1 KB; stopped players hold no decoder), the video started after the delay | the selected tile's video only, as a view's video (FFmpeg: decoded at the selected tile's size, `OptimizeVideo`); the tile's layout recomputed while it fades in (200 ms) |
 | Vertical marquee fades | 0 | 0 | per drawn frame (one pixel step every `autoScrollSpeed` ms): the text recorded once more offscreen and its visible glyphs copied (a 2,000-glyph description: about 0.1 ms on the A9); no allocation once warm |
 | `menuShader` | 0 | per menu or popup frame drawn first or moved: about 22 M instructions at 360p (36 ms), 41 M at 720p (55 to 70 M for the whole opening frame's addition, measured); 341 KB / 1.4 MB per open frame | 0 (the cached texture drawn where the frame is dirty) |
 | Menu theming | the `menu` view parsed with the theme | the bridge rebuilt once per theme change, its fonts loaded when the first menu opens | per drawn menu frame: one `set_menu_color` per element of the visible rows (a comparison unless the color changes), the visible rows walked twice; 0 with a RetroPie theme |
@@ -590,9 +613,14 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   similar radius.
 * Image `linearSmooth` is stored; the software renderer magnifies with
   nearest sampling as for every ES texture. Video `linearSmooth` gives
-  interpolated pictures with the FFmpeg player only (libVLC's pictures
-  are magnified with ES's nearest filter, as on the GPU backends, whose
-  textures keep ES's magnification).
+  pictures interpolated by the players' scalers (on every backend).
+* Grid tile video: the player is created when a tile with a video is
+  first selected (Batocera creates one per tile with the theme), and the
+  existence of the video file is checked by the player opening it
+  (Batocera `stat`s every tile's video at each tile update unless
+  `PreloadMedias`): the same tile shows the same thing, the image staying
+  when the file is missing. A theme change drops the tiles' players (a
+  playing video starts again).
 * `menuShader`: the processed area is kept until the frame's inside moves
   or changes size, as Batocera keeps it (it drops it on color and size
   changes, and when its opacity changes: here an opacity change only
@@ -669,18 +697,20 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 ## Deferred
 
-* Video `<shader>` beyond `grayscale` / `negative` (`shadow`, `crt`,
-  `pixelate`, `blur`, theme GLSL files), and the video's shader on its
-  snapshot image (`ImageComponent` has no setter for its shader yet).
-* Video `linearSmooth` with the libVLC player (PC builds: its pictures
-  stay at the video's size), and the screensaver's
-  `StretchVideoOnScreenSaver` crop (Batocera's `setMinSize`: the
-  screensaver keeps ES's stretch; `VideoComponent::set_min_size` is there
-  for it).
-* Grid tiles: the per-tile video (`gridtile.video`, the grid's
-  `showVideoAtDelay`) and the `:videoplaying` variants (the video
-  components are another work package); bindings of the default
-  gridtile's themed children; forced marquees of virtual folders
+* Video `<shader>`s without a cheap per-picture equivalent: `shadow`
+  shrinks the picture inside its quad and blurs its alpha (a resampling
+  pass over every picture; on an opaque video it could be drawn as
+  geometry instead: the picture's quad shrunk and a translucent shadow
+  quad, not done); `scanlines` darkens every other display row (exact per
+  picture only when the picture is converted at the drawn size and the
+  video doesn't move: the decoder thread would need the screen row
+  parity); `crt` (curvature and mask, many taps per pixel), `blur` (a
+  convolution per picture) and `border` (an outline outside the quad)
+  would cost a full extra pass per picture or per frame on the A9; theme
+  GLSL files can't run without a GPU. The pictures are drawn without
+  them; the snapshot image gets the shader as images do (only the
+  shaders images bake are drawn).
+* Grid tiles: bindings of the default gridtile's themed children; forced marquees of virtual folders
   (`logoBackgroundImage`); `gridtile.image` shaders of the `:selected`
   variant (the default element's `<shader>` applies).
 * `.m3u` items that are themselves animations show their first frame.
@@ -749,7 +779,12 @@ APNG blending and memory (`animated_image`), `.m3u` parsing and timing
 (`grid_tile_component`), labels and flags fed by the grid
 (`image_grid_component`), the vertical marquee fades
 (`text_component`: the cuts and ramps, a themed marquee's glyphs), video
-`minSize`, `linearSmooth` and `<shader>` (`video_component`), the area
+`minSize`, `linearSmooth` and `<shader>`, the snapshot's shader
+(`video_component`), `pixelate` against a per-texel reference
+(`renderer::effects`), libVLC's smooth size (`video`), the grid tile's
+video: created only when selected, the grid's delay, the `:videoplaying`
+mix, the image hidden under the video (`grid_tile_component`), the
+selected tile alone given its video (`image_grid_component`), the area
 rasterization against the full one and the recorded frame
 (`software`), carbon's disc, the box passes and the menu frame layer
 (`renderer::effects`, `menu_component`). `software::bench_menu_shader`
