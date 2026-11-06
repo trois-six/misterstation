@@ -1056,12 +1056,28 @@ fn argb(c: [u32; 4]) -> u32 {
 /// The texel column of each pixel of a quad's row: the same for every
 /// row, so computed once per quad (the wrapping of a tiled texture, a
 /// division on the Cortex-A9, is then paid once per column instead of once
-/// per pixel). Kept by the backend: at most a screen row of `u32`s, two
-/// for a `GL_LINEAR` quad ([`fill_linear`](Self::fill_linear)), plus that
-/// quad's two texel rows filtered along the row
-/// ([`filter_row`](Self::filter_row)), a screen row each.
+/// per pixel). Kept by the backend: at most a screen row of `u32`s (two
+/// for a `GL_LINEAR` quad, see [`fill_linear`](Self::fill_linear)), plus,
+/// for a `GL_LINEAR` quad, a screen row each of weights, of the two texel
+/// rows filtered along the row ([`filter_row`](Self::filter_row)) and of
+/// scratch texels.
 #[derive(Default)]
-struct Columns(Vec<u32>, [Vec<u32>; 2]);
+struct Columns {
+    /// The texel column of each pixel column; for a `GL_LINEAR` quad, its
+    /// two taps.
+    cols: Vec<u32>,
+    /// `GL_LINEAR`: the 8-bit weight of each pixel column's second tap,
+    /// once per channel (the byte-wise interpolation of [`lerp_bytes`]).
+    weights: Vec<[u8; 4]>,
+    /// `GL_LINEAR`: the quad's two texel rows filtered along the row.
+    rows: [Vec<[u8; 4]>; 2],
+    /// `GL_LINEAR`: the second taps of the texel row being filtered, then
+    /// the texels of the pixel row being drawn.
+    scratch: Vec<[u8; 4]>,
+    /// `GL_LINEAR`: the quad's flat color as `modulate` factors in the
+    /// texels' byte order, once per pixel column (see [`lerp_tint_bytes`]).
+    tint: Vec<[u8; 4]>,
+}
 
 impl Columns {
     /// Fills the columns of the quad's pixels `px0..px1`, and
@@ -1070,39 +1086,129 @@ impl Columns {
     /// of the texel row.
     fn fill(&mut self, sm: &Sampler<'_>, quad: &Quad) -> Option<usize> {
         let n = (quad.px1 - quad.px0) as usize;
-        self.0.clear();
+        self.cols.clear();
         let mut u = quad.u_start;
         for _ in 0..n {
-            self.0.push(sm.wrap(u, sm.w) as u32);
+            self.cols.push(sm.wrap(u, sm.w) as u32);
             u += quad.u_step;
         }
         let consecutive =
-            quad.u_step == 0x1_0000 && self.0.windows(2).all(|p| p[1] == p[0].wrapping_add(1));
-        consecutive.then_some(self.0[0] as usize)
+            quad.u_step == 0x1_0000 && self.cols.windows(2).all(|p| p[1] == p[0].wrapping_add(1));
+        consecutive.then_some(self.cols[0] as usize)
     }
 
-    /// Fills the `GL_LINEAR` taps of the quad's pixels `px0..px1`, two
-    /// entries per column: the first texel column with the 8-bit weight of
-    /// the second in its top byte, then the second texel column (see
-    /// [`Sampler::taps`]).
-    fn fill_linear(&mut self, sm: &Sampler<'_>, quad: &Quad) {
-        self.0.clear();
+    /// Fills the `GL_LINEAR` taps of the quad's pixels `px0..px1` (see
+    /// [`Sampler::taps`]): two texel columns per pixel column, and the
+    /// 8-bit weight of the second; sizes the row buffers to the quad's
+    /// width. Returns false when every weight is 0 (each pixel column on a
+    /// texel center): the row filter is then the first texel as it is.
+    fn fill_linear(&mut self, sm: &Sampler<'_>, quad: &Quad) -> bool {
+        self.cols.clear();
+        self.weights.clear();
+        let mut weighted = false;
         for px in quad.px0..quad.px1 {
             let (a, b, w) = sm.taps(quad.u_linear(px), sm.w);
-            self.0.extend([a | w << 24, b]);
+            self.cols.extend([a, b]);
+            self.weights.push([w as u8; 4]);
+            weighted |= w != 0;
         }
+        // overwritten before they are read: no clearing
+        let n = self.weights.len();
+        let [h0, h1] = &mut self.rows;
+        for buf in [h0, h1, &mut self.scratch] {
+            buf.resize(n, [0; 4]);
+        }
+        weighted
     }
 
     /// `GL_LINEAR`'s first step on the texel row `row`: the two texels of
-    /// each pixel column ([`fill_linear`](Self::fill_linear)'s `taps`)
-    /// interpolated along the row, into `out`.
-    fn filter_row(taps: &[u32], row: &[u32], out: &mut Vec<u32>) {
-        out.clear();
-        out.extend(
-            taps.as_chunks::<2>().0.iter().map(|&[a, b]| {
-                lerp_texel(row[(a & 0x00FF_FFFF) as usize], row[b as usize], a >> 24)
-            }),
+    /// each pixel column ([`fill_linear`](Self::fill_linear)'s taps)
+    /// interpolated along the row ([`lerp_texel`], byte-wise), into `out`.
+    /// The texels are gathered first (`out` and `right`), then interpolated
+    /// in one pass over contiguous bytes that the compiler vectorizes (16
+    /// channels per NEON or SSE2 operation).
+    fn filter_row(
+        taps: &[u32],
+        weights: Option<&[[u8; 4]]>,
+        row: &[u32],
+        out: &mut [[u8; 4]],
+        right: &mut [[u8; 4]],
+    ) {
+        debug_assert!(taps.iter().all(|&t| (t as usize) < row.len()));
+        // SAFETY: every tap is a texel column `Sampler::taps` wrapped
+        // (`rem_euclid(w)`) or clamped (`clamp(0, w - 1)`) to the texture's
+        // width `w`, and `row` is a texel row of that texture: `w` texels.
+        let texel = |t: u32| unsafe { row.get_unchecked(t as usize) }.to_ne_bytes();
+        let taps = taps.as_chunks::<2>().0;
+        let Some(weights) = weights else {
+            // lerp_texel(a, b, 0) is a
+            for (l, &[a, _]) in out.iter_mut().zip(taps) {
+                *l = texel(a);
+            }
+            return;
+        };
+        for ((l, r), &[a, b]) in out.iter_mut().zip(right.iter_mut()).zip(taps) {
+            *l = texel(a);
+            *r = texel(b);
+        }
+        lerp_bytes(
+            out.as_flattened_mut(),
+            right.as_flattened(),
+            weights.as_flattened(),
         );
+    }
+}
+
+/// [`lerp_texel`] of one 8-bit channel: `a + floor((b - a) * w / 256)`,
+/// computed as `(a * 256 + (b - a) * w) >> 8` in wrapping 16-bit
+/// arithmetic. The exact sum is `a * (256 - w) + b * w`, between 0 and
+/// 65,280, so the wrapping (modulo 65,536) result is that sum: the same
+/// value as [`lerp_texel`]'s lanes, in 16-bit lanes that NEON and SSE2
+/// multiply eight at a time.
+#[inline(always)]
+fn lerp_channel(a: u8, b: u8, w: u8) -> u8 {
+    let a = u16::from(a);
+    ((a << 8).wrapping_add(u16::from(b).wrapping_sub(a).wrapping_mul(u16::from(w))) >> 8) as u8
+}
+
+/// [`lerp_channel`] of each channel of `a` towards `b` by its own weight,
+/// in place.
+#[inline(always)]
+fn lerp_bytes(a: &mut [u8], b: &[u8], w: &[u8]) {
+    for ((a, &b), &w) in a.iter_mut().zip(b).zip(w) {
+        *a = lerp_channel(*a, b, w);
+    }
+}
+
+/// [`mul255`] of one 8-bit channel by `k` in 16-bit arithmetic: `x * k +
+/// 128` is at most 65,153 and adding its high byte at most 65,407, so
+/// nothing overflows 16 bits and NEON and SSE2 compute it eight lanes at a
+/// time.
+#[inline(always)]
+fn mul255_channel(x: u8, k: u8) -> u8 {
+    let t = u16::from(x) * u16::from(k) + 128;
+    ((t + (t >> 8)) >> 8) as u8
+}
+
+/// The texels between the filtered rows `a` and `b` ([`lerp_channel`] by
+/// `w`), then modulated by `tint` ([`mul255_channel`] of each channel by
+/// the same byte of `tint`: the flat color repeated per texel), into
+/// `out`: [`rgba_span`]'s tints over a row computed as contiguous bytes,
+/// which the compiler vectorizes (the factors are a row of bytes rather
+/// than one color so that no lane needs shuffling).
+#[inline(always)]
+fn lerp_tint_bytes(out: &mut [u8], a: &[u8], b: &[u8], w: u8, tint: Option<&[u8]>) {
+    match tint {
+        None => {
+            for ((o, &a), &b) in out.iter_mut().zip(a).zip(b) {
+                *o = lerp_channel(a, b, w);
+            }
+        }
+        Some(k) => {
+            for (((o, &a), &b), &k) in out.iter_mut().zip(a).zip(b).zip(k) {
+                *o = mul255_channel(lerp_channel(a, b, w), k);
+            }
+        }
     }
 }
 
@@ -1172,11 +1278,25 @@ fn rect_spans(
         let Texels::Rgba(p) = sm.texels else {
             return false;
         };
-        cols.fill_linear(sm, quad);
-        let tint = Tint::new(c, (x1 - x0) * (quad.py1 - quad.py0) as usize);
+        let weighted = cols.fill_linear(sm, quad);
+        // the flat color as `modulate` factors in the texels' byte order
+        // (`mul255(x, 255)` is x: a white color changes nothing)
+        let tinted = c != [255; 4];
+        if tinted {
+            cols.tint.clear();
+            cols.tint.resize(cols.weights.len(), argb(c).to_ne_bytes());
+        }
         let tw = sm.w as usize;
         let texel_row = |y: u32| &p[y as usize * tw..][..tw];
-        let Columns(taps, [h0, h1]) = cols;
+        let Columns {
+            cols: taps,
+            weights,
+            rows: [h0, h1],
+            scratch,
+            tint,
+        } = cols;
+        let tint = tinted.then_some(tint.as_flattened());
+        let weights = weighted.then_some(&weights[..]);
         // The texel rows filtered along the row in `h0` and `h1`: kept
         // from one pixel row to the next when the next one blends the same
         // rows, or starts at the lower one (a footprint below 2 steps one
@@ -1189,24 +1309,32 @@ fn rect_spans(
                 Some(rows) if rows == (y0, y1) => {}
                 Some((_, below)) if below == y0 => {
                     std::mem::swap(h0, h1);
-                    Columns::filter_row(taps, texel_row(y1), h1);
+                    Columns::filter_row(taps, weights, texel_row(y1), h1, scratch);
                 }
                 _ => {
-                    Columns::filter_row(taps, texel_row(y0), h0);
-                    Columns::filter_row(taps, texel_row(y1), h1);
+                    Columns::filter_row(taps, weights, texel_row(y0), h0, scratch);
+                    Columns::filter_row(taps, weights, texel_row(y1), h1, scratch);
                 }
             }
             held = Some((y0, y1));
-            let dst = &mut frame[row(py)];
-            if wy == 0 {
+            // between the rows, then `modulate` by the color: one pass over
+            // contiguous bytes (see `lerp_tint_bytes`)
+            let texels = match tint {
                 // lerp_texel(a, b, 0) is a
-                rgba_span(dst, h0.iter().copied(), &tint);
-            } else {
-                let texels = h0
-                    .iter()
-                    .zip(h1.iter())
-                    .map(|(&a, &b)| lerp_texel(a, b, wy));
-                rgba_span(dst, texels, &tint);
+                None if wy == 0 => &h0[..],
+                _ => {
+                    lerp_tint_bytes(
+                        scratch.as_flattened_mut(),
+                        h0.as_flattened(),
+                        h1.as_flattened(),
+                        wy as u8,
+                        tint,
+                    );
+                    &scratch[..]
+                }
+            };
+            for (d, &t) in frame[row(py)].iter_mut().zip(texels) {
+                over(d, u32::from_ne_bytes(t));
             }
         }
         return true;
@@ -1227,7 +1355,7 @@ fn rect_spans(
             }
             (Texels::Rgba(p), None) => {
                 let texels = &p[ty * tw..(ty + 1) * tw];
-                rgba_span(dst, cols.0.iter().map(|&x| texels[x as usize]), &tint);
+                rgba_span(dst, cols.cols.iter().map(|&x| texels[x as usize]), &tint);
             }
             (Texels::Alpha(p), Some(f)) => {
                 let texels = &p[ty * tw + f..ty * tw + f + n];
@@ -1235,7 +1363,7 @@ fn rect_spans(
             }
             (Texels::Alpha(p), None) => {
                 let texels = &p[ty * tw..(ty + 1) * tw];
-                alpha_span(dst, cols.0.iter().map(|&x| texels[x as usize]), c);
+                alpha_span(dst, cols.cols.iter().map(|&x| texels[x as usize]), c);
             }
         }
     }
@@ -1731,6 +1859,80 @@ mod tests {
                     assert_eq!((got >> 16) & 0xFF, lane(a ^ 0x5A, b ^ 0xA5));
                     assert_eq!(got >> 24, lane(255 - a, b));
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn lerp_channel_is_lerp_texel_per_channel() {
+        // every channel pair, weights 0, 5, ..., 255
+        for w in (0..256u32).step_by(5) {
+            for a in 0..256u32 {
+                for b in 0..256u32 {
+                    let got = lerp_texel(
+                        a | b << 8 | (255 - a) << 16 | b << 24,
+                        b | a << 8 | (255 - b) << 16 | (255 - a) << 24,
+                        w,
+                    );
+                    let want = [
+                        lerp_channel(a as u8, b as u8, w as u8),
+                        lerp_channel(b as u8, a as u8, w as u8),
+                        lerp_channel(255 - a as u8, 255 - b as u8, w as u8),
+                        lerp_channel(b as u8, 255 - a as u8, w as u8),
+                    ];
+                    assert_eq!(got.to_le_bytes(), want, "{a} {b} {w}");
+                }
+            }
+        }
+        // the byte-wise rows, packed as the texels are
+        let mut rng = Rng(0x1E4F_0001);
+        let a: Vec<u32> = (0..67).map(|_| rng.next()).collect();
+        let b: Vec<u32> = (0..67).map(|_| rng.next()).collect();
+        let w: Vec<u32> = (0..67).map(|_| rng.below(256)).collect();
+        let bytes = |v: &[u32]| -> Vec<[u8; 4]> { v.iter().map(|t| t.to_ne_bytes()).collect() };
+        let mut row = bytes(&a);
+        let weights: Vec<[u8; 4]> = w.iter().map(|&w| [w as u8; 4]).collect();
+        lerp_bytes(
+            row.as_flattened_mut(),
+            bytes(&b).as_flattened(),
+            weights.as_flattened(),
+        );
+        for i in 0..a.len() {
+            assert_eq!(u32::from_ne_bytes(row[i]), lerp_texel(a[i], b[i], w[i]));
+        }
+        // between the rows, then modulated by the flat color
+        let mut out = vec![[0; 4]; a.len()];
+        for c in [
+            [255; 4],
+            [255, 255, 255, 77],
+            [12, 200, 255, 255],
+            [3, 0, 99, 140],
+        ] {
+            let tint = vec![argb(c).to_ne_bytes(); a.len()];
+            let tint = (c != [255; 4]).then_some(tint.as_flattened());
+            for wy in [0, 1, 77, 128, 255] {
+                lerp_tint_bytes(
+                    out.as_flattened_mut(),
+                    bytes(&a).as_flattened(),
+                    bytes(&b).as_flattened(),
+                    wy,
+                    tint,
+                );
+                for i in 0..a.len() {
+                    let t = lerp_texel(a[i], b[i], u32::from(wy));
+                    let t = [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF, t >> 24];
+                    let want = argb(modulate(t, c));
+                    assert_eq!(u32::from_ne_bytes(out[i]), want, "{c:?} {wy} {i}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn mul255_channel_is_mul255() {
+        for x in 0..256u32 {
+            for k in 0..256u32 {
+                assert_eq!(u32::from(mul255_channel(x as u8, k as u8)), mul255(x, k));
             }
         }
     }
@@ -2347,6 +2549,108 @@ mod tests {
             draw_quads(&mut b, w, cmd.clip, cmd, verts, None);
             assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
         }
+    }
+
+    /// Random RGBA quads minified between one and two texels per pixel
+    /// (the `GL_LINEAR` spans) drawn by the spans and by the general loop:
+    /// clamped and tiled textures, flipped and offset coordinates, one
+    /// axis at one texel per pixel (texel centers: zero weights), clipped,
+    /// white, with an opacity or tinted, over random frames.
+    #[test]
+    fn linear_spans_draw_what_the_general_loop_draws() {
+        let (w, h) = (97, 61);
+        let mut rng = Rng(0x0BAD_F00D_1234_5678);
+        let mut fast = Columns::default();
+        let mut linear = 0;
+        for i in 0..3000 {
+            let (tw, th) = (1 + rng.below(120), 1 + rng.below(90));
+            let alpha_mode = rng.below(3);
+            let data: Vec<u8> = (0..tw * th)
+                .flat_map(|_| {
+                    let c = rng.next().to_le_bytes();
+                    let a = match alpha_mode {
+                        0 => 255,
+                        1 => rng.pick(&[0, 255]),
+                        _ => rng.below(256) as u8,
+                    };
+                    [c[0], c[1], c[2], a]
+                })
+                .collect();
+            let tex = Texture::new(
+                TextureType::Rgba,
+                true,
+                rng.below(2) == 0,
+                tw,
+                th,
+                Some(&data),
+            );
+            // footprints between 1 and 2 on at least one axis, either
+            // axis possibly drawn at one texel per pixel
+            let scale = |rng: &mut Rng, n: u32| match rng.below(4) {
+                0 => n as f32,
+                1 => n as f32 / rng.coord(0.5, 2.0),
+                _ => n as f32 / rng.coord(1.0, 2.0),
+            };
+            let (pw, ph) = (scale(&mut rng, tw), scale(&mut rng, th));
+            let (x0, y0) = if rng.below(2) == 0 {
+                (
+                    rng.below(w as u32) as f32 - 10.0,
+                    rng.below(h as u32) as f32 - 10.0,
+                )
+            } else {
+                (rng.coord(-20.0, w as f32), rng.coord(-20.0, h as f32))
+            };
+            let (u0, u1) = match rng.below(3) {
+                0 => (0.0, 1.0),
+                1 => (1.0, 0.0),
+                _ => {
+                    let u = rng.coord(-2.0, 2.0);
+                    (u, u + 1.0)
+                }
+            };
+            let (v0, v1) = match rng.below(3) {
+                0 => (0.0, 1.0),
+                1 => (1.0, 0.0),
+                _ => {
+                    let v = rng.coord(-2.0, 2.0);
+                    (v, v + 1.0)
+                }
+            };
+            let col = match rng.below(4) {
+                0 => 0xFFFF_FFFF,
+                1 => 0xFFFF_FF00 | rng.below(256),
+                _ => rng.next(),
+            };
+            let mut cmd = quad(
+                Some(&tex),
+                [x0, y0, x0 + pw, y0 + ph],
+                [u0, v0, u1, v1],
+                col,
+                w,
+                h,
+            );
+            if rng.below(3) == 0 {
+                let (cx, cy) = (rng.below(w as u32) as i32, rng.below(h as u32) as i32);
+                cmd.clip = Rect::new(
+                    cx,
+                    cy,
+                    1 + rng.below((w - cx) as u32) as i32,
+                    1 + rng.below((h - cy) as u32) as i32,
+                );
+            }
+            let footprint = (tw as f32 / pw).max(th as f32 / ph);
+            linear += usize::from(footprint > 1.0 && footprint < 2.0);
+            let base: Vec<u32> = (0..w * h)
+                .map(|_| 0xFF00_0000 | rng.next() & 0x00FF_FFFF)
+                .collect();
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            let (mut a, mut b) = (base.clone(), base);
+            draw(&mut a, w, cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut b, w, cmd.clip, cmd, verts, None);
+            assert!(a == b, "quad {i}: {tw}x{th} {verts:?}");
+        }
+        assert!(linear > 1000, "{linear} linear quads");
     }
 
     /// A random layer under the others: often a quad covering the
