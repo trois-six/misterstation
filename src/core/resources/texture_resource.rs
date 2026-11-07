@@ -127,6 +127,18 @@ pub fn with_manager<R>(f: impl FnOnce(&TextureDataManager) -> R) -> R {
     TEXTURE_DATA_MANAGER.with(f)
 }
 
+/// How a dynamic texture is loaded when it is created.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Load {
+    /// Decoded at once (ES's `block = true`).
+    Block,
+    /// Queued for the loader thread (ES's `block = false`).
+    Queue,
+    /// Batocera's `AsyncImages`: nothing is read until the texture is
+    /// first drawn ([`TextureResource::request_load`]).
+    OnDraw,
+}
+
 /// `class TextureResource`.
 #[derive(Debug)]
 pub struct TextureResource {
@@ -144,12 +156,13 @@ pub struct TextureResource {
 
 impl TextureResource {
     /// `TextureResource(path, tile, dynamic, block)`, with the draw bound
-    /// of `OptimizeVRAM` (see [`TextureResource::get_bounded`]).
+    /// of `OptimizeVRAM` (see [`TextureResource::get_bounded`]) and
+    /// Batocera's `allowAsync` ([`Load::OnDraw`]).
     fn new(
         path: &str,
         tile: bool,
         dynamic: bool,
-        block: bool,
+        load: Load,
         bound: Option<(f32, f32)>,
     ) -> Rc<Self> {
         let key = NEXT_KEY.fetch_add(1, Ordering::Relaxed);
@@ -168,8 +181,13 @@ impl TextureResource {
                     data.init_from_path(path);
                     data.set_draw_bound(bound);
                     // Load the texture - either blocking or async via the
-                    // background thread
-                    m.load(&data, block);
+                    // background thread (Batocera's AsyncImages: once it
+                    // is drawn)
+                    match load {
+                        Load::Block => m.load(&data, true),
+                        Load::Queue => m.load(&data, false),
+                        Load::OnDraw => {}
+                    }
                     data
                 })
             } else {
@@ -183,7 +201,7 @@ impl TextureResource {
                 data
             };
 
-            if block || !dynamic {
+            if load == Load::Block || !dynamic {
                 size = Vec2i::new(data.width() as i32, data.height() as i32);
                 source_size = Vec2::new(data.source_width(), data.source_height());
             }
@@ -359,6 +377,32 @@ impl TextureResource {
         grow: bool,
         share: u64,
     ) -> Rc<TextureResource> {
+        let load = if block { Load::Block } else { Load::Queue };
+        Self::get_with(path, tile, force_load, dynamic, load, bound, grow, share)
+    }
+
+    /// Batocera's `TextureResource::get` with `AsyncImages` (`allowAsync`):
+    /// the dynamic texture of `path` for an image that has not drawn it
+    /// yet ([`TextureResource::get_shared`]'s `grow = false`). A texture it
+    /// creates reads nothing until [`TextureResource::request_load`]
+    /// queues it for the loader thread, at its first draw; its size is
+    /// known once loaded ([`TextureResource::update_texture_size`]).
+    pub fn get_on_draw(path: &str, tile: bool, bound: Option<Vec2>, share: u64) -> Rc<Self> {
+        Self::get_with(path, tile, false, true, Load::OnDraw, bound, false, share)
+    }
+
+    /// The body of [`TextureResource::get_shared`].
+    #[allow(clippy::too_many_arguments)]
+    fn get_with(
+        path: &str,
+        tile: bool,
+        force_load: bool,
+        dynamic: bool,
+        load: Load,
+        bound: Option<Vec2>,
+        grow: bool,
+        share: u64,
+    ) -> Rc<TextureResource> {
         let bound = draw_bound(bound, tile);
         // Avoid getCanonicalPath here — it calls stat on every path component
         // to resolve symlinks, which blocks the main thread. Use
@@ -370,7 +414,7 @@ impl TextureResource {
             file_system_util::get_generic_path(path)
         };
         if canonical_path.is_empty() {
-            let tex = TextureResource::new("", tile, false, true, None);
+            let tex = TextureResource::new("", tile, false, Load::Block, None);
             //make sure we get properly deinitialized even though we do
             //nothing on reinitialization
             resource_manager::add_reloadable(Rc::downgrade(&tex) as Weak<dyn IReloadable>);
@@ -403,16 +447,17 @@ impl TextureResource {
             if let Some(data) = tex.peek_data().filter(|_| grow) {
                 tex.apply_draw_bound(&data, bound);
             }
+            tex.load_as_requested(load);
             return tex;
         }
 
         // need to create it
         let path = path.as_deref().unwrap_or(&key.0);
-        let tex = TextureResource::new(path, tile, dynamic, block, bound);
+        let tex = TextureResource::new(path, tile, dynamic, load, bound);
         // When block=false, pass enableLoading=false to avoid re-triggering a
         // synchronous load — the constructor already queued it for async
-        // loading via TextureLoader.
-        let data = with_manager(|m| m.get(tex.key, block));
+        // loading via TextureLoader (or left it for its first draw).
+        let data = with_manager(|m| m.get(tex.key, load == Load::Block));
 
         // is it an SVG?
         if !key.0.ends_with(".svg") {
@@ -448,6 +493,54 @@ impl TextureResource {
         }
 
         tex
+    }
+
+    /// A texture found in the map whose size is still unknown (left for
+    /// its first draw, or queued) is loaded as the new requester asks: at
+    /// once for a blocking one, queued for an asynchronous one.
+    ///
+    /// ES bug fixed: a blocking requester of a texture still loading in
+    /// the background got no size (`setImage` after `setImageAsync` of the
+    /// same file): its image was never laid out. The same holds for a
+    /// texture left for its first draw (Batocera's `AsyncImages`).
+    fn load_as_requested(&self, load: Load) {
+        if load == Load::OnDraw
+            || self.texture_data.is_some()
+            || self.size.get() != Vec2i::new(0, 0)
+        {
+            return;
+        }
+        with_manager(|m| {
+            if let Some(data) = m.peek(self.key)
+                && data.load_status() == LoadStatus::Loading
+            {
+                m.load(&data, load == Load::Block);
+            }
+        });
+        if load == Load::Block {
+            self.update_texture_size();
+        }
+    }
+
+    /// Batocera's `reload()` of a texture created by
+    /// [`TextureResource::get_on_draw`], when its image is first drawn:
+    /// the texture becomes the most recently used and, if not loaded, is
+    /// queued at the front of the loader thread's queue (making room under
+    /// `MaxVRAM` first, as every load does).
+    pub fn request_load(&self) {
+        if self.texture_data.is_none() {
+            with_manager(|m| {
+                m.get(self.key, true);
+            });
+        }
+    }
+
+    /// Batocera's `cancelAsync`: the texture leaves the loader thread's
+    /// queue (an image hidden before its texture was loaded).
+    pub fn cancel_load(&self) {
+        if self.texture_data.is_none() {
+            with_manager(|m| m.cancel_async(self.key));
+        }
     }
 
     /// `OptimizeVRAM`: one more requester draws this texture in `bound` at
@@ -646,6 +739,33 @@ pub fn optimize_vram() -> bool {
     settings::get_bool("OptimizeVRAM")
         && settings::get_string_with("Renderer", |r| r == "software")
         && renderer::get_screen_rotate() == 0
+}
+
+/// Whether images load when they are first drawn: Batocera's
+/// `AsyncImages` ("ASYNC IMAGE LOADING"), applied by `ImageComponent` to
+/// its dynamic images (see `image_component`).
+///
+/// Its default follows the owner's installation rule (see
+/// `docs/research/decisions.md`): on (Batocera's default) with a
+/// `batocera` theme and on a Batocera installation, off (ES's
+/// synchronous loading) for RetroPie themes elsewhere. A value the user
+/// set wins everywhere.
+pub fn async_images() -> bool {
+    settings::get_bool_stored("AsyncImages").unwrap_or_else(async_images_default)
+}
+
+/// The default of [`async_images`] for the current theme and
+/// installation.
+fn async_images_default() -> bool {
+    crate::core::installation::is_batocera() || renderer::batocera_rendering()
+}
+
+/// Sets [`async_images`] from the menu: stored only when it changes, and
+/// removed when it is set back to its default for the current theme.
+pub fn set_async_images(on: bool) {
+    if on != async_images() {
+        settings::set_bool_unless_default("AsyncImages", on, async_images_default());
+    }
 }
 
 /// The `sTextureMap` key of the generic path `path`: `path` without its
@@ -1127,6 +1247,96 @@ mod tests {
         // forceLoad: rasterized again right away at the new size.
         assert_eq!(data.load_status(), LoadStatus::Loaded);
         assert_eq!((data.width(), data.height()), (30, 15));
+    }
+
+    /// `AsyncImages`: Batocera's default with a `batocera` theme and on a
+    /// Batocera installation, ES's synchronous loading for RetroPie themes
+    /// elsewhere; a value set wins; the menu stores only a change.
+    #[test]
+    fn async_images_default_follows_the_theme_and_the_installation() {
+        let _lock = crate::core::test_lock::lock();
+        assert_eq!(settings::get_bool_stored("AsyncImages"), None);
+        assert!(!async_images());
+        renderer::set_batocera_rendering(true);
+        assert!(async_images());
+        renderer::set_batocera_rendering(false);
+        crate::core::installation::set_batocera_for_test(true);
+        assert!(async_images());
+
+        // Batocera: off is stored, on again is the default
+        set_async_images(false);
+        assert_eq!(settings::get_bool_stored("AsyncImages"), Some(false));
+        assert!(!async_images());
+        set_async_images(true);
+        assert_eq!(settings::get_bool_stored("AsyncImages"), None);
+        assert!(async_images());
+
+        // RetroPie theme elsewhere: on is stored (and saved), off again is
+        // the default; leaving the state as it is stores nothing
+        crate::core::installation::set_batocera_for_test(false);
+        set_async_images(false);
+        assert_eq!(settings::get_bool_stored("AsyncImages"), None);
+        set_async_images(true);
+        assert_eq!(settings::get_bool_stored("AsyncImages"), Some(true));
+        assert!(async_images());
+        renderer::set_batocera_rendering(true);
+        assert!(async_images());
+        renderer::set_batocera_rendering(false);
+        set_async_images(false);
+        assert_eq!(settings::get_bool_stored("AsyncImages"), None);
+        assert!(!async_images());
+    }
+
+    /// `AsyncImages`: a texture left for its first draw reads nothing
+    /// until it is requested; a blocking requester of the same file loads
+    /// it at once (ES bug fixed: it got no size).
+    #[test]
+    fn on_draw_texture_loads_when_requested_or_needed_at_once() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let wait_loaded = |t: &TextureResource| {
+            let start = Instant::now();
+            while !t.update_texture_size() && start.elapsed() < Duration::from_secs(10) {
+                std::thread::sleep(Duration::from_millis(1));
+            }
+        };
+
+        let a = dir.path().join("a.png");
+        write_png(&a, 6, 4);
+        let a = a.to_str().unwrap();
+        let t = TextureResource::get_on_draw(a, false, None, 0);
+        std::thread::sleep(Duration::from_millis(50));
+        assert!(!t.update_texture_size());
+        assert_eq!(t.texture_data().unwrap().load_status(), LoadStatus::Loading);
+        assert_eq!(t.get_size(), Vec2i::new(0, 0));
+        t.request_load();
+        wait_loaded(&t);
+        assert_eq!(t.get_size(), Vec2i::new(6, 4));
+        assert_eq!(t.get_source_image_size(), Vec2::new(6.0, 4.0));
+
+        let b = dir.path().join("b.png");
+        write_png(&b, 3, 5);
+        let b = b.to_str().unwrap();
+        let t = TextureResource::get_on_draw(b, false, None, 0);
+        // another image asking for it loaded at first draw shares it
+        let same = TextureResource::get_on_draw(b, false, None, 0);
+        assert!(Rc::ptr_eq(&t, &same));
+        assert_eq!(same.get_size(), Vec2i::new(0, 0));
+        // a blocking requester loads it at once
+        let blocking = TextureResource::get(b, false, false, true, true);
+        assert!(Rc::ptr_eq(&t, &blocking));
+        assert_eq!(blocking.get_size(), Vec2i::new(3, 5));
+        assert!(t.update_texture_size());
+
+        // an asynchronous requester (`setImageAsync`) queues it
+        let c = dir.path().join("c.png");
+        write_png(&c, 2, 2);
+        let c = c.to_str().unwrap();
+        let t = TextureResource::get_on_draw(c, false, None, 0);
+        let queued = TextureResource::get(c, false, false, true, false);
+        assert!(Rc::ptr_eq(&t, &queued));
+        wait_loaded(&queued);
+        assert_eq!(t.get_size(), Vec2i::new(2, 2));
     }
 
     #[test]

@@ -141,6 +141,11 @@ impl TextureLoader {
             // process
             while let Some(data) = texture_data {
                 load_guarded(&data, TextureDataShared::load);
+                // Not in ES: the main loop draws the image now, even when
+                // it waits for events (power saver modes); with Batocera's
+                // `AsyncImages` most images load here. One atomic swap
+                // per load when nothing waits.
+                crate::core::power_saver::push_refresh_event();
 
                 // See if there is another item in the queue
                 texture_data = shared.lock().queue.pop_front();
@@ -435,6 +440,14 @@ impl TextureDataManager {
         Some(tex)
     }
 
+    /// Batocera's `cancelAsync`: the texture of `key` leaves the loading
+    /// queue (it is loaded again when it is drawn).
+    pub fn cancel_async(&self, key: TextureKey) {
+        if let Some(data) = self.peek(key) {
+            self.loader.remove(data.shared());
+        }
+    }
+
     /// The texture of `key` without making it the most recently used nor
     /// loading it (not in ES: `OptimizeVRAM`'s draw bounds).
     pub fn peek(&self, key: TextureKey) -> Option<Rc<TextureData>> {
@@ -534,6 +547,9 @@ impl TextureDataManager {
         if !block {
             self.loader.load(tex.shared());
         } else {
+            // Not in ES (Batocera's `mLoader->remove`): a texture still
+            // queued, loaded here, is not decoded again by the loader
+            self.loader.remove(tex.shared());
             tex.load();
         }
     }
