@@ -476,6 +476,7 @@ mod tests {
             dst: Blend::OneMinusSrcAlpha,
             clip: Rect::new(0, 0, SW, SH),
             bounds: Rect::new(0, 0, SW, SH),
+            smooth: false,
         }
     }
 

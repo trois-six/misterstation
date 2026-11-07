@@ -33,7 +33,7 @@ mod effects;
 mod ffi;
 
 use std::any::Any;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -158,6 +158,9 @@ struct GlName {
     name: GLuint,
     /// The backend (GL context) the name belongs to.
     context: u64,
+    /// Its filters are Batocera's `GL_LINEAR` both ways ([`DrawCmd`]'s
+    /// `smooth`), else ES's (the texture's own).
+    smooth: Cell<bool>,
     graveyard: Rc<RefCell<Vec<GLuint>>>,
 }
 
@@ -443,10 +446,29 @@ impl GlLegacyBackend {
         }
     }
 
+    /// `glTexParameter` of the bound texture's filters: ES's
+    /// (`createTexture`), or Batocera's `GL_LINEAR` both ways for a
+    /// texture it creates `linear` (`smooth`).
+    fn set_filters(&self, tex: &Texture, smooth: bool) {
+        let min = if smooth || tex.linear() {
+            ffi::LINEAR
+        } else {
+            ffi::NEAREST
+        } as f32;
+        let mag = if smooth { ffi::LINEAR } else { ffi::NEAREST } as f32;
+        self.gl
+            .tex_parameterf(ffi::TEXTURE_2D, ffi::TEXTURE_MIN_FILTER, min);
+        self.gl
+            .tex_parameterf(ffi::TEXTURE_2D, ffi::TEXTURE_MAG_FILTER, mag);
+    }
+
     /// `bindTexture`: the white texture for `None` (`bindTexture(0)`);
     /// otherwise the texture's GL name, created (`createTexture`) or
-    /// refreshed (`updateTexture`) when needed.
-    fn bind_texture(&mut self, tex: Option<&Texture>) {
+    /// refreshed (`updateTexture`) when needed, with ES's filters or
+    /// Batocera's (`smooth`, see [`set_filters`](Self::set_filters)), set
+    /// again only when a texture changes from one to the other (never
+    /// with ES's rendering).
+    fn bind_texture(&mut self, tex: Option<&Texture>, smooth: bool) {
         let Some(tex) = tex else {
             self.bind_name(self.white_texture);
             return;
@@ -463,6 +485,10 @@ impl GlLegacyBackend {
         match current {
             Some((version, name)) => {
                 self.bind_name(name.name);
+                if name.smooth.get() != smooth {
+                    self.set_filters(tex, smooth);
+                    name.smooth.set(smooth);
+                }
                 if version != tex.version() {
                     self.upload(tex, Some(name.name));
                     tex.set_gpu_handle(Some(Box::new(GlLegacyTexture(name))));
@@ -470,9 +496,13 @@ impl GlLegacyBackend {
             }
             None => {
                 let name = self.upload(tex, None);
+                if smooth {
+                    self.set_filters(tex, smooth);
+                }
                 tex.set_gpu_handle(Some(Box::new(GlLegacyTexture(Rc::new(GlName {
                     name,
                     context: self.id,
+                    smooth: Cell::new(smooth),
                     graveyard: self.graveyard.clone(),
                 })))));
             }
@@ -604,7 +634,7 @@ impl GlLegacyBackend {
         for i in 0..self.batches.len() {
             let batch = self.batches[i];
             let cmd = &cmds[batch.cmd];
-            self.bind_texture(cmd.texture.as_deref());
+            self.bind_texture(cmd.texture.as_deref(), cmd.smooth);
             self.set_blend(cmd.src, cmd.dst);
             self.set_scissor(scissor(cmd.clip, &geometry));
             let mode = match batch.mode {
@@ -957,6 +987,7 @@ mod tests {
             dst: blend.1,
             clip,
             bounds: clip,
+            smooth: false,
         }
     }
 

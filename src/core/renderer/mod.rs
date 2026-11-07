@@ -15,6 +15,13 @@
 //! * vertex colors are ES colors (`0xRRGGBBAA`); backends convert;
 //! * texture row 0 is the first row uploaded and `v = 0` samples it;
 //! * magnification is nearest (`GL_TEXTURE_MAG_FILTER` is `GL_NEAREST` in ES).
+//!
+//! With a `batocera` theme the renderer draws as Batocera's renderers do
+//! ([`set_batocera_rendering`], decided once per theme load): the matrix
+//! and `drawRect` are not rounded to whole pixels, and textures bound as
+//! linear ([`set_texture_linear`]: font atlases, the images Batocera
+//! creates with `linear`) are minified and magnified with `GL_LINEAR`
+//! ([`DrawCmd::smooth`]). RetroPie themes keep ES's exact rendering.
 
 pub mod effects;
 pub mod software;
@@ -587,6 +594,12 @@ pub struct DrawCmd<V = Vec<Vertex>> {
     pub clip: Rect,
     /// Conservative pixel bounds, already clipped.
     pub bounds: Rect,
+    /// Batocera's rendering: the texture is sampled with `GL_LINEAR`
+    /// both ways (Batocera's `createTexture(..., linear = true, ...)`,
+    /// see [`set_texture_linear`]). Always false with ES's rendering: the
+    /// texture's own filters apply (`GL_LINEAR` minification of images,
+    /// `GL_NEAREST` otherwise).
+    pub smooth: bool,
 }
 
 impl<V> DrawCmd<V> {
@@ -598,6 +611,7 @@ impl<V> DrawCmd<V> {
             && self.src == o.src
             && self.dst == o.dst
             && self.clip == o.clip
+            && self.smooth == o.smooth
             && self.tex_version == o.tex_version
             && same_texture(self.texture.as_ref(), o.texture.as_ref())
     }
@@ -613,6 +627,7 @@ impl<V> DrawCmd<V> {
             dst: self.dst,
             clip: self.clip,
             bounds: self.bounds,
+            smooth: self.smooth,
         }
     }
 }
@@ -881,6 +896,9 @@ struct State {
     had_screen_effects: bool,
     /// Recording into an offscreen list ([`record_offscreen`]).
     offscreen: bool,
+    /// The bound texture is sampled with `GL_LINEAR` both ways (only with
+    /// Batocera's rendering, see [`set_texture_linear`]).
+    smooth: bool,
 }
 
 thread_local! {
@@ -901,7 +919,12 @@ thread_local! {
         screen_effects: Vec::new(),
         had_screen_effects: false,
         offscreen: false,
+        smooth: false,
     });
+    /// Batocera's rendering ([`set_batocera_rendering`]): a `Cell` of its
+    /// own, read without borrowing the state (one load where ES's
+    /// rendering is kept).
+    static BATOCERA: Cell<bool> = const { Cell::new(false) };
 }
 
 fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
@@ -1008,18 +1031,56 @@ pub fn update_texture(texture: &TextureRef, x: u32, y: u32, width: u32, height: 
     texture.update(x, y, width, height, data);
 }
 
-/// `Renderer::setMatrix`: the translation is rounded like the GL backends.
+/// Draws as Batocera's renderers do (`on`, a `batocera` theme is the
+/// UI's theme) or as ES's (RetroPie themes): decided once per theme load
+/// (`ViewController::onThemeChanged`). Batocera's `setMatrix` and
+/// `drawRect` keep sub-pixel positions (their `round()` calls are
+/// commented out in Batocera's `Renderer_GL21`, `Renderer_GLES10`,
+/// `Renderer_GLES20` and `Renderer.cpp`), and the textures it creates
+/// with `linear` are filtered both ways ([`set_texture_linear`]).
+/// Components read it when they lay out their vertices
+/// ([`batocera_rendering`]).
+pub fn set_batocera_rendering(on: bool) {
+    BATOCERA.with(|b| b.set(on));
+    with(|s| s.smooth = false);
+}
+
+/// Whether Batocera's rendering is on ([`set_batocera_rendering`]).
+pub fn batocera_rendering() -> bool {
+    BATOCERA.with(Cell::get)
+}
+
+/// `Renderer::setMatrix`: the translation is rounded like the GL backends
+/// (ES; not with Batocera's rendering, see [`set_batocera_rendering`]).
 pub fn set_matrix(m: &Transform) {
     let mut m = *m;
-    m.round();
+    if !batocera_rendering() {
+        m.round();
+    }
     with(|s| s.matrix = m);
 }
 
 /// `Renderer::bindTexture`; `None` binds the implicit white texture
-/// (`bindTexture(0)`).
+/// (`bindTexture(0)`). The texture is sampled with its own filters until
+/// [`set_texture_linear`].
 pub fn bind_texture(tex: Option<&TextureRef>) {
     let tex = tex.cloned();
-    with(|s| s.texture = tex);
+    with(|s| {
+        s.texture = tex;
+        s.smooth = false;
+    });
+}
+
+/// Batocera's `linear` texture flag (`createTexture(type, linear, ...)`:
+/// `GL_LINEAR` minification and magnification) for the texture bound
+/// last: font atlases, and the images Batocera creates linear (carousel
+/// logos, nine-patches, ratings, `linearSmooth`...). Only with Batocera's
+/// rendering ([`set_batocera_rendering`]); ES's renderers ignore it.
+pub fn set_texture_linear(linear: bool) {
+    // nothing more than this test with ES's rendering
+    if batocera_rendering() {
+        with(|s| s.smooth = linear && s.texture.is_some());
+    }
 }
 
 /// `Renderer::pushClipRect`. Coordinates are in screen space; the backend
@@ -1100,10 +1161,16 @@ pub fn draw_rect_ex(
     src: Blend,
     dst: Blend,
 ) {
+    // ES rounds the vertices; Batocera's `drawRect` does not
+    let round = if batocera_rendering() {
+        |v: Vec2| v
+    } else {
+        Vec2::round
+    };
     let v = [
-        Vertex::new(Vec2::new(x, y).round(), Vec2::ZERO, color),
+        Vertex::new(round(Vec2::new(x, y)), Vec2::ZERO, color),
         Vertex::new(
-            Vec2::new(x, y + h).round(),
+            round(Vec2::new(x, y + h)),
             Vec2::ZERO,
             if horizontal_gradient {
                 color_end
@@ -1112,7 +1179,7 @@ pub fn draw_rect_ex(
             },
         ),
         Vertex::new(
-            Vec2::new(x + w, y).round(),
+            round(Vec2::new(x + w, y)),
             Vec2::ZERO,
             if horizontal_gradient {
                 color
@@ -1120,7 +1187,7 @@ pub fn draw_rect_ex(
                 color_end
             },
         ),
-        Vertex::new(Vec2::new(x + w, y + h).round(), Vec2::ZERO, color_end),
+        Vertex::new(round(Vec2::new(x + w, y + h)), Vec2::ZERO, color_end),
     ];
     bind_texture(None);
     draw_triangle_strips_ex(&v, src, dst);
@@ -1193,6 +1260,7 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
             dst,
             clip: s.scissor,
             bounds,
+            smooth: s.smooth,
         });
     });
 }
@@ -1599,6 +1667,55 @@ mod tests {
         assert_eq!(frames.borrow()[0].cmds[0].verts[0].pos, Vec2::new(1.0, 1.0));
     }
 
+    /// ES's rendering rounds the matrix's translation and `drawRect`'s
+    /// corners and never filters a draw; Batocera's keeps sub-pixel
+    /// positions and filters the textures bound as linear.
+    #[test]
+    fn batocera_rendering_keeps_sub_pixel_positions_and_linear_textures() {
+        let frames = Rc::new(RefCell::new(Vec::new()));
+        init(geometry(64, 48), Box::new(Lists(frames.clone())));
+        let tex = Texture::new(TextureType::Rgba, true, false, 2, 2, None);
+        let scene = || {
+            let mut m = Transform::IDENTITY;
+            m.translate(crate::core::math::Vec3::new(5.5, 6.25, 0.0));
+            set_matrix(&m);
+            draw_rect(0.0, 0.0, 4.5, 4.0, 0xFF00_00FF, 0xFF00_00FF);
+            bind_texture(Some(&tex));
+            set_texture_linear(true);
+            let v = [Vertex::new(Vec2::new(0.0, 0.0), Vec2::ZERO, 0xFFFF_FFFF); 4];
+            draw_triangle_strips(&v);
+            // a new binding is sampled with the texture's own filters
+            bind_texture(Some(&tex));
+            draw_triangle_strips(&v);
+            set_matrix(&Transform::IDENTITY);
+        };
+        assert!(!batocera_rendering());
+        scene();
+        swap_buffers();
+        set_batocera_rendering(true);
+        scene();
+        swap_buffers();
+        set_batocera_rendering(false);
+        drop(deinit());
+        let frames = frames.borrow();
+        let es = &frames[0].cmds;
+        // drawRect's corners and the matrix rounded, nothing filtered
+        assert_eq!(es[0].verts[0].pos, Vec2::new(6.0, 6.0));
+        assert_eq!(es[0].verts[3].pos, Vec2::new(11.0, 10.0));
+        assert_eq!(es[1].verts[0].pos, Vec2::new(6.0, 6.0));
+        assert!(es.iter().all(|c| !c.smooth));
+        let bato = &frames[1].cmds;
+        assert_eq!(bato[0].verts[0].pos, Vec2::new(5.5, 6.25));
+        assert_eq!(bato[0].verts[3].pos, Vec2::new(10.0, 10.25));
+        assert_eq!(bato[1].verts[0].pos, Vec2::new(5.5, 6.25));
+        assert_eq!(
+            bato.iter().map(|c| c.smooth).collect::<Vec<_>>(),
+            [false, true, false]
+        );
+        // a filtered draw is a different command from the same one unfiltered
+        assert!(!bato[1].same_setup(&bato[2]));
+    }
+
     fn quad_cmd(x: f32, col: u32, texture: Option<&TextureRef>) -> DrawCmd {
         let v = |px: f32, py: f32, u: f32| Vertex::new(Vec2::new(px, py), Vec2::new(u, u), col);
         DrawCmd {
@@ -1615,6 +1732,7 @@ mod tests {
             dst: Blend::OneMinusSrcAlpha,
             clip: Rect::new(0, 0, 64, 48),
             bounds: Rect::new(0, 0, 8, 8),
+            smooth: false,
         }
     }
 
@@ -1637,6 +1755,9 @@ mod tests {
         out.push(c);
         let mut c = base.clone();
         c.tex_version += 1;
+        out.push(c);
+        let mut c = base.clone();
+        c.smooth = true;
         out.push(c);
         out.push(quad_cmd(0.0, 0xFFFF_FFFF, Some(other)));
         out.push(quad_cmd(0.0, 0xFFFF_FFFF, None));
@@ -1675,8 +1796,8 @@ mod tests {
                 );
             }
         }
-        assert!(!b.same_cmd(&b.cmds()[11], &b, &b.cmds()[11]), "NaN");
-        assert!(b.same_cmd(&b.cmds()[0], &b, &b.cmds()[10]), "-0.0");
+        assert!(!b.same_cmd(&b.cmds()[12], &b, &b.cmds()[12]), "NaN");
+        assert!(b.same_cmd(&b.cmds()[0], &b, &b.cmds()[11]), "-0.0");
     }
 
     #[test]

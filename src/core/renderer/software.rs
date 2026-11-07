@@ -649,24 +649,37 @@ impl Sampler<'_> {
         (a as u32, b as u32, w)
     }
 
-    /// The `GL_LINEAR` sample of an RGBA texture at 24.8 fixed-point
-    /// texel coordinates (see [`taps`](Self::taps)), as `[r, g, b, a]`:
-    /// [`bilinear`] of the four texels around it.
+    /// The `GL_LINEAR` sample at 24.8 fixed-point texel coordinates (see
+    /// [`taps`](Self::taps)), as `[r, g, b, a]`: [`bilinear`] of the four
+    /// texels around it (the alpha textures of font atlases are filtered
+    /// with Batocera's rendering only, see [`DrawCmd::smooth`]).
     #[inline(always)]
     fn fetch_linear(&self, u: i32, v: i32) -> [u32; 4] {
-        let Texels::Rgba(p) = self.texels else {
-            unreachable!("only RGBA textures are filtered");
-        };
         let (x0, x1, wx) = self.taps(u, self.w);
         let (y0, y1, wy) = self.taps(v, self.h);
         let (r0, r1) = ((y0 * self.w as u32) as usize, (y1 * self.w as u32) as usize);
-        let t = bilinear(
-            [p[r0 + x0 as usize], p[r0 + x1 as usize]],
-            [p[r1 + x0 as usize], p[r1 + x1 as usize]],
-            wx,
-            wy,
-        );
-        [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF, t >> 24]
+        match self.texels {
+            Texels::Rgba(p) => {
+                let t = bilinear(
+                    [p[r0 + x0 as usize], p[r0 + x1 as usize]],
+                    [p[r1 + x0 as usize], p[r1 + x1 as usize]],
+                    wx,
+                    wy,
+                );
+                [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF, t >> 24]
+            }
+            Texels::Alpha(p) => {
+                // the alpha as the packed texels' blue channel
+                let a = |i: usize| u32::from(p[i]);
+                let t = bilinear(
+                    [a(r0 + x0 as usize), a(r0 + x1 as usize)],
+                    [a(r1 + x0 as usize), a(r1 + x1 as usize)],
+                    wx,
+                    wy,
+                );
+                [255, 255, 255, t & 0xFF]
+            }
+        }
     }
 }
 
@@ -900,12 +913,26 @@ fn rect(
     // them); between one and two it samples the base level like GL, with
     // its bilinear filter (a nearest sample there drew minified logos and
     // bars with harder edges than ES).
-    let linear = cmd
-        .texture
-        .as_ref()
-        .is_some_and(|t| t.linear() && t.kind() == TextureType::Rgba)
-        && footprint > 1.0
-        && footprint < 2.0;
+    //
+    // Batocera's rendering filters the textures it creates `linear` both
+    // ways (`cmd.smooth`): the same bilinear filter magnifies them, and
+    // minifies font atlases (no mip levels) at any footprint. A quad whose
+    // pixel centers fall on texel centers (a texture drawn at its size on
+    // whole pixels: glyphs, most images) samples one texel: the nearest
+    // loops draw it, bit for bit.
+    let linear = if cmd.smooth {
+        let alpha = cmd
+            .texture
+            .as_ref()
+            .is_some_and(|t| t.kind() == TextureType::Alpha);
+        (footprint < 2.0 || alpha) && !on_texel_centers(cmd, q, du_dx, dv_dy)
+    } else {
+        cmd.texture
+            .as_ref()
+            .is_some_and(|t| t.linear() && t.kind() == TextureType::Rgba)
+            && footprint > 1.0
+            && footprint < 2.0
+    };
     with_sampler(cmd, footprint, |sampler| {
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let fx = 65536.0 * sw;
@@ -945,6 +972,29 @@ fn rect(
             rect_general(frame, stride, cmd, &quad, sampler);
         }
     });
+}
+
+/// Whether a `GL_LINEAR` sample of every pixel of the axis-aligned quad
+/// `q` is a single texel of the command's texture (its base level): one
+/// texel per pixel each way (`du_dx`, `dv_dy`: texture coordinates per
+/// pixel), the left and top edges on pixel edges and their texture
+/// coordinates on texel edges. Nearest sampling then gives the same
+/// texels.
+fn on_texel_centers(cmd: &ListCmd, q: &[Vertex], du_dx: f32, dv_dy: f32) -> bool {
+    let Some(tex) = &cmd.texture else {
+        return true;
+    };
+    let (w, h) = (tex.width() as f32, tex.height() as f32);
+    // a texel edge within 1/512 texel: the filter's 8-bit weight is 0
+    let whole = |x: f32| (x - x.round()).abs() < 1.0 / 512.0;
+    whole(du_dx.abs() * w)
+        && du_dx.abs() * w > 0.5
+        && whole(dv_dy.abs() * h)
+        && dv_dy.abs() * h > 0.5
+        && q[0].pos.x.fract() == 0.0
+        && q[0].pos.y.fract() == 0.0
+        && whole(q[0].tex.x * w)
+        && whole(q[0].tex.y * h)
 }
 
 /// The general pixel loop of [`rect`]: any colors, texture and blend
@@ -1275,8 +1325,29 @@ fn rect_spans(
         return false;
     };
     if quad.linear {
-        let Texels::Rgba(p) = sm.texels else {
-            return false;
+        let p = match sm.texels {
+            Texels::Rgba(p) => p,
+            Texels::Alpha(p) => {
+                // a font atlas filtered by Batocera's rendering (glyphs at
+                // sub-pixel positions or scaled): `bilinear` of the alpha
+                // bytes, the same steps as the general loop
+                cols.fill_linear(sm, quad);
+                let tw = sm.w as usize;
+                let taps = cols.cols.as_chunks::<2>().0;
+                for py in quad.py0..quad.py1 {
+                    let (y0, y1, wy) = sm.taps(quad.v_linear(py), sm.h);
+                    let r0 = &p[y0 as usize * tw..][..tw];
+                    let r1 = &p[y1 as usize * tw..][..tw];
+                    let texels = taps.iter().zip(&cols.weights).map(|(&[a, b], w)| {
+                        let (a, b) = (a as usize, b as usize);
+                        let top = lerp_channel(r0[a], r0[b], w[0]);
+                        let bottom = lerp_channel(r1[a], r1[b], w[0]);
+                        lerp_channel(top, bottom, wy as u8)
+                    });
+                    alpha_span(&mut frame[row(py)], texels, c);
+                }
+                return true;
+            }
         };
         let weighted = cols.fill_linear(sm, quad);
         // the flat color as `modulate` factors in the texels' byte order
@@ -1521,6 +1592,12 @@ fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vert
     let edge = |p: Vec2, q: Vec2| (q - p).x.abs().max((q - p).y.abs()).max(1.0);
     let du = ((t[1].tex.x - t[0].tex.x) * tw).abs() / edge(a, b);
     let dv = ((t[2].tex.y - t[0].tex.y) * th).abs() / edge(a, c);
+    // Batocera's `GL_LINEAR` textures (see `rect`)
+    let linear = cmd.smooth
+        && cmd
+            .texture
+            .as_ref()
+            .is_some_and(|t| t.kind() == TextureType::Alpha || du.max(dv) < 2.0);
     with_sampler(cmd, du.max(dv), |sampler| {
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let inv = 1.0 / area;
@@ -1557,10 +1634,15 @@ fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vert
                     Some(sm) => {
                         let u = t[0].tex.x * w0 + t[1].tex.x * w1 + t[2].tex.x * w2;
                         let v = t[0].tex.y * w0 + t[1].tex.y * w1 + t[2].tex.y * w2;
-                        modulate(
-                            sm.fetch((u * sw * 65536.0) as i64, (v * sh * 65536.0) as i64),
-                            col,
-                        )
+                        let texel = if linear {
+                            sm.fetch_linear(
+                                (u * sw * 256.0) as i32 - 128,
+                                (v * sh * 256.0) as i32 - 128,
+                            )
+                        } else {
+                            sm.fetch((u * sw * 65536.0) as i64, (v * sh * 65536.0) as i64)
+                        };
+                        modulate(texel, col)
                     }
                     None => col,
                 };
@@ -1842,6 +1924,160 @@ mod tests {
         }
     }
 
+    /// Draws `texels` (`tw` x `th`, RGBA or, with `alpha`, their first
+    /// channel as an alpha texture in white) over black at `x, y`, `w` x `h`
+    /// pixels, with Batocera's rendering and the texture bound linear.
+    fn draw_smooth(
+        texels: &[[u8; 4]],
+        (tw, th): (u32, u32),
+        alpha: bool,
+        [x, y, w, h]: [f32; 4],
+    ) -> Probe {
+        let p = setup(24, 12);
+        renderer::set_batocera_rendering(true);
+        let tex = if alpha {
+            let a: Vec<u8> = texels.iter().map(|t| t[0]).collect();
+            Texture::new(TextureType::Alpha, false, false, tw, th, Some(&a))
+        } else {
+            Texture::new(
+                TextureType::Rgba,
+                true,
+                false,
+                tw,
+                th,
+                Some(texels.as_flattened()),
+            )
+        };
+        renderer::bind_texture(Some(&tex));
+        renderer::set_texture_linear(true);
+        let v = [
+            Vertex::new(Vec2::new(x, y), Vec2::new(0.0, 0.0), 0xFFFFFFFF),
+            Vertex::new(Vec2::new(x, y + h), Vec2::new(0.0, 1.0), 0xFFFFFFFF),
+            Vertex::new(Vec2::new(x + w, y), Vec2::new(1.0, 0.0), 0xFFFFFFFF),
+            Vertex::new(Vec2::new(x + w, y + h), Vec2::new(1.0, 1.0), 0xFFFFFFFF),
+        ];
+        renderer::draw_triangle_strips(&v);
+        renderer::swap_buffers();
+        renderer::set_batocera_rendering(false);
+        p
+    }
+
+    /// Batocera's rendering: textures bound linear are magnified with
+    /// `GL_LINEAR` at sub-pixel positions (RGBA and alpha), and drawn at
+    /// their size on whole pixels they draw their texels exactly.
+    #[test]
+    fn smooth_quads_magnify_like_gl_linear() {
+        let mut rng = Rng(0x5EED_0B70);
+        let texels: Vec<[u8; 4]> = (0..7 * 3)
+            .map(|_| {
+                let c = rng.next().to_le_bytes();
+                [c[0], c[1], c[2], 255]
+            })
+            .collect();
+        let (x0, y0, w, h) = (0.5f32, 0.25f32, 17.0f32, 7.0f32);
+        for alpha in [false, true] {
+            let p = draw_smooth(&texels, (7, 3), alpha, [x0, y0, w, h]);
+            for py in 0..8 {
+                for px in 0..18 {
+                    let (cx, cy) = (px as f32 + 0.5, py as f32 + 0.5);
+                    if cx < x0 || cx >= x0 + w || cy < y0 || cy >= y0 + h {
+                        continue;
+                    }
+                    let u = f64::from((cx - x0) / w);
+                    let v = f64::from((cy - y0) / h);
+                    let want = gl_linear(&texels, 7, 3, u, v);
+                    let got = p.px(px, py);
+                    let got = [(got >> 16) & 0xFF, (got >> 8) & 0xFF, got & 0xFF];
+                    for c in 0..3 {
+                        // an alpha texture in white over black: its alpha;
+                        // 8-bit weights and two truncating steps (llvmpipe's
+                        // arithmetic): within 4 of exact weights
+                        let want = if alpha { want[0] } else { want[c] };
+                        assert!(
+                            (f64::from(got[c]) - want).abs() <= 4.0,
+                            "alpha {alpha} pixel {px},{py} channel {c}: {} vs {want:.2}",
+                            got[c],
+                        );
+                    }
+                }
+            }
+        }
+        // at its size on whole pixels: the texels themselves
+        let p = draw_smooth(&texels, (7, 3), false, [2.0, 1.0, 7.0, 3.0]);
+        for y in 0..3 {
+            for x in 0..7 {
+                let t = texels[(y * 7 + x) as usize];
+                let want = u32::from(t[0]) << 16 | u32::from(t[1]) << 8 | u32::from(t[2]);
+                assert_eq!(p.px(x + 2, y + 1), want, "texel {x},{y}");
+            }
+        }
+    }
+
+    /// Random RGBA quads magnified or minified up to two texels per pixel,
+    /// and alpha ones (font atlases) at any scale, at sub-pixel positions,
+    /// filtered as Batocera's rendering does, drawn by the spans and by
+    /// the general loop.
+    #[test]
+    fn smooth_spans_draw_what_the_general_loop_draws() {
+        let (w, h) = (83, 59);
+        let mut rng = Rng(0x0B0C_E7A0_5EED_0001);
+        let mut fast = Columns::default();
+        for i in 0..2000 {
+            let (tw, th) = (1 + rng.below(60), 1 + rng.below(40));
+            let data: Vec<u8> = (0..tw * th)
+                .flat_map(|_| {
+                    let c = rng.next().to_le_bytes();
+                    [c[0], c[1], c[2], rng.pick(&[255, c[3]])]
+                })
+                .collect();
+            // a third of them font atlases (alpha), filtered at any
+            // footprint
+            let alpha = i % 3 == 0;
+            let tex = if alpha {
+                let a: Vec<u8> = data.iter().step_by(4).copied().collect();
+                Texture::new(TextureType::Alpha, false, false, tw, th, Some(&a))
+            } else {
+                Texture::new(
+                    TextureType::Rgba,
+                    true,
+                    rng.below(2) == 0,
+                    tw,
+                    th,
+                    Some(&data),
+                )
+            };
+            let low = if alpha { 0.3 } else { 0.6 };
+            let (pw, ph) = (
+                tw as f32 * rng.coord(low, 4.0),
+                th as f32 * rng.coord(low, 4.0),
+            );
+            let (x0, y0) = (rng.coord(-20.0, w as f32), rng.coord(-20.0, h as f32));
+            let col = match rng.below(3) {
+                0 => 0xFFFF_FFFF,
+                1 => 0xFFFF_FF00 | rng.below(256),
+                _ => rng.next(),
+            };
+            let mut cmd = quad(
+                Some(&tex),
+                [x0, y0, x0 + pw, y0 + ph],
+                [0.0, 1.0, 1.0, 0.0],
+                col,
+                w,
+                h,
+            );
+            cmd.smooth = true;
+            let base: Vec<u32> = (0..w * h)
+                .map(|_| 0xFF00_0000 | rng.next() & 0x00FF_FFFF)
+                .collect();
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            let (mut a, mut b) = (base.clone(), base);
+            draw(&mut a, w, cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut b, w, cmd.clip, cmd, verts, None);
+            assert!(a == b, "quad {i}: {tw}x{th} {verts:?}");
+        }
+    }
+
     #[test]
     fn lerp_texel_is_llvmpipe_lerp_per_channel() {
         for w in 0..256u32 {
@@ -2036,6 +2272,7 @@ mod tests {
                 dst: Blend::OneMinusSrcAlpha,
                 clip: Rect::new(0, 0, 64, 64),
                 bounds: Rect::new(x as i32 - 1, y as i32 - 1, 5 + i as i32, 4),
+                smooth: false,
             }
         };
         let base: Vec<DrawCmd> = (0..8).map(|i| cmd(i, 1.0, i % 3 == 0)).collect();
@@ -2509,6 +2746,8 @@ mod tests {
             dst,
             clip,
             bounds: Rect::new(0, 0, w, h),
+            // Batocera's rendering filtering the texture both ways
+            smooth: rng.below(4) == 0,
         }
     }
 
@@ -2882,6 +3121,7 @@ mod tests {
             dst: Blend::OneMinusSrcAlpha,
             clip: Rect::new(0, 0, w, h),
             bounds: Rect::new(0, 0, w, h),
+            smooth: false,
         }
     }
 
@@ -3076,6 +3316,7 @@ mod tests {
             dst: Blend::OneMinusSrcAlpha,
             clip: Rect::new(0, 0, w, h),
             bounds: Rect::new(499, 299, 203, 203),
+            smooth: false,
         });
         extra.push(&DrawCmd {
             kind: Primitive::Lines,
@@ -3089,6 +3330,7 @@ mod tests {
             dst: Blend::OneMinusSrcAlpha,
             clip: Rect::new(0, 0, w, h),
             bounds: Rect::new(9, 9, 893, 643),
+            smooth: false,
         });
         let mut scenes = bench_scenes();
         scenes.push(("extra", extra));

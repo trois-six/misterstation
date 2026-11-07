@@ -17,7 +17,9 @@
 //!   alpha is never written and stays 1, as the software backend assumes;
 //! * samplers: magnification nearest, minification linear when the
 //!   texture is `linear`, repeat or clamp to edge, no mipmaps, like ES's
-//!   `glTexParameteri` calls.
+//!   `glTexParameteri` calls; with Batocera's rendering, linear both ways
+//!   for the draws it filters (`DrawCmd::smooth`), through a second
+//!   descriptor set made on the texture's first such draw.
 //!
 //! As in the GL backend, consecutive commands with the same state are
 //! drawn by one `vkCmdDraw` (strips joined by degenerate triangles), the
@@ -197,9 +199,15 @@ pub fn texel_bytes(kind: TextureType, w: u32, h: u32) -> usize {
     w as usize * h as usize * bpp
 }
 
-/// Index of the sampler for a texture's filtering and wrapping.
-pub fn sampler_index(linear: bool, repeat: bool) -> usize {
-    usize::from(linear) | (usize::from(repeat) << 1)
+/// Index of the sampler for a texture's filtering and wrapping: ES's
+/// filters (`linear` minification), or Batocera's `GL_LINEAR` both ways
+/// (`smooth`).
+pub fn sampler_index(linear: bool, repeat: bool, smooth: bool) -> usize {
+    if smooth {
+        4 | usize::from(repeat)
+    } else {
+        usize::from(linear) | (usize::from(repeat) << 1)
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -851,9 +859,15 @@ mod unit_tests {
     fn samplers_cover_filter_and_wrap_combinations() {
         let all: Vec<usize> = [(false, false), (true, false), (false, true), (true, true)]
             .iter()
-            .map(|&(l, r)| sampler_index(l, r))
+            .map(|&(l, r)| sampler_index(l, r, false))
             .collect();
         assert_eq!(all, [0, 1, 2, 3]);
+        // Batocera's smooth samplers ignore ES's minification flag
+        let smooth: Vec<usize> = [(false, false), (true, false), (false, true), (true, true)]
+            .iter()
+            .map(|&(l, r)| sampler_index(l, r, true))
+            .collect();
+        assert_eq!(smooth, [4, 4, 5, 5]);
     }
 
     const SHADERS: [(&str, &[u8]); 6] = [

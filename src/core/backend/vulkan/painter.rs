@@ -124,6 +124,10 @@ struct GpuTexture {
     view: vk::ImageView,
     set: vk::DescriptorSet,
     pool: usize,
+    /// Batocera's rendering: the set sampling the image with `GL_LINEAR`
+    /// both ways (null until the texture is first drawn so), and its pool.
+    smooth_set: vk::DescriptorSet,
+    smooth_pool: usize,
     width: u32,
     height: u32,
 }
@@ -261,7 +265,7 @@ pub(super) struct Painter {
     modules: [vk::ShaderModule; 4],
     pipelines: Vec<(PipelineKey, vk::Pipeline)>,
     /// Indexed by [`sampler_index`].
-    samplers: [vk::Sampler; 4],
+    samplers: [vk::Sampler; 6],
     /// Descriptor pools and their free set count.
     pools: Vec<(vk::DescriptorPool, u32)>,
     textures: Vec<Option<GpuTexture>>,
@@ -308,7 +312,7 @@ impl Painter {
             layout: vk::PipelineLayout::null(),
             modules: [vk::ShaderModule::null(); 4],
             pipelines: Vec::new(),
-            samplers: [vk::Sampler::null(); 4],
+            samplers: [vk::Sampler::null(); 6],
             pools: Vec::new(),
             textures: Vec::new(),
             free_slots: Vec::new(),
@@ -389,9 +393,11 @@ impl Painter {
 
             // GL_TEXTURE_MAG_FILTER is always GL_NEAREST in ES; the
             // minification filter follows the texture's `linear` flag.
+            // Batocera's rendering filters some draws with GL_LINEAR both
+            // ways (`smooth`, the last two samplers).
             // maxLod 0.25 keeps the min/mag distinction of an unmipmapped
             // GL texture (with 0, every lookup counts as magnified).
-            for linear in [false, true] {
+            for (linear, smooth) in [(false, false), (true, false), (true, true)] {
                 for repeat in [false, true] {
                     let address = if repeat {
                         vk::SamplerAddressMode::REPEAT
@@ -399,7 +405,11 @@ impl Painter {
                         vk::SamplerAddressMode::CLAMP_TO_EDGE
                     };
                     let info = vk::SamplerCreateInfo::default()
-                        .mag_filter(vk::Filter::NEAREST)
+                        .mag_filter(if smooth {
+                            vk::Filter::LINEAR
+                        } else {
+                            vk::Filter::NEAREST
+                        })
                         .min_filter(if linear {
                             vk::Filter::LINEAR
                         } else {
@@ -411,7 +421,8 @@ impl Painter {
                         .address_mode_w(address)
                         .min_lod(0.0)
                         .max_lod(0.25);
-                    self.samplers[sampler_index(linear, repeat)] = d.create_sampler(&info, None)?;
+                    self.samplers[sampler_index(linear, repeat, smooth)] =
+                        d.create_sampler(&info, None)?;
                 }
             }
 
@@ -595,6 +606,14 @@ impl Painter {
             self.device.free_memory(t.memory, None);
         }
         pool.1 += 1;
+        if t.smooth_set != vk::DescriptorSet::null() {
+            let pool = &mut self.pools[t.smooth_pool];
+            // SAFETY: as above.
+            unsafe {
+                let _ = self.device.free_descriptor_sets(pool.0, &[t.smooth_set]);
+            }
+            pool.1 += 1;
+        }
         self.free_slots.push(slot);
     }
 
@@ -664,6 +683,8 @@ impl Painter {
             view: vk::ImageView::null(),
             set: vk::DescriptorSet::null(),
             pool: 0,
+            smooth_set: vk::DescriptorSet::null(),
+            smooth_pool: 0,
             width,
             height,
         };
@@ -734,18 +755,54 @@ impl Painter {
             }
             return Err(e);
         }
+        self.write_set(
+            t.set,
+            t.view,
+            sampler_index(tex.linear(), tex.repeat(), false),
+        );
+        Ok(t)
+    }
+
+    /// Points the descriptor set `set` at the image view `view` and the
+    /// sampler `sampler` (a [`sampler_index`]).
+    fn write_set(&self, set: vk::DescriptorSet, view: vk::ImageView, sampler: usize) {
         let image_info = [vk::DescriptorImageInfo::default()
-            .sampler(self.samplers[sampler_index(tex.linear(), tex.repeat())])
-            .image_view(t.view)
+            .sampler(self.samplers[sampler])
+            .image_view(view)
             .image_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)];
         let write = vk::WriteDescriptorSet::default()
-            .dst_set(t.set)
+            .dst_set(set)
             .dst_binding(0)
             .descriptor_type(vk::DescriptorType::COMBINED_IMAGE_SAMPLER)
             .image_info(&image_info);
         // SAFETY: the set is not in use by any command buffer yet.
         unsafe { self.device.update_descriptor_sets(&[write], &[]) };
-        Ok(t)
+    }
+
+    /// The descriptor set drawing the texture in `slot` with ES's filters,
+    /// or Batocera's `GL_LINEAR` both ways (`smooth`: its second set, made
+    /// on its first such draw; `None` if that fails).
+    fn texture_set(&mut self, slot: u32, smooth: bool, repeat: bool) -> Option<vk::DescriptorSet> {
+        let t = self.textures[slot as usize].as_ref()?;
+        if !smooth {
+            return Some(t.set);
+        }
+        if t.smooth_set != vk::DescriptorSet::null() {
+            return Some(t.smooth_set);
+        }
+        let view = t.view;
+        let (set, pool) = match self.allocate_set() {
+            Ok(s) => s,
+            Err(e) => {
+                error!("Vulkan: descriptor set allocation failed: {e}");
+                return None;
+            }
+        };
+        self.write_set(set, view, sampler_index(true, repeat, true));
+        let t = self.textures[slot as usize].as_mut()?;
+        t.smooth_set = set;
+        t.smooth_pool = pool;
+        Some(set)
     }
 
     /// The descriptor set to draw `cmds[cmd]`'s texture with, creating the
@@ -758,10 +815,11 @@ impl Painter {
         staging: &mut u64,
     ) -> Option<vk::DescriptorSet> {
         let tex = cmds[cmd].texture.as_deref()?;
+        let smooth = cmds[cmd].smooth;
         let (slot, update) = match self.slot_of(tex) {
             Some((_, s)) if s.index == INVALID_SLOT => return None,
             Some((version, s)) => {
-                let set = self.textures[s.index as usize].as_ref().map(|t| t.set);
+                let set = self.texture_set(s.index, smooth, tex.repeat());
                 if version == tex.version() {
                     return set;
                 }
@@ -824,7 +882,7 @@ impl Painter {
             update: update.is_some(),
             region: r,
         });
-        self.textures[slot as usize].as_ref().map(|t| t.set)
+        self.texture_set(slot, smooth, tex.repeat())
     }
 
     /// Copies the queued textures into the staging buffer and records
@@ -850,9 +908,11 @@ impl Painter {
                 if let Some(t) = &cmds[u.cmd].texture {
                     t.set_gpu_handle(None);
                 }
-                let dead = self.textures[u.slot as usize].as_ref().map(|t| t.set);
+                let dead = self.textures[u.slot as usize]
+                    .as_ref()
+                    .map(|t| (t.set, t.smooth_set));
                 for s in &mut self.sets {
-                    if Some(*s) == dead {
+                    if dead.is_some_and(|(set, smooth)| *s == set || *s == smooth) {
                         *s = vk::DescriptorSet::null();
                     }
                 }

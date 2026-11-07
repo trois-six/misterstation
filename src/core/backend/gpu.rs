@@ -84,6 +84,7 @@ fn same_state(a: &ListCmd, b: &ListCmd) -> bool {
         && a.src == b.src
         && a.dst == b.dst
         && a.clip == b.clip
+        && a.smooth == b.smooth
         && same_texture(a.texture.as_ref(), b.texture.as_ref())
 }
 
@@ -265,6 +266,7 @@ mod tests {
             dst: Blend::OneMinusSrcAlpha,
             clip,
             bounds: clip,
+            smooth: false,
         }
     }
 

@@ -32,7 +32,7 @@
 //! GL geometry shared with the other GPU backends in [`super::gpu`].
 
 use std::any::Any;
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -259,6 +259,9 @@ struct GlName {
     name: glow::Texture,
     /// The backend (GL context) the name belongs to.
     context: u64,
+    /// Its filters are Batocera's `GL_LINEAR` both ways ([`DrawCmd`]'s
+    /// `smooth`), else ES's (the texture's own).
+    smooth: Cell<bool>,
     graveyard: Rc<RefCell<Vec<glow::Texture>>>,
 }
 
@@ -514,9 +517,31 @@ impl GlBackend {
         }
     }
 
+    /// `glTexParameter` of the bound texture's filters: ES's
+    /// (`createTexture`: `GL_LINEAR` minification for images, `GL_NEAREST`
+    /// for font atlases, `GL_NEAREST` magnification), or Batocera's
+    /// `GL_LINEAR` both ways for a texture it creates `linear` (`smooth`).
+    fn set_filters(&self, tex: &Texture, smooth: bool) {
+        let min = if smooth || tex.linear() {
+            glow::LINEAR
+        } else {
+            glow::NEAREST
+        } as i32;
+        let mag = if smooth { glow::LINEAR } else { glow::NEAREST } as i32;
+        // SAFETY: the context is current and the texture is bound.
+        unsafe {
+            let gl = &self.gl;
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, min);
+            gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MAG_FILTER, mag);
+        }
+    }
+
     /// `bindTexture`, creating (`createTexture`) or refreshing
-    /// (`updateTexture`) the GL texture when needed.
-    fn bind_texture(&mut self, tex: &Texture) {
+    /// (`updateTexture`) the GL texture when needed, with ES's filters or
+    /// Batocera's (`smooth`, see [`set_filters`](Self::set_filters)). The
+    /// filters are only set again when a texture changes from one to the
+    /// other: never with ES's rendering.
+    fn bind_texture(&mut self, tex: &Texture, smooth: bool) {
         let current = {
             let handle = tex.gpu_handle();
             handle.as_ref().and_then(|(version, h)| {
@@ -529,6 +554,10 @@ impl GlBackend {
         match current {
             Some((version, name)) => {
                 self.bind_name(name.name);
+                if name.smooth.get() != smooth {
+                    self.set_filters(tex, smooth);
+                    name.smooth.set(smooth);
+                }
                 if version != tex.version() {
                     // `updateTexture`: only the texels changed since
                     // (glyphs added to a font atlas)
@@ -551,27 +580,18 @@ impl GlBackend {
                 } else {
                     glow::CLAMP_TO_EDGE
                 } as i32;
-                let min = if tex.linear() {
-                    glow::LINEAR
-                } else {
-                    glow::NEAREST
-                } as i32;
                 // SAFETY: the context is current and `name` is bound.
                 unsafe {
                     let gl = &self.gl;
                     gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_S, wrap);
                     gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, wrap);
-                    gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_MIN_FILTER, min);
-                    gl.tex_parameter_i32(
-                        glow::TEXTURE_2D,
-                        glow::TEXTURE_MAG_FILTER,
-                        glow::NEAREST as i32,
-                    );
                 }
+                self.set_filters(tex, smooth);
                 self.upload(tex, None);
                 tex.set_gpu_handle(Some(Box::new(GlTexture(Rc::new(GlName {
                     name,
                     context: self.id,
+                    smooth: Cell::new(smooth),
                     graveyard: self.graveyard.clone(),
                 })))));
             }
@@ -731,7 +751,7 @@ impl GlBackend {
             let shader = match &cmd.texture {
                 None => Shader::Color,
                 Some(tex) => {
-                    self.bind_texture(tex);
+                    self.bind_texture(tex, cmd.smooth);
                     match tex.kind() {
                         TextureType::Rgba => Shader::Rgba,
                         TextureType::Alpha => Shader::Alpha,
@@ -950,6 +970,7 @@ mod tests {
             dst: Blend::OneMinusSrcAlpha,
             clip,
             bounds: clip,
+            smooth: false,
         }
     }
 
