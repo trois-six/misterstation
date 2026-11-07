@@ -1,10 +1,10 @@
 ---
 type: Playbook
 title: Reference comparison against the real EmulationStation
-description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
-tags: [testing, differential, reference, emulationstation, freetype, xml, strftime]
+description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), what they cover, the divergences found and the plan for golden screenshots.
+tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:55:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:46:53Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -39,6 +39,12 @@ sources:
   - id: gl21-spec
     resource: https://registry.khronos.org/OpenGL/specs/gl/glspec21.pdf
     title: The OpenGL Graphics System 2.1, section 3.8.8 (texture minification) and 3.8.9 (magnification)
+  - id: sdl-offscreen
+    resource: https://github.com/libsdl-org/SDL/blob/release-3.2.x/src/video/SDL_egl.c
+    title: SDL3 SDL_egl.c (SDL_EGL_InitializeOffscreen, the offscreen driver's EGL device and SDL_HINT_EGL_DEVICE)
+  - id: egl-device
+    resource: https://registry.khronos.org/EGL/extensions/EXT/EGL_EXT_platform_device.txt
+    title: EGL_EXT_platform_device
   - id: pugixml
     resource: https://github.com/zeux/pugixml/tree/ee86beb30e4973f5feffe3ce63bfa4fbadf72f38
     title: pugixml v1.15 (ES's submodule)
@@ -74,6 +80,7 @@ basis of the planned golden-screenshot comparisons.
 scripts/build-es-reference.sh      # clone + build ES, FreeType and the harness
 scripts/test-es-reference.sh       # build if needed, run ES headless, run the tests
 tools/es-reference/run-es-headless.sh /tmp/es.png 5   # just a screenshot
+ES_GPU=0 scripts/compare-screens.sh system   # both programs on EGL device 0 (a GPU)
 ```
 
 Plain `cargo test` runs the differential tests when the reference is built
@@ -432,9 +439,10 @@ add up to within 1 % of ImageMagick's totals.)
   `GL_NEAREST` (identical to MiSTerStation's), most others `GL_LINEAR`
   (lambda a few ulps above 0), alternating by pairs of rows. Neither
   filter for the whole logo reproduces it: `GL_LINEAR` from a footprint
-  of 1 gives 61 instead of 135. A GPU computing lambda in fixed point
-  gets 0 everywhere and draws the logo as MiSTerStation does; this
-  difference is llvmpipe's rasterization, not ES's, and is kept.
+  of 1 gives 61 instead of 135. On real GPUs (NVIDIA and Intel, see
+  "On a real GPU" below) ES draws the logo within one level of the
+  software renderer on every pixel: this difference is llvmpipe's
+  rasterization, not ES's, and is kept.
 * **The menu: Batocera's entries, not rendering.** With eight entries
   instead of seven the list no longer fits 75 % of the screen height, and
   `MenuComponent::updateSize` sums the rows without its `+ 2`: the frame
@@ -447,6 +455,104 @@ add up to within 1 % of ImageMagick's totals.)
   controller art, the backgrounds, the carousel band, the texts and the
   side logos are identical (no pixel flagged).
 
+### On a real GPU
+
+`ES_GPU=N scripts/compare-screens.sh NAME [seconds]` runs both programs
+on EGL device `N` instead of Xvfb and llvmpipe, through
+`tools/es-reference/run-gpu-offscreen.sh es|ms OUT.png [SECONDS] [-- ARGS]`:
+
+* SDL's `offscreen` video driver[^sdl-offscreen] with
+  `SDL_HINT_EGL_DEVICE=N` renders through EGL on that device
+  (`EGL_EXT_platform_device`[^egl-device]: the render node of a GPU, or
+  Mesa's llvmpipe) into a pbuffer. There is no display server at all
+  (`DISPLAY` and `WAYLAND_DISPLAY` are unset), so the desktop session is
+  never touched and nothing needs root; read-write access to
+  `/dev/dri/renderD*` (the `render` group or the seat's ACL) is enough.
+  `eglinfo -B` lists the devices in the order SDL numbers them ("Device
+  platform"); a device without a driver (Mesa's view of an NVIDIA render
+  node) fails to create its context.
+* Without an X server there is neither `xwd` nor `xdotool`:
+  `tools/es-reference/gpu-offscreen.c`, preloaded into the program (built
+  with `cc` into the reference directory on first use), keeps a copy of
+  the last frame presented (`glReadPixels` before each
+  `SDL_GL_SwapWindow`, the window surface at each
+  `SDL_UpdateWindowSurface(Rects)` for the software renderer) and reads
+  commands from a FIFO the script writes: `key NAME` pushes
+  `SDL_KEYDOWN` and `SDL_KEYUP` of the key SDL names `NAME` (`Return`,
+  `Down`, `F5`: the X keysyms the Xvfb scripts send have the same names),
+  `shot PATH` writes the copy. The script prints the `GL_VENDOR`,
+  `GL_RENDERER` and `GL_VERSION` the program got.
+* MiSTerStation runs with `--video sdl --renderer gl` (`MS_RENDERER=software`
+  for the software renderer), so `MISTERSTATION_BIN` must be built with
+  `--features gl` (or `gles`). `ES_GL_DUMP` works as with Xvfb.
+* Same fixture home, keys and settle time as the Xvfb scripts; with
+  `ES_GPU` naming llvmpipe, ES's screenshot is identical to the Xvfb one
+  (0 pixels differ), which validates the harness.
+
+No package beyond the Xvfb setup's is needed: `libsdl2-dev` (headers),
+`libegl1` and the GPU's GL driver (`libegl-mesa0` / `libgl1-mesa-dri`,
+or NVIDIA's `libegl-nvidia0`).
+
+Results on the development machine (1280x720, `compare-screens.sh`
+figures: ImageMagick AE with `-fuzz 2%`):
+
+| Device | System | Game list (`Return`) | Menu (`F5`) |
+|---|---|---|---|
+| NVIDIA RTX PRO 2000 Blackwell (driver 620.70), GL renderer | 2346 | 2971 | 5966 |
+| NVIDIA, software renderer | 2346 | 2971 | 5965 |
+| Intel Arc (Arrow Lake, Mesa 26.2 iris), GL renderer | 2346 | 2971 | 5966 |
+| Intel, software renderer | 2346 | 2971 | 5965 |
+| llvmpipe (Mesa 26.2, LLVM 22), GL renderer | 2396 | 2971 | 5965 |
+| llvmpipe, software renderer (the Xvfb baseline) | 2478 | 2971 | 5965 |
+
+* On both GPUs the selected carousel logo is gone from the system
+  figure: what remains is Batocera's help prompts (2346, the table
+  above). ES's logo on NVIDIA and on Intel differs from the software
+  renderer's by at most one level on 1467 and 1183 of its pixels, from
+  MiSTerStation's GL renderer on the same GPU by nothing; on llvmpipe by
+  up to 91 levels (2580 pixels above 2 levels). Real GPUs magnify that
+  1:1 footprint with `GL_NEAREST`, as GL 2.1 says and as the software
+  renderer does.
+* NVIDIA and Intel agree with each other on ES's screens to one level
+  (blending rounding), and so do MiSTerStation's two renderers on a GPU
+  (at most 4 levels, under the 2 % fuzz).
+* The game list and menu figures do not depend on the device: they are
+  Batocera's help prompts and menu entries.
+
+#### Start-up checks
+
+The same script checks what the screen shows after loading:
+`ES_SPLASH=1` keeps the loading screen (no `--no-splash`),
+`ES_EXTRA_SETTINGS` appends lines to the home's `es_settings.cfg`, and
+`tools/es-reference/uinput-pad.py SECONDS [BTN_... ] [--axis] [--noise HZ]`
+(Debian `python3-evdev`, read-write `/dev/uinput`) creates a gamepad named
+like a Batocera cabinet's `GPIO Controller` whose buttons are held from
+the start, with an axis off center or a button toggling at `HZ`:
+
+```sh
+tools/es-reference/uinput-pad.py 20 BTN_START BTN_SOUTH --axis &
+ES_GPU=0 ES_SPLASH=1 ES_SETTLE=0 tools/es-reference/run-gpu-offscreen.sh \
+  ms /tmp/start.png 6 -- --vsync 1
+```
+
+With a `gles` build, VSync on, the loading screen and no key, the last
+frame presented is the system view: on NVIDIA, Intel and llvmpipe with
+held buttons and an axis off center, and on NVIDIA also with a button
+toggling at 2 kHz and with each `PowerSaverMode`. The loading screen's
+"Done." was never left on screen. (With `instant`, which ES's menu only
+lets users pick together with instant transitions, both programs stop
+animating 200 ms after the last event, as ES's main loop does: ES stays
+on the black middle of its start-up fade, MiSTerStation (whose
+`instant` power saver forces instant transitions, as Batocera's does) on
+the view without its system info bar, which fades in after 2 s.)
+This covers MiSTerStation's own side (main loop, power saver waits,
+unchanged frames not swapped); a check under a wlroots compositor (frame
+callbacks, SDL's Wayland swap interval) needs sway's headless backend
+(`WLR_BACKENDS=headless WLR_RENDERER=gles2 sway`, screenshots with
+`grim`: Debian `sway grim`). Do not use `gnome-shell --headless` for
+it: even with its own D-Bus session and runtime directory it registers
+with GDM and watches the running login session.
+
 [^es]: EmulationStation (RetroPie fork)
 [^es-cmake]: CMakeLists.txt
 [^es-main]: main.cpp
@@ -458,6 +564,8 @@ add up to within 1 % of ImageMagick's totals.)
 [^es-image-component]: ImageComponent.cpp
 [^es-menu-component]: MenuComponent.cpp
 [^gl21-spec]: The OpenGL Graphics System 2.1, section 3.8.8 (texture minification) and 3.8.9 (magnification)
+[^sdl-offscreen]: SDL3 SDL_egl.c (SDL_EGL_InitializeOffscreen, the offscreen driver's EGL device and SDL_HINT_EGL_DEVICE)
+[^egl-device]: EGL_EXT_platform_device
 [^pugixml]: pugixml v1.15 (ES's submodule)
 [^carbon]: RetroPie carbon theme
 [^freetype-sys-nopng]: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
