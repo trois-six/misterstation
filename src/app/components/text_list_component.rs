@@ -27,7 +27,8 @@
 //! `TextListComponent::render`, [`TextListComponent::render_batocera`]):
 //! from the top of the box, scrolled by a camera centering the cursor's
 //! row, clipped at the box, `lines` rows per box when the theme says so.
-//! RetroPie themes keep ES's render. Cost: the same per frame (a few
+//! So do RetroPie themes on a Batocera installation (owner's decision);
+//! elsewhere they keep ES's render. Cost: the same per frame (a few
 //! float operations for the camera instead of `viewportTop`).
 
 use std::rc::Rc;
@@ -151,8 +152,9 @@ pub struct TextListComponent<T> {
     /// The marquee speed and the font it was measured with.
     marquee_speed: Option<(Rc<Font>, f32)>,
 
-    /// Whether the theme applied last is a Batocera theme: Batocera's
-    /// render ([`render_batocera`](Self::render_batocera)).
+    /// Whether the theme applied last is a Batocera theme, or any theme on
+    /// a Batocera installation: Batocera's render
+    /// ([`render_batocera`](Self::render_batocera)).
     batocera: bool,
     /// Batocera's `mLineCount` (`lines`): the rows per box, -1 for the
     /// font's row height.
@@ -490,8 +492,9 @@ impl<T: 'static> TextListComponent<T> {
         }
     }
 
-    /// Batocera's `TextListComponent::render` (a `batocera` theme): the
-    /// rows start at the top of the box and scroll with the camera
+    /// Batocera's `TextListComponent::render` (a `batocera` theme, or any
+    /// theme on a Batocera installation): the rows start at the top of the
+    /// box and scroll with the camera
     /// ([`camera_offset`](Self::camera_offset), partial rows at the edges),
     /// clipped at the box itself (ES clips inside the horizontal margins
     /// and centers the rows vertically); the selector is drawn under the
@@ -961,8 +964,9 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
 
         apply_theme_base(self, theme, view, element, properties);
 
-        // Batocera themes: Batocera's layout of the rows
-        self.batocera = theme.is_batocera();
+        // Batocera themes, and every theme on a Batocera installation
+        // (owner's decision): Batocera's layout of the rows
+        self.batocera = theme.is_batocera() || crate::core::installation::is_batocera();
 
         let Some(elem) = theme.get_element(view, element, "textlist") else {
             return;
@@ -1900,5 +1904,40 @@ mod tests {
         l.apply_theme(&retropie, "basic", "gamelist", theme_flags::ALL);
         assert!(!l.batocera);
         assert_eq!(l.line_count, -1);
+    }
+
+    #[test]
+    fn batocera_installation_lays_out_every_theme_as_batocera() {
+        let _lock = test_util::settings_lock();
+        settings::set_bool("UseFullscreenPaging", false);
+        let rec = Recorder::install(1280, 720);
+        let retropie = test_util::theme(
+            r#"<view name="basic"><textlist name="gamelist">
+                <pos>0 0</pos><size>0.5 0.5</size><horizontalMargin>0.1</horizontalMargin>
+            </textlist></view>"#,
+        );
+        assert!(!retropie.is_batocera());
+        let mut l = List::new();
+        for i in 0..3 {
+            l.add(&format!("entry {i}"), i, 0);
+        }
+
+        // elsewhere: ES's render (clipped inside the margins)
+        l.apply_theme(&retropie, "basic", "gamelist", theme_flags::ALL);
+        assert!(!l.batocera);
+        l.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        assert_eq!(texts(&cmds)[0].clip, Rect::new(128, 0, 384, 360));
+
+        // a Batocera installation: Batocera's layout with the RetroPie theme
+        // too (rows from the top, clipped at the box)
+        crate::core::installation::set_batocera_for_test(true);
+        l.apply_theme(&retropie, "basic", "gamelist", theme_flags::ALL);
+        assert!(l.batocera);
+        l.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        assert!(cmds.iter().all(|c| c.clip == Rect::new(0, 0, 640, 360)));
+        assert_eq!(cmds[0].verts[0].pos, Vec2::new(0.0, 0.0));
+        crate::core::installation::set_batocera_for_test(false);
     }
 }

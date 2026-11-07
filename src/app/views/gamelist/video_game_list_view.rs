@@ -219,7 +219,7 @@ impl VideoGameListView {
                 {
                     let mut video = self.video.borrow_mut();
                     let snapshot = view_video_snapshot(
-                        self.basic.simple.theme.is_batocera(),
+                        &self.basic.simple.theme,
                         video.video().config().snapshot_source,
                         &file,
                     );
@@ -669,6 +669,11 @@ mod tests {
         assert!(snapshot(Some(&thumbnail), "snes").ends_with("/a-thumb.png"));
         // RetroPie themes: ES's thumbnail
         assert!(snapshot(None, "nes").ends_with("/a-thumb.png"));
+        // ... but on a Batocera installation, Batocera's image with every
+        // theme
+        crate::core::installation::set_batocera_for_test(true);
+        assert!(snapshot(None, "gb").ends_with("/a.png"));
+        crate::core::installation::set_batocera_for_test(false);
     }
 
     #[test]

@@ -535,7 +535,8 @@ pub fn folder_preview(folder: &FileDataRef) -> Option<(String, String)> {
 /// video starts and without one (Batocera's `DetailedContainer`): the
 /// media of the video's `snapshotSource`, Batocera's default being the
 /// game's image (`setSnapshotSource(IMAGE)`), falling back to the image
-/// (the thumbnail without one). RetroPie themes keep ES's thumbnail.
+/// (the thumbnail without one). See [`view_video_snapshot`] for when it
+/// applies.
 ///
 /// Batocera quirks kept: `boxart` falls back to the thumbnail, then the
 /// image, and `titleshot` to the image; `boxback` has no case of its own
@@ -576,11 +577,17 @@ pub fn video_snapshot_path(file: &FileDataRef, source: SnapshotSource) -> String
     }
 }
 
-/// The snapshot of the views' `md_video` for `file`: with a Batocera theme
-/// (`batocera`), [`video_snapshot_path`] of the video's `snapshotSource`;
-/// ES's thumbnail otherwise.
-pub fn view_video_snapshot(batocera: bool, source: SnapshotSource, file: &FileDataRef) -> String {
-    if batocera {
+/// The snapshot of the views' `md_video` for `file`: Batocera's,
+/// [`video_snapshot_path`] of the video's `snapshotSource` (a RetroPie
+/// theme can't set one: the game's image), with a Batocera `theme`, and on
+/// a Batocera installation with every theme (owner's decision); ES's
+/// thumbnail otherwise.
+pub fn view_video_snapshot(
+    theme: &ThemeData,
+    source: SnapshotSource,
+    file: &FileDataRef,
+) -> String {
+    if theme.is_batocera() || crate::core::installation::is_batocera() {
         video_snapshot_path(file, source)
     } else {
         file.get_thumbnail_path()
@@ -663,9 +670,14 @@ mod tests {
         // without a thumbnail (ES's thumbnail falls back to the image)
         assert_eq!(snapshot(&c, S::Thumbnail), "a.png");
 
-        // RetroPie themes: ES's thumbnail whatever the source
-        assert!(view_video_snapshot(false, S::Image, &a).ends_with("a-thumb.png"));
-        assert!(view_video_snapshot(true, S::Image, &a).ends_with("/a.png"));
+        // RetroPie themes: ES's thumbnail whatever the source, except on a
+        // Batocera installation
+        let retropie = ThemeData::new();
+        assert!(!retropie.is_batocera());
+        assert!(view_video_snapshot(&retropie, S::Image, &a).ends_with("a-thumb.png"));
+        crate::core::installation::set_batocera_for_test(true);
+        assert!(view_video_snapshot(&retropie, S::Image, &a).ends_with("/a.png"));
+        crate::core::installation::set_batocera_for_test(false);
     }
 
     #[test]

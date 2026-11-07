@@ -232,7 +232,7 @@ impl GridGameListView {
                 {
                     let mut video = self.video.borrow_mut();
                     let snapshot = view_video_snapshot(
-                        self.simple.theme.is_batocera(),
+                        &self.simple.theme,
                         video.video().config().snapshot_source,
                         &file,
                     );

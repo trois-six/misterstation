@@ -223,7 +223,7 @@ impl CarouselGameListView {
                     // Batocera: the snapshot is the game's image (see
                     // `view_video_snapshot`)
                     let snapshot = view_video_snapshot(
-                        self.simple.theme.is_batocera(),
+                        &self.simple.theme,
                         video.video().config().snapshot_source,
                         &file,
                     );
