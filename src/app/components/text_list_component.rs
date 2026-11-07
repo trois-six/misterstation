@@ -22,6 +22,13 @@
 //! made when first drawn (one per flag shown, resource SVGs rasterized at
 //! the text's height and shared through the SVG raster cache); entries
 //! without one cost one test per drawn row.
+//!
+//! Batocera themes get Batocera's layout of the rows (its
+//! `TextListComponent::render`, [`TextListComponent::render_batocera`]):
+//! from the top of the box, scrolled by a camera centering the cursor's
+//! row, clipped at the box, `lines` rows per box when the theme says so.
+//! RetroPie themes keep ES's render. Cost: the same per frame (a few
+//! float operations for the camera instead of `viewportTop`).
 
 use std::rc::Rc;
 
@@ -143,6 +150,13 @@ pub struct TextListComponent<T> {
     marquee_text: Option<MarqueeText>,
     /// The marquee speed and the font it was measured with.
     marquee_speed: Option<(Rc<Font>, f32)>,
+
+    /// Whether the theme applied last is a Batocera theme: Batocera's
+    /// render ([`render_batocera`](Self::render_batocera)).
+    batocera: bool,
+    /// Batocera's `mLineCount` (`lines`): the rows per box, -1 for the
+    /// font's row height.
+    line_count: i32,
 }
 
 impl<T: 'static> Default for TextListComponent<T> {
@@ -198,6 +212,9 @@ impl<T: 'static> TextListComponent<T> {
 
             marquee_text: None,
             marquee_speed: None,
+
+            batocera: false,
+            line_count: -1,
         }
     }
 
@@ -415,6 +432,301 @@ impl<T: 'static> TextListComponent<T> {
         self.marquee_speed = Some((self.font.clone(), speed));
         speed
     }
+
+    /// Draws the selector at `y`, the box's width: the selector image, or
+    /// the rectangle of the selector colors.
+    fn render_selector(&mut self, trans: &Transform, y: f32) {
+        if self.selector_image.has_image() {
+            self.selector_image.set_position(0.0, y, 0.0);
+            self.selector_image.render(trans);
+        } else {
+            renderer::set_matrix(trans);
+            renderer::draw_rect_ex(
+                0.0,
+                y,
+                self.base.size().x,
+                self.selector_height,
+                self.selector_color,
+                self.selector_color_end,
+                self.selector_color_gradient_horizontal,
+                Blend::SrcAlpha,
+                Blend::OneMinusSrcAlpha,
+            );
+        }
+    }
+
+    /// Batocera's `getRowHeight`: the box's height over `lines`, else the
+    /// font's row (ES's entry size).
+    fn batocera_row_height(&self) -> f32 {
+        if self.line_count > 0 {
+            self.base.size().y / self.line_count as f32
+        } else {
+            max(self.font.get_height(1.0), self.font.get_size() as f32) * self.line_spacing
+        }
+    }
+
+    /// Batocera's `updateCameraOffset`: how far the rows are scrolled up,
+    /// the cursor's row centered in the box, clamped to the list's ends; 0
+    /// when the list fits. Computed for each frame from the cursor (Batocera
+    /// updates it on cursor and size changes: the same value, also right
+    /// after a font or list change).
+    fn camera_offset(&self, row_height: f32) -> f32 {
+        let height = self.base.size().y;
+        let total_height = row_height * self.size() as f32;
+        let cursor = self.list.cursor;
+
+        // move the camera to scroll
+        if total_height > height && cursor < self.size() {
+            let offset = (row_height * cursor as f32) + ((row_height - height) / 2.0);
+            if offset < 0.0 {
+                0.0
+            } else if offset + height > total_height {
+                total_height - height
+            } else {
+                offset
+            }
+        } else {
+            0.0
+        }
+    }
+
+    /// Batocera's `TextListComponent::render` (a `batocera` theme): the
+    /// rows start at the top of the box and scroll with the camera
+    /// ([`camera_offset`](Self::camera_offset), partial rows at the edges),
+    /// clipped at the box itself (ES clips inside the horizontal margins
+    /// and centers the rows vertically); the selector is drawn under the
+    /// cursor's row, inside the clip, at its row (`selectorOffsetY` below
+    /// it); with `lines`, each text is centered in its row.
+    ///
+    /// Not drawn: Batocera's item templates, glow, extra text colors,
+    /// scrollbar, mouse hover row and opacity (see the porting notes).
+    fn render_batocera(&mut self, trans: &Transform, font: &Rc<Font>) {
+        let size = self.base.size();
+
+        let entry_size = self.batocera_row_height();
+        let camera_offset = self.camera_offset(entry_size);
+        let start_entry = (camera_offset / entry_size) as i32;
+        let screen_count = if self.line_count > 0 {
+            self.line_count
+        } else {
+            (size.y / entry_size) as i32
+        };
+        let last_entry = self.size().min(start_entry + screen_count + 1);
+        // (ES's `UseFullscreenPaging` pages by the rows shown)
+        self.viewport_height = screen_count;
+
+        // `Renderer::getScreenRect(trans, mSize)`: the box, rounded
+        let a = *trans * Vec3::ZERO;
+        let b = *trans * Vec3::new(size.x, size.y, 0.0);
+        renderer::push_clip_rect(
+            Vec2i::new(math::round(a.x) as i32, math::round(a.y) as i32),
+            Vec2i::new(math::round(b.x - a.x) as i32, math::round(b.y - a.y) as i32),
+        );
+
+        let mut y = start_entry as f32 * entry_size - camera_offset;
+        for i in start_entry..last_entry {
+            if i == self.list.cursor {
+                self.render_selector(trans, y + self.selector_offset_y);
+            }
+            self.render_entry(trans, font, i, y, entry_size);
+
+            y += entry_size;
+            if y > size.y {
+                break;
+            }
+        }
+
+        renderer::pop_clip_rect();
+
+        self.list_render_title_overlay(trans);
+
+        self.base.render_children(trans);
+    }
+
+    /// Draws the row of entry `i` at `y` (`render`'s loop body): its text,
+    /// the favorite icon and the entry's icon, the marquee's second copy.
+    fn render_entry(
+        &mut self,
+        trans: &Transform,
+        font: &Rc<Font>,
+        i: i32,
+        y: f32,
+        entry_size: f32,
+    ) {
+        let trans = *trans;
+        let size = self.base.size();
+        let cursor = self.list.cursor;
+
+        let entry = &mut self.list.entries[i as usize];
+
+        let color = if cursor == i && self.selected_color != 0 {
+            self.selected_color
+        } else {
+            self.colors[entry.data.color_id as usize]
+        };
+
+        let cache = entry.data.text_cache.get_or_insert_with(|| {
+            entry.data.text_cache_color = 0x000000FF;
+            if self.uppercase {
+                font.build_text_cache_at(&string_util::to_upper(&entry.name), 0.0, 0.0, 0x000000FF)
+            } else {
+                font.build_text_cache_at(&entry.name, 0.0, 0.0, 0x000000FF)
+            }
+        });
+
+        if entry.data.text_cache_color != color {
+            cache.set_color(color);
+            entry.data.text_cache_color = color;
+        }
+
+        let show_favorite = self.favorite_icon_visible
+            && self.favorite_icon.has_image()
+            && self
+                .favorite_indicator_callback
+                .as_ref()
+                .is_some_and(|cb| cb(&entry.object));
+        let icon_size = entry_size * 0.60;
+        let icon_gap = if show_favorite { icon_size * 0.35 } else { 0.0 };
+        let text_width = cache.metrics.size.x;
+        // Batocera (V4): the entry's image takes the width of its glyph
+        let entry_icon = entry
+            .data
+            .icon
+            .filter(|icon| usize::from(icon.index) < self.icon_paths.len());
+        let entry_icon_dim = entry_icon.map_or(Vec2::ZERO, |_| entry_icon_size(font));
+        let line_width = if show_favorite {
+            icon_size + icon_gap + text_width
+        } else {
+            text_width
+        } + entry_icon_dim.x;
+
+        let mut offset = Vec3::new(0.0, y, 0.0);
+
+        // Batocera (`lines`): the text centered vertically in its row
+        if self.line_count > 0 {
+            offset.y += ((entry_size - cache.metrics.size.y) / 2.0) as i32 as f32;
+        }
+
+        match self.alignment {
+            Alignment::Left => {
+                offset.x = self.horizontal_margin;
+            }
+            Alignment::Center => {
+                offset.x = ((size.x - line_width) / 2.0) as i32 as f32;
+                if offset.x < self.horizontal_margin {
+                    offset.x = self.horizontal_margin;
+                }
+            }
+            Alignment::Right => {
+                offset.x = size.x - line_width;
+                offset.x -= self.horizontal_margin;
+                if offset.x < self.horizontal_margin {
+                    offset.x = self.horizontal_margin;
+                }
+            }
+        }
+
+        let mut row_scroll_offset = 0.0f32;
+        if cursor == i && self.marquee_offset > 0 {
+            row_scroll_offset = self.marquee_offset as f32;
+        }
+
+        if show_favorite {
+            let mut icon_trans = trans;
+            icon_trans.translate(offset - Vec3::new(row_scroll_offset, 0.0, 0.0));
+            self.favorite_icon
+                .set_position(0.0, (entry_size - icon_size) * 0.5, 0.0);
+            // ES calls setResize every frame; it is idempotent
+            if self.favorite_icon.target_size() != Vec2::splat(icon_size) {
+                self.favorite_icon.set_resize(icon_size, icon_size);
+            }
+            self.favorite_icon.render(&icon_trans);
+        }
+
+        let mut text_offset = offset
+            + Vec3::new(
+                if show_favorite {
+                    icon_size + icon_gap
+                } else {
+                    0.0
+                },
+                0.0,
+                0.0,
+            );
+
+        // Batocera (V4): the entry's image, before or after the text,
+        // centered on the text's height; it scrolls with the text
+        let mut entry_icon_offset = None;
+        if let Some(icon) = entry_icon {
+            let x = if icon.before {
+                let x = text_offset.x;
+                text_offset.x += entry_icon_dim.x;
+                x
+            } else {
+                text_offset.x + text_width
+            };
+            let y = offset.y + ((font.get_height(1.0) - entry_icon_dim.y) * 0.5).round();
+            let index = match self.entry_icons.iter().position(|(i, _)| *i == icon.index) {
+                Some(index) => index,
+                None => {
+                    let mut image = ImageComponent::new_ex(false, false);
+                    image.set_image(self.icon_paths[usize::from(icon.index)], false);
+                    self.entry_icons.push((icon.index, image));
+                    self.entry_icons.len() - 1
+                }
+            };
+            let image = &mut self.entry_icons[index].1;
+            if image.target_size() != entry_icon_dim {
+                image.set_resize(entry_icon_dim.x, entry_icon_dim.y);
+            }
+            entry_icon_offset = Some((index, Vec3::new(x, y, 0.0)));
+        }
+        let render_entry_icon = |icons: &mut Vec<(u8, ImageComponent)>, scroll: f32| {
+            if let Some((index, pos)) = entry_icon_offset {
+                let mut icon_trans = trans;
+                icon_trans.translate(pos - Vec3::new(scroll, 0.0, 0.0));
+                icons[index].1.render(&icon_trans);
+            }
+        };
+
+        // render text
+        let mut draw_trans = trans;
+
+        // currently selected item text might be scrolling
+        if cursor == i && self.marquee_offset > 0 {
+            draw_trans.translate(text_offset - Vec3::new(self.marquee_offset as f32, 0.0, 0.0));
+        } else {
+            draw_trans.translate(text_offset);
+        }
+
+        renderer::set_matrix(&draw_trans);
+        font.render_text_cache(Some(cache));
+        render_entry_icon(
+            &mut self.entry_icons,
+            if cursor == i && self.marquee_offset > 0 {
+                self.marquee_offset as f32
+            } else {
+                0.0
+            },
+        );
+
+        // render currently selected item text again if
+        // marquee is scrolled far enough for it to repeat
+        if cursor == i && self.marquee_offset2 < 0 {
+            // also render the favorite icon alongside the wrap-around copy of the text
+            if show_favorite {
+                let mut icon_trans2 = trans;
+                icon_trans2.translate(offset - Vec3::new(self.marquee_offset2 as f32, 0.0, 0.0));
+                self.favorite_icon.render(&icon_trans2);
+            }
+
+            let mut draw_trans = trans;
+            draw_trans.translate(text_offset - Vec3::new(self.marquee_offset2 as f32, 0.0, 0.0));
+            renderer::set_matrix(&draw_trans);
+            font.render_text_cache(Some(cache));
+            render_entry_icon(&mut self.entry_icons, self.marquee_offset2 as f32);
+        }
+    }
 }
 
 impl<T: 'static> IListComponent for TextListComponent<T> {
@@ -465,6 +777,11 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
             return;
         }
 
+        if self.batocera {
+            self.render_batocera(&trans, &font);
+            return;
+        }
+
         let entry_size = max(font.get_height(1.0), font.get_size() as f32) * self.line_spacing;
 
         let size = self.base.size();
@@ -498,23 +815,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
 
         let cursor = self.list.cursor;
         let selector_y = y + (cursor - viewport_top) as f32 * entry_size + self.selector_offset_y;
-        if self.selector_image.has_image() {
-            self.selector_image.set_position(0.0, selector_y, 0.0);
-            self.selector_image.render(&trans);
-        } else {
-            renderer::set_matrix(&trans);
-            renderer::draw_rect_ex(
-                0.0,
-                selector_y,
-                size.x,
-                self.selector_height,
-                self.selector_color,
-                self.selector_color_end,
-                self.selector_color_gradient_horizontal,
-                Blend::SrcAlpha,
-                Blend::OneMinusSrcAlpha,
-            );
-        }
+        self.render_selector(&trans, selector_y);
 
         // clip to inside margins
         let mut dim = Vec3::new(size.x, size.y, 0.0);
@@ -529,178 +830,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
 
         let mut i = viewport_top;
         while (i as u32) < list_cutoff {
-            let entry = &mut self.list.entries[i as usize];
-
-            let color = if cursor == i && self.selected_color != 0 {
-                self.selected_color
-            } else {
-                self.colors[entry.data.color_id as usize]
-            };
-
-            let cache = entry.data.text_cache.get_or_insert_with(|| {
-                entry.data.text_cache_color = 0x000000FF;
-                if self.uppercase {
-                    font.build_text_cache_at(
-                        &string_util::to_upper(&entry.name),
-                        0.0,
-                        0.0,
-                        0x000000FF,
-                    )
-                } else {
-                    font.build_text_cache_at(&entry.name, 0.0, 0.0, 0x000000FF)
-                }
-            });
-
-            if entry.data.text_cache_color != color {
-                cache.set_color(color);
-                entry.data.text_cache_color = color;
-            }
-
-            let show_favorite = self.favorite_icon_visible
-                && self.favorite_icon.has_image()
-                && self
-                    .favorite_indicator_callback
-                    .as_ref()
-                    .is_some_and(|cb| cb(&entry.object));
-            let icon_size = entry_size * 0.60;
-            let icon_gap = if show_favorite { icon_size * 0.35 } else { 0.0 };
-            let text_width = cache.metrics.size.x;
-            // Batocera (V4): the entry's image takes the width of its glyph
-            let entry_icon = entry
-                .data
-                .icon
-                .filter(|icon| usize::from(icon.index) < self.icon_paths.len());
-            let entry_icon_dim = entry_icon.map_or(Vec2::ZERO, |_| entry_icon_size(&font));
-            let line_width = if show_favorite {
-                icon_size + icon_gap + text_width
-            } else {
-                text_width
-            } + entry_icon_dim.x;
-
-            let mut offset = Vec3::new(0.0, y, 0.0);
-
-            match self.alignment {
-                Alignment::Left => {
-                    offset.x = self.horizontal_margin;
-                }
-                Alignment::Center => {
-                    offset.x = ((size.x - line_width) / 2.0) as i32 as f32;
-                    if offset.x < self.horizontal_margin {
-                        offset.x = self.horizontal_margin;
-                    }
-                }
-                Alignment::Right => {
-                    offset.x = size.x - line_width;
-                    offset.x -= self.horizontal_margin;
-                    if offset.x < self.horizontal_margin {
-                        offset.x = self.horizontal_margin;
-                    }
-                }
-            }
-
-            let mut row_scroll_offset = 0.0f32;
-            if cursor == i && self.marquee_offset > 0 {
-                row_scroll_offset = self.marquee_offset as f32;
-            }
-
-            if show_favorite {
-                let mut icon_trans = trans;
-                icon_trans.translate(offset - Vec3::new(row_scroll_offset, 0.0, 0.0));
-                self.favorite_icon
-                    .set_position(0.0, (entry_size - icon_size) * 0.5, 0.0);
-                // ES calls setResize every frame; it is idempotent
-                if self.favorite_icon.target_size() != Vec2::splat(icon_size) {
-                    self.favorite_icon.set_resize(icon_size, icon_size);
-                }
-                self.favorite_icon.render(&icon_trans);
-            }
-
-            let mut text_offset = offset
-                + Vec3::new(
-                    if show_favorite {
-                        icon_size + icon_gap
-                    } else {
-                        0.0
-                    },
-                    0.0,
-                    0.0,
-                );
-
-            // Batocera (V4): the entry's image, before or after the text,
-            // centered on the text's height; it scrolls with the text
-            let mut entry_icon_offset = None;
-            if let Some(icon) = entry_icon {
-                let x = if icon.before {
-                    let x = text_offset.x;
-                    text_offset.x += entry_icon_dim.x;
-                    x
-                } else {
-                    text_offset.x + text_width
-                };
-                let y = y + ((font.get_height(1.0) - entry_icon_dim.y) * 0.5).round();
-                let index = match self.entry_icons.iter().position(|(i, _)| *i == icon.index) {
-                    Some(index) => index,
-                    None => {
-                        let mut image = ImageComponent::new_ex(false, false);
-                        image.set_image(self.icon_paths[usize::from(icon.index)], false);
-                        self.entry_icons.push((icon.index, image));
-                        self.entry_icons.len() - 1
-                    }
-                };
-                let image = &mut self.entry_icons[index].1;
-                if image.target_size() != entry_icon_dim {
-                    image.set_resize(entry_icon_dim.x, entry_icon_dim.y);
-                }
-                entry_icon_offset = Some((index, Vec3::new(x, y, 0.0)));
-            }
-            let render_entry_icon = |icons: &mut Vec<(u8, ImageComponent)>, scroll: f32| {
-                if let Some((index, pos)) = entry_icon_offset {
-                    let mut icon_trans = trans;
-                    icon_trans.translate(pos - Vec3::new(scroll, 0.0, 0.0));
-                    icons[index].1.render(&icon_trans);
-                }
-            };
-
-            // render text
-            let mut draw_trans = trans;
-
-            // currently selected item text might be scrolling
-            if cursor == i && self.marquee_offset > 0 {
-                draw_trans.translate(text_offset - Vec3::new(self.marquee_offset as f32, 0.0, 0.0));
-            } else {
-                draw_trans.translate(text_offset);
-            }
-
-            renderer::set_matrix(&draw_trans);
-            font.render_text_cache(Some(cache));
-            render_entry_icon(
-                &mut self.entry_icons,
-                if cursor == i && self.marquee_offset > 0 {
-                    self.marquee_offset as f32
-                } else {
-                    0.0
-                },
-            );
-
-            // render currently selected item text again if
-            // marquee is scrolled far enough for it to repeat
-            if cursor == i && self.marquee_offset2 < 0 {
-                // also render the favorite icon alongside the wrap-around copy of the text
-                if show_favorite {
-                    let mut icon_trans2 = trans;
-                    icon_trans2
-                        .translate(offset - Vec3::new(self.marquee_offset2 as f32, 0.0, 0.0));
-                    self.favorite_icon.render(&icon_trans2);
-                }
-
-                let mut draw_trans = trans;
-                draw_trans
-                    .translate(text_offset - Vec3::new(self.marquee_offset2 as f32, 0.0, 0.0));
-                renderer::set_matrix(&draw_trans);
-                font.render_text_cache(Some(cache));
-                render_entry_icon(&mut self.entry_icons, self.marquee_offset2 as f32);
-            }
-
+            self.render_entry(&trans, &font, i, y, entry_size);
             y += entry_size;
             i += 1;
         }
@@ -831,6 +961,9 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
 
         apply_theme_base(self, theme, view, element, properties);
 
+        // Batocera themes: Batocera's layout of the rows
+        self.batocera = theme.is_batocera();
+
         let Some(elem) = theme.get_element(view, element, "textlist") else {
             return;
         };
@@ -899,6 +1032,15 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
         }
 
         if properties & LINE_SPACING != 0 {
+            // Batocera: the rows per box (a property of Batocera themes)
+            if elem.has("lines") {
+                self.line_count = elem.get_float("lines") as i32;
+                if self.line_count > 0 {
+                    self.set_selector_height(self.base.size().y / self.line_count as f32);
+                }
+            } else {
+                self.line_count = -1;
+            }
             if elem.has("lineSpacing") {
                 self.set_line_spacing(elem.get_float("lineSpacing"));
             }
@@ -1622,5 +1764,141 @@ mod tests {
         l.render(&Transform::IDENTITY);
         l.set_font(Font::get(20, FONT_PATH_REGULAR));
         assert!(l.entries().iter().all(|e| e.data.text_cache.is_none()));
+    }
+
+    /// A Batocera theme's list of `n` entries in a box 5.5 rows tall at
+    /// (100, 50), 20 px horizontal margins.
+    fn batocera_list(n: i32) -> List {
+        let mut l = list(n, 5);
+        let es = entry_size(&font(), 1.5);
+        l.set_size(600.0, es * 5.5);
+        l.set_position(100.0, 50.0, 0.0);
+        l.horizontal_margin = 20.0;
+        l.batocera = true;
+        l
+    }
+
+    #[test]
+    fn batocera_rows_start_at_the_top_and_clip_at_the_box() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        let f = font();
+        let es = entry_size(&f, 1.5);
+        let top = |name: &str| cache_top_left(&f.build_text_cache_at(name, 0.0, 0.0, 0)).y;
+
+        let mut l = batocera_list(3);
+        l.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        // the selector under row 0, then the 3 rows
+        assert_eq!(cmds.len(), 4);
+        assert_eq!(cmds[0].verts[0].pos, Vec2::new(100.0, 50.0));
+        let t = texts(&cmds);
+        // from the top of the box (ES centers them: a quarter row lower)
+        assert_eq!(top_left(&t[0]).y, (50.0 + top("entry 0")).round());
+        assert_eq!(top_left(&t[1]).y, (50.0 + es + top("entry 1")).round());
+        // clipped at the box, not inside the margins; so is the selector
+        let clip = Rect::new(100, 50, 600, (es * 5.5).round() as i32);
+        assert!(cmds.iter().all(|c| c.clip == clip), "{:?}", cmds[0].clip);
+
+        // a RetroPie theme: ES's render
+        l.batocera = false;
+        l.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        let t = texts(&cmds);
+        assert_eq!(
+            top_left(&t[0]).y,
+            (50.0 + es * 0.25 + top("entry 0")).round()
+        );
+        assert_eq!(t[0].clip, Rect::new(120, 50, 560, (es * 5.5) as i32));
+    }
+
+    #[test]
+    fn batocera_camera_centers_the_cursor_row() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        let es = entry_size(&font(), 1.5);
+        let mut l = batocera_list(20);
+
+        // the top: no scrolling
+        assert_eq!(l.camera_offset(es), 0.0);
+        l.list_input(2);
+        l.stop_scrolling(false);
+        assert_eq!(l.cursor(), 2);
+        assert_eq!(l.camera_offset(es), 0.0);
+
+        // the middle: the cursor's row centered, partial rows at both
+        // edges (rows 7 to 12, row 7 three quarters above the box)
+        l.list_input(8);
+        l.stop_scrolling(false);
+        assert_eq!(l.cursor(), 10);
+        assert_eq!(l.camera_offset(es), es * 7.75);
+        l.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        // rows 7 to 9, the selector, rows 10 to 12
+        assert_eq!(cmds.len(), 7);
+        let selector = &cmds[3];
+        assert!(selector.texture.is_none());
+        assert_eq!(selector.verts[0].pos.y, (50.0 + es * 2.25).round());
+        assert_eq!(top_left(selector).y, (50.0 + (es * 5.5 - es) / 2.0).round());
+        assert_eq!(l.viewport_height, 5);
+
+        // the end: the last row at the bottom of the box
+        l.list_input(9);
+        l.stop_scrolling(false);
+        assert_eq!(l.cursor(), 19);
+        assert_eq!(l.camera_offset(es), es * 14.5);
+        l.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        // rows 14 to 18, the selector, row 19
+        assert_eq!(cmds.len(), 7);
+        assert_eq!(cmds[5].verts[0].pos.y, (50.0 + es * 4.5).round());
+    }
+
+    #[test]
+    fn batocera_theme_lines_split_the_box() {
+        let _lock = test_util::settings_lock();
+        settings::set_bool("UseFullscreenPaging", false);
+        let rec = Recorder::install(1280, 720);
+        let theme = test_util::theme_batocera(
+            r#"<view name="basic">
+                <textlist name="gamelist">
+                    <pos>0 0</pos>
+                    <size>0.5 0.5</size>
+                    <lines>4</lines>
+                    <horizontalMargin>0.1</horizontalMargin>
+                </textlist>
+            </view>"#,
+        );
+        let mut l = List::new();
+        for i in 0..6 {
+            l.add(&format!("entry {i}"), i, 0);
+        }
+        l.apply_theme(&theme, "basic", "gamelist", theme_flags::ALL);
+        assert!(l.batocera);
+        assert_eq!(l.line_count, 4);
+        // the selector is a row tall
+        assert_eq!(l.selector_height, 90.0);
+        assert_eq!(l.batocera_row_height(), 90.0);
+
+        l.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        // the selector, rows 0 to 3 (row 4 starts below the box)
+        assert_eq!(cmds.len(), 5);
+        assert_eq!(cmds[0].verts[3].pos.y, 90.0);
+        // each text centered in its row
+        let f = l.font.clone();
+        let cache = f.build_text_cache_at("entry 1", 0.0, 0.0, 0);
+        let dy = ((90.0 - cache.metrics.size.y) / 2.0) as i32 as f32;
+        let first = cache_top_left(&cache);
+        assert_eq!(top_left(&texts(&cmds)[1]).y, (90.0 + dy + first.y).round());
+        assert!(cmds.iter().all(|c| c.clip == Rect::new(0, 0, 640, 360)));
+
+        // a RetroPie theme afterwards: ES's render again, no lines
+        let retropie = test_util::theme(
+            r#"<view name="basic"><textlist name="gamelist"><size>0.5 0.5</size></textlist></view>"#,
+        );
+        l.apply_theme(&retropie, "basic", "gamelist", theme_flags::ALL);
+        assert!(!l.batocera);
+        assert_eq!(l.line_count, -1);
     }
 }
