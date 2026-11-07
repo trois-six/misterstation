@@ -202,16 +202,26 @@ impl FontTexture {
     }
 
     /// `initTexture`: initializes the texture according to this
-    /// FontTexture's settings.
-    fn init_texture(&self) {
-        *self.texture.borrow_mut() = Some(renderer::create_texture(
+    /// FontTexture's settings. `owner` is the font, the texture its
+    /// `index`th atlas.
+    fn init_texture(&self, owner: &Weak<RefCell<FontInner>>, index: usize) {
+        let texture = renderer::create_texture(
             TextureType::Alpha,
             false,
             false,
             self.texture_size.x as u32,
             self.texture_size.y as u32,
             None,
-        ));
+        );
+        // ES's atlases live in VRAM only (`updateTexture` of each glyph);
+        // the glyphs are rendered again after an unload (`rebuildTextures`):
+        // a GPU backend drops the RAM copy once uploaded. A CPU reader (a
+        // text's glow) gets it back, its glyphs rendered again.
+        let owner = owner.clone();
+        texture.release_after_upload_with(Box::new(move || {
+            owner.upgrade()?.try_borrow_mut().ok()?.atlas_texels(index)
+        }));
+        *self.texture.borrow_mut() = Some(texture);
     }
 
     /// `deinitTexture`: deinitializes the texture if any exists.
@@ -640,6 +650,8 @@ fn fallback_chain() -> Rc<Vec<FallbackFont>> {
 
 /// The mutable part of a `Font`.
 struct FontInner {
+    /// This part itself, for the atlases' restorers.
+    me: Weak<RefCell<FontInner>>,
     size: i32,
     path: String,
     textures: Vec<FontTexture>,
@@ -653,7 +665,8 @@ struct FontInner {
 pub struct Font {
     size: i32,
     path: String,
-    inner: RefCell<FontInner>,
+    /// Shared (weakly) with the atlases' restorers.
+    inner: Rc<RefCell<FontInner>>,
 }
 
 impl std::fmt::Debug for Font {
@@ -686,7 +699,7 @@ impl FontInner {
         self.textures.push(FontTexture::new());
         let index = self.textures.len() - 1;
         let tex = &mut self.textures[index];
-        tex.init_texture();
+        tex.init_texture(&self.me, index);
 
         match tex.find_empty(glyph_size) {
             Some(cursor) => Some((index, cursor)),
@@ -848,8 +861,8 @@ impl FontInner {
     /// textures based on mGlyphs information.
     fn rebuild_textures(&mut self) {
         // recreate textures
-        for tex in &self.textures {
-            tex.init_texture();
+        for (index, tex) in self.textures.iter().enumerate() {
+            tex.init_texture(&self.me, index);
         }
 
         // reupload the texture data
@@ -876,6 +889,46 @@ impl FontInner {
     }
 
     /// `unloadTextures`.
+    /// The texels of the `index`th atlas, its glyphs rendered again
+    /// (`rebuildTextures` into memory): what it holds on the GPU.
+    fn atlas_texels(&mut self, index: usize) -> Option<Vec<u8>> {
+        let size = self.textures.get(index)?.texture_size;
+        let (w, h) = (size.x as usize, size.y as usize);
+        let mut texels = vec![0u8; w * h];
+        let glyphs: Vec<(u32, Glyph)> = self
+            .glyph_map
+            .iter()
+            .filter(|(_, g)| g.texture == index)
+            .map(|(k, v)| (*k, *v))
+            .collect();
+        // the faces opened for this are closed again (a theme's font file
+        // is read into memory for its face)
+        let open: Vec<usize> = self.face_cache.keys().copied().collect();
+        for (id, glyph) in glyphs {
+            let face = self.get_face_for_char(id);
+            let Some(g) = load_char(face, id) else {
+                continue;
+            };
+            // the position, as rebuildTextures computes it
+            let x = (glyph.tex_pos.x * size.x as f32) as usize;
+            let y = (glyph.tex_pos.y * size.y as f32) as usize;
+            let (gw, gh) = (g.width.max(0) as usize, g.rows.max(0) as usize);
+            if gw == 0 || gh == 0 || g.buffer.is_null() || x + gw > w || y + gh > h {
+                continue;
+            }
+            let pitch = g.pitch.unsigned_abs() as usize;
+            // SAFETY: a rendered 8-bit bitmap holds `rows * |pitch|` bytes.
+            let src = unsafe { std::slice::from_raw_parts(g.buffer, pitch * gh) };
+            for row in 0..gh {
+                let r = if g.pitch < 0 { gh - 1 - row } else { row };
+                let start = (y + row) * w + x;
+                texels[start..start + gw].copy_from_slice(&src[r * pitch..r * pitch + gw]);
+            }
+        }
+        self.face_cache.retain(|k, _| open.contains(k));
+        Some(texels)
+    }
+
     fn unload_textures(&mut self) {
         for tex in &self.textures {
             tex.deinit_texture();
@@ -1120,6 +1173,7 @@ impl Font {
         }
 
         let mut inner = FontInner {
+            me: Weak::new(),
             size,
             path: path.to_owned(),
             textures: Vec::with_capacity(MAX_TEXTURES),
@@ -1129,17 +1183,22 @@ impl Font {
             loaded: true,
         };
 
+        let inner = Rc::new_cyclic(|me| {
+            inner.me = me.clone();
+            RefCell::new(inner)
+        });
+
         // always initialize ASCII characters
         for i in 32..128 {
-            inner.get_glyph(i);
+            inner.borrow_mut().get_glyph(i);
         }
 
-        inner.clear_face_cache();
+        inner.borrow_mut().clear_face_cache();
 
         Font {
             size,
             path: path.to_owned(),
-            inner: RefCell::new(inner),
+            inner,
         }
     }
 
@@ -1986,6 +2045,56 @@ mod tests {
                 .iter()
                 .all(|l| l.texture.borrow().is_some())
         );
+    }
+
+    #[test]
+    fn atlases_are_released_once_on_the_gpu_and_rebuilt_on_reload() {
+        let _lock = crate::core::test_lock::lock();
+        let f = Font::get(25, FONT_PATH_LIGHT);
+        let _cache = f.build_text_cache_at("Hello", 0.0, 0.0, 0xFFFF_FFFF);
+        let before = alpha_sum(&f);
+        let mem = f.get_mem_usage();
+        let atlas = || {
+            f.inner.borrow().textures[0]
+                .texture
+                .borrow()
+                .clone()
+                .unwrap()
+        };
+        let texels = || match &*atlas().pixels() {
+            Pixels::Alpha(p) => p.clone(),
+            Pixels::Rgba(_) => unreachable!(),
+        };
+        let original = texels();
+        // a GPU backend uploaded it: the RAM copy goes (ES's atlases live
+        // in VRAM only); the accounting is unchanged
+        atlas().on_uploaded();
+        assert!(atlas().is_released());
+        assert_eq!(f.get_mem_usage(), mem);
+        // a CPU reader (a glow) gets the same texels back, rendered again,
+        // and they stay
+        atlas().ensure_texels();
+        assert!(!atlas().is_released());
+        assert_eq!(texels(), original);
+        atlas().on_uploaded();
+        assert!(!atlas().is_released());
+        // a new atlas (after a reload) is released again
+        assert!(f.unload());
+        f.reload();
+        atlas().on_uploaded();
+        assert!(atlas().is_released());
+        // new glyphs (ASCII is loaded with the font) are kept for the
+        // backend
+        let _more = f.build_text_cache_at("éàü", 0.0, 0.0, 0xFFFF_FFFF);
+        let pending = atlas().take_pending();
+        assert!(!pending.is_empty());
+        assert!(pending.iter().all(|(_, p)| matches!(p, Pixels::Alpha(_))));
+        // unload / reload (a game launch): the glyphs are rendered again
+        // into a new atlas held in RAM until uploaded
+        assert!(f.unload());
+        f.reload();
+        assert!(!atlas().is_released());
+        assert!(alpha_sum(&f) > before);
     }
 
     #[test]

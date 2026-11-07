@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:20:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T21:03:07Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -35,6 +35,9 @@ sources:
   - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
   - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
   - { id: batocera43-font-h, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.h, title: "Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)" }
+  - { id: batocera-texture-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (uploadAndBind)" }
+  - { id: batocera-texture-resource, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureResource.cpp, title: "Batocera 43.1 TextureResource.cpp (AsyncImages)" }
+  - { id: batocera-font-43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.cpp, title: "Batocera 43.1 Font.cpp (atlas sizes)" }
 ---
 
 # Core resources: porting notes
@@ -328,6 +331,13 @@ labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
   `getVRAMUsage` and the "already initialised" checks behave as in ES (ES
   only ever releases VRAM and RAM together)[^es-texture-data].
   `createTexture` also binds the new texture, as GL's does.
+* **No RAM copy on a GPU.** With a GPU renderer (GL 2.1 / GLES 2, GL 1.4
+  / GLES 1, Vulkan) the renderer texture of a file's image and the font
+  atlases drop their texels from RAM once uploaded, where ES keeps
+  `mDataRGBA` next to the GL texture; Batocera deletes it in
+  `uploadAndBind`[^batocera-texture-data], and ES's atlases never had a
+  RAM copy. See "GPU memory" below. The software renderer is unchanged:
+  its RAM copy is the texture.
 * **SVG rasterization off the lock.** ES holds the texture mutex during
   `nsvgRasterize`, stalling the main thread's `loadStatus()` polls. Here the
   rasterization runs unlocked and its result is dropped if `releaseRAM` ran
@@ -495,6 +505,102 @@ Looked at and left as is:
 * **Texture decoding off the main thread (Batocera report B13).** The
   RGBA -> `0xAARRGGBB` conversion at upload costs under 0.4 M
   instructions in the grid's busiest phase: not worth the change.
+
+## GPU memory (wave 6, `gpumem`)
+
+On the Batocera cabinet (Raspberry Pi 4, GLES, NeoGeo theme, 16,103
+games, `MaxVRAM` 216), MiSTerStation's private memory was about 65 MB
+above Batocera ES 43.1's. A `renderer::Texture` kept its texels in RAM
+after a GPU backend had uploaded them: every image drawn and every font
+atlas existed twice, once in the heap and once in the GPU's memory
+(35 MB of texels in the heap on the cabinet). ES keeps `mDataRGBA` next
+to the GL texture too, but Batocera deletes it in `uploadAndBind`, and
+ES's font atlases never had a RAM copy (`updateTexture` of each glyph).
+
+What changed (GPU renderers only):
+
+* `Texture::set_release_after_upload` / `release_after_upload_with`: the
+  owner allows a GPU backend to drop the RAM copy once it holds every
+  texel. The GL 2.1 / GLES 2, GL 1.4 / GLES 1 and Vulkan backends call
+  `Texture::on_uploaded` after a whole upload; the software renderer
+  never does.
+* Allowed for the textures their owner rebuilds after an unload
+  (`Window::deinit` before a game): a file's image
+  (`TextureData::upload_and_bind`, the file is read again on reload) and
+  the font atlases (`FontTexture::init_texture`, the glyphs are rendered
+  again by `rebuildTextures`). Textures given in memory
+  (`initFromPixels`, `initFromMemory`, animation frames, video frames),
+  the manager's blank texture, baked effects, glows and captured frames
+  keep their RAM copy: they can't be rebuilt.
+* Updates of a released texture (glyphs added to an atlas) are kept as
+  packed rectangles (`Texture::take_pending`) until the backend uploads
+  them, one `glTexSubImage2D` each as ES's `updateTexture`; an update
+  covering an earlier one replaces it.
+* CPU readers get the texels back from the texture's restorer
+  (`Texture::ensure_texels`): the file read and decoded again
+  (`TextureDataShared::reload_texels`, same size and `OptimizeVRAM`
+  reduction or nothing), or the atlas's glyphs rendered again
+  (`FontInner::atlas_texels`, the faces opened for it closed again).
+  The readers are the offscreen rasterizer (`software::rasterize`, text
+  glows and reflections; `rasterize_area`, the `menuShader` of batocera
+  themes) and baked effects (`TextureData::texture_with_texels`). The
+  texels then stay in RAM: a font drawn with a glow keeps its atlases
+  (a glow is computed for every new text), and the images under the
+  first frame of a `menuShader` keep theirs (each one read again once).
+  A texture that is baked from when it is first bound is never
+  released.
+* Accounting: `Texture::mem_usage` (`getVRAMUsage`, `MaxVRAM`,
+  `Font::getMemUsage`) still counts the GPU's copy, as ES counts
+  `mTextureID`; `Texture::total_mem_usage` (the harness's `texel_bytes`)
+  counts the texels held in RAM, pending updates included.
+
+Measured with the harness, GL build (`MS_FEATURES=sdl,gl`, `--video sdl
+--renderer gl`, Xvfb and llvmpipe), `--set MaxVRAM=216`, labels
+`gpumem-gl-before` / `gpumem-gl-after`, figures at the end of each run:
+
+| Scenario | Metric | Before | After |
+|---|---|---|---|
+| `gamelist-grid-batocera` | live heap | 74.4 MB | 30.7 MB |
+| | texels in RAM | 63.2 MB | 19.4 MB |
+| | RSS (`VmRSS`) | 261.1 MB | 227.3 MB |
+| | `getTotalMemUsage` / font VRAM | 47.3 / 75.5 MB | 47.3 / 75.5 MB |
+| `large-startup-batocera` | live heap | 51.5 MB | 40.7 MB |
+| | texels in RAM | 21.7 MB | 11.0 MB |
+| | RSS | 228.7 MB | 218.5 MB |
+| | `getTotalMemUsage` / font VRAM | 14.4 / 50.3 MB | 14.4 / 50.3 MB |
+
+Under llvmpipe the GL textures themselves are in the process's memory,
+which is why RSS falls less than the heap; on a Raspberry Pi they are
+in the GPU driver's buffers (CMA), outside the private memory. What
+stays in RAM there: carbon's glowing texts (their fonts' atlases are
+read back for each glow), the glow and reflection layers, the SVG
+rasters of the resident cache and the textures given in memory.
+Screenshots of both scenarios are identical before and after (the grid's
+`list.png` steps by a timing-dependent number of rows, as between two
+runs of the same build). CPU: one decode per image the first time a CPU
+reader needs a released one, one rendering of an atlas's glyphs the
+first time a glow uses it; nothing per frame. The software renderer is
+unchanged: same texels, heap and screenshots (`gpumem-sw-before` /
+`gpumem-sw-after`).
+
+Looked at and left as is:
+
+* **Images loaded but never drawn.** ES loads every image when its
+  component is created (`TextureResource::get(..., block = true)`), and
+  keeps up to `MaxVRAM` of them in RAM; Batocera, with its "ASYNC IMAGE
+  LOADING" (`AsyncImages`, on by default), only records the path and
+  loads a dynamic image when it is first drawn[^batocera-texture-resource].
+  The setting exists here but is not wired. On the cabinet the
+  accounting is 224 MB while about 25 MB of images were drawn: up to
+  about 190 MB of decoded images that Batocera would not have loaded.
+  Wiring it changes when images appear (a frame or more later, as in
+  Batocera), so it is left to a decision.
+* **Font atlas sizes.** ES's atlases are 2048x512 for every font size;
+  Batocera sizes them by the font size (one row of glyphs,
+  `min(2048, size * 64)` wide)[^batocera-font-43]. With the RAM copy gone
+  this is GPU memory only; a smaller atlas would change texture
+  coordinates and their rounding (software renderer included), so ES's
+  size is kept.
 
 ## `OptimizeVRAM` (Batocera B6)
 
@@ -759,3 +865,6 @@ Marked `// ES bug fixed:` in the code.
 [^locale]: Batocera UI translation, right-to-left layout and language switching
 [^perf-baseline]: Performance baseline (wave 6, phase A)
 [^batocera43-font-h]: Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)
+[^batocera-texture-data]: Batocera 43.1 TextureData.cpp (uploadAndBind)
+[^batocera-texture-resource]: Batocera 43.1 TextureResource.cpp (AsyncImages)
+[^batocera-font-43]: Batocera 43.1 Font.cpp (atlas sizes)

@@ -609,7 +609,8 @@ impl TextureResource {
         if let Some(found) = BAKED.with(|map| map.borrow().get(&key).and_then(Weak::upgrade)) {
             return Some(found);
         }
-        let texture = self.texture_data()?.texture()?;
+        // the texels are read: kept in RAM with a GPU backend too
+        let texture = self.texture_data()?.texture_with_texels()?;
         let img = {
             let pixels = texture.pixels();
             let Pixels::Rgba(src) = &*pixels else {
@@ -970,6 +971,126 @@ mod tests {
         assert!(tex.baked(&ImageEffects::default(), display).is_none());
         drop((a, b));
         assert_eq!(get_total_mem_usage(), before);
+    }
+
+    /// An 8x4 PNG of distinct texels.
+    fn write_varied_png(path: &std::path::Path) {
+        let img = image::RgbaImage::from_fn(8, 4, |x, y| {
+            image::Rgba([x as u8 * 30, y as u8 * 60, 7, 100 + x as u8])
+        });
+        img.save(path).unwrap();
+    }
+
+    /// The texels of a renderer texture held in RAM.
+    fn texels(texture: &TextureRef) -> Vec<u32> {
+        match &*texture.pixels() {
+            Pixels::Rgba(p) => p.clone(),
+            Pixels::Alpha(_) => unreachable!(),
+        }
+    }
+
+    /// Binds `tex` until its (asynchronous) reload is done.
+    fn bind_when_loaded(tex: &TextureResource) {
+        let start = Instant::now();
+        while !tex.bind() {
+            assert!(start.elapsed() < Duration::from_secs(10), "not reloaded");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+
+    #[test]
+    fn file_textures_are_reloaded_after_their_texels_are_released() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("released.png");
+        write_varied_png(&png);
+        let tex = TextureResource::get(png.to_str().unwrap(), false, false, true, true);
+        assert!(tex.bind());
+        let data = tex.texture_data().unwrap();
+        let texture = data.texture().unwrap();
+        let original = texels(&texture);
+        let vram = get_total_mem_usage();
+        assert_eq!(data.get_vram_usage(), 8 * 4 * 4);
+
+        // a GPU backend uploaded it: the RAM copy goes
+        texture.on_uploaded();
+        assert!(texture.is_released());
+        // the VRAM accounting (ES's: the GPU's copy) is unchanged
+        assert_eq!(data.get_vram_usage(), 8 * 4 * 4);
+        assert_eq!(get_total_mem_usage(), vram);
+        assert_eq!(data.load_status(), LoadStatus::Loaded);
+        drop(texture);
+
+        // Window::deinit and init (a game launch): read again from the file
+        assert!(tex.unload());
+        assert_eq!(data.get_vram_usage(), 0);
+        tex.reload();
+        bind_when_loaded(&tex);
+        let reloaded = data.texture().unwrap();
+        assert!(!reloaded.is_released());
+        assert_eq!(texels(&reloaded), original);
+        assert_eq!(get_total_mem_usage(), vram);
+
+        // and released again once uploaded
+        reloaded.on_uploaded();
+        assert!(reloaded.is_released());
+
+        // evicted (MaxVRAM) and bound again: the same
+        data.release_vram();
+        data.release_ram();
+        bind_when_loaded(&tex);
+        assert_eq!(texels(&data.texture().unwrap()), original);
+    }
+
+    #[test]
+    fn released_texels_are_read_again_for_baked_effects() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let png = dir.path().join("baked.png");
+        write_varied_png(&png);
+        let tex = TextureResource::get(png.to_str().unwrap(), false, false, true, true);
+        let fx = ImageEffects {
+            saturation: 0.0,
+            ..ImageEffects::default()
+        };
+        let display = Vec2::new(8.0, 4.0);
+        assert!(tex.bind());
+        let texture = tex.texture_data().unwrap().texture().unwrap();
+        let original = texels(&texture);
+        let expected = tex.baked(&fx, display).expect("loaded");
+        let expected = texels(expected.texture());
+        // baked from: kept in RAM by a GPU backend
+        texture.on_uploaded();
+        assert!(!texture.is_released());
+
+        // a texture first drawn without effects is released, then baked
+        // (another image with effects): its texels come back from the file
+        // once, and stay
+        let other = dir.path().join("other.png");
+        write_varied_png(&other);
+        let tex = TextureResource::get(other.to_str().unwrap(), false, false, true, true);
+        assert!(tex.bind());
+        let texture = tex.texture_data().unwrap().texture().unwrap();
+        texture.on_uploaded();
+        assert!(texture.is_released());
+        let baked = tex.baked(&fx, display).expect("restored");
+        assert!(!texture.is_released());
+        assert_eq!(texels(&texture), original);
+        assert_eq!(texels(baked.texture()), expected);
+        texture.on_uploaded();
+        assert!(!texture.is_released());
+    }
+
+    #[test]
+    fn pixels_given_in_memory_are_never_released() {
+        let _lock = crate::core::test_lock::lock();
+        let t = TextureResource::get("", false, false, true, true);
+        t.init_from_pixels(&[9u8; 3 * 2 * 4], 3, 2);
+        assert!(t.bind());
+        let texture = t.texture_data().unwrap().texture().unwrap();
+        // no file to come back from after an unload
+        texture.on_uploaded();
+        assert!(!texture.is_released());
     }
 
     #[test]

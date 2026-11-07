@@ -13,6 +13,9 @@
 //! is freed right after the upload instead of being kept like ES does; an
 //! `uploaded` flag stands for ES's `mTextureID != 0` in the shared state so
 //! the "already initialised" checks and the load status are unchanged.
+//! With a GPU backend, the renderer texture of a file's image drops its
+//! own copy once on the GPU (Batocera's `uploadAndBind`), unless its
+//! texels are read back ([`TextureData::texture_with_texels`]).
 
 use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -371,6 +374,47 @@ impl TextureDataShared {
         self.lock().reduction
     }
 
+    /// The texels as uploaded (RGBA, reduced as they were), read and
+    /// decoded again from the file, for a renderer texture whose RAM copy
+    /// a GPU backend released; `None` without a file or when the file now
+    /// gives another size. A copy of this texture data loads them, so its
+    /// state (loaded, uploaded) doesn't change.
+    fn reload_texels(&self) -> Option<Vec<u8>> {
+        let copy = {
+            let inner = self.lock();
+            if !inner.reloadable {
+                return None;
+            }
+            Inner {
+                path: inner.path.clone(),
+                source_width: inner.source_width,
+                source_height: inner.source_height,
+                scalable: inner.scalable,
+                reloadable: true,
+                draw_bound: inner.draw_bound,
+                ..Inner::default()
+            }
+        };
+        let expected = {
+            let inner = self.lock();
+            (inner.stored_size(), inner.reduction)
+        };
+        let copy = TextureDataShared {
+            inner: Mutex::new(copy),
+        };
+        if !copy.load() {
+            return None;
+        }
+        let mut inner = copy.lock();
+        if (inner.stored_size(), inner.reduction) != expected {
+            return None;
+        }
+        match inner.data_rgba.take()? {
+            RamPixels::Owned(pixels) => Some(pixels),
+            RamPixels::Shared(raster) => Some(raster.pixels.clone()),
+        }
+    }
+
     /// The path the texture loads from.
     #[cfg(test)]
     pub(crate) fn path(&self) -> String {
@@ -386,6 +430,9 @@ pub struct TextureData {
     /// `mTextureID`.
     texture: RefCell<Option<TextureRef>>,
     bind_generation: Cell<u64>,
+    /// The texels are read back (baked effects): the renderer texture
+    /// keeps its RAM copy with a GPU backend.
+    keep_texels: Cell<bool>,
 }
 
 impl TextureData {
@@ -396,6 +443,7 @@ impl TextureData {
             shared: Arc::new(TextureDataShared::default()),
             texture: RefCell::new(None),
             bind_generation: Cell::new(0),
+            keep_texels: Cell::new(false),
         }
     }
 
@@ -493,6 +541,15 @@ impl TextureData {
         // the footprint of a reduced texture is computed from the image's
         // size (see `reduce`)
         texture.set_reduction(inner.width as u32, inner.height as u32, inner.reduction);
+        // A file's image is read again after an unload: a GPU backend
+        // drops the RAM copy once uploaded, as Batocera's uploadAndBind
+        // does (ES keeps mDataRGBA); a CPU reader gets it back from the
+        // file. Pixels given in memory have no file to come back from:
+        // kept.
+        if inner.reloadable && !self.keep_texels.get() {
+            let shared = Arc::downgrade(&self.shared);
+            texture.release_after_upload_with(Box::new(move || shared.upgrade()?.reload_texels()));
+        }
         // GL's createTexture leaves the new texture bound.
         renderer::bind_texture(Some(&texture));
         *self.texture.borrow_mut() = Some(texture);
@@ -623,6 +680,20 @@ impl TextureData {
     /// The renderer texture, once uploaded.
     pub fn texture(&self) -> Option<TextureRef> {
         self.texture.borrow().clone()
+    }
+
+    /// The renderer texture with its texels in RAM, for a reader of the
+    /// texels (baked effects): kept from now on, including after a reload.
+    /// A GPU backend that already released them gets them back from the
+    /// file, read and decoded again once ([`Texture::ensure_texels`];
+    /// transparent, logged, when the file can't give the same texels).
+    /// `None` when not uploaded.
+    pub fn texture_with_texels(&self) -> Option<TextureRef> {
+        self.keep_texels.set(true);
+        let texture = self.texture()?;
+        texture.set_release_after_upload(false);
+        texture.ensure_texels();
+        Some(texture)
     }
 }
 
