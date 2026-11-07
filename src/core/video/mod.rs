@@ -185,7 +185,7 @@ pub fn adjust_picture_size(image: (i32, i32), max: (i32, i32), extern_size: bool
 /// `height` video is decoded at, never above the screen nor, when it is
 /// smaller, the component's target size. `None` when the setting is off
 /// or the video is already small enough.
-#[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+#[cfg_attr(not(feature = "vlc"), allow(dead_code))]
 pub(crate) fn optimized_video_size(
     width: u32,
     height: u32,
