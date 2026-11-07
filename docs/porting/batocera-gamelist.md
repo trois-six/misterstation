@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:20:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:03:45Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -206,7 +206,9 @@ mouse click), see "Changes needed elsewhere".
   exists, the marquee, thumbnail or image when set, `boxart` falling back
   to the thumbnail, the others to the image, then the thumbnail
   (Batocera quirk kept: `boxback` has no case and shows the image).
-  RetroPie themes keep the thumbnail. Cost: none for the default source
+  RetroPie themes get it too on a Batocera installation (owner's
+  decision; they can't set `snapshotSource`: the image); elsewhere they
+  keep the thumbnail. Cost: none for the default source
   (image paths already read for the panel); one `stat` per cursor change
   for the sources whose file must exist. Not done: the detailed view's
   `md_video` (Batocera creates it when the theme defines one) and the

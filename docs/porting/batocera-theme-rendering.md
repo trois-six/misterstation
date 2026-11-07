@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:20:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:03:45Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -196,7 +196,9 @@ application layer (other modules).
 
 `app::components::text_list_component` renders a `batocera` theme's
 `textlist` with Batocera's layout (`TextListComponent::render`[^batocera43-textlist],
-`render_batocera`); RetroPie themes keep ES's render, which shares the row
+`render_batocera`), and so does any theme on a Batocera installation
+(owner's decision: `installation::is_batocera()`, checked when the theme is
+applied); elsewhere RetroPie themes keep ES's render, which shares the row
 drawing (text, favorite and entry icons, marquee):
 
 * the rows start at the top of the box: row `i` at `i x rowHeight -

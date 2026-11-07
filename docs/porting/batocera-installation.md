@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Running in place of Batocera's ES on a Batocera installation"
-description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale and default font with every theme), with nothing changed elsewhere and one stat at startup as the cost."
+description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:20:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:03:45Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -209,6 +209,13 @@ in Batocera ([rendering notes](/porting/batocera-theme-rendering.md),
   fonts are made, so the loading screen follows too
   ([resources notes](/porting/core-resources.md), "Batocera's default
   font"). ES's fonts elsewhere.
+* Game list text lists: Batocera's layout (rows from the top, the
+  cursor's row centered with partial rows at the edges, clipped at the
+  box, `lines`), decided when the theme is applied
+  ([rendering notes](/porting/batocera-theme-rendering.md), "Text lists").
+* `md_video`'s snapshot in the video, grid and game carousel views: the
+  game's image (`batocera_details::view_video_snapshot`), not ES's
+  thumbnail ([game list notes](/porting/batocera-gamelist.md)).
 
 # Verification
 
@@ -219,8 +226,10 @@ and exit status, the files in the configuration folder), `paths`
 (`batocera.conf` lines and saving, the store on a Batocera installation),
 `es_main` (startup language), `platform` (quit flags), `input_config`,
 `gui_input_config` and `switch_component` (buttons), `menu_theme`,
-`gui_text_edit_popup`, `environment` and `font` (behaviors and font
-scale).
+`gui_text_edit_popup`, `environment` and `font` (behaviors, font
+scale and default font), `text_list_component`, `batocera_details` and
+`video_game_list_view` (text list layout and video snapshot with a
+RetroPie theme).
 
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^settings-startup]: Batocera settings and startup
