@@ -724,18 +724,26 @@ mod tests {
         c.set_image(&format!("{base}/img.png"), false);
         c.render(&Transform::IDENTITY);
         assert!(c.request.is_some());
-        // the main loop's wait, as the evdev backend does it
-        let mut p = libc::pollfd {
-            fd: power_saver::refresh_fd().unwrap(),
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        // SAFETY: one valid pollfd.
-        assert_eq!(unsafe { libc::poll(&raw mut p, 1, 20_000) }, 1, "woken");
-        assert!(power_saver::take_refresh_event());
-        // the woken frame shows the image
-        c.update(16);
-        assert!(c.request.is_none());
+        // the main loop's wait, as the evdev backend does it (the refresh
+        // event is process-wide: the texture loaders of tests running in
+        // parallel may wake it first)
+        let start = std::time::Instant::now();
+        while c.request.is_some() {
+            assert!(
+                start.elapsed() < std::time::Duration::from_secs(20),
+                "woken"
+            );
+            let mut p = libc::pollfd {
+                fd: power_saver::refresh_fd().unwrap(),
+                events: libc::POLLIN,
+                revents: 0,
+            };
+            // SAFETY: one valid pollfd.
+            assert_eq!(unsafe { libc::poll(&raw mut p, 1, 20_000) }, 1, "woken");
+            assert!(power_saver::take_refresh_event());
+            // the woken frame shows the image
+            c.update(16);
+        }
         assert!(c.image().has_image());
     }
 
