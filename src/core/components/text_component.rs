@@ -119,6 +119,9 @@ struct Marquee {
     /// The horizontal speed in pixels per second (`sizeText("A..Z") *
     /// 0.247`), computed once per font.
     speed: f32,
+    /// A vertical marquee's `mTextLength`: the height of the whole text
+    /// wrapped at the box's width, computed once per text.
+    text_length: Option<i32>,
 }
 
 /// The text properties of the `batocera` dialect.
@@ -460,6 +463,7 @@ impl TextComponent {
         if let Some(b) = &mut self.bato {
             b.drop_layers();
             b.marquee.speed = 0.0;
+            b.marquee.text_length = None;
         }
     }
 
@@ -1052,14 +1056,27 @@ impl TextComponent {
                     limit,
                 ))
             }
-            (AutoScroll::Vertical, Some(cache), Some(_)) if size.y > 0.0 => {
+            (AutoScroll::Vertical, Some(_), Some(font)) if size.y > 0.0 => {
                 // Batocera bug fixed: Batocera subtracts the top padding
                 // twice (`mPadding.y() - mPadding.y()`)
                 let limit = (size.y - padding.y - padding.w) as i32;
+                // Batocera quirk: the length is the whole text wrapped at
+                // the box's width, even when the box shows one line (a box
+                // under 1.8 lines): that line scrolls up out of the box
+                let text_length = *b.marquee.text_length.get_or_insert_with(|| {
+                    let upper;
+                    let text = if self.uppercase {
+                        upper = string_util::to_upper(&self.text);
+                        &upper
+                    } else {
+                        &self.text
+                    };
+                    font.size_wrapped_text(text, size.x, self.line_spacing).y as i32
+                });
                 Some(marquee_vertical(
                     &mut b.marquee,
                     delta_time,
-                    cache.metrics.size.y as i32,
+                    text_length,
                     limit,
                     b.auto_scroll_speed,
                     b.auto_scroll_delay,
@@ -1765,6 +1782,38 @@ mod tests {
             f.size_text("A rather long title that will not fit", 1.5)
         );
         assert_eq!(t.get_line_spacing(), 1.5);
+    }
+
+    #[test]
+    fn vertical_scroll_one_liner_scrolls_the_whole_wrapped_length() {
+        let _lock = crate::core::test_lock::lock();
+        let f = font();
+        let long = "Think like Bond, act like Bond, and experience an entirely new Bond adventure";
+        let mut t = text(long);
+        let line = f.get_height(1.5);
+        t.set_size(150.0, line * 1.5);
+        t.set_multi_line(MultiLine::Single);
+        t.set_auto_scroll(AutoScroll::Vertical);
+        t.on_show();
+        // one line in the cache, but Batocera's `mTextLength` is the whole
+        // text wrapped at the box's width: taller than the box, it scrolls
+        assert_eq!(t.text_cache().unwrap().metrics.size.y, line);
+        let wrapped = f.size_wrapped_text(long, 150.0, 1.5).y as i32;
+        assert!(wrapped > (line * 1.5) as i32);
+        // the 6 s delay, then 1 px every 150 ms
+        t.update(AUTO_SCROLL_DELAY - AUTO_SCROLL_SPEED);
+        assert_eq!(t.marquee_offsets().0, 0);
+        t.update(3 * AUTO_SCROLL_SPEED);
+        assert_eq!(t.marquee_offsets().0, 3);
+        assert_eq!(t.bato.as_ref().unwrap().marquee.text_length, Some(wrapped));
+        // a new text measures again
+        t.set_text("Short");
+        t.update(1);
+        assert_eq!(t.marquee_offsets().0, 0);
+        assert_eq!(
+            t.bato.as_ref().unwrap().marquee.text_length,
+            Some(line as i32)
+        );
     }
 
     #[test]

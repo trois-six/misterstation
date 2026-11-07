@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:21:35Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -207,7 +207,10 @@ RetroPie text holds `bato: None` and never reaches this code).
     it, then starts over;
   * vertical: the wrapped lines scroll up one pixel every
     `autoScrollSpeed` ms after the delay, stay 6 s at the end, then start
-    over.
+    over. The length scrolled is Batocera's `mTextLength`, the whole text
+    wrapped at the box's width (measured once per text), even when the
+    box shows one line (Batocera quirk: that line then scrolls up out of
+    the box, as the Batocera game list description does).
   * A one-line text with a marquee (either way: `multiLine` false, or a
     box too short for two lines) is never abbreviated with "...": its
     first line is kept whole and clipped to the box (Batocera abbreviates
@@ -851,6 +854,10 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   with the text.
 * Bug fixed: Batocera's vertical marquee limit subtracts the top padding
   twice (`mPadding.y() - mPadding.y()`); top and bottom here.
+* Quirk kept: a vertical marquee showing one line (a box under 1.8 lines,
+  or `multiLine` false) scrolls by the height of its whole text wrapped
+  at the box's width, so the line leaves the box and comes back after the
+  6 s pause.
 * Bug fixed: Batocera's nine-patch `updateColors` mixes the center color
   from the already mixed edge color; both are mixed with `animateColor`
   (what Batocera's `render` shows).
