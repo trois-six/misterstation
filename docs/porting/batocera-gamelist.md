@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:16:55Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:21:35Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -13,6 +13,8 @@ sources:
   - { id: b-isgl, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/gamelist/ISimpleGameListView.cpp, title: "Batocera ISimpleGameListView.cpp" }
   - { id: b-basic, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/gamelist/BasicGameListView.cpp, title: "Batocera BasicGameListView.cpp" }
   - { id: b-detailed, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/gamelist/DetailedContainer.cpp, title: "Batocera DetailedContainer.cpp" }
+  - { id: b43-detailed, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/views/gamelist/DetailedContainer.cpp, title: "Batocera 43.1 DetailedContainer.cpp (initMDValues, the description)" }
+  - { id: b43-text, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/TextComponent.cpp, title: "Batocera 43.1 TextComponent.cpp (onTextChanged, update, buildTextCache)" }
   - { id: b-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/FileData.cpp, title: "Batocera FileData.cpp" }
   - { id: b-binding, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/BindingManager.cpp, title: "Batocera BindingManager.cpp" }
   - { id: b-ilist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/IList.h, title: "Batocera IList.h" }
@@ -173,10 +175,26 @@ mouse click), see "Changes needed elsewhere".
     values next to the themed labels before computing the description's
     box, so a theme hiding the labels at `2 2` (the NeoGeo theme) pushes
     the description off the screen: RetroPie themes keep that (ES quirk);
+  * the values in that layout are Batocera's (`initMDValues`[^b43-detailed]): one line
+    tall even when empty (Batocera's `TextComponent` sizes an empty text
+    to one line[^b43-text], ES's to 0) and at their label's top (Batocera quirk: its
+    `heightDiff` subtracts the label's height from itself), so the box
+    starts at `0.675 h + 5` lines of `FONT_SIZE_SMALL`: with NeoGeo on the
+    Batocera 43.1 cabinet (1920x1080, a 54 px line), at `(19.2, 999)`,
+    921.6 x 81, as Batocera draws it (the description's 48 px line: one
+    line). ES's empty values counted 0 px and pushed the box 13.5 px up,
+    tall enough for two lines;
   * Batocera's description is a vertically scrolling text of the box's
-    size: a box at most 1.8 lines tall shows the first line of the
-    description, whole and clipped to the box (no "..."). Taller boxes
-    keep ES's scrolling container.
+    size: a box at most 1.8 lines tall (its height truncated, `int sy`)
+    shows the first line of the description, whole and clipped to the box
+    (no "..."), and that line scrolls up out of the box as the whole text
+    would (see the vertical marquee in [the rendering notes](/porting/batocera-theme-rendering.md)).
+    Taller boxes keep ES's scrolling container.
+  * Remaining difference on a Batocera installation: Batocera's Linux
+    default font is `ubuntu_condensed.ttf` (its `FONT_PATH_REGULAR` and
+    `FONT_PATH_LIGHT`), ES's `opensans_hebrew_condensed_regular.ttf` here:
+    at 37 px a 57 px line instead of 54, which puts the box 15 px lower
+    (y 1014, 66 px tall: still one line).
   Cost: one font height compared per theme change; none per frame.
 * Grid view media with a Batocera theme: Batocera's grid has no default
   `md_marquee`, `md_image` or `md_video`; `DetailedContainer` creates
@@ -300,6 +318,8 @@ JUMP TO and SELECT RANDOM GAME in the list options
 [^b-isgl]: Batocera ISimpleGameListView.cpp
 [^b-basic]: Batocera BasicGameListView.cpp
 [^b-detailed]: Batocera DetailedContainer.cpp
+[^b43-detailed]: Batocera 43.1 DetailedContainer.cpp (initMDValues, the description)
+[^b43-text]: Batocera 43.1 TextComponent.cpp (onTextChanged, update, buildTextCache)
 [^b-filedata]: Batocera FileData.cpp
 [^b-binding]: Batocera BindingManager.cpp
 [^b-ilist]: Batocera IList.h

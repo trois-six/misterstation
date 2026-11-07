@@ -237,14 +237,24 @@ impl MetaDataPanel {
 
     /// `initMDValues()`.
     pub fn init_md_values(&self, size: crate::core::math::Vec2) {
+        self.layout_md_values(size, false);
+    }
+
+    /// `initMDValues()`, ES's (`batocera` false) or Batocera's
+    /// (`DetailedContainer::initMDValues`).
+    ///
+    /// Batocera's values are one line tall even when empty (its
+    /// `TextComponent` sizes an empty text to one line, ES's leaves it at
+    /// 0) and sit at their label's top: Batocera quirk, its `heightDiff`
+    /// subtracts the label's height from itself. The description box
+    /// starts under the tallest value.
+    fn layout_md_values(&self, size: crate::core::math::Vec2, batocera: bool) {
         let labels = &self.labels;
         let values = self.get_md_values();
 
         let default_font = small_font();
-        self.rating.borrow_mut().set_size(
-            default_font.get_height(DEFAULT_LINE_SPACING) * 5.0,
-            default_font.get_height(DEFAULT_LINE_SPACING),
-        );
+        let line = default_font.get_height(DEFAULT_LINE_SPACING);
+        self.rating.borrow_mut().set_size(line * 5.0, line);
         self.release_date
             .borrow_mut()
             .set_font(Some(default_font.clone()));
@@ -272,9 +282,16 @@ impl MetaDataPanel {
                 (l.get_position(), l.get_size())
             };
             let mut v = values[i].borrow_mut();
-            let height_diff = (label_size.y - v.get_size().y) / 2.0;
+            let mut h = v.get_size().y;
+            if batocera && h == 0.0 {
+                h = line;
+            }
+            let height_diff = if batocera {
+                0.0
+            } else {
+                (label_size.y - h) / 2.0
+            };
             v.set_position_v(label_pos + Vec3::new(label_size.x, height_diff, 0.0));
-            let h = v.get_size().y;
             v.set_size(col_size - label_size.x, h);
             v.set_default_z_index(40.0);
 
@@ -307,7 +324,7 @@ impl MetaDataPanel {
         let labels = self.get_md_labels();
         if batocera {
             self.layout_md_labels(size, BATOCERA_MD_ROWS);
-            self.init_md_values(size);
+            self.layout_md_values(size, true);
         } else {
             self.init_md_labels(size);
         }
@@ -348,12 +365,13 @@ impl MetaDataPanel {
         );
         if batocera {
             // Batocera's description is a vertically scrolling text of the
-            // box's size: a box of at most 1.8 lines shows its first line,
-            // whole and clipped (no "...")
+            // box's size: a box of at most 1.8 lines (its height truncated,
+            // `int sy`) shows its first line, whole and clipped (no "..."),
+            // scrolling up out of the box as the whole text would
             let line = d
                 .get_font()
                 .map_or(0.0, |f| f.get_height(d.get_line_spacing()));
-            if box_size.y > 0.0 && box_size.y <= line * BATOCERA_ONE_LINE_MAX {
+            if box_size.y > 0.0 && (box_size.y as i32) as f32 <= line * BATOCERA_ONE_LINE_MAX {
                 d.set_size(box_size.x, box_size.y);
                 d.set_multi_line(MultiLine::Single);
                 d.set_auto_scroll(AutoScroll::Vertical);

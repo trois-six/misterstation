@@ -549,4 +549,82 @@ mod tests {
 
         v.on_hide();
     }
+
+    /// The NeoGeo theme's video view (Batocera 43.1 cabinet, 1920x1080):
+    /// the metadata labels and values hidden at `2 2` with their own sizes,
+    /// the description styled but not placed.
+    const NEOGEO_VIDEO: &str = "<theme><formatVersion>7</formatVersion><view name=\"video\">\
+        <text name=\"md_lbl_rating, md_lbl_releasedate, md_lbl_developer, md_lbl_publisher, \
+        md_lbl_genre, md_lbl_players, md_lbl_lastplayed, md_lbl_playcount\">\
+        <color>393a3b</color><forceUppercase>1</forceUppercase><fontSize>0.03</fontSize>\
+        <size>0.12 0.04</size><pos>2 2</pos></text>\
+        <text name=\"md_developer, md_publisher, md_genre, md_playcount\">\
+        <color>393a3b</color><forceUppercase>1</forceUppercase><fontSize>0.03</fontSize>\
+        <size>0.14 0.04</size><pos>2 2</pos></text>\
+        <text name=\"md_description\"><color>393a3b</color><forceUppercase>1</forceUppercase>\
+        <fontSize>0.03</fontSize></text>\
+        <rating name=\"md_rating\"><pos>0.6651041666666667 0.8759259259259259</pos>\
+        <size>0.0395833333333333 0.0703703703703704</size></rating>\
+        </view></theme>";
+
+    #[test]
+    fn batocera_description_is_one_scrolling_line_at_the_bottom() {
+        use crate::app::views::gamelist::detailed_game_list_view::small_font;
+        use crate::core::components::text_component::AutoScroll;
+        use crate::core::resources::font::DEFAULT_LINE_SPACING;
+
+        let env = setup();
+        let _rec = crate::core::components::test_util::Recorder::install(1920, 1080);
+        env.write("nes/theme.xml", NEOGEO_VIDEO);
+        let desc = "Think like Bond, act like Bond, and experience an entirely new Bond \
+                    adventure. James Bond, the world's greatest secret agent, returns.";
+        env.write(
+            "nes/gamelist.xml",
+            &format!(
+                "<gameList><game><path>./a.nes</path><name>Alpha</name><desc>{desc}</desc>\
+                 </game></gameList>"
+            ),
+        );
+        let s = add_system(&env, "nes", &["a.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        assert!(s.get_theme().is_batocera());
+        let mut v = VideoGameListView::new(s.get_root_folder());
+        v.set_theme(&s.get_theme());
+        v.on_show();
+
+        // Batocera's default layout, values one line tall (empty or not)
+        // at their label's top: five rows of a line plus 1 % from 62.5 %,
+        // then 1 %; with Batocera's font (a 54 px line) (19.2, 999) and
+        // 921.6 x 81, as Batocera 43.1 draws it
+        let line = small_font().get_height(DEFAULT_LINE_SPACING);
+        let (pos, size) = {
+            let c = v.md.desc_container.borrow();
+            (c.get_position(), c.get_size())
+        };
+        let y = 1080.0 * 0.675 + 5.0 * line;
+        assert!((pos.x - 19.2).abs() < 1e-3, "{pos:?}");
+        assert!((pos.y - y).abs() < 1e-2, "{pos:?} vs {y}");
+        assert!((size.x - 921.6).abs() < 1e-2, "{size:?}");
+        assert!((pos.y + size.y - 1080.0).abs() < 1e-2, "{size:?}");
+
+        // under 1.8 lines of its font: the first line, whole, in a box of
+        // the container's size
+        let mut d = v.md.description.borrow_mut();
+        let f = d.get_font().unwrap();
+        assert!(size.y <= f.get_height(1.5) * 1.8);
+        assert_eq!(d.get_size(), size);
+        assert_eq!(d.auto_scroll(), AutoScroll::Vertical);
+        let upper = crate::core::utils::string_util::to_upper(desc);
+        assert_eq!(
+            d.text_cache().unwrap().metrics.size,
+            f.size_text(&upper, 1.5)
+        );
+
+        // the whole text, wrapped, is taller than the box: after 6 s the
+        // line scrolls up, 1 px every 150 ms
+        d.update(6000 - 150);
+        assert_eq!(d.marquee_offsets().0, 0);
+        d.update(150 * 10);
+        assert_eq!(d.marquee_offsets().0, 10);
+    }
 }
