@@ -131,7 +131,10 @@ mod ffmpeg {
     /// In link order.
     const LIBS: [&str; 5] = ["avformat", "avcodec", "swscale", "swresample", "avutil"];
     /// The targets `scripts/build-ffmpeg.sh` builds for.
-    const STATIC_TARGETS: [&str; 2] = ["armv7-unknown-linux-musleabihf", "aarch64-unknown-linux-gnu"];
+    const STATIC_TARGETS: [&str; 2] = [
+        "armv7-unknown-linux-musleabihf",
+        "aarch64-unknown-linux-gnu",
+    ];
 
     pub fn build() {
         println!("cargo:rerun-if-changed={SHIM}");
