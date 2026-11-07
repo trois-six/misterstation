@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T19:02:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T20:41:51Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -36,6 +36,11 @@ sources:
   - { id: bato43-renderers, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers, title: "Batocera 43.1 es-core/src/renderers (setMatrix, drawRect, createTexture)" }
   - { id: batocera-popups, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis, title: "Batocera es-core/src/guis (GuiInfoPopup, GuiMsgBox...)" }
   - { id: batocera43-textlist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/TextListComponent.h, title: "Batocera 43.1 TextListComponent.h (render, updateCameraOffset, getRowHeight)" }
+  - { id: batocera43-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/views/SystemView.cpp, title: "Batocera 43.1 SystemView.cpp (loadExtras, activateExtras, updateExtras)" }
+  - { id: batocera43-video, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/VideoComponent.cpp, title: "Batocera 43.1 VideoComponent.cpp (applyTheme path, setPlaylist, setProperty, onVideoStarted)" }
+  - { id: batocera43-vlc, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/VideoVlcComponent.cpp, title: "Batocera 43.1 VideoVlcComponent.cpp (handleLooping, startVideo, onShow)" }
+  - { id: batocera43-random, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/SystemRandomPlaylist.cpp, title: "Batocera 43.1 SystemRandomPlaylist.cpp" }
+  - { id: batocera43-themedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/ThemeData.cpp, title: "Batocera 43.1 ThemeData.cpp (createExtraComponent, makeExtras)" }
 ---
 
 # Batocera theme dialect: rendering in the core components
@@ -250,6 +255,7 @@ random quads of the other span tests filtered one time in four,
 | `src/core/resources/animated_image.rs` | `.gif` / `.apng` animations decoded frame by frame (`gif` and `png` crates) |
 | `src/core/components/image_playlist.rs` | `M3uPlaylist`, the playlist state of an image |
 | `src/core/components/grid_tile_component/batocera.rs` | the grid tile's `gridtile.*` sub-elements |
+| `src/core/components/video_component/batocera.rs`, `src/core/video/mod.rs` (`create_extra_video_component`), `src/app/system_random_playlist.rs`, `src/app/views/system_view.rs` | `video` extras and themed children, their properties, storyboards and playlists, the system view's selected video |
 | `resources/shaders/*` | the shader files themes name (`:/shaders/grayscale.glsl`...), written for MiSTerStation so the paths resolve; the software renderer applies the effects natively |
 
 ## Component model
@@ -583,7 +589,57 @@ tests one `Option` per picture.
   size, `video::smooth_video_size`), instead of the video's size
   magnified by the renderer with ES's nearest filter.
 
-## Menu theming
+## Video extras
+
+A `video` element with `extra="true"` (NeoGeo's `console` in each
+system's `system` view, playing `./system.mp4`) is a component of its own,
+as Batocera's `createExtraComponent` makes a `VideoVlcComponent` for
+it[^batocera43-themedata]. `VideoComponent` implements `Themed` (its
+Batocera part in `src/core/components/video_component/batocera.rs`) and is
+registered as the `video` kind: theme extras of any view (system, game
+lists, `screen`, splash) and themed children get one. RetroPie themes are
+unchanged: ES's `makeExtras` makes images and texts only, so their `video`
+extras are logged and skipped as before.
+
+* Player: `video::create_extra_video_component` (libVLC, else FFmpeg,
+  else the null player; omxplayer builds take the default player, Batocera
+  has none). `VideoComponent::new_extra` is Batocera's constructor: no
+  title folder, and the subtitle file is not removed when an extra goes.
+* Path (under `PATH`)[^batocera43-video]: the element's `path`, else its
+  `default`, is the video it plays itself (`mThemedPath`). The parser keeps
+  only paths that exist, so it is not checked again. A bound path
+  (`{system:...}`, `{game:video}`) plays the bound value if the file
+  exists, else the default (`setProperty("path")`, one `stat` per
+  binding pass); `enabled` set to false stops and forgets the video, true
+  plays the themed path again. `getProperty` / `setProperty` also give
+  `size`, `maxSize`, `minSize`, `color`, `roundCorners`, `saturation`.
+* Shared properties, bindings and storyboards: as every themed component
+  (screen offset, scale origin, `clipRect`, themed children). A video with
+  a start delay and a default storyboard starts the storyboard with the
+  video, paused until then (`VideoVlcComponent::onShow` /
+  `startVideo`)[^batocera43-vlc].
+* Start: a video of a `batocera` theme without start delay (or in the
+  `instant` power-saver mode) shows at once when its first picture is
+  ready (Batocera's `onVideoStarted`); delayed videos and RetroPie themes
+  keep ES's fade from black.
+* Playlists (system view only, Batocera's `loadExtras`)[^batocera43-systemview]:
+  a `{random}` path plays a random game video of the system
+  (`src/app/system_random_playlist.rs`, Batocera's `SystemRandomPlaylist`[^batocera43-random]:
+  every game of the system, a drawn video that is missing is replaced by
+  the next existing one), a `.m3u` path the videos of the list (the image
+  playlists' `M3uPlaylist`: in order unless `#RANDOM`, `#RESETONSHOW`
+  takes a new one at each show). At the end of a video the next one plays;
+  an empty list gives the `default` video, else none.
+* Which video plays: the system view shows the selected system's extras
+  and hides the others at each cursor change (Batocera's `activateExtras`),
+  so only the selected system's video has a player decoding; the others
+  hold no media. `top_window`, `on_screen_saver_activate` and
+  `on_screen_saver_deactivate` reach every extra (Batocera's
+  `updateExtras`): under a menu the video pauses (FFmpeg, libVLC), under
+  the screensaver and when the view hides it stops. The video plays its
+  sound unless the element says `<audio>false</audio>` (Batocera's
+  default), lowering the music, with `VideoAudio`.
+
 
 Batocera styles its menus with the default theme's `menu` view
 (`ThemeData::ThemeMenu`, `getMenuTheme`)[^batocera-theme-data]: every
@@ -963,6 +1019,7 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | Video `minSize`, `<shader>` tint | 0 | 0 | a texture coordinate crop; the tint: one pass over each picture with the other picture effects (FFmpeg: on the decoder thread, about 1 ms per 320x240 picture) |
 | Video `linearSmooth` | 0 | 0 | the scaler outputs the drawn size: a 320x240 video in a 640x480 box converts 4 times the pixels on the decoder thread (FFmpeg, bilinear; libVLC: its own threads, a buffer and texture of the drawn size), the renderer copies instead of magnifying |
 | Video and image `pixelate` | 0 | images: baked once | videos: one pass per picture with the other picture effects, whole rows copied (`memcpy`) and the first row of each cell read texel by texel (320x240: well under 0.5 ms on the decoder thread) |
+| Video extras | a `VideoComponent` per extra and system (about 1.2 KB on x86-64, under 1 KB on armv7, plus its `ThemeExt` box), no media; nothing for themes without them; `.m3u` and `{random}` lists not read | the selected system's video started: the file opened and probed on the decoder thread (FFmpeg) and decoded until the cursor moves; the other systems' extras hidden (a state test each); `{random}`: the first time a system is selected, its games walked once (`getVideoPath`, local art cached) and each drawn file `stat`ed; none while the carousel moves fast | one video decoding at the box's size, as a game list's video (a 320x240 snap in a 912x672 box at 1080p: the scaler's output is the box, see the video notes' performance); 0 for the other systems |
 | Grid tile video (`showVideoAtDelay`) | 0: no player until a tile with a video is selected | the selected tile's video path looked up (metadata, local art cached), the path compared; a player created the first time each tile is selected (a `VideoComponent`, about 1 KB; stopped players hold no decoder), the video started after the delay | the selected tile's video only, as a view's video (FFmpeg: decoded at the selected tile's size, `OptimizeVideo`); the tile's layout recomputed while it fades in (200 ms) |
 | Vertical marquee fades | 0 | 0 | per drawn frame (one pixel step every `autoScrollSpeed` ms): the text recorded once more offscreen and its visible glyphs copied (a 2,000-glyph description: about 0.1 ms on the A9); no allocation once warm |
 | `menuShader` | 0 | per menu or popup frame drawn first or moved: about 22 M instructions at 360p (36 ms), 41 M at 720p (55 to 70 M for the whole opening frame's addition, measured); 341 KB / 1.4 MB per open frame; the small popups less (below) | 0 (the cached texture drawn where the frame is dirty; stretched while a popup zooms) |
@@ -992,6 +1049,17 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   "Batocera's rendering"). Video `linearSmooth` also gives pictures
   interpolated by the players' scalers at the drawn size (on every
   backend), drawn filtered.
+* Video extras: the previous system's video stops when the cursor moves
+  (Batocera keeps it until the transition's end, two videos decoding
+  meanwhile), and while the carousel moves fast (a held direction past the
+  first scroll tier) no video starts until it stops (Batocera starts the
+  video of each system it passes). The `{random}` and `.m3u` lists are
+  read the first time the system is selected (Batocera reads every
+  system's when the view is built). A bound or `{random}` path is never
+  opened as a file name (Batocera tries to). A playlist's video does not
+  skip its first 0.7 s (Batocera's `:start-time=0.7` for undelayed
+  playlists without snapshot). A delayed video fades in from black over
+  200 ms (Batocera: its opacity, over 400 ms).
 * Grid tile video: the player is created when a tile with a video is
   first selected (Batocera creates one per tile with the theme), and the
   existence of the video file is checked by the player opening it
@@ -1101,6 +1169,15 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   (`logoBackgroundImage`); `gridtile.image` shaders of the `:selected`
   variant (the default element's `<shader>` applies).
 * `.m3u` items that are themselves animations show their first frame.
+* Image extras' `{random}` / `{random:thumbnail}`... paths (Batocera's
+  `SystemRandomPlaylist` for images): the paths are parsed, no image is
+  drawn. Video extras play `{random}`.
+* Batocera's `staticBackground*` elements of the system view (images and
+  videos drawn behind every system) and the system view's extras
+  cross-fade with `fade` transitions (`mExtrasFadeOldCursor`, only the
+  elements whose path or text differ fading).
+* The video snapshot's own storyboard (`mStaticImage.applyStoryboard(elem,
+  "snapshot")`).
 * Batocera's `FontScale` (every other font, theme fonts included, 1.31
   times larger below 720 lines and 1.5 times below 320, feature M2):
   applied on a Batocera installation only, with every theme (see "Menu
@@ -1233,3 +1310,8 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera-theme-installer]: Batocera GuiThemeInstaller.cpp (centerWindow)
 [^batocera43-textlist]: Batocera 43.1 TextListComponent.h (render, updateCameraOffset, getRowHeight)
 [^bato43-renderers]: Batocera 43.1 es-core/src/renderers (setMatrix, drawRect, createTexture)
+[^batocera43-systemview]: Batocera 43.1 SystemView.cpp (loadExtras, activateExtras, updateExtras)
+[^batocera43-video]: Batocera 43.1 VideoComponent.cpp (applyTheme path, setPlaylist, setProperty, onVideoStarted)
+[^batocera43-vlc]: Batocera 43.1 VideoVlcComponent.cpp (handleLooping, startVideo, onShow)
+[^batocera43-random]: Batocera 43.1 SystemRandomPlaylist.cpp
+[^batocera43-themedata]: Batocera 43.1 ThemeData.cpp (createExtraComponent, makeExtras)

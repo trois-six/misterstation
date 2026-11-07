@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T20:00:34Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T20:41:51Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -275,7 +275,13 @@ once playing.
 See [the Batocera screensaver and video notes](/porting/batocera-screensaver-video.md)[^batocera-video]:
 pause under menus, end of the video, `OptimizeVideo`, libVLC options,
 the mute condition, the video theme properties and what the software
-renderer does not draw.
+renderer does not draw. The `video` theme extras of `batocera` themes (the
+system view's console videos, `{random}` and `.m3u` playlists, Batocera's
+undelayed start without fade) are described in [the theme rendering
+notes](/porting/batocera-theme-rendering.md), "Video extras": their player
+comes from `video::create_extra_video_component` (`VideoComponent::new_extra`,
+`VideoVlcComponent::new_extra`, `VideoFfmpegComponent::new_extra`: no
+subtitles, no title folder).
 
 ## Follow-ups
 
