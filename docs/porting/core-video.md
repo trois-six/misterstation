@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:00:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T20:00:34Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -74,7 +74,10 @@ of `video_component.rs`. `SDL_GetTicks` is `video_component::get_ticks`
   `GuiComponent` method (`apply_theme`, `on_show`, `on_hide`,
   `top_window`, `on_screen_saver_activate`, `update`, `render`...).
 * `video::deinit()`: called by `es_main` after `window.deinit()`, like
-  ES's `VideoVlcComponent::deinit()`[^es-main].
+  ES's `VideoVlcComponent::deinit()`[^es-main]. With the FFmpeg player it stops
+  the sessions still playing before joining their decoder threads: a
+  thread waiting for a free frame never ended, so quitting with a video
+  on screen hung (seen on a Batocera Pi cabinet).
 * Batocera additions[^batocera-video]: `set_on_video_ended` (the end of
   the file, for the boot video and the screensaver), `set_play_audio`,
   `is_paused`; the trait's `pause_video` / `resume_video` / `is_paused`

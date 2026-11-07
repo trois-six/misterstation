@@ -104,7 +104,9 @@ pub struct Session {
     epoch: Instant,
 }
 
-static THREADS: Mutex<Vec<JoinHandle<()>>> = Mutex::new(Vec::new());
+/// The decoder threads not joined yet, each with its session (to stop a
+/// session still playing at exit).
+static THREADS: Mutex<Vec<(JoinHandle<()>, std::sync::Weak<Session>)>> = Mutex::new(Vec::new());
 
 impl Session {
     /// Starts opening `path` on a new decoder thread.
@@ -134,14 +136,14 @@ impl Session {
         // reap the threads of finished sessions
         let mut i = 0;
         while i < threads.len() {
-            if threads[i].is_finished() {
-                let _ = threads.swap_remove(i).join();
+            if threads[i].0.is_finished() {
+                let _ = threads.swap_remove(i).0.join();
             } else {
                 i += 1;
             }
         }
         match spawned {
-            Ok(handle) => threads.push(handle),
+            Ok(handle) => threads.push((handle, Arc::downgrade(&session))),
             Err(e) => {
                 log::error!("Video: unable to start the decoder thread: {e}");
                 lock(&session.state).phase = Phase::Failed;
@@ -419,9 +421,23 @@ fn run(s: &Session, path: &str) {
 
 /// Waits for the decoder threads of stopped sessions (at exit, like
 /// `VideoVlcComponent::deinit` joins its cleanup thread).
+///
+/// A session still playing is stopped first: its thread would otherwise
+/// wait for the frames nobody takes any more and the join would never end
+/// (quitting with a video on screen hung).
 pub fn deinit() {
     let threads = std::mem::take(&mut *lock(&THREADS));
-    for t in threads {
+    stop_and_join(threads);
+}
+
+/// Stops the sessions still alive, then joins their threads.
+fn stop_and_join(threads: Vec<(JoinHandle<()>, std::sync::Weak<Session>)>) {
+    for (_, session) in &threads {
+        if let Some(session) = session.upgrade() {
+            session.stop();
+        }
+    }
+    for (t, _) in threads {
         let _ = t.join();
     }
 }
@@ -443,6 +459,35 @@ mod tests {
     fn missing_file_fails() {
         let s = Session::open("/nonexistent/file.mp4");
         assert_eq!(s.wait_opened(Duration::from_secs(5)), Phase::Failed);
+    }
+
+    #[test]
+    fn a_session_still_playing_is_stopped_at_exit() {
+        // a playing session whose frames nobody takes: its thread waits for
+        // a free frame; joining it must not hang
+        let s = Session::open(&fixture("red_blue_64x48.mp4"));
+        let Phase::Opened(_) = s.wait_opened(Duration::from_secs(5)) else {
+            panic!("not opened: {:?}", s.phase());
+        };
+        s.play(32, 24, None);
+        std::thread::sleep(Duration::from_millis(200));
+        let mine: Vec<_> = {
+            let mut threads = lock(&THREADS);
+            let i = threads
+                .iter()
+                .position(|(_, w)| w.upgrade().is_some_and(|w| Arc::ptr_eq(&w, &s)))
+                .expect("its thread");
+            vec![threads.swap_remove(i)]
+        };
+        let (done_tx, done_rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            stop_and_join(mine);
+            let _ = done_tx.send(());
+        });
+        assert!(
+            done_rx.recv_timeout(Duration::from_secs(30)).is_ok(),
+            "the decoder thread was not stopped"
+        );
     }
 
     #[test]
