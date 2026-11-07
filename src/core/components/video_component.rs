@@ -24,6 +24,7 @@ use std::sync::OnceLock;
 use std::time::Instant;
 
 use crate::core::components::image_component::ImageComponent;
+use crate::core::components::theme_ext::{self, ThemeExt};
 use crate::core::components::video_vlc_component::video_vertices;
 use crate::core::gui_component::{GuiComponent, GuiComponentBase, apply_theme_base};
 use crate::core::help_prompt::HelpPrompt;
@@ -36,6 +37,10 @@ use crate::core::settings;
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::file_system_util;
 use crate::core::window;
+
+mod batocera;
+
+pub use batocera::{M3uVideoPlaylist, VideoPlaylist, register_theme_extra};
 
 pub const FADE_TIME_MS: u32 = 200;
 
@@ -301,6 +306,19 @@ pub struct VideoBase {
     pub(crate) pixelate: f32,
     /// `mVideoEnded`.
     on_video_ended: Option<VideoEndedCallback>,
+    /// Themed by a `batocera` theme: a video without start delay shows at
+    /// once (Batocera's `onVideoStarted`).
+    pub(crate) batocera: bool,
+    /// Batocera's `mThemedPath`: the theme's `path` (or `default`), what a
+    /// re-enabled video plays again.
+    pub(crate) themed_path: String,
+    /// Batocera's `mPlaylist` (a system view extra's `{random}` or `.m3u`
+    /// path).
+    pub(crate) playlist: Option<Box<dyn VideoPlaylist>>,
+    /// The playlist's first video is not taken yet: it is taken the first
+    /// time the component shows (Batocera takes it when the playlist is
+    /// set, for every system at start-up).
+    pub(crate) playlist_pending: bool,
 }
 
 impl VideoBase {
@@ -339,6 +357,10 @@ impl VideoBase {
             tint: ImageTint::None,
             pixelate: 0.0,
             on_video_ended: None,
+            batocera: false,
+            themed_path: String::new(),
+            playlist: None,
+            playlist_pending: false,
         }
     }
 
@@ -467,6 +489,23 @@ impl VideoBase {
         self.enabled
     }
 
+    /// The first picture of the video is ready (the players' media
+    /// parsed): playing, faded in from black (ES); with a `batocera` theme
+    /// a video without start delay shows at once (Batocera's
+    /// `onVideoStarted`).
+    #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+    pub(crate) fn on_video_started(&mut self) {
+        self.is_playing = true;
+        self.fade_in = if self.batocera
+            && (self.config.start_delay == 0
+                || power_saver::get_mode() == power_saver::Mode::Instant)
+        {
+            1.0
+        } else {
+            0.0
+        };
+    }
+
     /// The end of the media was reached (Batocera's `handleLooping` on
     /// `libvlc_Ended`): counts the loops, then asks the end callback.
     #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
@@ -476,6 +515,17 @@ impl VideoBase {
             if self.current_loop > self.loops {
                 return EndAction::StopAndForget;
             }
+        }
+
+        // Batocera: a playlist goes on with its next video (started again
+        // by `manageState`), or ends when it has none
+        if let Some(playlist) = self.playlist.as_mut() {
+            let next = playlist.next_item();
+            if !next.is_empty() {
+                self.set_video(&next);
+                return EndAction::Stop;
+            }
+            self.playlist = None;
         }
 
         if let Some(mut callback) = self.on_video_ended.take() {
@@ -726,6 +776,21 @@ impl VideoBase {
         };
 
         let scale = self.base.parent_size_or_screen();
+        self.apply_element(p, theme, elem, properties, scale);
+    }
+
+    /// The element part of [`apply_theme`](Self::apply_theme) (after
+    /// `GuiComponent::applyTheme`), `scale` being the size normalized
+    /// values are relative to: also used for Batocera's themed children.
+    pub(crate) fn apply_element(
+        &mut self,
+        p: &mut dyn VideoPlayer,
+        theme: &ThemeData,
+        elem: &ThemeElement,
+        properties: u32,
+        scale: Vec2,
+    ) {
+        use theme_flags::*;
 
         if properties & SIZE != 0 {
             if elem.has("size") {
@@ -759,8 +824,34 @@ impl VideoBase {
             self.config.show_snapshot_delay = elem.get_bool("showSnapshotDelay");
         }
 
+        self.batocera = theme.is_batocera();
         if theme.is_batocera() {
             self.apply_batocera_theme(elem, properties);
+            self.apply_batocera_path(elem, properties);
+        }
+    }
+
+    /// Batocera's `path` (under `PATH`): the video the element plays
+    /// itself (a system view extra's console video), else its `default`.
+    /// The parser keeps only paths that exist (Batocera checks them again
+    /// here). A binding (`{system:...}`, `{game:video}`) or a `{random}`
+    /// path is not played as such: its binding or the system view's
+    /// playlist gives the video (Batocera would try to open the text).
+    fn apply_batocera_path(&mut self, elem: &ThemeElement, properties: u32) {
+        if properties & theme_flags::PATH == 0 {
+            return;
+        }
+        if elem.has("path") {
+            let path = elem.get_string("path");
+            if path.starts_with('{') {
+                self.themed_path = path.to_owned();
+            } else {
+                self.set_video(path);
+                self.themed_path = self.video_path.clone();
+            }
+        } else if !self.config.default_video_path.is_empty() {
+            self.set_default_video();
+            self.themed_path = self.video_path.clone();
         }
     }
 
@@ -965,22 +1056,42 @@ impl GuiComponent for VideoBase {
 pub struct VideoComponent {
     pub(crate) v: VideoBase,
     pub(crate) player: Box<dyn VideoPlayer>,
+    /// Batocera's theme state (`batocera` themes only, see
+    /// [`theme_ext`](super::theme_ext)).
+    pub(crate) ext: Option<Box<ThemeExt>>,
+    /// Made by ES's constructor: it created the title folder and removes
+    /// the subtitle file when dropped. Batocera's theme extras show no
+    /// subtitles and leave both alone.
+    title_files: bool,
 }
 
 impl VideoComponent {
     /// `VideoComponent(window)`, completed by the player's constructor.
     pub fn new(player: Box<dyn VideoPlayer>) -> Self {
-        let mut c = Self {
-            v: VideoBase::new(),
-            player,
-        };
-        if window::get_gui_stack_size() > 1 {
-            c.top_window(false);
-        }
+        let mut c = Self::new_extra(player);
+        c.title_files = true;
 
         let path = get_title_folder();
         if !file_system_util::exists(&path) {
             file_system_util::create_directory(&path);
+        }
+        c
+    }
+
+    /// Batocera's `VideoComponent(window)`, the constructor of the theme
+    /// extras: as [`new`](Self::new) without the title folder and the
+    /// subtitle file (the extras show no subtitles; Batocera removes the
+    /// file when any video goes, here a theme's hundred console videos
+    /// leave it alone).
+    pub fn new_extra(player: Box<dyn VideoPlayer>) -> Self {
+        let mut c = Self {
+            v: VideoBase::new(),
+            player,
+            ext: None,
+            title_files: false,
+        };
+        if window::get_gui_stack_size() > 1 {
+            c.top_window(false);
         }
         c
     }
@@ -1114,7 +1225,9 @@ impl Drop for VideoComponent {
         // ~VideoComponent: stopVideo() resolves to the base class's empty
         // implementation inside a destructor.
         // Delete subtitle file, if existing
-        remove_title_path();
+        if self.title_files {
+            remove_title_path();
+        }
     }
 }
 
@@ -1127,13 +1240,22 @@ impl GuiComponent for VideoComponent {
     }
 
     fn on_show(&mut self) {
+        if self.v.playlist.is_some() {
+            self.v.playlist_on_show();
+        }
         self.v.showing = true;
         self.v.manage_state(self.player.as_mut());
+        if self.ext.is_some() {
+            self.ext_on_show();
+        }
     }
 
     fn on_hide(&mut self) {
         self.v.showing = false;
         self.v.manage_state(self.player.as_mut());
+        if self.ext.is_some() {
+            theme_ext::on_hide(self);
+        }
     }
 
     fn on_screen_saver_activate(&mut self) {
@@ -1168,12 +1290,21 @@ impl GuiComponent for VideoComponent {
     }
 
     fn render(&mut self, parent_trans: &Transform) {
+        if self.ext.is_some() {
+            self.render_batocera(parent_trans);
+            return;
+        }
         self.player.render(&mut self.v, parent_trans);
     }
 
     fn apply_theme(&mut self, theme: &Rc<ThemeData>, view: &str, element: &str, properties: u32) {
         self.v
             .apply_theme(self.player.as_mut(), theme, view, element, properties);
+        if theme.is_batocera()
+            && let Some(elem) = theme.get_element(view, element, "video")
+        {
+            theme_ext::apply_shared(self, theme, elem, properties);
+        }
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
@@ -1185,6 +1316,9 @@ impl GuiComponent for VideoComponent {
 
     fn update(&mut self, delta_time: i32) {
         self.v.update(self.player.as_mut(), delta_time);
+        if self.ext.is_some() {
+            self.ext_update(delta_time);
+        }
     }
 }
 
@@ -1313,7 +1447,7 @@ pub(crate) mod tests {
     }
 
     /// A component on a fake player and the player's calls.
-    type Fake = (VideoComponent, Rc<RefCell<Vec<String>>>);
+    pub(crate) type Fake = (VideoComponent, Rc<RefCell<Vec<String>>>);
 
     fn fake() -> Fake {
         fake_ex(false).0
@@ -1321,7 +1455,7 @@ pub(crate) mod tests {
 
     /// A component on a fake player; `pausable` players pause under a
     /// menu. Also returns the player's end-of-media switch.
-    fn fake_ex(pausable: bool) -> (Fake, Rc<std::cell::Cell<bool>>) {
+    pub(crate) fn fake_ex(pausable: bool) -> (Fake, Rc<std::cell::Cell<bool>>) {
         let calls = Rc::new(RefCell::new(Vec::new()));
         let at_end = Rc::new(std::cell::Cell::new(false));
         let c = VideoComponent::new(Box::new(FakePlayer {
@@ -1333,7 +1467,7 @@ pub(crate) mod tests {
         ((c, calls), at_end)
     }
 
-    fn take(calls: &Rc<RefCell<Vec<String>>>) -> Vec<String> {
+    pub(crate) fn take(calls: &Rc<RefCell<Vec<String>>>) -> Vec<String> {
         std::mem::take(&mut *calls.borrow_mut())
     }
 

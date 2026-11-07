@@ -104,6 +104,27 @@ fn new_default_player() -> VideoComponent {
     }
 }
 
+/// Batocera's `new VideoVlcComponent(window)` of
+/// `ThemeData::createExtraComponent`: the player of a `video` theme extra
+/// or themed child (`batocera` themes). Nothing is opened until the
+/// component shows with a video. omxplayer builds take the default player
+/// too (Batocera has no omxplayer).
+pub fn create_extra_video_component() -> VideoComponent {
+    #[cfg(feature = "vlc")]
+    {
+        use crate::core::components::video_vlc_component::VideoVlcComponent;
+        VideoVlcComponent::new_extra()
+    }
+    #[cfg(all(not(feature = "vlc"), feature = "ffmpeg"))]
+    {
+        ffmpeg::VideoFfmpegComponent::new_extra()
+    }
+    #[cfg(not(any(feature = "vlc", feature = "ffmpeg")))]
+    {
+        VideoComponent::new_extra(Box::new(NullPlayer))
+    }
+}
+
 /// `VideoVlcComponent::deinit()` (called by ES's `main` after
 /// `window.deinit()`): waits for the players' background work and releases
 /// the shared backend state. Call it once every video component is gone.

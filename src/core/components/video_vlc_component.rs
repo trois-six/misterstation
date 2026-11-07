@@ -281,9 +281,8 @@ pub struct VideoVlcComponent {
 
 #[cfg(feature = "vlc")]
 impl VideoVlcComponent {
-    /// `VideoVlcComponent(window, subtitles)`.
-    pub fn new_component(subtitles: &str) -> VideoComponent {
-        let player = VideoVlcComponent {
+    fn player() -> Self {
+        VideoVlcComponent {
             media: ptr::null_mut(),
             media_player: ptr::null_mut(),
             context: None,
@@ -292,7 +291,21 @@ impl VideoVlcComponent {
             media_parsing: false,
             paused: false,
             audible: false,
-        };
+        }
+    }
+
+    /// Batocera's `new VideoVlcComponent(window)` of the theme extras
+    /// (`VideoComponent::new_extra`). libVLC is set up as the views set it
+    /// up, so the screensaver's subtitles keep working whichever comes
+    /// first.
+    pub fn new_extra() -> VideoComponent {
+        Self::setup_vlc(&super::video_component::get_title_path());
+        VideoComponent::new_extra(Box::new(Self::player()))
+    }
+
+    /// `VideoVlcComponent(window, subtitles)`.
+    pub fn new_component(subtitles: &str) -> VideoComponent {
+        let player = Self::player();
 
         // Make sure VLC has been initialised
         Self::setup_vlc(subtitles);
@@ -542,8 +555,7 @@ impl VideoVlcComponent {
             }
 
             // Update the playing state
-            v.is_playing = true;
-            v.fade_in = 0.0;
+            v.on_video_started();
 
             self.audible = has_audio_track && !is_muted(v.screensaver_mode, v.play_audio);
             if self.audible {

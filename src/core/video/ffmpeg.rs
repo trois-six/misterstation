@@ -75,7 +75,17 @@ pub struct VideoFfmpegComponent {
 impl VideoFfmpegComponent {
     /// `VideoVlcComponent(window, subtitles)`.
     pub fn new_component(subtitles: &str) -> VideoComponent {
-        VideoComponent::new(Box::new(VideoFfmpegComponent {
+        VideoComponent::new(Box::new(Self::player(subtitles)))
+    }
+
+    /// Batocera's `new VideoVlcComponent(window)` of the theme extras
+    /// (`VideoComponent::new_extra`): no subtitles.
+    pub fn new_extra() -> VideoComponent {
+        VideoComponent::new_extra(Box::new(Self::player("")))
+    }
+
+    fn player(subtitles: &str) -> Self {
+        VideoFfmpegComponent {
             subtitles: subtitles.to_owned(),
             media: None,
             player_started: false,
@@ -88,7 +98,7 @@ impl VideoFfmpegComponent {
             paused: false,
             optimize: true,
             effects: None,
-        }))
+        }
     }
 
     /// `resize`.
@@ -203,8 +213,7 @@ impl VideoFfmpegComponent {
             self.overlay.load(&self.subtitles);
 
             // Update the playing state
-            v.is_playing = true;
-            v.fade_in = 0.0;
+            v.on_video_started();
 
             if self.ring.is_some() {
                 super::notify_playing(true);

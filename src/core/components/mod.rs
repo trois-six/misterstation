@@ -72,6 +72,7 @@ pub fn register_theme_extras() {
     screen_shader_component::register_theme_extra();
     stack_panel_component::register_theme_extra();
     web_image_component::register_theme_extra();
+    video_component::register_theme_extra();
 }
 
 /// Helpers shared by the component tests.
