@@ -1,0 +1,44 @@
+#!/bin/sh
+# Builds the test binaries for the Raspberry Pi target
+# (aarch64-unknown-linux-gnu, glibc $GLIBC, default 2.17 as in
+# scripts/build-aarch64.sh) and runs them under qemu-aarch64 (through
+# binfmt_misc), with the aarch64 glibc of $QEMU_LD_PREFIX (default
+# /usr/aarch64-linux-gnu).
+#
+# Usage: scripts/test-aarch64.sh [extra cargo arguments]
+#   e.g. `--features music,ffmpeg`: the release features but `gles`, whose
+#   SDL2 is not loadable under qemu-user (with `ffmpeg`, the static FFmpeg
+#   of scripts/build-aarch64.sh is linked).
+#
+# Requires the Debian packages qemu-user, qemu-user-binfmt and
+# libc6-arm64-cross (the aarch64 glibc and its loader), plus cargo-zigbuild
+# and zig (python-zig).
+set -eu
+cd "$(dirname "$0")/.."
+target=aarch64-unknown-linux-gnu
+glibc=${GLIBC:-2.17}
+QEMU_LD_PREFIX=${QEMU_LD_PREFIX:-/usr/aarch64-linux-gnu}
+export QEMU_LD_PREFIX
+if [ ! -e "$QEMU_LD_PREFIX/lib/ld-linux-aarch64.so.1" ]; then
+  echo "$0: no aarch64 glibc in $QEMU_LD_PREFIX: install the Debian package libc6-arm64-cross" >&2
+  exit 1
+fi
+list=$(mktemp)
+trap 'rm -f "$list"' EXIT
+CARGO_ZIGBUILD_ZIG_PATH=${CARGO_ZIGBUILD_ZIG_PATH:-python-zig} \
+  cargo zigbuild --tests --target "$target.$glibc" --no-default-features --message-format=json "$@" |
+  python3 -c '
+import json, sys
+for line in sys.stdin:
+    try:
+        m = json.loads(line)
+    except ValueError:
+        continue
+    if m.get("reason") == "compiler-artifact" and m.get("executable") and m["profile"]["test"]:
+        print(m["executable"])
+' >"$list"
+status=0
+while read -r test; do
+  "$test" || status=1
+done <"$list"
+exit $status
