@@ -614,6 +614,7 @@ fn device(index: i32, name: &str, guid: &str, path: &str) -> PlayerDevice {
         guid: guid.to_owned(),
         name: name.to_owned(),
         path: path.to_owned(),
+        device_path: path.to_owned(),
         nb_buttons: 12,
         nb_hats: 1,
         nb_axes: 4,
@@ -640,7 +641,22 @@ fn players_get_their_controllers() {
     assert_eq!(names(&players), [1, 2, 0, -1, -1, -1, -1, -1]);
     assert_eq!(
         controllers::command_line(&players[..1]),
-        "-p1index 1 -p1guid g2 -p1name \"Stick\" -p1nbbuttons 12 -p1nbhats 1 -p1nbaxes 4 "
+        "-p1index 1 -p1guid g2 -p1name \"Stick\" -p1devicepath /dev/input/event1 \
+         -p1nbbuttons 12 -p1nbhats 1 -p1nbaxes 4 "
+    );
+    // the device node, not the sort path (the USB parent in sysfs)
+    let mut usb = device(5, "Arcade", "g5", "/sys/devices/usb1/1-1/1-1.3/1-1.3:1.0");
+    usb.device_path = "/dev/input/event7".to_owned();
+    assert_eq!(
+        controllers::command_line(&[Some(usb)]),
+        "-p1index 5 -p1guid g5 -p1name \"Arcade\" -p1devicepath /dev/input/event7 \
+         -p1nbbuttons 12 -p1nbhats 1 -p1nbaxes 4 "
+    );
+    // a device known only by its index@guid key has no device path
+    let keyed = [Some(device(4, "Wii", "g4", "0004@g4"))];
+    assert_eq!(
+        controllers::command_line(&keyed),
+        "-p1index 4 -p1guid g4 -p1name \"Wii\" -p1nbbuttons 12 -p1nbhats 1 -p1nbaxes 4 "
     );
 
     // P1 by name and GUID, P2 by name, P3 by path

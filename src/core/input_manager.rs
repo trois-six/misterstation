@@ -417,6 +417,7 @@ pub fn configured_joysticks() -> Vec<crate::app::file_data::controllers::PlayerD
                     guid: config.get_device_guid_string().to_owned(),
                     name: config.get_device_name().to_owned(),
                     path: slot.sort_path.clone(),
+                    device_path: slot.path.clone(),
                     nb_buttons: joy.num_buttons,
                     nb_hats: joy.num_hats,
                     nb_axes: joy.num_axes,

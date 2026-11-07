@@ -1967,6 +1967,9 @@ pub mod controllers {
         pub name: String,
         /// The device path, the sort and `INPUT P<n>PATH` key.
         pub path: String,
+        /// The device node (`SDL_JoystickPathForIndex`, `/dev/input/eventN`),
+        /// or the `index@guid` key when the source does not know it.
+        pub device_path: String,
         pub nb_buttons: i32,
         pub nb_hats: i32,
         pub nb_axes: i32,
@@ -2042,15 +2045,28 @@ pub mod controllers {
     }
 
     /// The command-line arguments of the players: `-p<n>index`, `guid`,
-    /// `name`, `nbbuttons`, `nbhats`, `nbaxes`.
+    /// `name`, `devicepath` (when the device has one), `nbbuttons`,
+    /// `nbhats`, `nbaxes`.
+    ///
+    /// Batocera 43's launcher opens each pad by `-p<n>devicepath` (its
+    /// `evmapy` hotkeys fail without it); the ES source this port follows
+    /// predates the argument. It is left out for a device known only by its
+    /// `index@guid` key.
     pub fn command_line(players: &[Option<PlayerDevice>]) -> String {
         let mut command = String::new();
         for (i, device) in players.iter().enumerate() {
             let Some(d) = device else { continue };
             let p = i + 1;
             command += &format!(
-                "-p{p}index {} -p{p}guid {} -p{p}name \"{}\" -p{p}nbbuttons {} -p{p}nbhats {} -p{p}nbaxes {} ",
-                d.index, d.guid, d.name, d.nb_buttons, d.nb_hats, d.nb_axes
+                "-p{p}index {} -p{p}guid {} -p{p}name \"{}\" ",
+                d.index, d.guid, d.name
+            );
+            if d.device_path.starts_with('/') {
+                command += &format!("-p{p}devicepath {} ", d.device_path);
+            }
+            command += &format!(
+                "-p{p}nbbuttons {} -p{p}nbhats {} -p{p}nbaxes {} ",
+                d.nb_buttons, d.nb_hats, d.nb_axes
             );
         }
         command

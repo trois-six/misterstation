@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:04:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T14:45:44Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -114,7 +114,7 @@ one pass (`expand_command`):
 | `%HOME%` | the home folder |
 | `%GAMENAME%` | the game's name (quoted when it has a space, `"` escaped) |
 | `%GAMEINFOXML%` | `/tmp/game.xml`: the game as a one-entry gamelist with absolute paths; `""` when the game has only its default name |
-| `%CONTROLLERSCONFIG%` | `-p<n>index -p<n>guid -p<n>name -p<n>nbbuttons -p<n>nbhats -p<n>nbaxes` per player, mappings in `/tmp/es_input_players.cfg` |
+| `%CONTROLLERSCONFIG%` | `-p<n>index -p<n>guid -p<n>name -p<n>devicepath -p<n>nbbuttons -p<n>nbhats -p<n>nbaxes` per player, mappings in `/tmp/es_input_players.cfg`; `-p<n>devicepath` (the pad's `/dev/input/eventN`, left out for a pad known only by its `index@guid` key) is Batocera 43's: its launcher opens each pad by it and fails without it (seen on a Batocera 43 cabinet), the Batocera source this port follows predates it |
 | `%NETPLAY%` | `""` (netplay is not supported) |
 | `%OPTION:<key>%` | the options engine's: the game's value of an option (game, system, `global.`), quoted for the shell |
 | `%RETROARCHCONFIG%` | the options engine's: a RetroArch config file of the game's `retroarch.` options, for `--appendconfig` |
