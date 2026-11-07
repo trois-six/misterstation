@@ -183,6 +183,8 @@ impl GuiMsgBox {
             .then(|| {
                 let letter = theme.text_font().get_letter_height() * 2.0;
                 let mut image = ImageComponent::new();
+                // a linear texture in Batocera (its rendering only)
+                image.set_is_linear(true);
                 image.set_image(image_file, false);
                 image.set_color_shift(theme.text_color);
                 image.set_origin(0.5, 0.5);

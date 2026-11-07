@@ -291,6 +291,11 @@ impl TextureResource {
         with_manager(|m| m.get(self.key, false)).is_some_and(|d| d.tiled())
     }
 
+    /// Batocera's `isScalable`: an SVG image.
+    pub fn is_scalable(&self) -> bool {
+        self.scalable
+    }
+
     /// `bind`: binds the texture (or the blank texture while it loads).
     pub fn bind(&self) -> bool {
         if let Some(data) = &self.texture_data {

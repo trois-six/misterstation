@@ -590,6 +590,9 @@ impl ControllerActivityComponent {
         if !texture.bind() {
             return;
         }
+        // Batocera loads these icons `linear` (filtered with its rendering
+        // only)
+        renderer::set_texture_linear(true);
         texture.update_texture_size();
         let sz = self.texture_size(texture);
         if sz.x == 0.0 || sz.y == 0.0 {

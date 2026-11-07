@@ -626,6 +626,12 @@ pub(crate) fn resized(texture_size: Vec2, target_size: Vec2, target_is_max: bool
     // so, we always make sure the resultant height is an integer to make sure cutoff doesn't happen, and scale width from that
     // (you'll see this scattered throughout the function)
     // this is probably not the best way, so if you're familiar with this problem and have a better solution, please make a pull request!
+    // (Batocera commented the rounding out: not with its rendering)
+    let round: fn(f32) -> f32 = if crate::core::renderer::batocera_rendering() {
+        |x| x
+    } else {
+        math::round
+    };
     let mut size;
     if target_is_max {
         size = texture_size;
@@ -641,7 +647,7 @@ pub(crate) fn resized(texture_size: Vec2, target_size: Vec2, target_is_max: bool
         }
 
         // for SVG rasterization, always calculate width from rounded height (see comment above)
-        size.y = math::round(size.y);
+        size.y = round(size.y);
         size.x = (size.y / texture_size.y) * texture_size.x;
     } else {
         // if both components are set, we just stretch
@@ -655,10 +661,10 @@ pub(crate) fn resized(texture_size: Vec2, target_size: Vec2, target_is_max: bool
         // if only one component is set, we resize in a way that maintains aspect ratio
         // for SVG rasterization, we always calculate width from rounded height (see comment above)
         if target_size.x == 0.0 && target_size.y != 0.0 {
-            size.y = math::round(target_size.y);
+            size.y = round(target_size.y);
             size.x = (size.y / texture_size.y) * texture_size.x;
         } else if target_size.x != 0.0 && target_size.y == 0.0 {
-            size.y = math::round((target_size.x / texture_size.x) * texture_size.y);
+            size.y = round((target_size.x / texture_size.x) * texture_size.y);
             size.x = (size.y / texture_size.y) * texture_size.x;
         }
     }
@@ -728,9 +734,12 @@ pub(crate) fn video_vertices(size: Vec2, fade_in: f32, color_shift: u32) -> [Ver
         Vertex::new(Vec2::new(size.x, size.y), Vec2::new(1.0, 1.0), color),
     ];
 
-    // round vertices
-    for v in &mut vertices {
-        v.pos = v.pos.round();
+    // round vertices (Batocera commented the rounding out: not with its
+    // rendering)
+    if !crate::core::renderer::batocera_rendering() {
+        for v in &mut vertices {
+            v.pos = v.pos.round();
+        }
     }
     vertices
 }
@@ -763,6 +772,8 @@ impl VideoPlayer for VideoVlcComponent {
                 self.upload_frame(v.picture_effects());
             }
             renderer::bind_texture(self.texture.as_ref());
+            // Batocera's video texture is `linear` with `linearSmooth`
+            renderer::set_texture_linear(v.linear_smooth);
 
             // Render it
             renderer::draw_triangle_strips(&vertices);

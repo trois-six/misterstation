@@ -91,6 +91,11 @@ pub struct ImageComponent {
     /// doesn't make a texture it shares reload).
     pending_bound: Option<Option<Vec2>>,
 
+    /// Batocera's `mLinear`: the texture is filtered with `GL_LINEAR`
+    /// both ways (`setIsLinear`, `linearSmooth`), with Batocera's
+    /// rendering only (see `renderer::set_texture_linear`).
+    linear: bool,
+
     /// Batocera's shared state (`None` for RetroPie themes).
     ext: Option<Box<ThemeExt>>,
     /// Batocera's image properties (`None` for RetroPie themes).
@@ -126,8 +131,6 @@ struct ImageBatocera {
     shader_enabled: bool,
     /// `autoFade`.
     allow_fading: bool,
-    /// `linearSmooth` (kept; the renderers sample as ES does).
-    linear: bool,
     /// The baked variant drawn instead of the texture, and what it was
     /// baked for (texture, size).
     baked: Option<(Rc<BakedTexture>, usize, Vec2)>,
@@ -152,7 +155,6 @@ impl Default for ImageBatocera {
             shader: None,
             shader_enabled: true,
             allow_fading: true,
-            linear: false,
             baked: None,
             playlist: None,
             share: 0,
@@ -223,6 +225,7 @@ impl ImageComponent {
             draw_hint: Vec2::ZERO,
             vram_bound: Vec2::new(f32::INFINITY, f32::INFINITY),
             pending_bound: None,
+            linear: false,
             ext: None,
             bato: None,
         };
@@ -253,6 +256,14 @@ impl ImageComponent {
             return;
         }
 
+        // ES rounds the size (an SVG is rasterized at whole pixels); with
+        // Batocera's rendering it stays as computed (Batocera commented
+        // the rounding out) and only the rasterization size is rounded
+        let round: fn(f32) -> f32 = if renderer::batocera_rendering() {
+            |x| x
+        } else {
+            math::round
+        };
         let mut size;
         let tiled = texture.is_tiled();
         if tiled {
@@ -274,9 +285,9 @@ impl ImageComponent {
                     size.x *= resize_scale.x; // this will be mTargetSize.x(). We can't exceed it, nor be lower than it.
                     // we need to make sure we're not creating an image larger than max size
                     size.y *= resize_scale.x;
-                    size.y = min(math::round(size.y), self.target_size.y);
+                    size.y = min(round(size.y), self.target_size.y);
                 } else {
-                    size.y = math::round(size.y * resize_scale.y); // this will be mTargetSize.y(). We can't exceed it.
+                    size.y = round(size.y * resize_scale.y); // this will be mTargetSize.y(). We can't exceed it.
 
                     // for SVG rasterization, always calculate width from rounded height (see comment above)
                     // we need to make sure we're not creating an image larger than max size
@@ -307,7 +318,7 @@ impl ImageComponent {
 
                 // for SVG rasterization, always calculate width from rounded height (see comment above)
                 // we need to make sure we're not creating an image smaller than min size
-                size.y = max(math::round(size.y), self.target_size.y);
+                size.y = max(round(size.y), self.target_size.y);
                 size.x = max(
                     (size.y / texture_size.y) * texture_size.x,
                     self.target_size.x,
@@ -324,20 +335,20 @@ impl ImageComponent {
                 // if only one component is set, we resize in a way that maintains aspect ratio
                 // for SVG rasterization, we always calculate width from rounded height (see comment above)
                 if self.target_size.x == 0.0 && self.target_size.y != 0.0 {
-                    size.y = math::round(self.target_size.y);
+                    size.y = round(self.target_size.y);
                     size.x = (size.y / texture_size.y) * texture_size.x;
                 } else if self.target_size.x != 0.0 && self.target_size.y == 0.0 {
-                    size.y = math::round((self.target_size.x / texture_size.x) * texture_size.y);
+                    size.y = round((self.target_size.x / texture_size.x) * texture_size.y);
                     size.x = (size.y / texture_size.y) * texture_size.x;
                 }
             }
         }
 
-        size.x = math::round(size.x);
-        size.y = math::round(size.y);
+        size.x = round(size.x);
+        size.y = round(size.y);
         self.base.set_size_raw(size);
         // mSize.y() should already be rounded
-        texture.rasterize_at(size.x as usize, size.y as usize);
+        texture.rasterize_at(math::round(size.x) as usize, math::round(size.y) as usize);
 
         // OptimizeVRAM: told to the texture at the next draw
         self.pending_bound = Some(self.draw_bound(tiled, Some(size)));
@@ -730,6 +741,18 @@ impl ImageComponent {
     }
 
     /// `setFlipX`: mirror on the X axis.
+    /// Batocera's `setIsLinear`: filter the texture with `GL_LINEAR` both
+    /// ways (Batocera's rendering only; a theme's `linearSmooth` applied
+    /// afterwards overrides it).
+    pub fn set_is_linear(&mut self, linear: bool) {
+        self.linear = linear;
+    }
+
+    /// Batocera's `isLinear`.
+    pub fn is_linear(&self) -> bool {
+        self.linear
+    }
+
     pub fn set_flip_x(&mut self, flip: bool) {
         self.flip_x = flip;
         self.update_vertices();
@@ -816,11 +839,16 @@ impl ImageComponent {
             0,
         );
 
+        // round vertices (Batocera only rounds an SVG's, "in order to be
+        // precisely aligned")
+        let round = !renderer::batocera_rendering() || texture.is_scalable();
+
         self.update_colors();
 
-        // round vertices
-        for v in &mut self.vertices {
-            v.pos = v.pos.round();
+        if round {
+            for v in &mut self.vertices {
+                v.pos = v.pos.round();
+            }
         }
 
         if self.flip_x {
@@ -1042,6 +1070,7 @@ impl GuiComponent for ImageComponent {
                         self.playlist_drawn();
                     }
                     let loaded = texture.bind();
+                    renderer::set_texture_linear(self.linear);
                     self.fade_in(loaded);
                     renderer::draw_triangle_strips(&self.vertices);
                 } else {
@@ -1202,7 +1231,7 @@ impl ImageComponent {
             bato.reflect_on_frame =
                 elem.has("reflexionOnFrame") && elem.get_bool("reflexionOnFrame");
             if elem.has("linearSmooth") {
-                bato.linear = elem.get_bool("linearSmooth");
+                self.linear = elem.get_bool("linearSmooth");
             }
             if elem.has("saturation") {
                 // Batocera's clamp only enforces the lower bound:
@@ -1329,6 +1358,7 @@ impl ImageComponent {
                 if let Some(baked) = self.baked_texture(&texture) {
                     renderer::bind_texture(Some(baked.texture()));
                 }
+                renderer::set_texture_linear(self.linear);
                 renderer::draw_triangle_strips(&self.vertices);
 
                 if let Some(b) = &self.bato
@@ -1943,6 +1973,61 @@ mod tests {
         assert_eq!(pos(&img)[0], (5.0, 5.0));
         assert_eq!(tex(&img)[0], (0.1, 0.75));
         assert_eq!(img.get_size(), Vec2::new(45.0, 21.0) * Vec2::new(0.9, 0.75));
+    }
+
+    /// Batocera's rendering: sizes and vertices keep their fractions
+    /// (Batocera commented ES's rounding out), only an SVG's vertices are
+    /// rounded; `setIsLinear` / `linearSmooth` filter the draw.
+    #[test]
+    fn batocera_rendering_keeps_fractional_sizes_and_vertices() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(64, 48);
+        renderer::set_batocera_rendering(true);
+        let mut img = image();
+        img.set_resize(0.0, 7.4);
+        assert_eq!(img.get_size(), Vec2::new(14.8, 7.4));
+        img.set_max_size_v(Vec2::new(33.0, 33.0));
+        assert_eq!(img.get_size(), Vec2::new(33.0, 16.5));
+        img.crop(0.1, 0.25, 0.0, 0.0);
+        img.set_resize(45.0, 21.0);
+        assert_eq!(pos(&img)[0], (4.5, 5.25));
+        img.uncrop();
+
+        // an SVG's vertices are still rounded
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.svg");
+        std::fs::write(
+            &path,
+            br#"<svg xmlns="http://www.w3.org/2000/svg" width="40" height="20"><rect width="40" height="20" fill="red"/></svg>"#,
+        )
+        .unwrap();
+        let mut vector = ImageComponent::new();
+        vector.set_image(path.to_str().unwrap(), false);
+        assert!(vector.get_texture().is_some_and(|t| t.is_scalable()));
+        vector.crop(0.1, 0.25, 0.0, 0.0);
+        vector.set_resize(45.0, 21.0);
+        assert_eq!(pos(&vector)[0], (5.0, 5.0));
+
+        // the draw is filtered when the image is linear
+        img.set_is_linear(true);
+        img.render(&Transform::IDENTITY);
+        img.set_is_linear(false);
+        img.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        assert_eq!(
+            cmds.iter().map(|c| c.smooth).collect::<Vec<_>>(),
+            [true, false]
+        );
+        renderer::set_batocera_rendering(false);
+
+        // ES's rendering rounds the same image and never filters it
+        let mut img = image();
+        img.set_resize(0.0, 7.4);
+        assert_eq!(img.get_size(), Vec2::new(14.0, 7.0));
+        img.set_is_linear(true);
+        img.render(&Transform::IDENTITY);
+        assert!(rec.frame().iter().all(|c| !c.smooth));
+        drop(renderer::deinit());
     }
 
     #[test]

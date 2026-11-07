@@ -1366,6 +1366,9 @@ impl Font {
             debug_assert!(texture.is_some());
 
             renderer::bind_texture(texture.as_ref());
+            // Batocera creates its glyph atlases `linear` (filtered with
+            // its rendering only)
+            renderer::set_texture_linear(true);
             renderer::draw_triangle_strips(&list.verts);
         }
     }

@@ -361,6 +361,10 @@ fn launch_durations(transition_style: &str) -> (i32, i32, bool) {
 /// view's extras cover every screen, `ThemeData::setDefaultTheme`) and
 /// the window drops what it built from the previous one.
 pub fn on_theme_changed(theme: &Rc<ThemeData>) {
+    // the renderers draw as Batocera's with a `batocera` theme, as ES's
+    // with a RetroPie one: decided here, once per theme load, before the
+    // views lay out their vertices
+    renderer::set_batocera_rendering(theme.is_batocera());
     theme_data::menu::set_default_theme(Some(theme.clone()));
     window::on_theme_changed(Some(theme));
 }

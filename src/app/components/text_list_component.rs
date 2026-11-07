@@ -702,6 +702,10 @@ impl<T: 'static> TextListComponent<T> {
             draw_trans.translate(text_offset);
         }
 
+        // Batocera's `renderTextCacheEx` rounds the text's matrix even
+        // where its renderer keeps sub-pixel positions (ES's `setMatrix`
+        // rounds it anyway)
+        draw_trans.round();
         renderer::set_matrix(&draw_trans);
         font.render_text_cache(Some(cache));
         render_entry_icon(
@@ -725,6 +729,7 @@ impl<T: 'static> TextListComponent<T> {
 
             let mut draw_trans = trans;
             draw_trans.translate(text_offset - Vec3::new(self.marquee_offset2 as f32, 0.0, 0.0));
+            draw_trans.round();
             renderer::set_matrix(&draw_trans);
             font.render_text_cache(Some(cache));
             render_entry_icon(&mut self.entry_icons, self.marquee_offset2 as f32);

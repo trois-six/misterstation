@@ -259,6 +259,8 @@ impl ScraperSearchComponent {
 
         // selected result thumbnail
         let result_thumbnail = gui_component::make(ImageComponent::new());
+        // a linear texture in Batocera (its rendering only)
+        result_thumbnail.borrow_mut().set_is_linear(true);
         grid.borrow_mut().set_entry_ex(
             result_thumbnail.clone(),
             Vec2i::new(1, 1),

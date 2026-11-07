@@ -633,6 +633,10 @@ impl GuiComponent for TextComponent {
             }
 
             trans.translate(off);
+            // Batocera's `renderTextCacheEx` rounds the text's matrix even
+            // where its renderer keeps sub-pixel positions (ES's
+            // `setMatrix` rounds it anyway)
+            trans.round();
             renderer::set_matrix(&trans);
 
             // draw the text area, where the text actually is going
@@ -1212,11 +1216,18 @@ impl TextComponent {
 
     /// Draws the glow layer and the text with `trans` as the text's origin.
     fn draw_text_at(&self, trans: &Transform, glow: Option<&(TextureRef, Vec2)>) {
+        // Batocera's `renderTextCacheEx` rounds the text's matrix (and the
+        // glow's) even where its renderer keeps sub-pixel positions
+        let mut trans = *trans;
+        trans.round();
+        let trans = &trans;
         if let (Some((texture, origin)), Some(b)) = (glow, &self.bato) {
             let mut glow_trans = *trans;
             glow_trans.translate(Vec3::new(origin.x, origin.y, 0.0));
             renderer::set_matrix(&glow_trans);
             renderer::bind_texture(Some(texture));
+            // Batocera draws the glow with the glyph atlas (`linear`)
+            renderer::set_texture_linear(true);
             let (w, h) = (texture.width() as f32, texture.height() as f32);
             let col = (b.glow_color & 0xFFFFFF00) | 0xFF;
             let v = [
@@ -1257,7 +1268,10 @@ impl TextComponent {
             renderer::record_offscreen_into(list, || {
                 self.draw_text_at(&Transform::IDENTITY, glow);
             });
-            renderer::set_matrix(trans);
+            // rounded as `renderTextCacheEx` does (see `draw_text_at`)
+            let mut trans = *trans;
+            trans.round();
+            renderer::set_matrix(&trans);
             for (cmd, v) in list.iter() {
                 verts.clear();
                 let drawn = if fade_vertices(v, fade, verts) {
@@ -1266,6 +1280,7 @@ impl TextComponent {
                     v
                 };
                 renderer::bind_texture(cmd.texture.as_ref());
+                renderer::set_texture_linear(cmd.smooth);
                 renderer::draw_triangle_strips_ex(drawn, cmd.src, cmd.dst);
             }
         }
@@ -1530,6 +1545,8 @@ fn draw_reflection(
     ];
     renderer::set_matrix(mirror);
     renderer::bind_texture(Some(texture));
+    // the mirrored glyphs (Batocera's atlas is `linear`)
+    renderer::set_texture_linear(true);
     renderer::draw_triangle_strips(&v);
 }
 

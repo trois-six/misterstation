@@ -222,9 +222,12 @@ impl GuiComponent for RatingComponent {
         renderer::set_matrix(&trans);
 
         self.unfilled_texture.bind();
+        // Batocera loads the stars `linear`
+        renderer::set_texture_linear(true);
         renderer::draw_triangle_strips(&self.vertices[4..8]);
 
         self.filled_texture.bind();
+        renderer::set_texture_linear(true);
         renderer::draw_triangle_strips(&self.vertices[0..4]);
 
         self.base.render_children(&trans);

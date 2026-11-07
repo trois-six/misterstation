@@ -304,6 +304,8 @@ impl GuiInputConfig {
                 let icon = gui_component::make(ImageComponent::new());
                 {
                     let mut icon = icon.borrow_mut();
+                    // a linear texture in Batocera (its rendering only)
+                    icon.set_is_linear(true);
                     icon.set_image(entry.icon, false);
                     icon.set_color_shift(theme.text_color);
                     icon.set_resize(0.0, theme.text_font().get_letter_height() * 1.25);

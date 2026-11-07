@@ -338,6 +338,10 @@ impl SystemView {
                     {
                         let mut l = ImageComponent::new_ex(false, false);
                         l.set_max_size_v(self.carousel.logo_size * self.carousel.logo_scale);
+                        // Batocera's carousel logos are linear textures
+                        // (`CarouselComponent::ensureLogo`); only its
+                        // rendering filters them
+                        l.set_is_linear(true);
                         l.apply_theme(
                             &theme,
                             "system",

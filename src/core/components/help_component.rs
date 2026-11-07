@@ -126,6 +126,9 @@ impl HelpComponent {
             {
                 let texture = self.get_icon_texture(button);
                 let mut icon = icon.borrow_mut();
+                // Batocera's help icons are linear textures (filtered with
+                // its rendering only)
+                icon.set_is_linear(true);
                 icon.set_image_texture(texture);
                 icon.set_color_shift(self.style.icon_color);
                 icon.set_resize(0.0, height);

@@ -300,6 +300,8 @@ impl VideoPlayer for VideoFfmpegComponent {
             }
             let texture = self.context.as_ref().map(|c| c.texture.clone());
             renderer::bind_texture(texture.as_ref());
+            // Batocera's video texture is `linear` with `linearSmooth`
+            renderer::set_texture_linear(v.linear_smooth);
 
             // Render it
             renderer::draw_triangle_strips(&vertices);

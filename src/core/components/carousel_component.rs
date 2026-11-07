@@ -548,6 +548,11 @@ impl<T: 'static> CarouselComponent<T> {
                 if !path.is_empty() && file_system_util::exists(&path) {
                     let mut l = ImageComponent::new();
                     l.set_max_size_v(full_size);
+                    // Batocera: "If it's of type image, it's probably the
+                    // systemview"
+                    if self.image_source == CarouselImageSource::Image {
+                        l.set_is_linear(true);
+                    }
                     l.apply_theme(
                         &theme,
                         &view,

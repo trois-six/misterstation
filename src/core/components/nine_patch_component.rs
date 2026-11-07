@@ -171,6 +171,7 @@ impl NinePatchComponent {
         }
 
         let mut vertices = [Vertex::default(); VERTEX_COUNT];
+        let batocera = renderer::batocera_rendering();
 
         let tex_size = Vec2::new(texture.get_size().x as f32, texture.get_size().y as f32);
         let size = self.base.size();
@@ -229,9 +230,12 @@ impl NinePatchComponent {
                 0,
             );
 
-            // round vertices
-            for vert in &mut vertices[v + 1..v + 5] {
-                vert.pos = vert.pos.round();
+            // round vertices (not with Batocera's rendering: Batocera
+            // commented the rounding out)
+            if !batocera {
+                for vert in &mut vertices[v + 1..v + 5] {
+                    vert.pos = vert.pos.round();
+                }
             }
 
             // make duplicates of first and last vertex so this can be rendered as a triangle strip
@@ -380,6 +384,8 @@ impl GuiComponent for NinePatchComponent {
             renderer::set_matrix(&trans);
 
             texture.bind();
+            // Batocera loads nine-patch textures `linear`
+            renderer::set_texture_linear(true);
             renderer::draw_triangle_strips(vertices);
         }
 
