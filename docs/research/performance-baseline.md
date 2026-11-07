@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T00:21:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T21:33:10Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -599,6 +599,9 @@ at 600 M instructions per second.
 | themepaths | #7 (Batocera paths) | `menus-batocera` | `lstat`/`statx` 69,579 -> 1,426, `readlink` 2,100 -> 5, syscalls 210,003 -> 138,623; `Ir` to the first frame 737 M -> 661 M; theme opens 212 -> 204 | 60-120 ms per start-up |
 | linear | #2 (`GL_LINEAR` minification) | `gamelist-grid` (list-steps, list-hold, list-pages) | rasterizer instructions per drawn pixel 68.1-68.5 -> 48.5-48.8, 74.1-76.0 -> 46.8-51.3, 64.8-65.1 -> 44.2-46.5; `bench_spans` grid 48.0 M -> 28.6 M per frame (nearest texel 22.1 M) | grid scrolling frame about 34 -> 24 ms (20 ms with the nearest texel); a grid tile pixel 77 -> 25 ARM instructions before `over` (generated loops) |
 | linear | #2 | `system-scroll`; `bench_spans` system view | unchanged (no quad minified between 1 and 2 texels per pixel there: carbon's SVG logos are rasterized at their size; the 29.7 -> 35.5 first measured was run-to-run variation); synthetic view with PNG logos 83.4 M -> 70.4 M per frame (nearest 63.8 M) | carousel frame with minified PNG logos about 102 -> 90 ms |
+| gpumem | cabinet memory (GPU renderers) | `gamelist-grid-batocera` (GL, `MaxVRAM` 216) | live heap 74.4 -> 30.7 MB; texels in RAM 63.2 -> 19.4 MB; RSS 261.1 -> 227.3 MB; `getTotalMemUsage` and font VRAM unchanged | none on the DE10-Nano (software renderer unchanged); Raspberry Pi cabinet: about 25-33 MB less private memory |
+| gpumem | cabinet memory (GPU renderers) | `large-startup-batocera` (GL) | live heap 51.5 -> 40.7 MB; texels 21.7 -> 11.0 MB; RSS 228.7 -> 218.5 MB | - |
+| gpumem | software renderer | `large-startup-batocera`, `gamelist-grid-batocera` | texels, heap and screenshots unchanged | none |
 
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
 profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,
