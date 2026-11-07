@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-07
+* **Update**: [Native backend notes](/porting/backend-native.md): the `GL_LINEAR` spans filter texel rows with byte-wise vectorized passes (NEON/SSE2), bit for bit the general loop; [performance baseline](/research/performance-baseline.md): their Phase B rows; [follow-ups](/porting/follow-ups.md): the `GL_LINEAR` cost row updated.
 * **Creation**: [Batocera installation notes](/porting/batocera-installation.md): running in place of Batocera's ES on a Batocera installation (detected from `/usr/share/batocera/batocera.version`): Batocera's confirm/cancel buttons, file layout, batocera.conf, es_settings.cfg in Batocera's form, language, game launch environment and logs, quit flags, menu behaviors and FontScale with every theme.
 * **Update**: [decisions](/research/decisions.md): buttons and Batocera behaviors follow the installation; [core input](/porting/core-input.md), [theme rendering](/porting/batocera-theme-rendering.md), [settings and startup](/porting/batocera-settings-startup.md), [locale](/porting/batocera-locale.md), [development](/development.md); [game list notes](/porting/batocera-gamelist.md): the NeoGeo description keeps Batocera's default box; [launch](/porting/batocera-launch.md), [collections](/porting/app-collections.md), [app data](/porting/app-data.md): the displayed game counts leave out hidden games and hidden extensions; [follow-ups](/porting/follow-ups.md): two rows closed, the cabinet's clock, Batocera's unrounded positions and `HiddenExt` in lists added.
 
