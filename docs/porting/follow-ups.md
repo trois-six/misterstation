@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T00:21:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:24:23Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -52,7 +52,6 @@ sources:
 | Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); Batocera's `FontScale` outside a Batocera installation (applied there; elsewhere it would change ES's rendering)[^theme-rendering] | see the rendering notes' "Deferred" list |
 | Grid tile video (`showVideoAtDelay`): decode cost and start latency estimated, not measured; untested with a real video file[^theme-rendering] | measure on the DE10-Nano with carbon's Tiles view and video files |
 | On that cabinet, the screen once stayed on the loading screen's "Done." until a key was pressed (sway, GLES, vsync on); not seen again once the GPIO pads' stuck buttons stopped reaching the input | check again on the cabinet and on a Pi under KMS |
-| No arm64 (Raspberry Pi 4/5, aarch64) build target in the scripts: the cabinet test used `cargo zigbuild --target aarch64-unknown-linux-gnu.2.40` linked against the board's libSDL2 | add the target to the build scripts and the ARM test run |
 | On the Batocera 43 cabinet with NeoGeo, Batocera draws no clock while ours draws it (colour 00000088, from the help bar); Batocera 43.1's clock code (ES 2c29a330e) matches ours | check on the cabinet: SHOW CLOCK off and on, carbon, a 1:1 grim capture |
 | Batocera themes: Batocera's renderers neither round drawing positions nor magnify textures without filtering; the NeoGeo carousel logos at half-pixel positions are drawn 0.5 px higher and softer than ours | owner decision: keep ES's rendering in both dialects, or add a Batocera rendering mode (GL only, software-renderer cost to decide) |
 | `<system>.HiddenExt` is applied to counts and collections, not to the game lists (Batocera filters lists too); Batocera's grid view drops an unthemed `md_description` | apply both in the list builder and the grid view |
