@@ -4,7 +4,7 @@ title: "Platform backend: Vulkan renderer"
 description: Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
 tags: [backend, vulkan, renderer, sdl2, shaders]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:02:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T21:03:07Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -204,6 +204,15 @@ generator word, which records the compiler version);
   invalid slot: their draws are skipped and an error is logged once.
 * Staging buffers grow on demand and are released when larger than 4 MiB
   once their frame is done (a large image is uploaded once).
+* Once a new image's texels are copied into the staging buffer, the RAM
+  copy of file images and font atlases is dropped
+  (`Texture::on_uploaded`, as in the GL 2.1 backend, see its notes). The
+  updates of a released atlas are queued one rectangle each
+  (`Texture::take_pending`), each with its own staging offset and copy.
+  If the staging buffer can't be allocated, the textures of the frame
+  lose their image; a released one is then created again from its
+  restorer (the file read or every glyph rendered again; out of memory
+  only).
 
 ## Theme shaders (Batocera)
 

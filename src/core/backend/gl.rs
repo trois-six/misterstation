@@ -561,7 +561,15 @@ impl GlBackend {
                 if version != tex.version() {
                     // `updateTexture`: only the texels changed since
                     // (glyphs added to a font atlas)
-                    self.upload(tex, Some(tex.dirty_rect()));
+                    if tex.is_released() {
+                        for (r, piece) in tex.take_pending() {
+                            let all = Rect::new(0, 0, r.w, r.h);
+                            self.upload(tex, &piece, r.w as u32, all, Some(r));
+                        }
+                    } else {
+                        let r = tex.dirty_rect();
+                        self.upload(tex, &tex.pixels(), tex.width(), r, Some(r));
+                    }
                     tex.set_gpu_handle(Some(Box::new(GlTexture(name))));
                 }
             }
@@ -587,34 +595,44 @@ impl GlBackend {
                     gl.tex_parameter_i32(glow::TEXTURE_2D, glow::TEXTURE_WRAP_T, wrap);
                 }
                 self.set_filters(tex, smooth);
-                self.upload(tex, None);
+                let whole = Rect::new(0, 0, tex.width() as i32, tex.height() as i32);
+                self.upload(tex, &tex.upload_source(), tex.width(), whole, None);
                 tex.set_gpu_handle(Some(Box::new(GlTexture(Rc::new(GlName {
                     name,
                     context: self.id,
                     smooth: Cell::new(smooth),
                     graveyard: self.graveyard.clone(),
                 })))));
+                // the GPU holds the texels: the RAM copy can go
+                tex.on_uploaded();
             }
         }
     }
 
     /// `glTexImage2D` of the whole texture (`region == None`), or
     /// `glTexSubImage2D` of `region` (an empty one uploads nothing) into
-    /// the bound texture.
-    fn upload(&mut self, tex: &Texture, region: Option<Rect>) {
+    /// the bound texture, from the texels `src` of `pixels` (`stride`
+    /// texels per row: the texture's, or a pending update's).
+    fn upload(
+        &mut self,
+        tex: &Texture,
+        pixels: &Pixels,
+        stride: u32,
+        src: Rect,
+        region: Option<Rect>,
+    ) {
         let (w, h) = (tex.width(), tex.height());
         let r = region.unwrap_or(Rect::new(0, 0, w as i32, h as i32));
         if r.is_empty() {
             return;
         }
-        let pixels = tex.pixels();
-        let (internal, format, ty, data): (u32, u32, u32, &[u8]) = match &*pixels {
+        let (internal, format, ty, data): (u32, u32, u32, &[u8]) = match pixels {
             Pixels::Alpha(p) => {
-                let texels = gather_region(p, w, r, &mut self.scratch);
+                let texels = gather_region(p, stride, src, &mut self.scratch);
                 (glow::ALPHA, glow::ALPHA, glow::UNSIGNED_BYTE, texels)
             }
             Pixels::Rgba(p) => {
-                let texels = gather_region(p, w, r, &mut self.scratch_words);
+                let texels = gather_region(p, stride, src, &mut self.scratch_words);
                 match self.rgba_upload {
                     RgbaUpload::BgraRev => (
                         glow::RGBA,
@@ -656,7 +674,6 @@ impl GlBackend {
                 );
             }
         }
-        drop(pixels);
         #[cfg(feature = "perf-stats")]
         {
             let bpp = if tex.kind() == TextureType::Rgba {

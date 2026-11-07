@@ -124,6 +124,14 @@ static TEXTURE_BYTES: AtomicUsize = AtomicUsize::new(0);
 
 /// A texture: the equivalent of a GL texture object. Pixels live in system
 /// RAM; a GPU backend uploads them on first use and caches its handle.
+///
+/// With a GPU backend, a texture its owner rebuilds after an unload
+/// ([`Texture::set_release_after_upload`]: file images, font atlases)
+/// drops its RAM copy once uploaded ([`Texture::on_uploaded`]), as
+/// Batocera's `TextureData::uploadAndBind` and ES's font atlases keep
+/// none: the GPU holds the texels. Updates of a released texture are kept
+/// until the backend uploads them ([`Texture::take_pending`]). The
+/// software renderer never releases: its RAM copy is the texture.
 pub struct Texture {
     kind: TextureType,
     linear: bool,
@@ -149,7 +157,23 @@ pub struct Texture {
     /// last set: what a GPU backend uploads again (`glTexSubImage2D` of the
     /// changed rectangle, as ES's `updateTexture`).
     dirty: Cell<Rect>,
+    /// The owner rebuilds this texture after an unload: a GPU backend may
+    /// drop the RAM copy once it holds the texels.
+    release_after_upload: Cell<bool>,
+    /// The RAM copy was dropped ([`on_uploaded`](Self::on_uploaded)):
+    /// `pixels` is empty, only the GPU holds the texels.
+    released: Cell<bool>,
+    /// Updates of a released texture not uploaded yet: each rectangle
+    /// with its texels, packed (`rect.w` per row).
+    pending: RefCell<Vec<(Rect, Pixels)>>,
+    /// Gives the texels of a released texture again (the file read and
+    /// decoded again, the glyphs rendered again), for the CPU readers.
+    restorer: RefCell<Option<Restorer>>,
 }
+
+/// Gives the texels of a released texture again, as [`Texture::new`]'s
+/// data (RGBA or alpha bytes); `None` when it can't.
+pub type Restorer = Box<dyn Fn() -> Option<Vec<u8>>>;
 
 pub struct MipLevel {
     pub width: u32,
@@ -171,7 +195,25 @@ impl std::fmt::Debug for Texture {
 
 impl Drop for Texture {
     fn drop(&mut self) {
-        TEXTURE_BYTES.fetch_sub(self.mem_usage(), Ordering::Relaxed);
+        TEXTURE_BYTES.fetch_sub(self.ram_bytes(), Ordering::Relaxed);
+    }
+}
+
+impl Pixels {
+    /// An empty storage of `kind`.
+    fn empty(kind: TextureType) -> Self {
+        match kind {
+            TextureType::Rgba => Pixels::Rgba(Vec::new()),
+            TextureType::Alpha => Pixels::Alpha(Vec::new()),
+        }
+    }
+
+    /// Bytes of texel storage.
+    fn bytes(&self) -> usize {
+        match self {
+            Pixels::Rgba(p) => p.len() * 4,
+            Pixels::Alpha(p) => p.len(),
+        }
     }
 }
 
@@ -219,8 +261,12 @@ impl Texture {
             opaque: Cell::new(opaque),
             full: Cell::new((width, height, 0)),
             dirty: Cell::new(Rect::default()),
+            release_after_upload: Cell::new(false),
+            released: Cell::new(false),
+            pending: RefCell::new(Vec::new()),
+            restorer: RefCell::new(None),
         };
-        TEXTURE_BYTES.fetch_add(tex.mem_usage(), Ordering::Relaxed);
+        TEXTURE_BYTES.fetch_add(tex.ram_bytes(), Ordering::Relaxed);
         Rc::new(tex)
     }
 
@@ -248,8 +294,40 @@ impl Texture {
         self.version.get()
     }
 
+    /// The texels in RAM: empty once released ([`is_released`](Self::is_released)).
     pub fn pixels(&self) -> Ref<'_, Pixels> {
         self.pixels.borrow()
+    }
+
+    /// The texels a GPU backend uploads to create its copy: the RAM copy,
+    /// or, for a released texture that lost its GPU copy (which its owner
+    /// prevents: it rebuilds the texture after an unload), the texels its
+    /// restorer gives, else transparent texels (logged as an error); the
+    /// updates not uploaded yet are applied. Released again once uploaded.
+    pub fn upload_source(&self) -> Ref<'_, Pixels> {
+        if self.released.get() && !self.restore_from_restorer() {
+            log::error!(
+                "{}x{} texture uploaded again after its texels were released",
+                self.width,
+                self.height
+            );
+            self.restore_transparent();
+        }
+        self.pixels.borrow()
+    }
+
+    /// [`restore`](Self::restore) with the texels of the restorer; false
+    /// without one or when it fails.
+    fn restore_from_restorer(&self) -> bool {
+        let data = self.restorer.borrow().as_ref().and_then(|r| r());
+        data.is_some_and(|d| self.restore(&d))
+    }
+
+    /// [`restore`](Self::restore) with transparent texels.
+    fn restore_transparent(&self) {
+        let bpp = if self.kind == TextureType::Rgba { 4 } else { 1 };
+        let zeros = vec![0u8; self.width as usize * self.height as usize * bpp];
+        self.restore(&zeros);
     }
 
     /// Every texel is opaque (an RGBA texture whose texels all have alpha
@@ -286,18 +364,138 @@ impl Texture {
         self.full.get().2
     }
 
-    /// Bytes of texel storage held by this texture, the mip levels built
-    /// by the software renderer included (they live as long as the
-    /// texture, until its next update).
+    /// Bytes of texel storage this texture stands for, the mip levels
+    /// built by the software renderer included (they live as long as the
+    /// texture, until its next update): ES's `MaxVRAM` accounting, the
+    /// GPU's copy with a GPU backend, whether the RAM copy was released
+    /// or not.
     pub fn mem_usage(&self) -> usize {
         let bpp = if self.kind == TextureType::Rgba { 4 } else { 1 };
         let mips: usize = self.mips.borrow().iter().map(|m| m.pixels.len() * 4).sum();
         self.width as usize * self.height as usize * bpp + mips
     }
 
-    /// Total texel storage of all live textures.
+    /// Bytes of texels held in RAM: the texels and their mip levels unless
+    /// released, and the updates not uploaded yet.
+    fn ram_bytes(&self) -> usize {
+        let held = if self.released.get() {
+            0
+        } else {
+            self.mem_usage()
+        };
+        let pending: usize = self.pending.borrow().iter().map(|(_, p)| p.bytes()).sum();
+        held + pending
+    }
+
+    /// Total texel storage held in RAM by all live textures.
     pub fn total_mem_usage() -> usize {
         TEXTURE_BYTES.load(Ordering::Relaxed)
+    }
+
+    /// The owner rebuilds this texture after an unload (`Window::deinit`
+    /// releases it; the file is read again or the glyphs rendered again
+    /// on reload): a GPU backend may drop the RAM copy once it holds the
+    /// texels ([`on_uploaded`](Self::on_uploaded)). False by default and
+    /// for a texture whose texels are read back (baked effects).
+    pub fn set_release_after_upload(&self, release: bool) {
+        self.release_after_upload.set(release);
+    }
+
+    /// Allows the release ([`set_release_after_upload`](Self::set_release_after_upload))
+    /// with `restorer` giving the texels again to a CPU reader
+    /// ([`ensure_texels`](Self::ensure_texels)).
+    pub fn release_after_upload_with(&self, restorer: Restorer) {
+        self.release_after_upload.set(true);
+        *self.restorer.borrow_mut() = Some(restorer);
+    }
+
+    /// Makes sure the texels are in RAM for a CPU reader (the offscreen
+    /// rasterizer of glows and of `menuShader`, baked effects): a released
+    /// texture gets them back from its restorer once, and keeps them from
+    /// then on ([`restore`](Self::restore)). Without a restorer, or when it
+    /// fails, the texels read are transparent (logged as an error).
+    /// Nothing to do for a texture holding its texels: always so with the
+    /// software renderer.
+    pub fn ensure_texels(&self) {
+        if !self.released.get() {
+            return;
+        }
+        if !self.restore_from_restorer() {
+            log::error!(
+                "{}x{} texture read after its texels were released",
+                self.width,
+                self.height
+            );
+            self.restore_transparent();
+        }
+        self.release_after_upload.set(false);
+    }
+
+    /// Whether the RAM copy was released: [`pixels`](Self::pixels) is
+    /// empty and only the GPU holds the texels.
+    pub fn is_released(&self) -> bool {
+        self.released.get()
+    }
+
+    /// Called by a GPU backend once it holds every texel (a whole
+    /// upload): drops the RAM copy when the owner allows it
+    /// ([`set_release_after_upload`](Self::set_release_after_upload)).
+    /// The software renderer never calls it.
+    pub fn on_uploaded(&self) {
+        if !self.release_after_upload.get() || self.released.get() {
+            return;
+        }
+        let bytes = self.mem_usage();
+        *self.pixels.borrow_mut() = Pixels::empty(self.kind);
+        // (none with a GPU backend; uncounted with the texels)
+        self.mips.borrow_mut().clear();
+        self.released.set(true);
+        TEXTURE_BYTES.fetch_sub(bytes, Ordering::Relaxed);
+    }
+
+    /// The updates of a released texture not uploaded yet, oldest first,
+    /// for the GPU backend to upload (`glTexSubImage2D` of each, as ES's
+    /// `updateTexture`); none for a texture that holds its texels (the
+    /// backend uploads [`dirty_rect`](Self::dirty_rect) from them).
+    pub fn take_pending(&self) -> Vec<(Rect, Pixels)> {
+        let pending = std::mem::take(&mut *self.pending.borrow_mut());
+        let bytes: usize = pending.iter().map(|(_, p)| p.bytes()).sum();
+        TEXTURE_BYTES.fetch_sub(bytes, Ordering::Relaxed);
+        pending
+    }
+
+    /// Gives a released texture its RAM copy back (`data`: the same
+    /// texels, RGBA or alpha bytes as [`Texture::new`]'s, read again from
+    /// the file); the updates not uploaded yet are applied to it (and
+    /// uploaded from it). It is released again after a whole upload unless
+    /// the caller keeps it ([`set_release_after_upload`](Self::set_release_after_upload)).
+    /// Returns false (and changes nothing) when the texture holds its
+    /// texels or `data` is too short.
+    pub fn restore(&self, data: &[u8]) -> bool {
+        let n = self.width as usize * self.height as usize;
+        let bpp = if self.kind == TextureType::Rgba { 4 } else { 1 };
+        if !self.released.get() || data.len() < n * bpp {
+            return false;
+        }
+        let pixels = match self.kind {
+            TextureType::Rgba => {
+                let mut p = vec![0u32; n];
+                self.opaque.set(rgba_into(data, &mut p) && n > 0);
+                Pixels::Rgba(p)
+            }
+            TextureType::Alpha => Pixels::Alpha(data[..n].to_vec()),
+        };
+        *self.pixels.borrow_mut() = pixels;
+        self.released.set(false);
+        TEXTURE_BYTES.fetch_add(n * bpp, Ordering::Relaxed);
+        let pending = self.take_pending();
+        let mut pixels = self.pixels.borrow_mut();
+        for (r, piece) in &pending {
+            copy_piece(&mut pixels, self.width as usize, *r, piece);
+            // uploaded from the texels now
+            self.dirty.set(self.dirty.get().union(r));
+        }
+        true
     }
 
     /// `Renderer::updateTexture`.
@@ -306,6 +504,14 @@ impl Texture {
         let rows = h.min(self.height.saturating_sub(y)) as usize;
         let len = w.min(self.width.saturating_sub(x)) as usize;
         let (x, y, w) = (x as usize, y as usize, w as usize);
+        if self.released.get() {
+            self.update_released(
+                Rect::new(x as i32, y as i32, len as i32, rows as i32),
+                w,
+                data,
+            );
+            return;
+        }
         match &mut *self.pixels.borrow_mut() {
             Pixels::Rgba(p) => {
                 let mut opaque = self.opaque.get();
@@ -329,6 +535,50 @@ impl Texture {
         let changed = Rect::new(x as i32, y as i32, len as i32, rows as i32);
         self.dirty.set(self.dirty.get().union(&changed));
         self.clear_mips();
+    }
+
+    /// `update` of a released texture: the texels of `rect` (`data`, `w`
+    /// texels per row) are kept for the GPU backend. An earlier update
+    /// the new one covers is dropped (a video or animation frame replaces
+    /// the previous one), so a texture updated without being drawn keeps
+    /// at most one frame; glyphs added to an atlas never overlap.
+    fn update_released(&self, rect: Rect, w: usize, data: &[u8]) {
+        let (len, rows) = (rect.w as usize, rect.h as usize);
+        let piece = match self.kind {
+            TextureType::Rgba => {
+                let mut p = vec![0u32; len * rows];
+                let mut opaque = self.opaque.get();
+                for (row, dst) in p.chunks_exact_mut(len.max(1)).take(rows).enumerate() {
+                    opaque &= rgba_into(&data[row * w * 4..row * w * 4 + len * 4], dst);
+                }
+                // (a texture that was not opaque stays "unknown")
+                self.opaque.set(opaque);
+                Pixels::Rgba(p)
+            }
+            TextureType::Alpha => {
+                let mut p = Vec::with_capacity(len * rows);
+                for row in 0..rows {
+                    p.extend_from_slice(&data[row * w..row * w + len]);
+                }
+                Pixels::Alpha(p)
+            }
+        };
+        self.version.set(self.version.get().wrapping_add(1));
+        if rect.is_empty() {
+            return;
+        }
+        let mut pending = self.pending.borrow_mut();
+        let mut dropped = 0;
+        pending.retain(|(r, p)| {
+            let covered = r.intersect(&rect) == *r;
+            if covered {
+                dropped += p.bytes();
+            }
+            !covered
+        });
+        TEXTURE_BYTES.fetch_sub(dropped, Ordering::Relaxed);
+        TEXTURE_BYTES.fetch_add(piece.bytes(), Ordering::Relaxed);
+        pending.push((rect, piece));
     }
 
     /// A texture of `0xAARRGGBB` texels (baked effects, captured frames).
@@ -388,8 +638,12 @@ impl Texture {
             opaque: Cell::new(opaque),
             full: Cell::new((width, height, 0)),
             dirty: Cell::new(Rect::default()),
+            release_after_upload: Cell::new(false),
+            released: Cell::new(false),
+            pending: RefCell::new(Vec::new()),
+            restorer: RefCell::new(None),
         };
-        TEXTURE_BYTES.fetch_add(tex.mem_usage(), Ordering::Relaxed);
+        TEXTURE_BYTES.fetch_add(tex.ram_bytes(), Ordering::Relaxed);
         Rc::new(tex)
     }
 
@@ -428,7 +682,8 @@ impl Texture {
     pub fn mip_for(&self, texels_per_pixel: f32) -> Option<Rc<MipLevel>> {
         // also NaN (a degenerate quad): the base level
         let minified = texels_per_pixel >= 2.0;
-        if !self.linear || self.kind != TextureType::Rgba || !minified {
+        // (a released texture is only drawn by a GPU backend)
+        if !self.linear || self.kind != TextureType::Rgba || !minified || self.released.get() {
             return None;
         }
         let reduction = self.full.get().2 as usize;
@@ -476,6 +731,30 @@ impl Texture {
         let bytes: usize = mips.iter().map(|m| m.pixels.len() * 4).sum();
         TEXTURE_BYTES.fetch_sub(bytes, Ordering::Relaxed);
         mips.clear();
+    }
+}
+
+/// Copies `piece` (the packed texels of `r`) into `pixels`, a texture
+/// `width` texels wide.
+fn copy_piece(pixels: &mut Pixels, width: usize, r: Rect, piece: &Pixels) {
+    let (rx, ry, rw) = (r.x as usize, r.y as usize, r.w as usize);
+    if rw == 0 {
+        return;
+    }
+    match (pixels, piece) {
+        (Pixels::Rgba(dst), Pixels::Rgba(src)) => {
+            for (row, s) in src.chunks_exact(rw).enumerate() {
+                let start = (ry + row) * width + rx;
+                dst[start..start + rw].copy_from_slice(s);
+            }
+        }
+        (Pixels::Alpha(dst), Pixels::Alpha(src)) => {
+            for (row, s) in src.chunks_exact(rw).enumerate() {
+                let start = (ry + row) * width + rx;
+                dst[start..start + rw].copy_from_slice(s);
+            }
+        }
+        _ => {}
     }
 }
 
@@ -1527,6 +1806,167 @@ mod tests {
         let nearest = Texture::new(TextureType::Rgba, false, false, 16, 16, None);
         assert!(nearest.mip_for(4.0).is_none());
         assert_eq!(nearest.mem_usage(), 16 * 16 * 4);
+    }
+
+    #[test]
+    fn texels_are_released_only_when_the_owner_allows_it() {
+        let tex = gradient(8, 4);
+        // the software renderer never calls on_uploaded; a GPU backend
+        // does, but the texels stay unless the owner allowed it
+        tex.on_uploaded();
+        assert!(!tex.is_released());
+        assert_eq!(tex.ram_bytes(), 8 * 4 * 4);
+
+        tex.set_release_after_upload(true);
+        tex.on_uploaded();
+        assert!(tex.is_released());
+        assert_eq!(tex.ram_bytes(), 0);
+        assert!(matches!(&*tex.pixels(), Pixels::Rgba(p) if p.is_empty()));
+        // the VRAM accounting is the GPU's copy: unchanged
+        assert_eq!(tex.mem_usage(), 8 * 4 * 4);
+        // the software renderer's mip levels are not built from nothing
+        assert!(tex.mip_for(4.0).is_none());
+        // a second call changes nothing
+        tex.on_uploaded();
+        assert_eq!(tex.ram_bytes(), 0);
+    }
+
+    #[test]
+    fn updates_of_a_released_texture_are_kept_for_the_gpu() {
+        let atlas = Texture::new(TextureType::Alpha, false, false, 8, 4, None);
+        atlas.set_release_after_upload(true);
+        atlas.on_uploaded();
+        let v = atlas.version();
+        // two glyphs, the first clipped to 3 texels of its 4 wide rows
+        atlas.update(5, 1, 4, 2, &[1, 2, 3, 0, 4, 5, 6, 0]);
+        atlas.update(1, 0, 2, 1, &[7, 8]);
+        assert_eq!(atlas.version(), v.wrapping_add(2));
+        assert_eq!(atlas.ram_bytes(), 6 + 2);
+        assert_eq!(atlas.mem_usage(), 8 * 4);
+        let pending = atlas.take_pending();
+        assert_eq!(atlas.ram_bytes(), 0);
+        assert!(atlas.take_pending().is_empty());
+        assert_eq!(pending.len(), 2);
+        assert_eq!(pending[0].0, Rect::new(5, 1, 3, 2));
+        assert!(matches!(&pending[0].1, Pixels::Alpha(p) if p == &[1, 2, 3, 4, 5, 6]));
+        assert_eq!(pending[1].0, Rect::new(1, 0, 2, 1));
+        assert!(matches!(&pending[1].1, Pixels::Alpha(p) if p == &[7, 8]));
+        // a texture held in RAM keeps its updates in its texels
+        let kept = Texture::new(TextureType::Alpha, false, false, 8, 4, None);
+        kept.update(1, 1, 1, 1, &[9]);
+        assert!(kept.take_pending().is_empty());
+        assert_eq!(kept.dirty_rect(), Rect::new(1, 1, 1, 1));
+    }
+
+    #[test]
+    fn a_frame_replaces_the_pending_frame_it_covers() {
+        // a video or animation frame updated while not drawn
+        let tex = Texture::new(TextureType::Rgba, false, false, 2, 1, None);
+        tex.set_release_after_upload(true);
+        tex.on_uploaded();
+        tex.update(1, 0, 1, 1, &[0, 0, 9, 255]);
+        tex.update(0, 0, 2, 1, &[1, 2, 3, 255, 4, 5, 6, 255]);
+        tex.update(0, 0, 2, 1, &[7, 8, 9, 255, 1, 1, 1, 255]);
+        assert_eq!(tex.ram_bytes(), 2 * 4);
+        let pending = tex.take_pending();
+        assert_eq!(pending.len(), 1);
+        assert!(matches!(&pending[0].1, Pixels::Rgba(p) if p == &[0xFF07_0809, 0xFF01_0101]));
+    }
+
+    #[test]
+    fn a_released_texture_gets_its_texels_back() {
+        let data = [1u8, 2, 3, 255, 4, 5, 6, 255];
+        let tex = Texture::new(TextureType::Rgba, true, false, 2, 1, Some(&data));
+        assert!(!tex.restore(&data), "not released");
+        tex.set_release_after_upload(true);
+        tex.on_uploaded();
+        tex.update(1, 0, 1, 1, &[7, 8, 9, 128]);
+        assert!(!tex.restore(&data[..4]), "too short");
+        assert!(tex.restore(&data));
+        assert!(!tex.is_released());
+        tex.set_release_after_upload(false);
+        // the pending update is applied and uploaded from the texels
+        assert!(matches!(&*tex.pixels(), Pixels::Rgba(p) if p == &[0xFF01_0203, 0x8007_0809]));
+        assert!(tex.take_pending().is_empty());
+        assert_eq!(tex.dirty_rect(), Rect::new(1, 0, 1, 1));
+        assert_eq!(tex.ram_bytes(), 2 * 4);
+        // kept from now on
+        tex.on_uploaded();
+        assert!(!tex.is_released());
+    }
+
+    #[test]
+    fn cpu_readers_get_the_texels_back_from_the_restorer() {
+        let data = [9u8, 8, 7, 255, 6, 5, 4, 255];
+        let tex = Texture::new(TextureType::Rgba, false, false, 2, 1, Some(&data));
+        let calls = Rc::new(Cell::new(0));
+        let seen = calls.clone();
+        tex.release_after_upload_with(Box::new(move || {
+            seen.set(seen.get() + 1);
+            Some(data.to_vec())
+        }));
+        tex.on_uploaded();
+        assert!(tex.is_released());
+        // the offscreen rasterizer (glows, menuShader) draws it from RAM
+        let mut list = DisplayList::new();
+        let quad = [
+            Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 0.0), 0xFFFF_FFFF),
+            Vertex::new(Vec2::new(0.0, 1.0), Vec2::new(0.0, 1.0), 0xFFFF_FFFF),
+            Vertex::new(Vec2::new(2.0, 0.0), Vec2::new(1.0, 0.0), 0xFFFF_FFFF),
+            Vertex::new(Vec2::new(2.0, 1.0), Vec2::new(1.0, 1.0), 0xFFFF_FFFF),
+        ];
+        let mut cmd: DrawCmd = DrawCmd {
+            kind: Primitive::TriangleStrip,
+            verts: quad.to_vec(),
+            texture: Some(tex.clone()),
+            tex_version: tex.version(),
+            src: Blend::SrcAlpha,
+            dst: Blend::OneMinusSrcAlpha,
+            clip: Rect::new(0, 0, 2, 1),
+            bounds: Rect::new(0, 0, 2, 1),
+            smooth: false,
+        };
+        list.push(&cmd);
+        assert_eq!(software::rasterize(&list, 2, 1), [0xFF09_0807, 0xFF06_0504]);
+        assert!(!tex.is_released());
+        assert_eq!(calls.get(), 1);
+        // kept from then on
+        tex.on_uploaded();
+        software::rasterize_area(&list, Rect::new(0, 0, 2, 1));
+        assert_eq!(calls.get(), 1);
+
+        // a restorer that fails: transparent, logged
+        let lost = Texture::new(TextureType::Rgba, false, false, 2, 1, Some(&data));
+        lost.release_after_upload_with(Box::new(|| None));
+        lost.on_uploaded();
+        cmd.texture = Some(lost.clone());
+        let mut list = DisplayList::new();
+        list.push(&cmd);
+        assert_eq!(
+            software::rasterize_area(&list, Rect::new(0, 0, 2, 1)),
+            [0xFF00_0000; 2]
+        );
+        assert!(!lost.is_released());
+    }
+
+    #[test]
+    fn a_released_texture_uploaded_again_is_transparent_with_its_updates() {
+        let tex = Texture::new(TextureType::Alpha, false, false, 3, 1, Some(&[5, 5, 5]));
+        tex.set_release_after_upload(true);
+        tex.on_uploaded();
+        tex.update(2, 0, 1, 1, &[9]);
+        assert!(matches!(&*tex.upload_source(), Pixels::Alpha(p) if p == &[0, 0, 9]));
+        assert!(!tex.is_released());
+        assert_eq!(tex.ram_bytes(), 3);
+        // released again once uploaded
+        tex.on_uploaded();
+        assert!(tex.is_released());
+        // with a restorer (a file's image): its texels, released again
+        tex.release_after_upload_with(Box::new(|| Some(vec![5, 5, 5])));
+        tex.update(0, 0, 1, 1, &[1]);
+        assert!(matches!(&*tex.upload_source(), Pixels::Alpha(p) if p == &[1, 5, 5]));
+        tex.on_uploaded();
+        assert!(tex.is_released());
     }
 
     #[test]

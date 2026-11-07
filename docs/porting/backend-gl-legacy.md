@@ -4,7 +4,7 @@ title: "Platform backend: fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderer"
 description: How the legacy fixed-function renderer backend maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected, its deviations and its verification on real GL contexts.
 tags: [porting, backend, opengl, gles, fixed-function, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:02:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T21:03:07Z }
 sources:
   - id: es-gl14
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL14.cpp
@@ -137,6 +137,10 @@ current. A missing one fails backend creation with
   (`Texture::dirty_rect`) with one `glTexSubImage2D`, gathered into a
   scratch buffer when narrower than the texture (GLES 1 has no
   `GL_UNPACK_ROW_LENGTH`), see the GL 2.1 notes.
+* After a texture's first upload the RAM copy of file images and font
+  atlases is dropped (`Texture::on_uploaded`), and the updates of a
+  released atlas are uploaded one rectangle each
+  (`Texture::take_pending`), as in the GL 2.1 backend (see its notes).
 
 ## Batching
 

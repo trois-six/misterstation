@@ -27,7 +27,7 @@ use super::{
 };
 use crate::core::renderer::effects::ScreenEffectRegion;
 use crate::core::renderer::{
-    Blend, DisplayList, Geometry, GpuHandle, ListCmd, Pixels, Primitive, Rect, Texture,
+    Blend, DisplayList, Geometry, GpuHandle, ListCmd, Pixels, Primitive, Rect, Texture, TextureType,
 };
 
 /// Frames recorded while the GPU may still be drawing the previous one.
@@ -143,6 +143,10 @@ struct Upload {
     update: bool,
     /// The texels copied (the whole image for a new texture).
     region: Rect,
+    /// The texels of `region`, packed: a pending update of a released
+    /// texture ([`Texture::take_pending`]); `None`: read from the
+    /// texture's texels.
+    piece: Option<Pixels>,
 }
 
 // ---------------------------------------------------------------------------
@@ -825,6 +829,14 @@ impl Painter {
                 }
                 // Glyphs were added to the atlas: refresh the texels
                 // changed since the last upload (`updateTexture`).
+                if tex.is_released() {
+                    // each update kept since the texels were released
+                    tex.set_gpu_handle(Some(Box::new(VkTexture(s.clone()))));
+                    for (r, piece) in tex.take_pending() {
+                        self.queue_upload((cmd, tex.kind()), s.index, r, Some(piece), staging);
+                    }
+                    return set;
+                }
                 let region = tex.dirty_rect();
                 tex.set_gpu_handle(Some(Box::new(VkTexture(s.clone()))));
                 if region.is_empty() {
@@ -872,17 +884,45 @@ impl Painter {
             }
         };
         let whole = Rect::new(0, 0, tex.width() as i32, tex.height() as i32);
-        let r = update.unwrap_or(whole);
+        match update {
+            Some(r) => self.queue_upload((cmd, tex.kind()), slot, r, None, staging),
+            None => {
+                let offset = staging.next_multiple_of(UPLOAD_ALIGN);
+                *staging = offset + texel_bytes(tex.kind(), tex.width(), tex.height()) as u64;
+                self.uploads.push(Upload {
+                    cmd,
+                    slot,
+                    offset,
+                    update: false,
+                    region: whole,
+                    piece: None,
+                });
+            }
+        }
+        self.texture_set(slot, smooth, tex.repeat())
+    }
+
+    /// Queues the refresh of `region` of `cmds[cmd]`'s texture in `slot`
+    /// (at `*staging` in the staging buffer), from `piece` or the
+    /// texture's texels.
+    fn queue_upload(
+        &mut self,
+        (cmd, kind): (usize, TextureType),
+        slot: u32,
+        region: Rect,
+        piece: Option<Pixels>,
+        staging: &mut u64,
+    ) {
         let offset = staging.next_multiple_of(UPLOAD_ALIGN);
-        *staging = offset + texel_bytes(tex.kind(), r.w as u32, r.h as u32) as u64;
+        *staging = offset + texel_bytes(kind, region.w as u32, region.h as u32) as u64;
         self.uploads.push(Upload {
             cmd,
             slot,
             offset,
-            update: update.is_some(),
-            region: r,
+            update: true,
+            region,
+            piece,
         });
-        self.texture_set(slot, smooth, tex.repeat())
     }
 
     /// Copies the queued textures into the staging buffer and records
@@ -925,7 +965,27 @@ impl Painter {
             };
             let len = texel_bytes(tex.kind(), u.region.w as u32, u.region.h as u32);
             let dst = frame.staging.bytes(u.offset, len);
-            write_region(&tex.pixels(), tex.width(), u.region, self.rgba_upload, dst);
+            match &u.piece {
+                Some(piece) => {
+                    let all = Rect::new(0, 0, u.region.w, u.region.h);
+                    write_region(piece, u.region.w as u32, all, self.rgba_upload, dst);
+                }
+                None if u.update => {
+                    write_region(&tex.pixels(), tex.width(), u.region, self.rgba_upload, dst);
+                }
+                None => {
+                    write_region(
+                        &tex.upload_source(),
+                        tex.width(),
+                        u.region,
+                        self.rgba_upload,
+                        dst,
+                    );
+                    // the GPU (the staging buffer, then the image) holds
+                    // the texels: the RAM copy can go
+                    tex.on_uploaded();
+                }
+            }
         }
 
         // Layout transitions: a new image's content is undefined (it is

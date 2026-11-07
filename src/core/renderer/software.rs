@@ -215,6 +215,10 @@ impl SoftwareBackend {
 
 /// Rasterizes `list` over a black `width` x `height` buffer (offscreen
 /// rendering: text glow baking), returning `0xFFRRGGBB` pixels.
+///
+/// With a GPU backend, the textures drawn may have released their RAM
+/// copy: they get it back first ([`Texture::ensure_texels`]; nothing to do
+/// with the software renderer).
 pub fn rasterize(list: &DisplayList, width: i32, height: i32) -> Vec<u32> {
     let mut buf = vec![0xFF00_0000; (width.max(0) * height.max(0)) as usize];
     let screen = Rect::new(0, 0, width, height);
@@ -222,6 +226,9 @@ pub fn rasterize(list: &DisplayList, width: i32, height: i32) -> Vec<u32> {
     for (cmd, verts) in list.iter() {
         let clip = cmd.clip.intersect(&screen);
         if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
+            if let Some(tex) = &cmd.texture {
+                tex.ensure_texels();
+            }
             draw(&mut buf, width, clip, cmd, verts, &mut cols);
         }
     }
@@ -232,7 +239,8 @@ pub fn rasterize(list: &DisplayList, width: i32, height: i32) -> Vec<u32> {
 /// black background: `area.w * area.h` pixels (`0xFFRRGGBB`), the first
 /// one being the screen pixel (`area.x`, `area.y`). The pixels are those
 /// [`rasterize`] gives there: the commands are moved by a whole number of
-/// pixels, which rasterizes them identically.
+/// pixels, which rasterizes them identically (their textures' texels
+/// brought back to RAM first, as there).
 pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
     let (w, h) = (area.w.max(0), area.h.max(0));
     let mut buf = vec![0xFF00_0000; (w * h) as usize];
@@ -253,6 +261,9 @@ pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
             ..*v
         }));
         let local = Rect::new(clip.x - area.x, clip.y - area.y, clip.w, clip.h);
+        if let Some(tex) = &cmd.texture {
+            tex.ensure_texels();
+        }
         draw(&mut buf, w, local, cmd, &moved, &mut cols);
     }
     buf

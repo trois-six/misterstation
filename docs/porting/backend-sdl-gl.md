@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:02:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T21:03:07Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -207,9 +207,29 @@ in the main loop like in ES.
   `GlName`, so the GL texture is not deleted. `GlName::drop` only pushes
   the name onto the backend's queue (`Rc<RefCell<Vec<_>>>`): it never
   needs the GL context.
+* No RAM copy once on the GPU: after a texture's first (whole) upload
+  the backend calls `Texture::on_uploaded`, which drops the texels kept
+  in RAM when the texture's owner allows it
+  (`Texture::set_release_after_upload`): the images of files
+  (`TextureData::upload_and_bind`, as Batocera's `uploadAndBind` deletes
+  `mDataRGBA`) and the font atlases (ES keeps them in VRAM only). Their
+  owners rebuild them after an unload (`Window::deinit` before a game:
+  the file is read again, the glyphs rendered again), so they never need
+  a second whole upload. Updates of a released texture (glyphs added to
+  an atlas) are kept as small packed rectangles (`Texture::take_pending`)
+  and uploaded with one `glTexSubImage2D` each, as ES's `updateTexture`
+  of each glyph. Textures whose texels are read back (baked effects),
+  given in memory, captured or computed keep their RAM copy. The
+  `MaxVRAM` accounting (`Texture::mem_usage`, `getVRAMUsage`) still
+  counts the GPU's copy. The software renderer never calls
+  `on_uploaded`: its texels are its texture. See the
+  [resources notes](/porting/core-resources.md), "GPU memory".
 * Each backend instance has an id; a handle created by another backend
   (the platform is recreated after a game) is ignored and the texture is
-  uploaded again. The stale name goes to the old backend's (orphaned)
+  uploaded again (from its RAM copy: a released texture is rebuilt by its
+  owner before that; one that was not gets its texels from its restorer,
+  the file read or the glyphs rendered again, and is uploaded transparent
+  with an error logged without one). The stale name goes to the old backend's (orphaned)
   queue and is never deleted in the new context.
 * The queue is drained at the start of each frame, and the bound-texture
   cache is reset then, since GL may recycle the names.

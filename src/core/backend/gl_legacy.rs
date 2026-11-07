@@ -490,12 +490,21 @@ impl GlLegacyBackend {
                     name.smooth.set(smooth);
                 }
                 if version != tex.version() {
-                    self.upload(tex, Some(name.name));
+                    if tex.is_released() {
+                        for (r, piece) in tex.take_pending() {
+                            let all = Rect::new(0, 0, r.w, r.h);
+                            self.upload(tex, &piece, r.w as u32, all, Some((name.name, r)));
+                        }
+                    } else {
+                        let r = tex.dirty_rect();
+                        self.upload(tex, &tex.pixels(), tex.width(), r, Some((name.name, r)));
+                    }
                     tex.set_gpu_handle(Some(Box::new(GlLegacyTexture(name))));
                 }
             }
             None => {
-                let name = self.upload(tex, None);
+                let whole = Rect::new(0, 0, tex.width() as i32, tex.height() as i32);
+                let name = self.upload(tex, &tex.upload_source(), tex.width(), whole, None);
                 if smooth {
                     self.set_filters(tex, smooth);
                 }
@@ -505,28 +514,38 @@ impl GlLegacyBackend {
                     smooth: Cell::new(smooth),
                     graveyard: self.graveyard.clone(),
                 })))));
+                // the GPU holds the texels: the RAM copy can go
+                tex.on_uploaded();
             }
         }
     }
 
-    /// Uploads a [`Texture`]'s texels: `createTexture` when `existing` is
-    /// `None`, else `updateTexture` of the texels changed since the last
-    /// upload ([`Texture::dirty_rect`]) into the bound texture. Returns the
-    /// GL name.
-    fn upload(&mut self, tex: &Texture, existing: Option<GLuint>) -> GLuint {
+    /// Uploads texels of a [`Texture`], the texels `src` of `pixels`
+    /// (`stride` texels per row: the texture's, or a pending update's):
+    /// `createTexture` of the whole texture when `existing` is `None`,
+    /// else `updateTexture` of the given rectangle (the texels changed
+    /// since the last upload, [`Texture::dirty_rect`], or a pending
+    /// update) into the bound texture. Returns the GL name.
+    fn upload(
+        &mut self,
+        tex: &Texture,
+        pixels: &Pixels,
+        stride: u32,
+        src: Rect,
+        existing: Option<(GLuint, Rect)>,
+    ) -> GLuint {
         let (w, h) = (tex.width(), tex.height());
         let r = match existing {
-            Some(_) => tex.dirty_rect(),
+            Some((_, r)) => r,
             None => Rect::new(0, 0, w as i32, h as i32),
         };
-        let pixels = tex.pixels();
         let mut scratch = std::mem::take(&mut self.scratch);
         let mut scratch_words = std::mem::take(&mut self.scratch_words);
         let format = texel_format(tex.kind(), self.rgba_upload);
-        let data: &[u8] = match &*pixels {
-            Pixels::Alpha(p) => gather_region(p, w, r, &mut scratch),
+        let data: &[u8] = match pixels {
+            Pixels::Alpha(p) => gather_region(p, stride, src, &mut scratch),
             Pixels::Rgba(p) => {
-                let texels = gather_region(p, w, r, &mut scratch_words);
+                let texels = gather_region(p, stride, src, &mut scratch_words);
                 if self.rgba_upload == RgbaUpload::Convert {
                     argb_to_rgba(texels, &mut scratch);
                     &scratch
@@ -538,7 +557,7 @@ impl GlLegacyBackend {
         let name = match existing {
             // updateTexture. ES then rebinds the white texture; here the
             // texture is about to be drawn with, so it stays bound.
-            Some(name) => {
+            Some((name, _)) => {
                 if !r.is_empty() {
                     self.gl
                         .tex_sub_image_2d(r.x, r.y, r.w, r.h, format.format, format.ty, data);
@@ -547,7 +566,6 @@ impl GlLegacyBackend {
             }
             None => self.create_texture(tex.linear(), tex.repeat(), w, h, format, data),
         };
-        drop(pixels);
         if scratch.capacity() <= SCRATCH_KEEP {
             self.scratch = scratch;
         }
