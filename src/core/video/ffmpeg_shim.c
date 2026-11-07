@@ -5,8 +5,8 @@
  * All FFmpeg structures are only touched here, so the Rust code does not
  * depend on their layout, which changes between FFmpeg major versions:
  * the shim compiles against whichever FFmpeg headers the build finds (the
- * system's on a PC, the static build of scripts/build-ffmpeg-armv7.sh for
- * the DE10-Nano).
+ * system's on a PC, the static build of scripts/build-ffmpeg.sh for the
+ * DE10-Nano and the Raspberry Pi).
  *
  * Nothing is allocated per frame: the packet, the two frames, the scaler
  * (sws_getCachedContext) and the resampler are created once and reused.

@@ -6,10 +6,10 @@
 //! * `ffmpeg`: compiles the FFmpeg shim of the FFmpeg video player
 //!   (`src/core/video/ffmpeg_shim.c`) and links FFmpeg, looked up in order:
 //!   1. `FFMPEG_DIR`: a prefix with `include/` and static libraries in
-//!      `lib/` (what `scripts/build-ffmpeg-armv7.sh` installs);
-//!   2. for `armv7-unknown-linux-musleabihf`, the default prefix of that
-//!      script, `target/ffmpeg/armv7-unknown-linux-musleabihf`, when it
-//!      exists;
+//!      `lib/` (what `scripts/build-ffmpeg.sh` installs);
+//!   2. for the targets of that script (`armv7-unknown-linux-musleabihf`,
+//!      `aarch64-unknown-linux-gnu`), its default prefix,
+//!      `target/ffmpeg/<target>`, when it exists;
 //!   3. `pkg-config` (the system FFmpeg, linked dynamically).
 //!
 //! Every other build only declares the `cfg`s below.
@@ -130,6 +130,8 @@ mod ffmpeg {
     const SHIM: &str = "src/core/video/ffmpeg_shim.c";
     /// In link order.
     const LIBS: [&str; 5] = ["avformat", "avcodec", "swscale", "swresample", "avutil"];
+    /// The targets `scripts/build-ffmpeg.sh` builds for.
+    const STATIC_TARGETS: [&str; 2] = ["armv7-unknown-linux-musleabihf", "aarch64-unknown-linux-gnu"];
 
     pub fn build() {
         println!("cargo:rerun-if-changed={SHIM}");
@@ -151,7 +153,7 @@ mod ffmpeg {
             .map(PathBuf::from)
             .or_else(|| {
                 let p = manifest.join("target/ffmpeg").join(&target);
-                (target == "armv7-unknown-linux-musleabihf" && p.join("lib/libavcodec.a").exists())
+                (STATIC_TARGETS.contains(&target.as_str()) && p.join("lib/libavcodec.a").exists())
                     .then_some(p)
             });
 
@@ -202,7 +204,7 @@ mod ffmpeg {
             });
         if !out.status.success() {
             panic!(
-                "feature `ffmpeg`: FFmpeg not found by {pkg_config}: {}\nInstall libavformat-dev, libavcodec-dev, libswscale-dev and libswresample-dev, or set FFMPEG_DIR (scripts/build-ffmpeg-armv7.sh)",
+                "feature `ffmpeg`: FFmpeg not found by {pkg_config}: {}\nInstall libavformat-dev, libavcodec-dev, libswscale-dev and libswresample-dev, or set FFMPEG_DIR (scripts/build-ffmpeg.sh)",
                 String::from_utf8_lossy(&out.stderr)
             );
         }
