@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), with their costs."
 tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:21:35Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:20:41Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -34,6 +34,7 @@ sources:
   - { id: batocera-font, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/resources/Font.cpp, title: "Batocera Font.cpp (menuScaling)" }
   - { id: batocera-theme-installer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiThemeInstaller.cpp, title: "Batocera GuiThemeInstaller.cpp (centerWindow)" }
   - { id: batocera-popups, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis, title: "Batocera es-core/src/guis (GuiInfoPopup, GuiMsgBox...)" }
+  - { id: batocera43-textlist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/TextListComponent.h, title: "Batocera 43.1 TextListComponent.h (render, updateCameraOffset, getRowHeight)" }
 ---
 
 # Batocera theme dialect: rendering in the core components
@@ -131,6 +132,7 @@ itself (pre-transform, `clipRect`, children in the client rectangle).
 | `screenshader` | `path` + uniforms | pointwise bundled shaders only |
 | `webimage` | `path` (URL) | `WebImageComponent` |
 | `imagegrid` | `<itemTemplate>` | one pooled instance per tile, bound by the view's binder |
+| `textlist` | `lines`; Batocera's row layout | rows from the top, camera scrolling, clipped at the box (below) |
 
 Settings read by these components come from the theme environment's
 lookup (`ThemeEnvironment::setting`), which never creates settings.
@@ -189,6 +191,39 @@ entry (`set_item_template_binder`: the view binds the entry), plays
 `activate` / `deactivate` on selection changes, and draws the instances
 instead of the tiles (selected last). Text lists and carousels live in the
 application layer (other modules).
+
+## Text lists
+
+`app::components::text_list_component` renders a `batocera` theme's
+`textlist` with Batocera's layout (`TextListComponent::render`[^batocera43-textlist],
+`render_batocera`); RetroPie themes keep ES's render, which shares the row
+drawing (text, favorite and entry icons, marquee):
+
+* the rows start at the top of the box: row `i` at `i x rowHeight -
+  cameraOffset`, where the camera (`updateCameraOffset`) centers the
+  cursor's row, `rowHeight x cursor + (rowHeight - height) / 2`, clamped
+  to 0 and to the list's height minus the box's, 0 when the list fits.
+  Partial rows show at both edges while scrolling (ES scrolls whole rows,
+  `viewportTop`, and centers the rows that fit vertically in the box);
+* rows are clipped at the box itself (`getScreenRect(trans, mSize)`,
+  rounded), not inside the horizontal margins: a long name reaches the
+  box's edges, the margins only place the text (with NeoGeo, names reach
+  the frame as in Batocera);
+* the selector is drawn under the cursor's row, inside the clip, at the
+  row's position plus `selectorOffsetY` (ES: before the clip, from the
+  viewport's top);
+* `lines` (Batocera's `mLineCount`): the box holds that many rows
+  (`rowHeight = height / lines`), the selector is a row tall (set before
+  `lineSpacing` and `selectorHeight`, which still override it) and each
+  text is centered vertically in its row, truncated to whole pixels;
+* the camera is computed for each frame from the cursor (Batocera updates
+  it on cursor and size changes: the same value, also right after a font
+  or list change); `UseFullscreenPaging` pages by the rows shown.
+
+Not drawn (deferred): the list's `<itemTemplate>`, `glowColor`,
+`extraTextColor`, the scrollbar, the mouse hover row, and the component's
+opacity on the selector and texts. Cost: a few float operations per frame
+for the camera instead of `viewportTop`; the same rows drawn.
 
 ## Text: marquee, reflection, extra color
 
@@ -1038,3 +1073,4 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera-text-edit-popup]: Batocera GuiTextEditPopup.cpp (RESET)
 [^batocera-font]: Batocera Font.cpp (menuScaling)
 [^batocera-theme-installer]: Batocera GuiThemeInstaller.cpp (centerWindow)
+[^batocera43-textlist]: Batocera 43.1 TextListComponent.h (render, updateCameraOffset, getRowHeight)

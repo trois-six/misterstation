@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:54:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:20:41Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -34,6 +34,7 @@ sources:
   - { id: unicode-bidi, resource: https://crates.io/crates/unicode-bidi/0.3.18, title: unicode-bidi 0.3.18 }
   - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
   - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
+  - { id: batocera43-font-h, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.h, title: "Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)" }
 ---
 
 # Core resources: porting notes
@@ -249,6 +250,48 @@ deterministically; licenses in `LICENSES/`)[^batocera-features]:
   them); MiSTerStation draws it from `hangul.ttf`. The font comparisons
   classify texts with a Hangul syllable as this documented deviation
   (`tests/es_reference_font.rs`, "Bundled fallback fonts (Batocera T4)").
+
+## Batocera's default font (on a Batocera installation)
+
+Batocera's Linux build defines `FONT_PATH_REGULAR` and `FONT_PATH_LIGHT`
+as `:/ubuntu_condensed.ttf` (ES's OpenSans Hebrew Condensed stays the
+Windows default)[^batocera43-font-h]. On a Batocera installation
+(`core::installation`, owner's decision), MiSTerStation does the same:
+
+* `resources/ubuntu_condensed.ttf` is Ubuntu Condensed Regular 0.83
+  (Ubuntu Font Licence 1.0, `LICENSES/UbuntuFont.txt`), byte for byte the
+  file Batocera 43.1 ships (same SHA-256 as the cabinet's
+  `/usr/share/emulationstation/resources/ubuntu_condensed.ttf`), so its
+  glyph metrics, and every layout derived from them, are Batocera's. It
+  is not subset.
+* `Font::get` and `Font::get_unscaled` load `FONT_PATH_BATOCERA` for
+  either default path (the regular and light fonts become one font, as in
+  Batocera) and for an empty path, when the theme environment's
+  `batocera_fonts` is set (`ThemeEnvironment::from_settings`:
+  `installation::is_batocera()`). That covers every default font: menus
+  and the menu theme's fonts, help bar, clock and overlays, popups,
+  default texts and lists, the loading screen (the environment is
+  installed before `window::init` creates the window's default fonts),
+  and a theme element without `fontPath`. A theme element naming a file
+  in `fontPath` gets that file, ES's `:/opensans...` included
+  (`Font::get_from_theme`), as Batocera loads what the theme names.
+* Fallback chain: unchanged. Ubuntu Condensed covers Latin, Latin
+  Extended, Greek and Cyrillic itself (as in Batocera); Hebrew, which it
+  lacks, still comes from ES's own font (Batocera: Rubik), Arabic, CJK
+  and Hangul from the bundled subsets (Batocera: Vazirmatn, Droid Sans
+  Fallback, Pyeojin Gothic); the cabinet has none of ES's system
+  fallback paths.
+* Elsewhere (RetroPie / ES files, MiSTer) nothing changes: the flag is
+  false and the file is never opened.
+* Cost: 254 KB on the storage (not in the binary: resources are files).
+  On a Batocera installation the file is mapped once like the other
+  bundled fonts; only the pages FreeType reads become resident
+  (reclaimable page cache, at most 254 KB, against 64 KB for ES's two
+  fonts, which are then no longer opened). One flag read per `Font::get`
+  (the environment was already read there for `FontScale`).
+* Result: with NeoGeo on the Batocera 43.1 cabinet (1920x1080), the
+  `FONT_SIZE_SMALL` line is 54 px (OpenSans: 57), so the game list
+  description box lands at y 999 as Batocera draws it.
 
 ## Right-to-left text (Batocera T3)
 
@@ -715,3 +758,4 @@ Marked `// ES bug fixed:` in the code.
 [^unicode-bidi]: unicode-bidi 0.3.18
 [^locale]: Batocera UI translation, right-to-left layout and language switching
 [^perf-baseline]: Performance baseline (wave 6, phase A)
+[^batocera43-font-h]: Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)

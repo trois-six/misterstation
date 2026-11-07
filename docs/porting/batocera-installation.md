@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Running in place of Batocera's ES on a Batocera installation"
-description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors and font scale with every theme), with nothing changed elsewhere and one stat at startup as the cost."
+description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale and default font with every theme), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:20:41Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -201,6 +201,14 @@ in Batocera ([rendering notes](/porting/batocera-theme-rendering.md),
   Batocera bug fixed: Batocera scales a theme font that only sets
   `fontPath` twice (its `getFromTheme` passes the scaled size of the
   original font to `Font::get` again)[^b-font].
+* Default font: ES's default font paths (`FONT_PATH_REGULAR`,
+  `FONT_PATH_LIGHT`, an empty path) load `ubuntu_condensed.ttf`, Batocera's
+  Linux default, bundled byte for byte (`ThemeEnvironment::batocera_fonts`,
+  applied by `Font::get` and `Font::get_unscaled`); a theme naming a file
+  keeps it. The environment is installed before the window's default
+  fonts are made, so the loading screen follows too
+  ([resources notes](/porting/core-resources.md), "Batocera's default
+  font"). ES's fonts elsewhere.
 
 # Verification
 

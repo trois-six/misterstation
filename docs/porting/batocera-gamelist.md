@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:21:35Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:20:41Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -190,12 +190,27 @@ mouse click), see "Changes needed elsewhere".
     (no "..."), and that line scrolls up out of the box as the whole text
     would (see the vertical marquee in [the rendering notes](/porting/batocera-theme-rendering.md)).
     Taller boxes keep ES's scrolling container.
-  * Remaining difference on a Batocera installation: Batocera's Linux
-    default font is `ubuntu_condensed.ttf` (its `FONT_PATH_REGULAR` and
-    `FONT_PATH_LIGHT`), ES's `opensans_hebrew_condensed_regular.ttf` here:
-    at 37 px a 57 px line instead of 54, which puts the box 15 px lower
-    (y 1014, 66 px tall: still one line).
+  * the 54 px line is Batocera's default font, `ubuntu_condensed.ttf`,
+    which a Batocera installation loads for ES's default font paths
+    ([resources notes](/porting/core-resources.md)); with ES's OpenSans
+    (57 px at 37 px) the box would sit 15 px lower (y 1014, 66 px tall).
+    Elsewhere the default font, and so the box, stays ES's.
   Cost: one font height compared per theme change; none per frame.
+* `md_video`'s snapshot with a Batocera theme (video, grid and game
+  carousel views): Batocera's `DetailedContainer` gives the video the
+  game's image (`setSnapshotSource(IMAGE)`[^b43-detailed], or the theme's
+  `snapshotSource`), shown during the start delay and without a video or
+  a player; ES shows the thumbnail, a black box for a game without one.
+  `batocera_details::video_snapshot_path` follows Batocera's order:
+  `titleshot`, `boxart`, `fanart`, `cartridge` and `mix` when their file
+  exists, the marquee, thumbnail or image when set, `boxart` falling back
+  to the thumbnail, the others to the image, then the thumbnail
+  (Batocera quirk kept: `boxback` has no case and shows the image).
+  RetroPie themes keep the thumbnail. Cost: none for the default source
+  (image paths already read for the panel); one `stat` per cursor change
+  for the sources whose file must exist. Not done: the detailed view's
+  `md_video` (Batocera creates it when the theme defines one) and the
+  folder snapshot (Batocera's folder thumbnail grid).
 * Grid view media with a Batocera theme: Batocera's grid has no default
   `md_marquee`, `md_image` or `md_video`; `DetailedContainer` creates
   them only when the view defines them as elements of their own type (an
