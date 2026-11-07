@@ -61,6 +61,7 @@ use crate::core::power_saver::{self, Mode};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_small};
 use crate::core::resources::rtl;
+use crate::core::resources::texture_resource;
 use crate::core::scripting;
 use crate::core::settings;
 use crate::core::system_conf;
@@ -1746,7 +1747,17 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     });
 
     s.add_switch(tr("THREADED LOADING"), "", "ThreadedLoading", true, None);
-    s.add_switch(tr("ASYNC IMAGE LOADING"), "", "AsyncImages", true, None);
+    // AsyncImages: the switch shows whether images load when first drawn,
+    // whose default follows the theme and the installation (see
+    // `texture_resource::async_images`); stored only when changed
+    let async_images = gui_component::make(SwitchComponent::new(false));
+    async_images
+        .borrow_mut()
+        .set_state(texture_resource::async_images());
+    s.add_with_label(tr("ASYNC IMAGE LOADING"), async_images.clone());
+    s.add_save_func(move || {
+        texture_resource::set_async_images(async_images.borrow().get_state());
+    });
     // Deliberate difference: only the software renderer reduces images
     // (the GPU renderers sample them whole, see `texture_resource::
     // optimize_vram`): the switch is hidden where it would do nothing.
