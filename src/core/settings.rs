@@ -306,6 +306,12 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
 /// keeps its quirk of not applying to strings).
 const ADDED_DONT_SAVE: &[&str] = &["AlternateSplashScreen", "ExitOnRebootRequired"];
 
+/// Added keys saved even at their default once stored: their default
+/// depends on the theme and the installation, so a value the user chose
+/// must be kept as such (`AsyncImages`, see
+/// `texture_resource::async_images`).
+const ADDED_SAVED_AT_DEFAULT: &[&str] = &["AsyncImages"];
+
 /// The default of a key MiSTerStation adds to ES's, if `name` is one.
 pub fn added_default(name: &str) -> Option<AddedDefault> {
     ADDED_DEFAULTS
@@ -315,9 +321,11 @@ pub fn added_default(name: &str) -> Option<AddedDefault> {
 }
 
 /// Whether `saveFile` leaves out an entry of the added keys: on the
-/// added "don't save" list, or `is_default` of its default.
+/// added "don't save" list, or `is_default` of its default (unless saved
+/// at its default).
 fn added_unsaved(name: &str, is_default: impl FnOnce(AddedDefault) -> bool) -> bool {
-    ADDED_DONT_SAVE.contains(&name) || added_default(name).is_some_and(is_default)
+    ADDED_DONT_SAVE.contains(&name)
+        || (!ADDED_SAVED_AT_DEFAULT.contains(&name) && added_default(name).is_some_and(is_default))
 }
 
 /// `class Settings`: the maps (`std::map`, ordered by key).
@@ -1356,6 +1364,13 @@ pub fn get_string_or(name: &str, default: &str) -> String {
     with(|s| s.lookup_string(name).unwrap_or(default).to_owned())
 }
 
+/// The value stored for the bool `name` (read from the settings file or
+/// set), `None` when it is left at its default; nothing is inserted.
+pub fn get_bool_stored(name: &str) -> Option<bool> {
+    test_lock::assert_read("settings::get_bool_stored");
+    with(|s| s.bool_map.get(name).copied())
+}
+
 /// Calls `f` with the string value of `name` (or its added default), or
 /// `None`, without copying it.
 pub fn with_string<R>(name: &str, f: impl FnOnce(Option<&str>) -> R) -> R {
@@ -1841,6 +1856,39 @@ mod tests {
         assert_eq!(loaded.get_int("MusicVolume"), 64);
         assert_eq!(loaded.get_float("GunMoveTolerence"), 1.5);
         assert_eq!(loaded.get_string("FolderViewMode"), "always");
+    }
+
+    #[test]
+    fn async_images_is_saved_once_stored_even_at_its_default() {
+        let _home = file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = |n: &str| dir.path().join(n).to_str().unwrap().to_owned();
+        let line = "<bool name=\"AsyncImages\" value=\"true\" />\n";
+
+        // left alone: not saved, read as Batocera's default
+        let mut s = defaults();
+        assert!(s.get_bool("AsyncImages"));
+        assert_eq!(s.bool_map.get("AsyncImages"), None);
+        s.save_file_to(&path("default.cfg"));
+        assert!(
+            !std::fs::read_to_string(path("default.cfg"))
+                .unwrap()
+                .contains("AsyncImages")
+        );
+
+        // stored at its default (turned on where ES's synchronous loading
+        // is the default): saved, in both forms, and read back as stored
+        s.set_bool("AsyncImages", true);
+        s.save_file_to(&path("on.cfg"));
+        assert!(
+            std::fs::read_to_string(path("on.cfg"))
+                .unwrap()
+                .contains(line)
+        );
+        assert!(s.to_xml_batocera().contains(line));
+        let mut loaded = defaults();
+        loaded.load_file_from(&path("on.cfg"));
+        assert_eq!(loaded.bool_map.get("AsyncImages"), Some(&true));
     }
 
     #[test]
