@@ -76,6 +76,13 @@ pub struct ImageComponent {
     rotate_by_target_size: bool,
     async_pending: bool,
     async_start_time: u32,
+    /// Batocera's `AsyncImages`: the pending texture is queued for loading
+    /// at the image's next draw (see [`ImageComponent::set_file_image`]).
+    load_on_draw: bool,
+    /// Batocera's `mLoadingTexture`: the next image of an image that does
+    /// not fade (`autoFade` false, playlists), loading while the current
+    /// one stays drawn.
+    loading_texture: Option<Rc<TextureResource>>,
 
     top_left_crop: Vec2,
     bottom_right_crop: Vec2,
@@ -220,6 +227,8 @@ impl ImageComponent {
             rotate_by_target_size: false,
             async_pending: false,
             async_start_time: 0,
+            load_on_draw: false,
+            loading_texture: None,
             top_left_crop: Vec2::new(0.0, 0.0),
             bottom_right_crop: Vec2::new(1.0, 1.0),
             draw_hint: Vec2::ZERO,
@@ -501,10 +510,38 @@ impl ImageComponent {
     }
 
     /// The body of ES's `setImage(path, tile)`.
+    ///
+    /// Batocera's `AsyncImages` ([`texture_resource::async_images`]): the
+    /// file of a dynamic image not forced to load is read when the image
+    /// is first drawn (Batocera's `allowAsync`; internal resources stay
+    /// loaded at once, as Batocera's are not dynamic). The image is laid
+    /// out and drawn once its texture is loaded (until then nothing is
+    /// drawn, see [`ImageComponent::resolve_async`]); one that does not
+    /// fade keeps drawing its previous image meanwhile (Batocera's
+    /// `mLoadingTexture`).
     fn set_file_image(&mut self, path: &str, tile: bool) {
         self.async_pending = false;
+        self.load_on_draw = false;
+        self.loading_texture = None;
+        let on_draw = self.dynamic && !self.force_load && texture_resource::async_images();
         let bound = self.draw_bound(tile, None);
         let share = self.share();
+        let (force_load, dynamic) = (self.force_load, self.dynamic);
+        let get = |path: &str| {
+            if on_draw && !path.starts_with(":/") {
+                TextureResource::get_on_draw(path, tile, bound, share)
+            } else {
+                TextureResource::get_shared(
+                    path, tile, force_load, dynamic, true, bound, false, share,
+                )
+            }
+        };
+        // Batocera: shown and not fading, the previous image stays drawn
+        let previous = self
+            .bato
+            .as_ref()
+            .filter(|b| on_draw && !b.allow_fading && b.showing)
+            .and_then(|_| self.texture.clone());
 
         // Skip fileExists() — it calls stat64 which blocks on NAS paths.
         // TextureData::load() handles missing files gracefully (returns empty texture).
@@ -512,28 +549,28 @@ impl ImageComponent {
             if self.default_path.is_empty() {
                 self.texture = None;
             } else {
-                self.texture = Some(TextureResource::get_shared(
-                    &self.default_path,
-                    tile,
-                    self.force_load,
-                    self.dynamic,
-                    true,
-                    bound,
-                    false,
-                    share,
-                ));
+                self.texture = Some(get(&self.default_path));
             }
         } else {
-            self.texture = Some(TextureResource::get_shared(
-                path,
-                tile,
-                self.force_load,
-                self.dynamic,
-                true,
-                bound,
-                false,
-                share,
-            ));
+            self.texture = Some(get(path));
+        }
+
+        if on_draw
+            && let Some(texture) = self.texture.clone()
+            && !texture.update_texture_size()
+        {
+            if let Some(previous) = previous.filter(|p| p.get_size() != Vec2i::new(0, 0)) {
+                // Batocera: `mLoadingTexture->reload()`, then no resize
+                // until it is loaded (see `watch_loading`)
+                texture.request_load();
+                self.loading_texture = Some(texture);
+                self.texture = Some(previous);
+                return;
+            }
+            self.texture_path = path.to_owned();
+            self.async_pending = true;
+            self.load_on_draw = true;
+            self.async_start_time = get_ticks();
         }
         // OptimizeVRAM: the bound creates the texture; an existing one is
         // told at the first draw (0: not told yet)
@@ -543,6 +580,51 @@ impl ImageComponent {
         self.resize();
     }
 
+    /// The draw of an image whose texture is pending: Batocera's
+    /// `AsyncImages` load starts (its `bind()` of a texture not loaded
+    /// yet), and a texture loaded since the last update is laid out.
+    fn resolve_async(&mut self, texture: &TextureResource) {
+        if !self.async_pending {
+            return;
+        }
+        if self.load_on_draw {
+            self.load_on_draw = false;
+            texture.request_load();
+        }
+        // ES bug fixed: ES cleared mAsyncPending here without resize(), its
+        // comment meaning failed loads, but a texture loaded since the last
+        // update() (an image not updated, in a view sliding in or a
+        // system's extras) was then drawn with the vertices of the
+        // previous image, or none. It is laid out here, then drawn.
+        if texture.update_texture_size() {
+            self.async_pending = false;
+            self.resize();
+        }
+    }
+
+    /// Batocera's `watchTextureLoading`: the next image of an image that
+    /// does not fade replaces the drawn one once loaded. Batocera quirk
+    /// kept: one that fails to load leaves the previous image drawn.
+    fn watch_loading(&mut self) {
+        if !self
+            .loading_texture
+            .as_ref()
+            .is_some_and(|next| next.update_texture_size())
+        {
+            return;
+        }
+        let next = self.loading_texture.take();
+        if next
+            .as_ref()
+            .is_some_and(|n| n.get_size() != Vec2i::new(0, 0))
+        {
+            self.texture = next;
+            // OptimizeVRAM: told at the next draw
+            self.vram_bound = Vec2::ZERO;
+            self.resize();
+        }
+    }
+
     /// `setImage(const char* image, size_t length, bool tile)`: loads an
     /// image from memory.
     pub fn set_image_data(&mut self, image: &[u8], tile: bool) {
@@ -550,6 +632,8 @@ impl ImageComponent {
             b.playlist = None;
         }
         self.texture = None;
+        self.loading_texture = None;
+        self.load_on_draw = false;
         self.vram_bound = Vec2::new(f32::INFINITY, f32::INFINITY);
 
         let texture = TextureResource::get("", tile, false, true, true);
@@ -575,6 +659,8 @@ impl ImageComponent {
         // has a size, else the first render tells the drawn size)
         self.vram_bound = Vec2::ZERO;
         self.async_pending = false;
+        self.load_on_draw = false;
+        self.loading_texture = None;
         self.resize();
     }
 
@@ -592,6 +678,8 @@ impl ImageComponent {
         }
 
         self.async_pending = false;
+        self.load_on_draw = false;
+        self.loading_texture = None;
         self.texture_path = path.to_owned();
         let bound = self.draw_bound(tile, None);
         let share = self.share();
@@ -1008,6 +1096,9 @@ impl GuiComponent for ImageComponent {
             self.update_playlist(delta_time);
         }
 
+        // Batocera: "Required when preloading"
+        self.watch_loading();
+
         if self.async_pending
             && let Some(texture) = &self.texture
             && texture.update_texture_size()
@@ -1036,6 +1127,14 @@ impl GuiComponent for ImageComponent {
     fn render(&mut self, parent_trans: &Transform) {
         if !self.is_visible() {
             return;
+        }
+        // Batocera: "Required when hosted in a grid/list"
+        self.watch_loading();
+        // (before the transform, which depends on the size)
+        if self.async_pending
+            && let Some(texture) = self.texture.clone()
+        {
+            self.resolve_async(&texture);
         }
         if self.ext.is_some() {
             self.render_batocera(parent_trans);
@@ -1080,24 +1179,21 @@ impl GuiComponent for ImageComponent {
             } else if self.async_pending {
                 // Resolve mAsyncPending for failed loads even when update() isn't being called
                 // (e.g. game list rendered in background during system carousel transition).
-                if texture.update_texture_size() {
-                    self.async_pending = false;
-                } else {
-                    let skip_count = SKIP_COUNT.with(|c| {
-                        c.set(c.get().wrapping_add(1));
-                        c.get()
-                    });
-                    if skip_count % 60 == 1 {
-                        // log every ~1 second at 60fps
-                        let size = self.base.size();
-                        log::debug!(
-                            "render: skipping due to mAsyncPending for {} mSize={}x{} opacity={}",
-                            self.texture_path,
-                            size.x,
-                            size.y,
-                            self.base.opacity
-                        );
-                    }
+                // (done by resolve_async above, with the layout)
+                let skip_count = SKIP_COUNT.with(|c| {
+                    c.set(c.get().wrapping_add(1));
+                    c.get()
+                });
+                if skip_count % 60 == 1 {
+                    // log every ~1 second at 60fps
+                    let size = self.base.size();
+                    log::debug!(
+                        "render: skipping due to mAsyncPending for {} mSize={}x{} opacity={}",
+                        self.texture_path,
+                        size.x,
+                        size.y,
+                        self.base.opacity
+                    );
                 }
             }
         }
@@ -1139,6 +1235,12 @@ impl GuiComponent for ImageComponent {
         if self.bato.is_some() {
             self.playlist_on_show();
         }
+        // Batocera's AsyncImages: a next image put out of the loader
+        // thread's queue by on_hide loads again (Batocera reloads only
+        // mTexture: the next image then waited for the one after it)
+        if let Some(next) = &self.loading_texture {
+            next.request_load();
+        }
         for c in &self.base.children {
             c.borrow_mut().on_show();
         }
@@ -1148,6 +1250,23 @@ impl GuiComponent for ImageComponent {
     }
 
     fn on_hide(&mut self) {
+        // Batocera's AsyncImages: a texture only this image uses leaves the
+        // loader thread's queue (`cancelAsync`); it is queued again at the
+        // image's next draw
+        if self.async_pending
+            && !self.load_on_draw
+            && let Some(texture) = self.texture.as_ref().filter(|t| Rc::strong_count(t) == 1)
+        {
+            texture.cancel_load();
+            self.load_on_draw = true;
+        }
+        if let Some(next) = self
+            .loading_texture
+            .as_ref()
+            .filter(|t| Rc::strong_count(t) == 1)
+        {
+            next.cancel_load();
+        }
         if let Some(b) = &mut self.bato {
             b.showing = false;
         }
@@ -1309,76 +1428,80 @@ impl ImageComponent {
     /// transform additions, `clipRect`, alignment in the target box, the
     /// baked effects, the reflection and themed children.
     fn render_batocera(&mut self, parent_trans: &Transform) {
+        // Batocera: a texture not loaded yet draws nothing, not even the
+        // image's children (`resolve_async` ran in `render`)
+        if self.async_pending && self.texture.is_some() {
+            return;
+        }
         let size = self.base.size();
         let ext = self.ext.as_ref().expect("batocera");
         let mut trans =
             ext.pre_transform(parent_trans, size, self.base.scale) * self.get_transform();
 
-        if let Some(texture) = self.texture.clone() {
-            if self.base.opacity > 0 && !self.async_pending && texture.is_initialized() {
-                self.check_vram_bound(&trans);
-                self.playlist_drawn();
-                let loaded = texture.bind();
-                if !loaded {
-                    self.fade_in(false);
-                    renderer::set_matrix(&trans);
-                    self.base.render_children(&trans);
-                    return;
-                }
-                let clipped = self.ext.as_ref().is_some_and(|e| e.begin_clip());
-
-                // alignment of the fitted image inside the target box
-                let target_size_pos = (self.target_size - size) * self.base.origin * -1.0;
-                if let Some(b) = &self.bato {
-                    let (mut dx, mut dy) = (0.0, 0.0);
-                    match b.vertical_alignment {
-                        ImageAlign::Start => dy = target_size_pos.y,
-                        ImageAlign::End => {
-                            dx = target_size_pos.x;
-                            dy = target_size_pos.y + self.target_size.y - size.y;
-                        }
-                        ImageAlign::Center => {}
-                    }
-                    match b.horizontal_alignment {
-                        ImageAlign::Start => dx += target_size_pos.x,
-                        ImageAlign::End => {
-                            dx += target_size_pos.x + self.target_size.x - size.x;
-                            dy += target_size_pos.y;
-                        }
-                        ImageAlign::Center => {}
-                    }
-                    if dx != 0.0 || dy != 0.0 {
-                        trans.translate(Vec3::new(dx, dy, 0.0));
-                    }
-                }
+        if let Some(texture) = self.texture.clone()
+            && self.base.opacity > 0
+            && !self.async_pending
+            && texture.is_initialized()
+        {
+            self.check_vram_bound(&trans);
+            self.playlist_drawn();
+            let loaded = texture.bind();
+            if !loaded {
+                self.fade_in(false);
                 renderer::set_matrix(&trans);
-                self.fade_in(true);
-
-                // baked effects: computed once, drawn like the image
-                if let Some(baked) = self.baked_texture(&texture) {
-                    renderer::bind_texture(Some(baked.texture()));
-                }
-                renderer::set_texture_linear(self.linear);
-                renderer::draw_triangle_strips(&self.vertices);
-
-                if let Some(b) = &self.bato
-                    && b.reflection != Vec2::ZERO
-                {
-                    self.draw_reflection(b.reflection, b.reflect_on_frame);
-                }
-
                 self.base.render_children(&trans);
-                if let Some(ext) = &self.ext {
-                    theme_ext::render_children(ext, &trans, size);
-                }
-                if clipped {
-                    renderer::pop_clip_rect();
-                }
                 return;
             }
-            if self.async_pending && texture.update_texture_size() {
-                self.async_pending = false;
+            let clipped = self.ext.as_ref().is_some_and(|e| e.begin_clip());
+
+            // alignment of the fitted image inside the target box
+            let target_size_pos = (self.target_size - size) * self.base.origin * -1.0;
+            if let Some(b) = &self.bato {
+                let (mut dx, mut dy) = (0.0, 0.0);
+                match b.vertical_alignment {
+                    ImageAlign::Start => dy = target_size_pos.y,
+                    ImageAlign::End => {
+                        dx = target_size_pos.x;
+                        dy = target_size_pos.y + self.target_size.y - size.y;
+                    }
+                    ImageAlign::Center => {}
+                }
+                match b.horizontal_alignment {
+                    ImageAlign::Start => dx += target_size_pos.x,
+                    ImageAlign::End => {
+                        dx += target_size_pos.x + self.target_size.x - size.x;
+                        dy += target_size_pos.y;
+                    }
+                    ImageAlign::Center => {}
+                }
+                if dx != 0.0 || dy != 0.0 {
+                    trans.translate(Vec3::new(dx, dy, 0.0));
+                }
             }
+            renderer::set_matrix(&trans);
+            self.fade_in(true);
+
+            // baked effects: computed once, drawn like the image
+            if let Some(baked) = self.baked_texture(&texture) {
+                renderer::bind_texture(Some(baked.texture()));
+            }
+            renderer::set_texture_linear(self.linear);
+            renderer::draw_triangle_strips(&self.vertices);
+
+            if let Some(b) = &self.bato
+                && b.reflection != Vec2::ZERO
+            {
+                self.draw_reflection(b.reflection, b.reflect_on_frame);
+            }
+
+            self.base.render_children(&trans);
+            if let Some(ext) = &self.ext {
+                theme_ext::render_children(ext, &trans, size);
+            }
+            if clipped {
+                renderer::pop_clip_rect();
+            }
+            return;
         }
         renderer::set_matrix(&trans);
         self.base.render_children(&trans);
@@ -1598,7 +1721,9 @@ impl ImageComponent {
             Some(Playlist::M3u(_, state)) if !item.is_empty() => state.cached(item),
             _ => None,
         };
-        if let Some(texture) = cached {
+        // (a cached texture still loading, AsyncImages, is set as a file:
+        // drawn once loaded)
+        if let Some(texture) = cached.filter(|t| t.update_texture_size()) {
             self.show_texture(Some(texture));
             return;
         }
@@ -1606,8 +1731,11 @@ impl ImageComponent {
         if item.is_empty() {
             return;
         }
+        // (the item's texture: the next image while it loads)
         if let (Some(texture), Some(Playlist::M3u(_, state))) = (
-            self.texture.clone(),
+            self.loading_texture
+                .clone()
+                .or_else(|| self.texture.clone()),
             self.bato.as_mut().and_then(|b| b.playlist.as_mut()),
         ) {
             state.cache(item, texture);
@@ -1983,6 +2111,8 @@ mod tests {
         let _lock = test_util::settings_lock();
         let rec = Recorder::install(64, 48);
         renderer::set_batocera_rendering(true);
+        // (images loaded at once, see `async_images_load_at_first_draw`)
+        settings::set_bool("AsyncImages", false);
         let mut img = image();
         img.set_resize(0.0, 7.4);
         assert_eq!(img.get_size(), Vec2::new(14.8, 7.4));
@@ -2271,6 +2401,163 @@ mod tests {
         }
         img.set_image(path, false);
         img
+    }
+
+    /// Waits (10 s at most) for `done`, updating `img` between checks
+    /// when `update` is set.
+    fn wait_for(img: &mut ImageComponent, update: bool, done: impl Fn(&ImageComponent) -> bool) {
+        let start = Instant::now();
+        while !done(img) && start.elapsed() < std::time::Duration::from_secs(10) {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            if update {
+                img.update(0);
+            }
+        }
+        assert!(done(img), "timed out");
+    }
+
+    /// Batocera's `AsyncImages`: a dynamic image reads its file when it is
+    /// first drawn, draws nothing until then, and once loaded draws
+    /// exactly what the image loaded at once draws.
+    #[test]
+    fn async_images_load_at_first_draw() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        let path = detailed_png(dir.path(), "a.png", 64, 48);
+        let size = Vec2::new(40.0, 40.0);
+
+        settings::set_bool("AsyncImages", false);
+        let mut at_once = sized(&path, size, false);
+        assert!(!at_once.is_async_pending());
+        let expected = rasterize(&rec, &mut at_once, &Transform::IDENTITY);
+        let expected_size = at_once.get_size();
+        let expected_vertices = *at_once.vertices();
+        drop(at_once);
+
+        settings::set_bool("AsyncImages", true);
+        for update in [true, false] {
+            let mut img = sized(&path, size, false);
+            assert!(img.is_async_pending());
+            assert_eq!(img.get_texture_size(), Vec2i::new(0, 0));
+            let texture = img.get_texture().unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(30));
+            img.update(0);
+            assert_eq!(
+                texture.texture_data().unwrap().load_status(),
+                crate::core::resources::texture_data::LoadStatus::Loading,
+                "read before its first draw"
+            );
+
+            // the first draw draws nothing and starts the load
+            img.render(&Transform::IDENTITY);
+            assert!(rec.frame().is_empty());
+            if update {
+                wait_for(&mut img, true, |img| !img.is_async_pending());
+            } else {
+                // not updated (a view sliding in): laid out at its draw
+                // (ES bug fixed: drawn with the previous image's vertices)
+                wait_for(&mut img, false, |_| texture.update_texture_size());
+                assert!(img.is_async_pending());
+            }
+            assert_eq!(
+                rasterize(&rec, &mut img, &Transform::IDENTITY),
+                expected,
+                "update: {update}"
+            );
+            assert!(!img.is_async_pending());
+            assert_eq!(img.get_size(), expected_size);
+            assert_eq!(*img.vertices(), expected_vertices);
+            drop(img);
+            drop(texture);
+        }
+
+        // loaded at once: forced, not dynamic, internal resources
+        let forced = detailed_png(dir.path(), "forced.png", 6, 4);
+        let mut img = ImageComponent::new_ex(true, true);
+        img.set_image(&forced, false);
+        assert!(!img.is_async_pending());
+        assert_eq!(img.get_texture_size(), Vec2i::new(6, 4));
+        let fixed = detailed_png(dir.path(), "fixed.png", 5, 3);
+        let mut img = ImageComponent::new_ex(false, false);
+        img.set_image(&fixed, false);
+        assert!(!img.is_async_pending());
+        assert_eq!(img.get_texture_size(), Vec2i::new(5, 3));
+        let mut img = ImageComponent::new();
+        img.set_image(":/frame.png", false);
+        assert!(!img.is_async_pending());
+        assert_ne!(img.get_texture_size(), Vec2i::new(0, 0));
+
+        // an image loaded at once of a file another image left for its
+        // first draw: loaded now, for both
+        let shared = detailed_png(dir.path(), "shared.png", 7, 9);
+        let mut waiting = ImageComponent::new();
+        waiting.set_image(&shared, false);
+        assert!(waiting.is_async_pending());
+        let mut img = ImageComponent::new_ex(false, false);
+        img.set_image(&shared, false);
+        assert_eq!(img.get_texture_size(), Vec2i::new(7, 9));
+        waiting.update(0);
+        assert!(!waiting.is_async_pending());
+        assert_eq!(waiting.get_size(), Vec2::new(7.0, 9.0));
+
+        // hidden before its texture loaded: queued again at its next draw
+        let hidden = detailed_png(dir.path(), "hidden.png", 3, 3);
+        let mut img = ImageComponent::new();
+        img.set_image(&hidden, false);
+        img.render(&Transform::IDENTITY);
+        assert!(!img.load_on_draw);
+        let _ = rec.frame();
+        img.on_hide();
+        assert!(img.load_on_draw);
+        img.render(&Transform::IDENTITY);
+        let _ = rec.frame();
+        assert!(!img.load_on_draw);
+        wait_for(&mut img, true, |img| !img.is_async_pending());
+        assert_eq!(img.get_texture_size(), Vec2i::new(3, 3));
+    }
+
+    /// Batocera's `AsyncImages` with a `batocera` image that does not fade
+    /// (`autoFade` false, playlists): the shown image stays drawn while
+    /// the next one loads, without being drawn (`mLoadingTexture`).
+    #[test]
+    fn async_images_keep_the_previous_image_while_the_next_one_loads() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(W, H);
+        settings::set_bool("AsyncImages", true);
+        let dir = tempfile::tempdir().unwrap();
+        let a = detailed_png(dir.path(), "a.png", 8, 6);
+        let b = detailed_png(dir.path(), "b.png", 10, 4);
+        let mut img = ImageComponent::new();
+        img.enable_batocera();
+        img.set_allow_fading(false);
+        img.on_show();
+        img.set_image(&a, false);
+        assert!(img.is_async_pending());
+        img.render(&Transform::IDENTITY);
+        wait_for(&mut img, true, |img| !img.is_async_pending());
+        assert_eq!(img.get_texture_size(), Vec2i::new(8, 6));
+
+        img.set_image(&b, false);
+        assert!(!img.is_async_pending());
+        assert_eq!(img.get_texture_size(), Vec2i::new(8, 6));
+        assert_eq!(img.get_size(), Vec2::new(8.0, 6.0));
+        img.render(&Transform::IDENTITY);
+        assert!(!rec.frame().is_empty(), "the previous image is drawn");
+        wait_for(&mut img, true, |img| {
+            img.get_texture_size() == Vec2i::new(10, 4)
+        });
+        assert_eq!(img.get_size(), Vec2::new(10.0, 4.0));
+
+        // fading images show nothing while their next image loads
+        let c = detailed_png(dir.path(), "c.png", 2, 2);
+        img.set_allow_fading(true);
+        img.set_image(&c, false);
+        assert!(img.is_async_pending());
+        img.render(&Transform::IDENTITY);
+        assert!(rec.frame().is_empty());
+        wait_for(&mut img, true, |img| !img.is_async_pending());
+        assert_eq!(img.get_texture_size(), Vec2i::new(2, 2));
     }
 
     #[test]
