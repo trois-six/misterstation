@@ -1,10 +1,10 @@
 ---
 type: Guide
 title: Quickstart — Build and Run MiSTerStation
-description: How to build MiSTerStation for a PC, a GPU board or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
+description: How to build MiSTerStation for a PC, a GPU board, a Raspberry Pi or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 tags: [misterstation, quickstart, build, install]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-02T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:00:14Z }
 sources:
   - id: mister
     resource: /MISTER.md
@@ -27,8 +27,11 @@ sources:
 
 * Rust (stable) and Cargo.
 * For the SDL2 / OpenGL builds: `libsdl2-dev` and `pkg-config`.
-* For the DE10-Nano build: `cargo-zigbuild` and zig (`pip install ziglang`
-  provides `python-zig`).
+* For the DE10-Nano and Raspberry Pi builds: `cargo-zigbuild`, zig (`pip
+  install ziglang` provides `python-zig`) and the Rust target
+  (`rustup target add armv7-unknown-linux-musleabihf` or
+  `aarch64-unknown-linux-gnu`); the Raspberry Pi build also needs `curl`,
+  `make` and `llvm` for its static FFmpeg.
 
 The full list of development packages is in
 [Development](/development.md)[^development].
@@ -41,6 +44,7 @@ The full list of development packages is in
 | PC or GPU board, SDL2 + OpenGL | `cargo build --release --features gl` |
 | GPU board, SDL2 + OpenGL ES 2.0 | `cargo build --release --features gles` |
 | DE10-Nano (MiSTer), static ARMv7 | `CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music` |
+| Raspberry Pi 3/4/5 (64-bit Raspberry Pi OS, Batocera), aarch64, OpenGL ES 2.0, FFmpeg video | `scripts/build-aarch64.sh` (see [Development](/development.md)) |
 
 # Run
 

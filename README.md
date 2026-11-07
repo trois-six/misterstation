@@ -40,6 +40,8 @@ The complete list is in [Features](docs/features.md).
 	`--features gl` for SDL2 and OpenGL.
 - **MiSTer**: cross-compile the static ARMv7 binary and install it with
 	`resources/mister/install.sh`.
+- **Raspberry Pi** (64-bit Raspberry Pi OS, Batocera): `scripts/build-aarch64.sh`
+	cross-compiles the aarch64 binary, OpenGL ES 2.0 with video playback.
 
 Requirements and every build and installation path are in the
 [Quickstart](docs/quickstart.md).

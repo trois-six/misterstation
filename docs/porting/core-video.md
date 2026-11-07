@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
-description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC and on MiSTer, its static armv7 build and its performance.
+description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:00:14Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -144,19 +144,36 @@ configuration as ES builds that file.
   between major versions); `build.rs` compiles it with the `cc` crate
   against the FFmpeg headers it finds.
 
-## Static FFmpeg for the DE10-Nano
+## Static FFmpeg for the DE10-Nano and the Raspberry Pi
 
-`scripts/build-ffmpeg-armv7.sh` builds FFmpeg 9.0.2 (tarball pinned by
-SHA-256) as static libraries for `armv7-unknown-linux-musleabihf` with zig
-cc (`-mcpu=cortex_a9+neon`, NEON assembly enabled, ARM mode), into
-`target/ffmpeg/armv7-unknown-linux-musleabihf`, where `build.rs` finds it
-by default (or point `FFMPEG_DIR` at another prefix):
+`scripts/build-ffmpeg.sh <target>` builds FFmpeg 9.0.2 (tarball pinned by
+SHA-256) as static libraries with zig cc into `target/ffmpeg/<target>`,
+where `build.rs` finds it by default (or point `FFMPEG_DIR` at another
+prefix), then deletes its source tree:
+
+* `armv7-unknown-linux-musleabihf` (DE10-Nano, also
+  `scripts/build-ffmpeg-armv7.sh`): `-mcpu=cortex_a9+neon`, NEON assembly
+  enabled, ARM mode.
+* `aarch64-unknown-linux-gnu` (Raspberry Pi 3/4/5, Batocera on Pi, built
+  by `scripts/build-aarch64.sh`): generic ARMv8-A with NEON (LLVM's
+  Cortex-A53/A72/A76 models assume the crypto extensions the Pi SoCs
+  lack), glibc 2.17 (`GLIBC` to change it, recorded in the prefix's
+  `zig-target`). zig's glibc 2.17 stubs still export `sysctl`, so
+  configure finds it, but zig has no `<sys/sysctl.h>` (gone since glibc
+  2.32): the script sets `HAVE_SYSCTL` to 0 in `config.h`, as FFmpeg only
+  calls it on the BSDs. Static rather than the board's libav*, whose
+  majors differ (Batocera 43: libavcodec 61 and 58; Raspberry Pi OS
+  Bookworm: 59).
+
+Both get the same configure flags apart from the architecture ones.
 
 ```sh
 scripts/build-ffmpeg-armv7.sh            # ~2 min, needs curl, make, python-zig, llvm-nm
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
   --target armv7-unknown-linux-musleabihf --no-default-features --features ffmpeg
 scripts/test-arm.sh --features ffmpeg    # the decoder tests under qemu-arm
+scripts/build-aarch64.sh                 # builds the aarch64 FFmpeg the first time (~4 min)
+scripts/test-aarch64.sh --features music,ffmpeg   # under qemu-aarch64
 ```
 
 Only what scraped snaps use is enabled: demuxers mov/mp4, matroska/webm,
@@ -264,7 +281,10 @@ renderer does not draw.
   views, `SystemScreenSaver` and the video viewer create their video with
   `create_video_component`.
 * The size the static FFmpeg (`scripts/build-ffmpeg-armv7.sh`,
-  `FFMPEG_DIR`) adds to the DE10-Nano binary is still to be measured.
+  `FFMPEG_DIR`) adds to the DE10-Nano binary is still to be measured. On
+  aarch64 it adds 5.6 MiB: `scripts/build-aarch64.sh` gives a 15.3 MiB
+  stripped binary (16,036,360 bytes), 9.7 MiB (10,183,200 bytes) without
+  `ffmpeg`.
 
 ## Verification
 

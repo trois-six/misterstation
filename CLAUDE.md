@@ -179,6 +179,8 @@ cargo clippy --all-targets -- -D warnings
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
   --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music
 scripts/test-arm.sh   # the test suite as ARM binaries under qemu-arm
+scripts/build-aarch64.sh   # Raspberry Pi / Batocera on Pi: gles,music,ffmpeg
+scripts/test-aarch64.sh --features music,ffmpeg   # the tests under qemu-aarch64
 ```
 
 * Tests touching process-wide state (settings, home path, `PowerSaver`...)
@@ -186,12 +188,14 @@ scripts/test-arm.sh   # the test suite as ARM binaries under qemu-arm
   unguarded access, see `docs/development.md` ("Tests and global state").
 
 Development machine packages (Debian): `pkg-config libsdl2-dev qemu-user
-qemu-user-binfmt libvlc-dev libavcodec-dev libavformat-dev libavutil-dev
-libswscale-dev libswresample-dev libcec-dev dbus-daemon glslc spirv-tools
-vulkan-validationlayers cmake`, plus, for the reference ES build:
-`libfreeimage-dev libfreetype-dev libcurl4-openssl-dev rapidjson-dev
-libasound2-dev libgl1-mesa-dev fonts-droid-fallback xvfb`, plus `cargo-zigbuild`
-and zig (`python-zig`).
+qemu-user-binfmt libc6-arm64-cross libvlc-dev libavcodec-dev
+libavformat-dev libavutil-dev libswscale-dev libswresample-dev libcec-dev
+dbus-daemon glslc spirv-tools vulkan-validationlayers cmake curl make
+llvm`, plus, for the reference ES build: `libfreeimage-dev
+libfreetype-dev libcurl4-openssl-dev rapidjson-dev libasound2-dev
+libgl1-mesa-dev fonts-droid-fallback xvfb`, plus `cargo-zigbuild`, zig
+(`python-zig`) and the Rust targets `armv7-unknown-linux-musleabihf` and
+`aarch64-unknown-linux-gnu` (`rustup target add`).
 
 Feature flags: `desktop` (dev window, default), `sdl` (SDL2 platform),
 `gl` (OpenGL renderer), `gles` (OpenGL ES 2.0).

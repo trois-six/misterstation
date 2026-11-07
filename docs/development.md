@@ -1,10 +1,10 @@
 ---
 type: Guide
 title: Development — Environment, Checks and Conventions
-description: The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
+description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:00:14Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -28,7 +28,7 @@ Debian packages:
 
 ```sh
 sudo apt install pkg-config cmake libsdl2-dev \
-  qemu-user qemu-user-binfmt \
+  qemu-user qemu-user-binfmt libc6-arm64-cross curl make llvm \
   libvlc-dev \
   libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
   libcec-dev dbus-daemon glslc spirv-tools vulkan-validationlayers \
@@ -37,9 +37,10 @@ sudo apt install pkg-config cmake libsdl2-dev \
 ```
 
 Plus Rust 1.93 or newer (the `rust-version` of `Cargo.toml`: the
-oldest release the pinned dependencies build with), `cargo install
-cargo-zigbuild` and zig (`pip install ziglang`, which provides
-`python-zig`).
+oldest release the pinned dependencies build with) with the ARM targets
+(`rustup target add armv7-unknown-linux-musleabihf
+aarch64-unknown-linux-gnu`), `cargo install cargo-zigbuild` and zig (`pip
+install ziglang`, which provides `python-zig`).
 
 # 2. Feature flags
 
@@ -51,7 +52,7 @@ cargo-zigbuild` and zig (`pip install ziglang`, which provides
 | `gl` / `gles` | OpenGL 2.1 / OpenGL ES 2.0 renderer |
 | `cec` | HDMI-CEC remotes through the system libCEC |
 | `cec-rpi` | `cec` plus ES's legacy Raspberry Pi firmware steps |
-| `vlc` / `omxplayer` / `ffmpeg` | Video players: libVLC, omxplayer subprocess, FFmpeg software decoding (static FFmpeg for ARM: `scripts/build-ffmpeg-armv7.sh`) |
+| `vlc` / `omxplayer` / `ffmpeg` | Video players: libVLC, omxplayer subprocess, FFmpeg software decoding (static FFmpeg for ARM: `scripts/build-ffmpeg.sh`) |
 | `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
 | `vulkan` | Vulkan renderer |
 | `profiling` | ES's profiling macros |
@@ -70,10 +71,50 @@ cargo clippy --all-targets -- -D warnings
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
   --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music
 scripts/test-arm.sh
+scripts/build-aarch64.sh
+scripts/test-aarch64.sh --features music,ffmpeg
 ```
 
 `scripts/test-arm.sh` builds the test suite for the DE10-Nano target and runs
 it under qemu-arm, which catches 32-bit and ARM-specific behavior.
+`scripts/build-aarch64.sh` builds the Raspberry Pi binary (below) and
+`scripts/test-aarch64.sh` runs the test suite for that target under
+qemu-aarch64, with the release features but `gles` (its libSDL2 cannot be
+loaded there) and the same static FFmpeg.
+
+## Raspberry Pi build (aarch64)
+
+`scripts/build-aarch64.sh` builds the binary for Raspberry Pi 3, 4 and 5
+running a 64-bit system, Raspberry Pi OS or Batocera:
+`target/aarch64-unknown-linux-gnu/release/misterstation`, built with
+`cargo zigbuild --release --target aarch64-unknown-linux-gnu.2.17
+--no-default-features --features gles,music,ffmpeg`.
+
+* **glibc 2.17**: zig links the binary against the glibc 2.17 symbol
+  stubs, the oldest glibc Rust supports on aarch64, so it runs on any
+  newer one (Raspberry Pi OS Bookworm: 2.36, Trixie: 2.41, Batocera 43:
+  2.40). `GLIBC=<version>` builds against another one.
+* **SDL2, dynamic**: the binary loads the system's `libSDL2-2.0.so.0`
+  (SDL 2.26 or newer) at run time. To link it without the board's
+  library, `scripts/build-sdl2-stub.sh aarch64-unknown-linux-gnu` writes
+  `target/sdl2-stub/aarch64-unknown-linux-gnu/libSDL2.so`: empty
+  functions for every Linux entry of SDL's `SDL_dynapi_procs.h`, taken
+  from the SDL 2.26.4 sources the `sdl2-sys` crate ships, with the soname
+  `libSDL2-2.0.so.0`. The build script regenerates it and links with `-L
+  native=` that directory. Linking against it also checks that no SDL
+  function newer than 2.26 is used. The stub never goes to the board.
+* **FFmpeg, static**: `scripts/build-ffmpeg.sh aarch64-unknown-linux-gnu`
+  builds the same FFmpeg 9.0.2, with the same configure flags, as the
+  DE10-Nano's (generic ARMv8-A with NEON, glibc 2.17), into
+  `target/ffmpeg/aarch64-unknown-linux-gnu`. The build script runs it
+  once (a few minutes, the tarball is downloaded once into
+  `target/ffmpeg/`) and keeps it. Static, because the boards ship
+  different FFmpeg majors (Batocera 43: libavcodec 61 and 58; Bookworm:
+  59).
+* At run time the binary needs only `libSDL2-2.0.so.0`, glibc (`libc`,
+  `libm`, `libpthread`, `libdl`) and the GLES driver SDL loads: copy the
+  one file to the board. Stripped, it is 15.3 MiB, 5.6 MiB of which is
+  FFmpeg.
 
 Performance work proves itself with `scripts/profile-screens.sh` (per-screen
 scenarios on MiSTerStation and the reference ES: frames, CPU, allocations,
