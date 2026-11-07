@@ -19,7 +19,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use super::batocera_details::BatoceraPanel;
+use super::batocera_details::{BatoceraPanel, view_video_snapshot};
 use super::detailed_game_list_view::{
     MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade, show_folder_preview,
 };
@@ -220,7 +220,14 @@ impl CarouselGameListView {
                     if !video.set_video(&file.get_video_path()) {
                         video.set_default_video();
                     }
-                    video.set_image_async(&file.get_thumbnail_path());
+                    // Batocera: the snapshot is the game's image (see
+                    // `view_video_snapshot`)
+                    let snapshot = view_video_snapshot(
+                        self.simple.theme.is_batocera(),
+                        video.video().config().snapshot_source,
+                        &file,
+                    );
+                    video.set_image_async(&snapshot);
                 }
                 self.thumbnail
                     .borrow_mut()

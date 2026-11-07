@@ -29,6 +29,7 @@ use crate::app::file_data::{FileDataRef, FileType};
 use crate::app::file_filter_index::{GameTrait, game_has_trait};
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
+use crate::core::components::video_component::SnapshotSource;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::locale::{n_, tr};
 use crate::core::theme_data::{ThemeData, theme_flags};
@@ -530,6 +531,62 @@ pub fn folder_preview(folder: &FileDataRef) -> Option<(String, String)> {
     Some((desc, image))
 }
 
+/// The snapshot a Batocera theme's `md_video` shows for `file` before the
+/// video starts and without one (Batocera's `DetailedContainer`): the
+/// media of the video's `snapshotSource`, Batocera's default being the
+/// game's image (`setSnapshotSource(IMAGE)`), falling back to the image
+/// (the thumbnail without one). RetroPie themes keep ES's thumbnail.
+///
+/// Batocera quirks kept: `boxart` falls back to the thumbnail, then the
+/// image, and `titleshot` to the image; `boxback` has no case of its own
+/// (the image); the files of `titleshot`, `boxart`, `fanart`,
+/// `cartridge` and `mix` must exist (one `stat` for those sources only),
+/// the image, thumbnail and marquee only be set.
+pub fn video_snapshot_path(file: &FileDataRef, source: SnapshotSource) -> String {
+    use SnapshotSource as S;
+
+    let existing = |key: &str| {
+        let path = file.metadata.borrow().get(key).to_owned();
+        (!path.is_empty() && file_system_util::exists(&path)).then_some(path)
+    };
+    let found = match source {
+        S::Titleshot => existing("titleshot"),
+        S::Boxart => existing("boxart"),
+        S::Fanart => existing("fanart"),
+        S::Cartridge => existing("cartridge"),
+        S::Mix => existing("mix"),
+        S::Marquee => Some(file.get_marquee_path()).filter(|p| !p.is_empty()),
+        S::Thumbnail | S::Image | S::Boxback => None,
+    };
+    if let Some(path) = found {
+        return path;
+    }
+    if matches!(source, S::Thumbnail | S::Boxart) {
+        let thumbnail = file.get_thumbnail_path();
+        if !thumbnail.is_empty() {
+            return thumbnail;
+        }
+    }
+    // `imagePath`: the image, the thumbnail without one
+    let image = file.get_image_path();
+    if image.is_empty() {
+        file.get_thumbnail_path()
+    } else {
+        image
+    }
+}
+
+/// The snapshot of the views' `md_video` for `file`: with a Batocera theme
+/// (`batocera`), [`video_snapshot_path`] of the video's `snapshotSource`;
+/// ES's thumbnail otherwise.
+pub fn view_video_snapshot(batocera: bool, source: SnapshotSource, file: &FileDataRef) -> String {
+    if batocera {
+        video_snapshot_path(file, source)
+    } else {
+        file.get_thumbnail_path()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -543,6 +600,72 @@ mod tests {
         assert_eq!(game_time_text(3600 + 120), "1 h 2 mn");
         assert_eq!(game_time_text(86400 + 3600), "25 h");
         assert_eq!(game_time_text(3 * 86400 + 7200 + 60), "3 d 2 h 1 mn");
+    }
+
+    #[test]
+    fn video_snapshot_sources() {
+        use crate::app::views::view_controller::test_util::{add_system, setup};
+        use SnapshotSource as S;
+
+        let env = setup();
+        // a titleshot and a fanart on disk, a box art and a mix missing
+        for f in [
+            "a.png",
+            "a-thumb.png",
+            "a-title.png",
+            "a-marquee.png",
+            "a-fanart.png",
+        ] {
+            env.write(&format!("nes/{f}"), "");
+        }
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList>\
+             <game><path>./a.nes</path><image>./a.png</image>\
+             <thumbnail>./a-thumb.png</thumbnail><titleshot>./a-title.png</titleshot>\
+             <marquee>./a-marquee.png</marquee><fanart>./a-fanart.png</fanart>\
+             <boxart>./a-box.png</boxart><mix>./a-mix.png</mix></game>\
+             <game><path>./b.nes</path><thumbnail>./a-thumb.png</thumbnail></game>\
+             <game><path>./c.nes</path><image>./a.png</image></game>\
+             </gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes", "c.nes"]);
+        let games = s.get_root_folder().get_children_list_to_display().clone();
+        let game = |name: &str| {
+            games
+                .iter()
+                .find(|g| g.get_path().ends_with(name))
+                .unwrap()
+                .clone()
+        };
+        let (a, b, c) = (game("a.nes"), game("b.nes"), game("c.nes"));
+        let snapshot = |file: &FileDataRef, source| {
+            let path = video_snapshot_path(file, source);
+            path.rsplit('/').next().unwrap().to_owned()
+        };
+
+        // Batocera's default: the image
+        assert_eq!(snapshot(&a, S::default()), "a.png");
+        assert_eq!(snapshot(&a, S::Image), "a.png");
+        assert_eq!(snapshot(&a, S::Thumbnail), "a-thumb.png");
+        assert_eq!(snapshot(&a, S::Titleshot), "a-title.png");
+        assert_eq!(snapshot(&a, S::Marquee), "a-marquee.png");
+        assert_eq!(snapshot(&a, S::Fanart), "a-fanart.png");
+        // missing files: the box art falls back to the thumbnail, the mix
+        // to the image; no case for the box back
+        assert_eq!(snapshot(&a, S::Boxart), "a-thumb.png");
+        assert_eq!(snapshot(&a, S::Mix), "a.png");
+        assert_eq!(snapshot(&a, S::Boxback), "a.png");
+        assert_eq!(snapshot(&a, S::Cartridge), "a.png");
+        // without an image: the thumbnail
+        assert_eq!(snapshot(&b, S::Image), "a-thumb.png");
+        assert_eq!(snapshot(&b, S::Titleshot), "a-thumb.png");
+        // without a thumbnail (ES's thumbnail falls back to the image)
+        assert_eq!(snapshot(&c, S::Thumbnail), "a.png");
+
+        // RetroPie themes: ES's thumbnail whatever the source
+        assert!(view_video_snapshot(false, S::Image, &a).ends_with("a-thumb.png"));
+        assert!(view_video_snapshot(true, S::Image, &a).ends_with("/a.png"));
     }
 
     #[test]

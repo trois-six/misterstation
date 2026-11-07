@@ -8,7 +8,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::basic_game_list_view::{BasicGameListView, BasicGameListViewImpl};
-use super::batocera_details::BatoceraPanel;
+use super::batocera_details::{BatoceraPanel, view_video_snapshot};
 use super::detailed_game_list_view::{
     MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade, show_folder_preview,
 };
@@ -214,9 +214,17 @@ impl VideoGameListView {
                 }
                 self.video_playing = true;
 
-                self.video
-                    .borrow_mut()
-                    .set_image_async(&file.get_thumbnail_path());
+                // Batocera: the snapshot is the game's image (see
+                // `view_video_snapshot`)
+                {
+                    let mut video = self.video.borrow_mut();
+                    let snapshot = view_video_snapshot(
+                        self.basic.simple.theme.is_batocera(),
+                        video.video().config().snapshot_source,
+                        &file,
+                    );
+                    video.set_image_async(&snapshot);
+                }
                 self.thumbnail
                     .borrow_mut()
                     .set_image_async(&file.get_thumbnail_path(), false);
@@ -626,6 +634,41 @@ mod tests {
         assert_eq!(d.marquee_offsets().0, 0);
         d.update(150 * 10);
         assert_eq!(d.marquee_offsets().0, 10);
+    }
+
+    #[test]
+    fn video_snapshot_is_the_image_with_batocera_themes() {
+        let env = setup();
+        let gamelist = "<gameList><game><path>./a.nes</path><name>Alpha</name>\
+             <image>./a.png</image><thumbnail>./a-thumb.png</thumbnail>\
+             <video>./a.mp4</video></game></gameList>";
+        let snapshot = |theme: Option<&str>, system: &str| {
+            if let Some(theme) = theme {
+                env.write(&format!("{system}/theme.xml"), theme);
+            }
+            env.write(&format!("{system}/gamelist.xml"), gamelist);
+            let s = add_system(&env, system, &["a.nes"]);
+            crate::app::collection_system_manager::ensure_init_for_tests();
+            assert_eq!(s.get_theme().is_batocera(), theme.is_some());
+            let mut v = VideoGameListView::new(s.get_root_folder());
+            v.set_theme(&s.get_theme());
+            v.on_show();
+            let path = v.video.borrow().video().static_image_path.clone();
+            v.on_hide();
+            path
+        };
+        // Batocera: the game's image (`setSnapshotSource(IMAGE)`), so the
+        // start delay shows it instead of a black box
+        assert!(snapshot(Some(NEOGEO_VIDEO), "neogeo").ends_with("/a.png"));
+        // a theme's `snapshotSource`
+        let thumbnail = NEOGEO_VIDEO.replace(
+            "<view name=\"video\">",
+            "<view name=\"video\"><video name=\"md_video\">\
+             <snapshotSource>thumbnail</snapshotSource></video>",
+        );
+        assert!(snapshot(Some(&thumbnail), "snes").ends_with("/a-thumb.png"));
+        // RetroPie themes: ES's thumbnail
+        assert!(snapshot(None, "nes").ends_with("/a-thumb.png"));
     }
 
     #[test]
