@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T22:02:32Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -213,7 +213,7 @@ with the GuiSettings framework[^batocera-menus].
 | M13 | OTHER SETTINGS | LOG LEVEL: default, disabled, warning, error, debug | `LogLevel` (`""` for default), applied at once |
 | M14 | OTHER SETTINGS | CLEAR CACHES | empties `<user>/tmp` and `<user>/pdftmp`, reloads the games |
 | M15 | OTHER SETTINGS > VRAM LIMIT | ES's slider, 40 to 1000 Mb (ES: 0) | `MaxVRAM` |
-| M17-M20 | OTHER SETTINGS, optimizations | PRELOAD METADATA MEDIA ON BOOT, DIRECTORY DEPTH TO INDEX (UNLIMITED, 1-10), THREADED LOADING, ASYNC IMAGE LOADING, OPTIMIZE IMAGES VRAM USE, OPTIMIZE VIDEO VRAM USAGE, USE FILESYSTEM CACHE | `PreloadMedias`, `IndexDirectoryDepth` (reloads the games), `ThreadedLoading`, `AsyncImages`, `OptimizeVRAM`, `OptimizeVideo`, `UseFileCache` (resets the caches) |
+| M17-M20 | OTHER SETTINGS, optimizations | PRELOAD METADATA MEDIA ON BOOT, DIRECTORY DEPTH TO INDEX (UNLIMITED, 1-10), THREADED LOADING, ASYNC IMAGE LOADING, OPTIMIZE IMAGES VRAM USE, OPTIMIZE VIDEO VRAM USAGE, USE FILESYSTEM CACHE | `PreloadMedias`, `IndexDirectoryDepth` (reloads the games), `ThreadedLoading`, `AsyncImages` (the switch shows what applies: its default follows the theme and the installation, see the [resources notes](/porting/core-resources.md); stored only when changed), `OptimizeVRAM`, `OptimizeVideo`, `UseFileCache` (resets the caches) |
 | M22 | OTHER SETTINGS (not on a MiSTer, where the frame buffer goes to the core) | HIDE EMULATIONSTATION WHEN RUNNING A GAME | `HideWindow` |
 | M26 | UI SETTINGS > GAMELIST VIEW STYLE | ES's values, or "automatic" and the theme's views (custom views with their display names) when the theme has custom views | `GamelistViewStyle` |
 | M27 | UI SETTINGS, after THEME SET (themes with options or a grid view) | THEME CONFIGURATION | see below |

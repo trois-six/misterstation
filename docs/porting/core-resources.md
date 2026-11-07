@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T21:03:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T22:19:03Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -34,6 +34,7 @@ sources:
   - { id: unicode-bidi, resource: https://crates.io/crates/unicode-bidi/0.3.18, title: unicode-bidi 0.3.18 }
   - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
   - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
+  - { id: b43-image-component, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageComponent.cpp, title: "Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)" }
   - { id: batocera43-font-h, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.h, title: "Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)" }
   - { id: batocera-texture-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (uploadAndBind)" }
   - { id: batocera-texture-resource, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureResource.cpp, title: "Batocera 43.1 TextureResource.cpp (AsyncImages)" }
@@ -590,11 +591,10 @@ Looked at and left as is:
   keeps up to `MaxVRAM` of them in RAM; Batocera, with its "ASYNC IMAGE
   LOADING" (`AsyncImages`, on by default), only records the path and
   loads a dynamic image when it is first drawn[^batocera-texture-resource].
-  The setting exists here but is not wired. On the cabinet the
-  accounting is 224 MB while about 25 MB of images were drawn: up to
-  about 190 MB of decoded images that Batocera would not have loaded.
-  Wiring it changes when images appear (a frame or more later, as in
-  Batocera), so it is left to a decision.
+  On the cabinet the accounting is 224 MB while about 25 MB of images
+  were drawn: up to about 190 MB of decoded images that Batocera would
+  not have loaded. Since wired (owner's decision), see "Asynchronous
+  image loading" below.
 * **Font atlas sizes.** ES's atlases are 2048x512 for every font size;
   Batocera sizes them by the font size (one row of glyphs,
   `min(2048, size * 64)` wide)[^batocera-font-43]. With the RAM copy gone
@@ -713,6 +713,152 @@ build); the `final.png` differences (a few hundred pixels of the system
 view's info bar) are a fade caught mid-way, as between two runs of the
 same build.
 
+## Asynchronous image loading (`AsyncImages`, Batocera)
+
+Batocera's ASYNC IMAGE LOADING (`AsyncImages`, on by default,
+SYSTEM SETTINGS > FRONTEND DEVELOPER OPTIONS > OPTIMIZATIONS; here in
+OTHER SETTINGS with Batocera's other developer rows) reads an image's
+file when the image is first needed on screen instead of when it is
+created. ES (and the port before) decodes every image at creation and
+keeps up to `MaxVRAM` of them: the theme extras of every system's
+system and game list views, all built at start-up, most never drawn.
+On the owner's Batocera cabinet (Pi 4, NeoGeo theme, 16,103 games) the
+texture accounting reached 224 MB, of which about 25 MB was ever drawn.
+
+Batocera's behavior, from Batocera 43.1's
+source[^batocera-texture-resource][^b43-image-component]:
+
+* **Which images.** `TextureResource(path, tile, linear, dynamic,
+  allowAsync = !forceLoad)` leaves a dynamic texture of a file unloaded
+  (only `setScalable(isSVG)`), loads every other at once; internal
+  resources (`:/`) are never dynamic. So every `ImageComponent(window,
+  forceLoad = false, dynamic = true)` is asynchronous: the theme extras
+  (`createExtraComponent(..., forceLoad = false)`), the game lists'
+  `md_*` images and header, the video's snapshot (`AllImagesAsync`), the
+  carousels' logos (Batocera 43's system view uses the generic
+  `CarouselComponent`, `ImageComponent(window, false, true)`), the grid
+  tiles' images. Not: the splash, menu icons and screensaver images
+  (`forceLoad`), the image viewer, animated GIFs ("Disable async for
+  animated gifs"), and the textures components get with `forceLoad`
+  (help icons). With every theme: there is no theme check.
+* **When loading starts.** The texture is queued for the loader threads
+  (`TextureDataManager::get(STANDARD)`, a non-blocking `load`) at the
+  first of: `setImage` while the image is shown, its `onShow` (its view
+  shown), its first `render` (`bind()` of a texture not loaded), the
+  system view's `activateExtras` (the selected system's extras and those
+  of the 2 systems on each side, `preloadExtraNeighbours`) and its
+  `populate` (every logo).
+* **Meanwhile.** `render` returns before drawing anything, the image's
+  children included; once loaded the image is laid out
+  (`watchTextureLoading`, in `update` and `render`) and appears without
+  fading. An image that does not fade (`autoFade` false, playlists)
+  keeps drawing its previous image until the next one is loaded
+  (`mLoadingTexture`). An image hidden before its texture loaded takes
+  it out of the queue when no other image uses it (`onHide`,
+  `cancelAsync`).
+* **Memory.** The textures are dynamic: counted and evicted under
+  `MaxVRAM` like any other (the eviction runs before each load), and
+  `OptimizeVRAM`'s reduction applies when they load. Batocera runs
+  `hardware_concurrency() / 2` loader threads, at least 2.
+
+In the port (`ImageComponent::set_file_image`,
+`TextureResource::get_on_draw`, `request_load`, `cancel_load`):
+
+* The same images: `ImageComponent::new()` images given a file path
+  (`setImage`, and `setImageAsync` while ES's `AsyncFileIO` is off), not
+  `:/` resources, not forced, not `new_ex(_, false)`.
+* The load is queued at the image's first draw (`render`, before the
+  transform, which depends on the size). ES's views draw an image from
+  the frame they are shown in: the game list being entered from the
+  first frame of its transition, and ES's system view draws, clipped,
+  the extras of the 2 systems on each side of the selected one (its
+  texture loading buffers, `logoBuffersLeft` / `logoBuffersRight`, 5
+  while scrolling fast). Those are the images Batocera's `onShow` and
+  `preloadExtraNeighbours` queue, in the same frame, so the port has no
+  separate preloading.
+* Nothing is drawn until the texture is loaded (with the `batocera`
+  dialect, not the children either), then the image is laid out and
+  drawn as when loaded at once: a test compares the pixels. Images that
+  do not fade keep their previous image (`loading_texture`, Batocera's
+  quirk kept: a next image that fails to load leaves it drawn). Hidden,
+  a texture no other image uses leaves the queue; it is queued again at
+  the next draw (Batocera queued only `mTexture` again on `onShow`, so a
+  next image cancelled this way waited for the one after it).
+* Not in Batocera: the loader thread wakes the main loop after each load
+  (`PowerSaver::pushRefreshEvent`, one atomic swap when nothing waits),
+  so an image loaded while the power saver waits for events is drawn at
+  once.
+
+Deliberate differences:
+
+* **System view logos** stay ES's non-dynamic images, decoded when the
+  view is built (`ImageComponent::new_ex(false, false)`): Batocera 43
+  queues every logo at `populate` anyway, so the memory is the same; only
+  the frame each logo first appears in differs.
+* **Textures components get directly** (`NinePatchComponent`, help
+  icons, rating stars, controller icons: `TextureResource::get`) stay
+  loaded at once: their layout code is ES's, which needs the size at
+  creation, and they are small (theme frames and icons of a few KB to a
+  few hundred KB). Batocera loads the nine-patches, stars and controller
+  icons of theme paths asynchronously.
+* **One loader thread** (ES's), not Batocera's 2 or more: on the
+  DE10-Nano's 2 cores, the UI keeps one.
+
+Default (owner's decision, [decisions](/research/decisions.md), "Running
+on a Batocera installation"): `texture_resource::async_images` is on with
+a `batocera` theme and on a Batocera installation (Batocera's default),
+off with RetroPie themes elsewhere (ES's synchronous loading, the screen
+comparisons and reference tests unchanged); a value the user stored wins
+everywhere. The switch shows what applies and stores only a change:
+turned on where the default is off, `AsyncImages` is stored true and
+saved although true is the table's default (`ADDED_SAVED_AT_DEFAULT`);
+set back to the current default, the key is removed.
+
+Measured with `scripts/profile-screens.sh`, the same build with
+`--set AsyncImages=false` and with its default (labels `async-full-off`
+/ `async-full-on`, `async-gl-full-*`, callgrind `async-cg-*`), x86-64
+PC under load: counts exact, times not; DE10-Nano estimates at 600 M
+instructions per second. The harness's Batocera carbon is a sparse
+checkout without the theme's per-system images; for these runs its
+`art/background/<system>.jpg` (1280x720) and `art/consoles/<system>.png`
+(424x238) of the 30 systems were added, as installed themes have them.
+
+| Scenario | Metric | Off (ES's loading) | On (Batocera's) | Estimate |
+|---|---|---|---|---|
+| `large-startup-batocera` (30 systems), software | textures (`MaxVRAM` accounting) | 130.1 MB (the 128 MB `MaxVRAM` reached) | 30.0 MB | about 100 MB of RAM |
+| same | heap peak / RSS peak | 185 MB / 224 MB | 81 MB / 126 MB | |
+| same | instructions to the first frame (callgrind) | 4,531 M | 2,971 M | first frame 2.6 s earlier on the DE10-Nano |
+| same | to the end of the settle phase (the drawn images loaded) | 5,014 M | 3,773 M | 2.1 s of CPU less |
+| same | bytes read at start-up | 18.9 MB | 16.5 MB | 2.4 MB less from the SD card |
+| same, GL | textures / heap peak / RSS peak | 130.1 / 174 / 350 MB | 30.0 / 73 / 263 MB | Raspberry Pi: about 100 MB |
+| `gamelist-grid-batocera`, software | textures / heap peak | 60.7 / 98.5 MB | 58.7 / 96.2 MB | |
+| same | RSS peak (two runs each) | 105.4-105.5 MB | 108.4-112.4 MB | glibc only: the decodes run on the loader thread, whose arena keeps freed pages (musl has none) |
+
+Real texels (the images drawn) are the same both ways (39.2 MB at
+start-up, 76.3 MB in the grid): only images never drawn are skipped.
+On the owner's cabinet (NeoGeo theme, 16,103 games) about 190 MB of the
+224 MB accounted were such images.
+
+With RetroPie carbon (the DE10-Nano case, `--set AsyncImages=true`
+against the default; `large-startup`, `gamelist-detailed`,
+`gamelist-grid`, `large-gamelist`, `system-scroll`): textures, real
+texels and bytes read are identical (0.8 / 1.4 / 19.7 / 1.1 / 0.8 MB of
+textures): carbon's system logos are ES's non-dynamic images and its
+other images are all drawn. Instructions to the first frame 769 M -> 751
+M, to the end of the settle phase 1,086 M -> 1,112 M (the same work,
+after the first frame). Nothing is gained there, and images would
+appear a frame or more later: the owner's rule keeps ES's loading.
+
+Rendered frames: `scripts/compare-screens.sh` is unchanged (system
+2478, game list 2971, menu 5965), and with `AsyncImages` turned on the
+same three MiSTerStation screenshots are identical to those with it
+off. The harness screenshots after settling are identical between off
+and on, the software and GL renderers alike, except the grid's
+selected tile (1-6 levels out of 255 on a few thousand pixels), which
+differs as much between two runs with `AsyncImages` off: its background
+pulses (`animateColor`, 750 ms), and with `OptimizeVRAM` off the two
+modes give identical screenshots.
+
 ## ES bugs fixed
 
 Marked `// ES bug fixed:` in the code.
@@ -727,6 +873,8 @@ Marked `// ES bug fixed:` in the code.
 | `ResourceManager::addReloadable` (`ResourceManager.cpp`[^es-resource-manager]) | the reloadable list only drops the entries of destroyed resources in `unloadAll` / `reloadAll` (game launches): it grows by one entry per texture or font ever created (every menu opening, every grid scroll) for as long as no game is launched | the expired entries are dropped when the list is full, before it grows (not while `unloadAll` / `reloadAll` walk it): at most twice the live resources, same order, amortized constant cost |
 | `TextureResource::rasterizeAt` (`TextureResource.cpp`[^es-texture-resource]) | sets `mSourceSize` of any texture, but a bitmap is shared by every image showing the file and is never rasterized again: an image sized after another took that image's size as the file's (an image without a size was drawn at the other's size), and a tiled image without a size zeroed it (a later resize was ignored) | only scalable (SVG) textures, never shared, take the size they are rasterized at; the screen comparisons with ES (system 2988, game list 3379, menu 6038) and the reference tests are unchanged |
 | `sTextureMap` (`TextureResource.cpp`[^es-texture-resource]) | keeps the weak entry of every dropped texture: one per file ever shown (every game image met while scrolling) | expired entries are dropped when the map is full, before it grows: at most about twice the textures alive at once, amortized constant cost |
+| `ImageComponent::render` (`ImageComponent.cpp:417-424`[^es-image-component]) | clears `mAsyncPending` when the texture is ready, as its comment says for failed loads, but without `resize()` for a loaded one: an image not updated (in a view sliding in) was drawn with its previous image's vertices, or none | laid out (`resize()`) before its transform is computed, then drawn in the same frame |
+| `TextureResource::get` (`TextureResource.cpp`[^es-texture-resource]) | a blocking requester (`setImage`) of a file whose texture another image was still loading in the background (`setImageAsync`) got a texture without size: its image was never laid out | such a texture is loaded at once for a blocking requester (queued for an asynchronous one); the same for a texture left for its first draw (`AsyncImages`) |
 | null pointers (`Font.cpp`, `TextureResource.cpp`[^es-texture-resource]) | `getGlyph('S')` failing in `buildTextCache`/`getLetterHeight`, `forceLoad` on a non-dynamic texture, `initFromPixels` on a file texture, a null face in `rebuildTextures` are dereferenced | 0 / skipped / logged |
 
 ## Preserved quirks
@@ -868,3 +1016,4 @@ Marked `// ES bug fixed:` in the code.
 [^batocera-texture-data]: Batocera 43.1 TextureData.cpp (uploadAndBind)
 [^batocera-texture-resource]: Batocera 43.1 TextureResource.cpp (AsyncImages)
 [^batocera-font-43]: Batocera 43.1 Font.cpp (atlas sizes)
+[^b43-image-component]: Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)

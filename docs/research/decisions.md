@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T19:02:42Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T22:02:32Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -90,6 +90,7 @@ Batocera's EmulationStation.
 | Confirm and cancel buttons | They follow the installation: on a Batocera installation Batocera's convention (confirm `b`, south; cancel `a`, as Batocera's non-`INVERTEDINPUTCONFIG` build), with RetroPie / ES files and on MiSTer ES's (confirm `a`); `InvertButtons` swaps them in both |
 | Batocera behaviors kept for `batocera` themes | They follow the installation too: on a Batocera installation they apply with every theme, RetroPie themes included, exactly as Batocera does (menu opening animations and the game menu's side panel, blinking text cursor, RESET in ES's text-edit popup, wider slider on small outputs, `FontScale` on every other font, Batocera's default font, the text list's layout, the game's image as `md_video`'s snapshot); elsewhere RetroPie themes keep ES's exact rendering and menus |
 | Files, language, launch | On a Batocera installation, Batocera's file layout, `batocera.conf`, `es_settings.cfg` written in Batocera's form, the language from `system.language` and the game launch environment of Batocera's ES ([installation notes](/porting/batocera-installation.md)) |
+| Asynchronous image loading (`AsyncImages`) | Decided 2026-11-07, after the cabinet's texture accounting (224 MB of decoded images, about 25 MB of them ever drawn): Batocera's default (on: an image is read when it is first drawn) with `batocera` themes and on a Batocera installation; RetroPie themes elsewhere keep ES's synchronous loading unless the user turns ASYNC IMAGE LOADING on, which is then stored and saved. The switch shows what applies ([resources notes](/porting/core-resources.md)) |
 
 # Theme extensions
 
