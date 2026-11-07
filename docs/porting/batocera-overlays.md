@@ -4,11 +4,13 @@ title: Batocera window overlays, frame-rate box, frame limit and message box ico
 description: How MiSTerStation adds Batocera's on-screen clock, controller activity bar, network and battery indicator, volume box, frame-rate details, FPS limit and message box icons, event-driven and free when unused, with their costs on the DE10-Nano and the differences from Batocera.
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T19:32:09Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:22:14Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bato-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp, title: "Batocera Window.cpp" }
+  - { id: bato43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (init, update, render, onThemeChanged)" }
+  - { id: bato43-mk, resource: https://github.com/batocera-linux/batocera.linux/blob/batocera-43.1/package/batocera/emulationstation/batocera-emulationstation/batocera-emulationstation.mk, title: "batocera-emulationstation.mk of Batocera 43.1 (ES 2c29a330e)" }
   - { id: bato-activity, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ControllerActivityComponent.cpp, title: "Batocera ControllerActivityComponent.cpp" }
   - { id: bato-battery, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/BatteryIndicatorComponent.cpp, title: "Batocera BatteryIndicatorComponent.cpp" }
   - { id: bato-volume, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/VolumeInfoComponent.cpp, title: "Batocera VolumeInfoComponent.cpp" }
@@ -87,6 +89,17 @@ screens.
   menu sizes, see `menu_theme::full_screen_menus`).
 * Lean: the text changes once a minute and the main loop is woken at the
   next minute (`power_saver::wake_in`); Batocera rebuilds it every second.
+* Checked against Batocera 43.1 (ES 2c29a330e[^bato43-mk], no clock
+  patch): its clock code[^bato43-window] is the one above. The Raspberry
+  Pi 4 build of the cabinet (`/usr/bin/emulationstation`, disassembled)
+  has `DrawClock` true in its initialized data, the same `update`
+  (`time`, `localtime`, `tm_year > 100`, 1 s), `render` (`DrawClock`,
+  `mClock`, the menu rule) and `onThemeChanged` (0.94, 0.9965, 0.05, the
+  `system` `helpsystem` fallback); the cabinet's `es_settings.cfg` and
+  `batocera.conf` do not set it, and no NeoGeo file has a `screen` view.
+  A build of that commit run with the NeoGeo theme and the cabinet's
+  `es_settings.cfg` draws the clock in `00000088` at the bottom right of
+  the system and game list views, as here: the port keeps it.
 
 ## Controller activity bar (P2)
 
@@ -357,6 +370,8 @@ descriptors (the route socket, the inotify watch) and nothing per frame.
 
 [^features]: Inventory of Batocera EmulationStation features
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
+[^bato43-window]: Batocera 43.1 Window.cpp (init, update, render, onThemeChanged)
+[^bato43-mk]: batocera-emulationstation.mk of Batocera 43.1 (ES 2c29a330e)
 [^bato-window]: Batocera Window.cpp
 [^bato-activity]: Batocera ControllerActivityComponent.cpp
 [^bato-battery]: Batocera BatteryIndicatorComponent.cpp
