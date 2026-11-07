@@ -33,6 +33,7 @@ use std::rc::Rc;
 
 use crate::app::guis::gui_settings::{self, GuiSettings};
 use crate::app::system_data::{self, SystemData, SystemDataRef};
+use crate::app::system_random_playlist::SystemRandomPlaylist;
 use crate::app::views::gamelist::game_binding::SystemBindingSource;
 use crate::app::views::gamelist::i_game_list_view::input_children;
 use crate::app::views::ui_mode_controller;
@@ -47,6 +48,7 @@ use crate::core::components::i_list::{
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::components::theme_ext::BoundComponents;
+use crate::core::components::video_component::{M3uVideoPlaylist, VideoComponent, VideoPlaylist};
 use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, animate_flags,
 };
@@ -65,6 +67,7 @@ use crate::core::resources::font::{
 use crate::core::resources::resource_manager;
 use crate::core::sound::Sound;
 use crate::core::theme_data::{self, ThemeData, ThemeElement, theme_flags};
+use crate::core::utils::file_system_util;
 use crate::core::{input_manager, power_saver, scripting, settings, text_to_speech, window};
 
 /// Batocera's system view transition: `TransitionStyle`, where `auto` (or
@@ -430,6 +433,9 @@ impl SystemView {
                 });
 
                 let batocera = it.get_theme().is_batocera();
+                if batocera {
+                    set_video_playlists(&background_extras, &it);
+                }
                 let bound_extras = if batocera {
                     BoundComponents::collect(&background_extras)
                 } else {
@@ -507,7 +513,11 @@ impl SystemView {
     /// Batocera's `activateExtras`: while the view shows, the selected
     /// system's extras are shown (their storyboards play) and the others
     /// hidden (paused). Only for Batocera themes.
-    fn activate_extras(&self) {
+    ///
+    /// `hold_videos`: the cursor moves fast (a held direction past the
+    /// first scroll tier): the selected system's videos wait until it
+    /// stops (Batocera starts each one it passes).
+    fn activate_extras(&self, hold_videos: bool) {
         let cursor = self.list.cursor as usize;
         for (i, entry) in self.list.entries.iter().enumerate() {
             if !entry.data.activate_extras {
@@ -515,10 +525,23 @@ impl SystemView {
             }
             let show = i == cursor && self.showing;
             for extra in &entry.data.background_extras {
-                if show {
-                    extra.borrow_mut().on_show();
+                let mut extra = extra.borrow_mut();
+                if show && !(hold_videos && extra.as_any().is::<VideoComponent>()) {
+                    extra.on_show();
                 } else {
-                    extra.borrow_mut().on_hide();
+                    extra.on_hide();
+                }
+            }
+        }
+    }
+
+    /// Batocera's `updateExtras`: `f` on every extra of a Batocera theme
+    /// (ES's extras are never shown or hidden).
+    fn update_extras(&self, mut f: impl FnMut(&mut dyn GuiComponent)) {
+        for entry in &self.list.entries {
+            if entry.data.activate_extras {
+                for extra in &entry.data.background_extras {
+                    f(&mut *extra.borrow_mut());
                 }
             }
         }
@@ -1240,9 +1263,10 @@ impl IListComponent for SystemView {
         }
 
         // Batocera (V12): the selected system's extras are bound to it and
-        // shown, the others hidden
+        // shown, the others hidden; its videos wait while the cursor moves
+        // fast (only one video decodes, none per system passed)
         self.update_extra_bindings();
-        self.activate_extras();
+        self.activate_extras(state == CursorState::Scrolling && self.is_scrolling());
 
         // update help style
         self.update_help_prompts();
@@ -1419,7 +1443,7 @@ impl GuiComponent for SystemView {
     fn on_show(&mut self) {
         self.showing = true;
         // Batocera: the selected system's extras start their storyboards
-        self.activate_extras();
+        self.activate_extras(false);
         // Batocera (T1): the screen reader says the selected system
         if text_to_speech::is_enabled() && !self.list.entries.is_empty() {
             text_to_speech::say(self.get_selected().get_full_name(), false);
@@ -1429,13 +1453,30 @@ impl GuiComponent for SystemView {
     fn on_hide(&mut self) {
         self.showing = false;
         // Batocera: every extra pauses
-        for entry in &self.list.entries {
-            if entry.data.activate_extras {
-                for extra in &entry.data.background_extras {
-                    extra.borrow_mut().on_hide();
-                }
-            }
+        self.update_extras(|extra| extra.on_hide());
+    }
+
+    fn on_screen_saver_activate(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_screen_saver_activate();
         }
+        // Batocera: the extras' videos stop under the screensaver
+        self.update_extras(|extra| extra.on_screen_saver_activate());
+    }
+
+    fn on_screen_saver_deactivate(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_screen_saver_deactivate();
+        }
+        self.update_extras(|extra| extra.on_screen_saver_deactivate());
+    }
+
+    fn top_window(&mut self, is_top: bool) {
+        for c in &self.base.children {
+            c.borrow_mut().top_window(is_top);
+        }
+        // Batocera: the extras' videos pause under a menu
+        self.update_extras(|extra| extra.top_window(is_top));
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
@@ -1668,6 +1709,27 @@ impl GuiComponent for SystemView {
             "system",
         );
         style
+    }
+}
+
+/// Batocera's `loadExtras`: the `video` extras whose path is `{random}`
+/// play the system's game videos, those with a `.m3u` path its list. The
+/// lists are read when the system is first selected.
+fn set_video_playlists(extras: &[ComponentRef], system: &SystemDataRef) {
+    for extra in extras {
+        let mut extra = extra.borrow_mut();
+        let Some(video) = extra.as_any_mut().downcast_mut::<VideoComponent>() else {
+            continue;
+        };
+        let path = video.themed_path();
+        let playlist: Box<dyn VideoPlaylist> = if path.starts_with("{random") {
+            Box::new(SystemRandomPlaylist::video(system.clone()))
+        } else if file_system_util::get_extension(path).to_lowercase() == ".m3u" {
+            Box::new(M3uVideoPlaylist::new(path))
+        } else {
+            continue;
+        };
+        video.set_playlist(Some(playlist));
     }
 }
 
@@ -2007,6 +2069,138 @@ mod tests {
         // the selected system's extras resolve its bindings
         assert_eq!(label(&v, 1), "snes");
         v.update(16);
+        v.on_hide();
+    }
+
+    /// The video extra `i` of system `entry`.
+    fn video_extra(
+        v: &SystemView,
+        entry: usize,
+        i: usize,
+    ) -> std::cell::RefMut<'_, VideoComponent> {
+        std::cell::RefMut::map(
+            v.list.entries[entry].data.background_extras[i].borrow_mut(),
+            |c| c.as_any_mut().downcast_mut::<VideoComponent>().unwrap(),
+        )
+    }
+
+    /// Whether the player of a video extra was asked to play (it decodes).
+    fn decoding(v: &SystemView, entry: usize, i: usize) -> bool {
+        let c = video_extra(v, entry, i);
+        !c.video().video_path().is_empty() && c.v.playing_video_path == c.video().video_path()
+    }
+
+    #[test]
+    fn batocera_video_extras_play_for_the_selected_system_only() {
+        let env = setup();
+        // NeoGeo's console video
+        let theme = "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <video name=\"console\" extra=\"true\"><path>./system.mp4</path>\
+             <pos>0.5 0.17</pos><size>0.475 0.62</size><zIndex>-100</zIndex></video>\
+             </view></theme>";
+        for system in ["nes", "snes", "md"] {
+            env.write(&format!("{system}/theme.xml"), theme);
+            env.write(&format!("{system}/system.mp4"), "");
+            add_system(&env, system, &["a.nes"]);
+        }
+        let mut v = SystemView::new();
+        assert_eq!(
+            video_extra(&v, 1, 0).video().video_path(),
+            format!("{}/snes/system.mp4", env.roms)
+        );
+        // nothing decodes before the view shows
+        assert!((0..3).all(|i| !decoding(&v, i, 0)));
+        v.on_show();
+        assert!(decoding(&v, 0, 0));
+        assert!(!decoding(&v, 1, 0) && !decoding(&v, 2, 0));
+
+        // the selection moves: only the new system's video decodes
+        assert!(v.input(&keyboard(), key("right", 1)));
+        v.input(&keyboard(), key("right", 0));
+        v.update(16);
+        assert!(decoding(&v, 1, 0));
+        assert!(!decoding(&v, 0, 0) && !decoding(&v, 2, 0));
+
+        // under a menu, under the screensaver and hidden: stopped (the
+        // null player cannot pause), back on top: playing again
+        v.top_window(false);
+        assert!(!decoding(&v, 1, 0));
+        v.top_window(true);
+        assert!(decoding(&v, 1, 0));
+        v.on_screen_saver_activate();
+        assert!(!decoding(&v, 1, 0));
+        v.on_screen_saver_deactivate();
+        assert!(decoding(&v, 1, 0));
+        v.on_hide();
+        assert!((0..3).all(|i| !decoding(&v, i, 0)));
+    }
+
+    #[test]
+    fn batocera_video_extras_wait_while_the_carousel_moves_fast() {
+        let env = setup();
+        let theme = "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <video name=\"console\" extra=\"true\"><path>./system.mp4</path></video>\
+             </view></theme>";
+        let names = ["a", "b", "c", "d", "e", "f"];
+        for system in names {
+            env.write(&format!("{system}/theme.xml"), theme);
+            env.write(&format!("{system}/system.mp4"), "");
+            add_system(&env, system, &["a.nes"]);
+        }
+        let mut v = SystemView::new();
+        v.on_show();
+        // a press: the next system's video at once
+        assert!(v.input(&keyboard(), key("right", 1)));
+        assert!(decoding(&v, 1, 0));
+        // held past the first scroll tier: no video while it moves
+        for _ in 0..40 {
+            v.update(16);
+        }
+        let cursor = v.list.cursor as usize;
+        assert!(cursor > 1);
+        assert!((0..names.len()).all(|i| !decoding(&v, i, 0)));
+        // released: the system it stopped on
+        v.input(&keyboard(), key("right", 0));
+        assert!(decoding(&v, cursor, 0));
+        v.on_hide();
+    }
+
+    #[test]
+    fn batocera_random_and_m3u_video_extras() {
+        let env = setup();
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><video>./videos/a.mp4</video></game></gameList>",
+        );
+        env.write("nes/videos/a.mp4", "");
+        env.write("nes/1.mp4", "");
+        env.write("nes/list.m3u", "1.mp4\n");
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <video name=\"random\" extra=\"true\"><path>{random}</path></video>\
+             <video name=\"list\" extra=\"true\"><path>./list.m3u</path></video>\
+             </view></theme>",
+        );
+        add_system(&env, "nes", &["a.nes"]);
+        let mut v = SystemView::new();
+        // the lists are read when the system shows
+        assert_eq!(video_extra(&v, 0, 0).video().video_path(), "");
+        assert!(
+            video_extra(&v, 0, 1)
+                .video()
+                .video_path()
+                .ends_with("list.m3u")
+        );
+        v.on_show();
+        assert_eq!(
+            video_extra(&v, 0, 0).video().video_path(),
+            format!("{}/nes/videos/a.mp4", env.roms)
+        );
+        assert_eq!(
+            video_extra(&v, 0, 1).video().video_path(),
+            format!("{}/nes/1.mp4", env.roms)
+        );
         v.on_hide();
     }
 

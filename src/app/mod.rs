@@ -25,6 +25,7 @@ pub mod scraper_cmd_line;
 pub mod scrapers;
 pub mod services;
 pub mod system_data;
+pub mod system_random_playlist;
 pub mod system_screen_saver;
 pub mod views;
 pub mod volume_control;
