@@ -1721,6 +1721,10 @@ mod tests {
         use crate::core::theme_data::{ThemeEnvironment, set_environment};
 
         let _lock = crate::core::test_lock::lock();
+        // the theme sizes below derive from the screen, which is
+        // process-wide: a 1280x720 one (other tests install tiny screens,
+        // or none, where they would be 0 px)
+        crate::core::components::test_util::screen();
         let previous = crate::core::theme_data::environment();
         let theme = crate::core::components::test_util::theme(
             "<view name=\"basic\">\
