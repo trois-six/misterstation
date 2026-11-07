@@ -5,7 +5,7 @@ okf_version: "0.2"
 # Product
 
 * [Features](features.md) - The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
-* [Quickstart](quickstart.md) - How to build MiSTerStation for a PC, a GPU board or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
+* [Quickstart](quickstart.md) - How to build MiSTerStation for a PC, a GPU board, a Raspberry Pi or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 * [Roadmap](roadmap.md) - The order in which EmulationStation is ported to MiSTerStation, what each wave covers and its status.
 
 # Design
@@ -19,7 +19,7 @@ okf_version: "0.2"
 # Development
 
 * [Reference EmulationStation and differential tests](es-reference.md) - How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
-* [Development](development.md) - The development packages, feature flags, verification commands, ARM test runs and contribution conventions of MiSTerStation.
+* [Development](development.md) - The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 
 # Research
 
