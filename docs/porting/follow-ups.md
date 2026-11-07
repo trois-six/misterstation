@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:48:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:59:18Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -52,11 +52,11 @@ sources:
 | Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); Batocera's `FontScale` outside a Batocera installation (applied there; elsewhere it would change ES's rendering)[^theme-rendering] | see the rendering notes' "Deferred" list |
 | Grid tile video (`showVideoAtDelay`): decode cost and start latency estimated, not measured; untested with a real video file[^theme-rendering] | measure on the DE10-Nano with carbon's Tiles view and video files |
 | On that cabinet, the screen once stayed on the loading screen's "Done." until a key was pressed (sway, GLES, vsync on); not seen again once the GPIO pads' stuck buttons stopped reaching the input | check again on the cabinet and on a Pi under KMS |
-| On a Batocera installation the default font is ES's opensans; Batocera's Linux default (`FONT_PATH_REGULAR`, `FONT_PATH_LIGHT`) is `ubuntu_condensed.ttf`: menus, the clock (both draw it in `00000088`; Batocera's is smaller and lighter, which made it look absent in the cabinet's half-size captures) and default texts differ, and the NeoGeo game list description sits 15 px lower | map the default font paths to `ubuntu_condensed.ttf` on a Batocera installation |
 | Batocera themes: Batocera's renderers neither round drawing positions nor magnify textures without filtering; the NeoGeo carousel logos at half-pixel positions are drawn 0.5 px higher and softer than ours | owner decision: keep ES's rendering in both dialects, or add a Batocera rendering mode (GL only, software-renderer cost to decide) |
 | `<system>.HiddenExt` is applied to counts and collections, not to the game lists (Batocera filters lists too); Batocera's grid view drops an unthemed `md_description` | apply both in the list builder and the grid view |
-| Batocera themes: Batocera's text list clips its rows at the box (no horizontal margins) and starts them at the top (no vertical centering); with NeoGeo long names reach the frame in Batocera | port Batocera's TextListComponent render for the batocera dialect |
-| Batocera themes: `md_video`'s snapshot is the game's image in Batocera (`setSnapshotSource(IMAGE)`), the thumbnail here (black box during the delay or without a player) | snapshot source image in the batocera dialect |
+| Batocera themes: the text list's `<itemTemplate>`, `glowColor`, `extraTextColor`, scrollbar, mouse hover row and opacity are not drawn | port with the rest of Batocera's TextListComponent if a theme needs them |
+| Batocera themes: the detailed view's `md_video` (Batocera creates it when the theme defines one) and the folder snapshot (Batocera's thumbnail grid) | port with DetailedContainer's video |
+| On a Batocera installation Hebrew text falls back to ES's OpenSans Hebrew, Batocera to Rubik | bundle Rubik if a Batocera Hebrew UI must match |
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes
