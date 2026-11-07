@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T21:33:10Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T22:52:54Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -602,6 +602,10 @@ at 600 M instructions per second.
 | gpumem | cabinet memory (GPU renderers) | `gamelist-grid-batocera` (GL, `MaxVRAM` 216) | live heap 74.4 -> 30.7 MB; texels in RAM 63.2 -> 19.4 MB; RSS 261.1 -> 227.3 MB; `getTotalMemUsage` and font VRAM unchanged | none on the DE10-Nano (software renderer unchanged); Raspberry Pi cabinet: about 25-33 MB less private memory |
 | gpumem | cabinet memory (GPU renderers) | `large-startup-batocera` (GL) | live heap 51.5 -> 40.7 MB; texels 21.7 -> 11.0 MB; RSS 228.7 -> 218.5 MB | - |
 | gpumem | software renderer | `large-startup-batocera`, `gamelist-grid-batocera` | texels, heap and screenshots unchanged | none |
+| async | `AsyncImages` (cabinet memory gap) | `large-startup-batocera` with carbon's per-system art, software | textures 130.1 -> 30.0 MB; heap peak 185 -> 81 MB; RSS peak 224 -> 126 MB; `Ir` to the first frame 4,531 M -> 2,971 M (to the end of settle 5,014 M -> 3,773 M); start-up reads 18.9 -> 16.5 MB | about 100 MB of RAM, first frame 2.6 s earlier (2.1 s of CPU) with a Batocera theme of 30 systems |
+| async | `AsyncImages` | same, GL | textures 130.1 -> 30.0 MB; heap peak 174 -> 73 MB; RSS peak 350 -> 263 MB | Raspberry Pi: about 100 MB |
+| async | `AsyncImages` | `gamelist-grid-batocera` | textures 60.7 -> 58.7 MB; heap peak 98.5 -> 96.2 MB; RSS peak +3 to +7 MB (glibc arena of the loader thread) | - |
+| async | `AsyncImages` turned on, RetroPie carbon | `large-startup`, `gamelist-*`, `system-scroll` (software) | textures, texels, bytes read identical; `Ir` to the first frame 769 M -> 751 M, to the end of settle 1,086 M -> 1,112 M | none: kept off for RetroPie themes |
 
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
 profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,
