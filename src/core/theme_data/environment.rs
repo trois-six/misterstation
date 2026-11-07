@@ -73,6 +73,11 @@ pub struct ThemeEnvironment {
     /// Batocera installation only (`FontScale`, the rule of
     /// [`menu_font_scale`]); 1 elsewhere, where ES's sizes are kept.
     pub font_scale: f32,
+    /// Batocera's default font: on a Batocera installation ES's default
+    /// font paths (`FONT_PATH_REGULAR`, `FONT_PATH_LIGHT`) are Batocera's
+    /// Linux default, `ubuntu_condensed.ttf` (see `Font::get`); ES's fonts
+    /// elsewhere.
+    pub batocera_fonts: bool,
     /// The language setting (`fr_FR`); empty is English.
     pub language: String,
     /// `ThemeRegionName` (empty is `eu`).
@@ -105,6 +110,7 @@ impl fmt::Debug for ThemeEnvironment {
             .field("small_screen", &self.small_screen)
             .field("menu_font_scale", &self.menu_font_scale)
             .field("font_scale", &self.font_scale)
+            .field("batocera_fonts", &self.batocera_fonts)
             .field("language", &self.language)
             .field("region", &self.region)
             .field("show_help_prompts", &self.show_help_prompts)
@@ -129,6 +135,7 @@ impl Default for ThemeEnvironment {
             small_screen: false,
             menu_font_scale: 1.0,
             font_scale: 1.0,
+            batocera_fonts: false,
             language: String::new(),
             region: String::new(),
             show_help_prompts: true,
@@ -186,6 +193,7 @@ impl ThemeEnvironment {
             } else {
                 1.0
             },
+            batocera_fonts: crate::core::installation::is_batocera(),
             // Batocera's `system.language` (batocera.conf on a Batocera
             // installation, else the `Language` setting)
             language: crate::core::system_conf::get("system.language"),

@@ -1883,10 +1883,6 @@ pub fn run(argv: &[String]) -> i32 {
             }
             Err(e) => log::error!("{e}"),
         }
-        if !window::init() {
-            log::error!("Window failed to initialize!");
-            return 1;
-        }
         THEME_OUTPUT_SIZE.with(|s| {
             s.set(
                 platform_state
@@ -1894,6 +1890,14 @@ pub fn run(argv: &[String]) -> i32 {
                     .and_then(|p| p.borrow().output_size()),
             );
         });
+        // the window's default fonts (the loading screen's text) already
+        // take Batocera's default font and `FontScale` on a Batocera
+        // installation (installed again below for the themes)
+        install_theme_environment();
+        if !window::init() {
+            log::error!("Window failed to initialize!");
+            return 1;
+        }
 
         if splash_screen {
             let progress_text = "Loading system config...";

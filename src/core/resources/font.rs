@@ -57,6 +57,23 @@ pub fn font_size_large() -> u32 {
 pub const FONT_PATH_LIGHT: &str = ":/opensans_hebrew_condensed_light.ttf";
 /// `FONT_PATH_REGULAR`.
 pub const FONT_PATH_REGULAR: &str = ":/opensans_hebrew_condensed_regular.ttf";
+/// Batocera's Linux `FONT_PATH_REGULAR` and `FONT_PATH_LIGHT` (Ubuntu
+/// Condensed 0.83, the same file as Batocera's): what ES's default font
+/// paths load on a Batocera installation (see [`Font::get`]).
+pub const FONT_PATH_BATOCERA: &str = ":/ubuntu_condensed.ttf";
+
+/// The file loaded for `path`: on a Batocera installation (`batocera`,
+/// `ThemeEnvironment::batocera_fonts`) ES's default font paths are
+/// Batocera's default font, [`FONT_PATH_BATOCERA`] (its Linux
+/// `FONT_PATH_REGULAR` and `FONT_PATH_LIGHT`, the regular and light fonts
+/// alike); any other path, and every path elsewhere, is kept.
+fn default_font_file(path: &str, batocera: bool) -> &str {
+    if batocera && (path == FONT_PATH_REGULAR || path == FONT_PATH_LIGHT) {
+        FONT_PATH_BATOCERA
+    } else {
+        path
+    }
+}
 
 /// ES's default `lineSpacing` argument.
 pub const DEFAULT_LINE_SPACING: f32 = 1.5;
@@ -1037,24 +1054,47 @@ impl Font {
     /// `ThemeEnvironment::font_scale`), with every theme; elsewhere it is
     /// 1 and ES's sizes are kept. The menu theme's fonts take
     /// `MenuFontScale` instead ([`get_unscaled`](Self::get_unscaled)).
+    ///
+    /// On a Batocera installation ES's default font paths
+    /// ([`FONT_PATH_REGULAR`], [`FONT_PATH_LIGHT`]) load Batocera's default
+    /// font, [`FONT_PATH_BATOCERA`], as Batocera's Linux build defines them
+    /// (`ThemeEnvironment::batocera_fonts`); a theme naming one of them in
+    /// its `fontPath` gets that file, as in Batocera
+    /// ([`get_from_theme`](Self::get_from_theme)).
     pub fn get(size: i32, path: &str) -> Rc<Font> {
-        let scale = crate::core::theme_data::environment().font_scale;
-        let size = if scale > 0.0 && scale != 1.0 {
-            (size as f32 * scale) as i32
-        } else {
-            size
-        };
-        Self::get_unscaled(size, path)
+        let env = crate::core::theme_data::environment();
+        Self::get_file(
+            Self::scaled_size(size, env.font_scale),
+            default_font_file(path, env.batocera_fonts),
+            env.batocera_fonts,
+        )
     }
 
     /// [`get`](Self::get) at exactly `size`.
     pub fn get_unscaled(size: i32, path: &str) -> Rc<Font> {
+        let batocera = crate::core::theme_data::environment().batocera_fonts;
+        Self::get_file(size, default_font_file(path, batocera), batocera)
+    }
+
+    /// `size` times Batocera's `FontScale` (see [`get`](Self::get)).
+    fn scaled_size(size: i32, scale: f32) -> i32 {
+        if scale > 0.0 && scale != 1.0 {
+            (size as f32 * scale) as i32
+        } else {
+            size
+        }
+    }
+
+    /// The font of the file `path` at exactly `size` (ES's `Font::get`
+    /// body); an empty path is the default font (Batocera's on a Batocera
+    /// installation, `batocera`).
+    fn get_file(size: i32, path: &str, batocera: bool) -> Rc<Font> {
         // (remembered per path: see `canonical_font_path`)
         let canonical_path = canonical_font_path(path);
 
         let def = (
             if canonical_path.is_empty() {
-                Self::get_default_path().to_owned()
+                default_font_file(Self::get_default_path(), batocera).to_owned()
             } else {
                 canonical_path
             },
@@ -1430,8 +1470,13 @@ impl Font {
             return orig.cloned();
         }
 
+        let env = crate::core::theme_data::environment();
         let mut size = orig.map_or(font_size_medium() as i32, |f| f.size);
-        let mut path = orig.map_or_else(|| Self::get_default_path().to_owned(), |f| f.path.clone());
+        // (`orig`'s path is already the file it loaded)
+        let mut path = orig.map_or_else(
+            || default_font_file(Self::get_default_path(), env.batocera_fonts).to_owned(),
+            |f| f.path.clone(),
+        );
         // `orig`'s size is already scaled (Batocera's `FontScale`)
         let mut scaled = orig.is_some();
 
@@ -1441,17 +1486,18 @@ impl Font {
             scaled = false;
         }
         if properties & theme_flags::FONT_PATH != 0 && elem.has("fontPath") {
+            // the file the theme names, ES's `:/opensans...` included on a
+            // Batocera installation (Batocera loads what the theme names)
             path = elem.get_string("fontPath").to_owned();
         }
 
         // Batocera bug fixed: Batocera scales `orig`'s size again when the
         // element only sets `fontPath` (a font 1.31 times larger each time
         // on a small screen)
-        Some(if scaled {
-            Self::get_unscaled(size, &path)
-        } else {
-            Self::get(size, &path)
-        })
+        if !scaled {
+            size = Self::scaled_size(size, env.font_scale);
+        }
+        Some(Self::get_file(size, &path, env.batocera_fonts))
     }
 
     /// `getMemUsage`: an approximation of VRAM used by this font's texture
@@ -1668,6 +1714,62 @@ mod tests {
         assert_eq!(Font::get_unscaled(20, FONT_PATH_REGULAR).get_size(), 20);
         crate::core::theme_data::set_environment((*previous).clone());
         assert_eq!(Font::get(20, FONT_PATH_REGULAR).get_size(), 20);
+    }
+
+    #[test]
+    fn batocera_installation_default_font_is_ubuntu_condensed() {
+        use crate::core::theme_data::{ThemeEnvironment, set_environment};
+
+        let _lock = crate::core::test_lock::lock();
+        let previous = crate::core::theme_data::environment();
+        let theme = crate::core::components::test_util::theme(
+            "<view name=\"basic\">\
+             <text name=\"a\"><fontSize>0.05</fontSize></text>\
+             <text name=\"b\"><fontPath>:/opensans_hebrew_condensed_light.ttf</fontPath></text>\
+             </view>",
+        );
+        let elem = |name: &str| theme.get_element("basic", name, "text").unwrap().clone();
+        let all = theme_flags::FONT_PATH | theme_flags::FONT_SIZE;
+
+        // elsewhere: ES's files
+        assert!(!previous.batocera_fonts);
+        assert_eq!(
+            Font::get(20, FONT_PATH_REGULAR).get_path(),
+            FONT_PATH_REGULAR
+        );
+        assert_eq!(default_font_file(FONT_PATH_LIGHT, false), FONT_PATH_LIGHT);
+
+        set_environment(ThemeEnvironment {
+            batocera_fonts: true,
+            ..Default::default()
+        });
+        // Batocera's Linux FONT_PATH_REGULAR and FONT_PATH_LIGHT: one file,
+        // one font per size
+        let regular = Font::get(20, FONT_PATH_REGULAR);
+        assert_eq!(regular.get_path(), FONT_PATH_BATOCERA);
+        assert!(Rc::ptr_eq(&regular, &Font::get(20, FONT_PATH_LIGHT)));
+        assert!(Rc::ptr_eq(
+            &regular,
+            &Font::get_unscaled(20, Font::get_default_path())
+        ));
+        assert!(Rc::ptr_eq(&regular, &Font::get(20, "")));
+        // other files are kept
+        assert_eq!(
+            Font::get(20, ":/fonts/icons.ttf").get_path(),
+            ":/fonts/icons.ttf"
+        );
+        // theme fonts: the default font unless the theme names a file
+        let a = Font::get_from_theme(&elem("a"), all, None).unwrap();
+        assert_eq!(a.get_path(), FONT_PATH_BATOCERA);
+        let b = Font::get_from_theme(&elem("b"), all, None).unwrap();
+        assert_eq!(b.get_path(), FONT_PATH_LIGHT);
+        let b = Font::get_from_theme(&elem("b"), all, Some(&regular)).unwrap();
+        assert_eq!(b.get_path(), FONT_PATH_LIGHT);
+        // Ubuntu Condensed's metrics: Batocera 43.1's FONT_SIZE_SMALL line
+        // at 1080 lines (37 px) is 54 px, opensans' 57
+        assert_eq!(Font::get(37, FONT_PATH_REGULAR).get_height(1.5), 54.0);
+        set_environment((*previous).clone());
+        assert_eq!(Font::get(37, FONT_PATH_REGULAR).get_height(1.5), 57.0);
     }
 
     #[test]

@@ -627,4 +627,55 @@ mod tests {
         d.update(150 * 10);
         assert_eq!(d.marquee_offsets().0, 10);
     }
+
+    #[test]
+    fn batocera_installation_description_box_is_batocera_s() {
+        use crate::core::theme_data::{ThemeEnvironment, environment, set_environment};
+
+        /// Puts the previous theme environment back, even on a failure.
+        struct Restore(Rc<ThemeEnvironment>);
+        impl Drop for Restore {
+            fn drop(&mut self) {
+                set_environment((*self.0).clone());
+            }
+        }
+
+        let env = setup();
+        let _rec = crate::core::components::test_util::Recorder::install(1920, 1080);
+        let _restore = Restore(environment());
+        // a Batocera installation: Batocera's default font, Ubuntu
+        // Condensed (no `FontScale` at 1080 lines)
+        set_environment(ThemeEnvironment {
+            batocera_fonts: true,
+            ..Default::default()
+        });
+        env.write("nes/theme.xml", NEOGEO_VIDEO);
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name><desc>A game.</desc>\
+             </game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = VideoGameListView::new(s.get_root_folder());
+        v.set_theme(&s.get_theme());
+        v.on_show();
+
+        // where Batocera 43.1 draws it on the cabinet: (19.2, 999),
+        // 921.6 x 81 (a 54 px line of FONT_SIZE_SMALL)
+        let c = v.md.desc_container.borrow();
+        let (pos, size) = (c.get_position(), c.get_size());
+        assert!((pos.x - 19.2).abs() < 1e-3, "{pos:?}");
+        assert!((pos.y - 999.0).abs() < 1e-2, "{pos:?}");
+        assert!((size.x - 921.6).abs() < 1e-2, "{size:?}");
+        assert!((size.y - 81.0).abs() < 1e-2, "{size:?}");
+        assert!(
+            v.md.description
+                .borrow()
+                .get_font()
+                .unwrap()
+                .get_path()
+                .ends_with("ubuntu_condensed.ttf")
+        );
+    }
 }
