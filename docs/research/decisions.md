@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:03:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T19:02:42Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -98,6 +98,7 @@ Batocera's EmulationStation.
 | Dialects | Chosen per root theme: `retropie` (the strict port, zero extra cost) or `batocera` (`formatVersion` 7 or more, a Batocera construct RetroPie would reject, or Batocera filter / subset attributes) |
 | Menus | ES's menu look, with Batocera's new entries and functions inside; a Batocera theme can still restyle menus through its `menu` view |
 | Shared properties | ES's rendering in both dialects; Batocera's behavior only where it enables something ES ignores |
+| Rendering of `batocera` themes | Decided 2026-11-07, after the NeoGeo theme on a Batocera cabinet: **Batocera themes get Batocera's rendering mode**. When the UI's theme is a `batocera` one, every renderer (GL 2.1 / GLES 2, legacy GL / GLES 1, Vulkan and the software renderer) draws as Batocera's renderers do: no rounding of drawing positions where Batocera doesn't round, and Batocera's texture filtering (`GL_LINEAR` both ways for the textures it creates linear). Decided once per theme load, no per-draw cost for RetroPie themes, which keep ES's exact rendering everywhere ([theme rendering notes](/porting/batocera-theme-rendering.md)) |
 | `ifArch` | `mister` on the DE10-Nano |
 | `tinyScreen` | Decided on the real output resolution, not the internal one |
 | `lang` | From a new language setting |

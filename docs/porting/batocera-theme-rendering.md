@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera theme dialect: rendering in the core components"
-description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), with their costs."
-tags: [porting, batocera, theme, components, renderer, effects, storyboards, bindings, playlists, grid, menus]
+description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
+tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:03:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T19:02:42Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -33,6 +33,7 @@ sources:
   - { id: batocera-text-edit-popup, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis/GuiTextEditPopup.cpp, title: "Batocera GuiTextEditPopup.cpp (RESET)" }
   - { id: batocera-font, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/resources/Font.cpp, title: "Batocera Font.cpp (menuScaling)" }
   - { id: batocera-theme-installer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiThemeInstaller.cpp, title: "Batocera GuiThemeInstaller.cpp (centerWindow)" }
+  - { id: bato43-renderers, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers, title: "Batocera 43.1 es-core/src/renderers (setMatrix, drawRect, createTexture)" }
   - { id: batocera-popups, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis, title: "Batocera es-core/src/guis (GuiInfoPopup, GuiMsgBox...)" }
   - { id: batocera43-textlist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/TextListComponent.h, title: "Batocera 43.1 TextListComponent.h (render, updateCameraOffset, getRowHeight)" }
 ---
@@ -67,9 +68,163 @@ re-implemented from Batocera's behavior; no Batocera code is copied.
   lists, buttons and controls take ES's code paths, ES's images, fonts
   and colors. Videos keep ES's quad (no crop, `picture_effects()`
   `None`).
+* The renderer draws as ES's (positions rounded, ES's texture filters)
+  until a `batocera` theme becomes the UI's theme (see "Batocera's
+  rendering" below); with a RetroPie theme its added tests are a
+  thread-local flag read in `setMatrix`, `drawRect` and
+  `set_texture_linear`, and a byte copied and compared per draw.
 * Test `retropie_themes_create_no_batocera_state`; the reference runs
   (`tests/es_reference*`) and `scripts/compare-screens.sh` baselines are
   unchanged.
+
+## Batocera's rendering
+
+The project owner decided on 2026-11-07 that `batocera` themes get
+Batocera's rendering mode[^decisions]. Batocera 43.1's renderers (ES
+2c29a330e[^bato43-renderers]) differ from ES's in two ways: they keep
+sub-pixel drawing positions where ES rounds them to whole pixels, and
+they filter the textures created `linear` with `GL_LINEAR` both ways
+where ES magnifies every texture with `GL_NEAREST`. On a cabinet with the
+NeoGeo theme, its carousel logos at half-pixel positions were drawn
+0.5 px higher and softer by Batocera than here.
+
+**The switch.** `ViewController::onThemeChanged` (the UI theme, after
+every theme load) calls `renderer::set_batocera_rendering(theme.is_batocera())`
+before the views lay out their vertices. The flag is a thread-local
+`Cell` of its own: with a RetroPie theme the added work is one load in
+`setMatrix`, `drawRect` and `set_texture_linear` and a byte per draw
+command (`DrawCmd::smooth`, in the command's padding: 56 bytes on 64-bit
+targets, 52 on 32-bit ones, as before).
+
+What Batocera rounds and what it doesn't (checked in its sources):
+
+| Place | ES | Batocera 43.1 | Here, Batocera's rendering |
+|---|---|---|---|
+| `Renderer::setMatrix` (GL 2.1, GLES 1.0, GLES 2.0) | translation rounded | `matrix.round()` commented out | not rounded |
+| `Renderer::drawRect` | corners rounded | commented out | not rounded |
+| `ImageComponent::resize` | size rounded (height first) | rounding commented out; `rasterizeAt` of the rounded size | not rounded; rasterized at the rounded size |
+| `ImageComponent::updateVertices` | vertices rounded | only an SVG's (`isScalable`, "in order to be precisely aligned") | only an SVG's |
+| `NinePatchComponent::buildVertices` | vertices rounded | commented out | not rounded |
+| `VideoVlcComponent` size and vertices | rounded | commented out | not rounded (both players) |
+| text: glyph vertices (`buildTextCache`) | rounded | rounded | rounded |
+| text: `TextComponent`, `TextListComponent` matrix | rounded by `setMatrix` | rounded by `renderTextCacheEx` (`trans.round()`, the glow's too) | rounded |
+| text drawn with `renderTextCache` after `setMatrix` (buttons, sliders, date and text editors) | rounded by `setMatrix` | not rounded | not rounded |
+| `RatingComponent` vertices | rounded | rounded | rounded |
+| clip rectangles | integers computed by each component | the same (`getScreenRect` rounds) | unchanged |
+
+Texture filters (`createTexture(type, linear, repeat, ...)`):
+
+| Texture | ES | Batocera | Here, Batocera's rendering |
+|---|---|---|---|
+| images | min `GL_LINEAR`, mag `GL_NEAREST` | min `GL_LINEAR`, mag `GL_LINEAR` when created `linear`, else `GL_NEAREST`; no mipmaps | the same, per draw |
+| font atlases | min and mag `GL_NEAREST` | created `linear`: both `GL_LINEAR` | both `GL_LINEAR` |
+
+The images Batocera creates `linear`: `ImageComponent`s with
+`setIsLinear(true)` or a theme's `linearSmooth` (the system carousel's
+logos, `CarouselComponent`'s logos of `imageSource` `image`, the help
+icons, `GuiMsgBox`'s image, `GuiInputConfig`'s icons, the scraper's
+result thumbnail), nine-patches, the rating stars, the controller
+activity icons, and a video's texture with `linearSmooth`. Batocera keys
+its texture cache on the flag (one texture per path and filter); here the
+texture is shared and the filter is a property of the draw:
+`renderer::set_texture_linear(true)` after binding the texture marks the
+draw (`DrawCmd::smooth`); every `bind_texture` resets it, and it is
+ignored with ES's rendering.
+
+Per renderer:
+
+* **GL 2.1 / GLES 2.0** (`backend/gl.rs`): a texture's GL name remembers
+  which filters it has (ES's or `GL_LINEAR` both ways); binding it for a
+  draw of the other kind sets `GL_TEXTURE_MIN_FILTER` and
+  `GL_TEXTURE_MAG_FILTER` (two `glTexParameteri`, only when the kind
+  changes: never with ES's rendering). Batches split where the kind
+  changes. GPU cost: none measurable (the GPU filters anyway).
+* **Legacy GL 1.4 / GLES 1.0** (`backend/gl_legacy.rs`): the same with
+  `glTexParameterf`.
+* **Vulkan** (`backend/vulkan`): two more samplers (`GL_LINEAR` both ways,
+  clamped and repeated); a texture gets a second descriptor set the first
+  time it is drawn filtered (none with ES's rendering).
+* **Software renderer** (`renderer/software.rs`): positions were already
+  sampled at pixel centers with GL's fill rules, so sub-pixel quads land
+  where GL puts them. A filtered draw (`cmd.smooth`) of an RGBA texture
+  below two texels per pixel, magnified included, takes the `GL_LINEAR`
+  path that minification between one and two texels per pixel already
+  had (8-bit weights as llvmpipe, the vectorized row and column passes);
+  above two, the box-filtered mip levels as before. Font atlases are
+  filtered at any scale, by the same arithmetic on alpha bytes (spans:
+  `rect_spans`; rotated quads: `triangle`). A quad whose pixel centers
+  fall on texel centers (a texture drawn at its size on whole pixels:
+  glyphs, most images) samples one texel: it keeps the nearest loops,
+  bit for bit, so text and unscaled images cost nothing more.
+
+Costs (software renderer, callgrind on the PC, rasterizer instructions;
+DE10-Nano at 600 M instructions per second): measured with the wave 6 harness on
+`large-startup-batocera`, `menus-batocera` and `gamelist-grid-batocera`
+(Batocera's carbon), before and after, the `renderer::software`
+functions' own instructions divided by the pixels they drew (perf-stats)
+per phase:
+
+| Scenario / phase | Instructions per drawn pixel |
+|---|---|
+| `large-startup-batocera` / settle (the system view: carbon's SVG logos at sub-pixel carousel positions, filtered) | 455.5 -> 544.7 |
+| `menus-batocera` / main-menu, submenu, option-popup, msgbox, text-entry, close (nine-patch frames and button labels filtered; the rows' text on texel centers) | 385.3 -> 378.3, 320.8 -> 313.5, 299.4 -> 299.6, 317.5 -> 312.4, 293.3 -> 291.8, 288.5 -> 290.7 (unchanged within the runs' noise) |
+| `gamelist-grid-batocera` / list-steps, list-hold, list-pages, list-back | 300.9 -> 295.5, 280.5 -> 297.8, 304.3 -> 310.3, 285.2 -> 312.1 |
+
+(These counts include the dirty-rectangle bookkeeping and the frame copy
+the profiling build attributes to the rasterizer, so they are larger
+than the spans-only figures of the [native backend notes](/porting/backend-native.md).)
+DE10-Nano estimate (600 M instructions per second): menus unchanged; a
+grid frame 0 to 10 % more rasterizer work (at most about 2 ms of a 24 ms
+scrolling frame); the system view's start-up phase 7 % more rasterizer
+instructions in all (910 M -> 973 M for the same screens), about 20 %
+more per drawn pixel where the carousel's logos are redrawn filtered:
+the logos' own pixels cost what minified ones already did (the
+`bench_spans` system view: 63.8 M instructions per frame sampled
+nearest, 70.4 M filtered), so a carousel step costs about 10 % more,
+the price of drawing Batocera's filtered, unrounded logos without a
+GPU; static screens unchanged (nothing redrawn). The filtering runs only on `smooth` draws off texel
+centers; RetroPie themes: unchanged (no `smooth` draw).
+
+Comparison with Batocera 43.1 (a local build of 2c29a330e, GL through
+llvmpipe, against the software renderer, NeoGeo theme at 1280x720,
+the system view and the game list, regions without video or clock: the
+left carousel logo, the help panel image, the top-right header image,
+the "select a system" image, the game list's header, list frame, rating
+stars and players count). Pixels differing by more than 2 % (ImageMagick
+AE, fuzz 2 %), before -> after:
+
+| Region | Software renderer | GL 2.1 (llvmpipe) |
+|---|---|---|
+| system view, carousel logo (620x200) | 1,651 -> 1,610 | 1,646 -> 1,602 |
+| system view, help panel (620x105) | 1,272 -> 1,061 | 1,260 -> 1,047 |
+| system view, header (520x125) | 2,220 -> 1,338 | 2,204 -> 1,265 |
+| system view, "select a system" (460x75) | 1,366 -> 1,048 | 1,364 -> 1,047 |
+| game list, header and list frame | 0 -> 0 (2 -> 2 in the frame) | 0 -> 0 |
+| game list, help panel (620x105) | 1,532 -> 1,478 | 1,522 -> 1,466 |
+| game list, rating stars (200x70) | 122 -> 0 | 122 -> 0 |
+| game list, players count (80x80, text) | 101 -> 101 | 101 -> 101 |
+
+The carousel logo now sits on the same rows as Batocera's (it was half a
+pixel lower, rounded) and the stars are identical.
+
+Remaining differences: Batocera loads every image larger than its
+component's maximum size rescaled to it with a box filter (`ImageIO`,
+`FreeImage_Rescale(..., FILTER_BOX)`, the `OptimizeVRAM` of its
+`TextureData`), then filters the rescaled texture; here images keep their
+size (or the 2x box steps of `OptimizeVRAM`) and are minified by the
+renderer, so minified edges differ by a level or two of gray (the
+system view's logo, the help panel). Text layout differences (the
+players count of the game list) are not rendering.
+
+Tests: `batocera_rendering_keeps_sub_pixel_positions_and_linear_textures`
+(renderer), `smooth_quads_magnify_like_gl_linear` (exact GL weights, RGBA
+and alpha, and texel-centered quads drawn exactly),
+`smooth_spans_draw_what_the_general_loop_draws` (2,000 random filtered
+RGBA and alpha quads, spans against the general loop, bit for bit), the
+random quads of the other span tests filtered one time in four,
+`batocera_rendering_keeps_fractional_sizes_and_vertices`
+(`ImageComponent`), `samplers_cover_filter_and_wrap_combinations`
+(Vulkan).
 
 ## Files
 
@@ -833,9 +988,10 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   baked texture.
 * Kawase blurs are approximated by a reduced-resolution triple box blur of
   similar radius.
-* Image `linearSmooth` is stored; the software renderer magnifies with
-  nearest sampling as for every ES texture. Video `linearSmooth` gives
-  pictures interpolated by the players' scalers (on every backend).
+* Image `linearSmooth` filters the image with `GL_LINEAR` (see
+  "Batocera's rendering"). Video `linearSmooth` also gives pictures
+  interpolated by the players' scalers at the drawn size (on every
+  backend), drawn filtered.
 * Grid tile video: the player is created when a tile with a video is
   first selected (Batocera creates one per tile with the theme), and the
   existence of the video file is checked by the player opening it
@@ -1076,3 +1232,4 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera-font]: Batocera Font.cpp (menuScaling)
 [^batocera-theme-installer]: Batocera GuiThemeInstaller.cpp (centerWindow)
 [^batocera43-textlist]: Batocera 43.1 TextListComponent.h (render, updateCameraOffset, getRowHeight)
+[^bato43-renderers]: Batocera 43.1 es-core/src/renderers (setMatrix, drawRect, createTexture)

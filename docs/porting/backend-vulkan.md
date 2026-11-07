@@ -4,7 +4,7 @@ title: "Platform backend: Vulkan renderer"
 description: Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
 tags: [backend, vulkan, renderer, sdl2, shaders]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:55:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:02:28Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -187,6 +187,12 @@ generator word, which records the compiler version);
   `CLAMP_TO_EDGE`. No mipmaps. `maxLod` is 0.25: with 0, Vulkan clamps
   the level of detail to 0 and every lookup counts as magnified, losing
   the linear minification of an unmipmapped GL texture[^vk-spec].
+  Two more (wrap only) filter `LINEAR` both ways for Batocera's rendering
+  (`batocera` themes, draws marked `smooth`): a texture gets a second
+  descriptor set pointing at one of them the first time it is drawn so
+  (none with ES's rendering), freed with the texture; see the
+  [theme rendering notes](/porting/batocera-theme-rendering.md),
+  "Batocera's rendering".
 * Descriptor sets come from pools of 64 created with
   `FREE_DESCRIPTOR_SET`, added when all are full; freed sets are reused.
 * Dropping the last `Texture` reference drops the `Slot`, which pushes
@@ -274,7 +280,7 @@ What makes the pixels match the GL and software backends:
 | Aspect | Software backend | GL backend | Vulkan backend |
 |---|---|---|---|
 | Pixel coverage | pixel centers, top-left rule | GL rasterization (pixel centers, top-left on all common drivers) | Vulkan rasterization (same) |
-| Magnification | nearest | `GL_NEAREST` | `NEAREST` |
+| Magnification | nearest (Batocera's rendering, `smooth` draws: `GL_LINEAR`) | `GL_NEAREST` (`smooth`: `GL_LINEAR`) | `NEAREST` (`smooth`: `LINEAR`) |
 | Minification of `linear` textures | `GL_LINEAR` on the base level below 2 texels per pixel, box-filtered mip levels from 2 | `GL_LINEAR`, no mipmaps | `LINEAR`, no mipmaps |
 | Blending | 8-bit fixed point, `glBlendFunc` factors, framebuffer alpha = 1 | `glBlendFunc` | pipeline blend state, alpha not written (stays 1) |
 | Untextured draws | vertex color | color-only shader | color-only shader |

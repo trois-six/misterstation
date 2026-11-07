@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:56:18Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:02:28Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -657,8 +657,17 @@ above 1. The software renderer follows it by footprint:
 | above 1, below 2 | `GL_LINEAR` on the base level | `GL_LINEAR` on the base level, as llvmpipe filters 8-bit textures: the coordinate at the pixel center times the size and 256, truncated, minus 128 (half a texel); the integer part and the next texel, clamped or wrapped; an 8-bit weight; `a + floor((b - a) * w / 256)` per channel along the row, then between the rows |
 | 2 and above | `GL_LINEAR` on the base level | nearest texel of the box-filtered mip level `floor(log2(footprint))` (smoother; `OptimizeVRAM` relies on these levels) |
 
+With Batocera's rendering (`batocera` themes), draws marked `smooth`
+(the textures Batocera creates `linear`) take the `GL_LINEAR` row below
+two texels per pixel, magnification included, and font atlases at any
+footprint (alpha bytes, same arithmetic); a quad whose pixel centers
+fall on texel centers keeps the nearest loops (bit for bit); see the
+[theme rendering notes](/porting/batocera-theme-rendering.md),
+"Batocera's rendering".
+
 Rotated quads (`triangle`) sample the nearest texel of the level their
-footprint picks. Before the middle row was added, the carousel's side
+footprint picks (`smooth` draws: `GL_LINEAR` below two texels per
+pixel, font atlases at any footprint). Before the middle row was added, the carousel's side
 logos (386 texels over 320 pixels), carbon's header bar (196 rows over
 115) and the help bar background (58 over 47) were drawn sharper than
 in ES; they are now identical to the reference screenshots (see the

@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T12:31:05Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:02:28Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -167,6 +167,13 @@ in the main loop like in ES.
 
 ## Textures
 
+* Filters: ES's (`GL_LINEAR` minification for images, `GL_NEAREST` for
+  font atlases, `GL_NEAREST` magnification); with Batocera's rendering
+  (`batocera` themes), draws marked `smooth` use `GL_LINEAR` both ways.
+  The GL name remembers which kind it has and two `glTexParameteri` calls
+  switch it when a draw needs the other (never with ES's rendering); see
+  the [theme rendering notes](/porting/batocera-theme-rendering.md),
+  "Batocera's rendering".
 * RGBA texels are `0xAARRGGBB` words in RAM:
   * desktop GL: `GL_BGRA` + `GL_UNSIGNED_INT_8_8_8_8_REV`, uploaded as-is;
   * GLES with `GL_EXT_texture_format_BGRA8888` on little-endian:
