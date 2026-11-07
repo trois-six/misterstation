@@ -18,7 +18,7 @@ okf_version: "0.2"
 
 # Development
 
-* [Reference EmulationStation and differential tests](es-reference.md) - How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless, what they cover, the divergences found and the plan for golden screenshots.
+* [Reference EmulationStation and differential tests](es-reference.md) - How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), what they cover, the divergences found and the plan for golden screenshots.
 * [Development](development.md) - The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 
 # Research

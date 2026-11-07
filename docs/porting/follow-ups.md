@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:59:18Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:15:18Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -27,7 +27,6 @@ sources:
 
 | Gap | ES behavior | Fix |
 |---|---|---|
-| The selected carousel logo still differs from ES's screenshot (135 of the 2478 system figure; side logos, header bar and help bar are identical since `GL_LINEAR` minification)[^es-reference] | its footprint is exactly 1 (383 texels over 384 pixels): GL 2.1 magnifies with `GL_NEAREST`, as the software renderer does, but llvmpipe picks `GL_LINEAR` on most 2x2 pixel quads from floating-point derivatives | none on our side; confirm on a real GPU (Raspberry Pi, GL renderer) and close |
 
 # Input (CEC)
 
@@ -51,7 +50,7 @@ sources:
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
 | Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); Batocera's `FontScale` outside a Batocera installation (applied there; elsewhere it would change ES's rendering)[^theme-rendering] | see the rendering notes' "Deferred" list |
 | Grid tile video (`showVideoAtDelay`): decode cost and start latency estimated, not measured; untested with a real video file[^theme-rendering] | measure on the DE10-Nano with carbon's Tiles view and video files |
-| On that cabinet, the screen once stayed on the loading screen's "Done." until a key was pressed (sway, GLES, vsync on); not seen again once the GPIO pads' stuck buttons stopped reaching the input | check again on the cabinet and on a Pi under KMS |
+| On that cabinet, the screen once stayed on the loading screen's "Done." until a key was pressed (sway, GLES, vsync on); not reproduced offscreen on NVIDIA, Intel and llvmpipe (GLES, VSync, loading screen, held or noisy gamepad buttons, every PowerSaverMode: see the reference comparison's start-up checks); SDL 2.32 and 3.2 drop a swap only for a hidden or unconfigured window | check under sway's headless backend (Debian `sway grim`), on the cabinet and on a Pi under KMS |
 | Batocera themes: Batocera's renderers neither round drawing positions nor magnify textures without filtering; the NeoGeo carousel logos at half-pixel positions are drawn 0.5 px higher and softer than ours | owner decision: keep ES's rendering in both dialects, or add a Batocera rendering mode (GL only, software-renderer cost to decide) |
 | `<system>.HiddenExt` is applied to counts and collections, not to the game lists (Batocera filters lists too); Batocera's grid view drops an unthemed `md_description` | apply both in the list builder and the grid view |
 | Batocera themes: the text list's `<itemTemplate>`, `glowColor`, `extraTextColor`, scrollbar, mouse hover row and opacity are not drawn | port with the rest of Batocera's TextListComponent if a theme needs them |
