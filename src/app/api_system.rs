@@ -21,6 +21,14 @@
 use crate::core::components::system_status;
 use crate::core::system_conf;
 
+mod content;
+mod disks;
+mod hardware;
+
+pub use content::*;
+pub use disks::*;
+pub use hardware::*;
+
 /// Batocera's `ApiSystem::ScriptId`: the features tied to a script.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ScriptId {
@@ -131,16 +139,48 @@ pub fn execute_script(command: &str) -> bool {
 }
 
 /// `executeScript(command, func)`: runs `command`, `func` called with each
-/// line of its output; the last line and the exit code.
+/// line of its output as it comes; the last line and the exit code.
 pub fn execute_script_with(command: &str, func: Option<&dyn Fn(&str)>) -> (String, i32) {
     log::info!("ApiSystem::executeScript -> {command}");
-    let (lines, code) = runner::popen(command);
-    if let Some(func) = func {
-        for line in &lines {
+    let mut last = String::new();
+    let code = runner::popen_with(command, &mut |line| {
+        if let Some(func) = func {
             func(line);
         }
+        line.clone_into(&mut last);
+    });
+    (last, code)
+}
+
+/// Runs `command` as Batocera's long scripts do (`updateSystem`,
+/// `backupSystem`, `installSystem`): each output line to `func` as it
+/// comes and to `log_name` in the log folder (written from scratch), then
+/// `Exit code : <code>` when `log_exit_code`; the last line and the exit
+/// code.
+pub(crate) fn execute_logged_script(
+    command: &str,
+    log_name: &str,
+    log_exit_code: bool,
+    func: &dyn Fn(&str),
+) -> (String, i32) {
+    use std::io::Write;
+
+    let log_path = format!("{}/{log_name}", crate::core::paths::get().log);
+    let mut log = std::fs::File::create(&log_path).ok();
+    let mut last = String::new();
+    let code = runner::popen_with(command, &mut |line| {
+        if let Some(log) = &mut log {
+            let _ = writeln!(log, "{line}");
+        }
+        func(line);
+        line.clone_into(&mut last);
+    });
+    if let Some(log) = &mut log
+        && log_exit_code
+    {
+        let _ = writeln!(log, "Exit code : {code}");
     }
-    (lines.last().cloned().unwrap_or_default(), code)
+    (last, code)
 }
 
 /// `executeEnumerationScript(command)`: the lines of `command`'s output.
@@ -623,6 +663,17 @@ pub mod runner {
     /// exit code.
     #[cfg(not(test))]
     pub fn popen(command: &str) -> (Vec<String>, i32) {
+        let mut lines = Vec::new();
+        let code = popen_with(command, &mut |line| lines.push(line.to_owned()));
+        (lines, code)
+    }
+
+    /// `popen(command)` read line by line: `func` gets each output line
+    /// (without its newline) as soon as the command writes it; the exit
+    /// code (`-1` when it did not start or did not exit). The read blocks
+    /// on the pipe: nothing runs between two lines.
+    #[cfg(not(test))]
+    pub fn popen_with(command: &str, func: &mut dyn FnMut(&str)) -> i32 {
         use std::io::{BufRead, BufReader};
         use std::process::{Command, Stdio};
 
@@ -635,17 +686,15 @@ pub mod runner {
             Ok(child) => child,
             Err(e) => {
                 log::error!("Error executing {command}: {e}");
-                return (Vec::new(), -1);
+                return -1;
             }
         };
-        let mut lines = Vec::new();
         if let Some(out) = child.stdout.take() {
             for line in BufReader::new(out).split(b'\n').map_while(Result::ok) {
-                lines.push(String::from_utf8_lossy(&line).into_owned());
+                func(&String::from_utf8_lossy(&line));
             }
         }
-        let code = child.wait().ok().and_then(|s| s.code()).unwrap_or(-1);
-        (lines, code)
+        child.wait().ok().and_then(|s| s.code()).unwrap_or(-1)
     }
 
     /// `system(command)`: its exit code (`-1` when it did not exit).
@@ -669,11 +718,14 @@ pub mod runner {
     pub use fake::*;
 
     /// The commands' fake (test builds): it records the commands and
-    /// answers what the test set, never starting a process. Per thread.
+    /// answers what the test set, never starting a process. Per thread: a
+    /// thread that set nothing uses the fake a test [`share`]d (the menus'
+    /// background calls), else an empty one.
     #[cfg(test)]
     pub mod fake {
         use std::cell::RefCell;
         use std::collections::HashMap;
+        use std::sync::{Arc, Mutex, PoisonError};
 
         #[derive(Default)]
         struct Fake {
@@ -684,19 +736,66 @@ pub mod runner {
             ip: Option<String>,
         }
 
+        type Shared = Arc<Mutex<Fake>>;
+
         thread_local! {
-            static FAKE: RefCell<Fake> = RefCell::new(Fake::default());
+            /// This thread's fake, once it set something.
+            static FAKE: RefCell<Option<Shared>> = const { RefCell::new(None) };
         }
 
-        /// Forgets everything set and recorded.
+        /// The fake of the threads that set nothing ([`share`]).
+        static SHARED: Mutex<Option<Shared>> = Mutex::new(None);
+
+        fn shared() -> std::sync::MutexGuard<'static, Option<Shared>> {
+            SHARED.lock().unwrap_or_else(PoisonError::into_inner)
+        }
+
+        /// This thread's fake, made if needed.
+        fn own() -> Shared {
+            FAKE.with(|f| {
+                f.borrow_mut()
+                    .get_or_insert_with(|| Arc::new(Mutex::new(Fake::default())))
+                    .clone()
+            })
+        }
+
+        /// The fake this thread reads: its own, else the shared one, else
+        /// an empty one.
+        fn current() -> Shared {
+            FAKE.with(|f| f.borrow().clone())
+                .or_else(|| shared().clone())
+                .unwrap_or_default()
+        }
+
+        fn with<R>(fake: &Shared, f: impl FnOnce(&mut Fake) -> R) -> R {
+            f(&mut fake.lock().unwrap_or_else(PoisonError::into_inner))
+        }
+
+        /// Forgets everything set and recorded; this thread's fake is no
+        /// longer shared.
         pub fn reset() {
-            FAKE.with(|f| *f.borrow_mut() = Fake::default());
+            let old = FAKE.with(|f| f.borrow_mut().take());
+            let mut shared = shared();
+            if let (Some(old), Some(s)) = (&old, &*shared)
+                && Arc::ptr_eq(old, s)
+            {
+                *shared = None;
+            }
+            drop(shared);
+            own();
+        }
+
+        /// The other threads that set nothing use this thread's fake (the
+        /// menus' background calls, under the test lock) until [`reset`].
+        pub fn share() {
+            crate::core::test_lock::assert_held("api_system::runner::share");
+            *shared() = Some(own());
         }
 
         /// `command` prints `lines` and exits with `code`.
         pub fn set_output(command: &str, lines: &[&str], code: i32) {
-            FAKE.with(|f| {
-                f.borrow_mut().outputs.insert(
+            with(&own(), |f| {
+                f.outputs.insert(
                     command.to_owned(),
                     (lines.iter().map(|l| (*l).to_owned()).collect(), code),
                 );
@@ -705,43 +804,49 @@ pub mod runner {
 
         /// `command` run by `system()` exits with `code` (0 by default).
         pub fn set_code(command: &str, code: i32) {
-            FAKE.with(|f| {
-                f.borrow_mut().codes.insert(command.to_owned(), code);
+            with(&own(), |f| {
+                f.codes.insert(command.to_owned(), code);
             });
         }
 
         /// The programs found in `/usr/bin`.
         pub fn set_executables(names: &[&str]) {
-            FAKE.with(|f| {
-                f.borrow_mut().files = names.iter().map(|n| format!("/usr/bin/{n}")).collect();
+            with(&own(), |f| {
+                f.files = names.iter().map(|n| format!("/usr/bin/{n}")).collect();
             });
         }
 
         /// What `getIpAddress` answers.
         pub fn set_ip_address(ip: &str) {
-            FAKE.with(|f| f.borrow_mut().ip = Some(ip.to_owned()));
+            with(&own(), |f| f.ip = Some(ip.to_owned()));
         }
 
         pub(crate) fn fake_ip_address() -> Option<String> {
-            FAKE.with(|f| f.borrow().ip.clone())
+            with(&current(), |f| f.ip.clone())
         }
 
         /// The commands run since the last call.
         pub fn take_commands() -> Vec<String> {
-            FAKE.with(|f| std::mem::take(&mut f.borrow_mut().commands))
+            with(&current(), |f| std::mem::take(&mut f.commands))
         }
 
         pub fn popen(command: &str) -> (Vec<String>, i32) {
-            FAKE.with(|f| {
-                let mut f = f.borrow_mut();
+            with(&current(), |f| {
                 f.commands.push(command.to_owned());
                 f.outputs.get(command).cloned().unwrap_or((Vec::new(), 127))
             })
         }
 
+        pub fn popen_with(command: &str, func: &mut dyn FnMut(&str)) -> i32 {
+            let (lines, code) = popen(command);
+            for line in &lines {
+                func(line);
+            }
+            code
+        }
+
         pub fn system(command: &str) -> i32 {
-            FAKE.with(|f| {
-                let mut f = f.borrow_mut();
+            with(&current(), |f| {
                 f.commands.push(command.to_owned());
                 f.codes
                     .get(command)
@@ -752,7 +857,7 @@ pub mod runner {
         }
 
         pub fn exists(path: &str) -> bool {
-            FAKE.with(|f| f.borrow().files.iter().any(|p| p == path))
+            with(&current(), |f| f.files.iter().any(|p| p == path))
         }
     }
 }

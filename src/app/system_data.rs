@@ -2286,6 +2286,28 @@ fn read_config(path: &str) -> Option<Vec<SystemNode>> {
     )
 }
 
+/// Batocera's `SystemData::getKnownSystemNames`: the name and full name of
+/// every system `es_systems.cfg` and its overlays declare (with games or
+/// not), read from the files (the content downloader's groups).
+pub fn get_known_system_names() -> std::collections::BTreeMap<String, String> {
+    let mut ret = std::collections::BTreeMap::new();
+    let path = SystemData::get_config_path(false);
+    if !file_system_util::exists(&path) {
+        return ret;
+    }
+    let Some(mut systems) = read_config(&path) else {
+        return ret;
+    };
+    load_additional_config(&mut systems, &path);
+    for system in systems {
+        if system.name.is_empty() || system.fullname.is_empty() {
+            continue;
+        }
+        ret.insert(system.name, system.fullname);
+    }
+    ret
+}
+
 /// `systemCount == 0 ? 0 : currentSystem / systemCount`.
 ///
 /// ES quirk: integer division, so the "Favorites" step shows 100% (or 0%).

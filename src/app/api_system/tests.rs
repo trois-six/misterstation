@@ -247,3 +247,295 @@ fn file_manager_runs_its_launcher() {
     set_code("filemanagerlauncher", 1);
     assert!(!launch_file_manager());
 }
+
+#[test]
+fn bios_informations_are_parsed_by_system() {
+    reset();
+    set_output(
+        "batocera-systems",
+        &[
+            "> adam",
+            "MISSING 4fe4f6800076ea3d897d4285653447bd bios/adam.zip",
+            "INVALID 0423e9e9bf5036aa1e9d656b6a1f842c bios/a file.zip",
+            "> amiga1200",
+            "MISSING - bios/kick.A1200",
+            "not-a-file",
+        ],
+        0,
+    );
+    let bios = get_bios_informations("");
+    assert_eq!(take_commands(), ["batocera-systems"]);
+    assert_eq!(bios.len(), 2);
+    assert_eq!(bios[0].name, "adam");
+    assert_eq!(
+        bios[0].bios[1],
+        BiosFile {
+            status: "INVALID".into(),
+            md5: "0423e9e9bf5036aa1e9d656b6a1f842c".into(),
+            path: "bios/a file.zip".into(),
+        }
+    );
+    // a line of fewer than three words is not a file
+    assert_eq!(bios[1].bios.len(), 1);
+
+    // the launch check filters on the system; "No missing bios" is none
+    set_output("batocera-systems --filter 'psx'", &["No missing bios"], 0);
+    assert!(!has_missing_bios("psx"));
+    set_output(
+        "batocera-systems --filter 'adam'",
+        &["> adam", "MISSING x bios/adam.zip"],
+        0,
+    );
+    assert!(has_missing_bios("adam"));
+    set_output(
+        "batocera-systems --filter 'adam'",
+        &["> adam", "INVALID x bios/adam.zip"],
+        0,
+    );
+    assert!(!has_missing_bios("adam"));
+}
+
+#[test]
+fn shader_sets_are_the_folders_with_rendering_defaults() {
+    let dir = tempfile::tempdir().unwrap();
+    let user = dir.path().join("user/configs");
+    let system = dir.path().join("system/configs");
+    for folder in [
+        system.join("scanlines"),
+        system.join("retro"),
+        system.join("empty"),
+        user.join("mine"),
+        user.join("retro"),
+    ] {
+        std::fs::create_dir_all(&folder).unwrap();
+        if !folder.ends_with("empty") {
+            std::fs::write(folder.join("rendering-defaults.yml"), "").unwrap();
+        }
+    }
+    // the configs folder's own file is not a set
+    std::fs::write(system.join("rendering-defaults.yml"), "").unwrap();
+    let list = get_shader_list_in(&[user.to_str().unwrap(), system.to_str().unwrap()]);
+    assert_eq!(list, ["mine", "retro", "scanlines"]);
+}
+
+#[test]
+fn video_filters_are_the_filt_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let a = dir.path().join("a");
+    let b = dir.path().join("b");
+    std::fs::create_dir_all(&a).unwrap();
+    std::fs::create_dir_all(&b).unwrap();
+    for f in [
+        a.join("2xsai.filt"),
+        a.join("readme.txt"),
+        b.join("2xsai.filt"),
+        b.join("blargg.filt"),
+    ] {
+        std::fs::write(f, "").unwrap();
+    }
+    let list = get_video_filter_list_in(&[a.to_str().unwrap(), b.to_str().unwrap(), ""]);
+    // listed once though in both folders (Batocera bug fixed)
+    assert_eq!(list, ["2xsai", "blargg"]);
+}
+
+#[test]
+fn store_packages_are_read_from_the_xml_list() {
+    let xml = "<packages>\
+        <package><name>pkg1</name><repository>batocera</repository>\
+        <available_version>1.0</available_version><description>Package one</description>\
+        <group>sys-snes</group><license>MIT</license><license>GPL</license>\
+        <packager>me</packager><status>installed</status><arch>any</arch>\
+        <download_size>2048</download_size><installed_size>4096</installed_size>\
+        <preview_url>http://x/p.png</preview_url></package>\
+        <package><description>no name</description></package>\
+        </packages>";
+    let packages = parse_store_packages(xml);
+    assert_eq!(packages.len(), 1);
+    let p = &packages[0];
+    assert_eq!(p.name, "pkg1");
+    assert_eq!(p.licenses, ["MIT", "GPL"]);
+    assert_eq!((p.download_size, p.installed_size), (2048, 4096));
+    assert!(p.is_installed());
+    assert!(parse_store_packages("").is_empty());
+    assert!(parse_store_packages("<other/>").is_empty());
+
+    reset();
+    let lines = std::cell::RefCell::new(Vec::new());
+    set_output("batocera-store install 'pkg 1'", &["a >>>10", "b"], 0);
+    let (last, code) =
+        install_batocera_store_package("pkg 1", &|l| lines.borrow_mut().push(l.to_owned()));
+    assert_eq!((last.as_str(), code), ("b", 0));
+    assert_eq!(*lines.borrow(), ["a >>>10", "b"]);
+    uninstall_batocera_store_package("pkg", &|_| {});
+    refresh_batocera_store_package_list();
+    update_batocera_store_package_list();
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-store install 'pkg 1'",
+            "batocera-store remove 'pkg'",
+            "batocera-store refresh",
+            "batocera-store clean-all",
+            "batocera-store update",
+        ]
+    );
+}
+
+#[test]
+fn bezels_are_read_from_their_list() {
+    let lines: Vec<String> = [
+        "[I] snes http://bezels/snes /userdata/decorations/thebezelproject/games/snes",
+        "[A]\tnes\t-\t/folder",
+        "[A] ? http://x",
+        "[X] gba http://x",
+        "[A]",
+        "[A] sms -",
+    ]
+    .iter()
+    .map(|s| (*s).to_owned())
+    .collect();
+    let bezels = parse_bezels_list(&lines);
+    assert_eq!(bezels.len(), 3);
+    assert!(bezels[0].is_installed);
+    assert_eq!(bezels[0].url, "http://bezels/snes");
+    assert_eq!(bezels[1].url, "/folder");
+    assert!(!bezels[1].is_installed);
+    // a "-" URL without a folder (Batocera read past the words)
+    assert_eq!(bezels[2].url, "");
+
+    reset();
+    install_batocera_bezel("snes", &|_| {});
+    uninstall_batocera_bezel("snes", &|_| {});
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-es-thebezelproject install 'snes'",
+            "batocera-es-thebezelproject remove 'snes'",
+        ]
+    );
+}
+
+#[test]
+fn update_and_disk_scripts() {
+    let _lock = test_lock::lock();
+    reset();
+    set_output("batocera-config canupdate", &["43.2"], 0);
+    assert_eq!(can_update(), (true, vec!["43.2".to_owned()]));
+    set_output("batocera-config canupdate", &[], 1);
+    assert!(!can_update().0);
+
+    set_output("batocera-upgrade", &["Downloading >>> 10%", "Done"], 0);
+    let seen = std::cell::RefCell::new(Vec::new());
+    assert_eq!(
+        update_system(&|l| seen.borrow_mut().push(l.to_owned())),
+        ("Done".to_owned(), 0)
+    );
+    assert_eq!(seen.borrow().len(), 2);
+    take_commands();
+
+    backup_system("x", &|_| {});
+    assert_eq!(take_commands(), ["batocera-sync sync 'x'"]);
+    install_system("/dev/sda", "bcm2711", &|_| {});
+    assert_eq!(
+        take_commands(),
+        ["batocera-install install '/dev/sda' 'bcm2711'"]
+    );
+    assert!(eject_drive("/media/USB DISK"));
+    assert_eq!(
+        take_commands(),
+        ["batocera-storage-manager eject '/media/USB DISK'"]
+    );
+    set_output("batocera-format format 'sda' 'exfat'", &["Formatting"], 69);
+    assert_eq!(format_disk("sda", "exfat", &|_| {}), 69);
+    get_available_backup_devices();
+    get_available_install_devices();
+    get_available_install_architectures();
+    get_ejectable_drives();
+    get_format_disk_list();
+    assert_eq!(
+        take_commands()[1..],
+        [
+            "batocera-sync list",
+            "batocera-install listDisks",
+            "batocera-install listArchs",
+            "batocera-storage-manager list_ejectable",
+            "batocera-format listDisks",
+        ]
+    );
+}
+
+#[test]
+fn leds_follow_the_sysfs_devices() {
+    let _lock = test_lock::lock();
+    reset();
+    crate::core::system_conf::reset_conf();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_str().unwrap();
+
+    // none
+    reset_leds_for_test(root);
+    assert_eq!(get_led(), None);
+    assert_eq!(get_led_brightness(), None);
+
+    // a unified LED: its colour file, then led.colour
+    let led = dir.path().join("multicolor:status");
+    std::fs::create_dir_all(&led).unwrap();
+    std::fs::write(led.join("multi_intensity"), "10 20 30\n").unwrap();
+    std::fs::write(led.join("brightness"), "128").unwrap();
+    std::fs::write(led.join("max_brightness"), "255").unwrap();
+    reset_leds_for_test(root);
+    assert_eq!(get_led(), Some((10, 20, 30)));
+    assert_eq!(
+        take_commands(),
+        ["batocera-led-handheld block_color_changes"]
+    );
+    // known: the colour of batocera.conf, no script
+    assert_eq!(get_led(), Some((255, 0, 165)));
+    assert!(take_commands().is_empty());
+    set_led_colours(300, -5, 7);
+    assert_eq!(
+        std::fs::read_to_string(led.join("multi_intensity")).unwrap(),
+        "255 0 7"
+    );
+    assert_eq!(get_led_brightness(), Some(50));
+    crate::core::system_conf::set("led.colour", "255 255 255");
+    set_led_brightness(100);
+    assert_eq!(
+        std::fs::read_to_string(led.join("brightness")).unwrap(),
+        "255\n"
+    );
+    set_led_enabled(false);
+    assert_eq!(crate::core::system_conf::get("led.enabled"), "0");
+    assert!(!is_led_enabled());
+    assert_eq!(
+        std::fs::read_to_string(led.join("multi_intensity")).unwrap(),
+        "0 0 0"
+    );
+
+    // a malformed colour reads as 0 (Batocera threw)
+    std::fs::write(led.join("multi_intensity"), "x").unwrap();
+    reset_leds_for_test(root);
+    assert_eq!(get_led(), Some((0, 0, 0)));
+
+    reset_leds_for_test("/nonexistent/leds");
+    crate::core::system_conf::reset_conf();
+}
+
+#[test]
+fn background_threads_use_the_shared_fake() {
+    let _lock = test_lock::lock();
+    reset();
+    set_output("batocera-systems", &["> a", "MISSING x y"], 0);
+    // a thread that set nothing sees no output
+    let other = || {
+        std::thread::spawn(|| get_bios_informations(""))
+            .join()
+            .unwrap()
+    };
+    assert!(other().is_empty());
+    super::runner::fake::share();
+    assert_eq!(other().len(), 1);
+    assert_eq!(take_commands().len(), 1);
+    reset();
+    assert!(other().is_empty());
+}
