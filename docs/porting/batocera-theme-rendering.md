@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T14:33:48Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:44:33Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -865,6 +865,14 @@ RetroPie themes elsewhere keep ES's drawing and its fade to black.
   before them, and don't move with transitions; they are shown, hidden,
   paused under menus and the screensaver with the view. Created only when
   the theme has them.
+* **`logoPos`** of the carousel (Batocera's `mLogoPos`, a pair of the
+  screen size, each coordinate used when not negative) replaces the
+  logos' x offset (minus the scrolled spacing on a horizontal carousel)
+  and y offset (on a vertical one) of `renderCarousel`; ES has no such
+  property, so RetroPie themes keep ES's offsets. minimal places its
+  logos at the top of its carousel with `<logoPos>-1 0</logoPos>`: until
+  2026-11-08 they were centered, 72 pixels lower at 720p (found by the
+  theme sweep, see the [reference playbook](/es-reference.md)).
 * **`{random...}` image extras** (Batocera's `SystemRandomPlaylist` for
   images[^batocera43-random]): `{random}` and `{random:image}` show a game
   image of the system, `{random:thumbnail}`, `{random:marquee}`,

@@ -301,6 +301,9 @@ pub struct SystemViewCarousel {
     pub max_logo_count: i32,
     pub logo_size: Vec2,
     pub z_index: f32,
+    /// Batocera's `mLogoPos`: the logos' offset in the carousel (pixels),
+    /// each coordinate used when not negative; (-1, -1) by default.
+    pub logo_pos: Vec2,
 }
 
 impl Default for SystemViewCarousel {
@@ -321,6 +324,7 @@ impl Default for SystemViewCarousel {
             max_logo_count: 0,
             logo_size: Vec2::ZERO,
             z_index: 0.0,
+            logo_pos: Vec2::new(-1.0, -1.0),
         }
     }
 }
@@ -1180,6 +1184,26 @@ impl SystemView {
                 };
             }
         }
+
+        // Batocera's `logoPos` (Batocera themes only: (-1, -1) otherwise)
+        let mut x_off = x_off;
+        let mut y_off = y_off;
+        if c.logo_pos.x >= 0.0 {
+            x_off = c.logo_pos.x
+                - if c.r#type == CarouselType::Horizontal {
+                    cam_offset * logo_spacing.x
+                } else {
+                    0.0
+                };
+        }
+        if c.logo_pos.y >= 0.0 {
+            y_off = c.logo_pos.y
+                - if c.r#type == CarouselType::Vertical {
+                    cam_offset * logo_spacing.y
+                } else {
+                    0.0
+                };
+        }
         (logo_spacing, x_off, y_off)
     }
 
@@ -1728,6 +1752,7 @@ impl SystemView {
         c.logo_size.y = 0.155 * size.y;
         c.max_logo_count = 3;
         c.z_index = 40.0;
+        c.logo_pos = Vec2::new(-1.0, -1.0);
 
         // System Info Bar
         let (pos_y, size_y) = (c.pos.y, c.size.y);
@@ -1784,6 +1809,10 @@ impl SystemView {
         }
         if elem.has("maxLogoCount") {
             c.max_logo_count = math::round(elem.get_float("maxLogoCount")) as i32;
+        }
+        // Batocera themes (ES has no such property)
+        if elem.has("logoPos") {
+            c.logo_pos = elem.get_vec2("logoPos") * size;
         }
         if elem.has("zIndex") {
             c.z_index = elem.get_float("zIndex");
@@ -2569,6 +2598,40 @@ mod tests {
             logo.get_position(),
             Vec3::new(160.0, 0.155 * 720.0 / 2.0, 0.0)
         );
+    }
+
+    #[test]
+    fn batocera_logo_pos_places_the_carousel_logos() {
+        let env = setup();
+        // minimal's carousel: logos at the top of the carousel (y 0), x as
+        // ES computes it (-1)
+        let carousel = "<type>horizontal</type><pos>0 0.41</pos><size>1 0.3925</size>\
+             <logoSize>0.25 0.155</logoSize><logoPos>-1 0</logoPos>";
+        env.write(
+            "nes/theme.xml",
+            &format!(
+                "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+                 <carousel name=\"systemcarousel\">{carousel}</carousel></view></theme>"
+            ),
+        );
+        add_system(&env, "nes", &["a.nes"]);
+        let v = SystemView::new();
+        assert_eq!(v.carousel().logo_pos, Vec2::new(-1280.0, 0.0));
+        let (_, x_off, y_off) = v.carousel_layout();
+        assert_eq!(x_off, (1280.0 - 320.0) / 2.0);
+        assert_eq!(y_off, 0.0);
+
+        // ES has no such property: a RetroPie theme centers the logos
+        env.write(
+            "nes/theme.xml",
+            &theme("<type>horizontal</type><size>1 0.3925</size>"),
+        );
+        crate::core::theme_data::clear_dialect_cache();
+        system_data::system_vector()[0].load_theme();
+        let v = SystemView::new();
+        assert_eq!(v.carousel().logo_pos, Vec2::new(-1.0, -1.0));
+        let (_, _, y_off) = v.carousel_layout();
+        assert_eq!(y_off, (282.6 - 111.6) / 2.0);
     }
 
     #[test]
