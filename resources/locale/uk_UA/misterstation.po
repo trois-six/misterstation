@@ -22,6 +22,18 @@ msgstr "ТЕМУ УСПІШНО ВСТАНОВЛЕНО"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "ТЕМУ ВИДАЛЕНО"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "РАМКИ УСПІШНО ВСТАНОВЛЕНІ"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "ОБГОРТКИ ВИДАЛЕНО"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "ПАКЕТИ ВСТАНОВЛЕНО"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "ПАКЕТИ ВИДАЛЕНО"
+
 msgid "AN ERROR OCCURRED"
 msgstr "ВІДБУЛАСЬ ПОМИЛКА"
 
@@ -1034,6 +1046,9 @@ msgstr "МІСЦЕ ЗБЕРЕЖЕННЯ"
 msgid "USER INTERFACE SETTINGS"
 msgstr "НАЛАШТУВАННЯ ІНТЕРФЕЙСУ КОРИСТУВАЧА"
 
+msgid "MISSING BIOS CHECK"
+msgstr "ВІДСУТНІ БІОСИ"
+
 msgid "VIDEO MODE"
 msgstr "ВІДЕО РЕЖИМ"
 
@@ -1067,6 +1082,12 @@ msgstr "ЗВУКИ"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "УВІМКНУТИ ЗВУК В ВІДЕО"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "ЗАВАНТАЖЕННЯ КОНТЕНТУ"
+
+msgid "THE BEZEL PROJECT"
+msgstr "НАБІР РАМОК (ОВЕРЛЕЇВ)"
+
 msgid "SOFTWARE UPDATES"
 msgstr "ОНОВЛЕННЯ СОФТУ"
 
@@ -1075,6 +1096,12 @@ msgstr "ПЕРЕВІРИТИ ОНВЛЕННЯ"
 
 msgid "UPDATE TYPE"
 msgstr "ТИП ОНОВЛЕННЯ"
+
+msgid "APPLY UPDATE"
+msgstr "ЗАСТОСУВАТИ ОНОВЛЕННЯ"
+
+msgid "START UPDATE"
+msgstr "ПОЧАТИ ОНОВЛЕННЯ"
 
 msgid "VERSION"
 msgstr "ВЕРСІЯ"
@@ -1087,6 +1114,120 @@ msgstr "ЗАЙНЯТИЙ ПРОСТІР ДИСКУ"
 
 msgid "DISK USAGE"
 msgstr "ВИКОРИСТАННЯ ДИСКА"
+
+msgid "VIDEO DRIVER"
+msgstr "ВІДЕОДРАЙВЕР"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "ОБРАТИ РАМКУ (ОВЕРЛЕЙ) ДЛЯ ВСТАНОВЛЕННЯ/ВИДАЛЕННЯ"
+
+msgid "UPDATE"
+msgstr "ОНОВИТИ"
+
+msgid "REMOVE"
+msgstr "ВИДАЛИТИ"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "НЕ ЗАЛИШИЛОСЬ ВІДСУТНІХ ФАЙЛІВ BIOS"
+
+msgid "NO MISSING BIOS"
+msgstr "НЕМАЄ БРАКУЮЧОГО BIOS"
+
+msgid "Installed systems"
+msgstr "Встановлені системи"
+
+msgid "All"
+msgstr "Усе"
+
+msgid "REFRESH"
+msgstr "ОНОВИТИ"
+
+msgid "refresh"
+msgstr "оновити"
+
+msgid "FINISHED"
+msgstr "ЗАВЕРШЕНО"
+
+msgid "TARGET DEVICE"
+msgstr "ЦІЛЬОВИЙ ПРИСТРІЙ"
+
+msgid "NO DEVICE FOUND"
+msgstr "ПРИСТРІЙ НЕ ЗНАЙДЕНО"
+
+msgid "BACKUP USER DATA"
+msgstr "РЕЗЕРВНА КОПІЯ"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "ВСТАНОВИТИ НА НОВИЙ НОСІЙ"
+
+msgid "NETWORK REQUIRED"
+msgstr "ПОТРІБНА МЕРЕЖА"
+
+msgid "SELECT"
+msgstr "ВИБІР"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "ЦІЛЬОВА АРХІТЕКТУРА"
+
+msgid "INVALID PARAMETERS"
+msgstr "НЕ ВІРНІ ПАРАМЕТРИ"
+
+msgid "FORMAT DEVICE"
+msgstr "ФОРМАТУВАТИ"
+
+msgid "DEVICE TO FORMAT"
+msgstr "ПРИСТРІЙ"
+
+msgid "FILE SYSTEM"
+msgstr "ФАЙЛОВА СИСТЕМА"
+
+msgid "FORMAT NOW"
+msgstr "ФОРМАТУВАТИ ЗАРАЗ"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "ОБРАНІ НАЛАШТУВАННЯ НЕДІЙСНІ"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "ВИ ВПЕВНЕНІ, ЩО ХОЧЕТЕ ВІДФОРМАТУВАТИ ПРИСТРІЙ?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "НОСІЙ ВЖЕ ВІДФОРМАТОВАНО"
+
+msgid "FORMATTING DEVICE"
+msgstr "ФОРМАТУВАННЯ НОСІЯ"
+
+msgid "Formatting"
+msgstr "Форматування"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "ПОТРІБНО ПЕРЕЗАВАНТАЖИТИ СИСТЕМУ ДЛЯ ЗАВЕРЖЕННЯ ОПЕРАЦІЇ"
+
+msgid "BRIGHTNESS"
+msgstr "ЯСКРАВІСТЬ"
+
+msgid "VIDEO OUTPUT"
+msgstr "ВІДЕО ВИХІД"
+
+msgid "Sets the display's resolution."
+msgstr "Обрати роздільну здатність екрану"
+
+msgid "ROTATION"
+msgstr "ОБЕРТАННЯ"
+
+msgid "0 DEGREES"
+msgstr "0 ГРАДУСІВ"
+
+msgid "90 DEGREES"
+msgstr "90 ГРАДУСІВ"
+
+msgid "180 DEGREES"
+msgstr "180 ГРАДУСІВ"
+
+msgid "270 DEGREES"
+msgstr "270 ГРАДУСІВ"
+
+msgid "SCREEN ROTATION"
+msgstr "ОБЕРТАННЯ ЕКРАНУ"
 
 msgid "IP ADDRESS"
 msgstr "IP-АДРЕСА"
@@ -1102,6 +1243,18 @@ msgstr "СТАТУС ІНТЕРНЕТУ"
 
 msgid "HOSTNAME"
 msgstr "ІМ'Я ХОСТУ"
+
+msgid "SHADER SET"
+msgstr "ШЕЙДЕРИ"
+
+msgid "DECORATIONS"
+msgstr "РАМКИ (ОВЕРЛЕЇ)"
+
+msgid "MISC"
+msgstr "РІЗНЕ"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "ОНОВИТИ ВСТАНОВЛЕНИЙ КОНТЕНТ"
 
 #. Batocera: default
 msgid "DEFAULT"
@@ -1123,29 +1276,8 @@ msgstr "РОЗШИРЕННІ"
 msgid "FRONTEND DEVELOPER OPTIONS"
 msgstr "ІНСТРУММЕНТИ РОЗРОБНИКА"
 
-msgid "BRIGHTNESS"
-msgstr "ЯСКРАВІСТЬ"
-
-msgid "VIDEO OUTPUT"
-msgstr "ВІДЕО ВИХІД"
-
 msgid "AUDIO OUTPUT"
 msgstr "АУДІО ВИХІД"
-
-msgid "SCREEN ROTATION"
-msgstr "ОБЕРТАННЯ ЕКРАНУ"
-
-msgid "0 DEGREES"
-msgstr "0 ГРАДУСІВ"
-
-msgid "90 DEGREES"
-msgstr "90 ГРАДУСІВ"
-
-msgid "180 DEGREES"
-msgstr "180 ГРАДУСІВ"
-
-msgid "270 DEGREES"
-msgstr "270 ГРАДУСІВ"
 
 msgid "OVERCLOCK"
 msgstr "РОЗГІН"
@@ -1168,17 +1300,54 @@ msgstr "РОЗГОРТКА"
 msgid "CREATE A SUPPORT FILE"
 msgstr "СТВОРИТИ ФАЙЛ ПІДТРИМКИ"
 
+msgid "FORMAT A DISK"
+msgstr "ФОРМАТУВАТИ ДИСК"
+
 msgid "SAVE METADATA ON EXIT"
 msgstr "ЗБЕРЕГТИ МЕТАДАНІ ПІСЛЯ ВИХОДУ"
 
 msgid "ON-SCREEN KEYBOARD"
 msgstr "ЕКРАННА КЛАВІАТУРА"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "НЕОБХІДНО МЕРЕЖЕВЕ З'ЄДНАННЯ"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "НЕМАЄ ОНОВЛЕНЬ"
+
+msgid "REALLY UPDATE?"
+msgstr "ДІЙСНО ОНОВИТИ?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ВИ НАРАЗІ ВИКОРИСТОВУЄТЕ ВЕРСІЮ {}\n"
+"БАЖАЄТЕ ОНОВИТИ ДО ВЕРСІЇ {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ВИЯВЛЕНО НЕОФІЦІЙНІ МОДИФІКАЦІЇ СИСТЕМИ.\n"
+"ОНОВЛЕННЯ МОЖЕ ПОШКОДИТИ РОБОТУ СИСТЕМИ.\n"
+"ВИ ДІЙСНО БАЖАЄТЕ ОНОВИТИ ДО ВЕРСІЇ {}?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "ОНОВЛЕННЯ {}"
+
+msgid "UPDATE IS READY"
+msgstr "ОНОВЛЕННЯ ГОТОВЕ"
+
+msgid "REBOOT TO APPLY"
+msgstr "ПЕРЕЗАВАНТАЖИТИ ДЛЯ ЗАСТОСУВАННЯ"
+
 msgid "KEYBOARD"
 msgstr "КЛАВІАТУРА"
-
-msgid "REFRESH"
-msgstr "ОНОВИТИ"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1213,9 +1382,6 @@ msgstr "МЕРЕЖА WI-FI НЕ ЗНАЙДЕНА"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Завантаження…"
-
-msgid "START UPDATE"
-msgstr "ПОЧАТИ ОНОВЛЕННЯ"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1354,9 +1520,6 @@ msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "ВИЗНАЧЕНО {} КОНТРОЛЕР"
 msgstr[1] "ВИЗНАЧЕНО {} КОНТРОЛЕРА"
 msgstr[2] "ВИЗНАЧЕНО {} КОНТРОЛЕРІВ"
-
-msgid "SELECT"
-msgstr "ВИБІР"
 
 msgid "CONFIGURING"
 msgstr "НАЛАШТУВАННЯ"

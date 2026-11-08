@@ -293,11 +293,17 @@ msgstr "SIKKERHET"
 msgid "REWIND"
 msgstr "SPOL TILBAKE"
 
+msgid "START UPDATE"
+msgstr "START OPPDATERING"
+
 msgid "VERSION"
 msgstr "VERSJON"
 
 msgid "DISK USAGE"
 msgstr "HARDISK BRUK"
+
+msgid "SELECT"
+msgstr "VELG"
 
 msgid "IP ADDRESS"
 msgstr "IP ADRESSE"
@@ -310,6 +316,9 @@ msgstr "FRAKOBLET"
 
 msgid "HOSTNAME"
 msgstr "ENHETSNAVN"
+
+msgid "SHADER SET"
+msgstr "SKYGGELEGGER SETT"
 
 msgid "ADVANCED"
 msgstr "AVANSERT"
@@ -332,6 +341,15 @@ msgstr "OVERSKANN"
 msgid "ON-SCREEN KEYBOARD"
 msgstr "Tastatur (På Skjermen)"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "NETTVERKSTILKOBLING PÅKREVET"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "SYSTEMET ER OPPDATERT"
+
+msgid "REALLY UPDATE?"
+msgstr "VIL DU VIRKELIG OPPDATERE?"
+
 msgid "KEYBOARD"
 msgstr "TASTATUR"
 
@@ -341,9 +359,6 @@ msgstr "INNDATA"
 
 msgid "ENABLE WI-FI"
 msgstr "AKTIVER WI-FI"
-
-msgid "START UPDATE"
-msgstr "START OPPDATERING"
 
 #. Batocera: SEARCH
 msgid "search"
@@ -430,9 +445,6 @@ msgstr "INGEN KONTROLLERE OPPDAGET"
 
 msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
 msgstr "HOLD EN KNAPP PÅ ENHETEN DIN FOR Å KONFIGUERE DEN."
-
-msgid "SELECT"
-msgstr "VELG"
 
 msgid "CONFIGURING"
 msgstr "KONFIGUERER"

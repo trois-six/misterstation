@@ -34,6 +34,18 @@ msgstr "主题安装成功"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "主题卸载成功"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "遮罩安装成功"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "遮罩卸载成功"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "补丁包安装成功"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "补丁包卸载成功"
+
 msgid "INVALID THEME LIST"
 msgstr "无效的主题列表"
 
@@ -1819,6 +1831,15 @@ msgstr "更新"
 msgid "USER INTERFACE SETTINGS"
 msgstr "用户界面设置"
 
+msgid "BIOS SETTINGS"
+msgstr "BIOS设置"
+
+msgid "MISSING BIOS CHECK"
+msgstr "检查缺失的BIOS"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "在启动游戏前检查BIOS"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "自动存档/读取"
 
@@ -1949,6 +1970,12 @@ msgstr "声音"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "启用视频预览声音"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "下载内容"
+
+msgid "THE BEZEL PROJECT"
+msgstr "The Bezel Project"
+
 msgid "SOFTWARE UPDATES"
 msgstr "软件更新"
 
@@ -1957,6 +1984,15 @@ msgstr "检查更新"
 
 msgid "UPDATE TYPE"
 msgstr "更新类型"
+
+msgid "APPLY UPDATE"
+msgstr "应用更新"
+
+msgid "START UPDATE"
+msgstr "开始更新"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "更新程序已经运行"
 
 msgid "VERSION"
 msgstr "版本"
@@ -1970,6 +2006,9 @@ msgstr "系统磁盘使用"
 msgid "DISK USAGE"
 msgstr "磁盘使用情况"
 
+msgid "VIDEO DRIVER"
+msgstr "显卡驱动"
+
 msgid "SUSPEND SYSTEM"
 msgstr "挂起"
 
@@ -1981,6 +2020,186 @@ msgstr "禁用飞行模式"
 
 msgid "ENABLE PLANE MODE"
 msgstr "启用飞行模式"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "选择要安装或卸载的遮罩"
+
+msgid "UPDATE"
+msgstr "更新"
+
+msgid "REMOVE"
+msgstr "移除"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "无缺失的BIOS文件"
+
+msgid "NO MISSING BIOS"
+msgstr "未缺BIOS"
+
+msgid "Installed systems"
+msgstr "已安装的系统"
+
+msgid "All"
+msgstr "所有"
+
+msgid "REFRESH"
+msgstr "刷新"
+
+msgid "refresh"
+msgstr "刷新"
+
+msgid "FINISHED"
+msgstr "已完成"
+
+msgid "TARGET DEVICE"
+msgstr "目标设备"
+
+msgid "NO DEVICE FOUND"
+msgstr "未找到设备"
+
+msgid "BACKUP USER DATA"
+msgstr "备份用户数据"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "安装到新的磁盘"
+
+msgid "NETWORK REQUIRED"
+msgstr "需要联网"
+
+msgid "SELECT"
+msgstr "选择"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "目标架构"
+
+msgid "INVALID PARAMETERS"
+msgstr "参数无效"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "安全弹出磁盘"
+
+msgid "MERGED DRIVE"
+msgstr "合并驱动器"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "未找到合并的驱动器"
+
+msgid "EJECT"
+msgstr "弹出磁盘"
+
+msgid "NO DRIVE SELECTED"
+msgstr "未选择驱动器"
+
+msgid "Ejecting..."
+msgstr "弹出…"
+
+msgid "FORMAT DEVICE"
+msgstr "格式化设备"
+
+msgid "DEVICE TO FORMAT"
+msgstr "设备格式化"
+
+msgid "FILE SYSTEM"
+msgstr "文件系统"
+
+msgid "FORMAT NOW"
+msgstr "现在格式化"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "所选的选项无效"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "您确定要格式化这个磁盘驱动器吗？"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "一个磁盘正在被格式化了。"
+
+msgid "FORMATTING DEVICE"
+msgstr "格式化驱动器"
+
+msgid "Formatting"
+msgstr "正在格式化"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "一个操作需要重启系统以完成设置"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "服务器"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMD服务器(用于真正的DMD)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "模拟器(用于网页DMD)"
+
+msgid "dmd server"
+msgstr "DMD服务器"
+
+msgid "FORMAT"
+msgstr "格式"
+
+msgid "dmd matrix size"
+msgstr "dmd矩阵大小"
+
+msgid "BRIGHTNESS"
+msgstr "亮度"
+
+msgid "DMDSERVER stopped"
+msgstr "DMD服务器已停止"
+
+msgid "DMDSERVER restarted"
+msgstr "DMD服务器已重启"
+
+msgid "DMDSERVER started"
+msgstr "DMD服务器已启动"
+
+msgid "MULTISCREENS"
+msgstr "多显示器"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "背景玻璃/信息屏幕"
+
+msgid "THEME"
+msgstr "主题"
+
+msgid "DMD SCREEN"
+msgstr "DMD屏幕"
+
+msgid "VIDEO OUTPUT"
+msgstr "视频输出"
+
+msgid "Sets the display's resolution."
+msgstr "设置显示器的分辨率."
+
+msgid "ROTATION"
+msgstr "旋转"
+
+msgid "0 DEGREES"
+msgstr "0度"
+
+msgid "90 DEGREES"
+msgstr "90度"
+
+msgid "180 DEGREES"
+msgstr "180度"
+
+msgid "270 DEGREES"
+msgstr "270度"
+
+msgid "SCREEN ROTATION"
+msgstr "屏幕旋转"
+
+msgid "LED HARDWARE"
+msgstr "LED硬件"
+
+msgid "ENABLE LED"
+msgstr "启用LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED亮度"
 
 msgid "IP ADDRESS"
 msgstr "IP地址"
@@ -1999,6 +2218,69 @@ msgstr "主机名"
 
 msgid "N/A"
 msgstr "N/A"
+
+msgid "SHADER SET"
+msgstr "着色器集"
+
+msgid "VIDEO FILTER"
+msgstr "视频滤镜"
+
+msgid "DECORATIONS"
+msgstr "装饰框（复古游戏边框）"
+
+msgid "DECORATION SET"
+msgstr "装饰框设置"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "弹性挡板（4K和超宽）"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "在框架上显示花纹"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "显示覆盖在挡板顶部的图像。"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "系统控制设备"
+
+msgid "CUSTOM IMAGE"
+msgstr "自定义图片"
+
+msgid "TATTOO CORNER"
+msgstr "花纹显示位置"
+
+msgid "NORTH WEST"
+msgstr "左上"
+
+msgid "NORTH EAST"
+msgstr "右上"
+
+msgid "SOUTH EAST"
+msgstr "右下"
+
+msgid "SOUTH WEST"
+msgstr "左下"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "自定义.png图片路径"
+
+msgid "RESIZE TATTOO"
+msgstr "调整花纹大小"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "缩小或放大花纹，使其适合嵌框的边框。"
+
+msgid "MISC"
+msgstr "杂项"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "选择要安装/删除的内容"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "更新已安装的内容"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "将卸载添加到队列中"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "选择你的时区"
@@ -2055,12 +2337,6 @@ msgstr ""
 "这将隐藏大多数菜单设置，以防止系统设置被更改。\n"
 "要解锁并返回完整的用户界面，请输入以下密码："
 
-msgid "BRIGHTNESS"
-msgstr "亮度"
-
-msgid "VIDEO OUTPUT"
-msgstr "视频输出"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "为MiSTerStation设置显示器分辨率。"
 
@@ -2072,21 +2348,6 @@ msgstr "音频输出配置文件"
 
 msgid "Available options can change depending on current audio output."
 msgstr "可用选项会根据当前音频输出而改变。"
-
-msgid "SCREEN ROTATION"
-msgstr "屏幕旋转"
-
-msgid "0 DEGREES"
-msgstr "0度"
-
-msgid "90 DEGREES"
-msgstr "90度"
-
-msgid "180 DEGREES"
-msgstr "180度"
-
-msgid "270 DEGREES"
-msgstr "270度"
 
 msgid "BOOT SPLASH"
 msgstr "开机画面"
@@ -2108,6 +2369,9 @@ msgstr "超频"
 
 msgid "STORAGE DEVICE"
 msgstr "存储设备"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "弹出额外磁盘"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "额外驱动文件系统类型"
@@ -2132,6 +2396,9 @@ msgstr "创建支持文件"
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr "是否创建一个支持文件？这将包括系统文件夹中的所有数据。"
+
+msgid "FORMAT A DISK"
+msgstr "格式化磁盘"
 
 msgid "DISPLAY SETTINGS"
 msgstr "显示设置"
@@ -2201,6 +2468,43 @@ msgstr "已在“saves”文件夹中创建支持文件"
 
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "支持文件创建失败"
+
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "需要连接到互联网"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "暂无可用更新"
+
+msgid "REALLY UPDATE?"
+msgstr "确定要更新?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"当前版本 {}\n"
+"是否更新到版本 {}?（非官方汉化版升级将导致汉化失效）"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"检测到此版本为非官方系统。\n"
+"升级可能会破坏您的系统。\n"
+"您想把版本更新到 {} 吗?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "正在更新 {}"
+
+msgid "UPDATE IS READY"
+msgstr "更新已准备就绪"
+
+msgid "REBOOT TO APPLY"
+msgstr "重启并应用"
 
 msgid ""
 "PAIR WITH '{}'?\n"
@@ -2308,9 +2612,6 @@ msgstr "电脑"
 
 msgid "CONNECTED  {} %"
 msgstr "已连接  {} %"
-
-msgid "REFRESH"
-msgstr "刷新"
 
 msgid "STATUS"
 msgstr "状态"
@@ -3965,9 +4266,6 @@ msgstr "未找到 USB 驱动器"
 msgid "DRIVES"
 msgstr "驱动器"
 
-msgid "EJECT"
-msgstr "弹出磁盘"
-
 msgid "NETWORK SHARES"
 msgstr "网络共享"
 
@@ -4033,9 +4331,6 @@ msgid ""
 msgstr ""
 "无法重启：\n"
 "{}"
-
-msgid "SERVER"
-msgstr "服务器"
 
 msgid "SHARE"
 msgstr "共享名"
@@ -4202,9 +4497,6 @@ msgstr "有可用更新"
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "部分数据库无法检查"
-
-msgid "START UPDATE"
-msgstr "开始更新"
 
 msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
 msgstr "核心、MAIN_MISTER 及 DOWNLOADER.INI 中的其他文件"
@@ -4477,6 +4769,13 @@ msgstr ""
 "警告：当前设置的模拟器或核心不支持此游戏的文件格式。\n"
 "仍要启动它吗？"
 
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"警告：系统缺少BIOS文件，游戏可能无法正常运行。\n"
+"仍要启动它吗？"
+
 #. Batocera: MENU
 msgid "menu"
 msgstr "菜单"
@@ -4626,9 +4925,6 @@ msgstr "方向键左"
 
 msgid "D-PAD RIGHT"
 msgstr "方向键右"
-
-msgid "SELECT"
-msgstr "选择"
 
 msgid "BUTTON A / EAST"
 msgstr "A 键 / 东"
@@ -4780,6 +5076,10 @@ msgid "START"
 msgstr "开始"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "选择"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "十字方向键上"
 
@@ -4794,10 +5094,6 @@ msgstr "十字方向键左"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "十字方向键右"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "选择"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

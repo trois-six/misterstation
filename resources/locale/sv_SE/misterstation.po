@@ -25,6 +25,18 @@ msgstr "TEMAT INSTALLERAT FRAMGÅNGSRIKT"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TEMAT AVINSTALLERADES FRAMGÅNGSRIKT"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "RAMAR INSTALLERADE FRAMGÅNGSRIKT"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "RAMAR AVINSTALLERADE FRAMGÅNGSRIKT"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PAKETET INSTALLERAT FRAMGÅNGSRIKT"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PAKETET HAR TAGITS BORT FRAMGÅNGSRIKT"
+
 msgid "AN ERROR OCCURRED"
 msgstr "ETT FEL HAR INTRÄFFAT"
 
@@ -1445,6 +1457,15 @@ msgstr "FÖRVARING"
 msgid "USER INTERFACE SETTINGS"
 msgstr "INSTÄLLNINGAR FÖR ANVÄNDARGRÄNSSNITT"
 
+msgid "BIOS SETTINGS"
+msgstr "BIOS-INSTÄLLNINGAR"
+
+msgid "MISSING BIOS CHECK"
+msgstr "BIOS-KONTROLL SAKNAS"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "KONTROLLERA BIOS-FILER INNAN DU KÖR ETT SPEL"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "LÄS IN/SPARA AUTOMATISKT"
 
@@ -1578,6 +1599,12 @@ msgstr "LJUD"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "AKTIVERA FÖRHANDSGRANSKNING AV VIDEO LJUD"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "NEDLADDARE AV INNEHÅLL"
+
+msgid "THE BEZEL PROJECT"
+msgstr "BEZEL-PROJEKTET"
+
 msgid "SOFTWARE UPDATES"
 msgstr "UPPDATERINGAR AV PROGRAMVARA"
 
@@ -1586,6 +1613,15 @@ msgstr "KONTROLLERA FÖR UPPDATERINGAR"
 
 msgid "UPDATE TYPE"
 msgstr "UPPDATERINGSTYP"
+
+msgid "APPLY UPDATE"
+msgstr "TILLÄMPA UPPDATERING"
+
+msgid "START UPDATE"
+msgstr "STARTA UPPDATERING"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "UPPDATERINGSPROGRAMMET ÄR REDAN IGÅNG"
 
 msgid "VERSION"
 msgstr "VERSION"
@@ -1599,6 +1635,9 @@ msgstr "SYSTEMETS DISKANVÄNDNING"
 msgid "DISK USAGE"
 msgstr "DISKANVÄNDNING"
 
+msgid "VIDEO DRIVER"
+msgstr "VIDEODRIVRUTIN"
+
 msgid "SUSPEND SYSTEM"
 msgstr "SYSTEM FÖR UPPHÄNGNING"
 
@@ -1610,6 +1649,186 @@ msgstr "INAKTIVERA PLANLÄGE"
 
 msgid "ENABLE PLANE MODE"
 msgstr "AKTIVERA PLANLÄGE"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "VÄLJ RAMAR ATT INSTALLERA/TA BORT"
+
+msgid "UPDATE"
+msgstr "UPPDATERA"
+
+msgid "REMOVE"
+msgstr "AVLÄGSNA"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "INGA SAKNADE BIOS-FILER"
+
+msgid "NO MISSING BIOS"
+msgstr "INGEN BIOS SAKNAS"
+
+msgid "Installed systems"
+msgstr "Installerade system"
+
+msgid "All"
+msgstr "Alla"
+
+msgid "REFRESH"
+msgstr "ÅTERUPPFRISKNING"
+
+msgid "refresh"
+msgstr "uppdatera"
+
+msgid "FINISHED"
+msgstr "AVSLUTAD"
+
+msgid "TARGET DEVICE"
+msgstr "MÅLANORDNING"
+
+msgid "NO DEVICE FOUND"
+msgstr "INGEN ENHET HITTADES"
+
+msgid "BACKUP USER DATA"
+msgstr "SÄKERHETSKOPIERA ANVÄNDARDATA"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "INSTALLERA PÅ EN NY DISK"
+
+msgid "NETWORK REQUIRED"
+msgstr "NÄTVERK KRÄVS"
+
+msgid "SELECT"
+msgstr "VÄLJ"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "MÅLARKITEKTUR"
+
+msgid "INVALID PARAMETERS"
+msgstr "OGILTIGA PARAMETRAR"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "MATA UT EN DISK PÅ ETT SÄKERT SÄTT"
+
+msgid "MERGED DRIVE"
+msgstr "SAMMANSLAGEN DISK"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "INGA SAMMANSLAGNA ENHETER HITTADES"
+
+msgid "EJECT"
+msgstr "MATA UT"
+
+msgid "NO DRIVE SELECTED"
+msgstr "INGEN ENHET VALD"
+
+msgid "Ejecting..."
+msgstr "Utskjutning…"
+
+msgid "FORMAT DEVICE"
+msgstr "FORMAT-ENHET"
+
+msgid "DEVICE TO FORMAT"
+msgstr "ENHET FÖR ATT FORMATERA"
+
+msgid "FILE SYSTEM"
+msgstr "FILSYSTEM"
+
+msgid "FORMAT NOW"
+msgstr "FORMAT NU"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "VALDA ALTERNATIV ÄR OGILTIGA"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "ÄR DU SÄKER PÅ ATT DU VILL FORMATERA DEN HÄR ENHETEN?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "EN ENHET REDAN HÅLLER PÅ ATT FORMATERAS."
+
+msgid "FORMATTING DEVICE"
+msgstr "FORMATERINGSENHET"
+
+msgid "Formatting"
+msgstr "Formatering"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "EN OMSTART KRÄVS FÖR ATT SLUTFÖRA OPERATIONEN"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (för verklig dmd)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULATOR (för webbdmd)"
+
+msgid "dmd server"
+msgstr "dmd-server"
+
+msgid "FORMAT"
+msgstr "FORMATERA"
+
+msgid "dmd matrix size"
+msgstr "dmd matrisstorlek"
+
+msgid "BRIGHTNESS"
+msgstr "LJUSSTYRKA"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER stoppad"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER omstartad"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER startad"
+
+msgid "MULTISCREENS"
+msgstr "FLERA SKÄRMAR"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "BAKGLAS / INFORMATIONSSKÄRM"
+
+msgid "THEME"
+msgstr "TEMA"
+
+msgid "DMD SCREEN"
+msgstr "DMD-SKÄRM"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEO-UTGÅNG"
+
+msgid "Sets the display's resolution."
+msgstr "Ställer in displayens upplösning."
+
+msgid "ROTATION"
+msgstr "ROTATION"
+
+msgid "0 DEGREES"
+msgstr "0 GRADER"
+
+msgid "90 DEGREES"
+msgstr "90 GRADER"
+
+msgid "180 DEGREES"
+msgstr "180 GRADER"
+
+msgid "270 DEGREES"
+msgstr "270 GRADER"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTATION AV SKÄRMEN"
+
+msgid "LED HARDWARE"
+msgstr "LED-HÅRDVARA"
+
+msgid "ENABLE LED"
+msgstr "LED FÖR AKTIVERING"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED-LJUSSTYRKA"
 
 msgid "IP ADDRESS"
 msgstr "IP-ADRESS"
@@ -1628,6 +1847,70 @@ msgstr "VÄRDNAMN"
 
 msgid "N/A"
 msgstr "-"
+
+msgid "SHADER SET"
+msgstr "SHADERUPPSÄTTNING"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEOFILTER"
+
+msgid "DECORATIONS"
+msgstr "DEKORATIONER"
+
+msgid "DECORATION SET"
+msgstr "DEKORATIONSUPPSÄTTNING"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "STRÄCK UT RAMARNA (4K & ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "VISA TATUERING ÖVER BEZEL"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Visa en bild som läggs ovanpå ramen."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SYSTEMKONTROLLER"
+
+msgid "CUSTOM IMAGE"
+msgstr "ANPASSAD BILD"
+
+msgid "TATTOO CORNER"
+msgstr "TATTOO HÖRN"
+
+msgid "NORTH WEST"
+msgstr "NORDVÄST"
+
+msgid "NORTH EAST"
+msgstr "NORDÖST"
+
+msgid "SOUTH EAST"
+msgstr "SÖDERÖST"
+
+msgid "SOUTH WEST"
+msgstr "SYDVÄST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ANPASSAD .PNG-BILDSÖKVÄG"
+
+msgid "RESIZE TATTOO"
+msgstr "ÄNDRA STORLEK PÅ TATUERING"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr ""
+"Krymp/expandera tatueringen så att den passar inom ramen för ramens kant."
+
+msgid "MISC"
+msgstr "DIVERSE"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "VÄLJ INNEHÅLL FÖR ATT INSTALLERA/TA BORT"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "UPPDATERA INSTALLERAT INNEHÅLL"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "AVINSTALLATION LÄGGS TILL I KÖN"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "VÄLJ DIN TIDSZON"
@@ -1686,12 +1969,6 @@ msgstr ""
 "Då döljs de flesta menyalternativen för att förhindra ändringar i systemet.\n"
 " Ange den här koden för att låsa upp och återgå till det fullständiga användargränssnittet:"
 
-msgid "BRIGHTNESS"
-msgstr "LJUSSTYRKA"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEO-UTGÅNG"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Ställer in skärmens upplösning för emuleringsstation."
 
@@ -1703,21 +1980,6 @@ msgstr "LJUDPROFIL"
 
 msgid "Available options can change depending on current audio output."
 msgstr "Tillgängliga alternativ kan ändras beroende på aktuell ljudutgång."
-
-msgid "SCREEN ROTATION"
-msgstr "ROTATION AV SKÄRMEN"
-
-msgid "0 DEGREES"
-msgstr "0 GRADER"
-
-msgid "90 DEGREES"
-msgstr "90 GRADER"
-
-msgid "180 DEGREES"
-msgstr "180 GRADER"
-
-msgid "270 DEGREES"
-msgstr "270 GRADER"
 
 msgid "BOOT SPLASH"
 msgstr "SKOSNÖRE SPLASH"
@@ -1739,6 +2001,9 @@ msgstr "ÖVERKLOCKNING"
 
 msgid "STORAGE DEVICE"
 msgstr "FÖRVARINGSENHET"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "MATA UT EN EXTRA DISK"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "FILSYSTEMTYP FÖR EXTRA ENHET"
@@ -1763,6 +2028,9 @@ msgstr "SKAPA EN SUPPORTFIL"
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr "SKAPA EN SUPPORTFIL? DETTA INKLUDERAR ALL DATA I DIN SYSTEMMAPP."
+
+msgid "FORMAT A DISK"
+msgstr "FORMATERA A DISK"
 
 msgid "DISPLAY SETTINGS"
 msgstr "DISPLAYINSTÄLLNINGAR"
@@ -1836,15 +2104,49 @@ msgstr "STÖDFIL SKAhandkontroll I MAPPEN SPARA"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "SKAPANDET AV SUPPORTFILEN MISSLYCKADES"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "NÄTVERKSANSLUTNING BEHÖVS"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "INGEN UPPDATERING TILLGÄNGLIG"
+
+msgid "REALLY UPDATE?"
+msgstr "VERKLIGEN UPPDATERING?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"DU ANVÄNDER FÖR NÄRVARANDE VERSION {}\n"
+"Vill DU UPPDATERA TILL VERSION {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"Oofficiella systemmodifieringar upptäckta.\n"
+"Uppgradering kan förstöra ditt system.\n"
+"Vill du uppdatera till version {}?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "UPPDATERING {}"
+
+msgid "UPDATE IS READY"
+msgstr "UPPDATERINGEN ÄR KLAR"
+
+msgid "REBOOT TO APPLY"
+msgstr "STARTA OM FÖR ATT TILLÄMPA"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} frånkopplad"
 
 msgid "KEYBOARD"
 msgstr "TANGENTBORD"
-
-msgid "REFRESH"
-msgstr "ÅTERUPPFRISKNING"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1899,18 +2201,9 @@ msgstr "SÖKNING AV WI-FI-NÄTVERK..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "INGA WI-FI-NÄTVERK HITTADES"
 
-msgid "EJECT"
-msgstr "MATA UT"
-
-msgid "SERVER"
-msgstr "SERVER"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Laddar…"
-
-msgid "START UPDATE"
-msgstr "STARTA UPPDATERING"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1973,6 +2266,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "VARNING: DEN emulator/CORE som för närvarande är inställd stöder inte det här spelets filformat.\n"
+"Vill du starta det ändå?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"VARNING: SYSTEMET HAR SAKNAT BIOS-FIL(ER) OCH SPELET KANSKE INTE FUNGERAR KORREKT.\n"
 "Vill du starta det ändå?"
 
 #. Batocera: MENU
@@ -2113,9 +2413,6 @@ msgstr "D-handkontroll VÄNSTER"
 msgid "D-PAD RIGHT"
 msgstr "D-handkontroll RIGHT"
 
-msgid "SELECT"
-msgstr "VÄLJ"
-
 msgid "LEFT SHOULDER"
 msgstr "VÄNSTER AXEL"
 
@@ -2189,6 +2486,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "VÄLJ"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "STYRKORS UPP"
 
@@ -2203,10 +2504,6 @@ msgstr "STYRKORS VÄNSTER"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "STYRKORS HÖGER"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "VÄLJ"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

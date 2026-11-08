@@ -22,6 +22,18 @@ msgstr "Téma úspešne nainštalovaná"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "Téma úspešne odinštalovaná"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "Obruby úspešne nainštalované"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "Obruby úspešne odinštalované"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "Balík úspešne nainštalovaný"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "Balí úspešne odinštalovaný"
+
 msgid "AN ERROR OCCURRED"
 msgstr "Nastala chyba"
 
@@ -1419,6 +1431,15 @@ msgstr "Úložisko"
 msgid "USER INTERFACE SETTINGS"
 msgstr "Nastavenia užívateľského rozhrania"
 
+msgid "BIOS SETTINGS"
+msgstr "Nastavenia BIOSu"
+
+msgid "MISSING BIOS CHECK"
+msgstr "Kontrola chýbajúceho BIOSu"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "Skontrolovať BIOS súbory pred spustením hry"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "Automaticky uložiť/načítať"
 
@@ -1552,6 +1573,12 @@ msgstr "Zvuky"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "Povoliť zvuk pri video náhľade"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "Sťahovač obsahu"
+
+msgid "THE BEZEL PROJECT"
+msgstr "Projekt Bezel"
+
 msgid "SOFTWARE UPDATES"
 msgstr "Aktualizácie softvéru"
 
@@ -1560,6 +1587,15 @@ msgstr "Skontrolovať aktualizácie"
 
 msgid "UPDATE TYPE"
 msgstr "Typ aktualizácie"
+
+msgid "APPLY UPDATE"
+msgstr "Použiť aktualizáciu"
+
+msgid "START UPDATE"
+msgstr "Spustiť aktualizáciu"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "Aktualizátor už beží"
 
 msgid "VERSION"
 msgstr "Verzia"
@@ -1573,6 +1609,9 @@ msgstr "Využitie disku systému"
 msgid "DISK USAGE"
 msgstr "Využitie disku"
 
+msgid "VIDEO DRIVER"
+msgstr "Video ovládač"
+
 msgid "SUSPEND SYSTEM"
 msgstr "Uspať systém"
 
@@ -1584,6 +1623,186 @@ msgstr "Zakázať režim lietadlo"
 
 msgid "ENABLE PLANE MODE"
 msgstr "Povoliť režim lietadlo"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "Vyberte okraje na inštaláciu/odstránenie"
+
+msgid "UPDATE"
+msgstr "Aktualizovať"
+
+msgid "REMOVE"
+msgstr "Odstrániť"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "Žiadne chýbajúce BIOS súbory"
+
+msgid "NO MISSING BIOS"
+msgstr "Žiadny chýbajúci BIOS"
+
+msgid "Installed systems"
+msgstr "Nainštalované systémy"
+
+msgid "All"
+msgstr "Všetko"
+
+msgid "REFRESH"
+msgstr "Obnoviť"
+
+msgid "refresh"
+msgstr "obnoviť"
+
+msgid "FINISHED"
+msgstr "Ukončené"
+
+msgid "TARGET DEVICE"
+msgstr "Cieľové zariadenie"
+
+msgid "NO DEVICE FOUND"
+msgstr "Nenašlo sa zariadenie"
+
+msgid "BACKUP USER DATA"
+msgstr "Zálohovať údaje používateľa"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "Nainštalovať na nový disk"
+
+msgid "NETWORK REQUIRED"
+msgstr "Vyžaduje sa sieť"
+
+msgid "SELECT"
+msgstr "Vybrať"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "Cieľová architektúra"
+
+msgid "INVALID PARAMETERS"
+msgstr "Neplatné parametre"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "Bezpečne vysunúť disk"
+
+msgid "MERGED DRIVE"
+msgstr "Zlúčený disk"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "Nenašli sa zlúčené disky"
+
+msgid "EJECT"
+msgstr "Vysunúť"
+
+msgid "NO DRIVE SELECTED"
+msgstr "Nevybraný disk"
+
+msgid "Ejecting..."
+msgstr "Vysúvam…"
+
+msgid "FORMAT DEVICE"
+msgstr "Formátovať zariadenie"
+
+msgid "DEVICE TO FORMAT"
+msgstr "Zariadenie na formátovanie"
+
+msgid "FILE SYSTEM"
+msgstr "Súborový systém"
+
+msgid "FORMAT NOW"
+msgstr "Formátovať teraz"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "Vybrané voľby sú neplatné"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "Určite chcete naformátovať toto zariadenie?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "Disk sa už formátuje."
+
+msgid "FORMATTING DEVICE"
+msgstr "Formátujem zariadenie"
+
+msgid "Formatting"
+msgstr "Formátovanie"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "Na použitie zmien je potrebný reštart"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "Server"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (pre reálne dmd)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULATOR (pre webové dmd)"
+
+msgid "dmd server"
+msgstr "dmd server"
+
+msgid "FORMAT"
+msgstr "Formát"
+
+msgid "dmd matrix size"
+msgstr "veľkosť matice dmd"
+
+msgid "BRIGHTNESS"
+msgstr "Jas"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER zastavený"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER reštartovaný"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER spustený"
+
+msgid "MULTISCREENS"
+msgstr "Viac obrazoviek"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "Informačná obrazovka"
+
+msgid "THEME"
+msgstr "Téma"
+
+msgid "DMD SCREEN"
+msgstr "DMD obrazovka"
+
+msgid "VIDEO OUTPUT"
+msgstr "Video výstup"
+
+msgid "Sets the display's resolution."
+msgstr "Nastaví rozlíšenie obrazovky."
+
+msgid "ROTATION"
+msgstr "Otočenie"
+
+msgid "0 DEGREES"
+msgstr "0 stupňov"
+
+msgid "90 DEGREES"
+msgstr "90 stupňov"
+
+msgid "180 DEGREES"
+msgstr "180 stupňov"
+
+msgid "270 DEGREES"
+msgstr "270 stupňov"
+
+msgid "SCREEN ROTATION"
+msgstr "Otočenie obrazovky"
+
+msgid "LED HARDWARE"
+msgstr "LED hardvér"
+
+msgid "ENABLE LED"
+msgstr "Povoliť LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED jasnosť"
 
 msgid "IP ADDRESS"
 msgstr "IP adresa"
@@ -1602,6 +1821,69 @@ msgstr "Názov hostiteľa"
 
 msgid "N/A"
 msgstr "N/A"
+
+msgid "SHADER SET"
+msgstr "Sada shaderov"
+
+msgid "VIDEO FILTER"
+msgstr "Video filter"
+
+msgid "DECORATIONS"
+msgstr "Dekorácie"
+
+msgid "DECORATION SET"
+msgstr "Sada dekorácií"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "Roztiahnuť okraje (4K a ultrawide)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "Zobraziť tetovanie nad obrubou"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Zobraziť obrázok prekrytý v hornej časti rámu."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "Systémové ovládače"
+
+msgid "CUSTOM IMAGE"
+msgstr "Vlastný obraz"
+
+msgid "TATTOO CORNER"
+msgstr "Tetovací kútik"
+
+msgid "NORTH WEST"
+msgstr "Severozápad"
+
+msgid "NORTH EAST"
+msgstr "Severovýchod"
+
+msgid "SOUTH EAST"
+msgstr "Juhovýchod"
+
+msgid "SOUTH WEST"
+msgstr "Juhozápad"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "Vlastná cesta k .png obrázku"
+
+msgid "RESIZE TATTOO"
+msgstr "Zmeniť tetovanie"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Zmenšiť/roztiahnuť tetovanie, aby sa zmestilo do okraja rámčeka."
+
+msgid "MISC"
+msgstr "Rôzne"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "Vyberte obsah na nainštalovanie/odstránenie"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "Aktualizovať nainštalovaný obsah"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "Odinštalovanie pridané do fronty"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "Vyberte vaše časové pásmp"
@@ -1658,12 +1940,6 @@ msgstr ""
 "Toto skryje väčšinu volieb ponúk na zabránenie zmien systému.\n"
 "Na odomknutie a návrať do plného rozhrania zadajte tento kód:"
 
-msgid "BRIGHTNESS"
-msgstr "Jas"
-
-msgid "VIDEO OUTPUT"
-msgstr "Video výstup"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Nastaví predvolené rozlíšenie pre MiSTerStation."
 
@@ -1675,21 +1951,6 @@ msgstr "Zvukový profil"
 
 msgid "Available options can change depending on current audio output."
 msgstr "Dostupné voľby sa môžu zmeniť podľa aktuálneho audio výstupu."
-
-msgid "SCREEN ROTATION"
-msgstr "Otočenie obrazovky"
-
-msgid "0 DEGREES"
-msgstr "0 stupňov"
-
-msgid "90 DEGREES"
-msgstr "90 stupňov"
-
-msgid "180 DEGREES"
-msgstr "180 stupňov"
-
-msgid "270 DEGREES"
-msgstr "270 stupňov"
 
 msgid "BOOT SPLASH"
 msgstr "Obrázok pri spustení"
@@ -1711,6 +1972,9 @@ msgstr "Pretaktovanie"
 
 msgid "STORAGE DEVICE"
 msgstr "Úložné zariadenie"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "Vysunúť dodatočný disk"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "Súborový systém dodatočného disku"
@@ -1736,6 +2000,9 @@ msgstr "Vytvoriť podporný súbor"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "Vytvoriť súbor podpory? Toto zahŕňa všetky údaje vo vašom systémovom priečinku."
+
+msgid "FORMAT A DISK"
+msgstr "Formátovať disk"
 
 msgid "DISPLAY SETTINGS"
 msgstr "Nastavenie zobrazenia"
@@ -1809,15 +2076,49 @@ msgstr "Podporný súbor vytvorený v priečinku uložení"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "Zlyhalo vytvorenie podporného súboru"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "Vyžaduje sa sieťové pripojenie"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "Nie je dostupná aktualizácia"
+
+msgid "REALLY UPDATE?"
+msgstr "Vykonať aktualizáciu systému?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"Aktuálne používate verziu {}\n"
+"Chcete aktualizovať na verziu {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"Zistili sa neoficiálne zmeny systému.\n"
+"Aktualizácia môže poškodiť váš systém.\n"
+"Chcete aktualizovať na verziu {}?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "Aktualizujem {}"
+
+msgid "UPDATE IS READY"
+msgstr "Aktualizácia je pripradená"
+
+msgid "REBOOT TO APPLY"
+msgstr "Reštartujte na použitie"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} odpojené"
 
 msgid "KEYBOARD"
 msgstr "Klávesnica"
-
-msgid "REFRESH"
-msgstr "Obnoviť"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1869,18 +2170,9 @@ msgstr "Hľadám Wi-Fi siete..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "Nenašli sa žiadne Wi-Fi siete"
 
-msgid "EJECT"
-msgstr "Vysunúť"
-
-msgid "SERVER"
-msgstr "Server"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Načítavam…"
-
-msgid "START UPDATE"
-msgstr "Spustiť aktualizáciu"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1944,6 +2236,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "Upozornenie: Emulátor/jadro aktuálne nepodporuje tento formát súboru hry.\n"
+"Chcete ju aj tak spustiť?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"Upozornenie: Systém má chýbajúci BIOS súbor(y) a hra nemusí bežať korektne.\n"
 "Chcete ju aj tak spustiť?"
 
 #. Batocera: MENU
@@ -2086,9 +2385,6 @@ msgstr "D-PAD vľavo"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD vpravo"
 
-msgid "SELECT"
-msgstr "Vybrať"
-
 msgid "LEFT SHOULDER"
 msgstr "Ľavé rameno"
 
@@ -2163,6 +2459,10 @@ msgid "START"
 msgstr "Spustiť"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "Vybrať"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-pad hore"
 
@@ -2177,10 +2477,6 @@ msgstr "D-pad vľavo"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-pad vpravo"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "Vybrať"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

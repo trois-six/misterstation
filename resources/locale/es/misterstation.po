@@ -34,6 +34,18 @@ msgstr "TEMA INSTALADO CORRECTAMENTE"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TEMA DESINSTALADO CORRECTAMENTE"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "BISELES INSTALADOS CORRECTAMENTE"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "BISELES DESINSTALADOS CORRECTAMENTE"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PAQUETE INSTALADO CORRECTAMENTE"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PAQUETE DESINSTALADO CORRECTAMENTE"
+
 msgid "INVALID THEME LIST"
 msgstr "LISTA DE TEMAS NO VÁLIDA"
 
@@ -1838,6 +1850,15 @@ msgstr "ACTUALIZACIONES"
 msgid "USER INTERFACE SETTINGS"
 msgstr "AJUSTES DE INTERFAZ DE USUARIO"
 
+msgid "BIOS SETTINGS"
+msgstr "AJUSTES DE BIOS"
+
+msgid "MISSING BIOS CHECK"
+msgstr "COMPROBACIÓN DE BIOS AUSENTES"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "COMPROBAR ARCHIVOS BIOS ANTES DE INICIAR UN JUEGO"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "CARGAR/GUARDAR AUTOMÁTICAMENTE"
 
@@ -1973,6 +1994,12 @@ msgstr "SONIDOS"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "ACTIVAR AUDIO EN LOS VÍDEOS"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "GESTOR DE CONTENIDO INSTALABLE"
+
+msgid "THE BEZEL PROJECT"
+msgstr "THE BEZEL PROJECT"
+
 msgid "SOFTWARE UPDATES"
 msgstr "ACTUALIZACIONES DE SOFTWARE"
 
@@ -1981,6 +2008,15 @@ msgstr "BUSCAR ACTUALIZACIONES"
 
 msgid "UPDATE TYPE"
 msgstr "TIPO DE ACTUALIZACIÓN"
+
+msgid "APPLY UPDATE"
+msgstr "APLICAR ACTUALIZACIÓN"
+
+msgid "START UPDATE"
+msgstr "INICIAR ACTUALIZACIÓN"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "ACTUALIZACIÓN EN MARCHA"
 
 msgid "VERSION"
 msgstr "VERSIÓN"
@@ -1994,6 +2030,9 @@ msgstr "ESPACIO UTILIZADO POR EL SISTEMA"
 msgid "DISK USAGE"
 msgstr "USO DEL DISCO"
 
+msgid "VIDEO DRIVER"
+msgstr "CONTROLADOR DE VÍDEO"
+
 msgid "SUSPEND SYSTEM"
 msgstr "SUSPENDER SISTEMA"
 
@@ -2005,6 +2044,186 @@ msgstr "DESACTIVAR MODO AVIÓN"
 
 msgid "ENABLE PLANE MODE"
 msgstr "ACTIVAR MODO AVIÓN"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "SELECCIONA LOS BISELES A INSTALAR/ELIMINAR"
+
+msgid "UPDATE"
+msgstr "ACTUALIZAR"
+
+msgid "REMOVE"
+msgstr "BORRAR"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "NO FALTAN ARCHIVOS BIOS"
+
+msgid "NO MISSING BIOS"
+msgstr "NO FALTAN BIOS"
+
+msgid "Installed systems"
+msgstr "Sistemas instalados"
+
+msgid "All"
+msgstr "Todo"
+
+msgid "REFRESH"
+msgstr "ACTUALIZAR"
+
+msgid "refresh"
+msgstr "refrescar"
+
+msgid "FINISHED"
+msgstr "TERMINADO"
+
+msgid "TARGET DEVICE"
+msgstr "DISPOSITIVO DE DESTINO"
+
+msgid "NO DEVICE FOUND"
+msgstr "NINGÚN DISPOSITIVO CONECTADO"
+
+msgid "BACKUP USER DATA"
+msgstr "CREAR COPIA DE SEGURIDAD DE DATOS DE USUARIO"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "INSTALAR EN UN DISCO NUEVO"
+
+msgid "NETWORK REQUIRED"
+msgstr "SE REQUIERE CONEXIÓN A INTERNET"
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "ARQUITECTURA DE DESTINO"
+
+msgid "INVALID PARAMETERS"
+msgstr "VALORES NO VÁLIDOS"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "EXPULSAR UN DISCO DE FORMA SEGURA"
+
+msgid "MERGED DRIVE"
+msgstr "UNIDAD FUSIONADA"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "NO SE ENCONTRARON UNIDADES FUSIONADAS"
+
+msgid "EJECT"
+msgstr "EXPULSAR"
+
+msgid "NO DRIVE SELECTED"
+msgstr "NO HAY UNIDAD SELECCIONADA"
+
+msgid "Ejecting..."
+msgstr "Expulsando…"
+
+msgid "FORMAT DEVICE"
+msgstr "FORMATEAR DISPOSITIVO"
+
+msgid "DEVICE TO FORMAT"
+msgstr "DISPOSITIVO A FORMATEAR"
+
+msgid "FILE SYSTEM"
+msgstr "SISTEMA DE ARCHIVOS"
+
+msgid "FORMAT NOW"
+msgstr "FORMATEAR AHORA"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "LAS OPCIONES SELECCIONADAS NO SON VÁLIDAS"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "¿ESTÁ SEGURO QUE DESEA FORMATEAR ESTA UNIDAD?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "YA SE ESTÁ FORMATEANDO UNA UNIDAD."
+
+msgid "FORMATTING DEVICE"
+msgstr "FORMATEANDO DISPOSITIVO"
+
+msgid "Formatting"
+msgstr "Formateando"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "ES NECESARIO REINICIAR PARA COMPLETAR LA OPERACIÓN"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SERVIDOR"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (para dmd real)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULADOR (para dmd web)"
+
+msgid "dmd server"
+msgstr "servidor dmd"
+
+msgid "FORMAT"
+msgstr "FORMATO"
+
+msgid "dmd matrix size"
+msgstr "tamaño de la matriz dmd"
+
+msgid "BRIGHTNESS"
+msgstr "BRILLO"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER parado"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER reiniciado"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER arrancado"
+
+msgid "MULTISCREENS"
+msgstr "MULTIPANTALLAS"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "BACKGLASS / PANTALLA DE INFORMACIÓN"
+
+msgid "THEME"
+msgstr "TEMA"
+
+msgid "DMD SCREEN"
+msgstr "PANTALLA DMD"
+
+msgid "VIDEO OUTPUT"
+msgstr "SALIDA DE VÍDEO"
+
+msgid "Sets the display's resolution."
+msgstr "Establece la resolución de pantalla."
+
+msgid "ROTATION"
+msgstr "ROTACIÓN"
+
+msgid "0 DEGREES"
+msgstr "0 GRADOS"
+
+msgid "90 DEGREES"
+msgstr "90 GRADOS"
+
+msgid "180 DEGREES"
+msgstr "180 GRADOS"
+
+msgid "270 DEGREES"
+msgstr "270 GRADOS"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTACIÓN DE PANTALLA"
+
+msgid "LED HARDWARE"
+msgstr "LEDS"
+
+msgid "ENABLE LED"
+msgstr "ACTIVAR LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "BRILLO DE LOS LEDS"
 
 msgid "IP ADDRESS"
 msgstr "DIRECCIÓN IP"
@@ -2023,6 +2242,69 @@ msgstr "NOMBRE DEL EQUIPO (HOSTNAME)"
 
 msgid "N/A"
 msgstr "N/D"
+
+msgid "SHADER SET"
+msgstr "EFECTOS DE PANTALLA (SHADERS)"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRO DE VÍDEO"
+
+msgid "DECORATIONS"
+msgstr "DECORACIONES DE PANTALLA"
+
+msgid "DECORATION SET"
+msgstr "SET DE DECORACIÓN"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "AJUSTAR BISELES (4K & ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "MOSTRAR TATTOO SOBRE EL BISEL"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Muestra una imagen superpuesta sobre el bisel."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "CONTROLES DEL SISTEMA"
+
+msgid "CUSTOM IMAGE"
+msgstr "IMAGEN PERSONALIZADA"
+
+msgid "TATTOO CORNER"
+msgstr "ESQUINA DEL TATTOO"
+
+msgid "NORTH WEST"
+msgstr "SUPERIOR IZQUIERDA"
+
+msgid "NORTH EAST"
+msgstr "SUPERIOR DERECHA"
+
+msgid "SOUTH EAST"
+msgstr "INFERIOR DERECHA"
+
+msgid "SOUTH WEST"
+msgstr "INFERIOR IZQUIERDA"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "RUTA DE IMAGEN .PNG PERSONALIZADA"
+
+msgid "RESIZE TATTOO"
+msgstr "MODIFICAR EL TAMAÑO DEL TATTOO"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Reduzca/expanda el tattoo para que quepa dentro del borde del bisel."
+
+msgid "MISC"
+msgstr "MISCELÁNEOS"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "SELECCIONA EL CONTENIDO A INSTALAR/ELIMINAR"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "ACTUALIZAR CONTENIDO INSTALADO"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "DESINSTALACIÓN AÑADIDA A LA COLA"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "SELECCIONA TU ZONA HORARIA"
@@ -2081,12 +2363,6 @@ msgstr ""
 "Esto ocultará muchas opciones en el menú para evitar cambios en el sistema.\n"
 "Para desbloquear y regresar a la interfaz completa, introduce el siguiente código:"
 
-msgid "BRIGHTNESS"
-msgstr "BRILLO"
-
-msgid "VIDEO OUTPUT"
-msgstr "SALIDA DE VÍDEO"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Establece la resolución de pantalla para MiSTerStation."
 
@@ -2099,21 +2375,6 @@ msgstr "PERFIL DE AUDIO"
 msgid "Available options can change depending on current audio output."
 msgstr ""
 "Las opciones disponibles pueden cambiar según la salida de audio actual."
-
-msgid "SCREEN ROTATION"
-msgstr "ROTACIÓN DE PANTALLA"
-
-msgid "0 DEGREES"
-msgstr "0 GRADOS"
-
-msgid "90 DEGREES"
-msgstr "90 GRADOS"
-
-msgid "180 DEGREES"
-msgstr "180 GRADOS"
-
-msgid "270 DEGREES"
-msgstr "270 GRADOS"
 
 msgid "BOOT SPLASH"
 msgstr "PANTALLA DE ARRANQUE"
@@ -2135,6 +2396,9 @@ msgstr "OVERCLOCK"
 
 msgid "STORAGE DEVICE"
 msgstr "DISPOSITIVO DE ALMACENAMIENTO"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "EXPULSAR DISCO EXTRA"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "TIPO DE SISTEMA DE ARCHIVOS DE UNIDAD ADICIONAL"
@@ -2161,6 +2425,9 @@ msgstr "CREAR UN ARCHIVO DE SOPORTE"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "¿CREAR UN ARCHIVO DE SOPORTE? ESTO INCLUYE TODOS LOS DATOS EN TU CARPETA DE SISTEMA."
+
+msgid "FORMAT A DISK"
+msgstr "FORMATEAR UN DISCO"
 
 msgid "DISPLAY SETTINGS"
 msgstr "AJUSTES DE VISUALIZACIÓN"
@@ -2233,6 +2500,43 @@ msgstr "ARCHIVO DE SOPORTE CREADO EN LA CARPETA 'SAVES'"
 
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "LA CREACIÓN DEL ARCHIVO DE SOPORTE HA FALLADO"
+
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "ES NECESARIA UNA CONEXIÓN DE RED"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "NO HAY ACTUALIZACIONES DISPONIBLES"
+
+msgid "REALLY UPDATE?"
+msgstr "¿ESTÁS SEGURO DE ACTUALIZAR?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ACTUALMENTE ESTÁ UTILIZANDO LA VERSIÓN {}\n"
+"¿QUIERE ACTUALIZAR A LA VERSIÓN {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"SE HAN DETECTADO MODIFICACIONES NO OFICIALES \n"
+"DEL SISTEMA Y LA ACTUALIZACIÓN PODRÍA DAÑARLO. \n"
+"¿QUIERES ACTUALIZAR A LA VERSIÓN {}?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "ACTUALIZANDO {}"
+
+msgid "UPDATE IS READY"
+msgstr "LA ACTUALIZACIÓN ESTÁ LISTA"
+
+msgid "REBOOT TO APPLY"
+msgstr "REINICIAR PARA APLICAR LOS CAMBIOS"
 
 msgid ""
 "PAIR WITH '{}'?\n"
@@ -2340,9 +2644,6 @@ msgstr "ORDENADOR"
 
 msgid "CONNECTED  {} %"
 msgstr "CONECTADO  {} %"
-
-msgid "REFRESH"
-msgstr "ACTUALIZAR"
 
 msgid "STATUS"
 msgstr "ESTADO"
@@ -4006,9 +4307,6 @@ msgstr "NINGUNA UNIDAD USB"
 msgid "DRIVES"
 msgstr "UNIDADES"
 
-msgid "EJECT"
-msgstr "EXPULSAR"
-
 msgid "NETWORK SHARES"
 msgstr "CARPETAS DE RED"
 
@@ -4074,9 +4372,6 @@ msgid ""
 msgstr ""
 "NO SE PUDO REINICIAR:\n"
 "{}"
-
-msgid "SERVER"
-msgstr "SERVIDOR"
 
 msgid "SHARE"
 msgstr "RECURSO COMPARTIDO"
@@ -4243,9 +4538,6 @@ msgstr "ACTUALIZACIONES DISPONIBLES"
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "NO SE PUDIERON COMPROBAR ALGUNAS BASES DE DATOS"
-
-msgid "START UPDATE"
-msgstr "INICIAR ACTUALIZACIÓN"
 
 msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
 msgstr "NÚCLEOS, MAIN_MISTER Y LOS DEMÁS ARCHIVOS DE DOWNLOADER.INI"
@@ -4521,6 +4813,13 @@ msgstr ""
 "ADVERTENCIA: EL EMULADOR/NÚCLEO ESTABLECIDO ACTUALMETE NO ES COMPATIBLE CON EL FORMATO DE ARCHIVO DE ESTE JUEGO.\n"
 "¿QUIERES INICIARLO DE TODOS MODOS?"
 
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ADVERTENCIA: EL SISTEMA TIENE ARCHIVOS BIOS AUSENTES Y ES POSIBLE QUE EL JUEGO NO FUNCIONE CORRECTAMENTE.\n"
+"¿QUIERES INICIARLO DE TODOS MODOS?"
+
 #. Batocera: MENU
 msgid "menu"
 msgstr "MENÚ"
@@ -4673,9 +4972,6 @@ msgstr "D-PAD IZQUIERDA"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD DERECHA"
 
-msgid "SELECT"
-msgstr "SELECCIONAR"
-
 msgid "BUTTON A / EAST"
 msgstr "BOTÓN A / ESTE"
 
@@ -4827,6 +5123,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD ARRIBA"
 
@@ -4841,10 +5141,6 @@ msgstr "D-PAD IZQUIERDA"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD DERECHA"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

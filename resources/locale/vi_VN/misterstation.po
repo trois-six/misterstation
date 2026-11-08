@@ -25,6 +25,18 @@ msgstr "CÀI ĐẶT GIAO DIỆN THÀNH CÔNG"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "GỠ CÀI ĐẶT GIAO DIỆN THÀNH CÔNG"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "CÀI ĐẶT BEZELS THÀNH CÔNG"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "GỠ CÀI ĐẶT BEZELS THÀNH CÔNG"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "CÀI ĐẶT GÓI THÀNH CÔNG"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "GỠ BỎ GÓI THÀNH CÔNG"
+
 msgid "AN ERROR OCCURRED"
 msgstr "ĐÃ XẢY RA LỖI"
 
@@ -1339,6 +1351,15 @@ msgstr "LƯU TRỮ"
 msgid "USER INTERFACE SETTINGS"
 msgstr "CÀI ĐẶT GIAO DIỆN NGƯỜI DÙNG"
 
+msgid "BIOS SETTINGS"
+msgstr "CÀI ĐẶT BIOS"
+
+msgid "MISSING BIOS CHECK"
+msgstr "KIỂM TRA THIẾU BIOS"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "KIỂM TRA TỆP TIN BIOS TRƯỚC KHI CHẠY TRÒ CHƠI"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "TỰ ĐỘNG LƯU/NẠP"
 
@@ -1473,6 +1494,12 @@ msgstr "ÂM THANH"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "BẬT NGHE TRƯỚC ÂM THANH VIDEO"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "TRÌNH TẢI XUỐNG NỘI DUNG"
+
+msgid "THE BEZEL PROJECT"
+msgstr "THE BEZEL PROJECT"
+
 msgid "SOFTWARE UPDATES"
 msgstr "CẬP NHẬT PHẦN MỀM"
 
@@ -1482,6 +1509,15 @@ msgstr "KIỂM TRA CẬP NHẬT"
 msgid "UPDATE TYPE"
 msgstr "LOẠI CẬP NHẬT"
 
+msgid "APPLY UPDATE"
+msgstr "ÁP DỤNG CẬP NHẬT"
+
+msgid "START UPDATE"
+msgstr "BẮT ĐẦU CẬP NHẬT"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "CẬP NHẬT ĐANG CHẠY"
+
 msgid "VERSION"
 msgstr "PHIÊN BẢN"
 
@@ -1490,6 +1526,9 @@ msgstr "LƯỢNG SỬ DỤNG Ổ ĐĨA CỦA NGƯỜI DÙNG"
 
 msgid "SYSTEM DISK USAGE"
 msgstr "LƯỢNG SỬ DỤNG Ổ ĐĨA CỦA HỆ THỐNG"
+
+msgid "VIDEO DRIVER"
+msgstr "VIDEO DRIVER"
 
 msgid "SUSPEND SYSTEM"
 msgstr "TẠM NGỪNG"
@@ -1502,6 +1541,165 @@ msgstr "TẮT CHẾ ĐỘ MÁY BAY"
 
 msgid "ENABLE PLANE MODE"
 msgstr "BẬT CHẾ ĐỘ MÁY BAY"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "CÀI/XÓA BEZELS"
+
+msgid "UPDATE"
+msgstr "CẬP NHẬT"
+
+msgid "REMOVE"
+msgstr "XOÁ"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "KHÔNG THIẾU TỆP TIN BIOS"
+
+msgid "NO MISSING BIOS"
+msgstr "KHÔNG THIẾU BIOS"
+
+msgid "Installed systems"
+msgstr "Hệ thống đã cài đặt"
+
+msgid "All"
+msgstr "Tất cả"
+
+msgid "REFRESH"
+msgstr "LÀM MỚI"
+
+msgid "refresh"
+msgstr "làm mới"
+
+msgid "FINISHED"
+msgstr "HOÀN THÀNH"
+
+msgid "TARGET DEVICE"
+msgstr "THIẾT BỊ MỤC TIÊU"
+
+msgid "NO DEVICE FOUND"
+msgstr "KHÔNG TÌM THẤY THIẾT BỊ"
+
+msgid "BACKUP USER DATA"
+msgstr "SAO LƯU DỮ LIỆU NGƯỜI DÙNG"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "CÀI ĐẶT TRÊN ĐĨA MỚI"
+
+msgid "NETWORK REQUIRED"
+msgstr "YÊU CẦU KẾT NỐI MẠNG"
+
+msgid "SELECT"
+msgstr "CHỌN"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "KIẾN TRÚC MỤC TIÊU"
+
+msgid "INVALID PARAMETERS"
+msgstr "THÔNG SỐ KHÔNG HỢP LỆ"
+
+msgid "FORMAT DEVICE"
+msgstr "ĐỊNH DẠNG THIẾT BỊ"
+
+msgid "DEVICE TO FORMAT"
+msgstr "THIẾT BỊ ĐỂ ĐỊNH DẠNG"
+
+msgid "FILE SYSTEM"
+msgstr "TỆP HỆ THỐNG"
+
+msgid "FORMAT NOW"
+msgstr "ĐỊNH DẠNG NGAY"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "CÁC TÙY CHỌN ĐÃ CHỌN KHÔNG HỢP LỆ"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "BẠN CÓ CHẮC CHẮN MUỐN ĐỊNH DẠNG Ổ ĐĨA NÀY KHÔNG?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "MỘT Ổ ĐĨA ĐÃ ĐƯỢC ĐỊNH DẠNG."
+
+msgid "FORMATTING DEVICE"
+msgstr "ĐANG ĐỊNH DẠNG THIẾT BỊ"
+
+msgid "Formatting"
+msgstr "Đang định dạng"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "CẦN KHỞI ĐỘNG LẠI ĐỂ HOÀN THÀNH THAO TÁC"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "MÁY CHỦ"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "MÁY CHỦ DMD (cho dmd thực)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "GIẢ LẬP (cho dmd web)"
+
+msgid "dmd server"
+msgstr "máy chủ dmd"
+
+msgid "FORMAT"
+msgstr "ĐỊNH DẠNG"
+
+msgid "dmd matrix size"
+msgstr "kích thước ma trận dmd"
+
+msgid "BRIGHTNESS"
+msgstr "ĐỘ SÁNG"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER đã dừng"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER đã khởi động lại"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER đã khởi động"
+
+msgid "MULTISCREENS"
+msgstr "ĐA MÀN HÌNH"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "THÔNG TIN MÀN HÌNH"
+
+msgid "THEME"
+msgstr "GIAO DIỆN"
+
+msgid "DMD SCREEN"
+msgstr "MÀN HÌNH DMD"
+
+msgid "VIDEO OUTPUT"
+msgstr "ĐẦU RA VIDEO"
+
+msgid "Sets the display's resolution."
+msgstr "Đặt độ phân giải màn hình."
+
+msgid "ROTATION"
+msgstr "XOAY"
+
+msgid "0 DEGREES"
+msgstr "0 ĐỘ"
+
+msgid "90 DEGREES"
+msgstr "90 ĐỘ"
+
+msgid "180 DEGREES"
+msgstr "180 ĐỘ"
+
+msgid "270 DEGREES"
+msgstr "270 ĐỘ"
+
+msgid "SCREEN ROTATION"
+msgstr "XOAY MÀN HÌNH"
+
+msgid "LED HARDWARE"
+msgstr "PHẦN CỨNG LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "ĐỘ SÁNG LED"
 
 msgid "IP ADDRESS"
 msgstr "ĐỊA CHỈ IP"
@@ -1517,6 +1715,69 @@ msgstr "TRẠNG THÁI MẠNG"
 
 msgid "HOSTNAME"
 msgstr "TÊN MÁY CHỦ"
+
+msgid "SHADER SET"
+msgstr "BỘ TẠO BÓNG"
+
+msgid "VIDEO FILTER"
+msgstr "BỘ LỌC VIDEO"
+
+msgid "DECORATIONS"
+msgstr "TRANG TRÍ"
+
+msgid "DECORATION SET"
+msgstr "BỘ TRANG TRÍ"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "TRÀN VIỀN (4K & SIÊU RỘNG)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "HIỂN THỊ HÌNH NỔI TRÊN VIỀN"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Hiển thị hình ảnh được phủ lên trên khung viền."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "BỘ ĐIỀU KHIỂN HỆ THỐNG"
+
+msgid "CUSTOM IMAGE"
+msgstr "TÙY CHỈNH HÌNH ẢNH CÁ NHÂN"
+
+msgid "TATTOO CORNER"
+msgstr "GÓC NỔI"
+
+msgid "NORTH WEST"
+msgstr "TÂY BẮC"
+
+msgid "NORTH EAST"
+msgstr "ĐÔNG BẮC"
+
+msgid "SOUTH EAST"
+msgstr "ĐÔNG NAM"
+
+msgid "SOUTH WEST"
+msgstr "TÂY NAM"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ĐƯỜNG DẪN ẢNH .PNG TÙY CHỈNH"
+
+msgid "RESIZE TATTOO"
+msgstr "THAY ĐỔI KÍCH THƯỚC HÌNH NỔI"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Thu nhỏ/mở rộng hình nổi để vừa với đường viền của khung bezel."
+
+msgid "MISC"
+msgstr "KHÁC"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "CHỌN NỘI DUNG ĐỂ CÀI ĐẶT/XÓA"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "CẬP NHẬT NỘI DUNG ĐÃ CÀI ĐẶT"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "ĐÃ THÊM VÀO HÀNG CHỜ GỠ CÀI ĐẶT"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "CHỌN MÚI GIỜ CỦA BẠN"
@@ -1564,12 +1825,6 @@ msgstr ""
 "Điều này sẽ ẩn hầu hết các tùy chọn menu để ngăn thay đổi đối với hệ thống.\n"
 "Để mở khóa và quay lại giao diện đầy đủ, hãy nhập mã này:"
 
-msgid "BRIGHTNESS"
-msgstr "ĐỘ SÁNG"
-
-msgid "VIDEO OUTPUT"
-msgstr "ĐẦU RA VIDEO"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Đặt độ phân giải của màn hình cho trình giả lập."
 
@@ -1582,21 +1837,6 @@ msgstr "HỒ SƠ ÂM THANH"
 msgid "Available options can change depending on current audio output."
 msgstr ""
 "Các tùy chọn khả dụng có thể thay đổi tùy thuộc vào đầu ra âm thanh hiện tại."
-
-msgid "SCREEN ROTATION"
-msgstr "XOAY MÀN HÌNH"
-
-msgid "0 DEGREES"
-msgstr "0 ĐỘ"
-
-msgid "90 DEGREES"
-msgstr "90 ĐỘ"
-
-msgid "180 DEGREES"
-msgstr "180 ĐỘ"
-
-msgid "270 DEGREES"
-msgstr "270 ĐỘ"
 
 msgid "BOOT SPLASH"
 msgstr "KHỞI ĐỘNG NHANH"
@@ -1640,6 +1880,9 @@ msgstr "TẠO MỘT FILE HỖ TRỢ"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "CÓ TẠO MỘT FILE HỖ TRỢ KHÔNG? FILE NÀY SẼ BAO GỒM TOÀN BỘ DỮ LIỆU TRONG THƯ MỤC HỆ THỐNG CỦA BẠN."
+
+msgid "FORMAT A DISK"
+msgstr "ĐỊNH DẠNG Ổ ĐĨA"
 
 msgid "DISPLAY SETTINGS"
 msgstr "CÀI ĐẶT HIỂN THỊ"
@@ -1712,15 +1955,49 @@ msgstr "FILE HỖ TRỢ ĐÃ ĐƯỢC TẠO TRONG SAVES FOLDER"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "TẠO FILE HỖ TRỢ BỊ LỖI"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "CẦN KẾT NỐI MẠNG"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "KHÔNG CÓ BẢN CẬP NHẬP NÀO"
+
+msgid "REALLY UPDATE?"
+msgstr "BẠN CÓ THỰC SỰ MUỐN CẬP NHẬP KHÔNG?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"BẠN ĐANG Ở PHIÊN BẢN {}\n"
+"BẠN CÓ MUỐN CẬP NHẬP SANG PHIÊN BẢN {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"PHÁT HIỆN PHIÊN BẢN HỆ THỐNG KHÔNG CHÍNH THỨC.\n"
+"NÂNG CẤP CÓ THỂ LÀM HỎNG HỆ THỐNG CỦA BẠN.\n"
+"BẠN CÓ MUỐN CẬP NHẬT PHIÊN BẢN {} không?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "ĐANG CẬP NHẬP {}"
+
+msgid "UPDATE IS READY"
+msgstr "BẢN CẬP NHẬP ĐÃ SẴN SÀNG"
+
+msgid "REBOOT TO APPLY"
+msgstr "KHỞI ĐỘNG LẠI ĐỂ ÁP DỤNG CÀI ĐẶT"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} đã ngắt kết nối"
 
 msgid "KEYBOARD"
 msgstr "BÀN PHÍM"
-
-msgid "REFRESH"
-msgstr "LÀM MỚI"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1769,15 +2046,9 @@ msgstr "TÌM KIẾM MẠNG WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "KHÔNG TÌM THẤY MẠNG WI-FI"
 
-msgid "SERVER"
-msgstr "MÁY CHỦ"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Đang nạp dữ liệu…"
-
-msgid "START UPDATE"
-msgstr "BẮT ĐẦU CẬP NHẬT"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1839,6 +2110,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "CẢNH BÁO: TRÌNH GIẢ LẬP/LÕI HIỆN TẠI KHÔNG HỖ TRỢ ĐỊNH DẠNG TỆP CỦA TRÒ CHƠI NÀY.\n"
+"BẠN CÓ MUỐN KHỞI ĐỘNG NÓ KHÔNG?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"CẢNH BÁO: HỆ THỐNG BỊ THIẾU CÁC TẬP TIN BIOS VÀ TRÒ CHƠI CÓ THỂ KHÔNG HOẠT ĐỘNG CHÍNH XÁC.\n"
 "BẠN CÓ MUỐN KHỞI ĐỘNG NÓ KHÔNG?"
 
 #. Batocera: MENU
@@ -1965,9 +2243,6 @@ msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "ĐÃ PHÁT HIỆN {} GAMEPAD"
 
-msgid "SELECT"
-msgstr "CHỌN"
-
 msgid "CONFIGURING"
 msgstr "CẤU HÌNH"
 
@@ -2020,6 +2295,10 @@ msgid "START"
 msgstr "BẮT ĐẦU"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "CHỌN"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD TRÊN"
 
@@ -2034,10 +2313,6 @@ msgstr "D-PAD TRÁI"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD PHẢI"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "CHỌN"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

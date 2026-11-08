@@ -22,6 +22,18 @@ msgstr "TÈMA INSTALLAT AMB SUCCÈS"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TÈMA SUPRIMIT CORRÈCTAMENT"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "BEZELS INSTALLAT AMB SUCCÈS"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "BEZELS DESINSTALLAT AMB SUCCÈS"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PAQUET INSTALLAT AMB SUCCÈS"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PAQUET SUPRIMIT AMB SUCCÈS"
+
 msgid "AN ERROR OCCURRED"
 msgstr "UNA ERROR S’ES PRODUCHA"
 
@@ -605,6 +617,9 @@ msgstr "VOLUM"
 msgid "SOUNDS"
 msgstr "SONS"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "TELECARGADOR DE CONTENGUT"
+
 msgid "SOFTWARE UPDATES"
 msgstr "MESAS A JORN LOGICIALAS"
 
@@ -614,8 +629,45 @@ msgstr "VERIFICAR MESAS A JORN"
 msgid "UPDATE TYPE"
 msgstr "TIPE DE MESA A JORN"
 
+msgid "APPLY UPDATE"
+msgstr "APLICAR MESA A JORN"
+
+msgid "START UPDATE"
+msgstr "LANÇAR MESA A JORN"
+
 msgid "VERSION"
 msgstr "VERSION"
+
+msgid "UPDATE"
+msgstr "ACTUALIZAR"
+
+msgid "REMOVE"
+msgstr "SUPRIMIR"
+
+msgid "REFRESH"
+msgstr "ACTUALIZAR"
+
+#. Batocera: REFRESH
+msgid "refresh"
+msgstr "ACTUALIZAR"
+
+msgid "FINISHED"
+msgstr "TERMINAT"
+
+msgid "BACKUP USER DATA"
+msgstr "SALVAGARDAR DONADAS UTILIZAIRE"
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "UNA REAVIADA ES NECESSÀRIA PER APLICAR LAS MODIFICACION"
+
+msgid "BRIGHTNESS"
+msgstr "LUMINOSITAT"
+
+msgid "VIDEO OUTPUT"
+msgstr "SORTIDA VIDÈO"
 
 msgid "IP ADDRESS"
 msgstr "ADREÇA IP"
@@ -629,6 +681,15 @@ msgstr "PAS CONNECTAT"
 msgid "HOSTNAME"
 msgstr "NOM D’ÒSTE"
 
+msgid "DECORATIONS"
+msgstr "DECORACIONS"
+
+msgid "MISC"
+msgstr "AUTRE"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "ACTUALIZAR CONTENGUT INSTALLAT"
+
 #. Batocera: default
 msgid "DEFAULT"
 msgstr "per defaut"
@@ -638,12 +699,6 @@ msgstr "MATERIAL"
 
 msgid "ADVANCED"
 msgstr "AVANÇAT"
-
-msgid "BRIGHTNESS"
-msgstr "LUMINOSITAT"
-
-msgid "VIDEO OUTPUT"
-msgstr "SORTIDA VIDÈO"
 
 msgid "AUDIO OUTPUT"
 msgstr "SORTIDA ÀUDIO"
@@ -660,11 +715,20 @@ msgstr "SENHAL ROOT"
 msgid "ON-SCREEN KEYBOARD"
 msgstr "CLAVIÈR VISUAL"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "CONNEXION RET REQUERIDA"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "CAP DE MESA A JORN PAS DISPONIBLA"
+
+msgid "REALLY UPDATE?"
+msgstr "METRE A JORN PER DE BON ?"
+
+msgid "UPDATE IS READY"
+msgstr "MESA A JORN PRÈSTA"
+
 msgid "KEYBOARD"
 msgstr "CLAVIÈR"
-
-msgid "REFRESH"
-msgstr "ACTUALIZAR"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -704,9 +768,6 @@ msgstr "CAP DE RET WI-FI PAS TROBAT"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Cargament…"
-
-msgid "START UPDATE"
-msgstr "LANÇAR MESA A JORN"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -814,9 +875,6 @@ msgstr "BENVENGUTS"
 
 msgid "HOLD A BUTTON ON YOUR DEVICE TO CONFIGURE IT."
 msgstr "QUICHATZ UN BOTON DE LA MANETA PER LA CONFIGURAR."
-
-msgid "SELECT"
-msgstr "SELECCIONAR"
 
 msgid "CONFIGURING"
 msgstr "CONFIGURACION"

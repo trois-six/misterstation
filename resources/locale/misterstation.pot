@@ -25,6 +25,18 @@ msgstr ""
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr ""
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr ""
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr ""
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr ""
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr ""
+
 msgid "INVALID THEME LIST"
 msgstr ""
 
@@ -1730,6 +1742,15 @@ msgstr ""
 msgid "RETROACHIEVEMENT SETTINGS"
 msgstr ""
 
+msgid "BIOS SETTINGS"
+msgstr ""
+
+msgid "MISSING BIOS CHECK"
+msgstr ""
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr ""
+
 msgid "AUTO SAVE/LOAD"
 msgstr ""
 
@@ -1871,6 +1892,12 @@ msgstr ""
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr ""
 
+msgid "CONTENT DOWNLOADER"
+msgstr ""
+
+msgid "THE BEZEL PROJECT"
+msgstr ""
+
 msgid "SOFTWARE UPDATES"
 msgstr ""
 
@@ -1878,6 +1905,15 @@ msgid "CHECK FOR UPDATES"
 msgstr ""
 
 msgid "UPDATE TYPE"
+msgstr ""
+
+msgid "APPLY UPDATE"
+msgstr ""
+
+msgid "START UPDATE"
+msgstr ""
+
+msgid "UPDATER IS ALREADY RUNNING"
 msgstr ""
 
 msgid "VERSION"
@@ -1892,6 +1928,9 @@ msgstr ""
 msgid "DISK USAGE"
 msgstr ""
 
+msgid "VIDEO DRIVER"
+msgstr ""
+
 msgid "SUSPEND SYSTEM"
 msgstr ""
 
@@ -1902,6 +1941,186 @@ msgid "DISABLE PLANE MODE"
 msgstr ""
 
 msgid "ENABLE PLANE MODE"
+msgstr ""
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr ""
+
+msgid "UPDATE"
+msgstr ""
+
+msgid "REMOVE"
+msgstr ""
+
+msgid "NO MISSING BIOS FILES"
+msgstr ""
+
+msgid "NO MISSING BIOS"
+msgstr ""
+
+msgid "Installed systems"
+msgstr ""
+
+msgid "All"
+msgstr ""
+
+msgid "REFRESH"
+msgstr ""
+
+msgid "refresh"
+msgstr ""
+
+msgid "FINISHED"
+msgstr ""
+
+msgid "TARGET DEVICE"
+msgstr ""
+
+msgid "NO DEVICE FOUND"
+msgstr ""
+
+msgid "BACKUP USER DATA"
+msgstr ""
+
+msgid "INSTALL ON A NEW DISK"
+msgstr ""
+
+msgid "NETWORK REQUIRED"
+msgstr ""
+
+msgid "SELECT"
+msgstr ""
+
+msgid "TARGET ARCHITECTURE"
+msgstr ""
+
+msgid "INVALID PARAMETERS"
+msgstr ""
+
+msgid "SAFELY EJECT A DISK"
+msgstr ""
+
+msgid "MERGED DRIVE"
+msgstr ""
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr ""
+
+msgid "EJECT"
+msgstr ""
+
+msgid "NO DRIVE SELECTED"
+msgstr ""
+
+msgid "Ejecting..."
+msgstr ""
+
+msgid "FORMAT DEVICE"
+msgstr ""
+
+msgid "DEVICE TO FORMAT"
+msgstr ""
+
+msgid "FILE SYSTEM"
+msgstr ""
+
+msgid "FORMAT NOW"
+msgstr ""
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr ""
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr ""
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr ""
+
+msgid "FORMATTING DEVICE"
+msgstr ""
+
+msgid "Formatting"
+msgstr ""
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr ""
+
+msgid "DMD"
+msgstr ""
+
+msgid "SERVER"
+msgstr ""
+
+msgid "DMDSERVER (for real dmd)"
+msgstr ""
+
+msgid "SIMULATOR (for web dmd)"
+msgstr ""
+
+msgid "dmd server"
+msgstr ""
+
+msgid "FORMAT"
+msgstr ""
+
+msgid "dmd matrix size"
+msgstr ""
+
+msgid "BRIGHTNESS"
+msgstr ""
+
+msgid "DMDSERVER stopped"
+msgstr ""
+
+msgid "DMDSERVER restarted"
+msgstr ""
+
+msgid "DMDSERVER started"
+msgstr ""
+
+msgid "MULTISCREENS"
+msgstr ""
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr ""
+
+msgid "THEME"
+msgstr ""
+
+msgid "DMD SCREEN"
+msgstr ""
+
+msgid "VIDEO OUTPUT"
+msgstr ""
+
+msgid "Sets the display's resolution."
+msgstr ""
+
+msgid "ROTATION"
+msgstr ""
+
+msgid "0 DEGREES"
+msgstr ""
+
+msgid "90 DEGREES"
+msgstr ""
+
+msgid "180 DEGREES"
+msgstr ""
+
+msgid "270 DEGREES"
+msgstr ""
+
+msgid "SCREEN ROTATION"
+msgstr ""
+
+msgid "LED HARDWARE"
+msgstr ""
+
+msgid "ENABLE LED"
+msgstr ""
+
+msgid "LED BRIGHTNESS"
 msgstr ""
 
 msgid "IP ADDRESS"
@@ -1938,6 +2157,69 @@ msgid "WIFI ENABLED"
 msgstr ""
 
 msgid "WIFI CONFIGURATION ERROR"
+msgstr ""
+
+msgid "SHADER SET"
+msgstr ""
+
+msgid "VIDEO FILTER"
+msgstr ""
+
+msgid "DECORATIONS"
+msgstr ""
+
+msgid "DECORATION SET"
+msgstr ""
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr ""
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr ""
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr ""
+
+msgid "SYSTEM CONTROLLERS"
+msgstr ""
+
+msgid "CUSTOM IMAGE"
+msgstr ""
+
+msgid "TATTOO CORNER"
+msgstr ""
+
+msgid "NORTH WEST"
+msgstr ""
+
+msgid "NORTH EAST"
+msgstr ""
+
+msgid "SOUTH EAST"
+msgstr ""
+
+msgid "SOUTH WEST"
+msgstr ""
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr ""
+
+msgid "RESIZE TATTOO"
+msgstr ""
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr ""
+
+msgid "MISC"
+msgstr ""
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr ""
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr ""
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
 msgstr ""
 
 msgid "SELECT YOUR TIME ZONE"
@@ -1992,12 +2274,6 @@ msgid ""
 "To unlock and return to the full user interface, enter this code:"
 msgstr ""
 
-msgid "BRIGHTNESS"
-msgstr ""
-
-msgid "VIDEO OUTPUT"
-msgstr ""
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr ""
 
@@ -2008,21 +2284,6 @@ msgid "AUDIO PROFILE"
 msgstr ""
 
 msgid "Available options can change depending on current audio output."
-msgstr ""
-
-msgid "SCREEN ROTATION"
-msgstr ""
-
-msgid "0 DEGREES"
-msgstr ""
-
-msgid "90 DEGREES"
-msgstr ""
-
-msgid "180 DEGREES"
-msgstr ""
-
-msgid "270 DEGREES"
 msgstr ""
 
 msgid "BOOT SPLASH"
@@ -2044,6 +2305,9 @@ msgid "OVERCLOCK"
 msgstr ""
 
 msgid "STORAGE DEVICE"
+msgstr ""
+
+msgid "EJECT AN EXTRA DISK"
 msgstr ""
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
@@ -2077,6 +2341,9 @@ msgid "CREATE A SUPPORT FILE"
 msgstr ""
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+
+msgid "FORMAT A DISK"
 msgstr ""
 
 msgid "DISPLAY SETTINGS"
@@ -2146,6 +2413,35 @@ msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
 msgstr ""
 
 msgid "SUPPORT FILE CREATION FAILED"
+msgstr ""
+
+msgid "NETWORK CONNECTION NEEDED"
+msgstr ""
+
+msgid "NO UPDATE AVAILABLE"
+msgstr ""
+
+msgid "REALLY UPDATE?"
+msgstr ""
+
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+
+msgid "UPDATING {}"
+msgstr ""
+
+msgid "UPDATE IS READY"
+msgstr ""
+
+msgid "REBOOT TO APPLY"
 msgstr ""
 
 msgid ""
@@ -2250,9 +2546,6 @@ msgid "COMPUTER"
 msgstr ""
 
 msgid "CONNECTED  {} %"
-msgstr ""
-
-msgid "REFRESH"
 msgstr ""
 
 msgid "STATUS"
@@ -3858,9 +4151,6 @@ msgstr ""
 msgid "DRIVES"
 msgstr ""
 
-msgid "EJECT"
-msgstr ""
-
 msgid "NETWORK SHARES"
 msgstr ""
 
@@ -3913,9 +4203,6 @@ msgstr ""
 msgid ""
 "COULD NOT RESTART:\n"
 "{}"
-msgstr ""
-
-msgid "SERVER"
 msgstr ""
 
 msgid "SHARE"
@@ -4069,9 +4356,6 @@ msgid "UPDATES AVAILABLE"
 msgstr ""
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"
-msgstr ""
-
-msgid "START UPDATE"
 msgstr ""
 
 msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
@@ -4316,6 +4600,11 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+
 msgid "menu"
 msgstr ""
 
@@ -4441,9 +4730,6 @@ msgid "D-PAD LEFT"
 msgstr ""
 
 msgid "D-PAD RIGHT"
-msgstr ""
-
-msgid "SELECT"
 msgstr ""
 
 msgid "BUTTON A / EAST"

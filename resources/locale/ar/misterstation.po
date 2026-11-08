@@ -25,6 +25,18 @@ msgstr "تم تثبيت السمة بنجاح"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "تم حذف السمة بنجاح"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "تم تثبيت الحواف بنجاح"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "تم حذف الحواف بنجاح"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "تم تثبيت الحزمة بنجاح"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "تم حذف الحزمة بنجاح"
+
 msgid "AN ERROR OCCURRED"
 msgstr "حصل خلل ما"
 
@@ -1444,6 +1456,15 @@ msgstr "التخزين"
 msgid "USER INTERFACE SETTINGS"
 msgstr "إعدادات واجهة المستخدم"
 
+msgid "BIOS SETTINGS"
+msgstr "إعدادات النظام الأساسي والإخراج"
+
+msgid "MISSING BIOS CHECK"
+msgstr "البايوس المفقودة"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "تفقد ملفات البايوس قبل تشغيل لعبة"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "الحفظ/التحميل التلقائي"
 
@@ -1576,6 +1597,12 @@ msgstr "أصوات"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "تفعيل صوت فيديو المعاينة"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "تنزيل محتويات"
+
+msgid "THE BEZEL PROJECT"
+msgstr "مشروع حواف الشاشة"
+
 msgid "SOFTWARE UPDATES"
 msgstr "تحديثات النظام"
 
@@ -1584,6 +1611,15 @@ msgstr "البحث عن تحديثات"
 
 msgid "UPDATE TYPE"
 msgstr "نوع التحديث"
+
+msgid "APPLY UPDATE"
+msgstr "تطبيق التحديث"
+
+msgid "START UPDATE"
+msgstr "بدء التحديث"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "المحدّث يعمل بالفعل"
 
 msgid "VERSION"
 msgstr "الإصدار"
@@ -1597,6 +1633,9 @@ msgstr "حجم تخزين النظام"
 msgid "DISK USAGE"
 msgstr "استخدام القرص"
 
+msgid "VIDEO DRIVER"
+msgstr "برنامج تشغيل الرسوميات"
+
 msgid "SUSPEND SYSTEM"
 msgstr "تعليق النظام"
 
@@ -1608,6 +1647,186 @@ msgstr "الغاء وضع الطيران"
 
 msgid "ENABLE PLANE MODE"
 msgstr "تفعيل وضع الطيران"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "اختر الحواف لتثبيتها/إزالتها"
+
+msgid "UPDATE"
+msgstr "تحديث"
+
+msgid "REMOVE"
+msgstr "حذف"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "لا يوجد أي ملف بايوس مفقود"
+
+msgid "NO MISSING BIOS"
+msgstr "لا يوجد بايوس BIOS مفقود"
+
+msgid "Installed systems"
+msgstr "الأنظمة المثبتة"
+
+msgid "All"
+msgstr "الكل"
+
+msgid "REFRESH"
+msgstr "تحديث"
+
+msgid "refresh"
+msgstr "تحديث"
+
+msgid "FINISHED"
+msgstr "تم الانتهاء"
+
+msgid "TARGET DEVICE"
+msgstr "حدد الجهاز"
+
+msgid "NO DEVICE FOUND"
+msgstr "لم يُعثر على أي جهاز"
+
+msgid "BACKUP USER DATA"
+msgstr "نسخ احتياطي لبيانات المستخدم"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "تثبيت على قرص جديد"
+
+msgid "NETWORK REQUIRED"
+msgstr "مطلوب الاتصال بالشبكة"
+
+msgid "SELECT"
+msgstr "اختار"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "حدد المعمارية"
+
+msgid "INVALID PARAMETERS"
+msgstr "معلمات غير صالحة"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "إخراج قرص بأمان"
+
+msgid "MERGED DRIVE"
+msgstr "محرك مدمج"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "لم يتم العثور على محركات مدمجة"
+
+msgid "EJECT"
+msgstr "إخراج"
+
+msgid "NO DRIVE SELECTED"
+msgstr "لم يتم تحديد محرك"
+
+msgid "Ejecting..."
+msgstr "إخراج…"
+
+msgid "FORMAT DEVICE"
+msgstr "تهيئة الجهاز"
+
+msgid "DEVICE TO FORMAT"
+msgstr "الجهاز المراد تهيئته"
+
+msgid "FILE SYSTEM"
+msgstr "نظام الملفات"
+
+msgid "FORMAT NOW"
+msgstr "قم بالتهيئة الآن"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "الخيارات المحددة غير صالحة"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "هل أنت متأكد أنك تريد تهيئة هذا القرص؟"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "يتم تهيئة الجهاز بالفعل."
+
+msgid "FORMATTING DEVICE"
+msgstr "تهيئة الجهاز"
+
+msgid "Formatting"
+msgstr "تهيئة"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "يلزم إعادة التشغيل لإكمال العملية"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "الخادم"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "خادم DMDSERVER dmd (للـ dmd الحقيقي)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "محاكي (للويب dmd)"
+
+msgid "dmd server"
+msgstr "خادم dmd"
+
+msgid "FORMAT"
+msgstr "تهيئة (مسح)"
+
+msgid "dmd matrix size"
+msgstr "حجم مصفوفة dmd"
+
+msgid "BRIGHTNESS"
+msgstr "السطوع"
+
+msgid "DMDSERVER stopped"
+msgstr "خادم dmd توقف"
+
+msgid "DMDSERVER restarted"
+msgstr "تم اعادة تشغيل خادم DMD"
+
+msgid "DMDSERVER started"
+msgstr "بدء تشغيل خادم DMD"
+
+msgid "MULTISCREENS"
+msgstr "شاشات متعددة"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "الزجاج الخلفي / شاشة المعلومات"
+
+msgid "THEME"
+msgstr "السِمَة"
+
+msgid "DMD SCREEN"
+msgstr "شاشة DMD"
+
+msgid "VIDEO OUTPUT"
+msgstr "مخرج الفيديو"
+
+msgid "Sets the display's resolution."
+msgstr "تعيين دقة العرض."
+
+msgid "ROTATION"
+msgstr "التدوير"
+
+msgid "0 DEGREES"
+msgstr "0 درجة"
+
+msgid "90 DEGREES"
+msgstr "90 درجة"
+
+msgid "180 DEGREES"
+msgstr "180 درجة"
+
+msgid "270 DEGREES"
+msgstr "270 درجة"
+
+msgid "SCREEN ROTATION"
+msgstr "تدوير الشاشة"
+
+msgid "LED HARDWARE"
+msgstr "أجهزة LED"
+
+msgid "ENABLE LED"
+msgstr "تمكين LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "سطوع LED"
 
 msgid "IP ADDRESS"
 msgstr "عنوان بروتوكول الإنترنت"
@@ -1626,6 +1845,69 @@ msgstr "اسم المضيف"
 
 msgid "N/A"
 msgstr "غير متاح"
+
+msgid "SHADER SET"
+msgstr "مظللات الفيديو"
+
+msgid "VIDEO FILTER"
+msgstr "مرشح الفيديو"
+
+msgid "DECORATIONS"
+msgstr "التزيينات"
+
+msgid "DECORATION SET"
+msgstr "اختيار التزيين"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "تمديد الحواف (جودة 4K وَ ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "عرض الوشم على الحواف"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "عرض صورة فوق الحواف."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "لوحات تحكم النظام"
+
+msgid "CUSTOM IMAGE"
+msgstr "صورة مخصصة"
+
+msgid "TATTOO CORNER"
+msgstr "زاوية الوشم"
+
+msgid "NORTH WEST"
+msgstr "شمال غرب"
+
+msgid "NORTH EAST"
+msgstr "شمال شرق"
+
+msgid "SOUTH EAST"
+msgstr "جنوب شرق"
+
+msgid "SOUTH WEST"
+msgstr "جنوب غرب"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "مسار صورة PNG. مخصص"
+
+msgid "RESIZE TATTOO"
+msgstr "تصغير الوشم"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "انكماش/اتساع الوشم ليتوافق مع إطار الحواف."
+
+msgid "MISC"
+msgstr "متفرقات"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "اختر المحتوى لتثبيته/إزالته"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "تحديث المحتوى المثبت"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "تمت إضافة إزالة التثبيت لطابور الانتظار"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "قم باختيار منطقتك الزمنية"
@@ -1683,12 +1965,6 @@ msgstr ""
 "وهذا سوف يؤدي الى إخفاء أغلب خيارات القائمة لحماية النظام من التغيير.\n"
 "للإلغاء والرجوع الى واجهة المستخدم الكاملة لاحقا ادخل هذا الرمز من وحدة التحكم:"
 
-msgid "BRIGHTNESS"
-msgstr "السطوع"
-
-msgid "VIDEO OUTPUT"
-msgstr "مخرج الفيديو"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "ضبط دقة العرض لمحطة المحاكاة."
 
@@ -1700,21 +1976,6 @@ msgstr "وضع الصوت"
 
 msgid "Available options can change depending on current audio output."
 msgstr "بعض الميزات تظهر حسب مخرج الصوت الحالي."
-
-msgid "SCREEN ROTATION"
-msgstr "تدوير الشاشة"
-
-msgid "0 DEGREES"
-msgstr "0 درجة"
-
-msgid "90 DEGREES"
-msgstr "90 درجة"
-
-msgid "180 DEGREES"
-msgstr "180 درجة"
-
-msgid "270 DEGREES"
-msgstr "270 درجة"
 
 msgid "BOOT SPLASH"
 msgstr "شاشة الافتتاحية"
@@ -1736,6 +1997,9 @@ msgstr "كسر السرعة"
 
 msgid "STORAGE DEVICE"
 msgstr "جهاز التخزين"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "إخراج قرص إضافي"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "نظام ملفات المحرك الإضافي"
@@ -1761,6 +2025,9 @@ msgstr "أنشئ ملف دعم"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "أترغب في إنشاء مِلف دعم؟ هذا يتضمن كل البيانات الموجودة في مجلد النظام."
+
+msgid "FORMAT A DISK"
+msgstr "تهيئة القرص (FORMAT)"
 
 msgid "DISPLAY SETTINGS"
 msgstr "اعدادات العرض"
@@ -1832,15 +2099,49 @@ msgstr "تم إنشاء ملف دعم في مجلدات الحفظ"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "فشلت عملية إنشاء ملف الدعم"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "بحاجة الى الاتصال بالشبكة"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "لا توجد تحديثات"
+
+msgid "REALLY UPDATE?"
+msgstr "هل فعلا تريد التحديث ؟"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"أنت تستخدم حاليًا الإصدار {}\n"
+"هل تريد التحديث إلى الإصدار {}؟"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"تم اكتشاف تعديلات غير رسمية.\n"
+"قد يؤدي التحديث الى خسارة النظام الحالي\n"
+"أترغب حقا في التحديث للنسخة {} ؟"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "تحديث {}"
+
+msgid "UPDATE IS READY"
+msgstr "التحديث جاهز"
+
+msgid "REBOOT TO APPLY"
+msgstr "أعد التشغيل للتطبيق"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} غير متصل"
 
 msgid "KEYBOARD"
 msgstr "لوحة مفاتيح"
-
-msgid "REFRESH"
-msgstr "تحديث"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1895,18 +2196,9 @@ msgstr "جارِ البحث عن شبكة WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "لم يتم العثور على شبكة وايفاي"
 
-msgid "EJECT"
-msgstr "إخراج"
-
-msgid "SERVER"
-msgstr "الخادم"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "جارِ التنزيل…"
-
-msgid "START UPDATE"
-msgstr "بدء التحديث"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1974,6 +2266,13 @@ msgid ""
 msgstr ""
 "انتباه: المحاكي/النواة المفعل حاليا لا يدعم صيغة ملف اللعبة\n"
 "‫‫أتريد تشغيل اللعبة رغم ذلك؟"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"انتباه:النظام يفتقر ملفات بايوس BIOS واللعبة \\‬\n"
+"قد لا تعمل بشكل صحيح‬ أتريد تشغيل اللعبة رغم ذلك؟"
 
 #. Batocera: MENU
 msgid "menu"
@@ -2121,9 +2420,6 @@ msgstr "سهم لليسار"
 msgid "D-PAD RIGHT"
 msgstr "سهم لليمين"
 
-msgid "SELECT"
-msgstr "اختار"
-
 msgid "LEFT SHOULDER"
 msgstr "الكتف الأيسر"
 
@@ -2201,6 +2497,10 @@ msgid "START"
 msgstr "ابدأ (START)"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "اختار (SELECT)"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "أعلى"
 
@@ -2215,10 +2515,6 @@ msgstr "يسار"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "يمين"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "اختار (SELECT)"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

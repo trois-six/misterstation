@@ -25,6 +25,18 @@ msgstr "A TÉMA SIKERESEN TELEPÍTVE"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TÉMA SIKERESEN ELTÁVOLÍTVA"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "KERET SIKERESEN TELEPÍTVE"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "KERET SIKERESEN ELTÁVOLÍTVA"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "CSOMAG SIKERESEN TELEPÍTVE"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "CSOMAG SIKERESEN ELTÁVOLÍTVA"
+
 msgid "AN ERROR OCCURRED"
 msgstr "HIBA TÖRTÉNT"
 
@@ -1416,6 +1428,15 @@ msgstr "TÁROLÓ"
 msgid "USER INTERFACE SETTINGS"
 msgstr "FELHASZNÁLÓI FELÜLET BEÁLLÍTÁSAI"
 
+msgid "BIOS SETTINGS"
+msgstr "BIOS BEÁLLÍTÁSOK"
+
+msgid "MISSING BIOS CHECK"
+msgstr "HIÁNYZÓ BIOS"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "JÁTÉK FUTTATÁSA ELŐTT A BIOSOK ELLENŐRZÉSE"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "AUTOMATIKUS MENTÉS/BETÖLTÉS"
 
@@ -1551,6 +1572,12 @@ msgstr "HANGOK"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "VIDEÓ HANGJÁNAK ENGEDÉLYEZÉSE"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "TARTALOM LETÖLTŐ"
+
+msgid "THE BEZEL PROJECT"
+msgstr "KERET PROJEKT"
+
 msgid "SOFTWARE UPDATES"
 msgstr "SZOFTVER FRISSÍTÉSEK"
 
@@ -1559,6 +1586,15 @@ msgstr "FRISSÍTÉSEK KERESÉSE"
 
 msgid "UPDATE TYPE"
 msgstr "FRISSÍTÉS TÍPUS"
+
+msgid "APPLY UPDATE"
+msgstr "FRISSÍTÉS ALKALMAZÁSA"
+
+msgid "START UPDATE"
+msgstr "FRISSÍTÉS INDÍTÁS"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "A FRISSÍTŐ MÁR FUT"
 
 msgid "VERSION"
 msgstr "VERZIÓ"
@@ -1572,6 +1608,9 @@ msgstr "RENDSZER TÁRHELY HASZNÁLAT"
 msgid "DISK USAGE"
 msgstr "LEMEZ HASZNÁLAT"
 
+msgid "VIDEO DRIVER"
+msgstr "VIDEÓ ILLESZTŐPROGRAM"
+
 msgid "SUSPEND SYSTEM"
 msgstr "RENDSZER FELFÜGGESZTÉSE"
 
@@ -1583,6 +1622,186 @@ msgstr "REPÜLŐ MÓD LETILTÁSA"
 
 msgid "ENABLE PLANE MODE"
 msgstr "REPÜLŐ MÓD BEKAPCSOLÁSA"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "VÁLASSZA KI AZ KERETEKET A TELEPÍTÉSHEZ/ELTÁVOLÍTÁSHOZ"
+
+msgid "UPDATE"
+msgstr "FRISSÍTÉS"
+
+msgid "REMOVE"
+msgstr "ELTÁVOLÍTÁS"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "NINCSENEK HIÁNYZÓ BIOS FÁJLOK"
+
+msgid "NO MISSING BIOS"
+msgstr "NINCS HIÁNYZÓ BIOS"
+
+msgid "Installed systems"
+msgstr "Telepített rendszerek"
+
+msgid "All"
+msgstr "Összes"
+
+msgid "REFRESH"
+msgstr "FRISSÍTÉS"
+
+msgid "refresh"
+msgstr "frissítés"
+
+msgid "FINISHED"
+msgstr "BEFEJEZVE"
+
+msgid "TARGET DEVICE"
+msgstr "CÉL ESZKÖZ"
+
+msgid "NO DEVICE FOUND"
+msgstr "ESZKÖZ NEM TALÁLHATÓ"
+
+msgid "BACKUP USER DATA"
+msgstr "FELHASZNÁLÓI ADAT MENTÉSE"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "TELEPÍTÉS ÚJ LEMEZRE"
+
+msgid "NETWORK REQUIRED"
+msgstr "HÁLÓZAT SZÜKSÉGES"
+
+msgid "SELECT"
+msgstr "KIVÁLASZT"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "CÉL ARCHITEKTÚRA"
+
+msgid "INVALID PARAMETERS"
+msgstr "HIBÁS PARAMÉTER"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "LEMEZ BIZTONSÁGOS KIADÁSA"
+
+msgid "MERGED DRIVE"
+msgstr "EGYESÍTETT MEGHAJTÓ"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "NEM TALÁLHATÓ EGYESÍTETT MEGHAJTÓ"
+
+msgid "EJECT"
+msgstr "KIADÁS"
+
+msgid "NO DRIVE SELECTED"
+msgstr "NINCS KIVÁLASZTVA MEGHAJTÓ"
+
+msgid "Ejecting..."
+msgstr "Kiadás…"
+
+msgid "FORMAT DEVICE"
+msgstr "ESZKÖZ FORMÁZÁSA"
+
+msgid "DEVICE TO FORMAT"
+msgstr "FORMÁZANDÓ ESZKÖZ"
+
+msgid "FILE SYSTEM"
+msgstr "FÁJLRENDSZER"
+
+msgid "FORMAT NOW"
+msgstr "FORMÁZ"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "A KIVÁLASZTOTT LEHETŐSÉGEK HIBÁSAK"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "BIZTOS, HOGY FORMÁZNI SZERETNÉD EZT A MEGHAJTÓT?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "EGY MEGHAJTÓ FORMÁZÁSA MÁR FOLYAMATBAN VAN."
+
+msgid "FORMATTING DEVICE"
+msgstr "ESZKÖZ FORMÁZÁSA"
+
+msgid "Formatting"
+msgstr "Formázás"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "A VÉGLEGESÍTÉSHÉZ ÚJRAINDÍTÁS SZÜKSÉGES"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SZERVER"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (valódi dmd-hez)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SZIMULÁTOR (web dmd-hez)"
+
+msgid "dmd server"
+msgstr "dmd szerver"
+
+msgid "FORMAT"
+msgstr "FORMÁTUM"
+
+msgid "dmd matrix size"
+msgstr "dmd mátrix méret"
+
+msgid "BRIGHTNESS"
+msgstr "FÉNYERŐ"
+
+msgid "DMDSERVER stopped"
+msgstr "A DMDSERVER leállt"
+
+msgid "DMDSERVER restarted"
+msgstr "A DMDSERVER újraindult"
+
+msgid "DMDSERVER started"
+msgstr "A DMDSERVER elindult"
+
+msgid "MULTISCREENS"
+msgstr "TÖBBKÉPERNYŐK"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "HÁTTÉRÜVEG / INFORMÁCIÓS KÉPERNYŐ"
+
+msgid "THEME"
+msgstr "TÉMA"
+
+msgid "DMD SCREEN"
+msgstr "DMD KÉPERNYŐ"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEÓ KIMENET"
+
+msgid "Sets the display's resolution."
+msgstr "Beállítja a kijelző felbontását."
+
+msgid "ROTATION"
+msgstr "ELFORGATÁS"
+
+msgid "0 DEGREES"
+msgstr "0 FOK"
+
+msgid "90 DEGREES"
+msgstr "90 FOK"
+
+msgid "180 DEGREES"
+msgstr "180 FOK"
+
+msgid "270 DEGREES"
+msgstr "270 FOK"
+
+msgid "SCREEN ROTATION"
+msgstr "KÉPERNYŐ ELFORGATÁSA"
+
+msgid "LED HARDWARE"
+msgstr "LED HARDWARE"
+
+msgid "ENABLE LED"
+msgstr "LED ENGEDÉLYEZÉS"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED FÉNYERŐ"
 
 msgid "IP ADDRESS"
 msgstr "IP CÍM"
@@ -1601,6 +1820,70 @@ msgstr "HOSZTNÉV"
 
 msgid "N/A"
 msgstr "Ismeretlen"
+
+msgid "SHADER SET"
+msgstr "SHADER VÁLASZTÁS"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEO SZŰRŐ"
+
+msgid "DECORATIONS"
+msgstr "DEKORÁCIÓ"
+
+msgid "DECORATION SET"
+msgstr "DEKORÁCIÓS SZETT"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "KERET NYÚJTÁS (4K és ULTRASZÉLES)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "TETOVÁLÁS MEGJELENÍTÉSE A KERETEN"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Jelenítsen meg egy képet a keret tetején."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "RENDSZERVEZÉRLŐK"
+
+msgid "CUSTOM IMAGE"
+msgstr "EGYÉNI KÉP"
+
+msgid "TATTOO CORNER"
+msgstr "TETOVÁLÁS SAROK"
+
+msgid "NORTH WEST"
+msgstr "ÉSZAKNYUGAT"
+
+msgid "NORTH EAST"
+msgstr "ÉSZAKKELET"
+
+msgid "SOUTH EAST"
+msgstr "DÉLKELET"
+
+msgid "SOUTH WEST"
+msgstr "DÉLNYUGAT"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "EGYÉNI .PNG KÉPÚTVONAL"
+
+msgid "RESIZE TATTOO"
+msgstr "TETOVÁLÁS ÁTMÉRETEZÉSE"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr ""
+"Zsugorítás / bővítés a tetoválásnál, hogy illeszkedjen a keret szegélyéhez."
+
+msgid "MISC"
+msgstr "VEGYES"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "VÁLASSZA KI A TELEPÍTENDŐ/ELTÁVOLÍTANI KÍVÁNT TARTALMAT"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "TELEPÍTETT TARTALOM FRISSÍTÉSE"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "ELTÁVOLÍTÁS HOZZÁADVA A VÁRÓLISTÁHOZ"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "VÁLASSZA KI AZ IDŐZÓNÁT"
@@ -1660,12 +1943,6 @@ msgstr ""
 "Ez elrejti a legtöbb menüopciót, hogy megakadályozza a rendszer módosítását.\n"
 "A zárolás feloldásához és a teljes felhasználói felülethez való visszatéréshez írja be a következő kódot:"
 
-msgid "BRIGHTNESS"
-msgstr "FÉNYERŐ"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEÓ KIMENET"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Kijelző felbontás beállítása az emulációhoz."
 
@@ -1678,21 +1955,6 @@ msgstr "HANGPROFIL"
 msgid "Available options can change depending on current audio output."
 msgstr ""
 "Az elérhető beállítások az aktuális hangkimenettől függően változhatnak."
-
-msgid "SCREEN ROTATION"
-msgstr "KÉPERNYŐ ELFORGATÁSA"
-
-msgid "0 DEGREES"
-msgstr "0 FOK"
-
-msgid "90 DEGREES"
-msgstr "90 FOK"
-
-msgid "180 DEGREES"
-msgstr "180 FOK"
-
-msgid "270 DEGREES"
-msgstr "270 FOK"
 
 msgid "BOOT SPLASH"
 msgstr "RENDSZERINDÍTÁS KEZDŐKÉP"
@@ -1714,6 +1976,9 @@ msgstr "OVERCLOCK"
 
 msgid "STORAGE DEVICE"
 msgstr "TÁROLÓ"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "EGY EXTRA LEMEZ KIADÁSA"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "EXTRA DRIVE FILESYSTEM TYPE"
@@ -1739,6 +2004,9 @@ msgstr "TÁMOGATÁSI FILE LÉTREHOZÁSA"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "TÁMOGATÁSI FÁJLT HOZ LÉTRE? EZ MAGÁBAN FOGLALJA A RENDSZERMAPPÁBAN LÉVŐ ÖSSZES ADATOT."
+
+msgid "FORMAT A DISK"
+msgstr "LEMEZ FORMÁZÁSA"
 
 msgid "DISPLAY SETTINGS"
 msgstr "MEGJELENÍTÉSI BEÁLLÍTÁSOK"
@@ -1812,15 +2080,49 @@ msgstr "TÁMOGATÁSI FÁJL LÉTREHOZÁSA A MENTÉS KÖNYVTÁRBA"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "TÁMOGATÁSI FÁJL LÉTREHOZÁSA SIKERTELEN"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "HÁLÓZATI CSATLAKOZÁS SZÜKSÉGES"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "NINCS FRISSÍTÉS"
+
+msgid "REALLY UPDATE?"
+msgstr "BIZTOS FRISSÍTESZ?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"JELENLEG {} verziót használ\n"
+"SZERETNE FRISSÍTENI A(Z) {} verzióra?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"NEM HIVATALOS RENDSZERMÓDOSÍTÁSOKAT ÉSZLELTEK.\n"
+"A FRISSÍTÉS TÖNKRETEHETI A RENDSZERT.\n"
+"SZERETNE FRISSÍTENI A(Z) {} verzióra?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "FRISSÍTÉSE {}"
+
+msgid "UPDATE IS READY"
+msgstr "FRISSÍTÉS KÉSZ"
+
+msgid "REBOOT TO APPLY"
+msgstr "INDÍTSA ÚJRA AZ ALKALMAZÁST"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} lecsatlakozva"
 
 msgid "KEYBOARD"
 msgstr "BILLENTYŰZET"
-
-msgid "REFRESH"
-msgstr "FRISSÍTÉS"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1872,18 +2174,9 @@ msgstr "WI-FI HÁLÓZAT KERESÉSE..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NINCS WI-FI HÁLÓZAT"
 
-msgid "EJECT"
-msgstr "KIADÁS"
-
-msgid "SERVER"
-msgstr "SZERVER"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Betöltés…"
-
-msgid "START UPDATE"
-msgstr "FRISSÍTÉS INDÍTÁS"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1946,6 +2239,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "FIGYELEM: A JELENLEG BEÁLLÍTOTT EMULÁTOR / MAG NEM TÁMOGATJA A JÁTÉK FÁJLFORMÁTUMÁT.\n"
+"MINDENKÉPPEN EL AKARJA INDÍTANI?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"FIGYELEM: A RENDSZERBŐL HIÁNYOZNAK A BIOS-FÁJLOK, ÉS ELŐFORDULHAT, HOGY A JÁTÉK NEM MŰKÖDIK MEGFELELŐEN.\n"
 "MINDENKÉPPEN EL AKARJA INDÍTANI?"
 
 #. Batocera: MENU
@@ -2086,9 +2386,6 @@ msgstr "D-PAD BAL"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD JOBB"
 
-msgid "SELECT"
-msgstr "KIVÁLASZT"
-
 msgid "LEFT SHOULDER"
 msgstr "BAL VÁLL"
 
@@ -2162,6 +2459,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "KIVÁLASZT"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "IRÁNYVÁLASZTÓ FEL"
 
@@ -2176,10 +2477,6 @@ msgstr "IRÁNYVÁLASZTÓ BAL"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "IRÁNYVÁLASZTÓ JOBB"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "KIVÁLASZT"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

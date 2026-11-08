@@ -22,6 +22,18 @@ msgstr "TEMA BAŞARIYLA KURULDU"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TEMA BAŞARIYLA KALDIRILDI"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "ÇERÇEVELER BAŞARIYLA KURULDU"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "ÇERÇEVELER BAŞARIYLA KALDIRILDI"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PAKET BAŞARIYLA KURULDU"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PAKET BAŞARIYLA KALDIRILDI"
+
 msgid "AN ERROR OCCURRED"
 msgstr "BİR HATA OLUŞTU"
 
@@ -1444,6 +1456,15 @@ msgstr "DEPOLAMA"
 msgid "USER INTERFACE SETTINGS"
 msgstr "KULLANICI ARAYÜZÜ AYARLARI"
 
+msgid "BIOS SETTINGS"
+msgstr "BIOS AYARLARI"
+
+msgid "MISSING BIOS CHECK"
+msgstr "EKSİK BIOS DENETİMİ"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "OYUNU ÇALIŞTIRMADAN ÖNCE BIOS'U DENETLE"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "OTOMATİK KAYDET/YÜKLE"
 
@@ -1577,6 +1598,12 @@ msgstr "SESLER"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "VİDEO ÖNİZLEME SESİNİ ETKİNLEŞTİR"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "İÇERİK İNDİRİCİ"
+
+msgid "THE BEZEL PROJECT"
+msgstr "ÇERÇEVE PROJESİ"
+
 msgid "SOFTWARE UPDATES"
 msgstr "YAZILIM GÜNCELLEMELERİ"
 
@@ -1585,6 +1612,15 @@ msgstr "GÜNCELLEMELERİ DENETLE"
 
 msgid "UPDATE TYPE"
 msgstr "GÜNCELEME TÜRÜ"
+
+msgid "APPLY UPDATE"
+msgstr "GÜNCELLEMEYİ UYGULA"
+
+msgid "START UPDATE"
+msgstr "GÜNCELLE"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "GÜNCELLEYİCİ ZATEN ÇALIŞIYOR"
 
 msgid "VERSION"
 msgstr "SÜRÜM"
@@ -1598,6 +1634,9 @@ msgstr "SİSTEM DİSK KULLANIMI"
 msgid "DISK USAGE"
 msgstr "DİSK KULLANIMI"
 
+msgid "VIDEO DRIVER"
+msgstr "VİDEO SÜRÜCÜSÜ"
+
 msgid "SUSPEND SYSTEM"
 msgstr "SİSTEMİ ASKIYA AL"
 
@@ -1609,6 +1648,186 @@ msgstr "UÇAK MODUNU KAPAT"
 
 msgid "ENABLE PLANE MODE"
 msgstr "UÇAK MODUNU AÇ"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "SEÇİLİ ÇERÇEVELERİ KUR/KALDIR"
+
+msgid "UPDATE"
+msgstr "GÜNCELLE"
+
+msgid "REMOVE"
+msgstr "KALDIR"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "EKSİK BIOS DOSYASI YOK"
+
+msgid "NO MISSING BIOS"
+msgstr "EKSİK BIOS YOK"
+
+msgid "Installed systems"
+msgstr "Kurulu sistemler"
+
+msgid "All"
+msgstr "Tümü"
+
+msgid "REFRESH"
+msgstr "YENİLE"
+
+msgid "refresh"
+msgstr "yenile"
+
+msgid "FINISHED"
+msgstr "TAMAMLANDI"
+
+msgid "TARGET DEVICE"
+msgstr "HEDEF CİHAZ"
+
+msgid "NO DEVICE FOUND"
+msgstr "CİHAZ BULUNAMADI"
+
+msgid "BACKUP USER DATA"
+msgstr "KULLANICI VERİLERİNİ YEDEKLE"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "YENİ BİR DİSKE KUR"
+
+msgid "NETWORK REQUIRED"
+msgstr "AĞ GEREKLİ"
+
+msgid "SELECT"
+msgstr "SEÇ"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "HEDEF MİMARİ"
+
+msgid "INVALID PARAMETERS"
+msgstr "GEÇERSİZ PARAMETRELER"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "DİSKİ GÜVENLİ BİR ŞEKİLDE ÇIKAR"
+
+msgid "MERGED DRIVE"
+msgstr "BİRLEŞTİRİLMİŞ SÜRÜCÜ"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "BİRLEŞTİRİLMİŞ SÜRÜCÜ BULUNAMADI"
+
+msgid "EJECT"
+msgstr "ÇIKART"
+
+msgid "NO DRIVE SELECTED"
+msgstr "HİÇBİR SÜRÜCÜ SEÇİLMEDİ"
+
+msgid "Ejecting..."
+msgstr "Çıkartılıyor..."
+
+msgid "FORMAT DEVICE"
+msgstr "CİHAZI BİÇİMLENDİR"
+
+msgid "DEVICE TO FORMAT"
+msgstr "BİÇİMLENDİRİLECEK CİHAZ"
+
+msgid "FILE SYSTEM"
+msgstr "DOSYA SİSTEMİ"
+
+msgid "FORMAT NOW"
+msgstr "ŞİMDİ BİÇİMLENDİR"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "SEÇİLEN AYARLAR GEÇERSİZ"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "BU SÜRÜCÜYÜ BİÇİMLENDİRMEK İSTİYOR MUSUNUZ?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "BİR SÜRÜCÜ ZATEN BİÇİMLENDİRİLMİŞ."
+
+msgid "FORMATTING DEVICE"
+msgstr "CİHAZ BİÇİMLENDİRİLİYOR"
+
+msgid "Formatting"
+msgstr "Biçimlendiriliyor"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "İŞLEMİ TAMAMLAMAK İÇİN SİSTEM YENİDEN BAŞLATILMALI"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SUNUCU"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSUNUCU (gerçek dmd için)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SİMÜLATÖR (web dmd için)"
+
+msgid "dmd server"
+msgstr "dmd sunucu"
+
+msgid "FORMAT"
+msgstr "BİÇİM"
+
+msgid "dmd matrix size"
+msgstr "dmd matris boyutu"
+
+msgid "BRIGHTNESS"
+msgstr "PARLAKLIK"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSUNUCU durduruldu"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSUNUCU yeniden başlatıldı"
+
+msgid "DMDSERVER started"
+msgstr "DMDSUNUCU başlatıldı"
+
+msgid "MULTISCREENS"
+msgstr "ÇOKLU EKRAN"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "ARKA CAM / BİLGİ EKRANI"
+
+msgid "THEME"
+msgstr "TEMA"
+
+msgid "DMD SCREEN"
+msgstr "DMD EKRANI"
+
+msgid "VIDEO OUTPUT"
+msgstr "VİDEO ÇIKIŞI"
+
+msgid "Sets the display's resolution."
+msgstr "Ekranın çözünürlüğünü ayarlar."
+
+msgid "ROTATION"
+msgstr "DÖNDÜR"
+
+msgid "0 DEGREES"
+msgstr "0 DERECE"
+
+msgid "90 DEGREES"
+msgstr "90 DERECE"
+
+msgid "180 DEGREES"
+msgstr "180 DERECE"
+
+msgid "270 DEGREES"
+msgstr "270 DERECE"
+
+msgid "SCREEN ROTATION"
+msgstr "EKRANI DÖNDÜR"
+
+msgid "LED HARDWARE"
+msgstr "LED DONANIM"
+
+msgid "ENABLE LED"
+msgstr "LED'İ ETKİNLEŞTİR"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED PARLAKLIĞI"
 
 msgid "IP ADDRESS"
 msgstr "IP ADRESİ"
@@ -1627,6 +1846,69 @@ msgstr "SUNUCU ADI"
 
 msgid "N/A"
 msgstr "YOK"
+
+msgid "SHADER SET"
+msgstr "GÖLGE AYARLA"
+
+msgid "VIDEO FILTER"
+msgstr "VİDEO FİLTRESİ"
+
+msgid "DECORATIONS"
+msgstr "DEKORASYONLAR"
+
+msgid "DECORATION SET"
+msgstr "DEKORASYON SETİ"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ÇERÇEVELERİ UZAT (4K & GENİŞ EKRAN)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "ÇERÇEVE ÜZERİNDE DÖVME GÖSTER"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Çerçevenin üzerine bindirilmiş bir resim gösterin."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SİSTEM KONTROLCÜLERİ"
+
+msgid "CUSTOM IMAGE"
+msgstr "ÖZEL GÖRÜNTÜ"
+
+msgid "TATTOO CORNER"
+msgstr "KÖŞE DÖVMESİ"
+
+msgid "NORTH WEST"
+msgstr "KUZEY BATI"
+
+msgid "NORTH EAST"
+msgstr "KUZEY DOĞU"
+
+msgid "SOUTH EAST"
+msgstr "GÜNEY DOĞU"
+
+msgid "SOUTH WEST"
+msgstr "GÜNEY BATI"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ÖZEL .PNG GÖRÜNTÜ YOLU"
+
+msgid "RESIZE TATTOO"
+msgstr "DÖVME BOYUTU"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Dövmeyi çerçevenin kenarına sığacak şekilde küçültün/genişletin."
+
+msgid "MISC"
+msgstr "ÇEŞİTLİ"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "SEÇİLİ İÇERİĞİ KUR/KALDIR"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "KURULU İÇERİĞİ GÜNCELLE"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "KALDIRMA KUYRUĞA EKLENDİ"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "SAAT DİLİMİNİ SEÇ"
@@ -1685,12 +1967,6 @@ msgstr ""
 "Bu, sistemdeki değişiklikleri önlemek için çoğu menü seçeneğini gizleyecektir.\n"
 "Kilidi açmak ve tam kullanıcı arayüzüne geri dönmek için şu kodu girin:"
 
-msgid "BRIGHTNESS"
-msgstr "PARLAKLIK"
-
-msgid "VIDEO OUTPUT"
-msgstr "VİDEO ÇIKIŞI"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "MiSTerStation için ekran çözünürlüğünü ayarlar."
 
@@ -1702,21 +1978,6 @@ msgstr "SES PROFİLİ"
 
 msgid "Available options can change depending on current audio output."
 msgstr "Mevcut seçenekler mevcut ses çıkışına bağlı olarak değişebilir."
-
-msgid "SCREEN ROTATION"
-msgstr "EKRANI DÖNDÜR"
-
-msgid "0 DEGREES"
-msgstr "0 DERECE"
-
-msgid "90 DEGREES"
-msgstr "90 DERECE"
-
-msgid "180 DEGREES"
-msgstr "180 DERECE"
-
-msgid "270 DEGREES"
-msgstr "270 DERECE"
 
 msgid "BOOT SPLASH"
 msgstr "AÇILIŞ GÖRSELİ"
@@ -1738,6 +1999,9 @@ msgstr "HIZ AŞIMI"
 
 msgid "STORAGE DEVICE"
 msgstr "DEPOLAMA CİHAZI"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "EKSTRA BİR DİSKİ ÇIKARIN"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "EKSTRA SÜRÜCÜ DOSYA SİSTEMİ TÜRÜ"
@@ -1762,6 +2026,9 @@ msgstr "DESTEK DOSYASI OLUŞTUR"
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr "DESTEK DOSYASI OLUŞTUR? BU SİSTEM KLASÖRÜNDEKİ TÜM VERİLERİ İÇERİR."
+
+msgid "FORMAT A DISK"
+msgstr "BİR DİSKİ BİÇİMLENDİR"
 
 msgid "DISPLAY SETTINGS"
 msgstr "GÖRÜNTÜLEME AYARLARI"
@@ -1835,15 +2102,49 @@ msgstr "DESTEK DOSYASI KAYITLAR KLASÖRÜNE OLUŞTURULDU"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "DESTEK DOSYASI OLUŞTURULAMADI"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "AĞ BAĞLANTISI GEREKİYOR"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "YENİ GÜNCELLEME YOK"
+
+msgid "REALLY UPDATE?"
+msgstr "GÜNCELLENSİN Mİ?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ŞU AN KULLANILAN SÜRÜM {}\n"
+"ŞU SÜRÜME GÜNCELLENMESİNİ İSTİYOR MUSUN {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"RESMİ OLMAYAN SİSTEM DEĞİŞİKLİKLERİ TESPİT EDİLDİ.\n"
+"GÜNCELLEMEK SİSTEMİNİZİ BOZABİLİR.\n"
+"ŞU SÜRÜME GÜNCELLENMESİNİ İSTİYOR MUSUN {}?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "GÜNCELLENİYOR {}"
+
+msgid "UPDATE IS READY"
+msgstr "GÜNCELLEME HAZIR"
+
+msgid "REBOOT TO APPLY"
+msgstr "UYGULAMAK İÇİN ÖNYÜKLE"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} bağlantı kesildi"
 
 msgid "KEYBOARD"
 msgstr "KLAVYE"
-
-msgid "REFRESH"
-msgstr "YENİLE"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1898,18 +2199,9 @@ msgstr "WİFİ AĞLARI TARANIYOR..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "WİFİ AĞI BULUNAMADI"
 
-msgid "EJECT"
-msgstr "ÇIKART"
-
-msgid "SERVER"
-msgstr "SUNUCU"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Yükleniyor..."
-
-msgid "START UPDATE"
-msgstr "GÜNCELLE"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1972,6 +2264,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "UYARI: ŞU ANDA AYARLI OLAN EMÜLATOR/ÇEKİRDEK BU OYUNUN DOSYA BİÇİMİNİ DESTEKLEMEZ.\n"
+"YİNE DE BAŞLATMAK İSTER MİSİNİZ?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"UYARI: SİSTEMDE EKSİK BIOS DOSYALARI VAR VE OYUN DOĞRU ÇALIŞMAYABİLİR.\n"
 "YİNE DE BAŞLATMAK İSTER MİSİNİZ?"
 
 #. Batocera: MENU
@@ -2112,9 +2411,6 @@ msgstr "D-PAD SOL"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD SAĞ"
 
-msgid "SELECT"
-msgstr "SEÇ"
-
 msgid "LEFT SHOULDER"
 msgstr "SOL OMUZ"
 
@@ -2188,6 +2484,10 @@ msgid "START"
 msgstr "BAŞLAT"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SEÇ"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD YUKARI"
 
@@ -2202,10 +2502,6 @@ msgstr "D-PAD SOL"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD SAĞ"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SEÇ"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

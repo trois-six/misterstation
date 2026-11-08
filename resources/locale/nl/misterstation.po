@@ -22,6 +22,18 @@ msgstr "THEMA SUCCESVOL GEÏNSTALLEERD"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "THEMA SUCCESVOL VERWIJDERD"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "SCHERMRANDEN SUCCESVOL GEÏNSTALLEERD"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "SCHERMRANDEN SUCCESVOL GEDEÏNSTALLEERD"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PAKKET SUCCESVOL GEÏNSTALLEERD"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PAKKET SUCCESVOL VERWIJDERD"
+
 msgid "AN ERROR OCCURRED"
 msgstr "ER IS EEN FOUT OPGETREDEN"
 
@@ -1432,6 +1444,15 @@ msgstr "OPSLAG"
 msgid "USER INTERFACE SETTINGS"
 msgstr "GEBRUIKERSINTERFACE"
 
+msgid "BIOS SETTINGS"
+msgstr "INSTELLINGEN BIOS"
+
+msgid "MISSING BIOS CHECK"
+msgstr "CHECK ONTBREKENDE BIOS"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "CONTROLEER BIOS-BESTANDEN VOORDAT EEN SPEL START"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "AUTOMATISCH OPSLAAN/LADEN"
 
@@ -1566,6 +1587,12 @@ msgstr "GELUIDEN"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "VIDEO PREVIEW AUDIO INSCHAKELEN"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "CONTENT DOWNLOADER"
+
+msgid "THE BEZEL PROJECT"
+msgstr "HET SCHERMRAND PROJECT"
+
 msgid "SOFTWARE UPDATES"
 msgstr "SOFTWARE UPDATES"
 
@@ -1574,6 +1601,15 @@ msgstr "CONTROLEER OP UPDATES"
 
 msgid "UPDATE TYPE"
 msgstr "UPDATE TYPE"
+
+msgid "APPLY UPDATE"
+msgstr "UPDATE TOEPASSEN"
+
+msgid "START UPDATE"
+msgstr "UPDATE STARTEN"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "DE UPDATER IS AL BEZIG"
 
 msgid "VERSION"
 msgstr "BUILD VERSIE"
@@ -1587,6 +1623,9 @@ msgstr "GEBRUIK SCHIJFRUIMTE VAN SYSTEEM"
 msgid "DISK USAGE"
 msgstr "SCHIJFGEBRUIK"
 
+msgid "VIDEO DRIVER"
+msgstr "VIDEO DRIVER"
+
 msgid "SUSPEND SYSTEM"
 msgstr "SYSTEEM IN SLAAPSTAND"
 
@@ -1598,6 +1637,186 @@ msgstr "VLIEGTUIGMODUS UITSCHAKELEN"
 
 msgid "ENABLE PLANE MODE"
 msgstr "VLIEGTUIGMODUS INSCHAKELEN"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "SELECTEER SCHERMRANDEN OM TE INSTALLEREN/VERWIJDEREN"
+
+msgid "UPDATE"
+msgstr "UPDATE"
+
+msgid "REMOVE"
+msgstr "VERWIJDER"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "GEEN ONTBREKENDE BIOS BESTANDEN"
+
+msgid "NO MISSING BIOS"
+msgstr "GEEN ONTBREKENDE BIOS"
+
+msgid "Installed systems"
+msgstr "Geïnstalleerde systemen"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "REFRESH"
+msgstr "VERVERS"
+
+msgid "refresh"
+msgstr "vernieuw"
+
+msgid "FINISHED"
+msgstr "KLAAR"
+
+msgid "TARGET DEVICE"
+msgstr "DOELAPPARAAT"
+
+msgid "NO DEVICE FOUND"
+msgstr "GEEN APPARAAT GEVONDEN"
+
+msgid "BACKUP USER DATA"
+msgstr "BACKUP GEBRUIKERSDATA"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "INSTALLEER OP EEN NIEUWE SCHIJF"
+
+msgid "NETWORK REQUIRED"
+msgstr "NETWERK VEREIST"
+
+msgid "SELECT"
+msgstr "SELECTEER"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "DOELARCHITECTUUR"
+
+msgid "INVALID PARAMETERS"
+msgstr "ONGELDIGE PARAMETERS"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "EEN SCHIJF VEILIG UITWERPEN"
+
+msgid "MERGED DRIVE"
+msgstr "SAMENGEVOEGDE SCHIJF"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "GEEN SAMENGEVOEGDE SCHIJVEN GEVONDEN"
+
+msgid "EJECT"
+msgstr "UITWERPEN"
+
+msgid "NO DRIVE SELECTED"
+msgstr "GEEN SCHIJF GESELECTEERD"
+
+msgid "Ejecting..."
+msgstr "Uitwerpen…"
+
+msgid "FORMAT DEVICE"
+msgstr "FORMATTEER APPARAAT"
+
+msgid "DEVICE TO FORMAT"
+msgstr "TE FORMATTEREN APPARAAT"
+
+msgid "FILE SYSTEM"
+msgstr "BESTANDSSYSTEEM"
+
+msgid "FORMAT NOW"
+msgstr "NU FORMATTEREN"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "GESELECTEERDE OPTIES ZIJN ONGELDIG"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "WEET U ZEKER DAT U DEZE SCHIJF WILT FORMATTEREN?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "ER WORDT AL EEN SCHIJF GEFORMATTEERD."
+
+msgid "FORMATTING DEVICE"
+msgstr "APPARAAT FORMATTEREN"
+
+msgid "Formatting"
+msgstr "Formatteren"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "OPNIEUW OPSTARTEN IS BENODIGD OM DE ACTIE TE VOLTOOIEN"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (voor echte DMD)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULATOR (voor web dmd)"
+
+msgid "dmd server"
+msgstr "dmd server"
+
+msgid "FORMAT"
+msgstr "FORMAT"
+
+msgid "dmd matrix size"
+msgstr "dmd matrix grootte"
+
+msgid "BRIGHTNESS"
+msgstr "HELDERHEID"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER gestopt"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER opnieuw opgestart"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER gestart"
+
+msgid "MULTISCREENS"
+msgstr "MULTISCREENS"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "KOPRUIT / INFORMATIESCHERM"
+
+msgid "THEME"
+msgstr "THEMA"
+
+msgid "DMD SCREEN"
+msgstr "DMD SCHERM"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEO UITVOER"
+
+msgid "Sets the display's resolution."
+msgstr "Stelt de resolutie van het beeldscherm in."
+
+msgid "ROTATION"
+msgstr "ROTATIE"
+
+msgid "0 DEGREES"
+msgstr "0 GRADEN"
+
+msgid "90 DEGREES"
+msgstr "90 GRADEN"
+
+msgid "180 DEGREES"
+msgstr "180 GRADEN"
+
+msgid "270 DEGREES"
+msgstr "270 GRADEN"
+
+msgid "SCREEN ROTATION"
+msgstr "SCHERMROTATIE"
+
+msgid "LED HARDWARE"
+msgstr "LED HARDWARE"
+
+msgid "ENABLE LED"
+msgstr "LED INSCHAKELEN"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED HELDERHEID"
 
 msgid "IP ADDRESS"
 msgstr "IP ADRES"
@@ -1616,6 +1835,69 @@ msgstr "HOSTNAAM"
 
 msgid "N/A"
 msgstr "N/A"
+
+msgid "SHADER SET"
+msgstr "SHADER SET"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEO FILTER"
+
+msgid "DECORATIONS"
+msgstr "DECORATIES"
+
+msgid "DECORATION SET"
+msgstr "DECORATIESET"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "STREK SCHERMRANDEN (4K & ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "TOON TATTOO OVER SCHERMRANDEN"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Toon een afbeelding over de schermrand."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SYSTEEMCONTROLLERS"
+
+msgid "CUSTOM IMAGE"
+msgstr "AANGEPASTE IMAGE"
+
+msgid "TATTOO CORNER"
+msgstr "TATTOO HOEK"
+
+msgid "NORTH WEST"
+msgstr "NOORDWEST"
+
+msgid "NORTH EAST"
+msgstr "NOORDOOST"
+
+msgid "SOUTH EAST"
+msgstr "ZUIDOOST"
+
+msgid "SOUTH WEST"
+msgstr "ZUIDWEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "AANGEPASTE .PNG IMAGE PAD"
+
+msgid "RESIZE TATTOO"
+msgstr "TATTOO GROOTTE AANPASSEN"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Krimp/rek tattoo om binnen de rand van de schermrand te passen."
+
+msgid "MISC"
+msgstr "MISC"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "SELECTEER CONTENT OM TE INSTALLEREN/VERWIJDEREN"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "DOOR UPDATE GEÏNSTALLEERDE CONTENT"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "DEÏNSTALLATIE AAN WACHTRIJ TOEGEVOEGD"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "SELECTEER UW TIJDZONE"
@@ -1675,12 +1957,6 @@ msgstr ""
 "Hierdoor worden de meeste menu opties verborgen om wijzigingen aan het systeem te voorkomen.\n"
 "Voer deze code in om te ontgrendelen en terug te keren naar de volledige gebruikersinterface:"
 
-msgid "BRIGHTNESS"
-msgstr "HELDERHEID"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEO UITVOER"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Stelt de schermresolutie voor MiSTerStation in."
 
@@ -1693,21 +1969,6 @@ msgstr "AUDIO PROFIEL"
 msgid "Available options can change depending on current audio output."
 msgstr ""
 "Beschikbare opties kunnen veranderen afhankelijk van de huidige audio-uitvoer."
-
-msgid "SCREEN ROTATION"
-msgstr "SCHERMROTATIE"
-
-msgid "0 DEGREES"
-msgstr "0 GRADEN"
-
-msgid "90 DEGREES"
-msgstr "90 GRADEN"
-
-msgid "180 DEGREES"
-msgstr "180 GRADEN"
-
-msgid "270 DEGREES"
-msgstr "270 GRADEN"
 
 msgid "BOOT SPLASH"
 msgstr "OPSTART SPLASH"
@@ -1729,6 +1990,9 @@ msgstr "OVERCLOCK"
 
 msgid "STORAGE DEVICE"
 msgstr "OPSLAGMEDIUM"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "VERWIJDER EEN EXTRA SCHIJF"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "EXTRA SCHIJF BESTANDSSYSTEEM TYPE"
@@ -1755,6 +2019,9 @@ msgstr "MAAK EEN ONDERSTEUNINGSBESTAND"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "EEN ONDERSTEUNINGSBESTAND AANMAKEN? DIT OMVAT ALLE GEGEVENS IN UW SYSTEEM MAP."
+
+msgid "FORMAT A DISK"
+msgstr "FORMATTEER EEN SCHIJF"
 
 msgid "DISPLAY SETTINGS"
 msgstr "INSTELLINGEN BEELDSCHERM"
@@ -1828,15 +2095,49 @@ msgstr "SUPPORT FILE AANGEMAAKT IN SAVES MAP"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "SUPPORT FILE MAKEN MISLUKT"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "NETWERK VERBINDING BENODIGD"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "ER IS GEEN UPDATE BESCHIKBAAR"
+
+msgid "REALLY UPDATE?"
+msgstr "WILT U ECHT UPDATEN?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"DE HUIDIGE BUILD VERSIE IS {}\n"
+"WILT U UPDATEN NAAR BUILD VERSIE {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ONOFFICIËLE SYSTEEMWIJZIGINGEN GEDETECTEERD.\n"
+"UPGRADEN KAN UW SYSTEEM BREKEN.\n"
+"WILT U UPDATEN NAAR BUILDVERSIE {}?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "UPDATEN {}"
+
+msgid "UPDATE IS READY"
+msgstr "DE UPDATE IS KLAAR"
+
+msgid "REBOOT TO APPLY"
+msgstr "OPNIEUW OPSTARTEN OM DIT TOE TE PASSEN"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} verbroken"
 
 msgid "KEYBOARD"
 msgstr "TOETSENBORD"
-
-msgid "REFRESH"
-msgstr "VERVERS"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1888,18 +2189,9 @@ msgstr "WI-FI NETWERKEN ZOEKEN..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "GEEN WI-FI NETWERKEN GEVONDEN"
 
-msgid "EJECT"
-msgstr "UITWERPEN"
-
-msgid "SERVER"
-msgstr "SERVER"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Laden…"
-
-msgid "START UPDATE"
-msgstr "UPDATE STARTEN"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1963,6 +2255,13 @@ msgid ""
 msgstr ""
 "WAARSCHUWING: DE HUIDIGE EMULATOR/CORE ONDERSTEUNT HET BESTANDSFORMAAT VAN DIT SPEL NIET.\n"
 "WILT U HET TOCH OPSTARTEN?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"WAARSCHUWING: HET SYSTEEM MIST BIOS BESTANDEN EN HET SPEL ZOU NIET GOED KUNNEN WERKEN.\n"
+"WILT U HET TOCH STARTEN?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -2102,9 +2401,6 @@ msgstr "D-PAD LINKS"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD RECHTS"
 
-msgid "SELECT"
-msgstr "SELECTEER"
-
 msgid "LEFT SHOULDER"
 msgstr "LINKER SCHOUDER"
 
@@ -2178,6 +2474,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD OMHOOG"
 
@@ -2192,10 +2492,6 @@ msgstr "D-PAD LINKS"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD RECHTS"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

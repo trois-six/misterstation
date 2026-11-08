@@ -22,6 +22,18 @@ msgstr "佈景主題安裝成功"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "佈景主題解除安裝成功"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "框體安裝成功"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "框體解除安裝成功"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "套件安裝成功"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "套件移除成功"
+
 msgid "AN ERROR OCCURRED"
 msgstr "發生錯誤"
 
@@ -1352,6 +1364,15 @@ msgstr "儲存"
 msgid "USER INTERFACE SETTINGS"
 msgstr "使用者介面設定"
 
+msgid "BIOS SETTINGS"
+msgstr "BIOS 設定"
+
+msgid "MISSING BIOS CHECK"
+msgstr "缺少的 BIOS"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "在遊戲執行前檢查 BIOS 檔案"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "自動儲存/載入"
 
@@ -1482,6 +1503,12 @@ msgstr "音效"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "啟動影片音訊"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "內容下載器"
+
+msgid "THE BEZEL PROJECT"
+msgstr "框體專案"
+
 msgid "SOFTWARE UPDATES"
 msgstr "軟體更新"
 
@@ -1491,6 +1518,15 @@ msgstr "檢查更新"
 msgid "UPDATE TYPE"
 msgstr "更新類型"
 
+msgid "APPLY UPDATE"
+msgstr "套用更新"
+
+msgid "START UPDATE"
+msgstr "開始更新"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "更新已經在進行了"
+
 msgid "VERSION"
 msgstr "版本"
 
@@ -1499,6 +1535,9 @@ msgstr "使用者磁碟用量"
 
 msgid "SYSTEM DISK USAGE"
 msgstr "系統磁碟用量"
+
+msgid "VIDEO DRIVER"
+msgstr "影像驅動程式"
 
 msgid "SUSPEND SYSTEM"
 msgstr "系統休眠"
@@ -1511,6 +1550,165 @@ msgstr "停用飛行模式"
 
 msgid "ENABLE PLANE MODE"
 msgstr "啟用飛行模式"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "選擇要安裝或移除的框體"
+
+msgid "UPDATE"
+msgstr "更新"
+
+msgid "REMOVE"
+msgstr "刪除"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "沒有缺少的 BIOS 檔案"
+
+msgid "NO MISSING BIOS"
+msgstr "沒有缺少 BIOS"
+
+msgid "Installed systems"
+msgstr "已安裝的系統"
+
+msgid "All"
+msgstr "全部"
+
+msgid "REFRESH"
+msgstr "重新整理"
+
+msgid "refresh"
+msgstr "重新整理"
+
+msgid "FINISHED"
+msgstr "完成"
+
+msgid "TARGET DEVICE"
+msgstr "目標裝置"
+
+msgid "NO DEVICE FOUND"
+msgstr "沒有找到裝置"
+
+msgid "BACKUP USER DATA"
+msgstr "備份使用者資料"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "安裝至新的磁碟"
+
+msgid "NETWORK REQUIRED"
+msgstr "需要網路連線"
+
+msgid "SELECT"
+msgstr "選擇"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "目標架構"
+
+msgid "INVALID PARAMETERS"
+msgstr "無效的參數"
+
+msgid "FORMAT DEVICE"
+msgstr "格式化裝置"
+
+msgid "DEVICE TO FORMAT"
+msgstr "欲格式化的裝置"
+
+msgid "FILE SYSTEM"
+msgstr "檔案系統"
+
+msgid "FORMAT NOW"
+msgstr "現在格式化"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "選擇的選項無效"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "您確定要格式化此裝置嗎？"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "磁碟已經被格式化。"
+
+msgid "FORMATTING DEVICE"
+msgstr "格式化裝置"
+
+msgid "Formatting"
+msgstr "正在格式化"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "需要重新開機才能完成這個操作"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "伺服器"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMD 伺服器 (用於實體DMD)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "模擬器（用於 Web DMD）"
+
+msgid "dmd server"
+msgstr "DMD 伺服器"
+
+msgid "FORMAT"
+msgstr "格式"
+
+msgid "dmd matrix size"
+msgstr "dmd matrix size"
+
+msgid "BRIGHTNESS"
+msgstr "亮度"
+
+msgid "DMDSERVER stopped"
+msgstr "DMD 伺服器停止"
+
+msgid "DMDSERVER restarted"
+msgstr "DMD 伺服器重啟"
+
+msgid "DMDSERVER started"
+msgstr "DMD 伺服器啟用"
+
+msgid "MULTISCREENS"
+msgstr "多螢幕"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "後擋板/資訊螢幕"
+
+msgid "THEME"
+msgstr "主題"
+
+msgid "DMD SCREEN"
+msgstr "DMD螢幕"
+
+msgid "VIDEO OUTPUT"
+msgstr "影像輸出"
+
+msgid "Sets the display's resolution."
+msgstr "設定顯示解析度"
+
+msgid "ROTATION"
+msgstr "旋轉"
+
+msgid "0 DEGREES"
+msgstr "0 度"
+
+msgid "90 DEGREES"
+msgstr "90 度"
+
+msgid "180 DEGREES"
+msgstr "180 度"
+
+msgid "270 DEGREES"
+msgstr "270 度"
+
+msgid "SCREEN ROTATION"
+msgstr "螢幕旋轉"
+
+msgid "LED HARDWARE"
+msgstr "LED硬體"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED亮度"
 
 msgid "IP ADDRESS"
 msgstr "IP 位址"
@@ -1526,6 +1724,69 @@ msgstr "網路狀態"
 
 msgid "HOSTNAME"
 msgstr "主機名稱"
+
+msgid "SHADER SET"
+msgstr "著色器設定集"
+
+msgid "VIDEO FILTER"
+msgstr "影片篩選"
+
+msgid "DECORATIONS"
+msgstr "裝飾框"
+
+msgid "DECORATION SET"
+msgstr "裝飾框集"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "延展框體 (4K & ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "在框體上方顯示彩繪"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "在框體頂部覆蓋影像。"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "遊戲平台控制器"
+
+msgid "CUSTOM IMAGE"
+msgstr "自訂影像"
+
+msgid "TATTOO CORNER"
+msgstr "彩繪邊角"
+
+msgid "NORTH WEST"
+msgstr "西北"
+
+msgid "NORTH EAST"
+msgstr "東北"
+
+msgid "SOUTH EAST"
+msgstr "東南"
+
+msgid "SOUTH WEST"
+msgstr "西南"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "自訂 .PNG 圖片路徑"
+
+msgid "RESIZE TATTOO"
+msgstr "調整彩繪大小"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "縮小/擴大彩繪以適應框體的邊框。"
+
+msgid "MISC"
+msgstr "雜項"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "選擇要安裝或移除的內容"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "更新已安裝的內容"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "已將移除請求加入至隊列"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "選擇您所在的時區"
@@ -1572,12 +1833,6 @@ msgstr ""
 "這會隱藏大部分主選單中的選項，以避免系統被更改。\n"
 "欲解鎖並返回完整的使用者介面，輸入這個代碼："
 
-msgid "BRIGHTNESS"
-msgstr "亮度"
-
-msgid "VIDEO OUTPUT"
-msgstr "影像輸出"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "設定模擬器的顯示器像素"
 
@@ -1589,21 +1844,6 @@ msgstr "音訊設定檔"
 
 msgid "Available options can change depending on current audio output."
 msgstr "可用的選項會依目前的音訊輸出而改變。"
-
-msgid "SCREEN ROTATION"
-msgstr "螢幕旋轉"
-
-msgid "0 DEGREES"
-msgstr "0 度"
-
-msgid "90 DEGREES"
-msgstr "90 度"
-
-msgid "180 DEGREES"
-msgstr "180 度"
-
-msgid "270 DEGREES"
-msgstr "270 度"
 
 msgid "BOOT SPLASH"
 msgstr "開機畫面"
@@ -1646,6 +1886,9 @@ msgstr "建立支援檔案"
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr "要建立支援檔案嗎？這會包含您的系統資料夾中的所有資料。"
+
+msgid "FORMAT A DISK"
+msgstr "格式化磁碟"
 
 msgid "DISPLAY SETTINGS"
 msgstr "顯示器設定"
@@ -1716,15 +1959,49 @@ msgstr "已在存檔資料夾建立支援檔案"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "支援檔案建立失敗"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "需要連線到網際網路"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "沒有可用的更新"
+
+msgid "REALLY UPDATE?"
+msgstr "確定要更新嗎？"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"您正在使用版本 {}\n"
+"您想要升級至版本 {} 嗎？"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"偵測到非官方的系統改動。\n"
+"升級可能會損毀您的系統。\n"
+"您想要更新至版本 {} 嗎？"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "正在更新 {}"
+
+msgid "UPDATE IS READY"
+msgstr "已準備好可以更新"
+
+msgid "REBOOT TO APPLY"
+msgstr "重開機套用更新"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} 位已斷線"
 
 msgid "KEYBOARD"
 msgstr "鍵盤"
-
-msgid "REFRESH"
-msgstr "重新整理"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1773,15 +2050,9 @@ msgstr "搜尋 WI-FI 網路..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "沒有找到 WI-FI 網路"
 
-msgid "SERVER"
-msgstr "伺服器"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "載入中…"
-
-msgid "START UPDATE"
-msgstr "開始更新"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1843,6 +2114,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "警告：此遊戲的檔案格式不被目前的模擬器/核心支援。\n"
+"您無論如何都要啟動嗎？"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"警告：該遊戲平台有缺少 BIOS 檔案， 並且該遊戲可能無法正常運作。\n"
 "您無論如何都要啟動嗎？"
 
 #. Batocera: MENU
@@ -1969,9 +2247,6 @@ msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "偵測到 {} 支手把"
 
-msgid "SELECT"
-msgstr "選擇"
-
 msgid "CONFIGURING"
 msgstr "設定中"
 
@@ -2024,6 +2299,10 @@ msgid "START"
 msgstr "開始"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "選擇"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD 上"
 
@@ -2038,10 +2317,6 @@ msgstr "D-PAD 左"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD 右"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "選擇"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

@@ -22,6 +22,18 @@ msgstr "TEMA BERHASIL DIPASANG"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TEMA TIDAK BERHASIL DIPASANG"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "FRAME LAYAR BERHASIL DIPASANG"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "FRAME LAYAR BERHASIL DICOPOT"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PAKET BERHASIL DIPASANG"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PAKET BERHASIL DIHAPUS"
+
 msgid "AN ERROR OCCURRED"
 msgstr "TERJADI KESALAHAN"
 
@@ -1433,6 +1445,15 @@ msgstr "PENYIMPANAN"
 msgid "USER INTERFACE SETTINGS"
 msgstr "PENGATURAN ANTARMUKA PENGGUNA"
 
+msgid "BIOS SETTINGS"
+msgstr "PENGATURAN BIOS"
+
+msgid "MISSING BIOS CHECK"
+msgstr "PERIKSA BIOS HILANG"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "PERIKSA FILE BIOS SEBELUM MENJALANKAN GAME"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "SAVE/LOAD OTOMATIS"
 
@@ -1566,6 +1587,12 @@ msgstr "SUARA"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "AKTIFKAN AUDIO PREVIEW VIDEO"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "PENGUNDUH KONTEN"
+
+msgid "THE BEZEL PROJECT"
+msgstr "PROYEK BEZEL"
+
 msgid "SOFTWARE UPDATES"
 msgstr "PEMBARUAN SOFTWARE"
 
@@ -1574,6 +1601,15 @@ msgstr "PERIKSA PEMBARUAN"
 
 msgid "UPDATE TYPE"
 msgstr "TIPE PEMBARUAN"
+
+msgid "APPLY UPDATE"
+msgstr "TERAPKAN PEMBARUAN"
+
+msgid "START UPDATE"
+msgstr "MULAI PEMBARUAN"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "PEMBARUAN SEDANG BERLANGSUNG"
 
 msgid "VERSION"
 msgstr "VERSI"
@@ -1587,6 +1623,9 @@ msgstr "PENGGUNAAN DISK SISTEM"
 msgid "DISK USAGE"
 msgstr "PENGGUNAAN DISK"
 
+msgid "VIDEO DRIVER"
+msgstr "DRIVER VIDEO"
+
 msgid "SUSPEND SYSTEM"
 msgstr "TIDURKAN SISTEM"
 
@@ -1598,6 +1637,186 @@ msgstr "MATIKAN MODE PESAWAT"
 
 msgid "ENABLE PLANE MODE"
 msgstr "NYALAKAN MODE PESAWAT"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "PILIH BEZEL UNTUK DIINSTALL/HAPUS"
+
+msgid "UPDATE"
+msgstr "PERBARUI"
+
+msgid "REMOVE"
+msgstr "HAPUS"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "TIDAK ADA FILE BIOS YANG HILANG"
+
+msgid "NO MISSING BIOS"
+msgstr "TIDAK ADA BIOS YANG HILANG"
+
+msgid "Installed systems"
+msgstr "Sistem diinstall"
+
+msgid "All"
+msgstr "SEMUA"
+
+msgid "REFRESH"
+msgstr "SEGARKAN"
+
+msgid "refresh"
+msgstr "segarkan"
+
+msgid "FINISHED"
+msgstr "SELESAI"
+
+msgid "TARGET DEVICE"
+msgstr "PERANGKAT TARGET"
+
+msgid "NO DEVICE FOUND"
+msgstr "PERANGKAT TIDAK DITEMUKAN"
+
+msgid "BACKUP USER DATA"
+msgstr "CADANGKAN DATA PENGGUNA"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "INSTALL PADA DISK BARU"
+
+msgid "NETWORK REQUIRED"
+msgstr "JARINGAN DIPERLUKAN"
+
+msgid "SELECT"
+msgstr "PILIH"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "ARSITEKTUR TARGET"
+
+msgid "INVALID PARAMETERS"
+msgstr "PARAMETER TIDAK VALID"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "KELUARKAN DISK DENGAN AMAN"
+
+msgid "MERGED DRIVE"
+msgstr "DRIVE TERGABUNG"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "TIDAK ADA DRIVE TERGABUNG YANG DITEMUKAN"
+
+msgid "EJECT"
+msgstr "KELUARKAN (EJECT)"
+
+msgid "NO DRIVE SELECTED"
+msgstr "TIDAK ADA DRIVE YANG DIPILIH"
+
+msgid "Ejecting..."
+msgstr "Mengeluarkan…"
+
+msgid "FORMAT DEVICE"
+msgstr "FORMAT PERANGKAT"
+
+msgid "DEVICE TO FORMAT"
+msgstr "PERANGAKAT YANG AKAN DIFORMAT"
+
+msgid "FILE SYSTEM"
+msgstr "SISTEM FILE"
+
+msgid "FORMAT NOW"
+msgstr "FORMAT SEKARANG"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "PILIHAN TIDAK VALID"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "YAKIN MAU FORMAT DRIVE INI?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "DRIVE SUDAH DIFORMAT."
+
+msgid "FORMATTING DEVICE"
+msgstr "FORMAT PERANGKAT"
+
+msgid "Formatting"
+msgstr "Memformat"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "REBOOT DIPERLUKAN UNTUK MENYELESAIKAN OPERASI"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (untuk dmd asli)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULATOR (untuk dmd web)"
+
+msgid "dmd server"
+msgstr "server dmd"
+
+msgid "FORMAT"
+msgstr "FORMAT"
+
+msgid "dmd matrix size"
+msgstr "ukuran matrix dmd"
+
+msgid "BRIGHTNESS"
+msgstr "KECERAHAN"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER terhenti"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER dimulai ulang"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER dimulai"
+
+msgid "MULTISCREENS"
+msgstr "MULTILAYAR"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "BACKGLASS / LAYAR INFO"
+
+msgid "THEME"
+msgstr "TEMA"
+
+msgid "DMD SCREEN"
+msgstr "LAYAR DMD"
+
+msgid "VIDEO OUTPUT"
+msgstr "KELUARAN VIDEO"
+
+msgid "Sets the display's resolution."
+msgstr "Atur resolusi layer."
+
+msgid "ROTATION"
+msgstr "ROTASI"
+
+msgid "0 DEGREES"
+msgstr "0 DERAJAT"
+
+msgid "90 DEGREES"
+msgstr "90 DERAJAT"
+
+msgid "180 DEGREES"
+msgstr "180 DERAJAT"
+
+msgid "270 DEGREES"
+msgstr "270 DERAJAT"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTASI LAYAR"
+
+msgid "LED HARDWARE"
+msgstr "PERANGKAT LED"
+
+msgid "ENABLE LED"
+msgstr "AKTIFKAN LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "KECERAHAN LED"
 
 msgid "IP ADDRESS"
 msgstr "ALAMAT IP"
@@ -1616,6 +1835,69 @@ msgstr "NAMA HOST"
 
 msgid "N/A"
 msgstr "N/A"
+
+msgid "SHADER SET"
+msgstr "SET SHADER"
+
+msgid "VIDEO FILTER"
+msgstr "FILTER VIDEO"
+
+msgid "DECORATIONS"
+msgstr "DEKORASI"
+
+msgid "DECORATION SET"
+msgstr "SET DEKORASI"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "RENTANG LAYAR (4K & ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "TAMPILKAN WM DI ATAS LAYAR"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Tampilkan gambar yang di atas layar."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "KONTROL SISTEM"
+
+msgid "CUSTOM IMAGE"
+msgstr "GAMBAR KUSTOM"
+
+msgid "TATTOO CORNER"
+msgstr "WM DI SUDUT"
+
+msgid "NORTH WEST"
+msgstr "BARAT LAUT"
+
+msgid "NORTH EAST"
+msgstr "TIMUR LAUT"
+
+msgid "SOUTH EAST"
+msgstr "TENGGARA"
+
+msgid "SOUTH WEST"
+msgstr "BARAT DAYA"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "LOKASI GAMBAR KUSTOM .PNG"
+
+msgid "RESIZE TATTOO"
+msgstr "UBAH UKURAN WM"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Perkecil/perbesar WM agar pas dengan tepi layar."
+
+msgid "MISC"
+msgstr "LAIN-LAIN"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "PILIH KONTEN UNTUK DI PASANG/HAPUS"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "PERBARUI KONTEN TERPASANG"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "DITAMBAHKAN KE ANTRIAN PENCOPOTAN"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "PILIH ZONA WAKTU ANDA"
@@ -1674,12 +1956,6 @@ msgstr ""
 "bertujuan untuk mencegah perubahan pada sistem\n"
 "untuk membuka dan kembali ke tampilan penuh, masukan kode ini:"
 
-msgid "BRIGHTNESS"
-msgstr "KECERAHAN"
-
-msgid "VIDEO OUTPUT"
-msgstr "KELUARAN VIDEO"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Atur resolusi layar MiSTerStation."
 
@@ -1692,21 +1968,6 @@ msgstr "PROFIL AUDIO"
 msgid "Available options can change depending on current audio output."
 msgstr ""
 "Pilihan yang tersedia dapat berubah tergantung pada output audio saat ini."
-
-msgid "SCREEN ROTATION"
-msgstr "ROTASI LAYAR"
-
-msgid "0 DEGREES"
-msgstr "0 DERAJAT"
-
-msgid "90 DEGREES"
-msgstr "90 DERAJAT"
-
-msgid "180 DEGREES"
-msgstr "180 DERAJAT"
-
-msgid "270 DEGREES"
-msgstr "270 DERAJAT"
 
 msgid "BOOT SPLASH"
 msgstr "SPLASH BOOT"
@@ -1728,6 +1989,9 @@ msgstr "OVERCLOCK"
 
 msgid "STORAGE DEVICE"
 msgstr "PERANGKAT PENYIMPANAN"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "KELUARKAN DISK TAMBAHAN"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "TIPE SISTEM FILE DRIVE TAMBAHAN"
@@ -1752,6 +2016,9 @@ msgstr "BUAT FILE PENDUKUNG"
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr "BUAT FILE DUKUNGAN? INI TERMASUK SEMUA DATA DALAM FOLDER SISTEM ANDA."
+
+msgid "FORMAT A DISK"
+msgstr "FORMAT DISK"
 
 msgid "DISPLAY SETTINGS"
 msgstr "PENGATURAN LAYAR"
@@ -1825,15 +2092,49 @@ msgstr "FILE PENDUKUNG DIBUAT DALAM FOLDER SAVES"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "PEMBUATAN FILE DUKUNGAN GAGAL"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "KONEKSI JARINGAN DIPERLUKAN"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "TIDAK ADA PEMBARUAN YANG TERSEDIA"
+
+msgid "REALLY UPDATE?"
+msgstr "YAKIN MEMPERBARUI?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"VERSI SAAT INI {}\n"
+"PERBARUI VERSI {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"MODIFIKASI SISTEM TIDAK RESMI TERDETEKSI.\n"
+"UPGRADE BISA MERUSAK SISTEM ANDA.\n"
+"INGIN MEMPERBARUI KE VERSI {}?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "MEMPERBARUI {}"
+
+msgid "UPDATE IS READY"
+msgstr "PEMBARUAN SUDAH SIAP"
+
+msgid "REBOOT TO APPLY"
+msgstr "MULAI ULANG UNTUK MENERAPKAN"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} terputus"
 
 msgid "KEYBOARD"
 msgstr "KEYBOARD"
-
-msgid "REFRESH"
-msgstr "SEGARKAN"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1885,18 +2186,9 @@ msgstr "MENCARI JARINGAN WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "TIDAK DITEMUKAN JARINGAN WI-FI"
 
-msgid "EJECT"
-msgstr "KELUARKAN (EJECT)"
-
-msgid "SERVER"
-msgstr "SERVER"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Memuat…"
-
-msgid "START UPDATE"
-msgstr "MULAI PEMBARUAN"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1959,6 +2251,13 @@ msgid ""
 msgstr ""
 "PERINGATAN: EMULATOR/CORE YANG DIPAKAI TIDAK SUPPORT FORMAT FILE GAME INI.\n"
 "APAKAH ANDA INGIN TETAP MENJALANKAN - NYA?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"PERINGATAN: FILE SISTEM MEMILIKI FILE BIOS YANG HILANG, DAN MUNGKIN GAME TIDAK AKAN BERJALAN GABENER.\n"
+"APAKAH TETAP INGIN COBA JALANKAN?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -2096,9 +2395,6 @@ msgstr "D-PAD KIRI"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD KANAN"
 
-msgid "SELECT"
-msgstr "PILIH"
-
 msgid "LEFT SHOULDER"
 msgstr "BAHU KIRI (L1/LB)"
 
@@ -2171,6 +2467,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD ATAS"
 
@@ -2185,10 +2485,6 @@ msgstr "D-PAD KIRI"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD KANAN"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

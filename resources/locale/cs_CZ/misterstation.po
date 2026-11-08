@@ -25,6 +25,18 @@ msgstr "TÉMA ÚSPĚŠNĚ NAINSTALOVÁNO"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TÉMA ÚSPĚŠNĚ ODINSTALOVÁNO"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "RÁMEČKY BYLY ÚSPĚŠNĚ NAINSTALOVÁNY"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "RÁMEČKY BYLY ÚSPĚŠNĚ ODINSTALOVÁNY"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "BALÍČEK ÚSPĚŠNĚ NAINSTALOVÁN"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "BALÍČEK ODSTRANĚN"
+
 msgid "AN ERROR OCCURRED"
 msgstr "DOŠLO K CHYBĚ"
 
@@ -1351,6 +1363,15 @@ msgstr "ULOŽIŠTĚ"
 msgid "USER INTERFACE SETTINGS"
 msgstr "NASTAVENÍ UŽIVATELSKÉHO ROZHRANÍ"
 
+msgid "BIOS SETTINGS"
+msgstr "NASTAVENÍ BIOSU"
+
+msgid "MISSING BIOS CHECK"
+msgstr "CHYBĚJÍCÍ BIOS"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "PŘED SPUŠTĚNÍM HRY ZKONTROLOVAT BIOSY"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "AUTOMATICKY ULOŽIT/NAČÍST"
 
@@ -1484,6 +1505,12 @@ msgstr "ZVUKY"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "POVOLIT NÁHLED VIDEA SE ZVUKEM"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "STAHOVÁNÍ OBSAHU"
+
+msgid "THE BEZEL PROJECT"
+msgstr "PROJEKT RÁMEČEK"
+
 msgid "SOFTWARE UPDATES"
 msgstr "AKTUALIZACE SOFTWARU"
 
@@ -1493,6 +1520,15 @@ msgstr "HLEDAT AKTUALIZACE"
 msgid "UPDATE TYPE"
 msgstr "TIP AKTUALIZACE"
 
+msgid "APPLY UPDATE"
+msgstr "APLIKOVAT AKTUALIZACE"
+
+msgid "START UPDATE"
+msgstr "AKTUALIZOVAT"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "AKTUALIZÁTOR JE JIŽ SPUŠTĚN"
+
 msgid "VERSION"
 msgstr "VERZE"
 
@@ -1501,6 +1537,9 @@ msgstr "VYUŽITÍ DISKU UŽIVATELE"
 
 msgid "SYSTEM DISK USAGE"
 msgstr "VYUŽITÍ SYSTÉMOVÉHO DISKU"
+
+msgid "VIDEO DRIVER"
+msgstr "OVLADAČ VIDEA"
 
 msgid "SUSPEND SYSTEM"
 msgstr "POZASTAVIT"
@@ -1513,6 +1552,165 @@ msgstr "ZAKÁZAT REŽIM LETADLA"
 
 msgid "ENABLE PLANE MODE"
 msgstr "POVOLIT REŽIM LETADLA"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "VYBERTE RÁMEČKY PRO INSTALACI/ODSTRANIT"
+
+msgid "UPDATE"
+msgstr "AKTUALIZOVAT"
+
+msgid "REMOVE"
+msgstr "ODSTRANIT"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "NECHYBÍ ŽÁDNÉ SOUBORY BIOSU"
+
+msgid "NO MISSING BIOS"
+msgstr "NECHYBÍ ŽÁDNÝ BIOS"
+
+msgid "Installed systems"
+msgstr "Instalované systémy"
+
+msgid "All"
+msgstr "Všechno"
+
+msgid "REFRESH"
+msgstr "OBNOVIT"
+
+msgid "refresh"
+msgstr "obnovit"
+
+msgid "FINISHED"
+msgstr "DOKONČENO"
+
+msgid "TARGET DEVICE"
+msgstr "CÍLOVÉ ZAŘÍZENÍ"
+
+msgid "NO DEVICE FOUND"
+msgstr "NEBYLO NALEZENO ŽÁDNÉ ZAŘÍZENÍ"
+
+msgid "BACKUP USER DATA"
+msgstr "ZÁLOHOVAT UŽIVATELSKÁ DATA"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "INSTALACE NA NOVÝ DISK"
+
+msgid "NETWORK REQUIRED"
+msgstr "POŽADOVANÁ SÍŤ"
+
+msgid "SELECT"
+msgstr "VÝBĚR"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "CÍLOVÁ ARCHITEKTURA"
+
+msgid "INVALID PARAMETERS"
+msgstr "NEPLATNÉ PARAMETRY"
+
+msgid "FORMAT DEVICE"
+msgstr "FORMÁTOVAT ZAŘÍZENÍ"
+
+msgid "DEVICE TO FORMAT"
+msgstr "ZAŘÍZENÍ K FORMÁTOVÁNÍ"
+
+msgid "FILE SYSTEM"
+msgstr "SOUBOROVÝ SYSTÉM"
+
+msgid "FORMAT NOW"
+msgstr "VYMAZAT"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "VYBRANÉ MOŽNOSTI JSOU NEPLATNÉ"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "JSTE SI JISTI, ŽE CHCETE TUTO JEDNOTKU NAFORMÁTOVAT?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "JEDNOTKA JE JIŽ NAFORMÁTOVÁNA."
+
+msgid "FORMATTING DEVICE"
+msgstr "FORMÁTOVÁNÍ ZAŘÍZENÍ"
+
+msgid "Formatting"
+msgstr "Formátování"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "K DOKONČENÍ OPERACE JE NUTNÝ RESTART"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (pro reálné dmd)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULATOR (pro webové dmd)"
+
+msgid "dmd server"
+msgstr "server dmd"
+
+msgid "FORMAT"
+msgstr "FORMÁT"
+
+msgid "dmd matrix size"
+msgstr "velikost dmd matrix"
+
+msgid "BRIGHTNESS"
+msgstr "JAS"
+
+msgid "DMDSERVER stopped"
+msgstr "SERVERDMD zastaven"
+
+msgid "DMDSERVER restarted"
+msgstr "SERVERDMD restartován"
+
+msgid "DMDSERVER started"
+msgstr "SERVERDMD spušten"
+
+msgid "MULTISCREENS"
+msgstr "MULTISCREENS"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "BACKGLASS / INFORMAČNÍ OBRAZOVKA"
+
+msgid "THEME"
+msgstr "TÉMA"
+
+msgid "DMD SCREEN"
+msgstr "OBRAZOVKA DMD"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEO VÝSTUP"
+
+msgid "Sets the display's resolution."
+msgstr "Nastaví rozlišení obrazovky."
+
+msgid "ROTATION"
+msgstr "ROTACE"
+
+msgid "0 DEGREES"
+msgstr "0 STUPŇŮ"
+
+msgid "90 DEGREES"
+msgstr "90 STUPŇŮ"
+
+msgid "180 DEGREES"
+msgstr "180 STUPŇŮ"
+
+msgid "270 DEGREES"
+msgstr "270 STUPŇŮ"
+
+msgid "SCREEN ROTATION"
+msgstr "OTOČENÍ OBRAZOVKY"
+
+msgid "LED HARDWARE"
+msgstr "LED HARDWARE"
+
+msgid "LED BRIGHTNESS"
+msgstr "JAS LED"
 
 msgid "IP ADDRESS"
 msgstr "IP ADRESA"
@@ -1528,6 +1726,69 @@ msgstr "STAV INTERNETU"
 
 msgid "HOSTNAME"
 msgstr "HOSTNAME"
+
+msgid "SHADER SET"
+msgstr "SADA SHADERU"
+
+msgid "VIDEO FILTER"
+msgstr "FILTR VIDEA"
+
+msgid "DECORATIONS"
+msgstr "DEKORACE"
+
+msgid "DECORATION SET"
+msgstr "SADA DEKORACÍ"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ROZTAŽENÍ RÁMEČKU (4K - ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "OBRAZEC V OBRAZE"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Zobrazení obrázku/obrazce překrytého rámečkem."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "HERNÍ OVLADAČE"
+
+msgid "CUSTOM IMAGE"
+msgstr "VLASTNÍ OBRÁZEK"
+
+msgid "TATTOO CORNER"
+msgstr "OBRAZEC V OBRAZE"
+
+msgid "NORTH WEST"
+msgstr "SEVEROZÁPAD"
+
+msgid "NORTH EAST"
+msgstr "SEVEROVÝCHOD"
+
+msgid "SOUTH EAST"
+msgstr "JIHOVÝCHOD"
+
+msgid "SOUTH WEST"
+msgstr "JIHOZÁPAD"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "VLASTNÍ CESTA K OBRÁZKU .PNG"
+
+msgid "RESIZE TATTOO"
+msgstr "ZMĚNIT VELIKOST OBRAZCE"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Zmenšení/rozšíření obrazce/obrázku, aby se vešel do rámu."
+
+msgid "MISC"
+msgstr "RŮZNÉ"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "VYBERTE OBSAH, KTERÝ CHCETE NAINSTALOVAT/ODSTRANIT"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "AKTUALIZACE INSTALOVANÉHO OBSAHU"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "ODINSTALACE PŘIDÁNA DO FRONTY"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "VYBERTE SVÉ ČASOVÉ PÁSMO"
@@ -1576,12 +1837,6 @@ msgstr ""
 "Tím se skryje většina možností menu, aby se zabránilo změnám v systému.\n"
 "Chcete-li odemknout a vrátit se do plného uživatelského rozhraní, zadejte kód:"
 
-msgid "BRIGHTNESS"
-msgstr "JAS"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEO VÝSTUP"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Nastaví rozlišení displeje pro emulační stanici."
 
@@ -1594,21 +1849,6 @@ msgstr "AUDIO PROFIL"
 msgid "Available options can change depending on current audio output."
 msgstr ""
 "Dostupné možnosti se mohou měnit v závislosti na aktuálním zvukovém výstupu."
-
-msgid "SCREEN ROTATION"
-msgstr "OTOČENÍ OBRAZOVKY"
-
-msgid "0 DEGREES"
-msgstr "0 STUPŇŮ"
-
-msgid "90 DEGREES"
-msgstr "90 STUPŇŮ"
-
-msgid "180 DEGREES"
-msgstr "180 STUPŇŮ"
-
-msgid "270 DEGREES"
-msgstr "270 STUPŇŮ"
 
 msgid "BOOT SPLASH"
 msgstr "UVÍTÁNÍ"
@@ -1651,6 +1891,9 @@ msgstr "VYTVOŘIT SOUBOR PODPORY"
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr "VYTVOŘIT PODPŮRNÝ SOUBOR? ZAHRNUJE VŠECHNA DATA V SYSTÉMOVÉ SLOŽCE."
+
+msgid "FORMAT A DISK"
+msgstr "VYMAZAT DISK"
 
 msgid "DISPLAY SETTINGS"
 msgstr "NASTAVENÍ DISPLEJE"
@@ -1724,15 +1967,49 @@ msgstr "SOUBOR PODPORY VYTVOŘENÝ VE SLOŽCE ULOŽENÍ"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "VYTVOŘENÍ PODPŮRNÉHO SOUBORU SE NEZDAŘILO"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "JE NUTNÉ PŘIPOJENÍ K SÍTI"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "NENÍ K DISPOZICI ŽÁDNÁ AKTUALIZACE"
+
+msgid "REALLY UPDATE?"
+msgstr "OPRAVDU AKTUALIZOVAT?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"V SOUČASNÉ DOBĚ POUŽÍVÁTE VERZI {}\n"
+"CHCETE AKTUALIZOVAT VERZI {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ZJIŠTĚNY NEOFICIÁLNÍ ÚPRAVY SYSTÉMU.\n"
+"AKTUALIZACE BY MOHLA POŠKODIT VÁŠ SYSTÉM.\n"
+"CHCETE AKTUALIZOVAT NA VERZI {}?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "PROBÍHÁ AKTUALIZACE {}"
+
+msgid "UPDATE IS READY"
+msgstr "AKTUALIZACE HOTOVÁ"
+
+msgid "REBOOT TO APPLY"
+msgstr "NUTNÝ RESTART"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} odpojen"
 
 msgid "KEYBOARD"
 msgstr "KLÁVESNICE"
-
-msgid "REFRESH"
-msgstr "OBNOVIT"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1781,15 +2058,9 @@ msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NEBYLY NALEZENY ŽÁDNÉ SÍTĚ WI-FI"
 
-msgid "SERVER"
-msgstr "SERVER"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Načítání…"
-
-msgid "START UPDATE"
-msgstr "AKTUALIZOVAT"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1853,6 +2124,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "VAROVÁNÍ: AKTUÁLNĚ NASTAVENÝ EMULÁTOR/JÁDRO NEPODPORUJE FORMÁT SOUBORU TÉTO HRY.\n"
+"CHCETE JI PŘESTO SPUSTIT?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"VAROVÁNÍ: V SYSTÉMU CHYBÍ SOUBORY BIOSU A HRA NEMŮŽE FUNGOVAT SPRÁVNĚ.\n"
 "CHCETE JI PŘESTO SPUSTIT?"
 
 #. Batocera: MENU
@@ -1983,9 +2261,6 @@ msgstr[0] "DETEKOVÁN {} GAMEPAD"
 msgstr[1] "DETEKOVANÉ {} GAMEPADY"
 msgstr[2] "DETEKOVÁNO {} GAMEPADŮ"
 
-msgid "SELECT"
-msgstr "VÝBĚR"
-
 msgid "CONFIGURING"
 msgstr "KONFIGUROVÁNÍ"
 
@@ -2040,6 +2315,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD NAHORU"
 
@@ -2054,10 +2333,6 @@ msgstr "D-PAD VLEVO"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD VPRAVO"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

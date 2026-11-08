@@ -22,6 +22,18 @@ msgstr "ΤΟ ΘΕΜΑ ΕΓΚΑΤΑΣΤΑΘΗΚΕ ΕΠΙΤΥΧΩΣ"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "ΤΟ ΘΕΜΑ ΑΠΕΓΚΑΤΑΣΤΑΘΗΚΕ ΕΠΙΤΥΧΩΣ"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "ΤΑ ΠΕΡΙΘΩΡΙΑ ΕΓΚΑΤΑΣΤΑΘΗΚΑΝ ΕΠΙΤΥΧΩΣ"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "ΤΑ ΠΕΡΙΘΩΡΙΑ ΑΠΕΓΚΑΤΑΣΤΑΘΗΚΑΝ ΕΠΙΤΥΧΩΣ"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "ΤΟ ΠΑΚΕΤΟ ΕΓΚΑΤΑΣΤΑΘΗΚΕ ΕΠΙΤΥΧΩΣ"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "ΤΟ ΠΑΚΕΤΟ ΑΠΕΓΚΑΤΑΣΤΑΘΗΚΕ ΕΠΙΤΥΧΩΣ"
+
 msgid "AN ERROR OCCURRED"
 msgstr "ΕΝΑ ΣΦΑΛΜΑ ΠΡΟΕΚΥΨΕ"
 
@@ -1199,6 +1211,12 @@ msgstr "ΑΠΟΘΗΚΕΥΣΗ"
 msgid "USER INTERFACE SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΔΙΕΠΑΦΗΣ ΧΡΗΣΤΗ"
 
+msgid "MISSING BIOS CHECK"
+msgstr "ΕΛΕΓΧΟΣ ΑΡΧΕΙΩΝ BIOS ΠΟΥ ΛΕΙΠΟΥΝ"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "ΕΛΕΓΧΟΣ ΑΡΧΕΙΩΝ BIOS ΠΡΙΝ ΤΗΝ ΕΝΑΡΞΗ ΕΝΟΣ ΠΑΙΧΝΙΔΙΟΥ"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "ΑΥΤΟΜΑΤΗ ΑΠΟΘΗΚΕΥΣΗ/ΦΟΡΤΩΣΗ"
 
@@ -1277,6 +1295,12 @@ msgstr "ΗΧΟΙ"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΗΧΩΝ ΒΙΝΤΕΟ"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "ΛΗΠΤΗΣ ΠΕΡΙΕΧΟΜΕΝΟΥ"
+
+msgid "THE BEZEL PROJECT"
+msgstr "THE BEZEL PROJECT"
+
 msgid "SOFTWARE UPDATES"
 msgstr "ΑΝΑΒΑΘΜΙΣΕΙΣ ΛΟΓΙΣΜΙΚΟΥ"
 
@@ -1285,6 +1309,12 @@ msgstr "ΕΛΕΓΧΟΣ ΓΙΑ ΑΝΑΒΑΘΜΙΣΕΙΣ"
 
 msgid "UPDATE TYPE"
 msgstr "ΤΥΠΟΣ ΑΝΑΒΑΘΜΙΣΗΣ"
+
+msgid "APPLY UPDATE"
+msgstr "ΕΠΙΚΥΡΩΣΗ ΑΝΑΒΑΘΜΙΣΗΣ"
+
+msgid "START UPDATE"
+msgstr "ΕΚΚΙΝΗΣΗ ΑΝΑΒΑΘΜΙΣΗΣ"
 
 msgid "VERSION"
 msgstr "ΕΚΔΟΣΗ"
@@ -1295,11 +1325,137 @@ msgstr "ΧΡΗΣΗ ΔΙΣΚΟΥ (ΑΠΟ) ΧΡΗΣΤΗ"
 msgid "SYSTEM DISK USAGE"
 msgstr "ΧΡΗΣΗ ΔΙΣΚΟΥ (ΑΠΟ) ΣΥΣΤΗΜΑ"
 
+msgid "VIDEO DRIVER"
+msgstr "ΟΔΗΓΟΣ ΒΙΝΤΕΟ"
+
 msgid "DISABLE PLANE MODE"
 msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΣΗ ΛΕΙΤΟΥΡΓΙΑΣ ΑΕΡΟΠΛΑΝΟΥ"
 
 msgid "ENABLE PLANE MODE"
 msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΛΕΙΤΟΥΡΓΙΑΣ ΑΕΡΟΠΛΑΝΟΥ"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "ΕΠΙΛΕΞΤΕ BEZELS ΓΙΑ ΕΓΚΑΤΑΣΤΑΣΗ/ΑΠΕΓΚΑΤΑΣΤΑΣΗ"
+
+msgid "UPDATE"
+msgstr "ΕΝΗΜΕΡΩΣΗ"
+
+msgid "REMOVE"
+msgstr "ΑΦΑΙΡΕΣΗ"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "ΔΕΝ ΛΕΙΠΟΥΝ ΑΡΧΕΙΑ BIOS"
+
+msgid "NO MISSING BIOS"
+msgstr "ΔΕΝ ΛΕΙΠΟΥΝ BIOS ΑΡΧΕΙΑ"
+
+msgid "Installed systems"
+msgstr "Εγκατεστημενα συστηματα"
+
+msgid "All"
+msgstr "Ολα"
+
+msgid "REFRESH"
+msgstr "ΑΝΑΝΕΩΣΗ"
+
+msgid "refresh"
+msgstr "ανανεωση"
+
+msgid "FINISHED"
+msgstr "ΤΕΤΕΛΕΣΜΕΝΟ"
+
+msgid "TARGET DEVICE"
+msgstr "ΕΝΔΕΙΚΤΙΚΗ ΣΥΣΚΕΥΗ"
+
+msgid "NO DEVICE FOUND"
+msgstr "ΔΕΝ ΒΡΕΘΗΚΕ ΣΥΣΚΕΥΗ"
+
+msgid "BACKUP USER DATA"
+msgstr "ΑΝΤΙΓΡΑΦΟ ΔΕΔΟΜΕΝΩΝ ΧΡΗΣΤΗ"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "ΕΓΚΑΤΑΣΤΑΣΗ ΣΕ ΝΕΟ ΔΙΣΚΟ"
+
+msgid "NETWORK REQUIRED"
+msgstr "ΑΠΑΙΤΕΙΤΑΙ ΔΙΚΤΥΟ"
+
+msgid "SELECT"
+msgstr "ΕΠΙΛΟΓΗ"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "ΕΝΔΕΙΚΤΙΚΗ ΑΡΧΙΤΕΚΤΟΝΙΚΗ"
+
+msgid "INVALID PARAMETERS"
+msgstr "ΜΗ ΕΓΚΥΡΟΙ ΠΑΡΑΜΕΤΡΟΙ"
+
+msgid "FORMAT DEVICE"
+msgstr "ΔΙΑΜΟΡΦΩΣΗ ΣΥΣΚΕΥΗΣ"
+
+msgid "DEVICE TO FORMAT"
+msgstr "ΣΥΣΚΕΥΗ ΠΡΟΣ ΔΙΑΜΟΡΦΩΣΗ"
+
+msgid "FILE SYSTEM"
+msgstr "ΣΥΣΤΗΜΑ ΑΡΧΕΙΩΝ"
+
+msgid "FORMAT NOW"
+msgstr "ΔΙΑΜΟΡΦΩΣΗ ΤΩΡΑ"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "ΟΙ ΕΠΙΛΕΓΜΕΝΕΣ ΕΠΙΛΟΓΕΣ ΔΕΝ ΕΙΝΑΙ ΕΓΚΥΡΕΣ"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "ΕΙΣΤΕ ΣΙΓΟΥΡΟΣ ΠΩΣ ΘΕΛΕΤΕ ΝΑ ΔΙΑΜΟΡΦΩΣΕΤΕ ΑΥΤΟΝ ΤΟΝ ΔΙΣΚΟ ;"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "Ο δισκος εχει διαμορφωθει ηδη."
+
+msgid "FORMATTING DEVICE"
+msgstr "Διαμορφωση συσκευης"
+
+msgid "Formatting"
+msgstr "Διαμορφωση"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "ΧΡΕΙΑΖΕΤΑΙ ΕΠΑΝΕΚΚΙΝΗΣΗ ΤΟΥ ΣΥΣΤΗΜΑΤΟΣ ΓΙΑ ΝΑ ΟΛΟΚΛΗΡΩΘΕΙ Η ΛΕΙΤΟΥΡΓΙΑ"
+
+msgid "SERVER"
+msgstr "ΔΙΑΚΟΜΙΣΤΗΣ"
+
+msgid "FORMAT"
+msgstr "ΔΙΑΜΟΡΦΩΣΗ"
+
+msgid "BRIGHTNESS"
+msgstr "ΦΩΤΕΙΝΟΤΗΤΑ"
+
+msgid "MULTISCREENS"
+msgstr "ΠΟΛΛΑΠΛΕΣ ΟΘΟΝΕΣ"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "ΠΙΣΩ ΤΖΑΜΙ / ΟΘΟΝΗ ΠΛΗΡΟΦΟΡΙΩΝ"
+
+msgid "THEME"
+msgstr "ΘΕΜΑ"
+
+msgid "VIDEO OUTPUT"
+msgstr "ΕΞΟΔΟΣ ΒΙΝΤΕΟ"
+
+msgid "ROTATION"
+msgstr "ΠΕΡΙΣΤΡΟΦΗ"
+
+msgid "0 DEGREES"
+msgstr "0 ΜΟΙΡΕΣ"
+
+msgid "90 DEGREES"
+msgstr "90 ΜΟΙΡΕΣ"
+
+msgid "180 DEGREES"
+msgstr "180 ΜΟΙΡΕΣ"
+
+msgid "270 DEGREES"
+msgstr "270 ΜΟΙΡΕΣ"
+
+msgid "SCREEN ROTATION"
+msgstr "ΠΕΡΙΣΤΡΟΦΗ ΟΘΟΝΗΣ"
 
 msgid "IP ADDRESS"
 msgstr "ΔΙΕΥΘΥΝΣΗ IP"
@@ -1315,6 +1471,54 @@ msgstr "ΚΑΤΑΣΤΑΣΗ ΙΝΤΕΡΝΕΤ"
 
 msgid "HOSTNAME"
 msgstr "ΟΝΟΜΑ ΥΠΟΛΟΓΙΣΤΗ"
+
+msgid "SHADER SET"
+msgstr "ΟΡΙΣΜΟΣ ΣΚΙΑΣΕΩΝ"
+
+msgid "DECORATIONS"
+msgstr "ΔΙΑΚΟΣΜΗΣΕΙΣ"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ΕΠΕΚΤΑΣΗ ΠΕΡΙΘΟΡΙΩΝ (4K & ULTRAWIDE)"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "ΕΛΕΓΚΤΕΣ ΣΥΣΤΗΜΑΤΟΣ"
+
+msgid "CUSTOM IMAGE"
+msgstr "ΠΡΟΣΑΡΜΟΣΜΕΝH ΕΙΚΟΝΑ"
+
+msgid "NORTH WEST"
+msgstr "ΒΟΡΕΙΟΔΥΤΙΚΑ"
+
+msgid "NORTH EAST"
+msgstr "ΒΟΡΕΙΟΑΝΑΤΟΛΙΚΑ"
+
+msgid "SOUTH EAST"
+msgstr "ΝΟΤΙΟΑΝΑΤΟΛΙΚΑ"
+
+msgid "SOUTH WEST"
+msgstr "ΝΟΤΙΟΔΥΤΙΚΑ"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ΠΡΟΣΑΡΜΟΣΜΕΝH ΔΙΑΔΡΟΜΗ ΕΙΚΟΝΑΣ .PNG"
+
+msgid "RESIZE TATTOO"
+msgstr "ΑΛΛΑΓΗ ΜΕΓΕΘΟΥΣ ΤΑΤΤΟΟ"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Συρρικνωση/επεκταση tattoo για να χωραει μεσα στα ορια του bezel."
+
+msgid "MISC"
+msgstr "ΔΙΑΦΟΡΑ"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "ΕΠΙΛΕΞΤΕ ΠΕΡΙΕΧΟΜΕΝΟ ΓΙΑ ΕΓΚΑΤΑΣΤΑΣΗ/ΑΠΕΓΚΑΤΑΣΤΑΣΗ"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "ΕΝΗΜΕΡΩΣΗ ΕΓΚΑΤΕΣΤΗΜΕΝΟΥ ΠΕΡΙΕΧΟΜΕΝΟΥ"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "Η ΑΠΕΓΚΑΤΑΣΤΑΣΗ ΠΡΟΣΤΕΘΗΚΕ ΣΤΗΝ ΟΥΡΑ"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "ΕΠΙΛΕΞΤΕ ΤΗΝ ΖΩΝΗ ΩΡΑΣ"
@@ -1350,32 +1554,11 @@ msgstr "ΕΠΙΛΟΓΕΣ ΠΡΟΓΡΑΜΜΑΤΙΣΤΗ FRONTEND"
 msgid "USER INTERFACE MODE"
 msgstr "ΛΕΙΤΟΥΡΓΙΑ ΔΙΕΠΑΦΗΣ ΧΡΗΣΤΗ"
 
-msgid "BRIGHTNESS"
-msgstr "ΦΩΤΕΙΝΟΤΗΤΑ"
-
-msgid "VIDEO OUTPUT"
-msgstr "ΕΞΟΔΟΣ ΒΙΝΤΕΟ"
-
 msgid "AUDIO OUTPUT"
 msgstr "ΕΞΟΔΟΣ ΗΧΟΥ"
 
 msgid "AUDIO PROFILE"
 msgstr "ΠΡΟΦΙΛ ΗΧΟΥ"
-
-msgid "SCREEN ROTATION"
-msgstr "ΠΕΡΙΣΤΡΟΦΗ ΟΘΟΝΗΣ"
-
-msgid "0 DEGREES"
-msgstr "0 ΜΟΙΡΕΣ"
-
-msgid "90 DEGREES"
-msgstr "90 ΜΟΙΡΕΣ"
-
-msgid "180 DEGREES"
-msgstr "180 ΜΟΙΡΕΣ"
-
-msgid "270 DEGREES"
-msgstr "270 ΜΟΙΡΕΣ"
 
 msgid "OVERCLOCK"
 msgstr "ΥΠΕΡΧΡΟΝΙΣΜΟΣ"
@@ -1398,6 +1581,9 @@ msgstr "ΔΗΜΙΟΥΡΓΙΑ ΥΠΟΣΤΗΡΙΚΤΙΚΟΥ ΑΡΧΕΙΟΥ"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "ΔΗΜΙΟΥΡΓΙΑ ΑΡΧΕΙΟΥ ΥΠΟΣΤΗΡΙΞΗΣ? ΘΑ ΣΥΜΠΕΡΙΦΘΟΥΝ ΟΛΑ ΤΑ ΔΕΔΟΜΕΝΑ ΣΤΟΝ ΦΑΚΕΛΟ ΣΥΣΤΗΜΑΤΟΣ."
+
+msgid "FORMAT A DISK"
+msgstr "ΔΙΑΜΟΡΦΩΣΗ ΔΙΣΚΟΥ"
 
 msgid "DISPLAY SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΟΘΟΝΗΣ"
@@ -1432,15 +1618,49 @@ msgstr "ΤΟ ΑΡΧΕΙΟ ΥΠΟΣΤΗΡΙΞΗΣ ΔΗΜΙΟΥΡΓΗΘΗΚΕ ΣΤ
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "Η ΔΗΜΙΟΥΡΓΙΑ ΤΟΥ ΑΡΧΕΙΟ ΥΠΟΣΤΗΡΙΞΗΣ ΑΠΕΤΥΧΕ"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "ΑΠΑΙΤΕΙΤΑΙ ΣΥΝΔΕΣΗ ΣΤΟ ΔΙΑΔΙΚΤΥΟ"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "ΔΕΝ ΥΠΑΡΧΕΙ ΔΙΑΘΕΣΙΜΗ ΑΝΑΒΑΘΜΙΣΗ"
+
+msgid "REALLY UPDATE?"
+msgstr "ΘΕΛΕΤΕ ΝΑ ΚΑΝΕΤΕ ΑΝΑΒΑΘΜΙΣΗ;"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ΤΡΕΧΟΥΣΑ ΕΚΔΟΣΗ {}\n"
+"ΘΕΛΕΤΕ ΝΑ ΚΑΝΕΤΕ ΕΓΚΑΤΑΣΤΑΣΗ ΤΗΣ  ΕKΔΟΣΗΣ {};"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ΒΡΕΘΗΚΑΝ ΑΝΕΠΙΣΗΜΕΣ ΤΡΟΠΟΠΟΙΗΣΕΙΣ ΣΥΣΤΗΜΑΤΟΣ\n"
+"Η ΑΝΑΒΑΘΜΙΣΗ ΜΠΟΡΕΙ ΝΑ ΑΝΕΙ ΤΟ ΣΥΣΤΗΜΑ ΜΗ ΛΕΙΤΟΥΡΓΙΚΟ\n"
+"ΘΕΛΕΤΕ ΝΑ ΚΑΝΕΤΕ ΕΓΚΑΤΑΣΤΑΣΗ ΤΗΣ ΕKΔΟΣΗΣ {};"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "ΑΝΑΒΑΘΜΙΣΗ {}"
+
+msgid "UPDATE IS READY"
+msgstr "Η ΑΝΑΒΑΘΜΙΣΗ ΕΙΝΑΙ ΕΤΟΙΜΗ"
+
+msgid "REBOOT TO APPLY"
+msgstr "ΕΠΑΝΕΚΚΙΝΗΣΗ ΓΙΑ ΕΦΑΡΜΟΓΗ"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} αποσυνθεθηκε"
 
 msgid "KEYBOARD"
 msgstr "ΠΛΗΚΤΡΟΛΟΓΙΟ"
-
-msgid "REFRESH"
-msgstr "ΑΝΑΝΕΩΣΗ"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1480,15 +1700,9 @@ msgstr "ΑΝΑΖΗΤΗΣΗ ΑΣΥΡΜΑΤΩΝ ΔΙΚΤΥΩΝ..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "ΔΕΝ ΒΡΕΘΗΚΑΝ ΑΣΥΡΜΑΤΑ ΔΙΚΤΥΑ"
 
-msgid "SERVER"
-msgstr "ΔΙΑΚΟΜΙΣΤΗΣ"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Φορτωση…"
-
-msgid "START UPDATE"
-msgstr "ΕΚΚΙΝΗΣΗ ΑΝΑΒΑΘΜΙΣΗΣ"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1547,6 +1761,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "ΠΡΟΣΟΧΗ: Ο ΕΞΟΜΟΙΩΤΗΣ/CORE ΠΟΥ ΟΡΙΣΤΗΚΕ ΔΕΝ ΥΠΟΣΤΗΡΙΖΕΙ ΑΥΤΟ ΤΟ ΦΟΡΜΑ ΤΟΥ ΠΑΙΧΝΙΔΙΟΥ\n"
+"ΘΕΛΕΤΕ ΝΑ ΠΡΟΧΩΡΗΣΕΤΕ ?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ΠΡΟΣΟΧΗ: ΣΤΟ ΣΥΣΤΗΜΑ ΥΠΑΡΧΕΙ ΕΛΛΕΙΨΗ ΣΕ ΑΡΧΕΙΑ BIOS ΚΑΙ ΤΟ ΠΑΙΧΝΙΔΙ ΜΠΟΡΕΙ ΝΑ ΜΗΝ ΛΕΙΤΟΥΡΓΕΙ ΚΑΝΟΝΙΚΑ\n"
 "ΘΕΛΕΤΕ ΝΑ ΠΡΟΧΩΡΗΣΕΤΕ ?"
 
 #. Batocera: MENU
@@ -1660,9 +1881,6 @@ msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "{} ΧΕΙΡΙΣΤΗΡΙΟ ΠΑΙΧΝΙΔΙΩΝ ΕΝΤΟΠΙΣΤΗΚΕ"
 msgstr[1] "{} ΧΕΙΡΙΣΤΗΡΙΑ ΠΑΙΧΝΙΔΙΩΝ ΕΝΤΟΠΙΣΤΗΚΑΝ"
-
-msgid "SELECT"
-msgstr "ΕΠΙΛΟΓΗ"
 
 msgid "CONFIGURING"
 msgstr "ΤΡΟΠΟΠΟΙΗΣΗ"

@@ -22,6 +22,18 @@ msgstr "GAIA BEHAR BEZALA INSTALATU DA"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "GAIA BEHAR BEZALA DESINSTALATU DA"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "MARKOAK BEHAR BEZALA INSTALATU DIRA"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "MARKOAK BEHAR BEZALA DESINSTALATU DIRA"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PAKETEA BEHAR BEZALA INSTALATU DA"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PAKETEA BEHAR BEZALA KENDU DA"
+
 msgid "AN ERROR OCCURRED"
 msgstr "ERRORE BAT GERTATU DA"
 
@@ -1445,6 +1457,15 @@ msgstr "BILTEGIRATZEA"
 msgid "USER INTERFACE SETTINGS"
 msgstr "ERABILTZAILE-INTERFAZEAREN EZARPENAK"
 
+msgid "BIOS SETTINGS"
+msgstr "BIOS EZARPENAK"
+
+msgid "MISSING BIOS CHECK"
+msgstr "FALTA DIREN BIOSEN EGIAZTAPENA"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "EGIAZTATU BIOS FITXATEGIAK JOKO BAT EXEKUTATU AURRETIK"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "GORDE/KARGATU AUTOMATIKOKI"
 
@@ -1579,6 +1600,12 @@ msgstr "SOINUAK"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "GAITU BIDEO-AURREBISTAREN AUDIOA"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "EDUKI-DESKARGATZAILEA"
+
+msgid "THE BEZEL PROJECT"
+msgstr "THE BEZEL PROJECT"
+
 msgid "SOFTWARE UPDATES"
 msgstr "SOFTWARE-EGUNERATZEAK"
 
@@ -1587,6 +1614,15 @@ msgstr "BILATU EGUNERATZEAK"
 
 msgid "UPDATE TYPE"
 msgstr "EGUNERATZE MOTA"
+
+msgid "APPLY UPDATE"
+msgstr "APLIKATU EGUNERATZEA"
+
+msgid "START UPDATE"
+msgstr "HASI EGUNERATZEA"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "EGUNERATZAILEA MARTXAN DAGO DAGOENEKO"
 
 msgid "VERSION"
 msgstr "BERTSIOA"
@@ -1600,6 +1636,9 @@ msgstr "SISTEMA-DISKOAREN ERABILERA"
 msgid "DISK USAGE"
 msgstr "DISKOAREN ERABILERA"
 
+msgid "VIDEO DRIVER"
+msgstr "BIDEO-KONTROLATZAILEA"
+
 msgid "SUSPEND SYSTEM"
 msgstr "ESEKI SISTEMA"
 
@@ -1611,6 +1650,186 @@ msgstr "DESGAITU HEGAZKIN MODUA"
 
 msgid "ENABLE PLANE MODE"
 msgstr "GAITU HEGAZKIN MODUA"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "HAUTATU INSTALATU/KENDU BEHARREKO MARKOAK"
+
+msgid "UPDATE"
+msgstr "EGUNERATU"
+
+msgid "REMOVE"
+msgstr "KENDU"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "EZ DA BIOS FITXATEGIRIK FALTA"
+
+msgid "NO MISSING BIOS"
+msgstr "EZ DA BIOSIK FALTA"
+
+msgid "Installed systems"
+msgstr "Instalatutako sistemak"
+
+msgid "All"
+msgstr "Guztiak"
+
+msgid "REFRESH"
+msgstr "FRESKATU"
+
+msgid "refresh"
+msgstr "freskatu"
+
+msgid "FINISHED"
+msgstr "AMAITUTA"
+
+msgid "TARGET DEVICE"
+msgstr "HELBURUKO GAILUA"
+
+msgid "NO DEVICE FOUND"
+msgstr "EZ DA GAILURIK AURKITU"
+
+msgid "BACKUP USER DATA"
+msgstr "EGIN ERABILTZAILE-DATUEN BABESKOPIA"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "INSTALATU DISKO BERRI BATEAN"
+
+msgid "NETWORK REQUIRED"
+msgstr "SAREA BEHAR DA"
+
+msgid "SELECT"
+msgstr "HAUTATU"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "HELBURUKO ARKITEKTURA"
+
+msgid "INVALID PARAMETERS"
+msgstr "PARAMETRO BALIOGABEAK"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "ATERA DISKO BAT SEGURTASUNEZ"
+
+msgid "MERGED DRIVE"
+msgstr "UNITATE BATERATUA"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "EZ DA UNITATE BATERATURIK AURKITU"
+
+msgid "EJECT"
+msgstr "ATERA"
+
+msgid "NO DRIVE SELECTED"
+msgstr "EZ DA UNITATERIK HAUTATU"
+
+msgid "Ejecting..."
+msgstr "Ateratzen..."
+
+msgid "FORMAT DEVICE"
+msgstr "FORMATEATU GAILUA"
+
+msgid "DEVICE TO FORMAT"
+msgstr "FORMATEATU BEHARREKO GAILUA"
+
+msgid "FILE SYSTEM"
+msgstr "FITXATEGI-SISTEMA"
+
+msgid "FORMAT NOW"
+msgstr "FORMATEATU ORAIN"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "HAUTATUTAKO AUKERAK EZ DIRA BALIOZKOAK"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "ZIUR UNITATE HAU FORMATEATU NAHI DUZULA?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "UNITATE BAT FORMATEATZEN ARI DA DAGOENEKO."
+
+msgid "FORMATTING DEVICE"
+msgstr "GAILUA FORMATEATZEN"
+
+msgid "Formatting"
+msgstr "Formateatzen"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "BERRABIARAZI BEHAR DA ERAGIKETA OSATZEKO"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "ZERBITZARIA"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (benetako DMDrako)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULAGAILUA (web DMDrako)"
+
+msgid "dmd server"
+msgstr "dmd zerbitzaria"
+
+msgid "FORMAT"
+msgstr "FORMATUA"
+
+msgid "dmd matrix size"
+msgstr "dmd matrizearen tamaina"
+
+msgid "BRIGHTNESS"
+msgstr "DISTIRA"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER gelditu da"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER berrabiarazi da"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER abiarazi da"
+
+msgid "MULTISCREENS"
+msgstr "PANTAILA ANITZ"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "BACKGLASS / INFORMAZIO-PANTAILA"
+
+msgid "THEME"
+msgstr "GAIA"
+
+msgid "DMD SCREEN"
+msgstr "DMD PANTAILA"
+
+msgid "VIDEO OUTPUT"
+msgstr "BIDEO-IRTEERA"
+
+msgid "Sets the display's resolution."
+msgstr "Pantailaren bereizmena ezartzen du."
+
+msgid "ROTATION"
+msgstr "BIRAKETA"
+
+msgid "0 DEGREES"
+msgstr "0 GRADU"
+
+msgid "90 DEGREES"
+msgstr "90 GRADU"
+
+msgid "180 DEGREES"
+msgstr "180 GRADU"
+
+msgid "270 DEGREES"
+msgstr "270 GRADU"
+
+msgid "SCREEN ROTATION"
+msgstr "PANTAILAREN BIRAKETA"
+
+msgid "LED HARDWARE"
+msgstr "LED HARDWAREA"
+
+msgid "ENABLE LED"
+msgstr "GAITU LEDA"
+
+msgid "LED BRIGHTNESS"
+msgstr "LEDAREN DISTIRA"
 
 msgid "IP ADDRESS"
 msgstr "IP HELBIDEA"
@@ -1629,6 +1848,69 @@ msgstr "OSTALARI-IZENA"
 
 msgid "N/A"
 msgstr "E/E"
+
+msgid "SHADER SET"
+msgstr "SHADER MULTZOA"
+
+msgid "VIDEO FILTER"
+msgstr "BIDEO-IRAGAZKIA"
+
+msgid "DECORATIONS"
+msgstr "DEKORAZIOAK"
+
+msgid "DECORATION SET"
+msgstr "DEKORAZIO-MULTZOA"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "LUZATU MARKOAK (4K ETA ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "ERAKUTSI TATUAIA MARKOAREN GAINEAN"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Erakutsi irudi bat markoaren gainean."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SISTEMAREN AGINTE-KONTROLAK"
+
+msgid "CUSTOM IMAGE"
+msgstr "IRUDI PERTSONALIZATUA"
+
+msgid "TATTOO CORNER"
+msgstr "TATUAIAREN IZKINA"
+
+msgid "NORTH WEST"
+msgstr "IPAR-MENDEBALDEA"
+
+msgid "NORTH EAST"
+msgstr "IPAR-EKIALDEA"
+
+msgid "SOUTH EAST"
+msgstr "HEGO-EKIALDEA"
+
+msgid "SOUTH WEST"
+msgstr "HEGO-MENDEBALDEA"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr ".PNG IRUDI PERTSONALIZATUAREN BIDEA"
+
+msgid "RESIZE TATTOO"
+msgstr "TATUAIAREN TAMAINA EGOKITU"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Txikitu/handitu tatuaia, markoaren ertzaren barruan sar dadin."
+
+msgid "MISC"
+msgstr "BESTELAKOAK"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "HAUTATU INSTALATU/KENDU BEHARREKO EDUKIA"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "EGUNERATU INSTALATUTAKO EDUKIA"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "DESINSTALAZIOA ILARARA GEHITU DA"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "HAUTATU ZURE ORDU-ZONA"
@@ -1688,12 +1970,6 @@ msgstr ""
 "Horrek menuko aukera gehienak ezkutatuko ditu, sisteman aldaketarik egin ez dadin.\n"
 "Desblokeatu eta interfaze osora itzultzeko, sartu kode hau:"
 
-msgid "BRIGHTNESS"
-msgstr "DISTIRA"
-
-msgid "VIDEO OUTPUT"
-msgstr "BIDEO-IRTEERA"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Pantailaren bereizmena ezartzen du MiSTerStationerako."
 
@@ -1705,21 +1981,6 @@ msgstr "AUDIO-PROFILA"
 
 msgid "Available options can change depending on current audio output."
 msgstr "Aukera erabilgarriak alda daitezke uneko audio-irteeraren arabera."
-
-msgid "SCREEN ROTATION"
-msgstr "PANTAILAREN BIRAKETA"
-
-msgid "0 DEGREES"
-msgstr "0 GRADU"
-
-msgid "90 DEGREES"
-msgstr "90 GRADU"
-
-msgid "180 DEGREES"
-msgstr "180 GRADU"
-
-msgid "270 DEGREES"
-msgstr "270 GRADU"
 
 msgid "BOOT SPLASH"
 msgstr "ABIARAZTE-PANTAILA"
@@ -1741,6 +2002,9 @@ msgstr "OVERCLOCK"
 
 msgid "STORAGE DEVICE"
 msgstr "BILTEGIRATZE-GAILUA"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "ATERA DISKO GEHIGARRI BAT"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "UNITATE GEHIGARRIAREN FITXATEGI-SISTEMA MOTA"
@@ -1767,6 +2031,9 @@ msgstr "SORTU LAGUNTZA-FITXATEGI BAT"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "LAGUNTZA-FITXATEGI BAT SORTU? ZURE SISTEMA-KARPETAKO DATU GUZTIAK BARNE HARTZEN DITU."
+
+msgid "FORMAT A DISK"
+msgstr "FORMATEATU DISKO BAT"
 
 msgid "DISPLAY SETTINGS"
 msgstr "BISTARATZE-EZARPENAK"
@@ -1840,15 +2107,49 @@ msgstr "LAGUNTZA-FITXATEGIA SAVES KARPETAN SORTU DA"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "EZIN IZAN DA LAGUNTZA-FITXATEGIA SORTU"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "SARE-KONEXIOA BEHAR DA"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "EZ DAGO EGUNERATZERIK ESKURAGARRI"
+
+msgid "REALLY UPDATE?"
+msgstr "BENETAN EGUNERATU?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"UNEAN {} BERTSIOA ERABILTZEN ARI ZARA\n"
+"{} BERTSIORA EGUNERATU NAHI DUZU?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"SISTEMAN ALDAKETA EZ-OFIZIALAK HAUTEMAN DIRA.\n"
+"EGUNERATZEAK ZURE SISTEMA HONDA DEZAKE.\n"
+"{} BERTSIORA EGUNERATU NAHI DUZU?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "{} EGUNERATZEN"
+
+msgid "UPDATE IS READY"
+msgstr "EGUNERATZEA PREST DAGO"
+
+msgid "REBOOT TO APPLY"
+msgstr "BERRABIARAZI APLIKATZEKO"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} deskonektatu da"
 
 msgid "KEYBOARD"
 msgstr "TEKLATUA"
-
-msgid "REFRESH"
-msgstr "FRESKATU"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1903,18 +2204,9 @@ msgstr "WIFI SAREAK BILATZEN..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "EZ DA WIFI SARERIK AURKITU"
 
-msgid "EJECT"
-msgstr "ATERA"
-
-msgid "SERVER"
-msgstr "ZERBITZARIA"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Kargatzen..."
-
-msgid "START UPDATE"
-msgstr "HASI EGUNERATZEA"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1977,6 +2269,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "KONTUZ: UNEAN EZARRITAKO EMULADOREAK/NUKLEOAK EZ DU JOKO HONEN FITXATEGI-FORMATUA ONARTZEN.\n"
+"HALA ERE ABIARAZI NAHI DUZU?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"KONTUZ: SISTEMARI BIOS FITXATEGIREN BAT FALTA ZAIO, ETA BALITEKE JOKOAK ONDO EZ FUNTZIONATZEA.\n"
 "HALA ERE ABIARAZI NAHI DUZU?"
 
 #. Batocera: MENU
@@ -2117,9 +2416,6 @@ msgstr "GURUTZEA EZKERRERA"
 msgid "D-PAD RIGHT"
 msgstr "GURUTZEA ESKUINERA"
 
-msgid "SELECT"
-msgstr "HAUTATU"
-
 msgid "LEFT SHOULDER"
 msgstr "EZKERREKO SORBALDA-BOTOIA"
 
@@ -2193,6 +2489,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "GURUTZEA GORA"
 
@@ -2207,10 +2507,6 @@ msgstr "GURUTZEA EZKERRERA"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "GURUTZEA ESKUINERA"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

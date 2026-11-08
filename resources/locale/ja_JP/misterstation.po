@@ -34,6 +34,18 @@ msgstr "テーマは正常にインストールされました"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "テーマは正常にアンインストールされました"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "ベゼルは正常にインストールされました"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "ベゼルは正常にアンインストールされました"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "パッケージは正常にインストールされました"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "パッケージは正常に削除されました"
+
 msgid "INVALID THEME LIST"
 msgstr "無効なテーマリスト"
 
@@ -1819,6 +1831,15 @@ msgstr "更新"
 msgid "USER INTERFACE SETTINGS"
 msgstr "ユーザーインターフェイス 設定"
 
+msgid "BIOS SETTINGS"
+msgstr "BIOS 設定"
+
+msgid "MISSING BIOS CHECK"
+msgstr "不足BIOSの確認"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "ゲーム実行前にBIOSを確認"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "自動ステートセーブ/読込み"
 
@@ -1949,6 +1970,12 @@ msgstr "音響"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "デモ動画のBGMを有効"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "コンテンツダウンローダー"
+
+msgid "THE BEZEL PROJECT"
+msgstr "ベゼルプロジェクト"
+
 msgid "SOFTWARE UPDATES"
 msgstr "更新"
 
@@ -1957,6 +1984,15 @@ msgstr "更新を確認"
 
 msgid "UPDATE TYPE"
 msgstr "更新データ種類"
+
+msgid "APPLY UPDATE"
+msgstr "更新を適用"
+
+msgid "START UPDATE"
+msgstr "更新 開始"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "更新は既に実行中です"
 
 msgid "VERSION"
 msgstr "バージョン"
@@ -1970,6 +2006,9 @@ msgstr "システムデータ使用量/容量"
 msgid "DISK USAGE"
 msgstr "データ使用量/容量"
 
+msgid "VIDEO DRIVER"
+msgstr "ビデオ ドライバ"
+
 msgid "SUSPEND SYSTEM"
 msgstr "システムをサスペンド"
 
@@ -1981,6 +2020,186 @@ msgstr "機内モード 無効"
 
 msgid "ENABLE PLANE MODE"
 msgstr "機内モード 有効"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "インストール/削除するベゼルを選択"
+
+msgid "UPDATE"
+msgstr "更新"
+
+msgid "REMOVE"
+msgstr "削除"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "BIOSファイルは全てあります"
+
+msgid "NO MISSING BIOS"
+msgstr "BIOSは全てあります"
+
+msgid "Installed systems"
+msgstr "導入済みシステム"
+
+msgid "All"
+msgstr "すべて"
+
+msgid "REFRESH"
+msgstr "再読込"
+
+msgid "refresh"
+msgstr "リフレッシュ更新"
+
+msgid "FINISHED"
+msgstr "完了"
+
+msgid "TARGET DEVICE"
+msgstr "対象デバイス"
+
+msgid "NO DEVICE FOUND"
+msgstr "デバイスが見つかりません"
+
+msgid "BACKUP USER DATA"
+msgstr "データバックアップ"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "新規ストレージにインストール"
+
+msgid "NETWORK REQUIRED"
+msgstr "ネットワーク接続が必要です"
+
+msgid "SELECT"
+msgstr "セレクト(選択)"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "対象アーキテクチャ"
+
+msgid "INVALID PARAMETERS"
+msgstr "無効なパラメーター"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "ディスクを安全に取り出す"
+
+msgid "MERGED DRIVE"
+msgstr "マージドライブ"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "マージドライブが見つかりません"
+
+msgid "EJECT"
+msgstr "取り出し"
+
+msgid "NO DRIVE SELECTED"
+msgstr "ドライブが選択されていません"
+
+msgid "Ejecting..."
+msgstr "取り出し中…"
+
+msgid "FORMAT DEVICE"
+msgstr "ファイルシステムの変更とフォーマット"
+
+msgid "DEVICE TO FORMAT"
+msgstr "対象ストレージ"
+
+msgid "FILE SYSTEM"
+msgstr "ファイルシステム"
+
+msgid "FORMAT NOW"
+msgstr "フォーマット 開始"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "選択した設定は無効です"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "このストレージをフォーマットしますか？"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "ドライブのフォーマットはすでに実行中です"
+
+msgid "FORMATTING DEVICE"
+msgstr "デバイスのフォーマット"
+
+msgid "Formatting"
+msgstr "フォーマット"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "操作を完了するには再起動が必要です"
+
+msgid "DMD"
+msgstr "ドットマトリクス表示(DMD)"
+
+msgid "SERVER"
+msgstr "サーバー"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDサーバー (実際の dmd)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "シミュレーター（web dmd）"
+
+msgid "dmd server"
+msgstr "DMDサーバー"
+
+msgid "FORMAT"
+msgstr "DMD 形式"
+
+msgid "dmd matrix size"
+msgstr "DMDマトリクスサイズ"
+
+msgid "BRIGHTNESS"
+msgstr "輝度"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDサーバーが停止しました"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDサーバーが再起動されました"
+
+msgid "DMDSERVER started"
+msgstr "DMDサーバーが開始されました"
+
+msgid "MULTISCREENS"
+msgstr "マルチスクリーン"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "バックガラス / 情報画面"
+
+msgid "THEME"
+msgstr "テーマ"
+
+msgid "DMD SCREEN"
+msgstr "DMD スクリーン"
+
+msgid "VIDEO OUTPUT"
+msgstr "映像出力"
+
+msgid "Sets the display's resolution."
+msgstr "ディスプレイの解像度を設定します"
+
+msgid "ROTATION"
+msgstr "画面の回転"
+
+msgid "0 DEGREES"
+msgstr "回転しない"
+
+msgid "90 DEGREES"
+msgstr "右90度回転"
+
+msgid "180 DEGREES"
+msgstr "180度回転"
+
+msgid "270 DEGREES"
+msgstr "右270度回転"
+
+msgid "SCREEN ROTATION"
+msgstr "画面の回転"
+
+msgid "LED HARDWARE"
+msgstr "LED ハードウェア"
+
+msgid "ENABLE LED"
+msgstr " LED 有効"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED 輝度"
 
 msgid "IP ADDRESS"
 msgstr "IP アドレス"
@@ -1999,6 +2218,69 @@ msgstr "ホスト名"
 
 msgid "N/A"
 msgstr "該当なし"
+
+msgid "SHADER SET"
+msgstr "シェーダー設定"
+
+msgid "VIDEO FILTER"
+msgstr "ビデオ フィルタ"
+
+msgid "DECORATIONS"
+msgstr "ベゼル(ゲーム画面外装飾表示)"
+
+msgid "DECORATION SET"
+msgstr "ベゼルを選択"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "画面に合わせる(4K＆ウルトラワイド)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "ベゼル上にイメージを表示"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "ベゼル上にイメージ画像を表示します"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "機種コントローラー"
+
+msgid "CUSTOM IMAGE"
+msgstr "カスタム画像"
+
+msgid "TATTOO CORNER"
+msgstr "イメージ表示位置"
+
+msgid "NORTH WEST"
+msgstr "左上"
+
+msgid "NORTH EAST"
+msgstr "右上"
+
+msgid "SOUTH EAST"
+msgstr "右下"
+
+msgid "SOUTH WEST"
+msgstr "左下"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "カスタムイメージ(png)のパス"
+
+msgid "RESIZE TATTOO"
+msgstr "イメージサイズを変更"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "ベゼル内に収まるようにイメージを縮小/拡大します"
+
+msgid "MISC"
+msgstr "その他"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "インストール/削除するコンテンツを選択"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "インストール済みコンテンツを更新"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "アンインストールをキューに追加しました"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "タイムゾーンを選択"
@@ -2055,12 +2337,6 @@ msgstr ""
 "ほとんどの設定メニューが 非表示になり、システム変更を 防止します。\n"
 "ロック解除し完全な ユーザーインターフェイスに戻すには、 次のボタン順で入力します:"
 
-msgid "BRIGHTNESS"
-msgstr "輝度"
-
-msgid "VIDEO OUTPUT"
-msgstr "映像出力"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr ""
 "ESで表示する解像度を設定します(自動＝最大)\n"
@@ -2074,21 +2350,6 @@ msgstr "音声プロファイル"
 
 msgid "Available options can change depending on current audio output."
 msgstr "現在の音声出力設定に応じて設定項目が変わる場合があります"
-
-msgid "SCREEN ROTATION"
-msgstr "画面の回転"
-
-msgid "0 DEGREES"
-msgstr "回転しない"
-
-msgid "90 DEGREES"
-msgstr "右90度回転"
-
-msgid "180 DEGREES"
-msgstr "180度回転"
-
-msgid "270 DEGREES"
-msgstr "右270度回転"
 
 msgid "BOOT SPLASH"
 msgstr "ブートスプラッシュ映像"
@@ -2110,6 +2371,9 @@ msgstr "オーバークロック"
 
 msgid "STORAGE DEVICE"
 msgstr "ストレージデバイス"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "追加ディスクを取り出す"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "追加ドライブのファイルシステム種類"
@@ -2134,6 +2398,9 @@ msgstr "サポートファイルを作成"
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr "サポートファイルを作成しますか？これには、 システムフォルダ内のすべてのデータが含まれます"
+
+msgid "FORMAT A DISK"
+msgstr "データストレージのファイルシステムの変更"
 
 msgid "DISPLAY SETTINGS"
 msgstr "メニューなどの文字設定"
@@ -2209,6 +2476,46 @@ msgstr ""
 
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "サポートファイルの作成に失敗しました"
+
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "ネットワーク接続が必要です"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "更新はありません"
+
+msgid "REALLY UPDATE?"
+msgstr "更新しますか？"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"「{}」\n"
+"を使用しています\n"
+"「{}」\n"
+"に更新しますか?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"非公式システムカスタマイズがされています\n"
+"更新するとシステム破損の可能性があります\n"
+"更新しますか?\n"
+"(バージョン {})"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "{} を更新しています"
+
+msgid "UPDATE IS READY"
+msgstr "更新準備完了"
+
+msgid "REBOOT TO APPLY"
+msgstr "再起動すると適用されます"
 
 msgid ""
 "PAIR WITH '{}'?\n"
@@ -2316,9 +2623,6 @@ msgstr "コンピューター"
 
 msgid "CONNECTED  {} %"
 msgstr "接続中  {} %"
-
-msgid "REFRESH"
-msgstr "再読込"
 
 msgid "STATUS"
 msgstr "状態"
@@ -3973,9 +4277,6 @@ msgstr "USB ドライブが見つかりません"
 msgid "DRIVES"
 msgstr "ドライブ"
 
-msgid "EJECT"
-msgstr "取り出し"
-
 msgid "NETWORK SHARES"
 msgstr "ネットワーク共有"
 
@@ -4041,9 +4342,6 @@ msgid ""
 msgstr ""
 "再起動できませんでした:\n"
 "{}"
-
-msgid "SERVER"
-msgstr "サーバー"
 
 msgid "SHARE"
 msgstr "共有名"
@@ -4210,9 +4508,6 @@ msgstr "更新があります"
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "一部のデータベースを確認できませんでした"
-
-msgid "START UPDATE"
-msgstr "更新 開始"
 
 msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
 msgstr "コア、MAIN_MISTER、DOWNLOADER.INI のその他のファイル"
@@ -4485,6 +4780,13 @@ msgstr ""
 "警告：このファイル形式は、指定エミュレータ/コアが未対応です\n"
 "実行しますか?"
 
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"警告：システムBIOSがなく、ゲームが動作しない可能性があります\n"
+"実行しますか?"
+
 #. Batocera: MENU
 msgid "menu"
 msgstr "メニュー"
@@ -4634,9 +4936,6 @@ msgstr "十字キー左"
 
 msgid "D-PAD RIGHT"
 msgstr "十字キー右"
-
-msgid "SELECT"
-msgstr "セレクト(選択)"
 
 msgid "BUTTON A / EAST"
 msgstr "A ボタン / 東"
@@ -4788,6 +5087,10 @@ msgid "START"
 msgstr "スタート"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "セレクト"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "十字キー上"
 
@@ -4802,10 +5105,6 @@ msgstr "十字キー左"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "十字キー右"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "セレクト"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

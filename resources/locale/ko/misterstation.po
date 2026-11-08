@@ -34,6 +34,18 @@ msgstr "테마가 성공적으로 설치됨"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "테마가 성공적으로 제거됨"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "베젤이 성공적으로 설치됨"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "베젤이 성공적으로 제거됨"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "패키지가 성공적으로 설치됨"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "패키지가 성공적으로 제거됨"
+
 msgid "INVALID THEME LIST"
 msgstr "잘못된 테마 목록"
 
@@ -1815,6 +1827,15 @@ msgstr "업데이트"
 msgid "USER INTERFACE SETTINGS"
 msgstr "사용자 인터페이스 설정"
 
+msgid "BIOS SETTINGS"
+msgstr "바이오스 설정"
+
+msgid "MISSING BIOS CHECK"
+msgstr "누락 바이오스 확인"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "게임을 실행하기 전에 바이오스 파일을 확인"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "자동 저장/불러오기"
 
@@ -1945,6 +1966,12 @@ msgstr "사운드"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "비디오 미리보기 오디오 활성화"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "컨텐츠 다운로더"
+
+msgid "THE BEZEL PROJECT"
+msgstr "베젤 프로젝트"
+
 msgid "SOFTWARE UPDATES"
 msgstr "소프트웨어 업데이트"
 
@@ -1953,6 +1980,15 @@ msgstr "업데이트 확인"
 
 msgid "UPDATE TYPE"
 msgstr "업데이트 유형"
+
+msgid "APPLY UPDATE"
+msgstr "업데이트 적용"
+
+msgid "START UPDATE"
+msgstr "업데이트 시작"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "업데이트가 이미 실행 중"
 
 msgid "VERSION"
 msgstr "버전"
@@ -1966,6 +2002,9 @@ msgstr "시스템 디스크 사용량"
 msgid "DISK USAGE"
 msgstr "디스크 사용량"
 
+msgid "VIDEO DRIVER"
+msgstr "비디오 드라이버"
+
 msgid "SUSPEND SYSTEM"
 msgstr "시스템 일시정지"
 
@@ -1977,6 +2016,186 @@ msgstr "비행기 모드 비활성화"
 
 msgid "ENABLE PLANE MODE"
 msgstr "비행기 모드 활성화"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "설치/제거할 베젤 선택"
+
+msgid "UPDATE"
+msgstr "업데이트"
+
+msgid "REMOVE"
+msgstr "제거"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "누락된 바이오스 파일 없음"
+
+msgid "NO MISSING BIOS"
+msgstr "바이오스가 모두 구성됨"
+
+msgid "Installed systems"
+msgstr "설치된 시스템"
+
+msgid "All"
+msgstr "모두"
+
+msgid "REFRESH"
+msgstr "새로고침"
+
+msgid "refresh"
+msgstr "새로고침"
+
+msgid "FINISHED"
+msgstr "완료됨"
+
+msgid "TARGET DEVICE"
+msgstr "대상 장치"
+
+msgid "NO DEVICE FOUND"
+msgstr "장치를 찾을 수 없음"
+
+msgid "BACKUP USER DATA"
+msgstr "사용자 데이터 백업"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "새 디스크에 설치"
+
+msgid "NETWORK REQUIRED"
+msgstr "네트워크 요구됨"
+
+msgid "SELECT"
+msgstr "선택"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "대상 아카텍처"
+
+msgid "INVALID PARAMETERS"
+msgstr "잘못된 매개변수"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "디스크를 안전하게 꺼내기"
+
+msgid "MERGED DRIVE"
+msgstr "병합된 드라이브"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "병합된 드라이브가 없"
+
+msgid "EJECT"
+msgstr "꺼내기"
+
+msgid "NO DRIVE SELECTED"
+msgstr "드라이브가 선택되지 않았"
+
+msgid "Ejecting..."
+msgstr "꺼내는 중…"
+
+msgid "FORMAT DEVICE"
+msgstr "장치 포맷"
+
+msgid "DEVICE TO FORMAT"
+msgstr "포맷하려는 장치"
+
+msgid "FILE SYSTEM"
+msgstr "파일 시스템"
+
+msgid "FORMAT NOW"
+msgstr "지금 포맷"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "선택한 옵션이 잘못되었음"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "정말 현재 드라이브를 포맷할까요?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "드라이브가 이미 포맷되어 있습니다."
+
+msgid "FORMATTING DEVICE"
+msgstr "포맷 장치"
+
+msgid "Formatting"
+msgstr "포맷"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "작업을 완료하려면 시스템 재시작이 필요함"
+
+msgid "DMD"
+msgstr "도트 매트릭스 디스플레이 (DMD)"
+
+msgid "SERVER"
+msgstr "서버"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMD서버 (실제 dmd용)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "시뮬레이터 (웹 dmd용)"
+
+msgid "dmd server"
+msgstr "dmd 서버"
+
+msgid "FORMAT"
+msgstr "포맷"
+
+msgid "dmd matrix size"
+msgstr "dmd 매트릭스 크기"
+
+msgid "BRIGHTNESS"
+msgstr "밝기"
+
+msgid "DMDSERVER stopped"
+msgstr "DMD서버가 중지됨"
+
+msgid "DMDSERVER restarted"
+msgstr "DMD서버가 다시 시작됨"
+
+msgid "DMDSERVER started"
+msgstr "DMD서버가 시작됨"
+
+msgid "MULTISCREENS"
+msgstr "다중화면"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "백글라스 / 정보 화면"
+
+msgid "THEME"
+msgstr "테마"
+
+msgid "DMD SCREEN"
+msgstr "DMD 화면"
+
+msgid "VIDEO OUTPUT"
+msgstr "비디오 출력"
+
+msgid "Sets the display's resolution."
+msgstr "디스플레이의 해상도를 설정합니다."
+
+msgid "ROTATION"
+msgstr "회전"
+
+msgid "0 DEGREES"
+msgstr "0°"
+
+msgid "90 DEGREES"
+msgstr "90°"
+
+msgid "180 DEGREES"
+msgstr "180°"
+
+msgid "270 DEGREES"
+msgstr "270°"
+
+msgid "SCREEN ROTATION"
+msgstr "화면 회전"
+
+msgid "LED HARDWARE"
+msgstr "LED 하드웨어"
+
+msgid "ENABLE LED"
+msgstr "LED 활성화"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED 밝기"
 
 msgid "IP ADDRESS"
 msgstr "IP 주소"
@@ -1995,6 +2214,69 @@ msgstr "호스트 이름"
 
 msgid "N/A"
 msgstr "해당 사항 없음"
+
+msgid "SHADER SET"
+msgstr "셰이더 설정"
+
+msgid "VIDEO FILTER"
+msgstr "비디오 필터"
+
+msgid "DECORATIONS"
+msgstr "꾸미기"
+
+msgid "DECORATION SET"
+msgstr "꾸미기 설정"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "베젤 늘리기 (4K & 울트라 와이드)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "베젤 위에 컨트롤러 매핑 각인 표시"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "베젤 위에 겹쳐진 이미지 표시합니다."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "시스템 컨트롤러"
+
+msgid "CUSTOM IMAGE"
+msgstr "커스텀 이미지"
+
+msgid "TATTOO CORNER"
+msgstr "컨트롤러 매핑 각인 코너"
+
+msgid "NORTH WEST"
+msgstr "↖"
+
+msgid "NORTH EAST"
+msgstr "↗"
+
+msgid "SOUTH EAST"
+msgstr "↘"
+
+msgid "SOUTH WEST"
+msgstr "↙"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "커스텀 .PNG 이미지 경로"
+
+msgid "RESIZE TATTOO"
+msgstr "컨트롤러 매핑 각인 크기조절"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "베젤 테두리에 맞게 컨트롤러 매핑 각인을 축소/확대합니다."
+
+msgid "MISC"
+msgstr "기타"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "설치/제거할 컨텐츠 선택"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "설치된 컨텐츠 업데이트"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "대기열에 제거가 추가됨"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "시간대 선택"
@@ -2051,12 +2333,6 @@ msgstr ""
 "이렇게 하면 시스템 변경을 방지하기 위해 대부분의 메뉴 옵션이 숨겨집니다.\n"
 "잠금 해제하고 전체 사용자 인터페이스로 돌아가려면 이 코드를 입력하세요:"
 
-msgid "BRIGHTNESS"
-msgstr "밝기"
-
-msgid "VIDEO OUTPUT"
-msgstr "비디오 출력"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "에뮬레이션스테이션의 디스플레이 해상도를 설정합니다."
 
@@ -2068,21 +2344,6 @@ msgstr "오디오 프로파일"
 
 msgid "Available options can change depending on current audio output."
 msgstr "현재의 오디오 출력에 따라 사용 가능한 옵션이 변경될 수 있습니다."
-
-msgid "SCREEN ROTATION"
-msgstr "화면 회전"
-
-msgid "0 DEGREES"
-msgstr "0°"
-
-msgid "90 DEGREES"
-msgstr "90°"
-
-msgid "180 DEGREES"
-msgstr "180°"
-
-msgid "270 DEGREES"
-msgstr "270°"
 
 msgid "BOOT SPLASH"
 msgstr "스플래시 부팅"
@@ -2104,6 +2365,9 @@ msgstr "오버클럭"
 
 msgid "STORAGE DEVICE"
 msgstr "저장 장치"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "추가 디스크 꺼내기"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "추가 드라이브 파일 시스템 유형"
@@ -2128,6 +2392,9 @@ msgstr "지원 파일 만들기"
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr "지원 파일을 만들까요? 이는 시스템 폴더의 모든 데이터를 포함합니다."
+
+msgid "FORMAT A DISK"
+msgstr "디스크 포맷"
 
 msgid "DISPLAY SETTINGS"
 msgstr "디스플레이 설정"
@@ -2197,6 +2464,43 @@ msgstr "저장 폴더에 지원 파일이 만들어짐"
 
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "지원 파일 만들기 실패"
+
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "인터넷 연결 필요함"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "사용 가능한 업데이트 없음"
+
+msgid "REALLY UPDATE?"
+msgstr "정말 업데이트할까요?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"현재 버전 {}를 사용하고 있음\n"
+"버전 {}로 업데이트 할까요?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"비공식 시스템 수정이 감지되었습니다.\n"
+"업그레이드하면 시스템이 손상될 수 있습니다.\n"
+"버전 {}로 업데이트 할까요?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "{} 업데이트"
+
+msgid "UPDATE IS READY"
+msgstr "업데이트 준비됨"
+
+msgid "REBOOT TO APPLY"
+msgstr "적용하려면 재부팅"
 
 msgid ""
 "PAIR WITH '{}'?\n"
@@ -2304,9 +2608,6 @@ msgstr "컴퓨터"
 
 msgid "CONNECTED  {} %"
 msgstr "연결됨  {} %"
-
-msgid "REFRESH"
-msgstr "새로고침"
 
 msgid "STATUS"
 msgstr "상태"
@@ -3961,9 +4262,6 @@ msgstr "USB 드라이브를 찾을 수 없음"
 msgid "DRIVES"
 msgstr "드라이브"
 
-msgid "EJECT"
-msgstr "꺼내기"
-
 msgid "NETWORK SHARES"
 msgstr "네트워크 공유"
 
@@ -4029,9 +4327,6 @@ msgid ""
 msgstr ""
 "다시 시작할 수 없음:\n"
 "{}"
-
-msgid "SERVER"
-msgstr "서버"
 
 msgid "SHARE"
 msgstr "공유"
@@ -4198,9 +4493,6 @@ msgstr "업데이트 있음"
 
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "일부 데이터베이스를 확인할 수 없음"
-
-msgid "START UPDATE"
-msgstr "업데이트 시작"
 
 msgid "CORES, MAIN_MISTER AND THE OTHER FILES OF DOWNLOADER.INI"
 msgstr "코어, MAIN_MISTER 및 DOWNLOADER.INI의 기타 파일"
@@ -4473,6 +4765,13 @@ msgstr ""
 "경고: 현재 설정된 에뮬레이터/코어는 이 게임의 파일 형식을 지원하지 않습니다.\n"
 "그래도 실행할까요?"
 
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"경고: 시스템에 BIOS 파일이 없으므로 게임이 제대로 작동하지 않을 수 있습니다.\n"
+"그래도 실행할까요?"
+
 #. Batocera: MENU
 msgid "menu"
 msgstr "메뉴"
@@ -4622,9 +4921,6 @@ msgstr "십자 패드 왼쪽"
 
 msgid "D-PAD RIGHT"
 msgstr "십자 패드 오른쪽"
-
-msgid "SELECT"
-msgstr "선택"
 
 msgid "BUTTON A / EAST"
 msgstr "A 버튼 / 오른쪽"
@@ -4776,6 +5072,10 @@ msgid "START"
 msgstr "시작"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "선택"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "십자패드 위"
 
@@ -4790,10 +5090,6 @@ msgstr "십자패드 왼쪽"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "십자패드 오른쪽"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "선택"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

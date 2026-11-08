@@ -25,6 +25,18 @@ msgstr "TEMA INSTAL·LAT SATISFACTÒRIAMENT"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TEMA DESINSTAL·LAT SATISFACTÒRIAMENT"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "MOTLLURES INSTAL·LADES SATISFACTÒRIAMENT"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "MOTLLURES DESINSTAL·LADES SATISFACTÒRIAMENT"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PAQUET INSTAL·LAT SATISFACTÒRIAMENT"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PAQUET DESINSTAL·LAT SATISFACTÒRIAMENT"
+
 msgid "AN ERROR OCCURRED"
 msgstr "S'HA PRODUÏT UN ERROR"
 
@@ -1448,6 +1460,15 @@ msgstr "EMMAGATZEMATGE"
 msgid "USER INTERFACE SETTINGS"
 msgstr "AJUSTOS D'INTERFÍCIE D'USUARI"
 
+msgid "BIOS SETTINGS"
+msgstr "AJUSTOS DE BIOS"
+
+msgid "MISSING BIOS CHECK"
+msgstr "BIOS QUE FALTEN"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "COMPROVAR ARXIUS DE BIOS ABANS D’INICIAR UN JOC"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "AUTO DESAR/CARREGAR"
 
@@ -1582,6 +1603,12 @@ msgstr "SONS"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "HABILITAR L'ÀUDIO A LES PREVISUALITZACIONS DE VÍDEO"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "GESTOR DE CONTINGUT DESCARREGABLE"
+
+msgid "THE BEZEL PROJECT"
+msgstr "THE BEZEL PROJECT (MOTLLURES)"
+
 msgid "SOFTWARE UPDATES"
 msgstr "ACTUALIZACIONS"
 
@@ -1590,6 +1617,15 @@ msgstr "COMPROVAR ACTUALITZACIONS"
 
 msgid "UPDATE TYPE"
 msgstr "TIPUS D'ACTUALITZACIÓ"
+
+msgid "APPLY UPDATE"
+msgstr "APLICAR ACTUALITZACIÓ"
+
+msgid "START UPDATE"
+msgstr "INICIA L'ACTUALITZACIÓ"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "L'ACTUALITZADOR ENCARA S'ESTÀ EXECUTANT"
 
 msgid "VERSION"
 msgstr "VERSIÓ"
@@ -1603,6 +1639,9 @@ msgstr "OCUPACIÓ DEL DISC DE SISTEMA"
 msgid "DISK USAGE"
 msgstr "ÚS DEL DISC"
 
+msgid "VIDEO DRIVER"
+msgstr "CONTROLADOR DE VIDEO"
+
 msgid "SUSPEND SYSTEM"
 msgstr "SUSPENDRE EL SISTEMA"
 
@@ -1614,6 +1653,186 @@ msgstr "DESACTIVAR MODE AVIÓ"
 
 msgid "ENABLE PLANE MODE"
 msgstr "ACTIVAR MODE AVIÓ"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "SELECCIONI LES MOTLLURES A INSTAL·LAR/ELIMINAR"
+
+msgid "UPDATE"
+msgstr "ACTUALITZAR"
+
+msgid "REMOVE"
+msgstr "DESINSTAL·LAR"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "NO FALTEN ARXIUS DE BIOS"
+
+msgid "NO MISSING BIOS"
+msgstr "NO FALTEN BIOS"
+
+msgid "Installed systems"
+msgstr "Sistemes instal·lats"
+
+msgid "All"
+msgstr "Tots"
+
+msgid "REFRESH"
+msgstr "ACTUALITZAR"
+
+msgid "refresh"
+msgstr "actualitzar"
+
+msgid "FINISHED"
+msgstr "FINALITZAT"
+
+msgid "TARGET DEVICE"
+msgstr "DISPOSITIU DE DESTINACIÓ"
+
+msgid "NO DEVICE FOUND"
+msgstr "DISPOSITIU NO TROBAT"
+
+msgid "BACKUP USER DATA"
+msgstr "CREAR BACKUP DE L’ESPAI D’USUARI"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "INSTAL·LACIÓ EN UN NOU DISC"
+
+msgid "NETWORK REQUIRED"
+msgstr "ES REQUEREIX CONNEXIÓ A INTERNET"
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "ARQUITECTURA DE DESTINACIÓ"
+
+msgid "INVALID PARAMETERS"
+msgstr "VALORS NO VÀLIDS"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "EXTREURE UN DISC DE FORMA SEGURA"
+
+msgid "MERGED DRIVE"
+msgstr "UNITAT FUSIONADA"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "NO S’HAN TROBAT UNITATS FUSIONADES"
+
+msgid "EJECT"
+msgstr "EXTREURE"
+
+msgid "NO DRIVE SELECTED"
+msgstr "CAP UNITAT SELECCIONADA"
+
+msgid "Ejecting..."
+msgstr "Extraient…"
+
+msgid "FORMAT DEVICE"
+msgstr "FORMATAR DISPOSITIU"
+
+msgid "DEVICE TO FORMAT"
+msgstr "DISPOSITIU A FORMATAR"
+
+msgid "FILE SYSTEM"
+msgstr "SISTEMA D'ARXIUS"
+
+msgid "FORMAT NOW"
+msgstr "FORMATAR ARA"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "LES OPCIONS SELECCIONADES NO SÓN VÀLIDES"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "ESTÀ SEGUR DE VOLER FORMATAR AQUESTA UNITAT?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "LA UNITAT JA S'ESTÀ FORMATANT."
+
+msgid "FORMATTING DEVICE"
+msgstr "FORMATANT DISPOSITIU"
+
+msgid "Formatting"
+msgstr "Formatant"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "CAL REINICIAR PER A COMPLETAR L’OPERACIÓ"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SERVIDOR"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (per a dmd real)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULADOR (per a web dmd)"
+
+msgid "dmd server"
+msgstr "servidor dmd"
+
+msgid "FORMAT"
+msgstr "FORMAT"
+
+msgid "dmd matrix size"
+msgstr "tamany matriu dmd"
+
+msgid "BRIGHTNESS"
+msgstr "BRILLANTOR"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER parat"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER reiniciat"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER encès"
+
+msgid "MULTISCREENS"
+msgstr "MULTIPLES PANTALLES"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "BACKGLASS / PANTALLA D’INFORMACIÓ"
+
+msgid "THEME"
+msgstr "TEMA"
+
+msgid "DMD SCREEN"
+msgstr "PANTALLA DMD"
+
+msgid "VIDEO OUTPUT"
+msgstr "SORTIDA DE VÍDEO"
+
+msgid "Sets the display's resolution."
+msgstr "Estableix la resolució de pantalla."
+
+msgid "ROTATION"
+msgstr "ROTACIÓ"
+
+msgid "0 DEGREES"
+msgstr "0 GRAUS"
+
+msgid "90 DEGREES"
+msgstr "90 GRAUS"
+
+msgid "180 DEGREES"
+msgstr "180 GRAUS"
+
+msgid "270 DEGREES"
+msgstr "270 GRAUS"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTACIÓ DE LA PANTALLA"
+
+msgid "LED HARDWARE"
+msgstr "LED DE MAQUINARI"
+
+msgid "ENABLE LED"
+msgstr "HABILITAR LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "BRILLANTOR DEL LED"
 
 msgid "IP ADDRESS"
 msgstr "ADREÇA IP"
@@ -1632,6 +1851,70 @@ msgstr "NOM DE LA MÀQUINA"
 
 msgid "N/A"
 msgstr "N/D"
+
+msgid "SHADER SET"
+msgstr "SHADERS ESTABLERTS"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRE DE VÍDEO"
+
+msgid "DECORATIONS"
+msgstr "DECORACIONS"
+
+msgid "DECORATION SET"
+msgstr "CONJUNT DE DECORACIONS"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ESTIRAR MOTLLURES (4K I ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "MOSTRAR CALCOMANIA A DAMUNT DE LA MOTLLURA"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Mostrar una imatge sobre-posada al damunt d’una motllura."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "CONTROLADORS DE SISTEMA"
+
+msgid "CUSTOM IMAGE"
+msgstr "IMATGE PERSONALITZADA"
+
+msgid "TATTOO CORNER"
+msgstr "CANTONADA DE LA CALCOMANIA"
+
+msgid "NORTH WEST"
+msgstr "NORD-OEST"
+
+msgid "NORTH EAST"
+msgstr "NORD-EST"
+
+msgid "SOUTH EAST"
+msgstr "SUD-EST"
+
+msgid "SOUTH WEST"
+msgstr "SUD-OEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "RUTA D'IMATGE PERSONALITZADA .PNG"
+
+msgid "RESIZE TATTOO"
+msgstr "REDIMENSIONAR TATUATGE"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr ""
+"Contreure/expandir la calcomania per a ajustar-se al borde de la motllura."
+
+msgid "MISC"
+msgstr "MISC"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "SELECCIONAR CONTINGUT A INSTAL·LAR O ELIMINAR"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "ACTUALITZAR CONTINGUT INSTAL·LAT"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "DESISNTAL·LACIÓ AFEGIDA A LA CUA"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "SELECCIONA LA TEVA ZONA HORÀRIA"
@@ -1691,12 +1974,6 @@ msgstr ""
 "Això ocultarà més opcions de menú per a prevenir canvis al sistema.\n"
 "Per a desbloquejar i tornar a la interfície d'usuari completa, insereixi aquest codi:"
 
-msgid "BRIGHTNESS"
-msgstr "BRILLANTOR"
-
-msgid "VIDEO OUTPUT"
-msgstr "SORTIDA DE VÍDEO"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Estableix la resolució de pantalla per emulestation."
 
@@ -1709,21 +1986,6 @@ msgstr "PERFIL D'ÀUDIO"
 msgid "Available options can change depending on current audio output."
 msgstr ""
 "Les opcions disponibles poden canviar depenent de la sortida d'àudio actual."
-
-msgid "SCREEN ROTATION"
-msgstr "ROTACIÓ DE LA PANTALLA"
-
-msgid "0 DEGREES"
-msgstr "0 GRAUS"
-
-msgid "90 DEGREES"
-msgstr "90 GRAUS"
-
-msgid "180 DEGREES"
-msgstr "180 GRAUS"
-
-msgid "270 DEGREES"
-msgstr "270 GRAUS"
 
 msgid "BOOT SPLASH"
 msgstr "PANTALLA DE PRESENTACIÓ"
@@ -1745,6 +2007,9 @@ msgstr "OVERCLOCK"
 
 msgid "STORAGE DEVICE"
 msgstr "DISPOSITIU D'EMMAGATZEMATGE"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "EXTREURE DISC EXTRA"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "TIPUS DE SISTEMA DE FITXERS DE LA UNITAT EXTRA"
@@ -1771,6 +2036,9 @@ msgstr "CREAR UN ARXIU DE SUPORT"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "CREAR UN ARXIU DE SUPORT? AIXÒ INCLOU TOTES LES DADES DEL VOSTRE DIRECTORI DE SISTEMA."
+
+msgid "FORMAT A DISK"
+msgstr "FORMATAR UN DISC"
 
 msgid "DISPLAY SETTINGS"
 msgstr "AJUSTOS DE PANTALLA"
@@ -1844,15 +2112,49 @@ msgstr "ARXIU DE SUPORT CREAT A LA CARPETA SAVES"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "CREACIÓ D’ARXIU DE SUPORT FALLIDA"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "ES REQUEREIX CONNEXIÓ A LA XARXA"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "NO S'HA TROBAT CAP ACTUALITZACIÓ"
+
+msgid "REALLY UPDATE?"
+msgstr "ESTEU SEGUR QUE VOLEU ACTUALITZAR?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ESTEU USANT LA VERSIÓ {}\n"
+"VOLEU ACTUALITZAR A LA VERSIÓ {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"S’HAN DETECTAT MODIFICACIONS NO OFICIALS AL SISTEMA.\n"
+"ACTUALITZAR POT CORROMPRE EL SISTEMA.\n"
+"VOLEU ACTUALITZAR A LA VERSIÓ {}?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "ACTUALITZANT {}"
+
+msgid "UPDATE IS READY"
+msgstr "L’ACTUALITZACIÓ ESTÀ PREPARADA"
+
+msgid "REBOOT TO APPLY"
+msgstr "REINICIEU PER APLICAR"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} desconnectat"
 
 msgid "KEYBOARD"
 msgstr "TECLAT"
-
-msgid "REFRESH"
-msgstr "ACTUALITZAR"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1907,18 +2209,9 @@ msgstr "BUSCANT XARXES WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NO S’HA TROBAR CAP XARXA WI-FI"
 
-msgid "EJECT"
-msgstr "EXTREURE"
-
-msgid "SERVER"
-msgstr "SERVIDOR"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Carregant…"
-
-msgid "START UPDATE"
-msgstr "INICIA L'ACTUALITZACIÓ"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1982,6 +2275,13 @@ msgid ""
 msgstr ""
 "ADVERTÈNCIA: L'EMULADOR/NUCLI ACTUAL NO ADMET AQUEST FORMAT D'ARXIU DE JOC.\n"
 "VOL INTENTAR INICIAR-LO DE TOTES FORMES?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ADVERTÈNCIA: EL SISTEMA NO TÉ TOTS ELS ARXIUS DE BIOS I EL JOC POT NO FUNCIONAR CORRECTAMENT.\n"
+"VOL INICIAR-LO DE TOTES FORMES?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -2121,9 +2421,6 @@ msgstr "D-PAD ESQUERRA"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD DRETA"
 
-msgid "SELECT"
-msgstr "SELECCIONAR"
-
 msgid "LEFT SHOULDER"
 msgstr "BOTÓ ESQUERRE (LB/R1)"
 
@@ -2197,6 +2494,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "CREU DIGITAL, AMUNT"
 
@@ -2211,10 +2512,6 @@ msgstr "CREU DIGITAL, ESQUERRA"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "CREU DIGITAL, DRETA"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

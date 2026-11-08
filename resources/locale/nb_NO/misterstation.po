@@ -22,6 +22,18 @@ msgstr "TEMA INSTALLASJON VAR VELLYKKET"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TEMA UINSTALLASJON VAR VELLYKKET"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "INSTALLASJON AV RAMMER VELLYKKET"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "UINSTALLASJON AV RAMMER VELLYKKET"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PAKKEN INSTALLERT VELLYKKET"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PAKKEN AVINSTALLERT VELLYKKET"
+
 msgid "AN ERROR OCCURRED"
 msgstr "DET OPPSTO EN FEIL"
 
@@ -1340,6 +1352,15 @@ msgstr "LAGRING"
 msgid "USER INTERFACE SETTINGS"
 msgstr "BRUKERGRENSESNITT INNSTILLINGER"
 
+msgid "BIOS SETTINGS"
+msgstr "BIOS INNSTILLINGER"
+
+msgid "MISSING BIOS CHECK"
+msgstr "MANGLENDE BIOS-KONTROLL"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "SJEKK BIOS FILER FØR START AV SPILL"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "AUTO LAGRE/LAST"
 
@@ -1474,6 +1495,12 @@ msgstr "LYDER"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "AKTIVER VIDEO FORHÅNDSVISNING LYD"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "INNHOLDSNEDLASTER"
+
+msgid "THE BEZEL PROJECT"
+msgstr "RAMME PROSJEKTET"
+
 msgid "SOFTWARE UPDATES"
 msgstr "PROGRAMVAREOPPDATERINGER"
 
@@ -1483,6 +1510,15 @@ msgstr "SE ETTER OPPDATERINGER"
 msgid "UPDATE TYPE"
 msgstr "OPPDATERINGSTYPE"
 
+msgid "APPLY UPDATE"
+msgstr "BRUK OPPDATERING"
+
+msgid "START UPDATE"
+msgstr "START OPPDATERING"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "OPPDATERER KJØRER ALLEREDE"
+
 msgid "VERSION"
 msgstr "VERSJON"
 
@@ -1491,6 +1527,9 @@ msgstr "BRUK AV DISKPLASS"
 
 msgid "SYSTEM DISK USAGE"
 msgstr "BRUK AV DISKPLASS"
+
+msgid "VIDEO DRIVER"
+msgstr "VIDEO DRIVER"
 
 msgid "SUSPEND SYSTEM"
 msgstr "SUSPENDER SYSTEM"
@@ -1503,6 +1542,165 @@ msgstr "DEAKTIVER FLY-MODUS"
 
 msgid "ENABLE PLANE MODE"
 msgstr "AKTIVER FLY-MODUS"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "VELG RAMMER SOM SKAL INSTALLERES/FJERNES"
+
+msgid "UPDATE"
+msgstr "OPPDATER"
+
+msgid "REMOVE"
+msgstr "FJERN"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "INGEN MANGLENDE BIOS FILER"
+
+msgid "NO MISSING BIOS"
+msgstr "INGEN MANGLENDE BIOS"
+
+msgid "Installed systems"
+msgstr "Installerte systemer"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "REFRESH"
+msgstr "FORFRISKE"
+
+msgid "refresh"
+msgstr "oppdater"
+
+msgid "FINISHED"
+msgstr "FERDIG"
+
+msgid "TARGET DEVICE"
+msgstr "MÅLENHET"
+
+msgid "NO DEVICE FOUND"
+msgstr "INGEN ENHETER FUNNET"
+
+msgid "BACKUP USER DATA"
+msgstr "SIKKERHETSKOPIER BRUKERDATA"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "INSTALLER PÅ NY DISK"
+
+msgid "NETWORK REQUIRED"
+msgstr "NETTVERK KREVES"
+
+msgid "SELECT"
+msgstr "VELG"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "MÅLARKITEKTUR"
+
+msgid "INVALID PARAMETERS"
+msgstr "UGYLDIGE PARAMETRE"
+
+msgid "FORMAT DEVICE"
+msgstr "FORMATER ENHET"
+
+msgid "DEVICE TO FORMAT"
+msgstr "ENHET Å FORMATERE"
+
+msgid "FILE SYSTEM"
+msgstr "FILSYSTEM"
+
+msgid "FORMAT NOW"
+msgstr "FORMATER NÅ"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "VALGENE ER UGYLDIGE"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "ER DU SIKKER PÅ AT DU VIL FORMATERE DENNE DISKEN?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "EN HARDDISK FORMATERES ALLEREDE."
+
+msgid "FORMATTING DEVICE"
+msgstr "FORMATERER ENHET"
+
+msgid "Formatting"
+msgstr "Formaterer"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "EN OMSTART KREVES FOR Å FULLFØRE OPERASJONEN"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (for ordentlig dmd)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULATOR (for web dmd)"
+
+msgid "dmd server"
+msgstr "dmd server"
+
+msgid "FORMAT"
+msgstr "FORMAT"
+
+msgid "dmd matrix size"
+msgstr "dmd matrise størrelse"
+
+msgid "BRIGHTNESS"
+msgstr "LYSSTYRKE"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER stoppet"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER restartet"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER startet"
+
+msgid "MULTISCREENS"
+msgstr "FLERSKJERM"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "BAKGLASS / INFORMASJONS-SKJERM"
+
+msgid "THEME"
+msgstr "TEMA"
+
+msgid "DMD SCREEN"
+msgstr "DMD SKJERM"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEOUTGANG"
+
+msgid "Sets the display's resolution."
+msgstr "Stiller inn skjermens oppløsning."
+
+msgid "ROTATION"
+msgstr "ROTASJON"
+
+msgid "0 DEGREES"
+msgstr "0 GRADER"
+
+msgid "90 DEGREES"
+msgstr "90 GRADER"
+
+msgid "180 DEGREES"
+msgstr "180 GRADER"
+
+msgid "270 DEGREES"
+msgstr "270 GRADER"
+
+msgid "SCREEN ROTATION"
+msgstr "SKJERM ROTASJON"
+
+msgid "LED HARDWARE"
+msgstr "LED MASKINVARE"
+
+msgid "LED BRIGHTNESS"
+msgstr "LED LYSSTYRKE"
 
 msgid "IP ADDRESS"
 msgstr "IP ADRESSE"
@@ -1518,6 +1716,69 @@ msgstr "INTERNETT STATUS"
 
 msgid "HOSTNAME"
 msgstr "ENHETSNAVN"
+
+msgid "SHADER SET"
+msgstr "SKYGGELEGGER SETT"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEO FILTER"
+
+msgid "DECORATIONS"
+msgstr "DEKORASJONER"
+
+msgid "DECORATION SET"
+msgstr "DEKORASJONSSETT"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "STREKK RAMME (4K & ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "VIS TATOVERING OVER RAMME"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Vis et bilde lagt på toppen av rammen."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SYSTEM KONTROLLERE"
+
+msgid "CUSTOM IMAGE"
+msgstr "EGENDEFINERT BILDE"
+
+msgid "TATTOO CORNER"
+msgstr "TATTOVERINGSHJØRNE"
+
+msgid "NORTH WEST"
+msgstr "NORD WEST"
+
+msgid "NORTH EAST"
+msgstr "NORD ØST"
+
+msgid "SOUTH EAST"
+msgstr "SØR ØST"
+
+msgid "SOUTH WEST"
+msgstr "SØR WEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "EGENDEFINERT .PNG BILDE STI"
+
+msgid "RESIZE TATTOO"
+msgstr "ENDRE STØRRELSE TATOVERING"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Krymp/utvid tatovering for å passe innenfor rammens kant."
+
+msgid "MISC"
+msgstr "DIVERSE"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "VELG INNHOLD SOM SKAL INSTALLERES/FJERNES"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "OPPDATERT INSTALLERT INNHOLD"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "UINSTALLASJON LAGT TIL I KØ"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "VELG DIN TIDSSONE"
@@ -1565,12 +1826,6 @@ msgstr ""
 "Dette vil skjule de fleste menyvalg for å forhindre endringer i systemet.\n"
 "For å låse opp og gå tilbake til hele brukergrensesnittet, skriv inn denne koden:"
 
-msgid "BRIGHTNESS"
-msgstr "LYSSTYRKE"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEOUTGANG"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Stiller inn skjermens oppløsning for MiSTerStation."
 
@@ -1582,21 +1837,6 @@ msgstr "LYDPROFIL"
 
 msgid "Available options can change depending on current audio output."
 msgstr "Tilgjengelige valg kan endres avhengig av gjeldende lydutgang."
-
-msgid "SCREEN ROTATION"
-msgstr "SKJERM ROTASJON"
-
-msgid "0 DEGREES"
-msgstr "0 GRADER"
-
-msgid "90 DEGREES"
-msgstr "90 GRADER"
-
-msgid "180 DEGREES"
-msgstr "180 GRADER"
-
-msgid "270 DEGREES"
-msgstr "270 GRADER"
 
 msgid "BOOT SPLASH"
 msgstr "OPPSTART SPLASH"
@@ -1639,6 +1879,9 @@ msgstr "LAG EN SUPPORT FIL"
 
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr "LAGE NY SUPPORT FIL? DETTE INKLUDERER ALL DATA I DIN SYSTEM MAPPE."
+
+msgid "FORMAT A DISK"
+msgstr "FORMATER DISK"
 
 msgid "DISPLAY SETTINGS"
 msgstr "SKJERM-INNSTILLINGER"
@@ -1711,15 +1954,49 @@ msgstr "STØTTEFIL OPPRETTET I SAVES MAPPE"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "OPPRETTELSE AV STØTTEFILEN MISLYKKES"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "NETTVERKSTILKOBLING PÅKREVET"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "SYSTEMET ER OPPDATERT"
+
+msgid "REALLY UPDATE?"
+msgstr "VIL DU VIRKELIG OPPDATERE?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"DU BRUKER FOR ØYEBLIKKET VERSJON {}\n"
+"VIL DU OPPDATERE TIL VERSJON {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"UOFFISIELLE SYSTEM-ENDRINGER OPPDAGET.\n"
+"OPPGRADERING KAN ØDELEGGE SYSTEMET DITT.\n"
+"VIL DU OPPGRADERE TIL VERSJON {} ?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "OPPDATERER {}"
+
+msgid "UPDATE IS READY"
+msgstr "OPPDATERING ER KLAR"
+
+msgid "REBOOT TO APPLY"
+msgstr "OMSTART FOR Å BRUKE"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} koblet fra"
 
 msgid "KEYBOARD"
 msgstr "TASTATUR"
-
-msgid "REFRESH"
-msgstr "FORFRISKE"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1768,15 +2045,9 @@ msgstr "SØKER WI-FI-NETTVERK..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "INGEN WI-FI-NETTVERK FUNNET"
 
-msgid "SERVER"
-msgstr "SERVER"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Laster…"
-
-msgid "START UPDATE"
-msgstr "START OPPDATERING"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1840,6 +2111,13 @@ msgid ""
 msgstr ""
 "ADVARSEL: EMULATOREN/KJERNEN SOM ER SATT STØTTER IKKE DETTE SPILLETS FILFORMAT.\n"
 "VIL DU KJØRE DEN LIKEVEL?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ADVARSEL: SYSTEMET MANGLER BIOS-FIL(ER), OG SPILLET FUNGERER KANSKJE IKKE RIKTIG.\n"
+"VIL DU KJØRE DET LIKEVEL?"
 
 #. Batocera: MENU
 msgid "menu"
@@ -1967,9 +2245,6 @@ msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "{} KONTROLLER OPPDAGET"
 msgstr[1] "{} KONTROLLERE OPPDAGET"
 
-msgid "SELECT"
-msgstr "VELG"
-
 msgid "CONFIGURING"
 msgstr "KONFIGUERER"
 
@@ -2023,6 +2298,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD OPP"
 
@@ -2037,10 +2316,6 @@ msgstr "D-PAD VENSTRE"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD HØYRE"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

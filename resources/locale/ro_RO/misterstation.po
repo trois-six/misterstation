@@ -25,6 +25,18 @@ msgstr "TEMA A FOST INSTALATĂ CU SUCCES"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "TEMA A FOST DEZINSTALATĂ CU SUCCES"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "RAMELE AU FOST INSTALATE CU SUCCES"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "RAMELE AU FOST DEZINSTALATE CU SUCCES"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "PACHETUL A FOST INSTALAT CU SUCCES"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "PACHETUL A FOST DEZINSTALAT CU SUCCES"
+
 msgid "AN ERROR OCCURRED"
 msgstr "A APĂRUT O EROARE"
 
@@ -1445,6 +1457,15 @@ msgstr "STOCARE"
 msgid "USER INTERFACE SETTINGS"
 msgstr "SETĂRI INTERFAȚĂ"
 
+msgid "BIOS SETTINGS"
+msgstr "SETĂRI BIOS"
+
+msgid "MISSING BIOS CHECK"
+msgstr "VERIFICARE BIOS LIPSĂ"
+
+msgid "CHECK BIOS FILES BEFORE RUNNING A GAME"
+msgstr "VERIFICĂ FIȘIERELE BIOS ÎNAINTE DE A RULA UN JOC"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "SALVEAZĂ/ÎNCARCĂ AUTOMAT"
 
@@ -1578,6 +1599,12 @@ msgstr "SUNETE"
 msgid "ENABLE VIDEO PREVIEW AUDIO"
 msgstr "ACTIVEAZĂ PREVIZUALIZARE VIDEO CU SUNET"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "CONȚINUT"
+
+msgid "THE BEZEL PROJECT"
+msgstr "RAME"
+
 msgid "SOFTWARE UPDATES"
 msgstr "ACTUALIZĂRI SOFTWARE"
 
@@ -1586,6 +1613,15 @@ msgstr "VERIFICĂ PENTRU ACTUALIZĂRI"
 
 msgid "UPDATE TYPE"
 msgstr "TIP ACTUALIZARE"
+
+msgid "APPLY UPDATE"
+msgstr "APLICĂ ACTUALIZAREA"
+
+msgid "START UPDATE"
+msgstr "ÎNCEPE ACTUALIZAREA"
+
+msgid "UPDATER IS ALREADY RUNNING"
+msgstr "ACTUALIZATORUL DEJA RULEAZĂ"
 
 msgid "VERSION"
 msgstr "VERSIUNE"
@@ -1599,6 +1635,9 @@ msgstr "OCUPAREA DISCULUI SISTEM"
 msgid "DISK USAGE"
 msgstr "UTILIZARE DISC"
 
+msgid "VIDEO DRIVER"
+msgstr "DRIVER VIDEO"
+
 msgid "SUSPEND SYSTEM"
 msgstr "SUSPENDĂ SISTEMUL"
 
@@ -1610,6 +1649,186 @@ msgstr "DEZACTIVEAZĂ MODUL AVION"
 
 msgid "ENABLE PLANE MODE"
 msgstr "ACTIVEAZĂ MODUL AVION"
+
+msgid "SELECT BEZELS TO INSTALL/REMOVE"
+msgstr "SELECTEAZĂ RAMELE PENTRU A FI INSTALATE/ELIMINATE"
+
+msgid "UPDATE"
+msgstr "ACTUALIZEAZĂ"
+
+msgid "REMOVE"
+msgstr "ELIMINĂ"
+
+msgid "NO MISSING BIOS FILES"
+msgstr "NICIUN FIȘIER BIOS LIPSĂ"
+
+msgid "NO MISSING BIOS"
+msgstr "NICIUN BIOS LIPSĂ"
+
+msgid "Installed systems"
+msgstr "Sisteme instalate"
+
+msgid "All"
+msgstr "Toate"
+
+msgid "REFRESH"
+msgstr "REÎMPROSPĂTEAZĂ"
+
+msgid "refresh"
+msgstr "reîmprospătează"
+
+msgid "FINISHED"
+msgstr "FINALIZAT"
+
+msgid "TARGET DEVICE"
+msgstr "DISPOZITIV ȚINTĂ"
+
+msgid "NO DEVICE FOUND"
+msgstr "NICIUN DISPOZITIV GĂSIT"
+
+msgid "BACKUP USER DATA"
+msgstr "COPIAZĂ DATELE UTILIZATORULUI"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "INSTALEAZĂ PE UN DISC NOU"
+
+msgid "NETWORK REQUIRED"
+msgstr "REȚEA NECESARĂ"
+
+msgid "SELECT"
+msgstr "SELECTEAZĂ"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "ARHITECTURĂ ȚINTĂ"
+
+msgid "INVALID PARAMETERS"
+msgstr "PARAMETRII INVALIZI"
+
+msgid "SAFELY EJECT A DISK"
+msgstr "SCOATE ÎN SIGURANȚĂ UN DISC"
+
+msgid "MERGED DRIVE"
+msgstr "UNITATE COMBINATĂ"
+
+msgid "NO MERGED DRIVES FOUND"
+msgstr "NICIO UNITATE COMBINATĂ GĂSIT"
+
+msgid "EJECT"
+msgstr "SCOATE"
+
+msgid "NO DRIVE SELECTED"
+msgstr "NICIO UNITATE SELECTATĂ"
+
+msgid "Ejecting..."
+msgstr "Se scoate…"
+
+msgid "FORMAT DEVICE"
+msgstr "FORMATEAZĂ DISPOZITIVUL"
+
+msgid "DEVICE TO FORMAT"
+msgstr "DISPOZITIVUL DE FORMATAT"
+
+msgid "FILE SYSTEM"
+msgstr "SISTEM DE FIȘIERE"
+
+msgid "FORMAT NOW"
+msgstr "FORMATEAZĂ ACUM"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "OPȚIUNILE SELECTATE SUNT INVALIDE"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "EȘTI SIGUR CĂ DOREȘTI SĂ FORMATEZI ACEASTĂ UNITATE?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "O UNITATE ESTE DEJA ÎN CURS DE FORMATARE."
+
+msgid "FORMATTING DEVICE"
+msgstr "SE FORMATEAZĂ DISPOZITIVUL"
+
+msgid "Formatting"
+msgstr "Se formatează"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "ESTE NECESARĂ O REPORNIRE PENTRU A FINALIZA OPERAȚIA"
+
+msgid "DMD"
+msgstr "DMD"
+
+msgid "SERVER"
+msgstr "SERVER"
+
+msgid "DMDSERVER (for real dmd)"
+msgstr "DMDSERVER (pentru dmd real)"
+
+msgid "SIMULATOR (for web dmd)"
+msgstr "SIMULATOR (pentru dmd web)"
+
+msgid "dmd server"
+msgstr "server dmd"
+
+msgid "FORMAT"
+msgstr "FORMAT"
+
+msgid "dmd matrix size"
+msgstr "mărime matrice dmd"
+
+msgid "BRIGHTNESS"
+msgstr "LUMINOZITATE"
+
+msgid "DMDSERVER stopped"
+msgstr "DMDSERVER a fost oprit"
+
+msgid "DMDSERVER restarted"
+msgstr "DMDSERVER a fost repornit"
+
+msgid "DMDSERVER started"
+msgstr "DMDSERVER a fost pornit"
+
+msgid "MULTISCREENS"
+msgstr "MULTIECRAN"
+
+msgid "BACKGLASS / INFORMATION SCREEN"
+msgstr "STICLĂ DE FUNDAL / ECRAN DE INFORMAȚII"
+
+msgid "THEME"
+msgstr "TEMĂ"
+
+msgid "DMD SCREEN"
+msgstr "ECRAN DMD"
+
+msgid "VIDEO OUTPUT"
+msgstr "IEȘIRE VIDEO"
+
+msgid "Sets the display's resolution."
+msgstr "Setează rezoluția ecranului."
+
+msgid "ROTATION"
+msgstr "ROTAȚIE"
+
+msgid "0 DEGREES"
+msgstr "0 GRADE"
+
+msgid "90 DEGREES"
+msgstr "90 DE GRADE"
+
+msgid "180 DEGREES"
+msgstr "180 DE GRADE"
+
+msgid "270 DEGREES"
+msgstr "270 DE GRADE"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTAȚIE ECRAN"
+
+msgid "LED HARDWARE"
+msgstr "LED HARDWARE"
+
+msgid "ENABLE LED"
+msgstr "ACTIVEAZĂ LED"
+
+msgid "LED BRIGHTNESS"
+msgstr "LUMINOZITATE LED"
 
 msgid "IP ADDRESS"
 msgstr "ADRESĂ IP"
@@ -1628,6 +1847,69 @@ msgstr "NUME SISTEM"
 
 msgid "N/A"
 msgstr "N/A"
+
+msgid "SHADER SET"
+msgstr "PACHET SHADERE"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRU VIDEO"
+
+msgid "DECORATIONS"
+msgstr "RAME"
+
+msgid "DECORATION SET"
+msgstr "PACHET DE RAME"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ÎNTINDE RAMELE (4K ȘI ULTRAWIDE)"
+
+msgid "SHOW TATTOO OVER BEZEL"
+msgstr "AFIȘEAZĂ TATUAJ PESTE RAMĂ"
+
+msgid "Show an image overlaid on top of the bezel."
+msgstr "Afișează o imagine suprapusă peste ramă."
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "CONTROLERE SISTEM"
+
+msgid "CUSTOM IMAGE"
+msgstr "IMAGINE PERSONALIZATĂ"
+
+msgid "TATTOO CORNER"
+msgstr "POZIȚIA TATUAJELOR"
+
+msgid "NORTH WEST"
+msgstr "NORD VEST"
+
+msgid "NORTH EAST"
+msgstr "NORD EST"
+
+msgid "SOUTH EAST"
+msgstr "SUD EST"
+
+msgid "SOUTH WEST"
+msgstr "SUD VEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "CALE IMAGINE PERSONALIZATĂ .PNG"
+
+msgid "RESIZE TATTOO"
+msgstr "REDIMENSIONEAZĂ TATUAJUL"
+
+msgid "Shrink/expand tattoo to fit within the bezel's border."
+msgstr "Micșorează/mărește tatuajul pentru a se potrivi pe marginea ramei."
+
+msgid "MISC"
+msgstr "DIVERSE"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "SELECTEAZĂ CONȚINUTUL PENTRU INSTALARE/ELIMINARE"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "ACTUALIZEAZĂ CONȚINUTUL INSTALAT"
+
+msgid "UNINSTALLATION ADDED TO QUEUE"
+msgstr "DEZINSTALAREA A FOST ADĂUGATĂ ÎN COADĂ"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "ALEGE FUSUL TĂU ORAR"
@@ -1687,12 +1969,6 @@ msgstr ""
 "Acest lucru va ascunde majoritatea opțiunilor din meniu pentru a preveni modificări ale sistemului.\n"
 "Pentru a debloca și a te întoarce la interfața completă, introdu acest cod:"
 
-msgid "BRIGHTNESS"
-msgstr "LUMINOZITATE"
-
-msgid "VIDEO OUTPUT"
-msgstr "IEȘIRE VIDEO"
-
 msgid "Sets the display's resolution for emulationstation."
 msgstr "Setează rezoluția ecranului pentru MiSTerStation."
 
@@ -1705,21 +1981,6 @@ msgstr "PROFIL AUDIO"
 msgid "Available options can change depending on current audio output."
 msgstr ""
 "Opțiunile disponibile se pot schimba în funcție de ieșirea audio curentă."
-
-msgid "SCREEN ROTATION"
-msgstr "ROTAȚIE ECRAN"
-
-msgid "0 DEGREES"
-msgstr "0 GRADE"
-
-msgid "90 DEGREES"
-msgstr "90 DE GRADE"
-
-msgid "180 DEGREES"
-msgstr "180 DE GRADE"
-
-msgid "270 DEGREES"
-msgstr "270 DE GRADE"
 
 msgid "BOOT SPLASH"
 msgstr "ECRAN DE PORNIRE"
@@ -1741,6 +2002,9 @@ msgstr "OVERCLOCK"
 
 msgid "STORAGE DEVICE"
 msgstr "DISPOZITIV DE STOCARE"
+
+msgid "EJECT AN EXTRA DISK"
+msgstr "SCOATE UN DISC EXTRA"
 
 msgid "EXTRA DRIVE FILESYSTEM TYPE"
 msgstr "SISTEM DE FIȘIERE DRIVE EXTRA"
@@ -1767,6 +2031,9 @@ msgstr "CREEAZĂ UN FIȘIER DE SUPORT"
 msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
 msgstr ""
 "CREEZI UN FIȘIER DE SUPORT? ACESTA INCLUDE TOATE DATELE DIN DOSARUL SISTEM."
+
+msgid "FORMAT A DISK"
+msgstr "FORMATEAZĂ UN DISC"
 
 msgid "DISPLAY SETTINGS"
 msgstr "SETĂRI DISPLAY"
@@ -1840,15 +2107,49 @@ msgstr "FIȘIERUL DE SUPORT A FOST CREAT ÎN DOSARUL DE SALVĂRI"
 msgid "SUPPORT FILE CREATION FAILED"
 msgstr "FIȘIERUL DE SUPORT NU A PUTUT FI CREAT"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "O CONEXIUNE LA REȚEA ESTE NECESARĂ"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "NICIO ACTUALIZARE DISPONIBILĂ"
+
+msgid "REALLY UPDATE?"
+msgstr "DOREȘTI SĂ ACTUALIZEZI?"
+
+#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"YOU ARE CURRENTLY USING VERSION {}\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"ACUM FOLOSEȘTI VERSIUNEA {}\n"
+"DOREȘTI SĂ ACTUALIZEZI LA VERSIUNEA {}?"
+
+#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+msgid ""
+"UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
+"UPGRADING COULD BREAK YOUR SYSTEM.\n"
+"DO YOU WANT TO UPDATE TO VERSION {}?"
+msgstr ""
+"AU FOST DETECTATE MODIFICĂRI NEOFICIALE ALE SISTEMULUI.\n"
+"ACTUALIZAREA POATE FACE SISTEMUL NEFUNCȚIONAL.\n"
+"DOREȘTI SĂ ACTUALIZEZI LA VERSIUNEA {} ORICUM?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "SE ACTUALIZEAZĂ {}"
+
+msgid "UPDATE IS READY"
+msgstr "ACTUALIZAREA ESTE PREGĂTITĂ"
+
+msgid "REBOOT TO APPLY"
+msgstr "REPORNEȘTE PENTRU A APLICA"
+
 #. Batocera: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} deconectat"
 
 msgid "KEYBOARD"
 msgstr "TASTATURĂ"
-
-msgid "REFRESH"
-msgstr "REÎMPROSPĂTEAZĂ"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1903,18 +2204,9 @@ msgstr "SE CAUTĂ REȚELE WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NU S-AU GĂSIT REȚELE WI-FI"
 
-msgid "EJECT"
-msgstr "SCOATE"
-
-msgid "SERVER"
-msgstr "SERVER"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Se încarcă…"
-
-msgid "START UPDATE"
-msgstr "ÎNCEPE ACTUALIZAREA"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1978,6 +2270,13 @@ msgid ""
 "DO YOU WANT TO LAUNCH IT ANYWAY?"
 msgstr ""
 "ATENȚIE: EMULATORUL/NUCLEUL SETAT NU SUPORTĂ FORMATUL FIȘIERULUI ACESTUI JOC.\n"
+"DOREȘTI SĂ-L LANSEZI ORICUM?"
+
+msgid ""
+"WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\n"
+"DO YOU WANT TO LAUNCH IT ANYWAY?"
+msgstr ""
+"ATENȚIE: SISTEMUL ARE FIȘIERE BIOS LIPSĂ ȘI JOCUL POATE SĂ NU FUNCȚIONEZE CORECT.\n"
 "DOREȘTI SĂ-L LANSEZI ORICUM?"
 
 #. Batocera: MENU
@@ -2120,9 +2419,6 @@ msgstr "D-PAD STÂNGA"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD DREAPTA"
 
-msgid "SELECT"
-msgstr "SELECTEAZĂ"
-
 msgid "LEFT SHOULDER"
 msgstr "UMĂR STÂNG"
 
@@ -2197,6 +2493,10 @@ msgid "START"
 msgstr "START"
 
 msgctxt "joystick"
+msgid "SELECT"
+msgstr "SELECT"
+
+msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD SUS"
 
@@ -2211,10 +2511,6 @@ msgstr "D-PAD STÂNGA"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "D-PAD DREAPTA"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
 
 msgctxt "joystick"
 msgid "LEFT SHOULDER"

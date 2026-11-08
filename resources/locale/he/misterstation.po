@@ -25,6 +25,18 @@ msgstr "ערכת נושא הותקנה בהצלחה"
 msgid "THEME UNINSTALLED SUCCESSFULLY"
 msgstr "ערכת נושא הוסרה בהצלחה"
 
+msgid "BEZELS INSTALLED SUCCESSFULLY"
+msgstr "מסגרת התוקנה בהצלחה"
+
+msgid "BEZELS UNINSTALLED SUCCESSFULLY"
+msgstr "מסגרת הוסרה בהצלחה"
+
+msgid "PACKAGE INSTALLED SUCCESSFULLY"
+msgstr "חבילה הותקנה בהצלחה"
+
+msgid "PACKAGE REMOVED SUCCESSFULLY"
+msgstr "חבילה הוסרה בהצלחה"
+
 msgid "AN ERROR OCCURRED"
 msgstr "אירעה שגיאה"
 
@@ -968,6 +980,9 @@ msgstr "איחסון"
 msgid "USER INTERFACE SETTINGS"
 msgstr "הגדרות ממשק משתמש"
 
+msgid "BIOS SETTINGS"
+msgstr "הגדרות BIOS"
+
 msgid "AUTO SAVE/LOAD"
 msgstr "שמירה/טעינה אוטומטית"
 
@@ -1001,6 +1016,12 @@ msgstr "עוצמת שמע"
 msgid "SOUNDS"
 msgstr "צלילים"
 
+msgid "CONTENT DOWNLOADER"
+msgstr "מוריד התכנים"
+
+msgid "THE BEZEL PROJECT"
+msgstr "פרויקט BEZEL"
+
 msgid "SOFTWARE UPDATES"
 msgstr "עידכוני תוכנה"
 
@@ -1009,6 +1030,12 @@ msgstr "חיפוש עידכוני תוכנה חדשים"
 
 msgid "UPDATE TYPE"
 msgstr "סוג עידכון"
+
+msgid "APPLY UPDATE"
+msgstr "החל עידכון"
+
+msgid "START UPDATE"
+msgstr "התחל עידכון"
 
 msgid "VERSION"
 msgstr "גרסה"
@@ -1019,11 +1046,108 @@ msgstr "שימוש משתמש ב'דיסק'"
 msgid "SYSTEM DISK USAGE"
 msgstr "שימוש מערכת ב'דיסק'"
 
+msgid "VIDEO DRIVER"
+msgstr "מנהל התקן וידאו"
+
 msgid "DISABLE PLANE MODE"
 msgstr "ביטול מצב טיסה"
 
 msgid "ENABLE PLANE MODE"
 msgstr "הפעלת מצב טיסה"
+
+msgid "UPDATE"
+msgstr "עידכון"
+
+msgid "REMOVE"
+msgstr "הסרה"
+
+msgid "NO MISSING BIOS"
+msgstr "אין חוסר BIOS"
+
+msgid "All"
+msgstr "הכל"
+
+msgid "REFRESH"
+msgstr "ריענון"
+
+#. Batocera: REFRESH
+msgid "refresh"
+msgstr "ריענון"
+
+msgid "FINISHED"
+msgstr "הסתיים"
+
+msgid "TARGET DEVICE"
+msgstr "התקן יעד"
+
+msgid "NO DEVICE FOUND"
+msgstr "לא נמצאו התקנים"
+
+msgid "BACKUP USER DATA"
+msgstr "גיבוי מידע משתמש"
+
+msgid "INSTALL ON A NEW DISK"
+msgstr "התקנה על כונן חדש"
+
+msgid "NETWORK REQUIRED"
+msgstr "נדרש חיבור לרשת"
+
+msgid "SELECT"
+msgstr "בחירה"
+
+msgid "TARGET ARCHITECTURE"
+msgstr "ארכיטקטורת יעד"
+
+msgid "INVALID PARAMETERS"
+msgstr "ערכים לא חוקיים"
+
+msgid "FORMAT DEVICE"
+msgstr "איתחול התקן "
+
+msgid "DEVICE TO FORMAT"
+msgstr "התקן לאיתחול"
+
+msgid "FILE SYSTEM"
+msgstr "מערכת קבצים"
+
+msgid "FORMAT NOW"
+msgstr "איתחול כעת"
+
+msgid "SELECTED OPTIONS ARE INVALID"
+msgstr "האפשרויות שנבחרו אינן תקפות"
+
+msgid "ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"
+msgstr "האם אתה בטוח שאתה רוצה לאתחל את הכונן?"
+
+msgid "A DRIVE IS ALREADY BEING FORMATTED."
+msgstr "הכונן כבר פורמט"
+
+msgid "Formatting"
+msgstr "בתהליך פרמוט"
+
+msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
+msgstr "הפעלה מחדש דרושה בכדי לסיים את הפעולה"
+
+msgid "BRIGHTNESS"
+msgstr "בהירות"
+
+msgid "VIDEO OUTPUT"
+msgstr "פלט וידאו"
+
+msgid "0 DEGREES"
+msgstr "0 מעלות"
+
+msgid "90 DEGREES"
+msgstr "90 מעלות"
+
+msgid "180 DEGREES"
+msgstr "180 מעלות"
+
+msgid "270 DEGREES"
+msgstr "270 מעלות"
+
+msgid "SCREEN ROTATION"
+msgstr "סיבוב מסך"
 
 msgid "IP ADDRESS"
 msgstr "כתובת IP"
@@ -1039,6 +1163,21 @@ msgstr "מצב אינטרנט"
 
 msgid "HOSTNAME"
 msgstr "שם מארח"
+
+msgid "DECORATIONS"
+msgstr "קישוטים"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "מתיחת BEZEL  (למסכים רחבים או 4K)"
+
+msgid "MISC"
+msgstr "שונות"
+
+msgid "SELECT CONTENT TO INSTALL/REMOVE"
+msgstr "בחר תוכן להתקנה/הסרה"
+
+msgid "UPDATE INSTALLED CONTENT"
+msgstr "עידכון תוכן מותקן"
 
 msgid "SELECT YOUR TIME ZONE"
 msgstr "בחר איזור זמן"
@@ -1068,32 +1207,11 @@ msgstr "מתקדם"
 msgid "FRONTEND DEVELOPER OPTIONS"
 msgstr "הגדרות מפתח מתקדמות"
 
-msgid "BRIGHTNESS"
-msgstr "בהירות"
-
-msgid "VIDEO OUTPUT"
-msgstr "פלט וידאו"
-
 msgid "AUDIO OUTPUT"
 msgstr "פלט שמע"
 
 msgid "AUDIO PROFILE"
 msgstr "פרופיל שמע"
-
-msgid "SCREEN ROTATION"
-msgstr "סיבוב מסך"
-
-msgid "0 DEGREES"
-msgstr "0 מעלות"
-
-msgid "90 DEGREES"
-msgstr "90 מעלות"
-
-msgid "180 DEGREES"
-msgstr "180 מעלות"
-
-msgid "270 DEGREES"
-msgstr "270 מעלות"
 
 msgid "BOOT SPLASH"
 msgstr "אנימציית פתיח"
@@ -1116,6 +1234,9 @@ msgstr "OVERSCAN"
 msgid "CREATE A SUPPORT FILE"
 msgstr "יצירת קובץ תמיכה"
 
+msgid "FORMAT A DISK"
+msgstr "מחיקת כונן"
+
 msgid "DATA MANAGEMENT"
 msgstr "ניהול DATA"
 
@@ -1125,11 +1246,27 @@ msgstr "שמרית METADATA ביציאה"
 msgid "RETROARCH MENU DRIVER"
 msgstr "תפריט מנהל התקן RETROARCH"
 
+msgid "NETWORK CONNECTION NEEDED"
+msgstr "נדרש חיבור לרשת"
+
+msgid "NO UPDATE AVAILABLE"
+msgstr "אין עדכון זמין"
+
+msgid "REALLY UPDATE?"
+msgstr "באמת לעדכן ?"
+
+#. Batocera: UPDATING %s
+msgid "UPDATING {}"
+msgstr "מעדכן {}"
+
+msgid "UPDATE IS READY"
+msgstr "עדכון מוכן להתקנה"
+
+msgid "REBOOT TO APPLY"
+msgstr "הפעל מחדש בכדי להחיל הגדרות"
+
 msgid "KEYBOARD"
 msgstr "מקלדת"
-
-msgid "REFRESH"
-msgstr "ריענון"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
@@ -1164,9 +1301,6 @@ msgstr "לא נמצאו רשתות אלחוטיות"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "טוען…"
-
-msgid "START UPDATE"
-msgstr "התחל עידכון"
 
 #. Batocera: Installed
 msgid "INSTALLED"
@@ -1257,9 +1391,6 @@ msgstr "עריכה"
 
 msgid "WELCOME"
 msgstr "ברוכים הבאים"
-
-msgid "SELECT"
-msgstr "בחירה"
 
 msgid "CONFIGURING"
 msgstr "הגדרות"
