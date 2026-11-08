@@ -17,11 +17,12 @@ use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
 };
 use crate::core::help_prompt::HelpPrompt;
-use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3};
+use crate::core::image_io::{self, MaxSizeInfo};
+use crate::core::math::{self, Transform, Vec2, Vec2i, Vec3, Vec4};
 use crate::core::renderer::effects::ImageEffects;
 use crate::core::renderer::{self, Vertex};
 use crate::core::resources::animated_image::{self, AnimatedImage};
-use crate::core::resources::texture_resource::{self, BakedTexture, TextureResource};
+use crate::core::resources::texture_resource::{self, BakedTexture, DrawBound, TextureResource};
 use crate::core::settings;
 use crate::core::theme_data::{self, ThemeData, ThemeElement, theme_flags};
 
@@ -93,10 +94,12 @@ pub struct ImageComponent {
     /// `OptimizeVRAM`: the draw bound told to the texture (infinite: none,
     /// kept whole), checked against the drawn size at render.
     vram_bound: Vec2,
+    /// Batocera's loading: the `MaxSizeInfo` told to the texture.
+    vram_max: Option<MaxSizeInfo>,
     /// `OptimizeVRAM`: the draw bound to tell the texture at the next draw
     /// (an image that is never drawn, hidden or inside a hidden video,
     /// doesn't make a texture it shares reload).
-    pending_bound: Option<Option<Vec2>>,
+    pending_bound: Option<Option<DrawBound>>,
 
     /// Batocera's `mLinear`: the texture is filtered with `GL_LINEAR`
     /// both ways (`setIsLinear`, `linearSmooth`), with Batocera's
@@ -236,6 +239,7 @@ impl ImageComponent {
             bottom_right_crop: Vec2::new(1.0, 1.0),
             draw_hint: Vec2::ZERO,
             vram_bound: Vec2::new(f32::INFINITY, f32::INFINITY),
+            vram_max: None,
             pending_bound: None,
             linear: false,
             ext: None,
@@ -378,7 +382,55 @@ impl ImageComponent {
     /// ([`Self::check_vram_bound`]): images that are not drawn (the grid
     /// view's hidden `md_image` and `md_video` snapshot, sharing the
     /// selected tile's texture) don't make it reload.
-    fn draw_bound(&self, tiled: bool, size: Option<Vec2>) -> Option<Vec2> {
+    ///
+    /// With Batocera's loading ([`texture_resource::batocera_loading`]),
+    /// Batocera's `MaxSizeInfo` instead ([`Self::batocera_max_size`]).
+    fn draw_bound(&self, tiled: bool, size: Option<Vec2>) -> Option<DrawBound> {
+        if texture_resource::batocera_loading() {
+            return self.batocera_max_size().map(DrawBound::Max);
+        }
+        self.es_draw_bound(tiled, size).map(DrawBound::Box)
+    }
+
+    /// Batocera's `getMaxSizeInfo`: the size the image is drawn at (its
+    /// target size, else its size) minus its padding, fitted into the
+    /// screen (covering with `minSize`); none at 32 pixels or less either
+    /// way. An image sized by its owner up to a larger size (a grid tile's
+    /// selected size, [`Self::set_draw_size_hint`]) is bounded by that
+    /// size, as Batocera's grid tiles pass their selected size.
+    fn batocera_max_size(&self) -> Option<MaxSizeInfo> {
+        let base = if self.target_size != Vec2::ZERO {
+            self.target_size
+        } else {
+            self.base.size()
+        };
+        if base == Vec2::ZERO {
+            return None;
+        }
+        let padding = self.ext.as_ref().map_or(Vec4::ZERO, |e| e.padding);
+        let mut size = Vec2::new(
+            max(base.x, self.draw_hint.x) - padding.x - padding.z,
+            max(base.y, self.draw_hint.y) - padding.y - padding.w,
+        );
+        // Make sure it's not bigger that screen res
+        let screen = Vec2::new(
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+        if size.x > screen.x || size.y > screen.y {
+            let (x, y) = image_io::adjust_picture_size_f(
+                (size.x, size.y),
+                (screen.x, screen.y),
+                self.target_is_min,
+            );
+            size = Vec2::new(x, y);
+        }
+        (size.x > 32.0 && size.y > 32.0)
+            .then(|| MaxSizeInfo::new(size.x, size.y, self.target_is_min))
+    }
+
+    /// The draw bound of ES's rendering (`OptimizeVRAM`'s 2x steps).
+    fn es_draw_bound(&self, tiled: bool, size: Option<Vec2>) -> Option<Vec2> {
         if tiled || self.target_is_min || self.bakes() {
             return None;
         }
@@ -409,8 +461,21 @@ impl ImageComponent {
     }
 
     /// Tells `texture` the draw bound if it changed (`None`: whole).
-    fn request_vram_bound(&mut self, texture: &TextureResource, bound: Option<Vec2>) {
-        let b = bound.unwrap_or(Vec2::new(f32::INFINITY, f32::INFINITY));
+    /// Batocera's `MaxSizeInfo` is told once per size; the drawn size is
+    /// not checked then (Batocera reloads for the image's size only).
+    fn request_vram_bound(&mut self, texture: &TextureResource, bound: Option<DrawBound>) {
+        if let Some(DrawBound::Max(m)) = bound {
+            if self.vram_max != Some(m) {
+                texture.request_draw_bound(bound);
+                self.vram_max = Some(m);
+            }
+            self.vram_bound = Vec2::new(f32::INFINITY, f32::INFINITY);
+            return;
+        }
+        let b = match bound {
+            Some(DrawBound::Box(b)) => b,
+            _ => Vec2::new(f32::INFINITY, f32::INFINITY),
+        };
         if b != self.vram_bound {
             texture.request_draw_bound(bound);
             self.vram_bound = b;
@@ -447,7 +512,7 @@ impl ImageComponent {
                 max(self.vram_bound.x, drawn.x),
                 max(self.vram_bound.y, drawn.y),
             );
-            self.request_vram_bound(&texture, Some(bound));
+            self.request_vram_bound(&texture, Some(DrawBound::Box(bound)));
         }
     }
 
@@ -583,6 +648,7 @@ impl ImageComponent {
         // OptimizeVRAM: the bound creates the texture; an existing one is
         // told at the first draw (0: not told yet)
         self.vram_bound = Vec2::ZERO;
+        self.vram_max = None;
         self.pending_bound = Some(bound);
 
         self.resize();
@@ -629,6 +695,7 @@ impl ImageComponent {
             self.texture = next;
             // OptimizeVRAM: told at the next draw
             self.vram_bound = Vec2::ZERO;
+            self.vram_max = None;
             self.resize();
         }
     }
@@ -666,6 +733,7 @@ impl ImageComponent {
         // OptimizeVRAM: not told yet (resize() tells it once the texture
         // has a size, else the first render tells the drawn size)
         self.vram_bound = Vec2::ZERO;
+        self.vram_max = None;
         self.async_pending = false;
         self.load_on_draw = false;
         self.loading_texture = None;
@@ -726,6 +794,7 @@ impl ImageComponent {
         // OptimizeVRAM: the bound creates the texture; an existing one is
         // told at the first draw (0: not told yet)
         self.vram_bound = Vec2::ZERO;
+        self.vram_max = None;
         self.pending_bound = Some(bound);
 
         if let Some(texture) = &self.texture {
@@ -2042,6 +2111,8 @@ mod tests {
 
     #[test]
     fn pixel_textures_have_no_source_size() {
+        // (textures read whether they load as Batocera's)
+        let _lock = crate::core::test_lock::lock();
         // ES quirk: initFromPixels doesn't set the source size, so the
         // component never sizes itself from such a texture.
         let t = TextureResource::get("", false, false, true, true);
@@ -2068,6 +2139,8 @@ mod tests {
 
     #[test]
     fn resize_keeps_aspect_ratio_from_rounded_height() {
+        // (textures read whether they load as Batocera's)
+        let _lock = crate::core::test_lock::lock();
         let mut img = image();
         assert_eq!(img.get_size(), Vec2::new(40.0, 20.0));
         img.set_resize(100.0, 0.0);
@@ -2084,6 +2157,8 @@ mod tests {
 
     #[test]
     fn max_size_fits_inside() {
+        // (textures read whether they load as Batocera's)
+        let _lock = crate::core::test_lock::lock();
         let mut img = image();
         img.set_max_size(100.0, 100.0);
         assert_eq!(img.get_size(), Vec2::new(100.0, 50.0));
@@ -2095,6 +2170,8 @@ mod tests {
 
     #[test]
     fn min_size_covers_and_crops() {
+        // (textures read whether they load as Batocera's)
+        let _lock = crate::core::test_lock::lock();
         let mut img = image();
         img.set_min_size(100.0, 100.0);
         // 200x100 scaled, a quarter cropped on each side
@@ -2120,6 +2197,8 @@ mod tests {
 
     #[test]
     fn plain_vertices_and_flips() {
+        // (textures read whether they load as Batocera's)
+        let _lock = crate::core::test_lock::lock();
         let mut img = image();
         img.set_resize(41.0, 21.0);
         assert_eq!(
@@ -2137,6 +2216,8 @@ mod tests {
 
     #[test]
     fn crop_rounds_positions() {
+        // (textures read whether they load as Batocera's)
+        let _lock = crate::core::test_lock::lock();
         let mut img = image();
         img.crop(0.1, 0.25, 0.0, 0.0);
         img.set_resize(45.0, 21.0);
@@ -2205,6 +2286,8 @@ mod tests {
 
     #[test]
     fn tiled_texture_repeats() {
+        // (textures read whether they load as Batocera's)
+        let _lock = crate::core::test_lock::lock();
         // tiled: the size is the target, (0, 0) without one. ES bug fixed:
         // ES then rasterizes the texture at 0x0, which zeroed its source
         // size and stopped any later resize of it (a bitmap keeps its
@@ -2226,6 +2309,8 @@ mod tests {
 
     #[test]
     fn colors_gradient_opacity_and_fade() {
+        // (textures read whether they load as Batocera's)
+        let _lock = crate::core::test_lock::lock();
         let mut img = image();
         img.set_color_shift(0xFF000080);
         assert!(img.vertices().iter().all(|v| v.col == 0xFF000080));
@@ -2993,5 +3078,103 @@ mod tests {
         assert!(!Rc::ptr_eq(&own, &plain));
         // shared by the images of the same element
         assert!(Rc::ptr_eq(&themed("own"), &own));
+    }
+
+    #[test]
+    fn batocera_loading_rescales_bitmaps_as_batocera() {
+        let _lock = test_util::settings_lock();
+        let _settings = VramSettings::software();
+        let rec = Recorder::install(W, H);
+        let dir = tempfile::tempdir().unwrap();
+        settings::set_bool("AsyncImages", false);
+        settings::set_bool("OptimizeVRAM", true);
+        renderer::set_batocera_rendering(true);
+
+        // larger than its maximum size: rescaled to it when it loads, on
+        // every renderer; laid out from the image's own size
+        settings::set_string("Renderer", "gl");
+        let path = detailed_png(dir.path(), "a.png", 640, 480);
+        let mut img = sized(&path, Vec2::new(100.0, 100.0), false);
+        rasterize(&rec, &mut img, &Transform::IDENTITY);
+        let tex = img.get_texture().unwrap();
+        assert_eq!(tex.get_size(), Vec2i::new(100, 75));
+        assert_eq!(tex.get_source_image_size(), Vec2::new(640.0, 480.0));
+        assert_eq!(tex.reduction(), 0);
+        assert_eq!(img.get_size(), Vec2::new(100.0, 75.0));
+        let data = tex.texture_data().unwrap();
+        assert_eq!(data.get_vram_usage(), 100 * 75 * 4);
+        // the texels are FreeImage's box rescale of the image's
+        let (whole, w, h) = image_io::load_from_memory_rgba32(&std::fs::read(&path).unwrap());
+        let expected = image_io::rescale_box(&whole, w, h, 100, 75);
+        let texture = data.texture().unwrap();
+        let crate::core::renderer::Pixels::Rgba(texels) = &*texture.pixels() else {
+            panic!("an RGBA texture");
+        };
+        let texels: Vec<u8> = texels
+            .iter()
+            .flat_map(|&t| [(t >> 16) as u8, (t >> 8) as u8, t as u8, (t >> 24) as u8])
+            .collect();
+        assert_eq!(texels, expected);
+
+        // a larger requester of the same file: rescaled again for it
+        let mut large = sized(&path, Vec2::new(300.0, 300.0), false);
+        rasterize(&rec, &mut large, &Transform::IDENTITY);
+        assert_eq!(
+            large.get_texture().unwrap().get_size(),
+            Vec2i::new(300, 225)
+        );
+        // a smaller one afterwards leaves it
+        let mut small = sized(&path, Vec2::new(50.0, 50.0), false);
+        rasterize(&rec, &mut small, &Transform::IDENTITY);
+        assert_eq!(
+            small.get_texture().unwrap().get_size(),
+            Vec2i::new(300, 225)
+        );
+
+        // a minSize image covers its box
+        let cover_path = detailed_png(dir.path(), "cover.png", 640, 480);
+        let mut cover = ImageComponent::new();
+        cover.set_min_size(200.0, 200.0);
+        cover.set_image(&cover_path, false);
+        rasterize(&rec, &mut cover, &Transform::IDENTITY);
+        assert_eq!(
+            cover.get_texture().unwrap().get_size(),
+            Vec2i::new(266, 200)
+        );
+
+        // without OptimizeVRAM, only images larger than the screen are
+        // rescaled (fitted into it)
+        settings::set_bool("OptimizeVRAM", false);
+        let kept = detailed_png(dir.path(), "kept.png", 640, 480);
+        let img = sized(&kept, Vec2::new(100.0, 100.0), false);
+        assert_eq!(img.get_texture().unwrap().get_size(), Vec2i::new(640, 480));
+        let huge = detailed_png(dir.path(), "huge.png", 2560, 1000);
+        let mut natural = ImageComponent::new();
+        natural.set_image(&huge, false);
+        assert_eq!(
+            natural.get_texture().unwrap().get_size(),
+            Vec2i::new(1280, 500)
+        );
+        assert_eq!(natural.get_size(), Vec2::new(2560.0, 1000.0));
+
+        // ES's rendering (RetroPie themes): whole images
+        renderer::set_batocera_rendering(false);
+        let es = detailed_png(dir.path(), "es.png", 2560, 1000);
+        let mut natural = ImageComponent::new();
+        natural.set_image(&es, false);
+        assert_eq!(
+            natural.get_texture().unwrap().get_size(),
+            Vec2i::new(2560, 1000)
+        );
+        // a Batocera installation: Batocera's with every theme
+        crate::core::installation::set_batocera_for_test(true);
+        let inst = detailed_png(dir.path(), "inst.png", 2560, 1000);
+        let mut natural = ImageComponent::new();
+        natural.set_image(&inst, false);
+        crate::core::installation::set_batocera_for_test(false);
+        assert_eq!(
+            natural.get_texture().unwrap().get_size(),
+            Vec2i::new(1280, 500)
+        );
     }
 }

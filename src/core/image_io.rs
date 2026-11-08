@@ -8,6 +8,14 @@
 //!
 //! Decoding uses the `image` crate: PNG, JPEG, GIF (first frame), BMP, WebP,
 //! TGA and ICO, the FreeImage formats themes and scraped media use.
+//!
+//! Batocera's additions: `MaxSizeInfo`, `adjustPictureSize` and the
+//! load-time rescale of bitmaps larger than they are drawn
+//! ([`batocera_load_size`], [`rescale_box`]: FreeImage's `FILTER_BOX`
+//! resampling, re-implemented from FreeImage 3.18's behavior and checked
+//! against it).
+
+use std::borrow::Cow;
 
 use image::{ImageError, ImageFormat, ImageReader, Limits};
 
@@ -98,6 +106,281 @@ pub fn flip_pixels_vert(image_px: &mut [u8], width: usize, height: usize) {
     for y in 0..height / 2 {
         let (top, bottom) = image_px.split_at_mut((height - 1 - y) * stride);
         top[y * stride..(y + 1) * stride].swap_with_slice(&mut bottom[..stride]);
+    }
+}
+
+/// Batocera's `MaxSizeInfo`: the size an image is drawn at most, and
+/// whether it covers that box (`externalZoom`, a `minSize` image, cropped)
+/// rather than fitting in it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct MaxSizeInfo {
+    pub width: f32,
+    pub height: f32,
+    pub external_zoom: bool,
+}
+
+impl MaxSizeInfo {
+    pub fn new(width: f32, height: f32, external_zoom: bool) -> Self {
+        Self {
+            width,
+            height,
+            external_zoom,
+        }
+    }
+
+    /// `empty`: one pixel or less both ways.
+    pub fn is_empty(&self) -> bool {
+        self.width <= 1.0 && self.height <= 1.0
+    }
+}
+
+/// Batocera's `ImageIO::getPictureMinSize`: `image` scaled to cover `max`
+/// (one side equal, the other larger or equal).
+pub fn get_picture_min_size(image: (f32, f32), max: (f32, f32)) -> (f32, f32) {
+    if image.0 == 0.0 || image.1 == 0.0 {
+        return image;
+    }
+    let (mut cx, mut cy) = max;
+    let x_coef = max.0 / image.0;
+    let y_coef = max.1 / image.1;
+    if image.0 * y_coef < max.0 {
+        cy = image.1 * x_coef;
+    } else {
+        cx = image.0 * y_coef;
+    }
+    (cx, cy)
+}
+
+/// Batocera's `ImageIO::adjustPictureSizeF`: `image` scaled to fit in
+/// `max` keeping its aspect ratio (to cover it with `external_zoom`).
+pub fn adjust_picture_size_f(
+    image: (f32, f32),
+    max: (f32, f32),
+    external_zoom: bool,
+) -> (f32, f32) {
+    if external_zoom {
+        return get_picture_min_size(image, max);
+    }
+    let (mut cx, mut cy) = image;
+    if cx == 0.0 || cy == 0.0 {
+        return image;
+    }
+    let x_coef = max.0 / cx;
+    let y_coef = max.1 / cy;
+    cy *= x_coef.max(y_coef);
+    cx *= x_coef.max(y_coef);
+    if cx > max.0 {
+        cy = cy * max.0 / cx;
+        cx = max.0;
+    }
+    if cy > max.1 {
+        cx = cx * max.1 / cy;
+        cy = max.1;
+    }
+    (cx, cy)
+}
+
+/// Batocera's `ImageIO::adjustPictureSize` on whole pixels: `image`
+/// scaled to fit in `max` keeping its aspect ratio, truncated (to cover it
+/// with `external_zoom`).
+pub fn adjust_picture_size(image: (i32, i32), max: (i32, i32), external_zoom: bool) -> (i32, i32) {
+    if external_zoom {
+        let (x, y) = get_picture_min_size(
+            (image.0 as f32, image.1 as f32),
+            (max.0 as f32, max.1 as f32),
+        );
+        return (x as i32, y as i32);
+    }
+    let (mut cx, mut cy) = image;
+    if cx == 0 || cy == 0 {
+        return image;
+    }
+    let x_coef = f64::from(max.0) / f64::from(cx);
+    let y_coef = f64::from(max.1) / f64::from(cy);
+    cy = (f64::from(cy) * x_coef.max(y_coef)) as i32;
+    cx = (f64::from(cx) * x_coef.max(y_coef)) as i32;
+    if cx > max.0 {
+        cy = (f64::from(cy) * f64::from(max.0) / f64::from(cx)) as i32;
+        cx = max.0;
+    }
+    if cy > max.1 {
+        cx = (f64::from(cx) * f64::from(max.1) / f64::from(cy)) as i32;
+        cy = max.1;
+    }
+    (cx, cy)
+}
+
+/// The size Batocera's `loadFromMemoryRGBA32` gives a `width` x `height`
+/// bitmap drawn at most `max` on a `screen` (`TextureData`'s bound: the
+/// screen, or the component's maximum size when smaller both ways): a
+/// bitmap larger than the bound either way is fitted to it (covers it with
+/// `external_zoom`), then into the screen; `None` when it keeps its size.
+pub fn batocera_load_size(
+    width: usize,
+    height: usize,
+    max: Option<MaxSizeInfo>,
+    screen: (i32, i32),
+) -> Option<(usize, usize)> {
+    // Don't load images greater than screen resolution
+    let mut bound = MaxSizeInfo::new(screen.0 as f32, screen.1 as f32, false);
+    if let Some(max) = max.filter(|m| !m.is_empty())
+        && max.width < bound.width
+        && max.height < bound.height
+    {
+        bound = max;
+    }
+    let max_x = crate::core::math::round(bound.width) as i64;
+    let max_y = crate::core::math::round(bound.height) as i64;
+    let (w, h) = (width as i64, height as i64);
+    if max_x <= 0 || max_y <= 0 || (w <= max_x && h <= max_y) {
+        return None;
+    }
+    let mut size = adjust_picture_size(
+        (width as i32, height as i32),
+        (max_x as i32, max_y as i32),
+        bound.external_zoom,
+    );
+    if size.0 > screen.0 || size.1 > screen.1 {
+        size = adjust_picture_size(size, screen, false);
+    }
+    let size = (size.0.max(0) as usize, size.1.max(0) as usize);
+    // (an empty result would be an empty texture: kept whole)
+    (size != (width, height) && size.0 > 0 && size.1 > 0).then_some(size)
+}
+
+/// One line of FreeImage's `CWeightsTable`: the first source texel and
+/// the weights of those it averages.
+struct Contribution {
+    left: usize,
+    weights: Vec<f64>,
+}
+
+/// FreeImage's `CWeightsTable` for its box filter (`FILTER_BOX`, half a
+/// texel wide), from `src` texels to `dst`: each destination texel
+/// averages the source texels its footprint covers, the weights
+/// normalized, the null ones at the right dropped.
+fn box_weights(dst: usize, src: usize) -> Vec<Contribution> {
+    const FILTER_WIDTH: f64 = 0.5;
+    let scale = dst as f64 / src as f64;
+    let (width, f_scale) = if scale < 1.0 {
+        // minification
+        (FILTER_WIDTH / scale, scale)
+    } else {
+        // magnification
+        (FILTER_WIDTH, 1.0)
+    };
+    // offset for discrete to continuous coordinate conversion
+    let offset = 0.5 / scale;
+    (0..dst)
+        .map(|u| {
+            // inverse mapping (discrete dst 'u' to continous source 'center')
+            let center = u as f64 / scale + offset;
+            // find the significant edge points that affect the pixel
+            let left = ((center - width + 0.5) as i64).max(0);
+            let right = ((center + width + 0.5) as i64).min(src as i64);
+            let mut weights: Vec<f64> = (left..right)
+                .map(|i| {
+                    let x = f_scale * (i as f64 + 0.5 - center);
+                    f_scale * if x.abs() <= FILTER_WIDTH { 1.0 } else { 0.0 }
+                })
+                .collect();
+            let total: f64 = weights.iter().sum();
+            if total > 0.0 && total != 1.0 {
+                // normalize weight of neighbouring points
+                for w in &mut weights {
+                    *w /= total;
+                }
+            }
+            // simplify the filter, discarding null weights at the right
+            while weights.last() == Some(&0.0) {
+                weights.pop();
+            }
+            Contribution {
+                left: left.max(0) as usize,
+                weights,
+            }
+        })
+        .collect()
+}
+
+/// One weighted sum of FreeImage's filters, rounded and clamped to a byte.
+fn filtered(sum: f64) -> u8 {
+    ((sum + 0.5) as i32).clamp(0, 255) as u8
+}
+
+/// FreeImage's `horizontalFilter`: each of the `height` rows of `src`
+/// (`sw` RGBA texels) resampled to `dw` texels.
+fn horizontal_filter(src: &[u8], sw: usize, height: usize, dw: usize) -> Vec<u8> {
+    let table = box_weights(dw, sw);
+    let mut dst = vec![0u8; dw * height * 4];
+    for (src_row, dst_row) in src.chunks_exact(sw * 4).zip(dst.chunks_exact_mut(dw * 4)) {
+        for (c, out) in table.iter().zip(dst_row.as_chunks_mut::<4>().0) {
+            let mut sum = [0f64; 4];
+            for (i, w) in c.weights.iter().enumerate() {
+                let p = &src_row[(c.left + i) * 4..(c.left + i) * 4 + 4];
+                for k in 0..4 {
+                    sum[k] += w * f64::from(p[k]);
+                }
+            }
+            for k in 0..4 {
+                out[k] = filtered(sum[k]);
+            }
+        }
+    }
+    dst
+}
+
+/// FreeImage's `verticalFilter`: each of the `width` columns of `src`
+/// (`sh` rows) resampled to `dh` rows.
+fn vertical_filter(src: &[u8], width: usize, sh: usize, dh: usize) -> Vec<u8> {
+    let table = box_weights(dh, sh);
+    let stride = width * 4;
+    let mut dst = vec![0u8; stride * dh];
+    for (y, c) in table.iter().enumerate() {
+        let out_row = &mut dst[y * stride..(y + 1) * stride];
+        for x in 0..width {
+            let mut sum = [0f64; 4];
+            for (i, w) in c.weights.iter().enumerate() {
+                let at = (c.left + i) * stride + x * 4;
+                let p = &src[at..at + 4];
+                for k in 0..4 {
+                    sum[k] += w * f64::from(p[k]);
+                }
+            }
+            for k in 0..4 {
+                out_row[x * 4 + k] = filtered(sum[k]);
+            }
+        }
+    }
+    dst
+}
+
+/// Batocera's `FreeImage_Rescale(bitmap, dw, dh, FILTER_BOX)` of RGBA
+/// texels (`sw` x `sh`, rows in FreeImage's bottom-up order): FreeImage
+/// 3.18's two-pass resampling, straight alpha, each pass rounded to bytes;
+/// horizontal first when the width shrinks or stays, else vertical first.
+pub fn rescale_box(src: &[u8], sw: usize, sh: usize, dw: usize, dh: usize) -> Vec<u8> {
+    if (sw, sh) == (dw, dh) {
+        return src.to_vec();
+    }
+    if dw <= sw {
+        let tmp = if sw != dw {
+            Cow::Owned(horizontal_filter(src, sw, sh, dw))
+        } else {
+            Cow::Borrowed(src)
+        };
+        if sh != dh {
+            vertical_filter(&tmp, dw, sh, dh)
+        } else {
+            tmp.into_owned()
+        }
+    } else {
+        let tmp = if sh != dh {
+            Cow::Owned(vertical_filter(src, sw, sh, dh))
+        } else {
+            Cow::Borrowed(src)
+        };
+        horizontal_filter(&tmp, sw, dh, dw)
     }
 }
 
@@ -197,5 +480,120 @@ mod tests {
         let mut one: Vec<u8> = (0..8).collect();
         flip_pixels_vert(&mut one, 2, 1);
         assert_eq!(one, (0..8).collect::<Vec<u8>>());
+    }
+    /// The pattern of the FreeImage reference: `(x * 37 + y * 91 + c * 53)
+    /// & 255` (rows bottom-up, as FreeImage's scanlines).
+    fn pattern(w: usize, h: usize) -> Vec<u8> {
+        let mut px = Vec::with_capacity(w * h * 4);
+        for y in 0..h {
+            for x in 0..w {
+                for c in 0..4 {
+                    px.push(((x * 37 + y * 91 + c * 53) & 255) as u8);
+                }
+            }
+        }
+        px
+    }
+
+    #[test]
+    fn box_rescale_is_freeimage_s() {
+        // FreeImage 3.18's FreeImage_Rescale(..., FILTER_BOX) of the same
+        // 32-bit bitmaps (60 random cases, magnified ones included, matched
+        // it byte for byte too)
+        assert_eq!(
+            rescale_box(&pattern(9, 7), 9, 7, 4, 3),
+            [
+                65, 118, 171, 160, 157, 167, 135, 102, 122, 111, 100, 153, 68, 121, 174,
+                163, //
+                121, 132, 142, 110, 100, 124, 120, 145, 136, 146, 156, 124, 124, 135, 145,
+                113, //
+                136, 125, 114, 167, 100, 153, 163, 131, 129, 118, 107, 96, 139, 128, 117, 170,
+            ]
+        );
+        assert_eq!(
+            rescale_box(&pattern(3, 2), 3, 2, 5, 4),
+            [
+                0, 53, 106, 159, 0, 53, 106, 159, 37, 90, 143, 196, 74, 127, 180, 233, 74, 127,
+                180, 233, //
+                0, 53, 106, 159, 0, 53, 106, 159, 37, 90, 143, 196, 74, 127, 180, 233, 74, 127,
+                180, 233, //
+                91, 144, 197, 250, 91, 144, 197, 250, 128, 181, 234, 31, 165, 218, 15, 68, 165,
+                218, 15, 68, //
+                91, 144, 197, 250, 91, 144, 197, 250, 128, 181, 234, 31, 165, 218, 15, 68, 165,
+                218, 15, 68,
+            ]
+        );
+        // same size: unchanged
+        assert_eq!(rescale_box(&pattern(3, 2), 3, 2, 3, 2), pattern(3, 2));
+    }
+
+    #[test]
+    fn picture_sizes_fit_or_cover() {
+        assert_eq!(
+            adjust_picture_size((640, 480), (320, 320), false),
+            (320, 240)
+        );
+        assert_eq!(
+            adjust_picture_size((480, 640), (320, 320), false),
+            (240, 320)
+        );
+        // truncated
+        assert_eq!(
+            adjust_picture_size((640, 479), (187, 140), false),
+            (187, 140)
+        );
+        assert_eq!(
+            adjust_picture_size((641, 479), (100, 100), false),
+            (100, 75)
+        );
+        // cover (minSize)
+        assert_eq!(
+            adjust_picture_size((640, 480), (320, 320), true),
+            (426, 320)
+        );
+        assert_eq!(adjust_picture_size((0, 480), (320, 320), false), (0, 480));
+        assert_eq!(
+            adjust_picture_size_f((640.0, 480.0), (100.0, 100.0), false),
+            (100.0, 75.0)
+        );
+    }
+
+    #[test]
+    fn batocera_rescales_bitmaps_larger_than_drawn_or_than_the_screen() {
+        let screen = (1280, 720);
+        // smaller than the screen and no maximum size: kept
+        assert_eq!(batocera_load_size(640, 480, None, screen), None);
+        // larger than the screen: fitted into it
+        assert_eq!(
+            batocera_load_size(1920, 1080, None, screen),
+            Some((1280, 720))
+        );
+        assert_eq!(
+            batocera_load_size(1000, 1000, None, screen),
+            Some((720, 720))
+        );
+        // the component's maximum size, when smaller than the screen both
+        // ways
+        let max = MaxSizeInfo::new(320.0, 240.0, false);
+        assert_eq!(
+            batocera_load_size(640, 480, Some(max), screen),
+            Some((320, 240))
+        );
+        assert_eq!(batocera_load_size(300, 200, Some(max), screen), None);
+        let wide = MaxSizeInfo::new(1500.0, 240.0, false);
+        assert_eq!(batocera_load_size(640, 480, Some(wide), screen), None);
+        // cover: scaled to cover the box, then fitted into the screen
+        let cover = MaxSizeInfo::new(200.0, 200.0, true);
+        assert_eq!(
+            batocera_load_size(640, 480, Some(cover), screen),
+            Some((266, 200))
+        );
+        assert_eq!(
+            batocera_load_size(100, 1000, Some(cover), screen),
+            Some((72, 720))
+        );
+        // empty maximum size: the screen's
+        let empty = MaxSizeInfo::new(1.0, 1.0, false);
+        assert_eq!(batocera_load_size(640, 480, Some(empty), screen), None);
     }
 }

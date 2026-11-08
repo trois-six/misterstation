@@ -20,7 +20,7 @@
 use std::cell::{Cell, RefCell};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use crate::core::image_io;
+use crate::core::image_io::{self, MaxSizeInfo};
 use crate::core::math;
 use crate::core::renderer::{self, TextureRef, TextureType};
 use crate::core::resources::resource_manager;
@@ -86,6 +86,43 @@ struct Inner {
     /// `OptimizeVRAM`: the 2x box steps the pixels in RAM / VRAM were
     /// reduced by ([`reduce`]); `width` and `height` stay the image's.
     reduction: u32,
+    /// Batocera's loading (a `batocera` theme, a Batocera installation):
+    /// bitmaps larger than the screen or than `mMaxSize` are rescaled when
+    /// they load ([`BatoceraLoad`]); `width` and `height` are then the
+    /// rescaled size, the source size the image's.
+    batocera: Option<BatoceraLoad>,
+}
+
+/// Batocera's load-time rescale of a texture's bitmap
+/// (`TextureData::initImageFromMemory`, `ImageIO::loadFromMemoryRGBA32`):
+/// the screen it is bounded by and its `mMaxSize` (`OptimizeVRAM`: the
+/// largest size its requesters draw it at).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BatoceraLoad {
+    pub screen: (i32, i32),
+    pub max_size: Option<MaxSizeInfo>,
+}
+
+impl Inner {
+    /// Batocera's `isMaxSizeValid`: the pixels loaded are not reduced
+    /// below the current `mMaxSize` (else they are loaded again).
+    fn is_max_size_valid(&self) -> bool {
+        let Some(max) = self.batocera.and_then(|b| b.max_size) else {
+            return true;
+        };
+        let (w, h) = (self.width as i32, self.height as i32);
+        let (pw, ph) = (self.source_width, self.source_height);
+        if w == 0 || h == 0 || pw == 0.0 || ph == 0.0 || max.is_empty() {
+            return true;
+        }
+        if math::round(pw) as i32 == w && math::round(ph) as i32 == h {
+            return true;
+        }
+        if max.width as i32 <= w || max.height as i32 <= h {
+            return true;
+        }
+        pw <= w as f32 || ph <= h as f32
+    }
 }
 
 impl Inner {
@@ -226,7 +263,23 @@ impl TextureDataShared {
     /// `initFromRGBA` for a decoded image: kept reduced by the steps its
     /// draw bound allows (`OptimizeVRAM`, see [`reduce`]); `width` and
     /// `height` stay the image's, so sizes and layout don't change.
+    ///
+    /// With Batocera's loading, Batocera's rescale instead
+    /// ([`BatoceraLoad`]).
     fn init_from_image(&self, image_rgba: Vec<u8>, width: usize, height: usize) -> bool {
+        let batocera = self.lock().batocera;
+        if let Some(load) = batocera {
+            let Some((w, h)) =
+                image_io::batocera_load_size(width, height, load.max_size, load.screen)
+            else {
+                return self.init_from_rgba_vec(image_rgba, width, height);
+            };
+            log::debug!("ImageIO : rescaling image from {width}x{height} to {w}x{h}");
+            // rescaled without holding the lock
+            let rescaled = image_io::rescale_box(&image_rgba, width, height, w, h);
+            drop(image_rgba);
+            return self.init_from_rgba_vec(rescaled, w, h);
+        }
         let mut steps = reduce::steps(width, height, self.lock().draw_bound);
         loop {
             if steps == 0 {
@@ -392,6 +445,7 @@ impl TextureDataShared {
                 scalable: inner.scalable,
                 reloadable: true,
                 draw_bound: inner.draw_bound,
+                batocera: inner.batocera,
                 ..Inner::default()
             }
         };
@@ -594,6 +648,55 @@ impl TextureData {
     /// most, set before the first load (`None`: unknown, kept whole).
     pub fn set_draw_bound(&self, bound: Option<(f32, f32)>) {
         self.shared.lock().draw_bound = bound;
+    }
+
+    /// Batocera's loading: the texture's bitmap is rescaled as Batocera's
+    /// when it loads ([`BatoceraLoad`]); set before the first load.
+    pub fn set_batocera_load(&self, load: BatoceraLoad) {
+        self.shared.lock().batocera = Some(load);
+    }
+
+    /// Whether the texture loads as Batocera's ([`Self::set_batocera_load`]).
+    pub fn is_batocera_load(&self) -> bool {
+        self.shared.lock().batocera.is_some()
+    }
+
+    /// Batocera's `setMaxSize` (`OptimizeVRAM`) then `isMaxSizeValid`:
+    /// before the first load the last requester's size is kept; once
+    /// loaded, a size giving the image more pixels either way replaces it.
+    /// Returns true when the loaded pixels are now too small: the caller
+    /// loads them again.
+    pub fn request_max_size(&self, max_size: MaxSizeInfo) -> bool {
+        let mut guard = self.shared.lock();
+        let inner = &mut *guard;
+        let Some(load) = inner.batocera.as_mut() else {
+            return false;
+        };
+        let loaded_size = (inner.source_width, inner.source_height);
+        match load.max_size {
+            Some(old) if loaded_size != (0.0, 0.0) => {
+                let image = (
+                    math::round(loaded_size.0) as i32,
+                    math::round(loaded_size.1) as i32,
+                );
+                let value = image_io::adjust_picture_size(
+                    image,
+                    (old.width as i32, old.height as i32),
+                    old.external_zoom,
+                );
+                let new_value = image_io::adjust_picture_size(
+                    image,
+                    (max_size.width as i32, max_size.height as i32),
+                    old.external_zoom,
+                );
+                if new_value.0 > value.0 || new_value.1 > value.1 {
+                    load.max_size = Some(max_size);
+                }
+            }
+            _ => load.max_size = Some(max_size),
+        }
+        let loaded = inner.uploaded || inner.data_rgba.is_some();
+        loaded && !inner.is_max_size_valid()
     }
 
     /// `OptimizeVRAM`: whether the image has a draw bound (else it is kept

@@ -14,8 +14,9 @@ use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::resource_manager::{self, IReloadable};
-use super::texture_data::{LoadStatus, TextureData, svg_cache};
+use super::texture_data::{BatoceraLoad, LoadStatus, TextureData, svg_cache};
 use super::texture_data_manager::{TextureDataManager, TextureKey};
+use crate::core::image_io::MaxSizeInfo;
 use crate::core::math::{Vec2, Vec2i};
 use crate::core::renderer::effects::{self, ImageEffects};
 use crate::core::renderer::{self, Pixels, TextureRef};
@@ -127,6 +128,30 @@ pub fn with_manager<R>(f: impl FnOnce(&TextureDataManager) -> R) -> R {
     TEXTURE_DATA_MANAGER.with(f)
 }
 
+/// What a requester tells of the size it draws an image at.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum DrawBound {
+    /// `OptimizeVRAM` as ported for ES's rendering: the box (screen
+    /// pixels, vertex rounding included) the image is drawn in at most
+    /// (see [`TextureResource::get_bounded`]).
+    Box(Vec2),
+    /// Batocera's loading: the image's `MaxSizeInfo` (`getMaxSizeInfo`),
+    /// the size Batocera rescales it to when it loads (see
+    /// [`batocera_loading`]).
+    Max(MaxSizeInfo),
+}
+
+/// Whether the textures created now load as Batocera's (owner's rule: a
+/// `batocera` theme, or a Batocera installation): a bitmap larger than the
+/// screen, or (`OptimizeVRAM`) than its requesters draw it, is rescaled
+/// when it loads with Batocera's box filter
+/// (`ImageIO::loadFromMemoryRGBA32`), on every renderer; RetroPie themes
+/// elsewhere keep ES's whole images (and `OptimizeVRAM`'s 2x steps on the
+/// software renderer).
+pub fn batocera_loading() -> bool {
+    crate::core::installation::is_batocera() || renderer::batocera_rendering()
+}
+
 /// How a dynamic texture is loaded when it is created.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Load {
@@ -163,7 +188,7 @@ impl TextureResource {
         tile: bool,
         dynamic: bool,
         load: Load,
-        bound: Option<(f32, f32)>,
+        bound: Option<DrawBound>,
     ) -> Rc<Self> {
         let key = NEXT_KEY.fetch_add(1, Ordering::Relaxed);
         let mut texture_data = None;
@@ -179,7 +204,7 @@ impl TextureResource {
                 with_manager(|m| {
                     let data = m.add(key, tile);
                     data.init_from_path(path);
-                    data.set_draw_bound(bound);
+                    configure(&data, bound, tile);
                     // Load the texture - either blocking or async via the
                     // background thread (Batocera's AsyncImages: once it
                     // is drawn)
@@ -194,7 +219,7 @@ impl TextureResource {
                 let data = Rc::new(TextureData::new(tile));
                 texture_data = Some(data.clone());
                 data.init_from_path(path);
-                data.set_draw_bound(bound);
+                configure(&data, bound, tile);
                 // Non-dynamic textures are always loaded immediately
                 // (blocking)
                 data.load();
@@ -210,7 +235,9 @@ impl TextureResource {
         } else {
             // Create a texture managed by this class because it cannot be
             // dynamically loaded and unloaded
-            texture_data = Some(Rc::new(TextureData::new(tile)));
+            let data = Rc::new(TextureData::new(tile));
+            configure(&data, None, tile);
+            texture_data = Some(data);
         }
 
         let own = texture_data.is_some();
@@ -356,7 +383,7 @@ impl TextureResource {
         force_load: bool,
         dynamic: bool,
         block: bool,
-        bound: Option<Vec2>,
+        bound: Option<DrawBound>,
         grow: bool,
     ) -> Rc<TextureResource> {
         Self::get_shared(path, tile, force_load, dynamic, block, bound, grow, 0)
@@ -373,7 +400,7 @@ impl TextureResource {
         force_load: bool,
         dynamic: bool,
         block: bool,
-        bound: Option<Vec2>,
+        bound: Option<DrawBound>,
         grow: bool,
         share: u64,
     ) -> Rc<TextureResource> {
@@ -387,7 +414,7 @@ impl TextureResource {
     /// creates reads nothing until [`TextureResource::request_load`]
     /// queues it for the loader thread, at its first draw; its size is
     /// known once loaded ([`TextureResource::update_texture_size`]).
-    pub fn get_on_draw(path: &str, tile: bool, bound: Option<Vec2>, share: u64) -> Rc<Self> {
+    pub fn get_on_draw(path: &str, tile: bool, bound: Option<DrawBound>, share: u64) -> Rc<Self> {
         Self::get_with(path, tile, false, true, Load::OnDraw, bound, false, share)
     }
 
@@ -399,11 +426,10 @@ impl TextureResource {
         force_load: bool,
         dynamic: bool,
         load: Load,
-        bound: Option<Vec2>,
+        bound: Option<DrawBound>,
         grow: bool,
         share: u64,
     ) -> Rc<TextureResource> {
-        let bound = draw_bound(bound, tile);
         // Avoid getCanonicalPath here — it calls stat on every path component
         // to resolve symlinks, which blocks the main thread. Use
         // getGenericPath (pure string normalization) instead. Built-in
@@ -547,22 +573,36 @@ impl TextureResource {
     /// most (`None`: at any size; see [`TextureResource::get_bounded`]).
     /// Pixels reduced more than the new bound allows are reloaded at once
     /// (blocking, before they are drawn again).
-    pub fn request_draw_bound(&self, bound: Option<Vec2>) {
+    ///
+    /// With Batocera's loading, Batocera's `setMaxSize`: a larger size
+    /// than the pixels were rescaled for reloads them.
+    pub fn request_draw_bound(&self, bound: Option<DrawBound>) {
         let Some(data) = self.peek_data() else { return };
         // a whole texture stays whole: nothing to tell
-        if data.is_bounded() {
-            self.apply_draw_bound(&data, draw_bound(bound, data.tiled()));
+        if data.is_bounded() || data.is_batocera_load() {
+            self.apply_draw_bound(&data, bound);
         }
     }
 
-    fn apply_draw_bound(&self, data: &Rc<TextureData>, bound: Option<(f32, f32)>) {
-        if data.request_draw_bound(bound) {
+    fn apply_draw_bound(&self, data: &Rc<TextureData>, bound: Option<DrawBound>) {
+        let reload = if data.is_batocera_load() {
+            max_size(bound).is_some_and(|m| data.request_max_size(m))
+        } else {
+            data.request_draw_bound(draw_bound(bound, data.tiled()))
+        };
+        if reload {
             data.release_vram();
             data.release_ram();
             if self.texture_data.is_some() {
                 data.load();
             } else {
                 with_manager(|m| m.load(data, true));
+            }
+            // Batocera's rescale: the texels' size changed (the source
+            // size stays the image's)
+            if data.is_batocera_load() && data.load_status() == LoadStatus::Loaded {
+                self.size
+                    .set(Vec2i::new(data.width() as i32, data.height() as i32));
             }
         }
     }
@@ -818,10 +858,33 @@ fn is_real_folder(path: &str) -> bool {
 
 /// A requester's draw bound as the texture data keeps it: `None` when
 /// `OptimizeVRAM` doesn't apply.
-fn draw_bound(bound: Option<Vec2>, tile: bool) -> Option<(f32, f32)> {
-    bound
-        .filter(|_| !tile && optimize_vram())
-        .map(|b| (b.x, b.y))
+fn draw_bound(bound: Option<DrawBound>, tile: bool) -> Option<(f32, f32)> {
+    match bound {
+        Some(DrawBound::Box(b)) if !tile && optimize_vram() => Some((b.x, b.y)),
+        _ => None,
+    }
+}
+
+/// A requester's `MaxSizeInfo` as Batocera's texture data keeps it
+/// (`setMaxSize`): only with `OptimizeVRAM`, and when not empty.
+fn max_size(bound: Option<DrawBound>) -> Option<MaxSizeInfo> {
+    match bound {
+        Some(DrawBound::Max(m)) if !m.is_empty() && settings::get_bool("OptimizeVRAM") => Some(m),
+        _ => None,
+    }
+}
+
+/// Sets how a new texture data loads: as Batocera's
+/// ([`batocera_loading`]) or with ES's `OptimizeVRAM` bound.
+fn configure(data: &TextureData, bound: Option<DrawBound>, tile: bool) {
+    if batocera_loading() {
+        data.set_batocera_load(BatoceraLoad {
+            screen: (renderer::get_screen_width(), renderer::get_screen_height()),
+            max_size: max_size(bound),
+        });
+    } else {
+        data.set_draw_bound(draw_bound(bound, tile));
+    }
 }
 
 /// `TextureResource::getTotalMemUsage`.
