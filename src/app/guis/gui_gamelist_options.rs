@@ -26,7 +26,10 @@
 //!   COLLECTION in a custom collection, CREATE NEW DYNAMIC COLLECTION from
 //!   the current filters of a game system;
 //! * OPTIONS: ADVANCED SYSTEM OPTIONS (options engine), ES's metadata
-//!   editor entry.
+//!   editor entry; on a Batocera installation, VIEW PAD TO KEYBOARD
+//!   INFORMATION before it when the game or its system has a
+//!   pad-to-keyboard mapping (the system's file is read when the menu
+//!   opens, as Batocera does).
 //!
 //! Group headers show only with a theme styling them (menu framework).
 
@@ -920,11 +923,25 @@ impl GuiGamelistOptions {
         if full && !options_placeholder {
             let src_system = file.get_source_file_data().get_system();
             let sys_options = if !system.is_game_system() || system.is_group_system() {
-                src_system
+                src_system.clone()
             } else {
                 system.clone()
             };
             if gui_system_options::has_options(&sys_options) {
+                // Batocera's pad-to-keyboard information (evmapy), on a
+                // Batocera installation: the game's mapping, else its
+                // system's
+                if let Some(container) = pad_to_key_information(&file, &src_system) {
+                    entry(
+                        tr("VIEW PAD TO KEYBOARD INFORMATION"),
+                        true,
+                        Rc::new(move || {
+                            crate::app::guis::gui_key_mapping_editor::edit_keyboard_mappings(
+                                &container, false,
+                            )
+                        }),
+                    );
+                }
                 entry(
                     tr("ADVANCED SYSTEM OPTIONS"),
                     true,
@@ -1179,6 +1196,26 @@ impl GuiComponent for GuiGamelistOptions {
         ));
         prompts
     }
+}
+
+/// What VIEW PAD TO KEYBOARD INFORMATION shows on a Batocera
+/// installation: the game's mapping, else its system's when valid; `None`
+/// elsewhere (no file read).
+fn pad_to_key_information(
+    file: &FileDataRef,
+    src_system: &SystemDataRef,
+) -> Option<crate::app::keyboard_mapping::MapContainer> {
+    use crate::app::keyboard_mapping::{self, MapContainer};
+
+    if !crate::core::installation::is_batocera() {
+        return None;
+    }
+    if keyboard_mapping::game_has_keyboard_mapping(file) {
+        return Some(MapContainer::Game(file.clone()));
+    }
+    keyboard_mapping::system_keyboard_mapping(src_system)
+        .is_valid()
+        .then(|| MapContainer::System(src_system.clone()))
 }
 
 #[cfg(test)]

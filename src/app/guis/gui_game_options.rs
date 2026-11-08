@@ -14,7 +14,10 @@
 //!   collection's folder.
 //! * OPTIONS (full UI mode): SCRAPE (G-7), ADVANCED GAME OPTIONS (the
 //!   options engine, E4/E5: `gui_system_options::open_game_options`),
-//!   EDIT THIS GAME'S METADATA / EDIT FOLDER METADATA.
+//!   EDIT THIS GAME'S METADATA / EDIT FOLDER METADATA. On a Batocera
+//!   installation with `evmapy`, EDIT / CREATE PADTOKEY PROFILE after
+//!   SCRAPE (`gui_key_mapping_editor`); VIEW PAD TO KEYBOARD INFORMATION
+//!   instead of OPTIONS for a game with a mapping.
 //!
 //! Entries appear only when their feature is available: the netplay and
 //! NFC / Zaparoo entries come with the features providing them.
@@ -42,8 +45,10 @@ use crate::app::file_sorts;
 use crate::app::guis::gui_game_scraper::GuiGameScraper;
 use crate::app::guis::gui_gamelist_options::is_dynamic_collection;
 use crate::app::guis::gui_image_viewer;
+use crate::app::guis::gui_key_mapping_editor;
 use crate::app::guis::gui_meta_data_ed::{Callback, GuiMetaDataEd};
 use crate::app::guis::gui_settings::{self, GuiSettings};
+use crate::app::keyboard_mapping::{self, MapContainer};
 use crate::app::scrapers::scraper::{ScraperSearchParams, ScraperSearchResult};
 use crate::app::system_data::{self, SystemDataRef};
 use crate::app::views::gamelist::hooks;
@@ -291,6 +296,33 @@ pub fn cheevos_incompatibility(game: &FileDataRef) -> Option<String> {
     Some(msg)
 }
 
+/// The pad-to-keyboard entry of the game's OPTIONS on a Batocera
+/// installation with `evmapy`: EDIT PADTOKEY PROFILE for a game with its
+/// own mapping, else CREATE PADTOKEY PROFILE when its emulator and core
+/// have the `padtokeyboard` feature; none for a folder or elsewhere.
+pub fn pad_to_key_entry(game: &FileDataRef) -> Option<&'static str> {
+    use crate::app::api_system::{self, ScriptId};
+    use crate::app::custom_features::{self, Flags};
+
+    if !crate::core::installation::is_batocera()
+        || game.get_type() == FileType::Folder
+        || !api_system::is_scripting_supported(ScriptId::Evmapy)
+    {
+        return None;
+    }
+    if keyboard_mapping::game_has_keyboard_mapping(game) {
+        return Some(tr("EDIT PADTOKEY PROFILE"));
+    }
+    let system = game.get_source_file_data().get_system();
+    custom_features::is_feature_supported(
+        system.get_name(),
+        &game.get_emulator(true),
+        &game.get_core(true),
+        Flags::PAD_TO_KEYBOARD,
+    )
+    .then(|| tr("CREATE PADTOKEY PROFILE"))
+}
+
 /// Opens the list of the games similar to `game`; picking one shows it
 /// in its system's game list.
 fn open_similar_games(game: &FileDataRef) {
@@ -452,6 +484,17 @@ impl State {
 
         window::push_gui(gui_component::make(scr));
 
+        self.close();
+    }
+
+    /// EDIT / CREATE PADTOKEY PROFILE, VIEW PAD TO KEYBOARD INFORMATION
+    /// (`GuiMenu::editKeyboardMappings`): the game's pad-to-keyboard
+    /// editor, then the menu closes.
+    fn edit_keyboard_mappings(&self, editable: bool) {
+        gui_key_mapping_editor::edit_keyboard_mappings(
+            &MapContainer::Game(self.game.clone()),
+            editable,
+        );
         self.close();
     }
 
@@ -722,6 +765,13 @@ impl GuiGameOptions {
             let s = state.clone();
             entry(tr("SCRAPE"), Rc::new(move || s.scrape()));
 
+            // Batocera's pad-to-keyboard profiles (evmapy), on a Batocera
+            // installation
+            if let Some(label) = pad_to_key_entry(game) {
+                let s = state.clone();
+                entry(label, Rc::new(move || s.edit_keyboard_mappings(true)));
+            }
+
             if game.get_type() != FileType::Folder && ext::has_options(&source.get_system()) {
                 has_advanced_game_options = true;
                 let s = state.clone();
@@ -739,6 +789,14 @@ impl GuiGameOptions {
                     tr("EDIT THIS GAME'S METADATA")
                 },
                 Rc::new(move || s.open_meta_data_ed()),
+            );
+        } else if crate::core::installation::is_batocera()
+            && keyboard_mapping::game_has_keyboard_mapping(game)
+        {
+            let s = state.clone();
+            entry(
+                tr("VIEW PAD TO KEYBOARD INFORMATION"),
+                Rc::new(move || s.edit_keyboard_mappings(false)),
             );
         }
 

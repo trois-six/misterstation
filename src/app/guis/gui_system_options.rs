@@ -386,6 +386,7 @@ fn build(settings: &mut GuiSettings, ctx: &Context) -> Option<(StringList, Strin
 
     // the options of the emulator and core in use
     let Some(catalog) = custom_features::get() else {
+        add_pad_to_key(settings, ctx);
         add_startup_game(settings, ctx);
         return emulator_choice;
     };
@@ -418,8 +419,46 @@ fn build(settings: &mut GuiSettings, ctx: &Context) -> Option<(StringList, Strin
         );
     }
 
+    add_pad_to_key(settings, ctx);
     add_startup_game(settings, ctx);
     emulator_choice
+}
+
+/// EDIT / CREATE PADTOKEY PROFILE in a system's options, on a Batocera
+/// installation with `evmapy`, when the system's emulator and core have
+/// the `padtokeyboard` feature: the system's pad-to-keyboard editor
+/// (`gui_key_mapping_editor`).
+fn add_pad_to_key(settings: &mut GuiSettings, ctx: &Context) {
+    use crate::app::api_system::{self, ScriptId};
+    use crate::app::keyboard_mapping::MapContainer;
+
+    if ctx.file.is_some()
+        || !crate::core::installation::is_batocera()
+        || !api_system::is_scripting_supported(ScriptId::Evmapy)
+        || !ctx
+            .system
+            .is_current_feature_supported(Flags::PAD_TO_KEYBOARD)
+    {
+        return;
+    }
+    let label = if ctx.system.has_keyboard_mapping() {
+        tr("EDIT PADTOKEY PROFILE")
+    } else {
+        tr("CREATE PADTOKEY PROFILE")
+    };
+    let system = ctx.system.clone();
+    settings.add_entry(
+        label,
+        true,
+        Some(Rc::new(move || {
+            crate::app::guis::gui_key_mapping_editor::edit_keyboard_mappings(
+                &MapContainer::System(system.clone()),
+                true,
+            )
+        })),
+        false,
+        false,
+    );
 }
 
 /// The EMULATOR list: AUTO, then each emulator, or each `emulator: core`

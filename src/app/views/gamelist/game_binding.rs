@@ -186,6 +186,13 @@ pub fn game_property(file: &FileDataRef, path: &str) -> Option<BoundValue> {
         }
         // Batocera's `getGenre()`: the genres in the UI language
         "genre" => return s(crate::app::genres::display_genre(&file.metadata.borrow())),
+        // a pad-to-keyboard file of the game (Batocera installation only:
+        // false elsewhere, without a file check)
+        "hasKeyboardMapping" => {
+            return b(crate::app::keyboard_mapping::game_has_keyboard_mapping(
+                file,
+            ));
+        }
         "systemName" => return s(bindable_system(file).get_full_name()),
         // GameNameFormatter (V4): the decorated name (bindings are only in
         // `batocera` themes); a text has no image, so no region flag
