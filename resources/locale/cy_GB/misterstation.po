@@ -174,6 +174,9 @@ msgstr "CASGLIADAU GEMAU WEDI'I ADDASU"
 msgid "back"
 msgstr "NÔL"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "GOSODIADAU RHEOLYDDION"
+
 msgid "SETTINGS"
 msgstr "GOSODIADAU"
 
@@ -852,14 +855,130 @@ msgstr "DIOGELWCH"
 msgid "STORAGE"
 msgstr "STORFA"
 
-msgid "KEYBOARD"
-msgstr "ALWEDDFWRDD"
+msgid "VIDEO MODE"
+msgstr "MODD FIDEO"
+
+msgid "REWIND"
+msgstr "AILDDIRWYN"
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "GRADDFA CYFANRIF (PIXEL PERFFAITH)"
+
+msgid "LATENCY REDUCTION"
+msgstr "LLEIHAU HWYRNI"
+
+msgid "AI GAME TRANSLATION"
+msgstr "CYFIEITHU AI GÊM"
+
+msgid "Full"
+msgstr "Llawn"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "FFRAMAU RHEDEG-YMLAEN"
+
+msgid "TARGET LANGUAGE"
+msgstr "IAITH TARGED"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "SAIB AR SGRIN CYFIEITHU"
+
+msgid "VOLUME"
+msgstr "LEFEL SAIN"
+
+msgid "SOUNDS"
+msgstr "SEINIAU"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "GALLUOGI SAIN FIDEO"
+
+msgid "SOFTWARE UPDATES"
+msgstr "DIWEDDARIADAU MEDDALWEDD"
+
+msgid "CHECK FOR UPDATES"
+msgstr "GWIRIO AM DDIWEDDARIADAU"
+
+msgid "UPDATE TYPE"
+msgstr "MATH O DDIWEDDARIAD"
+
+msgid "VERSION"
+msgstr "FERSIWN"
+
+msgid "USER DISK USAGE"
+msgstr "DISG DEFNYDDWR A DEFNYDDIWYD"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "SYSTEM DISG A DEFNYDDIWYD"
+
+msgid "IP ADDRESS"
+msgstr "CYFEIRIAD IP"
 
 msgid "CONNECTED"
 msgstr "WEDI CYSYLLTU"
 
 msgid "NOT CONNECTED"
 msgstr "HEB EI GYSYLLTU"
+
+msgid "INTERNET STATUS"
+msgstr "STATWS RHYNGRWYD"
+
+msgid "HOSTNAME"
+msgstr "ENW HOST"
+
+#. Batocera: default
+msgid "DEFAULT"
+msgstr "rhagosodiad"
+
+msgid "ENHANCED"
+msgstr "GWELL"
+
+#. Batocera: instant
+msgid "INSTANT"
+msgstr "amrantiad"
+
+msgid "HARDWARE"
+msgstr "CALEDWEDD"
+
+msgid "ADVANCED"
+msgstr "UWCH"
+
+msgid "BRIGHTNESS"
+msgstr "DISGLEIRDEB"
+
+msgid "VIDEO OUTPUT"
+msgstr "ALLBWN FIDEO"
+
+msgid "AUDIO OUTPUT"
+msgstr "ALLBWN SAIN"
+
+msgid "OVERCLOCK"
+msgstr "TROSGLOCIO"
+
+msgid "STORAGE DEVICE"
+msgstr "DYFAIS STORIO"
+
+msgid "ENFORCE SECURITY"
+msgstr "GORFODI DIOGELWCH"
+
+msgid "ROOT PASSWORD"
+msgstr "CYFINAIR GWREIDDIO"
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "CREU FFEIL CEFNOGAETH"
+
+msgid "DATA MANAGEMENT"
+msgstr "RHEOLI DATA"
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "ARBED METADATA WRTH ADAEL"
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "ALWEDDFWRDD AR SGRIN"
+
+msgid "KEYBOARD"
+msgstr "ALWEDDFWRDD"
 
 msgid "REFRESH"
 msgstr "ADNEWYDDU"
@@ -880,19 +999,6 @@ msgstr "Batri"
 msgid "TEMPERATURE"
 msgstr "Tymheredd"
 
-msgid "HOSTNAME"
-msgstr "ENW HOST"
-
-msgid "IP ADDRESS"
-msgstr "CYFEIRIAD IP"
-
-msgid "VIDEO OUTPUT"
-msgstr "ALLBWN FIDEO"
-
-#. Batocera: default
-msgid "DEFAULT"
-msgstr "rhagosodiad"
-
 msgctxt "mister.ini"
 msgid "INPUT"
 msgstr "MEWNBWN"
@@ -912,15 +1018,9 @@ msgstr "CHWILIO RHWYDWEITHIAU WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "HEB FFEINDIO RHWYDWEITHIAU WI-FI"
 
-msgid "ROOT PASSWORD"
-msgstr "CYFINAIR GWREIDDIO"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Llwytho…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "GWIRIO AM DDIWEDDARIADAU"
 
 msgid "START UPDATE"
 msgstr "DECHRAU DIWEDDARIAD"
@@ -960,8 +1060,13 @@ msgstr[5] "{} GEMAU"
 msgid "quick access"
 msgstr "MYNEDIAD CYFLYM"
 
-msgid "Full"
-msgstr "Llawn"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CHWILIO"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "FFEILIAU"
 
 msgid "Kiosk"
 msgstr "Ciosg"

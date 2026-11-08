@@ -204,6 +204,9 @@ msgstr "ΠΙΣΩ"
 msgid "CONTROLLER SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΧΕΙΡΙΣΤΗΡΙΩΝ"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "ΡΥΘΜΙΣΕΙΣ ΧΕΙΡΙΣΤΗΡΙΩΝ & BLUETOOTH"
+
 msgid "SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ"
 
@@ -212,6 +215,9 @@ msgstr "ΧΑΡΤΟΓΡΑΦΗΣΗ ΧΕΙΡΙΣΤΗΡΙΟΥ"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ BLUETOOTH"
 
 msgid "DISPLAY OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ ΕΜΦΑΝΙΣΗΣ"
@@ -1190,12 +1196,113 @@ msgstr "ΑΣΦΑΛΕΙΑ"
 msgid "STORAGE"
 msgstr "ΑΠΟΘΗΚΕΥΣΗ"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} αποσυνθεθηκε"
+msgid "USER INTERFACE SETTINGS"
+msgstr "ΡΥΘΜΙΣΕΙΣ ΔΙΕΠΑΦΗΣ ΧΡΗΣΤΗ"
 
-msgid "KEYBOARD"
-msgstr "ΠΛΗΚΤΡΟΛΟΓΙΟ"
+msgid "AUTO SAVE/LOAD"
+msgstr "ΑΥΤΟΜΑΤΗ ΑΠΟΘΗΚΕΥΣΗ/ΦΟΡΤΩΣΗ"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "ΑΥΞΗΤΙΚΗ ΑΠΟΘΗΚΕΥΣΗ ΚΑΤΑΣΤΑΣΗΣ ΠΑΙΧΝΙΔΙΟΥ"
+
+msgid "INCREMENT PER SAVE"
+msgstr "ΑΥΞΗΣΗ ΑΝΑ ΠΑΙΧΝΙΔΙ"
+
+msgid "INCREMENT SLOT"
+msgstr "ΑΥΞΗΤΙΚΗ ΘΕΣΗ"
+
+msgid "DO NOT INCREMENT"
+msgstr "ΝΑ ΜΗΝ ΑΥΞΗΘΕΙ"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "ΠΡΟΒΟΛΗ ΔΙΑΧΕΙΡΙΣΤΗ ΚΑΤΑΣΤΑΣΗΣ ΠΑΙΧΝΙΔΙΩΝ"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Προβολη διαχειριστη καταστασης πριν την εναρξη παιχνιδιου."
+
+msgid "IF NOT EMPTY"
+msgstr "ΕΑΝ ΔΕΝ ΕΙΝΑΙ ΑΔΕΙΟ"
+
+msgid "VIDEO MODE"
+msgstr "ΛΕΙΤΟΥΡΓΙΑ ΒΙΝΤΕΟ"
+
+msgid "REWIND"
+msgstr "ΑΝΑΔΙΠΛΩΣΗ"
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "ΚΛΙΜΑΚΑ INTEGER (ΤΕΛΕΙΟΤΗΤΑ PIXEL)"
+
+msgid "LATENCY REDUCTION"
+msgstr "ΜΕΙΩΣΗ LATENCY"
+
+msgid "AI GAME TRANSLATION"
+msgstr "ΜΕΤΑΦΡΑΣΗ ΠΑΙΧΝΙΔΙΟΥ ΤN"
+
+msgid "Full"
+msgstr "Ολοκληρο"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "RUN-AHEAD ΚΑΡΕ"
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΥΠΗΡΕΣΙΑΣ ΜΕΤΑΦΡΑΣΗΣ TN"
+
+msgid "TARGET LANGUAGE"
+msgstr "ΕΝΔΕΙΚΤΙΚΗ ΓΛΩΣΣΑ"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "ΔΙΑΔΡΟΜΗ ΥΠΗΡΕΣΙΑΣ ΜΕΤΑΦΡΑΣΗΣ ΤΝ"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "ΠΑΥΣΗ ΣΤΗΝ ΜΕΤΑΦΡΑΣΜΕΝΗ ΟΘΟΝΗ"
+
+msgid "APPEARANCE"
+msgstr "ΕΜΦΑΝΙΣΗ"
+
+msgid "LIST TRANSITION"
+msgstr "ΜΕΤΑΒΑΣΗ ΛΙΣΤΑΣ"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "ΠΡΟΒΟΛΗ ΦΑΚΕΛΩΝ ΠΡΩΤΑ"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "ΑΓΝΟΗΣΗ ΚΥΡΙΩΝ ΑΡΘΡΩΝ ΚΑΤΑ ΤΗΝ ΤΑΞΙΝΟΜΗΣΗ"
+
+msgid "VOLUME"
+msgstr "ΕΝΤΑΣΗ"
+
+msgid "SOUNDS"
+msgstr "ΗΧΟΙ"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΗΧΩΝ ΒΙΝΤΕΟ"
+
+msgid "SOFTWARE UPDATES"
+msgstr "ΑΝΑΒΑΘΜΙΣΕΙΣ ΛΟΓΙΣΜΙΚΟΥ"
+
+msgid "CHECK FOR UPDATES"
+msgstr "ΕΛΕΓΧΟΣ ΓΙΑ ΑΝΑΒΑΘΜΙΣΕΙΣ"
+
+msgid "UPDATE TYPE"
+msgstr "ΤΥΠΟΣ ΑΝΑΒΑΘΜΙΣΗΣ"
+
+msgid "VERSION"
+msgstr "ΕΚΔΟΣΗ"
+
+msgid "USER DISK USAGE"
+msgstr "ΧΡΗΣΗ ΔΙΣΚΟΥ (ΑΠΟ) ΧΡΗΣΤΗ"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "ΧΡΗΣΗ ΔΙΣΚΟΥ (ΑΠΟ) ΣΥΣΤΗΜΑ"
+
+msgid "DISABLE PLANE MODE"
+msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΣΗ ΛΕΙΤΟΥΡΓΙΑΣ ΑΕΡΟΠΛΑΝΟΥ"
+
+msgid "ENABLE PLANE MODE"
+msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΛΕΙΤΟΥΡΓΙΑΣ ΑΕΡΟΠΛΑΝΟΥ"
+
+msgid "IP ADDRESS"
+msgstr "ΔΙΕΥΘΥΝΣΗ IP"
 
 msgid "CONNECTED"
 msgstr "ΣΥΝΔΕΔΕΜΕΝΟ"
@@ -1203,15 +1310,141 @@ msgstr "ΣΥΝΔΕΔΕΜΕΝΟ"
 msgid "NOT CONNECTED"
 msgstr "ΜΗ ΣΥΝΔΕΔΕΜΕΝΟ"
 
+msgid "INTERNET STATUS"
+msgstr "ΚΑΤΑΣΤΑΣΗ ΙΝΤΕΡΝΕΤ"
+
+msgid "HOSTNAME"
+msgstr "ΟΝΟΜΑ ΥΠΟΛΟΓΙΣΤΗ"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "ΕΠΙΛΕΞΤΕ ΤΗΝ ΖΩΝΗ ΩΡΑΣ"
+
+msgid "TIME ZONE"
+msgstr "ΖΩΝΗ ΩΡΑΣ"
+
+msgid "POWER SAVING MODE"
+msgstr "ΛΕΙΤΟΥΡΓΙΑ ΕΞΟΙΚΟΝΟΜΗΣΗΣ ΕΝΕΡΓΕΙΑΣ"
+
+msgid "DEFAULT"
+msgstr "ΠΡΟΚΑΘΟΡΙΣΜΕΝΟ"
+
+msgid "ENHANCED"
+msgstr "ΕΝΙΣΧΥΜΕΝΟ"
+
+msgid "INSTANT"
+msgstr "ΣΤΙΓΜΙΑΙΟ"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Μειωνει την κατανάλωση ενεργειας οταν ειναι σε αδρανεια (χρησιμο για handhelds)."
+
+msgid "HARDWARE"
+msgstr "ΥΛΙΚΟ"
+
+msgid "ADVANCED"
+msgstr "ΠΡΟΧΩΡΗΜΕΝΟΣ"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "ΕΠΙΛΟΓΕΣ ΠΡΟΓΡΑΜΜΑΤΙΣΤΗ FRONTEND"
+
+msgid "USER INTERFACE MODE"
+msgstr "ΛΕΙΤΟΥΡΓΙΑ ΔΙΕΠΑΦΗΣ ΧΡΗΣΤΗ"
+
+msgid "BRIGHTNESS"
+msgstr "ΦΩΤΕΙΝΟΤΗΤΑ"
+
+msgid "VIDEO OUTPUT"
+msgstr "ΕΞΟΔΟΣ ΒΙΝΤΕΟ"
+
+msgid "AUDIO OUTPUT"
+msgstr "ΕΞΟΔΟΣ ΗΧΟΥ"
+
+msgid "AUDIO PROFILE"
+msgstr "ΠΡΟΦΙΛ ΗΧΟΥ"
+
+msgid "SCREEN ROTATION"
+msgstr "ΠΕΡΙΣΤΡΟΦΗ ΟΘΟΝΗΣ"
+
+msgid "0 DEGREES"
+msgstr "0 ΜΟΙΡΕΣ"
+
+msgid "90 DEGREES"
+msgstr "90 ΜΟΙΡΕΣ"
+
+msgid "180 DEGREES"
+msgstr "180 ΜΟΙΡΕΣ"
+
+msgid "270 DEGREES"
+msgstr "270 ΜΟΙΡΕΣ"
+
+msgid "OVERCLOCK"
+msgstr "ΥΠΕΡΧΡΟΝΙΣΜΟΣ"
+
+msgid "STORAGE DEVICE"
+msgstr "ΣΥΣΚΕΥΗ ΑΠΟΘΗΚΕΥΣΗΣ"
+
+msgid "ENFORCE SECURITY"
+msgstr "ΕΦΑΡΜΟΓΗ ΑΣΦΑΛΕΙΑΣ"
+
+msgid "Require a password for accessing the network share."
+msgstr "Χρειαζεται κωδικος εισοδου για προσβαση σε δίσκο δικτυου."
+
+msgid "ROOT PASSWORD"
+msgstr "ΚΩΔΙΚΟΣ ΔΙΑΧΕΙΡΙΣΤΗ"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "ΔΗΜΙΟΥΡΓΙΑ ΥΠΟΣΤΗΡΙΚΤΙΚΟΥ ΑΡΧΕΙΟΥ"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"ΔΗΜΙΟΥΡΓΙΑ ΑΡΧΕΙΟΥ ΥΠΟΣΤΗΡΙΞΗΣ? ΘΑ ΣΥΜΠΕΡΙΦΘΟΥΝ ΟΛΑ ΤΑ ΔΕΔΟΜΕΝΑ ΣΤΟΝ ΦΑΚΕΛΟ ΣΥΣΤΗΜΑΤΟΣ."
+
+msgid "DISPLAY SETTINGS"
+msgstr "ΡΥΘΜΙΣΕΙΣ ΟΘΟΝΗΣ"
+
+msgid "DATA MANAGEMENT"
+msgstr "ΔΙΑΧΕΙΡΙΣΗ ΔΕΔΟΜΕΝΩΝ"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "ΑΓΝΟΗΣΗ ΠΕΡΙΕΧΟΜΕΝΟΥ ΠΟΛΥΑΡΧΕΙΩΝ ΔΙΣΚΟΥ (CUE/GDI/CCD/M3U)"
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "ΑΠΟΘΗΚΕΥΣΗ ΜΕΤΑΔΕΔΟΜΕΝΩΝ ΚΑΤΑ ΤΗΝ ΕΞΟΔΟ"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "ΜΟΝΟ ΑΝΑΛΥΣΗ ΛΙΣΤΑΣ ΠΑΙΧΝΙΔΙΩΝ"
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "ΠΛΗΚΤΡΟΛΟΓΙΟ ΟΘΟΝΗΣ"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "ΟΔΗΓΟΣ RETROARCH ΜΕΝΟΥ"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "ΕΝΑΛΛΑΓΗ ΚΟΥΜΠΙΩΝ ΑΠΟΔΟΧΗΣ ΚΑΙ ΑΚΥΡΩΣΗΣ ΣΤΟ MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "ΕΛΕΓΧΟΣ MISTERSTATION ΜΟΝΟ ΜΕ ΤΟ ΠΡΩΤΟ ΧΕΙΡΙΣΤΗΡΙΟ"
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "ΤΟ ΑΡΧΕΙΟ ΥΠΟΣΤΗΡΙΞΗΣ ΔΗΜΙΟΥΡΓΗΘΗΚΕ ΣΤΟΝ ΦΑΚΕΛΟ ΑΠΟΘΗΚΕΥΣΗΣ"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "Η ΔΗΜΙΟΥΡΓΙΑ ΤΟΥ ΑΡΧΕΙΟ ΥΠΟΣΤΗΡΙΞΗΣ ΑΠΕΤΥΧΕ"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} αποσυνθεθηκε"
+
+msgid "KEYBOARD"
+msgstr "ΠΛΗΚΤΡΟΛΟΓΙΟ"
+
 msgid "REFRESH"
 msgstr "ΑΝΑΝΕΩΣΗ"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ΠΑΡΑΚΑΛΩ ΠΕΡΙΜΕΝΕΤΕ..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "ΑΥΤΟΜΑΤΗ ΣΥΖΕΥΞΗ ΑΥΤΟΜΑΤΑ BLUETOOTH PADS"
@@ -1224,24 +1457,9 @@ msgstr "Αναζητηση..."
 msgid "BATTERY"
 msgstr "ΜΠΑΤΑΡΙΑ"
 
-msgid "TIME ZONE"
-msgstr "ΖΩΝΗ ΩΡΑΣ"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "ΘΕΡΜΟΚΡΑΣΙΑ"
-
-msgid "HOSTNAME"
-msgstr "ΟΝΟΜΑ ΥΠΟΛΟΓΙΣΤΗ"
-
-msgid "IP ADDRESS"
-msgstr "ΔΙΕΥΘΥΝΣΗ IP"
-
-msgid "VIDEO OUTPUT"
-msgstr "ΕΞΟΔΟΣ ΒΙΝΤΕΟ"
-
-msgid "DEFAULT"
-msgstr "ΠΡΟΚΑΘΟΡΙΣΜΕΝΟ"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1262,18 +1480,12 @@ msgstr "ΑΝΑΖΗΤΗΣΗ ΑΣΥΡΜΑΤΩΝ ΔΙΚΤΥΩΝ..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "ΔΕΝ ΒΡΕΘΗΚΑΝ ΑΣΥΡΜΑΤΑ ΔΙΚΤΥΑ"
 
-msgid "ROOT PASSWORD"
-msgstr "ΚΩΔΙΚΟΣ ΔΙΑΧΕΙΡΙΣΤΗ"
-
 msgid "SERVER"
 msgstr "ΔΙΑΚΟΜΙΣΤΗΣ"
 
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Φορτωση…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "ΕΛΕΓΧΟΣ ΓΙΑ ΑΝΑΒΑΘΜΙΣΕΙΣ"
 
 msgid "START UPDATE"
 msgstr "ΕΚΚΙΝΗΣΗ ΑΝΑΒΑΘΜΙΣΗΣ"
@@ -1316,8 +1528,13 @@ msgstr[1] "{} ΠΑΙΧΝΙΔΙΑ"
 msgid "quick access"
 msgstr "ΓΡΗΓΟΡΗ ΠΡΟΣΒΑΣΗ"
 
-msgid "Full"
-msgstr "Ολοκληρο"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ΑΝΑΖΗΤΗΣΗ"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "ΑΡΧΕΙΑ"
 
 msgid "Kiosk"
 msgstr "Περιορισμενο"

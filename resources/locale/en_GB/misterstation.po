@@ -226,17 +226,28 @@ msgstr "BACK"
 msgid "CONTROLLER SETTINGS"
 msgstr "CONTROLLER SETTINGS"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "CONTROLLER & BLUETOOTH SETTINGS"
+
 msgid "SETTINGS"
 msgstr "SETTINGS"
 
 msgid "CONTROLLER MAPPING"
 msgstr "CONTROLLER MAPPING"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN GUN SETTINGS"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "ENABLE BLUETOOTH"
 
 msgid "DISPLAY OPTIONS"
 msgstr "DISPLAY OPTIONS"
@@ -1327,12 +1338,164 @@ msgstr "SECURITY"
 msgid "STORAGE"
 msgstr "STORAGE"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} disconnected"
+msgid "USER INTERFACE SETTINGS"
+msgstr "USER INTERFACE SETTINGS"
 
-msgid "KEYBOARD"
-msgstr "KEYBOARD"
+msgid "AUTO SAVE/LOAD"
+msgstr "AUTO SAVE/LOAD"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "INCREMENTAL SAVESTATES"
+
+msgid "INCREMENT PER SAVE"
+msgstr "INCREMENT PER SAVE"
+
+msgid "INCREMENT SLOT"
+msgstr "INCREMENT SLOT"
+
+msgid "DO NOT INCREMENT"
+msgstr "DO NOT INCREMENT"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "SHOW SAVESTATE MANAGER"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Display savestate manager before launching a game."
+
+msgid "IF NOT EMPTY"
+msgstr "IF NOT EMPTY"
+
+msgid "GAME ASPECT RATIO"
+msgstr "GAME ASPECT RATIO"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Force the game to render in this aspect ratio."
+
+msgid "VIDEO MODE"
+msgstr "VIDEO MODE"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "SMOOTH GAMES (BILINEAR FILTERING)"
+
+msgid "REWIND"
+msgstr "REWIND"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr "Store past states to rewind to in realtime, if the core supports it."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "INTEGER SCALING (PIXEL PERFECT)"
+
+msgid "LATENCY REDUCTION"
+msgstr "LATENCY REDUCTION"
+
+msgid "AI GAME TRANSLATION"
+msgstr "AI GAME TRANSLATION"
+
+msgid "Full"
+msgstr "Full"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "RUN-AHEAD FRAMES"
+
+msgid "High numbers can result in visible jitter."
+msgstr "High numbers can result in visible jitter."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "USE SECOND INSTANCE FOR RUN-AHEAD"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Can prevent audio skips on button presses."
+
+msgid "AUTO FRAME DELAY"
+msgstr "AUTO FRAME DELAY"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "VARIABLE REFRESH RATE"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "ENABLE AI TRANSLATION SERVICE"
+
+msgid "TARGET LANGUAGE"
+msgstr "TARGET LANGUAGE"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "AI TRANSLATION SERVICE URL"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "PAUSE ON TRANSLATED SCREEN"
+
+msgid "APPEARANCE"
+msgstr "APPEARANCE"
+
+msgid "LIST TRANSITION"
+msgstr "LIST TRANSITION"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "SHOW FOLDERS FIRST"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "IGNORE LEADING ARTICLES WHEN SORTING"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Ignore 'The' and 'A' if at the start."
+
+msgid "VOLUME"
+msgstr "VOLUME"
+
+msgid "SOUNDS"
+msgstr "SOUNDS"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "ENABLE VIDEO PREVIEW AUDIO"
+
+msgid "SOFTWARE UPDATES"
+msgstr "SOFTWARE UPDATES"
+
+msgid "CHECK FOR UPDATES"
+msgstr "CHECK FOR UPDATES"
+
+msgid "UPDATE TYPE"
+msgstr "UPDATE TYPE"
+
+msgid "VERSION"
+msgstr "VERSION"
+
+msgid "USER DISK USAGE"
+msgstr "USER DISK USAGE"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "SYSTEM DISK USAGE"
+
+msgid "SUSPEND SYSTEM"
+msgstr "SUSPEND SYSTEM"
+
+msgid "REALLY SUSPEND ?"
+msgstr "REALLY SUSPEND?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "DISABLE PLANE MODE"
+
+msgid "ENABLE PLANE MODE"
+msgstr "ENABLE PLANE MODE"
+
+msgid "IP ADDRESS"
+msgstr "IP ADDRESS"
 
 msgid "CONNECTED"
 msgstr "CONNECTED"
@@ -1340,15 +1503,217 @@ msgstr "CONNECTED"
 msgid "NOT CONNECTED"
 msgstr "NOT CONNECTED"
 
+msgid "INTERNET STATUS"
+msgstr "INTERNET STATUS"
+
+msgid "HOSTNAME"
+msgstr "HOSTNAME"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "SELECT YOUR TIME ZONE"
+
+msgid "TIME ZONE"
+msgstr "TIME ZONE"
+
+msgid "POWER SAVING MODE"
+msgstr "POWER SAVING MODE"
+
+msgid "DEFAULT"
+msgstr "DEFAULT"
+
+msgid "ENHANCED"
+msgstr "ENHANCED"
+
+msgid "INSTANT"
+msgstr "INSTANT"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "Reduces power consumption when idle (useful for handhelds)."
+
+msgid "HARDWARE"
+msgstr "HARDWARE"
+
+msgid "ADVANCED"
+msgstr "ADVANCED"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "FRONTEND DEVELOPER OPTIONS"
+
+msgid "USER INTERFACE MODE"
+msgstr "USER INTERFACE MODE"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "Lock down certain config menus for use with guest users/kids."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+
+msgid "BRIGHTNESS"
+msgstr "BRIGHTNESS"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEO OUTPUT"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Sets the display's resolution for MiSTerStation."
+
+msgid "AUDIO OUTPUT"
+msgstr "AUDIO OUTPUT"
+
+msgid "AUDIO PROFILE"
+msgstr "AUDIO PROFILE"
+
+msgid "Available options can change depending on current audio output."
+msgstr "Available options can change depending on current audio output."
+
+msgid "SCREEN ROTATION"
+msgstr "SCREEN ROTATION"
+
+msgid "0 DEGREES"
+msgstr "0 DEGREES"
+
+msgid "90 DEGREES"
+msgstr "90 DEGREES"
+
+msgid "180 DEGREES"
+msgstr "180 DEGREES"
+
+msgid "270 DEGREES"
+msgstr "270 DEGREES"
+
+msgid "BOOT SPLASH"
+msgstr "BOOT SPLASH"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "DEFAULT VIDEO/USER SET SPLASH"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "SILENT VIDEO/USER SET SPLASH"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "BATOCERA SPLASH IMAGE"
+
+msgid "SPLASH SETTING"
+msgstr "SPLASH SETTING"
+
+msgid "OVERCLOCK"
+msgstr "OVERCLOCK"
+
+msgid "STORAGE DEVICE"
+msgstr "STORAGE DEVICE"
+
+msgid "ENFORCE SECURITY"
+msgstr "ENFORCE SECURITY"
+
+msgid "Require a password for accessing the network share."
+msgstr "Require a password for accessing the network share."
+
+msgid "ROOT PASSWORD"
+msgstr "ROOT PASSWORD"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Also turns on the emulator's native FPS counter, if available."
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "CREATE A SUPPORT FILE"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+
+msgid "DISPLAY SETTINGS"
+msgstr "DISPLAY SETTINGS"
+
+msgid "MENU FONT SCALE"
+msgstr "MENU FONT SCALE"
+
+msgid "THEME FONT SCALE"
+msgstr "THEME FONT SCALE"
+
+msgid "FULL SCREEN MENUS"
+msgstr "FULL SCREEN MENUS"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "FORCE SMALL SCREEN THEMING"
+
+msgid "DATA MANAGEMENT"
+msgstr "DATA MANAGEMENT"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "ENABLE GAME FILTERING"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Whether to show or hide game filtering related settings in the view options."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "SAVE METADATA ON EXIT"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "PARSE GAMELISTS ONLY"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "ON-SCREEN KEYBOARD"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCH MENU DRIVER"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "GUN MOVE TOLERENCE"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "ENABLE PS3 CONTROLLER SUPPORT"
+
+msgid "Might have negative impact on security."
+msgstr "Might have negative impact on security."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "SUPPORT FILE CREATED IN SAVES FOLDER"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "SUPPORT FILE CREATION FAILED"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} disconnected"
+
+msgid "KEYBOARD"
+msgstr "KEYBOARD"
+
 msgid "REFRESH"
 msgstr "REFRESH"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "PLEASE WAIT..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "ENABLE BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "PAIR BLUETOOTH PADS AUTOMATICALLY"
@@ -1361,24 +1726,9 @@ msgstr "Searching..."
 msgid "BATTERY"
 msgstr "Battery"
 
-msgid "TIME ZONE"
-msgstr "TIME ZONE"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperature"
-
-msgid "HOSTNAME"
-msgstr "HOSTNAME"
-
-msgid "IP ADDRESS"
-msgstr "IP ADDRESS"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEO OUTPUT"
-
-msgid "DEFAULT"
-msgstr "DEFAULT"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1399,18 +1749,12 @@ msgstr "SEARCHING WI-FI NETWORKS..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NO WI-FI NETWORKS FOUND"
 
-msgid "ROOT PASSWORD"
-msgstr "ROOT PASSWORD"
-
 msgid "SERVER"
 msgstr "SERVER"
 
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Loading…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "CHECK FOR UPDATES"
 
 msgid "START UPDATE"
 msgstr "START UPDATE"
@@ -1453,8 +1797,17 @@ msgstr[1] "{} GAMES"
 msgid "quick access"
 msgstr "QUICK ACCESS"
 
-msgid "Full"
-msgstr "Full"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "SEARCH"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "NAVIGATION BAR"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "FILES"
 
 msgid "Kiosk"
 msgstr "Kiosk"

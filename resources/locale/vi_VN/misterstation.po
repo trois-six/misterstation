@@ -210,17 +210,28 @@ msgstr "TRỞ VỀ"
 msgid "CONTROLLER SETTINGS"
 msgstr "CÀI ĐẶT BỘ ĐIỀU KHIỂN"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "CÀI ĐẶT BỘ ĐIỀU KHIỂN & BLUETOOTH"
+
 msgid "SETTINGS"
 msgstr "CÀI ĐẶT"
 
 msgid "CONTROLLER MAPPING"
 msgstr "BẢN ĐỒ PHÍM"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"BẠN SẼ LẬP BẢN ĐỒ PHÍM. BẢN ĐỒ DỰA TRÊN VỊ TRÍ CỦA PHÍM, KHÔNG PHẢI NHÃN VẬT LÝ CỦA NÓ. NẾU BẠN KHÔNG CÓ PHÍM ĐẶC BIỆT CHO PHÍM NÓNG, HÃY SỬ DỤNG PHÍM CHỌN. BỎ QUA TẤT CẢ CÁC PHÍM/STICKS BẠN KHÔNG CÓ BẰNG CÁCH GIỮ PHÍM BẤT KỲ. NHẤN PHÍM HƯỚNG NAM ĐỂ XÁC NHẬN KHI HOÀN TẤT."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "CÀI ĐẶT SÚNG SINDEN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "BẬT BLUETOOTH"
 
 msgid "DISPLAY OPTIONS"
 msgstr "TÙY CHỌN HIỂN THỊ"
@@ -1325,12 +1336,175 @@ msgstr "BẢO MẬT"
 msgid "STORAGE"
 msgstr "LƯU TRỮ"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} đã ngắt kết nối"
+msgid "USER INTERFACE SETTINGS"
+msgstr "CÀI ĐẶT GIAO DIỆN NGƯỜI DÙNG"
 
-msgid "KEYBOARD"
-msgstr "BÀN PHÍM"
+msgid "AUTO SAVE/LOAD"
+msgstr "TỰ ĐỘNG LƯU/NẠP"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "TĂNG ĐIỂM LƯU"
+
+msgid "INCREMENT PER SAVE"
+msgstr "TĂNG SỐ LẦN LƯU"
+
+msgid "INCREMENT SLOT"
+msgstr "TĂNG SỐ VỊ TRÍ LƯU GAME"
+
+msgid "DO NOT INCREMENT"
+msgstr "KHÔNG TĂNG"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "HIỂN THỊ QUẢN LÝ ĐIỂM LƯU"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Hiển thị trình quản lý điểm lưu trước khi khởi chạy trò chơi."
+
+msgid "IF NOT EMPTY"
+msgstr "NẾU KHÔNG TRỐNG"
+
+msgid "GAME ASPECT RATIO"
+msgstr "TỶ LỆ KHUNG HÌNH TRÒ CHƠI"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Buộc trò chơi hiển thị ở tỷ lệ khung hình này."
+
+msgid "VIDEO MODE"
+msgstr "CHẾ ĐỘ VIDEO"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr ""
+"Đặt độ phân giải của màn hình. Không ảnh hưởng đến độ phân giải kết xuất."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "TRÒ CHƠI MƯỢT (LỌC BILINEAR)"
+
+msgid "REWIND"
+msgstr "TUA LẠI"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Lưu trữ các trạng thái trước đây để tua lại trong thời gian thực, nếu lõi hỗ trợ."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "TỶ LỆ INTEGER (PIXEL HOÀN HẢO)"
+
+msgid "LATENCY REDUCTION"
+msgstr "GIẢM ĐỘ TRỄ"
+
+msgid "AI GAME TRANSLATION"
+msgstr "DỊCH TRÒ CHƠI BẰNG AI"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "TÙY CHỈNH"
+
+msgid "Full"
+msgstr "Đầy đủ"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "CHẠY TRƯỚC KHUNG HÌNH"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Số càng cao có thể dẫn đến hiện tượng giật hình."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "SỬ DỤNG PHIÊN BẢN THỨ HAI ĐỂ CHẠY TRƯỚC"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Có thể chặn bỏ qua âm thanh khi nhấn nút."
+
+msgid "AUTO FRAME DELAY"
+msgstr "ĐỘ TRỄ KHUNG HÌNH TỰ ĐỘNG"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Tự động giảm độ trễ khung hình tạm thời để tránh tình trạng khựng khung hình. Có thể gây ra hiện tượng giật."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "TỶ LỆ LÀM MỚI CÓ THỂ THAY ĐỔI"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Không được đi chệch khỏi thời gian yêu cầu của lõi. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "KÍCH HOẠT DỊCH VỤ DỊCH NGÔN NGỮ BẰNG AI"
+
+msgid "TARGET LANGUAGE"
+msgstr "NGÔN NGỮ ĐÍCH"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "URL DỊCH VỤ DỊCH BẰNG AI"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "TẠM DỪNG TRÊN MÀN HÌNH ĐÃ DỊCH"
+
+msgid "APPEARANCE"
+msgstr "GIAO DIỆN"
+
+msgid "LIST TRANSITION"
+msgstr "DANH SÁCH HOẠT ẢNH CHUYỂN CẢNH"
+
+msgid "fast fade"
+msgstr "mờ nhanh"
+
+msgid "fast slide"
+msgstr "trượt nhanh"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "HIỂN THỊ THƯ MỤC TRƯỚC"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "BỎ QUA BÀI VIẾT HÀNG ĐẦU KHI SẮP XẾP"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Bỏ qua 'The' và 'A' nếu ở đầu."
+
+msgid "VOLUME"
+msgstr "ÂM LƯỢNG"
+
+msgid "SOUNDS"
+msgstr "ÂM THANH"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "BẬT NGHE TRƯỚC ÂM THANH VIDEO"
+
+msgid "SOFTWARE UPDATES"
+msgstr "CẬP NHẬT PHẦN MỀM"
+
+msgid "CHECK FOR UPDATES"
+msgstr "KIỂM TRA CẬP NHẬT"
+
+msgid "UPDATE TYPE"
+msgstr "LOẠI CẬP NHẬT"
+
+msgid "VERSION"
+msgstr "PHIÊN BẢN"
+
+msgid "USER DISK USAGE"
+msgstr "LƯỢNG SỬ DỤNG Ổ ĐĨA CỦA NGƯỜI DÙNG"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "LƯỢNG SỬ DỤNG Ổ ĐĨA CỦA HỆ THỐNG"
+
+msgid "SUSPEND SYSTEM"
+msgstr "TẠM NGỪNG"
+
+msgid "REALLY SUSPEND ?"
+msgstr "TẠM NGỪNG?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "TẮT CHẾ ĐỘ MÁY BAY"
+
+msgid "ENABLE PLANE MODE"
+msgstr "BẬT CHẾ ĐỘ MÁY BAY"
+
+msgid "IP ADDRESS"
+msgstr "ĐỊA CHỈ IP"
 
 msgid "CONNECTED"
 msgstr "ĐÃ KẾT NỐI"
@@ -1338,15 +1512,219 @@ msgstr "ĐÃ KẾT NỐI"
 msgid "NOT CONNECTED"
 msgstr "KHÔNG KẾT NỐI"
 
+msgid "INTERNET STATUS"
+msgstr "TRẠNG THÁI MẠNG"
+
+msgid "HOSTNAME"
+msgstr "TÊN MÁY CHỦ"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "CHỌN MÚI GIỜ CỦA BẠN"
+
+msgid "TIME ZONE"
+msgstr "MÚI GIỜ"
+
+msgid "POWER SAVING MODE"
+msgstr "CHẾ ĐỘ TIẾT KIỆM PIN"
+
+msgid "DEFAULT"
+msgstr "MẶC ĐỊNH"
+
+msgid "ENHANCED"
+msgstr "NÂNG CAO"
+
+msgid "INSTANT"
+msgstr "NGAY LẬP TỨC"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Giảm mức tiêu thụ điện năng khi không hoạt động (hữu ích cho thiết bị cầm tay)."
+
+msgid "HARDWARE"
+msgstr "PHẦN CỨNG"
+
+msgid "ADVANCED"
+msgstr "NÂNG CAO"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "TÙY CHỌN CHO LẬP TRÌNH VIÊN"
+
+msgid "USER INTERFACE MODE"
+msgstr "GIAO DIỆN NGƯỜI DÙNG"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "Khóa các menu cấu hình nhất định với khách/trẻ em."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Bạn đang thay đổi giao diện người dùng sang chế độ hạn chế:\n"
+"Điều này sẽ ẩn hầu hết các tùy chọn menu để ngăn thay đổi đối với hệ thống.\n"
+"Để mở khóa và quay lại giao diện đầy đủ, hãy nhập mã này:"
+
+msgid "BRIGHTNESS"
+msgstr "ĐỘ SÁNG"
+
+msgid "VIDEO OUTPUT"
+msgstr "ĐẦU RA VIDEO"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Đặt độ phân giải của màn hình cho trình giả lập."
+
+msgid "AUDIO OUTPUT"
+msgstr "ĐẦU RA ÂM THANH"
+
+msgid "AUDIO PROFILE"
+msgstr "HỒ SƠ ÂM THANH"
+
+msgid "Available options can change depending on current audio output."
+msgstr ""
+"Các tùy chọn khả dụng có thể thay đổi tùy thuộc vào đầu ra âm thanh hiện tại."
+
+msgid "SCREEN ROTATION"
+msgstr "XOAY MÀN HÌNH"
+
+msgid "0 DEGREES"
+msgstr "0 ĐỘ"
+
+msgid "90 DEGREES"
+msgstr "90 ĐỘ"
+
+msgid "180 DEGREES"
+msgstr "180 ĐỘ"
+
+msgid "270 DEGREES"
+msgstr "270 ĐỘ"
+
+msgid "BOOT SPLASH"
+msgstr "KHỞI ĐỘNG NHANH"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "VIDEO MẶC ĐỊNH/THIẾT LẬP NHANH CỦA NGƯỜI DÙNG"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "VIDEO IM LẶNG/THIẾT LẬP NHANH CỦA NGƯỜI DÙNG"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "HÌNH ẢNH BATOCERA NHANH"
+
+msgid "SPLASH SETTING"
+msgstr "CÀI ĐẶT NHANH"
+
+msgid "OVERCLOCK"
+msgstr "ÉP XUNG"
+
+msgid "STORAGE DEVICE"
+msgstr "THIẾT BỊ LƯU TRỮ"
+
+msgid "ENFORCE SECURITY"
+msgstr "THỰC THI BẢO MẬT"
+
+msgid "Require a password for accessing the network share."
+msgstr "Yêu cầu mật khẩu để truy cập mạng."
+
+msgid "ROOT PASSWORD"
+msgstr "MẬT KHẨU ROOT"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Đồng thời hiển thị bộ đếm FPS của trình mô phỏng nếu có."
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "TẠO MỘT FILE HỖ TRỢ"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"CÓ TẠO MỘT FILE HỖ TRỢ KHÔNG? FILE NÀY SẼ BAO GỒM TOÀN BỘ DỮ LIỆU TRONG THƯ MỤC HỆ THỐNG CỦA BẠN."
+
+msgid "DISPLAY SETTINGS"
+msgstr "CÀI ĐẶT HIỂN THỊ"
+
+msgid "MENU FONT SCALE"
+msgstr "MENU TỶ LỆ PHÔNG CHỮ"
+
+msgid "THEME FONT SCALE"
+msgstr "GIAO DIỆN TỶ LỆ PHÔNG CHỮ"
+
+msgid "FULL SCREEN MENUS"
+msgstr "GIAO DIỆN TOÀN MÀN HÌNH"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "FORCE SMALL SCREEN THEMING"
+
+msgid "DATA MANAGEMENT"
+msgstr "QUẢN LÝ DỮ LIỆU"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "BẬT LỌC TRÒ CHƠI"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr "Hiển thị hay ẩn cài đặt liên quan đến lọc trò chơi trong tùy chọn xem."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "LƯU METADATA KHI THOÁT"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "CHỈ DÁN DANH SÁCH GAME"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Công cụ gỡ lỗi: Không kiểm tra xem ROM có thực sự tồn tại hay không. Có thể gây ra lỗi!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Nếu không có hình ảnh nào được chỉ định trong danh sách trò chơi, hãy thử tìm phương tiện có cùng tên tệp để sử dụng."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "BÀN PHÍM TRÊN MÀN HÌNH"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCH MENU DRIVER"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "CHUYỂN ĐỔI NÚT XÁC NHẬN VÀ HỦY TRONG TRÌNH GIẢ LẬP"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CHỈ TAY CẦM 1 CÓ THỂ ĐIỀU KHIỂN HỆ THỐNG"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "GUN MOVE TOLERENCE"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "BẬT HỖ TRỢ TAY CẦM PS3"
+
+msgid "Might have negative impact on security."
+msgstr "Có thể có tác động tiêu cực đến bảo mật."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "FILE HỖ TRỢ ĐÃ ĐƯỢC TẠO TRONG SAVES FOLDER"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "TẠO FILE HỖ TRỢ BỊ LỖI"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} đã ngắt kết nối"
+
+msgid "KEYBOARD"
+msgstr "BÀN PHÍM"
+
 msgid "REFRESH"
 msgstr "LÀM MỚI"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "VUI LÒNG ĐỢI..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "BẬT BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "KẾT NỐI BLUETOOTH PADS TỰ ĐỘNG"
@@ -1368,24 +1746,9 @@ msgstr "NGẮT KẾT NỐI"
 msgid "CONNECT"
 msgstr "KẾT NỐI"
 
-msgid "TIME ZONE"
-msgstr "MÚI GIỜ"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Nhiệt độ"
-
-msgid "HOSTNAME"
-msgstr "TÊN MÁY CHỦ"
-
-msgid "IP ADDRESS"
-msgstr "ĐỊA CHỈ IP"
-
-msgid "VIDEO OUTPUT"
-msgstr "ĐẦU RA VIDEO"
-
-msgid "DEFAULT"
-msgstr "MẶC ĐỊNH"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1406,18 +1769,12 @@ msgstr "TÌM KIẾM MẠNG WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "KHÔNG TÌM THẤY MẠNG WI-FI"
 
-msgid "ROOT PASSWORD"
-msgstr "MẬT KHẨU ROOT"
-
 msgid "SERVER"
 msgstr "MÁY CHỦ"
 
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Đang nạp dữ liệu…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "KIỂM TRA CẬP NHẬT"
 
 msgid "START UPDATE"
 msgstr "BẮT ĐẦU CẬP NHẬT"
@@ -1459,8 +1816,17 @@ msgstr[0] "{} TRÒ CHƠI"
 msgid "quick access"
 msgstr "TRUY CẬP NHANH"
 
-msgid "Full"
-msgstr "Đầy đủ"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "TÌM KIẾM"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "THANH ĐIỀU HƯỚNG"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "TỆP"
 
 msgid "Kiosk"
 msgstr "Kiosk"

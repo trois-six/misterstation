@@ -168,6 +168,9 @@ msgstr "הקודם"
 msgid "CONTROLLER SETTINGS"
 msgstr "הגדרות שלט"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "הגדרות בקרים ובלו-טות'"
+
 msgid "SETTINGS"
 msgstr "הגדרות"
 
@@ -962,14 +965,168 @@ msgstr "אבטחה"
 msgid "STORAGE"
 msgstr "איחסון"
 
-msgid "KEYBOARD"
-msgstr "מקלדת"
+msgid "USER INTERFACE SETTINGS"
+msgstr "הגדרות ממשק משתמש"
+
+msgid "AUTO SAVE/LOAD"
+msgstr "שמירה/טעינה אוטומטית"
+
+msgid "VIDEO MODE"
+msgstr "מצד וידאו"
+
+msgid "REWIND"
+msgstr "החזרה לאחור"
+
+msgid "LATENCY REDUCTION"
+msgstr "הפחתת השהייה"
+
+msgid "AI GAME TRANSLATION"
+msgstr "תרגום משחק באינטיליגנציה מלאכותית"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "RUN-AHEAD FRAMES"
+
+msgid "TARGET LANGUAGE"
+msgstr "שפת יעד"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "השהה במסך מתורגם"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "הצג תיקיות קודם"
+
+msgid "VOLUME"
+msgstr "עוצמת שמע"
+
+msgid "SOUNDS"
+msgstr "צלילים"
+
+msgid "SOFTWARE UPDATES"
+msgstr "עידכוני תוכנה"
+
+msgid "CHECK FOR UPDATES"
+msgstr "חיפוש עידכוני תוכנה חדשים"
+
+msgid "UPDATE TYPE"
+msgstr "סוג עידכון"
+
+msgid "VERSION"
+msgstr "גרסה"
+
+msgid "USER DISK USAGE"
+msgstr "שימוש משתמש ב'דיסק'"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "שימוש מערכת ב'דיסק'"
+
+msgid "DISABLE PLANE MODE"
+msgstr "ביטול מצב טיסה"
+
+msgid "ENABLE PLANE MODE"
+msgstr "הפעלת מצב טיסה"
+
+msgid "IP ADDRESS"
+msgstr "כתובת IP"
 
 msgid "CONNECTED"
 msgstr "מחובר"
 
 msgid "NOT CONNECTED"
 msgstr "לא מחובר"
+
+msgid "INTERNET STATUS"
+msgstr "מצב אינטרנט"
+
+msgid "HOSTNAME"
+msgstr "שם מארח"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "בחר איזור זמן"
+
+msgid "TIME ZONE"
+msgstr "איזור זמן"
+
+msgid "POWER SAVING MODE"
+msgstr "מצב חיסכון בסוללה"
+
+msgid "DEFAULT"
+msgstr "ברירת מחדל"
+
+msgid "ENHANCED"
+msgstr "משופר"
+
+#. Batocera: instant
+msgid "INSTANT"
+msgstr "מיידי"
+
+msgid "HARDWARE"
+msgstr "חומרה"
+
+msgid "ADVANCED"
+msgstr "מתקדם"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "הגדרות מפתח מתקדמות"
+
+msgid "BRIGHTNESS"
+msgstr "בהירות"
+
+msgid "VIDEO OUTPUT"
+msgstr "פלט וידאו"
+
+msgid "AUDIO OUTPUT"
+msgstr "פלט שמע"
+
+msgid "AUDIO PROFILE"
+msgstr "פרופיל שמע"
+
+msgid "SCREEN ROTATION"
+msgstr "סיבוב מסך"
+
+msgid "0 DEGREES"
+msgstr "0 מעלות"
+
+msgid "90 DEGREES"
+msgstr "90 מעלות"
+
+msgid "180 DEGREES"
+msgstr "180 מעלות"
+
+msgid "270 DEGREES"
+msgstr "270 מעלות"
+
+msgid "BOOT SPLASH"
+msgstr "אנימציית פתיח"
+
+msgid "OVERCLOCK"
+msgstr "המהרה OVERCLOCK"
+
+msgid "STORAGE DEVICE"
+msgstr "התקן איחסון"
+
+msgid "ENFORCE SECURITY"
+msgstr "אכיפת אבטחה"
+
+msgid "ROOT PASSWORD"
+msgstr "סיסמת שורש ROOT PASSWORD"
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "יצירת קובץ תמיכה"
+
+msgid "DATA MANAGEMENT"
+msgstr "ניהול DATA"
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "שמרית METADATA ביציאה"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "תפריט מנהל התקן RETROARCH"
+
+msgid "KEYBOARD"
+msgstr "מקלדת"
 
 msgid "REFRESH"
 msgstr "ריענון"
@@ -986,24 +1143,9 @@ msgstr "מחפש..."
 msgid "BATTERY"
 msgstr "סוללה"
 
-msgid "TIME ZONE"
-msgstr "איזור זמן"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "טמפרטורה"
-
-msgid "HOSTNAME"
-msgstr "שם מארח"
-
-msgid "IP ADDRESS"
-msgstr "כתובת IP"
-
-msgid "VIDEO OUTPUT"
-msgstr "פלט וידאו"
-
-msgid "DEFAULT"
-msgstr "ברירת מחדל"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1019,15 +1161,9 @@ msgstr "סורק רשתות אלחוטיות..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "לא נמצאו רשתות אלחוטיות"
 
-msgid "ROOT PASSWORD"
-msgstr "סיסמת שורש ROOT PASSWORD"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "טוען…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "חיפוש עידכוני תוכנה חדשים"
 
 msgid "START UPDATE"
 msgstr "התחל עידכון"
@@ -1048,6 +1184,14 @@ msgstr "תצורה"
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "גישה מהירה "
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "חיפוש"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "קבצים"
 
 #. Batocera: MENU
 msgid "menu"

@@ -334,11 +334,19 @@ msgstr "НАЗАД"
 msgid "CONTROLLER SETTINGS"
 msgstr "НАСТРОЙКИ КОНТРОЛЛЕРА"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "НАСТРОЙКИ КОНТРОЛЛЕРОВ И УСТРОЙСТВ"
+
 msgid "SETTINGS"
 msgstr "НАСТРОЙКИ"
 
 msgid "CONTROLLER MAPPING"
 msgstr "НАСТРОЙКА КОНТРОЛЛЕРОВ"
+
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"ВЫ СОБИРАЕТЕСЬ НАСТРОИТЬ КОНТРОЛЛЕР. РАСКЛАДКА ОСНОВАНА НА СТОРОНАХ СВЕТА (СЕВЕР, ЮГ, ЗАПАД, ВОСТОК). ЕСЛИ У ВАС ОТСУТСТВУЕТ ОТДЕЛЬНОЙ КНОПКИ ДЛЯ ХОТКЕЯ, ИСПОЛЬЗУЙТЕ КНОПКУ SELECT. ПРОПУСТИТЕ ВСЕ КНОПКИ/СТИКИ, КОТОРЫХ У ВАС НЕТ, УДЕРЖИВАЯ ЛЮБУЮ КНОПКУ."
 
 msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
@@ -353,6 +361,15 @@ msgstr "BLUETOOTH"
 
 msgid "BLUETOOTH DEVICES"
 msgstr "УСТРОЙСТВА BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "ВКЛЮЧИТЬ BLUETOOTH"
+
+msgid "BEHAVIOR"
+msgstr "ПОВЕДЕНИЕ"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "ОГРАНИЧИТЬ ХОТКЕИ ДЖОЙСТИКОВ ТОЛЬКО ВЫХОДОМ"
 
 msgid "DISPLAY OPTIONS"
 msgstr "НАСТРОЙКИ ЭКРАНА"
@@ -1813,6 +1830,400 @@ msgstr "ДАТА И ВРЕМЯ"
 msgid "UPDATES"
 msgstr "ОБНОВЛЕНИЯ"
 
+msgid "USER INTERFACE SETTINGS"
+msgstr "НАСТРОЙКИ ИНТЕРФЕЙСА"
+
+msgid "AUTO SAVE/LOAD"
+msgstr "АВТО СОХРАНЕНИЕ/ЗАГРУЗКА"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "ДОПОЛНИТЕЛЬНЫЕ БЫСТРЫЕ СОХРАНЕНИЯ"
+
+msgid "INCREMENT PER SAVE"
+msgstr "УВЕЛИЧЕНИЕ СОХРАНЕНИЙ"
+
+msgid "INCREMENT SLOT"
+msgstr "УВЕЛИЧЕНИЕ СЛОТА"
+
+msgid "DO NOT INCREMENT"
+msgstr "НЕ УВЕЛИЧИВАТЬ"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "ПОКАЗАТЬ МЕНЕДЖЕР БЫСТРЫХ СОХРАНЕНИЙ"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Показывать менеджер быстрых сохранений перед запуском игры."
+
+msgid "IF NOT EMPTY"
+msgstr "ЕСЛИ ИМЕЕТСЯ"
+
+msgid "GAME ASPECT RATIO"
+msgstr "СООТНОШЕНИЕ СТОРОН"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Принудительно рендерить игру в данном соотношении сторон."
+
+msgid "VIDEO MODE"
+msgstr "РАЗРЕШЕНИЕ"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "Устанавливает разрешение дисплея. Не влияет на разрешение рендеринга."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "СГЛАЖИВАНИЕ ИГР (БИЛИНЕЙНАЯ ФИЛЬТРАЦИЯ)"
+
+msgid "REWIND"
+msgstr "ПЕРЕМОТКА"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Сохраняет прошлые состояния для перемотки в реальном времени, если ядро поддерживает это."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "ЦЕЛОЧИСЛЕННОЕ МАСШТАБИРОВАНИЕ (PP)"
+
+msgid "LATENCY REDUCTION"
+msgstr "УМЕНЬШЕНИЕ ЗАДЕРЖКИ"
+
+msgid "AI GAME TRANSLATION"
+msgstr "AI ПЕРЕВОД ИГРЫ"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "ПОЛЬЗОВАТЕЛЬСКИЙ"
+
+msgid "Full"
+msgstr "Полный"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "КАДРОВ ОБГОНА (RUN-AHEAD)"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Высокие значения могут привести к дрожанию."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "ИСП. ВТОРУЮ ИНСТАНЦИЮ ДЛЯ ОБГОНА"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Может предотвратить пропуск звука при нажатии кнопок."
+
+msgid "AUTO FRAME DELAY"
+msgstr "АВТО ЗАДЕРЖКА КАДРА"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Автоматически уменьшает задержку кадров, чтобы предотвратить пропуск кадров. Может вызывать заикание."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "ПЕРЕМЕННАЯ ЧАСТОТА ОБНОВЛЕНИЯ"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr "Не превышает синхронизацию ядра. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "ВКЛЮЧИТЬ СЕРВИС ПЕРЕВОДА AI"
+
+msgid "TARGET LANGUAGE"
+msgstr "ЯЗЫК ПЕРЕВОДА"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "URL СЕРВИСА ПЕРЕВОДА AI"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "ПАУЗА В ОКНЕ ПЕРЕВОДА"
+
+msgid "APPEARANCE"
+msgstr "ВНЕШНИЙ ВИД"
+
+msgid "LIST TRANSITION"
+msgstr "СТИЛЬ ПЕРЕХОДОВ"
+
+msgid "fast fade"
+msgstr "быстрое затухание"
+
+msgid "fast slide"
+msgstr "быстрое скольжение"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "ПОКАЗЫВАТЬ ПАПКИ ПЕРВЫМИ"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "ИГНОРИРОВАТЬ АРТИКЛЬ ПРИ СОРТИРОВКЕ"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Игнорует 'The' и 'A', если они находятся в начале."
+
+msgid "VOLUME"
+msgstr "ГРОМКОСТЬ"
+
+msgid "SOUNDS"
+msgstr "ЗВУКИ"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "ВКЛЮЧИТЬ ЗВУК В ВИДЕО"
+
+msgid "SOFTWARE UPDATES"
+msgstr "ПРОГРАММНОЕ ОБНОВЛЕНИЕ"
+
+msgid "CHECK FOR UPDATES"
+msgstr "ПРОВЕРИТЬ ОБНОВЛЕНИЯ"
+
+msgid "UPDATE TYPE"
+msgstr "ВЕТКА ОБНОВЛЕНИЯ"
+
+msgid "VERSION"
+msgstr "ВЕРСИЯ"
+
+msgid "USER DISK USAGE"
+msgstr "ЗАНЯТО НА ДИСКЕ ПОЛЬЗОВАТЕЛЯ"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "ЗАНЯТО НА СИСТЕМНОМ ДИСКЕ"
+
+msgid "DISK USAGE"
+msgstr "ИСПОЛЬЗОВАНИЕ ДИСКА"
+
+msgid "SUSPEND SYSTEM"
+msgstr "СПЯЩИЙ РЕЖИМ"
+
+msgid "REALLY SUSPEND ?"
+msgstr "ПЕРЕЙТИ В СПЯЩИЙ РЕЖИМ?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "ОТКЛЮЧИТЬ АВИАРЕЖИМ"
+
+msgid "ENABLE PLANE MODE"
+msgstr "ВКЛЮЧИТЬ АВИАРЕЖИМ"
+
+msgid "IP ADDRESS"
+msgstr "IP АДРЕС"
+
+msgid "CONNECTED"
+msgstr "ПОДКЛЮЧЕНО"
+
+msgid "NOT CONNECTED"
+msgstr "НЕ ПОДКЛЮЧЕНО"
+
+msgid "INTERNET STATUS"
+msgstr "СТАТУС СЕТИ"
+
+msgid "HOSTNAME"
+msgstr "ИМЯ ХОСТА"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "ВЫБЕРИТЕ СВОЙ ЧАСОВОЙ ПОЯС"
+
+msgid "TIME ZONE"
+msgstr "ЧАСОВОЙ ПОЯС"
+
+msgid "POWER SAVING MODE"
+msgstr "РЕЖИМ ЭНЕРГОСБЕРЕЖЕНИЯ"
+
+msgid "DEFAULT"
+msgstr "ПО УМОЛЧАНИЮ"
+
+msgid "ENHANCED"
+msgstr "РАСШИРЕННЫЙ"
+
+msgid "INSTANT"
+msgstr "МГНОВЕННЫЙ"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Снижает энергопотребление в режиме ожидания (полезно для портативных уст-в)."
+
+msgid "HARDWARE"
+msgstr "ЖЕЛЕЗО"
+
+msgid "ADVANCED"
+msgstr "ДОПОЛНИТЕЛЬНО"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "НАСТРОЙКИ РАЗРАБОТЧИКА"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "РАСКЛАДКА КЛАВИАТУРЫ"
+
+msgid "KEYBOARD VARIANT"
+msgstr "ВАРИАНТ КЛАВИАТУРЫ"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Выберите раскладку клавиатуры. Для применения изменений может потребоваться перезагрузка."
+
+msgid "USER INTERFACE MODE"
+msgstr "РЕЖИМ ИНТЕРФЕЙСА"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "Заблокировать определенные меню для использования гостями или детьми."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Вы переводите интерфейс в ограниченный режим:\n"
+"Это скроет большинство пунктов меню, для предотвращения изменений.\n"
+"Чтобы разблокировать и вернуться к полному интерфейсу, введите этот код:"
+
+msgid "BRIGHTNESS"
+msgstr "ЯРКОСТЬ"
+
+msgid "VIDEO OUTPUT"
+msgstr "ВИДЕО ВЫХОД"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Устанавливает разрешение экрана для MiSTerStation."
+
+msgid "AUDIO OUTPUT"
+msgstr "АУДИО ВЫХОД"
+
+msgid "AUDIO PROFILE"
+msgstr "АУДИО ПРОФИЛЬ"
+
+msgid "Available options can change depending on current audio output."
+msgstr "Доступные опции могут меняться в зависимости от текущего аудио выхода."
+
+msgid "SCREEN ROTATION"
+msgstr "ПОВОРОТ ЭКРАНА"
+
+msgid "0 DEGREES"
+msgstr "0 ГРАДУСОВ"
+
+msgid "90 DEGREES"
+msgstr "90 ГРАДУСОВ"
+
+msgid "180 DEGREES"
+msgstr "180 ГРАДУСОВ"
+
+msgid "270 DEGREES"
+msgstr "270 ГРАДУСОВ"
+
+msgid "BOOT SPLASH"
+msgstr "ВСТУПИТЕЛЬНОЕ ИНТРО"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "СТАНДАРТНОЕ ВИДЕО/ПОЛЬЗ. ИНТРО"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "ТИХОЕ ВИДЕО/ПОЛЬЗ. ИНТРО"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "BATOCERA ИНТРО ИЗОБРАЖЕНИЕ"
+
+msgid "SPLASH SETTING"
+msgstr "НАСТРОЙКИ ИНТРО"
+
+msgid "OVERCLOCK"
+msgstr "РАЗГОН"
+
+msgid "STORAGE DEVICE"
+msgstr "УСТРОЙСТВО ХРАНЕНИЯ"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "ТИП ФАЙЛОВОЙ СИСТЕМЫ ДОПОЛНИТЕЛЬНОГО НОСИТЕЛЯ"
+
+msgid "ENFORCE SECURITY"
+msgstr "УСИЛЕННАЯ БЕЗОПАСНОСТЬ"
+
+msgid "Require a password for accessing the network share."
+msgstr "Требовать пароль для доступа к сетевой папке."
+
+msgid "ROOT PASSWORD"
+msgstr "ПАРОЛЬ АДМИНИСТРАТОРА"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Также включает встроенный счетчик FPS эмулятора, если он доступен."
+
+msgid "OVERSCAN"
+msgstr "ВЫЛЕТЫ РАЗВЁРТКИ"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "СОЗДАТЬ ФАЙЛ ПОДДЕРЖКИ"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"СОЗДАТЬ ФАЙЛ ПОДДЕРЖКИ? ОН ВКЛЮЧАЕТ ВСЕ ДАННЫЕ В ВАШЕЙ СИСТЕМНОЙ ПАПКЕ."
+
+msgid "DISPLAY SETTINGS"
+msgstr "НАСТРОЙКИ ЭКРАНА"
+
+msgid "MENU FONT SCALE"
+msgstr "МАСШТАБ ШРИФТОВ МЕНЮ"
+
+msgid "THEME FONT SCALE"
+msgstr "МАСШТАБ ШРИФТОВ ТЕМЫ"
+
+msgid "FULL SCREEN MENUS"
+msgstr "ПОЛНОЭКРАННОЕ МЕНЮ"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "ПРИНУДИТЕЛЬНО МАЛЕНЬКИЙ ЭКРАН ТЕМЫ"
+
+msgid "DATA MANAGEMENT"
+msgstr "УПРАВЛЕНИЕ ДАННЫМИ"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "ИГНОР. СОДЕРЖИМОЕ МНОГОДИСКОВЫХ ФАЙЛОВ (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "ВКЛЮЧИТЬ ФИЛЬТРАЦИЮ ИГР"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Показывать или скрывать настройки, связанные с фильтрацией игр, в опциях просмотра."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "СОХРАНИТЬ МЕТАДАННЫЕ ПРИ ВЫХОДЕ"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "СЧИТЫВАТЬ ТОЛЬКО GAMESLIST.XML (УСК. ЗАГРУЗКУ)"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Инструмент отладки: Не проверяйте, если ROM на самом деле существует. Это может привести к проблемам!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Если в геймлисте нет изображения, попытаться найти медиа с таким же именем файла для использования."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "ЭКРАННАЯ КЛАВИАТУРА"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "МЕНЮ RETROARCH"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "ПЕРЕКЛЮЧЕНИЕ КНОПОК ПОДТВЕРЖДЕНИЯ И ОТМЕНЫ В MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "УПРАВЛЯТЬ MISTERSTATION ТОЛЬКО ПЕРВЫМ КОНТРОЛЛЕРОМ"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "ДОПУСТИМОСТЬ ПЕРЕМЕЩЕНИЯ ПИСТОЛЕТА"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "ВКЛЮЧИТЬ ПОДДЕРЖКУ PS3 КОНТРОЛЛЕРА"
+
+msgid "Might have negative impact on security."
+msgstr "Может оказать негативное влияние на безопасность."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "ФАЙЛ ПОДДЕРЖКИ СОЗДАН В ПАПКЕ SAVES"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "ОШИБКА СОЗДАНИЯ ФАЙЛА ПОДДЕРЖКИ"
+
 msgid ""
 "PAIR WITH '{}'?\n"
 "CHECK THAT IT SHOWS {}."
@@ -1920,12 +2331,6 @@ msgstr "КОМПЬЮТЕР"
 msgid "CONNECTED  {} %"
 msgstr "ПОДКЛЮЧЕНО  {} %"
 
-msgid "CONNECTED"
-msgstr "ПОДКЛЮЧЕНО"
-
-msgid "NOT CONNECTED"
-msgstr "НЕ ПОДКЛЮЧЕНО"
-
 msgid "REFRESH"
 msgstr "ОБНОВИТЬ"
 
@@ -1947,9 +2352,6 @@ msgstr "АДАПТЕР BLUETOOTH"
 
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "СБРОСИТЬ USB-АДАПТЕР BLUETOOTH"
-
-msgid "ENABLE BLUETOOTH"
-msgstr "ВКЛЮЧИТЬ BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "АВТОМАТИЧЕСКОЕ СОПРЯЖЕНИЕ BLUETOOTH УСТРОЙСТВ"
@@ -2847,9 +3249,6 @@ msgstr "NTP РАБОТАЕТ"
 msgid "NTP STOPPED"
 msgstr "NTP ОСТАНОВЛЕН"
 
-msgid "TIME ZONE"
-msgstr "ЧАСОВОЙ ПОЯС"
-
 msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
 msgstr "НЕ ИСПОЛЬЗУЕТСЯ: /ETC/LOCALTIME УКАЗЫВАЕТ НА ДРУГОЙ ФАЙЛ"
 
@@ -2984,9 +3383,6 @@ msgstr "ЯДРО LINUX"
 msgid "LOAD"
 msgstr "НАГРУЗКА"
 
-msgid "N/A"
-msgstr "N/A"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Температура"
@@ -3015,12 +3411,6 @@ msgstr "МЕСТО ХРАНЕНИЯ MISTER"
 msgid "NETWORK"
 msgstr "СЕТЬ"
 
-msgid "HOSTNAME"
-msgstr "ИМЯ ХОСТА"
-
-msgid "IP ADDRESS"
-msgstr "IP АДРЕС"
-
 msgid "CONNECTED, {} MB/S"
 msgstr "ПОДКЛЮЧЕНО, {} MB/S"
 
@@ -3029,9 +3419,6 @@ msgstr "ШЛЮЗ"
 
 msgid "ADAPTERS"
 msgstr "АДАПТЕРЫ"
-
-msgid "VIDEO OUTPUT"
-msgstr "ВИДЕО ВЫХОД"
 
 msgid "ANALOG OUTPUT"
 msgstr "АНАЛОГОВЫЙ ВЫХОД"
@@ -3128,9 +3515,6 @@ msgstr "ИМЯ ЯДРА"
 
 msgid "ALSO SET FOR {}"
 msgstr "ТАКЖЕ ЗАДАНО ДЛЯ {}"
-
-msgid "DEFAULT"
-msgstr "ПО УМОЛЧАНИЮ"
 
 msgid "ALL CORES: {}"
 msgstr "ВСЕ ЯДРА: {}"
@@ -3419,9 +3803,6 @@ msgstr "ПАРОЛИ"
 
 msgid "{}, KEPT AFTER LINUX UPDATES"
 msgstr "{}, СОХРАНЯЕТСЯ ПРИ ОБНОВЛЕНИИ LINUX"
-
-msgid "ROOT PASSWORD"
-msgstr "ПАРОЛЬ АДМИНИСТРАТОРА"
 
 msgid "SAMBA IS NOT SET UP"
 msgstr "SAMBA НЕ НАСТРОЕНА"
@@ -3854,9 +4235,6 @@ msgstr "ДОСТУПНЫ ОБНОВЛЕНИЯ"
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "НЕ УДАЛОСЬ ПРОВЕРИТЬ НЕКОТОРЫЕ БАЗЫ ДАННЫХ"
 
-msgid "CHECK FOR UPDATES"
-msgstr "ПРОВЕРИТЬ ОБНОВЛЕНИЯ"
-
 msgid "START UPDATE"
 msgstr "ЗАПУСТИТЬ ОБНОВЛЕНИЕ"
 
@@ -4099,8 +4477,17 @@ msgstr[2] "{} ИГР"
 msgid "quick access"
 msgstr "БЫСТРЫЙ ДОСТУП"
 
-msgid "Full"
-msgstr "Полный"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ПОИСК"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "ПАНЕЛЬ НАВИГАЦИИ"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "ФАЙЛЫ"
 
 msgid "Kiosk"
 msgstr "Киоск"

@@ -235,17 +235,34 @@ msgstr "KEMBALI"
 msgid "CONTROLLER SETTINGS"
 msgstr "PENGATURAN CONTROLLER"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "PENGATURAN CONTROLLER & BLUETOOTH"
+
 msgid "SETTINGS"
 msgstr "PENGATURAN"
 
 msgid "CONTROLLER MAPPING"
 msgstr "PEMETAAN KONTROLER"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"ANDA AKAN MEMETAKAN TOMBOL KONTROLLER. SESUAIKAN DENGAN POSISI TOMBOL, BUKAN LABELNYA. BILA TIDAK ADA TOMBOL KHUSUS (HOTKEY), GUNAKAN TOMBOL 'SELECT'. LEWATI TOMBOL/STICKS YANG TIDAK TERSEDIA DENGAN MENAHAN TOMBOL APAPUN. TEKAN TOMBOL SELATAN(BAWAH) UNTUK KONFIRMASI KETIKA SELESAI."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "PENGATURAN GUN SINDEN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "NYALAKAN BLUETOOTH"
+
+msgid "BEHAVIOR"
+msgstr "PERILAKU"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "BATASI TOMBOL PINTAS JOYSTICK HANYA UNTUK KELUAR"
 
 msgid "DISPLAY OPTIONS"
 msgstr "TAMPILAN PILIHAN"
@@ -1413,12 +1430,177 @@ msgstr "KEAMANAN"
 msgid "STORAGE"
 msgstr "PENYIMPANAN"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} terputus"
+msgid "USER INTERFACE SETTINGS"
+msgstr "PENGATURAN ANTARMUKA PENGGUNA"
 
-msgid "KEYBOARD"
-msgstr "KEYBOARD"
+msgid "AUTO SAVE/LOAD"
+msgstr "SAVE/LOAD OTOMATIS"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "SIMPAN STATUS SECARA BERTAHAP"
+
+msgid "INCREMENT PER SAVE"
+msgstr "TAHAP PER SAVE"
+
+msgid "INCREMENT SLOT"
+msgstr "PENAMBAHAN SLOT"
+
+msgid "DO NOT INCREMENT"
+msgstr "JANGAN TAMBAHKAN"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "TAMPILKAN MANAJER PENYIMPANAN"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Tampilkan pengelola penyimpanan sebelum meluncurkan game."
+
+msgid "IF NOT EMPTY"
+msgstr "JIKA TIDAK KOSONG"
+
+msgid "GAME ASPECT RATIO"
+msgstr "ASPEK RASIO GAME"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Paksa game untuk merender di rasio ini."
+
+msgid "VIDEO MODE"
+msgstr "MODE VIDEO"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "Mengatur resolusi tampilan. Tidak memengaruhi resolusi rendering."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "GAME HALUS (FILTERING BILINEAR)"
+
+msgid "REWIND"
+msgstr "MEMUTAR ULANG"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Simpan status masa lalu untuk mundur secara real time, jika core mendukung."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "INTEGER SCALING (PIXEL PERFECT)"
+
+msgid "LATENCY REDUCTION"
+msgstr "KURANGI LATENSI"
+
+msgid "AI GAME TRANSLATION"
+msgstr "TERJEMAHAN GAME AI"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "KUSTOM"
+
+msgid "Full"
+msgstr "Penuh"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "MAJUKAN FRAME"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Angka yang tinggi dapat menyebabkan jitter yang terlihat."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "GUNAKAN INSTANCE KEDUA UNTUK MAJUKAN"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Dapat mencegah lompatan audio saat menekan tombol."
+
+msgid "AUTO FRAME DELAY"
+msgstr "TUNDA FRAME OTOMATIS"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Otomatis kurangi frame delay untuk mencegah drop frame. Dapat menyebabkan masalah."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "TINGKAT VARIABEL REFRESH"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Jangan menyimpang dari waktu core yang diminta. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "AKTIFKAN LAYANAN PENERJEMAHAN AI"
+
+msgid "TARGET LANGUAGE"
+msgstr "TARGET BAHASA"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "URL LAYANAN PENERJEMAHAN AI"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "JEDA PADA LAYAR TERJEMAHAN"
+
+msgid "APPEARANCE"
+msgstr "TAMPILAN"
+
+msgid "LIST TRANSITION"
+msgstr "DAFTAR TRANSISI"
+
+msgid "fast fade"
+msgstr "memudar cepat"
+
+msgid "fast slide"
+msgstr "geser cepat"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "TAMPILKAN FOLDER DULU"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "ABAIKAN ARTIKEL TERKEMUKA SAAT MENYORTIR"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Abaikan 'The' dan 'A' jika di awal."
+
+msgid "VOLUME"
+msgstr "VOLUME"
+
+msgid "SOUNDS"
+msgstr "SUARA"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "AKTIFKAN AUDIO PREVIEW VIDEO"
+
+msgid "SOFTWARE UPDATES"
+msgstr "PEMBARUAN SOFTWARE"
+
+msgid "CHECK FOR UPDATES"
+msgstr "PERIKSA PEMBARUAN"
+
+msgid "UPDATE TYPE"
+msgstr "TIPE PEMBARUAN"
+
+msgid "VERSION"
+msgstr "VERSI"
+
+msgid "USER DISK USAGE"
+msgstr "PENGGUNAAN DISK PEMILIK"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "PENGGUNAAN DISK SISTEM"
+
+msgid "DISK USAGE"
+msgstr "PENGGUNAAN DISK"
+
+msgid "SUSPEND SYSTEM"
+msgstr "TIDURKAN SISTEM"
+
+msgid "REALLY SUSPEND ?"
+msgstr "YAKIN TIDUR?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "MATIKAN MODE PESAWAT"
+
+msgid "ENABLE PLANE MODE"
+msgstr "NYALAKAN MODE PESAWAT"
+
+msgid "IP ADDRESS"
+msgstr "ALAMAT IP"
 
 msgid "CONNECTED"
 msgstr "TERHUBUNG"
@@ -1426,15 +1608,236 @@ msgstr "TERHUBUNG"
 msgid "NOT CONNECTED"
 msgstr "TIDAK TERHUBUNG"
 
+msgid "INTERNET STATUS"
+msgstr "STATUS INTERNET"
+
+msgid "HOSTNAME"
+msgstr "NAMA HOST"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "PILIH ZONA WAKTU ANDA"
+
+msgid "TIME ZONE"
+msgstr "ZONA WAKTU"
+
+msgid "POWER SAVING MODE"
+msgstr "MODE HEMAT DAYA"
+
+msgid "DEFAULT"
+msgstr "BAWAAN"
+
+msgid "ENHANCED"
+msgstr "DITINGKATKAN"
+
+msgid "INSTANT"
+msgstr "INSTAN"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "Mengurangi konsumsi daya saat idle (untuk perangkat genggam)."
+
+msgid "HARDWARE"
+msgstr "HARDWARE"
+
+msgid "ADVANCED"
+msgstr "LANJUTAN"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "OPSI PENGEMBANG DEPAN"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "TATA LETAK KEYBOARD"
+
+msgid "KEYBOARD VARIANT"
+msgstr "VARIAN KEYBOARD"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Pilih tata letak fisik keyboard. Mulai ulang (reboot) mungkin diperlukan agar perubahan diterapkan sepenuhnya."
+
+msgid "USER INTERFACE MODE"
+msgstr "MODE ANTARMUKA PENGGUNA"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "Kunci menu konfigurasi tertentu untuk tamu/anak-anak."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Anda mengubah antarmuka pengguna ke mode terbatas:\n"
+"Ini akan menyembunyikan sebagian besar pilihan menu \n"
+"bertujuan untuk mencegah perubahan pada sistem\n"
+"untuk membuka dan kembali ke tampilan penuh, masukan kode ini:"
+
+msgid "BRIGHTNESS"
+msgstr "KECERAHAN"
+
+msgid "VIDEO OUTPUT"
+msgstr "KELUARAN VIDEO"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Atur resolusi layar MiSTerStation."
+
+msgid "AUDIO OUTPUT"
+msgstr "KELUARAN AUDIO"
+
+msgid "AUDIO PROFILE"
+msgstr "PROFIL AUDIO"
+
+msgid "Available options can change depending on current audio output."
+msgstr ""
+"Pilihan yang tersedia dapat berubah tergantung pada output audio saat ini."
+
+msgid "SCREEN ROTATION"
+msgstr "ROTASI LAYAR"
+
+msgid "0 DEGREES"
+msgstr "0 DERAJAT"
+
+msgid "90 DEGREES"
+msgstr "90 DERAJAT"
+
+msgid "180 DEGREES"
+msgstr "180 DERAJAT"
+
+msgid "270 DEGREES"
+msgstr "270 DERAJAT"
+
+msgid "BOOT SPLASH"
+msgstr "SPLASH BOOT"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "VIDEO DEFAULT/PENGGUNA SET SPLASH"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "VIDEO SENYAP/PENGGUNA SET SPLASH"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "GAMBAR SPLASH BATOCERA"
+
+msgid "SPLASH SETTING"
+msgstr "PENGATURAN SPLASH"
+
+msgid "OVERCLOCK"
+msgstr "OVERCLOCK"
+
+msgid "STORAGE DEVICE"
+msgstr "PERANGKAT PENYIMPANAN"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "TIPE SISTEM FILE DRIVE TAMBAHAN"
+
+msgid "ENFORCE SECURITY"
+msgstr "TINGAKT KEAMANAN"
+
+msgid "Require a password for accessing the network share."
+msgstr "Memerlukan sandi untuk mengakses jaringan share."
+
+msgid "ROOT PASSWORD"
+msgstr "SANDI ROOT"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Aktifkan juga penghitung FPS asli emulator, jika tersedia."
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "BUAT FILE PENDUKUNG"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr "BUAT FILE DUKUNGAN? INI TERMASUK SEMUA DATA DALAM FOLDER SISTEM ANDA."
+
+msgid "DISPLAY SETTINGS"
+msgstr "PENGATURAN LAYAR"
+
+msgid "MENU FONT SCALE"
+msgstr "SKALA FONT MENU"
+
+msgid "THEME FONT SCALE"
+msgstr "SKALA TEMA FONT"
+
+msgid "FULL SCREEN MENUS"
+msgstr "MENU LAYAR PENUH"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "PAKSA TEMA KE LAYAR KECIL"
+
+msgid "DATA MANAGEMENT"
+msgstr "MANAJEMEN DATA"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "ABAIKAN KONTEN DISK MULTI-FILE (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "AKTIFKAN FILTER GAME"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Apakah ditampilkan atau disembunyikan setelan terkait pemfilteran game dalam opsi tampilan."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "SIMPAN METADATA SAAT KELUAR"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "PARSE HANYA LISTGAME"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Alat debug: Jangan periksa jika ROM tersedia. Dapat menyebabkan masalah!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Jika tidak ada gambar tertentu dalam daftar game, coba cari media bernama sama untuk digunakan."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "KEYBOARD DI LAYAR"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "MENU DRIVER RETROARCH"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "GANTI TOMBOL KONFIRMASI DAN BATALKAN DALAM MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "KONTROL MISTERSTATION DENGAN JOYSTICK PERTAMA"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "TOLERANSI GUN MOVE"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "NYALAKAN SUPPORT KONTROLER PS3"
+
+msgid "Might have negative impact on security."
+msgstr "Berisiko keamanan."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "FILE PENDUKUNG DIBUAT DALAM FOLDER SAVES"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "PEMBUATAN FILE DUKUNGAN GAGAL"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} terputus"
+
+msgid "KEYBOARD"
+msgstr "KEYBOARD"
+
 msgid "REFRESH"
 msgstr "SEGARKAN"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "MOHON TUNGGU..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "NYALAKAN BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "PASANGKAN PAD BLUETOOTH SECARA OTOMATIS"
@@ -1456,27 +1859,9 @@ msgstr "PUTUSKAN"
 msgid "CONNECT"
 msgstr "SAMBUNGKAN"
 
-msgid "TIME ZONE"
-msgstr "ZONA WAKTU"
-
-msgid "N/A"
-msgstr "N/A"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Suhu"
-
-msgid "HOSTNAME"
-msgstr "NAMA HOST"
-
-msgid "IP ADDRESS"
-msgstr "ALAMAT IP"
-
-msgid "VIDEO OUTPUT"
-msgstr "KELUARAN VIDEO"
-
-msgid "DEFAULT"
-msgstr "BAWAAN"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1500,9 +1885,6 @@ msgstr "MENCARI JARINGAN WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "TIDAK DITEMUKAN JARINGAN WI-FI"
 
-msgid "ROOT PASSWORD"
-msgstr "SANDI ROOT"
-
 msgid "EJECT"
 msgstr "KELUARKAN (EJECT)"
 
@@ -1512,9 +1894,6 @@ msgstr "SERVER"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Memuat…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "PERIKSA PEMBARUAN"
 
 msgid "START UPDATE"
 msgstr "MULAI PEMBARUAN"
@@ -1556,8 +1935,17 @@ msgstr[0] "GAME {}"
 msgid "quick access"
 msgstr "AKSES CEPAT"
 
-msgid "Full"
-msgstr "Penuh"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CARI"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "BAR NAVIGASI"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "FILE"
 
 msgid "Kiosk"
 msgstr "Kios"

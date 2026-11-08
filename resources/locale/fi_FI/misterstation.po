@@ -159,6 +159,9 @@ msgstr "TAKAISIN"
 msgid "CONTROLLER SETTINGS"
 msgstr "OHJAIMEN ASETUKSET"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "OHJAIMEN JA BLUETOOTH ASETUKSET"
+
 msgid "SETTINGS"
 msgstr "ASETUKSET"
 
@@ -1040,11 +1043,281 @@ msgstr "TURVALLISUUS"
 msgid "STORAGE"
 msgstr "TALLENUSTILA"
 
+msgid "USER INTERFACE SETTINGS"
+msgstr "KÄYTTÖLIITTYMÄN ASETUKSET"
+
+msgid "AUTO SAVE/LOAD"
+msgstr "AUTOMAATTINEN TALLENNUS/LATAUS"
+
+msgid "IF NOT EMPTY"
+msgstr "JOS EI TYHJÄ"
+
+msgid "GAME ASPECT RATIO"
+msgstr "PELIN KUVASUHDE"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Pakota peli renderöitäväksi tällä kuvasuhteella."
+
+msgid "VIDEO MODE"
+msgstr "RESOLUUTIO"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "Aseta näytön resoluutio. Ei vaikuta renderöitävään resoluution."
+
+msgid "REWIND"
+msgstr "TAKAISIN KELAUS"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Mikäli ydin sitä tukee, tallentaa pelintilaa, jotta sitä voidaan kelata takaisin reaaliajassa."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "SKAALAA KOKONAISLUVUIN (PIKSELIN TARKKUUDELLA)"
+
+msgid "LATENCY REDUCTION"
+msgstr "VIIVEEN VÄHENTÄMINEN"
+
+msgid "AI GAME TRANSLATION"
+msgstr "PELIN KÄÄNNÖS TEKOÄLYLLÄ"
+
+msgid "Full"
+msgstr "Täysi"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "EDELLÄAJON KUVAT"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Suurempi määrä johtaa näkyvään viiveen vaihteluun."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "KÄYTÄ TOISTA INSTANSSIA EDELLÄAJOSSA"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Saattaa estää äänen hyppimisen näppäintä painaessa."
+
+msgid "AUTO FRAME DELAY"
+msgstr "AUTOMAATTINEN KUVAN VIIVE"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Automaattisesti vähennä kuvan viivettä, estääksesi kuvien putoaminen. Saattaa aiheuttaa nykimistä."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "OTA KÄYTTÖÖN TEKOÄLYN KÄÄNNÖS"
+
+msgid "TARGET LANGUAGE"
+msgstr "KOHDEKIELI"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "TEKOÄLYKÄÄNNÖSPALVELUN URL"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "TAUOTA KÄÄNNETYLLÄ RUUDULLA"
+
+msgid "APPEARANCE"
+msgstr "ULKOASU"
+
+msgid "LIST TRANSITION"
+msgstr "LISTAN SIIRTYMÄ"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "OHITA ALKUARTIKKELIT LAJITELTAESSA"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Älä huomioi 'The' ja 'A' nimen alussa."
+
+msgid "VOLUME"
+msgstr "ÄÄNENVOIMAKKUUS"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "OTA KÄYTTÖÖN VIDEOIDEN ESIKATSELUN ÄÄNI"
+
+msgid "SOFTWARE UPDATES"
+msgstr "OHJELMISTOPÄIVITYKSET"
+
+msgid "CHECK FOR UPDATES"
+msgstr "TARKISTA SAATAVAT PÄIVITYKSET"
+
+msgid "UPDATE TYPE"
+msgstr "PÄIVITYKSEN TYYPPI"
+
+msgid "VERSION"
+msgstr "VERSIO"
+
+msgid "USER DISK USAGE"
+msgstr "KÄYTTÄJÄN LEVYN KÄYTTÖ"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "JÄRJESTELMÄN LEVYN KÄYTTÖ"
+
+msgid "SUSPEND SYSTEM"
+msgstr "SIIRRY LEPOTILAAN"
+
+msgid "REALLY SUSPEND ?"
+msgstr "SIIRRYTÄÄNKÖ LEPOTILAAN?"
+
+msgid "IP ADDRESS"
+msgstr "IP-OSOITE"
+
 msgid "CONNECTED"
 msgstr "YHDISTETTY"
 
 msgid "NOT CONNECTED"
 msgstr "EI YHDISTETTY"
+
+msgid "INTERNET STATUS"
+msgstr "INTERNET-YHTEYDEN TILA"
+
+msgid "HOSTNAME"
+msgstr "ISÄNTÄNIMI"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "VALITSE AIKAVYÖHYKKEESI"
+
+msgid "TIME ZONE"
+msgstr "AIKAVYÖHYKE"
+
+msgid "POWER SAVING MODE"
+msgstr "VIRRANSÄÄSTÖTILA"
+
+msgid "DEFAULT"
+msgstr "OLETUS"
+
+msgid "ENHANCED"
+msgstr "PARANNELTU"
+
+msgid "INSTANT"
+msgstr "VÄLITTÖMÄSTI"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "Vähentää virrankulutusta tarpeen mukaan (hyödyllinen käsikonsoleille)."
+
+msgid "HARDWARE"
+msgstr "LAITTEISTO"
+
+msgid "ADVANCED"
+msgstr "EDISTYNYT"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "KÄYTTÖLIITTYMÄN KEHITTÄJÄASETUKSET"
+
+msgid "USER INTERFACE MODE"
+msgstr "KÄYTTÖLIITTYMÄTILA"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "Lukitse tietyt asetukset käyttöliittymästä vierailta/lapsilta."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Olet muuttamassa käyttöliittymää rajoitetumpaan tilaan:\n"
+"Tämä piilottaa lähes kaikki asetukset estääkseen muutosten tekemisen järjestelmään.\n"
+"Avataksesi asetukset ja palataksesi täyteen käyttöliittymään, syötä tämä koodi:"
+
+msgid "BRIGHTNESS"
+msgstr "KIRKKAUS"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEON ULOSTULO"
+
+msgid "AUDIO OUTPUT"
+msgstr "ÄÄNEN ULOSTULO"
+
+msgid "AUDIO PROFILE"
+msgstr "ÄÄNIPROFIILI"
+
+msgid "Available options can change depending on current audio output."
+msgstr ""
+"Saatavilla olevat asetukset voivat muuttua riippuen nykyisestä äänen ulostulosta."
+
+msgid "SCREEN ROTATION"
+msgstr "NÄYTÖN KIERTO"
+
+msgid "0 DEGREES"
+msgstr "0 ASTETTA"
+
+msgid "90 DEGREES"
+msgstr "90 ASTETTA"
+
+msgid "180 DEGREES"
+msgstr "180 ASTETTA"
+
+msgid "270 DEGREES"
+msgstr "270 ASTETTA"
+
+msgid "BOOT SPLASH"
+msgstr "KÄYNNISTYKSEN ANIMAATIO"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "OLETUS VIDEO/KÄYTTÄJÄN ASETTAMA ANIMAATIO"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "ÄÄNETÖN VIDEO/KÄYTTÄJÄN ASETTAMA ANIMAATIO"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "BATOCERAN ANIMAATIOKUVA"
+
+msgid "SPLASH SETTING"
+msgstr "ANIMAATION ASETUKSET"
+
+msgid "OVERCLOCK"
+msgstr "YLIKELLOTUS"
+
+msgid "STORAGE DEVICE"
+msgstr "TALLENUSLAITE"
+
+msgid "ENFORCE SECURITY"
+msgstr "VALVOTTU TURVALLISUUS"
+
+msgid "Require a password for accessing the network share."
+msgstr "Vaadi salasana verkkojaon käyttämiseen."
+
+msgid "ROOT PASSWORD"
+msgstr "PÄÄKÄYTTÄJÄN SALASANA"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr ""
+"Kytke myös emulaattorin oma kuvataajuuslaskin päälle, jos se on saatavilla."
+
+msgid "OVERSCAN"
+msgstr "YLISKANNAUS"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "LUO TUKITIEDOSTO"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"LUODAANKO TUKITIEDOSTO? TÄMÄ SISÄLLYTTÄÄ KAIKEN TIEDON \"SYSTEM\" KANSIOSTA."
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "ÄLÄ HUOMIOI USEAN LEVYN SISÄLTÖÄ (CUE/GDI/CCD/M3U)"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Näytä tai piilota pelin suodatukseen liittyvät asetukset näkymä-asetuksissa."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "TALLENNA METATIEDOT SULJETTAESSA"
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "NÄYTTÖNÄPPÄIMISTÖ"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCHIN VALIKON AJURI"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "OHJAA MISTERSTATIONIA PELKÄLLÄ OHJAUSSAUVALLA"
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "TUKITIEDOSTO LUOTU \"SAVES\" KANSIOON."
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "TUKITIEDOSTON LUOMINEN EPÄONNISTUI"
 
 msgid "REFRESH"
 msgstr "PÄIVITÄ"
@@ -1060,24 +1333,9 @@ msgstr "YHDISTÄ BLUETOOTH-OHJAIMET AUTOMAATTISESTI"
 msgid "BATTERY"
 msgstr "Akku"
 
-msgid "TIME ZONE"
-msgstr "AIKAVYÖHYKE"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Lämpötila"
-
-msgid "HOSTNAME"
-msgstr "ISÄNTÄNIMI"
-
-msgid "IP ADDRESS"
-msgstr "IP-OSOITE"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEON ULOSTULO"
-
-msgid "DEFAULT"
-msgstr "OLETUS"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1098,15 +1356,9 @@ msgstr "ETSITÄÄN WI-FI VERKKOJA..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "WI-FI VERKKOJA EI LÖYTYNYT"
 
-msgid "ROOT PASSWORD"
-msgstr "PÄÄKÄYTTÄJÄN SALASANA"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Ladataan…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "TARKISTA SAATAVAT PÄIVITYKSET"
 
 msgid "START UPDATE"
 msgstr "ALOITA PÄIVITYS"
@@ -1133,8 +1385,17 @@ msgstr "JÄRJESTELMÄN TIEDOT"
 msgid "QUICK SEARCH"
 msgstr "NOPEA HAKU"
 
-msgid "Full"
-msgstr "Täysi"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ETSI"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "NAVIGAATIOPALKKI"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "TIEDOSTOT"
 
 msgid "Kiosk"
 msgstr "Kioski"

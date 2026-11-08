@@ -235,17 +235,34 @@ msgstr "ATZERA"
 msgid "CONTROLLER SETTINGS"
 msgstr "AGINTE-KONTROLEN EZARPENAK"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "AGINTE-KONTROLEN ETA BLUETOOTHAREN EZARPENAK"
+
 msgid "SETTINGS"
 msgstr "EZARPENAK"
 
 msgid "CONTROLLER MAPPING"
 msgstr "AGINTE-KONTROLAREN ESLEIPENA"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"AGINTE-KONTROL BAT KONFIGURATZERA ZOAZ. ESLEITU BOTOIAK BEREN KOKAPENAREN ARABERA, EZ BEREN ETIKETA FISIKOAREN ARABERA. LASTER-TEKLARAKO BOTOI BEREZIRIK EZ BADUZU, ERABILI SELECT BOTOIA. EZ DITUZUN BOTOI/PALANKAK SALTATZEKO, EUTSI EDOZEIN BOTOI SAKATUTA. AMAITZEAN, SAKATU HEGOALDEKO BOTOIA BERRESTEKO."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN PISTOLAREN EZARPENAK"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "GAITU BLUETOOTH"
+
+msgid "BEHAVIOR"
+msgstr "PORTAERA"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "MUGATU JOYSTICKEN LASTER-TEKLAK IRTETEKORA"
 
 msgid "DISPLAY OPTIONS"
 msgstr "BISTARATZE-AUKERAK"
@@ -1425,12 +1442,178 @@ msgstr "SEGURTASUNA"
 msgid "STORAGE"
 msgstr "BILTEGIRATZEA"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} deskonektatu da"
+msgid "USER INTERFACE SETTINGS"
+msgstr "ERABILTZAILE-INTERFAZEAREN EZARPENAK"
 
-msgid "KEYBOARD"
-msgstr "TEKLATUA"
+msgid "AUTO SAVE/LOAD"
+msgstr "GORDE/KARGATU AUTOMATIKOKI"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "GORDETAKO EGOERA GEHIKORRAK"
+
+msgid "INCREMENT PER SAVE"
+msgstr "GEHITU GORDETZE BAKOITZEAN"
+
+msgid "INCREMENT SLOT"
+msgstr "GEHITU ZIRRIKITUA"
+
+msgid "DO NOT INCREMENT"
+msgstr "EZ GEHITU"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "ERAKUTSI GORDETAKO EGOEREN KUDEATZAILEA"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Erakutsi gordetako egoeren kudeatzailea joko bat abiarazi aurretik."
+
+msgid "IF NOT EMPTY"
+msgstr "HUTSIK EZ BADAGO"
+
+msgid "GAME ASPECT RATIO"
+msgstr "JOKOAREN ASPEKTU-ERLAZIOA"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Behartu jokoa aspektu-erlazio honetan errendatzera."
+
+msgid "VIDEO MODE"
+msgstr "BIDEO MODUA"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr ""
+"Pantailaren bereizmena ezartzen du. Ez dio errendatze-bereizmenari eragiten."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "JOKO LEUNAK (IRAGAZKI BILINEALA)"
+
+msgid "REWIND"
+msgstr "ATZERA EGIN"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Gorde iraganeko egoerak denbora errealean atzera egin ahal izateko, nukleoak onartzen badu."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "ESKALATZE OSOA (PIXEL PERFECT)"
+
+msgid "LATENCY REDUCTION"
+msgstr "LATENTZIA MURRIZTEA"
+
+msgid "AI GAME TRANSLATION"
+msgstr "JOKOEN ITZULPENA AA BIDEZ"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "PERTSONALIZATUA"
+
+msgid "Full"
+msgstr "Osoa"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "AURREZ EXEKUTATUTAKO FOTOGRAMAK (RUN-AHEAD)"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Balio altuek dardara ikusgarria eragin dezakete."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "ERABILI BIGARREN INSTANTZIA RUN-AHEAD-ERAKO"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Botoiak sakatzean audioan etenak saihets ditzake."
+
+msgid "AUTO FRAME DELAY"
+msgstr "FOTOGRAMA-ATZERAPEN AUTOMATIKOA"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Fotograma-atzerapena aldi baterako automatikoki murrizten du, fotogramak gal ez daitezen. Etenaldiak eragin ditzake."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "FRESKATZE-MAIZTASUN ALDAKORRA"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Ez aldendu nukleoak eskatutako denboraketatik. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "GAITU AA BIDEZKO ITZULPEN-ZERBITZUA"
+
+msgid "TARGET LANGUAGE"
+msgstr "HELBURU-HIZKUNTZA"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "AA BIDEZKO ITZULPEN-ZERBITZUAREN URLA"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "PAUSATU ITZULITAKO PANTAILAN"
+
+msgid "APPEARANCE"
+msgstr "ITXURA"
+
+msgid "LIST TRANSITION"
+msgstr "ZERRENDAREN TRANTSIZIOA"
+
+msgid "fast fade"
+msgstr "iraungi azkar"
+
+msgid "fast slide"
+msgstr "irristatu azkar"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "ERAKUTSI KARPETAK LEHENIK"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "BAZTERTU HASIERAKO ARTIKULUAK ORDENATZEAN"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Baztertu 'The' eta 'A' hasieran badaude."
+
+msgid "VOLUME"
+msgstr "BOLUMENA"
+
+msgid "SOUNDS"
+msgstr "SOINUAK"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "GAITU BIDEO-AURREBISTAREN AUDIOA"
+
+msgid "SOFTWARE UPDATES"
+msgstr "SOFTWARE-EGUNERATZEAK"
+
+msgid "CHECK FOR UPDATES"
+msgstr "BILATU EGUNERATZEAK"
+
+msgid "UPDATE TYPE"
+msgstr "EGUNERATZE MOTA"
+
+msgid "VERSION"
+msgstr "BERTSIOA"
+
+msgid "USER DISK USAGE"
+msgstr "ERABILTZAILE-DISKOAREN ERABILERA"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "SISTEMA-DISKOAREN ERABILERA"
+
+msgid "DISK USAGE"
+msgstr "DISKOAREN ERABILERA"
+
+msgid "SUSPEND SYSTEM"
+msgstr "ESEKI SISTEMA"
+
+msgid "REALLY SUSPEND ?"
+msgstr "BENETAN ESEKI?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "DESGAITU HEGAZKIN MODUA"
+
+msgid "ENABLE PLANE MODE"
+msgstr "GAITU HEGAZKIN MODUA"
+
+msgid "IP ADDRESS"
+msgstr "IP HELBIDEA"
 
 msgid "CONNECTED"
 msgstr "KONEKTATUTA"
@@ -1438,15 +1621,238 @@ msgstr "KONEKTATUTA"
 msgid "NOT CONNECTED"
 msgstr "KONEKTATU GABE"
 
+msgid "INTERNET STATUS"
+msgstr "INTERNETEN EGOERA"
+
+msgid "HOSTNAME"
+msgstr "OSTALARI-IZENA"
+
+msgid "N/A"
+msgstr "E/E"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "HAUTATU ZURE ORDU-ZONA"
+
+msgid "TIME ZONE"
+msgstr "ORDU-ZONA"
+
+msgid "POWER SAVING MODE"
+msgstr "ENERGIA AURREZTEKO MODUA"
+
+msgid "DEFAULT"
+msgstr "LEHENETSIA"
+
+msgid "ENHANCED"
+msgstr "HOBETUA"
+
+msgid "INSTANT"
+msgstr "BEREHALAKOA"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Energia-kontsumoa murrizten du erabiltzen ez denean (eskuko kontsoletarako erabilgarria)."
+
+msgid "HARDWARE"
+msgstr "HARDWAREA"
+
+msgid "ADVANCED"
+msgstr "AURRERATUA"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "INTERFAZEAREN GARATZAILE-AUKERAK"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "TEKLATUAREN DISEINUA"
+
+msgid "KEYBOARD VARIANT"
+msgstr "TEKLATUAREN ALDAERA"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Hautatu teklatu fisikoaren diseinua. Baliteke berrabiarazi behar izatea aldaketek guztiz eragina izan dezaten."
+
+msgid "USER INTERFACE MODE"
+msgstr "ERABILTZAILE-INTERFAZEAREN MODUA"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr ""
+"Blokeatu konfigurazio-menu batzuk gonbidatuekin edo haurrekin erabiltzeko."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Erabiltzaile-interfazea modu mugatu batera aldatzen ari zara:\n"
+"Horrek menuko aukera gehienak ezkutatuko ditu, sisteman aldaketarik egin ez dadin.\n"
+"Desblokeatu eta interfaze osora itzultzeko, sartu kode hau:"
+
+msgid "BRIGHTNESS"
+msgstr "DISTIRA"
+
+msgid "VIDEO OUTPUT"
+msgstr "BIDEO-IRTEERA"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Pantailaren bereizmena ezartzen du MiSTerStationerako."
+
+msgid "AUDIO OUTPUT"
+msgstr "AUDIO-IRTEERA"
+
+msgid "AUDIO PROFILE"
+msgstr "AUDIO-PROFILA"
+
+msgid "Available options can change depending on current audio output."
+msgstr "Aukera erabilgarriak alda daitezke uneko audio-irteeraren arabera."
+
+msgid "SCREEN ROTATION"
+msgstr "PANTAILAREN BIRAKETA"
+
+msgid "0 DEGREES"
+msgstr "0 GRADU"
+
+msgid "90 DEGREES"
+msgstr "90 GRADU"
+
+msgid "180 DEGREES"
+msgstr "180 GRADU"
+
+msgid "270 DEGREES"
+msgstr "270 GRADU"
+
+msgid "BOOT SPLASH"
+msgstr "ABIARAZTE-PANTAILA"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "BIDEO LEHENETSIA/ERABILTZAILEAREN ABIARAZTE-PANTAILA"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "BIDEO ISILA/ERABILTZAILEAREN ABIARAZTE-PANTAILA"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "BATOCERAREN ABIARAZTE-IRUDIA"
+
+msgid "SPLASH SETTING"
+msgstr "ABIARAZTE-PANTAILAREN EZARPENA"
+
+msgid "OVERCLOCK"
+msgstr "OVERCLOCK"
+
+msgid "STORAGE DEVICE"
+msgstr "BILTEGIRATZE-GAILUA"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "UNITATE GEHIGARRIAREN FITXATEGI-SISTEMA MOTA"
+
+msgid "ENFORCE SECURITY"
+msgstr "BEHARTU SEGURTASUNA"
+
+msgid "Require a password for accessing the network share."
+msgstr "Eskatu pasahitza sareko partekatzera sartzeko."
+
+msgid "ROOT PASSWORD"
+msgstr "ROOT PASAHITZA"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr ""
+"Emuladorearen jatorrizko FPS kontagailua ere aktibatzen du, eskuragarri badago."
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "SORTU LAGUNTZA-FITXATEGI BAT"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"LAGUNTZA-FITXATEGI BAT SORTU? ZURE SISTEMA-KARPETAKO DATU GUZTIAK BARNE HARTZEN DITU."
+
+msgid "DISPLAY SETTINGS"
+msgstr "BISTARATZE-EZARPENAK"
+
+msgid "MENU FONT SCALE"
+msgstr "MENUKO LETRA-TAMAINA"
+
+msgid "THEME FONT SCALE"
+msgstr "GAIAREN LETRA-TAMAINA"
+
+msgid "FULL SCREEN MENUS"
+msgstr "PANTAILA OSOKO MENUAK"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "BEHARTU PANTAILA TXIKIETARAKO GAIAK"
+
+msgid "DATA MANAGEMENT"
+msgstr "DATUEN KUDEAKETA"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "BAZTERTU FITXATEGI ANITZEKO DISKOEN EDUKIA (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "GAITU JOKOEN IRAGAZKETA"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Ikuspegi-aukeretan jokoen iragazketari lotutako ezarpenak erakutsi ala ezkutatu."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "GORDE METADATUAK IRTETZEAN"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "ANALIZATU JOKO-ZERRENDAK SOILIK"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Arazketa-tresna: ez egiaztatu ROMak benetan dauden. Arazoak sor ditzake!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Joko-zerrendan irudirik zehaztuta ez badago, saiatu fitxategi-izen bereko multimedia aurkitzen eta erabiltzen."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "PANTAILAKO TEKLATUA"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCH MENUAREN KONTROLATZAILEA"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "TRUKATU BERRESTEKO ETA UTZIKO BOTOIAK MISTERSTATIONEN"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "KONTROLATU MISTERSTATION LEHEN JOYSTICKAREKIN SOILIK"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "PISTOLAREN MUGIMENDU-TOLERANTZIA"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "GAITU PS3 AGINTE-KONTROLEN EUSKARRIA"
+
+msgid "Might have negative impact on security."
+msgstr "Segurtasunean eragin negatiboa izan dezake."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "LAGUNTZA-FITXATEGIA SAVES KARPETAN SORTU DA"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "EZIN IZAN DA LAGUNTZA-FITXATEGIA SORTU"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} deskonektatu da"
+
+msgid "KEYBOARD"
+msgstr "TEKLATUA"
+
 msgid "REFRESH"
 msgstr "FRESKATU"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ITXARON, MESEDEZ..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "GAITU BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "PAREKATU BLUETOOTH AGINTE-KONTROLAK AUTOMATIKOKI"
@@ -1468,27 +1874,9 @@ msgstr "DESKONEKTATU"
 msgid "CONNECT"
 msgstr "KONEKTATU"
 
-msgid "TIME ZONE"
-msgstr "ORDU-ZONA"
-
-msgid "N/A"
-msgstr "E/E"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Tenperatura"
-
-msgid "HOSTNAME"
-msgstr "OSTALARI-IZENA"
-
-msgid "IP ADDRESS"
-msgstr "IP HELBIDEA"
-
-msgid "VIDEO OUTPUT"
-msgstr "BIDEO-IRTEERA"
-
-msgid "DEFAULT"
-msgstr "LEHENETSIA"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1515,9 +1903,6 @@ msgstr "WIFI SAREAK BILATZEN..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "EZ DA WIFI SARERIK AURKITU"
 
-msgid "ROOT PASSWORD"
-msgstr "ROOT PASAHITZA"
-
 msgid "EJECT"
 msgstr "ATERA"
 
@@ -1527,9 +1912,6 @@ msgstr "ZERBITZARIA"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Kargatzen..."
-
-msgid "CHECK FOR UPDATES"
-msgstr "BILATU EGUNERATZEAK"
 
 msgid "START UPDATE"
 msgstr "HASI EGUNERATZEA"
@@ -1572,8 +1954,17 @@ msgstr[1] "{} JOKO"
 msgid "quick access"
 msgstr "SARBIDE AZKARRA"
 
-msgid "Full"
-msgstr "Osoa"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "BILATU"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "NABIGAZIO-BARRA"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "FITXATEGIAK"
 
 msgid "Kiosk"
 msgstr "Kioskoa"

@@ -235,17 +235,34 @@ msgstr "Späť"
 msgid "CONTROLLER SETTINGS"
 msgstr "Nastavenia ovládača"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "Nastavenia ovládača a bluetooth"
+
 msgid "SETTINGS"
 msgstr "Nastavenia"
 
 msgid "CONTROLLER MAPPING"
 msgstr "Mapovanie ovládača"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"Idete namapovať ovládač. Mapujte podľa polohy tlačidiel, nie podľa fycizkého popisu. Ak nemáte osobitné tlačidlo pre HotKey, použite tlačidlo Select. Preskočte všetky tlačidlá a páčky, ktoré nemáte podržadním nejakého tlačidla. Stlačte južné tlačidlo na potvrdenie, až skončíte."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "Nastavenia zbrane Sinden"
 
 msgid "BLUETOOTH"
 msgstr "Bluetooth"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "Povoliť Bluetooth"
+
+msgid "BEHAVIOR"
+msgstr "Správanie"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "Obmedziť ukončenie tlačidlami joysticku"
 
 msgid "DISPLAY OPTIONS"
 msgstr "Voľby zobrazenia"
@@ -1399,12 +1416,177 @@ msgstr "Zabezpečenie"
 msgid "STORAGE"
 msgstr "Úložisko"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} odpojené"
+msgid "USER INTERFACE SETTINGS"
+msgstr "Nastavenia užívateľského rozhrania"
 
-msgid "KEYBOARD"
-msgstr "Klávesnica"
+msgid "AUTO SAVE/LOAD"
+msgstr "Automaticky uložiť/načítať"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "Inkrementálne stavy uloženia"
+
+msgid "INCREMENT PER SAVE"
+msgstr "Zvýšiť pri uložení"
+
+msgid "INCREMENT SLOT"
+msgstr "Inkrementovať slot"
+
+msgid "DO NOT INCREMENT"
+msgstr "Nezvyšovať"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "Zobraziť správcu uložených stavov"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Zobraziť správcu uloženách pozícií pred spustením hry."
+
+msgid "IF NOT EMPTY"
+msgstr "Ak nie je prázdne"
+
+msgid "GAME ASPECT RATIO"
+msgstr "Pomer strán hry"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Vynútiť zobrazenie hry v tomto pomere strán."
+
+msgid "VIDEO MODE"
+msgstr "Režim videa"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "Nastaví rozlíšenie obrazovky. Nemá vplyv na renderovacie rozlíšenie."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "Vyhladené hry (bilineárne filtrovanie)"
+
+msgid "REWIND"
+msgstr "Pretočiť"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Uložiť minulé stavy na pretočenie v reálnom čase, ak to jadro podporuje."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "Celočíselná mierka (pixel perfect)"
+
+msgid "LATENCY REDUCTION"
+msgstr "Redukcia latencie"
+
+msgid "AI GAME TRANSLATION"
+msgstr "AI preklady hier"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "Vlastné"
+
+msgid "Full"
+msgstr "Plné"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "Snímky načítané dopredu"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Vysoké čísla môžu spôsobiť viditeľné chvenie."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "Použiť druhú inštanciu na prednačítanie"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Môže zabrániť skákaniu zvuku pri stlačení tlačidla."
+
+msgid "AUTO FRAME DELAY"
+msgstr "Auto dĺžka snímky"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Dočasne automaticky skrátiť oneskorenie snímky, aby sa zabránilo poklesu snímok. Môže spôsobiť preskakovanie."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "Premenlivá obnovovacia frekvencia"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Neodchyľovať sa od požadovaného časovania jadra. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "Povoliť AI prekladovú službu"
+
+msgid "TARGET LANGUAGE"
+msgstr "Cieľový jazyk"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "URL služby AI prekladu"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "Pozastaviť na preloženej obrazovke"
+
+msgid "APPEARANCE"
+msgstr "Vzhľad"
+
+msgid "LIST TRANSITION"
+msgstr "Prechod zoznamu"
+
+msgid "fast fade"
+msgstr "rýchle zmiznutie"
+
+msgid "fast slide"
+msgstr "rýchle posunutie"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "Zobraziť najprv priečinky"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "Pri triedení ignorovať hlavné články"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Ignorovať 'The' a 'A' na začiatku."
+
+msgid "VOLUME"
+msgstr "Hlasitosť"
+
+msgid "SOUNDS"
+msgstr "Zvuky"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "Povoliť zvuk pri video náhľade"
+
+msgid "SOFTWARE UPDATES"
+msgstr "Aktualizácie softvéru"
+
+msgid "CHECK FOR UPDATES"
+msgstr "Skontrolovať aktualizácie"
+
+msgid "UPDATE TYPE"
+msgstr "Typ aktualizácie"
+
+msgid "VERSION"
+msgstr "Verzia"
+
+msgid "USER DISK USAGE"
+msgstr "Využitie disku používateľa"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "Využitie disku systému"
+
+msgid "DISK USAGE"
+msgstr "Využitie disku"
+
+msgid "SUSPEND SYSTEM"
+msgstr "Uspať systém"
+
+msgid "REALLY SUSPEND ?"
+msgstr "Naozaj uspať?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "Zakázať režim lietadlo"
+
+msgid "ENABLE PLANE MODE"
+msgstr "Povoliť režim lietadlo"
+
+msgid "IP ADDRESS"
+msgstr "IP adresa"
 
 msgid "CONNECTED"
 msgstr "Pripojené"
@@ -1412,15 +1594,234 @@ msgstr "Pripojené"
 msgid "NOT CONNECTED"
 msgstr "Nepripojené"
 
+msgid "INTERNET STATUS"
+msgstr "Stav internetu"
+
+msgid "HOSTNAME"
+msgstr "Názov hostiteľa"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "Vyberte vaše časové pásmp"
+
+msgid "TIME ZONE"
+msgstr "Časové pásmo"
+
+msgid "POWER SAVING MODE"
+msgstr "Šetriaci režim"
+
+msgid "DEFAULT"
+msgstr "Predvolené"
+
+msgid "ENHANCED"
+msgstr "Rozšírené"
+
+msgid "INSTANT"
+msgstr "Okamžité"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "Zníži spotrebu energie pri nečinnosti (vhodné pre prenosné konzoly)."
+
+msgid "HARDWARE"
+msgstr "Hardvér"
+
+msgid "ADVANCED"
+msgstr "Pokročilé"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "Vývojárske voľby frontendu"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "Rozloženie klávesov"
+
+msgid "KEYBOARD VARIANT"
+msgstr "variant klávesnice"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr "Vyberte fyzické rozloženie klávesnice. Môže byť potrebný reštart."
+
+msgid "USER INTERFACE MODE"
+msgstr "Režim používateľského rozhrania"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "Uzamknúť určité konfiguračné ponuky pre použitie s hosťami/deťmi."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Meníte používateľské rozhranie na obmedzený režim:\n"
+"Toto skryje väčšinu volieb ponúk na zabránenie zmien systému.\n"
+"Na odomknutie a návrať do plného rozhrania zadajte tento kód:"
+
+msgid "BRIGHTNESS"
+msgstr "Jas"
+
+msgid "VIDEO OUTPUT"
+msgstr "Video výstup"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Nastaví predvolené rozlíšenie pre MiSTerStation."
+
+msgid "AUDIO OUTPUT"
+msgstr "Zvukový výstup"
+
+msgid "AUDIO PROFILE"
+msgstr "Zvukový profil"
+
+msgid "Available options can change depending on current audio output."
+msgstr "Dostupné voľby sa môžu zmeniť podľa aktuálneho audio výstupu."
+
+msgid "SCREEN ROTATION"
+msgstr "Otočenie obrazovky"
+
+msgid "0 DEGREES"
+msgstr "0 stupňov"
+
+msgid "90 DEGREES"
+msgstr "90 stupňov"
+
+msgid "180 DEGREES"
+msgstr "180 stupňov"
+
+msgid "270 DEGREES"
+msgstr "270 stupňov"
+
+msgid "BOOT SPLASH"
+msgstr "Obrázok pri spustení"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "Predvolené video/používateľom nastavená obrazovka"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "Tiché video/používateľom nastavená obrazovka"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "Obrázok pri spustení Batocera"
+
+msgid "SPLASH SETTING"
+msgstr "Nastavenia úvodnej obrazovky"
+
+msgid "OVERCLOCK"
+msgstr "Pretaktovanie"
+
+msgid "STORAGE DEVICE"
+msgstr "Úložné zariadenie"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "Súborový systém dodatočného disku"
+
+msgid "ENFORCE SECURITY"
+msgstr "Vynútiť zabezpečenie"
+
+msgid "Require a password for accessing the network share."
+msgstr "Vyžadovať heslo na prístup k sieťovému zdieľaniu."
+
+msgid "ROOT PASSWORD"
+msgstr "Heslo roota"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Tiež zapne natívne počítanie FPS emulátora, ak je dostupné."
+
+msgid "OVERSCAN"
+msgstr "Overscan"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "Vytvoriť podporný súbor"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"Vytvoriť súbor podpory? Toto zahŕňa všetky údaje vo vašom systémovom priečinku."
+
+msgid "DISPLAY SETTINGS"
+msgstr "Nastavenie zobrazenia"
+
+msgid "MENU FONT SCALE"
+msgstr "Mierka písma ponuky"
+
+msgid "THEME FONT SCALE"
+msgstr "Mierka písma témy"
+
+msgid "FULL SCREEN MENUS"
+msgstr "Celoobrazovkové ponuky"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "Vynútiť tému pre malé obrazovky"
+
+msgid "DATA MANAGEMENT"
+msgstr "Správa údajov"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "Ignorovať viacsúborový obsah diskov (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "Povoliť filtrovanie hier"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Či zobraziť alebo skryť nastavenia filtrovania hry vo voľbách zobrazenia."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "Uložiť metadáta pri ukončení"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "Spracovať iba zoznamy hier"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Ladiaci nástroj: Nekontrolovať, či ROM existuje. Môže spôsobiť problémy!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Ak nie je žiadny obrázok určený v zozname hier, skúsiť nájsť médiá s rovnakým názvom."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "Klávesnica na obrazovke"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "Ovládač ponuky Retroarch"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "Vymeniť tlačidlá Potvrdiť a Zrušiť v MiSTerStation"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "Ovládať MiSTerStation iba prvým joystickom"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "Tolerancia pohybu zbrane"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "Povoliť podporu ovládača PS3"
+
+msgid "Might have negative impact on security."
+msgstr "Môže mať nepriaznivý vplyv na bezpečnosť."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "Podporný súbor vytvorený v priečinku uložení"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "Zlyhalo vytvorenie podporného súboru"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} odpojené"
+
+msgid "KEYBOARD"
+msgstr "Klávesnica"
+
 msgid "REFRESH"
 msgstr "Obnoviť"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "Prosím čakajte..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "Povoliť Bluetooth"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "Spárovať Bluetooth ovládače automaticky"
@@ -1442,27 +1843,9 @@ msgstr "Odpojiť"
 msgid "CONNECT"
 msgstr "Pripojiť"
 
-msgid "TIME ZONE"
-msgstr "Časové pásmo"
-
-msgid "N/A"
-msgstr "N/A"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Teplota"
-
-msgid "HOSTNAME"
-msgstr "Názov hostiteľa"
-
-msgid "IP ADDRESS"
-msgstr "IP adresa"
-
-msgid "VIDEO OUTPUT"
-msgstr "Video výstup"
-
-msgid "DEFAULT"
-msgstr "Predvolené"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1486,9 +1869,6 @@ msgstr "Hľadám Wi-Fi siete..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "Nenašli sa žiadne Wi-Fi siete"
 
-msgid "ROOT PASSWORD"
-msgstr "Heslo roota"
-
 msgid "EJECT"
 msgstr "Vysunúť"
 
@@ -1498,9 +1878,6 @@ msgstr "Server"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Načítavam…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "Skontrolovať aktualizácie"
 
 msgid "START UPDATE"
 msgstr "Spustiť aktualizáciu"
@@ -1544,8 +1921,17 @@ msgstr[2] "{} hier"
 msgid "quick access"
 msgstr "Rýchly prístup"
 
-msgid "Full"
-msgstr "Plné"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "Hľadať"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "Navigačná lišta"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "Súbory"
 
 msgid "Kiosk"
 msgstr "Kiosk"

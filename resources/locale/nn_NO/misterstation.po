@@ -96,6 +96,9 @@ msgstr "TILBAKE"
 msgid "back"
 msgstr "TILBAKE"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "KONTROLL INSTILLINGER"
+
 msgid "AUTO"
 msgstr "AUTO"
 
@@ -287,8 +290,17 @@ msgstr "NETTVERKSINSTILLINGER"
 msgid "SECURITY"
 msgstr "SIKKERHET"
 
-msgid "KEYBOARD"
-msgstr "TASTATUR"
+msgid "REWIND"
+msgstr "SPOL TILBAKE"
+
+msgid "VERSION"
+msgstr "VERSJON"
+
+msgid "DISK USAGE"
+msgstr "HARDISK BRUK"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESSE"
 
 msgid "CONNECTED"
 msgstr "TILKOBLET"
@@ -299,8 +311,29 @@ msgstr "FRAKOBLET"
 msgid "HOSTNAME"
 msgstr "ENHETSNAVN"
 
-msgid "IP ADDRESS"
-msgstr "IP ADRESSE"
+msgid "ADVANCED"
+msgstr "AVANSERT"
+
+msgid "OVERCLOCK"
+msgstr "OVERKLOKKING"
+
+msgid "STORAGE DEVICE"
+msgstr "LAGRINGS ENHET"
+
+msgid "ENFORCE SECURITY"
+msgstr "TVUNGEN SIKKERHET"
+
+msgid "ROOT PASSWORD"
+msgstr "ROOT PASSORD"
+
+msgid "OVERSCAN"
+msgstr "OVERSKANN"
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "Tastatur (På Skjermen)"
+
+msgid "KEYBOARD"
+msgstr "TASTATUR"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -309,11 +342,12 @@ msgstr "INNDATA"
 msgid "ENABLE WI-FI"
 msgstr "AKTIVER WI-FI"
 
-msgid "ROOT PASSWORD"
-msgstr "ROOT PASSORD"
-
 msgid "START UPDATE"
 msgstr "START OPPDATERING"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "SØK"
 
 #. Batocera: MENU
 msgid "menu"

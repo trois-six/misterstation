@@ -335,11 +335,19 @@ msgstr "RETOUR"
 msgid "CONTROLLER SETTINGS"
 msgstr "PARAMÈTRES DES MANETTES"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "PARAMÈTRES DES MANETTES ET BLUETOOTH"
+
 msgid "SETTINGS"
 msgstr "PARAMÈTRES"
 
 msgid "CONTROLLER MAPPING"
 msgstr "CONFIGURER UNE MANETTE"
+
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"VOUS ALLEZ CONFIGURER UNE MANETTE. CECI EST BASÉ SUR LA POSITION DES BOUTONS ET NON SUR LEURS LIBELLÉS. SI VOUS N’AVEZ PAS DE TOUCHE SPÉCIALE DE RACCOURCI, UTILISEZ LE BOUTON SELECT. IGNOREZ TOUS LES BOUTONS/STICKS QUE VOUS N’AVEZ PAS EN MAINTENANT N’IMPORTE QUEL BOUTON. APPUYEZ SUR LE BOUTON SUD POUR CONFIRMER UNE FOIS TERMINÉ."
 
 msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
@@ -354,6 +362,15 @@ msgstr "BLUETOOTH"
 
 msgid "BLUETOOTH DEVICES"
 msgstr "PÉRIPHÉRIQUES BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "ACTIVER LE BLUETOOTH"
+
+msgid "BEHAVIOR"
+msgstr "COMPORTEMENT"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "RESTREINDRE LES RACCOURCIS DES JOYSTICKS À QUITTER"
 
 msgid "DISPLAY OPTIONS"
 msgstr "OPTIONS D’AFFICHAGE"
@@ -1816,6 +1833,445 @@ msgstr "DATE & HEURE"
 msgid "UPDATES"
 msgstr "MISES À JOUR"
 
+msgid "USER INTERFACE SETTINGS"
+msgstr "PARAMÈTRES D’AFFICHAGE"
+
+msgid "RETROACHIEVEMENT SETTINGS"
+msgstr "PARAMÈTRES DES SUCCÈS RÉTRO"
+
+msgid "AUTO SAVE/LOAD"
+msgstr "SAUV./CHARG. AUTO"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"Charger la dernière sauvegarde d’état au lancement du jeu et sauvegarder l’état en quittant le jeu."
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "SAUVEGARDES D’ÉTAT INCRÉMENTALES"
+
+msgid "INCREMENT PER SAVE"
+msgstr "À CHAQUE SAUVEGARDE"
+
+msgid "INCREMENT SLOT"
+msgstr "NOUVEL EMPLACEMENT"
+
+msgid "DO NOT INCREMENT"
+msgstr "EMPLACEMENT ACTUEL"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "AFFICHER LE GESTIONNAIRE DE SAUVEGARDES D'ÉTAT"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Afficher le gestionnaire de sauvegardes d'état au lancement d’un jeu."
+
+msgid "IF NOT EMPTY"
+msgstr "SI NON VIDE"
+
+msgid "GAME ASPECT RATIO"
+msgstr "FORMAT D’AFFICHAGE"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Forcer le jeu dans ce format d’affichage."
+
+msgid "VIDEO MODE"
+msgstr "MODE VIDÉO"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "Forcer l’émulateur dans cette résolution."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "LISSER (FILTRAGE BILINÉAIRE)"
+
+msgid "REWIND"
+msgstr "REMBOBINER"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Enregistrer les états pour le rembobinage en temps réel, si le core le permet."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "ÉCHELLE ENTIÈRE (PIXEL PARFAIT)"
+
+msgid "LATENCY REDUCTION"
+msgstr "RÉDUCTION DE LA LATENCE"
+
+msgid "AI GAME TRANSLATION"
+msgstr "TRADUCTION DE JEUX PAR IA"
+
+msgid "Config"
+msgstr "Configuration"
+
+msgid "Core provided"
+msgstr "Fourni par le core"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "PERSONNALISÉ"
+
+msgid "Full"
+msgstr "Complet"
+
+msgid "Square pixel"
+msgstr "Pixel carré"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "NOMBRE D’IMAGES EN AVANCE"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Un nombre élevé peut introduire des défauts visuels."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "UTILISER DEUX INSTANCES (SI IMAGES EN AVANCE)"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Peut prévenir des sauts audios sur pression des boutons."
+
+msgid "AUTO FRAME DELAY"
+msgstr "RETARD D’IMAGE AUTOMATIQUE"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Réduire automatiquement délai de retard d’image temporairement pour éviter des sauts. Peut introduire des défaut visuels."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "TAUX DE RAFFRAÎCHISSEMENT VARIABLE"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Ne pas s’écarter des temps demandés par le core. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "ACTIVER LE SERVICE DE TRADUCTION IA"
+
+msgid "TARGET LANGUAGE"
+msgstr "LANGUE CIBLE"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "URL DU SERVICE DE TRADUCTION IA"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "PAUSE SUR L’ÉCRAN TRADUIT"
+
+msgid "APPEARANCE"
+msgstr "APPARENCE"
+
+msgid "LIST TRANSITION"
+msgstr "TYPE DE TRANSITION"
+
+msgid "fast fade"
+msgstr "fondu rapide"
+
+msgid "fast slide"
+msgstr "glissement rapide"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "AFFICHER LES DOSSIERS EN PREMIER"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "IGNORER LES ARTICLES LORS DU TRI"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Ignore 'The' et 'A' en début de titre."
+
+msgid "VOLUME"
+msgstr "VOLUME"
+
+msgid "SOUNDS"
+msgstr "SONS"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "ACTIVER LE SON DES VIDÉOS"
+
+msgid "SOFTWARE UPDATES"
+msgstr "MISES À JOUR LOGICIEL"
+
+msgid "CHECK FOR UPDATES"
+msgstr "VÉRIFIER LES MISES À JOUR"
+
+msgid "UPDATE TYPE"
+msgstr "TYPE DE MISE À JOUR"
+
+msgid "VERSION"
+msgstr "VERSION"
+
+msgid "USER DISK USAGE"
+msgstr "UTILISATION DU DISQUE UTILISATEUR"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "UTILISATION DU DISQUE SYSTÈME"
+
+msgid "DISK USAGE"
+msgstr "UTILISATION DU DISQUE"
+
+msgid "SUSPEND SYSTEM"
+msgstr "METTRE EN VEILLE"
+
+msgid "REALLY SUSPEND ?"
+msgstr "VOULEZ-VOUS VRAIMENT METTRE EN VEILLE ?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "DÉSACTIVE LE MODE AVION"
+
+msgid "ENABLE PLANE MODE"
+msgstr "ACTIVE LE MODE AVION"
+
+msgid "IP ADDRESS"
+msgstr "ADRESSE IP"
+
+msgid "CONNECTED"
+msgstr "CONNECTÉ"
+
+msgid "NOT CONNECTED"
+msgstr "DÉCONNECTÉ"
+
+msgid "INTERNET STATUS"
+msgstr "STATUT INTERNET"
+
+msgid "HOSTNAME"
+msgstr "NOM SUR LE RÉSEAU"
+
+msgid "ENABLE WIFI"
+msgstr "ACTIVER LE WIFI"
+
+msgid "WIFI SSID"
+msgstr "NOM DU RÉSEAU WIFI"
+
+msgid "WIFI KEY"
+msgstr "CLÉ WIFI"
+
+msgid "WIFI COUNTRY"
+msgstr "WIFI PAYS"
+
+msgid "N/A"
+msgstr "N/D"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI ACTIVÉ"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "IMPOSSIBLE DE CONFIGURER LE WIFI"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "SÉLECTIONNEZ VOTRE FUSEAU HORAIRE"
+
+msgid "TIME ZONE"
+msgstr "FUSEAU HORAIRE"
+
+msgid "POWER SAVING MODE"
+msgstr "MODE D’ÉCONOMIE D’ÉNERGIE"
+
+msgid "DEFAULT"
+msgstr "PAR DÉFAUT"
+
+msgid "ENHANCED"
+msgstr "AMÉLIORÉ"
+
+msgid "INSTANT"
+msgstr "INSTANTANÉ"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "Réduit la consommation d’énergie si inactif."
+
+msgid "HARDWARE"
+msgstr "MATÉRIEL"
+
+msgid "ADVANCED"
+msgstr "AVANCÉ"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "OPTIONS DÉVELOPPEUR"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "DISPOSITION DU CLAVIER"
+
+msgid "KEYBOARD VARIANT"
+msgstr "VARIANTE CLAVIER"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Sélectionnez la disposition physique du clavier. Un redémarrage peut être nécessaire pour que les modifications prennent pleinement effet."
+
+msgid "USER INTERFACE MODE"
+msgstr "RESTRICTIONS DE L’INTERFACE"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr ""
+"Verrouille certains menus de configuration pour les utilisateurs invités ou les enfants."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Vous allez passer à une interface restreinte:\n"
+"Cela cachera la plupart des options pouvant modifier le système.\n"
+"Pour revenir à l’interface complète, utilisez ce code de déverouillage :"
+
+msgid "BRIGHTNESS"
+msgstr "LUMINOSITÉ"
+
+msgid "VIDEO OUTPUT"
+msgstr "SORTIE VIDÉO"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Définir la résolution d’écran pour MiSTerStation."
+
+msgid "AUDIO OUTPUT"
+msgstr "SORTIE AUDIO"
+
+msgid "AUDIO PROFILE"
+msgstr "PROFIL AUDIO"
+
+msgid "Available options can change depending on current audio output."
+msgstr "Les options disponibles dépendent de la sortie audio sélectionnée."
+
+msgid "SCREEN ROTATION"
+msgstr "ROTATION DE L’ÉCRAN"
+
+msgid "0 DEGREES"
+msgstr "0 DEGRÉ"
+
+msgid "90 DEGREES"
+msgstr "90 DEGRÉS"
+
+msgid "180 DEGREES"
+msgstr "180 DEGRÉS"
+
+msgid "270 DEGREES"
+msgstr "270 DEGRÉS"
+
+msgid "BOOT SPLASH"
+msgstr "SPLASH AU DÉMARRAGE"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "VIDÉO PAR DÉFAUT / PERSONNALISÉE"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "VIDÉO SILENCIEUSE / PERSONNALISÉE"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "IMAGE SPLASH BATOCERA"
+
+msgid "SPLASH SETTING"
+msgstr "PARAMÈTRE DU SPLASH"
+
+msgid "OVERCLOCK"
+msgstr "OVERCLOCK"
+
+msgid "STORAGE DEVICE"
+msgstr "PÉRIPHÉRIQUE DE STOCKAGE"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "TYPE DE SYSTÈME DE FICHIERS DE DISQUE SUPPLÉMENTAIRES"
+
+msgid "ENFORCE SECURITY"
+msgstr "RENFORCER LA SÉCURITÉ"
+
+msgid "Require a password for accessing the network share."
+msgstr "Mot de passe requis pour accéder aux partages réseaux."
+
+msgid "ROOT PASSWORD"
+msgstr "MOT DE PASSE ROOT"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Active également le compteur d’IPS de l’émulateur si disponible."
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "warning"
+msgstr "avertissement"
+
+msgid "error"
+msgstr "erreur"
+
+msgid "debug"
+msgstr "débogage"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "CRÉER UN FICHIER DE SUPPORT"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"CRÉER UN FICHIER DE SUPPORT ? CELA CONTIENT TOUTES LES DONNÉES DE VOTRE DOSSIER SYSTÈME."
+
+msgid "DISPLAY SETTINGS"
+msgstr "RÉGLAGES D’AFFICHAGE"
+
+msgid "MENU FONT SCALE"
+msgstr "ÉCHELLE DE POLICE DU MENU"
+
+msgid "THEME FONT SCALE"
+msgstr "ÉCHELLE DE POLICE DU THÈME"
+
+msgid "FULL SCREEN MENUS"
+msgstr "MENUS PLEIN ÉCRAN"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "FORCER THÈME POUR PETIT ÉCRAN"
+
+msgid "DATA MANAGEMENT"
+msgstr "GESTION DES DONNÉES"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "IGNORER LE CONTENU MULTI-FICHIERS (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "ACTIVER LES FILTRES DE JEUX"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Afficher ou masquer les paramètres de filtrage de jeu dans l’écran d’options."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "SAUVEGARDER LES MÉTADONNÉES EN QUITTANT"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "ANALYSER SEULEMENT LES LISTES DE JEUX"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Outil de déboguage : Ne pas vérifier si les ROMs existent. Peut causer des problèmes !"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Si la liste de jeux ne précise pas d’image, essayer d’utiliser un média avec le même nom de fichier."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "CLAVIER VIRTUEL"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "THÈME DE L’INTERFACE RETROARCH"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr ""
+"INTERVERTIR LES BOUTONS DE CONFIRMATION ET ANNULATION DANS MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CONTRÔLER MISTERSTATION AVEC LA 1ÈRE MANETTE UNIQUEMENT"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "TOLÉRANCE DE MOUVEMENT DES PISTOLETS"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "ACTIVER LE SUPPORT DE LA MANETTE PS3"
+
+msgid "Might have negative impact on security."
+msgstr "Peut avoir un impact négatif sur la sécurité."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "FICHIER DE SUPPORT CRÉE DANS LE DOSSIER SAVES"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "ECHEC DE CRÉATION DU FICHIER SUPPORT"
+
 msgid ""
 "PAIR WITH '{}'?\n"
 "CHECK THAT IT SHOWS {}."
@@ -1923,12 +2379,6 @@ msgstr "ORDINATEUR"
 msgid "CONNECTED  {} %"
 msgstr "CONNECTÉ  {} %"
 
-msgid "CONNECTED"
-msgstr "CONNECTÉ"
-
-msgid "NOT CONNECTED"
-msgstr "DÉCONNECTÉ"
-
 msgid "REFRESH"
 msgstr "RAFRAÎCHIR"
 
@@ -1950,9 +2400,6 @@ msgstr "ADAPTATEUR BLUETOOTH"
 
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "RÉINITIALISER L’ADAPTATEUR BLUETOOTH USB"
-
-msgid "ENABLE BLUETOOTH"
-msgstr "ACTIVER LE BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "ASSOCIER LES MANETTES BLUETOOTH AUTOMATIQUEMENT"
@@ -2847,9 +3294,6 @@ msgstr "NTP ACTIF"
 msgid "NTP STOPPED"
 msgstr "NTP ARRÊTÉ"
 
-msgid "TIME ZONE"
-msgstr "FUSEAU HORAIRE"
-
 msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
 msgstr "NON UTILISÉ : /ETC/LOCALTIME POINTE AILLEURS"
 
@@ -2984,9 +3428,6 @@ msgstr "NOYAU"
 msgid "LOAD"
 msgstr "CHARGE"
 
-msgid "N/A"
-msgstr "N/D"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Température"
@@ -3015,12 +3456,6 @@ msgstr "STOCKAGE MISTER"
 msgid "NETWORK"
 msgstr "RÉSEAU"
 
-msgid "HOSTNAME"
-msgstr "NOM SUR LE RÉSEAU"
-
-msgid "IP ADDRESS"
-msgstr "ADRESSE IP"
-
 msgid "CONNECTED, {} MB/S"
 msgstr "CONNECTÉ, {} MB/S"
 
@@ -3029,9 +3464,6 @@ msgstr "PASSERELLE"
 
 msgid "ADAPTERS"
 msgstr "ADAPTATEURS"
-
-msgid "VIDEO OUTPUT"
-msgstr "SORTIE VIDÉO"
 
 msgid "ANALOG OUTPUT"
 msgstr "SORTIE ANALOGIQUE"
@@ -3128,9 +3560,6 @@ msgstr "NOM DU CŒUR"
 
 msgid "ALSO SET FOR {}"
 msgstr "AUSSI DÉFINI POUR {}"
-
-msgid "DEFAULT"
-msgstr "PAR DÉFAUT"
 
 msgid "ALL CORES: {}"
 msgstr "TOUS LES CŒURS : {}"
@@ -3420,9 +3849,6 @@ msgstr "MOTS DE PASSE"
 
 msgid "{}, KEPT AFTER LINUX UPDATES"
 msgstr "{}, CONSERVÉ APRÈS LES MISES À JOUR LINUX"
-
-msgid "ROOT PASSWORD"
-msgstr "MOT DE PASSE ROOT"
 
 msgid "SAMBA IS NOT SET UP"
 msgstr "SAMBA N’EST PAS CONFIGURÉ"
@@ -3855,9 +4281,6 @@ msgstr "MISES À JOUR DISPONIBLES"
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "CERTAINES BASES DE DONNÉES N’ONT PAS PU ÊTRE VÉRIFIÉES"
 
-msgid "CHECK FOR UPDATES"
-msgstr "VÉRIFIER LES MISES À JOUR"
-
 msgid "START UPDATE"
 msgstr "LANCER LA MISE À JOUR"
 
@@ -4100,8 +4523,17 @@ msgstr[1] "{} JEUX"
 msgid "quick access"
 msgstr "ACCÈS RAPIDE"
 
-msgid "Full"
-msgstr "Complet"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "RECHERCHER"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "VOLET NAVIGATION"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "FICHIERS"
 
 msgid "Kiosk"
 msgstr "Kiosque"

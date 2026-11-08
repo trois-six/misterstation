@@ -238,17 +238,34 @@ msgstr "ENRERE"
 msgid "CONTROLLER SETTINGS"
 msgstr "AJUSTOS DE COMADAMENT"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "AJUSTOS DE COMANDAMENTS I BLUETOOTH"
+
 msgid "SETTINGS"
 msgstr "CONFIGURACIÓ"
 
 msgid "CONTROLLER MAPPING"
 msgstr "MAPATGE DE COMANDAMENTS"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"ES FARÀ EL MAPATGE D'UN COMANDAMENT. AQUEST ES BASA EN LA POSICIÓ DELS BOTONS, NO EN LA SEVA ETIQUETA FÍSICA. SI NO DISPOSA D'UN BOTÓ ESPECIAL PER A USAR-LO DE DREÇERA, USI EL BOTÓ SELECT. OMITI TOTS ELS BOTONS O PALANQUES QUE NO DISPOSI MANTENINT QUALSEVOL BOTÓ. PREMI EL BOTÓ SUD PER A CONFIRMAR QUAN ACABI."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "AJUSTOS DE SINDEN GUN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "ENCENDRE BLUETOOTH"
+
+msgid "BEHAVIOR"
+msgstr "COMPORTAMENT"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "RESTRINGIR DRECERES DELS COMANDAMENTS PER SORTIR"
 
 msgid "DISPLAY OPTIONS"
 msgstr "OPCIONS DE VISUALITZACIÓ"
@@ -1428,12 +1445,178 @@ msgstr "SEGURETAT"
 msgid "STORAGE"
 msgstr "EMMAGATZEMATGE"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} desconnectat"
+msgid "USER INTERFACE SETTINGS"
+msgstr "AJUSTOS D'INTERFÍCIE D'USUARI"
 
-msgid "KEYBOARD"
-msgstr "TECLAT"
+msgid "AUTO SAVE/LOAD"
+msgstr "AUTO DESAR/CARREGAR"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "ESTATS DESATS INCREMENTALS"
+
+msgid "INCREMENT PER SAVE"
+msgstr "INCREMENT PER DESAT"
+
+msgid "INCREMENT SLOT"
+msgstr "INCREMENTAR RANURA"
+
+msgid "DO NOT INCREMENT"
+msgstr "NO INCREMENTAR"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "MOSTRAR ADMINISTRADOR D'ESTATS DESATS"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Mostrar administrador d'estat desat abans d’iniciar un joc."
+
+msgid "IF NOT EMPTY"
+msgstr "SI NO ESTÀ BUIT"
+
+msgid "GAME ASPECT RATIO"
+msgstr "RELACIÓ D'ASPECTE ALS JOCS"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Força el joc per a renderitzar-se en aquesta relació d'aspecte."
+
+msgid "VIDEO MODE"
+msgstr "MODE DE VÍDEO"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr ""
+"Estableix la resolució de pantalla. No afecta a la resolució de renderització."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "SUAVITZAR JOCS (FILTRE BILINEAR)"
+
+msgid "REWIND"
+msgstr "REBOBINA"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Emmagatzemar estats passats al rebobinar en temps real, si el nucli ho soporta."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "ESCALA SENCERA (PIXEL PERFECT)"
+
+msgid "LATENCY REDUCTION"
+msgstr "REDUCCIÓ DE LATÈNCIA"
+
+msgid "AI GAME TRANSLATION"
+msgstr "TRADUCCIÓ DEL JOC PER IA"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "PERSONALITZAT"
+
+msgid "Full"
+msgstr "Completa"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "PRE-AVANÇAR QUADRES"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Nombres alts poden derivar en fluctuació visible."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "USAR UNA SEGONA INSTÀNCER PER A PRE-AVANÇAR QUADRES"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Pot prevenir salts d'àudio al pulsar botons."
+
+msgid "AUTO FRAME DELAY"
+msgstr "RETARD AUTOMÀTIC DE QUADRES"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Decrementa automàticament el retard de quadres de manera temporal per a evitar ometre'ls. Pot produïr aturades."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "FREQÜÈNCIA DE MOSTRATGE VARIABLE"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"No desviar-se de la freqüència sol·licitada pel nucli. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "HABILITAR SERVEI DE TRADUCCIÓ IA"
+
+msgid "TARGET LANGUAGE"
+msgstr "IDIOMA DE DESTINACIÓ"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "URL DE SERVEI DE TRADUCCIÓ IA"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "PAUSAR AL TRADUÏR UNA PANTALLA"
+
+msgid "APPEARANCE"
+msgstr "ASPECTE"
+
+msgid "LIST TRANSITION"
+msgstr "TRANSICIÓ ENTRE LLISTES"
+
+msgid "fast fade"
+msgstr "esvaïment ràpid"
+
+msgid "fast slide"
+msgstr "lliscat ràpid"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "MOSTRAR CARPETES PRIMER"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "IGNORAR ARTICLES DETERMINATS A L'ORDENAR"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Ignorar 'El' i 'Un' al principi del nom."
+
+msgid "VOLUME"
+msgstr "VOLUM"
+
+msgid "SOUNDS"
+msgstr "SONS"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "HABILITAR L'ÀUDIO A LES PREVISUALITZACIONS DE VÍDEO"
+
+msgid "SOFTWARE UPDATES"
+msgstr "ACTUALIZACIONS"
+
+msgid "CHECK FOR UPDATES"
+msgstr "COMPROVAR ACTUALITZACIONS"
+
+msgid "UPDATE TYPE"
+msgstr "TIPUS D'ACTUALITZACIÓ"
+
+msgid "VERSION"
+msgstr "VERSIÓ"
+
+msgid "USER DISK USAGE"
+msgstr "OCUPACIÓ DEL DISC D’USUARI"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "OCUPACIÓ DEL DISC DE SISTEMA"
+
+msgid "DISK USAGE"
+msgstr "ÚS DEL DISC"
+
+msgid "SUSPEND SYSTEM"
+msgstr "SUSPENDRE EL SISTEMA"
+
+msgid "REALLY SUSPEND ?"
+msgstr "ESTÀ SEGUR DE VOLER SUSPENDRE?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "DESACTIVAR MODE AVIÓ"
+
+msgid "ENABLE PLANE MODE"
+msgstr "ACTIVAR MODE AVIÓ"
+
+msgid "IP ADDRESS"
+msgstr "ADREÇA IP"
 
 msgid "CONNECTED"
 msgstr "CONNECTAT"
@@ -1441,15 +1624,239 @@ msgstr "CONNECTAT"
 msgid "NOT CONNECTED"
 msgstr "NO CONNECTAT"
 
+msgid "INTERNET STATUS"
+msgstr "ESTAT D'INTERNET"
+
+msgid "HOSTNAME"
+msgstr "NOM DE LA MÀQUINA"
+
+msgid "N/A"
+msgstr "N/D"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "SELECCIONA LA TEVA ZONA HORÀRIA"
+
+msgid "TIME ZONE"
+msgstr "ZONA HORÀRIA"
+
+msgid "POWER SAVING MODE"
+msgstr "MODE D'ESTALVI ENERGÈTIC"
+
+msgid "DEFAULT"
+msgstr "PER DEFECTE"
+
+msgid "ENHANCED"
+msgstr "MILLORAT"
+
+msgid "INSTANT"
+msgstr "INSTANTANI"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Redueix el consum d'energía quan està inactiu (útil per a dispositius amb bateria)."
+
+msgid "HARDWARE"
+msgstr "MAQUINARI"
+
+msgid "ADVANCED"
+msgstr "AVANÇAT"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "OPCIONS DE DESENVOLUPADOR D'INTERFÍCIE"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "ESQUEMA DE TECLAT"
+
+msgid "KEYBOARD VARIANT"
+msgstr "VARIANT DE TECLAT"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Selecciona l’esquema del teclat físic. Pot requerir un reinici per a fer efectius els canvis."
+
+msgid "USER INTERFACE MODE"
+msgstr "MODE D'INTERFÍCIE D'USUARI"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr ""
+"Limitar certs menús de configuració per a ser usat per nens o convidats."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Esteu canviant la interfície d'usuari d'un mode restringit:\n"
+"Això ocultarà més opcions de menú per a prevenir canvis al sistema.\n"
+"Per a desbloquejar i tornar a la interfície d'usuari completa, insereixi aquest codi:"
+
+msgid "BRIGHTNESS"
+msgstr "BRILLANTOR"
+
+msgid "VIDEO OUTPUT"
+msgstr "SORTIDA DE VÍDEO"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Estableix la resolució de pantalla per emulestation."
+
+msgid "AUDIO OUTPUT"
+msgstr "SORTIDA D'ÀUDIO"
+
+msgid "AUDIO PROFILE"
+msgstr "PERFIL D'ÀUDIO"
+
+msgid "Available options can change depending on current audio output."
+msgstr ""
+"Les opcions disponibles poden canviar depenent de la sortida d'àudio actual."
+
+msgid "SCREEN ROTATION"
+msgstr "ROTACIÓ DE LA PANTALLA"
+
+msgid "0 DEGREES"
+msgstr "0 GRAUS"
+
+msgid "90 DEGREES"
+msgstr "90 GRAUS"
+
+msgid "180 DEGREES"
+msgstr "180 GRAUS"
+
+msgid "270 DEGREES"
+msgstr "270 GRAUS"
+
+msgid "BOOT SPLASH"
+msgstr "PANTALLA DE PRESENTACIÓ"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "VIDEO PER DEFECTE/IMATGE DE PRESENTACIÓ D'USUARI"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "SILENCIAR VIDEO/IMATGE DE PRESENTACIÓ D'USUARI"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "IMATGE DE PRESENTACIÓ DE BATOCERA"
+
+msgid "SPLASH SETTING"
+msgstr "AJUSTOS D'IMATGE DE PRESENTACIÓ"
+
+msgid "OVERCLOCK"
+msgstr "OVERCLOCK"
+
+msgid "STORAGE DEVICE"
+msgstr "DISPOSITIU D'EMMAGATZEMATGE"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "TIPUS DE SISTEMA DE FITXERS DE LA UNITAT EXTRA"
+
+msgid "ENFORCE SECURITY"
+msgstr "FES COMPLIR LA SEGURETAT"
+
+msgid "Require a password for accessing the network share."
+msgstr ""
+"Es requereix una contrasenya per a accedir al recurs compartit de la xarxa."
+
+msgid "ROOT PASSWORD"
+msgstr "CONTRASENYA DE ROOT"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "També habilita el comptador de FPS de l'emulador, si en disposa."
+
+msgid "OVERSCAN"
+msgstr "SOBRE-EXPLORACIÓ"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "CREAR UN ARXIU DE SUPORT"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"CREAR UN ARXIU DE SUPORT? AIXÒ INCLOU TOTES LES DADES DEL VOSTRE DIRECTORI DE SISTEMA."
+
+msgid "DISPLAY SETTINGS"
+msgstr "AJUSTOS DE PANTALLA"
+
+msgid "MENU FONT SCALE"
+msgstr "MIDA DE FONT DEL MENÚ"
+
+msgid "THEME FONT SCALE"
+msgstr "MIDA DE FONT DEL TEMA"
+
+msgid "FULL SCREEN MENUS"
+msgstr "MENÚS DE PANTALLA COMPLETA"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "FORÇAR TEMES DE FONT PETITA"
+
+msgid "DATA MANAGEMENT"
+msgstr "ADMINISTRADOR DE DADES"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "IGNORAR CONTINGUT MULTI-ARXIU (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "HABILITAR FILTRAT DE JOCS"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Mostrar o ocultar ajustos relacionats amb el filtrat de jocs a les opcions de visualització."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "DESAR METADADES AL TANCAR"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "INTERPRETAR NOMÉS LLISTES DE JOCS"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Eina de depuració: No comprovar si les ROMs realment existeixen. Pot causar problemes!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Si no hi ha imatge especificada a la gamelist, prova de trobar continguts amb el mateix nom d'arxiu."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "TECLAT EN PANTALLA"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "CONTROLADOR DE MENÚ RETROARCH"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "INTERCANVIAR ELS BOTONS SUD I EST A MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CONTROLAR MISTERSTATION NOMÉS AMB EL PRIMER COMANDAMENT"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "TOLERÀNCIA DE MOVIMENT DE LA PISTOLA"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "HABILITAR SUPORT DE COMANDAMENT DE PS3"
+
+msgid "Might have negative impact on security."
+msgstr "Podria arribar a ser insegur."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "ARXIU DE SUPORT CREAT A LA CARPETA SAVES"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "CREACIÓ D’ARXIU DE SUPORT FALLIDA"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} desconnectat"
+
+msgid "KEYBOARD"
+msgstr "TECLAT"
+
 msgid "REFRESH"
 msgstr "ACTUALITZAR"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ESPERI SI US PLAU..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "ENCENDRE BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "ENLLAÇAR COMANDAMENTS BLUETOOTH AUTOMÀTICAMENT"
@@ -1471,27 +1878,9 @@ msgstr "DESCONNECTAR"
 msgid "CONNECT"
 msgstr "CONNECTAR"
 
-msgid "TIME ZONE"
-msgstr "ZONA HORÀRIA"
-
-msgid "N/A"
-msgstr "N/D"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperatura"
-
-msgid "HOSTNAME"
-msgstr "NOM DE LA MÀQUINA"
-
-msgid "IP ADDRESS"
-msgstr "ADREÇA IP"
-
-msgid "VIDEO OUTPUT"
-msgstr "SORTIDA DE VÍDEO"
-
-msgid "DEFAULT"
-msgstr "PER DEFECTE"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1518,9 +1907,6 @@ msgstr "BUSCANT XARXES WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NO S’HA TROBAR CAP XARXA WI-FI"
 
-msgid "ROOT PASSWORD"
-msgstr "CONTRASENYA DE ROOT"
-
 msgid "EJECT"
 msgstr "EXTREURE"
 
@@ -1530,9 +1916,6 @@ msgstr "SERVIDOR"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Carregant…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "COMPROVAR ACTUALITZACIONS"
 
 msgid "START UPDATE"
 msgstr "INICIA L'ACTUALITZACIÓ"
@@ -1575,8 +1958,17 @@ msgstr[1] "{} JOCS"
 msgid "quick access"
 msgstr "ACCÈS RÀPID"
 
-msgid "Full"
-msgstr "Completa"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CERCAR"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "BARRA DE NAVEGACIÓ"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "ARXIUS"
 
 msgid "Kiosk"
 msgstr "Exposició"

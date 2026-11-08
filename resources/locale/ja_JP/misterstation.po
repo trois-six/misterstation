@@ -334,11 +334,19 @@ msgstr "戻る"
 msgid "CONTROLLER SETTINGS"
 msgstr "コントローラー 設定"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "コントローラー＆BLUETOOTH 設定"
+
 msgid "SETTINGS"
 msgstr "設定"
 
 msgid "CONTROLLER MAPPING"
 msgstr "ボタン設定"
+
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"コントローラーのボタン設定を行います。 このコントローラのボタンのラベル通りでは なく、システムで使用するボタン位置に 基づいて設定します。（A,B,X,Yの位置） ホットキー用の特別なボタン(PSやHOME)が ない場合は、「セレクト」ボタンを使用して ください。ボタンを長押しで、割り当てられない ボタン/スティックをスキップします。 完了したら、決定（南）ボタンを押して確認してください。"
 
 msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
@@ -353,6 +361,15 @@ msgstr "BLUETOOTH"
 
 msgid "BLUETOOTH DEVICES"
 msgstr "BLUETOOTH デバイス"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "BLUETOOTH を有効"
+
+msgid "BEHAVIOR"
+msgstr "動作"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "ジョイスティックの終了用のホットキーを制限"
 
 msgid "DISPLAY OPTIONS"
 msgstr "表示設定"
@@ -1799,6 +1816,400 @@ msgstr "日付と時刻"
 msgid "UPDATES"
 msgstr "更新"
 
+msgid "USER INTERFACE SETTINGS"
+msgstr "ユーザーインターフェイス 設定"
+
+msgid "AUTO SAVE/LOAD"
+msgstr "自動ステートセーブ/読込み"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "ステートセーブの方法"
+
+msgid "INCREMENT PER SAVE"
+msgstr "常に別スロットにセーブ"
+
+msgid "INCREMENT SLOT"
+msgstr "ゲームごとにセーブ"
+
+msgid "DO NOT INCREMENT"
+msgstr "同一スロットにセーブ"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "ステートマネージャの表示"
+
+msgid "Display savestate manager before launching a game."
+msgstr "ゲーム起動前にステートマネージャを表示します"
+
+msgid "IF NOT EMPTY"
+msgstr "セーブがある場合"
+
+msgid "GAME ASPECT RATIO"
+msgstr "ゲーム画面比率"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "ゲームを指定アスペクト比でレンダリングします"
+
+msgid "VIDEO MODE"
+msgstr "映像解像度"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "ディスプレイの解像度を設定します。レンダリング解像度には影響しません"
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "スムーズゲーム（バイリニアフィルタリング）"
+
+msgid "REWIND"
+msgstr "巻き戻し"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr "コアが対応している場合は、過去の状態を保存してすぐ巻き戻します"
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "整数スケール (ピクセルを正方形表示)"
+
+msgid "LATENCY REDUCTION"
+msgstr "ちらつき軽減"
+
+msgid "AI GAME TRANSLATION"
+msgstr "AIゲーム翻訳"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "カスタム"
+
+msgid "Full"
+msgstr "フルモード"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "フレーム先読み"
+
+msgid "High numbers can result in visible jitter."
+msgstr "数値が大きいと、目に見えるジッターが発生する可能性があります"
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "先読みで2番目のインスタンスを使用"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "先読み使用でボタンを押したときの音声の途切れを防ぎます"
+
+msgid "AUTO FRAME DELAY"
+msgstr "自動フレーム遅延"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr "フレームドロップ防止で、フレーム遅延を自動で減らします。不具合がでる場合があります"
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "可変リフレッシュレート"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr "コア要求のタイミングを調整(G-Sync、FreeSync、HDMI2.1VRR)"
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "AI 翻訳サービスを有効"
+
+msgid "TARGET LANGUAGE"
+msgstr "翻訳表示言語"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "AI 翻訳サービス URL"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "翻訳画面で一時停止"
+
+msgid "APPEARANCE"
+msgstr "外観"
+
+msgid "LIST TRANSITION"
+msgstr "リスト画面遷移"
+
+msgid "fast fade"
+msgstr "高速フェード"
+
+msgid "fast slide"
+msgstr "高速スライド"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "サブフォルダを最初に表示"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "ソート時に「The,a,an」を無視"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "「The」と「A」を無視してソートします"
+
+msgid "VOLUME"
+msgstr "音量"
+
+msgid "SOUNDS"
+msgstr "音響"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "デモ動画のBGMを有効"
+
+msgid "SOFTWARE UPDATES"
+msgstr "更新"
+
+msgid "CHECK FOR UPDATES"
+msgstr "更新を確認"
+
+msgid "UPDATE TYPE"
+msgstr "更新データ種類"
+
+msgid "VERSION"
+msgstr "バージョン"
+
+msgid "USER DISK USAGE"
+msgstr "データ使用量/容量"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "システムデータ使用量/容量"
+
+msgid "DISK USAGE"
+msgstr "データ使用量/容量"
+
+msgid "SUSPEND SYSTEM"
+msgstr "システムをサスペンド"
+
+msgid "REALLY SUSPEND ?"
+msgstr "サスペンド状態にしますか？"
+
+msgid "DISABLE PLANE MODE"
+msgstr "機内モード 無効"
+
+msgid "ENABLE PLANE MODE"
+msgstr "機内モード 有効"
+
+msgid "IP ADDRESS"
+msgstr "IP アドレス"
+
+msgid "CONNECTED"
+msgstr "接続中"
+
+msgid "NOT CONNECTED"
+msgstr "未接続"
+
+msgid "INTERNET STATUS"
+msgstr "接続状態"
+
+msgid "HOSTNAME"
+msgstr "ホスト名"
+
+msgid "N/A"
+msgstr "該当なし"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "タイムゾーンを選択"
+
+msgid "TIME ZONE"
+msgstr "タイムゾーン"
+
+msgid "POWER SAVING MODE"
+msgstr "省電力モード(小型マシン用)"
+
+msgid "DEFAULT"
+msgstr "標準"
+
+msgid "ENHANCED"
+msgstr "拡張"
+
+msgid "INSTANT"
+msgstr "瞬時"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "待機時の消費電力を削減（携帯機に便利）"
+
+msgid "HARDWARE"
+msgstr "ハードウェア"
+
+msgid "ADVANCED"
+msgstr "詳細項目"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "開発者オプション"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "キーボードレイアウト"
+
+msgid "KEYBOARD VARIANT"
+msgstr "キーボードバリアント"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr "物理キーボードレイアウトを選択します。変更を完全に有効にするには再起動が必要になる場合があります"
+
+msgid "USER INTERFACE MODE"
+msgstr "ユーザーインターフェイス モード"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "ゲストユーザー/子供用に特定の設定メニューをロックします"
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"ユーザーインターフェイスを制限付きモードに変更します：\n"
+"ほとんどの設定メニューが 非表示になり、システム変更を 防止します。\n"
+"ロック解除し完全な ユーザーインターフェイスに戻すには、 次のボタン順で入力します:"
+
+msgid "BRIGHTNESS"
+msgstr "輝度"
+
+msgid "VIDEO OUTPUT"
+msgstr "映像出力"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr ""
+"ESで表示する解像度を設定します(自動＝最大)\n"
+"問題がでる場合は1920x1080以下を試してください"
+
+msgid "AUDIO OUTPUT"
+msgstr "音声出力"
+
+msgid "AUDIO PROFILE"
+msgstr "音声プロファイル"
+
+msgid "Available options can change depending on current audio output."
+msgstr "現在の音声出力設定に応じて設定項目が変わる場合があります"
+
+msgid "SCREEN ROTATION"
+msgstr "画面の回転"
+
+msgid "0 DEGREES"
+msgstr "回転しない"
+
+msgid "90 DEGREES"
+msgstr "右90度回転"
+
+msgid "180 DEGREES"
+msgstr "180度回転"
+
+msgid "270 DEGREES"
+msgstr "右270度回転"
+
+msgid "BOOT SPLASH"
+msgstr "ブートスプラッシュ映像"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "イメージ動画スプラッシュ"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "音声無し動画スプラッシュ"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "スプラッシュ画像"
+
+msgid "SPLASH SETTING"
+msgstr "スプラッシュ設定"
+
+msgid "OVERCLOCK"
+msgstr "オーバークロック"
+
+msgid "STORAGE DEVICE"
+msgstr "ストレージデバイス"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "追加ドライブのファイルシステム種類"
+
+msgid "ENFORCE SECURITY"
+msgstr "セキュリティ保護"
+
+msgid "Require a password for accessing the network share."
+msgstr "ネットワーク共有にアクセスするにはパスワードが必要です"
+
+msgid "ROOT PASSWORD"
+msgstr "ルートパスワード"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "可能な場合は、エミュレータ内のFPSカウンターも表示します"
+
+msgid "OVERSCAN"
+msgstr "オーバースキャン"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "サポートファイルを作成"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr "サポートファイルを作成しますか？これには、 システムフォルダ内のすべてのデータが含まれます"
+
+msgid "DISPLAY SETTINGS"
+msgstr "メニューなどの文字設定"
+
+msgid "MENU FONT SCALE"
+msgstr "メニューフォントの大きさ"
+
+msgid "THEME FONT SCALE"
+msgstr "テーマフォントの大きさ"
+
+msgid "FULL SCREEN MENUS"
+msgstr "メニューを全画面表示"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "小型画面用テーマを強制する"
+
+msgid "DATA MANAGEMENT"
+msgstr "データ管理"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "(CUE/GDI/CCD/M3U)に記載のファイルを表示しない"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "ゲームフィルタを有効"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr "表示設定にある、各ゲームフィルタ設定を有効(表示)にします"
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "終了時にメタ情報を保存"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "ゲームリストを更新しない"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"デバッグツール：ROM の有無をチェックしません\n"
+"問題が出る可能性があります！"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"gamelist.xmlにイメージ画像の指定が無い場合、\n"
+"同じファイル名の画像を検索し設定します"
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "スクリーンキーボードを使用"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCH メニュードライバー"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "ESメニューの 決定 とキャンセル のボタン入れ替え"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "最初のコントローラだけでESメニューを操作する"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "ガンコン移動公差(許容誤差範囲)"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "PS3コントローラーのサポートを有効"
+
+msgid "Might have negative impact on security."
+msgstr "セキュリティに悪影響を及ぼす可能性があります"
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr ""
+"サポートファイルを作成しました\n"
+"(savesフォルダに保存)"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "サポートファイルの作成に失敗しました"
+
 msgid ""
 "PAIR WITH '{}'?\n"
 "CHECK THAT IT SHOWS {}."
@@ -1906,12 +2317,6 @@ msgstr "コンピューター"
 msgid "CONNECTED  {} %"
 msgstr "接続中  {} %"
 
-msgid "CONNECTED"
-msgstr "接続中"
-
-msgid "NOT CONNECTED"
-msgstr "未接続"
-
 msgid "REFRESH"
 msgstr "再読込"
 
@@ -1933,9 +2338,6 @@ msgstr "BLUETOOTH アダプター"
 
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "USB BLUETOOTH アダプターをリセット"
-
-msgid "ENABLE BLUETOOTH"
-msgstr "BLUETOOTH を有効"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "BLUETOOTH コントローラーをペアリング"
@@ -2827,9 +3229,6 @@ msgstr "NTP 実行中"
 msgid "NTP STOPPED"
 msgstr "NTP 停止中"
 
-msgid "TIME ZONE"
-msgstr "タイムゾーン"
-
 msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
 msgstr "未使用: /ETC/LOCALTIME が別の場所を指しています"
 
@@ -2964,9 +3363,6 @@ msgstr "カーネル"
 msgid "LOAD"
 msgstr "負荷"
 
-msgid "N/A"
-msgstr "該当なし"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "システム温度"
@@ -2995,12 +3391,6 @@ msgstr "MISTER ストレージ"
 msgid "NETWORK"
 msgstr "ネットワーク"
 
-msgid "HOSTNAME"
-msgstr "ホスト名"
-
-msgid "IP ADDRESS"
-msgstr "IP アドレス"
-
 msgid "CONNECTED, {} MB/S"
 msgstr "接続中、{} MB/S"
 
@@ -3009,9 +3399,6 @@ msgstr "ゲートウェイ"
 
 msgid "ADAPTERS"
 msgstr "アダプター"
-
-msgid "VIDEO OUTPUT"
-msgstr "映像出力"
 
 msgid "ANALOG OUTPUT"
 msgstr "アナログ出力"
@@ -3107,9 +3494,6 @@ msgstr "コア名"
 
 msgid "ALSO SET FOR {}"
 msgstr "{} でも設定済み"
-
-msgid "DEFAULT"
-msgstr "標準"
 
 msgid "ALL CORES: {}"
 msgstr "全コア: {}"
@@ -3396,9 +3780,6 @@ msgstr "パスワード"
 
 msgid "{}, KEPT AFTER LINUX UPDATES"
 msgstr "{}、LINUX の更新後も保持"
-
-msgid "ROOT PASSWORD"
-msgstr "ルートパスワード"
 
 msgid "SAMBA IS NOT SET UP"
 msgstr "SAMBA は設定されていません"
@@ -3830,9 +4211,6 @@ msgstr "更新があります"
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "一部のデータベースを確認できませんでした"
 
-msgid "CHECK FOR UPDATES"
-msgstr "更新を確認"
-
 msgid "START UPDATE"
 msgstr "更新 開始"
 
@@ -4072,8 +4450,17 @@ msgstr[0] "ゲーム数 : {}"
 msgid "quick access"
 msgstr "クイック アクセス"
 
-msgid "Full"
-msgstr "フルモード"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "検索"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "操作バー"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "ファイル"
 
 msgid "Kiosk"
 msgstr "簡易モード"

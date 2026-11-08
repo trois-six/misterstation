@@ -223,6 +223,9 @@ msgstr "НАЗАД"
 msgid "CONTROLLER SETTINGS"
 msgstr "НАЛАШТУВАННЯ КОНТРОЛЕРА"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "НАЛАШТУВАННЯ КОНТРОЛЕРІВ"
+
 msgid "SETTINGS"
 msgstr "НАЛАШТУВАННЯ"
 
@@ -1028,14 +1031,151 @@ msgstr "БЕЗПЕКА"
 msgid "STORAGE"
 msgstr "МІСЦЕ ЗБЕРЕЖЕННЯ"
 
-msgid "KEYBOARD"
-msgstr "КЛАВІАТУРА"
+msgid "USER INTERFACE SETTINGS"
+msgstr "НАЛАШТУВАННЯ ІНТЕРФЕЙСУ КОРИСТУВАЧА"
+
+msgid "VIDEO MODE"
+msgstr "ВІДЕО РЕЖИМ"
+
+msgid "REWIND"
+msgstr "ПЕРЕМОТКА"
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "ЦІЛЕ МАСШТАБУВАННЯ (ІДЕАЛЬНО)"
+
+msgid "LATENCY REDUCTION"
+msgstr "ЗМЕНШЕННЯ ЗАТРИМКИ"
+
+msgid "AI GAME TRANSLATION"
+msgstr "АВТОМАТИЧНИЙ ПЕРЕКЛАД ГРИ"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "RUN-AHEAD FRAMES"
+
+msgid "TARGET LANGUAGE"
+msgstr "МОВА ПЕРЕКЛАДУ"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "ПАУЗА ТРАНСЛЯЦІЇ ЕКРАНА"
+
+msgid "VOLUME"
+msgstr "ГУЧНІСТЬ"
+
+msgid "SOUNDS"
+msgstr "ЗВУКИ"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "УВІМКНУТИ ЗВУК В ВІДЕО"
+
+msgid "SOFTWARE UPDATES"
+msgstr "ОНОВЛЕННЯ СОФТУ"
+
+msgid "CHECK FOR UPDATES"
+msgstr "ПЕРЕВІРИТИ ОНВЛЕННЯ"
+
+msgid "UPDATE TYPE"
+msgstr "ТИП ОНОВЛЕННЯ"
+
+msgid "VERSION"
+msgstr "ВЕРСІЯ"
+
+msgid "USER DISK USAGE"
+msgstr "ЗЯЙНЯТИЙ ПРОСТІР КОРИСТУВАЧА"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "ЗАЙНЯТИЙ ПРОСТІР ДИСКУ"
+
+msgid "DISK USAGE"
+msgstr "ВИКОРИСТАННЯ ДИСКА"
+
+msgid "IP ADDRESS"
+msgstr "IP-АДРЕСА"
 
 msgid "CONNECTED"
 msgstr "ПІДКЛЮЧЕНО"
 
 msgid "NOT CONNECTED"
 msgstr "НЕ ПІДКЛЮЧЕНО"
+
+msgid "INTERNET STATUS"
+msgstr "СТАТУС ІНТЕРНЕТУ"
+
+msgid "HOSTNAME"
+msgstr "ІМ'Я ХОСТУ"
+
+#. Batocera: default
+msgid "DEFAULT"
+msgstr "за замовчуванням"
+
+msgid "ENHANCED"
+msgstr "РАЗГОРНУТИЙ"
+
+#. Batocera: instant
+msgid "INSTANT"
+msgstr "миттєво"
+
+msgid "HARDWARE"
+msgstr "ЗАЛІЗО"
+
+msgid "ADVANCED"
+msgstr "РОЗШИРЕННІ"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "ІНСТРУММЕНТИ РОЗРОБНИКА"
+
+msgid "BRIGHTNESS"
+msgstr "ЯСКРАВІСТЬ"
+
+msgid "VIDEO OUTPUT"
+msgstr "ВІДЕО ВИХІД"
+
+msgid "AUDIO OUTPUT"
+msgstr "АУДІО ВИХІД"
+
+msgid "SCREEN ROTATION"
+msgstr "ОБЕРТАННЯ ЕКРАНУ"
+
+msgid "0 DEGREES"
+msgstr "0 ГРАДУСІВ"
+
+msgid "90 DEGREES"
+msgstr "90 ГРАДУСІВ"
+
+msgid "180 DEGREES"
+msgstr "180 ГРАДУСІВ"
+
+msgid "270 DEGREES"
+msgstr "270 ГРАДУСІВ"
+
+msgid "OVERCLOCK"
+msgstr "РОЗГІН"
+
+msgid "STORAGE DEVICE"
+msgstr "ПРИСТРІЙ ЗБЕРІГАННЯ"
+
+msgid "ENFORCE SECURITY"
+msgstr "ПІДСИЛЕНА БЕЗПЕА"
+
+msgid "ROOT PASSWORD"
+msgstr "ПАРОЛЬ АДМИНІСТРАТОРА"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Також увімкнути штатний FPS емулятора, якщо доступно."
+
+msgid "OVERSCAN"
+msgstr "РОЗГОРТКА"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "СТВОРИТИ ФАЙЛ ПІДТРИМКИ"
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "ЗБЕРЕГТИ МЕТАДАНІ ПІСЛЯ ВИХОДУ"
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "ЕКРАННА КЛАВІАТУРА"
+
+msgid "KEYBOARD"
+msgstr "КЛАВІАТУРА"
 
 msgid "REFRESH"
 msgstr "ОНОВИТИ"
@@ -1056,19 +1196,6 @@ msgstr "Батарея"
 msgid "TEMPERATURE"
 msgstr "Температура"
 
-msgid "HOSTNAME"
-msgstr "ІМ'Я ХОСТУ"
-
-msgid "IP ADDRESS"
-msgstr "IP-АДРЕСА"
-
-msgid "VIDEO OUTPUT"
-msgstr "ВІДЕО ВИХІД"
-
-#. Batocera: default
-msgid "DEFAULT"
-msgstr "за замовчуванням"
-
 msgctxt "mister.ini"
 msgid "INPUT"
 msgstr "ВВІД"
@@ -1083,15 +1210,9 @@ msgstr "ПОШУК МЕРЕЖІ WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "МЕРЕЖА WI-FI НЕ ЗНАЙДЕНА"
 
-msgid "ROOT PASSWORD"
-msgstr "ПАРОЛЬ АДМИНІСТРАТОРА"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Завантаження…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "ПЕРЕВІРИТИ ОНВЛЕННЯ"
 
 msgid "START UPDATE"
 msgstr "ПОЧАТИ ОНОВЛЕННЯ"
@@ -1121,6 +1242,14 @@ msgstr "КОНФІГУРАЦІЯ"
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "ШВИДКИЙ ДОСТУП"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ПОШУК"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "ФАЙЛИ"
 
 #. Batocera: MENU
 msgid "menu"

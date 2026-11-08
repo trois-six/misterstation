@@ -235,17 +235,34 @@ msgstr "WSTECZ"
 msgid "CONTROLLER SETTINGS"
 msgstr "USTAWIENIA KONTROLERÓW"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "KONTROLERY I USTAWIENIA BLUETOOTH"
+
 msgid "SETTINGS"
 msgstr "USTAWIENIA"
 
 msgid "CONTROLLER MAPPING"
 msgstr "MAPOWANIE KONTROLERA"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"KONFIGURACJA KONTROLERA. MAPOWANIE PRZYCISKÓW KONTROLERA NA PODSTAWIE ICH POŁOŻENIA, A NIE JEGO OPISU. JEŻELI NIE MASZ SPECJALNEGO PRZYCISKU \"HOTKEY\" WYBIERZ PRZYCISK \"SELECT\". POMIŃ WSZYSTKIE PRZYCISKI, KTÓRYCH NIE MASZ PRZYTRZYMUJĄC DOWOLNY PRZYCISK. NACIŚNIJ DOLNY PRZYCISK GDY SKOŃCZYSZ."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "USTAWIENIA PISTOLETU SINDEN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "WŁĄCZ BLUETOOTH"
+
+msgid "BEHAVIOR"
+msgstr "ZACHOWANIE"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "OGRANICZ HOTKEY JOYSTICKÓW DO WYJŚCIA"
 
 msgid "DISPLAY OPTIONS"
 msgstr "OPCJE EKRANU"
@@ -1425,12 +1442,177 @@ msgstr "BEZPIECZEŃSTWO"
 msgid "STORAGE"
 msgstr "PRZECHOWYWANIE DANYCH"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} rozłączono"
+msgid "USER INTERFACE SETTINGS"
+msgstr "USTAWIENIA INTERFEJSU UŻYTKOWNIKA"
 
-msgid "KEYBOARD"
-msgstr "KLAWIATURA"
+msgid "AUTO SAVE/LOAD"
+msgstr "AUTOMATYCZNE ZAPISYWANIE/WCZYTYWANIE"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "PRZYROSTOWY ZAPIS STANU"
+
+msgid "INCREMENT PER SAVE"
+msgstr "PRZYROST NA ZAPIS"
+
+msgid "INCREMENT SLOT"
+msgstr "NASTĘPNY SLOT"
+
+msgid "DO NOT INCREMENT"
+msgstr "NIE INKREMENTUJ"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "POKAŻ MENEDŻER ZAPISU STANÓW"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Wyświetl menedżera zapisu stanów przed uruchomieniem gry."
+
+msgid "IF NOT EMPTY"
+msgstr "JEŚLI NIE PUSTY"
+
+msgid "GAME ASPECT RATIO"
+msgstr "PROPORCJE GRY"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Wymuś renderowanie gry o tym współczynniku proporcji."
+
+msgid "VIDEO MODE"
+msgstr "TRYB WIDEO"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr ""
+"Ustawia rozdzielczość ekranu. Nie wpływa na rozdzielczość renderowania."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "WYGŁADZANIE GIER (FILTROWANIE DWULINIOWE)"
+
+msgid "REWIND"
+msgstr "PRZEWIJANIE"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Przechowuj poprzednie stany, aby przewinąć do nich w czasie rzeczywistym, jeśli rdzeń to obsługuje."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "SKALOWANIE CAŁKOWITE (PIKSELOWE)"
+
+msgid "LATENCY REDUCTION"
+msgstr "REDUKCJA OPÓŹNIEŃ"
+
+msgid "AI GAME TRANSLATION"
+msgstr "TŁUMACZENIE GRY Z SI"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "WŁASNY"
+
+msgid "Full"
+msgstr "Pełny"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "KLATKI Z WYPRZEDZENIEM"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Duże liczby mogą powodować widoczne drgania."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "UŻYJ DRUGIEJ INSTANCJI DLA KLATEK Z WYPRZEDZENIEM"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Może zapobiegać przeskakiwaniu dźwięku przy naciśnięciu przycisku."
+
+msgid "AUTO FRAME DELAY"
+msgstr "AUTOMATYCZNE OPÓŹNIENIE KLATKI"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Automatycznie zmniejsza tymczasowe opóźnienie klatek, aby zapobiec spadkowi liczby klatek. Może wprowadzać przycinanie się dźwięku/wideo."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "ZMIENNA CZĘSTOTLIWOŚĆ ODŚWIEŻANIA"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr "Nie odbiegaj od żądanego czasu. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "WŁĄCZ USŁUGĘ TŁUMACZENIA SI"
+
+msgid "TARGET LANGUAGE"
+msgstr "JĘZYK DOCELOWY"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "URL USŁUGI TŁUMACZENIA SI"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "PAUZA NA EKRANIE Z TŁUMACZENIEM"
+
+msgid "APPEARANCE"
+msgstr "WYGLĄD"
+
+msgid "LIST TRANSITION"
+msgstr "PRZEJŚCIE LISTY"
+
+msgid "fast fade"
+msgstr "szybkie zanikanie"
+
+msgid "fast slide"
+msgstr "szybkie przesunięcie"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "POKAŻ NAJPIERW FOLDERY"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "IGNORUJ WIODĄCE PRZEDIMKI PODCZAS SORTOWANIA"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Zignoruj „The” i „A”, jeśli na początku."
+
+msgid "VOLUME"
+msgstr "GŁOŚNOŚĆ"
+
+msgid "SOUNDS"
+msgstr "DŹWIĘKI"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "WŁĄCZ DŹWIĘK WIDEO"
+
+msgid "SOFTWARE UPDATES"
+msgstr "AKTUALIZACJE OPROGRAMOWANIA"
+
+msgid "CHECK FOR UPDATES"
+msgstr "SPRAWDŹ AKTUALIZACJE"
+
+msgid "UPDATE TYPE"
+msgstr "TYP AKTUALIZACJI"
+
+msgid "VERSION"
+msgstr "WERSJA"
+
+msgid "USER DISK USAGE"
+msgstr "UŻYCIE DYSKU UŻYTKOWNIKA"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "UŻYCIE DYSKU SYSTEMOWEGO"
+
+msgid "DISK USAGE"
+msgstr "UŻYCIE DYSKU"
+
+msgid "SUSPEND SYSTEM"
+msgstr "WSTRZYMAJ SYSTEM"
+
+msgid "REALLY SUSPEND ?"
+msgstr "RZECZYWIŚCIE WSTRZYMAĆ?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "WYŁĄCZ TRYB SAMOLOTOWY"
+
+msgid "ENABLE PLANE MODE"
+msgstr "WŁĄCZ TRYB SAMOLOTOWY"
+
+msgid "IP ADDRESS"
+msgstr "ADRES IP"
 
 msgid "CONNECTED"
 msgstr "POŁĄCZONO"
@@ -1438,15 +1620,237 @@ msgstr "POŁĄCZONO"
 msgid "NOT CONNECTED"
 msgstr "NIE POŁĄCZONO"
 
+msgid "INTERNET STATUS"
+msgstr "STATUS INTERNETU"
+
+msgid "HOSTNAME"
+msgstr "NAZWA HOSTA"
+
+msgid "N/A"
+msgstr "Nd"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "WYBIERZ STREFĘ CZASOWĄ"
+
+msgid "TIME ZONE"
+msgstr "STREFA CZASOWA"
+
+msgid "POWER SAVING MODE"
+msgstr "TRYB OSZCZĘDZANIA ENERGII"
+
+msgid "DEFAULT"
+msgstr "DOMYŚLNY"
+
+msgid "ENHANCED"
+msgstr "ROZSZERZONY"
+
+msgid "INSTANT"
+msgstr "NATYCHMIASTOWY"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Zmniejsza zużycie energii w stanie bezczynności (przydatne w przypadku urządzeń przenośnych)."
+
+msgid "HARDWARE"
+msgstr "SPRZĘT"
+
+msgid "ADVANCED"
+msgstr "ZAAWANSOWANE"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "OPCJE DEWELOPERA INTERFEJSU"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "UKŁAD KLAWIATURY"
+
+msgid "KEYBOARD VARIANT"
+msgstr "WARIANT KLAWIATURY"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Wybierz układ klawiatury fizycznej. Aby zmiany zaczęły obowiązywać, może być konieczne ponowne uruchomienie komputera."
+
+msgid "USER INTERFACE MODE"
+msgstr "TRYB INTERFEJSU UŻYTKOWNIKA"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "Zablokuj niektóre menu konfiguracyjne dla gości / dzieci."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Zmieniasz interfejs użytkownika na tryb ograniczonego dostępu:\n"
+"Spowoduje to ukrycie większości opcji menu, aby zapobiec zmianom w systemie.\n"
+"Aby odblokować i powrócić do pełnego interfejsu użytkownika, wprowadź ten kod:"
+
+msgid "BRIGHTNESS"
+msgstr "JASNOŚĆ"
+
+msgid "VIDEO OUTPUT"
+msgstr "WYJŚCIE WIDEO"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Ustawia rozdzielczość ekranu dla MiSTerStation."
+
+msgid "AUDIO OUTPUT"
+msgstr "WYJŚCIE AUDIO"
+
+msgid "AUDIO PROFILE"
+msgstr "PROFIL AUDIO"
+
+msgid "Available options can change depending on current audio output."
+msgstr ""
+"Dostępne opcje mogą się zmieniać w zależności od bieżącego wyjścia audio."
+
+msgid "SCREEN ROTATION"
+msgstr "OBRÓT EKRANU"
+
+msgid "0 DEGREES"
+msgstr "0 STOPNI"
+
+msgid "90 DEGREES"
+msgstr "90 STOPNI"
+
+msgid "180 DEGREES"
+msgstr "180 STOPNI"
+
+msgid "270 DEGREES"
+msgstr "270 STOPNI"
+
+msgid "BOOT SPLASH"
+msgstr "EKRAN STARTOWY"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "DOMYŚLNY EKRAN STARTOWY"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "WYCISZONY EKRAN STARTOWY"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "EKRAN STARTOWY BATOCERA'Y"
+
+msgid "SPLASH SETTING"
+msgstr "USTAWIENIA EKRANU STARTOWEGO"
+
+msgid "OVERCLOCK"
+msgstr "PRZETAKTOWANIE"
+
+msgid "STORAGE DEVICE"
+msgstr "NOŚNIK DANYCH"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "SYSTEM PLIKÓW DODATKOWEGO DYSKU"
+
+msgid "ENFORCE SECURITY"
+msgstr "ZWIĘKSZ BEZPIECZEŃSTWO"
+
+msgid "Require a password for accessing the network share."
+msgstr "Wymagaj hasła dostępu do udziału sieciowego."
+
+msgid "ROOT PASSWORD"
+msgstr "HASŁO ADMINISTRATORA"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Włącza również natywny licznik KL/S emulatora, jeśli jest dostępny."
+
+msgid "OVERSCAN"
+msgstr "PRZESKALOWANIE"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "STWÓRZ PLIK POMOCY TECHNICZNEJ"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"UTWORZYĆ PLIK POMOCY? OBEJMUJE ON WSZYSTKIE DANE Z TWOJEGO FOLDERU SYSTEMOWEGO."
+
+msgid "DISPLAY SETTINGS"
+msgstr "USTAWIENIA EKRANU"
+
+msgid "MENU FONT SCALE"
+msgstr "SKALA CZCIONKI MENU"
+
+msgid "THEME FONT SCALE"
+msgstr "SKALA CZCIONKI MOTYWU"
+
+msgid "FULL SCREEN MENUS"
+msgstr "MENU PEŁNOEKRANOWE"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "WYMUŚ MOTYWY MAŁEGO EKRANU"
+
+msgid "DATA MANAGEMENT"
+msgstr "ZARZĄDZANIE DANYMI"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "IGNORUJ ZAWARTOŚĆ DYSKU WIELOPLIKOWEGO (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "WŁĄCZ FILTROWANIE GIER"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Czy pokazywać lub ukrywać ustawienia związane z filtrowaniem gier w opcjach widoku."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "ZAPISZ METADANE PRZY WYJŚCIU"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "ANALIZUJ TYLKO LISTY GIER"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Narzędzie do debugowania: Nie sprawdzaj, czy ROM-y faktycznie istnieją. Może powodować problemy!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Jeśli na liście gier nie określono żadnego obrazu, spróbuj znaleźć nośnik o tej samej nazwie pliku, którego chcesz użyć."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "KLAWIATURA EKRANOWA"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "STEROWNIK MENU RETROARCH"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "PRZEŁĄCZ PRZYCISKI POTWIERDŹ (A) I ANULUJ (B) W MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "STERUJ MISTERSTATION TYLKO Z PIERWSZEGO JOYSTICKA"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "TOLERANCJA RUCHU PISTOLETU"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "WŁĄCZ OBSŁUGĘ KONTROLERA PS3"
+
+msgid "Might have negative impact on security."
+msgstr "Może to mieć negatywny wpływ na bezpieczeństwo."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "PLIK POMOCY TECHNICZNEJ UTWORZONY W FOLDERZE ZAPISÓW"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "UTWORZENIE PLIKU POMOCY TECHNICZNEJ NIE POWIODŁO SIĘ"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} rozłączono"
+
+msgid "KEYBOARD"
+msgstr "KLAWIATURA"
+
 msgid "REFRESH"
 msgstr "ODŚWIEŻ"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "PROSZĘ CZEKAĆ..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "WŁĄCZ BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "SPARUJ AUTOMATYCZNIE PADY BLUETOOTH"
@@ -1468,27 +1872,9 @@ msgstr "ROZŁĄCZ"
 msgid "CONNECT"
 msgstr "POŁĄCZ"
 
-msgid "TIME ZONE"
-msgstr "STREFA CZASOWA"
-
-msgid "N/A"
-msgstr "Nd"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperatura"
-
-msgid "HOSTNAME"
-msgstr "NAZWA HOSTA"
-
-msgid "IP ADDRESS"
-msgstr "ADRES IP"
-
-msgid "VIDEO OUTPUT"
-msgstr "WYJŚCIE WIDEO"
-
-msgid "DEFAULT"
-msgstr "DOMYŚLNY"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1515,9 +1901,6 @@ msgstr "WYSZUKIWANIE SIECI WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NIE ZNALEZIONO SIECI WI-FI"
 
-msgid "ROOT PASSWORD"
-msgstr "HASŁO ADMINISTRATORA"
-
 msgid "EJECT"
 msgstr "WYSUŃ"
 
@@ -1527,9 +1910,6 @@ msgstr "SERWER"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Wczytywanie…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "SPRAWDŹ AKTUALIZACJE"
 
 msgid "START UPDATE"
 msgstr "ROZPOCZNIJ AKTUALIZACJĘ"
@@ -1573,8 +1953,17 @@ msgstr[2] "{} GIER"
 msgid "quick access"
 msgstr "SZYBKI DOSTĘP"
 
-msgid "Full"
-msgstr "Pełny"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "SZUKAJ"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "PASEK NAWIGACJI"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "PLIKI"
 
 msgid "Kiosk"
 msgstr "Kiosk"

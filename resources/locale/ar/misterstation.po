@@ -238,17 +238,34 @@ msgstr "رجوع"
 msgid "CONTROLLER SETTINGS"
 msgstr "خصائص وحدة التحكم"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "إعدادات وحدات التحكم"
+
 msgid "SETTINGS"
 msgstr "إعدادات"
 
 msgid "CONTROLLER MAPPING"
 msgstr "ضبط أزرار وحدة التحكم"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"ستقوم بتعديل لوحة التحكم. تلك التعديلات تعتمد على مكان الزر، ليس الاسم المكتوب عليه. إن لم يكن لديك زر خاص بزر الاختصار، استعمل الزر (SELECT). لتخطي (الأزرار) / (عصيان اللعب) التي ليست لديك اضغط مطولاً على اي زر. اضغط على زر الأسفل (الجنوب) للتأكيد عندما تنتهي من التعديل."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "إعدادات مسدس سِينْدِن"
 
 msgid "BLUETOOTH"
 msgstr "بلوتوث"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "تمكين البلوتوث"
+
+msgid "BEHAVIOR"
+msgstr "سلوك"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "تقييد مفاتيح اختصار عصا التحكم للخروج فقط"
 
 msgid "DISPLAY OPTIONS"
 msgstr "خيارات العرض"
@@ -1424,12 +1441,176 @@ msgstr "الأمان"
 msgid "STORAGE"
 msgstr "التخزين"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} غير متصل"
+msgid "USER INTERFACE SETTINGS"
+msgstr "إعدادات واجهة المستخدم"
 
-msgid "KEYBOARD"
-msgstr "لوحة مفاتيح"
+msgid "AUTO SAVE/LOAD"
+msgstr "الحفظ/التحميل التلقائي"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "حالات حفظ متزايدة"
+
+msgid "INCREMENT PER SAVE"
+msgstr "زيادة حسب حالة الحفظ"
+
+msgid "INCREMENT SLOT"
+msgstr "زيادة الفتحة (SLOT)"
+
+msgid "DO NOT INCREMENT"
+msgstr "لا تزيد"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "عرض مدير حالات الحفظ"
+
+msgid "Display savestate manager before launching a game."
+msgstr "عرض مدير حالات الحفظ قبل تشغيل لعبة."
+
+msgid "IF NOT EMPTY"
+msgstr "ان لم تكن فارغة"
+
+msgid "GAME ASPECT RATIO"
+msgstr "نسبة ارتفاع عرض الشاشة"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "إرغام اللعبة على العرض (render) بنسبة ارتفاع الشاشة هذه."
+
+msgid "VIDEO MODE"
+msgstr "وضع الفيديو"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "تغيير دقة الشاشة.لن يؤثر على دقة شاشة التَّصيِيِر."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "الألعاب السلسة (التصفية الخطية الثنائية)"
+
+msgid "REWIND"
+msgstr "الترجيع"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"بحفظ حالات الحفظ السابقة يمكنك الترجيع آنيًا، اذا كانت النواة تدعم ذلك."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "تحجيم عددي (بكسل برفكت)"
+
+msgid "LATENCY REDUCTION"
+msgstr "خفض الاستجابة"
+
+msgid "AI GAME TRANSLATION"
+msgstr "مترجم اللعبة بالذكاء الصناعي"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "مخصص"
+
+msgid "Full"
+msgstr "كامل"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "معالجة الإطارات بميزة RUN-AHEAD"
+
+msgid "High numbers can result in visible jitter."
+msgstr "قد تتسبب قيم عالية في تشوه مرئي."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "للتخفيف من بطئ تفاعل الأزرار مع الألعاب"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "يعطل تخطي الصوت عند الضغط على زر ما."
+
+msgid "AUTO FRAME DELAY"
+msgstr "تأخير إطار تلقائي"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"تنقيص تباطؤ الإطار تلقائياً موقتاً لمنع الدروب فريم (frame drops)، قد يسبب تقطيع."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "إنعاش المعدل متغير"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr "لا تحيد عن التوقيت المتطلب من النواة .G-Sync، FreeSync، HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "تفعيل خدمة الترجمة الآلية بالذكاء الصناعي"
+
+msgid "TARGET LANGUAGE"
+msgstr "اللغة المطلوبة"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "رابط خدمة الترجمة الآلية بالذكاء الصناعي"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "توقف مؤقت للشاشة المترجمة"
+
+msgid "APPEARANCE"
+msgstr "المظهر"
+
+msgid "LIST TRANSITION"
+msgstr "انتقال القائمة"
+
+msgid "fast fade"
+msgstr "تلاشي سريع"
+
+msgid "fast slide"
+msgstr "انزلاق سريع"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "إظهار المجلدات أولاً"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "تجاهل أدوات التعريف في بداية الكلمات عند الترتيب"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "تجاهل ('The'وَ'A') في بداية اسم اللعبة."
+
+msgid "VOLUME"
+msgstr "مستوى الصوت"
+
+msgid "SOUNDS"
+msgstr "أصوات"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "تفعيل صوت فيديو المعاينة"
+
+msgid "SOFTWARE UPDATES"
+msgstr "تحديثات النظام"
+
+msgid "CHECK FOR UPDATES"
+msgstr "البحث عن تحديثات"
+
+msgid "UPDATE TYPE"
+msgstr "نوع التحديث"
+
+msgid "VERSION"
+msgstr "الإصدار"
+
+msgid "USER DISK USAGE"
+msgstr "حجم التخزين المستعمل"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "حجم تخزين النظام"
+
+msgid "DISK USAGE"
+msgstr "استخدام القرص"
+
+msgid "SUSPEND SYSTEM"
+msgstr "تعليق النظام"
+
+msgid "REALLY SUSPEND ?"
+msgstr "فعلا تعليق ؟"
+
+msgid "DISABLE PLANE MODE"
+msgstr "الغاء وضع الطيران"
+
+msgid "ENABLE PLANE MODE"
+msgstr "تفعيل وضع الطيران"
+
+msgid "IP ADDRESS"
+msgstr "عنوان بروتوكول الإنترنت"
 
 msgid "CONNECTED"
 msgstr "متصل"
@@ -1437,15 +1618,233 @@ msgstr "متصل"
 msgid "NOT CONNECTED"
 msgstr "غير متصل"
 
+msgid "INTERNET STATUS"
+msgstr "حالة الإنترنت"
+
+msgid "HOSTNAME"
+msgstr "اسم المضيف"
+
+msgid "N/A"
+msgstr "غير متاح"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "قم باختيار منطقتك الزمنية"
+
+msgid "TIME ZONE"
+msgstr "المنطقة الزمنية"
+
+msgid "POWER SAVING MODE"
+msgstr "وضع توفير الطاقة"
+
+msgid "DEFAULT"
+msgstr "افتراضي"
+
+msgid "ENHANCED"
+msgstr "تحسين"
+
+msgid "INSTANT"
+msgstr "فوري"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "يخفض استهلاك الطاقة حين خمول النظام (مفيد للأجهزة المحمولة اليدوية)"
+
+msgid "HARDWARE"
+msgstr "العتاد"
+
+msgid "ADVANCED"
+msgstr "متقدم"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "خيارات مطور الواجهة الأمامية FRONTEND"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "تخطيط لوحة المفاتيح"
+
+msgid "KEYBOARD VARIANT"
+msgstr "تنويع لوحة المفاتيح"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"إختر تخطيط لوحة المفاتيح الفعلية. قد يلزم إعادة التشغيل لتطبيق التغييرات بالكامل."
+
+msgid "USER INTERFACE MODE"
+msgstr "نمط واجهة المستخدم"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "إخفاء بعض قوائم الإعدادات، للاستعمال مع الضيوف/الأطفال."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"سوف تقوم بتغيير واجهة المستخدم الى الوضع المقيّد:\n"
+"وهذا سوف يؤدي الى إخفاء أغلب خيارات القائمة لحماية النظام من التغيير.\n"
+"للإلغاء والرجوع الى واجهة المستخدم الكاملة لاحقا ادخل هذا الرمز من وحدة التحكم:"
+
+msgid "BRIGHTNESS"
+msgstr "السطوع"
+
+msgid "VIDEO OUTPUT"
+msgstr "مخرج الفيديو"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "ضبط دقة العرض لمحطة المحاكاة."
+
+msgid "AUDIO OUTPUT"
+msgstr "مخرج الصوت"
+
+msgid "AUDIO PROFILE"
+msgstr "وضع الصوت"
+
+msgid "Available options can change depending on current audio output."
+msgstr "بعض الميزات تظهر حسب مخرج الصوت الحالي."
+
+msgid "SCREEN ROTATION"
+msgstr "تدوير الشاشة"
+
+msgid "0 DEGREES"
+msgstr "0 درجة"
+
+msgid "90 DEGREES"
+msgstr "90 درجة"
+
+msgid "180 DEGREES"
+msgstr "180 درجة"
+
+msgid "270 DEGREES"
+msgstr "270 درجة"
+
+msgid "BOOT SPLASH"
+msgstr "شاشة الافتتاحية"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "الفيديو الإفتراضي"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "فيديو بدون صوت"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "صورة إقلاع باتوسيرا"
+
+msgid "SPLASH SETTING"
+msgstr "خصائص شاشة الافتتاحية"
+
+msgid "OVERCLOCK"
+msgstr "كسر السرعة"
+
+msgid "STORAGE DEVICE"
+msgstr "جهاز التخزين"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "نظام ملفات المحرك الإضافي"
+
+msgid "ENFORCE SECURITY"
+msgstr "فرض الأمان"
+
+msgid "Require a password for accessing the network share."
+msgstr "بحاجة إلى كلمة سر لولوج شبكة مشاركة الملفات."
+
+msgid "ROOT PASSWORD"
+msgstr "كلمة مرور الجذر ROOT"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "يشغّل عدّاد الإطارات في الثانية الخاص بالمحاكي أيضا، إن وُجِد."
+
+msgid "OVERSCAN"
+msgstr "المسح الزائد"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "أنشئ ملف دعم"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"أترغب في إنشاء مِلف دعم؟ هذا يتضمن كل البيانات الموجودة في مجلد النظام."
+
+msgid "DISPLAY SETTINGS"
+msgstr "اعدادات العرض"
+
+msgid "MENU FONT SCALE"
+msgstr "مقياس خط القائمة"
+
+msgid "THEME FONT SCALE"
+msgstr "مقياس خط السِمَة"
+
+msgid "FULL SCREEN MENUS"
+msgstr "قوائم ملء الشاشة"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "فرض سِمَة الشاشة الصغيرة"
+
+msgid "DATA MANAGEMENT"
+msgstr "إدارة البيانات"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "تجاهل محتوى القرص المتعدد الملفات (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "تمكين تصفية الألعاب FILTERING"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr "يقوم بإظهار أو إخفاء خاصية التصفية أو الفرز."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "حفظ البيانات الوصفية عند الخروج"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "توليد قائمة الألعاب فقط"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"أداة تنقيح: عدم فحص ملفات اللعبة (روم) إن كانت موجودة.قد يتسبب هذا في مشكلات!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr "إن لم تكن هناك صورة في قائمة الألعاب.جرب إيجادها بنفس اسم اللعبة."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "لوحة مفاتيح على الشاشة"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "سمة قائمة ريتروأرك RETROARCH"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "تبديل أزرار الموافقة والرفض في MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "التحكم بـِ MISTERSTATION بذراع التحكم الأولى فقط"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "حساسية حركة المسدس"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "تمكين دعم وحدة تحكم بلاي ستيشن 3"
+
+msgid "Might have negative impact on security."
+msgstr "قد يكون لها تأثير سلبي على الأمن."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "تم إنشاء ملف دعم في مجلدات الحفظ"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "فشلت عملية إنشاء ملف الدعم"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} غير متصل"
+
+msgid "KEYBOARD"
+msgstr "لوحة مفاتيح"
+
 msgid "REFRESH"
 msgstr "تحديث"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "المرجو الإنتظار..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "تمكين البلوتوث"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "اقتران البلوتوث بذراع التحكم تِلقائيا"
@@ -1467,27 +1866,9 @@ msgstr "قطع الاتصال"
 msgid "CONNECT"
 msgstr "اتصال"
 
-msgid "TIME ZONE"
-msgstr "المنطقة الزمنية"
-
-msgid "N/A"
-msgstr "غير متاح"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "الحرارة"
-
-msgid "HOSTNAME"
-msgstr "اسم المضيف"
-
-msgid "IP ADDRESS"
-msgstr "عنوان بروتوكول الإنترنت"
-
-msgid "VIDEO OUTPUT"
-msgstr "مخرج الفيديو"
-
-msgid "DEFAULT"
-msgstr "افتراضي"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1514,9 +1895,6 @@ msgstr "جارِ البحث عن شبكة WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "لم يتم العثور على شبكة وايفاي"
 
-msgid "ROOT PASSWORD"
-msgstr "كلمة مرور الجذر ROOT"
-
 msgid "EJECT"
 msgstr "إخراج"
 
@@ -1526,9 +1904,6 @@ msgstr "الخادم"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "جارِ التنزيل…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "البحث عن تحديثات"
 
 msgid "START UPDATE"
 msgstr "بدء التحديث"
@@ -1575,8 +1950,17 @@ msgstr[5] "{} لعبة"
 msgid "quick access"
 msgstr "الوصول السريع"
 
-msgid "Full"
-msgstr "كامل"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "بحث"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "شريط التنقل"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "ملفات"
 
 msgid "Kiosk"
 msgstr "كشك"

@@ -207,17 +207,28 @@ msgstr "TILBAKE"
 msgid "CONTROLLER SETTINGS"
 msgstr "KONTROLLINNSTILLINGER"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "KONTROLLER & BLUETOOTH INNSTILLINGER"
+
 msgid "SETTINGS"
 msgstr "INNSTILLINGER"
 
 msgid "CONTROLLER MAPPING"
 msgstr "KONTROLLKARTLEGGING"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"DU SKAL KARTLEGGE EN KONTROLL BASERT PÅ KNAPPENS POSISJON, IKKE DEN FYSISKE ETIKETTEN. HVIS DU IKKE HAR EN SPESIELL KNAPP FOR HURTIGTAST, BRUK SELECT-KNAPPEN. HOPP OVER ALLE KNAPPER/PINNER DU IKKE HAR VED Å HOLDE INN EN KNAPP. TRYKK PÅ SØR-KNAPPEN FOR Å BEKREFTE NÅR FERDIG."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN PISTOL INNSTILLINGER"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "AKTIVER BLUETOOTH"
 
 msgid "DISPLAY OPTIONS"
 msgstr "VISNINGSVALG"
@@ -1326,12 +1337,175 @@ msgstr "SIKKERHET"
 msgid "STORAGE"
 msgstr "LAGRING"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} koblet fra"
+msgid "USER INTERFACE SETTINGS"
+msgstr "BRUKERGRENSESNITT INNSTILLINGER"
 
-msgid "KEYBOARD"
-msgstr "TASTATUR"
+msgid "AUTO SAVE/LOAD"
+msgstr "AUTO LAGRE/LAST"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "ØK LAGRINGSTILSTAND"
+
+msgid "INCREMENT PER SAVE"
+msgstr "ØK HVER LAGRING"
+
+msgid "INCREMENT SLOT"
+msgstr "ØK LOMME"
+
+msgid "DO NOT INCREMENT"
+msgstr "IKKE INKREMENTER"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "VIS LAGRINGSTILSTAND MANAGER"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Vis lagringstilstand manager før du starter et spill."
+
+msgid "IF NOT EMPTY"
+msgstr "HVIS IKKE TOMT"
+
+msgid "GAME ASPECT RATIO"
+msgstr "SPILL STØRRELSEFORHOLD"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Tving spillet til å gjengi i dette sideforholdet."
+
+msgid "VIDEO MODE"
+msgstr "VIDEO MODUS"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr ""
+"Stiller inn skjermens oppløsning. Påvirker ikke gjengivelsesoppløsningen."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "GLATTE SPILL (BILINEÆRT FILTER)"
+
+msgid "REWIND"
+msgstr "SPOL TILBAKE"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Lagre tidligere tilstander for å spole tilbake til i sanntid, hvis kjernen støtter det."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "HELTALL SKALERING (PIKSEL PERFEKT)"
+
+msgid "LATENCY REDUCTION"
+msgstr "LATENCY REDUKSJON"
+
+msgid "AI GAME TRANSLATION"
+msgstr "AI SPILL OVERSETTELSE"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "EGENDEFINERT"
+
+msgid "Full"
+msgstr "Full"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "RUN-AHEAD BILDER"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Høye tall kan resultere i synlig jitter."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "BRUK ANDRE INSTANS FOR RUN-AHEAD"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Kan forhindre lydhopp ved knappetrykk."
+
+msgid "AUTO FRAME DELAY"
+msgstr "AUTO BILDEFORSINKELSE"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Automatisk reduser bildeforsinkelse midlertidig for å forhindre at bildefrekvensen faller. Kan introdusere stamming."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "VARIABEL OPPDATERINGSFREKVENS"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Ikke avvik fra kjernens forespurte timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "AKTIVER AI OVERSETTELSE TJENESTE"
+
+msgid "TARGET LANGUAGE"
+msgstr "MÅLSPRÅK"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "AI OVERSETTELSE SERVICE URL"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "PAUSE PÅ OVERSATT SKJERM"
+
+msgid "APPEARANCE"
+msgstr "UTSEENDE"
+
+msgid "LIST TRANSITION"
+msgstr "LISTEOVERGANG"
+
+msgid "fast fade"
+msgstr "rask falming"
+
+msgid "fast slide"
+msgstr "raskt lysbilde"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "VIS MAPPER FØRST"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "IGNORER LEDENDE ARTIKLER VED SORTERING"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Ignorer 'The' og 'A' på starten."
+
+msgid "VOLUME"
+msgstr "VOLUM"
+
+msgid "SOUNDS"
+msgstr "LYDER"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "AKTIVER VIDEO FORHÅNDSVISNING LYD"
+
+msgid "SOFTWARE UPDATES"
+msgstr "PROGRAMVAREOPPDATERINGER"
+
+msgid "CHECK FOR UPDATES"
+msgstr "SE ETTER OPPDATERINGER"
+
+msgid "UPDATE TYPE"
+msgstr "OPPDATERINGSTYPE"
+
+msgid "VERSION"
+msgstr "VERSJON"
+
+msgid "USER DISK USAGE"
+msgstr "BRUK AV DISKPLASS"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "BRUK AV DISKPLASS"
+
+msgid "SUSPEND SYSTEM"
+msgstr "SUSPENDER SYSTEM"
+
+msgid "REALLY SUSPEND ?"
+msgstr "VIRKELIG SUSPENDERE?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "DEAKTIVER FLY-MODUS"
+
+msgid "ENABLE PLANE MODE"
+msgstr "AKTIVER FLY-MODUS"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESSE"
 
 msgid "CONNECTED"
 msgstr "TILKOBLET"
@@ -1339,15 +1513,217 @@ msgstr "TILKOBLET"
 msgid "NOT CONNECTED"
 msgstr "FRAKOBLET"
 
+msgid "INTERNET STATUS"
+msgstr "INTERNETT STATUS"
+
+msgid "HOSTNAME"
+msgstr "ENHETSNAVN"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "VELG DIN TIDSSONE"
+
+msgid "TIME ZONE"
+msgstr "TIDSSONE"
+
+msgid "POWER SAVING MODE"
+msgstr "STRØMSPARINGSMODUS"
+
+msgid "DEFAULT"
+msgstr "STANDARD"
+
+msgid "ENHANCED"
+msgstr "FORBEDRET"
+
+msgid "INSTANT"
+msgstr "ØYEBLIKK"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Reduserer strømforbruket når den er inaktiv (nyttig for håndholdte enheter)."
+
+msgid "HARDWARE"
+msgstr "MASKINVARE"
+
+msgid "ADVANCED"
+msgstr "AVANSERT"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "FRONTEND UTVIKLER-VALG"
+
+msgid "USER INTERFACE MODE"
+msgstr "BRUKERGRENSESNITT MODUS"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "Lås enkelte konfigurasjonsmenyer for bruk med gjestebrukere/barn."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Du endrer brukergrensesnittet til en begrenset modus:\n"
+"Dette vil skjule de fleste menyvalg for å forhindre endringer i systemet.\n"
+"For å låse opp og gå tilbake til hele brukergrensesnittet, skriv inn denne koden:"
+
+msgid "BRIGHTNESS"
+msgstr "LYSSTYRKE"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEOUTGANG"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Stiller inn skjermens oppløsning for MiSTerStation."
+
+msgid "AUDIO OUTPUT"
+msgstr "LYDUTGANG"
+
+msgid "AUDIO PROFILE"
+msgstr "LYDPROFIL"
+
+msgid "Available options can change depending on current audio output."
+msgstr "Tilgjengelige valg kan endres avhengig av gjeldende lydutgang."
+
+msgid "SCREEN ROTATION"
+msgstr "SKJERM ROTASJON"
+
+msgid "0 DEGREES"
+msgstr "0 GRADER"
+
+msgid "90 DEGREES"
+msgstr "90 GRADER"
+
+msgid "180 DEGREES"
+msgstr "180 GRADER"
+
+msgid "270 DEGREES"
+msgstr "270 GRADER"
+
+msgid "BOOT SPLASH"
+msgstr "OPPSTART SPLASH"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "STANDARD VIDEO/BRUKER SATT SPLASH"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "STILLE VIDEO/BRUKER SATT SPLASH"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "BATOCERA SPLASH BILDE"
+
+msgid "SPLASH SETTING"
+msgstr "SPLASH INNSTILLINGER"
+
+msgid "OVERCLOCK"
+msgstr "OVERKLOKKING"
+
+msgid "STORAGE DEVICE"
+msgstr "LAGRINGSENHET"
+
+msgid "ENFORCE SECURITY"
+msgstr "TVUNGEN SIKKERHET"
+
+msgid "Require a password for accessing the network share."
+msgstr "Krev et passord for å få tilgang til nettverksdelingen."
+
+msgid "ROOT PASSWORD"
+msgstr "ROOT PASSORD"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Slår også på emulatorens innebygde FPS-teller, hvis tilgjengelig."
+
+msgid "OVERSCAN"
+msgstr "OVERSKANN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "LAG EN SUPPORT FIL"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr "LAGE NY SUPPORT FIL? DETTE INKLUDERER ALL DATA I DIN SYSTEM MAPPE."
+
+msgid "DISPLAY SETTINGS"
+msgstr "SKJERM-INNSTILLINGER"
+
+msgid "MENU FONT SCALE"
+msgstr "MENY SKRIFT STØRRELSE"
+
+msgid "THEME FONT SCALE"
+msgstr "TEMA SKRIFT STØRRELSE"
+
+msgid "FULL SCREEN MENUS"
+msgstr "FULLSKJERM MENY"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "TVING LITEN-SKJERM TEMA"
+
+msgid "DATA MANAGEMENT"
+msgstr "DATASTYRING"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "IGNORER FLERFIL DISKINNHOLD (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "AKTIVER SPILLFILTRERING"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Om du vil vise eller skjule spillfiltreringsrelaterte innstillinger i visningsvalg."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "LAGRE METADATA VED AVSLUTT"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "PARSER KUN SPILL-LISTER"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr "Debug verktøy: Ikke sjekk of ROM eksisterer. Kan bli problemer !"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Hvis det ikke er angitt noe bilde i spilllisten, prøv å finne medier med samme filnavn som skal brukes."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "Tastatur (På Skjermen)"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCH MENY DRIVER"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "BYTTER BEKREFT & AVBRYT KNAPPENE I MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "KONTROLLER MISTERSTATION KUN MED FØRSTE JOYSTICK"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "VÅPEN BEVEGELSE TOLERANSE"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "AKTIVER STØTTE FOR PS3 KONTROLLER"
+
+msgid "Might have negative impact on security."
+msgstr "Kan ha negativ effekt på sikkerheten."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "STØTTEFIL OPPRETTET I SAVES MAPPE"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "OPPRETTELSE AV STØTTEFILEN MISLYKKES"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} koblet fra"
+
+msgid "KEYBOARD"
+msgstr "TASTATUR"
+
 msgid "REFRESH"
 msgstr "FORFRISKE"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "VENNLIGST VENT..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "AKTIVER BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "PAR BLUETOOTH PAD-ER AUTOMATISK"
@@ -1369,24 +1745,9 @@ msgstr "FRAKOBLE"
 msgid "CONNECT"
 msgstr "TILKOBLE"
 
-msgid "TIME ZONE"
-msgstr "TIDSSONE"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperatur"
-
-msgid "HOSTNAME"
-msgstr "ENHETSNAVN"
-
-msgid "IP ADDRESS"
-msgstr "IP ADRESSE"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEOUTGANG"
-
-msgid "DEFAULT"
-msgstr "STANDARD"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1407,18 +1768,12 @@ msgstr "SØKER WI-FI-NETTVERK..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "INGEN WI-FI-NETTVERK FUNNET"
 
-msgid "ROOT PASSWORD"
-msgstr "ROOT PASSORD"
-
 msgid "SERVER"
 msgstr "SERVER"
 
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Laster…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "SE ETTER OPPDATERINGER"
 
 msgid "START UPDATE"
 msgstr "START OPPDATERING"
@@ -1461,8 +1816,17 @@ msgstr[1] "{} SPILL"
 msgid "quick access"
 msgstr "RASK TILGANG"
 
-msgid "Full"
-msgstr "Full"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "SØK"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "NAVIGASJONSBAR"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "FILER"
 
 msgid "Kiosk"
 msgstr "Kiosk"

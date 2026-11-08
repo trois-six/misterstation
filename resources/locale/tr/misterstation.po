@@ -235,17 +235,34 @@ msgstr "GERİ"
 msgid "CONTROLLER SETTINGS"
 msgstr "KONTROLCÜ AYARLARI"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "KONTROLCÜ & BLUETOOTH AYARLARI"
+
 msgid "SETTINGS"
 msgstr "AYARLAR"
 
 msgid "CONTROLLER MAPPING"
 msgstr "KONTROLCÜ EŞLEMESİ"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"BİR KONTROLCÜ EŞLEYECEKSİNİZ. FİZİKSEL ETİKETİNE DEĞİL TUŞ KONUMUNA GÖRE EŞLEME YAPIN. KISAYOL TUŞU İÇİN ÖZEL TUŞUNUZ YOKSA SELECT TUŞUNU KULLANIN. ELİNİZDE BULUNMAYAN TÜM TUŞLARI/ÇUBUKLARI HERHANGİ TUŞA BASILI TUTARAK ATLAYIN. İŞLEMİN YAPILDIĞINI ONAYLAMAK İÇİN GÜNEY TUŞUNA BASIN."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN SİLAH AYARLARI"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "BLUETOOTH ETKİNLEŞTİR"
+
+msgid "BEHAVIOR"
+msgstr "DAVRANIŞ"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "JOYSTICK KISAYOLLARININ ÇIKIŞ İÇİN KULLANILMASINI KISITLA"
 
 msgid "DISPLAY OPTIONS"
 msgstr "GÖRÜNTÜLEME SEÇENEKLERİ"
@@ -1424,12 +1441,177 @@ msgstr "GÜVENLİK"
 msgid "STORAGE"
 msgstr "DEPOLAMA"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} bağlantı kesildi"
+msgid "USER INTERFACE SETTINGS"
+msgstr "KULLANICI ARAYÜZÜ AYARLARI"
 
-msgid "KEYBOARD"
-msgstr "KLAVYE"
+msgid "AUTO SAVE/LOAD"
+msgstr "OTOMATİK KAYDET/YÜKLE"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "DURUM KAYITLARI KULLANIMI"
+
+msgid "INCREMENT PER SAVE"
+msgstr "YENİ KAYIT KULLAN"
+
+msgid "INCREMENT SLOT"
+msgstr "ARTAN YUVA"
+
+msgid "DO NOT INCREMENT"
+msgstr "ESKİ KAYIT KULLAN"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "DURUM KAYIT YÖNETİCİSİNİ GÖSTER"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Oyunu yüklemeden önce durum kayıt yöneticisini göster."
+
+msgid "IF NOT EMPTY"
+msgstr "BOŞ DEĞİLSE"
+
+msgid "GAME ASPECT RATIO"
+msgstr "OYUN EN BOY ORANI"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Oyunu bu en boy oranında oluşturmaya zorlayın."
+
+msgid "VIDEO MODE"
+msgstr "VİDEO MODU"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "Ekranın çözünürlüğünü ayarlar. İşleme çözünürlüğünü etkilemez."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "PÜRÜZSÜZ OYUNLAR (ÇİFT DOĞRUSAL FİLTRE)"
+
+msgid "REWIND"
+msgstr "GERİ SAR"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Çekirdek destekliyorsa, gerçek zamanlı olarak geri sarmak için geçmiş durumları sakla."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "TAM SAYI ÖLÇEĞİ (MÜKEMMEL PİKSEL)"
+
+msgid "LATENCY REDUCTION"
+msgstr "GECİKMEYİ AZALT"
+
+msgid "AI GAME TRANSLATION"
+msgstr "YAPAY ZEKA OYUN ÇEVİRİSİ"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "ÖZEL"
+
+msgid "Full"
+msgstr "Tam"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "ÖNDEN GİDEN KARELER"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Yüksek sayılar görünür titreşime neden olabilir."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "ÖNDEN GİTMEK İÇİN İKİNCİ OLUŞUMU KULLAN"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Tuşa basıldığında ses atlamalarını önleyebilir."
+
+msgid "AUTO FRAME DELAY"
+msgstr "OTOMATİK KARE GECİKMESİ"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Kare düşüşlerini önlemek için kare gecikmesini geçici olarak otomatik olarak azaltın. Tekleme yapabilir."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "DEĞİŞKEN YENİLEME HIZI"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Temel talep edilen zamanlamadan sapmayın. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "YAPAY ZEKA ÇEVİRİ SERVİSİNİ ETKİNLEŞTİR"
+
+msgid "TARGET LANGUAGE"
+msgstr "HEDEF DİL"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "YAPAY ZEKA ÇEVİRİ SERVİSİ ADRESİ"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "ÇEVİRİLEN EKRANDA BEKLET"
+
+msgid "APPEARANCE"
+msgstr "GÖRÜNÜM"
+
+msgid "LIST TRANSITION"
+msgstr "GEÇİŞLERİ SIRALA"
+
+msgid "fast fade"
+msgstr "hızlı soldur"
+
+msgid "fast slide"
+msgstr "hızlı kaydır"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "KLASÖRLERİ ÖNCE GÖSTER"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "SIRALAMADA ÖNCÜ MAKALELERİ YOKSAY"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Açılışta 'The' ve 'A' yı görmezden gel."
+
+msgid "VOLUME"
+msgstr "SES"
+
+msgid "SOUNDS"
+msgstr "SESLER"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "VİDEO ÖNİZLEME SESİNİ ETKİNLEŞTİR"
+
+msgid "SOFTWARE UPDATES"
+msgstr "YAZILIM GÜNCELLEMELERİ"
+
+msgid "CHECK FOR UPDATES"
+msgstr "GÜNCELLEMELERİ DENETLE"
+
+msgid "UPDATE TYPE"
+msgstr "GÜNCELEME TÜRÜ"
+
+msgid "VERSION"
+msgstr "SÜRÜM"
+
+msgid "USER DISK USAGE"
+msgstr "KULLANICI DİSK KULLANIMI"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "SİSTEM DİSK KULLANIMI"
+
+msgid "DISK USAGE"
+msgstr "DİSK KULLANIMI"
+
+msgid "SUSPEND SYSTEM"
+msgstr "SİSTEMİ ASKIYA AL"
+
+msgid "REALLY SUSPEND ?"
+msgstr "ASKIYA ALINSIN MI ?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "UÇAK MODUNU KAPAT"
+
+msgid "ENABLE PLANE MODE"
+msgstr "UÇAK MODUNU AÇ"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRESİ"
 
 msgid "CONNECTED"
 msgstr "BAĞLI"
@@ -1437,15 +1619,235 @@ msgstr "BAĞLI"
 msgid "NOT CONNECTED"
 msgstr "BAĞLI DEĞİL"
 
+msgid "INTERNET STATUS"
+msgstr "İNTERNET DURUMU"
+
+msgid "HOSTNAME"
+msgstr "SUNUCU ADI"
+
+msgid "N/A"
+msgstr "YOK"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "SAAT DİLİMİNİ SEÇ"
+
+msgid "TIME ZONE"
+msgstr "SAAT DİLİMİ"
+
+msgid "POWER SAVING MODE"
+msgstr "GÜÇ KORUMA MODU"
+
+msgid "DEFAULT"
+msgstr "VARSAYILAN"
+
+msgid "ENHANCED"
+msgstr "GELİŞTİRİLMİŞ"
+
+msgid "INSTANT"
+msgstr "ANINDA"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "Boşta güç tüketimini azaltır (el tipi cihazlar için kullanışlıdır)."
+
+msgid "HARDWARE"
+msgstr "DONANIM"
+
+msgid "ADVANCED"
+msgstr "GELİŞMİŞ"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "GELİŞMİŞ SEÇENEKLER"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "KLAVYE DÜZENİ"
+
+msgid "KEYBOARD VARIANT"
+msgstr "KLAVYE ÇEŞİTLERİ"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Fiziksel klavye düzenini seçin. Değişikliklerin tam olarak etkili olması için yeniden başlatma gerekebilir."
+
+msgid "USER INTERFACE MODE"
+msgstr "KULLANICI ARAYÜZÜ MODU"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr ""
+"Misafir kullanıcılar/çocuklar için belirli yapılandırma menülerini kilitleyin."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Kullanıcı arayüzünü kısıtlı bir moda değiştiriyorsunuz:\n"
+"Bu, sistemdeki değişiklikleri önlemek için çoğu menü seçeneğini gizleyecektir.\n"
+"Kilidi açmak ve tam kullanıcı arayüzüne geri dönmek için şu kodu girin:"
+
+msgid "BRIGHTNESS"
+msgstr "PARLAKLIK"
+
+msgid "VIDEO OUTPUT"
+msgstr "VİDEO ÇIKIŞI"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "MiSTerStation için ekran çözünürlüğünü ayarlar."
+
+msgid "AUDIO OUTPUT"
+msgstr "SES ÇIKIŞI"
+
+msgid "AUDIO PROFILE"
+msgstr "SES PROFİLİ"
+
+msgid "Available options can change depending on current audio output."
+msgstr "Mevcut seçenekler mevcut ses çıkışına bağlı olarak değişebilir."
+
+msgid "SCREEN ROTATION"
+msgstr "EKRANI DÖNDÜR"
+
+msgid "0 DEGREES"
+msgstr "0 DERECE"
+
+msgid "90 DEGREES"
+msgstr "90 DERECE"
+
+msgid "180 DEGREES"
+msgstr "180 DERECE"
+
+msgid "270 DEGREES"
+msgstr "270 DERECE"
+
+msgid "BOOT SPLASH"
+msgstr "AÇILIŞ GÖRSELİ"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "VARSAYILAN VİDEO/KULLANICI GÖRSELİ"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "SESSİZ VİDEO/KULLANICI GÖRSELİ"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "BATOCERA AÇILIŞ GÖRSELİ"
+
+msgid "SPLASH SETTING"
+msgstr "GÖRSEL AYARLARI"
+
+msgid "OVERCLOCK"
+msgstr "HIZ AŞIMI"
+
+msgid "STORAGE DEVICE"
+msgstr "DEPOLAMA CİHAZI"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "EKSTRA SÜRÜCÜ DOSYA SİSTEMİ TÜRÜ"
+
+msgid "ENFORCE SECURITY"
+msgstr "GÜVENLİĞİ GELİŞTİR"
+
+msgid "Require a password for accessing the network share."
+msgstr "Ağ paylaşımına erişmek için bir parola isteyin."
+
+msgid "ROOT PASSWORD"
+msgstr "ROOT PAROLASI"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Eğer mümkün ise emülatörün dahili FPS sayacını açar."
+
+msgid "OVERSCAN"
+msgstr "AŞIRI TARAMA"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "DESTEK DOSYASI OLUŞTUR"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr "DESTEK DOSYASI OLUŞTUR? BU SİSTEM KLASÖRÜNDEKİ TÜM VERİLERİ İÇERİR."
+
+msgid "DISPLAY SETTINGS"
+msgstr "GÖRÜNTÜLEME AYARLARI"
+
+msgid "MENU FONT SCALE"
+msgstr "MENÜ YAZI TİPİ ÖLÇEĞİ"
+
+msgid "THEME FONT SCALE"
+msgstr "TEMA YAZI TİPİ ÖLÇEĞİ"
+
+msgid "FULL SCREEN MENUS"
+msgstr "TAM EKRAN MENÜLER"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "KÜÇÜK EKRAN TEMASINI ZORLA"
+
+msgid "DATA MANAGEMENT"
+msgstr "VERİ YÖNETİMİ"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "BİRDEN FAZLA DİSK İÇERİĞİNİ YOKSAY (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "OYUN FİLTRELEMEYİ AÇ"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Görünüm seçeneklerinde oyun filtrelemeyle ilgili ayarların gösterilip gösterilmeyeceği."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "ÇIKIŞTA ÜST VERİLERİ KAYDET"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "SADECE OYUN LİSTELERİNİ AYIR"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Hata ayıklama aracı: ROM'ların var olup olmadığını denetlenmesin. Sorunlara neden olabilir!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Oyun listesinde bir resim belirtilmemişse, kullanmak için aynı dosya adına sahip medya bulmayı deneyin."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "EKRAN KLAVYESİ"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCH MENÜ SÜRÜCÜSÜ"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "MISTERSTATION ONAY & İPTAL TUŞLARINI DEĞİŞTİR"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "MISTERSTATION BİRİNCİL KONTROLCÜ İLE YÖNETİLSİN"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "SİLAH HAREKET TÖLERANSI"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "PS3 KONTROLCÜ DESTEĞİNİ ETKİNLEŞTİR"
+
+msgid "Might have negative impact on security."
+msgstr "Güvenliği olumsuz yönde etkileyebilir."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "DESTEK DOSYASI KAYITLAR KLASÖRÜNE OLUŞTURULDU"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "DESTEK DOSYASI OLUŞTURULAMADI"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} bağlantı kesildi"
+
+msgid "KEYBOARD"
+msgstr "KLAVYE"
+
 msgid "REFRESH"
 msgstr "YENİLE"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "LÜTFEN BEKLEYİN..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "BLUETOOTH ETKİNLEŞTİR"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "BLUETOOTH PADLERİ OTOMATİK EŞLE"
@@ -1467,27 +1869,9 @@ msgstr "BAĞLANTIYI KES"
 msgid "CONNECT"
 msgstr "BAĞLAN"
 
-msgid "TIME ZONE"
-msgstr "SAAT DİLİMİ"
-
-msgid "N/A"
-msgstr "YOK"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Sıcaklık"
-
-msgid "HOSTNAME"
-msgstr "SUNUCU ADI"
-
-msgid "IP ADDRESS"
-msgstr "IP ADRESİ"
-
-msgid "VIDEO OUTPUT"
-msgstr "VİDEO ÇIKIŞI"
-
-msgid "DEFAULT"
-msgstr "VARSAYILAN"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1514,9 +1898,6 @@ msgstr "WİFİ AĞLARI TARANIYOR..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "WİFİ AĞI BULUNAMADI"
 
-msgid "ROOT PASSWORD"
-msgstr "ROOT PAROLASI"
-
 msgid "EJECT"
 msgstr "ÇIKART"
 
@@ -1526,9 +1907,6 @@ msgstr "SUNUCU"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Yükleniyor..."
-
-msgid "CHECK FOR UPDATES"
-msgstr "GÜNCELLEMELERİ DENETLE"
 
 msgid "START UPDATE"
 msgstr "GÜNCELLE"
@@ -1571,8 +1949,17 @@ msgstr[1] "{} OYUN"
 msgid "quick access"
 msgstr "HIZLI ERİŞİM"
 
-msgid "Full"
-msgstr "Tam"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ARA"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "GEZİNTİ ÇUBUĞU"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "DOSYALAR"
 
 msgid "Kiosk"
 msgstr "Kiosk"

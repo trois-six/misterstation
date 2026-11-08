@@ -238,17 +238,34 @@ msgstr "ÎNAPOI"
 msgid "CONTROLLER SETTINGS"
 msgstr "SETĂRI CONTROLER"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "SETĂRI CONTROLER ȘI BLUETOOTH"
+
 msgid "SETTINGS"
 msgstr "SETĂRI"
 
 msgid "CONTROLLER MAPPING"
 msgstr "ASOCIAZĂ BUTOANELE CONTROLERULUI"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"EȘTI PE CALE DE A CREA ASOCIERILE PENTRU UN CONTROLER. REALIZEAZĂ ASOCIEREA PE BAZA POZIȚIEI BUTOANELOR, NU A ETICHETELOR FIZICE. DACĂ NU AI UN BUTON DEDICAT PENTRU TASTA RAPIDĂ, FOLOSEȘTE BUTONUL SELECT. OMITE TOATE BUTOANELE/MANETELE PE CARE NU LE AI ȚINÂND APĂSAT ORICE BUTON. APASĂ BUNTONUL DIN SUD PENTRU A CONFIRMA DUPĂ CE AI TERMINAT."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "SETĂRI PISTOL SINDEN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "ACTIVEAZĂ BLUETOOTH"
+
+msgid "BEHAVIOR"
+msgstr "COMPORTAMENT"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "RESTRICȚIONEAZĂ SCURTĂTURILE JOYSTICK LA IEȘIRE"
 
 msgid "DISPLAY OPTIONS"
 msgstr "OPȚIUNI AFIȘARE"
@@ -1425,12 +1442,177 @@ msgstr "SECURITATE"
 msgid "STORAGE"
 msgstr "STOCARE"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} deconectat"
+msgid "USER INTERFACE SETTINGS"
+msgstr "SETĂRI INTERFAȚĂ"
 
-msgid "KEYBOARD"
-msgstr "TASTATURĂ"
+msgid "AUTO SAVE/LOAD"
+msgstr "SALVEAZĂ/ÎNCARCĂ AUTOMAT"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "INCREMENTARE"
+
+msgid "INCREMENT PER SAVE"
+msgstr "LA FIECARE SALVARE"
+
+msgid "INCREMENT SLOT"
+msgstr "PER SESIUNE"
+
+msgid "DO NOT INCREMENT"
+msgstr "FĂRĂ INCREMENTARE"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "ARATĂ MANAGERUL DE SALVĂRI"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Arată managerul de stări salvate înainte de lansarea unui joc."
+
+msgid "IF NOT EMPTY"
+msgstr "DACĂ NU ESTE GOL"
+
+msgid "GAME ASPECT RATIO"
+msgstr "RAPORT ASPECT JOC"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Forțează jocul să fie redat în acest raport de aspect."
+
+msgid "VIDEO MODE"
+msgstr "MOD VIDEO"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "Setează rezoluția ecranului. Nu afectează rezoluția de redare."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "NETEZEȘTE JOCURILE (FILTRARE BILINEARĂ)"
+
+msgid "REWIND"
+msgstr "REWIND"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Stochează stările trecute pentru a te putea întoarce în trecut în timp real, dacă este suportat de nucleu."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "SCALARE ÎNTREAGĂ (POTRIVIRE PERFECTĂ)"
+
+msgid "LATENCY REDUCTION"
+msgstr "REDUCEREA LATENȚEI"
+
+msgid "AI GAME TRANSLATION"
+msgstr "TRADUCERE JOC CU IA"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "PERSONALIZAT"
+
+msgid "Full"
+msgstr "Complet"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "PRE-RULEAZĂ CADRELE"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Valorile ridicate pot duce la fluctuații."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "FOLOSEȘTE A DOUA INSTANȚĂ DE PRE-RULARE"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Poate preveni omiterile de sunet la apăsarea pe butoane."
+
+msgid "AUTO FRAME DELAY"
+msgstr "AUTO-ÎNTÂRZIERE CADRE"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Scade automat întârzierea cadrelor temporar pentru a preveni pierderile de cadre. Poate introduce bâlbâială."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "RATĂ DE REÎMPROSPĂTARE VARIABILĂ"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Nu devia de la temporizarea cerută de nucleu. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "ACTIVEAZĂ SERVICIUL DE TRADUCERE CU IA"
+
+msgid "TARGET LANGUAGE"
+msgstr "LIMBĂ ȚINTĂ"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "URL SERVICIU DE TRADUCERE IA"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "FĂ O PAUZĂ PE ECRANUL TRADUS"
+
+msgid "APPEARANCE"
+msgstr "ASPECT"
+
+msgid "LIST TRANSITION"
+msgstr "TRANZIȚIE LISTĂ"
+
+msgid "fast fade"
+msgstr "atenuează rapid"
+
+msgid "fast slide"
+msgstr "glisează rapid"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "ARATĂ DOSARELE LA ÎNCEPUT"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "IGNORĂ ARTICOLELE PREPUSE ÎN SORTARE"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Ignoră „The” și „A” dacă sunt la începutul numelui."
+
+msgid "VOLUME"
+msgstr "VOLUM"
+
+msgid "SOUNDS"
+msgstr "SUNETE"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "ACTIVEAZĂ PREVIZUALIZARE VIDEO CU SUNET"
+
+msgid "SOFTWARE UPDATES"
+msgstr "ACTUALIZĂRI SOFTWARE"
+
+msgid "CHECK FOR UPDATES"
+msgstr "VERIFICĂ PENTRU ACTUALIZĂRI"
+
+msgid "UPDATE TYPE"
+msgstr "TIP ACTUALIZARE"
+
+msgid "VERSION"
+msgstr "VERSIUNE"
+
+msgid "USER DISK USAGE"
+msgstr "OCUPAREA DISCULUI UTILIZATOR"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "OCUPAREA DISCULUI SISTEM"
+
+msgid "DISK USAGE"
+msgstr "UTILIZARE DISC"
+
+msgid "SUSPEND SYSTEM"
+msgstr "SUSPENDĂ SISTEMUL"
+
+msgid "REALLY SUSPEND ?"
+msgstr "DOREȘTI SUSPENDAREA?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "DEZACTIVEAZĂ MODUL AVION"
+
+msgid "ENABLE PLANE MODE"
+msgstr "ACTIVEAZĂ MODUL AVION"
+
+msgid "IP ADDRESS"
+msgstr "ADRESĂ IP"
 
 msgid "CONNECTED"
 msgstr "CONECTAT"
@@ -1438,15 +1620,239 @@ msgstr "CONECTAT"
 msgid "NOT CONNECTED"
 msgstr "DECONECTAT"
 
+msgid "INTERNET STATUS"
+msgstr "STARE INTERNET"
+
+msgid "HOSTNAME"
+msgstr "NUME SISTEM"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "ALEGE FUSUL TĂU ORAR"
+
+msgid "TIME ZONE"
+msgstr "FUS ORAR"
+
+msgid "POWER SAVING MODE"
+msgstr "MOD ECONOMIC"
+
+msgid "DEFAULT"
+msgstr "IMPLICIT"
+
+msgid "ENHANCED"
+msgstr "ÎMBUNĂTĂȚIT"
+
+msgid "INSTANT"
+msgstr "INSTANT"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Reduce consumul de energie când este inactiv (util pentru dispozitive portabile)."
+
+msgid "HARDWARE"
+msgstr "HARDWARE"
+
+msgid "ADVANCED"
+msgstr "AVANSAT"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "OPȚIUNI DEZVOLTATOR"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "ASPECT TASTATURĂ"
+
+msgid "KEYBOARD VARIANT"
+msgstr "VARIANTĂ TASTATURĂ"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Alege aspectul fizic al tastaturii. O repornire poate fi necesară ca schimbările să fie aplicate pe deplin."
+
+msgid "USER INTERFACE MODE"
+msgstr "MOD INTERFAȚĂ"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr ""
+"Blochează anumite meniuri de configurare pentru utilizarea cu invitați sau copii."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"Vei schimba interfața cu un mod restricționat:\n"
+"Acest lucru va ascunde majoritatea opțiunilor din meniu pentru a preveni modificări ale sistemului.\n"
+"Pentru a debloca și a te întoarce la interfața completă, introdu acest cod:"
+
+msgid "BRIGHTNESS"
+msgstr "LUMINOZITATE"
+
+msgid "VIDEO OUTPUT"
+msgstr "IEȘIRE VIDEO"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Setează rezoluția ecranului pentru MiSTerStation."
+
+msgid "AUDIO OUTPUT"
+msgstr "IEȘIRE AUDIO"
+
+msgid "AUDIO PROFILE"
+msgstr "PROFIL AUDIO"
+
+msgid "Available options can change depending on current audio output."
+msgstr ""
+"Opțiunile disponibile se pot schimba în funcție de ieșirea audio curentă."
+
+msgid "SCREEN ROTATION"
+msgstr "ROTAȚIE ECRAN"
+
+msgid "0 DEGREES"
+msgstr "0 GRADE"
+
+msgid "90 DEGREES"
+msgstr "90 DE GRADE"
+
+msgid "180 DEGREES"
+msgstr "180 DE GRADE"
+
+msgid "270 DEGREES"
+msgstr "270 DE GRADE"
+
+msgid "BOOT SPLASH"
+msgstr "ECRAN DE PORNIRE"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "VIDEO IMPLICIT/SETAT"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "VIDEO FĂRĂ SUNET"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "IMAGINE BATOCERA"
+
+msgid "SPLASH SETTING"
+msgstr "SETĂRI ECRAN DE PORNIRE"
+
+msgid "OVERCLOCK"
+msgstr "OVERCLOCK"
+
+msgid "STORAGE DEVICE"
+msgstr "DISPOZITIV DE STOCARE"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "SISTEM DE FIȘIERE DRIVE EXTRA"
+
+msgid "ENFORCE SECURITY"
+msgstr "IMPUNE SECURITATE"
+
+msgid "Require a password for accessing the network share."
+msgstr "Necesită o parolă pentru a accesa datele din rețea."
+
+msgid "ROOT PASSWORD"
+msgstr "PAROLĂ ROOT"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr ""
+"De asemenea afișează numărătorul FPS nativ al emulatorului dacă este disponibil."
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "CREEAZĂ UN FIȘIER DE SUPORT"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"CREEZI UN FIȘIER DE SUPORT? ACESTA INCLUDE TOATE DATELE DIN DOSARUL SISTEM."
+
+msgid "DISPLAY SETTINGS"
+msgstr "SETĂRI DISPLAY"
+
+msgid "MENU FONT SCALE"
+msgstr "SCALARE FONT MENIU"
+
+msgid "THEME FONT SCALE"
+msgstr "SCALARE FONT TEMĂ"
+
+msgid "FULL SCREEN MENUS"
+msgstr "MENIURI PE ÎNTREG ECRANUL"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "FORȚEAZĂ APLICAREA TEMEI PE ECRAN MIC"
+
+msgid "DATA MANAGEMENT"
+msgstr "MANAGEMENT DATE"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "IGNORĂ DISCURILE CU MAI MULTE FIȘIERE (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "ACTIVEAZĂ FILTRAREA JOCURILOR"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Dacă se afișează sau se ascund setările de filtrare a jocurilor în opțiunile de vizualizare."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "SALVEAZĂ METADATELE LA IEȘIRE"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "PARCURGE DOAR LISTELE DE JOCURI"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Unealtă de depanare: Nu verifica dacă ROM-urile chiar există. Poate cauza probleme!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Dacă nicio imagine nu este specificată în lista de jocuri, încearcă să găsească fișiere media cu același nume pentru a le folosi."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "TASTATURĂ PE ECRAN"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "DRIVER MENIU RETROARCH"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "SCHIMBĂ BUTOANELE „CONFIRMĂ” ȘI „ANULEAZĂ”"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CONTROLEAZĂ ES DOAR CU PRIMUL JOYSTICK"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "TOLERANȚA LA MIȘCAREA PUȘTII"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "ACTIVEAZĂ SUPORT PENTRU CONTROLER PS3"
+
+msgid "Might have negative impact on security."
+msgstr "Poate avea un impact negativ legat de securitate."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "FIȘIERUL DE SUPORT A FOST CREAT ÎN DOSARUL DE SALVĂRI"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "FIȘIERUL DE SUPORT NU A PUTUT FI CREAT"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} deconectat"
+
+msgid "KEYBOARD"
+msgstr "TASTATURĂ"
+
 msgid "REFRESH"
 msgstr "REÎMPROSPĂTEAZĂ"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "TE ROG AȘTEAPTĂ..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "ACTIVEAZĂ BLUETOOTH"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "CONECTEAZĂ CONTROLERELE BLUETOOTH AUTOMAT"
@@ -1468,27 +1874,9 @@ msgstr "DECONECTEAZĂ"
 msgid "CONNECT"
 msgstr "CONECTEAZĂ"
 
-msgid "TIME ZONE"
-msgstr "FUS ORAR"
-
-msgid "N/A"
-msgstr "N/A"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperatură"
-
-msgid "HOSTNAME"
-msgstr "NUME SISTEM"
-
-msgid "IP ADDRESS"
-msgstr "ADRESĂ IP"
-
-msgid "VIDEO OUTPUT"
-msgstr "IEȘIRE VIDEO"
-
-msgid "DEFAULT"
-msgstr "IMPLICIT"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1515,9 +1903,6 @@ msgstr "SE CAUTĂ REȚELE WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NU S-AU GĂSIT REȚELE WI-FI"
 
-msgid "ROOT PASSWORD"
-msgstr "PAROLĂ ROOT"
-
 msgid "EJECT"
 msgstr "SCOATE"
 
@@ -1527,9 +1912,6 @@ msgstr "SERVER"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Se încarcă…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "VERIFICĂ PENTRU ACTUALIZĂRI"
 
 msgid "START UPDATE"
 msgstr "ÎNCEPE ACTUALIZAREA"
@@ -1573,8 +1955,17 @@ msgstr[2] "{} DE JOCURI"
 msgid "quick access"
 msgstr "ACCES RAPID"
 
-msgid "Full"
-msgstr "Complet"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CAUTĂ"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "BARĂ DE NAVIGAȚIE"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "FIȘIERE"
 
 msgid "Kiosk"
 msgstr "Chioșc"

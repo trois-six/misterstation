@@ -239,17 +239,34 @@ msgstr "VISSZA"
 msgid "CONTROLLER SETTINGS"
 msgstr "VEZÉRLŐ BEÁLLÍTÁSAI"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "KONTROLLER BEÁLLÍTÁSOK"
+
 msgid "SETTINGS"
 msgstr "BEÁLLÍTÁSOK"
 
 msgid "CONTROLLER MAPPING"
 msgstr "VEZÉRLŐ BEÁLLÍTÁSA"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"EGY VEZÉRLŐT FOG LEKÉPEZNI. A TÉRKÉP A GOMB POZÍCIÓJA ALAPJÁN TÖRTÉNIK, NEM A FIZIKAI CÍMKÉJE ALAPJÁN. HA NINCS SPECIÁLIS GOMBJA A GYORSBILLENTYŰHÖZ, HASZNÁLJA A KIVÁLASZTÁS GOMBOT. HAGYJA KI AZ ÖSSZES NEM HASZNÁLT GOMBOT / KART BÁRMELYIK GOMB NYOMVA TARTÁSÁVAL. NYOMJA MEG A DÉL GOMBOT A MEGERŐSÍTÉSHEZ, HA KÉSZ."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "SINDEN PUSKA BEÁLLÍTÁSOK"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "BLUETOOTH ENGEDÉLYEZÉSE"
+
+msgid "BEHAVIOR"
+msgstr "VISELKEDÉS"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "KORLÁTOZZA A JOYSTICKOK GYORSBILLENTYŰIT A KILÉPÉSHEZ"
 
 msgid "DISPLAY OPTIONS"
 msgstr "BEÁLLÍTÁSOK MEGJELENÍTÉSE"
@@ -1396,12 +1413,179 @@ msgstr "BIZTONSÁG"
 msgid "STORAGE"
 msgstr "TÁROLÓ"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} lecsatlakozva"
+msgid "USER INTERFACE SETTINGS"
+msgstr "FELHASZNÁLÓI FELÜLET BEÁLLÍTÁSAI"
 
-msgid "KEYBOARD"
-msgstr "BILLENTYŰZET"
+msgid "AUTO SAVE/LOAD"
+msgstr "AUTOMATIKUS MENTÉS/BETÖLTÉS"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "NÖVEKVŐ JÁTÉKÁLLÁS REKESZ"
+
+msgid "INCREMENT PER SAVE"
+msgstr "NÖVEKVŐ MENTÉS"
+
+msgid "INCREMENT SLOT"
+msgstr "NÖVEKVŐ HELY"
+
+msgid "DO NOT INCREMENT"
+msgstr "NE NÖVELJE"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "MUTASD A JÁTÉKÁLLÁS MENEDZSER"
+
+msgid "Display savestate manager before launching a game."
+msgstr "A játék elindítása előtt jelenítse meg a játékállás managert."
+
+msgid "IF NOT EMPTY"
+msgstr "HA NEM ÜRES"
+
+msgid "GAME ASPECT RATIO"
+msgstr "JÁTÉK KÉPARÁNYA"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Kényszerítse a játékot, hogy ebben a képarányban jelenjen meg."
+
+msgid "VIDEO MODE"
+msgstr "VIDEO MÓD"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr ""
+"Beállítja a kijelző felbontását. Nincs hatással a renderelési felbontásra."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "SIMA JÁTÉKOK (BILINEÁRIS SZŰRÉS)"
+
+msgid "REWIND"
+msgstr "VISSZATEKER"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Tárolja a múltbeli állapotokat a valós idejű visszatekeréshez, ha a mag támogatja."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "INTEGER SCALE (PIXEL PONTOS)"
+
+msgid "LATENCY REDUCTION"
+msgstr "KÉSLELTETÉS CSÖKKENTÉSE"
+
+msgid "AI GAME TRANSLATION"
+msgstr "MI JÁTÉK FORDÍTÁS"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "EGYEDI"
+
+msgid "Full"
+msgstr "Teljes"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "RUN-AHEAD FRAME-EK"
+
+msgid "High numbers can result in visible jitter."
+msgstr "A nagy számok látható jittert eredményezhetnek."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "MÁSODIK PÉLDÁNY HASZNÁLATA A FUTTATÁSHOZ"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Megakadályozhatja, hogy a hang kimaradjon a gombnyomáskor."
+
+msgid "AUTO FRAME DELAY"
+msgstr "AUTOMATIKUS KÉPKOCKAKÉSLELTETÉS"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Automatikusan csökkenti a képkockakésleltetést ideiglenesen a képkocka leesésének megelőzése érdekében. Bevezetheti a dadogást (stuttering)."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "VÁLTOZÓ FRISSÍTÉSI GYAKORISÁG"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Ne térjen el az alapvető kért időzítéstől. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "MI FORDÍTÁSI SZOLGÁLTATÁS ENGEDÉLYEZÉSE"
+
+msgid "TARGET LANGUAGE"
+msgstr "CÉL NYELV"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "MI FORDÍTÁSI SZOLGÁLTATÁS URL-CÍME"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "PILLANAT ÁLJ A LEFORDÍTOTT KÉPERNYŐN"
+
+msgid "APPEARANCE"
+msgstr "MEGJELENÉS"
+
+msgid "LIST TRANSITION"
+msgstr "LISTA ÁTMENET"
+
+msgid "fast fade"
+msgstr "gyors elhalványulás"
+
+msgid "fast slide"
+msgstr "gyors csúszás"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "ELŐSZÖR MUTASD MEG A MAPPÁKAT"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "VEZETŐ NÉVELŐK FIGYELMEN KÍVÜL HAGYÁSA RENDEZÉSKOR"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr ""
+"Hagyja figyelmen kívül a \"The\" és az \"A\" névelőt, ha az elején van."
+
+msgid "VOLUME"
+msgstr "HANGERŐ"
+
+msgid "SOUNDS"
+msgstr "HANGOK"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "VIDEÓ HANGJÁNAK ENGEDÉLYEZÉSE"
+
+msgid "SOFTWARE UPDATES"
+msgstr "SZOFTVER FRISSÍTÉSEK"
+
+msgid "CHECK FOR UPDATES"
+msgstr "FRISSÍTÉSEK KERESÉSE"
+
+msgid "UPDATE TYPE"
+msgstr "FRISSÍTÉS TÍPUS"
+
+msgid "VERSION"
+msgstr "VERZIÓ"
+
+msgid "USER DISK USAGE"
+msgstr "FELHASZNÁLÓI TÁRHELY HASZNÁLAT"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "RENDSZER TÁRHELY HASZNÁLAT"
+
+msgid "DISK USAGE"
+msgstr "LEMEZ HASZNÁLAT"
+
+msgid "SUSPEND SYSTEM"
+msgstr "RENDSZER FELFÜGGESZTÉSE"
+
+msgid "REALLY SUSPEND ?"
+msgstr "TÉNYLEG FELFÜGGESZTENI?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "REPÜLŐ MÓD LETILTÁSA"
+
+msgid "ENABLE PLANE MODE"
+msgstr "REPÜLŐ MÓD BEKAPCSOLÁSA"
+
+msgid "IP ADDRESS"
+msgstr "IP CÍM"
 
 msgid "CONNECTED"
 msgstr "CSATLAKOZVA"
@@ -1409,15 +1593,238 @@ msgstr "CSATLAKOZVA"
 msgid "NOT CONNECTED"
 msgstr "NINCS CSATLAKOZVA"
 
+msgid "INTERNET STATUS"
+msgstr "INTERNET ÁLLAPOTA"
+
+msgid "HOSTNAME"
+msgstr "HOSZTNÉV"
+
+msgid "N/A"
+msgstr "Ismeretlen"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "VÁLASSZA KI AZ IDŐZÓNÁT"
+
+msgid "TIME ZONE"
+msgstr "IDŐZÓNA"
+
+msgid "POWER SAVING MODE"
+msgstr "ENERGIATAKARÉKOS MÓD"
+
+msgid "DEFAULT"
+msgstr "ALAPÉRTELMEZETT"
+
+msgid "ENHANCED"
+msgstr "ENHANCED"
+
+msgid "INSTANT"
+msgstr "AZONNALI"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Csökkenti az energiafogyasztást tétlen állapotban (kézi számítógépekhez hasznos)."
+
+msgid "HARDWARE"
+msgstr "HARDVER"
+
+msgid "ADVANCED"
+msgstr "HALADÓ"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "FRONTEND FEJLESZTŐI BEÁLLÍTÁSOK"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "BILLENTYŰZET KIOSZTÁS"
+
+msgid "KEYBOARD VARIANT"
+msgstr "BILLENTYŰZET VÁLTOZAT"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Válassza ki a fizikai billentyűzetkiosztást. A módosítások teljes érvénybe lépéséhez újraindításra lehet szükség."
+
+msgid "USER INTERFACE MODE"
+msgstr "FELHASZNÁLÓI FELÜLET MÓD"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr ""
+"Zárolhat bizonyos konfigurációs menüket a vendégfelhasználókkal/gyerekekkel való használathoz."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"A felhasználói felületet korlátozott módra módosítja:\n"
+"Ez elrejti a legtöbb menüopciót, hogy megakadályozza a rendszer módosítását.\n"
+"A zárolás feloldásához és a teljes felhasználói felülethez való visszatéréshez írja be a következő kódot:"
+
+msgid "BRIGHTNESS"
+msgstr "FÉNYERŐ"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEÓ KIMENET"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Kijelző felbontás beállítása az emulációhoz."
+
+msgid "AUDIO OUTPUT"
+msgstr "HANG KIMENET"
+
+msgid "AUDIO PROFILE"
+msgstr "HANGPROFIL"
+
+msgid "Available options can change depending on current audio output."
+msgstr ""
+"Az elérhető beállítások az aktuális hangkimenettől függően változhatnak."
+
+msgid "SCREEN ROTATION"
+msgstr "KÉPERNYŐ ELFORGATÁSA"
+
+msgid "0 DEGREES"
+msgstr "0 FOK"
+
+msgid "90 DEGREES"
+msgstr "90 FOK"
+
+msgid "180 DEGREES"
+msgstr "180 FOK"
+
+msgid "270 DEGREES"
+msgstr "270 FOK"
+
+msgid "BOOT SPLASH"
+msgstr "RENDSZERINDÍTÁS KEZDŐKÉP"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "KEZDŐKÉP ALAPÉRTELMEZETT VIDEÓ/FELHASZNÁLÓ"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "KEZDŐKÉP NÉMA VIDEÓ/FELHASZNÁLÓI"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "BATOCERA KEZDŐKÉPE"
+
+msgid "SPLASH SETTING"
+msgstr "KEZDŐKÉP BEÁLLÍTÁS"
+
+msgid "OVERCLOCK"
+msgstr "OVERCLOCK"
+
+msgid "STORAGE DEVICE"
+msgstr "TÁROLÓ"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "EXTRA DRIVE FILESYSTEM TYPE"
+
+msgid "ENFORCE SECURITY"
+msgstr "BIZTONSÁG ÉRVÉNYESÍTÉSE"
+
+msgid "Require a password for accessing the network share."
+msgstr "Jelszó kérése a hálózati megosztás eléréséhez."
+
+msgid "ROOT PASSWORD"
+msgstr "ROOT JELSZÓ"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "Bekapcsolja az emulátor natív FPS-számlálóját is, ha elérhető."
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "TÁMOGATÁSI FILE LÉTREHOZÁSA"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"TÁMOGATÁSI FÁJLT HOZ LÉTRE? EZ MAGÁBAN FOGLALJA A RENDSZERMAPPÁBAN LÉVŐ ÖSSZES ADATOT."
+
+msgid "DISPLAY SETTINGS"
+msgstr "MEGJELENÍTÉSI BEÁLLÍTÁSOK"
+
+msgid "MENU FONT SCALE"
+msgstr "MENÜ BETŰMÉRETE"
+
+msgid "THEME FONT SCALE"
+msgstr "TÉMA BETŰTÍPUS SKÁLA"
+
+msgid "FULL SCREEN MENUS"
+msgstr "TELJES KÉPERNYŐS MENÜK"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "KIS KÉPERNYŐS TÉMÁK KÉNYSZERÍTÉSE"
+
+msgid "DATA MANAGEMENT"
+msgstr "ADAT MENEDZSMENT"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "TÖBBLEMEZES TARTALOM FIGYELMEN KÍVÜL HAGYÁSA (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "JÁTÉKSZŰRÉS ENGEDÉLYEZÉSE"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Azt határozza meg, hogy megjelenjenek-e vagy elrejtsék-e a játékszűréssel kapcsolatos beállításokat a nézetbeállításokban."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "METAADAT MENTÉSE KILÉPÉSKOR"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "CSAK A JÁTÉKLISTÁK ELEMZÉSE"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Hibakeresési eszköz: Ne ellenőrizze, hogy a ROM-ok valóban léteznek-e. Problémákat okozhat!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Ha nincs megadva kép a játéklistában, próbáljon meg azonos fájlnévvel rendelkezőt keresni."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "KÉPERNYŐ BILLENTYŰZET"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCH MENÜ VEZÉRLŐ"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "MEGERŐSÍTÉS ÉS MÉGSE GOMBOK VÁLTÁSA AZ MISTERSTATION ALKALMAZÁSBAN"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "AZ ES VEZÉRLÉSE CSAK AZ EGYES SZÁMÚ VEZÉRLŐVEL"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "FEGYVERMOZGÁS TŰRÉSHATÁR"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "PS3 VEZÉRLŐ TÁMOGATÁS ENGEDÉLYEZÉSE"
+
+msgid "Might have negative impact on security."
+msgstr "Negatív hatással lehet a biztonságra."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "TÁMOGATÁSI FÁJL LÉTREHOZÁSA A MENTÉS KÖNYVTÁRBA"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "TÁMOGATÁSI FÁJL LÉTREHOZÁSA SIKERTELEN"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} lecsatlakozva"
+
+msgid "KEYBOARD"
+msgstr "BILLENTYŰZET"
+
 msgid "REFRESH"
 msgstr "FRISSÍTÉS"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "KÉRLEK VÁRJ..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "BLUETOOTH ENGEDÉLYEZÉSE"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "BLUETOOTH-PADOK AUTOMATIKUS PÁROSÍTÁSA"
@@ -1439,27 +1846,9 @@ msgstr "SZÉTKAPCSOL"
 msgid "CONNECT"
 msgstr "KAPCSOLAT"
 
-msgid "TIME ZONE"
-msgstr "IDŐZÓNA"
-
-msgid "N/A"
-msgstr "Ismeretlen"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Hőfok"
-
-msgid "HOSTNAME"
-msgstr "HOSZTNÉV"
-
-msgid "IP ADDRESS"
-msgstr "IP CÍM"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEÓ KIMENET"
-
-msgid "DEFAULT"
-msgstr "ALAPÉRTELMEZETT"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1483,9 +1872,6 @@ msgstr "WI-FI HÁLÓZAT KERESÉSE..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "NINCS WI-FI HÁLÓZAT"
 
-msgid "ROOT PASSWORD"
-msgstr "ROOT JELSZÓ"
-
 msgid "EJECT"
 msgstr "KIADÁS"
 
@@ -1495,9 +1881,6 @@ msgstr "SZERVER"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Betöltés…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "FRISSÍTÉSEK KERESÉSE"
 
 msgid "START UPDATE"
 msgstr "FRISSÍTÉS INDÍTÁS"
@@ -1540,8 +1923,17 @@ msgstr[1] "{} JÁTÉK"
 msgid "quick access"
 msgstr "GYORS ELÉRÉS"
 
-msgid "Full"
-msgstr "Teljes"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "KERESÉS"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "NAVIGÁCIÓS SÁV"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "FÁJLOK"
 
 msgid "Kiosk"
 msgstr "Kiosk"

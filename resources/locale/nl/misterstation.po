@@ -234,17 +234,34 @@ msgstr "TERUG"
 msgid "CONTROLLER SETTINGS"
 msgstr "INSTELLINGEN CONTROLLER"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "INSTELLINGEN CONTROLLER & BLUETOOTH"
+
 msgid "SETTINGS"
 msgstr "INSTELLINGEN"
 
 msgid "CONTROLLER MAPPING"
 msgstr "CONTROLLER MAPPING"
 
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"JE GAAT EEN CONTROLLER MAPPEN. MAP IS GEBASEERD OP DE POSITIE VAN DE KNOP, NIET OP HET FYSIEKE LABEL. ALS U GEEN SPECIALE KNOP VOOR HOTKEY HEBT, GEBRUIK DAN DE SELECTEERKNOP. SLA ALLE KNOPPEN/STICKS DIE U NIET HEBT OVER DOOR EEN KNOP INGEDRUKT TE HOUDEN. DRUK OP DE ZUID-KNOP OM TE BEVESTIGEN WANNEER U KLAAR BENT."
+
 msgid "SINDEN GUN SETTINGS"
 msgstr "INSTELLINGEN VAN SINDEN GUN"
 
 msgid "BLUETOOTH"
 msgstr "BLUETOOTH"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "BLUETOOTH INSCHAKELEN"
+
+msgid "BEHAVIOR"
+msgstr "GEDRAG"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "BEPERK JOYSTICKS SNELTOETSEN OM AF TE SLUITEN"
 
 msgid "DISPLAY OPTIONS"
 msgstr "WEERGAVEOPTIES"
@@ -1412,12 +1429,178 @@ msgstr "BEVEILIGING"
 msgid "STORAGE"
 msgstr "OPSLAG"
 
-#. Batocera: %s disconnected
-msgid "{} DISCONNECTED"
-msgstr "{} verbroken"
+msgid "USER INTERFACE SETTINGS"
+msgstr "GEBRUIKERSINTERFACE"
 
-msgid "KEYBOARD"
-msgstr "TOETSENBORD"
+msgid "AUTO SAVE/LOAD"
+msgstr "AUTOMATISCH OPSLAAN/LADEN"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "TOEGEVOEGDE SAVESTATES"
+
+msgid "INCREMENT PER SAVE"
+msgstr "VERHOGING PER SAVE"
+
+msgid "INCREMENT SLOT"
+msgstr "VERHOGING SLOT"
+
+msgid "DO NOT INCREMENT"
+msgstr "NIET VERHOGEN"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "TOON SAVESTATE MANAGER"
+
+msgid "Display savestate manager before launching a game."
+msgstr "Geef savestate manager weer voordat u een spel start."
+
+msgid "IF NOT EMPTY"
+msgstr "ALS NIET LEEG"
+
+msgid "GAME ASPECT RATIO"
+msgstr "SPEL ASPECT VERHOUDING"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "Forceer het spel om in deze beeldverhouding te renderen."
+
+msgid "VIDEO MODE"
+msgstr "VIDEO MODUS"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr ""
+"Stelt de resolutie van het beeldscherm in. Heeft geen invloed op de weergaveresolutie."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "SPELLEN GLADDER MAKEN (BILINEAR FILTERING)"
+
+msgid "REWIND"
+msgstr "TERUGSPOELEN"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr ""
+"Bewaar eerdere toestand om in realtime naar terug te spoelen, als de core dit ondersteunt."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "INTEGER SCHALING (PIXEL PERFECT)"
+
+msgid "LATENCY REDUCTION"
+msgstr "LATENCY REDUCTIE"
+
+msgid "AI GAME TRANSLATION"
+msgstr "AI SPELVERTALING"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "AANGEPAST"
+
+msgid "Full"
+msgstr "Volledig"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "RUN-AHEAD FRAMES"
+
+msgid "High numbers can result in visible jitter."
+msgstr "Hoge cijfers kunnen resulteren in zichtbare onregelmatigheden."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "GEBRUIK EEN TWEEDE INSTANTIE VOOR RUN-AHEAD"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "Kan voorkomen dat audio overslaat bij het indrukken van een knop."
+
+msgid "AUTO FRAME DELAY"
+msgstr "AUTOMATISCHE FRAMEVERTRAGING"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr ""
+"Verlaagt automatisch de framevertraging tijdelijk om framedrops te voorkomen. Kan stotteren introduceren."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "VARIABELE REFRESH RATE"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr ""
+"Wijk niet af van de door de core gevraagde timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "AI VERTALINGSSERVICE INSCHAKELEN"
+
+msgid "TARGET LANGUAGE"
+msgstr "DOELTAAL"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "AI VERTALINGSSERVICE URL"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "PAUZEER OP VERTAALD SCHERM"
+
+msgid "APPEARANCE"
+msgstr "THEMA WEERGAVE"
+
+msgid "LIST TRANSITION"
+msgstr "LIJST TRANSITIE"
+
+msgid "fast fade"
+msgstr "snel vervagen"
+
+msgid "fast slide"
+msgstr "snel glijden"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "TOON MAPPEN EERST"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "NEGEER LEADING ARTIKELEN BIJ HET SORTEREN"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "Negeer 'De' en 'Een' aan het begin."
+
+msgid "VOLUME"
+msgstr "VOLUME"
+
+msgid "SOUNDS"
+msgstr "GELUIDEN"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "VIDEO PREVIEW AUDIO INSCHAKELEN"
+
+msgid "SOFTWARE UPDATES"
+msgstr "SOFTWARE UPDATES"
+
+msgid "CHECK FOR UPDATES"
+msgstr "CONTROLEER OP UPDATES"
+
+msgid "UPDATE TYPE"
+msgstr "UPDATE TYPE"
+
+msgid "VERSION"
+msgstr "BUILD VERSIE"
+
+msgid "USER DISK USAGE"
+msgstr "GEBRUIK SCHIJFRUIMTE VAN USER"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "GEBRUIK SCHIJFRUIMTE VAN SYSTEEM"
+
+msgid "DISK USAGE"
+msgstr "SCHIJFGEBRUIK"
+
+msgid "SUSPEND SYSTEM"
+msgstr "SYSTEEM IN SLAAPSTAND"
+
+msgid "REALLY SUSPEND ?"
+msgstr "WILT U ECHT DE SLAAPSTAND INSTELLEN?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "VLIEGTUIGMODUS UITSCHAKELEN"
+
+msgid "ENABLE PLANE MODE"
+msgstr "VLIEGTUIGMODUS INSCHAKELEN"
+
+msgid "IP ADDRESS"
+msgstr "IP ADRES"
 
 msgid "CONNECTED"
 msgstr "VERBONDEN"
@@ -1425,15 +1608,239 @@ msgstr "VERBONDEN"
 msgid "NOT CONNECTED"
 msgstr "NIET VERBONDEN"
 
+msgid "INTERNET STATUS"
+msgstr "INTERNET STATUS"
+
+msgid "HOSTNAME"
+msgstr "HOSTNAAM"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "SELECTEER UW TIJDZONE"
+
+msgid "TIME ZONE"
+msgstr "TIJD ZONE"
+
+msgid "POWER SAVING MODE"
+msgstr "ENERGIEBESPARINGSMODUS"
+
+msgid "DEFAULT"
+msgstr "STANDAARD"
+
+msgid "ENHANCED"
+msgstr "VERBETERD"
+
+msgid "INSTANT"
+msgstr "DIRECT"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr ""
+"Vermindert het stroomverbruik bij inactiviteit (handig voor handhelds)."
+
+msgid "HARDWARE"
+msgstr "HARDWARE"
+
+msgid "ADVANCED"
+msgstr "GEAVANCEERD"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "FRONTEND ONTWIKKELAARSOPTIES"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "TOETSENBORDINDELING"
+
+msgid "KEYBOARD VARIANT"
+msgstr "TOETSENBORDVARIANT"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr ""
+"Selecteer de gewenste toetsenbordindeling. Mogelijk moet de computer opnieuw worden opgestart om de wijzigingen volledig door te voeren."
+
+msgid "USER INTERFACE MODE"
+msgstr "GEBRUIKERSINTERFACE MODUS"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr ""
+"Vergrendel bepaalde configuratiemenu's voor gebruik door gastgebruikers/kinderen."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"U wijzigt de gebruikersinterface naar een beperkte modus:\n"
+"Hierdoor worden de meeste menu opties verborgen om wijzigingen aan het systeem te voorkomen.\n"
+"Voer deze code in om te ontgrendelen en terug te keren naar de volledige gebruikersinterface:"
+
+msgid "BRIGHTNESS"
+msgstr "HELDERHEID"
+
+msgid "VIDEO OUTPUT"
+msgstr "VIDEO UITVOER"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "Stelt de schermresolutie voor MiSTerStation in."
+
+msgid "AUDIO OUTPUT"
+msgstr "AUDIO UITVOER"
+
+msgid "AUDIO PROFILE"
+msgstr "AUDIO PROFIEL"
+
+msgid "Available options can change depending on current audio output."
+msgstr ""
+"Beschikbare opties kunnen veranderen afhankelijk van de huidige audio-uitvoer."
+
+msgid "SCREEN ROTATION"
+msgstr "SCHERMROTATIE"
+
+msgid "0 DEGREES"
+msgstr "0 GRADEN"
+
+msgid "90 DEGREES"
+msgstr "90 GRADEN"
+
+msgid "180 DEGREES"
+msgstr "180 GRADEN"
+
+msgid "270 DEGREES"
+msgstr "270 GRADEN"
+
+msgid "BOOT SPLASH"
+msgstr "OPSTART SPLASH"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "STANDAARD VIDEO/GEBRUIKER INGESTELDE SPLASH"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "STILLE VIDEO/GEBRUIKER INGESTELDE SPLASH"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "BATOCERA SPLASH AFBEELDING"
+
+msgid "SPLASH SETTING"
+msgstr " INSTELLINGEN SPLASH"
+
+msgid "OVERCLOCK"
+msgstr "OVERCLOCK"
+
+msgid "STORAGE DEVICE"
+msgstr "OPSLAGMEDIUM"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "EXTRA SCHIJF BESTANDSSYSTEEM TYPE"
+
+msgid "ENFORCE SECURITY"
+msgstr "DWING BEVEILIGING AF"
+
+msgid "Require a password for accessing the network share."
+msgstr "Een wachtwoord vereisen voor toegang tot de netwerk share."
+
+msgid "ROOT PASSWORD"
+msgstr "ROOT WACHTWOORD"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr ""
+"Schakelt ook de eigen FPS-teller van de emulator in, indien beschikbaar."
+
+msgid "OVERSCAN"
+msgstr "OVERSCAN"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "MAAK EEN ONDERSTEUNINGSBESTAND"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr ""
+"EEN ONDERSTEUNINGSBESTAND AANMAKEN? DIT OMVAT ALLE GEGEVENS IN UW SYSTEEM MAP."
+
+msgid "DISPLAY SETTINGS"
+msgstr "INSTELLINGEN BEELDSCHERM"
+
+msgid "MENU FONT SCALE"
+msgstr "MENU LETTERTYPESCHAAL"
+
+msgid "THEME FONT SCALE"
+msgstr "THEMA LETTERTYPESCHAAL"
+
+msgid "FULL SCREEN MENUS"
+msgstr "MENU'S OP VOLLEDIG SCHERM"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "FORCEER KLEIN SCHERM THEMA"
+
+msgid "DATA MANAGEMENT"
+msgstr "DATABEHEER"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "NEGEER MULTI-BESTAND SCHIJFINHOUD (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "SPEL FILTEREN INSCHAKELEN"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr ""
+"Of spelfilter-gerelateerde instellingen in de weergaveopties moeten worden weergegeven of verborgen."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "METADATA OPSLAAN BIJ AFSLUITEN"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "ALLEEN SPELLIJSTEN PARSEREN"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr ""
+"Debug tool: Controleer niet of de ROM's daadwerkelijk bestaan. Kan problemen veroorzaken!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr ""
+"Als er geen afbeelding is opgegeven in de spellijst, probeer dan media te vinden met dezelfde bestandsnaam om te gebruiken."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "ON-SCREEN TOETSENBORD"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCH MENU DRIVER"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "VERWISSEL BEVESTIG EN ANNULEER KNOPPEN IN MISTERSTATION"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "BESTUUR MISTERSTATION ALLEEN MET DE EERSTE JOYSTICK"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "GUN BEWEGING TOLERANTIE"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "PS3 CONTROLLER SUPPORT INSCHAKELEN"
+
+msgid "Might have negative impact on security."
+msgstr "Kan negatieve gevolgen hebben voor de veiligheid."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "SUPPORT FILE AANGEMAAKT IN SAVES MAP"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "SUPPORT FILE MAKEN MISLUKT"
+
+#. Batocera: %s disconnected
+msgid "{} DISCONNECTED"
+msgstr "{} verbroken"
+
+msgid "KEYBOARD"
+msgstr "TOETSENBORD"
+
 msgid "REFRESH"
 msgstr "VERVERS"
 
 #. Batocera: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "WACHT ALSTUBLIEFT..."
-
-msgid "ENABLE BLUETOOTH"
-msgstr "BLUETOOTH INSCHAKELEN"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "KOPPEL BLUETOOTH PADS AUTOMATISCH"
@@ -1455,27 +1862,9 @@ msgstr "VERBREEK"
 msgid "CONNECT"
 msgstr "VERBIND"
 
-msgid "TIME ZONE"
-msgstr "TIJD ZONE"
-
-msgid "N/A"
-msgstr "N/A"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperatuur"
-
-msgid "HOSTNAME"
-msgstr "HOSTNAAM"
-
-msgid "IP ADDRESS"
-msgstr "IP ADRES"
-
-msgid "VIDEO OUTPUT"
-msgstr "VIDEO UITVOER"
-
-msgid "DEFAULT"
-msgstr "STANDAARD"
 
 msgctxt "mister.ini"
 msgid "INPUT"
@@ -1499,9 +1888,6 @@ msgstr "WI-FI NETWERKEN ZOEKEN..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "GEEN WI-FI NETWERKEN GEVONDEN"
 
-msgid "ROOT PASSWORD"
-msgstr "ROOT WACHTWOORD"
-
 msgid "EJECT"
 msgstr "UITWERPEN"
 
@@ -1511,9 +1897,6 @@ msgstr "SERVER"
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Laden…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "CONTROLEER OP UPDATES"
 
 msgid "START UPDATE"
 msgstr "UPDATE STARTEN"
@@ -1556,8 +1939,17 @@ msgstr[1] "{} SPELLEN"
 msgid "quick access"
 msgstr "SNELLE TOEGANG"
 
-msgid "Full"
-msgstr "Volledig"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ZOEK"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "NAVIGATIEBALK"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "BESTANDEN"
 
 msgid "Kiosk"
 msgstr "Kiosk"

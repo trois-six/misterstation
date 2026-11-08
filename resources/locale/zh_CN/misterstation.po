@@ -334,11 +334,21 @@ msgstr "返回"
 msgid "CONTROLLER SETTINGS"
 msgstr "手柄按键设置"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "手柄和蓝牙设置"
+
 msgid "SETTINGS"
 msgstr "设置"
 
 msgid "CONTROLLER MAPPING"
 msgstr "手柄按键映射"
+
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"即将开始映射一个手柄。请您基于按键的位置而不是其物理标签进行映射。\n"
+"如果没有专门用于热键的按键，请使用SELECT按键。\n"
+"遇到没有的按钮或摇杆时可以通过长按任意键来跳过。完成后请按南方向按键确认。"
 
 msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
@@ -353,6 +363,15 @@ msgstr "蓝牙"
 
 msgid "BLUETOOTH DEVICES"
 msgstr "蓝牙设备"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "启用蓝牙"
+
+msgid "BEHAVIOR"
+msgstr "行为"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "禁止使用手柄热键退出"
 
 msgid "DISPLAY OPTIONS"
 msgstr "视图画面选项"
@@ -1797,6 +1816,392 @@ msgstr "日期和时间"
 msgid "UPDATES"
 msgstr "更新"
 
+msgid "USER INTERFACE SETTINGS"
+msgstr "用户界面设置"
+
+msgid "AUTO SAVE/LOAD"
+msgstr "自动存档/读取"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "递增存档"
+
+msgid "INCREMENT PER SAVE"
+msgstr "每次保存都递增"
+
+msgid "INCREMENT SLOT"
+msgstr "递增存档槽位"
+
+msgid "DO NOT INCREMENT"
+msgstr "不递增"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "显示存档管理器"
+
+msgid "Display savestate manager before launching a game."
+msgstr "在启动游戏之前显示存档管理器。"
+
+msgid "IF NOT EMPTY"
+msgstr "不为空时"
+
+msgid "GAME ASPECT RATIO"
+msgstr "游戏画面纵横比"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "强制游戏按此纵横比进行渲染。"
+
+msgid "VIDEO MODE"
+msgstr "视频模式"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "设置显示器的分辨率。不会影响游戏渲染分辨率。"
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "平滑游戏（双线性过滤）"
+
+msgid "REWIND"
+msgstr "倒退功能"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr "如果核心支持，将过去的状态存储起来用于实时倒退。"
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "整数缩放（像素完美显示）"
+
+msgid "LATENCY REDUCTION"
+msgstr "减少延迟"
+
+msgid "AI GAME TRANSLATION"
+msgstr "AI游戏翻译"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "定制"
+
+msgid "Full"
+msgstr "完整"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "RUN-AHEAD FRAMES"
+
+msgid "High numbers can result in visible jitter."
+msgstr "若设成一个较大的数字可能会导致可见抖动（闪屏）"
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "为RUN-AHEAD使用第二个实例"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "可以防止按键时的音频卡顿。"
+
+msgid "AUTO FRAME DELAY"
+msgstr "自动帧延迟"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr "自动暂时减少帧延迟以防止丢帧，可能导致卡顿。"
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "可变刷新率"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr "不要设置过高的响应时间（分辨率及刷新率），G-Sync、FreeSync、HDMI 2.1 VRR。"
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "启用AI智能翻译服务"
+
+msgid "TARGET LANGUAGE"
+msgstr "目标语言"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "AI智能翻译服务地址"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "翻译时暂停游戏"
+
+msgid "APPEARANCE"
+msgstr "外观"
+
+msgid "LIST TRANSITION"
+msgstr "列表过渡动画"
+
+msgid "fast fade"
+msgstr "快速消失"
+
+msgid "fast slide"
+msgstr "快速滑动"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "首先显示文件夹"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "排序时忽略前导"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "忽略开头的“The”和“A”。"
+
+msgid "VOLUME"
+msgstr "音量"
+
+msgid "SOUNDS"
+msgstr "声音"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "启用视频预览声音"
+
+msgid "SOFTWARE UPDATES"
+msgstr "软件更新"
+
+msgid "CHECK FOR UPDATES"
+msgstr "检查更新"
+
+msgid "UPDATE TYPE"
+msgstr "更新类型"
+
+msgid "VERSION"
+msgstr "版本"
+
+msgid "USER DISK USAGE"
+msgstr "用户磁盘使用"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "系统磁盘使用"
+
+msgid "DISK USAGE"
+msgstr "磁盘使用情况"
+
+msgid "SUSPEND SYSTEM"
+msgstr "挂起"
+
+msgid "REALLY SUSPEND ?"
+msgstr "挂起系统吗？"
+
+msgid "DISABLE PLANE MODE"
+msgstr "禁用飞行模式"
+
+msgid "ENABLE PLANE MODE"
+msgstr "启用飞行模式"
+
+msgid "IP ADDRESS"
+msgstr "IP地址"
+
+msgid "CONNECTED"
+msgstr "已连接"
+
+msgid "NOT CONNECTED"
+msgstr "未连接"
+
+msgid "INTERNET STATUS"
+msgstr "网络状态"
+
+msgid "HOSTNAME"
+msgstr "主机名"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "选择你的时区"
+
+msgid "TIME ZONE"
+msgstr "时区"
+
+msgid "POWER SAVING MODE"
+msgstr "省电模式"
+
+msgid "DEFAULT"
+msgstr "默认"
+
+msgid "ENHANCED"
+msgstr "增强"
+
+msgid "INSTANT"
+msgstr "实时"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "减少空闲时的功耗（对移动设备很有用）。"
+
+msgid "HARDWARE"
+msgstr "硬件"
+
+msgid "ADVANCED"
+msgstr "高级设置选项"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "前端开发人员选项"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "键盘布局"
+
+msgid "KEYBOARD VARIANT"
+msgstr "键盘变体"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr "选择物理键盘布局. 为使更改完全生效, 可能需要重新启动."
+
+msgid "USER INTERFACE MODE"
+msgstr "用户界面模式"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "锁定某些配置菜单以供客人和小孩使用。"
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"您正在将用户界面更改为受限制的模式：\n"
+"这将隐藏大多数菜单设置，以防止系统设置被更改。\n"
+"要解锁并返回完整的用户界面，请输入以下密码："
+
+msgid "BRIGHTNESS"
+msgstr "亮度"
+
+msgid "VIDEO OUTPUT"
+msgstr "视频输出"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "为MiSTerStation设置显示器分辨率。"
+
+msgid "AUDIO OUTPUT"
+msgstr "音频输出"
+
+msgid "AUDIO PROFILE"
+msgstr "音频输出配置文件"
+
+msgid "Available options can change depending on current audio output."
+msgstr "可用选项会根据当前音频输出而改变。"
+
+msgid "SCREEN ROTATION"
+msgstr "屏幕旋转"
+
+msgid "0 DEGREES"
+msgstr "0度"
+
+msgid "90 DEGREES"
+msgstr "90度"
+
+msgid "180 DEGREES"
+msgstr "180度"
+
+msgid "270 DEGREES"
+msgstr "270度"
+
+msgid "BOOT SPLASH"
+msgstr "开机画面"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "默认开机视频/用户设置的开机画面"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "无声视频/用户设置的开机画面"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "BATOCERA开机图"
+
+msgid "SPLASH SETTING"
+msgstr "开机画面设置"
+
+msgid "OVERCLOCK"
+msgstr "超频"
+
+msgid "STORAGE DEVICE"
+msgstr "存储设备"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "额外驱动文件系统类型"
+
+msgid "ENFORCE SECURITY"
+msgstr "强制安全性保护"
+
+msgid "Require a password for accessing the network share."
+msgstr "访问网络共享需要密码。"
+
+msgid "ROOT PASSWORD"
+msgstr "管理员密码"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "如果可用，打开模拟器自带的FPS计数器。"
+
+msgid "OVERSCAN"
+msgstr "过扫描"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "创建支持文件"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr "是否创建一个支持文件？这将包括系统文件夹中的所有数据。"
+
+msgid "DISPLAY SETTINGS"
+msgstr "显示设置"
+
+msgid "MENU FONT SCALE"
+msgstr "菜单字体比例"
+
+msgid "THEME FONT SCALE"
+msgstr "主题字体比例"
+
+msgid "FULL SCREEN MENUS"
+msgstr "全屏菜单"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "强制小屏幕主题化"
+
+msgid "DATA MANAGEMENT"
+msgstr "数据管理"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "忽略多文件磁盘内容（CUE/GDI/CCD/M3U）"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "启用游戏筛选"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr "在视图选项中显示还是隐藏与游戏筛选相关的设置。"
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "退出时保存元数据"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "仅解析游戏列表"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr "调试工具：不检查ROM是否真的存在。可能会导致一些问题！"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr "如果游戏列表中没有指定图像，尝试查找具有相同文件名的媒体。"
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "虚拟键盘"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "RETROARCH菜单驱动"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "在MiSTerStation中互换确认键和取消键"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "仅使用第一个手柄控制主界面"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "枪支移动容忍度"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "启用PS3控制器支持"
+
+msgid "Might have negative impact on security."
+msgstr "可能会对安全性产生负面影响。"
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "已在“saves”文件夹中创建支持文件"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "支持文件创建失败"
+
 msgid ""
 "PAIR WITH '{}'?\n"
 "CHECK THAT IT SHOWS {}."
@@ -1904,12 +2309,6 @@ msgstr "电脑"
 msgid "CONNECTED  {} %"
 msgstr "已连接  {} %"
 
-msgid "CONNECTED"
-msgstr "已连接"
-
-msgid "NOT CONNECTED"
-msgstr "未连接"
-
 msgid "REFRESH"
 msgstr "刷新"
 
@@ -1931,9 +2330,6 @@ msgstr "蓝牙适配器"
 
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "重置 USB 蓝牙适配器"
-
-msgid "ENABLE BLUETOOTH"
-msgstr "启用蓝牙"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "自动配对蓝牙键盘"
@@ -2825,9 +3221,6 @@ msgstr "NTP 运行中"
 msgid "NTP STOPPED"
 msgstr "NTP 已停止"
 
-msgid "TIME ZONE"
-msgstr "时区"
-
 msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
 msgstr "未使用：/ETC/LOCALTIME 指向其他位置"
 
@@ -2962,9 +3355,6 @@ msgstr "内核"
 msgid "LOAD"
 msgstr "负载"
 
-msgid "N/A"
-msgstr "N/A"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "温度"
@@ -2993,12 +3383,6 @@ msgstr "MISTER 存储"
 msgid "NETWORK"
 msgstr "网络"
 
-msgid "HOSTNAME"
-msgstr "主机名"
-
-msgid "IP ADDRESS"
-msgstr "IP地址"
-
 msgid "CONNECTED, {} MB/S"
 msgstr "已连接，{} MB/S"
 
@@ -3007,9 +3391,6 @@ msgstr "网关"
 
 msgid "ADAPTERS"
 msgstr "适配器"
-
-msgid "VIDEO OUTPUT"
-msgstr "视频输出"
 
 msgid "ANALOG OUTPUT"
 msgstr "模拟输出"
@@ -3105,9 +3486,6 @@ msgstr "核心名称"
 
 msgid "ALSO SET FOR {}"
 msgstr "{} 也有设置"
-
-msgid "DEFAULT"
-msgstr "默认"
 
 msgid "ALL CORES: {}"
 msgstr "全部核心：{}"
@@ -3394,9 +3772,6 @@ msgstr "密码"
 
 msgid "{}, KEPT AFTER LINUX UPDATES"
 msgstr "{}，LINUX 更新后保留"
-
-msgid "ROOT PASSWORD"
-msgstr "管理员密码"
 
 msgid "SAMBA IS NOT SET UP"
 msgstr "SAMBA 未设置"
@@ -3828,9 +4203,6 @@ msgstr "有可用更新"
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "部分数据库无法检查"
 
-msgid "CHECK FOR UPDATES"
-msgstr "检查更新"
-
 msgid "START UPDATE"
 msgstr "开始更新"
 
@@ -4070,8 +4442,17 @@ msgstr[0] "{} 个游戏"
 msgid "quick access"
 msgstr "快速进入"
 
-msgid "Full"
-msgstr "完整"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "搜索"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "导航栏"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "文件"
 
 msgid "Kiosk"
 msgstr "信息亭"

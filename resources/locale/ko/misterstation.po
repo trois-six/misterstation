@@ -334,11 +334,19 @@ msgstr "뒤로 가기"
 msgid "CONTROLLER SETTINGS"
 msgstr "컨트롤러 설정"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "컨트롤러 & 블루투스 설정"
+
 msgid "SETTINGS"
 msgstr "설정"
 
 msgid "CONTROLLER MAPPING"
 msgstr "컨트롤러 맵핑"
+
+msgid ""
+"YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE."
+msgstr ""
+"컨트롤러를 매핑하려고 합니다. 슈퍼패미컴 컨트롤러의 해당 버튼과 관련된 버튼의 위치를 기준으로 매핑하며, 실제 레이블은 아닙니다. 단축키에 대한 특수키가 없는 경우 선택 버튼을 사용합니다. 아무 키나 눌러서 없는 버튼/스틱을 모두 건너뜁니다. 완료되면 아래 버튼을 눌러 확인합니다."
 
 msgid ""
 "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE."
@@ -353,6 +361,15 @@ msgstr "블루투스"
 
 msgid "BLUETOOTH DEVICES"
 msgstr "블루투스 장치"
+
+msgid "ENABLE BLUETOOTH"
+msgstr "블루투스 활성화"
+
+msgid "BEHAVIOR"
+msgstr "동작"
+
+msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr "조이스틱 단축키를 나가기로 제한"
 
 msgid "DISPLAY OPTIONS"
 msgstr "디스플레이 옵션"
@@ -1795,6 +1812,392 @@ msgstr "날짜 & 시간"
 msgid "UPDATES"
 msgstr "업데이트"
 
+msgid "USER INTERFACE SETTINGS"
+msgstr "사용자 인터페이스 설정"
+
+msgid "AUTO SAVE/LOAD"
+msgstr "자동 저장/불러오기"
+
+msgid "INCREMENTAL SAVESTATES"
+msgstr "추가하는 상태저장"
+
+msgid "INCREMENT PER SAVE"
+msgstr "저장 마다 증가"
+
+msgid "INCREMENT SLOT"
+msgstr "슬롯 추가"
+
+msgid "DO NOT INCREMENT"
+msgstr "추가 안함"
+
+msgid "SHOW SAVESTATE MANAGER"
+msgstr "상태저장 매니저 표시"
+
+msgid "Display savestate manager before launching a game."
+msgstr "게임 실행전 상태저장 매니저를 보입니다."
+
+msgid "IF NOT EMPTY"
+msgstr "비어있지 않은 경우"
+
+msgid "GAME ASPECT RATIO"
+msgstr "게임 화면비"
+
+msgid "Force the game to render in this aspect ratio."
+msgstr "게임을 다음 화면 비율로 강제 렌더링 합니다."
+
+msgid "VIDEO MODE"
+msgstr "비디오 모드"
+
+msgid ""
+"Sets the display's resolution. Does not affect the rendering resolution."
+msgstr "화면 해상도를 설정합니다. 렌더링 해상도에는 영향을 주지 않습니다."
+
+msgid "SMOOTH GAMES (BILINEAR FILTERING)"
+msgstr "부드러운 게임 (이중선형 필터링)"
+
+msgid "REWIND"
+msgstr "되감기"
+
+msgid "Store past states to rewind to in realtime, if the core supports it."
+msgstr "코어가 지원하면 실시간 되감기 기능을 위해 지난 상태를 저장합니다."
+
+msgid "INTEGER SCALING (PIXEL PERFECT)"
+msgstr "정수단위 해상도 조정 (픽셀 일치)"
+
+msgid "LATENCY REDUCTION"
+msgstr "지연시간 개선"
+
+msgid "AI GAME TRANSLATION"
+msgstr "AI 게임 번역"
+
+#. Batocera: CUSTOM
+msgid "Custom"
+msgstr "커스텀"
+
+msgid "Full"
+msgstr "전체"
+
+msgid "RUN-AHEAD FRAMES"
+msgstr "프레임 미리 실행"
+
+msgid "High numbers can result in visible jitter."
+msgstr "값이 높으면 지터가 발생할 수 있습니다."
+
+msgid "USE SECOND INSTANCE FOR RUN-AHEAD"
+msgstr "미리 실행을 위해 두 번째 인스턴스 사용"
+
+msgid "Can prevent audio skips on button presses."
+msgstr "버튼을 눌러 오디오를 건너뛰는 걸 방지할 수 있습니다."
+
+msgid "AUTO FRAME DELAY"
+msgstr "자동 프레임 지연"
+
+msgid ""
+"Automatically decrease frame delay temporarily to prevent frame drops. Can introduce stuttering."
+msgstr "프레임 지연을 일시적으로 자동으로 줄여 프레임이 떨어지는 것을 방지합니다.끊김 현상이 발생할 수 있습니다."
+
+msgid "VARIABLE REFRESH RATE"
+msgstr "가변 주사율"
+
+msgid ""
+"Don't deviate from core requested timing. G-Sync, FreeSync, HDMI 2.1 VRR."
+msgstr "리퀘스트 타이밍을 벗어나지 마십시오. G-Sync, FreeSync, HDMI 2.1 VRR."
+
+msgid "ENABLE AI TRANSLATION SERVICE"
+msgstr "AI 번역 서비스 활성화"
+
+msgid "TARGET LANGUAGE"
+msgstr "대상 언어"
+
+msgid "AI TRANSLATION SERVICE URL"
+msgstr "AI 번역 서비스 URL"
+
+msgid "PAUSE ON TRANSLATED SCREEN"
+msgstr "번역화면 일시정지"
+
+msgid "APPEARANCE"
+msgstr "모양"
+
+msgid "LIST TRANSITION"
+msgstr "목록 전환"
+
+msgid "fast fade"
+msgstr "빠르게 희미해지"
+
+msgid "fast slide"
+msgstr "빠르게 슬라이드"
+
+msgid "SHOW FOLDERS FIRST"
+msgstr "폴더를 먼저 표시"
+
+msgid "IGNORE LEADING ARTICLES WHEN SORTING"
+msgstr "정렬 시 주요 항목 무시"
+
+msgid "Ignore 'The' and 'A' if at the start."
+msgstr "'The', 'A' 관사를 무시합니다."
+
+msgid "VOLUME"
+msgstr "볼륨"
+
+msgid "SOUNDS"
+msgstr "사운드"
+
+msgid "ENABLE VIDEO PREVIEW AUDIO"
+msgstr "비디오 미리보기 오디오 활성화"
+
+msgid "SOFTWARE UPDATES"
+msgstr "소프트웨어 업데이트"
+
+msgid "CHECK FOR UPDATES"
+msgstr "업데이트 확인"
+
+msgid "UPDATE TYPE"
+msgstr "업데이트 유형"
+
+msgid "VERSION"
+msgstr "버전"
+
+msgid "USER DISK USAGE"
+msgstr "사용자 디스크 사용량"
+
+msgid "SYSTEM DISK USAGE"
+msgstr "시스템 디스크 사용량"
+
+msgid "DISK USAGE"
+msgstr "디스크 사용량"
+
+msgid "SUSPEND SYSTEM"
+msgstr "시스템 일시정지"
+
+msgid "REALLY SUSPEND ?"
+msgstr "정말 정지할까요?"
+
+msgid "DISABLE PLANE MODE"
+msgstr "비행기 모드 비활성화"
+
+msgid "ENABLE PLANE MODE"
+msgstr "비행기 모드 활성화"
+
+msgid "IP ADDRESS"
+msgstr "IP 주소"
+
+msgid "CONNECTED"
+msgstr "연결됨"
+
+msgid "NOT CONNECTED"
+msgstr "연결되지 않음"
+
+msgid "INTERNET STATUS"
+msgstr "인터넷 상태"
+
+msgid "HOSTNAME"
+msgstr "호스트 이름"
+
+msgid "N/A"
+msgstr "해당 사항 없음"
+
+msgid "SELECT YOUR TIME ZONE"
+msgstr "시간대 선택"
+
+msgid "TIME ZONE"
+msgstr "시간대"
+
+msgid "POWER SAVING MODE"
+msgstr "절전 모드"
+
+msgid "DEFAULT"
+msgstr "기본"
+
+msgid "ENHANCED"
+msgstr "향상됨"
+
+msgid "INSTANT"
+msgstr "즉시"
+
+msgid "Reduces power consumption when idle (useful for handhelds)."
+msgstr "동작 중이 아닐때 전원 소모를 감소시킵니다. (휴대기기에 유용)"
+
+msgid "HARDWARE"
+msgstr "하드웨어"
+
+msgid "ADVANCED"
+msgstr "고급"
+
+msgid "FRONTEND DEVELOPER OPTIONS"
+msgstr "프론트엔드 개발자 옵션"
+
+msgid "KEYBOARD LAYOUT"
+msgstr "키보드 레이아웃"
+
+msgid "KEYBOARD VARIANT"
+msgstr "키보드 변형"
+
+msgid ""
+"Select the physical keyboard layout. A reboot may be required for changes to take full effect."
+msgstr "물리적 키보드 레이아웃을 선택하세요. 변경 사항이 완전히 적용되려면 재부팅이 필요할 수 있습니다."
+
+msgid "USER INTERFACE MODE"
+msgstr "사용자 인터페이스 모드"
+
+msgid "Lock down certain config menus for use with guest users/kids."
+msgstr "게스트 사용자/어린이 사용을 위해 설정 메뉴를 잠금니다."
+
+msgid ""
+"You are changing the user interface to a restricted mode:\n"
+"This will hide most menu options to prevent changes to the system.\n"
+"To unlock and return to the full user interface, enter this code:"
+msgstr ""
+"사용자 인터페이스를 제한 모드로 변경합니다:\n"
+"이렇게 하면 시스템 변경을 방지하기 위해 대부분의 메뉴 옵션이 숨겨집니다.\n"
+"잠금 해제하고 전체 사용자 인터페이스로 돌아가려면 이 코드를 입력하세요:"
+
+msgid "BRIGHTNESS"
+msgstr "밝기"
+
+msgid "VIDEO OUTPUT"
+msgstr "비디오 출력"
+
+msgid "Sets the display's resolution for emulationstation."
+msgstr "에뮬레이션스테이션의 디스플레이 해상도를 설정합니다."
+
+msgid "AUDIO OUTPUT"
+msgstr "오디오 출력"
+
+msgid "AUDIO PROFILE"
+msgstr "오디오 프로파일"
+
+msgid "Available options can change depending on current audio output."
+msgstr "현재의 오디오 출력에 따라 사용 가능한 옵션이 변경될 수 있습니다."
+
+msgid "SCREEN ROTATION"
+msgstr "화면 회전"
+
+msgid "0 DEGREES"
+msgstr "0°"
+
+msgid "90 DEGREES"
+msgstr "90°"
+
+msgid "180 DEGREES"
+msgstr "180°"
+
+msgid "270 DEGREES"
+msgstr "270°"
+
+msgid "BOOT SPLASH"
+msgstr "스플래시 부팅"
+
+msgid "DEFAULT VIDEO/USER SET SPLASH"
+msgstr "기본 비디오/유저 설정 스플래시"
+
+msgid "SILENT VIDEO/USER SET SPLASH"
+msgstr "무음 비디오/유저 설정 스플래시"
+
+msgid "BATOCERA SPLASH IMAGE"
+msgstr "바토세라 스플래시 이미지"
+
+msgid "SPLASH SETTING"
+msgstr "스플래시 설정"
+
+msgid "OVERCLOCK"
+msgstr "오버클럭"
+
+msgid "STORAGE DEVICE"
+msgstr "저장 장치"
+
+msgid "EXTRA DRIVE FILESYSTEM TYPE"
+msgstr "추가 드라이브 파일 시스템 유형"
+
+msgid "ENFORCE SECURITY"
+msgstr "보안 강화"
+
+msgid "Require a password for accessing the network share."
+msgstr "네트워크 공유를 접속을 위해선 비밀번호가 필요합니다."
+
+msgid "ROOT PASSWORD"
+msgstr "관리자 비밀번호"
+
+msgid "Also turns on the emulator's native FPS counter, if available."
+msgstr "사용 가능하면 에뮬레이터 자체 FPS 카운터를 켭니다."
+
+msgid "OVERSCAN"
+msgstr "오버스캔"
+
+msgid "CREATE A SUPPORT FILE"
+msgstr "지원 파일 만들기"
+
+msgid "CREATE A SUPPORT FILE? THIS INCLUDES ALL DATA IN YOUR SYSTEM FOLDER."
+msgstr "지원 파일을 만들까요? 이는 시스템 폴더의 모든 데이터를 포함합니다."
+
+msgid "DISPLAY SETTINGS"
+msgstr "디스플레이 설정"
+
+msgid "MENU FONT SCALE"
+msgstr "메뉴 글꼴 크기조정"
+
+msgid "THEME FONT SCALE"
+msgstr "테마 글꼴 크기조정"
+
+msgid "FULL SCREEN MENUS"
+msgstr "전체화면 메뉴"
+
+msgid "FORCE SMALL SCREEN THEMING"
+msgstr "작은 화면 테마 강제 적용"
+
+msgid "DATA MANAGEMENT"
+msgstr "데이터 관리"
+
+msgid "IGNORE MULTI-FILE DISK CONTENT (CUE/GDI/CCD/M3U)"
+msgstr "다중 디스크 컨텐츠 무시 (CUE/GDI/CCD/M3U)"
+
+msgid "ENABLE GAME FILTERING"
+msgstr "게임 필터 활성화"
+
+msgid ""
+"Whether to show or hide game filtering related settings in the view options."
+msgstr "보기 옵션에서 게임 필터링 관련 설정을 표시할지 여부를 설정합니다."
+
+msgid "SAVE METADATA ON EXIT"
+msgstr "나갈 때 메타데이터 저장"
+
+msgid "PARSE GAMELISTS ONLY"
+msgstr "게임목록만 분석"
+
+msgid ""
+"Debug tool: Don't check if the ROMs actually exist. Can cause problems!"
+msgstr "디버그 도구: 롬이 실제로 존재하는지 확인하지 마세요. 문제가 발생할 수 있습니다!"
+
+msgid ""
+"If no image is specified in the gamelist, try to find media with the same filename to use."
+msgstr "게임목록에 이미지가 지정되어 있지 않으면, 동일한 파일 이름을 가진 미디어를 찾아 사용해 보세요."
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "화상 키보드"
+
+msgid "RETROARCH MENU DRIVER"
+msgstr "레트로아크 메뉴 드라이버"
+
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgstr "에뮬레이션스테이션에서 확인 / 취소 버튼 전환"
+
+msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "첫 번째 조이스틱으로만 에뮬레이션스테이션 제어"
+
+msgid "GUN MOVE TOLERENCE"
+msgstr "건 움직임 허용 오차"
+
+msgid "ENABLE PS3 CONTROLLER SUPPORT"
+msgstr "플레이스테이션3 컨트롤러 지원 활성화"
+
+msgid "Might have negative impact on security."
+msgstr "보안에 부정적인 영향을 미칠 수 있습니다."
+
+msgid "SUPPORT FILE CREATED IN SAVES FOLDER"
+msgstr "저장 폴더에 지원 파일이 만들어짐"
+
+msgid "SUPPORT FILE CREATION FAILED"
+msgstr "지원 파일 만들기 실패"
+
 msgid ""
 "PAIR WITH '{}'?\n"
 "CHECK THAT IT SHOWS {}."
@@ -1902,12 +2305,6 @@ msgstr "컴퓨터"
 msgid "CONNECTED  {} %"
 msgstr "연결됨  {} %"
 
-msgid "CONNECTED"
-msgstr "연결됨"
-
-msgid "NOT CONNECTED"
-msgstr "연결되지 않음"
-
 msgid "REFRESH"
 msgstr "새로고침"
 
@@ -1929,9 +2326,6 @@ msgstr "블루투스 어댑터"
 
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "USB 블루투스 어댑터 재설정"
-
-msgid "ENABLE BLUETOOTH"
-msgstr "블루투스 활성화"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "블루투스 패드를 자동으로 페어링"
@@ -2823,9 +3217,6 @@ msgstr "NTP 실행 중"
 msgid "NTP STOPPED"
 msgstr "NTP 중지됨"
 
-msgid "TIME ZONE"
-msgstr "시간대"
-
 msgid "NOT USED: /ETC/LOCALTIME POINTS ELSEWHERE"
 msgstr "사용 안 됨: /ETC/LOCALTIME이 다른 곳을 가리킴"
 
@@ -2960,9 +3351,6 @@ msgstr "커널"
 msgid "LOAD"
 msgstr "부하"
 
-msgid "N/A"
-msgstr "해당 사항 없음"
-
 #. Batocera: Temperature
 msgid "TEMPERATURE"
 msgstr "온도"
@@ -2991,12 +3379,6 @@ msgstr "MISTER 저장소"
 msgid "NETWORK"
 msgstr "네트워크"
 
-msgid "HOSTNAME"
-msgstr "호스트 이름"
-
-msgid "IP ADDRESS"
-msgstr "IP 주소"
-
 msgid "CONNECTED, {} MB/S"
 msgstr "연결됨, {} MB/S"
 
@@ -3005,9 +3387,6 @@ msgstr "게이트웨이"
 
 msgid "ADAPTERS"
 msgstr "어댑터"
-
-msgid "VIDEO OUTPUT"
-msgstr "비디오 출력"
 
 msgid "ANALOG OUTPUT"
 msgstr "아날로그 출력"
@@ -3103,9 +3482,6 @@ msgstr "코어 이름"
 
 msgid "ALSO SET FOR {}"
 msgstr "{}에도 설정됨"
-
-msgid "DEFAULT"
-msgstr "기본"
 
 msgid "ALL CORES: {}"
 msgstr "모든 코어: {}"
@@ -3392,9 +3768,6 @@ msgstr "비밀번호"
 
 msgid "{}, KEPT AFTER LINUX UPDATES"
 msgstr "{}, 리눅스 업데이트 후에도 유지됨"
-
-msgid "ROOT PASSWORD"
-msgstr "관리자 비밀번호"
 
 msgid "SAMBA IS NOT SET UP"
 msgstr "SAMBA가 설정되지 않음"
@@ -3826,9 +4199,6 @@ msgstr "업데이트 있음"
 msgid "SOME DATABASES COULD NOT BE CHECKED"
 msgstr "일부 데이터베이스를 확인할 수 없음"
 
-msgid "CHECK FOR UPDATES"
-msgstr "업데이트 확인"
-
 msgid "START UPDATE"
 msgstr "업데이트 시작"
 
@@ -4068,8 +4438,17 @@ msgstr[0] "{} 개의 게임"
 msgid "quick access"
 msgstr "빠른 연결"
 
-msgid "Full"
-msgstr "전체"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "검색"
+
+#. Batocera: NAVIGATION BAR
+msgid "navigation bar"
+msgstr "탐색 바"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "파일"
 
 msgid "Kiosk"
 msgstr "키오스크"

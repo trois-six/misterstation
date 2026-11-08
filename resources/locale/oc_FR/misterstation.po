@@ -168,6 +168,9 @@ msgstr "COLLECCIONS PERSONALIZADAS"
 msgid "back"
 msgstr "TORNAR"
 
+msgid "CONTROLLER & BLUETOOTH SETTINGS"
+msgstr "PARAMÈTRES DE MANETAS"
+
 msgid "SETTINGS"
 msgstr "PARAMÈTRES"
 
@@ -584,14 +587,81 @@ msgstr "SEGURETAT"
 msgid "STORAGE"
 msgstr "EMMAGAZINATGE"
 
-msgid "KEYBOARD"
-msgstr "CLAVIÈR"
+msgid "VIDEO MODE"
+msgstr "MÒDE VIDÈO"
+
+msgid "REWIND"
+msgstr "RECULAR"
+
+msgid "Full"
+msgstr "Complet"
+
+msgid "TARGET LANGUAGE"
+msgstr "LENGA CIBLA"
+
+msgid "VOLUME"
+msgstr "VOLUM"
+
+msgid "SOUNDS"
+msgstr "SONS"
+
+msgid "SOFTWARE UPDATES"
+msgstr "MESAS A JORN LOGICIALAS"
+
+msgid "CHECK FOR UPDATES"
+msgstr "VERIFICAR MESAS A JORN"
+
+msgid "UPDATE TYPE"
+msgstr "TIPE DE MESA A JORN"
+
+msgid "VERSION"
+msgstr "VERSION"
+
+msgid "IP ADDRESS"
+msgstr "ADREÇA IP"
 
 msgid "CONNECTED"
 msgstr "CONNECTAT"
 
 msgid "NOT CONNECTED"
 msgstr "PAS CONNECTAT"
+
+msgid "HOSTNAME"
+msgstr "NOM D’ÒSTE"
+
+#. Batocera: default
+msgid "DEFAULT"
+msgstr "per defaut"
+
+msgid "HARDWARE"
+msgstr "MATERIAL"
+
+msgid "ADVANCED"
+msgstr "AVANÇAT"
+
+msgid "BRIGHTNESS"
+msgstr "LUMINOSITAT"
+
+msgid "VIDEO OUTPUT"
+msgstr "SORTIDA VIDÈO"
+
+msgid "AUDIO OUTPUT"
+msgstr "SORTIDA ÀUDIO"
+
+msgid "STORAGE DEVICE"
+msgstr "PERIFERIC D’ESTOCATGE"
+
+msgid "ENFORCE SECURITY"
+msgstr "ENFORTIR LA SEGURETAT"
+
+msgid "ROOT PASSWORD"
+msgstr "SENHAL ROOT"
+
+msgid "ON-SCREEN KEYBOARD"
+msgstr "CLAVIÈR VISUAL"
+
+msgid "KEYBOARD"
+msgstr "CLAVIÈR"
 
 msgid "REFRESH"
 msgstr "ACTUALIZAR"
@@ -612,19 +682,6 @@ msgstr "Batariá"
 msgid "TEMPERATURE"
 msgstr "Temperatura"
 
-msgid "HOSTNAME"
-msgstr "NOM D’ÒSTE"
-
-msgid "IP ADDRESS"
-msgstr "ADREÇA IP"
-
-msgid "VIDEO OUTPUT"
-msgstr "SORTIDA VIDÈO"
-
-#. Batocera: default
-msgid "DEFAULT"
-msgstr "per defaut"
-
 msgctxt "mister.ini"
 msgid "INPUT"
 msgstr "ENTRADA"
@@ -644,15 +701,9 @@ msgstr "RECÈRCA DE RET WI-FI..."
 msgid "NO WI-FI NETWORKS FOUND"
 msgstr "CAP DE RET WI-FI PAS TROBAT"
 
-msgid "ROOT PASSWORD"
-msgstr "SENHAL ROOT"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Cargament…"
-
-msgid "CHECK FOR UPDATES"
-msgstr "VERIFICAR MESAS A JORN"
 
 msgid "START UPDATE"
 msgstr "LANÇAR MESA A JORN"
@@ -663,8 +714,13 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} JÒC"
 msgstr[1] "{} JÒcs"
 
-msgid "Full"
-msgstr "Complet"
+#. Batocera: SEARCH
+msgid "search"
+msgstr "RECERCAR"
+
+#. Batocera: FILES
+msgid "files"
+msgstr "FICHIÈRS"
 
 #. Batocera: MENU
 msgid "menu"
