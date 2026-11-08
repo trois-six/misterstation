@@ -780,6 +780,29 @@ impl GlLegacyBackend {
 }
 
 impl Backend for GlLegacyBackend {
+    /// Batocera's `GLES10Renderer::getDriverInformation` (`OPENGL ES
+    /// 1.0`; `OPENGL 1.4` for ES's GL 1.4 renderer): the API, then the
+    /// driver's vendor, renderer and version when it gives them.
+    fn driver_information(&mut self) -> Vec<(String, String)> {
+        let api = if cfg!(feature = "gles1") {
+            "OPENGL ES 1.0"
+        } else {
+            "OPENGL 1.4"
+        };
+        let mut info = vec![("GRAPHICS API".to_owned(), api.to_owned())];
+        for (label, name) in [
+            ("VENDOR", ffi::VENDOR),
+            ("RENDERER", ffi::RENDERER),
+            ("VERSION", ffi::VERSION),
+        ] {
+            let value = self.gl.get_string(name);
+            if !value.is_empty() {
+                info.push((label.to_owned(), value));
+            }
+        }
+        info
+    }
+
     /// Draws the frame and swaps (`swapBuffers`: `SDL_GL_SwapWindow`, whose
     /// trailing `glClear` is done at the start of the next frame by
     /// [`GlLegacyBackend::draw_list`]), repainting everything like ES; but

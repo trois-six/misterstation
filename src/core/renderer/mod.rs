@@ -1150,6 +1150,14 @@ pub trait Backend {
         let _ = shown;
         self.capture_frame(f)
     }
+
+    /// Batocera's `Renderer::getDriverInformation`: the graphics API and
+    /// what the driver says of itself, as `(label, value)` rows (the VIDEO
+    /// DRIVER group of a Batocera installation's INFORMATION). Asked when
+    /// that screen opens; empty for backends that say nothing.
+    fn driver_information(&mut self) -> Vec<(String, String)> {
+        Vec::new()
+    }
 }
 
 /// The state ES keeps in `namespace Renderer` statics.
@@ -1242,6 +1250,17 @@ pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
         s.screen_effects.clear();
         s.had_screen_effects = false;
     });
+}
+
+/// `Renderer::getDriverInformation()`: the backend's
+/// [`Backend::driver_information`], empty without a backend.
+pub fn get_driver_information() -> Vec<(String, String)> {
+    with(|s| {
+        s.backend
+            .as_mut()
+            .map(|b| b.driver_information())
+            .unwrap_or_default()
+    })
 }
 
 /// `Renderer::deinit`: drops the backend (and with it the window/display).

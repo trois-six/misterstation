@@ -851,6 +851,32 @@ impl GlBackend {
 }
 
 impl Backend for GlBackend {
+    /// Batocera's `GLES20Renderer::getDriverInformation` (`OPENGL ES 2.0`)
+    /// and `OpenGL21Renderer`'s (`OPENGL 2.1`): the API, then the driver's
+    /// vendor, renderer, version and shading language version when it
+    /// gives them (this renderer draws with shaders on both).
+    fn driver_information(&mut self) -> Vec<(String, String)> {
+        let api = if self.gl.version().is_embedded {
+            "OPENGL ES 2.0"
+        } else {
+            "OPENGL 2.1"
+        };
+        let mut info = vec![("GRAPHICS API".to_owned(), api.to_owned())];
+        for (label, name) in [
+            ("VENDOR", glow::VENDOR),
+            ("RENDERER", glow::RENDERER),
+            ("VERSION", glow::VERSION),
+            ("SHADERS", glow::SHADING_LANGUAGE_VERSION),
+        ] {
+            // SAFETY: the context is current on the UI thread.
+            let value = unsafe { self.gl.get_parameter_string(name) };
+            if !value.is_empty() {
+                info.push((label.to_owned(), value));
+            }
+        }
+        info
+    }
+
     /// Draws the frame and swaps (`swapBuffers`), repainting everything
     /// like ES; but a frame drawing exactly what the window shows (the same
     /// display list as the previous frame, which was swapped in, and

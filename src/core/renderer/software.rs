@@ -106,6 +106,11 @@ impl SoftwareBackend {
 }
 
 impl Backend for SoftwareBackend {
+    /// The CPU renderer has no driver: the graphics API only.
+    fn driver_information(&mut self) -> Vec<(String, String)> {
+        vec![("GRAPHICS API".to_owned(), "SOFTWARE".to_owned())]
+    }
+
     fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
         let screen = Rect::new(0, 0, self.width, self.height);
         let mut dirty = DirtyRects::default();
@@ -1747,6 +1752,15 @@ mod tests {
 
     fn fill(x: f32, y: f32, w: f32, h: f32, c: u32) {
         renderer::draw_rect(x, y, w, h, c, c);
+    }
+
+    #[test]
+    fn driver_information_names_the_software_renderer() {
+        setup(4, 4);
+        assert_eq!(
+            renderer::get_driver_information(),
+            [("GRAPHICS API".to_owned(), "SOFTWARE".to_owned())]
+        );
     }
 
     #[test]

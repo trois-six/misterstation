@@ -510,6 +510,16 @@ pub fn present_swap(mode: vk::PresentModeKHR) -> Swap {
 }
 
 impl Backend for VulkanBackend {
+    /// The VIDEO DRIVER rows (Batocera has no Vulkan renderer): the API
+    /// and the device's name.
+    fn driver_information(&mut self) -> Vec<(String, String)> {
+        let mut info = vec![("GRAPHICS API".to_owned(), "VULKAN".to_owned())];
+        if !self.device.name.is_empty() {
+            info.push(("RENDERER".to_owned(), self.device.name.clone()));
+        }
+        info
+    }
+
     /// Draws the frame and presents it (`swapBuffers`), repainting
     /// everything like the GL backends; but a frame drawing exactly what
     /// the window shows (the same display list as the previous frame,
