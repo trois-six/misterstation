@@ -326,6 +326,27 @@ pub fn draw_scanlines(vertices: &[Vertex; 4], alpha: u32) {
     }
     let m = renderer::current_matrix();
     let screen_height = renderer::screen_height();
+    if m.is_axis_aligned() {
+        // the dark rows as solid rectangles, in screen space: half the
+        // pixels, on the renderers' flat fill (the textured quad below
+        // blends every pixel of the picture)
+        let (a, b) = (m.apply2(vertices[0].pos), m.apply2(vertices[3].pos));
+        let (x0, x1) = (a.x.min(b.x), a.x.max(b.x));
+        let (y0, y1) = (a.y.min(b.y), a.y.max(b.y));
+        // the rows whose centers the picture covers
+        let first = (y0 - 0.5).ceil() as i32;
+        let end = (y1 - 0.5).ceil() as i32;
+        let color = (alpha * 128 + 127) / 255;
+        // `mod(gl_FragCoord.y, 2.0) < 1.0`: even rows from the bottom
+        let dark = (screen_height - 1) & 1;
+        let start = first + ((dark - first) & 1);
+        renderer::set_matrix(&crate::core::math::Transform::IDENTITY);
+        for y in (start..end).step_by(2) {
+            renderer::draw_rect(x0, y as f32, x1 - x0, 1.0, color, color);
+        }
+        renderer::set_matrix(&m);
+        return;
+    }
     let verts = vertices.map(|v| {
         let y = m.apply2(v.pos).y;
         Vertex::new(
@@ -464,7 +485,9 @@ mod tests {
 
     #[test]
     fn scanlines_darken_the_rows_gl_darkens() {
-        for screen_h in [48, 47] {
+        // axis-aligned (rows of rectangles) or turned half a turn (the
+        // textured quad)
+        for (screen_h, turned) in [(48, false), (47, false), (48, true), (47, true)] {
             let _rec = Recorder::install(32, screen_h);
             let quad = |x0: f32, y0: f32, x1: f32, y1: f32| {
                 [
@@ -479,9 +502,15 @@ mod tests {
                     renderer::draw_rect(0.0, 0.0, 32.0, screen_h as f32, 0xFFFFFFFF, 0xFFFFFFFF);
                     // a quad placed by a scaled, translated matrix
                     let mut m = Transform::IDENTITY;
-                    m.translate(crate::core::math::Vec3::new(3.0, 5.0, 0.0));
+                    if turned {
+                        m.translate(crate::core::math::Vec3::new(23.0, 36.0, 0.0));
+                        m.rotate_z(std::f32::consts::PI);
+                    } else {
+                        m.translate(crate::core::math::Vec3::new(3.0, 5.0, 0.0));
+                    }
                     m.scale(2.0);
                     renderer::set_matrix(&m);
+                    assert_eq!(m.is_axis_aligned(), !turned);
                     draw_scanlines(&quad(0.0, 0.0, 10.0, 15.5), 255);
                 },
                 32,
@@ -493,7 +522,11 @@ mod tests {
                 // `mod(gl_FragCoord.y, 2.0) < 1.0`: even rows from the bottom
                 let dark = (screen_h - 1 - y) % 2 == 0;
                 let expected = if inside && dark { 127 } else { 255 };
-                assert_eq!(px, expected, "screen {screen_h}, row {y}");
+                // (the textured quad's blend rounds the half alpha up)
+                assert!(
+                    px.abs_diff(expected) <= 1,
+                    "screen {screen_h}, turned {turned}, row {y}: {px}"
+                );
             }
         }
     }
@@ -558,15 +591,25 @@ mod tests {
             ("scanlines", PictureShader::Scanlines),
             ("border", border),
         ];
+        // `MS_PICTURE_BENCH=scanlines@294`: that shader at that width only
+        // (to count its instructions under callgrind)
+        let only = std::env::var("MS_PICTURE_BENCH").ok();
         for (w, h) in [(294.0, 144.0), (640.0, 480.0)] {
             for (name, shader) in &shaders {
-                let n = 200;
-                let t = std::time::Instant::now();
-                for _ in 0..n {
-                    std::hint::black_box(bench_frame(shader, w, h, &picture));
+                if only.as_deref().is_some_and(|o| o != format!("{name}@{w}")) {
+                    continue;
                 }
-                let us = t.elapsed().as_secs_f64() * 1e6 / f64::from(n);
-                eprintln!("{w}x{h} {name}: {us:.1} us per frame");
+                // the best of 20 batches (other jobs share the machine)
+                let n = 20;
+                let mut best = f64::MAX;
+                for _ in 0..20 {
+                    let t = std::time::Instant::now();
+                    for _ in 0..n {
+                        std::hint::black_box(bench_frame(shader, w, h, &picture));
+                    }
+                    best = best.min(t.elapsed().as_secs_f64() * 1e6 / f64::from(n));
+                }
+                eprintln!("{w}x{h} {name}: {best:.1} us per frame");
             }
         }
     }

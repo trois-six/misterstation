@@ -491,9 +491,10 @@ fn shaders_draw_their_shapes_with_the_picture() {
     // the element's here
     let (frame, v, fx) = draw("scanlines");
     assert_eq!(v[3].pos, Vec2::new(64.0, 48.0));
-    assert_eq!(frame.len(), 2);
-    let lines = frame[1].texture.as_ref().expect("the scanline texture");
-    assert_eq!((lines.width(), lines.height()), (1, 2));
+    // the dark rows: every other row of the 48
+    assert_eq!(frame.len(), 1 + 24);
+    assert!(frame[1..].iter().all(|c| c.texture.is_none()));
+    assert!(frame[1..].iter().all(|c| c.verts[0].col == 0x0000_0080));
     assert_eq!(fx.map(|fx| fx.saturation), Some(0.5));
 
     // border: the picture inside it, then the bands (4 rectangles)
