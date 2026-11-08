@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T22:52:54Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T10:14:05Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -617,3 +617,16 @@ component resizes itself every frame in the profiled scenarios.
 [^es-reference]: Reference ES build, differential tests and screen comparisons
 [^valgrind]: Callgrind manual
 [^heaptrack]: heaptrack
+
+## Batocera cabinet (Raspberry Pi 4, GLES, real hardware)
+
+Owner's Batocera 43.1 cabinet, NeoGeo theme, 16,103 games, the owner's settings (`MaxVRAM` 216), both frontends freshly started on the same screens: the system view at 60 s (console video playing), then the ALL GAMES list 30 s later (game video playing), memory from `/proc/<pid>/smaps_rollup` (kB), CPU from `/proc/<pid>/stat` (ticks of 10 ms). Measured on 2026-11-08 with main `dd8c5699` (aarch64 build with FFmpeg):
+
+| Frontend | Screen | PSS | Pss_Anon | Pss_File | CPU |
+|---|---|---|---|---|---|
+| Batocera ES 43.1 | system view, 60 s | 306,495 | 262,220 | 44,071 | 58.5 s since start |
+| MiSTerStation | system view, 60 s | 238,725 | 221,008 | 17,547 | 35.6 s since start |
+| Batocera ES 43.1 | list, +30 s | 318,557 | 273,820 | 44,513 | 63 % of a core |
+| MiSTerStation | list, +30 s | 235,197 | 216,904 | 18,123 | 37 % of a core (31 % the next 30 s) |
+
+Before the GPU texture copies were released (gpumem) and `AsyncImages` was wired, MiSTerStation measured 356,723 kB PSS (338,660 anon) on the list screen.

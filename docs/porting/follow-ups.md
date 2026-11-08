@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T22:52:54Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T10:14:05Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -56,7 +56,6 @@ sources:
 | Batocera themes: the detailed view's `md_video` (Batocera creates it when the theme defines one) and the folder snapshot (Batocera's thumbnail grid) | port with DetailedContainer's video |
 | On a Batocera installation Hebrew text falls back to ES's OpenSans Hebrew, Batocera to Rubik | bundle Rubik if a Batocera Hebrew UI must match |
 | Batocera themes: Batocera downscales images larger than their component's max size at load (ImageIO `FILTER_BOX`, its `OptimizeVRAM`), then filters them; here they keep their size (or `OptimizeVRAM`'s 2x steps) and are minified by the renderer: minified edges differ by a gray level or two (NeoGeo system view: about 1,050-1,600 px per region) | port the load-time box rescale for batocera themes (also saves memory) |
-| Measure `AsyncImages` on the Batocera cabinet (NeoGeo theme): texture accounting expected near the ~25 MB drawn, and the glibc arena of the loader thread (RSS +3 to +7 MB on the grid) | measure on the cabinet |
 | Batocera themes: the system view's video extras' decode cost and start latency are estimated, not measured; image extras' `{random:...}` paths are not drawn; `staticBackground*` elements, the `fade` transitions' extras cross-fade, the snapshot storyboard and the playlists' 0.7 s skip are not ported; delayed videos fade from black over 200 ms (Batocera: opacity over 400 ms)[^theme-rendering] | measure on the cabinet and the DE10-Nano with NeoGeo; port with the system view's remaining Batocera parts |
 
 [^core-theme]: ThemeData porting notes

@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-08
+* **Update**: [Performance baseline](/research/performance-baseline.md): MiSTerStation against Batocera ES 43.1 on the owner's Batocera cabinet (Pi 4, NeoGeo, 16,103 games): 84 MB less memory (PSS 235 vs 319 MB) and about half the CPU; [follow-ups](/porting/follow-ups.md): the `AsyncImages` cabinet measurement row closed.
+
 ## 2026-11-07
 * **Update**: Batocera's asynchronous image loading (`AsyncImages`) wired ([core resources](/porting/core-resources.md), "Asynchronous image loading"): dynamic images read at their first draw with batocera themes and on a Batocera installation, ES's loading for RetroPie themes elsewhere unless turned on, Batocera 43.1's behavior and the measurements; the rule in [decisions](/research/decisions.md); the switch in [main menu notes](/porting/app-guis-menu.md); [performance baseline](/research/performance-baseline.md): async rows; [follow-ups](/porting/follow-ups.md): the `AsyncImages` row narrowed to the cabinet measurement.
 * **Update**: Porting notes ([core resources](/porting/core-resources.md), [SDL and OpenGL backend](/porting/backend-sdl-gl.md), [legacy OpenGL backend](/porting/backend-gl-legacy.md), [Vulkan backend](/porting/backend-vulkan.md)): GPU renderers drop the RAM copy of file images and font atlases once uploaded (gpumem), with the measurements and the remaining consumers; [performance baseline](/research/performance-baseline.md): gpumem rows; [follow-ups](/porting/follow-ups.md): the cabinet memory row replaced by `AsyncImages`.
