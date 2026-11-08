@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:08:15Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -91,7 +91,7 @@ unless stated.
 | Route | Where it runs | Notes |
 |---|---|---|
 | `GET /` | server thread | `302` to `/index.html` |
-| `GET /index.html`, `/favicon.png`, `/{path}`, `/resources/{path}` | server thread, file streamed | `..`, empty and `.` segments refused (Batocera read any file through `/resources/../`) |
+| `GET /index.html`, `/favicon.png`, `/{path}`, `/resources/{path}` | server thread, file streamed | `..`, empty and `.` segments refused (Batocera read any file through `/resources/../`); `/favicon.png` is `:/window_icon_256.png`, MiSTerStation's icon |
 | `GET /caps` | server thread | `{"Version": "<version>", "SortName": true}` (the sort name exists here) |
 | `GET /systems`, `/systems/{s}` | UI thread | see JSON below |
 | `GET /systems/{s}/logo` | UI thread finds the theme's `system` `logo` image, server thread sends it | |

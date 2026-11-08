@@ -351,7 +351,8 @@ impl SdlDisplay {
     }
 }
 
-/// The pixels of `:/window_icon_256.png` (RGBA, top row first), read
+/// The pixels of `:/window_icon_256.png` (MiSTerStation's icon in place of
+/// ES's, the owner's decision; RGBA, top row first), read
 /// through `ResourceManager` like ES's `setIcon`; `None` when it cannot be
 /// read or decoded (no icon, as in ES).
 fn window_icon() -> Option<(Vec<u8>, u32, u32)> {

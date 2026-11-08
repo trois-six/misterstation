@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:08:15Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -90,7 +90,7 @@ into the display-list renderer.
 | `SDL_CreateWindow("EmulationStation", SDL_WINDOWPOS_UNDEFINED_DISPLAY(i), ...)` | the title `MiSTerStation` (the owner's decision: what the user sees names MiSTerStation; window rules match the application id, from the binary's name, as Batocera's labwc rule `identifier="emulationstation"`, not the title), same position mask (`0x1FFF0000 \| display`); the development window (`desktop_window.rs`) has the same title |
 | (ES keeps the size it asked for) | **ES bug fixed**: `fit_geometry` takes the size of the window SDL created when the window manager gave another one (GNOME shrinks a `--windowed` window as large as the desktop to its work area): the window and, unless set, the screen follow it, with a warning `Window created at WxH instead of WxH`. ES drew a frame of the asked size, so only its top-left part showed and dialogs were off-center and cut. Not covered by the reference tests (no window there) |
 | `createContext()` + GL vendor/renderer/version/extension logs | `GlBackend::new`: `gl_create_context`, `gl_make_current`, `glow::Context::from_loader_function`, same log lines |
-| `setIcon()` (`:/window_icon_256.png`) | `SdlDisplay::set_icon`: `resource_manager::get_file_data`, `image_io::load_from_memory_rgba32` and `flip_pixels_vert`, as ES (no icon when the file cannot be read) |
+| `setIcon()` (`:/window_icon_256.png`) | `SdlDisplay::set_icon`: `resource_manager::get_file_data`, `image_io::load_from_memory_rgba32` and `flip_pixels_vert`, as ES (no icon when the file cannot be read); the file is MiSTerStation's 256x256 icon (`assets/brand/misterstation.png`) in place of ES's (the owner's decision) |
 | `setSwapInterval()`: 1, then -1, else warn | `gl::set_swap_interval`, same fallback and message |
 | `Renderer::init` viewport switch | `gpu::viewport`, applied once with `to_gl_rect` (`setViewport`) |
 | `Renderer::init` projection (`orthoProjection` + `rotate` + `translate`)[^es-transform] | `gpu::projection` (column-major MVP) |
