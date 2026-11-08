@@ -1,6 +1,7 @@
 //! Port of `es-app`: systems, gamelists, views, menus, scrapers.
 
 pub mod animations;
+pub mod api_system;
 pub mod collection_system_manager;
 pub mod components;
 pub mod content_installer;

@@ -1832,6 +1832,39 @@ fn run_command(command: &str) -> String {
     crate::core::installation::batocera_launch_command(command, &env, log_dir.as_deref())
 }
 
+/// Batocera's `ApiSystem::launchExternalWindow_before`, `system(command)`
+/// and `launchExternalWindow_after` (the file manager of a Batocera
+/// installation): `command` runs with the screen, sound and input
+/// released, as a game does; then the file caches are dropped (the
+/// program may have changed files) and the music starts again. Its exit
+/// code.
+#[cfg_attr(test, allow(dead_code))]
+pub(crate) fn run_external_window(command: &str) -> i32 {
+    crate::core::audio_manager::deinit();
+    crate::app::volume_control::deinit();
+    let events = input_manager::deinit();
+    window::deinit();
+    let events = launch_platform::release(events, false);
+
+    log::info!("\t{command}");
+    let exit_code = exit_code_of(platform::run_system_command(command));
+
+    let events = launch_platform::reacquire(events, false);
+    // FileSystemCache::reset
+    file_system_util::reset_exists_cache();
+    file_system_util::reset_directory_cache();
+    window::init();
+    if let Some(events) = events {
+        input_manager::init(events);
+    }
+    crate::app::volume_control::init();
+    window::normalize_next_update();
+    // as after a game: the music allowed again, then a song
+    crate::core::audio_manager::resume_music();
+    crate::core::audio_manager::play_random_music(true);
+    exit_code
+}
+
 /// The exit code of a `system()` wait status: the process's exit code,
 /// `128 + signal` when a signal ended it, `-1` when it did not run.
 fn exit_code_of(status: i32) -> i32 {

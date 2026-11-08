@@ -128,13 +128,38 @@ fn is_link_name(name: &str) -> bool {
 /// file). Read when the action runs, not cached. True when the addresses
 /// can't be read (the action's own download then tells).
 pub fn ip_address_connected() -> bool {
+    match link_addresses() {
+        Some(addresses) => addresses.into_iter().any(usable_address),
+        // unknown: let the download tell
+        None => true,
+    }
+}
+
+/// Batocera's `Platform::queryIPAddress`: the first IPv4 address of a
+/// network link, else its first IPv6 address that is not link-local;
+/// `None` without one (or when the addresses can't be read).
+pub fn query_ip_address() -> Option<String> {
+    let addresses = link_addresses()?;
+    addresses
+        .iter()
+        .find(|a| a.is_ipv4())
+        .or_else(|| {
+            addresses.iter().find(
+                |a| matches!(a, std::net::IpAddr::V6(v6) if (v6.segments()[0] & 0xffc0) != 0xfe80),
+            )
+        })
+        .map(ToString::to_string)
+}
+
+/// The IPv4 and IPv6 addresses of the network links (`getifaddrs`, in its
+/// order); `None` when they can't be read.
+fn link_addresses() -> Option<Vec<std::net::IpAddr>> {
     let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
     // SAFETY: ifap is a valid out pointer; the list is freed below.
     if unsafe { libc::getifaddrs(&mut ifap) } != 0 {
-        // unknown: let the download tell
-        return true;
+        return None;
     }
-    let mut connected = false;
+    let mut addresses = Vec::new();
     let mut cur = ifap;
     while !cur.is_null() {
         // SAFETY: cur is a node of the list getifaddrs returned.
@@ -166,14 +191,11 @@ pub fn ip_address_connected() -> bool {
                 _ => None,
             }
         };
-        if addr.is_some_and(usable_address) {
-            connected = true;
-            break;
-        }
+        addresses.extend(addr);
     }
     // SAFETY: ifap came from getifaddrs.
     unsafe { libc::freeifaddrs(ifap) };
-    connected
+    Some(addresses)
 }
 
 /// The kernel's change reports for the window's network and battery

@@ -213,6 +213,10 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("MusicVolume", I(128)),
         ("OptimizeVRAM", B(true)),
         ("OptimizeVideo", B(true)),
+        // Batocera installation: SYSTEM SETTINGS > OVERCLOCK and FRONTEND
+        // DEVELOPER OPTIONS > OVERSCAN (batocera-overclock, batocera-config)
+        ("Overclock", S("none")),
+        ("Overscan", B(false)),
         ("PortableCollections", B(false)),
         ("PreloadMedias", B(false)),
         ("PreloadUI", B(false)),
