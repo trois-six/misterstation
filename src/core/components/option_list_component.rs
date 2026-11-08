@@ -226,6 +226,10 @@ impl GuiComponent for OptionListPopup {
     }
 }
 
+/// Batocera's `setSelectedChangedCallback` function: called with the
+/// selected object.
+pub type SelectedChangedCallback<T> = Rc<dyn Fn(&T)>;
+
 /// `template<typename T> class OptionListComponent`.
 pub struct OptionListComponent<T: Clone + 'static> {
     base: GuiComponentBase,
@@ -240,6 +244,9 @@ pub struct OptionListComponent<T: Clone + 'static> {
     entries: Vec<OptionListData<T>>,
 
     self_weak: Weak<RefCell<OptionListComponent<T>>>,
+
+    /// Batocera's `mSelectedChangedCallback`.
+    selected_changed: Option<SelectedChangedCallback<T>>,
 }
 
 impl<T: Clone + 'static> OptionListComponent<T> {
@@ -256,6 +263,7 @@ impl<T: Clone + 'static> OptionListComponent<T> {
                 right_arrow: gui_component::make(ImageComponent::new()),
                 entries: Vec::new(),
                 self_weak: self_weak.clone(),
+                selected_changed: None,
             })
         });
         list.borrow_mut().init();
@@ -384,6 +392,38 @@ impl<T: Clone + 'static> OptionListComponent<T> {
         self.on_selected_changed();
     }
 
+    /// `selectFirstItem` (Batocera).
+    pub fn select_first_item(&mut self) {
+        for (i, e) in self.entries.iter_mut().enumerate() {
+            e.selected = i == 0;
+        }
+        self.on_selected_changed();
+    }
+
+    /// `hasSelection` (Batocera).
+    pub fn has_selection(&self) -> bool {
+        self.entries.iter().any(|e| e.selected)
+    }
+
+    /// `clear` (Batocera): no entry left (the text keeps the last one
+    /// until an entry is added or [`invalidate`](Self::invalidate)).
+    pub fn clear(&mut self) {
+        self.entries.clear();
+    }
+
+    /// `invalidate` (Batocera): the text follows the entries again.
+    pub fn invalidate(&mut self) {
+        self.on_selected_changed();
+    }
+
+    /// `setSelectedChangedCallback` (Batocera): `callback` runs with the
+    /// selected object after each selection change of a single-select
+    /// list (input, popup, [`add`](Self::add)...), while the list is
+    /// borrowed: it must not use the list itself.
+    pub fn set_selected_changed_callback(&mut self, callback: Option<SelectedChangedCallback<T>>) {
+        self.selected_changed = callback;
+    }
+
     /// `getSelectedId`.
     fn get_selected_id(&self) -> u32 {
         debug_assert!(!self.multi_select);
@@ -445,6 +485,17 @@ impl<T: Clone + 'static> OptionListComponent<T> {
                 self.set_size(w, text_size.y);
                 // hack since theres no "on child size changed" callback atm...
                 component_list::notify_parent_size_changed(self.id());
+            }
+
+            // Batocera: the selected object to the callback
+            if let Some(callback) = self.selected_changed.clone()
+                && let Some(e) = self
+                    .entries
+                    .iter()
+                    .find(|e| e.selected)
+                    .or_else(|| self.entries.first())
+            {
+                callback(&e.object);
             }
         }
     }

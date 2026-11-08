@@ -16,6 +16,8 @@ pub struct SwitchComponent {
     base: GuiComponentBase,
     image: ImageComponent,
     state: bool,
+    /// Batocera's `mOnChangedCallback`.
+    on_changed: Option<std::rc::Rc<dyn Fn()>>,
 }
 
 impl SwitchComponent {
@@ -28,6 +30,7 @@ impl SwitchComponent {
             base: GuiComponentBase::new(),
             image: ImageComponent::new(),
             state,
+            on_changed: None,
         };
         let theme = menu_theme();
         if theme.themed {
@@ -66,6 +69,17 @@ impl SwitchComponent {
         let icons = &theme.icons;
         self.image
             .set_image(if self.state { &icons.on } else { &icons.off }, false);
+
+        if let Some(callback) = self.on_changed.clone() {
+            callback();
+        }
+    }
+
+    /// `setOnChangedCallback` (Batocera): `callback` runs after each state
+    /// change (input or [`set_state`](Self::set_state)), while the switch
+    /// is borrowed: it must not use the switch itself.
+    pub fn set_on_changed_callback(&mut self, callback: Option<std::rc::Rc<dyn Fn()>>) {
+        self.on_changed = callback;
     }
 
     /// `mImage`.
