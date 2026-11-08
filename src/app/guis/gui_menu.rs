@@ -27,7 +27,7 @@ use super::gui_scraper_start::GuiScraperStart;
 use super::gui_settings::{self, GuiSettings, system_help_style};
 use super::gui_theme_configuration;
 use super::menu_stubs::{self, MenuAction, MenuFlags, MenuFlagsRef};
-use crate::app::emulation_station::{PROGRAM_BUILT_STRING, PROGRAM_VERSION_STRING};
+use crate::app::emulation_station::{MISTERSTATION_VERSION_STRING, PROGRAM_BUILT_STRING};
 use crate::app::file_data::{self, FileChangeType, FileDataRef, get_sort_type_from_string};
 use crate::app::gamelist;
 use crate::app::hasher;
@@ -277,9 +277,10 @@ impl GuiMenu {
                 )));
                 version.set_color(0x5E5E5EFF);
             }
+            // MiSTerStation's version in place of ES's
             version.set_text(&format!(
-                "EMULATIONSTATION V{}{build_date}",
-                string_util::to_upper(PROGRAM_VERSION_STRING)
+                "MISTERSTATION V{}{build_date}",
+                string_util::to_upper(MISTERSTATION_VERSION_STRING)
             ));
             version.set_horizontal_alignment(Alignment::Center);
         }
@@ -2516,8 +2517,8 @@ pub(crate) mod tests {
         assert_eq!(
             version.borrow().text(),
             format!(
-                "EMULATIONSTATION V{}",
-                string_util::to_upper(PROGRAM_VERSION_STRING)
+                "MISTERSTATION V{}",
+                string_util::to_upper(MISTERSTATION_VERSION_STRING)
             )
         );
         let vsize = version.borrow().get_size();
@@ -2546,8 +2547,8 @@ pub(crate) mod tests {
         assert_eq!(
             menu.version().borrow().text(),
             format!(
-                "EMULATIONSTATION V{}   ({})",
-                string_util::to_upper(PROGRAM_VERSION_STRING),
+                "MISTERSTATION V{}   ({})",
+                string_util::to_upper(MISTERSTATION_VERSION_STRING),
                 string_util::to_upper(PROGRAM_BUILT_STRING)
             )
         );

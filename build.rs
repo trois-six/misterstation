@@ -16,6 +16,7 @@
 
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
+    git_version();
     // libCEC's structures change with its major version
     // (`CEC_LIB_VERSION_MAJOR`): see `src/core/cec_input/libcec.rs`
     println!("cargo::rustc-check-cfg=cfg(libcec_ge5)");
@@ -252,4 +253,29 @@ fn built_string() {
         rem % 3600 / 60,
         rem % 60
     );
+}
+
+/// `MISTERSTATION_GIT_SHA`: the abbreviated commit the binary is built from
+/// (`git rev-parse --short=7 HEAD`), or `unknown` outside a git checkout
+/// (a source tarball). Rebuilt when HEAD or the branch it points to moves.
+fn git_version() {
+    let git = |args: &[&str]| {
+        std::process::Command::new("git")
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_owned())
+            .filter(|s| !s.is_empty())
+    };
+    let sha = git(&["rev-parse", "--short=7", "HEAD"]).unwrap_or_else(|| "unknown".to_owned());
+    println!("cargo::rustc-env=MISTERSTATION_GIT_SHA={sha}");
+    if let Some(head) = git(&["rev-parse", "--git-path", "HEAD"]) {
+        println!("cargo::rerun-if-changed={head}");
+    }
+    if let Some(reference) = git(&["symbolic-ref", "-q", "HEAD"])
+        && let Some(path) = git(&["rev-parse", "--git-path", &reference])
+    {
+        println!("cargo::rerun-if-changed={path}");
+    }
 }
