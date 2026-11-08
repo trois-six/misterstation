@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:03:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:31:43Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -226,6 +226,12 @@ mouse click), see "Changes needed elsewhere".
   corner, about 480x360 at 1280x720. RetroPie themes are unchanged (any
   element shows them, as in ES). Cost: three element lookups per theme
   change.
+* Grid view description with a Batocera theme: Batocera's grid removes
+  the description when the view has no `md_description` text element
+  (`DetailedContainer::onThemeChanged`, grid only)[^b-detailed]; the grid
+  view hides ES's description box then (a `<control>` of that name is not
+  a text, a themed one follows its `visible`). RetroPie themes keep ES's
+  default box. Cost: one element lookup per theme change.
 * V10 per-game theme files: with a `gameextras` element (`path` or a
   `{game:...}` binding), on a cursor change the view looks for
   `<rom>.xml`, `<crc32>.xml`, `<rom>/theme.xml`, `<crc32>/theme.xml` in

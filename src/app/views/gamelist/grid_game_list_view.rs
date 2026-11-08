@@ -417,6 +417,17 @@ impl IGameListView for GridGameListView {
         }
 
         self.md.apply_theme(theme, name, self.simple.base.size());
+        if theme.is_batocera()
+            && !theme
+                .get_element(name, "md_description", "")
+                .is_some_and(|e| e.r#type == "text")
+        {
+            // Batocera: its grid view drops the description when the theme
+            // has no `md_description` text (DetailedContainer's
+            // onThemeChanged, grid only; a `<control>` of that name is not
+            // one); a themed one follows its `visible`
+            self.md.desc_container.borrow_mut().set_visible(false);
+        }
 
         // Batocera (V12): the new elements of a Batocera theme
         self.batocera
@@ -699,6 +710,48 @@ mod tests {
         assert_eq!(visible("nes"), (true, [false, false, false]));
         assert_eq!(visible("snes"), (true, [true, true, false]));
         assert_eq!(visible("gb"), (false, [true, true, true]));
+    }
+
+    #[test]
+    fn batocera_grid_drops_an_unthemed_description() {
+        let env = setup();
+        // nothing for md_description (a control is not a text)
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"grid\">\
+             <control name=\"md_description\"><storyboard event=\"open\"/></control>\
+             </view></theme>",
+        );
+        env.write(
+            "snes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"grid\">\
+             <text name=\"md_description\"><pos>0.1 0.8</pos></text></view></theme>",
+        );
+        env.write(
+            "md/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"grid\">\
+             <text name=\"md_description\"><visible>false</visible></text></view></theme>",
+        );
+        // RetroPie: ES's default description stays
+        env.write(
+            "gb/theme.xml",
+            "<theme><formatVersion>6</formatVersion><view name=\"grid\">\
+             <text name=\"md_name\"/></view></theme>",
+        );
+        let shown = |system: &str| {
+            let s = add_system(&env, system, &["a.nes"]);
+            crate::app::collection_system_manager::ensure_init_for_tests();
+            let mut v = GridGameListView::new(s.get_root_folder());
+            v.set_theme(&s.get_theme());
+            (
+                s.get_theme().is_batocera(),
+                v.md.desc_container.borrow().is_visible(),
+            )
+        };
+        assert_eq!(shown("nes"), (true, false));
+        assert_eq!(shown("snes"), (true, true));
+        assert_eq!(shown("md"), (true, false));
+        assert_eq!(shown("gb"), (false, true));
     }
 
     #[test]

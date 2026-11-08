@@ -688,7 +688,9 @@ impl FileData {
     /// system being viewed let through.
     ///
     /// Batocera's additions ([`DisplayOptions`]): hidden games left out
-    /// unless `ShowHiddenFiles` (F13); the folder view mode (V6: `never`
+    /// unless `ShowHiddenFiles` (F13); games with one of the system's
+    /// hidden extensions left out (D24, `<system>.HiddenExt`); the folder
+    /// view mode (V6: `never`
     /// lists the games of every sub-folder, sorted like the system,
     /// `having multiple games` shows the game of a one-game folder in its
     /// place); favorites (F4) and folders (F5) on top. The order of
@@ -730,6 +732,13 @@ impl FileData {
         out.clear();
         for it in items {
             if !options.show_hidden && it.is_hidden() {
+                continue;
+            }
+
+            if !options.hidden_extensions.is_empty()
+                && it.get_type() == FileType::Game
+                && has_hidden_extension(it, &options.hidden_extensions)
+            {
                 continue;
             }
 
@@ -2221,7 +2230,7 @@ impl FolderViewMode {
 
 /// What Batocera's `getChildrenListToDisplay` reads besides the filter
 /// index, for one system.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DisplayOptions {
     /// `getFolderViewMode()`: `FolderViewMode` or `<system>.FolderViewMode`;
     /// always `always` for the custom collections bundle.
@@ -2234,6 +2243,10 @@ pub struct DisplayOptions {
     pub favorites_first: bool,
     /// `ShowFoldersFirst`.
     pub folders_first: bool,
+    /// `<system>.HiddenExt` (D24, lower-cased, without the dot): games with
+    /// one of these extensions are left out; none for collections and
+    /// non-game systems (`SystemData::get_hidden_extensions`).
+    pub hidden_extensions: Vec<String>,
 }
 
 impl DisplayOptions {
@@ -2249,6 +2262,7 @@ impl DisplayOptions {
             show_hidden,
             favorites_first: system.get_show_favorites_first(),
             folders_first: settings::get_bool("ShowFoldersFirst"),
+            hidden_extensions: system.get_hidden_extensions(),
         }
     }
 
@@ -2258,7 +2272,16 @@ impl DisplayOptions {
             && self.show_hidden
             && !self.favorites_first
             && !self.folders_first
+            && self.hidden_extensions.is_empty()
     }
+}
+
+/// Whether the extension of `file`'s name (lower-cased, without the dot)
+/// is one of `hidden` (`<system>.HiddenExt`, D24).
+fn has_hidden_extension(file: &FileData, hidden: &[String]) -> bool {
+    let ext = path_extension(&file.path);
+    let ext = ext.strip_prefix('.').unwrap_or(&ext).to_lowercase();
+    hidden.contains(&ext)
 }
 
 /// Batocera's `GetFileContext`: what `getFilesRecursive(typeMask,
@@ -2302,15 +2325,7 @@ impl DisplayedFilesContext {
             return false;
         }
 
-        if !self.hidden_extensions.is_empty() {
-            let ext = path_extension(&file.path);
-            let ext = ext.strip_prefix('.').unwrap_or(&ext).to_lowercase();
-            if self.hidden_extensions.contains(&ext) {
-                return false;
-            }
-        }
-
-        true
+        self.hidden_extensions.is_empty() || !has_hidden_extension(file, &self.hidden_extensions)
     }
 }
 

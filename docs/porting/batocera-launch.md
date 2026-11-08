@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T14:45:44Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:31:43Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -247,6 +247,15 @@ With `LocalArt` (ES's setting, default off):
 * F13 hidden games: left out unless `ShowHiddenFiles` (or
   `<system>.ShowHiddenFiles`); always in kiosk mode unless
   `ForceDisableFilters`.
+* D24 hidden extensions: games whose extension (any case) is one of the
+  system's `<system>.HiddenExt` are left out, after the hidden check and
+  before the filter index, as in Batocera's
+  `getChildrenListToDisplay`[^batocera-filedata] (folders are kept; with
+  `having multiple games` a folder's only game is not checked again,
+  Batocera's order); none for collections and non-game systems. A list
+  with hidden extensions is never ES's plain list. Cost: one settings
+  lookup per list build, one extension compare per game when the system
+  has hidden extensions; nothing otherwise.
 * The counts follow the list: `get_files_recursive(mask, true)` (the
   "displayed" games: the system view's game count, the game count
   statistics, the screensaver's random game...) leaves out, like

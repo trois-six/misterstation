@@ -94,6 +94,42 @@ fn display_list_folder_modes_hidden_and_favorites() {
 }
 
 #[test]
+fn hidden_extensions_leave_the_list() {
+    let env = setup();
+    let s = system_with(
+        &env,
+        "nes",
+        &[".nes", ".zip", ".7z"],
+        &["a.nes", "b.ZIP", "c.7z", "sub/d.zip", "sub/e.nes"],
+    );
+    crate::app::collection_system_manager::ensure_init_for_tests();
+    settings::set_bool("ShowHiddenFiles", true);
+    settings::set_bool("ShowFoldersFirst", false);
+    settings::set_string("FolderViewMode", "always");
+    // nothing hidden: ES's list, the children themselves
+    assert_eq!(displayed(&s), ["a", "b", "c", "sub"]);
+
+    // D24: games with a hidden extension (any case) are left out, folders
+    // are kept
+    settings::set_string("nes.HiddenExt", "zip");
+    assert_eq!(displayed(&s), ["a", "c", "sub"]);
+    settings::set_string("nes.HiddenExt", "zip;7z");
+    assert_eq!(displayed(&s), ["a", "sub"]);
+
+    // never: the games of the sub-folders too
+    settings::set_string("FolderViewMode", "never");
+    assert_eq!(displayed(&s), ["a", "e"]);
+    // having multiple games: a folder's only game is not checked again
+    // (Batocera's order), the folder itself has two
+    settings::set_string("FolderViewMode", "having multiple games");
+    assert_eq!(displayed(&s), ["a", "sub"]);
+
+    settings::set_string("nes.HiddenExt", "");
+    settings::set_string("FolderViewMode", "always");
+    assert_eq!(displayed(&s), ["a", "b", "c", "sub"]);
+}
+
+#[test]
 fn flattened_list_follows_the_system_sort() {
     let env = setup();
     let s = add_system(&env, "nes", &["b.nes", "x/a.nes", "x/y/c.nes"]);
