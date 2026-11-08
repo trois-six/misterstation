@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T22:19:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:40:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -35,10 +35,11 @@ sources:
   - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
   - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
   - { id: b43-image-component, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageComponent.cpp, title: "Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)" }
+  - { id: rubik, resource: https://github.com/googlefonts/rubik, title: Rubik 2.000 (SIL OFL 1.1) }
   - { id: batocera43-font-h, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.h, title: "Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)" }
   - { id: batocera-texture-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (uploadAndBind)" }
   - { id: batocera-texture-resource, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureResource.cpp, title: "Batocera 43.1 TextureResource.cpp (AsyncImages)" }
-  - { id: batocera-font-43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.cpp, title: "Batocera 43.1 Font.cpp (atlas sizes)" }
+  - { id: batocera-font-43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.cpp, title: "Batocera 43.1 Font.cpp (atlas sizes, getFallbackFontPaths)" }
 ---
 
 # Core resources: porting notes
@@ -279,20 +280,36 @@ Windows default)[^batocera43-font-h]. On a Batocera installation
   and a theme element without `fontPath`. A theme element naming a file
   in `fontPath` gets that file, ES's `:/opensans...` included
   (`Font::get_from_theme`), as Batocera loads what the theme names.
-* Fallback chain: unchanged. Ubuntu Condensed covers Latin, Latin
-  Extended, Greek and Cyrillic itself (as in Batocera); Hebrew, which it
-  lacks, still comes from ES's own font (Batocera: Rubik), Arabic, CJK
+* Fallback chain: Ubuntu Condensed covers Latin, Latin Extended, Greek
+  and Cyrillic itself (as in Batocera); Hebrew, which it lacks, comes
+  from Batocera's own Hebrew fallback font, Rubik (below); Arabic, CJK
   and Hangul from the bundled subsets (Batocera: Vazirmatn, Droid Sans
   Fallback, Pyeojin Gothic); the cabinet has none of ES's system
   fallback paths.
+* Hebrew: Batocera's fallback list ends with `:/Rubik-Regular.ttf`
+  ("hebrew")[^batocera-font-43]. `resources/Rubik-Regular.ttf` is Rubik
+  Regular 2.000[^rubik] (SIL OFL 1.1, `LICENSES/Rubik.txt`), byte for
+  byte the file Batocera 43.1 ships (same SHA-256 as the cabinet's
+  `/usr/share/emulationstation/resources/Rubik-Regular.ttf`), not
+  subset. On a Batocera installation it takes the Hebrew entry of the
+  fallback chain (`FONT_PATH_BATOCERA_HEBREW`, the Hebrew block and
+  presentation forms, at the place ES's OpenSans Hebrew has elsewhere),
+  so Hebrew text has Batocera's glyphs and metrics. The chain is built
+  once per font set (`fallback_chain`: one per run, as the installation
+  does not change).
 * Elsewhere (RetroPie / ES files, MiSTer) nothing changes: the flag is
-  false and the file is never opened.
+  false and neither file is ever opened; Hebrew still comes from ES's
+  OpenSans Hebrew.
 * Cost: 254 KB on the storage (not in the binary: resources are files).
   On a Batocera installation the file is mapped once like the other
   bundled fonts; only the pages FreeType reads become resident
   (reclaimable page cache, at most 254 KB, against 64 KB for ES's two
   fonts, which are then no longer opened). One flag read per `Font::get`
-  (the environment was already read there for `FontScale`).
+  (the environment was already read there for `FontScale`). Rubik: 130
+  KB on the storage, mapped only when a text has a Hebrew letter (the
+  chain is only consulted for a glyph the font lacks), at most 130 KB of
+  reclaimable page cache; one more flag read when the chain is first
+  needed.
 * Result: with NeoGeo on the Batocera 43.1 cabinet (1920x1080), the
   `FONT_SIZE_SMALL` line is 54 px (OpenSans: 57), so the game list
   description box lands at y 999 as Batocera draws it.
@@ -1015,5 +1032,6 @@ Marked `// ES bug fixed:` in the code.
 [^batocera43-font-h]: Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)
 [^batocera-texture-data]: Batocera 43.1 TextureData.cpp (uploadAndBind)
 [^batocera-texture-resource]: Batocera 43.1 TextureResource.cpp (AsyncImages)
-[^batocera-font-43]: Batocera 43.1 Font.cpp (atlas sizes)
+[^batocera-font-43]: Batocera 43.1 Font.cpp (atlas sizes, getFallbackFontPaths)
 [^b43-image-component]: Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)
+[^rubik]: Rubik 2.000 (SIL OFL 1.1)

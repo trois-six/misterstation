@@ -61,6 +61,10 @@ pub const FONT_PATH_REGULAR: &str = ":/opensans_hebrew_condensed_regular.ttf";
 /// Condensed 0.83, the same file as Batocera's): what ES's default font
 /// paths load on a Batocera installation (see [`Font::get`]).
 pub const FONT_PATH_BATOCERA: &str = ":/ubuntu_condensed.ttf";
+/// Batocera's Hebrew fallback font (Rubik Regular 2.000, the file Batocera
+/// ships): the Hebrew font of the fallback chain on a Batocera installation
+/// (`ThemeEnvironment::batocera_fonts`), ES's own menu font elsewhere.
+pub const FONT_PATH_BATOCERA_HEBREW: &str = ":/Rubik-Regular.ttf";
 
 /// The file loaded for `path`: on a Batocera installation (`batocera`,
 /// `ThemeEnvironment::batocera_fonts`) ES's default font paths are
@@ -541,6 +545,9 @@ impl FallbackFont {
 /// fallback fonts for the private-use code points the UI writes as icons.
 const ICON_FONT: (&str, &[(u32, u32)]) = (":/fonts/icons.ttf", &[(0xF000, 0xF2FF)]);
 
+/// The Hebrew block and the Hebrew presentation forms.
+const HEBREW_RANGES: &[(u32, u32)] = &[(0x0590, 0x05FF), (0xFB1D, 0xFB4F)];
+
 /// The fonts bundled for what MiSTer Linux lacks (`scripts/gen-fonts.py`),
 /// tried after ES's system fallback fonts, each only for its code points.
 const BUNDLED_FALLBACK_FONTS: &[(&str, &[(u32, u32)])] = &[
@@ -557,8 +564,9 @@ const BUNDLED_FALLBACK_FONTS: &[(&str, &[(u32, u32)])] = &[
             (0x20A0, 0x20CF),
         ],
     ),
-    // Hebrew: ES's own menu font
-    (FONT_PATH_REGULAR, &[(0x0590, 0x05FF), (0xFB1D, 0xFB4F)]),
+    // Hebrew: ES's own menu font (Batocera: Rubik, see
+    // `build_fallback_chain`)
+    (FONT_PATH_REGULAR, HEBREW_RANGES),
     // Arabic and its presentation forms (Vazirmatn)
     (
         ":/fonts/arabic.ttf",
@@ -591,9 +599,13 @@ const BUNDLED_FALLBACK_FONTS: &[(&str, &[(u32, u32)])] = &[
 /// The fallback chain after the font itself: the icon font for its code
 /// points, ES's system fonts (`getFallbackFontPaths`) for every code point,
 /// then the bundled fonts for theirs. `system` are the system fonts found;
-/// a bundled font is kept when `resolve` finds its file.
+/// a bundled font is kept when `resolve` finds its file. With `batocera`
+/// (a Batocera installation) the Hebrew font is Batocera's, Rubik
+/// ([`FONT_PATH_BATOCERA_HEBREW`]): Batocera's default font, Ubuntu
+/// Condensed, has no Hebrew, and Batocera draws it from Rubik.
 fn build_fallback_chain(
     system: Vec<String>,
+    batocera: bool,
     resolve: impl Fn(&str) -> Option<String>,
 ) -> Vec<FallbackFont> {
     let mut chain = Vec::new();
@@ -608,7 +620,12 @@ fn build_fallback_chain(
             .into_iter()
             .map(|path| FallbackFont { path, ranges: None }),
     );
-    for (resource, ranges) in BUNDLED_FALLBACK_FONTS {
+    for &(resource, ranges) in BUNDLED_FALLBACK_FONTS {
+        let resource = if batocera && resource == FONT_PATH_REGULAR {
+            FONT_PATH_BATOCERA_HEBREW
+        } else {
+            resource
+        };
         if let Some(path) = resolve(resource) {
             chain.push(FallbackFont {
                 path,
@@ -633,19 +650,29 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
-/// The fallback chain, computed once (ES's `static const` list).
+/// The fallback chain, computed once (ES's `static const` list), per
+/// font set (ES's or, on a Batocera installation, Batocera's: one per run).
 fn fallback_chain() -> Rc<Vec<FallbackFont>> {
     #[cfg(test)]
     if let Some(chain) = TEST_FALLBACK_CHAIN.with(|c| c.borrow().clone()) {
         return chain;
     }
     thread_local! {
-        static CHAIN: Rc<Vec<FallbackFont>> = Rc::new(build_fallback_chain(
-            get_fallback_font_paths(),
-            resolve_bundled_font,
-        ));
+        static CHAINS: RefCell<[Option<Rc<Vec<FallbackFont>>>; 2]> =
+            const { RefCell::new([None, None]) };
     }
-    CHAIN.with(Rc::clone)
+    let batocera = crate::core::theme_data::environment().batocera_fonts;
+    CHAINS.with_borrow_mut(|chains| {
+        chains[usize::from(batocera)]
+            .get_or_insert_with(|| {
+                Rc::new(build_fallback_chain(
+                    get_fallback_font_paths(),
+                    batocera,
+                    resolve_bundled_font,
+                ))
+            })
+            .clone()
+    })
 }
 
 /// The mutable part of a `Font`.
@@ -2156,7 +2183,7 @@ mod tests {
     /// The chain of a machine without system fonts (MiSTer Linux): the
     /// bundled fonts of `resources/fonts/`, found through the cwd.
     fn with_bundled_chain_only<R>(f: impl FnOnce(&Vec<FallbackFont>) -> R) -> R {
-        let chain = Rc::new(build_fallback_chain(Vec::new(), resolve_bundled_font));
+        let chain = Rc::new(build_fallback_chain(Vec::new(), false, resolve_bundled_font));
         TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = Some(chain.clone()));
         let result = f(&chain);
         TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = None);
@@ -2184,7 +2211,7 @@ mod tests {
     fn bundled_chain_order() {
         let _lock = crate::core::test_lock::lock();
         let resolve = |r: &str| Some(format!("/x/{}", r.trim_start_matches(":/")));
-        let chain = build_fallback_chain(vec!["/sys/DejaVuSans.ttf".into()], resolve);
+        let chain = build_fallback_chain(vec!["/sys/DejaVuSans.ttf".into()], false, resolve);
         let paths: Vec<&str> = chain.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(
             paths,
@@ -2203,7 +2230,7 @@ mod tests {
         assert!(chain[0].serves(0xF011) && !chain[0].serves(0x41));
         assert!(chain[5].serves(0x3042) && !chain[5].serves(0xAC00));
         // a missing bundled file is left out
-        assert!(build_fallback_chain(Vec::new(), |_| None).is_empty());
+        assert!(build_fallback_chain(Vec::new(), false, |_| None).is_empty());
     }
 
     #[test]
@@ -2237,6 +2264,65 @@ mod tests {
             // nothing has it: no face
             assert_eq!(face_for(&font, chain, 0x10FFFD).0, None);
         });
+    }
+
+    #[test]
+    fn batocera_hebrew_comes_from_rubik() {
+        let _lock = crate::core::test_lock::lock();
+        // the chain: Rubik replaces ES's font, at its place and for its
+        // code points only
+        let resolve = |r: &str| Some(format!("/x/{}", r.trim_start_matches(":/")));
+        let chain = build_fallback_chain(Vec::new(), true, resolve);
+        let paths: Vec<&str> = chain.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(
+            paths,
+            [
+                "/x/fonts/icons.ttf",
+                "/x/fonts/latin-greek-cyrillic.ttf",
+                "/x/Rubik-Regular.ttf",
+                "/x/fonts/arabic.ttf",
+                "/x/fonts/cjk.ttf",
+                "/x/fonts/hangul.ttf",
+            ]
+        );
+        assert!(chain[2].serves(0x05D0) && chain[2].serves(0xFB2A));
+        assert!(!chain[2].serves(u32::from('A')) && !chain[2].serves(0x0416));
+
+        // the bundled files: Batocera's default font has no Hebrew, Rubik
+        // (the file Batocera ships) draws it
+        let chain = Rc::new(build_fallback_chain(Vec::new(), true, resolve_bundled_font));
+        assert_eq!(chain.len(), 6, "{chain:?}");
+        TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = Some(chain.clone()));
+        let font = Font::get_unscaled(23, FONT_PATH_BATOCERA);
+        let (path, opened) = face_for(&font, &chain, 0x05D0); // א
+        assert!(path.unwrap().ends_with("Rubik-Regular.ttf"));
+        assert_eq!(opened, [0, 3]);
+        // Latin stays the font's own, Cyrillic Ubuntu Condensed's too
+        assert_eq!(face_for(&font, &chain, u32::from('A')).1, [0]);
+        assert_eq!(face_for(&font, &chain, 0x0416).1, [0]);
+        TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = None);
+
+        // the chain follows the installation (one per run in practice)
+        let previous = crate::core::theme_data::environment();
+        crate::core::theme_data::set_environment(crate::core::theme_data::ThemeEnvironment {
+            batocera_fonts: true,
+            ..Default::default()
+        });
+        assert!(
+            fallback_chain()
+                .iter()
+                .any(|f| f.path.ends_with("Rubik-Regular.ttf"))
+        );
+        crate::core::theme_data::set_environment(crate::core::theme_data::ThemeEnvironment {
+            batocera_fonts: false,
+            ..Default::default()
+        });
+        assert!(
+            !fallback_chain()
+                .iter()
+                .any(|f| f.path.ends_with("Rubik-Regular.ttf"))
+        );
+        crate::core::theme_data::set_environment((*previous).clone());
     }
 
     #[test]

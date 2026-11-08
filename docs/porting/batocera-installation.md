@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:03:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:42:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -208,7 +208,8 @@ in Batocera ([rendering notes](/porting/batocera-theme-rendering.md),
   keeps it. The environment is installed before the window's default
   fonts are made, so the loading screen follows too
   ([resources notes](/porting/core-resources.md), "Batocera's default
-  font"). ES's fonts elsewhere.
+  font"). Hebrew text falls back to Batocera's Rubik, bundled byte for
+  byte, instead of ES's OpenSans Hebrew. ES's fonts elsewhere.
 * Game list text lists: Batocera's layout (rows from the top, the
   cursor's row centered with partial rows at the edges, clipped at the
   box, `lines`), decided when the theme is applied
