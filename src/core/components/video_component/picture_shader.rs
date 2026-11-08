@@ -11,9 +11,10 @@
 //! * `shadow`: the picture shrunk to the top-left of its quad by the
 //!   offset, and a black shadow at half alpha, offset down and right,
 //!   seen as an L of two rectangles;
-//! * `scanlines`: one textured quad over the picture, sampling a 1x2
-//!   texture (black at half alpha, transparent) with its rows mapped on
-//!   the screen's rows, GL's row parity (rows counted from the bottom);
+//! * `scanlines`: every other screen row (GL's row parity, rows counted
+//!   from the bottom) darkened by a black rectangle at half alpha; a
+//!   rotated picture gets one textured quad sampling a 1x2 texture (black
+//!   at half alpha, transparent) with its rows mapped on the screen's;
 //! * `border`: the picture inset, an outer shadow, a border and an inner
 //!   shadow drawn as bands of rectangles (square corners).
 //!
@@ -315,11 +316,12 @@ pub fn scanline_texel(y: f32, screen_height: i32) -> f32 {
 }
 
 /// Draws `scanlines.glsl`'s dark rows over a picture drawn with
-/// `vertices` (the current matrix places them): the same quad, its
-/// texture coordinates following the screen rows (affine in the screen
-/// position, so exact for any transform), every other row at half
-/// brightness (`rgb / 2`: a black row at half alpha over the opaque
-/// picture), faded with the picture (`alpha`).
+/// `vertices` (the current matrix places them): every other row at half
+/// brightness (`rgb / 2`: black at half alpha over the opaque picture),
+/// faded with the picture (`alpha`). Straight pictures get one rectangle
+/// per dark row; rotated ones the same quad again, its texture
+/// coordinates following the screen rows (affine in the screen position,
+/// so exact for any transform).
 pub fn draw_scanlines(vertices: &[Vertex; 4], alpha: u32) {
     if alpha == 0 {
         return;
