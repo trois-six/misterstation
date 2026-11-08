@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:48:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:08:15Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -40,8 +40,13 @@ reports[^features][^theme-format][^mister-system].
   RetroPie wiki references stay. Compatibility identifiers keep ES's name (file
   and folder names, setting keys, the binary on a Batocera installation,
   ScreenScraper's software name, ES's version where programs read it,
-  theme variables, Batocera's launch arguments), and so do ES's logo
-  images until MiSTerStation has its own.
+  theme variables, Batocera's launch arguments).
+* Decided 2026-11-08: the logo images are MiSTerStation's, from the
+  repository's icon (`assets/brand/`): the window icon and the web API's
+  favicon (`resources/window_icon_256.png`), and the loading screen's
+  picture, also the default picture of Batocera's splash
+  (`resources/splash.svg`: the icon and the "MiSTerStation" title, made
+  by `scripts/gen-splash.py`).
 
 # Batocera features
 
