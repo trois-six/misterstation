@@ -1,7 +1,9 @@
 //! Image playlists of batocera themes: what an `ImageComponent` shows in
 //! turn when its path is a `.m3u` list of images (Batocera's
-//! `M3uPlaylist`) or an animated `.gif` / `.apng` (Batocera's
-//! `AnimatedGifPlaylist`, see `resources::animated_image`).
+//! `M3uPlaylist`), an animated `.gif` / `.apng` (Batocera's
+//! `AnimatedGifPlaylist`, see `resources::animated_image`) or a list its
+//! owner gives ([`ImagePlaylist`]: the system view's `{random:...}` image
+//! extras, `app::system_random_playlist`).
 //!
 //! Re-implemented from Batocera's behavior. A playlist advances only while
 //! its image is drawn: each step asks the main loop for the frame of the
@@ -15,8 +17,34 @@ use crate::core::resources::animated_image::AnimatedImage;
 use crate::core::resources::texture_resource::TextureResource;
 use crate::core::utils::file_system_util;
 
-/// Batocera's default `.m3u` delay between two images, in ms.
+/// Batocera's default `.m3u` delay between two images, in ms (also
+/// `IPlaylist::getDelay`'s).
 pub const M3U_DEFAULT_DELAY_MS: i32 = 10000;
+
+/// Batocera's `IPlaylist` as images use it: the images a list gives in
+/// turn.
+pub trait ImagePlaylist: std::fmt::Debug {
+    /// `getNextItem`: the next image, empty when there is none.
+    fn next_item(&mut self) -> String;
+
+    /// `getDelay`: the time each image is shown, in ms.
+    fn delay(&self) -> i32 {
+        M3U_DEFAULT_DELAY_MS
+    }
+
+    /// `getRotateOnShow`: a new image each time the image is shown.
+    fn rotate_on_show(&self) -> bool {
+        false
+    }
+
+    /// Whether the image keeps the textures of the images shown, so the
+    /// next round doesn't read them again (Batocera's `mPlaylistCache`):
+    /// true for lists that cycle; a list drawing at random among a
+    /// system's games would keep one more texture every delay.
+    fn caches_textures(&self) -> bool {
+        true
+    }
+}
 
 /// Batocera's `M3uPlaylist`: the images of a `.m3u` file.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -124,6 +152,20 @@ impl M3uPlaylist {
     }
 }
 
+impl ImagePlaylist for M3uPlaylist {
+    fn next_item(&mut self) -> String {
+        M3uPlaylist::next_item(self)
+    }
+
+    fn delay(&self) -> i32 {
+        M3uPlaylist::delay(self)
+    }
+
+    fn rotate_on_show(&self) -> bool {
+        M3uPlaylist::rotate_on_show(self)
+    }
+}
+
 /// C's `atoi`: leading blanks, a sign, the digits up to the first other
 /// character; 0 when there are none.
 fn atoi(s: &str) -> i32 {
@@ -146,14 +188,15 @@ fn atoi(s: &str) -> i32 {
 pub enum Playlist {
     /// An animated `.gif` / `.apng` (its path).
     Animated(String, Box<AnimatedImage>),
-    /// A `.m3u` list (its path).
+    /// A list of images: a `.m3u` file (its path) or a list given by the
+    /// image's owner (the theme's path, such as `{random:fanart}`).
     M3u(String, Box<M3uState>),
 }
 
-/// The state of a `.m3u` playlist shown by an image.
+/// The state of a list of images shown by an image.
 #[derive(Debug)]
 pub struct M3uState {
-    pub list: M3uPlaylist,
+    pub list: Box<dyn ImagePlaylist>,
     /// `mPlaylistTimer`.
     timer: i32,
     /// `mPlaylistCache`: the textures of the images already shown, kept
@@ -165,7 +208,7 @@ pub struct M3uState {
 }
 
 impl M3uState {
-    pub fn new(list: M3uPlaylist) -> Self {
+    pub fn new(list: Box<dyn ImagePlaylist>) -> Self {
         M3uState {
             list,
             timer: 0,
@@ -183,9 +226,9 @@ impl M3uState {
             .map(|(_, t)| t.clone())
     }
 
-    /// Keeps the texture of `path`.
+    /// Keeps the texture of `path` (when the list caches textures).
     pub fn cache(&mut self, path: &str, texture: Rc<TextureResource>) {
-        if self.cached(path).is_none() {
+        if self.list.caches_textures() && self.cached(path).is_none() {
             self.cache.push((path.to_owned(), texture));
         }
     }
@@ -331,7 +374,7 @@ mod tests {
         let mut list = M3uPlaylist::parse(&m3u);
         let first = list.next_item();
         assert!(first.ends_with("a.png"));
-        let mut s = M3uState::new(list);
+        let mut s = M3uState::new(Box::new(list));
         assert_eq!(s.update(1000), None);
         s.on_draw();
         assert_eq!(s.update(99), None);

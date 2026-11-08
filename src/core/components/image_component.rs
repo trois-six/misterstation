@@ -11,7 +11,7 @@ use std::rc::Rc;
 use std::sync::OnceLock;
 use std::time::Instant;
 
-use super::image_playlist::{M3uPlaylist, M3uState, Playlist};
+use super::image_playlist::{ImagePlaylist, M3uPlaylist, M3uState, Playlist};
 use super::theme_ext::{self, PropValue, ThemeExt, Themed};
 use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
@@ -148,6 +148,8 @@ struct ImageBatocera {
     share: u64,
     /// `mShowing` (for the playlists' `onShow`).
     showing: bool,
+    /// `mPath`: the file last set (`getValue`).
+    path: String,
 }
 
 impl Default for ImageBatocera {
@@ -166,6 +168,7 @@ impl Default for ImageBatocera {
             playlist: None,
             share: 0,
             showing: false,
+            path: String::new(),
         }
     }
 }
@@ -520,6 +523,11 @@ impl ImageComponent {
     /// fade keeps drawing its previous image meanwhile (Batocera's
     /// `mLoadingTexture`).
     fn set_file_image(&mut self, path: &str, tile: bool) {
+        if let Some(b) = &mut self.bato
+            && b.path != path
+        {
+            path.clone_into(&mut b.path);
+        }
         self.async_pending = false;
         self.load_on_draw = false;
         self.loading_texture = None;
@@ -675,6 +683,7 @@ impl ImageComponent {
         }
         if let Some(b) = &mut self.bato {
             b.playlist = None;
+            path.clone_into(&mut b.path);
         }
 
         self.async_pending = false;
@@ -1707,7 +1716,7 @@ impl ImageComponent {
         if let Some(b) = &mut self.bato {
             b.playlist = Some(Playlist::M3u(
                 path.to_owned(),
-                Box::new(M3uState::new(list)),
+                Box::new(M3uState::new(Box::new(list))),
             ));
         }
         self.show_playlist_item(&item);
@@ -1801,6 +1810,40 @@ impl ImageComponent {
     /// The playlist shown, if any.
     pub fn playlist(&self) -> Option<&Playlist> {
         self.bato.as_ref().and_then(|b| b.playlist.as_ref())
+    }
+
+    /// Batocera's `setPlaylist`: the image shows the images `list` gives
+    /// in turn (`name`: what the list is, such as the theme's
+    /// `{random:fanart}`), starting with its first one, else the default
+    /// image. Only for an image of a batocera theme (Batocera's
+    /// properties); does nothing otherwise.
+    pub fn set_playlist(&mut self, name: &str, mut list: Box<dyn ImagePlaylist>) {
+        let Some(b) = self.bato.as_mut() else {
+            return;
+        };
+        let item = list.next_item();
+        b.playlist = Some(Playlist::M3u(
+            name.to_owned(),
+            Box::new(M3uState::new(list)),
+        ));
+        if !item.is_empty() || !self.default_path.is_empty() {
+            self.show_playlist_item(&item);
+        }
+    }
+
+    /// Batocera's `isTiled`: the texture shown is tiled.
+    pub fn is_tiled(&self) -> bool {
+        self.texture.as_ref().is_some_and(|t| t.is_tiled())
+    }
+
+    /// Batocera's `getValue`: the path of the image last set (`mPath`),
+    /// else the default image's. Empty for an image of a RetroPie theme.
+    pub fn value(&self) -> &str {
+        match &self.bato {
+            Some(b) if !b.path.is_empty() => &b.path,
+            Some(_) => &self.default_path,
+            None => "",
+        }
     }
 }
 

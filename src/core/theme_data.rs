@@ -1860,6 +1860,15 @@ impl ThemeData {
     /// in theme order, themed with every property and a default z-index of
     /// 10. Components come from [`register_extra_factory`].
     pub fn make_extras(theme: &Rc<ThemeData>, view: &str) -> Vec<ComponentRef> {
+        Self::make_extras_named(theme, view)
+            .into_iter()
+            .map(|(_, comp)| comp)
+            .collect()
+    }
+
+    /// [`ThemeData::make_extras`] with each component's element name
+    /// (Batocera's `getTag`).
+    pub fn make_extras_named(theme: &Rc<ThemeData>, view: &str) -> Vec<(String, ComponentRef)> {
         let mut comps = Vec::new();
 
         let Some(view_it) = theme.find_view(view) else {
@@ -1900,7 +1909,7 @@ impl ThemeData {
                     c.set_default_z_index(10.0);
                     c.apply_theme(theme, view, key, theme_flags::ALL);
                 }
-                comps.push(comp);
+                comps.push((key.clone(), comp));
             }
         }
 

@@ -112,6 +112,16 @@ impl VideoComponent {
         &self.v.themed_path
     }
 
+    /// Batocera's `getValue`: the video's path while one plays, else
+    /// empty.
+    pub fn value(&self) -> &str {
+        if self.v.playing_video_path.is_empty() {
+            ""
+        } else {
+            &self.v.video_path
+        }
+    }
+
     /// Whether the selected storyboard is the default one (Batocera's
     /// `hasStoryBoard("", true)`).
     fn has_default_storyboard(&self) -> bool {
