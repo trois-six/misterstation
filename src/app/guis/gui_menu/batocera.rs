@@ -31,11 +31,20 @@ use crate::app::api_system::{self, NOT_CONNECTED, ScriptId};
 use crate::app::custom_features;
 use crate::core::components::system_status;
 
+mod bezel;
+mod bios;
+mod disks;
+mod hardware;
 mod network;
+mod rendering;
+mod store;
 mod system;
+mod update;
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tools_tests;
 
 pub(super) use network::open_network_settings;
 pub(super) use system::open_system_settings;
@@ -241,6 +250,33 @@ fn open_games_settings() {
         false,
     );
 
+    // Missing Bios
+    if api_system::is_scripting_supported(ScriptId::BiosInformation) {
+        s.add_group(tr("BIOS SETTINGS"));
+        s.add_entry(
+            tr("MISSING BIOS CHECK"),
+            true,
+            Some(Rc::new(bios::show)),
+            false,
+            false,
+        );
+
+        let check_bioses_at_launch = gui_component::make(SwitchComponent::new(false));
+        check_bioses_at_launch
+            .borrow_mut()
+            .set_state(settings::get_bool("CheckBiosesAtLaunch"));
+        s.add_with_label(
+            tr("CHECK BIOS FILES BEFORE RUNNING A GAME"),
+            check_bioses_at_launch.clone(),
+        );
+        s.add_save_func(move || {
+            settings::set_bool(
+                "CheckBiosesAtLaunch",
+                check_bioses_at_launch.borrow().get_state(),
+            );
+        });
+    }
+
     // Custom config for systems
     s.add_group(tr("SAVESTATES"));
 
@@ -362,6 +398,9 @@ fn open_games_settings() {
             "global.integerscale",
         );
     }
+
+    // Shaders preset, Video Filters, decorations
+    rendering::add_rendering_rows(&mut s);
 
     // latency reduction
     if !has_global_feature("runahead") {
@@ -1000,6 +1039,20 @@ fn open_updates_settings() {
 
     s.add_group(tr("DOWNLOADS"));
 
+    if api_system::is_scripting_supported(ScriptId::BatoceraStore) {
+        s.add_entry(
+            tr("CONTENT DOWNLOADER"),
+            true,
+            Some(Rc::new(|| {
+                if check_network() {
+                    store::open();
+                }
+            })),
+            false,
+            false,
+        );
+    }
+
     // Themes installer/browser
     s.add_entry(
         tr("THEMES"),
@@ -1012,6 +1065,23 @@ fn open_updates_settings() {
         false,
         false,
     );
+
+    // integration with theBezelProject
+    if api_system::is_scripting_supported(ScriptId::Decorations)
+        && api_system::is_scripting_supported(ScriptId::TheBezelProject)
+    {
+        s.add_entry(
+            tr("THE BEZEL PROJECT"),
+            true,
+            Some(Rc::new(|| {
+                if check_network() {
+                    bezel::open();
+                }
+            })),
+            false,
+            false,
+        );
+    }
 
     if api_system::is_scripting_supported(ScriptId::Upgrade) {
         s.add_group(tr("SOFTWARE UPDATES"));
@@ -1036,6 +1106,33 @@ fn open_updates_settings() {
                 }
             })));
         s.add_with_label(tr("UPDATE TYPE"), list);
+
+        // Start update
+        s.add_entry(
+            if update::state() == update::UpdateState::UpdateReady {
+                tr("APPLY UPDATE")
+            } else {
+                tr("START UPDATE")
+            },
+            true,
+            Some(Rc::new(|| match update::state() {
+                update::UpdateState::UpdateReady => {
+                    quit_es(QuitMode::Restart);
+                }
+                update::UpdateState::UpdaterRunning => {
+                    window::push_gui(gui_component::make(GuiMsgBox::new(tr(
+                        "UPDATER IS ALREADY RUNNING",
+                    ))));
+                }
+                update::UpdateState::NoUpdate => {
+                    if check_network() {
+                        update::open();
+                    }
+                }
+            })),
+            false,
+            false,
+        );
     }
 
     window::push_gui(gui_component::make(s));
@@ -1094,6 +1191,11 @@ pub(super) fn open_system_informations() {
                 s.add_with_label(tr(&label), value_text(&value));
             }
         }
+    }
+
+    s.add_group(tr("VIDEO DRIVER"));
+    for (label, value) in renderer::get_driver_information() {
+        s.add_with_label(tr(&label), value_text(&value));
     }
 
     window::push_gui(gui_component::make(s));

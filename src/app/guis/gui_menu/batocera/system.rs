@@ -113,6 +113,22 @@ pub(in super::super) fn open_system_settings() {
     add_screen_rows(&mut s, &flags);
     add_overclock_row(&mut s, &flags);
 
+    s.add_entry(
+        tr("DMD"),
+        true,
+        Some(Rc::new(super::hardware::open_dmd_settings)),
+        false,
+        false,
+    );
+    s.add_entry(
+        tr("MULTISCREENS"),
+        true,
+        Some(Rc::new(super::hardware::open_multiscreens_settings)),
+        false,
+        false,
+    );
+    super::hardware::add_led_rows(&mut s);
+
     s.add_group(tr("STORAGE"));
     add_storage_rows(&mut s, &flags);
 
@@ -690,8 +706,9 @@ pub(super) fn storage_entry(line: &str) -> Option<(String, String, String)> {
     ))
 }
 
-/// STORAGE DEVICE (`batocera-config storage`) and EXTRA DRIVE FILESYSTEM
-/// TYPE (`system.external_disk_format`).
+/// STORAGE DEVICE (`batocera-config storage`), BACKUP USER DATA, INSTALL
+/// ON A NEW DISK, EJECT AN EXTRA DISK and EXTRA DRIVE FILESYSTEM TYPE
+/// (`system.external_disk_format`).
 fn add_storage_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     // Storage device
     let available = api_system::get_available_storage_devices();
@@ -721,6 +738,35 @@ fn add_storage_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             });
         }
     }
+
+    // backup
+    if api_system::is_scripting_supported(ScriptId::Backup) {
+        s.add_entry(
+            tr("BACKUP USER DATA"),
+            true,
+            Some(Rc::new(super::disks::open_backup_start)),
+            false,
+            false,
+        );
+    }
+
+    if api_system::is_scripting_supported(ScriptId::Install) {
+        s.add_entry(
+            tr("INSTALL ON A NEW DISK"),
+            true,
+            Some(Rc::new(super::disks::open_install_start)),
+            false,
+            false,
+        );
+    }
+
+    s.add_entry(
+        tr("EJECT AN EXTRA DISK"),
+        true,
+        Some(Rc::new(super::disks::open_unmount_drive_settings)),
+        false,
+        false,
+    );
 
     // Load saved preference (default to btrfs)
     let mut selected_format = system_conf::get("system.external_disk_format");
@@ -945,6 +991,16 @@ pub(super) fn open_developer_settings() {
                     create_support_file,
                 );
             })),
+            false,
+            false,
+        );
+    }
+
+    if api_system::is_scripting_supported(ScriptId::DiskFormat) {
+        s.add_entry(
+            tr("FORMAT A DISK"),
+            true,
+            Some(Rc::new(super::disks::open_format_drive_settings)),
             false,
             false,
         );

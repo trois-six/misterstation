@@ -48,6 +48,7 @@ use std::sync::Arc;
 use super::gui_emulator_settings::is_mister_mode;
 use super::gui_file_browser::FileTypes;
 use super::gui_settings::GuiSettings;
+use crate::app::api_system;
 use crate::app::custom_features::{
     self, CustomFeatures, Feature, Flags, Preset, SliderParams, Target, storage_name,
 };
@@ -794,11 +795,37 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             let auto_value = if system_list { "auto" } else { "" };
 
             let mut entries = vec![(tr("AUTO").to_owned(), auto_value.to_owned())];
-            for choice in feat.available_choices() {
-                entries.push((
-                    tr_game_option(&choice.name).to_owned(),
-                    choice.value.clone(),
-                ));
+            // on a Batocera installation, Batocera's lists: the shader
+            // sets, video filters and decoration sets installed
+            let installed = batocera_system_list(kind);
+            let mut decoration_sets = None;
+            match installed {
+                Some(BatoceraList::Names(names)) => {
+                    if !names.is_empty() {
+                        entries.push((tr("NONE").to_owned(), "none".to_owned()));
+                    }
+                    for name in names {
+                        let label = tr_game_option(&string_util::to_upper(&name)).to_owned();
+                        entries.push((label, name));
+                    }
+                }
+                Some(BatoceraList::Decorations(sets)) => {
+                    if !sets.is_empty() {
+                        entries.push((tr("NONE").to_owned(), "none".to_owned()));
+                        for set in &sets {
+                            entries.push((set.name.clone(), set.name.clone()));
+                        }
+                        decoration_sets = Some(Rc::new(sets));
+                    }
+                }
+                None => {
+                    for choice in feat.available_choices() {
+                        entries.push((
+                            tr_game_option(&choice.name).to_owned(),
+                            choice.value.clone(),
+                        ));
+                    }
+                }
             }
             let selected = if stored.is_empty() {
                 auto_value.to_owned()
@@ -809,6 +836,10 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
                 entries.push((selected.clone(), selected.clone()));
             }
             let list = option_list(name, &entries, &selected);
+            if let Some(sets) = decoration_sets {
+                list.borrow_mut()
+                    .set_row_template(Some(decoration_row_template(sets)));
+            }
 
             let mut desc = description.to_owned();
             if !inherited.is_empty()
@@ -828,6 +859,116 @@ pub(crate) fn add_feature_item(settings: &mut GuiSettings, feat: &Feature, confi
             });
         }
     }
+}
+
+/// What a Batocera installation fills a system list with.
+enum BatoceraList {
+    /// Shader sets or video filters.
+    Names(Vec<String>),
+    Decorations(Vec<api_system::DecorationSetInfo>),
+}
+
+/// On a Batocera installation, the installed shader sets
+/// (`getShaderList`), video filters (`getVideoFilterList`) or decoration
+/// sets (`getDecorationsSets` of the system on screen) of a `shaders` /
+/// `shaderset`, `videofilters` or `decorations` / `bezel` option, as
+/// Batocera's `addFeatureItem` lists them; `None` elsewhere (the
+/// catalog's choices).
+fn batocera_system_list(kind: Preset) -> Option<BatoceraList> {
+    if !crate::core::installation::is_batocera() {
+        return None;
+    }
+    match kind {
+        Preset::Shaders => Some(BatoceraList::Names(api_system::get_shader_list())),
+        Preset::VideoFilters => Some(BatoceraList::Names(api_system::get_video_filter_list())),
+        Preset::Decorations => Some(BatoceraList::Decorations(api_system::get_decorations_sets(
+            current_system_name().as_deref(),
+        ))),
+        _ => None,
+    }
+}
+
+/// The name of the system on screen (`ViewController::get()->getState().
+/// getSystem()`), none before the views exist.
+pub(crate) fn current_system_name() -> Option<String> {
+    if !crate::app::views::view_controller::is_initialized() {
+        return None;
+    }
+    crate::app::views::view_controller::get()
+        .get_state()
+        .system()
+        .map(|s| s.get_name().to_owned())
+}
+
+/// `GuiMenu::createDecorationItemTemplate`: a decoration set's popup row,
+/// its name (AUTO, NONE, or the set's in capitals, `_` as spaces) and its
+/// preview (at most 14 % of the screen, tinted with the menu's text color
+/// as Batocera does).
+pub(crate) fn decoration_row_template(
+    sets: Rc<Vec<api_system::DecorationSetInfo>>,
+) -> crate::core::components::option_list_component::RowTemplate<String> {
+    use crate::core::components::image_component::ImageComponent;
+    use crate::core::components::menu_theme::menu_theme;
+    use crate::core::components::text_component::TextComponent;
+    use crate::core::gui_component::BasicComponent;
+    use crate::core::math::Vec2;
+    use crate::core::renderer;
+    use crate::core::resources::font::Alignment;
+
+    Rc::new(move |data: &String, row: &mut ComponentListRow| {
+        let (sw, sh) = (
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+        let max_size = Vec2::new(sw * 0.14, sh * 0.14);
+        let padding = (sh * 0.01) as i32 as f32;
+        let theme = menu_theme();
+
+        // spacer between icon and text
+        let mut spacer = BasicComponent::default();
+        spacer.set_size(padding, 0.0);
+        row.add_element(gui_component::make(spacer), false, true);
+
+        let label = if data.is_empty() {
+            tr("AUTO").to_owned()
+        } else if data == "none" {
+            tr("NONE").to_owned()
+        } else {
+            string_util::to_upper(&data.replace('_', " "))
+        };
+        row.add_element(
+            gui_component::make(TextComponent::with_text(
+                &label,
+                theme.text_font(),
+                theme.text_color,
+                Alignment::Left,
+            )),
+            true,
+            true,
+        );
+
+        // image
+        let image_url = sets
+            .iter()
+            .rev()
+            .find(|set| set.name == *data)
+            .map(|set| set.image_url.as_str())
+            .unwrap_or("");
+        if !image_url.is_empty() {
+            let mut icon = ImageComponent::new_ex(true, false);
+            icon.set_max_size_v(max_size);
+            icon.set_image(image_url, false);
+            icon.set_color_shift(theme.text_color);
+            // setPadding: the picture inside a box `padding` larger
+            let size = icon.get_size();
+            let mut boxed = BasicComponent::default();
+            boxed.set_size(size.x + padding * 2.0, size.y + padding * 2.0);
+            icon.set_position(padding, padding, 0.0);
+            let icon = gui_component::make(icon);
+            boxed.base.add_child(icon);
+            row.add_element(gui_component::make(boxed), false, true);
+        }
+    })
 }
 
 /// A slider row; the value is stored when it was moved.

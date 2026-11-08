@@ -125,6 +125,12 @@ impl State {
         ));
         self.system.clone().expect("state has a system")
     }
+
+    /// The system of the state, if any (Batocera's `getSystem()` without
+    /// ES's assertion: `nullptr` there).
+    pub fn system(&self) -> Option<&SystemDataRef> {
+        self.system.as_ref()
+    }
 }
 
 /// The animation slots of the controller (`GuiComponent::mAnimationMap`),
@@ -343,6 +349,28 @@ pub fn game_transition_style() -> String {
 
 /// The durations (out, back in) of the launch effect `transition_style`
 /// ([`game_transition_style`]) and whether it fades instead of zooming.
+/// Batocera's BIOS test of `checkLaunchOptions`, on a Batocera
+/// installation only: with CHECK BIOS FILES BEFORE RUNNING A GAME and
+/// `batocera-systems`, whether the game's system misses a BIOS file
+/// (`batocera-systems --filter <system>`, run on the UI thread as Batocera
+/// does).
+///
+/// Batocera bug fixed: Batocera looked the files up under the name of the
+/// system the game was shown in, so a game launched from a collection
+/// (favorites, last played...) was never checked; the game's own system
+/// is both the filter and the name looked up.
+fn missing_bios_at_launch(game: &FileDataRef) -> bool {
+    use crate::app::api_system::{self, ScriptId};
+    if !crate::core::installation::is_batocera()
+        || !settings::get_bool("CheckBiosesAtLaunch")
+        || !api_system::is_scripting_supported(ScriptId::BiosInformation)
+    {
+        return false;
+    }
+    let system = game.get_source_file_data().get_system();
+    api_system::has_missing_bios(system.get_name())
+}
+
 fn launch_durations(transition_style: &str) -> (i32, i32, bool) {
     match transition_style {
         "fade" => (800, 800, true),
@@ -1057,6 +1085,28 @@ impl ViewController {
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
                 tr(
                     "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\nDO YOU WANT TO LAUNCH IT ANYWAY?",
+                ),
+                tr("YES"),
+                Some(Rc::new(move || {
+                    let game = game.clone();
+                    // the message box is handling this input
+                    window::defer(move || get().launch_ex(&game, center_camera_on, false));
+                })),
+                tr("NO"),
+                None,
+                "",
+                None,
+            )));
+            return;
+        }
+
+        // Batocera's checkLaunchOptions on a Batocera installation: the
+        // system misses a BIOS file
+        if check_launch_options && missing_bios_at_launch(game) {
+            let game = game.clone();
+            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                tr(
+                    "WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\nDO YOU WANT TO LAUNCH IT ANYWAY?",
                 ),
                 tr("YES"),
                 Some(Rc::new(move || {
