@@ -2403,11 +2403,13 @@ mod tests {
         img
     }
 
-    /// Waits (10 s at most) for `done`, updating `img` between checks
+    /// Waits (60 s at most) for `done`, updating `img` between checks
     /// when `update` is set.
+    // generous: under qemu on a loaded machine the shared texture loader
+    // thread may take seconds to reach this test's file
     fn wait_for(img: &mut ImageComponent, update: bool, done: impl Fn(&ImageComponent) -> bool) {
         let start = Instant::now();
-        while !done(img) && start.elapsed() < std::time::Duration::from_secs(10) {
+        while !done(img) && start.elapsed() < std::time::Duration::from_secs(60) {
             std::thread::sleep(std::time::Duration::from_millis(1));
             if update {
                 img.update(0);
