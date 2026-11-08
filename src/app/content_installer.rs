@@ -47,10 +47,16 @@
 //! the storage (10-100 MB for most themes). The worker ends as soon as the
 //! queue is empty.
 //!
-//! Not added: Batocera's bezel installer (`batocera-es-thebezelproject`,
-//! decorations are not part of the port: inventory item L8, class B) and
-//! its package store (`batocera-store`, pacman packages of Batocera's
-//! distribution).
+//! # Bezels and packages (Batocera installation)
+//!
+//! On a Batocera installation the queue also installs and removes the
+//! bezel project's bezels (`batocera-es-thebezelproject install|remove
+//! <system>`) and the content downloader's packages (`batocera-store
+//! install|remove <package>`) through Batocera's scripts
+//! ([`enqueue_script`]): the script's output lines move the card (a line
+//! `<text> >>> <percent>` sets the bar, another line hides it), its exit
+//! code decides the toast. The script's pipe is read as it writes: the
+//! worker sleeps between two lines.
 
 use std::cell::RefCell;
 use std::collections::{HashSet, VecDeque};
@@ -87,14 +93,21 @@ const DOWNLOAD_POLL: Duration = Duration::from_millis(200);
 /// The branch downloaded when GitHub does not say (Batocera's).
 const DEFAULT_BRANCH: &str = "master";
 
-/// `ContentInstaller::ContentType` (the bezel and store types are not
-/// added, see the module docs).
+/// `ContentInstaller::ContentType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ContentType {
     /// `CONTENT_THEME_INSTALL`: install or update a theme.
     ThemeInstall,
     /// `CONTENT_THEME_UNINSTALL`.
     ThemeUninstall,
+    /// `CONTENT_BEZEL_INSTALL`: a system's bezels of the bezel project.
+    BezelInstall,
+    /// `CONTENT_BEZEL_UNINSTALL`.
+    BezelUninstall,
+    /// `CONTENT_STORE_INSTALL`: a package of the content downloader.
+    StoreInstall,
+    /// `CONTENT_STORE_UNINSTALL`.
+    StoreUninstall,
 }
 
 impl ContentType {
@@ -103,6 +116,10 @@ impl ContentType {
         match self {
             Self::ThemeInstall => tr("THEME INSTALLED SUCCESSFULLY"),
             Self::ThemeUninstall => tr("THEME UNINSTALLED SUCCESSFULLY"),
+            Self::BezelInstall => tr("BEZELS INSTALLED SUCCESSFULLY"),
+            Self::BezelUninstall => tr("BEZELS UNINSTALLED SUCCESSFULLY"),
+            Self::StoreInstall => tr("PACKAGE INSTALLED SUCCESSFULLY"),
+            Self::StoreUninstall => tr("PACKAGE REMOVED SUCCESSFULLY"),
         }
     }
 }
@@ -629,7 +646,10 @@ pub fn uninstall_theme(
 /// A queued item, with what the worker needs (read on the UI thread).
 struct Job {
     kind: ContentType,
-    theme: BatoceraTheme,
+    /// The item's name (`contentName`).
+    name: String,
+    /// The theme of a theme job.
+    theme: Option<BatoceraTheme>,
     install_folder: String,
 }
 
@@ -678,10 +698,7 @@ impl Queue {
         self.processing
             .as_ref()
             .is_some_and(|(k, n)| *k == kind && n == name)
-            || self
-                .queue
-                .iter()
-                .any(|j| j.kind == kind && j.theme.name == name)
+            || self.queue.iter().any(|j| j.kind == kind && j.name == name)
     }
 
     /// `updateNotificationComponentTitle`.
@@ -699,18 +716,38 @@ impl Queue {
 /// worker if needed. False when it is already queued or in progress.
 /// To be called on the UI thread.
 pub fn enqueue(kind: ContentType, theme: &BatoceraTheme) -> bool {
-    let install_folder = install_folder();
+    push(Job {
+        kind,
+        name: theme.name.clone(),
+        theme: Some(theme.clone()),
+        install_folder: install_folder(),
+    })
+}
 
+/// `ContentInstaller::Enqueue(window, type, name)` for the bezels and the
+/// packages (Batocera's scripts, see the module docs). False when it is
+/// already queued or in progress. To be called on the UI thread.
+pub fn enqueue_script(kind: ContentType, name: &str) -> bool {
+    debug_assert!(!matches!(
+        kind,
+        ContentType::ThemeInstall | ContentType::ThemeUninstall
+    ));
+    push(Job {
+        kind,
+        name: name.to_owned(),
+        theme: None,
+        install_folder: String::new(),
+    })
+}
+
+/// Queues `job` and starts the worker if needed.
+fn push(job: Job) -> bool {
     let mut q = queue();
-    if q.contains(kind, &theme.name) {
+    if q.contains(job.kind, &job.name) {
         return false;
     }
 
-    q.queue.push_back(Job {
-        kind,
-        theme: theme.clone(),
-        install_folder,
-    });
+    q.queue.push_back(job);
 
     if !q.running {
         let ui = window::ui_thread();
@@ -770,7 +807,7 @@ fn worker() {
     while let Some(job) = q.queue.pop_front() {
         q.current += 1;
         q.update_title();
-        q.processing = Some((job.kind, job.theme.name.clone()));
+        q.processing = Some((job.kind, job.name.clone()));
         let card = q.card.clone();
         let ui = q.ui.clone();
         drop(q);
@@ -782,29 +819,30 @@ fn worker() {
                 card.update_text(text, "");
             }
         };
-        let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match job.kind {
-            ContentType::ThemeInstall => install_theme(&job.theme, &job.install_folder, &progress),
-            ContentType::ThemeUninstall => {
-                uninstall_theme(&job.theme, &job.install_folder, &progress)
+        let run = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            match (job.kind, &job.theme) {
+                (ContentType::ThemeInstall, Some(theme)) => {
+                    install_theme(theme, &job.install_folder, &progress)
+                }
+                (ContentType::ThemeUninstall, Some(theme)) => {
+                    uninstall_theme(theme, &job.install_folder, &progress)
+                }
+                (kind, _) => run_script(kind, &job.name, card.as_ref()),
             }
         }));
         let result = run.unwrap_or_else(|_| Err(tr("INTERNAL ERROR").to_owned()));
 
         let success = result.is_ok();
         let message = match &result {
-            Ok(()) => format!(
-                "{ICONINDEX}{} : {}",
-                job.theme.name,
-                job.kind.success_message()
-            ),
+            Ok(()) => format!("{ICONINDEX}{} : {}", job.name, job.kind.success_message()),
             Err(e) => {
-                log::error!("ContentInstaller: {} failed: {e}", job.theme.name);
+                log::error!("ContentInstaller: {} failed: {e}", job.name);
                 format!("{ICONINDEX}{}: {e}", tr("AN ERROR OCCURRED"))
             }
         };
         if let Some(ui) = &ui {
             ui.display_notification_message(&message, -1);
-            let (kind, name) = (job.kind, job.theme.name.clone());
+            let (kind, name) = (job.kind, job.name.clone());
             ui.post(move || on_content_installed(kind, &name, success));
         }
 
@@ -821,6 +859,57 @@ fn worker() {
     q.ui = None;
     drop(q);
     IDLE.notify_all();
+}
+
+/// A bezel or package job: Batocera's script, its lines moving the card;
+/// the script's last line is the error.
+fn run_script(
+    kind: ContentType,
+    name: &str,
+    card: Option<&AsyncNotificationHandle>,
+) -> Result<(), String> {
+    use crate::app::api_system;
+    let progress = |info: &str| {
+        if let Some(card) = card {
+            update_notification_content(card, info);
+        }
+    };
+    let (last, code) = match kind {
+        ContentType::BezelInstall => api_system::install_batocera_bezel(name, &progress),
+        ContentType::BezelUninstall => api_system::uninstall_batocera_bezel(name, &progress),
+        ContentType::StoreInstall => api_system::install_batocera_store_package(name, &progress),
+        ContentType::StoreUninstall => {
+            api_system::uninstall_batocera_store_package(name, &progress)
+        }
+        ContentType::ThemeInstall | ContentType::ThemeUninstall => {
+            return Err(tr("INTERNAL ERROR").to_owned());
+        }
+    };
+    if code == 0 { Ok(()) } else { Err(last) }
+}
+
+/// `updateNotificationComponentContent(info)`: a `<text> >>> <percent>`
+/// line sets the text and the bar, another line the text without a bar.
+pub(crate) fn update_notification_content(card: &AsyncNotificationHandle, info: &str) {
+    let (text, percent) = parse_progress_line(info);
+    card.update_percent(percent);
+    card.update_text(&text, "");
+}
+
+/// A script's progress line: the text before `>>>` and the number after
+/// it (`>`, `%` and spaces removed, `atoi`), or the line and -1.
+pub(crate) fn parse_progress_line(info: &str) -> (String, i32) {
+    match info.find(">>>") {
+        Some(pos) => {
+            let percent: String = info[pos..]
+                .chars()
+                .filter(|c| !matches!(c, '>' | '%' | ' '))
+                .collect();
+            let value = crate::app::meta_data::atoi(&percent);
+            (info[..pos].trim().to_owned(), value)
+        }
+        None => (info.to_owned(), -1),
+    }
 }
 
 /// Waits until the worker has ended (tests).

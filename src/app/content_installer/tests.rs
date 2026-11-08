@@ -438,3 +438,61 @@ fn dropped_listeners_are_not_called() {
     on_content_installed(ContentType::ThemeInstall, "x", true);
     assert_eq!(calls.borrow().len(), 1);
 }
+
+#[test]
+fn progress_lines_set_the_text_and_the_bar() {
+    assert_eq!(
+        parse_progress_line("12 of 600 MB downloaded ... >>> 2%"),
+        ("12 of 600 MB downloaded ...".to_owned(), 2)
+    );
+    assert_eq!(
+        parse_progress_line("[1.2MiB] - 'pack' >>>45"),
+        ("[1.2MiB] - 'pack'".to_owned(), 45)
+    );
+    assert_eq!(
+        parse_progress_line("Extracting files ..."),
+        ("Extracting files ...".to_owned(), -1)
+    );
+}
+
+#[test]
+fn bezels_and_packages_run_batocera_s_scripts() {
+    use crate::app::api_system::runner as fake;
+    let _env = Env::new();
+    fake::reset();
+    fake::share();
+    fake::set_output(
+        "batocera-es-thebezelproject install 'snes'",
+        &["Downloading >>> 50%", "done"],
+        0,
+    );
+    fake::set_output("batocera-store install 'pack'", &["Download error!"], 1);
+    let (_listener, calls) = listen();
+
+    assert!(enqueue_script(ContentType::BezelInstall, "snes"));
+    wait_idle();
+    assert!(enqueue_script(ContentType::StoreInstall, "pack"));
+    wait_idle();
+    assert_eq!(
+        drain(),
+        [
+            "\u{F019} snes : BEZELS INSTALLED SUCCESSFULLY",
+            "\u{F019} AN ERROR OCCURRED: Download error!",
+        ]
+    );
+    assert_eq!(
+        *calls.borrow(),
+        [
+            (ContentType::BezelInstall, "snes".to_owned(), true),
+            (ContentType::StoreInstall, "pack".to_owned(), false),
+        ]
+    );
+    assert_eq!(
+        fake::take_commands(),
+        [
+            "batocera-es-thebezelproject install 'snes'",
+            "batocera-store install 'pack'",
+        ]
+    );
+    fake::reset();
+}
