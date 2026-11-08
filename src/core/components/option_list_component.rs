@@ -74,16 +74,22 @@ impl OptionListPopup {
 
         for (i, it) in parent.entries.iter().enumerate() {
             row.elements.clear();
-            row.add_element(
-                gui_component::make(TextComponent::with_text(
-                    &string_util::to_upper(&it.name),
-                    font.clone(),
-                    theme.text_color,
-                    Alignment::Left,
-                )),
-                true,
-                true,
-            );
+            // Batocera's row template (`setRowTemplate`) builds the row's
+            // elements from the entry's object
+            if let Some(template) = &parent.row_template {
+                template(&it.object, &mut row);
+            } else {
+                row.add_element(
+                    gui_component::make(TextComponent::with_text(
+                        &string_util::to_upper(&it.name),
+                        font.clone(),
+                        theme.text_color,
+                        Alignment::Left,
+                    )),
+                    true,
+                    true,
+                );
+            }
 
             let weak_parent = parent.self_weak.clone();
             if multi_select {
@@ -230,6 +236,9 @@ impl GuiComponent for OptionListPopup {
 /// selected object.
 pub type SelectedChangedCallback<T> = Rc<dyn Fn(&T)>;
 
+/// Batocera's row template: fills a popup row from an entry's object.
+pub type RowTemplate<T> = Rc<dyn Fn(&T, &mut ComponentListRow)>;
+
 /// `template<typename T> class OptionListComponent`.
 pub struct OptionListComponent<T: Clone + 'static> {
     base: GuiComponentBase,
@@ -247,6 +256,8 @@ pub struct OptionListComponent<T: Clone + 'static> {
 
     /// Batocera's `mSelectedChangedCallback`.
     selected_changed: Option<SelectedChangedCallback<T>>,
+    /// Batocera's `mAddRowCallback` (`setRowTemplate`).
+    row_template: Option<RowTemplate<T>>,
 }
 
 impl<T: Clone + 'static> OptionListComponent<T> {
@@ -264,6 +275,7 @@ impl<T: Clone + 'static> OptionListComponent<T> {
                 entries: Vec::new(),
                 self_weak: self_weak.clone(),
                 selected_changed: None,
+                row_template: None,
             })
         });
         list.borrow_mut().init();
@@ -414,6 +426,12 @@ impl<T: Clone + 'static> OptionListComponent<T> {
     /// `invalidate` (Batocera): the text follows the entries again.
     pub fn invalidate(&mut self) {
         self.on_selected_changed();
+    }
+
+    /// `setRowTemplate(callback)` (Batocera): the popup's rows are built
+    /// by `template` from each entry's object instead of its name.
+    pub fn set_row_template(&mut self, template: Option<RowTemplate<T>>) {
+        self.row_template = template;
     }
 
     /// `setSelectedChangedCallback` (Batocera): `callback` runs with the
