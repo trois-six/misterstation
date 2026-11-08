@@ -4,7 +4,7 @@ title: Gamelist components (TextListComponent, RatingComponent, GridTileComponen
 description: How ES's TextListComponent, RatingComponent, GridTileComponent and ImageGridComponent map to MiSTerStation's Rust modules, with the generic API the views use, the quirks kept and the deliberate differences.
 tags: [porting, es-app, es-core, components, textlist, rating, imagegrid, gridtile]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
 sources:
   - { id: es-textlist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h, title: TextListComponent.h }
   - { id: es-rating, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/RatingComponent.cpp, title: RatingComponent.cpp }
@@ -122,6 +122,7 @@ synchronous `setImage` like ES (dynamic textures; the views use
 | TextList `mViewportHeight` | uninitialized until the first render (undefined behavior) | 0 |
 | GridTile `mSelected` | read uninitialized by the constructor's `setSelected(false, false)` (undefined behavior) | starts `false` |
 | ImageGrid integer divisions by a zero grid dimension | undefined behavior (after ES logs "dimension below 1") | 0, no panic on a broken theme |
+| ImageGrid tiles built after the entries were first drawn (`ImageGridComponent.h`: `applyTheme`'s `buildTiles()` for a theme without default `gridtile`, run again on a theme reload; `render` clearing `mEntriesDirty` with no tiles yet) | tiles never loaded: frames without images, names or flags[^es-imagegrid] | such tiles are loaded at the next frame (`entries_dirty` set again, cleared only once tiles show the entries) |
 | Rating `setValue` with no number | `std::stof` throws and ES terminates (crash on a bad gamelist value) | logs an error, value 0 |
 | Rating `setValue` out of `float` range | `std::stof` throws (crash) | `strtof`'s result, clamped to [0, 1] |
 

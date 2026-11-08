@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:46:01Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T08:00:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -206,7 +206,7 @@ in Batocera ([rendering notes](/porting/batocera-theme-rendering.md),
   Batocera installation): the opening animations (main menu, game list
   options, quick access) and the game menu's side panel, the blinking
   text cursor, RESET in ES's text-edit popup, the wider slider on small
-  outputs. The menus keep ES's look with RetroPie themes.
+  outputs.
 * `FontScale` (Batocera's `ScreenSettings::fontScale`[^b-renderer]): every
   font but the menu theme's is 1.31 times larger below 720 output lines,
   1.5 times below 320, or the `FontScale` setting
@@ -472,6 +472,35 @@ the shader (recursively), filter and decoration folders when it opens
 (about ten folders on the Pi); the update's ready card costs nothing
 until the restart.
 
+# Every theme parsed by Batocera's rules
+
+On a Batocera installation the `auto` theme dialect is `batocera`
+(`DialectSetting::on_installation`, applied by
+`ThemeEnvironment::from_settings`): every theme is parsed by Batocera's
+rules, as Batocera's ES does, RetroPie themes included. The visible
+effect on the owner's cabinet: the `menu` view of a "dual" theme such as
+Neon-Magenta or Slick-MOD (`formatVersion` 4, a `menu` view in its
+`settings.xml`, which ES ignores) styles the menus as in Batocera (dark
+frame, the theme's fonts and selector colors) instead of ES's white
+frame. Batocera's own `ThemeMenu` defaults are ES's (white frame,
+`:/frame.png`): the dark look comes from the themes. `ThemeDialect`
+`retropie` still forces ES's parse. Elsewhere `auto` keeps ES's parse for
+every theme ES loads. The system and game list views of the owner's five
+themes (Alekfull-ARTFLIX, es-theme-carbon, NeoGeo, Neon-Magenta,
+Slick-MOD) were compared with the cabinet's Batocera screenshots in both
+dialects (a fake Batocera root under bubblewrap, the cabinet's gamelists
+and settings): identical but for the menus.
+
+# Other Batocera behaviors with every theme
+
+* System order with `SortSystems` empty (the owner's setting): Batocera's
+  (the game systems as loaded, the custom collections by name, the
+  automatic collections, then the bundle); ES's `SortAllSystems`, which
+  Batocera does not have, is ignored there
+  ([collections notes](/porting/app-collections.md)).
+* `md_genre`: the genres in the UI language (Batocera's `getGenre()`,
+  [game list notes](/porting/batocera-gamelist.md)).
+
 # Verification
 
 Unit tests: `installation` (marker, compositor variables, launch command
@@ -482,7 +511,8 @@ and exit status, the files in the configuration folder), `paths`
 `es_main` (startup language), `platform` (quit flags), `input_config`,
 `gui_input_config` and `switch_component` (buttons), `menu_theme`,
 `gui_text_edit_popup`, `environment` and `font` (behaviors, font
-scale and default font), `text_list_component`, `batocera_details` and
+scale, default font, the dialect on the installation),
+`collection_system_manager` (system order), `text_list_component`, `batocera_details` and
 `video_game_list_view` (text list layout and video snapshot with a
 RetroPie theme), `api_system` (scripts, quoting, parsing, with the
 commands' fake), `gui_menu::batocera` (main menu, submenus, scripts run

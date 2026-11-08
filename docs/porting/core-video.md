@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:19:31Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -255,6 +255,15 @@ once playing.
 | omxplayer: an unknown `ScreenRotate` leaves the window/orientation buffers uninitialized | empty strings |
 | `writeSubtitle` crashes when the file cannot be created | logged instead |
 | `mFadeIn` is uninitialized until a start or `setImage` | 0 |
+
+Not an ES bug but the player's own: swscale's SIMD converters write whole
+vectors, past the end of a row whose size is not a multiple of theirs
+(into the next row, written after it). The last row's excess went past
+the frame buffer and corrupted the heap on x86-64 (a 618-pixel wide
+`md_video` of the NeoGeo theme, `malloc(): corrupted top size`): frame
+buffers keep `SWS_TAIL` (256) bytes of spare capacity after the frame
+(`ffmpeg_sys::Media::convert`), allocated once per buffer and never
+read.
 
 ## Deliberate differences
 

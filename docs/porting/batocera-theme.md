@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -65,6 +65,11 @@ version 7 pays one strict parse aborted at its first Batocera construct;
 the root file is then remembered (`clear_dialect_cache`, also called by
 `set_environment`) so the other systems sharing it skip that parse.
 
+On a Batocera installation `auto` is `batocera` for every theme
+(`DialectSetting::on_installation`, owner's decision: Batocera's behavior
+there with every theme), see the
+[installation notes](/porting/batocera-installation.md).
+
 ## Environment
 
 `ThemeData` never reads the settings or the renderer (its tests and the
@@ -86,6 +91,17 @@ output_h)` builds it from the settings without creating missing ones:
 | `theme_set` | `ThemeSet` | Batocera's `next-pixel` / `alekfull` transition rule |
 | `settings` | a lookup that must not create settings | subset selections, `settings.<name>` |
 | `translate` | `_()` | expression functions |
+
+The environment is a thread-local of the UI thread. With
+`ThreadedLoading` (Batocera's default) the system themes load on
+`ThreadPool` workers: each work item installs the UI thread's
+environment first (`EnvironmentSeed`: the environment without its
+closures, the settings lookup rebuilt on the worker; one clone of a few
+strings per system). Before this, the workers parsed the game systems'
+themes in the default environment (English, no screen size, no output
+font scales, no subset selections or `ThemeDialect`) while the
+collections, loaded on the UI thread, had the right one: carbon's
+`${lang}` logos were the English ones on a French cabinet.
 
 ## Loading rules (`batocera` dialect)
 

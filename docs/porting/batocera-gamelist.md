@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview and its thumbnail grid, Batocera's new info panel elements and the detailed view's `md_video`, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T14:04:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -124,6 +124,22 @@ mouse click), see "Changes needed elsewhere".
   the root.
 
 ## Info panel (M8, V9, V10, V12)
+
+* `md_thumbnail` in the grid view: Batocera's `DetailedContainer` gives
+  every view its themed `md_thumbnail` (`loadIfThemed`: an image element
+  with properties, not hidden), set to the game's thumbnail (the image
+  without one), a folder's first game having an image; ES's grid view
+  has none. Created with the other new elements of a Batocera theme
+  (`BatoceraDetails`, `on_grid_theme_changed`: the view is named after a
+  custom view, Alekfull-ARTFLIX's `CoinOps Details`), nothing for a
+  RetroPie theme.
+* `md_genre` (and the `{game:genre}` binding): Batocera's `getGenre()`,
+  the game's genres in the UI language (`genres::display_genre`: the ids
+  of the free-text genre, else the `genres` read, through
+  `genreStringFromIds`), the free-text genre when none is known; with a
+  Batocera theme, and on a Batocera installation with every theme. ES's
+  free-text genre elsewhere. Cost: the genre table, loaded on the first
+  game with a genre (already loaded by the genre filters).
 
 * M8 `ScrollLoadMedias`[^b-ilist] (off by default, ES): when on, the detailed,
   video and grid panels update during fast scrolls. The letter overlay is

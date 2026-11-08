@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T22:04:45Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -245,6 +245,7 @@ automatic collections.
 | Value | Order |
 |---|---|
 | `""` | ES's: game systems, custom collections (ES's `SortAllSystems` applies), bundle, automatic collections, random |
+| `""` on a Batocera installation | Batocera's: game systems as loaded, custom collections by name (no `SortAllSystems`, which Batocera does not have), automatic collections, bundle, random |
 | `alpha`, any other value, or no system has metadata | game systems and custom collections by full name, automatic collections, bundle, random |
 | `manufacturer` | collections last (custom before automatic), then manufacturer, release year, name |
 | `hardware` | collections last, then hardware type, name |
@@ -252,9 +253,16 @@ automatic collections.
 | `releaseDate` | release year (collections, year 0, first among equals), name |
 | `subgroup` | collections last, then manufacturer, hardware type (not between collections), release year, name |
 
+* The automatic collections and the bundle are named in the UI language
+  (Batocera's `_("all games")`; English is ES's text): the system's full
+  name only, the declaration keeps the English name (the key of ES's
+  random collection settings); custom collections keep the user's name,
+  genre collections their localized genre, arcade boards their name.
 * Any non-empty value moves the `retropie` (or `retrobat`) system to the
   very end, after the collections (Batocera).
-* The collections' metadata are Batocera's: manufacturer "Collections",
+* The collections' metadata are Batocera's (`SystemData::new_collection`,
+  also read by Batocera themes: `system.manufacturer`, the `manufacturer`
+  feature, `system.sortedBy`): manufacturer "Collections",
   hardware type "custom collection" (custom collections and the bundle)
   or "auto collection", year 0.
 * The sort is stable (`std::sort` in Batocera); keys are computed once
@@ -448,7 +456,7 @@ in fakes) to:
 | Collection lines trimmed; lines starting with `0` skipped | only a trailing `\r` removed; `0...` lines read | ES keys may begin or end with spaces; the `0` test is a Batocera bug (it meant `'\0'`) |
 | Relative paths always written | ES's absolute paths unless `PortableCollections` | ES compatibility |
 | Empty genre / board collections bundled | not bundled either | "hidden when empty" |
-| Bundle added after the automatic collections in every order | ES's place with `SortSystems` empty | ES's order |
+| Bundle added after the automatic collections in every order | ES's place with `SortSystems` empty, except on a Batocera installation | ES's order |
 | ES's collections reworked (favorites without `kodi`, `recent` sorted by hand, no random collection) | ES's collections unchanged | outside these features |
 | Collections populated on a thread pool with `ThreadedLoading` | on the UI thread | `Rc`-based data, like ES's collections here |
 | Dynamic collections evaluated over "all games" (populated for them) | over the game systems | no "all games" copy for them |
