@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:08:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -77,7 +77,7 @@ the porting follow-ups ("ES bug or quirk: to decide").
 | DateTimeEdit shows 01/01/1970 for an unset date | Bug: an unset date shows empty, the editor does not ask to save it and never writes 1970 |
 | Batch scraping replaces sortname, video, marquee and thumbnail | The user's sortname is kept; media paths are replaced as in ES |
 | ImageGrid's SIZE-only theme pass, "no imagegrid" fallback, `centerSelection` offset | Quirk: ES kept |
-| `rasterizeAt` overwrites the source size of a shared texture | Fixed only if the screen comparisons with ES stay identical, else kept: fixed (comparisons and reference tests unchanged) |
+| `rasterizeAt` overwrites the source size of a shared texture | Fixed only if the screen comparisons with ES stay identical, else kept: kept since 2026-11-08 (the theme sweep found pixel-metadata's game list background drawn at its file's size when fixed, full screen in ES; see the [reference playbook](/es-reference.md), "Theme sweep"); a 0x0 raster no longer zeroes the size, and Batocera themes keep the file's size, as Batocera does |
 | Detailed and video views keep the previous game's play count and last played on folders | Bug: cleared on folders |
 | GuiInputConfig has no auto-scroll while holding | Bug: auto-scroll as everywhere else |
 | `ViewController::launch` unchecked dereference, `OptionListComponent::get_selected` panic (select the first entry), `--scrape` SIGINT 50 s sleep, gamelist changed flag never reset, axis jumping from + to - without input, `parseIncludes` accumulated error text | Bugs by the project's rule (crash, hang, extra writes, lost input, wrong message): fixed |

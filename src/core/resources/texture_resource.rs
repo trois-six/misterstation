@@ -627,13 +627,20 @@ impl TextureResource {
             Some(data) => Some(data.clone()),
             None => with_manager(|m| m.get(self.key, true)),
         };
-        // ES bug fixed: ES sets the source size of any texture, but a
-        // bitmap is shared by every image showing the file (`sTextureMap`)
-        // and is not rasterized again: an image sized after another one
-        // took that image's size as the file's (an image without a size
-        // was drawn at the other's size). Only scalable textures, never
-        // shared, take the size they are rasterized at.
-        if self.scalable {
+        // ES quirk: the source size of any texture is set, including a
+        // bitmap shared by every image showing the file (`sTextureMap`):
+        // an image sized after another one takes that image's size as the
+        // file's. Themes rely on it: pixel-metadata's game list draws its
+        // background extra, which has no size, at the full screen size of
+        // the view's built-in background showing the same file.
+        // ES bug fixed: a raster at 0x0 (a tiled image without a size) no
+        // longer zeroes a bitmap's source size, which stopped every later
+        // resize of the images showing it. With Batocera's rendering (a
+        // Batocera theme) a bitmap keeps the file's size, as Batocera's
+        // images size themselves from `getPhysicalSize`.
+        let bitmap_follows =
+            !crate::core::renderer::batocera_rendering() && width > 0 && height > 0;
+        if self.scalable || bitmap_follows {
             self.source_size.set(Vec2::new(width as f32, height as f32));
         }
         let Some(data) = data else { return };
@@ -1113,7 +1120,7 @@ mod tests {
     }
 
     #[test]
-    fn rasterize_at_keeps_the_source_size_of_a_bitmap() {
+    fn rasterize_at_sets_the_source_size_of_a_shared_bitmap() {
         let _lock = crate::core::test_lock::lock();
         let dir = tempfile::tempdir().unwrap();
         let png = dir.path().join("shared.png");
@@ -1121,11 +1128,26 @@ mod tests {
         let a = TextureResource::get(png.to_str().unwrap(), false, false, true, true);
         let b = TextureResource::get(png.to_str().unwrap(), false, false, true, true);
         assert!(Rc::ptr_eq(&a, &b));
-        // one image sized 30x15 does not change the file's size for the
-        // other images showing it
-        a.rasterize_at(30, 15);
+        // ES bug fixed: a 0x0 raster (a tiled image without a size) keeps
+        // the file's size
+        a.rasterize_at(0, 0);
         assert_eq!(b.get_source_image_size(), Vec2::new(4.0, 2.0));
+        // ES quirk: one image sized 30x15 gives that size to the other
+        // images showing the file (pixel-metadata's game list background
+        // relies on it); the texture itself keeps the file's pixels
+        a.rasterize_at(30, 15);
+        assert_eq!(b.get_source_image_size(), Vec2::new(30.0, 15.0));
         assert_eq!(b.get_size(), Vec2i::new(4, 2));
+        drop((a, b));
+
+        // Batocera's rendering: the file's size stays
+        crate::core::renderer::set_batocera_rendering(true);
+        let png = dir.path().join("batocera.png");
+        write_png(&png, 4, 2);
+        let a = TextureResource::get(png.to_str().unwrap(), false, false, true, true);
+        a.rasterize_at(30, 15);
+        crate::core::renderer::set_batocera_rendering(false);
+        assert_eq!(a.get_source_image_size(), Vec2::new(4.0, 2.0));
     }
 
     #[test]

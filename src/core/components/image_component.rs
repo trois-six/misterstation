@@ -2434,12 +2434,12 @@ mod tests {
         assert_eq!(cols, [0xFF0000FF, 0xFF0000FF, 0x0000FFFF, 0x0000FFFF]);
 
         // Without SIZE in `properties`, <maxSize> is ignored and the image
-        // keeps its texture size. ES bug fixed: ES's `rasterizeAt` overwrote
-        // the source size of the shared (cached) frame.png texture, so this
-        // image took the other one's 180x180 instead of the file's 48x48.
+        // keeps its texture size. ES quirk: `rasterizeAt` overwrote the
+        // source size of the shared (cached) frame.png texture, so this
+        // image takes the other one's 180x180 instead of the file's 48x48.
         let mut img2 = ImageComponent::new();
         img2.apply_theme(&theme, "detailed", "md_image", theme_flags::PATH);
-        assert_eq!(img2.get_size(), Vec2::new(48.0, 48.0));
+        assert_eq!(img2.get_size(), Vec2::new(180.0, 180.0));
         assert_eq!(img2.get_texture_size(), Vec2i::new(48, 48));
     }
 

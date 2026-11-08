@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T14:16:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -521,11 +521,12 @@ identical grid screens of the 640x479 home (three key sequences,
 deterministic screenshots); the harness's own `list.png` steps differ
 between runs because the held keys scroll by a timing-dependent number
 of rows. Between the builds, the grid tiles differ by one column of
-pixels on some tiles: that is the `rasterizeAt` fix (below), whose
+pixels on some tiles: that was the `rasterizeAt` fix, whose
 result depended on the order in which the tile and the hidden
 `md_image` sharing its texture were sized (the same build, before,
-drew the tiles differently from run to run); with the fix, runs are
-identical.
+drew the tiles differently from run to run); with the fix, runs were
+identical. The fix was withdrawn on 2026-11-08 (ES quirk kept, see
+"Preserved quirks").
 
 Font paths (wave 6, labels `leftovers-before` / `leftovers-after`):
 `Font::get` canonicalized its path on every call, one `lstat` per path
@@ -1007,7 +1008,7 @@ Marked `// ES bug fixed:` in the code.
 | `TextureData::load` (`TextureData.cpp`[^es-texture-data]) | `substr(size - 4)` throws (crash) on paths shorter than 4 bytes | such paths are not SVGs |
 | `wrapText` (`Font.cpp`[^es-font]) | when the first character of a line is wider than the box and is not whitespace, the cut is 0 and the loop never ends | the line is cut after that character |
 | `ResourceManager::addReloadable` (`ResourceManager.cpp`[^es-resource-manager]) | the reloadable list only drops the entries of destroyed resources in `unloadAll` / `reloadAll` (game launches): it grows by one entry per texture or font ever created (every menu opening, every grid scroll) for as long as no game is launched | the expired entries are dropped when the list is full, before it grows (not while `unloadAll` / `reloadAll` walk it): at most twice the live resources, same order, amortized constant cost |
-| `TextureResource::rasterizeAt` (`TextureResource.cpp`[^es-texture-resource]) | sets `mSourceSize` of any texture, but a bitmap is shared by every image showing the file and is never rasterized again: an image sized after another took that image's size as the file's (an image without a size was drawn at the other's size), and a tiled image without a size zeroed it (a later resize was ignored) | only scalable (SVG) textures, never shared, take the size they are rasterized at; the screen comparisons with ES (system 2988, game list 3379, menu 6038) and the reference tests are unchanged |
+| `TextureResource::rasterizeAt` (`TextureResource.cpp`[^es-texture-resource]) | a tiled image without a size rasterizes its texture at 0x0, which zeroed the source size of every image showing the file (a later resize was ignored) | a 0x0 raster keeps the source size; the overwrite by other sizes is a quirk kept (below) |
 | `sTextureMap` (`TextureResource.cpp`[^es-texture-resource]) | keeps the weak entry of every dropped texture: one per file ever shown (every game image met while scrolling) | expired entries are dropped when the map is full, before it grows: at most about twice the textures alive at once, amortized constant cost |
 | `ImageComponent::render` (`ImageComponent.cpp:417-424`[^es-image-component]) | clears `mAsyncPending` when the texture is ready, as its comment says for failed loads, but without `resize()` for a loaded one: an image not updated (in a view sliding in) was drawn with its previous image's vertices, or none | laid out (`resize()`) before its transform is computed, then drawn in the same frame |
 | `TextureResource::get` (`TextureResource.cpp`[^es-texture-resource]) | a blocking requester (`setImage`) of a file whose texture another image was still loading in the background (`setImageAsync`) got a texture without size: its image was never laid out | such a texture is loaded at once for a blocking requester (queued for an asynchronous one); the same for a texture left for its first draw (`AsyncImages`) |
@@ -1054,6 +1055,21 @@ Marked `// ES bug fixed:` in the code.
   by `strcmp`), and stops reading at the first missing or invalid
   file[^es-mame-names].
 * `TextureData::load` treats any path ending in `.svg` as SVG.
+* `rasterizeAt` sets the source size of any texture, a bitmap shared by
+  every image showing the file included: an image sized after another one
+  takes that image's size as the file's. Fixed on 2026-11-05 because the
+  carbon comparisons did not change, it was restored on 2026-11-08 (owner's
+  decision: fixed only if the screens stay identical): pixel-metadata's
+  game lists draw their `background` extra, which has no `<size>`, at the
+  full screen size of the view's built-in background showing the same
+  file; fixed, it was drawn at the file's 480x272 (see the
+  [reference playbook](/es-reference.md), "Theme sweep"). The result
+  depends on the order in which the images sharing a file are sized (ES
+  creates every game list view at start-up; the theme sweep turns
+  `PreloadUI` on for RetroPie themes to get ES's order), and with
+  asynchronous loading on that order can change between runs, as in ES.
+  With Batocera's rendering (Batocera themes) a bitmap keeps the file's
+  size, as Batocera's images size themselves from `getPhysicalSize`.
 
 ## Verification
 
