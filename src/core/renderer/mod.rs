@@ -1516,17 +1516,28 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
             ..*v
         }));
         let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+        let mut finite = true;
         for v in &arena[start..] {
+            finite &= v.pos.x.is_finite() && v.pos.y.is_finite();
             x0 = x0.min(v.pos.x);
             y0 = y0.min(v.pos.y);
             x1 = x1.max(v.pos.x);
             y1 = y1.max(v.pos.y);
         }
-        let bx = x0.floor() as i32 - 1;
-        let by = y0.floor() as i32 - 1;
-        let bounds = Rect::new(bx, by, x1.ceil() as i32 + 1 - bx, y1.ceil() as i32 + 1 - by)
-            .intersect(&s.scissor);
-        if bounds.is_empty() {
+        // Bug fixed: a vertex at an infinite or NaN position (a theme's
+        // `maxLogoCount` of 0 divides the carousel's spacing by zero) or
+        // far off screen overflowed the integer bounds, which then reached
+        // the presented area (an out-of-range panic with the SDL backend).
+        // GL clips such primitives away: they are dropped, and the bounds
+        // are clamped to the scissor box before the integer conversion.
+        let (sx0, sy0) = (s.scissor.x as f32, s.scissor.y as f32);
+        let (sx1, sy1) = (sx0 + s.scissor.w as f32, sy0 + s.scissor.h as f32);
+        let bx = (x0.floor() - 1.0).clamp(sx0, sx1) as i32;
+        let by = (y0.floor() - 1.0).clamp(sy0, sy1) as i32;
+        let bx1 = (x1.ceil() + 1.0).clamp(sx0, sx1) as i32;
+        let by1 = (y1.ceil() + 1.0).clamp(sy0, sy1) as i32;
+        let bounds = Rect::new(bx, by, bx1 - bx, by1 - by).intersect(&s.scissor);
+        if !finite || bounds.is_empty() {
             arena.truncate(start);
             return;
         }
@@ -1759,6 +1770,41 @@ mod tests {
             })
             .collect();
         Texture::new(TextureType::Rgba, true, false, w, h, Some(&data))
+    }
+
+    /// Keeps the bounds of each command of the last frame.
+    struct Bounds(Rc<RefCell<Vec<Rect>>>);
+
+    impl Backend for Bounds {
+        fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
+            *self.0.borrow_mut() = cmds.iter().map(|c| c.bounds).collect();
+        }
+    }
+
+    #[test]
+    fn degenerate_vertices_are_dropped_or_bounded_by_the_screen() {
+        let seen = Rc::new(RefCell::new(Vec::new()));
+        init(
+            Geometry {
+                window_width: 64,
+                window_height: 48,
+                screen_width: 64,
+                screen_height: 48,
+                screen_offset_x: 0,
+                screen_offset_y: 0,
+                screen_rotate: 0,
+            },
+            Box::new(Bounds(seen.clone())),
+        );
+        // a carousel with `maxLogoCount` 0 places its logos at infinity:
+        // dropped, as GL clips them away
+        draw_rect(f32::INFINITY, 0.0, 10.0, 10.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        draw_rect(f32::NAN, f32::NAN, 10.0, 10.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        // far off the integer range: no overflow, bounded by the screen
+        draw_rect(-1.0e12, -5.0, 2.0e12, 10.0, 0xFFFF_FFFF, 0xFFFF_FFFF);
+        swap_buffers();
+        drop(deinit());
+        assert_eq!(*seen.borrow(), [Rect::new(0, 0, 64, 6)]);
     }
 
     #[test]

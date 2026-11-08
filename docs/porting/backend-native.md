@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T18:02:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -457,6 +457,14 @@ memory traffic on a static screen:
   allocates nothing (before: one `Vec<Vertex>` per draw call, the command
   vector regrown every frame, and every command cloned into the
   backend's copy of the previous frame).
+- **Degenerate vertices.** A command with a vertex at an infinite or
+  NaN position is dropped, as GL clipping discards it, and the bounds are
+  clamped to the scissor box before their conversion to integers. Until
+  2026-11-08 a theme carousel with `maxLogoCount` 0 (epicnoir: ES divides
+  the logo spacing by zero) put its text logos at infinity: the integer
+  bounds overflowed (a panic in debug builds), and the wrapped area,
+  presented by the SDL backend, panicked out of range (found by the theme
+  sweep; test `degenerate_vertices_are_dropped_or_bounded_by_the_screen`).
 - **Comparison in place.** Two commands are equal exactly as
   `DrawCmd`'s `==` says (same primitive, blend, clip, texture object and
   version, and vertex slices equal as `f32`s), read from both arenas
