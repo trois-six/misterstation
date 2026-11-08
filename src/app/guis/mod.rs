@@ -17,6 +17,8 @@ pub mod gui_gamelist_options;
 pub mod gui_general_screensaver_options;
 pub mod gui_image_viewer;
 pub mod gui_info_popup;
+pub mod gui_key_mapping_editor;
+pub mod gui_keyboard_layout;
 pub mod gui_keyboardtopads;
 pub mod gui_loading;
 pub mod gui_menu;
