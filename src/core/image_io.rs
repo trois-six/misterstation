@@ -248,18 +248,27 @@ pub fn batocera_load_size(
     (size != (width, height) && size.0 > 0 && size.1 > 0).then_some(size)
 }
 
-/// One line of FreeImage's `CWeightsTable`: the first source texel and
-/// the weights of those it averages.
-struct Contribution {
-    left: usize,
+/// FreeImage's `CWeightsTable`: for each destination texel, the first
+/// source texel it averages and its weights (`weights[range]`), all the
+/// lines' weights in one buffer (two allocations per table).
+struct WeightsTable {
+    lines: Vec<(usize, std::ops::Range<usize>)>,
     weights: Vec<f64>,
+}
+
+impl WeightsTable {
+    /// The first source texel of line `u` and its weights.
+    fn line(&self, u: usize) -> (usize, &[f64]) {
+        let (left, range) = &self.lines[u];
+        (*left, &self.weights[range.clone()])
+    }
 }
 
 /// FreeImage's `CWeightsTable` for its box filter (`FILTER_BOX`, half a
 /// texel wide), from `src` texels to `dst`: each destination texel
 /// averages the source texels its footprint covers, the weights
 /// normalized, the null ones at the right dropped.
-fn box_weights(dst: usize, src: usize) -> Vec<Contribution> {
+fn box_weights(dst: usize, src: usize) -> WeightsTable {
     const FILTER_WIDTH: f64 = 0.5;
     let scale = dst as f64 / src as f64;
     let (width, f_scale) = if scale < 1.0 {
@@ -269,38 +278,43 @@ fn box_weights(dst: usize, src: usize) -> Vec<Contribution> {
         // magnification
         (FILTER_WIDTH, 1.0)
     };
+    // window size is the number of sampled pixels
+    let window = 2 * width.ceil() as usize + 1;
+    let mut table = WeightsTable {
+        lines: Vec::with_capacity(dst),
+        weights: Vec::with_capacity(dst * window),
+    };
     // offset for discrete to continuous coordinate conversion
     let offset = 0.5 / scale;
-    (0..dst)
-        .map(|u| {
-            // inverse mapping (discrete dst 'u' to continous source 'center')
-            let center = u as f64 / scale + offset;
-            // find the significant edge points that affect the pixel
-            let left = ((center - width + 0.5) as i64).max(0);
-            let right = ((center + width + 0.5) as i64).min(src as i64);
-            let mut weights: Vec<f64> = (left..right)
-                .map(|i| {
-                    let x = f_scale * (i as f64 + 0.5 - center);
-                    f_scale * if x.abs() <= FILTER_WIDTH { 1.0 } else { 0.0 }
-                })
-                .collect();
-            let total: f64 = weights.iter().sum();
-            if total > 0.0 && total != 1.0 {
-                // normalize weight of neighbouring points
-                for w in &mut weights {
-                    *w /= total;
-                }
+    for u in 0..dst {
+        // inverse mapping (discrete dst 'u' to continous source 'center')
+        let center = u as f64 / scale + offset;
+        // find the significant edge points that affect the pixel
+        let left = ((center - width + 0.5) as i64).max(0);
+        let right = ((center + width + 0.5) as i64).min(src as i64);
+        let first = table.weights.len();
+        let mut total = 0.0;
+        for i in left..right {
+            let x = f_scale * (i as f64 + 0.5 - center);
+            let weight = f_scale * if x.abs() <= FILTER_WIDTH { 1.0 } else { 0.0 };
+            table.weights.push(weight);
+            total += weight;
+        }
+        if total > 0.0 && total != 1.0 {
+            // normalize weight of neighbouring points
+            for w in &mut table.weights[first..] {
+                *w /= total;
             }
-            // simplify the filter, discarding null weights at the right
-            while weights.last() == Some(&0.0) {
-                weights.pop();
-            }
-            Contribution {
-                left: left.max(0) as usize,
-                weights,
-            }
-        })
-        .collect()
+        }
+        // simplify the filter, discarding null weights at the right
+        while table.weights.len() > first && table.weights.last() == Some(&0.0) {
+            table.weights.pop();
+        }
+        table
+            .lines
+            .push((left as usize, first..table.weights.len()));
+    }
+    table
 }
 
 /// One weighted sum of FreeImage's filters, rounded and clamped to a byte.
@@ -314,10 +328,11 @@ fn horizontal_filter(src: &[u8], sw: usize, height: usize, dw: usize) -> Vec<u8>
     let table = box_weights(dw, sw);
     let mut dst = vec![0u8; dw * height * 4];
     for (src_row, dst_row) in src.chunks_exact(sw * 4).zip(dst.chunks_exact_mut(dw * 4)) {
-        for (c, out) in table.iter().zip(dst_row.as_chunks_mut::<4>().0) {
+        for (x, out) in dst_row.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+            let (left, weights) = table.line(x);
             let mut sum = [0f64; 4];
-            for (i, w) in c.weights.iter().enumerate() {
-                let p = &src_row[(c.left + i) * 4..(c.left + i) * 4 + 4];
+            for (i, w) in weights.iter().enumerate() {
+                let p = &src_row[(left + i) * 4..(left + i) * 4 + 4];
                 for k in 0..4 {
                     sum[k] += w * f64::from(p[k]);
                 }
@@ -336,12 +351,13 @@ fn vertical_filter(src: &[u8], width: usize, sh: usize, dh: usize) -> Vec<u8> {
     let table = box_weights(dh, sh);
     let stride = width * 4;
     let mut dst = vec![0u8; stride * dh];
-    for (y, c) in table.iter().enumerate() {
+    for y in 0..dh {
+        let (left, weights) = table.line(y);
         let out_row = &mut dst[y * stride..(y + 1) * stride];
         for x in 0..width {
             let mut sum = [0f64; 4];
-            for (i, w) in c.weights.iter().enumerate() {
-                let at = (c.left + i) * stride + x * 4;
+            for (i, w) in weights.iter().enumerate() {
+                let at = (left + i) * stride + x * 4;
                 let p = &src[at..at + 4];
                 for k in 0..4 {
                     sum[k] += w * f64::from(p[k]);
