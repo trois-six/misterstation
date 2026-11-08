@@ -534,6 +534,8 @@ pub fn reboot_required(exit_reboot: bool) {
 pub const REBOOT_REQUIRED_MESSAGE: &str =
     "\u{F011}  REBOOT REQUIRED TO APPLY THE NEW CONFIGURATION";
 
+#[cfg(test)]
+pub use window_impl::take_test_toasts;
 /// The parts of `Window.cpp` that need components, fonts and settings
 /// (init, render, loading screen, help prompts, screensaver, sleep).
 pub use window_impl::{

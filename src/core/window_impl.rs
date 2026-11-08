@@ -284,6 +284,19 @@ fn accept_posted_notifications(posted: super::Posted) {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The toasts shown, for the tests.
+    static TEST_TOASTS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
+}
+
+/// Tests: the toasts shown since the last call (after the window updates
+/// that showed them).
+#[cfg(test)]
+pub fn take_test_toasts() -> Vec<String> {
+    TEST_TOASTS.with(|t| std::mem::take(&mut *t.borrow_mut()))
+}
+
 /// `Window::processNotificationMessages`: one new toast per update.
 fn process_notification_messages() {
     let Some((message, duration)) = with(|w| w.notification_messages.pop_front()) else {
@@ -291,6 +304,8 @@ fn process_notification_messages() {
     };
 
     log::debug!("Notification message :{message}");
+    #[cfg(test)]
+    TEST_TOASTS.with(|t| t.borrow_mut().push(message.clone()));
 
     // Batocera's `processSongTitleNotifications`: a new song title replaces
     // the previous ones
