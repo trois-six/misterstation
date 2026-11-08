@@ -14,6 +14,7 @@ use crate::core::math::{Transform, Vec2, Vec3};
 use crate::core::renderer;
 
 use super::menu_theme::MenuTheme;
+use crate::core::theme_data::ThemeElement;
 
 /// `VISIBLE_TIME`, in milliseconds.
 const VISIBLE_TIME: i32 = 1500;
@@ -109,6 +110,46 @@ impl ScrollbarComponent {
         bar.enabled = true;
         bar.base.visible = true;
         Some(bar)
+    }
+
+    /// `fromTheme(theme, view, element, containerType)`, given the
+    /// container's element: `scrollbarColor` enables the bar (Batocera
+    /// quirk kept: an element without it leaves an enabled bar enabled,
+    /// with its color), `scrollbarSize`, `scrollbarCorner` and
+    /// `scrollbarAlignment` (reset to the default without it).
+    pub fn apply_theme_element(&mut self, elem: &ThemeElement) {
+        if elem.has("scrollbarColor") {
+            self.enabled = true;
+            self.base.visible = true;
+            self.set_color(elem.get_uint("scrollbarColor"));
+        }
+        if elem.has("scrollbarSize") {
+            self.set_scroll_size(elem.get_float("scrollbarSize"));
+        }
+        if elem.has("scrollbarCorner") {
+            self.set_corner_size(elem.get_float("scrollbarCorner"));
+        }
+        self.alignment = if elem.has("scrollbarAlignment") {
+            parse_alignment(elem.get_string("scrollbarAlignment"))
+        } else {
+            0
+        };
+    }
+
+    /// The milliseconds until the bar's look changes by itself (the fade
+    /// starting, or its next step), `None` once it is hidden: what the
+    /// main loop must be woken for (`power_saver::wake_in`).
+    pub fn next_change_in(&self) -> Option<i32> {
+        if !self.enabled || !self.base.visible {
+            None
+        } else if self.visible_time > 0 {
+            Some(self.visible_time)
+        } else if self.fade_out_time > 0 {
+            // the fade's next frame
+            Some(1)
+        } else {
+            None
+        }
     }
 
     /// `isEnabled`.
@@ -299,6 +340,45 @@ mod tests {
         assert!(auto.is_enabled());
         assert_eq!(auto.color, 0x77777750);
         assert_eq!(themed(0xFF0000FF, "").unwrap().color, 0xFF0000FF);
+    }
+
+    #[test]
+    fn theme_elements_enable_and_style_the_bar() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let theme = test_util::theme_batocera(
+            r#"<view name="basic">
+                <textlist name="a"><scrollbarColor>96969620</scrollbarColor>
+                  <scrollbarSize>0.0065</scrollbarSize><scrollbarCorner>0.49</scrollbarCorner>
+                  <scrollbarAlignment>outerright</scrollbarAlignment></textlist>
+                <textlist name="b"><scrollbarSize>0.01</scrollbarSize></textlist>
+            </view>"#,
+        );
+        let elem = |n: &str| theme.get_element("basic", n, "textlist").unwrap().clone();
+        let mut bar = ScrollbarComponent::new();
+        assert!(!bar.is_enabled());
+        bar.apply_theme_element(&elem("b"));
+        assert!(!bar.is_enabled());
+        bar.apply_theme_element(&elem("a"));
+        assert!(bar.is_enabled());
+        assert_eq!(
+            (bar.color, bar.scroll_size, bar.corner_size, bar.alignment),
+            (0x96969620, 0.0065, 0.49, SB_ALIGN_OUTER)
+        );
+        // Batocera quirk: still enabled without a color, the alignment reset
+        bar.apply_theme_element(&elem("b"));
+        assert!(bar.is_enabled());
+        assert_eq!(
+            (bar.color, bar.scroll_size, bar.alignment),
+            (0x96969620, 0.01, 0)
+        );
+        // shown on a move, then woken until it is hidden
+        bar.on_cursor_changed();
+        assert_eq!(bar.next_change_in(), Some(VISIBLE_TIME));
+        bar.update(VISIBLE_TIME);
+        assert_eq!(bar.next_change_in(), Some(1));
+        bar.update(FADEOUT_TIME);
+        assert_eq!(bar.next_change_in(), None);
     }
 
     #[test]

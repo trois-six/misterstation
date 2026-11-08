@@ -1057,6 +1057,66 @@ pub fn instantiate_template(
     Some(comp)
 }
 
+/// The themed children of an item template instance.
+fn template_children(comp: &ComponentRef) -> Vec<ComponentRef> {
+    let c = comp.borrow();
+    as_themed_ref(&*c)
+        .and_then(|t| t.theme_ext())
+        .map_or(Vec::new(), |e| e.children.clone())
+}
+
+/// `CarouselItemTemplate::selectStoryboard(name)`: selects the storyboard
+/// of event `name` on an item template instance and its themed children;
+/// false when none has one.
+pub fn select_template_storyboard(comp: &ComponentRef, name: &str) -> bool {
+    let mut selected = false;
+    for child in template_children(comp) {
+        selected |= select_template_storyboard(&child, name);
+    }
+    let own = {
+        let mut c = comp.borrow_mut();
+        as_themed(&mut *c).is_some_and(|t| select_storyboard(t, name))
+    };
+    own || selected
+}
+
+/// `CarouselItemTemplate::startStoryboard()`: (re)starts the selected
+/// storyboards of an item template instance and its themed children.
+pub fn start_template_storyboard(comp: &ComponentRef) {
+    for child in template_children(comp) {
+        start_template_storyboard(&child);
+    }
+    let mut c = comp.borrow_mut();
+    if let Some(t) = as_themed(&mut *c) {
+        start_storyboard(t);
+    }
+}
+
+/// `CarouselItemTemplate::playDefaultActivationStoryboard(activation)`:
+/// plays `activate` (or `deactivate`), else the default storyboard, on an
+/// item template instance, and applies its first frame (`update(0)`).
+pub fn play_template_activation(comp: &ComponentRef, activation: bool) {
+    let event = if activation { "activate" } else { "deactivate" };
+    if select_template_storyboard(comp, event) || select_template_storyboard(comp, "") {
+        start_template_storyboard(comp);
+        comp.borrow_mut().update(0);
+    }
+}
+
+/// Whether a themed child of an item template instance has a binding
+/// whose expression contains `needle` (`{game:favorite}`).
+pub fn template_binds(comp: &ComponentRef, needle: &str) -> bool {
+    template_children(comp).iter().any(|child| {
+        let bound = {
+            let c = child.borrow();
+            as_themed_ref(&*c)
+                .and_then(|t| t.theme_ext())
+                .is_some_and(|e| e.bindings.iter().any(|(_, b)| b.source().contains(needle)))
+        };
+        bound || template_binds(child, needle)
+    })
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;

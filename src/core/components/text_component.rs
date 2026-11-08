@@ -951,34 +951,9 @@ impl TextComponent {
     fn coverage(&mut self, pad: i32) -> Option<(Vec<u8>, i32, i32, Vec2)> {
         let font = self.font.clone()?;
         let cache = self.text_cache.as_mut()?;
-        // the glyphs' bounds: aligned texts start inside their box
-        let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-        for v in cache.vertex_lists().flatten() {
-            x0 = x0.min(v.pos.x);
-            y0 = y0.min(v.pos.y);
-            x1 = x1.max(v.pos.x);
-            y1 = y1.max(v.pos.y);
-        }
-        if x0 >= x1 || y0 >= y1 {
-            return None;
-        }
-        let (x0, y0) = (x0.floor(), y0.floor());
-        let w = (x1.ceil() - x0) as i32 + 2 * pad;
-        let h = (y1.ceil() - y0) as i32 + 2 * pad;
-        if w <= 0 || h <= 0 || w > 4096 || h > 4096 {
-            return None;
-        }
-        cache.set_color(0xFFFFFFFF);
-        let cmds = renderer::record_offscreen(|| {
-            let mut t = Transform::IDENTITY;
-            t.translate(Vec3::new(pad as f32 - x0, pad as f32 - y0, 0.0));
-            renderer::set_matrix(&t);
-            font.render_text_cache(Some(cache));
-        });
+        let coverage = text_coverage(&font, cache, pad);
         self.on_color_changed();
-        let frame = software::rasterize(&cmds, w, h);
-        let coverage = frame.iter().map(|p| ((p >> 16) & 0xFF) as u8).collect();
-        Some((coverage, w, h, Vec2::new(x0 - pad as f32, y0 - pad as f32)))
+        coverage
     }
 
     /// The baked glow layer of the current text cache (computed once:
@@ -1715,6 +1690,45 @@ fn make_extra() -> ComponentRef {
 pub fn register_theme_extra() {
     theme_data::register_extra_factory("text", make_extra);
     theme_ext::register_kind::<TextComponent>("text", make_extra);
+}
+
+/// The coverage of `cache`'s text, drawn once in white offscreen with
+/// `pad` pixels around its glyphs: the alpha bytes, their size and the
+/// position of the first byte in the cache's coordinates. `None` without
+/// glyphs or for a layer larger than 4096 pixels. The cache is left white
+/// (the caller recolors it).
+pub(crate) fn text_coverage(
+    font: &Font,
+    cache: &mut TextCache,
+    pad: i32,
+) -> Option<(Vec<u8>, i32, i32, Vec2)> {
+    // the glyphs' bounds: aligned texts start inside their box
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for v in cache.vertex_lists().flatten() {
+        x0 = x0.min(v.pos.x);
+        y0 = y0.min(v.pos.y);
+        x1 = x1.max(v.pos.x);
+        y1 = y1.max(v.pos.y);
+    }
+    if x0 >= x1 || y0 >= y1 {
+        return None;
+    }
+    let (x0, y0) = (x0.floor(), y0.floor());
+    let w = (x1.ceil() - x0) as i32 + 2 * pad;
+    let h = (y1.ceil() - y0) as i32 + 2 * pad;
+    if w <= 0 || h <= 0 || w > 4096 || h > 4096 {
+        return None;
+    }
+    cache.set_color(0xFFFFFFFF);
+    let cmds = renderer::record_offscreen(|| {
+        let mut t = Transform::IDENTITY;
+        t.translate(Vec3::new(pad as f32 - x0, pad as f32 - y0, 0.0));
+        renderer::set_matrix(&t);
+        font.render_text_cache(Some(cache));
+    });
+    let frame = software::rasterize(&cmds, w, h);
+    let coverage = frame.iter().map(|p| ((p >> 16) & 0xFF) as u8).collect();
+    Some((coverage, w, h, Vec2::new(x0 - pad as f32, y0 - pad as f32)))
 }
 
 #[cfg(test)]
