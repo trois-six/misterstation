@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T17:46:53Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:06:23Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -426,7 +426,7 @@ rows).
 | menu | frame bottom and version text (see below) | 2011 | 2011 |
 | menu | side logos behind the menu's dim overlay | 49 | 0 |
 | menu | help bar background | 4 | 0 |
-| | **`compare-screens.sh` totals** | **2829 / 3144 / 6012** | **2478 / 2971 / 5965** |
+| | **`compare-screens.sh` totals** | **2829 / 3144 / 6012** | **2478 / 2971 / 5965** (menu 6649 since the footer names MiSTerStation, see below) |
 
 (Per-cause figures are summed over rectangles of the flagged pixels and
 add up to within 1 % of ImageMagick's totals.)
@@ -450,6 +450,19 @@ add up to within 1 % of ImageMagick's totals.)
   version text up by two pixels[^es-menu-component]; the rows from the
   fourth are different entries. Title and the first three rows are
   identical.
+* **The menu's footer: MiSTerStation's name and version (2026-11-08).**
+  At the owner's request the footer reads `MISTERSTATION V<crate
+  version>-<commit>` (`MISTERSTATION V0.1.0-E1AA5A8`) where ES's reads
+  `EMULATIONSTATION V2.12.0RP-DEV`: the band of the frame bottom and the
+  version text (rows 590 to 629) goes from 2011 to 2694, the rest of the
+  screen is unchanged (3955 above it, 0 below), and the menu figure is
+  **6649** (system 2478 and game list 2971 unchanged). The commit's seven
+  digits are drawn, so the figure moves by a few tens with the commit the
+  binary is built from (6680 at `946a6d0`, 6649 at `e1aa5a8`): compare
+  the menu with the figure of the same build, or check that the
+  difference stays in that band. The labels renamed MiSTerStation (QUIT
+  and RESTART MISTERSTATION, the controller options) are in submenus, not
+  on the compared screens; the window title is not in the screenshot.
 * What remains on the system view and the game list besides the help
   prompts is the selected logo above: the game list's header logo, the
   controller art, the backgrounds, the carousel band, the texts and the
@@ -517,7 +530,9 @@ figures: ImageMagick AE with `-fuzz 2%`):
   (blending rounding), and so do MiSTerStation's two renderers on a GPU
   (at most 4 levels, under the 2 % fuzz).
 * The game list and menu figures do not depend on the device: they are
-  Batocera's help prompts and menu entries.
+  Batocera's help prompts and menu entries. The menu figures of this
+  table predate the footer naming MiSTerStation, which adds the same
+  footer band on every device (6649 under Xvfb, see above).
 
 #### Start-up checks
 
