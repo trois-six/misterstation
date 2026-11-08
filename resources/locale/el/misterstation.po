@@ -8,6 +8,40 @@ msgstr ""
 "Language: el\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "all games"
+msgstr "ολα τα παιχνιδια"
+
+msgid "last played"
+msgstr "παιχτηκε τελευταια φορα"
+
+msgid "favorites"
+msgstr "αγαπημενα"
+
+msgid "random"
+msgstr "τυχαιο"
+
+msgid "collections"
+msgstr "συλλογες"
+
+msgid "2 players"
+msgstr "2 παικτες"
+
+msgid "4 players"
+msgstr "4 παικτες"
+
+msgid "never played"
+msgstr "δεν παιχτηκε ποτε"
+
+#. Batocera: RETROACHIEVEMENTS
+msgid "RetroAchievements"
+msgstr "RETROACHIEVEMENTS"
+
+msgid "vertical arcade"
+msgstr "καθετα arcade"
+
+msgid "lightgun games"
+msgstr "lightgun παιχνιδια"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Προστεθηκε '{}' σε '{}'"
@@ -1025,9 +1059,6 @@ msgstr "κανενα"
 
 msgid "systems"
 msgstr "συστηματα"
-
-msgid "random"
-msgstr "τυχαιο"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

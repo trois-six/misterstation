@@ -1941,6 +1941,62 @@ fn batocera_theme_variables() {
 }
 
 #[test]
+fn batocera_collections_have_collection_metadata() {
+    // Batocera's createNewCollectionEntry: manufacturer "Collections", so
+    // a theme's `manufacturer` feature applies to the collections (carbon's
+    // system view header, `${system.sortedBy}`)
+    let env = setup();
+    let themes = format!("{}/.emulationstation/themes/t", env.home);
+    fs::create_dir_all(&themes).unwrap();
+    fs::write(
+        format!("{themes}/theme.xml"),
+        "<theme><formatVersion>7</formatVersion>\
+         <feature supported=\"manufacturer\"><view name=\"system\">\
+         <text name=\"header\" extra=\"static\"><text>${system.sortedBy}</text></text>\
+         </view></feature>\
+         <view name=\"system\"><text name=\"t\"><text>${system.manufacturer}|\
+         ${system.hardwareType}|${system.releaseYear}</text></text></view></theme>",
+    )
+    .unwrap();
+    settings::set_string("ThemeSet", "t");
+    let text = |sys: &SystemDataRef, name: &str| {
+        sys.get_theme()
+            .get_element("system", name, "text")
+            .map(|e| e.get_string("text").to_owned())
+    };
+    let env_data = Rc::new(SystemEnvironmentData::default());
+
+    let all = SystemData::new_collection("all", "all games", env_data.clone(), "t", false);
+    assert!(all.get_theme().is_batocera());
+    assert_eq!(all.get_system_metadata().manufacturer, "Collections");
+    assert_eq!(text(&all, "header").as_deref(), Some("Collections"));
+    assert_eq!(
+        text(&all, "t").as_deref(),
+        Some("Collections|auto collection|Unknown")
+    );
+    // no bundled defaults for a collection (release year 0)
+    assert_eq!(all.get_system_metadata_or_default().release_year, 0);
+
+    let custom = SystemData::new_collection("zelda", "zelda", env_data.clone(), "t", true);
+    assert_eq!(
+        text(&custom, "t").as_deref(),
+        Some("Collections|custom collection|Unknown")
+    );
+    settings::set_string("SortSystems", "hardware");
+    custom.load_theme();
+    assert_eq!(
+        text(&custom, "header").as_deref(),
+        Some("Custom Collection")
+    );
+    settings::set_string("SortSystems", "manufacturer");
+
+    // ES's constructor: no metadata, the feature is skipped
+    let plain = SystemData::new("all", "all games", env_data, "t", true);
+    assert_eq!(text(&plain, "header"), None);
+    settings::set_string("ThemeSet", "");
+}
+
+#[test]
 fn a_system_loaded_by_name_outside_the_list() {
     let env = setup();
     env.touch("snes/a.sfc");

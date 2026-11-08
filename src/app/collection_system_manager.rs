@@ -47,7 +47,7 @@ use super::system_data::{
 };
 use crate::app::components::text_list_component::REFRESH_LIST_CURSOR_POS;
 use crate::core::components::video_component::get_ticks;
-use crate::core::locale::{self, tr};
+use crate::core::locale::{self, n_, tr};
 use crate::core::settings;
 use crate::core::theme_data::ThemeData;
 use crate::core::utils::pugixml::XmlDocument;
@@ -622,23 +622,23 @@ pub fn init() {
     #[rustfmt::skip]
     let system_decls = [
         //type                                      name             long name (display)  default sort (key, order)   theme folder            isCustom
-        (CollectionSystemType::AutoAllGames,        "all",           "all games",         "name, ascending",          "auto-allgames",        false),
-        (CollectionSystemType::AutoLastPlayed,      "recent",        "last played",       "last played, descending",  "auto-lastplayed",      false),
-        (CollectionSystemType::AutoFavorites,       "favorites",     "favorites",         "name, ascending",          "auto-favorites",       false),
-        (CollectionSystemType::AutoRandom,          RANDOM_COLL_ID,  "random",            "name, ascending",          "auto-random",          false),
-        (CollectionSystemType::CustomCollection,    CUSTOM_COLL_ID,  "collections",       "name, ascending",          "custom-collections",   true),
+        (CollectionSystemType::AutoAllGames,        "all",           n_("all games"),         "name, ascending",          "auto-allgames",        false),
+        (CollectionSystemType::AutoLastPlayed,      "recent",        n_("last played"),       "last played, descending",  "auto-lastplayed",      false),
+        (CollectionSystemType::AutoFavorites,       "favorites",     n_("favorites"),         "name, ascending",          "auto-favorites",       false),
+        (CollectionSystemType::AutoRandom,          RANDOM_COLL_ID,  n_("random"),            "name, ascending",          "auto-random",          false),
+        (CollectionSystemType::CustomCollection,    CUSTOM_COLL_ID,  n_("collections"),       "name, ascending",          "custom-collections",   true),
         // Batocera's automatic collections (C1, C2)
-        (CollectionSystemType::AutoAt2Players,      "2players",      "2 players",         "name, ascending",          "auto-at2players",      false),
-        (CollectionSystemType::AutoAt4Players,      "4players",      "4 players",         "name, ascending",          "auto-at4players",      false),
-        (CollectionSystemType::AutoNeverPlayed,     "neverplayed",   "never played",      "name, ascending",          "auto-neverplayed",     false),
-        (CollectionSystemType::AutoRetroAchievements, "retroachievements", "RetroAchievements", "name, ascending",   "auto-retroachievements", false),
+        (CollectionSystemType::AutoAt2Players,      "2players",      n_("2 players"),         "name, ascending",          "auto-at2players",      false),
+        (CollectionSystemType::AutoAt4Players,      "4players",      n_("4 players"),         "name, ascending",          "auto-at4players",      false),
+        (CollectionSystemType::AutoNeverPlayed,     "neverplayed",   n_("never played"),      "name, ascending",          "auto-neverplayed",     false),
+        (CollectionSystemType::AutoRetroAchievements, "retroachievements", n_("RetroAchievements"), "name, ascending",   "auto-retroachievements", false),
         // Arcade meta
-        (CollectionSystemType::AutoArcade,          "arcade",        "arcade",            "name, ascending",          "arcade",               false),
-        (CollectionSystemType::AutoVerticalArcade,  "vertical",      "vertical arcade",   "name, ascending",          "auto-verticalarcade",  false),
-        (CollectionSystemType::AutoLightgun,        "lightgun",      "lightgun games",    "name, ascending",          "auto-lightgun",        false),
-        (CollectionSystemType::AutoWheel,           "wheel",         "wheel games",       "name, ascending",          "auto-wheel",           false),
-        (CollectionSystemType::AutoTrackball,       "trackball",     "trackball games",   "name, ascending",          "auto-trackball",       false),
-        (CollectionSystemType::AutoSpinner,         "spinner",       "spinner games",     "name, ascending",          "auto-spinner",         false),
+        (CollectionSystemType::AutoArcade,          "arcade",        n_("arcade"),            "name, ascending",          "arcade",               false),
+        (CollectionSystemType::AutoVerticalArcade,  "vertical",      n_("vertical arcade"),   "name, ascending",          "auto-verticalarcade",  false),
+        (CollectionSystemType::AutoLightgun,        "lightgun",      n_("lightgun games"),    "name, ascending",          "auto-lightgun",        false),
+        (CollectionSystemType::AutoWheel,           "wheel",         n_("wheel games"),       "name, ascending",          "auto-wheel",           false),
+        (CollectionSystemType::AutoTrackball,       "trackball",     n_("trackball games"),   "name, ascending",          "auto-trackball",       false),
+        (CollectionSystemType::AutoSpinner,         "spinner",       n_("spinner games"),     "name, ascending",          "auto-spinner",         false),
     ];
     // (the per-genre and per-arcade-board declarations are added on first
     // need: ensure_extra_decls)
@@ -2211,12 +2211,28 @@ fn create_new_collection_entry(
     flags: CollectionFlags,
 ) -> SystemDataRef {
     let env_data = with(|s| s.collection_env_data.clone());
-    let new_sys = SystemData::new(
+    // Batocera: the automatic collections' names in the UI language
+    // (`_("all games")`; the same text in English, ES's). The declaration
+    // keeps the English name, the key of ES's random collection settings;
+    // the bundle is translated too; custom collections are named by the
+    // user, genre ones already
+    // localized, arcade boards proper names.
+    let fixed = (!sys_decl.is_custom || name == CUSTOM_COLL_ID)
+        && !sys_decl.r#type.is_genre_collection()
+        && !sys_decl.r#type.is_arcade_sub_system();
+    let full_name = if fixed {
+        tr(&sys_decl.long_name).to_owned()
+    } else {
+        sys_decl.long_name.clone()
+    };
+    // Batocera: the collections' system metadata (manufacturer
+    // "Collections"), which Batocera themes read
+    let new_sys = SystemData::new_collection(
         name,
-        &sys_decl.long_name,
+        &full_name,
         env_data,
         &sys_decl.theme_folder,
-        true,
+        sys_decl.is_custom,
     );
 
     let new_collection_data = CollectionSystemData {

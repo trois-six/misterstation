@@ -8,6 +8,51 @@ msgstr ""
 "Language: tr\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "all games"
+msgstr "TÜM OYUNLAR"
+
+msgid "last played"
+msgstr "SON OYNANAN"
+
+msgid "favorites"
+msgstr "FAVORİLER"
+
+msgid "random"
+msgstr "rasgele"
+
+msgid "collections"
+msgstr "KOLEKSİYONLAR"
+
+msgid "2 players"
+msgstr "2 OYUNCU"
+
+msgid "4 players"
+msgstr "4 OYUNCU"
+
+msgid "never played"
+msgstr "HİÇ OYNANMADI"
+
+msgid "RetroAchievements"
+msgstr "RETROBAŞARIMLAR"
+
+msgid "arcade"
+msgstr "ARCADE"
+
+msgid "vertical arcade"
+msgstr "DİKEY ARCADE"
+
+msgid "lightgun games"
+msgstr "SİLAH OYUNLARI"
+
+msgid "wheel games"
+msgstr "DİREKSİYONLU OYUNLAR"
+
+msgid "trackball games"
+msgstr "TRACKBALL OYUNLARI"
+
+msgid "spinner games"
+msgstr "SPINNER OYUNLARI"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Eklendi '{}' -ye '{}'"
@@ -1222,9 +1267,6 @@ msgstr "yok"
 
 msgid "systems"
 msgstr "sistemler"
-
-msgid "random"
-msgstr "rasgele"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

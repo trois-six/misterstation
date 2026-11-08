@@ -11,6 +11,51 @@ msgstr ""
 "Language: es\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "all games"
+msgstr "todos los juegos"
+
+msgid "last played"
+msgstr "últimos jugados"
+
+msgid "favorites"
+msgstr "favoritos"
+
+msgid "random"
+msgstr "aleatorio"
+
+msgid "collections"
+msgstr "colecciones"
+
+msgid "2 players"
+msgstr "2 jugadores"
+
+msgid "4 players"
+msgstr "4 jugadores"
+
+msgid "never played"
+msgstr "nunca jugado"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements (logros)"
+
+msgid "arcade"
+msgstr "arcade"
+
+msgid "vertical arcade"
+msgstr "arcade vertical"
+
+msgid "lightgun games"
+msgstr "juegos compatibles con lightgun"
+
+msgid "wheel games"
+msgstr "juegos compatibles con volante"
+
+msgid "trackball games"
+msgstr "juegos compatibles con trackball"
+
+msgid "spinner games"
+msgstr "juegos compatibles con spinner"
+
 msgid "Editing the '{}' Collection. Add/remove games with Y."
 msgstr "Editando la colección '{}'. Añade/quita juegos con Y."
 
@@ -1553,9 +1598,6 @@ msgstr "ninguno"
 
 msgid "systems"
 msgstr "sistemas"
-
-msgid "random"
-msgstr "aleatorio"
 
 msgid "SWAP MEDIA AFTER (SECS)"
 msgstr "CAMBIAR MEDIO TRAS (SEGS)"

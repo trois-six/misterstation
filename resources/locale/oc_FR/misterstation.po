@@ -8,6 +8,40 @@ msgstr ""
 "Language: oc_FR\n"
 "Plural-Forms: nplurals=2; plural=n > 1;\n"
 
+msgid "all games"
+msgstr "totes los jòcs"
+
+msgid "last played"
+msgstr "darrièra partida"
+
+msgid "favorites"
+msgstr "favorits"
+
+#. Batocera: RANDOM
+msgid "random"
+msgstr "ALEATÒRI"
+
+msgid "collections"
+msgstr "colleccions"
+
+msgid "2 players"
+msgstr "2 jogaires"
+
+msgid "4 players"
+msgstr "4 jogaires"
+
+msgid "never played"
+msgstr "pas jamai jogat"
+
+msgid "RetroAchievements"
+msgstr "succès retro"
+
+msgid "arcade"
+msgstr "arcade"
+
+msgid "vertical arcade"
+msgstr "arcade verticala"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "'{}' apondut a {}"
@@ -534,10 +568,6 @@ msgstr "PAS RES"
 #. Batocera: SYSTEMS
 msgid "systems"
 msgstr "SISTÈMAS"
-
-#. Batocera: RANDOM
-msgid "random"
-msgstr "ALEATÒRI"
 
 msgid "SHOW GAME INFO"
 msgstr "MOSTRAR LAS INFO DEL JÒC"

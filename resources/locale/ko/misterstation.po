@@ -11,6 +11,51 @@ msgstr ""
 "Language: ko\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+msgid "all games"
+msgstr "모든 게임"
+
+msgid "last played"
+msgstr "최근 실행"
+
+msgid "favorites"
+msgstr "즐겨찾기"
+
+msgid "random"
+msgstr "무작위"
+
+msgid "collections"
+msgstr "컬렉션"
+
+msgid "2 players"
+msgstr "2인 플레이"
+
+msgid "4 players"
+msgstr "4인 플레이"
+
+msgid "never played"
+msgstr "미실행 게임"
+
+msgid "RetroAchievements"
+msgstr "레트로도전과제"
+
+msgid "arcade"
+msgstr "아케이드"
+
+msgid "vertical arcade"
+msgstr "수직 아케이드"
+
+msgid "lightgun games"
+msgstr "라이트건 게임"
+
+msgid "wheel games"
+msgstr "휠 게임"
+
+msgid "trackball games"
+msgstr "트랙볼 게임"
+
+msgid "spinner games"
+msgstr "스피너 게임"
+
 msgid "Editing the '{}' Collection. Add/remove games with Y."
 msgstr "'{}' 컬렉션 편집 중. Y로 게임을 추가/제거하세요."
 
@@ -1530,9 +1575,6 @@ msgstr "없음"
 
 msgid "systems"
 msgstr "시스템"
-
-msgid "random"
-msgstr "무작위"
 
 msgid "SWAP MEDIA AFTER (SECS)"
 msgstr "다음 시간 후 미디어 변경 (초)"

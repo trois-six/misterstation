@@ -11,6 +11,51 @@ msgstr ""
 "Language: cs_CZ\n"
 "Plural-Forms: nplurals=3; plural=(n==1) ? 0 : (n>=2 && n<=4) ? 1 : 2;\n"
 
+msgid "all games"
+msgstr "všechny hry"
+
+msgid "last played"
+msgstr "naposledy přehráno"
+
+msgid "favorites"
+msgstr "oblíbené"
+
+msgid "random"
+msgstr "náhodný"
+
+msgid "collections"
+msgstr "sbírky"
+
+msgid "2 players"
+msgstr "2 hráči"
+
+msgid "4 players"
+msgstr "4 hráči"
+
+msgid "never played"
+msgstr "nikdy nepřehrál"
+
+msgid "RetroAchievements"
+msgstr "retroúspechy"
+
+msgid "arcade"
+msgstr "arkáda"
+
+msgid "vertical arcade"
+msgstr "vertikální arkáda"
+
+msgid "lightgun games"
+msgstr "hry se světelnou pistolí"
+
+msgid "wheel games"
+msgstr "kolové hry"
+
+msgid "trackball games"
+msgstr "trackball hry"
+
+msgid "spinner games"
+msgstr "spinner hry"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Přidáno '{}' do '{}'"
@@ -1138,9 +1183,6 @@ msgstr "žádný"
 
 msgid "systems"
 msgstr "systémy"
-
-msgid "random"
-msgstr "náhodný"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

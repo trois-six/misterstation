@@ -11,6 +11,51 @@ msgstr ""
 "Language: ru_RU\n"
 "Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+msgid "all games"
+msgstr "все игры"
+
+msgid "last played"
+msgstr "недавно играли"
+
+msgid "favorites"
+msgstr "избранное"
+
+msgid "random"
+msgstr "случайно"
+
+msgid "collections"
+msgstr "коллекции"
+
+msgid "2 players"
+msgstr "2 игрока"
+
+msgid "4 players"
+msgstr "4 игрока"
+
+msgid "never played"
+msgstr "не играл"
+
+msgid "RetroAchievements"
+msgstr "ретродостижения"
+
+msgid "arcade"
+msgstr "аркады"
+
+msgid "vertical arcade"
+msgstr "вертикальные акрады"
+
+msgid "lightgun games"
+msgstr "световой пистолет"
+
+msgid "wheel games"
+msgstr "игры с рулём"
+
+msgid "trackball games"
+msgstr "трекбол игры"
+
+msgid "spinner games"
+msgstr "спиннер игры"
+
 msgid "Editing the '{}' Collection. Add/remove games with Y."
 msgstr "Редактирование коллекции '{}'. Добавляйте/удаляйте игры кнопкой Y."
 
@@ -1548,9 +1593,6 @@ msgstr "нет"
 
 msgid "systems"
 msgstr "системы"
-
-msgid "random"
-msgstr "случайно"
 
 msgid "SWAP MEDIA AFTER (SECS)"
 msgstr "СМЕНА МЕДИА ЧЕРЕЗ (СЕК)"

@@ -11,6 +11,51 @@ msgstr ""
 "Language: ro_RO\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n==0 || (n!=1 && n%100>=1 && n%100<=19) ? 1 : 2);\n"
 
+msgid "all games"
+msgstr "toate jocurile"
+
+msgid "last played"
+msgstr "jucat ultima dată"
+
+msgid "favorites"
+msgstr "favorite"
+
+msgid "random"
+msgstr "aleator"
+
+msgid "collections"
+msgstr "colecții"
+
+msgid "2 players"
+msgstr "2 jucători"
+
+msgid "4 players"
+msgstr "4 jucători"
+
+msgid "never played"
+msgstr "jucat niciodată"
+
+msgid "RetroAchievements"
+msgstr "RetroRealizări"
+
+msgid "arcade"
+msgstr "arcade"
+
+msgid "vertical arcade"
+msgstr "arcade vertical"
+
+msgid "lightgun games"
+msgstr "jocuri cu pistolul luminos"
+
+msgid "wheel games"
+msgstr "jocuri cu volanul"
+
+msgid "trackball games"
+msgstr "jocuri cu trackball"
+
+msgid "spinner games"
+msgstr "jocuri cu spinner"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "S-a adăugat „{}” la „{}”"
@@ -1223,9 +1268,6 @@ msgstr "fără"
 
 msgid "systems"
 msgstr "sisteme"
-
-msgid "random"
-msgstr "aleator"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

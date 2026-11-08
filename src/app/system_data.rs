@@ -279,6 +279,42 @@ impl SystemData {
         )
     }
 
+    /// A collection system with Batocera's collection metadata
+    /// (`createNewCollectionEntry`): manufacturer "Collections", hardware
+    /// type "custom collection" (`custom`) or "auto collection", release
+    /// year 0. Batocera themes read them (`system.manufacturer`, the
+    /// `manufacturer` feature, `system.sortedBy`); RetroPie themes never
+    /// see them.
+    pub fn new_collection(
+        name: &str,
+        full_name: &str,
+        env_data: Rc<SystemEnvironmentData>,
+        theme_folder: &str,
+        custom: bool,
+    ) -> SystemDataRef {
+        let extra = SystemExtra {
+            metadata: SystemMetadata {
+                manufacturer: "Collections".to_owned(),
+                release_year: 0,
+                hardware_type: if custom {
+                    "custom collection"
+                } else {
+                    "auto collection"
+                }
+                .to_owned(),
+            },
+            ..SystemExtra::default()
+        };
+        Self::create(
+            name,
+            full_name,
+            env_data,
+            theme_folder,
+            SystemKind::Collection,
+            extra,
+        )
+    }
+
     /// Batocera's `SystemData(meta, envData, emulators, collection,
     /// grouped)`.
     fn create(
@@ -532,9 +568,11 @@ impl SystemData {
     /// system data (by system name, theme folder, then `<platform>` names).
     /// Reads the data file on first use.
     pub fn get_system_metadata_or_default(&self) -> SystemMetadata {
-        if self.metadata.manufacturer.is_empty()
-            || self.metadata.release_year <= 0
-            || self.metadata.hardware_type.is_empty()
+        // Batocera's collections keep their own (release year 0)
+        if !self.is_collection_system
+            && (self.metadata.manufacturer.is_empty()
+                || self.metadata.release_year <= 0
+                || self.metadata.hardware_type.is_empty())
         {
             let platforms: Vec<&str> = self
                 .env_data

@@ -8,6 +8,45 @@ msgstr ""
 "Language: en_GB\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "all games"
+msgstr "all games"
+
+msgid "last played"
+msgstr "last played"
+
+msgid "favorites"
+msgstr "favourites"
+
+msgid "random"
+msgstr "random"
+
+msgid "collections"
+msgstr "collections"
+
+msgid "2 players"
+msgstr "2 players"
+
+msgid "4 players"
+msgstr "4 players"
+
+msgid "never played"
+msgstr "never played"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "arcade"
+msgstr "arcade"
+
+msgid "vertical arcade"
+msgstr "vertical arcade"
+
+msgid "lightgun games"
+msgstr "lightgun games"
+
+msgid "wheel games"
+msgstr "wheel games"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Added '{}' to '{}'"
@@ -1134,9 +1173,6 @@ msgstr "none"
 
 msgid "systems"
 msgstr "systems"
-
-msgid "random"
-msgstr "random"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

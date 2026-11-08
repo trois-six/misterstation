@@ -11,6 +11,51 @@ msgstr ""
 "Language: sv_SE\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "all games"
+msgstr "alla spel"
+
+msgid "last played"
+msgstr "senast spelade"
+
+msgid "favorites"
+msgstr "favoriter"
+
+msgid "random"
+msgstr "slumpmässig"
+
+msgid "collections"
+msgstr "samlingar"
+
+msgid "2 players"
+msgstr "2 spelare"
+
+msgid "4 players"
+msgstr "4 spelare"
+
+msgid "never played"
+msgstr "aldrig spelat"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "arcade"
+msgstr "arkad"
+
+msgid "vertical arcade"
+msgstr "vertikal arkad"
+
+msgid "lightgun games"
+msgstr "spel för ljuspistol"
+
+msgid "wheel games"
+msgstr "spel för ratt"
+
+msgid "trackball games"
+msgstr "spel för styrkula"
+
+msgid "spinner games"
+msgstr "spel för spinner"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Lade till '{}' till '{}'"
@@ -1223,9 +1268,6 @@ msgstr "ingen"
 
 msgid "systems"
 msgstr "system"
-
-msgid "random"
-msgstr "slumpmässig"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

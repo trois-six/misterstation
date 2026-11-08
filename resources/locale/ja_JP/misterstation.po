@@ -11,6 +11,51 @@ msgstr ""
 "Language: ja_JP\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+msgid "all games"
+msgstr "すべてのゲーム"
+
+msgid "last played"
+msgstr "最終プレイ"
+
+msgid "favorites"
+msgstr "お気に入り"
+
+msgid "random"
+msgstr "ランダム"
+
+msgid "collections"
+msgstr "コレクション"
+
+msgid "2 players"
+msgstr "2 プレイヤー"
+
+msgid "4 players"
+msgstr "4 プレイヤー"
+
+msgid "never played"
+msgstr "未プレイ"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "arcade"
+msgstr "アーケード"
+
+msgid "vertical arcade"
+msgstr "縦表示アーケード"
+
+msgid "lightgun games"
+msgstr "ガンコントローラ ゲーム"
+
+msgid "wheel games"
+msgstr "ステアリング　ゲーム"
+
+msgid "trackball games"
+msgstr "トラックボール ゲーム"
+
+msgid "spinner games"
+msgstr "スピナー ゲーム"
+
 msgid "Editing the '{}' Collection. Add/remove games with Y."
 msgstr "コレクション '{}' を編集中。Yでゲームを追加/削除します。"
 
@@ -1534,9 +1579,6 @@ msgstr "無し"
 
 msgid "systems"
 msgstr "システム"
-
-msgid "random"
-msgstr "ランダム"
 
 msgid "SWAP MEDIA AFTER (SECS)"
 msgstr "メディア変更時間(秒)"

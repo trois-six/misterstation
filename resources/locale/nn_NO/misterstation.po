@@ -8,6 +8,14 @@ msgstr ""
 "Language: nn_NO\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. Batocera: Last played
+msgid "last played"
+msgstr "Sist spilt"
+
+#. Batocera: RETROACHIEVEMENTS
+msgid "RetroAchievements"
+msgstr "RETROUTMERKELSER"
+
 msgid "AN ERROR OCCURRED"
 msgstr "DET OPPSTO EN FEIL"
 

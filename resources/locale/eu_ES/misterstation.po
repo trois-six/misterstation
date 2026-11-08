@@ -8,6 +8,51 @@ msgstr ""
 "Language: eu_ES\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "all games"
+msgstr "joko guztiak"
+
+msgid "last played"
+msgstr "azken partida"
+
+msgid "favorites"
+msgstr "gogokoak"
+
+msgid "random"
+msgstr "ausazkoa"
+
+msgid "collections"
+msgstr "bildumak"
+
+msgid "2 players"
+msgstr "2 jokalari"
+
+msgid "4 players"
+msgstr "4 jokalari"
+
+msgid "never played"
+msgstr "inoiz jokatu gabeak"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "arcade"
+msgstr "arcade"
+
+msgid "vertical arcade"
+msgstr "arcade bertikala"
+
+msgid "lightgun games"
+msgstr "argi-pistolako jokoak"
+
+msgid "wheel games"
+msgstr "bolante-jokoak"
+
+msgid "trackball games"
+msgstr "trackball-jokoak"
+
+msgid "spinner games"
+msgstr "spinner-jokoak"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "'{}' hona gehitu da: '{}'"
@@ -1223,9 +1268,6 @@ msgstr "bat ere ez"
 
 msgid "systems"
 msgstr "sistemak"
-
-msgid "random"
-msgstr "ausazkoa"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

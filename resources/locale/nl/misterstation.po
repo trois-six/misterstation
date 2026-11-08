@@ -8,6 +8,51 @@ msgstr ""
 "Language: nl\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "all games"
+msgstr "alle spellen"
+
+msgid "last played"
+msgstr "laatst gespeeld"
+
+msgid "favorites"
+msgstr "favorieten"
+
+msgid "random"
+msgstr "willekeurig"
+
+msgid "collections"
+msgstr "collecties"
+
+msgid "2 players"
+msgstr "2 spelers"
+
+msgid "4 players"
+msgstr "4 spelers"
+
+msgid "never played"
+msgstr "nooit gespeeld"
+
+msgid "RetroAchievements"
+msgstr "retroprestaties"
+
+msgid "arcade"
+msgstr "arcade"
+
+msgid "vertical arcade"
+msgstr "verticale arcade"
+
+msgid "lightgun games"
+msgstr "lightgun spellen"
+
+msgid "wheel games"
+msgstr "stuurwiel spellen"
+
+msgid "trackball games"
+msgstr "trackball spellen"
+
+msgid "spinner games"
+msgstr "spinner spellen"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "'{}' tot '{}' Toegevoegd"
@@ -1210,9 +1255,6 @@ msgstr "geen"
 
 msgid "systems"
 msgstr "systemen"
-
-msgid "random"
-msgstr "willekeurig"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

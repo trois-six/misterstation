@@ -8,6 +8,36 @@ msgstr ""
 "Language: cy_GB\n"
 "Plural-Forms: nplurals=6; plural=(n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n==3 ? 3 : n==6 ? 4 : 5);\n"
 
+msgid "all games"
+msgstr "holl gemau"
+
+msgid "last played"
+msgstr "chwaraewyd olaf"
+
+msgid "favorites"
+msgstr "ffefrynnau"
+
+msgid "random"
+msgstr "ar hap"
+
+msgid "collections"
+msgstr "casgliadau"
+
+msgid "2 players"
+msgstr "2 chwaraewyr"
+
+msgid "4 players"
+msgstr "4 chwaraewyr"
+
+msgid "never played"
+msgstr "erioed wedi chwarae"
+
+msgid "RetroAchievements"
+msgstr "cyflawniadau-retro"
+
+msgid "arcade"
+msgstr "arcêd"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Wedi adio '{}' i '{}'"
@@ -728,9 +758,6 @@ msgstr "dim"
 
 msgid "systems"
 msgstr "systemau"
-
-msgid "random"
-msgstr "ar hap"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

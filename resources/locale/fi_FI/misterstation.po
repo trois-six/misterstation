@@ -8,6 +8,37 @@ msgstr ""
 "Language: fi_FI\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "all games"
+msgstr "kaikki pelit"
+
+msgid "last played"
+msgstr "viimeksi pelattu"
+
+msgid "favorites"
+msgstr "suosikit"
+
+#. Batocera: RANDOM
+msgid "random"
+msgstr "SATUNNAINEN"
+
+msgid "collections"
+msgstr "kokoelmat"
+
+msgid "2 players"
+msgstr "2 pelaajaa"
+
+msgid "4 players"
+msgstr "4 pelaajaa"
+
+msgid "never played"
+msgstr "ei koskaan pelattu"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "lightgun games"
+msgstr "valoasepelit"
+
 msgid "THEME INSTALLED SUCCESSFULLY"
 msgstr "TEEMAN ASENNUS ONNISTUI"
 
@@ -872,10 +903,6 @@ msgstr "ei mitään"
 #. Batocera: SYSTEMS
 msgid "systems"
 msgstr "JÄRJESTELMÄT"
-
-#. Batocera: RANDOM
-msgid "random"
-msgstr "SATUNNAINEN"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

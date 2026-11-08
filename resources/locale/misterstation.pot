@@ -4,6 +4,51 @@ msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 
+msgid "all games"
+msgstr ""
+
+msgid "last played"
+msgstr ""
+
+msgid "favorites"
+msgstr ""
+
+msgid "random"
+msgstr ""
+
+msgid "collections"
+msgstr ""
+
+msgid "2 players"
+msgstr ""
+
+msgid "4 players"
+msgstr ""
+
+msgid "never played"
+msgstr ""
+
+msgid "RetroAchievements"
+msgstr ""
+
+msgid "arcade"
+msgstr ""
+
+msgid "vertical arcade"
+msgstr ""
+
+msgid "lightgun games"
+msgstr ""
+
+msgid "wheel games"
+msgstr ""
+
+msgid "trackball games"
+msgstr ""
+
+msgid "spinner games"
+msgstr ""
+
 msgid "Editing the '{}' Collection. Add/remove games with Y."
 msgstr ""
 
@@ -1452,9 +1497,6 @@ msgid "none"
 msgstr ""
 
 msgid "systems"
-msgstr ""
-
-msgid "random"
 msgstr ""
 
 msgid "SWAP MEDIA AFTER (SECS)"

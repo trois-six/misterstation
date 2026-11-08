@@ -8,6 +8,51 @@ msgstr ""
 "Language: sk_SK\n"
 "Plural-Forms: nplurals=3; plural=( n == 1 ) ? 0 : ( n >= 2 && n <= 4 ) ? 1 : 2;\n"
 
+msgid "all games"
+msgstr "všetky hry"
+
+msgid "last played"
+msgstr "naposledy hrané"
+
+msgid "favorites"
+msgstr "obľúbené"
+
+msgid "random"
+msgstr "náhodné"
+
+msgid "collections"
+msgstr "kolekcie"
+
+msgid "2 players"
+msgstr "2 hráči"
+
+msgid "4 players"
+msgstr "4 hráči"
+
+msgid "never played"
+msgstr "nikdy nehrané"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "arcade"
+msgstr "arkáda"
+
+msgid "vertical arcade"
+msgstr "zvislá arkáda"
+
+msgid "lightgun games"
+msgstr "hry so svetelnou pištoľou"
+
+msgid "wheel games"
+msgstr "kolieskové hry"
+
+msgid "trackball games"
+msgstr "hry pre trackball"
+
+msgid "spinner games"
+msgstr "hry pre spinner"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Pridané '{}' do '{}'"
@@ -1200,9 +1245,6 @@ msgstr "žiadne"
 
 msgid "systems"
 msgstr "systémy"
-
-msgid "random"
-msgstr "náhodné"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

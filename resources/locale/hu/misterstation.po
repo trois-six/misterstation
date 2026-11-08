@@ -11,6 +11,51 @@ msgstr ""
 "Language: hu\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+msgid "all games"
+msgstr "minden játék"
+
+msgid "last played"
+msgstr "utoljára játszva"
+
+msgid "favorites"
+msgstr "kedvencek"
+
+msgid "random"
+msgstr "véletlenszerű"
+
+msgid "collections"
+msgstr "gyűjtemények"
+
+msgid "2 players"
+msgstr "Két játékos"
+
+msgid "4 players"
+msgstr "Négy játékos"
+
+msgid "never played"
+msgstr "sosem indított"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "arcade"
+msgstr "arcade"
+
+msgid "vertical arcade"
+msgstr "vertikális arcade"
+
+msgid "lightgun games"
+msgstr "fénypisztoly játékok"
+
+msgid "wheel games"
+msgstr "kormányos játékok"
+
+msgid "trackball games"
+msgstr "hanyattegér játékok"
+
+msgid "spinner games"
+msgstr "pörgettyűs játékok"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "'{}' hozzáadva '{}' -hez"
@@ -1197,9 +1242,6 @@ msgstr "egy sem"
 
 msgid "systems"
 msgstr "rendszer"
-
-msgid "random"
-msgstr "véletlenszerű"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

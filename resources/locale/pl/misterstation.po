@@ -8,6 +8,51 @@ msgstr ""
 "Language: pl\n"
 "Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
+msgid "all games"
+msgstr "wszystkie gry"
+
+msgid "last played"
+msgstr "ostatnia rozgrywka"
+
+msgid "favorites"
+msgstr "ulubione"
+
+msgid "random"
+msgstr "losowo"
+
+msgid "collections"
+msgstr "kolekcje"
+
+msgid "2 players"
+msgstr "2 graczy"
+
+msgid "4 players"
+msgstr "4 graczy"
+
+msgid "never played"
+msgstr "nidgy nie grane"
+
+msgid "RetroAchievements"
+msgstr "retroosiągnięcia"
+
+msgid "arcade"
+msgstr "gry zręcznościowe"
+
+msgid "vertical arcade"
+msgstr "gry w pionie"
+
+msgid "lightgun games"
+msgstr "gry z pistoletem"
+
+msgid "wheel games"
+msgstr "gry na kierownicę"
+
+msgid "trackball games"
+msgstr "gry z trackball'em"
+
+msgid "spinner games"
+msgstr "gry na spinner"
+
 #. Batocera: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Dodano '{}' do '{}'"
@@ -1223,9 +1268,6 @@ msgstr "brak"
 
 msgid "systems"
 msgstr "systemy"
-
-msgid "random"
-msgstr "losowo"
 
 #. Batocera: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"

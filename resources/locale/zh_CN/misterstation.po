@@ -11,6 +11,51 @@ msgstr ""
 "Language: zh_CN\n"
 "Plural-Forms: nplurals=1; plural=0;\n"
 
+msgid "all games"
+msgstr "所有游戏"
+
+msgid "last played"
+msgstr "最后游玩"
+
+msgid "favorites"
+msgstr "收藏夹"
+
+msgid "random"
+msgstr "随机"
+
+msgid "collections"
+msgstr "合辑"
+
+msgid "2 players"
+msgstr "双人游戏"
+
+msgid "4 players"
+msgstr "四人游戏"
+
+msgid "never played"
+msgstr "从未玩过的"
+
+msgid "RetroAchievements"
+msgstr "RetroAchievements"
+
+msgid "arcade"
+msgstr "街机"
+
+msgid "vertical arcade"
+msgstr "竖屏街机"
+
+msgid "lightgun games"
+msgstr "光枪游戏"
+
+msgid "wheel games"
+msgstr "方向盘游戏"
+
+msgid "trackball games"
+msgstr "轨迹球游戏"
+
+msgid "spinner games"
+msgstr "微调游戏"
+
 msgid "Editing the '{}' Collection. Add/remove games with Y."
 msgstr "正在编辑合辑“{}”。按 Y 添加/移除游戏。"
 
@@ -1534,9 +1579,6 @@ msgstr "无"
 
 msgid "systems"
 msgstr "系统"
-
-msgid "random"
-msgstr "随机"
 
 msgid "SWAP MEDIA AFTER (SECS)"
 msgstr "媒体切换间隔（秒）"
