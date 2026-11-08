@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-08
+* **Update**: [Decisions](/research/decisions.md): what the user sees names MiSTerStation (2026-11-08), compatibility identifiers keep ES's name; [Batocera translation notes](/porting/batocera-locale.md): MiSTerStation's name in every language (`gen-locale.py` looks the renamed messages up as Batocera's and renames its translations; entries marked "replaces Batocera's translation" for the ones naming ES another way; eight new extra files; help prompts of `button_ok()` / `button_back()` extracted again; 1,336 messages); [reference comparison](/es-reference.md): menu figure 6649 with MiSTerStation's footer (moves by a few tens with the commit digits); [main program](/porting/app-main.md), [main menu](/porting/app-guis-menu.md), [SDL / GL backend](/porting/backend-sdl-gl.md), [CEC](/porting/core-cec.md), [MiSTer system menus](/porting/mister-system-menus.md), [Batocera input](/porting/batocera-input.md), [scrapers](/porting/app-scrapers.md), [data model](/porting/app-data.md), [web API](/porting/batocera-web-api.md) notes: the texts renamed MiSTerStation.
 * **Update**: [Performance baseline](/research/performance-baseline.md): MiSTerStation against Batocera ES 43.1 on the owner's Batocera cabinet (Pi 4, NeoGeo, 16,103 games): 84 MB less memory (PSS 235 vs 319 MB) and about half the CPU; [follow-ups](/porting/follow-ups.md): the `AsyncImages` cabinet measurement row closed.
 
 ## 2026-11-07
