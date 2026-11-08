@@ -244,6 +244,43 @@ pub fn genre_string_from_ids(ids: &[&str], localized: bool) -> String {
     get().genre_string_from_ids(ids, localized)
 }
 
+/// Batocera's `FileData::getGenre()`: the game's genres in the UI language
+/// (`genreStringFromIds` of the ids its gamelist loading stores with
+/// `convertGenreToGenreIds`: those of the free-text genre, else the
+/// `genres` read), the free-text genre when none is known. A game without
+/// any genre answers at once, without loading the genres.
+pub fn display_genre(metadata: &MetaDataList) -> String {
+    let text = metadata.get(GENRE_KEY);
+    let stored = metadata.get(GENRE_IDS_KEY);
+    if text.is_empty() && stored.is_empty() {
+        return String::new();
+    }
+    let genres = get();
+    let mut ids: Vec<String> = if text.is_empty() {
+        Vec::new()
+    } else {
+        genres
+            .genre_ids_of_text(&to_upper(text))
+            .iter()
+            .map(i32::to_string)
+            .collect()
+    };
+    if ids.is_empty() {
+        ids = stored
+            .split(',')
+            .filter(|s| !s.is_empty())
+            .map(str::to_owned)
+            .collect();
+    }
+    let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+    let genre = genres.genre_string_from_ids(&ids, true);
+    if genre.is_empty() {
+        text.to_owned()
+    } else {
+        genre
+    }
+}
+
 /// `getGenreFiltersNames(game)`.
 pub fn get_genre_filters_names(metadata: &MetaDataList) -> Vec<String> {
     get().get_genre_filters_names(metadata)

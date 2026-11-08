@@ -240,6 +240,23 @@ fn global_instance() {
 }
 
 #[test]
+fn display_genre_is_batocera_s_get_genre() {
+    let _lock = crate::core::test_lock::lock();
+    init();
+    // the genres of the free-text genre, in the UI language
+    assert_eq!(
+        display_genre(&game("Platform")),
+        genre_string_from_ids(&["7"], true)
+    );
+    // an unknown text: the ids read, else the text itself
+    assert_eq!(display_genre(&game("Zorglub")), "Zorglub");
+    let mut md = game("Zorglub");
+    md.set(GENRE_IDS_KEY, "7");
+    assert_eq!(display_genre(&md), genre_string_from_ids(&["7"], true));
+    assert_eq!(display_genre(&game("")), "");
+}
+
+#[test]
 fn integers() {
     assert_eq!(to_integer(""), 0);
     assert_eq!(to_integer("  42"), 42);

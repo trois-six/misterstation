@@ -114,6 +114,10 @@ pub struct MetaDataPanel {
     /// The description is a single clipped line (Batocera dialect, box
     /// at most [`BATOCERA_ONE_LINE_MAX`] lines tall).
     desc_one_line: Cell<bool>,
+    /// `md_genre` shows Batocera's `getGenre()` (the genres in the UI
+    /// language): with a Batocera theme, and on a Batocera installation
+    /// with every theme; ES's free-text genre elsewhere.
+    batocera_genre: Cell<bool>,
 }
 
 impl MetaDataPanel {
@@ -135,6 +139,7 @@ impl MetaDataPanel {
             )),
             description: gui_component::make(TextComponent::new()),
             desc_one_line: Cell::new(false),
+            batocera_genre: Cell::new(false),
         }
     }
 
@@ -323,6 +328,8 @@ impl MetaDataPanel {
     pub fn apply_theme(&self, theme: &Rc<ThemeData>, view: &str, size: crate::core::math::Vec2) {
         use theme_flags::*;
         let batocera = theme.is_batocera();
+        self.batocera_genre
+            .set(batocera || crate::core::installation::is_batocera());
         let labels = self.get_md_labels();
         if batocera {
             self.layout_md_labels(size, BATOCERA_MD_ROWS);
@@ -394,7 +401,13 @@ impl MetaDataPanel {
             .set_value(md.get("releasedate"));
         self.developer.borrow_mut().set_value(md.get("developer"));
         self.publisher.borrow_mut().set_value(md.get("publisher"));
-        self.genre.borrow_mut().set_value(md.get("genre"));
+        if self.batocera_genre.get() {
+            self.genre
+                .borrow_mut()
+                .set_value(&crate::app::genres::display_genre(&md));
+        } else {
+            self.genre.borrow_mut().set_value(md.get("genre"));
+        }
         self.players.borrow_mut().set_value(md.get("players"));
         self.name.borrow_mut().set_value(md.get("name"));
 

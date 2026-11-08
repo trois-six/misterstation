@@ -184,7 +184,8 @@ pub fn game_property(file: &FileDataRef, path: &str) -> Option<BoundValue> {
                 .to_owned();
             return b(string_util::to_integer(&id) > 0);
         }
-        "genre" => return s(file.metadata.borrow().get("genre")),
+        // Batocera's `getGenre()`: the genres in the UI language
+        "genre" => return s(crate::app::genres::display_genre(&file.metadata.borrow())),
         "systemName" => return s(bindable_system(file).get_full_name()),
         // GameNameFormatter (V4): the decorated name (bindings are only in
         // `batocera` themes); a text has no image, so no region flag
