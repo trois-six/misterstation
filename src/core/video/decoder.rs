@@ -85,6 +85,9 @@ struct State {
     /// Pending loop restart; `false` drops the audio.
     restart: Option<bool>,
     out_size: (u32, u32),
+    /// Where each playback starts (Batocera's `:start-time` of its
+    /// playlists): what comes before is decoded, not shown nor heard.
+    start_us: i64,
     /// Batocera's `saturation` / `roundCorners`, applied to each picture
     /// after its conversion (on this thread).
     effects: Option<PictureEffects>,
@@ -117,6 +120,7 @@ impl Session {
                 play: None,
                 restart: None,
                 out_size: (0, 0),
+                start_us: 0,
                 effects: None,
                 ready: VecDeque::with_capacity(QUEUE_FRAMES + 1),
                 free: Vec::with_capacity(QUEUE_FRAMES + 2),
@@ -164,6 +168,14 @@ impl Session {
         s.play = Some(Play { ring });
         s.phase = Phase::Playing;
         self.cond.notify_all();
+    }
+
+    /// Starts each playback (and each loop) `start_us` microseconds into
+    /// the file: the pictures and sounds before are decoded and dropped
+    /// (libVLC's `:start-time`, which decodes from the key frame before
+    /// it too). Set before [`play`](Self::play).
+    pub fn set_start_us(&self, start_us: i64) {
+        lock(&self.state).start_us = start_us.max(0);
     }
 
     /// Changes the size pictures are converted to (from the next one).
@@ -323,7 +335,7 @@ fn run(s: &Session, path: &str) {
 
     while !s.quit.load(Ordering::Relaxed) {
         // Commands, and room in the queue
-        let (out_size, effects) = {
+        let (out_size, effects, start_us) = {
             let mut st = lock(&s.state);
             loop {
                 if s.quit.load(Ordering::Relaxed) {
@@ -347,7 +359,7 @@ fn run(s: &Session, path: &str) {
                 let waiting = matches!(st.phase, Phase::Ended | Phase::Error)
                     || st.ready.len() >= QUEUE_FRAMES;
                 if !waiting {
-                    break (st.out_size, st.effects);
+                    break (st.out_size, st.effects, st.start_us);
                 }
                 st = s
                     .cond
@@ -363,6 +375,11 @@ fn run(s: &Session, path: &str) {
                 duration_us,
             } => {
                 let pts_us = pts.next(pts_us, duration_us);
+                // before the start time: decoded only (the clock starts at
+                // the first picture shown)
+                if pts_us < start_us {
+                    continue;
+                }
                 let mut buf = {
                     let mut st = lock(&s.state);
                     // nothing is late while the clock stands still
@@ -393,8 +410,11 @@ fn run(s: &Session, path: &str) {
                     st.free.push(buf);
                 }
             }
-            Decoded::Audio => {
-                if let Some(r) = &ring {
+            Decoded::Audio { pts_us } => {
+                // (a sound without a time plays)
+                if let Some(r) = &ring
+                    && (pts_us < 0 || pts_us >= start_us)
+                {
                     let mut fresh = true;
                     loop {
                         let n = media.audio(&mut audio, fresh);
@@ -564,6 +584,43 @@ mod tests {
     }
 
     #[test]
+    fn a_start_time_skips_the_beginning_of_each_playback() {
+        let s = Session::open(&fixture("red_blue_64x48.mp4"));
+        assert!(matches!(
+            s.wait_opened(Duration::from_secs(5)),
+            Phase::Opened(_)
+        ));
+        // Batocera's playlists start 0.7 s in; here 1 s: the blue half
+        s.set_start_us(1_000_000);
+        let ring = AudioRing::new();
+        ring.start();
+        s.play(16, 12, Some(ring.clone()));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        for pass in 0..2 {
+            let mut first = None;
+            while first.is_none() && Instant::now() < deadline {
+                s.show_due_frame(|f| first = Some((f.pts_us, rgba_at(f, 8, 6))));
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            let (pts, px) = first.expect("no first frame");
+            assert_eq!(pts, 1_000_000, "pass {pass}");
+            assert!(px[2] > 200 && px[0] < 60, "not blue: {px:?}");
+            // the clock starts there
+            assert!(s.clock_us().unwrap() >= 1_000_000);
+            while s.phase() != Phase::Ended && Instant::now() < deadline {
+                s.show_due_frame(|_| {});
+                let mut buf = vec![0u8; 4096];
+                let n = ring.len().min(buf.len() / 2);
+                ring.pull(&mut buf[..n * 2]);
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            // looped: from the start time again
+            s.restart(true);
+        }
+        s.stop();
+    }
+
+    #[test]
     fn audio_reaches_the_ring() {
         let s = Session::open(&fixture("red_blue_64x48.mp4"));
         assert!(matches!(
@@ -650,7 +707,7 @@ mod tests {
                         convert[i] += t.elapsed();
                     }
                 }
-                Decoded::Audio => {
+                Decoded::Audio { .. } => {
                     let t = Instant::now();
                     media.audio(&mut audio, true);
                     audio_t += dt + t.elapsed();

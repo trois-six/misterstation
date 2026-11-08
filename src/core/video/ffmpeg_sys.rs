@@ -53,8 +53,9 @@ pub enum Decoded {
     /// A video frame, with its PTS (negative when unknown) and duration
     /// (0 when unknown), in microseconds.
     Video { pts_us: i64, duration_us: i64 },
-    /// An audio frame (see [`Media::audio`]).
-    Audio,
+    /// An audio frame (see [`Media::audio`]), with its PTS (negative when
+    /// unknown) in microseconds.
+    Audio { pts_us: i64 },
     /// The end of the file.
     Eof,
     /// A decoding error (FFmpeg error code).
@@ -110,7 +111,7 @@ impl Media {
                 pts_us: pts,
                 duration_us: dur,
             },
-            2 => Decoded::Audio,
+            2 => Decoded::Audio { pts_us: pts },
             e => Decoded::Error(e),
         }
     }
