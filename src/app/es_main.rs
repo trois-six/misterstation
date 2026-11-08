@@ -539,7 +539,7 @@ pub fn load_system_config_file(window: bool) -> (bool, Option<&'static str>) {
             false,
             Some(
                 "IT LOOKS LIKE YOUR SYSTEMS CONFIGURATION FILE HAS NOT BEEN SET UP OR IS INVALID. YOU'LL NEED TO DO THIS BY HAND, UNFORTUNATELY.\n\n\
-                 VISIT EMULATIONSTATION.ORG FOR MORE INFORMATION.",
+                 VISIT GITHUB.COM/TROIS-SIX/MISTERSTATION FOR MORE INFORMATION.",
             ),
         );
     }
@@ -554,7 +554,7 @@ pub fn load_system_config_file(window: bool) -> (bool, Option<&'static str>) {
                 "WE CAN'T FIND ANY SYSTEMS!\n\
                  CHECK THAT YOUR PATHS ARE CORRECT IN THE SYSTEMS CONFIGURATION FILE, \
                  AND YOUR GAME DIRECTORY HAS AT LEAST ONE GAME WITH THE CORRECT EXTENSION.\n\n\
-                 VISIT EMULATIONSTATION.ORG FOR MORE INFORMATION.",
+                 VISIT GITHUB.COM/TROIS-SIX/MISTERSTATION FOR MORE INFORMATION.",
             ),
         );
     }

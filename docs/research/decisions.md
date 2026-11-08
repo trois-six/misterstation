@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:48:41Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -34,7 +34,10 @@ reports[^features][^theme-format][^mister-system].
   menus), in every language: window title, menu labels, the main menu
   footer and the MiSTer information screen (MiSTerStation's version),
   `--help`, the log's program name, the CEC name the TV shows, the web
-  API's built-in page. Compatibility identifiers keep ES's name (file
+  API's built-in page. The two no-systems popups point to MiSTerStation's
+  repository (`GITHUB.COM/TROIS-SIX/MISTERSTATION`) instead of
+  `EMULATIONSTATION.ORG`; the `--help` documentation link and the
+  RetroPie wiki references stay. Compatibility identifiers keep ES's name (file
   and folder names, setting keys, the binary on a Batocera installation,
   ScreenScraper's software name, ES's version where programs read it,
   theme variables, Batocera's launch arguments), and so do ES's logo
