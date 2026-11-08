@@ -4,7 +4,7 @@ title: Batocera notifications, busy popup, UI-thread queue and splash screens
 description: How MiSTerStation adds Batocera's stacked toasts, async progress cards, GuiLoading busy popup, post-to-UI-thread queue with its main-loop wake-up, and themable loading and launch splash screens, with their costs and the differences from Batocera.
 tags: [batocera, window, notifications, power-saver, splash, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:08:15Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -161,8 +161,9 @@ result[^bato-loading].
   in 71 % x 55 % around 50 % / 42 %, `gamesplash.xml` theming),
   `render_splash_screen(opacity, swap)` during the launch fade,
   `close_splash_screen()` after it. Nothing is shown with `HideWindow`.
-* The default picture is ES's `:/splash.svg` (Batocera's `:/logo.png` is
-  not bundled).
+* The default picture is the loading screen's `:/splash.svg`,
+  MiSTerStation's logo (Batocera's `:/logo.png`, Batocera's logo, is not
+  bundled).
 * Not rendered (RetroPie's components lack them): the text glow, rounded
   corners, linear smoothing, `{game:...}` bindings; Batocera's
   `SDL_GL_SetSwapInterval(0)` during the splash.

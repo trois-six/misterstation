@@ -820,6 +820,8 @@ fn render_es_loading_screen(text: &str, percent: f32, opacity: u8) {
         ); // 0xFFFFFFFF
     }
 
+    // `:/splash.svg` is MiSTerStation's logo (the owner's decision), in
+    // ES's 1280x720 viewBox, so it is laid out as ES's
     let mut splash = ImageComponent::new_ex(true, true);
     splash.set_resize(sw as f32 * 0.6, 0.0);
     splash.set_image(":/splash.svg", false);

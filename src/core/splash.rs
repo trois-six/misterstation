@@ -44,8 +44,8 @@ use super::settings;
 use super::theme_data::{ThemeData, theme_flags};
 use super::utils::file_system_util as fs;
 
-/// `DEFAULT_SPLASH_IMAGE` (Batocera's `:/logo.png` is not bundled: ES's
-/// splash picture is used).
+/// `DEFAULT_SPLASH_IMAGE` (Batocera's `:/logo.png` is not bundled: the
+/// loading screen's picture, MiSTerStation's logo, is used).
 pub const DEFAULT_SPLASH_IMAGE: &str = ":/splash.svg";
 
 /// The theme view holding the splash elements.
