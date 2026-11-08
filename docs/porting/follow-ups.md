@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T15:04:52Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:53:48Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -55,6 +55,16 @@ sources:
 | Batocera themes: the system view's video extras' decode cost and start latency, and the extras cross-fade's cost, are estimated, not measured[^theme-rendering] | measure on the cabinet and the DE10-Nano with NeoGeo (TransitionStyle fade) |
 | Text list glow bakes cost about 10 M instructions per row entering at 720p (about 15 ms on the DE10-Nano with carbon's size 2), all pixels times the ring's offsets | composite only the covered pixels (splat) in `effects::glow_alpha`; measure `gamelist-detailed-batocera` on the board |
 | Text list hover row: drawn and `row_at` ready, nothing sets it | with mouse and touch input (I8), with Batocera's click and long-press |
+| Netplay on a Batocera installation: the X NETPLAY prompt (and Y SEARCH/RANDOM), the lobby and NETPLAY SETTINGS; the system view shows X RANDOM, Y SEARCH until then | port Batocera's `GuiNetPlay` (libretro lobby, `7zr`) and `GuiNetPlaySettings` (`global.netplay*`, community relay servers) |
+| Bluetooth pairing and device list on a Batocera installation (only ENABLE BLUETOOTH exists) | port `ThreadedBluetooth`, `GuiBluetoothPair`, `GuiBluetoothDevices` (`batocera-bluetooth trust input`, `live_devices`, `stop_live_devices`, `trust`, `connect`, `disconnect`, `remove`, `list`) |
+| Wi-Fi network picker for WIFI SSID on a Batocera installation (only text entry exists) | port `GuiWifi` (`batocera-wifi list`, `batocera-wifi scanlist`) |
+| Joystick hotkeys, global hotkeys and keyboard-to-pads on a Batocera installation | port them (`batocera-hotkeys`, `batocera-joysticks-hotkeys`, evmapy key files) |
+| BIOS group in GAME SETTINGS on a Batocera installation: MISSING BIOS CHECK and CHECK BIOS FILES BEFORE RUNNING A GAME | port `GuiBios` (`batocera-systems [--filter]`) and the launch check |
+| Decorations, shader set and video filter rows on a Batocera installation (hidden on 43.1, whose catalog declares them) | port `getDecorationsSets`, `getShaderList`, `getVideoFilterList` |
+| Content downloader, the bezel project, software update progress on a Batocera installation | port `GuiBatoceraStore` (`batocera-store`), `GuiBezelInstaller` (`batocera-es-thebezelproject`), `GuiUpdate` (`batocera-upgrade`, `batocera-config canupdate`) |
+| DMD, MULTISCREENS and LED settings on a Batocera installation | port them (`batocera.conf` dmd/multiscreen keys, LED sysfs, `batocera-brightness`) |
+| Backup, install on a new disk, eject an extra disk, format a disk on a Batocera installation | port them (`batocera-sync`, `batocera-install listDisks/listArchs`, `batocera-storage-manager`, `batocera-format listDisks/format`) |
+| VIDEO DRIVER group of INFORMATION on a Batocera installation | add the renderer's driver information |
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes
