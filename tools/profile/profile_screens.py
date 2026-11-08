@@ -151,6 +151,17 @@ GAMELIST_STEPS = [
     ("mark", "list-back"), ("key", "BackSpace"), ("wait", 2),
 ]
 
+# The `<shader>` of the generated `video-*` themes' `md_video`.
+VIDEO_SHADERS = {
+    "plain": "",
+    "shadow": "<shader><path>:/shaders/shadow.glsl</path></shader>",
+    "scanlines": "<shader><path>:/shaders/scanlines.glsl</path></shader>",
+    "border": "<shader><path>:/shaders/border.glsl</path><borderSize>6</borderSize>"
+              "<borderColor>FFFFFFFF</borderColor><innerShadowSize>8</innerShadowSize>"
+              "<innerShadowColor>00000080</innerShadowColor></shader>",
+}
+
+
 SCENARIOS = {
     "startup": {
         "desc": "Cold start to the system view (fixture home: 2 systems, 5 games), then 3 s idle",
@@ -349,6 +360,25 @@ SCENARIOS = {
         "apps": ["ms"],
         "steps": GAMELIST_STEPS,
     },
+    **{
+        f"gamelist-video-{shader}": {
+            "desc": f"Detailed game list with a batocera theme's md_video playing a 320x240 "
+                    f"H.264 snap{'' if shader == 'plain' else f' through {shader}.glsl'} "
+                    f"(needs MS_FEATURES=ffmpeg and ffmpeg)",
+            "home": "video",
+            "theme": f"video-{shader}",
+            "settings": {"ThemeSet": f"video-{shader}", "GamelistViewStyle": "detailed"},
+            "apps": ["ms"],
+            "steps": [
+                ("key", "Return"), ("wait", 2.5),
+                ("mark", "video-playing"), ("wait", 6),
+                ("shot", "video"),
+                ("mark", "video-steps"), ("key", "Down", 5, 1.5), ("wait", 2),
+                ("mark", "list-back"), ("key", "BackSpace"), ("wait", 2),
+            ],
+        }
+        for shader in VIDEO_SHADERS
+    },
     "large-gamelist": {
         "desc": "30 systems: carousel steps, then the 5,000-game list: enter, held down, pages",
         "home": "large",
@@ -396,9 +426,12 @@ LOREM = ("A hero sets out across a strange land to recover what was lost. "
 GENRES = ["Platform", "Action", "RPG", "Shooter", "Puzzle", "Racing", "Sports", "Fighting"]
 
 
-def write_system(home, name, fullname, count, images, ext=".rom"):
+def write_system(home, name, fullname, count, images, ext=".rom", video=None):
     d = home / "roms" / name
     (d / "images").mkdir(parents=True, exist_ok=True)
+    if video is not None:
+        (d / "videos").mkdir(exist_ok=True)
+        os.link(video, d / "videos" / "clip.mp4")
     out = ['<?xml version="1.0"?>', "<gameList>"]
     for i in range(count):
         title = f"{fullname} Game {i:05d}"
@@ -414,6 +447,8 @@ def write_system(home, name, fullname, count, images, ext=".rom"):
             rgb = (60 + (h * 7) % 190, 60 + (h * 13) % 190, 60 + (h * 3) % 190)
             png(img, MEDIA_SIZE[0], MEDIA_SIZE[1], rgb)
             out.append(f"\t\t<image>./images/{i:05d}.png</image>")
+        if video is not None:
+            out.append("\t\t<video>./videos/clip.mp4</video>")
         out.append(f"\t\t<rating>{(i % 10) / 10:.1f}</rating>")
         out.append(f"\t\t<releasedate>{1985 + i % 30}0{1 + i % 9}15T000000</releasedate>")
         out.append(f"\t\t<developer>Studio {i % 23}</developer>")
@@ -471,6 +506,21 @@ def gen_home(kind):
                    ("megadrive", "Sega Mega Drive")]
         for name, full in systems:
             write_system(home, name, full, 200, images=True)
+    elif kind == "video":
+        # the media home with one video for every game: 10 s of
+        # `testsrc2`, 320x240 at 30 fps, H.264 with AAC sound (the shape
+        # of scraped snaps, see the video notes' performance)
+        clip = home / "clip.mp4"
+        subprocess.run(["ffmpeg", "-loglevel", "error", "-y",
+                        "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=30",
+                        "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=44100",
+                        "-t", "10", "-c:v", "libx264", "-preset", "medium",
+                        "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k",
+                        str(clip)], check=True)
+        systems = [("nes", "Nintendo Entertainment System"), ("snes", "Super Nintendo"),
+                   ("megadrive", "Sega Mega Drive")]
+        for name, full in systems:
+            write_system(home, name, full, 200, images=True, video=clip)
     elif kind == "large":
         systems = [(n, n.upper()) for n in LARGE_SYSTEMS]
         for i, (name, full) in enumerate(systems):
@@ -522,7 +572,26 @@ def batocera_theme():
     return dest
 
 
+def video_theme(shader):
+    """A minimal `batocera` dialect theme (generated under
+    target/profile/themes/video-SHADER): ES's detailed view with
+    Batocera's `md_video` (the snapshot shown 0.5 s, then the video
+    fading in) carrying SHADER's `<shader>` (VIDEO_SHADERS)."""
+    dest = OUT / "themes" / f"video-{shader}"
+    xml = ('<theme><formatVersion>7</formatVersion><view name="detailed">'
+           '<video name="md_video"><pos>0.25 0.45</pos><origin>0.5 0.5</origin>'
+           '<size>0.46 0.46</size><delay>0.5</delay>'
+           '<showSnapshotDelay>true</showSnapshotDelay>'
+           f'{VIDEO_SHADERS[shader]}</video></view></theme>\n')
+    for name in ("nes", "snes", "megadrive"):
+        (dest / name).mkdir(parents=True, exist_ok=True)
+        (dest / name / "theme.xml").write_text(xml)
+    return dest
+
+
 def theme_dir(name):
+    if name.startswith("video-"):
+        return video_theme(name[len("video-"):])
     return batocera_theme() if name == "carbon-batocera" else THEMES / name
 
 
