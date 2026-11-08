@@ -2,6 +2,9 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: Mihai Vasiliu
+# Completed with scripts/locale-extra/ro_RO.po (messages Batocera
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -321,14 +324,14 @@ msgstr "RAPORT CHENAR"
 msgid "UNKNOWN"
 msgstr "Necunoscut"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "SCHIMBĂ BUTOANELE „CONFIRMĂ” ȘI „ANULEAZĂ”"
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "SCHIMBĂ BUTOANELE „CONFIRMĂ” ȘI „ANULEAZĂ” ÎN MISTERSTATION"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "Inversează funcționalitatea butoanelor din sud și est"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "CONTROLEAZĂ ES DOAR CU PRIMUL JOYSTICK"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CONTROLEAZĂ MISTERSTATION DOAR CU PRIMUL JOYSTICK"
 
 msgid "RIGHT ANALOG STICK CHANGES VOLUME"
 msgstr "JOYSTICK-UL ANALOGIC DREPT AJUSTEAZĂ VOLUMUL"
@@ -761,8 +764,9 @@ msgstr "DOREȘTI REPORNIREA?"
 msgid "REALLY QUIT?"
 msgstr "DOREȘTI SĂ ÎNCHIZI?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "ÎNCHIDE EMULATIONSTATION"
+#. Batocera: QUIT EMULATIONSTATION
+msgid "QUIT MISTERSTATION"
+msgstr "ÎNCHIDE MISTERSTATION"
 
 msgid "RESTART SYSTEM"
 msgstr "REPORNEȘTE SISTEMUL"
@@ -865,8 +869,9 @@ msgstr "GOLEȘTE CACHE-URILE"
 msgid "USER INTERFACE"
 msgstr "INTERFAȚĂ"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "ASCUNDE EMULATIONSTATION CÂND SE RULEAZĂ UN JOC"
+#. Batocera: HIDE EMULATIONSTATION WHEN RUNNING A GAME
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "ASCUNDE MISTERSTATION CÂND SE RULEAZĂ UN JOC"
 
 msgid "OPTIMIZATIONS"
 msgstr "OPTIMIZĂRI"

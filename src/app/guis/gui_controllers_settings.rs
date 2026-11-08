@@ -502,14 +502,14 @@ fn add_main_mappings(_s: &mut GuiSettings, _main: MainMappings) {}
 pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::MenuFlagsRef) {
     let f = flags.clone();
     s.add_switch(
-        tr("SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"),
+        tr("SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"),
         tr("Switches the South and East buttons' functionality"),
         crate::core::input_config::INVERT_BUTTONS,
         true,
         Some(Rc::new(move || f.reload_all.set(true))),
     );
     s.add_switch(
-        tr("CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"),
+        tr("CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"),
         "",
         "FirstJoystickOnly",
         true,

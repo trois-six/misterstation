@@ -3,7 +3,8 @@
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: Leonardo Colman, Brazilian Portuguese
 # Completed with scripts/locale-extra/pt_BR.po (messages Batocera
-# does not translate), which marks the translations not reviewed yet.
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -453,14 +454,16 @@ msgstr ""
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "NÃO FOI POSSÍVEL EXCLUIR OS ARQUIVOS DE MAPEAMENTO: {}"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "INVERTER BOTÕES CONFIRMAR/CANCELAR NO EMULATIONSTATION"
+#. Batocera: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "INVERTER BOTÕES CONFIRMAR/CANCELAR NO MISTERSTATION"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "Inverte a funcionalidade dos botões Sul e Leste"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "EMULATIONSTATION APENAS COM O PRIMEIRO CONTROLE"
+#. Batocera: CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "MISTERSTATION APENAS COM O PRIMEIRO CONTROLE"
 
 msgid "RIGHT ANALOG STICK CHANGES VOLUME"
 msgstr "ANALÓGICO DIREITO MUDA O VOLUME"
@@ -1009,14 +1012,15 @@ msgstr "TEM CERTEZA QUE DESEJA CONFIGURAR A ENTRADA ?"
 msgid "REALLY RESTART?"
 msgstr "DESEJA REINICIAR ?"
 
-msgid "RESTART EMULATIONSTATION"
-msgstr "REINICIAR EMULATIONSTATION"
+msgid "RESTART MISTERSTATION"
+msgstr "REINICIAR MISTERSTATION"
 
 msgid "REALLY QUIT?"
 msgstr "DESEJA SAIR?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "SAIR DO EMULATIONSTATION"
+#. Batocera: QUIT EMULATIONSTATION
+msgid "QUIT MISTERSTATION"
+msgstr "SAIR DO MISTERSTATION"
 
 msgid "RESTART SYSTEM"
 msgstr "REINICIAR SISTEMA"
@@ -1121,8 +1125,9 @@ msgstr "LIMPAR MEMÓRIA CACHE"
 msgid "USER INTERFACE"
 msgstr "INTERFACE DO USUÁRIO"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "OCULTAR EMULATIONSTATION AO EXECUTAR UM JOGO"
+#. Batocera: HIDE EMULATIONSTATION WHEN RUNNING A GAME
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "OCULTAR MISTERSTATION AO EXECUTAR UM JOGO"
 
 msgid "OPTIMIZATIONS"
 msgstr "OTIMIZAÇÕES"
@@ -2033,8 +2038,8 @@ msgstr "NÃO CONFIGURADO"
 msgid "BLUETOOTH SETTINGS"
 msgstr "AJUSTES DE BLUETOOTH"
 
-msgid "ES CONFIGURATION"
-msgstr "CONFIGURAÇÃO DO ES"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "CONFIGURAÇÃO DO MISTERSTATION"
 
 msgid "CONFIGURED"
 msgstr "CONFIGURADO"

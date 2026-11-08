@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:56:20Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -162,7 +162,7 @@ English output stays exactly ES's text[^decisions].
 ## Re-keying Batocera's translations
 
 `scripts/gen-locale.py <batocera checkout>` extracts the messages of the
-sources (`tr`, `tr_ctx`, `n_`, `ngettext`, help prompt actions; 1,335
+sources (`tr`, `tr_ctx`, `n_`, `ngettext`, help prompt actions; 1,336
 messages, test modules left out), writes the template
 `resources/locale/misterstation.pot`, and
 for each of Batocera's 35 languages[^bato-locale-dir] writes the
@@ -182,7 +182,10 @@ translated messages only:
    Batocera translation whose placeholders don't match the message is
    left out too.
 
-Coverage from Batocera: 542 to 545 of 1,335 messages in the complete
+Each step looks a message naming MiSTerStation up as Batocera's message
+naming EmulationStation (see "MiSTerStation's name" below).
+
+Coverage from Batocera: 542 to 546 of 1,336 messages in the complete
 Batocera languages (de, fr, pt_BR, ar...), down to 127 for nn_NO; 249 of
 the messages are the WI-FI COUNTRY names and most of the others are
 MiSTerStation's own (MiSTer system screens, controller mappings, web API,
@@ -192,6 +195,51 @@ the 35, plus a 53 KB template. The
 translators' work is MIT-licensed by Batocera; each catalog names
 Batocera's translators in its header and `LICENSES/batocera-locale.txt`
 lists them with the license.
+
+## MiSTerStation's name
+
+The owner's decision (2026-11-08): the UI names MiSTerStation where ES
+and Batocera name EmulationStation, in every language[^decisions]. The
+messages are MiSTerStation's (`QUIT MISTERSTATION`, `RESTART
+MISTERSTATION`, `HIDE MISTERSTATION WHEN RUNNING A GAME`, `SWITCH CONFIRM
+& CANCEL BUTTONS IN MISTERSTATION`, `CONTROL MISTERSTATION WITH FIRST
+JOYSTICK ONLY`, `MISTERSTATION CONFIGURATION` in the MiSTer controllers
+screen, ES CONFIGURATION before), so the generator:
+
+1. looks a message naming MiSTerStation up in Batocera's catalogs as the
+   message naming EmulationStation (`QUIT MISTERSTATION` as `QUIT
+   EMULATIONSTATION`);
+2. writes every Batocera translation with MiSTerStation's name where it
+   names EmulationStation, `MISTERSTATION` where the translator wrote it
+   in capitals, `MiSTerStation` otherwise (`EmulationStation`,
+   `Emulationstation`, the misspelling `EMULATIONSSTATION`), in every
+   message (the Japanese description of the button swap names it too);
+3. stops on a Batocera translation of a message naming MiSTerStation that
+   does not name it, unless the language's extra file replaces it: an
+   entry marked `# replaces Batocera's translation` wins over Batocera's
+   (with the usual `# machine translation, to review` mark, and a comment
+   saying why). The replacements: translations naming EmulationStation
+   "ES" (Hungarian, Italian, Japanese, Romanian), with a transliteration
+   or a translation of the name (Korean 에뮬레이션스테이션, Swedish
+   EMULERINGSSTATIONEN), "the emulator" or "the interface" (Arabic,
+   Czech, Hebrew, Vietnamese, Simplified Chinese), no name at all
+   (Spanish SALIR, the Japanese and Romanian hide and swap labels), or a
+   grammar that fits only EmulationStation's name (Catalan D’, Hungarian
+   AZ before a vowel). The Japanese MUSIC VOLUME and FRONTEND MUSIC
+   (Batocera's `ES-BGM`) lose the abbreviation the same way;
+4. checks the extra translations of a message naming MiSTerStation name
+   it too.
+
+Eight languages that had no extra file (`ar`, `ca`, `cs_CZ`, `he`, `hu`,
+`ro_RO`, `sv_SE`, `vi_VN`) now have one holding only these replacements
+(1 to 4 entries). Every replacement keeps the rest of Batocera's
+translation, and uses only characters the language's catalog already
+had (no new glyph). A unit test
+(`bundled_translations_name_misterstation`) checks that every bundled
+translation of a message naming MiSTerStation names it and that none
+names EmulationStation, except the RetroPie wiki's title in the
+screensaver's note on events ("Retropie/Emulationstation Wiki", a
+document, kept).
 
 ## Translations Batocera lacks
 
@@ -235,7 +283,14 @@ translate into the main languages, every translation marked for review.
   are found too. Before this, a file declaring `#[cfg(test)] mod tests;`
   near its top lost every message after it (the content installer's),
   and the long multi-line messages of the MiSTer screens were missed;
-  the messages found since were translated with the rest.
+  the messages found since were translated with the rest. A help prompt
+  is found with its button a literal (`("a", "select")`) or the
+  installation's confirm or cancel button
+  (`input_config::button_ok()`, `button_back()`): since the buttons
+  follow the installation, those prompts (back, close, cancel, add star,
+  accept result) were no longer extracted, so a regeneration would have
+  dropped their translations; the image viewer's zoom prompt was found
+  with them.
 * **Style**: ES's uppercase menu labels stay uppercase (Latin and
   Cyrillic), the lowercase help prompts follow each catalog's style
   (Batocera writes them uppercase in the Latin and Cyrillic languages),
@@ -254,23 +309,25 @@ translate into the main languages, every translation marked for review.
 * **License**: the translations are MiSTerStation's own work, under the
   project's license; Batocera's stay credited as before.
 
-Coverage, of 1,335 messages (all complete, every extra translation to
+Coverage, of 1,336 messages (all complete, every extra translation to
 review):
 
 | Language | From Batocera | Extra (to review) |
 |---|---|---|
-| French (`fr`) | 542 | 793 |
-| German (`de`) | 542 | 793 |
-| Spanish (`es`) | 537 | 798 |
-| Italian (`it`) | 535 | 800 |
-| Portuguese, Brazil (`pt_BR`) | 542 | 793 |
-| Portuguese, Portugal (`pt_PT`) | 542 | 793 |
-| Japanese (`ja_JP`) | 542 | 793 |
-| Korean (`ko`) | 535 | 800 |
-| Simplified Chinese (`zh_CN`) | 538 | 797 |
-| Russian (`ru_RU`) | 535 | 800 |
+| French (`fr`) | 544 | 792 |
+| German (`de`) | 544 | 792 |
+| Spanish (`es`) | 537 | 799 |
+| Italian (`it`) | 535 | 801 |
+| Portuguese, Brazil (`pt_BR`) | 544 | 792 |
+| Portuguese, Portugal (`pt_PT`) | 544 | 792 |
+| Japanese (`ja_JP`) | 539 | 797 |
+| Korean (`ko`) | 533 | 803 |
+| Simplified Chinese (`zh_CN`) | 538 | 798 |
+| Russian (`ru_RU`) | 537 | 799 |
 
-The 25 other languages keep Batocera's coverage (127 to 545 messages).
+The 25 other languages keep Batocera's coverage (127 to 546 messages),
+with MiSTerStation's name in eight of them from their extra file (see
+"MiSTerStation's name").
 Points the translators flagged for the reviewers: the word used for
 "mapping" (each language picked one of its catalog's terms), SAFEGUARDS
 (the Linux update's checks), MAIN'S DEFAULT; for the system screens'

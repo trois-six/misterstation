@@ -1,7 +1,9 @@
 # Simplified Chinese translations of MiSTerStation's own messages, the
 # ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
 # them into resources/locale/zh_CN/misterstation.po; Batocera's
-# translation wins when both exist.
+# translation wins when both exist, but not over an entry marked
+# "# replaces Batocera's translation": Batocera's names EmulationStation
+# another way than its name, and the entry names MiSTerStation.
 # "# machine translation, to review" marks a translation no one has
 # reviewed yet: a reviewer corrects the msgstr if needed and deletes that
 # line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
@@ -255,8 +257,8 @@ msgid "INDEX FILES DURING SCREENSAVER"
 msgstr "屏保时索引文件"
 
 # machine translation, to review
-msgid "RESTART EMULATIONSTATION"
-msgstr "重启EmulationStation"
+msgid "RESTART MISTERSTATION"
+msgstr "重启MiSTerStation"
 
 # machine translation, to review
 msgid "DIRECTORY DEPTH TO INDEX"
@@ -506,8 +508,8 @@ msgid "BLUETOOTH SETTINGS"
 msgstr "蓝牙设置"
 
 # machine translation, to review
-msgid "ES CONFIGURATION"
-msgstr "ES 配置"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "MiSTerStation 配置"
 
 # machine translation, to review
 msgid "MISTER MAPPING"
@@ -3432,3 +3434,15 @@ msgstr "输入设备"
 msgctxt "mister.ini"
 msgid "FULL"
 msgstr "完整范围"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's names EmulationStation another way)
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "仅使用第一个手柄控制MiSTerStation"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's names EmulationStation another way)
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "运行游戏时隐藏MiSTerStation"

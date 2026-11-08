@@ -1,7 +1,9 @@
 # Spanish translations of MiSTerStation's own messages, the
 # ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
 # them into resources/locale/es/misterstation.po; Batocera's
-# translation wins when both exist.
+# translation wins when both exist, but not over an entry marked
+# "# replaces Batocera's translation": Batocera's names EmulationStation
+# another way than its name, and the entry names MiSTerStation.
 # "# machine translation, to review" marks a translation no one has
 # reviewed yet: a reviewer corrects the msgstr if needed and deletes that
 # line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
@@ -261,8 +263,8 @@ msgid "INDEX FILES DURING SCREENSAVER"
 msgstr "INDEXAR ARCHIVOS DURANTE EL SALVAPANTALLAS"
 
 # machine translation, to review
-msgid "RESTART EMULATIONSTATION"
-msgstr "REINICIAR EMULATIONSTATION"
+msgid "RESTART MISTERSTATION"
+msgstr "REINICIAR MISTERSTATION"
 
 # machine translation, to review
 msgid "DIRECTORY DEPTH TO INDEX"
@@ -515,8 +517,8 @@ msgid "BLUETOOTH SETTINGS"
 msgstr "AJUSTES BLUETOOTH"
 
 # machine translation, to review
-msgid "ES CONFIGURATION"
-msgstr "CONFIGURACIÓN DE ES"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "CONFIGURACIÓN DE MISTERSTATION"
 
 # machine translation, to review
 msgid "MISTER MAPPING"
@@ -3461,3 +3463,15 @@ msgstr "ENTRADA"
 msgctxt "mister.ini"
 msgid "FULL"
 msgstr "COMPLETO"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's names EmulationStation another way)
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CONTROLAR MISTERSTATION SOLO CON EL MANDO PRINCIPAL"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's does not name EmulationStation)
+msgid "QUIT MISTERSTATION"
+msgstr "SALIR DE MISTERSTATION"

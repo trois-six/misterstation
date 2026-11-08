@@ -1,0 +1,20 @@
+# Hebrew translations of MiSTerStation's own messages, the
+# ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
+# them into resources/locale/he/misterstation.po; Batocera's
+# translation wins when both exist, but not over an entry marked
+# "# replaces Batocera's translation": Batocera's names EmulationStation
+# another way than its name, and the entry names MiSTerStation.
+# "# machine translation, to review" marks a translation no one has
+# reviewed yet: a reviewer corrects the msgstr if needed and deletes that
+# line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: he\n"
+"Plural-Forms: nplurals=4; plural=(n==1 ? 0 : n==2 ? 1 : n>10 && n%10==0 ? 2 : 3);\n"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's names EmulationStation another way)
+msgid "QUIT MISTERSTATION"
+msgstr "יציאה מ-MISTERSTATION"

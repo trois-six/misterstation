@@ -20,6 +20,14 @@ strings), so this script:
    in the same place); a message found nowhere stays untranslated;
    a message with a context (`tr_ctx`) the extra file translates takes
    that translation (Batocera has no such context);
+   MiSTerStation's name: a message naming MiSTerStation is found as
+   Batocera's message naming EmulationStation, and every Batocera
+   translation names MiSTerStation where it writes EmulationStation (in
+   capitals where it writes it in capitals); a translation naming it
+   another way (an abbreviation, a transliteration, "the emulator", a
+   grammatical form the replacement breaks) is replaced by the extra
+   entry marked `# replaces Batocera's translation`, and a message
+   naming MiSTerStation whose translation does not name it is an error;
 3. completes it with `scripts/locale-extra/<language>.po`, the
    hand-maintained translations of the messages Batocera lacks
    (MiSTerStation's own): Batocera's translation wins when both exist;
@@ -67,6 +75,32 @@ STR = r'"((?:\\[\s\S]|[^"\\])*)"'
 
 # The hand-maintained translations of the messages Batocera lacks.
 EXTRA_DIR = os.path.join(ROOT, 'scripts', 'locale-extra')
+
+# The translator comment of an extra entry that wins over Batocera's
+# translation (one naming EmulationStation another way than its name).
+REPLACES = "# replaces Batocera's translation"
+
+# EmulationStation's name as Batocera's translators write it
+# (`EMULATIONSSTATION` is a misspelling of one of them).
+ES_NAME = re.compile(r'EMULATIONS?STATION', re.I)
+
+
+def ms_name(text):
+    """`text` naming MiSTerStation where it names EmulationStation: in
+    capitals where it is written in capitals."""
+    return ES_NAME.sub(lambda m: 'MISTERSTATION' if m.group(0).isupper() else 'MiSTerStation',
+                       text)
+
+
+def es_name(mid):
+    """The message as Batocera writes it: EmulationStation's name in place
+    of MiSTerStation's."""
+    return mid.replace('MISTERSTATION', 'EMULATIONSTATION').replace('MiSTerStation',
+                                                                    'EmulationStation')
+
+
+def names_ms(text):
+    return 'misterstation' in text.lower()
 
 
 def unescape_rust(s):
@@ -554,7 +588,7 @@ def main():
                 normed.setdefault(norm(mid), e)
                 upper.setdefault(norm(mid).upper(), e)
 
-        def lookup(mid):
+        def lookup_key(mid):
             for key, table in ((mid, exact), (norm(mid), normed), (norm(mid).upper(), upper)):
                 if key in table:
                     return table[key]
@@ -562,6 +596,12 @@ def main():
                 t = manual[mid]
                 return exact.get(t) or normed.get(norm(t))
             return None
+
+        def lookup(mid):
+            # Batocera's message names EmulationStation where ours names
+            # MiSTerStation; its translations name MiSTerStation
+            e = lookup_key(mid) or (lookup_key(es_name(mid)) if es_name(mid) != mid else None)
+            return e and (e[0], e[1], [ms_name(s) for s in e[2]])
 
         def find(mid):
             e = lookup(mid)
@@ -594,7 +634,8 @@ def main():
                  '# Batocera translators: %s' % (', '.join(credits) or 'unnamed'),
                  ] + ([
                      '# Completed with scripts/locale-extra/%s.po (messages Batocera' % lang,
-                     '# does not translate), which marks the translations not reviewed yet.',
+                     '# does not translate, and Batocera\'s naming EmulationStation another',
+                     '# way, renamed), which marks the translations not reviewed yet.',
                  ] if extra else []) + [
                  'msgid ""', 'msgstr ""',
                  '"Content-Type: text/plain; charset=UTF-8\\n"',
@@ -608,14 +649,22 @@ def main():
         for (ctx, mid), plural in msgs.items():
             # a message with a context (a word Batocera uses with another
             # meaning) takes the extra translation of that context first
-            own = ctx is not None and extra and (ctx, mid) in extra
+            x = extra.get((ctx, mid)) if extra else None
+            own = x is not None and (ctx is not None or REPLACES in x[2])
             e = None if own else find(mid)
+            if e is not None and names_ms(mid) and not all(names_ms(s) for s in e[2]):
+                sys.exit('%s: Batocera\'s translation of %r does not name MiSTerStation: %r; '
+                         'replace it in scripts/locale-extra/%s.po (%s)'
+                         % (lang, mid, e[2], lang, REPLACES))
             if e is None or not batocera_fits(e, mid, plural):
                 missing.add((ctx, mid))
                 x = extra.get((ctx, mid)) if extra else None
                 if x is None:
                     continue
                 check_extra(lang, mid, plural, x, nplurals)
+                if names_ms(mid) and not all(names_ms(s) for s in x[1]):
+                    sys.exit('scripts/locale-extra/%s.po: %r: the translation does not name '
+                             'MiSTerStation' % (lang, mid))
                 used_extra.add((ctx, mid))
                 if ctx is not None:
                     lines.append('msgctxt %s' % po_quote(ctx))

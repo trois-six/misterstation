@@ -332,9 +332,10 @@ fn every_bundled_catalog_is_complete_and_consistent() {
 }
 
 /// `scripts/locale-extra/<language>.po` (the translations Batocera lacks,
-/// hand-maintained): every entry keeps the values of its message, has the
-/// language's plural forms, and is in the bundled catalog (the generator
-/// ran since it changed).
+/// hand-maintained, and the ones replacing Batocera's that name
+/// EmulationStation another way): every entry keeps the values of its
+/// message, has the language's plural forms, and is in the bundled catalog
+/// (the generator ran since it changed); ten languages are complete.
 #[test]
 fn extra_translations_are_consistent_and_merged() {
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -349,7 +350,9 @@ fn extra_translations_are_consistent_and_merged() {
         let bundled_path = root.join("resources/locale").join(&lang).join(CATALOG_FILE);
         let bundled = Catalog::parse(&lang, &std::fs::read_to_string(&bundled_path).unwrap());
         assert!(extra.rule.is_some(), "{lang}: no Plural-Forms");
-        assert!(extra.len() > 100, "{lang}: {} messages", extra.len());
+        if COMPLETE.contains(&lang.as_str()) {
+            assert!(extra.len() > 100, "{lang}: {} messages", extra.len());
+        }
         for (id, s) in &extra.singular {
             if extra.plural.contains_key(id) {
                 continue;
@@ -375,9 +378,55 @@ fn extra_translations_are_consistent_and_merged() {
     assert_eq!(
         languages,
         [
-            "de", "es", "fr", "it", "ja_JP", "ko", "pt_BR", "pt_PT", "ru_RU", "zh_CN"
+            "ar", "ca", "cs_CZ", "de", "es", "fr", "he", "hu", "it", "ja_JP", "ko", "pt_BR",
+            "pt_PT", "ro_RO", "ru_RU", "sv_SE", "vi_VN", "zh_CN"
         ]
     );
+}
+
+/// The languages `scripts/locale-extra/` completes.
+const COMPLETE: [&str; 10] = [
+    "de", "es", "fr", "it", "ja_JP", "ko", "pt_BR", "pt_PT", "ru_RU", "zh_CN",
+];
+
+/// Every bundled translation names MiSTerStation where its message does,
+/// and none names EmulationStation but the RetroPie wiki's title (a
+/// document ES's events are described in).
+#[test]
+fn bundled_translations_name_misterstation() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("resources/locale");
+    let mut named = 0;
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        let path = entry.unwrap().path().join(CATALOG_FILE);
+        if !path.exists() {
+            continue;
+        }
+        let c = Catalog::parse("xx", &std::fs::read_to_string(&path).unwrap());
+        let translations = c
+            .singular
+            .iter()
+            .map(|(&id, &s)| (id, s))
+            .chain(c.context.iter().map(|(&(_, id), &s)| (id, s)));
+        for (id, s) in translations {
+            let s = s.to_lowercase();
+            if id.to_lowercase().contains("misterstation") {
+                assert!(
+                    s.contains("misterstation"),
+                    "{}: {id:?} -> {s:?}",
+                    path.display()
+                );
+                named += 1;
+            }
+            let wiki = s.matches("retropie/emulationstation").count();
+            assert_eq!(
+                s.matches("emulationstation").count(),
+                wiki,
+                "{}: {id:?} -> {s:?}",
+                path.display()
+            );
+        }
+    }
+    assert!(named > 100, "{named}");
 }
 
 /// The UI catalog of the feature catalog tests.

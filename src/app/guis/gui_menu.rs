@@ -1206,16 +1206,17 @@ fn add_quit_rows(s: &mut GuiSettings) {
     // command line switch
     let confirm_quit = settings::get_bool("ConfirmQuit");
 
+    // the labels name MiSTerStation where ES names itself
     let mut row = ComponentListRow::new();
     if ui_mode_controller::is_ui_mode_full() {
         make_quit_handler(&mut row, confirm_quit, tr("REALLY RESTART?"), restart_es_fx);
-        row.add_element(medium_text(tr("RESTART EMULATIONSTATION")), true, true);
+        row.add_element(medium_text(tr("RESTART MISTERSTATION")), true, true);
         s.add_row(&row);
 
         if settings::get_bool("ShowExit") {
             row.elements.clear();
             make_quit_handler(&mut row, confirm_quit, tr("REALLY QUIT?"), quit_es_fx);
-            row.add_element(medium_text(tr("QUIT EMULATIONSTATION")), true, true);
+            row.add_element(medium_text(tr("QUIT MISTERSTATION")), true, true);
             s.add_row(&row);
         }
     }
@@ -1695,7 +1696,7 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     // MiSTer releases the framebuffer to the core instead
     if !crate::app::mister::framebuffer::is_mister() {
         s.add_switch(
-            tr("HIDE EMULATIONSTATION WHEN RUNNING A GAME"),
+            tr("HIDE MISTERSTATION WHEN RUNNING A GAME"),
             "",
             "HideWindow",
             true,
@@ -2463,7 +2464,7 @@ pub(crate) mod tests {
             "CLEAR CACHES",
         ]);
         if !crate::app::mister::framebuffer::is_mister() {
-            v.push("HIDE EMULATIONSTATION WHEN RUNNING A GAME");
+            v.push("HIDE MISTERSTATION WHEN RUNNING A GAME");
         }
         v.extend([
             "PRELOAD METADATA MEDIA ON BOOT",
@@ -3044,8 +3045,8 @@ pub(crate) mod tests {
         assert_eq!(
             top_settings_labels(),
             [
-                "RESTART EMULATIONSTATION",
-                "QUIT EMULATIONSTATION",
+                "RESTART MISTERSTATION",
+                "QUIT MISTERSTATION",
                 "RESTART SYSTEM",
                 "SHUTDOWN SYSTEM",
                 "FAST SHUTDOWN SYSTEM",
@@ -3091,7 +3092,7 @@ pub(crate) mod tests {
         assert_eq!(
             top_settings_labels(),
             [
-                "RESTART EMULATIONSTATION",
+                "RESTART MISTERSTATION",
                 "RESTART SYSTEM",
                 "SHUTDOWN SYSTEM",
                 "FAST SHUTDOWN SYSTEM"

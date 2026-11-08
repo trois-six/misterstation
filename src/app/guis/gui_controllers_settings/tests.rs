@@ -274,10 +274,7 @@ fn other_settings_control_rows() {
     // (the rows with a description have no plain label)
     let labels = labels(&menu);
     assert_eq!(labels.len(), 3);
-    assert_eq!(
-        labels[1],
-        "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-    );
+    assert_eq!(labels[1], "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY");
     assert!(!switch_state(&menu, 0) && !switch_state(&menu, 1) && switch_state(&menu, 2));
     // switching the confirm button reloads the views
     go_to_row(&env, 0);

@@ -622,8 +622,9 @@ msgstr "ПЕРЕЗАВАНТАЖИТИ ЗАРАЗ?"
 msgid "REALLY QUIT?"
 msgstr "ВИЙТИ ЗАРАЗ?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "ВИЙТИ З EMULATIONSTATION"
+#. Batocera: QUIT EMULATIONSTATION
+msgid "QUIT MISTERSTATION"
+msgstr "ВИЙТИ З MISTERSTATION"
 
 msgid "RESTART SYSTEM"
 msgstr "ПЕРЕЗАВАНТАЖИТИ СИСТЕМУ"

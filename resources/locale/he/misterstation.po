@@ -2,6 +2,9 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: unnamed
+# Completed with scripts/locale-extra/he.po (messages Batocera
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -584,8 +587,8 @@ msgstr "תתבצע הפעלה מחדש?"
 msgid "REALLY QUIT?"
 msgstr "לצאת, בטוח?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "יציאה מהאימולטור"
+msgid "QUIT MISTERSTATION"
+msgstr "יציאה מ-MISTERSTATION"
 
 msgid "RESTART SYSTEM"
 msgstr "הפעלה מחדש"

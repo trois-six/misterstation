@@ -3,7 +3,8 @@
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: mikakunin
 # Completed with scripts/locale-extra/ja_JP.po (messages Batocera
-# does not translate), which marks the translations not reviewed yet.
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -450,14 +451,14 @@ msgstr "{1} のボタン設定ファイルを {0} 個削除しました。MAIN_M
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "ボタン設定ファイルを削除できませんでした: {}"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "ESメニューの 決定 とキャンセル のボタン入れ替え"
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "MISTERSTATIONメニューの 決定 とキャンセル のボタン入れ替え"
 
 msgid "Switches the South and East buttons' functionality"
-msgstr "Emulationstationで、南(下)と東(右)のボタンの機能を入れ替えます"
+msgstr "MiSTerStationで、南(下)と東(右)のボタンの機能を入れ替えます"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "最初のコントローラだけでESメニューを操作する"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "最初のコントローラだけでMISTERSTATIONメニューを操作する"
 
 msgid "RIGHT ANALOG STICK CHANGES VOLUME"
 msgstr "右アナログスティックで音量調整をします"
@@ -480,13 +481,13 @@ msgid "FAVORITE SONGS"
 msgstr "お気に入りの曲"
 
 msgid "MUSIC VOLUME"
-msgstr "ES-BGM音量"
+msgstr "BGM音量"
 
 msgid "MUSIC"
 msgstr "音楽"
 
 msgid "FRONTEND MUSIC"
-msgstr "ES-BGM 再生"
+msgstr "BGM 再生"
 
 msgid "DISPLAY SONG TITLES"
 msgstr "BGM名の表示"
@@ -1002,14 +1003,15 @@ msgstr "ボタン設定してもよろしいですか？"
 msgid "REALLY RESTART?"
 msgstr "本当に再起動しますか？"
 
-msgid "RESTART EMULATIONSTATION"
-msgstr "EMULATIONSTATION を再起動"
+msgid "RESTART MISTERSTATION"
+msgstr "MISTERSTATION を再起動"
 
 msgid "REALLY QUIT?"
 msgstr "本当に終了しますか？"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "EMULATIONSTATION を終了"
+#. Batocera: QUIT EMULATIONSTATION
+msgid "QUIT MISTERSTATION"
+msgstr "MISTERSTATION を終了"
 
 msgid "RESTART SYSTEM"
 msgstr "システムを再起動"
@@ -1109,8 +1111,8 @@ msgstr "キャッシュ(一時保存データ)をクリア"
 msgid "USER INTERFACE"
 msgstr "ユーザーインターフェイス"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "ゲーム開始時のイメージ画、ゲーム名を非表示"
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "ゲーム実行中は MISTERSTATION を非表示"
 
 msgid "OPTIMIZATIONS"
 msgstr "最適化"
@@ -2019,8 +2021,8 @@ msgstr "未設定"
 msgid "BLUETOOTH SETTINGS"
 msgstr "BLUETOOTH 設定"
 
-msgid "ES CONFIGURATION"
-msgstr "ES のボタン設定"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "MISTERSTATION のボタン設定"
 
 msgid "CONFIGURED"
 msgstr "設定済み"

@@ -424,13 +424,13 @@ msgstr ""
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr ""
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
 msgstr ""
 
 msgid "Switches the South and East buttons' functionality"
 msgstr ""
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr ""
 
 msgid "RIGHT ANALOG STICK CHANGES VOLUME"
@@ -935,13 +935,13 @@ msgstr ""
 msgid "REALLY RESTART?"
 msgstr ""
 
-msgid "RESTART EMULATIONSTATION"
+msgid "RESTART MISTERSTATION"
 msgstr ""
 
 msgid "REALLY QUIT?"
 msgstr ""
 
-msgid "QUIT EMULATIONSTATION"
+msgid "QUIT MISTERSTATION"
 msgstr ""
 
 msgid "RESTART SYSTEM"
@@ -1042,7 +1042,7 @@ msgstr ""
 msgid "USER INTERFACE"
 msgstr ""
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
 msgstr ""
 
 msgid "OPTIMIZATIONS"
@@ -1922,7 +1922,7 @@ msgstr ""
 msgid "BLUETOOTH SETTINGS"
 msgstr ""
 
-msgid "ES CONFIGURATION"
+msgid "MISTERSTATION CONFIGURATION"
 msgstr ""
 
 msgid "CONFIGURED"

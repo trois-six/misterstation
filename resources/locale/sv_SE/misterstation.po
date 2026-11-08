@@ -2,6 +2,9 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: Daniel Nylander, Swedish
+# Completed with scripts/locale-extra/sv_SE.po (messages Batocera
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -321,14 +324,14 @@ msgstr "GRÄNSRATIO"
 msgid "UNKNOWN"
 msgstr "Okänd"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "VÄXLA BEKRÄFTELSE- OCH AVBRYTKNAPPAR I EMULERINGSSTATIONEN"
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "VÄXLA BEKRÄFTELSE- OCH AVBRYTKNAPPAR I MISTERSTATION"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "Byter funktion för knapparna South och East"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "STYR EMULERINGSSTATION MED ENDAST FÖRSTA JOYSTICKEN"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "STYR MISTERSTATION MED ENDAST FÖRSTA JOYSTICKEN"
 
 msgid "RIGHT ANALOG STICK CHANGES VOLUME"
 msgstr "HÖGER ANALOGSPAK ÄNDRAR VOLYMEN"
@@ -761,8 +764,9 @@ msgstr "VERKLIGEN STARTA OM?"
 msgid "REALLY QUIT?"
 msgstr "SLUTADE DU VERKLIGEN?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "AVSLUTA EMULATIONSTATION"
+#. Batocera: QUIT EMULATIONSTATION
+msgid "QUIT MISTERSTATION"
+msgstr "AVSLUTA MISTERSTATION"
 
 msgid "RESTART SYSTEM"
 msgstr "ÅTERSTARTA SYSTEMET"
@@ -866,8 +870,8 @@ msgstr "RENSA BORT HINDER"
 msgid "USER INTERFACE"
 msgstr "ANVÄNDARGRÄNSSNITT"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "DÖLJA EMULERINGSSTATIONEN NÄR DU KÖR ETT SPEL"
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "DÖLJ MISTERSTATION NÄR DU KÖR ETT SPEL"
 
 msgid "OPTIMIZATIONS"
 msgstr "OPTIMERINGAR"

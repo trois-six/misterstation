@@ -2,6 +2,9 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: adajan47
+# Completed with scripts/locale-extra/cs_CZ.po (messages Batocera
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -290,14 +293,15 @@ msgstr "POMĚR OKRAJŮ"
 msgid "UNKNOWN"
 msgstr "Neznámý"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "PŘEPÍNÁNÍ TLAČÍTEK POTVRZENÍ A ZRUŠENÍ V EMULATIONSTATION"
+#. Batocera: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "PŘEPÍNÁNÍ TLAČÍTEK POTVRZENÍ A ZRUŠENÍ V MISTERSTATION"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "Přepíná funkce tlačítek Jih a Východ"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "OVLÁDÁNÍ EMULÁTORU POUZE PRVNÍM JOYSTICKEM"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "OVLÁDÁNÍ MISTERSTATION POUZE PRVNÍM JOYSTICKEM"
 
 msgid "EMULATOR SETTINGS"
 msgstr "NASTAVENÍ EMULÁTORU"
@@ -723,8 +727,8 @@ msgstr "OPRAVDU RESTARTOVAT?"
 msgid "REALLY QUIT?"
 msgstr "OPRAVDU UKONČIT?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "UKONČIT EMULÁTOR"
+msgid "QUIT MISTERSTATION"
+msgstr "UKONČIT MISTERSTATION"
 
 msgid "RESTART SYSTEM"
 msgstr "RESTARTOVAT"
@@ -822,8 +826,8 @@ msgstr "VYČISTIT MEZIPAMĚŤ"
 msgid "USER INTERFACE"
 msgstr "UŽIVATELSKÉ ROZHRANÍ"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "SKRÝT EMULÁTOR PŘI SPUŠTĚNÍ HRY"
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "SKRÝT MISTERSTATION PŘI SPUŠTĚNÍ HRY"
 
 msgid "OPTIMIZATIONS"
 msgstr "OPTYMALIZOVAT"

@@ -3,7 +3,8 @@
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: Luca Della Santina
 # Completed with scripts/locale-extra/it.po (messages Batocera
-# does not translate), which marks the translations not reviewed yet.
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -452,14 +453,15 @@ msgstr ""
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "IMPOSSIBILE ELIMINARE I FILE DI MAPPATURA: {}"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "SCAMBIA I BOTTONI CONFERMA & CANCELLA IN EMULATIONSTATION"
+#. Batocera: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "SCAMBIA I BOTTONI CONFERMA & CANCELLA IN MISTERSTATION"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "Scambia le funzionalità dei bottoni sud e est"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "UTILIZZO DI ES SOLO PER IL PRIMO CONTROLLER"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "UTILIZZO DI MISTERSTATION SOLO PER IL PRIMO CONTROLLER"
 
 msgid "RIGHT ANALOG STICK CHANGES VOLUME"
 msgstr "ANALOGICO DESTRO REGOLA IL VOLUME"
@@ -1008,14 +1010,15 @@ msgstr "SEI SICURO DI CONFIGURARLO?"
 msgid "REALLY RESTART?"
 msgstr "RIAVVIARE?"
 
-msgid "RESTART EMULATIONSTATION"
-msgstr "RIAVVIA EMULATIONSTATION"
+msgid "RESTART MISTERSTATION"
+msgstr "RIAVVIA MISTERSTATION"
 
 msgid "REALLY QUIT?"
 msgstr "VUOI USCIRE?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "ESCI DA EMULATIONSTATION"
+#. Batocera: QUIT EMULATIONSTATION
+msgid "QUIT MISTERSTATION"
+msgstr "ESCI DA MISTERSTATION"
 
 msgid "RESTART SYSTEM"
 msgstr "RIAVVIA IL SISTEMA"
@@ -1118,8 +1121,8 @@ msgstr "PULIZIA CACHE"
 msgid "USER INTERFACE"
 msgstr "INTERFACCIA UTENTE"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "NASCONDI IMMAGINE SPLASH ES ALL'AVVIO DEL GIOCO"
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "NASCONDI MISTERSTATION ALL'AVVIO DEL GIOCO"
 
 msgid "OPTIMIZATIONS"
 msgstr "OTTIMIZZAZIONI"
@@ -2028,8 +2031,8 @@ msgstr "NON CONFIGURATO"
 msgid "BLUETOOTH SETTINGS"
 msgstr "IMPOSTAZIONI BLUETOOTH"
 
-msgid "ES CONFIGURATION"
-msgstr "CONFIGURAZIONE ES"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "CONFIGURAZIONE MISTERSTATION"
 
 msgid "CONFIGURED"
 msgstr "CONFIGURATO"

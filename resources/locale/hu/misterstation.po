@@ -2,6 +2,9 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: Albi
+# Completed with scripts/locale-extra/hu.po (messages Batocera
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -319,14 +322,14 @@ msgstr "SZEGÉLY ARÁNY"
 msgid "UNKNOWN"
 msgstr "Ismeretlen"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "MEGERŐSÍTÉS ÉS MÉGSE GOMBOK VÁLTÁSA AZ EMULATIONSTATION ALKALMAZÁSBAN"
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "MEGERŐSÍTÉS ÉS MÉGSE GOMBOK VÁLTÁSA A MISTERSTATION ALKALMAZÁSBAN"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "Váltás a Dél és Kelet gombok funkciói között"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "AZ ES VEZÉRLÉSE CSAK AZ EGYES SZÁMÚ VEZÉRLŐVEL"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "A MISTERSTATION VEZÉRLÉSE CSAK AZ EGYES SZÁMÚ VEZÉRLŐVEL"
 
 msgid "EMULATOR SETTINGS"
 msgstr "EMULÁTOR BEÁLLÍTÁSOK"
@@ -752,8 +755,8 @@ msgstr "BIZTOS ÚJRAINDÍTOD?"
 msgid "REALLY QUIT?"
 msgstr "BIZTOS KILÉPSZ?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "KILÉPÉS AZ EMULATIONSTATION-BÓL"
+msgid "QUIT MISTERSTATION"
+msgstr "KILÉPÉS A MISTERSTATION-BÓL"
 
 msgid "RESTART SYSTEM"
 msgstr "ÚJRAINDÍTÁS"
@@ -855,8 +858,8 @@ msgstr "CACHE ÜRÍTÉSE"
 msgid "USER INTERFACE"
 msgstr "FELHASZNÁLÓI FELÜLET"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "AZ EMULATIONSTATION ELREJTÉSE JÁTÉK FUTTATÁSAKOR"
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "A MISTERSTATION ELREJTÉSE JÁTÉK FUTTATÁSAKOR"
 
 msgid "OPTIMIZATIONS"
 msgstr "OPTIMALIZÁLÁSOK"

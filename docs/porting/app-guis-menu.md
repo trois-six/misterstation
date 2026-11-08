@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:37:58Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:56:20Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -156,6 +156,7 @@ Marked `// ES bug fixed:` in the code.
 | `recreateCollection(getRandomCollection())` | null pointer crashes | skipped when there is no random collection | safety |
 | Help style (`ViewController::get()->getState()...`) in unit tests | n/a | default `HelpStyle` (`cfg!(test)`) | tests run without a view controller |
 | `quitES` in unit tests | n/a | recorded, not performed | tests must not quit, reboot or shut down |
+| QUIT menu: RESTART EMULATIONSTATION, QUIT EMULATIONSTATION | ES's name | RESTART MISTERSTATION, QUIT MISTERSTATION (and Batocera's HIDE MISTERSTATION WHEN RUNNING A GAME, SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION, CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY), translated in every language ([translation notes](/porting/batocera-locale.md), "MiSTerStation's name") | the owner's decision: what the user reads names MiSTerStation |
 | SOUND SETTINGS' AUDIO CARD and AUDIO DEVICE save functions | each re-opens the volume control (`deinit`, `init`) at every close | once, after AUDIO DEVICE's save, only when one of the two changed (marked `// Lean:`) | the re-opens re-read the mixer (on a MiSTer, `device.bin` and `Volume.dat`) twice for nothing; the only effect lost is a volume changed by another program meanwhile being read again on close |
 
 ## Verification
@@ -214,7 +215,7 @@ with the GuiSettings framework[^batocera-menus].
 | M14 | OTHER SETTINGS | CLEAR CACHES | empties `<user>/tmp` and `<user>/pdftmp`, reloads the games |
 | M15 | OTHER SETTINGS > VRAM LIMIT | ES's slider, 40 to 1000 Mb (ES: 0) | `MaxVRAM` |
 | M17-M20 | OTHER SETTINGS, optimizations | PRELOAD METADATA MEDIA ON BOOT, DIRECTORY DEPTH TO INDEX (UNLIMITED, 1-10), THREADED LOADING, ASYNC IMAGE LOADING, OPTIMIZE IMAGES VRAM USE, OPTIMIZE VIDEO VRAM USAGE, USE FILESYSTEM CACHE | `PreloadMedias`, `IndexDirectoryDepth` (reloads the games), `ThreadedLoading`, `AsyncImages` (the switch shows what applies: its default follows the theme and the installation, see the [resources notes](/porting/core-resources.md); stored only when changed), `OptimizeVRAM`, `OptimizeVideo`, `UseFileCache` (resets the caches) |
-| M22 | OTHER SETTINGS (not on a MiSTer, where the frame buffer goes to the core) | HIDE EMULATIONSTATION WHEN RUNNING A GAME | `HideWindow` |
+| M22 | OTHER SETTINGS (not on a MiSTer, where the frame buffer goes to the core) | HIDE MISTERSTATION WHEN RUNNING A GAME (Batocera's HIDE EMULATIONSTATION...) | `HideWindow` |
 | M26 | UI SETTINGS > GAMELIST VIEW STYLE | ES's values, or "automatic" and the theme's views (custom views with their display names) when the theme has custom views | `GamelistViewStyle` |
 | M27 | UI SETTINGS, after THEME SET (themes with options or a grid view) | THEME CONFIGURATION | see below |
 | D20, D22, F12 | OTHER SETTINGS, UI SETTINGS | ES's PARSE GAMESLISTS ONLY, SAVE METADATA (on exit / always / never) and ENABLE FILTERS rows | unchanged |
@@ -378,7 +379,7 @@ The main menu's footer shows MiSTerStation's version, not ES's: `MISTERSTATION V
 | Main menu structure | GAME SETTINGS, CONTROLLER & BLUETOOTH, USER INTERFACE, SOUND, NETWORK, SCRAPER, UPDATES, SYSTEM SETTINGS | ES's entries, Batocera's added next to them | ES's menus are kept |
 | Kid / Kiosk main menu | INFORMATION, UNLOCK, QUIT | ES's SOUND SETTINGS kept before them | additions only |
 | Developer options | FRONTEND DEVELOPER OPTIONS in SYSTEM SETTINGS | appended to ES's OTHER SETTINGS | ES has no system settings menu |
-| Main menu footer | the version in the button area, product name | ES's "EMULATIONSTATION V..." under the menu | ES's look (M1) |
+| Main menu footer | the version in the button area, product name | ES's place under the menu, with MiSTerStation's name and version ("MISTERSTATION V...") | ES's look (M1) |
 | LOG LEVEL "default" | errors only[^b-log] | ES's level (info, debug with `--debug`) | the startup level is ES's |
 | VSYNC | applied at once (`setSwapInterval`) | reboot required | the renderers set the swap interval at startup |
 | GAMELIST VIEW STYLE with a theme configuration | only in THEME CONFIGURATION | always in UI SETTINGS (not in THEME CONFIGURATION) | ES's row kept; one row per setting |

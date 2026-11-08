@@ -2,6 +2,9 @@
 # catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: CongMT
+# Completed with scripts/locale-extra/vi_VN.po (messages Batocera
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -290,14 +293,14 @@ msgstr "TỶ LỆ VIỀN"
 msgid "UNKNOWN"
 msgstr "Không rõ"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "CHUYỂN ĐỔI NÚT XÁC NHẬN VÀ HỦY TRONG TRÌNH GIẢ LẬP"
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "CHUYỂN ĐỔI NÚT XÁC NHẬN VÀ HỦY TRONG MISTERSTATION"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "Chuyển đổi chức năng phím hướng Nam và Đông cho nhau"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "CHỈ TAY CẦM 1 CÓ THỂ ĐIỀU KHIỂN HỆ THỐNG"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "CHỈ TAY CẦM 1 CÓ THỂ ĐIỀU KHIỂN MISTERSTATION"
 
 msgid "EMULATOR SETTINGS"
 msgstr "CÀI ĐẶT TRÌNH GIẢ LẬP"
@@ -723,8 +726,8 @@ msgstr "KHỞI ĐỘNG LẠI?"
 msgid "REALLY QUIT?"
 msgstr "XÁC NHẬN THOÁT?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "THOÁT TRÌNH GIẢ LẬP"
+msgid "QUIT MISTERSTATION"
+msgstr "THOÁT MISTERSTATION"
 
 msgid "RESTART SYSTEM"
 msgstr "KHỞI ĐỘNG LẠI"
@@ -823,8 +826,8 @@ msgstr "DỌN DẸP BỘ NHỚ ĐỆM"
 msgid "USER INTERFACE"
 msgstr "GIAO DIỆN NGƯỜI DÙNG"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "ẨN TRÌNH GIẢ LẬP KHI CHẠY TRÒ CHƠI"
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "ẨN MISTERSTATION KHI CHẠY TRÒ CHƠI"
 
 msgid "OPTIMIZATIONS"
 msgstr "TỐI ƯU HÓA"

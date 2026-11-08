@@ -143,8 +143,8 @@ fn quick_access_menu() {
         &[],
         &[
             "LAUNCH SCREENSAVER",
-            "RESTART EMULATIONSTATION",
-            "QUIT EMULATIONSTATION",
+            "RESTART MISTERSTATION",
+            "QUIT MISTERSTATION",
             "RESTART SYSTEM",
             "SHUTDOWN SYSTEM",
             "FAST SHUTDOWN SYSTEM",

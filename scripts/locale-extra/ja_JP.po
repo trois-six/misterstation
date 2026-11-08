@@ -1,7 +1,9 @@
 # Japanese translations of MiSTerStation's own messages, the
 # ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
 # them into resources/locale/ja_JP/misterstation.po; Batocera's
-# translation wins when both exist.
+# translation wins when both exist, but not over an entry marked
+# "# replaces Batocera's translation": Batocera's names EmulationStation
+# another way than its name, and the entry names MiSTerStation.
 # "# machine translation, to review" marks a translation no one has
 # reviewed yet: a reviewer corrects the msgstr if needed and deletes that
 # line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
@@ -256,8 +258,8 @@ msgid "INDEX FILES DURING SCREENSAVER"
 msgstr "スクリーンセーバー中にファイルをインデックス化"
 
 # machine translation, to review
-msgid "RESTART EMULATIONSTATION"
-msgstr "EMULATIONSTATION を再起動"
+msgid "RESTART MISTERSTATION"
+msgstr "MISTERSTATION を再起動"
 
 # machine translation, to review
 msgid "RANDOM COLLECTION"
@@ -494,8 +496,8 @@ msgid "BLUETOOTH SETTINGS"
 msgstr "BLUETOOTH 設定"
 
 # machine translation, to review
-msgid "ES CONFIGURATION"
-msgstr "ES のボタン設定"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "MISTERSTATION のボタン設定"
 
 # machine translation, to review
 msgid "MISTER MAPPING"
@@ -3227,3 +3229,33 @@ msgstr "入力"
 msgctxt "mister.ini"
 msgid "FULL"
 msgstr "フル"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's abbreviates EmulationStation "ES")
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "MISTERSTATIONメニューの 決定 とキャンセル のボタン入れ替え"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's abbreviates EmulationStation "ES")
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "最初のコントローラだけでMISTERSTATIONメニューを操作する"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's does not name EmulationStation)
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "ゲーム実行中は MISTERSTATION を非表示"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's abbreviates EmulationStation "ES")
+msgid "MUSIC VOLUME"
+msgstr "BGM音量"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's abbreviates EmulationStation "ES")
+msgid "FRONTEND MUSIC"
+msgstr "BGM 再生"

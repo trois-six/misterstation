@@ -319,7 +319,7 @@ fn open_pad(ctx: &Rc<Ctx>, pad: &Pad, status: &PadStatus) {
     let gui = GuiComponent::id(&s);
 
     s.add_with_label(
-        tr("ES CONFIGURATION"),
+        tr("MISTERSTATION CONFIGURATION"),
         live::value_text(if pad.config.is_configured() {
             tr("CONFIGURED")
         } else {

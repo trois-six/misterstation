@@ -1,7 +1,9 @@
 # Brazilian Portuguese translations of MiSTerStation's own messages, the
 # ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
 # them into resources/locale/pt_BR/misterstation.po; Batocera's
-# translation wins when both exist.
+# translation wins when both exist, but not over an entry marked
+# "# replaces Batocera's translation": Batocera's names EmulationStation
+# another way than its name, and the entry names MiSTerStation.
 # "# machine translation, to review" marks a translation no one has
 # reviewed yet: a reviewer corrects the msgstr if needed and deletes that
 # line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
@@ -252,8 +254,8 @@ msgid "INDEX FILES DURING SCREENSAVER"
 msgstr "INDEXAR ARQUIVOS NA PROTEÇÃO DE TELA"
 
 # machine translation, to review
-msgid "RESTART EMULATIONSTATION"
-msgstr "REINICIAR EMULATIONSTATION"
+msgid "RESTART MISTERSTATION"
+msgstr "REINICIAR MISTERSTATION"
 
 # machine translation, to review
 msgid "RANDOM COLLECTION"
@@ -492,8 +494,8 @@ msgid "BLUETOOTH SETTINGS"
 msgstr "AJUSTES DE BLUETOOTH"
 
 # machine translation, to review
-msgid "ES CONFIGURATION"
-msgstr "CONFIGURAÇÃO DO ES"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "CONFIGURAÇÃO DO MISTERSTATION"
 
 # machine translation, to review
 msgid "MISTER MAPPING"

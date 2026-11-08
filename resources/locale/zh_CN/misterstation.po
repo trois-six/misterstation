@@ -3,7 +3,8 @@
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: wanger, mikakunin,王二,monyxie
 # Completed with scripts/locale-extra/zh_CN.po (messages Batocera
-# does not translate), which marks the translations not reviewed yet.
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -450,14 +451,15 @@ msgstr "已删除 {1} 的 {0} 个映射文件。MAIN_MISTER 下次启动后将�
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "无法删除映射文件：{}"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "在EmulationStation中互换确认键和取消键"
+#. Batocera: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "在MiSTerStation中互换确认键和取消键"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "切换南按键和东按键的功能"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "仅使用第一个手柄控制主界面"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "仅使用第一个手柄控制MiSTerStation"
 
 msgid "RIGHT ANALOG STICK CHANGES VOLUME"
 msgstr "右侧模拟摇杆改变音量"
@@ -1002,14 +1004,15 @@ msgstr "确定要配置输入吗？"
 msgid "REALLY RESTART?"
 msgstr "是否重新启动?"
 
-msgid "RESTART EMULATIONSTATION"
-msgstr "重启EmulationStation"
+msgid "RESTART MISTERSTATION"
+msgstr "重启MiSTerStation"
 
 msgid "REALLY QUIT?"
 msgstr "确定退出?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "退出EmulationStation"
+#. Batocera: QUIT EMULATIONSTATION
+msgid "QUIT MISTERSTATION"
+msgstr "退出MiSTerStation"
 
 msgid "RESTART SYSTEM"
 msgstr "重启"
@@ -1109,8 +1112,8 @@ msgstr "清除缓存"
 msgid "USER INTERFACE"
 msgstr "用户界面"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "运行游戏时隐藏界面"
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "运行游戏时隐藏MiSTerStation"
 
 msgid "OPTIMIZATIONS"
 msgstr "优化"
@@ -2016,8 +2019,8 @@ msgstr "未配置"
 msgid "BLUETOOTH SETTINGS"
 msgstr "蓝牙设置"
 
-msgid "ES CONFIGURATION"
-msgstr "ES 配置"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "MiSTerStation 配置"
 
 msgid "CONFIGURED"
 msgstr "已配置"

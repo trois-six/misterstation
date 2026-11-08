@@ -1,7 +1,9 @@
 # Korean translations of MiSTerStation's own messages, the
 # ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
 # them into resources/locale/ko/misterstation.po; Batocera's
-# translation wins when both exist.
+# translation wins when both exist, but not over an entry marked
+# "# replaces Batocera's translation": Batocera's names EmulationStation
+# another way than its name, and the entry names MiSTerStation.
 # "# machine translation, to review" marks a translation no one has
 # reviewed yet: a reviewer corrects the msgstr if needed and deletes that
 # line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
@@ -263,8 +265,8 @@ msgid "INDEX FILES DURING SCREENSAVER"
 msgstr "화면 보호기 중 파일 색인"
 
 # machine translation, to review
-msgid "RESTART EMULATIONSTATION"
-msgstr "EMULATIONSTATION 다시 시작"
+msgid "RESTART MISTERSTATION"
+msgstr "MISTERSTATION 다시 시작"
 
 # machine translation, to review
 msgid "ANTI-ALIASING (MSAA)"
@@ -518,8 +520,8 @@ msgid "BLUETOOTH SETTINGS"
 msgstr "블루투스 설정"
 
 # machine translation, to review
-msgid "ES CONFIGURATION"
-msgstr "ES 구성"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "MISTERSTATION 구성"
 
 # machine translation, to review
 msgid "MISTER MAPPING"
@@ -3255,3 +3257,27 @@ msgstr "입력"
 msgctxt "mister.ini"
 msgid "FULL"
 msgstr "전체"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's names EmulationStation another way)
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "MISTERSTATION에서 확인 / 취소 버튼 전환"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's names EmulationStation another way)
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "첫 번째 조이스틱으로만 MISTERSTATION 제어"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's names EmulationStation another way)
+msgid "QUIT MISTERSTATION"
+msgstr "MISTERSTATION 종료"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's names EmulationStation another way)
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "게임 실행 시 MISTERSTATION 숨기기"

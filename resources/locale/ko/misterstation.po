@@ -3,7 +3,8 @@
 # EmulationStation's English by scripts/gen-locale.py.
 # Batocera translators: DDinghoya, Korean
 # Completed with scripts/locale-extra/ko.po (messages Batocera
-# does not translate), which marks the translations not reviewed yet.
+# does not translate, and Batocera's naming EmulationStation another
+# way, renamed), which marks the translations not reviewed yet.
 msgid ""
 msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -450,14 +451,14 @@ msgstr "{1}의 매핑 파일 {0}개 삭제됨. MAIN_MISTER는 다음 시작 후 
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "매핑 파일을 삭제할 수 없음: {}"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "에뮬레이션스테이션에서 확인 / 취소 버튼 전환"
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "MISTERSTATION에서 확인 / 취소 버튼 전환"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "남쪽과 동쪽 버튼의 기능을 전환"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "첫 번째 조이스틱으로만 에뮬레이션스테이션 제어"
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "첫 번째 조이스틱으로만 MISTERSTATION 제어"
 
 msgid "RIGHT ANALOG STICK CHANGES VOLUME"
 msgstr "오른쪽 아날로그 스틱으로 볼륨 조절"
@@ -1002,14 +1003,14 @@ msgstr "입력 구성을 진행할까요?"
 msgid "REALLY RESTART?"
 msgstr "정말 다시 시작할까요?"
 
-msgid "RESTART EMULATIONSTATION"
-msgstr "EMULATIONSTATION 다시 시작"
+msgid "RESTART MISTERSTATION"
+msgstr "MISTERSTATION 다시 시작"
 
 msgid "REALLY QUIT?"
 msgstr "정말 종료할까요?"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "에뮬레이션스테이션 종료"
+msgid "QUIT MISTERSTATION"
+msgstr "MISTERSTATION 종료"
 
 msgid "RESTART SYSTEM"
 msgstr "시스템 다시 시작"
@@ -1109,8 +1110,8 @@ msgstr "캐시 지우기"
 msgid "USER INTERFACE"
 msgstr "사용자 인터페이스"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "게임 실행 시 에뮬레이션스테이션 숨기기"
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "게임 실행 시 MISTERSTATION 숨기기"
 
 msgid "OPTIMIZATIONS"
 msgstr "최적화"
@@ -2016,8 +2017,8 @@ msgstr "설정되지 않음"
 msgid "BLUETOOTH SETTINGS"
 msgstr "블루투스 설정"
 
-msgid "ES CONFIGURATION"
-msgstr "ES 구성"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "MISTERSTATION 구성"
 
 msgid "CONFIGURED"
 msgstr "설정됨"

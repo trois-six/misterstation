@@ -146,14 +146,17 @@ fn pads_are_listed_with_main_s_mapping_state() {
     assert_eq!(
         labels(&pad_menu),
         [
-            "ES CONFIGURATION",
+            "MISTERSTATION CONFIGURATION",
             "MISTER MAPPING",
             "PER-CORE MAPPINGS",
             "DEFINE BUTTONS",
             "RESET MISTER MAPPINGS"
         ]
     );
-    assert_eq!(value(&pad_menu, "ES CONFIGURATION"), "CONFIGURED");
+    assert_eq!(
+        value(&pad_menu, "MISTERSTATION CONFIGURATION"),
+        "CONFIGURED"
+    );
     assert_eq!(value(&pad_menu, "MISTER MAPPING"), "DEFINED");
     assert_eq!(value(&pad_menu, "PER-CORE MAPPINGS"), "1");
 
@@ -182,7 +185,7 @@ fn pads_are_listed_with_main_s_mapping_state() {
     assert_eq!(
         labels(&pad_menu),
         [
-            "ES CONFIGURATION",
+            "MISTERSTATION CONFIGURATION",
             "MISTER MAPPING",
             "PER-CORE MAPPINGS",
             "DEFINE BUTTONS"
@@ -209,9 +212,16 @@ fn a_pad_the_event_source_cannot_describe_is_unknown() {
     let pad_menu = with_top(|s: &GuiSettings| s.menu().clone());
     assert_eq!(
         labels(&pad_menu),
-        ["ES CONFIGURATION", "MISTER MAPPING", "DEFINE BUTTONS"]
+        [
+            "MISTERSTATION CONFIGURATION",
+            "MISTER MAPPING",
+            "DEFINE BUTTONS"
+        ]
     );
-    assert_eq!(value(&pad_menu, "ES CONFIGURATION"), "NOT CONFIGURED");
+    assert_eq!(
+        value(&pad_menu, "MISTERSTATION CONFIGURATION"),
+        "NOT CONFIGURED"
+    );
     assert_eq!(
         value(&pad_menu, "MISTER MAPPING"),
         "NOT A MISTER INPUT DEVICE"

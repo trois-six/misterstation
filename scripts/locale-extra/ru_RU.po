@@ -1,7 +1,9 @@
 # Russian translations of MiSTerStation's own messages, the
 # ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
 # them into resources/locale/ru_RU/misterstation.po; Batocera's
-# translation wins when both exist.
+# translation wins when both exist, but not over an entry marked
+# "# replaces Batocera's translation": Batocera's names EmulationStation
+# another way than its name, and the entry names MiSTerStation.
 # "# machine translation, to review" marks a translation no one has
 # reviewed yet: a reviewer corrects the msgstr if needed and deletes that
 # line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
@@ -268,8 +270,8 @@ msgid "INDEX FILES DURING SCREENSAVER"
 msgstr "ИНДЕКСИРОВАТЬ ФАЙЛЫ ВО ВРЕМЯ ЗАСТАВКИ"
 
 # machine translation, to review
-msgid "RESTART EMULATIONSTATION"
-msgstr "ПЕРЕЗАПУСТИТЬ EMULATIONSTATION"
+msgid "RESTART MISTERSTATION"
+msgstr "ПЕРЕЗАПУСТИТЬ MISTERSTATION"
 
 # machine translation, to review
 msgid "ANTI-ALIASING (MSAA)"
@@ -528,8 +530,8 @@ msgid "BLUETOOTH SETTINGS"
 msgstr "НАСТРОЙКИ BLUETOOTH"
 
 # machine translation, to review
-msgid "ES CONFIGURATION"
-msgstr "НАСТРОЙКА ES"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "НАСТРОЙКА MISTERSTATION"
 
 # machine translation, to review
 msgid "MISTER MAPPING"

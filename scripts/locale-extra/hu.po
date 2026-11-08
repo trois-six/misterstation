@@ -1,0 +1,38 @@
+# Hungarian translations of MiSTerStation's own messages, the
+# ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
+# them into resources/locale/hu/misterstation.po; Batocera's
+# translation wins when both exist, but not over an entry marked
+# "# replaces Batocera's translation": Batocera's names EmulationStation
+# another way than its name, and the entry names MiSTerStation.
+# "# machine translation, to review" marks a translation no one has
+# reviewed yet: a reviewer corrects the msgstr if needed and deletes that
+# line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: hu\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's grammar fits EmulationStation's name, not MiSTerStation's)
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "MEGERŐSÍTÉS ÉS MÉGSE GOMBOK VÁLTÁSA A MISTERSTATION ALKALMAZÁSBAN"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's abbreviates EmulationStation "ES")
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "A MISTERSTATION VEZÉRLÉSE CSAK AZ EGYES SZÁMÚ VEZÉRLŐVEL"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's grammar fits EmulationStation's name, not MiSTerStation's)
+msgid "QUIT MISTERSTATION"
+msgstr "KILÉPÉS A MISTERSTATION-BÓL"
+
+# machine translation, to review
+# replaces Batocera's translation
+# (Batocera's grammar fits EmulationStation's name, not MiSTerStation's)
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "A MISTERSTATION ELREJTÉSE JÁTÉK FUTTATÁSAKOR"

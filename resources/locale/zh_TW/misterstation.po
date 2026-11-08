@@ -290,14 +290,16 @@ msgstr "邊框比例"
 msgid "UNKNOWN"
 msgstr "未知"
 
-msgid "SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION"
-msgstr "在 EMULATIONSTATION 中調換確認鍵與取消鍵"
+#. Batocera: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
+msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
+msgstr "在 MISTERSTATION 中調換確認鍵與取消鍵"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "調換南功能鍵與東功能鍵的按鍵功能"
 
-msgid "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY"
-msgstr "僅透過第一支遊戲搖桿操作 EMULATIONSTATION"
+#. Batocera: CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY
+msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
+msgstr "僅透過第一支遊戲搖桿操作 MISTERSTATION"
 
 msgid "EMULATOR SETTINGS"
 msgstr "模擬器設定"
@@ -723,8 +725,9 @@ msgstr "確定要重新啟動嗎?"
 msgid "REALLY QUIT?"
 msgstr "確定要退出？"
 
-msgid "QUIT EMULATIONSTATION"
-msgstr "退出 EMULATIONSTATION"
+#. Batocera: QUIT EMULATIONSTATION
+msgid "QUIT MISTERSTATION"
+msgstr "退出 MISTERSTATION"
 
 msgid "RESTART SYSTEM"
 msgstr "重新啟動系統"
@@ -821,8 +824,9 @@ msgstr "清除快取"
 msgid "USER INTERFACE"
 msgstr "使用者介面"
 
-msgid "HIDE EMULATIONSTATION WHEN RUNNING A GAME"
-msgstr "執行遊戲時隱藏 EMULATIONSTATION"
+#. Batocera: HIDE EMULATIONSTATION WHEN RUNNING A GAME
+msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
+msgstr "執行遊戲時隱藏 MISTERSTATION"
 
 msgid "OPTIMIZATIONS"
 msgstr "最佳化"

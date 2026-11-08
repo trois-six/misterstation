@@ -1,7 +1,9 @@
 # French translations of MiSTerStation's own messages, the
 # ones Batocera's catalogs do not translate. scripts/gen-locale.py merges
 # them into resources/locale/fr/misterstation.po; Batocera's
-# translation wins when both exist.
+# translation wins when both exist, but not over an entry marked
+# "# replaces Batocera's translation": Batocera's names EmulationStation
+# another way than its name, and the entry names MiSTerStation.
 # "# machine translation, to review" marks a translation no one has
 # reviewed yet: a reviewer corrects the msgstr if needed and deletes that
 # line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
@@ -261,8 +263,8 @@ msgid "INDEX FILES DURING SCREENSAVER"
 msgstr "INDEXER LES FICHIERS PENDANT LA VEILLE"
 
 # machine translation, to review
-msgid "RESTART EMULATIONSTATION"
-msgstr "REDÉMARRER EMULATIONSTATION"
+msgid "RESTART MISTERSTATION"
+msgstr "REDÉMARRER MISTERSTATION"
 
 # machine translation, to review
 msgid "RANDOM COLLECTION"
@@ -501,8 +503,8 @@ msgid "BLUETOOTH SETTINGS"
 msgstr "PARAMÈTRES BLUETOOTH"
 
 # machine translation, to review
-msgid "ES CONFIGURATION"
-msgstr "CONFIGURATION ES"
+msgid "MISTERSTATION CONFIGURATION"
+msgstr "CONFIGURATION MISTERSTATION"
 
 # machine translation, to review
 msgid "MISTER MAPPING"
