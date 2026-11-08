@@ -2247,10 +2247,8 @@ impl GuiComponent for SystemView {
         // Batocera themes: the selected system's extras play their
         // storyboards (ES's extras are static and never updated), and
         // those of the system left while they slide or fade out
-        for index in [self.list.cursor, self.extras_kept] {
-            if index < 0 || (index == self.extras_kept && index == self.list.cursor) {
-                continue;
-            }
+        let kept = Some(self.extras_kept).filter(|&k| k >= 0 && k != self.list.cursor);
+        for index in std::iter::once(self.list.cursor).chain(kept) {
             if let Some(entry) = self.list.entries.get(index as usize)
                 && entry.data.activate_extras
             {
