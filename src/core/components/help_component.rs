@@ -40,6 +40,9 @@ const ICON_PATH_MAP: &[(&str, &str)] = &[
     ("lr", ":/help/button_lr.svg"),
     ("start", ":/help/button_start.svg"),
     ("select", ":/help/button_select.svg"),
+    // Batocera: the file manager's key (a Batocera installation, whose
+    // resources have the image)
+    ("F1", ":/help/F1.svg"),
 ];
 
 /// `class HelpComponent`.

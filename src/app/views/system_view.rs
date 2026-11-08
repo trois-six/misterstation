@@ -51,7 +51,7 @@ use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
 use crate::core::animations::{Animation, LambdaAnimation};
 use crate::core::audio_manager;
-use crate::core::backend::keycodes::SDLK_r;
+use crate::core::backend::keycodes::{SDLK_F1, SDLK_r};
 use crate::core::backend::keymod;
 use crate::core::components::i_list::{
     CursorState, Entry, IList, IListComponent, LIST_SCROLL_STYLE_SLOW, ListLoopType,
@@ -2169,6 +2169,20 @@ impl GuiComponent for SystemView {
                 return true;
             }
 
+            // Batocera installation (its `_ENABLE_FILEMANAGER_` build): F1
+            // runs the file manager in the full UI
+            if crate::core::installation::is_batocera()
+                && ui_mode_controller::is_ui_mode_full()
+                && config.get_device_id() == DEVICE_KEYBOARD
+                && input.id == SDLK_F1
+            {
+                // the controller is dispatching this input to us
+                window::defer(|| {
+                    crate::app::api_system::launch_file_manager();
+                });
+                return true;
+            }
+
             match self.carousel.r#type {
                 CarouselType::Vertical | CarouselType::VerticalWheel => {
                     if config.is_mapped_like("up", input) {
@@ -2326,6 +2340,9 @@ impl GuiComponent for SystemView {
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
+        if crate::core::installation::is_batocera() {
+            return self.batocera_help_prompts();
+        }
         let mut prompts = Vec::new();
         if self.carousel.r#type == CarouselType::Vertical
             || self.carousel.r#type == CarouselType::VerticalWheel
@@ -2358,6 +2375,45 @@ impl GuiComponent for SystemView {
             "system",
         );
         style
+    }
+}
+
+impl SystemView {
+    /// The carousel's prompt (`mCarousel.getHelpPrompts()`).
+    fn choose_prompt(&self) -> HelpPrompt {
+        if self.carousel.r#type == CarouselType::Vertical
+            || self.carousel.r#type == CarouselType::VerticalWheel
+        {
+            ("up/down".to_owned(), "choose".to_owned())
+        } else {
+            ("left/right".to_owned(), "choose".to_owned())
+        }
+    }
+
+    /// Batocera's `SystemView::getHelpPrompts` (a Batocera installation):
+    /// CHOOSE, SELECT, RANDOM on X, SEARCH on Y with the all-games
+    /// collection, NAVIGATION BAR on Batocera's literal `b` (dropped as a
+    /// duplicate where `b` confirms, as in Batocera) and FILES on F1 in
+    /// the full UI; no prompt for the QUICK ACCESS menu. Batocera's
+    /// NETPLAY on X (SEARCH/RANDOM on Y) needs its netplay lobby, not
+    /// ported yet.
+    fn batocera_help_prompts(&self) -> Vec<HelpPrompt> {
+        let mut prompts = vec![self.choose_prompt()];
+        prompts.push((
+            crate::core::input_config::button_ok().to_owned(),
+            "select".to_owned(),
+        ));
+        prompts.push(("x".to_owned(), "random".to_owned()));
+        if Self::all_games().is_some() {
+            prompts.push(("y".to_owned(), "search".to_owned()));
+        }
+        if system_data::is_manufacturer_supported() {
+            prompts.push(("b".to_owned(), "navigation bar".to_owned()));
+        }
+        if ui_mode_controller::is_ui_mode_full() {
+            prompts.push(("F1".to_owned(), "files".to_owned()));
+        }
+        prompts
     }
 }
 
@@ -2730,6 +2786,30 @@ mod tests {
     }
 
     // Batocera --------------------------------------------------------------
+
+    #[test]
+    fn batocera_installation_help_prompts() {
+        let env = setup();
+        crate::core::installation::set_batocera_for_test(true);
+        env.write("nes/theme.xml", &theme("<type>vertical</type>"));
+        add_system(&env, "nes", &["a.nes"]);
+        let mut v = SystemView::new();
+        // Batocera's: no QUICK ACCESS prompt, FILES on F1 in the full UI;
+        // `b` confirms there
+        assert_eq!(
+            v.get_help_prompts(),
+            [
+                ("up/down".to_owned(), "choose".to_owned()),
+                ("b".to_owned(), "select".to_owned()),
+                ("x".to_owned(), "random".to_owned()),
+                ("F1".to_owned(), "files".to_owned()),
+            ]
+        );
+        settings::set_bool("ForceKiosk", true);
+        let buttons: Vec<String> = v.get_help_prompts().into_iter().map(|p| p.0).collect();
+        assert_eq!(buttons, ["up/down", "b", "x"]);
+        settings::set_bool("ForceKiosk", false);
+    }
 
     #[test]
     fn transition_style_of_the_system_view() {
