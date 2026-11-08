@@ -354,3 +354,192 @@ fn a_video_extra_plays_its_file() {
     assert!(!video(c).is_playing());
     crate::core::settings::set_bool("VideoAudio", true);
 }
+
+#[test]
+fn a_delayed_batocera_video_fades_in_over_its_snapshot() {
+    let _env = TestEnv::new();
+    test_util::screen();
+    let theme = test_util::theme_batocera(
+        r#"<view name="video">
+             <video name="v"><size>0.25 0.25</size><delay>1</delay>
+               <showSnapshotDelay>true</showSnapshotDelay></video>
+             <video name="none"><delay>1</delay><effect>none</effect></video>
+           </view>"#,
+    );
+    let ((mut c, calls), _) = fake_ex(false);
+    c.apply_theme(&theme, "video", "v", theme_flags::ALL);
+    take(&calls);
+    set_test_ticks(Some(10_000));
+    c.set_video("/a.mp4");
+    c.on_show();
+    assert!(c.video().is_start_delayed());
+
+    // Batocera: no fade during the delay, the snapshot stays opaque
+    c.update(100);
+    set_test_ticks(Some(10_950));
+    c.update(16);
+    assert_eq!(c.video().fade_in(), 0.0);
+    c.render(&Transform::IDENTITY);
+    assert_eq!(c.video().static_image().get_opacity(), 255);
+
+    // started: the picture's opacity goes up over 400 ms (cubic), the
+    // snapshot fades out and shrinks (`scaleSnapshot`, the default bump)
+    set_test_ticks(Some(11_000));
+    c.render(&Transform::IDENTITY);
+    assert!(c.is_playing());
+    assert!(c.video().picture_hidden());
+    c.update(200);
+    assert_eq!(c.video().fade_in(), 0.5);
+    assert!(!c.video().picture_hidden());
+    // 0.5^3 of the alpha, white kept (ES fades from black)
+    let v = c.video().picture_vertices();
+    assert_eq!(v[0].col, 0xFFFF_FF00 | (255.0 * 0.125) as u32);
+    c.render(&Transform::IDENTITY);
+    let snapshot = c.video().static_image();
+    assert_eq!(snapshot.get_opacity(), (255.0 * 0.875) as u8);
+    assert!((snapshot.get_scale() - 0.875).abs() < 0.01);
+    c.update(250);
+    assert_eq!(c.video().fade_in(), 1.0);
+    assert_eq!(c.video().picture_vertices()[0].col, 0xFFFF_FFFF);
+    // the component's opacity applies to the picture (`updateColors`)
+    c.set_opacity(128);
+    assert_eq!(c.video().picture_vertices()[0].col, 0xFFFF_FF80);
+
+    // `effect none`: the snapshot keeps its size
+    let ((mut c, _), _) = fake_ex(false);
+    c.apply_theme(&theme, "video", "none", theme_flags::ALL);
+    assert!(!c.v.scale_snapshot);
+}
+
+#[test]
+fn the_snapshot_plays_its_own_storyboard() {
+    let _env = TestEnv::new();
+    test_util::screen();
+    let theme = test_util::theme_batocera(
+        r#"<view name="video">
+             <video name="v"><delay>1</delay><showSnapshotDelay>true</showSnapshotDelay>
+               <storyboard event="snapshot">
+                 <animation property="opacity" from="0" to="1" duration="400"/>
+               </storyboard>
+             </video>
+             <video name="plain"><delay>1</delay></video>
+           </view>"#,
+    );
+    let ((mut c, _), _) = fake_ex(false);
+    c.apply_theme(&theme, "video", "v", theme_flags::ALL);
+    let snapshot_running =
+        |c: &VideoComponent| is_storyboard_running(&c.v.static_image, "snapshot");
+    // `applyStoryboard(elem, "snapshot")`: selected, started on show
+    assert!(!snapshot_running(&c));
+    c.set_video("/a.mp4");
+    c.on_show();
+    assert!(snapshot_running(&c));
+    // while it runs, it sets the snapshot's opacity itself
+    c.update(100);
+    c.render(&Transform::IDENTITY);
+    let opacity = c.video().static_image().get_opacity();
+    assert!(opacity > 0 && opacity < 255, "{opacity}");
+
+    // another element: no storyboard left; a video without one makes no
+    // Batocera state for its snapshot
+    c.apply_theme(&theme, "video", "plain", theme_flags::ALL);
+    assert!(!snapshot_running(&c));
+    let ((mut c, _), _) = fake_ex(false);
+    c.apply_theme(&theme, "video", "plain", theme_flags::ALL);
+    assert!(Themed::theme_ext(&c.v.static_image).is_none());
+}
+
+#[test]
+fn shaders_draw_their_shapes_with_the_picture() {
+    use crate::core::renderer::TextureType;
+
+    let _env = TestEnv::new();
+    test_util::screen();
+    let rec = test_util::Recorder::install(1280, 720);
+    let theme = test_util::theme_batocera(
+        r#"<view name="video">
+             <video name="shadow"><shader><path>:/shaders/shadow.glsl</path></shader></video>
+             <video name="scanlines"><saturation>0.5</saturation>
+               <shader><path>:/shaders/scanlines.glsl</path></shader></video>
+             <video name="border"><shader><path>:/shaders/border.glsl</path>
+               <borderSize>4</borderSize><borderColor>FF0000FF</borderColor></shader></video>
+           </view>"#,
+    );
+    let picture = renderer::create_texture(TextureType::Rgba, true, false, 8, 8, None);
+    let draw = |element: &str| {
+        let ((mut c, _), _) = fake_ex(false);
+        c.apply_theme(&theme, "video", element, theme_flags::ALL);
+        c.v.base.set_size_raw(Vec2::new(64.0, 48.0));
+        c.v.fade_in = 1.0;
+        let v = c.video().picture_vertices();
+        renderer::set_matrix(&Transform::IDENTITY);
+        c.video().draw_picture(&v, Some(&picture), false);
+        (rec.frame(), v, c.video().picture_effects())
+    };
+
+    // shadow: the picture shrunk, the two strips first
+    let (frame, v, fx) = draw("shadow");
+    assert_eq!(v[3].pos, Vec2::new(58.0, 48.0 * 48.0 / 54.0));
+    assert_eq!(v[3].tex, Vec2::new(1.0, 1.0));
+    assert_eq!(frame.len(), 3);
+    assert!(frame[0].texture.is_none() && frame[1].texture.is_none());
+    assert!(frame[2].texture.is_some());
+    assert_eq!(frame[0].verts[0].col, 0x0000_0080);
+    assert_eq!(fx, None);
+
+    // scanlines: one quad over the picture; the shader's saturation is
+    // the element's here
+    let (frame, v, fx) = draw("scanlines");
+    assert_eq!(v[3].pos, Vec2::new(64.0, 48.0));
+    assert_eq!(frame.len(), 2);
+    let lines = frame[1].texture.as_ref().expect("the scanline texture");
+    assert_eq!((lines.width(), lines.height()), (1, 2));
+    assert_eq!(fx.map(|fx| fx.saturation), Some(0.5));
+
+    // border: the picture inside it, then the bands (4 rectangles)
+    let (frame, v, _) = draw("border");
+    assert_eq!(v[0].pos, Vec2::new(4.0, 4.0));
+    assert_eq!(v[3].pos, Vec2::new(60.0, 44.0));
+    assert_eq!(frame.len(), 5);
+    assert!(frame[1..].iter().all(|c| c.verts[0].col == 0xFF0000FF));
+
+    // RetroPie: the picture alone
+    let retropie = test_util::theme(r#"<view name="video"><video name="v"/></view>"#);
+    let ((mut c, _), _) = fake_ex(false);
+    c.apply_theme(&retropie, "video", "v", theme_flags::ALL);
+    c.v.base.set_size_raw(Vec2::new(64.0, 48.0));
+    let v = c.video().picture_vertices();
+    c.video().draw_picture(&v, Some(&picture), false);
+    assert_eq!(rec.frame().len(), 1);
+}
+
+#[test]
+fn playlists_without_delay_or_snapshot_skip_their_start() {
+    let _env = TestEnv::new();
+    test_util::screen();
+    let theme = test_util::theme_batocera(
+        r#"<view name="system">
+             <video name="now"/>
+             <video name="delayed"><delay>1</delay></video>
+             <video name="snapshot"><showSnapshotNoVideo>true</showSnapshotNoVideo></video>
+           </view>"#,
+    );
+    struct List;
+    impl VideoPlaylist for List {
+        fn next_item(&mut self) -> String {
+            "/a.mp4".to_owned()
+        }
+    }
+    let skip = |element: &str, playlist: bool| {
+        let ((mut c, _), _) = fake_ex(false);
+        c.apply_theme(&theme, "system", element, theme_flags::ALL);
+        if playlist {
+            c.set_playlist(Some(Box::new(List)));
+        }
+        c.v.start_time_us()
+    };
+    assert_eq!(skip("now", true), super::super::PLAYLIST_START_US);
+    assert_eq!(skip("now", false), 0);
+    assert_eq!(skip("delayed", true), 0);
+    assert_eq!(skip("snapshot", true), 0);
+}

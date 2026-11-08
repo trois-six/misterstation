@@ -783,12 +783,13 @@ impl VideoPlayer for VideoVlcComponent {
             if !self.paused {
                 self.upload_frame(v.picture_effects());
             }
-            renderer::bind_texture(self.texture.as_ref());
-            // Batocera's video texture is `linear` with `linearSmooth`
-            renderer::set_texture_linear(v.linear_smooth);
+            if v.picture_hidden() {
+                return;
+            }
 
-            // Render it
-            renderer::draw_triangle_strips(&vertices);
+            // Render it (Batocera's video texture is `linear` with
+            // `linearSmooth`), with its `<shader>`'s shapes
+            v.draw_picture(&vertices, self.texture.as_ref(), v.linear_smooth);
         } else {
             v.render_snapshot(parent_trans);
         }
@@ -834,6 +835,12 @@ impl VideoPlayer for VideoVlcComponent {
                     for option in split_options(&system_conf::get("vlc.options")) {
                         // SAFETY: media is live, option a valid C string.
                         unsafe { libvlc_media_add_option(self.media, option.as_ptr()) };
+                    }
+                    // Batocera: "If we have a playlist : most videos have a
+                    // fader, skip it"
+                    if v.start_time_us() > 0 {
+                        // SAFETY: media is live, the option a C string.
+                        unsafe { libvlc_media_add_option(self.media, c":start-time=0.7".as_ptr()) };
                     }
                     // Start async parse — we will poll for completion in handleParsing()
                     // SAFETY: media is live.

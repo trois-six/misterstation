@@ -1339,6 +1339,12 @@ pub fn set_matrix(m: &Transform) {
     with(|s| s.matrix = m);
 }
 
+/// The matrix the next draws are transformed by (the last
+/// [`set_matrix`], rounded with ES's rendering).
+pub fn current_matrix() -> Transform {
+    with(|s| s.matrix)
+}
+
 /// `Renderer::bindTexture`; `None` binds the implicit white texture
 /// (`bindTexture(0)`). The texture is sampled with its own filters until
 /// [`set_texture_linear`].

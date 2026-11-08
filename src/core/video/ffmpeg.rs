@@ -307,13 +307,14 @@ impl VideoPlayer for VideoFfmpegComponent {
                 // Build a texture for the video frame
                 self.upload_frame();
             }
+            if v.picture_hidden() {
+                return;
+            }
             let texture = self.context.as_ref().map(|c| c.texture.clone());
-            renderer::bind_texture(texture.as_ref());
-            // Batocera's video texture is `linear` with `linearSmooth`
-            renderer::set_texture_linear(v.linear_smooth);
 
-            // Render it
-            renderer::draw_triangle_strips(&vertices);
+            // Render it (Batocera's video texture is `linear` with
+            // `linearSmooth`), with its `<shader>`'s shapes
+            v.draw_picture(&vertices, texture.as_ref(), v.linear_smooth);
 
             // The subtitles libVLC would draw into the picture
             let clock = self.media.as_ref().and_then(|m| m.clock_us());
@@ -362,6 +363,10 @@ impl VideoPlayer for VideoFfmpegComponent {
                 // Open the media: start async parse — we will poll for
                 // completion in handleParsing()
                 self.media = Some(Session::open(&path));
+                // Batocera: a playlist's video skips its first 0.7 s
+                if let Some(media) = &self.media {
+                    media.set_start_us(v.start_time_us());
+                }
                 self.effects = None;
                 self.media_parsing = true;
             }

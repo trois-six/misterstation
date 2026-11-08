@@ -39,10 +39,35 @@ use crate::core::utils::file_system_util;
 use crate::core::window;
 
 mod batocera;
+pub mod picture_shader;
 
 pub use batocera::{M3uVideoPlaylist, VideoPlaylist, register_theme_extra};
+use picture_shader::PictureShader;
 
 pub const FADE_TIME_MS: u32 = 200;
+
+/// Batocera's `FADE_TIME_MS`: a delayed video of a `batocera` theme fades
+/// in over its snapshot (its opacity, cubic) in this time.
+pub const BATOCERA_FADE_TIME_MS: u32 = 400;
+
+/// Batocera's playlists skip the fade-in most videos begin with
+/// (`:start-time=0.7`, "most videos have a fader").
+pub const PLAYLIST_START_US: i64 = 700_000;
+
+/// What the selected storyboard of a `batocera` video animates, read when
+/// it is drawn (Batocera's `hasStoryBoard()`,
+/// `currentStoryBoardHasProperty`, `isStoryBoardRunning()`).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct StoryboardState {
+    /// A storyboard is selected.
+    pub has: bool,
+    /// It animates `scale`.
+    pub has_scale: bool,
+    /// It runs and animates `opacity`: the fade-in is not applied.
+    pub opacity_running: bool,
+    /// It runs and animates `scale`: the start effect is not applied.
+    pub scale_running: bool,
+}
 
 thread_local! {
     /// Test hook replacing `SDL_GetTicks` on this thread.
@@ -304,6 +329,17 @@ pub struct VideoBase {
     pub(crate) tint: ImageTint,
     /// `pixelate.glsl`'s `pixelSize` (0: none).
     pub(crate) pixelate: f32,
+    /// The `<shader>` drawn as geometry with the picture (`shadow`,
+    /// `scanlines`, `border`).
+    pub(crate) shader: PictureShader,
+    /// The `saturation` uniform of a `scanlines` or `border` shader (the
+    /// picture's saturation instead of the element's).
+    pub(crate) shader_saturation: Option<f32>,
+    /// Batocera's `mConfig.scaleSnapshot`: the snapshot shrinks while the
+    /// video fades in (unless the element's `effect` is none).
+    pub(crate) scale_snapshot: bool,
+    /// The selected storyboard (`batocera` themes), set at each draw.
+    pub(crate) storyboard: StoryboardState,
     /// `mVideoEnded`.
     on_video_ended: Option<VideoEndedCallback>,
     /// Themed by a `batocera` theme: a video without start delay shows at
@@ -356,6 +392,10 @@ impl VideoBase {
             linear_smooth: false,
             tint: ImageTint::None,
             pixelate: 0.0,
+            shader: PictureShader::None,
+            shader_saturation: None,
+            scale_snapshot: true,
+            storyboard: StoryboardState::default(),
             on_video_ended: None,
             batocera: false,
             themed_path: String::new(),
@@ -385,19 +425,79 @@ impl VideoBase {
     }
 
     /// The size the whole picture is drawn at: the box, or with `minSize`
-    /// the larger size covering it (the players convert pictures to it).
+    /// the larger size covering it (the players convert pictures to it);
+    /// a `shadow` or `border` shader draws it in a part of the box.
     pub fn picture_size(&self) -> Vec2 {
         let crop = self.picture_crop();
-        let size = self.base.size();
+        let size = self.drawn_picture_size();
         Vec2::new(size.x / (1.0 - 2.0 * crop.x), size.y / (1.0 - 2.0 * crop.y))
+    }
+
+    /// The size of the picture's quad: the box, or its part a `shadow` or
+    /// `border` shader leaves to the picture.
+    fn drawn_picture_size(&self) -> Vec2 {
+        let size = self.base.size();
+        if !self.shader.insets_picture() {
+            return size;
+        }
+        let ((p0, p1), _) = picture_shader::picture_rect(&self.shader, size);
+        p1 - p0
+    }
+
+    /// Batocera's fade-in of a delayed video (`updateColors`): the
+    /// picture's opacity over [`BATOCERA_FADE_TIME_MS`], a cubic ease in
+    /// (`1 - lerp(0, 1, (f - 1)^3 + 1)`... `f^3`).
+    pub(crate) fn batocera_fade(&self) -> f32 {
+        let f = self.fade_in.clamp(0.0, 1.0);
+        if f < 1.0 { f * f * f } else { 1.0 }
+    }
+
+    /// Whether the picture is not drawn at all: a `batocera` video that
+    /// has not started fading in (Batocera's `if (t == 0.0) return;`).
+    pub(crate) fn picture_hidden(&self) -> bool {
+        self.batocera && self.batocera_fade() <= 0.0
+    }
+
+    /// The picture's vertex color: ES's fade from black (`0xFFFFFFFF`
+    /// scaled), modulated by `color`; with a `batocera` theme Batocera's
+    /// `updateColors`: `color`'s alpha times the component's opacity and
+    /// the fade-in (the fade left out while a storyboard animates the
+    /// opacity).
+    fn picture_color(&self) -> (f32, u32) {
+        if !self.batocera {
+            return (self.fade_in, self.color_shift);
+        }
+        let mut opacity = f32::from(self.base.opacity) / 255.0;
+        if !self.storyboard.opacity_running {
+            opacity *= self.batocera_fade();
+        }
+        let alpha = ((self.color_shift & 0xFF) as f32 * opacity) as u32;
+        (1.0, (self.color_shift & 0xFFFF_FF00) | alpha.min(255))
     }
 
     /// The picture's quad over the box (`render`), faded in, modulated by
     /// `color`, its texture coordinates cropped with `minSize` (Batocera
     /// draws the cropped picture over the box: `mTopLeftCrop`,
-    /// `mBottomRightCrop`).
+    /// `mBottomRightCrop`). A `shadow` or `border` shader moves it into
+    /// a part of the box ([`picture_shader::picture_rect`]).
     pub fn picture_vertices(&self) -> [Vertex; 4] {
-        let mut vertices = video_vertices(self.base.size(), self.fade_in, self.color_shift);
+        let (fade, color) = self.picture_color();
+        let size = self.base.size();
+        let mut vertices = video_vertices(size, fade, color);
+        if self.shader.insets_picture() {
+            let ((p0, p1), (t0, t1)) = picture_shader::picture_rect(&self.shader, size);
+            let corners = [(p0, t0), (Vec2::new(p0.x, p1.y), Vec2::new(t0.x, t1.y))];
+            let corners = [
+                corners[0],
+                corners[1],
+                (Vec2::new(p1.x, p0.y), Vec2::new(t1.x, t0.y)),
+                (p1, t1),
+            ];
+            for (v, (pos, tex)) in vertices.iter_mut().zip(corners) {
+                v.pos = pos;
+                v.tex = tex;
+            }
+        }
         let crop = self.picture_crop();
         if crop != Vec2::ZERO {
             for v in &mut vertices {
@@ -413,16 +513,27 @@ impl VideoBase {
     /// The `saturation`, `roundCorners` and `<shader>` the player applies
     /// to each picture (`None` without them: every RetroPie theme).
     pub fn picture_effects(&self) -> Option<PictureEffects> {
-        if self.saturation == 1.0
+        // `scanlines.glsl` and `border.glsl` mix the saturation of their
+        // `saturation` uniform: the theme's, else the element's
+        let saturation = match self.shader {
+            PictureShader::Scanlines | PictureShader::Border(_) => {
+                self.shader_saturation.unwrap_or(self.saturation)
+            }
+            _ => self.saturation,
+        };
+        if saturation == 1.0
             && self.round_corners <= 0.0
             && self.tint == ImageTint::None
             && self.pixelate <= 0.0
         {
             return None;
         }
-        let size = self.base.size();
+        // the radius from the box (Batocera's `mSize`), over the picture's
+        // quad (smaller with a `shadow` or `border` shader)
+        let box_size = self.base.size();
+        let size = self.drawn_picture_size();
         let radius = if self.round_corners < 1.0 {
-            size.x.max(size.y) * self.round_corners
+            box_size.x.max(box_size.y) * self.round_corners
         } else {
             self.round_corners
         };
@@ -437,7 +548,7 @@ impl VideoBase {
             Vec2::ZERO
         };
         Some(PictureEffects {
-            saturation: self.saturation,
+            saturation,
             corner,
             tint: self.tint,
             crop: self.picture_crop(),
@@ -556,6 +667,8 @@ impl VideoBase {
     pub(crate) fn picture_transform(&mut self, parent_trans: &Transform) -> Transform {
         let bump = match self.effect {
             _ if !(self.fade_in > 0.0 && self.fade_in < 1.0 && self.config.start_delay > 0) => None,
+            // `isDefaultEffectDisabled`: a storyboard scales it
+            _ if self.storyboard.scale_running => None,
             // Math::easeOutCubic
             VideoEffect::Size => Some(1.0 - (1.0 - self.fade_in).powi(3)),
             VideoEffect::Bump => {
@@ -599,11 +712,22 @@ impl VideoBase {
             if elem.has("linearSmooth") {
                 self.linear_smooth = elem.get_bool("linearSmooth");
             }
-            // `parseCustomShader`: the shaders the software renderer
-            // applies to pictures (as it bakes them into images); `shadow`
-            // and the others are not rendered
+            // `parseCustomShader`: the shaders applied to the pictures (as
+            // the software renderer bakes them into images), those drawn
+            // as geometry with them (`shadow`, `scanlines`, `border`);
+            // `crt`, `blur` and theme files are not rendered
             if let Some(shader) = elem.shader("shader") {
-                let fx = ImageEffects::default().with_shader(&shader.path, &shader.parameters);
+                let (geometry, saturation) =
+                    PictureShader::from_shader(&shader.path, &shader.parameters);
+                self.shader = geometry;
+                self.shader_saturation = saturation;
+                let fx = match geometry {
+                    // `shadow` is baked into images, drawn here
+                    PictureShader::None => {
+                        ImageEffects::default().with_shader(&shader.path, &shader.parameters)
+                    }
+                    _ => None,
+                };
                 self.tint = fx.map_or(ImageTint::None, |fx| fx.tint);
                 self.pixelate = fx.map_or(0.0, |fx| fx.pixelate);
                 // `mStaticImage.setCustomShader`: the snapshot gets it too
@@ -614,12 +738,14 @@ impl VideoBase {
 
         // Batocera's default effect (`BUMP`, set by its constructor)
         self.effect = if elem.has("effect") {
-            match elem.get_string("effect") {
+            let effect = match elem.get_string("effect") {
                 "slideRight" => VideoEffect::SlideRight,
                 "size" => VideoEffect::Size,
                 "bump" => VideoEffect::Bump,
                 _ => VideoEffect::None,
-            }
+            };
+            self.scale_snapshot = effect != VideoEffect::None;
+            effect
         } else {
             VideoEffect::Bump
         };
@@ -649,6 +775,15 @@ impl VideoBase {
         if elem.has("defaultSnapshot") {
             self.static_image
                 .set_default_image(elem.get_string("defaultSnapshot"));
+        }
+
+        // `mStaticImage.applyStoryboard(elem, "snapshot")`: the snapshot
+        // plays the element's `snapshot` storyboard (started when the
+        // video shows); a snapshot without one gets no Batocera state
+        if elem.storyboards().iter().any(|sb| sb.event == "snapshot")
+            || theme_ext::Themed::theme_ext(&self.static_image).is_some()
+        {
+            theme_ext::apply_storyboard(&mut self.static_image, elem, "snapshot");
         }
     }
 
@@ -727,6 +862,10 @@ impl VideoBase {
 
         let trans = *parent_trans * self.get_transform();
         self.base.render_children(&trans);
+        // Batocera draws the snapshot here, under the video fading in
+        if self.batocera {
+            self.render_snapshot_batocera(parent_trans);
+        }
 
         renderer::set_matrix(&trans);
 
@@ -737,8 +876,74 @@ impl VideoBase {
         p.handle_looping(self);
     }
 
+    /// Draws the picture with its quad `vertices` and `texture` (sampled
+    /// smoothly with `linear`), and what a `shadow`, `scanlines` or
+    /// `border` shader draws around or over it. The current matrix places
+    /// the quad.
+    pub(crate) fn draw_picture(
+        &self,
+        vertices: &[Vertex; 4],
+        texture: Option<&renderer::TextureRef>,
+        linear: bool,
+    ) {
+        let alpha = vertices[0].col & 0xFF;
+        let size = self.base.size();
+        if let PictureShader::Shadow { offset } = self.shader {
+            picture_shader::draw_shadow(size, offset, alpha);
+        }
+        renderer::bind_texture(texture);
+        renderer::set_texture_linear(linear);
+        renderer::draw_triangle_strips(vertices);
+        match self.shader {
+            PictureShader::Scanlines => picture_shader::draw_scanlines(vertices, alpha),
+            PictureShader::Border(b) => picture_shader::draw_border(&b, size, alpha),
+            PictureShader::None | PictureShader::Shadow { .. } => {}
+        }
+    }
+
+    /// Batocera's `renderSnapshot`, drawn under the video by
+    /// [`render`](Self::render): during the start delay, without a video,
+    /// and while the video fades in, the snapshot fading out
+    /// (`1 - fade^3`) and, with a start effect, shrinking as the video
+    /// grows, unless the snapshot's own `snapshot` storyboard runs.
+    pub(crate) fn render_snapshot_batocera(&mut self, parent_trans: &Transform) {
+        let delayed = (self.start_delayed || self.fade_in < 1.0) && self.config.show_snapshot_delay;
+        if !((self.config.show_snapshot_no_video && self.video_path.is_empty()) || delayed) {
+            return;
+        }
+        // `t = lerp(0, 1, (-fade)^3 + 1)`
+        let ease = 1.0 - self.batocera_fade();
+        let opacity = f32::from(self.base.opacity);
+        let t = if self.storyboard.has {
+            ease * 255.0
+        } else {
+            ease * opacity
+        };
+        if t == 0.0 {
+            return;
+        }
+        if !theme_ext::is_storyboard_running(&self.static_image, "snapshot") {
+            // Batocera quirk kept: the component's opacity applies twice
+            let t = (opacity / 255.0) * (t / 255.0) * 255.0;
+            self.static_image.set_opacity(t as u8);
+            if !self.storyboard.has_scale && self.base.scale == 1.0 {
+                let scale = if self.is_playing && self.scale_snapshot {
+                    t / 255.0
+                } else {
+                    self.base.scale
+                };
+                self.static_image.set_scale(scale);
+            }
+        }
+        self.static_image.render(parent_trans);
+    }
+
     /// `renderSnapshot`.
     pub fn render_snapshot(&mut self, parent_trans: &Transform) {
+        // a `batocera` video's snapshot was drawn by `render`, under it
+        if self.batocera {
+            return;
+        }
         // This is the case where the video is not currently being displayed. Work out
         // if we need to display a static image
         if (self.config.show_snapshot_no_video && self.video_path.is_empty())
@@ -905,6 +1110,20 @@ impl VideoBase {
         // to let its async-load polling (mAsyncPending) resolve.
         self.static_image.update(delta_time);
 
+        // Batocera: the snapshot stays during the delay, then the video
+        // fades in over it once playing, over 400 ms
+        if self.batocera {
+            if self.is_playing && self.fade_in < 1.0 {
+                self.fade_in += delta_time as f32 / BATOCERA_FADE_TIME_MS as f32;
+                if self.fade_in > 1.0 {
+                    self.fade_in = 1.0;
+                }
+            }
+            self.base.update_self(delta_time);
+            self.base.update_children(delta_time);
+            return;
+        }
+
         // If the video start is delayed and there is less than the fade time then set the image fade
         // accordingly
         if self.start_delayed {
@@ -988,6 +1207,22 @@ impl VideoBase {
         self.is_playing
     }
 
+    /// Where a playback starts, in microseconds: Batocera's playlists
+    /// skip the first 0.7 s (`:start-time=0.7`) of the videos they play
+    /// at once without a snapshot; 0 otherwise.
+    #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+    pub(crate) fn start_time_us(&self) -> i64 {
+        if self.playlist.is_some()
+            && self.config.start_delay == 0
+            && !self.config.show_snapshot_delay
+            && !self.config.show_snapshot_no_video
+        {
+            PLAYLIST_START_US
+        } else {
+            0
+        }
+    }
+
     /// `mStartDelayed`.
     pub fn is_start_delayed(&self) -> bool {
         self.start_delayed
@@ -1006,6 +1241,11 @@ impl VideoBase {
     /// `mConfig`.
     pub fn config(&self) -> &Configuration {
         &self.config
+    }
+
+    /// `getTargetSize`: the size the video is fitted in or resized to.
+    pub fn target_size(&self) -> Vec2 {
+        self.target_size
     }
 
     /// `mVideoWidth` x `mVideoHeight`.
@@ -1170,6 +1410,13 @@ impl VideoComponent {
         self.v.is_playing
     }
 
+    /// Batocera's `showSnapshots`: a snapshot shows without a video, or
+    /// during a start delay.
+    pub fn show_snapshots(&self) -> bool {
+        let c = &self.v.config;
+        c.show_snapshot_no_video || (c.show_snapshot_delay && c.start_delay > 0)
+    }
+
     /// Batocera's `isFading`: playing, not faded in yet.
     pub fn is_fading(&self) -> bool {
         self.v.is_playing && self.v.fade_in < 1.0
@@ -1245,6 +1492,10 @@ impl GuiComponent for VideoComponent {
         }
         self.v.showing = true;
         self.v.manage_state(self.player.as_mut());
+        // `VideoVlcComponent::onShow`: the snapshot's storyboard starts
+        if self.v.batocera {
+            self.v.static_image.on_show();
+        }
         if self.ext.is_some() {
             self.ext_on_show();
         }

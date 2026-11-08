@@ -14,7 +14,7 @@
 
 use std::rc::Rc;
 
-use super::{VideoBase, VideoComponent};
+use super::{StoryboardState, VideoBase, VideoComponent};
 use crate::core::components::image_playlist::M3uPlaylist;
 use crate::core::components::theme_ext::{self, PropValue, ThemeExt, Themed};
 use crate::core::gui_component::{self, ComponentRef, GuiComponent};
@@ -140,6 +140,7 @@ impl VideoComponent {
         }
         let size = self.v.base.size();
         let ext = self.ext.as_ref().expect("batocera");
+        self.v.storyboard = storyboard_state(ext);
         let pre = ext.pre_transform(parent_trans, size, self.v.base.scale);
         let clipped = ext.begin_clip();
         let delayed = self.v.start_delayed;
@@ -175,6 +176,28 @@ impl VideoComponent {
         if let Some(ext) = &self.ext {
             theme_ext::update_children(ext, delta_time);
         }
+    }
+}
+
+/// What the selected storyboard animates (read by the fade-in and the
+/// snapshot, see [`StoryboardState`]).
+fn storyboard_state(ext: &ThemeExt) -> StoryboardState {
+    let Some(animator) = ext.animator.as_ref() else {
+        return StoryboardState::default();
+    };
+    let has = |property: &str| {
+        animator
+            .storyboard()
+            .animations
+            .iter()
+            .any(|a| a.property == property)
+    };
+    let running = animator.is_running();
+    StoryboardState {
+        has: true,
+        has_scale: has("scale"),
+        opacity_running: running && has("opacity"),
+        scale_running: running && has("scale"),
     }
 }
 
