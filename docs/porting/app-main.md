@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -16,6 +16,7 @@ sources:
   - { id: batocera-ss, resource: /porting/batocera-screensaver-video.md, title: "Batocera screensaver and video" }
   - { id: baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
   - { id: mister-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb.c, the MiSTer framebuffer driver" }
+  - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
 ---
 
 # Scope
@@ -60,7 +61,9 @@ Every ES option, same texts, same order of processing:
   `/tmp/emulationstation.ready` written before the main loop: see
   [Batocera settings and startup](/porting/batocera-settings-startup.md).
 * `--help` prints ES's text byte for byte (checked against the C++
-  literal) plus a `MiSTerStation:` section before `Generic switches:`.
+  literal) plus a `MiSTerStation:` section before `Generic switches:`,
+  except where ES names itself (see
+  [Deliberate differences](#deliberate-differences)).
 * Exit codes are ES's: `--help` and every invalid value exit with 0;
   a config directory that cannot be created, a window that cannot be
   initialized and an unknown system config error exit with 1.
@@ -214,7 +217,8 @@ source dropped: `SDL_Quit`), MiSTer screen handed back,
 `CollectionSystemManager::deinit`, `waitForGamelistWrites`,
 `SystemData::deleteSystems`, `waitForGamelistWrites` again (Rust threads
 are not joined at exit, ES's futures are), `processQuitMode`,
-`ProfileDump`, `EmulationStation cleanly shutting down.`, log closed.
+`ProfileDump`, `MiSTerStation cleanly shutting down.` (ES logs its own
+name), log closed.
 
 # Platform relaunch (`SharedPlatform`)
 
@@ -328,6 +332,7 @@ Marked `// ES bug fixed:` in the code.
 | the loop is paced by `SDL_GL_SwapWindow` (vertical blank) | `pace`: after a frame whose swap did not wait for the vertical blank, a wait for input until one frame period after the frame's start ([frame pacing](#frame-pacing)) | the software renderer presents nothing on a static screen; without it the loop spins a core |
 | `SDL_Delay(1)` while the window sleeps | a wait for input of at most one frame period | same responsiveness (input ends it) without 1,000 wake-ups per second |
 | `MameNames::init()` in `main`, before the systems load: `mamenames.xml`, `mamebioses.xml` and `mamedevices.xml` read and their "Parsing XML file" lines logged at every start | read on the first lookup (Batocera-style laziness): the first arcade or Neo Geo game, while its system loads, so the lines move there; never without such a system | 73 M instructions (about 0.12 s on the DE10-Nano) and 1 MB saved at the start of a setup without arcade or Neo Geo; the read stays inside the system loading (no visible delay later) |
+| ES names itself: `--help`'s first lines (`EmulationStation, a graphical front-end for ROM browsing.`, `Written by Alec "Aloshi" Lofquist.`, `Version 2.12.0rp-dev, built ...`), `Game and settings visibility in ES and behaviour of ES:`, `changed via EmulationStation UI.`, the first log line (`EmulationStation - v2.12.0rp-dev, built ...`), `EmulationStation cleanly shutting down.`, `Restarting EmulationStation` | MiSTerStation's name: `MiSTerStation, a graphical front-end for ROM browsing.`, `Ported from EmulationStation, written by Alec "Aloshi" Lofquist.`, `Version <MiSTerStation's version>, built ...` (`MISTERSTATION_VERSION_STRING`, as the main menu's footer), `... in MiSTerStation and behaviour of MiSTerStation:`, `via MiSTerStation UI.`, `MiSTerStation - v<its version>, built ...`, `MiSTerStation cleanly shutting down.`, `Restarting MiSTerStation`; the documentation link (`retropie.org.uk/docs/EmulationStation/`) and the `.emulationstation` paths kept | the owner's decision: what the user reads names MiSTerStation[^decisions]; nothing reads these lines (the log's program name is not a marker other programs look for); ES's version stays where programs read it (ScreenScraper's software name, the web API's `caps`) |
 | `SIGTERM` becomes `SDL_QUIT` (SDL's handler) | the same with the SDL backend; the native backends install their own handler, which ends the wait for events ([main loop](#main-loop)) | without SDL, the signal killed the program without the clean shutdown |
 
 # Performance
@@ -388,7 +393,8 @@ noisy, loop counts, syscalls and `Ir` are not):
   slideshow, custom media, controls, indexing probes, registration;
   Batocera's overlay, marquee, clock, decorations, custom videos and the
   next video, music hooks).
-* `cargo run -- --help` matches ES's help text; `--renderer foo` prints the
+* `cargo run -- --help` matches ES's help text (MiSTerStation's name
+  and version where ES names itself); `--renderer foo` prints the
   error and exits with 0. A full run needs the views (`ViewController`)
   and `CollectionSystemManager`, ported separately.
 
@@ -402,3 +408,4 @@ noisy, loop counts, syscalls and `Ir` are not):
 [^batocera-ss]: Batocera screensaver and video
 [^baseline]: Performance baseline (wave 6, phase A)
 [^mister-fb]: MiSTer_fb.c, the MiSTer framebuffer driver
+[^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration

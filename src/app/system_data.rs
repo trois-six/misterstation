@@ -2447,7 +2447,7 @@ impl ThreadedLoader {
 }
 
 /// `writeExampleConfig`'s text.
-const EXAMPLE_CONFIG: &str = "<!-- This is the EmulationStation Systems configuration file.
+const EXAMPLE_CONFIG: &str = "<!-- This is the MiSTerStation Systems configuration file.
 All systems must be contained within the <systemList> tag.-->
 
 <systemList>

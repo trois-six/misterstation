@@ -31,7 +31,7 @@ use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
 
 use super::{Roots, main_root_dir, net, read_line, read_small};
-use crate::app::emulation_station::{PROGRAM_BUILT_STRING, PROGRAM_VERSION_STRING};
+use crate::app::emulation_station::{MISTERSTATION_VERSION_STRING, PROGRAM_BUILT_STRING};
 use crate::app::mister::framebuffer::FbMode;
 
 /// Everything the information page shows.
@@ -130,7 +130,7 @@ pub fn collect(roots: &Roots) -> SystemInfo {
         main_version: main_version(&roots.media_fat.join("MiSTer")),
         linux_version: linux_version(roots),
         kernel: kernel_info(roots),
-        misterstation_version: PROGRAM_VERSION_STRING,
+        misterstation_version: MISTERSTATION_VERSION_STRING,
         misterstation_built: PROGRAM_BUILT_STRING,
         cpu: cpu_info(roots),
         load: read_small(&roots.proc_dir.join("loadavg")).and_then(|s| parse_loadavg(&s)),
@@ -516,7 +516,7 @@ tmpfs /tmp tmpfs rw,relatime 0 0\n\
         assert_eq!(i.linux_version.as_deref(), Some("260912"));
         assert_eq!(i.kernel.release.as_deref(), Some("6.18.38-MiSTer"));
         assert_eq!(i.kernel.hostname.as_deref(), Some("MiSTer"));
-        assert_eq!(i.misterstation_version, PROGRAM_VERSION_STRING);
+        assert_eq!(i.misterstation_version, MISTERSTATION_VERSION_STRING);
         assert_eq!(i.cpu.count, 2);
         assert_eq!(i.cpu.model.as_deref(), Some("ARMv7 Processor rev 0 (v7l)"));
         assert_eq!(i.cpu.hardware.as_deref(), Some("Altera SOCFPGA"));

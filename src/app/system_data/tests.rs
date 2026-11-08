@@ -1124,7 +1124,7 @@ fn load_config_errors_and_example() {
     assert_eq!(SystemData::get_config_path(false), path);
     let text = fs::read_to_string(&path).unwrap();
     assert!(text.starts_with(
-        "<!-- This is the EmulationStation Systems configuration file.\n\
+        "<!-- This is the MiSTerStation Systems configuration file.\n\
          All systems must be contained within the <systemList> tag.-->\n\n<systemList>\n"
     ));
     assert!(text.contains(

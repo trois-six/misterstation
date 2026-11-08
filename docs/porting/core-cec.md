@@ -4,7 +4,7 @@ title: CEC input (CECInput with libCEC)
 description: How ES's HAVE_LIBCEC build of CECInput maps to the `cec` feature, with the libCEC FFI, the event path into InputManager, preserved quirks, deliberate differences and what still needs real hardware.
 tags: [porting, es-core, input, cec, libcec, ffi, raspberry-pi]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
 sources:
   - { id: es-cecinput, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.cpp, title: CECInput.cpp }
   - { id: es-cecinput-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.h, title: CECInput.h }
@@ -104,8 +104,9 @@ of corrupting memory; `build.rs` warns for a major version above 8.
 Constructor, in ES's order: (`cec-rpi`) restart the VideoCore TV and CEC
 services "in case we just came back from another app using cec (like
 Kodi)"; clear the callbacks and the configuration; install the four
-callbacks; device name `RetroPie ES` (kept verbatim: it is the OSD name
-the TV shows); `clientVersion = LIBCEC_VERSION_CURRENT`;
+callbacks; device name `MiSTerStation` in place of ES's `RetroPie ES`
+(the OSD name the TV shows, so MiSTerStation's by the owner's decision;
+13 characters, within CEC's 14); `clientVersion = LIBCEC_VERSION_CURRENT`;
 `bActivateSource = 0`; device type playback device; initialise
 (`CECInput::LibCecInitialise failed` on null); detect up to 10 adapters
 (`CECInput::mAdapter->DetectAdapters failed`, destroy, on `<= 0`); log

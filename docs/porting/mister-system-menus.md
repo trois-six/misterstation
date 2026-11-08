@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -222,11 +222,13 @@ A removed device keeps its name (looked up in the previous state).
 The connected pads with the state of their Main_MiSTer mapping[^input]:
 `DEFINED` (a system mapping file exists), `NOT DEFINED` (Main uses its
 `gamecontrollerdb` or built-in default), `UNKNOWN` (the device could not
-be read), `NOT CONFIGURED` (no ES configuration), then BLUETOOTH
+be read), `NOT CONFIGURED` (no `es_input.cfg` configuration), then BLUETOOTH
 SETTINGS (opens BLUETOOTH, as Batocera's CONTROLLER & BLUETOOTH
 SETTINGS groups them).
 
-A pad's menu: ES CONFIGURATION, MISTER MAPPING (`DEFINED`, `MAIN'S
+A pad's menu: MISTERSTATION CONFIGURATION (its `es_input.cfg`
+configuration; ES CONFIGURATION before the owner's decision to name
+MiSTerStation everywhere[^decisions]), MISTER MAPPING (`DEFINED`, `MAIN'S
 DEFAULT`, `UNREADABLE`, `NOT A MISTER INPUT DEVICE` for a device the
 event source cannot describe), PER-CORE MAPPINGS (count of the per-core
 files made in Main's OSD), then:
@@ -436,7 +438,9 @@ warning by itself.
 
 ## INFORMATION (`info.rs`)
 
-VERSIONS (MiSTerStation with its build date, Main_MiSTer, Linux, kernel),
+VERSIONS (MiSTerStation's version, `MISTERSTATION_VERSION_STRING` as in
+the main menu's footer (ES's `2.12.0rp-dev` before), with its build
+date, Main_MiSTer, Linux, kernel),
 SYSTEM (CPU, load, temperature "N/A", memory, uptime, display), STORAGE
 (each drive's free space, Main's storage marked), NETWORK (hostname,
 Main's IP address and link, each interface's state and MAC, gateway,

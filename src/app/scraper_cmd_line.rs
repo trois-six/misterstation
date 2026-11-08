@@ -197,8 +197,8 @@ pub fn run_scraper_cmdline_io<R: BufRead, W: Write>(
         }};
     }
 
-    out!("EmulationStation scraper\n");
-    out!("========================\n");
+    out!("MiSTerStation scraper\n");
+    out!("=====================\n");
     out!("\n");
 
     if install_signal_handler {
@@ -495,7 +495,7 @@ mod tests {
     use crate::app::system_data::{SystemEnvironmentData, with_system_vector};
     use crate::core::utils::file_system_util::test_home_lock;
 
-    const HEADER: &str = "EmulationStation scraper\n========================\n\n";
+    const HEADER: &str = "MiSTerStation scraper\n=====================\n\n";
     const FILTER: &str = "Select filter for games to be scraped:\n0 - games missing images\n1 - all games period, can overwrite existing metadata\n";
     const PLATFORMS: &str = "\nYou can scrape only specific platforms, or scrape all of them.\nWould you like to scrape all platforms? (y/n)\n";
     const ENTER: &str = "Enter the names of the platforms you would like to scrape, one at a time.\nType nothing and press enter when you are ready to continue.\n";

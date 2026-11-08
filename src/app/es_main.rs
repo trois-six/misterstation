@@ -29,7 +29,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use crate::app::collection_system_manager;
-use crate::app::emulation_station::{PROGRAM_BUILT_STRING, PROGRAM_VERSION_STRING};
+use crate::app::emulation_station::{MISTERSTATION_VERSION_STRING, PROGRAM_BUILT_STRING};
 use crate::app::file_data::launch_platform::{self, LaunchPlatform};
 use crate::app::file_data::{self, controllers};
 use crate::app::gamelist;
@@ -106,12 +106,14 @@ pub fn atoi(s: &str) -> i32 {
     (if negative { -value } else { value }) as i32
 }
 
-/// The `--help` text: ES's, with MiSTerStation's options added.
+/// The `--help` text: ES's, with MiSTerStation's options added, naming
+/// MiSTerStation and its version where ES names itself (ES's documentation
+/// link kept: its options are ES's).
 pub fn help_text() -> String {
     format!(
-        "EmulationStation, a graphical front-end for ROM browsing.\n\
-         Written by Alec \"Aloshi\" Lofquist.\n\
-         Version {PROGRAM_VERSION_STRING}, built {PROGRAM_BUILT_STRING}\n\
+        "MiSTerStation, a graphical front-end for ROM browsing.\n\
+         Ported from EmulationStation, written by Alec \"Aloshi\" Lofquist.\n\
+         Version {MISTERSTATION_VERSION_STRING}, built {PROGRAM_BUILT_STRING}\n\
          Command line arguments:\n\
          \nGeometry settings:\n\
          --resolution WIDTH HEIGHT      try and force a particular resolution\n\
@@ -122,7 +124,7 @@ pub fn help_text() -> String {
          --fullscreen-borderless        borderless fullscreen window\n\
          --windowed                     not fullscreen, should be used with --resolution\n\
          --monitor N                    monitor index (0-)\n\
-         \nGame and settings visibility in ES and behaviour of ES:\n\
+         \nGame and settings visibility in MiSTerStation and behaviour of MiSTerStation:\n\
          --force-disable-filters        force the UI to ignore applied filters on\n\
          \x20                              gamelist (p)\n\
          --force-kid                    force the UI mode to be Kid\n\
@@ -169,7 +171,7 @@ pub fn help_text() -> String {
          \nScrape mode:\n\
          --scrape                       scrape using command line interface\n\n\
          Note: Switches marked (p) will be persisted in es_settings.cfg when any\n\
-         setting is changed via EmulationStation UI.\n\n\
+         setting is changed via MiSTerStation UI.\n\n\
          Please refer to the online documentation for additional information:\n\
          https://retropie.org.uk/docs/EmulationStation/\n"
     )
@@ -1829,7 +1831,8 @@ pub fn run(argv: &[String]) -> i32 {
     es_log::open();
     // Batocera's `Log::init`: the LOG LEVEL setting (`--debug` wins)
     crate::app::guis::gui_menu::apply_log_level();
-    log::info!("EmulationStation - v{PROGRAM_VERSION_STRING}, built {PROGRAM_BUILT_STRING}");
+    // MiSTerStation's name and version where ES logs its own
+    log::info!("MiSTerStation - v{MISTERSTATION_VERSION_STRING}, built {PROGRAM_BUILT_STRING}");
     // Batocera (T2): the UI language's catalog, nothing in English
     crate::core::locale::set_language(&startup_language(|name| std::env::var(name).ok()));
 
@@ -2056,7 +2059,7 @@ pub fn run(argv: &[String]) -> i32 {
 
     crate::profile_dump!();
 
-    log::info!("EmulationStation cleanly shutting down.");
+    log::info!("MiSTerStation cleanly shutting down.");
 
     0
 }

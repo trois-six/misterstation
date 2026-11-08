@@ -36,9 +36,10 @@ use crate::core::renderer::software::{SoftwareBackend, Surface};
 use crate::core::renderer::{self, Geometry, Rect};
 use crate::core::resources::resource_manager;
 
-/// ES creates its window with this title; kept so window rules and scripts
-/// written for ES keep matching.
-const WINDOW_TITLE: &str = "EmulationStation";
+/// ES titles its window with its own name; the window shows MiSTerStation's.
+/// Window rules match the application id, which follows the binary's name
+/// (Batocera's labwc rule `identifier="emulationstation"`), not the title.
+const WINDOW_TITLE: &str = "MiSTerStation";
 
 /// `SDL_WINDOWPOS_UNDEFINED_MASK`.
 const WINDOWPOS_UNDEFINED_MASK: i32 = 0x1FFF_0000;

@@ -363,9 +363,9 @@ fn is_safe_relative(path: &str) -> bool {
 
 /// The page served when `resources/services/index.html` is missing.
 const FALLBACK_INDEX: &str = "<!DOCTYPE html>\r\n<html lang='en'>\r\n<head>\r\n\
-<title>EmulationStation services</title>\r\n\
+<title>MiSTerStation services</title>\r\n\
 <link rel=\"shortcut icon\" href=\"favicon.png\">\r\n</head>\r\n\
-<body style='font-family: sans-serif;'>\r\n<p>EmulationStation services</p>\r\n\
+<body style='font-family: sans-serif;'>\r\n<p>MiSTerStation services</p>\r\n\
 <script type='text/javascript'>\r\n\
 function call(u) { var x = new XMLHttpRequest(); x.open('GET', u); x.send(); }\r\n\
 </script>\r\n\

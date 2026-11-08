@@ -141,7 +141,7 @@ pub fn process_quit_mode() {
     let flag = quit_files(mode, super::installation::is_batocera()).0;
     match mode {
         QuitMode::Restart => {
-            log::info!("Restarting EmulationStation");
+            log::info!("Restarting MiSTerStation");
             touch(flag);
         }
         QuitMode::Reboot => {

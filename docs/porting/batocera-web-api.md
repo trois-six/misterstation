@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -36,7 +36,7 @@ requests as a separate opt-in.
 | `HttpServerThread` (cpp-httplib) | `src/app/services/http_server.rs` (server and minimal client), `src/app/services/mod.rs` (start, stop, settings, running game) |
 | `HttpServerThread::run` routes, `HttpApi` | `src/app/services/http_api.rs` |
 | RapidJSON `PrettyWriter` | `src/app/services/json.rs` (compact writer); reading through `scrapers::rapid_json` |
-| `resources/services/index.html`, `main.css` | `resources/services/index.html`, `main.css` (rewritten) |
+| `resources/services/index.html`, `main.css` | `resources/services/index.html`, `main.css` (rewritten; without them a built-in page titled `MiSTerStation services`, Batocera's names EmulationStation) |
 | ENABLE PUBLIC WEB API ACCESS (`GuiMenu`) | `src/app/services/menu.rs`, through `menu_stubs::web_api_rows` |
 | `ZaparooSupport`, the game menu's ZAPAROO group | `src/app/zaparoo.rs` |
 

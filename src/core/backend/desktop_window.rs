@@ -287,7 +287,7 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
     }
     log::info!("Creating window...");
     let mut window = Window::new(
-        "EmulationStation",
+        "MiSTerStation",
         w as usize,
         h as usize,
         WindowOptions {

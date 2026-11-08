@@ -262,9 +262,14 @@ fn help_prints_and_stops_unknown_options_are_ignored() {
         assert!(!settings::get_bool("Debug"));
     }
     let help = help_text();
-    assert!(help.starts_with(
-        "EmulationStation, a graphical front-end for ROM browsing.\nWritten by Alec \"Aloshi\" Lofquist.\nVersion 2.12.0rp-dev, built "
+    assert!(help.starts_with(&format!(
+        "MiSTerStation, a graphical front-end for ROM browsing.\nPorted from EmulationStation, written by Alec \"Aloshi\" Lofquist.\nVersion {}, built ",
+        crate::app::emulation_station::MISTERSTATION_VERSION_STRING
+    )));
+    assert!(help.contains(
+        "\nGame and settings visibility in MiSTerStation and behaviour of MiSTerStation:\n"
     ));
+    assert!(help.contains("setting is changed via MiSTerStation UI.\n"));
     assert!(help.contains(
         "--screensize WIDTH HEIGHT      for a canvas smaller than the full resolution,\n                               or if rotating into portrait mode\n"
     ));

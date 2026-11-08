@@ -208,7 +208,9 @@ impl CecInput {
         callbacks.logMessage = Some(on_log_message);
 
         // sprintf(config.strDeviceName, "RetroPie ES");
-        for (dst, &src) in config.strDeviceName.iter_mut().zip(b"RetroPie ES\0") {
+        // the OSD name the TV shows: MiSTerStation's (13 characters, within
+        // CEC's 14) in place of ES's
+        for (dst, &src) in config.strDeviceName.iter_mut().zip(b"MiSTerStation\0") {
             *dst = src as c_char;
         }
         config.clientVersion = LIBCEC_VERSION_CURRENT;
