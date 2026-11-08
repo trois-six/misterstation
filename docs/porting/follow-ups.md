@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T10:14:05Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:53:12Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -51,12 +51,11 @@ sources:
 | Batocera theme properties not rendered yet: video `<shader>`s without a cheap per-picture equivalent (`shadow`, `scanlines`, `crt`, `blur`, `border`, theme GLSL; `shadow` could be drawn as geometry, `scanlines` with the row parity passed to the decoder); Batocera's `FontScale` outside a Batocera installation (applied there; elsewhere it would change ES's rendering)[^theme-rendering] | see the rendering notes' "Deferred" list |
 | Grid tile video (`showVideoAtDelay`): decode cost and start latency estimated, not measured; untested with a real video file[^theme-rendering] | measure on the DE10-Nano with carbon's Tiles view and video files |
 | On that cabinet, the screen once stayed on the loading screen's "Done." until a key was pressed (sway, GLES, vsync on); not reproduced offscreen on NVIDIA, Intel and llvmpipe (GLES, VSync, loading screen, held or noisy gamepad buttons, every PowerSaverMode: see the reference comparison's start-up checks); SDL 2.32 and 3.2 drop a swap only for a hidden or unconfigured window | check under sway's headless backend (Debian `sway grim`), on the cabinet and on a Pi under KMS |
-| `<system>.HiddenExt` is applied to counts and collections, not to the game lists (Batocera filters lists too); Batocera's grid view drops an unthemed `md_description` | apply both in the list builder and the grid view |
-| Batocera themes: the text list's `<itemTemplate>`, `glowColor`, `extraTextColor`, scrollbar, mouse hover row and opacity are not drawn | port with the rest of Batocera's TextListComponent if a theme needs them |
 | Batocera themes: the detailed view's `md_video` (Batocera creates it when the theme defines one) and the folder snapshot (Batocera's thumbnail grid) | port with DetailedContainer's video |
-| On a Batocera installation Hebrew text falls back to ES's OpenSans Hebrew, Batocera to Rubik | bundle Rubik if a Batocera Hebrew UI must match |
 | Batocera themes: Batocera downscales images larger than their component's max size at load (ImageIO `FILTER_BOX`, its `OptimizeVRAM`), then filters them; here they keep their size (or `OptimizeVRAM`'s 2x steps) and are minified by the renderer: minified edges differ by a gray level or two (NeoGeo system view: about 1,050-1,600 px per region) | port the load-time box rescale for batocera themes (also saves memory) |
 | Batocera themes: the system view's video extras' decode cost and start latency are estimated, not measured; image extras' `{random:...}` paths are not drawn; `staticBackground*` elements, the `fade` transitions' extras cross-fade, the snapshot storyboard and the playlists' 0.7 s skip are not ported; delayed videos fade from black over 200 ms (Batocera: opacity over 400 ms)[^theme-rendering] | measure on the cabinet and the DE10-Nano with NeoGeo; port with the system view's remaining Batocera parts |
+| Text list glow bakes cost about 10 M instructions per row entering at 720p (about 15 ms on the DE10-Nano with carbon's size 2), all pixels times the ring's offsets | composite only the covered pixels (splat) in `effects::glow_alpha`; measure `gamelist-detailed-batocera` on the board |
+| Text list hover row: drawn and `row_at` ready, nothing sets it | with mouse and touch input (I8), with Batocera's click and long-press |
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes
