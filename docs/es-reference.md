@@ -1,10 +1,10 @@
 ---
 type: Playbook
 title: Reference comparison against the real EmulationStation
-description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), what they cover, the divergences found and the plan for golden screenshots.
+description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera, what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:06:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:44:33Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -51,6 +51,15 @@ sources:
   - id: carbon
     resource: https://github.com/RetroPie/es-theme-carbon/tree/b09973e0b0c589cb11fe772c169a6ff5d588b390
     title: RetroPie carbon theme
+  - id: retropie-esthemes
+    resource: https://github.com/RetroPie/RetroPie-Setup/blob/master/scriptmodules/supplementary/esthemes.sh
+    title: RetroPie-Setup esthemes.sh (RetroPie's theme list)
+  - id: batocera-themes
+    resource: https://updates.batocera.org/themes.json
+    title: Batocera's theme installer index
+  - id: batocera-es
+    resource: https://github.com/batocera-linux/batocera-emulationstation
+    title: Batocera EmulationStation
   - id: freetype-sys-nopng
     resource: https://crates.io/crates/freetype-sys-nopng/0.24.0
     title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
@@ -81,6 +90,7 @@ scripts/build-es-reference.sh      # clone + build ES, FreeType and the harness
 scripts/test-es-reference.sh       # build if needed, run ES headless, run the tests
 tools/es-reference/run-es-headless.sh /tmp/es.png 5   # just a screenshot
 ES_GPU=0 scripts/compare-screens.sh system   # both programs on EGL device 0 (a GPU)
+tools/theme-sweep/theme_sweep.py run && tools/theme-sweep/theme_sweep.py report   # 23 themes
 ```
 
 Plain `cargo test` runs the differential tests when the reference is built
@@ -568,6 +578,147 @@ callbacks, SDL's Wayland swap interval) needs sway's headless backend
 it: even with its own D-Bus session and runtime directory it registers
 with GDM and watches the running login session.
 
+## Theme sweep
+
+`tools/theme-sweep/theme_sweep.py` renders 23 popular themes with
+MiSTerStation and with a reference program and compares the screens: 13
+RetroPie themes from RetroPie-Setup's list[^retropie-esthemes] against
+the reference ES, 10 Batocera themes from Batocera's installer
+index[^batocera-themes] against a local build of Batocera's
+EmulationStation[^batocera-es] (43.1, `2c29a330e`, named by
+`BATOCERA_ES_BIN`; without it MiSTerStation's screens are only kept). The
+themes are pinned by commit in the script (`theme_sweep.py list`); themes
+are never committed.
+
+```sh
+tools/theme-sweep/theme_sweep.py fetch                  # target/theme-sweep/themes, about 2.5 GB
+BATOCERA_ES_BIN=... tools/theme-sweep/theme_sweep.py run --jobs 3
+tools/theme-sweep/theme_sweep.py report                 # target/theme-sweep/summary.md
+SWEEP_GPU=0 tools/theme-sweep/theme_sweep.py run        # the same on EGL device 0
+tools/theme-sweep/theme_sweep.py clean
+```
+
+* **Themes**: a shallow, blob-less fetch of the pinned commit, then the
+  blobs of the files kept in one request: XML, fonts, shaders and images,
+  except the art of systems other than the sweep's five and videos and
+  sounds.
+* **Home**: five systems (nes, snes, megadrive, arcade, psx), 12 games
+  each with an image, a thumbnail, a marquee and full metadata, the
+  fixture's settings and input. Every program starts on NES's game list
+  (`StartupSystem`, `StartupOnGameList`); RetroPie themes get ES's system
+  order and start-up game list views (`SortSystems` empty, `PreloadUI`:
+  images sharing a file take each other's size, an ES quirk, so the
+  creation order matters).
+* **Screens**: the basic run takes the game list, OPTIONS (select), the
+  main menu (start) and the system view (back twice); the detailed,
+  video and grid runs take their game list, for the styles the theme
+  declares. Batocera's ES gets Return and BackSpace swapped (it confirms
+  with `b`) and START on F1 (it reloads everything on F5).
+* **Passes**: under Xvfb (Mesa's llvmpipe; MiSTerStation with its
+  default renderer, GL in the sweep's `--features perf-stats,sdl,gl`
+  build) and, with `SWEEP_GPU=0`, on the NVIDIA GPU (SDL's offscreen
+  driver, MiSTerStation's software renderer). The first checks the port's
+  layout and theme logic with the same rasterizer on both sides; the
+  second the software renderer against a real GPU. A difference found in
+  neither pass is a port bug.
+* **Report**: per screen the ImageMagick AE (as `compare-screens.sh`), a
+  diff and a side-by-side image, abnormal exits and panics, the log lines
+  of one program only and MiSTerStation's frames above 50 ms of CPU.
+  `SWEEP_GL_DUMP=1` keeps the reference's last frame's draw calls.
+* **Cost**: about 90 minutes per pass with three jobs (146 runs).
+
+### Results (2026-11-08)
+
+Pixels differing by more than 5 levels above the help bar (y < 670),
+Xvfb pass / GPU pass. `=`: none in the Xvfb pass. The AE figures of the
+game lists are the help bar's (Batocera's prompts, about 1,900 to 2,900).
+OPTIONS (about 208,000 pixels, Batocera's entries and the taller popup)
+and the main menu (about 19,500, GAME SETTINGS and the footer) are the
+documented differences on every RetroPie theme.
+
+| RetroPie theme | System | Basic | Detailed | Video | Grid | Notes |
+|---|---|---|---|---|---|---|
+| carbon-2021 | 813 / 0 | = | = | = | = | selected logo: llvmpipe's filter choice at a footprint of 1 (documented) |
+| simple | = | = | = | | | |
+| nbba | 1,161 / 37,351 | = / 46,741 | = / 22,247 | | | GPU pass: texel ties of a 1.25x magnification (ES itself differs by 35,289 between llvmpipe and NVIDIA) |
+| clean-look | = | = | = | | | |
+| pixel-metadata | = / 100 | = / 169 | = / 88 | = / 456 | | **fixed** (`rasterizeAt`: the game list background drawn 480x272 instead of full screen); GPU pass: one-pixel edges and ties |
+| tft | = | = | = | = | | no help bar: AE 0 everywhere |
+| cyber | = | = | = | = / 368 | | |
+| ComicBook | = / 17,471 | = / 8,618 | = / 9,864 | = / 9,864 | | GPU pass: logos minified more than 2x, the software renderer's mip levels (documented, [native backend](/porting/backend-native.md)) |
+| art-book | = | = | = | = | | |
+| retrorama | 136 / 136 | 36 / 71,101 | 36 / 63,616 | 36 / 64,168 | 36 / 70,784 | at most 6 levels in the Xvfb pass; GPU pass: 1281-pixel backgrounds on 1280 (NVIDIA's bilinear arithmetic; ES differs by 61,238 between llvmpipe and NVIDIA) |
+| eudora | 810 / 0 | = / 675 | = | = | | selected logo (documented) |
+| switch | 3,082 / 15,627 | = | = | = | | side tiles' filter (at most 24 levels in the Xvfb pass) |
+| epicnoir | 1,182 / 555 | = | = | = | 5,271 / 6,198 | **fixed**: the SDL backend panicked (`maxLogoCount` 0); grid: the metadata labels the theme leaves unstyled are drawn, ES's are transparent (`TextComponent` reads an uninitialized opacity: ES bug fixed, documented) |
+
+| Batocera theme | System | Basic | Detailed | Video | Grid | Options | Menu |
+|---|---|---|---|---|---|---|---|
+| carbon | 200,842 | 91,392 | 262,807 | | 111,565 | 103,728 | 104,128 |
+| ckau-book | 140,521 | 11,668 | 229,409 | | 14,371 | 72,399 | 82,902 |
+| Alekfull-NX | 86,164 | 14,843 | 9,842 | | 8,836 | 37,054 | 38,986 |
+| Alekfull-ARTFLIX | 114,647 | 105,144 | 105,970 | | 15,647 | 61,485 | 66,648 |
+| art-book-next | 665,436 | 25,783 | 328,877 | | | 33,686 | 53,587 |
+| Hypermax-Plus-PixN | 348,365 | 259,619 | 46,015 | 33,075 | 346,667 | 137,535 | 141,959 |
+| minimal | 7,876 (**fixed**, 857,323 before; the rest is "12 GAMES AVAILABLE") | 28,139 | 69,283 | 41,482 | 78,941 | 47,129 | 59,246 |
+| iconic | 784,041 | 636,724 | 558,015 | | 633,543 | 358,404 | 321,670 |
+| knulli | 420,897 | 277,661 | 480,032 | | 614,394 | 265,900 | 191,320 |
+| canvas | 472,474 | 18,197 | 14,450 | | 504,952 | 181,608 | 57,848 |
+
+(Xvfb pass.) Against Batocera's ES the comparison is a review aid, not a
+pass/fail: the documented differences cover the whole screen on menus
+(ES's menus kept with Batocera's entries, owner's decision), OPTIONS
+(ES's popup with Batocera's entries; 43.1 names it VIEW OPTIONS), the
+help bar, ES's "N GAMES AVAILABLE" (feature V11), the system data
+MiSTerStation bundles (carbon's manufacturer and year texts), and the
+reference build itself does not dim the screen under menus
+(`:/scroll_gradient.png` fails to load in that build).
+
+### Bugs found and fixed
+
+* `rasterizeAt` (core resources): the 2026-11-05 fix of ES's shared
+  source size changed pixel-metadata's game lists (the owner's decision
+  keeps the quirk when screens change); restored, a 0x0 raster still
+  keeps the size, Batocera themes keep the file's size.
+* A carousel with `maxLogoCount` 0 put its logos at infinity: integer
+  overflow, then an out-of-range panic in the SDL backend (renderer).
+* Batocera themes' `if="{name} ..."` conditions read nothing and dropped
+  the node: art-book-next's automatic aspect ratio, carbon's collection
+  elements, canvas, ckau-book (theme parser).
+* A system theme found to be Batocera's was parsed a third time, the
+  middle parse without Batocera's variables logging "expression is
+  invalid" errors (system data).
+* The carousel's `logoPos` was not implemented: minimal's logos were 72
+  pixels too low (system view). Its black background (`staticBackground`
+  images) came with Batocera's system view, merged while the sweep ran;
+  the figure above is with both.
+
+### Open
+
+Found by the sweep, not fixed (see the porting follow-ups):
+
+* Theme `resources/` overrides (theme-format P19), including
+  `resources/fontoverrides/<code>.png` glyph images (carbon, ckau-book
+  and knulli replace the favorite star `U+F006` with a yellow star image).
+* Batocera's system view as an image grid (`<imagegrid>` in the system
+  view: canvas's default layout; MiSTerStation shows a text carousel).
+* ckau-book's system view: MiSTerStation draws a column of logos at the
+  right edge that Batocera's ES does not.
+* art-book-next's system view (logo size, background panels), carbon's
+  detailed view icon column (offset, availability dimming, region flag),
+  knulli's selection bar height, iconic's backgrounds: not investigated.
+* carbon's `md_video` snapshot frame and border shader: the video work
+  in progress elsewhere.
+* Genre names: Batocera 43.1 shows its genre database's names ("Puzzle"
+  becomes "Puzzle-Game").
+* With `PreloadUI` off (Batocera's default), RetroPie themes whose
+  images share a file can be sized differently from ES by a pixel (the
+  creation order of the views changes which size the quirk passes on).
+* CPU: on the GPU pass, Hypermax-Plus-PixN's system view redraws about
+  5.7 million pixels per frame continuously (50 to 65 ms of CPU per frame
+  on the development machine, far above the DE10-Nano's budget), knulli
+  60 to 90 ms frames on its game lists.
+
 [^es]: EmulationStation (RetroPie fork)
 [^es-cmake]: CMakeLists.txt
 [^es-main]: main.cpp
@@ -587,3 +738,6 @@ with GDM and watches the running login session.
 [^core-utils]: Core utilities porting notes
 [^core-resources]: Resources, textures and fonts porting notes
 [^app-data]: Data model porting notes
+[^retropie-esthemes]: RetroPie-Setup esthemes.sh (RetroPie's theme list)
+[^batocera-themes]: Batocera's theme installer index
+[^batocera-es]: Batocera EmulationStation
