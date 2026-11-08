@@ -157,6 +157,12 @@ fn save(files: &[(String, String)], switches: &[Rc<RefCell<SwitchComponent>>]) {
 
 /// The music rows of Batocera's `openSoundSettings`, after ES's rows.
 pub fn add_sound_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
+    add_music_volume_row(s);
+    add_music_rows(s);
+}
+
+/// MUSIC VOLUME (the music follows the slider).
+pub fn add_music_volume_row(s: &mut GuiSettings) {
     // Music Volume
     let music_volume = gui_component::make(SliderComponent::new(0.0, 100.0, 1.0, "%"));
     music_volume
@@ -166,7 +172,10 @@ pub fn add_sound_settings_rows(s: &mut GuiSettings, _flags: &MenuFlagsRef) {
         audio_manager::set_music_volume(value.round() as i32);
     });
     s.add_with_label(tr("MUSIC VOLUME"), gui_component::make(live));
+}
 
+/// The MUSIC group of Batocera's `openSoundSettings`.
+pub fn add_music_rows(s: &mut GuiSettings) {
     s.add_group(tr("MUSIC"));
 
     s.add_switch(

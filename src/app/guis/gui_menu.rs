@@ -157,7 +157,10 @@ impl GuiMenu {
             );
         }
 
-        if is_full_ui {
+        if crate::core::installation::is_batocera() {
+            // a Batocera installation: Batocera's entries and menus
+            batocera::add_main_entries(&mut gui, is_full_ui);
+        } else if is_full_ui {
             gui.add_entry(tr("SCRAPER"), true, open_scraper_settings, "iconScraper");
             gui.add_entry(tr("SOUND SETTINGS"), true, open_sound_settings, "iconSound");
             gui.add_entry(tr("UI SETTINGS"), true, open_ui_settings, "iconUI");
@@ -1201,8 +1204,14 @@ pub fn open_quit_menu() {
     window::push_gui(gui_component::make(s));
 }
 
-/// The rows of `openQuitMenu`, shared with the QUICK ACCESS menu.
+/// The rows of `openQuitMenu`, shared with the QUICK ACCESS menu
+/// (Batocera's on a Batocera installation).
 fn add_quit_rows(s: &mut GuiSettings) {
+    if crate::core::installation::is_batocera() {
+        batocera::add_quit_rows(s);
+        return;
+    }
+
     // command line switch
     let confirm_quit = settings::get_bool("ConfirmQuit");
 
@@ -2077,6 +2086,11 @@ pub fn open_quick_access_menu() {
         );
     }
 
+    // Batocera installation: plane mode (`batocera-planemode`)
+    if crate::core::installation::is_batocera() {
+        batocera::add_plane_mode_row(&mut s, Rc::new(move || gui_settings::delete_gui(id)));
+    }
+
     s.add_group(tr("QUIT"));
     add_quit_rows(&mut s);
 
@@ -2296,6 +2310,8 @@ impl GuiComponent for GuiMenu {
         ]
     }
 }
+
+mod batocera;
 
 #[cfg(test)]
 mod batocera_tests;

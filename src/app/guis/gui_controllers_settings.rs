@@ -37,6 +37,9 @@ use crate::core::{gun_manager, window};
 /// The menu's title.
 pub const TITLE: &str = n_("CONTROLLER SETTINGS");
 
+/// The menu's title on a Batocera installation (Batocera's Linux label).
+pub const BATOCERA_TITLE: &str = n_("CONTROLLER & BLUETOOTH SETTINGS");
+
 /// `MAX_PLAYERS`.
 const MAX_PLAYERS: usize = crate::app::file_data::controllers::MAX_PLAYERS;
 
@@ -72,7 +75,8 @@ fn open_with(main: Option<MainMappings>) {
 /// The menu without the CONTROLLER MAPPING entry (which needs the menu's
 /// id to come back).
 fn build() -> GuiSettings {
-    let mut s = GuiSettings::new(tr(TITLE));
+    let batocera = crate::core::installation::is_batocera();
+    let mut s = GuiSettings::new(tr(if batocera { BATOCERA_TITLE } else { TITLE }));
     s.add_group(tr("SETTINGS"));
     s
 }
@@ -100,12 +104,22 @@ fn add_mapping_entry(
                 )));
             });
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                tr(
-                    "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, \
+                // the confirm button: south on a Batocera installation
+                if crate::core::installation::is_batocera() {
+                    tr(
+                        "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, \
+                 NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, \
+                 USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY \
+                 HOLDING ANY BUTTON. PRESS THE SOUTH BUTTON TO CONFIRM WHEN DONE.",
+                    )
+                } else {
+                    tr(
+                        "YOU ARE GOING TO MAP A CONTROLLER. MAP BASED ON THE BUTTON'S POSITION, \
                  NOT ITS PHYSICAL LABEL. IF YOU DO NOT HAVE A SPECIAL BUTTON FOR HOTKEY, \
                  USE THE SELECT BUTTON. SKIP ALL BUTTONS/STICKS YOU DO NOT HAVE BY \
                  HOLDING ANY BUTTON. PRESS THE EAST BUTTON TO CONFIRM WHEN DONE.",
-                ),
+                    )
+                },
                 tr("OK"),
                 Some(detect),
                 tr("CANCEL"),
@@ -128,7 +142,9 @@ fn add_mapping_entry(
         );
     }
 
-    if let Some(bluetooth) = menu_stubs::mister_bluetooth() {
+    if crate::core::installation::is_batocera() {
+        add_batocera_bluetooth(s, id);
+    } else if let Some(bluetooth) = menu_stubs::mister_bluetooth() {
         s.add_group(tr("BLUETOOTH"));
         s.add_entry(
             tr("BLUETOOTH DEVICES"),
@@ -140,10 +156,88 @@ fn add_mapping_entry(
     }
 
     add_display_options(s);
+    if crate::core::installation::is_batocera() {
+        add_batocera_behavior(s);
+    }
     add_player_assignments(s);
     if let Some(main) = main {
         add_main_mappings(s, main);
     }
+}
+
+/// BLUETOOTH on a Batocera installation (`batocera-bluetooth`): ENABLE
+/// BLUETOOTH (`controllers.bluetooth.enabled`), applied at once, the menu
+/// then opened again. Batocera's pairing entries (automatic pairing,
+/// manual pairing, device list) are not ported yet.
+fn add_batocera_bluetooth(s: &mut GuiSettings, id: crate::core::gui_component::ComponentId) {
+    use crate::app::api_system::{self, ScriptId};
+    use crate::core::components::switch_component::SwitchComponent;
+    use crate::core::system_conf;
+
+    if !api_system::is_scripting_supported(ScriptId::Bluetooth) {
+        return;
+    }
+    s.add_group(tr("BLUETOOTH"));
+
+    // Bluetooth enable
+    let base_bt_enabled = system_conf::get_bool("controllers.bluetooth.enabled", false);
+    let enable_bt = gui_component::make(SwitchComponent::new(false));
+    enable_bt.borrow_mut().set_state(base_bt_enabled);
+    s.add_with_label(tr("ENABLE BLUETOOTH"), enable_bt.clone());
+
+    let apply = |bt_enabled: bool| {
+        system_conf::set_bool("controllers.bluetooth.enabled", bt_enabled);
+        system_conf::save();
+        if bt_enabled {
+            api_system::enable_bluetooth();
+        } else {
+            api_system::disable_bluetooth();
+        }
+    };
+
+    let weak = Rc::downgrade(&enable_bt);
+    enable_bt
+        .borrow_mut()
+        .set_on_changed_callback(Some(Rc::new(move || {
+            let weak = weak.clone();
+            window::defer(move || {
+                let Some(switch) = weak.upgrade() else {
+                    return;
+                };
+                let bt_enabled = switch.borrow().get_state();
+                if bt_enabled != base_bt_enabled {
+                    apply(bt_enabled);
+                    // `delete this; openControllersSettings(parent, 2)`
+                    window::remove_gui(id);
+                    open();
+                }
+            });
+        })));
+
+    s.add_save_func(move || {
+        let bt_enabled = enable_bt.borrow().get_state();
+        if bt_enabled != system_conf::get_bool("controllers.bluetooth.enabled", false) {
+            apply(bt_enabled);
+        }
+    });
+}
+
+/// BEHAVIOR on a Batocera installation: RESTRICT JOYSTICKS HOTKEYS TO
+/// EXIT (`global.exithotkeyonly`). Batocera's hotkey and keyboard-to-pad
+/// editors are not ported yet.
+fn add_batocera_behavior(s: &mut GuiSettings) {
+    use crate::core::components::switch_component::SwitchComponent;
+    use crate::core::system_conf;
+
+    s.add_group(tr("BEHAVIOR"));
+    let restrict = gui_component::make(SwitchComponent::new(false));
+    restrict
+        .borrow_mut()
+        .set_state(system_conf::get_bool("global.exithotkeyonly", false));
+    s.add_with_label(tr("RESTRICT JOYSTICKS HOTKEYS TO EXIT"), restrict.clone());
+    s.add_save_func(move || {
+        system_conf::set_bool("global.exithotkeyonly", restrict.borrow().get_state());
+    });
 }
 
 /// DISPLAY OPTIONS.

@@ -1,0 +1,697 @@
+//! Characterization of the main menu of a Batocera installation (the
+//! scripts through `api_system`'s fake: no command runs).
+
+use super::super::super::gui_settings::test_util::*;
+use super::super::tests::*;
+use super::system::{audio_entry, storage_entry};
+use super::*;
+use crate::app::api_system::runner::{self as fake, take_commands};
+use crate::core::installation;
+
+/// A Batocera installation with `batocera.conf` in the test home and the
+/// scripts' fake reset; `executables` are in `/usr/bin`.
+fn batocera(env: &Env, executables: &[&str]) {
+    installation::set_batocera_for_test(true);
+    system_conf::reset_conf();
+    std::fs::write(env.home.path().join("batocera.conf"), "").unwrap();
+    fake::reset();
+    fake::set_executables(executables);
+    set_defaults();
+}
+
+fn cleanup() {
+    fake::reset();
+    system_conf::reset_conf();
+    ext::take_log();
+}
+
+/// Position of `label` in `labels`.
+fn pos(labels: &[String], label: &str) -> usize {
+    labels
+        .iter()
+        .position(|l| l == label)
+        .unwrap_or_else(|| panic!("no row {label} in {labels:?}"))
+}
+
+/// Whether `labels` holds `label`.
+fn has(labels: &[String], label: &str) -> bool {
+    labels.iter().any(|l| l == label)
+}
+
+/// Whether `labels` holds `wanted` in this order.
+fn in_order(labels: &[String], wanted: &[&str]) -> bool {
+    let positions: Vec<usize> = wanted.iter().map(|w| pos(labels, w)).collect();
+    positions.windows(2).all(|w| w[0] < w[1])
+}
+
+#[test]
+fn main_menu_has_batocera_entries_in_its_order() {
+    let env = Env::new();
+    batocera(&env, &["batocera-wifi"]);
+    let menu = GuiMenu::new();
+    let mut expected = Vec::new();
+    if menu_stubs::retro_achievements().is_some() {
+        expected.push("RETROACHIEVEMENTS");
+    }
+    expected.extend([
+        "GAME SETTINGS",
+        "CONTROLLER & BLUETOOTH SETTINGS",
+        "USER INTERFACE SETTINGS",
+        "GAME COLLECTION SETTINGS",
+        "SOUND SETTINGS",
+        "NETWORK SETTINGS",
+        "SCRAPER",
+        "UPDATES & DOWNLOADS",
+        "SYSTEM SETTINGS",
+        "QUIT",
+    ]);
+    assert_eq!(labels(menu.menu()), expected);
+    // Batocera's prompts
+    let mut menu = menu;
+    assert_eq!(
+        menu.get_help_prompts(),
+        [
+            ("up/down".to_owned(), "choose".to_owned()),
+            ("b".to_owned(), "select".to_owned()),
+            ("start".to_owned(), "close".to_owned()),
+        ]
+    );
+    drop(menu);
+
+    // no NETWORK SETTINGS without batocera-wifi
+    fake::set_executables(&[]);
+    let menu = GuiMenu::new();
+    assert!(!has(&labels(menu.menu()), "NETWORK SETTINGS"));
+    // no script ran to build the menu
+    assert!(take_commands().is_empty());
+    cleanup();
+}
+
+#[test]
+fn restricted_main_menu() {
+    let env = Env::new();
+    batocera(&env, &[]);
+    settings::set_string("UIMode", "Kid");
+    let menu = GuiMenu::new();
+    let labels = labels(menu.menu());
+    assert!(in_order(
+        &labels,
+        &["INFORMATION", "UNLOCK USER INTERFACE MODE", "QUIT"]
+    ));
+    assert!(!has(&labels, "SOUND SETTINGS"));
+    drop(menu);
+    set_defaults();
+    cleanup();
+}
+
+#[test]
+fn elsewhere_the_menu_is_unchanged() {
+    let _env = Env::new();
+    set_defaults();
+    let menu = GuiMenu::new();
+    assert_eq!(labels(menu.menu()), main_entries_full());
+}
+
+#[test]
+fn game_settings_rows() {
+    let env = Env::new();
+    batocera(&env, &["batocera-resolution"]);
+    fake::set_output(
+        "batocera-resolution listModes",
+        &[
+            "max-1920x1080:maximum 1920x1080",
+            "1280x720.60:1280x720 60Hz",
+        ],
+        0,
+    );
+    open_games_settings();
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &[
+            "UPDATE GAMELISTS",
+            "RETROACHIEVEMENT SETTINGS",
+            "AUTO SAVE/LOAD",
+            "INCREMENTAL SAVESTATES",
+            "SHOW SAVESTATE MANAGER",
+            "GAME ASPECT RATIO",
+            "VIDEO MODE",
+            "SMOOTH GAMES (BILINEAR FILTERING)",
+            "REWIND",
+            "INTEGER SCALING (PIXEL PERFECT)",
+            "LATENCY REDUCTION",
+            "AI GAME TRANSLATION",
+        ]
+    ));
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let (names, selected) = options::<String>(&menu, pos(&labels, "VIDEO MODE"));
+    assert_eq!(names, ["AUTO", "maximum 1920x1080", "1280x720 60Hz"]);
+    assert_eq!(selected, ["auto"]);
+    let (names, selected) = options::<String>(&menu, pos(&labels, "GAME ASPECT RATIO"));
+    assert_eq!(names.len(), RATIOS.len());
+    assert_eq!(names[0], "1/1");
+    assert_eq!(selected, ["auto"]);
+
+    // the switch and the lists saved to batocera.conf when it closes
+    {
+        let c = row_component(&menu, pos(&labels, "AUTO SAVE/LOAD"));
+        let mut c = c.borrow_mut();
+        let sw = c.as_any_mut().downcast_mut::<SwitchComponent>().unwrap();
+        sw.set_state(true);
+    }
+    clear_stack();
+    assert_eq!(system_conf::get("global.autosave"), "1");
+    // `auto` removes the key when batocera.conf is written
+    assert_eq!(system_conf::get("global.videomode"), "auto");
+    cleanup();
+}
+
+#[test]
+fn latency_reduction_keys() {
+    let env = Env::new();
+    batocera(&env, &[]);
+    system_conf::set("global.runahead", "2");
+    open_latency_reduction_configuration("global");
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &[
+            "RUN-AHEAD FRAMES",
+            "USE SECOND INSTANCE FOR RUN-AHEAD",
+            "AUTO FRAME DELAY",
+            "VARIABLE REFRESH RATE",
+        ]
+    ));
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let (_, selected) = options::<String>(&menu, pos(&labels, "RUN-AHEAD FRAMES"));
+    assert_eq!(selected, ["2"]);
+    clear_stack();
+    assert_eq!(system_conf::get("global.runahead"), "2");
+    assert_eq!(system_conf::get("global.secondinstance"), "");
+    cleanup();
+}
+
+#[test]
+fn ui_settings_rows_and_reloads() {
+    let env = Env::new();
+    batocera(&env, &[]);
+    open_ui_settings();
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &[
+            "SCREENSAVER SETTINGS",
+            "LIST TRANSITION",
+            "GAME LAUNCH TRANSITION",
+            "GAME MEDIAS DURING FAST SCROLLING",
+            "SHOW CLOCK",
+            "ON-SCREEN HELP",
+            "SHOW FAVORITES ON TOP",
+            "SHOW HIDDEN FILES",
+            "SHOW FOLDERS",
+            "SHOW FOLDERS FIRST",
+            "SHOW '..' PARENT FOLDER",
+            "SHOW FILENAMES INSTEAD",
+            "SHOW TAGS ICONS",
+            "SHOW REGION FLAG",
+            "SHOW SAVESTATE ICON",
+            "SHOW MANUAL ICON",
+            "SHOW RETROACHIEVEMENTS ICON",
+            "SHOW GUN ICON",
+            "SHOW WHEEL ICON",
+            "SHOW TRACKBALL ICON",
+            "SHOW SPINNER ICON",
+        ]
+    ));
+    // the description row's label
+    assert!(
+        labels
+            .iter()
+            .any(|l| l.starts_with("IGNORE LEADING ARTICLES"))
+    );
+
+    // closing without a change reloads nothing
+    clear_stack();
+    assert_eq!(ext::take_log(), Vec::<String>::new());
+
+    // SHOW FILENAMES INSTEAD: the collections and the views
+    open_ui_settings();
+    let labels = top_settings_labels();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    {
+        let c = row_component(&menu, pos(&labels, "SHOW FILENAMES INSTEAD"));
+        let mut c = c.borrow_mut();
+        let sw = c.as_any_mut().downcast_mut::<SwitchComponent>().unwrap();
+        let state = sw.get_state();
+        sw.set_state(!state);
+    }
+    clear_stack();
+    let log = ext::take_log();
+    assert!(log.iter().any(|l| l == "update systems list"), "{log:?}");
+    assert!(log.iter().any(|l| l.starts_with("reload all")), "{log:?}");
+    settings::set_bool("ShowFilenames", false);
+    cleanup();
+}
+
+#[test]
+fn sound_settings_rows() {
+    let env = Env::new();
+    batocera(&env, &[]);
+    open_sound_settings();
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &[
+            "SYSTEM VOLUME",
+            "MUSIC VOLUME",
+            "SHOW OVERLAY WHEN VOLUME CHANGES",
+            "FRONTEND MUSIC",
+            "DISPLAY SONG TITLES",
+            "SONG TITLE DISPLAY DURATION",
+            "ONLY PLAY SYSTEM-SPECIFIC MUSIC FOLDER",
+            "PLAY SYSTEM-SPECIFIC MUSIC",
+            "LOWER MUSIC WHEN PLAYING VIDEO",
+            "SELECTION OF FAVORITE SONGS",
+            "ENABLE NAVIGATION SOUNDS",
+            "ENABLE VIDEO PREVIEW AUDIO",
+        ]
+    ));
+    take_without_saving();
+    cleanup();
+}
+
+#[test]
+fn network_settings_and_wifi() {
+    let env = Env::new();
+    batocera(&env, &["batocera-wifi"]);
+    fake::set_ip_address("192.168.1.20");
+    fake::set_code("ping -c 1 -W 2 -t 255 8.8.8.8", 1);
+    fake::set_code("ping -c 1 -W 2 -t 255 1.1.1.1", 1);
+    fake::set_code("ping -c 1 -W 2 -t 255 9.9.9.9", 1);
+
+    // Wi-Fi off: no network rows
+    open_network_settings(false);
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &[
+            "IP ADDRESS",
+            "INTERNET STATUS",
+            "SHOW NETWORK INDICATOR",
+            "HOSTNAME",
+            "ENABLE WIFI",
+        ]
+    ));
+    assert!(!has(&labels, "WIFI SSID"));
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let status = row_component(&menu, pos(&labels, "INTERNET STATUS"));
+    assert_eq!(
+        status
+            .borrow()
+            .as_any()
+            .downcast_ref::<TextComponent>()
+            .unwrap()
+            .text(),
+        "NOT CONNECTED"
+    );
+    assert_eq!(take_commands().len(), 3);
+
+    // the switch turns Wi-Fi on at once and reopens the menu with its rows
+    system_conf::set("wifi.ssid", "Home");
+    system_conf::set("wifi.key", "secret");
+    {
+        let c = row_component(&menu, pos(&labels, "ENABLE WIFI"));
+        let mut c = c.borrow_mut();
+        let sw = c.as_any_mut().downcast_mut::<SwitchComponent>().unwrap();
+        sw.set_state(true);
+    }
+    window::flush_deferred();
+    assert!(system_conf::get_bool("wifi.enabled", false));
+    let commands = take_commands();
+    assert!(
+        commands.contains(&"batocera-wifi enable 'Home' 'secret' ''".to_owned()),
+        "{commands:?}"
+    );
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &["ENABLE WIFI", "WIFI SSID", "WIFI KEY", "WIFI COUNTRY"]
+    ));
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let (names, selected) = options::<String>(&menu, pos(&labels, "WIFI COUNTRY"));
+    assert_eq!(names.len(), 250);
+    assert_eq!(names[0], "N/A");
+    assert_eq!(selected, [""]);
+
+    // closing unchanged runs nothing
+    clear_stack();
+    let commands: Vec<String> = take_commands()
+        .into_iter()
+        .filter(|c| c.starts_with("batocera-wifi"))
+        .collect();
+    assert!(commands.is_empty(), "{commands:?}");
+    cleanup();
+}
+
+#[test]
+fn system_settings_rows_and_scripts() {
+    let env = Env::new();
+    batocera(
+        &env,
+        &[
+            "batocera-audio",
+            "batocera-resolution",
+            "batocera-overclock",
+            "batocera-services",
+        ],
+    );
+    fake::set_output(
+        "/usr/bin/batocera-keyboard list-layouts",
+        &["us English (US)", "fr French"],
+        0,
+    );
+    fake::set_output(
+        "/usr/bin/batocera-keyboard list-variants 'us'",
+        &["intl English (US, intl.)"],
+        0,
+    );
+    fake::set_output("batocera-config lsoutputs", &["HDMI-A-1", "HDMI-A-2"], 0);
+    fake::set_output(
+        "batocera-audio list",
+        &[
+            "auto\tauto",
+            "alsa_output.hdmi\tBuilt-in Audio\tDigital Stereo",
+        ],
+        0,
+    );
+    fake::set_output("batocera-audio get", &["auto"], 0);
+    fake::set_output(
+        "batocera-overclock list",
+        &["none NONE", "high HIGH (2000Mhz)"],
+        0,
+    );
+    fake::set_output(
+        "batocera-config storage list",
+        &["INTERNAL", "ANY EXTERNAL"],
+        0,
+    );
+    fake::set_output("batocera-config storage current", &["INTERNAL"], 0);
+
+    open_system_settings();
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &[
+            "INFORMATION",
+            "LANGUAGE (REGION)",
+            "SHOW CLOCK IN 12-HOUR FORMAT",
+            "SCREEN READER (TEXT TO SPEECH)",
+            "VIDEO OUTPUT",
+            "AUDIO OUTPUT",
+            "SCREEN ROTATION",
+            "SPLASH SETTING",
+            "OVERCLOCK",
+            "STORAGE DEVICE",
+            "EXTRA DRIVE FILESYSTEM TYPE",
+            "SERVICES",
+            "SECURITY",
+            "FRONTEND DEVELOPER OPTIONS",
+        ]
+    ));
+    assert!(labels.iter().any(|l| l.starts_with("KEYBOARD LAYOUT")));
+    assert!(labels.iter().any(|l| l.starts_with("POWER SAVING MODE")));
+    assert!(labels.iter().any(|l| l.starts_with("USER INTERFACE MODE")));
+    // no time zone without batocera-timezone, no profile without profiles
+    assert!(!has(&labels, "TIME ZONE"));
+    assert!(!has(&labels, "AUDIO PROFILE"));
+
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let (names, selected) = options::<String>(&menu, pos(&labels, "AUDIO OUTPUT"));
+    assert_eq!(names, ["auto", "Built-in AudioDigital Stereo"]);
+    assert_eq!(selected, ["auto"]);
+    let (names, selected) = options::<String>(&menu, pos(&labels, "OVERCLOCK"));
+    assert_eq!(names, ["NONE", "HIGH (2000Mhz)"]);
+    assert_eq!(selected, ["none"]);
+    let (names, selected) = options::<String>(&menu, pos(&labels, "VIDEO OUTPUT"));
+    assert_eq!(names, ["HDMI-A-1", "HDMI-A-2", "auto"]);
+    assert_eq!(selected, ["auto"]);
+
+    // closing unchanged runs no setter
+    take_commands();
+    clear_stack();
+    let commands = take_commands();
+    assert!(
+        commands
+            .iter()
+            .all(|c| !c.contains(" set") && !c.starts_with("batocera-config storage ")),
+        "{commands:?}"
+    );
+    assert_eq!(ext::take_log(), Vec::<String>::new());
+    cleanup();
+}
+
+#[test]
+fn system_settings_changes_go_to_the_scripts() {
+    let env = Env::new();
+    batocera(&env, &["batocera-audio", "batocera-overclock"]);
+    fake::set_output("batocera-audio list", &["auto\tauto", "hdmi\tHDMI"], 0);
+    fake::set_output("batocera-overclock list", &["none NONE", "high HIGH"], 0);
+
+    open_system_settings();
+    let labels = top_settings_labels();
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    for (label, choice) in [("AUDIO OUTPUT", "hdmi"), ("OVERCLOCK", "high")] {
+        let c = row_component(&menu, pos(&labels, label));
+        let mut c = c.borrow_mut();
+        let list = c
+            .as_any_mut()
+            .downcast_mut::<OptionListComponent<String>>()
+            .unwrap();
+        // select `choice`: the second entry
+        assert_eq!(
+            list.names().nth(1).map(str::to_owned),
+            Some(choice.to_uppercase())
+        );
+        list.clear();
+        list.add(choice, choice.to_owned(), true);
+    }
+    take_commands();
+    clear_stack();
+    let commands = take_commands();
+    assert!(
+        commands.contains(&"batocera-audio set 'hdmi'".to_owned()),
+        "{commands:?}"
+    );
+    assert!(
+        commands.contains(&"batocera-overclock set 'high'".to_owned()),
+        "{commands:?}"
+    );
+    assert_eq!(system_conf::get("audio.device"), "hdmi");
+    assert_eq!(settings::get_string("Overclock"), "high");
+    // the overclock needs a reboot
+    assert!(
+        ext::take_log()
+            .iter()
+            .any(|l| l.starts_with("reboot required"))
+    );
+    settings::set_string("Overclock", "none");
+    cleanup();
+}
+
+#[test]
+fn developer_options_rows() {
+    let env = Env::new();
+    batocera(&env, &["batocera-support"]);
+    system::open_developer_settings();
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &[
+            "VRAM LIMIT",
+            "VSYNC",
+            "OVERSCAN",
+            "LOG LEVEL",
+            "CREATE A SUPPORT FILE",
+            "REDETECT ALL GAMES' LANG/REGION",
+            "CLEAR CACHES",
+            "MENU FONT SCALE",
+            "THEME FONT SCALE",
+            "FULL SCREEN MENUS",
+            "FORCE SMALL SCREEN THEMING",
+            "SAVE METADATA ON EXIT",
+            "CAROUSEL TRANSITIONS",
+            "QUICK SYSTEM SELECT",
+            "QUICK JUMP LETTER",
+            "ON-SCREEN KEYBOARD",
+            "RETROARCH MENU DRIVER",
+            "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY",
+            "GUN MOVE TOLERENCE",
+            "THREADED LOADING",
+            "ASYNC IMAGE LOADING",
+            "OPTIMIZE IMAGES VRAM USE",
+            "OPTIMIZE VIDEO VRAM USAGE",
+            "USE FILESYSTEM CACHE",
+        ]
+    ));
+    take_without_saving();
+    cleanup();
+}
+
+#[test]
+fn quit_rows_ask_first() {
+    let env = Env::new();
+    batocera(&env, &[]);
+    open_quit_menu();
+    assert_eq!(
+        top_settings_labels(),
+        ["RESTART SYSTEM", "SHUTDOWN SYSTEM", "FAST SHUTDOWN SYSTEM"]
+    );
+    // confirm (B on a Batocera installation): the question, then YES
+    env.press(KEY_B);
+    assert!(top_is::<GuiMsgBox>());
+    env.press(KEY_B);
+    assert_eq!(take_quit_requests(), [QuitMode::Reboot]);
+    clear_stack();
+
+    // SUSPEND SYSTEM with pm-is-supported (pm-suspend is in /usr/sbin,
+    // missing here)
+    fake::set_executables(&["pm-is-supported"]);
+    open_quit_menu();
+    assert!(!has(&top_settings_labels(), "SUSPEND SYSTEM"));
+    clear_stack();
+    cleanup();
+}
+
+#[test]
+fn information_screen() {
+    let env = Env::new();
+    batocera(&env, &["batocera-version"]);
+    fake::set_output("batocera-version", &["43.1 2026/05/30 04:34"], 0);
+    fake::set_output(
+        "batocera-info --full",
+        &["Model: Raspberry Pi 4", "Network IP Address: 192.168.1.20"],
+        0,
+    );
+    open_system_informations();
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &["VERSION", "USER DISK USAGE", "SYSTEM DISK USAGE", "MODEL"]
+    ));
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    let version = row_component(&menu, pos(&labels, "VERSION"));
+    assert_eq!(
+        version
+            .borrow()
+            .as_any()
+            .downcast_ref::<TextComponent>()
+            .unwrap()
+            .text(),
+        "43.1 2026/05/30 04:34"
+    );
+    clear_stack();
+    cleanup();
+}
+
+#[test]
+fn controllers_settings_on_batocera() {
+    let env = Env::new();
+    batocera(&env, &["batocera-bluetooth"]);
+    gui_controllers_settings::open();
+    let title = with_top(|s: &GuiSettings| s.menu().borrow().title().borrow().text().to_owned());
+    assert_eq!(title, "CONTROLLER & BLUETOOTH SETTINGS");
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &[
+            "CONTROLLER MAPPING",
+            "ENABLE BLUETOOTH",
+            "SHOW CONTROLLER NOTIFICATIONS",
+            "RESTRICT JOYSTICKS HOTKEYS TO EXIT",
+        ]
+    ));
+    // the switch runs batocera-bluetooth at once and reopens the menu
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    {
+        let c = row_component(&menu, pos(&labels, "ENABLE BLUETOOTH"));
+        let mut c = c.borrow_mut();
+        let sw = c.as_any_mut().downcast_mut::<SwitchComponent>().unwrap();
+        sw.set_state(true);
+    }
+    window::flush_deferred();
+    assert_eq!(
+        take_commands(),
+        ["batocera-bluetooth enable 2>&1 >/dev/null"]
+    );
+    assert!(system_conf::get_bool(
+        "controllers.bluetooth.enabled",
+        false
+    ));
+    clear_stack();
+    assert!(take_commands().is_empty());
+    cleanup();
+}
+
+#[test]
+fn quick_access_has_the_plane_mode() {
+    let env = Env::new();
+    batocera(&env, &["batocera-planemode"]);
+    fake::set_output("batocera-planemode status", &["off"], 0);
+    open_quick_access_menu();
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &["LAUNCH SCREENSAVER", "ENABLE PLANE MODE", "RESTART SYSTEM"]
+    ));
+    clear_stack();
+    cleanup();
+}
+
+#[test]
+fn script_lines() {
+    assert_eq!(
+        audio_entry("hdmi\tBuilt-in Audio\tDigital Stereo", false),
+        ("hdmi".to_owned(), "Built-in AudioDigital Stereo".to_owned())
+    );
+    assert_eq!(
+        audio_entry("auto", false),
+        ("auto".to_owned(), "auto".to_owned())
+    );
+    assert_eq!(
+        audio_entry("p\tbluez_card.x\tHeadset Head Unit", true),
+        ("p".to_owned(), "Headset Head Unit".to_owned())
+    );
+    assert_eq!(
+        audio_entry("p\tAnalog\tStereo", true),
+        ("p".to_owned(), "Analog Stereo".to_owned())
+    );
+    assert_eq!(
+        storage_entry("DEV 1234-ABCD My Disk"),
+        Some((
+            "My Disk".to_owned(),
+            "DEV 1234-ABCD My Disk".to_owned(),
+            "DEV 1234-ABCD".to_owned()
+        ))
+    );
+    assert_eq!(
+        storage_entry("INTERNAL"),
+        Some((
+            "INTERNAL".to_owned(),
+            "INTERNAL".to_owned(),
+            "INTERNAL".to_owned()
+        ))
+    );
+    assert_eq!(storage_entry("DEV 12"), None);
+    assert_eq!(
+        system_information_row("Model: Raspberry Pi 4"),
+        Some(("Model".to_owned(), " Raspberry Pi 4".to_owned()))
+    );
+    assert_eq!(
+        system_information_row("Time: 12:30"),
+        Some(("Time".to_owned(), " 12:30".to_owned()))
+    );
+    assert_eq!(system_information_row("nothing"), None);
+    assert_eq!(mega_bytes_to_string(512), "512.00 MB");
+    assert_eq!(mega_bytes_to_string(1536), "1.50 GB");
+    assert_eq!(mega_bytes_to_string(3 * 1024 * 1024 * 1024), "3072.00 TB");
+}
