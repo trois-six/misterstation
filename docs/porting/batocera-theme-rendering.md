@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T20:41:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:34:23Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -35,7 +35,8 @@ sources:
   - { id: batocera-theme-installer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiThemeInstaller.cpp, title: "Batocera GuiThemeInstaller.cpp (centerWindow)" }
   - { id: bato43-renderers, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers, title: "Batocera 43.1 es-core/src/renderers (setMatrix, drawRect, createTexture)" }
   - { id: batocera-popups, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/guis, title: "Batocera es-core/src/guis (GuiInfoPopup, GuiMsgBox...)" }
-  - { id: batocera43-textlist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/TextListComponent.h, title: "Batocera 43.1 TextListComponent.h (render, updateCameraOffset, getRowHeight)" }
+  - { id: batocera43-textlist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/TextListComponent.h, title: "Batocera 43.1 TextListComponent.h (render, update, applyTheme, onCursorChanged, hitTest, updateCameraOffset, getRowHeight)" }
+  - { id: batocera43-scrollbar, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ScrollbarComponent.cpp, title: "Batocera 43.1 ScrollbarComponent.cpp (fromTheme)" }
   - { id: batocera43-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/views/SystemView.cpp, title: "Batocera 43.1 SystemView.cpp (loadExtras, activateExtras, updateExtras)" }
   - { id: batocera43-video, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/VideoComponent.cpp, title: "Batocera 43.1 VideoComponent.cpp (applyTheme path, setPlaylist, setProperty, onVideoStarted)" }
   - { id: batocera43-vlc, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/VideoVlcComponent.cpp, title: "Batocera 43.1 VideoVlcComponent.cpp (handleLooping, startVideo, onShow)" }
@@ -293,7 +294,7 @@ itself (pre-transform, `clipRect`, children in the client rectangle).
 | `screenshader` | `path` + uniforms | pointwise bundled shaders only |
 | `webimage` | `path` (URL) | `WebImageComponent` |
 | `imagegrid` | `<itemTemplate>` | one pooled instance per tile, bound by the view's binder |
-| `textlist` | `lines`; Batocera's row layout | rows from the top, camera scrolling, clipped at the box (below) |
+| `textlist` | `lines opacity glowColor glowSize glowOffset extraTextColor extraTextSelectedColor scrollbarColor scrollbarSize scrollbarCorner scrollbarAlignment <itemTemplate>`; Batocera's row layout | rows from the top, camera scrolling, clipped at the box; templates, glow, extra colors, scrollbar, hover row (below) |
 
 Settings read by these components come from the theme environment's
 lookup (`ThemeEnvironment::setting`), which never creates settings.
@@ -350,8 +351,11 @@ one instance per tile when a `batocera` theme's `imagegrid` has an
 `<itemTemplate>`, re-binds an instance only when its tile shows another
 entry (`set_item_template_binder`: the view binds the entry), plays
 `activate` / `deactivate` on selection changes, and draws the instances
-instead of the tiles (selected last). Text lists and carousels live in the
-application layer (other modules).
+instead of the tiles (selected last). Text lists (below) and carousels
+live in the application layer. `select_template_storyboard`,
+`start_template_storyboard` and `play_template_activation` are
+`CarouselItemTemplate`'s storyboard calls (the instance and its themed
+children), `template_binds` finds a bound expression in an instance.
 
 ## Text lists
 
@@ -383,10 +387,92 @@ drawing (text, favorite and entry icons, marquee):
   it on cursor and size changes: the same value, also right after a font
   or list change); `UseFullscreenPaging` pages by the rows shown.
 
-Not drawn (deferred): the list's `<itemTemplate>`, `glowColor`,
-`extraTextColor`, the scrollbar, the mouse hover row, and the component's
-opacity on the selector and texts. Cost: a few float operations per frame
-for the camera instead of `viewportTop`; the same rows drawn.
+Cost: a few float operations per frame for the camera instead of
+`viewportTop`; the same rows drawn.
+
+The rest of Batocera's `TextListComponent`[^batocera43-textlist], with a
+`batocera` theme. Its state is a box (`TextListBatocera`) allocated only
+when the element uses `glowColor`, `extraTextColor`,
+`extraTextSelectedColor`, `scrollbarColor` or an `<itemTemplate>` (or a
+hover row is set): other lists pay one `None` test per row.
+
+* `<itemTemplate>` (carbon's basic view: a rounded selection background
+  and name, genre, publisher and stars texts per row): each row is drawn
+  as an instance of the template (`theme_ext::instantiate_template`,
+  the box's width, a row tall, scale origin 0), without selector, from
+  two rows above the visible ones to two below. An instance is made the
+  first time its row is drawn, bound by the view's binder
+  (`set_item_template_binder`: the game list binds the game with the
+  row's name as `{grid:label}`, the favorite mark dropped when the
+  template binds `{game:favorite}`, as `CarouselItemTemplate`), given the
+  list's opacity and showing state; the cursor's plays `activate` (else
+  its default storyboard). On cursor or cursor state changes the new
+  cursor's instance plays `activate` and the previous one's `deactivate`
+  (`playDefaultActivationStoryboard`); shown instances are updated each
+  frame, rows leaving the drawn range are hidden (`onHide`, invisible),
+  shown again when they come back; `on_show` / `on_hide` and
+  `set_opacity` reach them. Only lists of bindable objects get templates
+  (Batocera's `getBindable`): without a binder the rows stay texts.
+* Glow (`glowColor`, `glowSize` default 2, `glowOffset`): Batocera draws
+  each row's text 8 x `glowSize` more times per frame (4 times at twice
+  the alpha for a size of 1 without offset). Here the text's coverage is
+  rasterized once when the row is first drawn and the ring of copies
+  composited into an alpha layer (`effects::glow_alpha`, as the text
+  glow), drawn as one quad under the text (and under the marquee's
+  copy) in the glow color, the list's opacity as its alpha. The layers of
+  the rows no longer drawn are dropped (the drawn rows' only); a font,
+  case or theme change drops them all.
+* Extra colors (`extraTextColor`, `extraTextSelectedColor` on the
+  cursor's row): the texts are built with their `(...)` and `[...]`
+  glyphs marked and recolored with `TextCache::set_colors`; without an
+  extra color for the row, `setColor`. A row is recolored only when its
+  color, its selected state or the list's opacity changed (a byte in the
+  entry data's padding: no memory per entry).
+* Scrollbar (`scrollbarColor` enables it, `scrollbarSize`,
+  `scrollbarCorner`, `scrollbarAlignment`: `ScrollbarComponent`'s
+  `apply_theme_element`, Batocera's `fromTheme`[^batocera43-scrollbar]): drawn last, along the
+  box (`setContainerBounds` with the list's position), the rows' height
+  as its range and the first drawn row's top as its position; it shows on
+  cursor changes and `on_show`, stays 1.5 s and fades out in 0.35 s, the
+  main loop woken for its steps (`next_change_in`, `power_saver::wake_in`).
+  Square ends, as the menus' bar.
+* Mouse hover row (`mHotRow`, `set_hot_row`): a row other than the
+  cursor's gets the selector's colors at a tenth of their opacity, a row
+  tall, at `selectorOffsetY`. Nothing sets it yet: mouse and touch input
+  come later; `row_at(parent_trans, x, y)` (Batocera's `hitTest` rows,
+  for the visible rows only) gives the row under a screen point for them.
+* Opacity (`opacity`, read by Batocera's `GuiComponent::applyTheme`, and
+  `set_opacity`): fades the selector rectangle and image, the hover row,
+  the texts and extra colors, and the glow; template instances take it.
+  ES's render (RetroPie themes elsewhere) ignores it, as ES.
+
+Costs, measured with the profiling harness's `gamelist-basic-batocera`
+and `gamelist-detailed-batocera` (carbon at 1280x720, software renderer,
+callgrind, against the same build drawing plain rows; see the
+[performance baseline](/research/performance-baseline.md)):
+
+* Templates: each row entering the drawn range is made and bound once
+  (about 12 M x86-64 instructions with carbon's five-element template,
+  its texts' caches included: 10-15 ms on the DE10-Nano); while frames
+  run, each drawn row records its instance's elements (an idle frame 323
+  k -> 586 k instructions, about 0.4 ms on the A9; with the power saver
+  no idle frame runs); a step 47 M more instructions than plain rows.
+  Memory: the instances of at most the drawn rows plus a page on each
+  side (carbon: about 30); Batocera keeps one per entry ever shown.
+* Glow: one bake per row entering (coverage rasterized offscreen, then
+  the ring composited: about 10 M instructions for carbon's size 1 at
+  720p, a 600x40 alpha layer of 24 KB; size 2 at 360p on the DE10-Nano
+  about 15 ms), then one blended quad per row when redrawn (Batocera:
+  8 x `glowSize` text draws per row per frame); layers of the drawn rows
+  only.
+* Extra colors: one flag per glyph when a text is built; recolored on
+  color, selection or opacity changes only.
+* Scrollbar: one rectangle when shown; a wake-up when its fade starts,
+  one per frame while it fades (350 ms).
+* Hover row and opacity: a test per row; the opacity a multiplication per
+  color.
+* Unused: one `None` test per drawn row, no memory (the extra color key
+  sits in the entry data's padding).
 
 ## Text: marquee, reflection, extra color
 
@@ -1003,6 +1089,8 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | Bindings | binding list copied per component | 1 to 10 us per bound property, bound components only | 0 |
 | Storyboards | `Rc` shared with the theme | start animators | only while running: the animated properties and the area they redraw |
 | Item templates | one instance per tile | re-bind instances whose entry changed | 0 unless the content changes |
+| Text list templates | 0 (instances made when their rows are first drawn) | `activate` / `deactivate` on two instances | the drawn rows' instances recorded and updated; a row entering: one instance made and bound (about 12 M instructions with carbon's) |
+| Text list glow | 0 | 0 | a row entering: one bake (coverage and ring, about 10 M instructions at 720p); a glow quad per drawn row |
 | Baked effects | 0 | bake on first draw of a new image | 0 |
 | Screen effects | 0 | 0 | 0 static; a few ops per dirty pixel |
 | Clock, battery, network | 0 | 0 | text once a minute; `/sys`, `/proc` reads at most every 10 s while frames run |
@@ -1105,11 +1193,31 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   with Batocera; here it zooms as ES's, its colors and corner size mixed
   (C18, C19); the label's font size follows ES's rule (C2).
 * Infinite storyboards and nine-patch pulses advance at 30 Hz.
+* Text lists: a row's `<itemTemplate>` instance is dropped once the row
+  is more than a page (the rows shown) away from the drawn ones, and made
+  again (bound, in its theme state) if it comes back; Batocera keeps one
+  per entry ever shown (up to the whole list) and walks them all every
+  frame. The glow is baked once per drawn row instead of drawing the text
+  8 x `glowSize` times, and the scrollbar has square ends (Batocera rounds
+  them by `scrollbarCorner`, a fraction of a pixel with carbon's).
+  Batocera's `hitTest` walks the rows from the first; `row_at` only the
+  visible ones (the same row).
 * A video's saturation applies to the picture before the vertex color
   (as for images).
 
 ## Batocera bugs fixed and quirks kept
 
+* Bug fixed: Batocera's text list fades the selector rectangle and the
+  glow with its opacity but not the texts nor the selector image, which
+  stayed opaque while the list faded; they fade too.
+* Quirk kept: Batocera's text list draws a template list's scrollbar at
+  the first row made (two above the visible ones), and keeps
+  `<itemTemplate>`, the extra colors, `glowSize`, `glowOffset` and an
+  enabled scrollbar when a later element lacks them (`glowColor` goes
+  back to none).
+* Quirk kept: carbon gives `glowSize` 1 only on PC architectures
+  (`ifArch`): elsewhere (the DE10-Nano, a Raspberry Pi) its lists keep
+  Batocera's default glow size, 2.
 * Bug fixed: Batocera draws the `extraTextColor` segments without the
   component opacity (they stayed opaque while the text faded); they fade
   with the text.
@@ -1308,7 +1416,8 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera-text-edit-popup]: Batocera GuiTextEditPopup.cpp (RESET)
 [^batocera-font]: Batocera Font.cpp (menuScaling)
 [^batocera-theme-installer]: Batocera GuiThemeInstaller.cpp (centerWindow)
-[^batocera43-textlist]: Batocera 43.1 TextListComponent.h (render, updateCameraOffset, getRowHeight)
+[^batocera43-textlist]: Batocera 43.1 TextListComponent.h (render, update, applyTheme, onCursorChanged, hitTest, updateCameraOffset, getRowHeight)
+[^batocera43-scrollbar]: Batocera 43.1 ScrollbarComponent.cpp (fromTheme)
 [^bato43-renderers]: Batocera 43.1 es-core/src/renderers (setMatrix, drawRect, createTexture)
 [^batocera43-systemview]: Batocera 43.1 SystemView.cpp (loadExtras, activateExtras, updateExtras)
 [^batocera43-video]: Batocera 43.1 VideoComponent.cpp (applyTheme path, setPlaylist, setProperty, onVideoStarted)

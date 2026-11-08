@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T10:14:05Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:34:23Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -82,6 +82,7 @@ first frame) and `settle` (2 s), and ends with `end` (SIGTERM, clean exit).
 | `large-startup` | large | `idle` 3 s | yes |
 | `large-startup-batocera` | large, Batocera's carbon (pinned b921e173, sparse: XML, fonts, small art, subset shaders, logos) | `idle` 3 s | no |
 | `menus-batocera` | fixture, Batocera's carbon | `main-menu`, `submenu` (UI SETTINGS), `option-popup` (SCRAPER's source list), `msgbox` (QUIT > RESTART confirmation), `text-entry` (game menu, metadata editor, NAME keyboard), `close`; screenshots of each | no |
+| `gamelist-basic-batocera`, `gamelist-detailed-batocera` | media, Batocera's carbon, basic / detailed | the game list steps (`list-idle`, `list-steps`, `list-hold`, `list-pages`, `list-back`): carbon's text list `<itemTemplate>` rows (basic) or glow, extra colors (detailed), scrollbar and `lines` (both) | no |
 | `large-gamelist` | large, detailed | `carousel` (5 x Right, 5 x Left), `enter` (5,000-game list), `list-hold`, `list-pages`, `back` | yes |
 
 ## 1.3 Tools and metrics
@@ -605,6 +606,8 @@ at 600 M instructions per second.
 | async | `AsyncImages` (cabinet memory gap) | `large-startup-batocera` with carbon's per-system art, software | textures 130.1 -> 30.0 MB; heap peak 185 -> 81 MB; RSS peak 224 -> 126 MB; `Ir` to the first frame 4,531 M -> 2,971 M (to the end of settle 5,014 M -> 3,773 M); start-up reads 18.9 -> 16.5 MB | about 100 MB of RAM, first frame 2.6 s earlier (2.1 s of CPU) with a Batocera theme of 30 systems |
 | async | `AsyncImages` | same, GL | textures 130.1 -> 30.0 MB; heap peak 174 -> 73 MB; RSS peak 350 -> 263 MB | Raspberry Pi: about 100 MB |
 | async | `AsyncImages` | `gamelist-grid-batocera` | textures 60.7 -> 58.7 MB; heap peak 98.5 -> 96.2 MB; RSS peak +3 to +7 MB (glibc arena of the loader thread) | - |
+| textlist | Batocera text list templates (`<itemTemplate>`, scrollbar) | `gamelist-basic-batocera` (callgrind, before: the plain rows) | `Ir` per idle frame 323 k -> 586 k (about 80 text draws recorded instead of 20); `list-steps` 426 M -> 892 M (+47 M per step: the row entering made and bound, four texts and a rounded image per row drawn); `list-pages` 252 M -> 747 M (about 12 M per instance made); heap peak unchanged (44.3 MB), allocations while held 3 -> 65 per frame (the instances made) | DE10-Nano (360p, about 1.6 ms per M instructions): about 10-15 ms per row entering the list, 0.4 ms per frame while frames run; 0 with a theme without template |
+| textlist | Batocera text list glow, extra colors, scrollbar | `gamelist-detailed-batocera` (callgrind, glow size 1 on x86-64 by carbon's `ifArch`) | idle frame 559 k -> 576 k `Ir`; `list-steps` 2,237 M -> 2,958 M (glow bakes about 10 M per row entering, `effects::glow_alpha` 98 M over the phase); `list-hold` 13.1 M -> 19.3 M per frame (bakes and one blended glow quad per row) | DE10-Nano: carbon's glow size there is 2 (16 copies, the 360p rows a quarter of the pixels): about 15 ms per row entering, a glow quad per row redrawn while scrolling (1-2 ms per frame); 0 without `glowColor` |
 | async | `AsyncImages` turned on, RetroPie carbon | `large-startup`, `gamelist-*`, `system-scroll` (software) | textures, texels, bytes read identical; `Ir` to the first frame 769 M -> 751 M, to the end of settle 1,086 M -> 1,112 M | none: kept off for RetroPie themes |
 
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
