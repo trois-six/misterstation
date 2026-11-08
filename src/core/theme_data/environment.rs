@@ -37,6 +37,19 @@ impl DialectSetting {
             _ => Self::Auto,
         }
     }
+
+    /// The dialect on the installation: on a Batocera installation `auto`
+    /// is `batocera`, every theme being parsed by Batocera's rules as
+    /// Batocera's ES does (owner's decision: Batocera's behavior there with
+    /// every theme, a RetroPie theme's `menu` view styling the menus);
+    /// elsewhere `auto` keeps ES's parse for every theme ES loads.
+    pub fn on_installation(self, batocera_installation: bool) -> Self {
+        if self == Self::Auto && batocera_installation {
+            Self::Batocera
+        } else {
+            self
+        }
+    }
 }
 
 /// Reads a setting by name, as text (`true` / `false` for booleans); `None`
@@ -167,7 +180,8 @@ impl ThemeEnvironment {
         use crate::core::settings;
 
         Self {
-            dialect: DialectSetting::from_setting(&settings::get_string_or("ThemeDialect", "auto")),
+            dialect: DialectSetting::from_setting(&settings::get_string_or("ThemeDialect", "auto"))
+                .on_installation(crate::core::installation::is_batocera()),
             arch: arch.to_owned(),
             screen_width,
             screen_height,
@@ -416,6 +430,45 @@ pub fn set_environment(env: ThemeEnvironment) {
     super::clear_dialect_cache();
 }
 
+/// The current environment of the UI thread, to install on a worker thread
+/// that loads themes (`ThreadedLoading`: the system themes load on
+/// `ThreadPool` workers, whose thread-local environment would otherwise be
+/// the default one: English, no screen size, no subset selections).
+#[derive(Clone)]
+pub struct EnvironmentSeed {
+    env: ThemeEnvironment,
+    /// The environment read the settings ([`ThemeEnvironment::from_settings`]).
+    settings: bool,
+}
+
+// SAFETY: `env` holds no `Rc`: its two closures (`settings`, `translate`)
+// are taken out by `EnvironmentSeed::current`, the rest is owned data
+// (`String`s, numbers, flags). The settings lookup is rebuilt on the
+// worker, where it reads the process-wide settings.
+unsafe impl Send for EnvironmentSeed {}
+
+impl EnvironmentSeed {
+    /// The current environment (UI thread), without its closures. A
+    /// translator set on it is not carried: workers translate with the
+    /// process-wide catalog.
+    pub fn current() -> Self {
+        let mut env = (*environment()).clone();
+        let settings = env.settings.take().is_some();
+        env.translate = None;
+        Self { env, settings }
+    }
+
+    /// Installs the environment on the current (worker) thread, for the
+    /// theme loads it runs. Costs one clone of a few strings per system.
+    pub fn install(self) {
+        let mut env = self.env;
+        if self.settings {
+            env.settings = Some(Rc::new(lookup_setting));
+        }
+        ENVIRONMENT.with(|e| *e.borrow_mut() = Some(Rc::new(env)));
+    }
+}
+
 /// The current environment (the default one when none is installed).
 pub fn environment() -> Rc<ThemeEnvironment> {
     ENVIRONMENT.with(|e| {
@@ -428,6 +481,59 @@ pub fn environment() -> Rc<ThemeEnvironment> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_batocera_installation_parses_every_theme_as_batocera() {
+        use DialectSetting::*;
+        assert_eq!(Auto.on_installation(true), Batocera);
+        assert_eq!(Auto.on_installation(false), Auto);
+        assert_eq!(RetroPie.on_installation(true), RetroPie);
+        assert_eq!(Batocera.on_installation(false), Batocera);
+        let _lock = crate::core::test_lock::lock();
+        crate::core::installation::set_batocera_for_test(true);
+        let env = ThemeEnvironment::from_settings("rpi4", 1920, 1080, 1920, 1080);
+        assert_eq!(env.dialect, Batocera);
+        crate::core::installation::set_batocera_for_test(false);
+        let env = ThemeEnvironment::from_settings("rpi4", 1920, 1080, 1920, 1080);
+        assert_eq!(env.dialect, Auto);
+    }
+
+    #[test]
+    fn a_worker_thread_gets_the_ui_environment() {
+        // the system themes load on ThreadPool workers: their thread-local
+        // environment is the UI thread's, not the default one
+        let previous = environment();
+        set_environment(ThemeEnvironment {
+            language: "fr_FR".to_owned(),
+            screen_width: 1920,
+            screen_height: 1080,
+            small_screen: true,
+            settings: Some(Rc::new(|_: &str| None)),
+            translate: Some(Rc::new(|s: &str| s.to_owned())),
+            ..ThemeEnvironment::default()
+        });
+        let seed = EnvironmentSeed::current();
+        let seen = std::thread::spawn(move || {
+            let before = environment().language.clone();
+            seed.install();
+            let env = environment();
+            (
+                before,
+                env.language.clone(),
+                env.screen_width,
+                env.small_screen,
+                env.settings.is_some(),
+                env.translate.is_some(),
+            )
+        })
+        .join()
+        .unwrap();
+        assert_eq!(
+            seen,
+            (String::new(), "fr_FR".to_owned(), 1920, true, true, false)
+        );
+        set_environment((*previous).clone());
+    }
 
     #[test]
     fn languages_and_region() {

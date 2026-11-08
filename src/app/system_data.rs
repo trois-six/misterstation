@@ -2383,11 +2383,17 @@ impl ThreadedLoader {
                 .collect::<Vec<_>>(),
         ));
         let processed_system = Arc::new(AtomicI32::new(0));
+        // the workers parse the system themes in the UI thread's theme
+        // environment (a thread-local: without it, in English, without the
+        // screen size, the output's font scales or the subset selections)
+        let theme_environment = crate::core::theme_data::environment::EnvironmentSeed::current();
 
         for (current_system, system) in systems.into_iter().enumerate() {
             let slots = slots.clone();
             let processed_system = processed_system.clone();
+            let theme_environment = theme_environment.clone();
             pool.queue_work_item(Box::new(move || {
+                theme_environment.install();
                 // this worker takes part in the theme loading pass (shared
                 // parsed theme files) while it loads this system
                 let loaded = {
