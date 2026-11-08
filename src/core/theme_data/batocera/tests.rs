@@ -257,6 +257,46 @@ fn environment_forces_the_dialect() {
 }
 
 #[test]
+fn a_system_theme_found_batocera_is_parsed_with_its_variables_only() {
+    let _env = EnvGuard::new(ThemeEnvironment {
+        dialect: DialectSetting::Auto,
+        ..env_with(&[])
+    });
+    let dir = Dir::new();
+    let calls = std::cell::Cell::new(0);
+    let add = |map: &mut BTreeMap<String, String>| {
+        calls.set(calls.get() + 1);
+        map.insert("system.cheevos".to_owned(), "true".to_owned());
+    };
+    // a formatVersion 6 theme the `auto` dialect finds to be Batocera's
+    // (an `if` attribute): its conditions read the system's Batocera
+    // variables in the only Batocera parse
+    let p = dir.theme(
+        "b.xml",
+        6,
+        r#"<view name="basic"><text name="t" if="${system.cheevos}"/></view>"#,
+    );
+    let mut t = ThemeData::new();
+    t.load_system_file(&sys("snes"), &add, &p).unwrap();
+    assert!(t.is_batocera());
+    assert!(t.get_element("basic", "t", "text").is_some());
+    assert_eq!(calls.get(), 1);
+    // known now: parsed once, with them
+    let mut t = ThemeData::new();
+    t.load_system_file(&sys("nes"), &add, &p).unwrap();
+    assert!(t.get_element("basic", "t", "text").is_some());
+    assert_eq!(calls.get(), 2);
+    super::super::clear_dialect_cache();
+
+    // a RetroPie theme never computes them
+    let p = dir.theme("r.xml", 6, r#"<view name="basic"><text name="t"/></view>"#);
+    let mut t = ThemeData::new();
+    t.load_system_file(&sys("snes"), &add, &p).unwrap();
+    assert!(!t.is_batocera());
+    assert_eq!(calls.get(), 2);
+}
+
+#[test]
 fn retropie_themes_parse_identically_in_both_dialects() {
     // what ES accepts means the same in the batocera dialect (no binding,
     // no filter): same elements, same properties
@@ -405,6 +445,9 @@ fn filter_attributes() {
             <text name="ifTrue" if="${screen.width} == 640"/>
             <text name="ifFalse" if="${screen.width} &lt; 100"/>
             <text name="ifInvalid" if="nope +"/>
+            <text name="ifBraces" if="{screen.ratio} == '16/9' &amp;&amp; {system.cheevos}"/>
+            <text name="ifBracesFalse" if="{system.name} == 'nes'"/>
+            <text name="ifBracesMissing" if="{system.nope}"/>
             <text name="arch" ifArch="rpi4,MiSTer"/>
             <text name="archSpace" ifArch="rpi4, mister"/>
             <text name="archNo" ifArch="rpi4|x86_64"/>
@@ -432,6 +475,8 @@ fn filter_attributes() {
     let has = |e: &str| t.get_element("basic", e, "").is_some();
     for kept in [
         "ifTrue",
+        // Batocera's `{name}` is a variable too (`MathExpr::toRPN`)
+        "ifBraces",
         "arch",
         "notArch",
         "notTiny",
@@ -448,6 +493,8 @@ fn filter_attributes() {
     for dropped in [
         "ifFalse",
         "ifInvalid",
+        "ifBracesFalse",
+        "ifBracesMissing",
         "archNo",
         "archSpace",
         "notArchNo",

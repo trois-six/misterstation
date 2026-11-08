@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:30:13Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -193,6 +193,16 @@ identifiers may contain digits, a `-` after another operator is accepted
 (`a > -1`), and odd forms Batocera's rewriting accepts by accident may be
 rejected; an invalid expression falls back exactly like Batocera's (no
 value, `if` false, `${}` substitution for variables).
+
+In a theme's `if` conditions, `name`, `${name}` and `{name}` all read the
+theme's variables, as Batocera's `MathExpr::toRPN` does with
+`mEvaluatorVariables` (themes write `if="{screen.ratio} == '16/9'"`,
+`if="{system.collection}"`); in components' expressions `{key}` is a
+binding to the game or system. Until 2026-11-08 a theme's `{name}` was
+looked up as a binding, found nothing, and the node was dropped with an
+error (art-book-next's automatic aspect ratio includes, carbon's
+collection elements, canvas, ckau-book; found by the theme sweep, see the
+[reference playbook](/es-reference.md)).
 
 ## Costs (estimates)
 

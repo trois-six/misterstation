@@ -1924,7 +1924,6 @@ fn batocera_theme_variables() {
     assert!(sys.get_theme().is_batocera());
     assert_eq!(text(&sys), "Nintendo|1990|console|Nintendo|false|true");
     // known to be Batocera's now: the next system parses it once
-    assert!(BATOCERA_THEME_PATHS.with(|p| p.borrow().contains(&env.path("theme.xml"))));
     let mut n = node("unknown", &env.root, ".nes");
     n.metadata.manufacturer = "Me".to_owned();
     settings::set_string("SortSystems", "hardware");
@@ -1939,7 +1938,6 @@ fn batocera_theme_variables() {
     sys.load_theme();
     assert!(!sys.get_theme().is_batocera());
     assert_eq!(text(&sys), "|||||");
-    assert!(!BATOCERA_THEME_PATHS.with(|p| p.borrow().contains(&env.path("theme.xml"))));
 }
 
 #[test]

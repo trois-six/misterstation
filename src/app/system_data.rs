@@ -40,7 +40,7 @@ mod stats;
 mod system_info;
 
 use std::cell::{Cell, OnceCell, RefCell};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -66,7 +66,6 @@ use crate::core::paths;
 use crate::core::settings;
 use crate::core::system_conf;
 use crate::core::theme_data::binding::BoundValue;
-use crate::core::theme_data::environment::{self, DialectSetting};
 use crate::core::theme_data::{FileCacheScope, ThemeData};
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
@@ -166,9 +165,6 @@ thread_local! {
     /// `SystemData::sURNG` (`std::ranlux48` seeded by `std::random_device`
     /// in ES; any well-seeded generator gives the same behavior).
     static URNG: RefCell<StdRng> = RefCell::new(StdRng::from_os_rng());
-    /// The theme files the `auto` theme dialect found to be Batocera
-    /// themes (see [`SystemData::load_theme`]).
-    static BATOCERA_THEME_PATHS: RefCell<HashSet<String>> = RefCell::new(HashSet::new());
 }
 
 /// Batocera's `SystemData::IsManufacturerSupported`: a game system of
@@ -1890,10 +1886,10 @@ impl SystemData {
     /// A RetroPie theme gets ES's three system variables only. A Batocera
     /// theme also gets Batocera's (see [`Self::add_batocera_theme_variables`]).
     /// With the `auto` dialect the dialect is only known once the theme is
-    /// parsed: a theme file found to be a Batocera theme is parsed again
-    /// with Batocera's variables and remembered, so the other systems
-    /// sharing it get them at once (one extra parse per Batocera root file,
-    /// its files coming from the theme file cache).
+    /// parsed: a theme file found to be a Batocera theme is parsed again,
+    /// with Batocera's variables (see [`ThemeData::load_system_file`],
+    /// which remembers the file, so the other systems sharing it are parsed
+    /// once).
     pub fn load_theme(&self) {
         *self.theme.borrow_mut() = Rc::new(ThemeData::new());
 
@@ -1916,38 +1912,16 @@ impl SystemData {
             self.get_full_name().to_owned(),
         );
 
-        let dialect = environment::environment().dialect;
-        let mut batocera = match dialect {
-            DialectSetting::RetroPie => false,
-            DialectSetting::Batocera => true,
-            DialectSetting::Auto => BATOCERA_THEME_PATHS.with(|p| p.borrow().contains(&path)),
-        };
-
+        // Bug fixed: with `auto`, a theme found to be a Batocera theme was
+        // parsed a second time without Batocera's variables (its `if`
+        // conditions on them logged errors) before the third parse with
+        // them.
         let mut theme = ThemeData::new();
-        let mut result = if batocera {
-            let mut map = sys_data.clone();
-            self.add_batocera_theme_variables(&mut map);
-            theme.load_file(&map, &path)
-        } else {
-            theme.load_file(&sys_data, &path)
-        };
-
-        if result.is_ok() && theme.is_batocera() != batocera {
-            batocera = theme.is_batocera();
-            BATOCERA_THEME_PATHS.with(|p| {
-                let mut p = p.borrow_mut();
-                if batocera {
-                    p.insert(path.clone());
-                } else {
-                    p.remove(&path);
-                }
-            });
-            if batocera {
-                self.add_batocera_theme_variables(&mut sys_data);
-            }
-            theme = ThemeData::new();
-            result = theme.load_file(&sys_data, &path);
-        }
+        let result = theme.load_system_file(
+            &sys_data,
+            &|map| self.add_batocera_theme_variables(map),
+            &path,
+        );
 
         match result {
             Ok(()) => *self.theme.borrow_mut() = Rc::new(theme),

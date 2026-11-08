@@ -1199,6 +1199,10 @@ thread_local! {
     static BATOCERA_ROOTS: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
 }
 
+/// Adds variables to a theme's system variables (see
+/// [`ThemeData::load_system_file`]).
+pub type AddVariables<'a> = &'a dyn Fn(&mut BTreeMap<String, String>);
+
 /// Forgets the dialects detected so far (theme reload, environment
 /// change).
 pub fn clear_dialect_cache() {
@@ -1333,7 +1337,25 @@ impl ThemeData {
         path: &str,
         dialect: DialectSetting,
     ) -> Result<(), ThemeException> {
-        let result = self.load_file_in(sys_data_map, path, dialect);
+        let result = self.load_file_in(sys_data_map, path, dialect, None);
+        self.share_elements();
+        result
+    }
+
+    /// `loadFile` of a system's theme, in the current dialect: a theme
+    /// parsed as a Batocera theme (the `batocera` dialect, or `auto` finding
+    /// one) also gets the variables `batocera_vars` adds to `sys_data_map`
+    /// (Batocera's `SystemData::loadTheme` variables), computed only then.
+    /// With `auto`, a theme found to be a Batocera theme is parsed again
+    /// with them, never without them (its `if` conditions read them).
+    pub fn load_system_file(
+        &mut self,
+        sys_data_map: &BTreeMap<String, String>,
+        batocera_vars: AddVariables<'_>,
+        path: &str,
+    ) -> Result<(), ThemeException> {
+        let env = environment::environment();
+        let result = self.load_file_in(sys_data_map, path, env.dialect, Some(batocera_vars));
         self.share_elements();
         result
     }
@@ -1379,22 +1401,35 @@ impl ThemeData {
     }
 
     /// [`load_file_with`](Self::load_file_with) before the properties are
-    /// shared.
+    /// shared; a Batocera parse adds `batocera_vars`' variables (see
+    /// [`load_system_file`](Self::load_system_file)).
     fn load_file_in(
         &mut self,
         sys_data_map: &BTreeMap<String, String>,
         path: &str,
         dialect: DialectSetting,
+        batocera_vars: Option<AddVariables<'_>>,
     ) -> Result<(), ThemeException> {
+        let batocera_map = || {
+            batocera_vars.map_or(Cow::Borrowed(sys_data_map), |add| {
+                let mut map = sys_data_map.clone();
+                add(&mut map);
+                Cow::Owned(map)
+            })
+        };
         match dialect {
             DialectSetting::RetroPie => self.load_file_retropie(sys_data_map, path),
             DialectSetting::Batocera => {
-                self.load_file_batocera(sys_data_map, path, environment::environment())
+                self.load_file_batocera(&batocera_map(), path, environment::environment())
             }
             DialectSetting::Auto => {
                 let known = BATOCERA_ROOTS.with(|r| r.borrow().iter().any(|p| p == path));
                 if known {
-                    return self.load_file_batocera(sys_data_map, path, environment::environment());
+                    return self.load_file_batocera(
+                        &batocera_map(),
+                        path,
+                        environment::environment(),
+                    );
                 }
                 self.detection = Detection::Watching;
                 let result = self.load_file_retropie(sys_data_map, path);
@@ -1406,7 +1441,7 @@ impl ThemeData {
                 log::debug!("ThemeData: \"{path}\" is a Batocera theme");
                 BATOCERA_ROOTS.with(|r| r.borrow_mut().push(path.to_owned()));
                 *self = ThemeData::new();
-                self.load_file_batocera(sys_data_map, path, environment::environment())
+                self.load_file_batocera(&batocera_map(), path, environment::environment())
             }
         }
     }

@@ -103,6 +103,15 @@ impl Scope for ThemeScope<'_> {
         self.0.typed_variable(name)
     }
 
+    /// A theme expression's `{name}` (themes write `if="{screen.ratio} ==
+    /// '16/9'"`, `if="{system.collection}"`): Batocera's `MathExpr` reads
+    /// `name`, `${name}` and `{name}` alike from the theme's variables
+    /// (bindings to games and systems are a component's, not the theme
+    /// parser's).
+    fn binding(&self, key: &str) -> Option<Value> {
+        self.0.typed_variable(key)
+    }
+
     fn translate(&self, text: &str) -> String {
         self.0.bext().env.tr(text)
     }
