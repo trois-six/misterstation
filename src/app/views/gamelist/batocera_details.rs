@@ -184,6 +184,9 @@ type ThemedText = (
 /// per-game theme files.
 pub struct BatoceraDetails {
     images: Vec<(&'static [&'static str], Rc<RefCell<ImageComponent>>)>,
+    /// `md_thumbnail` of the grid view (ES's grid has none; the other
+    /// views have ES's).
+    thumbnail: Option<Rc<RefCell<ImageComponent>>>,
     flag: Option<Rc<RefCell<ImageComponent>>>,
     toggles: Vec<(Toggle, Rc<RefCell<ImageComponent>>)>,
     /// `(value, label)` of [`TEXTS`], when themed.
@@ -202,12 +205,24 @@ impl BatoceraDetails {
         view: &str,
         base: &mut GuiComponentBase,
     ) -> Option<Self> {
+        Self::from_theme_in(theme, view, base, false)
+    }
+
+    /// [`Self::from_theme`] for the grid view (`grid`: its `md_thumbnail`
+    /// too, the view being named after a custom view or `grid`).
+    pub fn from_theme_in(
+        theme: &Rc<ThemeData>,
+        view: &str,
+        base: &mut GuiComponentBase,
+        grid: bool,
+    ) -> Option<Self> {
         if !theme.is_batocera() {
             return None;
         }
 
         let mut d = Self {
             images: Vec::new(),
+            thumbnail: None,
             flag: None,
             toggles: Vec::new(),
             texts: Vec::new(),
@@ -223,6 +238,11 @@ impl BatoceraDetails {
             }
         }
 
+        // Batocera's DetailedContainer loads `md_thumbnail` in every view;
+        // ES's grid view has none of its own
+        if grid {
+            d.thumbnail = load_if_themed(theme, view, "md_thumbnail", false);
+        }
         d.flag = load_if_themed(theme, view, "md_flag", false);
         for (id, keys) in MD_IMAGES {
             if let Some(image) = load_if_themed(theme, view, id, false) {
@@ -265,6 +285,7 @@ impl BatoceraDetails {
     /// Every component created (for the fades of the info panel).
     pub fn components(&self) -> Vec<ComponentRef> {
         let mut out: Vec<ComponentRef> = Vec::new();
+        out.extend(self.thumbnail.iter().map(|c| gui_component::as_ref(c)));
         out.extend(self.flag.iter().map(|c| gui_component::as_ref(c)));
         out.extend(self.images.iter().map(|(_, c)| gui_component::as_ref(c)));
         out.extend(self.toggles.iter().map(|(_, c)| gui_component::as_ref(c)));
@@ -287,6 +308,18 @@ impl BatoceraDetails {
     /// The `updateControls` part for the new elements, for the selected
     /// `file`.
     pub fn update(&self, file: &FileDataRef) {
+        if let Some(thumbnail) = &self.thumbnail {
+            // a folder without one: its first game having an image
+            // (`updateFolderViewer`)
+            let mut path = file.get_thumbnail_path();
+            if path.is_empty()
+                && file.get_type() == FileType::Folder
+                && let (Some(first), _) = folder_thumbnails(file)
+            {
+                path = first.get_thumbnail_path();
+            }
+            thumbnail.borrow_mut().set_image(&path, false);
+        }
         {
             let md = file.metadata.borrow();
             for (keys, image) in &self.images {
@@ -453,6 +486,20 @@ impl BatoceraPanel {
         self.details = BatoceraDetails::from_theme(theme, view, base);
     }
 
+    /// [`Self::on_theme_changed`] of the grid view (its `md_thumbnail`
+    /// too).
+    pub fn on_grid_theme_changed(
+        &mut self,
+        theme: &Rc<ThemeData>,
+        view: &str,
+        base: &mut GuiComponentBase,
+    ) {
+        if let Some(old) = self.details.take() {
+            old.remove_from(base);
+        }
+        self.details = BatoceraDetails::from_theme_in(theme, view, base, true);
+    }
+
     /// The theme to apply for `file` (V10): the view's theme with the
     /// game's theme file appended, or the view's theme again when the
     /// previous game had one and this one has none; `None` when nothing
@@ -487,6 +534,12 @@ impl BatoceraPanel {
         if let Some(details) = &self.details {
             details.update(file);
         }
+    }
+
+    /// The grid's `md_thumbnail`, when themed (tests).
+    #[cfg(test)]
+    pub fn thumbnail(&self) -> Option<Rc<RefCell<ImageComponent>>> {
+        self.details.as_ref().and_then(|d| d.thumbnail.clone())
     }
 
     /// The components of the new elements.

@@ -452,7 +452,7 @@ impl IGameListView for GridGameListView {
 
         // Batocera (V12): the new elements of a Batocera theme
         self.batocera
-            .on_theme_changed(theme, name, &mut self.simple.base);
+            .on_grid_theme_changed(theme, name, &mut self.simple.base);
 
         // Repopulate list in case new theme is displaying a different image.  Preserve selection.
         let file = self.grid.borrow().get_selected().clone();
@@ -773,6 +773,59 @@ mod tests {
         assert_eq!(shown("snes"), (true, true));
         assert_eq!(shown("md"), (true, false));
         assert_eq!(shown("gb"), (false, true));
+    }
+
+    #[test]
+    fn a_batocera_grid_shows_its_md_thumbnail() {
+        // Batocera's DetailedContainer gives every view its `md_thumbnail`
+        // (Alekfull-ARTFLIX's box next to the game name); ES's grid has none
+        let env = setup();
+        let grid = |version: u32| {
+            format!(
+                "<theme><formatVersion>{version}</formatVersion><view name=\"grid\">\
+                 <image name=\"md_thumbnail\"><pos>0.088 0.89</pos><size>0.10 0</size>\
+                 </image></view></theme>"
+            )
+        };
+        env.write("nes/theme.xml", &grid(7));
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>A</name>\
+             <thumbnail>./a.png</thumbnail></game>\
+             <game><path>./b.nes</path><name>B</name></game></gameList>",
+        );
+        env.write("nes/a.png", "");
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = GridGameListView::new(s.get_root_folder());
+        v.set_theme(&s.get_theme());
+        v.on_show();
+        let thumbnail = v.batocera.thumbnail().expect("themed md_thumbnail");
+        assert!(thumbnail.borrow().has_image());
+        assert!(v.batocera.components().len() == 1);
+        // a game without one: nothing
+        let b = s.get_root_folder().get_children()[1].clone();
+        v.set_cursor(&b, false);
+        assert!(!thumbnail.borrow().has_image());
+
+        // a custom view (the view is named after it, Alekfull-ARTFLIX's
+        // "CoinOps Details")
+        v.set_theme_name("Details");
+        let custom = "<theme><formatVersion>7</formatVersion><view name=\"grid\"/>\
+             <customView name=\"Details\" inherits=\"grid\">\
+             <image name=\"md_thumbnail\"><pos>0.088 0.89</pos><size>0.10 0</size>\
+             </image></customView></theme>";
+        env.write("nes/theme.xml", custom);
+        s.load_theme();
+        v.set_theme(&s.get_theme());
+        assert!(v.batocera.thumbnail().is_some());
+
+        // a RetroPie theme: ES's grid
+        env.write("snes/theme.xml", &grid(6));
+        let s = add_system(&env, "snes", &["a.nes"]);
+        let mut v = GridGameListView::new(s.get_root_folder());
+        v.set_theme(&s.get_theme());
+        assert!(v.batocera.thumbnail().is_none());
     }
 
     #[test]
