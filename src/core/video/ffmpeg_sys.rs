@@ -47,6 +47,11 @@ pub const SWS_FAST_BILINEAR: c_int = 1;
 #[cfg_attr(target_arch = "arm", allow(dead_code))]
 pub const SWS_BILINEAR: c_int = 2;
 
+/// The spare bytes kept after a converted frame for swscale's vector
+/// writes past the last row (AVX-512 writes 64 bytes at a time; 256
+/// covers a whole vector of every converter with room to spare).
+pub const SWS_TAIL: usize = 256;
+
 /// What [`Media::next`] produced.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Decoded {
@@ -118,11 +123,22 @@ impl Media {
 
     /// Scales the last video frame to `w`x`h` RGBA into `dst`
     /// (`w * h * 4` bytes).
-    pub fn convert(&mut self, dst: &mut [u8], w: u32, h: u32) -> bool {
-        if dst.len() < w as usize * h as usize * 4 {
+    ///
+    /// swscale's SIMD converters write whole vectors: a row whose size is
+    /// not a multiple of theirs is written past its end (into the next
+    /// row, which is written after it). The last row's excess goes to
+    /// [`SWS_TAIL`] bytes of spare capacity kept after the frame (never
+    /// read); without them a 618-pixel wide frame corrupted the heap on
+    /// x86-64.
+    pub fn convert(&mut self, dst: &mut Vec<u8>, w: u32, h: u32) -> bool {
+        let len = w as usize * h as usize * 4;
+        if dst.len() < len {
             return false;
         }
-        // SAFETY: dst holds h rows of w*4 bytes.
+        // only grows: no allocation once the buffer has its tail
+        dst.reserve(len + SWS_TAIL - dst.len());
+        // SAFETY: dst holds h rows of w*4 bytes followed by at least
+        // SWS_TAIL bytes of capacity, the most swscale writes past them.
         unsafe {
             ms_video_convert(
                 self.raw,
