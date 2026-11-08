@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera theme dialect: rendering in the core components"
-description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
+description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:45:59Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T14:33:48Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -45,6 +45,8 @@ sources:
   - { id: batocera43-image, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageComponent.cpp, title: "Batocera 43.1 ImageComponent.cpp (setPlaylist, getMaxSizeInfo, update)" }
   - { id: batocera43-imageio, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/ImageIO.cpp, title: "Batocera 43.1 ImageIO.cpp (loadFromMemoryRGBA32, adjustPictureSize)" }
   - { id: batocera43-texturedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (initImageFromMemory, setMaxSize, isMaxSizeValid)" }
+  - { id: batocera43-shaders, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/2c29a330e487210a7d51ad2650bb7b280ea44c86/resources/shaders, title: "Batocera 43.1 resources/shaders (shadow, scanlines, border, crt, blur)" }
+  - { id: batocera43-gles20, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers/Renderer_GLES20.cpp, title: "Batocera 43.1 Renderer_GLES20.cpp (drawTriangleStrips: outputSize, inverted rendering)" }
 ---
 
 # Batocera theme dialect: rendering in the core components
@@ -669,9 +671,10 @@ tests one `Option` per picture.
   cell's first texel, as the shader samples it; one pass copying whole
   rows, no allocation). The snapshot image gets the video's shader
   (Batocera's `mStaticImage.setCustomShader`,
-  `ImageComponent::set_custom_shader`), baked as an image's. Not rendered
-  on pictures (see "Deferred"): `shadow`, `scanlines`, `crt`, `blur`,
-  `border` and theme GLSL files.
+  `ImageComponent::set_custom_shader`), baked as an image's. `shadow`,
+  `scanlines` and `border` are drawn as geometry with the picture (below);
+  `crt`, `blur` and theme GLSL files are not rendered on pictures (see
+  "Deferred").
 * `minSize` (Batocera's `setMinSize`, `batocera` dialect): the video
   covers the box, its overflowing sides cut equally (`crop`). The player
   lays the box out as with `size`; `VideoBase::picture_crop` gives the
@@ -689,6 +692,85 @@ tests one `Option` per picture.
   bilinear on the A9 FFmpeg build; libVLC is asked for pictures of that
   size, `video::smooth_video_size`), instead of the video's size
   magnified by the renderer with ES's nearest filter.
+
+### Video shaders drawn as geometry
+
+On an opaque picture, three of Batocera's shaders[^batocera43-shaders]
+draw simple shapes; `picture_shader.rs` (`VideoBase::draw_picture`) draws
+those shapes with the picture, as rectangles every renderer draws, with
+nothing done per picture on the decoder thread. Batocera gives a video's
+shader `outputSize` = the quad's size with its height negated (the
+picture's rows go down: "inverted rendering"[^batocera43-gles20]), which
+decides where the shapes go:
+
+* `shadow` (`shadowOffset`, default 6, in the quad's units): the
+  picture drawn in the quad's top-left `w - o` by `h * h / (h + o)`, and
+  the shadow (the picture's opaque area moved by the offset: `[o - o²/w,
+  w - o²/w] x [o h / (h + o), h]`) seen as two black rectangles at half
+  the picture's alpha, right of the picture and under it. Pixel centers
+  match the shader's evaluated per pixel (`picture_shader` tests); the
+  shader's 3-direction blur (two levels of alpha over about two texels of
+  the video on each side of the shadow's edges) is not drawn. A negative
+  offset puts the shadow under the picture: only the picture moves.
+* `scanlines`: every other screen row darkened to half (`rgb / 2`), GL's
+  rows (`mod(gl_FragCoord.y, 2.0) < 1.0`: even rows counted from the
+  bottom), as the screen effects. Over an axis-aligned picture: one black
+  rectangle at half alpha per dark row, in screen space (the renderers'
+  flat fill, half the picture's pixels); rotated, the same quad again
+  sampling a 1x2 texture (black at half alpha, transparent, made on first
+  use) with texture coordinates following the screen rows (affine in the
+  screen position: exact for any transform). The shader's `saturation`
+  uniform (the theme's, else the element's) goes to the picture effects.
+* `border` (`borderSize`, `borderColor`, `innerShadowSize`,
+  `innerShadowColor`, `outerShadowSize`, `outerShadowColor`; below 1 a
+  fraction of the quad's height): the picture drawn inside the outer
+  shadow and the border, sampled through the shader's mapping
+  (`x / (1 - 2 d) - d`, `y * (1 + 2 d) - d`, `d` = half the border plus
+  the outer shadow over the side), then the bands, one rectangle per
+  side: the outer shadow (its color fading out toward the edge), the
+  border, the inner shadow (its color fading out inward, over the
+  picture). The file was missing from the bundled shaders:
+  `resources/shaders/border.glsl` is written for MiSTerStation so that
+  the path resolves.
+
+The snapshot image keeps its own handling: `shadow` is baked into it,
+`scanlines` and `border` are not drawn on it.
+
+Costs: see "Effects without a GPU" (callgrind counts of
+`picture_shader::bench_picture_shaders`). End to end, the harness's
+`gamelist-video-plain`, `-shadow`, `-scanlines` and `-border` scenarios
+(`MS_FEATURES=ffmpeg scripts/profile-screens.sh --app ms ...`: a
+generated `batocera` theme's detailed `md_video`, 589 x 331 at
+1280x720, playing a generated 320x240 H.264 snap) draw 49, 51, 215 and
+57 commands per frame while the video plays; their CPU times on the
+development machine, shared with other builds at the time, varied more
+between runs than between shaders (12.7 to 23.9 % of a core while
+playing), so the instruction counts are the reference until the
+DE10-Nano measures them.
+
+### Fade-in and snapshot (Batocera's `VideoComponent`)
+
+A video of a `batocera` theme follows Batocera 43.1's
+`VideoComponent`[^batocera43-video] (RetroPie themes keep ES's fade from
+black over 200 ms):
+
+* a delayed video shows its snapshot, opaque, for the whole delay
+  (Batocera fades nothing until the video plays); once its first picture
+  is ready the picture's opacity goes from 0 to 1 over 400 ms
+  (`FADE_TIME_MS`), as `fade^3` (`updateColors`); not drawn at all while
+  it is 0. The snapshot is drawn under it, fading out (`1 - fade^3`) and,
+  with a start `effect` (`scaleSnapshot`: `effect` other than `none`),
+  shrinking with it; the start effects (`bump`, `size`) last the 400 ms;
+* the picture's alpha is the `color`'s times the component's opacity
+  (Batocera's `updateColors`: the info panel's fades and opacity
+  storyboards reach the picture; ES's video ignores its opacity), the
+  fade left out while a storyboard animating `opacity` runs, the start
+  effect while one animating `scale` runs;
+* the snapshot plays the element's `snapshot` storyboard
+  (`mStaticImage.applyStoryboard(elem, "snapshot")`), started when the
+  video shows (`VideoVlcComponent::onShow`), which then sets its opacity
+  and scale itself; a video without one gives its snapshot no Batocera
+  state.
 
 ## Video extras
 
@@ -721,8 +803,8 @@ extras are logged and skipped as before.
   `startVideo`)[^batocera43-vlc].
 * Start: a video of a `batocera` theme without start delay (or in the
   `instant` power-saver mode) shows at once when its first picture is
-  ready (Batocera's `onVideoStarted`); delayed videos and RetroPie themes
-  keep ES's fade from black.
+  ready (Batocera's `onVideoStarted`); delayed videos fade in over their
+  snapshot (above); RetroPie themes keep ES's fade from black.
 * Playlists (system view only, Batocera's `loadExtras`)[^batocera43-systemview]:
   a `{random}` path plays a random game video of the system
   (`src/app/system_random_playlist.rs`, Batocera's `SystemRandomPlaylist`[^batocera43-random]:
@@ -730,7 +812,14 @@ extras are logged and skipped as before.
   the next existing one), a `.m3u` path the videos of the list (the image
   playlists' `M3uPlaylist`: in order unless `#RANDOM`, `#RESETONSHOW`
   takes a new one at each show). At the end of a video the next one plays;
-  an empty list gives the `default` video, else none.
+  an empty list gives the `default` video, else none. A playlist without
+  start delay and without snapshot skips the first 0.7 s of its videos
+  (`:start-time=0.7`, "most videos have a fader"), at each loop too:
+  libVLC gets the option, the FFmpeg decoder decodes and drops the
+  pictures and sounds before (`Session::set_start_us`; like libVLC, from
+  the key frame before, at the start of the file for most snaps: about
+  20 pictures decoded, not converted, before the first one shows: 0.2 to
+  0.3 s of one A9 core for a 320x240 snap).
 * Which video plays: the system view shows the selected system's extras
   and hides the others at each cursor change (Batocera's `activateExtras`),
   except the system the cursor left, whose extras stay shown until the
@@ -1146,6 +1235,8 @@ frame; here:
 | `screenshader` `grayscale` / `negative` / `scanlines` (copy + pass + texture per frame) | recorded per frame (`push_screen_effect`), applied while the dirty rows are copied to the framebuffer (`Blitter`), or to a copy of the dirty area for other surfaces | a few operations per changed pixel; 0 on a static screen; the shadow frame stays clean |
 | `fadeShader` blur behind menus (kawase 5/9 passes at full size) | `MenuBackgroundShader`: the frozen frame read back once (`capture_frame`), reduced 2x (360 lines) or 4x (720 lines), three box passes each way, bilinear upsample, cached until the stack is back to one GUI | 360p: about 5 to 15 ms once, 0.9 MB while a menu is open; 0 per frame |
 | `menuShader` (post-process shader of the menu frame, e.g. carbon's `gaussianblur.glsl` or `blur.glsl`, each frame on its first draw, cached) | `MenuShaderLayer`: the commands recorded so far rasterized over the frame's inside plus 50 px (`rasterize_recorded`), the same reduced-resolution blur (carbon's disc: same deviation, 65 / 49 gain), the inside kept as a texture until the frame moves; skipped while the frame is opaque | 360p: about 22 M instructions (36 ms) once per menu opened, 341 KB while it is open; 0 per frame |
+| video `<shader>` `shadow` / `scanlines` / `border` (a fragment shader over the quad, every frame) | rectangles drawn with the picture (`picture_shader`), on every renderer | software renderer, x86-64 instructions per drawn picture (callgrind on `picture_shader::bench_picture_shaders`: a 320x240 picture at 294x144, the DE10-Nano's default detailed box, / at 640x480; the frame with the plain picture: 2.55 M / 18.3 M): shadow -0.11 M / -0.29 M (the picture is smaller), scanlines +0.31 M / +1.78 M, border (6 px border, 8 px inner shadow) +0.53 M / +1.48 M; on the A9 (about 1.6 ms per million, the ratio of the menu blur's estimate) scanlines about 0.5 ms and border 0.9 ms per picture at 294x144, 1.5 to 3 % of a core at 30 pictures a second (about 3 ms, 9 %, at 640x480); only when a picture changes; nothing on the decoder thread |
+| video `<shader>` `crt`, `blur` | not rendered on pictures (see "Deferred") | 0 |
 | `crt`, region `blur`, custom GLSL; `pixelate` as a screen shader | not rendered by the software renderer (like Batocera's GL 2.1 renderer) | 0 |
 
 Scanline rows follow GL's row parity (rows counted from the bottom).
@@ -1169,6 +1260,9 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | Nine-patch pulse | 0 | 0 | 54 vertex colors 30 times per second, the nine-patch's area redrawn (a 300x200 tile: 0.5 to 1 ms per step, 2 to 3 % of a core) |
 | Infinite storyboards | 0 | 0 | at most 30 updates per second: half the rasterization of a 60 Hz loop (a full-screen rotating background at 360p: 4 to 9 ms per drawn frame) |
 | Video pictures | 0 | 0 | see above; 0 for videos without them |
+| Video shaders as geometry | 0 | 0 | 2 (shadow), one per dark row (scanlines: 72 at 144 rows) or 4 to 12 (border) more draw commands per drawn frame; nothing on the decoder thread; the 1x2 scanline texture (8 bytes) made only for a rotated video |
+| Batocera fade-in | 0 | the snapshot drawn under the video for 400 ms after each start | the video's area redrawn each frame of the 400 ms (it changes every picture anyway); the opacity test per drawn picture |
+| Snapshot storyboard | the storyboard list `Rc` shared with the theme | started at each show | the animated properties while it runs; nothing for videos without one |
 | Animated images | the file read, the first frame decoded (a 320x240 GIF: about 2 to 5 ms) | 0 | per frame change: one frame decoded and composited (320x240: 2 to 5 ms), the texture updated (`w x h` pixels), the image's area redrawn; memory: the file, the canvas and the frame buffer (about `2 x w x h x 4` bytes) plus the texture, counted in `MaxVRAM`; 0 while not drawn |
 | `.m3u` playlists | the list read and its images `stat`ed once | 0 | one texture switch per delay (10 s by default), a load the first time each image shows; 0 while not drawn |
 | `shared` false | 0 | 0 | one more texture of the file |
@@ -1214,10 +1308,19 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   video of each system it passes). The `{random}` and `.m3u` lists, and
   the `{random...}` image lists, are read the first time the system is
   selected (Batocera reads every system's when the view is built). A bound or `{random}` path is never
-  opened as a file name (Batocera tries to). A playlist's video does not
-  skip its first 0.7 s (Batocera's `:start-time=0.7` for undelayed
-  playlists without snapshot). A delayed video fades in from black over
-  200 ms (Batocera: its opacity, over 400 ms).
+  opened as a file name (Batocera tries to).
+* Video shaders as geometry: the `shadow`'s blurred edges (about two
+  texels of the video) are hard; the `border`'s bands keep square
+  corners (Batocera's follow the distance to the nearest edge, mitered,
+  rounded with the shader's `cornerRadius`), the corner squares of the
+  outer and inner shadows fade along one axis only; with `minSize` the
+  shapes follow the box (Batocera's shader works in the cropped texture
+  coordinates); the element's `roundCorners` rounds the picture inside
+  the shadow or the border (Batocera clips the whole quad with its
+  stencil); the scanlines darken the transparent corners of a rounded
+  picture too, and follow the screen's rows before `ScreenRotate` (GL's
+  rows are the rotated framebuffer's); the shapes are drawn over a
+  picture that is not opaque as over an opaque one (videos are).
 * Grid tile video: the player is created when a tile with a video is
   first selected (Batocera creates one per tile with the theme), and the
   existence of the video file is checked by the player opening it
@@ -1344,25 +1447,36 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 ## Deferred
 
-* Video `<shader>`s without a cheap per-picture equivalent: `shadow`
-  shrinks the picture inside its quad and blurs its alpha (a resampling
-  pass over every picture; on an opaque video it could be drawn as
-  geometry instead: the picture's quad shrunk and a translucent shadow
-  quad, not done); `scanlines` darkens every other display row (exact per
-  picture only when the picture is converted at the drawn size and the
-  video doesn't move: the decoder thread would need the screen row
-  parity); `crt` (curvature and mask, many taps per pixel), `blur` (a
-  convolution per picture) and `border` (an outline outside the quad)
-  would cost a full extra pass per picture or per frame on the A9; theme
-  GLSL files can't run without a GPU. The pictures are drawn without
-  them; the snapshot image gets the shader as images do (only the
-  shaders images bake are drawn).
+* Video `<shader>`s without a cheap equivalent, drawn without their
+  effect (the snapshot image gets the shader as images do, only the
+  shaders images bake being drawn):
+  * `crt`: per screen pixel a sharpened sample of the video
+    (`i + 4 f^3`), a low / high curve per half texel row, a square, a
+    magenta / green mask on the screen's columns, `pow(c, 0.45)` and a
+    saturation mix. The curves fold into four 256-entry tables per
+    channel, but the rows split each video row in two and the mask follows
+    the screen's columns: the picture would have to be converted at the
+    drawn size on the decoder thread (a 320x240 snap in the default
+    294x144 box: 42,000 pixels, about 2 ms with the tables; at 1080p a
+    912x672 box: 613,000 pixels, the scaler's output four to eight times
+    larger than the video's, 10 to 20 ms per picture: 30 to 60 % of an A9
+    core at 30 Hz, above the budget left by the decoder) and know the
+    picture's screen column parity, which moves with the start effects
+    and storyboards;
+  * `blur` (`blur` default 3: the center times `int(blur * 1.4)` plus
+    `int(blur * 1.4) * (int(blur) - 1)` taps at whole texels of the
+    video; 4 + 8 for the default, axis-aligned): a convolution of each
+    picture at the video's size on the decoder thread, about 77,000
+    pixels x 12 taps x 3 channels for a 320x240 snap: 3 to 5 ms per
+    picture on the A9 (10 to 15 % of a core at 30 Hz, a sixth of the
+    decoding itself), 3 times that with `blur` 5 (7 directions x 4
+    radii), plus a second picture buffer; left out while no theme
+    measured on the cabinet needs it;
+  * theme GLSL files can't run without a GPU.
 * Grid tiles: bindings of the default gridtile's themed children; forced marquees of virtual folders
   (`logoBackgroundImage`); `gridtile.image` shaders of the `:selected`
   variant (the default element's `<shader>` applies).
 * `.m3u` items that are themselves animations show their first frame.
-* The video snapshot's own storyboard (`mStaticImage.applyStoryboard(elem,
-  "snapshot")`).
 * Batocera's `FontScale` (every other font, theme fonts included, 1.31
   times larger below 720 lines and 1.5 times below 320, feature M2):
   applied on a Batocera installation only, with every theme (see "Menu
@@ -1417,7 +1531,12 @@ APNG blending and memory (`animated_image`), `.m3u` parsing and timing
 (`image_grid_component`), the vertical marquee fades
 (`text_component`: the cuts and ramps, a themed marquee's glyphs), video
 `minSize`, `linearSmooth` and `<shader>`, the snapshot's shader
-(`video_component`), `pixelate` against a per-texel reference
+(`video_component`), the shadow against the shader evaluated per pixel,
+the scanline rows against GL's parity (rectangles and the turned
+textured quad), the border's bands (`picture_shader`), the shapes drawn
+with the picture, Batocera's fade-in over the snapshot, the `snapshot`
+storyboard, the playlists' start time (`video_component::batocera`
+tests), the decoder's start time at each loop (`decoder`), `pixelate` against a per-texel reference
 (`renderer::effects`), libVLC's smooth size (`video`), the grid tile's
 video: created only when selected, the grid's delay, the `:videoplaying`
 mix, the image hidden under the video (`grid_tile_component`), the

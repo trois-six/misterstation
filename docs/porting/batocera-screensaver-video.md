@@ -4,7 +4,7 @@ title: "Batocera screensaver and video: game info overlay, decorations, clock, c
 description: "How MiSTerStation adds Batocera's screensaver options (clock, marquee, decorations, custom video folder, game info, stop music) and video behaviors (pause under menus, end-of-video reporting for the boot video and the screensaver, OptimizeVideo, libVLC options, video theme properties), with their costs on the DE10-Nano and what is not rendered without a GPU."
 tags: [batocera, screensaver, video, ffmpeg, vlc, boot-video, theme, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:16:24Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:19:31Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (SV1-SV9, VI1-VI6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -174,14 +174,14 @@ the screensaver when `VideoAudio` was off).
 
 | Property | Rendered |
 |---|---|
-| `effect` (`bump` default, `size`, `slideRight`, `none`) | yes: while a delayed video fades in, its scale follows Batocera's curve (bump: `sin(pi/2 f) + sin(pi f)/2`; size: cubic ease out) around its origin; `slideRight` is commented out in Batocera, drawn as `none` |
+| `effect` (`bump` default, `size`, `slideRight`, `none`) | yes: while a delayed video fades in (its opacity, over 400 ms, over its snapshot), its scale follows Batocera's curve (bump: `sin(pi/2 f) + sin(pi f)/2`; size: cubic ease out) around its origin, the snapshot shrinking unless the effect is `none`; `slideRight` is commented out in Batocera, drawn as `none` |
 | `loops` | yes |
 | `audio` | yes (mute) |
 | `enabled` | yes (disabled: paused, or never started) |
 | `color` | yes: multiplies the vertex color (no per-pixel cost) |
 | `snapshotSource`, `defaultSnapshot` | stored (`Configuration::snapshot_source`) / default image of the snapshot; the views choose the snapshot media |
 | `roundCorners`, `saturation` | yes: applied to each picture where the player converts it (FFmpeg: on the decoder thread after `sws_scale`; libVLC: before the upload), see [the rendering notes](/porting/batocera-theme-rendering.md); `roundCorners` rounds the snapshot image too; `saturation` keeps values above 1 (as for images) |
-| `<shader>` | `grayscale`, `negative` and `pixelate` applied to each picture with the other picture effects; the snapshot image gets the shader (baked as an image's); `shadow`, `scanlines`, `crt`, `blur`, `border` and theme GLSL files not rendered on pictures, see [the rendering notes](/porting/batocera-theme-rendering.md) |
+| `<shader>` | `grayscale`, `negative` and `pixelate` applied to each picture with the other picture effects; `shadow`, `scanlines` and `border` drawn as rectangles with the picture; the snapshot image gets the shader (baked as an image's); `crt`, `blur` and theme GLSL files not rendered on pictures, see [the rendering notes](/porting/batocera-theme-rendering.md) |
 | `minSize` | yes: the video covers the box, its overflowing sides cut equally (texture coordinates cropped; the FFmpeg player converts pictures to the covering size); the snapshot fits in the box |
 | `linearSmooth` | yes: pictures converted to the drawn size even when larger (FFmpeg's scaler interpolates; libVLC is asked for pictures of the drawn size) |
 | `path` (video extras) | not rendered: no `video` extra kind is registered (ES has no video extras) |

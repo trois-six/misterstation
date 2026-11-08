@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera game list views: buttons, letters, search, parent folder, breadcrumb, info panel elements, per-game themes, bindings"
-description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview, Batocera's new info panel elements, per-game theme files and the game bindings, with their costs and how each stays free when unused."
+description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview and its thumbnail grid, Batocera's new info panel elements and the detailed view's `md_video`, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:31:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T14:04:41Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -41,7 +41,8 @@ Batocera-dialect themes[^theme].
 | V7 parent folder | `ISimpleGameListView::{create_parent_folder_data, shows_parent_folder}`, `basic_populate_list`, `launch_selected_game` |
 | V8 breadcrumb | `ISimpleGameListView::{folder_path, update_folder_path}`, `game_binding::bread_crumb_path` |
 | M8 media during fast scrolling | `detailed_game_list_view::is_scrolling_without_medias` |
-| V9 folder preview | `batocera_details::folder_preview`, `detailed_game_list_view::show_folder_preview` |
+| V9 folder preview | `batocera_details::{folder_preview, folder_thumbnails, FolderGrid}`, `detailed_game_list_view::show_folder_preview` |
+| Detailed view `md_video` | `DetailedGameListView::apply_video_theme`, `batocera_details::{detailed_view_has_video, md_video_flags}` |
 | V10 per-game theme files | `BatoceraPanel::per_game_theme`, `BatoceraDetails::per_game_theme_file` |
 | V12 new elements | `batocera_details::BatoceraDetails` |
 | V12 bindings | `game_binding::GameBindingSource`, `SimpleGameListView::update_theme_extras_bindings` |
@@ -145,11 +146,27 @@ mouse click), see "Changes needed elsewhere".
   Batocera.
 * V9 folder preview, in every dialect: a folder without description shows
   "This folder contains N game(s), including:" and its first six
-  displayed entries, and, when it has no image, the image of its first
-  game having one. Cost: the folder's display list (one pointer per
-  entry) and one image path lookup per game until one is found, on cursor
-  moves onto a folder only. The 3x2 thumbnail mosaic of Batocera is not
-  drawn (it needs image children inside `ImageComponent`).
+  displayed entries. When one of its games has an image
+  (`updateDetailsForFolder`[^b43-detailed]): a `md_video` showing
+  snapshots (`showSnapshotNoVideo`, or `showSnapshotDelay` with a delay)
+  plays nothing and shows the thumbnail grid in its box (the first game's
+  snapshot when no game has a thumbnail); without one, a folder without
+  an image shows the grid in place of its image (the square the image
+  takes for Batocera's 8x8 `:/blank.png`, or its resized box); next to a
+  video showing snapshots, the image of the first game (the detailed,
+  grid and carousel views; the video view's image stays the folder's).
+  The grid (`FolderGrid`, Batocera's `createFolderGrid`) is up to six
+  thumbnails of the folder's games in 3 columns of 2 rows, filled column
+  by column, each fitted in its cell less 0.4 % of the screen height on
+  each side, at its cell's top-left corner, sampled smoothly; one
+  component per view, made for the first folder shown, a child of the
+  view at its host's top-left corner and depth, faded with the panel,
+  hidden on games. Cost: the folder's display list (one pointer per
+  entry), one image path lookup per game until one is found and six
+  thumbnail lookups (Batocera looks up every game's thumbnail), on
+  cursor moves onto a folder only; six image components (about 3 KB) and
+  their textures (six thumbnails, counted in `MaxVRAM`) once a folder was
+  shown.
 * V12 elements (`BatoceraDetails`, Batocera themes only): `md_marquee`
   (Batocera's info panel has no other marquee: with a Batocera theme the
   detailed, video and grid views hide ES's marquee and no longer load its
@@ -210,9 +227,25 @@ mouse click), see "Changes needed elsewhere".
   decision; they can't set `snapshotSource`: the image); elsewhere they
   keep the thumbnail. Cost: none for the default source
   (image paths already read for the panel); one `stat` per cursor change
-  for the sources whose file must exist. Not done: the detailed view's
-  `md_video` (Batocera creates it when the theme defines one) and the
-  folder snapshot (Batocera's folder thumbnail grid).
+  for the sources whose file must exist. With a Batocera theme every view
+  themes its `md_video` with Batocera's `ALL ^ PATH` (ES's views pass
+  their position, size, depth, rotation, visibility and delay only), so
+  its `color`, `saturation`, `roundCorners`, `<shader>`, `audio`,
+  `effect`, storyboards and the snapshot's `snapshot` storyboard apply.
+* The detailed view's `md_video` (`DetailedContainer::createVideo`[^b43-detailed]):
+  with a Batocera theme (and on a Batocera installation with any theme)
+  whose detailed view defines a visible `md_video`, the view gets a
+  video: by default at the image's place (`0.25 w`, `0.4 h`, origin at
+  its center, `0.48 w` by `0.4 h`), a 2 s delay, depth 31, the game's
+  image as its snapshot, then themed with `ALL ^ PATH`. Next to it ES's
+  image is hidden unless the theme defines `md_image` (Batocera makes it
+  only then); the launch animation starts from the video's center. After
+  a theme change the new video gets the selected game's media at once
+  (Batocera updates the panel then). A theme without one hides it
+  (stopped, no media). RetroPie themes outside a Batocera installation
+  keep ES's detailed view. Cost: nothing without `md_video`; with it,
+  one video component (about 1.2 KB) and what a game list video costs
+  (see [the video notes](/porting/core-video.md)).
 * Grid view media with a Batocera theme: Batocera's grid has no default
   `md_marquee`, `md_image` or `md_video`; `DetailedContainer` creates
   them only when the view defines them as elements of their own type (an
@@ -281,7 +314,8 @@ save states.
 | Random, favorites only, text filter | one pass / one filter apply and view reload per press | nothing |
 | `. .` entry | one small `FileData` per populate inside a folder | nothing at the root |
 | Breadcrumb | one `TextComponent` and a walk to the root per populate | not created |
-| Folder preview | the folder's display list per cursor move onto a folder | nothing on games |
+| Folder preview | the folder's display list and up to six thumbnail lookups per cursor move onto a folder; the grid's six images once a folder was shown | nothing on games; no grid before a folder |
+| Detailed `md_video` | one video component; the selected game's video decoding as in the video view | nothing without `md_video` (RetroPie themes) |
 | V12 elements | one component per themed element; a few cached `exists` per cursor change | `None` (RetroPie themes) |
 | Per-game themes | up to 4 cached `exists` per cursor change; one parse when the file changes | nothing without `gameextras` |
 | Bindings | lookups only for bound properties, per cursor change | not called |
@@ -313,7 +347,6 @@ JUMP TO and SELECT RANDOM GAME in the list options
 
 | File (owner) | Change |
 |---|---|
-| `src/core/components/image_component.rs` | V9 mosaic: image children (a 3x2 `ComponentGrid` of thumbnails) inside the image (`show_folder_preview` shows the first game's image only) |
 | `resources/flags/` | the flag images `md_flag` asks for (`:/flags/<flag>.png`, V4 resources) are not bundled |
 | Theme elements, mouse | an `action` theme property (not in `element_map.rs`) and mouse clicks calling `SimpleGameListView::on_action`; needs the mouse input of I8 (see the [input notes](/porting/batocera-input.md)) |
 | Main loop / view controller | optional: keep frames coming with `is_button_held()` if `wake_in` is not enough on a platform |
@@ -328,7 +361,10 @@ JUMP TO and SELECT RANDOM GAME in the list options
   favorite, short Y text filter popup, X without save states, letter
   jumps with wrap-around, Unicode and Hangul letters, bindings (game,
   system, chains, metadata types, global), breadcrumbs, game time texts,
-  the folder preview, a Batocera theme's new elements (created only when
+  the folder preview and its thumbnail grid (made for the first folder,
+  six of eight thumbnails column by column, hidden on games), the
+  detailed view's `md_video` (Batocera themes only, placed and shaded by
+  the theme, the image hidden next to it, none with a RetroPie theme), a Batocera theme's new elements (created only when
   themed, favorite toggles, game time) and per-game theme files applied
   and removed; the grid view's media shown only when a Batocera theme
   defines them as elements of their own type (not for a `<control>`),

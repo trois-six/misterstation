@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T20:41:51Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:19:31Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -281,7 +281,11 @@ undelayed start without fade) are described in [the theme rendering
 notes](/porting/batocera-theme-rendering.md), "Video extras": their player
 comes from `video::create_extra_video_component` (`VideoComponent::new_extra`,
 `VideoVlcComponent::new_extra`, `VideoFfmpegComponent::new_extra`: no
-subtitles, no title folder).
+subtitles, no title folder). Their playlists skip the first 0.7 s of each
+video: libVLC's `:start-time=0.7`, and in the FFmpeg player
+`Session::set_start_us` (each playback and loop starts there: the
+pictures before are decoded but not converted, the sounds before not
+resampled; the clock starts at the first picture shown).
 
 ## Follow-ups
 
