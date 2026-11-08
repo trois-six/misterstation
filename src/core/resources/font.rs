@@ -2183,7 +2183,11 @@ mod tests {
     /// The chain of a machine without system fonts (MiSTer Linux): the
     /// bundled fonts of `resources/fonts/`, found through the cwd.
     fn with_bundled_chain_only<R>(f: impl FnOnce(&Vec<FallbackFont>) -> R) -> R {
-        let chain = Rc::new(build_fallback_chain(Vec::new(), false, resolve_bundled_font));
+        let chain = Rc::new(build_fallback_chain(
+            Vec::new(),
+            false,
+            resolve_bundled_font,
+        ));
         TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = Some(chain.clone()));
         let result = f(&chain);
         TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = None);

@@ -10,6 +10,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::detailed_game_list_view::is_scrolling_without_medias;
+use super::game_binding::TemplateBindingSource;
 use super::game_name_formatter;
 use super::i_game_list_view::{self, IGameListView, add_child};
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
@@ -20,7 +21,8 @@ use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
 use crate::app::system_data;
 use crate::app::views::view_controller;
 use crate::core::components::i_list::IListComponent;
-use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
+use crate::core::components::theme_ext;
+use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
@@ -69,6 +71,18 @@ impl BasicGameListView {
                     && file.get_type() == FileType::Game
                     && file.metadata.borrow().get("favorite") == "true"
             })));
+            // Batocera themes' <itemTemplate>: each row's instance is bound
+            // to its game, with the row's name as its label (only called
+            // when the theme has a template)
+            list.set_item_template_binder(Some(Rc::new(
+                |file: &FileDataRef, label: &str, instance: &ComponentRef| {
+                    let size = instance.borrow().get_size();
+                    theme_ext::update_bindings(
+                        instance,
+                        &TemplateBindingSource::new(file.clone(), label, size),
+                    );
+                },
+            )));
         }
         add_child(&mut v.simple.base, v.list.clone());
 

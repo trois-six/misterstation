@@ -331,6 +331,24 @@ SCENARIOS = {
         "apps": ["ms"],
         "steps": GAMELIST_STEPS,
     },
+    "gamelist-basic-batocera": {
+        "desc": "Basic game list with Batocera's carbon theme (200 games: its text list's "
+                "itemTemplate rows, scrollbar and lines)",
+        "home": "media",
+        "theme": "carbon-batocera",
+        "settings": {"ThemeSet": "carbon-batocera", "GamelistViewStyle": "basic"},
+        "apps": ["ms"],
+        "steps": GAMELIST_STEPS,
+    },
+    "gamelist-detailed-batocera": {
+        "desc": "Detailed game list with Batocera's carbon theme (200 games: its text list's "
+                "glow, extra text colors, scrollbar and lines)",
+        "home": "media",
+        "theme": "carbon-batocera",
+        "settings": {"ThemeSet": "carbon-batocera", "GamelistViewStyle": "detailed"},
+        "apps": ["ms"],
+        "steps": GAMELIST_STEPS,
+    },
     "large-gamelist": {
         "desc": "30 systems: carousel steps, then the 5,000-game list: enter, held down, pages",
         "home": "large",
