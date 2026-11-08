@@ -147,6 +147,37 @@ fn load_batocera_tile<T: ImageGridObject>(tile: &mut GridTileComponent, name: &s
     tile.set_cheevos(object.has_cheevos());
 }
 
+/// Batocera's `autoLayout` with a zero axis (`batocera` themes): the
+/// missing count of columns (or rows) is computed from the other, the
+/// proportion of the grid (its themed `size`, else the screen's) and the
+/// `cellProportion` of a cell (width / height, default 1). carbon's
+/// `Icons` view (`0 2`, cells of 0.99) gets 4 columns of 2 rows on a
+/// 16:9 screen; ES ignores such a layout (the tiles keep their size).
+fn batocera_auto_layout(layout: Vec2, elem: &ThemeElement, properties: u32, screen: Vec2) -> Vec2 {
+    let mut proportion = screen.x / screen.y;
+    // (the grid's parent is the screen-sized view)
+    if properties & theme_flags::SIZE != 0 && elem.has("size") {
+        let size = elem.get_vec2("size") * screen;
+        if size.y != 0.0 {
+            proportion = size.x / size.y;
+        }
+    }
+    let mut cell = 1.0;
+    if elem.has("cellProportion") {
+        cell = elem.get_float("cellProportion");
+        if cell == 0.0 {
+            cell = 1.0;
+        }
+    }
+    let mut layout = layout;
+    if layout.y == 0.0 {
+        layout.y = math::round(layout.x / proportion * cell);
+    } else if layout.x == 0.0 {
+        layout.x = math::round(layout.y * proportion / cell);
+    }
+    layout
+}
+
 /// C integer division; a zero divisor gives 0 (what ARM's run-time
 /// division does, x86 traps) instead of panicking. Only reachable when the
 /// theme gives a grid dimension below 1, which ES logs as an error.
@@ -1099,6 +1130,10 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
             if elem.has("autoLayout") {
                 self.auto_layout = elem.get_vec2("autoLayout");
+                if theme.is_batocera() {
+                    self.auto_layout =
+                        batocera_auto_layout(self.auto_layout, elem, properties, screen);
+                }
             }
 
             if elem.has("autoLayoutSelectedZoom") {
@@ -1934,6 +1969,46 @@ mod tests {
         // a RetroPie theme keeps ES's tiles
         let (g, _dir) = grid(2, "");
         assert!(g.tiles().iter().all(|t| !t.is_batocera()));
+    }
+
+    /// Batocera's `autoLayout` with a zero axis: computed from the grid's
+    /// proportion and `cellProportion` (carbon's `Icons` view: 4 columns
+    /// of 2 rows); ES ignores it.
+    #[test]
+    fn batocera_auto_layout_computes_a_zero_axis() {
+        let _lock = crate::core::test_lock::lock();
+        let _rec = Recorder::install(1280, 720);
+        test_util::screen();
+        let grid = |batocera: bool, layout: &str| {
+            let xml = format!(
+                r#"<view name="grid">
+                    <imagegrid name="gamegrid"><margin>0 0</margin>
+                    <pos>0.025 0.16</pos><size>0.950 0.84</size>
+                    <autoLayout>{layout}</autoLayout><cellProportion>0.99</cellProportion>
+                    </imagegrid>
+                    <gridtile name="default"><size>0.1 0.1</size></gridtile>
+                   </view>"#
+            );
+            let theme = if batocera {
+                test_util::theme_batocera(&xml)
+            } else {
+                test_util::theme(&xml.replace("<cellProportion>0.99</cellProportion>", ""))
+            };
+            let mut g: ImageGridComponent<Obj> = ImageGridComponent::new();
+            g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+            g
+        };
+        // 0.95 x 0.84 of 16:9: proportion 2.01, columns round(2 x 2.01 / 0.99)
+        let g = grid(true, "0 2");
+        assert_eq!(g.grid_dimension(), Vec2i::new(4, 2 + 2 * EXTRAITEMS));
+        let w = (1280.0 * 0.95f32) / 4.0;
+        assert!((g.tile_size().x - w).abs() < 0.01);
+        // rows from columns
+        let g = grid(true, "4 0");
+        assert_eq!(g.grid_dimension(), Vec2i::new(4, 2 + 2 * EXTRAITEMS));
+        // ES: the tiles keep their size
+        let g = grid(false, "0 2");
+        assert_eq!(g.tile_size(), Vec2::new(128.0, 72.0));
     }
 
     /// Batocera's `showVideoAtDelay`: the selected tile gets its game's
