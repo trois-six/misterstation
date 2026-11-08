@@ -1935,6 +1935,13 @@ impl IListComponent for SystemView {
             if self.extras_kept >= 0 {
                 self.hide_unselected_extras();
             }
+            // Batocera bug fixed: `mLastCursor` stayed -1 here after
+            // `goToSystem` (each return to the system view), so the next
+            // move had no old system: its extras popped instead of sliding
+            // or fading out. The system shown is the last one.
+            if self.batocera {
+                self.last_cursor = self.list.cursor;
+            }
             return;
         }
 
@@ -3301,15 +3308,21 @@ mod tests {
              </view></theme>",
             env.roms
         );
-        for system in ["nes", "snes"] {
-            env.write(&format!("{system}/theme.xml"), &theme);
-            add_system(&env, system, &["a.nes"]);
-        }
+        let systems: Vec<SystemDataRef> = ["nes", "snes"]
+            .iter()
+            .map(|system| {
+                env.write(&format!("{system}/theme.xml"), &theme);
+                add_system(&env, system, &["a.nes"])
+            })
+            .collect();
         let mut v = SystemView::new();
         assert!(v.batocera());
         assert_eq!(v.entries()[0].data.extra_info.len(), 3);
         assert!(v.entries()[0].data.extra_info[0].background);
         v.on_show();
+        // (as each return to the system view: the first move fades too,
+        // Batocera bug fixed)
+        v.go_to_system(&systems[0], false);
         assert_eq!(draws_of(&env, &mut v, 4).len(), 1);
 
         assert!(v.input(&keyboard(), key("right", 1)));

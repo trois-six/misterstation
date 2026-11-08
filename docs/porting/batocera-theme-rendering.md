@@ -1326,6 +1326,10 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   it showed (`mPlaylistCache`), one more every 10 s among all the system's
   games; random lists keep none (the textures are shared and loaded as any
   image's).
+* Bug fixed: after `goToSystem` (each return to the system view) the
+  system view's last cursor stayed unset, so the next move had no old
+  system: its extras popped instead of sliding or fading out. The system
+  shown is the last one.
 * Quirk kept: during `fade & slide`, the new system's texts fade in
   without the move its images and videos make.
 * Quirk kept: a video's value is empty until it plays (Batocera's
