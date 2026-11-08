@@ -538,7 +538,9 @@ pub fn show_folder_preview(
         }
     }
 
-    if file.get_image_path().is_empty() {
+    // (an image a theme hides, or doesn't define in Batocera's own views,
+    // is not one: Batocera makes none)
+    if file.get_image_path().is_empty() && hosts.image.borrow().is_visible() {
         let mut image = hosts.image.borrow_mut();
         if video.is_none() {
             image.set_image("", false);
