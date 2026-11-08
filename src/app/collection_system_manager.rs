@@ -843,7 +843,9 @@ pub fn load_enabled_list_from_settings() {
 /// `manufacturer`), the systems are sorted by full name, or by the
 /// systems' metadata when the systems have some, and the "retropie" /
 /// "retrobat" system goes last. With `SortSystems` empty, ES's order and
-/// ES's `SortAllSystems` apply.
+/// ES's `SortAllSystems` apply; on a Batocera installation Batocera's
+/// (the game systems as loaded, the custom collections, the automatic
+/// collections, then the bundle).
 pub fn update_systems_list() {
     // Batocera: the theme folders are scanned once for the whole update
     // (on first use)
@@ -861,7 +863,15 @@ pub fn update_systems_list() {
     // add custom enabled ones
     add_enabled_collections_to_displayed_systems(MapKind::Custom, false);
 
-    if sort_mode.is_empty() {
+    if sort_mode.is_empty() && crate::core::installation::is_batocera() {
+        // Batocera's order on a Batocera installation (no ES
+        // `SortAllSystems` there): the game systems as loaded, the custom
+        // collections by name, the automatic collections, then the bundle
+        add_enabled_collections_to_displayed_systems(MapKind::Auto, false);
+        push_custom_collections_bundle(false);
+        // finally, add random
+        add_enabled_collections_to_displayed_systems(MapKind::Auto, true);
+    } else if sort_mode.is_empty() {
         if settings::get_bool("SortAllSystems") {
             with_system_vector(|systems| {
                 // sort custom individual systems with other systems

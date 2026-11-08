@@ -1174,6 +1174,57 @@ fn system_sort_and_sort_all_systems() {
 }
 
 #[test]
+fn batocera_installation_order_without_sort_systems() {
+    // Batocera's updateSystemsList with `SortSystems` empty: no sort (it
+    // has no `SortAllSystems`), the custom collections after the systems
+    // in name order, the automatic ones, then the bundle
+    let env = setup();
+    crate::core::installation::set_batocera_for_test(true);
+    fs::create_dir_all(get_collections_folder()).unwrap();
+    env.system("snes", &["A.nes"]);
+    env.system("Amiga", &["A.nes"]);
+    env.system("x68000", &["A.nes"]);
+    env.collection_file("custom-zelda.cfg", "");
+    env.collection_file("custom-tmnt.cfg", "");
+    env.collection_file("custom-bundled.cfg", "");
+    // ES's switch, on by default: not Batocera's
+    settings::set_bool("SortAllSystems", true);
+    settings::set_bool("UseCustomCollectionsSystem", false);
+    settings::set_string("CollectionSystemsCustom", "zelda,tmnt");
+    settings::set_string("CollectionSystemsAuto", "favorites,all");
+    settings::set_string("SortSystems", "");
+    load_collection_systems(false);
+    assert_eq!(
+        system_names(),
+        [
+            "snes",
+            "Amiga",
+            "x68000",
+            "tmnt",
+            "zelda",
+            "all",
+            "favorites"
+        ]
+    );
+
+    // elsewhere ES's order and `SortAllSystems`
+    crate::core::installation::set_batocera_for_test(false);
+    update_systems_list();
+    assert_eq!(
+        system_names(),
+        [
+            "Amiga",
+            "snes",
+            "tmnt",
+            "x68000",
+            "zelda",
+            "all",
+            "favorites"
+        ]
+    );
+}
+
+#[test]
 fn collection_folder_metadata() {
     let env = setup();
     let nes = env.system("nes", &["A.nes", "B.nes", "C.nes", "D.nes", "E.nes"]);
