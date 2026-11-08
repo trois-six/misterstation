@@ -2685,7 +2685,13 @@ mod tests {
         img.set_image(&c, false);
         assert!(img.is_async_pending());
         img.render(&Transform::IDENTITY);
-        assert!(rec.frame().is_empty());
+        // the image is shown, so its load may already have ended (a 2x2
+        // file on a fast loader thread): what must not be drawn is the
+        // previous image
+        assert!(
+            rec.frame().is_empty() || img.get_texture_size() == Vec2i::new(2, 2),
+            "the previous image is not drawn"
+        );
         wait_for(&mut img, true, |img| !img.is_async_pending());
         assert_eq!(img.get_texture_size(), Vec2i::new(2, 2));
     }
