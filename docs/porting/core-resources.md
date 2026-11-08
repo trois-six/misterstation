@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:08:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T14:16:14Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -37,9 +37,11 @@ sources:
   - { id: b43-image-component, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageComponent.cpp, title: "Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)" }
   - { id: rubik, resource: https://github.com/googlefonts/rubik, title: Rubik 2.000 (SIL OFL 1.1) }
   - { id: batocera43-font-h, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.h, title: "Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)" }
-  - { id: batocera-texture-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (uploadAndBind)" }
+  - { id: batocera-texture-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (uploadAndBind, initImageFromMemory, setMaxSize)" }
   - { id: batocera-texture-resource, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureResource.cpp, title: "Batocera 43.1 TextureResource.cpp (AsyncImages)" }
   - { id: batocera-font-43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.cpp, title: "Batocera 43.1 Font.cpp (atlas sizes, getFallbackFontPaths)" }
+  - { id: batocera-imageio-43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/ImageIO.cpp, title: "Batocera 43.1 ImageIO.cpp (loadFromMemoryRGBA32, adjustPictureSize)" }
+  - { id: freeimage, resource: https://freeimage.sourceforge.io/, title: "FreeImage 3.18 (FreeImage_Rescale, FILTER_BOX)" }
 ---
 
 # Core resources: porting notes
@@ -717,7 +719,9 @@ Here it is done so that the software renderer draws the same pixels.
   90/270 degree `ScreenRotate` draws everything as triangles).
   GL, GLES and Vulkan sample the base level (ES's `GL_LINEAR`, no
   mipmaps), so a reduced texture would be drawn differently: images stay
-  whole there, whatever the setting. The menu switch (OTHER SETTINGS >
+  whole there, whatever the setting. With a `batocera` theme or on a
+  Batocera installation, Batocera's own rescale replaces these steps, on
+  every renderer (see "Batocera's load-time rescale"). The menu switch (OTHER SETTINGS >
   "OPTIMIZE IMAGES VRAM USE") is only shown with the software renderer
   (wave 6, WP1), where it does something. Carbon's own images are SVGs rasterized at their
   drawn size or small tiled PNGs: nothing to reduce; PNG logos and 4K
@@ -764,6 +768,86 @@ are identical before and after, and with the option on and off (same
 build); the `final.png` differences (a few hundred pixels of the system
 view's info bar) are a fade caught mid-way, as between two runs of the
 same build.
+
+## Batocera's load-time rescale
+
+With a `batocera` theme, and on a Batocera installation with every theme
+(owner's rule; `texture_resource::batocera_loading`), bitmaps load as
+Batocera's `TextureData::initImageFromMemory` and
+`ImageIO::loadFromMemoryRGBA32` load them[^batocera-texture-data][^batocera-imageio-43],
+in place of the 2x steps above; RetroPie themes elsewhere are unchanged.
+
+* **What.** A bitmap larger than its bound either way is rescaled when
+  it is decoded (the loader thread for asynchronous loads): the bound is
+  the screen, or the texture's `mMaxSize` when it is smaller both ways;
+  the size is `adjustPictureSize` (fitted, truncated; covering for a
+  `minSize` image), fitted into the screen again. Without `OptimizeVRAM`
+  only images larger than the screen are rescaled. The texture's size is
+  then the rescaled one, its source size the image's: layout is
+  unchanged, the renderer samples fewer texels. Every renderer (Batocera
+  does it on its GL ones too); SVGs keep their rasterization.
+* **The filter.** `image_io::rescale_box` is FreeImage 3.18's
+  `FreeImage_Rescale(..., FILTER_BOX)`[^freeimage]: weight tables of a box
+  half a texel wide scaled by the factor, normalized, trailing zeros
+  dropped; horizontal pass then vertical when the width shrinks (else the
+  reverse), each pass rounded to bytes, straight alpha, on FreeImage's
+  bottom-up rows (the textures' order here). Checked against
+  `libfreeimage` 3.18 on 60 random 32-bit bitmaps (up to 400x400, and
+  1920x1080 to 1280x720), magnified ones included: identical bytes; two
+  of them are the unit test's goldens.
+* **`mMaxSize`** (`OptimizeVRAM`, on by default): what the requesters
+  tell (`DrawBound::Max`): `ImageComponent`'s `getMaxSizeInfo` (its target
+  size, else its size, minus its padding, fitted into the screen, more
+  than 32 pixels both ways; the grid tiles' selected size, as Batocera's
+  tiles pass it). Before the first load the last requester's size is
+  kept; afterwards a size giving the image more pixels either way
+  replaces it and, when the loaded pixels are smaller than it allows
+  (`isMaxSizeValid`), they are loaded again at once (Batocera's
+  `setMaxSize`). Drawing an image scaled by a transform doesn't reload it
+  (as Batocera).
+* **Pixels.** Against a local build of Batocera 2c29a330e on the NeoGeo
+  theme at 1280x720 (software renderer, ImageMagick AE with 2 % fuzz,
+  before -> after): system view carousel logo 1,610 -> 0, help panel
+  1,061 -> 7, "select a system" 1,048 -> 334, header 1,339 -> 1,339 (its
+  art is not rescaled: sub-pixel columns); game list help panel
+  1,478 -> 429, header, list, stars unchanged at 0 to 2.
+* **Memory** (`scripts/profile-screens.sh --tool stats`, labels
+  `box-before2` / `box-after2`, the software renderer):
+
+| Scenario | Metric | Before (2x steps) | After |
+|---|---|---|---|
+| `gamelist-grid-batocera` | textures (`getTotalMemUsage`) | 41.3 MB | 27.3 MB |
+| `gamelist-grid-batocera` | texels if all loaded (`getTotalTextureSize`) | 58.8 MB | 44.8 MB |
+| `gamelist-grid-batocera` | RSS peak / heap peak | 92.0 MB / 78.6 MB | 74.0 MB / 64.6 MB |
+| `large-startup-batocera` | textures / texels | 12.0 MB / 21.2 MB | 7.5 MB / 16.7 MB |
+| `large-startup-batocera` | RSS peak / heap peak | 96.9-98.8 MB / 67.2 MB | 100.8-101.3 MB / 68.2 MB |
+
+  The start-up heap peak is the gamelists' parsing; the 1 MB more there
+  is a large background decoded, rescaled through a temporary image and
+  stored at once (decoded image, intermediate pass and result: for a
+  1920x1080 PNG fitted into 1280x720, 8.3 + 5.5 + 3.7 MB, freed right
+  after). With the GL renderers the saving is larger (the 2x steps don't
+  apply there).
+* **Cost.** Per rescaled image: two passes of `f64` multiply-adds, about
+  `(dst_w x src_h + dst_w x dst_h) x taps x 4` (a 640x480 snap to a
+  186x140 tile: about 1.5 M, a few milliseconds on the Cortex-A9 with
+  VFP; a 1920x1080 background to 1280x720: about 18 M, around 100 ms,
+  once per load, on the loader thread for asynchronous loads), two weight
+  tables and the intermediate image allocated per load. The rescaled
+  texture is smaller to upload and to sample. A larger requester costs
+  one more decode. Nothing for RetroPie themes outside a Batocera
+  installation.
+* **Deviations.** SVGs are rasterized as before (Batocera's `OptimizeVRAM`
+  also sizes their rasterization). Batocera's `rasterizeAt` reload of a
+  bitmap whose component grew is the requester's next draw here (its
+  `MaxSizeInfo` told then).
+
+Tests: `image_io` (`box_rescale_is_freeimage_s`,
+`picture_sizes_fit_or_cover`,
+`batocera_rescales_bitmaps_larger_than_drawn_or_than_the_screen`),
+`image_component` (`batocera_loading_rescales_bitmaps_as_batocera`: the
+texels, growth, cover, the screen bound without `OptimizeVRAM`, ES's
+rendering, a Batocera installation).
 
 ## Asynchronous image loading (`AsyncImages`, Batocera)
 
@@ -1065,8 +1149,10 @@ Marked `// ES bug fixed:` in the code.
 [^locale]: Batocera UI translation, right-to-left layout and language switching
 [^perf-baseline]: Performance baseline (wave 6, phase A)
 [^batocera43-font-h]: Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)
-[^batocera-texture-data]: Batocera 43.1 TextureData.cpp (uploadAndBind)
+[^batocera-texture-data]: Batocera 43.1 TextureData.cpp (uploadAndBind, initImageFromMemory, setMaxSize)
 [^batocera-texture-resource]: Batocera 43.1 TextureResource.cpp (AsyncImages)
+[^batocera-imageio-43]: Batocera 43.1 ImageIO.cpp (loadFromMemoryRGBA32, adjustPictureSize)
+[^freeimage]: FreeImage 3.18 (FreeImage_Rescale, FILTER_BOX)
 [^batocera-font-43]: Batocera 43.1 Font.cpp (atlas sizes, getFallbackFontPaths)
 [^b43-image-component]: Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)
 [^rubik]: Rubik 2.000 (SIL OFL 1.1)

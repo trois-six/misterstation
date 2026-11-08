@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera theme dialect: rendering in the core components"
-description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated and m3u image playlists, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
+description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:34:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:45:59Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -42,6 +42,9 @@ sources:
   - { id: batocera43-vlc, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/VideoVlcComponent.cpp, title: "Batocera 43.1 VideoVlcComponent.cpp (handleLooping, startVideo, onShow)" }
   - { id: batocera43-random, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/SystemRandomPlaylist.cpp, title: "Batocera 43.1 SystemRandomPlaylist.cpp" }
   - { id: batocera43-themedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/ThemeData.cpp, title: "Batocera 43.1 ThemeData.cpp (createExtraComponent, makeExtras)" }
+  - { id: batocera43-image, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageComponent.cpp, title: "Batocera 43.1 ImageComponent.cpp (setPlaylist, getMaxSizeInfo, update)" }
+  - { id: batocera43-imageio, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/ImageIO.cpp, title: "Batocera 43.1 ImageIO.cpp (loadFromMemoryRGBA32, adjustPictureSize)" }
+  - { id: batocera43-texturedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (initImageFromMemory, setMaxSize, isMaxSizeValid)" }
 ---
 
 # Batocera theme dialect: rendering in the core components
@@ -213,14 +216,26 @@ AE, fuzz 2 %), before -> after:
 The carousel logo now sits on the same rows as Batocera's (it was half a
 pixel lower, rounded) and the stars are identical.
 
-Remaining differences: Batocera loads every image larger than its
-component's maximum size rescaled to it with a box filter (`ImageIO`,
-`FreeImage_Rescale(..., FILTER_BOX)`, the `OptimizeVRAM` of its
-`TextureData`), then filters the rescaled texture; here images keep their
-size (or the 2x box steps of `OptimizeVRAM`) and are minified by the
-renderer, so minified edges differ by a level or two of gray (the
-system view's logo, the help panel). Text layout differences (the
-players count of the game list) are not rendering.
+Batocera loads every image larger than its component's maximum size
+rescaled to it with a box filter (`ImageIO`, `FreeImage_Rescale(...,
+FILTER_BOX)`, the `OptimizeVRAM` of its `TextureData`)[^batocera43-imageio][^batocera43-texturedata],
+then filters the rescaled texture. That load-time rescale is ported
+(FreeImage's arithmetic, byte for byte: see the [resources
+notes](/porting/core-resources.md), "Batocera's load-time rescale"); the
+same regions, after the rendering mode above -> with the rescale:
+
+| Region | Software renderer | GL 2.1 (llvmpipe) |
+|---|---|---|
+| system view, carousel logo (620x200) | 1,610 -> 0 | 1,602 -> 0 |
+| system view, help panel (620x105) | 1,061 -> 7 | 1,047 -> 0 |
+| system view, header (520x125) | 1,339 -> 1,339 | 1,265 -> 1,265 |
+| system view, "select a system" (460x75) | 1,048 -> 334 | 1,047 -> 0 |
+| game list, help panel (620x105) | 1,478 -> 429 | 1,466 -> 423 |
+
+Remaining differences: the system view's header art (not rescaled:
+columns of a sub-pixel position) and part of the game list's help panel;
+text layout differences (the players count of the game list) are not
+rendering.
 
 Tests: `batocera_rendering_keeps_sub_pixel_positions_and_linear_textures`
 (renderer), `smooth_quads_magnify_like_gl_linear` (exact GL weights, RGBA
@@ -718,13 +733,67 @@ extras are logged and skipped as before.
   an empty list gives the `default` video, else none.
 * Which video plays: the system view shows the selected system's extras
   and hides the others at each cursor change (Batocera's `activateExtras`),
-  so only the selected system's video has a player decoding; the others
-  hold no media. `top_window`, `on_screen_saver_activate` and
+  except the system the cursor left, whose extras stay shown until the
+  transition ends (they slide or fade out): one video decodes, two during
+  a transition; the others hold no media. `top_window`, `on_screen_saver_activate` and
   `on_screen_saver_deactivate` reach every extra (Batocera's
   `updateExtras`): under a menu the video pauses (FFmpeg, libVLC), under
   the screensaver and when the view hides it stops. The video plays its
   sound unless the element says `<audio>false</audio>` (Batocera's
   default), lowering the music, with `VideoAudio`.
+
+## System view
+
+With a `batocera` theme, and on a Batocera installation with every theme
+(owner's rule), the system view moves and draws its extras as Batocera
+43.1's `SystemView`[^batocera43-systemview] (`SystemView::batocera`);
+RetroPie themes elsewhere keep ES's drawing and its fade to black.
+
+* **Transitions**: `TransitionStyle` (`auto`: the view's `extraTransition`,
+  else the carousel's `defaultTransition`, else `slide`), `fade & slide`
+  included. The extras move over `extraTransitionSpeed` (default: the
+  carousel's `transitionSpeed`, 500 ms), horizontally unless
+  `extraTransitionDirection` is `vertical` (default: the carousel's
+  direction); the carousel moves over its `transitionSpeed`; both with
+  Batocera's `easeOutQuint` (towards 1.01, so it lands a little early).
+  `slide` moves the extras with the carousel, `instant` swaps them,
+  `fade` cross-fades them and `fade & slide` also brings the new ones from
+  1/48 of the screen towards the move. The extras of the system left stay
+  shown (videos playing, storyboards running) until the transition ends.
+* **Cross-fade** (`renderExtras` with `mExtrasFadeOldCursor`): the old
+  system's extras whose path (images, videos) or text (texts, dates,
+  clocks) the new system doesn't show fade out, those named `background`,
+  `bg-*` or `bg_*` staying opaque underneath; the new system's own fade
+  in; the ones they share are drawn once, opaque; a tiled image covering
+  the screen fades in over the old one. Extras of other kinds (containers,
+  rectangles...) are swapped. The comparison runs only during the fade,
+  on borrowed paths and texts (no allocation per frame).
+* **`extra="static"`** extras are drawn in place while their system's
+  extras slide, clipped to the part of the screen their system covers.
+* **`staticBackground*`** images and videos of the view (in name order,
+  then by z-index; Batocera's `mStaticBackgrounds`) are drawn for every
+  system, after the extras below the carousel and the system info and
+  before them, and don't move with transitions; they are shown, hidden,
+  paused under menus and the screensaver with the view. Created only when
+  the theme has them.
+* **`{random...}` image extras** (Batocera's `SystemRandomPlaylist` for
+  images[^batocera43-random]): `{random}` and `{random:image}` show a game
+  image of the system, `{random:thumbnail}`, `{random:marquee}`,
+  `{random:fanart}` (the thumbnails when no game has fan art) and
+  `{random:titleshot}` the other media; a random one among the existing
+  files, a new one every 10 s while it is drawn (`IPlaylist::getDelay`,
+  as the `.m3u` lists: `ImageComponent::set_playlist`, Batocera's
+  `setPlaylist`[^batocera43-image]). The games are
+  walked when the system's extras first show (Batocera: for every system
+  when the view is built), once per media type for a system's extras.
+
+Tests: `system_view.rs`
+(`batocera_fade_cross_fades_the_extras_that_differ`,
+`batocera_slide_moves_the_extras_with_the_theme_speed`,
+`static_backgrounds_stay_behind_the_carousel`,
+`random_image_extras_show_game_media_once_selected`,
+`batocera_video_extras_play_for_the_selected_system_only`),
+`system_random_playlist.rs` (`image_media_types_and_the_fan_art_fallback`).
 
 
 Batocera styles its menus with the default theme's `menu` view
@@ -1108,6 +1177,9 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | Video `linearSmooth` | 0 | 0 | the scaler outputs the drawn size: a 320x240 video in a 640x480 box converts 4 times the pixels on the decoder thread (FFmpeg, bilinear; libVLC: its own threads, a buffer and texture of the drawn size), the renderer copies instead of magnifying |
 | Video and image `pixelate` | 0 | images: baked once | videos: one pass per picture with the other picture effects, whole rows copied (`memcpy`) and the first row of each cell read texel by texel (320x240: well under 0.5 ms on the decoder thread) |
 | Video extras | a `VideoComponent` per extra and system (about 1.2 KB on x86-64, under 1 KB on armv7, plus its `ThemeExt` box), no media; nothing for themes without them; `.m3u` and `{random}` lists not read | the selected system's video started: the file opened and probed on the decoder thread (FFmpeg) and decoded until the cursor moves; the other systems' extras hidden (a state test each); `{random}`: the first time a system is selected, its games walked once (`getVideoPath`, local art cached) and each drawn file `stat`ed; none while the carousel moves fast | one video decoding at the box's size, as a game list's video (a 320x240 snap in a 912x672 box at 1080p: the scaler's output is the box, see the video notes' performance); 0 for the other systems |
+| System view transitions (Batocera's) | 0 | the old system's extras kept shown until the end (one more video decoding during the transition with video extras) | during a `fade`: the old system's extras drawn too, their paths and texts compared with the new one's (a few dozen string comparisons, no allocation); the screen redrawn as for ES's fade; 0 when idle |
+| `staticBackground*` | an image or video component per element, nothing for themes without them | 0 | drawn as any image or video, behind the carousel |
+| `{random...}` image extras | 0 (the path parsed only) | the first time a system shows: its games walked once per media type (`getImagePath`... local art cached; a list of paths, about 60 bytes per game) | one random image every 10 s while drawn (a `stat` per draw attempt, the texture loaded as any image, none kept by the playlist); 0 while not drawn |
 | Grid tile video (`showVideoAtDelay`) | 0: no player until a tile with a video is selected | the selected tile's video path looked up (metadata, local art cached), the path compared; a player created the first time each tile is selected (a `VideoComponent`, about 1 KB; stopped players hold no decoder), the video started after the delay | the selected tile's video only, as a view's video (FFmpeg: decoded at the selected tile's size, `OptimizeVideo`); the tile's layout recomputed while it fades in (200 ms) |
 | Vertical marquee fades | 0 | 0 | per drawn frame (one pixel step every `autoScrollSpeed` ms): the text recorded once more offscreen and its visible glyphs copied (a 2,000-glyph description: about 0.1 ms on the A9); no allocation once warm |
 | `menuShader` | 0 | per menu or popup frame drawn first or moved: about 22 M instructions at 360p (36 ms), 41 M at 720p (55 to 70 M for the whole opening frame's addition, measured); 341 KB / 1.4 MB per open frame; the small popups less (below) | 0 (the cached texture drawn where the frame is dirty; stretched while a popup zooms) |
@@ -1137,13 +1209,11 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   "Batocera's rendering"). Video `linearSmooth` also gives pictures
   interpolated by the players' scalers at the drawn size (on every
   backend), drawn filtered.
-* Video extras: the previous system's video stops when the cursor moves
-  (Batocera keeps it until the transition's end, two videos decoding
-  meanwhile), and while the carousel moves fast (a held direction past the
+* Video extras: while the carousel moves fast (a held direction past the
   first scroll tier) no video starts until it stops (Batocera starts the
-  video of each system it passes). The `{random}` and `.m3u` lists are
-  read the first time the system is selected (Batocera reads every
-  system's when the view is built). A bound or `{random}` path is never
+  video of each system it passes). The `{random}` and `.m3u` lists, and
+  the `{random...}` image lists, are read the first time the system is
+  selected (Batocera reads every system's when the view is built). A bound or `{random}` path is never
   opened as a file name (Batocera tries to). A playlist's video does not
   skip its first 0.7 s (Batocera's `:start-time=0.7` for undelayed
   playlists without snapshot). A delayed video fades in from black over
@@ -1252,6 +1322,16 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   An empty list shows nothing (Batocera's random draw is undefined then).
 * Bug fixed: a playlist kept running after the image was given another
   path, showing its images over the new one; any other path ends it.
+* Bug fixed: a `{random...}` image extra kept the texture of every image
+  it showed (`mPlaylistCache`), one more every 10 s among all the system's
+  games; random lists keep none (the textures are shared and loaded as any
+  image's).
+* Quirk kept: during `fade & slide`, the new system's texts fade in
+  without the move its images and videos make.
+* Quirk kept: a video's value is empty until it plays (Batocera's
+  `getValue`): a new system's video starting with a delay is not compared
+  with the old system's playing one, so the two cross-fade even when they
+  are the same file.
 * Bug fixed: a grid tile image in `size` mode without `gridtile.image`
   was sized from the area's width twice.
 * Quirk kept: animations and `.m3u` lists turn the image's fade-in off for
@@ -1277,13 +1357,6 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   (`logoBackgroundImage`); `gridtile.image` shaders of the `:selected`
   variant (the default element's `<shader>` applies).
 * `.m3u` items that are themselves animations show their first frame.
-* Image extras' `{random}` / `{random:thumbnail}`... paths (Batocera's
-  `SystemRandomPlaylist` for images): the paths are parsed, no image is
-  drawn. Video extras play `{random}`.
-* Batocera's `staticBackground*` elements of the system view (images and
-  videos drawn behind every system) and the system view's extras
-  cross-fade with `fade` transitions (`mExtrasFadeOldCursor`, only the
-  elements whose path or text differ fading).
 * The video snapshot's own storyboard (`mStaticImage.applyStoryboard(elem,
   "snapshot")`).
 * Batocera's `FontScale` (every other font, theme fonts included, 1.31
@@ -1423,4 +1496,7 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera43-video]: Batocera 43.1 VideoComponent.cpp (applyTheme path, setPlaylist, setProperty, onVideoStarted)
 [^batocera43-vlc]: Batocera 43.1 VideoVlcComponent.cpp (handleLooping, startVideo, onShow)
 [^batocera43-random]: Batocera 43.1 SystemRandomPlaylist.cpp
+[^batocera43-image]: Batocera 43.1 ImageComponent.cpp (setPlaylist, getMaxSizeInfo, update)
+[^batocera43-imageio]: Batocera 43.1 ImageIO.cpp (loadFromMemoryRGBA32, adjustPictureSize)
+[^batocera43-texturedata]: Batocera 43.1 TextureData.cpp (initImageFromMemory, setMaxSize, isMaxSizeValid)
 [^batocera43-themedata]: Batocera 43.1 ThemeData.cpp (createExtraComponent, makeExtras)

@@ -4,7 +4,7 @@ title: "Batocera system view, view controller and game list views (N5-N9, F7, C1
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, game carousel view, game name decorations, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller, the game list views and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T06:29:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:47:40Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -86,8 +86,13 @@ deviations (`tests/es_reference_settings.rs`).
   theme's system view transition (`<view name="system"
   extraTransition>`, else the carousel's `<defaultTransition>`) when it is
   `instant`, `fade`, `slide` or `fade & slide`, else `slide`. ES's system
-  view has no `fade & slide`: it plays ES's fade. The `instant` power
-  saver stops the carousel from moving (Batocera).
+  view has no `fade & slide`: with a RetroPie theme it plays ES's fade.
+  With a `batocera` theme, and on a Batocera installation, the styles
+  play as Batocera's: theme speeds and direction, the extras
+  cross-fading (`fade`, `fade & slide`), the old system's extras kept
+  until the end (see the [theme rendering notes](/porting/batocera-theme-rendering.md),
+  "System view"). The `instant` power saver stops the carousel from
+  moving (Batocera).
 * Game launch (`game_transition_style`): `GameTransitionStyle`, `auto`
   following `TransitionStyle`, whose `auto` is `fast slide`. Durations
   (out, back): `fade` 800/800, `fast fade` 400/800, `slide` 1500/600,
