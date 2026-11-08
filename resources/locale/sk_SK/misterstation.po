@@ -585,6 +585,10 @@ msgstr "Nastavenia obrázkového šetriča obrazovky"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "Nastavenia obrázkového šetriča obrazovky"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "Priblíženie"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "Oddialiť"

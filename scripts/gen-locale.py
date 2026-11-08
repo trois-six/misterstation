@@ -181,8 +181,11 @@ def extract():
             for m in re.finditer(r'\bngettext(?:_above_one)?\(\s*' + STR + r'\s*,\s*' + STR, text):
                 msgs[seen((None, unescape_rust(m.group(1))), m)] = unescape_rust(m.group(2))
             # help prompts: (button, action)
+            # (the button a literal, or the confirm / cancel button of the
+            # installation: `input_config::button_ok()` / `button_back()`)
             btn = '|'.join(re.escape(b) for b in BUTTONS)
-            for m in re.finditer(r'\(\s*"(?:' + btn + r')"(?:\.(?:into|to_owned|to_string)\(\))?\s*,\s*'
+            btn = r'"(?:' + btn + r')"|(?:(?:crate::core::)?input_config::)?button_(?:ok|back)\(\)'
+            for m in re.finditer(r'\(\s*(?:' + btn + r')(?:\.(?:into|to_owned|to_string)\(\))?\s*,\s*'
                                  + STR, text):
                 action = unescape_rust(m.group(1))
                 if re.search(r'[a-z]{2}', action) and not action.startswith(':/') \

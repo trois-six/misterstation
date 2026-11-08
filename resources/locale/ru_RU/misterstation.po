@@ -783,6 +783,10 @@ msgstr "ВИДЕО ЗАСТАВКА"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "НАСТРОЙКИ СЛАЙДШОУ ЗАСТАВКИ"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "МАСШТАБ"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "УМЕНЬШИТЬ"

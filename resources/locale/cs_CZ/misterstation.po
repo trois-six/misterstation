@@ -554,6 +554,10 @@ msgstr "NASTAVENÍ PREZENTACE SPOŘIČE OBRAZOVKY"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "NASTAVENÍ PREZENTACE SPOŘIČE OBRAZOVKY"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "ZVĚTŠENÍ"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "ZOOM-"

@@ -567,6 +567,10 @@ msgstr "SLIDESHOW SCREENSAVER SETTINGS"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "SLIDESHOW SCREENSAVER SETTINGS"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "ZOOM"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "ZOOM OUT"

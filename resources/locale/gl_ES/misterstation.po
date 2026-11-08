@@ -591,6 +591,10 @@ msgstr "AXUSTES DA PRESENTACIÓN DO SALVAPANTALLAS"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "AXUSTES DA PRESENTACIÓN DO SALVAPANTALLAS"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "AUMENTAR"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "ALONXAR"

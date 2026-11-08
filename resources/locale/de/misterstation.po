@@ -783,6 +783,10 @@ msgstr "VIDEO-BILDSCHIRMSCHONER"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "DIASHOW BILDSCHIRMSCHONER EINSTELLUNGEN"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "ZOOM"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "HERAUSZOOMEN"

@@ -591,6 +591,10 @@ msgstr "إعدادات شاشة توقف عرض الشرائح"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "إعدادات شاشة توقف عرض الشرائح"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "تكبيير"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "تصغير"

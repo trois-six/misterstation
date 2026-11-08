@@ -592,6 +592,10 @@ msgstr "PENGATURAN SLIDESHOW SCREENSAVER"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "PENGATURAN SLIDESHOW SCREENSAVER"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "PERBESAR"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "PERKECIL"

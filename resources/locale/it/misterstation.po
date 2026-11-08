@@ -782,6 +782,10 @@ msgstr "SALVASCHERMO VIDEO"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "OPZIONI SALVASCHERMO - PRESENTAZIONE"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "ZOOM"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "RIDUCI"

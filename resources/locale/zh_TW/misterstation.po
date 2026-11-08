@@ -554,6 +554,10 @@ msgstr "幻燈片螢幕保護程式設定"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "幻燈片螢幕保護程式設定"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "縮放"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "縮小"

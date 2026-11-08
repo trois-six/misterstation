@@ -554,6 +554,10 @@ msgstr "INNSTILLINGER FOR SKJERMSPARER SLIDEVISNING"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "INNSTILLINGER FOR SKJERMSPARER SLIDEVISNING"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "ZOOM"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "ZOOM OUT"

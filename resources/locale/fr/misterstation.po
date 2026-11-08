@@ -785,6 +785,10 @@ msgstr "ÉCRAN DE VEILLE VIDÉO"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "PARAMÈTRES ÉCRAN DE VEILLE DIAPORAMA"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "ZOOM"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "ZOOM ARRIÈRE"

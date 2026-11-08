@@ -592,6 +592,10 @@ msgstr "SETĂRI PREZENTARE DIAPOZITIVE ECONOMIZOR DE ECRAN"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "SETĂRI PREZENTARE DIAPOZITIVE ECONOMIZOR DE ECRAN"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "MĂRIRE"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "MICȘOREAZĂ"

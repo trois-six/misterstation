@@ -520,6 +520,10 @@ msgstr "ΡΥΘΜΙΣΕΙΣ ΠΡΟΒΟΛΗΣ ΔΙΑΦΑΝΕΙΩΝ ΠΡΟΦΥΛΑ�
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΠΡΟΒΟΛΗΣ ΔΙΑΦΑΝΕΙΩΝ ΠΡΟΦΥΛΑΞΗΣ ΟΘΟΝΗΣ"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "ΜΕΓΕΘΥΝΣΗ"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "ΣΜΙΚΡΥΝΣΗ"

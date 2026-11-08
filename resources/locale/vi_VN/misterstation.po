@@ -554,6 +554,10 @@ msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH TRÌNH CHIẾU"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH TRÌNH CHIẾU"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "THU PHÓNG"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "THU NHỎ"

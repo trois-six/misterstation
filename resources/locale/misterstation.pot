@@ -726,6 +726,9 @@ msgstr ""
 msgid "SLIDESHOW SCREENSAVER"
 msgstr ""
 
+msgid "zoom"
+msgstr ""
+
 msgid "zoom out"
 msgstr ""
 

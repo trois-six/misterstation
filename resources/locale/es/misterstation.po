@@ -784,6 +784,10 @@ msgstr "SALVAPANTALLAS DE VÍDEO"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "CONFIGURAR SALVAPANTALLAS DE DIAPOSITIVAS"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "ZOOM"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "ALEJAR"

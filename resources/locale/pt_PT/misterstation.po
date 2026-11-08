@@ -783,6 +783,10 @@ msgstr "PROTEÇÃO DE ECRÃ DE VÍDEO"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "PROTEÇÃO DE ECRÃ EM SLIDES"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "AMPLIAR"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "REDUZIR ZOOM"

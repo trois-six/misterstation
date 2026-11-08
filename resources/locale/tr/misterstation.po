@@ -592,6 +592,10 @@ msgstr "EKRAN KORUYUCU AYARLARI"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "EKRAN KORUYUCU AYARLARI"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "YAKINLAŞTIR"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "UZAKLAŞ"

@@ -778,6 +778,10 @@ msgstr "비디오 화면 보호기"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "슬라이스쇼 화면 보호기 설정"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "확대/축소"
+
 #. Batocera: ZOOM OUT
 msgid "zoom out"
 msgstr "축소"

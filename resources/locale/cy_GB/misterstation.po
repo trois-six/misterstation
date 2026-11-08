@@ -402,6 +402,10 @@ msgstr "GOSODIADAU SIOE SLEID ARBEDYDD SGRIN"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "GOSODIADAU SIOE SLEID ARBEDYDD SGRIN"
 
+#. Batocera: ZOOM
+msgid "zoom"
+msgstr "CHWYDDO"
+
 #. Batocera: MOVE
 msgid "move"
 msgstr "SYMUD"
