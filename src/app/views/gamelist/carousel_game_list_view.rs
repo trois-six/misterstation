@@ -19,9 +19,10 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use super::batocera_details::{BatoceraPanel, view_video_snapshot};
+use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
-    MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade, show_folder_preview,
+    FolderPreviewHosts, MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade,
+    show_folder_preview,
 };
 use super::game_binding::{self, TemplateBindingSource};
 use super::game_name_formatter::GameNameFormatter;
@@ -73,6 +74,9 @@ pub struct CarouselGameListView {
 
     /// Batocera's elements and per-game theme files (V10, V12).
     batocera: BatoceraPanel,
+    /// Batocera's folder thumbnail grid (V9), made for the first folder
+    /// shown.
+    folder_grid: Option<Rc<RefCell<FolderGrid>>>,
 }
 
 impl CarouselGameListView {
@@ -89,6 +93,7 @@ impl CarouselGameListView {
             fades: ComponentAnimations::new(),
             cursor_changed: Rc::new(Cell::new(false)),
             batocera: BatoceraPanel::default(),
+            folder_grid: None,
         };
         let size = v.simple.base.size();
         let padding = 0.01;
@@ -241,7 +246,19 @@ impl CarouselGameListView {
                 self.md.set_values(&file);
 
                 // Batocera (V9, V12)
-                show_folder_preview(&self.md, &self.image, &file);
+                let hosts = FolderPreviewHosts {
+                    md: &self.md,
+                    image: &self.image,
+                    video: self.video.as_ref(),
+                    video_view: false,
+                };
+                show_folder_preview(
+                    &hosts,
+                    &mut self.folder_grid,
+                    &mut self.simple.base,
+                    &mut self.fades,
+                    &file,
+                );
                 self.batocera.update(&file);
                 self.update_theme_extras_bindings(Some(&file));
 
@@ -297,9 +314,13 @@ impl CarouselGameListView {
                 video
             });
             let video = video.clone();
-            video
-                .borrow_mut()
-                .apply_theme(theme, name, "md_video", panel | DELAY);
+            // Batocera: `ALL ^ PATH` with its themes (the picture's effects)
+            video.borrow_mut().apply_theme(
+                theme,
+                name,
+                "md_video",
+                md_video_flags(theme, panel | DELAY),
+            );
             add_child(&mut self.simple.base, video.clone());
             if !self.fades_video_registered(&video) {
                 register_fade(&mut self.fades, video);

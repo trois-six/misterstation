@@ -9,7 +9,7 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::basic_game_list_view::{BasicGameListView, BasicGameListViewImpl};
-use super::batocera_details::{self, BatoceraPanel};
+use super::batocera_details::{self, BatoceraPanel, FolderGrid, view_video_snapshot};
 use super::i_game_list_view::{self, ComponentAnimations, IGameListView, add_child};
 use super::i_simple_game_list_view::{
     DESCRIPTION_SCROLL_DELAY, ISimpleGameListView, SimpleGameListView,
@@ -24,17 +24,19 @@ use crate::core::components::i_list::IListComponent;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::scrollable_container::ScrollableContainer;
 use crate::core::components::text_component::{AutoScroll, MultiLine, TextComponent};
+use crate::core::components::video_component::VideoComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{n_, tr};
-use crate::core::math::{self, Transform, Vec3};
+use crate::core::math::{self, Transform, Vec2, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{
     Alignment, DEFAULT_LINE_SPACING, FONT_PATH_REGULAR, Font, font_size_medium, font_size_small,
 };
 use crate::core::theme_data::{ThemeData, theme_flags};
+use crate::core::video::{self, VideoUse};
 use crate::core::{settings, window};
 
 /// The `md_lbl_*` elements, in `getMDLabels()` order.
@@ -452,23 +454,120 @@ pub fn is_scrolling_without_medias(scrolling: bool) -> bool {
     scrolling && !settings::get_bool("ScrollLoadMedias")
 }
 
-/// Batocera's folder preview (V9) in an info panel: a folder without a
-/// description shows the games it contains, and the image of the first
-/// one having one when it has no image itself.
+/// The parts of an info panel Batocera's folder preview (V9) changes.
+pub struct FolderPreviewHosts<'a> {
+    pub md: &'a MetaDataPanel,
+    pub image: &'a Rc<RefCell<ImageComponent>>,
+    /// The view's `md_video`, if it has one.
+    pub video: Option<&'a Rc<RefCell<VideoComponent>>>,
+    /// The video view (Batocera's `VideoView`): its image is not given
+    /// the folder's first image.
+    pub video_view: bool,
+}
+
+/// Batocera's folder preview (V9) in an info panel
+/// (`updateDetailsForFolder`), after the panel showed `file`: a folder
+/// without a description shows the games it contains; when one of its
+/// games has an image, a video showing snapshots shows the thumbnail grid
+/// ([`FolderGrid`], none playing), else the folder's own image when it has
+/// none: the grid, or next to a video showing snapshots the first game's
+/// image. The grid (made the first time, a child of the view at the
+/// host's place and depth, faded with the panel) is hidden for anything
+/// else.
 pub fn show_folder_preview(
-    md: &MetaDataPanel,
-    image: &Rc<RefCell<ImageComponent>>,
-    folder: &FileDataRef,
+    hosts: &FolderPreviewHosts<'_>,
+    grid: &mut Option<Rc<RefCell<FolderGrid>>>,
+    base: &mut GuiComponentBase,
+    fades: &mut ComponentAnimations,
+    file: &FileDataRef,
 ) {
-    if folder.get_type() != FileType::Folder {
+    if let Some(grid) = grid.as_ref() {
+        grid.borrow_mut().set_visible(false);
+    }
+    if file.get_type() != FileType::Folder {
         return;
     }
-    if let Some((desc, first_image)) = batocera_details::folder_preview(folder) {
-        md.description.borrow_mut().set_text(&desc);
-        md.desc_container.borrow_mut().reset();
-        if folder.get_image_path().is_empty() && !first_image.is_empty() {
-            image.borrow_mut().set_image_async(&first_image, false);
+    let Some((desc, _)) = batocera_details::folder_preview(file) else {
+        return;
+    };
+    let md = hosts.md;
+    md.description.borrow_mut().set_text(&desc);
+    md.desc_container.borrow_mut().reset();
+
+    let (first, thumbs) = batocera_details::folder_thumbnails(file);
+    let Some(first) = first else {
+        return;
+    };
+    let mut show_grid = |host: &dyn GuiComponent, size: Vec2| {
+        if thumbs.is_empty() {
+            return false;
         }
+        let g = grid.get_or_insert_with(|| {
+            let g = gui_component::make(FolderGrid::new());
+            add_child(base, g.clone());
+            register_fade(fades, g.clone());
+            g
+        });
+        let mut g = g.borrow_mut();
+        let pos = host.get_position();
+        let origin = host.get_origin();
+        g.set_position(pos.x - origin.x * size.x, pos.y - origin.y * size.y, 0.0);
+        g.set_z_index(host.get_z_index());
+        g.set_opacity(host.get_opacity());
+        g.set_thumbs(size, &thumbs);
+        g.set_visible(true);
+        true
+    };
+
+    let video = hosts.video.filter(|v| {
+        let v = v.borrow();
+        v.is_visible() && v.show_snapshots()
+    });
+    let mut placed = false;
+    if let Some(video) = video {
+        let mut v = video.borrow_mut();
+        v.set_image("");
+        v.set_video("");
+        let size = v.video().target_size();
+        if show_grid(&*v, size) {
+            placed = true;
+        } else {
+            let snapshot =
+                batocera_details::video_snapshot_path(&first, v.video().config().snapshot_source);
+            v.set_image_async(&snapshot);
+        }
+    }
+
+    if file.get_image_path().is_empty() {
+        let mut image = hosts.image.borrow_mut();
+        if video.is_none() {
+            image.set_image("", false);
+            let size = folder_image_size(&image);
+            placed |= show_grid(&*image, size);
+        } else if !hosts.video_view {
+            let path = first.get_image_path();
+            image.set_image_async(&path, false);
+        }
+    }
+    if placed {
+        base.sort_children();
+    }
+}
+
+/// The size Batocera's image takes for `:/blank.png` (8 x 8) before the
+/// grid is laid over it: the largest square in its maximum size, else the
+/// size it is resized to (a zero side follows the other).
+fn folder_image_size(image: &ImageComponent) -> Vec2 {
+    let t = image.target_size();
+    if image.target_is_max() || t.x <= 0.0 || t.y <= 0.0 {
+        let side = if t.x > 0.0 && t.y > 0.0 {
+            t.x.min(t.y)
+        } else {
+            t.x.max(t.y)
+        };
+        Vec2::new(side, side)
+    } else {
+        t
     }
 }
 
@@ -485,6 +584,17 @@ pub struct DetailedGameListView {
     thumbnail: Rc<RefCell<ImageComponent>>,
     marquee: Rc<RefCell<ImageComponent>>,
     image: Rc<RefCell<ImageComponent>>,
+    /// Batocera's `md_video` (`DetailedContainer::createVideo`), made only
+    /// when the theme has a visible one (see
+    /// [`batocera_details::detailed_view_has_video`]).
+    video: Option<Rc<RefCell<VideoComponent>>>,
+    /// ES's image was hidden for Batocera's video (Batocera's detailed
+    /// view has `md_image` only when the theme defines it, next to a
+    /// video).
+    image_hidden_for_video: bool,
+    /// Batocera's folder thumbnail grid (V9), made for the first folder
+    /// shown.
+    folder_grid: Option<Rc<RefCell<FolderGrid>>>,
 
     md: MetaDataPanel,
 
@@ -503,6 +613,9 @@ impl DetailedGameListView {
             thumbnail: gui_component::make(ImageComponent::new()),
             marquee: gui_component::make(ImageComponent::new()),
             image: gui_component::make(ImageComponent::new()),
+            video: None,
+            image_hidden_for_video: false,
+            folder_grid: None,
             md: MetaDataPanel::new(),
             fades: ComponentAnimations::new(),
             cursor_changed: Rc::new(Cell::new(false)),
@@ -614,6 +727,11 @@ impl DetailedGameListView {
 
         let fading_out = match file {
             None => {
+                if let Some(video) = &self.video {
+                    let mut video = video.borrow_mut();
+                    video.set_video("");
+                    video.set_image("");
+                }
                 //mImage.setImage("");
                 //mDescription.setText("");
                 true
@@ -625,6 +743,20 @@ impl DetailedGameListView {
                     self.apply_theme(&custom);
                 }
 
+                // Batocera's video and its snapshot (the game's image, see
+                // `view_video_snapshot`)
+                if let Some(video) = &self.video {
+                    let mut video = video.borrow_mut();
+                    if !video.set_video(&file.get_video_path()) {
+                        video.set_default_video();
+                    }
+                    let snapshot = view_video_snapshot(
+                        &self.basic.simple.theme,
+                        video.video().config().snapshot_source,
+                        &file,
+                    );
+                    video.set_image_async(&snapshot);
+                }
                 self.thumbnail
                     .borrow_mut()
                     .set_image_async(&file.get_thumbnail_path(), false);
@@ -640,7 +772,19 @@ impl DetailedGameListView {
                 self.md.set_values(&file);
 
                 // Batocera (V9, V12)
-                show_folder_preview(&self.md, &self.image, &file);
+                let hosts = FolderPreviewHosts {
+                    md: &self.md,
+                    image: &self.image,
+                    video: self.video.as_ref(),
+                    video_view: false,
+                };
+                show_folder_preview(
+                    &hosts,
+                    &mut self.folder_grid,
+                    &mut self.basic.simple.base,
+                    &mut self.fades,
+                    &file,
+                );
                 self.batocera.update(&file);
                 self.update_theme_extras_bindings(Some(&file));
 
@@ -684,6 +828,8 @@ impl DetailedGameListView {
         self.md
             .apply_theme(theme, name, self.basic.simple.base.size());
 
+        self.apply_video_theme(theme);
+
         // Batocera (V12): the new elements of a Batocera theme
         self.batocera
             .on_theme_changed(theme, name, &mut self.basic.simple.base);
@@ -701,9 +847,98 @@ impl DetailedGameListView {
         self.basic.simple.base.sort_children();
     }
 
+    /// Batocera's `md_video` (`DetailedContainer::onThemeChanged`): made
+    /// when the theme shows one, placed by default as Batocera's
+    /// `createVideo` (the image's place, a 2 s delay), themed with `ALL ^
+    /// PATH`. A theme without one hides it (stopped: it holds no media).
+    /// Next to it ES's image is hidden unless the theme defines `md_image`
+    /// (Batocera's `loadIfThemed` makes it then only).
+    fn apply_video_theme(&mut self, theme: &Rc<ThemeData>) {
+        let name = self.get_name();
+        if !batocera_details::detailed_view_has_video(theme, name) {
+            if let Some(video) = &self.video {
+                let mut video = video.borrow_mut();
+                video.set_video("");
+                video.set_image("");
+                video.set_visible(false);
+            }
+            if std::mem::take(&mut self.image_hidden_for_video) {
+                self.image.borrow_mut().set_visible(true);
+            }
+            return;
+        }
+        let video = self.video.get_or_insert_with(|| {
+            let size = self.basic.simple.base.size();
+            let padding = 0.01;
+            let video = video::create_video_component(VideoUse::GameList);
+            {
+                let mut v = video.borrow_mut();
+                v.set_origin(0.5, 0.5);
+                v.set_position(size.x * 0.25, size.y * 0.4, 0.0);
+                v.set_size(size.x * (0.5 - 2.0 * padding), size.y * 0.4);
+                v.set_start_delay(2000);
+                v.set_default_z_index(31.0);
+            }
+            video
+        });
+        let video = video.clone();
+        {
+            let mut v = video.borrow_mut();
+            v.set_visible(true);
+            v.apply_theme(
+                theme,
+                name,
+                "md_video",
+                theme_flags::ALL ^ theme_flags::PATH,
+            );
+        }
+        if !self.has_child(&video) {
+            add_child(&mut self.basic.simple.base, video.clone());
+            register_fade(&mut self.fades, video.clone());
+        }
+        // Batocera updates the panel after a theme change: the new video
+        // gets the selected game's media
+        let file = {
+            let list = self.basic.list.borrow();
+            (list.size() != 0).then(|| list.get_selected().clone())
+        };
+        if let Some(file) = file.filter(|f| f.get_type() == FileType::Game) {
+            let mut video = video.borrow_mut();
+            if video.video().video_path().is_empty() && !video.set_video(&file.get_video_path()) {
+                video.set_default_video();
+            }
+            let snapshot =
+                view_video_snapshot(theme, video.video().config().snapshot_source, &file);
+            video.set_image_async(&snapshot);
+        }
+        let image_themed = theme
+            .get_element(name, "md_image", "image")
+            .is_some_and(|e| e.properties().next().is_some());
+        if !image_themed {
+            self.image.borrow_mut().set_visible(false);
+            self.image_hidden_for_video = true;
+        }
+    }
+
+    /// Whether `c` is one of the view's children.
+    fn has_child(&self, c: &Rc<RefCell<VideoComponent>>) -> bool {
+        let id = c.borrow().id();
+        self.basic
+            .simple
+            .base
+            .children
+            .iter()
+            .any(|child| child.borrow().id() == id)
+    }
+
     /// Batocera's elements (V12).
     pub fn batocera(&self) -> &BatoceraPanel {
         &self.batocera
+    }
+
+    /// Batocera's `md_video`, when the theme has one.
+    pub fn video(&self) -> Option<&Rc<RefCell<VideoComponent>>> {
+        self.video.as_ref()
     }
 
     /// The metadata components (labels, values, name, description).
@@ -814,7 +1049,11 @@ impl IGameListView for DetailedGameListView {
             0.0,
         );
         let image = self.image.borrow();
-        if image.has_image() {
+        // Batocera's `getLaunchTarget`: the video's center first
+        if let Some(video) = &self.video {
+            let center = video.borrow().get_center();
+            target = Vec3::new(center.x, center.y, 0.0);
+        } else if image.has_image() {
             let center = image.get_center();
             target = Vec3::new(center.x, center.y, 0.0);
         }
@@ -1310,5 +1549,115 @@ mod tests {
         let y = v.md.desc_container.borrow().get_position().y;
         assert!(y > 720.0, "{y}");
         assert_eq!(v.md.description.borrow().auto_scroll(), AutoScroll::None);
+    }
+
+    #[test]
+    fn batocera_themes_get_their_md_video_in_the_detailed_view() {
+        let env = setup();
+        for f in ["a.png", "a-thumb.png"] {
+            env.write(&format!("nes/{f}"), "");
+        }
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>Alpha</name>\
+             <image>./a.png</image><thumbnail>./a-thumb.png</thumbnail></game></gameList>",
+        );
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"detailed\">\
+             <video name=\"md_video\"><pos>0.1 0.2</pos><size>0.3 0.3</size>\
+             <showSnapshotNoVideo>true</showSnapshotNoVideo>\
+             <shader><path>:/shaders/scanlines.glsl</path></shader></video>\
+             </view></theme>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        let video = v.video().expect("Batocera's md_video").clone();
+        {
+            let video = video.borrow();
+            // themed with ALL ^ PATH: placed, its shader read
+            assert_eq!(video.get_position().x, 128.0);
+            assert_eq!(
+                video.video().shader,
+                crate::core::components::video_component::picture_shader::PictureShader::Scanlines
+            );
+            // Batocera's default delay, the game's image as the snapshot
+            assert_eq!(video.video().config().start_delay, 2000);
+            assert!(video.video().static_image_path.ends_with("/a.png"));
+        }
+        // no `md_image` next to the video: ES's image is hidden
+        assert!(!v.image.borrow().is_visible());
+        let children = s.get_root_folder().get_children().clone();
+        v.set_cursor(&children[1], false);
+        assert_eq!(video.borrow().video().video_path(), "");
+
+        // a RetroPie theme: ES's detailed view, no video
+        let env = setup();
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>4</formatVersion><view name=\"detailed\">\
+             <video name=\"md_video\"><pos>0.1 0.2</pos></video></view></theme>",
+        );
+        let s = add_system(&env, "nes", &["a.nes"]);
+        let v = view(&s);
+        assert!(v.video().is_none());
+        assert!(v.image.borrow().is_visible());
+    }
+
+    #[test]
+    fn folders_show_the_thumbnail_grid() {
+        let env = setup();
+        crate::app::file_data::use_es_folder_display_for_tests();
+        let names: Vec<String> = (0..8).map(|i| format!("sub/g{i}.nes")).collect();
+        let mut games = String::new();
+        for i in 0..8 {
+            env.write(&format!("nes/sub/g{i}.png"), "");
+            games +=
+                &format!("<game><path>./sub/g{i}.nes</path><image>./sub/g{i}.png</image></game>");
+        }
+        env.write("nes/gamelist.xml", &format!("<gameList>{games}</gameList>"));
+        let mut files: Vec<&str> = names.iter().map(String::as_str).collect();
+        files.push("a.nes");
+        let s = add_system(&env, "nes", &files);
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = view(&s);
+        let children = s.get_root_folder().get_children().clone();
+        let sub = children
+            .iter()
+            .find(|c| c.get_type() == FileType::Folder)
+            .unwrap()
+            .clone();
+        let game = children
+            .iter()
+            .find(|c| c.get_type() == FileType::Game)
+            .unwrap()
+            .clone();
+
+        // ES's image (no video): the grid over it, the image emptied
+        v.set_cursor(&game, false);
+        assert!(v.folder_grid.is_none(), "made for the first folder only");
+        v.set_cursor(&sub, false);
+        let grid = v.folder_grid.clone().expect("the grid");
+        {
+            let g = grid.borrow();
+            assert!(g.is_visible());
+            // six of the eight thumbnails, column by column
+            let shown: Vec<_> = g
+                .images()
+                .iter()
+                .filter(|i| i.borrow().is_visible())
+                .collect();
+            assert_eq!(shown.len(), 6);
+            let p0 = g.images()[0].borrow().get_position();
+            let p1 = g.images()[1].borrow().get_position();
+            let p2 = g.images()[2].borrow().get_position();
+            assert_eq!(p0.x, p1.x);
+            assert!(p1.y > p0.y && p2.x > p0.x && p2.y == p0.y);
+        }
+        assert!(!v.image.borrow().has_image());
+        // a game hides it again
+        v.set_cursor(&game, false);
+        assert!(!grid.borrow().is_visible());
     }
 }

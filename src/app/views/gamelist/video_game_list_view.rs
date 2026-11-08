@@ -8,9 +8,10 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
 use super::basic_game_list_view::{BasicGameListView, BasicGameListViewImpl};
-use super::batocera_details::{BatoceraPanel, view_video_snapshot};
+use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
-    MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade, show_folder_preview,
+    FolderPreviewHosts, MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade,
+    show_folder_preview,
 };
 use super::i_game_list_view::{self, ComponentAnimations, IGameListView, add_child};
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
@@ -48,6 +49,9 @@ pub struct VideoGameListView {
 
     /// Batocera's elements and per-game theme files (V10, V12).
     batocera: BatoceraPanel,
+    /// Batocera's folder thumbnail grid (V9), made for the first folder
+    /// shown.
+    folder_grid: Option<Rc<RefCell<FolderGrid>>>,
 }
 
 impl VideoGameListView {
@@ -75,6 +79,7 @@ impl VideoGameListView {
             fades: ComponentAnimations::new(),
             cursor_changed: Rc::new(Cell::new(false)),
             batocera: BatoceraPanel::default(),
+            folder_grid: None,
         };
         let size = v.basic.simple.base.size();
 
@@ -241,7 +246,19 @@ impl VideoGameListView {
                 self.md.set_values(&file);
 
                 // Batocera (V9, V12)
-                show_folder_preview(&self.md, &self.image, &file);
+                let hosts = FolderPreviewHosts {
+                    md: &self.md,
+                    image: &self.image,
+                    video: Some(&self.video),
+                    video_view: true,
+                };
+                show_folder_preview(
+                    &hosts,
+                    &mut self.folder_grid,
+                    &mut self.basic.simple.base,
+                    &mut self.fades,
+                    &file,
+                );
                 self.batocera.update(&file);
                 self.update_theme_extras_bindings(Some(&file));
 
@@ -277,11 +294,15 @@ impl VideoGameListView {
             "md_image",
             POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
         );
+        // Batocera: `ALL ^ PATH` with its themes (the picture's effects)
         self.video.borrow_mut().apply_theme(
             theme,
             name,
             "md_video",
-            POSITION | SIZE | DELAY | Z_INDEX | ROTATION | VISIBLE,
+            md_video_flags(
+                theme,
+                POSITION | SIZE | DELAY | Z_INDEX | ROTATION | VISIBLE,
+            ),
         );
         self.md
             .name

@@ -32,6 +32,7 @@ use crate::core::components::text_component::TextComponent;
 use crate::core::components::video_component::SnapshotSource;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::locale::{n_, tr};
+use crate::core::math::Vec2;
 use crate::core::theme_data::{ThemeData, theme_flags};
 use crate::core::utils::file_system_util;
 use crate::core::{settings, system_conf};
@@ -575,6 +576,131 @@ pub fn video_snapshot_path(file: &FileDataRef, source: SnapshotSource) -> String
     } else {
         image
     }
+}
+
+/// Batocera's folder thumbnail grid (`createFolderGrid`, V9): up to six
+/// thumbnails of a folder's games in 3 columns of 2 rows, filled column by
+/// column, each fitted in its cell less a padding of 0.4 % of the screen
+/// height on each side, at the cell's top-left corner (Batocera's grid
+/// places an image at its cell's origin), sampled smoothly. It is drawn
+/// over the folder's video (when that shows snapshots) or its image (see
+/// `detailed_game_list_view::show_folder_preview`), from their top-left
+/// corner.
+pub struct FolderGrid {
+    base: GuiComponentBase,
+    images: Vec<Rc<RefCell<ImageComponent>>>,
+}
+
+/// The grid's columns and rows (`gridSize`).
+const FOLDER_GRID: (usize, usize) = (3, 2);
+
+impl Default for FolderGrid {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl FolderGrid {
+    pub fn new() -> Self {
+        Self {
+            base: GuiComponentBase::new(),
+            images: Vec::new(),
+        }
+    }
+
+    /// Shows `thumbs` (the first six) in a grid of `size`; its top-left
+    /// corner is at the component's position.
+    pub fn set_thumbs(&mut self, size: Vec2, thumbs: &[String]) {
+        let (cols, rows) = FOLDER_GRID;
+        let cell = Vec2::new(size.x / cols as f32, size.y / rows as f32);
+        // `GRIDPADDING`
+        let pad = crate::core::renderer::get_screen_height() as f32 * 0.004;
+        let shown = thumbs.len().min(cols * rows);
+        while self.images.len() < shown {
+            let image = gui_component::make(ImageComponent::new());
+            image.borrow_mut().set_is_linear(true);
+            self.base.add_child(gui_component::as_ref(&image));
+            self.images.push(image);
+        }
+        for (i, image) in self.images.iter().enumerate() {
+            let mut img = image.borrow_mut();
+            if i >= shown {
+                img.set_visible(false);
+                img.set_image("", false);
+                continue;
+            }
+            // `for x { for y { ... } }`: column by column
+            let (x, y) = (i / rows, i % rows);
+            img.set_visible(true);
+            img.set_position(cell.x * x as f32 + pad, cell.y * y as f32 + pad, 0.0);
+            img.set_max_size((cell.x - 2.0 * pad).max(1.0), (cell.y - 2.0 * pad).max(1.0));
+            img.set_image_async(&thumbs[i], false);
+        }
+        self.base.set_size_raw(size);
+    }
+
+    /// The thumbnails' images (tests).
+    pub fn images(&self) -> &[Rc<RefCell<ImageComponent>>] {
+        &self.images
+    }
+}
+
+impl GuiComponent for FolderGrid {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+}
+
+/// What a folder shows in Batocera's preview: its first game having an
+/// image (`firstGameWithImage`) and the thumbnails of its games, at most
+/// the six the grid shows (Batocera collects every game's: the thumbnail
+/// lookups stop at six here).
+pub fn folder_thumbnails(folder: &FileDataRef) -> (Option<FileDataRef>, Vec<String>) {
+    let (cols, rows) = FOLDER_GRID;
+    let mut first = None;
+    let mut thumbs = Vec::new();
+    for child in folder.get_children_list_to_display().iter() {
+        if thumbs.len() < cols * rows {
+            let thumb = child.get_thumbnail_path();
+            if !thumb.is_empty() {
+                thumbs.push(thumb);
+            }
+        }
+        if first.is_none() && !child.get_image_path().is_empty() {
+            first = Some(child.clone());
+        }
+        if first.is_some() && thumbs.len() >= cols * rows {
+            break;
+        }
+    }
+    (first, thumbs)
+}
+
+/// The theme properties the views give their `md_video`: ES's `es_flags`,
+/// or with a Batocera theme everything but the path, as Batocera's
+/// `DetailedContainer` (`ALL ^ PATH`): the picture's `color`,
+/// `saturation`, `roundCorners`, `<shader>`, `audio`...
+pub fn md_video_flags(theme: &ThemeData, es_flags: u32) -> u32 {
+    if theme.is_batocera() {
+        theme_flags::ALL ^ theme_flags::PATH
+    } else {
+        es_flags
+    }
+}
+
+/// Whether the detailed view gets Batocera's `md_video`
+/// (`DetailedContainer::createVideo`): the view defines a visible one,
+/// with a Batocera theme, and on a Batocera installation with any theme
+/// (owner's decision: Batocera's behaviors follow the installation); ES's
+/// detailed view has none.
+pub fn detailed_view_has_video(theme: &ThemeData, view: &str) -> bool {
+    (theme.is_batocera() || crate::core::installation::is_batocera())
+        && theme
+            .get_element(view, "md_video", "video")
+            .is_some_and(|e| !e.has("visible") || e.get_bool("visible"))
 }
 
 /// The snapshot of the views' `md_video` for `file`: Batocera's,
