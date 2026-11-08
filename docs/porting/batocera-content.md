@@ -4,7 +4,7 @@ title: Batocera content installer and theme downloader (features A13, W7)
 description: How MiSTerStation adds Batocera's background download and install queue with its progress card and toasts, and its theme downloader (Batocera's public theme list, previews, install, update and remove into ES's theme folder), with atomic replacement, free-space checks, costs and the differences from Batocera.
 tags: [batocera, porting, content, themes, downloads, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:46:01Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -48,10 +48,11 @@ default[^decisions]. Not part of RetroPie ES.
   (`OnContentInstalled`, posted through `window::UiThread`).
 * The worker ends as soon as the queue is empty; the card closes with
   it. A panicking item is reported as an error and the queue goes on.
-* Content types: theme install and uninstall. Not added: Batocera's bezel
-  sets (`batocera-es-thebezelproject`, decorations are inventory item L8,
-  class B) and its package store (pacman packages of Batocera's
-  distribution).
+* Content types: theme install and uninstall; on a Batocera installation
+  also the bezel project's bezels and the content downloader's packages,
+  run through Batocera's scripts (`batocera-es-thebezelproject`,
+  `batocera-store`: see [the installation notes](/porting/batocera-installation.md),
+  "Content downloader and bezel project").
 
 ## Themes (W7)
 
