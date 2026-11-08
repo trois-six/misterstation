@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Running in place of Batocera's ES on a Batocera installation"
-description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme), with nothing changed elsewhere and one stat at startup as the cost."
-tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland]
+description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts and system view help bar), with nothing changed elsewhere and one stat at startup as the cost."
+tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:31:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:14:06Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -19,6 +19,11 @@ sources:
   - { id: b-font, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/resources/Font.cpp, title: "Batocera Font.cpp (Font::get, getFromTheme)" }
   - { id: b-renderer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/renderers/Renderer.cpp, title: "Batocera Renderer.cpp (ScreenSettings::fontScale)" }
   - { id: b-linux, resource: https://github.com/batocera-linux/batocera.linux, title: "batocera.linux (emulationstation-standalone, sway-launch, S31emulationstation, /etc/sway/config; read on a Batocera 43.1 installation)" }
+  - { id: b43-guimenu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiMenu.cpp, title: "Batocera 43.1 GuiMenu.cpp (main menu, game, UI, sound, network, updates, system, developer and quit menus)" }
+  - { id: b43-apisystem, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/ApiSystem.cpp, title: "Batocera 43.1 ApiSystem.cpp (the scripts and their arguments)" }
+  - { id: b43-controllers, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera 43.1 GuiControllersSettings.cpp" }
+  - { id: b43-sysinfo, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiSystemInformation.cpp, title: "Batocera 43.1 GuiSystemInformation.cpp" }
+  - { id: b43-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/views/SystemView.cpp, title: "Batocera 43.1 SystemView.cpp (getHelpPrompts, input)" }
 ---
 
 # Running in place of Batocera's ES on a Batocera installation
@@ -218,6 +223,71 @@ in Batocera ([rendering notes](/porting/batocera-theme-rendering.md),
   game's image (`batocera_details::view_video_snapshot`), not ES's
   thumbnail ([game list notes](/porting/batocera-gamelist.md)).
 
+# Main menu, submenus and help bar
+
+On a Batocera installation the main menu is Batocera 43.1's
+(`GuiMenu`, `BATOCERA` build)[^b43-guimenu], from
+`gui_menu::batocera`; elsewhere ES's menu with Batocera's additions and
+the MiSTer menus, unchanged.
+
+| Entry (full UI) | What it holds |
+|---|---|
+| RETROACHIEVEMENTS | as elsewhere (shown with an account and the menu item on) |
+| GAME SETTINGS | TOOLS (UPDATE GAMELISTS, RETROACHIEVEMENTS when not a main entry), ACCOUNTS (RETROACHIEVEMENT SETTINGS), SAVESTATES (`global.autosave`, `global.incrementalsavestates`, `global.savestates`), DEFAULT GLOBAL SETTINGS (aspect ratio, video mode from `batocera-resolution listModes`, smoothing, rewind, integer scaling, LATENCY REDUCTION, AI GAME TRANSLATION, each hidden when `es_features.cfg` declares the global option, then the catalog's global options and AUTOCONFIGURE CONTROLLERS), SYSTEM SETTINGS (PER SYSTEM ADVANCED CONFIGURATION) |
+| CONTROLLER & BLUETOOTH SETTINGS | the controller menu with Batocera's title and mapping text (south confirms), BLUETOOTH (ENABLE BLUETOOTH: `controllers.bluetooth.enabled`, `batocera-bluetooth enable/disable` at once, the menu reopened), BEHAVIOR (RESTRICT JOYSTICKS HOTKEYS TO EXIT: `global.exithotkeyonly`) |
+| USER INTERFACE SETTINGS | APPEARANCE (THEME SET sorted without case, THEME CONFIGURATION or GAMELIST VIEW STYLE), DISPLAY OPTIONS (screensaver, list and launch transitions, media while scrolling, clock, help, battery), GAMELIST OPTIONS, ICONS; the views reloaded and the main menu rebuilt as Batocera does |
+| GAME COLLECTION SETTINGS | as elsewhere |
+| SOUND SETTINGS | VOLUME (system volume, music volume, volume overlay), MUSIC, SOUNDS (navigation sounds, video preview audio) |
+| NETWORK SETTINGS (with `batocera-wifi`) | IP ADDRESS (Batocera's `queryIPAddress`), INTERNET STATUS (`ping` of 8.8.8.8, 1.1.1.1, 9.9.9.9), SHOW NETWORK INDICATOR, HOSTNAME (`system.hostname`), ENABLE WIFI (applied at once, the menu reopened), WIFI SSID, WIFI KEY, WIFI COUNTRY (ISO 3166 list); saving runs `batocera-wifi enable <ssid> <key> <country>` or `disable` when they changed |
+| SCRAPER | the SCRAPER menu (Batocera's scraper screen holds these options in tabs) |
+| UPDATES & DOWNLOADS | DOWNLOADS (THEMES, after the network check), SOFTWARE UPDATES with `batocera-upgrade` (CHECK FOR UPDATES `updates.enabled`, UPDATE TYPE `updates.type` stable / butterfly, saved at once) |
+| SYSTEM SETTINGS | SYSTEM (INFORMATION, LANGUAGE (REGION), KEYBOARD LAYOUT and VARIANT with `batocera-keyboard`, TIME ZONE with `batocera-timezone`, 12-hour clock, POWER SAVING MODE, SCREEN READER, USER INTERFACE MODE), HARDWARE (BRIGHTNESS of `/sys/class/backlight`, VIDEO OUTPUT `batocera-config lsoutputs`, VIDEO MODE `es.resolution`, AUDIO OUTPUT and PROFILE with `batocera-audio`, SCREEN ROTATION `display.rotate`, SPLASH SETTING, OVERCLOCK with `batocera-overclock`), STORAGE (STORAGE DEVICE with `batocera-config storage`, EXTRA DRIVE FILESYSTEM TYPE), ADVANCED (SERVICES with `batocera-services`, SECURITY with `batocera-config getRootPassword`, FRONTEND DEVELOPER OPTIONS) |
+| QUIT | RESTART SYSTEM, SUSPEND SYSTEM (with `pm-is-supported --suspend`, `batocera-shutdown gui`), SHUTDOWN SYSTEM, FAST SHUTDOWN SYSTEM, each after its question |
+
+* Kid and Kiosk modes: INFORMATION (Batocera's information screen:
+  version from `batocera-version`, disk usage, `batocera-info --full`),
+  UNLOCK USER INTERFACE MODE, QUIT. The QUICK ACCESS menu gets ENABLE /
+  DISABLE PLANE MODE (`batocera-planemode`) and Batocera's quit rows.
+* The footer keeps naming MiSTerStation (Batocera's shows
+  `BATOCERA.LINUX ES V<version>`).
+* `api_system` (Batocera's `ApiSystem`[^b43-apisystem]) runs the scripts
+  as Batocera does: `system()` for the actions, the output lines for the
+  lists; a feature is offered when its program is in `/usr/bin`
+  (`isScriptingSupported`). Batocera bug fixed: user text (Wi-Fi name and
+  key, time zone, audio device...) is quoted for the shell, where Batocera
+  put it between double quotes. In test builds the commands go to a
+  recording fake: no test starts a process.
+* Changes needed to apply them: OVERCLOCK, KEYBOARD LAYOUT, STORAGE DEVICE,
+  SECURITY and the font scales show REBOOT REQUIRED; VIDEO OUTPUT and
+  SCREEN ROTATION too, or quit with `--exit-on-reboot-required`. The
+  language applies at once (Batocera asks for a restart).
+* Batocera bug fixed: with the current storage missing from
+  `batocera-config storage list`, every close of SYSTEM SETTINGS set the
+  storage again and asked for a reboot; the choice shown when the menu
+  opened is the reference. A size of 1024 TB or more no longer reads past
+  the unit list of the disk usage.
+* Help bar of the system view[^b43-systemview]: CHOOSE, SELECT, RANDOM
+  (X), SEARCH (Y, with the all-games collection), Batocera's literal `b`
+  NAVIGATION BAR (dropped as a duplicate of SELECT, as in Batocera) and
+  FILES (F1, full UI; the image is Batocera's `:/help/F1.svg`); no QUICK
+  ACCESS prompt. F1 on a keyboard runs `filemanagerlauncher` with the
+  screen, sound and input released, as a game runs. The main menu's
+  prompts were already Batocera's.
+* Not ported yet (each entry hidden until it is): NETPLAY on X with SEARCH/RANDOM on Y and
+  NETPLAY SETTINGS (Batocera's lobby and its settings), MISSING BIOS
+  CHECK (`batocera-systems`), DECORATIONS, SHADER SET and VIDEO FILTER
+  rows (hidden anyway when the catalog declares them, as Batocera 43.1's
+  does), Bluetooth pairing and device list (`batocera-bluetooth trust`,
+  `list`, `connect`, `remove`, `live_devices`), joystick and global
+  hotkeys and keyboard-to-pads, the Wi-Fi network list (`batocera-wifi
+  scanlist`), the store and the bezel project, software update progress
+  (`batocera-upgrade`), DMD, MULTISCREENS and LED settings, backup,
+  install, eject and format (`batocera-sync`, `batocera-install`,
+  `batocera-storage-manager`, `batocera-format`), the video driver part
+  of INFORMATION, and Kodi (not in Batocera 43.1's build).
+* Cost: nothing while no menu is open; a menu runs the scripts Batocera's
+  runs when it opens or saves, on the UI thread as Batocera does.
+
 # Verification
 
 Unit tests: `installation` (marker, compositor variables, launch command
@@ -230,7 +300,10 @@ and exit status, the files in the configuration folder), `paths`
 `gui_text_edit_popup`, `environment` and `font` (behaviors, font
 scale and default font), `text_list_component`, `batocera_details` and
 `video_game_list_view` (text list layout and video snapshot with a
-RetroPie theme).
+RetroPie theme), `api_system` (scripts, quoting, parsing, with the
+commands' fake), `gui_menu::batocera` (main menu, submenus, scripts run
+on save, quit rows, plane mode, controllers) and `system_view` (help
+prompts).
 
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^settings-startup]: Batocera settings and startup
@@ -245,3 +318,6 @@ RetroPie theme).
 [^b-font]: Batocera Font.cpp (Font::get, getFromTheme)
 [^b-renderer]: Batocera Renderer.cpp (ScreenSettings::fontScale)
 [^b-linux]: batocera.linux (emulationstation-standalone, sway-launch, S31emulationstation, /etc/sway/config; read on a Batocera 43.1 installation)
+[^b43-guimenu]: Batocera 43.1 GuiMenu.cpp (main menu, game, UI, sound, network, updates, system, developer and quit menus)
+[^b43-apisystem]: Batocera 43.1 ApiSystem.cpp (the scripts and their arguments)
+[^b43-systemview]: Batocera 43.1 SystemView.cpp (getHelpPrompts, input)
