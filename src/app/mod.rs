@@ -16,6 +16,7 @@ pub mod gamelist;
 pub mod genres;
 pub mod guis;
 pub mod hasher;
+pub mod keyboard_mapping;
 pub mod lang_parser;
 pub mod meta_data;
 pub mod mister;
