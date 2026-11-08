@@ -1027,7 +1027,10 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
         tile_trans.translate(Vec3::new(offset_x, offset_y, 0.0));
 
-        if self.entries_dirty {
+        // ES bug fixed: the entries are marked loaded only once tiles show
+        // them (ES cleared the flag with no tiles yet, and tiles built
+        // later without `updateTiles` stayed empty)
+        if self.entries_dirty && !self.tiles.is_empty() {
             self.update_tiles(true, true);
             self.entries_dirty = false;
         }
@@ -1258,6 +1261,10 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         // tiles are built when the theme has no default gridtile.
         if elem.is_none() {
             self.build_tiles();
+            // ES bug fixed: these tiles were never loaded (no
+            // `updateTiles` after this `buildTiles`): they are at the next
+            // frame
+            self.entries_dirty = true;
         }
     }
 
@@ -1887,6 +1894,47 @@ mod tests {
         g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
         assert_eq!(g.tile_size(), GridTileComponent::get_default_tile_size());
         assert!(!g.tiles().is_empty());
+    }
+
+    /// Tiles built after the entries were first drawn (a theme without
+    /// default gridtile applied again, or entries drawn before any theme)
+    /// are loaded at the next frame (ES left them empty).
+    #[test]
+    fn tiles_built_after_the_first_frame_are_loaded() {
+        let _lock = crate::core::test_lock::lock();
+        let _rec = Recorder::install(1280, 720);
+        test_util::screen();
+        let (dir, paths) = images(3);
+        let mut g = Grid::new();
+        for (i, p) in paths.iter().enumerate() {
+            g.add(
+                &format!("game {i}"),
+                p.to_str().unwrap(),
+                Obj {
+                    id: i as i32,
+                    folder: false,
+                },
+            );
+        }
+        // drawn before any theme: no tiles, the entries wait for them
+        g.render(&Transform::IDENTITY);
+        let theme = test_util::theme(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid"><margin>0 0</margin><size>0.4 0.4</size></imagegrid>
+            </view>"#,
+        );
+        let loaded =
+            |g: &Grid| -> Vec<i32> { shown(g).into_iter().flatten().filter(|&i| i >= 0).collect() };
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        g.render(&Transform::IDENTITY);
+        assert_eq!(loaded(&g), [0, 1, 2]);
+        // applied again: rebuilt without `updateTiles`, loaded at the next
+        // frame
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        assert!(loaded(&g).is_empty());
+        g.render(&Transform::IDENTITY);
+        assert_eq!(loaded(&g), [0, 1, 2]);
+        drop(dir);
     }
 
     #[test]
