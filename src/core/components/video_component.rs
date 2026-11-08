@@ -454,6 +454,7 @@ impl VideoBase {
 
     /// Whether the picture is not drawn at all: a `batocera` video that
     /// has not started fading in (Batocera's `if (t == 0.0) return;`).
+    #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
     pub(crate) fn picture_hidden(&self) -> bool {
         self.batocera && self.batocera_fade() <= 0.0
     }
@@ -880,6 +881,7 @@ impl VideoBase {
     /// smoothly with `linear`), and what a `shadow`, `scanlines` or
     /// `border` shader draws around or over it. The current matrix places
     /// the quad.
+    #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
     pub(crate) fn draw_picture(
         &self,
         vertices: &[Vertex; 4],
