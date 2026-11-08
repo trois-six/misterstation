@@ -25,15 +25,26 @@
 //!   metadata), B opens a side bar listing the groups;
 //! * Y (F7): a quick search of every game (the "all games" collection),
 //!   a random system when that collection is off or on a long press;
-//! * the focused system's media folders are listed in the background.
+//! * the focused system's media folders are listed in the background;
+//! * with a `batocera` theme or on a Batocera installation
+//!   ([`SystemView::batocera`]): the extras move and fade as Batocera's
+//!   (`extraTransition`, `extraTransitionSpeed`,
+//!   `extraTransitionDirection`; `fade` and `fade & slide` cross-fade the
+//!   extras of the old and new systems, only those whose path or text
+//!   differ; `extra="static"` extras don't move), the carousel moves with
+//!   Batocera's curve and speed, `staticBackground*` images and videos are
+//!   drawn behind the carousel for every system, and `{random:...}` image
+//!   extras show random game media of their system.
 
+use std::borrow::Cow;
 use std::cell::{Cell, RefCell};
 use std::cmp::Ordering;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use crate::app::guis::gui_settings::{self, GuiSettings};
 use crate::app::system_data::{self, SystemData, SystemDataRef};
-use crate::app::system_random_playlist::SystemRandomPlaylist;
+use crate::app::system_random_playlist::{self, MediaType, SystemRandomPlaylist};
 use crate::app::views::gamelist::game_binding::SystemBindingSource;
 use crate::app::views::gamelist::i_game_list_view::input_children;
 use crate::app::views::ui_mode_controller;
@@ -47,7 +58,7 @@ use crate::core::components::i_list::{
 };
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::text_component::TextComponent;
-use crate::core::components::theme_ext::BoundComponents;
+use crate::core::components::theme_ext::{self, BoundComponents};
 use crate::core::components::video_component::{M3uVideoPlaylist, VideoComponent, VideoPlaylist};
 use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, animate_flags,
@@ -66,7 +77,7 @@ use crate::core::resources::font::{
 };
 use crate::core::resources::resource_manager;
 use crate::core::sound::Sound;
-use crate::core::theme_data::{self, ThemeData, ThemeElement, theme_flags};
+use crate::core::theme_data::{self, ExtraMode, ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::file_system_util;
 use crate::core::{input_manager, power_saver, scripting, settings, text_to_speech, window};
 
@@ -76,15 +87,22 @@ use crate::core::{input_manager, power_saver, scripting, settings, text_to_speec
 /// `fade & slide`, else `slide`. ES's system view has no
 /// `fade & slide`: it plays the fade.
 pub fn system_view_transition_style(theme_transition: &str) -> String {
-    let mut transition_style = settings::get_string("TransitionStyle");
+    let mut transition_style = batocera_transition_style(theme_transition);
+    if transition_style == "fade & slide" {
+        transition_style = "fade".to_owned();
+    }
+    transition_style
+}
+
+/// [`system_view_transition_style`] as Batocera's system view plays it
+/// (`fade & slide` kept).
+fn batocera_transition_style(theme_transition: &str) -> String {
+    let transition_style = settings::get_string("TransitionStyle");
     if transition_style.is_empty() || transition_style == "auto" {
-        transition_style = match theme_transition {
+        return match theme_transition {
             "instant" | "fade" | "slide" | "fade & slide" => theme_transition.to_owned(),
             _ => "slide".to_owned(),
         };
-    }
-    if transition_style == "fade & slide" {
-        transition_style = "fade".to_owned();
     }
     transition_style
 }
@@ -199,6 +217,70 @@ pub struct SystemViewData {
     /// start) while the system is selected and hidden otherwise
     /// (`activateExtras`); ES never shows or hides them.
     pub activate_extras: bool,
+    /// Batocera's system view ([`SystemView::batocera`]): what its
+    /// transitions need to know of each extra, in the order of
+    /// `background_extras` (empty otherwise).
+    pub extra_info: Vec<ExtraInfo>,
+    /// Batocera: `{random:...}` image extras whose playlist is set when
+    /// the system's extras first show.
+    pub random_images_pending: bool,
+}
+
+/// The kind of an extra, as Batocera's `renderExtras` tells them apart
+/// (`isKindOf`): images and videos compare their paths, texts their text.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ExtraKind {
+    Image,
+    Video,
+    Text,
+    Other,
+}
+
+/// What Batocera's system view knows of an extra.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ExtraInfo {
+    pub kind: ExtraKind,
+    /// `extra="static"` (`isStaticExtra`): drawn in place while its
+    /// system's extras slide.
+    pub is_static: bool,
+    /// Named `background`, `bg-*` or `bg_*`: an old system's background
+    /// stays opaque under the new one while they cross-fade.
+    pub background: bool,
+    /// A `{random...}` image extra: the media it shows.
+    pub random: Option<MediaType>,
+}
+
+impl ExtraInfo {
+    /// The extra `comp` made from the system view's element `name`.
+    fn of(theme: &ThemeData, name: &str, comp: &ComponentRef) -> Self {
+        let elem = theme.get_element("system", name, "");
+        let element_type = elem.map_or("", |e| e.r#type);
+        let c = comp.borrow();
+        let any = c.as_any();
+        let kind = if any.is::<ImageComponent>() || element_type == "webimage" {
+            ExtraKind::Image
+        } else if any.is::<VideoComponent>() {
+            ExtraKind::Video
+        } else if any.is::<TextComponent>()
+            || matches!(element_type, "datetime" | "clock" | "batteryText")
+        {
+            // (Batocera's date, clock and battery texts are texts)
+            ExtraKind::Text
+        } else {
+            ExtraKind::Other
+        };
+        let random = (kind == ExtraKind::Image)
+            .then(|| elem.filter(|e| e.has("path")).map(|e| e.get_string("path")))
+            .flatten()
+            .filter(|path| path.starts_with("{random"))
+            .map(MediaType::of_image_path);
+        ExtraInfo {
+            kind,
+            is_static: elem.is_some_and(|e| e.extra_mode() == ExtraMode::Static),
+            background: name == "background" || name.starts_with("bg-") || name.starts_with("bg_"),
+            random,
+        }
+    }
 }
 
 /// `struct SystemViewCarousel`.
@@ -269,6 +351,35 @@ pub struct SystemView {
     extra_transition: String,
     /// Batocera's `mYButton`: quick search, random system on a long press.
     y_button: MultiStateInput,
+
+    /// Batocera's system view: a `batocera` theme, or a Batocera
+    /// installation (owner's rule); RetroPie themes elsewhere are ES's.
+    batocera: bool,
+    /// Batocera's `mExtraTransitionSpeed` (ms).
+    extra_transition_speed: f32,
+    /// Batocera's `mExtraTransitionHorizontal`.
+    extra_transition_horizontal: bool,
+    /// The carousel's `transitionSpeed` (Batocera's `CarouselComponent`).
+    carousel_transition_speed: f32,
+    /// Batocera's `mExtrasFadeMove` (`fade & slide`).
+    extras_fade_move: Rc<Cell<f32>>,
+    /// Batocera's `mExtrasFadeOldCursor`: the system whose extras fade
+    /// out, -1 for none.
+    extras_fade_old_cursor: Rc<Cell<i32>>,
+    /// Batocera's `mLastCursor`.
+    last_cursor: i32,
+    /// The system whose extras stay shown until the transition ends (the
+    /// old one, still drawn while it slides or fades out), -1 for none.
+    extras_kept: i32,
+    /// Set by the transition's finished callback: the extras of the
+    /// systems not selected are hidden at the next update.
+    extras_transition_done: Rc<Cell<bool>>,
+    /// Batocera's `mStaticBackgrounds`: the `staticBackground*` images and
+    /// videos, drawn behind the carousel for every system.
+    static_backgrounds: Vec<ComponentRef>,
+    /// Scratch flags of the cross-fade (kept between frames: no
+    /// allocation per frame).
+    fade_flags: Vec<bool>,
 }
 
 impl SystemView {
@@ -297,6 +408,17 @@ impl SystemView {
             info_text_pending: Rc::new(Cell::new(None)),
             extra_transition: String::new(),
             y_button: MultiStateInput::new("y"),
+            batocera: false,
+            extra_transition_speed: 500.0,
+            extra_transition_horizontal: true,
+            carousel_transition_speed: 500.0,
+            extras_fade_move: Rc::new(Cell::new(0.0)),
+            extras_fade_old_cursor: Rc::new(Cell::new(-1)),
+            last_cursor: 0,
+            extras_kept: -1,
+            extras_transition_done: Rc::new(Cell::new(false)),
+            static_backgrounds: Vec::new(),
+            fade_flags: Vec::new(),
         };
 
         s.set_size(
@@ -309,6 +431,7 @@ impl SystemView {
 
     fn populate(&mut self) {
         self.list.entries.clear();
+        self.extras_kept = -1;
 
         for it in system_data::system_vector() {
             let theme = it.get_theme();
@@ -424,13 +547,24 @@ impl SystemView {
                 }
 
                 // make background extras
-                let mut background_extras = ThemeData::make_extras(&it.get_theme(), "system");
+                let mut named_extras = ThemeData::make_extras_named(&it.get_theme(), "system");
 
                 // sort the extras by z-index
-                background_extras.sort_by(|a, b| {
+                named_extras.sort_by(|(_, a), (_, b)| {
                     let (az, bz) = (a.borrow().get_z_index(), b.borrow().get_z_index());
                     az.partial_cmp(&bz).unwrap_or(Ordering::Equal)
                 });
+                let extra_info: Vec<ExtraInfo> = if self.batocera {
+                    named_extras
+                        .iter()
+                        .map(|(name, comp)| ExtraInfo::of(&theme, name, comp))
+                        .collect()
+                } else {
+                    Vec::new()
+                };
+                let random_images_pending = extra_info.iter().any(|i| i.random.is_some());
+                let background_extras: Vec<ComponentRef> =
+                    named_extras.into_iter().map(|(_, comp)| comp).collect();
 
                 let batocera = it.get_theme().is_batocera();
                 if batocera {
@@ -449,6 +583,8 @@ impl SystemView {
                         background_extras,
                         bound_extras,
                         activate_extras: batocera,
+                        extra_info,
+                        random_images_pending,
                     },
                 };
                 IListComponent::add(self, e);
@@ -467,6 +603,8 @@ impl SystemView {
 
     /// `goToSystem(system, animate)`.
     pub fn go_to_system(&mut self, system: &SystemDataRef, animate: bool) {
+        // Batocera: no transition from the previous system's extras
+        self.last_cursor = -1;
         self.set_cursor_system(system);
 
         if !animate {
@@ -517,20 +655,86 @@ impl SystemView {
     /// `hold_videos`: the cursor moves fast (a held direction past the
     /// first scroll tier): the selected system's videos wait until it
     /// stops (Batocera starts each one it passes).
-    fn activate_extras(&self, hold_videos: bool) {
+    ///
+    /// Batocera's system view: the extras of the system the cursor left
+    /// ([`Self::extras_kept`]) stay as they are until the transition ends
+    /// (they are drawn while they slide or fade out); the `{random:...}`
+    /// image extras of the selected system get their playlists the first
+    /// time they show.
+    fn activate_extras(&mut self, hold_videos: bool) {
         let cursor = self.list.cursor as usize;
-        for (i, entry) in self.list.entries.iter().enumerate() {
-            if !entry.data.activate_extras {
+        let kept = self.extras_kept;
+        for i in 0..self.list.entries.len() {
+            if !self.list.entries[i].data.activate_extras || (i as i32 == kept && i != cursor) {
                 continue;
             }
             let show = i == cursor && self.showing;
-            for extra in &entry.data.background_extras {
+            if show && self.list.entries[i].data.random_images_pending {
+                self.set_random_image_playlists(i);
+            }
+            for extra in &self.list.entries[i].data.background_extras {
                 let mut extra = extra.borrow_mut();
                 if show && !(hold_videos && extra.as_any().is::<VideoComponent>()) {
                     extra.on_show();
                 } else {
                     extra.on_hide();
                 }
+            }
+        }
+    }
+
+    /// Batocera's `loadExtras` for the `{random...}` image extras of the
+    /// entry `index`: each shows random game media of its system (the
+    /// games are walked once per media type, Batocera's `mFileCache`).
+    fn set_random_image_playlists(&mut self, index: usize) {
+        let entry = &mut self.list.entries[index];
+        entry.data.random_images_pending = false;
+        let mut walked: HashMap<MediaType, Rc<[String]>> = HashMap::new();
+        for (extra, info) in entry
+            .data
+            .background_extras
+            .iter()
+            .zip(&entry.data.extra_info)
+        {
+            let Some(kind) = info.random else {
+                continue;
+            };
+            let paths = walked
+                .entry(kind)
+                .or_insert_with(|| system_random_playlist::collect(&entry.object, kind).into())
+                .clone();
+            let mut extra = extra.borrow_mut();
+            if let Some(image) = extra.as_any_mut().downcast_mut::<ImageComponent>() {
+                let name = match kind {
+                    MediaType::Thumbnail => "{random:thumbnail}",
+                    MediaType::Marquee => "{random:marquee}",
+                    MediaType::Fanart => "{random:fanart}",
+                    MediaType::Titleshot => "{random:titleshot}",
+                    MediaType::Image | MediaType::Video => "{random}",
+                };
+                image.set_playlist(
+                    name,
+                    Box::new(SystemRandomPlaylist::with_paths(
+                        entry.object.clone(),
+                        kind,
+                        paths,
+                    )),
+                );
+            }
+        }
+    }
+
+    /// The end of a Batocera transition: the extras of the systems not
+    /// selected are hidden (`activateExtras(i, false)`).
+    fn hide_unselected_extras(&mut self) {
+        self.extras_kept = -1;
+        let cursor = self.list.cursor as usize;
+        for (i, entry) in self.list.entries.iter().enumerate() {
+            if i == cursor || !entry.data.activate_extras {
+                continue;
+            }
+            for extra in &entry.data.background_extras {
+                extra.borrow_mut().on_hide();
             }
         }
     }
@@ -798,6 +1002,17 @@ impl SystemView {
         self.extras_fade_opacity.get()
     }
 
+    /// Whether the view behaves as Batocera's (a `batocera` theme, or a
+    /// Batocera installation).
+    pub fn batocera(&self) -> bool {
+        self.batocera
+    }
+
+    /// Batocera's `mStaticBackgrounds`.
+    pub fn static_backgrounds(&self) -> &[ComponentRef] {
+        &self.static_backgrounds
+    }
+
     /// `mShowing`.
     pub fn is_showing(&self) -> bool {
         self.showing
@@ -827,6 +1042,13 @@ impl SystemView {
 
         self.get_default_elements();
         self.extra_transition.clear();
+        // Batocera's system view: with a batocera theme, and on a Batocera
+        // installation with every theme
+        self.batocera = theme.is_batocera() || crate::core::installation::is_batocera();
+        self.extra_transition_speed = 500.0;
+        self.extra_transition_horizontal = true;
+        self.carousel_transition_speed = 500.0;
+        self.static_backgrounds.clear();
 
         if !theme.has_view("system") {
             return;
@@ -838,12 +1060,51 @@ impl SystemView {
             if carousel_elem.has("defaultTransition") {
                 self.extra_transition = carousel_elem.get_string("defaultTransition").to_owned();
             }
+            if carousel_elem.has("transitionSpeed") {
+                self.carousel_transition_speed = carousel_elem.get_float("transitionSpeed");
+            }
         }
+        // Batocera: the extras follow the carousel's speed and direction
+        // unless the view says otherwise
+        self.extra_transition_speed = self.carousel_transition_speed;
+        self.extra_transition_horizontal = matches!(
+            self.carousel.r#type,
+            CarouselType::Horizontal | CarouselType::HorizontalWheel
+        );
         // Batocera: <view name="system" extraTransition="...">
-        if let Some(info) = theme.view_info("system")
-            && !info.extra_transition.is_empty()
-        {
-            self.extra_transition = info.extra_transition.clone();
+        if let Some(info) = theme.view_info("system") {
+            if !info.extra_transition.is_empty() {
+                self.extra_transition = info.extra_transition.clone();
+            }
+            if info.extra_transition_speed >= 0.0 {
+                self.extra_transition_speed = info.extra_transition_speed;
+            }
+            if !info.extra_transition_direction.is_empty() {
+                self.extra_transition_horizontal = info.extra_transition_direction != "vertical";
+            }
+        }
+
+        // Batocera: the `staticBackground*` images then videos, by name
+        // (its elements are a map), then by z-index
+        if self.batocera {
+            for element_type in ["image", "video"] {
+                let mut names = theme.get_element_names("system", element_type);
+                names.sort_unstable();
+                for name in names
+                    .into_iter()
+                    .filter(|n| n.starts_with("staticBackground"))
+                {
+                    if let Some(comp) = theme_ext::create_component(element_type) {
+                        comp.borrow_mut()
+                            .apply_theme(theme, "system", name, theme_flags::ALL);
+                        self.static_backgrounds.push(comp);
+                    }
+                }
+            }
+            self.static_backgrounds.sort_by(|a, b| {
+                let (az, bz) = (a.borrow().get_z_index(), b.borrow().get_z_index());
+                az.partial_cmp(&bz).unwrap_or(Ordering::Equal)
+            });
         }
 
         if theme.get_element("system", "systemInfo", "text").is_some() {
@@ -1122,6 +1383,326 @@ impl SystemView {
         }
     }
 
+    /// Batocera's system view transition (`onCursorChanged`, and its
+    /// `CarouselComponent`'s): the carousel moves with Batocera's
+    /// `easeOutQuint` over its `transitionSpeed`; the extras over
+    /// `extraTransitionSpeed`: `slide` moves them with the carousel,
+    /// `fade` cross-fades the old system's extras with the new one's
+    /// (`fade & slide` also moves the new ones by 1/48 of the screen),
+    /// `instant` swaps them. When it ends, the old system's extras are
+    /// hidden.
+    fn start_batocera_transition(
+        &mut self,
+        transition_style: &str,
+        start_pos: f32,
+        end_pos: f32,
+        move_carousel: bool,
+    ) {
+        if self.last_cursor == self.list.cursor {
+            return;
+        }
+        let old_cursor = self.last_cursor;
+        self.last_cursor = self.list.cursor;
+        let pos_max = self.list.entries.len() as f32;
+
+        #[derive(Clone, Copy, PartialEq)]
+        enum Style {
+            Fade,
+            FadeSlide,
+            Slide,
+            Instant,
+        }
+        let style = match transition_style {
+            "fade" => Style::Fade,
+            "fade & slide" => Style::FadeSlide,
+            "slide" => Style::Slide,
+            _ => Style::Instant,
+        };
+        // (a speed below 1 ms is instant: Batocera divides by it)
+        let carousel_ms = if style == Style::Instant && !move_carousel {
+            1
+        } else {
+            (self.carousel_transition_speed as i32).max(1)
+        };
+        let extras_ms = if style == Style::Instant && !move_carousel {
+            1
+        } else {
+            (self.extra_transition_speed as i32).max(1)
+        };
+        let duration = carousel_ms.max(extras_ms);
+        let (d, dc, de) = (duration as f32, carousel_ms as f32, extras_ms as f32);
+
+        let wrap = move |mut f: f32| {
+            if f < 0.0 {
+                f += pos_max;
+            }
+            if f >= pos_max {
+                f -= pos_max;
+            }
+            f
+        };
+        let cam_offset = self.cam_offset.clone();
+        let extras_cam_offset = self.extras_cam_offset.clone();
+        let fade_opacity = self.extras_fade_opacity.clone();
+        let fade_move = self.extras_fade_move.clone();
+        let fade_old_cursor = self.extras_fade_old_cursor.clone();
+        let anim = LambdaAnimation::new(
+            move |t| {
+                let tc = (t * d / dc).min(1.0);
+                let te = (t * d / de).min(1.0);
+                let f = wrap(math::lerp(start_pos, end_pos, batocera_ease_out_quint(tc)));
+                cam_offset.set(if move_carousel { f } else { end_pos });
+                match style {
+                    Style::Fade | Style::FadeSlide => {
+                        fade_old_cursor.set(old_cursor);
+                        fade_opacity.set(math::lerp(1.0, 0.0, batocera_ease_out_quint(te)));
+                        if style == Style::FadeSlide {
+                            fade_move.set(math::lerp(1.0, 0.0, batocera_ease_out_cubic(te)));
+                        }
+                        extras_cam_offset.set(end_pos);
+                    }
+                    Style::Slide => extras_cam_offset.set(wrap(math::lerp(
+                        start_pos,
+                        end_pos,
+                        batocera_ease_out_quint(te),
+                    ))),
+                    Style::Instant => extras_cam_offset.set(end_pos),
+                }
+            },
+            duration,
+        );
+
+        let fade_opacity = self.extras_fade_opacity.clone();
+        let fade_move = self.extras_fade_move.clone();
+        let fade_old_cursor = self.extras_fade_old_cursor.clone();
+        let done = self.extras_transition_done.clone();
+        self.base.set_animation(
+            Box::new(anim),
+            0,
+            Some(Box::new(move || {
+                fade_opacity.set(0.0);
+                fade_move.set(0.0);
+                fade_old_cursor.set(-1);
+                done.set(true);
+            })),
+            false,
+            0,
+        );
+    }
+
+    /// Batocera's `renderExtras`: the extras of the systems on screen
+    /// (the selected one, and its neighbor while they slide), those with
+    /// a z-index in `lower..upper`. While a `fade` transition runs, the
+    /// old system's extras whose path or text the new system doesn't show
+    /// fade out (its backgrounds stay opaque) and the new system's own
+    /// fade in, the ones they share drawn once. `extra="static"` extras
+    /// are drawn in place, clipped to their system's sliding area.
+    fn render_extras_batocera(&mut self, trans: &Transform, lower: f32, upper: f32) {
+        let cursor = self.list.cursor;
+        let n = self.list.entries.len() as i32;
+        let cam = self.extras_cam_offset.get();
+        let min = cam as i32;
+        let max = (cam + 0.99999) as i32;
+        let size = self.base.size();
+        let fade = self.extras_fade_opacity.get();
+        let fade_move = self.extras_fade_move.get();
+        let old = self.extras_fade_old_cursor.get();
+        let (screen_w, screen_h) = (
+            renderer::get_screen_width() as f32,
+            renderer::get_screen_height() as f32,
+        );
+        let in_band = |z: f32| z >= lower && z < upper;
+
+        renderer::push_clip_rect(Vec2i::new(0, 0), Vec2i::new(size.x as i32, size.y as i32));
+
+        // the cross-fade: which of the new system's extras are its own
+        // (`paths` / `values`), drawn fading in below
+        let fading = fade != 0.0 && old >= 0 && old < n && old != cursor;
+        self.fade_flags.clear();
+        if fading {
+            let new = &self.list.entries[cursor as usize].data;
+            let old_data = &self.list.entries[old as usize].data;
+            // whether `value` of `kind` is shown by one of `data`'s extras
+            // in the band (statics left out)
+            let shows = |data: &SystemViewData, kind: ExtraKind, value: &str| {
+                data.background_extras
+                    .iter()
+                    .zip(&data.extra_info)
+                    .any(|(extra, info)| {
+                        let extra = extra.borrow();
+                        !info.is_static
+                            && in_band(extra.get_z_index())
+                            && same_values(info.kind, kind)
+                            && extra_value(&*extra, info.kind) == value
+                    })
+            };
+            for (extra, info) in new.background_extras.iter().zip(&new.extra_info) {
+                let extra = extra.borrow();
+                let own = info.kind != ExtraKind::Other
+                    && !shows(old_data, info.kind, &extra_value(&*extra, info.kind));
+                self.fade_flags.push(own);
+            }
+
+            renderer::push_clip_rect(
+                Vec2i::new(trans.translation().x as i32, trans.translation().y as i32),
+                Vec2i::new(size.x as i32, size.y as i32),
+            );
+            // the old system's extras the new one doesn't show
+            for (extra, info) in old_data.background_extras.iter().zip(&old_data.extra_info) {
+                let mut extra = extra.borrow_mut();
+                if !in_band(extra.get_z_index()) || info.is_static || info.kind == ExtraKind::Other
+                {
+                    continue;
+                }
+                let shared = shows(new, info.kind, &extra_value(&*extra, info.kind));
+                match info.kind {
+                    ExtraKind::Image | ExtraKind::Video if !shared => {
+                        if info.background {
+                            extra.render(trans);
+                        } else {
+                            render_with_opacity(&mut *extra, trans, fade);
+                        }
+                    }
+                    ExtraKind::Image | ExtraKind::Video => {
+                        if is_full_screen_tile(&*extra, screen_w, screen_h) {
+                            extra.render(trans);
+                        }
+                    }
+                    _ if !shared => render_with_opacity(&mut *extra, trans, fade),
+                    _ => {}
+                }
+            }
+            renderer::pop_clip_rect();
+        }
+
+        for i in min..=max {
+            let index = i.rem_euclid(n.max(1));
+            if fade != 0.0 && (index == old || index != cursor) {
+                continue;
+            }
+            // Only render selected system when not showing
+            if !self.showing && index != cursor {
+                continue;
+            }
+
+            let mut clip = Vec2::new(math::round(size.x), math::round(size.y));
+            let mut extras_trans = *trans;
+            if self.extra_transition_horizontal {
+                extras_trans.translate(Vec3::new((i as f32 - cam) * size.x, 0.0, 0.0));
+                let x = extras_trans.translation().x;
+                if x >= 0.0 && x <= screen_w && x + size.x > screen_w {
+                    clip.x = (screen_w - x) as i32 as f32;
+                }
+            } else {
+                extras_trans.translate(Vec3::new(0.0, (i as f32 - cam) * size.y, 0.0));
+                let y = extras_trans.translation().y;
+                if y >= 0.0 && y <= screen_h && y + size.y > screen_h {
+                    clip.y = (screen_h - y) as i32 as f32;
+                }
+            }
+            if !is_on_screen(&extras_trans, size) {
+                continue;
+            }
+            let at = extras_trans.translation();
+            renderer::push_clip_rect(
+                Vec2i::new(math::round(at.x) as i32, math::round(at.y) as i32),
+                Vec2i::new(math::round(clip.x) as i32, math::round(clip.y) as i32),
+            );
+
+            let data = &self.list.entries[index as usize].data;
+            for (j, (extra, info)) in data
+                .background_extras
+                .iter()
+                .zip(&data.extra_info)
+                .enumerate()
+            {
+                let mut extra = extra.borrow_mut();
+                if !in_band(extra.get_z_index()) {
+                    continue;
+                }
+
+                // the cross-fade: the new system's own extras fade in
+                if fade != 0.0 && !info.is_static {
+                    let mut xt = extras_trans;
+                    // Fade Animation
+                    if fade_move != 0.0 {
+                        let mvs = 48.0;
+                        let forward = (old < cursor && !(old == 0 && cursor == n - 1))
+                            || (cursor == 0 && old == n - 1);
+                        let step = if forward {
+                            fade_move / mvs
+                        } else {
+                            -fade_move / mvs
+                        };
+                        if self.extra_transition_horizontal {
+                            xt.translate(Vec3::new(step * size.x, 0.0, 0.0));
+                        } else {
+                            xt.translate(Vec3::new(0.0, step * size.y, 0.0));
+                        }
+                    }
+                    let own = self.fade_flags.get(j).copied().unwrap_or(false);
+                    match info.kind {
+                        ExtraKind::Image | ExtraKind::Video if own => {
+                            render_with_opacity(&mut *extra, &xt, 1.0 - fade);
+                            continue;
+                        }
+                        ExtraKind::Image | ExtraKind::Video
+                            if is_full_screen_tile(&*extra, screen_w, screen_h) =>
+                        {
+                            render_with_opacity(&mut *extra, &extras_trans, 1.0 - fade);
+                            continue;
+                        }
+                        // Batocera quirk kept: texts fade in without the
+                        // move
+                        ExtraKind::Text if own => {
+                            render_with_opacity(&mut *extra, &extras_trans, 1.0 - fade);
+                            continue;
+                        }
+                        _ => {}
+                    }
+                }
+
+                if info.is_static {
+                    let at = extras_trans.translation();
+                    let mut pop = false;
+                    if at.x > screen_w || at.y > screen_h {
+                        continue;
+                    } else if at.x < 0.0 {
+                        let x = math::round(clip.x + at.x) as i32;
+                        if x == 0 {
+                            continue;
+                        }
+                        renderer::push_clip_rect(
+                            Vec2i::new(0, math::round(at.y) as i32),
+                            Vec2i::new(x, math::round(clip.y) as i32),
+                        );
+                        pop = true;
+                    } else if at.y < 0.0 {
+                        let y = math::round(clip.y + at.y) as i32;
+                        if y == 0 {
+                            continue;
+                        }
+                        renderer::push_clip_rect(
+                            Vec2i::new(math::round(at.x) as i32, 0),
+                            Vec2i::new(math::round(clip.x) as i32, y),
+                        );
+                        pop = true;
+                    }
+                    extra.render(trans);
+                    if pop {
+                        renderer::pop_clip_rect();
+                    }
+                } else {
+                    extra.render(&extras_trans);
+                }
+            }
+
+            renderer::pop_clip_rect();
+        }
+
+        renderer::pop_clip_rect();
+    }
+
     // Populate the system carousel with the legacy values
     fn get_default_elements(&mut self) {
         let size = self.base.size();
@@ -1264,7 +1845,12 @@ impl IListComponent for SystemView {
 
         // Batocera (V12): the selected system's extras are bound to it and
         // shown, the others hidden; its videos wait while the cursor moves
-        // fast (only one video decodes, none per system passed)
+        // fast (only one video decodes, none per system passed). Batocera's
+        // system view keeps the extras of the system left until the
+        // transition ends.
+        if self.batocera && self.last_cursor >= 0 && self.last_cursor != self.list.cursor {
+            self.extras_kept = self.last_cursor;
+        }
         self.update_extra_bindings();
         self.activate_extras(state == CursorState::Scrolling && self.is_scrolling());
 
@@ -1294,7 +1880,11 @@ impl IListComponent for SystemView {
         self.base.cancel_animation(1);
         self.base.cancel_animation(2);
 
-        let transition_style = system_view_transition_style(&self.extra_transition);
+        let transition_style = if self.batocera {
+            batocera_transition_style(&self.extra_transition)
+        } else {
+            system_view_transition_style(&self.extra_transition)
+        };
         let go_fast = transition_style == "instant";
         let info_start_opacity = f32::from(self.system_info.borrow().get_opacity()) / 255.0;
 
@@ -1342,6 +1932,9 @@ impl IListComponent for SystemView {
             && end_pos == self.extras_cam_offset.get()
             && !self.base.is_animation_playing(0)
         {
+            if self.extras_kept >= 0 {
+                self.hide_unselected_extras();
+            }
             return;
         }
 
@@ -1357,6 +1950,12 @@ impl IListComponent for SystemView {
         // Batocera: the instant power saver does not move the carousel
         let move_carousel = settings::get_bool("MoveCarousel")
             && settings::get_string("PowerSaverMode") != "instant";
+
+        if self.batocera {
+            self.start_batocera_transition(&transition_style, start_pos, end_pos, move_carousel);
+            return;
+        }
+
         let cam_offset = self.cam_offset.clone();
         let extras_cam_offset = self.extras_cam_offset.clone();
         let anim: Box<dyn Animation> = if transition_style == "fade" {
@@ -1444,6 +2043,9 @@ impl GuiComponent for SystemView {
         self.showing = true;
         // Batocera: the selected system's extras start their storyboards
         self.activate_extras(false);
+        for background in &self.static_backgrounds {
+            background.borrow_mut().on_show();
+        }
         // Batocera (T1): the screen reader says the selected system
         if text_to_speech::is_enabled() && !self.list.entries.is_empty() {
             text_to_speech::say(self.get_selected().get_full_name(), false);
@@ -1454,6 +2056,9 @@ impl GuiComponent for SystemView {
         self.showing = false;
         // Batocera: every extra pauses
         self.update_extras(|extra| extra.on_hide());
+        for background in &self.static_backgrounds {
+            background.borrow_mut().on_hide();
+        }
     }
 
     fn on_screen_saver_activate(&mut self) {
@@ -1462,6 +2067,9 @@ impl GuiComponent for SystemView {
         }
         // Batocera: the extras' videos stop under the screensaver
         self.update_extras(|extra| extra.on_screen_saver_activate());
+        for background in &self.static_backgrounds {
+            background.borrow_mut().on_screen_saver_activate();
+        }
     }
 
     fn on_screen_saver_deactivate(&mut self) {
@@ -1469,6 +2077,9 @@ impl GuiComponent for SystemView {
             c.borrow_mut().on_screen_saver_deactivate();
         }
         self.update_extras(|extra| extra.on_screen_saver_deactivate());
+        for background in &self.static_backgrounds {
+            background.borrow_mut().on_screen_saver_deactivate();
+        }
     }
 
     fn top_window(&mut self, is_top: bool) {
@@ -1477,6 +2088,9 @@ impl GuiComponent for SystemView {
         }
         // Batocera: the extras' videos pause under a menu
         self.update_extras(|extra| extra.top_window(is_top));
+        for background in &self.static_backgrounds {
+            background.borrow_mut().top_window(is_top);
+        }
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
@@ -1624,18 +2238,31 @@ impl GuiComponent for SystemView {
 
         self.list_update(delta_time);
         // Batocera themes: the selected system's extras play their
-        // storyboards (ES's extras are static and never updated)
-        if let Some(entry) = self.list.entries.get(self.list.cursor as usize)
-            && entry.data.activate_extras
-        {
-            for extra in &entry.data.background_extras {
-                extra.borrow_mut().update(delta_time);
+        // storyboards (ES's extras are static and never updated), and
+        // those of the system left while they slide or fade out
+        for index in [self.list.cursor, self.extras_kept] {
+            if index < 0 || (index == self.extras_kept && index == self.list.cursor) {
+                continue;
             }
+            if let Some(entry) = self.list.entries.get(index as usize)
+                && entry.data.activate_extras
+            {
+                for extra in &entry.data.background_extras {
+                    extra.borrow_mut().update(delta_time);
+                }
+            }
+        }
+        for background in &self.static_backgrounds {
+            background.borrow_mut().update(delta_time);
         }
         // GuiComponent::update
         self.base.update_self(delta_time);
         if let Some(game_count) = self.info_text_pending.take() {
             self.set_info_text(game_count);
+        }
+        // Batocera: the transition ended, the old system's extras hide
+        if self.extras_transition_done.take() {
+            self.hide_unselected_extras();
         }
         self.base.update_children(delta_time);
     }
@@ -1656,8 +2283,17 @@ impl GuiComponent for SystemView {
             (self.carousel.z_index, system_info_z_index)
         };
 
-        self.render_extras(&trans, f32::from(i16::MIN), lo);
-        self.render_fade(&trans);
+        if self.batocera {
+            // Batocera: no fade to black; the static backgrounds over the
+            // lowest extras
+            self.render_extras_batocera(&trans, f32::from(i16::MIN), lo);
+            for background in &self.static_backgrounds {
+                background.borrow_mut().render(&trans);
+            }
+        } else {
+            self.render_extras(&trans, f32::from(i16::MIN), lo);
+            self.render_fade(&trans);
+        }
 
         if self.carousel.z_index > system_info_z_index {
             self.render_info_bar(&trans);
@@ -1665,7 +2301,11 @@ impl GuiComponent for SystemView {
             self.render_carousel(&trans);
         }
 
-        self.render_extras(&trans, lo, hi);
+        if self.batocera {
+            self.render_extras_batocera(&trans, lo, hi);
+        } else {
+            self.render_extras(&trans, lo, hi);
+        }
 
         if self.carousel.z_index > system_info_z_index {
             self.render_carousel(&trans);
@@ -1673,7 +2313,11 @@ impl GuiComponent for SystemView {
             self.render_info_bar(&trans);
         }
 
-        self.render_extras(&trans, hi, f32::from(i16::MAX));
+        if self.batocera {
+            self.render_extras_batocera(&trans, hi, f32::from(i16::MAX));
+        } else {
+            self.render_extras(&trans, hi, f32::from(i16::MAX));
+        }
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
@@ -1710,6 +2354,89 @@ impl GuiComponent for SystemView {
         );
         style
     }
+}
+
+/// Batocera's `Math::easeOutQuint`: reaches 1 a little early (it eases
+/// towards 1.01).
+fn batocera_ease_out_quint(t: f32) -> f32 {
+    let f = math::lerp(0.0, 1.01, (1.0 - (1.0 - f64::from(t)).powi(5)) as f32);
+    if f >= 1.0 { 1.0 } else { f }
+}
+
+/// Batocera's `Math::easeOutCubic` (towards 1.01 too).
+fn batocera_ease_out_cubic(t: f32) -> f32 {
+    let f = math::lerp(0.0, 1.01, (1.0 - (1.0 - f64::from(t)).powi(3)) as f32);
+    if f >= 1.0 { 1.0 } else { f }
+}
+
+/// Batocera's `getValue` of an extra of `kind`: an image's or video's
+/// path, a text's text.
+fn extra_value(extra: &dyn GuiComponent, kind: ExtraKind) -> Cow<'_, str> {
+    let any = extra.as_any();
+    match kind {
+        ExtraKind::Image => match any.downcast_ref::<ImageComponent>() {
+            Some(image) => Cow::Borrowed(image.value()),
+            None => Cow::Owned(extra.get_value()),
+        },
+        ExtraKind::Video => match any.downcast_ref::<VideoComponent>() {
+            Some(video) => Cow::Borrowed(video.value()),
+            None => Cow::Borrowed(""),
+        },
+        ExtraKind::Text => match any.downcast_ref::<TextComponent>() {
+            Some(text) => Cow::Borrowed(text.text()),
+            None => Cow::Owned(extra.get_value()),
+        },
+        ExtraKind::Other => Cow::Borrowed(""),
+    }
+}
+
+/// Whether extras of kinds `a` and `b` are compared during a cross-fade:
+/// images and videos by path, texts by text.
+fn same_values(a: ExtraKind, b: ExtraKind) -> bool {
+    match a {
+        ExtraKind::Image | ExtraKind::Video => matches!(b, ExtraKind::Image | ExtraKind::Video),
+        ExtraKind::Text => b == ExtraKind::Text,
+        ExtraKind::Other => false,
+    }
+}
+
+/// Draws `extra` with its opacity times `factor` (Batocera's
+/// `setOpacity(factor * opacity)`, truncated), then restores it.
+fn render_with_opacity(extra: &mut dyn GuiComponent, trans: &Transform, factor: f32) {
+    let opacity = extra.get_opacity();
+    extra.set_opacity((factor * f32::from(opacity)) as u8);
+    extra.render(trans);
+    extra.set_opacity(opacity);
+}
+
+/// A tiled image covering the screen from its corner (a pattern
+/// background): Batocera never fades it out from under the new system's.
+fn is_full_screen_tile(extra: &dyn GuiComponent, screen_w: f32, screen_h: f32) -> bool {
+    extra
+        .as_any()
+        .downcast_ref::<ImageComponent>()
+        .is_some_and(|image| {
+            image.is_tiled()
+                && image.get_position() == Vec3::ZERO
+                && image.get_size() == Vec2::new(screen_w, screen_h)
+        })
+}
+
+/// Batocera's `Renderer::isVisibleOnScreen(getScreenRect(trans, size))`
+/// with the screen as the clip: whether the rectangle of `size` at
+/// `trans`, rounded, overlaps the screen.
+fn is_on_screen(trans: &Transform, size: Vec2) -> bool {
+    let t = trans.translation();
+    let (x, y) = (math::round(t.x) as i32, math::round(t.y) as i32);
+    let w = math::round(size.x * trans.m[0]) as i32;
+    let h = math::round(size.y * trans.m[5]) as i32;
+    let (sw, sh) = (renderer::get_screen_width(), renderer::get_screen_height());
+    if (w > 0 && x + w <= 0) || (h > 0 && y + h <= 0) || x == sw || y == sh {
+        return false;
+    }
+    // rectOverlap, ranges inclusive
+    let in_range = |v: i32, min: i32, max: i32| v >= min && v <= max;
+    (in_range(x, 0, sw) || in_range(0, x, x + w)) && (in_range(y, 0, sh) || in_range(0, y, y + h))
 }
 
 /// Batocera's `loadExtras`: the `video` extras whose path is `{random}`
@@ -2114,9 +2841,14 @@ mod tests {
         assert!(decoding(&v, 0, 0));
         assert!(!decoding(&v, 1, 0) && !decoding(&v, 2, 0));
 
-        // the selection moves: only the new system's video decodes
+        // the selection moves: the new system's video decodes, the old
+        // one's until the transition ends (Batocera: it slides out)
         assert!(v.input(&keyboard(), key("right", 1)));
         v.input(&keyboard(), key("right", 0));
+        v.update(16);
+        assert!(decoding(&v, 1, 0) && decoding(&v, 0, 0));
+        assert!(!decoding(&v, 2, 0));
+        v.update(600);
         v.update(16);
         assert!(decoding(&v, 1, 0));
         assert!(!decoding(&v, 0, 0) && !decoding(&v, 2, 0));
@@ -2511,5 +3243,305 @@ mod tests {
         let top = window::peek_gui().unwrap();
         assert!(top.borrow().as_any().is::<GuiTextEditPopup>());
         crate::app::guis::gui_settings::test_util::clear_stack();
+    }
+
+    /// A PNG of `w` x `h` pixels (tests tell textures apart by size).
+    fn png(w: u32, h: u32) -> Vec<u8> {
+        let mut png = Vec::new();
+        image::RgbaImage::from_pixel(w, h, image::Rgba([1, 2, 3, 255]))
+            .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
+            .unwrap();
+        png
+    }
+
+    fn write_png(env: &Env, rel: &str, w: u32, h: u32) {
+        let p = format!("{}/{rel}", env.roms);
+        std::fs::create_dir_all(std::path::Path::new(&p).parent().unwrap()).unwrap();
+        std::fs::write(p, png(w, h)).unwrap();
+    }
+
+    /// The draws of a frame of `v` whose texture is `w` texels wide:
+    /// (draw index, left edge, vertex alpha).
+    fn draws_of(env: &Env, v: &mut SystemView, w: u32) -> Vec<(usize, f32, u32)> {
+        v.render(&Transform::IDENTITY);
+        env.rec
+            .frame()
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| c.texture.as_ref().is_some_and(|t| t.width() == w))
+            .map(|(i, c)| {
+                let left = c
+                    .verts
+                    .iter()
+                    .map(|v| v.pos.x)
+                    .fold(f32::INFINITY, f32::min);
+                (i, left, c.verts[0].col & 0xFF)
+            })
+            .collect()
+    }
+
+    #[test]
+    fn batocera_fade_cross_fades_the_extras_that_differ() {
+        let env = setup();
+        settings::set_string("TransitionStyle", "fade");
+        settings::set_bool("AsyncImages", false);
+        write_png(&env, "nes/bg.png", 4, 4);
+        write_png(&env, "snes/bg.png", 6, 6);
+        write_png(&env, "nes/logo.png", 10, 10);
+        write_png(&env, "snes/logo.png", 12, 12);
+        write_png(&env, "shared.png", 8, 8);
+        let theme = format!(
+            "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <image name=\"background\" extra=\"true\"><path>./bg.png</path>\
+             <size>1 1</size><zIndex>1</zIndex></image>\
+             <image name=\"art\" extra=\"true\"><path>{}/shared.png</path>\
+             <pos>0.1 0.1</pos><size>0.1 0.1</size><zIndex>2</zIndex></image>\
+             <image name=\"emblem\" extra=\"true\"><path>./logo.png</path>\
+             <pos>0.5 0.1</pos><size>0.1 0.1</size><zIndex>2</zIndex></image>\
+             </view></theme>",
+            env.roms
+        );
+        for system in ["nes", "snes"] {
+            env.write(&format!("{system}/theme.xml"), &theme);
+            add_system(&env, system, &["a.nes"]);
+        }
+        let mut v = SystemView::new();
+        assert!(v.batocera());
+        assert_eq!(v.entries()[0].data.extra_info.len(), 3);
+        assert!(v.entries()[0].data.extra_info[0].background);
+        v.on_show();
+        assert_eq!(draws_of(&env, &mut v, 4).len(), 1);
+
+        assert!(v.input(&keyboard(), key("right", 1)));
+        v.input(&keyboard(), key("right", 0));
+        v.update(50);
+        // Batocera's easeOutQuint at 50 of 500 ms
+        let fade = 1.0 - batocera_ease_out_quint(0.1);
+        assert_eq!(v.extras_fade_opacity(), fade);
+        let fade_in = ((1.0 - fade) * 255.0) as u32;
+        let fade_out = (fade * 255.0) as u32;
+        // the old background stays opaque under the new one, fading in
+        // above it
+        let old_bg = draws_of(&env, &mut v, 4);
+        let new_bg = draws_of(&env, &mut v, 6);
+        assert_eq!(old_bg.iter().map(|d| d.2).collect::<Vec<_>>(), [255]);
+        assert_eq!(new_bg.iter().map(|d| d.2).collect::<Vec<_>>(), [fade_in]);
+        // the other extras that differ cross-fade
+        assert_eq!(
+            draws_of(&env, &mut v, 10)
+                .iter()
+                .map(|d| d.2)
+                .collect::<Vec<_>>(),
+            [fade_out]
+        );
+        assert_eq!(
+            draws_of(&env, &mut v, 12)
+                .iter()
+                .map(|d| d.2)
+                .collect::<Vec<_>>(),
+            [fade_in]
+        );
+        // the shared one is drawn once, opaque
+        assert_eq!(
+            draws_of(&env, &mut v, 8)
+                .iter()
+                .map(|d| d.2)
+                .collect::<Vec<_>>(),
+            [255]
+        );
+
+        // over: only the new system's, at their opacity
+        v.update(500);
+        assert_eq!(v.extras_fade_opacity(), 0.0);
+        assert!(draws_of(&env, &mut v, 4).is_empty());
+        assert!(draws_of(&env, &mut v, 10).is_empty());
+        assert_eq!(
+            draws_of(&env, &mut v, 6)
+                .iter()
+                .map(|d| d.2)
+                .collect::<Vec<_>>(),
+            [255]
+        );
+        assert_eq!(
+            draws_of(&env, &mut v, 12)
+                .iter()
+                .map(|d| d.2)
+                .collect::<Vec<_>>(),
+            [255]
+        );
+
+        // `fade & slide`: the new extras also come in from 1/48 of the
+        // screen
+        settings::set_string("TransitionStyle", "fade & slide");
+        assert!(v.input(&keyboard(), key("left", 1)));
+        v.input(&keyboard(), key("left", 0));
+        v.update(50);
+        let shift = (1.0 - batocera_ease_out_cubic(0.1)) / 48.0 * 1280.0;
+        let logo = draws_of(&env, &mut v, 10);
+        assert_eq!(logo.len(), 1);
+        // (back to the first system: from the right, as Batocera moves
+        // the new extras towards the previous ones)
+        assert!((logo[0].1 - (640.0 + shift)).abs() <= 0.5, "{logo:?}");
+        v.update(500);
+        v.on_hide();
+    }
+
+    #[test]
+    fn batocera_slide_moves_the_extras_with_the_theme_speed() {
+        let env = setup();
+        settings::set_bool("AsyncImages", false);
+        write_png(&env, "nes/bg.png", 4, 4);
+        write_png(&env, "snes/bg.png", 6, 6);
+        let theme = "<theme><formatVersion>7</formatVersion>\
+             <view name=\"system\" extraTransitionSpeed=\"200\">\
+             <image name=\"background\" extra=\"true\"><path>./bg.png</path>\
+             <size>1 1</size></image>\
+             </view></theme>";
+        for system in ["nes", "snes"] {
+            env.write(&format!("{system}/theme.xml"), theme);
+            add_system(&env, system, &["a.nes"]);
+        }
+        let mut v = SystemView::new();
+        v.on_show();
+        assert!(v.input(&keyboard(), key("right", 1)));
+        v.input(&keyboard(), key("right", 0));
+        v.update(100);
+        // the extras over 200 ms, the carousel over its 500
+        assert_eq!(v.extras_cam_offset(), batocera_ease_out_quint(0.5));
+        assert_eq!(v.cam_offset(), batocera_ease_out_quint(0.2));
+        let old = draws_of(&env, &mut v, 4);
+        let new = draws_of(&env, &mut v, 6);
+        let x = -batocera_ease_out_quint(0.5) * 1280.0;
+        assert!(
+            (old[0].1 - x).abs() <= 0.5 && (new[0].1 - (x + 1280.0)).abs() <= 0.5,
+            "{old:?} {new:?} {x}"
+        );
+        v.update(400);
+        assert_eq!(v.extras_cam_offset(), 1.0);
+        assert!(draws_of(&env, &mut v, 4).is_empty());
+        v.on_hide();
+    }
+
+    #[test]
+    fn static_backgrounds_stay_behind_the_carousel() {
+        let env = setup();
+        settings::set_bool("AsyncImages", false);
+        write_png(&env, "nes/low.png", 4, 4);
+        write_png(&env, "snes/low.png", 4, 4);
+        write_png(&env, "nes/sb.png", 6, 6);
+        write_png(&env, "snes/sb.png", 6, 6);
+        let theme = "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <image name=\"staticBackground2\"><path>./sb.png</path><size>1 1</size>\
+             <zIndex>3</zIndex></image>\
+             <image name=\"staticBackground1\"><path>./sb.png</path><size>0.5 0.5</size>\
+             <zIndex>5</zIndex></image>\
+             <video name=\"staticBackgroundVideo\"><path>./sb.mp4</path><zIndex>4</zIndex></video>\
+             <image name=\"low\" extra=\"true\"><path>./low.png</path><size>1 1</size>\
+             <zIndex>1</zIndex></image>\
+             </view></theme>";
+        for system in ["nes", "snes"] {
+            env.write(&format!("{system}/theme.xml"), theme);
+            add_system(&env, system, &["a.nes"]);
+        }
+        let mut v = SystemView::new();
+        // by name, then by z-index
+        let z: Vec<f32> = v
+            .static_backgrounds()
+            .iter()
+            .map(|c| c.borrow().get_z_index())
+            .collect();
+        assert_eq!(z, [3.0, 4.0, 5.0]);
+        assert!(
+            v.static_backgrounds()[1]
+                .borrow()
+                .as_any()
+                .is::<VideoComponent>()
+        );
+        v.on_show();
+
+        // mid-slide: the extras move, the static backgrounds don't, drawn
+        // over the lowest extras
+        assert!(v.input(&keyboard(), key("right", 1)));
+        v.input(&keyboard(), key("right", 0));
+        v.update(100);
+        let low = draws_of(&env, &mut v, 4);
+        let sb = draws_of(&env, &mut v, 6);
+        assert_eq!(low.len(), 2);
+        assert!(low.iter().all(|d| d.1 != 0.0));
+        assert_eq!(sb.iter().map(|d| d.1).collect::<Vec<_>>(), [0.0, 0.0]);
+        assert!(low.iter().all(|l| sb.iter().all(|s| l.0 < s.0)));
+        v.on_hide();
+
+        // a RetroPie theme: none, unless on a Batocera installation
+        let retropie = theme
+            .replace("<formatVersion>7</formatVersion>", "<formatVersion>6</formatVersion>")
+            .replace(
+                "<video name=\"staticBackgroundVideo\"><path>./sb.mp4</path><zIndex>4</zIndex></video>",
+                "",
+            );
+        SystemData::delete_systems();
+        env.write("md/theme.xml", &retropie);
+        add_system(&env, "md", &["a.nes"]);
+        let v = SystemView::new();
+        assert!(!v.batocera());
+        assert!(v.static_backgrounds().is_empty());
+        crate::core::installation::set_batocera_for_test(true);
+        let v = SystemView::new();
+        crate::core::installation::set_batocera_for_test(false);
+        assert!(v.batocera());
+        assert_eq!(v.static_backgrounds().len(), 2);
+    }
+
+    #[test]
+    fn random_image_extras_show_game_media_once_selected() {
+        let env = setup();
+        settings::set_bool("AsyncImages", false);
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList>\
+             <game><path>./a.nes</path><thumbnail>./t/a.png</thumbnail></game>\
+             <game><path>./b.nes</path><thumbnail>./t/missing.png</thumbnail></game>\
+             </gameList>",
+        );
+        write_png(&env, "nes/t/a.png", 6, 6);
+        env.write(
+            "nes/theme.xml",
+            "<theme><formatVersion>7</formatVersion><view name=\"system\">\
+             <image name=\"shot\" extra=\"true\"><path>{random:thumbnail}</path>\
+             <size>0.2 0.2</size></image>\
+             </view></theme>",
+        );
+        add_system(&env, "nes", &["a.nes", "b.nes"]);
+        let mut v = SystemView::new();
+        let info = v.entries()[0].data.extra_info[0];
+        assert_eq!(info.random, Some(MediaType::Thumbnail));
+        let value = |v: &SystemView| {
+            let extra = v.entries()[0].data.background_extras[0].borrow();
+            extra
+                .as_any()
+                .downcast_ref::<ImageComponent>()
+                .unwrap()
+                .value()
+                .to_owned()
+        };
+        // nothing walked before the system shows
+        assert!(v.entries()[0].data.random_images_pending);
+        assert_eq!(value(&v), "");
+        v.on_show();
+        assert!(!v.entries()[0].data.random_images_pending);
+        assert_eq!(value(&v), format!("{}/nes/t/a.png", env.roms));
+        assert_eq!(draws_of(&env, &mut v, 6).len(), 1);
+        {
+            let extra = v.entries()[0].data.background_extras[0].borrow();
+            let image = extra.as_any().downcast_ref::<ImageComponent>().unwrap();
+            assert!(matches!(
+                image.playlist(),
+                Some(crate::core::components::image_playlist::Playlist::M3u(name, _)) if name == "{random:thumbnail}"
+            ));
+        }
+        // a new draw every 10 s while shown (the only existing one here)
+        v.update(10000);
+        assert_eq!(value(&v), format!("{}/nes/t/a.png", env.roms));
+        v.on_hide();
     }
 }
