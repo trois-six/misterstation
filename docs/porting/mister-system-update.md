@@ -382,6 +382,20 @@ well-formed database.
   a new file (`O_EXCL`) renamed over a link at their path, and store
   files replace the link (a `.downloader_db.json` on a USB stick linking
   to `linux/zImage_dtb` had the kernel overwritten).
+* Kept from Downloader (owner decision, for compatibility): folders that
+  are symbolic links are followed, on the external drives (`/media/usb0`
+  to `usb5`, `/media/fat/cifs`) as on the card. A drive whose `games/NES`
+  links to another folder or drive is used as that folder: storage
+  priority finds it (`is_dir` follows the link), files are installed
+  through it, and obsolete files are removed through it. Only the last
+  component of a path, the file itself, is never followed (above).
+  exFAT and FAT, the usual formats of the card and of USB sticks, cannot
+  hold links; ext4 and NTFS drives and CIFS shares can. Limit: a drive
+  with such a link and its own `.downloader_db.json` listing a valid path
+  below it can make an update remove the file of that name in the linked
+  folder, anywhere on the card (`games/X -> /media/fat/linux` and
+  `games/X/zImage_dtb`), as Downloader does; refusing removals whose
+  real location leaves the drive would close it.
 * Database and summary transfers, and the JSON a zipped one inflates to,
   are refused past 64 MiB, a drive's store file too; downloads stop as
   soon as they pass their declared size (Downloader compared it at the
