@@ -55,6 +55,7 @@ use std::rc::{Rc, Weak};
 
 use crate::app::animations::launch_animation::LaunchAnimation;
 use crate::app::animations::move_camera_animation::MoveCameraAnimation;
+use crate::app::file_data::netplay::{self, LaunchGameOptions};
 use crate::app::file_data::{FileChangeType, FileDataRef, FileType};
 use crate::app::gamelist::UpdateGamelists;
 use crate::app::guis::gui_menu::GuiMenu;
@@ -1055,11 +1056,29 @@ impl ViewController {
     /// (E3); the effect follows `GameTransitionStyle` (M6); the game's
     /// launch splash fades in instead of black, and closes once back.
     pub fn launch(&self, game: &FileDataRef, center_camera_on: Vec3) {
-        self.launch_ex(game, center_camera_on, true);
+        self.launch_ex(game, center_camera_on, true, LaunchGameOptions::default());
+    }
+
+    /// `launch(game, options, center)` (Batocera): a launch with netplay
+    /// options (hosting, joining or watching a game), on a Batocera
+    /// installation.
+    pub fn launch_with(
+        &self,
+        game: &FileDataRef,
+        options: LaunchGameOptions,
+        center_camera_on: Vec3,
+    ) {
+        self.launch_ex(game, center_camera_on, true, options);
     }
 
     /// `launch(game, options, center, targetSize, allowCheckLaunchOptions)`.
-    fn launch_ex(&self, game: &FileDataRef, center_camera_on: Vec3, check_launch_options: bool) {
+    fn launch_ex(
+        &self,
+        game: &FileDataRef,
+        center_camera_on: Vec3,
+        check_launch_options: bool,
+        options: LaunchGameOptions,
+    ) {
         let mut center = center_camera_on;
         if game.get_type() != FileType::Game {
             log::error!("tried to launch something that isn't a game");
@@ -1089,8 +1108,11 @@ impl ViewController {
                 tr("YES"),
                 Some(Rc::new(move || {
                     let game = game.clone();
+                    let options = options.clone();
                     // the message box is handling this input
-                    window::defer(move || get().launch_ex(&game, center_camera_on, false));
+                    window::defer(move || {
+                        get().launch_ex(&game, center_camera_on, false, options);
+                    });
                 })),
                 tr("NO"),
                 None,
@@ -1111,8 +1133,11 @@ impl ViewController {
                 tr("YES"),
                 Some(Rc::new(move || {
                     let game = game.clone();
+                    let options = options.clone();
                     // the message box is handling this input
-                    window::defer(move || get().launch_ex(&game, center_camera_on, false));
+                    window::defer(move || {
+                        get().launch_ex(&game, center_camera_on, false, options);
+                    });
                 })),
                 tr("NO"),
                 None,
@@ -1121,6 +1146,10 @@ impl ViewController {
             )));
             return;
         }
+
+        // Batocera installation: the netplay rules (no netplay, or a
+        // lobby hosted automatically); no netplay elsewhere
+        let options = netplay::resolve_launch_options(game, options);
 
         // the system to start on next time (C12)
         save_state();
@@ -1169,7 +1198,9 @@ impl ViewController {
                         return;
                     };
                     window::defer(move || {
+                        netplay::set_pending(&game, options);
                         game.launch_game();
+                        netplay::clear_pending();
                         let weak2 = Rc::downgrade(&this);
                         this.animations.set(
                             0,
@@ -1208,7 +1239,9 @@ impl ViewController {
                         return;
                     };
                     window::defer(move || {
+                        netplay::set_pending(&game, options);
                         game.launch_game();
+                        netplay::clear_pending();
                         this.camera.set(orig_camera);
                         let weak2 = Rc::downgrade(&this);
                         this.animations.set(
@@ -2929,7 +2962,12 @@ mod tests {
         window::remove_gui(top.borrow().id());
 
         // YES: launched without the check
-        vc.launch_ex(&game, Vec3::new(640.0, 360.0, 0.0), false);
+        vc.launch_ex(
+            &game,
+            Vec3::new(640.0, 360.0, 0.0),
+            false,
+            LaunchGameOptions::default(),
+        );
         assert!(vc.is_input_locked());
         deinit();
         window::close_splash_screen();

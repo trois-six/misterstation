@@ -1300,13 +1300,30 @@ impl FileData {
         let states =
             include_controllers.then(|| crate::app::save_states::LaunchPlaceholders::new(source));
         let picked = states.as_ref().and_then(|s| s.emulator_core());
-        let (emulator, core) = picked.unwrap_or_else(|| {
+        let (mut emulator, mut core) = picked.unwrap_or_else(|| {
             (
                 self.emulator_in(&*system, true),
                 self.core_in(&*system, true),
             )
         });
-        let template = system.get_launch_command(&emulator, &core);
+        // Batocera installation: the netplay launch (R3), joining with the
+        // host's core
+        let batocera = crate::core::installation::is_batocera();
+        let net_play = if batocera && include_controllers {
+            netplay::pending_for(source.get_path())
+        } else {
+            netplay::LaunchGameOptions::default()
+        };
+        let forced = netplay::forced_core(&system, &net_play, &core);
+        if let Some((e, c)) = &forced {
+            emulator.clone_from(e);
+            core.clone_from(c);
+        }
+        let mut template = system.get_launch_command(&emulator, &core);
+        if batocera {
+            template = netplay::complete_command(template, &net_play, forced.is_some(), source);
+            netplay::ensure_nickname();
+        }
 
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
         let command = expand_command(&template, |key| {
@@ -1324,8 +1341,9 @@ impl FileData {
                 "CONTROLLERSCONFIG" if include_controllers => {
                     controllers::configure_emulators(temp_dir)
                 }
-                // netplay is not supported: Batocera's empty value
-                "NETPLAY" => String::new(),
+                // Batocera installation: the netplay arguments (R3);
+                // empty elsewhere
+                "NETPLAY" => netplay::argument(&net_play),
                 // Batocera's save states (K3, E7): its `emulatorlauncher`
                 // arguments as placeholders
                 "STATE_SLOT" | "STATE_FILE" | "AUTOSAVE" | "STATE_ARGS" => match &states {
@@ -1704,7 +1722,7 @@ pub fn clear_startup_game() {
 /// | `%GAMENAME%` | the game's name (quoted when it has spaces) |
 /// | `%GAMEINFOXML%` | `/tmp/game.xml`, the game written as a one-entry gamelist |
 /// | `%CONTROLLERSCONFIG%` | the players' controllers (E12), see [`controllers`] |
-/// | `%NETPLAY%` | nothing (netplay is not supported) |
+/// | `%NETPLAY%` | Batocera's netplay arguments on a Batocera installation ([`netplay`]), nothing elsewhere |
 /// | `%STATE_SLOT%` | the save-state slot the emulator loads from or saves into (Batocera's `-state_slot`), `""` when none (K3) |
 /// | `%STATE_FILE%` | the save state to load, escaped for the shell (`-state_file`), `""` when none |
 /// | `%AUTOSAVE%` | `1` (load the auto save), `0` (a new game without it), `""` |
@@ -2491,6 +2509,8 @@ mod memory_tests {
         );
     }
 }
+
+pub mod netplay;
 
 #[cfg(test)]
 mod batocera_tests;

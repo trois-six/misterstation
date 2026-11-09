@@ -214,6 +214,11 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         // enabled by this option
         ("MiSTerSystemMenus", B(false)),
         ("MusicVolume", I(128)),
+        // Batocera's netplay (a Batocera installation)
+        ("NetPlayAutomaticallyCreateLobby", B(false)),
+        ("NetPlayCheckIndexesAtStart", B(false)),
+        ("NetPlayShowMissingGames", B(false)),
+        ("NetPlayShowOnlyRelayServerGames", B(false)),
         ("OptimizeVRAM", B(true)),
         ("OptimizeVideo", B(true)),
         // Batocera installation: SYSTEM SETTINGS > OVERCLOCK and FRONTEND
