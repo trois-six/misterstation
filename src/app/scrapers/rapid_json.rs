@@ -43,7 +43,19 @@ pub enum ParseErrorCode {
     NumberTooBig,
     NumberMissFraction,
     NumberMissExponent,
+    /// `kParseErrorTermination`: here, a value nested deeper than
+    /// [`MAX_DEPTH`].
+    Termination,
 }
+
+/// The deepest nesting of arrays and objects parsed.
+///
+/// ES bug fixed: RapidJSON's default reader recurses once per level, so an
+/// answer of a few kilobytes of `[[[[...` (a scraper server, the web API's
+/// game import) overflowed the stack and killed the frontend. Deeper
+/// values fail with `kParseErrorTermination`; real answers nest less than
+/// ten levels.
+pub const MAX_DEPTH: usize = 256;
 
 /// `rapidjson::GetParseError_En`.
 pub fn get_parse_error_en(code: ParseErrorCode) -> &'static str {
@@ -64,6 +76,7 @@ pub fn get_parse_error_en(code: ParseErrorCode) -> &'static str {
         NumberTooBig => "Number too big to be stored in double.",
         NumberMissFraction => "Miss fraction part in number.",
         NumberMissExponent => "Miss exponent in number.",
+        Termination => "Terminate parsing due to Handler error.",
     }
 }
 
@@ -193,6 +206,7 @@ impl Document {
         let mut reader = Reader {
             s: &text[..end],
             pos: 0,
+            depth: 0,
         };
         match reader.parse() {
             Ok(root) => Self { root, error: None },
@@ -222,6 +236,8 @@ impl Document {
 struct Reader<'a> {
     s: &'a [u8],
     pos: usize,
+    /// The arrays and objects open around the current value.
+    depth: usize,
 }
 
 type ParseResult<T> = Result<T, ParseErrorCode>;
@@ -276,10 +292,21 @@ impl Reader<'_> {
             b't' => self.parse_literal(b"true", Value::True),
             b'f' => self.parse_literal(b"false", Value::False),
             b'"' => self.parse_string().map(Value::String),
-            b'{' => self.parse_object(),
-            b'[' => self.parse_array(),
+            b'{' => self.nested(Self::parse_object),
+            b'[' => self.nested(Self::parse_array),
             _ => self.parse_number(),
         }
+    }
+
+    /// Parses an array or an object one level deeper ([`MAX_DEPTH`]).
+    fn nested(&mut self, parse: fn(&mut Self) -> ParseResult<Value>) -> ParseResult<Value> {
+        if self.depth >= MAX_DEPTH {
+            return Err(ParseErrorCode::Termination);
+        }
+        self.depth += 1;
+        let value = parse(self);
+        self.depth -= 1;
+        value
     }
 
     fn parse_literal(&mut self, literal: &[u8], value: Value) -> ParseResult<Value> {
@@ -563,9 +590,31 @@ mod tests {
         assert_eq!(err("\0{}"), Some(DocumentEmpty));
         assert_eq!(get_parse_error_en(ValueInvalid), "Invalid value.");
         assert_eq!(
+            get_parse_error_en(Termination),
+            "Terminate parsing due to Handler error."
+        );
+        assert_eq!(
             get_parse_error_en(ObjectMissCommaOrCurlyBracket),
             "Missing a comma or '}' after an object member."
         );
+    }
+
+    #[test]
+    fn nesting_is_bounded() {
+        // ES bug fixed: deep nesting overflowed the stack
+        let nested =
+            |depth: usize, open: &str, close: &str| open.repeat(depth) + &close.repeat(depth);
+        assert_eq!(err(&nested(MAX_DEPTH, "[", "]")), None);
+        assert_eq!(err(&nested(MAX_DEPTH + 1, "[", "]")), Some(Termination));
+        let objects = "{\"a\":".repeat(MAX_DEPTH - 1) + "{}" + &"}".repeat(MAX_DEPTH - 1);
+        assert_eq!(err(&objects), None);
+        let objects = "{\"a\":".repeat(MAX_DEPTH) + "{}" + &"}".repeat(MAX_DEPTH);
+        assert_eq!(err(&objects), Some(Termination));
+        // a megabyte of brackets: an error, not a crash
+        assert_eq!(err(&"[".repeat(1 << 20)), Some(Termination));
+        // the depth is per path, not per document
+        let wide = format!("[{}]", vec![nested(MAX_DEPTH - 1, "[", "]"); 3].join(","));
+        assert_eq!(err(&wide), None);
     }
 
     #[test]

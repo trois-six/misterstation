@@ -284,6 +284,11 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   object answers false where RapidJSON asserts (undefined behavior in
   release builds); a number is "too big" when it does not fit a finite
   `double` (RapidJSON's overflow test differs only at the `DBL_MAX` edge).
+  ES bug fixed: RapidJSON's default reader recurses once per nesting
+  level, so a few kilobytes of `[[[[...` (a scraper server, the web API's
+  game import) overflowed the stack; arrays and objects nested deeper
+  than 256 levels (`MAX_DEPTH`) fail with `kParseErrorTermination`
+  ("Terminate parsing due to Handler error.").
 * **XML**: pugixml's `load_string` is the pugixml port's
   (`core::utils::pugixml`: UTF-8, up to the first NUL, `parse_default`),
   read through an `xml_writer::Document`; the parse error is pugixml's own
