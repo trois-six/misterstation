@@ -4,7 +4,7 @@ title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mist
 description: Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), and how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both.
 tags: [porting, mister, system, input, controllers, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -232,7 +232,11 @@ reproduced by `gcdb.rs`:
 * `platform:` must be `Linux`, or `MiSTer` without `mistercore:`, or with
   a `mistercore:<prefix>[*],` matching the core name (`MENU` here);
 * the string is cut at `platform:`; a `name:code` pair is used only when a
-  `,` follows it. SDL names map to entries with **`a` / `b` and `x` / `y`
+  `,` follows it; names and codes are cut at 20 bytes (Main's buffers),
+  at a character boundary: a character crossing byte 20, only possible
+  in a broken line, is dropped whole (Main keeps its first bytes, which
+  match nothing either; the port panicked on the slice before the
+  2026-11-09 review, L4). SDL names map to entries with **`a` / `b` and `x` / `y`
   swapped** (SDL's `a` is the south button, MiSTer's A the east one),
   `back` = Select, `guide` = OSD, `guide2` = combo, `menuok` /
   `menuesc` = entry 23, `leftx` / `lefty` / `rightx` / `righty` = 24-27,

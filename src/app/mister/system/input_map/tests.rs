@@ -927,6 +927,29 @@ fn gcdb_entries_parse_like_main() {
 }
 
 #[test]
+fn gcdb_names_and_codes_are_cut_at_a_character_boundary() {
+    // a character crossing byte 20 (a user's gamecontrollerdb_user.txt, or
+    // U+FFFD from an invalid byte) used to panic on the slice
+    let long = format!("{}\u{FFFD}", "x".repeat(19));
+    assert_eq!(long.len(), 22);
+    assert_eq!(
+        gcdb::parse_mapping(&format!("{long}:b0,"), &xbox360(), &MainMap::default()),
+        None
+    );
+    // a code still reads its leading number before the cut, as Main's
+    // `strtol` stops at the cut character's first byte
+    for (code, plain) in [
+        (format!("b{}\u{e9}", "0".repeat(18)), "b0"),
+        (format!("b1{}\u{e9}", " ".repeat(17)), "b1"),
+    ] {
+        let map = gcdb::parse_mapping(&format!("a:{code},"), &xbox360(), &MainMap::default());
+        let expected = gcdb::parse_mapping(&format!("a:{plain},"), &xbox360(), &MainMap::default());
+        assert!(map.is_some());
+        assert_eq!(map, expected, "{code}");
+    }
+}
+
+#[test]
 fn the_effective_mapping_is_file_then_gcdb_then_built_in() {
     let t = tempfile::tempdir().unwrap();
     let media_fat = t.path();

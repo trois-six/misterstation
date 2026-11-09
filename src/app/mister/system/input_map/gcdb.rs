@@ -240,9 +240,12 @@ pub fn parse_mapping(mapping: &str, caps: &DeviceCaps, initial: &MainMap) -> Opt
         };
         // the last ':' starts the code (Main restarts the code at each ':')
         let l = l.rsplit(':').next().unwrap_or(l);
-        // names and codes are cut at 20 characters
-        let m = &m[..m.len().min(20)];
-        let l = &l[..l.len().min(20)];
+        // names and codes are cut at 20 bytes; a character crossing byte 20
+        // (only in a broken line: names and codes are ASCII, and such a
+        // name matches nothing in Main either) is dropped whole instead of
+        // panicking on the slice
+        let m = &m[..m.floor_char_boundary(20)];
+        let l = &l[..l.floor_char_boundary(20)];
         if m.is_empty() || l.is_empty() {
             continue;
         }
