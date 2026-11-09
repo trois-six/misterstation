@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -58,6 +58,13 @@ sources:
 | JSON control characters: `multi_disk` writes `\u0008`/`\u000c`, the web API `\b`/`\f`, both lower-case `\u00xx`; RapidJSON (Batocera) writes `\b`, `\f` and upper-case `\u00XX` | align both writers on RapidJSON's escapes, then share `services::json::push_string` (F-X-12) |
 | `c_num::atoi` is glibc's `strtol` behavior; on the musl targets (DE10-Nano) C's `atoi` wraps on overflow instead of saturating | decide whether out-of-range values should follow musl on musl builds, as `c_num`'s strtod does |
 | The atomic writers (`write_file_atomic`, `mister::system::atomic`, the scraper's `write_file_replacing`, the updater's `replace_file` / `copy_synced`) still each build their own temporary file | a shared temporary-file helper if a later change touches them; only the folder sync is shared (F-X-2) |
+| Status components (battery, network, clock, date/time, web image) forward 8-10 GuiComponent methods each by hand (F-UI-5) | factor only if a delegation that shows the overridden methods stays readable; skipped in R3-B |
+| Basic/detailed/video views repeat the IGameListView and GuiComponent forwards (F-UI-4) | a macro saved ~18 lines net and hid the overrides; revisit with trait defaults if IGameListView gets a `basic()` accessor |
+| The detailed, video, grid and carousel views keep their own updateInfoPanel (F-UI-11) | ES's per-view image load order and video_playing; share more only with a screenshot check of the load order |
+| Value rows of GuiSettings, gui_gamelist_filter and gui_gamelist_options use the theme arrow, the screensaver rows ES's :/arrow.svg (F-UI-8) | decide whether the screensaver rows should take the theme arrow (visible with Batocera themes) before sharing |
+| Longest functions (open_developer_settings, GuiGameOptions::new, apply_batocera_theme, GuiMetaDataEd::new, GuiGamelistOptions::new, open_ui_settings, GuiInputConfig::new) (F-UI-16) | split by menu section, readability only |
+| Batocera menus' remaining mixed option lists (AUTO/NONE first, then dynamic values) still select the first entry by hand (F-UI-6) | an add_range variant with leading fixed entries |
+| The OptimizeVRAM gate of the developer menu is checked by unit tests only | capture the GL build's DEVELOPER menu (MS_FEATURES=sdl,gl) in the screenshot harness |
 | Anonymous FTP uploads are allowed again between a Linux update's reboot and MiSTerStation's first start | none planned (same window as the other saved settings) |
 | The 10 new translations of "KEPT AFTER LINUX UPDATES" await review | human review in scripts/locale-extra/*.po |
 | Frame elision: the loop still wakes 60 times a second to run the update when nothing animates | block in the input wait until the next deadline (every timed update declares one) |
