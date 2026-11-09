@@ -3,11 +3,14 @@
 //! `/usr/bin/omxplayer.bin` of legacy Raspberry Pi systems, in a hardware
 //! overlay layer placed over the component's rectangle.
 //!
-//! The command line is built before `fork` (ES builds it in the child);
-//! the child only redirects its standard streams and `execve`s, the only
-//! safe thing to do after forking a multithreaded process.
+//! The player is started with `std::process::Command` (ES `fork`s, builds
+//! the command line in the child and `execve`s): same `argv` (an empty
+//! `argv[0]`), same environment (only `LD_LIBRARY_PATH`), standard input
+//! and output on `/dev/null`.
 
-use std::ffi::{CString, c_int};
+use std::cell::RefCell;
+use std::os::unix::process::CommandExt;
+use std::process::{Child, Command, Stdio};
 
 use crate::app::volume_control;
 use crate::core::audio_manager;
@@ -18,9 +21,21 @@ use crate::core::renderer;
 use crate::core::settings;
 use crate::core::utils::string_util;
 
+/// `mPlayerPid`: the omxplayer process.
+enum PlayerProcess {
+    /// `-1`: no player.
+    None,
+    /// The running player.
+    Running(Child),
+    /// ES's pid of a child whose `execve` failed (it `_exit`ed at once):
+    /// the component plays nothing but counts as having a player until
+    /// `stopVideo`, as in ES.
+    ExecFailed,
+}
+
 /// The `VideoPlayerComponent` part of a [`VideoComponent`].
 pub struct VideoPlayerComponent {
-    player_pid: libc::pid_t,
+    player: PlayerProcess,
     subtitle_path: String,
 }
 
@@ -28,10 +43,26 @@ impl VideoPlayerComponent {
     /// `VideoPlayerComponent(window, path)`.
     pub fn new_component(path: &str) -> VideoComponent {
         VideoComponent::new(Box::new(VideoPlayerComponent {
-            player_pid: -1,
+            player: PlayerProcess::None,
             subtitle_path: path.to_owned(),
         }))
     }
+}
+
+thread_local! {
+    /// Killed players not reaped yet (`catch_child`'s work): reaped without
+    /// waiting at the next start or stop of a player.
+    static KILLED: RefCell<Vec<Child>> = const { RefCell::new(Vec::new()) };
+}
+
+/// `catch_child`, for the omxplayer processes only.
+///
+/// ES bug fixed: ES installs a process-wide `SIGCHLD` handler reaping
+/// every child (`waitpid(-1)`), which steals the exit status of the other
+/// children (`Command` waits fail with `ECHILD`: scripts, system tools,
+/// scrapers). Only the killed players are reaped here, without blocking.
+fn reap_killed() {
+    KILLED.with_borrow_mut(|killed| killed.retain_mut(|c| matches!(c.try_wait(), Ok(None))));
 }
 
 /// The settings `startVideo` reads in the child.
@@ -231,21 +262,6 @@ pub(crate) fn omx_args(
     argv
 }
 
-/// `catch_child`.
-extern "C" fn catch_child(_sig_num: c_int) {
-    // When we get here, we know there's at least 1 zombie child waiting.  There
-    // may be others if, for example, a Scripting event was fired at the same time
-    // that the video was stopped.
-    loop {
-        let mut child_status = 0;
-        // SAFETY: waitpid is async-signal-safe.
-        let pid = unsafe { libc::waitpid(-1, &mut child_status, libc::WNOHANG) };
-        if pid <= 0 {
-            break;
-        }
-    }
-}
-
 impl VideoPlayer for VideoPlayerComponent {
     fn render(&mut self, v: &mut VideoBase, parent_trans: &Transform) {
         if !v.is_visible() {
@@ -254,7 +270,7 @@ impl VideoPlayer for VideoPlayerComponent {
 
         v.render(self, parent_trans);
 
-        if !v.is_playing || self.player_pid == -1 {
+        if !v.is_playing || matches!(self.player, PlayerProcess::None) {
             v.render_snapshot(parent_trans);
         }
     }
@@ -283,7 +299,7 @@ impl VideoPlayer for VideoPlayerComponent {
             let path = v.video_path.clone();
 
             // Make sure we have a video path
-            if !path.is_empty() && self.player_pid == -1 {
+            if !path.is_empty() && matches!(self.player, PlayerProcess::None) {
                 // Set the video that we are going to be playing so we don't attempt to restart it
                 v.playing_video_path = v.video_path.clone();
 
@@ -311,55 +327,39 @@ impl VideoPlayer for VideoPlayerComponent {
                     v.target_is_max,
                     &v.playing_video_path,
                 );
-                let args: Vec<CString> = args
+                // ES's `c_str()` of a string with a NUL ends there; an
+                // argument that cannot be passed is passed empty
+                let args: Vec<String> = args
                     .into_iter()
-                    .map(|a| CString::new(a).unwrap_or_default())
+                    .map(|a| if a.contains('\0') { String::new() } else { a })
                     .collect();
-                let mut argv: Vec<*const libc::c_char> = args.iter().map(|a| a.as_ptr()).collect();
-                argv.push(std::ptr::null());
-                let env_var = c"LD_LIBRARY_PATH=/opt/vc/libs:/usr/lib/omxplayer";
-                let env = [env_var.as_ptr(), std::ptr::null()];
+                reap_killed();
 
                 // Start the player process
-                // SAFETY: fork; the child only calls async-signal-safe
-                // functions on memory prepared before the fork.
-                let pid = unsafe { libc::fork() };
-                if pid == -1 {
-                    // Failed
-                    v.playing_video_path.clear();
-                } else if pid > 0 {
-                    self.player_pid = pid;
-                    // Update the playing state
-                    // Test builds leave SIGCHLD alone: the handler is
-                    // process-wide and would reap the children of unrelated
-                    // tests running `system()` concurrently.
-                    if !cfg!(test) {
-                        // SAFETY: installs a handler that only calls waitpid.
-                        unsafe {
-                            libc::signal(
-                                libc::SIGCHLD,
-                                catch_child as extern "C" fn(c_int) as libc::sighandler_t,
-                            )
-                        };
+                let spawned = Command::new("/usr/bin/omxplayer.bin")
+                    .arg0(&args[0])
+                    .args(&args[1..])
+                    .env_clear()
+                    .env("LD_LIBRARY_PATH", "/opt/vc/libs:/usr/lib/omxplayer")
+                    // Redirect stdout
+                    .stdin(Stdio::null())
+                    .stdout(Stdio::null())
+                    .spawn();
+                match spawned {
+                    Err(e) if matches!(e.raw_os_error(), Some(libc::EAGAIN | libc::ENOMEM)) => {
+                        // Failed (fork)
+                        v.playing_video_path.clear();
                     }
-                    v.is_playing = true;
-                    v.fade_in = 0.0;
-                } else {
-                    // SAFETY: in the child: redirect stdout and exec.
-                    unsafe {
-                        // Redirect stdout
-                        let fdin = libc::open(c"/dev/null".as_ptr(), libc::O_RDONLY);
-                        let fdout = libc::open(c"/dev/null".as_ptr(), libc::O_WRONLY);
-                        libc::dup2(fdin, 0);
-                        libc::dup2(fdout, 1);
-                        // Run the omxplayer binary
-                        libc::execve(
-                            c"/usr/bin/omxplayer.bin".as_ptr(),
-                            argv.as_ptr(),
-                            env.as_ptr(),
-                        );
-
-                        libc::_exit(libc::EXIT_FAILURE);
+                    started => {
+                        // `execve` failing in ES's child: the parent still
+                        // counts it as its player
+                        self.player = match started {
+                            Ok(child) => PlayerProcess::Running(child),
+                            Err(_) => PlayerProcess::ExecFailed,
+                        };
+                        // Update the playing state
+                        v.is_playing = true;
+                        v.fade_in = 0.0;
                     }
                 }
             }
@@ -372,15 +372,16 @@ impl VideoPlayer for VideoPlayerComponent {
         v.playing_video_path.clear();
 
         // Stop the player process
-        if self.player_pid != -1 {
-            let mut status = 0;
-            // SAFETY: plain syscalls on our child's pid.
-            unsafe {
-                libc::kill(self.player_pid, libc::SIGKILL);
-                libc::waitpid(self.player_pid, &mut status, libc::WNOHANG);
+        if let PlayerProcess::Running(mut child) =
+            std::mem::replace(&mut self.player, PlayerProcess::None)
+        {
+            // SIGKILL, then `waitpid(pid, WNOHANG)`
+            let _ = child.kill();
+            if matches!(child.try_wait(), Ok(None)) {
+                KILLED.with_borrow_mut(|killed| killed.push(child));
             }
-            self.player_pid = -1;
         }
+        reap_killed();
     }
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -391,6 +392,23 @@ impl VideoPlayer for VideoPlayerComponent {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A killed player is reaped without blocking, and the other children
+    /// keep their exit status (ES's `SIGCHLD` handler took it).
+    #[test]
+    fn only_killed_players_are_reaped() {
+        let other = Command::new("sh").args(["-c", "exit 3"]).spawn().unwrap();
+        let mut player = Command::new("sleep").arg("10").spawn().unwrap();
+        player.kill().unwrap();
+        KILLED.with_borrow_mut(|killed| killed.push(player));
+        let start = std::time::Instant::now();
+        while KILLED.with_borrow(|k| !k.is_empty()) && start.elapsed().as_secs() < 10 {
+            reap_killed();
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(KILLED.with_borrow(Vec::is_empty));
+        assert_eq!(other.wait_with_output().unwrap().status.code(), Some(3));
+    }
 
     fn settings() -> OmxSettings {
         OmxSettings {

@@ -278,6 +278,7 @@ player resumes is resumed while its test still owns that state (see the
 |---|---|
 | A media parsed without a video track is replaced without being released (a leak) | the FFmpeg player stops its finished session (`// ES bug fixed:` in `src/core/video/ffmpeg.rs`); the VLC component's `stop_video` releases a media that got no player (`VideoVlcComponent.cpp:410-454`) |
 | omxplayer: `argv` slots point at destroyed temporaries (volume, subtitle settings): undefined behavior | the values are used |
+| omxplayer: a process-wide `SIGCHLD` handler (`catch_child`, `waitpid(-1)`) reaps every child, stealing the exit status of the program's other children (scripts, system tools, scrapers, whose `wait` fails with `ECHILD`); `stopVideo` may `kill` the pid of a player the handler already reaped (a pid the system may have reused) | no handler: the killed players are kept and reaped without blocking (`try_wait`) at the next start or stop of a player |
 | omxplayer: an unknown `ScreenRotate` leaves the window/orientation buffers uninitialized | empty strings |
 | `writeSubtitle` crashes when the file cannot be created | logged instead |
 | `mFadeIn` is uninitialized until a start or `setImage` | 0 |
@@ -335,7 +336,7 @@ The libVLC objects are owned by the types of
 | The VLC buffer is read without the mutex | read under the mutex | no torn frame |
 | VLC's `mTexture` is a `TextureResource` (`rasterizeAt` on resize) | a renderer texture | `rasterizeAt` has no effect on pixel textures; the video texture is not counted by `TextureResource::getTotalTextureSize` |
 | Unused shadowed members (`VideoVlcComponent::Configuration`, base `mTexture`) | not ported | dead in ES |
-| omxplayer command line built in the child after `fork` | built before `fork` | allocation after `fork` in a multithreaded process is unsafe |
+| omxplayer started with `fork`, the command line built in the child, `execve` | `std::process::Command` with the same `argv` (empty `argv[0]`), environment (`LD_LIBRARY_PATH` only) and `/dev/null` stdin and stdout; a spawn failing with `EAGAIN`/`ENOMEM` is ES's failed `fork`, any other failure ES's failed `execve` (the component keeps counting a player until `stopVideo`) | allocation after `fork` in a multithreaded process is unsafe; no unsafe code |
 | FFmpeg player (new): pictures converted at the drawn size | — | the DE10-Nano never scales twice |
 | FFmpeg player on ARM: `SWS_FAST_BILINEAR` and H.264 deblocking skipped | — | keeps 320x240 snaps in real time on a Cortex-A9 |
 | FFmpeg player: loop restarts without reopening the file | VLC reopens the input | shorter gap, same behavior |
@@ -383,7 +384,8 @@ resampled; the clock starts at the first picture shown).
   first; a media keeps the libVLC instance alive after the global handle
   is dropped (`deinit`).
 * `video_player_component.rs`: omxplayer command lines (gamelist,
-  screensaver with subtitles, mute, rotation).
+  screensaver with subtitles, mute, rotation); a killed player is reaped
+  while another child keeps its exit status.
 * FFmpeg: decoding, scaling, pacing, looping and resizing of the fixtures
   (H.264 + AAC in MP4, MPEG-4 in AVI), audio reaching the ring, the player
   end to end against the VLC component's behavior (asynchronous parse,
