@@ -224,6 +224,13 @@ reader rcheevos leaves to its client (RetroArch's
   DVD image, PSP DVD, PC Engine CD after an audio track, Dreamcast
   GD-ROM, PC-FX, Neo Geo CD, 3DO); FLAC audio reads back exactly.
   `chdman` (Debian `mame-tools`) was not needed.
+* Header sizes are checked before the crate opens the image (it
+  allocates what the header says at once: buffers of the hunk size per
+  codec, the hunk map at 12 bytes per hunk, whose count it truncates to
+  32 bits): hunks of 16 MiB or more (MAME creates none) and more than
+  2^23 hunks (a 100 MB map, 4 times a dual-layer DVD's in 4 KiB hunks)
+  are refused as an unsupported layout. libchdr fails such allocations
+  with an error; the crate aborted the frontend.
 * Deviation: RetroArch's reader (`chdstream` through `cdfs`) numbers a
   track's sectors from the sum of the previous tracks' frames and offsets
   them by the track's pregap; MiSTerStation numbers them as the cue sheet

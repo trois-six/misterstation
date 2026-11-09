@@ -34,6 +34,7 @@
 //! a disc hash reads a few sectors and the boot file, so a few hunks.
 
 use std::fs::File;
+use std::io::Seek;
 
 use super::Source;
 use super::disc::{FIRST_DATA, FIRST_OF_SECOND_SESSION, LARGEST, LAST};
@@ -55,6 +56,29 @@ const DVD: u32 = tag(b"DVD ");
 /// The legacy binary CD and GD-ROM tables of version 3 images.
 const LEGACY_CD: u32 = tag(b"CHCD");
 const LEGACY_GD: u32 = tag(b"CHGT");
+
+/// The largest hunk accepted: MAME creates none of 16 MiB or more
+/// (`chd_file::create`).
+const MAX_HUNK_BYTES: u32 = 16 << 20;
+/// The most hunks accepted: a hunk map of 100 MB, 4 times a dual-layer
+/// DVD's in 4 KiB hunks.
+const MAX_HUNKS: u32 = 1 << 23;
+
+/// Whether the sizes `header` gives are ones a disc image has.
+///
+/// The crate allocates what the header says when it opens the image,
+/// before the checks below could run: buffers of the hunk size for each
+/// codec, and the hunk map (12 bytes per hunk, whose count wraps on 32-bit
+/// targets). libchdr fails these allocations with an error; here a crafted
+/// header aborted the frontend while hashing. Such images are refused
+/// before the crate opens them.
+fn layout_supported(header: &chd::header::Header) -> bool {
+    let hunk_bytes = header.hunk_size();
+    // the crate's count is truncated to 32 bits
+    hunk_bytes != 0
+        && hunk_bytes < MAX_HUNK_BYTES
+        && header.logical_bytes().div_ceil(u64::from(hunk_bytes)) <= u64::from(MAX_HUNKS)
+}
 
 /// The first sector of a GD-ROM's high-density area (track 3).
 const GD_ROM_HIGH_DENSITY_AREA: i64 = 45000;
@@ -226,7 +250,15 @@ impl ChdImage {
     /// Opens the image at `path` and reads its table of contents; `None`
     /// (logged) when it is not a readable CD or DVD image.
     pub(super) fn open(path: &str) -> Option<Self> {
-        let file = File::open(path).ok()?;
+        let mut file = File::open(path).ok()?;
+        // a header the crate cannot read is reported by `Chd::open`
+        if let Ok(header) = chd::header::Header::try_read_header(&mut file)
+            && !layout_supported(&header)
+        {
+            log::warn!("cheevos -> unsupported CHD layout ({path})");
+            return None;
+        }
+        file.rewind().ok()?;
         let mut chd = match chd::Chd::open(file, None) {
             Ok(chd) => chd,
             Err(e) => {
@@ -453,6 +485,36 @@ mod tests {
                 track(4, TrackType::Mode1, 10, 0, 1804, 1651 + 300 + 2),
             ]
         );
+    }
+
+    /// A version 5 header of `logical` bytes in hunks of `hunk` bytes.
+    fn header(logical: u64, hunk: u32) -> chd::header::Header {
+        let mut b = vec![0u8; 124];
+        b[..8].copy_from_slice(b"MComprHD");
+        b[8..12].copy_from_slice(&124u32.to_be_bytes());
+        b[12..16].copy_from_slice(&5u32.to_be_bytes());
+        b[16..20].copy_from_slice(b"cdlz");
+        b[32..40].copy_from_slice(&logical.to_be_bytes());
+        b[56..60].copy_from_slice(&hunk.to_be_bytes());
+        b[60..64].copy_from_slice(&2448u32.to_be_bytes());
+        chd::header::Header::try_read_header(&mut std::io::Cursor::new(b)).unwrap()
+    }
+
+    #[test]
+    fn crafted_hunk_sizes_and_counts_are_refused() {
+        // a 700 MB CD
+        assert!(layout_supported(&header(700 << 20, 19584)));
+        // hunks of 16 MiB or more: buffers the crate allocates at once
+        assert!(layout_supported(&header(1 << 30, 2448 * 6800)));
+        assert!(!layout_supported(&header(1 << 30, 2448 * 6900)));
+        assert!(!layout_supported(&header(1 << 30, 2448 * 1_754_000)));
+        // a map of billions of hunks
+        assert!(layout_supported(&header(u64::from(MAX_HUNKS) * 2448, 2448)));
+        assert!(!layout_supported(&header(u64::MAX / 2, 2448)));
+        assert!(!layout_supported(&header(
+            (u64::from(MAX_HUNKS) + 1) * 2448,
+            2448
+        )));
     }
 
     #[test]
