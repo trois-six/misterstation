@@ -319,6 +319,7 @@ fn players_by_range() {
     // ES's index: the values as written
     assert_eq!(
         idx()
+            .counted()
             .all_index_keys(PlayerFilter)
             .keys()
             .collect::<Vec<_>>(),
@@ -368,7 +369,8 @@ fn genre_filter_uses_batocera_genres() {
     assert!(
         system
             .get_index()
-            .borrow()
+            .borrow_mut()
+            .counted()
             .all_index_keys(GenreFilter)
             .is_empty()
     );
@@ -457,7 +459,8 @@ fn batocera_dimensions_are_indexed_lazily() {
     assert!(
         system
             .get_index()
-            .borrow()
+            .borrow_mut()
+            .counted()
             .all_index_keys(FamilyFilter)
             .is_empty()
     );
@@ -467,6 +470,7 @@ fn batocera_dimensions_are_indexed_lazily() {
     assert!(idx().is_extended_indexed());
     let keys = |t| -> Vec<(String, i32)> {
         idx()
+            .counted()
             .all_index_keys(t)
             .iter()
             .map(|(k, v)| (k.clone(), *v))
@@ -493,13 +497,23 @@ fn batocera_dimensions_are_indexed_lazily() {
     );
     assert_eq!(keys(HasMediaFilter).len(), MEDIA_KEYS.len());
     // ES's index untouched
-    assert!(idx().all_index_keys(FamilyFilter).contains_key("MARIO"));
+    assert!(
+        idx()
+            .counted()
+            .all_index_keys(FamilyFilter)
+            .contains_key("MARIO")
+    );
 
     // kept up to date afterwards
     set(&zelda, "family", "Zelda");
-    assert_eq!(idx().all_index_keys(FamilyFilter)["ZELDA"], 1);
+    assert_eq!(idx().counted().all_index_keys(FamilyFilter)["ZELDA"], 1);
     set(&zelda, "family", "");
-    assert!(!idx().all_index_keys(FamilyFilter).contains_key("ZELDA"));
+    assert!(
+        !idx()
+            .counted()
+            .all_index_keys(FamilyFilter)
+            .contains_key("ZELDA")
+    );
 
     idx().set_filter(LangFilter, &["FR".to_owned()]);
     assert_eq!(names(&system), ["Mario Kart"]);
@@ -848,4 +862,46 @@ fn indexable_keys_match_es_steps() {
             }
         }
     }
+}
+
+#[test]
+fn deferred_counts_are_es_counts() {
+    let fx = Fixture::new();
+    let system = games(&fx);
+    let root = system.get_root_folder().clone();
+    // a loaded system counts its games when first read
+    assert!(system.get_index().borrow().is_indexing_deferred());
+    // edits meanwhile (the metadata editor's remove, change, add) and a
+    // game deleted
+    set(&child(&root, "Zelda II"), "players", "4");
+    set(&child(&root, "Mario Kart"), "favorite", "true");
+    child(&root, "Pokémon").destroy();
+    assert!(system.get_index().borrow().is_indexing_deferred());
+
+    // ES's counts: every game left, counted eagerly
+    let mut eager = FileFilterIndex::new();
+    for game in root.get_files_recursive(FileType::Game.mask(), false) {
+        eager.add_to_index(&game);
+    }
+    let mut idx = system.get_index().borrow_mut();
+    // an import counts a deferred source
+    let mut imported = FileFilterIndex::new();
+    imported.import_index(&idx);
+    idx.ensure_indexed();
+    assert!(!idx.is_indexing_deferred());
+    for t in ES_TYPES.into_iter().chain(BATOCERA_TYPES) {
+        assert_eq!(idx.all_index_keys(t), eager.all_index_keys(t), "{t:?}");
+        assert_eq!(imported.all_index_keys(t), eager.all_index_keys(t), "{t:?}");
+    }
+    // counted from now on
+    drop(idx);
+    set(&child(&root, "Zelda II"), "players", "1");
+    assert!(
+        system
+            .get_index()
+            .borrow_mut()
+            .counted()
+            .all_index_keys(PlayerFilter)
+            .contains_key("1")
+    );
 }

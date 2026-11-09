@@ -96,7 +96,8 @@ impl State {
     fn with_keys<R>(&self, f: impl FnOnce(&FileFilterIndex, &FileFilterIndex) -> R) -> R {
         match &self.target {
             Target::System(system) => {
-                let index = system.get_index().borrow();
+                let mut index = system.get_index().borrow_mut();
+                index.ensure_indexed();
                 f(&index, &index)
             }
             Target::Collection { filter, keys } => f(keys, filter.borrow().index()),

@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:20:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:40:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -475,6 +475,22 @@ declarations (`get_filter_data_decls`) keep ES's order and labels.
 `setUIModeFilters` filters hidden games in kiosk mode and shows kid games
 only in kid mode, unless `ForceDisableFilters`.
 
+Deferred counts (wave 6, phase B): ES counts every game of every system
+(`indexAllGameFilters`) and of the "all games" and favorites collections
+(`populateAutoCollection`) at start-up, ten keys per game, although only
+the filter menu, `setFilter` (the active filters, the kid and kiosk
+modes, a dynamic collection) and the indexes they import read the
+counts. A system's index and those two collections' (when populated
+from nothing) now hold their root folder instead
+(`FileFilterIndex::defer_indexing`) and count its games on the first of
+these reads (`ensure_indexed`; an import from a deferred index counts
+its games into a scratch index). Until then `addToIndex` and
+`removeFromIndex` do nothing: their games are in or out of the tree
+that is counted, so the counts read are ES's (a test compares them with
+eager counts after metadata edits, a deletion and an import). Filtering
+itself (`showFile`, the text filter) never needed the counts. A group
+system and the other collections count as ES does.
+
 ## UIModeController
 
 `listen(config, input)` follows the passkey (`UIMode_passkey`, default
@@ -519,6 +535,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 | `createFromXML` looks each declared key up with `node.child(key)` | one pass over the children | same values; also reads Batocera's keys |
 | `get` of a key the list does not declare throws (`mMap.at`), e.g. a folder's `playcount` | Batocera's keys and a folder's game keys give their default | Batocera accepts the full key set everywhere (D3) |
 | `FileData`'s constructor names a file of an arcade or Neo Geo system through MAME names, also while the system loads | the files the scan and `parseGamelist` create are named after the gamelist is read, only those it left unnamed (`FileData::new_unnamed`); `isArcadeAsset` first asks whether the name is a BIOS or device candidate at all (`mame_names::may_be_bios_or_device`) | the gamelist names nearly every game: `mamenames.xml`, `arcaderoms.xml` and `gamesdb.xml` (8 MB, 4.7 MB of tables) are not read for them; same names, same hidden sets; their "Parsing XML file" lines appear at the first lookup that needs them |
+| `indexAllGameFilters` and `populateAutoCollection` count every game in the filter index at start-up | a system's and the "all games" and favorites collections' counts are made on their first read (`FileFilterIndex::defer_indexing`) | same counts when read; 206 M instructions (0.35 s on the DE10-Nano) at start-up with 20,010 games |
 | `parseGamelist` `stat`s every entry's file (`exists`), right after the folder scan listed it | an entry whose file the scan listed as a file or folder that is not a link (`FileData::is_listed`) is taken from the tree; links, files deeper than the scan and other spellings are still `stat`ed | on MiSTer's exFAT each `stat` is a linear search of the folder; same entries kept and same "does not exist!" lines (only a file deleted in the milliseconds between the scan and the parse differs, ES's two `stat`s have that race too) |
 
 ## Preserved ES quirks

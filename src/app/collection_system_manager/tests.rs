@@ -795,7 +795,8 @@ fn removing_a_custom_collection_entry_unindexes_it_once() {
         custom("mine")
             .system
             .get_index()
-            .borrow()
+            .borrow_mut()
+            .counted()
             .all_index_keys(FilterIndexType::PubdevFilter)
             .clone()
     };
@@ -823,7 +824,8 @@ fn bundle_index_is_rebuilt_when_the_collections_change() {
         get_custom_collections_bundle()
             .unwrap()
             .get_index()
-            .borrow()
+            .borrow_mut()
+            .counted()
             .all_index_keys(FilterIndexType::PubdevFilter)
             .clone()
     };
@@ -891,7 +893,8 @@ fn favorites_double_press_timing() {
     // first press: only a warning
     let favorite_keys = || {
         nes.get_index()
-            .borrow()
+            .borrow_mut()
+            .counted()
             .all_index_keys(FilterIndexType::FavoritesFilter)
             .clone()
     };

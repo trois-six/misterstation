@@ -27,6 +27,7 @@
 use std::borrow::Cow;
 use std::cell::Cell;
 use std::collections::{BTreeMap, BTreeSet};
+use std::rc::{Rc, Weak};
 
 use crate::app::file_data::{FileData, FileType};
 use crate::app::genres;
@@ -447,7 +448,25 @@ pub struct FileFilterIndex {
     /// Batocera's types are indexed (see [`Self::ensure_extended_index`]).
     extended: bool,
     text: TextFilter,
+    /// The games not indexed yet (see [`Self::defer_indexing`]).
+    deferred: Deferred,
 }
+
+/// The folder whose games an index holds without having counted them yet
+/// ([`FileFilterIndex::defer_indexing`]).
+#[derive(Debug, Clone, Default)]
+struct Deferred(Option<Weak<FileData>>);
+
+impl PartialEq for Deferred {
+    fn eq(&self, other: &Self) -> bool {
+        match (&self.0, &other.0) {
+            (Some(a), Some(b)) => a.ptr_eq(b),
+            (a, b) => a.is_none() && b.is_none(),
+        }
+    }
+}
+
+impl Eq for Deferred {}
 
 impl FileFilterIndex {
     /// `FileFilterIndex()`.
@@ -476,8 +495,10 @@ impl FileFilterIndex {
         &ALL_FILTER_DECLS
     }
 
-    /// `*decl.allIndexKeys`: all possible filters for this type.
+    /// `*decl.allIndexKeys`: all possible filters for this type (counted:
+    /// [`Self::ensure_indexed`] first).
     pub fn all_index_keys(&self, r#type: FilterIndexType) -> &BTreeMap<String, i32> {
+        debug_assert!(!self.is_indexing_deferred());
         &self.state(r#type).all_keys
     }
 
@@ -497,8 +518,78 @@ impl FileFilterIndex {
         (r#type != None && state.filtered_by).then_some(&state.filtered_keys[..])
     }
 
+    /// Not in ES (performance): the index holds the games under `root`
+    /// (every game of a system once its gamelist is read, or of an
+    /// automatic collection once populated), counted when something first
+    /// reads the counts ([`Self::ensure_indexed`]) instead of now. ES
+    /// counts every game of every system and of the "all games" and
+    /// favorites collections at start-up (10 keys per game, 0.35 s with
+    /// 20,000 games on the DE10-Nano), although only the filter menu, the
+    /// active filters and the kid and kiosk modes read them. Until then
+    /// [`Self::add_to_index`] and [`Self::remove_from_index`] do nothing:
+    /// their games are in (or out of) `root`'s tree, which is what is
+    /// counted. The counts, once read, are those of ES (a test checks them
+    /// after additions, removals and metadata changes).
+    ///
+    /// Only an index that counts nothing yet is deferred (else this does
+    /// nothing: the caller indexes as ES does).
+    pub fn defer_indexing(&mut self, root: &Rc<FileData>) -> bool {
+        if self.is_indexing_deferred() || self.states.iter().any(|s| !s.all_keys.is_empty()) {
+            return false;
+        }
+        self.deferred = Deferred(Some(Rc::downgrade(root)));
+        true
+    }
+
+    /// Counts the games of [`Self::defer_indexing`], if not done yet.
+    pub fn ensure_indexed(&mut self) {
+        let Some(root) = self.deferred.0.take() else {
+            return;
+        };
+        if let Some(root) = root.upgrade() {
+            self.index_games(&root);
+        }
+    }
+
+    /// `indexAllGameFilters(folder)`.
+    fn index_games(&mut self, folder: &FileData) {
+        for child in folder.get_children().iter() {
+            match child.get_type() {
+                FileType::Game => self.add_to_index(child),
+                FileType::Folder => self.index_games(child),
+                other => log::info!("Unknown type: {}", other as u32),
+            }
+        }
+    }
+
+    /// [`Self::ensure_indexed`], chained (tests and menus reading the
+    /// counts).
+    pub fn counted(&mut self) -> &mut Self {
+        self.ensure_indexed();
+        self
+    }
+
+    /// The counts of `index`, counted now into a scratch index when they
+    /// are deferred (an import from it then adds what ES's eager counts
+    /// would hold).
+    fn counted_copy(index: &FileFilterIndex) -> Option<FileFilterIndex> {
+        let root = index.deferred.0.as_ref()?.upgrade()?;
+        let mut counted = FileFilterIndex::new();
+        counted.index_games(&root);
+        Some(counted)
+    }
+
+    /// Whether the counts are deferred ([`Self::defer_indexing`]).
+    pub fn is_indexing_deferred(&self) -> bool {
+        self.deferred.0.is_some()
+    }
+
     /// `importIndex(indexToImport)`: adds the counts of another index.
     pub fn import_index(&mut self, index_to_import: &FileFilterIndex) {
+        self.ensure_indexed();
+        if let Some(counted) = Self::counted_copy(index_to_import) {
+            return self.import_index(&counted);
+        }
         for t in ES_TYPES.into_iter().chain(BATOCERA_TYPES) {
             let source = &index_to_import.state(t).all_keys;
             let destination = &mut self.state_mut(t).all_keys;
@@ -512,6 +603,17 @@ impl FileFilterIndex {
     /// `copyFrom(indexToImport)` (Batocera): the keys, active filters and
     /// text filter of another index, the UI mode filters dropped.
     pub fn copy_from(&mut self, index_to_import: &FileFilterIndex) {
+        self.deferred = Deferred::default();
+        if let Some(mut counted) = Self::counted_copy(index_to_import) {
+            // the source's filters and text, with the counts of its games
+            counted.text = index_to_import.text.clone();
+            for t in ES_TYPES.into_iter().chain(BATOCERA_TYPES) {
+                let (from, to) = (index_to_import.state(t), counted.state_mut(t));
+                to.filtered_keys = from.filtered_keys.clone();
+                to.filtered_by = from.filtered_by;
+            }
+            return self.copy_from(&counted);
+        }
         self.reset_filters();
         self.clear_all_filters();
 
@@ -536,6 +638,7 @@ impl FileFilterIndex {
     ///
     /// Batocera's types are dropped too, and indexed again on next use.
     pub fn reset_index(&mut self) {
+        self.deferred = Deferred::default();
         self.clear_all_filters();
         // ES bug fixed: clearIndex() takes the map by value and clears the
         // copy, so the indexes were never cleared: the "custom-collections"
@@ -556,6 +659,7 @@ impl FileFilterIndex {
     /// and [`remove_from_index`](Self::remove_from_index) keep them up to
     /// date, until [`reset_index`](Self::reset_index).
     pub fn ensure_extended_index(&mut self, root: &FileData) {
+        self.ensure_indexed();
         if self.extended {
             return;
         }
@@ -760,8 +864,12 @@ impl FileFilterIndex {
         Cow::Owned(string_util::to_upper_unicode(&key))
     }
 
-    /// `addToIndex(game)`.
+    /// `addToIndex(game)` (nothing while deferred: see
+    /// [`Self::defer_indexing`]).
     pub fn add_to_index(&mut self, game: &FileData) {
+        if self.is_indexing_deferred() {
+            return;
+        }
         // (the genres are indexed with Batocera's types, below)
         self.manage_player_entry_in_index(game, false);
         self.manage_pub_dev_entry_in_index(game, false);
@@ -774,8 +882,11 @@ impl FileFilterIndex {
         }
     }
 
-    /// `removeFromIndex(game)`.
+    /// `removeFromIndex(game)` (nothing while deferred).
     pub fn remove_from_index(&mut self, game: &FileData) {
+        if self.is_indexing_deferred() {
+            return;
+        }
         self.manage_player_entry_in_index(game, true);
         self.manage_pub_dev_entry_in_index(game, true);
         self.manage_ratings_entry_in_index(game, true);
@@ -844,6 +955,8 @@ impl FileFilterIndex {
     /// empty, even when none of the values is in the index (nothing is
     /// shown then).
     pub fn set_filter(&mut self, r#type: FilterIndexType, values: &[String]) {
+        // (the keys are checked against the counts)
+        self.ensure_indexed();
         // test if it exists before setting
         if r#type == None {
             self.clear_all_filters();
@@ -914,8 +1027,9 @@ impl FileFilterIndex {
         !self.text.text.is_empty() && self.text.use_relevancy
     }
 
-    /// `debugPrintIndexes()`.
+    /// `debugPrintIndexes()` (counted: [`Self::ensure_indexed`] first).
     pub fn debug_print_indexes(&self) {
+        debug_assert!(!self.is_indexing_deferred());
         log::info!("Printing Indexes...");
         for (label, t) in [
             ("Multiplayer Index", PlayerFilter),

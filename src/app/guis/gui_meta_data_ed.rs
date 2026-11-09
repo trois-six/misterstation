@@ -1379,8 +1379,10 @@ mod tests {
         assert_eq!(zelda.metadata.borrow().get("favorite"), "true");
         // re-indexed
         {
-            let idx = system.get_index().borrow();
-            let favorites = idx.all_index_keys(FilterIndexType::FavoritesFilter);
+            let mut idx = system.get_index().borrow_mut();
+            let favorites = idx
+                .counted()
+                .all_index_keys(FilterIndexType::FavoritesFilter);
             assert_eq!(favorites.get("TRUE"), Some(&1));
             assert_eq!(favorites.get("FALSE"), None);
         }

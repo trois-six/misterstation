@@ -2505,6 +2505,19 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
         })
     };
 
+    // The "all games" and favorites collections, populated from nothing,
+    // count their games when first read (`FileFilterIndex::defer_indexing`)
+    if matches!(
+        sys_decl.r#type,
+        CollectionSystemType::AutoAllGames | CollectionSystemType::AutoFavorites
+    ) && root_folder.get_children().is_empty()
+    {
+        new_sys
+            .get_index()
+            .borrow_mut()
+            .defer_indexing(&root_folder);
+    }
+
     // Only iterate through game systems, not collections yet
     for sys in system_data::system_vector() {
         // we won't iterate all collections

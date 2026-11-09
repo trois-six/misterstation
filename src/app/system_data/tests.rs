@@ -781,7 +781,8 @@ fn filter_index_and_ui_modes() {
 
     let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
     {
-        let idx = sys.get_index().borrow();
+        let mut idx = sys.get_index().borrow_mut();
+        idx.ensure_indexed();
         // Batocera's genres: indexed when a menu asks, not at load
         assert!(idx.all_index_keys(FilterIndexType::GenreFilter).is_empty());
         assert_eq!(idx.all_index_keys(FilterIndexType::PlayerFilter)["1"], 3);
@@ -823,7 +824,8 @@ fn filter_index_and_ui_modes() {
     sys.get_index().borrow_mut().ensure_extended_index(root);
     assert_eq!(
         sys.get_index()
-            .borrow()
+            .borrow_mut()
+            .counted()
             .all_index_keys(FilterIndexType::GenreFilter)
             .iter()
             .collect::<Vec<_>>(),
@@ -839,7 +841,8 @@ fn filter_index_and_ui_modes() {
     sys.get_index().borrow_mut().remove_from_index(&b);
     assert!(
         sys.get_index()
-            .borrow()
+            .borrow_mut()
+            .counted()
             .all_index_keys(FilterIndexType::GenreFilter)
             .is_empty()
     );
@@ -883,7 +886,8 @@ fn filter_index_and_ui_modes() {
     assert!(d.get_parent().is_none());
     assert!(
         !sys.get_index()
-            .borrow()
+            .borrow_mut()
+            .counted()
             .all_index_keys(FilterIndexType::HiddenFilter)
             .contains_key("TRUE")
     );

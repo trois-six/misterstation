@@ -372,7 +372,8 @@ impl SystemData {
                     // Batocera: the sort remembered for the system
                     root.sort(&file_sorts::get_system_sort_type(&this.name));
 
-                    this.index_all_game_filters(&root);
+                    // (counted when first read: `defer_indexing`)
+                    this.filter_index.borrow_mut().defer_indexing(&root);
 
                     // Batocera: no theme for a system that will be dropped
                     // as empty (`withTheme`: none outside the list)
@@ -1283,7 +1284,8 @@ impl SystemData {
         }
     }
 
-    /// `indexAllGameFilters(folder)`.
+    /// `indexAllGameFilters(folder)` (a group system's children; a game
+    /// system defers it: `FileFilterIndex::defer_indexing`).
     fn index_all_game_filters(&self, folder: &FileData) {
         let children = folder.get_children();
 
