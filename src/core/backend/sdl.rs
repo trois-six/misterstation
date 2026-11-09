@@ -611,7 +611,10 @@ impl SdlEvents {
         // Batocera's refresh event: work posted to the UI thread by a
         // worker ends `SDL_WaitEventTimeout` (an ignored user event)
         #[cfg(not(test))]
-        crate::core::power_saver::set_refresh_hook(Some(push_refresh_event));
+        {
+            let _ = REFRESH_SENDER.set(sdl.event()?.event_sender());
+            crate::core::power_saver::set_refresh_hook(Some(push_refresh_event));
+        }
         Ok(Self {
             joysticks: HashMap::new(),
             joystick: Some(joystick),
@@ -632,15 +635,24 @@ impl SdlEvents {
     }
 }
 
+/// What [`push_refresh_event`] pushes with (stateless: one serves every
+/// SDL initialization).
+#[cfg(not(test))]
+static REFRESH_SENDER: std::sync::OnceLock<sdl2::event::EventSender> = std::sync::OnceLock::new();
+
 /// Pushes an `SDL_USEREVENT` from any thread (`SDL_PushEvent` is thread
 /// safe); it maps to `Event::Other`.
 #[cfg(not(test))]
 fn push_refresh_event() {
-    // SAFETY: a zeroed `SDL_Event` with its type set is a valid user event.
-    unsafe {
-        let mut event: sys::SDL_Event = std::mem::zeroed();
-        event.type_ = sys::SDL_EventType::SDL_USEREVENT as u32;
-        sys::SDL_PushEvent(&mut event);
+    if let Some(sender) = REFRESH_SENDER.get() {
+        let _ = sender.push_event(SdlEvent::User {
+            timestamp: 0,
+            window_id: 0,
+            type_: sys::SDL_EventType::SDL_USEREVENT as u32,
+            code: 0,
+            data1: std::ptr::null_mut(),
+            data2: std::ptr::null_mut(),
+        });
     }
 }
 

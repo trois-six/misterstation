@@ -144,6 +144,11 @@ window, audio device...) becomes `Event::Other`: `InputManager` ignores
 it, but it ends `SDL_WaitEventTimeout` and resets the power-saver timer
 in the main loop like in ES.
 
+Batocera's refresh event (work posted to the UI thread by a worker) is an
+`SDL_USEREVENT` pushed from the posting thread through `sdl2`'s
+`EventSender` (a safe, thread-safe `SDL_PushEvent`), kept in a static by
+`SdlEvents::new`.
+
 # Design decisions
 
 ## Batching
