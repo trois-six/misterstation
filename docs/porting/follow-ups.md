@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -38,6 +38,7 @@ sources:
 
 | Item | Fix |
 |---|---|
+| ScreenScraper's `.p2k.cfg` pad-to-keyboard files: Batocera imports them when scraping | with the scraper's media downloads, on a Batocera installation |
 | Carbon's grid showed empty tiles (frames and favorite stars, no images or names) on the Batocera cabinet, not reproduced on a PC (software and GLES, the cabinet's gamelists, images and videos) | check on the cabinet after the environment, autoLayout and tile-loading fixes; if still there, an es_log at debug level |
 | NeoGeo (batocera dialect): the default md_description box is drawn over the theme's controls extra (zIndex 100); Batocera hides it | check the z-order of the info panel against the extras in the video view |
 | Batocera grid tiles: the label is drawn over the bottom of the image where Batocera's carbon draws it below | compare GridTileComponent's label layout with Batocera's |
@@ -59,10 +60,6 @@ sources:
 | Batocera themes: the system view's video extras' decode cost and start latency, and the extras cross-fade's cost, are estimated, not measured[^theme-rendering] | measure on the cabinet and the DE10-Nano with NeoGeo (TransitionStyle fade) |
 | Text list glow bakes cost about 10 M instructions per row entering at 720p (about 15 ms on the DE10-Nano with carbon's size 2), all pixels times the ring's offsets | composite only the covered pixels (splat) in `effects::glow_alpha`; measure `gamelist-detailed-batocera` on the board |
 | Text list hover row: drawn and `row_at` ready, nothing sets it | with mouse and touch input (I8), with Batocera's click and long-press |
-| Netplay on a Batocera installation: the X NETPLAY prompt (and Y SEARCH/RANDOM), the lobby and NETPLAY SETTINGS; the system view shows X RANDOM, Y SEARCH until then | port Batocera's `GuiNetPlay` (libretro lobby, `7zr`) and `GuiNetPlaySettings` (`global.netplay*`, community relay servers) |
-| Bluetooth pairing and device list on a Batocera installation (only ENABLE BLUETOOTH exists) | port `ThreadedBluetooth`, `GuiBluetoothPair`, `GuiBluetoothDevices` (`batocera-bluetooth trust input`, `live_devices`, `stop_live_devices`, `trust`, `connect`, `disconnect`, `remove`, `list`) |
-| Wi-Fi network picker for WIFI SSID on a Batocera installation (only text entry exists) | port `GuiWifi` (`batocera-wifi list`, `batocera-wifi scanlist`) |
-| Joystick hotkeys, global hotkeys and keyboard-to-pads on a Batocera installation | port them (`batocera-hotkeys`, `batocera-joysticks-hotkeys`, evmapy key files) |
 | Theme `resources/` overrides (theme-format P19), including `resources/fontoverrides/<code>.png` glyph images (carbon, ckau-book, knulli: the favorite star U+F006) | resource lookup in the theme set's `resources/` first, image glyphs in text caches |
 | Batocera's system view as an image grid (`<imagegrid>` in the system view: canvas's default layout) | port the grid system view |
 | ckau-book's system view: an extra column of logos at the right edge; art-book-next's system view (logo size, background panels), carbon's detailed icon column (offset, dimming, region flag), knulli's selection bar height, iconic's backgrounds | investigate with the theme sweep (`SWEEP_GL_DUMP`) |
