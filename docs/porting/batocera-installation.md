@@ -304,6 +304,14 @@ the MiSTer menus, unchanged.
   mode's filters until the next start, Batocera's behavior). USER
   INTERFACE MODE keeps Batocera's text, its "Basic"/"Full" without
   question and its log line.
+* The `batocera.conf` choices saved only when changed (VIDEO OUTPUT,
+  VIDEO MODE and SCREEN ROTATION of every screen, EXTRA DRIVE FILESYSTEM
+  TYPE) share `save_conf_on_change`, and the rotation rows
+  `add_rotation_row`: the choice shown when the menu opened is the
+  reference. Port bug fixed: SYSTEM SETTINGS compared the first screen's
+  rotation with the stored value, so a `display.rotate` that is not a
+  choice (shown as AUTO) was saved as `auto`, with REBOOT REQUIRED, at
+  every close (MULTISCREENS already compared with the choice shown).
 * Help bar of the system view[^b43-systemview]: CHOOSE, SELECT, RANDOM
   (X), SEARCH (Y, with the all-games collection), or with netplay on
   NETPLAY (X) and SEARCH/RANDOM (Y), Batocera's literal `b`

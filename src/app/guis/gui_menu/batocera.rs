@@ -168,6 +168,55 @@ fn add_conf_option_list(
     });
 }
 
+/// Batocera's `if (list->changed()) { set; saveConfig; ... }`: when the
+/// menu closes, `list`'s choice goes to the `batocera.conf` key `key` and
+/// `on_changed` runs (the reboot flags), if it differs from the choice
+/// shown when the menu opened.
+fn save_conf_on_change(
+    s: &mut GuiSettings,
+    list: Rc<RefCell<OptionListComponent<String>>>,
+    key: String,
+    on_changed: impl Fn() + 'static,
+) {
+    let initial = list.borrow().get_selected();
+    s.add_save_func(move || {
+        let selected = list.borrow().get_selected();
+        if selected != initial {
+            system_conf::set(&key, &selected);
+            system_conf::save();
+            on_changed();
+        }
+    });
+}
+
+/// SCREEN ROTATION: the `batocera.conf` key `key` (`display.rotate`,
+/// `display.rotate2`...; empty is AUTO) in a list titled `title`, saved by
+/// [`save_conf_on_change`].
+fn add_rotation_row(
+    s: &mut GuiSettings,
+    title: &str,
+    key: String,
+    on_changed: impl Fn() + 'static,
+) {
+    let mut rotation = system_conf::get(&key);
+    if rotation.is_empty() {
+        rotation = "auto".to_owned();
+    }
+    let list = option_list(
+        title,
+        &[
+            (tr("AUTO"), "auto"),
+            (tr("0 DEGREES"), "0"),
+            (tr("90 DEGREES"), "1"),
+            (tr("180 DEGREES"), "2"),
+            (tr("270 DEGREES"), "3"),
+        ],
+        &rotation,
+    );
+    s.add_with_label(tr("SCREEN ROTATION"), list.clone());
+    save_conf_on_change(s, list, key, on_changed);
+}
+
 /// `AUTO` / `ON` / `OFF` (`auto`, `1`, `0`).
 fn auto_on_off() -> [(&'static str, &'static str); 3] {
     [(tr("AUTO"), "auto"), (tr("ON"), "1"), (tr("OFF"), "0")]

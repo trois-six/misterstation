@@ -27,7 +27,10 @@ use std::rc::Rc;
 
 use super::super::super::gui_settings::GuiSettings;
 use super::super::*;
-use super::{LiveSlider, create_video_resolution_mode_option_list, option_list};
+use super::{
+    LiveSlider, add_rotation_row, create_video_resolution_mode_option_list, option_list,
+    save_conf_on_change,
+};
 use crate::app::api_system::{self, ScriptId};
 
 /// `openDmdSettings`.
@@ -240,17 +243,8 @@ fn add_screen_rows(
         }
     }
     s.add_with_label(tr("VIDEO OUTPUT"), options.clone());
-    let initial_device = options.borrow().get_selected();
     let er = exit_reboot.clone();
-    let opts = options.clone();
-    s.add_save_func(move || {
-        let selected = opts.borrow().get_selected();
-        if selected != initial_device {
-            system_conf::set(&output_key, &selected);
-            system_conf::save();
-            er.set(true);
-        }
-    });
+    save_conf_on_change(s, options.clone(), output_key, move || er.set(true));
 
     // video resolution
     if api_system::is_scripting_supported(ScriptId::Resolution) {
@@ -270,45 +264,14 @@ fn add_screen_rows(
             false,
             false,
         );
-        let initial = video_mode.borrow().get_selected();
         let er = exit_reboot.clone();
-        s.add_save_func(move || {
-            let selected = video_mode.borrow().get_selected();
-            if selected != initial {
-                system_conf::set(&format!("es.{option}"), &selected);
-                system_conf::save();
-                er.set(true);
-            }
-        });
+        save_conf_on_change(s, video_mode, format!("es.{option}"), move || er.set(true));
     }
 
     // video rotation
-    let rotate_key = format!("display.rotate{n}");
-    let mut selected_rotation = system_conf::get(&rotate_key);
-    if selected_rotation.is_empty() {
-        selected_rotation = "auto".to_owned();
-    }
-    let rotation = option_list(
-        tr("ROTATION"),
-        &[
-            (tr("AUTO"), "auto"),
-            (tr("0 DEGREES"), "0"),
-            (tr("90 DEGREES"), "1"),
-            (tr("180 DEGREES"), "2"),
-            (tr("270 DEGREES"), "3"),
-        ],
-        &selected_rotation,
-    );
-    s.add_with_label(tr("SCREEN ROTATION"), rotation.clone());
-    let initial = rotation.borrow().get_selected();
     let er = exit_reboot.clone();
-    s.add_save_func(move || {
-        let selected = rotation.borrow().get_selected();
-        if selected != initial {
-            system_conf::set(&rotate_key, &selected);
-            system_conf::save();
-            er.set(true);
-        }
+    add_rotation_row(s, tr("ROTATION"), format!("display.rotate{n}"), move || {
+        er.set(true)
     });
 }
 

@@ -773,3 +773,41 @@ fn netplay_settings_with_a_netplay_system_and_7zr() {
     system_data::with_system_vector(Vec::clear);
     cleanup();
 }
+
+#[test]
+fn rotation_rows_save_only_a_changed_choice() {
+    let env = Env::new();
+    batocera(&env, &[]);
+    for (stored, shown) in [("2", "2"), ("", "auto"), ("7", "auto")] {
+        system_conf::set("display.rotate", stored);
+        let changed = Rc::new(Cell::new(false));
+        let mut s = GuiSettings::new("TEST");
+        let c = changed.clone();
+        add_rotation_row(
+            &mut s,
+            "SCREEN ROTATION",
+            "display.rotate".to_owned(),
+            move || c.set(true),
+        );
+        assert_eq!(all_labels(s.menu()), ["SCREEN ROTATION"]);
+        assert_eq!(options::<String>(s.menu(), 0).1, [shown.to_owned()]);
+        // closing unchanged writes nothing (a value that is not a choice
+        // stays as it is)
+        s.save();
+        assert_eq!(system_conf::get("display.rotate"), stored);
+        assert!(!changed.get());
+        // a new choice is saved and reported
+        row_component(s.menu(), 0)
+            .borrow_mut()
+            .as_any_mut()
+            .downcast_mut::<OptionListComponent<String>>()
+            .unwrap()
+            .select_first_item();
+        s.save();
+        let moved = shown != "auto";
+        assert_eq!(system_conf::get("display.rotate") == "auto", moved);
+        assert_eq!(changed.get(), moved);
+        std::mem::forget(s);
+    }
+    cleanup();
+}

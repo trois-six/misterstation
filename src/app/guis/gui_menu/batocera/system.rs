@@ -407,13 +407,8 @@ fn add_video_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         }
         s.add_with_label(tr("VIDEO OUTPUT"), options.clone());
         let f = flags.clone();
-        s.add_save_func(move || {
-            let selected = options.borrow().get_selected();
-            if selected != current {
-                system_conf::set("global.videooutput", &selected);
-                system_conf::save();
-                f.exit_reboot.set(true);
-            }
+        super::save_conf_on_change(s, options, "global.videooutput".to_owned(), move || {
+            f.exit_reboot.set(true)
         });
     }
 
@@ -546,32 +541,17 @@ fn add_audio_rows(s: &mut GuiSettings) {
 /// SCREEN ROTATION (`display.rotate`) and SPLASH SETTING
 /// (`splash.screen.enabled`, `splash.screen.sound`).
 fn add_screen_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
-    // video rotation
-    let mut rotation = system_conf::get("display.rotate");
-    if rotation.is_empty() {
-        rotation = "auto".to_owned();
-    }
-    let rotation_list = super::option_list(
-        tr("SCREEN ROTATION"),
-        &[
-            (tr("AUTO"), "auto"),
-            (tr("0 DEGREES"), "0"),
-            (tr("90 DEGREES"), "1"),
-            (tr("180 DEGREES"), "2"),
-            (tr("270 DEGREES"), "3"),
-        ],
-        &rotation,
-    );
-    s.add_with_label(tr("SCREEN ROTATION"), rotation_list.clone());
+    // video rotation. Port bug fixed: a `display.rotate` that is not one
+    // of the choices (shown as AUTO) was saved as `auto`, with REBOOT
+    // REQUIRED, at every close; the choice shown is the reference, as on
+    // the other screens
     let f = flags.clone();
-    s.add_save_func(move || {
-        let selected = rotation_list.borrow().get_selected();
-        if selected != rotation {
-            system_conf::set("display.rotate", &selected);
-            system_conf::save();
-            f.exit_reboot.set(true);
-        }
-    });
+    super::add_rotation_row(
+        s,
+        tr("SCREEN ROTATION"),
+        "display.rotate".to_owned(),
+        move || f.exit_reboot.set(true),
+    );
 
     // splash
     let enabled = system_conf::get("splash.screen.enabled");
@@ -769,14 +749,12 @@ fn add_storage_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     let disk_format =
         super::option_list(tr("EXTRA DRIVE FILESYSTEM TYPE"), &values, &selected_format);
     s.add_with_label(tr("EXTRA DRIVE FILESYSTEM TYPE"), disk_format.clone());
-    let initial = disk_format.borrow().get_selected();
-    s.add_save_func(move || {
-        let chosen = disk_format.borrow().get_selected();
-        if chosen != initial {
-            system_conf::set("system.external_disk_format", &chosen);
-            system_conf::save();
-        }
-    });
+    super::save_conf_on_change(
+        s,
+        disk_format,
+        "system.external_disk_format".to_owned(),
+        || {},
+    );
 }
 
 /// `openServicesSettings`: a switch per `batocera-services` service,
