@@ -313,9 +313,12 @@ impl<R: Read + Seek> Archive<R> {
         Ok(Self { reader, entries })
     }
 
-    /// The size of the extracted members.
+    /// The size of the extracted members; `u64::MAX` when it doesn't fit
+    /// (ZIP64 sizes): never smaller than what extracting would write.
     pub fn total_size(&self) -> u64 {
-        self.entries.iter().map(|e| e.size).sum()
+        self.entries
+            .iter()
+            .fold(0u64, |total, e| total.saturating_add(e.size))
     }
 
     /// The index of the member called `name`.

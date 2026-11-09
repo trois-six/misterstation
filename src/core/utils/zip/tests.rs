@@ -153,6 +153,17 @@ fn zip64_archives() {
 }
 
 #[test]
+fn total_sizes_past_u64_saturate() {
+    let z = as_zip64(&entries(&[("a", b"first", false), ("b", b"second", false)]));
+    let mut a = open(z, Options::INSTALLER).unwrap();
+    assert_eq!(a.total_size(), 11);
+    // ZIP64 sizes whose sum wraps to 1: a free space check would pass
+    a.entries[0].size = u64::MAX;
+    a.entries[1].size = 2;
+    assert_eq!(a.total_size(), u64::MAX);
+}
+
+#[test]
 fn zip64_extra_field() {
     let mut entry = Entry {
         name: "a".to_owned(),

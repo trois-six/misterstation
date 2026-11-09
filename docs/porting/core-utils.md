@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T17:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -388,6 +388,10 @@ Where the three differed in strictness, the strictest is kept for all:
   updater's end record search indexed past it).
 * ZIP64 archives and members are read by every caller (only the hasher
   read them; the others refused them).
+* `total_size` saturates at `u64::MAX` instead of wrapping (release
+  builds have no overflow checks): two ZIP64 members whose sizes add past
+  2^64 made the installer's free space check pass, and an archive filled
+  the disk before its extraction failed.
 
 Memory stays bounded: only the central directory is held (about 80 bytes
 plus the name per member); a member streams through the caller's buffer
