@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settin
 description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and typed output settings, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:30:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -221,8 +221,12 @@ case-insensitively.
   inode changed (the atomic rename gives a new one). musl, the DE10-Nano
   build, caches the zone until the `TZ` value changes[^musl-tz], so on musl
   `TZ` alternates between `:/etc/localtime` and `/etc/localtime` (both
-  load the same file); a `TZ` set to anything else is left alone. Changing
-  the environment is not thread-safe: call it on the GUI thread.
+  load the same file); a `TZ` set to anything else is left alone. The
+  change goes through `time_util::reload_zone`, which holds the time
+  zone lock alone around `setenv` and `tzset`: every C time call of
+  `time_util` holds it shared, so the logging threads (each log line is
+  stamped with `localtime_r`, which reads `TZ` with `getenv`) never walk
+  an environment array `setenv` is freeing.
 * Main (glibc) calls `localtime()`, which runs `tzset` and sees the new
   file without a restart (to confirm on the device).
 * Automatic detection (`timezone.sh`'s ip-api.com query over plain HTTP)

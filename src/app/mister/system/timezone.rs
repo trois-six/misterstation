@@ -31,6 +31,7 @@ use std::path::{Path, PathBuf};
 
 use super::Roots;
 use super::atomic::write_atomic;
+use crate::core::utils::time_util;
 
 /// The zone files, under `/`.
 pub const ZONEINFO_DIR: &str = "usr/share/zoneinfo/posix";
@@ -281,11 +282,6 @@ pub fn localtime_linked(roots: &Roots) -> bool {
         .is_ok_and(|target| roots.map(&target.to_string_lossy()) == timezone_file(roots))
 }
 
-unsafe extern "C" {
-    /// `tzset(3)`, in both glibc and musl.
-    fn tzset();
-}
-
 /// The values of `TZ` [`reload_local_time`] alternates between on musl:
 /// both name `/etc/localtime`.
 const TZ_LOCALTIME: [&str; 2] = [":/etc/localtime", "/etc/localtime"];
@@ -299,27 +295,25 @@ const TZ_LOCALTIME: [&str; 2] = [":/etc/localtime", "/etc/localtime"];
 /// spellings of `/etc/localtime`; a `TZ` set by the user to anything else
 /// is left alone (the file is not used then).
 ///
-/// Call it on the GUI thread, right after [`apply`]: changing the
-/// environment is not thread-safe (Rust's `set_var` contract), so no
-/// other thread may read the environment at that moment; the system
-/// menus' workers never do.
+/// Call it right after [`apply`]. The change goes through
+/// [`time_util::reload_zone`](crate::core::utils::time_util::reload_zone),
+/// which keeps every time conversion (the log lines of the other threads
+/// included) out of the C library while `TZ` changes.
 pub fn reload_local_time() {
-    if cfg!(target_env = "musl") {
+    let next = if cfg!(target_env = "musl") {
         let current = std::env::var_os("TZ");
-        let next = match current.as_ref().and_then(|v| v.to_str()) {
+        match current.as_ref().and_then(|v| v.to_str()) {
             None => Some(TZ_LOCALTIME[0]),
             Some(v) if v == TZ_LOCALTIME[0] => Some(TZ_LOCALTIME[1]),
             Some(v) if v == TZ_LOCALTIME[1] => Some(TZ_LOCALTIME[0]),
             Some(_) => None,
-        };
-        if let Some(next) = next {
-            // SAFETY: see the function documentation: called on the GUI
-            // thread while no other thread reads the environment.
-            unsafe { std::env::set_var("TZ", next) };
         }
-    }
-    // SAFETY: plain libc call without arguments.
-    unsafe { tzset() };
+    } else {
+        None
+    };
+    // not `set_var` here: the logging threads read `TZ` inside
+    // `localtime_r` (a use after free on musl when it changes meanwhile)
+    time_util::reload_zone(next);
 }
 
 #[cfg(test)]

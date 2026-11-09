@@ -9,8 +9,45 @@
 //! [`TimeT`] is 64-bit; on targets whose C `time_t` is 32-bit (the `libc`
 //! crate's view of 32-bit musl/glibc) values are truncated when crossing
 //! into C, which is what ES compiled for those targets does.
+//!
+//! The C library's time zone is shared by every thread, and on musl a
+//! zone change goes through the `TZ` variable, which `localtime_r` reads
+//! with `getenv` (no lock: a concurrent `setenv` frees the array it
+//! walks). Every C time call here holds [`ZONE`] shared, and
+//! [`reload_zone`] changes `TZ` and the zone while holding it alone, so
+//! the logging threads (each log line is stamped with the local time)
+//! never read the environment while it changes.
 
-use std::sync::OnceLock;
+use std::sync::{OnceLock, PoisonError, RwLock, RwLockReadGuard};
+
+/// Held shared around the C library's time calls, alone by
+/// [`reload_zone`] (see the module documentation). Never taken twice by
+/// one thread.
+static ZONE: RwLock<()> = RwLock::new(());
+
+fn zone_shared() -> RwLockReadGuard<'static, ()> {
+    ZONE.read().unwrap_or_else(PoisonError::into_inner)
+}
+
+unsafe extern "C" {
+    /// `tzset(3)`, in both glibc and musl.
+    fn tzset();
+}
+
+/// Makes the C library read its time zone again, `TZ` set to `tz` first
+/// when given: what a time zone change calls, with no time conversion in
+/// progress on any thread (see the module documentation).
+pub fn reload_zone(tz: Option<&str>) {
+    let _zone = ZONE.write().unwrap_or_else(PoisonError::into_inner);
+    if let Some(tz) = tz {
+        // SAFETY: the other threads' reads of the environment that run
+        // concurrently with Rust code are the C library's time calls,
+        // which wait for `ZONE`; Rust's own readers take std's lock.
+        unsafe { std::env::set_var("TZ", tz) };
+    }
+    // SAFETY: plain libc call without arguments.
+    unsafe { tzset() };
+}
 
 /// `time_t`.
 pub type TimeT = i64;
@@ -100,6 +137,7 @@ impl Tm {
 /// error).
 fn mktime(tm: &mut Tm) -> TimeT {
     let mut c = tm.to_libc();
+    let _zone = zone_shared();
     // SAFETY: `c` is a valid, exclusively borrowed `struct tm`.
     let time = unsafe { libc::mktime(&mut c) };
     *tm = Tm::from_libc(&c);
@@ -113,6 +151,13 @@ fn mktime(tm: &mut Tm) -> TimeT {
 // musl keeps the 32-bit `localtime_r`/`mktime` symbols for that ABI).
 #[allow(deprecated)]
 fn localtime(time: TimeT) -> libc::tm {
+    let _zone = zone_shared();
+    localtime_unlocked(time)
+}
+
+/// [`localtime`], [`ZONE`] already held.
+#[allow(deprecated)]
+fn localtime_unlocked(time: TimeT) -> libc::tm {
     let t = time as libc::time_t;
     // SAFETY: all-zero is a valid `struct tm`; both pointers are valid.
     unsafe {
@@ -381,12 +426,14 @@ pub fn string_to_time(string: &str, format: &str) -> TimeT {
 /// `+`, small years are zero-padded to 4 digits, unknown conversions fail),
 /// and ES is built against glibc.
 pub fn time_to_string(time: TimeT, format: &str) -> String {
-    let time_struct = localtime(time);
+    // held until the zone name (`%Z`, a pointer into the zone data) is read
+    let _zone = zone_shared();
+    let time_struct = localtime_unlocked(time);
     // `c_str()`: the format ends at its first NUL
     let format = format.split('\0').next().unwrap_or("");
 
     // Use strftime to format the string
-    match strftime(format.as_bytes(), &time_struct, 256) {
+    match strftime_unlocked(format.as_bytes(), &time_struct, 256) {
         Some(out) => String::from_utf8_lossy(&out).into_owned(),
         None => String::new(),
     }
@@ -466,7 +513,6 @@ fn zone_name(tm: &libc::tm) -> Vec<u8> {
     }
     unsafe extern "C" {
         static tzname: [*const libc::c_char; 2];
-        fn tzset();
     }
     // SAFETY: `tzset` initializes `tzname`, two NUL-terminated strings.
     unsafe {
@@ -579,7 +625,14 @@ impl Out {
 /// Written from glibc's documented behavior and checked against it (unit
 /// tests on glibc targets, `tests/es_reference_utils.rs`); no C library
 /// formatting is used, so every target prints the same as ES on glibc.
+#[cfg(test)]
 fn strftime(format: &[u8], tm: &libc::tm, max: usize) -> Option<Vec<u8>> {
+    let _zone = zone_shared();
+    strftime_unlocked(format, tm, max)
+}
+
+/// [`strftime`], [`ZONE`] already held (`%s` and `%Z` call the C library).
+fn strftime_unlocked(format: &[u8], tm: &libc::tm, max: usize) -> Option<Vec<u8>> {
     let mut out = Out {
         buf: Vec::with_capacity(format.len() + 16),
         max,
@@ -1018,6 +1071,24 @@ mod tests {
         assert_eq!(ours(&"x".repeat(256), &tm), "");
         assert_eq!(ours("%300Y", &tm), "");
         assert_eq!(ours("%2147483648Y", &tm), "");
+    }
+
+    /// A zone change waits for the time conversions in progress (the
+    /// logging threads read `TZ` inside `localtime_r`).
+    #[test]
+    fn zone_changes_wait_for_conversions() {
+        // tzset changes the C library's zone under the strftime tests
+        let _lock = crate::core::test_lock::lock();
+        let before = std::env::var_os("TZ");
+        let reader = zone_shared();
+        let writer = std::thread::spawn(|| reload_zone(None));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!writer.is_finished());
+        drop(reader);
+        writer.join().unwrap();
+        // a conversion after it works, and `TZ` was left alone
+        assert!(!time_to_string(0, "%Y").is_empty());
+        assert_eq!(std::env::var_os("TZ"), before);
     }
 
     /// Our strftime against the C library's, where that is glibc.

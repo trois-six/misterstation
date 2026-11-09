@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:30:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -214,6 +214,14 @@ result needs 256 bytes or more[^glibc-strftime]. It was written from
 glibc's documented and observed behavior (no glibc code) and is checked
 against the C library on glibc targets (about 200 000 format and date
 combinations) and against ES's `timeToString`[^es-reference].
+
+The C library's time zone is process-wide, and a zone change on musl
+goes through `TZ` (see the MiSTer time zone menu), which musl's and
+glibc's `localtime_r` read with an unlocked `getenv`. `time_util` holds
+a lock (`ZONE`, a `RwLock<()>`) shared around each C call (`mktime`,
+`localtime_r`, `tzset` and the zone name of `%Z`, read while the lock
+is still held), and `reload_zone` takes it alone around `setenv` and
+`tzset`. An uncontended read lock is one atomic operation per log line.
 
 ## Settings
 
