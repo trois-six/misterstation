@@ -13,6 +13,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::app::api_system::{self, runner};
+use crate::core::components::async_notification_component::AsyncNotificationHandle;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::locale::tr;
@@ -43,22 +44,36 @@ pub fn start() {
     notification.update_title(&format!("{ICON_INDEX}{}", tr("SCANNING BLUETOOTH")));
     notification.update_text(tr("Searching for devices..."), "");
 
-    runner::spawn(
-        "bt-pairing",
-        runner::carry(move || {
-            api_system::scan_new_bluetooth(&|info: &str| {
-                // updateNotificationComponentContent
-                if info.is_empty() {
-                    return;
-                }
-                notification.update_percent(-1);
-                notification.update_text(info, "");
-            });
-            // ~ThreadedBluetooth
-            notification.close();
-            RUNNING.store(false, Ordering::Release);
-        }),
-    );
+    runner::spawn("bt-pairing", runner::carry(pairing(notification)));
+}
+
+/// `~ThreadedBluetooth`: the card closed, the scan no longer running.
+/// Also when the thread could not start (the job is then dropped without
+/// running; Batocera's `std::thread` throws and the program ends), which
+/// left the scan "running" and its card shown until a restart.
+struct Running(AsyncNotificationHandle);
+
+impl Drop for Running {
+    fn drop(&mut self) {
+        self.0.close();
+        RUNNING.store(false, Ordering::Release);
+    }
+}
+
+/// The thread's job: the script, its lines on the card.
+fn pairing(notification: AsyncNotificationHandle) -> impl FnOnce() + Send + 'static {
+    let running = Running(notification);
+    move || {
+        api_system::scan_new_bluetooth(&|info: &str| {
+            // updateNotificationComponentContent
+            if info.is_empty() {
+                return;
+            }
+            running.0.update_percent(-1);
+            running.0.update_text(info, "");
+        });
+        drop(running);
+    }
 }
 
 #[cfg(test)]
@@ -82,6 +97,20 @@ mod tests {
         assert!(!is_running());
         assert_eq!(take_commands(), ["batocera-bluetooth trust input"]);
         assert!(!top_is::<GuiMsgBox>());
+    }
+
+    /// A thread that cannot start drops its job: the scan ends with it.
+    #[test]
+    fn a_job_dropped_unrun_ends_the_scan() {
+        let _env = Env::new();
+        reset();
+        RUNNING.store(true, Ordering::Release);
+        let card = window::create_async_notification_component(true);
+        let job = pairing(card);
+        assert!(is_running());
+        drop(job);
+        assert!(!is_running());
+        assert!(take_commands().is_empty());
     }
 
     #[test]
