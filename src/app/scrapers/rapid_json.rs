@@ -181,6 +181,14 @@ impl Value {
         self.find_member(name).unwrap_or(&NULL)
     }
 
+    /// The member `name` as a string, `None` when there is none or it is
+    /// not a string (the Batocera engines' `HasMember` + `IsString` +
+    /// `GetString`).
+    pub fn string_member(&self, name: &str) -> Option<String> {
+        let value = self.find_member(name)?;
+        value.is_string().then(|| value.get_string().into_owned())
+    }
+
     /// `MemberBegin()` .. `MemberEnd()`: all members, in document order.
     pub fn members(&self) -> impl Iterator<Item = (&[u8], &Value)> {
         let members: &[(Vec<u8>, Value)] = match self {

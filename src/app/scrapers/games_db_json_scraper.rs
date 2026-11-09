@@ -272,9 +272,9 @@ impl TheGamesDBJSONRequest {
 
 // The helpers of ES's anonymous namespace.
 
-type Throw<T> = Result<T, String>;
+pub(super) type Throw<T> = Result<T, String>;
 
-fn get_string_or_throw(v: &Value, key: &str) -> Throw<String> {
+pub(super) fn get_string_or_throw(v: &Value, key: &str) -> Throw<String> {
     if !v.has_member(key) || !v.get(key).is_string() {
         return Err(format!(
             "rapidjson internal assertion failure: missing or non string key:{key}"

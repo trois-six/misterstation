@@ -49,11 +49,13 @@ use crate::core::system_conf;
 use crate::core::utils::{file_system_util, string_util, time_util};
 
 use super::rapid_json::{Document, Value, get_parse_error_en};
-use super::scraper::{ScraperRequest, ScraperRequestQueue, ScraperResults, ScraperSearchParams};
+use super::scraper::{
+    ScraperRequest, ScraperRequestQueue, ScraperResults, ScraperSearchParams, url_extension,
+};
 use super::scraper_engine::{
     EngineHttpRequest, EngineProcess, EngineResult, FailedRequest, INVALID_CREDENTIALS,
     MediaOptions, MediaSource, ProcessContext, ScraperEngine, TokenCache, TokenRequest, engine_url,
-    push_result,
+    parse_json_token, push_result,
 };
 
 use PlatformId::*;
@@ -311,9 +313,7 @@ fn token_options(user: &str, pass: &str) -> HttpReqOptions {
 
 /// The token of an `auth/token` answer.
 fn parse_token(body: &[u8]) -> Option<String> {
-    let doc = Document::parse(body);
-    let token = doc.root().find_member("token")?;
-    (!doc.has_parse_error() && token.is_string()).then(|| token.get_string().into_owned())
+    parse_json_token(body, "token")
 }
 
 /// `generateRequests`.
@@ -376,11 +376,6 @@ pub struct HfsDBRequest {
     is_arcade: bool,
 }
 
-fn string_member(v: &Value, key: &str) -> Option<String> {
-    let value = v.find_member(key)?;
-    value.is_string().then(|| value.get_string().into_owned())
-}
-
 /// `getMediaTagNames`: `type` or `type/subtype` of the media of a source.
 fn get_media_tag_names(image_source: &str) -> &'static [&'static str] {
     match image_source {
@@ -415,7 +410,7 @@ fn find_media(v: &Value, scrape_source: &str) -> String {
         for i in 0..medias.size() {
             let media = medias.at(i);
             let (Some(media_type), Some(file)) =
-                (string_member(media, "type"), string_member(media, "file"))
+                (media.string_member("type"), media.string_member("file"))
             else {
                 continue;
             };
@@ -433,8 +428,8 @@ fn find_media(v: &Value, scrape_source: &str) -> String {
             for j in 0..metadatas.size() {
                 let metadata = metadatas.at(j);
                 if let (Some(name), Some(value)) = (
-                    string_member(metadata, "name"),
-                    string_member(metadata, "value"),
+                    metadata.string_member("name"),
+                    metadata.string_member("value"),
                 ) && name == wanted_name
                     && value == tag_type
                 {
@@ -442,22 +437,13 @@ fn find_media(v: &Value, scrape_source: &str) -> String {
                 }
             }
 
-            if string_member(media, "description").as_deref() == Some(tag_type) {
+            if media.string_member("description").as_deref() == Some(tag_type) {
                 return file;
             }
         }
     }
 
     String::new()
-}
-
-/// The extension of a media URL's file name (`.png`), empty when it has
-/// none.
-fn url_extension(url: &str) -> String {
-    let file = url.rsplit('/').next().unwrap_or(url);
-    let file = file.split(['?', '#']).next().unwrap_or(file);
-    file.rfind('.')
-        .map_or_else(String::new, |dot| file[dot..].to_owned())
 }
 
 /// The UI language (`fr` of `fr_FR`; `en` when not set).
@@ -508,14 +494,14 @@ fn process_game(
     let langs = [language, "en"];
     if let Some(name) = langs
         .iter()
-        .find_map(|lang| string_member(game, &format!("name_{lang}")))
+        .find_map(|lang| game.string_member(&format!("name_{lang}")))
     {
         mdl.set("name", name);
     }
 
     if let Some(desc) = langs
         .iter()
-        .find_map(|lang| string_member(game, &format!("description_{lang}")))
+        .find_map(|lang| game.string_member(&format!("description_{lang}")))
     {
         mdl.set("desc", desc);
     }
@@ -524,8 +510,8 @@ fn process_game(
     for i in 0..metadatas.size() {
         let metadata = metadatas.at(i);
         let (Some(name), Some(value)) = (
-            string_member(metadata, "name"),
-            string_member(metadata, "value"),
+            metadata.string_member("name"),
+            metadata.string_member("value"),
         ) else {
             continue;
         };
@@ -555,7 +541,7 @@ fn process_game(
         "released_at_PAL",
         "released_at_JPN",
     ] {
-        let Some(date) = string_member(game, release) else {
+        let Some(date) = game.string_member(release) else {
             continue;
         };
         let date =
@@ -960,6 +946,8 @@ mod tests {
         assert_eq!(url_extension("https://a.b/c/d.png"), ".png");
         assert_eq!(url_extension("https://a.b/c/d"), "");
         assert_eq!(url_extension("https://a.b/c/d.jpg?x=1.5"), ".jpg");
+        // a `/` in the query is not the file name's
+        assert_eq!(url_extension("http://x/a.png?u=/b"), ".png");
         assert!(is_console_system(84756), "each id of a list");
         assert_eq!(hfsdb_platform_ids(Moonlight), Some("82805,84756"));
         assert_eq!(hfsdb_platform_ids(Zmachine), None);

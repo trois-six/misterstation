@@ -509,6 +509,14 @@ impl TokenCache {
 /// requests.
 pub type WithToken = Box<dyn FnOnce(&str) -> Vec<Box<dyn ScraperRequest>>>;
 
+/// The token of a JSON token answer: its string member `member`, `None`
+/// when the answer does not parse or has no such string.
+pub fn parse_json_token(body: &[u8], member: &str) -> Option<String> {
+    let doc = super::rapid_json::Document::parse(body);
+    let token = doc.root().string_member(member)?;
+    (!doc.has_parse_error()).then_some(token)
+}
+
 /// Fetches an access token (Batocera's `ensureToken`), stores it in its
 /// cache, then queues the requests made with it. Any failure (network,
 /// refused credentials, no token in the answer) fails the search with

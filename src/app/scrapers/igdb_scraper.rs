@@ -52,7 +52,8 @@ use super::rapid_json::{Document, Value, get_parse_error_en};
 use super::scraper::{ScraperRequest, ScraperRequestQueue, ScraperResults, ScraperSearchParams};
 use super::scraper_engine::{
     EngineHttpRequest, EngineProcess, EngineResult, FailedRequest, INVALID_CREDENTIALS,
-    MediaSource, ProcessContext, ScraperEngine, TokenCache, TokenRequest, engine_url, push_result,
+    MediaSource, ProcessContext, ScraperEngine, TokenCache, TokenRequest, engine_url,
+    parse_json_token, push_result,
 };
 
 use PlatformId::*;
@@ -237,9 +238,7 @@ pub fn search_queries(params: &ScraperSearchParams) -> Vec<String> {
 
 /// The Twitch token of an `oauth2/token` answer.
 fn parse_token(body: &[u8]) -> Option<String> {
-    let doc = Document::parse(body);
-    let token = doc.root().find_member("access_token")?;
-    (!doc.has_parse_error() && token.is_string()).then(|| token.get_string().into_owned())
+    parse_json_token(body, "access_token")
 }
 
 /// `generateRequests`.
@@ -313,14 +312,9 @@ pub fn igdb_generate_scraper_requests(
 /// `class IGDBRequest`: the processing of a search answer.
 pub struct IGDBRequest;
 
-fn string_member(v: &Value, key: &str) -> Option<String> {
-    let value = v.find_member(key)?;
-    value.is_string().then(|| value.get_string().into_owned())
-}
-
 /// The `image_id` of the first entry of an image list that has one.
 fn first_image_id(list: &Value) -> Option<String> {
-    (0..list.size()).find_map(|i| string_member(list.at(i), "image_id"))
+    (0..list.size()).find_map(|i| list.at(i).string_member("image_id"))
 }
 
 /// `processIgdbGame`.
@@ -328,11 +322,11 @@ fn process_game(game: &Value, fanart: bool) -> EngineResult {
     let mut result = EngineResult::new(ENGINE.name);
     let mdl = &mut result.result.mdl;
 
-    if let Some(name) = string_member(game, "name") {
+    if let Some(name) = game.string_member("name") {
         mdl.set("name", name);
     }
 
-    if let Some(summary) = string_member(game, "summary") {
+    if let Some(summary) = game.string_member("summary") {
         mdl.set("desc", summary);
     }
 
@@ -341,7 +335,7 @@ fn process_game(game: &Value, fanart: bool) -> EngineResult {
     let companies = game.get("involved_companies");
     for i in 0..companies.size() {
         let involved_company = companies.at(i);
-        let Some(company_name) = string_member(involved_company.get("company"), "name") else {
+        let Some(company_name) = involved_company.get("company").string_member("name") else {
             continue;
         };
         if company_name.is_empty() {
@@ -357,7 +351,7 @@ fn process_game(game: &Value, fanart: bool) -> EngineResult {
         }
     }
 
-    if let Some(cover) = string_member(game.get("cover"), "image_id") {
+    if let Some(cover) = game.get("cover").string_member("image_id") {
         result.set_media(
             "thumbnail",
             IMAGE_URL.to_owned() + "t_original/" + &cover + ".jpg",

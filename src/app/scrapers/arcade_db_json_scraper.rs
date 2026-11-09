@@ -32,6 +32,7 @@ use crate::core::http_req::{HttpReq, HttpReqOptions};
 use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util, time_util};
 
+use super::games_db_json_scraper::{Throw, get_string_or_throw};
 use super::rapid_json::{Document, Value, get_parse_error_en};
 use super::scraper::{ScraperRequest, ScraperRequestQueue, ScraperResults, ScraperSearchParams};
 use super::scraper_engine::{
@@ -183,23 +184,6 @@ fn new_request(
 /// `class ArcadeDBJSONRequest`: the processing of an answer.
 pub struct ArcadeDBJSONRequest;
 
-type Throw<T> = Result<T, String>;
-
-fn get_string_or_throw(v: &Value, key: &str) -> Throw<String> {
-    if !v.has_member(key) || !v.get(key).is_string() {
-        return Err(format!(
-            "rapidjson internal assertion failure: missing or non string key:{key}"
-        ));
-    }
-    Ok(v.get(key).get_string().into_owned())
-}
-
-/// The string member `key`, if it is one.
-fn string_member(v: &Value, key: &str) -> Option<String> {
-    let value = v.find_member(key)?;
-    value.is_string().then(|| value.get_string().into_owned())
-}
-
 /// `getMediaTagNames`: the answer's members holding a media source.
 fn get_media_tag_names(image_source: &str) -> &'static [&'static str] {
     match image_source {
@@ -216,7 +200,7 @@ fn get_media_tag_names(image_source: &str) -> &'static [&'static str] {
 fn find_media(v: &Value, scrape_source: &str) -> String {
     get_media_tag_names(scrape_source)
         .iter()
-        .find_map(|key| string_member(v, key))
+        .find_map(|key| v.string_member(key))
         .unwrap_or_default()
 }
 
@@ -225,28 +209,28 @@ fn process_game(game: &Value, options: &MediaOptions, short_title: bool) -> Thro
     let mut result = EngineResult::new(ENGINE.name);
     let mdl = &mut result.result.mdl;
 
-    match string_member(game, "short_title") {
+    match game.string_member("short_title") {
         Some(short) if short_title => mdl.set("name", short),
         _ => mdl.set("name", get_string_or_throw(game, "title")?),
     }
 
-    if let Some(history) = string_member(game, "history") {
+    if let Some(history) = game.string_member("history") {
         mdl.set("desc", history);
     }
 
-    if let Some(year) = string_member(game, "year") {
+    if let Some(year) = game.string_member("year") {
         mdl.set(
             "releasedate",
             time_util::DateTime::from_time(time_util::string_to_time(&year, "%Y")).get_iso_string(),
         );
     }
 
-    if let Some(manufacturer) = string_member(game, "manufacturer") {
+    if let Some(manufacturer) = game.string_member("manufacturer") {
         mdl.set("developer", manufacturer.clone());
         mdl.set("publisher", manufacturer);
     }
 
-    if let Some(genre) = string_member(game, "genre") {
+    if let Some(genre) = game.string_member("genre") {
         mdl.set("genre", genre);
         genres::convert_genre_to_genre_ids(mdl);
     }
