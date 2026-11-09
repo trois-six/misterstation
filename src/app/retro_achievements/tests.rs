@@ -462,6 +462,8 @@ fn indexing_hashes_and_matches_games() {
     // already hashed games are skipped
     assert_eq!(names, ["hack", "sonic"]);
     assert_eq!(consoles, [1]);
+    // the netplay CRC32 only: the system has no netplay
+    assert!(games_to_index(IndexType::Netplay, true, None).0.is_empty());
     let other: HashSet<String> = ["snes".to_owned()].into_iter().collect();
     assert!(
         games_to_index(IndexType::Cheevos, false, Some(&other))

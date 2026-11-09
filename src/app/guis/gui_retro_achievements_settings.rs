@@ -233,6 +233,13 @@ pub fn open_index_games() {
 
 /// The INDEX GAMES menu.
 pub fn build_index_games() -> GuiSettings {
+    build_index_games_for(IndexType::Cheevos)
+}
+
+/// INDEX GAMES for the hashes of `kind` (Batocera's `GuiHashStart(type)`):
+/// the systems with achievements, or with netplay for
+/// [`IndexType::Netplay`] (NETPLAY SETTINGS of a Batocera installation).
+pub fn build_index_games_for(kind: IndexType) -> GuiSettings {
     // add filters (with first one selected)
     let filters = OptionListComponent::<bool>::new(tr("GAMES TO INDEX"), false);
     {
@@ -254,7 +261,9 @@ pub fn build_index_games() -> GuiSettings {
     {
         let mut l = systems.borrow_mut();
         for sys in system_data::system_vector() {
-            if !sys.is_game_system() || !sys.is_cheevos_supported() {
+            let take_netplay = kind != IndexType::Cheevos && sys.is_netplay_supported();
+            let take_cheevos = kind != IndexType::Netplay && sys.is_cheevos_supported();
+            if !sys.is_game_system() || (!take_netplay && !take_cheevos) {
                 continue;
             }
             let has_platforms = !sys.get_platform_ids().is_empty();
@@ -282,7 +291,7 @@ pub fn build_index_games() -> GuiSettings {
                 .into_iter()
                 .collect();
             let all_games = start_filters.borrow().get_selected();
-            ra::start_indexing(IndexType::Cheevos, all_games, false, Some(&selected));
+            ra::start_indexing(kind, all_games, false, Some(&selected));
         })),
     );
     s.add_with_label(tr("GAMES TO INDEX"), filters);

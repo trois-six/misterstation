@@ -958,6 +958,9 @@ pub enum IndexType {
     Cheevos,
     /// `HASH_ALL`: the netplay CRC32 too.
     All,
+    /// `HASH_NETPLAY_CRC`: the netplay CRC32 only (NETPLAY SETTINGS of a
+    /// Batocera installation).
+    Netplay,
 }
 
 /// The RetroAchievements hash of the games of systems with achievements.
@@ -995,8 +998,8 @@ pub fn games_to_index(
         if sys.is_group_system() || sys.is_collection() {
             continue;
         }
-        let take_netplay = kind == IndexType::All && sys.is_netplay_supported();
-        let take_cheevos = sys.is_cheevos_supported();
+        let take_netplay = kind != IndexType::Cheevos && sys.is_netplay_supported();
+        let take_cheevos = kind != IndexType::Netplay && sys.is_cheevos_supported();
         if !take_netplay && !take_cheevos {
             continue;
         }
@@ -1201,10 +1204,11 @@ fn run_hasher(
     let specs = match kind {
         IndexType::Cheevos => vec![CHEEVOS_SPEC],
         IndexType::All => vec![NETPLAY_SPEC, CHEEVOS_SPEC],
+        IndexType::Netplay => vec![NETPLAY_SPEC],
     };
     let title = match kind {
         IndexType::Cheevos => "SEARCHING RETROACHIEVEMENTS",
-        IndexType::All => "SEARCHING NETPLAY GAMES",
+        IndexType::All | IndexType::Netplay => "SEARCHING NETPLAY GAMES",
     };
     hasher::start(
         HasherRun {
@@ -1229,12 +1233,23 @@ pub fn find_all_games() {
     start_indexing(IndexType::All, true, false, None);
 }
 
-/// INDEX NEW GAMES AT STARTUP (`CheevosCheckIndexesAtStart`, off by
-/// default): the games not indexed yet, silently. For the integrator to
-/// call once the systems are loaded (Batocera: `SystemData::loadConfig`).
+/// INDEX NEW GAMES AT STARTUP (`CheevosCheckIndexesAtStart`, and on a
+/// Batocera installation with netplay on `NetPlayCheckIndexesAtStart`,
+/// both off by default): the games not indexed yet, silently. For the
+/// integrator to call once the systems are loaded (Batocera:
+/// `SystemData::loadConfig`).
 pub fn index_at_startup() {
-    if settings::get_bool("CheevosCheckIndexesAtStart") && is_enabled() && !hasher::is_running() {
-        start_indexing(IndexType::Cheevos, false, true, None);
+    let cheevos = settings::get_bool("CheevosCheckIndexesAtStart") && is_enabled();
+    let netplay = crate::app::file_data::netplay::is_enabled()
+        && settings::get_bool("NetPlayCheckIndexesAtStart");
+    let kind = match (cheevos, netplay) {
+        (true, true) => IndexType::All,
+        (true, false) => IndexType::Cheevos,
+        (false, true) => IndexType::Netplay,
+        (false, false) => return,
+    };
+    if !hasher::is_running() {
+        start_indexing(kind, false, true, None);
     }
 }
 
