@@ -6,11 +6,9 @@
 //! memory with `hayro`, a pure-Rust PDF rasterizer (Apache-2.0 / MIT, no C
 //! library, no external tool, nothing written to disk): the page shown is
 //! rendered at the screen's size, the zoomed page at 300 dpi (Batocera's),
-//! bounded. The file is mapped, not read, so a large magazine costs page
-//! cache, not memory.
+//! bounded. A large file (over 16 MB) is mapped, not read, so a large
+//! magazine costs page cache, not memory.
 
-use std::fs::File;
-use std::os::fd::AsRawFd;
 use std::sync::Arc;
 
 use hayro::hayro_interpret::InterpreterSettings;
@@ -19,58 +17,15 @@ use hayro::vello_cpu::color::palette::css::WHITE;
 use hayro::{PixmapSettings, RenderCache, RenderSettings};
 
 use super::pages::Rgba;
+use crate::core::sys::mmap::FileBytes;
 
-/// A read-only memory mapping of a file.
-struct Mapped {
-    ptr: *mut libc::c_void,
-    len: usize,
-}
-
-// SAFETY: the mapping is read-only and never changes while it lives; the
-// pointer is only read through `as_ref`.
-unsafe impl Send for Mapped {}
-// SAFETY: as above, shared reads only.
-unsafe impl Sync for Mapped {}
-
-impl Mapped {
-    fn open(path: &str) -> Option<Self> {
-        let file = File::open(path).ok()?;
-        let len = usize::try_from(file.metadata().ok()?.len()).ok()?;
-        if len == 0 {
-            return None;
-        }
-        // SAFETY: a fresh private read-only mapping of an open file; the
-        // result is checked. (A file truncated while it is viewed makes
-        // reads past its end fault, as with `pdftoppm`.)
-        let ptr = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                len,
-                libc::PROT_READ,
-                libc::MAP_PRIVATE,
-                file.as_raw_fd(),
-                0,
-            )
-        };
-        (ptr != libc::MAP_FAILED).then_some(Self { ptr, len })
-    }
-}
-
-impl AsRef<[u8]> for Mapped {
-    fn as_ref(&self) -> &[u8] {
-        // SAFETY: `ptr` maps `len` readable bytes until `drop`.
-        unsafe { std::slice::from_raw_parts(self.ptr.cast::<u8>(), self.len) }
-    }
-}
-
-impl Drop for Mapped {
-    fn drop(&mut self) {
-        // SAFETY: unmaps what `open` mapped.
-        unsafe {
-            libc::munmap(self.ptr, self.len);
-        }
-    }
-}
+/// The largest PDF read into memory; a larger one is mapped (its pages
+/// cost page cache, read when a page is rendered). A manual or magazine on
+/// removable storage or a network share could be truncated or vanish while
+/// it is viewed: a read file cannot fault (`SIGBUS`) then, and most
+/// manuals are a few MB; reading 16 MB takes well under a second on the
+/// Pi's SD card, the memory is freed when the viewer closes.
+const PDF_MAP_ABOVE: usize = 16 * 1024 * 1024;
 
 /// An open PDF document.
 pub struct Document {
@@ -87,7 +42,7 @@ pub const ZOOM_DPI: f32 = 300.0;
 impl Document {
     /// Opens `path` (`getPdfPageCount` > 0).
     pub fn open(path: &str) -> Option<Self> {
-        let data = Mapped::open(path)?;
+        let data = FileBytes::open(std::path::Path::new(path), PDF_MAP_ABOVE)?;
         let pdf = Pdf::new(Arc::new(data)).ok()?;
         (!pdf.pages().is_empty()).then_some(Self { pdf })
     }

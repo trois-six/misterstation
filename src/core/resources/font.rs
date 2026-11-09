@@ -263,72 +263,24 @@ impl FaceData {
     }
 }
 
-/// A fallback font file: a private read-only mapping of the file (its pages
-/// are read from the storage when FreeType touches them, and stay
-/// reclaimable page cache), or its bytes when it cannot be mapped.
-enum SharedFontFile {
-    #[cfg(unix)]
-    Mapped {
-        ptr: *mut libc::c_void,
-        len: usize,
-    },
-    Read(Box<[u8]>),
-}
+/// A fallback or bundled font file, shared by every face that reads it
+/// (see [`SharedFontFile::open`]).
+type SharedFontFile = crate::core::sys::mmap::FileBytes;
+
+/// The largest font file read into memory; a larger one is mapped.
+///
+/// A mapping keeps a font's pages reclaimable page cache, read from the
+/// storage when FreeType touches them: what the large CJK and Hangul
+/// fallback fonts (about 1.2 MB each, bundled or system fonts that are
+/// not rewritten while the program runs) are. The UI fonts (at most 260
+/// KB each, about 450 KB for all of them) are read, so a file truncated
+/// or rewritten under the program can never fault a glyph load (`SIGBUS`).
+const FONT_MAP_ABOVE: usize = 512 * 1024;
 
 impl SharedFontFile {
-    /// Maps (or reads) `path`; `None` when it cannot be opened or is empty.
-    fn open(path: &str) -> Option<Self> {
-        #[cfg(unix)]
-        {
-            use std::os::fd::AsRawFd;
-            let file = std::fs::File::open(path).ok()?;
-            let len = usize::try_from(file.metadata().ok()?.len()).ok()?;
-            if len == 0 {
-                return None;
-            }
-            // SAFETY: a fresh private read-only mapping of an open file; the
-            // result is checked. (A font file truncated while mapped would
-            // make reads past its new end fault: the bundled and system
-            // fonts are not rewritten while the program runs.)
-            let ptr = unsafe {
-                libc::mmap(
-                    std::ptr::null_mut(),
-                    len,
-                    libc::PROT_READ,
-                    libc::MAP_PRIVATE,
-                    file.as_raw_fd(),
-                    0,
-                )
-            };
-            if ptr != libc::MAP_FAILED {
-                return Some(SharedFontFile::Mapped { ptr, len });
-            }
-        }
-        let bytes = std::fs::read(path).ok()?;
-        (!bytes.is_empty()).then(|| SharedFontFile::Read(bytes.into_boxed_slice()))
-    }
-
-    fn as_slice(&self) -> &[u8] {
-        match self {
-            #[cfg(unix)]
-            // SAFETY: `ptr` maps `len` readable bytes until `drop`.
-            SharedFontFile::Mapped { ptr, len } => unsafe {
-                std::slice::from_raw_parts(ptr.cast::<u8>(), *len)
-            },
-            SharedFontFile::Read(bytes) => bytes,
-        }
-    }
-}
-
-impl Drop for SharedFontFile {
-    fn drop(&mut self) {
-        #[cfg(unix)]
-        if let SharedFontFile::Mapped { ptr, len } = *self {
-            // SAFETY: unmaps what `open` mapped, once.
-            unsafe {
-                libc::munmap(ptr, len);
-            }
-        }
+    /// Reads or maps `path`; `None` when it cannot be opened or is empty.
+    fn open_font(path: &str) -> Option<Self> {
+        Self::open(std::path::Path::new(path), FONT_MAP_ABOVE)
     }
 }
 
@@ -349,7 +301,7 @@ fn shared_font_file(path: &str) -> Option<Rc<SharedFontFile>> {
         files
             .borrow_mut()
             .entry(path.to_owned())
-            .or_insert_with(|| SharedFontFile::open(path).map(Rc::new))
+            .or_insert_with(|| SharedFontFile::open_font(path).map(Rc::new))
             .clone()
     })
 }

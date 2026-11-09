@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:26:54Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -203,8 +203,12 @@ Batocera extracts every CBZ page and renders every PDF page (poppler's
 
 `hayro` 0.8[^hayro], a pure-Rust PDF rasterizer (Apache-2.0 / MIT, no C
 library, no external tool, `forbid(unsafe_code)`), renders the pages in
-memory. The file is memory-mapped, so a large magazine costs page cache,
-not RAM. Reasons over the alternatives: poppler (`pdftoppm`, Batocera's)
+memory. A file of at most 16 MB is read into memory (freed when the
+viewer closes), a larger one is memory-mapped, so a large magazine costs
+page cache, not RAM (`core::sys::mmap::FileBytes`; a manual on removable
+storage or a network share truncated or gone while a mapping is open
+faults the next page render, `SIGBUS`, which a read file cannot:
+unsafe-code review, S12). Reasons over the alternatives: poppler (`pdftoppm`, Batocera's)
 writes files and needs the tools installed; PDFium needs a C++ library per
 target; MuPDF is AGPL. Measured on the armv7 musl release build
 (`--no-default-features --features mister-linux-update`): 10 273 960

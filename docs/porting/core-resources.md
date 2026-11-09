@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:26:54Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -236,10 +236,11 @@ deterministically; licenses in `LICENSES/`)[^batocera-features]:
   lacks a glyph; a bundled font's file is checked once (first lookup), and
   mapped and opened as a FreeType face only when a requested code point is
   in its ranges and no earlier face has it. ASCII text opens nothing.
-* **Costs**: 2.5 MB on the SD card. RAM: each file is mapped once
-  (`mmap`, private, read-only) for the process lifetime when first needed;
-  only the pages FreeType reads become resident, as reclaimable page
-  cache, so a few CJK or Hangul glyphs cost a few hundred KB at most, and
+* **Costs**: 2.5 MB on the SD card. RAM: each file is opened once for
+  the process lifetime when first needed (`core::sys::mmap::FileBytes`):
+  the files over 512 KB (`cjk.ttf`, `hangul.ttf`, a system
+  `DroidSansFallbackFull.ttf`) are mapped (private, read-only), so only
+  the pages FreeType reads become resident, as reclaimable page cache, so a few CJK or Hangul glyphs cost a few hundred KB at most, and
   the whole of `cjk.ttf` (1.16 MB) or `hangul.ttf` (1.27 MB) only after
   most of its glyphs were rendered. A FreeType face (a few KB) exists per
   font size while a text build uses it, as in ES.
@@ -305,14 +306,12 @@ Windows default)[^batocera43-font-h]. On a Batocera installation
   false and neither file is ever opened; Hebrew still comes from ES's
   OpenSans Hebrew.
 * Cost: 254 KB on the storage (not in the binary: resources are files).
-  On a Batocera installation the file is mapped once like the other
-  bundled fonts; only the pages FreeType reads become resident
-  (reclaimable page cache, at most 254 KB, against 64 KB for ES's two
-  fonts, which are then no longer opened). One flag read per `Font::get`
+  On a Batocera installation the file is read once like the other
+  bundled UI fonts (254 KB of memory, against 64 KB for ES's two fonts,
+  which are then no longer opened). One flag read per `Font::get`
   (the environment was already read there for `FontScale`). Rubik: 130
-  KB on the storage, mapped only when a text has a Hebrew letter (the
-  chain is only consulted for a glyph the font lacks), at most 130 KB of
-  reclaimable page cache; one more flag read when the chain is first
+  KB on the storage, read only when a text has a Hebrew letter (the
+  chain is only consulted for a glyph the font lacks), 130 KB of memory; one more flag read when the chain is first
   needed.
 * Result: with NeoGeo on the Batocera 43.1 cabinet (1920x1080), the
   `FONT_SIZE_SMALL` line is 54 px (OpenSans: 57), so the game list
@@ -466,15 +465,25 @@ reads them unchanged:
   face cache after each `buildTextCache`, it reads it again (up to the 4
   MB of DroidSansFallbackFull) for every later text build that meets a
   new glyph, once per font size[^batocera]. Fallback files (system and
-  bundled) are now mapped once per path on first use and shared by every
+  bundled) are now opened once per path on first use and shared by every
   face and font size for the process lifetime (`SHARED_FONT_FILES`); the
   face cache itself keeps ES's semantics (opened lazily, cleared at the
   same points). The font's own file is still read per face as in ES,
   except for the bundled fonts (`:/...`, wave 6): they don't change while
-  the program runs, so they are mapped once and shared the same way
+  the program runs, so they are opened once and shared the same way
   (the menu walk read the light font 8 times). Theme fonts are read per
   face as in ES: a theme may sit on removable storage, where a mapping
   would fault once the device is gone.
+  A shared file of at most 512 KB (every UI font: OpenSans Hebrew 32 KB
+  each, `icons.ttf` 16 KB, `latin-greek-cyrillic.ttf` 66 KB, `arabic.ttf`
+  25 KB, Ubuntu Condensed 254 KB, Rubik 130 KB) is read into memory, a
+  larger one (the CJK and Hangul fallbacks, a system fallback font) is
+  mapped (unsafe-code review, S12): a file truncated or rewritten in place
+  under a mapping faults the next glyph load (`SIGBUS`), which a read
+  file cannot. Cost: the UI fonts a session opens move from page cache to
+  the heap, about 80 KB with ES's fonts (two OpenSans Hebrew files and
+  the icons) and at most about 550 KB with every small font opened; the
+  large fallbacks keep their page-cache cost.
   `getMemUsage` keeps counting each cached face's file size, as ES does.
 * `renderTextCache` doesn't copy each vertex list per frame (ES's unused
   `auto vertexList = *it;`); no allocation happens while rendering text.

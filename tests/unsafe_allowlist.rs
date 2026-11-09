@@ -9,7 +9,6 @@ use std::path::{Path, PathBuf};
 
 /// Files allowed to contain `unsafe`, relative to the repository root.
 const ALLOWED: &[&str] = &[
-    "src/app/guis/gui_image_viewer/pdf.rs",
     "src/app/meta_data.rs",
     "src/app/system_data.rs",
     "src/core/audio/sdl.rs",
