@@ -183,6 +183,7 @@ fn with<R>(f: impl FnOnce(&mut VolumeControl) -> R) -> R {
 }
 
 /// Creates the singleton if needed (`VolumeControl::getInstance()`).
+#[cfg(any(feature = "omxplayer", test))]
 pub fn get_instance() {
     with(|_| ());
 }

@@ -8,6 +8,7 @@
 use super::*;
 
 /// `getAlertTypeString`'s cases: libCEC constant, its value here, ES's name.
+#[cfg(feature = "cec")]
 const ALERTS: &[(&str, u32, &str)] = {
     use super::alert as c;
     &[
@@ -41,6 +42,7 @@ const ALERTS: &[(&str, u32, &str)] = {
 };
 
 /// `getOpCodeString`'s cases.
+#[cfg(feature = "cec")]
 const OPCODES: &[(&str, u32, &str)] = {
     use super::opcode as c;
     &[
@@ -626,19 +628,6 @@ fn alert_and_op_code_strings_are_es_names() {
         get_op_code_string(opcode::REQUEST_SHORT_AUDIO_DESCRIPTORS),
         "Unknown"
     );
-}
-
-#[cfg(not(feature = "cec"))]
-#[test]
-fn alert_and_op_code_strings_are_unknown_without_libcec() {
-    for &(_, value, _) in ALERTS {
-        assert_eq!(get_alert_type_string(value), "Unknown");
-    }
-    for &(_, value, _) in OPCODES {
-        assert_eq!(get_op_code_string(value), "Unknown");
-    }
-    assert_eq!(named_count(get_alert_type_string), 0);
-    assert_eq!(named_count(get_op_code_string), 0);
 }
 
 #[cfg(feature = "cec")]

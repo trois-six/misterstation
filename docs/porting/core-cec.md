@@ -4,7 +4,7 @@ title: CEC input (CECInput with libCEC)
 description: How ES's HAVE_LIBCEC build of CECInput maps to the `cec` feature, with the libCEC FFI, the event path into InputManager, preserved quirks, deliberate differences and what still needs real hardware.
 tags: [porting, es-core, input, cec, libcec, ffi, raspberry-pi]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:27:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: es-cecinput, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.cpp, title: CECInput.cpp }
   - { id: es-cecinput-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.h, title: CECInput.h }
@@ -99,7 +99,7 @@ of corrupting memory; `build.rs` warns for a major version above 8.
 | `~CECInput()` | `Drop for CecInput` (`cec` only) |
 | `onAlert`, `onCommand`, `onKeyPress`, `onLogMessage` | `unsafe extern "C" fn on_alert` ... (`cec` only) |
 | `vchi_tv_and_cec_init` / `_deinit` | same names (`cec-rpi` only) |
-| `getAlertTypeString`, `getOpCodeString`, `getKeyCodeString` | `get_alert_type_string`, `get_op_code_string`, `get_key_code_string`; values in `alert`, `opcode`, `user_control_code` |
+| `getAlertTypeString`, `getOpCodeString`, `getKeyCodeString` | `get_alert_type_string`, `get_op_code_string` (`cec` only), `get_key_code_string`; values in `alert`, `opcode` (`cec` only), `user_control_code` |
 
 Constructor, in ES's order: (`cec-rpi`) restart the VideoCore TV and CEC
 services "in case we just came back from another app using cec (like
@@ -143,8 +143,11 @@ checked against libCEC 8.1.7's `/usr/include/libcec/cectypes.h`:
 * `getAlertTypeString` (new, `cec` only): ES's 6 cases, the whole
   `libcec_alert` enum (implicit values 0 to 5).
 
-Without `cec`, alerts and opcodes are `Unknown` (ES's non-libCEC
-`case 0: default:`). `getKeyCodeString` keeps libCEC's table in every
+Without `cec`, nothing asks for an alert or opcode name (ES's
+non-libCEC build answers `Unknown`), so the two functions, their
+tables and `input_manager::push_event_from_any_thread` (with the CEC
+events, outside tests) are compiled with `cec` only. `getKeyCodeString`
+keeps libCEC's table in every
 build (deliberate, see [the core input notes](/porting/core-input.md)[^core-input]).
 
 ## InputManager wiring

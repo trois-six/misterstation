@@ -96,9 +96,11 @@ pub enum Event {
     /// `SDL_USER_CECBUTTONDOWN`: the user event `InputManager::init`
     /// registers, pushed by `CECInput`'s libCEC key press callback;
     /// `code` (`user.code`) is a libCEC `cec_user_control_code`. No
-    /// [`EventSource`] produces it.
+    /// [`EventSource`] produces it (only built with `cec`).
+    #[cfg(any(feature = "cec", test))]
     CecButtonDown { code: i32 },
     /// `SDL_USER_CECBUTTONUP`, see [`Event::CecButtonDown`].
+    #[cfg(any(feature = "cec", test))]
     CecButtonUp { code: i32 },
     /// Any other SDL event (mouse, window, audio device...): ES ignores
     /// it in `InputManager::parseEvent`, but receiving it still resets the

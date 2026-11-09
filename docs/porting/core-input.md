@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -182,8 +182,9 @@ job (see the open follow-ups).
 
 `cec_input` ports both of ES's builds:[^es-cecinput] by default (and on
 MiSTer) the one without `HAVE_LIBCEC`, where `init` / `deinit` only
-create and drop the empty singleton, no CEC event is produced and
-`get_alert_type_string` / `get_op_code_string` return `Unknown`; with
+create and drop the empty singleton and no CEC event is produced (the
+alert and opcode names, which only libCEC's callbacks ask for, are
+compiled with `cec` only); with
 the `cec` feature the libCEC one, which opens the first CEC adapter and
 pushes `Event::CecButtonDown` / `Event::CecButtonUp` from libCEC's key
 press callback. The libCEC FFI, the build, the callbacks and the tests

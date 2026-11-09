@@ -12,9 +12,10 @@
 //! Without `cec` (the default, and MiSTer, which has no libCEC) this is
 //! the variant ES compiles when `HAVE_LIBCEC` is undefined: [`init`] and
 //! [`deinit`] only create and drop the (empty) singleton, no CEC event is
-//! ever produced, and [`get_alert_type_string`] / [`get_op_code_string`]
-//! return `Unknown`. [`get_key_code_string`] is the exception: it always
-//! carries libCEC's full `cec_user_control_code` table, so that
+//! ever produced. ES's `getAlertTypeString` / `getOpCodeString` (and
+//! libCEC's alert and opcode tables) are only compiled with `cec`, the only
+//! build that calls them (ES's variant without libCEC answers `Unknown`).
+//! [`get_key_code_string`] is always compiled: it always carries libCEC's full `cec_user_control_code` table, so that
 //! `cec-button` entries of an `es_input.cfg` written by a libCEC-enabled
 //! ES (RetroPie on a Raspberry Pi) are named like ES names them
 //! (`Input::string()`, shown by the input configuration GUI).
@@ -316,6 +317,7 @@ impl Drop for CecInput {
 }
 
 /// libCEC's `CEC::libcec_alert` values (`cectypes.h`).
+#[cfg(feature = "cec")]
 pub mod alert {
     pub const SERVICE_DEVICE: u32 = 0;
     pub const CONNECTION_LOST: u32 = 1;
@@ -326,32 +328,24 @@ pub mod alert {
 }
 
 /// `CECInput::getAlertTypeString`.
+#[cfg(feature = "cec")]
 pub fn get_alert_type_string(r#type: u32) -> String {
-    #[cfg(feature = "cec")]
-    {
-        use alert as c;
+    use alert as c;
 
-        match r#type {
-            c::SERVICE_DEVICE => "Service-Device",
-            c::CONNECTION_LOST => "Connection-Lost",
-            c::PERMISSION_ERROR => "Permission-Error",
-            c::PORT_BUSY => "Port-Busy",
-            c::PHYSICAL_ADDRESS_ERROR => "Physical-Address-Error",
-            c::TV_POLL_FAILED => "TV-Poll-Failed",
-            _ => "Unknown",
-        }
-        .to_owned()
+    match r#type {
+        c::SERVICE_DEVICE => "Service-Device",
+        c::CONNECTION_LOST => "Connection-Lost",
+        c::PERMISSION_ERROR => "Permission-Error",
+        c::PORT_BUSY => "Port-Busy",
+        c::PHYSICAL_ADDRESS_ERROR => "Physical-Address-Error",
+        c::TV_POLL_FAILED => "TV-Poll-Failed",
+        _ => "Unknown",
     }
-    #[cfg(not(feature = "cec"))]
-    {
-        // without libCEC the switch only has `case 0:` falling through to
-        // `default:`
-        let _ = r#type;
-        "Unknown".to_owned()
-    }
+    .to_owned()
 } // getAlertTypeString
 
 /// libCEC's `CEC::cec_opcode` values (`cectypes.h`).
+#[cfg(feature = "cec")]
 pub mod opcode {
     pub const ACTIVE_SOURCE: u32 = 0x82;
     pub const IMAGE_VIEW_ON: u32 = 0x04;
@@ -430,93 +424,84 @@ pub mod opcode {
 }
 
 /// `CECInput::getOpCodeString`.
+#[cfg(feature = "cec")]
 pub fn get_op_code_string(op_code: u32) -> String {
-    #[cfg(feature = "cec")]
-    {
-        use opcode as c;
+    use opcode as c;
 
-        match op_code {
-            c::ACTIVE_SOURCE => "Active-Source",
-            c::IMAGE_VIEW_ON => "Image-View-On",
-            c::TEXT_VIEW_ON => "Text-View-On",
-            c::INACTIVE_SOURCE => "Inactive-Source",
-            c::REQUEST_ACTIVE_SOURCE => "Request-Active-Source",
-            c::ROUTING_CHANGE => "Routing-Change",
-            c::ROUTING_INFORMATION => "Routing-Information",
-            c::SET_STREAM_PATH => "Set-Stream-Path",
-            c::STANDBY => "Standby",
-            c::RECORD_OFF => "Record-Off",
-            c::RECORD_ON => "Record-On",
-            c::RECORD_STATUS => "Record-Status",
-            c::RECORD_TV_SCREEN => "Record-TV-Screen",
-            c::CLEAR_ANALOGUE_TIMER => "Clear-Analogue-Timer",
-            c::CLEAR_DIGITAL_TIMER => "Clear-Digital-Timer",
-            c::CLEAR_EXTERNAL_TIMER => "Clear-External-Timer",
-            c::SET_ANALOGUE_TIMER => "Set-Analogue-Timer",
-            c::SET_DIGITAL_TIMER => "Set-Digital-Timer",
-            c::SET_EXTERNAL_TIMER => "Set-External-Timer",
-            c::SET_TIMER_PROGRAM_TITLE => "Set-Timer-Program-Title",
-            c::TIMER_CLEARED_STATUS => "Timer-Cleared-Status",
-            c::TIMER_STATUS => "Timer-Status",
-            c::CEC_VERSION => "CEC-Version",
-            c::GET_CEC_VERSION => "Get-CEC-Version",
-            c::GIVE_PHYSICAL_ADDRESS => "Give-Physical-Address",
-            c::GET_MENU_LANGUAGE => "Get-Menu-Language",
-            c::REPORT_PHYSICAL_ADDRESS => "Report-Physical-Address",
-            c::SET_MENU_LANGUAGE => "Set-Menu-Language",
-            c::DECK_CONTROL => "Deck-Control",
-            c::DECK_STATUS => "Deck-Status",
-            c::GIVE_DECK_STATUS => "Give-Deck-Status",
-            c::PLAY => "Play",
-            c::GIVE_TUNER_DEVICE_STATUS => "Give-Tuner-Device-Status",
-            c::SELECT_ANALOGUE_SERVICE => "Select-Analogue-Service",
-            c::SELECT_DIGITAL_SERVICE => "Select-Digital-Service",
-            c::TUNER_DEVICE_STATUS => "Tuner-Device-Status",
-            c::TUNER_STEP_DECREMENT => "Tuner-Step-Decrement",
-            c::TUNER_STEP_INCREMENT => "Tuner-Step-Increment",
-            c::DEVICE_VENDOR_ID => "Device-Vendor-ID",
-            c::GIVE_DEVICE_VENDOR_ID => "Give-Device-Vendor-ID",
-            c::VENDOR_COMMAND => "Vendor-Command",
-            c::VENDOR_COMMAND_WITH_ID => "Vendor-Command-With-ID",
-            c::VENDOR_REMOTE_BUTTON_DOWN => "Vendor-Remote-Button-Down",
-            c::VENDOR_REMOTE_BUTTON_UP => "Vendor-Remote-Button-Up",
-            c::SET_OSD_STRING => "Set-OSD-String",
-            c::GIVE_OSD_NAME => "Give-OSD-Name",
-            c::SET_OSD_NAME => "Set-OSD-Name",
-            c::MENU_REQUEST => "Menu-Request",
-            c::MENU_STATUS => "Menu-Status",
-            c::USER_CONTROL_PRESSED => "User-Control-Pressed",
-            c::USER_CONTROL_RELEASE => "User-Control-Release",
-            c::GIVE_DEVICE_POWER_STATUS => "Give-Device-Power-Status",
-            c::REPORT_POWER_STATUS => "Report-Power-Status",
-            c::FEATURE_ABORT => "Feature-Abort",
-            c::ABORT => "Abort",
-            c::GIVE_AUDIO_STATUS => "Give-Audio-Status",
-            c::GIVE_SYSTEM_AUDIO_MODE_STATUS => "Give-System-Audio-Mode-Status",
-            c::REPORT_AUDIO_STATUS => "Report-Audio-Status",
-            c::SET_SYSTEM_AUDIO_MODE => "Set-System-Audio-Mode",
-            c::SYSTEM_AUDIO_MODE_REQUEST => "System-Audio-Mode-Request",
-            c::SYSTEM_AUDIO_MODE_STATUS => "System-Audio-Mode-Status",
-            c::SET_AUDIO_RATE => "Set-Audio-Rate",
-            c::START_ARC => "Start-Arc",
-            c::REPORT_ARC_STARTED => "Report-Arc-Started",
-            c::REPORT_ARC_ENDED => "Report-Arc-Ended",
-            c::REQUEST_ARC_START => "Request-Arc-Start",
-            c::REQUEST_ARC_END => "Request-Arc-End",
-            c::END_ARC => "End-Arc",
-            c::CDC => "CDC",
-            c::NONE => "None",
-            _ => "Unknown",
-        }
-        .to_owned()
+    match op_code {
+        c::ACTIVE_SOURCE => "Active-Source",
+        c::IMAGE_VIEW_ON => "Image-View-On",
+        c::TEXT_VIEW_ON => "Text-View-On",
+        c::INACTIVE_SOURCE => "Inactive-Source",
+        c::REQUEST_ACTIVE_SOURCE => "Request-Active-Source",
+        c::ROUTING_CHANGE => "Routing-Change",
+        c::ROUTING_INFORMATION => "Routing-Information",
+        c::SET_STREAM_PATH => "Set-Stream-Path",
+        c::STANDBY => "Standby",
+        c::RECORD_OFF => "Record-Off",
+        c::RECORD_ON => "Record-On",
+        c::RECORD_STATUS => "Record-Status",
+        c::RECORD_TV_SCREEN => "Record-TV-Screen",
+        c::CLEAR_ANALOGUE_TIMER => "Clear-Analogue-Timer",
+        c::CLEAR_DIGITAL_TIMER => "Clear-Digital-Timer",
+        c::CLEAR_EXTERNAL_TIMER => "Clear-External-Timer",
+        c::SET_ANALOGUE_TIMER => "Set-Analogue-Timer",
+        c::SET_DIGITAL_TIMER => "Set-Digital-Timer",
+        c::SET_EXTERNAL_TIMER => "Set-External-Timer",
+        c::SET_TIMER_PROGRAM_TITLE => "Set-Timer-Program-Title",
+        c::TIMER_CLEARED_STATUS => "Timer-Cleared-Status",
+        c::TIMER_STATUS => "Timer-Status",
+        c::CEC_VERSION => "CEC-Version",
+        c::GET_CEC_VERSION => "Get-CEC-Version",
+        c::GIVE_PHYSICAL_ADDRESS => "Give-Physical-Address",
+        c::GET_MENU_LANGUAGE => "Get-Menu-Language",
+        c::REPORT_PHYSICAL_ADDRESS => "Report-Physical-Address",
+        c::SET_MENU_LANGUAGE => "Set-Menu-Language",
+        c::DECK_CONTROL => "Deck-Control",
+        c::DECK_STATUS => "Deck-Status",
+        c::GIVE_DECK_STATUS => "Give-Deck-Status",
+        c::PLAY => "Play",
+        c::GIVE_TUNER_DEVICE_STATUS => "Give-Tuner-Device-Status",
+        c::SELECT_ANALOGUE_SERVICE => "Select-Analogue-Service",
+        c::SELECT_DIGITAL_SERVICE => "Select-Digital-Service",
+        c::TUNER_DEVICE_STATUS => "Tuner-Device-Status",
+        c::TUNER_STEP_DECREMENT => "Tuner-Step-Decrement",
+        c::TUNER_STEP_INCREMENT => "Tuner-Step-Increment",
+        c::DEVICE_VENDOR_ID => "Device-Vendor-ID",
+        c::GIVE_DEVICE_VENDOR_ID => "Give-Device-Vendor-ID",
+        c::VENDOR_COMMAND => "Vendor-Command",
+        c::VENDOR_COMMAND_WITH_ID => "Vendor-Command-With-ID",
+        c::VENDOR_REMOTE_BUTTON_DOWN => "Vendor-Remote-Button-Down",
+        c::VENDOR_REMOTE_BUTTON_UP => "Vendor-Remote-Button-Up",
+        c::SET_OSD_STRING => "Set-OSD-String",
+        c::GIVE_OSD_NAME => "Give-OSD-Name",
+        c::SET_OSD_NAME => "Set-OSD-Name",
+        c::MENU_REQUEST => "Menu-Request",
+        c::MENU_STATUS => "Menu-Status",
+        c::USER_CONTROL_PRESSED => "User-Control-Pressed",
+        c::USER_CONTROL_RELEASE => "User-Control-Release",
+        c::GIVE_DEVICE_POWER_STATUS => "Give-Device-Power-Status",
+        c::REPORT_POWER_STATUS => "Report-Power-Status",
+        c::FEATURE_ABORT => "Feature-Abort",
+        c::ABORT => "Abort",
+        c::GIVE_AUDIO_STATUS => "Give-Audio-Status",
+        c::GIVE_SYSTEM_AUDIO_MODE_STATUS => "Give-System-Audio-Mode-Status",
+        c::REPORT_AUDIO_STATUS => "Report-Audio-Status",
+        c::SET_SYSTEM_AUDIO_MODE => "Set-System-Audio-Mode",
+        c::SYSTEM_AUDIO_MODE_REQUEST => "System-Audio-Mode-Request",
+        c::SYSTEM_AUDIO_MODE_STATUS => "System-Audio-Mode-Status",
+        c::SET_AUDIO_RATE => "Set-Audio-Rate",
+        c::START_ARC => "Start-Arc",
+        c::REPORT_ARC_STARTED => "Report-Arc-Started",
+        c::REPORT_ARC_ENDED => "Report-Arc-Ended",
+        c::REQUEST_ARC_START => "Request-Arc-Start",
+        c::REQUEST_ARC_END => "Request-Arc-End",
+        c::END_ARC => "End-Arc",
+        c::CDC => "CDC",
+        c::NONE => "None",
+        _ => "Unknown",
     }
-    #[cfg(not(feature = "cec"))]
-    {
-        // without libCEC the switch only has `case 0:` falling through to
-        // `default:`
-        let _ = op_code;
-        "Unknown".to_owned()
-    }
+    .to_owned()
 } // getOpCodeString
 
 /// libCEC's `CEC::cec_user_control_code` values (`cectypes.h`).

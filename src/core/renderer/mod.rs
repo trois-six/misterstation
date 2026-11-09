@@ -398,6 +398,7 @@ impl Texture {
     }
 
     /// Total texel storage held in RAM by all live textures.
+    #[cfg(feature = "perf-stats")]
     pub fn total_mem_usage() -> usize {
         TEXTURE_BYTES.load(Ordering::Relaxed)
     }
@@ -1091,6 +1092,7 @@ impl DisplayList {
     }
 
     /// The vertex arena: every command's vertices, in command order.
+    #[cfg(any(feature = "perf-stats", test))]
     pub fn vertices(&self) -> &[Vertex] {
         &self.verts
     }
@@ -1100,6 +1102,7 @@ impl DisplayList {
         &self.verts[cmd.verts.range()]
     }
 
+    #[cfg(any(feature = "perf-stats", test))]
     pub fn len(&self) -> usize {
         self.cmds.len()
     }

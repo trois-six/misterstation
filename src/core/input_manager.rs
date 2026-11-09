@@ -70,6 +70,7 @@ use super::input_config::{
 use super::platform;
 use super::scripting;
 use super::settings;
+#[cfg(any(feature = "cec", test))]
 use super::test_lock;
 use super::utils::file_system_util;
 use super::utils::pugixml::{XmlDocument, XmlNode, XmlNodeType, XmlParseResult};
@@ -754,6 +755,7 @@ pub fn parse_event(ev: &Event) -> bool {
 
         // SDL_USER_CECBUTTONDOWN / SDL_USER_CECBUTTONUP (tested after the
         // switch in ES)
+        #[cfg(any(feature = "cec", test))]
         Event::CecButtonDown { code } | Event::CecButtonUp { code } => {
             let pressed = matches!(ev, Event::CecButtonDown { .. });
             window_input(
@@ -1495,6 +1497,7 @@ pub fn push_event(ev: Event) {
 static THREAD_EVENTS: Mutex<VecDeque<Event>> = Mutex::new(VecDeque::new());
 
 /// `SDL_PushEvent` from any thread (libCEC's key press callback).
+#[cfg(any(feature = "cec", test))]
 pub fn push_event_from_any_thread(ev: Event) {
     test_lock::assert_held("input_manager::push_event_from_any_thread");
     THREAD_EVENTS
