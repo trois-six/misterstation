@@ -554,23 +554,23 @@ impl Parser {
 // parallel keep ES's English.
 #[cfg(not(test))]
 mod current {
-    use std::sync::atomic::{AtomicBool, AtomicPtr, Ordering};
+    use std::sync::atomic::{AtomicBool, Ordering};
+    use std::sync::{PoisonError, RwLock};
 
     use super::Catalog;
 
-    static CATALOG: AtomicPtr<Catalog> = AtomicPtr::new(std::ptr::null_mut());
+    /// Read on every lookup (an uncontended read lock), written when the
+    /// language changes.
+    static CATALOG: RwLock<Option<&'static Catalog>> = RwLock::new(None);
     static RTL: AtomicBool = AtomicBool::new(false);
 
     #[inline]
     pub fn get() -> Option<&'static Catalog> {
-        let p = CATALOG.load(Ordering::Acquire);
-        // SAFETY: the pointer is null or comes from a leaked `&'static Catalog`.
-        unsafe { p.as_ref() }
+        *CATALOG.read().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn set(catalog: Option<&'static Catalog>, rtl: bool) {
-        let p = catalog.map_or(std::ptr::null_mut(), |c| std::ptr::from_ref(c).cast_mut());
-        CATALOG.store(p, Ordering::Release);
+        *CATALOG.write().unwrap_or_else(PoisonError::into_inner) = catalog;
         RTL.store(rtl, Ordering::Release);
     }
 

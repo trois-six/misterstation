@@ -30,7 +30,6 @@ const ALLOWED: &[&str] = &[
     "src/core/components/video_vlc_component/ffi.rs",
     "src/core/guis/gui_text_edit_popup_keyboard/tests.rs",
     "src/core/input_manager/tests.rs",
-    "src/core/locale.rs",
     "src/core/perf_stats.rs",
     "src/core/renderer/software.rs",
     "src/core/resources/font.rs",
