@@ -103,6 +103,17 @@ mod imp {
 
     impl Drop for Owned {
         fn drop(&mut self) {
+            // the libVLC players this test dropped are stopped on the
+            // cleanup worker, which then resumes the power saver: let it
+            // finish while this test still owns the state (after the
+            // release, the change would panic with no owner, or land in
+            // the next test's state)
+            #[cfg(feature = "vlc")]
+            if !crate::core::components::video_vlc_component::VideoVlcComponent::wait_for_cleanup(
+                std::time::Duration::from_secs(10),
+            ) {
+                eprintln!("test_lock: the libVLC cleanup worker is still busy");
+            }
             if let Some(saved) = self.saved.take() {
                 saved.restore();
             }

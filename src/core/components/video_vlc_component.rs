@@ -167,11 +167,11 @@ static VLC: AtomicPtr<libvlc_instance_t> = AtomicPtr::new(ptr::null_mut());
 
 #[cfg(feature = "vlc")]
 /// The cleanup worker statics (`sCleanupThread`, `sCleanupMutex`,
-/// `sCleanupQueue`, `sCleanupRunning`, `sCleanupExit`).
+/// `sCleanupQueue`, `sCleanupExit`; `sCleanupRunning` is whether
+/// `thread` holds a live worker).
 struct Cleanup {
     thread: Option<JoinHandle<()>>,
     queue: VecDeque<Box<dyn FnOnce() + Send>>,
-    running: bool,
     exit: bool,
 }
 
@@ -180,7 +180,6 @@ struct Cleanup {
 static CLEANUP: Mutex<Cleanup> = Mutex::new(Cleanup {
     thread: None,
     queue: VecDeque::new(),
-    running: false,
     exit: false,
 });
 #[cfg(feature = "vlc")]
@@ -326,8 +325,34 @@ impl VideoVlcComponent {
                     None => break, // exit flag set and no remaining work
                 }
             };
-            task();
+            // a task that panics must not end the worker: every later
+            // player would be left unreleased (release builds abort on a
+            // panic; this guards debug and test builds)
+            if std::panic::catch_unwind(std::panic::AssertUnwindSafe(task)).is_err() {
+                log::error!("VideoVlcComponent: a cleanup task panicked");
+            }
         }
+    }
+
+    /// Waits up to `timeout` until the cleanup worker has run every task
+    /// posted so far; true when it did (or when no worker runs: nothing
+    /// queued would run anyway). The test lock calls it before it is
+    /// released, so the players a test dropped are stopped, and the power
+    /// saver resumed, while that test still owns the shared state.
+    #[cfg(test)]
+    pub(crate) fn wait_for_cleanup(timeout: std::time::Duration) -> bool {
+        let (tx, rx) = std::sync::mpsc::channel();
+        {
+            let mut c = lock_cleanup();
+            if c.exit || c.thread.as_ref().is_none_or(|t| t.is_finished()) {
+                return true;
+            }
+            c.queue.push_back(Box::new(move || {
+                let _ = tx.send(());
+            }));
+        }
+        CLEANUP_COND.notify_one();
+        rx.recv_timeout(timeout).is_ok()
     }
 
     /// `postCleanupTask`: post a cleanup task to the shared background
@@ -336,8 +361,13 @@ impl VideoVlcComponent {
         {
             let mut c = lock_cleanup();
             // Lazily start the persistent worker thread on first use
-            if !c.running {
-                c.running = true;
+            // (ES's `sCleanupRunning` is "a worker is alive": ES starts one
+            // once, and aborts when it cannot; here a failed start leaves
+            // none, and the tests post tasks after `deinit()`, so a worker
+            // is started whenever none is alive, or the tasks would never
+            // run and their players leak)
+            if c.thread.as_ref().is_none_or(|t| t.is_finished()) {
+                c.exit = false;
                 c.thread = std::thread::Builder::new()
                     .name("vlc-cleanup".into())
                     .spawn(Self::cleanup_worker)
@@ -1203,16 +1233,6 @@ mod tests {
             eprintln!("libVLC unavailable, skipped");
             return;
         }
-        {
-            // a cleanup worker that ended (a task run after an earlier
-            // test released the test lock) is started again
-            let mut c = lock_cleanup();
-            if c.thread.as_ref().is_none_or(|t| t.is_finished()) {
-                c.running = false;
-                c.exit = false;
-                c.thread = None;
-            }
-        }
         let mut v = VideoBase::new();
         v.video_path = fixture("red_blue_64x48.mp4");
         let mut p = VideoVlcComponent::player();
@@ -1236,6 +1256,49 @@ mod tests {
         rx.recv_timeout(std::time::Duration::from_secs(10))
             .expect("the cleanup thread stopped the player");
         settings::set_bool("VideoAudio", true);
+    }
+
+    /// A cleanup task that panics leaves the worker running (it used to
+    /// end it, and every later player was never released).
+    #[cfg(feature = "vlc")]
+    #[test]
+    fn the_cleanup_worker_survives_a_panicking_task() {
+        VideoVlcComponent::post_cleanup_task(Box::new(|| panic!("a failing cleanup task")));
+        let (tx, rx) = std::sync::mpsc::channel();
+        VideoVlcComponent::post_cleanup_task(Box::new(move || {
+            let _ = tx.send(());
+        }));
+        rx.recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the cleanup worker ran the next task");
+    }
+
+    /// The power saver resumed by the cleanup worker after a test dropped
+    /// a player: the test lock waits for the worker before it is released,
+    /// so the change is made while that test still owns the shared state
+    /// (it used to panic when no test held the lock, ending the worker).
+    #[cfg(feature = "vlc")]
+    #[test]
+    fn cleanup_tasks_end_before_the_test_lock_is_released() {
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            // a test thread, as the harness names them
+            .name("video_vlc_component::tests::posting".into())
+            .spawn(move || {
+                let _lock = crate::core::test_lock::lock();
+                VideoVlcComponent::post_cleanup_task(Box::new(move || {
+                    std::thread::sleep(std::time::Duration::from_millis(200));
+                    let resumed = std::panic::catch_unwind(power_saver::resume).is_ok();
+                    let _ = tx.send(resumed);
+                }));
+                // the thread ends with the task still running
+            })
+            .unwrap()
+            .join()
+            .unwrap();
+        assert_eq!(
+            rx.recv_timeout(std::time::Duration::from_secs(10)),
+            Ok(true)
+        );
     }
 
     /// Plays a real clip through libVLC (skipped when libVLC cannot start,

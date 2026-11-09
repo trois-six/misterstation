@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -178,7 +178,13 @@ queue of events pushed from other threads.
 * The lock is held until the test's thread ends, so the thread-local
   singletons dropped at thread exit still run under it; the guarded state
   saved when the lock was taken is then restored, and no test leaks
-  values into the next ones.
+  values into the next ones. Before that, the release waits for the
+  libVLC cleanup worker (`vlc` builds), which stops the players the test
+  dropped and resumes the power saver: that write lands while the test
+  still owns the state.
+* A shared worker that outlives tests (the libVLC cleanup worker) must
+  survive a panicking task: a write to guarded state made with no owner
+  panics.
 * New process-wide state gets the same treatment: `assert_held` in its
   writers, `assert_read` in its readers when tests depend on its value,
   and a snapshot in `src/core/test_lock.rs`.
