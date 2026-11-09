@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:30:13Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:14:12Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -502,6 +502,7 @@ fixed: ...")[^es-reference].
 | `getCanonicalPath` (`FileSystemUtil.cpp:334-397`[^es-fs-util]) | a symlink cycle (in a ROM folder, say) loops forever | `""` after 40 symlinks (the kernel's `MAXSYMLINKS`), like an unreadable link |
 | `resolveSymlink` (`FileSystemUtil.cpp:562-595`[^es-fs-util]) | returns the `st_size` buffer whatever `readlink` did: a non-symlink gives `st_size` NULs, a `/proc` link (size 0) gives `""` | `readlink`'s result, `""` on failure |
 | `removeCommonPath` (`FileSystemUtil.cpp:542`[^es-fs-util]) | plain string prefix test, then drops one more byte: `/home/pi2/x` with `/home/pi` gives `/x` (saved as `.//x` or `~//x`, which resolves to another file), `/a` with `/` gives `""`; `removeCommonPath(p, p)` throws (crash) | the prefix must end at a `/` (or be `/`); `p, p` gives `""` |
+| `getEscapedPath` (`FileSystemUtil.cpp:295-330`[^es-fs-util]) | the list of characters to escape misses `` ` `` and `\|`, and a newline or a tab cannot be escaped with a backslash: a ROM file named ``Game `reboot`.zip`` (or with a tab or newline in its name) runs commands through `%ROM%`, as root on Batocera | `` ` `` and `\|` escaped too; a control character is put in single quotes (`'<tab>'`), so the shell gives the path back as is (tested through `sh` with every ASCII byte); the arguments of every path that worked before are unchanged |
 | `isExecutable` (`FileSystemUtil.cpp:781-797`[^es-fs-util]) | `(st_mode & S_IFREG) == S_IFREG` also accepts sockets | the whole type is compared (`S_ISREG`), as its comment intends |
 | `stringToTime` (`TimeUtil.cpp`[^es-time-util]) | literal format characters can push the cursor more than one byte past the string's NUL: undefined behavior | reads `'\0'` there |
 | `localtime` results (`TimeUtil.cpp`[^es-time-util]) | dereferenced without a check (null for an unrepresentable time) | a zeroed struct |

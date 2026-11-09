@@ -493,6 +493,26 @@ fn file_system_util() {
         }
     }
 
+    // the shell characters ES's getEscapedPath misses
+    for p in [
+        "/roms/a `b`.zip",
+        "/roms/a|b c.zip",
+        "/roms/a\tb.zip",
+        "/roms/a\nb\x01.zip",
+        "/roms/a (b) [c] 'd'.zip",
+    ] {
+        let missed = p
+            .bytes()
+            .any(|b| b == b'`' || b == b'|' || b.is_ascii_control());
+        diff.eq_or_deviation(
+            format!("fs.escaped({p:?})"),
+            bytes(es.call("fs.escaped", &[p])),
+            fsu::get_escaped_path(p).into_bytes(),
+            missed,
+            "core-utils ES bugs fixed: getEscapedPath misses `, | and control characters",
+        );
+    }
+
     // two-path functions on random pairs
     for _ in 0..iterations(1500) {
         let p = corpus.choose(&mut rng).unwrap();

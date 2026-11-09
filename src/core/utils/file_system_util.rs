@@ -507,11 +507,18 @@ fn is_generic(p: &str) -> bool {
 
 /// `getEscapedPath`: inserts a backslash before most characters that would
 /// mess up a bash path.
+///
+/// ES bug fixed: ES's list misses `` ` `` and `|`, and a newline or a tab
+/// cannot be escaped with a backslash, so a ROM file named
+/// ``Game `reboot`.zip`` ran `reboot` through `%ROM%`. `` ` `` and `|` are
+/// escaped too, and a control character (newline, tab...) is put in single
+/// quotes: the shell gives the path back as is.
 pub fn get_escaped_path(path: &str) -> String {
     let path = generic_path(path);
 
     // insert a backslash before most characters that would mess up a bash path
-    const INVALID_CHARS: &[u8] = b"\\ '\"!$^&*(){}[]?;<>";
+    // (ES bug fixed: `` ` `` and `|` added)
+    const INVALID_CHARS: &[u8] = b"\\ '\"!$^&*(){}[]?;<>`|";
 
     // ES runs one pass per invalid character and skips characters already
     // preceded by a backslash. A generic path contains no backslash, so
@@ -527,6 +534,15 @@ pub fn get_escaped_path(path: &str) -> String {
             out.push_str(&path[start..i]);
             out.push('\\');
             start = i;
+        } else if c.is_ascii_control() {
+            // ES bug fixed: a backslash-newline is a line continuation (the
+            // newline is dropped) and a tab or a newline splits the word;
+            // in single quotes, the shell keeps the character
+            out.push_str(&path[start..i]);
+            out.push('\'');
+            out.push(char::from(c));
+            out.push('\'');
+            start = i + 1;
         }
     }
     out.push_str(&path[start..]);
@@ -1291,6 +1307,43 @@ mod tests {
         assert_eq!(get_escaped_path("é (à)"), "é\\ \\(à\\)");
         assert_eq!(get_escaped_path("(x"), "\\(x");
         assert_eq!(get_escaped_path(""), "");
+        // ES bug fixed: `` ` ``, `|` and the control characters
+        assert_eq!(
+            get_escaped_path("/roms/a `b`|c.zip"),
+            "/roms/a\\ \\`b\\`\\|c.zip"
+        );
+        assert_eq!(get_escaped_path("a\tb\nc\x7f"), "a'\t'b'\n'c'\x7f'");
+    }
+
+    /// ES bug fixed: every ASCII byte comes back unchanged through
+    /// `sh -c "printf '[%s]' <escaped>"`: one word, no expansion, no
+    /// command run.
+    #[test]
+    fn escaped_path_round_trips_through_the_shell() {
+        let (_dir, base) = tmp();
+        let canary = format!("{base}/ran");
+        let mut names: Vec<String> = (0x01u8..=0x7f)
+            .map(|b| format!("/r/a{}b", char::from(b)))
+            .collect();
+        names.push(format!(
+            "/r/x\n`touch {canary}`\t$(touch {canary});touch {canary}|cat"
+        ));
+        names.push("/r/~x #y\n\n'\"\\ * ?".to_owned());
+        for name in &names {
+            let output = std::process::Command::new("sh")
+                .arg("-c")
+                .arg(format!("printf '[%s]' {}", get_escaped_path(name)))
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{name:?}");
+            // the generic path (`\` is `/`), as one argument
+            assert_eq!(
+                String::from_utf8(output.stdout).unwrap(),
+                format!("[{}]", get_generic_path(name)),
+                "{name:?}"
+            );
+        }
+        assert!(!std::path::Path::new(&canary).exists());
     }
 
     #[test]
