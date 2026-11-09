@@ -925,9 +925,45 @@ pub fn same_texture(a: Option<&TextureRef>, b: Option<&TextureRef>) -> bool {
 }
 
 impl PartialEq for DrawCmd {
+    /// The same setup and the same vertices, bit for bit (see
+    /// [`same_vertices`]).
     fn eq(&self, o: &Self) -> bool {
-        self.same_setup(o) && self.verts == o.verts
+        self.same_setup(o) && same_vertices(&self.verts, &o.verts)
     }
+}
+
+/// The bits of a vertex, field by field.
+#[inline(always)]
+fn vertex_bits(v: &Vertex) -> [u32; 5] {
+    [
+        v.pos.x.to_bits(),
+        v.pos.y.to_bits(),
+        v.tex.x.to_bits(),
+        v.tex.y.to_bits(),
+        v.col,
+    ]
+}
+
+/// Whether two vertex slices hold the same vertices, bit for bit: what
+/// tells two frames' commands apart. Equal bits draw the same pixels; the
+/// only floats equal with different bits, `0.0` and `-0.0`, then compare
+/// unequal, which at most repaints an area with the same pixels (a NaN
+/// position is never recorded). Compared four vertices at a time, as an OR
+/// of XORs without a branch per field (vectorized), where `f32`'s `==`
+/// costs a compare and a branch per field.
+fn same_vertices(a: &[Vertex], b: &[Vertex]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let (ca, ra) = a.as_chunks::<4>();
+    let (cb, rb) = b.as_chunks::<4>();
+    let differ = |x: &[Vertex], y: &[Vertex]| {
+        x.iter().zip(y).fold(0, |acc, (x, y)| {
+            let (x, y) = (vertex_bits(x), vertex_bits(y));
+            acc | (x[0] ^ y[0]) | (x[1] ^ y[1]) | (x[2] ^ y[2]) | (x[3] ^ y[3]) | (x[4] ^ y[4])
+        })
+    };
+    ca.iter().zip(cb).all(|(x, y)| differ(x, y) == 0) && differ(ra, rb) == 0
 }
 
 /// The vertices of a [`ListCmd`]: `start..end` in its [`DisplayList`]'s
@@ -1013,9 +1049,12 @@ impl DisplayList {
     }
 
     /// Whether `a` (a command of this list) draws exactly what `b` (a
-    /// command of `other`) draws: [`DrawCmd`]'s `==`.
+    /// command of `other`) draws: [`DrawCmd`]'s `==` (vertices compared
+    /// bit for bit).
     pub fn same_cmd(&self, a: &ListCmd, other: &DisplayList, b: &ListCmd) -> bool {
-        a.same_setup(b) && a.verts.len() == b.verts.len() && self.verts(a) == other.verts(b)
+        a.same_setup(b)
+            && a.verts.len() == b.verts.len()
+            && same_vertices(self.verts(a), other.verts(b))
     }
 
     /// Empties the list. The capacity stays for the next frame unless it is
@@ -1083,7 +1122,7 @@ impl PartialEq for DisplayList {
                 .iter()
                 .zip(&o.cmds)
                 .all(|(a, b)| a.same_setup(b) && a.verts == b.verts)
-            && self.verts == o.verts
+            && same_vertices(&self.verts, &o.verts)
     }
 }
 
@@ -1531,22 +1570,27 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
             return;
         }
         let m = s.matrix;
-        // the vertices go straight to the frame's arena, in screen space
+        // the vertices go straight to the frame's arena, in screen space,
+        // and their bounds are taken on the way: with plain comparisons
+        // (the bounds only matter when every coordinate is finite, where
+        // they are `f32::min` / `max`'s), and one sum telling whether
+        // every coordinate is finite (`x * 0.0` is 0 for a finite x, NaN
+        // for an infinite or NaN one), instead of `f32::min` / `max`'s NaN
+        // handling and an `is_finite` per coordinate
         let arena = &mut s.list.verts;
         let start = arena.len();
-        arena.extend(verts.iter().map(|v| Vertex {
-            pos: m.apply2(v.pos),
-            ..*v
-        }));
         let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-        let mut finite = true;
-        for v in &arena[start..] {
-            finite &= v.pos.x.is_finite() && v.pos.y.is_finite();
-            x0 = x0.min(v.pos.x);
-            y0 = y0.min(v.pos.y);
-            x1 = x1.max(v.pos.x);
-            y1 = y1.max(v.pos.y);
-        }
+        let mut zero = 0.0f32;
+        arena.extend(verts.iter().map(|v| {
+            let pos = m.apply2(v.pos);
+            zero += pos.x * 0.0 + pos.y * 0.0;
+            x0 = if pos.x < x0 { pos.x } else { x0 };
+            y0 = if pos.y < y0 { pos.y } else { y0 };
+            x1 = if pos.x > x1 { pos.x } else { x1 };
+            y1 = if pos.y > y1 { pos.y } else { y1 };
+            Vertex { pos, ..*v }
+        }));
+        let finite = zero == 0.0;
         // Bug fixed: a vertex at an infinite or NaN position (a theme's
         // `maxLogoCount` of 0 divides the carousel's spacing by zero) or
         // far off screen overflowed the integer bounds, which then reached
@@ -2288,7 +2332,7 @@ mod tests {
         out.push(quad_cmd(0.0, 0xFFFF_FFFF, None));
         out.push(quad_cmd(0.0, 0xFFFF_FFFE, Some(tex)));
         out.push(quad_cmd(0.5, 0xFFFF_FFFF, Some(tex)));
-        // -0.0 == 0.0 and NaN != NaN, as `f32`'s `==`
+        // compared bit for bit: -0.0 != 0.0 and NaN == NaN
         out.push(quad_cmd(-0.0, 0xFFFF_FFFF, Some(tex)));
         out.push(quad_cmd(f32::NAN, 0xFFFF_FFFF, Some(tex)));
         let mut c = base.clone();
@@ -2321,8 +2365,28 @@ mod tests {
                 );
             }
         }
-        assert!(!b.same_cmd(&b.cmds()[12], &b, &b.cmds()[12]), "NaN");
-        assert!(b.same_cmd(&b.cmds()[0], &b, &b.cmds()[11]), "-0.0");
+        assert!(b.same_cmd(&b.cmds()[12], &b, &b.cmds()[12]), "NaN");
+        assert!(!b.same_cmd(&b.cmds()[0], &b, &b.cmds()[11]), "-0.0");
+        // the vertices bit for bit, whatever their count (chunks of four
+        // and the rest)
+        for n in 0..11 {
+            let verts = |k: usize| -> Vec<Vertex> {
+                (0..n)
+                    .map(|i| {
+                        let mut v = Vertex::new(Vec2::new(i as f32, 1.0), Vec2::ZERO, 7);
+                        if i == k {
+                            v.col = 8;
+                        }
+                        v
+                    })
+                    .collect()
+            };
+            assert!(same_vertices(&verts(n), &verts(n)), "{n}");
+            for k in 0..n {
+                assert!(!same_vertices(&verts(n), &verts(k)), "{n} {k}");
+            }
+            assert!(!same_vertices(&verts(n), &verts(n)[..n.saturating_sub(1)]) || n == 0);
+        }
     }
 
     #[test]
@@ -2331,9 +2395,13 @@ mod tests {
         let other = Texture::new(TextureType::Rgba, false, false, 1, 1, None);
         let cmds = variants(&tex, &other);
         let list = |cmds: &[DrawCmd]| DisplayList::from_cmds(cmds);
-        // a NaN vertex makes its list unequal to itself, as its command
-        assert!(list(&cmds) != list(&cmds));
-        let finite: Vec<DrawCmd> = cmds.iter().filter(|c| c == c).cloned().collect();
+        // compared bit for bit, like its commands
+        assert!(list(&cmds) == list(&cmds));
+        let finite: Vec<DrawCmd> = cmds
+            .iter()
+            .filter(|c| c.verts.iter().all(|v| v.pos.x.is_finite()))
+            .cloned()
+            .collect();
         assert!(list(&finite) == list(&finite));
         assert!(list(&finite[1..]) != list(&finite));
         assert!(list(&finite[..1]) != list(&finite[1..2]));
