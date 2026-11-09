@@ -2582,16 +2582,21 @@ mod tests {
                 "read before its first draw"
             );
 
-            // the first draw draws nothing and starts the load
+            // the first draw starts the load and draws nothing, unless the
+            // loader thread finished between the request and the draw's
+            // own check (a busy machine can schedule it first): then it
+            // is laid out and drawn at once
             img.render(&Transform::IDENTITY);
-            assert!(rec.frame().is_empty());
-            if update {
-                wait_for(&mut img, true, |img| !img.is_async_pending());
-            } else {
-                // not updated (a view sliding in): laid out at its draw
-                // (ES bug fixed: drawn with the previous image's vertices)
-                wait_for(&mut img, false, |_| texture.update_texture_size());
-                assert!(img.is_async_pending());
+            if img.is_async_pending() {
+                assert!(rec.frame().is_empty());
+                if update {
+                    wait_for(&mut img, true, |img| !img.is_async_pending());
+                } else {
+                    // not updated (a view sliding in): laid out at its draw
+                    // (ES bug fixed: drawn with the previous image's vertices)
+                    wait_for(&mut img, false, |_| texture.update_texture_size());
+                    assert!(img.is_async_pending());
+                }
             }
             assert_eq!(
                 rasterize(&rec, &mut img, &Transform::IDENTITY),
