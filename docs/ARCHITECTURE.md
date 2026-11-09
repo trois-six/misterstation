@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:55:41Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -19,9 +19,11 @@ sources:
 
 # MiSTerStation architecture and porting rules
 
-MiSTerStation is a **line-by-line Rust port of EmulationStation** (RetroPie
+MiSTerStation is a **1:1 Rust port of EmulationStation** (RetroPie
 fork, `github.com/RetroPie/EmulationStation`, commit `d9efd746`). It must be a
-1:1 functional and visual clone of ES, and runs in two modes:
+1:1 functional and visual clone of ES; its code may be organized
+differently (owner's decision of 2026-11-09, see
+[decisions](/research/decisions.md)). It runs in two modes:
 
 * **EmulationStation replacement**: reads the same `~/.emulationstation`
   files (`es_systems.cfg`, `es_settings.cfg`, `es_input.cfg`, `gamelist.xml`,
@@ -68,11 +70,20 @@ file, in the same order, keeping ES's comments. Names become snake_case
 (`getHelpPrompts` → `get_help_prompts`, `mCursor` → `cursor`). Overloads get
 a suffix (`set_position` / `set_position_v`).
 
+This layout is where a port starts, because it makes the review against
+ES easy. It is not binding afterwards: modules may be refactored,
+factorized, split or merged when the observable behavior stays identical
+(rule 1). A module that moved away from it says in its header and porting
+notes which ES code it covers.
+
 ## Porting rules
 
-1. **Line by line, behavior first.** Same control flow, same constants, same
-   order of operations, same defaults, same edge cases. Do not "improve"
-   behavior. **ES bugs are fixed, not copied**: a crash, hang, undefined
+1. **Behavior first.** What can be observed is identical to ES: rendered
+   pixels, input handling, timings, files read and written, launched
+   commands, settings, log messages; same constants, defaults and edge
+   cases. The control flow and the code structure may differ when that
+   behavior stays identical (the reference tests and golden screenshots
+   are the safety net). Do not "improve" behavior. **ES bugs are fixed, not copied**: a crash, hang, undefined
    behavior, leak, data loss or corruption, or a result contradicting
    ES's own intent is fixed the smallest way, marked
    `// ES bug fixed: ...`, listed under "ES bugs fixed" in the area's
@@ -80,9 +91,10 @@ a suffix (`set_position` / `set_position_v`).
    reference tests. **ES quirks are kept**: deliberate or harmless
    behavior that users, themes or files rely on is marked
    `// ES quirk: ...` and listed in the porting notes.
-2. **More performant where it is free**: the same algorithm with fewer
-   allocations/copies is welcome; a different algorithm only to remove a real
-   cost on the DE10-Nano, documented in the porting notes.
+2. **More performant**: fewer allocations, copies, reads and redraws are
+   welcome, and so are different algorithms or data structures (dirty
+   regions, caches, other containers) when the output stays identical;
+   each is documented in the porting notes with its measured cost.
 3. Errors: where ES logs and returns `bool`/empty, do the same
    (`log::error!` + return). Use `Result` only for new APIs (platform layer).
 4. Logging: `LOG(LogError) << a << b` → `log::error!("{a}{b}")` (same text).

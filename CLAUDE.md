@@ -1,10 +1,10 @@
 ---
 type: Agent Instructions
 title: MiSTerStation project rules
-description: Mandatory rules for anyone, human or agent, working on MiSTerStation, a line-by-line Rust port of EmulationStation for emulators and MiSTer FPGA.
+description: Mandatory rules for anyone, human or agent, working on MiSTerStation, a 1:1 Rust port of EmulationStation for emulators and MiSTer FPGA.
 tags: [rules, porting, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -19,12 +19,14 @@ sources:
 
 # Project
 
-MiSTerStation is a **line-by-line, 1:1 Rust port of EmulationStation**
-(RetroPie fork, commit `d9efd746`)[^es]. Every feature, screen, setting,
-behavior and quirk of ES must be reproduced. Nothing is simplified,
-skipped or "improved" in behavior; the port must only be faster and
-lighter. The one exception: **ES bugs are fixed, not copied** (see the
-porting rules).
+MiSTerStation is a **1:1 Rust port of EmulationStation** (RetroPie fork,
+commit `d9efd746`)[^es]. Every feature, screen, setting, behavior and
+quirk of ES must be reproduced. Nothing is simplified, skipped or
+"improved" in behavior; the port must only be faster and lighter. The one
+exception: **ES bugs are fixed, not copied** (see the porting rules). ES
+is the reference for behavior, not for the shape of the code: the code
+may be organized differently as long as what can be observed stays
+identical.
 
 On top of that 1:1 core, MiSTerStation adds **every feature of
 Batocera's EmulationStation fork** (re-implemented from the behavior, not
@@ -72,10 +74,18 @@ exact glyph metrics) and `ring` (TLS for scrapers).
 The full rules, layout and ownership model are in
 `docs/ARCHITECTURE.md`. Summary:
 
-* One ES file = one Rust file (`es-core/src/Foo.cpp` →
-  `src/core/foo.rs`, `es-app/...` → `src/app/...`). Port every function,
-  in order, keeping ES's comments; names in snake_case.
-* Same control flow, constants, defaults, edge cases and log messages.
+* **Behavior identical, structure free.** What must match ES is what can
+  be observed: rendered pixels, input handling, timings, files read and
+  written, launched commands, settings and log messages. The code may be
+  refactored, factorized, split, merged or given other algorithms and
+  data structures when that behavior stays identical; the reference
+  tests (`tests/es_reference*`) and golden screenshots stay green.
+* A new port starts from ES's file: one ES file = one Rust file
+  (`es-core/src/Foo.cpp` → `src/core/foo.rs`, `es-app/...` →
+  `src/app/...`), every function, in order, keeping ES's comments; names
+  in snake_case. A module that later moves away from that layout says in
+  its header and porting notes which ES code it covers.
+* Same constants, defaults, edge cases and log messages.
 * **ES bugs are fixed, not copied.** A bug is a crash, hang, undefined
   behavior, leak, data loss or corruption, or a result that contradicts
   ES's own intent (its comments, its option names, the behavior of the

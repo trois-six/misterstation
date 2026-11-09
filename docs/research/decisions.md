@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -47,6 +47,18 @@ reports[^features][^theme-format][^mister-system].
   picture, also the default picture of Batocera's splash
   (`resources/splash.svg`: the icon and the "MiSTerStation" title, made
   by `scripts/gen-splash.py`).
+
+# Code structure (2026-11-09)
+
+* The owner relaxed the structure rule: "on peut ne pas suivre la
+  structure d'ES tant que fonctionnellement on reste identique". ES is the
+  reference for behavior (pixels, inputs, timings, files, commands,
+  settings, log messages), not for the code's layout or control flow.
+* New ports still start from ES's file, function by function. Afterwards
+  the code may be refactored, factorized, split or merged, or use other
+  algorithms and data structures, with the reference tests and golden
+  screenshots green. Recorded in CLAUDE.md and
+  [the architecture](/ARCHITECTURE.md).
 
 # Batocera features
 
