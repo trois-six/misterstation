@@ -17,7 +17,7 @@
 //! waits for the pipe to be drained (`FIONREAD`) before and after writing.
 
 use std::fmt;
-use std::os::fd::AsRawFd;
+use std::os::fd::AsFd;
 use std::os::unix::fs::FileTypeExt;
 use std::path::{Path, PathBuf};
 use std::thread;
@@ -182,11 +182,8 @@ impl fmt::Display for Command {
 }
 
 /// Bytes still in the pipe (`FIONREAD`).
-fn pending_bytes(fd: &impl AsRawFd) -> Result<libc::c_int> {
-    let mut pending: libc::c_int = 0;
-    sys::ioctl_ptr(fd, libc::FIONREAD as u32, &mut pending)
-        .map_err(|e| MisterError::io("FIONREAD on MiSTer_cmd", e))?;
-    Ok(pending)
+fn pending_bytes(fd: impl AsFd) -> Result<usize> {
+    crate::core::sys::ioctl::fionread(fd).map_err(|e| MisterError::io("FIONREAD on MiSTer_cmd", e))
 }
 
 /// A command written to the FIFO ([`CommandWriter::send_unconfirmed`]).
@@ -282,10 +279,10 @@ impl CommandWriter {
         Ok(SentCommand { fd })
     }
 
-    fn wait_drained(&self, fd: &impl AsRawFd) -> Result<()> {
+    fn wait_drained(&self, fd: impl AsFd) -> Result<()> {
         let deadline = Instant::now() + self.drain_timeout;
         loop {
-            let pending = pending_bytes(fd)?;
+            let pending = pending_bytes(fd.as_fd())?;
             if pending == 0 {
                 return Ok(());
             }
@@ -303,9 +300,7 @@ impl CommandWriter {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::ffi::CString;
     use std::io::Read;
-    use std::os::unix::ffi::OsStrExt;
 
     #[test]
     fn command_lines_match_main_parser() {
@@ -403,9 +398,12 @@ mod tests {
     }
 
     fn mkfifo(path: &Path) {
-        let c = CString::new(path.as_os_str().as_bytes()).unwrap();
-        // SAFETY: valid path.
-        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o666) }, 0);
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            path,
+            rustix::fs::Mode::from_raw_mode(0o666),
+        )
+        .unwrap();
     }
 
     #[test]

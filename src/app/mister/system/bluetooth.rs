@@ -41,7 +41,7 @@
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::io;
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, BorrowedFd};
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
@@ -49,6 +49,7 @@ use std::time::{Duration, Instant};
 use super::Roots;
 use super::dbus::{self, Connection, Message, MessageType, Value};
 use super::worker::{Ready, Source, Waker, Worker, WorkerContext};
+use crate::core::sys::EventFd;
 
 /// BlueZ's bus name and interfaces.
 pub const BLUEZ: &str = "org.bluez";
@@ -431,20 +432,14 @@ pub enum Command {
 /// The command queue and the `eventfd` that wakes the worker.
 struct Commands {
     queue: Mutex<VecDeque<Command>>,
-    fd: OwnedFd,
+    fd: EventFd,
 }
 
 impl Commands {
     fn new() -> io::Result<Self> {
-        // SAFETY: plain system call; the result is checked.
-        let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
         Ok(Self {
             queue: Mutex::new(VecDeque::new()),
-            // SAFETY: `fd` is a new descriptor owned by nobody else.
-            fd: unsafe { OwnedFd::from_raw_fd(fd) },
+            fd: EventFd::new()?,
         })
     }
 
@@ -453,15 +448,11 @@ impl Commands {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .push_back(cmd);
-        let one: u64 = 1;
-        // SAFETY: writes 8 bytes from a valid u64 to an eventfd.
-        let _ = unsafe { libc::write(self.fd.as_raw_fd(), (&one as *const u64).cast(), 8) };
+        self.fd.signal();
     }
 
     fn take(&self) -> VecDeque<Command> {
-        let mut v: u64 = 0;
-        // SAFETY: reads 8 bytes into a valid u64 (non-blocking eventfd).
-        let _ = unsafe { libc::read(self.fd.as_raw_fd(), (&mut v as *mut u64).cast(), 8) };
+        let _ = self.fd.take();
         std::mem::take(&mut *self.queue.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }
@@ -1867,35 +1858,25 @@ pub fn hid_battery(roots: &Roots, supplies: &[String], address: &str) -> Option<
 }
 
 /// `_IOW('H', 201, int)`, `_IOW('H', 202, int)` (`hci_sock.h`).
-const HCIDEVUP: u32 = 0x4004_48C9;
-const HCIDEVDOWN: u32 = 0x4004_48CA;
 /// `BTPROTO_HCI`.
-const BTPROTO_HCI: libc::c_int = 1;
+const BTPROTO_HCI: u32 = 1;
 
 /// `hciconfig hci<index> reset`, which Main runs before pairing when
 /// `bt_reset_before_pair=1`: the controller down then up (`HCIDEVDOWN`,
 /// `HCIDEVUP` on a raw HCI socket). Blocks while the controller
 /// initializes (about a second).
 pub fn reset_controller(index: u16) -> io::Result<()> {
-    // SAFETY: plain system call; the result is checked.
-    let fd = unsafe {
-        libc::socket(
-            libc::AF_BLUETOOTH,
-            libc::SOCK_RAW | libc::SOCK_CLOEXEC,
-            BTPROTO_HCI,
-        )
-    };
-    if fd < 0 {
-        return Err(io::Error::last_os_error());
-    }
-    // SAFETY: `fd` is a new descriptor owned by nobody else.
-    let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-    let ioctl = |req: u32| -> io::Result<()> {
-        // SAFETY: HCIDEVUP/HCIDEVDOWN take the device index by value.
-        let r =
-            unsafe { libc::ioctl(fd.as_raw_fd(), req as libc::Ioctl, libc::c_int::from(index)) };
-        if r < 0 {
-            let e = io::Error::last_os_error();
+    use crate::core::sys::ioctl::{self, ValueRequest};
+    use rustix::net::{AddressFamily, Protocol, SocketFlags, SocketType};
+    let protocol = std::num::NonZeroU32::new(BTPROTO_HCI).map(Protocol::from_raw);
+    let fd = rustix::net::socket_with(
+        AddressFamily::BLUETOOTH,
+        SocketType::RAW,
+        SocketFlags::CLOEXEC,
+        protocol,
+    )?;
+    let request = |req: ValueRequest| -> io::Result<()> {
+        if let Err(e) = ioctl::value(&fd, req, libc::c_int::from(index)) {
             // already up
             if e.raw_os_error() != Some(libc::EALREADY) {
                 return Err(e);
@@ -1903,8 +1884,8 @@ pub fn reset_controller(index: u16) -> io::Result<()> {
         }
         Ok(())
     };
-    ioctl(HCIDEVDOWN)?;
-    ioctl(HCIDEVUP)
+    request(ValueRequest::HciDevDown)?;
+    request(ValueRequest::HciDevUp)
 }
 
 /// The `hcireset` of MiSTer's `/bin/bluetoothd` wrapper (Main runs it when
@@ -2907,8 +2888,9 @@ mod tests {
     fn hci_ioctl_numbers_and_capabilities() {
         // _IOW('H', 201, int) and _IOW('H', 202, int)
         let iow = |nr: u32| (1u32 << 30) | (4 << 16) | ((b'H' as u32) << 8) | nr;
-        assert_eq!(HCIDEVUP, iow(201));
-        assert_eq!(HCIDEVDOWN, iow(202));
+        use crate::core::sys::ioctl::ValueRequest;
+        assert_eq!(ValueRequest::HciDevUp as u32, iow(201));
+        assert_eq!(ValueRequest::HciDevDown as u32, iow(202));
         assert_eq!(Capability::default().as_str(), "DisplayYesNo");
         assert_eq!(Capability::NoInputNoOutput.as_str(), "NoInputNoOutput");
         assert_eq!(parent_path(PAD), "/org/bluez/hci0");

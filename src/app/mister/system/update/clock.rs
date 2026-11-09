@@ -19,7 +19,7 @@
 //! synchronized (`adjtimex`, `STA_UNSYNC`) and whether an RTC exists, for
 //! the menus.
 
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::OwnedFd;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
@@ -55,12 +55,8 @@ fn now_secs() -> i64 {
 /// `adjtimex(2)` read-only: synchronized when the state is not
 /// `TIME_ERROR` and `STA_UNSYNC` is clear.
 fn kernel_synced() -> bool {
-    // SAFETY: a zeroed timex with modes 0 only reads the state.
-    unsafe {
-        let mut t: libc::timex = std::mem::zeroed();
-        let state = libc::adjtimex(&mut t);
-        state >= 0 && state != libc::TIME_ERROR && t.status & libc::STA_UNSYNC == 0
-    }
+    crate::core::sys::time::adjtimex_read()
+        .is_ok_and(|t| t.state != libc::TIME_ERROR && t.status & libc::STA_UNSYNC == 0)
 }
 
 /// The current state; `sys` is `/sys`.
@@ -91,22 +87,29 @@ impl std::fmt::Display for ClockError {
 /// A `timerfd` that becomes readable (with `ECANCELED`) when the realtime
 /// clock is set.
 fn clock_set_watch() -> Option<OwnedFd> {
-    // SAFETY: plain syscalls on a descriptor we own.
-    unsafe {
-        let fd = libc::timerfd_create(libc::CLOCK_REALTIME, libc::TFD_CLOEXEC | libc::TFD_NONBLOCK);
-        if fd < 0 {
-            return None;
-        }
-        let fd = OwnedFd::from_raw_fd(fd);
-        let mut spec: libc::itimerspec = std::mem::zeroed();
+    use rustix::time::{
+        Itimerspec, TimerfdClockId, TimerfdFlags, TimerfdTimerFlags, Timespec, timerfd_create,
+        timerfd_settime,
+    };
+    let fd = timerfd_create(
+        TimerfdClockId::Realtime,
+        TimerfdFlags::CLOEXEC | TimerfdFlags::NONBLOCK,
+    )
+    .ok()?;
+    let spec = Itimerspec {
+        it_interval: Timespec {
+            tv_sec: 0,
+            tv_nsec: 0,
+        },
         // far in the future: it never expires by itself
-        spec.it_value.tv_sec = (now_secs() + 10 * 365 * 86_400) as libc::time_t;
-        let flags = libc::TFD_TIMER_ABSTIME | libc::TFD_TIMER_CANCEL_ON_SET;
-        if libc::timerfd_settime(fd.as_raw_fd(), flags, &spec, std::ptr::null_mut()) != 0 {
-            return None;
-        }
-        Some(fd)
-    }
+        it_value: Timespec {
+            tv_sec: now_secs() + 10 * 365 * 86_400,
+            tv_nsec: 0,
+        },
+    };
+    let flags = TimerfdTimerFlags::ABSTIME | TimerfdTimerFlags::CANCEL_ON_SET;
+    timerfd_settime(&fd, flags, &spec).ok()?;
+    Some(fd)
 }
 
 /// Waits until `check()` says the clock is usable, `timeout` passes or
@@ -135,14 +138,7 @@ pub fn wait_until_usable(
         let wait_ms = (timeout - elapsed).min(Duration::from_secs(1)).as_millis() as i32;
         match &watch {
             Some(fd) => {
-                let mut p = libc::pollfd {
-                    fd: fd.as_raw_fd(),
-                    events: libc::POLLIN,
-                    revents: 0,
-                };
-                // SAFETY: one valid pollfd.
-                let n = unsafe { libc::poll(&mut p, 1, wait_ms) };
-                if n > 0 {
+                if crate::core::sys::poll_in(fd, wait_ms).unwrap_or(false) {
                     // the clock was set: re-arm against the new time
                     watch = clock_set_watch();
                 }

@@ -28,7 +28,7 @@
 
 use std::ffi::OsString;
 use std::fs;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::OwnedFd;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -38,6 +38,7 @@ use super::cores::{self, Storage};
 use super::mgl::{self, MglOption, PathStyle};
 use super::spec::{LaunchPlan, MisterSpec};
 use super::{MisterError, Result, paths, sys};
+use crate::core::sys::inotify;
 
 /// Watches `/tmp/CORENAME` with inotify (on its directory: Main rewrites
 /// the file with `fopen("w")` on every start).
@@ -65,31 +66,9 @@ impl CoreNameWatcher {
             .file_name()
             .ok_or_else(|| MisterError::InvalidCommand(format!("bad path {}", path.display())))?
             .to_os_string();
-        // SAFETY: plain syscall; result checked.
-        let raw = unsafe { libc::inotify_init1(libc::IN_CLOEXEC | libc::IN_NONBLOCK) };
-        if raw < 0 {
-            return Err(MisterError::io(
-                "inotify_init1",
-                std::io::Error::last_os_error(),
-            ));
-        }
-        // SAFETY: raw is a new descriptor we own.
-        let fd = unsafe { OwnedFd::from_raw_fd(raw) };
-        let c = sys::cstring(&dir).map_err(|e| MisterError::io("inotify path", e))?;
-        // SAFETY: valid fd and NUL-terminated path.
-        let wd = unsafe {
-            libc::inotify_add_watch(
-                fd.as_raw_fd(),
-                c.as_ptr(),
-                libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO,
-            )
-        };
-        if wd < 0 {
-            return Err(MisterError::io(
-                format!("inotify_add_watch {}", dir.display()),
-                std::io::Error::last_os_error(),
-            ));
-        }
+        let fd = inotify::init().map_err(|e| MisterError::io("inotify_init1", e))?;
+        inotify::add_watch(&fd, &dir, libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO)
+            .map_err(|e| MisterError::io(format!("inotify_add_watch {}", dir.display()), e))?;
         Ok(Self { fd, path, file })
     }
 
@@ -101,40 +80,14 @@ impl CoreNameWatcher {
     /// Reads pending events; true when one was about our file.
     fn drain(&self) -> Result<bool> {
         let mut hit = false;
-        let mut buf = [0u8; 4096];
-        loop {
-            // SAFETY: buf is valid for its length.
-            let n = unsafe { libc::read(self.fd.as_raw_fd(), buf.as_mut_ptr().cast(), buf.len()) };
-            if n < 0 {
-                let e = std::io::Error::last_os_error();
-                return match e.raw_os_error() {
-                    Some(libc::EAGAIN) => Ok(hit),
-                    Some(libc::EINTR) => continue,
-                    _ => Err(MisterError::io("read inotify", e)),
-                };
+        inotify::drain(&self.fd, |ev| {
+            // events were lost: ours may be one of them
+            if ev.name == self.file.as_bytes() || ev.mask & libc::IN_Q_OVERFLOW != 0 {
+                hit = true;
             }
-            if n == 0 {
-                return Ok(hit);
-            }
-            let n = n as usize;
-            let header = size_of::<libc::inotify_event>();
-            let mut off = 0;
-            while off + header <= n {
-                // SAFETY: the kernel wrote a whole event at `off`; read it
-                // unaligned from the byte buffer.
-                let ev: libc::inotify_event =
-                    unsafe { std::ptr::read_unaligned(buf.as_ptr().add(off).cast()) };
-                let name_start = off + header;
-                let name_end = (name_start + ev.len as usize).min(n);
-                let raw = &buf[name_start..name_end];
-                let name = &raw[..raw.iter().position(|&b| b == 0).unwrap_or(raw.len())];
-                // events were lost: ours may be one of them
-                if name == self.file.as_bytes() || ev.mask & libc::IN_Q_OVERFLOW != 0 {
-                    hit = true;
-                }
-                off = name_end;
-            }
-        }
+        })
+        .map_err(|e| MisterError::io("read inotify", e))?;
+        Ok(hit)
     }
 
     /// Discards events received so far.
@@ -847,9 +800,12 @@ mod tests {
 
     fn test_launcher(root: &Path) -> Launcher {
         let fifo = root.join("MiSTer_cmd");
-        let c = std::ffi::CString::new(fifo.as_os_str().as_bytes()).unwrap();
-        // SAFETY: valid path.
-        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o666) }, 0);
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            &fifo,
+            rustix::fs::Mode::from_raw_mode(0o666),
+        )
+        .unwrap();
         Launcher {
             cfg: LauncherConfig {
                 mgl_dir: root.join("mgl"),

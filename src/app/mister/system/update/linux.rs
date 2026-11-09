@@ -298,10 +298,7 @@ pub fn write_verified(device: &Path, offset: u64, data: &[u8]) -> io::Result<()>
     let mut r = File::open(device)?;
     // drop the buffer cache so the read comes from the device
     // (`BLKFLSBUF`; refused on regular files, which is fine)
-    // SAFETY: an ioctl without argument on a descriptor we own.
-    unsafe {
-        libc::ioctl(std::os::fd::AsRawFd::as_raw_fd(&r), 0x1261 as _);
-    }
+    let _ = crate::core::sys::block::flush_buffers(&r);
     r.seek(SeekFrom::Start(offset))?;
     let mut back = vec![0u8; data.len()];
     r.read_exact(&mut back)?;
@@ -553,8 +550,7 @@ pub fn update(
     }
     std::fs::rename(&image_new, &image).map_err(|e| critical("installing the new image", e))?;
     sync_dir(&linux);
-    // SAFETY: sync(2) has no arguments.
-    unsafe { libc::sync() };
+    rustix::fs::sync();
     let _ = super::store::touch(&setup.tmp.join("downloader_needs_reboot_after_linux_update"));
     super::set_reboot_pending(&setup.tmp);
     Ok(LinuxUpdated {
@@ -603,75 +599,57 @@ mod loop_mount {
 
     use std::fs::{File, OpenOptions};
     use std::io;
-    use std::os::fd::AsRawFd;
     use std::path::{Path, PathBuf};
 
-    const LOOP_SET_FD: u64 = 0x4C00;
-    const LOOP_CLR_FD: u64 = 0x4C01;
-    const LOOP_CTL_GET_FREE: u64 = 0x4C82;
+    use rustix::mount::{MountFlags, UnmountFlags, mount, unmount};
 
-    fn cstr(p: &Path) -> io::Result<std::ffi::CString> {
-        crate::app::mister::system::cstring(p)
-    }
+    use crate::core::sys::block;
 
-    #[allow(clippy::useless_conversion, clippy::unnecessary_cast)]
     pub(super) fn copy_into_image(
         image: &Path,
         mount_point: &Path,
         files: &[(PathBuf, &str)],
     ) -> io::Result<()> {
         let ctl = File::open("/dev/loop-control")?;
-        // SAFETY: ioctls on descriptors we own, mount/umount with valid C
-        // strings.
-        unsafe {
-            let n = libc::ioctl(ctl.as_raw_fd(), LOOP_CTL_GET_FREE as _);
-            if n < 0 {
-                return Err(io::Error::last_os_error());
-            }
-            let dev = PathBuf::from(format!("/dev/loop{n}"));
-            let loop_dev = OpenOptions::new().read(true).write(true).open(&dev)?;
-            let img = OpenOptions::new().read(true).write(true).open(image)?;
-            if libc::ioctl(loop_dev.as_raw_fd(), LOOP_SET_FD as _, img.as_raw_fd()) != 0 {
-                return Err(io::Error::last_os_error());
-            }
-            // from here on every error goes through LOOP_CLR_FD (an early
-            // return used to leak the loop device)
-            let result = (|| {
-                std::fs::create_dir_all(mount_point)?;
-                let (d, m, t) = (
-                    cstr(&dev)?,
-                    cstr(mount_point)?,
-                    std::ffi::CString::new("ext4").unwrap(),
-                );
-                if libc::mount(d.as_ptr(), m.as_ptr(), t.as_ptr(), 0, std::ptr::null()) != 0 {
-                    Err(io::Error::last_os_error())
-                } else {
-                    let copied = (|| {
-                        for (src, dst) in files {
-                            let target = mount_point.join(dst);
-                            if let Some(parent) = target.parent() {
-                                std::fs::create_dir_all(parent)?;
-                            }
-                            // /etc/resolv.conf is a symlink to /tmp: replace it
-                            if std::fs::symlink_metadata(&target).is_ok() {
-                                std::fs::remove_file(&target)?;
-                            }
-                            std::fs::copy(src, &target)?;
-                        }
-                        Ok(())
-                    })();
-                    libc::sync();
-                    if libc::umount2(m.as_ptr(), 0) != 0 && copied.is_ok() {
-                        Err(io::Error::last_os_error())
-                    } else {
-                        copied
+        let n = block::loop_get_free(&ctl)?;
+        let dev = PathBuf::from(format!("/dev/loop{n}"));
+        let loop_dev = OpenOptions::new().read(true).write(true).open(&dev)?;
+        let img = OpenOptions::new().read(true).write(true).open(image)?;
+        block::loop_set_fd(&loop_dev, &img)?;
+        // from here on every error goes through LOOP_CLR_FD (an early
+        // return used to leak the loop device)
+        let result = (|| {
+            std::fs::create_dir_all(mount_point)?;
+            mount(
+                &dev,
+                mount_point,
+                "ext4",
+                MountFlags::empty(),
+                None::<&std::ffi::CStr>,
+            )?;
+            let copied = (|| {
+                for (src, dst) in files {
+                    let target = mount_point.join(dst);
+                    if let Some(parent) = target.parent() {
+                        std::fs::create_dir_all(parent)?;
                     }
+                    // /etc/resolv.conf is a symlink to /tmp: replace it
+                    if std::fs::symlink_metadata(&target).is_ok() {
+                        std::fs::remove_file(&target)?;
+                    }
+                    std::fs::copy(src, &target)?;
                 }
+                Ok(())
             })();
-            libc::ioctl(loop_dev.as_raw_fd(), LOOP_CLR_FD as _, 0);
-            let _ = std::fs::remove_dir(mount_point);
-            result
-        }
+            rustix::fs::sync();
+            match unmount(mount_point, UnmountFlags::empty()) {
+                Err(e) if copied.is_ok() => Err(e.into()),
+                _ => copied,
+            }
+        })();
+        let _ = block::loop_clear_fd(&loop_dev);
+        let _ = std::fs::remove_dir(mount_point);
+        result
     }
 }
 

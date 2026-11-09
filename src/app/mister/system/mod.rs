@@ -208,13 +208,6 @@ fn statfs_type(path: &Path) -> io::Result<i64> {
     Ok(rustix::fs::statfs(path)?.f_type as i64)
 }
 
-/// A path as a C string.
-pub(crate) fn cstring(path: &Path) -> io::Result<std::ffi::CString> {
-    use std::os::unix::ffi::OsStrExt;
-    std::ffi::CString::new(path.as_os_str().as_bytes())
-        .map_err(|_| io::Error::new(io::ErrorKind::InvalidInput, "path contains a NUL byte"))
-}
-
 /// Reads a small text file (procfs, sysfs) whole; `None` when it cannot be
 /// read. Trailing newlines are kept.
 pub(crate) fn read_small(path: &Path) -> Option<String> {

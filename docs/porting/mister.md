@@ -123,8 +123,15 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 * The uinput and grab probe test runs only where `/dev/uinput` is writable.
   Otherwise it is skipped silently.
 * ARM build: `cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features`.
-  `sys::InputEvent` spells out the kernel layout, 16 bytes on ARMv7,
-  because musl's 64-bit `time_t` makes `libc::input_event` wrong there.
+  `core::sys::input::InputEvent` spells out the kernel layout, 16 bytes
+  on ARMv7, because musl's 64-bit `time_t` makes `libc::input_event`
+  wrong there.
+* No unsafe code in the MiSTer layer: its system calls go through
+  `rustix` (inotify, statfs, kill, sync) or the typed wrappers of
+  `core::sys` (the uinput, `EVIOCGRAB` and `KDSETMODE` requests, the
+  `SIGUSR1` handler, `/dev/mem`); `mister::sys` keeps only constants,
+  `open` (std's `OpenOptions` with the same `O_*` flags) and the atomic
+  FIFO/uinput write.
 * Slot data was cross-checked against the Zaparoo catalog[^zaparoo-catalog].
 
 [^es-filedata]: EmulationStation FileData.cpp

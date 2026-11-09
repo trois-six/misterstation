@@ -22,7 +22,7 @@
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr};
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::Path;
 
 use super::worker::{Ready, Source, Waker, Worker};
@@ -136,43 +136,22 @@ pub struct IfAddr {
 
 /// The IPv4 addresses of all interfaces (`getifaddrs`, `AF_INET` only).
 pub fn ipv4_addresses() -> io::Result<Vec<IfAddr>> {
-    let mut head: *mut libc::ifaddrs = std::ptr::null_mut();
-    // SAFETY: `head` receives a list freed below with freeifaddrs.
-    if unsafe { libc::getifaddrs(&mut head) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    let mut out = Vec::new();
-    let mut cur = head;
-    // SAFETY: walks the list getifaddrs returned; every pointer is checked
-    // for NULL and AF_INET addresses are sockaddr_in.
-    unsafe {
-        while !cur.is_null() {
-            let ifa = &*cur;
-            if !ifa.ifa_addr.is_null()
-                && i32::from((*ifa.ifa_addr).sa_family) == libc::AF_INET
-                && !ifa.ifa_name.is_null()
-            {
-                let sin = &*(ifa.ifa_addr as *const libc::sockaddr_in);
-                let addr = Ipv4Addr::from(u32::from_be(sin.sin_addr.s_addr));
-                let prefix = if ifa.ifa_netmask.is_null() {
-                    32
-                } else {
-                    let mask = &*(ifa.ifa_netmask as *const libc::sockaddr_in);
-                    u32::from_be(mask.sin_addr.s_addr).count_ones() as u8
-                };
-                let name = std::ffi::CStr::from_ptr(ifa.ifa_name)
-                    .to_string_lossy()
-                    .into_owned();
-                out.push(IfAddr {
-                    name,
-                    net: Ipv4Net { addr, prefix },
-                });
-            }
-            cur = ifa.ifa_next;
-        }
-        libc::freeifaddrs(head);
-    }
-    Ok(out)
+    Ok(crate::core::sys::ifaddrs::list()?
+        .into_iter()
+        .filter_map(|a| {
+            let Some(IpAddr::V4(addr)) = a.addr else {
+                return None;
+            };
+            let prefix = match a.netmask {
+                Some(IpAddr::V4(mask)) => u32::from(mask).count_ones() as u8,
+                _ => 32,
+            };
+            Some(IfAddr {
+                name: a.name,
+                net: Ipv4Net { addr, prefix },
+            })
+        })
+        .collect())
 }
 
 /// `ARPHRD_ETHER` and `ARPHRD_LOOPBACK` (`/sys/class/net/<if>/type`).
@@ -451,34 +430,11 @@ pub struct NetlinkSocket {
 impl NetlinkSocket {
     /// Opens and binds the socket (no privilege needed).
     pub fn open() -> io::Result<Self> {
-        // SAFETY: plain system call; the result is checked.
-        let fd = unsafe {
-            libc::socket(
-                libc::AF_NETLINK,
-                libc::SOCK_RAW | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
-                libc::NETLINK_ROUTE,
-            )
-        };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: `fd` is a new descriptor owned by nobody else.
-        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-        // SAFETY: an all-zero sockaddr_nl is valid; the fields are set below.
-        let mut addr: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
-        addr.nl_family = libc::AF_NETLINK as libc::sa_family_t;
-        addr.nl_groups = rt::RTMGRP_LINK | rt::RTMGRP_IPV4_IFADDR | rt::RTMGRP_IPV4_ROUTE;
-        // SAFETY: binds to a valid sockaddr_nl of the given size.
-        let r = unsafe {
-            libc::bind(
-                fd.as_raw_fd(),
-                (&addr as *const libc::sockaddr_nl).cast(),
-                size_of::<libc::sockaddr_nl>() as libc::socklen_t,
-            )
-        };
-        if r != 0 {
-            return Err(io::Error::last_os_error());
-        }
+        let fd = crate::core::sys::netlink_socket(
+            crate::core::sys::Netlink::Route,
+            rt::RTMGRP_LINK | rt::RTMGRP_IPV4_IFADDR | rt::RTMGRP_IPV4_ROUTE,
+            true,
+        )?;
         Ok(Self {
             fd,
             buf: vec![0; RECV_BUFFER],
@@ -488,31 +444,29 @@ impl NetlinkSocket {
     /// Reads every pending datagram, appending their events to `out`.
     pub fn read_events(&mut self, out: &mut Vec<NetEvent>) -> io::Result<()> {
         loop {
-            // SAFETY: receives into the owned buffer, within its length.
-            let n = unsafe {
-                libc::recv(
-                    self.fd.as_raw_fd(),
-                    self.buf.as_mut_ptr().cast(),
-                    self.buf.len(),
-                    0,
-                )
-            };
-            if n < 0 {
-                let e = io::Error::last_os_error();
-                match e.raw_os_error() {
-                    Some(libc::EAGAIN) => return Ok(()),
-                    Some(libc::EINTR) => continue,
-                    Some(libc::ENOBUFS) => {
-                        out.push(NetEvent::Overrun);
-                        continue;
+            let n = match rustix::net::recv(
+                &self.fd,
+                &mut self.buf[..],
+                rustix::net::RecvFlags::empty(),
+            ) {
+                Ok((n, _)) => n,
+                Err(e) => {
+                    let e = io::Error::from(e);
+                    match e.raw_os_error() {
+                        Some(libc::EAGAIN) => return Ok(()),
+                        Some(libc::EINTR) => continue,
+                        Some(libc::ENOBUFS) => {
+                            out.push(NetEvent::Overrun);
+                            continue;
+                        }
+                        _ => return Err(e),
                     }
-                    _ => return Err(e),
                 }
-            }
+            };
             if n == 0 {
                 return Ok(());
             }
-            parse_messages(&self.buf[..n as usize], out);
+            parse_messages(&self.buf[..n], out);
         }
     }
 }

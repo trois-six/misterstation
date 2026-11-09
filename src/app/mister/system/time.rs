@@ -31,7 +31,7 @@
 
 use std::io;
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -77,47 +77,17 @@ impl ClockSync {
 
 /// Reads the kernel's synchronization state (no privilege needed).
 pub fn clock_sync() -> io::Result<ClockSync> {
-    // SAFETY: an all-zero timex (modes 0) only reads the state.
-    unsafe {
-        let mut tx: libc::timex = std::mem::zeroed();
-        let state = libc::adjtimex(&mut tx);
-        if state < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        #[allow(clippy::unnecessary_cast)]
-        Ok(ClockSync {
-            state,
-            status: tx.status as i32,
-            max_error_us: tx.maxerror as i64,
-            est_error_us: tx.esterror as i64,
-        })
-    }
+    let t = crate::core::sys::time::adjtimex_read()?;
+    Ok(ClockSync {
+        state: t.state,
+        status: t.status,
+        max_error_us: t.max_error_us,
+        est_error_us: t.est_error_us,
+    })
 }
 
 /// A broken-down UTC time, as `struct rtc_time` holds it.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct RtcTime {
-    pub tm_sec: libc::c_int,
-    pub tm_min: libc::c_int,
-    pub tm_hour: libc::c_int,
-    pub tm_mday: libc::c_int,
-    /// 0 to 11.
-    pub tm_mon: libc::c_int,
-    /// Years since 1900.
-    pub tm_year: libc::c_int,
-    pub tm_wday: libc::c_int,
-    pub tm_yday: libc::c_int,
-    pub tm_isdst: libc::c_int,
-}
-
-const fn ioc(dir: u32, ty: u8, nr: u8, size: usize) -> u32 {
-    (dir << 30) | ((size as u32) << 16) | ((ty as u32) << 8) | nr as u32
-}
-/// `RTC_RD_TIME`: `_IOR('p', 0x09, struct rtc_time)`.
-const RTC_RD_TIME: u32 = ioc(2, b'p', 0x09, size_of::<RtcTime>());
-/// `RTC_SET_TIME`: `_IOW('p', 0x0a, struct rtc_time)`.
-const RTC_SET_TIME: u32 = ioc(1, b'p', 0x0a, size_of::<RtcTime>());
+pub use crate::core::sys::rtc::RtcTime;
 
 /// Days from 1970-01-01 to a civil date (proleptic Gregorian).
 fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
@@ -181,9 +151,7 @@ pub fn rtc_device(roots: &Roots) -> PathBuf {
 /// Reads the RTC (UTC) as a Unix time.
 pub fn read_rtc(device: &Path) -> io::Result<i64> {
     let file = std::fs::File::open(device)?;
-    let mut t = RtcTime::default();
-    crate::app::mister::sys::ioctl_ptr(&file, RTC_RD_TIME, &mut t)?;
-    Ok(t.to_unix())
+    Ok(crate::core::sys::rtc::read_time(&file)?.to_unix())
 }
 
 /// "Save to RTC": writes the current time to the RTC in UTC, as
@@ -196,8 +164,7 @@ pub fn save_to_rtc(device: &Path) -> io::Result<()> {
     }
     let secs = now.duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
     let file = std::fs::OpenOptions::new().write(true).open(device)?;
-    let mut t = RtcTime::from_unix(secs);
-    crate::app::mister::sys::ioctl_ptr(&file, RTC_SET_TIME, &mut t)?;
+    crate::core::sys::rtc::set_time(&file, &RtcTime::from_unix(secs))?;
     log::info!("MiSTer: RTC set to {secs}");
     Ok(())
 }
@@ -423,22 +390,19 @@ fn query_addr(addr: SocketAddr, timeout: Duration) -> io::Result<f64> {
 }
 
 /// Steps the clock by `offset` seconds (`clock_settime`, needs root).
-#[allow(deprecated)] // 32-bit time_t on 32-bit musl, until 2038
 pub fn step_clock(offset: f64) -> io::Result<()> {
     let target = now_unix() + offset;
     if !target.is_finite() || target < 0.0 {
         return Err(io::Error::new(io::ErrorKind::InvalidInput, "invalid time"));
     }
-    // SAFETY: all-zero is a valid timespec (it has padding fields on
-    // 32-bit musl).
-    let mut ts: libc::timespec = unsafe { std::mem::zeroed() };
-    ts.tv_sec = target.floor() as libc::time_t;
-    ts.tv_nsec = ((target - target.floor()) * 1e9) as _;
-    // SAFETY: `ts` is a valid timespec.
-    if unsafe { libc::clock_settime(libc::CLOCK_REALTIME, &ts) } != 0 {
-        return Err(io::Error::last_os_error());
-    }
-    Ok(())
+    let ts = rustix::time::Timespec {
+        tv_sec: target.floor() as i64,
+        tv_nsec: ((target - target.floor()) * 1e9) as _,
+    };
+    Ok(rustix::time::clock_settime(
+        rustix::time::ClockId::Realtime,
+        ts,
+    )?)
 }
 
 /// "Sync clock now": queries `server` (see [`sntp_query`]) and steps the
@@ -460,37 +424,34 @@ pub struct ClockSetWatch {
 
 impl ClockSetWatch {
     pub fn open() -> io::Result<Self> {
-        // SAFETY: plain system call; the result is checked.
-        let fd = unsafe {
-            libc::timerfd_create(libc::CLOCK_REALTIME, libc::TFD_CLOEXEC | libc::TFD_NONBLOCK)
-        };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
+        use rustix::time::{TimerfdClockId, TimerfdFlags, timerfd_create};
         let watch = Self {
-            // SAFETY: a new descriptor owned by nobody else.
-            fd: unsafe { OwnedFd::from_raw_fd(fd) },
+            fd: timerfd_create(
+                TimerfdClockId::Realtime,
+                TimerfdFlags::CLOEXEC | TimerfdFlags::NONBLOCK,
+            )?,
         };
         watch.arm()?;
         Ok(watch)
     }
 
-    #[allow(deprecated)] // 32-bit time_t on 32-bit musl
     fn arm(&self) -> io::Result<()> {
-        // SAFETY: all-zero itimerspec is valid; the fd is a timerfd.
-        unsafe {
-            let mut spec: libc::itimerspec = std::mem::zeroed();
-            spec.it_value.tv_sec = libc::time_t::MAX;
-            let r = libc::timerfd_settime(
-                self.fd.as_raw_fd(),
-                libc::TFD_TIMER_ABSTIME | libc::TFD_TIMER_CANCEL_ON_SET,
-                &spec,
-                std::ptr::null_mut(),
-            );
-            if r != 0 {
-                return Err(io::Error::last_os_error());
-            }
-        }
+        use rustix::time::{Itimerspec, TimerfdTimerFlags, Timespec, timerfd_settime};
+        let spec = Itimerspec {
+            it_interval: Timespec {
+                tv_sec: 0,
+                tv_nsec: 0,
+            },
+            it_value: Timespec {
+                tv_sec: i64::MAX,
+                tv_nsec: 0,
+            },
+        };
+        timerfd_settime(
+            &self.fd,
+            TimerfdTimerFlags::ABSTIME | TimerfdTimerFlags::CANCEL_ON_SET,
+            &spec,
+        )?;
         Ok(())
     }
 
@@ -501,15 +462,8 @@ impl ClockSetWatch {
 
     /// After a wake-up: consumes the event (`ECANCELED`) and re-arms.
     pub fn rearm(&self) -> io::Result<()> {
-        let mut buf = 0u64;
-        // SAFETY: reads 8 bytes into a valid u64.
-        let _ = unsafe {
-            libc::read(
-                self.fd.as_raw_fd(),
-                (&mut buf as *mut u64).cast(),
-                size_of::<u64>(),
-            )
-        };
+        let mut buf = [0u8; 8];
+        let _ = rustix::io::read(&self.fd, &mut buf);
         self.arm()
     }
 }
@@ -584,20 +538,12 @@ mod tests {
         );
         assert_eq!((t.tm_wday, t.tm_yday), (4, 59));
         assert_eq!(t.to_unix(), 1_709_210_096);
-        // the same as glibc's gmtime_r over a range
+        // the same as gmtime_r (chrono's proleptic Gregorian UTC) over a
+        // range
         for secs in (0..4_102_444_800i64).step_by(7_777_777) {
+            use chrono::{Datelike, Weekday};
             let ours = RtcTime::from_unix(secs);
-            let tt = secs as libc::time_t;
-            // SAFETY: valid pointers.
-            let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-            #[allow(deprecated)]
-            // SAFETY: valid pointers.
-            unsafe {
-                libc::gmtime_r(&tt, &mut tm)
-            };
-            if cfg!(target_pointer_width = "32") && secs > i64::from(i32::MAX) {
-                continue;
-            }
+            let tm = chrono::DateTime::from_timestamp(secs, 0).unwrap();
             assert_eq!(
                 (
                     ours.tm_year,
@@ -606,14 +552,18 @@ mod tests {
                     ours.tm_wday,
                     ours.tm_yday
                 ),
-                (tm.tm_year, tm.tm_mon, tm.tm_mday, tm.tm_wday, tm.tm_yday),
+                (
+                    tm.year() - 1900,
+                    tm.month0() as i32,
+                    tm.day() as i32,
+                    tm.weekday().days_since(Weekday::Sun) as i32,
+                    tm.ordinal0() as i32
+                ),
                 "{secs}"
             );
             assert_eq!(ours.to_unix(), secs);
         }
         assert_eq!(size_of::<RtcTime>(), 36);
-        assert_eq!(RTC_RD_TIME, 0x8024_7009);
-        assert_eq!(RTC_SET_TIME, 0x4024_700A);
     }
 
     #[test]
@@ -788,13 +738,7 @@ mod tests {
     #[test]
     fn waits_on_clock_steps_only() {
         let w = ClockSetWatch::open().unwrap();
-        let mut pfd = libc::pollfd {
-            fd: w.fd().as_raw_fd(),
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        // SAFETY: one valid pollfd.
-        assert_eq!(unsafe { libc::poll(&mut pfd, 1, 0) }, 0);
+        assert!(!crate::core::sys::poll_in(w.fd(), 0).unwrap());
         w.rearm().unwrap();
         // the host's clock is set: no wait at all
         let worker = super::super::worker::Worker::spawn("clock-test", None, |ctx| {

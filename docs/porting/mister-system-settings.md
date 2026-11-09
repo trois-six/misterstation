@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settin
 description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and typed output settings, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T13:47:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -329,7 +329,11 @@ case-insensitively.
   (the decision to keep NTP settings across Linux updates is wave 5's).
 * `RtcTime::from_unix`/`to_unix`: `gmtime`/`timegm` without the C
   library (no `time_t` width issue on 32-bit musl), checked against
-  glibc's `gmtime_r`.
+  chrono's proleptic Gregorian UTC (what `gmtime_r` computes). The
+  structure itself is `core::sys::rtc::RtcTime`, read and written with
+  the typed `RTC_RD_TIME` / `RTC_SET_TIME` wrappers; `adjtimex` is
+  `core::sys::time::adjtimex_read`; the clock-set `timerfd` and
+  `clock_settime` go through `rustix` (64-bit `time_t` on every target).
 
 # Deviations and limitations
 
@@ -380,8 +384,8 @@ case-insensitively.
   and labels, the switch through a real FIFO with a reader thread (the
   line is `load_core menu.rbf`, `device.bin` is written first), polling
   the host's real `/proc/self/mounts`, the monitor's worker;
-* time: `RtcTime` against glibc's `gmtime_r` over 1970 to 2100, the RTC
-  ioctl numbers, `adjtimex` on the host, SNTP packets and an exchange with
+* time: `RtcTime` against chrono's UTC calendar over 1970 to 2100, the
+  RTC ioctl numbers (in `core::sys::rtc`), `adjtimex` on the host, SNTP packets and an exchange with
   a local UDP server (stray packet, timeout), the clock-set `timerfd`.
 
 ## To check on a DE10-Nano

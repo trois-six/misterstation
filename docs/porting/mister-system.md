@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system integration foundations (src/app/mister/sys
 description: API, cost and Main_MiSTer behaviors reproduced by the foundations of the native MiSTer Linux system menus (worker, read-write root, atomic writer, system information, MiSTer.ini parser, network status), wave 1 of the system integration.
 tags: [porting, mister, system, mister-ini, network, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T13:47:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -67,6 +67,18 @@ Measured binary size of the module is part of the integrator's ARM build;
 it adds no crate.
 
 # APIs for the menus
+
+## System calls
+
+The system integration has no unsafe code: `eventfd`, `timerfd`,
+`pidfd_open`, `statvfs`/`statfs`, `mount`/`umount2`, `sync`, `kill`,
+`sethostname`, `geteuid`, `clock_settime` and the netlink, Bluetooth
+and D-Bus sockets go through `rustix`; `poll`, the ioctls (HCI, loop
+devices, `BLKFLSBUF`, RTC, evdev), the `/dev/mem` page, `getifaddrs`,
+`adjtimex` and the daemons' `pre_exec` through the safe wrappers of
+`core::sys` (see the "Unsafe policy" section of `/ARCHITECTURE.md`).
+The calls, their flags and their order are unchanged; the update lock
+is `File::try_lock` (`flock(LOCK_EX | LOCK_NB)`).
 
 ## Worker (`worker.rs`)
 

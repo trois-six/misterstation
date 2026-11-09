@@ -23,6 +23,7 @@ use std::io;
 use std::os::fd::{AsFd, AsRawFd};
 
 pub mod alsa;
+pub mod block;
 pub mod eventfd;
 pub mod ifaddrs;
 pub mod inotify;
@@ -33,6 +34,7 @@ pub mod mmap;
 pub mod process;
 pub mod rtc;
 pub mod signal;
+pub mod time;
 
 pub use eventfd::EventFd;
 

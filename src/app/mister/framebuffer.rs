@@ -45,6 +45,7 @@ use std::time::{Duration, Instant};
 
 use super::command::{Command, CommandWriter, FbFormat};
 use super::{MisterError, Result, paths, sys};
+use crate::core::sys::{input, kd, signal};
 
 /// What is present on this machine.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -405,41 +406,33 @@ impl VirtualKeyboard {
         let ctx = |what: &str| format!("uinput: {what}");
         let fd = sys::open(Path::new("/dev/uinput"), libc::O_WRONLY | libc::O_NONBLOCK)
             .map_err(|e| MisterError::io(ctx("open /dev/uinput"), e))?;
-        sys::ioctl_int(&fd, sys::UI_SET_EVBIT, sys::EV_KEY.into())
+        input::uinput_set_evbit(&fd, sys::EV_KEY)
             .map_err(|e| MisterError::io(ctx("UI_SET_EVBIT"), e))?;
-        sys::ioctl_int(&fd, sys::UI_SET_EVBIT, sys::EV_SYN.into())
+        input::uinput_set_evbit(&fd, sys::EV_SYN)
             .map_err(|e| MisterError::io(ctx("UI_SET_EVBIT"), e))?;
         // A full keyboard, like Main's own uinput device.
         for k in 1..256 {
-            sys::ioctl_int(&fd, sys::UI_SET_KEYBIT, k)
+            input::uinput_set_keybit(&fd, k)
                 .map_err(|e| MisterError::io(ctx("UI_SET_KEYBIT"), e))?;
         }
         let mut dev = sys::UinputUserDev {
-            name: [0; 80],
-            bustype: sys::BUS_USB,
-            vendor: 0x4D53,
-            product: 0x5354,
-            version: 1,
-            ff_effects_max: 0,
-            absmax: [0; 64],
-            absmin: [0; 64],
-            absfuzz: [0; 64],
-            absflat: [0; 64],
+            id: input::InputId {
+                bustype: sys::BUS_USB,
+                vendor: 0x4D53,
+                product: 0x5354,
+                version: 1,
+            },
+            ..bytemuck::Zeroable::zeroed()
         };
         let n = name.len().min(79);
         dev.name[..n].copy_from_slice(&name.as_bytes()[..n]);
-        sys::write_all_once(&fd, sys::as_bytes(&dev))
+        sys::write_all_once(&fd, bytemuck::bytes_of(&dev))
             .map_err(|e| MisterError::io(ctx("setup"), e))?;
-        sys::ioctl_int(&fd, sys::UI_DEV_CREATE, 0)
-            .map_err(|e| MisterError::io(ctx("UI_DEV_CREATE"), e))?;
+        input::uinput_create(&fd).map_err(|e| MisterError::io(ctx("UI_DEV_CREATE"), e))?;
 
         let mut sysname = [0u8; 64];
-        sys::ioctl_ptr(
-            &fd,
-            sys::ui_get_sysname(sysname.len()),
-            sysname.as_mut_ptr(),
-        )
-        .map_err(|e| MisterError::io(ctx("UI_GET_SYSNAME"), e))?;
+        input::uinput_get_sysname(&fd, &mut sysname)
+            .map_err(|e| MisterError::io(ctx("UI_GET_SYSNAME"), e))?;
         let len = sysname
             .iter()
             .position(|&b| b == 0)
@@ -486,7 +479,7 @@ impl VirtualKeyboard {
             value,
             ..Default::default()
         };
-        sys::write_all_once(&self.fd, sys::as_bytes(&ev))
+        sys::write_all_once(&self.fd, bytemuck::bytes_of(&ev))
     }
 
     /// Presses or releases `key` (Linux key code), with `SYN_REPORT`.
@@ -506,9 +499,9 @@ impl VirtualKeyboard {
     /// Whether another process (Main) holds an `EVIOCGRAB` on the
     /// keyboard. Grabs and releases immediately when nobody does.
     pub fn grabbed_by_other(&self) -> Result<bool> {
-        match sys::ioctl_int(&self.probe, sys::EVIOCGRAB, 1) {
-            Ok(_) => {
-                sys::ioctl_int(&self.probe, sys::EVIOCGRAB, 0)
+        match input::grab(&self.probe, true) {
+            Ok(()) => {
+                input::grab(&self.probe, false)
                     .map_err(|e| MisterError::io("EVIOCGRAB release", e))?;
                 Ok(false)
             }
@@ -528,7 +521,7 @@ impl VirtualKeyboard {
 
 impl Drop for VirtualKeyboard {
     fn drop(&mut self) {
-        let _ = sys::ioctl_int(&self.fd, sys::UI_DEV_DESTROY, 0);
+        let _ = input::uinput_destroy(&self.fd);
     }
 }
 
@@ -545,9 +538,8 @@ impl ConsoleGuard {
         let path = PathBuf::from(format!("/dev/tty{vt}"));
         let tty = sys::open(&path, libc::O_RDWR | libc::O_NOCTTY)
             .map_err(|e| MisterError::io(format!("open {}", path.display()), e))?;
-        let mut previous: libc::c_int = sys::KD_TEXT;
-        let _ = sys::ioctl_ptr(&tty, sys::KDGETMODE, &mut previous);
-        sys::ioctl_int(&tty, sys::KDSETMODE, sys::KD_GRAPHICS)
+        let previous = kd::get_mode(&tty).unwrap_or(sys::KD_TEXT);
+        kd::set_mode(&tty, sys::KD_GRAPHICS)
             .map_err(|e| MisterError::io(format!("KDSETMODE on {}", path.display()), e))?;
         Ok(Self { tty, vt, previous })
     }
@@ -564,34 +556,26 @@ impl Drop for ConsoleGuard {
         } else {
             self.previous
         };
-        let _ = sys::ioctl_int(&self.tty, sys::KDSETMODE, mode);
+        let _ = kd::set_mode(&self.tty, mode);
     }
 }
 
 static RECLAIM_REQUESTED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-
-extern "C" fn on_reclaim_signal(_: libc::c_int) {
-    RECLAIM_REQUESTED.store(true, std::sync::atomic::Ordering::SeqCst);
-}
 
 /// Installs a `SIGUSR1` handler recording a "take the screen back" request
 /// (sent by `misterstation.sh` when run from Main's Scripts menu while
 /// MiSTerStation is already running: gamepad users have no F9). Installed
 /// without `SA_RESTART`, so a blocking wait returns `EINTR`.
 pub fn install_reclaim_signal_handler() -> Result<()> {
-    // SAFETY: zeroed sigaction is valid; the handler only stores an atomic.
-    unsafe {
-        let mut sa: libc::sigaction = std::mem::zeroed();
-        sa.sa_sigaction = on_reclaim_signal as *const () as libc::sighandler_t;
-        libc::sigemptyset(&mut sa.sa_mask);
-        if libc::sigaction(libc::SIGUSR1, &sa, std::ptr::null_mut()) != 0 {
-            return Err(MisterError::io(
-                "sigaction SIGUSR1",
-                io::Error::last_os_error(),
-            ));
-        }
-    }
-    Ok(())
+    signal::catch(
+        signal::SIGUSR1,
+        signal::Catch {
+            flag: &RECLAIM_REQUESTED,
+            wake: None,
+            thread: None,
+        },
+    )
+    .map_err(|e| MisterError::io("sigaction SIGUSR1", e))
 }
 
 /// Returns and clears the pending `SIGUSR1` reclaim request; when true,
@@ -1089,8 +1073,13 @@ mod tests {
     fn reclaim_signal_sets_the_flag() {
         install_reclaim_signal_handler().unwrap();
         assert!(!take_reclaim_request());
-        // SAFETY: raising a signal we handle.
-        unsafe { libc::raise(libc::SIGUSR1) };
+        signal::raise_in_process(signal::SIGUSR1).unwrap();
+        // delivered to one of the process' threads
+        let start = Instant::now();
+        while !RECLAIM_REQUESTED.load(std::sync::atomic::Ordering::SeqCst) {
+            assert!(start.elapsed() < Duration::from_secs(10), "not delivered");
+            thread::yield_now();
+        }
         assert!(take_reclaim_request());
         assert!(!take_reclaim_request());
     }
@@ -1103,9 +1092,9 @@ mod tests {
         };
         assert!(!kbd.grabbed_by_other().unwrap());
         let other = sys::open(kbd.node(), libc::O_RDONLY).unwrap();
-        sys::ioctl_int(&other, sys::EVIOCGRAB, 1).unwrap();
+        input::grab(&other, true).unwrap();
         assert!(kbd.grabbed_by_other().unwrap());
-        sys::ioctl_int(&other, sys::EVIOCGRAB, 0).unwrap();
+        input::grab(&other, false).unwrap();
         assert!(!kbd.grabbed_by_other().unwrap());
         kbd.tap(sys::key::F12, Duration::from_millis(1)).unwrap();
     }

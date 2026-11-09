@@ -17,10 +17,10 @@
 
 use std::fs::File;
 use std::io;
-use std::os::fd::AsRawFd;
 use std::path::Path;
 
 use crate::app::mister::system::ini;
+use crate::core::sys::input;
 
 /// What Main reads from an event device to name its mapping files.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -163,24 +163,17 @@ impl DeviceIdentity {
     /// menu, never per frame.
     pub fn read(event_path: &Path, proc_devices: &Path) -> io::Result<Self> {
         let file = File::open(event_path)?;
-        let fd = file.as_raw_fd();
-        let mut id = [0u16; 4];
         let mut name = [0u8; 128];
         let mut uniq = [0u8; 32];
-        // SAFETY: each buffer is as large as the size in its request.
-        unsafe {
-            if libc::ioctl(fd, ioc_read(0x02, 8) as _, id.as_mut_ptr()) < 0 {
-                return Err(io::Error::last_os_error());
-            }
-            // Main ignores failures of these two (the buffers stay empty)
-            libc::ioctl(fd, ioc_read(0x06, name.len()) as _, name.as_mut_ptr());
-            libc::ioctl(fd, ioc_read(0x08, uniq.len()) as _, uniq.as_mut_ptr());
-        }
+        let id = input::get_id(&file)?;
+        // Main ignores failures of these two (the buffers stay empty)
+        let _ = input::get_name(&file, &mut name);
+        let _ = input::get_uniq(&file, &mut uniq);
         let mut identity = Self {
-            bustype: id[0],
-            vendor: id[1],
-            product: id[2],
-            version: id[3],
+            bustype: id.bustype,
+            vendor: id.vendor,
+            product: id.product,
+            version: id.version,
             name: c_str(&name).to_vec(),
             uniq: c_str(&uniq).to_vec(),
             ..Self::default()
@@ -205,11 +198,6 @@ impl DeviceIdentity {
             self.in_proc = true;
         }
     }
-}
-
-/// `_IOC(_IOC_READ, 'E', nr, size)`.
-fn ioc_read(nr: u32, size: usize) -> u32 {
-    (2 << 30) | ((size as u32) << 16) | (u32::from(b'E') << 8) | nr
 }
 
 /// One block of `/proc/bus/input/devices`, reduced to what Main reads.

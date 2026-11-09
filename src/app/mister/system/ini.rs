@@ -1190,7 +1190,7 @@ impl AltInis {
 }
 
 /// Physical address of the page holding Main's INI selection.
-const ALTCFG_PAGE: libc::off_t = 0x1FFF_F000;
+const ALTCFG_PAGE: u64 = 0x1FFF_F000;
 /// Offset of the selection in that page (`0x1FFFFF04`).
 const ALTCFG_OFFSET: usize = 0xF04;
 
@@ -1200,7 +1200,6 @@ const ALTCFG_OFFSET: usize = 0xF04;
 /// `/dev/mem` (any file in tests). Mapped read-only, like Main's
 /// `shmem_map` but without write access.
 pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
-    use std::os::fd::AsRawFd;
     use std::os::unix::fs::OpenOptionsExt;
 
     let file = std::fs::OpenOptions::new()
@@ -1208,34 +1207,20 @@ pub fn read_altcfg(dev_mem: &Path) -> io::Result<u8> {
         .custom_flags(libc::O_SYNC | libc::O_CLOEXEC)
         .open(dev_mem)?;
     const SIZE: usize = 0x1000;
-    // SAFETY: maps one page of an open file read-only; the mapping is only
-    // read through `ptr` below and unmapped before returning.
-    unsafe {
-        let ptr = libc::mmap(
-            std::ptr::null_mut(),
-            SIZE,
-            libc::PROT_READ,
-            libc::MAP_SHARED,
-            file.as_raw_fd(),
-            ALTCFG_PAGE,
-        );
-        if ptr == libc::MAP_FAILED {
-            return Err(io::Error::last_os_error());
-        }
-        let par = ptr.cast::<u8>().add(ALTCFG_OFFSET);
-        let bytes = [
-            par.read_volatile(),
-            par.add(1).read_volatile(),
-            par.add(2).read_volatile(),
-            par.add(3).read_volatile(),
-        ];
-        libc::munmap(ptr, SIZE);
-        Ok(if bytes[..3] == [0x34, 0x99, 0xBA] {
-            bytes[3]
-        } else {
-            0
-        })
-    }
+    // one page, read-only, unmapped before returning
+    let map = crate::core::sys::mmap::DeviceMap::map(&file, SIZE, ALTCFG_PAGE, false)?;
+    let bytes = [
+        map.read_volatile(ALTCFG_OFFSET),
+        map.read_volatile(ALTCFG_OFFSET + 1),
+        map.read_volatile(ALTCFG_OFFSET + 2),
+        map.read_volatile(ALTCFG_OFFSET + 3),
+    ];
+    drop(map);
+    Ok(if bytes[..3] == [0x34, 0x99, 0xBA] {
+        bytes[3]
+    } else {
+        0
+    })
 }
 
 /// The INI Main reads in its root directory `root` (`getRootDir()`):
