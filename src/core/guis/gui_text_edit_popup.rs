@@ -396,10 +396,8 @@ impl GuiComponent for EsTextEditPopup {
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
+        if self.base.input_children(config, input) {
+            return true;
         }
 
         // pressing back when not text editing closes us

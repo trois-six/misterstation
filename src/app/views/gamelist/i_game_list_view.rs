@@ -95,7 +95,7 @@ pub type IGameListViewRef = Rc<RefCell<dyn IGameListView>>;
 
 /// `IGameListView::input`, up to (excluding) its final
 /// `GuiComponent::input(config, input)`: returns true if the input was
-/// consumed; the caller then runs the children (see [`input_children`]).
+/// consumed; the caller then runs the children (see `GuiComponentBase::input_children`).
 ///
 /// ES opens `GuiGamelistOptions` on `select` here; with Batocera's
 /// buttons, `select` is the game list's own (`ISimpleGameListView`: a
@@ -119,17 +119,6 @@ pub fn input<V: IGameListView + ?Sized>(
         return true;
     }
 
-    false
-}
-
-/// `GuiComponent::input`: the children in order, until one consumes the
-/// input (what a component overriding `input` chains to).
-pub fn input_children(base: &GuiComponentBase, config: &InputConfig, input: Input) -> bool {
-    for c in &base.children {
-        if c.borrow_mut().input(config, input) {
-            return true;
-        }
-    }
     false
 }
 

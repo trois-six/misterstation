@@ -1142,12 +1142,7 @@ impl<T: 'static> GuiComponent for CarouselComponent<T> {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     fn update(&mut self, delta_time: i32) {
@@ -1209,9 +1204,7 @@ impl<T: 'static> GuiComponent for CarouselComponent<T> {
     fn on_show(&mut self) {
         // GuiComponent::onShow
         self.showing = true;
-        for c in &self.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.base.show_children();
 
         if !self.was_rendered {
             // If it's not rendered yet, every logo is null. Do defer storyboarding to the 1st render()
@@ -1259,9 +1252,7 @@ impl<T: 'static> GuiComponent for CarouselComponent<T> {
     fn on_hide(&mut self) {
         // GuiComponent::onHide
         self.showing = false;
-        for c in &self.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.base.hide_children();
 
         for &i in &self.live {
             if let Some(logo) = self.list.entries.get(i).and_then(|e| e.data.logo.as_ref()) {

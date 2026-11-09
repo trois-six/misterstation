@@ -697,16 +697,12 @@ impl GuiComponent for GridTileComponent {
     }
 
     fn on_show(&mut self) {
-        for c in &self.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.base.show_children();
         self.on_show_batocera();
     }
 
     fn on_hide(&mut self) {
-        for c in &self.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.base.hide_children();
         self.on_hide_batocera();
     }
 }

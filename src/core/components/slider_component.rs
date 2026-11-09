@@ -214,12 +214,7 @@ impl GuiComponent for SliderComponent {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     fn update(&mut self, delta_time: i32) {

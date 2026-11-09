@@ -1021,13 +1021,7 @@ impl GuiComponent for ScraperSearchComponent {
         }
 
         // GuiComponent::input
-        let mut consumed = false;
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                consumed = true;
-                break;
-            }
-        }
+        let consumed = self.base.input_children(config, input);
 
         // what the list's callbacks did inline in ES
         self.run_pending_info_pane();

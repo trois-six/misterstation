@@ -1367,9 +1367,7 @@ impl GuiComponent for MenuComponent {
     /// Only Batocera's animations change a menu's opacity.
     fn set_opacity(&mut self, opacity: u8) {
         self.base.opacity = opacity;
-        for c in &self.base.children {
-            c.borrow_mut().set_opacity(opacity);
-        }
+        self.base.set_children_opacity(opacity);
         let theme = menu_theme();
         let (edge, center) = (
             apply_color_opacity(theme.background_color, opacity),
@@ -1404,12 +1402,7 @@ impl GuiComponent for MenuComponent {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {

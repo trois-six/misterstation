@@ -484,10 +484,8 @@ impl GuiComponent for GuiScraperStart {
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
+        if self.base.input_children(config, input) {
+            return true;
         }
 
         if input.value != 0 && config.is_mapped_to(crate::core::input_config::button_back(), input)

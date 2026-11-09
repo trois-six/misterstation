@@ -413,18 +413,14 @@ impl GuiComponent for NinePatchComponent {
     }
 
     fn on_show(&mut self) {
-        for c in &self.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.base.show_children();
         if self.ext.is_some() {
             theme_ext::on_show(self);
         }
     }
 
     fn on_hide(&mut self) {
-        for c in &self.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.base.hide_children();
         if self.ext.is_some() {
             theme_ext::on_hide(self);
         }

@@ -410,12 +410,7 @@ impl GuiComponent for GuiMsgBox {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     fn on_size_changed(&mut self) {

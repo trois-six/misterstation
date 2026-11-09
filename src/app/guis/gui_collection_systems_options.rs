@@ -1293,14 +1293,7 @@ impl GuiComponent for GuiCollectionSystemsOptions {
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         // GuiComponent::input
-        let mut consumed = false;
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                consumed = true;
-                break;
-            }
-        }
-        if consumed {
+        if self.base.input_children(config, input) {
             return true;
         }
 

@@ -1104,9 +1104,7 @@ impl GuiComponent for DetailedGameListView {
     /// itself is not updated again, only the game announced.
     fn on_show(&mut self) {
         self.basic.simple.showing = true;
-        for c in &self.basic.simple.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.basic.simple.base.show_children();
         let file = {
             let list = self.basic.list.borrow();
             (list.size() != 0 && !is_scrolling_without_medias(list.is_scrolling()))
@@ -1121,9 +1119,7 @@ impl GuiComponent for DetailedGameListView {
     /// `TextListComponent::on_hide`).
     fn on_hide(&mut self) {
         self.basic.simple.showing = false;
-        for c in &self.basic.simple.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.basic.simple.base.hide_children();
         self.cursor_changed_hook();
     }
     fn on_focus_lost(&mut self) {

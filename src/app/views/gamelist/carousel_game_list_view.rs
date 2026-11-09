@@ -608,16 +608,12 @@ impl GuiComponent for CarouselGameListView {
     /// `onShow()`: the children, then the info panel.
     fn on_show(&mut self) {
         self.simple.showing = true;
-        for c in &self.simple.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.simple.base.show_children();
         self.update_info_panel();
     }
     fn on_hide(&mut self) {
         self.simple.showing = false;
-        for c in &self.simple.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.simple.base.hide_children();
         self.cursor_changed_hook();
     }
     fn on_focus_lost(&mut self) {

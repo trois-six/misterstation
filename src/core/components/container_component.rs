@@ -76,9 +76,7 @@ impl GuiComponent for ContainerComponent {
 
     fn set_opacity(&mut self, opacity: u8) {
         self.base.opacity = opacity;
-        for c in &self.base.children {
-            c.borrow_mut().set_opacity(opacity);
-        }
+        self.base.set_children_opacity(opacity);
         if let Some(ext) = &self.ext {
             for c in &ext.children {
                 c.borrow_mut().set_opacity(opacity);
@@ -87,16 +85,12 @@ impl GuiComponent for ContainerComponent {
     }
 
     fn on_show(&mut self) {
-        for c in &self.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.base.show_children();
         theme_ext::on_show(self);
     }
 
     fn on_hide(&mut self) {
-        for c in &self.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.base.hide_children();
         theme_ext::on_hide(self);
     }
 

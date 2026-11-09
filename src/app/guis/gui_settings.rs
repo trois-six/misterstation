@@ -928,12 +928,7 @@ impl GuiComponent for GuiSettings {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     fn get_help_style(&mut self) -> HelpStyle {

@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:37:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -188,6 +188,7 @@ this`, lambdas capturing `this`, singletons). The mapping:
 | `dynamic_cast<T*>(c)` | `c.borrow().as_any().downcast_ref::<T>()` |
 | `Window* mWindow` / `mWindow->pushGui(x)` | no field; `window::push_gui(x)` (thread-local singleton, `src/core/window.rs`) |
 | `delete this` (a GUI on the window stack) | `window::remove_gui(self.id())`; the GUI is dropped after the current event; put destructor logic in `Drop` |
+| an override chaining to `GuiComponent::input` / `onShow` / `onHide` / `setOpacity` | `self.base.input_children(config, input)`, `show_children()`, `hide_children()`, `set_children_opacity(opacity)` (the base's children in order) |
 | `getParent()->getSize()` | `self.base().parent_size_or_screen()` (shared size cell) |
 | `updateHelpPrompts()` | `self.update_help_prompts()` (window refreshes the top GUI's prompts after dispatch) |
 | singletons (`Settings::getInstance()`, `InputManager::getInstance()`, `ViewController::get()`, `CollectionSystemManager::get()`, `SystemData::sSystemVector`, ...) | thread-local state behind module-level functions or `X::get()` returning an `Rc`; keep `RefCell` borrows short and never hold one across a call into other components |

@@ -586,9 +586,7 @@ impl GuiComponent for TextComponent {
         if let Some(b) = &mut self.bato {
             b.glow = None;
         }
-        for c in &self.base.children {
-            c.borrow_mut().set_opacity(opacity);
-        }
+        self.base.set_children_opacity(opacity);
     }
 
     fn get_opacity(&self) -> u8 {
@@ -718,9 +716,7 @@ impl GuiComponent for TextComponent {
     }
 
     fn on_show(&mut self) {
-        for c in &self.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.base.show_children();
         let has_text = !self.text.is_empty();
         if let Some(b) = &mut self.bato {
             b.marquee.hidden = false;
@@ -732,9 +728,7 @@ impl GuiComponent for TextComponent {
     }
 
     fn on_hide(&mut self) {
-        for c in &self.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.base.hide_children();
         if let Some(b) = &mut self.bato {
             b.marquee.hidden = true;
         }

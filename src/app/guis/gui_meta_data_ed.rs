@@ -1038,10 +1038,8 @@ impl GuiComponent for GuiMetaDataEd {
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
+        if self.base.input_children(config, input) {
+            return true;
         }
 
         let is_start = config.is_mapped_to("start", input);

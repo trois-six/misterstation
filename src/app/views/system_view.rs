@@ -47,7 +47,6 @@ use crate::app::guis::gui_settings::{self, GuiSettings};
 use crate::app::system_data::{self, SystemData, SystemDataRef};
 use crate::app::system_random_playlist::{self, MediaType, SystemRandomPlaylist};
 use crate::app::views::gamelist::game_binding::SystemBindingSource;
-use crate::app::views::gamelist::i_game_list_view::input_children;
 use crate::app::views::ui_mode_controller;
 use crate::app::views::view_controller;
 use crate::core::animations::{Animation, LambdaAnimation};
@@ -2311,7 +2310,7 @@ impl GuiComponent for SystemView {
             scripting::fire_event("system-select", &[&name, "input"]);
         }
 
-        input_children(&self.base, config, input)
+        self.base.input_children(config, input)
     }
 
     fn update(&mut self, delta_time: i32) {

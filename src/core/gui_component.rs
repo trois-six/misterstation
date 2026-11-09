@@ -286,6 +286,38 @@ impl GuiComponentBase {
         }
     }
 
+    /// `GuiComponent::input`: the children in order, until one consumes
+    /// the input (what a component overriding `input` chains to).
+    pub fn input_children(&self, config: &InputConfig, input: Input) -> bool {
+        for c in &self.children {
+            if c.borrow_mut().input(config, input) {
+                return true;
+            }
+        }
+        false
+    }
+
+    /// `GuiComponent::onShow`: every child's `onShow`.
+    pub fn show_children(&self) {
+        for c in &self.children {
+            c.borrow_mut().on_show();
+        }
+    }
+
+    /// `GuiComponent::onHide`: every child's `onHide`.
+    pub fn hide_children(&self) {
+        for c in &self.children {
+            c.borrow_mut().on_hide();
+        }
+    }
+
+    /// The children part of `GuiComponent::setOpacity`.
+    pub fn set_children_opacity(&self, opacity: u8) {
+        for c in &self.children {
+            c.borrow_mut().set_opacity(opacity);
+        }
+    }
+
     /// `renderChildren`.
     pub fn render_children(&self, transform: &Transform) {
         for c in &self.children {
@@ -370,12 +402,7 @@ pub trait GuiComponent: AsAny {
 
     /// Return true if the input is consumed.
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        for c in &self.base().children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base().input_children(config, input)
     }
 
     fn update(&mut self, delta_time: i32) {
@@ -409,9 +436,7 @@ pub trait GuiComponent: AsAny {
 
     fn set_opacity(&mut self, opacity: u8) {
         self.base_mut().opacity = opacity;
-        for c in &self.base().children {
-            c.borrow_mut().set_opacity(opacity);
-        }
+        self.base().set_children_opacity(opacity);
     }
 
     fn get_value(&self) -> String {
@@ -439,15 +464,11 @@ pub trait GuiComponent: AsAny {
     fn set_menu_color(&mut self, _color: u32) {}
 
     fn on_show(&mut self) {
-        for c in &self.base().children {
-            c.borrow_mut().on_show();
-        }
+        self.base().show_children();
     }
 
     fn on_hide(&mut self) {
-        for c in &self.base().children {
-            c.borrow_mut().on_hide();
-        }
+        self.base().hide_children();
     }
 
     fn on_screen_saver_activate(&mut self) {
@@ -851,6 +872,78 @@ mod tests {
         c.set_origin(0.5, 0.5);
         let p = c.get_transform() * Vec3::ZERO;
         assert_eq!(p, Vec3::new(90.0, 45.0, 0.0));
+    }
+
+    /// A child recording the calls the children helpers make; consumes
+    /// the input when `consume`.
+    struct Probe {
+        base: GuiComponentBase,
+        consume: bool,
+        log: Rc<RefCell<Vec<String>>>,
+        name: &'static str,
+    }
+
+    impl GuiComponent for Probe {
+        fn base(&self) -> &GuiComponentBase {
+            &self.base
+        }
+        fn base_mut(&mut self) -> &mut GuiComponentBase {
+            &mut self.base
+        }
+        fn input(&mut self, _config: &InputConfig, _input: Input) -> bool {
+            self.log.borrow_mut().push(format!("{} input", self.name));
+            self.consume
+        }
+        fn on_show(&mut self) {
+            self.log.borrow_mut().push(format!("{} show", self.name));
+        }
+        fn on_hide(&mut self) {
+            self.log.borrow_mut().push(format!("{} hide", self.name));
+        }
+        fn set_opacity(&mut self, opacity: u8) {
+            self.log
+                .borrow_mut()
+                .push(format!("{} opacity {opacity}", self.name));
+        }
+    }
+
+    #[test]
+    fn children_helpers_call_every_child_in_order() {
+        let log = Rc::new(RefCell::new(Vec::new()));
+        let mut base = GuiComponentBase::new();
+        for (name, consume) in [("a", false), ("b", true), ("c", false)] {
+            base.add_child(make(Probe {
+                base: GuiComponentBase::new(),
+                consume,
+                log: log.clone(),
+                name,
+            }));
+        }
+        let config = InputConfig::new(-1, "Keyboard", "");
+        // input stops at the first child consuming it
+        assert!(base.input_children(&config, Input::default()));
+        base.show_children();
+        base.hide_children();
+        base.set_children_opacity(128);
+        assert_eq!(
+            *log.borrow(),
+            [
+                "a input",
+                "b input",
+                "a show",
+                "b show",
+                "c show",
+                "a hide",
+                "b hide",
+                "c hide",
+                "a opacity 128",
+                "b opacity 128",
+                "c opacity 128"
+            ]
+        );
+        // no child consuming it: not consumed
+        let empty = GuiComponentBase::new();
+        assert!(!empty.input_children(&config, Input::default()));
     }
 
     #[test]

@@ -254,12 +254,7 @@ impl GuiComponent for ButtonComponent {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     fn render(&mut self, parent_trans: &Transform) {
@@ -297,9 +292,7 @@ impl GuiComponent for ButtonComponent {
             return;
         }
         self.base.opacity = opacity;
-        for c in &self.base.children {
-            c.borrow_mut().set_opacity(opacity);
-        }
+        self.base.set_children_opacity(opacity);
         if self.themed.is_some() {
             self.update_image();
         }

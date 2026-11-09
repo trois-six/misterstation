@@ -214,12 +214,7 @@ impl GuiComponent for OptionListPopup {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
@@ -608,12 +603,7 @@ impl<T: Clone + 'static> GuiComponent for OptionListComponent<T> {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {

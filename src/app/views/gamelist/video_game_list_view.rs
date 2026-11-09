@@ -497,9 +497,7 @@ impl GuiComponent for VideoGameListView {
     fn on_show(&mut self) {
         // GuiComponent::onShow
         self.basic.simple.showing = true;
-        for c in &self.basic.simple.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.basic.simple.base.show_children();
         self.update_info_panel();
     }
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
@@ -530,9 +528,7 @@ impl GuiComponent for VideoGameListView {
     /// `TextListComponent::on_hide`).
     fn on_hide(&mut self) {
         self.basic.simple.showing = false;
-        for c in &self.basic.simple.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.basic.simple.base.hide_children();
         self.cursor_changed_hook();
     }
     fn on_focus_lost(&mut self) {

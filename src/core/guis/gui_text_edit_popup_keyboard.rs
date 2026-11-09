@@ -1093,9 +1093,7 @@ impl GuiComponent for GuiTextEditPopupKeyboard {
     /// changes it.
     fn set_opacity(&mut self, opacity: u8) {
         self.base.opacity = opacity;
-        for c in &self.base.children {
-            c.borrow_mut().set_opacity(opacity);
-        }
+        self.base.set_children_opacity(opacity);
         let theme = menu_theme();
         let mut frame = self.background.borrow_mut();
         frame.set_edge_color(apply_color_opacity(theme.background_color, opacity));

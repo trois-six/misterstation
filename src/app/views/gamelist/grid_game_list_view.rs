@@ -13,9 +13,7 @@ use super::detailed_game_list_view::{
 };
 use super::game_binding::GameBindingSource;
 use super::game_name_formatter;
-use super::i_game_list_view::{
-    self, ComponentAnimations, IGameListView, add_child, input_children,
-};
+use super::i_game_list_view::{self, ComponentAnimations, IGameListView, add_child};
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
 use super::video_game_list_view::on_screen;
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
@@ -563,9 +561,7 @@ impl GuiComponent for GridGameListView {
     fn on_show(&mut self) {
         // GuiComponent::onShow
         self.simple.showing = true;
-        for c in &self.simple.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.simple.base.show_children();
         self.update_info_panel();
     }
     /// `GuiComponent::onHide`, then the info panel update of the grid's
@@ -573,15 +569,13 @@ impl GuiComponent for GridGameListView {
     /// `ImageGridComponent::on_hide`).
     fn on_hide(&mut self) {
         self.simple.showing = false;
-        for c in &self.simple.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.simple.base.hide_children();
         self.cursor_changed_hook();
     }
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         if config.is_mapped_like("left", input) || config.is_mapped_like("right", input) {
             // GuiComponent::input
-            let consumed = input_children(&self.simple.base, config, input);
+            let consumed = self.simple.base.input_children(config, input);
             self.cursor_changed_hook();
             return consumed;
         }

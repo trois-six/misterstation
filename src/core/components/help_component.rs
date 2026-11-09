@@ -224,9 +224,7 @@ impl GuiComponent for HelpComponent {
     fn set_opacity(&mut self, opacity: u8) {
         // GuiComponent::setOpacity
         self.base.opacity = opacity;
-        for c in &self.base.children {
-            c.borrow_mut().set_opacity(opacity);
-        }
+        self.base.set_children_opacity(opacity);
 
         // ES dereferences a null mGrid when there are no prompts.
         if let Some(grid) = &self.grid {

@@ -1589,12 +1589,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     /// ES bug fixed: ES keeps the inherited `GuiComponent::onHide`, so a
@@ -1612,9 +1607,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
 
         // GuiComponent::onHide
         self.showing = false;
-        for c in &self.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.base.hide_children();
 
         if let Some(t) = self.bato.as_mut().and_then(|b| b.template.as_mut()) {
             for inst in &mut t.instances {
@@ -1629,9 +1622,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
     fn on_show(&mut self) {
         // GuiComponent::onShow
         self.showing = true;
-        for c in &self.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.base.show_children();
 
         if !self.batocera {
             return;
@@ -1655,9 +1646,7 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
     /// Batocera: the `<itemTemplate>` instances take the list's opacity.
     fn set_opacity(&mut self, opacity: u8) {
         self.base.opacity = opacity;
-        for c in &self.base.children {
-            c.borrow_mut().set_opacity(opacity);
-        }
+        self.base.set_children_opacity(opacity);
         if let Some(t) = self.bato.as_mut().and_then(|b| b.template.as_mut()) {
             for inst in &t.instances {
                 inst.comp.borrow_mut().set_opacity(opacity);

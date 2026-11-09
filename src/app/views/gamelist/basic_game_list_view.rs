@@ -508,9 +508,7 @@ impl GuiComponent for BasicGameListView {
     fn on_show(&mut self) {
         // GuiComponent::onShow
         self.simple.showing = true;
-        for c in &self.simple.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.simple.base.show_children();
         // Batocera (X2): `BasicGameListView::onShow`, the shown list's game
         let file = self.basic_get_cursor();
         super::set_selected_game(&file);
@@ -518,9 +516,7 @@ impl GuiComponent for BasicGameListView {
     fn on_hide(&mut self) {
         // GuiComponent::onHide
         self.simple.showing = false;
-        for c in &self.simple.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.simple.base.hide_children();
     }
 }
 

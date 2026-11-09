@@ -968,12 +968,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         }
 
         // GuiComponent::input
-        for c in &self.base.children {
-            if c.borrow_mut().input(config, input) {
-                return true;
-            }
-        }
-        false
+        self.base.input_children(config, input)
     }
 
     /// ES bug fixed: ES keeps the inherited `GuiComponent::onHide`, so a
@@ -988,9 +983,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         }
 
         // GuiComponent::onHide
-        for c in &self.base.children {
-            c.borrow_mut().on_hide();
-        }
+        self.base.hide_children();
         if self.batocera_view.is_some() {
             for tile in &mut self.tiles {
                 tile.on_hide();
@@ -1000,9 +993,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
     fn on_show(&mut self) {
         // GuiComponent::onShow
-        for c in &self.base.children {
-            c.borrow_mut().on_show();
-        }
+        self.base.show_children();
         // batocera: Batocera's tiles are children (their storyboards and
         // playlists run while shown)
         if self.batocera_view.is_some() {
