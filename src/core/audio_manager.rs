@@ -51,7 +51,9 @@
 //!
 //! Locks: the music, then the sound list, then a sound (the mixer's
 //! order); the device is never driven while any is held, because closing
-//! or pausing a device waits for its callback.
+//! or pausing a device waits for its callback. The song is decoded (its
+//! file read) outside the music lock, so that a stalled disk never blocks
+//! the UI thread stopping or replacing it.
 
 use std::cell::RefCell;
 use std::collections::VecDeque;
@@ -116,14 +118,30 @@ struct Playback {
 
 /// What the device callback reads.
 struct MusicMixer {
+    /// The song (out while the audio thread decodes it, see `decoding`).
     playback: Option<Box<Playback>>,
     /// `mMusicVolume`: the volume applied (it ramps around videos).
     volume: f32,
+    /// The audio thread took `playback` out to decode a chunk without the
+    /// lock.
+    decoding: bool,
+    /// The song taken out was stopped meanwhile: it is dropped when it
+    /// comes back.
+    cancelled: bool,
+}
+
+impl MusicMixer {
+    /// A song is loaded (possibly being decoded).
+    fn loaded(&self) -> bool {
+        self.playback.is_some() || (self.decoding && !self.cancelled)
+    }
 }
 
 static MUSIC: Mutex<MusicMixer> = Mutex::new(MusicMixer {
     playback: None,
     volume: MIX_MAXVOLUME as f32,
+    decoding: false,
+    cancelled: false,
 });
 /// `getMaxMusicVolume()`, for the audio thread.
 static MAX_MUSIC_VOLUME: AtomicI32 = AtomicI32::new(MIX_MAXVOLUME);
@@ -222,25 +240,35 @@ fn update_music_volume(volume: &mut f32, delta_time: f32) {
 /// Returns whether a song is loaded (the device keeps running until the UI
 /// thread replaced or stopped it).
 fn mix_music(stream: &mut [u8]) -> bool {
-    let mut m = lock(&MUSIC);
-    let MusicMixer { playback, volume } = &mut *m;
-    let Some(pb) = playback.as_mut() else {
-        return false;
+    let (mut pb, music_volume) = {
+        let mut m = lock(&MUSIC);
+        let MusicMixer {
+            playback, volume, ..
+        } = &mut *m;
+        let Some(pb) = playback.as_mut() else {
+            return false;
+        };
+
+        // AudioManager::update, once per chunk
+        let frames = stream.len() / 4;
+        update_music_volume(volume, frames as f32 * 1000.0 / music::MUSIC_RATE as f32);
+        let mut music_volume = *volume as i32;
+        // Handle fading
+        if pb.fade_step < pb.fade_steps {
+            pb.fade_step += 1;
+            music_volume = (music_volume * pb.fade_step) / pb.fade_steps;
+        }
+
+        if pb.finished {
+            return true;
+        }
+        let Some(pb) = take_for_decoding(&mut m) else {
+            return false;
+        };
+        (pb, music_volume)
     };
 
-    // AudioManager::update, once per chunk
-    let frames = stream.len() / 4;
-    update_music_volume(volume, frames as f32 * 1000.0 / music::MUSIC_RATE as f32);
-    let mut music_volume = *volume as i32;
-    // Handle fading
-    if pb.fade_step < pb.fade_steps {
-        pb.fade_step += 1;
-        music_volume = (music_volume * pb.fade_step) / pb.fade_steps;
-    }
-
-    if pb.finished {
-        return true;
-    }
+    // decoded without the lock: the file may be on a slow disk
     let samples = stream.len() / 2;
     if pb.scratch.len() < samples {
         pb.scratch.resize(samples, 0);
@@ -249,10 +277,34 @@ fn mix_music(stream: &mut [u8]) -> bool {
     audio::mix_samples_s16(&mut stream[..n * 2], &pb.scratch[..n], music_volume);
     if n < samples || pb.stream.is_ended() {
         pb.finished = true;
+    }
+    // a song stopped meanwhile is dropped outside the lock
+    drop(return_after_decoding(pb));
+    true
+}
+
+/// Takes the song out of `m` for the audio thread to decode a chunk.
+fn take_for_decoding(m: &mut MusicMixer) -> Option<Box<Playback>> {
+    let pb = m.playback.take()?;
+    m.decoding = true;
+    Some(pb)
+}
+
+/// Puts the song decoded back, and posts its end to the UI thread once it
+/// is back (Batocera's `musicEnd_callback` checks the song loaded).
+/// Returns it when it was stopped meanwhile.
+fn return_after_decoding(pb: Box<Playback>) -> Option<Box<Playback>> {
+    let mut m = lock(&MUSIC);
+    m.decoding = false;
+    if std::mem::take(&mut m.cancelled) || m.playback.is_some() {
+        return Some(pb);
+    }
+    if pb.finished {
         let id = pb.id;
         pb.ui.post(move || music_end(id));
     }
-    true
+    m.playback = Some(pb);
+    None
 }
 
 /// `mixAudio`: the device callback. Returns `false` when no sound is left
@@ -427,6 +479,12 @@ pub fn unregister_sound(sound: &Arc<Sound>) {
 pub fn play() {
     get_instance();
 
+    // a loaded song keeps the device playing: unpausing it changes nothing,
+    // and would wait for the device's lock, which SDL holds while the
+    // callback decodes the song
+    if is_song_playing() && get_audio_status() == AudioStatus::Playing {
+        return;
+    }
     //unpause audio, the mixer will figure out if samples need to be played...
     if let Some(device) = lock(&DEVICE).as_mut() {
         device.pause(false);
@@ -443,7 +501,7 @@ pub fn stop() {
         }
     }
     //pause audio
-    if lock(&MUSIC).playback.is_some() {
+    if is_song_playing() {
         return;
     }
     if let Some(device) = lock(&DEVICE).as_mut() {
@@ -527,7 +585,7 @@ pub fn set_video_playing(state: bool) {
 
 /// `isSongPlaying`: a song is loaded.
 pub fn is_song_playing() -> bool {
-    lock(&MUSIC).playback.is_some()
+    lock(&MUSIC).loaded()
 }
 
 /// `getSongName`.
@@ -807,10 +865,17 @@ fn music_end(id: u64) {
 /// is followed by `Mix_HaltMusic` right away, so the music always stops
 /// at once; `fade_out` changes nothing.
 pub fn stop_music(_fade_out: bool) {
-    let playback = lock(&MUSIC).playback.take();
-    if playback.is_none() {
-        return;
-    }
+    let playback = {
+        let mut m = lock(&MUSIC);
+        if !m.loaded() {
+            return;
+        }
+        // the song the audio thread decodes is dropped when it is back
+        if m.decoding {
+            m.cancelled = true;
+        }
+        m.playback.take()
+    };
     drop(playback);
     with_state(|s| s.current_music_path.clear());
 }
@@ -1316,6 +1381,41 @@ pub(crate) mod tests {
             out,
             [32767, -20000, 10000, 10000, 10000, 10000, 10000, 10000]
         );
+        drop(home);
+    }
+
+    #[test]
+    fn songs_are_stopped_or_replaced_while_they_are_decoded() {
+        let home = MusicHome::new();
+        let a = home.song("a.wav", 10000, 100);
+        let b = home.song("b.wav", 10000, 200);
+        play_music(&a);
+        // the audio thread takes the song out to decode a chunk (from a
+        // stalled disk); the UI thread does not wait for it to stop it
+        let pb = take_for_decoding(&mut lock(&MUSIC)).unwrap();
+        assert!(is_song_playing());
+        stop_music(false);
+        assert!(!is_song_playing());
+        assert!(get_current_song_path().is_empty());
+        // back from decoding: dropped, not played again
+        assert!(return_after_decoding(pb).is_some());
+        assert!(!is_song_playing());
+        assert_eq!(playback_id(), None);
+
+        // replaced while decoded: the new song stays
+        play_music(&a);
+        let pb = take_for_decoding(&mut lock(&MUSIC)).unwrap();
+        play_music(&b);
+        let second = playback_id();
+        assert!(second.is_some());
+        assert!(return_after_decoding(pb).is_some());
+        assert_eq!(playback_id(), second);
+        assert_eq!(get_current_song_path(), b);
+
+        // decoded and put back
+        let pb = take_for_decoding(&mut lock(&MUSIC)).unwrap();
+        assert!(return_after_decoding(pb).is_none());
+        assert_eq!(playback_id(), second);
         drop(home);
     }
 

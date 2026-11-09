@@ -113,8 +113,9 @@ Batocera's music API:
   `restLength = length - position` clipped to the stream, `SDL_MixAudio` at
   `SDL_MIX_MAXVOLUME` (saturating S16 add), `stillPlaying` when the sound
   has more data, then `setPosition`, which stops and rewinds a sound at or
-  past its end. When nothing plays, the device pauses itself, atomically
-  with the callback as with SDL's device lock.
+  past its end. When nothing plays, the device pauses itself, unless it
+  was resumed while the callback ran (the sound that resumed it plays),
+  as SDL's device lock guarantees.
 * PowerSaver: `init` registers `power_saver::set_audio_check` with ES's
   `if (SDL_GetAudioStatus() == SDL_AUDIO_PAUSED) getInstance()->deinit();`
   [^es-power-saver]. So, as in ES, the device is closed on the main loop
@@ -178,7 +179,11 @@ Backends 2-4 share a writer thread (`threaded.rs`) doing what SDL's audio
 thread does: wait while paused, call the callback for 4096 frames, pause
 when it says so, adapt the rate when the hardware does not run at 44.1
 kHz (linear interpolation, stateful across chunks), write. Buffers are
-allocated at open; the loop does not allocate. Non-blocking sinks
+allocated at open; the loop does not allocate. The callbacks run
+without the output's state lock (the writer thread takes the clients'
+mixing state out for the chunk and puts it back), so pausing, resuming
+or querying a device never waits for a callback reading a file (the
+music on a slow disk). Non-blocking sinks
 (MrAudio, null) are paced on the monotonic clock with one chunk queued
 ahead. Closing does not block the UI: the thread drains (ALSA `DRAIN`) and
 exits, and the next open joins it first.
@@ -421,6 +426,18 @@ accepts them[^b-sound].
 
 ### Deviations
 
+* The song was decoded, and its file read, with the music lock and the
+  output's state lock held (SDL_mixer holds SDL's device lock the same
+  way): on a slow USB disk or a network share, the UI thread waited for
+  the disk in a navigation sound (`Sound::play` unpausing the device),
+  `get_audio_status` and `stop_music`. The audio thread now takes the
+  song out of the music lock to decode a chunk (`take_for_decoding`,
+  `return_after_decoding`: a song stopped or replaced meanwhile is
+  dropped when it comes back, and its end is posted once it is back),
+  and the threaded output calls its devices' callbacks without its state
+  lock (see "Output backends"). With SDL's backend, whose device lock is
+  SDL's, `audio_manager::play` no longer unpauses a device a loaded song
+  keeps playing (a no-op that waited for that lock).
 * The music folder walk is kept until the playlist changes (Batocera walks
   at every song): files added while the song plays are seen at the next
   forced change (after a game, the screensaver, a menu switch).
