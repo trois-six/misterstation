@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Running in place of Batocera's ES on a Batocera installation"
-description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
-tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds]
+description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
+tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T08:02:40Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -24,6 +24,21 @@ sources:
   - { id: b43-controllers, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiControllersSettings.cpp, title: "Batocera 43.1 GuiControllersSettings.cpp" }
   - { id: b43-sysinfo, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiSystemInformation.cpp, title: "Batocera 43.1 GuiSystemInformation.cpp" }
   - { id: b43-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/views/SystemView.cpp, title: "Batocera 43.1 SystemView.cpp (getHelpPrompts, input)" }
+  - { id: b43-guinetplay, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiNetPlay.cpp, title: "Batocera 43.1 GuiNetPlay.cpp (the netplay lobby)" }
+  - { id: b43-guinetplaysettings, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiNetPlaySettings.cpp, title: "Batocera 43.1 GuiNetPlaySettings.cpp" }
+  - { id: b43-filedata, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/FileData.cpp, title: "Batocera 43.1 FileData.cpp (isNetplaySupported, getlaunchCommand)" }
+  - { id: b43-viewcontroller, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/views/ViewController.cpp, title: "Batocera 43.1 ViewController.cpp (launch)" }
+  - { id: b43-gameoptions, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiGameOptions.cpp, title: "Batocera 43.1 GuiGameOptions.cpp (START A NETPLAY GAME, padtokey entries)" }
+  - { id: b43-relays, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/resources/community_relay_servers.xml, title: "Batocera 43.1 community_relay_servers.xml" }
+  - { id: b43-keyboardmapping, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/KeyboardMapping.cpp, title: "Batocera 43.1 KeyboardMapping.cpp (KeyMappingFile)" }
+  - { id: b43-keymappingeditor, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiKeyMappingEditor.cpp, title: "Batocera 43.1 GuiKeyMappingEditor.cpp" }
+  - { id: b43-keyboardlayout, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiKeyboardLayout.cpp, title: "Batocera 43.1 GuiKeyboardLayout.cpp (key picker)" }
+  - { id: b43-filedata-keys, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/FileData.cpp, title: "Batocera 43.1 FileData.cpp (getKeyboardMappingFilePath, hasKeyboardMapping, p2k files)" }
+  - { id: b43-guiwifi, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiWifi.cpp, title: "Batocera 43.1 GuiWifi.cpp" }
+  - { id: b43-threadedbt, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/ThreadedBluetooth.cpp, title: "Batocera 43.1 ThreadedBluetooth.cpp" }
+  - { id: b43-btpair, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiBluetoothPair.cpp, title: "Batocera 43.1 GuiBluetoothPair.cpp" }
+  - { id: b43-btdevices, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiBluetoothDevices.cpp, title: "Batocera 43.1 GuiBluetoothDevices.cpp and GuiBluetoothDeviceOptions.cpp" }
+  - { id: b43-k2p, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiKeyboardtopads.cpp, title: "Batocera 43.1 GuiKeyboardtopads.cpp" }
   - { id: b43-bios, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiBios.cpp, title: "Batocera 43.1 GuiBios.cpp" }
   - { id: b43-viewcontroller, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/views/ViewController.cpp, title: "Batocera 43.1 ViewController.cpp (checkLaunchOptions)" }
   - { id: b43-store, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiBatoceraStore.cpp, title: "Batocera 43.1 GuiBatoceraStore.cpp" }
@@ -242,12 +257,12 @@ the MiSTer menus, unchanged.
 | Entry (full UI) | What it holds |
 |---|---|
 | RETROACHIEVEMENTS | as elsewhere (shown with an account and the menu item on) |
-| GAME SETTINGS | TOOLS (UPDATE GAMELISTS, RETROACHIEVEMENTS when not a main entry), ACCOUNTS (RETROACHIEVEMENT SETTINGS), BIOS SETTINGS with `batocera-systems` (MISSING BIOS CHECK, CHECK BIOS FILES BEFORE RUNNING A GAME), SAVESTATES (`global.autosave`, `global.incrementalsavestates`, `global.savestates`), DEFAULT GLOBAL SETTINGS (aspect ratio, video mode from `batocera-resolution listModes`, smoothing, rewind, integer scaling, SHADER SET, VIDEO FILTER, DECORATIONS, LATENCY REDUCTION, AI GAME TRANSLATION, each hidden when `es_features.cfg` declares the global option, then the catalog's global options and AUTOCONFIGURE CONTROLLERS), SYSTEM SETTINGS (PER SYSTEM ADVANCED CONFIGURATION) |
-| CONTROLLER & BLUETOOTH SETTINGS | the controller menu with Batocera's title and mapping text (south confirms), BLUETOOTH (ENABLE BLUETOOTH: `controllers.bluetooth.enabled`, `batocera-bluetooth enable/disable` at once, the menu reopened), BEHAVIOR (RESTRICT JOYSTICKS HOTKEYS TO EXIT: `global.exithotkeyonly`) |
+| GAME SETTINGS | TOOLS (UPDATE GAMELISTS, RETROACHIEVEMENTS when not a main entry), ACCOUNTS (RETROACHIEVEMENT SETTINGS, NETPLAY SETTINGS with a system supporting netplay and `7zr`), BIOS SETTINGS with `batocera-systems` (MISSING BIOS CHECK, CHECK BIOS FILES BEFORE RUNNING A GAME), SAVESTATES (`global.autosave`, `global.incrementalsavestates`, `global.savestates`), DEFAULT GLOBAL SETTINGS (aspect ratio, video mode from `batocera-resolution listModes`, smoothing, rewind, integer scaling, SHADER SET, VIDEO FILTER, DECORATIONS, LATENCY REDUCTION, AI GAME TRANSLATION, each hidden when `es_features.cfg` declares the global option, then the catalog's global options and AUTOCONFIGURE CONTROLLERS), SYSTEM SETTINGS (PER SYSTEM ADVANCED CONFIGURATION) |
+| CONTROLLER & BLUETOOTH SETTINGS | the controller menu with Batocera's title and mapping text (south confirms), BLUETOOTH (ENABLE BLUETOOTH: `controllers.bluetooth.enabled`, `batocera-bluetooth enable/disable` at once, the menu reopened; with Bluetooth on: PAIR BLUETOOTH PADS AUTOMATICALLY, PAIR A BLUETOOTH DEVICE MANUALLY, BLUETOOTH DEVICE LIST), BEHAVIOR (JOYSTICKS HOTKEYS, RESTRICT JOYSTICKS HOTKEYS TO EXIT: `global.exithotkeyonly`, GLOBAL HOTKEYS, KEYBOARDTOPADS); see "Bluetooth, Wi-Fi networks, hotkeys and keyboard-to-pads" |
 | USER INTERFACE SETTINGS | APPEARANCE (THEME SET sorted without case, THEME CONFIGURATION or GAMELIST VIEW STYLE), DISPLAY OPTIONS (screensaver, list and launch transitions, media while scrolling, clock, help, battery), GAMELIST OPTIONS, ICONS; the views reloaded and the main menu rebuilt as Batocera does |
 | GAME COLLECTION SETTINGS | as elsewhere |
 | SOUND SETTINGS | VOLUME (system volume, music volume, volume overlay), MUSIC, SOUNDS (navigation sounds, video preview audio) |
-| NETWORK SETTINGS (with `batocera-wifi`) | IP ADDRESS (Batocera's `queryIPAddress`), INTERNET STATUS (`ping` of 8.8.8.8, 1.1.1.1, 9.9.9.9), SHOW NETWORK INDICATOR, HOSTNAME (`system.hostname`), ENABLE WIFI (applied at once, the menu reopened), WIFI SSID, WIFI KEY, WIFI COUNTRY (ISO 3166 list); saving runs `batocera-wifi enable <ssid> <key> <country>` or `disable` when they changed |
+| NETWORK SETTINGS (with `batocera-wifi`) | IP ADDRESS (Batocera's `queryIPAddress`), INTERNET STATUS (`ping` of 8.8.8.8, 1.1.1.1, 9.9.9.9), SHOW NETWORK INDICATOR, HOSTNAME (`system.hostname`), ENABLE WIFI (applied at once, the menu reopened), WIFI SSID (picked from the networks found, or typed), WIFI KEY, WIFI COUNTRY (ISO 3166 list); saving runs `batocera-wifi enable <ssid> <key> <country>` or `disable` when they changed |
 | SCRAPER | the SCRAPER menu (Batocera's scraper screen holds these options in tabs) |
 | UPDATES & DOWNLOADS | DOWNLOADS (CONTENT DOWNLOADER with `batocera-store`, THEMES, THE BEZEL PROJECT with `batocera-es-thebezelproject`, each after the network check), SOFTWARE UPDATES with `batocera-upgrade` (CHECK FOR UPDATES `updates.enabled`, UPDATE TYPE `updates.type` stable / butterfly, saved at once, START UPDATE or APPLY UPDATE) |
 | SYSTEM SETTINGS | SYSTEM (INFORMATION, LANGUAGE (REGION), KEYBOARD LAYOUT and VARIANT with `batocera-keyboard`, TIME ZONE with `batocera-timezone`, 12-hour clock, POWER SAVING MODE, SCREEN READER, USER INTERFACE MODE), HARDWARE (BRIGHTNESS of `/sys/class/backlight`, VIDEO OUTPUT `batocera-config lsoutputs`, VIDEO MODE `es.resolution`, AUDIO OUTPUT and PROFILE with `batocera-audio`, SCREEN ROTATION `display.rotate`, SPLASH SETTING, OVERCLOCK with `batocera-overclock`, DMD, MULTISCREENS), LED HARDWARE (with a colour LED), STORAGE (STORAGE DEVICE with `batocera-config storage`, BACKUP USER DATA with `batocera-sync`, INSTALL ON A NEW DISK with `batocera-install`, EJECT AN EXTRA DISK, EXTRA DRIVE FILESYSTEM TYPE), ADVANCED (SERVICES with `batocera-services`, SECURITY with `batocera-config getRootPassword`, FRONTEND DEVELOPER OPTIONS) |
@@ -276,19 +291,16 @@ the MiSTer menus, unchanged.
   opened is the reference. A size of 1024 TB or more no longer reads past
   the unit list of the disk usage.
 * Help bar of the system view[^b43-systemview]: CHOOSE, SELECT, RANDOM
-  (X), SEARCH (Y, with the all-games collection), Batocera's literal `b`
+  (X), SEARCH (Y, with the all-games collection), or with netplay on
+  NETPLAY (X) and SEARCH/RANDOM (Y), Batocera's literal `b`
   NAVIGATION BAR (dropped as a duplicate of SELECT, as in Batocera) and
   FILES (F1, full UI; the image is Batocera's `:/help/F1.svg`); no QUICK
   ACCESS prompt. F1 on a keyboard runs `filemanagerlauncher` with the
   screen, sound and input released, as a game runs. The main menu's
   prompts were already Batocera's.
-* Not ported yet (each entry hidden until it is): NETPLAY on X with SEARCH/RANDOM on Y and
-  NETPLAY SETTINGS (Batocera's lobby and its settings), Bluetooth
-  pairing and device list (`batocera-bluetooth trust`, `list`,
-  `connect`, `remove`, `live_devices`), joystick and global hotkeys and
-  keyboard-to-pads, the Wi-Fi network list (`batocera-wifi scanlist`),
-  and Kodi (not in Batocera 43.1's build). The system tools are in the
-  next section.
+* Not ported: Kodi (not in Batocera 43.1's build). The system tools,
+  netplay, pad to keyboard, Bluetooth, the Wi-Fi network picker, the
+  hotkeys and keyboard-to-pads are in the next sections.
 * Cost: nothing while no menu is open; a menu runs the scripts Batocera's
   runs when it opens or saves, on the UI thread as Batocera does.
 
@@ -501,6 +513,279 @@ and settings): identical but for the menus.
 * `md_genre`: the genres in the UI language (Batocera's `getGenre()`,
   [game list notes](/porting/batocera-gamelist.md)).
 
+# Netplay
+
+On a Batocera installation, RetroArch netplay as Batocera 43.1 has it;
+elsewhere nothing changes (`%NETPLAY%` stays empty, no game supports
+netplay, the theme bindings say `false`).
+
+* **Which games**: `global.netplay` on (`batocera.conf`) and a game whose
+  emulator and core declare netplay (`es_features.cfg`, else
+  `netplay="true"`), or, without `es_features.cfg`, whose command has
+  `%NETPLAY%` (`FileData::isNetplaySupported`)[^b43-filedata]. Netplay is
+  *activated* when a system supports it (`isNetplayActivated`).
+* **Launch** (`file_data::netplay`): a launch hosts (`-netplaymode
+  host`), joins (`-netplaymode client -netplayport <port> -netplayip
+  <ip> [-netplaysession <s>] [-netplaypass <p>]`) or watches
+  (`spectator`) through `%NETPLAY%`, added to the command when the core
+  declares netplay but the command lacks it; joining with the host's core
+  switches to the emulator holding it (`-emulator %EMULATOR% -core %CORE%`
+  added when missing). Every launch follows `ViewController::launch`'s
+  rules[^b43-viewcontroller]: no netplay without `global.netplay`, an
+  address or a supporting game; a lobby hosted when AUTOMATICALLY CREATE
+  LOBBY is on. An empty `global.netplay.nickname` becomes `BATOCERA
+  Player` (Batocera's application name; Batocera 43.1 ships no
+  `about.info`).
+* **START A NETPLAY GAME** (game menu, after LAUNCH)[^b43-gameoptions]:
+  HOST A NETPLAY GAME (after the network check), PUBLICLY ANNOUNCE GAME
+  (`global.netplay_public_announce`), PLAYER PASSWORD and VIEWER PASSWORD
+  (`global.netplay.password`, `global.netplay.spectatepassword`).
+* **System view**[^b43-systemview]: with netplay on and activated, X opens
+  the lobby (YOU ARE NOT CONNECTED TO A NETWORK without an address), the
+  help bar shows NETPLAY on X and SEARCH/RANDOM on Y, and a long press on Y
+  selects a random system; netplay off, X is RANDOM and a long press on Y
+  searches like a short one (Batocera 43.1). A theme's `netplay` action
+  opens the lobby.
+* **Lobby** (`gui_net_play`, CONNECT TO NETPLAY)[^b43-guinetplay]: the
+  rooms of the libretro lobby (`global.netplay.lobby`, else
+  `http://lobby.libretro.com/list/`) and of the LAN hosts answering
+  RetroArch's discovery broadcast (`RANQ` / `RANS` on the netplay port,
+  20 seconds). Rooms are matched to the games by the netplay CRC32
+  (`crc32` metadata), else by name on a system holding the room's core
+  (Batocera's core name table); a game found by name gets its CRC32.
+  Groups LAN GAMES, ONLINE GAMES (or AVAILABLE / UNAVAILABLE GAMES with
+  SHOW UNAVAILABLE GAMES), same ROM first, then core here. A row: image,
+  name and system, host (name, country, frontend), core and RetroArch
+  versions, SAME ROM / DIFFERENT ROM / UNKNOWN ROM VERSION, UNAVAILABLE
+  CORE, a lock or an eye for passwords. JOIN GAME / WATCH GAME launch the
+  game with the room's address (its relay's for a relay room). REFRESH,
+  CLOSE, busy animation while loading.
+* **NETPLAY SETTINGS** (GAME SETTINGS > ACCOUNTS, with a system supporting
+  netplay and `7zr`)[^b43-guinetplaysettings]: ENABLE NETPLAY, NICKNAME,
+  PORT (55435 when unset), USE RELAY SERVER (none, New York, Madrid,
+  Montreal, São Paulo, the community relays of Batocera's own
+  `community_relay_servers.xml`[^b43-relays], read from its resources
+  folder, not bundled, custom), CUSTOM RELAY SERVER, AUTOMATICALLY CREATE
+  LOBBY, SHOW RELAY SERVER GAMES ONLY, SHOW UNAVAILABLE GAMES, INDEX NEW
+  GAMES AT STARTUP, INDEX GAMES (netplay CRC32 only). A community relay is
+  stored as Batocera does (`global.netplay.relay=custom`, its address in
+  `global.netplay.customserver`, a user's own address kept in
+  `.customserver.backup`). Turning netplay on indexes the new games
+  silently; INDEX NEW GAMES AT STARTUP (`NetPlayCheckIndexesAtStart`, off
+  by default) indexes them at startup with `global.netplay` on.
+* Batocera bugs fixed: the lobby's address, session and password went into
+  the shell command as received (now quoted unless made of letters,
+  digits, `.`, `:`, `_`, `-`); watching kept the game's core (RetroArch
+  refuses a spectator with another core); `showNetplay` opened the lobby
+  with netplay off from a theme action; LAN hosts answering after the
+  online list was shown never appeared; a LAN room's `host_method` was
+  uninitialized; the rooms' comparator was not a strict weak ordering.
+* Cost: nothing while netplay is off or the lobby closed (one
+  `batocera.conf` lookup per launch, per help bar and per game menu; with
+  netplay on, the systems' netplay check when the system view's prompts
+  are built). The lobby: one download (its thread wakes the main loop
+  when done), the JSON parsed and the rooms matched on the UI thread with
+  a CRC32 index built once per list (one pass over the netplay systems'
+  games), the CRC32 of games found by name on the background worker, and
+  a LAN thread blocked in `poll` on its UDP socket and on the screen's
+  end, at most 20 seconds and ended at once when the screen closes or
+  REFRESH restarts it. No polling, nothing kept after the screen closes.
+
+# Pad to keyboard (evmapy key files)
+
+On a Batocera installation, Batocera's `evmapy` sends keyboard keys for
+pad inputs while a game runs, from JSON `.keys` files; MiSTerStation
+edits them as Batocera's ES does (`app::keyboard_mapping`,
+`gui_key_mapping_editor`, `gui_keyboard_layout`)[^b43-keyboardmapping].
+Elsewhere nothing of this exists (no entry, no file check, the game
+binding `hasKeyboardMapping` is false).
+
+* Files: a game's `<rom>.keys` (`<folder>/padto.keys` for a folder
+  game), and its `<rom>.p2k.cfg` (`<folder>/.p2k.cfg`, ScreenScraper's
+  pad-to-key format) read as a mapping when there is no `.keys` file; a
+  system's `/userdata/system/configs/evmapy/<system>.keys`, else
+  Batocera's `/usr/share/evmapy/<system>.keys` as its starting point (the
+  user's file is written, Batocera's never)[^b43-filedata-keys]. A game
+  without its file starts from its system's mapping. At launch,
+  Batocera's `emulatorlauncher` merges, trigger by trigger, the ROM's
+  file, the user's `<system>.keys`, `<emulator>.keys`, `any.keys`,
+  Batocera's files and the hotkeys file (read on Batocera 43.1's
+  `configgen/utils/evmapy.py`).
+* A file holds `actions_player1` to `4` (and `actions_gun<N>`), arrays of
+  actions: `trigger` (an input, or a list pressed together), `type`
+  (`key`, `mouse`, `exec`), `target` (a key or a list), `mode`, `hold`,
+  `description`. The editor shows the actions whose inputs and keys it
+  knows (Batocera's input and key lists: the pad, `hotkey`, the sticks'
+  directions; letters, digits, function keys, modifiers, keypad, mouse
+  buttons).
+* Batocera bug fixed: Batocera's editor wrote back only what it showed,
+  so saving dropped every action with another key (`KEY_EXIT`,
+  `KEY_CONTEXT_MENU`... the hotkeys), the players after the fourth, the
+  gun actions, `hold` and any other member, and rewrote the list form
+  and order of the inputs and keys. Here the file keeps its document:
+  the actions not shown are written back as read at their place, an
+  unchanged action as read, a changed one in Batocera's form with its
+  other members; an action defined again for the same inputs replaces
+  the hidden one; the top-level members keep their order (a new player
+  goes after the players before it). The text is RapidJSON's
+  `PrettyWriter` form (4 spaces), as Batocera writes it.
+* Batocera bug fixed: converting a `.p2k.cfg` file left out the players
+  without mapping, so player 3's keys became player 2's; the players keep
+  their number. The conversion is read in memory (Batocera writes the
+  `.keys` file and deletes it at once).
+* Entries[^b43-gameoptions] (with `evmapy` in `/usr/bin`): the game
+  menu's OPTIONS, after SCRAPE, EDIT PADTOKEY PROFILE (the game has its
+  file) or CREATE PADTOKEY PROFILE (its emulator and core have the
+  `padtokeyboard` feature of `es_features.cfg`), not for a folder; VIEW
+  PAD TO KEYBOARD INFORMATION instead of OPTIONS (kid and kiosk modes,
+  placeholders) for a game with a mapping. The game list's OPTIONS
+  menu: VIEW PAD TO KEYBOARD INFORMATION (the game's mapping, else its
+  system's when valid) before ADVANCED SYSTEM OPTIONS. A system's
+  ADVANCED SYSTEM OPTIONS: EDIT or CREATE PADTOKEY PROFILE when its
+  emulator and core have the feature, before LAUNCH THIS GAME AT
+  STARTUP's place.
+* PAD TO KEYBOARD CONFIGURATION[^b43-keymappingeditor] (ES's menu look,
+  Batocera's window size and columns): a tab per player (PLAYER 1, and
+  read only the players with mappings), a row per input (D-pad, buttons,
+  sticks, shoulders, triggers, stick presses, then COMBINATIONS: HOTKEY +
+  START / EAST / SOUTH / NORTH / WEST and the file's other
+  combinations) with its icons, keys (`CTRL+C`, `MOUSE LEFT`, `(exec)`
+  for another type) and description, then MOUSE CURSOR (EMULATE MOUSE
+  CURSOR: no, left or right stick; the stick's direction rows then
+  hidden and their key actions dropped, as Batocera). A picks the keys,
+  Y edits the description, X deletes the mapping, START saves and closes
+  every menu, back asks SAVE CHANGES?; SAVE, DELETE (the file, when it
+  has a mapping) and CANCEL, or CLOSE when read only (always outside
+  the full UI mode).
+* Key picker[^b43-keyboardlayout]: Batocera's keyboard picture
+  (`kblayout.svg`, in Batocera's resources: no picker where it is
+  missing, as Batocera), the action's keys red, the combination being
+  built (X) blue, the cursor light blue; A or START picks, Y clears,
+  back cancels; the arrows skip the gaps and the cells of a wide key and
+  wrap around. Batocera bug fixed: Batocera read outside a shorter row when
+  moving up or down from the mouse buttons (undefined behavior); the
+  cursor stops at the row's last key. Lean: the recolored SVG is
+  rasterized from memory at its drawn size on each move, where Batocera
+  writes `/tmp/kblayout-1.svg` / `-2.svg` and loads them back.
+* Not ported: the import of ScreenScraper's `.p2k.cfg` files by the
+  scrapers (`FileData::importP2k`, the `PadToKey` media), which the
+  scrapers here do not fetch.
+* The owner's cabinet: `/userdata/system/configs/evmapy/any.keys` is not
+  a file the editor opens (only a game's and `<system>.keys` are), so it
+  is never written; its hotkeys keep applying to players 2 to 4 through
+  `emulatorlauncher`'s merge. The apple2 ROM file (`Mr. Robot and his
+  Robot Factory (1984)(Datamost)[b].dsk.keys`, players 1 to 3: Y ENTER,
+  X SPACE, L2 1, R2 2 with descriptions) is shown by VIEW PAD TO KEYBOARD
+  INFORMATION / EDIT PADTOKEY PROFILE as Batocera shows it; it is
+  written only when saved after a change, the actions not changed kept
+  as written (their text reformatted to 4-space indentation).
+* Cost: nothing until a menu opens: one cached `stat` of the game's
+  `.keys` and `.p2k.cfg` files when its menu opens (and per game for a
+  theme binding `{game:hasKeyboardMapping}`, plus one `stat` of the ROM
+  path for folder games, as Batocera); the system's file parsed when
+  the game list's OPTIONS menu opens (as Batocera); the file parsed when
+  the editor opens, written on save; the picker holds the SVG text
+  (about 210 KB) and one raster of its drawn size (about 1.5 MB at
+  1280x720), rasterized again per cursor move.
+
+# Bluetooth, Wi-Fi networks, hotkeys and keyboard-to-pads
+
+On a Batocera installation, the rest of CONTROLLER & BLUETOOTH SETTINGS
+and the Wi-Fi network picker, as Batocera 43.1 has them, through
+Batocera's scripts[^b43-controllers][^b43-apisystem] (read on the
+cabinet: `batocera-bluetooth`, `batocera-wifi`,
+`batocera-joysticks-hotkeys`, `batocera-hotkeys`, `keyboardToPads`).
+Elsewhere nothing changes (the MiSTer system menus keep their own
+Bluetooth and Wi-Fi screens).
+
+* **WIFI SSID** (NETWORK SETTINGS, Wi-Fi on) opens `GuiWifi`[^b43-guiwifi]
+  in place of the text popup: the networks `batocera-wifi list` knows
+  (connman's services), each picked with the confirm button; REFRESH
+  scans (`batocera-wifi scanlist`, behind the busy popup), as does
+  opening it with no network known or the NO WI-FI NETWORKS FOUND row;
+  INPUT MANUALLY opens the text popup (the on-screen keyboard with
+  `UseOSK`).
+* **BLUETOOTH**, with Bluetooth on (`controllers.bluetooth.enabled`, the
+  entries appear when the menu reopens after ENABLE BLUETOOTH):
+  * PAIR BLUETOOTH PADS AUTOMATICALLY (`ThreadedBluetooth`[^b43-threadedbt]):
+    `batocera-bluetooth trust input` on a thread of its own (the agent
+    pairs the pads it finds for 60 s), its status lines on a SCANNING
+    BLUETOOTH progress card; one at a time (BLUETOOTH SCAN IS ALREADY
+    RUNNING.).
+  * PAIR A BLUETOOTH DEVICE MANUALLY (`GuiBluetoothPair`[^b43-btpair]):
+    while the screen is open, `batocera-bluetooth live_devices` streams
+    the devices the agent discovers (`<device id name type status />`
+    lines, read on a thread of its own and posted to the UI thread): a row
+    per device (its name, its address under it, the theme's icon for its
+    type or FontAwesome's), removed when reported gone; the busy
+    animation until the first one. The confirm button pairs it
+    (`batocera-bluetooth trust <mac>`, behind the busy popup) and closes
+    the screen once paired; CANCEL or back closes it.
+  * BLUETOOTH DEVICE LIST (`GuiBluetoothDevices`[^b43-btdevices]): the
+    paired devices of `batocera-bluetooth list`, "(Connected)" for a
+    connected one; a device opens DEVICE OPTIONS (`GuiBluetoothDeviceOptions`:
+    CONNECT or DISCONNECT, FORGET, each after its question, then the list
+    reloaded); REMOVE ALL runs `batocera-config forgetBT`; a line of an
+    older script (`<mac> <name>`) removes that device after a question.
+* **BEHAVIOR**: JOYSTICKS HOTKEYS, RESTRICT JOYSTICKS HOTKEYS TO EXIT,
+  GLOBAL HOTKEYS, KEYBOARDTOPADS.
+  * JOYSTICKS HOTKEYS: a row per HOTKEY + button of
+    `batocera-joysticks-hotkeys` (player 1's actions of
+    `/userdata/system/configs/hotkeys.keys`, else Batocera's), choices
+    DEFAULT (<the default action>), NONE and the actions of `--values`
+    with Batocera's names; saving runs `batocera-joysticks-hotkeys
+    --<button> <action>...` and, for the CONTROL CENTER action, stores
+    the button in `HOTKEY_CONTROLCENTER`.
+  * HOTKEY + the `HOTKEY_CONTROLCENTER` button (`a` by default) of player
+    1's pad runs `batocera-controlcenter` (waited for, as Batocera's main
+    loop does); the event goes no further.
+  * GLOBAL HOTKEYS: DECLARE A NEW GLOBAL HOTKEY (4 s to press the key
+    twice: `batocera-hotkeys --detect`; one key found is added with no
+    action and the menu rebuilt, else NO GLOBAL HOTKEY DETECTED or MORE
+    THAN ONE GLOBAL HOTKEY DETECTED), then the hotkeys of `batocera-hotkeys`
+    device by device (a group per device); saving removes the hotkeys set
+    to NONE (`--remove`, as Batocera cleans them) and sets the others
+    changed (`--set`).
+  * KEYBOARDTOPADS: the encoders `keyboardToPads --search` finds (udev's
+    `ID_INPUT_KEYBOARDTOPADS`: JammaSD, I-PAC...), NO DEVICE FOUND (JAMMASD,
+    IPAC, ...) without one. An encoder opens `GuiKeyboardtopads`[^b43-k2p]:
+    tabs PLAYER 1 to 4 (JOYSTICK NAME, then the 17 pad inputs with their
+    help image and the key giving each, then the keys of other inputs)
+    and HOTKEYS (each action of `batocera-hotkeys --values` and its key);
+    a row waits 4 s for a key on the encoder (`batocera-hotkeys --detect
+    --count 1 --nowait --evformat --device <path>`; no key clears it), the
+    key taken from every other row using it (KEY ASSIGNED TWICE). Closing
+    after a change warns about pads named without keys or keys without a
+    name, saves (`keyboardToPads --set`, pad by pad: the pads after the
+    first unnamed or empty one removed with `--device-keep`) and asks to
+    plug the encoder again.
+* Batocera bugs fixed: user text and device values reach the scripts
+  quoted for the shell (addresses, encoder names, keys, configurations);
+  closing PAIR A BLUETOOTH DEVICE MANUALLY ran only `stop_live_devices`,
+  which ends the script's `tail` but leaves the agent's discovery on (the
+  script exits without signaling it): the listing runs in a process group
+  of its own and is interrupted first (`SIGINT`), so the script's own
+  handler ends the discovery and removes its files; a device announced
+  again (its name learned later) got a second row, it is replaced;
+  JOYSTICKS HOTKEYS wrote `hotkeys.keys` on every close of the menu,
+  freezing the actions shown as DEFAULT to the current defaults: it is
+  written when a choice changed; in the keyboard-to-pads editor, a new key
+  for an input kept the input's former key, so both gave the input once
+  saved while the row showed the new one: the former key is removed.
+* The owner's cabinet: `/userdata/system/configs/evmapy/any.keys` (player
+  1's hotkeys copied to players 2 to 4) is not touched by JOYSTICKS
+  HOTKEYS, which changes player 1's actions in `hotkeys.keys` only; a
+  hotkey changed there is not followed by players 2 to 4 until
+  `any.keys` is edited the same way (as with Batocera's ES).
+* Cost: nothing until a submenu opens; each runs its scripts when it
+  opens and saves (on the UI thread as Batocera, the scans, detections,
+  pairing and removals behind the busy popup on the shared worker). The
+  live device list: one thread blocked on the script's output while the
+  screen is open (no polling), stopped when it closes; the automatic
+  pairing: one thread for the script's minute. The control center check:
+  a map lookup per joystick button event, on a Batocera installation
+  only.
+
 # Verification
 
 Unit tests: `installation` (marker, compositor variables, launch command
@@ -521,7 +806,21 @@ on save, quit rows, plane mode, controllers; the system tools in
 decorations, downloads, update flow, DMD, multi-screen, LED rows,
 backup, install, eject, format), `content_installer` (script jobs and
 progress lines), `software` (driver information) and `system_view`
-(help prompts).
+(help prompts, netplay prompts, X, action); `gui_menu::batocera` also
+checks NETPLAY SETTINGS and the Wi-Fi picker from WIFI SSID;
+`file_data::netplay` (modes, rules, commands), `gui_net_play`
+(lobby JSON, LAN answers, matching, list), `gui_net_play_settings` (rows,
+relay keys, relay file), `gui_game_options` (START A NETPLAY GAME);
+`keyboard_mapping` (load, save keeping the unknown actions and members,
+`.p2k.cfg`, game and system files), `gui_keyboard_layout` (cursor moves,
+key colors), `gui_key_mapping_editor` (rows, read-only view, delete, save
+on back and START, DELETE); `api_system` (Bluetooth, hotkey and
+keyboard-to-pads commands and outputs as on the cabinet, the live list's
+stop), `threaded_bluetooth`, `gui_wifi`, `gui_bluetooth_pair`,
+`gui_bluetooth_devices` (with the device options),
+`gui_controllers_settings::batocera` (entries, hotkey choices, writes,
+global hotkey declaration, encoders) and `gui_keyboardtopads` (pages, key
+moves, save on close).
 
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^settings-startup]: Batocera settings and startup
@@ -539,3 +838,19 @@ progress lines), `software` (driver information) and `system_view`
 [^b43-guimenu]: Batocera 43.1 GuiMenu.cpp (main menu, game, UI, sound, network, updates, system, developer and quit menus)
 [^b43-apisystem]: Batocera 43.1 ApiSystem.cpp (the scripts and their arguments)
 [^b43-systemview]: Batocera 43.1 SystemView.cpp (getHelpPrompts, input)
+[^b43-guinetplay]: Batocera 43.1 GuiNetPlay.cpp (the netplay lobby)
+[^b43-guinetplaysettings]: Batocera 43.1 GuiNetPlaySettings.cpp
+[^b43-filedata]: Batocera 43.1 FileData.cpp (isNetplaySupported, getlaunchCommand)
+[^b43-viewcontroller]: Batocera 43.1 ViewController.cpp (launch)
+[^b43-gameoptions]: Batocera 43.1 GuiGameOptions.cpp (START A NETPLAY GAME, padtokey entries)
+[^b43-relays]: Batocera 43.1 community_relay_servers.xml
+[^b43-keyboardmapping]: Batocera 43.1 KeyboardMapping.cpp (KeyMappingFile)
+[^b43-keymappingeditor]: Batocera 43.1 GuiKeyMappingEditor.cpp
+[^b43-keyboardlayout]: Batocera 43.1 GuiKeyboardLayout.cpp (key picker)
+[^b43-filedata-keys]: Batocera 43.1 FileData.cpp (getKeyboardMappingFilePath, hasKeyboardMapping, p2k files)
+[^b43-guiwifi]: Batocera 43.1 GuiWifi.cpp
+[^b43-threadedbt]: Batocera 43.1 ThreadedBluetooth.cpp
+[^b43-btpair]: Batocera 43.1 GuiBluetoothPair.cpp
+[^b43-btdevices]: Batocera 43.1 GuiBluetoothDevices.cpp and GuiBluetoothDeviceOptions.cpp
+[^b43-k2p]: Batocera 43.1 GuiKeyboardtopads.cpp
+[^b43-controllers]: Batocera 43.1 GuiControllersSettings.cpp
