@@ -558,7 +558,16 @@ model changed, same behavior:
   instead of comparing every declared key. `create_from_xml` borrows the
   values from the parsed document and stores them at once. Cost: 72 more
   bytes inline per file (the offsets), against 400 to 700 bytes of heap
-  saved.
+  saved. The buffer is allocated zeroed (an exact-size iterator: still
+  one allocation) and then filled, so no uninitialized memory is
+  involved; the memset of a few hundred bytes per file is not
+  measurable. Reading a value back skips its UTF-8 validation
+  (`from_utf8_unchecked`, the buffer holds whole `str`s written by
+  `build`, checked by a `debug_assert!`): `get` runs inside the sort
+  comparators, and validating both values made a 10,000-game sort by
+  name about twice as slow on the development PC (x86-64, 20 sorts:
+  43-55 ms unchecked, 87-119 ms checked). A DE10-Nano measurement is
+  still to do.
 * `FileFilterIndex::getIndexableKey`: ES upper-cases and trims each value
   in two or three copies, ten keys per game, for every system and auto
   collection (370 k allocations); trimmed in place and copied once now,

@@ -487,18 +487,16 @@ impl Values {
         let text: usize = own_parts().map(<[u8]>::len).sum();
         u32::try_from(text).ok()?;
         let len = text + count * END_BYTES;
-        let mut data = Arc::<[u8]>::new_uninit_slice(len);
+        // an exact-size iterator: one allocation of `len` zeroed bytes
+        let mut data: Arc<[u8]> = std::iter::repeat_n(0, len).collect();
         let out = Arc::get_mut(&mut data).expect("a new Arc is unique");
         let mut end = 0;
         for (k, part) in own_parts().enumerate() {
-            write_bytes(&mut out[end..end + part.len()], part);
+            out[end..end + part.len()].copy_from_slice(part);
             end += part.len();
             let at = len - (k + 1) * END_BYTES;
-            write_bytes(&mut out[at..at + END_BYTES], &(end as u32).to_le_bytes());
+            out[at..at + END_BYTES].copy_from_slice(&(end as u32).to_le_bytes());
         }
-        // SAFETY: the text and the offsets cover the `len` bytes, all
-        // written above.
-        let data = unsafe { data.assume_init() };
         Some(Self {
             own,
             data: Some(data),
@@ -530,6 +528,9 @@ impl Values {
         let k = (self.own & ((1 << i) - 1)).count_ones() as usize;
         let start = if k == 0 { 0 } else { Self::end(data, k - 1) };
         let value = &data[start..Self::end(data, k)];
+        // Kept unchecked: `get` runs in the sort comparators, where
+        // validating both values doubled the time of a 10,000-game sort.
+        debug_assert!(std::str::from_utf8(value).is_ok());
         // SAFETY: `build` wrote whole `str`s end to end from the start of
         // the buffer and the offsets where each ends: `value` is one of
         // them.
@@ -557,17 +558,6 @@ impl Values {
         if let Some(values) = Self::build(own, &parts) {
             *self = values;
         }
-    }
-}
-
-/// Copies `bytes` into `out` (of the same length), a `memcpy`.
-fn write_bytes(out: &mut [std::mem::MaybeUninit<u8>], bytes: &[u8]) {
-    assert_eq!(out.len(), bytes.len());
-    // SAFETY: `out` and `bytes` have the same length and do not overlap
-    // (`out` is borrowed mutably); `MaybeUninit<u8>` has the layout of
-    // `u8`.
-    unsafe {
-        std::ptr::copy_nonoverlapping(bytes.as_ptr(), out.as_mut_ptr().cast::<u8>(), bytes.len());
     }
 }
 
