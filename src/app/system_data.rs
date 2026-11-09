@@ -1761,42 +1761,44 @@ impl SystemData {
         let systems = system_vector();
         // ES bug fixed: a system missing from the vector starts from end()
         // (undefined behavior in ES); here it wraps to the first one.
-        let mut it = self
-            .get_iterator(&systems)
-            .unwrap_or(systems.len().wrapping_sub(1));
+        let start = self.get_iterator(&systems);
+        let mut it = start.unwrap_or(systems.len().wrapping_sub(1));
 
-        loop {
+        // ES bug fixed: with no visible system (kid mode without kid
+        // games, favorites disabled) ES loops forever; here the search
+        // stops after one round and stays on this system
+        for _ in 0..systems.len() {
             it = it.wrapping_add(1);
             if it >= systems.len() {
                 it = 0;
             }
             if systems[it].is_visible() {
-                break;
+                // as we are starting in a valid gamelistview, this will always succeed, even if we have to come full circle.
+                return systems[it].clone();
             }
         }
-        // as we are starting in a valid gamelistview, this will always succeed, even if we have to come full circle.
-
-        systems[it].clone()
+        systems[start.unwrap_or(0)].clone()
     }
 
     /// `getPrev()`: the previous visible system, wrapping around.
     pub fn get_prev(&self) -> SystemDataRef {
         let systems = system_vector();
-        let mut it = self.get_iterator(&systems).unwrap_or(0);
+        let start = self.get_iterator(&systems);
+        let mut it = start.unwrap_or(0);
 
-        loop {
+        // ES bug fixed: one round at most (see `get_next`)
+        for _ in 0..systems.len() {
             if it == 0 {
                 it = systems.len() - 1;
             } else {
                 it -= 1;
             }
             if systems[it].is_visible() {
-                break;
+                // as we are starting in a valid gamelistview, this will always succeed, even if we have to come full circle.
+                return systems[it].clone();
             }
         }
-        // as we are starting in a valid gamelistview, this will always succeed, even if we have to come full circle.
-
-        systems[it].clone()
+        systems[start.unwrap_or(0)].clone()
     }
 
     /// `getGamelistPath(forWrite)` (Batocera's order, D14):

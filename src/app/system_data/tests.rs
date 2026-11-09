@@ -1086,6 +1086,21 @@ fn random_games_and_systems_navigation() {
     assert!(Rc::ptr_eq(&nes.get_next(), &snes));
     assert!(Rc::ptr_eq(&snes.get_prev(), &nes));
     settings::set_bool("ForceKiosk", false);
+
+    // ES bug fixed: no visible system at all, the search stops (ES spins
+    // forever) and stays on the system
+    with_system_vector(|v| {
+        v.clear();
+        v.extend([nes.clone(), snes.clone()]);
+    });
+    nes.hidden.set(true);
+    snes.hidden.set(true);
+    assert!(Rc::ptr_eq(&nes.get_next(), &nes));
+    assert!(Rc::ptr_eq(&snes.get_prev(), &snes));
+    assert!(Rc::ptr_eq(&coll.get_next(), &nes));
+    assert!(Rc::ptr_eq(&coll.get_prev(), &nes));
+    nes.hidden.set(false);
+    snes.hidden.set(false);
     with_system_vector(Vec::clear);
 }
 
