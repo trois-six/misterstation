@@ -75,6 +75,12 @@ pub trait ScreenSaver {
     fn get_current_game(&mut self) -> Option<FileDataRef>;
     fn select_game(&mut self, launch: bool);
     fn input_during_screensaver(&mut self, config: &InputConfig, input: Input) -> bool;
+    /// Not in ES: whether [`render_screen_saver`](Self::render_screen_saver)
+    /// now covers the whole screen with opaque pixels, so that nothing
+    /// drawn before it can show (see `window_impl::render`).
+    fn hides_screen(&mut self) -> bool {
+        false
+    }
 }
 
 /// `Window::InfoPopup`.

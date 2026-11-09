@@ -540,8 +540,20 @@ pub(super) fn render() {
         )
     });
 
+    // Deliberate difference (performance): under a screensaver that
+    // covers the screen with opaque pixels (black, slideshow, video: not
+    // dim), the GUIs, the help and the frame rate it hides are not drawn
+    // (they are still updated: their timers and animations run as in ES).
+    // ES draws them on every frame under it; their commands were recorded
+    // and compared, and their frames drawn, for nothing (60 Hz for hours
+    // when an animated view sits under the screensaver).
+    let hidden = with(|w| w.render_screen_saver)
+        && screen_saver().is_some_and(|ss| ss.borrow_mut().hides_screen());
+
     // draw only bottom and top of GuiStack (if they are different)
-    if let (Some(bottom), Some(top)) = (bottom, top) {
+    if hidden {
+        // (only the screensaver shows)
+    } else if let (Some(bottom), Some(top)) = (bottom, top) {
         let single = Rc::ptr_eq(&bottom, &top);
         // Batocera: the frozen screen processed by the menu theme's
         // `fadeShader` replaces the bottom GUI while a menu is open
@@ -564,11 +576,11 @@ pub(super) fn render() {
     // Batocera: the Sinden border of a light gun (nothing without one)
     let _margin = crate::core::gun_manager::render_borders(with(|w| w.render_screen_saver));
 
-    if !with(|w| w.rendered_help_prompts) {
+    if !hidden && !with(|w| w.rendered_help_prompts) {
         help().borrow_mut().render(&transform);
     }
 
-    if settings::get_bool("DrawFramerate") {
+    if !hidden && settings::get_bool("DrawFramerate") {
         with(|w| {
             if let Some(cache) = &w.frame_data_text {
                 fps_overlay::render(cache);
@@ -1143,6 +1155,7 @@ mod tests {
         log: Log,
         active: bool,
         consume: bool,
+        hides: bool,
     }
 
     impl ScreenSaver for FakeSaver {
@@ -1170,6 +1183,9 @@ mod tests {
         fn select_game(&mut self, _launch: bool) {}
         fn input_during_screensaver(&mut self, _config: &InputConfig, _input: Input) -> bool {
             self.consume
+        }
+        fn hides_screen(&mut self) -> bool {
+            self.hides
         }
     }
 
@@ -1294,6 +1310,7 @@ mod tests {
             log: log.clone(),
             active: true,
             consume: true,
+            hides: false,
         }));
         window::set_screen_saver(saver.clone());
         window::input(&cfg, key(SDLK_a, 1));
@@ -1356,6 +1373,7 @@ mod tests {
             log: log.clone(),
             active: false,
             consume: false,
+            hides: false,
         })));
 
         // average starts at 10
@@ -1430,6 +1448,47 @@ mod tests {
     }
 
     #[test]
+    fn nothing_is_drawn_under_an_opaque_screensaver() {
+        let _lock = test_util::settings_lock();
+        let rec = Recorder::install(1280, 720);
+        assert!(init());
+        let log = Log::default();
+        let _bottom = push("bottom", &log, &[("a", "select")]);
+        let saver = Rc::new(RefCell::new(FakeSaver {
+            log: log.clone(),
+            active: true,
+            consume: false,
+            hides: false,
+        }));
+        window::set_screen_saver(saver.clone());
+        settings::set_int("ScreenSaverTime", 1000);
+        with(|w| w.time_since_last_input = 1000);
+        window::render();
+        assert_eq!(take(&log), ["bottom render", "bottom ss-on", "saver start"]);
+        // a screensaver that does not cover the screen (dim): drawn under it
+        window::render();
+        assert_eq!(take(&log), ["bottom render"]);
+        let dim = rec.frame().len();
+        // an opaque one: neither the GUIs nor the help are drawn, the GUIs
+        // are still updated
+        saver.borrow_mut().hides = true;
+        window::render();
+        assert!(take(&log).is_empty());
+        assert!(rec.frame().len() < dim);
+        update(16);
+        let updated = take(&log);
+        assert!(
+            updated.iter().any(|l| l == "bottom update 16"),
+            "{updated:?}"
+        );
+        // drawn again once it no longer hides them
+        saver.borrow_mut().hides = false;
+        window::render();
+        assert_eq!(take(&log), ["bottom render"]);
+        settings::set_int("ScreenSaverTime", 5 * settings::ONE_MINUTE_IN_MS);
+    }
+
+    #[test]
     fn render_layers_screensaver_and_sleep() {
         let _lock = test_util::settings_lock();
         let rec = Recorder::install(1280, 720);
@@ -1449,6 +1508,7 @@ mod tests {
             log: log.clone(),
             active: false,
             consume: false,
+            hides: false,
         })));
         settings::set_int("ScreenSaverTime", 1000);
         settings::set_int("SystemSleepTime", 2000);
@@ -1544,6 +1604,7 @@ mod tests {
             log: log.clone(),
             active: false,
             consume: false,
+            hides: false,
         })));
         settings::set_int("ScreenSaverTime", 1000);
         with(|w| w.time_since_last_input = 999);

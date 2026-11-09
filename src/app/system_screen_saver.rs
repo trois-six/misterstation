@@ -862,6 +862,15 @@ impl ScreenSaver for SystemScreenSaver {
         }
     }
 
+    /// Not in ES: running (any state but inactive), every behavior but
+    /// "dim" draws an opaque black rectangle over the whole screen first
+    /// (`setBackground`, or the black screensaver's rectangle) in
+    /// [`render_screen_saver`](Self::render_screen_saver).
+    fn hides_screen(&mut self) -> bool {
+        self.state != State::Inactive
+            && !settings::get_string_with("ScreenSaverBehavior", |b| b == "dim")
+    }
+
     /// `allowSleep()`.
     fn allow_sleep(&mut self) -> bool {
         //return false;
