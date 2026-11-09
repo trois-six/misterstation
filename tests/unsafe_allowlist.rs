@@ -43,8 +43,6 @@ const ALLOWED: &[&str] = &[
     "src/core/components/web_image_component.rs",
     "src/core/components/window_overlays.rs",
     "src/core/guis/gui_text_edit_popup_keyboard/tests.rs",
-    "src/core/gun_manager.rs",
-    "src/core/gun_manager/tests.rs",
     "src/core/input_manager/tests.rs",
     "src/core/locale.rs",
     "src/core/perf_stats.rs",

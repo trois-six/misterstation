@@ -38,7 +38,7 @@
 //! GUI elements with the gun) is not ported, see the porting notes.
 
 use std::cell::RefCell;
-use std::os::fd::{AsRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsFd, OwnedFd};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -57,6 +57,8 @@ use super::settings;
 use super::system_conf;
 use super::window;
 use crate::core::locale::tr;
+use crate::core::sys::input::{self, InputEvent};
+use crate::core::sys::{self, EventFd};
 
 /// Linux input codes (`linux/input-event-codes.h`).
 pub mod codes {
@@ -233,7 +235,8 @@ type Opener = fn(&str) -> Option<OpenedGun>;
 
 /// The reader thread and what it shares with the UI thread.
 struct Reader {
-    stop: OwnedFd,
+    /// Ends the thread's wait (it holds a clone).
+    stop: Arc<EventFd>,
     /// Returns the descriptors it still reads when stopped.
     handle: Option<std::thread::JoinHandle<Vec<(String, OwnedFd)>>>,
 }
@@ -241,7 +244,7 @@ struct Reader {
 impl Reader {
     /// Stops the thread; the descriptors it was reading.
     fn stop_and_take(mut self) -> Vec<(String, OwnedFd)> {
-        wake_fd(self.stop.as_raw_fd());
+        self.stop.signal();
         self.handle
             .take()
             .and_then(|h| h.join().ok())
@@ -251,7 +254,7 @@ impl Reader {
 
 impl Drop for Reader {
     fn drop(&mut self) {
-        wake_fd(self.stop.as_raw_fd());
+        self.stop.signal();
         if let Some(handle) = self.handle.take() {
             let _ = handle.join();
         }
@@ -496,58 +499,37 @@ fn opener() -> Opener {
 
 /// `udev_addGun`: opens the node and checks it has absolute X and Y axes.
 fn open_device(devnode: &str) -> Option<OpenedGun> {
-    use crate::core::backend::evdev::AbsInfo;
-    use std::os::fd::FromRawFd;
+    use std::os::unix::fs::OpenOptionsExt;
 
     // check that devnode is of form /dev/input/eventXX (to not include
     // devices aliases)
     if !devnode.starts_with("/dev/input/event") {
         return None;
     }
-    let path = std::ffi::CString::new(devnode).ok()?;
-    // SAFETY: plain syscall on a NUL-terminated path; the result is checked.
-    let raw = unsafe {
-        libc::open(
-            path.as_ptr(),
-            libc::O_RDONLY | libc::O_NONBLOCK | libc::O_CLOEXEC,
-        )
-    };
-    if raw < 0 {
-        return None;
-    }
-    // SAFETY: `raw` is a descriptor this function just opened.
-    let fd = unsafe { OwnedFd::from_raw_fd(raw) };
+    let fd = OwnedFd::from(
+        std::fs::OpenOptions::new()
+            .read(true)
+            .custom_flags(libc::O_NONBLOCK)
+            .open(devnode)
+            .ok()?,
+    );
 
     // check absolute capabilities x and y
     let mut abscaps = [0u8; 8];
-    // SAFETY: the buffer is as large as the size in the request.
-    if !unsafe {
-        ioctl_read(
-            raw,
-            eviocgbit(u32::from(EV_ABS), abscaps.len()),
-            abscaps.as_mut_ptr(),
-        )
-    } {
-        return None;
-    }
+    input::get_bit(&fd, EV_ABS as u8, &mut abscaps).ok()?;
     if abscaps[0] & 0b11 != 0b11 {
         return None;
     }
 
     let mut ident = [0u8; 256];
-    // SAFETY: the buffer is as large as the size in the request.
-    let name = if unsafe { ioctl_read(raw, eviocgname(ident.len()), ident.as_mut_ptr()) } {
+    let name = if input::get_name(&fd, &mut ident).is_ok() {
         let end = ident.iter().position(|&b| b == 0).unwrap_or(ident.len());
         String::from_utf8_lossy(&ident[..end]).into_owned()
     } else {
         String::new()
     };
 
-    let abs = |axis: u16| {
-        let mut info = AbsInfo::default();
-        // SAFETY: `info` is a `struct input_absinfo`, the request's size.
-        unsafe { ioctl_read(raw, eviocgabs(usize::from(axis)), &mut info) }.then_some(info)
-    };
+    let abs = |axis: u16| input::get_abs(&fd, axis as u8).ok();
     let x = abs(ABS_X)?;
     let y = abs(ABS_Y)?;
     Some(OpenedGun {
@@ -566,49 +548,6 @@ fn open_device(devnode: &str) -> Option<OpenedGun> {
     })
 }
 
-/// `_IOC(_IOC_READ, 'E', nr, size)`.
-const fn ioc_read(nr: u32, size: usize) -> u32 {
-    2 << 30 | (size as u32) << 16 | (b'E' as u32) << 8 | nr
-}
-const fn eviocgname(len: usize) -> u32 {
-    ioc_read(0x06, len)
-}
-const fn eviocgbit(ev: u32, len: usize) -> u32 {
-    ioc_read(0x20 + ev, len)
-}
-const fn eviocgabs(abs: usize) -> u32 {
-    ioc_read(0x40 + abs as u32, 24)
-}
-
-/// `ioctl(fd, request, ptr)`, whether it succeeded.
-///
-/// # Safety
-/// `ptr` must point to a writable object of the size encoded in `request`.
-unsafe fn ioctl_read<T>(fd: RawFd, request: u32, ptr: *mut T) -> bool {
-    // The request parameter is `c_ulong` on glibc and `c_int` on musl.
-    // SAFETY: the caller's contract (`ptr` is valid for the request).
-    unsafe { libc::ioctl(fd, request as _, ptr) >= 0 }
-}
-
-/// `struct input_event`: the kernel ABI uses two native `long`s for the
-/// timestamp, even with a 64-bit `time_t` on a 32-bit libc (musl armv7).
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-struct InputEvent {
-    sec: libc::c_ulong,
-    usec: libc::c_ulong,
-    kind: u16,
-    code: u16,
-    value: i32,
-}
-
-/// Signals an `eventfd`.
-fn wake_fd(fd: RawFd) {
-    let one: u64 = 1;
-    // SAFETY: writes 8 bytes from a valid `u64` to an eventfd.
-    unsafe { libc::write(fd, (&one as *const u64).cast(), 8) };
-}
-
 /// Replaces the reader thread by one reading the guns: the descriptors
 /// the old thread had (for the guns still present) and `opened`. No thread
 /// when there is no gun.
@@ -622,22 +561,21 @@ fn restart_reader(opened: Vec<(String, OwnedFd)>) {
         return;
     }
 
-    // SAFETY: plain syscall; the result is checked.
-    let stop = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
-    if stop < 0 {
-        log::error!("GunManager: eventfd: {}", std::io::Error::last_os_error());
-        return;
-    }
-    // SAFETY: `stop` was just created.
-    let stop = unsafe { <OwnedFd as std::os::fd::FromRawFd>::from_raw_fd(stop) };
-    let stop_raw = stop.as_raw_fd();
+    let stop = match EventFd::new() {
+        Ok(stop) => Arc::new(stop),
+        Err(e) => {
+            log::error!("GunManager: eventfd: {e}");
+            return;
+        }
+    };
+    let thread_stop = stop.clone();
     let inbox: Inbox = Arc::new(Mutex::new(Vec::new()));
     let pending = Arc::new(AtomicBool::new(false));
     let ui = window::ui_thread();
     let handle = std::thread::Builder::new()
         .name("guns".to_owned())
         .stack_size(64 * 1024)
-        .spawn(move || read_loop(fds, stop_raw, &inbox, &pending, &ui))
+        .spawn(move || read_loop(fds, &thread_stop, &inbox, &pending, &ui))
         .ok();
     with(|s| s.reader = Some(Reader { stop, handle }));
 }
@@ -647,7 +585,7 @@ fn restart_reader(opened: Vec<(String, OwnedFd)>) {
 /// last event (crosshairs hidden).
 fn read_loop(
     mut fds: Vec<(String, OwnedFd)>,
-    stop: RawFd,
+    stop: &EventFd,
     inbox: &Inbox,
     pending: &Arc<AtomicBool>,
     ui: &window::UiThread,
@@ -655,27 +593,14 @@ fn read_loop(
     let mut timeout: i32 = -1;
     let mut buf = [InputEvent::default(); 64];
     loop {
-        let mut pollfds: Vec<libc::pollfd> = fds
-            .iter()
-            .map(|(_, fd)| libc::pollfd {
-                fd: fd.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            })
-            .collect();
-        pollfds.push(libc::pollfd {
-            fd: stop,
-            events: libc::POLLIN,
-            revents: 0,
-        });
-        // SAFETY: `pollfds` is a valid array of `pollfd`.
-        let n = unsafe { libc::poll(pollfds.as_mut_ptr(), pollfds.len() as libc::nfds_t, timeout) };
-        if n < 0 {
-            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
-                continue;
-            }
-            return fds;
-        }
+        let mut pollfds: Vec<libc::pollfd> =
+            fds.iter().map(|(_, fd)| sys::poll_entry(fd)).collect();
+        pollfds.push(sys::poll_entry(stop));
+        let n = match sys::poll(&mut pollfds, timeout) {
+            Ok(n) => n,
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(_) => return fds,
+        };
         if pollfds.last().is_some_and(|p| p.revents != 0) {
             // stopped: the descriptors go back to the UI thread
             return fds;
@@ -691,31 +616,31 @@ fn read_loop(
             if p.revents == 0 {
                 continue;
             }
-            let fd = p.fd;
+            let fd = fds[i].1.as_fd();
             let mut events = Vec::new();
             let mut alive = p.revents & (libc::POLLERR | libc::POLLHUP | libc::POLLNVAL) == 0;
             loop {
-                let size = std::mem::size_of_val(&buf);
-                // SAFETY: `buf` is valid for `size` bytes of plain data.
-                let r = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), size) };
-                if r < 0 {
-                    let errno = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
-                    if errno != libc::EAGAIN && errno != libc::EINTR {
+                let count = match input::read_events(fd, &mut buf) {
+                    Ok(0) => {
                         alive = false;
+                        break;
                     }
-                    break;
-                }
-                if r == 0 {
-                    alive = false;
-                    break;
-                }
-                let count = r as usize / std::mem::size_of::<InputEvent>();
+                    Ok(count) => count,
+                    Err(e) => {
+                        let errno = e.raw_os_error().unwrap_or(0);
+                        if errno != libc::EAGAIN && errno != libc::EINTR {
+                            alive = false;
+                        }
+                        break;
+                    }
+                };
                 events.extend(buf[..count].iter().map(|e| RawEvent {
                     kind: e.kind,
                     code: e.code,
                     value: e.value,
                 }));
-                if (r as usize) < size {
+                // the kernel returns whole events: fewer than asked, drained
+                if count < buf.len() {
                     break;
                 }
             }

@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:56:20Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:10:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -184,7 +184,10 @@ once 5 s after the last event to hide the crosshairs; positions come
 from the `ABS_X` / `ABS_Y` events. Without a gun: no thread, no
 descriptor. Each event is applied in order, so a press and its release
 read together are two inputs (Batocera compared states once per frame
-and lost such clicks).
+and lost such clicks). The node's `EVIOCG*` requests, its events and the
+thread's stop `eventfd` go through `core::sys` (`input`, `EventFd`,
+`poll`): `gun_manager` holds no `unsafe` code, and the thread owns a
+clone of its stop descriptor instead of a raw number.
 
 ## Sinden border (I13)
 

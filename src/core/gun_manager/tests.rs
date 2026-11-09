@@ -2,7 +2,6 @@
 //! a fake sysfs / udev tree, and the ES inputs a gun produces.
 
 use std::cell::RefCell;
-use std::os::fd::FromRawFd;
 
 use super::*;
 use crate::core::backend::{Event, EventSource, JoystickId, JoystickInfo};
@@ -160,16 +159,13 @@ impl EventSource for NoDevices {
 
 /// Opens every gun as an idle `eventfd`, X and Y from 0 to 100 at 50.
 fn fake_open(devnode: &str) -> Option<OpenedGun> {
-    // SAFETY: plain syscall; checked below.
-    let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
-    assert!(fd >= 0);
+    let fd = crate::core::sys::EventFd::new().unwrap();
     let range = AxisRange {
         minimum: 0,
         maximum: 100,
     };
     Some(OpenedGun {
-        // SAFETY: `fd` was just created.
-        fd: unsafe { OwnedFd::from_raw_fd(fd) },
+        fd: OwnedFd::from(fd),
         name: format!("Gun {devnode}"),
         x_range: range,
         y_range: range,
