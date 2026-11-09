@@ -47,13 +47,26 @@ fn resolve(path: &Path) -> io::Result<PathBuf> {
 /// the new file (`0o600` for `/etc/shadow`); `None` keeps those of the
 /// existing file. See the module documentation.
 pub fn write_atomic(path: &Path, data: &[u8], mode: Option<u32>) -> io::Result<()> {
-    let target = resolve(path)?;
+    write_to(&resolve(path)?, data, mode)
+}
+
+/// [`write_atomic`] without following a symlink at `path`: the link
+/// itself is replaced. For files found on drives that are not trusted
+/// (a USB stick's `.downloader_db.json` linking to the kernel).
+pub fn replace_atomic(path: &Path, data: &[u8], mode: Option<u32>) -> io::Result<()> {
+    write_to(path, data, mode)
+}
+
+fn write_to(target: &Path, data: &[u8], mode: Option<u32>) -> io::Result<()> {
+    // `write_atomic` resolved its symlink already; a link `replace_atomic`
+    // replaces has no permissions worth keeping
     let wanted = mode.or_else(|| {
-        std::fs::metadata(&target)
+        std::fs::symlink_metadata(target)
             .ok()
+            .filter(std::fs::Metadata::is_file)
             .map(|m| m.permissions().mode() & 0o7777)
     });
-    let tmp = temp_path(&target);
+    let tmp = temp_path(target);
     let result = (|| {
         let mut options = OpenOptions::new();
         options.write(true).create_new(true);
@@ -74,13 +87,13 @@ pub fn write_atomic(path: &Path, data: &[u8], mode: Option<u32>) -> io::Result<(
         file.write_all(data)?;
         file.sync_all()?;
         drop(file);
-        std::fs::rename(&tmp, &target)
+        std::fs::rename(&tmp, target)
     })();
     if let Err(e) = result {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
-    sync_parent(&target);
+    sync_parent(target);
     Ok(())
 }
 
@@ -151,6 +164,20 @@ mod tests {
                 .is_symlink()
         );
         assert_eq!(std::fs::read(&target).unwrap(), b"TZif");
+    }
+
+    #[test]
+    fn replace_replaces_the_symlink_itself() {
+        let t = tempfile::tempdir().unwrap();
+        let kernel = t.path().join("zImage_dtb");
+        std::fs::write(&kernel, "kernel").unwrap();
+        let link = t.path().join(".downloader_db.json");
+        symlink(&kernel, &link).unwrap();
+        replace_atomic(&link, b"{}", None).unwrap();
+        assert_eq!(std::fs::read(&kernel).unwrap(), b"kernel");
+        assert!(std::fs::symlink_metadata(&link).unwrap().is_file());
+        assert_eq!(std::fs::read(&link).unwrap(), b"{}");
+        assert!(leftovers(t.path()).is_empty());
     }
 
     #[test]

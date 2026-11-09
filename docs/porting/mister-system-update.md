@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T10:41:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:24:27Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -340,6 +340,42 @@ menu).
   memory, space or the expected disk layout; Downloader's
   `linux.img.new` + `rsync` + `updateboot` + `mv` sequence is otherwise
   the same.
+
+# Downloader bugs fixed
+
+The updater runs as root and reads third-party databases, USB sticks and
+network shares, so what lets one of them write, truncate or delete files
+outside what a database may install is a bug, fixed here (marked
+`// Downloader bug fixed:` in the code). None changes anything for a
+well-formed database.
+
+* An archive's `target_folder_path` follows the path rules of the
+  database's files (`./` is the base; `linux/`, absolute paths and `..`
+  are refused, as is a folder whose files would be refused), and an
+  `extract_all_contents` archive only extracts the files its summary
+  lists with a valid path (Downloader extracted every member, unchecked,
+  under an unchecked folder).
+* A file's `tmp` and `backup` must be bare file names, next to the file
+  (`MiSTer.new`, `.MiSTer.old`); Downloader took any path relative to the
+  drive, so a database could truncate and delete any file (`tmp` with a
+  wrong hash) or replace one with the file it updates (`backup`).
+* Paths already on the card with the right hash are validated like the
+  ones fetched (Downloader recorded them unchecked); invalid folders are
+  neither created nor recorded; recorded files and folders whose path is
+  invalid (absolute, `..`, `linux/`, another database's `MiSTer`...),
+  from the store or from a drive's store, are never removed.
+* Files are never written through a symlink: temporary and backup files
+  replace a link at their path (`O_EXCL`), archive members too, and store
+  files replace the link (a `.downloader_db.json` on a USB stick linking
+  to `linux/zImage_dtb` had the kernel overwritten).
+* Database and summary transfers, and the JSON a zipped one inflates to,
+  are refused past 64 MiB, a drive's store file too; downloads stop as
+  soon as they pass their declared size (Downloader compared it at the
+  end, after filling `/tmp` or the card).
+* A store of the wrong shape (`"files": []`, `"external": 5`, a `null`
+  database, here or on a drive) is repaired: those members start empty,
+  as an unreadable store does, instead of failing the update after the
+  files were installed.
 
 # Tests
 

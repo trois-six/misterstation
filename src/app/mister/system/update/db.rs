@@ -360,10 +360,45 @@ pub fn check_zip_description(desc: &mut Json, db_id: &str, zip_id: &str) -> Resu
     if let Some(Json::Obj(sf)) = m.get("summary_file") {
         check_file_info(sf, "Summary file", &e)?;
     }
+    // Downloader bug fixed: the folder an `extract_all_contents` archive is
+    // extracted to was never validated, so a database could extract into
+    // `linux/` (`user-startup.sh` runs as root at boot) or any absolute
+    // path. It now follows the rules of the database's file paths.
+    match m.get("target_folder_path") {
+        None => {}
+        Some(Json::Str(t)) if check_target_folder(db_id, t).is_some() => {}
+        Some(_) => {
+            return Err(e(
+                "It needs to contain a valid \"target_folder_path\" field.",
+            ));
+        }
+    }
     if m.get("path").is_some_and(|p| p.as_str() != Some("pext")) {
         m.remove("path");
     }
     Ok(())
+}
+
+/// An archive's `target_folder_path` as a folder relative to the base
+/// (`""` for the base itself: `./`), `None` when the database may not
+/// install files in it (absolute, `..`, `linux/`, or anything
+/// [`validate_path`] refuses for a file in it).
+pub fn check_target_folder(db_id: &str, target: &str) -> Option<String> {
+    if target.starts_with(['/', '\\']) {
+        return None;
+    }
+    let folder = target
+        .split('/')
+        .filter(|p| !p.is_empty() && *p != ".")
+        .collect::<Vec<_>>()
+        .join("/");
+    if folder.is_empty() {
+        return Some(folder);
+    }
+    // a file in it must be valid too: `linux` alone is a valid folder
+    validate_path(db_id, &folder).ok()?;
+    validate_path(db_id, &format!("{folder}/_")).ok()?;
+    Some(folder)
 }
 
 fn check_file_info(info: &Map, what: &str, e: &dyn Fn(&str) -> DbError) -> Result<(), DbError> {
@@ -434,6 +469,14 @@ pub fn check_file_no_url(path: &str, desc: &Json, db_id: &str) -> Result<(), DbE
     }
     if desc.get("size").and_then(Json::as_i64).is_none() {
         return Err(e("File needs a valid size."));
+    }
+    // Downloader bug fixed: see `PathPkg::temp_path`
+    for field in ["tmp", "backup"] {
+        match desc.get(field) {
+            None => {}
+            Some(Json::Str(name)) if super::paths::is_sibling_name(name) => {}
+            Some(_) => return Err(e(&format!("File needs a valid {field}."))),
+        }
     }
     Ok(())
 }
@@ -652,6 +695,45 @@ mod tests {
     }
 
     #[test]
+    fn archive_target_folders_follow_the_path_rules() {
+        let zip = |target: &str| {
+            parse(
+                format!(
+                    r#"{{"format": "zip", "kind": "extract_all_contents", "description": "d", "target_folder_path": {target}, "contents_file": {{"hash": "h", "size": 1, "url": "https://x/z.zip"}}, "internal_summary": {{"files": {{}}, "folders": {{}}}}}}"#
+                )
+                .as_bytes(),
+            )
+            .unwrap()
+        };
+        for ok in [r#""games/NES/""#, r#""_Arcade""#, r#""./""#] {
+            assert!(
+                check_zip_description(&mut zip(ok), "x", "z").is_ok(),
+                "{ok}"
+            );
+        }
+        assert_eq!(check_target_folder("x", "./").as_deref(), Some(""));
+        assert_eq!(
+            check_target_folder("x", "games/NES/").as_deref(),
+            Some("games/NES")
+        );
+        for bad in [
+            r#""linux/""#,
+            r#""linux/gamecontrollerdb""#,
+            r#""./linux""#,
+            r#""/media/fat/linux""#,
+            r#""games/../linux""#,
+            r#""/""#,
+            r#""..""#,
+            "5",
+        ] {
+            assert!(
+                check_zip_description(&mut zip(bad), "x", "z").is_err(),
+                "{bad}"
+            );
+        }
+    }
+
+    #[test]
     fn path_rules() {
         assert!(validate_path("x", "games/NES/a.nes").is_ok());
         assert!(validate_path("x", "MiSTer").is_err());
@@ -669,6 +751,29 @@ mod tests {
         assert!(check_file_no_url("saves/a.sav", &saves, "x").is_err());
         let saves_ok = parse(br#"{"hash": "h", "size": 1, "overwrite": false}"#).unwrap();
         assert!(check_file_no_url("saves/a.sav", &saves_ok, "x").is_ok());
+    }
+
+    #[test]
+    fn tmp_and_backup_are_bare_file_names() {
+        let entry = |extra: &str| {
+            parse(format!(r#"{{"hash": "h", "size": 1{extra}}}"#).as_bytes()).unwrap()
+        };
+        let ok = entry(r#", "tmp": "MiSTer.new", "backup": ".MiSTer.old""#);
+        assert!(check_file_no_url("MiSTer", &ok, "distribution_mister").is_ok());
+        for bad in [
+            r#", "tmp": "linux/zImage_dtb""#,
+            r#", "backup": "linux/user-startup.sh""#,
+            r#", "tmp": "../../etc/shadow""#,
+            r#", "backup": "..""#,
+            r#", "tmp": """#,
+            r#", "tmp": 1"#,
+            r#", "backup": "a\\b""#,
+        ] {
+            assert!(
+                check_file_no_url("Scripts/x.sh", &entry(bad), "x").is_err(),
+                "{bad}"
+            );
+        }
     }
 
     #[test]

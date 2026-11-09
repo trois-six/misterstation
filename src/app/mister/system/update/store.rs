@@ -92,6 +92,10 @@ impl std::error::Error for StoreError {}
 
 /// Reads the single JSON member of a `*.json.zip` (Downloader refuses a
 /// zipped JSON with more than one member).
+///
+/// Downloader bug fixed: the member was inflated whatever its size (a
+/// few KB can inflate to gigabytes); one larger than
+/// [`fetch::MAX_IN_MEMORY`] is refused.
 pub fn read_single_member<R: io::Read + io::Seek>(reader: R) -> io::Result<Vec<u8>> {
     let mut archive = zip::Archive::open(reader, zip::Options::PYTHON)?;
     if archive.entries.len() != 1 {
@@ -103,11 +107,17 @@ pub fn read_single_member<R: io::Read + io::Seek>(reader: R) -> io::Result<Vec<u
             ),
         ));
     }
-    archive.read_to_vec(0, u64::MAX)
+    archive.read_to_vec(0, super::fetch::MAX_IN_MEMORY)
 }
 
 /// Reads a JSON file, or the single JSON member of a `.zip`.
 pub fn load_json_file(path: &Path) -> io::Result<Json> {
+    load_json_file_max(path, u64::MAX)
+}
+
+/// [`load_json_file`] of a file at most `max` bytes long (an external
+/// drive's store: any USB stick can carry one).
+pub fn load_json_file_max(path: &Path, max: u64) -> io::Result<Json> {
     let bytes = if path
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("zip"))
@@ -117,7 +127,18 @@ pub fn load_json_file(path: &Path) -> io::Result<Json> {
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
     {
-        std::fs::read(path)?
+        let mut bytes = Vec::new();
+        io::Read::read_to_end(
+            &mut io::Read::take(std::fs::File::open(path)?, max.saturating_add(1)),
+            &mut bytes,
+        )?;
+        if bytes.len() as u64 > max {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                format!("\"{}\" is too large", path.display()),
+            ));
+        }
+        bytes
     } else {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
@@ -439,6 +460,57 @@ fn normalize_fragment(fragment: &mut Map) {
     }
 }
 
+/// Replaces members of `m` that should be objects and are not by `{}`;
+/// true when one was replaced.
+fn objects_at(m: &mut Map, keys: &[&str]) -> bool {
+    let mut changed = false;
+    for k in keys {
+        if m.get(k).is_some_and(|v| !v.is_obj()) {
+            m.insert(*k, Json::obj());
+            changed = true;
+        }
+    }
+    changed
+}
+
+/// An external fragment with `files` and `folders` objects (when
+/// present).
+fn normalize_fragment_shape(fragment: &mut Json) -> bool {
+    fragment
+        .as_obj_mut()
+        .is_some_and(|m| objects_at(m, &["files", "folders"]))
+}
+
+/// A database's store with the shape the update relies on: an object,
+/// whose `files`, `folders`, `zips`, `filtered_zip_data` and `external`
+/// (when present) are objects, each external fragment an object too.
+/// True when something was repaired.
+///
+/// Downloader bug fixed: valid JSON of the wrong shape (`"files": []`,
+/// `"external": 5`, a `null` database) made the update fail after
+/// installing files and before recording them (Python's `AttributeError`;
+/// here it aborted the frontend). Such members start empty instead, as an
+/// unreadable store does.
+fn normalize_db_store(db: &mut Json) -> bool {
+    let Some(m) = db.as_obj_mut() else {
+        *db = empty_db_store();
+        return true;
+    };
+    let mut changed = objects_at(
+        m,
+        &["files", "folders", "zips", "filtered_zip_data", "external"],
+    );
+    if let Some(Json::Obj(ext)) = m.get_mut("external") {
+        let before = ext.len();
+        ext.retain(|_, f| f.is_obj());
+        changed |= ext.len() != before;
+        for (_, f) in ext.iter_mut() {
+            changed |= normalize_fragment_shape(f);
+        }
+    }
+    changed
+}
+
 // ---------------------------------------------------------------------
 // The store in memory
 // ---------------------------------------------------------------------
@@ -513,7 +585,7 @@ pub fn load_external_fingerprints(drives: &[String]) -> HashMap<String, Vec<Stri
         if !p.is_file() {
             continue;
         }
-        let Ok(Json::Obj(manifest)) = load_json_file(&p) else {
+        let Ok(Json::Obj(manifest)) = load_json_file_max(&p, super::fetch::MAX_IN_MEMORY) else {
             continue;
         };
         // older manifests: {"db_fragments": {...}}
@@ -596,6 +668,15 @@ impl LocalStore {
                     if matches!(m.get("dbs"), Some(Json::Obj(_)))
                         && matches!(m.get("db_fingerprints"), Some(Json::Obj(_)))
                     {
+                        if let Some(Json::Obj(dbs)) = m.get_mut("dbs") {
+                            for (db_id, db) in dbs.iter_mut() {
+                                if normalize_db_store(db) {
+                                    store
+                                        .warnings
+                                        .push(format!("Store of database {db_id} repaired"));
+                                }
+                            }
+                        }
                         store.root = m;
                     } else {
                         store
@@ -614,7 +695,7 @@ impl LocalStore {
             if !p.is_file() {
                 continue;
             }
-            let ext = match load_json_file(&p) {
+            let ext = match load_json_file_max(&p, super::fetch::MAX_IN_MEMORY) {
                 Ok(Json::Obj(mut m)) => match migrate(&mut m, base_path, &|| {}) {
                     Ok(()) => m,
                     Err(e) => return Err(e),
@@ -633,6 +714,14 @@ impl LocalStore {
                 if has_main && !main_ids.contains(db_id) && !configured.iter().any(|c| c == db_id) {
                     continue;
                 }
+                let mut external = external.clone();
+                if !external.is_obj() {
+                    store.warnings.push(format!(
+                        "Could not load external store of database {db_id} for drive \"{drive}\""
+                    ));
+                    continue;
+                }
+                normalize_fragment_shape(&mut external);
                 let dbs = store.dbs_mut();
                 let needs_new = dbs
                     .get(db_id)
@@ -641,15 +730,9 @@ impl LocalStore {
                 if needs_new {
                     dbs.insert(db_id, empty_db_store());
                 }
-                let db = dbs
-                    .get_mut(db_id)
-                    .and_then(Json::as_obj_mut)
-                    .expect("db store");
-                let ext_map = db.entry_or_insert_with("external", Json::obj);
-                ext_map
-                    .as_obj_mut()
-                    .expect("external map")
-                    .insert(drive.as_str(), external.clone());
+                dbs.obj_entry(db_id)
+                    .obj_entry("external")
+                    .insert(drive.as_str(), external);
             }
         }
         Ok(store)
@@ -923,11 +1006,7 @@ impl LocalStore {
     fn add_entry(&mut self, db_id: &str, kind: &str, path: &str, mut desc: Json) {
         self.clean_external_additions(db_id, kind, path);
         strip_tags(&mut desc);
-        let db = self.db_mut(db_id);
-        let entries = db
-            .entry_or_insert_with(kind, Json::obj)
-            .as_obj_mut()
-            .expect("entries");
+        let entries = self.db_mut(db_id).obj_entry(kind);
         if let Some(stored) = entries.get(path)
             && equal_descriptions(stored, &desc, kind == "folders")
         {
@@ -953,14 +1032,11 @@ impl LocalStore {
 
     #[inline(never)]
     fn external_by_drive(&mut self, db_id: &str, drive: &str) -> &mut Map {
-        let db = self.db_mut(db_id);
-        let ext = db
-            .entry_or_insert_with("external", Json::obj)
-            .as_obj_mut()
-            .expect("external");
-        ext.entry_or_insert_with(drive, || map_of(&["files", "folders"]))
-            .as_obj_mut()
-            .expect("drive fragment")
+        let ext = self.db_mut(db_id).obj_entry("external");
+        if !ext.contains_key(drive) {
+            ext.insert(drive, map_of(&["files", "folders"]));
+        }
+        ext.obj_entry(drive)
     }
 
     #[inline(never)]
@@ -973,11 +1049,7 @@ impl LocalStore {
         mut desc: Json,
     ) {
         strip_tags(&mut desc);
-        let external = self.external_by_drive(db_id, drive);
-        let entries = external
-            .entry_or_insert_with(kind, Json::obj)
-            .as_obj_mut()
-            .expect("entries");
+        let entries = self.external_by_drive(db_id, drive).obj_entry(kind);
         if let Some(stored) = entries.get(path)
             && equal_descriptions(stored, &desc, kind == "folders")
         {
@@ -1181,11 +1253,7 @@ impl LocalStore {
         fragment: &Fragment,
         description: &Json,
     ) {
-        let db = self.db_mut(db_id);
-        let zips = db
-            .entry_or_insert_with("zips", Json::obj)
-            .as_obj_mut()
-            .expect("zips");
+        let zips = self.db_mut(db_id).obj_entry("zips");
         let same = zips
             .get(zip_id)
             .is_some_and(|z| zip_descriptions_equal(z, description));
@@ -1466,7 +1534,10 @@ pub fn write_json(path: &Path, value: &Map) -> io::Result<()> {
         std::fs::create_dir_all(parent)?;
     }
     let text = json::to_python_string(&Json::Obj(value.clone()));
-    crate::app::mister::system::atomic::write_atomic(path, text.as_bytes(), None)
+    // Downloader bug fixed: a store file was written through a symlink, so
+    // a USB stick whose `.downloader_db.json` links to `linux/zImage_dtb`
+    // had the kernel overwritten with JSON. The link itself is replaced.
+    crate::app::mister::system::atomic::replace_atomic(path, text.as_bytes(), None)
 }
 
 /// Descriptions without `zip_id` do not keep their `tags` in the store.
@@ -2082,6 +2153,54 @@ mod tests {
         let s = LocalStore::load(&paths, "/media/fat", &[], &[]).unwrap();
         assert!(s.dbs().is_empty());
         assert_eq!(s.warnings.len(), 1);
+    }
+
+    #[test]
+    fn stores_of_the_wrong_shape_are_repaired() {
+        let t = tempfile::tempdir().unwrap();
+        let paths = StorePaths {
+            system: t.path().to_path_buf(),
+            stem: "downloader".into(),
+        };
+        std::fs::create_dir_all(paths.path("Scripts/.config/downloader")).unwrap();
+        std::fs::write(
+            paths.path(STORE_JSON),
+            format!(
+                r#"{{"dbs": {{"a": null, "b": {{"files": [], "folders": 1, "zips": "x", "external": 5}}, "c": {{"external": {{"/media/usb1": null, "/media/usb2": {{"files": []}}}}}}}}, "db_fingerprints": {{"a": null}}, "migration_version": {LATEST_MIGRATION}}}"#
+            ),
+        )
+        .unwrap();
+        let usb = t.path().join("usb0").to_string_lossy().into_owned();
+        std::fs::create_dir_all(&usb).unwrap();
+        std::fs::write(
+            Path::new(&usb).join(EXTERNAL_STORE),
+            format!(
+                r#"{{"dbs": {{"a": null, "b": {{"files": [], "folders": {{}}}}, "c": 3}}, "migration_version": {LATEST_MIGRATION}}}"#
+            ),
+        )
+        .unwrap();
+        let ids = ["a".to_owned(), "b".to_owned(), "c".to_owned()];
+        let mut s =
+            LocalStore::load(&paths, "/media/fat", std::slice::from_ref(&usb), &ids).unwrap();
+        // everything an update does to a store works on each of them
+        for id in &ids {
+            s.ensure_db(id);
+            let _ = s.view(id).all("files");
+            s.add_file(id, "x", obj(r#"{"hash": "h", "size": 1}"#).into());
+            s.add_external_file(
+                id,
+                &usb,
+                "games/NES/y",
+                obj(r#"{"hash": "h"}"#).into(),
+                false,
+            );
+            s.add_external_folder(id, &usb, "games/NES", Json::obj());
+            s.remove_external_file(id, "/media/usb2", "z");
+            s.cleanup_externals(id);
+            s.clean_db(id);
+            assert!(s.view(id).get("files", "x").is_some());
+        }
+        assert!(!s.warnings.is_empty());
     }
 
     #[test]

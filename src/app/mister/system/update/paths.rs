@@ -134,21 +134,32 @@ impl PathPkg {
     /// always goes through the temporary name here, so a partial download
     /// never has the final name.
     pub fn temp_path(&self) -> String {
-        match (self.desc.str_of("tmp"), &self.drive) {
-            (Some(tmp), Some(d)) => format!("{d}/{tmp}"),
-            (Some(tmp), None) => tmp.to_owned(),
-            (None, _) => format!("{}{SUFFIX_IN_PROGRESS}", self.full_path()),
+        match self.desc.str_of("tmp").filter(|t| is_sibling_name(t)) {
+            Some(tmp) => self.sibling(tmp),
+            None => format!("{}{SUFFIX_IN_PROGRESS}", self.full_path()),
         }
     }
 
     /// The entry's `backup` (`.MiSTer.old`), where the replaced file is
     /// copied.
     pub fn backup_path(&self) -> Option<String> {
-        let b = self.desc.str_of("backup")?;
-        Some(match &self.drive {
-            Some(d) => format!("{d}/{b}"),
-            None => b.to_owned(),
-        })
+        let b = self.desc.str_of("backup").filter(|b| is_sibling_name(b))?;
+        Some(self.sibling(b))
+    }
+
+    /// `name` in the entry's folder.
+    ///
+    /// Downloader bug fixed: `tmp` and `backup` were paths relative to the
+    /// drive, unchecked, so a database could have any file truncated and
+    /// deleted (`tmp`, on a hash mismatch) or replaced by the file it
+    /// updates (`backup`), `linux/` and `../` included. They are now bare
+    /// file names next to the entry ([`is_sibling_name`]), which is where
+    /// Distribution's (`MiSTer.new` and `.MiSTer.old` for the top-level
+    /// `MiSTer`) always were.
+    fn sibling(&self, name: &str) -> String {
+        let full = self.full_path();
+        let dir = full.rfind('/').map_or("", |i| &full[..i]);
+        format!("{dir}/{name}")
     }
 
     pub fn size(&self) -> i64 {
@@ -158,6 +169,12 @@ impl PathPkg {
     pub fn hash(&self) -> &str {
         self.desc.str_of("hash").unwrap_or("")
     }
+}
+
+/// Whether an entry's `tmp` or `backup` is a bare file name: not empty,
+/// not `.` or `..`, no `/`, `\` or NUL.
+pub fn is_sibling_name(name: &str) -> bool {
+    !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0'])
 }
 
 /// The connected external drives (Downloader's
@@ -411,5 +428,31 @@ mod tests {
         let (p, _) = t.package("a/b", Json::obj(), false);
         assert_eq!(p.temp_path(), "/media/fat/a/b._downloader_in_progress");
         assert_eq!(p.parent(), "a");
+    }
+
+    #[test]
+    fn temp_and_backup_stay_next_to_the_entry() {
+        let c = cfg(StoragePriority::Off);
+        let is_dir = |_: &str| false;
+        let mut t = TargetPaths::new(&c, &[], &is_dir);
+        let d = parse(br#"{"tmp": "a.new", "backup": ".a.old"}"#).unwrap();
+        let (p, _) = t.package("Scripts/a.sh", d, false);
+        assert_eq!(p.temp_path(), "/media/fat/Scripts/a.new");
+        assert_eq!(
+            p.backup_path().as_deref(),
+            Some("/media/fat/Scripts/.a.old")
+        );
+        // anything else than a file name is ignored
+        let d = parse(br#"{"tmp": "linux/zImage_dtb", "backup": "../../etc/shadow"}"#).unwrap();
+        let (p, _) = t.package("Scripts/a.sh", d, false);
+        assert_eq!(
+            p.temp_path(),
+            "/media/fat/Scripts/a.sh._downloader_in_progress"
+        );
+        assert_eq!(p.backup_path(), None);
+        for bad in ["", ".", "..", "a/b", "a\\b", "a\0b"] {
+            assert!(!is_sibling_name(bad), "{bad:?}");
+        }
+        assert!(is_sibling_name(".MiSTer.old"));
     }
 }

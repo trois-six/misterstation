@@ -401,6 +401,30 @@ impl<'e, 'a> Run<'e, 'a> {
         self.env.progress.item(text, pct);
     }
 
+    /// Queues the removal of a recorded file or folder the database no
+    /// longer lists.
+    ///
+    /// Downloader bug fixed: recorded paths were removed unchecked, those
+    /// of the external drives' stores too (any USB stick or share can
+    /// carry one), so a store entry `linux/zImage_dtb` or
+    /// `/media/fat/linux/linux.img` had the kernel or the Linux image
+    /// deleted. A path the database could not install (absolute, `..`,
+    /// `linux/`, another database's `MiSTer`...) is now never removed.
+    fn queue_removal(&mut self, pkg: PathPkg, db_id: &str) {
+        if pkg.drive.is_none() || db::validate_path(db_id, &pkg.rel_path).is_err() {
+            self.out.warnings.push(format!(
+                "Not removing \"{}\" of database {db_id}: invalid path.",
+                pkg.rel_path
+            ));
+            return;
+        }
+        if pkg.is_folder {
+            self.out.dir_removals.queue(pkg, db_id);
+        } else {
+            self.out.file_removals.queue(pkg, db_id);
+        }
+    }
+
     fn cancelled(&self) -> bool {
         self.env.cancel.load(Ordering::Relaxed)
     }
@@ -435,8 +459,9 @@ impl<'e, 'a> Run<'e, 'a> {
         })?;
         let zip_data = filter::apply(&compiled, &mut files, &mut folders);
 
+        let env = self.env;
         let is_dir_fn = |p: &str| is_dir(p);
-        let mut tp = TargetPaths::new(config, &self.env.drives, &is_dir_fn);
+        let mut tp = TargetPaths::new(config, &env.drives, &is_dir_fn);
         let mut present_files = Vec::with_capacity(files.len());
         for (p, d) in files.iter() {
             let (pkg, err) = tp.package(p, d.clone(), false);
@@ -447,12 +472,27 @@ impl<'e, 'a> Run<'e, 'a> {
         }
         let present_set: HashSet<&str> =
             present_files.iter().map(|p| p.rel_path.as_str()).collect();
+        let mut removed = Vec::new();
         for (p, d) in view.all("files") {
             if !present_set.contains(p) {
-                let (pkg, _) = tp.package(p, d.clone(), false);
-                self.out.file_removals.queue(pkg, &db_id);
+                removed.push(tp.package(p, d.clone(), false).0);
             }
         }
+        drop(present_set);
+        for pkg in removed {
+            self.queue_removal(pkg, &db_id);
+        }
+        // Downloader bug fixed: a file already on the card with the right
+        // hash was recorded without its path being validated, so a later
+        // version of the database could have it removed (see
+        // `queue_removal`)
+        present_files.retain(|pkg| match db::validate_path(&db_id, &pkg.rel_path) {
+            Ok(_) => true,
+            Err(e) => {
+                self.out.warnings.push(e.0);
+                false
+            }
+        });
         let mut present_folders = Vec::with_capacity(folders.len());
         for (p, d) in folders.iter() {
             let (pkg, err) = tp.package(p, d.clone(), true);
@@ -465,14 +505,16 @@ impl<'e, 'a> Run<'e, 'a> {
             .iter()
             .map(|p| p.rel_path.as_str())
             .collect();
+        let mut removed = Vec::new();
         for (p, d) in view.all("folders") {
             if !folder_set.contains(p) {
-                let (pkg, _) = tp.package(p, d.clone(), true);
-                self.out.dir_removals.queue(pkg, &db_id);
+                removed.push(tp.package(p, d.clone(), true).0);
             }
         }
-        drop(present_set);
         drop(folder_set);
+        for pkg in removed {
+            self.queue_removal(pkg, &db_id);
+        }
 
         // the first database to claim a path owns it
         let mut non_dup = Vec::with_capacity(present_files.len());
@@ -590,12 +632,18 @@ impl<'e, 'a> Run<'e, 'a> {
         if pkgs.is_empty() {
             return Ok(created);
         }
-        for p in &pkgs {
-            if let Err(e) = db::validate_path(db_id, &p.rel_path) {
-                self.out.warnings.push(e.0);
-            }
-        }
-        let mut sorted = pkgs;
+        // Downloader bug fixed: an invalid folder was reported, then created
+        // and recorded anyway (and later removed when empty)
+        let mut sorted: Vec<PathPkg> = pkgs
+            .into_iter()
+            .filter(|p| match db::validate_path(db_id, &p.rel_path) {
+                Ok(_) => true,
+                Err(e) => {
+                    self.out.warnings.push(e.0);
+                    false
+                }
+            })
+            .collect();
         sorted.sort_by_key(|p| p.rel_path.len());
         let mut processing: Vec<PathPkg> = Vec::new();
         let mut parents: HashMap<String, PathPkg> = HashMap::new();
@@ -1217,6 +1265,22 @@ impl<'e, 'a> Run<'e, 'a> {
         let target_rel = target
             .as_ref()
             .map(|t| format!("{}/", t.rel_path.trim_end_matches('/')));
+        // Downloader bug fixed: every member of an `extract_all_contents`
+        // archive was extracted, also those its summary does not list, so
+        // the archive could write files its database may not install
+        // (`Scripts/update.sh` from a third-party archive into `Scripts`).
+        // Only the summary's valid files come out now; for a well-formed
+        // archive that is all of them.
+        let mut listed: HashSet<&str> = HashSet::new();
+        for (p, d) in r.filtered_files.iter().chain(filtered_files.iter()) {
+            if db::validate_path(db_id, p).is_ok() {
+                listed.insert(p);
+                // a member named by its entry, relative to the target
+                if let Some(at) = d.str_of("zip_path") {
+                    listed.insert(at);
+                }
+            }
+        }
         let mut members: HashMap<String, usize> = HashMap::new();
         let mut install: Vec<(usize, String, Option<String>)> = Vec::new();
         let result = (|| -> io::Result<Vec<bool>> {
@@ -1228,6 +1292,12 @@ impl<'e, 'a> Run<'e, 'a> {
             let mut extracted = vec![false; pkgs.len()];
             if extract_all {
                 let root = target.as_ref().expect("all kind").full_path();
+                let prefix = desc
+                    .str_of("target_folder_path")
+                    .and_then(|t| db::check_target_folder(db_id, t))
+                    .filter(|f| !f.is_empty())
+                    .map(|f| format!("{f}/"))
+                    .unwrap_or_default();
                 for i in 0..archive.entries.len() {
                     let e = archive.entries[i].clone();
                     let Some(rel) = zip::sanitize_member_path(&e.name) else {
@@ -1236,6 +1306,12 @@ impl<'e, 'a> Run<'e, 'a> {
                     let dest = format!("{root}/{rel}");
                     if e.is_dir() {
                         std::fs::create_dir_all(&dest)?;
+                        continue;
+                    }
+                    let full = format!("{prefix}{rel}");
+                    if !(listed.contains(full.as_str()) || listed.contains(rel.as_str()))
+                        || db::validate_path(db_id, &full).is_err()
+                    {
                         continue;
                     }
                     write_member(&mut archive, i, Path::new(&dest), self.env.cancel)?;
@@ -1294,7 +1370,7 @@ impl<'e, 'a> Run<'e, 'a> {
                     kind: super::paths::Kind::Standard,
                     pext: None,
                 };
-                self.out.file_removals.queue(pkg, db_id);
+                self.queue_removal(pkg, db_id);
             }
             if let Some((_, _, d)) = r.zip_data.iter().find(|(id, _, _)| id == zip_id) {
                 for (p, desc) in d.iter() {
@@ -1306,7 +1382,7 @@ impl<'e, 'a> Run<'e, 'a> {
                         kind: super::paths::Kind::Standard,
                         pext: None,
                     };
-                    self.out.dir_removals.queue(pkg, db_id);
+                    self.queue_removal(pkg, db_id);
                 }
             }
         }
@@ -1386,6 +1462,11 @@ fn write_member(
     dest: &Path,
     cancel: &AtomicBool,
 ) -> io::Result<()> {
+    // not through a symlink planted at the destination (see
+    // `fetch::create_new_file`)
+    if std::fs::symlink_metadata(dest).is_ok_and(|m| m.file_type().is_symlink()) {
+        std::fs::remove_file(dest)?;
+    }
     let mut buf = vec![0u8; fetch::CHUNK];
     archive
         .extract_to(i, dest, &mut buf, Some(cancel))?
@@ -1411,7 +1492,7 @@ fn finalize_install(temp: &str, target: &str, backup: Option<&str>) -> io::Resul
 
 fn copy_synced(from: &str, to: &str) -> io::Result<()> {
     let mut src = std::fs::File::open(from)?;
-    let mut dst = std::fs::File::create(to)?;
+    let mut dst = fetch::create_new_file(Path::new(to))?;
     io::copy(&mut src, &mut dst)?;
     dst.sync_all()
 }

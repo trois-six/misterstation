@@ -227,6 +227,19 @@ impl Map {
         self.get_mut(key).expect("just inserted")
     }
 
+    /// `d.setdefault(key, {})` as an object: a member that is not an
+    /// object is replaced by `{}` (a store of the wrong shape must not
+    /// abort the update).
+    #[inline(never)]
+    pub fn obj_entry(&mut self, key: &str) -> &mut Map {
+        if !matches!(self.get(key), Some(Json::Obj(_))) {
+            self.insert(key, Json::obj());
+        }
+        self.get_mut(key)
+            .and_then(Json::as_obj_mut)
+            .expect("an object member")
+    }
+
     /// The members in order.
     pub fn iter(&self) -> impl Iterator<Item = (&str, &Json)> {
         self.entries

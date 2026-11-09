@@ -111,9 +111,17 @@ pub struct Transferred {
     pub size: u64,
 }
 
+/// The most a database or summary transfer, and the JSON a zipped one
+/// inflates to, may take in memory (Distribution's `db.json` is about
+/// 10 MB).
+pub const MAX_IN_MEMORY: u64 = 64 * 1024 * 1024;
+
+/// Copies `reader` to `sink`, computing the MD5; fails once more than
+/// `limit` bytes came (the read stops there).
 fn copy_hashed(
     mut reader: impl Read,
     mut sink: impl FnMut(&[u8]) -> io::Result<()>,
+    limit: u64,
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(u64),
 ) -> Result<Transferred, FetchError> {
@@ -130,6 +138,11 @@ fn copy_hashed(
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
             Err(e) => return Err(e.into()),
         };
+        if size.saturating_add(n as u64) > limit {
+            return Err(FetchError::Validation(format!(
+                "Size mismatch! more than {limit} bytes"
+            )));
+        }
         ctx.consume(&buf[..n]);
         sink(&buf[..n])?;
         size += n as u64;
@@ -144,10 +157,23 @@ fn copy_hashed(
 /// Reads a whole source into memory (databases, summaries), with its MD5
 /// and size (Downloader's database fingerprint is those of the
 /// transfer).
+///
+/// Downloader bug fixed: the transfer was unbounded, so an endless or
+/// huge answer exhausted the memory Main_MiSTer shares (the OOM killer
+/// may pick Main). It fails past [`MAX_IN_MEMORY`].
 pub fn fetch_to_memory(
     fetcher: &dyn Fetcher,
     url: &str,
     cancel: &AtomicBool,
+) -> Result<(Vec<u8>, Transferred), FetchError> {
+    fetch_to_memory_max(fetcher, url, cancel, MAX_IN_MEMORY)
+}
+
+fn fetch_to_memory_max(
+    fetcher: &dyn Fetcher,
+    url: &str,
+    cancel: &AtomicBool,
+    max: u64,
 ) -> Result<(Vec<u8>, Transferred), FetchError> {
     let reader = fetcher.open(url)?;
     let mut data = Vec::new();
@@ -157,6 +183,7 @@ pub fn fetch_to_memory(
             data.extend_from_slice(b);
             Ok(())
         },
+        max,
         cancel,
         &mut |_| {},
     )?;
@@ -179,8 +206,19 @@ pub fn download_to(
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        let mut file = File::create(dest)?;
-        let t = copy_hashed(reader, |b| file.write_all(b), cancel, progress)?;
+        let mut file = create_new_file(dest)?;
+        // Downloader bug fixed: the size was only compared at the end, so
+        // an endless answer filled `/tmp` (RAM) or the card first; the
+        // transfer now stops past the declared size
+        let limit = expected_size.unwrap_or(u64::MAX);
+        let t = copy_hashed(reader, |b| file.write_all(b), limit, cancel, progress).map_err(
+            |e| match e {
+                FetchError::Validation(_) => {
+                    FetchError::Validation(format!("Size mismatch! {url}: more than {limit} bytes"))
+                }
+                e => e,
+            },
+        )?;
         file.sync_all()?;
         if let Some(size) = expected_size
             && size != t.size
@@ -204,6 +242,25 @@ pub fn download_to(
         let _ = std::fs::remove_file(dest);
     }
     result
+}
+
+/// Creates `path` as a new file, removing what was there first.
+///
+/// Downloader bug fixed: temporary and backup files were opened with
+/// `O_TRUNC` through any symlink at their path, so a USB stick or share
+/// with `game.nes._downloader_in_progress` linking to `linux/zImage_dtb`
+/// had the kernel truncated. A link is removed instead of followed, and
+/// `O_EXCL` never opens an existing file (nor a link put back since).
+pub fn create_new_file(path: &Path) -> io::Result<File> {
+    match std::fs::remove_file(path) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(e),
+    }
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
 }
 
 /// MD5 of a file (hex), `None` when it cannot be read.
@@ -322,6 +379,85 @@ pub(crate) mod tests {
             download_to(&f, "https://x/a", &dest, None, None, &cancel, &mut |_| {}),
             Err(FetchError::Cancelled)
         ));
+    }
+
+    /// Answers every URL with an endless body.
+    struct Endless;
+
+    impl Fetcher for Endless {
+        fn open(&self, _: &str) -> io::Result<Box<dyn Read + '_>> {
+            Ok(Box::new(io::repeat(b'x')))
+        }
+    }
+
+    #[test]
+    fn transfers_stop_past_their_size() {
+        let t = tempfile::tempdir().unwrap();
+        let cancel = AtomicBool::new(false);
+        let dest = t.path().join("a.zip");
+        let r = download_to(
+            &Endless,
+            "https://x/a",
+            &dest,
+            None,
+            Some(1000),
+            &cancel,
+            &mut |_| {},
+        );
+        assert!(matches!(r, Err(FetchError::Validation(_))), "{r:?}");
+        assert!(!dest.exists());
+        let r = fetch_to_memory_max(&Endless, "https://x/db.json", &cancel, 100_000);
+        assert!(matches!(r, Err(FetchError::Validation(_))), "{r:?}");
+        // exactly the limit is fine
+        let f = MemFetcher::default();
+        f.add("https://x/b", &[1u8; 100]);
+        assert_eq!(
+            fetch_to_memory_max(&f, "https://x/b", &cancel, 100)
+                .unwrap()
+                .1
+                .size,
+            100
+        );
+    }
+
+    #[test]
+    fn downloads_replace_a_symlink_instead_of_following_it() {
+        let t = tempfile::tempdir().unwrap();
+        let kernel = t.path().join("zImage_dtb");
+        std::fs::write(&kernel, b"kernel").unwrap();
+        let dest = t.path().join("game.nes._downloader_in_progress");
+        std::os::unix::fs::symlink(&kernel, &dest).unwrap();
+        let f = MemFetcher::default();
+        f.add("https://x/a", b"rom");
+        let cancel = AtomicBool::new(false);
+        // a failed download (wrong hash) neither
+        assert!(
+            download_to(
+                &f,
+                "https://x/a",
+                &dest,
+                Some("00"),
+                None,
+                &cancel,
+                &mut |_| {}
+            )
+            .is_err()
+        );
+        assert_eq!(std::fs::read(&kernel).unwrap(), b"kernel");
+        std::os::unix::fs::symlink(&kernel, &dest).unwrap();
+        download_to(
+            &f,
+            "https://x/a",
+            &dest,
+            None,
+            Some(3),
+            &cancel,
+            &mut |_| {},
+        )
+        .unwrap();
+        assert_eq!(std::fs::read(&kernel).unwrap(), b"kernel");
+        assert!(std::fs::symlink_metadata(&dest).unwrap().is_file());
+        assert_eq!(std::fs::read(&dest).unwrap(), b"rom");
     }
 
     #[test]

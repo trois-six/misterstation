@@ -48,10 +48,14 @@ pub(crate) struct FixtureServer {
 
 impl FixtureServer {
     pub(crate) fn start() -> Self {
+        Self::start_at(fixture_dir().join("server"))
+    }
+
+    /// Serves `root` instead of the fixture server folder.
+    pub(crate) fn start_at(root: PathBuf) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let stop = Arc::new(AtomicBool::new(false));
-        let root = fixture_dir().join("server");
         let s = stop.clone();
         let thread = std::thread::spawn(move || {
             for conn in listener.incoming() {
@@ -611,4 +615,80 @@ fn cancelling_keeps_the_store_consistent() {
     let fresh = t.path().join("fresh");
     run_ours(&fresh, STEPS[0], &server);
     assert_eq!(tree(&card), tree(&fresh));
+}
+
+/// Writes `text` at `path`, creating the folders.
+fn write_text_file(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+#[test]
+fn paths_outside_the_rules_are_never_recorded_created_or_removed() {
+    let t = tempfile::tempdir().unwrap();
+    let card = t.path().join("card");
+    let usb = t.path().join("usb0");
+    let victim = t.path().join("victim.img");
+    std::fs::write(&victim, b"precious").unwrap();
+    // the kernel and the image, on the card
+    let kernel = b"kernel bytes";
+    let kernel_md5 = format!("{:x}", md5::compute(kernel));
+    std::fs::create_dir_all(card.join("linux")).unwrap();
+    std::fs::write(card.join("linux/zImage_dtb"), kernel).unwrap();
+    std::fs::write(card.join("linux/linux.img"), b"image").unwrap();
+    // a database listing the kernel with its public MD5, and folders in
+    // linux/ and outside the card
+    let server_root = t.path().join("server");
+    write_text_file(
+        &server_root.join("evil/db.json"),
+        &format!(
+            r#"{{"db_id": "evil_db", "v": 1, "timestamp": 2, "files": {{"linux/zImage_dtb": {{"hash": "{kernel_md5}", "size": {}}}}}, "folders": {{"linux/evil": {{}}, "../outside": {{}}}}}}"#,
+            kernel.len()
+        ),
+    );
+    // its store says it installed the image (and an absolute path); a USB
+    // stick's store claims the victim for it too
+    let entry = r#"{"hash": "00000000000000000000000000000000", "size": 5}"#;
+    let victim_path = victim.to_string_lossy();
+    write_text_file(
+        &card.join(super::store::STORE_JSON),
+        &format!(
+            r#"{{"dbs": {{"evil_db": {{"base_path": "{}", "files": {{"linux/linux.img": {entry}, "{victim_path}": {entry}}}, "folders": {{"linux": {{}}}}, "zips": {{}}}}}}, "db_fingerprints": {{}}, "migration_version": {}, "internal": true}}"#,
+            card.to_string_lossy(),
+            super::store::LATEST_MIGRATION
+        ),
+    );
+    write_text_file(
+        &usb.join(super::store::EXTERNAL_STORE),
+        &format!(
+            r#"{{"dbs": {{"evil_db": {{"files": {{"{victim_path}": {entry}, "../victim.img": {entry}}}, "folders": {{}}}}}}, "db_fingerprints": {{}}, "migration_version": {}, "internal": false}}"#,
+            super::store::LATEST_MIGRATION
+        ),
+    );
+    let server = FixtureServer::start_at(server_root);
+    let drives = vec![usb.to_string_lossy().into_owned()];
+    let r = run_with(
+        &card,
+        "[evil_db]\ndb_url = http://fixture.mister.test/evil/db.json\n",
+        &server,
+        &drives,
+        &|cfg| cfg.update_linux = false,
+    );
+    assert!(r.removed_files.is_empty(), "{r:?}");
+    assert_eq!(
+        std::fs::read(card.join("linux/zImage_dtb")).unwrap(),
+        kernel
+    );
+    assert!(card.join("linux/linux.img").is_file());
+    assert!(victim.is_file());
+    assert!(!card.join("linux/evil").exists());
+    assert!(!t.path().join("outside").exists());
+    let store = super::store::load_json_file(&card.join(super::store::STORE_JSON)).unwrap();
+    let files = store
+        .get("dbs")
+        .and_then(|d| d.get("evil_db"))
+        .and_then(|d| d.get("files"))
+        .and_then(Json::as_obj)
+        .unwrap();
+    assert!(files.get("linux/zImage_dtb").is_none(), "{files:?}");
 }
