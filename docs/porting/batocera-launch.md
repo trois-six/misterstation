@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:31:43Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:16:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -109,10 +109,10 @@ one pass (`expand_command`):
 | Placeholder | Value |
 |---|---|
 | `%ROM%`, `%BASENAME%`, `%ROM_RAW%` | ES's[^es-filedata] |
-| `%SYSTEM%`, `%SYSTEMNAME%` | system name, full name (quoted when it has a space) |
+| `%SYSTEM%`, `%SYSTEMNAME%` | system name, full name (quoted when it has a space or shell syntax, see below) |
 | `%EMULATOR%`, `%CORE%` | the game's emulator and core |
 | `%HOME%` | the home folder |
-| `%GAMENAME%` | the game's name (quoted when it has a space, `"` escaped) |
+| `%GAMENAME%` | the game's name (quoted when it has a space or shell syntax, see below) |
 | `%GAMEINFOXML%` | `/tmp/game.xml`: the game as a one-entry gamelist with absolute paths; `""` when the game has only its default name |
 | `%CONTROLLERSCONFIG%` | `-p<n>index -p<n>guid -p<n>name -p<n>devicepath -p<n>nbbuttons -p<n>nbhats -p<n>nbaxes` per player, mappings in `/tmp/es_input_players.cfg`; `-p<n>devicepath` (the pad's `/dev/input/eventN`, left out for a pad known only by its `index@guid` key) is Batocera 43's: its launcher opens each pad by it and fails without it (seen on a Batocera 43 cabinet), the Batocera source this port follows predates it |
 | `%NETPLAY%` | `""` (netplay is not supported) |
@@ -122,6 +122,20 @@ one pass (`expand_command`):
 * ES bug fixed: ES replaced its placeholders one after the other, so a
   value holding a placeholder name (a ROM called `%BASENAME%.nes`) was
   expanded again. Unknown `%NAME%` and lone `%` are kept.
+* Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
+  `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
+  so `$( )` and `` ` `` (still expanded inside double quotes) and a
+  spaceless `;` or `|` ran commands from a scraped, shared or web-edited
+  game name, as root[^batocera-filedata]. A name with any character
+  outside letters, digits, non-ASCII and `._/:+,@%=-` is double-quoted
+  with `\`, `"`, `$` and `` ` `` escaped; a plain name is inserted as
+  before, and the program receives the same argument for every name that
+  worked before.
+* Batocera bug fixed: `%CONTROLLERSCONFIG%` put each pad's name (the USB
+  product string or the Bluetooth device name) in double quotes without
+  escaping, so a device named `Pad $(reboot)` or `Pad" ; reboot ; "` ran
+  commands at every launch[^batocera-input]. `\`, `"`, `$` and `` ` ``
+  are escaped inside the quotes: the launcher gets the same names.
 * Batocera's implicit additions (`-emulator`/`-core` for netplay clients,
   `-monitor`, save-state arguments, `-lightgun`/`-wheel` flags) are not
   added to commands: an ES command only changes through its own

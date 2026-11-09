@@ -176,7 +176,7 @@ fn event_key(event_name: &str, args: &[&str; 4]) -> String {
 /// `value` in double quotes, with the characters the shell still
 /// interprets there (`\`, `"`, `$`, `` ` ``) escaped: `system()` passes it
 /// on verbatim.
-fn shell_quote(value: &str) -> String {
+pub(crate) fn shell_quote(value: &str) -> String {
     let mut quoted = String::with_capacity(value.len() + 2);
     quoted.push('"');
     for c in value.chars() {

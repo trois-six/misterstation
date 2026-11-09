@@ -1760,12 +1760,19 @@ pub fn expand_command(template: &str, mut value: impl FnMut(&str) -> Option<Stri
 
 /// `formatCommandLineArgument(name)`: `"` escaped, the whole quoted when
 /// it has a space.
+///
+/// Batocera bug fixed: only `"` was escaped and only a name with a space
+/// quoted, so `$( )` and `` ` `` (expanded inside double quotes) and a
+/// spaceless `;` or `|` ran commands from a scraped or edited game name.
+/// A name with any character the shell could interpret is quoted, with
+/// `\`, `"`, `$` and `` ` `` escaped inside: the emulator receives the same
+/// argument for every name that worked before.
 fn format_command_line_argument(name: &str) -> String {
-    let escaped = name.replace('"', "\\\"");
-    if name.contains(' ') {
-        format!("\"{escaped}\"")
+    let plain = |b: u8| !b.is_ascii() || b.is_ascii_alphanumeric() || b"._/:+,@%=-".contains(&b);
+    if name.bytes().all(plain) {
+        name.to_owned()
     } else {
-        escaped
+        crate::core::scripting::shell_quote(name)
     }
 }
 
@@ -2117,9 +2124,15 @@ pub mod controllers {
         for (i, device) in players.iter().enumerate() {
             let Some(d) = device else { continue };
             let p = i + 1;
+            // Batocera bug fixed: the name (the USB product string or the
+            // Bluetooth device name) went into the double quotes unescaped,
+            // so `$( )`, `` ` `` or a `"` in it ran commands; `\`, `"`, `$`
+            // and `` ` `` are escaped (the launcher gets the same name)
             command += &format!(
-                "-p{p}index {} -p{p}guid {} -p{p}name \"{}\" ",
-                d.index, d.guid, d.name
+                "-p{p}index {} -p{p}guid {} -p{p}name {} ",
+                d.index,
+                d.guid,
+                crate::core::scripting::shell_quote(&d.name)
             );
             if d.device_path.starts_with('/') {
                 command += &format!("-p{p}devicepath {} ", d.device_path);

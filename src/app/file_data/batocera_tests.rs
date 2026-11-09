@@ -368,6 +368,58 @@ fn command_placeholders() {
         format_command_line_argument("Sonic \"2\" X"),
         "\"Sonic \\\"2\\\" X\""
     );
+    // unchanged for the plain names
+    assert_eq!(format_command_line_argument("Pokémon"), "Pokémon");
+    assert_eq!(format_command_line_argument("Sonic 2"), "\"Sonic 2\"");
+    assert_eq!(format_command_line_argument(""), "");
+    // Batocera bug fixed: shell syntax is quoted
+    assert_eq!(format_command_line_argument("a;b"), "\"a;b\"");
+    assert_eq!(format_command_line_argument("a $(b)"), "\"a \\$(b)\"");
+}
+
+/// What `sh` gives a program for `arg`, as `[argument]...`.
+fn shell_arguments(arg: &str) -> String {
+    let output = std::process::Command::new("sh")
+        .arg("-c")
+        .arg(format!("printf '[%s]' {arg}"))
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{arg:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+/// Batocera bugs fixed: `%GAMENAME%` / `%SYSTEMNAME%` and the controller
+/// names of `%CONTROLLERSCONFIG%` reach the program as one argument, as
+/// is, whatever shell syntax they hold.
+#[test]
+fn names_reach_the_command_verbatim() {
+    let dir = tempfile::tempdir().unwrap();
+    let canary = format!("{}/ran", dir.path().to_str().unwrap());
+    let names = [
+        "Sonic".to_owned(),
+        "Sonic \"2\" X".to_owned(),
+        "Pokémon: Red & Blue (USA)".to_owned(),
+        "Sonic;touch".to_owned(),
+        format!("Sonic $(touch {canary})"),
+        format!("Sonic `touch {canary}`"),
+        format!("a\\\" ; touch {canary} ; \"|x\n'y' * ? ~z #w"),
+    ];
+    for name in &names {
+        assert_eq!(
+            shell_arguments(&format_command_line_argument(name)),
+            format!("[{name}]")
+        );
+        let mut pad = device(0, name, "g1", "/dev/input/event3");
+        pad.nb_buttons = 1;
+        assert_eq!(
+            shell_arguments(&controllers::command_line(&[Some(pad)])),
+            format!(
+                "[-p1index][0][-p1guid][g1][-p1name][{name}][-p1devicepath]\
+                 [/dev/input/event3][-p1nbbuttons][1][-p1nbhats][1][-p1nbaxes][4]"
+            )
+        );
+    }
+    assert!(!std::path::Path::new(&canary).exists());
 }
 
 #[test]
