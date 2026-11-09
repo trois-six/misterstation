@@ -648,6 +648,7 @@ the threaded loader's lines come in any order).
 | Change | Scenario | Before -> after | Estimated DE10-Nano gain |
 |---|---|---|---|
 | #1 SVGs not rasterized at their own size | `huge-startup` | instructions to the first frame 2,657.6 M -> 1,781.0 M (-33 %); main thread 1,425.5 M -> 550.0 M (-61 %), `SystemView::populate` 1,125.6 M -> 242.7 M; opens 234 -> 231 | about 1.45 s of CPU, all of it on the serial path to the first frame (30 systems) |
+| #2 no `stat` per ROM the scan listed | `huge-startup` | `stat`s 20,603 -> 591 (ROM folders' `statx` 20,130 -> 120); instructions to the first frame 1,781.0 M -> 1,671.7 M | 0.4-1.2 s of exFAT lookups with 20,000 games (quadratic in a folder's size), plus about 0.18 s of CPU |
 
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
 profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,

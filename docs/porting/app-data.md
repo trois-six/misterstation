@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:10:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -518,6 +518,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 | `getIndexableKey` upper-cases and trims in two or three string copies | trimmed in place, one copy, none for constant keys | same keys (tested against ES's steps) |
 | `createFromXML` looks each declared key up with `node.child(key)` | one pass over the children | same values; also reads Batocera's keys |
 | `get` of a key the list does not declare throws (`mMap.at`), e.g. a folder's `playcount` | Batocera's keys and a folder's game keys give their default | Batocera accepts the full key set everywhere (D3) |
+| `parseGamelist` `stat`s every entry's file (`exists`), right after the folder scan listed it | an entry whose file the scan listed as a file or folder that is not a link (`FileData::is_listed`) is taken from the tree; links, files deeper than the scan and other spellings are still `stat`ed | on MiSTer's exFAT each `stat` is a linear search of the folder; same entries kept and same "does not exist!" lines (only a file deleted in the milliseconds between the scan and the parse differs, ES's two `stat`s have that race too) |
 
 ## Preserved ES quirks
 
@@ -612,8 +613,17 @@ cache, no thread); a document being parsed now keeps its parse buffer
 (the file's size) instead of a copy of its strings, which lowers the
 peak of a parse.
 
-The one `stat` per ROM at load is ES's (`ParseGamelistOnly` skips it) and
-is kept. What remains of the data model's start-up cost is mostly
+The one `stat` per ROM at load is skipped for the files the folder scan
+listed (wave 6, phase B; see the deliberate differences): `huge-startup`
+(30 systems, 20,010 games) makes 591 `stat`s instead of 20,603 (the ROM
+folders' `statx` 20,130 -> 120), and 1,672 M instructions to the first
+frame instead of 1,781 M (the `exists` cache lookups and inserts, and
+`findOrCreateFile`'s second walk of the tree); the `exists` cache no
+longer holds an answer per ROM (0.77 MB with 20,010 games). On the
+DE10-Nano's exFAT, where `getdents` fills no dentry cache and each
+`stat` searches the folder linearly, about 20-60 us per ROM: 0.4-1.2 s
+of start-up with 20,000 games, about 0.5 s for one 5,000-game folder
+(estimated). What remains of the data model's start-up cost is mostly
 `file_system_util` (`get_generic_path`, see
 [core utilities](/porting/core-utils.md)).
 

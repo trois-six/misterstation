@@ -1209,6 +1209,9 @@ impl SystemData {
 
                 // preventing new arcade assets to be added
                 if !new_game.is_arcade_asset() {
+                    if !file_info.symlink {
+                        new_game.set_listed();
+                    }
                     folder.add_child(&new_game);
                     is_game = true;
                 }
@@ -1259,6 +1262,9 @@ impl SystemData {
                 }
 
                 let new_folder = FileData::new(FileType::Folder, file_path, &self.env_data, self);
+                if !file_info.symlink {
+                    new_folder.set_listed();
+                }
                 self.populate_folder(&new_folder, depth + 1, max_depth, Some(file_info.symlink));
 
                 //ignore folders that do not contain games

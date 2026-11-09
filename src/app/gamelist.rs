@@ -153,6 +153,36 @@ fn find_or_create_file(
     None
 }
 
+/// The node of `path` in the system's tree when the folder scan listed it
+/// as a file or folder that is not a link ([`FileData::is_listed`]), as
+/// [`find_or_create_file`] finds it; `None` otherwise.
+///
+/// Deliberate difference (performance): ES `stat`s every gamelist entry
+/// (`Utils::FileSystem::exists`, twice) although the scan listed the
+/// folder just before. On MiSTer's exFAT each `stat` is a linear search
+/// of the folder (`getdents` fills no dentry cache), quadratic in the
+/// folder's size. A file the scan listed exists (unless deleted in the
+/// milliseconds between, the race ES's two `stat`s have too); a link may
+/// be dangling, and anything not listed (deeper than the scan, another
+/// spelling of the name) is still `stat`ed: same entries kept, same "does
+/// not exist!" lines.
+fn find_listed_file(system: &SystemDataRef, path: &str) -> Option<FileDataRef> {
+    let root = system.get_root_folder();
+    let (relative, contains) = file_system_util::remove_common_path(path, root.get_path(), true);
+    if !contains {
+        return None;
+    }
+    let mut segments = relative.split('/').filter(|s| !s.is_empty()).peekable();
+    // (the root itself is never an entry)
+    segments.peek()?;
+    let mut node = root.clone();
+    for segment in segments {
+        let child = node.get_children_by_filename().get(segment).cloned()?;
+        node = child;
+    }
+    node.is_listed().then_some(node)
+}
+
 /// `parseGamelist(system)`: loads gamelist.xml data into a system, then
 /// replays the system's recovery entries (see
 /// [`save_to_gamelist_recovery`]).
@@ -219,7 +249,13 @@ fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bo
             let path = file_node.child("path").map_or("", |n| n.text().get());
             let path = file_system_util::resolve_relative_path(path, relative_to, false, true);
 
-            if !trust_gamelist && !file_system_util::exists(&path) {
+            // the file the folder scan listed, which exists: no `stat`
+            let listed = if trust_gamelist {
+                None
+            } else {
+                find_listed_file(system, &path)
+            };
+            if !trust_gamelist && listed.is_none() && !file_system_util::exists(&path) {
                 log::warn!("File \"{path}\" does not exist! Ignoring.");
                 continue;
             }
@@ -232,7 +268,8 @@ fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bo
                 continue;
             }
 
-            match find_or_create_file(system, &path, r#type) {
+            // (`findOrCreateFile` finds the listed file)
+            match listed.or_else(|| find_or_create_file(system, &path, r#type)) {
                 None => {
                     log::error!("Error finding/creating FileData for \"{path}\", skipping.");
                     continue;
@@ -2360,6 +2397,45 @@ mod tests {
             file(&system, ".d.nes").metadata.borrow().get("hidden"),
             "false"
         );
+    }
+
+    #[test]
+    fn listed_files_are_not_stated_again() {
+        let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+            \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\t</game>\n\
+            \t<game>\n\t\t<path>./sub/c.nes</path>\n\t\t<name>C</name>\n\t</game>\n\
+            \t<game>\n\t\t<path>./link.nes</path>\n\t\t<name>L</name>\n\t</game>\n\
+            \t<game>\n\t\t<path>./dangling.nes</path>\n\t\t<name>D</name>\n\t</game>\n\
+            \t<game>\n\t\t<path>./missing.nes</path>\n\t\t<name>M</name>\n\t</game>\n\
+            \t<folder>\n\t\t<path>./sub</path>\n\t\t<name>Sub</name>\n\t</folder>\n\
+            </gameList>\n";
+        let env = setup(Some(gamelist));
+        std::os::unix::fs::symlink(
+            format!("{}/b.nes", env.roms),
+            format!("{}/link.nes", env.roms),
+        )
+        .unwrap();
+        std::os::unix::fs::symlink(
+            format!("{}/gone.nes", env.roms),
+            format!("{}/dangling.nes", env.roms),
+        )
+        .unwrap();
+        let system = env.system();
+        let name = |rel: &str| file(&system, rel).metadata.borrow().get("name").to_owned();
+        // listed files (and folders) found without a stat
+        let root = system.get_root_folder();
+        assert!(root.get_children_by_filename()["a.nes"].is_listed());
+        assert!(root.get_children_by_filename()["sub"].is_listed());
+        assert!(!root.get_children_by_filename()["link.nes"].is_listed());
+        assert_eq!(name("a.nes"), "A");
+        assert_eq!(name("sub/c.nes"), "C");
+        assert_eq!(name("sub"), "Sub");
+        // a link is stated: a working one is named, a dangling one is
+        // ignored as ES does ("does not exist!"), keeping the scan's name
+        assert_eq!(name("link.nes"), "L");
+        assert_eq!(name("dangling.nes"), "dangling");
+        // a missing file is not created
+        assert!(!root.get_children_by_filename().contains_key("missing.nes"));
     }
 
     /// A gamelist for the tools: `a.nes` with an existing and a missing

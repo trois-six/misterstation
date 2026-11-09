@@ -206,6 +206,10 @@ pub struct FileData {
     /// on first use ([`ARCADE_FLAGS_KNOWN`] set then): Batocera looks them
     /// up on every call. One byte, in the struct's padding.
     arcade_flags: Cell<u8>,
+    /// Listed by the folder scan as a file or folder that is not a link:
+    /// it exists without a `stat` (see [`FileData::set_listed`]). One
+    /// byte, in the struct's padding.
+    listed: Cell<bool>,
 }
 
 /// Set in [`FileData::arcade_flags`] once the flags were looked up (the
@@ -343,6 +347,7 @@ impl FileData {
             collection: None,
             metadata: RefCell::new(metadata),
             arcade_flags: Cell::new(0),
+            listed: Cell::new(false),
         })
     }
 
@@ -375,7 +380,20 @@ impl FileData {
             })),
             metadata: RefCell::new(metadata),
             arcade_flags: Cell::new(0),
+            listed: Cell::new(false),
         })
+    }
+
+    /// Marks a file the folder scan listed as a file or folder that is
+    /// not a link: the gamelist's entry for it is known to exist (see
+    /// `gamelist::load_gamelist_entries`).
+    pub(crate) fn set_listed(&self) {
+        self.listed.set(true);
+    }
+
+    /// Whether the folder scan listed this file, not as a link.
+    pub(crate) fn is_listed(&self) -> bool {
+        self.listed.get()
     }
 
     /// `~FileData()` / `~CollectionFileData()` (what `delete file` does
