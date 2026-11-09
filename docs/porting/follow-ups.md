@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T10:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -55,6 +55,9 @@ sources:
 | About 90 small ES getters/setters dead in every build (review A.1 "ES" rows: `gui_component` animation getters, `window::get_allow_sleep`, `theme_data::get_default`, `math::lerp`...) | delete while touching their files |
 | `scripts/fix-tr-imports.py` one-shot companion of `wrap-tr.py` | fold into `wrap-tr.py` or drop both once the translation migration is final |
 | `docs/porting/mister.md` "44 tests" count is stale | recount or drop the number |
+| JSON control characters: `multi_disk` writes `\u0008`/`\u000c`, the web API `\b`/`\f`, both lower-case `\u00xx`; RapidJSON (Batocera) writes `\b`, `\f` and upper-case `\u00XX` | align both writers on RapidJSON's escapes, then share `services::json::push_string` (F-X-12) |
+| `c_num::atoi` is glibc's `strtol` behavior; on the musl targets (DE10-Nano) C's `atoi` wraps on overflow instead of saturating | decide whether out-of-range values should follow musl on musl builds, as `c_num`'s strtod does |
+| The atomic writers (`write_file_atomic`, `mister::system::atomic`, the scraper's `write_file_replacing`, the updater's `replace_file` / `copy_synced`) still each build their own temporary file | a shared temporary-file helper if a later change touches them; only the folder sync is shared (F-X-2) |
 | Anonymous FTP uploads are allowed again between a Linux update's reboot and MiSTerStation's first start | none planned (same window as the other saved settings) |
 | The 10 new translations of "KEPT AFTER LINUX UPDATES" await review | human review in scripts/locale-extra/*.po |
 | Frame elision: the loop still wakes 60 times a second to run the update when nothing animates | block in the input wait until the next deadline (every timed update declares one) |
