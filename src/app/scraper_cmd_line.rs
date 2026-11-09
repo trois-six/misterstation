@@ -11,22 +11,77 @@
 //! fail, `getline` then leaves its string untouched).
 
 use std::io::{BufRead, Write};
+use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 
 use crate::app::system_data::{self, SystemData, SystemDataRef};
 
+/// `SIGINT` was received: the reading thread quits at its next read.
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
+/// The thread reading the terminal (its kernel thread id), 0 before the
+/// handler is installed.
+static READER_TID: AtomicI64 = AtomicI64::new(0);
+
+/// The calling thread's kernel id (`gettid`, async-signal-safe).
+fn thread_id() -> i64 {
+    // SAFETY: gettid takes no argument and cannot fail.
+    i64::from(unsafe { libc::syscall(libc::SYS_gettid) } as i32)
+}
+
 /// `void handle_interrupt_signal(int)`, installed for `SIGINT`.
+///
+/// ES bug fixed: ES logs, deletes the systems (saving their gamelists)
+/// and exits from the handler itself, none of which may run in a signal
+/// handler (the allocator, the log's lock, a thread's own system vector
+/// when the signal lands on another thread). The handler only records the
+/// signal, and makes sure it reaches the reading thread, whose read then
+/// fails with `EINTR` (the handler is installed without `SA_RESTART`):
+/// that thread does ES's work ([`quit_if_interrupted`]).
 extern "C" fn handle_interrupt_signal(_p: libc::c_int) {
+    INTERRUPTED.store(true, Ordering::SeqCst);
+    let reader = READER_TID.load(Ordering::SeqCst);
+    if reader != 0 && reader != thread_id() {
+        // SAFETY: tgkill(2) with this process' id and one of its threads;
+        // a plain system call, async-signal-safe.
+        unsafe {
+            libc::syscall(
+                libc::SYS_tgkill,
+                libc::getpid(),
+                reader as libc::pid_t,
+                libc::SIGINT,
+            );
+        }
+    }
+}
+
+/// What ES's handler does, on the reading thread once a read was
+/// interrupted: log, delete the systems (their gamelists saved), exit.
+fn quit_if_interrupted() {
+    if !INTERRUPTED.load(Ordering::SeqCst) {
+        return;
+    }
     // ES bug fixed: ES calls `sleep(50)` here, and unistd's sleep() takes
     // seconds: Ctrl+C hung for 50 s before quitting. It quits at once.
 
     log::info!("Interrupt received during scrape...");
 
-    // Like ES, the systems are deleted (their gamelists saved) from the
-    // signal handler; the main thread is blocked reading the terminal and
-    // holds no borrow of the system vector.
     SystemData::delete_systems();
 
     std::process::exit(1);
+}
+
+/// `signal(SIGINT, handle_interrupt_signal)`, without `SA_RESTART` (see
+/// [`handle_interrupt_signal`]); the calling thread is the one reading.
+fn install_interrupt_handler() {
+    READER_TID.store(thread_id(), Ordering::SeqCst);
+    // SAFETY: a zeroed sigaction is valid; the handler only touches
+    // atomics and makes a system call.
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = handle_interrupt_signal as extern "C" fn(libc::c_int) as usize;
+        libc::sigemptyset(&mut action.sa_mask);
+        action.sa_flags = 0;
+        libc::sigaction(libc::SIGINT, &action, std::ptr::null_mut());
+    }
 }
 
 /// The `std::istream` reads of ES's `std::cin`.
@@ -51,6 +106,7 @@ impl<R: BufRead> Cin<R> {
 
     fn peek(&mut self) -> Option<u8> {
         loop {
+            quit_if_interrupted();
             match self.input.fill_buf() {
                 Ok(buf) => return buf.first().copied(),
                 Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
@@ -202,13 +258,7 @@ pub fn run_scraper_cmdline_io<R: BufRead, W: Write>(
     out!("\n");
 
     if install_signal_handler {
-        // SAFETY: installs a plain C handler for SIGINT.
-        unsafe {
-            libc::signal(
-                libc::SIGINT,
-                handle_interrupt_signal as extern "C" fn(libc::c_int) as libc::sighandler_t,
-            );
-        }
+        install_interrupt_handler();
     }
 
     //==================================================================================
@@ -606,10 +656,29 @@ mod tests {
     #[test]
     fn interrupt_quits_at_once() {
         if std::env::var_os(INTERRUPT_CHILD).is_some() {
-            // the child: the handler deletes the (empty) systems and exits
+            // the child: blocked reading a pipe nobody writes, a SIGINT
+            // sent to the process (another thread may get it) ends the
+            // read; the reading thread deletes the (empty) systems and
+            // exits
             let _lock = test_home_lock();
             with_system_vector(Vec::clear);
-            handle_interrupt_signal(libc::SIGINT);
+            let mut fds = [0; 2];
+            // SAFETY: pipe(2) with a valid array of two descriptors.
+            assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
+            // SAFETY: the read end is ours alone from here.
+            let read_end =
+                unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fds[0]) };
+            install_interrupt_handler();
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(100));
+                // SAFETY: kill(2) on this process.
+                unsafe { libc::kill(libc::getpid(), libc::SIGINT) };
+            });
+            let mut cin = Cin::new(std::io::BufReader::new(read_end));
+            let mut line = String::new();
+            cin.getline(&mut line);
+            // not reached: the process exits with 1
+            std::process::exit(2);
         }
 
         // ES bug fixed: the handler slept 50 s before quitting
