@@ -73,31 +73,7 @@ impl GuiScreensaverOptions {
         ed: ComponentRef,
         value: &str,
     ) {
-        let mut row = row.clone();
-        row.elements.clear();
-
-        let lbl = menu_text(&string_util::to_upper(label), Alignment::start());
-        let letter_height = lbl
-            .borrow()
-            .get_font()
-            .map_or(0.0, |f| f.get_letter_height());
-        row.add_element(lbl, true, true); // label
-
-        row.add_element(ed.clone(), true, true);
-
-        let spacer = gui_component::make(BasicComponent::default());
-        spacer
-            .borrow_mut()
-            .set_size(renderer::get_screen_width() as f32 * 0.005, 0.0);
-        row.add_element(spacer, false, true);
-
-        let bracket = gui_component::make(ImageComponent::new());
-        {
-            let mut b = bracket.borrow_mut();
-            b.set_image(":/arrow.svg", false);
-            b.set_resize(0.0, letter_height);
-        }
-        row.add_element(bracket, false, true);
+        let mut row = editable_row(row, label, &ed);
 
         // ok callback (apply new value to ed)
         let update_val = {
@@ -131,31 +107,7 @@ impl GuiScreensaverOptions {
         value: &str,
         types: FileTypes,
     ) {
-        let mut row = row.clone();
-        row.elements.clear();
-
-        let lbl = menu_text(&string_util::to_upper(label), Alignment::start());
-        let letter_height = lbl
-            .borrow()
-            .get_font()
-            .map_or(0.0, |f| f.get_letter_height());
-        row.add_element(lbl, true, true); // label
-
-        row.add_element(ed.clone(), true, true);
-
-        let spacer = gui_component::make(BasicComponent::default());
-        spacer
-            .borrow_mut()
-            .set_size(renderer::get_screen_width() as f32 * 0.005, 0.0);
-        row.add_element(spacer, false, true);
-
-        let bracket = gui_component::make(ImageComponent::new());
-        {
-            let mut b = bracket.borrow_mut();
-            b.set_image(":/arrow.svg", false);
-            b.set_resize(0.0, letter_height);
-        }
-        row.add_element(bracket, false, true);
+        let mut row = editable_row(row, label, &ed);
 
         // ok callback (apply new value to ed)
         let update_val: OkCallback = {
@@ -178,6 +130,37 @@ impl GuiScreensaverOptions {
         self.add_row(&row);
         ed.borrow_mut().set_value(value);
     }
+}
+
+/// The row of `addEditableTextComponent` and `addBrowsablePath`: a copy
+/// of `row` with the label (upper-cased), `ed`, a spacer and the bracket.
+fn editable_row(row: &ComponentListRow, label: &str, ed: &ComponentRef) -> ComponentListRow {
+    let mut row = row.clone();
+    row.elements.clear();
+
+    let lbl = menu_text(&string_util::to_upper(label), Alignment::start());
+    let letter_height = lbl
+        .borrow()
+        .get_font()
+        .map_or(0.0, |f| f.get_letter_height());
+    row.add_element(lbl, true, true); // label
+
+    row.add_element(ed.clone(), true, true);
+
+    let spacer = gui_component::make(BasicComponent::default());
+    spacer
+        .borrow_mut()
+        .set_size(renderer::get_screen_width() as f32 * 0.005, 0.0);
+    row.add_element(spacer, false, true);
+
+    let bracket = gui_component::make(ImageComponent::new());
+    {
+        let mut b = bracket.borrow_mut();
+        b.set_image(":/arrow.svg", false);
+        b.set_resize(0.0, letter_height);
+    }
+    row.add_element(bracket, false, true);
+    row
 }
 
 impl GuiComponent for GuiScreensaverOptions {
