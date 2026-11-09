@@ -383,6 +383,23 @@ impl<T: Clone + 'static> OptionListComponent<T> {
         self.on_selected_changed();
     }
 
+    /// `addRange(values, selectedValue)` (Batocera) for the lists whose
+    /// objects are the values: each `(name, value)`, `current` selected,
+    /// the first one when no value is `current`.
+    pub fn add_range(&mut self, values: &[(&str, &str)], current: &str)
+    where
+        T: From<String>,
+    {
+        let found = values.iter().any(|(_, v)| *v == current);
+        for (i, (name, v)) in values.iter().enumerate() {
+            self.add(
+                name,
+                T::from((*v).to_owned()),
+                *v == current || (!found && i == 0),
+            );
+        }
+    }
+
     /// `selectAll`.
     pub fn select_all(&mut self) {
         for e in &mut self.entries {
@@ -677,6 +694,20 @@ mod tests {
             .unwrap()
             .menu
             .clone()
+    }
+
+    #[test]
+    fn add_range_selects_the_current_value_else_the_first() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let values = [("Slow", "1"), ("Normal", "2"), ("Fast", "3")];
+        for (current, selected) in [("2", "2"), ("9", "1"), ("", "1")] {
+            let ol = OptionListComponent::<String>::new("speed", false);
+            let mut o = ol.borrow_mut();
+            o.add_range(&values, current);
+            assert_eq!(o.names().collect::<Vec<_>>(), ["Slow", "Normal", "Fast"]);
+            assert_eq!(o.get_selected_objects(), [selected.to_owned()]);
+        }
     }
 
     #[test]

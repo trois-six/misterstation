@@ -341,14 +341,7 @@ fn multi_list<'a>(
 /// none is).
 fn single_list(title: &str, entries: &[(&str, &str)], value: &str) -> StringList {
     let list = OptionListComponent::<String>::new(title, false);
-    let has_selection = entries.iter().any(|(_, v)| *v == value);
-    for (i, (label, v)) in entries.iter().enumerate() {
-        list.borrow_mut().add(
-            label,
-            (*v).to_owned(),
-            *v == value || (!has_selection && i == 0),
-        );
-    }
+    list.borrow_mut().add_range(entries, value);
     list
 }
 

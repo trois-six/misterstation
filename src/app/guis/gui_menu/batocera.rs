@@ -144,15 +144,7 @@ fn option_list(
     current: &str,
 ) -> Rc<RefCell<OptionListComponent<String>>> {
     let list = OptionListComponent::<String>::new(title, false);
-    {
-        let mut l = list.borrow_mut();
-        for (name, value) in values {
-            l.add(name, (*value).to_owned(), *value == current);
-        }
-        if !l.has_selection() {
-            l.select_first_item();
-        }
-    }
+    list.borrow_mut().add_range(values, current);
     list
 }
 

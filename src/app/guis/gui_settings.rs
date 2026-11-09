@@ -768,18 +768,7 @@ impl GuiSettings {
         let value = get_string_value(settings_id, store_in_settings);
 
         let comp = OptionListComponent::<String>::new(title, false);
-        {
-            // addRange(values, value)
-            let mut c = comp.borrow_mut();
-            let has_selection = values.iter().any(|(_, v)| *v == value);
-            for (i, (name, v)) in values.iter().enumerate() {
-                c.add(
-                    name,
-                    (*v).to_owned(),
-                    *v == value || (!has_selection && i == 0),
-                );
-            }
-        }
+        comp.borrow_mut().add_range(values, &value);
 
         self.add_labelled(title, description, comp.clone());
 
