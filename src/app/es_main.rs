@@ -1835,6 +1835,8 @@ pub fn run(argv: &[String]) -> i32 {
     //start the logger
     es_log::init();
     es_log::open();
+    // a panic aborts release builds: its reason goes to the log first
+    es_log::install_panic_hook();
     // Batocera's `Log::init`: the LOG LEVEL setting (`--debug` wins)
     crate::app::guis::gui_menu::apply_log_level();
     // MiSTerStation's name and version where ES logs its own

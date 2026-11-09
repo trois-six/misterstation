@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:40:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -429,6 +429,7 @@ its `test_zip` builder.
 | `get_generic_path` | repeated `find`/`erase` | single pass; a generic path is borrowed (`generic_path`), see [Performance](#performance) | identical result |
 | strings that are not UTF-8 | raw bytes | lossy UTF-8 (`unicode2_chars` of surrogates / U+FFFF, `scramble`, non-UTF-8 file names, XML names and values: raw Latin-1 without declaration, `&#xD800;`) | Rust strings are UTF-8; byte-exact `*_bytes` variants exist |
 | `Log` | every `LOG` line | only this crate's records; `trace!` ignored | dependencies log through the same facade |
+| panics | (C++: a crash leaves nothing in the log) | `log::install_panic_hook` (from `main`, after `Log::open`) writes the message, place and thread (and a backtrace with `RUST_BACKTRACE`) as an error line and flushes the file, then the default hook prints it to stderr | release builds abort on a panic (`panic = "abort"`) and stderr goes nowhere on MiSTer and Batocera; the `catch_unwind` safety nets only matter in debug and test builds |
 | `HttpReq` | curl multi handle advanced by `status()` | one thread per request, `status()` polls it | same non-blocking API |
 | `HttpReq` errors | `curl_easy_strerror` | the same texts (curl 7.88) mapped from `ureq` errors | |
 | `HttpReq` TLS | system OpenSSL + CA store | rustls + bundled Mozilla roots | cross-compiles statically for the DE10-Nano |

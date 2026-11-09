@@ -201,6 +201,59 @@ pub fn open() {
     *file() = output;
 }
 
+/// Writes a panic's message, place and thread (and a backtrace when
+/// `RUST_BACKTRACE` asks for one) to the log as an error, flushed at
+/// once, then lets the previous hook print it to stderr. Release builds
+/// abort on a panic (`panic = "abort"`, so the `catch_unwind` safety nets
+/// only matter in debug and test builds), and stderr usually goes nowhere
+/// on MiSTer and Batocera: without this, a crash leaves nothing in
+/// `es_log.txt`. Installed once, early in `main`.
+pub fn install_panic_hook() {
+    let previous = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let payload = info.payload();
+        let message = payload
+            .downcast_ref::<&str>()
+            .copied()
+            .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+            .unwrap_or("Box<dyn Any>");
+        let place = info
+            .location()
+            .map(|l| format!(" at {}:{}:{}", l.file(), l.line(), l.column()))
+            .unwrap_or_default();
+        let thread = std::thread::current();
+        let mut text = format!(
+            "panic in thread '{}'{place}: {message}",
+            thread.name().unwrap_or("<unnamed>")
+        );
+        let backtrace = std::backtrace::Backtrace::capture();
+        if backtrace.status() == std::backtrace::BacktraceStatus::Captured {
+            text += &format!("\n{backtrace}");
+        }
+        let line = format_line(LogLevel::Error, &text);
+        // not `file()`: the panicking thread may hold the lock already
+        // (another thread holds it for one line at most)
+        let mut file = None;
+        for _ in 0..20 {
+            match FILE.try_lock() {
+                Ok(f) => file = Some(f),
+                Err(std::sync::TryLockError::Poisoned(p)) => file = Some(p.into_inner()),
+                Err(std::sync::TryLockError::WouldBlock) => {
+                    std::thread::sleep(std::time::Duration::from_millis(5));
+                    continue;
+                }
+            }
+            break;
+        }
+        if let Some(output) = file.as_mut().and_then(|f| f.as_mut()) {
+            let _ = output.write_all(line.as_bytes());
+            let _ = output.flush();
+        }
+        drop(file);
+        previous(info);
+    }));
+}
+
 /// `Log::close`.
 pub fn close() {
     test_lock::assert_held("log::close");
@@ -282,5 +335,33 @@ mod tests {
                 .unwrap()
                 .contains("after close")
         );
+    }
+
+    /// A panic is written to the log, flushed, before the program goes
+    /// (release builds abort).
+    #[test]
+    fn panics_are_logged() {
+        let _home = test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let home = dir.path().to_str().unwrap();
+        set_home_path(home);
+        std::fs::create_dir(format!("{home}/.emulationstation")).unwrap();
+        open();
+        install_panic_hook();
+        let thread = std::thread::Builder::new()
+            .name("es-test-panic".to_owned())
+            .spawn(|| panic!("boom {}", 42))
+            .unwrap();
+        assert!(thread.join().is_err());
+        // the default hook back (it was wrapped)
+        drop(std::panic::take_hook());
+        // flushed by the hook: nothing else wrote the file
+        let content = std::fs::read_to_string(get_log_path()).unwrap();
+        close();
+        assert!(
+            content.contains(" lvl0: \tpanic in thread 'es-test-panic' at src/core/log.rs:"),
+            "{content}"
+        );
+        assert!(content.contains(": boom 42\n"), "{content}");
     }
 }
