@@ -845,80 +845,30 @@ mod output {
 
     #[cfg(all(feature = "sdl", not(test)))]
     mod sdl {
-        use std::ffi::{CStr, c_int, c_void};
-
-        use sdl2::sys;
-
-        unsafe extern "C" fn callback(_userdata: *mut c_void, stream: *mut u8, len: c_int) {
-            if stream.is_null() || len <= 0 {
-                return;
-            }
-            // SAFETY: SDL hands a buffer of `len` writable bytes.
-            let buf = unsafe { std::slice::from_raw_parts_mut(stream, len as usize) };
-            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                if !super::super::mix(buf) {
-                    buf.fill(0);
-                }
-            }));
-        }
+        use crate::core::audio::{AUDIO_S16, AudioSpec, SdlOutput};
 
         /// An SDL audio device of its own (not the legacy device 1 that
         /// `AudioManager` uses). SDL keeps calling a paused device's thread,
-        /// so the reader closes it after each utterance.
-        pub struct Output(sys::SDL_AudioDeviceID);
+        /// so the reader closes it after each utterance. A [`mix`] with
+        /// nothing to play leaves silence.
+        ///
+        /// [`mix`]: super::super::mix
+        pub struct Output(SdlOutput);
 
         impl Output {
             pub fn open() -> Result<Self, String> {
-                // SAFETY: plain SDL calls; the subsystem is reference counted.
-                unsafe {
-                    if sys::SDL_InitSubSystem(sys::SDL_INIT_AUDIO) != 0 {
-                        return Err(CStr::from_ptr(sys::SDL_GetError())
-                            .to_string_lossy()
-                            .into_owned());
-                    }
-                    let spec = sys::SDL_AudioSpec {
-                        freq: super::super::RATE,
-                        format: crate::core::audio::AUDIO_S16 as sys::SDL_AudioFormat,
-                        channels: 2,
-                        silence: 0,
-                        samples: super::super::DEVICE_SAMPLES,
-                        padding: 0,
-                        size: 0,
-                        callback: Some(callback),
-                        userdata: std::ptr::null_mut(),
-                    };
-                    let id = sys::SDL_OpenAudioDevice(
-                        std::ptr::null(),
-                        0,
-                        &spec,
-                        std::ptr::null_mut(),
-                        0,
-                    );
-                    if id == 0 {
-                        let e = CStr::from_ptr(sys::SDL_GetError())
-                            .to_string_lossy()
-                            .into_owned();
-                        sys::SDL_QuitSubSystem(sys::SDL_INIT_AUDIO);
-                        return Err(e);
-                    }
-                    Ok(Self(id))
-                }
+                let spec = AudioSpec {
+                    freq: super::super::RATE,
+                    format: AUDIO_S16,
+                    channels: 2,
+                    samples: super::super::DEVICE_SAMPLES,
+                    ..AudioSpec::default()
+                };
+                SdlOutput::open(&spec, super::super::mix).map(Self)
             }
 
             pub fn resume(&mut self) {
-                // SAFETY: plain SDL call on the device opened above.
-                unsafe { sys::SDL_PauseAudioDevice(self.0, 0) };
-            }
-        }
-
-        impl Drop for Output {
-            fn drop(&mut self) {
-                // SAFETY: closes the device opened above (waits for its
-                // callback).
-                unsafe {
-                    sys::SDL_CloseAudioDevice(self.0);
-                    sys::SDL_QuitSubSystem(sys::SDL_INIT_AUDIO);
-                }
+                self.0.pause(false);
             }
         }
     }

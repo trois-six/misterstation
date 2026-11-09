@@ -91,7 +91,6 @@ const ALLOWED: &[&str] = &[
     "src/core/utils/file_system_util.rs",
     "src/core/utils/thread_pool.rs",
     "src/core/utils/time_util.rs",
-    "src/core/video/audio_out.rs",
     "src/core/video/ffmpeg_sys.rs",
     "src/core/wait_fds.rs",
     "tests/es_reference_data.rs",

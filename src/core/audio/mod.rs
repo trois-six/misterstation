@@ -41,6 +41,8 @@ mod mraudio;
 mod resampler_filter;
 #[cfg(feature = "sdl")]
 mod sdl;
+#[cfg(feature = "sdl")]
+pub use sdl::SdlOutput;
 // With SDL only its tests and the null device's types are used.
 #[cfg_attr(feature = "sdl", allow(dead_code))]
 mod threaded;

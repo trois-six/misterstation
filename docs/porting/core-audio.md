@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -163,7 +163,14 @@ Batocera's music API:
 paused; the backend pulls mixed samples through the callback:
 
 1. **SDL2** (feature `sdl`): ES's raw calls (`SDL_OpenAudio(&spec, NULL)`,
-   `SDL_PauseAudio(1)` from the callback...). Errors are ES's.
+   `SDL_PauseAudio(1)` from the callback...). Errors are ES's. The same
+   module (`audio/sdl.rs`) has the program's other SDL audio device,
+   `SdlOutput` (`SDL_OpenAudioDevice`, a device of its own with the audio
+   subsystem held while it is open, closed on drop): the FFmpeg player's
+   sound and the screen reader's speech each open one. Its callback runs
+   the `MixCallback` given at open (boxed as SDL's `userdata`, freed after
+   the device is closed) and leaves silence when it returns `false` or
+   panics. Every SDL audio call is in that module.
 2. **`/dev/MrAudio`** (Linux, no SDL, when present: MiSTer), see below.
 3. **ALSA PCM** (Linux, no SDL): the first `/dev/snd/pcmC*D*p` (card 0
    device 0 first, ALSA's default), opened directly with

@@ -7,6 +7,11 @@
 //! The mix callback runs on SDL's audio thread under SDL's device lock;
 //! when it returns `false` the device is paused from inside the callback
 //! with `SDL_PauseAudio(1)`, as ES's `mixAudio` does.
+//!
+//! [`SdlOutput`] is the other kind of SDL device: one of its own
+//! (`SDL_OpenAudioDevice`), mixed with device 1 by the system's sound
+//! server. The FFmpeg player's sound and the screen reader's speech play
+//! on one each. Every SDL audio call of the program is in this module.
 
 use std::ffi::CStr;
 use std::os::raw::{c_int, c_void};
@@ -101,6 +106,88 @@ impl Drop for SdlDevice {
     fn drop(&mut self) {
         // SAFETY: plain SDL call; waits for the audio thread.
         unsafe { sys::SDL_CloseAudio() };
+    }
+}
+
+/// The callback of an [`SdlOutput`]: `userdata` is its boxed
+/// [`MixCallback`]. A callback that has nothing to play (returns `false`)
+/// or panics leaves silence.
+unsafe extern "C" fn output_callback(userdata: *mut c_void, stream: *mut u8, len: c_int) {
+    if stream.is_null() || len <= 0 {
+        return;
+    }
+    // SAFETY: `userdata` is the `Box<MixCallback>` of the `SdlOutput`
+    // whose device calls this, alive until `SDL_CloseAudioDevice` returned
+    // (in its `Drop`), after which SDL no longer calls it.
+    let callback = unsafe { *userdata.cast::<MixCallback>() };
+    // SAFETY: SDL hands a buffer of `len` writable bytes.
+    let buf = unsafe { std::slice::from_raw_parts_mut(stream, len as usize) };
+    let playing =
+        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| callback(buf))).unwrap_or(false);
+    if !playing {
+        buf.fill(0);
+    }
+}
+
+/// An SDL audio device of its own (`SDL_OpenAudioDevice`, not the legacy
+/// device 1 that `AudioManager` uses), with the audio subsystem
+/// initialized for as long as it is open. It opens paused; dropping it
+/// closes it (waiting for its callback) and releases the subsystem.
+pub struct SdlOutput {
+    id: sys::SDL_AudioDeviceID,
+    /// The callback's `userdata`; freed after the device is closed.
+    _callback: Box<MixCallback>,
+}
+
+impl SdlOutput {
+    /// Opens the default output with exactly `desired`'s format (SDL
+    /// converts to the hardware's), `callback` filling its buffers on
+    /// SDL's audio thread.
+    pub fn open(desired: &AudioSpec, callback: MixCallback) -> Result<Self, String> {
+        init_subsystem()?;
+        let callback = Box::new(callback);
+        let spec = sys::SDL_AudioSpec {
+            freq: desired.freq,
+            format: desired.format,
+            channels: desired.channels,
+            silence: 0,
+            samples: desired.samples,
+            padding: 0,
+            size: 0,
+            callback: Some(output_callback),
+            userdata: std::ptr::from_ref::<MixCallback>(&callback)
+                .cast_mut()
+                .cast(),
+        };
+        // SAFETY: a valid spec whose `userdata` lives in the returned value
+        // until the device is closed; a NULL obtained spec lets SDL convert.
+        let id = unsafe {
+            sys::SDL_OpenAudioDevice(std::ptr::null(), 0, &spec, std::ptr::null_mut(), 0)
+        };
+        if id == 0 {
+            let e = sdl_error();
+            quit_subsystem();
+            return Err(e);
+        }
+        Ok(Self {
+            id,
+            _callback: callback,
+        })
+    }
+
+    /// `SDL_PauseAudioDevice`.
+    pub fn pause(&mut self, pause_on: bool) {
+        // SAFETY: plain SDL call on the device opened by `open`.
+        unsafe { sys::SDL_PauseAudioDevice(self.id, c_int::from(pause_on)) };
+    }
+}
+
+impl Drop for SdlOutput {
+    fn drop(&mut self) {
+        // SAFETY: closes the device opened by `open`, waiting for its
+        // callback, before `_callback` is freed.
+        unsafe { sys::SDL_CloseAudioDevice(self.id) };
+        quit_subsystem();
     }
 }
 
@@ -316,6 +403,45 @@ mod tests {
             assert_eq!(ours.data.len(), data.len());
             assert!(ours.data == data);
         }
+    }
+
+    static OUTPUT_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+    fn count_output_calls(buf: &mut [u8]) -> bool {
+        buf.fill(0x55);
+        // the second buffer has nothing to play: silence
+        OUTPUT_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0
+    }
+
+    /// An `SdlOutput` (on SDL's dummy driver) runs its callback once
+    /// resumed, and closes on drop.
+    #[test]
+    fn an_output_device_runs_its_callback() {
+        let _lock = crate::core::test_lock::lock();
+        sdl2::hint::set_with_priority("SDL_AUDIODRIVER", "dummy", &sdl2::hint::Hint::Override);
+        let spec = AudioSpec {
+            freq: 22050,
+            format: super::super::AUDIO_S16,
+            channels: 2,
+            samples: 512,
+            ..AudioSpec::default()
+        };
+        let mut out = match SdlOutput::open(&spec, count_output_calls) {
+            Ok(out) => out,
+            Err(e) => {
+                eprintln!("skipped: no SDL dummy audio driver ({e})");
+                return;
+            }
+        };
+        out.pause(false);
+        let start = std::time::Instant::now();
+        while OUTPUT_CALLS.load(std::sync::atomic::Ordering::SeqCst) < 2
+            && start.elapsed() < std::time::Duration::from_secs(5)
+        {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        drop(out);
+        assert!(OUTPUT_CALLS.load(std::sync::atomic::Ordering::SeqCst) >= 2);
     }
 
     #[test]

@@ -142,7 +142,7 @@ configuration as ES builds that file.
   `ScreenSaverVideoMute` in screensaver mode), libswresample converts it to
   48 kHz stereo S16 into a 2 s ring, played by a second output opened for
   the video (`audio_out.rs`), as VLC uses its own output: an SDL device of
-  its own with `sdl`, else `/dev/MrAudio` (MiSTer) or ALSA through
+  its own with `sdl` (`audio::SdlOutput`), else `/dev/MrAudio` (MiSTer) or ALSA through
   `audio::open_audio`. It starts with the first picture. An ALSA `hw`
   device is exclusive: `AudioManager` cannot play sounds meanwhile, as with
   VLC on such a system.
