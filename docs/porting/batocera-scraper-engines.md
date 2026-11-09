@@ -4,7 +4,7 @@ title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and the ScreenScraper ad
 description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scrapers and its ScreenScraper account, query, region, language and metadata additions, with the shared request layer, the user accounts, their costs, the hooks left to the scraper core and the differences from Batocera."
 tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -60,8 +60,8 @@ They plug into the request / search-handle layer of the
   after its last use (Batocera's sliding `mTokenDate`), keyed by the
   credentials (changing the account asks for a new token). Any failure is
   `INVALID CREDENTIALS`.
-* `DeferredRequest<T>`: work on a short-lived worker thread (ROM hashing,
-  MRA reading), whose result then makes the HTTP requests on the polling
+* `DeferredRequest<T>`: work on a short-lived worker thread (MRA
+  reading), whose result then makes the HTTP requests on the polling
   thread.
 * `MediaOptions`: `ScrapperImageSrc`, `ScrapperThumbSrc`,
   `ScrapperLogoSrc`, `ScrapeTitleShot`, `ScrapeVideos`, `ScrapeManual`,
@@ -99,16 +99,19 @@ query, falling back on the file name. MAME zips keep Batocera's query
   `process_user_info`, and `ThreadCountRequest`, a non-blocking
   `getThreadCount` (`<maxthreads>`, 1 when absent, -1 and the server's
   message on error).
-* S6 + S30: `generate_requests(params, queue, results, platform_id,
-  new_request)`: Batocera's `generateRequests`. A ROM search runs on a
-  `DeferredRequest`: the folder check, `hasher::screen_scraper_rom_query`
-  (size, MD5 up to 128 MiB, cached MD5 over 1 MiB, first disc of an
-  `.m3u`, see the [reference data notes](/porting/batocera-data.md)[^data]) off the polling thread, then `romtype=rom`, `md5`, `crc`,
-  `romtaille`; the new MD5 is stored in the game's `md5` metadata (and the
-  gamelist recovery journal, like the hasher). A typed name uses
-  `jeuRecherche.php` with `_` and `-` as spaces. Host
-  `api.screenscraper.fr` (`API_URL_BASE`). `ensure_url` completes media
-  URLs.
+* S6 + S30: Batocera's `generateRequests` is
+  `screen_scraper::screenscraper_generate_scraper_requests`, which works
+  from a `ScraperQuery` so that the background scraper's workers can run
+  it. A ROM search starts a `ScreenScraperRomRequest`: the folder check,
+  `hasher::screen_scraper_rom_query` (size, MD5 up to 128 MiB, cached MD5
+  over 1 MiB, first disc of an `.m3u`, see the
+  [reference data notes](/porting/batocera-data.md)[^data]) on a thread of
+  its own, then `romtype=rom`, `md5`, `crc`, `romtaille`; the new MD5 is
+  handed back with the results (`ScraperSearchHandle::take_rom_md5`) and
+  stored in the game's `md5` metadata on the UI thread. A typed name
+  (`game_search_url`) uses `jeuRecherche.php` with `_` and `-` as spaces.
+  Host `api.screenscraper.fr` (`API_URL_BASE`). `ensure_url` completes
+  media URLs.
 * S7: `RegionLanguage` (`region`, `language`, `romlang` from the ROM's
   tags through `LangInfo` and `system.language`, with Batocera's region
   fixes) and its fallback lists for names, synopses and dates.

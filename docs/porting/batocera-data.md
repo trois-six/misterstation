@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -34,7 +34,7 @@ ES's MAME name files keep answering for every set they know.
 | `FileTag::Values`, `FileTag::getDisplayIcons` | `app::file_tag::{values, get_display_icons}`, plus the editor helpers `editor_label`, `selected_names`, `join_names` |
 | `MameNames` (`getRealName`, `isBiosOrDevice`, `isVertical`, `isLightgun`, `isWheel`, `isTrackball`, `isSpinner`), `ArcadeRomType` | `core::mame_names::{get_real_name, is_bios, is_device, is_bios_or_device, is_vertical, input_flags, is_lightgun, is_wheel, is_trackball, is_spinner, ArcadeRomType}` |
 | `ApiSystem::getMD5`, `getCRC32`, `Utils::FileSystem::getFileMd5`, `getFileCrc32`, `Utils::Zip::ZipFile` (hashing part), `SystemData::shouldExtractHashesFromArchives` | `app::hasher::{get_md5, get_crc32, get_file_md5, get_file_crc32, should_extract_hashes_from_archives}`, `core::utils::zip` (shared, see [core utilities](/porting/core-utils.md)) |
-| `ScreenScraperRequest` ROM part (`&md5`, `&crc`, `&romtaille`) | `app::hasher::{screen_scraper_rom_query, screen_scraper_rom_query_async, RomQueryParams, RomQuery}` |
+| `ScreenScraperRequest` ROM part (`&md5`, `&crc`, `&romtaille`) | `app::hasher::{screen_scraper_rom_query, RomQueryParams, RomQuery}` |
 | `FileData::checkCrc32`, `checkMd5`, `ThreadedHasher` (`start`, `stop`, `isRunning`, `checkCloseIfRunning`, `pause`, `resume`) | `app::hasher::{start, stop, is_running, check_close_if_running, pause, resume, HasherRun, HashSpec, CRC32, MD5}` |
 
 ## Data files
@@ -167,8 +167,8 @@ Cost, free when unused:
   else the MD5 of the ROM (an `.m3u` playlist: of its first content file)
   up to 128 MiB, then `&romtaille=<size>`. The computed MD5 is returned
   (lower-case, as Batocera stores it) for the caller to cache in `md5`.
-  `screen_scraper_rom_query_async` runs it on a short-lived thread and
-  posts the result to the UI thread.
+  ScreenScraper's ROM request (`screen_scraper::ScreenScraperRomRequest`)
+  runs it on a short-lived thread.
 * `start(HasherRun, silent)` (UI thread): Batocera's `ThreadedHasher`[^bato-hasher].
   The games needing a hash (empty metadata, or all with `force`) become
   jobs holding only their path, label and archive flag; `max(1, cores /

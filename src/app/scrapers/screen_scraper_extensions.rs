@@ -8,9 +8,10 @@
 //!   `<maxthreads>` (`ssuserInfos.php`) is the number of games scraped at
 //!   once, fetched by a non-blocking [`ThreadCountRequest`].
 //! * S6, queries: `api.screenscraper.fr`; a ROM search sends `romtype`,
-//!   `romtaille` and the ROM's MD5 (and cached CRC) ([`generate_requests`],
-//!   hashing on a worker thread: the S30 hook); a name typed by the user
-//!   searches with `jeuRecherche.php`.
+//!   `romtaille` and the ROM's MD5 (and cached CRC), hashed on a thread of
+//!   its own (the S30 hook, `screen_scraper::ScreenScraperRomRequest`); a
+//!   name typed by the user searches with `jeuRecherche.php`
+//!   ([`game_search_url`]).
 //! * S7, region and language: the ROM's region tags and the UI language
 //!   choose the names, descriptions, dates and media
 //!   ([`RegionLanguage`]).
@@ -37,23 +38,18 @@
 //! * FastScrap (S33, website media URLs with a forged referer) is not
 //!   taken: `ensure_url` only completes the URLs.
 
-use crate::app::file_data::FileDataRef;
-use crate::app::gamelist;
 use crate::app::genres::{self, GENRE_ADULT};
-use crate::app::hasher::{self, RomQuery, RomQueryParams};
 use crate::app::lang_parser::LangInfo;
 use crate::app::meta_data::MetaDataList;
-use crate::app::platform_id::{self, PlatformId, get_platform_name};
-use crate::app::system_data::multi_disk;
+use crate::app::platform_id;
 use crate::core::async_handle::{AsyncHandle, AsyncHandleBase, AsyncHandleStatus};
 use crate::core::http_req::{HttpReq, HttpReqOptions, Status as HttpStatus};
 use crate::core::settings;
 use crate::core::system_conf;
 use crate::core::utils::xml_writer::{Document, Element};
-use crate::core::utils::{file_system_util, string_util, time_util};
+use crate::core::utils::{string_util, time_util};
 
-use super::scraper::{ScraperRequest, ScraperRequestQueue, ScraperResults, ScraperSearchParams};
-use super::scraper_engine::{DeferredRequest, engine_url};
+use super::scraper_engine::engine_url;
 use super::screen_scraper::ScreenScraperConfig;
 
 /// S6: Batocera's `API_URL_BASE` (the API's own host).
@@ -223,169 +219,7 @@ impl AsyncHandle for ThreadCountRequest {
     }
 }
 
-// S6 and S30: requests --------------------------------------------------------
-
-/// Makes the ScreenScraper request of a URL (`new ScreenScraperRequest(
-/// requests, results, url, fileName)`): `screen_scraper.rs`'s request,
-/// given the ROM's file name for the region detection.
-pub type NewScreenScraperRequest =
-    fn(&ScraperRequestQueue, &ScraperResults, &str, &str) -> Box<dyn ScraperRequest>;
-
-/// What the worker learns about the ROM.
-struct RomSearch {
-    /// The `romnom`: the file name, the display name for a folder game.
-    name: String,
-    query: RomQuery,
-}
-
-/// `ScreenScraperScraper::generateRequests`.
-///
-/// A ROM search goes through a [`DeferredRequest`]: the folder check, the
-/// ROM's size and MD5 (`hasher::screen_scraper_rom_query`) are done on a
-/// worker thread; then the MD5 is stored in the game's `md5` metadata and
-/// the requests (one per ScreenScraper platform of the system) are queued.
-/// A name typed by the user is searched at once, with `jeuRecherche.php`.
-pub fn generate_requests(
-    params: &ScraperSearchParams,
-    requests: &ScraperRequestQueue,
-    results: &ScraperResults,
-    platform_id: fn(PlatformId) -> Option<u16>,
-    new_request: NewScreenScraperRequest,
-) {
-    let config = ScreenScraperConfig::new();
-    let file_name = params.game.get_file_name();
-    let platforms = params.system.get_platform_ids().to_vec();
-
-    // FCA Fix for names override not working on Retropie
-    if !params.name_override.is_empty() {
-        let name = params.name_override.replace(['_', '-'], " ");
-        let path = game_search_url(&config, &name, true);
-        let made = platform_requests(
-            path,
-            &platforms,
-            platform_id,
-            new_request,
-            requests,
-            results,
-            &file_name,
-        );
-        requests.borrow_mut().extend(made);
-        return;
-    }
-
-    let source = params.game.get_source_file_data();
-    let rom_params = {
-        let metadata = source.metadata.borrow();
-        RomQueryParams {
-            path: params.game.get_full_path(),
-            cached_md5: metadata.get_opt("md5").unwrap_or("").to_owned(),
-            cached_crc: metadata.get_opt("crc32").unwrap_or("").to_owned(),
-            from_zip_contents: hasher::should_extract_hashes_from_archives(&params.system),
-            has_content_files: params.game.has_content_files(),
-        }
-    };
-    let display_name = params.game.get_display_name();
-    let worker_file_name = file_name.clone();
-
-    let queue = requests.clone();
-    let results = results.clone();
-    let deferred = DeferredRequest::new(
-        requests,
-        move || RomSearch {
-            name: if file_system_util::is_directory(&rom_params.path) {
-                display_name
-            } else {
-                worker_file_name
-            },
-            query: hasher::screen_scraper_rom_query(&rom_params, first_content_file),
-        },
-        Box::new(move |search: RomSearch| {
-            if let Some(md5) = &search.query.computed_md5 {
-                store_md5(&source, md5);
-            }
-            let path = game_search_url(&config, &search.name, false)
-                + "&romtype=rom"
-                + &search.query.query;
-            platform_requests(
-                path,
-                &platforms,
-                platform_id,
-                new_request,
-                &queue,
-                &results,
-                &file_name,
-            )
-        }),
-    );
-    requests.borrow_mut().push_back(Box::new(deferred));
-}
-
-/// The first file of a playlist (Batocera takes the first of its sorted
-/// content files).
-fn first_content_file(path: &str) -> Option<String> {
-    multi_disk::get_content_files(path).into_iter().min()
-}
-
-/// `params.game->setMetadata(MetaDataId::Md5, md5)`, saved like the
-/// hasher's results.
-fn store_md5(game: &FileDataRef, md5: &str) {
-    let changed = {
-        let mut metadata = game.metadata.borrow_mut();
-        let changed = metadata.get_opt("md5") != Some(md5);
-        if changed {
-            metadata.set("md5", md5.to_owned());
-        }
-        changed
-    };
-    if changed {
-        gamelist::save_to_gamelist_recovery(game);
-    }
-}
-
-/// The requests of a search URL: one without platform per platform
-/// ScreenScraper does not know, then one per ScreenScraper platform id
-/// (sorted, without duplicates).
-///
-/// ES quirk (kept by Batocera): the URL is not reset between platforms, the
-/// second request carries the system ids of the first one too.
-fn platform_requests(
-    mut path: String,
-    platforms: &[PlatformId],
-    platform_id: fn(PlatformId) -> Option<u16>,
-    new_request: NewScreenScraperRequest,
-    queue: &ScraperRequestQueue,
-    results: &ScraperResults,
-    file_name: &str,
-) -> Vec<Box<dyn ScraperRequest>> {
-    let mut made = Vec::new();
-    let mut p_ids: Vec<u16> = Vec::new();
-
-    // Get the IDs of each platform from the ScreenScraper list
-    for platform in platforms {
-        match platform_id(*platform) {
-            Some(id) => p_ids.push(id),
-            None => {
-                log::warn!(
-                    "ScreenScraper: no support for platform {}",
-                    get_platform_name(*platform)
-                );
-                // Add the scrape request without a platform/system ID
-                made.push(new_request(queue, results, &path, file_name));
-            }
-        }
-    }
-
-    // Sort the platform IDs and remove duplicates
-    p_ids.sort_unstable();
-    p_ids.dedup();
-
-    for platform in p_ids {
-        path += "&systemeid=";
-        path += &HttpReq::url_encode(&platform.to_string());
-        made.push(new_request(queue, results, &path, file_name));
-    }
-    made
-}
+// S6: URLs --------------------------------------------------------------------
 
 /// `ScreenScraperRequest::ensureUrl`: spaces escaped, the server
 /// placeholder replaced.
@@ -796,9 +630,8 @@ fn ostream_float(value: f32) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::scrapers::scraper::test_util::{finish, game, home, params};
-    use crate::app::scrapers::scraper::{ScraperSearchHandle, ScraperSearchResult};
-    use crate::app::scrapers::scraper_engine::FailedRequest;
+    use crate::app::scrapers::scraper::ScraperSearchResult;
+    use crate::app::scrapers::scraper::test_util::{finish, home};
     use crate::app::scrapers::scraper_engine::test_server::{Reply, Server, fixture};
 
     const DEV: &str = "devid=xxx&devpassword=yyy&softname=Soft%201.0&output=xml";
@@ -894,128 +727,6 @@ mod tests {
         ));
         assert_eq!((status, count), (AsyncHandleStatus::Error, -1));
         assert_eq!(error, "Erreur de login : Verifier vos identifiants !");
-    }
-
-    fn request_maker(
-        queue: &ScraperRequestQueue,
-        results: &ScraperResults,
-        url: &str,
-        file_name: &str,
-    ) -> Box<dyn ScraperRequest> {
-        // records the URL and file name as a result
-        let _ = queue;
-        let mut r = ScraperSearchResult::new();
-        r.mdl.set("name", file_name.to_owned());
-        r.image_url = url.to_owned();
-        results.borrow_mut().push(r);
-        Box::new(FailedRequest::new("made"))
-    }
-
-    fn platform_id(p: PlatformId) -> Option<u16> {
-        match p {
-            PlatformId::SegaGenesis | PlatformId::SegaMegaDrive => Some(1),
-            PlatformId::SegaMasterSystem => Some(2),
-            _ => None,
-        }
-    }
-
-    /// Runs `generate_requests`; the URLs made, in order.
-    fn generated(
-        system: &crate::app::system_data::SystemDataRef,
-        game: &FileDataRef,
-        name: &str,
-    ) -> Vec<(String, String)> {
-        let handle = ScraperSearchHandle::new();
-        generate_requests(
-            &params(system, game, name),
-            handle.request_queue(),
-            handle.results(),
-            platform_id,
-            request_maker,
-        );
-        // wait for the deferred work, without running the made requests
-        let start = std::time::Instant::now();
-        loop {
-            let front = handle.request_queue().borrow_mut().pop_front();
-            let Some(mut req) = front else { break };
-            if req.status() == AsyncHandleStatus::InProgress {
-                handle.request_queue().borrow_mut().push_front(req);
-                assert!(start.elapsed() < std::time::Duration::from_secs(30));
-                std::thread::sleep(std::time::Duration::from_millis(2));
-            }
-        }
-        handle
-            .results()
-            .borrow()
-            .iter()
-            .map(|r| (r.image_url.clone(), r.mdl.get("name").to_owned()))
-            .collect()
-    }
-
-    #[test]
-    fn rom_requests_hash_off_thread() {
-        let _home = home();
-        let dir = tempfile::tempdir().unwrap();
-        let rom = dir.path().join("Sonic (Europe).md");
-        std::fs::write(&rom, b"SEGA").unwrap();
-        let rom = rom.to_str().unwrap().to_owned();
-        let (system, game) = game(
-            "megadrive",
-            &[
-                PlatformId::SegaGenesis,
-                PlatformId::SegaMegaDrive,
-                PlatformId::Zmachine,
-                PlatformId::SegaMasterSystem,
-            ],
-            &rom,
-        );
-        let made = generated(&system, &game, "");
-        let base = format!(
-            "https://api.screenscraper.fr/api2/jeuInfos.php?{}&romnom=Sonic%20%28Europe%29.md&romtype=rom&md5={}&romtaille=4",
-            dev_login_query(&ScreenScraperConfig::new()),
-            hasher::get_md5(&rom, true).to_uppercase(),
-        );
-        assert_eq!(
-            made,
-            [
-                (base.clone(), "Sonic (Europe).md".to_owned()),
-                (
-                    format!("{base}&systemeid=1"),
-                    "Sonic (Europe).md".to_owned()
-                ),
-                (
-                    format!("{base}&systemeid=1&systemeid=2"),
-                    "Sonic (Europe).md".to_owned()
-                ),
-            ]
-        );
-        // the MD5 is cached in the game's metadata
-        assert_eq!(
-            game.metadata.borrow().get("md5"),
-            hasher::get_md5(&rom, true)
-        );
-    }
-
-    #[test]
-    fn name_override_requests() {
-        let _home = home();
-        let (system, game) = game(
-            "megadrive",
-            &[PlatformId::SegaGenesis],
-            "/roms/megadrive/x.md",
-        );
-        let made = generated(&system, &game, "Sonic_the-Hedgehog");
-        assert_eq!(
-            made,
-            [(
-                format!(
-                    "https://api.screenscraper.fr/api2/jeuRecherche.php?{}&recherche=Sonic%20the%20Hedgehog&systemeid=1",
-                    dev_login_query(&ScreenScraperConfig::new())
-                ),
-                "x.md".to_owned()
-            )]
-        );
-        assert_eq!(game.metadata.borrow().get_opt("md5"), None);
     }
 
     #[test]

@@ -398,25 +398,6 @@ fn file_size(path: &str) -> u64 {
     std::fs::metadata(path).map_or(0, |m| m.len())
 }
 
-/// [`screen_scraper_rom_query`] on a new thread; `done` runs on the UI
-/// thread with the result. To be called on the UI thread.
-pub fn screen_scraper_rom_query_async(
-    params: RomQueryParams,
-    first_content_file: impl FnOnce(&str) -> Option<String> + Send + 'static,
-    done: impl FnOnce(RomQuery) + Send + 'static,
-) {
-    let ui = window::ui_thread();
-    let spawned = std::thread::Builder::new()
-        .name("rom-hash".to_owned())
-        .spawn(move || {
-            let result = screen_scraper_rom_query(&params, first_content_file);
-            ui.post(move || done(result));
-        });
-    if let Err(e) = spawned {
-        log::error!("Game Hash failed : {e}");
-    }
-}
-
 // Background hashing (ThreadedHasher) -----------------------------------------
 
 /// A hash cached in the metadata of games.

@@ -344,10 +344,9 @@ pub static SCRAPER: Scraper = Scraper {
 };
 
 /// `screenscraper_generate_scraper_requests`: Batocera's
-/// `generateRequests` (`screen_scraper_extensions::generate_requests`)
-/// from a [`ScraperQuery`], so that the background scraper's workers can
-/// run it (`generate_requests` reads the game's `FileData`, which lives on
-/// the UI thread); same URLs.
+/// `generateRequests` from a [`ScraperQuery`] rather than the game's
+/// `FileData` (which lives on the UI thread), so that the background
+/// scraper's workers can run it.
 ///
 /// A search by file name first hashes the ROM (on a thread, see
 /// [`ScreenScraperRomRequest`]) and sends its MD5 and size with

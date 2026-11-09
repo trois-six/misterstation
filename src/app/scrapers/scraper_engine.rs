@@ -14,8 +14,8 @@
 //! * [`TokenRequest`] and [`TokenCache`]: an access token fetched once,
 //!   then reused for 30 minutes (Batocera's `ensureToken`), without
 //!   blocking the thread that polls the search;
-//! * [`DeferredRequest`]: work done on a worker thread (ROM hashing, MRA
-//!   reading) before the HTTP requests are made.
+//! * [`DeferredRequest`]: work done on a worker thread (MRA reading)
+//!   before the HTTP requests are made.
 //!
 //! # Threads and cost
 //!
