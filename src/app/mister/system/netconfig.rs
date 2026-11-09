@@ -38,7 +38,7 @@ use std::process::{Command, ExitStatus, Stdio};
 
 use super::atomic::write_atomic;
 use super::net::Ipv4Net;
-use super::root_rw::{self, MountOps, RootRw, RootRwManager};
+use super::services::{RootGuard, RootWriter, SystemRoot};
 use super::{Roots, read_line, read_small};
 
 /// dhcpcd's configuration (`S41dhcpcd`: `dhcpcd -f /etc/dhcpcd.conf`).
@@ -92,19 +92,6 @@ impl From<io::Error> for ConfigError {
 // System calls
 // ---------------------------------------------------------------------------
 
-/// Write access to `/`, released explicitly to see a failed read-only
-/// remount (dropping it releases it too).
-pub trait RootGuard {
-    /// Releases the access; an error means `/` stays read-write.
-    fn release(self: Box<Self>) -> io::Result<()>;
-}
-
-impl<O: MountOps> RootGuard for RootRw<'_, O> {
-    fn release(self: Box<Self>) -> io::Result<()> {
-        RootRw::release(*self)
-    }
-}
-
 /// The system calls of the network writers, replaceable in tests.
 pub trait SystemOps: Send + Sync {
     /// Makes `/` writable until the guard is released.
@@ -128,7 +115,7 @@ pub struct RealSystem;
 
 impl SystemOps for RealSystem {
     fn root_rw(&self) -> io::Result<Box<dyn RootGuard + '_>> {
-        Ok(Box::new(root_rw::acquire_root()?))
+        SystemRoot.writable()
     }
 
     fn kill(&self, pid: i32, signal: i32) -> io::Result<()> {
@@ -195,13 +182,6 @@ fn terminate_by_probing(ops: &RealSystem, pid: i32, timeout_ms: i32) -> io::Resu
         }
     }
     Ok(false)
-}
-
-/// [`SystemOps::root_rw`] for a [`RootRwManager`] of a test mount.
-pub fn manager_guard<O: MountOps>(
-    manager: &RootRwManager<O>,
-) -> io::Result<Box<dyn RootGuard + '_>> {
-    Ok(Box::new(manager.acquire()?))
 }
 
 /// A pid file's pid (first line), when positive.
@@ -766,6 +746,7 @@ pub fn apply_hostname(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use crate::app::mister::system::root_rw::{MountOps, RootRwManager};
     use std::fs;
     use std::os::unix::process::ExitStatusExt;
     use std::sync::Mutex;
@@ -835,7 +816,7 @@ pub(crate) mod tests {
     impl SystemOps for FakeOps {
         fn root_rw(&self) -> io::Result<Box<dyn RootGuard + '_>> {
             self.record("root_rw".into());
-            manager_guard(&self.mount)
+            self.mount.writable()
         }
         fn kill(&self, pid: i32, signal: i32) -> io::Result<()> {
             self.record(format!("kill {pid} {signal}"));

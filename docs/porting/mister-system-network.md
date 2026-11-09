@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer Wi-Fi and network configuration (wpa.rs, netconfig
 description: Native wpa_supplicant control client, first-time Wi-Fi configuration and daemon start, and the static IP, DNS and hostname writers of MiSTer Linux, with their APIs, threads, costs, deviations and what to validate on a DE10-Nano.
 tags: [porting, mister, system, network, wifi, wpa_supplicant, dhcpcd, hostname]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T20:06:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -183,8 +183,10 @@ All blocking, on the network menu's worker:
   remount (`EBUSY`), `persisted_for_updates` false means the
   `/media/fat/linux/` copy failed (the change is live but a Linux update
   will undo it).
-* `SystemOps`: `root_rw` (the foundations' `RootRw` guard), `kill`,
-  `terminate`, `set_hostname`, `run`; `RealSystem` is the real one, tests
+* `SystemOps`: `root_rw` (the services' `RootGuard` from `SystemRoot`, the same
+  guard as the service writers'), `kill`, `terminate`, `set_hostname`, `run`
+  (kept apart from the services' `Exec`: the daemons keep MiSTerStation's
+  environment and session); `RealSystem` is the real one, tests
   use a fake (fake mount, recorded calls, a fake daemon started by `run`).
 
 # MiSTer behaviors reproduced
