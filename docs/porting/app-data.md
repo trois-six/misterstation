@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:50:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T17:05:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -493,6 +493,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 | Sorting by "last played" with folders in the list: `mMap.at("lastplayed")` throws `std::out_of_range` | ES aborts | folders compare as `""` |
 | `FileFilterIndex` rating key: `std::stod` throws on a non-numeric rating; `catch (int)` does not catch it | ES aborts | the rating is logged and ignored (`UNKNOWN`) |
 | `getNext` / `getPrev` on a system missing from `sSystemVector` | start from `end()` (undefined behavior) | start from the last / first system |
+| `deleteSystems` (`SystemData.cpp:439`[^es-systemdata]) | `sSystemVectorShuffled` is not cleared: after a reload, `getRandomSystem` returns destroyed systems (dangling pointers) until the round is over | cleared with the systems |
 | `getNext` / `getPrev` with no visible system (kid mode without kid games, favorites disabled: `goToStart` shows the first system anyway) | loop forever: L2 / R2 hang the UI | one round at most, then the same system |
 | `updateGamelist` never calls `resetChangedFlag` | a saved file stays changed: its entry is rebuilt (same content) at every later save, and its system's gamelist is read and rewritten at every save (every launch with `SaveGamelistsMode` "always", and at exit) | the flags of the files written are reset once the file is written (nothing to write counts as written; a failed read or write keeps them); with `AsyncFileIO` they are reset when the write starts, and the next save of that gamelist marks them changed again unless the write landed (`restore_unsaved_async_writes`), so the content read before an earlier write lands is never older than memory. Each entry is written as in ES; a later save no longer moves the entries saved earlier to the end of the file (the reference tests compare the entries sorted). Cost: one `Weak` per file written asynchronously, kept until the next save of that gamelist |
 

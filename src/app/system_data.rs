@@ -1692,6 +1692,10 @@ impl SystemData {
         for system in &systems {
             system.destroy();
         }
+        // ES bug fixed: the systems still to draw by `getRandomSystem`
+        // were kept (dangling pointers in ES): after a reload the random
+        // system was a destroyed one, until the round was over
+        SYSTEM_VECTOR_SHUFFLED.with(|v| v.borrow_mut().clear());
         IS_MANUFACTURER_SUPPORTED.store(false, Ordering::Relaxed);
     }
 

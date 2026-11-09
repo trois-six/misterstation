@@ -1101,6 +1101,21 @@ fn random_games_and_systems_navigation() {
     assert!(Rc::ptr_eq(&coll.get_prev(), &nes));
     nes.hidden.set(false);
     snes.hidden.set(false);
+
+    // ES bug fixed: deleting the systems forgets the ones still to draw
+    assert!(SystemData::get_random_system().is_some());
+    SystemData::delete_systems();
+    let gba = SystemData::new(
+        "gba",
+        "GBA",
+        Rc::new(SystemEnvironmentData::default()),
+        "gba",
+        false,
+    );
+    with_system_vector(|v| v.push(gba.clone()));
+    for _ in 0..3 {
+        assert!(Rc::ptr_eq(&SystemData::get_random_system().unwrap(), &gba));
+    }
     with_system_vector(Vec::clear);
 }
 
