@@ -892,6 +892,12 @@ impl BindingSource for WithGlobals<'_> {
     }
 }
 
+/// `global.netplay` on a Batocera installation.
+fn netplay_enabled() -> bool {
+    crate::core::installation::is_batocera()
+        && crate::core::system_conf::get_bool("global.netplay", false)
+}
+
 /// `GlobalBinding::getProperty`.
 fn global_value(name: &str) -> Option<BoundValue> {
     let env = theme_data::environment();
@@ -913,9 +919,16 @@ fn global_value(name: &str) -> Option<BoundValue> {
         "network" => BoundValue::Bool(system_status::network_connected()),
         // values of features MiSTerStation does not have at this layer
         "cheevos" => BoundValue::Bool(false),
-        "cheevosUser" | "netplay.username" | "ip" => BoundValue::Str(String::new()),
+        "cheevosUser" | "ip" => BoundValue::Str(String::new()),
+        // netplay: Batocera's values on a Batocera installation (its
+        // `global.netplay`), not supported elsewhere
+        "netplay.username" => BoundValue::Str(if netplay_enabled() {
+            crate::core::system_conf::get("global.netplay.nickname")
+        } else {
+            String::new()
+        }),
         // Batocera quirk kept: a string
-        "netplay" => BoundValue::Str("false".to_owned()),
+        "netplay" => BoundValue::Str(if netplay_enabled() { "true" } else { "false" }.to_owned()),
         _ => return None,
     })
 }

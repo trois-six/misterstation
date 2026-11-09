@@ -386,8 +386,11 @@ impl BatoceraDetails {
                 Toggle::TrackballGame(want) => game_has_trait(file, GameTrait::Trackball) == want,
                 Toggle::SpinnerGame(want) => game_has_trait(file, GameTrait::Spinner) == want,
                 Toggle::Cheevos(want) => cheevos_on && has_cheevos == want,
-                // netplay is not supported by any game
-                Toggle::Netplay(want) => netplay_on && !want,
+                // a Batocera installation: the game's core; no game
+                // supports netplay elsewhere
+                Toggle::Netplay(want) => {
+                    netplay_on && crate::app::file_data::netplay::is_netplay_supported(file) == want
+                }
                 Toggle::Favorite(want) => file.is_favorite() == want,
                 Toggle::Hidden => file.is_hidden(),
                 Toggle::Manual(want) => (has("manual") || has("magazine")) == want,

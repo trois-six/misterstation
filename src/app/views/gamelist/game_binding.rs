@@ -388,9 +388,20 @@ fn global_property(name: &str) -> Option<BoundValue> {
                 s("")
             }
         }
-        // netplay is not supported
-        "netplay" => s("false"),
-        "netplay.username" => s(""),
+        // netplay: Batocera's values on a Batocera installation, not
+        // supported elsewhere
+        "netplay" => s(if crate::app::file_data::netplay::is_enabled() {
+            "true"
+        } else {
+            "false"
+        }),
+        "netplay.username" => {
+            if crate::app::file_data::netplay::is_enabled() {
+                s(system_conf::get("global.netplay.nickname"))
+            } else {
+                s("")
+            }
+        }
         "screenWidth" | "width" => Some(BoundValue::Int(i64::from(renderer::get_screen_width()))),
         "screenHeight" | "height" => {
             Some(BoundValue::Int(i64::from(renderer::get_screen_height())))

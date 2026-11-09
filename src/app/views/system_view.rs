@@ -42,6 +42,7 @@ use std::cmp::Ordering;
 use std::collections::HashMap;
 use std::rc::Rc;
 
+use crate::app::file_data::netplay;
 use crate::app::guis::gui_settings::{self, GuiSettings};
 use crate::app::system_data::{self, SystemData, SystemDataRef};
 use crate::app::system_random_playlist::{self, MediaType, SystemRandomPlaylist};
@@ -845,6 +846,34 @@ impl SystemView {
         window::defer(move || window::push_gui(popup));
     }
 
+    /// Batocera's `showNetplay()` (a Batocera installation): the netplay
+    /// lobby, or "YOU ARE NOT CONNECTED TO A NETWORK" without an address.
+    ///
+    /// Batocera bug fixed: Batocera returned only when netplay was on but
+    /// no system supported it, so a theme's `netplay` action opened the
+    /// lobby with netplay off; it does nothing then.
+    fn show_netplay() {
+        if !netplay::is_available() {
+            return;
+        }
+        if crate::app::api_system::get_ip_address() == crate::app::api_system::NOT_CONNECTED {
+            let popup = gui_component::make(GuiMsgBox::new_ex(
+                tr("YOU ARE NOT CONNECTED TO A NETWORK"),
+                tr("OK"),
+                None,
+                "",
+                None,
+                "",
+                None,
+            ));
+            // the window tells the GUIs below (this view) that it is
+            // covered: after this input
+            window::defer(move || window::push_gui(popup));
+        } else {
+            window::defer(crate::app::guis::gui_net_play::open);
+        }
+    }
+
     /// Batocera's `showNavigationBar()` (N5): a side bar listing the
     /// groups of the visible systems (letter, manufacturer, hardware or
     /// decade, after `SortSystems`); choosing one moves to its first
@@ -926,10 +955,11 @@ impl SystemView {
 
     /// Batocera's `onAction(action)`: the actions of theme elements (their
     /// `action` property) and mouse clicks on the system view. True if
-    /// `action` is known. Batocera's `netplay` (its netplay lobby) is not
-    /// part of MiSTerStation: unknown, as any other name.
+    /// `action` is known. `netplay` (the netplay lobby) only on a
+    /// Batocera installation: unknown elsewhere, as any other name.
     pub fn on_action(&mut self, action: &str) -> bool {
         match action {
+            "netplay" if crate::core::installation::is_batocera() => Self::show_netplay(),
             "navigationbar" | "back" => {
                 self.show_navigation_bar();
             }
@@ -2243,6 +2273,12 @@ impl GuiComponent for SystemView {
                 return true;
             }
             if config.is_mapped_to("x", input) {
+                // Batocera installation: X opens the netplay lobby when
+                // netplay is on
+                if netplay::is_available() {
+                    Self::show_netplay();
+                    return true;
+                }
                 // get random system
                 // go to system
                 if let Some(system) = SystemData::get_random_system() {
@@ -2279,11 +2315,19 @@ impl GuiComponent for SystemView {
     }
 
     fn update(&mut self, delta_time: i32) {
-        // Batocera: a long press on Y selects a random system
-        if self.y_button.is_long_pressed(delta_time)
-            && let Some(system) = SystemData::get_random_system()
-        {
-            self.set_cursor_system(&system);
+        // Batocera: a long press on Y selects a random system; on a
+        // Batocera installation (Batocera 43.1), only with netplay on (X is
+        // its lobby then), else it searches like a short press
+        if self.y_button.is_long_pressed(delta_time) {
+            let search = crate::core::installation::is_batocera() && !netplay::is_available();
+            match Self::all_games().filter(|_| search) {
+                Some(all) => Self::show_quick_search(all),
+                None => {
+                    if let Some(system) = SystemData::get_random_system() {
+                        self.set_cursor_system(&system);
+                    }
+                }
+            }
         }
 
         self.list_update(delta_time);
@@ -2423,18 +2467,23 @@ impl SystemView {
     /// CHOOSE, SELECT, RANDOM on X, SEARCH on Y with the all-games
     /// collection, NAVIGATION BAR on Batocera's literal `b` (dropped as a
     /// duplicate where `b` confirms, as in Batocera) and FILES on F1 in
-    /// the full UI; no prompt for the QUICK ACCESS menu. Batocera's
-    /// NETPLAY on X (SEARCH/RANDOM on Y) needs its netplay lobby, not
-    /// ported yet.
+    /// the full UI; no prompt for the QUICK ACCESS menu. With netplay on,
+    /// NETPLAY on X and SEARCH/RANDOM on Y instead.
     fn batocera_help_prompts(&self) -> Vec<HelpPrompt> {
         let mut prompts = vec![self.choose_prompt()];
         prompts.push((
             crate::core::input_config::button_ok().to_owned(),
             "select".to_owned(),
         ));
-        prompts.push(("x".to_owned(), "random".to_owned()));
-        if Self::all_games().is_some() {
-            prompts.push(("y".to_owned(), "search".to_owned()));
+        if netplay::is_available() {
+            prompts.push(("x".to_owned(), "netplay".to_owned()));
+            // QUICK
+            prompts.push(("y".to_owned(), format!("{}/{}", tr("search"), tr("random"))));
+        } else {
+            prompts.push(("x".to_owned(), "random".to_owned()));
+            if Self::all_games().is_some() {
+                prompts.push(("y".to_owned(), "search".to_owned()));
+            }
         }
         if system_data::is_manufacturer_supported() {
             prompts.push(("b".to_owned(), "navigation bar".to_owned()));
@@ -2872,6 +2921,71 @@ mod tests {
         let buttons: Vec<String> = v.get_help_prompts().into_iter().map(|p| p.0).collect();
         assert_eq!(buttons, ["up/down", "b", "x"]);
         settings::set_bool("ForceKiosk", false);
+    }
+
+    #[test]
+    fn batocera_installation_netplay() {
+        use crate::app::api_system::{NOT_CONNECTED, runner};
+        use crate::app::guis::gui_settings::test_util::{clear_stack, top_is};
+        use crate::app::system_data::SystemEnvironmentData;
+
+        let env = setup();
+        env.write("nes/theme.xml", &theme("<type>vertical</type>"));
+        env.write("nes/a.nes", "");
+        let nes = SystemData::new(
+            "nes",
+            "nes full",
+            Rc::new(SystemEnvironmentData {
+                start_path: format!("{}/nes", env.roms),
+                search_extensions: vec![".nes".to_owned()],
+                launch_command: "emulatorlauncher %ROM% %NETPLAY%".to_owned(),
+                ..SystemEnvironmentData::default()
+            }),
+            "nes",
+            false,
+        );
+        system_data::with_system_vector(|v| v.push(nes));
+        crate::core::installation::set_batocera_for_test(true);
+        crate::core::system_conf::set("global.netplay", "1");
+        let mut v = SystemView::new();
+        // NETPLAY on X, SEARCH/RANDOM on Y
+        assert_eq!(
+            v.get_help_prompts(),
+            [
+                ("up/down".to_owned(), "choose".to_owned()),
+                ("b".to_owned(), "select".to_owned()),
+                ("x".to_owned(), "netplay".to_owned()),
+                ("y".to_owned(), "search/random".to_owned()),
+                ("F1".to_owned(), "files".to_owned()),
+            ]
+        );
+
+        // X: the lobby, here without an address
+        runner::reset();
+        runner::set_ip_address(NOT_CONNECTED);
+        clear_stack();
+        assert!(v.input(&keyboard(), key("x", 1)));
+        window::flush_deferred();
+        assert!(top_is::<GuiMsgBox>());
+        clear_stack();
+        // a theme's `netplay` action too
+        assert!(v.on_action("netplay"));
+        window::flush_deferred();
+        assert!(top_is::<GuiMsgBox>());
+        clear_stack();
+
+        // netplay off: X is RANDOM again, `netplay` does nothing
+        crate::core::system_conf::set("global.netplay", "0");
+        let buttons: Vec<String> = v.get_help_prompts().into_iter().map(|p| p.1).collect();
+        assert_eq!(buttons, ["choose", "select", "random", "files"]);
+        assert!(v.on_action("netplay"));
+        window::flush_deferred();
+        assert!(window::peek_gui().is_none());
+
+        // elsewhere than on a Batocera installation: unknown action
+        crate::core::installation::set_batocera_for_test(false);
+        assert!(!v.on_action("netplay"));
+        runner::reset();
     }
 
     #[test]
