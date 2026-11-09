@@ -32,7 +32,7 @@ pub fn convert_color(color: u32) -> [u8; 4] {
 /// client-side arrays: position, texture coordinates, color bytes `r, g,
 /// b, a`. 20 bytes, no padding.
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct GpuVertex {
     pub pos: [f32; 2],
     pub tex: [f32; 2],
@@ -59,10 +59,8 @@ impl From<&Vertex> for GpuVertex {
 
 /// The bytes of a vertex array, as uploaded.
 pub fn vertex_bytes(verts: &[GpuVertex]) -> &[u8] {
-    // SAFETY: `GpuVertex` is `repr(C)`, made of `f32`s and `u8`s with no
-    // padding (asserted by a test), so every byte is initialized; `u8` has
-    // no alignment requirement.
-    unsafe { std::slice::from_raw_parts(verts.as_ptr().cast::<u8>(), std::mem::size_of_val(verts)) }
+    // `Pod` checks at compile time that `GpuVertex` has no padding
+    bytemuck::cast_slice(verts)
 }
 
 // ---------------------------------------------------------------------------
@@ -147,9 +145,7 @@ pub fn argb_to_rgba(texels: &[u32], out: &mut Vec<u8>) {
 /// The bytes of `0xAARRGGBB` words in memory order (`b, g, r, a` on
 /// little-endian machines).
 pub fn words_as_bytes(words: &[u32]) -> &[u8] {
-    // SAFETY: any `u32` is 4 initialized bytes; `u8` has no alignment
-    // requirement.
-    unsafe { std::slice::from_raw_parts(words.as_ptr().cast::<u8>(), std::mem::size_of_val(words)) }
+    bytemuck::cast_slice(words)
 }
 
 /// The texels of `region` (inside a `width` texels wide image) as one

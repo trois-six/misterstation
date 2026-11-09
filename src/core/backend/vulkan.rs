@@ -129,11 +129,7 @@ pub fn scissor_rect(clip: Rect, g: &Geometry, extent: vk::Extent2D) -> Option<Re
 }
 
 fn floats_as_bytes(floats: &[f32]) -> &[u8] {
-    // SAFETY: any `f32` is 4 initialized bytes; `u8` has no alignment
-    // requirement.
-    unsafe {
-        std::slice::from_raw_parts(floats.as_ptr().cast::<u8>(), std::mem::size_of_val(floats))
-    }
+    bytemuck::cast_slice(floats)
 }
 
 /// Fragment shader variant.

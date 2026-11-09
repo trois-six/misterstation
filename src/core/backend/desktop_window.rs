@@ -129,8 +129,7 @@ impl Surface for WindowSurface {
     fn present(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect) {
         let mut s = self.shared.borrow_mut();
         let s = &mut *s;
-        // SAFETY: viewing the u32 buffer as bytes is always valid.
-        let (_, bytes, _) = unsafe { s.buffer.align_to_mut::<u8>() };
+        let bytes: &mut [u8] = bytemuck::cast_slice_mut(&mut s.buffer);
         self.blitter.blit(frame, width, height, dirty, bytes);
         if let Err(e) = s.window.update_with_buffer(&s.buffer, s.width, s.height) {
             log::error!("Error presenting the window: {e}");

@@ -35,7 +35,7 @@ const FRAG_SPV: &[u8] = include_bytes!("shaders/effect.frag.spv");
 
 /// The push constants of `effect.frag` (std430 layout, 48 bytes).
 #[repr(C)]
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct EffectConstants {
     pub param: [f32; 4],
     pub row: [f32; 4],
@@ -62,9 +62,8 @@ impl EffectConstants {
     }
 
     pub fn bytes(&self) -> &[u8] {
-        // SAFETY: `repr(C)` of 4-byte fields, no padding (48 bytes, checked
-        // by the tests); `u8` has no alignment requirement.
-        unsafe { std::slice::from_raw_parts((self as *const Self).cast::<u8>(), size_of::<Self>()) }
+        // `Pod` checks at compile time that there is no padding
+        bytemuck::bytes_of(self)
     }
 }
 
