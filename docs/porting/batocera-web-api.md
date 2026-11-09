@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:08:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -98,7 +98,7 @@ unless stated.
 | `GET /systems/{s}/games` | UI thread, in parts | chunked answer, about 32 KB per part |
 | `GET /systems/{s}/games/{id}` (`?localpaths=true`) | UI thread | |
 | `POST /systems/{s}/games/{id}` | UI thread | metadata as JSON strings; `scraperId` is the `id` key; media paths are not taken |
-| `GET /systems/{s}/games/{id}/media/{type}` | UI thread finds the path, server thread sends the file | `404` when missing (Batocera answered an empty `200`) |
+| `GET /systems/{s}/games/{id}/media/{type}` | UI thread finds the path, server thread sends the file | `404` when missing (Batocera answered an empty `200`) or when the file is not a media of that type by its extension (video: mp4, m4v, avi, mkv, webm, mov, mpg, mpeg, ogv, wmv, flv; manual, magazine, map: pdf, cbz and images; others: jpg, jpeg, png, gif, webp, svg, bmp) |
 | `POST /systems/{s}/games/{id}/media/{type}` | UI thread chooses the file (`Scraper::getSaveAsPath`), server thread streams the body to `<file>.tmp` and renames it, UI thread records it | `Content-Type` required; Batocera's extension rules (video: mp4, avi, mkv, webm; manual, magazine: pdf, cbz; map: images, pdf, cbz; others: jpg, png, gif) |
 | `GET /runningGame` | server thread | the game JSON, or `201` `{"msg":"NO GAME RUNNING"}` |
 | `GET /isIdle` | UI thread (scraper, hasher, MiSTer updater) | `[ true ]` `200` or `[ false ]` `201` |
@@ -202,6 +202,10 @@ folders. The NFC scripts of Batocera (`batocera-nfc`) are not taken.
 ## Batocera bugs fixed
 
 * `/resources/../anything` read any file (path traversal).
+* `/systems/{s}/games/{id}/media/{type}` sent any file a media path
+  named (a gamelist posted to `/addgames` could name `/etc/shadow` or
+  `batocera.conf`): only files with a media extension of that type are
+  sent.
 * Posting unchanged metadata answered `404 game not found`.
 * A media `Content-Type` with parameters (`image/png; charset=...`) made
   the extension `.png; charset=...`.

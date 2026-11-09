@@ -589,6 +589,31 @@ fn writing_metadata_and_media() {
     );
     assert_eq!(api.get(&format!("{target}/media/video")).status, 404);
     assert_eq!(api.get(&desc).status, 404);
+
+    // Batocera bug fixed: a media path naming another kind of file (from
+    // a gamelist) is not served
+    let secret = api.path("secret.cfg");
+    std::fs::write(&secret, "password=1").unwrap();
+    zelda.metadata.borrow_mut().set("image", &secret);
+    assert_eq!(api.get(&media).status, 404);
+    zelda.metadata.borrow_mut().set("manual", &saved);
+    assert_eq!(api.get(&format!("{target}/media/manual")).status, 200);
+    zelda.metadata.borrow_mut().set("video", &saved);
+    assert_eq!(api.get(&format!("{target}/media/video")).status, 404);
+}
+
+#[test]
+fn served_media_extensions() {
+    use ui_side::media_serves;
+    assert!(media_serves("image", "/r/a.JPEG"));
+    assert!(media_serves("marquee", "/r/a.svg"));
+    assert!(!media_serves("image", "/etc/shadow"));
+    assert!(!media_serves("image", "/r/a.mp4"));
+    assert!(media_serves("video", "/r/a.mov"));
+    assert!(!media_serves("video", "/r/a.png"));
+    assert!(media_serves("manual", "/r/a.pdf"));
+    assert!(media_serves("map", "/r/a.png"));
+    assert!(!media_serves("manual", "/r/batocera.conf"));
 }
 
 #[test]

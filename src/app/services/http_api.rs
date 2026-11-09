@@ -977,7 +977,30 @@ mod ui_side {
             return None;
         }
         let path = md.get(media);
-        (!path.is_empty()).then(|| path.to_owned())
+        // Batocera bug fixed: any file a media path named was served (a
+        // gamelist posted to `/addgames` could name `/etc/shadow`); only
+        // the files the media's viewers show are
+        (!path.is_empty() && media_serves(media, path)).then(|| path.to_owned())
+    }
+
+    /// Whether the file of a media of this metadata key is one a viewer of
+    /// that media shows (images, videos, manuals), by its extension: what
+    /// [`media_path`] serves. Wider than what an upload may create
+    /// ([`media_accepts`]): gamelists and scrapers name other formats.
+    pub fn media_serves(key: &str, path: &str) -> bool {
+        const IMAGES: [&str; 7] = [".jpg", ".jpeg", ".png", ".gif", ".webp", ".svg", ".bmp"];
+        const VIDEOS: [&str; 11] = [
+            ".mp4", ".m4v", ".avi", ".mkv", ".webm", ".mov", ".mpg", ".mpeg", ".ogv", ".wmv",
+            ".flv",
+        ];
+        const DOCUMENTS: [&str; 2] = [".pdf", ".cbz"];
+        let ext = file_system_util::get_extension(path).to_ascii_lowercase();
+        let is = |list: &[&str]| list.contains(&ext.as_str());
+        match key {
+            "video" => is(&VIDEOS),
+            "manual" | "magazine" | "map" => is(&DOCUMENTS) || is(&IMAGES),
+            _ => is(&IMAGES),
+        }
     }
 
     /// `/isIdle` without the running game: no scraper, hasher or update
