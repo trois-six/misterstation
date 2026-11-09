@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T18:38:32Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -365,6 +365,11 @@ integrator to call, see below).
   `testAccount` in a save function); it runs under the busy popup.
 * `ThreadedHasher`'s constructor downloaded the hash library on the UI
   thread; it is downloaded on the background worker.
+* rcheevos' `rc_cd_get_files_recursive` (FM Towns) followed every
+  directory record: a disc whose directory lists itself or a parent
+  recursed until the stack overflowed, crashing the frontend while
+  hashing. Each directory is walked once (by its first sector), at most
+  64 levels deep (ISO 9660 allows 8).
 
 # Deviations
 

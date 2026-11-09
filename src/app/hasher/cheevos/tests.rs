@@ -466,6 +466,59 @@ fn psx_image() -> (Vec<u8>, Vec<u8>) {
     (image, expected)
 }
 
+/// The offset in `image` of the record called `name` in the directory at
+/// `sector` (see [`iso`]).
+fn find_record(image: &[u8], sector: u32, name: &[u8]) -> usize {
+    let mut at = sector as usize * 2048;
+    while image[at] != 0 {
+        let len = usize::from(image[at + 32]);
+        if &image[at + 33..at + 33 + len] == name {
+            return at;
+        }
+        at += usize::from(image[at]);
+    }
+    panic!("no record {}", String::from_utf8_lossy(name));
+}
+
+fn record_sector(image: &[u8], record: usize) -> u32 {
+    u32::from_le_bytes(image[record + 2..record + 6].try_into().unwrap())
+}
+
+#[test]
+fn fm_towns_directory_loops_and_depth() {
+    let dir = tempfile::tempdir().unwrap();
+    let exp = pattern(3000, 7);
+    let files: &[(&str, &[u8])] = &[("A\\GAME.EXP", exp.as_slice()), ("A\\B\\X.TXT", &b"x"[..])];
+    let image = iso(files, &[]);
+    let path = write(dir.path(), "plain.iso", &image);
+    let expected = hash(FM_TOWNS, &path);
+    assert!(expected.is_some());
+
+    // Batocera bug fixed: A's "B" record points back to A (A\B\B\B...),
+    // which overflowed the stack
+    let root = u32::from_le_bytes(image[16 * 2048 + 158..16 * 2048 + 162].try_into().unwrap());
+    let a = record_sector(&image, find_record(&image, root, b"A"));
+    let b = find_record(&image, a, b"B");
+    let mut looped = image.clone();
+    looped[b + 2..b + 6].copy_from_slice(&a.to_le_bytes());
+    let path = write(dir.path(), "loop.iso", &looped);
+    assert_eq!(hash(FM_TOWNS, &path), expected);
+    // pointing to the root
+    looped[b + 2..b + 6].copy_from_slice(&root.to_le_bytes());
+    let path = write(dir.path(), "root.iso", &looped);
+    assert_eq!(hash(FM_TOWNS, &path), expected);
+
+    // 64 levels are walked, not more
+    let deep = |levels: usize| {
+        let path = format!("{}GAME.EXP", "D\\".repeat(levels));
+        let files: &[(&str, &[u8])] = &[(path.as_str(), exp.as_slice())];
+        let file = write(dir.path(), "deep.iso", &iso(files, &[]));
+        hash(FM_TOWNS, &file)
+    };
+    assert_eq!(deep(64), Some(md5_hex(&exp)));
+    assert_eq!(deep(65), None);
+}
+
 #[test]
 fn playstation_from_iso_bin_and_cue() {
     let dir = tempfile::tempdir().unwrap();

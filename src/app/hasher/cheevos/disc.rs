@@ -4,6 +4,8 @@
 //! (rcheevos' `rc_cdreader` and `rc_hash_disc`, re-implemented from their
 //! behavior).
 
+use std::collections::HashSet;
+
 use super::chd::{ChdImage, ChdTrackSource};
 use super::{FileSource, MAX_BUFFER_SIZE, Source, file_name, finalize, read_full};
 
@@ -1202,6 +1204,8 @@ struct ListedFile {
 const MAX_LISTED_FILES: usize = 64;
 /// The size of `rc_hash_filelist_t`'s path buffer.
 const LISTED_PATHS_BUFFER: usize = 2048;
+/// The deepest directory [`get_files`] walks (ISO 9660 allows 8 levels).
+const MAX_DIRECTORY_DEPTH: usize = 64;
 
 /// `rc_cd_get_files`: the files of the disc that `filter(name)` keeps
 /// (names without their `;version`, paths `\`-separated), at most 64.
@@ -1211,8 +1215,32 @@ fn get_files(track: &mut Track<'_>, filter: fn(&[u8]) -> bool) -> Vec<ListedFile
         return files;
     };
     let mut paths_used = 0;
-    get_files_recursive(&mut files, &mut paths_used, filter, track, &[], &mut info);
+    let mut walk = Walk {
+        visited: HashSet::from([info.sector_index]),
+        depth: 0,
+    };
+    get_files_recursive(
+        &mut files,
+        &mut paths_used,
+        filter,
+        track,
+        &[],
+        &mut info,
+        &mut walk,
+    );
     files
+}
+
+/// The directories [`get_files_recursive`] went through.
+///
+/// Batocera bug fixed: rcheevos' `rc_cd_get_files_recursive` follows every
+/// directory record, so a disc whose directory lists itself (or a parent)
+/// recursed until the stack overflowed: the frontend crashed while hashing
+/// it. A directory is walked once, at most [`MAX_DIRECTORY_DEPTH`] deep.
+struct Walk {
+    /// The first sectors of the directories walked.
+    visited: HashSet<u32>,
+    depth: usize,
 }
 
 /// `rc_cd_get_files_recursive`: the files of the directory `info` walks,
@@ -1224,6 +1252,7 @@ fn get_files_recursive(
     track: &mut Track<'_>,
     path: &[u8],
     info: &mut FileInfo,
+    walk: &mut Walk,
 ) {
     if files.len() == MAX_LISTED_FILES {
         return;
@@ -1272,7 +1301,13 @@ fn get_files_recursive(
         return;
     }
 
+    if walk.depth == MAX_DIRECTORY_DEPTH {
+        return;
+    }
     for (name, sector, size) in directories {
+        if !walk.visited.insert(sector) {
+            continue;
+        }
         let mut sub = path.to_vec();
         if !sub.is_empty() {
             sub.push(b'\\');
@@ -1282,7 +1317,9 @@ fn get_files_recursive(
         info.sector_index = sector;
         info.remaining_size = size;
         info.read_ptr = None;
-        get_files_recursive(files, paths_used, filter, track, &sub, info);
+        walk.depth += 1;
+        get_files_recursive(files, paths_used, filter, track, &sub, info, walk);
+        walk.depth -= 1;
     }
 }
 
