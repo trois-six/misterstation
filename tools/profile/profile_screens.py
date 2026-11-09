@@ -52,7 +52,7 @@ MS_BIN_DEFAULT = ROOT / "target" / "profiling" / "misterstation"
 # fonts only: its images are not needed to measure the theme data)
 BATOCERA_CARBON = ("https://github.com/fabricecaruso/es-theme-carbon",
                    "b921e1734d88d6bc7b9e8cb97dd8f8b91ba2058a")
-RESOLUTION = (1280, 720)
+RESOLUTION = tuple(int(v) for v in os.environ.get("PROFILE_RES", "1280x720").split("x"))
 HOMES_VERSION = "3"
 # Size of the generated game images (`--media-size`): 320x240 by default;
 # real scraped media is 640-1000 px wide.
@@ -288,6 +288,22 @@ SCENARIOS = {
         ] + [("mark", "close"), ("key", "BackSpace"), ("wait", 1), ("key", "BackSpace"),
              ("wait", 1.5)],
     },
+    "huge-startup": {
+        "desc": "Cold start with 30 systems of 667 games each (20,010 games, all with images), then 3 s idle",
+        "home": "huge",
+        "steps": [("mark", "idle"), ("wait", 3)],
+    },
+    "huge-idle": {
+        "desc": "huge home: 30 s idle on the system view",
+        "home": "huge",
+        "steps": [("wait", 3), ("mark", "idle"), ("wait", 30)],
+    },
+    "huge-saver": {
+        "desc": "huge home: dim screensaver after 3 s, measured 30 s",
+        "home": "huge",
+        "settings": {"ScreenSaverTime": 3000, "ScreenSaverBehavior": "dim"},
+        "steps": [("wait", 5), ("mark", "screensaver"), ("wait", 30)],
+    },
     "large-startup": {
         "desc": "Cold start with 30 systems (one of 5,000 games, 29 of 100), then 3 s idle",
         "home": "large",
@@ -521,6 +537,10 @@ def gen_home(kind):
                    ("megadrive", "Sega Mega Drive")]
         for name, full in systems:
             write_system(home, name, full, 200, images=True, video=clip)
+    elif kind == "huge":
+        systems = [(n, n.upper()) for n in LARGE_SYSTEMS]
+        for i, (name, full) in enumerate(systems):
+            write_system(home, name, full, 667, images=True)
     elif kind == "large":
         systems = [(n, n.upper()) for n in LARGE_SYSTEMS]
         for i, (name, full) in enumerate(systems):
@@ -1519,7 +1539,7 @@ def main():
         for k, v in SCENARIOS.items():
             print(f"{k:24} {v['desc']}")
     elif a.cmd == "homes":
-        for kind in ("media", "large"):
+        for kind in ("media", "large", "huge"):
             print(gen_home(kind))
     elif a.cmd == "summary":
         summarize(a.label)
