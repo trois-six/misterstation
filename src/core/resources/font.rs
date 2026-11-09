@@ -112,6 +112,9 @@ impl Alignment {
 /// `Font::FontTexture::textureSize`.
 const TEXTURE_SIZE: Vec2i = Vec2i::new(2048, 512);
 
+/// The height an atlas is created with (see [`FontTexture::height`]).
+const INITIAL_ATLAS_HEIGHT: i32 = 64;
+
 /// `mTextures.reserve(10)`: ES refuses to grow the atlas vector past its
 /// capacity.
 const MAX_TEXTURES: usize = 10;
@@ -159,7 +162,16 @@ fn canonical_font_path(path: &str) -> String {
 /// `Font::FontTexture`.
 struct FontTexture {
     texture: TextureSlot,
+    /// ES's size: glyphs are placed in it as ES places them.
     texture_size: Vec2i,
+    /// Deliberate difference (memory): the rows the texture really has, a
+    /// power of two from [`INITIAL_ATLAS_HEIGHT`] up to ES's 512, grown
+    /// when a glyph is placed below them ([`FontInner::grow_atlas`]). ES
+    /// allocates each atlas at 2048x512 (1 MB of alpha), most of it
+    /// never written: a screen's fonts hold a few rows of glyphs each.
+    /// The texture coordinates are computed against it; their texels, and
+    /// so the pixels drawn, are ES's.
+    height: i32,
 
     write_pos: Vec2i,
     row_height: i32,
@@ -170,9 +182,16 @@ impl FontTexture {
         FontTexture {
             texture: Rc::new(RefCell::new(None)),
             texture_size: TEXTURE_SIZE,
+            height: INITIAL_ATLAS_HEIGHT,
             write_pos: Vec2i::new(0, 0),
             row_height: 0,
         }
+    }
+
+    /// The size the texture coordinates of its glyphs are relative to:
+    /// the texture's.
+    fn uv_size(&self) -> Vec2i {
+        Vec2i::new(self.texture_size.x, self.height)
     }
 
     /// `findEmpty`: shelf packing, 1px between glyphs and rows.
@@ -211,12 +230,13 @@ impl FontTexture {
     /// FontTexture's settings. `owner` is the font, the texture its
     /// `index`th atlas.
     fn init_texture(&self, owner: &Weak<RefCell<FontInner>>, index: usize) {
+        let size = self.uv_size();
         let texture = renderer::create_texture(
             TextureType::Alpha,
             false,
             false,
-            self.texture_size.x as u32,
-            self.texture_size.y as u32,
+            size.x as u32,
+            size.y as u32,
             None,
         );
         // ES's atlases live in VRAM only (`updateTexture` of each glyph);
@@ -666,7 +686,9 @@ impl FontInner {
             // check if the most recent texture has space
             // will this one work?
             if let Some(cursor) = tex.find_empty(glyph_size) {
-                return Some((self.textures.len() - 1, cursor)); // yes
+                let index = self.textures.len() - 1;
+                self.grow_atlas(index, cursor.y + glyph_size.y);
+                return Some((index, cursor)); // yes
             }
         }
 
@@ -683,7 +705,10 @@ impl FontInner {
         tex.init_texture(&self.me, index);
 
         match tex.find_empty(glyph_size) {
-            Some(cursor) => Some((index, cursor)),
+            Some(cursor) => {
+                self.grow_atlas(index, cursor.y + glyph_size.y);
+                Some((index, cursor))
+            }
             None => {
                 log::error!(
                     "Glyph too big to fit on a new texture (glyph size > {}, {})!",
@@ -693,6 +718,41 @@ impl FontInner {
                 None
             }
         }
+    }
+
+    /// Makes the `index`th atlas tall enough for a glyph ending at row
+    /// `bottom` (see [`FontTexture::height`]): with one row more, blank,
+    /// which a filtered sample of the glyph's last row reads in ES's
+    /// atlas too (`findEmpty` keeps it free there). The texture is made
+    /// again at the next power of two and its glyphs rendered into it
+    /// again (`rebuildTextures`), their texture coordinates scaled to it
+    /// (exactly: the heights are powers of two). The text caches built
+    /// before follow at their next draw ([`TextCache`]).
+    fn grow_atlas(&mut self, index: usize, bottom: i32) {
+        let tex = &mut self.textures[index];
+        let rows = bottom + 1;
+        if rows <= tex.height {
+            return;
+        }
+        let old = tex.height;
+        tex.height = (rows as u32)
+            .next_power_of_two()
+            .min(tex.texture_size.y as u32) as i32;
+        let scale = old as f32 / tex.height as f32;
+        for glyph in self.glyph_map.values_mut() {
+            if glyph.texture == index {
+                glyph.tex_pos.y *= scale;
+                glyph.tex_size.y *= scale;
+            }
+        }
+        self.textures[index].init_texture(&self.me, index);
+        let glyphs: Vec<(u32, Glyph)> = self
+            .glyph_map
+            .iter()
+            .filter(|(_, g)| g.texture == index)
+            .map(|(k, v)| (*k, *v))
+            .collect();
+        self.upload_glyphs(glyphs);
     }
 
     /// `getFaceForChar`: the font itself, then the fallback fonts, in order.
@@ -801,7 +861,7 @@ impl FontInner {
             );
             return None;
         };
-        let texture_size = self.textures[tex].texture_size;
+        let texture_size = self.textures[tex].uv_size();
 
         // create glyph
         let glyph = Glyph {
@@ -848,6 +908,12 @@ impl FontInner {
 
         // reupload the texture data
         let glyphs: Vec<(u32, Glyph)> = self.glyph_map.iter().map(|(k, v)| (*k, *v)).collect();
+        self.upload_glyphs(glyphs);
+    }
+
+    /// The end of `rebuildTextures`: renders `glyphs` into their textures
+    /// again.
+    fn upload_glyphs(&mut self, glyphs: Vec<(u32, Glyph)>) {
         for (id, glyph) in glyphs {
             let face = self.get_face_for_char(id);
 
@@ -859,9 +925,10 @@ impl FontInner {
             let tex = &self.textures[glyph.texture];
 
             // find the position/size
+            let size = tex.uv_size();
             let cursor = Vec2i::new(
-                (glyph.tex_pos.x * tex.texture_size.x as f32) as i32,
-                (glyph.tex_pos.y * tex.texture_size.y as f32) as i32,
+                (glyph.tex_pos.x * size.x as f32) as i32,
+                (glyph.tex_pos.y * size.y as f32) as i32,
             );
 
             // upload to texture
@@ -873,7 +940,7 @@ impl FontInner {
     /// The texels of the `index`th atlas, its glyphs rendered again
     /// (`rebuildTextures` into memory): what it holds on the GPU.
     fn atlas_texels(&mut self, index: usize) -> Option<Vec<u8>> {
-        let size = self.textures.get(index)?.texture_size;
+        let size = self.textures.get(index)?.uv_size();
         let (w, h) = (size.x as usize, size.y as usize);
         let mut texels = vec![0u8; w * h];
         let glyphs: Vec<(u32, Glyph)> = self
@@ -1268,6 +1335,9 @@ impl Font {
 
         // vertices by texture
         let mut vert_map: Vec<Vec<Vertex>> = Vec::new();
+        // by texture, the atlas height its vertices were computed for: an
+        // atlas growing during the build (a glyph added to it) scales them
+        let mut uv_heights: Vec<i32> = Vec::new();
         // the extra-color flags of the glyphs, by texture (`mark_extra`)
         let mut extra_map: Vec<Vec<bool>> = Vec::new();
         let mut in_parenthesis = false;
@@ -1315,6 +1385,16 @@ impl Font {
 
             if vert_map.len() <= glyph.texture {
                 vert_map.resize_with(glyph.texture + 1, Vec::new);
+                uv_heights.resize(glyph.texture + 1, 0);
+            }
+            let height = inner.textures[glyph.texture].height;
+            if uv_heights[glyph.texture] != height {
+                scale_v(
+                    &mut vert_map[glyph.texture],
+                    uv_heights[glyph.texture],
+                    height,
+                );
+                uv_heights[glyph.texture] = height;
             }
             if mark_extra {
                 if extra_map.len() <= glyph.texture {
@@ -1330,7 +1410,7 @@ impl Font {
             let verts = &mut vert_map[glyph.texture];
 
             let glyph_start_x = x + glyph.bearing.x;
-            let texture_size = inner.textures[glyph.texture].texture_size;
+            let texture_size = inner.textures[glyph.texture].uv_size();
             let converted_color = color;
             let glyph_w = glyph.tex_size.x * texture_size.x as f32;
             let glyph_h = glyph.tex_size.y * texture_size.y as f32;
@@ -1376,7 +1456,8 @@ impl Font {
             .enumerate()
             .filter(|(_, verts)| !verts.is_empty())
             .map(|(i, verts)| VertexList {
-                verts,
+                verts: RefCell::new(verts),
+                uv_height: Cell::new(uv_heights[i]),
                 texture: inner.textures[i].texture.clone(),
                 extra: extra_map
                     .get_mut(i)
@@ -1404,12 +1485,13 @@ impl Font {
         for list in &cache.vertex_lists {
             let texture = list.texture.borrow();
             debug_assert!(texture.is_some());
+            list.follow_atlas(texture.as_ref());
 
             renderer::bind_texture(texture.as_ref());
             // Batocera creates its glyph atlases `linear` (filtered with
             // its rendering only)
             renderer::set_texture_linear(true);
-            renderer::draw_triangle_strips(&list.verts);
+            renderer::draw_triangle_strips(&list.verts.borrow());
         }
     }
 
@@ -1484,7 +1566,7 @@ impl Font {
         let Some(glyph) = inner.get_glyph(u32::from('S')) else {
             return 0.0;
         };
-        glyph.tex_size.y * inner.textures[glyph.texture].texture_size.y as f32
+        glyph.tex_size.y * inner.textures[glyph.texture].uv_size().y as f32
     }
 
     /// `getSize`.
@@ -1610,7 +1692,11 @@ impl Drop for Font {
 /// `TextCache::VertexList`.
 #[derive(Debug)]
 struct VertexList {
-    verts: Vec<Vertex>,
+    verts: RefCell<Vec<Vertex>>,
+    /// The atlas height the texture coordinates are relative to: an atlas
+    /// that grew since is followed at the next draw
+    /// ([`VertexList::follow_atlas`]).
+    uv_height: Cell<i32>,
     /// this follows the texture across unload/reload (when launching a game)
     texture: TextureSlot,
     /// Per glyph: drawn in the extra color (see
@@ -1643,7 +1729,7 @@ impl TextCache {
         let converted_color = color;
 
         for list in &mut self.vertex_lists {
-            for vert in &mut list.verts {
+            for vert in list.verts.get_mut() {
                 vert.col = converted_color;
             }
         }
@@ -1654,13 +1740,14 @@ impl TextCache {
     pub fn set_colors(&mut self, color: u32, extra_color: u32) {
         for list in &mut self.vertex_lists {
             if list.extra.is_empty() {
-                for vert in &mut list.verts {
+                for vert in list.verts.get_mut() {
                     vert.col = color;
                 }
                 continue;
             }
             for (glyph, &extra) in list
                 .verts
+                .get_mut()
                 .as_chunks_mut::<6>()
                 .0
                 .iter_mut()
@@ -1680,8 +1767,52 @@ impl TextCache {
     }
 
     /// The vertices of each texture list, in ES's order.
-    pub fn vertex_lists(&self) -> impl Iterator<Item = &[Vertex]> {
-        self.vertex_lists.iter().map(|l| l.verts.as_slice())
+    pub fn vertex_lists(&self) -> impl Iterator<Item = std::cell::Ref<'_, [Vertex]>> {
+        self.vertex_lists
+            .iter()
+            .map(|l| std::cell::Ref::map(l.verts.borrow(), Vec::as_slice))
+    }
+
+    /// The vertices of each texture list with the texture coordinates ES
+    /// computes, relative to its 2048x512 atlas (see
+    /// [`FontTexture::height`]: the same texels): for the comparisons
+    /// with the reference ES.
+    pub fn vertex_lists_in_es_atlas(&self) -> Vec<Vec<Vertex>> {
+        self.vertex_lists
+            .iter()
+            .map(|l| {
+                let mut verts = l.verts.borrow().clone();
+                scale_v(&mut verts, l.uv_height.get(), TEXTURE_SIZE.y);
+                verts
+            })
+            .collect()
+    }
+}
+
+impl VertexList {
+    /// Scales the texture coordinates to the atlas `texture` if it grew
+    /// since they were computed ([`FontInner::grow_atlas`]): once per
+    /// growth, exactly (powers of two).
+    fn follow_atlas(&self, texture: Option<&TextureRef>) {
+        let Some(texture) = texture else { return };
+        let height = texture.height() as i32;
+        if height != self.uv_height.get() {
+            scale_v(&mut self.verts.borrow_mut(), self.uv_height.get(), height);
+            self.uv_height.set(height);
+        }
+    }
+}
+
+/// Scales the texture rows of `verts`, relative to an atlas `from` texels
+/// high, to one `to` texels high (`from` 0: none yet). Exact: both are
+/// powers of two.
+fn scale_v(verts: &mut [Vertex], from: i32, to: i32) {
+    if from == 0 || from == to {
+        return;
+    }
+    let scale = from as f32 / to as f32;
+    for vert in verts {
+        vert.tex.y *= scale;
     }
 }
 
@@ -1708,10 +1839,11 @@ mod tests {
         assert_eq!(s.advance, Vec2::new(13.0, 32.0));
         assert_eq!(s.bearing, Vec2::new(1.0, 24.0));
         assert_eq!(s.tex_size.x * 2048.0, 11.0);
-        assert_eq!(s.tex_size.y * 512.0, 25.0);
+        let rows = inner.textures[s.texture].height as f32;
+        assert_eq!(s.tex_size.y * rows, 25.0);
         let g = inner.get_glyph(u32::from('g')).unwrap();
         assert_eq!(g.bearing, Vec2::new(0.0, 18.0));
-        assert_eq!(g.tex_size.y * 512.0, 26.0);
+        assert_eq!(g.tex_size.y * rows, 26.0);
         assert_eq!(inner.get_glyph(u32::from(' ')).unwrap().advance.x, 7.0);
         assert_eq!(inner.get_glyph(u32::from('W')).unwrap().advance.x, 23.0);
         // The tallest ASCII bitmap.
@@ -1820,6 +1952,68 @@ mod tests {
     }
 
     #[test]
+    fn atlases_grow_on_demand_with_es_texels() {
+        let _lock = crate::core::test_lock::lock();
+        let f = Font::get(47, FONT_PATH_REGULAR);
+        let alpha = |f: &Font| {
+            let inner = f.inner.borrow();
+            let texture = inner.textures[0].texture.borrow().clone().unwrap();
+            let texels = match &*texture.pixels() {
+                renderer::Pixels::Alpha(p) => p.clone(),
+                renderer::Pixels::Rgba(_) => unreachable!(),
+            };
+            (texture.width(), texture.height(), texels)
+        };
+        let early = f.build_text_cache_at("AB", 0.0, 0.0, 0xFFFF_FFFF);
+        let (w, h, small) = alpha(&f);
+        assert_eq!((w, h), (2048, INITIAL_ATLAS_HEIGHT as u32));
+
+        // enough glyphs for several rows of the 2048-wide atlas
+        let many: String = (0x21u8..0x7f).map(char::from).chain('¡'..='ÿ').collect();
+        let _late = f.build_text_cache_at(&many, 0.0, 0.0, 0xFFFF_FFFF);
+        let (w, h, grown) = alpha(&f);
+        assert_eq!(w, 2048);
+        assert!(
+            h > INITIAL_ATLAS_HEIGHT as u32 && h <= 512 && h.is_power_of_two(),
+            "{h}"
+        );
+        // the glyphs placed as ES places them: the first ones unchanged
+        assert!(small.iter().zip(&grown).all(|(a, b)| *a == 0 || a == b));
+        // ES's placement: the last row ends above row 512 with a free row
+        let inner = f.inner.borrow();
+        let bottom = inner
+            .glyph_map
+            .values()
+            .map(|g| ((g.tex_pos.y + g.tex_size.y) * h as f32) as u32)
+            .max()
+            .unwrap();
+        assert!(bottom < h, "{bottom} {h}");
+        drop(inner);
+
+        // a cache built before follows the atlas at its next draw: the
+        // coordinates of a cache built now
+        let fresh = f.build_text_cache_at("AB", 0.0, 0.0, 0xFFFF_FFFF);
+        let texture = f.inner.borrow().textures[0].texture.borrow().clone();
+        for list in &early.vertex_lists {
+            list.follow_atlas(texture.as_ref());
+        }
+        let verts = |c: &TextCache| {
+            c.vertex_lists()
+                .flat_map(|l| l.to_vec())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(verts(&early), verts(&fresh));
+        // ES's coordinates, in its 512-row atlas: the same texel rows
+        let es = early.vertex_lists_in_es_atlas();
+        for (ours, es) in verts(&early).iter().zip(es.iter().flatten()) {
+            assert_eq!(es.tex.y * 512.0, ours.tex.y * h as f32);
+            assert_eq!(es.tex.x, ours.tex.x);
+        }
+        // ES's memory accounting is kept (2048x512, 4 bytes per texel)
+        assert!(f.get_mem_usage() >= 2048 * 512 * 4);
+    }
+
+    #[test]
     fn find_empty_shelf_packing() {
         let mut t = FontTexture::new();
         assert_eq!(t.find_empty(Vec2i::new(2048, 1)), None);
@@ -1904,7 +2098,7 @@ mod tests {
     fn positions(cache: &TextCache) -> Vec<(f32, f32)> {
         cache
             .vertex_lists()
-            .flatten()
+            .flat_map(|l| l.to_vec())
             .map(|v| (v.pos.x, v.pos.y))
             .collect()
     }
@@ -1934,7 +2128,7 @@ mod tests {
             ]
         );
         let s = f.inner.borrow_mut().get_glyph(u32::from('S')).unwrap();
-        let verts: Vec<Vertex> = cache.vertex_lists().flatten().copied().collect();
+        let verts: Vec<Vertex> = cache.vertex_lists().flat_map(|l| l.to_vec()).collect();
         assert_eq!(verts[1].tex, s.tex_pos);
         assert_eq!(
             verts[2].tex,
@@ -1949,10 +2143,7 @@ mod tests {
 
         // Spaces emit degenerate quads; '\n' none.
         let cache = f.build_text_cache_at("S S\nS", 0.0, 0.0, 0xFFFF_FFFF);
-        assert_eq!(
-            cache.vertex_lists().map(<[Vertex]>::len).sum::<usize>(),
-            4 * 6
-        );
+        assert_eq!(cache.vertex_lists().map(|l| l.len()).sum::<usize>(), 4 * 6);
         let p = positions(&cache);
         // Third glyph: x = 13 + 7 + 1 bearing; next line starts at x = 0.
         assert_eq!(p[12].0, 21.0);
@@ -1986,7 +2177,12 @@ mod tests {
         let f = font();
         let mut cache = f.build_text_cache_at("Hi", 0.0, 0.0, 0x0000_00FF);
         cache.set_color(0xABCD_EF80);
-        assert!(cache.vertex_lists().flatten().all(|v| v.col == 0xABCD_EF80));
+        assert!(
+            cache
+                .vertex_lists()
+                .flat_map(|l| l.to_vec())
+                .all(|v| v.col == 0xABCD_EF80)
+        );
         f.render_text_cache(Some(&cache));
         f.render_text_cache(None);
     }
@@ -2388,7 +2584,13 @@ mod tests {
         let f = font();
         let colors = |c: &TextCache| -> Vec<u32> {
             c.vertex_lists()
-                .flat_map(|l| l.as_chunks::<6>().0.iter().map(|g| g[0].col))
+                .flat_map(|l| {
+                    l.as_chunks::<6>()
+                        .0
+                        .iter()
+                        .map(|g| g[0].col)
+                        .collect::<Vec<_>>()
+                })
                 .collect()
         };
         // "ab (c) [d] e": the spaces have glyphs too

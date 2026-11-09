@@ -580,12 +580,22 @@ Looked at and left as is:
   there are the 14 tiles of each of the 5 grid views kept alive by the
   view controller, as in ES. With real-sized media it applies (next
   section).
-* **Font atlases.** One 2048x512 alpha atlas (1 MiB) per font size, filled
-  top-down: its zeroed pages are only committed when glyph rows reach them
-  (musl's and glibc's `calloc` of a fresh mapping), so the resident cost
-  is the used rows; ES's 4-bytes-per-texel accounting (`getMemUsage`,
-  12-24 MB in the baseline) is accounting only. A smaller atlas would
-  change the texture coordinates and their rounding, so it is kept.
+* **Font atlases.** ES makes each atlas 2048x512 (1 MiB of alpha) per
+  font size, filled top-down. Its zeroed pages are only committed when
+  glyph rows reach them (a `calloc` of a fresh mapping) with the
+  software renderer, but the whole texture is allocated on the GPU and
+  counted by the heap. Since wave 6 phase B an atlas starts 64 rows high
+  and doubles, up to ES's 512, when a glyph is placed below its rows
+  (`FontTexture::height`, `FontInner::grow_atlas`): the glyphs are still
+  placed where ES places them (`findEmpty` runs on ES's 2048x512), the
+  texture is made again at the new height with its glyphs rendered into
+  it again, and the texture coordinates, relative to the real height,
+  are scaled exactly (powers of two): the glyphs' at once, the text
+  caches' at their next draw (`VertexList::follow_atlas`), so the texels
+  sampled, and the pixels, are ES's. One row more than the glyphs is
+  kept, blank, for a filtered sample of the last glyph row, as ES's
+  atlas has it. ES's 4-bytes-per-texel accounting (`getMemUsage`) keeps
+  counting 2048x512.
 * **Texture decoding off the main thread (Batocera report B13).** The
   RGBA -> `0xAARRGGBB` conversion at upload costs under 0.4 M
   instructions in the grid's busiest phase: not worth the change.

@@ -1941,11 +1941,13 @@ mod tests {
 
     /// The minimum x and y of a text cache's vertices.
     fn cache_top_left(cache: &TextCache) -> Vec2 {
-        let verts = || cache.vertex_lists().flatten();
-        Vec2::new(
-            verts().map(|v| v.pos.x).fold(f32::MAX, f32::min),
-            verts().map(|v| v.pos.y).fold(f32::MAX, f32::min),
-        )
+        let mut top_left = Vec2::new(f32::MAX, f32::MAX);
+        for list in cache.vertex_lists() {
+            for v in list.iter() {
+                top_left = Vec2::new(top_left.x.min(v.pos.x), top_left.y.min(v.pos.y));
+            }
+        }
+        top_left
     }
 
     /// The text commands of a frame (everything after the selector).
@@ -2744,9 +2746,10 @@ mod tests {
     fn glows(cmds: &[DrawCmd]) -> Vec<&DrawCmd> {
         cmds.iter()
             .filter(|c| {
+                // (not a glyph atlas: 2048 texels wide)
                 c.texture
                     .as_ref()
-                    .is_some_and(|t| t.kind() == renderer::TextureType::Alpha && t.height() < 200)
+                    .is_some_and(|t| t.kind() == renderer::TextureType::Alpha && t.width() < 2048)
             })
             .collect()
     }
@@ -2815,7 +2818,7 @@ mod tests {
             let text = &cmds[2 + row * 2];
             assert!(top_left(glow).x <= top_left(text).x - 2.0);
             assert!(top_left(glow).y <= top_left(text).y - 2.0);
-            assert!(text.texture.as_ref().unwrap().height() >= 200, "the atlas");
+            assert!(text.texture.as_ref().unwrap().width() == 2048, "the atlas");
         }
         // the layer, in the glow alpha
         let layer = g[0].texture.as_ref().unwrap();

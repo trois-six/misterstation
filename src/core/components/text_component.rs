@@ -1704,11 +1704,13 @@ pub(crate) fn text_coverage(
 ) -> Option<(Vec<u8>, i32, i32, Vec2)> {
     // the glyphs' bounds: aligned texts start inside their box
     let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
-    for v in cache.vertex_lists().flatten() {
-        x0 = x0.min(v.pos.x);
-        y0 = y0.min(v.pos.y);
-        x1 = x1.max(v.pos.x);
-        y1 = y1.max(v.pos.y);
+    for list in cache.vertex_lists() {
+        for v in list.iter() {
+            x0 = x0.min(v.pos.x);
+            y0 = y0.min(v.pos.y);
+            x1 = x1.max(v.pos.x);
+            y1 = y1.max(v.pos.y);
+        }
     }
     if x0 >= x1 || y0 >= y1 {
         return None;
@@ -1869,7 +1871,7 @@ mod tests {
             t.text_cache()
                 .unwrap()
                 .vertex_lists()
-                .flatten()
+                .flat_map(|l| l.to_vec())
                 .all(|v| v.col == 0xFF000040)
         );
         t.set_opacity(255);
@@ -1886,7 +1888,7 @@ mod tests {
             t.text_cache()
                 .unwrap()
                 .vertex_lists()
-                .flatten()
+                .flat_map(|l| l.to_vec())
                 .all(|v| v.col == 0x112233FF)
         );
     }
@@ -2132,7 +2134,13 @@ mod tests {
                     .text_cache()
                     .unwrap()
                     .vertex_lists()
-                    .flat_map(|l| l.as_chunks::<6>().0.iter().map(|g| g[0].col))
+                    .flat_map(|l| {
+                        l.as_chunks::<6>()
+                            .0
+                            .iter()
+                            .map(|g| g[0].col)
+                            .collect::<Vec<_>>()
+                    })
                     .collect();
                 cols.dedup();
                 cols

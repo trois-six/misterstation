@@ -277,7 +277,9 @@ fn font_metrics() {
             ls,
         );
         let mut ours = vec![fmt_v2(cache.metrics.size.x, cache.metrics.size.y)];
-        for list in cache.vertex_lists() {
+        // (the coordinates in ES's 2048x512 atlas: MiSTerStation's atlases
+        // grow from 64 rows, with the same texels)
+        for list in cache.vertex_lists_in_es_atlas() {
             let mut line = format!("list {}", list.len());
             for v in list {
                 line += &format!(
