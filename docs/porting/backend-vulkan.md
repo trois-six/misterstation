@@ -4,7 +4,7 @@ title: "Platform backend: Vulkan renderer"
 description: Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
 tags: [backend, vulkan, renderer, sdl2, shaders]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:45:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -78,7 +78,7 @@ semantics, so a theme looks the same on every backend.
 | `getWindowFlags()` = `SDL_WINDOW_OPENGL` | `sdl::vulkan_window_flags` adds `SDL_WINDOW_VULKAN`; `SdlDisplay::open_with_flags` |
 | `createContext` | `VulkanBackend::new`: instance with SDL's extensions, `SDL_Vulkan_CreateSurface`, device, surface format, present mode, painter, swapchain |
 | `setSwapInterval` (1, then -1, else 0) | present mode: FIFO when `VSync`, otherwise MAILBOX, else IMMEDIATE, else FIFO (`choose_present_mode`) |
-| `Renderer::init` viewport[^es-renderer] | `vulkan::viewport` = the screen rectangle placed by `sdl::screen_rect_to_window`, set as the dynamic viewport (Vulkan's framebuffer origin is top-left: no `to_gl_rect` flip) |
+| `Renderer::init` viewport[^es-renderer] | `vulkan::viewport` = the screen rectangle placed by `Geometry::screen_rect_to_window`, set as the dynamic viewport (Vulkan's framebuffer origin is top-left: no `to_gl_rect` flip) |
 | `Renderer::init` projection | `vulkan::projection`: GL's matrix (exact quarter turns) with the Y row negated, since Vulkan's clip-space Y points down; pushed once per frame as a 64-byte push constant |
 | `setScissor` / scissor test off for a full-screen clip | `vulkan::scissor_rect`: the whole framebuffer for a full-screen clip, otherwise `screen_rect_to_window(clip)` clamped to the framebuffer (Vulkan requires a scissor and non-negative offsets) |
 | `setupShaders` | three fragment shaders + one vertex shader, GLSL 4.50 compiled to SPIR-V 1.0 |

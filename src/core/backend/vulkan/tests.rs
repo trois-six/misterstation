@@ -15,7 +15,6 @@ use ash::vk;
 use super::context::{DeviceBox, InstanceBox, VALIDATION_ERRORS, device_count, find_memory_type};
 use super::effects::capture_geometry;
 use super::painter::Painter;
-use crate::core::backend::sdl::window_to_screen;
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer::effects::{ScreenEffect, ScreenEffectRegion};
 use crate::core::renderer::software::{SoftwareBackend, Surface};
@@ -361,7 +360,7 @@ fn compare(
     let mut bad = Vec::new();
     for wy in 0..wh {
         for wx in 0..ww {
-            let (sx, sy) = window_to_screen(wx, wy, g);
+            let (sx, sy) = g.window_to_screen(wx, wy);
             let inside = sx >= 0 && sy >= 0 && sx < g.screen_width && sy < g.screen_height;
             if inside && skip(sx, sy) {
                 continue;
@@ -762,7 +761,7 @@ fn apply_effects(gpu: &[u32], g: &Geometry, effects: &[ScreenEffectRegion]) -> V
     let mut out = gpu.to_vec();
     for wy in 0..g.window_height {
         for wx in 0..g.window_width {
-            let (sx, sy) = window_to_screen(wx, wy, g);
+            let (sx, sy) = g.window_to_screen(wx, wy);
             if sx < 0 || sy < 0 || sx >= g.screen_width || sy >= g.screen_height {
                 continue;
             }

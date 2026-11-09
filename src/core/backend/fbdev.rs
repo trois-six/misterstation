@@ -9,8 +9,8 @@
 //! projection would put each pixel. See `docs/porting/backend-native.md`.
 
 use super::{Platform, VideoConfig};
-use crate::core::renderer::Rect;
 use crate::core::renderer::effects::{self, ScreenEffectRegion};
+use crate::core::renderer::{Geometry, Rect};
 
 /// A color channel of `struct fb_bitfield` (`msb_right` is assumed 0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -311,18 +311,16 @@ impl Blitter {
     /// projection for each `ScreenRotate`.
     pub fn screen_to_window(&self, r: Rect) -> Rect {
         let p = &self.placement;
-        let (ww, wh, ox, oy) = (
-            p.window_width,
-            p.window_height,
-            p.screen_offset_x,
-            p.screen_offset_y,
-        );
-        match p.screen_rotate {
-            1 => Rect::new(ww - oy - r.y - r.h, ox + r.x, r.h, r.w),
-            2 => Rect::new(ww - ox - r.x - r.w, wh - oy - r.y - r.h, r.w, r.h),
-            3 => Rect::new(oy + r.y, wh - ox - r.x - r.w, r.h, r.w),
-            _ => Rect::new(ox + r.x, oy + r.y, r.w, r.h),
+        // the screen size plays no part in the transform
+        Geometry {
+            window_width: p.window_width,
+            window_height: p.window_height,
+            screen_offset_x: p.screen_offset_x,
+            screen_offset_y: p.screen_offset_y,
+            screen_rotate: p.screen_rotate,
+            ..Geometry::default()
         }
+        .screen_rect_to_window(r)
     }
 
     /// Writes the `dirty` part of `frame` (`width` x `height`, `0xFFRRGGBB`)
@@ -451,11 +449,7 @@ pub fn refresh_rate(t: &ModeTimings) -> i32 {
 
 /// Window / screen geometry from the settings, as `Renderer::createWindow`
 /// computes it (0 means "use the display mode" / "same as the window").
-pub fn geometry_for(
-    config: &VideoConfig,
-    mode_width: i32,
-    mode_height: i32,
-) -> crate::core::renderer::Geometry {
+pub fn geometry_for(config: &VideoConfig, mode_width: i32, mode_height: i32) -> Geometry {
     let or = |v: i32, d: i32| if v != 0 { v } else { d };
     let window_width = or(config.window_width, mode_width);
     let window_height = or(config.window_height, mode_height);
@@ -464,7 +458,7 @@ pub fn geometry_for(
     // `renderer::swap_buffers`). The placement treats it as 0, which only
     // ever copies black.
     let screen_rotate = config.screen_rotate;
-    crate::core::renderer::Geometry {
+    Geometry {
         window_width,
         window_height,
         screen_width: or(config.screen_width, window_width),

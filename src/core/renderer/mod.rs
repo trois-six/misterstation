@@ -1343,6 +1343,36 @@ pub struct Geometry {
     pub screen_rotate: i32,
 }
 
+impl Geometry {
+    /// `Renderer::pushClipRect`'s transform: a rectangle in screen
+    /// coordinates to window coordinates (top-left origin), applying
+    /// `ScreenOffsetX/Y` and `ScreenRotate` (quarter turns clockwise). The
+    /// whole screen gives `Renderer::init`'s viewport.
+    pub fn screen_rect_to_window(&self, b: Rect) -> Rect {
+        let (ww, wh) = (self.window_width, self.window_height);
+        let (ox, oy) = (self.screen_offset_x, self.screen_offset_y);
+        match self.screen_rotate {
+            1 => Rect::new(ww - oy - b.y - b.h, ox + b.x, b.h, b.w),
+            2 => Rect::new(ww - ox - b.x - b.w, wh - oy - b.y - b.h, b.w, b.h),
+            3 => Rect::new(oy + b.y, wh - ox - b.x - b.w, b.h, b.w),
+            _ => Rect::new(ox + b.x, oy + b.y, b.w, b.h),
+        }
+    }
+
+    /// Inverse of [`Self::screen_rect_to_window`] for one pixel: the
+    /// screen pixel shown at window pixel `(wx, wy)`.
+    pub fn window_to_screen(&self, wx: i32, wy: i32) -> (i32, i32) {
+        let (ww, wh) = (self.window_width, self.window_height);
+        let (ox, oy) = (self.screen_offset_x, self.screen_offset_y);
+        match self.screen_rotate {
+            1 => (wy - ox, ww - oy - 1 - wx),
+            2 => (ww - ox - 1 - wx, wh - oy - 1 - wy),
+            3 => (wh - ox - 1 - wy, wx - oy),
+            _ => (wx - ox, wy - oy),
+        }
+    }
+}
+
 /// `Renderer::init`: installs the backend that will receive frames.
 pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
     set_screen_size(geometry.screen_width, geometry.screen_height);

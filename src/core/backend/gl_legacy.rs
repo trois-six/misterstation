@@ -904,7 +904,6 @@ impl Drop for GlLegacyBackend {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::backend::sdl::screen_rect_to_window;
     use crate::core::math::Vec2;
     use crate::core::renderer::TextureRef;
     use crate::core::renderer::{Geometry, Vertex};
@@ -951,7 +950,7 @@ mod tests {
         for r in 0..4 {
             let g = geometry(r);
             for &(x, y) in &[(0, 0), (639, 0), (0, 479), (639, 479), (100, 200)] {
-                let w = screen_rect_to_window(Rect::new(x, y, 1, 1), &g);
+                let w = g.screen_rect_to_window(Rect::new(x, y, 1, 1));
                 let (wx, wy) = through_pipeline(&g, x as f32 + 0.5, y as f32 + 0.5);
                 assert!(
                     (wx - (w.x as f32 + 0.5)).abs() < 1e-3
@@ -971,8 +970,8 @@ mod tests {
     // Rendering through a real context (SDL `offscreen` driver, EGL),
     // compared with the software backend.
 
+    use crate::core::backend::RendererKind;
     use crate::core::backend::sdl::tests::{SDL_LOCK, test_config};
-    use crate::core::backend::{RendererKind, sdl::window_to_screen};
     use crate::core::renderer::software::{SoftwareBackend, Surface};
     use std::cell::RefCell;
     use std::rc::Rc;
@@ -1140,7 +1139,7 @@ mod tests {
             for wx in 0..g.window_width {
                 let i = (((g.window_height - 1 - wy) * g.window_width + wx) * 4) as usize;
                 let gl = [px[i], px[i + 1], px[i + 2]];
-                let (sx, sy) = window_to_screen(wx, wy, &g);
+                let (sx, sy) = g.window_to_screen(wx, wy);
                 let expected = if (0..SW).contains(&sx) && (0..SH).contains(&sy) {
                     let c = frame[(sy * SW + sx) as usize];
                     [(c >> 16) as u8, (c >> 8) as u8, c as u8]
@@ -1246,7 +1245,7 @@ mod tests {
         for wy in 0..g.window_height {
             for wx in 0..g.window_width {
                 let i = (((g.window_height - 1 - wy) * g.window_width + wx) * 4) as usize;
-                let (sx, sy) = window_to_screen(wx, wy, &g);
+                let (sx, sy) = g.window_to_screen(wx, wy);
                 let c = if (0..SW).contains(&sx) && (0..SH).contains(&sy) {
                     frame[(sy * SW + sx) as usize]
                 } else {
@@ -1462,7 +1461,7 @@ mod tests {
         let px = backend.read_pixels();
         let g = backend.display.geometry;
         let at = |sx: i32, sy: i32| {
-            let w = screen_rect_to_window(Rect::new(sx, sy, 1, 1), &g);
+            let w = g.screen_rect_to_window(Rect::new(sx, sy, 1, 1));
             let i = (((g.window_height - 1 - w.y) * g.window_width + w.x) * 4) as usize;
             [px[i], px[i + 1], px[i + 2]]
         };

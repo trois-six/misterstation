@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:45:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -111,7 +111,7 @@ into the display-list renderer.
 | `destroyTexture` | `GlName::drop` queues the name; `collect_garbage` deletes it at the next frame |
 | `bindTexture(0)` (white texture) | color-only shader, no texture bound |
 | `setMatrix` (modelview) | applied on the CPU by `renderer::record`; vertices arrive in screen space |
-| `pushClipRect` rotation + `setScissor` | `sdl::screen_rect_to_window` + `gpu::to_gl_rect` in `gpu::scissor`; disabled when the clip is the full screen |
+| `pushClipRect` rotation + `setScissor` | `Geometry::screen_rect_to_window` (`renderer`, shared by every backend, `fbdev` included) + `gpu::to_gl_rect` in `gpu::scissor`; disabled when the clip is the full screen |
 | `drawLines` / `drawTriangleStrips` | `GL_LINES` / `GL_TRIANGLE_STRIP` batches |
 | `swapBuffers`: `SDL_GL_SwapWindow` + `glClear(COLOR \| DEPTH)` | `render`: clear (scissor off), draw, `gl_swap_window` |
 

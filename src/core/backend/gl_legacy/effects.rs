@@ -16,7 +16,6 @@
 //! while a theme shows effects.
 
 use super::ffi::{self, GLuint, Gl};
-use crate::core::backend::sdl::{screen_rect_to_window, window_to_screen};
 use crate::core::renderer::effects::{ScreenEffectRegion, regions_bounds};
 use crate::core::renderer::{Geometry, Rect};
 
@@ -29,7 +28,8 @@ pub fn effect_area(effects: &[ScreenEffectRegion], g: &Geometry) -> Rect {
 /// The window rectangle showing the screen rectangle `area`, clipped to
 /// the window (top-left origin).
 pub fn area_in_window(area: Rect, g: &Geometry) -> Rect {
-    screen_rect_to_window(area, g).intersect(&Rect::new(0, 0, g.window_width, g.window_height))
+    g.screen_rect_to_window(area)
+        .intersect(&Rect::new(0, 0, g.window_width, g.window_height))
 }
 
 /// Copies `rgba`, the read-back of the window rectangle `win` (`r, g, b,
@@ -44,7 +44,7 @@ pub fn readback_to_screen(rgba: &[u8], win: Rect, g: &Geometry, area: Rect, out:
     for (r, row) in rgba.chunks_exact(win.w as usize * 4).enumerate() {
         let wy = win.y + win.h - 1 - r as i32;
         for (c, px) in row.as_chunks::<4>().0.iter().enumerate() {
-            let (sx, sy) = window_to_screen(win.x + c as i32, wy, g);
+            let (sx, sy) = g.window_to_screen(win.x + c as i32, wy);
             let (x, y) = (sx - area.x, sy - area.y);
             if (0..area.w).contains(&x) && (0..area.h).contains(&y) {
                 out[(y * area.w + x) as usize] =
@@ -149,7 +149,7 @@ mod tests {
             readback_to_screen(&rgba, win, &g, area, &mut out);
             for y in 0..area.h {
                 for x in 0..area.w {
-                    let w = screen_rect_to_window(Rect::new(area.x + x, area.y + y, 1, 1), &g);
+                    let w = g.screen_rect_to_window(Rect::new(area.x + x, area.y + y, 1, 1));
                     let expected = 0xFF00_0007 | (w.x as u32) << 16 | (w.y as u32) << 8;
                     assert_eq!(
                         out[(y * area.w + x) as usize],

@@ -117,33 +117,6 @@ pub fn vulkan_window_flags(config: &VideoConfig) -> u32 {
     window_flags(config, false) | sys::SDL_WindowFlags::SDL_WINDOW_VULKAN as u32
 }
 
-/// `Renderer::pushClipRect`'s transform: a rectangle in screen coordinates
-/// to window coordinates (top-left origin), applying `ScreenOffsetX/Y` and
-/// `ScreenRotate` (quarter turns clockwise).
-pub fn screen_rect_to_window(b: Rect, g: &Geometry) -> Rect {
-    let (ww, wh) = (g.window_width, g.window_height);
-    let (ox, oy) = (g.screen_offset_x, g.screen_offset_y);
-    match g.screen_rotate {
-        1 => Rect::new(ww - oy - b.y - b.h, ox + b.x, b.h, b.w),
-        2 => Rect::new(ww - ox - b.x - b.w, wh - oy - b.y - b.h, b.w, b.h),
-        3 => Rect::new(oy + b.y, wh - ox - b.x - b.w, b.h, b.w),
-        _ => Rect::new(ox + b.x, oy + b.y, b.w, b.h),
-    }
-}
-
-/// Inverse of [`screen_rect_to_window`] for one pixel: the screen pixel
-/// shown at window pixel `(wx, wy)`.
-pub fn window_to_screen(wx: i32, wy: i32, g: &Geometry) -> (i32, i32) {
-    let (ww, wh) = (g.window_width, g.window_height);
-    let (ox, oy) = (g.screen_offset_x, g.screen_offset_y);
-    match g.screen_rotate {
-        1 => (wy - ox, ww - oy - 1 - wx),
-        2 => (ww - ox - 1 - wx, wh - oy - 1 - wy),
-        3 => (wh - ox - 1 - wy, wx - oy),
-        _ => (wx - ox, wy - oy),
-    }
-}
-
 /// Maps an SDL event to the subset ES handles (`InputManager::parseEvent`
 /// and `main.cpp`); every other event becomes [`Event::Other`], which
 /// `main.cpp` still counts as activity. Keycodes, joystick indices and hat
@@ -492,7 +465,7 @@ impl Surface for WindowSurface {
     fn present(&mut self, frame: &[u32], width: i32, height: i32, dirty: Rect) {
         let g = self.display.geometry;
         let dirty = dirty.intersect(&Rect::new(0, 0, width, height));
-        let dst = screen_rect_to_window(dirty, &g);
+        let dst = g.screen_rect_to_window(dirty);
         let window = self.display.window.raw();
         // SAFETY: `window` is a live SDL window; the surface pointer returned
         // by SDL stays valid until the window is resized or destroyed, which
@@ -515,14 +488,14 @@ impl Surface for WindowSurface {
 
             // Source block in window orientation.
             let (src, src_pitch): (&[u32], usize) = if g.screen_rotate == 0 {
-                let (sx, sy) = window_to_screen(clipped.x, clipped.y, &g);
+                let (sx, sy) = g.window_to_screen(clipped.x, clipped.y);
                 (&frame[(sy * width + sx) as usize..], width as usize)
             } else {
                 self.scratch.clear();
                 self.scratch.reserve((clipped.w * clipped.h) as usize);
                 for wy in clipped.y..clipped.y + clipped.h {
                     for wx in clipped.x..clipped.x + clipped.w {
-                        let (x, y) = window_to_screen(wx, wy, &g);
+                        let (x, y) = g.window_to_screen(wx, wy);
                         self.scratch.push(frame[(y * width + x) as usize]);
                     }
                 }
@@ -922,20 +895,20 @@ pub(super) mod tests {
     fn clip_rect_transform_matches_push_clip_rect() {
         let b = Rect::new(30, 40, 100, 50);
         assert_eq!(
-            screen_rect_to_window(b, &geometry(0)),
+            geometry(0).screen_rect_to_window(b),
             Rect::new(40, 60, 100, 50)
         );
         // ES: Rect(windowWidth - screenOffsetY - box.y - box.h, screenOffsetX + box.x, box.h, box.w)
         assert_eq!(
-            screen_rect_to_window(b, &geometry(1)),
+            geometry(1).screen_rect_to_window(b),
             Rect::new(1000 - 20 - 40 - 50, 10 + 30, 50, 100)
         );
         assert_eq!(
-            screen_rect_to_window(b, &geometry(2)),
+            geometry(2).screen_rect_to_window(b),
             Rect::new(1000 - 10 - 30 - 100, 800 - 20 - 40 - 50, 100, 50)
         );
         assert_eq!(
-            screen_rect_to_window(b, &geometry(3)),
+            geometry(3).screen_rect_to_window(b),
             Rect::new(20 + 40, 800 - 10 - 30 - 100, 50, 100)
         );
     }
@@ -945,9 +918,9 @@ pub(super) mod tests {
         for rotate in 0..4 {
             let g = geometry(rotate);
             for &(x, y) in &[(0, 0), (639, 0), (0, 479), (639, 479), (123, 321)] {
-                let w = screen_rect_to_window(Rect::new(x, y, 1, 1), &g);
+                let w = g.screen_rect_to_window(Rect::new(x, y, 1, 1));
                 assert_eq!((w.w, w.h), (1, 1));
-                assert_eq!(window_to_screen(w.x, w.y, &g), (x, y), "rotate {rotate}");
+                assert_eq!(g.window_to_screen(w.x, w.y), (x, y), "rotate {rotate}");
             }
         }
     }
@@ -964,7 +937,7 @@ pub(super) mod tests {
             ..geometry(1)
         };
         assert_eq!(
-            screen_rect_to_window(Rect::new(0, 0, 1, 1), &g),
+            g.screen_rect_to_window(Rect::new(0, 0, 1, 1)),
             Rect::new(479, 0, 1, 1)
         );
     }
@@ -1171,7 +1144,7 @@ pub(super) mod tests {
             surface.present(&frame, 4, 3, Rect::new(0, 0, 4, 3));
             for y in 0..3 {
                 for x in 0..4 {
-                    let w = screen_rect_to_window(Rect::new(x, y, 1, 1), &g);
+                    let w = g.screen_rect_to_window(Rect::new(x, y, 1, 1));
                     assert_eq!(
                         surface_pixel(&surface.display, w.x, w.y),
                         (x + 16 * y + 1) as u32,

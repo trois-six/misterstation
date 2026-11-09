@@ -12,9 +12,9 @@
 //! and, for the OpenGL backends, `Renderer::init`'s viewport and
 //! projection and `setScissor` (bottom-left origin).
 
-use crate::core::renderer::{DisplayList, ListCmd, Primitive, Rect, Vertex, same_texture};
 #[cfg(any(feature = "gl", feature = "gl14", feature = "gles1"))]
-use {super::sdl::screen_rect_to_window, crate::core::renderer::Geometry};
+use crate::core::renderer::Geometry;
+use crate::core::renderer::{DisplayList, ListCmd, Primitive, Rect, Vertex, same_texture};
 
 // ---------------------------------------------------------------------------
 // Vertices
@@ -186,15 +186,7 @@ pub fn gather_region<'a, T: Copy>(
 /// (top-left origin).
 #[cfg(any(feature = "gl", feature = "gl14", feature = "gles1"))]
 pub fn viewport(g: &Geometry) -> Rect {
-    let (ww, wh) = (g.window_width, g.window_height);
-    let (sw, sh) = (g.screen_width, g.screen_height);
-    let (ox, oy) = (g.screen_offset_x, g.screen_offset_y);
-    match g.screen_rotate {
-        1 => Rect::new(ww - oy - sh, ox, sh, sw),
-        2 => Rect::new(ww - ox - sw, wh - oy - sh, sw, sh),
-        3 => Rect::new(oy, wh - ox - sw, sh, sw),
-        _ => Rect::new(ox, oy, sw, sh),
-    }
+    g.screen_rect_to_window(Rect::new(0, 0, g.screen_width, g.screen_height))
 }
 
 /// `setViewport` / `setScissor`: "glViewport starts at the bottom left of
@@ -246,7 +238,7 @@ pub fn scissor(clip: Rect, g: &Geometry) -> Option<Rect> {
     {
         return None;
     }
-    Some(to_gl_rect(screen_rect_to_window(clip, g), g.window_height))
+    Some(to_gl_rect(g.screen_rect_to_window(clip), g.window_height))
 }
 
 #[cfg(test)]
@@ -452,7 +444,7 @@ mod tests {
             for r in 0..4 {
                 let g = geometry(r);
                 let full = Rect::new(0, 0, g.screen_width, g.screen_height);
-                assert_eq!(viewport(&g), screen_rect_to_window(full, &g));
+                assert_eq!(viewport(&g), g.screen_rect_to_window(full));
             }
             assert_eq!(
                 to_gl_rect(Rect::new(10, 20, 640, 480), 800),
@@ -478,7 +470,7 @@ mod tests {
             for r in 0..4 {
                 let g = geometry(r);
                 for &(x, y) in &[(0, 0), (639, 0), (0, 479), (639, 479), (100, 200)] {
-                    let w = screen_rect_to_window(Rect::new(x, y, 1, 1), &g);
+                    let w = g.screen_rect_to_window(Rect::new(x, y, 1, 1));
                     let (wx, wy) = through_gpu(&g, x as f32 + 0.5, y as f32 + 0.5);
                     assert!(
                         (wx - (w.x as f32 + 0.5)).abs() < 1e-3
@@ -511,7 +503,7 @@ mod tests {
             for r in 1..4 {
                 let g = geometry(r);
                 assert_eq!(scissor(Rect::new(0, 0, 640, 480), &g), None);
-                let w = screen_rect_to_window(Rect::new(30, 40, 100, 50), &g);
+                let w = g.screen_rect_to_window(Rect::new(30, 40, 100, 50));
                 let (ww, wh) = if r == 2 { (100, 50) } else { (50, 100) };
                 assert_eq!(
                     scissor(Rect::new(30, 40, 100, 50), &g),

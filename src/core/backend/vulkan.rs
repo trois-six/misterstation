@@ -49,7 +49,7 @@ use ash::vk::Handle;
 use log::{error, info};
 
 use super::gpu::{Batch, GpuVertex, build_batches, vertex_bytes, words_as_bytes};
-use super::sdl::{SdlDisplay, screen_rect_to_window};
+use super::sdl::SdlDisplay;
 use context::{DeviceBox, InstanceBox, SurfaceQuery};
 use painter::{FRAMES_IN_FLIGHT, Painter};
 use swapchain::{
@@ -86,7 +86,7 @@ pub fn convert_blend_factor(factor: Blend) -> vk::BlendFactor {
 /// (top-left origin, which is also Vulkan's framebuffer origin): the screen
 /// area placed in the window.
 pub fn viewport(g: &Geometry) -> Rect {
-    screen_rect_to_window(Rect::new(0, 0, g.screen_width, g.screen_height), g)
+    g.screen_rect_to_window(Rect::new(0, 0, g.screen_width, g.screen_height))
 }
 
 /// `Renderer::init`'s projection (`orthoProjection` followed by the
@@ -125,7 +125,7 @@ pub fn scissor_rect(clip: Rect, g: &Geometry, extent: vk::Extent2D) -> Option<Re
     {
         fb
     } else {
-        screen_rect_to_window(clip, g).intersect(&fb)
+        g.screen_rect_to_window(clip).intersect(&fb)
     };
     (!r.is_empty()).then_some(r)
 }
@@ -681,7 +681,7 @@ mod unit_tests {
         for r in 0..4 {
             let g = geometry(r);
             for &(x, y) in &[(0, 0), (639, 0), (0, 479), (639, 479), (100, 200)] {
-                let w = screen_rect_to_window(Rect::new(x, y, 1, 1), &g);
+                let w = g.screen_rect_to_window(Rect::new(x, y, 1, 1));
                 let (wx, wy) = through_gpu(&g, x as f32 + 0.5, y as f32 + 0.5);
                 assert!(
                     (wx - (w.x as f32 + 0.5)).abs() < 1e-3
@@ -723,7 +723,7 @@ mod unit_tests {
             let clip = Rect::new(30, 40, 100, 50);
             assert_eq!(
                 scissor_rect(clip, &g, EXTENT),
-                Some(screen_rect_to_window(clip, &g)),
+                Some(g.screen_rect_to_window(clip)),
                 "rotate {r}"
             );
         }

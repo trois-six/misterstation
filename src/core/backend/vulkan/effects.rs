@@ -25,7 +25,6 @@
 use ash::vk;
 
 use super::context::find_memory_type;
-use crate::core::backend::sdl::{screen_rect_to_window, window_to_screen};
 use crate::core::renderer::effects::{ScreenEffect, ScreenEffectRegion};
 use crate::core::renderer::{Geometry, Rect};
 
@@ -93,7 +92,7 @@ pub fn effect_param(effect: &ScreenEffect) -> [f32; 4] {
 /// software renderer's `scanlines` uses.
 pub fn scanline_row(g: &Geometry) -> [f32; 4] {
     // window_to_screen is affine: three points give its coefficients
-    let row = |wx: i32, wy: i32| g.screen_height - 1 - window_to_screen(wx, wy, g).1;
+    let row = |wx: i32, wy: i32| g.screen_height - 1 - g.window_to_screen(wx, wy).1;
     let k0 = row(0, 0);
     [
         (row(1, 0) - k0) as f32,
@@ -108,7 +107,8 @@ pub fn scanline_row(g: &Geometry) -> [f32; 4] {
 pub fn region_rect(region: Rect, g: &Geometry, extent: vk::Extent2D) -> Rect {
     let screen = Rect::new(0, 0, g.screen_width, g.screen_height);
     let fb = Rect::new(0, 0, extent.width as i32, extent.height as i32);
-    screen_rect_to_window(region.intersect(&screen), g).intersect(&fb)
+    g.screen_rect_to_window(region.intersect(&screen))
+        .intersect(&fb)
 }
 
 /// The geometry a capture draws with: the screen alone, unrotated, so the
@@ -873,7 +873,7 @@ mod tests {
             let k = scanline_row(&g);
             for sy in 0..g.screen_height {
                 for sx in 0..g.screen_width {
-                    let w = screen_rect_to_window(Rect::new(sx, sy, 1, 1), &g);
+                    let w = g.screen_rect_to_window(Rect::new(sx, sy, 1, 1));
                     let row = k[0] * w.x as f32 + k[1] * w.y as f32 + k[2];
                     assert_eq!(
                         row as i32,
@@ -904,7 +904,7 @@ mod tests {
         let g = geometry(1);
         assert_eq!(
             region_rect(Rect::new(2, 1, 4, 3), &g, extent),
-            screen_rect_to_window(Rect::new(2, 1, 4, 3), &g)
+            g.screen_rect_to_window(Rect::new(2, 1, 4, 3))
         );
         // and within the framebuffer
         let small = vk::Extent2D {

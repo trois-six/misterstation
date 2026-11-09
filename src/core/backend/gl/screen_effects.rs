@@ -18,7 +18,6 @@
 use glow::HasContext;
 
 use super::super::gpu::{GpuVertex, convert_color, to_gl_rect, vertex_bytes};
-use super::super::sdl::{screen_rect_to_window, window_to_screen};
 use super::build_program;
 use crate::core::renderer::effects::{ScreenEffect, ScreenEffectRegion};
 use crate::core::renderer::{Geometry, Rect};
@@ -121,7 +120,7 @@ pub fn effect_param(effect: &ScreenEffect) -> [f32; 4] {
 pub fn scanline_row(g: &Geometry) -> [f32; 3] {
     // window_to_screen is affine: three points give its coefficients
     let row = |gx: i32, gy: i32| {
-        let (_, sy) = window_to_screen(gx, g.window_height - 1 - gy, g);
+        let (_, sy) = g.window_to_screen(gx, g.window_height - 1 - gy);
         g.screen_height - 1 - sy
     };
     let k0 = row(0, 0);
@@ -135,7 +134,9 @@ pub fn region_gl_rect(region: Rect, g: &Geometry) -> Rect {
     // crossing the screen edge must not reach the window border around it
     let screen = Rect::new(0, 0, g.screen_width, g.screen_height);
     let window = Rect::new(0, 0, g.window_width, g.window_height);
-    let r = screen_rect_to_window(region.intersect(&screen), g).intersect(&window);
+    let r = g
+        .screen_rect_to_window(region.intersect(&screen))
+        .intersect(&window);
     to_gl_rect(r, g.window_height)
 }
 
@@ -151,7 +152,7 @@ pub fn readback_to_screen(rgba: &[u8], vp: Rect, g: &Geometry) -> Vec<u32> {
     for (r, row) in rgba.chunks_exact(vp.w as usize * 4).enumerate() {
         let wy = vp.y + vp.h - 1 - r as i32;
         for (c, px) in row.as_chunks::<4>().0.iter().enumerate() {
-            let (sx, sy) = window_to_screen(vp.x + c as i32, wy, g);
+            let (sx, sy) = g.window_to_screen(vp.x + c as i32, wy);
             if (0..sw).contains(&sx) && (0..sh).contains(&sy) {
                 out[(sy * sw + sx) as usize] =
                     0xFF00_0000 | u32::from(px[0]) << 16 | u32::from(px[1]) << 8 | u32::from(px[2]);
@@ -349,7 +350,7 @@ mod tests {
             let k = scanline_row(&g);
             for sy in 0..g.screen_height {
                 for sx in 0..g.screen_width {
-                    let w = screen_rect_to_window(Rect::new(sx, sy, 1, 1), &g);
+                    let w = g.screen_rect_to_window(Rect::new(sx, sy, 1, 1));
                     let (gx, gy) = (w.x, g.window_height - 1 - w.y);
                     let row = k[0] * gx as f32 + k[1] * gy as f32 + k[2];
                     assert_eq!(
@@ -378,7 +379,7 @@ mod tests {
             let screen = readback_to_screen(&rgba, vp, &g);
             for sy in 0..g.screen_height {
                 for sx in 0..g.screen_width {
-                    let w = screen_rect_to_window(Rect::new(sx, sy, 1, 1), &g);
+                    let w = g.screen_rect_to_window(Rect::new(sx, sy, 1, 1));
                     let expected = 0xFF00_0007 | (w.x as u32) << 16 | (w.y as u32) << 8;
                     assert_eq!(
                         screen[(sy * g.screen_width + sx) as usize],
@@ -399,7 +400,7 @@ mod tests {
             Rect::new(5, 17, 4, 3)
         );
         let g = geometry(1);
-        let w = screen_rect_to_window(Rect::new(2, 1, 4, 3), &g);
+        let w = g.screen_rect_to_window(Rect::new(2, 1, 4, 3));
         assert_eq!(
             region_gl_rect(Rect::new(2, 1, 4, 3), &g),
             Rect::new(w.x, 26 - w.y - w.h, 3, 4)
@@ -557,7 +558,7 @@ mod tests {
         for wy in 0..g.window_height {
             for wx in 0..g.window_width {
                 let i = (((g.window_height - 1 - wy) * g.window_width + wx) * 4) as usize;
-                let (sx, sy) = window_to_screen(wx, wy, &g);
+                let (sx, sy) = g.window_to_screen(wx, wy);
                 let c = if (0..SW).contains(&sx) && (0..SH).contains(&sy) {
                     frame[(sy * SW + sx) as usize]
                 } else {
