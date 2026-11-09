@@ -1,6 +1,8 @@
 //! Window surface and swapchain: format, present mode, extent and image
 //! count selection, framebuffers, recreation.
 
+#![allow(unsafe_code)]
+
 use ash::vk;
 use log::warn;
 

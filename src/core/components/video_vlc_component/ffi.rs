@@ -12,6 +12,9 @@
 //!   player, releases it, then its media, and only then frees the context:
 //!   libVLC never renders into freed memory, however the player is dropped.
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::cell::UnsafeCell;
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::ptr::{self, NonNull};
@@ -215,29 +218,35 @@ impl Media {
         let mut tracks: *mut *mut sys::libvlc_media_track_t = ptr::null_mut();
         // SAFETY: a live media; `tracks` receives an array of `count`
         // valid track pointers, read until it is released (once) at the
-        // end; the `video` member of a video track's union points to its
-        // `libvlc_video_track_t`.
-        unsafe {
-            let count = sys::libvlc_media_tracks_get(self.raw.as_ptr(), &raw mut tracks);
-            if tracks.is_null() {
-                return;
-            }
-            for i in 0..count as usize {
-                let t = &**tracks.add(i);
-                let track = match t.i_type {
-                    sys::LIBVLC_TRACK_AUDIO => Track::Audio,
-                    sys::LIBVLC_TRACK_VIDEO => Track::Video {
-                        width: (*t.video).i_width,
-                        height: (*t.video).i_height,
-                    },
-                    _ => Track::Other,
-                };
-                if !f(track) {
-                    break;
-                }
-            }
-            sys::libvlc_media_tracks_release(tracks, count);
+        // end.
+        let count = unsafe { sys::libvlc_media_tracks_get(self.raw.as_ptr(), &raw mut tracks) };
+        if tracks.is_null() {
+            return;
         }
+        // SAFETY: `count` entries of the array.
+        let list = unsafe { std::slice::from_raw_parts(tracks, count as usize) };
+        for &t in list {
+            // SAFETY: each entry points to a track, valid until the release.
+            let t = unsafe { &*t };
+            let track = match t.i_type {
+                sys::LIBVLC_TRACK_AUDIO => Track::Audio,
+                sys::LIBVLC_TRACK_VIDEO => {
+                    // SAFETY: the `video` member of a video track's union
+                    // points to its `libvlc_video_track_t`.
+                    let video = unsafe { &*t.video };
+                    Track::Video {
+                        width: video.i_width,
+                        height: video.i_height,
+                    }
+                }
+                _ => Track::Other,
+            };
+            if !f(track) {
+                break;
+            }
+        }
+        // SAFETY: the array libvlc_media_tracks_get returned, released once.
+        unsafe { sys::libvlc_media_tracks_release(tracks, count) };
     }
 }
 
@@ -321,14 +330,14 @@ impl VideoContext {
 /// VLC prepares to render a video frame.
 unsafe extern "C" fn lock(data: *mut c_void, p_pixels: *mut *mut c_void) -> *mut c_void {
     // SAFETY: `data` is the VideoContext registered with the callbacks,
-    // alive until the player is stopped (`Teardown`); `p_pixels` is
-    // libVLC's out pointer. Once the semaphore is held, the surface is
-    // libVLC's until `unlock`; the buffer is never reallocated.
-    unsafe {
-        let c = &*(data as *const VideoContext);
-        c.lock();
-        *p_pixels = (*c.surface.get()).as_mut_ptr().cast();
-    }
+    // alive until the player is stopped (`Teardown`).
+    let c = unsafe { &*data.cast_const().cast::<VideoContext>() };
+    c.lock();
+    // SAFETY: once the semaphore is held, the surface is libVLC's until
+    // `unlock`; the buffer is never reallocated.
+    let pixels = unsafe { (*c.surface.get()).as_mut_ptr() };
+    // SAFETY: `p_pixels` is libVLC's out pointer.
+    unsafe { *p_pixels = pixels.cast() };
     ptr::null_mut() // Picture identifier, not needed here.
 }
 
@@ -466,12 +475,11 @@ unsafe impl Send for Teardown {}
 
 impl Drop for Teardown {
     fn drop(&mut self) {
+        // SAFETY: the player is owned and live.
+        unsafe { sys::libvlc_media_player_stop(self.raw.as_ptr()) };
         // SAFETY: the player is owned and released once, after it stopped:
         // libVLC's threads no longer use the context.
-        unsafe {
-            sys::libvlc_media_player_stop(self.raw.as_ptr());
-            sys::libvlc_media_player_release(self.raw.as_ptr());
-        }
+        unsafe { sys::libvlc_media_player_release(self.raw.as_ptr()) };
         drop(self.media.take());
         drop(self.context.take());
     }

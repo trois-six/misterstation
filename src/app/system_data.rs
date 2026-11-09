@@ -2405,6 +2405,7 @@ fn load_systems_sequentially(systems: &[SystemNode], window: bool) -> usize {
 /// destructors run before `join` returns).
 struct LoadedSystem(Option<SystemDataRef>);
 
+#[allow(unsafe_code)]
 // SAFETY: see the type documentation: the graph is moved as a whole, its
 // `Rc`s are referenced only from inside it, and the workers are joined
 // before the UI thread touches it.

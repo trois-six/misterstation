@@ -466,6 +466,44 @@ progress, symbolic links skipped, partial files removed, cancel, path
 sanitizing, a long comment); the archives of the callers' tests come from
 its `test_zip` builder.
 
+## System calls (`core::sys`)
+
+Not an ES file: the program's Linux system calls, behind safe functions
+(see the "Unsafe policy" section of [the architecture](/ARCHITECTURE.md)).
+Most go through `rustix` (pure Rust, direct system calls with its
+`linux_raw` backend on every target built here, no allocation or thread
+of its own); `core::sys` holds what `rustix` cannot express safely, and
+the kernel structures of the `ioctl` requests:
+
+| Module | What | Unsafe inside |
+|---|---|---|
+| `sys` | `poll` over raw `pollfd` arrays (the backends' wait loops), `poll_in`, `netlink_socket`, `strerror` (std's `strerror_r` text), `online_cpus`, `shell` (C's `system()`, kept: it blocks `SIGCHLD` and ignores `SIGINT`/`SIGQUIT` while it waits, which `std::process::Command` does not) | `poll`, `system` |
+| `sys::eventfd` | `EventFd`: the wake-ups (power saver, `wait_fds`, workers), async-signal-safe `signal` | none |
+| `sys::inotify` | one watch and event reader for every watcher (scripts, `Volume.dat`, the evdev device folder, `corename`) | none |
+| `sys::ioctl` | the private helpers: the size and direction a request encodes are asserted against a `Pod` argument; `value` (requests taking an integer by value), `none`, `loop_set_fd`, `fionread` | the raw call |
+| `sys::input`, `kd`, `fb`, `rtc`, `alsa`, `block` | one function per request with its kernel structure (`Pod`, padding spelled out); ALSA's two structures holding a pointer are built from a slice inside `sys` | none |
+| `sys::mmap` | `Mmap`, `DeviceMap` (framebuffer, `/dev/mem`), `FileBytes` (read when small, mapped when large) | `mmap`, `munmap`, the slices |
+| `sys::signal` | the one signal handler: sets a flag, signals an `EventFd`, forwards to a thread (`tgkill`), installed without `SA_RESTART` | `sigaction`, `tgkill` |
+| `sys::ifaddrs` | `getifaddrs` as a `Vec` of names, flags and IP addresses | the list walk |
+| `sys::process`, `sys::time` | `kill`, `open_max`, the daemons' child set-up (`pre_exec`), `adjtimex` | `pre_exec`, `close_range`, `adjtimex` |
+
+Differences from the libc calls they replace:
+
+* `online_cpus` counts the processors of the affinity mask
+  (`sched_getaffinity`), what musl's `sysconf(_SC_NPROCESSORS_ONLN)`
+  returns on the DE10-Nano; glibc counts the online processors, the same
+  number unless the program is restricted to fewer (then the thread pools
+  size to what it may use). `std::thread::available_parallelism` was not
+  used: it reads cgroup files.
+* `gethostname` is `uname`'s node name, which glibc and musl return.
+* `now()` (`time(NULL)`) is `SystemTime::now()`, the same clock in whole
+  seconds.
+* An interrupted inotify read is retried, where the evdev reader stopped
+  draining (it saw the rest at its next wake-up).
+
+Costs: the wrappers are the system calls the code made before, without
+allocation; `poll` keeps the callers' reused `pollfd` vectors.
+
 ## Deliberate differences
 
 * **Defaults of ES's own keys follow Batocera** (the owner's decision):

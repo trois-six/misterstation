@@ -20,6 +20,8 @@
 //! buffer and waits for it: a one-off when a menu opens, whose objects are
 //! destroyed right after.
 
+#![allow(unsafe_code)]
+
 use ash::vk;
 
 use super::context::find_memory_type;

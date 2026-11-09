@@ -19,6 +19,9 @@
 //!
 //! See the "Unsafe policy" section of `docs/ARCHITECTURE.md`.
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::io;
 use std::os::fd::{AsFd, AsRawFd};
 
@@ -159,7 +162,9 @@ mod tests {
     #[test]
     fn strerror_is_the_c_library_message() {
         // SAFETY: strerror returns a valid NUL-terminated string.
-        let c = unsafe { std::ffi::CStr::from_ptr(libc::strerror(libc::ENOENT)) };
+        let message = unsafe { libc::strerror(libc::ENOENT) };
+        // SAFETY: as above.
+        let c = unsafe { std::ffi::CStr::from_ptr(message) };
         assert_eq!(strerror(libc::ENOENT), c.to_str().unwrap());
         assert_eq!(strerror(libc::EACCES), "Permission denied");
     }

@@ -8,6 +8,9 @@
 //! only large ones, which its callers keep to files that are not rewritten
 //! while the program runs (see each caller).
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::fs::File;
 use std::io;
 use std::os::fd::{AsFd, AsRawFd};
@@ -133,8 +136,9 @@ impl DeviceMap {
     /// read: device memory another processor writes). Panics past the end.
     pub fn read_volatile(&self, offset: usize) -> u8 {
         assert!(offset < self.map.len, "DeviceMap: read past the end");
+        let byte = self.map.ptr.as_ptr().wrapping_add(offset);
         // SAFETY: `offset` is inside the readable mapping.
-        unsafe { self.map.ptr.as_ptr().add(offset).read_volatile() }
+        unsafe { byte.read_volatile() }
     }
 }
 

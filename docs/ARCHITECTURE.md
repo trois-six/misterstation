@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:37:03Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -114,6 +114,54 @@ notes which ES code it covers.
 8. Porting notes: each area writes `docs/porting/<area>.md` with the API
    mapping table, deliberate differences, ES bugs fixed, preserved quirks
    and verification.
+
+## Unsafe policy
+
+`unsafe` is kept to what cannot be written without it, and confined:
+
+* **Denied everywhere** (`[lints.rust] unsafe_code = "deny"` in
+  `Cargo.toml`, also for `tests/` and `build.rs`). A module that needs
+  it starts with `#![allow(unsafe_code)]` and is on the allow list of
+  `tests/unsafe_allowlist.rs`, which fails when a file outside the list
+  allows or contains unsafe code, and when a listed file no longer does
+  (the list only shrinks). Adding a file to it needs a reviewed reason.
+* **Where it is allowed**: the FFI modules (libVLC
+  `video_vlc_component/ffi.rs`, libCEC `cec_input.rs` and
+  `cec_input/libcec.rs`, FreeType `resources/font.rs`, the FFmpeg shim
+  `video/ffmpeg_sys.rs`, the libc time functions `utils/time_util.rs`),
+  the GPU backends (`backend/gl*.rs`, `backend/vulkan/**`) and SDL
+  (`backend/sdl.rs`, the one SDL audio device `audio/sdl.rs`),
+  `core::sys` (the system calls `rustix` cannot make safely: `poll` over
+  raw descriptors, `ioctl`, `mmap`, the signal handler, `getifaddrs`,
+  `system()`, `pre_exec`, `adjtimex`), the measurement allocator
+  (`perf_stats.rs`, feature `perf-stats`, never shipped), the `Send` of a
+  loaded system's `Rc` graph (`app/system_data.rs`) and two measured
+  speed shortcuts (`renderer/software.rs`'s texel gather, `app/meta_data.rs`'s
+  UTF-8 read). Test modules that call an FFI callback or compare with the
+  C library allow it in the test module only.
+* **Everything else is safe code**: system calls through `rustix` (pure
+  Rust, direct system calls) or the safe functions of `core::sys`, plain
+  data through `bytemuck` (`Pod` structures with their padding spelled
+  out), C-locale numbers through `core::utils::c_num`.
+* **Rules for an unsafe block**: one `// SAFETY:` comment saying why each
+  precondition holds (clippy's `undocumented_unsafe_blocks` denies a block
+  without one); an `unsafe fn` documents its contract in `# Safety`
+  (`missing_safety_doc`) and its body uses `unsafe` blocks
+  (`unsafe_op_in_unsafe_fn`). A safe function is sound for every input: a
+  precondition it cannot check makes it an `unsafe fn` (no safe helper
+  takes a raw pointer or an arbitrary `ioctl` request). `core::sys` and
+  the small FFI modules also deny `clippy::multiple_unsafe_ops_per_block`
+  (one operation per block, each with its reason); the GL and Vulkan
+  backends allow several, their blocks being command sequences under one
+  invariant (a current context, a live device).
+* **Kernel structures** are `repr(C)` `Pod` types defined in `core::sys`
+  next to the one function per `ioctl` request that uses them; the
+  private helpers assert the size and direction the request number
+  encodes. A structure with a pointer the kernel follows is built inside
+  `core::sys` from a slice.
+* **Speed shortcuts** (`get_unchecked`, `from_utf8_unchecked`) stay only
+  where a measurement shows the checked version costs more than about 1 %,
+  with a `debug_assert!` of the invariant.
 
 ## Language and commits
 

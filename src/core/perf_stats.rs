@@ -17,6 +17,8 @@
 //! (and at exit), so the harness neither allocates per frame nor adds a
 //! write per frame; the analyzer ignores the log file's own I/O.
 
+#![allow(unsafe_code)]
+
 use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::{Cell, RefCell};
 use std::fs::File;
@@ -202,7 +204,7 @@ fn read_counter(fd: i32) -> u64 {
     }
     let mut v = 0u64;
     // SAFETY: reading 8 bytes into a u64.
-    let n = unsafe { libc::read(fd, (&mut v as *mut u64).cast(), 8) };
+    let n = unsafe { libc::read(fd, (&raw mut v).cast(), 8) };
     if n == 8 { v } else { 0 }
 }
 

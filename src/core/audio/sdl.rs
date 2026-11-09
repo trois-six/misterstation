@@ -13,6 +13,8 @@
 //! server. The FFmpeg player's sound and the screen reader's speech play
 //! on one each. Every SDL audio call of the program is in this module.
 
+#![allow(unsafe_code)]
+
 use std::ffi::CStr;
 use std::os::raw::{c_int, c_void};
 use std::sync::{Mutex, PoisonError};
@@ -80,7 +82,7 @@ pub(super) fn open_audio(
         userdata: std::ptr::null_mut(),
     };
     // SAFETY: valid spec; obtained == NULL lets SDL convert.
-    if unsafe { sys::SDL_OpenAudio(&mut spec, std::ptr::null_mut()) } < 0 {
+    if unsafe { sys::SDL_OpenAudio(&raw mut spec, std::ptr::null_mut()) } < 0 {
         return Err(sdl_error());
     }
     Ok(Box::new(SdlDevice))
@@ -162,7 +164,13 @@ impl SdlOutput {
         // SAFETY: a valid spec whose `userdata` lives in the returned value
         // until the device is closed; a NULL obtained spec lets SDL convert.
         let id = unsafe {
-            sys::SDL_OpenAudioDevice(std::ptr::null(), 0, &spec, std::ptr::null_mut(), 0)
+            sys::SDL_OpenAudioDevice(
+                std::ptr::null(),
+                0,
+                &raw const spec,
+                std::ptr::null_mut(),
+                0,
+            )
         };
         if id == 0 {
             let e = sdl_error();
@@ -208,7 +216,7 @@ mod tests {
             let mut spec: sys::SDL_AudioSpec = std::mem::zeroed();
             let mut buf: *mut u8 = std::ptr::null_mut();
             let mut len: u32 = 0;
-            if sys::SDL_LoadWAV_RW(rw, 1, &mut spec, &mut buf, &mut len).is_null() {
+            if sys::SDL_LoadWAV_RW(rw, 1, &raw mut spec, &raw mut buf, &raw mut len).is_null() {
                 return Err(sdl_error());
             }
             let data = if buf.is_null() {
@@ -226,7 +234,8 @@ mod tests {
         // malloc's, as SDL requires.
         unsafe {
             let mut cvt: sys::SDL_AudioCVT = std::mem::zeroed();
-            if sys::SDL_BuildAudioCVT(&mut cvt, format, channels, freq, AUDIO_S16, 2, 44100) < 0 {
+            if sys::SDL_BuildAudioCVT(&raw mut cvt, format, channels, freq, AUDIO_S16, 2, 44100) < 0
+            {
                 return data.to_vec();
             }
             cvt.len = data.len() as c_int;
@@ -234,7 +243,7 @@ mod tests {
             let off = buf.as_ptr().align_offset(16);
             buf[off..off + data.len()].copy_from_slice(data);
             cvt.buf = buf.as_mut_ptr().add(off);
-            assert_eq!(sys::SDL_ConvertAudio(&mut cvt), 0);
+            assert_eq!(sys::SDL_ConvertAudio(&raw mut cvt), 0);
             buf[off..off + cvt.len_cvt as usize].to_vec()
         }
     }
@@ -259,7 +268,7 @@ mod tests {
             patch: 0,
         };
         // SAFETY: SDL_GetVersion only writes the struct it is given.
-        unsafe { sys::SDL_GetVersion(&mut v) };
+        unsafe { sys::SDL_GetVersion(&raw mut v) };
         if (v.major, v.minor) == (2, 26) {
             return true;
         }

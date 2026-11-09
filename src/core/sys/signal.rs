@@ -3,6 +3,9 @@
 //! `tgkill(2)`), and is installed without `SA_RESTART` so a blocking call
 //! of the thread it lands on returns `EINTR`.
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::io;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, Ordering};
 
@@ -91,16 +94,16 @@ pub fn catch(sig: libc::c_int, what: Catch) -> io::Result<()> {
     );
     slot.thread
         .store(what.thread.unwrap_or(0), Ordering::SeqCst);
-    // SAFETY: an all-zero sigaction is valid; `handler` is async-signal-safe
-    // and the action has no SA_RESTART (and no SA_SIGINFO: a one-argument
-    // handler).
-    unsafe {
-        let mut sa: libc::sigaction = std::mem::zeroed();
-        sa.sa_sigaction = handler as extern "C" fn(libc::c_int) as libc::sighandler_t;
-        libc::sigemptyset(&mut sa.sa_mask);
-        if libc::sigaction(sig, &sa, std::ptr::null_mut()) != 0 {
-            return Err(io::Error::last_os_error());
-        }
+    // SAFETY: an all-zero sigaction is a valid value (no handler, no flag,
+    // an empty mask), its fields are set below.
+    let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
+    sa.sa_sigaction = handler as extern "C" fn(libc::c_int) as libc::sighandler_t;
+    // SAFETY: a valid, exclusively borrowed signal set.
+    unsafe { libc::sigemptyset(&raw mut sa.sa_mask) };
+    // SAFETY: `handler` is async-signal-safe and the action has no
+    // SA_RESTART (and no SA_SIGINFO: a one-argument handler).
+    if unsafe { libc::sigaction(sig, &raw const sa, std::ptr::null_mut()) } != 0 {
+        return Err(io::Error::last_os_error());
     }
     Ok(())
 }

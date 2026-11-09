@@ -29,6 +29,8 @@
 //! Batocera themes' screen effects and the frame read-back for the menu
 //! background are applied on the CPU over a read-back, see [`effects`].
 
+#![allow(unsafe_code)]
+
 mod effects;
 mod ffi;
 

@@ -21,6 +21,8 @@
 //! (SDL has a single event queue), so the previous one must be shut down or
 //! dropped before calling [`create`] again.
 
+#![allow(unsafe_code)]
+
 use std::collections::HashMap;
 
 use log::{error, info, warn};
@@ -548,7 +550,7 @@ impl Surface for WindowSurface {
                 }
             } else {
                 assert!(src.len() >= (ch - 1) * src_pitch + cw);
-                let dst_ptr = (s.pixels as *mut u8).add(
+                let dst_ptr = s.pixels.cast::<u8>().add(
                     clipped.y as usize * dst_pitch
                         + clipped.x as usize * usize::from((*s.format).BytesPerPixel),
                 );
@@ -556,10 +558,10 @@ impl Surface for WindowSurface {
                     clipped.w,
                     clipped.h,
                     argb,
-                    src.as_ptr() as *const _,
+                    src.as_ptr().cast(),
                     (src_pitch * 4) as i32,
                     format,
-                    dst_ptr as *mut _,
+                    dst_ptr.cast(),
                     s.pitch,
                 ) != 0
                 {
@@ -574,7 +576,7 @@ impl Surface for WindowSurface {
                 w: clipped.w,
                 h: clipped.h,
             };
-            sys::SDL_UpdateWindowSurfaceRects(window, &rect, 1);
+            sys::SDL_UpdateWindowSurfaceRects(window, &raw const rect, 1);
         }
     }
 }

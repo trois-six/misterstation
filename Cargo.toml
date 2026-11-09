@@ -164,6 +164,16 @@ opt-level = 3
 [profile.dev]
 opt-level = 1
 
-# Unsafe policy (docs/ARCHITECTURE.md, "Unsafe policy").
+# Unsafe policy (docs/ARCHITECTURE.md, "Unsafe policy"): unsafe code is
+# denied outside the modules that allow it (tests/unsafe_allowlist.rs).
+[lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+
 [lints.clippy]
 undocumented_unsafe_blocks = "deny"
+missing_safety_doc = "deny"
+borrow_as_ptr = "deny"
+ptr_as_ptr = "deny"
+cast_ptr_alignment = "deny"
+transmute_ptr_to_ptr = "deny"

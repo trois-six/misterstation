@@ -9,6 +9,8 @@
 //! screen effects: [`Painter::record_screen_effects`]), then
 //! [`Painter::submit`].
 
+#![allow(unsafe_code)]
+
 use std::any::Any;
 use std::cell::RefCell;
 use std::rc::Rc;

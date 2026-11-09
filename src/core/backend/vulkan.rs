@@ -35,6 +35,8 @@
 //! menu background (an offscreen image the size of the screen) are in
 //! [`effects`].
 
+#![allow(unsafe_code)]
+
 mod context;
 mod effects;
 mod painter;

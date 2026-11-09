@@ -2,6 +2,8 @@
 //! selection, memory type lookup. Each wrapper destroys its Vulkan object
 //! when dropped; owners declare them in reverse creation order.
 
+#![allow(unsafe_code)]
+
 use std::ffi::{CStr, CString, c_char, c_void};
 use std::sync::atomic::{AtomicUsize, Ordering};
 

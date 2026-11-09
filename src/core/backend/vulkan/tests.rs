@@ -4,6 +4,8 @@
 //! list, recorded through the renderer API. Skipped when no Vulkan loader
 //! or device is available.
 
+#![allow(unsafe_code)]
+
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::sync::atomic::Ordering;

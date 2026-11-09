@@ -1,6 +1,9 @@
 //! The kernel clock's synchronization state (`adjtimex`, which `rustix`
 //! does not offer).
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::io;
 
 /// What a read-only `adjtimex` returns.
@@ -22,7 +25,7 @@ pub fn adjtimex_read() -> io::Result<Adjtimex> {
     // fills it in.
     let mut tx: libc::timex = unsafe { std::mem::zeroed() };
     // SAFETY: `tx` is a valid, writable timex.
-    let state = unsafe { libc::adjtimex(&mut tx) };
+    let state = unsafe { libc::adjtimex(&raw mut tx) };
     if state < 0 {
         return Err(io::Error::last_os_error());
     }

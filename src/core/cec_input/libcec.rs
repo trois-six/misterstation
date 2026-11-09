@@ -11,6 +11,8 @@
 //! `cec` feature's tests compile a C program against the installed header
 //! and compare every size and offset used here.
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
 #![allow(non_camel_case_types, non_snake_case, dead_code)]
 
 use std::ffi::{c_char, c_int, c_uint, c_void};
@@ -200,7 +202,7 @@ impl libcec_configuration {
         // nullable pointer, for which all-zero bytes are valid.
         let mut config: Box<Self> = Box::new(unsafe { std::mem::zeroed() });
         // SAFETY: `config` points to a valid configuration.
-        unsafe { libcec_clear_configuration(&mut *config) };
+        unsafe { libcec_clear_configuration(&raw mut *config) };
         config
     }
 }

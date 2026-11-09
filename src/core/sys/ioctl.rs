@@ -21,6 +21,9 @@
 //! `snd_xferi`, `snd_ctl_elem_list`) cannot be checked this way: its
 //! request gets a function that builds the structure from a slice.
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::io;
 use std::os::fd::{AsFd, AsRawFd};
 

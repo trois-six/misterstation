@@ -1,13 +1,19 @@
-//! Ratchet on `unsafe` code: only the files of [`ALLOWED`] may contain the
-//! `unsafe` keyword (blocks, `unsafe fn`, `unsafe impl`, `unsafe extern`),
-//! and every file of the list must still contain some, so the list only
-//! shrinks. Comments and string literals are ignored. See the "Unsafe
+//! Ratchet on `unsafe` code. `unsafe_code` is denied crate-wide
+//! (`Cargo.toml`); only the files of [`ALLOWED`] may allow it
+//! (`allow(unsafe_code)`) and contain the `unsafe` keyword (blocks,
+//! `unsafe fn`, `unsafe impl`, `unsafe extern`), and every file of the
+//! list must still do both, so the list only shrinks (a child module of an
+//! allowed one inherits the allowance: it must still be listed and allow
+//! it itself). Comments and string literals are ignored. See the "Unsafe
 //! policy" section of `docs/ARCHITECTURE.md`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Files allowed to contain `unsafe`, relative to the repository root.
+/// Files allowed to contain `unsafe`, relative to the repository root:
+/// the FFI modules, the GPU and SDL backends, `core::sys`, the measured
+/// speed shortcuts and the tests that call C callbacks or compare with
+/// the C library.
 const ALLOWED: &[&str] = &[
     "src/app/meta_data.rs",
     "src/app/system_data.rs",
@@ -157,14 +163,25 @@ fn unsafe_only_in_allowed_files() {
     rust_files(&root.join("tests"), &mut files);
     files.push(root.join("build.rs"));
     let mut found = Vec::new();
+    let mut allowing = Vec::new();
     for path in &files {
         let text = fs::read_to_string(path).unwrap();
-        if has_unsafe(&code_only(&text)) {
-            let rel = path.strip_prefix(root).unwrap().to_string_lossy();
-            found.push(rel.replace('\\', "/"));
+        let code = code_only(&text);
+        let rel = path.strip_prefix(root).unwrap().to_string_lossy();
+        let rel = rel.replace('\\', "/");
+        if code.contains("allow(unsafe_code)") {
+            allowing.push(rel.clone());
+        }
+        if has_unsafe(&code) {
+            found.push(rel);
         }
     }
     found.sort();
+    allowing.sort();
+    assert_eq!(
+        allowing, found,
+        "the files that allow unsafe_code and the files that contain unsafe code differ"
+    );
     let new: Vec<_> = found
         .iter()
         .filter(|f| !ALLOWED.contains(&f.as_str()))

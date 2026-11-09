@@ -519,6 +519,8 @@ impl Values {
     }
 
     /// The value of the `i`-th key, `None` when it is its default.
+    // the unchecked UTF-8 read (see the unsafe policy, docs/ARCHITECTURE.md)
+    #[allow(unsafe_code)]
     fn get(&self, i: usize) -> Option<&str> {
         if self.own & (1 << i) == 0 {
             return None;

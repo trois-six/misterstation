@@ -18,6 +18,9 @@
 //! the logging threads (each log line is stamped with the local time)
 //! never read the environment while it changes.
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::sync::{OnceLock, PoisonError, RwLock, RwLockReadGuard};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -155,7 +158,7 @@ fn mktime(tm: &mut Tm) -> TimeT {
     let mut c = tm.to_libc();
     let _zone = zone_shared();
     // SAFETY: `c` is a valid, exclusively borrowed `struct tm`.
-    let time = unsafe { libc::mktime(&mut c) };
+    let time = unsafe { libc::mktime(&raw mut c) };
     *tm = Tm::from_libc(&c);
     time as TimeT
 }
@@ -177,7 +180,7 @@ fn localtime_unlocked(time: TimeT) -> libc::tm {
     let t = time as libc::time_t;
     let mut tm = zeroed_tm();
     // SAFETY: both pointers are valid for the call.
-    unsafe { libc::localtime_r(&t, &mut tm) };
+    unsafe { libc::localtime_r(&raw const t, &raw mut tm) };
     tm
 }
 
@@ -531,15 +534,17 @@ fn zone_name(tm: &libc::tm) -> Vec<u8> {
     unsafe extern "C" {
         static tzname: [*const libc::c_char; 2];
     }
-    // SAFETY: `tzset` initializes `tzname`, two NUL-terminated strings.
-    unsafe {
-        tzset();
-        let name = tzname[tm.tm_isdst as usize];
-        if name.is_null() {
-            Vec::new()
-        } else {
-            std::ffi::CStr::from_ptr(name).to_bytes().to_vec()
-        }
+    // SAFETY: plain libc call without arguments; it initializes `tzname`.
+    unsafe { tzset() };
+    // SAFETY: `tzname` is two pointers, written by `tzset` above.
+    let name = unsafe { tzname[tm.tm_isdst as usize] };
+    if name.is_null() {
+        Vec::new()
+    } else {
+        // SAFETY: `tzname`'s entries are NUL-terminated strings.
+        unsafe { std::ffi::CStr::from_ptr(name) }
+            .to_bytes()
+            .to_vec()
     }
 }
 
@@ -808,7 +813,7 @@ fn strftime_into(out: &mut Out, format: &[u8], tm: &libc::tm) -> Option<()> {
                 let mut copy = *tm;
                 // SAFETY: `copy` is a valid, exclusively borrowed `struct tm`.
                 #[allow(clippy::unnecessary_cast)]
-                let t = unsafe { libc::mktime(&mut copy) } as i64;
+                let t = unsafe { libc::mktime(&raw mut copy) } as i64;
                 // digits = 1: only the width pads
                 out.number(&mut spec, 1, t)?;
             }

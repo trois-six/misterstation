@@ -1,3 +1,5 @@
+#![allow(unsafe_code)]
+
 use super::*;
 use std::ffi::CString;
 
@@ -30,7 +32,7 @@ fn libc_strtod(s: &str) -> (f64, usize, bool) {
     let mut end: *mut libc::c_char = std::ptr::null_mut();
     *errno() = 0;
     // SAFETY: `c` is NUL terminated and `end` is a valid out pointer.
-    let v = unsafe { libc::strtod(c.as_ptr(), &mut end) };
+    let v = unsafe { libc::strtod(c.as_ptr(), &raw mut end) };
     let erange = *errno() == libc::ERANGE;
     let consumed = end as usize - c.as_ptr() as usize;
     (v, consumed, erange)
@@ -42,7 +44,7 @@ fn libc_strtof(s: &str) -> (f32, usize, bool) {
     let mut end: *mut libc::c_char = std::ptr::null_mut();
     *errno() = 0;
     // SAFETY: `c` is NUL terminated and `end` is a valid out pointer.
-    let v = unsafe { libc::strtof(c.as_ptr(), &mut end) };
+    let v = unsafe { libc::strtof(c.as_ptr(), &raw mut end) };
     let erange = *errno() == libc::ERANGE;
     let consumed = end as usize - c.as_ptr() as usize;
     (v, consumed, erange)

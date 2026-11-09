@@ -15,6 +15,8 @@
 //! (glyph cache, atlases, face cache) sits behind a `RefCell` so every method
 //! takes `&self` like ES's (mostly non-const) methods on a `shared_ptr`.
 
+#![allow(unsafe_code)]
+
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::{Rc, Weak};
@@ -350,7 +352,7 @@ impl FontFace {
                 bytes.as_ptr(),
                 bytes.len() as ft::FT_Long,
                 0,
-                &mut face,
+                &raw mut face,
             )
         };
         if err != 0 {
@@ -1071,7 +1073,7 @@ impl Font {
         debug_assert!(LIBRARY.with(Cell::get).is_null());
         let mut library: ft::FT_Library = std::ptr::null_mut();
         // SAFETY: `library` is a valid out pointer.
-        if unsafe { ft::FT_Init_FreeType(&mut library) } != 0 {
+        if unsafe { ft::FT_Init_FreeType(&raw mut library) } != 0 {
             library = std::ptr::null_mut();
             log::error!("Error initializing FreeType!");
         }

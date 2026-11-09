@@ -13,6 +13,8 @@
 //! shows a screen effect, and the programs and the copy texture are
 //! deleted when the effects are gone.
 
+#![allow(unsafe_code)]
+
 use glow::HasContext;
 
 use super::super::gpu::{GpuVertex, convert_color, to_gl_rect, vertex_bytes};

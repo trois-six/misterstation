@@ -1,3 +1,5 @@
+#![allow(unsafe_code)]
+
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -89,27 +91,36 @@ fn label_at(popup: &GuiTextEditPopupKeyboard, cell: Vec2i) -> String {
 
 #[test]
 fn layouts_follow_the_language() {
-    assert!(std::ptr::eq(layout_for_language(""), &KB_US));
-    assert!(std::ptr::eq(layout_for_language("en_US"), &KB_US));
-    assert!(std::ptr::eq(layout_for_language("fr_FR"), &KB_FR));
-    assert!(std::ptr::eq(layout_for_language("FR_ca"), &KB_FR));
-    assert!(std::ptr::eq(layout_for_language("fr"), &KB_FR));
-    assert!(std::ptr::eq(layout_for_language("ko_KR"), &KB_KR));
+    assert!(std::ptr::eq(layout_for_language(""), &raw const KB_US));
+    assert!(std::ptr::eq(layout_for_language("en_US"), &raw const KB_US));
+    assert!(std::ptr::eq(layout_for_language("fr_FR"), &raw const KB_FR));
+    assert!(std::ptr::eq(layout_for_language("FR_ca"), &raw const KB_FR));
+    assert!(std::ptr::eq(layout_for_language("fr"), &raw const KB_FR));
+    assert!(std::ptr::eq(layout_for_language("ko_KR"), &raw const KB_KR));
     // MiSTerStation's additions
-    assert!(std::ptr::eq(layout_for_language("de_DE"), &KB_DE));
-    assert!(std::ptr::eq(layout_for_language("de_CH"), &KB_DE));
-    assert!(std::ptr::eq(layout_for_language("de"), &KB_DE));
-    assert!(std::ptr::eq(layout_for_language("es_ES"), &KB_ES));
-    assert!(std::ptr::eq(layout_for_language("es_MX"), &KB_ES));
-    assert!(std::ptr::eq(layout_for_language("it_IT"), &KB_IT));
-    assert!(std::ptr::eq(layout_for_language("pt_PT"), &KB_PT));
-    assert!(std::ptr::eq(layout_for_language("pt"), &KB_PT));
-    assert!(std::ptr::eq(layout_for_language("pt_BR"), &KB_PT_BR));
-    assert!(std::ptr::eq(layout_for_language("PT_br"), &KB_PT_BR));
-    assert!(std::ptr::eq(layout_for_language("pt_BR.UTF-8"), &KB_PT_BR));
-    assert!(std::ptr::eq(layout_for_language("ja_JP"), &KB_JA));
-    assert!(std::ptr::eq(layout_for_language("nl_NL"), &KB_US));
-    assert!(std::ptr::eq(layout_for_language("br_FR"), &KB_US));
+    assert!(std::ptr::eq(layout_for_language("de_DE"), &raw const KB_DE));
+    assert!(std::ptr::eq(layout_for_language("de_CH"), &raw const KB_DE));
+    assert!(std::ptr::eq(layout_for_language("de"), &raw const KB_DE));
+    assert!(std::ptr::eq(layout_for_language("es_ES"), &raw const KB_ES));
+    assert!(std::ptr::eq(layout_for_language("es_MX"), &raw const KB_ES));
+    assert!(std::ptr::eq(layout_for_language("it_IT"), &raw const KB_IT));
+    assert!(std::ptr::eq(layout_for_language("pt_PT"), &raw const KB_PT));
+    assert!(std::ptr::eq(layout_for_language("pt"), &raw const KB_PT));
+    assert!(std::ptr::eq(
+        layout_for_language("pt_BR"),
+        &raw const KB_PT_BR
+    ));
+    assert!(std::ptr::eq(
+        layout_for_language("PT_br"),
+        &raw const KB_PT_BR
+    ));
+    assert!(std::ptr::eq(
+        layout_for_language("pt_BR.UTF-8"),
+        &raw const KB_PT_BR
+    ));
+    assert!(std::ptr::eq(layout_for_language("ja_JP"), &raw const KB_JA));
+    assert!(std::ptr::eq(layout_for_language("nl_NL"), &raw const KB_US));
+    assert!(std::ptr::eq(layout_for_language("br_FR"), &raw const KB_US));
 
     let (_lock, _cfg, log) = setup();
     crate::core::settings::set_string("Language", "fr_FR");
@@ -1191,14 +1202,14 @@ fn glyph_indices(font: &[u8], text: &str) -> Vec<(char, u32)> {
     // SAFETY: valid out pointers; `font` outlives the face, which is
     // released before returning, then the library.
     unsafe {
-        assert_eq!(ft::FT_Init_FreeType(&mut library), 0);
+        assert_eq!(ft::FT_Init_FreeType(&raw mut library), 0);
         assert_eq!(
             ft::FT_New_Memory_Face(
                 library,
                 font.as_ptr(),
                 font.len() as ft::FT_Long,
                 0,
-                &mut face
+                &raw mut face
             ),
             0
         );

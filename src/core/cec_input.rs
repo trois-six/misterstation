@@ -19,6 +19,9 @@
 //! ES (RetroPie on a Raspberry Pi) are named like ES names them
 //! (`Input::string()`, shown by the input configuration GUI).
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 #[cfg(feature = "cec")]
 pub(crate) mod libcec;
 
@@ -230,12 +233,12 @@ impl CecInput {
         }
         config.clientVersion = LIBCEC_VERSION_CURRENT;
         config.bActivateSource = 0;
-        config.callbacks = &mut *callbacks;
+        config.callbacks = &raw mut *callbacks;
         config.deviceTypes.add(CEC_DEVICE_TYPE_PLAYBACK_DEVICE);
 
         // SAFETY: `config` is a valid configuration; the callbacks it
         // points to are kept in `this`, which outlives the connection.
-        this.libcec = unsafe { libcec_initialise(&mut *config) };
+        this.libcec = unsafe { libcec_initialise(&raw mut *config) };
         this.callbacks = Some(callbacks);
 
         if this.libcec.is_null() {
@@ -297,11 +300,10 @@ impl CecInput {
 impl Drop for CecInput {
     fn drop(&mut self) {
         if !self.libcec.is_null() {
+            // SAFETY: the connection is valid.
+            unsafe { libcec::libcec_close(self.libcec) };
             // SAFETY: the connection is valid and not used afterwards.
-            unsafe {
-                libcec::libcec_close(self.libcec);
-                libcec::libcec_destroy(self.libcec);
-            }
+            unsafe { libcec::libcec_destroy(self.libcec) };
             self.libcec = std::ptr::null_mut();
         }
 

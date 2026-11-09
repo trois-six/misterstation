@@ -31,6 +31,8 @@
 //! background are in [`screen_effects`]; the vertex layout, batching and
 //! GL geometry shared with the other GPU backends in [`super::gpu`].
 
+#![allow(unsafe_code)]
+
 use std::any::Any;
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
@@ -370,9 +372,7 @@ impl GlBackend {
 
         // SAFETY: the context created above is current on this thread.
         let gl = unsafe {
-            glow::Context::from_loader_function(|s| {
-                display.video.gl_get_proc_address(s) as *const _
-            })
+            glow::Context::from_loader_function(|s| display.video.gl_get_proc_address(s).cast())
         };
 
         // SAFETY: (all GL calls below) the context is current.

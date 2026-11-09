@@ -1,5 +1,8 @@
 //! `getifaddrs(3)`: the addresses of the network interfaces.
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::ffi::CStr;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
@@ -48,29 +51,33 @@ unsafe fn ip(sa: *const libc::sockaddr) -> Option<IpAddr> {
 pub fn list() -> io::Result<Vec<IfAddr>> {
     let mut head: *mut libc::ifaddrs = std::ptr::null_mut();
     // SAFETY: `head` receives a list freed below with freeifaddrs.
-    if unsafe { libc::getifaddrs(&mut head) } != 0 {
+    if unsafe { libc::getifaddrs(&raw mut head) } != 0 {
         return Err(io::Error::last_os_error());
     }
     let mut out = Vec::new();
     let mut cur = head;
-    // SAFETY: walks the list getifaddrs returned, until its null end; each
-    // node's name is a C string and its addresses are null or sockaddrs of
-    // their family's size (getifaddrs' contract).
-    unsafe {
-        while let Some(ifa) = cur.as_ref() {
-            cur = ifa.ifa_next;
-            if ifa.ifa_name.is_null() {
-                continue;
-            }
-            out.push(IfAddr {
-                name: CStr::from_ptr(ifa.ifa_name).to_string_lossy().into_owned(),
-                flags: ifa.ifa_flags,
-                addr: ip(ifa.ifa_addr),
-                netmask: ip(ifa.ifa_netmask),
-            });
+    // SAFETY: (each node) a node of the list getifaddrs returned, until
+    // its null end, valid until the list is freed below.
+    while let Some(ifa) = unsafe { cur.as_ref() } {
+        cur = ifa.ifa_next;
+        if ifa.ifa_name.is_null() {
+            continue;
         }
-        libc::freeifaddrs(head);
+        // SAFETY: a node's name is a C string of the list.
+        let name = unsafe { CStr::from_ptr(ifa.ifa_name) };
+        out.push(IfAddr {
+            name: name.to_string_lossy().into_owned(),
+            flags: ifa.ifa_flags,
+            // SAFETY: a node's addresses are null or sockaddrs of their
+            // family's size (getifaddrs' contract).
+            addr: unsafe { ip(ifa.ifa_addr) },
+            // SAFETY: as above.
+            netmask: unsafe { ip(ifa.ifa_netmask) },
+        });
     }
+    // SAFETY: the list getifaddrs returned, freed once; nothing of it is
+    // used afterwards.
+    unsafe { libc::freeifaddrs(head) };
     Ok(out)
 }
 

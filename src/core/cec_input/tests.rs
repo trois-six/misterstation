@@ -3,6 +3,8 @@
 //! `cectypes.h` when the `cec` feature provides it), the singleton, and
 //! with `cec` the FFI layouts and the no-adapter path.
 
+#![allow(unsafe_code)]
+
 use super::*;
 
 /// `getAlertTypeString`'s cases: libCEC constant, its value here, ES's name.
@@ -1072,12 +1074,13 @@ mod with_libcec {
                     paramData: null,
                 },
             );
-            let message = cec_log_message {
-                message: c"hello".as_ptr(),
-                level: 16,
-                time: 0,
-            };
-            on_log_message(null, &message);
         }
+        let message = cec_log_message {
+            message: c"hello".as_ptr(),
+            level: 16,
+            time: 0,
+        };
+        // SAFETY: as above.
+        unsafe { on_log_message(null, &raw const message) };
     }
 }

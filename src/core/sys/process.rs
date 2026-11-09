@@ -1,6 +1,9 @@
 //! Processes: signals to other processes and the set-up of a daemon's
 //! child process.
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::io;
 use std::os::unix::process::CommandExt;
 use std::process::Command;
@@ -45,41 +48,44 @@ pub fn open_max() -> Option<u64> {
 /// already close-on-exec, so nothing it needs is closed.
 pub fn daemon_child_on_exec(command: &mut Command, umask: u32, first_fd: i32, open_max: i32) {
     let umask = umask as libc::mode_t;
+    let child = move || {
+        // SAFETY: setsid takes no argument.
+        unsafe { libc::setsid() };
+        // SAFETY: umask takes a mode by value.
+        unsafe { libc::umask(umask) };
+        cloexec_from(first_fd, open_max);
+        Ok(())
+    };
     // SAFETY: the closure runs in the forked child, where only
     // async-signal-safe functions may be called: it only makes system
     // calls (setsid, umask, close_range, fcntl) on numbers, no allocation
     // and no lock.
-    unsafe {
-        command.pre_exec(move || {
-            libc::setsid();
-            libc::umask(umask);
-            cloexec_from(first_fd, open_max);
-            Ok(())
-        });
-    }
+    unsafe { command.pre_exec(child) };
 }
 
 /// Marks every descriptor from `first` close-on-exec (see
 /// [`daemon_child_on_exec`]). Async-signal-safe.
 fn cloexec_from(first: i32, open_max: i32) {
     const CLOSE_RANGE_CLOEXEC: libc::c_uint = 1 << 2;
-    // SAFETY: async-signal-safe system calls on descriptor numbers; marking
-    // a descriptor close-on-exec changes no memory.
-    unsafe {
-        if libc::syscall(
+    // SAFETY: an async-signal-safe system call on descriptor numbers;
+    // marking a descriptor close-on-exec changes no memory.
+    let r = unsafe {
+        libc::syscall(
             libc::SYS_close_range,
             first as libc::c_uint,
             libc::c_uint::MAX,
             CLOSE_RANGE_CLOEXEC,
-        ) == 0
-        {
-            return;
-        }
-        for fd in first..open_max {
-            let flags = libc::fcntl(fd, libc::F_GETFD);
-            if flags >= 0 && flags & libc::FD_CLOEXEC == 0 {
-                libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC);
-            }
+        )
+    };
+    if r == 0 {
+        return;
+    }
+    for fd in first..open_max {
+        // SAFETY: as above (a closed number fails with EBADF).
+        let flags = unsafe { libc::fcntl(fd, libc::F_GETFD) };
+        if flags >= 0 && flags & libc::FD_CLOEXEC == 0 {
+            // SAFETY: as above.
+            unsafe { libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC) };
         }
     }
 }

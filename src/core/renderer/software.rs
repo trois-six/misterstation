@@ -1335,6 +1335,8 @@ impl Columns {
     /// The texels are gathered first (`out` and `right`), then interpolated
     /// in one pass over contiguous bytes that the compiler vectorizes (16
     /// channels per NEON or SSE2 operation).
+    // the unchecked gather (see the unsafe policy, docs/ARCHITECTURE.md)
+    #[allow(unsafe_code)]
     fn filter_row(
         taps: &[u32],
         weights: Option<&[[u8; 4]]>,

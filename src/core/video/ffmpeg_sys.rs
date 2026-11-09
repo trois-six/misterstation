@@ -1,6 +1,9 @@
 //! The C interface of `ffmpeg_shim.c` (compiled by `build.rs`), and a safe
 //! owner of its handle.
 
+#![allow(unsafe_code)]
+#![deny(clippy::multiple_unsafe_ops_per_block)]
+
 use std::ffi::{CString, c_char, c_int};
 
 #[repr(C)]
@@ -91,7 +94,7 @@ impl Media {
                 threads,
                 c_int::from(skip_loop_filter),
                 sws_flags,
-                &mut info,
+                &raw mut info,
             )
         };
         (!raw.is_null()).then_some(Self { raw, info })
@@ -111,7 +114,7 @@ impl Media {
     pub fn next(&mut self) -> Decoded {
         let (mut pts, mut dur) = (-1i64, 0i64);
         // SAFETY: live handle and out pointers.
-        match unsafe { ms_video_next(self.raw, &mut pts, &mut dur) } {
+        match unsafe { ms_video_next(self.raw, &raw mut pts, &raw mut dur) } {
             0 => Decoded::Eof,
             1 => Decoded::Video {
                 pts_us: pts,

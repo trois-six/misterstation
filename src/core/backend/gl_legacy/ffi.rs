@@ -12,6 +12,8 @@
 //! stored earlier (the client-side vertex arrays), [`Gl::draw_arrays`], is
 //! `unsafe`.
 
+#![allow(unsafe_code)]
+
 use std::ffi::{CStr, c_void};
 use std::marker::PhantomData;
 
@@ -288,14 +290,14 @@ impl Gl {
     pub fn gen_texture(&self) -> GLuint {
         let mut name = 0;
         // SAFETY: GL writes one name into `name`.
-        unsafe { (self.gen_textures)(1, &mut name) };
+        unsafe { (self.gen_textures)(1, &raw mut name) };
         self.check("glGenTextures");
         name
     }
 
     pub fn delete_texture(&self, name: GLuint) {
         // SAFETY: GL reads one name from `name`.
-        unsafe { (self.delete_textures)(1, &name) };
+        unsafe { (self.delete_textures)(1, &raw const name) };
         self.check("glDeleteTextures");
     }
 
@@ -445,7 +447,7 @@ impl Gl {
     pub fn get_integer(&self, name: GLenum) -> GLint {
         let mut value = 0;
         // SAFETY: the parameters asked for return one value.
-        unsafe { (self.get_integerv)(name, &mut value) };
+        unsafe { (self.get_integerv)(name, &raw mut value) };
         self.check("glGetIntegerv");
         value
     }

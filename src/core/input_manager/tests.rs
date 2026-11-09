@@ -1,6 +1,8 @@
 //! Characterization tests of the `InputManager` port: a fake event source
 //! plays SDL's role and a recording GUI sits on the window stack.
 
+#![allow(unsafe_code)]
+
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::rc::Rc;
@@ -922,7 +924,7 @@ fn cec_button_events() {
             for (keycode, duration) in [(0x00, 0), (0x00, 500)] {
                 let key = cec_keypress { keycode, duration };
                 // SAFETY: a valid key press, as libCEC passes it.
-                unsafe { on_key_press(std::ptr::null_mut(), &key) };
+                unsafe { on_key_press(std::ptr::null_mut(), &raw const key) };
             }
         })
         .join()
