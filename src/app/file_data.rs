@@ -1822,7 +1822,8 @@ fn write_game_info_xml(game: &FileData, file: &str) -> String {
     }
     node.prepend_child("path").set_text(game.get_path());
 
-    match file_system_util::write_file_atomic(file, doc.save().as_bytes()) {
+    // in /tmp: a link another user planted there is replaced, not followed
+    match file_system_util::write_file_atomic_no_follow(file, doc.save().as_bytes()) {
         Ok(()) => file_system_util::get_escaped_path(file),
         Err(e) => {
             log::error!("Error saving metadata to \"{file}\": {e}");
@@ -2157,7 +2158,10 @@ pub mod controllers {
             config.write_to_xml(root);
         }
         let file = format!("{temp_dir}/es_input_players.cfg");
-        if let Err(e) = file_system_util::write_file_atomic(&file, doc.save().as_bytes()) {
+        // in /tmp: a link another user planted there is replaced, not
+        // followed
+        if let Err(e) = file_system_util::write_file_atomic_no_follow(&file, doc.save().as_bytes())
+        {
             log::error!("Error writing \"{file}\": {e}");
         }
 

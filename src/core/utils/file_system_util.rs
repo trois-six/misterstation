@@ -1053,7 +1053,7 @@ pub fn is_executable(path: &str) -> bool {
 /// asked for stayed missing after ES wrote it, which Batocera's gamelists
 /// next to the ROMs would hit).
 pub fn write_file_atomic(path: &str, data: &[u8]) -> std::io::Result<()> {
-    let result = write_file_atomic_inner(path, data, |file, data| {
+    let result = write_file_atomic_inner(path, data, true, |file, data| {
         std::io::Write::write_all(file, data)
     });
     if result.is_ok() {
@@ -1062,11 +1062,30 @@ pub fn write_file_atomic(path: &str, data: &[u8]) -> std::io::Result<()> {
     result
 }
 
-/// [`write_file_atomic`] writing the data into the temporary file with
-/// `write` (the tests make it fail).
+/// [`write_file_atomic`] for a file of a folder other users can write to
+/// (`/tmp/game.xml`, `/tmp/es_input_players.cfg`): a symbolic link at
+/// `path` is replaced, not followed, and nothing falls back to writing in
+/// place (which would follow it); the file gets the default permissions.
+///
+/// Security fix (not in ES or Batocera): following a link another user
+/// planted there had any file of ours overwritten.
+pub fn write_file_atomic_no_follow(path: &str, data: &[u8]) -> std::io::Result<()> {
+    let result = write_file_atomic_inner(path, data, false, |file, data| {
+        std::io::Write::write_all(file, data)
+    });
+    if result.is_ok() {
+        note_file_created(path);
+    }
+    result
+}
+
+/// [`write_file_atomic`] (`follow_links`) or
+/// [`write_file_atomic_no_follow`], writing the data into the temporary file
+/// with `write` (the tests make it fail).
 fn write_file_atomic_inner(
     path: &str,
     data: &[u8],
+    follow_links: bool,
     write: fn(&mut std::fs::File, &[u8]) -> std::io::Result<()>,
 ) -> std::io::Result<()> {
     use std::sync::atomic::{AtomicU32, Ordering};
@@ -1074,31 +1093,33 @@ fn write_file_atomic_inner(
     static COUNTER: AtomicU32 = AtomicU32::new(0);
 
     let generic = get_generic_path(path);
-    // write through symlinks: replace the file the link points to
-    let target = match std::fs::symlink_metadata(&generic) {
-        Ok(m) if m.file_type().is_symlink() => match std::fs::canonicalize(&generic) {
-            Ok(p) => p,
-            Err(_) => return std::fs::write(&generic, data),
-        },
-        _ => std::path::PathBuf::from(&generic),
+    let (target, permissions) = if follow_links {
+        // write through symlinks: replace the file the link points to
+        let target = match std::fs::symlink_metadata(&generic) {
+            Ok(m) if m.file_type().is_symlink() => match std::fs::canonicalize(&generic) {
+                Ok(p) => p,
+                Err(_) => return std::fs::write(&generic, data),
+            },
+            _ => std::path::PathBuf::from(&generic),
+        };
+        let permissions = std::fs::metadata(&target).ok().map(|m| m.permissions());
+        (target, permissions)
+    } else {
+        (std::path::PathBuf::from(&*generic), None)
     };
-    let permissions = std::fs::metadata(&target).ok().map(|m| m.permissions());
 
-    let mut tmp_name = target.as_os_str().to_owned();
-    tmp_name.push(format!(
-        ".{}.{}.tmp",
-        std::process::id(),
-        COUNTER.fetch_add(1, Ordering::Relaxed)
-    ));
-    let tmp = std::path::PathBuf::from(tmp_name);
+    let (tmp, file) =
+        match create_temporary_file(&target, || COUNTER.fetch_add(1, Ordering::Relaxed)) {
+            Ok(created) => created,
+            Err(e) if follow_links && is_refusal(&e) => return std::fs::write(&target, data),
+            Err(e) => return Err(e),
+        };
 
     // the error, and whether it is a refusal of the folder or the file
     // system that writing in place may not meet (`false`: a data error)
-    let mut created = false;
     let written = (|| {
+        let mut file = file;
         let refused = |e: std::io::Error| (is_refusal(&e), e);
-        let mut file = std::fs::File::create(&tmp).map_err(refused)?;
-        created = true;
         write(&mut file, data).map_err(|e| (false, e))?;
         if let Some(permissions) = &permissions {
             file.set_permissions(permissions.clone()).map_err(refused)?;
@@ -1121,16 +1142,42 @@ fn write_file_atomic_inner(
             Ok(())
         }
         Err((refusal, e)) => {
-            if created {
-                let _ = std::fs::remove_file(&tmp);
-            }
+            let _ = std::fs::remove_file(&tmp);
             // a full disk or an I/O error would truncate the target in
             // place: only a refusal falls back
-            if refusal {
+            if refusal && follow_links {
                 std::fs::write(&target, data)
             } else {
                 Err(e)
             }
+        }
+    }
+}
+
+/// Creates the temporary file of `target`, `<target>.<pid>.<n>.tmp` with
+/// `n` from `next`. Security fix (not in ES): the file is created new
+/// (`O_EXCL`), so a file or a symbolic link already at that predictable
+/// name (another user's, or left by a crash) is never written through: the
+/// next name is tried, 16 at most.
+fn create_temporary_file(
+    target: &std::path::Path,
+    mut next: impl FnMut() -> u32,
+) -> std::io::Result<(std::path::PathBuf, std::fs::File)> {
+    let mut attempts = 1;
+    loop {
+        let mut name = target.as_os_str().to_owned();
+        name.push(format!(".{}.{}.tmp", std::process::id(), next()));
+        let tmp = std::path::PathBuf::from(name);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+        {
+            Ok(file) => return Ok((tmp, file)),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists && attempts < 16 => {
+                attempts += 1;
+            }
+            Err(e) => return Err(e),
         }
     }
 }
@@ -1225,7 +1272,7 @@ mod tests {
         let file = format!("{base}/gamelist.xml");
         std::fs::write(&file, "old").unwrap();
 
-        let error = write_file_atomic_inner(&file, b"new content", |file, data| {
+        let error = write_file_atomic_inner(&file, b"new content", true, |file, data| {
             std::io::Write::write_all(file, &data[..3])?;
             Err(std::io::Error::from_raw_os_error(libc::ENOSPC))
         })
@@ -1238,6 +1285,62 @@ mod tests {
             .map(|e| e.unwrap().file_name().into_string().unwrap())
             .collect();
         assert_eq!(names, ["gamelist.xml"]);
+    }
+
+    /// A file or link at a temporary file's name is never written through.
+    #[test]
+    fn temporary_files_are_created_new() {
+        let (_dir, base) = tmp();
+        let victim = format!("{base}/victim");
+        std::fs::write(&victim, "mine").unwrap();
+        let target = std::path::PathBuf::from(format!("{base}/game.xml"));
+        let pid = std::process::id();
+        symlink(&victim, format!("{base}/game.xml.{pid}.0.tmp")).unwrap();
+        std::fs::write(format!("{base}/game.xml.{pid}.1.tmp"), "stale").unwrap();
+
+        let mut n = 0;
+        let (tmp, _file) = create_temporary_file(&target, || {
+            n += 1;
+            n - 1
+        })
+        .unwrap();
+        assert_eq!(
+            tmp.to_str().unwrap(),
+            format!("{base}/game.xml.{pid}.2.tmp")
+        );
+        assert_eq!(std::fs::read(&victim).unwrap(), b"mine");
+
+        // every name tried is taken: an error, after 16 tries
+        let mut tries = 0;
+        let error = create_temporary_file(&target, || {
+            tries += 1;
+            0
+        })
+        .unwrap_err();
+        assert_eq!(error.kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!(tries, 16);
+        assert_eq!(std::fs::read(&victim).unwrap(), b"mine");
+    }
+
+    /// A link planted at a shared temporary file's path is replaced, not
+    /// followed.
+    #[test]
+    fn write_file_atomic_no_follow_replaces_links() {
+        let (_dir, base) = tmp();
+        let victim = format!("{base}/victim");
+        std::fs::write(&victim, "mine").unwrap();
+        let file = format!("{base}/game.xml");
+        symlink(&victim, &file).unwrap();
+
+        write_file_atomic_no_follow(&file, b"<gameList />").unwrap();
+
+        assert_eq!(std::fs::read(&victim).unwrap(), b"mine");
+        assert!(std::fs::symlink_metadata(&file).unwrap().is_file());
+        assert_eq!(std::fs::read(&file).unwrap(), b"<gameList />");
+        // and again, over the file
+        write_file_atomic_no_follow(&file, b"x").unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"x");
+        assert_eq!(std::fs::read_dir(&base).unwrap().count(), 2);
     }
 
     /// A folder refusing the temporary file (no write access to it) still

@@ -447,7 +447,13 @@ fn launch_command_expansion() {
     let home = file_system_util::get_home_path();
     let xml = format!("{tmp}/game.xml");
     let rom = file_system_util::get_escaped_path(&format!("{path}/My Game.nes"));
+    // links planted at the shared files are replaced, not followed
+    let victim = format!("{tmp}/victim");
+    fs::write(&victim, "mine").unwrap();
+    std::os::unix::fs::symlink(&victim, &xml).unwrap();
+    std::os::unix::fs::symlink(&victim, format!("{tmp}/es_input_players.cfg")).unwrap();
     let lc = game.launch_command_in(true, tmp);
+    assert_eq!(fs::read_to_string(&victim).unwrap(), "mine");
     assert_eq!(
         lc.command,
         format!("emu nes \"Nintendo NES\" \"My Game\" / {home} [] 720p {xml}  %UNKNOWN% {rom}")

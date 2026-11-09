@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:16:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:23:26Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -136,6 +136,17 @@ one pass (`expand_command`):
   escaping, so a device named `Pad $(reboot)` or `Pad" ; reboot ; "` ran
   commands at every launch[^batocera-input]. `\`, `"`, `$` and `` ` ``
   are escaped inside the quotes: the launcher gets the same names.
+* Batocera bug fixed: `/tmp/game.xml` (`%GAMEINFOXML%`) and
+  `/tmp/es_input_players.cfg` were written through whatever was at that
+  path, so on a desktop shared with other users a symbolic link planted
+  there had a file of ours (`~/.bashrc`) overwritten at the next launch.
+  They are written with `write_file_atomic_no_follow`: a temporary file
+  created new (`O_EXCL`, never through a link), then renamed over the path,
+  which replaces a link instead of following it, and no in-place fallback
+  (a link owned by another user in the sticky `/tmp` makes the rename fail:
+  the error is logged and `%GAMEINFOXML%` is then empty). The paths stay
+  `/tmp`, where Batocera's launcher expects them. Every atomic write now
+  creates its temporary file this way.
 * Batocera's implicit additions (`-emulator`/`-core` for netplay clients,
   `-monitor`, save-state arguments, `-lightgun`/`-wheel` flags) are not
   added to commands: an ES command only changes through its own
