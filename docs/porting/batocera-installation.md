@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -719,7 +719,8 @@ Bluetooth and Wi-Fi screens).
     thread's job owns, so a thread that cannot start (its job dropped
     unrun) ends the scan too (Batocera's `std::thread` throws and the
     program ends; the port logged it and stayed "running" until a
-    restart).
+    restart). `api_system::runner::spawn` returns the failure, which the
+    caller logs.
   * PAIR A BLUETOOTH DEVICE MANUALLY (`GuiBluetoothPair`[^b43-btpair]):
     while the screen is open, `batocera-bluetooth live_devices` streams
     the devices the agent discovers (`<device id name type status />`
@@ -728,7 +729,10 @@ Bluetooth and Wi-Fi screens).
     type or FontAwesome's), removed when reported gone; the busy
     animation until the first one. The confirm button pairs it
     (`batocera-bluetooth trust <mac>`, behind the busy popup) and closes
-    the screen once paired; CANCEL or back closes it.
+    the screen once paired; CANCEL or back closes it. A listing thread
+    that cannot start lists nothing, as a script that cannot run, and
+    closing the screen then runs no `stop_live_devices` (no discovery
+    was started).
   * BLUETOOTH DEVICE LIST (`GuiBluetoothDevices`[^b43-btdevices]): the
     paired devices of `batocera-bluetooth list`, "(Connected)" for a
     connected one; a device opens DEVICE OPTIONS (`GuiBluetoothDeviceOptions`:

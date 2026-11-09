@@ -44,7 +44,11 @@ pub fn start() {
     notification.update_title(&format!("{ICON_INDEX}{}", tr("SCANNING BLUETOOTH")));
     notification.update_text(tr("Searching for devices..."), "");
 
-    runner::spawn("bt-pairing", runner::carry(pairing(notification)));
+    // a thread that cannot start drops its job unrun: the card closes and
+    // the scan ends, as when the script cannot run (see `Running`)
+    if let Err(e) = runner::spawn("bt-pairing", runner::carry(pairing(notification))) {
+        log::error!("Cannot start the bt-pairing thread: {e}");
+    }
 }
 
 /// `~ThreadedBluetooth`: the card closed, the scan no longer running.
@@ -79,7 +83,7 @@ fn pairing(notification: AsyncNotificationHandle) -> impl FnOnce() + Send + 'sta
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::app::api_system::runner::{reset, set_output, take_commands};
+    use crate::app::api_system::runner::{reset, set_output, set_spawn_failure, take_commands};
     use crate::app::guis::gui_settings::test_util::{Env, top_is};
 
     #[test]
@@ -111,6 +115,22 @@ mod tests {
         drop(job);
         assert!(!is_running());
         assert!(take_commands().is_empty());
+    }
+
+    /// The pairing thread cannot start: the scan ends, nothing runs.
+    #[test]
+    fn a_pairing_thread_that_cannot_start_ends_the_scan() {
+        let _env = Env::new();
+        reset();
+        set_spawn_failure(true);
+        start();
+        assert!(!is_running());
+        assert!(take_commands().is_empty());
+        assert!(!top_is::<GuiMsgBox>());
+        // a new scan can start
+        set_spawn_failure(false);
+        start();
+        assert_eq!(take_commands(), ["batocera-bluetooth trust input"]);
     }
 
     #[test]

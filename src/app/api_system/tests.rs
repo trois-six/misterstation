@@ -539,6 +539,19 @@ fn live_devices_stream_then_stop_once() {
     assert_eq!(take_commands(), ["batocera-bluetooth stop_live_devices"]);
 }
 
+/// The listing's thread cannot start: an empty list, no stop script.
+#[test]
+fn a_live_listing_that_cannot_start_lists_nothing() {
+    reset();
+    super::runner::set_spawn_failure(true);
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let l = lines.clone();
+    let live = start_bluetooth_live_devices(move |line| l.lock().unwrap().push(line.to_owned()));
+    drop(live);
+    assert!(lines.lock().unwrap().is_empty());
+    assert!(take_commands().is_empty());
+}
+
 #[test]
 fn a_live_listing_still_running_is_interrupted() {
     reset();

@@ -329,7 +329,7 @@ pub fn start_bluetooth_live_devices(func: impl FnMut(&str) + Send + 'static) -> 
     let state = Arc::new(Mutex::new(LiveState::default()));
     let shared = state.clone();
     let mut func = func;
-    runner::spawn(
+    let started = runner::spawn(
         "bt-live-devices",
         runner::carry(move || {
             let lock = || shared.lock().unwrap_or_else(PoisonError::into_inner);
@@ -350,6 +350,12 @@ pub fn start_bluetooth_live_devices(func: impl FnMut(&str) + Send + 'static) -> 
             lock().pid = 0;
         }),
     );
+    if let Err(e) = started {
+        // no listing, as when its script cannot run: an empty list, and
+        // no discovery to stop
+        log::error!("Cannot start the bt-live-devices thread: {e}");
+        state.lock().unwrap_or_else(PoisonError::into_inner).stopped = true;
+    }
     LiveDevices { state }
 }
 
@@ -1227,12 +1233,15 @@ pub mod runner {
 
     /// Runs `job` on a thread of its own (Batocera's `std::thread` of the
     /// scans); in test builds, at once on this thread, where the
-    /// commands' fake lives.
+    /// commands' fake lives. A thread that cannot start drops `job`
+    /// unrun and is the error (Batocera's `std::thread` throws, which
+    /// ends the program).
     #[cfg(not(test))]
-    pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) {
-        if let Err(e) = std::thread::Builder::new().name(name.to_owned()).spawn(job) {
-            log::error!("Cannot start the {name} thread: {e}");
-        }
+    pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+        std::thread::Builder::new()
+            .name(name.to_owned())
+            .spawn(job)
+            .map(|_| ())
     }
 
     /// `job` made to run on another thread with this thread's commands
@@ -1281,6 +1290,7 @@ pub mod runner {
             codes: HashMap<String, i32>,
             files: Vec<String>,
             ip: Option<String>,
+            spawn_fails: bool,
         }
 
         type Shared = Arc<Mutex<Fake>>;
@@ -1414,9 +1424,20 @@ pub mod runner {
             }
         }
 
-        /// Runs `job` at once (see the program's `spawn`).
-        pub fn spawn(_name: &str, job: impl FnOnce() + Send + 'static) {
+        /// Runs `job` at once (see the program's `spawn`), or drops it
+        /// unrun after [`set_spawn_failure`].
+        pub fn spawn(_name: &str, job: impl FnOnce() + Send + 'static) -> std::io::Result<()> {
+            if with(&current(), |f| f.spawn_fails) {
+                drop(job);
+                return Err(std::io::Error::other("no thread"));
+            }
             job();
+            Ok(())
+        }
+
+        /// The threads [`spawn`] starts fail to start.
+        pub fn set_spawn_failure(fails: bool) {
+            with(&own(), |f| f.spawn_fails = fails);
         }
 
         /// `job` with this thread's fake used by the thread running it.
