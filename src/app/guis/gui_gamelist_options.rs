@@ -972,6 +972,12 @@ impl GuiGamelistOptions {
             menu.borrow_mut().remove_last_row_if_group(true);
         }
 
+        // `~GuiGamelistOptions` runs when the menu is deleted, as in ES,
+        // not when its memory is released after the event (a full reload
+        // dropped it after the view controller was gone: abort)
+        let close_state = state.clone();
+        window::set_close_hook(base.id(), Rc::new(move || close_state.close()));
+
         let mut gui = Self {
             base,
             menu,
@@ -1093,27 +1099,27 @@ impl GuiGamelistOptions {
     }
 }
 
-impl Drop for GuiGamelistOptions {
-    /// `~GuiGamelistOptions`.
-    fn drop(&mut self) {
-        let state = &self.state;
-        let root = state.system.get_root_folder().clone();
+impl State {
+    /// `~GuiGamelistOptions`: run when the menu is deleted (a window close
+    /// hook, see [`window::set_close_hook`]), while the view controller
+    /// and the system still exist, as in ES.
+    fn close(&self) {
+        let root = self.system.get_root_folder().clone();
         // apply sort (Batocera: remembered for the system)
-        let list_sort = state.list_sort.borrow().clone();
+        let list_sort = self.list_sort.borrow().clone();
         if let (false, false, Some(list_sort)) = (
-            state.from_placeholder.get(),
-            state.jump_to_selected.get(),
+            self.from_placeholder.get(),
+            self.jump_to_selected.get(),
             list_sort,
         ) {
             let selected_id = list_sort.borrow().get_selected();
             let selected_sort = file_sorts::get_sort_type(selected_id);
             if root.get_sort_description() != selected_sort.description {
-                file_sorts::set_system_sort_id(state.system.get_name(), selected_id);
+                file_sorts::set_system_sort_id(self.system.get_name(), selected_id);
                 settings::save_file();
                 root.sort(&selected_sort); // will also recursively sort children
                 // notify that the root folder was sorted
-                state
-                    .get_gamelist()
+                self.get_gamelist()
                     .borrow_mut()
                     .on_file_changed(&root, FileChangeType::FileSorted);
             }
@@ -1122,42 +1128,49 @@ impl Drop for GuiGamelistOptions {
         // Batocera (V2): the system's view style; a new style forgets the
         // theme options chosen for the system's view, and the view is
         // rebuilt with its theme
-        if let Some(view_mode) = state.view_mode.borrow().as_ref() {
+        if let Some(view_mode) = self.view_mode.borrow().as_ref() {
             let selected = view_mode.borrow().get_selected();
             let wanted = if selected == "automatic" {
                 ""
             } else {
                 selected.as_str()
             };
-            if view_controller::system_view_mode(&state.system) != wanted {
-                let prefix = format!("subset.{}.", state.system.get_theme_folder());
+            if view_controller::system_view_mode(&self.system) != wanted {
+                let prefix = format!("subset.{}.", self.system.get_theme_folder());
                 for key in settings::string_keys_starting_with(&prefix) {
                     settings::set_string(&key, "");
                 }
             }
-            let grid_size = view_controller::system_grid_size_override(&state.system);
-            if view_controller::set_system_view_mode(&state.system, &selected, grid_size) {
+            let grid_size = view_controller::system_grid_size_override(&self.system);
+            if view_controller::set_system_view_mode(&self.system, &selected, grid_size) {
                 settings::save_file();
-                ext::reload_game_list_view_with_theme(&state.system);
+                ext::reload_game_list_view_with_theme(&self.system);
                 return;
             }
         }
 
-        if state.filters_changed.get() || state.metadata_changed.get() {
+        if self.filters_changed.get() || self.metadata_changed.get() {
             // force refresh of cursor list position
-            ext::game_list_view(&state.system)
+            ext::game_list_view(&self.system)
                 .borrow_mut()
                 .set_viewport_top(REFRESH_LIST_CURSOR_POS);
             // re-display the elements for whatever new or renamed game is selected
-            ext::reload_game_list_view(&state.system);
-            if state.filters_changed.get() {
+            ext::reload_game_list_view(&self.system);
+            if self.filters_changed.get() {
                 // trigger repaint of cursor and list detail
-                state
-                    .get_gamelist()
+                self.get_gamelist()
                     .borrow_mut()
                     .on_file_changed(&root, FileChangeType::FileSorted);
             }
         }
+    }
+}
+
+impl Drop for GuiGamelistOptions {
+    /// `~GuiGamelistOptions`, for a menu dropped without being removed
+    /// from the window (it has already run otherwise).
+    fn drop(&mut self) {
+        window::run_close_hook(self.base.id());
     }
 }
 
@@ -1574,6 +1587,37 @@ pub(crate) mod tests {
             root.get_sort_description(),
             file_sorts::get_sort_type(27).description
         );
+        file_sorts::set_system_sort_id("nes", 0);
+    }
+
+    /// The destructor runs when the menu is deleted, before anything the
+    /// event deferred (a full reload deletes the menus, then drops the
+    /// view controller the destructor reaches).
+    #[test]
+    fn closing_applies_the_sort_when_the_menu_is_deleted() {
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        let root = system.get_root_folder();
+        fake::set_view(&system, &test_util::child(root, "metroid"));
+        let cfg = test_util::keyboard();
+
+        let gui = open(&system);
+        repeat(&cfg, DOWN, row_of(&gui, "SORT GAMES BY"));
+        test_util::press(&cfg, RIGHT);
+        let late = Rc::new(RefCell::new(Vec::new()));
+        let l = late.clone();
+        window::defer(move || l.borrow_mut().push(fake::take_log()));
+        crate::app::guis::gui_settings::delete_guis_above_view_controller();
+        // applied now, the memory released later
+        assert_eq!(fake::take_log(), ["view changed NES FileSorted"]);
+        assert_eq!(file_sorts::get_system_sort_id("nes"), 1);
+        assert_eq!(Rc::strong_count(&gui), 2);
+        window::flush_deferred();
+        assert_eq!(Rc::strong_count(&gui), 1);
+        assert_eq!(*late.borrow(), [Vec::<String>::new()]);
+        // dropping it runs nothing more
+        drop(gui);
+        assert!(fake::take_log().is_empty());
         file_sorts::set_system_sort_id("nes", 0);
     }
 

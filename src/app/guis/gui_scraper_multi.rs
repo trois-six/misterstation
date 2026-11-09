@@ -368,6 +368,10 @@ impl GuiScraperMulti {
         grid.borrow_mut()
             .set_entry(button_grid.clone(), Vec2i::new(0, 4), true, false);
 
+        // `~GuiScraperMulti` runs when the GUI is deleted, while the view
+        // controller still exists (see `window::set_close_hook`)
+        window::set_close_hook(id, Rc::new(reload_all_game_list_views));
+
         let mut gui = Self {
             base,
             background,
@@ -428,13 +432,19 @@ impl GuiScraperMulti {
     }
 }
 
+/// `~GuiScraperMulti`.
+fn reload_all_game_list_views() {
+    // view type probably changed (basic -> detailed)
+    for it in system_data::system_vector() {
+        ext::reload_game_list_view(&it);
+    }
+}
+
 impl Drop for GuiScraperMulti {
-    /// `~GuiScraperMulti`.
+    /// `~GuiScraperMulti`, for a GUI dropped without being removed from
+    /// the window (it has already run otherwise).
     fn drop(&mut self) {
-        // view type probably changed (basic -> detailed)
-        for it in system_data::system_vector() {
-            ext::reload_game_list_view(&it);
-        }
+        window::run_close_hook(self.base.id());
     }
 }
 

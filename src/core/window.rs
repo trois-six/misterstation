@@ -39,7 +39,7 @@
 //!   everything but the screensaver.
 
 use std::cell::{OnceCell, RefCell};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -245,9 +245,42 @@ fn call_top_window(gui: ComponentRef, is_top: bool) {
     defer(move || gui.borrow_mut().top_window(is_top));
 }
 
-/// `Window::removeGui`. Also what `delete this` becomes for a GUI: the GUI
-/// leaves the stack now and is dropped once the current dispatch returns.
+thread_local! {
+    /// The close hook of each live GUI whose ES destructor does work (see
+    /// [`set_close_hook`]).
+    static CLOSE_HOOKS: RefCell<HashMap<ComponentId, Rc<dyn Fn()>>> =
+        RefCell::new(HashMap::new());
+}
+
+/// Registers what ES's destructor of the GUI `id` does. ES runs it at
+/// `delete`, while the singletons it reaches (`ViewController::get()`,
+/// the systems) still exist; [`remove_gui`] runs it right away for the
+/// same reason, and only the memory release waits for the end of the
+/// current event. The hook must not borrow the GUI itself (the GUI may be
+/// handling the event that removes it): it captures the shared state it
+/// needs. A GUI dropped without [`remove_gui`] (never pushed) runs it from
+/// its `Drop` through [`run_close_hook`]; it runs at most once.
+pub fn set_close_hook(id: ComponentId, hook: Rc<dyn Fn()>) {
+    CLOSE_HOOKS.with(|h| h.borrow_mut().insert(id, hook));
+}
+
+/// Runs the close hook registered for `id`, if it has not run yet.
+pub fn run_close_hook(id: ComponentId) {
+    let hook = CLOSE_HOOKS
+        .try_with(|h| h.borrow_mut().remove(&id))
+        .ok()
+        .flatten();
+    if let Some(hook) = hook {
+        hook();
+    }
+}
+
+/// `Window::removeGui`. Also what `delete this` becomes for a GUI: its
+/// close hook ([`set_close_hook`], ES's destructor body) runs now, then
+/// the GUI leaves the stack (`~GuiComponent` calls `removeGui`) and is
+/// dropped once the current dispatch returns.
 pub fn remove_gui(id: ComponentId) {
+    run_close_hook(id);
     let removed = with(|w| {
         let i = w.gui_stack.iter().position(|(gid, _)| *gid == id)?;
         let was_top = i == w.gui_stack.len() - 1;

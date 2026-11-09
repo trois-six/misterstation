@@ -10,10 +10,10 @@
 //! there: save functions may push a message box, which the loop then
 //! deletes too. Here [`window::remove_gui`] only drops the GUI after the
 //! current event, so the GUIs whose ES destructor does work register it
-//! with [`register_destructor`] and are deleted with [`delete_gui`], which
-//! runs the destructor first, like ES, then removes the GUI. A GUI removed
-//! any other way still runs it when dropped ([`run_destructor`] runs it at
-//! most once).
+//! with [`register_destructor`] (a window close hook): removing the GUI
+//! ([`delete_gui`], [`window::remove_gui`]) runs it first, like ES, then
+//! takes the GUI off the stack. A GUI dropped without being removed still
+//! runs it from its `Drop` ([`run_destructor`] runs it at most once).
 //!
 //! # The `ViewController` in the GUI stack
 //!
@@ -75,35 +75,22 @@ use crate::core::window;
 /// A save function (`std::function<void()>`).
 pub type SaveFunc = Rc<dyn Fn()>;
 
-thread_local! {
-    /// The destructor of each live GUI whose ES destructor does work.
-    static DESTRUCTORS: RefCell<HashMap<ComponentId, Rc<dyn Fn()>>> =
-        RefCell::new(HashMap::new());
-}
-
 /// Registers what ES's destructor of the GUI `id` does (see the module
-/// docs).
+/// docs): [`window::set_close_hook`].
 pub(crate) fn register_destructor(id: ComponentId, destructor: Rc<dyn Fn()>) {
-    DESTRUCTORS.with(|d| d.borrow_mut().insert(id, destructor));
+    window::set_close_hook(id, destructor);
 }
 
 /// Runs the destructor registered for `id`, if it has not run yet.
 pub(crate) fn run_destructor(id: ComponentId) {
-    let destructor = DESTRUCTORS
-        .try_with(|d| d.borrow_mut().remove(&id))
-        .ok()
-        .flatten();
-    if let Some(destructor) = destructor {
-        destructor();
-    }
+    window::run_close_hook(id);
 }
 
 /// `delete gui` for a GUI on the window stack: its destructor runs now (it
 /// may push GUIs), then it leaves the stack (`~GuiComponent` calls
 /// `Window::removeGui`) and is dropped once the current event has been
-/// handled.
+/// handled. [`window::remove_gui`] does all of it.
 pub fn delete_gui(id: ComponentId) {
-    run_destructor(id);
     window::remove_gui(id);
 }
 

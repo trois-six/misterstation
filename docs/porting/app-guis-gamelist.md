@@ -4,7 +4,7 @@ title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, f
 description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiFastSelect, GuiGameScraper, GuiScraperMulti, GuiScraperStart, ScraperSearchComponent and AsyncReqComponent map to MiSTerStation's Rust modules, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -78,11 +78,18 @@ Constructors return the GUI by value; push it with
 ## Ownership and re-entrancy
 
 * `delete this` is `window::remove_gui(id)`; the GUI is dropped once the
-  current event has been handled, and ES's destructors
+  current event has been handled. ES's destructors
   (`~GuiGamelistOptions`: apply the sort, refresh the view after filter or
   metadata changes; `~GuiScraperMulti`: reload every gamelist view) are
-  `Drop` implementations. They run at that point, after the event, never
-  while another GUI is borrowed.
+  window close hooks (`window::set_close_hook`), run by `remove_gui`
+  itself, at ES's `delete`: while the view controller and the systems
+  still exist. They capture the shared state, not the GUI (which may be
+  handling the event). Before, they were `Drop` implementations, run
+  after the event: a full reload (UPDATE GAMELISTS, the MiSTer boot
+  report, a VIEW CUSTOMIZATION reload) deleted the options menu, dropped
+  the view controller, then ran the destructor, which reached the
+  controller and aborted the process. `Drop` only runs the hook of a GUI
+  never removed from the window.
 * The members ES's lambdas reach through `this` live in a private shared
   `State` (`Inner` for the metadata editor) captured by the row, button and
   message box callbacks: the system, flags as `Cell`s, the option lists,

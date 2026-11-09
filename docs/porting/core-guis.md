@@ -4,7 +4,7 @@ title: Core GUIs (message box, text edit popup, device detection, input configur
 description: How ES's GuiMsgBox, GuiTextEditPopup, GuiDetectDevice and GuiInputConfig map to MiSTerStation's Rust modules, with the ownership design, preserved quirks and deliberate differences.
 tags: [porting, es-core, guis, input, es_input.cfg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
 sources:
   - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: GuiMsgBox.cpp }
   - { id: es-textedit-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: GuiTextEditPopup.cpp }
@@ -56,8 +56,9 @@ Accessors used by tests and callers: `GuiMsgBox::{buttons, msg}`,
 
 ## Ownership and re-entrancy
 
-* `delete this` (`~GuiComponent` calls `Window::removeGui`[^es-gui-component]) is `window::remove_gui(id)`; the GUI leaves the stack at
-  once and is dropped after the current event. Button callbacks capture
+* `delete this` (`~GuiComponent` calls `Window::removeGui`[^es-gui-component]) is `window::remove_gui(id)`; the GUI's close hook
+  (`window::set_close_hook`: what its ES destructor does) runs at once,
+  the GUI leaves the stack and is dropped after the current event. Button callbacks capture
   the GUI's `ComponentId` (known at construction), not the GUI.
 * `GuiMsgBox::deleteMeAndCall` keeps ES's order: the box leaves the stack,
   then the callback runs (it sees the stack without the box)[^es-msgbox].

@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:06:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -85,10 +85,10 @@ Constructors return the GUI by value; push it with
   boxes. In ES the "close everything" loop (`delete window->peekGui()`
   until the view controller) then deletes those boxes as well. Here
   `window::remove_gui` drops a GUI only after the current event, so these
-  GUIs register their destructor (`register_destructor`) and are deleted
-  with `gui_settings::delete_gui(id)`: the destructor runs first, then the
-  GUI leaves the stack. B, BACK and the START loop use it; a GUI removed
-  any other way still saves when dropped (the destructor runs once).
+  GUIs register their destructor (`register_destructor`, a window close
+  hook) and `window::remove_gui` (`gui_settings::delete_gui(id)`) runs it
+  first, then the GUI leaves the stack. A GUI dropped without being
+  removed still saves when dropped (the destructor runs once).
 * **The view controller is the bottom GUI.** `main.cpp` pushes it first
   and never removes it[^es-main], so `while(peekGui() != ViewController::get())`
   is `delete_guis_above_view_controller()`, which deletes the top GUI while
