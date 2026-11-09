@@ -287,6 +287,10 @@ pub fn us_text(code: u16, modstate: u16) -> Option<char> {
 // ---- Tables generated from the SDL 2.26.5 sources. ----
 
 /// `SDL_Scancode` values (`SDL_scancode.h`); `SDL_SCANCODE_1` is `_1`.
+///
+/// A complete mirror of SDL's header: most values have no user, and are
+/// kept so that the table stays checkable against SDL's.
+#[allow(dead_code)]
 pub mod scancode {
     pub const UNKNOWN: u16 = 0;
     pub const A: u16 = 4;
