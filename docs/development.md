@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:00:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T08:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -115,6 +115,38 @@ running a 64-bit system, Raspberry Pi OS or Batocera:
   `libm`, `libpthread`, `libdl`) and the GLES driver SDL loads: copy the
   one file to the board. Stripped, it is 15.3 MiB, 5.6 MiB of which is
   FFmpeg.
+
+### A headless Raspberry Pi test board
+
+`scripts/rpi-sdcard.sh` prepares a Raspberry Pi OS Lite SD card (Trixie or
+later: the first boot is configured by cloud-init from the boot partition)
+that needs nothing after its first boot, for a board left on a TV out of
+reach:
+
+```sh
+scripts/rpi-sdcard.sh --device /dev/sdX --image raspios-lite-arm64.img.xz \
+    --user NAME --hostname misterpi --ssid SSID
+ssh NAME@misterpi.local
+```
+
+* It writes the image, then `user-data` and `network-config` on the boot
+  partition: the user replacing `pi` (the password asked twice and stored
+  as a SHA-512 crypt hash), SSH enabled with the key of `--pubkey`
+  (default `~/.ssh/id_ed25519.pub`) and password logins refused, the host
+  name announced over mDNS, the time zone, console keymap and Wi-Fi
+  country (`--timezone`, `--keymap`, `--country`, default French).
+* The Wi-Fi key comes from the PC's NetworkManager profile of the same
+  SSID, or is asked. The network is joined in **WPA2-PSK only**
+  (`key-management: psk`, NetworkManager's `key-mgmt=wpa-psk`): on a
+  WPA2/WPA3 transition network the Pi 4's `brcmfmac` fails WPA3 (SAE)
+  authentication (`brcmf_cfg80211_external_auth: auth_status iovar
+  failed`). Disabling SAE in the driver (`brcmfmac.feature_disable`)
+  also works but its bits move between kernel series (SAE_EXT: bit 22 in
+  6.12, bit 25 in 6.18), so the script does it at the protocol level.
+* It refuses a device that is neither removable nor on USB/MMC, larger
+  than 256 GB or holding a system mount point, and asks for the device
+  name before erasing it. `--bootfs DIR` configures an already written
+  and mounted boot partition instead.
 
 Performance work proves itself with `scripts/profile-screens.sh` (per-screen
 scenarios on MiSTerStation and the reference ES: frames, CPU, allocations,
