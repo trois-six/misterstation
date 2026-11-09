@@ -310,11 +310,17 @@ fn display_name<'a>(path: &'a str, system: &SystemData) -> Cow<'a, str> {
     let stem = path_stem(path);
     // ES's `mSystem && A || B` would dereference a null mSystem for B; the
     // system is never null here.
-    if system.has_platform_id(PlatformId::Arcade) || system.has_platform_id(PlatformId::Neogeo) {
+    if names_through_mame(system) {
         return Cow::Owned(mame_names::get_real_name(&stem));
     }
 
     stem
+}
+
+/// Whether the display names of `system`'s files are looked up in MAME
+/// names (an arcade or Neo Geo system).
+fn names_through_mame(system: &SystemData) -> bool {
+    system.has_platform_id(PlatformId::Arcade) || system.has_platform_id(PlatformId::Neogeo)
 }
 
 impl FileData {
@@ -325,6 +331,39 @@ impl FileData {
         env_data: &Rc<SystemEnvironmentData>,
         system: &SystemDataRef,
     ) -> FileDataRef {
+        Self::new_named(r#type, path, env_data, system, true)
+    }
+
+    /// `FileData(type, path, envData, system)` while the system loads (the
+    /// folder scan, the gamelist's entries): a file whose display name
+    /// comes from MAME names is left without a name, until
+    /// [`FileData::name_if_unnamed`] gives it one once the gamelist is
+    /// read.
+    ///
+    /// Deliberate difference (performance): ES looks every file of an
+    /// arcade or Neo Geo system up in MAME names when it creates it,
+    /// although the gamelist then names nearly all of them; with
+    /// Batocera's databases that lookup reads and parses `mamenames.xml`,
+    /// `arcaderoms.xml` and `gamesdb.xml` (8 MB) and keeps 4.7 MB of
+    /// tables. Nothing reads a name in between (the scan keys files by
+    /// file name, the gamelist's default name is given afterwards), so
+    /// every file ends with ES's name.
+    pub(crate) fn new_unnamed(
+        r#type: FileType,
+        path: &str,
+        env_data: &Rc<SystemEnvironmentData>,
+        system: &SystemDataRef,
+    ) -> FileDataRef {
+        Self::new_named(r#type, path, env_data, system, !names_through_mame(system))
+    }
+
+    fn new_named(
+        r#type: FileType,
+        path: &str,
+        env_data: &Rc<SystemEnvironmentData>,
+        system: &SystemDataRef,
+        named: bool,
+    ) -> FileDataRef {
         // metadata is REALLY set in the constructor!
         let mut metadata = MetaDataList::new(if r#type == FileType::Game {
             GameMetadata
@@ -332,7 +371,7 @@ impl FileData {
             FolderMetadata
         });
         // metadata needs at least a name field (since that's what getName() will return)
-        if metadata.get("name").is_empty() {
+        if named && metadata.get("name").is_empty() {
             metadata.set_str("name", &display_name(path, system));
         }
         metadata.reset_changed_flag();
@@ -382,6 +421,38 @@ impl FileData {
             arcade_flags: Cell::new(0),
             listed: Cell::new(false),
         })
+    }
+
+    /// The end of the constructor of a file made by
+    /// [`FileData::new_unnamed`]: its name is its display name when the
+    /// gamelist gave it none. The changed flag is left as it was (the
+    /// constructor named it before resetting the flag).
+    pub(crate) fn name_if_unnamed(&self) {
+        if !self.metadata.borrow().get("name").is_empty() {
+            return;
+        }
+        let name = display_name(&self.path, &self.get_system()).into_owned();
+        let mut metadata = self.metadata.borrow_mut();
+        let was_changed = metadata.was_changed();
+        metadata.set_str("name", &name);
+        if !was_changed {
+            metadata.reset_changed_flag();
+        }
+    }
+
+    /// [`FileData::name_if_unnamed`] of every file under this folder (a
+    /// system's root, once its gamelist is read); nothing to do for a
+    /// system that does not name its files through MAME names.
+    pub(crate) fn name_unnamed_files(&self) {
+        if !names_through_mame(&self.get_system()) {
+            return;
+        }
+        for child in self.get_children().iter() {
+            child.name_if_unnamed();
+            if child.get_type() == FileType::Folder {
+                child.name_unnamed_files();
+            }
+        }
     }
 
     /// Marks a file the folder scan listed as a file or folder that is
@@ -990,9 +1061,13 @@ impl FileData {
     /// `isArcadeAsset()`: a BIOS or device set of an arcade / Neo Geo
     /// system.
     pub fn is_arcade_asset(&self) -> bool {
+        // (the stem only for an arcade or Neo Geo system, and the name
+        // tables only for a name that can be such a set)
+        if !names_through_mame(&self.get_system()) {
+            return false;
+        }
         let stem = path_stem(&self.path);
-        let system = self.get_system();
-        (system.has_platform_id(PlatformId::Arcade) || system.has_platform_id(PlatformId::Neogeo))
+        mame_names::may_be_bios_or_device(&stem)
             && (mame_names::is_bios(&stem) || mame_names::is_device(&stem))
     }
 

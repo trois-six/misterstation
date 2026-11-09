@@ -95,7 +95,7 @@ fn find_or_create_file(
                 return None;
             }
 
-            let file = FileData::new(r#type, path, system.get_system_env_data(), system);
+            let file = FileData::new_unnamed(r#type, path, system.get_system_env_data(), system);
 
             // skipping arcade assets from gamelist and add only to filesystem
             // (fs) folders, i.e. entriess in gamelist with <folder/> and not to
@@ -134,7 +134,7 @@ fn find_or_create_file(
                 false,
                 true,
             );
-            let folder = FileData::new(
+            let folder = FileData::new_unnamed(
                 FileType::Folder,
                 &abs_path,
                 system.get_system_env_data(),
@@ -2436,6 +2436,53 @@ mod tests {
         assert_eq!(name("dangling.nes"), "dangling");
         // a missing file is not created
         assert!(!root.get_children_by_filename().contains_key("missing.nes"));
+    }
+
+    #[test]
+    fn arcade_files_are_named_after_the_gamelist() {
+        let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+            \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\t</game>\n\
+            \t<game>\n\t\t<path>./005a.nes</path>\n\t\t<rating>0.5</rating>\n\t</game>\n\
+            \t<game>\n\t\t<path>./sub/c.nes</path>\n\t\t<name></name>\n\t</game>\n\
+            </gameList>\n";
+        let env = setup(Some(gamelist));
+        for f in ["005a.nes", "005.nes", "neogeo.nes", "sub/100doors.nes"] {
+            fs::write(format!("{}/{f}", env.roms), "rom").unwrap();
+        }
+        let env_data = Rc::new(SystemEnvironmentData {
+            start_path: env.roms.clone(),
+            search_extensions: vec![".nes".to_owned()],
+            launch_command: "emu %ROM%".to_owned(),
+            platform_ids: vec![platform_id::get_platform_id("arcade")],
+            mister: None,
+        });
+        let system = SystemData::new("arcade", "Arcade", env_data, "arcade", false);
+        let name = |rel: &str| {
+            let file = file(&system, rel);
+            let metadata = file.metadata.borrow();
+            assert!(!metadata.was_changed(), "{rel}");
+            metadata.get("name").to_owned()
+        };
+        // the gamelist's names, else ES's display names (MAME names)
+        assert_eq!(name("a.nes"), "A");
+        assert_eq!(name("005a.nes"), "005 (earlier version?)");
+        assert_eq!(name("005.nes"), "005");
+        assert_eq!(name("b.nes"), "b");
+        assert_eq!(name("sub/c.nes"), "c");
+        assert_eq!(name("sub/100doors.nes"), "100 doors");
+        // (folders too, as ES names them)
+        assert_eq!(name("sub"), "Submarine (Sigma)");
+        assert_eq!(
+            system.get_root_folder().metadata.borrow().get("name"),
+            "Arcade"
+        );
+        // a BIOS set is still left out
+        assert!(
+            !system
+                .get_root_folder()
+                .get_children_by_filename()
+                .contains_key("neogeo.nes")
+        );
     }
 
     /// A gamelist for the tools: `a.nes` with an existing and a missing

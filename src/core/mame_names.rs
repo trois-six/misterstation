@@ -213,6 +213,213 @@ pub fn is_bios_or_device(name: &str) -> bool {
     is_bios(name) || is_device(name)
 }
 
+/// Not in ES (performance): false when `name` is certainly neither a BIOS
+/// nor a device set ([`is_bios_or_device`] is false), without the name
+/// tables; true when it may be one (the caller asks [`is_bios`] and
+/// [`is_device`]).
+///
+/// The folder scan asks for every file of an arcade or Neo Geo system.
+/// [`is_bios`] and [`is_device`] need `mamenames.xml` (4.1 MB) and
+/// `arcaderoms.xml` (3.6 MB), parsed into 4.7 MB of tables, although
+/// nearly no file is such a set and the gamelists name the games. A set
+/// is one only if a file lists it: `mamebioses.xml`, `mamedevices.xml`,
+/// or `arcaderoms.xml` with `bios` or `device` set. Those names (about
+/// 11,000, 150 KB) are read once without logging ([`AssetCandidates`]);
+/// a name outside them is no such set whatever the files hold. When the
+/// files cannot be read that way, every name may be one (the tables
+/// answer, as before).
+pub fn may_be_bios_or_device(name: &str) -> bool {
+    ASSET_CANDIDATES
+        .get_or_init(AssetCandidates::load)
+        .as_ref()
+        .is_none_or(|candidates| candidates.0.find(name).is_some())
+}
+
+/// The names [`may_be_bios_or_device`] answers true for, sorted; `None`
+/// when they could not be read.
+struct AssetCandidates(NameList);
+
+static ASSET_CANDIDATES: OnceLock<Option<AssetCandidates>> = OnceLock::new();
+
+impl AssetCandidates {
+    fn load() -> Option<Self> {
+        let read = |resource: &str| -> Option<Vec<u8>> {
+            let xmlpath = resource_manager::get_resource_path(resource);
+            if !file_system_util::exists(&xmlpath) {
+                return Some(Vec::new());
+            }
+            std::fs::read(&xmlpath).ok()
+        };
+        let bioses = read(":/mamebioses.xml")?;
+        let devices = read(":/mamedevices.xml")?;
+        let roms = read(":/arcaderoms.xml")?;
+        let (bioses, devices) = (
+            flat_names(&bioses, "bios")?,
+            flat_names(&devices, "device")?,
+        );
+        let roms = if roms.is_empty() {
+            Vec::new()
+        } else {
+            arcade_asset_ids(&roms)?
+        };
+        let mut names: Vec<&str> = (0..bioses.len())
+            .map(|i| bioses.get(i))
+            .chain((0..devices.len()).map(|i| devices.get(i)))
+            .chain(roms)
+            .collect();
+        names.sort_unstable();
+        names.dedup();
+        let bytes = names.iter().map(|n| n.len()).sum();
+        let mut list = NameList::with_capacity(names.len(), bytes);
+        for name in names {
+            list.push(name);
+        }
+        Some(Self(list))
+    }
+}
+
+/// The names of one of ES's lists (`tag` elements' text) read by
+/// [`read_flat_list`]; empty for an empty file (a missing one); `None`
+/// when it is not of that shape.
+fn flat_names(bytes: &[u8], tag: &str) -> Option<NameList> {
+    if bytes.is_empty() {
+        return Some(NameList::default());
+    }
+    read_flat_list(bytes, tag, &[])?.into_iter().next()
+}
+
+/// The `id` of every `<rom>` element of `arcaderoms.xml` with a `bios` or
+/// `device` attribute set to `true` (and maybe of a few more: more names
+/// is only slower). `None` for text this reader cannot be sure about: a
+/// NUL (UTF-16), an element whose attributes it cannot read, an `id`,
+/// `bios` or `device` value pugixml would change (references, line
+/// breaks, tabs), or a `<` it cannot place.
+///
+/// Only the elements around an occurrence of `bios` or `device` are read:
+/// an element with such an attribute holds that text, and its tag starts
+/// at the last `<` before it (a `<` inside an attribute value, which this
+/// reader cannot place, is refused). An occurrence in a comment, or after
+/// another tag's `<` with no quote in between (outside any attribute),
+/// belongs to no `<rom>` element's attributes.
+fn arcade_asset_ids(bytes: &[u8]) -> Option<Vec<&str>> {
+    if bytes.contains(&0) {
+        return None;
+    }
+    let mut starts = Vec::new();
+    for word in [&b"bios"[..], &b"device"[..]] {
+        let mut from = 0;
+        while let Some(at) = find_bytes(&bytes[from..], word) {
+            let at = from + at;
+            from = at + word.len();
+            let lt = bytes[..at].iter().rposition(|&c| c == b'<')?;
+            let tag = &bytes[lt..at];
+            if tag.starts_with(b"<rom")
+                && tag
+                    .get(4)
+                    .is_some_and(|&c| matches!(c, b' ' | b'\t' | b'\n' | b'\r'))
+            {
+                starts.push(lt);
+            } else if tag.starts_with(b"<!--") {
+                // inside the comment, or after its end with no other `<`
+                // (text, outside any attribute)
+            } else if tag.contains(&b'"') || tag.contains(&b'\'') {
+                return None;
+            }
+        }
+    }
+    starts.sort_unstable();
+    starts.dedup();
+
+    let is_space = |c: u8| matches!(c, b' ' | b'\t' | b'\n' | b'\r');
+    let mut ids = Vec::new();
+    for start in starts {
+        let b = &bytes[start..];
+        let mut i = 4;
+        let (mut id, mut asset) = (None, false);
+        loop {
+            while b.get(i).is_some_and(|&c| is_space(c)) {
+                i += 1;
+            }
+            match *b.get(i)? {
+                b'/' | b'>' => break,
+                _ => {}
+            }
+            // name = "value" (or 'value')
+            let name_start = i;
+            while b
+                .get(i)
+                .is_some_and(|&c| !is_space(c) && !matches!(c, b'=' | b'/' | b'>'))
+            {
+                i += 1;
+            }
+            let name = &b[name_start..i];
+            while b.get(i).is_some_and(|&c| is_space(c)) {
+                i += 1;
+            }
+            // (a `<` read as part of an attribute: not an element this
+            // reader understands)
+            if name.is_empty() || name.contains(&b'<') || *b.get(i)? != b'=' {
+                return None;
+            }
+            i += 1;
+            while b.get(i).is_some_and(|&c| is_space(c)) {
+                i += 1;
+            }
+            let quote = *b.get(i)?;
+            if quote != b'"' && quote != b'\'' {
+                return None;
+            }
+            let value_start = i + 1;
+            let len = b[value_start..].iter().position(|&c| c == quote)?;
+            let value = &b[value_start..value_start + len];
+            i = value_start + len + 1;
+            if value.contains(&b'<') {
+                return None;
+            }
+            if matches!(name, b"id" | b"bios" | b"device") {
+                if value
+                    .iter()
+                    .any(|c| matches!(c, b'&' | b'\t' | b'\n' | b'\r'))
+                {
+                    return None;
+                }
+                match name {
+                    b"id" => {
+                        if id.is_none() {
+                            id = Some(std::str::from_utf8(value).ok()?);
+                        }
+                    }
+                    _ => asset |= value == b"true",
+                }
+            }
+        }
+        if asset && let Some(id) = id {
+            ids.push(id);
+        }
+    }
+    Some(ids)
+}
+
+/// The first position of `needle` (a few bytes) in `haystack`:
+/// Horspool's search, which mostly skips `needle.len()` bytes per step
+/// (`std` has no `memmem`).
+fn find_bytes(haystack: &[u8], needle: &[u8]) -> Option<usize> {
+    let n = needle.len();
+    let mut skip = [n; 256];
+    for (i, &c) in needle[..n - 1].iter().enumerate() {
+        skip[usize::from(c)] = n - 1 - i;
+    }
+    let mut at = 0;
+    while at + n <= haystack.len() {
+        let last = haystack[at + n - 1];
+        if last == needle[n - 1] && haystack[at..at + n - 1] == needle[..n - 1] {
+            return Some(at);
+        }
+        at += skip[usize::from(last)];
+    }
+    None
+}
+
 /// Parses `xmlpath` (`doc.load_file`) and reads ES's names from it (see
 /// [`dom_names`]); `None` (after logging like ES) when the file is
 /// unreadable or invalid.
@@ -1435,6 +1642,93 @@ mod tests {
         );
         let ids: usize = db.systems.values().map(Vec::len).sum();
         assert!(ids > 1000, "{ids}");
+    }
+
+    #[test]
+    fn arcade_asset_ids_read_the_flagged_sets() {
+        let xml = "<?xml version=\"1.0\"?>\n<roms>\n\
+            \t<rom id=\"a\" name=\"A &amp; B\" />\n\
+            \t<rom id=\"b\" device=\"true\" />\n\
+            \t<rom\n\tbios = 'true'\tid='c'/>\n\
+            \t<rom id=\"d\" bios=\"false\" name=\"x/y>z\"/>\n\
+            \t<!-- <rom id=\"e\" device=\"true\"/> -->\n\
+            \t<rom id=\"f\" vert=\"true\" name=\"f\"></rom>\n\
+            \t<rom id=\"g\" name=\"a>b\" device=\"true\"/>\n\
+            \t<rom id=\"h\" name='x' bios=\"true\"/>\n\
+            </roms>\n";
+        // (the commented one too: more names is only slower)
+        assert_eq!(
+            arcade_asset_ids(xml.as_bytes()),
+            Some(vec!["b", "c", "e", "g", "h"])
+        );
+        // values pugixml would change, or text it cannot be sure about
+        for bad in [
+            "<roms><rom id=\"a&amp;\" bios=\"true\"/></roms>",
+            "<roms><rom id=\"a\" bios=\"tr&#117;e\"/></roms>",
+            "<roms><rom id=\"a\tb\" bios=\"true\"/></roms>",
+            "<roms><rom id=\"a\" bios=true/></roms>",
+            "<roms><rom id=\"a\" bios=\"true/></roms>",
+            "<roms><rom id=\"a\" name=\"x<y\" device=\"true\"/></roms>",
+            "<roms><rom id=\"a\" device",
+        ] {
+            assert_eq!(arcade_asset_ids(bad.as_bytes()), None, "{bad}");
+        }
+        assert_eq!(arcade_asset_ids(b"<roms><rom id=\"a\"\0/></roms>"), None);
+        assert_eq!(arcade_asset_ids(b"<roms></roms>"), Some(vec![]));
+        // an element written in a value: one name more, only slower
+        assert_eq!(
+            arcade_asset_ids(b"<roms><rom id=\"a\" name=\"<rom id='b' device='true'/>\"/></roms>"),
+            Some(vec!["b"])
+        );
+    }
+
+    #[test]
+    fn asset_candidates_hold_every_bios_and_device_set() {
+        let _lock = crate::core::test_lock::lock();
+        let candidates = AssetCandidates::load().expect("the bundled files are read");
+        let names = MameNames::new();
+        let roms = ArcadeRoms::load_file(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/resources/arcaderoms.xml"
+        ));
+        // every set the tables flag is a candidate...
+        let flagged = |e: &RomEntry| {
+            e.flags.contains(ArcadeRomType::BIOS) || e.flags.contains(ArcadeRomType::DEVICE)
+        };
+        for list in [&names.mame_bioses, &names.mame_devices] {
+            for i in 0..list.len() {
+                assert!(candidates.0.find(list.get(i)).is_some(), "{}", list.get(i));
+            }
+        }
+        let mut flagged_sets = 0;
+        for e in roms.entries.iter().filter(|e| flagged(e)) {
+            let id = ArcadeRoms::id_in(&roms.arena, e);
+            assert!(candidates.0.find(id).is_some(), "{id}");
+            flagged_sets += 1;
+        }
+        assert!(flagged_sets > 6000, "{flagged_sets}");
+        // ... so a name outside them is none (checked on every name the
+        // files know, and some they don't)
+        init();
+        let mut all: Vec<&str> = (0..names.mame_names.len())
+            .map(|i| names.mame_names.get(i))
+            .chain(
+                roms.entries
+                    .iter()
+                    .map(|e| ArcadeRoms::id_in(&roms.arena, e)),
+            )
+            .chain(["", "unknown", "neogeo", "Neogeo", "24c01", "sf2"])
+            .collect();
+        all.dedup();
+        for name in all {
+            if !may_be_bios_or_device(name) {
+                assert!(!is_bios_or_device(name), "{name}");
+            }
+        }
+        assert!(may_be_bios_or_device("neogeo"));
+        assert!(may_be_bios_or_device("09825_67907"));
+        assert!(!may_be_bios_or_device("sf2"));
+        assert!(!may_be_bios_or_device("ARCADE Game 00001"));
     }
 
     #[test]

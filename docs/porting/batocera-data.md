@@ -4,7 +4,7 @@ title: "Batocera reference data: genres, user tags, arcade and input-device game
 description: "How MiSTerStation adds Batocera's genre ids and localized genre tree, user tags, merged arcade ROM database, light-gun / wheel / trackball / spinner game database and ROM hasher, with the bundled data files, their costs and the differences from Batocera."
 tags: [batocera, genres, tags, mame, arcade, lightgun, hashing, scrapers, data]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:20:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D6, D7, D11, D33, D34, G-6, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -131,6 +131,26 @@ Cost, free when unused:
   into a hash map of ~8 MB.
 * A non-arcade lookup scans the system's ids (a few hundred `contains`
   on a short string: a few microseconds).
+* Loading an arcade or Neo Geo system needs neither table when its
+  gamelist names its games (wave 6, phase B). The scan creates its files
+  unnamed and names those the gamelist leaves without a name afterwards
+  (`FileData::new_unnamed`, `name_if_unnamed`: same names as ES's
+  constructor gives, nothing reads them in between). Hiding BIOS and
+  device sets (`isArcadeAsset`) asks
+  `mame_names::may_be_bios_or_device` first: a set is one only if
+  `mamebioses.xml` or `mamedevices.xml` lists it, or `arcaderoms.xml`
+  sets `bios` or `device` on it, so those ~11,000 names (read once by a
+  plain scan of the three files, without a document, without logging;
+  ~150 KB) answer "certainly not" for every other file; a candidate
+  (`neogeo.zip`) is looked up in the tables as before. A file the scan
+  cannot be sure about (not UTF-8, an attribute it cannot read, a value
+  with a reference) disables the shortcut. On the `huge` home (1,334
+  named arcade and Neo Geo games): `mamenames.xml` and `gamesdb.xml` no
+  longer read (resource bytes 8.12 -> 3.78 MB, opens 17 -> 15), the
+  tables never built (live heap -5.2 MB), and the "Parsing XML file"
+  lines of the four files no longer logged at start-up (they appear at
+  the first lookup that needs a table, as before for a setup without
+  arcade systems).
 
 ## ROM hasher (D11, G-6, S30)
 

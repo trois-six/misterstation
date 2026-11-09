@@ -356,7 +356,8 @@ impl SystemData {
         // if it's an actual system, initialize it, if not, just create the data structure
         match kind {
             SystemKind::Game | SystemKind::Partial => {
-                let root = FileData::new(
+                // (named below)
+                let root = FileData::new_unnamed(
                     FileType::Folder,
                     &this.env_data.start_path,
                     &this.env_data,
@@ -389,8 +390,8 @@ impl SystemData {
                 this.load_theme();
             }
             SystemKind::Group => {
-                // filled by createGroupedSystems
-                let root = FileData::new(
+                // filled by createGroupedSystems (named below)
+                let root = FileData::new_unnamed(
                     FileType::Folder,
                     &this.env_data.start_path,
                     &this.env_data,
@@ -421,6 +422,7 @@ impl SystemData {
                 && self.hidden.get()
                 && !settings::get_bool("HiddenSystemsShowGames")
             {
+                root.name_unnamed_files();
                 return false;
             }
         }
@@ -428,6 +430,8 @@ impl SystemData {
         if !settings::get_bool("IgnoreGamelist") {
             parse_gamelist(self);
         }
+        // the files the gamelist left without a name (`FileData::new_unnamed`)
+        root.name_unnamed_files();
 
         if index_depth > 0
             && !parse_gamelist_only
@@ -1205,7 +1209,8 @@ impl SystemData {
 
             let mut is_game = false;
             if self.env_data.is_valid_extension(&extension) {
-                let new_game = FileData::new(FileType::Game, file_path, &self.env_data, self);
+                let new_game =
+                    FileData::new_unnamed(FileType::Game, file_path, &self.env_data, self);
 
                 // preventing new arcade assets to be added
                 if !new_game.is_arcade_asset() {
@@ -1261,7 +1266,8 @@ impl SystemData {
                     continue;
                 }
 
-                let new_folder = FileData::new(FileType::Folder, file_path, &self.env_data, self);
+                let new_folder =
+                    FileData::new_unnamed(FileType::Folder, file_path, &self.env_data, self);
                 if !file_info.symlink {
                     new_folder.set_listed();
                 }
