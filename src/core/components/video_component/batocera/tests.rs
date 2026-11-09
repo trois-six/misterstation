@@ -322,8 +322,9 @@ fn shared_properties_move_the_video() {
     let _ = rec.frame();
 }
 
-/// The FFmpeg player opens a video extra's file once it shows.
-#[cfg(feature = "ffmpeg")]
+/// The extras' player (libVLC when built in, else FFmpeg) opens a video
+/// extra's file once it shows.
+#[cfg(any(feature = "ffmpeg", feature = "vlc"))]
 #[test]
 fn a_video_extra_plays_its_file() {
     let _env = TestEnv::new();
@@ -339,6 +340,19 @@ fn a_video_extra_plays_its_file() {
              <size>0.1 0.1</size></video></view>"#
     ));
     let extras = ThemeData::make_extras(&theme, "system");
+    // libVLC decodes at the drawn size (Batocera's OptimizeVideo, on by
+    // default: 32x24 here); FFmpeg at the file's size
+    #[cfg(feature = "vlc")]
+    let expected = {
+        use crate::core::components::video_vlc_component::VideoVlcComponent;
+        if !VideoVlcComponent::is_vlc_available() {
+            eprintln!("libVLC unavailable, skipped");
+            return;
+        }
+        (32, 24)
+    };
+    #[cfg(not(feature = "vlc"))]
+    let expected = (64, 48);
     let c = &extras[0];
     c.borrow_mut().on_show();
     let start = std::time::Instant::now();
@@ -349,7 +363,7 @@ fn a_video_extra_plays_its_file() {
         std::thread::sleep(std::time::Duration::from_millis(8));
     }
     assert!(video(c).is_playing());
-    assert_eq!(video(c).video().video_size(), (64, 48));
+    assert_eq!(video(c).video().video_size(), expected);
     c.borrow_mut().on_hide();
     assert!(!video(c).is_playing());
     crate::core::settings::set_bool("VideoAudio", true);
