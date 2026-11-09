@@ -673,27 +673,19 @@ fn device_battery(now: bool) -> BatteryInfo {
 /// 3 (a failure) to.
 #[cfg(all(test, target_os = "linux"))]
 mod test_source {
+    use crate::core::sys::{EventFd, eventfd};
     use crate::core::wait_fds::Seen;
-    use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+    use std::os::fd::{BorrowedFd, OwnedFd};
 
     pub fn open() -> std::io::Result<OwnedFd> {
-        // SAFETY: plain syscall, checked.
-        let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
-        if fd < 0 {
-            return Err(std::io::Error::last_os_error());
-        }
-        // SAFETY: a fresh descriptor.
-        Ok(unsafe { OwnedFd::from_raw_fd(fd) })
+        EventFd::new().map(OwnedFd::from)
     }
 
     pub fn filter(fd: BorrowedFd<'_>) -> Seen {
-        let mut value: u64 = 0;
-        // SAFETY: reads a u64 from a non-blocking eventfd.
-        let n = unsafe { libc::read(fd.as_raw_fd(), (&raw mut value).cast(), 8) };
-        match (n, value) {
-            (8, 3) => Seen::Failed,
-            (8, _) => Seen::Changed,
-            _ => Seen::Nothing,
+        match eventfd::take(fd) {
+            Some(3) => Seen::Failed,
+            Some(_) => Seen::Changed,
+            None => Seen::Nothing,
         }
     }
 }
@@ -1116,27 +1108,25 @@ mod tests {
     #[test]
     fn indicators_follow_the_change_reports() {
         use crate::core::wait_fds;
-        use std::os::fd::AsRawFd;
 
         let _lock = test_util::settings_lock();
         let _rec = test_util::Recorder::install(1280, 720);
         crate::core::power_saver::set_refresh_hook(None);
         let reads = || TEST_READS.with(Cell::get);
         let post = |source: fn(&Overlays) -> &StatusSource, value: u64| {
-            let fd = with(|o| match source(o) {
-                StatusSource::Watched(w) => w.fd().as_raw_fd(),
+            with(|o| match source(o) {
+                StatusSource::Watched(w) => {
+                    assert_eq!(rustix::io::write(w.fd(), &value.to_ne_bytes()), Ok(8));
+                }
                 other => panic!("not watched: {other:?}"),
             })
             .unwrap();
-            // SAFETY: writes a valid u64 to an eventfd.
-            assert_eq!(unsafe { libc::write(fd, (&raw const value).cast(), 8) }, 8);
         };
         // one wait of the evdev backend
         let wait = || {
             let mut pollfds = Vec::new();
             let added = wait_fds::add_to_poll_set(&mut pollfds);
-            // SAFETY: a valid array of its length.
-            unsafe { libc::poll(pollfds.as_mut_ptr(), pollfds.len() as libc::nfds_t, 1000) };
+            let _ = crate::core::sys::poll(&mut pollfds, 1000);
             (added, wait_fds::take_poll_results(&pollfds))
         };
 
@@ -1202,7 +1192,6 @@ mod tests {
     #[test]
     fn controller_batteries_follow_the_change_reports() {
         use crate::core::wait_fds;
-        use std::os::fd::AsRawFd;
 
         let _lock = test_util::settings_lock();
         let _rec = test_util::Recorder::install(1280, 720);
@@ -1222,18 +1211,16 @@ mod tests {
             |generation, pads| TEST_PADS.with(|t| *t.borrow_mut() = Some((generation, pads)));
         let levels = || with(|o| o.pads.map(|p| p.map(|p| p.battery_level))).unwrap();
         let report = || {
-            let fd = with(|o| match &o.battery_source {
-                StatusSource::Watched(w) => w.fd().as_raw_fd(),
+            with(|o| match &o.battery_source {
+                StatusSource::Watched(w) => {
+                    assert_eq!(rustix::io::write(w.fd(), &1u64.to_ne_bytes()), Ok(8));
+                }
                 other => panic!("not watched: {other:?}"),
             })
             .unwrap();
-            let value: u64 = 1;
-            // SAFETY: writes a valid u64 to an eventfd.
-            assert_eq!(unsafe { libc::write(fd, (&raw const value).cast(), 8) }, 8);
             let mut pollfds = Vec::new();
             let added = wait_fds::add_to_poll_set(&mut pollfds);
-            // SAFETY: a valid array of its length.
-            unsafe { libc::poll(pollfds.as_mut_ptr(), pollfds.len() as libc::nfds_t, 1000) };
+            let _ = crate::core::sys::poll(&mut pollfds, 1000);
             assert!(wait_fds::take_poll_results(&pollfds));
             added
         };

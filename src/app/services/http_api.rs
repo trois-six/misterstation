@@ -783,10 +783,8 @@ fn kill_process_tree(root: i32) {
     }
     for pid in family {
         log::info!("HttpServer : emukill: terminating process {pid}");
-        // SAFETY: plain syscall on a pid we found; a gone pid gives ESRCH.
-        unsafe {
-            libc::kill(pid, libc::SIGTERM);
-        }
+        // a gone pid gives ESRCH
+        let _ = crate::core::sys::process::kill(pid, libc::SIGTERM);
     }
 }
 

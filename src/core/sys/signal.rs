@@ -105,6 +105,13 @@ pub fn catch(sig: libc::c_int, what: Catch) -> io::Result<()> {
     Ok(())
 }
 
+/// Runs what the handler does for `sig` on this thread, as if it had
+/// arrived (tests of the code that catches a signal).
+#[cfg(test)]
+pub fn simulate(sig: libc::c_int) {
+    handler(sig);
+}
+
 /// The calling thread's kernel id (`gettid`, async-signal-safe).
 pub fn thread_id() -> i32 {
     rustix::thread::gettid().as_raw_nonzero().get()

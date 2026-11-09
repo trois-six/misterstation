@@ -39,11 +39,12 @@
 //! while something is watched.
 
 use std::cell::RefCell;
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 
 use super::power_saver;
+use super::sys::{self, EventFd};
 
 /// What a filter saw on its readable descriptor.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -207,11 +208,12 @@ pub fn add_to_poll_set(pollfds: &mut Vec<libc::pollfd>) -> usize {
             return 0;
         }
         let before = pollfds.len();
-        pollfds.extend(slots.iter().filter(|s| s.pollable()).map(|s| libc::pollfd {
-            fd: s.fd.as_raw_fd(),
-            events: libc::POLLIN,
-            revents: 0,
-        }));
+        pollfds.extend(
+            slots
+                .iter()
+                .filter(|s| s.pollable())
+                .map(|s| sys::poll_entry(&s.fd)),
+        );
         pollfds.len() - before
     })
 }
@@ -270,26 +272,23 @@ struct Helper {
     slots: Mutex<Vec<Arc<Slot>>>,
     /// An `eventfd` ending the thread's poll when the list or a ready flag
     /// changed.
-    control: OwnedFd,
+    control: EventFd,
 }
 
 impl Helper {
     /// Starts the thread waiting on `slots` (`None`, logged, when it
     /// cannot be).
     fn start(slots: Vec<Arc<Slot>>) -> Option<Arc<Self>> {
-        // SAFETY: plain syscall; the result is checked before use.
-        let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
-        if fd < 0 {
-            log::error!(
-                "wait_fds: eventfd failed: {}",
-                std::io::Error::last_os_error()
-            );
-            return None;
-        }
+        let control = match EventFd::new() {
+            Ok(fd) => fd,
+            Err(e) => {
+                log::error!("wait_fds: eventfd failed: {e}");
+                return None;
+            }
+        };
         let helper = Arc::new(Self {
             slots: Mutex::new(slots),
-            // SAFETY: `fd` is a fresh descriptor nothing else owns.
-            control: unsafe { OwnedFd::from_raw_fd(fd) },
+            control,
         });
         let shared = helper.clone();
         match std::thread::Builder::new()
@@ -311,9 +310,7 @@ impl Helper {
 
     /// Ends the thread's current poll.
     fn wake(&self) {
-        let one: u64 = 1;
-        // SAFETY: writes the 8 bytes of a valid u64 to an eventfd.
-        let _ = unsafe { libc::write(self.control.as_raw_fd(), (&raw const one).cast(), 8) };
+        self.control.signal();
     }
 
     /// The thread: waits on the control descriptor and the pollable
@@ -331,12 +328,9 @@ impl Helper {
                 slots.extend(shared.iter().filter(|s| s.pollable()).cloned());
             }
             pollfds.clear();
-            pollfds.push(poll_entry(self.control.as_raw_fd()));
-            pollfds.extend(slots.iter().map(|s| poll_entry(s.fd.as_raw_fd())));
-            // SAFETY: `pollfds` is a valid array of its length.
-            let n = unsafe { libc::poll(pollfds.as_mut_ptr(), pollfds.len() as libc::nfds_t, -1) };
-            if n < 0 {
-                let e = std::io::Error::last_os_error();
+            pollfds.push(sys::poll_entry(&self.control));
+            pollfds.extend(slots.iter().map(|s| sys::poll_entry(&s.fd)));
+            if let Err(e) = sys::poll(&mut pollfds, -1) {
                 if e.kind() == std::io::ErrorKind::Interrupted {
                     continue;
                 }
@@ -344,9 +338,7 @@ impl Helper {
                 return;
             }
             if pollfds[0].revents != 0 {
-                let mut value: u64 = 0;
-                // SAFETY: reads 8 bytes into a valid u64 from a non-blocking eventfd.
-                let _ = unsafe { libc::read(self.control.as_raw_fd(), (&raw mut value).cast(), 8) };
+                let _ = self.control.take();
             }
             let mut due = false;
             for (slot, p) in slots.iter().zip(&pollfds[1..]) {
@@ -356,14 +348,6 @@ impl Helper {
                 power_saver::push_refresh_event();
             }
         }
-    }
-}
-
-fn poll_entry(fd: RawFd) -> libc::pollfd {
-    libc::pollfd {
-        fd,
-        events: libc::POLLIN,
-        revents: 0,
     }
 }
 
@@ -380,28 +364,32 @@ mod tests {
     use std::sync::atomic::AtomicUsize;
     use std::time::{Duration, Instant};
 
-    /// A fake event source: an `eventfd` whose value tells the filter what
-    /// it saw (1: changed, 2: nothing, 3: failed).
-    fn fake() -> (OwnedFd, RawFd) {
-        // SAFETY: plain syscall, checked.
-        let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
-        assert!(fd >= 0);
-        // SAFETY: fresh descriptor.
-        (unsafe { OwnedFd::from_raw_fd(fd) }, fd)
+    /// The test's handle on a fake event source: a second descriptor of
+    /// the `eventfd`, and its number in the watch.
+    struct Fake {
+        writer: OwnedFd,
+        raw: std::os::fd::RawFd,
     }
 
-    fn post(fd: RawFd, value: u64) {
-        // SAFETY: writes a valid u64 to an eventfd.
-        assert_eq!(unsafe { libc::write(fd, (&raw const value).cast(), 8) }, 8);
+    /// A fake event source: an `eventfd` whose value tells the filter what
+    /// it saw (1: changed, 2: nothing, 3: failed).
+    fn fake() -> (OwnedFd, Fake) {
+        let fd = OwnedFd::from(EventFd::new().unwrap());
+        let fake = Fake {
+            writer: fd.try_clone().unwrap(),
+            raw: fd.as_raw_fd(),
+        };
+        (fd, fake)
+    }
+
+    fn post(fd: &Fake, value: u64) {
+        assert_eq!(rustix::io::write(&fd.writer, &value.to_ne_bytes()), Ok(8));
     }
 
     fn filter(fd: BorrowedFd<'_>) -> Seen {
-        let mut value: u64 = 0;
-        // SAFETY: reads a u64 from a non-blocking eventfd.
-        let n = unsafe { libc::read(fd.as_raw_fd(), (&raw mut value).cast(), 8) };
-        match (n, value) {
-            (8, 1) => Seen::Changed,
-            (8, 3) => Seen::Failed,
+        match sys::eventfd::take(fd) {
+            Some(1) => Seen::Changed,
+            Some(3) => Seen::Failed,
             _ => Seen::Nothing,
         }
     }
@@ -422,14 +410,7 @@ mod tests {
     fn backend_wait(timeout_ms: i32) -> (usize, bool) {
         let mut pollfds = Vec::new();
         let added = add_to_poll_set(&mut pollfds);
-        // SAFETY: valid array of its length.
-        unsafe {
-            libc::poll(
-                pollfds.as_mut_ptr(),
-                pollfds.len() as libc::nfds_t,
-                timeout_ms,
-            )
-        };
+        let _ = sys::poll(&mut pollfds, timeout_ms);
         (added, take_poll_results(&pollfds))
     }
 
@@ -443,20 +424,20 @@ mod tests {
 
         let (owned, fd) = fake();
         let watch = watch(owned, filter, on_ready);
-        assert_eq!(watch.fd().as_raw_fd(), fd);
+        assert_eq!(watch.fd().as_raw_fd(), fd.raw);
         assert_eq!(backend_wait(0), (1, false));
 
         // something the owner does not care about: the wait goes on
-        post(fd, 2);
+        post(&fd, 2);
         assert_eq!(backend_wait(0), (1, false));
         dispatch();
         assert!(calls().is_empty());
 
         // accepted: the wait ends, the descriptor is left out until the
         // frame ran the callback
-        post(fd, 1);
+        post(&fd, 1);
         assert_eq!(backend_wait(1000), (1, true));
-        post(fd, 2);
+        post(&fd, 2);
         assert_eq!(backend_wait(0), (0, false));
         dispatch();
         assert_eq!(calls(), [false]);
@@ -466,11 +447,11 @@ mod tests {
         assert_eq!(backend_wait(0), (1, false));
 
         // failed: told once, never polled again
-        post(fd, 3);
+        post(&fd, 3);
         assert_eq!(backend_wait(1000), (1, true));
         dispatch();
         assert_eq!(calls(), [true]);
-        post(fd, 1);
+        post(&fd, 1);
         assert_eq!(backend_wait(0), (0, false));
         dispatch();
         assert!(calls().is_empty());
@@ -479,10 +460,10 @@ mod tests {
         drop(watch);
         let (owned, fd) = fake();
         let second = super::watch(owned, filter, on_ready);
-        post(fd, 1);
+        post(&fd, 1);
         let mut pollfds = Vec::new();
         assert_eq!(add_to_poll_set(&mut pollfds), 1);
-        assert_eq!(pollfds[0].fd, fd);
+        assert_eq!(pollfds[0].fd, fd.raw);
         drop(second);
         assert_eq!(add_to_poll_set(&mut Vec::new()), 0);
     }
@@ -563,14 +544,14 @@ mod tests {
         // the backend leaves them to the helper
         assert_eq!(add_to_poll_set(&mut Vec::new()), 0);
 
-        post(fd, 1);
+        post(&fd, 1);
         assert_eq!(dispatch_when_due(), [false]);
         // the main loop's wait was ended
         take_refresh();
         assert!(WAKES.load(Ordering::SeqCst) >= 1);
 
         // polled again after the callback
-        post(fd, 1);
+        post(&fd, 1);
         assert_eq!(dispatch_when_due(), [false]);
         take_refresh();
 

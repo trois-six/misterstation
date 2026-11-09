@@ -372,15 +372,8 @@ fn repository_info(url: &str) -> (String, i64, bool) {
 
 /// Bytes free for the user at `path` (`statvfs`), `None` when unknown.
 pub fn free_space(path: &str) -> Option<u64> {
-    let c_path = std::ffi::CString::new(path).ok()?;
-    // SAFETY: an all-zero statvfs is a valid value to be filled in.
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    // SAFETY: c_path is a valid C string, st a valid out pointer.
-    if unsafe { libc::statvfs(c_path.as_ptr(), &mut st) } != 0 {
-        return None;
-    }
-    #[allow(clippy::unnecessary_cast)]
-    Some(st.f_bavail as u64 * st.f_frsize as u64)
+    let st = rustix::fs::statvfs(path).ok()?;
+    Some(st.f_bavail * st.f_frsize)
 }
 
 /// Fails unless `needed` bytes plus the margin are free at `path` (an

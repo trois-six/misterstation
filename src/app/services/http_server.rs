@@ -27,7 +27,6 @@
 
 use std::io::{self, Read, Write};
 use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream, ToSocketAddrs};
-use std::os::fd::AsRawFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
@@ -410,12 +409,10 @@ impl Server {
         // Not the thread's descriptor: the thread returns as soon as it
         // sees `stopping` and closes it, and another socket may then reuse
         // its number.
-        // SAFETY: `self.waker` owns the descriptor, so it is open; shutdown
-        // only wakes the blocked accept (EINVAL) on the shared socket, it
-        // closes nothing.
-        unsafe {
-            libc::shutdown(self.waker.as_raw_fd(), libc::SHUT_RDWR);
-        }
+        // `self.waker` owns its descriptor, so it is open; shutdown only
+        // wakes the blocked accept (EINVAL) on the shared socket, it closes
+        // nothing.
+        let _ = rustix::net::shutdown(&self.waker, rustix::net::Shutdown::Both);
         if let Some(s) = lock(&self.current).as_ref() {
             let _ = s.shutdown(Shutdown::Both);
         }

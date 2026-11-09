@@ -1246,15 +1246,8 @@ fn free_space_gb(mountpoint: &str) -> Option<u64> {
 
 /// Total blocks, free blocks and block size of `path`.
 fn statvfs(path: &str) -> Option<(u64, u64, u64)> {
-    let c_path = std::ffi::CString::new(path).ok()?;
-    // SAFETY: an all-zero statvfs is a valid value to be filled in.
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    // SAFETY: c_path is a valid C string, st a valid out pointer.
-    if unsafe { libc::statvfs(c_path.as_ptr(), &mut st) } < 0 {
-        return None;
-    }
-    #[allow(clippy::unnecessary_cast)]
-    Some((st.f_blocks as u64, st.f_bfree as u64, st.f_bsize as u64))
+    let st = rustix::fs::statvfs(path).ok()?;
+    Some((st.f_blocks, st.f_bfree, st.f_bsize))
 }
 
 /// `getFreeSpaceInfo(mountpoint)`: `<used>/<total> (<percent>%)`.

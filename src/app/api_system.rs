@@ -1224,10 +1224,8 @@ pub mod runner {
     #[cfg(not(test))]
     pub fn interrupt(pid: i32) {
         if pid > 0 {
-            // SAFETY: kill(2) on the process group of a command we started.
-            unsafe {
-                libc::kill(-pid, libc::SIGINT);
-            }
+            // the process group of a command we started
+            let _ = crate::core::sys::process::kill(-pid, libc::SIGINT);
         }
     }
 

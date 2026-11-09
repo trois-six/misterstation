@@ -28,15 +28,13 @@ use crate::core::{settings, window};
 
 /// `ApiSystem::getHostsName()`: this machine's name.
 pub fn host_name() -> String {
-    let mut buf = [0u8; 256];
-    // SAFETY: the buffer is valid for its length; gethostname writes a
-    // NUL-terminated name into it (truncated if needed).
-    let ok = unsafe { libc::gethostname(buf.as_mut_ptr().cast(), buf.len() - 1) } == 0;
-    let end = buf.iter().position(|&c| c == 0).unwrap_or(0);
-    if !ok || end == 0 {
+    // gethostname: the node name of uname(2)
+    let uname = rustix::system::uname();
+    let name = uname.nodename().to_bytes();
+    if name.is_empty() {
         return "localhost".to_owned();
     }
-    String::from_utf8_lossy(&buf[..end]).to_lowercase()
+    String::from_utf8_lossy(name).to_lowercase()
 }
 
 /// A new token: 16 characters easy to type (no `l`, `o`, `0`, `1`), in

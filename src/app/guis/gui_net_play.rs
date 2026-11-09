@@ -597,8 +597,8 @@ fn lan_discovery(
     ui: &window::UiThread,
     generation: u64,
 ) {
+    use crate::core::sys;
     use std::net::{Ipv4Addr, UdpSocket};
-    use std::os::fd::AsRawFd;
     use std::time::{Duration, Instant};
 
     let Ok(socket) = UdpSocket::bind((Ipv4Addr::UNSPECIFIED, 0)) else {
@@ -621,25 +621,12 @@ fn lan_discovery(
         if remaining.is_zero() {
             return;
         }
-        let mut fds = [
-            libc::pollfd {
-                fd: socket.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            },
-            libc::pollfd {
-                fd: watched.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            },
-        ];
+        let mut fds = [sys::poll_entry(&socket), sys::poll_entry(watched)];
         let timeout = i32::try_from(remaining.as_millis())
             .unwrap_or(i32::MAX)
             .max(1);
-        // SAFETY: two valid pollfd entries on open descriptors
-        let n = unsafe { libc::poll(fds.as_mut_ptr(), 2, timeout) };
-        if n < 0 {
-            if std::io::Error::last_os_error().kind() == std::io::ErrorKind::Interrupted {
+        if let Err(e) = sys::poll(&mut fds, timeout) {
+            if e.kind() == std::io::ErrorKind::Interrupted {
                 continue;
             }
             return;

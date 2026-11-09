@@ -872,18 +872,6 @@ impl LaunchPlatform for SharedPlatform {
 /// [`EsLoop::poll_event`] takes the request.
 static TERM_REQUESTED: AtomicBool = AtomicBool::new(false);
 
-extern "C" fn on_term_signal(_: libc::c_int) {
-    // async-signal-safe: an atomic load, write(2), an atomic store; the
-    // wake-up first, so that whoever sees the flag drains it
-    #[cfg(target_os = "linux")]
-    if let Some(fd) = power_saver::refresh_fd() {
-        let one: u64 = 1;
-        // SAFETY: writes the 8 bytes of a valid u64 to an eventfd.
-        let _ = unsafe { libc::write(fd, (&raw const one).cast(), 8) };
-    }
-    TERM_REQUESTED.store(true, Ordering::SeqCst);
-}
-
 /// Takes the `SIGTERM` request, if one came, and drains the wake-up the
 /// handler wrote if no backend did (a refresh event pushed meanwhile is
 /// still taken by `power_saver::take_refresh_event`, which its flag
@@ -893,26 +881,29 @@ fn take_term_request() -> bool {
         return false;
     }
     #[cfg(target_os = "linux")]
-    if let Some(fd) = power_saver::refresh_fd() {
-        let mut value: u64 = 0;
-        // SAFETY: reads 8 bytes into a valid u64 from a non-blocking eventfd.
-        let _ = unsafe { libc::read(fd, (&raw mut value).cast(), 8) };
+    if let Some(fd) = power_saver::refresh_eventfd() {
+        let _ = fd.take();
     }
     true
 }
 
 /// Installs the `SIGTERM` handler (without `SA_RESTART`), with the wake-up
-/// descriptor it writes to (one file descriptor, no thread).
+/// descriptor it writes to (one file descriptor, no thread). The handler
+/// (`core::sys::signal`) is async-signal-safe: the wake-up first, then
+/// the flag, so that whoever sees the flag drains it.
 fn install_term_signal_handler() {
     power_saver::enable_refresh_events();
-    // SAFETY: zeroed sigaction is valid; the handler only stores an atomic.
-    unsafe {
-        let mut sa: libc::sigaction = std::mem::zeroed();
-        sa.sa_sigaction = on_term_signal as *const () as libc::sighandler_t;
-        libc::sigemptyset(&mut sa.sa_mask);
-        if libc::sigaction(libc::SIGTERM, &sa, std::ptr::null_mut()) != 0 {
-            log::error!("sigaction SIGTERM: {}", std::io::Error::last_os_error());
-        }
+    #[cfg(target_os = "linux")]
+    let wake = power_saver::refresh_eventfd();
+    #[cfg(not(target_os = "linux"))]
+    let wake = None;
+    let catch = crate::core::sys::signal::Catch {
+        flag: &TERM_REQUESTED,
+        wake,
+        thread: None,
+    };
+    if let Err(e) = crate::core::sys::signal::catch(libc::SIGTERM, catch) {
+        log::error!("sigaction SIGTERM: {e}");
     }
 }
 

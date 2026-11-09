@@ -66,6 +66,8 @@ use crate::core::audio::alsa_ctl::{
     self, Mixer, SCHN_FRONT_LEFT, SCHN_FRONT_RIGHT, SCHN_MONO, SimpleElement,
 };
 #[cfg(target_os = "linux")]
+use crate::core::sys::inotify;
+#[cfg(target_os = "linux")]
 use crate::core::wait_fds::{self, Seen, Watch};
 
 /// Main_MiSTer's saved master volume (`FileSaveConfig("Volume.dat")`).
@@ -263,61 +265,49 @@ fn mixer_filter(fd: std::os::fd::BorrowedFd<'_>) -> Seen {
 /// The watch's filter on the inotify descriptor: `Volume.dat` saved.
 #[cfg(target_os = "linux")]
 fn volume_dat_filter(fd: std::os::fd::BorrowedFd<'_>) -> Seen {
-    use std::os::fd::AsRawFd;
-    // inotify events are 4-byte aligned
-    let mut buf = [0u32; 1024];
     let mut seen = Seen::Nothing;
-    loop {
-        // SAFETY: reads into a valid buffer of its byte size.
-        let n = unsafe { libc::read(fd.as_raw_fd(), buf.as_mut_ptr().cast(), size_of_val(&buf)) };
-        if n < 0 {
-            let e = std::io::Error::last_os_error();
-            match e.kind() {
-                std::io::ErrorKind::WouldBlock => return seen,
-                std::io::ErrorKind::Interrupted => continue,
-                _ => {
-                    error!("VolumeControl: Volume.dat watch: {e}");
-                    return Seen::Failed;
-                }
-            }
-        }
-        if n == 0 {
-            return seen;
-        }
-        // SAFETY: the first `n` bytes of the u32 buffer the kernel filled.
-        let bytes = unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), n as usize) };
-        match inotify_seen(bytes, VOLUME_DAT_NAME) {
-            Seen::Failed => return Seen::Failed,
-            Seen::Changed => seen = Seen::Changed,
-            Seen::Nothing => {}
-        }
+    let drained = inotify::drain(fd, |event| {
+        seen = merge_seen(seen, event_seen(&event, VOLUME_DAT_NAME));
+    });
+    if let Err(e) = drained {
+        error!("VolumeControl: Volume.dat watch: {e}");
+        return Seen::Failed;
+    }
+    seen
+}
+
+/// What an inotify event says about the file `name`: written or moved
+/// there (or events lost: `IN_Q_OVERFLOW`), or the watch gone
+/// (`IN_IGNORED`: the folder was removed or unmounted).
+#[cfg(target_os = "linux")]
+fn event_seen(event: &inotify::Event<'_>, name: &str) -> Seen {
+    if event.mask & libc::IN_IGNORED != 0 {
+        Seen::Failed
+    } else if event.mask & libc::IN_Q_OVERFLOW != 0 || event.name == name.as_bytes() {
+        Seen::Changed
+    } else {
+        Seen::Nothing
     }
 }
 
-/// What a buffer of inotify events says about the file `name`: written or
-/// moved there (or events lost: `IN_Q_OVERFLOW`), or the watch gone
-/// (`IN_IGNORED`: the folder was removed or unmounted).
+/// The result of two events: a failure wins, then a change.
 #[cfg(target_os = "linux")]
-fn inotify_seen(mut bytes: &[u8], name: &str) -> Seen {
-    let u32_at = |b: &[u8], at: usize| u32::from_ne_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]);
-    let mut seen = Seen::Nothing;
-    // struct inotify_event: wd, mask, cookie, len, name[len] (NUL-padded)
-    while bytes.len() >= 16 {
-        let mask = u32_at(bytes, 4);
-        let end = (16 + u32_at(bytes, 12) as usize).min(bytes.len());
-        let event_name = &bytes[16..end];
-        let event_name = &event_name[..event_name
-            .iter()
-            .position(|&c| c == 0)
-            .unwrap_or(event_name.len())];
-        if mask & libc::IN_IGNORED != 0 {
-            return Seen::Failed;
-        }
-        if mask & libc::IN_Q_OVERFLOW != 0 || event_name == name.as_bytes() {
-            seen = Seen::Changed;
-        }
-        bytes = &bytes[end..];
+fn merge_seen(a: Seen, b: Seen) -> Seen {
+    match (a, b) {
+        (Seen::Failed, _) | (_, Seen::Failed) => Seen::Failed,
+        (Seen::Changed, _) | (_, Seen::Changed) => Seen::Changed,
+        _ => Seen::Nothing,
     }
+}
+
+/// What a buffer of inotify events says about the file `name` (see
+/// [`event_seen`]).
+#[cfg(all(test, target_os = "linux"))]
+fn inotify_seen(bytes: &[u8], name: &str) -> Seen {
+    let mut seen = Seen::Nothing;
+    inotify::parse(bytes, &mut |event| {
+        seen = merge_seen(seen, event_seen(&event, name));
+    });
     seen
 }
 
@@ -325,29 +315,9 @@ fn inotify_seen(mut bytes: &[u8], name: &str) -> Seen {
 /// folder of `path`.
 #[cfg(target_os = "linux")]
 fn watch_folder_of(path: &std::path::Path) -> std::io::Result<std::os::fd::OwnedFd> {
-    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
-    use std::os::unix::ffi::OsStrExt;
     let dir = path.parent().unwrap_or(std::path::Path::new("."));
-    let dir = std::ffi::CString::new(dir.as_os_str().as_bytes())
-        .map_err(|_| std::io::Error::from(std::io::ErrorKind::InvalidInput))?;
-    // SAFETY: plain syscall; the result is checked.
-    let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
-    if fd < 0 {
-        return Err(std::io::Error::last_os_error());
-    }
-    // SAFETY: a fresh descriptor nothing else owns.
-    let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-    // SAFETY: a valid descriptor and a NUL-terminated path.
-    let wd = unsafe {
-        libc::inotify_add_watch(
-            fd.as_raw_fd(),
-            dir.as_ptr(),
-            libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO,
-        )
-    };
-    if wd < 0 {
-        return Err(std::io::Error::last_os_error());
-    }
+    let fd = inotify::init()?;
+    inotify::add_watch(&fd, dir, libc::IN_CLOSE_WRITE | libc::IN_MOVED_TO)?;
     Ok(fd)
 }
 

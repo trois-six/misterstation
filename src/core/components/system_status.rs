@@ -154,48 +154,13 @@ pub fn query_ip_address() -> Option<String> {
 /// The IPv4 and IPv6 addresses of the network links (`getifaddrs`, in its
 /// order); `None` when they can't be read.
 fn link_addresses() -> Option<Vec<std::net::IpAddr>> {
-    let mut ifap: *mut libc::ifaddrs = std::ptr::null_mut();
-    // SAFETY: ifap is a valid out pointer; the list is freed below.
-    if unsafe { libc::getifaddrs(&mut ifap) } != 0 {
-        return None;
-    }
-    let mut addresses = Vec::new();
-    let mut cur = ifap;
-    while !cur.is_null() {
-        // SAFETY: cur is a node of the list getifaddrs returned.
-        let ifa = unsafe { &*cur };
-        cur = ifa.ifa_next;
-        if ifa.ifa_addr.is_null() || ifa.ifa_name.is_null() {
-            continue;
-        }
-        // SAFETY: ifa_name is a C string of the list.
-        let name = unsafe { std::ffi::CStr::from_ptr(ifa.ifa_name) };
-        if !is_link_name(&name.to_string_lossy()) {
-            continue;
-        }
-        // SAFETY: ifa_addr points to a sockaddr of the family it says.
-        let addr = unsafe {
-            match i32::from((*ifa.ifa_addr).sa_family) {
-                libc::AF_INET => {
-                    let sin = &*(ifa.ifa_addr as *const libc::sockaddr_in);
-                    Some(std::net::IpAddr::V4(std::net::Ipv4Addr::from(
-                        u32::from_be(sin.sin_addr.s_addr),
-                    )))
-                }
-                libc::AF_INET6 => {
-                    let sin6 = &*(ifa.ifa_addr as *const libc::sockaddr_in6);
-                    Some(std::net::IpAddr::V6(std::net::Ipv6Addr::from(
-                        sin6.sin6_addr.s6_addr,
-                    )))
-                }
-                _ => None,
-            }
-        };
-        addresses.extend(addr);
-    }
-    // SAFETY: ifap came from getifaddrs.
-    unsafe { libc::freeifaddrs(ifap) };
-    Some(addresses)
+    let list = crate::core::sys::ifaddrs::list().ok()?;
+    Some(
+        list.into_iter()
+            .filter(|a| is_link_name(&a.name))
+            .filter_map(|a| a.addr)
+            .collect(),
+    )
 }
 
 /// The kernel's change reports for the window's network and battery
@@ -216,8 +181,12 @@ fn link_addresses() -> Option<Vec<std::net::IpAddr>> {
 #[cfg(target_os = "linux")]
 pub mod events {
     use std::io;
-    use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+    use std::os::fd::{BorrowedFd, OwnedFd};
 
+    use rustix::io::Errno;
+    use rustix::net::RecvFlags;
+
+    use crate::core::sys::{self, Netlink};
     use crate::core::wait_fds::Seen;
 
     const RTMGRP_LINK: u32 = 0x1;
@@ -243,49 +212,18 @@ pub mod events {
     /// `sizeof(struct ifinfomsg)`.
     const IFINFOMSG_LEN: usize = 16;
 
-    fn netlink_socket(protocol: libc::c_int, groups: u32) -> io::Result<OwnedFd> {
-        // SAFETY: plain syscall; the result is checked.
-        let fd = unsafe {
-            libc::socket(
-                libc::AF_NETLINK,
-                libc::SOCK_RAW | libc::SOCK_CLOEXEC | libc::SOCK_NONBLOCK,
-                protocol,
-            )
-        };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        // SAFETY: a fresh descriptor nothing else owns.
-        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-        // SAFETY: all-zero is a valid sockaddr_nl.
-        let mut addr: libc::sockaddr_nl = unsafe { std::mem::zeroed() };
-        addr.nl_family = libc::AF_NETLINK as libc::sa_family_t;
-        addr.nl_groups = groups;
-        // SAFETY: a valid address of the given size.
-        let r = unsafe {
-            libc::bind(
-                fd.as_raw_fd(),
-                (&raw const addr).cast(),
-                size_of::<libc::sockaddr_nl>() as libc::socklen_t,
-            )
-        };
-        if r < 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(fd)
-    }
-
     /// The network changes socket.
     pub fn route_socket() -> io::Result<OwnedFd> {
-        netlink_socket(
-            libc::NETLINK_ROUTE,
+        sys::netlink_socket(
+            Netlink::Route,
             RTMGRP_LINK | RTMGRP_IPV4_IFADDR | RTMGRP_IPV4_ROUTE,
+            true,
         )
     }
 
     /// The battery changes socket.
     pub fn uevent_socket() -> io::Result<OwnedFd> {
-        netlink_socket(libc::NETLINK_KOBJECT_UEVENT, UEVENT_KERNEL_GROUP)
+        sys::netlink_socket(Netlink::KobjectUevent, UEVENT_KERNEL_GROUP, true)
     }
 
     /// Reads every pending datagram; [`Seen::Changed`] when `matters` held
@@ -294,30 +232,21 @@ pub mod events {
         let mut buf = [0u8; 8192];
         let mut seen = Seen::Nothing;
         loop {
-            // SAFETY: receives into a valid buffer of its size.
-            let n = unsafe {
-                libc::recv(
-                    fd.as_raw_fd(),
-                    buf.as_mut_ptr().cast(),
-                    buf.len(),
-                    libc::MSG_DONTWAIT | libc::MSG_TRUNC,
-                )
-            };
-            if n < 0 {
-                let e = io::Error::last_os_error();
-                match e.raw_os_error() {
-                    Some(libc::EAGAIN) => return seen,
-                    Some(libc::EINTR) => continue,
-                    // messages were dropped: the state may have changed
-                    Some(libc::ENOBUFS) => seen = Seen::Changed,
-                    _ => {
-                        log::error!("netlink: {e}");
-                        return Seen::Failed;
-                    }
+            let flags = RecvFlags::DONTWAIT | RecvFlags::TRUNC;
+            let n = match rustix::net::recv(fd, &mut buf, flags) {
+                Ok((_, n)) => n,
+                Err(Errno::AGAIN) => return seen,
+                Err(Errno::INTR) => continue,
+                // messages were dropped: the state may have changed
+                Err(Errno::NOBUFS) => {
+                    seen = Seen::Changed;
+                    continue;
                 }
-                continue;
-            }
-            let n = n as usize;
+                Err(e) => {
+                    log::error!("netlink: {}", io::Error::from(e));
+                    return Seen::Failed;
+                }
+            };
             if n > buf.len() || matters(&buf[..n]) {
                 seen = Seen::Changed;
             }

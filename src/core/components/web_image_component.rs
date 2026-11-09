@@ -733,13 +733,8 @@ mod tests {
                 start.elapsed() < std::time::Duration::from_secs(20),
                 "woken"
             );
-            let mut p = libc::pollfd {
-                fd: power_saver::refresh_fd().unwrap(),
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            // SAFETY: one valid pollfd.
-            assert_eq!(unsafe { libc::poll(&raw mut p, 1, 20_000) }, 1, "woken");
+            let fd = power_saver::refresh_eventfd().unwrap();
+            assert!(crate::core::sys::poll_in(fd, 20_000).unwrap(), "woken");
             assert!(power_saver::take_refresh_event());
             // the woken frame shows the image
             c.update(16);

@@ -58,9 +58,9 @@ pub fn poll(fds: &mut [libc::pollfd], timeout_ms: i32) -> io::Result<usize> {
 }
 
 /// The `pollfd` entry waiting for `fd` to be readable.
-pub fn poll_entry(fd: &impl AsRawFd) -> libc::pollfd {
+pub fn poll_entry(fd: impl AsFd) -> libc::pollfd {
     libc::pollfd {
-        fd: fd.as_raw_fd(),
+        fd: fd.as_fd().as_raw_fd(),
         events: libc::POLLIN,
         revents: 0,
     }
@@ -70,7 +70,7 @@ pub fn poll_entry(fd: &impl AsRawFd) -> libc::pollfd {
 /// milliseconds (negative: forever). `Ok(true)` when it has events
 /// (readable, hung up or failed), `Ok(false)` on timeout.
 pub fn poll_in(fd: impl AsFd, timeout_ms: i32) -> io::Result<bool> {
-    let mut p = [poll_entry(&fd.as_fd())];
+    let mut p = [poll_entry(fd)];
     poll(&mut p, timeout_ms).map(|n| n > 0)
 }
 

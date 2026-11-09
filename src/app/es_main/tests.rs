@@ -1504,29 +1504,22 @@ fn no_song_or_no_background_music_opens_no_device() {
     assert_eq!(MusicHome::opens(), opens);
 }
 
-/// A `SIGTERM` (the handler, called directly) is taken once, and its
-/// wake-up, which ends the backends' wait for events, is drained with it.
+/// A `SIGTERM` (what the handler does, run directly) is taken once, and
+/// its wake-up, which ends the backends' wait for events, is drained with
+/// it.
 #[cfg(target_os = "linux")]
 #[test]
 fn term_signal_is_a_quit_request_that_wakes_the_wait() {
     let _lock = crate::core::test_lock::lock();
-    power_saver::enable_refresh_events();
-    let fd = power_saver::refresh_fd().unwrap();
-    let readable = || {
-        let mut p = libc::pollfd {
-            fd,
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        // SAFETY: one valid pollfd, no wait.
-        unsafe { libc::poll(&mut p, 1, 0) == 1 }
-    };
+    install_term_signal_handler();
+    let fd = power_saver::refresh_eventfd().unwrap();
+    let readable = || crate::core::sys::poll_in(fd, 0).unwrap();
     // a refresh event left by another test
     while power_saver::take_refresh_event() {}
     assert!(!take_term_request());
     assert!(!readable());
 
-    on_term_signal(libc::SIGTERM);
+    crate::core::sys::signal::simulate(libc::SIGTERM);
     assert!(readable(), "the wait for events ends");
     assert!(EsLoop::quit_requested());
     assert!(!readable(), "the wake-up is drained");

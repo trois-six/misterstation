@@ -59,7 +59,6 @@
 
 use std::cell::{Cell, RefCell};
 use std::io::{ErrorKind, Read, Write};
-use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -501,14 +500,9 @@ fn is_executable(path: &Path) -> bool {
 }
 
 /// Sets `O_NONBLOCK` on a pipe end.
-fn set_nonblocking(fd: &impl AsRawFd) {
-    let fd = fd.as_raw_fd();
-    // SAFETY: fcntl on a file descriptor we own.
-    unsafe {
-        let flags = libc::fcntl(fd, libc::F_GETFL);
-        if flags >= 0 {
-            libc::fcntl(fd, libc::F_SETFL, flags | libc::O_NONBLOCK);
-        }
+fn set_nonblocking(fd: &impl std::os::fd::AsFd) {
+    if let Ok(flags) = rustix::fs::fcntl_getfl(fd) {
+        let _ = rustix::fs::fcntl_setfl(fd, flags | rustix::fs::OFlags::NONBLOCK);
     }
 }
 

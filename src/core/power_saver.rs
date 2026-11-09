@@ -294,7 +294,7 @@ static REFRESH_HOOK: Mutex<Option<fn()>> = Mutex::new(None);
 
 /// The `eventfd` ending the evdev backend's `poll`.
 #[cfg(target_os = "linux")]
-static REFRESH_FD: OnceLock<std::os::fd::OwnedFd> = OnceLock::new();
+static REFRESH_FD: OnceLock<super::sys::EventFd> = OnceLock::new();
 
 /// Creates the wake descriptor (once). Called on the UI thread by the first
 /// user of cross-thread events (`window::ui_thread`), before the main loop
@@ -302,20 +302,13 @@ static REFRESH_FD: OnceLock<std::os::fd::OwnedFd> = OnceLock::new();
 pub fn enable_refresh_events() {
     #[cfg(target_os = "linux")]
     if REFRESH_FD.get().is_none() {
-        use std::os::fd::FromRawFd;
-        // SAFETY: plain syscall; the result is checked before use.
-        let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
-        if fd < 0 {
-            log::error!(
-                "PowerSaver: eventfd failed: {}",
-                std::io::Error::last_os_error()
-            );
-            return;
+        match super::sys::EventFd::new() {
+            // only the UI thread creates it; a lost race just closes `fd`
+            Ok(fd) => {
+                let _ = REFRESH_FD.set(fd);
+            }
+            Err(e) => log::error!("PowerSaver: eventfd failed: {e}"),
         }
-        // SAFETY: `fd` is a fresh descriptor nothing else owns.
-        let fd = unsafe { std::os::fd::OwnedFd::from_raw_fd(fd) };
-        // only the UI thread creates it; a lost race just closes `fd`
-        let _ = REFRESH_FD.set(fd);
     }
 }
 
@@ -328,6 +321,13 @@ pub fn enable_refresh_events() {
 pub fn refresh_fd() -> Option<std::os::fd::RawFd> {
     use std::os::fd::AsRawFd;
     REFRESH_FD.get().map(AsRawFd::as_raw_fd)
+}
+
+/// The wake descriptor itself, for a signal handler that ends the main
+/// loop's wait (see [`refresh_fd`]).
+#[cfg(target_os = "linux")]
+pub fn refresh_eventfd() -> Option<&'static super::sys::EventFd> {
+    REFRESH_FD.get()
 }
 
 /// Registers the backend's wake hook (see [`REFRESH_HOOK`]). The hook runs
@@ -362,10 +362,8 @@ pub fn push_refresh_event() {
         return;
     }
     #[cfg(target_os = "linux")]
-    if let Some(fd) = refresh_fd() {
-        let one: u64 = 1;
-        // SAFETY: writes the 8 bytes of a valid u64 to an eventfd.
-        let _ = unsafe { libc::write(fd, (&raw const one).cast(), 8) };
+    if let Some(fd) = REFRESH_FD.get() {
+        fd.signal();
     }
     #[cfg(not(target_os = "linux"))]
     REFRESH_WAKE.store(true, Ordering::Release);
@@ -391,12 +389,7 @@ static REFRESH_WAKE: AtomicBool = AtomicBool::new(false);
 pub fn take_refresh_wake() -> bool {
     #[cfg(target_os = "linux")]
     {
-        let Some(fd) = refresh_fd() else {
-            return false;
-        };
-        let mut value: u64 = 0;
-        // SAFETY: reads 8 bytes into a valid u64 from a non-blocking eventfd.
-        unsafe { libc::read(fd, (&raw mut value).cast(), 8) == 8 }
+        REFRESH_FD.get().is_some_and(|fd| fd.take().is_some())
     }
     #[cfg(not(target_os = "linux"))]
     {
@@ -411,10 +404,8 @@ pub fn take_refresh_event() -> bool {
         return false;
     }
     #[cfg(target_os = "linux")]
-    if let Some(fd) = refresh_fd() {
-        let mut value: u64 = 0;
-        // SAFETY: reads 8 bytes into a valid u64 from a non-blocking eventfd.
-        let _ = unsafe { libc::read(fd, (&raw mut value).cast(), 8) };
+    if let Some(fd) = REFRESH_FD.get() {
+        let _ = fd.take();
     }
     true
 }
@@ -635,16 +626,7 @@ mod tests {
         .unwrap();
         assert_eq!(HOOK_CALLS.load(Ordering::SeqCst), 1);
         #[cfg(target_os = "linux")]
-        {
-            let fd = refresh_fd().unwrap();
-            let mut p = libc::pollfd {
-                fd,
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            // SAFETY: one valid pollfd.
-            assert_eq!(unsafe { libc::poll(&raw mut p, 1, 0) }, 1);
-        }
+        assert!(crate::core::sys::poll_in(refresh_eventfd().unwrap(), 0).unwrap());
         // a backend's poll reports the wake-up once, the frame still takes
         // the pushed work
         assert!(take_refresh_wake());
@@ -655,15 +637,7 @@ mod tests {
         assert!(!take_refresh_event());
         assert!(!take_refresh_wake());
         #[cfg(target_os = "linux")]
-        {
-            let mut p = libc::pollfd {
-                fd: refresh_fd().unwrap(),
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            // SAFETY: one valid pollfd.
-            assert_eq!(unsafe { libc::poll(&raw mut p, 1, 0) }, 0);
-        }
+        assert!(!crate::core::sys::poll_in(refresh_eventfd().unwrap(), 0).unwrap());
 
         // the loop is not waiting while held or disabled: nothing to wake
         hold();

@@ -11,47 +11,24 @@
 //! fail, `getline` then leaves its string untouched).
 
 use std::io::{BufRead, Write};
-use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::app::system_data::{self, SystemData, SystemDataRef};
+use crate::core::sys::signal;
 
 /// `SIGINT` was received: the reading thread quits at its next read.
-static INTERRUPTED: AtomicBool = AtomicBool::new(false);
-/// The thread reading the terminal (its kernel thread id), 0 before the
-/// handler is installed.
-static READER_TID: AtomicI64 = AtomicI64::new(0);
-
-/// The calling thread's kernel id (`gettid`, async-signal-safe).
-fn thread_id() -> i64 {
-    // SAFETY: gettid takes no argument and cannot fail.
-    i64::from(unsafe { libc::syscall(libc::SYS_gettid) } as i32)
-}
-
+///
 /// `void handle_interrupt_signal(int)`, installed for `SIGINT`.
 ///
 /// ES bug fixed: ES logs, deletes the systems (saving their gamelists)
 /// and exits from the handler itself, none of which may run in a signal
 /// handler (the allocator, the log's lock, a thread's own system vector
-/// when the signal lands on another thread). The handler only records the
-/// signal, and makes sure it reaches the reading thread, whose read then
-/// fails with `EINTR` (the handler is installed without `SA_RESTART`):
-/// that thread does ES's work ([`quit_if_interrupted`]).
-extern "C" fn handle_interrupt_signal(_p: libc::c_int) {
-    INTERRUPTED.store(true, Ordering::SeqCst);
-    let reader = READER_TID.load(Ordering::SeqCst);
-    if reader != 0 && reader != thread_id() {
-        // SAFETY: tgkill(2) with this process' id and one of its threads;
-        // a plain system call, async-signal-safe.
-        unsafe {
-            libc::syscall(
-                libc::SYS_tgkill,
-                libc::getpid(),
-                reader as libc::pid_t,
-                libc::SIGINT,
-            );
-        }
-    }
-}
+/// when the signal lands on another thread). The handler
+/// (`core::sys::signal`) only records the signal, and makes sure it
+/// reaches the reading thread, whose read then fails with `EINTR` (the
+/// handler is installed without `SA_RESTART`): that thread does ES's work
+/// ([`quit_if_interrupted`]).
+static INTERRUPTED: AtomicBool = AtomicBool::new(false);
 
 /// What ES's handler does, on the reading thread once a read was
 /// interrupted: log, delete the systems (their gamelists saved), exit.
@@ -70,17 +47,15 @@ fn quit_if_interrupted() {
 }
 
 /// `signal(SIGINT, handle_interrupt_signal)`, without `SA_RESTART` (see
-/// [`handle_interrupt_signal`]); the calling thread is the one reading.
+/// [`INTERRUPTED`]); the calling thread is the one reading.
 fn install_interrupt_handler() {
-    READER_TID.store(thread_id(), Ordering::SeqCst);
-    // SAFETY: a zeroed sigaction is valid; the handler only touches
-    // atomics and makes a system call.
-    unsafe {
-        let mut action: libc::sigaction = std::mem::zeroed();
-        action.sa_sigaction = handle_interrupt_signal as extern "C" fn(libc::c_int) as usize;
-        libc::sigemptyset(&mut action.sa_mask);
-        action.sa_flags = 0;
-        libc::sigaction(libc::SIGINT, &action, std::ptr::null_mut());
+    let catch = signal::Catch {
+        flag: &INTERRUPTED,
+        wake: None,
+        thread: Some(signal::thread_id()),
+    };
+    if let Err(e) = signal::catch(libc::SIGINT, catch) {
+        log::error!("sigaction SIGINT: {e}");
     }
 }
 
@@ -662,17 +637,14 @@ mod tests {
             // exits
             let _lock = test_home_lock();
             with_system_vector(Vec::clear);
-            let mut fds = [0; 2];
-            // SAFETY: pipe(2) with a valid array of two descriptors.
-            assert_eq!(unsafe { libc::pipe(fds.as_mut_ptr()) }, 0);
-            // SAFETY: the read end is ours alone from here.
-            let read_end =
-                unsafe { <std::fs::File as std::os::fd::FromRawFd>::from_raw_fd(fds[0]) };
+            // the write end stays open: the read blocks until the signal
+            let (read_end, _write_end) =
+                rustix::pipe::pipe_with(rustix::pipe::PipeFlags::CLOEXEC).unwrap();
+            let read_end = std::fs::File::from(read_end);
             install_interrupt_handler();
             std::thread::spawn(|| {
                 std::thread::sleep(std::time::Duration::from_millis(100));
-                // SAFETY: kill(2) on this process.
-                unsafe { libc::kill(libc::getpid(), libc::SIGINT) };
+                signal::raise_in_process(libc::SIGINT).unwrap();
             });
             let mut cin = Cin::new(std::io::BufReader::new(read_end));
             let mut line = String::new();

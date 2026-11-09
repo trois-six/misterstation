@@ -97,8 +97,7 @@ pub fn run_system_command(cmd_utf8: &str) -> i32 {
     let Ok(cmd) = CString::new(cmd) else {
         return -1;
     };
-    // SAFETY: `cmd` is a valid NUL-terminated string.
-    unsafe { libc::system(cmd.as_ptr()) }
+    super::sys::shell(&cmd)
 }
 
 /// The shell of the game command [`run_game_command`] runs, 0 when none.
