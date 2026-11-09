@@ -1041,24 +1041,34 @@ pub fn is_executable(path: &str) -> bool {
 /// target. Readers see either the old or the new content.
 ///
 /// A symlinked target is resolved first so the link itself is kept; the
-/// permissions of an existing target are kept. When the directory refuses
-/// the temporary file or the rename (read-only folder holding a writable
-/// file, some network file systems), falls back to writing in place.
+/// permissions of an existing target are kept. When the directory or the
+/// file system refuses the temporary file, its permissions or the rename
+/// (read-only folder holding a writable file, some network file systems),
+/// falls back to writing in place. A failed write or sync of the data
+/// (full disk, I/O error) never does: the target is left untouched and the
+/// error returned.
 ///
 /// The written file is recorded in the [`exists`] cache and in the listing
 /// of its folder (ES quirk fixed: a file that did not exist when first
 /// asked for stayed missing after ES wrote it, which Batocera's gamelists
 /// next to the ROMs would hit).
 pub fn write_file_atomic(path: &str, data: &[u8]) -> std::io::Result<()> {
-    let result = write_file_atomic_inner(path, data);
+    let result = write_file_atomic_inner(path, data, |file, data| {
+        std::io::Write::write_all(file, data)
+    });
     if result.is_ok() {
         note_file_created(path);
     }
     result
 }
 
-fn write_file_atomic_inner(path: &str, data: &[u8]) -> std::io::Result<()> {
-    use std::io::Write;
+/// [`write_file_atomic`] writing the data into the temporary file with
+/// `write` (the tests make it fail).
+fn write_file_atomic_inner(
+    path: &str,
+    data: &[u8],
+    write: fn(&mut std::fs::File, &[u8]) -> std::io::Result<()>,
+) -> std::io::Result<()> {
     use std::sync::atomic::{AtomicU32, Ordering};
 
     static COUNTER: AtomicU32 = AtomicU32::new(0);
@@ -1082,14 +1092,19 @@ fn write_file_atomic_inner(path: &str, data: &[u8]) -> std::io::Result<()> {
     ));
     let tmp = std::path::PathBuf::from(tmp_name);
 
+    // the error, and whether it is a refusal of the folder or the file
+    // system that writing in place may not meet (`false`: a data error)
+    let mut created = false;
     let written = (|| {
-        let mut file = std::fs::File::create(&tmp)?;
-        file.write_all(data)?;
+        let refused = |e: std::io::Error| (is_refusal(&e), e);
+        let mut file = std::fs::File::create(&tmp).map_err(refused)?;
+        created = true;
+        write(&mut file, data).map_err(|e| (false, e))?;
         if let Some(permissions) = &permissions {
-            file.set_permissions(permissions.clone())?;
+            file.set_permissions(permissions.clone()).map_err(refused)?;
         }
-        file.sync_all()?;
-        std::fs::rename(&tmp, &target)
+        file.sync_all().map_err(|e| (false, e))?;
+        std::fs::rename(&tmp, &target).map_err(refused)
     })();
     match written {
         Ok(()) => {
@@ -1105,11 +1120,38 @@ fn write_file_atomic_inner(path: &str, data: &[u8]) -> std::io::Result<()> {
             }
             Ok(())
         }
-        Err(_) => {
-            let _ = std::fs::remove_file(&tmp);
-            std::fs::write(&target, data)
+        Err((refusal, e)) => {
+            if created {
+                let _ = std::fs::remove_file(&tmp);
+            }
+            // a full disk or an I/O error would truncate the target in
+            // place: only a refusal falls back
+            if refusal {
+                std::fs::write(&target, data)
+            } else {
+                Err(e)
+            }
         }
     }
+}
+
+/// Whether `e` is the folder or the file system refusing a temporary file,
+/// its permissions or a rename (no write access to the folder, a file
+/// system without them), which a write in place may not meet; not a lack of
+/// space or an I/O error.
+fn is_refusal(e: &std::io::Error) -> bool {
+    matches!(
+        e.raw_os_error(),
+        Some(
+            libc::EACCES
+                | libc::EPERM
+                | libc::EXDEV
+                | libc::EOPNOTSUPP
+                | libc::EINVAL
+                | libc::ENOSYS
+                | libc::ENAMETOOLONG
+        )
+    )
 }
 
 /// The test lock (see [`crate::core::test_lock`]), under the name the
@@ -1173,6 +1215,52 @@ mod tests {
         assert_eq!(std::fs::read(&created).unwrap(), b"x");
         // a missing folder is an error, like ES's failed open
         assert!(write_file_atomic(&format!("{base}/missing/a.cfg"), b"x").is_err());
+    }
+
+    /// A full disk while writing the temporary file leaves the target as it
+    /// was (it used to be truncated by the in-place fallback).
+    #[test]
+    fn write_file_atomic_keeps_the_target_when_the_data_cannot_be_written() {
+        let (_dir, base) = tmp();
+        let file = format!("{base}/gamelist.xml");
+        std::fs::write(&file, "old").unwrap();
+
+        let error = write_file_atomic_inner(&file, b"new content", |file, data| {
+            std::io::Write::write_all(file, &data[..3])?;
+            Err(std::io::Error::from_raw_os_error(libc::ENOSPC))
+        })
+        .unwrap_err();
+
+        assert_eq!(error.raw_os_error(), Some(libc::ENOSPC));
+        assert_eq!(std::fs::read(&file).unwrap(), b"old");
+        let names: Vec<_> = std::fs::read_dir(&base)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(names, ["gamelist.xml"]);
+    }
+
+    /// A folder refusing the temporary file (no write access to it) still
+    /// gets its writable file written, in place.
+    #[test]
+    fn write_file_atomic_writes_in_place_when_the_folder_refuses() {
+        let (_dir, base) = tmp();
+        let folder = format!("{base}/ro");
+        std::fs::create_dir(&folder).unwrap();
+        let file = format!("{folder}/es_settings.cfg");
+        std::fs::write(&file, "old content").unwrap();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+        // root ignores the folder's permissions: nothing to check then
+        let refused = std::fs::File::create(format!("{folder}/probe")).is_err();
+
+        let result = write_file_atomic(&file, b"new");
+
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        result.unwrap();
+        assert_eq!(std::fs::read(&file).unwrap(), b"new");
+        if refused {
+            assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 1);
+        }
     }
 
     fn tmp() -> (tempfile::TempDir, String) {
