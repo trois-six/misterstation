@@ -103,7 +103,7 @@ fn stream(mut reader: impl Read, limit: u64, mut f: impl FnMut(&[u8])) -> io::Re
 }
 
 /// The MD5 of what `reader` yields, lower-case hex.
-fn md5_of(reader: impl Read) -> io::Result<String> {
+pub(crate) fn md5_of(reader: impl Read) -> io::Result<String> {
     let mut md5 = md5::Context::new();
     stream(reader, u64::MAX, |chunk| md5.consume(chunk))?;
     Ok(format!("{:x}", md5.finalize()))

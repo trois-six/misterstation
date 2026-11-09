@@ -93,22 +93,6 @@ impl Url {
     }
 }
 
-/// CRC-32 (zlib's, as `mz_crc32`) of `data`.
-fn crc32(data: &[u8]) -> u32 {
-    let mut crc = !0u32;
-    for &b in data {
-        crc ^= u32::from(b);
-        for _ in 0..8 {
-            crc = if crc & 1 != 0 {
-                (crc >> 1) ^ 0xEDB8_8320
-            } else {
-                crc >> 1
-            };
-        }
-    }
-    !crc
-}
-
 /// Where a URL is cached: `~/.emulationstation/tmp/<host>/<path>`, plus
 /// `-<CRC32 of the query>` when there is a query. `None` when the URL has
 /// no host or path (Batocera then keeps the current image).
@@ -130,7 +114,7 @@ fn cache_path(url: &str) -> Option<String> {
     let query_crc = if uri.query.is_empty() {
         String::new()
     } else {
-        format!("-{:08X}", crc32(uri.query.as_bytes()))
+        format!("-{:08X}", crc32fast::hash(uri.query.as_bytes()))
     };
 
     Some(format!(
@@ -609,7 +593,6 @@ mod tests {
             Some(format!("{home}/.emulationstation/tmp/media.example.com/a/B.png").as_str())
         );
         // zlib's CRC-32 of the query, 8 uppercase hex digits
-        assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
         assert_eq!(
             cache_path("http://h/i.png?123456789").as_deref(),
             Some(format!("{home}/.emulationstation/tmp/h/i.png-CBF43926").as_str())

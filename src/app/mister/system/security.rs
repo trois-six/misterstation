@@ -31,48 +31,7 @@ use super::persist;
 use super::services::{
     self, Cmd, HOST_KEY_TYPES, Host, Result, SMBPASSWD, SSH_KEYGEN, ServiceError, ServiceState,
 };
-
-// ---------------------------------------------------------------------
-// Base64
-// ---------------------------------------------------------------------
-
-const STD64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-
-/// Standard base64 (RFC 4648) without padding, as OpenSSH prints
-/// fingerprints.
-pub fn base64_encode_nopad(data: &[u8]) -> String {
-    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-    for chunk in data.chunks(3) {
-        let b = [
-            chunk[0],
-            chunk.get(1).copied().unwrap_or(0),
-            chunk.get(2).copied().unwrap_or(0),
-        ];
-        let w = u32::from(b[0]) << 16 | u32::from(b[1]) << 8 | u32::from(b[2]);
-        for i in 0..=chunk.len() {
-            out.push(STD64[(w >> (18 - 6 * i) & 0x3f) as usize] as char);
-        }
-    }
-    out
-}
-
-/// Standard base64, padding optional; `None` on any other character.
-pub fn base64_decode(text: &str) -> Option<Vec<u8>> {
-    let text = text.trim_end_matches('=');
-    let mut out = Vec::with_capacity(text.len() * 3 / 4);
-    let (mut acc, mut bits) = (0u32, 0u32);
-    for c in text.bytes() {
-        let v = STD64.iter().position(|&x| x == c)? as u32;
-        acc = acc << 6 | v;
-        bits += 6;
-        if bits >= 8 {
-            bits -= 8;
-            out.push((acc >> bits) as u8);
-            acc &= (1 << bits) - 1;
-        }
-    }
-    Some(out)
-}
+use crate::core::utils::base64;
 
 // ---------------------------------------------------------------------
 // SHA-crypt
@@ -600,9 +559,9 @@ pub const SHARED_HOST_KEYS: [&str; 4] = [
 /// The OpenSSH fingerprint (`SHA256:` + base64 of the key blob's SHA-256)
 /// of a public key line (`type base64 comment`).
 pub fn fingerprint(public_key: &str) -> Option<String> {
-    let blob = base64_decode(public_key.split_ascii_whitespace().nth(1)?)?;
+    let blob = base64::decode(public_key.split_ascii_whitespace().nth(1)?)?;
     let d = digest(&ring::digest::SHA256, &[&blob]);
-    Some(format!("SHA256:{}", base64_encode_nopad(d.as_ref())))
+    Some(format!("SHA256:{}", base64::encode(d.as_ref(), false)))
 }
 
 /// A host key of `/etc/ssh`.
@@ -982,17 +941,6 @@ mod tests {
         assert_eq!(a.split('$').nth(2).unwrap().len(), 16);
         assert_eq!(a.len(), 3 + 16 + 1 + 43);
         assert_eq!(verify("secret", &a), Some(true));
-    }
-
-    #[test]
-    fn base64_round_trips() {
-        for data in [&b""[..], b"f", b"fo", b"foo", b"foob", b"fooba", b"foobar"] {
-            let enc = base64_encode_nopad(data);
-            assert_eq!(base64_decode(&enc).unwrap(), data);
-        }
-        assert_eq!(base64_encode_nopad(b"foob"), "Zm9vYg");
-        assert_eq!(base64_decode("Zm9vYg==").unwrap(), b"foob");
-        assert_eq!(base64_decode("Zm9v!"), None);
     }
 
     #[test]

@@ -265,18 +265,7 @@ pub fn create_new_file(path: &Path) -> io::Result<File> {
 
 /// MD5 of a file (hex), `None` when it cannot be read.
 pub fn md5_file(path: &Path) -> Option<String> {
-    let mut f = File::open(path).ok()?;
-    let mut ctx = md5::Context::new();
-    let mut buf = vec![0u8; CHUNK];
-    loop {
-        match f.read(&mut buf) {
-            Ok(0) => break,
-            Ok(n) => ctx.consume(&buf[..n]),
-            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-            Err(_) => return None,
-        }
-    }
-    Some(format!("{:x}", ctx.finalize()))
+    crate::app::hasher::md5_of(File::open(path).ok()?).ok()
 }
 
 #[cfg(test)]

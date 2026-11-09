@@ -46,7 +46,7 @@ use crate::app::system_data::SystemData;
 use crate::core::http_req::{HttpReq, HttpReqOptions};
 use crate::core::settings;
 use crate::core::system_conf;
-use crate::core::utils::{file_system_util, string_util, time_util};
+use crate::core::utils::{base64, file_system_util, string_util, time_util};
 
 use super::rapid_json::{Document, Value, get_parse_error_en};
 use super::scraper::{
@@ -300,7 +300,7 @@ pub fn search_urls(params: &ScraperSearchParams) -> Vec<String> {
 
 /// The `auth/token` request options for an account.
 fn token_options(user: &str, pass: &str) -> HttpReqOptions {
-    let basic_auth = super::scraper_engine::base64_encode(format!("{user}:{pass}").as_bytes());
+    let basic_auth = base64::encode(format!("{user}:{pass}").as_bytes(), true);
     HttpReqOptions {
         data_to_post: "&username=".to_owned()
             + &HttpReq::url_encode(user)

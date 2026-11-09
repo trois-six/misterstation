@@ -698,29 +698,6 @@ pub fn remove_html_tags(html: &str) -> String {
     text.trim_matches([' ', '\t', '\r', '\n']).to_owned()
 }
 
-/// Standard base64 (RFC 4648) with padding (`httplib`'s
-/// `base64_encode`, for HTTP Basic authentication).
-pub fn base64_encode(data: &[u8]) -> String {
-    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
-    for chunk in data.chunks(3) {
-        let b = [
-            chunk[0],
-            chunk.get(1).copied().unwrap_or(0),
-            chunk.get(2).copied().unwrap_or(0),
-        ];
-        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
-        for i in 0..4 {
-            if i <= chunk.len() {
-                out.push(char::from(ALPHABET[((n >> (18 - 6 * i)) & 63) as usize]));
-            } else {
-                out.push('=');
-            }
-        }
-    }
-    out
-}
-
 /// The URL an engine requests: its real address, or in tests the local
 /// server ([`test_server::set_base`]) with the same path.
 pub fn engine_url(url: &str) -> String {
@@ -1187,11 +1164,6 @@ mod tests {
         assert_eq!(remove_html_tags(" <p>a <b>b</b></p>\t"), "a b");
         assert_eq!(remove_html_tags("a < b"), "a < b");
         assert_eq!(remove_html_tags(""), "");
-        assert_eq!(base64_encode(b""), "");
-        assert_eq!(base64_encode(b"f"), "Zg==");
-        assert_eq!(base64_encode(b"fo"), "Zm8=");
-        assert_eq!(base64_encode(b"foo"), "Zm9v");
-        assert_eq!(base64_encode(b"user:p@ss"), "dXNlcjpwQHNz");
         assert_eq!(
             engine_url("https://api.igdb.com/v4/games"),
             "https://api.igdb.com/v4/games"
