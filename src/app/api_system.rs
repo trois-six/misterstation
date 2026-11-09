@@ -890,8 +890,22 @@ pub fn get_joysticks_hotkeys_values() -> Vec<String> {
 /// <action>...` (`default` and `none` as the script takes them).
 pub fn set_joysticks_hotkeys(hotkeys: &[Hotkey]) {
     log::debug!("ApiSystem::setJoysticksHotkeys");
+    // Batocera bug fixed: the button (from `hotkeys.keys`, through the
+    // script's XML) went into the command as is; a button that is not a
+    // plain name is left out
+    let button_name = |b: &str| {
+        b.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+    };
     let params: String = hotkeys
         .iter()
+        .filter(|h| {
+            let plain = button_name(&h.button);
+            if !plain {
+                log::warn!("Ignoring the hotkey button {:?}", h.button);
+            }
+            plain
+        })
         .map(|h| format!(" --{} {}", h.button, shell_quote(&h.action)))
         .collect();
     execute_script(&format!("batocera-joysticks-hotkeys {params}"));

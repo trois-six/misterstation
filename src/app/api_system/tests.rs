@@ -615,6 +615,23 @@ fn joysticks_hotkeys_are_read_and_written() {
         take_commands(),
         ["batocera-joysticks-hotkeys  --start 'default' --select 'menu'"]
     );
+    // Batocera bug fixed: a button with shell syntax is left out
+    set_joysticks_hotkeys(&[
+        Hotkey {
+            button: "x;reboot".to_owned(),
+            action: "menu".to_owned(),
+            ..Hotkey::default()
+        },
+        Hotkey {
+            button: "page_up-2".to_owned(),
+            action: "exit".to_owned(),
+            ..Hotkey::default()
+        },
+    ]);
+    assert_eq!(
+        take_commands(),
+        ["batocera-joysticks-hotkeys  --page_up-2 'exit'"]
+    );
 
     // no output, or not XML: nothing
     set_output("batocera-joysticks-hotkeys", &[], 0);

@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T08:02:40Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:17:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -771,7 +771,10 @@ Bluetooth and Wi-Fi screens).
   freezing the actions shown as DEFAULT to the current defaults: it is
   written when a choice changed; in the keyboard-to-pads editor, a new key
   for an input kept the input's former key, so both gave the input once
-  saved while the row showed the new one: the former key is removed.
+  saved while the row showed the new one: the former key is removed;
+  `setJoysticksHotkeys` put each button name (read from `hotkeys.keys`
+  through the script's XML) into the command unquoted: a button that is
+  not made of letters, digits, `_` and `-` is left out, with a warning.
 * The owner's cabinet: `/userdata/system/configs/evmapy/any.keys` (player
   1's hotkeys copied to players 2 to 4) is not touched by JOYSTICKS
   HOTKEYS, which changes player 1's actions in `hotkeys.keys` only; a
