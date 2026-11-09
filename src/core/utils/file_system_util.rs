@@ -1075,6 +1075,18 @@ pub fn write_file_atomic_no_follow(path: &str, data: &[u8]) -> std::io::Result<(
     result
 }
 
+/// Makes a rename in `path`'s folder durable (`fsync` of the folder; the
+/// current folder for a bare name). Best effort: errors are ignored.
+pub fn sync_parent(path: &std::path::Path) {
+    let parent = match path.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => std::path::Path::new("."),
+    };
+    if let Ok(dir) = std::fs::File::open(parent) {
+        let _ = dir.sync_all();
+    }
+}
+
 /// [`write_file_atomic`] (`follow_links`) or
 /// [`write_file_atomic_no_follow`], writing the data into the temporary file
 /// with `write` (the tests make it fail).
@@ -1125,16 +1137,7 @@ fn write_file_atomic_inner(
     })();
     match written {
         Ok(()) => {
-            // make the rename itself durable
-            if let Some(parent) = target.parent()
-                && let Ok(dir) = std::fs::File::open(if parent.as_os_str().is_empty() {
-                    std::path::Path::new(".")
-                } else {
-                    parent
-                })
-            {
-                let _ = dir.sync_all();
-            }
+            sync_parent(&target);
             Ok(())
         }
         Err((refusal, e)) => {

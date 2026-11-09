@@ -16,11 +16,13 @@
 //! (`/media/fat`) has no per-file modes and may refuse `chmod`; a refused
 //! `chmod` is an error only when the mode was asked for.
 
-use std::fs::{File, OpenOptions};
+use std::fs::OpenOptions;
 use std::io::{self, Write};
 use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+
+use crate::core::utils::file_system_util;
 
 /// The temporary file next to `target`: `<target>.<pid>.<n>.tmp`.
 fn temp_path(target: &Path) -> PathBuf {
@@ -93,19 +95,8 @@ fn write_to(target: &Path, data: &[u8], mode: Option<u32>) -> io::Result<()> {
         let _ = std::fs::remove_file(&tmp);
         return Err(e);
     }
-    sync_parent(target);
+    file_system_util::sync_parent(target);
     Ok(())
-}
-
-/// Makes a rename in `path`'s directory durable.
-fn sync_parent(path: &Path) {
-    let parent = match path.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p,
-        _ => Path::new("."),
-    };
-    if let Ok(dir) = File::open(parent) {
-        let _ = dir.sync_all();
-    }
 }
 
 #[cfg(test)]
