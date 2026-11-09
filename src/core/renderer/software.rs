@@ -1126,7 +1126,19 @@ const OVER_CHUNK: usize = 8;
 /// with soft edges or partial transparency that dominate drawn frames;
 /// not for glyphs (see [`alpha_span`]).
 #[inline(always)]
-fn over_span(dst: &mut [u32], mut src: impl Iterator<Item = u32>) {
+fn over_span(dst: &mut [u32], src: impl Iterator<Item = u32>) {
+    over_span_tinted(dst, src, |_| {});
+}
+
+/// [`over_span`] of the sources changed by `tint`, a chunk at a time (a
+/// missing source is a transparent 0, which [`modulate`] keeps
+/// transparent).
+#[inline(always)]
+fn over_span_tinted(
+    dst: &mut [u32],
+    mut src: impl Iterator<Item = u32>,
+    tint: impl Fn(&mut [u32; OVER_CHUNK]),
+) {
     let (chunks, rest) = dst.as_chunks_mut::<OVER_CHUNK>();
     for d in chunks {
         let mut s = [0u32; OVER_CHUNK];
@@ -1134,6 +1146,7 @@ fn over_span(dst: &mut [u32], mut src: impl Iterator<Item = u32>) {
             // (a missing source is transparent: `over` leaves the pixel)
             *x = src.next().unwrap_or(0);
         }
+        tint(&mut s);
         let all = s.iter().fold(!0u32, |acc, &x| acc & x) >> 24;
         let any = s.iter().fold(0u32, |acc, &x| acc | x) >> 24;
         if any == 0 {
@@ -1147,8 +1160,15 @@ fn over_span(dst: &mut [u32], mut src: impl Iterator<Item = u32>) {
             *d = mix(*d, s, s >> 24);
         }
     }
-    for (d, s) in rest.iter_mut().zip(src) {
-        over(d, s);
+    if !rest.is_empty() {
+        let mut s = [0u32; OVER_CHUNK];
+        for (x, t) in s.iter_mut().zip(src) {
+            *x = t;
+        }
+        tint(&mut s);
+        for (d, &s) in rest.iter_mut().zip(&s) {
+            over(d, s);
+        }
     }
 }
 
@@ -1535,7 +1555,7 @@ fn rect_spans(
     let first = cols.fill(sm, quad);
     let (tw, n) = (sm.w as usize, x1 - x0);
     let tint = match sm.texels {
-        Texels::Rgba(_) => Tint::new(c, n * (quad.py1 - quad.py0) as usize),
+        Texels::Rgba(_) => Tint::new(c),
         Texels::Alpha(_) => Tint::White,
     };
     for py in quad.py0..quad.py1 {
@@ -1548,7 +1568,15 @@ fn rect_spans(
             }
             (Texels::Rgba(p), None) => {
                 let texels = &p[ty * tw..(ty + 1) * tw];
-                rgba_span(dst, cols.cols.iter().map(|&x| texels[x as usize]), &tint);
+                debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
+                // SAFETY: every column is `Sampler::wrap`ped (wrapped or
+                // clamped) to the texture's width `tw`, the length of
+                // `texels`: no bounds check per texel
+                let gather = cols
+                    .cols
+                    .iter()
+                    .map(|&x| *unsafe { texels.get_unchecked(x as usize) });
+                rgba_span(dst, gather, &tint);
             }
             (Texels::Alpha(p), Some(f)) => {
                 let texels = &p[ty * tw + f..ty * tw + f + n];
@@ -1556,7 +1584,13 @@ fn rect_spans(
             }
             (Texels::Alpha(p), None) => {
                 let texels = &p[ty * tw..(ty + 1) * tw];
-                alpha_span(dst, cols.cols.iter().map(|&x| texels[x as usize]), c);
+                debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
+                // SAFETY: as above
+                let gather = cols
+                    .cols
+                    .iter()
+                    .map(|&x| *unsafe { texels.get_unchecked(x as usize) });
+                alpha_span(dst, gather, c);
             }
         }
     }
@@ -1597,40 +1631,27 @@ impl SolidBlend {
 
 /// What [`modulate`] by a quad's flat color does to its RGBA texels,
 /// decided once per quad.
-// The table lives on the stack for the duration of one quad: boxing it
-// would allocate per quad.
-#[allow(clippy::large_enum_variant)]
 enum Tint {
     /// White: the texels as they are.
     White,
     /// White with an opacity: only the alpha changes.
     Opacity(u32),
-    /// Any other color, on a small quad: [`modulate`] per texel.
-    Color([u32; 4]),
-    /// Any other color, on a quad of at least [`Tint::TABLE_PIXELS`]
-    /// pixels: `mul255(x, c)` of each channel looked up (1 KiB on the
-    /// stack, 1,024 [`mul255`]s to fill).
-    Table([[u8; 256]; 4]),
+    /// Any other color: [`mul255_channel`] of each byte of a texel by the
+    /// same byte of the color packed like the texels (`0xAARRGGBB`), eight
+    /// texels at a time (vectorized). The same values as [`modulate`] per
+    /// texel, which a table of `mul255` results looked up per channel gave
+    /// before (four loads per texel, which SIMD can't do).
+    Color([u8; 4]),
 }
 
 impl Tint {
-    const TABLE_PIXELS: usize = 2048;
-
-    fn new(c: [u32; 4], pixels: usize) -> Self {
+    fn new(c: [u32; 4]) -> Self {
         if c == [255, 255, 255, 255] {
             Tint::White
         } else if c[..3] == [255, 255, 255] {
             Tint::Opacity(c[3])
-        } else if pixels < Self::TABLE_PIXELS {
-            Tint::Color(c)
         } else {
-            let mut table = [[0u8; 256]; 4];
-            for (channel, &k) in table.iter_mut().zip(&c) {
-                for (x, out) in channel.iter_mut().enumerate() {
-                    *out = mul255(x as u32, k) as u8;
-                }
-            }
-            Tint::Table(table)
+            Tint::Color(argb(c).to_ne_bytes())
         }
     }
 }
@@ -1644,22 +1665,17 @@ fn rgba_span(dst: &mut [u32], texels: impl Iterator<Item = u32>, tint: &Tint) {
             dst,
             texels.map(|t| (t & 0x00FF_FFFF) | mul255(t >> 24, *a) << 24),
         ),
-        Tint::Color(c) => over_span(
-            dst,
-            texels.map(|t| {
-                let t = [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF, t >> 24];
-                argb(modulate(t, *c))
-            }),
-        ),
-        Tint::Table([r, g, b, a]) => over_span(
-            dst,
-            texels.map(|t| {
-                u32::from(a[(t >> 24) as usize]) << 24
-                    | u32::from(r[((t >> 16) & 0xFF) as usize]) << 16
-                    | u32::from(g[((t >> 8) & 0xFF) as usize]) << 8
-                    | u32::from(b[(t & 0xFF) as usize])
-            }),
-        ),
+        Tint::Color(k) => over_span_tinted(dst, texels, |s| {
+            for x in s {
+                let b = x.to_ne_bytes();
+                *x = u32::from_ne_bytes([
+                    mul255_channel(b[0], k[0]),
+                    mul255_channel(b[1], k[1]),
+                    mul255_channel(b[2], k[2]),
+                    mul255_channel(b[3], k[3]),
+                ]);
+            }
+        }),
     }
 }
 
@@ -2712,20 +2728,24 @@ mod tests {
     #[test]
     fn tints_modulate_like_the_general_loop() {
         let mut rng = Rng(7);
-        for _ in 0..64 {
-            let c = rgba(rng.next());
-            let texels: Vec<u32> = (0..1024).map(|_| rng.next()).collect();
-            let base: Vec<u32> = (0..1024).map(|_| 0xFF00_0000 | rng.next()).collect();
+        for i in 0..64 {
+            let c = match i % 4 {
+                0 => [255; 4],
+                1 => [255, 255, 255, rng.below(256)],
+                _ => rgba(rng.next()),
+            };
+            // whole chunks and a rest
+            let n = [1024, 1021, 7, 13][(i / 4) % 4];
+            let texels: Vec<u32> = (0..n).map(|_| rng.next()).collect();
+            let base: Vec<u32> = (0..n).map(|_| 0xFF00_0000 | rng.next()).collect();
             let mut expected = base.clone();
             for (d, &t) in expected.iter_mut().zip(&texels) {
                 let t = [(t >> 16) & 0xFF, (t >> 8) & 0xFF, t & 0xFF, t >> 24];
                 blend(d, modulate(t, c), Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
             }
-            for pixels in [1, Tint::TABLE_PIXELS] {
-                let mut got = base.clone();
-                rgba_span(&mut got, texels.iter().copied(), &Tint::new(c, pixels));
-                assert!(got == expected, "{c:?} {pixels}");
-            }
+            let mut got = base.clone();
+            rgba_span(&mut got, texels.iter().copied(), &Tint::new(c));
+            assert!(got == expected, "{c:?} {n}");
         }
     }
 
