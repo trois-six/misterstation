@@ -1,0 +1,234 @@
+//! Memory mappings of files and devices.
+//!
+//! A mapping of a file is only as stable as the file: if another program
+//! truncates it, or the storage it is on goes away (a USB drive pulled, a
+//! CIFS share lost), touching a page past the new end raises `SIGBUS`, and
+//! bytes rewritten in place change under the `&[u8]` this module hands
+//! out. [`FileBytes`] therefore reads small files into memory and maps
+//! only large ones, which its callers keep to files that are not rewritten
+//! while the program runs (see each caller).
+
+use std::fs::File;
+use std::io;
+use std::os::fd::{AsFd, AsRawFd};
+use std::path::Path;
+use std::ptr::NonNull;
+
+/// A mapping: `len` bytes at `ptr`, unmapped on drop.
+#[derive(Debug)]
+struct Mapping {
+    ptr: NonNull<u8>,
+    len: usize,
+}
+
+impl Mapping {
+    /// `mmap(NULL, len, prot, flags, fd, offset)`.
+    fn new(
+        fd: impl AsFd,
+        len: usize,
+        offset: u64,
+        prot: libc::c_int,
+        flags: libc::c_int,
+    ) -> io::Result<Self> {
+        if len == 0 {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        let offset = libc::off_t::try_from(offset)
+            .map_err(|_| io::Error::from(io::ErrorKind::InvalidInput))?;
+        // SAFETY: a new mapping chosen by the kernel (NULL hint), so no
+        // existing memory is replaced; the result is checked.
+        let ptr = unsafe {
+            libc::mmap(
+                std::ptr::null_mut(),
+                len,
+                prot,
+                flags,
+                fd.as_fd().as_raw_fd(),
+                offset,
+            )
+        };
+        if ptr == libc::MAP_FAILED {
+            return Err(io::Error::last_os_error());
+        }
+        let ptr = NonNull::new(ptr.cast::<u8>()).ok_or_else(|| io::Error::other("mmap: NULL"))?;
+        Ok(Self { ptr, len })
+    }
+}
+
+impl Drop for Mapping {
+    fn drop(&mut self) {
+        // SAFETY: unmaps the mapping `new` created, once; no reference
+        // into it outlives `self` (they borrow it).
+        unsafe {
+            libc::munmap(self.ptr.as_ptr().cast(), self.len);
+        }
+    }
+}
+
+// SAFETY: a mapping is plain memory owned by this value: it can be moved
+// to and unmapped on another thread, and the shared accessors only read.
+unsafe impl Send for Mapping {}
+// SAFETY: as above; `&Mapping` only gives reads.
+unsafe impl Sync for Mapping {}
+
+/// A read-only private mapping of a whole file.
+#[derive(Debug)]
+pub struct Mmap(Mapping);
+
+impl Mmap {
+    /// Maps the `len` first bytes of `file` (`len > 0`).
+    pub fn map(file: &File, len: usize) -> io::Result<Self> {
+        Mapping::new(file, len, 0, libc::PROT_READ, libc::MAP_PRIVATE).map(Self)
+    }
+
+    /// The mapped bytes.
+    pub fn as_slice(&self) -> &[u8] {
+        // SAFETY: `len` readable bytes are mapped at `ptr` while `self`
+        // lives; nothing writes to a private read-only mapping (see the
+        // module docs for files changed by other programs).
+        unsafe { std::slice::from_raw_parts(self.0.ptr.as_ptr(), self.0.len) }
+    }
+}
+
+/// A shared mapping of a device's memory (`/dev/fb0`, `/dev/mem`).
+#[derive(Debug)]
+pub struct DeviceMap {
+    map: Mapping,
+    writable: bool,
+}
+
+impl DeviceMap {
+    /// Maps `len` bytes of `fd` from `offset`, read-write when `writable`
+    /// (the descriptor must then be open for writing).
+    pub fn map(fd: impl AsFd, len: usize, offset: u64, writable: bool) -> io::Result<Self> {
+        let prot = if writable {
+            libc::PROT_READ | libc::PROT_WRITE
+        } else {
+            libc::PROT_READ
+        };
+        Mapping::new(fd, len, offset, prot, libc::MAP_SHARED).map(|map| Self { map, writable })
+    }
+
+    /// The mapping's length.
+    pub fn len(&self) -> usize {
+        self.map.len
+    }
+
+    /// Always false: an empty mapping cannot be made.
+    pub fn is_empty(&self) -> bool {
+        false
+    }
+
+    /// The mapped memory, to write (a framebuffer). Panics on a read-only
+    /// mapping.
+    pub fn as_mut_slice(&mut self) -> &mut [u8] {
+        assert!(self.writable, "DeviceMap: read-only mapping");
+        // SAFETY: `len` writable bytes are mapped at `ptr` while `self`
+        // lives, and `&mut self` makes this the only reference to them in
+        // the program (the device's other users are outside it).
+        unsafe { std::slice::from_raw_parts_mut(self.map.ptr.as_ptr(), self.map.len) }
+    }
+
+    /// One byte at `offset`, read as the device holds it now (a volatile
+    /// read: device memory another processor writes). Panics past the end.
+    pub fn read_volatile(&self, offset: usize) -> u8 {
+        assert!(offset < self.map.len, "DeviceMap: read past the end");
+        // SAFETY: `offset` is inside the readable mapping.
+        unsafe { self.map.ptr.as_ptr().add(offset).read_volatile() }
+    }
+}
+
+/// A file's bytes: read into memory when the file is at most `map_above`
+/// bytes, mapped otherwise (see the module docs).
+#[derive(Debug)]
+pub enum FileBytes {
+    Read(Box<[u8]>),
+    Mapped(Mmap),
+}
+
+impl FileBytes {
+    /// The bytes of the file at `path`; `None` when it cannot be opened,
+    /// read or mapped, or is empty.
+    pub fn open(path: &Path, map_above: usize) -> Option<Self> {
+        let file = File::open(path).ok()?;
+        let len = usize::try_from(file.metadata().ok()?.len()).ok()?;
+        if len == 0 {
+            return None;
+        }
+        if len > map_above
+            && let Ok(map) = Mmap::map(&file, len)
+        {
+            return Some(Self::Mapped(map));
+        }
+        let mut bytes = Vec::with_capacity(len);
+        io::Read::read_to_end(&mut &file, &mut bytes).ok()?;
+        (!bytes.is_empty()).then(|| Self::Read(bytes.into_boxed_slice()))
+    }
+
+    pub fn as_slice(&self) -> &[u8] {
+        match self {
+            Self::Read(bytes) => bytes,
+            Self::Mapped(map) => map.as_slice(),
+        }
+    }
+}
+
+impl AsRef<[u8]> for FileBytes {
+    fn as_ref(&self) -> &[u8] {
+        self.as_slice()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn small_files_are_read_large_ones_mapped() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("f.bin");
+        let data: Vec<u8> = (0..10_000u32).map(|i| i as u8).collect();
+        std::fs::write(&path, &data).unwrap();
+        let read = FileBytes::open(&path, 10_000).unwrap();
+        assert!(matches!(read, FileBytes::Read(_)));
+        assert_eq!(read.as_slice(), data);
+        let mapped = FileBytes::open(&path, 9_999).unwrap();
+        assert!(matches!(mapped, FileBytes::Mapped(_)));
+        assert_eq!(mapped.as_slice(), data);
+        // moved to and dropped on another thread
+        std::thread::spawn(move || assert_eq!(mapped.as_slice().len(), 10_000))
+            .join()
+            .unwrap();
+        std::fs::write(&path, b"").unwrap();
+        assert!(FileBytes::open(&path, 0).is_none());
+        assert!(FileBytes::open(&dir.path().join("missing"), 0).is_none());
+    }
+
+    #[test]
+    fn device_maps_read_and_write_shared_memory() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("dev");
+        std::fs::write(&path, [0u8; 8192]).unwrap();
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&path)
+            .unwrap();
+        let mut map = DeviceMap::map(&file, 8192, 0, true).unwrap();
+        map.as_mut_slice()[4100] = 0x34;
+        let page = DeviceMap::map(&file, 4096, 4096, false).unwrap();
+        assert_eq!(page.len(), 4096);
+        assert_eq!(page.read_volatile(4), 0x34);
+        drop(map);
+        assert_eq!(std::fs::read(&path).unwrap()[4100], 0x34);
+    }
+
+    #[test]
+    #[should_panic(expected = "read-only")]
+    fn a_read_only_map_cannot_be_written() {
+        let file = tempfile::tempfile().unwrap();
+        file.set_len(4096).unwrap();
+        let mut map = DeviceMap::map(&file, 4096, 0, false).unwrap();
+        map.as_mut_slice()[0] = 1;
+    }
+}

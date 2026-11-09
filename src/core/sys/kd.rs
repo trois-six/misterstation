@@ -1,0 +1,115 @@
+//! The Linux console's keyboard and display requests (`linux/kd.h`,
+//! `TIOCLINUX`), none of which encodes its size.
+
+use std::io;
+use std::os::fd::AsFd;
+
+use bytemuck::{Pod, Zeroable};
+
+use super::ioctl::{self, ValueRequest};
+
+const KDGETMODE: u32 = 0x4B3B;
+const KDGKBMODE: u32 = 0x4B44;
+const KDGKBENT: u32 = 0x4B46;
+const KDGKBDIACR: u32 = 0x4B4A;
+const KDGKBLED: u32 = 0x4B64;
+const TIOCLINUX: u32 = 0x541C;
+/// `TIOCLINUX` subcode: the keyboard's shift state.
+const TIOCL_GETSHIFTSTATE: u8 = 6;
+
+/// `KD_TEXT` / `KD_GRAPHICS`.
+pub const KD_TEXT: libc::c_int = 0;
+pub const KD_GRAPHICS: libc::c_int = 1;
+
+/// `KDGETMODE`: the console's mode (`KD_TEXT`, `KD_GRAPHICS`).
+pub fn get_mode(fd: impl AsFd) -> io::Result<libc::c_int> {
+    let mut mode: libc::c_int = 0;
+    // the kernel writes an int
+    ioctl::legacy(fd, KDGETMODE, size_of::<libc::c_int>(), &mut mode)?;
+    Ok(mode)
+}
+
+/// `KDSETMODE`: switches the console to `mode`.
+pub fn set_mode(fd: impl AsFd, mode: libc::c_int) -> io::Result<()> {
+    ioctl::value(fd, ValueRequest::KdSetMode, mode).map(|_| ())
+}
+
+/// `KDGKBMODE`: the keyboard mode (`K_RAW`, `K_XLATE`, `K_UNICODE`...).
+pub fn get_kb_mode(fd: impl AsFd) -> io::Result<libc::c_int> {
+    let mut mode: libc::c_int = 0;
+    // the kernel writes an int
+    ioctl::legacy(fd, KDGKBMODE, size_of::<libc::c_int>(), &mut mode)?;
+    Ok(mode)
+}
+
+/// `KDGKBLED`: the keyboard's lock flags (`K_*LOCK` bits).
+pub fn get_kb_led(fd: impl AsFd) -> io::Result<u8> {
+    let mut flags: u8 = 0;
+    // the kernel writes a char
+    ioctl::legacy(fd, KDGKBLED, 1, &mut flags)?;
+    Ok(flags)
+}
+
+/// `TIOCLINUX` / `TIOCL_GETSHIFTSTATE`: the shift state of the keyboard.
+pub fn get_shift_state(fd: impl AsFd) -> io::Result<u8> {
+    let mut state = TIOCL_GETSHIFTSTATE;
+    // the kernel reads the subcode and writes the state over it
+    ioctl::legacy(fd, TIOCLINUX, 1, &mut state)?;
+    Ok(state)
+}
+
+/// `struct kbentry`.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct KbEntry {
+    kb_table: u8,
+    kb_index: u8,
+    kb_value: u16,
+}
+
+/// `KDGKBENT`: entry `index` of keymap table `table`.
+pub fn get_kb_entry(fd: impl AsFd, table: u8, index: u8) -> io::Result<u16> {
+    let mut kbe = KbEntry {
+        kb_table: table,
+        kb_index: index,
+        kb_value: 0,
+    };
+    ioctl::legacy(fd, KDGKBENT, size_of::<KbEntry>(), &mut kbe)?;
+    Ok(kbe.kb_value)
+}
+
+/// `struct kbdiacrs`.
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct KbDiacrs {
+    kb_cnt: libc::c_uint,
+    kbdiacr: [[u8; 3]; 256],
+}
+
+/// `KDGKBDIACR`: the accent table, as (diacritic, base, result).
+pub fn get_kb_diacr(fd: impl AsFd) -> io::Result<Vec<[u8; 3]>> {
+    let mut diacrs = KbDiacrs::zeroed();
+    ioctl::legacy(fd, KDGKBDIACR, size_of::<KbDiacrs>(), &mut diacrs)?;
+    let count = (diacrs.kb_cnt as usize).min(diacrs.kbdiacr.len());
+    Ok(diacrs.kbdiacr[..count].to_vec())
+}
+
+const _: () = assert!(size_of::<KbEntry>() == 4);
+const _: () = assert!(size_of::<KbDiacrs>() == 4 + 3 * 256);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn requests_fail_cleanly_on_a_non_console() {
+        let file = tempfile::tempfile().unwrap();
+        assert!(get_mode(&file).is_err());
+        assert!(get_kb_mode(&file).is_err());
+        assert!(get_kb_led(&file).is_err());
+        assert!(get_shift_state(&file).is_err());
+        assert!(get_kb_entry(&file, 0, 0).is_err());
+        assert!(get_kb_diacr(&file).is_err());
+        assert!(set_mode(&file, KD_TEXT).is_err());
+    }
+}

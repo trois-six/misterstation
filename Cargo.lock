@@ -1031,6 +1031,7 @@ dependencies = [
  "png",
  "rand",
  "ring",
+ "rustix",
  "sdl2",
  "sevenz-rust2",
  "tempfile",

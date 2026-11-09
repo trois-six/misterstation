@@ -53,7 +53,7 @@ ffmpeg = ["dep:cc"]
 # Native MiSTer Linux system integration (src/app/mister/system): the
 # system menus' network, INI, information... support. Enabled for the
 # DE10-Nano build (`--no-default-features --features mister-system`);
-# pure Rust on libc, no new dependency.
+# pure Rust on libc and rustix, no new dependency.
 mister-system = []
 # Linux image and bootloader update of the native updater
 # (src/app/mister/system/update/linux.rs): reads MiSTer's
@@ -86,13 +86,17 @@ freetype-sys-nopng = { version = "0.24", features = ["bundled"] }
 # ImageIO (FreeImage in ES): the formats themes and scraped media use.
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "bmp", "webp", "tga", "ico"] }
 # Plain-data byte views (vertices, push constants, kernel structs) without
-# unsafe casts.
-bytemuck = { version = "1", features = ["derive"] }
+# unsafe casts (`min_const_generics`: arrays of any length are plain data).
+bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 # Animated `.gif` / `.apng` images of batocera themes, decoded frame by
 # frame into reused buffers: the decoders `image` already builds.
 gif = { version = "0.14", default-features = false, features = ["std"] }
 png = { version = "0.18", default-features = false }
 libc = "0.2"
+# Linux system calls (core::sys and its callers) through a safe API: pure
+# Rust, direct system calls (its linux_raw backend on every target built
+# here), no allocation or thread of its own. Already built by tempfile.
+rustix = { version = "1.1", default-features = false, features = ["std", "event", "fs", "mount", "net", "pipe", "process", "system", "thread", "time"] }
 log = { version = "0.4", features = ["std"] }
 rand = "0.9"
 # HttpReq (scrapers): blocking HTTP client run on a background thread, pure
