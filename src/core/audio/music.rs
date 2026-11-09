@@ -28,7 +28,7 @@
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 
-use super::threaded::LinearResampler;
+use super::linear_resampler::LinearResampler;
 
 /// Rate of the samples a stream produces (the `AudioManager` device's).
 pub const MUSIC_RATE: u32 = 44100;

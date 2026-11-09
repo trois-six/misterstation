@@ -112,7 +112,7 @@ pub fn window_flags(config: &VideoConfig, opengl: bool) -> u32 {
 
 /// [`window_flags`] for the Vulkan renderer: `SDL_WINDOW_VULKAN` makes SDL
 /// load the Vulkan loader and allows `SDL_Vulkan_CreateSurface`.
-#[cfg_attr(not(feature = "vulkan"), allow(dead_code))]
+#[cfg(any(feature = "vulkan", test))]
 pub fn vulkan_window_flags(config: &VideoConfig) -> u32 {
     window_flags(config, false) | sys::SDL_WindowFlags::SDL_WINDOW_VULKAN as u32
 }

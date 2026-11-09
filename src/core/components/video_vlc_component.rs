@@ -309,12 +309,7 @@ impl VideoVlcComponent {
         }
     }
 
-    /// `freeContext`.
-    #[allow(dead_code)]
-    fn free_context(&mut self) {
-        self.context = None;
-        self.texture = None;
-    }
+    // (`freeContext`: never called by ES, not ported)
 
     /// `handleParsing`: called each frame to check if async media parsing
     /// has completed; once done, extracts track info and starts playback.

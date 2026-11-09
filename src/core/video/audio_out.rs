@@ -209,8 +209,10 @@ mod output {
     use crate::core::audio::{AUDIO_S16, AudioSpec, SdlOutput};
 
     /// An SDL audio device of its own (not the legacy device 1 that
-    /// `AudioManager` uses).
-    pub struct Output(#[allow(dead_code)] SdlOutput);
+    /// `AudioManager` uses), kept open while the output lives.
+    pub struct Output {
+        _device: SdlOutput,
+    }
 
     impl Output {
         pub fn open() -> Result<Self, String> {
@@ -223,7 +225,7 @@ mod output {
             };
             let mut device = SdlOutput::open(&spec, super::mix)?;
             device.pause(false);
-            Ok(Self(device))
+            Ok(Self { _device: device })
         }
     }
 }
@@ -232,8 +234,11 @@ mod output {
 mod output {
     use crate::core::audio::{self, AUDIO_S16, AudioDevice, AudioSpec};
 
-    /// A native output from [`audio::open_audio`].
-    pub struct Output(#[allow(dead_code)] Box<dyn AudioDevice>);
+    /// A native output from [`audio::open_audio`], kept open while the
+    /// output lives.
+    pub struct Output {
+        _device: Box<dyn AudioDevice>,
+    }
 
     impl Output {
         pub fn open() -> Result<Self, String> {
@@ -246,7 +251,7 @@ mod output {
             };
             let mut device = audio::open_audio(&spec, super::mix)?;
             device.pause(false);
-            Ok(Self(device))
+            Ok(Self { _device: device })
         }
     }
 }

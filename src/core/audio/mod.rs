@@ -33,8 +33,8 @@ pub mod wave;
 pub mod alsa_ctl;
 #[cfg(all(target_os = "linux", not(feature = "sdl")))]
 mod alsa_pcm;
+mod linear_resampler;
 #[cfg(target_os = "linux")]
-#[cfg_attr(feature = "sdl", allow(dead_code))]
 mod linux;
 #[cfg(all(target_os = "linux", not(feature = "sdl")))]
 mod mraudio;
@@ -43,8 +43,8 @@ mod resampler_filter;
 mod sdl;
 #[cfg(feature = "sdl")]
 pub use sdl::SdlOutput;
-// With SDL only its tests and the null device's types are used.
-#[cfg_attr(feature = "sdl", allow(dead_code))]
+// SDL has its own audio thread: there only the tests use it.
+#[cfg(any(not(feature = "sdl"), test))]
 mod threaded;
 
 use std::sync::{Mutex, PoisonError};

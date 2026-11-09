@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T13:37:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -182,10 +182,12 @@ paused; the backend pulls mixed samples through the callback:
 4. **Null**: no output device at all; the samples are discarded in real
    time, so sounds still advance, end and release the device.
 
-Backends 2-4 share a writer thread (`threaded.rs`) doing what SDL's audio
+Backends 2-4 share a writer thread (`threaded.rs`, not compiled with
+`sdl` outside tests) doing what SDL's audio
 thread does: wait while paused, call the callback for 4096 frames, pause
 when it says so, adapt the rate when the hardware does not run at 44.1
-kHz (linear interpolation, stateful across chunks), write. Buffers are
+kHz (linear interpolation, stateful across chunks:
+`linear_resampler.rs`, which the music streams use too), write. Buffers are
 allocated at open; the loop does not allocate. The callbacks run
 without the output's state lock (the writer thread takes the clients'
 mixing state out for the chunk and puts it back), so pausing, resuming
