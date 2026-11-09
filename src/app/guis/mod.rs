@@ -1,5 +1,8 @@
 //! Port of `es-app/src/guis`.
 
+pub mod gui_bluetooth_device_options;
+pub mod gui_bluetooth_devices;
+pub mod gui_bluetooth_pair;
 pub mod gui_collection_systems_options;
 pub mod gui_controllers_settings;
 pub mod gui_emulator_settings;

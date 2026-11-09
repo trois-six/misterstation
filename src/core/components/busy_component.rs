@@ -105,6 +105,18 @@ impl BusyComponent {
         //mAnimation->reset();
     }
 
+    /// `setText` (Batocera), from the UI thread: the label, the layout
+    /// fitted to it.
+    pub fn set_text(&mut self, text: &str) {
+        self.text.borrow_mut().set_text(text);
+        self.on_size_changed();
+    }
+
+    /// The label.
+    pub fn text(&self) -> String {
+        self.text.borrow().text().to_owned()
+    }
+
     /// `mBackground`.
     pub fn background(&self) -> &Rc<RefCell<NinePatchComponent>> {
         &self.background

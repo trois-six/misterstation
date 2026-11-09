@@ -28,6 +28,7 @@ pub mod services;
 pub mod system_data;
 pub mod system_random_playlist;
 pub mod system_screen_saver;
+pub mod threaded_bluetooth;
 pub mod views;
 pub mod volume_control;
 pub mod zaparoo;
