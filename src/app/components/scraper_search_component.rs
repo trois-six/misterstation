@@ -62,7 +62,7 @@ use crate::core::components::component_list::{ComponentList, ComponentListRow};
 use crate::core::components::date_time_edit_component::{DateTimeEditComponent, DisplayMode};
 use crate::core::components::i_list::{CursorState, IListComponent};
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::{font_medium, menu_theme};
 use crate::core::components::scrollable_container::ScrollableContainer;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
@@ -111,12 +111,6 @@ impl MetaDataPair {
 /// `TextSmall.font`, the same font by default).
 fn font_small() -> Rc<Font> {
     menu_theme().text_small_font()
-}
-
-/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
-/// the same font by default).
-fn font_medium() -> Rc<Font> {
-    menu_theme().text_font()
 }
 
 /// `text->getFont()->getHeight()`.

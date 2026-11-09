@@ -36,7 +36,7 @@ use crate::app::views::ui_mode_controller;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, menu_position};
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::{menu_text, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
@@ -313,12 +313,7 @@ impl GuiGamelistFilter {
             // show filtered menu
             let mut row = ComponentListRow::new();
             row.add_element(
-                gui_component::make(TextComponent::with_text(
-                    tr("RESET ALL FILTERS"),
-                    menu_theme().text_font(),
-                    menu_theme().text_color,
-                    Alignment::start(),
-                )),
+                menu_text(tr("RESET ALL FILTERS"), Alignment::start()),
                 true,
                 true,
             );

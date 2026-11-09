@@ -62,7 +62,7 @@ use crate::core::components::busy_component::BusyComponent;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::MenuComponent;
-use crate::core::components::menu_theme::{menu_theme, screen_full_screen_menus};
+use crate::core::components::menu_theme::{menu_text, menu_theme, screen_full_screen_menus};
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, ComponentRef, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
@@ -925,15 +925,9 @@ impl State {
 
         let empty = menu.size() == 0;
         if empty {
-            let theme = menu_theme();
             let mut row = ComponentListRow::new();
             row.add_element(
-                gui_component::make(TextComponent::with_text(
-                    tr("NO GAMES FOUND"),
-                    theme.text_font(),
-                    theme.text_color,
-                    Alignment::start(),
-                )),
+                menu_text(tr("NO GAMES FOUND"), Alignment::start()),
                 true,
                 true,
             );

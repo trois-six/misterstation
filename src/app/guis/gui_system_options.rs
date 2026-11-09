@@ -947,8 +947,8 @@ pub(crate) fn decoration_row_template(
     sets: Rc<Vec<api_system::DecorationSetInfo>>,
 ) -> crate::core::components::option_list_component::RowTemplate<String> {
     use crate::core::components::image_component::ImageComponent;
-    use crate::core::components::menu_theme::menu_theme;
-    use crate::core::components::text_component::TextComponent;
+    use crate::core::components::menu_theme::{menu_text, menu_theme};
+
     use crate::core::gui_component::BasicComponent;
     use crate::core::math::Vec2;
     use crate::core::renderer;
@@ -975,16 +975,7 @@ pub(crate) fn decoration_row_template(
         } else {
             string_util::to_upper(&data.replace('_', " "))
         };
-        row.add_element(
-            gui_component::make(TextComponent::with_text(
-                &label,
-                theme.text_font(),
-                theme.text_color,
-                Alignment::Left,
-            )),
-            true,
-            true,
-        );
+        row.add_element(menu_text(&label, Alignment::Left), true, true);
 
         // image
         let image_url = sets

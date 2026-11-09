@@ -27,7 +27,7 @@ use crate::app::guis::gui_wifi::IntoLoading;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, make_arrow};
-use crate::core::components::menu_theme::{full_screen_menus, menu_theme};
+use crate::core::components::menu_theme::{full_screen_menus, menu_text, menu_theme};
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, BasicComponent, GuiComponent};
 use crate::core::guis::gui_text_edit_popup::{GuiTextEditPopup, OkCallback};
@@ -266,17 +266,6 @@ fn name_for_input(device: &KeyboardtopadDevice, value: &str) -> String {
         .map_or_else(String::new, |k| k.name.clone())
 }
 
-/// A row's value text.
-fn value_text(text: &str) -> Rc<RefCell<TextComponent>> {
-    let theme = menu_theme();
-    gui_component::make(TextComponent::with_text(
-        text,
-        theme.text_font(),
-        theme.text_color,
-        Alignment::start(),
-    ))
-}
-
 /// `loadPlayerPage(n)`: JOYSTICK NAME, the pad inputs, then the keys of
 /// inputs not in the list.
 fn load_player_page(editor: &Rc<Editor>, menu: &Rc<RefCell<MenuComponent>>, n: usize) {
@@ -308,9 +297,13 @@ fn load_player_page(editor: &Rc<Editor>, menu: &Rc<RefCell<MenuComponent>>, n: u
         spacer.borrow_mut().set_size(16.0, 0.0);
         row.add_element(spacer, false, true);
 
-        row.add_element(value_text(tr_ctx("joystick", def.disp_name)), true, true);
+        row.add_element(
+            menu_text(tr_ctx("joystick", def.disp_name), Alignment::start()),
+            true,
+            true,
+        );
 
-        let mapping = value_text(&name_for_input(&device, def.code));
+        let mapping = menu_text(&name_for_input(&device, def.code), Alignment::start());
         row.add_element(mapping.clone(), true, true);
 
         let weak = Rc::downgrade(editor);
@@ -328,7 +321,7 @@ fn load_player_page(editor: &Rc<Editor>, menu: &Rc<RefCell<MenuComponent>>, n: u
         if GUI_INPUT_CONFIG_LIST.iter().any(|d| d.code == key.value) {
             continue;
         }
-        let text = value_text(&key.name);
+        let text = menu_text(&key.name, Alignment::start());
         let weak = Rc::downgrade(editor);
         let code = key.value.clone();
         let t = text.clone();
@@ -348,16 +341,10 @@ fn load_player_page(editor: &Rc<Editor>, menu: &Rc<RefCell<MenuComponent>>, n: u
 /// `addInputTextRow(_("JOYSTICK NAME"), device->name, ...)`: the name and
 /// an arrow; A opens the text popup.
 fn add_name_row(editor: &Rc<Editor>, menu: &Rc<RefCell<MenuComponent>>, index: usize, name: &str) {
-    let theme = menu_theme();
     let title = tr("JOYSTICK NAME");
     let mut row = ComponentListRow::new();
-    row.add_element(value_text(title), true, true);
-    let ed = gui_component::make(TextComponent::with_text(
-        name,
-        theme.text_font(),
-        theme.text_color,
-        Alignment::Right,
-    ));
+    row.add_element(menu_text(title, Alignment::start()), true, true);
+    let ed = menu_text(name, Alignment::Right);
     row.add_element(ed.clone(), false, true);
     let spacer = gui_component::make(BasicComponent::default());
     spacer
@@ -437,7 +424,7 @@ fn load_hotkeys_page(editor: &Rc<Editor>, menu: &Rc<RefCell<MenuComponent>>) {
 
     for key in api_system::get_keyboardtopad_key_values() {
         let xlabel = target_label(&key.name).map_or_else(|| key.value.clone(), str::to_owned);
-        let text = value_text(&name_for_input(&device, &key.value));
+        let text = menu_text(&name_for_input(&device, &key.value), Alignment::start());
         let weak = Rc::downgrade(editor);
         let t = text.clone();
         let code = key.value.clone();

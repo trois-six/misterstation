@@ -6,18 +6,15 @@
 //! the clock, the marquee and decoration, and the custom video folder
 //! (picked with the file browser).
 
-use std::rc::Rc;
-
 use super::gui_file_browser::FileTypes;
 use super::gui_screensaver_options::{
     GuiScreensaverOptions, add_date_time_rows, add_marquee_and_decoration_rows, add_setting_switch,
     forward_screensaver_options,
 };
 use crate::core::components::component_list::ComponentListRow;
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::menu_small_text;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
-use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component;
 use crate::core::gui_component::GuiComponent;
 #[cfg(feature = "omxplayer")]
@@ -149,7 +146,7 @@ impl GuiVideoScreensaverOptions {
             });
 
             // Define subtitle font
-            let ss_omx_font_file = small_text();
+            let ss_omx_font_file = menu_small_text("", Alignment::start());
             s.add_editable_text_component(
                 &row,
                 tr("OMX: PATH TO FONT FILE"),
@@ -161,7 +158,7 @@ impl GuiVideoScreensaverOptions {
             });
 
             // Define subtitle italic font
-            let ss_omx_italic_font_file = small_text();
+            let ss_omx_italic_font_file = menu_small_text("", Alignment::start());
             s.add_editable_text_component(
                 &row,
                 tr("OMX: PATH TO ITALIC FONT FILE"),
@@ -198,7 +195,7 @@ impl GuiVideoScreensaverOptions {
         let row = ComponentListRow::new();
 
         // custom video directory
-        let video_dir = small_text();
+        let video_dir = menu_small_text("", Alignment::start());
         self.add_browsable_path(
             &row,
             tr("CUSTOM VIDEO DIRECTORY"),
@@ -221,7 +218,7 @@ impl GuiVideoScreensaverOptions {
         );
 
         // custom video filter
-        let video_filter = small_text();
+        let video_filter = menu_small_text("", Alignment::start());
         self.add_editable_text_component(
             &row,
             tr("CUSTOM VIDEO FILE EXTENSIONS"),
@@ -265,17 +262,6 @@ impl GuiVideoScreensaverOptions {
             }
         }
     }
-}
-
-/// `std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF)`.
-/// Batocera: the menu theme's font and color (the same by default).
-fn small_text() -> Rc<std::cell::RefCell<TextComponent>> {
-    gui_component::make(TextComponent::with_text(
-        "",
-        menu_theme().text_small_font(),
-        menu_theme().text_small_color,
-        Alignment::start(),
-    ))
 }
 
 #[cfg(test)]

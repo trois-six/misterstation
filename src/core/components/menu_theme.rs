@@ -27,6 +27,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use super::nine_patch_component::NinePatchComponent;
+use super::text_component::TextComponent;
+use crate::core::gui_component;
 use crate::core::math::Vec2;
 use crate::core::renderer;
 use crate::core::resources::font::{
@@ -445,6 +447,37 @@ pub fn animate_menus() -> bool {
 /// menus.
 pub fn batocera_menu_behaviors() -> bool {
     menu_theme().themed || crate::core::installation::is_batocera()
+}
+
+/// `Font::get(FONT_SIZE_MEDIUM)` of ES's menus: the menu theme's
+/// `Text.font` (the same font by default).
+pub fn font_medium() -> Rc<Font> {
+    menu_theme().text_font()
+}
+
+/// `std::make_shared<TextComponent>(window, text, Font::get(FONT_SIZE_MEDIUM),
+/// 0x777777FF)` of ES's menus: `text` in the menu theme's `Text` font and
+/// color (ES's by default).
+pub fn menu_text(text: &str, alignment: Alignment) -> Rc<RefCell<TextComponent>> {
+    let theme = menu_theme();
+    gui_component::make(TextComponent::with_text(
+        text,
+        theme.text_font(),
+        theme.text_color,
+        alignment,
+    ))
+}
+
+/// The same with `FONT_SIZE_SMALL`: the menu theme's `TextSmall` font and
+/// color.
+pub fn menu_small_text(text: &str, alignment: Alignment) -> Rc<RefCell<TextComponent>> {
+    let theme = menu_theme();
+    gui_component::make(TextComponent::with_text(
+        text,
+        theme.text_small_font(),
+        theme.text_small_color,
+        alignment,
+    ))
 }
 
 /// `Utils::HtmlColor::applyColorOpacity`: scales the alpha of `color` by

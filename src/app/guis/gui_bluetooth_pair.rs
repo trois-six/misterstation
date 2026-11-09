@@ -29,7 +29,7 @@ use crate::core::components::busy_component::BusyComponent;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, menu_position};
-use crate::core::components::menu_theme::{full_screen_menus, menu_theme};
+use crate::core::components::menu_theme::{full_screen_menus, menu_text, menu_theme};
 use crate::core::components::multi_line_menu_entry::MultiLineMenuEntry;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
@@ -248,17 +248,11 @@ pub(crate) fn description_row(
     icon_name: &str,
     func: Option<Rc<dyn Fn()>>,
 ) -> ComponentListRow {
-    let theme = menu_theme();
     let mut row = ComponentListRow::new();
     add_menu_icon(&mut row, icon_name);
     if description.is_empty() {
         row.add_element(
-            gui_component::make(TextComponent::with_text(
-                &string_util::to_upper(label),
-                theme.text_font(),
-                theme.text_color,
-                Alignment::start(),
-            )),
+            menu_text(&string_util::to_upper(label), Alignment::start()),
             true,
             true,
         );

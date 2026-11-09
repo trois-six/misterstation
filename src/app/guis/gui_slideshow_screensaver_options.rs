@@ -5,19 +5,15 @@
 //! picked with the file browser (`addBrowsablePath`), and its slideshow
 //! rows follow ES's (game info, clock, marquee and decoration).
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
 use super::gui_file_browser::FileTypes;
 use super::gui_screensaver_options::{
     GuiScreensaverOptions, add_date_time_rows, add_marquee_and_decoration_rows, add_setting_switch,
     forward_screensaver_options,
 };
 use crate::core::components::component_list::ComponentListRow;
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::{menu_small_text, menu_text, menu_theme};
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
-use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentRef, GuiComponent};
 use crate::core::locale::tr;
 use crate::core::math::{self, Vec2};
@@ -58,7 +54,7 @@ impl GuiSlideshowScreensaverOptions {
         s.add_bool_setting(&row, tr("STRETCH MEDIA"), "SlideshowScreenSaverStretch");
 
         // background audio file (Batocera: browsed)
-        let sss_bg_audio_file = small_text();
+        let sss_bg_audio_file = menu_small_text("", Alignment::start());
         s.add_browsable_path(
             &row,
             tr("BACKGROUND AUDIO"),
@@ -81,7 +77,7 @@ impl GuiSlideshowScreensaverOptions {
         );
 
         // custom media directory (Batocera: browsed)
-        let sss_media_dir = small_text();
+        let sss_media_dir = menu_small_text("", Alignment::start());
         s.add_browsable_path(
             &row,
             tr("CUSTOM MEDIA DIR"),
@@ -104,7 +100,7 @@ impl GuiSlideshowScreensaverOptions {
         );
 
         // custom image filter
-        let sss_image_filter = small_text();
+        let sss_image_filter = menu_small_text("", Alignment::start());
         s.add_editable_text_component(
             &row,
             tr("CUSTOM IMAGE FILTER"),
@@ -119,7 +115,7 @@ impl GuiSlideshowScreensaverOptions {
         });
 
         // custom video filter
-        let sss_video_filter = small_text();
+        let sss_video_filter = menu_small_text("", Alignment::start());
         // set y-size >0 on last TextComponent in menu to assure proper fit into available row height
         sss_video_filter.borrow_mut().set_size_v(Vec2::new(
             0.0,
@@ -152,12 +148,7 @@ impl GuiSlideshowScreensaverOptions {
         let mut row = row.clone();
         row.elements.clear();
 
-        let lbl = gui_component::make(TextComponent::with_text(
-            &string_util::to_upper(label),
-            menu_theme().text_font(),
-            menu_theme().text_color,
-            Alignment::start(),
-        ));
+        let lbl = menu_text(&string_util::to_upper(label), Alignment::start());
         row.add_element(lbl, true, true); // label
 
         row.add_element(component, false, true);
@@ -174,17 +165,6 @@ impl GuiSlideshowScreensaverOptions {
         self.add_with_label(row, label, switch.clone());
         self.add_save_func(move || settings::set_bool(key, switch.borrow().get_state()));
     }
-}
-
-/// `std::make_shared<TextComponent>(mWindow, "", Font::get(FONT_SIZE_SMALL), 0x777777FF)`.
-/// Batocera: the menu theme's font and color (the same by default).
-fn small_text() -> Rc<RefCell<TextComponent>> {
-    gui_component::make(TextComponent::with_text(
-        "",
-        menu_theme().text_small_font(),
-        menu_theme().text_small_color,
-        Alignment::start(),
-    ))
 }
 
 #[cfg(test)]

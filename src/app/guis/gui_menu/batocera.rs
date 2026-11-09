@@ -29,6 +29,7 @@ use super::super::menu_stubs::MenuFlagsRef;
 use super::*;
 use crate::app::api_system::{self, NOT_CONNECTED, ScriptId};
 use crate::app::custom_features;
+use crate::core::components::menu_theme::menu_text;
 use crate::core::components::system_status;
 
 mod bezel;
@@ -133,17 +134,6 @@ pub(crate) fn check_network() -> bool {
         return false;
     }
     true
-}
-
-/// A text row's value in the menu theme's font and color.
-fn value_text(text: &str) -> Rc<RefCell<TextComponent>> {
-    let theme = menu_theme();
-    gui_component::make(TextComponent::with_text(
-        text,
-        theme.text_font(),
-        theme.text_color,
-        Alignment::start(),
-    ))
 }
 
 /// An option list of `(name, value)` with `current` selected (the first
@@ -1161,14 +1151,17 @@ pub(super) fn open_system_informations() {
 
     s.add_group(tr("INFORMATION"));
 
-    s.add_with_label(tr("VERSION"), value_text(&api_system::get_version(false)));
+    s.add_with_label(
+        tr("VERSION"),
+        menu_text(&api_system::get_version(false), Alignment::start()),
+    );
     s.add_with_label(
         tr("USER DISK USAGE"),
         colored_text(&free_space_info(&root), warn_color(color)),
     );
     s.add_with_label(
         tr("SYSTEM DISK USAGE"),
-        value_text(&free_space_info("/boot")),
+        menu_text(&free_space_info("/boot"), Alignment::start()),
     );
 
     let mut media: Vec<String> = std::fs::read_dir("/media")
@@ -1193,14 +1186,14 @@ pub(super) fn open_system_informations() {
         s.add_group(tr("SYSTEM"));
         for info in &infos {
             if let Some((label, value)) = system_information_row(info) {
-                s.add_with_label(tr(&label), value_text(&value));
+                s.add_with_label(tr(&label), menu_text(&value, Alignment::start()));
             }
         }
     }
 
     s.add_group(tr("VIDEO DRIVER"));
     for (label, value) in renderer::get_driver_information() {
-        s.add_with_label(tr(&label), value_text(&value));
+        s.add_with_label(tr(&label), menu_text(&value, Alignment::start()));
     }
 
     window::push_gui(gui_component::make(s));

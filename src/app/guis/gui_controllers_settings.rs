@@ -541,8 +541,8 @@ fn load_main_mappings() -> bool {
 #[cfg(any(feature = "mister-system", test))]
 fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
     use crate::app::guis::gui_loading::GuiLoading;
-    use crate::core::components::menu_theme::menu_theme;
-    use crate::core::components::text_component::TextComponent;
+    use crate::core::components::menu_theme::{menu_text, menu_theme};
+
     use crate::core::input_manager::mister_map::{self, MainStatus};
     use crate::core::resources::font::Alignment;
 
@@ -550,7 +550,7 @@ fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
         return;
     }
     s.add_group(tr("MAIN_MISTER MAPPINGS"));
-    let theme = menu_theme();
+    let _theme = menu_theme();
     for (pad, status, files) in main {
         let text = match status {
             MainStatus::Defined => tr("DEFINED"),
@@ -558,12 +558,7 @@ fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
             MainStatus::Default => tr("MAIN'S DEFAULT"),
             MainStatus::Unknown => tr("UNKNOWN"),
         };
-        let value = gui_component::make(TextComponent::with_text(
-            text,
-            theme.text_font(),
-            theme.text_color,
-            Alignment::Right,
-        ));
+        let value = menu_text(text, Alignment::Right);
         let name = pad.name.to_uppercase();
         let func: Option<Rc<dyn Fn()>> = (!files.is_empty()).then(|| {
             Rc::new(move || {

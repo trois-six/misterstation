@@ -41,8 +41,7 @@ use crate::core::components::i_list::{CursorState, IListComponent};
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::MenuFrameShader;
 use crate::core::components::menu_component::make_button_grid;
-use crate::core::components::menu_theme::full_screen_menus;
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::{full_screen_menus, menu_text, menu_theme};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
@@ -317,12 +316,7 @@ impl GuiInputConfig {
                 spacer.borrow_mut().set_size(16.0, 0.0);
                 row.add_element(spacer, false, true);
 
-                let text = gui_component::make(TextComponent::with_text(
-                    tr_ctx("joystick", entry.disp_name),
-                    theme.text_font(),
-                    theme.text_color,
-                    Alignment::Left,
-                ));
+                let text = menu_text(tr_ctx("joystick", entry.disp_name), Alignment::Left);
                 row.add_element(text, true, true);
 
                 // Batocera: the menu theme's text font and small text color

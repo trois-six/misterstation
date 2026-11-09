@@ -55,7 +55,7 @@ use crate::app::platform_id::PlatformId;
 use crate::app::system_data::{self, SystemData};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::{font_medium, menu_small_text, menu_text, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -64,7 +64,7 @@ use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{self, tr};
-use crate::core::resources::font::{Alignment, Font};
+use crate::core::resources::font::Alignment;
 use crate::core::settings;
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -314,12 +314,6 @@ pub struct GuiCollectionSystemsOptions {
     state: Rc<State>,
 }
 
-/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
-/// the same font by default).
-fn font_medium() -> Rc<Font> {
-    menu_theme().text_font()
-}
-
 /// `std::make_shared<SwitchComponent>(mWindow)` set to the `setting`.
 fn switch_for(setting: &str) -> SwitchRef {
     switch_with(settings::get_bool(setting))
@@ -448,15 +442,13 @@ fn initialize_menu(
     if let Some(editing) = &data.editing {
         let mut row = ComponentListRow::new();
         row.add_element(
-            gui_component::make(TextComponent::with_text(
+            menu_text(
                 &locale::fmt(
                     tr("FINISH EDITING '{}' COLLECTION"),
                     &[&string_util::to_upper(editing)],
                 ),
-                font_medium(),
-                menu_theme().text_color,
                 Alignment::start(),
-            )),
+            ),
             true,
             true,
         );
@@ -768,12 +760,7 @@ fn create_custom_collection(
             }
         });
 
-        let theme_folder = gui_component::make(TextComponent::with_text(
-            &string_util::to_upper(name),
-            menu_theme().text_small_font(),
-            menu_theme().text_small_color,
-            Alignment::start(),
-        ));
+        let theme_folder = menu_small_text(&string_util::to_upper(name), Alignment::start());
         row.add_element(theme_folder, true, true);
         s.add_row(&row);
     }

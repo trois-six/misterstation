@@ -39,7 +39,7 @@ use crate::app::volume_control;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
-use crate::core::components::menu_theme::{animate_menus, menu_theme};
+use crate::core::components::menu_theme::{animate_menus, font_medium, menu_text, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
@@ -80,23 +80,6 @@ pub struct GuiMenu {
     version: Rc<RefCell<TextComponent>>,
     /// Batocera's opening animation, while it runs.
     opening: Option<AnimateTo>,
-}
-
-/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
-/// the same font by default).
-fn font_medium() -> Rc<Font> {
-    menu_theme().text_font()
-}
-
-/// `std::make_shared<TextComponent>(window, text, Font::get(FONT_SIZE_MEDIUM), 0x777777FF)`
-/// (Batocera: the menu theme's text font and color, ES's by default).
-fn medium_text(text: &str) -> Rc<RefCell<TextComponent>> {
-    gui_component::make(TextComponent::with_text(
-        text,
-        font_medium(),
-        menu_theme().text_color,
-        Alignment::start(),
-    ))
 }
 
 /// Batocera's `MenuComponent::addMenuIcon` (M1): the icon the theme's
@@ -390,7 +373,7 @@ fn open_scraper_settings() {
     };
     row.make_accept_input_handler(open_and_save);
 
-    let scrape_now = medium_text(tr("SCRAPE NOW"));
+    let scrape_now = menu_text(tr("SCRAPE NOW"), Alignment::start());
     let bracket = make_arrow();
     row.add_element(scrape_now, true, true);
     row.add_element(bracket, false, true);
@@ -661,7 +644,11 @@ fn open_ui_settings() {
     // screensaver
     let mut screensaver_row = ComponentListRow::new();
     screensaver_row.elements.clear();
-    screensaver_row.add_element(medium_text(tr("SCREENSAVER SETTINGS")), true, true);
+    screensaver_row.add_element(
+        menu_text(tr("SCREENSAVER SETTINGS"), Alignment::start()),
+        true,
+        true,
+    );
     screensaver_row.add_element(make_arrow(), false, true);
     screensaver_row.make_accept_input_handler(open_screensaver_options);
     s.add_row(&screensaver_row);
@@ -1121,20 +1108,32 @@ fn add_quit_rows(s: &mut GuiSettings) {
     let mut row = ComponentListRow::new();
     if ui_mode_controller::is_ui_mode_full() {
         make_quit_handler(&mut row, confirm_quit, tr("REALLY RESTART?"), restart_es_fx);
-        row.add_element(medium_text(tr("RESTART MISTERSTATION")), true, true);
+        row.add_element(
+            menu_text(tr("RESTART MISTERSTATION"), Alignment::start()),
+            true,
+            true,
+        );
         s.add_row(&row);
 
         if settings::get_bool("ShowExit") {
             row.elements.clear();
             make_quit_handler(&mut row, confirm_quit, tr("REALLY QUIT?"), quit_es_fx);
-            row.add_element(medium_text(tr("QUIT MISTERSTATION")), true, true);
+            row.add_element(
+                menu_text(tr("QUIT MISTERSTATION"), Alignment::start()),
+                true,
+                true,
+            );
             s.add_row(&row);
         }
     }
 
     row.elements.clear();
     make_quit_handler(&mut row, confirm_quit, tr("REALLY RESTART?"), reboot_sys_fx);
-    row.add_element(medium_text(tr("RESTART SYSTEM")), true, true);
+    row.add_element(
+        menu_text(tr("RESTART SYSTEM"), Alignment::start()),
+        true,
+        true,
+    );
     s.add_row(&row);
 
     row.elements.clear();
@@ -1144,7 +1143,11 @@ fn add_quit_rows(s: &mut GuiSettings) {
         tr("REALLY SHUTDOWN?"),
         shutdown_sys_fx,
     );
-    row.add_element(medium_text(tr("SHUTDOWN SYSTEM")), true, true);
+    row.add_element(
+        menu_text(tr("SHUTDOWN SYSTEM"), Alignment::start()),
+        true,
+        true,
+    );
     s.add_row(&row);
 
     add_fast_shutdown(s, confirm_quit);
@@ -1263,7 +1266,11 @@ impl GuiUnlockUiMode {
         {
             let mut menu = gui.menu.borrow_mut();
             let mut row = ComponentListRow::new();
-            row.add_element(medium_text(tr("ENTER THE CODE NOW TO UNLOCK")), true, true);
+            row.add_element(
+                menu_text(tr("ENTER THE CODE NOW TO UNLOCK"), Alignment::start()),
+                true,
+                true,
+            );
             menu.add_row(&row, false);
             menu.add_button(tr("BACK"), "go back", move || window::remove_gui(id));
         }

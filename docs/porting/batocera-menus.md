@@ -4,7 +4,7 @@ title: Settings-menu framework and file browser (Batocera features A4, A9, P9, P
 description: How Batocera's settings-menu framework (group headers, description rows, submenu and text rows, setting-bound helpers, tabs, scrollbar, multi-line entries) and its gamepad file browser are re-implemented on top of ES's menus, what each costs on the DE10-Nano and how ES's menus keep their look.
 tags: [batocera, porting, menus, components, guis, file-browser]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T21:00:29Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -53,8 +53,11 @@ values of a `batocera` theme's `menu` view otherwise (bridged from
 look, e.g. in tests): see "Menu theming" in the [rendering
 notes](/porting/batocera-theme-rendering.md). Fonts the theme does not
 set are `None` until asked for (ES's default font at Batocera's sizes),
-so ES's menus pay nothing. Two Batocera defaults decide what shows by
-default:
+so ES's menus pay nothing. The texts of ES's menus come from
+`menu_theme::{menu_text, menu_small_text, font_medium}` (ES's
+`TextComponent(text, Font::get(FONT_SIZE_MEDIUM or SMALL), 0x777777FF)`,
+the menu theme's `Text` or `TextSmall` font and color). Two Batocera
+defaults decide what shows by default:
 
 * group headers are hidden unless the theme styles them (`menugroup` or
   `menutextsmall`), or `add_group(label, force_visible = true)`;

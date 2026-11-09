@@ -11,10 +11,9 @@ use super::gui_slideshow_screensaver_options::GuiSlideshowScreensaverOptions;
 use super::gui_video_screensaver_options::GuiVideoScreensaverOptions;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::menu_component::make_arrow;
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::menu_text;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
-use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::locale::{self, n_, tr};
@@ -104,14 +103,18 @@ impl GuiGeneralScreensaverOptions {
 
         // show filtered menu
         row.elements.clear();
-        row.add_element(medium_text(tr("VIDEO SCREENSAVER SETTINGS")), true, true);
+        row.add_element(
+            menu_text(tr("VIDEO SCREENSAVER SETTINGS"), Alignment::start()),
+            true,
+            true,
+        );
         row.add_element(make_arrow(), false, true);
         row.make_accept_input_handler(Self::open_video_screensaver_options);
         s.add_row(&row);
 
         row.elements.clear();
         row.add_element(
-            medium_text(tr("SLIDESHOW SCREENSAVER SETTINGS")),
+            menu_text(tr("SLIDESHOW SCREENSAVER SETTINGS"), Alignment::start()),
             true,
             true,
         );
@@ -184,22 +187,12 @@ impl GuiGeneralScreensaverOptions {
     }
 }
 
-/// `std::make_shared<TextComponent>(mWindow, text, Font::get(FONT_SIZE_MEDIUM), 0x777777FF)`.
-/// Batocera: the menu theme's font and color (the same by default).
-fn medium_text(text: &str) -> Rc<std::cell::RefCell<TextComponent>> {
-    gui_component::make(TextComponent::with_text(
-        text,
-        menu_theme().text_font(),
-        menu_theme().text_color,
-        Alignment::start(),
-    ))
-}
-
 #[cfg(test)]
 mod tests {
     use super::super::gui_settings::test_util::*;
     use super::*;
     use crate::core::components::slider_component::SliderComponent;
+    use crate::core::components::text_component::TextComponent;
 
     fn set_defaults() {
         settings::set_int("ScreenSaverTime", 5 * ONE_MINUTE_IN_MS);

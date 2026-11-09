@@ -7,14 +7,15 @@
 use std::rc::Rc;
 
 use super::super::super::gui_settings::{self, GuiSettings};
-use super::value_text;
 use crate::app::api_system;
 use crate::app::guis::gui_wifi::GuiWifi;
+use crate::core::components::menu_theme::menu_text;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent};
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::locale::tr;
+use crate::core::resources::font::Alignment;
 use crate::core::{system_conf, window};
 
 /// `openNetworkSettings(selectWifiEnable)`.
@@ -24,14 +25,17 @@ pub(in super::super) fn open_network_settings(select_wifi_enable: bool) {
     let mut s = GuiSettings::new(tr("NETWORK SETTINGS"));
     s.add_group(tr("INFORMATION"));
 
-    s.add_with_label(tr("IP ADDRESS"), value_text(&api_system::get_ip_address()));
+    s.add_with_label(
+        tr("IP ADDRESS"),
+        menu_text(&api_system::get_ip_address(), Alignment::start()),
+    );
 
     let status = if api_system::ping() {
         tr("CONNECTED")
     } else {
         tr("NOT CONNECTED")
     };
-    s.add_with_label(tr("INTERNET STATUS"), value_text(status));
+    s.add_with_label(tr("INTERNET STATUS"), menu_text(status, Alignment::start()));
 
     // Network Indicator
     s.add_switch(

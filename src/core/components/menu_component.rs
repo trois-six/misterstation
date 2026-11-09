@@ -37,6 +37,7 @@ use super::multi_line_menu_entry::MultiLineMenuEntry;
 use super::nine_patch_component::NinePatchComponent;
 use super::text_component::TextComponent;
 use super::web_image_component::WebImageComponent;
+use crate::core::components::menu_theme::{font_medium, menu_text};
 use crate::core::gui_component::{
     self, ANIMATE_TO_DURATION, AnimateTo, ComponentRef, GuiComponent, GuiComponentBase,
     step_animate_to,
@@ -106,12 +107,6 @@ pub fn title_with_sub_vert_padding() -> f32 {
 /// `SUBTITLE_VERT_PADDING` (Batocera): the padding under a subtitle.
 pub fn subtitle_vert_padding() -> f32 {
     renderer::get_screen_height() as f32 * 0.019
-}
-
-/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
-/// the same font by default).
-fn font_medium() -> Rc<Font> {
-    menu_theme().text_font()
 }
 
 /// An image shown in a menu's header ([`MenuComponent::set_title_image`],
@@ -935,12 +930,7 @@ impl MenuComponent {
     ) {
         let mut row = ComponentListRow::new();
         row.add_element(
-            gui_component::make(TextComponent::with_text(
-                &string_util::to_upper(label),
-                font_medium(),
-                menu_theme().text_color,
-                Alignment::start(),
-            )),
+            menu_text(&string_util::to_upper(label), Alignment::start()),
             true,
             true,
         );

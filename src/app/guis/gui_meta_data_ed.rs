@@ -45,8 +45,9 @@ use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{
     MenuFrameShader, make_button_grid, title_vert_padding,
 };
-use crate::core::components::menu_theme::full_screen_menus;
-use crate::core::components::menu_theme::{MenuTheme, menu_theme};
+use crate::core::components::menu_theme::{
+    MenuTheme, full_screen_menus, menu_small_text, menu_theme,
+};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
@@ -608,12 +609,7 @@ impl GuiMetaDataEd {
             + &string_util::to_upper(&file_system_util::get_file_name(
                 scraper_params.game.get_path(),
             ));
-        let subtitle = gui_component::make(TextComponent::with_text(
-            &subt,
-            theme.text_small_font(),
-            theme.text_small_color,
-            Alignment::Center,
-        ));
+        let subtitle = menu_small_text(&subt, Alignment::Center);
         {
             let mut h = header_grid.borrow_mut();
             h.set_entry(title.clone(), Vec2i::new(0, 1), false, true);

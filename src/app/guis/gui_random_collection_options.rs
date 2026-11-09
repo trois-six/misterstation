@@ -17,7 +17,7 @@ use crate::app::collection_system_manager::{
 use crate::app::system_data::{self, SystemDataRef};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::{font_medium, menu_text, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
@@ -25,7 +25,7 @@ use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::tr;
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font};
+use crate::core::resources::font::Alignment;
 use crate::core::settings;
 use crate::core::utils::string_util;
 use crate::core::window;
@@ -60,12 +60,6 @@ pub struct GuiRandomCollectionOptions {
 
     menu: Rc<RefCell<MenuComponent>>,
     state: Rc<State>,
-}
-
-/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
-/// the same font by default).
-fn font_medium() -> Rc<Font> {
-    menu_theme().text_font()
 }
 
 impl GuiRandomCollectionOptions {
@@ -367,12 +361,7 @@ fn select_entries(
                     .add(&i.to_string(), i, i == selected_value);
             }
             row.add_element(
-                gui_component::make(TextComponent::with_text(
-                    &string_util::to_upper(&label),
-                    font_medium(),
-                    menu_theme().text_color,
-                    Alignment::start(),
-                )),
+                menu_text(&string_util::to_upper(&label), Alignment::start()),
                 true,
                 true,
             );

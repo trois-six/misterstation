@@ -32,7 +32,7 @@ use crate::app::guis::gui_settings::{CustomEditor, GuiSettings};
 use crate::app::mister::system::worker::Waker;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::menu_component::make_arrow;
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::{menu_text, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
@@ -154,13 +154,7 @@ pub(crate) struct Builder<'a> {
 /// A value shown at the right of a row (the menu font and color, like the
 /// values of ES's menus).
 pub(crate) fn value_text(value: &str) -> Rc<RefCell<TextComponent>> {
-    let theme = menu_theme();
-    gui_component::make(TextComponent::with_text(
-        value,
-        theme.text_font(),
-        theme.text_color,
-        Alignment::Right,
-    ))
+    menu_text(value, Alignment::Right)
 }
 
 impl Builder<'_> {
@@ -207,18 +201,9 @@ impl Builder<'_> {
     /// An entry whose label is a name (an SSID, a device: kept as is) with
     /// a value at the right; A runs `func`.
     pub(crate) fn named(&mut self, key: &str, name: &str, value: &str, func: Option<Rc<dyn Fn()>>) {
-        let theme = menu_theme();
+        let _theme = menu_theme();
         let mut row = ComponentListRow::new();
-        row.add_element(
-            gui_component::make(TextComponent::with_text(
-                name,
-                theme.text_font(),
-                theme.text_color,
-                Alignment::start(),
-            )),
-            true,
-            true,
-        );
+        row.add_element(menu_text(name, Alignment::start()), true, true);
         if !value.is_empty() {
             row.add_element(value_text(value), false, true);
         }

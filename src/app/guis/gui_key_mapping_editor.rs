@@ -31,7 +31,7 @@ use crate::app::views::ui_mode_controller;
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::MenuComponent;
-use crate::core::components::menu_theme::{full_screen_menus, menu_theme};
+use crate::core::components::menu_theme::{full_screen_menus, menu_text, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
@@ -216,13 +216,7 @@ fn window_size() -> Vec2 {
 
 /// A text in the menu theme's font and color.
 fn text(value: &str) -> Rc<RefCell<TextComponent>> {
-    let theme = menu_theme();
-    gui_component::make(TextComponent::with_text(
-        value,
-        theme.text_font(),
-        theme.text_color,
-        Alignment::start(),
-    ))
+    menu_text(value, Alignment::start())
 }
 
 /// An icon in the text color, `h` high.

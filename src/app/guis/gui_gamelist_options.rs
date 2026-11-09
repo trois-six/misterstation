@@ -53,7 +53,7 @@ use crate::app::views::{ui_mode_controller, view_controller};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, make_arrow};
-use crate::core::components::menu_theme::{animate_menus, menu_theme};
+use crate::core::components::menu_theme::{animate_menus, menu_text, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
@@ -67,7 +67,7 @@ use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::{self, tr};
 use crate::core::math::Vec2;
 use crate::core::renderer;
-use crate::core::resources::font::{Alignment, Font};
+use crate::core::resources::font::Alignment;
 use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
@@ -266,24 +266,6 @@ pub fn entries_letters(files: &[FileDataRef]) -> Vec<String> {
         .filter_map(|f| initial_letter(&f.get_name()))
         .collect();
     letters.into_iter().collect()
-}
-
-/// `Font::get(FONT_SIZE_MEDIUM)` (Batocera: the menu theme's `Text.font`,
-/// the same font by default).
-fn font_medium() -> Rc<Font> {
-    menu_theme().text_font()
-}
-
-/// A row label: `TextComponent(window, text, Font::get(FONT_SIZE_MEDIUM),
-/// 0x777777FF)` (Batocera: the menu theme's text font and color, the same
-/// by default).
-fn label(text: &str) -> Rc<RefCell<TextComponent>> {
-    gui_component::make(TextComponent::with_text(
-        text,
-        font_medium(),
-        menu_theme().text_color,
-        Alignment::start(),
-    ))
 }
 
 /// The members the callbacks reach through `this`.
@@ -722,7 +704,7 @@ impl GuiGamelistOptions {
                     }
 
                     let mut row = ComponentListRow::new();
-                    row.add_element(label(tr("JUMP TO ...")), true, true);
+                    row.add_element(menu_text(tr("JUMP TO ..."), Alignment::start()), true, true);
                     row.add_element(list.clone(), false, true);
                     let handler_state = state.clone();
                     let handler_letters = list.clone();
@@ -756,7 +738,11 @@ impl GuiGamelistOptions {
                         || collections_selected && file.get_type() == FileType::Game)
                 {
                     let mut row = ComponentListRow::new();
-                    row.add_element(label(tr("LAUNCH SYSTEM SCREENSAVER")), true, true);
+                    row.add_element(
+                        menu_text(tr("LAUNCH SYSTEM SCREENSAVER"), Alignment::start()),
+                        true,
+                        true,
+                    );
                     let s = state.clone();
                     row.make_accept_input_handler(move || {
                         s.launch_system_screen_saver();
@@ -970,7 +956,7 @@ impl GuiGamelistOptions {
                 "EDIT THIS GAME'S METADATA"
             });
             let mut row = ComponentListRow::new();
-            row.add_element(label(lbl_txt), true, true);
+            row.add_element(menu_text(lbl_txt, Alignment::start()), true, true);
             row.add_element(make_arrow(), false, true);
             let s = state.clone();
             row.make_accept_input_handler(move || s.open_meta_data_ed());

@@ -9,6 +9,7 @@ use super::menu_component::MenuFrameShader;
 use super::menu_theme::menu_theme;
 use super::nine_patch_component::NinePatchComponent;
 use super::text_component::TextComponent;
+use crate::core::components::menu_theme::menu_text;
 use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::locale::tr;
 use crate::core::math::{Transform, Vec2, Vec2i};
@@ -72,12 +73,7 @@ impl BusyComponent {
 
         let animation = gui_component::make(AnimatedImageComponent::new());
         animation.borrow_mut().load(&BUSY_ANIMATION_DEF);
-        let text = gui_component::make(TextComponent::with_text(
-            tr("WORKING..."),
-            theme.text_font(),
-            theme.text_color,
-            Alignment::Left,
-        ));
+        let text = menu_text(tr("WORKING..."), Alignment::Left);
 
         // col 0 = animation, col 1 = spacer, col 2 = text
         {

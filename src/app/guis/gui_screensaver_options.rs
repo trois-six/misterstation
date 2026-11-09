@@ -18,10 +18,9 @@ use crate::app::guis::gui_file_browser::{FileTypes, GuiFileBrowser, OkCallback};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_component::{MenuComponent, menu_position};
-use crate::core::components::menu_theme::menu_theme;
+use crate::core::components::menu_theme::menu_text;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
-use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{
     self, BasicComponent, ComponentRef, GuiComponent, GuiComponentBase,
 };
@@ -112,12 +111,7 @@ impl GuiScreensaverOptions {
         let mut row = row.clone();
         row.elements.clear();
 
-        let lbl = gui_component::make(TextComponent::with_text(
-            &string_util::to_upper(label),
-            menu_theme().text_font(),
-            menu_theme().text_color,
-            Alignment::start(),
-        ));
+        let lbl = menu_text(&string_util::to_upper(label), Alignment::start());
         let letter_height = lbl
             .borrow()
             .get_font()
@@ -175,12 +169,7 @@ impl GuiScreensaverOptions {
         let mut row = row.clone();
         row.elements.clear();
 
-        let lbl = gui_component::make(TextComponent::with_text(
-            &string_util::to_upper(label),
-            menu_theme().text_font(),
-            menu_theme().text_color,
-            Alignment::start(),
-        ));
+        let lbl = menu_text(&string_util::to_upper(label), Alignment::start());
         let letter_height = lbl
             .borrow()
             .get_font()
@@ -395,6 +384,7 @@ mod tests {
     use super::super::gui_settings::test_util::*;
     use super::*;
     use crate::core::components::i_list::IListComponent;
+    use crate::core::components::text_component::TextComponent;
     use crate::core::settings;
 
     #[test]

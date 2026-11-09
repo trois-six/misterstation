@@ -12,8 +12,9 @@ use std::rc::Rc;
 use super::super::super::gui_settings::{self, GuiSettings};
 use super::super::super::menu_stubs::{self, MenuFlagsRef};
 use super::super::*;
-use super::{create_video_resolution_mode_option_list, open_system_informations, value_text};
+use super::{create_video_resolution_mode_option_list, open_system_informations};
 use crate::app::api_system::{self, ScriptId};
+use crate::core::components::menu_theme::menu_text;
 
 /// `openSystemSettings`.
 pub(in super::super) fn open_system_settings() {
@@ -819,7 +820,7 @@ fn open_security_settings(parent_flags: MenuFlagsRef) {
     );
     s.add_with_label(
         tr("ROOT PASSWORD"),
-        value_text(&api_system::get_root_password()),
+        menu_text(&api_system::get_root_password(), Alignment::start()),
     );
     s.add_save_func(move || {
         let state = security.borrow().get_state();
