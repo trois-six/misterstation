@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -1015,6 +1015,17 @@ Marked `// ES bug fixed:` in the code.
 | `ImageComponent::render` (`ImageComponent.cpp:417-424`[^es-image-component]) | clears `mAsyncPending` when the texture is ready, as its comment says for failed loads, but without `resize()` for a loaded one: an image not updated (in a view sliding in) was drawn with its previous image's vertices, or none | laid out (`resize()`) before its transform is computed, then drawn in the same frame |
 | `TextureResource::get` (`TextureResource.cpp`[^es-texture-resource]) | a blocking requester (`setImage`) of a file whose texture another image was still loading in the background (`setImageAsync`) got a texture without size: its image was never laid out | such a texture is loaded at once for a blocking requester (queued for an asynchronous one); the same for a texture left for its first draw (`AsyncImages`) |
 | null pointers (`Font.cpp`, `TextureResource.cpp`[^es-texture-resource]) | `getGlyph('S')` failing in `buildTextCache`/`getLetterHeight`, `forceLoad` on a non-dynamic texture, `initFromPixels` on a file texture, a null face in `rebuildTextures` are dereferenced | 0 / skipped / logged |
+
+Batocera's animated images (`animated_image.rs`, `.gif` and `.apng`) are
+bounded like the other images: the canvas by `MAX_IMAGE_BYTES` (it was
+256 MiB, twice the 32-bit limit), and each GIF frame too, before its
+buffer is sized. A GIF frame's size comes from its own header, up to
+65535x65535 whatever the canvas: 17 GB of RGBA, which a 64-bit build
+allocated and the `gif` crate's size computation panics on with 32-bit
+targets (an abort, and a boot loop when the image shows at startup). A
+frame larger than an image may be ends the animation like a corrupt one:
+it starts over from its first frame (a first frame that large makes the
+file an ordinary image, refused by `image_io`'s own limits).
 
 ## Preserved quirks
 

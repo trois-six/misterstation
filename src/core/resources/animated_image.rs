@@ -30,6 +30,7 @@ use std::rc::Rc;
 
 use super::resource_manager;
 use super::texture_resource::{self, TextureResource};
+use crate::core::image_io::MAX_IMAGE_BYTES;
 
 /// Batocera's frame time when the file gives none (`frameTime == 0`).
 const DEFAULT_DELAY_MS: i32 = 100;
@@ -218,7 +219,7 @@ impl AnimatedImage {
     fn from_bytes(bytes: Rc<[u8]>) -> Option<Self> {
         let format = format_of(&bytes)?;
         let (decoder, width, height) = open_decoder(format, &bytes)?;
-        if width == 0 || height == 0 || width.checked_mul(height)?.checked_mul(4)? > 1 << 28 {
+        if width == 0 || height == 0 || rgba_bytes(width, height) > MAX_IMAGE_BYTES {
             return None;
         }
         let mut anim = AnimatedImage {
@@ -370,6 +371,15 @@ impl AnimatedImage {
                     layout: Layout::Rgba,
                     stride: usize::from(f.width) * 4,
                 };
+                // the frame's size comes from its own header, up to
+                // 65535x65535 whatever the canvas: 17 GB, a size the gif
+                // crate panics on with 32-bit targets. A frame larger than
+                // an image may be (`MAX_IMAGE_BYTES`) ends the animation,
+                // like a corrupt one (it starts over).
+                if rgba_bytes(info.rect.w, info.rect.h) > MAX_IMAGE_BYTES {
+                    self.first = first;
+                    return None;
+                }
                 let len = d.buffer_size();
                 if self.frame.len() < len {
                     self.frame.resize(len, 0);
@@ -540,6 +550,13 @@ impl Drop for AnimatedImage {
     }
 }
 
+/// The bytes of a `width` x `height` RGBA picture (without overflow).
+fn rgba_bytes(width: usize, height: usize) -> u64 {
+    (width as u64)
+        .saturating_mul(height as u64)
+        .saturating_mul(4)
+}
+
 /// A frame delay of `num / den` seconds in ms; 0 is Batocera's 100 ms.
 fn delay_ms(num: u32, den: u32) -> i32 {
     let ms = i32::try_from(num / den.max(1)).unwrap_or(i32::MAX);
@@ -660,6 +677,46 @@ pub(crate) mod tests {
         assert!(a.update(1));
         assert_eq!(pixel(&a, 3, 1), RED);
         assert_eq!(a.delay(), 50);
+    }
+
+    #[test]
+    fn frames_larger_than_an_image_end_the_animation() {
+        let _g = test_lock::lock();
+        let mut bytes = gif_bytes(
+            4,
+            2,
+            &[
+                ((0, 0, 4, 2), RED, 5, gif::DisposalMethod::Keep),
+                ((2, 0, 2, 2), BLUE, 5, gif::DisposalMethod::Keep),
+            ],
+        );
+        // the second frame's descriptor says 65535x65535 (17 GB of RGBA)
+        let descriptor = [0x2C, 2, 0, 0, 0, 2, 0, 2, 0];
+        let at = bytes
+            .windows(descriptor.len())
+            .rposition(|w| w == descriptor)
+            .unwrap();
+        bytes[at + 5..at + 9].copy_from_slice(&[0xFF; 4]);
+        let mut a = AnimatedImage::from_bytes(Rc::from(bytes)).unwrap();
+        assert_eq!(pixel(&a, 3, 0), RED);
+        // the frame is skipped: the animation starts over
+        a.on_draw();
+        assert!(a.update(50));
+        assert_eq!(pixel(&a, 3, 0), RED);
+        assert_eq!(a.delay(), 50);
+
+        // a canvas larger than an image may be is not an animation
+        let mut big = gif_bytes(
+            4,
+            2,
+            &[
+                ((0, 0, 4, 2), RED, 5, gif::DisposalMethod::Keep),
+                ((0, 0, 4, 2), BLUE, 5, gif::DisposalMethod::Keep),
+            ],
+        );
+        // the logical screen descriptor follows "GIF89a"
+        big[6..10].copy_from_slice(&[0xFF; 4]);
+        assert!(AnimatedImage::from_bytes(Rc::from(big)).is_none());
     }
 
     #[test]
