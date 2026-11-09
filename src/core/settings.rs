@@ -125,14 +125,8 @@ fn default_max_vram(total_ram_mb: u64) -> i32 {
 
 /// The system RAM in MB (`sysinfo`), 0 when unknown.
 fn total_system_memory_mb() -> u64 {
-    // SAFETY: `sysinfo` fills the zeroed struct it is given.
-    unsafe {
-        let mut info: libc::sysinfo = std::mem::zeroed();
-        if libc::sysinfo(&mut info) != 0 {
-            return 0;
-        }
-        (info.totalram as u64).saturating_mul(info.mem_unit as u64) / (1024 * 1024)
-    }
+    let info = rustix::system::sysinfo();
+    (info.totalram as u64).saturating_mul(u64::from(info.mem_unit)) / (1024 * 1024)
 }
 
 /// Batocera's defaults, sorted by name (byte order; checked by a test).

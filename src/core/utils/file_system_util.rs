@@ -390,18 +390,14 @@ pub fn get_home_path() -> String {
 /// `getCWDPath`: the current working directory, `""` if `getcwd` fails.
 pub fn get_cwd_path() -> String {
     // ES bug fixed: ES's buffer is 512 bytes, so a longer (valid) cwd gave
-    // `""`, as if there were none; PATH_MAX holds any cwd.
-    let mut temp = [0u8; libc::PATH_MAX as usize];
-
-    // SAFETY: `temp` is a writable buffer of the given length.
-    let ok = unsafe { !libc::getcwd(temp.as_mut_ptr().cast(), temp.len()).is_null() };
-
-    // return current working directory path
-    if ok {
-        let len = temp.iter().position(|&c| c == 0).unwrap_or(temp.len());
-        into_generic(from_bytes(&temp[..len]))
-    } else {
-        String::new()
+    // `""`, as if there were none; `current_dir` (getcwd) takes any cwd.
+    match std::env::current_dir() {
+        // return current working directory path
+        Ok(cwd) => {
+            use std::os::unix::ffi::OsStrExt;
+            into_generic(from_bytes(cwd.as_os_str().as_bytes()))
+        }
+        Err(_) => String::new(),
     }
 }
 

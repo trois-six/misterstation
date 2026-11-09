@@ -31,13 +31,13 @@
 //! reaped without waiting at the next events.
 
 use std::collections::HashMap;
-use std::ffi::{CStr, CString};
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::OwnedFd;
 use std::process::{Child, Command};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use super::paths;
 use super::platform;
+use super::sys::inotify;
 use super::utils::file_system_util;
 
 /// Batocera's run-time script folder (on tmpfs: scripts installed by
@@ -143,8 +143,7 @@ pub fn fire_event(event_name: &str, args: &[&str]) -> i32 {
                 "{script} failed with exit code != 0. Terminating processing for this event."
             );
             if errno == libc::ENOENT {
-                // SAFETY: strerror returns a valid NUL-terminated string.
-                let message = unsafe { CStr::from_ptr(libc::strerror(errno)) }.to_string_lossy();
+                let message = super::sys::strerror(errno);
                 log::warn!("Exit code: {errno} ({message})");
                 log::warn!(
                     "It is not executable by the current user (usually 'pi'). Review file permissions."
@@ -466,20 +465,18 @@ struct Watcher {
 
 impl Watcher {
     fn new() -> Option<Self> {
-        // SAFETY: plain syscall; the descriptor is owned below.
-        let fd = unsafe { libc::inotify_init1(libc::IN_CLOEXEC | libc::IN_NONBLOCK) };
-        if fd < 0 {
-            log::warn!(
-                "Scripting: inotify unavailable ({}), the script folders are listed at every event",
-                std::io::Error::last_os_error()
-            );
-            return None;
+        match inotify::init() {
+            Ok(fd) => Some(Self {
+                fd,
+                parents: Vec::new(),
+            }),
+            Err(e) => {
+                log::warn!(
+                    "Scripting: inotify unavailable ({e}), the script folders are listed at every event"
+                );
+                None
+            }
         }
-        Some(Self {
-            // SAFETY: `fd` is a new descriptor nobody else owns.
-            fd: unsafe { OwnedFd::from_raw_fd(fd) },
-            parents: Vec::new(),
-        })
     }
 
     /// Watches `dir`; false on failure.
@@ -510,77 +507,33 @@ impl Watcher {
     }
 
     fn add(&mut self, dir: &str, mask: u32) -> Option<i32> {
-        let path = CString::new(dir).ok()?;
-        // SAFETY: valid descriptor and NUL-terminated path.
-        let wd = unsafe { libc::inotify_add_watch(self.fd.as_raw_fd(), path.as_ptr(), mask) };
-        if wd < 0 {
-            log::warn!(
-                "Scripting: cannot watch {dir} ({}), the script folders are listed at every event",
-                std::io::Error::last_os_error()
-            );
-            return None;
+        match inotify::add_watch(&self.fd, std::path::Path::new(dir), mask) {
+            Ok(wd) => Some(wd),
+            Err(e) => {
+                log::warn!(
+                    "Scripting: cannot watch {dir} ({e}), the script folders are listed at every event"
+                );
+                None
+            }
         }
-        Some(wd)
     }
 
     /// Drains the pending notifications (non-blocking); true if one of them
-    /// may change the scripts.
+    /// may change the scripts: a script folder or an event folder, a
+    /// missing folder's name in its parent, or the queue overflowed.
     fn changed(&self) -> bool {
-        // aligned for `inotify_event`
-        let mut buf = [0u64; 512];
         let mut changed = false;
-        loop {
-            // SAFETY: valid descriptor and buffer of the given size.
-            let n = unsafe {
-                libc::read(
-                    self.fd.as_raw_fd(),
-                    buf.as_mut_ptr().cast(),
-                    std::mem::size_of_val(&buf),
-                )
-            };
-            if n < 0 {
-                let e = std::io::Error::last_os_error();
-                if e.kind() == std::io::ErrorKind::Interrupted {
-                    continue;
-                }
-                // EAGAIN: drained. Another error: list again to be safe.
-                return changed || e.kind() != std::io::ErrorKind::WouldBlock;
-            }
-            if n == 0 {
-                return changed;
-            }
-            // SAFETY: the kernel wrote `n` bytes of whole events.
-            let bytes =
-                unsafe { std::slice::from_raw_parts(buf.as_ptr().cast::<u8>(), n as usize) };
-            changed |= self.relevant(bytes);
-        }
-    }
-
-    /// True if one of the events in `bytes` may change the scripts.
-    fn relevant(&self, bytes: &[u8]) -> bool {
-        let header = std::mem::size_of::<libc::inotify_event>();
-        let mut offset = 0;
-        let mut changed = false;
-        while offset + header <= bytes.len() {
-            // SAFETY: a whole header is in bounds; read unaligned.
-            let event: libc::inotify_event =
-                unsafe { std::ptr::read_unaligned(bytes[offset..].as_ptr().cast()) };
-            let name_start = offset + header;
-            let name_end = (name_start + event.len as usize).min(bytes.len());
-            let name = &bytes[name_start..name_end];
-            let name = &name[..name.iter().position(|&b| b == 0).unwrap_or(name.len())];
-            offset = name_end;
-
+        let drained = inotify::drain(&self.fd, |event| {
             changed |= match self.parents.iter().find(|(wd, _)| *wd == event.wd) {
                 // a parent of a missing folder: only that folder matters
                 Some((_, wanted)) => {
-                    name == wanted.as_slice() || event.mask & libc::IN_IGNORED != 0
+                    event.name == wanted.as_slice() || event.mask & libc::IN_IGNORED != 0
                 }
-                // a script folder or an event folder, or the queue overflowed
                 None => true,
             };
-        }
-        changed
+        });
+        // another error than EAGAIN: list again to be safe
+        changed || drained.is_err()
     }
 }
 

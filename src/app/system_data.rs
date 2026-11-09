@@ -250,9 +250,7 @@ pub fn with_urng<R>(f: impl FnOnce(&mut StdRng) -> R) -> R {
 
 /// `std::thread::hardware_concurrency()`.
 fn hardware_concurrency() -> usize {
-    // SAFETY: sysconf has no preconditions.
-    let n = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) };
-    usize::try_from(n).unwrap_or(0)
+    crate::core::sys::online_cpus()
 }
 
 impl SystemData {

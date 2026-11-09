@@ -10,7 +10,6 @@ use std::path::{Path, PathBuf};
 /// Files allowed to contain `unsafe`, relative to the repository root.
 const ALLOWED: &[&str] = &[
     "src/app/api_system.rs",
-    "src/app/collection_system_manager.rs",
     "src/app/content_installer.rs",
     "src/app/es_main.rs",
     "src/app/es_main/tests.rs",
@@ -83,8 +82,6 @@ const ALLOWED: &[&str] = &[
     "src/core/power_saver.rs",
     "src/core/renderer/software.rs",
     "src/core/resources/font.rs",
-    "src/core/scripting.rs",
-    "src/core/settings.rs",
     "src/core/sys/ifaddrs.rs",
     "src/core/sys/ioctl.rs",
     "src/core/sys/mmap.rs",
@@ -93,8 +90,6 @@ const ALLOWED: &[&str] = &[
     "src/core/text_to_speech.rs",
     "src/core/theme_data/environment.rs",
     "src/core/utils/c_num/tests.rs",
-    "src/core/utils/file_system_util.rs",
-    "src/core/utils/thread_pool.rs",
     "src/core/utils/time_util.rs",
     "src/core/video/ffmpeg_sys.rs",
     "src/core/wait_fds.rs",

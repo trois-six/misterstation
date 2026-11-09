@@ -774,11 +774,7 @@ pub fn save_custom_collection(sys: &SystemDataRef) -> bool {
 
 /// C `strerror(errnum)`.
 fn strerror(errnum: i32) -> String {
-    // SAFETY: strerror returns a valid NUL-terminated string for any value;
-    // it is copied before any other call could overwrite it.
-    unsafe { std::ffi::CStr::from_ptr(libc::strerror(errnum)) }
-        .to_string_lossy()
-        .into_owned()
+    crate::core::sys::strerror(errnum)
 }
 
 /* Methods to load all Collections into memory, and handle enabling the active ones */

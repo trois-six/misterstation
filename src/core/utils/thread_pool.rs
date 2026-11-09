@@ -52,9 +52,7 @@ pub struct ThreadPool {
 /// `std::thread::hardware_concurrency()` (libstdc++ uses the number of
 /// online processors), 0 when unknown.
 fn hardware_concurrency() -> usize {
-    // SAFETY: sysconf has no preconditions.
-    let n = unsafe { libc::sysconf(libc::_SC_NPROCESSORS_ONLN) };
-    usize::try_from(n).unwrap_or(0)
+    crate::core::sys::online_cpus()
 }
 
 fn do_work(shared: &Shared) {
