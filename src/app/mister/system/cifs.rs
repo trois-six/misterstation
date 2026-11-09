@@ -36,10 +36,10 @@ use std::net::{Ipv4Addr, SocketAddr, TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
+use super::Roots;
 use super::atomic::write_atomic;
 use super::net::{self, NetStatus};
 use super::services::{self, Cmd, Host};
-use super::{Roots, cstring};
 
 /// The configuration file of `cifs_mount.sh`.
 pub const INI: &str = "/media/fat/Scripts/cifs_mount.ini";
@@ -473,40 +473,32 @@ impl MountSys for SysMount {
         flags: u64,
         data: Option<&str>,
     ) -> io::Result<()> {
+        use rustix::mount::{MountFlags, mount, mount_bind};
         let invalid = || io::Error::new(io::ErrorKind::InvalidInput, "NUL byte");
-        let src = std::ffi::CString::new(source).map_err(|_| invalid())?;
-        let tgt = cstring(target)?;
-        let ty = fstype
-            .map(std::ffi::CString::new)
-            .transpose()
-            .map_err(|_| invalid())?;
         let dat = data
             .map(std::ffi::CString::new)
             .transpose()
             .map_err(|_| invalid())?;
-        // SAFETY: valid NUL-terminated strings or NULL.
-        let r = unsafe {
-            libc::mount(
-                src.as_ptr(),
-                tgt.as_ptr(),
-                ty.as_ref().map_or(std::ptr::null(), |c| c.as_ptr()),
-                flags as libc::c_ulong,
-                dat.as_ref().map_or(std::ptr::null(), |c| c.as_ptr().cast()),
-            )
-        };
-        if r != 0 {
-            return Err(io::Error::last_os_error());
+        match fstype {
+            // a bind mount: no type and no data (NULL), as before
+            None if flags == ms::BIND && dat.is_none() => mount_bind(source, target)?,
+            // the kernel ignores the type of a bind, move or remount
+            fstype => mount(
+                source,
+                target,
+                fstype.unwrap_or(""),
+                MountFlags::from_bits_retain(flags as _),
+                dat.as_deref(),
+            )?,
         }
         Ok(())
     }
 
     fn umount(&self, target: &Path, flags: i32) -> io::Result<()> {
-        let tgt = cstring(target)?;
-        // SAFETY: valid path.
-        if unsafe { libc::umount2(tgt.as_ptr(), flags) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
+        Ok(rustix::mount::unmount(
+            target,
+            rustix::mount::UnmountFlags::from_bits_retain(flags as _),
+        )?)
     }
 
     fn resolve(&self, name: &str) -> Option<Ipv4Addr> {
@@ -529,7 +521,7 @@ impl MountSys for SysMount {
         timeout: Option<Duration>,
         ready: &dyn Fn(&NetStatus) -> bool,
     ) -> Option<NetStatus> {
-        use std::os::fd::{AsFd, AsRawFd};
+        use std::os::fd::AsFd;
         let check = || Some(net::snapshot(roots)).filter(|s| ready(s));
         // subscribe before the first snapshot so no change is missed
         let socket = net::NetlinkSocket::open();
@@ -549,19 +541,13 @@ impl MountSys for SysMount {
                     _ => return None,
                 },
             };
-            let mut pfd = libc::pollfd {
-                fd: socket.as_fd().as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            };
-            // SAFETY: one valid pollfd.
-            let r = unsafe { libc::poll(&mut pfd, 1, wait_ms) };
-            if r == 0 {
-                return check();
-            }
-            events.clear();
-            if r < 0 && io::Error::last_os_error().kind() != io::ErrorKind::Interrupted {
-                return check();
+            match crate::core::sys::poll_in(socket.as_fd(), wait_ms) {
+                Ok(false) => return check(),
+                Err(e) if e.kind() != io::ErrorKind::Interrupted => {
+                    events.clear();
+                    return check();
+                }
+                _ => events.clear(),
             }
             if socket.read_events(&mut events).is_err() {
                 return check();

@@ -37,13 +37,15 @@ use std::collections::VecDeque;
 use std::fmt;
 use std::io;
 use std::net::Ipv4Addr;
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsFd, BorrowedFd};
 use std::os::linux::net::SocketAddrExt;
 use std::os::unix::net::{SocketAddr, UnixDatagram};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
+
+use crate::core::sys::EventFd;
 
 use super::Roots;
 use super::atomic::write_atomic;
@@ -1005,22 +1007,12 @@ pub enum Wait {
 
 /// `poll(2)` on one descriptor.
 fn poll_wait(fd: BorrowedFd<'_>, timeout_ms: i32) -> io::Result<Wait> {
-    let mut pfd = libc::pollfd {
-        fd: fd.as_raw_fd(),
-        events: libc::POLLIN,
-        revents: 0,
-    };
     loop {
-        // SAFETY: one valid pollfd.
-        let r = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
-        if r < 0 {
-            let e = io::Error::last_os_error();
-            if e.kind() == io::ErrorKind::Interrupted {
-                continue;
-            }
-            return Err(e);
+        match crate::core::sys::poll_in(fd, timeout_ms) {
+            Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+            Ok(ready) => return Ok(if ready { Wait::Ready } else { Wait::Timeout }),
         }
-        return Ok(if r == 0 { Wait::Timeout } else { Wait::Ready });
     }
 }
 
@@ -1608,20 +1600,14 @@ impl WifiState {
 
 /// The menu's commands, handed to the worker through an `eventfd`.
 struct CommandQueue {
-    fd: OwnedFd,
+    fd: EventFd,
     queue: Mutex<VecDeque<WifiCommand>>,
 }
 
 impl CommandQueue {
     fn new() -> io::Result<Self> {
-        // SAFETY: plain system call; the result is checked.
-        let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
         Ok(Self {
-            // SAFETY: `fd` is a new descriptor owned by nobody else.
-            fd: unsafe { OwnedFd::from_raw_fd(fd) },
+            fd: EventFd::new()?,
             queue: Mutex::new(VecDeque::new()),
         })
     }
@@ -1635,27 +1621,12 @@ impl CommandQueue {
             }
             q.push_back(cmd);
         }
-        let one: u64 = 1;
-        // SAFETY: writes 8 bytes from a valid u64 to an eventfd.
-        let _ = unsafe {
-            libc::write(
-                self.fd.as_raw_fd(),
-                (&one as *const u64).cast(),
-                size_of::<u64>(),
-            )
-        };
+        self.fd.signal();
     }
 
     fn take(&self) -> VecDeque<WifiCommand> {
-        let mut count: u64 = 0;
-        // SAFETY: reads 8 bytes into a valid u64 (resets the eventfd).
-        let _ = unsafe {
-            libc::read(
-                self.fd.as_raw_fd(),
-                (&mut count as *mut u64).cast(),
-                size_of::<u64>(),
-            )
-        };
+        // resets the eventfd
+        let _ = self.fd.take();
         std::mem::take(&mut *self.queue.lock().unwrap_or_else(PoisonError::into_inner))
     }
 }

@@ -40,7 +40,6 @@ mod tests;
 
 use std::fs::File;
 use std::io;
-use std::os::fd::AsRawFd;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
@@ -225,8 +224,8 @@ pub fn acquire_lock(setup: &Setup) -> Result<RunLock, UpdateError> {
     std::fs::create_dir_all(&setup.tmp).map_err(UpdateError::Io)?;
     let file =
         File::create(setup.tmp.join("misterstation-update.lock")).map_err(UpdateError::Io)?;
-    // SAFETY: flock on a descriptor we own.
-    if unsafe { libc::flock(file.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } != 0 {
+    // flock(LOCK_EX | LOCK_NB)
+    if file.try_lock().is_err() {
         return Err(UpdateError::Busy("Another update".to_owned()));
     }
     if let Some(who) = concurrent_updater(&setup.roots.proc_dir) {
@@ -456,14 +455,8 @@ pub fn reboot_advice(allow: AllowReboot, linux: bool, files: bool) -> RebootAdvi
 /// PID 1: init runs `rcK` and unmounts before rebooting). Never Main's
 /// own restart and never `reboot(2)` directly (study, "Power").
 pub fn reboot_via_init() -> io::Result<()> {
-    // SAFETY: plain syscalls.
-    unsafe {
-        libc::sync();
-        if libc::kill(1, libc::SIGTERM) != 0 {
-            return Err(io::Error::last_os_error());
-        }
-    }
-    Ok(())
+    rustix::fs::sync();
+    crate::core::sys::process::kill(1, libc::SIGTERM)
 }
 
 /// Progress shown on a Batocera-style progress card (title: the step,

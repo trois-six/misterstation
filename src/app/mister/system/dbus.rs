@@ -34,7 +34,7 @@
 use std::collections::VecDeque;
 use std::fmt;
 use std::io::{self, Read, Write};
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd};
+use std::os::fd::{AsFd, BorrowedFd};
 use std::os::unix::net::UnixStream;
 use std::time::{Duration, Instant};
 
@@ -1325,28 +1325,26 @@ impl Connection {
         let len = self.rbuf.len();
         self.rbuf.resize(len + READ_CHUNK, 0);
         loop {
-            // SAFETY: reads at most READ_CHUNK bytes into the buffer's
-            // initialized tail.
-            let n = unsafe {
-                libc::recv(
-                    self.stream.as_raw_fd(),
-                    self.rbuf[len..].as_mut_ptr().cast(),
-                    READ_CHUNK,
-                    libc::MSG_DONTWAIT,
-                )
-            };
-            if n < 0 {
-                let e = io::Error::last_os_error();
-                if e.kind() == io::ErrorKind::Interrupted {
-                    continue;
+            // at most READ_CHUNK bytes into the buffer's tail
+            let n = match rustix::net::recv(
+                &self.stream,
+                &mut self.rbuf[len..],
+                rustix::net::RecvFlags::DONTWAIT,
+            ) {
+                Ok((n, _)) => n,
+                Err(e) => {
+                    let e = io::Error::from(e);
+                    if e.kind() == io::ErrorKind::Interrupted {
+                        continue;
+                    }
+                    self.rbuf.truncate(len);
+                    return match e.kind() {
+                        io::ErrorKind::WouldBlock => Ok(false),
+                        _ => Err(Error::Io(e)),
+                    };
                 }
-                self.rbuf.truncate(len);
-                return match e.kind() {
-                    io::ErrorKind::WouldBlock => Ok(false),
-                    _ => Err(Error::Io(e)),
-                };
-            }
-            self.rbuf.truncate(len + n as usize);
+            };
+            self.rbuf.truncate(len + n);
             return if n == 0 { Err(Error::Closed) } else { Ok(true) };
         }
     }
@@ -1425,19 +1423,11 @@ impl Connection {
             if left.is_zero() {
                 return Err(Error::Timeout);
             }
-            let mut pfd = libc::pollfd {
-                fd: self.stream.as_raw_fd(),
-                events: libc::POLLIN,
-                revents: 0,
-            };
             let ms = left.as_millis().clamp(1, i32::MAX as u128) as i32;
-            // SAFETY: one valid pollfd.
-            let n = unsafe { libc::poll(&mut pfd, 1, ms) };
-            if n < 0 {
-                let e = io::Error::last_os_error();
-                if e.kind() != io::ErrorKind::Interrupted {
-                    return Err(Error::Io(e));
-                }
+            if let Err(e) = crate::core::sys::poll_in(&self.stream, ms)
+                && e.kind() != io::ErrorKind::Interrupted
+            {
+                return Err(Error::Io(e));
             }
         }
     }
@@ -1454,8 +1444,7 @@ impl AsFd for Connection {
 fn authenticate(stream: &mut UnixStream) -> Result<Vec<u8>> {
     stream.set_read_timeout(Some(AUTH_TIMEOUT))?;
     stream.set_write_timeout(Some(AUTH_TIMEOUT))?;
-    // SAFETY: geteuid cannot fail.
-    let uid = unsafe { libc::geteuid() };
+    let uid = rustix::process::geteuid().as_raw();
     let hex: String = uid
         .to_string()
         .bytes()

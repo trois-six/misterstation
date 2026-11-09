@@ -19,10 +19,12 @@
 //! all when no system menu is open.
 
 use std::io;
-use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd, OwnedFd};
+use std::os::fd::{AsRawFd, BorrowedFd};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
+
+use crate::core::sys::{self, EventFd};
 
 /// Stack of a worker thread (the default would be 2 MiB of address space,
 /// committed on use).
@@ -85,35 +87,21 @@ impl<'a> Source<'a> {
 
 /// The non-blocking `eventfd` that stops a worker.
 struct StopFd {
-    fd: OwnedFd,
+    fd: EventFd,
     stopped: AtomicBool,
 }
 
 impl StopFd {
     fn new() -> io::Result<Self> {
-        // SAFETY: plain system call; the result is checked.
-        let fd = unsafe { libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK) };
-        if fd < 0 {
-            return Err(io::Error::last_os_error());
-        }
         Ok(Self {
-            // SAFETY: `fd` is a new descriptor owned by nobody else.
-            fd: unsafe { OwnedFd::from_raw_fd(fd) },
+            fd: EventFd::new()?,
             stopped: AtomicBool::new(false),
         })
     }
 
     fn signal(&self) {
         self.stopped.store(true, Ordering::Release);
-        let one: u64 = 1;
-        // SAFETY: writes 8 bytes from a valid u64 to an eventfd.
-        let _ = unsafe {
-            libc::write(
-                self.fd.as_raw_fd(),
-                (&one as *const u64).cast(),
-                size_of::<u64>(),
-            )
-        };
+        self.fd.signal();
     }
 }
 
@@ -169,15 +157,11 @@ impl<T> WorkerContext<T> {
             if self.stopped() {
                 return Ok(Ready::Stop);
             }
-            // SAFETY: `fds[..n]` is a valid array of pollfd.
-            let r = unsafe { libc::poll(fds.as_mut_ptr(), n as libc::nfds_t, timeout_ms) };
-            if r < 0 {
-                let e = io::Error::last_os_error();
-                if e.kind() == io::ErrorKind::Interrupted {
-                    continue;
-                }
-                return Err(e);
-            }
+            let r = match sys::poll(&mut fds[..n], timeout_ms) {
+                Ok(r) => r,
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            };
             if r == 0 {
                 return Ok(Ready::Timeout);
             }

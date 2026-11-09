@@ -116,21 +116,13 @@ pub fn mounted_drives(mounts: &str) -> Vec<(StorageKind, MountEntry)> {
 
 /// `statvfs`: total and available bytes.
 pub(super) fn space(path: &Path) -> io::Result<(u64, u64)> {
-    let c = super::cstring(path)?;
-    // SAFETY: `c` is a valid path, `buf` a writable statvfs.
-    unsafe {
-        let mut buf: libc::statvfs = std::mem::zeroed();
-        if libc::statvfs(c.as_ptr(), &mut buf) != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        #[allow(clippy::unnecessary_cast)]
-        let (frsize, bsize) = (buf.f_frsize as u64, buf.f_bsize as u64);
-        #[allow(clippy::unnecessary_cast)]
-        Ok((
-            (buf.f_blocks as u64).saturating_mul(if frsize != 0 { frsize } else { bsize }),
-            (buf.f_bavail as u64).saturating_mul(bsize),
-        ))
-    }
+    let buf = rustix::fs::statvfs(path)?;
+    let (frsize, bsize) = (buf.f_frsize, buf.f_bsize);
+    Ok((
+        buf.f_blocks
+            .saturating_mul(if frsize != 0 { frsize } else { bsize }),
+        buf.f_bavail.saturating_mul(bsize),
+    ))
 }
 
 fn read_mounts(roots: &Roots) -> String {
@@ -308,14 +300,9 @@ pub fn eject(roots: &Roots, mount_point: &str) -> Result<(), StorageError> {
     if path == main_root_dir(roots) {
         return Err(StorageError::MainRoot(mount_point.to_owned()));
     }
-    let c = super::cstring(&path).map_err(StorageError::Io)?;
-    // SAFETY: plain system calls; `c` is a valid path.
-    let r = unsafe {
-        libc::sync();
-        libc::umount2(c.as_ptr(), 0)
-    };
-    if r != 0 {
-        let e = io::Error::last_os_error();
+    rustix::fs::sync();
+    if let Err(e) = rustix::mount::unmount(&path, rustix::mount::UnmountFlags::empty()) {
+        let e = io::Error::from(e);
         return Err(if e.raw_os_error() == Some(libc::EBUSY) {
             StorageError::Busy(mount_point.to_owned())
         } else {
@@ -628,14 +615,16 @@ mod tests {
 
     #[test]
     fn switch_writes_device_bin_then_reloads_the_menu() {
-        use std::os::unix::ffi::OsStrExt;
         let t = tempfile::tempdir().unwrap();
         let r = fake(t.path());
         write_device_bin(&r, StorageDevice::Usb).unwrap();
         let fifo = t.path().join("MiSTer_cmd");
-        let c = std::ffi::CString::new(fifo.as_os_str().as_bytes()).unwrap();
-        // SAFETY: valid path.
-        assert_eq!(unsafe { libc::mkfifo(c.as_ptr(), 0o600) }, 0);
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            &fifo,
+            rustix::fs::Mode::from_raw_mode(0o600),
+        )
+        .unwrap();
         // Main's side: a reader that drains the FIFO
         let reader = {
             let fifo = fifo.clone();
@@ -672,14 +661,12 @@ mod tests {
         let mut w = MountWatch::open(&Roots::system()).unwrap();
         assert!(w.reread().unwrap());
         assert!(!w.reread().unwrap());
-        let mut pfd = libc::pollfd {
+        let mut pfd = [libc::pollfd {
             fd: std::os::fd::AsRawFd::as_raw_fd(&w.fd()),
             events: libc::POLLPRI,
             revents: 0,
-        };
-        // SAFETY: one valid pollfd.
-        let n = unsafe { libc::poll(&mut pfd, 1, 0) };
-        assert!(n >= 0);
+        }];
+        assert!(crate::core::sys::poll(&mut pfd, 0).is_ok());
     }
 
     #[test]

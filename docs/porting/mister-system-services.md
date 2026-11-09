@@ -117,9 +117,13 @@ the results are the same as before (tests compare both ways).
   from `Cmd::stdin` or `/dev/null`, output to `/dev/null` unless
   captured, umask 022 or the one asked (077 for `sshd`/`ssh-keygen`, as
   `S50sshd`), every descriptor above 2 marked close-on-exec
-  (`close_range(CLOSE_RANGE_CLOEXEC)`, else `fcntl`). Daemons fork, so
-  `run` returns when their first process exits.
-* `MountSys`: `mount(2)`, `umount2(2)`, `getaddrinfo` (IPv4), a TCP probe
+  (`close_range(CLOSE_RANGE_CLOEXEC)`, else `fcntl`): the child's set-up
+  between `fork` and `exec` is `core::sys::process::daemon_child_on_exec`,
+  the only `pre_exec` of the program, which makes only async-signal-safe
+  system calls. Daemons fork, so `run` returns when their first process
+  exits. Signals go through `core::sys::process::kill` (rustix).
+* `MountSys`: `mount(2)` (a bind mount with no type and no data, as
+  before), `umount2(2)` (both through `rustix`), `getaddrinfo` (IPv4), a TCP probe
   of ports 445/139, and `wait_network` (an rtnetlink socket and `poll`,
   no timer).
 * `Job<T>`: a one-shot thread (`misterstation-<name>`, 128 KiB stack: process

@@ -45,6 +45,7 @@ use super::cifs::{MountSys, SysMount};
 use super::root_rw::{self, MountOps, RootRw, RootRwManager};
 use super::worker::Waker;
 use super::{Roots, atomic, persist, security};
+use crate::core::sys::process;
 
 // ---------------------------------------------------------------------
 // Environment
@@ -149,7 +150,6 @@ pub struct SystemExec;
 impl Exec for SystemExec {
     fn run(&self, cmd: &Cmd) -> io::Result<Output> {
         use std::io::Write;
-        use std::os::unix::process::CommandExt;
         use std::process::{Command, Stdio};
 
         let mut command = Command::new(&cmd.program);
@@ -169,21 +169,13 @@ impl Exec for SystemExec {
                 Stdio::null()
             })
             .stderr(Stdio::null());
-        let umask = cmd.umask.unwrap_or(0o022) as libc::mode_t;
-        // SAFETY: sysconf is called here, in the parent.
-        let open_max = match unsafe { libc::sysconf(libc::_SC_OPEN_MAX) } {
-            n if n > 0 => n.min(65_536) as i32,
+        let umask = cmd.umask.unwrap_or(0o022);
+        // sysconf(_SC_OPEN_MAX), read here in the parent
+        let open_max = match process::open_max() {
+            Some(n) if n > 0 => n.min(65_536) as i32,
             _ => 1024,
         };
-        // SAFETY: the closure only makes async-signal-safe system calls.
-        unsafe {
-            command.pre_exec(move || {
-                libc::setsid();
-                libc::umask(umask);
-                cloexec_from(3, open_max);
-                Ok(())
-            });
-        }
+        process::daemon_child_on_exec(&mut command, umask, 3, open_max);
         let mut child = command.spawn()?;
         if let (Some(data), Some(mut stdin)) = (&cmd.stdin, child.stdin.take()) {
             // a refused write (the program exited) shows in its status
@@ -199,41 +191,11 @@ impl Exec for SystemExec {
     fn signal(&self, pid: u32, signal: i32) -> io::Result<()> {
         let pid =
             libc::pid_t::try_from(pid).map_err(|_| io::Error::from_raw_os_error(libc::ESRCH))?;
-        // SAFETY: plain system call.
-        if unsafe { libc::kill(pid, signal) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
+        process::kill(pid, signal)
     }
 
     fn sleep(&self, duration: Duration) {
         std::thread::sleep(duration);
-    }
-}
-
-/// Marks every descriptor from `first` close-on-exec (in a forked child):
-/// `close_range(CLOSE_RANGE_CLOEXEC)` (Linux 5.11), else one `fcntl` per
-/// descriptor. The standard library's own exec-error pipe is already
-/// close-on-exec, so nothing it needs is closed.
-fn cloexec_from(first: i32, open_max: i32) {
-    const CLOSE_RANGE_CLOEXEC: libc::c_uint = 1 << 2;
-    // SAFETY: async-signal-safe system calls on descriptor numbers.
-    unsafe {
-        if libc::syscall(
-            libc::SYS_close_range,
-            first as libc::c_uint,
-            libc::c_uint::MAX,
-            CLOSE_RANGE_CLOEXEC,
-        ) == 0
-        {
-            return;
-        }
-        for fd in first..open_max {
-            let flags = libc::fcntl(fd, libc::F_GETFD);
-            if flags >= 0 && flags & libc::FD_CLOEXEC == 0 {
-                libc::fcntl(fd, libc::F_SETFD, flags | libc::FD_CLOEXEC);
-            }
-        }
     }
 }
 

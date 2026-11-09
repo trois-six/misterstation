@@ -30,6 +30,7 @@ pub mod input;
 pub mod ioctl;
 pub mod kd;
 pub mod mmap;
+pub mod process;
 pub mod rtc;
 pub mod signal;
 

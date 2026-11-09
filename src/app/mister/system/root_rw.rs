@@ -99,40 +99,24 @@ pub struct SysMountOps;
 
 impl MountOps for SysMountOps {
     fn mount_flags(&self, path: &Path) -> io::Result<u64> {
-        let c = super::cstring(path)?;
-        // SAFETY: `c` is a valid path, `buf` a writable statvfs.
-        unsafe {
-            let mut buf: libc::statvfs = std::mem::zeroed();
-            if libc::statvfs(c.as_ptr(), &mut buf) != 0 {
-                return Err(io::Error::last_os_error());
-            }
-            #[allow(clippy::unnecessary_cast)]
-            Ok(buf.f_flag as u64)
-        }
+        Ok(rustix::fs::statvfs(path)?.f_flag.bits())
     }
 
     fn remount(&self, path: &Path, flags: u64) -> io::Result<()> {
-        let c = super::cstring(path)?;
-        // SAFETY: `c` is a valid path; source, type and data may be NULL
-        // for a remount.
-        let r = unsafe {
-            libc::mount(
-                std::ptr::null(),
-                c.as_ptr(),
-                std::ptr::null(),
-                flags as libc::c_ulong,
-                std::ptr::null(),
-            )
-        };
-        if r != 0 {
-            return Err(io::Error::last_os_error());
-        }
+        // the kernel ignores the source and the type of a remount (empty
+        // here); no data, as Main's NULL
+        rustix::mount::mount(
+            "",
+            path,
+            "",
+            rustix::mount::MountFlags::from_bits_retain(flags as _),
+            None::<&std::ffi::CStr>,
+        )?;
         Ok(())
     }
 
     fn sync(&self) {
-        // SAFETY: plain system call.
-        unsafe { libc::sync() };
+        rustix::fs::sync();
     }
 }
 

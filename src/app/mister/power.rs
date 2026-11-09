@@ -6,8 +6,9 @@
 //! the DE10-Nano cannot cut its own power, so power-off halts it.
 
 /// The signal BusyBox init (pid 1) handles for each request.
-fn init_signal(reboot: bool) -> libc::c_int {
-    if reboot { libc::SIGTERM } else { libc::SIGUSR2 }
+fn init_signal(reboot: bool) -> rustix::process::Signal {
+    use rustix::process::Signal;
+    if reboot { Signal::TERM } else { Signal::USR2 }
 }
 
 fn signal_init(reboot: bool) -> i32 {
@@ -15,18 +16,14 @@ fn signal_init(reboot: bool) -> i32 {
     // its own thread: let it finish
     #[cfg(any(feature = "mister-system", test))]
     crate::app::mister::system::wpa::wait_closed();
-    // SAFETY: plain system calls without pointers.
-    unsafe {
-        libc::sync();
-        if libc::kill(1, init_signal(reboot)) == 0 {
-            return 0;
+    rustix::fs::sync();
+    match rustix::process::kill_process(rustix::process::Pid::INIT, init_signal(reboot)) {
+        Ok(()) => 0,
+        Err(e) => {
+            log::error!("MiSTer: could not signal init: {}", std::io::Error::from(e));
+            -1
         }
     }
-    log::error!(
-        "MiSTer: could not signal init: {}",
-        std::io::Error::last_os_error()
-    );
-    -1
 }
 
 /// Reboots the board.
@@ -45,7 +42,7 @@ mod tests {
 
     #[test]
     fn busybox_init_signals() {
-        assert_eq!(init_signal(true), libc::SIGTERM);
-        assert_eq!(init_signal(false), libc::SIGUSR2);
+        assert_eq!(init_signal(true).as_raw(), libc::SIGTERM);
+        assert_eq!(init_signal(false).as_raw(), libc::SIGUSR2);
     }
 }

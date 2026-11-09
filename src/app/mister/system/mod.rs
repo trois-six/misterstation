@@ -204,16 +204,8 @@ fn is_path_mounted(path: &Path, media: &Path) -> bool {
 
 /// `statfs(2)` `f_type`.
 fn statfs_type(path: &Path) -> io::Result<i64> {
-    let c = cstring(path)?;
-    // SAFETY: `c` is a valid NUL-terminated path, `buf` a writable statfs.
-    unsafe {
-        let mut buf: libc::statfs = std::mem::zeroed();
-        if libc::statfs(c.as_ptr(), &mut buf) != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        #[allow(clippy::unnecessary_cast)]
-        Ok(buf.f_type as i64)
-    }
+    #[allow(clippy::unnecessary_cast)]
+    Ok(rustix::fs::statfs(path)?.f_type as i64)
 }
 
 /// A path as a C string.

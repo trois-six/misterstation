@@ -26,16 +26,8 @@ pub struct Statvfs;
 
 impl SpaceProbe for Statvfs {
     fn stat(&self, path: &str) -> Option<(u64, u64)> {
-        let c = std::ffi::CString::new(path).ok()?;
-        // SAFETY: `c` is a valid C string and `s` a writable statvfs.
-        unsafe {
-            let mut s: libc::statvfs = std::mem::zeroed();
-            if libc::statvfs(c.as_ptr(), &mut s) != 0 {
-                return None;
-            }
-            #[allow(clippy::unnecessary_cast)]
-            Some((s.f_bavail as u64 * s.f_frsize as u64, s.f_frsize as u64))
-        }
+        let s = rustix::fs::statvfs(path).ok()?;
+        Some((s.f_bavail * s.f_frsize, s.f_frsize))
     }
 }
 

@@ -33,7 +33,6 @@
 use std::fmt;
 use std::io;
 use std::net::Ipv4Addr;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitStatus, Stdio};
 
@@ -133,54 +132,37 @@ impl SystemOps for RealSystem {
     }
 
     fn kill(&self, pid: i32, signal: i32) -> io::Result<()> {
-        // SAFETY: plain system call.
-        if unsafe { libc::kill(pid, signal) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
+        crate::core::sys::process::kill(pid, signal)
     }
 
     fn terminate(&self, pid: i32, timeout_ms: i32) -> io::Result<bool> {
         // a pidfd becomes readable when the process exits: no polling
-        // SAFETY: plain system call; the result is checked.
-        let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
-        if fd < 0 {
-            let e = io::Error::last_os_error();
-            return match e.raw_os_error() {
-                Some(libc::ESRCH) => Ok(true),
-                // kernels before 5.3 (and some emulators): wait by probing
-                Some(libc::ENOSYS) => terminate_by_probing(self, pid, timeout_ms),
-                _ => Err(e),
-            };
-        }
-        // SAFETY: `fd` is a new descriptor owned by nobody else.
-        let fd = unsafe { OwnedFd::from_raw_fd(fd as i32) };
-        self.kill(pid, libc::SIGTERM)?;
-        let mut pfd = libc::pollfd {
-            fd: fd.as_raw_fd(),
-            events: libc::POLLIN,
-            revents: 0,
-        };
-        loop {
-            // SAFETY: one valid pollfd.
-            let r = unsafe { libc::poll(&mut pfd, 1, timeout_ms) };
-            if r < 0 {
-                let e = io::Error::last_os_error();
-                if e.kind() == io::ErrorKind::Interrupted {
-                    continue;
-                }
-                return Err(e);
+        let opened = rustix::process::Pid::from_raw(pid)
+            .ok_or(rustix::io::Errno::SRCH)
+            .and_then(|p| rustix::process::pidfd_open(p, rustix::process::PidfdFlags::empty()));
+        let fd = match opened {
+            Ok(fd) => fd,
+            Err(e) => {
+                let e = io::Error::from(e);
+                return match e.raw_os_error() {
+                    Some(libc::ESRCH) => Ok(true),
+                    // kernels before 5.3 (and some emulators): wait by probing
+                    Some(libc::ENOSYS) => terminate_by_probing(self, pid, timeout_ms),
+                    _ => Err(e),
+                };
             }
-            return Ok(r > 0);
+        };
+        self.kill(pid, libc::SIGTERM)?;
+        loop {
+            match crate::core::sys::poll_in(&fd, timeout_ms) {
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                r => return r,
+            }
         }
     }
 
     fn set_hostname(&self, name: &str) -> io::Result<()> {
-        // SAFETY: `name` is valid for `name.len()` bytes.
-        if unsafe { libc::sethostname(name.as_ptr().cast(), name.len()) } != 0 {
-            return Err(io::Error::last_os_error());
-        }
-        Ok(())
+        Ok(rustix::system::sethostname(name.as_bytes())?)
     }
 
     fn run(&self, program: &Path, args: &[String]) -> io::Result<ExitStatus> {
