@@ -4,7 +4,7 @@ title: Core input (InputConfig, InputManager, CECInput)
 description: How ES's InputConfig, InputManager and CECInput map to MiSTerStation's Rust modules, with the event-source design, preserved quirks and deliberate differences.
 tags: [porting, es-core, input, joystick, keyboard, es_input.cfg, cec]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:28:34Z }
 sources:
   - { id: es-inputconfig, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.cpp, title: InputConfig.cpp }
   - { id: es-inputconfig-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputConfig.h, title: InputConfig.h }
@@ -207,6 +207,7 @@ Marked `// ES bug fixed:` in the code.
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
+| `writeDeviceConfig` (`InputManager.cpp:344-360`[^es-inputmanager]) | an `es_input.cfg` that does not parse (a stray `&`, a truncated tail) is still merged and saved: every `<inputConfig>` after the error is lost, without a word, when a pad is configured | the file is copied to `es_input.cfg.bak` first (logged); the save itself is as in ES. A failed save is logged too (ES is silent) |
 | `loadInputConfig` (`InputManager.cpp:313-317`[^es-inputmanager]) | SDL 2.26 stores a CRC16 of the device name in GUID bytes 2-3 and renamed many pads: an `es_input.cfg` written with an older SDL matches neither the GUID nor the name, so a configured pad shows as unconfigured (Batocera study, A8[^batocera]) | a third, last-resort lookup compares the GUIDs with hex characters 4-7 ignored on both sides (`guid_eq_ignoring_crc`) |
 | `filterTrigger` (`GuiInputConfig.cpp:352-355`[^es-gui-input-config]) | the BigBen GUID (written without CRC) never matches with SDL 2.26 or later, the Anbernic one (with a CRC) only with them | the same CRC-less comparison |
 | `GuiInputConfig::mSkipAxis` | left uninitialized (undefined behavior) | starts `false` |

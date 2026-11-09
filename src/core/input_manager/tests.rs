@@ -793,10 +793,15 @@ fn write_device_config_merges() {
             .starts_with("<?xml version=\"1.0\"?>\n<somethingElse />\n<inputList>\n\t<inputConfig")
     );
 
-    // an unreadable file is replaced
+    // an unreadable file is replaced; ES bug fixed: the user's file is kept
+    // in .bak first
     std::fs::write(get_config_path(), "<inputList><broken").unwrap();
     write_device_config(&pad);
     assert!(read(&get_config_path()).starts_with("<?xml version=\"1.0\"?>\n<inputList>\n"));
+    assert_eq!(
+        read(&format!("{}.bak", get_config_path())),
+        "<inputList><broken"
+    );
     drop(deinit());
 }
 

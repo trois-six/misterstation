@@ -1111,6 +1111,9 @@ pub fn write_device_config(config: &InputConfig) {
         if !result.ok() {
             // the partially parsed document is kept and saved below, like ES
             log::error!("Error parsing input config: {}", result.description());
+            // ES bug fixed: the entries after the error are lost by that
+            // save: the user's file is kept in `.bak` first
+            file_system_util::keep_unparseable_copy(&path);
         } else {
             // successfully loaded, delete the old entry if it exists
             let has_on_finish = doc.child("inputList").is_some_and(|root| {
@@ -1148,7 +1151,10 @@ pub fn write_device_config(config: &InputConfig) {
     if let Some(root) = doc.child_mut("inputList") {
         config.write_to_xml(root);
     }
-    doc.save_file(&path);
+    // (ES does not report a failed save)
+    if !doc.save_file(&path) {
+        log::error!("Could not save the input config to \"{path}\"");
+    }
     input_files::forget();
 
     scripting::fire_event("config-changed", &[]);

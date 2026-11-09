@@ -1154,6 +1154,22 @@ fn write_file_atomic_inner(
     }
 }
 
+/// MiSTerStation addition (ES bug fixed: ES writes over an `es_settings.cfg`
+/// or `es_input.cfg` it could not parse with what it understood of it, so
+/// the user's other settings or controllers were lost without a word):
+/// copies the file that could not be parsed to `<path>.bak` and logs where
+/// it went. Called once per failed parse, before anything is saved.
+pub fn keep_unparseable_copy(path: &str) {
+    let backup = format!("{path}.bak");
+    match std::fs::copy(&*generic_path(path), &*generic_path(&backup)) {
+        Ok(_) => {
+            log::error!("\"{path}\" could not be parsed: it was copied to \"{backup}\"");
+            note_file_created(&backup);
+        }
+        Err(e) => log::error!("Could not copy \"{path}\" to \"{backup}\": {e}"),
+    }
+}
+
 /// Creates the temporary file of `target`, `<target>.<pid>.<n>.tmp` with
 /// `n` from `next`. Security fix (not in ES): the file is created new
 /// (`O_EXCL`), so a file or a symbolic link already at that predictable

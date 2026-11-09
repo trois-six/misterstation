@@ -744,7 +744,10 @@ impl Settings {
         } else {
             self.to_xml()
         };
-        let _ = file_system_util::write_file_atomic(path, xml.as_bytes());
+        // (ES does not report a failed save)
+        if let Err(e) = file_system_util::write_file_atomic(path, xml.as_bytes()) {
+            log::error!("Could not save the settings to \"{path}\": {e}");
+        }
     }
 
     /// `loadFile` from `path`.
@@ -760,6 +763,9 @@ impl Settings {
                 "Could not parse Settings file!\n   {}",
                 result.description()
             );
+            // ES bug fixed: the next save writes over the file with the
+            // defaults: the user's settings are kept in `.bak`
+            file_system_util::keep_unparseable_copy(path);
             return;
         }
 
@@ -1597,6 +1603,34 @@ mod tests {
         assert!(s.bool_map.contains_key("NoSuchKey"));
         assert!(s.get_map("NoSuchMap").is_empty());
         assert!(!s.map_int_map.contains_key("NoSuchMap"));
+    }
+
+    /// ES bug fixed: a file that cannot be parsed is copied to `.bak`
+    /// before the next save writes the defaults over it.
+    #[test]
+    fn an_unparseable_file_is_kept_aside() {
+        let _home = file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("es_settings.cfg");
+        let path = path.to_str().unwrap();
+        // a truncated tail
+        let broken = "<bool name=\"ShowExit\" value=\"false\" />\n<string name=\"x\" value=\"y\"";
+        std::fs::write(path, broken).unwrap();
+
+        let mut s = defaults();
+        s.load_file_from(path);
+        s.save_file_to(path);
+
+        assert_eq!(
+            std::fs::read_to_string(format!("{path}.bak")).unwrap(),
+            broken
+        );
+        assert_ne!(std::fs::read_to_string(path).unwrap(), broken);
+
+        // a file that parses: no copy
+        std::fs::remove_file(format!("{path}.bak")).unwrap();
+        s.load_file_from(path);
+        assert!(!std::path::Path::new(&format!("{path}.bak")).exists());
     }
 
     #[test]
