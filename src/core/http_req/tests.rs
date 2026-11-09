@@ -420,9 +420,14 @@ fn response_headers_and_retry_after() {
     // no header
     assert_eq!(get("/hello").get_retry_after(), None);
 
-    assert_eq!(to_integer(" 12s"), 12);
-    assert_eq!(to_integer("-3"), -3);
-    assert_eq!(to_integer("x"), 0);
+    // Batocera's toInteger: a unit after the number is 0 s too
+    assert_eq!(get("/retry/12s").get_retry_after(), Some(Duration::ZERO));
+    assert_eq!(get("/retry/-3").get_retry_after(), Some(Duration::ZERO));
+    // no `int` overflow
+    assert_eq!(
+        get("/retry/3000000000").get_retry_after(),
+        Some(Duration::from_secs(3_000_000_000))
+    );
 }
 
 #[test]

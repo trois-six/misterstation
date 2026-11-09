@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing, the frame elision and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:09:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -39,7 +39,7 @@ Every ES option, same texts, same order of processing:
   read; the second loop then sees `--home` and its value as unknown
   arguments.
 * `--resolution`, `--screensize`, `--screenoffset` (2 values),
-  `--screenrotate`, `--monitor` (1 value) use C's `atoi` (`es_main::atoi`)
+  `--screenrotate`, `--monitor` (1 value) use C's `atoi` (`c_num::atoi`)
   and print `Invalid <x> supplied.` (no newline) on stderr when the value
   is missing.
 * Switches: `--gamelist-only`, `--ignore-gamelist`, `--show-hidden-files`,

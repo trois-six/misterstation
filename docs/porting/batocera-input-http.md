@@ -4,7 +4,7 @@ title: "Batocera input helpers and HTTP: long press, on-screen keyboard, HTTP op
 description: "How MiSTerStation re-implements Batocera's long-press helper (A10), on-screen keyboard (P6, with added German, Spanish, Italian, Portuguese and Japanese layouts and a password entry), HTTP request options (A11) and web image component (A12), with their costs, the Batocera bugs fixed and the deliberate differences."
 tags: [porting, batocera, input, keyboard, osk, keyboard-layouts, japanese, password, screen-reader, http, scrapers, images]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:09:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -312,6 +312,7 @@ rendered).
 | A file download removed the existing file before starting, so a failed download lost it | The file is replaced only by a complete download |
 | Response header names were compared case-sensitively (HTTP/2 sends lowercase) | Compared without case |
 | `Retry-After` as an HTTP date was read as 0 s (immediate retry) | The time left until that date |
+| `Retry-After` narrowed to `int` and multiplied by 1000 in an `int`: overflow past 2147483 s | The 64-bit number of seconds (`string_util::to_integer_i64`, Batocera's `toInteger` rules: `12s` is 0 s) |
 | A `..` in an image URL's path escaped the cache folder | Such URLs are not cached (downloaded to memory) |
 
 ## Deliberate differences

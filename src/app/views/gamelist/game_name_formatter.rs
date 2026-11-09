@@ -308,7 +308,7 @@ impl GameNameFormatter {
             let tags = system_conf::system_string_setting(name, "ShowTags");
             match tags.trim() {
                 "" | "auto" => 2,
-                tags => crate::app::meta_data::atoi(tags),
+                tags => crate::core::utils::c_num::atoi(tags),
             }
         };
 
@@ -447,7 +447,9 @@ impl GameNameFormatter {
         }
 
         if self.show_game_time {
-            let seconds = i64::from(meta_data::atoi(fd.metadata.borrow().get("gametime")));
+            let seconds = i64::from(crate::core::utils::c_num::atoi(
+                fd.metadata.borrow().get("gametime"),
+            ));
             if seconds > 0 {
                 // Batocera bug fixed: Batocera takes the hours modulo 24, so
                 // 25 hours of play showed as one hour

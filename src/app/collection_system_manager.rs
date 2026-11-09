@@ -40,7 +40,6 @@ use super::file_data::{
     FileChangeType, FileData, FileDataRef, FileType, get_sort_type_from_string,
 };
 use super::file_filter_index::CollectionFilter;
-use super::meta_data::atoi;
 use super::platform_id::PlatformId;
 use super::system_data::{
     self, SystemData, SystemDataRef, SystemEnvironmentData, with_system_vector, with_urng,
@@ -50,6 +49,7 @@ use crate::core::components::video_component::get_ticks;
 use crate::core::locale::{self, n_, tr};
 use crate::core::settings;
 use crate::core::theme_data::ThemeData;
+use crate::core::utils::c_num::atoi;
 use crate::core::utils::pugixml::XmlDocument;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;

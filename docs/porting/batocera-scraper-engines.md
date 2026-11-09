@@ -4,7 +4,7 @@ title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and the ScreenScraper ad
 description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scrapers and its ScreenScraper account, query, region, language and metadata additions, with the shared request layer, the user accounts, their costs, the hooks left to the scraper core and the differences from Batocera."
 tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:09:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -153,6 +153,7 @@ limits; `429` is retried without blocking).
 | missing or refused credentials: no result in a manual search | the search fails with `INVALID CREDENTIALS` (the search parameters do not say whether a search is manual) |
 | HfsDB: developer login built in | the user's own HfsDB account |
 | HfsDB arcade filter (bug): TeknoParrot shares the arcade id, every arcade game was dropped | TeknoParrot treated as arcade |
+| HfsDB arcade filter (bug): a platform with several ids (`"82805,84756"`) read as 0 by `toInteger` | each id of the list compared (Batocera's `toInteger` per id) |
 | HfsDB media extension from the last `.` of the whole URL (bug) | the file name's extension |
 | HfsDB login and IGDB secret posted without URL encoding (bug) | URL-encoded |
 | IGDB query `fields ...; limit 10; search "x";fields ...; limit 10;` (operator bug) and unescaped `"` | `fields ...; search "x"; limit 10;`, quotes escaped |

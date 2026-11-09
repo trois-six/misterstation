@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, printf, strtod, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:09:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -225,6 +225,14 @@ libc call, no `unsafe`), character for character:
   value, the bytes consumed (`endptr - nptr`) and whether C sets
   `ERANGE`: an overflow to infinity, or a nonzero number whose result is
   subnormal or zero and inexact (glibc's rule).
+* `atoi`: glibc's `(int) strtol(s, NULL, 10)` (C `isspace`, a sign, the
+  leading digits, saturated to the `long` range, then narrowed to
+  `int`). It is the one C `atoi` of the port (metadata, sorts, command
+  line, image playlists, the cue sheet reader, `wpa_supplicant.conf`);
+  Batocera's `Utils::String::toInteger` (digits up to `.`, a space or a
+  line break, anything else gives 0) is `string_util::to_integer`, and
+  `to_integer_i64` for the callers that keep its 64-bit value (theme
+  expressions, `Retry-After`).
 * musl's differences are reproduced on musl targets (the DE10-Nano's C
   library): `-nan` reads as a NaN without its sign; a decimal number
   rounded up to a power of two (into the next binade) reports no

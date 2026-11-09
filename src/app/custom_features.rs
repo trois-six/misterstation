@@ -92,6 +92,7 @@ use crate::core::system_conf;
 use crate::core::test_lock;
 use crate::core::utils::file_system_util as fs;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
+use crate::core::utils::string_util::to_integer;
 
 /// The catalog's file name.
 pub const FILE_NAME: &str = "es_features.cfg";
@@ -1199,28 +1200,6 @@ fn attr<'a>(node: XmlNode<'a>, name: &str) -> Option<&'a str> {
     node.attribute(name).map(|a| a.value())
 }
 
-/// Batocera's `Utils::String::toInteger`: optional spaces and sign, digits
-/// up to `.`, space or end of line; anything else gives 0.
-fn to_integer(s: &str) -> i32 {
-    let s = s.trim_start_matches(' ');
-    let (neg, digits) = match s.as_bytes().first() {
-        Some(b'-') => (true, &s[1..]),
-        Some(b'+') => (false, &s[1..]),
-        _ => (false, s),
-    };
-    let mut value: i64 = 0;
-    for b in digits.bytes() {
-        if matches!(b, b'.' | b' ' | b'\r' | b'\n') {
-            break;
-        }
-        if !b.is_ascii_digit() {
-            return 0;
-        }
-        value = value.wrapping_mul(10).wrapping_add(i64::from(b - b'0'));
-    }
-    (if neg { -value } else { value }) as i32
-}
-
 /// Batocera's `Utils::String::toFloat`: as [`to_integer`], with decimals.
 fn to_float(s: &str) -> f32 {
     let s = s.trim_start_matches(' ');
@@ -1654,11 +1633,6 @@ mod tests {
 
     #[test]
     fn numbers_as_batocera() {
-        assert_eq!(to_integer(" 12"), 12);
-        assert_eq!(to_integer("-3.7"), -3);
-        assert_eq!(to_integer("+4"), 4);
-        assert_eq!(to_integer("4a"), 0);
-        assert_eq!(to_integer(""), 0);
         assert_eq!(to_float("1.5"), 1.5);
         assert_eq!(to_float("-0.25"), -0.25);
         assert_eq!(to_float("x"), 0.0);

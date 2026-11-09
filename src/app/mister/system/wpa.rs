@@ -46,6 +46,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use crate::core::sys::EventFd;
+use crate::core::utils::c_num::atoi;
 
 use super::Roots;
 use super::atomic::write_atomic;
@@ -809,23 +810,6 @@ pub fn parse_config(text: &str) -> ConfSummary {
         }
     }
     s
-}
-
-/// C `atoi`: optional sign and leading digits, 0 otherwise.
-fn atoi(s: &str) -> i64 {
-    let s = s.trim_start();
-    let (neg, digits) = match s.as_bytes().first() {
-        Some(b'-') => (true, &s[1..]),
-        Some(b'+') => (false, &s[1..]),
-        _ => (false, s),
-    };
-    let n = digits
-        .bytes()
-        .take_while(u8::is_ascii_digit)
-        .fold(0i64, |n, d| {
-            n.saturating_mul(10).saturating_add(i64::from(d - b'0'))
-        });
-    if neg { -n } else { n }
 }
 
 /// The socket directory of a `ctrl_interface` value: `DIR=<dir>
@@ -2528,9 +2512,6 @@ mod tests {
         assert_eq!(config_line_data("psk=\"a#b\" # c"), Some("psk=\"a#b\""));
         assert_eq!(config_line_data("ssid=\"x # y"), Some("ssid=\"x"));
         assert_eq!(config_line_data("   "), None);
-        assert_eq!(atoi("12abc"), 12);
-        assert_eq!(atoi("-3"), -3);
-        assert_eq!(atoi("x"), 0);
     }
 
     #[test]

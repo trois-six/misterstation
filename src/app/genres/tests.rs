@@ -257,19 +257,6 @@ fn display_genre_is_batocera_s_get_genre() {
 }
 
 #[test]
-fn integers() {
-    assert_eq!(to_integer(""), 0);
-    assert_eq!(to_integer("  42"), 42);
-    assert_eq!(to_integer("-7"), -7);
-    assert_eq!(to_integer("+7"), 7);
-    assert_eq!(to_integer("12.5"), 12);
-    assert_eq!(to_integer("12 abc"), 12);
-    assert_eq!(to_integer("12\r\n"), 12);
-    assert_eq!(to_integer("12a"), 0);
-    assert_eq!(to_integer("a12"), 0);
-}
-
-#[test]
 fn upper_case() {
     assert_eq!(to_upper("Jeu de rôles"), "JEU DE RÔLES");
     assert_eq!(to_upper("straße"), "STRAßE");

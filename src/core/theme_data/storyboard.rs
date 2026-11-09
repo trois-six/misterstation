@@ -14,6 +14,7 @@ use crate::core::math::{Vec2, Vec4};
 use crate::core::resources::resource_manager;
 use crate::core::utils::file_system_util as fs;
 use crate::core::utils::pugixml::{self, XmlNode};
+use crate::core::utils::string_util;
 
 /// `ThemeAnimation::EasingMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -205,7 +206,7 @@ fn parse_repeat(value: &str, default: i32) -> i32 {
     if value == "forever" || value == "infinite" {
         0
     } else if !value.is_empty() && value != "none" {
-        super::expr::to_integer(value) as i32
+        string_util::to_integer(value)
     } else {
         default
     }
@@ -282,7 +283,7 @@ impl Storyboard {
             repeat_at = resolve(attr(root, "repeatat"));
         }
         if !repeat_at.is_empty() {
-            sb.repeat_at = super::expr::to_integer(&repeat_at) as i32;
+            sb.repeat_at = string_util::to_integer(&repeat_at);
         }
 
         for node in root.children_named("animation") {
@@ -351,8 +352,8 @@ impl Storyboard {
                             anim.enabled_binding = Some(Arc::new(Binding::new(value, false)));
                         }
                     }
-                    "begin" => anim.begin = super::expr::to_integer(value) as i32,
-                    "duration" => anim.duration = super::expr::to_integer(value) as i32,
+                    "begin" => anim.begin = string_util::to_integer(value),
+                    "duration" => anim.duration = string_util::to_integer(value),
                     "repeat" => anim.repeat = parse_repeat(value, anim.repeat),
                     "autoreverse" | "autoReverse" => {
                         anim.auto_reverse = value == "true" || value == "1";
@@ -383,14 +384,14 @@ impl Storyboard {
             for xattr in node.attributes() {
                 let value = xattr.value();
                 match xattr.name() {
-                    "begin" | "at" => sound.begin = super::expr::to_integer(value) as i32,
-                    "duration" => sound.duration = super::expr::to_integer(value) as i32,
+                    "begin" | "at" => sound.begin = string_util::to_integer(value),
+                    "duration" => sound.duration = string_util::to_integer(value),
                     "repeat" => {
                         // Batocera accepts `forever` but not `infinite` here
                         if value == "forever" {
                             sound.repeat = 0;
                         } else if !value.is_empty() && value != "none" {
-                            sound.repeat = super::expr::to_integer(value) as i32;
+                            sound.repeat = string_util::to_integer(value);
                         }
                     }
                     "autoreverse" | "autoReverse" => {

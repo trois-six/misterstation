@@ -898,7 +898,7 @@ pub(crate) fn parse_progress_line(info: &str) -> (String, i32) {
                 .chars()
                 .filter(|c| !matches!(c, '>' | '%' | ' '))
                 .collect();
-            let value = crate::app::meta_data::atoi(&percent);
+            let value = crate::core::utils::c_num::atoi(&percent);
             (info[..pos].trim().to_owned(), value)
         }
         None => (info.to_owned(), -1),

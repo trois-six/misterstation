@@ -910,28 +910,6 @@ pub fn to_boolean(s: &str) -> bool {
     matches!(s.as_bytes().first(), Some(b'1' | b't' | b'T' | b'y' | b'Y'))
 }
 
-/// `Utils::String::toInteger`: digits up to `.`, space or end; anything
-/// else gives 0.
-pub fn to_integer(s: &str) -> i64 {
-    let s = s.trim_start_matches(' ');
-    let (neg, s) = match s.as_bytes().first() {
-        Some(b'-') => (true, &s[1..]),
-        Some(b'+') => (false, &s[1..]),
-        _ => (false, s),
-    };
-    let mut value: i64 = 0;
-    for c in s.bytes() {
-        if matches!(c, b'.' | b' ' | b'\r' | b'\n') {
-            break;
-        }
-        if !c.is_ascii_digit() {
-            return 0;
-        }
-        value = value.wrapping_mul(10).wrapping_add(i64::from(c - b'0'));
-    }
-    if neg { -value } else { value }
-}
-
 /// Batocera's `secondsToString`.
 fn seconds_to_string(scope: &dyn Scope, seconds: i64, as_time: bool) -> String {
     if seconds == 0 {
@@ -1130,7 +1108,7 @@ fn call(f: Func, args: &[Value], scope: &dyn Scope) -> Result<Value, ExprError> 
             })
         }
         Func::ExpandSeconds | Func::FormatSeconds => {
-            let seconds = to_integer(&a(0));
+            let seconds = string_util::to_integer_i64(&a(0));
             Value::Str(if seconds == 0 {
                 String::new()
             } else {
@@ -1353,8 +1331,5 @@ mod tests {
         assert_eq!(number_text(5.0), "5");
         assert_eq!(number_text(0.5), "0.500000");
         assert_eq!(std_to_string(1.0), "1.000000");
-        assert_eq!(to_integer(" 12.7"), 12);
-        assert_eq!(to_integer("-3"), -3);
-        assert_eq!(to_integer("1x"), 0);
     }
 }

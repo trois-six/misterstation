@@ -29,8 +29,9 @@ use std::cmp::Ordering;
 use std::os::unix::fs::MetadataExt;
 
 use crate::app::file_data::{FileData, FileDataRef};
-use crate::app::meta_data::{GameMetadata, MetaDataList, atoi};
+use crate::app::meta_data::{GameMetadata, MetaDataList};
 use crate::core::settings;
+use crate::core::utils::c_num::atoi;
 use crate::core::utils::string_util;
 
 /// `FileData::ComparisonFunction`: one of the comparators (a C function

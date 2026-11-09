@@ -60,6 +60,7 @@ use crate::core::settings;
 use crate::core::system_conf;
 use crate::core::text_to_speech;
 use crate::core::theme_data::{self, ThemeEnvironment, environment};
+use crate::core::utils::c_num::atoi;
 use crate::core::utils::file_system_util;
 use crate::core::video;
 use crate::core::window;
@@ -88,23 +89,6 @@ pub struct CmdLine {
     /// `--vsync` was given: the VSYNC menu row's saved value
     /// ([`settings::SAVED_VSYNC`]) is not applied.
     pub vsync_given: bool,
-}
-
-/// C's `atoi`: leading white space, an optional sign, then digits; 0 when
-/// there is no number.
-pub fn atoi(s: &str) -> i32 {
-    let s = s.trim_start_matches([' ', '\t', '\n', '\x0B', '\x0C', '\r']);
-    let (negative, digits) = match s.as_bytes().first() {
-        Some(b'-') => (true, &s[1..]),
-        Some(b'+') => (false, &s[1..]),
-        _ => (false, s),
-    };
-    let mut value: i64 = 0;
-    for b in digits.bytes().take_while(u8::is_ascii_digit) {
-        value = value.saturating_mul(10).saturating_add(i64::from(b - b'0'));
-    }
-    // `(int)strtol(...)`: strtol saturates to a long, the cast truncates
-    (if negative { -value } else { value }) as i32
 }
 
 /// The `--help` text: ES's, with MiSTerStation's options added, naming

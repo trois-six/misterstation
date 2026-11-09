@@ -478,17 +478,13 @@ fn is_console_system(system_id: i32) -> bool {
     HFSDB_PLATFORMIDS.iter().any(|(platform, ids)| {
         // Batocera bug fixed: TeknoParrot shares the arcade id
         !matches!(platform, Arcade | Neogeo | Model3 | Teknoparrot)
-            && to_integer(ids) == i64::from(system_id)
+            // Batocera bug fixed: Batocera reads the whole list with
+            // `toInteger`, which gives 0 for a list ("82805,84756"); each
+            // id is compared, as the search splits the list
+            && ids
+                .split(',')
+                .any(|id| string_util::to_integer(id) == system_id)
     })
-}
-
-/// Batocera's `Utils::String::toInteger` (`atoi`): the leading integer.
-fn to_integer(s: &str) -> i64 {
-    let end = s
-        .bytes()
-        .position(|c| !c.is_ascii_digit())
-        .unwrap_or(s.len());
-    s[..end].parse().unwrap_or(0)
 }
 
 /// `processGame`: the result of a game, `None` when it is skipped.
@@ -964,7 +960,7 @@ mod tests {
         assert_eq!(url_extension("https://a.b/c/d.png"), ".png");
         assert_eq!(url_extension("https://a.b/c/d"), "");
         assert_eq!(url_extension("https://a.b/c/d.jpg?x=1.5"), ".jpg");
-        assert_eq!(to_integer("82805,84756"), 82805);
+        assert!(is_console_system(84756), "each id of a list");
         assert_eq!(hfsdb_platform_ids(Moonlight), Some("82805,84756"));
         assert_eq!(hfsdb_platform_ids(Zmachine), None);
         let (snes, _) = game("snes", &[SuperNintendo], "/a");

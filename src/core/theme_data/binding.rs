@@ -7,6 +7,7 @@
 //! a [`BindingSource`]; nothing happens per frame.
 
 use super::expr::{self, Expr, Scope, Value};
+use crate::core::utils::string_util;
 
 /// A value read through a binding (`BindableProperty`).
 #[derive(Debug, Clone, PartialEq)]
@@ -152,7 +153,7 @@ impl Binding {
     /// The value of a COLOR property.
     pub fn resolve_uint(&self, src: &dyn BindingSource) -> u32 {
         let xp = self.text(src, false);
-        let mut value = expr::to_integer(&xp) as u32;
+        let mut value = string_util::to_integer_i64(&xp) as u32;
         if xp != "0"
             && xp != "1"
             && let Some(Value::Number(n)) = self.evaluate(src)

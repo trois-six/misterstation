@@ -15,6 +15,7 @@ use std::rc::Rc;
 use crate::core::power_saver;
 use crate::core::resources::animated_image::AnimatedImage;
 use crate::core::resources::texture_resource::TextureResource;
+use crate::core::utils::c_num::atoi;
 use crate::core::utils::file_system_util;
 
 /// Batocera's default `.m3u` delay between two images, in ms (also
@@ -166,23 +167,6 @@ impl ImagePlaylist for M3uPlaylist {
     }
 }
 
-/// C's `atoi`: leading blanks, a sign, the digits up to the first other
-/// character; 0 when there are none.
-fn atoi(s: &str) -> i32 {
-    let s = s.trim_start_matches([' ', '\t', '\n', '\x0b', '\x0c', '\r']);
-    let (neg, digits) = match s.as_bytes().first() {
-        Some(b'-') => (true, &s[1..]),
-        Some(b'+') => (false, &s[1..]),
-        _ => (false, s),
-    };
-    let mut v: i64 = 0;
-    for b in digits.bytes().take_while(u8::is_ascii_digit) {
-        v = (v * 10 + i64::from(b - b'0')).min(i64::from(i32::MAX) + 1);
-    }
-    let v = if neg { -v } else { v };
-    v.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
-}
-
 /// What an image shows in turn.
 #[derive(Debug)]
 pub enum Playlist {
@@ -288,15 +272,6 @@ mod tests {
         let p = dir.join(name);
         std::fs::write(&p, text).unwrap();
         p.to_string_lossy().into_owned()
-    }
-
-    #[test]
-    fn atoi_like_c() {
-        assert_eq!(atoi("250"), 250);
-        assert_eq!(atoi("  42ms"), 42);
-        assert_eq!(atoi("-3"), -3);
-        assert_eq!(atoi("x"), 0);
-        assert_eq!(atoi(""), 0);
     }
 
     #[test]

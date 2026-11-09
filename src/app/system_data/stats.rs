@@ -51,7 +51,7 @@ impl GameCountInfo {
                 info.hidden_count += 1;
             }
 
-            let play_count = i64::from(crate::app::meta_data::atoi(md.get("playcount")));
+            let play_count = i64::from(crate::core::utils::c_num::atoi(md.get("playcount")));
             if play_count > 0 {
                 info.games_played += 1;
                 info.play_count += play_count;
@@ -62,7 +62,7 @@ impl GameCountInfo {
                 }
             }
 
-            let seconds = i64::from(crate::app::meta_data::atoi(md.get("gametime")));
+            let seconds = i64::from(crate::core::utils::c_num::atoi(md.get("gametime")));
             if seconds > 0 {
                 info.play_time += seconds;
 

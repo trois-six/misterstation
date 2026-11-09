@@ -40,6 +40,7 @@ use crate::core::resources::resource_manager;
 use crate::core::system_conf;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::XmlDocument;
+use crate::core::utils::string_util::to_integer;
 
 /// `GENRE_LIGHTGUN`: the "Lightgun Shooter" genre (it gets no per-genre
 /// collection: the light-gun collection covers it).
@@ -646,29 +647,6 @@ fn trim(s: &str) -> &str {
 /// separator character.
 fn split_any(s: &str, separator: char) -> impl DoubleEndedIterator<Item = &str> {
     s.split(separator).filter(|t| !t.is_empty())
-}
-
-/// Batocera's `Utils::String::toInteger`: leading spaces and sign, then
-/// digits up to the end, `.`, a space or a line break; 0 if anything else
-/// comes first.
-fn to_integer(s: &str) -> i32 {
-    let s = s.trim_start_matches(' ');
-    let (neg, digits) = match s.as_bytes().first() {
-        Some(b'-') => (true, &s[1..]),
-        Some(b'+') => (false, &s[1..]),
-        _ => (false, s),
-    };
-    let mut value: i64 = 0;
-    for b in digits.bytes() {
-        if matches!(b, b'.' | b' ' | b'\r' | b'\n') {
-            break;
-        }
-        if !b.is_ascii_digit() {
-            return 0;
-        }
-        value = value.wrapping_mul(10).wrapping_add(i64::from(b - b'0'));
-    }
-    (if neg { value.wrapping_neg() } else { value }) as i32
 }
 
 #[cfg(test)]

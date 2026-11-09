@@ -67,6 +67,7 @@ use crate::core::settings;
 use crate::core::system_conf;
 use crate::core::theme_data::binding::BoundValue;
 use crate::core::theme_data::{FileCacheScope, ThemeData};
+use crate::core::utils::c_num;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 use crate::core::utils::thread_pool::ThreadPool;
@@ -929,7 +930,7 @@ impl SystemData {
         let mut max_depth = settings::get_int("IndexDirectoryDepth");
         // Per-system override
         if let Some(sys_depth) = system_conf::system_override(&self.name, "IndexDirectoryDepth") {
-            max_depth = crate::app::meta_data::atoi(&sys_depth);
+            max_depth = c_num::atoi(&sys_depth);
         }
 
         usize::try_from(max_depth).unwrap_or(0)
@@ -983,7 +984,7 @@ impl SystemData {
 
     /// `getShowTags()`: `ShowTags` or its per-system override, as a number.
     pub fn get_show_tags(&self) -> i32 {
-        crate::app::meta_data::atoi(&system_conf::system_string_setting(&self.name, "ShowTags"))
+        c_num::atoi(&system_conf::system_string_setting(&self.name, "ShowTags"))
     }
 
     /// `getShowFlags()`: `ShowFlags` or its per-system override, as a
@@ -998,7 +999,7 @@ impl SystemData {
             return 0;
         }
 
-        crate::app::meta_data::atoi(&system_conf::system_string_setting(&self.name, "ShowFlags"))
+        c_num::atoi(&system_conf::system_string_setting(&self.name, "ShowFlags"))
     }
 
     /// `this == CollectionSystemManager::get()->getCustomCollectionsBundle()`
@@ -2222,7 +2223,7 @@ impl SystemNode {
             mister: mister_spec(system),
             metadata: SystemMetadata {
                 manufacturer: text("manufacturer"),
-                release_year: crate::app::meta_data::atoi(&text("release")),
+                release_year: c_num::atoi(&text("release")),
                 hardware_type: text("hardware"),
             },
             group: text("group"),
@@ -2249,7 +2250,7 @@ impl SystemNode {
                 "mister" => self.mister = mister_spec(overlay),
                 "manufacturer" => self.metadata.manufacturer = text(child),
                 "release" => {
-                    self.metadata.release_year = crate::app::meta_data::atoi(&text(child));
+                    self.metadata.release_year = c_num::atoi(&text(child));
                 }
                 "hardware" => self.metadata.hardware_type = text(child),
                 "group" => self.group = text(child),

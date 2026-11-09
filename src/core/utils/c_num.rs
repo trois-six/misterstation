@@ -1,7 +1,8 @@
 //! C-locale number formatting and parsing (not an ES file): the
-//! `printf("%g")` / `printf("%.*g")`, `strtod` and `strtof` that ES gets
-//! from the C library (`std::ostream << float`, `std::stof`, pugixml's
-//! `get_value_double`...), written in Rust so no libc call is needed.
+//! `printf("%g")` / `printf("%.*g")`, `strtod`, `strtof` and `atoi` that ES
+//! gets from the C library (`std::ostream << float`, `std::stof`,
+//! pugixml's `get_value_double`...), written in Rust so no libc call is
+//! needed.
 //!
 //! ES never calls `setlocale(LC_NUMERIC)`, so the "C" locale is the
 //! reference: `.` as the decimal point, no grouping. The results are the
@@ -23,6 +24,9 @@
 //!   musl's own rules apply: `-nan` loses its sign, a rounding up into the
 //!   next binade is not reported, and a hexadecimal number's range is
 //!   judged on its first eight digits.
+//! * `atoi` is glibc's `(int) strtol(s, NULL, 10)`.
+
+use std::ffi::c_long;
 
 /// `snprintf("%.*g", precision, value)` in the "C" locale.
 pub fn format_g(value: f64, precision: usize) -> String {
@@ -131,6 +135,33 @@ pub fn strtof(s: &str) -> Parsed<f32> {
         consumed: p.consumed,
         erange: p.erange,
     }
+}
+
+/// C `atoi`: glibc's `(int) strtol(s, NULL, 10)` (leading spaces, sign,
+/// decimal digits; `strtol` saturates to the `long` range before the
+/// narrowing cast). No allocation (used in sort comparators).
+pub fn atoi(s: &str) -> i32 {
+    let b = s.as_bytes();
+    let mut i = 0;
+    while i < b.len() && is_c_space(b[i]) {
+        i += 1;
+    }
+    let negative = b.get(i) == Some(&b'-');
+    if matches!(b.get(i), Some(b'+' | b'-')) {
+        i += 1;
+    }
+    let max = i128::from(c_long::MAX);
+    let min = i128::from(c_long::MIN);
+    let mut value: i128 = 0;
+    while i < b.len() && b[i].is_ascii_digit() {
+        value = value * 10 + i128::from(b[i] - b'0');
+        if value > max + 1 {
+            value = max + 1;
+        }
+        i += 1;
+    }
+    let value = if negative { -value } else { value }.clamp(min, max);
+    value as c_long as i32
 }
 
 /// The target type of a conversion.

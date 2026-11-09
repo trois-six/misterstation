@@ -313,3 +313,35 @@ fn parsing_matches_the_c_library() {
         );
     }
 }
+
+#[test]
+fn atoi_is_the_c_librarys() {
+    for input in [
+        "42",
+        "  42abc",
+        "-7",
+        "+3",
+        "",
+        "x1",
+        "1-4",
+        "\t\n 12 34",
+        "1e3",
+        "- 1",
+        "+-1",
+        "2147483647",
+        "-2147483648",
+        "007",
+    ] {
+        let c = CString::new(input).unwrap();
+        // SAFETY: `c` is a valid NUL-terminated string.
+        let expected = unsafe { libc::atoi(c.as_ptr()) };
+        assert_eq!(atoi(input), expected, "atoi({input:?})");
+    }
+    // glibc's `strtol` saturates to the `long` range before the cast
+    #[cfg(all(target_env = "gnu", target_pointer_width = "64"))]
+    {
+        assert_eq!(atoi("3000000000"), -1_294_967_296);
+        assert_eq!(atoi("99999999999999999999"), -1);
+        assert_eq!(atoi("-99999999999999999999"), 0);
+    }
+}

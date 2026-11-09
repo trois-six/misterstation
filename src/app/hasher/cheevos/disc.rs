@@ -8,6 +8,7 @@ use std::collections::HashSet;
 
 use super::chd::{ChdImage, ChdTrackSource};
 use super::{FileSource, MAX_BUFFER_SIZE, Source, file_name, finalize, read_full};
+use crate::core::utils::c_num;
 
 /// `RC_HASH_CDTRACK_FIRST_DATA`: the first data track (skip audio tracks).
 pub(super) const FIRST_DATA: u32 = u32::MAX;
@@ -297,17 +298,9 @@ fn read_sheet(path: &str) -> Option<String> {
     Some(String::from_utf8_lossy(&buffer).into_owned())
 }
 
-/// `atoi`: the leading integer of `s` (after spaces), 0 when none.
+/// `atoi`, widened for the 64-bit sector arithmetic.
 fn atoi(s: &str) -> i64 {
-    let s = s.trim_start();
-    let (sign, digits) = match s.strip_prefix('-') {
-        Some(rest) => (-1, rest),
-        None => (1, s.strip_prefix('+').unwrap_or(s)),
-    };
-    let end = digits
-        .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(digits.len());
-    sign * digits[..end].parse::<i64>().unwrap_or(0)
+    i64::from(c_num::atoi(s))
 }
 
 /// Whether `s` starts with `prefix`, ignoring ASCII case.

@@ -483,8 +483,16 @@ pub fn contains_ignore_case_pinyin(string: &str, what: &str) -> bool {
 
 /// Batocera's `toInteger`: leading spaces, a sign, then decimal digits up
 /// to the end, a `.`, a space or a line break; 0 when any other character
-/// comes first (`"1-4"` is 0, where C's `atoi` gives 1).
+/// comes first (`"1-4"` is 0, where C's `atoi` gives 1). Batocera
+/// accumulates an `int64_t` and returns it as an `int`.
 pub fn to_integer(string: &str) -> i32 {
+    // int64_t returned as int
+    to_integer_i64(string) as i32
+}
+
+/// The `int64_t` Batocera's [`to_integer`] accumulates, before its
+/// narrowing to `int` (for the callers that keep the 64-bit value).
+pub fn to_integer_i64(string: &str) -> i64 {
     let b = string.trim_start_matches(' ').as_bytes();
     let (neg, digits) = match b.first() {
         Some(b'-') => (true, &b[1..]),
@@ -501,8 +509,10 @@ pub fn to_integer(string: &str) -> i32 {
         }
         value = value.wrapping_mul(10).wrapping_add(i64::from(c - b'0'));
     }
-    // int64_t returned as int
-    (if neg { value.wrapping_neg() } else { value }) as i32
+    // Batocera bug fixed: `-value` overflows on the most negative
+    // value ("-9223372036854775808"), undefined behavior in C++ (and a
+    // panic in a debug build); it wraps here
+    if neg { value.wrapping_neg() } else { value }
 }
 
 /// Batocera's `split(s, separator, removeEmptyEntries)`: the pieces of
@@ -766,8 +776,22 @@ mod tests {
         assert_eq!(to_integer("4 players"), 4);
         assert_eq!(to_integer("1-4"), 0);
         assert_eq!(to_integer("abc"), 0);
+        assert_eq!(to_integer("12a"), 0);
+        assert_eq!(to_integer("a12"), 0);
         assert_eq!(to_integer(""), 0);
         assert_eq!(to_integer("5\r\n"), 5);
+        assert_eq!(
+            to_integer("3000000000"),
+            -1_294_967_296,
+            "int64_t narrowed to int"
+        );
+        assert_eq!(to_integer_i64("3000000000"), 3_000_000_000);
+        assert_eq!(to_integer_i64("-9223372036854775808"), i64::MIN);
+        assert_eq!(to_integer("-9223372036854775808"), 0);
+        assert_eq!(
+            to_integer_i64("99999999999999999999"),
+            7_766_279_631_452_241_919
+        );
 
         let v: Vec<&str> = split_entries("a,,b,", ',', true).collect();
         assert_eq!(v, ["a", "b"]);

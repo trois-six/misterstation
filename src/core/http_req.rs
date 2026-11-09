@@ -55,7 +55,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 
-use super::utils::file_system_util;
+use super::utils::{file_system_util, string_util};
 
 /// `HttpReq::Status`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -628,22 +628,6 @@ fn remove_html_tags(html: &str) -> String {
     text.trim_matches([' ', '\t']).to_owned()
 }
 
-/// Batocera's `Utils::String::toInteger` (`atoi`): the leading integer,
-/// 0 when there is none.
-fn to_integer(s: &str) -> i64 {
-    let s = s.trim_start();
-    let (sign, digits) = match s.as_bytes().first() {
-        Some(b'-') => (-1, &s[1..]),
-        Some(b'+') => (1, &s[1..]),
-        _ => (1, s),
-    };
-    let end = digits
-        .bytes()
-        .position(|c| !c.is_ascii_digit())
-        .unwrap_or(digits.len());
-    sign * digits[..end].parse::<i64>().unwrap_or(0)
-}
-
 impl HttpReq {
     /// `urlEncode`: percent-encodes every byte outside
     /// `A-Z a-z 0-9 - _ . ~` as `%XX` (uppercase hex).
@@ -915,7 +899,10 @@ impl HttpReq {
     ///
     /// Batocera reads the header with `toInteger` (`"120"` is 120 s, other
     /// text 0 s); an HTTP date, which Batocera read as 0 s (an immediate
-    /// retry), is the time left until that date here.
+    /// retry), is the time left until that date here. Batocera bug fixed:
+    /// Batocera narrows the number to an `int` and multiplies it by 1000
+    /// (milliseconds) in an `int`, which overflows past 2147483 s; the
+    /// 64-bit value is kept here.
     pub fn get_retry_after(&self) -> Option<Duration> {
         let value = self.get_response_header("Retry-After")?.trim();
         if value.is_empty() {
@@ -923,7 +910,7 @@ impl HttpReq {
         }
         let seconds = match chrono::DateTime::parse_from_rfc2822(value) {
             Ok(date) => (date.timestamp() - chrono::Utc::now().timestamp()).max(0),
-            Err(_) => to_integer(value).max(0),
+            Err(_) => string_util::to_integer_i64(value).max(0),
         };
         Some(Duration::from_secs(seconds as u64))
     }

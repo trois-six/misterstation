@@ -28,7 +28,9 @@
 use std::borrow::Cow;
 use std::sync::{Arc, LazyLock};
 
+use crate::core::utils::c_num::atoi;
 use crate::core::utils::pugixml::XmlNode;
+use crate::core::utils::string_util::to_integer;
 use crate::core::utils::xml_writer::Element;
 use crate::core::utils::{file_system_util, time_util};
 
@@ -339,29 +341,6 @@ pub fn parse_players_range(players: &str) -> Option<(i32, i32)> {
         None => (1, key.as_str()),
     };
     Some((min, to_integer(max)))
-}
-
-/// Batocera's `Utils::String::toInteger`: leading spaces, a sign, then
-/// digits up to a `.`, space or line break; 0 when any other character
-/// comes first.
-fn to_integer(string: &str) -> i32 {
-    let b = string.trim_start_matches(' ').as_bytes();
-    let (neg, digits) = match b.first() {
-        Some(b'-') => (true, &b[1..]),
-        Some(b'+') => (false, &b[1..]),
-        _ => (false, b),
-    };
-    let mut value: i64 = 0;
-    for &c in digits {
-        if matches!(c, b'.' | b' ' | b'\r' | b'\n') {
-            break;
-        }
-        if !c.is_ascii_digit() {
-            return 0;
-        }
-        value = value.wrapping_mul(10).wrapping_add(i64::from(c - b'0'));
-    }
-    (if neg { value.wrapping_neg() } else { value }) as i32
 }
 
 /// What an entry of [`MetaDataList`]'s side list holds.
@@ -1170,38 +1149,6 @@ impl ScrapedImportRules {
             excluded_media,
         }
     }
-}
-
-/// C `isspace` in the "C" locale.
-fn is_c_space(c: u8) -> bool {
-    matches!(c, b' ' | b'\t' | b'\n' | 0x0b | 0x0c | b'\r')
-}
-
-/// C `atoi`: glibc's `(int) strtol(s, NULL, 10)` (leading spaces, sign,
-/// decimal digits; `strtol` saturates to the `long` range before the
-/// narrowing cast). No allocation (used in sort comparators).
-pub fn atoi(s: &str) -> i32 {
-    let b = s.as_bytes();
-    let mut i = 0;
-    while i < b.len() && is_c_space(b[i]) {
-        i += 1;
-    }
-    let negative = b.get(i) == Some(&b'-');
-    if matches!(b.get(i), Some(b'+' | b'-')) {
-        i += 1;
-    }
-    let max = i128::from(libc::c_long::MAX);
-    let min = i128::from(libc::c_long::MIN);
-    let mut value: i128 = 0;
-    while i < b.len() && b[i].is_ascii_digit() {
-        value = value * 10 + i128::from(b[i] - b'0');
-        if value > max + 1 {
-            value = max + 1;
-        }
-        i += 1;
-    }
-    let value = if negative { -value } else { value }.clamp(min, max);
-    value as libc::c_long as i32
 }
 
 /// C `strtod`: the value and the number of bytes consumed (0 when no

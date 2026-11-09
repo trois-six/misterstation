@@ -110,17 +110,6 @@ fn parse(list: &[&str]) -> (bool, String, String, CmdLine) {
 }
 
 #[test]
-fn atoi_like_c() {
-    assert_eq!(atoi("42"), 42);
-    assert_eq!(atoi("  -7x"), -7);
-    assert_eq!(atoi("+3"), 3);
-    assert_eq!(atoi("abc"), 0);
-    assert_eq!(atoi(""), 0);
-    assert_eq!(atoi("1e3"), 1);
-    assert_eq!(atoi("\t 12 34"), 12);
-}
-
-#[test]
 fn geometry_options_set_the_settings() {
     let _g = SettingsGuard::new();
     let (ok, out, err, _) = parse(&[

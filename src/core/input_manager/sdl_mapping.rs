@@ -25,7 +25,7 @@
 
 use super::guid_eq_ignoring_crc;
 use crate::core::input_config::{Input, InputConfig, InputType};
-use crate::core::utils::file_system_util;
+use crate::core::utils::{c_num, file_system_util};
 
 /// Batocera's `_sdlToEsMapping`, with ES's names. The second name is the
 /// opposite direction of a stick axis.
@@ -58,11 +58,13 @@ const IGNORED_KEYS: &[&str] = &[
     "paddle4", "misc1", "misc2", "misc3", "misc4", "misc5", "misc6",
 ];
 
-/// The leading decimal number of `s` (`Utils::String::toInteger`), 0 when
-/// there is none.
+/// The leading number of an input id (Batocera's
+/// `Utils::String::toInteger`). Batocera bug fixed: `toInteger` gives 0
+/// for a number followed by anything but `.`, a space or a line break, so
+/// an inverted axis (`a2~`) became axis 0; the leading number is read
+/// (C's `atoi`).
 fn to_integer(s: &str) -> i32 {
-    let end = s.find(|c: char| !c.is_ascii_digit()).unwrap_or(s.len());
-    s[..end].parse().unwrap_or(0)
+    c_num::atoi(s)
 }
 
 /// `loadFromSdlMapping(config, mapping)`: maps the inputs of an SDL
@@ -232,6 +234,12 @@ mod tests {
         let empty = InputConfig::new(2, "Pad", "g");
         assert!(!load_from_sdl_mapping(&empty, "guid,name,platform:Linux"));
         assert!(!empty.is_configured());
+
+        // an inverted axis keeps its id (Batocera's toInteger gave 0)
+        let inverted = InputConfig::new(2, "Pad", "g");
+        assert!(load_from_sdl_mapping(&inverted, "guid,name,lefty:a1~"));
+        let input = inverted.get_input_by_name("leftanalogup").unwrap();
+        assert_eq!((input.r#type, input.id), (InputType::Axis, 1));
     }
 
     #[test]
