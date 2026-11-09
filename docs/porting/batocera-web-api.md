@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -110,7 +110,7 @@ unless stated.
 | `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |
 | `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer | `404` when not found (Batocera answered `200`); a trailing newline is ignored |
 | `POST /input` | UI thread | a press and release of the keyboard configuration's input |
-| `GET /emukill` | server thread | MiSTer: `load_core menu.rbf` unless `/tmp/CORENAME` is `MENU`; elsewhere `SIGTERM` to the processes descending from MiSTerStation while a game runs (Batocera runs `batocera-es-swissknife --emukill`) |
+| `GET /emukill` | server thread | MiSTer: `load_core menu.rbf` unless `/tmp/CORENAME` is `MENU`; elsewhere `SIGTERM` to the game's shell and the processes descending from it, while a game runs (Batocera runs `batocera-es-swissknife --emukill`, which ends the emulator) |
 | `GET /quit`, `/restart` | posted | `quitES(QUIT)`, `quitES(REBOOT)`; destructive |
 | `GET /quit?confirm=menu` | posted | the main menu's QUIT menu (`gui_menu::open_quit_menu`, Batocera's `openQuitMenu_static`, which it ran on the HTTP thread) |
 | `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none. A system that is not loaded (an empty one, say) is loaded from `es_systems.cfg` for the request, as Batocera's `loadSystem(name, false)` (`SystemData::load_system_named`, the start-up parsing): named without case, the `es_systems_*.cfg` overlays applied, its folder scanned and gamelist read, no theme loaded; the games written, it answers `201` "201 Game added. System not updated" and the game lists are reloaded (`GuiMenu::updateGameLists(false)`, posted). `404` when no file names the system, or it has no path or extension |
@@ -231,6 +231,16 @@ folders. The NFC scripts of Batocera (`batocera-nfc`) are not taken.
 * `/quit?confirm=menu` opened the QUIT menu from the HTTP thread; it is
   posted to the UI thread.
 * Zaparoo: see above.
+* `/emukill` (port's first version, quality review L8): `SIGTERM` went
+  to every process descending from MiSTerStation, the hasher's `7zr`,
+  installer and update scripts included. The game command now runs
+  through `platform::run_game_command` (the `system()` semantics: same
+  wait status, `SIGINT` and `SIGQUIT` ignored by the frontend while it
+  runs), which records the game's shell; `/emukill` signals that shell
+  and its descendants only. The game keeps the terminal's process group
+  (a new group would stop a launcher reading the terminal, RetroPie's
+  `runcommand` menu). A process the game detached from its shell
+  (reparented to init) is not reached, as before.
 
 ## Cost
 

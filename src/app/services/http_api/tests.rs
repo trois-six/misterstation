@@ -410,13 +410,72 @@ fn a_running_game() {
     assert_eq!((r.status, r.header("retry-after")), (503, Some("5")));
     assert!(start.elapsed() < Duration::from_secs(10));
     assert_eq!(api.get("/isIdle").status, 201);
-    // emukill outside MiSTer ends the processes the game started: none
-    // here
+    // emukill outside MiSTer ends the game's processes: none here
     assert_eq!(api.get("/emukill").status, 200);
 
     crate::app::services::on_game_end();
     assert_eq!(api.get("/runningGame").status, 201);
     assert_eq!(api.get("/systems").status, 200);
+}
+
+/// The children of `pid` (from `/proc`).
+fn children_of(pid: i32) -> Vec<i32> {
+    let parent = pid.to_string();
+    std::fs::read_dir("/proc")
+        .unwrap()
+        .filter_map(|e| e.ok()?.file_name().to_str()?.parse::<i32>().ok())
+        .filter(|&child| {
+            std::fs::read_to_string(format!("/proc/{child}/stat")).is_ok_and(|stat| {
+                stat.rfind(')').is_some_and(|end| {
+                    stat[end + 1..].split_whitespace().nth(1) == Some(parent.as_str())
+                })
+            })
+        })
+        .collect()
+}
+
+/// Quality review L8: `/emukill` ends the game's shell and what it
+/// started, not the frontend's other processes (the hasher's `7zr`,
+/// scripts).
+#[test]
+fn emukill_ends_the_game_alone() {
+    let _lock = crate::core::test_lock::lock();
+    let mut other = std::process::Command::new("sleep")
+        .arg("30")
+        .spawn()
+        .unwrap();
+    let game = std::thread::spawn(|| platform::run_game_command("sleep 30; exit 0"));
+    // the game's shell and its sleep
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let shell = loop {
+        if let Some(shell) = platform::game_process()
+            && !children_of(shell).is_empty()
+        {
+            break shell;
+        }
+        assert!(Instant::now() < deadline, "the game did not start");
+        std::thread::sleep(Duration::from_millis(2));
+    };
+    let sleep = children_of(shell)[0];
+
+    let start = Instant::now();
+    emu_kill();
+    let status = game.join().unwrap();
+    assert!(start.elapsed() < Duration::from_secs(10));
+    assert!(libc::WIFSIGNALED(status) || libc::WEXITSTATUS(status) != 0);
+    assert_eq!(platform::game_process(), None);
+    // the game's sleep ended too (reaped by init once its shell is gone)
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while std::path::Path::new(&format!("/proc/{sleep}")).exists() {
+        assert!(Instant::now() < deadline, "the game's child survived");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    // the frontend's other process is untouched
+    assert!(other.try_wait().unwrap().is_none());
+    other.kill().unwrap();
+    other.wait().unwrap();
+    // no game: nothing to end
+    emu_kill();
 }
 
 #[test]

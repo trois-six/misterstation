@@ -1426,7 +1426,7 @@ impl FileData {
             Some(spec) => launch_mister_core(spec, self.get_path(), &choice),
             None => {
                 log::info!("\t{command}");
-                let exit_code = exit_code_of(platform::run_system_command(&run_command(&command)));
+                let exit_code = exit_code_of(platform::run_game_command(&run_command(&command)));
 
                 if exit_code != 0 {
                     log::warn!("...launch terminated with nonzero exit code {exit_code}!");

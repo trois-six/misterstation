@@ -725,8 +725,9 @@ fn post_media(ui: &UiThread, ex: &mut Exchange<'_>, system: &str, id: &str, medi
 }
 
 /// `ApiSystem::emuKill`: ends the running game. On MiSTer, loads the menu
-/// core (unless it is the one running); elsewhere, terminates the
-/// processes the game launch started.
+/// core (unless it is the one running); elsewhere, terminates the game's
+/// processes (Batocera's `batocera-es-swissknife --emukill` ends the
+/// emulator).
 fn emu_kill() {
     use crate::app::mister;
 
@@ -741,15 +742,18 @@ fn emu_kill() {
         }
         return;
     }
-    if super::game_running() {
-        kill_children();
+    if let Some(game) = crate::core::platform::game_process() {
+        kill_process_tree(game);
     }
 }
 
-/// Sends `SIGTERM` to every process descending from this one (the shell
-/// of the game command and what it started).
-fn kill_children() {
-    let me = std::process::id() as i32;
+/// Sends `SIGTERM` to `root` (the shell of the game command) and every
+/// process descending from it (what the game started).
+///
+/// Quality review L8: every descendant of the frontend was signalled, the
+/// hasher's `7zr`, installer and update scripts included; only the game's
+/// processes are now.
+fn kill_process_tree(root: i32) {
     let Ok(dir) = std::fs::read_dir("/proc") else {
         return;
     };
@@ -765,19 +769,19 @@ fn kill_children() {
             Some((pid, ppid))
         })
         .collect();
-    let mut family = vec![me];
+    let mut family = vec![root];
     let mut i = 0;
     while i < family.len() {
         let parent = family[i];
         family.extend(
             parents
                 .iter()
-                .filter(|(pid, ppid)| *ppid == parent && *pid != me)
+                .filter(|(pid, ppid)| *ppid == parent && *pid != root)
                 .map(|(pid, _)| *pid),
         );
         i += 1;
     }
-    for pid in family.into_iter().skip(1) {
+    for pid in family {
         log::info!("HttpServer : emukill: terminating process {pid}");
         // SAFETY: plain syscall on a pid we found; a gone pid gives ESRCH.
         unsafe {

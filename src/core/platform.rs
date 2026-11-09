@@ -101,6 +101,73 @@ pub fn run_system_command(cmd_utf8: &str) -> i32 {
     unsafe { libc::system(cmd.as_ptr()) }
 }
 
+/// The shell of the game command [`run_game_command`] runs, 0 when none.
+static GAME_PROCESS: AtomicI32 = AtomicI32::new(0);
+
+/// MiSTerStation addition: [`run_system_command`] for a game, whose shell
+/// is recorded while it runs ([`game_process`]) so that the web API's
+/// `/emukill` ends the game alone. Same wait status as `system()`, and as
+/// `system()` does in its caller, `SIGINT` and `SIGQUIT` are ignored here
+/// while the command runs (the game gets them, the frontend does not).
+pub fn run_game_command(cmd_utf8: &str) -> i32 {
+    use std::os::unix::process::ExitStatusExt;
+
+    let cmd = cmd_utf8.split('\0').next().unwrap_or("");
+    let mut child = match std::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg(cmd)
+        .spawn()
+    {
+        Ok(child) => child,
+        // `system()`: a shell that cannot run is exit status 127
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return 127 << 8,
+        Err(_) => return -1,
+    };
+    let _interrupts = IgnoredInterrupts::new();
+    GAME_PROCESS.store(child.id() as i32, Ordering::Release);
+    let status = child.wait();
+    GAME_PROCESS.store(0, Ordering::Release);
+    status.map_or(-1, ExitStatusExt::into_raw)
+}
+
+/// The pid of the shell of the game [`run_game_command`] runs.
+pub fn game_process() -> Option<i32> {
+    match GAME_PROCESS.load(Ordering::Acquire) {
+        0 => None,
+        pid => Some(pid),
+    }
+}
+
+/// `SIGINT` and `SIGQUIT` ignored while alive, their handlers restored on
+/// drop (what `system()` does in its caller while the command runs).
+struct IgnoredInterrupts([libc::sigaction; 2]);
+
+impl IgnoredInterrupts {
+    fn new() -> Self {
+        // SAFETY: zeroed `sigaction`s are valid values; `sigaction` gets
+        // valid pointers and stores the previous handlers in `old`.
+        unsafe {
+            let mut ignore: libc::sigaction = std::mem::zeroed();
+            ignore.sa_sigaction = libc::SIG_IGN;
+            libc::sigemptyset(&raw mut ignore.sa_mask);
+            let mut old: [libc::sigaction; 2] = std::mem::zeroed();
+            libc::sigaction(libc::SIGINT, &raw const ignore, &raw mut old[0]);
+            libc::sigaction(libc::SIGQUIT, &raw const ignore, &raw mut old[1]);
+            Self(old)
+        }
+    }
+}
+
+impl Drop for IgnoredInterrupts {
+    fn drop(&mut self) {
+        // SAFETY: restores the handlers `new` read, from valid pointers.
+        unsafe {
+            libc::sigaction(libc::SIGINT, &raw const self.0[0], std::ptr::null_mut());
+            libc::sigaction(libc::SIGQUIT, &raw const self.0[1], std::ptr::null_mut());
+        }
+    }
+}
+
 /// `quitES(mode = QUIT)`: records the mode and requests the main loop to
 /// quit (ES pushes `SDL_QUIT`).
 pub fn quit_es(mode: QuitMode) -> i32 {
