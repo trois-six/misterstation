@@ -166,6 +166,11 @@ pub struct Texture {
     /// Updates of a released texture not uploaded yet: each rectangle
     /// with its texels, packed (`rect.w` per row).
     pending: RefCell<Vec<(Rect, Pixels)>>,
+    /// The texel buffer of an uploaded update of a released RGBA texture,
+    /// handed back by the GPU backend ([`recycle`](Self::recycle)) for
+    /// the next update: a video updating its texture on every frame
+    /// allocates (and page-faults) no new buffer per frame.
+    spare: RefCell<Vec<u32>>,
     /// Gives the texels of a released texture again (the file read and
     /// decoded again, the glyphs rendered again), for the CPU readers.
     restorer: RefCell<Option<Restorer>>,
@@ -268,6 +273,7 @@ impl Texture {
             release_after_upload: Cell::new(false),
             released: Cell::new(false),
             pending: RefCell::new(Vec::new()),
+            spare: RefCell::new(Vec::new()),
             restorer: RefCell::new(None),
         };
         TEXTURE_BYTES.fetch_add(tex.ram_bytes(), Ordering::Relaxed);
@@ -468,6 +474,18 @@ impl Texture {
         pending
     }
 
+    /// Hands back the texels of an update [`take_pending`](Self::take_pending)
+    /// gave, once uploaded: the next update of this texture reuses the
+    /// buffer (one is kept, the largest).
+    pub fn recycle(&self, piece: Pixels) {
+        if let Pixels::Rgba(p) = piece {
+            let mut spare = self.spare.borrow_mut();
+            if p.capacity() > spare.capacity() {
+                *spare = p;
+            }
+        }
+    }
+
     /// Gives a released texture its RAM copy back (`data`: the same
     /// texels, RGBA or alpha bytes as [`Texture::new`]'s, read again from
     /// the file); the updates not uploaded yet are applied to it (and
@@ -504,6 +522,29 @@ impl Texture {
 
     /// `Renderer::updateTexture`.
     pub fn update(&self, x: u32, y: u32, w: u32, h: u32, data: &[u8]) {
+        self.update_from(x, y, w, h, data, rgba_into);
+    }
+
+    /// [`update`](Self::update) of an RGBA texture from texels already in
+    /// its format: `data` holds native-endian `0xAARRGGBB` texels (what
+    /// FFmpeg's `AV_PIX_FMT_RGB32` writes), copied without reordering
+    /// their bytes.
+    pub fn update_argb(&self, x: u32, y: u32, w: u32, h: u32, data: &[u8]) {
+        debug_assert_eq!(self.kind, TextureType::Rgba);
+        self.update_from(x, y, w, h, data, argb_into);
+    }
+
+    /// [`update`](Self::update) with RGBA texels converted by `convert`
+    /// ([`rgba_into`] or [`argb_into`]).
+    fn update_from(
+        &self,
+        x: u32,
+        y: u32,
+        w: u32,
+        h: u32,
+        data: &[u8],
+        convert: fn(&[u8], &mut [u32]) -> bool,
+    ) {
         let tw = self.width as usize;
         let rows = h.min(self.height.saturating_sub(y)) as usize;
         let len = w.min(self.width.saturating_sub(x)) as usize;
@@ -513,6 +554,7 @@ impl Texture {
                 Rect::new(x as i32, y as i32, len as i32, rows as i32),
                 w,
                 data,
+                convert,
             );
             return;
         }
@@ -522,7 +564,7 @@ impl Texture {
                 for row in 0..rows {
                     let src = &data[row * w * 4..row * w * 4 + len * 4];
                     let start = (y + row) * tw + x;
-                    opaque &= rgba_into(src, &mut p[start..start + len]);
+                    opaque &= convert(src, &mut p[start..start + len]);
                 }
                 // (a texture that was not opaque is not scanned again:
                 // it stays "unknown")
@@ -546,14 +588,23 @@ impl Texture {
     /// the new one covers is dropped (a video or animation frame replaces
     /// the previous one), so a texture updated without being drawn keeps
     /// at most one frame; glyphs added to an atlas never overlap.
-    fn update_released(&self, rect: Rect, w: usize, data: &[u8]) {
+    fn update_released(
+        &self,
+        rect: Rect,
+        w: usize,
+        data: &[u8],
+        convert: fn(&[u8], &mut [u32]) -> bool,
+    ) {
         let (len, rows) = (rect.w as usize, rect.h as usize);
         let piece = match self.kind {
             TextureType::Rgba => {
-                let mut p = vec![0u32; len * rows];
+                // the buffer of the last update uploaded, if any: its
+                // texels are all overwritten
+                let mut p = std::mem::take(&mut *self.spare.borrow_mut());
+                p.resize(len * rows, 0);
                 let mut opaque = self.opaque.get();
                 for (row, dst) in p.chunks_exact_mut(len.max(1)).take(rows).enumerate() {
-                    opaque &= rgba_into(&data[row * w * 4..row * w * 4 + len * 4], dst);
+                    opaque &= convert(&data[row * w * 4..row * w * 4 + len * 4], dst);
                 }
                 // (a texture that was not opaque stays "unknown")
                 self.opaque.set(opaque);
@@ -645,6 +696,7 @@ impl Texture {
             release_after_upload: Cell::new(false),
             released: Cell::new(false),
             pending: RefCell::new(Vec::new()),
+            spare: RefCell::new(Vec::new()),
             restorer: RefCell::new(None),
         };
         TEXTURE_BYTES.fetch_add(tex.ram_bytes(), Ordering::Relaxed);
@@ -778,6 +830,17 @@ fn rgba_into(data: &[u8], out: &mut [u32]) -> bool {
             u32::from(s[3]) << 24 | u32::from(s[0]) << 16 | u32::from(s[1]) << 8 | u32::from(s[2]);
     }
     alpha == 0xFF
+}
+
+/// Copies native-endian `0xAARRGGBB` texels (as bytes) to `out`; returns
+/// whether every texel written is opaque, as [`rgba_into`].
+fn argb_into(data: &[u8], out: &mut [u32]) -> bool {
+    let mut alpha = 0xFF00_0000;
+    for (dst, s) in out.iter_mut().zip(data.as_chunks::<4>().0) {
+        *dst = u32::from_ne_bytes(*s);
+        alpha &= *dst;
+    }
+    alpha == 0xFF00_0000
 }
 
 /// Every `0xAARRGGBB` texel is opaque.
@@ -1370,6 +1433,19 @@ pub fn create_texture(
 /// `Renderer::updateTexture`.
 pub fn update_texture(texture: &TextureRef, x: u32, y: u32, width: u32, height: u32, data: &[u8]) {
     texture.update(x, y, width, height, data);
+}
+
+/// [`update_texture`] from native-endian `0xAARRGGBB` texels (see
+/// [`Texture::update_argb`]).
+pub fn update_texture_argb(
+    texture: &TextureRef,
+    x: u32,
+    y: u32,
+    width: u32,
+    height: u32,
+    data: &[u8],
+) {
+    texture.update_argb(x, y, width, height, data);
 }
 
 /// Draws as Batocera's renderers do (`on`, a `batocera` theme is the
@@ -2001,6 +2077,111 @@ mod tests {
         let pending = tex.take_pending();
         assert_eq!(pending.len(), 1);
         assert!(matches!(&pending[0].1, Pixels::Rgba(p) if p == &[0xFF07_0809, 0xFF01_0101]));
+    }
+
+    /// A video's texture update, per frame (320x240): `BENCH_MODE` `rgba`
+    /// (RGBA bytes) or `argb` (the texture's texels), held in RAM (the
+    /// software renderer) or, with `BENCH_RELEASED=1`, released (GPU
+    /// backends: the update kept for the upload, then its buffer
+    /// recycled, unless `BENCH_NO_RECYCLE=1`); `BENCH_N` frames (0 for the setup alone). Prints the
+    /// time and the page faults per frame (`cargo test --release
+    /// bench_video_update -- --ignored --nocapture`, or under callgrind).
+    #[test]
+    #[ignore]
+    fn bench_video_update() {
+        let (w, h) = (320u32, 240u32);
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(100);
+        let argb = std::env::var("BENCH_MODE").is_ok_and(|m| m == "argb");
+        let released = std::env::var_os("BENCH_RELEASED").is_some();
+        // `BENCH_NO_RECYCLE=1`: each uploaded update dropped (as before
+        // `Texture::recycle`)
+        let recycle = std::env::var_os("BENCH_NO_RECYCLE").is_none();
+        let frame: Vec<u8> = (0..w * h * 4).map(|i| (i * 7) as u8 | 1).collect();
+        let tex = Texture::new(TextureType::Rgba, true, false, w, h, None);
+        if released {
+            tex.set_release_after_upload(true);
+            tex.on_uploaded();
+        }
+        let faults = || {
+            let mut u = std::mem::MaybeUninit::<libc::rusage>::uninit();
+            // SAFETY: getrusage fills the struct it is given.
+            unsafe {
+                libc::getrusage(libc::RUSAGE_SELF, u.as_mut_ptr());
+                u.assume_init().ru_minflt
+            }
+        };
+        let (f0, start) = (faults(), std::time::Instant::now());
+        for _ in 0..n {
+            if argb {
+                tex.update_argb(0, 0, w, h, &frame);
+            } else {
+                tex.update(0, 0, w, h, &frame);
+            }
+            for (_, piece) in tex.take_pending() {
+                // (what a GPU backend does once it uploaded the update)
+                std::hint::black_box(&piece);
+                if recycle {
+                    tex.recycle(piece);
+                }
+            }
+        }
+        let n = f64::from(n.max(1));
+        println!(
+            "{} {}: {:.3} ms, {:.1} page faults per frame",
+            if argb { "argb" } else { "rgba" },
+            if released { "released" } else { "held" },
+            start.elapsed().as_secs_f64() * 1000.0 / n,
+            (faults() - f0) as f64 / n
+        );
+    }
+
+    #[test]
+    fn argb_updates_are_rgba_updates_without_the_reordering() {
+        let rgba = [1u8, 2, 3, 255, 4, 5, 6, 128, 7, 8, 9, 255];
+        let argb: Vec<u8> = [0xFF01_0203u32, 0x8004_0506, 0xFF07_0809]
+            .iter()
+            .flat_map(|t| t.to_ne_bytes())
+            .collect();
+        // texels held in RAM (the software renderer), opacity included
+        for opaque in [false, true] {
+            let n = if opaque { 1 } else { 2 };
+            let a = Texture::new(TextureType::Rgba, false, false, 3, 1, None);
+            let b = Texture::new(TextureType::Rgba, false, false, 3, 1, None);
+            a.update(0, 0, n, 1, &rgba[..n as usize * 4]);
+            b.update_argb(0, 0, n, 1, &argb[..n as usize * 4]);
+            let texels = |t: &Texture| match &*t.pixels() {
+                Pixels::Rgba(p) => p.clone(),
+                Pixels::Alpha(_) => unreachable!(),
+            };
+            assert_eq!(texels(&a), texels(&b));
+            assert_eq!((a.version(), a.dirty_rect()), (b.version(), b.dirty_rect()));
+            assert_eq!(a.is_opaque(), b.is_opaque());
+        }
+        // a released texture (GPU backends): the pending update, its
+        // buffer reused once uploaded
+        let tex = Texture::new(TextureType::Rgba, false, false, 3, 1, None);
+        tex.set_release_after_upload(true);
+        tex.on_uploaded();
+        tex.update_argb(0, 0, 3, 1, &argb);
+        let mut pending = tex.take_pending();
+        assert_eq!(pending.len(), 1);
+        let (r, piece) = pending.remove(0);
+        assert_eq!(r, Rect::new(0, 0, 3, 1));
+        let Pixels::Rgba(p) = &piece else {
+            panic!("RGBA")
+        };
+        assert_eq!(p, &[0xFF01_0203, 0x8004_0506, 0xFF07_0809]);
+        let buffer = p.as_ptr();
+        tex.recycle(piece);
+        tex.update(0, 0, 3, 1, &rgba);
+        let pending = tex.take_pending();
+        assert!(
+            matches!(&pending[0].1, Pixels::Rgba(p) if p.as_ptr() == buffer
+            && p == &[0xFF01_0203, 0x8004_0506, 0xFF07_0809])
+        );
     }
 
     #[test]

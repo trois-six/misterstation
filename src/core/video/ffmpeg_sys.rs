@@ -34,6 +34,7 @@ unsafe extern "C" {
         stride: c_int,
         out_w: c_int,
         out_h: c_int,
+        argb: c_int,
     ) -> c_int;
     fn ms_video_audio(v: *mut MsVideo, out: *mut i16, capacity: c_int, fresh: c_int) -> c_int;
     fn ms_video_rewind(v: *mut MsVideo) -> c_int;
@@ -121,8 +122,9 @@ impl Media {
         }
     }
 
-    /// Scales the last video frame to `w`x`h` RGBA into `dst`
-    /// (`w * h * 4` bytes).
+    /// Scales the last video frame to `w`x`h` RGBA bytes into `dst`
+    /// (`w * h * 4` bytes), or with `argb` to native-endian `0xAARRGGBB`
+    /// texels (the renderer's).
     ///
     /// swscale's SIMD converters write whole vectors: a row whose size is
     /// not a multiple of theirs is written past its end (into the next
@@ -130,7 +132,7 @@ impl Media {
     /// [`SWS_TAIL`] bytes of spare capacity kept after the frame (never
     /// read); without them a 618-pixel wide frame corrupted the heap on
     /// x86-64.
-    pub fn convert(&mut self, dst: &mut Vec<u8>, w: u32, h: u32) -> bool {
+    pub fn convert(&mut self, dst: &mut Vec<u8>, w: u32, h: u32, argb: bool) -> bool {
         // a size in bytes that wraps (32-bit targets) would pass the check
         // below with a small buffer
         let stride = w.checked_mul(4).and_then(|s| c_int::try_from(s).ok());
@@ -144,7 +146,16 @@ impl Media {
         dst.reserve(len + SWS_TAIL - dst.len());
         // SAFETY: dst holds h rows of w*4 bytes followed by at least
         // SWS_TAIL bytes of capacity, the most swscale writes past them.
-        unsafe { ms_video_convert(self.raw, dst.as_mut_ptr(), stride, w as c_int, h as c_int) == 0 }
+        unsafe {
+            ms_video_convert(
+                self.raw,
+                dst.as_mut_ptr(),
+                stride,
+                w as c_int,
+                h as c_int,
+                c_int::from(argb),
+            ) == 0
+        }
     }
 
     /// Resamples the last audio frame (`fresh`) or what the resampler kept

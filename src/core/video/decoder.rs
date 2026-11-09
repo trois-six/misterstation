@@ -71,8 +71,13 @@ pub struct Frame {
     pub pts_us: i64,
     pub width: u32,
     pub height: u32,
-    /// RGBA, `width * height * 4` bytes.
+    /// RGBA, `width * height * 4` bytes; native-endian `0xAARRGGBB`
+    /// texels with `argb`.
     pub data: Vec<u8>,
+    /// `data` holds the renderer's texels (`0xAARRGGBB`, uploaded without
+    /// reordering their bytes): every picture without effects, which work
+    /// on RGBA bytes.
+    pub argb: bool,
 }
 
 struct Play {
@@ -396,7 +401,8 @@ fn run(s: &Session, path: &str) {
                 // whose bytes don't fit is not converted)
                 let len = super::rgba_bytes(w, h);
                 buf.resize(len.unwrap_or(0), 0);
-                let ok = len.is_some() && media.convert(&mut buf, w, h);
+                let argb = effects.is_none();
+                let ok = len.is_some() && media.convert(&mut buf, w, h, argb);
                 if ok && let Some(fx) = effects {
                     fx.apply(&mut buf, w as usize, h as usize);
                 }
@@ -407,6 +413,7 @@ fn run(s: &Session, path: &str) {
                         width: w,
                         height: h,
                         data: buf,
+                        argb,
                     });
                 } else {
                     st.free.push(buf);
@@ -474,7 +481,13 @@ mod tests {
 
     fn rgba_at(f: &Frame, x: u32, y: u32) -> [u8; 4] {
         let i = ((y * f.width + x) * 4) as usize;
-        [f.data[i], f.data[i + 1], f.data[i + 2], f.data[i + 3]]
+        let b = [f.data[i], f.data[i + 1], f.data[i + 2], f.data[i + 3]];
+        if f.argb {
+            let [a, r, g, b] = u32::from_ne_bytes(b).to_be_bytes();
+            [r, g, b, a]
+        } else {
+            b
+        }
     }
 
     #[test]
@@ -484,10 +497,10 @@ mod tests {
         while !matches!(media.next(), Decoded::Video { .. }) {}
         let mut dst = Vec::new();
         // 65536 x 65536 x 4 is 0 in 32-bit arithmetic: never "large enough"
-        assert!(!media.convert(&mut dst, 65536, 65536));
-        assert!(!media.convert(&mut dst, u32::MAX, 1));
+        assert!(!media.convert(&mut dst, 65536, 65536, false));
+        assert!(!media.convert(&mut dst, u32::MAX, 1, false));
         dst.resize(32 * 24 * 4, 0);
-        assert!(media.convert(&mut dst, 32, 24));
+        assert!(media.convert(&mut dst, 32, 24, false));
     }
 
     #[test]
@@ -718,7 +731,7 @@ mod tests {
                     frames += 1;
                     for (i, &(w, h)) in sizes.iter().enumerate() {
                         let t = Instant::now();
-                        assert!(media.convert(&mut bufs[i], w, h));
+                        assert!(media.convert(&mut bufs[i], w, h, false));
                         convert[i] += t.elapsed();
                     }
                 }

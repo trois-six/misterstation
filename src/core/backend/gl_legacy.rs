@@ -494,6 +494,7 @@ impl GlLegacyBackend {
                         for (r, piece) in tex.take_pending() {
                             let all = Rect::new(0, 0, r.w, r.h);
                             self.upload(tex, &piece, r.w as u32, all, Some((name.name, r)));
+                            tex.recycle(piece);
                         }
                     } else {
                         let r = tex.dirty_rect();

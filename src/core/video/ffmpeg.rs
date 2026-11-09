@@ -259,7 +259,11 @@ impl VideoFfmpegComponent {
                 c.width = f.width;
                 c.height = f.height;
             }
-            renderer::update_texture(&c.texture, 0, 0, f.width, f.height, &f.data);
+            if f.argb {
+                renderer::update_texture_argb(&c.texture, 0, 0, f.width, f.height, &f.data);
+            } else {
+                renderer::update_texture(&c.texture, 0, 0, f.width, f.height, &f.data);
+            }
         });
         if shown && !self.audio_started {
             self.audio_started = true;

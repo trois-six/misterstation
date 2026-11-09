@@ -237,13 +237,16 @@ int ms_video_next(ms_video* v, int64_t* pts_us, int64_t* duration_us)
 	}
 }
 
-/* Scales and converts the last video frame to RGBA, out_w x out_h, into
- * dst (stride bytes per row). Returns 0 on success. */
-int ms_video_convert(ms_video* v, uint8_t* dst, int stride, int out_w, int out_h)
+/* Scales and converts the last video frame to RGBA bytes, or with argb to
+ * native-endian 0xAARRGGBB texels (AV_PIX_FMT_RGB32, the renderer's
+ * texels: no reordering on upload), out_w x out_h, into dst (stride bytes
+ * per row). Returns 0 on success. */
+int ms_video_convert(ms_video* v, uint8_t* dst, int stride, int out_w, int out_h, int argb)
 {
 	AVFrame* f = v->vframe;
 	v->sws = sws_getCachedContext(v->sws, f->width, f->height, f->format, out_w, out_h,
-	                              AV_PIX_FMT_RGBA, v->sws_flags, NULL, NULL, NULL);
+	                              argb ? AV_PIX_FMT_RGB32 : AV_PIX_FMT_RGBA, v->sws_flags,
+	                              NULL, NULL, NULL);
 	if (!v->sws)
 		return -1;
 	uint8_t* planes[4] = { dst, NULL, NULL, NULL };
