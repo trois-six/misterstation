@@ -3203,15 +3203,17 @@ mod tests {
             256,
             Some(&atlas_data),
         );
-        let text = |cmds: &mut Vec<DrawCmd>, x: f32, y: f32, n: usize, col: u32| {
+        // a line of `n` glyphs of the atlas (17x30 texels), each drawn
+        // `gw` pixels wide
+        let text_at = |x: f32, y: f32, n: usize, col: u32, gw: f32| {
             let verts = (0..n)
                 .flat_map(|i| {
-                    let (x0, x1) = (x + i as f32 * 18.0, x + i as f32 * 18.0 + 17.0);
+                    let x0 = x + i as f32 * (gw + 1.0);
                     let (u0, v0) = ((i % 14) as f32 * 18.0 / 256.0, 0.25);
                     let (u1, v1) = (u0 + 17.0 / 256.0, 0.25 + 30.0 / 256.0);
                     quad(
                         Some(&atlas),
-                        [x0, y, x1, y + 30.0],
+                        [x0, y, x0 + gw, y + 30.0],
                         [u0, v0, u1, v1],
                         col,
                         w,
@@ -3222,7 +3224,10 @@ mod tests {
                 .collect();
             let mut cmd = quad(Some(&atlas), [0.0; 4], [0.0; 4], col, w, h);
             cmd.verts = verts;
-            cmds.push(cmd);
+            cmd
+        };
+        let text = |cmds: &mut Vec<DrawCmd>, x: f32, y: f32, n: usize, col: u32| {
+            cmds.push(text_at(x, y, n, col, 17.0));
         };
         let mut system = vec![
             quad(
@@ -3293,6 +3298,17 @@ mod tests {
             text(&mut list, 40.0, 100.0 + row as f32 * 31.0, 30, 0xFFFF_FFFF);
             list.last_mut().unwrap().clip = Rect::new(40, 100, 600, 560);
         }
+        // the game list of a Batocera theme: its glyphs filtered
+        // (`GL_LINEAR`) at sub-pixel positions, some scaled
+        let mut batocera = list[..2].to_vec();
+        for row in 0..18 {
+            let y = 100.0 + row as f32 * 31.0 + 0.4;
+            let gw = if row % 3 == 0 { 16.5 } else { 17.0 };
+            let mut cmd = text_at(40.3, y, 30, 0xFFFF_FFFF, gw);
+            cmd.clip = Rect::new(40, 100, 600, 560);
+            cmd.smooth = true;
+            batocera.push(cmd);
+        }
         // a grid of 4x3 game images, 320x240 drawn at 192x144 (a
         // footprint of 1.67: GL_LINEAR), with partial alpha on the edges
         let image = rgba(320, 240, &mut rng, &|x, y, rng| {
@@ -3318,6 +3334,7 @@ mod tests {
         vec![
             ("system view", DisplayList::from_cmds(&system)),
             ("game list", DisplayList::from_cmds(&list)),
+            ("batocera game list", DisplayList::from_cmds(&batocera)),
             ("game grid", DisplayList::from_cmds(&grid)),
         ]
     }
@@ -3504,13 +3521,27 @@ mod tests {
 
     /// Times the general pixel loop and the specialized spans on
     /// [`bench_scenes`] (`cargo test --release bench_spans -- --ignored
-    /// --nocapture`; under qemu-arm for an ARM estimate).
+    /// --nocapture`; under qemu-arm for an ARM estimate), and prints a
+    /// hash of each scene's frame (the same before and after a change of
+    /// the spans: the same pixels). For instruction counts (callgrind,
+    /// qemu): `BENCH_SCENE=<name>` draws that scene only,
+    /// `BENCH_SPANS_ONLY=1` skips the general loop, `BENCH_N=<frames>`
+    /// (10 by default; 0 measures the scenes' construction alone).
     #[test]
     #[ignore]
     fn bench_spans() {
         let (w, h) = (1280, 720);
         let mut cols = Columns::default();
+        let only = std::env::var_os("BENCH_SPANS_ONLY").is_some();
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10);
+        let scene = std::env::var("BENCH_SCENE").ok();
         for (name, list) in bench_scenes() {
+            if scene.as_ref().is_some_and(|s| s != name) {
+                continue;
+            }
             let mut frames = [
                 vec![0xFF00_0000; (w * h) as usize],
                 vec![0xFF00_0000; (w * h) as usize],
@@ -3518,22 +3549,28 @@ mod tests {
             let mut times = [0.0; 2];
             let mut layers = vec![[0.0; 2]; list.len()];
             for (k, frame) in frames.iter_mut().enumerate() {
-                let n = 10;
+                if only && k == 0 {
+                    continue;
+                }
                 for _ in 0..n {
                     frame.fill(0xFF00_0000);
                     for (i, (cmd, verts)) in list.iter().enumerate() {
                         let cols = (k == 1).then_some(&mut cols);
                         let start = std::time::Instant::now();
                         draw_quads(frame, w, cmd.clip, cmd, verts, cols);
-                        let t = start.elapsed().as_secs_f64() * 1000.0 / n as f64;
+                        let t = start.elapsed().as_secs_f64() * 1000.0 / f64::from(n);
                         layers[i][k] += t;
                         times[k] += t;
                     }
                 }
             }
-            assert!(frames[0] == frames[1], "{name}");
+            assert!(only || frames[0] == frames[1], "{name}");
+            // FNV-1a of the frame drawn by the spans
+            let hash = frames[1].iter().fold(0xCBF2_9CE4_8422_2325u64, |h, &p| {
+                (h ^ u64::from(p)).wrapping_mul(0x0100_0000_01B3)
+            });
             println!(
-                "{name}: general {:.2} ms, spans {:.2} ms ({:.1}x)",
+                "{name}: general {:.2} ms, spans {:.2} ms ({:.1}x), frame {hash:016x}",
                 times[0],
                 times[1],
                 times[0] / times[1]
