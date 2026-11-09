@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -471,8 +471,8 @@ memory traffic on a static screen:
   sweep; test `degenerate_vertices_are_dropped_or_bounded_by_the_screen`).
 - **Comparison in place.** Two commands are equal exactly as
   `DrawCmd`'s `==` says (same primitive, blend, clip, texture object and
-  version, and vertex slices equal as `f32`s), read from both arenas
-  without copying. The changed area is a few rectangles (see "Dirty
+  version, and vertex slices equal bit for bit: see "Runtime pass" below),
+  read from both arenas without copying. The changed area is a few rectangles (see "Dirty
   rectangles" below), never more than the
   union of the bounds of the commands outside the common prefix and
   suffix of the two lists, the single dirty area of the first version
@@ -514,12 +514,10 @@ fragment the heap. Screen comparisons, reference tests and screenshots
 are unchanged (screenshots of two runs differ only where an animation is
 caught at another moment, as between two runs of the same build).
 
-Not done: comparing the vertices as memory words instead of `f32`s
-(a vectorizable loop without float comparisons, which stall on the A9).
-A NaN coordinate makes identical words unequal under `==`, so keeping the
-dirty rectangles exactly as before needs a NaN check per vertex at
-record time; measured, that check costs about what the faster comparison
-saves on the PC (no net `Ir` gain), so the simpler `==` stays.
+Comparing the vertices as memory words instead of `f32`s was first left
+out, to keep `f32`'s `==` exactly; the runtime pass does it, the owner
+having decided to compare bit for bit (see "Runtime pass (phase B)"
+below).
 
 ### Dirty rectangles
 
@@ -610,8 +608,9 @@ all of that out of the pixel loop:
 |---|---|
 | Solid rectangle, `SRC_ALPHA, ONE_MINUS_SRC_ALPHA` | alpha 0: nothing; 255: row `fill`; else one branch-free `mix` per pixel (the carousel band, the menu dim) |
 | Solid rectangle of 1,024 pixels or more, other blend factors (the menus' selected row: `ONE_MINUS_DST_COLOR, ZERO` then `ONE, ONE`) | three 256-entry tables filled with the general `blend` (each output channel depends only on the same destination channel) |
-| RGBA texture, flat color, source-over | texels as they are (white), alpha scaled (white with an opacity), per-channel `mul255` tables filled once per quad (any other color on 2,048 pixels or more: carbon's tinted `CenterFade` and `BottomBar`), or `modulate` (small tinted quads); then `over` |
-| Alpha texture (glyphs), flat color, source-over | the color with the texel's alpha (scaled when the color has an opacity); then `over` |
+| RGBA texture, flat color, source-over | texels as they are (white), alpha scaled (white with an opacity), or `mul255_channel` of each byte by the color's (any other color: carbon's tinted `CenterFade` and `BottomBar`), eight texels at a time; then `over_span` |
+| Alpha texture (glyphs), flat color, source-over | the color with the texel's alpha (scaled when the color has an opacity); then `over`, per pixel |
+| Alpha texture filtered with `GL_LINEAR` (Batocera's glyphs at sub-pixel positions or scaled) | the RGBA `GL_LINEAR` structure below on bytes: the two texel rows filtered along the row (gathered, then interpolated in one vectorized pass), kept from one pixel row to the next, then one vectorized pass between them; then `over`, per pixel |
 | RGBA texture minified between one and two texels per pixel (`GL_LINEAR`, see below), flat color, source-over | the two texel columns and the weight of each pixel column once per quad; per pixel row its two texel rows filtered along the row into two row buffers (kept for the next pixel row when it blends the same rows or starts at the lower one: texels gathered, then interpolated byte-wise in one vectorized pass), then one vectorized pass interpolating between them and applying the tint; then `over` |
 | Anything else (corner gradients, textured quads with other blend factors) | `rect_general` |
 
@@ -629,6 +628,15 @@ Shared by all of them:
   six): each 16-bit lane holds at most `255 * 255 + 128`, so no lane
   carries into the other, and the source-over sum of a channel is at
   most 255.
+- **Eight image pixels per step.** The RGBA spans blend through
+  `over_span`: chunks of eight sources, taken without a test per pixel
+  (`Sources`: a run of texels, texels gathered by column, or a filtered
+  row's bytes), a transparent chunk skipped, an opaque one copied, any
+  other blended by `mix(d, s, s >> 24)` without a branch per pixel, which
+  LLVM vectorizes (NEON on the Cortex-A9). `mix` by the source's own
+  alpha is `over` for every alpha. Glyph spans stay per pixel: their
+  texels are mostly 0 or 255 in runs shorter than a chunk, where the
+  chunks cost more.
 - **No per-pixel dispatch.** The texture kind, the tint and the blend
   are matched once per quad (or row); the loops are monomorphized per
   case.
@@ -654,6 +662,47 @@ screen 10 KB, plus four screen rows of 5 KB: the weights, the two
 filtered texel rows and a scratch row, and a fifth for a tinted quad's
 color factors) and, per quad, at most 1 KB of tables on the stack. No
 other state.
+
+### Runtime pass (phase B)
+
+The runtime review of 2026-11-09 (drawn frames bound by the per-pixel
+blend, static frames by the display list) led to these changes, each
+bit-identical (the random-quad tests comparing the spans with the
+general loop, and a hash of every benchmark frame, identical before and
+after each change on x86 and under qemu-arm):
+
+| Change | What |
+|---|---|
+| Vectorized source-over | `over_span`: the RGBA spans blend eight pixels per step (see "Pixel loops") |
+| Batocera's filtered glyphs | the alpha `GL_LINEAR` path takes the structure of the RGBA one: rows filtered over contiguous bytes, held, interpolated in one vectorized pass |
+| Display list | `record` transforms and bounds a command's vertices in one pass with plain comparisons and one finiteness sum; commands and lists compare their vertices bit for bit, four at a time (owner's decision: `-0.0` and `0.0` differ, which at most repaints an area with the same pixels) |
+| No library calls for rounding | `math::floor`, `math::ceil` (and `math::round` through them) and `math::to_i64` give the library's results for every input without `floorf`/`ceilf` and `__aeabi_f2lz` calls on ARMv7 (VFPv3 has no rounding instruction, 32-bit ARM no float to 64-bit integer conversion) |
+| Tint and gather | a tinted image's texels are modulated bytewise eight at a time (`mul255_channel`) instead of a table lookup per channel; tiled or scaled rows gather their texels without a bounds check per texel (the columns are wrapped once per quad) |
+| Chunked sources | `over_span` takes its sources a chunk at a time (`Sources`) instead of one iterator step, with its end test, per pixel |
+
+Measured on `bench_spans` (one frame of each scene at 1280x720, spans
+only; instructions, x86 callgrind / armv7 qemu-arm count) and
+`bench_static_frame` (the four scenes recorded with a translation and
+compared again, nothing to repaint):
+
+| Scene | Before | After | Change |
+|---|---|---|---|
+| system view (tiled background, tinted fade, three logos minified by 1.28, text) | 71.40 / 60.68 M | 44.23 / 35.50 M | -38 % / -41 % |
+| game list (fiber background, 18 rows of glyphs) | 13.42 / 14.36 M | 11.92 / 11.68 M | -11 % / -19 % |
+| Batocera game list (the same rows filtered at sub-pixel positions) | 41.76 / 34.79 M | 29.63 / 25.53 M | -29 % / -27 % |
+| game grid (12 images minified by 1.67) | 29.00 / 27.27 M | 22.69 / 20.14 M | -22 % / -26 % |
+| static frame (record and compare, 5,000 vertices) | 488.1 / 714.2 k | 348.9 / 496.8 k | -29 % / -30 % |
+
+DE10-Nano estimate (600 M instructions per second, the qemu counts): a
+full carousel frame at 1280x720 from about 100 ms to 60 ms, a Batocera
+list scroll frame's text about a quarter cheaper; at 640x360 (a quarter
+of the pixels), a carousel frame from about 25 to 15 ms. Memory: none
+(the chunk is eight `u32`s on the stack; the alpha rows reuse the
+`GL_LINEAR` row buffers, plus a screen row of weights).
+
+The per-commit figures are in the commit messages and in the
+[performance baseline](/research/performance-baseline.md) (phase B,
+group `runtime`).
 
 ### Texture filtering
 
@@ -878,6 +927,13 @@ same `Blitter`.
 - `SDL_TEXTINPUT` comes from the OS text input (the window's layout), with
   SDL's unprintable-character filter.
 - Closing the window sends `Quit` once.
+- The frame is shown 1:1 (`ScaleMode::Center`: centered when a window
+  manager gives the window another size). minifb's default, `Stretch`,
+  resampled the whole frame bilinearly on every present even at the
+  window's own size: 9.4 M instructions per present at 1280x720 (1.9 M
+  now: minifb's clear and copy, then X11), a cost no DE10-Nano present has
+  and which hid the renderer's share in the harness's measurements
+  (14-62 % of the phases of the runtime review).
 - On Linux, joysticks come from an `EvdevEventSource` without keyboards.
 - Input is gathered after every window update, both on present and on
   poll. `wait_event_timeout` polls every 5 ms, because the window has no

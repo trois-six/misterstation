@@ -113,10 +113,19 @@ configuration as ES builds that file.
 
 * A decoder thread per playback (`decoder::Session`) opens the file (the
   parsing step), decodes with libavcodec (2 threads), scales and converts
-  to RGBA with libswscale **at the size the video is drawn at** (never
-  above the video's own size), and queues at most 3 pictures. Buffers are
+  with libswscale **at the size the video is drawn at** (never above the
+  video's own size), and queues at most 3 pictures. Buffers are
   recycled: no allocation per picture once the queue is full; a size change
-  reallocates once.
+  reallocates once. A picture without Batocera's effects is converted to
+  the texture's own texels (native-endian `0xAARRGGBB`,
+  `AV_PIX_FMT_RGB32`), which `Texture::update_argb` copies without
+  reordering a byte; with effects (which work on RGBA bytes) it is
+  converted to RGBA as before. On the GPU backends the texture's update
+  buffer (a released texture keeps its updates for the upload) is handed
+  back after the upload (`Texture::recycle`) and reused by the next
+  picture, instead of a new buffer of the whole picture per frame (300 KB
+  at 320x240: an `mmap`, a `munmap` and about 75 page faults each); see
+  [Performance](#performance).
 * Pacing (`pacing.rs`): the UI thread shows the newest queued picture whose
   PTS the clock reached; the clock starts with the first picture and
   restarts at each loop. The decoder skips the conversion of pictures
@@ -224,6 +233,14 @@ Realistic limits for the DE10-Nano: 320x240 (or smaller) snaps at up to
 snaps are not practical. Prefer low-resolution snaps on MiSTer
 (`VlcScreenSaverResolution` also lowers the screensaver's conversion
 size).
+
+The upload of each picture on the UI thread (`bench_video_update` in
+the renderer, 320x240, x86 callgrind, runtime pass of 2026-11-09): with
+the picture converted to the texture's texels instead of RGBA bytes,
+587.8 k -> 119.1 k instructions per frame when the texture holds its
+texels (software renderer), 894.5 k -> 148.8 k on the GPU backends
+(released texture), where the reused update buffer also removes one
+300 KB allocation per frame.
 
 Memory per playing video, at the converted size W x H: 5 RGBA buffers (3
 queued, 1 being converted, 1 being uploaded) plus the texture, libavcodec's

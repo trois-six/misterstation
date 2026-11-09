@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:34:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -609,6 +609,25 @@ at 600 M instructions per second.
 | textlist | Batocera text list templates (`<itemTemplate>`, scrollbar) | `gamelist-basic-batocera` (callgrind, before: the plain rows) | `Ir` per idle frame 323 k -> 586 k (about 80 text draws recorded instead of 20); `list-steps` 426 M -> 892 M (+47 M per step: the row entering made and bound, four texts and a rounded image per row drawn); `list-pages` 252 M -> 747 M (about 12 M per instance made); heap peak unchanged (44.3 MB), allocations while held 3 -> 65 per frame (the instances made) | DE10-Nano (360p, about 1.6 ms per M instructions): about 10-15 ms per row entering the list, 0.4 ms per frame while frames run; 0 with a theme without template |
 | textlist | Batocera text list glow, extra colors, scrollbar | `gamelist-detailed-batocera` (callgrind, glow size 1 on x86-64 by carbon's `ifArch`) | idle frame 559 k -> 576 k `Ir`; `list-steps` 2,237 M -> 2,958 M (glow bakes about 10 M per row entering, `effects::glow_alpha` 98 M over the phase); `list-hold` 13.1 M -> 19.3 M per frame (bakes and one blended glow quad per row) | DE10-Nano: carbon's glow size there is 2 (16 copies, the 360p rows a quarter of the pixels): about 15 ms per row entering, a glow quad per row redrawn while scrolling (1-2 ms per frame); 0 without `glowColor` |
 | async | `AsyncImages` turned on, RetroPie carbon | `large-startup`, `gamelist-*`, `system-scroll` (software) | textures, texels, bytes read identical; `Ir` to the first frame 769 M -> 751 M, to the end of settle 1,086 M -> 1,112 M | none: kept off for RetroPie themes |
+| runtime | #1 vectorized source-over (`over_span`) | `bench_spans`, one frame (x86 callgrind / armv7 qemu-arm count) | system view 71.40 -> 55.58 M / 60.68 -> 49.79 M; game list 13.42 -> 13.96 M / 14.36 -> 15.22 M (the per-pixel iterator test, removed by the chunked sources); grid 29.00 -> 30.43 M / 27.27 -> 27.38 M | carousel frame about 100 -> 82 ms (720p) |
+| runtime | #2 Batocera's filtered glyphs | `bench_spans` Batocera list | 41.93 -> 33.09 M / 35.30 -> 27.25 M (-21 % / -23 %) | about 13 ms per 720p Batocera list frame |
+| runtime | #4 display-list record and bit compare | `bench_static_frame` (5,000 vertices, nothing to repaint) | 488.1 -> 332.6 k / 714.2 -> 495.9 k (-32 % / -31 %) | 0.36 ms less per static frame |
+| runtime | #5, #6 rounding and `f32 as i64` without library calls | `bench_spans`, `bench_static_frame` | ARM, with the whole series (the helpers removed from the spans of the final build): game list 12.91 -> 11.68 M (-10 %), other scenes -0.1 to -0.7 %; static frame 495.9 -> 494.7 k (x86 332.6 -> 355.6 k: glibc's x86 `floorf` is one `roundss`) | about 2 ms per 720p list scroll frame (540 glyph quads) |
+| runtime | #7 tint bytewise, unchecked gather | `bench_spans` | system view 56.29 -> 50.66 M / 50.78 -> 39.30 M; game list 14.17 -> 13.19 M / 14.25 -> 12.44 M; grid 30.81 -> 27.77 M / 28.55 -> 22.80 M | carousel frame about 19 ms less (720p) |
+| runtime | chunked span sources (`Sources`) | `bench_spans` | system view 50.66 -> 44.23 M / 39.30 -> 35.50 M; game list 13.19 -> 11.92 M / 12.44 -> 11.68 M; grid 27.77 -> 22.69 M / 22.80 -> 20.14 M | the game list's opaque tiled background back below its cost before #1 |
+| runtime | #1-#7 together | `bench_spans`, `bench_static_frame` | system view -38 % / -41 %; game list -11 % / -19 %; Batocera list -29 % / -27 %; grid -22 % / -26 %; static frame -29 % / -30 %; frame hashes identical | carousel frame about 100 -> 60 ms at 720p, 25 -> 15 ms at 360p |
+| runtime | #8 video upload in the texture's byte order, upload buffer reused | `bench_video_update` (320x240, x86) | held texels 587.8 -> 119.1 k instructions per frame; released (GPU) 894.5 -> 148.8 k, one 300 KB allocation per frame -> none | Raspberry Pi: about 0.7 M instructions per video frame on the UI thread (no FFmpeg player on the DE10-Nano) |
+| runtime | #9 harness: development window shown 1:1 | minifb 0.28 present, 1280x720 (callgrind) | 9.41 -> 1.94 M instructions per present | measurement accuracy: the harness's drawn frames lose 7.5 M instructions that no DE10-Nano present has |
+| runtime | #3 frame elision | `idle`, `gamelist-detailed`, `menu` (callgrind, the same binary with `MISTERSTATION_FRAME_SKIP=0`) | idle 267.4 -> 107.6 M per 10 s (the rest mostly the window's event pumping); list-idle 270.0 -> 48.0 M; list-pages 246.0 -> 46.5 M; list-steps 445.6 -> 213.4 M; menu-idle 129.6 -> 34.5 M per 3 s | static game list about 5 % -> 1 % of an A9 core (60 updates and about 4 renders per second); verify mode over 18 scenarios: 6 single frames up to 150 ms late, screenshots identical |
+
+Group `runtime` (2026-11-09) is the runtime review's list (`#n` are its
+hot spots: the frame elision is its #3); instructions are those of the
+benchmark tests (`bench_spans`, `bench_static_frame`,
+`bench_video_update`, x86 callgrind / armv7 qemu-arm count of one frame)
+unless the harness is named. Every change is bit-identical: the frame
+hashes of `bench_spans` and the random-quad tests are unchanged; with
+the frame elision, harness screenshots differ only where two runs
+without it differ too.
 
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
 profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,

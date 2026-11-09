@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: Main program and screensaver (main.cpp, SystemScreenSaver)
-description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
+description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing, the frame elision and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -200,13 +200,81 @@ core[^baseline]. The loop now runs at most one frame per display refresh:
   volume change from another thread (which posts nothing) left it
   readable and every power-saver wait returned at once.
 
-Not done: a static screen still runs a frame per refresh (0.2-0.85 ms on
-the DE10-Nano[^baseline], 1-5 % of a core). Blocking longer when nothing
-can change would need every component to tell when it next changes
-(text marquees, video, carousel and list animations, help prompt and
-clock overlays, the screensaver timers, posted work...); there is no such
-signal, and ES's `PowerSaverMode` is the opt-in mechanism for it (with
-its known stalls), so a static screen keeps ES's one frame per refresh.
+## Frame elision
+
+A static screen used to run a whole frame per refresh: the update, then
+the render (every component records its draw calls, every vertex is
+transformed and bounded) and the comparison of the display list with the
+last one, only to find nothing to draw (0.2-1.2 ms on the DE10-Nano[^baseline],
+1-7 % of a core). `EsLoop::frame` now always runs `window::update` (timers,
+the screensaver countdown, animations and posted work advance exactly as
+before) and renders and swaps the frame only when `frame_elision` says it
+can change the screen (owner's decision of 2026-11-09: skipping frames
+that cannot change is allowed; not in ES):
+
+* **Requests** since the last rendered frame: `frame_elision::request`
+  on the UI thread, `frame_elision::wake` from any thread. Every source of
+  change asks: input and text input (`window::input`, `window::text_input`),
+  posted work and every refresh pushed by another thread
+  (`power_saver::push_refresh_event`: posted functions, texture loads,
+  HTTP answers, file and network events, volume changes), deferred calls,
+  a GUI pushed or removed, help prompts set, a texture updated (a video
+  frame, glyphs added to an atlas), the screensaver started, stopped or
+  changing its picture, the window put to sleep or woken, a toast or a
+  progress card on screen, a running `AnimationController` (also while
+  delayed) or Batocera `animate_to`, a video waiting for its delayed
+  start, opening or playing, an image loading asynchronously, a list
+  stepping on its own while a direction is held or fading its title
+  overlay (`IList::list_update`: between two steps the screen is static
+  for up to 500 ms).
+* **The power saver's own change tracking**, whatever its mode
+  (`power_saver::frame_due`): a `pause()` without its `resume()`
+  (animations, videos, scrapers), a Batocera `hold()` (storyboards,
+  toasts, the volume box), and every `wake_in` deadline, which the port
+  already sets for each change that comes with time alone: text and list
+  marquees, the clock overlay, blinking cursors, password reveals, image
+  playlists, animated images, nine-patch fades, list hold-scrolling.
+* **Visible change**: one of the last `STATIC_FRAMES` (6, 100 ms at
+  60 Hz) rendered frames changed the screen (`Swap` other than
+  `Unchanged`). Whatever moves keeps every frame, announced or not, and
+  so do animations that change the screen less often than every frame (a
+  30 fps video, a slow marquee).
+* **Render work**: the frame would start the screensaver or put the
+  window to sleep, which `Window::render` does (`window::render_due`, the
+  same tests).
+* **Safety**: `SAFETY_MS` (250 ms) since the last rendered frame. A change
+  no source announces shows within that time rather than at the next
+  input.
+
+A skipped frame returns `Swap::Unchanged`: the pacing then waits for input
+until the end of the frame period, as after a frame that drew nothing.
+Nothing else changes: `TextureResource::next_bind_generation` (the
+texture cache's notion of a rendered frame) and the FPS limit only run in
+rendered frames, the GPU backends delete dropped textures at the next
+rendered frame (at most 250 ms later).
+
+`MISTERSTATION_FRAME_SKIP=0` (or `off`) renders every frame as ES;
+`MISTERSTATION_FRAME_SKIP=verify` renders every frame too and logs
+`Frame elision: a frame that would have been skipped changed the screen`
+for each one it would have skipped wrongly (a missing request).
+
+Tests: `frame_elision` (the decision: requests, runs of unchanged frames,
+the safety period across the tick wrap, wakes from another thread, reset
+on a new display), `window_impl::tests::window_changes_ask_for_a_frame`
+(every window source, `render_due` for the screensaver and sleep),
+`power_saver::tests::animations_holds_and_deadlines_keep_frames_drawn`,
+`animations::tests::a_running_animation_asks_for_its_frames`,
+`i_list::tests::a_held_direction_asks_for_the_frames_between_its_steps`,
+`video_component::tests::a_starting_or_playing_video_asks_for_its_frames`,
+`image_component::tests::async_images_load_at_first_draw`,
+`renderer::tests::texture_updates_ask_for_a_frame`.
+
+Not done: the loop still wakes at the refresh rate to run the update
+while nothing animates (about 30-40 k instructions per frame); blocking in
+the wait for input until the next `wake_in` deadline would remove those
+60 wake-ups per second, but needs every time-driven update to set a
+deadline, which only part of them do (the same set the 250 ms safety
+covers).
 
 # Shutdown
 
@@ -330,6 +398,7 @@ Marked `// ES bug fixed:` in the code.
 | `renderScreenSaver` copies `ScreenSaverBehavior` (and, over a video, `ScreenSaverGameInfo`) with `getString` on every frame | compared in place through `settings::get_string_with` | same comparisons, no allocation per frame (see the [core utilities notes](/porting/core-utils.md), "Performance: the lookup cache") |
 | `window.pushGui(ViewController::get())` in `main` | the view controller's forwarding GUI is pushed by `view_controller::init()` (contract); `main` records its id for the shutdown loop | the forwarding GUI belongs to the view controller port |
 | the loop is paced by `SDL_GL_SwapWindow` (vertical blank) | `pace`: after a frame whose swap did not wait for the vertical blank, a wait for input until one frame period after the frame's start ([frame pacing](#frame-pacing)) | the software renderer presents nothing on a static screen; without it the loop spins a core |
+| every frame of the loop is rendered and swapped | a frame that cannot change the screen is updated but neither rendered nor swapped ([frame elision](#frame-elision)); `MISTERSTATION_FRAME_SKIP=0` restores ES's behavior | the owner's decision of 2026-11-09: the same pixels on screen, without recording and comparing a static frame 60 times per second |
 | `SDL_Delay(1)` while the window sleeps | a wait for input of at most one frame period | same responsiveness (input ends it) without 1,000 wake-ups per second |
 | `MameNames::init()` in `main`, before the systems load: `mamenames.xml`, `mamebioses.xml` and `mamedevices.xml` read and their "Parsing XML file" lines logged at every start | read on the first lookup (Batocera-style laziness): the first arcade or Neo Geo game, while its system loads, so the lines move there; never without such a system | 73 M instructions (about 0.12 s on the DE10-Nano) and 1 MB saved at the start of a setup without arcade or Neo Geo; the read stays inside the system loading (no visible delay later) |
 | ES names itself: `--help`'s first lines (`EmulationStation, a graphical front-end for ROM browsing.`, `Written by Alec "Aloshi" Lofquist.`, `Version 2.12.0rp-dev, built ...`), `Game and settings visibility in ES and behaviour of ES:`, `changed via EmulationStation UI.`, the first log line (`EmulationStation - v2.12.0rp-dev, built ...`), `EmulationStation cleanly shutting down.`, `Restarting EmulationStation` | MiSTerStation's name: `MiSTerStation, a graphical front-end for ROM browsing.`, `Ported from EmulationStation, written by Alec "Aloshi" Lofquist.`, `Version <MiSTerStation's version>, built ...` (`MISTERSTATION_VERSION_STRING`, as the main menu's footer), `... in MiSTerStation and behaviour of MiSTerStation:`, `via MiSTerStation UI.`, `MiSTerStation - v<its version>, built ...`, `MiSTerStation cleanly shutting down.`, `Restarting MiSTerStation`; the documentation link (`retropie.org.uk/docs/EmulationStation/`) and the `.emulationstation` paths kept | the owner's decision: what the user reads names MiSTerStation[^decisions]; nothing reads these lines (the log's program name is not a marker other programs look for); ES's version stays where programs read it (ScreenScraper's software name, the web API's `caps`) |
