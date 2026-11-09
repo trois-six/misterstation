@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:26:54Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -432,6 +432,22 @@ reads them unchanged:
   ES's total; it is dropped too by `unloadAll` (game launch). Theme and game SVGs are not cached (a
   theme may be edited and reloaded). It is shared with the loader thread
   (a mutex taken only around loads).
+* **SVGs not rasterized at their own size (wave 6, phase B).** ES loads a
+  new SVG texture at once, which rasterizes it at the SVG's own size
+  (carbon's `controller.svg` is 598x350), only for `TextureResource` to
+  read its width and height; nearly every image then calls `rasterizeAt`
+  with its display size, which drops that raster unseen and makes
+  another[^es-texture-resource]. An SVG loaded at its own size (no
+  source size set yet) is now parsed and sized, not rasterized: its
+  pixels are made when the texture is first uploaded (on the main
+  thread, synchronously, so no frame shows it blank) or read back, from
+  the parsed image kept until then, with the same sizes and pixels
+  (`texture_data::RamPixels::PendingSvg`). Until then it counts as the
+  raster ES holds (load status, `MaxVRAM` accounting), and a built-in
+  resource raster small enough for the resident cache is still made at
+  once and shared. A texture loaded by the loader thread and never
+  resized is therefore rasterized on the main thread at its first draw
+  instead of on the loader thread.
 * **Textures keyed by the file, not by its spelling (wave 6).** ES keys
   `sTextureMap` by generic path, so a file named through different
   folders gets one texture per spelling. RetroPie carbon's system themes
@@ -508,6 +524,7 @@ times are not; DE10-Nano estimates at 600 M instructions per second).
 | Resource SVG rasters shared | all | - | `MaxVRAM` accounting +236 KiB in these walks (the resident rasters, 512 KiB at most); real texels and RSS unchanged | bounded RAM cost: 512 KiB at most |
 | Allocation-free recency list | `menu` / `menu-idle` | LRU + bind 813 instructions per loop, 98.9 allocations per loop | 182 instructions, 97.0 allocations | about 1 us and 2 allocations per frame |
 | Allocation-free recency list | `gamelist-grid` / `list-idle` | 2,123 instructions per loop, 114 allocations | 462 instructions, 109 allocations | about 3 us and 5 allocations per frame |
+| SVGs not rasterized at their own size (phase B) | `huge-startup` (30 systems, 640x360, callgrind to the first frame) | 2,657.6 M instructions, 1,425.5 M on the main thread (`SystemView::populate` 1,125.6 M, `rasterize_svg` 1,145.4 M in all); 234 opens | 1,781.0 M, 550.0 M on the main thread (`SystemView::populate` 242.7 M); 231 opens; 44 screenshots of 11 scenarios pixel-identical, logs identical | about 1.45 s of CPU and of the serial path to the first frame with 30 systems; about 60 transient 0.8 MB rasters no longer allocated |
 | Bundled font files mapped | `menu` | light font read 8 times (32 KB each) | mapped once | a few file reads per menu |
 
 Rendered frames are unchanged: every harness screenshot of the five

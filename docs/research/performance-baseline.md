@@ -634,6 +634,21 @@ hashes of `bench_spans` and the random-quad tests are unchanged; with
 the frame elision, harness screenshots differ only where two runs
 without it differ too.
 
+Group `startup` (2026-11-09) is the start-up and memory review's list
+(`#n` are its opportunities). Measured on the `huge` home (30 systems of
+667 games, 20,010 games with full metadata and images, RetroPie carbon,
+`PROFILE_RES=640x360`, the integer-scaled frame of a 1080p output), the
+same harness run before and after each change (`huge-startup`: callgrind
+to the first frame, threads merged; strace to the end; `es_main::run`
+inclusive is the main thread's serial part). Identical behavior is
+checked on every change by the screenshots of 11 scenarios (44 images)
+and of the `huge` system view, pixel for pixel, and by the logs (sorted:
+the threaded loader's lines come in any order).
+
+| Change | Scenario | Before -> after | Estimated DE10-Nano gain |
+|---|---|---|---|
+| #1 SVGs not rasterized at their own size | `huge-startup` | instructions to the first frame 2,657.6 M -> 1,781.0 M (-33 %); main thread 1,425.5 M -> 550.0 M (-61 %), `SystemView::populate` 1,125.6 M -> 242.7 M; opens 234 -> 231 | about 1.45 s of CPU, all of it on the serial path to the first frame (30 systems) |
+
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
 profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,
 identical functions merged by the compiler), not `ROW_PARENTS`; no

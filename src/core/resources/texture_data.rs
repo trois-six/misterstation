@@ -45,18 +45,30 @@ pub enum LoadStatus {
 }
 
 /// `mDataRGBA`: the pixels in RAM, owned or shared with the resident SVG
-/// raster cache ([`svg_cache`]).
+/// raster cache ([`svg_cache`]), or an SVG not rasterized yet.
 #[derive(Debug)]
 enum RamPixels {
     Owned(Vec<u8>),
     Shared(Arc<SvgRaster>),
+    /// Deliberate difference (performance): an SVG loaded at its own size
+    /// (no source size set yet) is parsed but not rasterized. ES rasterizes
+    /// it at once (`TextureResource`'s constructor), only to read its size,
+    /// and nearly every image then rasterizes it again at its display size
+    /// (`rasterizeAt`), dropping that first raster unseen. It is rasterized
+    /// here when first uploaded ([`TextureData::upload_and_bind`], on the
+    /// main thread, synchronously: no frame shows it blank) or read back,
+    /// with the same pixels; until then it counts as the raster ES holds
+    /// (load status, memory accounting).
+    PendingSvg(Box<nanosvg::Image>),
 }
 
 impl RamPixels {
-    fn as_slice(&self) -> &[u8] {
+    /// The pixels; `None` for an SVG not rasterized yet.
+    fn as_slice(&self) -> Option<&[u8]> {
         match self {
-            RamPixels::Owned(pixels) => pixels,
-            RamPixels::Shared(raster) => &raster.pixels,
+            RamPixels::Owned(pixels) => Some(pixels),
+            RamPixels::Shared(raster) => Some(&raster.pixels),
+            RamPixels::PendingSvg(_) => None,
         }
     }
 }
@@ -133,6 +145,28 @@ impl Inner {
             reduce::reduced_side(self.height, self.reduction),
         )
     }
+
+    /// Rasterizes an SVG left parsed at its own size
+    /// ([`RamPixels::PendingSvg`]): the raster ES made when it loaded. A
+    /// built-in resource's raster joins the resident cache, as the eager
+    /// load would have made it.
+    fn rasterize_pending(&mut self) {
+        let Some(RamPixels::PendingSvg(image)) = &self.data_rgba else {
+            return;
+        };
+        // (its sizes were checked when it was parsed)
+        let Some(raster) = rasterize_image(image, 0.0) else {
+            self.data_rgba = None;
+            return;
+        };
+        self.data_rgba = Some(if svg_cache::is_cacheable_path(&self.path) {
+            let raster = Arc::new(raster);
+            svg_cache::insert(&self.path, 0.0, &raster);
+            RamPixels::Shared(raster)
+        } else {
+            RamPixels::Owned(raster.pixels)
+        });
+    }
 }
 
 /// The part of `TextureData` the loader thread works on.
@@ -157,14 +191,24 @@ impl TextureDataShared {
             (inner.source_height, inner.ram_generation)
         };
 
-        // Rasterize without holding the lock (ES holds it, which stalls the
-        // main thread's loadStatus() calls for the whole rasterization).
-        let Some(svg) = rasterize_svg(file_data, source_height) else {
+        // nsvgParse excepts a modifiable, null-terminated string (it parses a
+        // copy)
+        let svg_image = nanosvg::parse(file_data, "px", DPI);
+        let Some(sizes) = SvgSizes::new(&svg_image, source_height) else {
             log::error!("Error parsing SVG image.");
             return false;
         };
+        // At its own size, only its size is needed until it is drawn (see
+        // `RamPixels::PendingSvg`).
+        if source_height == 0.0 {
+            let pending = RamPixels::PendingSvg(Box::new(svg_image));
+            self.set_svg_raster(pending, sizes, generation);
+            return true;
+        }
 
-        let sizes = SvgSizes::of(&svg);
+        // Rasterize without holding the lock (ES holds it, which stalls the
+        // main thread's loadStatus() calls for the whole rasterization).
+        let svg = rasterize_parsed(&svg_image, sizes);
         self.set_svg_raster(RamPixels::Owned(svg.pixels), sizes, generation);
         true
     }
@@ -211,11 +255,21 @@ impl TextureDataShared {
             Some(raster) => raster,
             None => {
                 let data = resource_manager::get_file_data(path);
-                let Some(svg) = rasterize_svg(data.as_slice(), source_height) else {
+                let svg_image = nanosvg::parse(data.as_slice(), "px", DPI);
+                let Some(sizes) = SvgSizes::new(&svg_image, source_height) else {
                     log::error!("Error parsing SVG image.");
                     return false;
                 };
-                let raster = Arc::new(svg);
+                // At its own size and too large for the cache: rasterized
+                // when drawn (see `RamPixels::PendingSvg`).
+                if source_height == 0.0
+                    && sizes.width * sizes.height * 4 > svg_cache::MAX_ENTRY_BYTES
+                {
+                    let pending = RamPixels::PendingSvg(Box::new(svg_image));
+                    self.set_svg_raster(pending, sizes, generation);
+                    return true;
+                }
+                let raster = Arc::new(rasterize_parsed(&svg_image, sizes));
                 svg_cache::insert(path, source_height, &raster);
                 raster
             }
@@ -463,9 +517,11 @@ impl TextureDataShared {
         if (inner.stored_size(), inner.reduction) != expected {
             return None;
         }
+        inner.rasterize_pending();
         match inner.data_rgba.take()? {
             RamPixels::Owned(pixels) => Some(pixels),
             RamPixels::Shared(raster) => Some(raster.pixels.clone()),
+            RamPixels::PendingSvg(_) => None,
         }
     }
 
@@ -574,7 +630,8 @@ impl TextureData {
         }
 
         // Load it if necessary
-        let Some(data) = inner.data_rgba.as_ref().map(RamPixels::as_slice) else {
+        inner.rasterize_pending();
+        let Some(data) = inner.data_rgba.as_ref().and_then(RamPixels::as_slice) else {
             return false;
         };
         // Make sure we're ready to upload
@@ -998,6 +1055,45 @@ impl SvgSizes {
             source_height: svg.source_height,
         }
     }
+
+    /// The sizes `initSVGFromMemory` rasterizes `svg_image` at, for
+    /// `source_height` (the SVG's own height when 0). `None` when the SVG
+    /// has no size or its raster would be too large: ES's "Error parsing
+    /// SVG image.".
+    fn new(svg_image: &nanosvg::Image, source_height: f32) -> Option<Self> {
+        if svg_image.width == 0.0 || svg_image.height == 0.0 {
+            return None;
+        }
+
+        // We want to rasterise this texture at a specific resolution. If the
+        // source size variables are set then use them otherwise set them from
+        // the parsed file
+        let source_height = if source_height == 0.0 {
+            svg_image.height
+        } else {
+            source_height
+        };
+
+        let source_width = (source_height * svg_image.width) / svg_image.height;
+
+        let width = math::round(source_width) as usize;
+        let height = math::round(source_height) as usize;
+
+        // ES bug fixed: ES allocates `mWidth * mHeight * 4` bytes whatever the
+        // size, so a huge `width`/`height` (or source size) overflowed the
+        // multiplication or exhausted the memory. Such an SVG is rejected like
+        // an unparsable one.
+        width
+            .checked_mul(height)
+            .filter(|&count| count <= MAX_SVG_PIXELS)?;
+
+        Some(SvgSizes {
+            width,
+            height,
+            source_width,
+            source_height,
+        })
+    }
 }
 
 /// Resident rasters of the built-in resource SVGs (`:/...`).
@@ -1128,33 +1224,24 @@ pub fn rasterize_svg(file_data: &[u8], source_height: f32) -> Option<SvgRaster> 
     // nsvgParse excepts a modifiable, null-terminated string (it parses a
     // copy)
     let svg_image = nanosvg::parse(file_data, "px", DPI);
-    if svg_image.width == 0.0 || svg_image.height == 0.0 {
-        return None;
-    }
+    rasterize_image(&svg_image, source_height)
+}
 
-    // We want to rasterise this texture at a specific resolution. If the
-    // source size variables are set then use them otherwise set them from
-    // the parsed file
-    let source_height = if source_height == 0.0 {
-        svg_image.height
-    } else {
-        source_height
-    };
+/// [`rasterize_svg`] of an SVG already parsed.
+fn rasterize_image(svg_image: &nanosvg::Image, source_height: f32) -> Option<SvgRaster> {
+    let sizes = SvgSizes::new(svg_image, source_height)?;
+    Some(rasterize_parsed(svg_image, sizes))
+}
 
-    let source_width = (source_height * svg_image.width) / svg_image.height;
-
-    let width = math::round(source_width) as usize;
-    let height = math::round(source_height) as usize;
-
-    // ES bug fixed: ES allocates `mWidth * mHeight * 4` bytes whatever the
-    // size, so a huge `width`/`height` (or source size) overflowed the
-    // multiplication or exhausted the memory. Such an SVG is rejected like
-    // an unparsable one.
-    let pixel_count = width
-        .checked_mul(height)
-        .filter(|&count| count <= MAX_SVG_PIXELS)?;
-
-    let mut pixels = vec![0u8; pixel_count * 4];
+/// The raster of `svg_image` at `sizes` (from [`SvgSizes::new`]).
+fn rasterize_parsed(svg_image: &nanosvg::Image, sizes: SvgSizes) -> SvgRaster {
+    let SvgSizes {
+        width,
+        height,
+        source_width,
+        source_height,
+    } = sizes;
+    let mut pixels = vec![0u8; width * height * 4];
 
     // Math::min
     let (scale_h, scale_w) = (
@@ -1163,7 +1250,7 @@ pub fn rasterize_svg(file_data: &[u8], source_height: f32) -> Option<SvgRaster> 
     );
     let scale = if scale_h < scale_w { scale_h } else { scale_w };
     nanosvgrast::Rasterizer::new().rasterize(
-        &svg_image,
+        svg_image,
         0.0,
         0.0,
         scale,
@@ -1175,13 +1262,13 @@ pub fn rasterize_svg(file_data: &[u8], source_height: f32) -> Option<SvgRaster> 
 
     image_io::flip_pixels_vert(&mut pixels, width, height);
 
-    Some(SvgRaster {
+    SvgRaster {
         pixels,
         width,
         height,
         source_width,
         source_height,
-    })
+    }
 }
 
 #[cfg(test)]
@@ -1420,6 +1507,70 @@ mod tests {
         assert!(!t.load());
         assert_eq!(t.load_status(), LoadStatus::Failed);
         assert_eq!(svg_cache::len(), 0);
+    }
+
+    #[test]
+    fn svg_at_its_own_size_is_rasterized_when_uploaded() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.svg");
+        let body = "<rect x=\"3\" y=\"2\" width=\"40\" height=\"17\" fill=\"#c04080\"/>\
+                    <circle cx=\"50\" cy=\"20\" r=\"9\" fill=\"#20f0a0\" fill-opacity=\"0.5\"/>";
+        let file = svg("64.4", "32.6", Some("0 0 64 32"), body);
+        std::fs::write(&path, &file).unwrap();
+        let expected = rasterize_svg(&file, 0.0).unwrap();
+
+        let t = TextureData::new(false);
+        t.init_from_path(path.to_str().unwrap());
+        assert!(t.load());
+        // parsed, not rasterized, but loaded and counted as ES's raster
+        assert!(matches!(
+            t.shared.lock().data_rgba,
+            Some(RamPixels::PendingSvg(_))
+        ));
+        assert_eq!(t.load_status(), LoadStatus::Loaded);
+        assert_eq!((t.width(), t.height()), (expected.width, expected.height));
+        assert_eq!(
+            (t.source_width(), t.source_height()),
+            (expected.source_width, expected.source_height)
+        );
+        assert_eq!(t.get_vram_usage(), expected.pixels.len());
+        // already initialised: not parsed again
+        assert!(t.load());
+
+        // the first upload rasterizes it: the eager raster's texels
+        let eager = TextureData::new(false);
+        assert!(eager.init_from_rgba_vec(expected.pixels.clone(), expected.width, expected.height));
+        assert!(eager.upload_and_bind());
+        assert!(t.upload_and_bind());
+        let texels = |d: &TextureData| match &*d.texture().unwrap().pixels() {
+            renderer::Pixels::Rgba(p) => p.clone(),
+            renderer::Pixels::Alpha(_) => unreachable!(),
+        };
+        assert_eq!(texels(&t), texels(&eager));
+        assert_eq!(t.get_vram_usage(), eager.get_vram_usage());
+
+        // a new source size rasterizes it at that size at once
+        t.set_source_size(32.0, 16.0);
+        assert!(t.load());
+        assert!(matches!(
+            t.shared.lock().data_rgba,
+            Some(RamPixels::Owned(_))
+        ));
+        assert_eq!((t.width(), t.height()), (32, 16));
+
+        // read back for a GPU backend's reader: the same texels
+        let copy = TextureData::new(false);
+        copy.init_from_path(path.to_str().unwrap());
+        assert!(copy.load());
+        assert_eq!(copy.shared.reload_texels().unwrap(), expected.pixels);
+
+        // a too large SVG still fails when loaded
+        std::fs::write(&path, svg("5000", "5000", None, "")).unwrap();
+        let t = TextureData::new(false);
+        t.init_from_path(path.to_str().unwrap());
+        assert!(!t.load());
+        assert_eq!(t.load_status(), LoadStatus::Failed);
     }
 
     #[test]
