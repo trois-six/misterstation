@@ -17,6 +17,15 @@ use super::audio_manager;
 use super::settings;
 use super::theme_data::ThemeData;
 
+/// The most memory a sound's samples may take, decoded or converted:
+/// 32 MiB, about 3 minutes of 16-bit stereo 44.1 kHz (theme sounds last a
+/// second or two; songs are streamed by the music player instead).
+///
+/// ES bug fixed: ES loads and converts any sound whole, and a small file
+/// can ask for gigabytes: a FLAC or ADPCM WAV of silence, or a WAV at
+/// 1 Hz resampled to 44.1 kHz (x 44100). Larger sounds fail to load.
+pub(crate) const MAX_SOUND_BYTES: usize = 32 << 20;
+
 /// `Sound::sMap`: every sound ever requested, by path (never emptied).
 static S_MAP: Mutex<BTreeMap<String, Arc<Sound>>> = Mutex::new(BTreeMap::new());
 
@@ -154,7 +163,15 @@ impl Sound {
             AUDIO_S16,
             2,
             44100,
-        ) {
+        )
+        .and_then(|cvt| {
+            // see MAX_SOUND_BYTES
+            if wave.data.len() as f64 * cvt.len_ratio > MAX_SOUND_BYTES as f64 {
+                Err("Sound too large".to_string())
+            } else {
+                Ok(cvt)
+            }
+        }) {
             Ok(cvt) => cvt.convert(&wave.data),
             Err(e) => {
                 error!(
@@ -262,6 +279,16 @@ impl Sound {
 /// A `.wav` path is read by ES's loader directly; other paths are
 /// recognized from their first bytes.
 fn load_sound_file(path: &str) -> Result<audio::wave::Wav, String> {
+    let wave = load_sound_data(path)?;
+    // see MAX_SOUND_BYTES
+    if wave.data.len() > MAX_SOUND_BYTES {
+        return Err("Sound too large".into());
+    }
+    Ok(wave)
+}
+
+/// [`load_sound_file`]'s decoding.
+fn load_sound_data(path: &str) -> Result<audio::wave::Wav, String> {
     use super::audio::music::{self, Format};
     use super::utils::file_system_util as fs;
 
@@ -285,7 +312,7 @@ fn load_sound_file(path: &str) -> Result<audio::wave::Wav, String> {
     match music::detect(&head[..n], path) {
         Some(Format::Wav) | None => audio::wave::load_wav(path),
         Some(_) => {
-            let decoded = music::decode_all(path)?;
+            let decoded = music::decode_all(path, MAX_SOUND_BYTES)?;
             Ok(audio::wave::Wav {
                 spec: AudioSpec {
                     freq: decoded.freq,
@@ -339,6 +366,25 @@ mod tests {
         assert!(Sound::new(path).lock_state().sample_data.is_none());
         std::fs::write(path, wav(1, 1, 44100, 16, 2, &s16(&[1000; 40]))).unwrap();
         assert!(Sound::new(path).lock_state().sample_data.is_some());
+    }
+
+    #[test]
+    fn sounds_too_large_are_not_loaded() {
+        use crate::core::audio::wave::test_util::{s16, wav};
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("a.wav");
+        let path = path.to_str().unwrap();
+        // ES bug fixed: 1000 frames at 1 Hz are 176 MB at 44.1 kHz
+        std::fs::write(path, wav(1, 1, 1, 16, 2, &s16(&[1000; 1000]))).unwrap();
+        assert!(audio::wave::load_wav(path).is_ok());
+        assert!(Sound::new(path).lock_state().sample_data.is_none());
+        // the same at 200 Hz: under 1 MB
+        std::fs::write(path, wav(1, 1, 200, 16, 2, &s16(&[1000; 1000]))).unwrap();
+        assert!(Sound::new(path).lock_state().sample_data.is_some());
+        // data larger than the limit itself
+        let big = vec![0u8; MAX_SOUND_BYTES + 4];
+        std::fs::write(path, wav(1, 2, 44100, 16, 4, &big)).unwrap();
+        assert!(Sound::new(path).lock_state().sample_data.is_none());
     }
 
     #[test]

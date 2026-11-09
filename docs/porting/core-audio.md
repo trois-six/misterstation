@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -482,6 +482,7 @@ Marked `// ES bug fixed:` in the code.
 |---|---|---|
 | `Sound::init` (`Sound.cpp:69-79`[^es-sound]) | `SDL_BuildAudioCVT`'s result is ignored: for a WAV SDL cannot convert (more than 8 channels, absurd rates) ES copies the data into a zero-sized buffer (heap overflow) and plays it unconverted, as S16 stereo 44.1 kHz noise | the failure goes to ES's own "Error converting sound ... to 44.1kHz, 16bit, stereo format!" branch: the sound stays silent |
 | `VolumeControl` (`src/app/volume_control.rs`) | an empty volume range (`max == min`) divides by zero (undefined conversion) | reads 100 |
+| `Sound::init` (`Sound.cpp`[^es-sound]) | a sound is loaded and converted whole whatever its size: a small file asks for gigabytes (a FLAC or ADPCM WAV of silence, a WAV at 1 Hz resampled x 44100) and the frontend runs out of memory | a sound whose samples take more than `MAX_SOUND_BYTES` (32 MiB, about 3 minutes of S16 stereo 44.1 kHz), decoded (`music::decode_all` stops there) or converted (`len_ratio`, checked before converting), goes to ES's "Error loading sound" / "Error converting sound" branches: it stays silent |
 
 ## Deliberate differences
 

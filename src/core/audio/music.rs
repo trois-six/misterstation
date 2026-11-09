@@ -226,8 +226,9 @@ pub struct Decoded {
     pub data: Vec<u8>,
 }
 
-/// Decodes every sample of `path` (any format [`MusicStream`] reads).
-pub fn decode_all(path: &str) -> Result<Decoded, String> {
+/// Decodes every sample of `path` (any format [`MusicStream`] reads); an
+/// error once they take more than `max_bytes`.
+pub fn decode_all(path: &str, max_bytes: usize) -> Result<Decoded, String> {
     let mut decoder = open_decoder(path)?;
     let channels = decoder.channels();
     let rate = decoder.rate();
@@ -235,7 +236,15 @@ pub fn decode_all(path: &str) -> Result<Decoded, String> {
         return Err("Invalid audio stream".into());
     }
     let mut samples = Vec::new();
-    while decoder.decode(&mut samples)? {}
+    loop {
+        let more = decoder.decode(&mut samples)?;
+        if samples.len() * 2 > max_bytes {
+            return Err("Sound too large".into());
+        }
+        if !more {
+            break;
+        }
+    }
     Ok(Decoded {
         channels: channels as u8,
         freq: rate as i32,
@@ -775,14 +784,14 @@ pub(crate) mod tests {
             assert!((22000..=26000).contains(&frames), "{name}: {frames}");
             assert!(left > 2000 && right > 2000, "{name}: {left} {right}");
         }
-        let d = decode_all(&fixture("tone.ogg")).unwrap();
+        let d = decode_all(&fixture("tone.ogg"), usize::MAX).unwrap();
         assert_eq!((d.channels, d.freq), (2, 44100));
         assert!(
             (22000 * 4..=23300 * 4).contains(&d.data.len()),
             "{}",
             d.data.len()
         );
-        let d = decode_all(&fixture("mono22.mp3")).unwrap();
+        let d = decode_all(&fixture("mono22.mp3"), usize::MAX).unwrap();
         assert_eq!((d.channels, d.freq), (1, 22050));
     }
 
@@ -799,8 +808,10 @@ pub(crate) mod tests {
     fn decode_all_keeps_the_file_format() {
         let dir = tempfile::tempdir().unwrap();
         let path = write(&dir, "s.wav", &wav(1, 1, 22050, 16, 2, &s16(&[5, 6, 7])));
-        let d = decode_all(&path).unwrap();
+        let d = decode_all(&path, 6).unwrap();
         assert_eq!((d.channels, d.freq), (1, 22050));
         assert_eq!(d.data, s16(&[5, 6, 7]));
+        // decoding stops past the limit
+        assert_eq!(decode_all(&path, 4).err().unwrap(), "Sound too large");
     }
 }
