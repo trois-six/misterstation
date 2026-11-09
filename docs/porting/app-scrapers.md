@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T17:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -215,9 +215,13 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
 
 * Engines searching from the game itself (HfsDB, IGDB, ArcadeDB, one
   game at a time as their `max_threads` say) run on the UI thread: each
-  step polls the game's search or media and posts itself again, so the
-  main loop runs while such a run lasts (no thread; Batocera's
-  coordinator thread polls).
+  step polls the game's search or media and posts itself again (no
+  thread; Batocera's coordinator thread polls in a busy loop). A step
+  that finds its request still in progress posts itself without waking
+  the main loop (`UiThread::post_quiet`) and asks for a wake-up within
+  250 ms (`power_saver::wake_in`): the loop may wait for events between
+  two looks instead of running frames for the whole run. A step that
+  made progress (a new search, the media, the next game) wakes it.
 * Threads: none until a run; then as many workers as the account's
   `<maxthreads>` (one anonymous or with TheGamesDB), at most 8. Each worker
   blocks on its requests (`ScraperSearchHandle::wait`,

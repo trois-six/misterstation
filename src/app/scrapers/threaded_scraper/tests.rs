@@ -263,6 +263,61 @@ fn applying_a_result() {
     assert!(!is_fatal_error(None));
 }
 
+/// A request in progress is polled without waking the main loop: it may
+/// wait for events between two looks.
+#[test]
+fn engines_of_the_ui_thread_let_the_main_loop_wait() {
+    use std::io::{Read, Write};
+    let fx = Fixture::new();
+    settings::set_string("Scraper", "ArcadeDB");
+    let system = fx.system("mame", &[PlatformId::Arcade], &["sf2.zip"]);
+    let games = system.get_root_folder().get_children().clone();
+    // a server answering when told to
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let (answer, release) = std::sync::mpsc::channel::<()>();
+    let server = std::thread::spawn(move || {
+        let (mut s, _) = listener.accept().unwrap();
+        let mut buf = [0u8; 4096];
+        let _ = s.read(&mut buf);
+        release.recv().unwrap();
+        let body = r#"{"release":4,"result":[]}"#;
+        let _ = s.write_all(
+            format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            )
+            .as_bytes(),
+        );
+    });
+    test_api_url::set(Some(format!("{base}/api2")));
+    start(searches(&games));
+    // the power saver on only while the step polls: a wake-up pushed then
+    // would show (the wake descriptor is shared with the other tests)
+    settings::set_string("PowerSaverMode", "instant");
+    power_saver::set_state(true);
+    let on = power_saver::get_state();
+    // still in progress: posted again, quietly
+    let mut polls = Vec::new();
+    for _ in 0..3 {
+        let Some(mut posted) = window::take_posted() else {
+            polls.push(None);
+            continue;
+        };
+        window::process_posted_functions(&mut posted);
+        polls.push(Some(power_saver::take_refresh_event()));
+    }
+    power_saver::set_state(false);
+    settings::set_string("PowerSaverMode", "disabled");
+    // (the run ends before the checks, so a failure leaves none behind)
+    answer.send(()).unwrap();
+    wait_for_run_end();
+    test_api_url::set(None);
+    server.join().unwrap();
+    assert!(on);
+    assert_eq!(polls, [Some(false); 3]);
+}
+
 #[test]
 fn engines_of_the_ui_thread_scrape_one_game_at_a_time() {
     let fx = Fixture::new();

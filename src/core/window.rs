@@ -435,6 +435,24 @@ impl UiThread {
         });
     }
 
+    /// Like [`UiThread::post`], without ending the main loop's wait for
+    /// events: `func` runs at the next frame, whenever something wakes the
+    /// loop (an input, an animation, a [`power_saver::wake_in`] deadline).
+    /// For work polling something on the UI thread, which must not keep
+    /// the loop busy.
+    pub fn post_quiet(&self, func: impl FnOnce() + Send + 'static) {
+        self.0
+            .posted
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .functions
+            .push(PostedFunction {
+                func: Box::new(func),
+                container: None,
+            });
+        self.0.pending.store(true, Ordering::Release);
+    }
+
     /// `postToUiThread(func, data)`: like [`UiThread::post`], dropped by
     /// [`unregister_posted_functions`]`(container)` if not run yet.
     pub fn post_for(&self, container: ComponentId, func: impl FnOnce() + Send + 'static) {

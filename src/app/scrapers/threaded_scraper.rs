@@ -39,6 +39,7 @@ use crate::core::async_handle::{AsyncHandle, AsyncHandleStatus};
 use crate::core::components::async_notification_component::AsyncNotificationHandle;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::power_saver;
 use crate::core::utils::time_util;
 use crate::core::window::{self, UiThread};
 
@@ -57,6 +58,10 @@ pub const MAX_WORKERS: usize = 8;
 
 /// The error of a game left when its run was stopped (only logged).
 const STOPPED: &str = "stopped";
+
+/// How often a run of the UI thread looks at its request in progress
+/// while nothing else wakes the main loop.
+pub const UI_POLL_MS: i32 = 250;
 
 /// The status of an error that is not an HTTP status: the disk is full
 /// or cannot be written (Batocera's `REQ_FILESTREAM_ERROR`).
@@ -387,9 +392,13 @@ thread_local! {
 /// itself (`ScraperGenerate::Params`: HfsDB, IGDB, ArcadeDB; Batocera's
 /// `ScraperThread`, one game at a time as their `max_threads` say): its
 /// search and media are polled on the UI thread, at each main loop
-/// iteration while the run goes (the step posts itself again).
+/// iteration while the run goes (the step posts itself again). A step
+/// that found its request still in progress posts itself without waking
+/// the main loop, which may then wait for events again: it runs at the
+/// next frame, at the latest [`UI_POLL_MS`] later.
 fn ui_step(shared: Arc<Shared>) {
     let slot = UI_SLOT.with(|s| s.borrow_mut().take());
+    let mut waiting = false;
     let next = match slot {
         None => {
             let job = if shared.exit.load(Ordering::Acquire) {
@@ -420,7 +429,10 @@ fn ui_step(shared: Arc<Shared>) {
             Some(UiSlot::Search(job, handle))
         }
         Some(UiSlot::Search(job, mut handle)) => match handle.status() {
-            AsyncHandleStatus::InProgress => Some(UiSlot::Search(job, handle)),
+            AsyncHandleStatus::InProgress => {
+                waiting = true;
+                Some(UiSlot::Search(job, handle))
+            }
             AsyncHandleStatus::Error => {
                 on_error(&shared, handle.error_code(), handle.get_status_string());
                 None
@@ -448,7 +460,10 @@ fn ui_step(shared: Arc<Shared>) {
             }
         },
         Some(UiSlot::Resolve(job, mut handle)) => match handle.status() {
-            AsyncHandleStatus::InProgress => Some(UiSlot::Resolve(job, handle)),
+            AsyncHandleStatus::InProgress => {
+                waiting = true;
+                Some(UiSlot::Resolve(job, handle))
+            }
             AsyncHandleStatus::Error => {
                 on_error(&shared, handle.error_code(), handle.get_status_string());
                 None
@@ -468,7 +483,14 @@ fn ui_step(shared: Arc<Shared>) {
     };
     UI_SLOT.with(|s| *s.borrow_mut() = next);
     let again = shared.clone();
-    shared.ui.post(move || ui_step(again));
+    if waiting {
+        // Batocera bug fixed (its thread polls in a busy loop): the run
+        // does not keep the main loop from waiting for events
+        power_saver::wake_in(UI_POLL_MS);
+        shared.ui.post_quiet(move || ui_step(again));
+    } else {
+        shared.ui.post(move || ui_step(again));
+    }
 }
 
 /// updateUI: the card shows the game taken.
