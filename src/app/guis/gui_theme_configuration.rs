@@ -261,17 +261,7 @@ pub fn load_subset_settings(theme_set: &str) {
         return;
     };
 
-    for line in data.split(['\r', '\n']) {
-        let Some(idx) = line.find('=') else {
-            continue;
-        };
-        if line.starts_with('#') || line.starts_with(';') {
-            continue;
-        }
-        let (name, value) = (&line[..idx], &line[idx + 1..]);
-        if name.is_empty() || value.is_empty() {
-            continue;
-        }
+    for (name, value) in string_util::key_value_lines(&data, true) {
         let key = match name {
             "colorset" | "iconset" | "menu" | "systemview" | "gamelistview" | "region" => {
                 subset_setting_name(name)

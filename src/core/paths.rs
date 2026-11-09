@@ -45,6 +45,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 
 use super::test_lock;
 use super::utils::file_system_util as fs;
+use super::utils::string_util;
 
 /// The configuration file's name.
 pub const SETTINGS_FILENAME: &str = "emulationstation.ini";
@@ -288,17 +289,8 @@ impl Paths {
 
     /// The overrides pass (see the module documentation).
     fn apply_overrides(&mut self, text: &str, relative_to: &str) {
-        for line in text.lines() {
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            if line.starts_with('#') || line.starts_with(';') {
-                continue;
-            }
+        for (key, value) in string_util::key_value_lines(text, false) {
             let value = value.replace('\\', "/");
-            if key.is_empty() || value.is_empty() {
-                continue;
-            }
             let path = fs::resolve_relative_path(&value, relative_to, true, true);
             // Batocera bug fixed: Batocera requires a folder for every key,
             // so the file keys (`manual`...) could not be overridden.

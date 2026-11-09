@@ -536,6 +536,24 @@ pub fn trim_whitespace(string: &str) -> &str {
     string.trim_matches([' ', '\t', '\r', '\n'])
 }
 
+/// Batocera's `key=value` files (`batocera.conf`, path overrides, theme
+/// subset settings): the key and value of each line, split at its first
+/// `=`, without the lines starting with `#` or `;` and those with an
+/// empty key or value. Lines are `str::lines` (a `\r` before the `\n`
+/// dropped), or, when `split_cr`, also end at any `\r`.
+pub fn key_value_lines(text: &str, split_cr: bool) -> impl Iterator<Item = (&str, &str)> {
+    let lines = (!split_cr).then(|| text.lines()).into_iter().flatten();
+    let cr_lines = split_cr
+        .then(|| text.split(['\r', '\n']))
+        .into_iter()
+        .flatten();
+    lines
+        .chain(cr_lines)
+        .filter(|line| !line.starts_with('#') && !line.starts_with(';'))
+        .filter_map(|line| line.split_once('='))
+        .filter(|(key, value)| !key.is_empty() && !value.is_empty())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -792,6 +810,12 @@ mod tests {
             to_integer_i64("99999999999999999999"),
             7_766_279_631_452_241_919
         );
+
+        let kv: Vec<_> =
+            key_value_lines("#a=1\nb=2\r\n;c=3\nd=\n=e\nf\ng=h=i\rj=k", false).collect();
+        assert_eq!(kv, [("b", "2"), ("g", "h=i\rj=k")]);
+        let kv: Vec<_> = key_value_lines("g=h\rj=k\r\n#x=y", true).collect();
+        assert_eq!(kv, [("g", "h"), ("j", "k")]);
 
         let v: Vec<&str> = split_entries("a,,b,", ',', true).collect();
         assert_eq!(v, ["a", "b"]);

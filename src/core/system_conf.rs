@@ -49,7 +49,7 @@ use std::sync::{Mutex, PoisonError};
 use super::installation;
 use super::settings;
 use super::test_lock;
-use super::utils::file_system_util;
+use super::utils::{file_system_util, string_util};
 
 /// Batocera's `system.language` is the `Language` setting.
 fn map_settings_name(name: &str) -> &str {
@@ -151,16 +151,8 @@ impl ConfFile {
 
     /// The `key=value` lines of `text`.
     fn parse(&mut self, text: &str) {
-        for line in text.lines() {
-            if line.starts_with('#') || line.starts_with(';') {
-                continue;
-            }
-            let Some((key, value)) = line.split_once('=') else {
-                continue;
-            };
-            if !key.is_empty() && !value.is_empty() {
-                self.map.insert(key.to_owned(), value.to_owned());
-            }
+        for (key, value) in string_util::key_value_lines(text, false) {
+            self.map.insert(key.to_owned(), value.to_owned());
         }
     }
 

@@ -47,7 +47,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 
 | ES | Rust | Notes |
 |---|---|---|
-| `Utils::String` | `core::utils::string_util` | cursors are byte offsets; `format` replaced by `format!` |
+| `Utils::String` | `core::utils::string_util` | cursors are byte offsets; `format` replaced by `format!`; also Batocera's `toInteger` and the `key=value` line reader of its files (`key_value_lines`: `batocera.conf`, path overrides, theme subsets) |
 | `Utils::FileSystem` | `core::utils::file_system_util` | Unix branches only |
 | `Utils::Time` | `core::utils::time_util` | C `mktime` / `localtime_r`; glibc's `strftime` reimplemented (see [Time formatting](#time-formatting)) |
 | `Utils::ThreadPool` | `core::utils::thread_pool::ThreadPool` | |
