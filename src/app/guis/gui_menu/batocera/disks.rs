@@ -378,17 +378,12 @@ pub(super) fn open_format_drive_settings() {
                 ))));
                 return;
             }
-            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+            window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                 tr("ARE YOU SURE YOU WANT TO FORMAT THIS DRIVE?"),
-                tr("YES"),
-                Some(Rc::new(move || {
+                move || {
                     start_formatter(&disk, &fs);
                     gui_settings::delete_gui(id);
-                })),
-                tr("NO"),
-                None,
-                "",
-                None,
+                },
             )));
         })),
         false,

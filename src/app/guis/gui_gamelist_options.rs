@@ -502,10 +502,9 @@ impl State {
         }
 
         let this = self.clone();
-        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+        window::push_gui(gui_component::make(GuiMsgBox::yes_no(
             tr("ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"),
-            tr("YES"),
-            Some(Rc::new(move || {
+            move || {
                 if ext::delete_custom_collection(&name) {
                     // Batocera bug fixed: the destructor then applied the
                     // menu's sort, view style and filter changes to the
@@ -516,11 +515,7 @@ impl State {
                     // delete this
                     window::remove_gui(this.id);
                 }
-            })),
-            tr("NO"),
-            None,
-            "",
-            None,
+            },
         )));
     }
 

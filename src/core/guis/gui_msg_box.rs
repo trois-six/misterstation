@@ -126,6 +126,20 @@ impl GuiMsgBox {
         Self::new_ex(text, tr("OK"), None, "", None, "", None)
     }
 
+    /// A YES / NO question: YES runs `on_yes`, NO (and B) only closes the
+    /// box (`GuiMsgBox(window, text, "YES", func, "NO", nullptr)`).
+    pub fn yes_no(text: &str, on_yes: impl Fn() + 'static) -> Self {
+        Self::new_ex(
+            text,
+            tr("YES"),
+            Some(Rc::new(on_yes)),
+            tr("NO"),
+            None,
+            "",
+            None,
+        )
+    }
+
     /// `GuiMsgBox(window, text, name1, func1, name2, func2, name3, func3)`:
     /// an empty `name2` / `name3` means no second / third button. The icon
     /// is chosen automatically (Batocera's default argument).
@@ -588,6 +602,42 @@ mod tests {
         // no callback: the button only closes the box
         push(GuiMsgBox::new("TEXT"));
         press(&cfg, SDLK_RETURN);
+        assert_eq!(window::get_gui_stack_size(), 0);
+    }
+
+    #[test]
+    fn yes_no_runs_its_function_on_yes_only() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        clear_stack();
+        let log = Log::default();
+        let cfg = keyboard();
+        let yes = func(&log, "yes").unwrap();
+
+        let id = push(GuiMsgBox::yes_no("REALLY?", {
+            let yes = yes.clone();
+            move || yes()
+        }));
+        assert_eq!(window::peek_gui_id(), Some(id));
+        let top = window::peek_gui().unwrap();
+        let names: Vec<String> = top
+            .borrow()
+            .as_any()
+            .downcast_ref::<GuiMsgBox>()
+            .unwrap()
+            .buttons()
+            .iter()
+            .map(|b| b.borrow().get_text().to_owned())
+            .collect();
+        drop(top);
+        assert_eq!(names, ["YES", "NO"]);
+        press(&cfg, SDLK_RETURN);
+        assert_eq!(take(&log), ["yes stack=0"]);
+
+        // NO (B, the accelerator) only closes the box
+        push(GuiMsgBox::yes_no("REALLY?", move || yes()));
+        press(&cfg, SDLK_ESCAPE);
+        assert!(take(&log).is_empty());
         assert_eq!(window::get_gui_stack_size(), 0);
     }
 

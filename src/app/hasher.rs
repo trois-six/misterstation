@@ -56,7 +56,7 @@ use crate::app::platform_id::PlatformId;
 use crate::app::system_data::SystemData;
 use crate::core::components::async_notification_component::AsyncNotificationHandle;
 use crate::core::gui_component;
-use crate::core::guis::gui_msg_box::{GuiMsgBox, MsgBoxFunc};
+use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::locale::tr;
 use crate::core::utils::file_system_util;
 use crate::core::utils::zip::{Archive, Options};
@@ -548,14 +548,9 @@ pub fn check_close_if_running() -> bool {
     if !is_running() {
         return true;
     }
-    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+    window::push_gui(gui_component::make(GuiMsgBox::yes_no(
         tr("GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"),
-        tr("YES"),
-        Some(std::rc::Rc::new(stop) as MsgBoxFunc),
-        tr("NO"),
-        None,
-        "",
-        None,
+        stop,
     )));
     false
 }

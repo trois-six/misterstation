@@ -4,7 +4,7 @@ title: Core GUIs (message box, text edit popup, device detection, input configur
 description: How ES's GuiMsgBox, GuiTextEditPopup, GuiDetectDevice and GuiInputConfig map to MiSTerStation's Rust modules, with the ownership design, preserved quirks and deliberate differences.
 tags: [porting, es-core, guis, input, es_input.cfg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - { id: es-msgbox, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiMsgBox.cpp, title: GuiMsgBox.cpp }
   - { id: es-textedit-popup, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/guis/GuiTextEditPopup.cpp, title: GuiTextEditPopup.cpp }
@@ -44,6 +44,7 @@ Each constructor returns the GUI by value; push it with
 |---|---|
 | `GuiMsgBox(window, text)` | `GuiMsgBox::new(text)` (one "OK" button, no callback) |
 | `GuiMsgBox(window, text, name1, func1, name2, func2, name3, func3)` | `GuiMsgBox::new_ex(text, name1, func1, name2, func2, name3, func3)`; an empty `name2` / `name3` means no such button |
+| `GuiMsgBox(window, text, "YES", func, "NO", nullptr)` (the frequent question) | `GuiMsgBox::yes_no(text, func)` |
 | `GuiTextEditPopup(window, title, initValue, okCallback, multiLine)` | `GuiTextEditPopup::new(title, init_value, ok_callback, multi_line)` (`ok_callback: Rc<dyn Fn(&str)>`) |
 | same, with `acceptBtnText` | `GuiTextEditPopup::new_ex(..., accept_btn_text)` |
 | `GuiDetectDevice(window, firstRun, doneCallback)` | `GuiDetectDevice::new(first_run, done_callback)` |

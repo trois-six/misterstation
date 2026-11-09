@@ -42,7 +42,6 @@ use crate::core::guis::gui_text_edit_popup::{GuiTextEditPopup, OkCallback};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::tr;
 use crate::core::resources::font::Alignment;
 use crate::core::window;
 
@@ -528,15 +527,7 @@ pub(crate) fn message_id(text: &str) -> ComponentId {
 
 /// A YES / NO box; YES runs `yes`.
 pub(crate) fn confirm(text: &str, yes: impl Fn() + 'static) -> ComponentId {
-    push_box(GuiMsgBox::new_ex(
-        text,
-        tr("YES"),
-        Some(Rc::new(yes)),
-        tr("NO"),
-        None,
-        "",
-        None,
-    ))
+    push_box(GuiMsgBox::yes_no(text, yes))
 }
 
 /// A box with two answers.

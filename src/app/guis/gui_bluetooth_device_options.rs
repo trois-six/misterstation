@@ -150,14 +150,9 @@ fn on_action(state: &Rc<State>, action: Action) {
             })),
         )));
     });
-    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+    window::push_gui(gui_component::make(GuiMsgBox::yes_no(
         &locale::fmt(question, &[&state.name]),
-        tr("YES"),
-        Some(yes),
-        tr("NO"),
-        None,
-        "",
-        None,
+        move || yes(),
     )));
 }
 

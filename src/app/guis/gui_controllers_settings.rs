@@ -578,15 +578,7 @@ fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
                     // the message box is being dispatched to
                     window::defer(move || reset_main_mappings(files, name));
                 });
-                window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                    &question,
-                    tr("YES"),
-                    Some(reset),
-                    tr("NO"),
-                    None,
-                    "",
-                    None,
-                )));
+                window::push_gui(gui_component::make(GuiMsgBox::yes_no(&question, move || reset())));
             }) as Rc<dyn Fn()>
         });
         s.add_with_label_ex(

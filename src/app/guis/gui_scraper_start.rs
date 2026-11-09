@@ -157,16 +157,11 @@ impl State {
         for it in &sys {
             if it.get_platform_ids().is_empty() {
                 let this = self.clone();
-                window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                     tr(
                         "WARNING: SOME OF YOUR SELECTED SYSTEMS DO NOT HAVE A PLATFORM SET. RESULTS MAY BE FOR DIFFERENT SYSTEMS!\nCONTINUE ANYWAY?",
                     ),
-                    tr("YES"),
-                    Some(Rc::new(move || this.start())),
-                    tr("NO"),
-                    None,
-                    "",
-                    None,
+                    move || this.start(),
                 )));
                 return;
             }
@@ -180,14 +175,9 @@ impl State {
         self.save();
 
         if threaded_scraper::is_running() {
-            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+            window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                 tr("SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"),
-                tr("YES"),
-                Some(Rc::new(threaded_scraper::stop)),
-                tr("NO"),
-                None,
-                "",
-                None,
+                threaded_scraper::stop,
             )));
             return;
         }

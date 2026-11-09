@@ -754,17 +754,12 @@ impl GuiGameOptions {
                     },
                     Rc::new(move || {
                         let (s, g) = (s.clone(), g.clone());
-                        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                        window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                             tr("THIS WILL DELETE THE ACTUAL GAME FILE(S)!\nARE YOU SURE?"),
-                            tr("YES"),
-                            Some(Rc::new(move || {
+                            move || {
                                 delete_game(&g);
                                 s.close();
-                            })),
-                            tr("NO"),
-                            None,
-                            "",
-                            None,
+                            },
                         )));
                     }),
                 );

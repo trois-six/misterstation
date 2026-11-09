@@ -258,17 +258,12 @@ fn on_remove_device(state: &Rc<State>, id: &str, name: &str) {
             })),
         )));
     });
-    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+    window::push_gui(gui_component::make(GuiMsgBox::yes_no(
         &locale::fmt(
             tr("ARE YOU SURE YOU WANT TO REMOVE '{}' ?"),
             &[&device_name],
         ),
-        tr("YES"),
-        Some(yes),
-        tr("NO"),
-        None,
-        "",
-        None,
+        move || yes(),
     )));
 }
 

@@ -1023,16 +1023,11 @@ fn open_other_settings() {
 
 /// `openConfigInput`.
 fn open_config_input() {
-    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+    window::push_gui(gui_component::make(GuiMsgBox::yes_no(
         tr("ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"),
-        tr("YES"),
-        Some(Rc::new(|| {
+        || {
             window::push_gui(gui_component::make(GuiDetectDevice::new(false, None)));
-        })),
-        tr("NO"),
-        None,
-        "",
-        None,
+        },
     )));
 }
 
@@ -1096,15 +1091,7 @@ fn make_quit_handler(
 ) {
     if confirm_quit {
         row.make_accept_input_handler(move || {
-            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                question,
-                tr("YES"),
-                Some(Rc::new(fx)),
-                tr("NO"),
-                None,
-                "",
-                None,
-            )));
+            window::push_gui(gui_component::make(GuiMsgBox::yes_no(question, fx)));
         });
     } else {
         row.make_accept_input_handler(fx);
@@ -1685,19 +1672,11 @@ fn confirm_restricted_ui_mode(mut msg: String, selected_mode: String, log_name: 
         ui_mode_controller::get_formatted_pass_key_str()
     );
     msg += tr("Do you want to proceed?");
-    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-        &msg,
-        tr("YES"),
-        Some(Rc::new(move || {
-            debug!("Setting {log_name} to {selected_mode}");
-            settings::set_string("UIMode", &selected_mode);
-            settings::save_file();
-        })),
-        tr("NO"),
-        None,
-        "",
-        None,
-    )));
+    window::push_gui(gui_component::make(GuiMsgBox::yes_no(&msg, move || {
+        debug!("Setting {log_name} to {selected_mode}");
+        settings::set_string("UIMode", &selected_mode);
+        settings::save_file();
+    })));
 }
 
 /// ENABLE FILTERS (`!ForceDisableFilters`) of ES's UI SETTINGS and
@@ -1813,15 +1792,7 @@ pub fn apply_log_level() {
 
 /// A YES / NO box running `func` on YES.
 fn confirm(question: &str, func: fn()) {
-    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-        question,
-        tr("YES"),
-        Some(Rc::new(func)),
-        tr("NO"),
-        None,
-        "",
-        None,
-    )));
+    window::push_gui(gui_component::make(GuiMsgBox::yes_no(question, func)));
 }
 
 /// `GuiMenu::updateGameLists(window, confirm)`: refused while the
@@ -1831,27 +1802,17 @@ fn confirm(question: &str, func: fn()) {
 /// Also for the collection menus (Batocera's UPDATE GAMELISTS there).
 pub fn update_game_lists(confirm_first: bool) {
     if menu_stubs::scraper_is_running() {
-        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+        window::push_gui(gui_component::make(GuiMsgBox::yes_no(
             tr("SCRAPER IS RUNNING. DO YOU WANT TO STOP IT?"),
-            tr("YES"),
-            Some(Rc::new(menu_stubs::stop_scraper)),
-            tr("NO"),
-            None,
-            "",
-            None,
+            menu_stubs::stop_scraper,
         )));
         return;
     }
 
     if hasher::is_running() {
-        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+        window::push_gui(gui_component::make(GuiMsgBox::yes_no(
             tr("GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"),
-            tr("YES"),
-            Some(Rc::new(hasher::stop)),
-            tr("NO"),
-            None,
-            "",
-            None,
+            hasher::stop,
         )));
         return;
     }

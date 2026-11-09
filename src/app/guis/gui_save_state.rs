@@ -469,10 +469,9 @@ impl GuiSaveState {
             return;
         }
         let model = self.model.clone();
-        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+        window::push_gui(gui_component::make(GuiMsgBox::yes_no(
             tr("ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"),
-            tr("YES"),
-            Some(Rc::new(move || {
+            move || {
                 let (game, state) = {
                     let m = model.borrow();
                     let Some(item) = m.selected() else {
@@ -482,11 +481,7 @@ impl GuiSaveState {
                 };
                 save_states::delete_state(&game, &state);
                 model.borrow_mut().load();
-            })),
-            tr("NO"),
-            None,
-            "",
-            None,
+            },
         )));
     }
 

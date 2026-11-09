@@ -1131,23 +1131,18 @@ impl ViewController {
         // Batocera's checkLaunchOptions (E3)
         if check_launch_options && !game.is_extension_compatible() {
             let game = game.clone();
-            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+            window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                 tr(
                     "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\nDO YOU WANT TO LAUNCH IT ANYWAY?",
                 ),
-                tr("YES"),
-                Some(Rc::new(move || {
+                move || {
                     let game = game.clone();
                     let options = options.clone();
                     // the message box is handling this input
                     window::defer(move || {
                         get().launch_ex(&game, center_camera_on, false, options);
                     });
-                })),
-                tr("NO"),
-                None,
-                "",
-                None,
+                },
             )));
             return;
         }
@@ -1156,23 +1151,18 @@ impl ViewController {
         // system misses a BIOS file
         if check_launch_options && missing_bios_at_launch(game) {
             let game = game.clone();
-            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+            window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                 tr(
                     "WARNING: THE SYSTEM HAS MISSING BIOS FILE(S) AND THE GAME MAY NOT WORK CORRECTLY.\nDO YOU WANT TO LAUNCH IT ANYWAY?",
                 ),
-                tr("YES"),
-                Some(Rc::new(move || {
+                move || {
                     let game = game.clone();
                     let options = options.clone();
                     // the message box is handling this input
                     window::defer(move || {
                         get().launch_ex(&game, center_camera_on, false, options);
                     });
-                })),
-                tr("NO"),
-                None,
-                "",
-                None,
+                },
             )));
             return;
         }

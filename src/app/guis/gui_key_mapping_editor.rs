@@ -754,10 +754,9 @@ impl GuiComponent for GuiKeyMappingEditor {
 
             if config.is_mapped_to("x", input) && input.value != 0 {
                 let this = Rc::downgrade(&self.editor);
-                window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                     tr("ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"),
-                    tr("YES"),
-                    Some(Rc::new(move || {
+                    move || {
                         if let Some(this) = this.upgrade() {
                             let changed = this
                                 .mapping
@@ -765,11 +764,7 @@ impl GuiComponent for GuiKeyMappingEditor {
                                 .remove_mapping(this.player.get(), &mapping_name);
                             this.changed(changed);
                         }
-                    })),
-                    tr("NO"),
-                    None,
-                    "",
-                    None,
+                    },
                 )));
                 return true;
             }

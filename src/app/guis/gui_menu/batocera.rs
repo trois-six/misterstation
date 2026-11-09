@@ -1303,17 +1303,12 @@ pub(super) fn add_quit_rows(s: &mut GuiSettings) {
             tr("SUSPEND SYSTEM"),
             false,
             Some(Rc::new(move || {
-                window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                window::push_gui(gui_component::make(GuiMsgBox::yes_no(
                     tr("REALLY SUSPEND ?"),
-                    tr("YES"),
-                    Some(Rc::new(move || {
+                    move || {
                         gui_settings::delete_gui(id);
                         api_system::suspend();
-                    })),
-                    tr("NO"),
-                    None,
-                    "",
-                    None,
+                    },
                 )));
             })),
             false,

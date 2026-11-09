@@ -142,15 +142,7 @@ fn ask(version: Option<String>) {
             }
         }
     };
-    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-        &text,
-        tr("YES"),
-        Some(std::rc::Rc::new(start_updater)),
-        tr("NO"),
-        None,
-        "",
-        None,
-    )));
+    window::push_gui(gui_component::make(GuiMsgBox::yes_no(&text, start_updater)));
 }
 
 /// `new ThreadedUpdater(window)`.
