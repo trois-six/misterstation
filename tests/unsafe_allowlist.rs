@@ -42,7 +42,6 @@ const ALLOWED: &[&str] = &[
     "src/core/utils/c_num/tests.rs",
     "src/core/utils/time_util.rs",
     "src/core/video/ffmpeg_sys.rs",
-    "tests/es_reference_data.rs",
 ];
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {

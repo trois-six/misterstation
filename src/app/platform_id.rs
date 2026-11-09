@@ -192,7 +192,7 @@ pub enum PlatformId {
 use PlatformId::*;
 
 /// Every id in numbering order (`(PlatformId)i`).
-const ALL: [PlatformId; PlatformCount as usize + 1] = [
+pub const ALL: [PlatformId; PlatformCount as usize + 1] = [
     PlatformUnknown,
     Threedo,
     Amiga,

@@ -308,9 +308,7 @@ fn platform_from_index(i: u32) -> PlatformId {
 }
 
 fn index_to_id(i: u32) -> PlatformId {
-    // SAFETY: `PlatformId` is `repr(u32)` with contiguous values from 0 to
-    // `PlatformCount`, and `i` is below `PlatformCount`.
-    unsafe { std::mem::transmute::<u32, PlatformId>(i) }
+    platform_id::ALL[i as usize]
 }
 
 // InputConfig -----------------------------------------------------------------------
