@@ -14,7 +14,11 @@
 
 #[cfg(any(feature = "gl", feature = "gl14", feature = "gles1"))]
 use crate::core::renderer::Geometry;
+#[cfg(any(feature = "gl", feature = "vulkan"))]
+use crate::core::renderer::effects::ScreenEffect;
 use crate::core::renderer::{DisplayList, ListCmd, Primitive, Rect, Vertex, same_texture};
+#[cfg(any(feature = "gl", feature = "gl14", feature = "gles1"))]
+use sdl2::{VideoSubsystem, video::SwapInterval};
 
 // ---------------------------------------------------------------------------
 // Vertices
@@ -177,6 +181,58 @@ pub fn gather_region<'a, T: Copy>(
         scratch.extend_from_slice(&row[x..x + rw]);
     }
     scratch
+}
+
+// ---------------------------------------------------------------------------
+// Screen effects (OpenGL 2.1 / ES 2.0 and Vulkan shaders)
+
+/// The `param` uniform of an effect: the software renderer's fixed-point
+/// factors (`ScreenEffectRegion::apply`), exact multiples of 1/256.
+#[cfg(any(feature = "gl", feature = "vulkan"))]
+pub fn effect_param(effect: &ScreenEffect) -> [f32; 4] {
+    match *effect {
+        ScreenEffect::Grayscale { colorize } => {
+            if colorize == 0 {
+                [1.0, 1.0, 1.0, 0.0]
+            } else {
+                let k = |s: u32| (((colorize >> s) & 0xFF) + 1) as f32 / 256.0;
+                [k(24), k(16), k(8), 0.0]
+            }
+        }
+        ScreenEffect::Negative { saturation } | ScreenEffect::Scanlines { saturation } => {
+            [(saturation * 256.0) as i32 as f32 / 256.0, 0.0, 0.0, 0.0]
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// OpenGL context
+
+/// `setSwapInterval`. Returns whether the swaps wait for the vertical
+/// blank (`VSync` asked for and accepted by the driver).
+#[cfg(any(feature = "gl", feature = "gl14", feature = "gles1"))]
+pub fn set_swap_interval(video: &VideoSubsystem, vsync: bool) -> bool {
+    // vsync
+    if vsync {
+        // SDL_GL_SetSwapInterval(0) for immediate updates (no vsync, default),
+        // 1 for updates synchronized with the vertical retrace,
+        // or -1 for late swap tearing.
+        // SDL_GL_SetSwapInterval returns 0 on success, -1 on error.
+        // if vsync is requested, try normal vsync; if that doesn't work, try late swap tearing
+        // if that doesn't work, report an error
+        if video.gl_set_swap_interval(SwapInterval::VSync).is_err()
+            && video
+                .gl_set_swap_interval(SwapInterval::LateSwapTearing)
+                .is_err()
+        {
+            log::warn!("Tried to enable vsync, but failed! ({})", sdl2::get_error());
+            return false;
+        }
+        true
+    } else {
+        let _ = video.gl_set_swap_interval(SwapInterval::Immediate);
+        false
+    }
 }
 
 // ---------------------------------------------------------------------------

@@ -41,12 +41,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use glow::HasContext;
 use log::{error, info, warn};
 use sdl2::VideoSubsystem;
-use sdl2::video::{GLContext, GLProfile, SwapInterval};
+use sdl2::video::{GLContext, GLProfile};
 
 use super::gpu::{
     Batch, GpuVertex, VERTEX_COL, VERTEX_POS, VERTEX_STRIDE, VERTEX_TEX, argb_to_rgba,
-    build_batches, gather_region, projection, scissor, to_gl_rect, vertex_bytes, viewport,
-    words_as_bytes,
+    build_batches, gather_region, projection, scissor, set_swap_interval, to_gl_rect, vertex_bytes,
+    viewport, words_as_bytes,
 };
 use super::sdl::SdlDisplay;
 use crate::core::renderer::effects::ScreenEffectRegion;
@@ -163,30 +163,6 @@ pub fn setup_window(video: &VideoSubsystem) {
     attr.set_depth_size(24);
     attr.set_double_buffer(true);
     attr.set_accelerated_visual(true);
-}
-
-/// `setSwapInterval`. Returns whether the swaps wait for the vertical
-/// blank (`VSync` asked for and accepted by the driver).
-fn set_swap_interval(video: &VideoSubsystem, vsync: bool) -> bool {
-    if vsync {
-        // SDL_GL_SetSwapInterval(0) for immediate updates (no vsync, default),
-        // 1 for updates synchronized with the vertical retrace,
-        // or -1 for late swap tearing.
-        // if vsync is requested, try normal vsync; if that doesn't work, try late swap tearing
-        // if that doesn't work, report an error
-        if video.gl_set_swap_interval(SwapInterval::VSync).is_err()
-            && video
-                .gl_set_swap_interval(SwapInterval::LateSwapTearing)
-                .is_err()
-        {
-            warn!("Tried to enable vsync, but failed! ({})", sdl2::get_error());
-            return false;
-        }
-        true
-    } else {
-        let _ = video.gl_set_swap_interval(SwapInterval::Immediate);
-        false
-    }
 }
 
 /// Logs a shader/program info log the way `setupShaders` does.

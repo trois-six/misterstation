@@ -25,6 +25,7 @@
 use ash::vk;
 
 use super::context::find_memory_type;
+use crate::core::backend::gpu::effect_param;
 use crate::core::renderer::effects::{ScreenEffect, ScreenEffectRegion};
 use crate::core::renderer::{Geometry, Rect};
 
@@ -65,24 +66,6 @@ impl EffectConstants {
     pub fn bytes(&self) -> &[u8] {
         // `Pod` checks at compile time that there is no padding
         bytemuck::bytes_of(self)
-    }
-}
-
-/// The `param` constant of an effect: the software renderer's fixed-point
-/// factors (`ScreenEffectRegion::apply`), exact multiples of 1/256.
-pub fn effect_param(effect: &ScreenEffect) -> [f32; 4] {
-    match *effect {
-        ScreenEffect::Grayscale { colorize } => {
-            if colorize == 0 {
-                [1.0, 1.0, 1.0, 0.0]
-            } else {
-                let k = |s: u32| (((colorize >> s) & 0xFF) + 1) as f32 / 256.0;
-                [k(24), k(16), k(8), 0.0]
-            }
-        }
-        ScreenEffect::Negative { saturation } | ScreenEffect::Scanlines { saturation } => {
-            [(saturation * 256.0) as i32 as f32 / 256.0, 0.0, 0.0, 0.0]
-        }
     }
 }
 

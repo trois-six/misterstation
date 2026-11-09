@@ -17,7 +17,7 @@
 
 use glow::HasContext;
 
-use super::super::gpu::{GpuVertex, convert_color, to_gl_rect, vertex_bytes};
+use super::super::gpu::{GpuVertex, convert_color, effect_param, to_gl_rect, vertex_bytes};
 use super::build_program;
 use crate::core::renderer::effects::{ScreenEffect, ScreenEffectRegion};
 use crate::core::renderer::{Geometry, Rect};
@@ -92,24 +92,6 @@ fn program_index(effect: &ScreenEffect) -> usize {
         ScreenEffect::Grayscale { .. } => 0,
         ScreenEffect::Negative { .. } => 1,
         ScreenEffect::Scanlines { .. } => 2,
-    }
-}
-
-/// The `u_param` uniform of an effect: the software renderer's fixed-point
-/// factors (`ScreenEffectRegion::apply`).
-pub fn effect_param(effect: &ScreenEffect) -> [f32; 4] {
-    match *effect {
-        ScreenEffect::Grayscale { colorize } => {
-            if colorize == 0 {
-                [1.0, 1.0, 1.0, 0.0]
-            } else {
-                let k = |s: u32| (((colorize >> s) & 0xFF) + 1) as f32 / 256.0;
-                [k(24), k(16), k(8), 0.0]
-            }
-        }
-        ScreenEffect::Negative { saturation } | ScreenEffect::Scanlines { saturation } => {
-            [(saturation * 256.0) as i32 as f32 / 256.0, 0.0, 0.0, 0.0]
-        }
     }
 }
 

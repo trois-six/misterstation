@@ -4,7 +4,7 @@ title: "Platform backend: fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderer"
 description: How the legacy fixed-function renderer backend maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected, its deviations and its verification on real GL contexts.
 tags: [porting, backend, opengl, gles, fixed-function, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T20:03:00Z }
 sources:
   - id: es-gl14
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL14.cpp
@@ -97,7 +97,7 @@ current. A missing one fails backend creation with
 | `setMatrix` (rounded matrix into `GL_MODELVIEW`) | `set_matrix(&IDENTITY)` once; the renderer applies the rounded matrix on the CPU |
 | `setViewport` (bottom-left origin) | `set_viewport` with `to_gl_rect`, once at init |
 | `setScissor` (all-zero rect → disable) | `set_scissor(scissor(cmd.clip, &geometry))`; full-screen clip → disabled |
-| `setSwapInterval` (`VSync`: 1, then -1, else warn; otherwise 0) | `set_swap_interval`, same fallback and message |
+| `setSwapInterval` (`VSync`: 1, then -1, else warn; otherwise 0) | `gpu::set_swap_interval` (shared with the OpenGL 2.1 / ES 2.0 backend), same fallback and message |
 | `swapBuffers`: `SDL_GL_SwapWindow` + `glClear(COLOR \| DEPTH)` | `render`: clear (scissor off) at the start of the frame, draw, `gl_swap_window` |
 | `Renderer::init` viewport / projection switch on `ScreenRotate` and first `swapBuffers` | `viewport`, `projection`, then `render(&[], true)` in `new` |
 
