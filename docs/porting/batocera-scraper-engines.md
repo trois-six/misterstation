@@ -4,7 +4,7 @@ title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and the ScreenScraper ad
 description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scrapers and its ScreenScraper account, query, region, language and metadata additions, with the shared request layer, the user accounts, their costs, the hooks left to the scraper core and the differences from Batocera."
 tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -71,7 +71,7 @@ They plug into the request / search-handle layer of the
 
 | Engine | Account | Requests | Media | Threads |
 |---|---|---|---|---|
-| ArcadeDB (S12) | none | one GET, plain HTTP, `service_scraper.php?ajax=query_mame&lang=en&use_parent=1&game_name=<name>` | image, thumbnail, marquee, title shot (`.png`), short video | 1 |
+| ArcadeDB (S12) | none | one GET over HTTPS, `service_scraper.php?ajax=query_mame&lang=en&use_parent=1&game_name=<name>` | image, thumbnail, marquee, title shot (`.png`), short video | 1 |
 | HfsDB (S13) | `HfsDBUser` / `HfsDBPass` (hidden without) | token POST (Basic auth), then one GET per HfsDB platform id (`games?search=...&system=...&limit=25`); arcade: `games?medias__description=<rom>&system_id=29794`, first result | image, thumbnail, marquee, title shot, video, manual, fan art, box back | 1 |
 | IGDB (S14) | `IGDBClientID` / `IGDBSecret` (Twitch application; listed without, the search then fails) | Twitch token POST, then one Apicalypse POST per IGDB platform id | screenshot (`image`), cover (`thumbnail`), artwork (`fanart`) | 1 |
 
@@ -130,7 +130,7 @@ Wired by the scraper core (see [scrapers](/porting/app-scrapers.md)): the regist
 
 Free when unused: the engines are constant tables, the token caches empty
 thread-locals; nothing is read, allocated or spawned until a search runs.
-Per game: ArcadeDB one small HTTP request (no TLS), plus one MRA read on
+Per game: ArcadeDB one small HTTPS request, plus one MRA read on
 MiSTer; HfsDB one HTTPS request per platform id (answers of 25 games, a
 few hundred kilobytes parsed at most) and one token request per 30
 minutes; IGDB one HTTPS POST per platform id (10 games, tens of
@@ -155,6 +155,7 @@ limits; `429` is retried without blocking).
 | IGDB query `fields ...; limit 10; search "x";fields ...; limit 10;` (operator bug) and unescaped `"` | `fields ...; search "x"; limit 10;`, quotes escaped |
 | IGDB body sent as a form with a `ContentType` header (typo) | `Content-Type: text/plain` |
 | ArcadeDB on `.mra` files: the long file name | the MRA's `<setname>` |
+| ArcadeDB queried over plain HTTP (bug: anyone on the path rewrites the metadata and media URLs) | HTTPS (the service answers the same API there, with HTTPS media URLs; checked 2026-11-09) |
 | FastScrap (S33) | not taken |
 
 Quirks kept: ScreenScraper URLs accumulate `&systemeid=` between platforms;

@@ -2,7 +2,7 @@
 //! from the behavior of Batocera's `ArcadeDBJSONScraper.{h,cpp}` (item S12
 //! of the Batocera study).
 //!
-//! One plain-HTTP request per game, no account:
+//! One HTTPS request per game, no account:
 //! `service_scraper.php?ajax=query_mame&lang=en&use_parent=1&game_name=<MAME short name>`.
 //! The answer gives the title (or the short title with `ScrapeShortTitle`),
 //! the history text, year, manufacturer (developer and publisher), genre,
@@ -20,8 +20,8 @@
 //!
 //! # Cost
 //!
-//! One small JSON request per game, without TLS; nothing at all until the
-//! engine is used.
+//! One small JSON request per game (a TLS handshake, as for the other
+//! engines); nothing at all until the engine is used.
 
 use std::io::Read;
 
@@ -60,7 +60,12 @@ pub const ENGINE: ScraperEngine = ScraperEngine {
 pub const ARCADE_DB_RELEASE_VERSION: i32 = 4;
 
 /// The service.
-const API_URL: &str = "http://adb.arcadeitalia.net";
+///
+/// Batocera bug fixed: Batocera queries the service over plain HTTP, so
+/// anyone on the path could rewrite the names, descriptions and media
+/// URLs written to the gamelist. The service answers the same API over
+/// HTTPS (with HTTPS media URLs).
+const API_URL: &str = "https://adb.arcadeitalia.net";
 
 /// The largest MRA file read for its `<setname>`.
 const MRA_MAX_SIZE: u64 = 1024 * 1024;
@@ -394,6 +399,16 @@ mod tests {
         let request = &server.requests()[0];
         assert_eq!(request.method, "GET");
         assert!(request.body.is_empty());
+    }
+
+    #[test]
+    fn the_service_is_queried_over_https() {
+        // Batocera bug fixed: Batocera used plain HTTP
+        assert_eq!(
+            query_url("Mr. Do"),
+            "https://adb.arcadeitalia.net/service_scraper.php?ajax=query_mame&lang=en\
+             &use_parent=1&game_name=MrDo"
+        );
     }
 
     #[test]
