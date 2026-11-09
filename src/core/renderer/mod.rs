@@ -228,7 +228,11 @@ impl Texture {
         height: u32,
         data: Option<&[u8]>,
     ) -> TextureRef {
-        let n = width as usize * height as usize;
+        // a count that wraps (32-bit targets) would give fewer texels than
+        // the size the backends read: a panic instead
+        let n = (width as usize)
+            .checked_mul(height as usize)
+            .expect("texture size overflows the address space");
         let mut opaque = false;
         let pixels = match kind {
             TextureType::Rgba => {
@@ -1745,6 +1749,16 @@ pub fn record_offscreen_into(list: &mut DisplayList, f: impl FnOnce()) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// 65536 x 65536 texels wrap to 0 in 32-bit arithmetic: a texture
+    /// claiming that size with no texels would make the GPU backends read
+    /// past them.
+    #[test]
+    #[cfg(target_pointer_width = "32")]
+    #[should_panic(expected = "texture size overflows")]
+    fn texture_sizes_that_overflow_panic() {
+        Texture::new(TextureType::Alpha, false, false, 65536, 65536, None);
+    }
 
     /// Records how many commands each frame had.
     struct Counting(Rc<Cell<Option<usize>>>);

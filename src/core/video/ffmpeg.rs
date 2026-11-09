@@ -125,10 +125,13 @@ impl VideoFfmpegComponent {
             return (v.video_width.max(1), v.video_height.max(1));
         }
         // the whole picture's size (larger than the box with `minSize`)
-        let size = v.picture_size();
+        let mut size = v.picture_size();
+        if v.linear_smooth {
+            size = super::limit_smooth_size(size);
+        }
         let fit = |s: f32, max: u32| -> u32 {
             let s = math::round(s);
-            if s < 1.0 {
+            if s.is_nan() || s < 1.0 {
                 max
             } else if v.linear_smooth {
                 s as u32
@@ -633,6 +636,26 @@ mod tests {
             std::thread::sleep(Duration::from_millis(8));
         }
         false
+    }
+
+    #[test]
+    fn linear_smooth_output_sizes_are_bounded() {
+        let _env = TestEnv::new();
+        let mut c = VideoFfmpegComponent::new_component("");
+        let player = VideoFfmpegComponent::player("");
+        c.v.video_width = 64;
+        c.v.video_height = 48;
+        c.v.linear_smooth = true;
+        // magnified to the drawn size
+        c.v.base.set_size_raw(Vec2::new(640.0, 480.0));
+        assert_eq!(player.output_size(&c.v), (640, 480));
+        // a 65536x65536 box (0 bytes in 32-bit arithmetic): the limit
+        c.v.base.set_size_raw(Vec2::new(65536.0, 65536.0));
+        assert_eq!(player.output_size(&c.v), (4096, 4096));
+        c.v.base.set_size_raw(Vec2::new(1e9, 1e6));
+        assert_eq!(player.output_size(&c.v), (4096, 4));
+        c.v.base.set_size_raw(Vec2::new(f32::NAN, 480.0));
+        assert_eq!(player.output_size(&c.v), (4096, 480));
     }
 
     #[test]

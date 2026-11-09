@@ -392,9 +392,11 @@ fn run(s: &Session, path: &str) {
                 };
                 dropped = 0;
                 let (w, h) = out_size;
-                // only grows: no allocation once the buffers exist
-                buf.resize(w as usize * h as usize * 4, 0);
-                let ok = media.convert(&mut buf, w, h);
+                // only grows: no allocation once the buffers exist (a size
+                // whose bytes don't fit is not converted)
+                let len = super::rgba_bytes(w, h);
+                buf.resize(len.unwrap_or(0), 0);
+                let ok = len.is_some() && media.convert(&mut buf, w, h);
                 if ok && let Some(fx) = effects {
                     fx.apply(&mut buf, w as usize, h as usize);
                 }
@@ -473,6 +475,19 @@ mod tests {
     fn rgba_at(f: &Frame, x: u32, y: u32) -> [u8; 4] {
         let i = ((y * f.width + x) * 4) as usize;
         [f.data[i], f.data[i + 1], f.data[i + 2], f.data[i + 3]]
+    }
+
+    #[test]
+    fn convert_refuses_sizes_whose_bytes_overflow() {
+        let path = fixture("red_blue_64x48.mp4");
+        let mut media = Media::open(&path, 1, SKIP_LOOP_FILTER, SWS_FLAGS).expect("open");
+        while !matches!(media.next(), Decoded::Video { .. }) {}
+        let mut dst = Vec::new();
+        // 65536 x 65536 x 4 is 0 in 32-bit arithmetic: never "large enough"
+        assert!(!media.convert(&mut dst, 65536, 65536));
+        assert!(!media.convert(&mut dst, u32::MAX, 1));
+        dst.resize(32 * 24 * 4, 0);
+        assert!(media.convert(&mut dst, 32, 24));
     }
 
     #[test]

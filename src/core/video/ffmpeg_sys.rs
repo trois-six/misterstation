@@ -131,23 +131,20 @@ impl Media {
     /// read); without them a 618-pixel wide frame corrupted the heap on
     /// x86-64.
     pub fn convert(&mut self, dst: &mut Vec<u8>, w: u32, h: u32) -> bool {
-        let len = w as usize * h as usize * 4;
-        if dst.len() < len {
+        // a size in bytes that wraps (32-bit targets) would pass the check
+        // below with a small buffer
+        let stride = w.checked_mul(4).and_then(|s| c_int::try_from(s).ok());
+        let (Some(len), Some(stride)) = (super::rgba_bytes(w, h), stride) else {
+            return false;
+        };
+        if dst.len() < len || c_int::try_from(h).is_err() {
             return false;
         }
         // only grows: no allocation once the buffer has its tail
         dst.reserve(len + SWS_TAIL - dst.len());
         // SAFETY: dst holds h rows of w*4 bytes followed by at least
         // SWS_TAIL bytes of capacity, the most swscale writes past them.
-        unsafe {
-            ms_video_convert(
-                self.raw,
-                dst.as_mut_ptr(),
-                (w * 4) as c_int,
-                w as c_int,
-                h as c_int,
-            ) == 0
-        }
+        unsafe { ms_video_convert(self.raw, dst.as_mut_ptr(), stride, w as c_int, h as c_int) == 0 }
     }
 
     /// Resamples the last audio frame (`fresh`) or what the resampler kept

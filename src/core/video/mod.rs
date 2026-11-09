@@ -235,6 +235,41 @@ pub(crate) fn optimized_video_size(
     }
 }
 
+/// The longest side Batocera's `linearSmooth` magnifies a video's pictures
+/// to: 4096 pixels (64 MiB of RGBA), above a 4K screen covered by any
+/// picture of a usual aspect ratio.
+///
+/// Batocera bug fixed: Batocera converts the pictures at the drawn size
+/// whatever it is, and a theme's `<size>` (or a `minSize` covering a tall
+/// box) asks for gigabytes: an abort, or on 32-bit builds a size in bytes
+/// that wraps to a small buffer the scaler writes past. Larger pictures
+/// are converted at this size and magnified by the renderer.
+#[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+pub(crate) const MAX_SMOOTH_SIDE: u32 = 4096;
+
+/// `size` scaled down (aspect kept) so that neither side exceeds
+/// [`MAX_SMOOTH_SIDE`]; sides that are not finite become that limit.
+#[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+pub(crate) fn limit_smooth_size(size: Vec2) -> Vec2 {
+    let max = MAX_SMOOTH_SIDE as f32;
+    let largest = size.x.max(size.y);
+    if largest > max && largest.is_finite() {
+        let scale = max / largest;
+        Vec2::new(size.x * scale, size.y * scale)
+    } else {
+        Vec2::new(size.x.min(max), size.y.min(max))
+    }
+}
+
+/// The bytes of a `width` x `height` RGBA picture; `None` when they don't
+/// fit in memory's address space (32-bit targets).
+#[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
+pub(crate) fn rgba_bytes(width: u32, height: u32) -> Option<usize> {
+    (width as usize)
+        .checked_mul(height as usize)?
+        .checked_mul(4)
+}
+
 /// Batocera's `linearSmooth` (the video texture magnified with
 /// `GL_LINEAR`) for the libVLC player: the size a `width` x `height` video
 /// is asked at, the size it is drawn at when that is larger (libVLC's
@@ -264,11 +299,12 @@ pub(crate) fn smooth_video_size(
     } else {
         crate::core::components::video_vlc_component::resized(video, target, target_is_max)
     };
+    let drawn = limit_smooth_size(drawn);
     let (w, h) = (
         crate::core::math::round(drawn.x),
         crate::core::math::round(drawn.y),
     );
-    (w > video.x || h > video.y).then_some((w as u32, h as u32))
+    (w >= 1.0 && h >= 1.0 && (w > video.x || h > video.y)).then_some((w as u32, h as u32))
 }
 
 /// The player of builds without a video backend: never finds a video
@@ -408,6 +444,40 @@ mod tests {
         );
         assert_eq!(smooth_video_size(640, 480, Vec2::ZERO, false, false), None);
         assert_eq!(smooth_video_size(640, 480, Vec2::ZERO, false, true), None);
+    }
+
+    #[test]
+    fn linear_smooth_sizes_are_bounded() {
+        // a 65536x65536 box (a 32-bit size in bytes of 0): the limit, aspect kept
+        assert_eq!(
+            smooth_video_size(320, 240, Vec2::new(65536.0, 65536.0), false, false),
+            Some((4096, 4096))
+        );
+        assert_eq!(
+            smooth_video_size(320, 240, Vec2::new(65536.0, 65536.0), true, false),
+            Some((4096, 3072))
+        );
+        // covering a tall box
+        assert_eq!(
+            smooth_video_size(320, 240, Vec2::new(1920.0, 100_000.0), false, true),
+            Some((4096, 3072))
+        );
+        // sizes that are not numbers
+        assert_eq!(
+            smooth_video_size(320, 240, Vec2::new(f32::INFINITY, 240.0), false, false),
+            Some((4096, 240))
+        );
+        assert_eq!(
+            limit_smooth_size(Vec2::new(f32::NAN, f32::NAN)),
+            Vec2::new(4096.0, 4096.0)
+        );
+        // real sizes are kept
+        assert_eq!(
+            limit_smooth_size(Vec2::new(3840.0, 2880.0)),
+            Vec2::new(3840.0, 2880.0)
+        );
+        assert_eq!(rgba_bytes(4096, 4096), Some(64 << 20));
+        assert_eq!(rgba_bytes(u32::MAX, u32::MAX), None);
     }
 
     fn settings_guard(optimize: bool, f: impl FnOnce()) {

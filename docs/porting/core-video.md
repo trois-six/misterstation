@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -255,6 +255,7 @@ once playing.
 | omxplayer: an unknown `ScreenRotate` leaves the window/orientation buffers uninitialized | empty strings |
 | `writeSubtitle` crashes when the file cannot be created | logged instead |
 | `mFadeIn` is uninitialized until a start or `setImage` | 0 |
+| VLC: the video track's size, read from the file, sizes the surface libVLC renders into (`width * height * 4` bytes, pitch `width * 4`); on 32-bit targets a crafted size wraps to a small buffer libVLC writes past | a video whose surface does not fit is not played, like one without a video track (`surface_fits` in `video_vlc_component.rs`) |
 
 Not an ES bug but the player's own: swscale's SIMD converters write whole
 vectors, past the end of a row whose size is not a multiple of theirs
@@ -264,6 +265,20 @@ the frame buffer and corrupted the heap on x86-64 (a 618-pixel wide
 buffers keep `SWS_TAIL` (256) bytes of spare capacity after the frame
 (`ffmpeg_sys::Media::convert`), allocated once per buffer and never
 read.
+
+Batocera bug fixed: with `linearSmooth`, Batocera converts the pictures
+at the drawn size whatever it is. A theme's `<size>` (or a `minSize`
+covering a tall box) asks for gigabytes: an abort on 64-bit, and on
+32-bit builds a size in bytes that wraps (`34.1334 60.682` at 1080p is
+65536x65536, 0 bytes in 32-bit arithmetic), so the scaler writes the
+pictures past a buffer of a few bytes. Both players bound the magnified
+size to `video::MAX_SMOOTH_SIDE` (4096 pixels, aspect kept, 64 MiB of
+RGBA: above a 4K screen covered by any picture of a usual aspect ratio);
+the renderer magnifies larger pictures. The FFmpeg player's frame
+buffers (`decoder.rs`), its conversion (`ffmpeg_sys::Media::convert`)
+and `Texture::new` also check their sizes in bytes (`checked_mul`), so a
+size that wraps is refused (a skipped frame, or a panic for a texture)
+rather than writing past a buffer.
 
 ## Deliberate differences
 

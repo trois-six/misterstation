@@ -484,7 +484,13 @@ impl VideoVlcComponent {
         }
 
         // Make sure we found a valid video track
-        if v.video_width > 0 && v.video_height > 0 {
+        // ES bug fixed: the track's size (read from the file) sizes the
+        // RGBA surface libVLC renders into, `width * height * 4` bytes, and
+        // its pitch, `width * 4`: a size whose bytes overflow (32-bit
+        // targets) gave a small surface libVLC wrote past. Such a video is
+        // not played, like one without a video track. The sizes chosen
+        // below are smaller or bounded (`linearSmooth`).
+        if v.video_width > 0 && v.video_height > 0 && surface_fits(v.video_width, v.video_height) {
             if v.screensaver_mode {
                 let resolution = settings::get_string("VlcScreenSaverResolution");
                 (v.video_width, v.video_height) = screensaver_video_size(
@@ -681,6 +687,13 @@ pub(crate) fn resized(texture_size: Vec2, target_size: Vec2, target_is_max: bool
         }
     }
     size
+}
+
+/// Whether a `width` x `height` RGBA surface, its size in bytes and its
+/// pitch, fit in memory's address space and libVLC's `unsigned` pitch.
+#[cfg_attr(not(feature = "vlc"), allow(dead_code))]
+pub(crate) fn surface_fits(width: u32, height: u32) -> bool {
+    crate::core::video::rgba_bytes(width, height).is_some() && width.checked_mul(4).is_some()
 }
 
 #[cfg_attr(not(any(feature = "vlc", feature = "ffmpeg")), allow(dead_code))]
@@ -1088,6 +1101,20 @@ mod tests {
         assert_eq!(a[4].to_str().unwrap(), "--avcodec-hw=none");
         assert_eq!(a[5].to_str().unwrap(), "--no-audio");
         assert_eq!(a.len(), 6);
+    }
+
+    #[test]
+    fn track_sizes_whose_surface_overflows_are_not_played() {
+        assert!(surface_fits(7680, 4320));
+        // pitch past libVLC's unsigned
+        assert!(!surface_fits(1 << 30, 1));
+        // bytes past the address space (on 32-bit targets, 65536 x 65536
+        // already)
+        assert!(!surface_fits(u32::MAX, u32::MAX));
+        assert_eq!(
+            surface_fits(65536, 65536),
+            cfg!(not(target_pointer_width = "32"))
+        );
     }
 
     #[test]
