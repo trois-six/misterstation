@@ -52,7 +52,7 @@ use crate::app::views::gamelist::i_game_list_view::IGameListViewRef;
 use crate::app::views::{ui_mode_controller, view_controller};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::{MenuComponent, make_arrow};
+use crate::core::components::menu_component::{MenuComponent, add_entry_row, make_arrow};
 use crate::core::components::menu_theme::{animate_menus, menu_text, menu_theme};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
@@ -955,12 +955,8 @@ impl GuiGamelistOptions {
             } else {
                 "EDIT THIS GAME'S METADATA"
             });
-            let mut row = ComponentListRow::new();
-            row.add_element(menu_text(lbl_txt, Alignment::start()), true, true);
-            row.add_element(make_arrow(), false, true);
             let s = state.clone();
-            row.make_accept_input_handler(move || s.open_meta_data_ed());
-            menu.borrow_mut().add_row(&row, false);
+            add_entry_row(&menu, lbl_txt, true, move || s.open_meta_data_ed());
         }
 
         if full {

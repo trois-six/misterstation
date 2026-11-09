@@ -50,8 +50,8 @@ use crate::app::guis::gui_file_browser::{
 use crate::app::views::view_controller;
 use crate::core::components::component_list::{ComponentListRow, UpdateType};
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
-use crate::core::components::menu_theme::{menu_text, menu_theme};
+use crate::core::components::menu_component::{MenuComponent, add_entry_row, menu_position};
+use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::components::switch_component::SwitchComponent;
@@ -490,15 +490,7 @@ impl GuiSettings {
     /// `addSubMenu(label, func)` (Batocera): an entry with a submenu
     /// arrow; A runs `func`.
     pub fn add_sub_menu(&mut self, label: &str, func: impl Fn() + 'static) {
-        let mut row = ComponentListRow::new();
-        row.make_accept_input_handler(func);
-
-        let entry_menu = menu_text(label, Alignment::start());
-        row.add_element(entry_menu, true, true);
-
-        row.add_element(make_arrow(), false, true);
-
-        self.menu.borrow_mut().add_row(&row, false);
+        add_entry_row(&self.menu, label, true, func);
     }
 
     /// The label, value, spacer and arrow of a text or file row; returns

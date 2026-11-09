@@ -9,9 +9,7 @@ use super::gui_screensaver_options::{
 };
 use super::gui_slideshow_screensaver_options::GuiSlideshowScreensaverOptions;
 use super::gui_video_screensaver_options::GuiVideoScreensaverOptions;
-use crate::core::components::component_list::ComponentListRow;
-use crate::core::components::menu_component::make_arrow;
-use crate::core::components::menu_theme::menu_text;
+use crate::core::components::menu_component::entry_row;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::gui_component;
@@ -19,7 +17,6 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::locale::{self, n_, tr};
 use crate::core::math;
 use crate::core::power_saver;
-use crate::core::resources::font::Alignment;
 use crate::core::settings::{self, ONE_MINUTE_IN_MS};
 use crate::core::window;
 
@@ -99,28 +96,17 @@ impl GuiGeneralScreensaverOptions {
             );
         }
 
-        let mut row = ComponentListRow::new();
-
         // show filtered menu
-        row.elements.clear();
-        row.add_element(
-            menu_text(tr("VIDEO SCREENSAVER SETTINGS"), Alignment::start()),
+        s.add_row(&entry_row(
+            tr("VIDEO SCREENSAVER SETTINGS"),
             true,
+            Self::open_video_screensaver_options,
+        ));
+        s.add_row(&entry_row(
+            tr("SLIDESHOW SCREENSAVER SETTINGS"),
             true,
-        );
-        row.add_element(make_arrow(), false, true);
-        row.make_accept_input_handler(Self::open_video_screensaver_options);
-        s.add_row(&row);
-
-        row.elements.clear();
-        row.add_element(
-            menu_text(tr("SLIDESHOW SCREENSAVER SETTINGS"), Alignment::start()),
-            true,
-            true,
-        );
-        row.add_element(make_arrow(), false, true);
-        row.make_accept_input_handler(Self::open_slideshow_screensaver_options);
-        s.add_row(&row);
+            Self::open_slideshow_screensaver_options,
+        ));
 
         // system sleep time
         let stepw: f32 = 5.0;

@@ -54,11 +54,10 @@ use crate::app::file_filter_index::CollectionFilter;
 use crate::app::platform_id::PlatformId;
 use crate::app::system_data::{self, SystemData};
 use crate::core::components::component_list::ComponentListRow;
-use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
-use crate::core::components::menu_theme::{font_medium, menu_small_text, menu_text, menu_theme};
+use crate::core::components::menu_component::{MenuComponent, add_entry_row, menu_position};
+use crate::core::components::menu_theme::{menu_small_text, menu_text};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
-use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::guis::gui_text_edit_popup::GuiTextEditPopup;
 use crate::core::help_prompt::HelpPrompt;
@@ -428,10 +427,9 @@ fn initialize_menu(
     });
 
     // manage random collection
-    add_entry(
+    add_entry_row(
         menu,
         tr("RANDOM GAME COLLECTION SETTINGS"),
-        menu_theme().text_color,
         true,
         open_random_collection_settings,
     );
@@ -467,7 +465,7 @@ fn initialize_menu(
         ] {
             let weak = weak.clone();
             let unused_folders = unused_folders.clone();
-            add_entry(menu, label, menu_theme().text_color, true, move || {
+            add_entry_row(menu, label, true, move || {
                 create_custom_collection(&weak, &unused_folders, label, dynamic);
             });
         }
@@ -565,13 +563,9 @@ fn initialize_menu(
     // there is no options catalog (GAME SETTINGS then only holds tools
     // and accounts)
     if crate::app::custom_features::get().is_none() {
-        add_entry(
-            menu,
-            tr("UPDATE GAMELISTS"),
-            menu_theme().text_color,
-            false,
-            || super::gui_menu::update_game_lists(true),
-        );
+        add_entry_row(menu, tr("UPDATE GAMELISTS"), false, || {
+            super::gui_menu::update_game_lists(true)
+        });
     }
 
     // double press to remove from favorites
@@ -657,39 +651,6 @@ fn group_custom_collections_value() -> String {
         return "false".to_owned();
     }
     ex
-}
-
-/// `addEntry`.
-fn add_entry(
-    menu: &Rc<RefCell<MenuComponent>>,
-    name: &str,
-    color: u32,
-    add_arrow: bool,
-    func: impl Fn() + 'static,
-) {
-    let font = font_medium();
-
-    // populate the list
-    let mut row = ComponentListRow::new();
-    row.add_element(
-        gui_component::make(TextComponent::with_text(
-            name,
-            font,
-            color,
-            Alignment::start(),
-        )),
-        true,
-        true,
-    );
-
-    if add_arrow {
-        let bracket = make_arrow();
-        row.add_element(bracket, false, true);
-    }
-
-    row.make_accept_input_handler(func);
-
-    menu.borrow_mut().add_row(&row, false);
 }
 
 /// Batocera's `createCustomCollection(label, dynamicCollection)`: without

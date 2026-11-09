@@ -16,10 +16,9 @@ use crate::app::collection_system_manager::{
 };
 use crate::app::system_data::{self, SystemDataRef};
 use crate::core::components::component_list::ComponentListRow;
-use crate::core::components::menu_component::{MenuComponent, make_arrow, menu_position};
-use crate::core::components::menu_theme::{font_medium, menu_text, menu_theme};
+use crate::core::components::menu_component::{MenuComponent, add_entry_row, menu_position};
+use crate::core::components::menu_theme::menu_text;
 use crate::core::components::option_list_component::OptionListComponent;
-use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
@@ -119,45 +118,27 @@ fn initialize_menu(
     // get collections
     {
         let weak = weak.clone();
-        add_entry(
-            menu,
-            tr("INCLUDE SYSTEMS"),
-            menu_theme().text_color,
-            true,
-            move || {
-                if let Some(state) = weak.upgrade() {
-                    select_systems(&state);
-                }
-            },
-        );
+        add_entry_row(menu, tr("INCLUDE SYSTEMS"), true, move || {
+            if let Some(state) = weak.upgrade() {
+                select_systems(&state);
+            }
+        });
     }
     {
         let weak = weak.clone();
-        add_entry(
-            menu,
-            tr("INCLUDE AUTO COLLECTIONS"),
-            menu_theme().text_color,
-            true,
-            move || {
-                if let Some(state) = weak.upgrade() {
-                    select_auto_collections(&state);
-                }
-            },
-        );
+        add_entry_row(menu, tr("INCLUDE AUTO COLLECTIONS"), true, move || {
+            if let Some(state) = weak.upgrade() {
+                select_auto_collections(&state);
+            }
+        });
     }
     {
         let weak = weak.clone();
-        add_entry(
-            menu,
-            tr("INCLUDE CUSTOM COLLECTIONS"),
-            menu_theme().text_color,
-            true,
-            move || {
-                if let Some(state) = weak.upgrade() {
-                    select_custom_collections(&state);
-                }
-            },
-        );
+        add_entry_row(menu, tr("INCLUDE CUSTOM COLLECTIONS"), true, move || {
+            if let Some(state) = weak.upgrade() {
+                select_custom_collections(&state);
+            }
+        });
     }
 
     // Add option to exclude games from a collection
@@ -212,39 +193,6 @@ fn initialize_menu(
         trim_random,
         exclusion_collection,
     }
-}
-
-/// `addEntry`.
-fn add_entry(
-    menu: &Rc<RefCell<MenuComponent>>,
-    name: &str,
-    color: u32,
-    add_arrow: bool,
-    func: impl Fn() + 'static,
-) {
-    let font = font_medium();
-
-    // populate the list
-    let mut row = ComponentListRow::new();
-    row.add_element(
-        gui_component::make(TextComponent::with_text(
-            name,
-            font,
-            color,
-            Alignment::start(),
-        )),
-        true,
-        true,
-    );
-
-    if add_arrow {
-        let bracket = make_arrow();
-        row.add_element(bracket, false, true);
-    }
-
-    row.make_accept_input_handler(func);
-
-    menu.borrow_mut().add_row(&row, false);
 }
 
 /// The systems `selectSystems` offers: every game system that is not a

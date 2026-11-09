@@ -1463,6 +1463,30 @@ pub fn make_arrow() -> Rc<RefCell<ImageComponent>> {
     bracket
 }
 
+/// The row of ES's menus' `addEntry(name, color, add_arrow, func)` (and
+/// Batocera's `addSubMenu`): `name` in the menu theme's text font and
+/// color, the arrow when `add_arrow`, A runs `func`.
+pub fn entry_row(name: &str, add_arrow: bool, func: impl Fn() + 'static) -> ComponentListRow {
+    let mut row = ComponentListRow::new();
+    row.add_element(menu_text(name, Alignment::start()), true, true);
+    if add_arrow {
+        row.add_element(make_arrow(), false, true);
+    }
+    row.make_accept_input_handler(func);
+    row
+}
+
+/// Adds an [`entry_row`] to `menu`.
+pub fn add_entry_row(
+    menu: &Rc<RefCell<MenuComponent>>,
+    name: &str,
+    add_arrow: bool,
+    func: impl Fn() + 'static,
+) {
+    let row = entry_row(name, add_arrow, func);
+    menu.borrow_mut().add_row(&row, false);
+}
+
 #[cfg(test)]
 mod tests {
     use std::cell::Cell;
@@ -1580,6 +1604,43 @@ mod tests {
             a.borrow().get_size().y,
             math::round(font_medium().get_letter_height())
         );
+    }
+
+    #[test]
+    fn entry_rows_have_the_label_the_arrow_and_run_on_a() {
+        use crate::core::backend::keycodes::SDLK_RETURN;
+        use crate::core::input_config::DEVICE_KEYBOARD;
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let ran = Rc::new(Cell::new(0));
+        for arrow in [true, false] {
+            let r = ran.clone();
+            let row = entry_row("ENTRY", arrow, move || r.set(r.get() + 1));
+            assert_eq!(row.elements.len(), if arrow { 2 } else { 1 });
+            {
+                let text = row.elements[0].component.borrow();
+                let text = text.as_any().downcast_ref::<TextComponent>().unwrap();
+                assert_eq!(text.text(), "ENTRY");
+                assert_eq!(text.get_color(), menu_theme().text_color);
+            }
+            if arrow {
+                assert!(
+                    row.elements[1]
+                        .component
+                        .borrow()
+                        .as_any()
+                        .is::<ImageComponent>()
+                );
+            }
+            let handler = row.input_handler.clone().unwrap();
+            let a = Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_RETURN, 1, true);
+            assert!(handler(&keyboard(), a));
+        }
+        assert_eq!(ran.get(), 2);
+        // added to a menu: one more row
+        let menu = gui_component::make(MenuComponent::new("TITLE"));
+        add_entry_row(&menu, "ENTRY", true, || {});
+        assert_eq!(menu.borrow().list().borrow().size(), 1);
     }
 
     fn keyboard() -> InputConfig {

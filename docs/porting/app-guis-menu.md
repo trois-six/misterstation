@@ -58,6 +58,10 @@ bool rows (a switch showing the setting, the setting set from it when the
 menu saves, in the same save order as ES's hand-written rows); the
 screensaver menus use `add_setting_switch`, and the slideshow menu its own
 `add_bool_setting` (its `addWithLabel(row, ...)` upper-cases the label).
+Their submenu rows (ES's `addEntry(name, color, true, func)` of the
+collection menus, SCREENSAVER SETTINGS, SCRAPE NOW, the screensaver
+submenus, EDIT THIS GAME'S METADATA) are `menu_component::entry_row` /
+`add_entry_row`, which `GuiSettings::add_sub_menu` uses too.
 B (and BACK) now go through `close()`:
 save, then the finalize function (none in ES's menus), then removal, the
 same sequence as ES's `delete this`.

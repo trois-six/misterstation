@@ -364,20 +364,13 @@ fn open_scraper_settings() {
     menu_stubs::scraper_settings_rows(&mut s, &flags);
 
     // scrape now
-    let mut row = ComponentListRow::new();
     let open_scrape_now = || window::push_gui(gui_component::make(GuiScraperStart::new()));
     let saver = s.save_handle();
     let open_and_save = move || {
         saver.save();
         open_scrape_now();
     };
-    row.make_accept_input_handler(open_and_save);
-
-    let scrape_now = menu_text(tr("SCRAPE NOW"), Alignment::start());
-    let bracket = make_arrow();
-    row.add_element(scrape_now, true, true);
-    row.add_element(bracket, false, true);
-    s.add_row(&row);
+    s.add_sub_menu(tr("SCRAPE NOW"), open_and_save);
 
     add_finalizer(&mut s, flags);
     window::push_gui(gui_component::make(s));
@@ -642,16 +635,7 @@ fn open_ui_settings() {
     });
 
     // screensaver
-    let mut screensaver_row = ComponentListRow::new();
-    screensaver_row.elements.clear();
-    screensaver_row.add_element(
-        menu_text(tr("SCREENSAVER SETTINGS"), Alignment::start()),
-        true,
-        true,
-    );
-    screensaver_row.add_element(make_arrow(), false, true);
-    screensaver_row.make_accept_input_handler(open_screensaver_options);
-    s.add_row(&screensaver_row);
+    s.add_sub_menu(tr("SCREENSAVER SETTINGS"), open_screensaver_options);
 
     // quick system select (left/right in game list view)
     s.add_switch(
