@@ -2,9 +2,13 @@
 //!
 //! The scraper result browser: a list of results (or the first result
 //! only, in automatic mode), the selected result's thumbnail, metadata and
-//! description, a busy animation while searching, and the accept / skip /
-//! cancel callbacks of the GUIs that host it (`GuiGameScraper`,
-//! `GuiScraperMulti`).
+//! description, a busy animation while searching, and the accept /
+//! cancel callbacks of the GUI that hosts it (`GuiGameScraper`).
+//!
+//! ES's automatic modes (`ALWAYS_ACCEPT_FIRST_RESULT`,
+//! `ALWAYS_ACCEPT_MATCHING_CRC`) and its skip callback only served the
+//! modal `GuiScraperMulti`, which Batocera's background scraper replaced:
+//! they are not ported, the component is always `NEVER_AUTO_ACCEPT`.
 //!
 //! Ownership: ES always `make_shared`s it and its lambdas capture `this`;
 //! [`ScraperSearchComponent::new`] returns the shared handle and the
@@ -19,10 +23,9 @@
 //! after the children's `input` / `update`), which is where ES's inline
 //! call would have finished: same order of effects.
 //!
-//! The accept, skip and cancel callbacks are called inline like in ES,
-//! while the component is borrowed: a host that calls back into the
-//! component from them (`GuiScraperMulti` starts the next search) must
-//! defer that call.
+//! The accept and cancel callbacks are called inline like in ES, while
+//! the component is borrowed: a host that calls back into the component
+//! from them must defer that call.
 //!
 //! Batocera's additions, re-implemented from its behavior (features S21
 //! and S31 of the Batocera inventory):
@@ -80,21 +83,10 @@ use crate::core::settings;
 use crate::core::utils::string_util;
 use crate::core::window;
 
-/// `ScraperSearchComponent::SearchType`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SearchType {
-    /// `ALWAYS_ACCEPT_FIRST_RESULT`
-    AlwaysAcceptFirstResult,
-    /// `ALWAYS_ACCEPT_MATCHING_CRC`
-    AlwaysAcceptMatchingCrc,
-    /// `NEVER_AUTO_ACCEPT`
-    NeverAutoAccept,
-}
-
 /// `std::function<void(const ScraperSearchResult&)>`.
 pub type AcceptCallback = Rc<dyn Fn(&ScraperSearchResult)>;
 
-/// `std::function<void()>` (skip and cancel callbacks).
+/// `std::function<void()>` (cancel callback).
 pub type Callback = Rc<dyn Fn()>;
 
 /// `ScraperSearchComponent::MetaDataPair`: label-component pair.
@@ -146,17 +138,15 @@ struct EngineSearch {
 /// The engines of a search: with `multi_engine`, every registered engine
 /// knowing the system and not excluded by `DisabledManualScrapers`
 /// (Batocera's manual search), else (or when none) the configured one.
-fn engine_names(params: &ScraperSearchParams, multi_engine: bool) -> Vec<String> {
-    if multi_engine {
-        let excluded = settings::get_string("DisabledManualScrapers");
-        let excluded: Vec<&str> = excluded.split(';').collect();
-        let names: Vec<String> = scrapers()
-            .filter(|s| s.is_supported_platform(&params.system) && !excluded.contains(&s.name))
-            .map(|s| s.name.to_owned())
-            .collect();
-        if !names.is_empty() {
-            return names;
-        }
+fn engine_names(params: &ScraperSearchParams) -> Vec<String> {
+    let excluded = settings::get_string("DisabledManualScrapers");
+    let excluded: Vec<&str> = excluded.split(';').collect();
+    let names: Vec<String> = scrapers()
+        .filter(|s| s.is_supported_platform(&params.system) && !excluded.contains(&s.name))
+        .map(|s| s.name.to_owned())
+        .collect();
+    if !names.is_empty() {
+        return names;
     }
     vec![settings::get_string("Scraper")]
 }
@@ -202,12 +192,10 @@ pub struct ScraperSearchComponent {
 
     md_pairs: Vec<MetaDataPair>,
 
-    search_type: SearchType,
     /// `mLastSearch` (default-constructed, with null pointers, in ES until
     /// the first search).
     last_search: Option<ScraperSearchParams>,
     accept_callback: Option<AcceptCallback>,
-    skip_callback: Option<Callback>,
     cancel_callback: Option<Callback>,
     block_accept: bool,
 
@@ -230,9 +218,9 @@ pub struct ScraperSearchComponent {
 }
 
 impl ScraperSearchComponent {
-    /// `ScraperSearchComponent(window, type = NEVER_AUTO_ACCEPT)`, shared
-    /// (see the module docs).
-    pub fn new(search_type: SearchType) -> Rc<RefCell<Self>> {
+    /// `ScraperSearchComponent(window, NEVER_AUTO_ACCEPT)`, shared (see
+    /// the module docs).
+    pub fn new() -> Rc<RefCell<Self>> {
         let grid = gui_component::make(ComponentGrid::new(Vec2i::new(4, 3)));
         let mut base = GuiComponentBase::new();
         base.add_child(grid.clone());
@@ -380,10 +368,8 @@ impl ScraperSearchComponent {
                 md_genre,
                 md_players,
                 md_pairs,
-                search_type,
                 last_search: None,
                 accept_callback: None,
-                skip_callback: None,
                 cancel_callback: None,
                 block_accept: false,
                 engines: Vec::new(),
@@ -401,21 +387,11 @@ impl ScraperSearchComponent {
         this
     }
 
-    /// `getSearchType`.
-    pub fn get_search_type(&self) -> SearchType {
-        self.search_type
-    }
-
     /// `setAcceptCallback`: metadata assets will be resolved before calling
     /// the accept callback (e.g. `result.mdl`'s "image" is automatically
     /// downloaded and properly set).
     pub fn set_accept_callback(&mut self, accept_callback: Option<AcceptCallback>) {
         self.accept_callback = accept_callback;
-    }
-
-    /// `setSkipCallback`.
-    pub fn set_skip_callback(&mut self, skip_callback: Option<Callback>) {
-        self.skip_callback = skip_callback;
     }
 
     /// `setCancelCallback`.
@@ -528,74 +504,39 @@ impl ScraperSearchComponent {
         grid.remove_entry(&(self.result_desc.clone() as ComponentRef));
         grid.remove_entry(&(self.result_list.clone() as ComponentRef));
 
-        // add them back depending on search type
-        if self.search_type == SearchType::AlwaysAcceptFirstResult {
-            // show name
-            grid.set_entry_ex(
-                self.result_name.clone(),
-                Vec2i::new(1, 0),
-                false,
-                true,
-                Vec2i::new(2, 1),
-                BORDER_TOP,
-                UpdateType::Always,
-            );
+        // add them back (NEVER_AUTO_ACCEPT's layout)
+        // fake row where name would be
+        grid.set_entry_ex(
+            gui_component::make(BasicComponent::default()),
+            Vec2i::new(1, 0),
+            false,
+            true,
+            Vec2i::new(2, 1),
+            BORDER_TOP,
+            UpdateType::Always,
+        );
 
-            // need a border on the bottom left
-            grid.set_entry_ex(
-                gui_component::make(BasicComponent::default()),
-                Vec2i::new(0, 2),
-                false,
-                false,
-                Vec2i::new(3, 1),
-                BORDER_BOTTOM,
-                UpdateType::Always,
-            );
+        // show result list on the right
+        grid.set_entry_ex(
+            self.result_list.clone(),
+            Vec2i::new(3, 0),
+            true,
+            true,
+            Vec2i::new(1, 3),
+            BORDER_LEFT | BORDER_TOP | BORDER_BOTTOM,
+            UpdateType::Always,
+        );
 
-            // show description on the right
-            grid.set_entry_ex(
-                self.desc_container.clone(),
-                Vec2i::new(3, 0),
-                false,
-                false,
-                Vec2i::new(1, 3),
-                BORDER_TOP | BORDER_BOTTOM,
-                UpdateType::Always,
-            );
-        } else {
-            // fake row where name would be
-            grid.set_entry_ex(
-                gui_component::make(BasicComponent::default()),
-                Vec2i::new(1, 0),
-                false,
-                true,
-                Vec2i::new(2, 1),
-                BORDER_TOP,
-                UpdateType::Always,
-            );
-
-            // show result list on the right
-            grid.set_entry_ex(
-                self.result_list.clone(),
-                Vec2i::new(3, 0),
-                true,
-                true,
-                Vec2i::new(1, 3),
-                BORDER_LEFT | BORDER_TOP | BORDER_BOTTOM,
-                UpdateType::Always,
-            );
-
-            // show description under image/info
-            grid.set_entry_ex(
-                self.desc_container.clone(),
-                Vec2i::new(1, 2),
-                false,
-                false,
-                Vec2i::new(2, 1),
-                BORDER_BOTTOM,
-                UpdateType::Always,
-            );
-        }
+        // show description under image/info
+        grid.set_entry_ex(
+            self.desc_container.clone(),
+            Vec2i::new(1, 2),
+            false,
+            false,
+            Vec2i::new(2, 1),
+            BORDER_BOTTOM,
+            UpdateType::Always,
+        );
         drop(grid);
         let w = self.desc_container.borrow().get_size().x;
         self.result_desc.borrow_mut().set_size(w, 0.0); // make desc text wrap at edge of container
@@ -618,8 +559,7 @@ impl ScraperSearchComponent {
         self.last_search = Some(params.clone());
         self.set_busy_text(tr("WORKING..."));
 
-        let multi_engine = self.search_type == SearchType::NeverAutoAccept;
-        let names = engine_names(params, multi_engine);
+        let names = engine_names(params);
         let several = names.len() > 1;
         self.engines = names
             .into_iter()
@@ -703,7 +643,7 @@ impl ScraperSearchComponent {
                         "Configured scraper is no longer available.\nPlease change the scraping source in the settings.",
                     ),
                     tr("FINISH"),
-                    self.skip_callback.clone(),
+                    None,
                     "",
                     None,
                     "",
@@ -721,10 +661,8 @@ impl ScraperSearchComponent {
                     true,
                     true,
                 );
-
-                if let Some(skip) = self.skip_callback.clone() {
-                    row.make_accept_input_handler(move || skip());
-                }
+                // (ES: `makeAcceptInputHandler(mSkipCallback)`, which no
+                // manual search sets)
 
                 self.result_list.borrow_mut().add_row(&row, false);
                 self.grid.borrow_mut().reset_cursor();
@@ -765,19 +703,6 @@ impl ScraperSearchComponent {
 
         self.block_accept = false;
         self.update_info_pane();
-
-        if self.search_type == SearchType::AlwaysAcceptFirstResult {
-            if self.scraper_results.is_empty() {
-                if let Some(skip) = self.skip_callback.clone() {
-                    skip();
-                }
-            } else {
-                let first = self.scraper_results[0].clone();
-                self.return_result(first);
-            }
-        } else if self.search_type == SearchType::AlwaysAcceptMatchingCrc {
-            // TODO
-        }
     }
 
     /// `onSearchError`.
@@ -795,7 +720,7 @@ impl ScraperSearchComponent {
                 }
             })),
             tr("SKIP"),
-            self.skip_callback.clone(),
+            None,
             tr("CANCEL"),
             self.cancel_callback.clone(),
         )));
@@ -822,12 +747,7 @@ impl ScraperSearchComponent {
 
     /// `updateInfoPane`.
     fn update_info_pane(&mut self) {
-        let mut i = self.get_selected_index();
-        if self.search_type == SearchType::AlwaysAcceptFirstResult
-            && !self.scraper_results.is_empty()
-        {
-            i = 0;
-        }
+        let i = self.get_selected_index();
 
         if i != -1 && self.scraper_results.len() as i32 > i {
             let res = &self.scraper_results[i as usize];
@@ -1037,41 +957,25 @@ impl GuiComponent for ScraperSearchComponent {
             let mut grid = self.grid.borrow_mut();
 
             // column widths
-            if self.search_type == SearchType::AlwaysAcceptFirstResult {
-                grid.set_col_width_perc(0, 0.02, true); // looks better when this is higher in auto mode
-            } else {
-                grid.set_col_width_perc(0, 0.01, true);
-            }
+            grid.set_col_width_perc(0, 0.01, true);
 
             grid.set_col_width_perc(1, 0.25, true);
             grid.set_col_width_perc(2, 0.25, true);
 
             // row heights
-            if self.search_type == SearchType::AlwaysAcceptFirstResult {
-                // show name
-                let h = font_height(&self.result_name) * 1.6 / grid.get_size().y;
-                grid.set_row_height_perc(0, h, true); // result name
-            } else {
-                grid.set_row_height_perc(0, 0.0825, true); // hide name but do padding
-            }
-
-            if self.search_type == SearchType::AlwaysAcceptFirstResult {
-                grid.set_row_height_perc(2, 0.2, true);
-            } else {
-                grid.set_row_height_perc(1, 0.505, true);
-            }
+            grid.set_row_height_perc(0, 0.0825, true); // hide name but do padding
+            grid.set_row_height_perc(1, 0.505, true);
         }
 
         let boxart_cell_scale = 0.9;
 
         // limit thumbnail size using setMaxHeight - we do this instead of letting mGrid call setSize because it maintains the aspect ratio
         // we also pad a little so it doesn't rub up against the metadata labels
-        let (col1, col2, col3, row1) = {
+        let (col1, col2, row1) = {
             let grid = self.grid.borrow();
             (
                 grid.get_col_width(1),
                 grid.get_col_width(2),
-                grid.get_col_width(3),
                 grid.get_row_height(1),
             )
         };
@@ -1083,15 +987,9 @@ impl GuiComponent for ScraperSearchComponent {
         self.resize_metadata();
 
         let desc_font_height = font_height(&self.result_desc);
-        if self.search_type != SearchType::AlwaysAcceptFirstResult {
-            self.desc_container
-                .borrow_mut()
-                .set_size(col1 * boxart_cell_scale + col2, desc_font_height * 3.0);
-        } else {
-            self.desc_container
-                .borrow_mut()
-                .set_size(col3 * boxart_cell_scale, desc_font_height * 8.0);
-        }
+        self.desc_container
+            .borrow_mut()
+            .set_size(col1 * boxart_cell_scale + col2, desc_font_height * 3.0);
 
         let w = self.desc_container.borrow().get_size().x;
         self.result_desc.borrow_mut().set_size(w, 0.0); // make desc text wrap at edge of container
@@ -1365,14 +1263,14 @@ pub(crate) mod tests {
         c.on_search_done(true);
     }
 
-    fn component(search_type: SearchType, log: &Log) -> Rc<RefCell<ScraperSearchComponent>> {
+    fn component(log: &Log) -> Rc<RefCell<ScraperSearchComponent>> {
         // ScreenScraper only, ES's single picture
         settings::set_string("DisabledManualScrapers", "TheGamesDB;HfsDB;IGDB;ArcadeDB");
         settings::set_string("ScrapperImageSrc", "box-2D");
         settings::set_string("ScrapperThumbSrc", "");
         settings::set_string("ScrapperLogoSrc", "");
-        let comp = ScraperSearchComponent::new(search_type);
-        let (accept, skip, cancel) = (log.clone(), log.clone(), log.clone());
+        let comp = ScraperSearchComponent::new();
+        let (accept, cancel) = (log.clone(), log.clone());
         {
             let mut c = comp.borrow_mut();
             c.set_accept_callback(Some(Rc::new(move |r: &ScraperSearchResult| {
@@ -1381,9 +1279,6 @@ pub(crate) mod tests {
                     r.mdl.get("name"),
                     r.mdl.get("image")
                 ));
-            })));
-            c.set_skip_callback(Some(Rc::new(move || {
-                skip.borrow_mut().push("skip".to_owned())
             })));
             c.set_cancel_callback(Some(Rc::new(move || {
                 cancel.borrow_mut().push("cancel".to_owned())
@@ -1415,8 +1310,7 @@ pub(crate) mod tests {
     fn browsing_results_updates_the_info_pane_and_a_accepts_the_selected_one() {
         let _fx = Fixture::new();
         let log = Log::default();
-        let comp = component(SearchType::NeverAutoAccept, &log);
-        assert_eq!(comp.borrow().get_search_type(), SearchType::NeverAutoAccept);
+        let comp = component(&log);
 
         done_with(
             &comp,
@@ -1461,10 +1355,10 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn no_results_offer_to_skip_or_report_a_missing_scraper() {
+    fn no_results_say_so_or_report_a_missing_scraper() {
         let _fx = Fixture::new();
         let log = Log::default();
-        let comp = component(SearchType::NeverAutoAccept, &log);
+        let comp = component(&log);
 
         done_with(&comp, Vec::new());
         assert_eq!(comp.borrow().result_list().borrow().size(), 1);
@@ -1476,9 +1370,9 @@ pub(crate) mod tests {
                 .get_help_prompts()
                 .contains(&accept_prompt())
         );
-        assert!(send(&comp, A));
-        assert_eq!(*log.borrow(), ["skip"]);
-        log.borrow_mut().clear();
+        // no skip callback in a manual search: A does nothing
+        send(&comp, A);
+        assert!(log.borrow().is_empty());
 
         // the configured scraper disappeared
         settings::set_string("Scraper", "Nope");
@@ -1494,27 +1388,10 @@ pub(crate) mod tests {
             );
             assert_eq!(msg.buttons()[0].borrow().get_text(), "FINISH");
         }
+        // FINISH only closes the box
         test_util::press(&test_util::keyboard(), A);
-        assert_eq!(*log.borrow(), ["skip"]);
-    }
-
-    #[test]
-    fn automatic_mode_accepts_the_first_result_or_skips() {
-        let _fx = Fixture::new();
-        let log = Log::default();
-        let comp = component(SearchType::AlwaysAcceptFirstResult, &log);
-
-        done_with(
-            &comp,
-            vec![result("Gradius", "Konami"), result("R-Type", "Irem")],
-        );
-        assert_eq!(*log.borrow(), ["accept Gradius image="]);
-        // the pane shows the first result although the list is not shown
-        assert_eq!(comp.borrow().info_texts()[0], "GRADIUS");
-
-        log.borrow_mut().clear();
-        done_with(&comp, Vec::new());
-        assert_eq!(*log.borrow(), ["skip"]);
+        assert_eq!(window::get_gui_stack_size(), 0);
+        assert!(log.borrow().is_empty());
     }
 
     #[test]
@@ -1529,7 +1406,7 @@ pub(crate) mod tests {
         let system = fx.system("megadrive", &[PlatformId::SegaMegaDrive], &["Sonic.zip"]);
         let game = test_util::child(system.get_root_folder(), "Sonic");
         let log = Log::default();
-        let comp = component(SearchType::NeverAutoAccept, &log);
+        let comp = component(&log);
 
         let params = ScraperSearchParams {
             system: system.clone(),
@@ -1592,7 +1469,7 @@ pub(crate) mod tests {
         let system = fx.system("megadrive", &[PlatformId::SegaMegaDrive], &["Sonic.zip"]);
         let game = test_util::child(system.get_root_folder(), "Sonic");
         let log = Log::default();
-        let comp = component(SearchType::NeverAutoAccept, &log);
+        let comp = component(&log);
         let params = ScraperSearchParams {
             system: system.clone(),
             game,
@@ -1656,7 +1533,8 @@ pub(crate) mod tests {
         // SKIP
         test_util::press(&cfg, RIGHT);
         test_util::press(&cfg, A);
-        assert_eq!(*log.borrow(), ["cancel", "skip"]);
+        assert_eq!(*log.borrow(), ["cancel"]);
+        assert_eq!(window::get_gui_stack_size(), 0);
         test_api_url::set(None);
     }
 
@@ -1672,7 +1550,7 @@ pub(crate) mod tests {
         );
         let game = test_util::child(system.get_root_folder(), "Sonic (USA)");
         let log = Log::default();
-        let comp = component(SearchType::NeverAutoAccept, &log);
+        let comp = component(&log);
         let params = Rc::new(RefCell::new(ScraperSearchParams {
             system,
             game,
@@ -1738,7 +1616,7 @@ pub(crate) mod tests {
         let system = fx.system("megadrive", &[PlatformId::SegaMegaDrive], &["Sonic.zip"]);
         let game = test_util::child(system.get_root_folder(), "Sonic");
         let log = Log::default();
-        let comp = component(SearchType::NeverAutoAccept, &log);
+        let comp = component(&log);
         settings::set_string("DisabledManualScrapers", "HfsDB;IGDB;ArcadeDB");
         let params = ScraperSearchParams {
             system,
@@ -1790,7 +1668,7 @@ pub(crate) mod tests {
     fn the_busy_text_names_the_media_downloaded() {
         let _fx = Fixture::new();
         let log = Log::default();
-        let comp = component(SearchType::NeverAutoAccept, &log);
+        let comp = component(&log);
         let text = || {
             let c = comp.borrow();
             let label = busy_text(&c.busy_anim).unwrap();
@@ -1812,7 +1690,7 @@ pub(crate) mod tests {
         let _fx = Fixture::new();
         let rec = crate::core::components::test_util::Recorder::install(1280, 720);
         let log = Log::default();
-        let comp = component(SearchType::NeverAutoAccept, &log);
+        let comp = component(&log);
         {
             let c = comp.borrow();
             let grid = c.grid().borrow();
@@ -1820,13 +1698,6 @@ pub(crate) mod tests {
             assert!((grid.get_col_width(1) - 1216.0 * 0.25).abs() < 1e-3);
             assert!((grid.get_row_height(0) - 420.0 * 0.0825).abs() < 1e-3);
             assert!((grid.get_row_height(1) - 420.0 * 0.505).abs() < 1e-3);
-        }
-        let auto = component(SearchType::AlwaysAcceptFirstResult, &log);
-        {
-            let c = auto.borrow();
-            let grid = c.grid().borrow();
-            assert!((grid.get_col_width(0) - 1216.0 * 0.02).abs() < 1e-3);
-            assert!((grid.get_row_height(2) - 420.0 * 0.2).abs() < 1e-3);
         }
 
         // blocked: a translucent rectangle over the component, then the
@@ -1850,7 +1721,7 @@ pub(crate) mod tests {
         use crate::core::components::test_util::use_blur_menu_theme;
         let _fx = Fixture::new();
         use_blur_menu_theme(true);
-        let c = ScraperSearchComponent::new(SearchType::NeverAutoAccept);
+        let c = ScraperSearchComponent::new();
         c.borrow_mut().set_size(1000.0, 500.0);
         {
             let c = c.borrow();
@@ -1863,7 +1734,7 @@ pub(crate) mod tests {
             ));
         }
         use_blur_menu_theme(false);
-        let c = ScraperSearchComponent::new(SearchType::NeverAutoAccept);
+        let c = ScraperSearchComponent::new();
         c.borrow_mut().set_size(1000.0, 500.0);
         let c = c.borrow();
         assert_eq!(c.result_name.borrow().get_color(), 0x777777FF);

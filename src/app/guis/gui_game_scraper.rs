@@ -10,9 +10,7 @@
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 
-use crate::app::components::scraper_search_component::{
-    AcceptCallback, ScraperSearchComponent, SearchType,
-};
+use crate::app::components::scraper_search_component::{AcceptCallback, ScraperSearchComponent};
 use crate::app::scrapers::scraper::{ScraperSearchParams, ScraperSearchResult};
 use crate::core::components::button_component::ButtonComponent;
 use crate::core::components::component_grid::ComponentGrid;
@@ -119,7 +117,7 @@ impl GuiGameScraper {
         // row 4 is a spacer
 
         // ScraperSearchComponent
-        let search = ScraperSearchComponent::new(SearchType::NeverAutoAccept);
+        let search = ScraperSearchComponent::new();
         grid.borrow_mut()
             .set_entry(search.clone(), Vec2i::new(0, 5), true, true);
 

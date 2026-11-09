@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
-title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, fast select, scrapers)
-description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiFastSelect, GuiGameScraper, GuiScraperMulti, GuiScraperStart, ScraperSearchComponent and AsyncReqComponent map to MiSTerStation's Rust modules, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
+title: Gamelist and scraper GUIs (game menu, options, filter, metadata editor, scrapers)
+description: How ES's GuiGamelistOptions, GuiGamelistFilter, GuiMetaDataEd, GuiGameScraper, GuiScraperStart and ScraperSearchComponent map to MiSTerStation's Rust modules, why GuiScraperMulti, GuiFastSelect and AsyncReqComponent are not ported, and how Batocera's game menu, list options, filter menu, metadata editor rows, dynamic collection editor and per-game options are added to them, with the ownership and re-entrancy design, the costs, the quirks kept and the deliberate differences.
 tags: [porting, es-app, guis, gamelist, metadata, filter, scraper, batocera, collections, options]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (G-1, G-2, G-4, G-7, C5, C7, F8, F11, N3, N4)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -46,13 +46,13 @@ quirks are kept and marked `// ES quirk:` in the code.
 | `guis/GuiGamelistOptions`[^es-options] | `app::guis::gui_gamelist_options::GuiGamelistOptions` |
 | `guis/GuiGamelistFilter`[^es-filter] | `app::guis::gui_gamelist_filter::GuiGamelistFilter` |
 | `guis/GuiMetaDataEd`[^es-mded] | `app::guis::gui_meta_data_ed` (`GuiMetaDataEd`, `Callback`) |
-| `guis/GuiFastSelect`[^es-fastselect] | `app::guis::gui_fast_select::GuiFastSelect` |
+| `guis/GuiFastSelect`[^es-fastselect] | not ported (see [Not ported](#not-ported)) |
 | Batocera `guis/GuiGameOptions`[^b-gameoptions] | `app::guis::gui_game_options::GuiGameOptions` (new) |
 | `guis/GuiGameScraper`[^es-gamescraper] | `app::guis::gui_game_scraper` (`GuiGameScraper`, `DoneFunc`) |
-| `guis/GuiScraperMulti`[^es-multi] | `app::guis::gui_scraper_multi::GuiScraperMulti` |
+| `guis/GuiScraperMulti`[^es-multi] | not ported (see [Not ported](#not-ported)) |
 | `guis/GuiScraperStart`[^es-start] | `app::guis::gui_scraper_start` (`GuiScraperStart`, `GameFilterFunc`) |
-| `components/ScraperSearchComponent`[^es-search] | `app::components::scraper_search_component` (`ScraperSearchComponent`, `SearchType`, `AcceptCallback`, `Callback`) |
-| `components/AsyncReqComponent`[^es-asyncreq] | `app::components::async_req_component` (`AsyncReqComponent`, `SuccessFunc`, `CancelFunc`) |
+| `components/ScraperSearchComponent`[^es-search] | `app::components::scraper_search_component` (`ScraperSearchComponent`, `AcceptCallback`, `Callback`) |
+| `components/AsyncReqComponent`[^es-asyncreq] | not ported (see [Not ported](#not-ported)) |
 
 ## Public API
 
@@ -65,23 +65,19 @@ Constructors return the GUI by value; push it with
 | `GuiGamelistOptions(window, system)` | `GuiGamelistOptions::new(&system)`; accessors `menu`, `jump_to_letter_list`, `list_sort` |
 | `GuiGamelistFilter(window, system)` | `GuiGamelistFilter::new(&system)`; `menu`, `filter_options` |
 | `GuiMetaDataEd(window, md, mdd, params, header, savedCallback, deleteFunc)` | `GuiMetaDataEd::new(&md_file, mdd, params, header, saved, delete)`: `md` (ES `&file->metadata`) is the file whose `metadata` is edited; `editors`, `list`, `button_grid`, `subtitle`, `has_changes` |
-| `GuiFastSelect(window, gamelist)` | `GuiFastSelect::new(&IGameListViewRef)`; `texts` |
 | Batocera `GuiGameOptions(window, game)` | `GuiGameOptions::new(&FileDataRef)`; `menu`, `has_advanced_game_options` |
 | Batocera `GuiGamelistFilter(window, filterIndex)` | `GuiGamelistFilter::new_collection(Rc<RefCell<CollectionFilter>>)`, `set_on_finalize` |
 | Batocera `GuiMenu::popGameConfigurationGui` / `popSystemConfigurationGui` | `gui_game_options::open_configuration(title, config_name, &system, Option<&game>)` |
 | `GuiGameScraper(window, params, doneFunc)` | `GuiGameScraper::new(params, done)`; `search`, `search_params`, `grid`, `titles` |
-| `GuiScraperMulti(window, searches, approveResults)` | `GuiScraperMulti::new(&VecDeque<ScraperSearchParams>, approve)`; `search_comp`, `progress_texts`, `totals`, `grid` |
 | `GuiScraperStart(window)` | `GuiScraperStart::new()`; `menu`, `systems`, `approve_results` |
-| `ScraperSearchComponent(window, type)` | `ScraperSearchComponent::new(SearchType) -> Rc<RefCell<_>>` (ES always `make_shared`s it); `search`, `stop`, `open_input_screen(&Rc<RefCell<ScraperSearchParams>>)`, `get_search_type`, `set_accept_callback`, `set_skip_callback`, `set_cancel_callback`, read accessors for tests |
-| `AsyncReqComponent(window, req, onSuccess, onCancel)` | `AsyncReqComponent::new(Rc<RefCell<HttpReq>>, success, cancel)` |
+| `ScraperSearchComponent(window, NEVER_AUTO_ACCEPT)` | `ScraperSearchComponent::new() -> Rc<RefCell<_>>` (ES always `make_shared`s it); `search`, `stop`, `open_input_screen(&Rc<RefCell<ScraperSearchParams>>)`, `set_accept_callback`, `set_cancel_callback`, read accessors for tests |
 
 ## Ownership and re-entrancy
 
 * `delete this` is `window::remove_gui(id)`; the GUI is dropped once the
   current event has been handled. ES's destructors
   (`~GuiGamelistOptions`: apply the sort, refresh the view after filter or
-  metadata changes; `~GuiScraperMulti`: reload every gamelist view) are
-  window close hooks (`window::set_close_hook`), run by `remove_gui`
+  metadata changes) are window close hooks (`window::set_close_hook`), run by `remove_gui`
   itself, at ES's `delete`: while the view controller and the systems
   still exist. They capture the shared state, not the GUI (which may be
   handling the event). Before, they were `Drop` implementations, run
@@ -103,10 +99,7 @@ Constructors return the GUI by value; push it with
   `input` / `update`): the same order of effects as ES's inline calls.
   Its own msgbox buttons (RETRY) and the search popup reach it through a
   weak self reference.
-* The accept / skip / cancel callbacks are called inline like ES.
-  `GuiScraperMulti`'s accept and skip start the next search on the same
-  (borrowed) component, so they run once the current event is handled
-  (`window::defer`), before anything else.
+* The accept / cancel callbacks are called inline like ES.
 * `mGrid.resetCursor()` after the INPUT / SKIP buttons runs after the
   button press (the grid is dispatching it).
 * "LAUNCH SYSTEM SCREENSAVER": `Window::startScreenSaver` tells every GUI
@@ -114,14 +107,14 @@ Constructors return the GUI by value; push it with
   press); start, render and `delete this` run together right after the
   press, in ES's order.
 * `ScraperSearchComponent::openInputScreen(params&)` writes the entered
-  name into the caller's params (`GuiGameScraper::mSearchParams`, the front
-  of `GuiScraperMulti`'s queue) before searching: those params are
+  name into the caller's params (`GuiGameScraper::mSearchParams`) before
+  searching: those params are
   `Rc<RefCell<ScraperSearchParams>>`.
 * `while(window->peekGui() != ViewController::get()) delete
   window->peekGui();` (metadata editor's START, `GuiScraperStart`'s START):
   `main` pushes the `ViewController` first[^es-main], so everything above
   the bottom GUI of the stack is removed.
-* `GuiGamelistOptions::new` and `GuiFastSelect::new` borrow the gamelist
+* `GuiGamelistOptions::new` borrows the gamelist
   view (`getGamelist()->getCursor()`): a view opening them from its own
   input must defer the push. `GuiGameOptions::new` reads no view.
 
@@ -141,12 +134,10 @@ Marked `// ES bug fixed:` in the code.
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `GuiScraperMulti::acceptResult` (`GuiScraperMulti.cpp:116`[^es-multi]) | `game->metadata = result.mdl` resets favorite, hidden, kidgame, sortname, playcount and lastplayed, and saves the gamelist at once (Batocera study, A5) | the user's flags, the sort name and the statistics are restored from the previous metadata (the single game scraper keeps the statistics too); the media paths are the result's, as in ES |
 | `ScraperSearchComponent::update` with `ScraperSearchHandle::update` (`ScraperSearchComponent.cpp:396-412`[^es-search]) | the second `status()` turns a failed search done: every network, quota or credential error shows "NO GAMES FOUND" | a failed search stays failed: `onSearchError` shows it with RETRY / SKIP / CANCEL (see [scrapers](/porting/app-scrapers.md), with the ScreenScraper 404 handled as no result) |
 | `GuiGamelistOptions::jumpToLetter` on a game with an empty name | `continue` without changing the bounds: endless loop | skipped (Batocera's search, which replaces the binary search) |
 | `GuiMetaDataEd::hasChanges` / `save` with an unset release date | `not-a-date-time` reads back from the date editor as a date: closing always asks "SAVE CHANGES?", and saving writes that date (1970) into the gamelist | a date editor holding the stored date read back is no change, and is not written; the editor shows an unset date empty (see [lists and editors](/porting/core-components-lists.md)) |
-| `GuiFastSelect` scrolling up from "A" | `size_t` wraps, `substr` throws, ES terminates | goes to "Z" |
-| Accept / skip callback unset | `std::bad_function_call` | nothing happens (the GUIs always set them) |
+| Accept callback unset; "NO GAMES FOUND - SKIP" accepted (`GuiGameScraper` sets no skip callback) | `std::bad_function_call` | nothing happens |
 
 ## ES quirks kept
 
@@ -157,16 +148,10 @@ Marked `// ES bug fixed:` in the code.
   the container) instead of `mDescContainer`; `resizeMetadata` compares
   label widths with the previous maximum plus its 6 px padding;
   `render` ignores visibility.
-* `ALWAYS_ACCEPT_MATCHING_CRC` (GuiScraperStart's "User decides on
-  conflicts", on by default) is a `// TODO` in ES: nothing is accepted
-  automatically.
 * An HTTP error status is a successful download (curl without
   `FAILONERROR`): the thumbnail / image is whatever the server answered.
 * `GuiGameScraper` pauses the power saver; only B resumes it (CANCEL and
   accepting don't).
-* `GuiScraperMulti::acceptResult` still replaces the rest of the metadata
-  (video, marquee, thumbnail, an edited name...) with the result's (the
-  owner's decision of 2026-11-04 for the media paths).
 * `GuiGamelistFilter`: the last one (not full) or two (kid) filter
   declarations are skipped by position; every type gets an option list
   (and a `setFilter` on BACK) even when it has no key and no row; B applies
@@ -179,12 +164,13 @@ Marked `// ES bug fixed:` in the code.
   of a collection entry. (ES's jump-to letters, from the sort name between
   `!` and `_` under the name sort only, are replaced by Batocera's, see
   below.)
-* `GuiFastSelect` (never opened by ES): the initial letter is the
-  case-sensitive first byte of the name (lowercase names start at "A"),
-  the cursor search uses names (not sort names), an empty name counts as
-  "A".
-* `AsyncReqComponent` (never used by ES): `render` ignores the parent
-  transform, visibility and children; every input is consumed.
+
+## Not ported
+
+| ES | Why |
+|---|---|
+| `GuiScraperMulti`[^es-multi] and the automatic modes of `ScraperSearchComponent` (`ALWAYS_ACCEPT_FIRST_RESULT`, `ALWAYS_ACCEPT_MATCHING_CRC`, `getSearchType`, `setSkipCallback`)[^es-search] | Batocera's background scraper (`threaded_scraper`, see [scrapers](/porting/app-scrapers.md)) replaced the modal multi-game scraper: SCRAPE NOW never opens it, and the automatic modes and the skip callback only served it. A documented deviation; the scraped metadata merge keeps the user's flags and statistics there (`MetaDataList::import_scraped_metadata`) |
+| `GuiFastSelect`[^es-fastselect], `AsyncReqComponent`[^es-asyncreq] | ES compiles them but never constructs them: deleting them changes nothing observable |
 
 ## Deliberate differences
 
@@ -224,7 +210,6 @@ added with the menu framework and only show with a theme styling them
 | G-4, F2, F11, N3, N4, C5 entries | `app::guis::gui_gamelist_options` (`initial_letter`, `entries_letters`, `is_dynamic_collection`) |
 | F9 menu, C5 editor | `app::guis::gui_gamelist_filter` (`GuiGamelistFilter::new_collection`, `set_on_finalize`) |
 | G-2 | `app::guis::gui_meta_data_ed` (`editor_keys`) |
-| F1, F2 in the fast select | `app::guis::gui_fast_select` |
 
 ### Game menu (G-1, G-7, C7, F8)
 
@@ -437,15 +422,13 @@ letters, the sort applied on close, filter and
 metadata refreshes, launching the screensaver; the filter rows per UI
 mode, popup selection, reset and apply; the metadata editor's rows,
 editors, text popups, switch, save (index, collections, gamelist
-written), close prompts (B, START, NO / YES), delete and scrape; the fast
-select's letter repeat timing, sorts and cursor; the scraper flows
+written), close prompts (B, START, NO / YES), delete and scrape; the
+scraper flows
 against local servers (search, info pane, thumbnail, image download and
 accept, failed search shown with RETRY / CANCEL, failed download with
 SKIP, input screen
-and name override, automatic mode, approve mode with SKIP / STOP, the
-summary messages, gamelist saving with the user's flags and statistics
-kept, the start screen's filters, systems and
-platform warning); `AsyncReqComponent` success and cancel. Batocera's additions: the game
+and name override, the start screen's filters, systems and
+platform warning). Batocera's additions: the game
 menu's rows per game, folder and UI mode, launching and closing, the
 favorites and custom collection toggles (quiet edit mode, list of
 collections), deleting a game, FIND SIMILAR GAMES (relevance order, the
@@ -460,7 +443,7 @@ type) and the dynamic collection editor (text, systems, saved file,
 finalize); the metadata editor's Batocera rows, tags and genres (ids
 computed in memory, genre text rewritten), media paths (relative display,
 copy of an outside file), the unset release date and the scrape keeping
-the user's flags and media; the fast select's sorts and remembered sort.
+the user's flags and media.
 `cargo fmt
 --check`, `cargo build`, `cargo build --no-default-features`, `cargo
 test`, `cargo clippy --all-targets -- -D warnings`, the ARMv7 `cargo

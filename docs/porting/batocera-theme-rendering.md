@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -265,8 +265,8 @@ random quads of the other span tests filtered one time in four,
 | `menu_component.rs` | `MenuFrameShader` (the `menuShader` layer under a menu or popup frame); the themed frame, title, rows and arrow |
 | `menu_theme.rs` | the bridge from `theme_data::menu` (`MenuTheme::from_data`, `themed`, `apply_frame`, the themed fonts) |
 | `component_list.rs` (`render_themed`), `component_grid.rs`, `button_component.rs`, `switch_component.rs`, `slider_component.rs`, `option_list_component.rs`, `text_edit_component.rs`, `busy_component.rs`, `async_notification_component.rs`; `GuiComponent::set_menu_color` and its overrides (texts, images, controls, description entries, date editors) | the controls' menu look |
-| `src/core/guis/` (`gui_msg_box.rs`, `gui_text_edit_popup.rs`, `gui_text_edit_popup_keyboard.rs`, `gui_detect_device.rs`, `gui_input_config.rs`), `src/app/guis/` (`gui_menu.rs`, `gui_meta_data_ed.rs`, `gui_game_scraper.rs`, `gui_scraper_multi.rs`, `gui_save_state.rs`, `gui_info_popup.rs`), `volume_info_component.rs`, `async_notification_component.rs` | themed frames, titles and texts; the `menuShader` layer under the popups, the scrapers, the save-state picker and the metadata editor |
-| `src/app/guis/` option menus (`gui_settings.rs`, `gui_menu.rs`, the collection, random collection, screensaver, game list options and filter menus, `gui_scraper_start.rs`, `gui_file_browser.rs`, `gui_game_options.rs`, the RetroAchievements menus, `gui_fast_select.rs`), `src/app/components/scraper_search_component.rs`, `option_list_component.rs` | Batocera's layout (`menu_position`, full-screen menus, title images) and the menu theme's fonts and colors |
+| `src/core/guis/` (`gui_msg_box.rs`, `gui_text_edit_popup.rs`, `gui_text_edit_popup_keyboard.rs`, `gui_detect_device.rs`, `gui_input_config.rs`), `src/app/guis/` (`gui_menu.rs`, `gui_meta_data_ed.rs`, `gui_game_scraper.rs`, `gui_save_state.rs`, `gui_info_popup.rs`), `volume_info_component.rs`, `async_notification_component.rs` | themed frames, titles and texts; the `menuShader` layer under the popups, the scrapers, the save-state picker and the metadata editor |
+| `src/app/guis/` option menus (`gui_settings.rs`, `gui_menu.rs`, the collection, random collection, screensaver, game list options and filter menus, `gui_scraper_start.rs`, `gui_file_browser.rs`, `gui_game_options.rs`, the RetroAchievements menus), `src/app/components/scraper_search_component.rs`, `option_list_component.rs` | Batocera's layout (`menu_position`, full-screen menus, title images) and the menu theme's fonts and colors |
 | `src/core/renderer/mod.rs`, `software.rs` | `push_screen_effect`, `capture_frame`, `record_offscreen` / `record_offscreen_into`, `rasterize_recorded`, `software::rasterize` / `rasterize_area`, the effect-aware present |
 | `src/core/backend/fbdev.rs` | `Blitter::set_screen_effects`: effects folded into the framebuffer copy |
 | `src/core/resources/texture_resource.rs` | `TextureResource::baked`: cached baked variants counted in `MaxVRAM`; share ids (`shared`); animation frames (`set_frame_pixels`) and their memory |
@@ -1121,8 +1121,7 @@ of `GuiMsgBox`, the text-edit popups and keyboard, `GuiDetectDevice`,
   file name); `None` otherwise (every RetroPie theme: one `None` test per
   draw). `MenuComponent`, `GuiMsgBox`, ES's text-edit popup, the
   on-screen keyboard, `GuiDetectDevice`, `GuiInputConfig`,
-  `GuiMetaDataEd`, `BusyComponent`, `GuiGameScraper`,
-  `GuiScraperMulti`, `GuiSaveState`, the volume box, the notification
+  `GuiMetaDataEd`, `BusyComponent`, `GuiGameScraper`, `GuiSaveState`, the volume box, the notification
   cards and the info popups (ES's and Batocera's toasts) hold one; their
   `render` draws the layer first, then their frame and content as ES.
   The theme installer is a menu (it has the menu's).
@@ -1577,8 +1576,7 @@ full-screen device window (`gui_detect_device`), the keyboard's
 full-screen rule on the output (`gui_text_edit_popup_keyboard`). The
 popups' layers and colors: the volume box (`volume_info_component`), the
 cards (`async_notification_component`), the toasts and ES's popup
-(`gui_info_popup`), the game and multi scrapers (`gui_game_scraper`,
-`gui_scraper_multi`), the save-state picker (`gui_save_state`); the
+(`gui_info_popup`), the game scraper (`gui_game_scraper`), the save-state picker (`gui_save_state`); the
 application GUIs' fonts and colors (`gui_general_screensaver_options`,
 `scraper_search_component`).
 
