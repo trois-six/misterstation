@@ -4,7 +4,7 @@ title: Lists, grids, menus and editors
 description: How ES's IList, ComponentList, ComponentGrid, MenuComponent, ScrollableContainer, OptionListComponent, TextEditComponent, DateTimeComponent and DateTimeEditComponent map to MiSTerStation's Rust modules, with the API, the quirks kept and the deviations.
 tags: [porting, es-core, components, lists, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
 sources:
   - { id: es-ilist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/IList.h, title: IList.h }
   - { id: es-list, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentList.cpp, title: ComponentList.cpp }
@@ -180,6 +180,7 @@ comparisons use the allocation address so they work on borrowed cells.
 | `DateTimeEditComponent::getDisplayString`, `DISP_DATE` | an unset date (`not-a-date-time`, time 0) shows time 0's local date (01/01/1970) | shown empty, the component keeps the size of that date (layout unchanged); a date read back as time 0 also shows empty, which includes 1970-01-01 in time zones east of UTC (negative times are clamped to 0) |
 | `TextEditComponent::setCursor` past the end / inside a character | stored as is: a later insert throws (crash) or breaks UTF-8 | clamped to the end / the character start |
 | `ScrollableContainer::mAtEnd`, `TextEditComponent::mCursorRepeatTimer` | uninitialized (undefined behavior) | `false` / `0` |
+| `ImageGridComponent::calcGridDimension` | a gridtile size of 0 gives infinite columns (`(int)INFINITY` is undefined, the extra tiles then overflow); a tiny size or a huge `autoLayout` gives millions of tiles, each themed: the frontend hangs, then runs out of memory | each dimension is clamped to `MAX_GRID_DIMENSION` (64, tiles of 30 pixels on a 1920 pixel screen) before the extra tiles, with an error logged |
 
 ## ES quirks kept
 

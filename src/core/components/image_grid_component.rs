@@ -39,6 +39,10 @@ use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 /// columns) to buffer texture loading.
 pub const EXTRAITEMS: i32 = 2;
 
+/// The most tiles per row or column (not in ES): real grids have about
+/// ten; 64 already means tiles of 30 pixels on a 1920 pixel wide screen.
+pub const MAX_GRID_DIMENSION: i32 = 64;
+
 /// The animation slot used for the camera.
 const CAMERA_ANIMATION_SLOT: usize = 2;
 
@@ -848,6 +852,27 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         // Ceil y dim so we can display partial last row
         self.grid_dimension = Vec2i::new(grid_dimension.x as i32, grid_dimension.y.ceil() as i32);
 
+        // ES bug fixed: a tile size of 0 (or a tiny one, or a huge
+        // autoLayout) gave infinite or millions of columns: `(int)INFINITY`
+        // is undefined, the extra tiles below overflowed, and creating a
+        // million themed tiles hung the frontend until it ran out of memory
+        let clamped = Vec2i::new(
+            self.grid_dimension
+                .x
+                .clamp(-MAX_GRID_DIMENSION, MAX_GRID_DIMENSION),
+            self.grid_dimension
+                .y
+                .clamp(-MAX_GRID_DIMENSION, MAX_GRID_DIMENSION),
+        );
+        if clamped != self.grid_dimension {
+            log::error!(
+                "Theme defined grid dimension {} x {} above {MAX_GRID_DIMENSION}",
+                self.grid_dimension.x,
+                self.grid_dimension.y
+            );
+            self.grid_dimension = clamped;
+        }
+
         // Grid dimension validation
         if self.grid_dimension.x < 1 {
             log::error!("Theme defined grid X dimension below 1");
@@ -1464,6 +1489,36 @@ mod tests {
         // 3 columns, 2 rows + 2 above + 2 below
         assert_eq!(g.grid_dimension(), Vec2i::new(3, 6));
         drop(dir);
+    }
+
+    #[test]
+    fn tile_counts_are_bounded() {
+        // ES bug fixed: a tile size of 0 gave infinite columns
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        for (tile, layout) in [
+            ("0 0", ""),
+            ("0.0001 0.0001", ""),
+            ("0.1 0.1", "<autoLayout>100000 1000000</autoLayout>"),
+        ] {
+            let theme = test_util::theme(&format!(
+                r#"<view name="grid">
+                    <imagegrid name="gamegrid">
+                        <margin>0 0</margin><size>0.4 0.4</size>{layout}
+                    </imagegrid>
+                    <gridtile name="default"><size>{tile}</size></gridtile>
+                </view>"#
+            ));
+            let mut g = Grid::new();
+            g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+            let gd = g.grid_dimension();
+            assert_eq!(
+                gd,
+                Vec2i::new(MAX_GRID_DIMENSION, MAX_GRID_DIMENSION + 2 * EXTRAITEMS),
+                "{tile} {layout}"
+            );
+            assert_eq!(g.tiles().len(), (gd.x * gd.y) as usize);
+        }
     }
 
     #[test]
