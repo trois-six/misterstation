@@ -3659,6 +3659,53 @@ mod tests {
         }
     }
 
+    /// The static frame of [`bench_scenes`] (all four, one over the
+    /// other, recorded through the renderer with a translation): drawn
+    /// once, then recorded and compared again `BENCH_N` times (10 by
+    /// default) with nothing to repaint, what every frame of a static
+    /// screen costs (`cargo test --release bench_static_frame -- --ignored
+    /// --nocapture`; under callgrind or qemu-arm with `BENCH_N=0` and
+    /// `BENCH_N=1` for the instructions of one frame).
+    #[test]
+    #[ignore]
+    fn bench_static_frame() {
+        let (w, h) = (1280, 720);
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10);
+        let scenes = bench_scenes();
+        let probe = setup(w, h);
+        let mut trans = crate::core::math::Transform::IDENTITY;
+        trans.translate(crate::core::math::Vec3::new(10.0, 0.0, 0.0));
+        let frame = || {
+            renderer::set_matrix(&trans);
+            for (_, list) in &scenes {
+                for (cmd, verts) in list.iter() {
+                    renderer::push_clip_rect(
+                        Vec2i::new(cmd.clip.x, cmd.clip.y),
+                        Vec2i::new(cmd.clip.w, cmd.clip.h),
+                    );
+                    renderer::bind_texture(cmd.texture.as_ref());
+                    renderer::draw_triangle_strips_ex(verts, cmd.src, cmd.dst);
+                    renderer::pop_clip_rect();
+                }
+            }
+            renderer::swap_buffers()
+        };
+        frame();
+        let presented = probe.dirty.borrow().len();
+        let start = std::time::Instant::now();
+        for _ in 0..n {
+            assert_eq!(frame(), renderer::Swap::Unchanged);
+        }
+        assert_eq!(probe.dirty.borrow().len(), presented);
+        println!(
+            "static frame: {:.3} ms",
+            start.elapsed().as_secs_f64() * 1000.0 / f64::from(n.max(1))
+        );
+    }
+
     /// Times the general pixel loop and the specialized spans on
     /// [`bench_scenes`] (`cargo test --release bench_spans -- --ignored
     /// --nocapture`; under qemu-arm for an ARM estimate), and prints a
