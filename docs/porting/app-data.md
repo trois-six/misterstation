@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:50:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -704,6 +704,26 @@ on the DE10-Nano either way. Cost when collections are off: none (a
 source game's buffers and keys cost what they cost before, plus the 16
 bytes of `Arc` / `Rc` counters per path and per value buffer, against
 the 72 bytes of offsets and 8 bytes of path capacity saved).
+
+The by-file-name maps hash with FxHash instead of SipHash (wave 6,
+phase B): their keys are the file names and paths of the user's own
+folders, with no hash flooding to resist, and every game is hashed when
+scanned, when its gamelist entry is found and when it joins a
+collection. Nothing is produced in their order (SipHash's is random per
+process). `huge-startup` (20,010 games): 1,138.5 M -> 1,100.7 M
+instructions to the first frame, 388.7 M -> 360.0 M on the main thread
+(`add_child` 68.8 M -> 35.4 M), about 60 ms on the DE10-Nano.
+
+Not done (start-up and memory review, #7 and #8): descriptions stored
+compressed, and collection entries pointing at their game instead of
+being whole `FileData`s. `MetaDataList::get` returns a `&str` borrowed
+from the list's buffer to every reader (views, sorts, the text filter,
+saving); a compressed description needs either a decompressed copy
+kept per list (the memory back once a game was shown or searched) or
+`get` returning an owned or guarded string at every call site. On the
+`huge` home the metadata values are 12.2 MB at the heap's peak (about
+600 bytes per game, mostly the descriptions); the fixture's repeated
+text would overstate what deflate saves on real descriptions.
 
 ### Start-up heap peak (threaded loading)
 

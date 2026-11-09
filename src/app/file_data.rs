@@ -42,6 +42,7 @@
 use std::borrow::Cow;
 use std::cell::{Cell, Ref, RefCell};
 use std::collections::HashMap;
+use std::hash::BuildHasherDefault;
 use std::path::Path;
 use std::rc::{Rc, Weak};
 
@@ -58,6 +59,7 @@ use crate::app::system_data::{
 use crate::app::views::ui_mode_controller;
 use crate::core::backend::EventSource;
 use crate::core::locale::{self, tr};
+use crate::core::utils::fx_hasher::FxHasher;
 use crate::core::utils::{file_system_util, string_util, time_util};
 use crate::core::{
     gui_component, input_manager, mame_names, platform, scripting, settings, system_conf, window,
@@ -131,8 +133,14 @@ impl std::hash::Hash for ChildKey {
 
 /// `std::map<std::string, FileData*> mChildrenByFilename`: a folder's
 /// children by [`get_key`](FileData::get_key). Looked up with any string.
+///
+/// Hashed with FxHash, not SipHash: the keys are file names and paths of
+/// the user's own folders (no hash flooding to resist), and every game is
+/// hashed when it is scanned, when its gamelist entry is found and when
+/// it joins a collection (SipHash cost about 2 % of start-up). Nothing is
+/// produced in the map's order (SipHash's is random per process).
 #[derive(Default)]
-pub struct ChildrenByFilename(HashMap<ChildKey, FileDataRef>);
+pub struct ChildrenByFilename(HashMap<ChildKey, FileDataRef, BuildHasherDefault<FxHasher>>);
 
 impl ChildrenByFilename {
     /// The child whose key is `key`.
