@@ -8,7 +8,7 @@ use std::rc::Rc;
 
 use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
-    FolderPreviewHosts, MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade,
+    FolderPreviewHosts, MetaDataPanel, fade_components, info_panel_game, register_fade,
     show_folder_preview,
 };
 use super::game_binding::GameBindingSource;
@@ -196,11 +196,9 @@ impl GridGameListView {
         self.cursor_changed.set(false);
         let file = {
             let grid = self.grid.borrow();
-            if grid.size() == 0 || is_scrolling_without_medias(grid.is_scrolling()) {
-                None
-            } else {
-                Some(grid.get_selected().clone())
-            }
+            info_panel_game(grid.size(), grid.is_scrolling(), || {
+                grid.get_selected().clone()
+            })
         };
         // Batocera (X2): `FileData::setSelectedGame` for the game the panel
         // shows (none while scrolling fast, unless `ScrollLoadMedias` asks

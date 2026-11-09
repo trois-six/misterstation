@@ -460,6 +460,59 @@ pub fn fade_components(fades: &mut ComponentAnimations, fading_out: bool) {
     }
 }
 
+/// The `applyTheme` of the info panel's `md_thumbnail`, `md_marquee` and
+/// `md_image` (in this order) in the detailed, video and carousel views.
+pub(crate) fn apply_media_themes(
+    theme: &Rc<ThemeData>,
+    view: &str,
+    thumbnail: &Rc<RefCell<ImageComponent>>,
+    marquee: &Rc<RefCell<ImageComponent>>,
+    image: &Rc<RefCell<ImageComponent>>,
+) {
+    use theme_flags::*;
+    let panel = POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE;
+    thumbnail
+        .borrow_mut()
+        .apply_theme(theme, view, "md_thumbnail", panel);
+    marquee
+        .borrow_mut()
+        .apply_theme(theme, view, "md_marquee", panel);
+    image
+        .borrow_mut()
+        .apply_theme(theme, view, "md_image", panel);
+}
+
+/// Batocera: `md_marquee` is one of the info panel's media images
+/// (`BatoceraDetails`, the wheel as its fallback); its views have no
+/// marquee of ES's, which would draw it a second time: with a `batocera`
+/// theme, ES's marquee is hidden and emptied (the image of a RetroPie
+/// theme shown before).
+pub(crate) fn hide_es_marquee_with_batocera_themes(
+    theme: &ThemeData,
+    marquee: &Rc<RefCell<ImageComponent>>,
+) {
+    if theme.is_batocera() {
+        let mut marquee = marquee.borrow_mut();
+        marquee.set_visible(false);
+        marquee.set_image("", false);
+    }
+}
+
+/// The game the info panel shows: the list's selected game, none when
+/// the list is empty or scrolls fast without media
+/// ([`is_scrolling_without_medias`]).
+pub(crate) fn info_panel_game(
+    size: i32,
+    scrolling: bool,
+    selected: impl FnOnce() -> FileDataRef,
+) -> Option<FileDataRef> {
+    if size == 0 || is_scrolling_without_medias(scrolling) {
+        None
+    } else {
+        Some(selected())
+    }
+}
+
 /// Whether the info panel waits for the list to stop: the list scrolls
 /// fast, and Batocera's `ScrollLoadMedias` (M8, off by default: ES) does
 /// not ask for the media during fast scrolls.
@@ -725,11 +778,9 @@ impl DetailedGameListView {
         self.cursor_changed.set(false);
         let file = {
             let list = self.basic.list.borrow();
-            if list.size() == 0 || is_scrolling_without_medias(list.is_scrolling()) {
-                None
-            } else {
-                Some(list.get_selected().clone())
-            }
+            info_panel_game(list.size(), list.is_scrolling(), || {
+                list.get_selected().clone()
+            })
         };
         // Batocera (X2): `FileData::setSelectedGame` for the game the panel
         // shows (none while scrolling fast, unless `ScrollLoadMedias` asks
@@ -817,24 +868,7 @@ impl DetailedGameListView {
 
         use theme_flags::*;
         let name = self.get_name();
-        self.thumbnail.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_thumbnail",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.marquee.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_marquee",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.image.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_image",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
+        apply_media_themes(theme, name, &self.thumbnail, &self.marquee, &self.image);
         self.md
             .name
             .borrow_mut()
@@ -849,15 +883,7 @@ impl DetailedGameListView {
         self.batocera
             .on_theme_changed(theme, name, &mut self.basic.simple.base);
 
-        // Batocera: `md_marquee` is one of the info panel's media images
-        // (`BatoceraDetails`, the wheel as its fallback); its views have no
-        // marquee of ES's, which would draw it a second time
-        if theme.is_batocera() {
-            let mut marquee = self.marquee.borrow_mut();
-            marquee.set_visible(false);
-            // the image of a RetroPie theme shown before
-            marquee.set_image("", false);
-        }
+        hide_es_marquee_with_batocera_themes(theme, &self.marquee);
 
         self.basic.simple.base.sort_children();
     }

@@ -21,8 +21,8 @@ use std::rc::Rc;
 
 use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
-    FolderPreviewHosts, MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade,
-    show_folder_preview,
+    FolderPreviewHosts, MetaDataPanel, apply_media_themes, fade_components, info_panel_game,
+    register_fade, show_folder_preview,
 };
 use super::game_binding::{self, TemplateBindingSource};
 use super::game_name_formatter::GameNameFormatter;
@@ -192,11 +192,9 @@ impl CarouselGameListView {
 
         let file = {
             let list = self.list.borrow();
-            if list.size() == 0 || is_scrolling_without_medias(list.is_scrolling()) {
-                None
-            } else {
-                Some(list.get_selected().clone())
-            }
+            info_panel_game(list.size(), list.is_scrolling(), || {
+                list.get_selected().clone()
+            })
         };
         // Batocera (X2): `FileData::setSelectedGame` for the game the panel
         // shows (every game with `ScrollLoadMedias`), while shown
@@ -281,15 +279,7 @@ impl CarouselGameListView {
             .apply_theme(theme, name, "gamecarousel", ALL);
 
         let panel = POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE;
-        self.thumbnail
-            .borrow_mut()
-            .apply_theme(theme, name, "md_thumbnail", panel);
-        self.marquee
-            .borrow_mut()
-            .apply_theme(theme, name, "md_marquee", panel);
-        self.image
-            .borrow_mut()
-            .apply_theme(theme, name, "md_image", panel);
+        apply_media_themes(theme, name, &self.thumbnail, &self.marquee, &self.image);
         self.md
             .name
             .borrow_mut()

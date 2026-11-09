@@ -10,8 +10,8 @@ use std::rc::Rc;
 use super::basic_game_list_view::{BasicGameListView, BasicGameListViewImpl};
 use super::batocera_details::{BatoceraPanel, FolderGrid, md_video_flags, view_video_snapshot};
 use super::detailed_game_list_view::{
-    FolderPreviewHosts, MetaDataPanel, fade_components, is_scrolling_without_medias, register_fade,
-    show_folder_preview,
+    FolderPreviewHosts, MetaDataPanel, apply_media_themes, fade_components,
+    hide_es_marquee_with_batocera_themes, info_panel_game, register_fade, show_folder_preview,
 };
 use super::i_game_list_view::{self, ComponentAnimations, IGameListView, add_child};
 use super::i_simple_game_list_view::{ISimpleGameListView, SimpleGameListView};
@@ -179,11 +179,9 @@ impl VideoGameListView {
         self.cursor_changed.set(false);
         let file = {
             let list = self.basic.list.borrow();
-            if list.size() == 0 || is_scrolling_without_medias(list.is_scrolling()) {
-                None
-            } else {
-                Some(list.get_selected().clone())
-            }
+            info_panel_game(list.size(), list.is_scrolling(), || {
+                list.get_selected().clone()
+            })
         };
         // Batocera (X2): `FileData::setSelectedGame` for the game the panel
         // shows (none while scrolling fast, unless `ScrollLoadMedias` asks
@@ -276,24 +274,7 @@ impl VideoGameListView {
 
         use theme_flags::*;
         let name = self.get_name();
-        self.thumbnail.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_thumbnail",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.marquee.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_marquee",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
-        self.image.borrow_mut().apply_theme(
-            theme,
-            name,
-            "md_image",
-            POSITION | SIZE | Z_INDEX | ROTATION | VISIBLE,
-        );
+        apply_media_themes(theme, name, &self.thumbnail, &self.marquee, &self.image);
         // Batocera: `ALL ^ PATH` with its themes (the picture's effects)
         self.video.borrow_mut().apply_theme(
             theme,
@@ -316,15 +297,7 @@ impl VideoGameListView {
         self.batocera
             .on_theme_changed(theme, name, &mut self.basic.simple.base);
 
-        // Batocera: `md_marquee` is one of the info panel's media images
-        // (`BatoceraDetails`, the wheel as its fallback); its views have no
-        // marquee of ES's, which would draw it a second time
-        if theme.is_batocera() {
-            let mut marquee = self.marquee.borrow_mut();
-            marquee.set_visible(false);
-            // the image of a RetroPie theme shown before
-            marquee.set_image("", false);
-        }
+        hide_es_marquee_with_batocera_themes(theme, &self.marquee);
 
         self.basic.simple.base.sort_children();
     }
