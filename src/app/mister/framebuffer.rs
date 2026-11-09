@@ -35,6 +35,7 @@
 //! * the console: F9 makes VT1 active and fbcon would draw the login prompt
 //!   over us, so the active VT is put in `KD_GRAPHICS` while we draw.
 
+use std::cell::{Cell, RefCell};
 use std::fs;
 use std::io;
 use std::os::fd::OwnedFd;
@@ -267,9 +268,88 @@ pub fn pids_by_comm(comm: &str) -> Vec<i32> {
         .collect()
 }
 
+/// Main_MiSTer's `comm`.
+const MAIN_COMM: &str = "MiSTer";
+
 /// PIDs of Main_MiSTer (`comm` is `MiSTer`).
 pub fn main_pids() -> Vec<i32> {
-    pids_by_comm("MiSTer")
+    pids_by_comm(MAIN_COMM)
+}
+
+/// Whether process `pid` runs and is named `comm`.
+fn process_is(pid: i32, comm: &str) -> bool {
+    fs::read_to_string(format!("/proc/{pid}/comm")).is_ok_and(|c| c.trim_end() == comm)
+}
+
+/// The Main process that has our keyboard open, remembered between the
+/// periodic checks: finding it scans every process's `comm` and Main's
+/// open fds (150 to 400 syscalls on a MiSTer), checking it again is one
+/// `comm` read. Main gets a new pid when it restarts (`app_restart` forks
+/// and `exec`s), which makes it scan again.
+struct MainWatch {
+    comm: &'static str,
+    pid: Cell<Option<i32>>,
+}
+
+impl MainWatch {
+    fn new(comm: &'static str) -> Self {
+        Self {
+            comm,
+            pid: Cell::new(None),
+        }
+    }
+
+    /// Whether a process named `comm` has `node` open. `verify`: look
+    /// again, not trusting the remembered process (a state change is
+    /// about to be acted on).
+    fn has_open(&self, node: &Path, verify: bool) -> bool {
+        if !verify
+            && let Some(pid) = self.pid.get()
+            && process_is(pid, self.comm)
+        {
+            return true;
+        }
+        let found = pids_by_comm(self.comm)
+            .into_iter()
+            .find(|&pid| process_has_open(pid, node));
+        self.pid.set(found);
+        found.is_some()
+    }
+}
+
+/// `/tmp/CORENAME`, read again only when it was rewritten (an inotify
+/// watch on `/tmp`, one fd; read without a watch when none could be
+/// made).
+struct CoreName {
+    path: PathBuf,
+    watch: Option<super::launcher::CoreNameWatcher>,
+    value: RefCell<Option<String>>,
+    stale: Cell<bool>,
+}
+
+impl CoreName {
+    fn new(path: PathBuf) -> Self {
+        let watch = super::launcher::CoreNameWatcher::new(&path)
+            .map_err(|e| log::warn!("MiSTer: {} not watched: {e}", path.display()))
+            .ok();
+        Self {
+            path,
+            watch,
+            value: RefCell::new(None),
+            stale: Cell::new(true),
+        }
+    }
+
+    fn get(&self) -> Option<String> {
+        let Some(watch) = &self.watch else {
+            return read_core_name(&self.path);
+        };
+        // an error reading the watch: read the file, as without one
+        if watch.changed().unwrap_or(true) || self.stale.replace(false) {
+            *self.value.borrow_mut() = read_core_name(&self.path);
+        }
+        self.value.borrow().clone()
+    }
 }
 
 /// Whether process `pid` has `node` open.
@@ -601,6 +681,8 @@ pub struct FbOwner {
     console: Option<ConsoleGuard>,
     geometry: Option<FbGeometry>,
     shown: bool,
+    main: MainWatch,
+    core_name: CoreName,
 }
 
 impl FbOwner {
@@ -613,6 +695,7 @@ impl FbOwner {
             )));
         }
         let kbd = VirtualKeyboard::create(&cfg.keyboard_name)?;
+        let core_name = CoreName::new(cfg.corename.clone());
         Ok(Self {
             cfg,
             kbd,
@@ -620,6 +703,8 @@ impl FbOwner {
             console: None,
             geometry: None,
             shown: false,
+            main: MainWatch::new(MAIN_COMM),
+            core_name,
         })
     }
 
@@ -637,21 +722,31 @@ impl FbOwner {
     }
 
     /// Current state (no side effect besides the grab probe).
+    ///
+    /// Perf: called every second, it used to read `/tmp/CORENAME`, scan
+    /// every process for Main and list Main's fds each time; the core name
+    /// is now read again only when Main rewrote it, and Main's pid is
+    /// remembered ([`MainWatch`]). A change that would be acted on (the
+    /// fb shown while we think it hidden) checks Main's fds again first.
     pub fn visibility(&self) -> Result<Visibility> {
-        let core = read_core_name(&self.cfg.corename);
+        let core = self.core_name.get();
         match core.as_deref() {
             None => return Ok(Visibility::MainNotReady),
             Some(paths::MENU_CORE_NAME) => {}
             Some(other) => return Ok(Visibility::OtherCore(other.to_string())),
         }
-        if !self.kbd.opened_by_main() {
+        if !self.main.has_open(&self.kbd.node, false) {
             return Ok(Visibility::MainNotReady);
         }
-        Ok(if self.kbd.grabbed_by_other()? {
-            Visibility::Hidden
-        } else {
-            Visibility::Shown { vt: active_vt() }
-        })
+        if self.kbd.grabbed_by_other()? {
+            return Ok(Visibility::Hidden);
+        }
+        // not grabbed while we did not draw: Main may as well have closed
+        // our keyboard (it reopens every device when one is plugged)
+        if !self.shown && !self.main.has_open(&self.kbd.node, true) {
+            return Ok(Visibility::MainNotReady);
+        }
+        Ok(Visibility::Shown { vt: active_vt() })
     }
 
     fn wait_for(
@@ -944,6 +1039,50 @@ mod tests {
         let comm = fs::read_to_string("/proc/self/comm").unwrap();
         assert!(pids_by_comm(comm.trim_end()).contains(&me));
         assert!(pids_by_comm("no-such-process-name").is_empty());
+    }
+
+    #[test]
+    fn main_is_remembered_and_verified_on_demand() {
+        // this test process plays Main
+        let comm = fs::read_to_string("/proc/self/comm").unwrap();
+        let comm: &'static str = Box::leak(comm.trim_end().to_owned().into_boxed_str());
+        let t = tempfile::tempdir().unwrap();
+        let node = t.path().join("event9");
+        fs::write(&node, b"").unwrap();
+        let w = MainWatch::new(comm);
+        assert!(!w.has_open(&node, false));
+        let f = fs::File::open(&node).unwrap();
+        assert!(w.has_open(&node, false));
+        assert_eq!(w.pid.get(), Some(std::process::id() as i32));
+        drop(f);
+        // remembered: no fd scan
+        assert!(w.has_open(&node, false));
+        // verified: scanned again
+        assert!(!w.has_open(&node, true));
+        assert_eq!(w.pid.get(), None);
+        // another name: never found
+        assert!(!MainWatch::new("no-such-process-name").has_open(&node, false));
+    }
+
+    #[test]
+    fn the_core_name_is_read_again_when_rewritten() {
+        let t = tempfile::tempdir().unwrap();
+        let path = t.path().join("CORENAME");
+        let c = CoreName::new(path.clone());
+        assert!(c.watch.is_some());
+        assert_eq!(c.get(), None);
+        fs::write(&path, "MENU").unwrap();
+        assert_eq!(c.get().as_deref(), Some("MENU"));
+        assert_eq!(c.get().as_deref(), Some("MENU"));
+        fs::write(&path, "SNES\n").unwrap();
+        assert_eq!(c.get().as_deref(), Some("SNES"));
+        // other files of the folder change nothing
+        fs::write(t.path().join("OTHER"), "x").unwrap();
+        assert_eq!(c.get().as_deref(), Some("SNES"));
+        // a rename over it, as an atomic write does
+        fs::write(t.path().join("CORENAME.tmp"), "MENU").unwrap();
+        fs::rename(t.path().join("CORENAME.tmp"), &path).unwrap();
+        assert_eq!(c.get().as_deref(), Some("MENU"));
     }
 
     #[test]

@@ -128,7 +128,8 @@ impl CoreNameWatcher {
                 let name_end = (name_start + ev.len as usize).min(n);
                 let raw = &buf[name_start..name_end];
                 let name = &raw[..raw.iter().position(|&b| b == 0).unwrap_or(raw.len())];
-                if name == self.file.as_bytes() {
+                // events were lost: ours may be one of them
+                if name == self.file.as_bytes() || ev.mask & libc::IN_Q_OVERFLOW != 0 {
                     hit = true;
                 }
                 off = name_end;
@@ -139,6 +140,12 @@ impl CoreNameWatcher {
     /// Discards events received so far.
     pub fn reset(&self) -> Result<()> {
         self.drain().map(|_| ())
+    }
+
+    /// Whether the file was rewritten since the last call (or
+    /// [`Self::reset`]); never blocks.
+    pub fn changed(&self) -> Result<bool> {
+        self.drain()
     }
 
     /// Waits until the file is rewritten (next write after this call or

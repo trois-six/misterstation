@@ -57,6 +57,17 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   device Main opened follows `video_fb_enable`/`input_switch` exactly.
 * **Readiness through `/proc/<pid>/fd`**, not a fixed sleep after
   `UI_DEV_CREATE`. A fixed sleep is fragile across Main restarts.
+* **The once-a-second screen check is cheap** (`FbOwner::visibility`,
+  startup and memory review, item 11): Main's pid is remembered and
+  checked with one `comm` read (a restarted Main has a new pid, which
+  scans `/proc` again), and `/tmp/CORENAME` is read again only when an
+  inotify watch on `/tmp` (one fd, kept for the process) reports it
+  rewritten or the watch overflowed. A grab released while we do not draw
+  (about to be acted on as "shown") checks Main's fds again first. Left
+  each second: one `read` of the inotify fd, the `comm` read, the two
+  grab-probe ioctls and, while shown, the active VT; before, every
+  process's `comm` and Main's fds (150 to 400 syscalls on a MiSTer, an
+  estimate).
 * **Key hold of 150 ms**: `menu_key_get` debounces for 20 ms, so a tap
   inside that window would be lost.
 * **Wait for `res_count`** before `fb_cmd1`. `fb_write_module_params` runs
