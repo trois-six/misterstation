@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:28:34Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -512,6 +512,7 @@ fixed: ...")[^es-reference].
 | `Scripting::fireEvent` (`Scripting.cpp:39-47`[^es-scripting]) | arguments wrapped in double quotes without escaping, script path bare: the shell expands `$`, `` ` `` and `\` in game names and paths (`Ca$h` arrives as `Ca`, a name can run commands); a space or `"` in the path breaks the command | path and arguments double-quoted with `\`, `"`, `$` and `` ` `` escaped: scripts receive them verbatim |
 | `Scripting::fireEvent` (`Scripting.cpp:19-27`[^es-scripting]) | with the binary in `~/.emulationstation`, the exe and home script folders are the same folder: its scripts run twice | each folder used once |
 | `HttpReq` (`HttpReq.cpp:43-95`[^es-http-req]) | no read timeout: a transfer the server stops answering stays `REQ_IN_PROGRESS` forever; in the port, a dropped `HttpReq` leaked its thread, socket and buffer for good (Batocera study, A7[^batocera]) | 60 s per-read timeout (`READ_TIMEOUT`, ureq `timeout_per_read`, like curl's `LOW_SPEED_TIME`), curl's "Timeout was reached"; the 300 s connect timeout is kept |
+| `HttpReq::write_content` (`HttpReq.cpp:199-205`[^es-http-req]) | the body is appended to memory without limit: an endless answer, or a `Content-Length` of a few GB (from a scraper server or a man in the middle), runs the board out of memory, and on 32-bit the port's capacity reservation aborted | a request without options is bounded by `DEFAULT_MAX_CONTENT_SIZE` (32 MiB), like Batocera's requests with options: a longer body, or a longer declared length, fails with "Response too large" |
 
 ## Preserved quirks
 

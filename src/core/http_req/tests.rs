@@ -403,6 +403,34 @@ fn bodies_in_memory_are_bounded() {
     assert_eq!(req.get_error_msg(), "Response too large");
 }
 
+#[test]
+fn bodies_without_options_are_bounded_too() {
+    // ES bug fixed: ES trusted the Content-Length and kept any body
+    let agent = new_agent(Duration::from_secs(10));
+    let cancel = AtomicBool::new(false);
+    let url = stalled_server("HTTP/1.1 200 OK\r\nContent-Length: 3000000000\r\n\r\nxx");
+    assert_eq!(
+        perform(&agent, &url, None, &cancel, None),
+        Err(Failure::io("Response too large"))
+    );
+
+    // a body without length stops at the limit
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        let Ok((mut stream, _)) = listener.accept() else {
+            return;
+        };
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+        let chunk = vec![0u8; 1024 * 1024];
+        // endless, until the client hangs up
+        while stream.write_all(&chunk).is_ok() {}
+    });
+    let mut req = HttpReq::new(&format!("http://127.0.0.1:{}/", addr.port()));
+    assert!(!req.wait());
+    assert_eq!(req.get_error_msg(), "Response too large");
+}
+
 fn temp_dir() -> (tempfile::TempDir, String) {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().to_str().unwrap().to_owned();

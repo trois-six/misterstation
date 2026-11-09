@@ -28,7 +28,8 @@
 //!
 //! Memory stays bounded: the transfer reads through one fixed buffer, a
 //! file download never holds more than that buffer, and an in-memory body
-//! larger than [`HttpReqOptions::max_content_size`] fails. Nothing is
+//! larger than [`HttpReqOptions::max_content_size`] (or
+//! [`DEFAULT_MAX_CONTENT_SIZE`] for a request without options) fails. Nothing is
 //! allocated or spawned until a request is made.
 //!
 //! Usage:
@@ -460,7 +461,11 @@ fn transfer(
     };
 
     let Some(mut file) = file else {
-        let max = options.map_or(u64::MAX, |o| o.max_content_size);
+        // ES bug fixed: ES keeps any body in memory, so an endless body, or a
+        // `Content-Length` of a few GB, ran the board out of memory (or
+        // aborted on the capacity). The requests made without options are
+        // bounded by the default limit of the requests made with options.
+        let max = options.map_or(DEFAULT_MAX_CONTENT_SIZE, |o| o.max_content_size);
         if content_length.is_some_and(|len| len > max) {
             return Err(Failure::io("Response too large"));
         }
