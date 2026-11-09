@@ -762,6 +762,38 @@ pub const CURRENT_THEME_FORMAT_VERSION: i32 = 6;
 /// themes nest a few levels, a cycle reaches it at once.
 pub const MAX_INCLUDE_DEPTH: usize = 100;
 
+/// The most `<include>`s one theme load follows, nested or not (not in
+/// ES): all the files of Batocera's carbon hold 156 `<include>`s.
+pub const MAX_INCLUDES: usize = 2000;
+
+/// The longest text a `${name}` substitution may produce, and the longest
+/// variable value (not in ES): real values are colors, paths and short
+/// texts.
+pub const MAX_VARIABLE_SIZE: usize = 64 * 1024;
+
+/// Appends the value of the variable `name` to a substitution's result,
+/// unless that would make it longer than [`MAX_VARIABLE_SIZE`] (logged).
+fn push_substitution(out: &mut String, name: &str, value: &str) {
+    if out.len() + value.len() > MAX_VARIABLE_SIZE {
+        log::error!(
+            "Theme variable \"{name}\" left out: the text would be longer than \
+             {MAX_VARIABLE_SIZE} bytes"
+        );
+        return;
+    }
+    out.push_str(value);
+}
+
+/// A variable value longer than [`MAX_VARIABLE_SIZE`] (logged): it is not
+/// defined.
+fn too_long(name: &str, value: &str) -> bool {
+    if value.len() <= MAX_VARIABLE_SIZE {
+        return false;
+    }
+    log::error!("Theme variable \"{name}\" ignored: longer than {MAX_VARIABLE_SIZE} bytes");
+    true
+}
+
 /// `sElementMap.find(name)`.
 fn find_element_type(name: &str) -> Option<(&'static str, PropertyTypeMap)> {
     ELEMENT_MAP.iter().copied().find(|(t, _)| *t == name)
@@ -1174,6 +1206,8 @@ enum Detection {
 #[derive(Debug, Clone)]
 pub struct ThemeData {
     paths: Vec<String>,
+    /// The includes followed by the current load ([`MAX_INCLUDES`]).
+    includes: usize,
     version: f32,
     resolution: Vec2,
     /// `mViews` (keys from [`SUPPORTED_VIEWS`] in the `retropie` dialect;
@@ -1236,6 +1270,7 @@ impl ThemeData {
     pub fn new() -> Self {
         Self {
             paths: Vec::new(),
+            includes: 0,
             version: 0.0,
             resolution: Vec2::new(1.0, 1.0),
             views: Vec::new(),
@@ -1292,6 +1327,11 @@ impl ThemeData {
     /// ES quirk: `mVariables[name]` inserts an empty value for an undefined
     /// variable, so a later definition of that variable is ignored (variables
     /// are inserted without overwriting).
+    ///
+    /// ES bug fixed: a variable defined as `${v}${v}` doubles the previous
+    /// one, so 30 such lines made a 2^34-byte value (the frontend ran out
+    /// of memory at every start). A substitution that would make the
+    /// result longer than [`MAX_VARIABLE_SIZE`] is left out.
     fn resolve_placeholders(&mut self, in_str: &str) -> String {
         let mut out = String::new();
         let mut rest = in_str;
@@ -1310,7 +1350,7 @@ impl ThemeData {
 
             out.push_str(prefix);
             match self.variables.get(replace) {
-                Some(value) => out.push_str(value),
+                Some(value) => push_substitution(&mut out, replace, value),
                 None => {
                     self.variables.insert(replace.to_owned(), String::new());
                 }
@@ -1410,6 +1450,7 @@ impl ThemeData {
         dialect: DialectSetting,
         batocera_vars: Option<AddVariables<'_>>,
     ) -> Result<(), ThemeException> {
+        self.includes = 0;
         let batocera_map = || {
             batocera_vars.map_or(Cow::Borrowed(sys_data_map), |add| {
                 let mut map = sys_data_map.clone();
@@ -1574,6 +1615,19 @@ impl ThemeData {
                     .with(&path)
                     .with("\")"));
             }
+            // ES bug fixed: ES follows every include, so 30 files each
+            // including the next one twice made 2^30 visits (the frontend
+            // hung at every start). Past MAX_INCLUDES includes in one load
+            // the theme fails to load with an error.
+            self.includes += 1;
+            if self.includes > MAX_INCLUDES {
+                return Err(error
+                    .with("Too many includes at \"")
+                    .with(&rel_path)
+                    .with("\" (resolved to \"")
+                    .with(&path)
+                    .with("\")"));
+            }
 
             self.paths.push(path.clone());
 
@@ -1637,7 +1691,8 @@ impl ThemeData {
             let key = it.name();
             let val = self.resolve_placeholders(it.text().get());
 
-            if !val.is_empty() && !self.variables.contains_key(key) {
+            // ES bug fixed: see resolve_placeholders (a text too long)
+            if !val.is_empty() && !self.variables.contains_key(key) && !too_long(key, &val) {
                 self.variables.insert(key.to_owned(), val);
             }
         }
@@ -2321,6 +2376,63 @@ mod tests {
         let main = dir.write("deep.xml", &theme("<include>./d0.xml</include>"));
         let mut t = ThemeData::new();
         assert!(t.load_strict(&BTreeMap::new(), &main).is_ok());
+    }
+
+    /// `levels` files, each including the next one twice: 2^(levels+1) - 2
+    /// includes from `main.xml`.
+    fn include_fan_out(dir: &Dir, levels: usize) -> String {
+        for i in 0..levels {
+            let next = format!("<include>./f{}.xml</include>", i + 1);
+            dir.write(&format!("f{i}.xml"), &theme(&next.repeat(2)));
+        }
+        dir.write(&format!("f{levels}.xml"), &theme(""));
+        dir.write("main.xml", &theme(&"<include>./f1.xml</include>".repeat(2)))
+    }
+
+    #[test]
+    fn include_fan_out_is_bounded() {
+        // ES bug fixed: every include was followed (2^n visits)
+        let dir = Dir::new();
+        // 2^10 - 2 includes: loads
+        let main = include_fan_out(&dir, 9);
+        let mut t = ThemeData::new();
+        assert!(t.load_strict(&BTreeMap::new(), &main).is_ok());
+        // 2^11 - 2: too many
+        let main = include_fan_out(&dir, 10);
+        let mut t = ThemeData::new();
+        let e = t.load_strict(&BTreeMap::new(), &main).unwrap_err();
+        assert!(e.what().contains("Too many includes at"), "{}", e.what());
+        // the count is per load
+        let main = include_fan_out(&dir, 9);
+        let mut t = ThemeData::new();
+        assert!(t.load_strict(&BTreeMap::new(), &main).is_ok());
+        assert!(t.load_strict(&BTreeMap::new(), &main).is_ok());
+    }
+
+    #[test]
+    fn variables_cannot_double_into_gigabytes() {
+        // ES bug fixed: each `${v}${v}` doubled the previous variable
+        let dir = Dir::new();
+        let mut vars = String::from("<v0>abcdefgh</v0>");
+        for i in 1..=30 {
+            vars += &format!("<v{i}>${{v{}}}${{v{}}}</v{i}>", i - 1, i - 1);
+        }
+        let body = format!(
+            "<variables>{vars}</variables><view name=\"basic\">\
+             <text name=\"t\"><text>${{v30}}</text></text>\
+             <text name=\"u\"><text>${{v13}}</text></text></view>"
+        );
+        let t = load(&dir, "theme.xml", &body).unwrap();
+        let text = |name: &str| {
+            t.get_element("basic", name, "text")
+                .unwrap()
+                .get_string("text")
+                .len()
+        };
+        // 8 * 2^13 bytes: kept whole
+        assert_eq!(text("u"), MAX_VARIABLE_SIZE);
+        assert!(text("t") <= MAX_VARIABLE_SIZE);
+        assert!(t.variables.values().all(|v| v.len() <= MAX_VARIABLE_SIZE));
     }
 
     #[test]

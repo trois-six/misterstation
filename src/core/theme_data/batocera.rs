@@ -18,15 +18,19 @@ use super::expr::{self, Scope, Value};
 use super::model::{ExtraMode, PropName, Subset, ThemeExt, ViewInfo};
 use super::storyboard::{self, Storyboard};
 use super::{
-    CURRENT_THEME_FORMAT_VERSION, ElementPropertyType, MAX_INCLUDE_DEPTH,
+    CURRENT_THEME_FORMAT_VERSION, ElementPropertyType, MAX_INCLUDE_DEPTH, MAX_INCLUDES,
     MINIMUM_THEME_FORMAT_VERSION, PropertyTypeMap, PropertyValue, ThemeData, ThemeDialect,
     ThemeElement, ThemeException, ThemeView, atof, html_color, load_xml_file, ostream_float,
-    split_names, theme_canonical_path,
+    push_substitution, split_names, theme_canonical_path, too_long,
 };
 use crate::core::math::{Vec2, Vec4};
 use crate::core::resources::resource_manager;
 use crate::core::utils::file_system_util as fs;
 use crate::core::utils::pugixml::{self, XmlNode};
+
+/// The deepest nesting of child elements (and item templates) below a
+/// view's element (not in Batocera): real themes nest a few levels.
+pub const MAX_ELEMENT_DEPTH: usize = 32;
 
 /// `auto` detection: an unknown property of `type_name` in ES is something
 /// Batocera accepts (a property of its map or of a base type, a
@@ -200,6 +204,10 @@ impl ThemeData {
 
     /// Batocera's `resolvePlaceholders`: an undefined variable is replaced
     /// by nothing and, unlike ES, not defined.
+    ///
+    /// Batocera bug fixed (as in the retropie dialect): a substitution
+    /// that would make the result longer than `MAX_VARIABLE_SIZE` is left
+    /// out, so variables cannot double each other into gigabytes.
     fn resolve_b(&self, input: &str) -> String {
         let mut result = String::with_capacity(input.len());
         let mut pos = 0;
@@ -213,8 +221,9 @@ impl ThemeData {
                 result.push_str(&input[start..]);
                 return result;
             };
-            if let Some(v) = self.variable_value(&input[start + 2..end]) {
-                result.push_str(&v);
+            let name = &input[start + 2..end];
+            if let Some(v) = self.variable_value(name) {
+                push_substitution(&mut result, name, &v);
             }
             pos = end + 1;
         }
@@ -444,6 +453,10 @@ impl ThemeData {
             (self.resolve_b(&val), None)
         };
 
+        // Batocera bug fixed: see resolve_b (`${a}+${a}` expressions too)
+        if too_long(key, &text) {
+            return;
+        }
         let key = key.to_owned();
         let ext = self.bext_mut();
         match number {
@@ -895,6 +908,13 @@ impl ThemeData {
             log::warn!("Too many nested includes (does the theme include itself?) at \"{path}\"");
             return false;
         }
+        // Batocera bug fixed (as in the retropie dialect): 30 files each
+        // including the next one twice made 2^30 visits
+        self.includes += 1;
+        if self.includes > MAX_INCLUDES {
+            log::warn!("Too many includes at \"{path}\"");
+            return false;
+        }
 
         let doc = match load_xml_file(path) {
             Ok(doc) => doc,
@@ -1274,10 +1294,13 @@ impl ThemeData {
             }
 
             if name == "itemTemplate" && SUPPORTED_ITEM_TEMPLATE.contains(&root_name) {
+                if self.too_deep(node) {
+                    continue;
+                }
                 let mut item = ThemeElement::default();
                 item.set_extra_mode(ExtraMode::Template);
                 if let Some((_, control)) = element_map::find_element_type("control") {
-                    self.parse_element_b(node, "itemTemplate", control, &mut item, view);
+                    self.parse_child_element(node, "itemTemplate", control, &mut item, view);
                 }
                 super::model::push_exact(
                     &mut element.ext_mut().children,
@@ -1290,11 +1313,14 @@ impl ThemeData {
                 || ((name == "menuShader" || name == "fadeShader") && root_name == "menuBackground")
             {
                 let shader_type = element_map::static_type_name(name).unwrap_or("shader");
+                let text = node.text().get();
+                if text.is_empty() && self.too_deep(node) {
+                    continue;
+                }
                 let mut item = ThemeElement::default();
                 item.set_extra_mode(ExtraMode::Normal);
-                let text = node.text().get();
                 if text.is_empty() {
-                    self.parse_element_b(node, shader_type, &[], &mut item, view);
+                    self.parse_child_element(node, shader_type, &[], &mut item, view);
                 } else {
                     item.r#type = shader_type;
                     self.process_element(
@@ -1327,15 +1353,49 @@ impl ThemeData {
                 "Processing child element \"{name}\" found in element {}",
                 root.name()
             );
+            if self.too_deep(node) {
+                continue;
+            }
             let key = node
                 .attribute("name")
                 .map_or(name, |a| a.value())
                 .to_owned();
             let mut item = ThemeElement::default();
             item.set_extra_mode(ExtraMode::Normal);
-            self.parse_element_b(node, child_type, child_map, &mut item, view);
+            self.parse_child_element(node, child_type, child_map, &mut item, view);
             super::model::push_exact(&mut element.ext_mut().children, (key, item));
         }
+    }
+
+    /// Whether the child element `node` is nested deeper than
+    /// [`MAX_ELEMENT_DEPTH`] levels below its view's element (logged: it
+    /// is skipped).
+    ///
+    /// Batocera bug fixed: Batocera recurses into nested elements without
+    /// limit, so a theme of deeply nested `<image>`s overflowed the stack.
+    fn too_deep(&self, node: XmlNode<'_>) -> bool {
+        if self.bext().element_depth < MAX_ELEMENT_DEPTH {
+            return false;
+        }
+        log::warn!(
+            "Element \"{}\" nested deeper than {MAX_ELEMENT_DEPTH} levels: skipped",
+            node.name()
+        );
+        true
+    }
+
+    /// `parseElement` of a child element (see [`too_deep`](Self::too_deep)).
+    fn parse_child_element(
+        &mut self,
+        node: XmlNode<'_>,
+        root_name: &'static str,
+        type_map: PropertyTypeMap,
+        element: &mut ThemeElement,
+        view: &ThemeView,
+    ) {
+        self.bext_mut().element_depth += 1;
+        self.parse_element_b(node, root_name, type_map, element, view);
+        self.bext_mut().element_depth -= 1;
     }
 
     /// A `<storyboard>`: replaces the element's storyboard of the same

@@ -169,6 +169,9 @@ pub(crate) struct ThemeExt {
     /// Settings read during this load (subset selections), so each is
     /// looked up once.
     pub(crate) setting_cache: RefCell<Vec<(String, String)>>,
+    /// The child elements open around the one being parsed (bounded, see
+    /// `batocera::MAX_ELEMENT_DEPTH`).
+    pub(crate) element_depth: usize,
 }
 
 impl ThemeExt {
@@ -183,6 +186,7 @@ impl ThemeExt {
             numbers: HashMap::new(),
             per_game_override: false,
             setting_cache: RefCell::new(Vec::new()),
+            element_depth: 0,
         }
     }
 

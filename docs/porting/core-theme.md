@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T20:30:13Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -288,6 +288,8 @@ Marked `// ES bug fixed:` in the code.
 | ES | Symptom in ES | Fix |
 |---|---|---|
 | `parseIncludes` (`ThemeData.cpp:287-313`[^es-theme-data]) | includes are followed without limit: a theme including itself, directly or through other files, recurses until the stack overflows (crash) | past `MAX_INCLUDE_DEPTH` (100) nested includes, loading fails with `Too many nested includes (does the theme include itself?) at "<include>" (resolved to "<path>")` in the usual theme error context; the reference tests run such a fixture (`es-crash-*.xml`) on the port's side only |
+| `parseIncludes` (`ThemeData.cpp:287-313`[^es-theme-data]) | every include is followed, however many times: 30 files each including the next one twice make 2^30 visits (the frontend hangs at every start) | past `MAX_INCLUDES` (2000; all the files of Batocera's carbon hold 156 `<include>`s) includes in one load, loading fails with `Too many includes at "<include>" (resolved to "<path>")` |
+| `resolvePlaceholders` / `parseVariables` (`ThemeData.cpp:204-227, 340-358`[^es-theme-data]) | a variable defined as `${v}${v}` doubles the previous one: 30 such lines make a 2^34-byte value (out of memory at every start) | a substitution that would make the result longer than `MAX_VARIABLE_SIZE` (64 KiB) is left out, and a longer variable is not defined, both logged; real values are colors, paths and short texts |
 | `makeExtras` | `extra="true"` on an element that is neither an image nor a text dereferences a NULL component (crash) | the element is skipped and an error is logged (also when the image / text factory was never registered) |
 | RESOLUTION_RECT / NORMALIZED_RECT | a value with neither 2 nor 4 space-separated numbers leaves the `Vector4f` uninitialized (undefined behavior) | zero |
 | `parseIncludes` (`ThemeData.cpp:287-313`[^es-theme-data]) | the function's single `error` gets a `    from included file "...":` line for every include processed, so an error about a later include also names the earlier, already loaded sibling includes as if they were its parents (wrong message) | each include's error starts again from the theme's file chain (`setFiles`) and names only its own include; the reference tests classify the text difference as a documented deviation (fixtures `include-after-ok-*.xml`) |

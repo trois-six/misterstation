@@ -3,10 +3,10 @@
 
 use std::collections::HashMap;
 
-use super::super::BATOCERA_ROOTS;
 use super::super::environment::{DialectSetting, set_environment};
 use super::super::menu::{MenuAlignment, MenuTheme};
 use super::super::storyboard::{AnimationValue, Easing};
+use super::super::{BATOCERA_ROOTS, MAX_VARIABLE_SIZE};
 use super::*;
 
 struct Dir {
@@ -422,6 +422,71 @@ fn expression_variables() {
     assert_eq!(t.get_variable("path"), format!("{}/art", dir.path));
     assert_eq!(t.get_variable("notExpr"), "a=b");
     assert_eq!(t.get_variable("undef"), " + 1");
+}
+
+#[test]
+fn variables_cannot_double_into_gigabytes() {
+    // Batocera bug fixed: `${v}${v}` (or `${v}+${v}`) doubled the variable
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    let mut vars = String::from("<v0>abcdefgh</v0><e0>abcdefgh</e0>");
+    for i in 1..=30 {
+        vars += &format!("<v{i}>x${{v{}}}${{v{}}}</v{i}>", i - 1, i - 1);
+        vars += &format!("<e{i}>${{e{}}}+${{e{}}}</e{i}>", i - 1, i - 1);
+    }
+    let p = dir.theme(
+        "t.xml",
+        7,
+        &format!(
+            "<variables>{vars}</variables><view name=\"basic\">\
+             <text name=\"t\"><text>${{v30}}${{e30}}</text></text></view>"
+        ),
+    );
+    let t = bato(&p);
+    assert!(t.variables.values().all(|v| v.len() <= MAX_VARIABLE_SIZE));
+    assert!(t.get_variable("v12").len() > MAX_VARIABLE_SIZE / 2);
+    assert!(text(&t, "basic", "t").len() <= MAX_VARIABLE_SIZE);
+}
+
+#[test]
+fn include_fan_out_is_bounded() {
+    // Batocera bug fixed: every include was followed (2^n visits)
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    for i in 0..11 {
+        let next = format!("<include>./f{}.xml</include>", i + 1);
+        dir.theme(&format!("f{i}.xml"), 7, &next.repeat(2));
+    }
+    dir.theme(
+        "f11.xml",
+        7,
+        r#"<view name="basic"><text name="t"><text>leaf</text></text></view>"#,
+    );
+    // 2^12 - 1 includes: the first MAX_INCLUDES are followed
+    let t = bato(&dir.theme("t.xml", 7, "<include>./f0.xml</include>"));
+    assert!(t.includes > MAX_INCLUDES);
+    assert!(t.includes < (1 << 12) - 1);
+    assert_eq!(text(&t, "basic", "t"), "leaf");
+}
+
+#[test]
+fn element_nesting_is_bounded() {
+    // Batocera bug fixed: nested elements recursed without limit
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+    let depth = MAX_ELEMENT_DEPTH + 8;
+    let nested = (0..=depth)
+        .map(|i| format!("<container name=\"c{i}\">"))
+        .collect::<String>()
+        + &"</container>".repeat(depth + 1);
+    let t = bato(&dir.theme("t.xml", 7, &format!("<view name=\"basic\">{nested}</view>")));
+    let mut element = t.get_element("basic", "c0", "container").unwrap();
+    let mut levels = 0;
+    while let Some((_, child)) = element.children().first() {
+        element = child;
+        levels += 1;
+    }
+    assert_eq!(levels, MAX_ELEMENT_DEPTH);
 }
 
 // Filters -------------------------------------------------------------------------

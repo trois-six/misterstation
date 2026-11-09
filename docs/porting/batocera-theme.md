@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -315,6 +315,10 @@ for the fixture home. A cold SD card reads each folder once either way.
 | color expressions converted through `int` (overflow for red >= 0x80) | converted through 64 bits |
 | `kiloBytesToString` reads past its unit list for huge sizes | empty unit |
 | include cycles recurse until the stack overflows | depth guard, warning |
+| every include is followed, however many times (2^n visits for n files each including the next twice: a hang at every start) | at most `MAX_INCLUDES` (2000) per load, then a warning per include left out |
+| `${v}${v}` (or the expression `${v}+${v}`) doubles a variable: gigabytes after 30 lines | a substitution that would make the result longer than `MAX_VARIABLE_SIZE` (64 KiB) is left out, a longer variable is not defined (logged) |
+| nested elements (children, item templates) recurse without limit: a deep nesting overflows the stack | at most `MAX_ELEMENT_DEPTH` (32) levels below a view's element, deeper ones skipped with a warning |
+| expressions are parsed and evaluated recursively: a long or deep `if` (`((((...`, `1+1+...`, `.lower().lower()...`) overflows the stack | at most `MAX_TOKENS` (1024) tokens and `MAX_NESTING` (128) parentheses, else the expression fails ("Expression too long." / "Expression nested too deeply."); carbon's longest has about 20 tokens |
 | `menuTextSmall` `selectedColor` / `selectorColor` read into the `menutext` style | dead code in Batocera (not in its element map), not ported |
 
 ## Batocera quirks kept
