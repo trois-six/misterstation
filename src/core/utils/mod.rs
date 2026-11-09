@@ -1,5 +1,6 @@
 //! Port of `es-core/src/utils`.
 
+pub mod c_num;
 pub mod file_system_util;
 pub mod nanosvg;
 pub mod nanosvgrast;

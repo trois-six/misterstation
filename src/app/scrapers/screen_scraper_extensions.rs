@@ -790,19 +790,7 @@ fn pugi_as_int(value: &str) -> i32 {
 
 /// `std::stringstream << float` (default precision 6, `%g`).
 fn ostream_float(value: f32) -> String {
-    let mut buf = [0u8; 64];
-    // SAFETY: the buffer is writable for its length and the format string
-    // takes exactly one double.
-    let len = unsafe {
-        libc::snprintf(
-            buf.as_mut_ptr().cast(),
-            buf.len(),
-            c"%g".as_ptr(),
-            f64::from(value),
-        )
-    };
-    let len = usize::try_from(len).unwrap_or(0).min(buf.len() - 1);
-    String::from_utf8_lossy(&buf[..len]).into_owned()
+    crate::core::utils::c_num::ostream_float(value)
 }
 
 #[cfg(test)]

@@ -26,7 +26,6 @@
 //! ES-only gamelist is written byte for byte as ES writes it.
 
 use std::borrow::Cow;
-use std::ffi::CString;
 use std::sync::{Arc, LazyLock};
 
 use crate::core::utils::pugixml::XmlNode;
@@ -1217,23 +1216,8 @@ pub fn atoi(s: &str) -> i32 {
 /// conversion could be performed). Like a C string, `s` ends at its first
 /// NUL.
 pub fn strtod(s: &str) -> (f64, usize) {
-    let b = s.as_bytes();
-    let b = &b[..b.iter().position(|&c| c == 0).unwrap_or(b.len())];
-    let mut stack = [0u8; 64];
-    let heap;
-    let ptr: *const libc::c_char = if b.len() < stack.len() {
-        stack[..b.len()].copy_from_slice(b);
-        stack.as_ptr().cast()
-    } else {
-        heap = CString::new(b).expect("no NUL");
-        heap.as_ptr()
-    };
-    let mut end: *mut libc::c_char = std::ptr::null_mut();
-    // SAFETY: `ptr` is a NUL-terminated string that outlives the call.
-    let value = unsafe { libc::strtod(ptr, &mut end) };
-    // SAFETY: strtod sets `end` inside the string it was given.
-    let consumed = unsafe { end.cast_const().offset_from(ptr) };
-    (value, usize::try_from(consumed).unwrap_or(0))
+    let parsed = crate::core::utils::c_num::strtod(s);
+    (parsed.value, parsed.consumed)
 }
 
 /// C `atof`.

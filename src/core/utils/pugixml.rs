@@ -57,7 +57,6 @@
 //! assert_eq!(result.offset, 8);
 //! ```
 
-use std::ffi::CString;
 use std::fmt;
 use std::io::Read;
 
@@ -2678,21 +2677,8 @@ pub fn format_bool(value: bool) -> String {
     if value { "true" } else { "false" }.to_owned()
 }
 
-fn snprintf_g(precision: i32, value: f64) -> String {
-    let mut buf = [0u8; 128];
-    // SAFETY: the buffer is writable for its length and the format string
-    // takes exactly an int and a double.
-    let len = unsafe {
-        libc::snprintf(
-            buf.as_mut_ptr().cast(),
-            buf.len(),
-            c"%.*g".as_ptr(),
-            precision,
-            value,
-        )
-    };
-    let len = usize::try_from(len).unwrap_or(0).min(buf.len() - 1);
-    String::from_utf8_lossy(&buf[..len]).into_owned()
+fn snprintf_g(precision: usize, value: f64) -> String {
+    super::c_num::format_g(value, precision)
 }
 
 /// `set_value(float)`: `"%.9g"` (pugixml's default float precision).
@@ -2810,11 +2796,7 @@ pub fn as_uint(value: &str) -> u32 {
 
 /// `get_value_double`: C `strtod`.
 pub fn as_double(value: &str) -> f64 {
-    let Ok(c) = CString::new(c_str(value)) else {
-        return 0.0;
-    };
-    // SAFETY: `c` is NUL terminated; a null end pointer is allowed.
-    unsafe { libc::strtod(c.as_ptr(), std::ptr::null_mut()) }
+    super::c_num::strtod(value).value
 }
 
 /// `get_value_float`: C `strtod` narrowed to `float`.

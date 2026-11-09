@@ -36,33 +36,13 @@ fn get_tiled_texture(path: &str) -> Rc<TextureResource> {
 /// `None` when no conversion can be performed (ES throws
 /// `std::invalid_argument` there).
 fn stof(value: &str) -> Option<f32> {
-    let Ok(c) = std::ffi::CString::new(value.split('\0').next().unwrap_or("")) else {
-        return None;
-    };
-    let mut end: *mut libc::c_char = std::ptr::null_mut();
-    // SAFETY: `c` is NUL terminated and `end` is a valid out pointer.
-    let v = unsafe { libc::strtof(c.as_ptr(), &mut end) };
-    if end.cast_const() == c.as_ptr() {
-        return None;
-    }
-    Some(v)
+    let parsed = crate::core::utils::c_num::strtof(value);
+    (parsed.consumed != 0).then_some(parsed.value)
 }
 
 /// `std::ostream << float` (default precision 6, `%g`).
 fn ostream_float(value: f32) -> String {
-    let mut buf = [0u8; 64];
-    // SAFETY: the buffer is writable for its length and the format string
-    // takes exactly one double.
-    let len = unsafe {
-        libc::snprintf(
-            buf.as_mut_ptr().cast(),
-            buf.len(),
-            c"%g".as_ptr(),
-            f64::from(value),
-        )
-    };
-    let len = usize::try_from(len).unwrap_or(0).min(buf.len() - 1);
-    String::from_utf8_lossy(&buf[..len]).into_owned()
+    crate::core::utils::c_num::ostream_float(value)
 }
 
 /// `class RatingComponent`.

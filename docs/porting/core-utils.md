@@ -2,7 +2,7 @@
 type: Porting Notes
 title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
-tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
+tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, printf, strtod, http]
 status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
@@ -54,6 +54,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 | `Utils::Profiling` + `Profile*` macros | `core::utils::profiling_util` + `profile_begin!` / `profile_end!` / `profile_scope!` / `profile_dump!` | macros active with the `profiling` cargo feature (ES's `USE_PROFILING`) |
 | pugixml parser (`xml_document::load_file` / `load_string` / `load_buffer`, `xml_node`, `xml_attribute`, `xml_text`, `as_int`...) | `core::utils::pugixml` (new) | see [XML](#xml) |
 | pugixml writer (`append_child`, `save_file`...) | `core::utils::xml_writer` (new) | see [XML](#xml) |
+| (none: C `printf("%g")`, `strtod`, `strtof` of the C library) | `core::utils::c_num` (new) | see [C-locale numbers](#c-locale-numbers) |
 | `Log` | `core::log` | sink of the `log` crate facade |
 | `Settings` | `core::settings` | free functions over a process-wide instance |
 | `platform.h` | `core::platform` | |
@@ -128,7 +129,8 @@ a buffer that is not valid UTF-8 has its strings copied into a new table,
 lossily converted). pugixml's value conversions (`as_int`,
 `as_uint` with its saturating `0x` parser, `as_float` / `as_double` through
 `strtod`, `as_bool`) and `set_value` formats (`%.9g`, `%.17g`) live there
-too and are re-exported by `xml_writer`.
+too and are re-exported by `xml_writer`; the `strtod` and `%.*g` they use
+are `core::utils::c_num`'s (see [C-locale numbers](#c-locale-numbers)).
 
 Resource limits (not in pugixml, which parses any depth iteratively and
 fails with `status_out_of_memory` when an allocation fails, where Rust
@@ -197,6 +199,47 @@ gamelist-like and mixed documents, and on parsed documents.
 * `load_file` reports `File was not found` for any `fopen` failure and
   `Error reading from file/stream` for directories and other non-regular
   files.
+
+## C-locale numbers
+
+ES formats floats with `std::ostream << float` (`%g`, precision 6) and
+pugixml's `set_value` (`%.9g`, `%.17g`), and reads them with `std::stof`
+(`strtof`), pugixml's `as_float` / `as_double` and `atof` (`strtod`). ES
+never calls `setlocale(LC_NUMERIC)`, so these are the C library's "C"
+locale conversions. `core::utils::c_num` implements them in Rust (no
+libc call, no `unsafe`), character for character:
+
+* `format_g(value, precision)`: Rust's exact `{:.*e}` rounding (ties to
+  even, as the C libraries in the default rounding mode), the `%f` style
+  when the decimal exponent X satisfies `-4 <= X < precision` and the `%e`
+  style otherwise, trailing zeros and a trailing `.` removed, an exponent
+  of at least two digits, `inf` / `-inf` / `nan` / `-nan`; a precision of
+  0 counts as 1. `ostream_float` is `format_g(f64::from(value), 6)`.
+* `strtod` / `strtof`: the longest prefix of C's grammar (C `isspace`,
+  a sign, a decimal number whose exponent is only taken with a digit, a
+  `0x` number with an optional binary exponent, `0x` alone reading as
+  `0`, `inf` / `infinity`, `nan` / `nan(chars)` with its closing
+  parenthesis, any case), converted by Rust's correctly rounded parser
+  (decimal, straight to `f32` for `strtof`: no double rounding) or by an
+  exact binary rounding to nearest even (hexadecimal). They return the
+  value, the bytes consumed (`endptr - nptr`) and whether C sets
+  `ERANGE`: an overflow to infinity, or a nonzero number whose result is
+  subnormal or zero and inexact (glibc's rule).
+* musl's differences are reproduced on musl targets (the DE10-Nano's C
+  library): `-nan` reads as a NaN without its sign; a decimal number
+  rounded up to a power of two (into the next binade) reports no
+  `ERANGE`; a hexadecimal number reports `ERANGE` from the exponent of
+  its first eight significant digits only (musl's `hexfloat`: some
+  overflows to infinity and underflows to zero go unreported) or when a
+  power of two rounds to zero.
+
+The tests compare both against the C library, glibc on the development
+PC and musl under `qemu-arm`: about 60 000 `%.*g` conversions (random
+bit patterns, widened floats, short decimals, precisions 0 to 18) and
+60 000 `strtod` / `strtof` inputs (shortest representations of random
+numbers, random strings of the grammar's pieces: values, consumed
+lengths and `ERANGE`), plus a table of glibc's outputs with musl's
+differences marked.
 
 ## Time formatting
 

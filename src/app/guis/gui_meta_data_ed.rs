@@ -102,19 +102,7 @@ fn close_all_above_view_controller() {
 
 /// `std::ostream << float` (default precision 6, `%g`).
 fn ostream_float(value: f32) -> String {
-    let mut buf = [0u8; 64];
-    // SAFETY: the buffer is writable for its length and the format string
-    // takes exactly one double.
-    let len = unsafe {
-        libc::snprintf(
-            buf.as_mut_ptr().cast(),
-            buf.len(),
-            c"%g".as_ptr(),
-            f64::from(value),
-        )
-    };
-    let len = usize::try_from(len).unwrap_or(0).min(buf.len() - 1);
-    String::from_utf8_lossy(&buf[..len]).into_owned()
+    crate::core::utils::c_num::ostream_float(value)
 }
 
 /// The keys of Batocera's metadata a folder's editor shows (Batocera's
@@ -486,17 +474,10 @@ impl Inner {
 /// converted without range error.
 fn to_float(s: &str, ok: &mut bool) -> f32 {
     // `str.c_str()` ends at the first NUL
-    let c =
-        std::ffi::CString::new(s.split('\0').next().unwrap_or("")).expect("no interior NUL left");
-    let mut end: *mut libc::c_char = std::ptr::null_mut();
-    // SAFETY: errno is thread-local; `c` is NUL terminated and `end` is a
-    // valid out pointer, set by strtof to a position inside `c`.
-    let (f, rest_empty, errno) = unsafe {
-        *libc::__errno_location() = 0;
-        let f = libc::strtof(c.as_ptr(), &mut end);
-        (f, *end == 0, *libc::__errno_location())
-    };
-    *ok = !s.is_empty() && rest_empty && errno == 0;
+    let c_len = s.find('\0').unwrap_or(s.len());
+    let parsed = crate::core::utils::c_num::strtof(s);
+    let f = parsed.value;
+    *ok = !s.is_empty() && parsed.consumed == c_len && !parsed.erange;
     if !*ok {
         log::warn!(
             "Conversion of input string '{s}' to float failed or is incomplete. Return value: {}",
