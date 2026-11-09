@@ -21,9 +21,11 @@
 //! Every path is a string, as Downloader stores them (drive + `/` +
 //! relative path).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
 
 use super::config::{Config, StoragePriority};
+use super::db;
 use super::json::Json;
 
 /// `._downloader_in_progress`: the suffix of a file being downloaded over
@@ -347,6 +349,231 @@ impl<'a> TargetPaths<'a> {
     }
 }
 
+/// What the updater is about to do at a path ([`RealLocations::allows`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Op {
+    /// A file or folder written, replaced or created.
+    Write,
+    /// A file or folder removed.
+    Remove,
+}
+
+impl Op {
+    fn verb(self) -> &'static str {
+        match self {
+            Op::Write => "writing",
+            Op::Remove => "removing",
+        }
+    }
+}
+
+/// A folder's real location, resolved once per run.
+struct Folder {
+    /// `None`: a link on its path cannot be followed (dangling, loop).
+    real: Option<PathBuf>,
+    /// The real location is the path itself: no link on the way.
+    direct: bool,
+}
+
+/// Where the updater's writes and removals really land.
+///
+/// Downloader bug fixed: folder links were followed wherever they led.
+/// ext4 and NTFS drives and CIFS shares can hold links (exFAT and FAT
+/// cannot), so a USB drive with `games/X -> /media/fat/linux` and its own
+/// `.downloader_db.json` listing `games/X/zImage_dtb` had an update remove
+/// (or replace) the kernel. A path whose folders go through a link is now
+/// only written or removed when its real location (the links of its
+/// folders resolved; the last component itself is not followed, a link
+/// there is replaced: see `fetch::create_new_file`) is on a storage the
+/// updater manages (the SD card, a USB drive, the CIFS share: the most
+/// specific root wins), at a path a database could install there directly
+/// ([`db::validate_path`], without Distribution's own exceptions:
+/// `MiSTer`, `menu.rbf`... are only reached by their own path).
+///
+/// Free without links: one `realpath` per folder and per run, compared
+/// with the path itself; the storage roots are resolved at the first use.
+pub struct RealLocations {
+    /// The storage roots (mapped), most specific first.
+    lexical: Vec<String>,
+    /// `(lexical, real)`, resolved at the first use.
+    roots: Option<Vec<(String, PathBuf)>>,
+    folders: HashMap<String, Folder>,
+    refused: HashSet<String>,
+    /// One line per refused path (also logged).
+    pub warnings: Vec<String>,
+}
+
+/// Not Distribution's id: the rules every database follows.
+const ANY_DB: &str = "";
+
+/// `path` relative to `root` (`""` for the root itself), when below it.
+fn below<'p>(path: &'p str, root: &str) -> Option<&'p str> {
+    let rest = path.strip_prefix(root)?;
+    if rest.is_empty() {
+        Some(rest)
+    } else {
+        rest.strip_prefix('/')
+    }
+}
+
+impl RealLocations {
+    /// `roots`: the storages the updater manages, as the updater names
+    /// them (mapped).
+    pub fn new<I: IntoIterator<Item = String>>(roots: I) -> Self {
+        let mut lexical: Vec<String> = Vec::new();
+        for r in roots {
+            let r = if r.len() > 1 {
+                r.trim_end_matches('/').to_owned()
+            } else {
+                r
+            };
+            if !r.is_empty() && !lexical.contains(&r) {
+                lexical.push(r);
+            }
+        }
+        lexical.sort_by_key(|r| std::cmp::Reverse(r.len()));
+        Self {
+            lexical,
+            roots: None,
+            folders: HashMap::new(),
+            refused: HashSet::new(),
+            warnings: Vec::new(),
+        }
+    }
+
+    /// The storages of a run: [`STORAGE_PRIORITY_SEQUENCE`] mapped, the
+    /// connected drives, the base and system paths.
+    pub fn for_run(config: &Config, drives: &[String], map: &dyn Fn(&str) -> String) -> Self {
+        Self::new(
+            STORAGE_PRIORITY_SEQUENCE
+                .iter()
+                .map(|r| map(r))
+                .chain(drives.iter().cloned())
+                .chain([config.base_path.clone(), config.base_system_path.clone()]),
+        )
+    }
+
+    /// Whether `op` may be done at `path` (absolute). A refusal is logged
+    /// once per path.
+    pub fn allows(&mut self, path: &str, op: Op) -> bool {
+        let path = if path.len() > 1 {
+            path.trim_end_matches('/')
+        } else {
+            path
+        };
+        let Some(i) = path.rfind('/').filter(|&i| i > 0) else {
+            return true;
+        };
+        let (dir, name) = (&path[..i], &path[i + 1..]);
+        if self.folders.get(dir).is_some_and(|f| f.direct) {
+            return true;
+        }
+        self.load_roots();
+        let Some(real_dir) = self.real_folder(dir) else {
+            return self.refuse(
+                path,
+                op,
+                "a folder of its path is a link that cannot be followed",
+            );
+        };
+        if self.folders.get(dir).is_some_and(|f| f.direct) {
+            return true;
+        }
+        let real = real_dir.join(name);
+        match self.storage_path(&real) {
+            Some(rel) if db::validate_path(ANY_DB, rel).is_ok() => true,
+            Some(_) => self.refuse(
+                path,
+                op,
+                &format!(
+                    "its real location \"{}\" is not a path a database may install",
+                    real.display()
+                ),
+            ),
+            None => self.refuse(
+                path,
+                op,
+                &format!(
+                    "its real location \"{}\" is not on a storage the updater manages",
+                    real.display()
+                ),
+            ),
+        }
+    }
+
+    fn load_roots(&mut self) {
+        if self.roots.is_none() {
+            self.roots = Some(
+                self.lexical
+                    .iter()
+                    .map(|r| {
+                        let real = std::fs::canonicalize(r).unwrap_or_else(|_| PathBuf::from(r));
+                        (r.clone(), real)
+                    })
+                    .collect(),
+            );
+        }
+    }
+
+    /// The real location of folder `dir` (which may not exist yet),
+    /// cached for the run.
+    fn real_folder(&mut self, dir: &str) -> Option<PathBuf> {
+        if let Some(f) = self.folders.get(dir) {
+            return f.real.clone();
+        }
+        let real = match std::fs::canonicalize(dir) {
+            Ok(p) => Some(p),
+            // a link that cannot be followed, or a folder to create
+            Err(_) if std::fs::symlink_metadata(dir).is_ok_and(|m| m.file_type().is_symlink()) => {
+                None
+            }
+            Err(_) => match dir.rfind('/') {
+                Some(0) | None => Some(PathBuf::from(dir)),
+                Some(i) => self.real_folder(&dir[..i]).map(|r| r.join(&dir[i + 1..])),
+            },
+        };
+        let direct = real.as_deref().is_some_and(|r| r == self.expected(dir));
+        self.folders.insert(
+            dir.to_owned(),
+            Folder {
+                real: real.clone(),
+                direct,
+            },
+        );
+        real
+    }
+
+    /// Where `dir` is without links: below its storage's real root.
+    fn expected(&self, dir: &str) -> PathBuf {
+        for (lexical, real) in self.roots.iter().flatten() {
+            if let Some(rest) = below(dir, lexical) {
+                return real.join(rest);
+            }
+        }
+        PathBuf::from(dir)
+    }
+
+    /// `real` relative to the most specific storage holding it.
+    fn storage_path<'r>(&self, real: &'r Path) -> Option<&'r str> {
+        self.roots
+            .iter()
+            .flatten()
+            .filter(|(_, root)| real.starts_with(root))
+            .max_by_key(|(_, root)| root.components().count())
+            .and_then(|(_, root)| real.strip_prefix(root).ok())
+            .and_then(Path::to_str)
+    }
+
+    fn refuse(&mut self, path: &str, op: Op, why: &str) -> bool {
+        if self.refused.insert(format!("{} {path}", op.verb())) {
+            let line = format!("Not {} \"{path}\": {why}.", op.verb());
+            log::warn!("MiSTer: {line}");
+            self.warnings.push(line);
+        }
+        false
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::config::Config;
@@ -454,5 +681,129 @@ mod tests {
             assert!(!is_sibling_name(bad), "{bad:?}");
         }
         assert!(is_sibling_name(".MiSTer.old"));
+    }
+
+    /// `/media/...` in a temporary tree: the SD card with `linux/`, the
+    /// CIFS share, two USB drives, and folder links on `usb0`.
+    fn linked_tree() -> (tempfile::TempDir, impl Fn(&str) -> String) {
+        use std::os::unix::fs::symlink;
+        let t = tempfile::tempdir().unwrap();
+        let root = t.path().to_string_lossy().into_owned();
+        let map = move |p: &str| format!("{root}{p}");
+        for d in [
+            "/media/fat/linux",
+            "/media/fat/games/B",
+            "/media/fat/cifs/games",
+            "/media/fat/cifs/linux",
+            "/media/usb0/games/NES",
+            "/media/usb1/games/A/sub",
+        ] {
+            std::fs::create_dir_all(map(d)).unwrap();
+        }
+        std::fs::write(map("/media/fat/linux/zImage_dtb"), b"kernel").unwrap();
+        let games = map("/media/usb0/games");
+        let link = |name: &str, to: &str| symlink(to, format!("{games}/{name}")).unwrap();
+        link("A", &map("/media/usb1/games/A"));
+        link("B", &map("/media/fat/games/B"));
+        link("C", &map("/media/fat/linux"));
+        link("D", "/etc");
+        link("E", &map("/media/usb1/missing"));
+        // relative targets, chained
+        link("F", "G");
+        link("G", "../../usb1/games/A");
+        link("H", "I");
+        link("I", "../../fat/linux");
+        link("J", &map("/media/fat/cifs/games"));
+        link("K", &map("/media/fat/cifs/linux"));
+        link("L", &map("/media/fat"));
+        link("M", "N");
+        link("N", "M");
+        // a link as the last component: replaced, never followed
+        symlink(
+            map("/media/fat/linux/zImage_dtb"),
+            format!("{games}/NES/f.nes"),
+        )
+        .unwrap();
+        (t, map)
+    }
+
+    fn real_locations(map: &dyn Fn(&str) -> String) -> RealLocations {
+        RealLocations::new(STORAGE_PRIORITY_SEQUENCE.iter().map(|r| map(r)))
+    }
+
+    #[test]
+    fn folder_links_lead_only_where_a_database_may_install() {
+        let (_t, map) = linked_tree();
+        let mut real = real_locations(&map);
+        let usb0 = |p: &str| map(&format!("/media/usb0/games/{p}"));
+        for op in [Op::Write, Op::Remove] {
+            for ok in [
+                // no link, existing or to create
+                "NES/a.nes",
+                "NES/new/deeper/a.nes",
+                // another drive, the card, the share
+                "A/a.nes",
+                "A/sub/a.nes",
+                "A/new/a.nes",
+                "B/a.nes",
+                "F/a.nes",
+                "J/a.nes",
+                "L/games/a.nes",
+                // the file itself is a link
+                "NES/f.nes",
+            ] {
+                assert!(real.allows(&usb0(ok), op), "{ok} {op:?}");
+            }
+            for bad in [
+                // the kernel's folder, directly, chained, relative
+                "C/zImage_dtb",
+                "C/new/a",
+                "H/zImage_dtb",
+                // outside the storages
+                "D/passwd",
+                // dangling, looping
+                "E/a.nes",
+                "E/new/a.nes",
+                "M/a.nes",
+                // `linux/` of the share (the most specific root), not
+                // `cifs/linux/` of the card
+                "K/a.nes",
+                // Distribution's own files only by their own path
+                "L/MiSTer",
+                "L/linux/zImage_dtb",
+            ] {
+                assert!(!real.allows(&usb0(bad), op), "{bad} {op:?}");
+            }
+        }
+        // each refusal logged once, naming the path and where it leads
+        assert_eq!(real.warnings.len(), 20, "{:?}", real.warnings);
+        let kernel = real
+            .warnings
+            .iter()
+            .find(|w| w.starts_with("Not removing") && w.contains("C/zImage_dtb"))
+            .unwrap();
+        assert!(kernel.contains("fat/linux/zImage_dtb"), "{kernel}");
+        assert!(!real.allows(&usb0("C/zImage_dtb"), Op::Remove));
+        assert_eq!(real.warnings.len(), 20);
+    }
+
+    #[test]
+    fn paths_without_links_cost_one_realpath_per_folder() {
+        let (_t, map) = linked_tree();
+        let mut real = real_locations(&map);
+        for i in 0..100 {
+            let p = map(&format!("/media/usb0/games/NES/{i}.nes"));
+            assert!(real.allows(&p, Op::Write));
+        }
+        // the roots are resolved and one folder is cached
+        assert!(real.roots.is_some());
+        assert_eq!(real.folders.len(), 1);
+        // a folder to create resolves through its existing parent
+        assert!(real.allows(&map("/media/fat/games/NES/x/a.nes"), Op::Write));
+        assert_eq!(real.folders.len(), 4);
+        assert!(real.warnings.is_empty());
+        // nothing is resolved before a path is checked
+        let fresh = real_locations(&map);
+        assert!(fresh.roots.is_none());
     }
 }

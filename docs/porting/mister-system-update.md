@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T13:15:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -382,20 +382,42 @@ well-formed database.
   a new file (`O_EXCL`) renamed over a link at their path, and store
   files replace the link (a `.downloader_db.json` on a USB stick linking
   to `linux/zImage_dtb` had the kernel overwritten).
-* Kept from Downloader (owner decision, for compatibility): folders that
-  are symbolic links are followed, on the external drives (`/media/usb0`
-  to `usb5`, `/media/fat/cifs`) as on the card. A drive whose `games/NES`
-  links to another folder or drive is used as that folder: storage
-  priority finds it (`is_dir` follows the link), files are installed
-  through it, and obsolete files are removed through it. Only the last
-  component of a path, the file itself, is never followed (above).
+* Folders that are symbolic links are followed only when the real
+  location stays where a database may install (owner decision).
   exFAT and FAT, the usual formats of the card and of USB sticks, cannot
-  hold links; ext4 and NTFS drives and CIFS shares can. Limit: a drive
-  with such a link and its own `.downloader_db.json` listing a valid path
-  below it can make an update remove the file of that name in the linked
-  folder, anywhere on the card (`games/X -> /media/fat/linux` and
-  `games/X/zImage_dtb`), as Downloader does; refusing removals whose
-  real location leaves the drive would close it.
+  hold links; ext4 and NTFS drives and CIFS shares can, and Downloader
+  followed them wherever they led: a drive with `games/X ->
+  /media/fat/linux` and its own `.downloader_db.json` listing
+  `games/X/zImage_dtb` had an update remove (or replace) the kernel. A
+  drive whose `games/NES` links to another folder or drive is still used
+  as that folder (storage priority finds it, `is_dir` follows the link),
+  but every file or folder the updater writes, replaces, creates or
+  removes (downloads with their temporary and backup files, archive
+  members, `extract_all_contents` folders, database folders, store
+  replicas, obsolete files and folders, also those of a drive's store) is
+  first located for real: the links of its folders are resolved (the
+  last component, the file itself, is never followed: a link there is
+  replaced, above). It must land on a storage the updater manages (the
+  SD card, `/media/usb0` to `usb5`, `/media/fat/cifs`, the connected
+  drives and the base paths; the most specific root wins, so
+  `/media/fat/cifs/linux` is the share's `linux/`), at a path a database
+  could install there directly (the rules above, without Distribution's
+  exceptions: `MiSTer`, `menu.rbf` or `linux/pdfviewer` are only reached
+  by their own path). Otherwise it is refused and logged with its real
+  location (`Not removing "<path>": its real location "<real>" is not a
+  path a database may install.`; a dangling or looping link is refused
+  too), and the update goes on with the other files; a refused folder is
+  not recorded. `games/X -> /media/usb1/games/X` or
+  `/media/fat/games/X` keep working. Cost without links: one `realpath`
+  per folder and per run (cached), compared with the path itself; the
+  storage roots are resolved at the first check. Measured on the
+  development machine (x86-64, release, warm cache): 20,000 files in 500
+  folders checked twice each (write and removal) take 2.2 to 2.6 ms,
+  against 15.3 ms for the one `is_file` per file an update already does;
+  on the DE10-Nano this is estimated at the same ratio, a fraction of the
+  existence checks and nothing next to the transfers (to be measured on
+  the board). A link changed while the update runs is a small race, as
+  for the archive members.
 * Database and summary transfers, and the JSON a zipped one inflates to,
   are refused past 64 MiB, a drive's store file too; downloads stop as
   soon as they pass their declared size (Downloader compared it at the
@@ -424,7 +446,9 @@ well-formed database.
 * units: JSON (Python output, order, escapes), INI (configparser
   rules, drop-ins), databases and paths rules, filters, target paths,
   store migrations from version 0, write operations, save and reload with
-  an external drive, free space, clock, check;
+  an external drive, free space, clock, check, real locations through
+  folder links (another drive, the card, the share, `linux/`, `/etc`,
+  dangling, looping, chained and relative links);
 * `tests.rs` serves `tests/fixtures/mister-system/update/server` as
   `http://fixture.mister.test/` through an in-process HTTP proxy (with
   `CONNECT`) and runs five steps: a fresh install (Distribution-like

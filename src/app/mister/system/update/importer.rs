@@ -40,7 +40,7 @@ use super::db::{self, Db};
 use super::fetch::{self, FetchError, Fetcher};
 use super::filter::{self, Filter, TermUsage};
 use super::json::{self, Json, Map};
-use super::paths::{PathPkg, PextKind, TargetPaths};
+use super::paths::{Op, PathPkg, PextKind, RealLocations, TargetPaths};
 use super::space::{Reservation, SpaceProbe};
 use super::store::{self, Fragment, LocalStore, Sel, StorePaths, View};
 use crate::core::utils::zip;
@@ -381,6 +381,8 @@ struct Run<'e, 'a> {
     out: Outcome,
     usage: TermUsage,
     reservation: Reservation<'a>,
+    /// Where writes and removals really land (folder links).
+    real: RealLocations,
 }
 
 fn is_file(p: &str) -> bool {
@@ -749,7 +751,14 @@ impl<'e, 'a> Run<'e, 'a> {
         }
         new_folders.sort_by_key(String::len);
         let mut errors = Vec::new();
+        // neither created nor recorded: a folder whose real location
+        // leaves what a database may install (see `RealLocations`)
+        let mut refused: HashSet<String> = HashSet::new();
         for f in new_folders {
+            if !self.real.allows(&f, Op::Write) {
+                refused.insert(f);
+                continue;
+            }
             match std::fs::create_dir_all(&f) {
                 Ok(()) => {
                     created.insert(f);
@@ -758,7 +767,9 @@ impl<'e, 'a> Run<'e, 'a> {
             }
         }
         for pkg in processing {
-            if db_folders.contains_key(&pkg.rel_path) {
+            if db_folders.contains_key(&pkg.rel_path)
+                && (refused.is_empty() || !refused.contains(&pkg.full_path()))
+            {
                 self.out.installed_folders_set.insert(pkg.rel_path.clone());
                 self.out.installed_folders.push((db_id.to_owned(), pkg));
             }
@@ -789,6 +800,11 @@ impl<'e, 'a> Run<'e, 'a> {
             return;
         }
         let url = url.expect("checked");
+        // the temporary and backup files are next to it: one check
+        if !self.real.allows(&pkg.full_path(), Op::Write) {
+            self.out.done += 1;
+            return;
+        }
         if !pkg.parent().is_empty()
             && let Some(d) = &pkg.drive
         {
@@ -889,7 +905,9 @@ impl<'e, 'a> Run<'e, 'a> {
         });
         if let Some(r) = &db.store_replica {
             if replica_allowed(&db_id, &self.env.config.base_path, r) {
-                self.out.replicas.push((db_id.clone(), r.clone()));
+                if self.real.allows(r, Op::Write) {
+                    self.out.replicas.push((db_id.clone(), r.clone()));
+                }
             } else {
                 self.out.warnings.push(format!(
                     "Ignoring store_replica \"{r}\" of database {db_id}: invalid path."
@@ -1228,6 +1246,11 @@ impl<'e, 'a> Run<'e, 'a> {
                 return;
             }
         }
+        // the temporary and backup files are next to each file
+        let mut pkgs = pkgs;
+        let before = pkgs.len();
+        pkgs.retain(|p| self.real.allows(&p.full_path(), Op::Write));
+        self.out.done += before - pkgs.len();
         let action = desc.str_of("description").unwrap_or(zip_id).to_owned();
         self.env.progress.step(&action);
         let all_kind = desc.str_of("kind") == Some("extract_all_contents");
@@ -1320,12 +1343,15 @@ impl<'e, 'a> Run<'e, 'a> {
                     };
                     let dest = format!("{root}/{rel}");
                     if e.is_dir() {
-                        std::fs::create_dir_all(&dest)?;
+                        if self.real.allows(&dest, Op::Write) {
+                            std::fs::create_dir_all(&dest)?;
+                        }
                         continue;
                     }
                     let full = format!("{prefix}{rel}");
                     if !(listed.contains(full.as_str()) || listed.contains(rel.as_str()))
                         || db::validate_path(db_id, &full).is_err()
+                        || !self.real.allows(&dest, Op::Write)
                     {
                         continue;
                     }
@@ -1569,6 +1595,7 @@ pub fn run(env: &Env, paths: &StorePaths) -> Result<Report, RunError> {
         out: Outcome::default(),
         usage: TermUsage::default(),
         reservation,
+        real: RealLocations::for_run(config, &env.drives, env.map),
     };
     let store_drives: Vec<String> = env
         .drives
@@ -1673,6 +1700,7 @@ pub fn run(env: &Env, paths: &StorePaths) -> Result<Report, RunError> {
     }
 
     let mut out = run.out;
+    let mut real = run.real;
     let mut report = Report {
         unused_filter_terms: if out.skipped_dbs.is_empty() {
             run.usage
@@ -1701,7 +1729,7 @@ pub fn run(env: &Env, paths: &StorePaths) -> Result<Report, RunError> {
             _ => None,
         }
     } else if let Some(mut store) = local {
-        apply(env, &mut store, &mut out, &sections, &mut report);
+        apply(env, &mut store, &mut out, &sections, &mut report, &mut real);
         for (db_id, path) in &out.replicas {
             store.set_replica(db_id, path);
         }
@@ -1711,6 +1739,7 @@ pub fn run(env: &Env, paths: &StorePaths) -> Result<Report, RunError> {
         None
     };
     report.warnings.append(&mut out.warnings);
+    report.warnings.append(&mut real.warnings);
     if let Some(mut store) = to_save {
         if store.needs_save() {
             remove_store_fingerprints(paths);
@@ -1782,13 +1811,15 @@ fn remove_store_fingerprints(paths: &StorePaths) {
     }
 }
 
-/// Applies the outcome to the card (removals) and the store.
+/// Applies the outcome to the card (removals, where `real` allows them)
+/// and the store.
 fn apply(
     env: &Env,
     store: &mut LocalStore,
     out: &mut Outcome,
     sections: &[&DbSection],
     report: &mut Report,
+    real: &mut RealLocations,
 ) {
     let config = env.config;
     for s in sections {
@@ -1884,7 +1915,7 @@ fn apply(
             AllowDelete::None => unlink.clear(),
         }
         for f in unlink {
-            if is_file(&f) && std::fs::remove_file(&f).is_ok() {
+            if is_file(&f) && real.allows(&f, Op::Remove) && std::fs::remove_file(&f).is_ok() {
                 report.removed_files.push(f);
             }
         }
@@ -1960,7 +1991,7 @@ fn apply(
             }
             if config.allow_delete == AllowDelete::All {
                 for d in removing {
-                    if is_dir(&d) && !folder_has_items(&d) {
+                    if is_dir(&d) && !folder_has_items(&d) && real.allows(&d, Op::Remove) {
                         let _ = std::fs::remove_dir(&d);
                     }
                 }

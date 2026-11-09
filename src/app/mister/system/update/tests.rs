@@ -804,3 +804,96 @@ fn paths_outside_the_rules_are_never_recorded_created_or_removed() {
         .unwrap();
     assert!(files.get("linux/zImage_dtb").is_none(), "{files:?}");
 }
+
+#[test]
+fn folder_links_on_drives_lead_only_where_a_database_may_install() {
+    use std::os::unix::fs::symlink;
+    let t = tempfile::tempdir().unwrap();
+    let card = t.path().join("card");
+    let usb0 = t.path().join("usb0");
+    let usb1 = t.path().join("usb1");
+    let kernel = b"kernel bytes";
+    std::fs::create_dir_all(card.join("linux")).unwrap();
+    std::fs::write(card.join("linux/zImage_dtb"), kernel).unwrap();
+    std::fs::write(card.join("linux/linux.img"), b"image").unwrap();
+    std::fs::create_dir_all(usb0.join("games")).unwrap();
+    std::fs::create_dir_all(usb1.join("games/Y")).unwrap();
+    std::fs::write(usb1.join("games/Y/old.txt"), b"old").unwrap();
+    // on usb0: X is the card's linux/, Y the other drive's games/Y
+    symlink(card.join("linux"), usb0.join("games/X")).unwrap();
+    symlink("../../usb1/games/Y", usb0.join("games/Y")).unwrap();
+    // a database installing a kernel through X and a file through Y
+    let server_root = t.path().join("server");
+    let md5 = |b: &[u8]| format!("{:x}", md5::compute(b));
+    write_text_file(&server_root.join("files/k"), "evil kernel");
+    write_text_file(&server_root.join("files/new.txt"), "new");
+    write_text_file(
+        &server_root.join("link/db.json"),
+        &format!(
+            r#"{{"db_id": "link_db", "v": 1, "timestamp": 2, "folders": {{}}, "files": {{
+                "games/X/zImage_dtb": {{"hash": "{}", "size": 11, "path": "pext", "url": "http://fixture.mister.test/files/k"}},
+                "games/Y/new.txt": {{"hash": "{}", "size": 3, "path": "pext", "url": "http://fixture.mister.test/files/new.txt"}}}}}}"#,
+            md5(b"evil kernel"),
+            md5(b"new")
+        ),
+    );
+    // usb0's store says it installed the image through X, old.txt
+    // through Y
+    write_text_file(
+        &card.join(super::store::STORE_JSON),
+        &format!(
+            r#"{{"dbs": {{"link_db": {{"base_path": "{}", "files": {{}}, "folders": {{}}, "zips": {{}}}}}}, "db_fingerprints": {{}}, "migration_version": {}, "internal": true}}"#,
+            card.to_string_lossy(),
+            super::store::LATEST_MIGRATION
+        ),
+    );
+    let entry = r#"{"hash": "00000000000000000000000000000000", "size": 3, "path": "pext"}"#;
+    write_text_file(
+        &usb0.join(super::store::EXTERNAL_STORE),
+        &format!(
+            r#"{{"dbs": {{"link_db": {{"files": {{"games/X/linux.img": {entry}, "games/Y/old.txt": {entry}}}, "folders": {{}}}}}}, "db_fingerprints": {{}}, "migration_version": {}, "internal": false}}"#,
+            super::store::LATEST_MIGRATION
+        ),
+    );
+    let server = FixtureServer::start_at(server_root);
+    let drives = vec![
+        usb0.to_string_lossy().into_owned(),
+        usb1.to_string_lossy().into_owned(),
+    ];
+    let r = run_with(
+        &card,
+        "[link_db]\ndb_url = http://fixture.mister.test/link/db.json\n",
+        &server,
+        &drives,
+        &|cfg| {
+            cfg.storage_priority = StoragePriority::PreferSd;
+            cfg.update_linux = false;
+        },
+    );
+    // the other drive: written and removed
+    assert_eq!(std::fs::read(usb1.join("games/Y/new.txt")).unwrap(), b"new");
+    assert!(!usb1.join("games/Y/old.txt").exists());
+    assert_eq!(
+        r.removed_files,
+        [usb0.join("games/Y/old.txt").to_string_lossy()],
+        "{r:?}"
+    );
+    // the card's linux/: neither replaced nor removed, and said so
+    assert_eq!(
+        std::fs::read(card.join("linux/zImage_dtb")).unwrap(),
+        kernel
+    );
+    assert!(card.join("linux/linux.img").is_file());
+    let linux = std::fs::canonicalize(card.join("linux")).unwrap();
+    let refused = |verb: &str, rel: &str| {
+        r.warnings.iter().any(|w| {
+            w.starts_with(&format!(
+                "Not {verb} \"{}",
+                usb0.join(rel).to_string_lossy()
+            )) && w.contains(&*linux.to_string_lossy())
+        })
+    };
+    assert!(refused("writing", "games/X/zImage_dtb"), "{:?}", r.warnings);
+    assert!(refused("removing", "games/X/linux.img"), "{:?}", r.warnings);
+    assert!(r.installed_files.iter().all(|f| f != "games/X/zImage_dtb"));
+}
