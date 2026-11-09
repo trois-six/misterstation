@@ -13,15 +13,17 @@
 //!
 //! Safety, for the archives downloaded from the network: member paths are
 //! kept below the extraction folder ([`sanitize_member_path`]), symbolic
-//! links are skipped by [`Archive::extract_all`], a member never yields
+//! links are skipped by [`Archive::extract_all`], a link found at a
+//! member's destination is replaced, never followed
+//! ([`Archive::extract_to`]), a member never yields
 //! more than its recorded size (so [`Archive::total_size`] bounds what an
 //! extraction writes), and a member whose data is shorter or longer than
 //! its size, or whose CRC-32 differs, is an error.
 
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom, Write};
-use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 /// `End of central directory record` signature.
 const EOCD_SIGNATURE: u32 = 0x0605_4b50;
@@ -359,43 +361,54 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     /// Extracts member `index` to the file `path` (its parent folders
-    /// created) through `buf`. `cancel` is checked before each chunk. On
-    /// any error, including a cancel (`Interrupted`), the partial file is
-    /// removed. Returns the file, for the callers that sync it.
+    /// created) through `buf`. `cancel` is checked before each chunk;
+    /// `sync` flushes the content to the disk before it replaces `path`.
+    ///
+    /// The member is written to a new file next to `path` (`O_CREAT |
+    /// O_EXCL`, which never opens an existing file nor follows a link)
+    /// and renamed over `path` once complete and checked: what was at
+    /// `path` (a regular file, or a link planted there, which is replaced,
+    /// never followed) is replaced atomically, and left untouched on any
+    /// error, including a cancel (`Interrupted`), whose partial file is
+    /// removed.
     pub fn extract_to(
         &mut self,
         index: usize,
         path: &Path,
         buf: &mut [u8],
         cancel: Option<&AtomicBool>,
-    ) -> io::Result<File> {
+        sync: bool,
+    ) -> io::Result<()> {
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
         }
         let mut reader = self.open_entry(index)?;
-        let mut out = File::create(path)?;
-        let copied = (|| loop {
-            if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
-                return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+        let (tmp, mut out) = create_temp_next_to(path)?;
+        let written = (|| {
+            loop {
+                if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+                    return Err(io::Error::new(io::ErrorKind::Interrupted, "cancelled"));
+                }
+                let n = match reader.read(buf) {
+                    Ok(n) => n,
+                    Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                    Err(e) => return Err(e),
+                };
+                if n == 0 {
+                    break;
+                }
+                out.write_all(&buf[..n])?;
             }
-            let n = match reader.read(buf) {
-                Ok(n) => n,
-                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
-                Err(e) => return Err(e),
-            };
-            if n == 0 {
-                return Ok(());
+            if sync {
+                out.sync_all()?;
             }
-            out.write_all(&buf[..n])?;
+            std::fs::rename(&tmp, path)
         })();
-        match copied {
-            Ok(()) => Ok(out),
-            Err(e) => {
-                drop(out);
-                let _ = std::fs::remove_file(path);
-                Err(e)
-            }
+        if written.is_err() {
+            drop(out);
+            let _ = std::fs::remove_file(&tmp);
         }
+        written
     }
 
     /// Extracts every member below `dest` (created when missing), calling
@@ -428,11 +441,40 @@ impl<R: Read + Seek> Archive<R> {
                 continue;
             }
             let size = entry.size;
-            self.extract_to(index, Path::new(&path), &mut buf, None)?;
+            self.extract_to(index, Path::new(&path), &mut buf, None, false)?;
             written += size;
             progress(written, total);
         }
         Ok(written)
+    }
+}
+
+/// A new file next to `path` for [`Archive::extract_to`]:
+/// `<path>.<pid>.<n>.part`, created with `O_CREAT | O_EXCL` (never
+/// through a link); a name already taken (a file left by a crash, a link)
+/// is passed over for the next one.
+fn create_temp_next_to(path: &Path) -> io::Result<(PathBuf, File)> {
+    static COUNTER: AtomicU32 = AtomicU32::new(0);
+    let mut attempts = 0;
+    loop {
+        let mut name = path.as_os_str().to_owned();
+        name.push(format!(
+            ".{}.{}.part",
+            std::process::id(),
+            COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+        let tmp = PathBuf::from(name);
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+        {
+            Ok(file) => return Ok((tmp, file)),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists && attempts < 16 => {
+                attempts += 1;
+            }
+            Err(e) => return Err(e),
+        }
     }
 }
 

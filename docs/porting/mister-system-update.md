@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:24:27Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -343,8 +343,10 @@ Linux update took no lock before (quality review M13), so it could write
   (also when empty), `\` separates path components like `/` when
   extracting (Python on Linux keeps it in the name; Downloader's archives
   have none), the central directory is bounded (32 MiB), ZIP64 archives
-  are read, and a member whose extraction fails leaves no partial file
-  (before: only a cancelled one). See
+  are read, and a member is written to a new file renamed over its
+  destination once complete and checked, so one whose extraction fails
+  or is cancelled leaves no partial file and the file it would have
+  replaced untouched (Downloader truncated it first). See
   [core utilities](/porting/core-utils.md).
 * Linux update: the previous image and kernel are kept (`.prev`), the
   bootloader write is verified, and the update refuses to start without
@@ -376,7 +378,8 @@ well-formed database.
   invalid (absolute, `..`, `linux/`, another database's `MiSTer`...),
   from the store or from a drive's store, are never removed.
 * Files are never written through a symlink: temporary and backup files
-  replace a link at their path (`O_EXCL`), archive members too, and store
+  replace a link at their path (`O_EXCL`), archive members are written to
+  a new file (`O_EXCL`) renamed over a link at their path, and store
   files replace the link (a `.downloader_db.json` on a USB stick linking
   to `linux/zImage_dtb` had the kernel overwritten).
 * Database and summary transfers, and the JSON a zipped one inflates to,

@@ -312,18 +312,107 @@ fn extract_to_streams_and_cancels() {
     let mut a = open(entries(&[("m", &data, true)]), Options::PYTHON).unwrap();
     let path = dir.path().join("sub/m");
     let mut buf = [0u8; 4096];
-    let file = a
-        .extract_to(0, &path, &mut buf, Some(&AtomicBool::new(false)))
+    a.extract_to(0, &path, &mut buf, Some(&AtomicBool::new(false)), true)
         .unwrap();
-    file.sync_all().unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), data);
 
     let cancelled = dir.path().join("cancelled");
     let e = a
-        .extract_to(0, &cancelled, &mut buf, Some(&AtomicBool::new(true)))
+        .extract_to(0, &cancelled, &mut buf, Some(&AtomicBool::new(true)), true)
         .unwrap_err();
     assert_eq!(e.kind(), io::ErrorKind::Interrupted);
     assert!(!cancelled.exists());
+    assert_eq!(dir_names(dir.path()), ["sub"]);
+}
+
+fn dir_names(dir: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|e| e.unwrap().file_name().into_string().unwrap())
+        .collect();
+    names.sort();
+    names
+}
+
+#[test]
+fn extract_to_replaces_a_link_at_the_destination_without_following_it() {
+    let dir = tempfile::tempdir().unwrap();
+    let victim = dir.path().join("zImage_dtb");
+    std::fs::write(&victim, b"kernel").unwrap();
+    let dest = dir.path().join("game.nes");
+    std::os::unix::fs::symlink(&victim, &dest).unwrap();
+    let mut a = open(entries(&[("m", b"rom", true)]), Options::PYTHON).unwrap();
+    let mut buf = [0u8; 16];
+    a.extract_to(0, &dest, &mut buf, None, false).unwrap();
+    assert_eq!(std::fs::read(&victim).unwrap(), b"kernel");
+    assert!(!std::fs::symlink_metadata(&dest).unwrap().is_symlink());
+    assert_eq!(std::fs::read(&dest).unwrap(), b"rom");
+    // a dangling link too (`O_CREAT` alone would create its target)
+    let dangling = dir.path().join("dangling");
+    let missing = dir.path().join("created-through-the-link");
+    std::os::unix::fs::symlink(&missing, &dangling).unwrap();
+    a.extract_to(0, &dangling, &mut buf, None, false).unwrap();
+    assert!(!missing.exists());
+    assert_eq!(std::fs::read(&dangling).unwrap(), b"rom");
+    assert_eq!(
+        dir_names(dir.path()),
+        ["dangling", "game.nes", "zImage_dtb"]
+    );
+}
+
+#[test]
+fn extract_to_keeps_the_replaced_file_until_the_member_is_complete() {
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("f");
+    std::fs::write(&dest, b"old").unwrap();
+    let mut a = open(entries(&[("m", b"new", true)]), Options::PYTHON).unwrap();
+    let mut buf = [0u8; 16];
+    // cancelled: the old content stays, no partial file is left
+    let e = a
+        .extract_to(0, &dest, &mut buf, Some(&AtomicBool::new(true)), false)
+        .unwrap_err();
+    assert_eq!(e.kind(), io::ErrorKind::Interrupted);
+    assert_eq!(std::fs::read(&dest).unwrap(), b"old");
+    // a bad CRC-32: the same
+    let mut bytes = build(&[Member::stored("m", b"new")]);
+    bytes[30 + 1] = b'X';
+    let mut bad = open(bytes, Options::PYTHON).unwrap();
+    assert!(bad.extract_to(0, &dest, &mut buf, None, false).is_err());
+    assert_eq!(std::fs::read(&dest).unwrap(), b"old");
+    assert_eq!(dir_names(dir.path()), ["f"]);
+    // complete: replaced
+    a.extract_to(0, &dest, &mut buf, None, false).unwrap();
+    assert_eq!(std::fs::read(&dest).unwrap(), b"new");
+    assert_eq!(dir_names(dir.path()), ["f"]);
+}
+
+#[test]
+fn extract_to_passes_over_a_taken_temporary_name() {
+    let dir = tempfile::tempdir().unwrap();
+    let dest = dir.path().join("f");
+    let victim = dir.path().join("victim");
+    std::fs::write(&victim, b"keep").unwrap();
+    // links planted at the next temporary names
+    let (tmp, file) = create_temp_next_to(&dest).unwrap();
+    drop(file);
+    std::fs::remove_file(&tmp).unwrap();
+    let name = tmp.to_str().unwrap();
+    let (stem, _) = name
+        .strip_suffix(".part")
+        .unwrap()
+        .rsplit_once('.')
+        .unwrap();
+    let n: u32 = name.strip_suffix(".part").unwrap()[stem.len() + 1..]
+        .parse()
+        .unwrap();
+    for k in n + 1..n + 6 {
+        std::os::unix::fs::symlink(&victim, format!("{stem}.{k}.part")).unwrap();
+    }
+    let mut a = open(entries(&[("m", b"new", true)]), Options::PYTHON).unwrap();
+    let mut buf = [0u8; 16];
+    a.extract_to(0, &dest, &mut buf, None, false).unwrap();
+    assert_eq!(std::fs::read(&victim).unwrap(), b"keep");
+    assert_eq!(std::fs::read(&dest).unwrap(), b"new");
 }
 
 #[test]

@@ -1489,23 +1489,17 @@ fn sanitize_name(s: &str) -> String {
         .collect()
 }
 
-/// Extracts member `i` to `dest` (parents created; a cancelled or failed
-/// member's file removed).
+/// Extracts member `i` to `dest` (parents created; synced; a link planted
+/// at `dest` replaced, never followed; a cancelled or failed member's
+/// partial file removed and `dest` left as it was).
 fn write_member(
     archive: &mut zip::Archive<std::fs::File>,
     i: usize,
     dest: &Path,
     cancel: &AtomicBool,
 ) -> io::Result<()> {
-    // not through a symlink planted at the destination (see
-    // `fetch::create_new_file`)
-    if std::fs::symlink_metadata(dest).is_ok_and(|m| m.file_type().is_symlink()) {
-        std::fs::remove_file(dest)?;
-    }
     let mut buf = vec![0u8; fetch::CHUNK];
-    archive
-        .extract_to(i, dest, &mut buf, Some(cancel))?
-        .sync_all()
+    archive.extract_to(i, dest, &mut buf, Some(cancel), true)
 }
 
 /// Moves a verified download into place, copying the replaced file to
@@ -2077,6 +2071,27 @@ mod tests {
             load_transfer("a.json", b"{}".to_vec()).unwrap(),
             Json::obj()
         );
+    }
+
+    #[test]
+    fn archive_members_replace_a_planted_link() {
+        let dir = tempfile::tempdir().unwrap();
+        let kernel = dir.path().join("zImage_dtb");
+        std::fs::write(&kernel, b"kernel").unwrap();
+        let zip_path = dir.path().join("a.zip");
+        std::fs::write(&zip_path, zip::test_zip::entries(&[("m", b"rom", true)])).unwrap();
+        let dest = dir.path().join("games/NES/game.nes");
+        std::fs::create_dir_all(dest.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(&kernel, &dest).unwrap();
+        let mut archive = zip::Archive::open(
+            std::fs::File::open(&zip_path).unwrap(),
+            zip::Options::PYTHON,
+        )
+        .unwrap();
+        write_member(&mut archive, 0, &dest, &AtomicBool::new(false)).unwrap();
+        assert_eq!(std::fs::read(&kernel).unwrap(), b"kernel");
+        assert_eq!(std::fs::read(&dest).unwrap(), b"rom");
+        assert!(!std::fs::symlink_metadata(&dest).unwrap().is_symlink());
     }
 
     #[test]

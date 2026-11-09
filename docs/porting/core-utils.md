@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -381,8 +381,15 @@ Where the three differed in strictness, the strictest is kept for all:
   both separate components (the installer's rule; the updater split on
   `/` only), `.`, `..` and empty components are dropped, so nothing lands
   outside the destination. `extract_all` skips symbolic links.
-* `extract_to` removes the partial file of a member that fails or is
-  cancelled (the updater removed it on cancel only, the installer never).
+* `extract_to` writes a member to a new file next to its destination
+  (`<path>.<pid>.<n>.part`, `O_CREAT | O_EXCL`, so never through a link)
+  and renames it over the destination once it is complete and its CRC-32
+  checked: a regular file there is replaced atomically, a symbolic link
+  there is replaced, never followed. A member that fails or is cancelled
+  leaves no partial file and the destination untouched (the updater
+  truncated the destination through any link and removed the partial
+  file on cancel only; the installer, through miniz, did neither).
+  With `sync`, the content is flushed before the rename.
 * The central directory is bounded (32 MiB; the updater had no bound),
   and a file shorter than 4 bytes is refused instead of panicking (the
   updater's end record search indexed past it).
