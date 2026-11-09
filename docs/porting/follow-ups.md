@@ -71,7 +71,7 @@ sources:
 | Genre names: Batocera 43.1 shows its genre database's names ("Puzzle" becomes "Puzzle-Game") | map free-text genres to genre IDs as Batocera does |
 | RetroPie themes with `PreloadUI` off (Batocera's default): images sharing a file can be sized a pixel differently from ES (view creation order) | preload for RetroPie themes outside a Batocera installation (ES's behavior) |
 | CPU: Hypermax-Plus-PixN's system view redraws about 5.7 M pixels per frame continuously (50 to 65 ms per frame on the PC), knulli 60 to 90 ms frames on its game lists | profile on the DE10-Nano, find what animates |
-| `async_images_load_at_first_draw` is flaky under qemu-arm (5 failures in 8 runs) | make the first-draw check independent of the loader thread's speed |
+
 
 [^core-theme]: ThemeData porting notes
 [^core-cec]: HDMI-CEC input porting notes

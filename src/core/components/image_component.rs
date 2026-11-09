@@ -2638,8 +2638,11 @@ mod tests {
         img.render(&Transform::IDENTITY);
         assert!(!img.load_on_draw);
         let _ = rec.frame();
+        // the loader thread may already have read the 3x3 file during that
+        // draw (it then laid it out): nothing is left to cancel
+        let loaded = !img.is_async_pending();
         img.on_hide();
-        assert!(img.load_on_draw);
+        assert_eq!(img.load_on_draw, !loaded);
         img.render(&Transform::IDENTITY);
         let _ = rec.frame();
         assert!(!img.load_on_draw);
