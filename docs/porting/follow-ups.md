@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -38,6 +38,20 @@ sources:
 
 | Item | Fix |
 |---|---|
+| MiSTer launches are not refused while an update runs (the restart flag now covers the dangerous moment) | a "no launch while an update runs" message in view_controller.rs |
+| `core::utils::zip::Archive::extract_to` follows a link at the destination (the importer removes it first, a small race remains) | create the output with `create_new` / `O_NOFOLLOW` |
+| Directory symlinks on USB drives used as Downloader drives are followed, as Downloader does | decide whether to refuse them |
+| The security page's "deny anonymous FTP" choice resets with each Linux update (the root hash is readable on the card, see services notes) | persist it across Linux updates |
+| `gcdb.rs` cuts a string mid-character at byte 20 (quality review L4) | cut at a character boundary |
+| Scraped media fsynced on the UI thread during a manual scrape (quality review L16): durability vs. a stall per image on an SD card | owner decision: drop the fsync for media, or write the file on the download thread |
+| ArcadeDB over HTTPS checked through CT logs and an external fetch only (TLS intercepted on the dev network) | one real scrape on the cabinet |
+| `VideoVlcComponent::deinit()` can still release the libVLC instance under a live player (unsafe review S5, rest) | hold the instance through an Arc (unsafe wave, RAII player) |
+| VLC cleanup worker in tests: it calls `power_saver::resume()`, which panics when no test holds the test lock, so the worker can die for the rest of the run | take the lock in the worker's test path or make resume test-safe |
+| `a_video_extra_plays_its_file` assumes the FFmpeg player; with `ffmpeg,vlc` it gets libVLC (OptimizeVideo 32x24, not 64x48) | pin the player in the test |
+| Scraper HTTP requests do not wake the main loop when they finish; a background scrape on the UI thread falls back to polling every 250 ms while the loop waits | set `wake_ui_when_done: true` in the scraper requests' options (scraper.rs request(), MDResolveHandle streamed/restart, scraper_engine.rs), then lengthen `threaded_scraper::UI_POLL_MS` |
+| `/emukill` sends SIGTERM to every descendant of the frontend (quality review L8) | track the game's process group at launch and signal only it |
+| `api_system::runner::spawn` only logs a failed thread start (callers cannot react) | return a Result |
+| `evdev::tests::empty_source_has_no_events` asserts a 20 ms wait lasts 20 ms, but a process-wide wake-up from another test can end it early | assert the duration only when no wake-up happened |
 | ScreenScraper's `.p2k.cfg` pad-to-keyboard files: Batocera imports them when scraping | with the scraper's media downloads, on a Batocera installation |
 | Carbon's grid showed empty tiles (frames and favorite stars, no images or names) on the Batocera cabinet, not reproduced on a PC (software and GLES, the cabinet's gamelists, images and videos) | check on the cabinet after the environment, autoLayout and tile-loading fixes; if still there, an es_log at debug level |
 | NeoGeo (batocera dialect): the default md_description box is drawn over the theme's controls extra (zIndex 100); Batocera hides it | check the z-order of the info panel against the extras in the video view |
