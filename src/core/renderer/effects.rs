@@ -33,7 +33,7 @@
 //! Nothing here runs for a RetroPie theme: the renderer only looks at an
 //! empty list of screen effects once per frame.
 
-use super::{Rect, TextureRef, TextureType};
+use super::{Rect, TextureRef};
 use crate::core::math::Vec2;
 
 // Shader files -------------------------------------------------------------
@@ -1343,11 +1343,6 @@ impl std::fmt::Debug for MenuShaderLayer {
             .field("cached", &self.texture.is_some())
             .finish()
     }
-}
-
-/// Whether a texture is an alpha texture (helper for tests).
-pub fn is_alpha(t: &TextureRef) -> bool {
-    t.kind() == TextureType::Alpha
 }
 
 #[cfg(test)]

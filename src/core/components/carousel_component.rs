@@ -379,16 +379,6 @@ impl<T: 'static> CarouselComponent<T> {
         self.list.cursor
     }
 
-    /// `getLastCursor()`.
-    pub fn get_last_cursor(&self) -> i32 {
-        self.last_cursor
-    }
-
-    /// `resetLastCursor()`.
-    pub fn reset_last_cursor(&mut self) {
-        self.last_cursor = -1;
-    }
-
     /// `mCamOffset`.
     pub fn cam_offset(&self) -> f32 {
         self.cam_offset.get()
@@ -412,11 +402,6 @@ impl<T: 'static> CarouselComponent<T> {
         self.image_source
     }
 
-    /// `getDefaultTransition()`.
-    pub fn get_default_transition(&self) -> &str {
-        &self.default_transition
-    }
-
     /// `getLogo(index)`.
     pub fn get_logo(&self, index: i32) -> Option<ComponentRef> {
         usize::try_from(index)
@@ -428,13 +413,6 @@ impl<T: 'static> CarouselComponent<T> {
     /// The number of items holding a component.
     pub fn live_logo_count(&self) -> usize {
         self.live.len()
-    }
-
-    /// `setDefaultBackground(color, colorEnd, gradientHorizontal)`.
-    pub fn set_default_background(&mut self, color: u32, color_end: u32, horizontal: bool) {
-        self.color = color;
-        self.color_end = color_end;
-        self.color_gradient_horizontal = horizontal;
     }
 
     /// `moveCursorFast(forward)`: ten items away, wrapping (nothing on a

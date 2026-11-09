@@ -113,11 +113,6 @@ impl GuiRandomCollectionOptions {
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }
-
-    /// `mNeedsCollectionRefresh`.
-    pub fn needs_collection_refresh(&self) -> bool {
-        self.state.needs_collection_refresh.get()
-    }
 }
 
 /// `initializeMenu`, up to `addChild(&mMenu)`.

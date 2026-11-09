@@ -914,11 +914,6 @@ impl ImageComponent {
         self.linear = linear;
     }
 
-    /// Batocera's `isLinear`.
-    pub fn is_linear(&self) -> bool {
-        self.linear
-    }
-
     pub fn set_flip_x(&mut self, flip: bool) {
         self.flip_x = flip;
         self.update_vertices();

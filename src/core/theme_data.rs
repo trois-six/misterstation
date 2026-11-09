@@ -56,7 +56,7 @@ use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 pub use self::binding::{Binding, BindingSource, BoundValue};
 pub use self::environment::{DialectSetting, ThemeEnvironment, environment, set_environment};
 use self::model::{ElementExt, ThemeExt};
-pub use self::model::{ExtraMode, ShaderSpec, Subset, ViewInfo};
+pub use self::model::{ExtraMode, ShaderSpec, ViewInfo};
 use self::shared::{Dedup, Interner, PropertyList};
 pub use self::storyboard::{Animation, AnimationKind, AnimationValue, Easing, Storyboard};
 use super::gui_component::ComponentRef;

@@ -18,7 +18,7 @@ use crate::core::components::menu_component::{MenuFrameShader, make_button_grid}
 use crate::core::components::menu_theme::{full_screen_menus, menu_theme};
 use crate::core::components::nine_patch_component::NinePatchComponent;
 use crate::core::components::text_component::TextComponent;
-use crate::core::gui_component::{self, ComponentId, GuiComponent, GuiComponentBase};
+use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{Input, InputConfig};
 use crate::core::locale::tr;
@@ -215,11 +215,6 @@ impl GuiGameScraper {
         gui.grid.borrow_mut().reset_cursor();
         gui.search.borrow_mut().search(&params); // start the search
         gui
-    }
-
-    /// The id `delete this` removes (also known before the GUI is pushed).
-    pub fn gui_id(&self) -> ComponentId {
-        self.base.id()
     }
 
     /// `mSearch`.

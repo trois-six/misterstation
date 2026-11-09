@@ -4,7 +4,7 @@ title: Batocera notifications, busy popup, UI-thread queue and splash screens
 description: How MiSTerStation adds Batocera's stacked toasts, async progress cards, GuiLoading busy popup, post-to-UI-thread queue with its main-loop wake-up, and themable loading and launch splash screens, with their costs and the differences from Batocera.
 tags: [batocera, window, notifications, power-saver, splash, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:08:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -29,7 +29,7 @@ and RetroPie themes rendering as in ES[^decisions].
 
 | Batocera | Rust |
 |---|---|
-| `Window::postToUiThread`, `unregisterPostedFunctions`, `processPostedFunctions` | `window::UiThread::{post, post_for}`, `window::post_to_ui_thread`, `window::unregister_posted_functions` (`src/core/window.rs`) |
+| `Window::postToUiThread`, `unregisterPostedFunctions`, `processPostedFunctions` | `window::UiThread::{post, post_for}`, `window::unregister_posted_functions` (`src/core/window.rs`) |
 | `Window::displayNotificationMessage`, `processNotificationMessages`, `updateNotificationPopups`, `layoutNotificationPopups`, `stopNotificationPopups` | `UiThread::display_notification_message`, `window::display_notification_message`, `window::stop_notification_popups` (`src/core/window_impl.rs`) |
 | `GuiInfoPopup` (Batocera's) | `GuiInfoPopup::new_notification` (`src/app/guis/gui_info_popup.rs`) |
 | `Window::createAsyncNotificationComponent`, `renderAsyncNotifications`, `updateAsyncNotifications` | `UiThread::create_async_notification`, `window::create_async_notification_component` |

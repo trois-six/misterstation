@@ -213,8 +213,9 @@ entries listed (their header CRC is the CRC32, their MD5 is empty).
   `find("/") >= 0` that is always true).
 * The genre locale is read once per run; a `system.language` without `_`
   is compared as is (`FR` is English).
-* `GENRE_WHEEL`, `GENRE_TRACKBALL` and `GENRE_SPINNER` are kept as
-  constants though their ids name other genres in `genres.xml`.
+* Batocera's `GENRE_WHEEL`, `GENRE_TRACKBALL` and `GENRE_SPINNER` (ids
+  that name other genres in `genres.xml`) are unused there and not
+  ported.
 * A set both BIOS and device in `arcaderoms.xml` is a device only.
 * ScreenScraper: ROMs of 1 MiB or less are hashed again even with a
   cached MD5; the computed MD5 is lower-case while `checkMd5` stores

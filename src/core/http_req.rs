@@ -66,10 +66,6 @@ pub enum Status {
     Success,
     /// some error happened, get it with getErrorMsg()
     IoError,
-    /// some invalid HTTP response status code happened (non-200)
-    BadStatusCode,
-    /// the HTTP response was invalid
-    InvalidResponse,
     /// Batocera's `REQ_FILESTREAM_ERROR`: writing the downloaded file
     /// failed (disk full). Only requests streamed to a file report it.
     FilestreamError,
@@ -88,8 +84,6 @@ impl std::fmt::Display for Status {
             Self::InProgress => 0,
             Self::Success => 1,
             Self::IoError => 2,
-            Self::BadStatusCode => 3,
-            Self::InvalidResponse => 4,
             Self::FilestreamError => 5,
             Self::HttpError(code) => i32::from(code),
         };

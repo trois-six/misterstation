@@ -63,10 +63,6 @@ pub fn clamp(min: f32, max: f32, x: f32) -> f32 {
     x.min(max).max(min)
 }
 
-pub fn clamp_i(min: i32, max: i32, x: i32) -> i32 {
-    x.min(max).max(min)
-}
-
 pub fn lerp(start: f32, end: f32, fraction: f32) -> f32 {
     start + (end - start) * clamp(0.0, 1.0, fraction)
 }

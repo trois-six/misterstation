@@ -145,11 +145,6 @@ impl Flags {
     pub const VIDEOFILTERS: Self = Self(524288);
     pub const ALL: Self = Self(0x0FFF_FFFF);
 
-    /// The raw bits.
-    pub const fn bits(self) -> u32 {
-        self.0
-    }
-
     /// Whether every bit of `other` is set.
     pub const fn contains(self, other: Self) -> bool {
         self.0 & other.0 == other.0

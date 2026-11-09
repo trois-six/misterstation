@@ -559,11 +559,6 @@ pub(crate) fn process_posted_functions(posted: &mut Posted) {
     }
 }
 
-/// `postToUiThread` from the UI thread itself (runs at the next update).
-pub fn post_to_ui_thread(func: impl FnOnce() + Send + 'static) {
-    ui_thread().post(func);
-}
-
 /// `unregisterPostedFunctions(data)`: drops the functions posted for
 /// `container` that did not run yet.
 pub fn unregister_posted_functions(container: ComponentId) {

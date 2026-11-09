@@ -142,11 +142,6 @@ impl ThemeExt {
         );
         true
     }
-
-    /// Whether some storyboard animates the component now.
-    pub fn is_animating(&self) -> bool {
-        self.animator.as_ref().is_some_and(|a| a.is_running())
-    }
 }
 
 /// The screen as a client rectangle.
@@ -593,15 +588,6 @@ pub fn start_storyboard<C: Themed + ?Sized>(c: &mut C) {
     restore_animator(c, animator);
 }
 
-/// `stopStoryboard`: stops it and restores the initial values.
-pub fn stop_storyboard<C: Themed + ?Sized>(c: &mut C) {
-    let Some(mut animator) = c.theme_ext_slot().as_mut().and_then(|e| e.animator.take()) else {
-        return;
-    };
-    animator.stop(c.as_themed_dyn());
-    restore_animator(c, animator);
-}
-
 /// `pauseStoryboard`.
 pub fn pause_storyboard<C: Themed + ?Sized>(c: &mut C) {
     if let Some(a) = c
@@ -624,13 +610,6 @@ pub fn deselect_storyboard<C: Themed + ?Sized>(c: &mut C, restore_initial_proper
     animator.stop(c.as_themed_dyn());
     animator.reset(c.as_themed_dyn(), 0, true);
     animator.pause();
-}
-
-/// `hasStoryBoard(name)`: whether the component has a storyboard for the
-/// event `name`.
-pub fn has_storyboard<C: Themed + ?Sized>(c: &C, name: &str) -> bool {
-    c.theme_ext()
-        .is_some_and(|e| e.storyboards.iter().any(|sb| sb.event == name))
 }
 
 /// `isStoryBoardRunning(name)` (empty: any).

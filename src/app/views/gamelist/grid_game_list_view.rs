@@ -307,11 +307,6 @@ impl GridGameListView {
     pub fn video(&self) -> &Rc<RefCell<VideoComponent>> {
         &self.video
     }
-
-    /// `mVideoPlaying`.
-    pub fn is_video_playing(&self) -> bool {
-        self.video_playing
-    }
 }
 
 impl SimpleGameListView for GridGameListView {

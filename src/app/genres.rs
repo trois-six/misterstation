@@ -44,14 +44,9 @@ use crate::core::utils::pugixml::XmlDocument;
 /// `GENRE_LIGHTGUN`: the "Lightgun Shooter" genre (it gets no per-genre
 /// collection: the light-gun collection covers it).
 pub const GENRE_LIGHTGUN: i32 = 32;
-/// `GENRE_WHEEL`. Batocera's constant; genre 33 of `genres.xml` is
-/// "Board game" and Batocera no longer uses it (the wheel games come from
-/// `gamesdb.xml`, see `core::mame_names`).
-pub const GENRE_WHEEL: i32 = 33;
-/// `GENRE_TRACKBALL` (unused like [`GENRE_WHEEL`]; 34 is "Compilation").
-pub const GENRE_TRACKBALL: i32 = 34;
-/// `GENRE_SPINNER` (unused like [`GENRE_WHEEL`]; no genre 35).
-pub const GENRE_SPINNER: i32 = 35;
+// (Batocera's `GENRE_WHEEL`, `GENRE_TRACKBALL` and `GENRE_SPINNER`, 33 to
+// 35, are unused there too: the wheel, trackball and spinner games come
+// from `gamesdb.xml`, see `core::mame_names`.)
 /// `GENRE_ADULT`: the "Adult" genre (ScreenScraper results of this genre
 /// are not kid games).
 pub const GENRE_ADULT: i32 = 413;

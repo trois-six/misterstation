@@ -1394,10 +1394,6 @@ impl VideoComponent {
         self.player.set_resize(&mut self.v, width, height);
     }
 
-    pub fn set_resize_v(&mut self, size: Vec2) {
-        self.set_resize(size.x, size.y);
-    }
-
     /// `setMaxSize` (see [`VideoPlayer::set_max_size`]).
     pub fn set_max_size(&mut self, width: f32, height: f32) {
         self.v.target_is_min = false;
@@ -1465,11 +1461,6 @@ impl VideoComponent {
     /// Batocera's `setOnVideoEnded` (see [`VideoBase::set_on_video_ended`]).
     pub fn set_on_video_ended(&mut self, callback: Option<VideoEndedCallback>) {
         self.v.set_on_video_ended(callback);
-    }
-
-    /// Batocera's `setPlayAudio`.
-    pub fn set_play_audio(&mut self, play_audio: bool) {
-        self.v.set_play_audio(play_audio);
     }
 }
 

@@ -99,10 +99,6 @@ impl SoftwareBackend {
     pub fn frame(&self) -> &[u32] {
         &self.frame
     }
-
-    pub fn surface_mut(&mut self) -> &mut dyn Surface {
-        self.surface.as_mut()
-    }
 }
 
 impl Backend for SoftwareBackend {

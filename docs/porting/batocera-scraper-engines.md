@@ -43,9 +43,9 @@ They plug into the request / search-handle layer of the
 * `ScraperEngine`: name, `generate` (an ES `GenerateScraperRequestsFunc`),
   `is_available` (listed or not), `is_supported_platform`,
   `supported_medias` (`MediaSource`, Batocera's `ScraperMediaSource` with
-  its values), `max_threads`. `engines()` returns HfsDB, IGDB, ArcadeDB in
-  the order of Batocera's `Scraper::scrapers`; `find_engine(name)` the
-  available one of that name.
+  its values but `Magazine`, which no engine offers), `max_threads`.
+  `engines()` returns HfsDB, IGDB, ArcadeDB in the order of Batocera's
+  `Scraper::scrapers`.
 * `EngineResult` (metadata, engine name, media URLs per metadata key) and
   `push_result`, the one place where an engine's result becomes a search
   result (see "Hooks").

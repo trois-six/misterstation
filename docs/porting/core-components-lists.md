@@ -4,7 +4,7 @@ title: Lists, grids, menus and editors
 description: How ES's IList, ComponentList, ComponentGrid, MenuComponent, ScrollableContainer, OptionListComponent, TextEditComponent, DateTimeComponent and DateTimeEditComponent map to MiSTerStation's Rust modules, with the API, the quirks kept and the deviations.
 tags: [porting, es-core, components, lists, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: es-ilist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/IList.h, title: IList.h }
   - { id: es-list, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/ComponentList.cpp, title: ComponentList.cpp }
@@ -57,8 +57,8 @@ virtual hooks `onCursorChanged` / `onScroll` is split in two[^es-ilist]:
 * `IList<E, U>`: the data members. Fields ES declares `protected` are
   `pub` (`entries`, `cursor`, `viewport_top`, `scroll_tier`,
   `scroll_velocity`, the two accumulators, `title_overlay_opacity`,
-  `title_overlay_color`, `gradient`, `title_overlay_font`, `tier_list`,
-  `loop_type`). `IList::new(&LIST_SCROLL_STYLE_SLOW,
+  `gradient`, `title_overlay_font`, `tier_list`, `loop_type`; ES's
+  `mTitleOverlayColor` is set but never read, and is left out). `IList::new(&LIST_SCROLL_STYLE_SLOW,
   ListLoopType::NeverLoop)`; `IList::default()` is ES's default
   (quick tiers, pause at end). ES's unused `mEntry` member is dropped.
 * trait `IListComponent` (associated types `EntryData`, `UserData`): the

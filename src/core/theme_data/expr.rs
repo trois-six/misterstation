@@ -146,15 +146,6 @@ pub trait Scope {
     }
 }
 
-/// A scope without variables nor bindings.
-pub struct EmptyScope;
-
-impl Scope for EmptyScope {
-    fn variable(&self, _name: &str) -> Option<Value> {
-        None
-    }
-}
-
 // Tokens ------------------------------------------------------------------
 
 #[derive(Debug, Clone, PartialEq)]

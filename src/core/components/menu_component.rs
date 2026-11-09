@@ -801,11 +801,6 @@ impl MenuComponent {
         }
     }
 
-    /// `getTitleHeight` (Batocera).
-    pub fn get_title_height(&self) -> f32 {
-        self.title_height()
-    }
-
     /// The height of the tab row: two title letters, when there are tabs.
     fn tabs_height(&self) -> f32 {
         match &self.tabs {

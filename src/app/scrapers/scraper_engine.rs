@@ -68,7 +68,6 @@ pub enum MediaSource {
     Wheel = 11,
     Mix = 12,
     BoxBack = 13,
-    Magazine = 14,
     PadToKey = 15,
     Ratings = 16,
     Bezel169 = 17,
@@ -124,13 +123,6 @@ pub fn engines() -> [&'static ScraperEngine; 3] {
         &super::igdb_scraper::ENGINE,
         &super::arcade_db_json_scraper::ENGINE,
     ]
-}
-
-/// The engine called `name` among [`engines`], if it is available.
-pub fn find_engine(name: &str) -> Option<&'static ScraperEngine> {
-    engines()
-        .into_iter()
-        .find(|e| e.name == name && (e.is_available)())
 }
 
 // Results ------------------------------------------------------------------
@@ -337,16 +329,6 @@ impl<P: EngineProcess> EngineHttpRequest<P> {
     pub fn with_retry_on_429(mut self, retry: bool) -> Self {
         self.retry_on_429 = retry;
         self
-    }
-
-    /// The concrete request.
-    pub fn processor(&self) -> &P {
-        &self.processor
-    }
-
-    /// `mUrl`.
-    pub fn url(&self) -> &str {
-        &self.url
     }
 }
 

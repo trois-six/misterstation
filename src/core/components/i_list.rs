@@ -161,7 +161,6 @@ pub struct IList<E, U> {
     pub scroll_cursor_accumulator: i32,
 
     pub title_overlay_opacity: u8,
-    pub title_overlay_color: u32,
     pub gradient: ImageComponent,
     pub title_overlay_font: Option<Rc<Font>>,
 
@@ -197,7 +196,6 @@ impl<E, U> IList<E, U> {
             scroll_tier_accumulator: 0,
             scroll_cursor_accumulator: 0,
             title_overlay_opacity: 0x00,
-            title_overlay_color: 0xFFFFFF00,
             gradient,
             title_overlay_font: Some(Font::get(
                 font_size_large() as i32,

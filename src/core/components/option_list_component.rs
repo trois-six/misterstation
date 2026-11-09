@@ -423,11 +423,6 @@ impl<T: Clone + 'static> OptionListComponent<T> {
         self.entries.clear();
     }
 
-    /// `invalidate` (Batocera): the text follows the entries again.
-    pub fn invalidate(&mut self) {
-        self.on_selected_changed();
-    }
-
     /// `setRowTemplate(callback)` (Batocera): the popup's rows are built
     /// by `template` from each entry's object instead of its name.
     pub fn set_row_template(&mut self, template: Option<RowTemplate<T>>) {

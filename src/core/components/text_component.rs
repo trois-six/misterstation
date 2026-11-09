@@ -886,22 +886,6 @@ impl TextComponent {
         self.on_text_changed();
     }
 
-    /// `setBonusTextColor`: the color of the `(...)` and `[...]` segments.
-    pub fn set_extra_text_color(&mut self, color: u32) {
-        let b = self.bato.get_or_insert_with(Default::default);
-        if b.extra_color == Some(color) {
-            return;
-        }
-        let rebuild = b.extra_color.is_none();
-        b.extra_color = Some(color);
-        if rebuild {
-            // the glyphs of the segments are marked when the cache is built
-            self.on_text_changed();
-        } else {
-            self.on_color_changed();
-        }
-    }
-
     /// `reflexion` and `reflexionOnFrame`.
     pub fn set_reflection(&mut self, reflection: Vec2, on_frame: bool) {
         let b = self.bato.get_or_insert_with(Default::default);
@@ -928,13 +912,6 @@ impl TextComponent {
         // Batocera quirk: `onSizeChanged`, which freezes an automatic size
         // at the current one
         self.on_size_changed();
-    }
-
-    /// `autoScrollDelay` and `autoScrollSpeed` (ms; at least 0 and 10).
-    pub fn set_auto_scroll_timing(&mut self, delay: i32, speed: i32) {
-        let b = self.bato.get_or_insert_with(Default::default);
-        b.auto_scroll_delay = delay.max(0);
-        b.auto_scroll_speed = speed.max(10);
     }
 
     /// The marquee offsets (`mMarqueeOffset`, `mMarqueeOffset2`).

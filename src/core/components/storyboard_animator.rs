@@ -325,15 +325,6 @@ impl StoryboardAnimator {
         self.initial_properties.clear();
     }
 
-    /// `enableProperty`: an animated property the component drives itself
-    /// for now.
-    pub fn enable_property(&mut self, name: &str, enable: bool) {
-        self.disabled_properties.retain(|p| p != name);
-        if !enable {
-            self.disabled_properties.push(name.to_owned());
-        }
-    }
-
     /// `addNewAnimations`: starts the animations whose `begin` passed.
     fn add_new_animations(&mut self, comp: &mut dyn Themed) {
         for i in 0..self.storyboard.animations.len() {

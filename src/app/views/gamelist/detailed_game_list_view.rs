@@ -975,11 +975,6 @@ impl DetailedGameListView {
     pub fn marquee(&self) -> &Rc<RefCell<ImageComponent>> {
         &self.marquee
     }
-
-    /// The fade animations of the info panel.
-    pub fn fades(&self) -> &ComponentAnimations {
-        &self.fades
-    }
 }
 
 impl BasicGameListViewImpl for DetailedGameListView {

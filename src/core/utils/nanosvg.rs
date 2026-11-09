@@ -93,8 +93,6 @@
 //! * `nsvg__parseGradient`: an empty `xlink:href` was read from past its
 //!   end; it references nothing.
 
-use std::path::Path as FsPath;
-
 // ---------------------------------------------------------------------------
 // Public types (nanosvg.h's API)
 // ---------------------------------------------------------------------------
@@ -3377,12 +3375,6 @@ pub fn parse(input: &[u8], units: &str, dpi: f32) -> Image {
     scale_to_viewbox(&mut p, units.as_bytes());
 
     p.image
-}
-
-/// `nsvgParseFromFile`: `None` when the file can't be read.
-pub fn parse_from_file(filename: &FsPath, units: &str, dpi: f32) -> Option<Image> {
-    let data = std::fs::read(filename).ok()?;
-    Some(parse(&data, units, dpi))
 }
 
 // `nsvgDuplicatePath` is `Path::clone`; `nsvgDelete` is dropping the image.

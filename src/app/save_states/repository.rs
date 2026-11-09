@@ -41,11 +41,6 @@ impl SaveStateRepository {
         repo
     }
 
-    /// The layouts the states are listed from.
-    pub fn configs(&self) -> &[Rc<SaveStateConfig>] {
-        &self.configs
-    }
-
     /// `clear()`.
     pub fn clear(&mut self) {
         self.states.clear();
