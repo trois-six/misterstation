@@ -547,15 +547,27 @@ fn empty_source() -> (tempfile::TempDir, EvdevEventSource) {
     (dir, src)
 }
 
+/// Asserts that no input comes within `ms` milliseconds. Another test can
+/// wake every waiting source at any time (the process-wide refresh
+/// wake-up, `power_saver::take_refresh_wake`): such a wake-up ends the
+/// wait early with `Event::Other`, so the wait is only timed when none
+/// came.
+fn assert_no_input_within(src: &mut EvdevEventSource, ms: i32) {
+    let t = Instant::now();
+    match src.wait_event_timeout(ms) {
+        None => assert!(t.elapsed() >= Duration::from_millis(ms as u64)),
+        Some(Event::Other) => {}
+        Some(e) => panic!("unexpected input {e:?}"),
+    }
+}
+
 #[test]
 fn empty_source_has_no_events() {
     let (_dir, mut src) = empty_source();
     assert!(src.inotify.is_some());
     assert_eq!(src.num_joysticks(), 0);
-    assert_eq!(src.poll_event(), None);
-    let t = Instant::now();
-    assert_eq!(src.wait_event_timeout(20), None);
-    assert!(t.elapsed() >= Duration::from_millis(20));
+    assert!(matches!(src.poll_event(), None | Some(Event::Other)));
+    assert_no_input_within(&mut src, 20);
     assert_eq!(src.open_joystick(0), None);
     assert_eq!(src.joystick_axis(0, 0), 0);
 }
@@ -565,7 +577,7 @@ fn non_input_files_are_ignored_on_hotplug() {
     let (dir, mut src) = empty_source();
     std::fs::write(dir.path().join("event3"), b"").unwrap();
     std::fs::write(dir.path().join("mouse0"), b"").unwrap();
-    assert_eq!(src.wait_event_timeout(20), None);
+    assert_no_input_within(&mut src, 20);
     assert_eq!(src.num_joysticks(), 0);
 }
 
