@@ -485,22 +485,36 @@ impl State {
         window::defer(move || ext::reload_collections(Some(&name)));
     }
 
+    /// Nothing for the destructor to apply: the list the menu changed is
+    /// gone.
+    fn forget_changes(&self) {
+        self.filters_changed.set(false);
+        self.metadata_changed.set(false);
+        *self.list_sort.borrow_mut() = None;
+        *self.view_mode.borrow_mut() = None;
+    }
+
     /// `deleteCollection` (Batocera).
-    fn delete_collection(&self) {
+    fn delete_collection(self: &Rc<Self>) {
         let name = self.get_custom_collection_name();
         if ext::custom_collections_bundle().is_some_and(|b| b.get_name() == name) {
             return;
         }
 
-        let id = self.id;
+        let this = self.clone();
         window::push_gui(gui_component::make(GuiMsgBox::new_ex(
             tr("ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"),
             tr("YES"),
             Some(Rc::new(move || {
                 if ext::delete_custom_collection(&name) {
+                    // Batocera bug fixed: the destructor then applied the
+                    // menu's sort, view style and filter changes to the
+                    // deleted collection (its sort saved under its name, a
+                    // view of it rebuilt); there is nothing left to apply
+                    this.forget_changes();
                     window::defer(|| ext::reload_collections(None));
                     // delete this
-                    window::remove_gui(id);
+                    window::remove_gui(this.id);
                 }
             })),
             tr("NO"),
@@ -1977,6 +1991,25 @@ pub(crate) mod tests {
         assert!(fake::take_log().contains(&"recreate shooters".to_owned()));
         test_util::clear_stack();
         fake::take_log();
+
+        // deleting it: the menu's changes are not applied to the deleted
+        // collection (Batocera bug fixed)
+        let gui = open(&shooters);
+        gui.borrow().state.filters_changed.set(true);
+        repeat(&cfg, DOWN, row_of(&gui, "SORT GAMES BY"));
+        test_util::press(&cfg, RIGHT);
+        repeat(&cfg, UP, row_of(&gui, "SORT GAMES BY"));
+        select(&cfg, &gui, "DELETE COLLECTION");
+        drop(gui);
+        assert!(top_is::<GuiMsgBox>());
+        test_util::press(&cfg, A);
+        assert_eq!(window::get_gui_stack_size(), 1);
+        assert_eq!(
+            fake::take_log(),
+            ["delete collection shooters", "reload collections -"]
+        );
+        assert_eq!(file_sorts::get_system_sort_id("shooters"), 0);
+        test_util::clear_stack();
 
         // a filtered game list: a new dynamic collection from its filters
         nes.get_index().borrow_mut().set_text_filter("zel", false);

@@ -393,6 +393,7 @@ release is remembered for the system (settings written when it changed).
 | `GuiGamelistFilter::addFiltersToMenu` | skips the last one (kiosk) or two (kid) declarations by position, as ES does with ES's list; Batocera's list ends with TRACKBALL, SPINNER, PUBLISHER / DEVELOPER, which kiosk and kid modes lost instead of HIDDEN and KIDGAME | HIDDEN (kiosk, kid) and KIDGAME (kid) are left out by type |
 | `ISimpleGameListView::getEntriesLetters`, `GuiGamelistOptions::jumpToLetter` | the letter is the first byte of the name, upper-cased: a name starting with a non-ASCII letter gives an invalid one-byte letter | the first character, upper-cased with the Unicode table |
 | `GuiGamelistOptions` | CREATE NEW DYNAMIC COLLECTION and DELETE COLLECTION offered in kiosk and kid modes | full UI mode only, like ES's collection entries |
+| `GuiGamelistOptions::deleteCollection` | `delete this` after the collection is deleted: the destructor applies the menu's sort (saved under the deleted collection's name), view style and filter changes to it, and builds a view of it | the menu's changes are forgotten before it is deleted |
 | `GuiMetaDataEd::fetchDone` | the kid game flag is replaced by the scraper's default | kept, like favorite and hidden |
 
 ### Deliberate differences from Batocera
