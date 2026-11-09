@@ -864,7 +864,7 @@ impl GuiSettings {
 
     /// `addWithDescription` when there is a description, `addWithLabel`
     /// otherwise.
-    fn add_labelled(&mut self, title: &str, description: &str, comp: ComponentRef) {
+    pub fn add_labelled(&mut self, title: &str, description: &str, comp: ComponentRef) {
         if description.is_empty() {
             self.add_with_label(title, comp);
         } else {

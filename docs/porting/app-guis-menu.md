@@ -4,7 +4,7 @@ title: Main menu and settings menus (GuiMenu, GuiSettings, screensaver and colle
 description: How ES's GuiMenu, GuiSettings, GuiScreensaverOptions and its general, video and slideshow menus, GuiCollectionSystemsOptions and GuiRandomCollectionOptions map to MiSTerStation's Rust modules, with the ownership design, the branches chosen, the quirks kept, the deliberate differences, and Batocera's main menu additions (entries, gamelist tools, theme configuration, hooks of later features).
 tags: [porting, es-app, guis, menu, settings, screensaver, collections, batocera, theme-configuration]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - { id: b-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp" }
   - { id: b-systemview, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/views/SystemView.cpp, title: "Batocera SystemView.cpp" }
@@ -229,6 +229,13 @@ OTHER SETTINGS is ES's counterpart of Batocera's FRONTEND DEVELOPER
 OPTIONS: Batocera's rows follow ES's, under the group headers VIDEO
 OPTIONS, TOOLS, USER INTERFACE and OPTIMIZATIONS (invisible with RetroPie
 themes, which do not style groups).
+Its loading rows (THREADED LOADING to USE FILESYSTEM CACHE, with OPTIMIZE
+IMAGES VRAM USE on the software renderer only), ENABLE FILTERS and the UI
+mode's confirmation are built by the same functions as the Batocera
+installation's FRONTEND DEVELOPER OPTIONS and SYSTEM SETTINGS
+(`add_loading_rows`, `add_enable_filters_row`,
+`confirm_restricted_ui_mode`): the Batocera copies had drifted (see
+[the installation notes](/porting/batocera-installation.md)).
 
 ### Hooks of later features (`menu_stubs`)
 
@@ -400,6 +407,7 @@ The main menu's footer shows MiSTerStation's version, not ES's: `MISTERSTATION V
 | LANGUAGE (REGION) with a value not in the list | nothing selected; saving reads an empty selection | the value is added and selected |
 | `loadSubsetSettings` | only `\r` ends a record (a file edited by hand with new lines is one record) | `\r` and new lines |
 | REDETECT ALL GAMES' LANG/REGION | the game data is changed from a background thread | changed on the UI thread, one system per frame |
+| FRONTEND DEVELOPER OPTIONS > ENABLE GAME FILTERING | the views are not reloaded: the lists keep (or lack) the UI mode's filters until the next start, where ES's ENABLE FILTERS reloads them | reloaded when the value changed, through ES's row (`add_enable_filters_row`) |
 
 ### Changes needed outside these files
 

@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -294,6 +294,16 @@ the MiSTer menus, unchanged.
   storage again and asked for a reboot; the choice shown when the menu
   opened is the reference. A size of 1024 TB or more no longer reads past
   the unit list of the disk usage.
+* Rows shared with ES's menus (`gui_menu`'s `add_loading_rows`,
+  `add_enable_filters_row`, `confirm_restricted_ui_mode`), so that the two
+  copies cannot drift. Port bugs fixed by the sharing: FRONTEND DEVELOPER
+  OPTIONS hides OPTIMIZE IMAGES VRAM USE under a GPU renderer, as OTHER
+  SETTINGS does (only the software renderer reduces images; the row did
+  nothing there), and ENABLE GAME FILTERING reloads the views when it
+  changes, as ES's ENABLE FILTERS does (the lists kept or lacked the UI
+  mode's filters until the next start, Batocera's behavior). USER
+  INTERFACE MODE keeps Batocera's text, its "Basic"/"Full" without
+  question and its log line.
 * Help bar of the system view[^b43-systemview]: CHOOSE, SELECT, RANDOM
   (X), SEARCH (Y, with the all-games collection), or with netplay on
   NETPLAY (X) and SEARCH/RANDOM (Y), Batocera's literal `b`

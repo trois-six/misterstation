@@ -353,24 +353,7 @@ fn add_ui_mode_row(s: &mut GuiSettings) {
         )
         .to_owned();
         msg.push('\n');
-        msg += &format!(
-            "\"{}\"\n\n",
-            ui_mode_controller::get_formatted_pass_key_str()
-        );
-        msg += tr("Do you want to proceed?");
-        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            &msg,
-            tr("YES"),
-            Some(Rc::new(move || {
-                debug!("Setting user interface mode to {selected_mode}");
-                settings::set_string("UIMode", &selected_mode);
-                settings::save_file();
-            })),
-            tr("NO"),
-            None,
-            "",
-            None,
-        )));
+        confirm_restricted_ui_mode(msg, selected_mode, "user interface mode");
     });
 }
 
@@ -1098,22 +1081,14 @@ pub(super) fn open_developer_settings() {
         None,
     );
 
-    // enable filters (ForceDisableFilters)
-    let enable_filter = gui_component::make(SwitchComponent::new(false));
-    enable_filter
-        .borrow_mut()
-        .set_state(!settings::get_bool("ForceDisableFilters"));
-    s.add_with_description(
+    // enable filters (ForceDisableFilters). Port bug fixed: a change now
+    // reloads the views as in ES's UI SETTINGS (the lists kept the UI
+    // mode's filters, or lacked them, until the next start)
+    add_enable_filters_row(
+        &mut s,
         tr("ENABLE GAME FILTERING"),
         tr("Whether to show or hide game filtering related settings in the view options."),
-        Some(enable_filter.clone()),
-        None,
-        false,
-        false,
     );
-    s.add_save_func(move || {
-        settings::set_bool("ForceDisableFilters", !enable_filter.borrow().get_state());
-    });
 
     // gamelist saving: Batocera's switch on ES's mode (saved on exit, or
     // never)
@@ -1245,42 +1220,10 @@ pub(super) fn open_developer_settings() {
         true,
         None,
     );
-    s.add_switch(tr("THREADED LOADING"), "", "ThreadedLoading", true, None);
-    // AsyncImages: see OTHER SETTINGS (its default follows the theme and
-    // the installation)
-    let async_images = gui_component::make(SwitchComponent::new(false));
-    async_images
-        .borrow_mut()
-        .set_state(texture_resource::async_images());
-    s.add_with_label(tr("ASYNC IMAGE LOADING"), async_images.clone());
-    s.add_save_func(move || {
-        texture_resource::set_async_images(async_images.borrow().get_state());
-    });
-    s.add_switch(
-        tr("OPTIMIZE IMAGES VRAM USE"),
-        "",
-        "OptimizeVRAM",
-        true,
-        None,
-    );
-    s.add_switch(
-        tr("OPTIMIZE VIDEO VRAM USAGE"),
-        "",
-        "OptimizeVideo",
-        true,
-        None,
-    );
-    s.add_switch(
-        tr("USE FILESYSTEM CACHE"),
-        "",
-        "UseFileCache",
-        true,
-        Some(Rc::new(|| {
-            // FileSystemCache::reset
-            file_system_util::reset_exists_cache();
-            file_system_util::reset_directory_cache();
-        })),
-    );
+    // Port bug fixed: OPTIMIZE IMAGES VRAM USE is hidden under a GPU
+    // renderer here too, as in OTHER SETTINGS (it only acts on the
+    // software renderer)
+    add_loading_rows(&mut s);
 
     add_finalizer(&mut s, flags);
     window::push_gui(gui_component::make(s));

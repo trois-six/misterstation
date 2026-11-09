@@ -520,35 +520,51 @@ fn developer_options_rows() {
     batocera(&env, &["batocera-support"]);
     system::open_developer_settings();
     let labels = top_settings_labels();
-    assert!(in_order(
-        &labels,
-        &[
-            "VRAM LIMIT",
-            "VSYNC",
-            "OVERSCAN",
-            "LOG LEVEL",
-            "CREATE A SUPPORT FILE",
-            "REDETECT ALL GAMES' LANG/REGION",
-            "CLEAR CACHES",
-            "MENU FONT SCALE",
-            "THEME FONT SCALE",
-            "FULL SCREEN MENUS",
-            "FORCE SMALL SCREEN THEMING",
-            "SAVE METADATA ON EXIT",
-            "CAROUSEL TRANSITIONS",
-            "QUICK SYSTEM SELECT",
-            "QUICK JUMP LETTER",
-            "ON-SCREEN KEYBOARD",
-            "RETROARCH MENU DRIVER",
-            "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY",
-            "GUN MOVE TOLERENCE",
-            "THREADED LOADING",
-            "ASYNC IMAGE LOADING",
-            "OPTIMIZE IMAGES VRAM USE",
-            "OPTIMIZE VIDEO VRAM USAGE",
-            "USE FILESYSTEM CACHE",
-        ]
-    ));
+    let mut expected = vec![
+        "VRAM LIMIT",
+        "VSYNC",
+        "OVERSCAN",
+        "LOG LEVEL",
+        "CREATE A SUPPORT FILE",
+        "REDETECT ALL GAMES' LANG/REGION",
+        "CLEAR CACHES",
+        "MENU FONT SCALE",
+        "THEME FONT SCALE",
+        "FULL SCREEN MENUS",
+        "FORCE SMALL SCREEN THEMING",
+        "SAVE METADATA ON EXIT",
+        "CAROUSEL TRANSITIONS",
+        "QUICK SYSTEM SELECT",
+        "QUICK JUMP LETTER",
+        "ON-SCREEN KEYBOARD",
+        "RETROARCH MENU DRIVER",
+        "CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY",
+        "GUN MOVE TOLERENCE",
+        "THREADED LOADING",
+        "ASYNC IMAGE LOADING",
+    ];
+    // only the software renderer reduces images (as in OTHER SETTINGS)
+    if has_gpu_renderer() {
+        assert!(!has(&labels, "OPTIMIZE IMAGES VRAM USE"));
+    } else {
+        expected.push("OPTIMIZE IMAGES VRAM USE");
+    }
+    expected.extend(["OPTIMIZE VIDEO VRAM USAGE", "USE FILESYSTEM CACHE"]);
+    assert!(in_order(&labels, &expected));
+    // ENABLE GAME FILTERING reloads the views when changed, as in ES's UI
+    // SETTINGS
+    let menu = with_top(|s: &GuiSettings| s.menu().clone());
+    row_component(&menu, pos(&labels, "ENABLE GAME FILTERING"))
+        .borrow_mut()
+        .as_any_mut()
+        .downcast_mut::<SwitchComponent>()
+        .unwrap()
+        .set_state(false);
+    take_view_reloads();
+    with_top(|s: &GuiSettings| s.save());
+    assert!(settings::get_bool("ForceDisableFilters"));
+    assert_eq!(take_view_reloads(), 1);
+    settings::set_bool("ForceDisableFilters", false);
     take_without_saving();
     cleanup();
 }

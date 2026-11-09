@@ -666,24 +666,7 @@ fn open_ui_settings() {
             );
             msg += tr("This will hide most menu-options to prevent changes to the system.\n");
             msg += tr("To unlock and return to the full UI, enter this code: \n");
-            msg += &format!(
-                "\"{}\"\n\n",
-                ui_mode_controller::get_formatted_pass_key_str()
-            );
-            msg += tr("Do you want to proceed?");
-            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                &msg,
-                tr("YES"),
-                Some(Rc::new(move || {
-                    debug!("Setting UI mode to {selected_mode}");
-                    settings::set_string("UIMode", &selected_mode);
-                    settings::save_file();
-                })),
-                tr("NO"),
-                None,
-                "",
-                None,
-            )));
+            confirm_restricted_ui_mode(msg, selected_mode, "UI mode");
         }
     });
 
@@ -931,19 +914,7 @@ fn open_ui_settings() {
     s.add_save_func(move || settings::set_bool("ShowHelpPrompts", show_help.borrow().get_state()));
 
     // enable filters (ForceDisableFilters)
-    let enable_filter = gui_component::make(SwitchComponent::new(false));
-    enable_filter
-        .borrow_mut()
-        .set_state(!settings::get_bool("ForceDisableFilters"));
-    s.add_with_label(tr("ENABLE FILTERS"), enable_filter.clone());
-    s.add_save_func(move || {
-        let filter_is_enabled = !settings::get_bool("ForceDisableFilters");
-        let state = enable_filter.borrow().get_state();
-        settings::set_bool("ForceDisableFilters", !state);
-        if state != filter_is_enabled {
-            view_controller::get().reload_and_go_to_start();
-        }
-    });
+    add_enable_filters_row(&mut s, tr("ENABLE FILTERS"), "");
 
     // hide start menu in Kid Mode
     let disable_start = gui_component::make(SwitchComponent::new(false));
@@ -1757,6 +1728,71 @@ fn add_batocera_other_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         }
     });
 
+    add_loading_rows(s);
+}
+
+/// USER INTERFACE MODE's confirmation (ES's UI SETTINGS and Batocera's
+/// SYSTEM SETTINGS): `msg` (the warning), then the pass key and the
+/// question; YES sets and saves `UIMode` (logged as "Setting
+/// `log_name` to ...").
+fn confirm_restricted_ui_mode(mut msg: String, selected_mode: String, log_name: &'static str) {
+    msg += &format!(
+        "\"{}\"\n\n",
+        ui_mode_controller::get_formatted_pass_key_str()
+    );
+    msg += tr("Do you want to proceed?");
+    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+        &msg,
+        tr("YES"),
+        Some(Rc::new(move || {
+            debug!("Setting {log_name} to {selected_mode}");
+            settings::set_string("UIMode", &selected_mode);
+            settings::save_file();
+        })),
+        tr("NO"),
+        None,
+        "",
+        None,
+    )));
+}
+
+/// ENABLE FILTERS (`!ForceDisableFilters`) of ES's UI SETTINGS and
+/// Batocera's FRONTEND DEVELOPER OPTIONS: a change reloads the views and
+/// goes back to the start (`ReloadAndGoToStart`), so that the lists drop
+/// or take the UI mode's filters.
+fn add_enable_filters_row(s: &mut GuiSettings, label: &str, description: &str) {
+    let enable_filter = gui_component::make(SwitchComponent::new(false));
+    enable_filter
+        .borrow_mut()
+        .set_state(!settings::get_bool("ForceDisableFilters"));
+    s.add_labelled(label, description, enable_filter.clone());
+    s.add_save_func(move || {
+        let filter_is_enabled = !settings::get_bool("ForceDisableFilters");
+        let state = enable_filter.borrow().get_state();
+        settings::set_bool("ForceDisableFilters", !state);
+        if state != filter_is_enabled {
+            reload_and_go_to_start();
+        }
+    });
+}
+
+/// `ViewController::get()->ReloadAndGoToStart()`.
+#[cfg(not(test))]
+fn reload_and_go_to_start() {
+    view_controller::get().reload_and_go_to_start();
+}
+
+/// Tests: counts the reloads ([`tests::take_view_reloads`]).
+#[cfg(test)]
+fn reload_and_go_to_start() {
+    tests::VIEW_RELOADS.with(|r| r.set(r.get() + 1));
+}
+
+/// The loading rows of OTHER SETTINGS and of Batocera's FRONTEND
+/// DEVELOPER OPTIONS: THREADED LOADING, ASYNC IMAGE LOADING, OPTIMIZE
+/// IMAGES VRAM USE (software renderer only), OPTIMIZE VIDEO VRAM USAGE
+/// and USE FILESYSTEM CACHE.
+fn add_loading_rows(s: &mut GuiSettings) {
     s.add_switch(tr("THREADED LOADING"), "", "ThreadedLoading", true, None);
     // AsyncImages: the switch shows whether images load when first drawn,
     // whose default follows the theme and the installation (see
@@ -2334,6 +2370,77 @@ pub(crate) mod tests {
 
     pub(crate) fn take_quit_requests() -> Vec<QuitMode> {
         QUIT_REQUESTS.with(|q| std::mem::take(&mut *q.borrow_mut()))
+    }
+
+    thread_local! {
+        /// How many times the views were reloaded (`ReloadAndGoToStart`).
+        pub(crate) static VIEW_RELOADS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    }
+
+    /// The view reloads since the last call.
+    pub(crate) fn take_view_reloads() -> u32 {
+        VIEW_RELOADS.with(|r| r.replace(0))
+    }
+
+    #[test]
+    fn enable_filters_reloads_the_views_only_when_changed() {
+        let _env = Env::new();
+        set_defaults();
+        take_view_reloads();
+        for description in ["", "A description."] {
+            let mut s = GuiSettings::new("TEST");
+            add_enable_filters_row(&mut s, "ENABLE FILTERS", description);
+            assert_eq!(all_labels(s.menu()), ["ENABLE FILTERS"]);
+            // unchanged: no reload
+            s.save();
+            assert_eq!(take_view_reloads(), 0);
+            assert!(!settings::get_bool("ForceDisableFilters"));
+            // turned off: ForceDisableFilters, one reload
+            let switch = row_component(s.menu(), 0);
+            switch
+                .borrow_mut()
+                .as_any_mut()
+                .downcast_mut::<SwitchComponent>()
+                .unwrap()
+                .set_state(false);
+            s.save();
+            assert!(settings::get_bool("ForceDisableFilters"));
+            assert_eq!(take_view_reloads(), 1);
+            // (dropping the menu saves again: nothing changed since)
+            drop(s);
+            assert_eq!(take_view_reloads(), 0);
+            settings::set_bool("ForceDisableFilters", false);
+        }
+    }
+
+    #[test]
+    fn loading_rows_hide_optimize_vram_under_a_gpu_renderer() {
+        let _env = Env::new();
+        set_defaults();
+        let renderer = settings::get_string("Renderer");
+        for name in ["software", "gl"] {
+            settings::set_string("Renderer", name);
+            let mut s = GuiSettings::new("TEST");
+            add_loading_rows(&mut s);
+            let mut expected = vec!["THREADED LOADING", "ASYNC IMAGE LOADING"];
+            if !has_gpu_renderer() {
+                expected.push("OPTIMIZE IMAGES VRAM USE");
+            }
+            expected.extend(["OPTIMIZE VIDEO VRAM USAGE", "USE FILESYSTEM CACHE"]);
+            assert_eq!(all_labels(s.menu()), expected);
+            // a GPU build under its GPU renderer hides the row
+            assert_eq!(
+                has_gpu_renderer(),
+                name == "gl"
+                    && cfg!(any(
+                        feature = "gl",
+                        feature = "gl14",
+                        feature = "gles1",
+                        feature = "vulkan"
+                    ))
+            );
+        }
+        settings::set_string("Renderer", &renderer);
     }
 
     /// Sets the settings the menus read to ES's defaults.
