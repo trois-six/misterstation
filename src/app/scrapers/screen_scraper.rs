@@ -1055,6 +1055,32 @@ mod tests {
         done();
     }
 
+    /// A name typed by the user: `_` and `-` read as spaces, searched with
+    /// `jeuRecherche.php`, and the ROM is not hashed.
+    #[test]
+    fn a_typed_name_is_searched_without_hashing_the_rom() {
+        let _home = home();
+        let dir = tempfile::tempdir().unwrap();
+        let rom = dir.path().join("x.md");
+        std::fs::write(&rom, b"SEGA").unwrap();
+        let server = TestServer::start(vec![]);
+        let handle = search_path(
+            &server,
+            "Sonic_the-Hedgehog",
+            &[PlatformId::SegaGenesis],
+            rom.to_str().unwrap(),
+        );
+        assert_eq!(
+            server.requests(),
+            vec![format!(
+                "{}&recherche=Sonic%20the%20Hedgehog&systemeid=1",
+                base().replace("jeuInfos.php", "jeuRecherche.php")
+            )]
+        );
+        assert_eq!(handle.take_rom_md5(), None);
+        done();
+    }
+
     fn parse(xml: &str) -> Vec<ScraperSearchResult> {
         let doc = load_string(xml.as_bytes()).unwrap();
         let mut results = Vec::new();
