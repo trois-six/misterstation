@@ -264,7 +264,7 @@ fn applying_a_result() {
 }
 
 /// A request in progress is polled without waking the main loop: it may
-/// wait for events between two looks.
+/// wait for events between two looks; the request's end wakes it.
 #[test]
 fn engines_of_the_ui_thread_let_the_main_loop_wait() {
     use std::io::{Read, Write};
@@ -307,15 +307,24 @@ fn engines_of_the_ui_thread_let_the_main_loop_wait() {
         window::process_posted_functions(&mut posted);
         polls.push(Some(power_saver::take_refresh_event()));
     }
+    // the request's end wakes the main loop by itself (UI_POLL_MS is only
+    // a safety net)
+    answer.send(()).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let mut woken = false;
+    while !woken && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(2));
+        woken = power_saver::take_refresh_event();
+    }
     power_saver::set_state(false);
     settings::set_string("PowerSaverMode", "disabled");
     // (the run ends before the checks, so a failure leaves none behind)
-    answer.send(()).unwrap();
     wait_for_run_end();
     test_api_url::set(None);
     server.join().unwrap();
     assert!(on);
     assert_eq!(polls, [Some(false); 3]);
+    assert!(woken);
 }
 
 #[test]

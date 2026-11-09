@@ -328,6 +328,19 @@ fn over_quota_waits_are_bounded_and_can_be_stopped() {
     assert!(!wait_cancelled());
 }
 
+/// The requests polled by the UI thread wake the main loop when they end;
+/// a background worker's, which it blocks on, do not.
+#[test]
+fn ui_thread_requests_wake_the_main_loop() {
+    assert!(request_options().wake_ui_when_done);
+    std::thread::spawn(|| {
+        set_wait_cancel(Some(Arc::new(AtomicBool::new(false))));
+        assert!(!request_options().wake_ui_when_done);
+    })
+    .join()
+    .unwrap();
+}
+
 /// A request with a dependency: the answer is the dependency's path.
 struct Dependent {
     base: String,

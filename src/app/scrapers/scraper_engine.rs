@@ -48,7 +48,7 @@ use crate::core::settings;
 
 use super::scraper::{
     GenerateScraperRequestsFunc, ScraperRequest, ScraperRequestQueue, ScraperResults,
-    ScraperSearchResult, WeakScraperRequestQueue,
+    ScraperSearchResult, WeakScraperRequestQueue, wakes_ui,
 };
 
 /// Batocera's `Scraper::ScraperMediaSource`: what an engine can scrape.
@@ -308,9 +308,11 @@ impl<P: EngineProcess> EngineHttpRequest<P> {
         queue: &ScraperRequestQueue,
         results: &ScraperResults,
         url: &str,
-        options: HttpReqOptions,
+        mut options: HttpReqOptions,
         processor: P,
     ) -> Self {
+        // a request polled by the UI thread wakes the main loop when it ends
+        options.wake_ui_when_done |= wakes_ui();
         let mut base = AsyncHandleBase::new();
         base.set_status(AsyncHandleStatus::InProgress);
         Self {
@@ -543,12 +545,14 @@ impl TokenRequest {
     pub fn new(
         queue: &ScraperRequestQueue,
         url: &str,
-        options: HttpReqOptions,
+        mut options: HttpReqOptions,
         cache: &'static LocalKey<RefCell<TokenCache>>,
         credentials: String,
         parse: fn(&[u8]) -> Option<String>,
         then: WithToken,
     ) -> Self {
+        // a request polled by the UI thread wakes the main loop when it ends
+        options.wake_ui_when_done |= wakes_ui();
         let mut base = AsyncHandleBase::new();
         base.set_status(AsyncHandleStatus::InProgress);
         Self {
@@ -625,10 +629,15 @@ impl<T: Send + 'static> DeferredRequest<T> {
         let mut base = AsyncHandleBase::new();
         base.set_status(AsyncHandleStatus::InProgress);
         let (tx, rx) = std::sync::mpsc::channel();
+        // polled by the UI thread: its end wakes the main loop
+        let wake = wakes_ui();
         let spawned = std::thread::Builder::new()
             .name("scraper-prepare".to_owned())
             .spawn(move || {
-                let _ = tx.send(work());
+                // a search dropped meanwhile has nobody polling it
+                if tx.send(work()).is_ok() && wake {
+                    crate::core::power_saver::push_refresh_event();
+                }
             });
         let rx = match spawned {
             Ok(_) => Some(rx),

@@ -258,9 +258,10 @@ the RetroPie scrapers and the reference tests rely on.
 Addition: `HttpReq::with_options_then(url, options, handler)` gives a
 successful body kept in memory to `handler` on the request's thread,
 before the result is posted (and before `wake_ui_when_done` wakes the main
-loop); the handler's content, or its status and message, becomes the
-request's. Not run once the request is dropped. The scrapers resize and
-write their images there, so the UI thread never waits on the card.
+loop; a dropped request wakes nothing); the handler's content, or its
+status and message, becomes the request's. Not run once the request is
+dropped. The scrapers resize and write their images there, so the UI
+thread never waits on the card.
 
 Statuses with options (Batocera's): 2xx is `Success`; 400 to 500 is
 `HttpError(code)` with the server's page as the error message (its

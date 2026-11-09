@@ -60,8 +60,11 @@ pub const MAX_WORKERS: usize = 8;
 const STOPPED: &str = "stopped";
 
 /// How often a run of the UI thread looks at its request in progress
-/// while nothing else wakes the main loop.
-pub const UI_POLL_MS: i32 = 250;
+/// while nothing else wakes the main loop: a safety net, since the
+/// scrapers' requests and preparations wake the main loop when they end
+/// (`scraper::wakes_ui`); only a 429 retry deadline relies on it (the
+/// retry starts up to this much later).
+pub const UI_POLL_MS: i32 = 2000;
 
 /// The status of an error that is not an HTTP status: the disk is full
 /// or cannot be written (Batocera's `REQ_FILESTREAM_ERROR`).
@@ -395,7 +398,8 @@ thread_local! {
 /// iteration while the run goes (the step posts itself again). A step
 /// that found its request still in progress posts itself without waking
 /// the main loop, which may then wait for events again: it runs at the
-/// next frame, at the latest [`UI_POLL_MS`] later.
+/// next frame, which the request's end starts (its thread wakes the main
+/// loop), at the latest [`UI_POLL_MS`] later.
 fn ui_step(shared: Arc<Shared>) {
     let slot = UI_SLOT.with(|s| s.borrow_mut().take());
     let mut waiting = false;

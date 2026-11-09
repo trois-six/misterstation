@@ -104,6 +104,15 @@ pub fn set_wait_cancel(flag: Option<Arc<AtomicBool>>) {
     WAIT_CANCEL.with(|c| *c.borrow_mut() = flag);
 }
 
+/// A scraper request made on this thread wakes the main loop when it
+/// ends ([`HttpReqOptions::wake_ui_when_done`]): the UI thread polls its
+/// requests from the main loop, which may be waiting for events. A
+/// background worker blocks on its requests instead (it set
+/// [`set_wait_cancel`]): its requests wake nothing.
+pub(crate) fn wakes_ui() -> bool {
+    WAIT_CANCEL.with(|c| c.borrow().is_none())
+}
+
 /// The waits of this thread were cancelled.
 fn wait_cancelled() -> bool {
     WAIT_CANCEL.with(|c| {
@@ -550,9 +559,18 @@ impl OverQuota {
 }
 
 /// The request options of the scrapers (Batocera's defaults: its user
-/// agent, a 10 s connection timeout, HTTP errors reported as such).
+/// agent, a 10 s connection timeout, HTTP errors reported as such), waking
+/// the main loop when the request ends on the UI thread ([`wakes_ui`]).
+pub(crate) fn request_options() -> HttpReqOptions {
+    HttpReqOptions {
+        wake_ui_when_done: wakes_ui(),
+        ..HttpReqOptions::default()
+    }
+}
+
+/// A scraper request ([`request_options`]).
 fn request(url: &str) -> HttpReq {
-    HttpReq::with_options(url, HttpReqOptions::default())
+    HttpReq::with_options(url, request_options())
 }
 
 /// The HTTP status code of an [`HttpStatus::HttpError`].
@@ -1506,7 +1524,7 @@ impl ImageDownloadHandle {
         let options = HttpReqOptions {
             output_filename: path.to_owned(),
             create_parent_directories: true,
-            ..HttpReqOptions::default()
+            ..request_options()
         };
         Self {
             base: AsyncHandleBase::new(),
@@ -1527,7 +1545,7 @@ impl ImageDownloadHandle {
             let options = HttpReqOptions {
                 output_filename: self.save_path.clone(),
                 create_parent_directories: true,
-                ..HttpReqOptions::default()
+                ..request_options()
             };
             HttpReq::with_options(&url, options)
         } else {
@@ -1616,7 +1634,7 @@ fn image_request(
     let log_url = url.to_owned();
     HttpReq::with_options_then(
         url,
-        HttpReqOptions::default(),
+        request_options(),
         Box::new(move |headers, data| {
             let content_type = headers
                 .iter()

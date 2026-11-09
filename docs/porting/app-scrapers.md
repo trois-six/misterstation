@@ -219,10 +219,15 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   step polls the game's search or media and posts itself again (no
   thread; Batocera's coordinator thread polls in a busy loop). A step
   that finds its request still in progress posts itself without waking
-  the main loop (`UiThread::post_quiet`) and asks for a wake-up within
-  250 ms (`power_saver::wake_in`): the loop may wait for events between
-  two looks instead of running frames for the whole run. A step that
-  made progress (a new search, the media, the next game) wakes it.
+  the main loop (`UiThread::post_quiet`): the loop may wait for events
+  between two looks instead of running frames for the whole run. The
+  scrapers' requests made on the UI thread wake it when they end
+  (`wake_ui_when_done`, `scraper::wakes_ui`; a background worker's,
+  which it blocks on, do not), so do the ROM preparations
+  (`DeferredRequest`); a wake-up within 2 s (`UI_POLL_MS`,
+  `power_saver::wake_in`) remains as a safety net, which only a 429
+  retry deadline relies on. A step that made progress (a new search, the
+  media, the next game) wakes it.
 * Threads: none until a run; then as many workers as the account's
   `<maxthreads>` (one anonymous or with TheGamesDB), at most 8. Each worker
   blocks on its requests (`ScraperSearchHandle::wait`,

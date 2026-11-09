@@ -742,8 +742,11 @@ impl HttpReq {
                     outcome = handle_body(outcome, handler, &cancel);
                 }
                 let _ = tx.send(outcome);
-                if options.as_ref().is_some_and(|o| o.wake_ui_when_done) {
-                    // after the result, so that the woken frame sees it
+                // after the result, so that the woken frame sees it; a
+                // dropped request has nobody polling it
+                if options.as_ref().is_some_and(|o| o.wake_ui_when_done)
+                    && !cancel.load(Ordering::Relaxed)
+                {
                     crate::core::power_saver::push_refresh_event();
                 }
             });
