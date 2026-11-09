@@ -110,6 +110,15 @@ msgstr "ŽÁDNÁ HRA NESPLŇUJE TYTO KRITÉRIA."
 msgid "PLEASE WAIT"
 msgstr "PROSÍM, ČEKEJTE"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "SKENOVÁNÍ BLUETOOTH JE JIŽ SPUŠTĚNO."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "HLEDÁNÍ BLUETOOTH"
+
+msgid "Searching for devices..."
+msgstr "Vyhledávání zařízení…"
+
 msgid "CANCEL"
 msgstr "ZRUŠIT"
 
@@ -168,6 +177,67 @@ msgstr "HLEDAT"
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
 msgstr "PŘIJMOUT VÝSLEDEK"
+
+msgid "DEVICE OPTIONS"
+msgstr "MOŽNOSTI ZAŘÍZENÍ"
+
+msgid "DISCONNECT"
+msgstr "ODPOJIT"
+
+msgid "CONNECT"
+msgstr "PŘIPOJIT"
+
+msgid "FORGET"
+msgstr "ZAPOMENOUT"
+
+msgid "BACK"
+msgstr "ZPĚT"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "JSTE SI JISTI, ŽE CHCETE ZAPOMENOUT '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "JSTE SI JISTI, ŽE SE CHCETE PŘIPOJIT K '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "JSTE SI JISTI, ŽE SE CHCETE ODPOJIT OD '{}' ?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "ZPĚT"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "SEZNAM BLUETOOTH ZAŘÍZENÍ"
+
+msgid "REMOVE ALL"
+msgstr "VŠE ODSTRANIT"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "NEBYLO NALEZENO ŽÁDNÉ ZAŘÍZENÍ BLUETOOTH"
+
+msgid " (Connected)"
+msgstr " (Připojeno)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "ZAŘÍZENÍ BLUETOOTH BYLA ODSTRANĚNA."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "JSTE SI JISTI, ŽE CHCETE ODSTRANIT '{}' ?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "ODSTRANIT"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "PŘIPOJENÍ OVLADAČE PŘES BLUETOOTH"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "PÁROVÁNÍ"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "NASTAVENÍ SBÍRKY HER"
@@ -239,9 +309,6 @@ msgstr "NEZOBRAZOVAT SUPINY S POUZE JEDNÍM SYSTÉMEM"
 msgid "UPDATE GAMELISTS"
 msgstr "AKTUALIZOVAT SEZNAMY HER"
 
-msgid "BACK"
-msgstr "ZPĚT"
-
 msgid "New Collection Name"
 msgstr "Název nové sbírky"
 
@@ -259,10 +326,6 @@ msgstr "AUTOMATICKÉ SBÍRKY HER"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "VLASTNÍ KOLEKCE HER"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "ZPĚT"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "NASTAVENÍ OVLADAČE"
@@ -472,6 +535,33 @@ msgstr "AKTUALNÍ JÁDRO NENÍ KOMPATIBILNÍ"
 msgid "COMPATIBLE CORE(S)"
 msgstr "KOMPATIBILNÍ JÁDRO(A)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "EDITOVAT PROFIL KLÁVES. NA HER.OVLADAČI"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "VYTVOŘIT PROFIL KLAVES. NA HER.OVLADAČI"
+
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "START HRY"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "HOSTIT NETPLAY HRU"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NEJSTE PŘIPOJENI K SÍTI"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "VEŘEJNĚ OZNÁMIT HRU"
+
+msgid "PLAYER PASSWORD"
+msgstr "HESLO HRÁČE"
+
+msgid "VIEWER PASSWORD"
+msgstr "HESLO PROHLÍŽEČE"
+
 msgid "NO GAMES FOUND"
 msgstr "NENALEZENY ŽÁDNÉ HRY"
 
@@ -495,6 +585,9 @@ msgstr "ULOŽENÉ"
 
 msgid "OPEN"
 msgstr "OTEVŘÍT"
+
+msgid "START A NETPLAY GAME"
+msgstr "SPUSTIT HRU PO SÍTI"
 
 msgid "DELETE ITEM"
 msgstr "ODSTRANIT POLOŽKU"
@@ -532,6 +625,9 @@ msgstr "EUPRAVIT METADATA SLOŽKY"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "UPRAVIT METADATA TÉTO HRY"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "ZOBRAZENÍ KONFIGURACE KLÁVESNICE NA HERNÍM OVLADAČI"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -644,6 +740,78 @@ msgstr "ZOOM+"
 #. Batocera: MOVE
 msgid "move"
 msgstr "PŘESUŇ"
+
+msgid "START"
+msgstr "START"
+
+msgid "SELECT"
+msgstr "VÝBĚR"
+
+msgid "COMBINATIONS"
+msgstr "KOMBINACE"
+
+msgid "MOUSE CURSOR"
+msgstr "KURZOR MYŠI"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EMULACE KURZORU MYŠI"
+
+msgid "LEFT ANALOG STICK"
+msgstr "LEVÁ ANALOGOVÁ PÁČKA"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "PRAVÁ ANALOGOVÁ PÁČKA"
+
+msgid "SAVE CHANGES?"
+msgstr "ULOŽIT ZMĚNY?"
+
+msgid "ARE YOU SURE?"
+msgstr "JSTE SI JISTI?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "KONFIGURACE KLÁVESNICE NA HERNÍM OVLADAČI"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "VYBERTE AKCE, KTERÉ CHCETE ZMĚNIT"
+
+msgid "SAVE"
+msgstr "ULOŽIT"
+
+msgid "DELETE"
+msgstr "ODSTRANIT"
+
+msgid "EDIT DESCRIPTION"
+msgstr "UPRAVIT POPIS"
+
+msgid "DELETE MAPPING"
+msgstr "ODSTRANIT MAPOVÁNÍ"
+
+msgid "ADD COMBINATION KEY"
+msgstr "PŘIDAT KOMBINAČNÍ KLÍČ"
+
+msgid "PLAYER 1"
+msgstr "HRÁČ 1"
+
+msgid "PLAYER 2"
+msgstr "HRÁČ 2"
+
+msgid "PLAYER 3"
+msgstr "HRÁČ 3"
+
+msgid "PLAYER 4"
+msgstr "HRÁČ 4"
+
+msgid "MENU"
+msgstr "MENU"
+
+msgid "FILES"
+msgstr "SOUBORY"
+
+msgid "REWIND"
+msgstr "PŘETOČENÍ"
+
+msgid "SCREENSHOT"
+msgstr "SNÍMEK OBRAZOVKY"
 
 msgid "MAIN MENU"
 msgstr "HLAVNÍ MENU"
@@ -870,9 +1038,6 @@ msgstr "VYČISTIT SEZNAMY HER A ODSTRANIT NEPOUŽÍVANÁ MÉDIA"
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "Odstraňte nepoužívané položky a vyčistěte odkazy na chybějící média."
 
-msgid "ARE YOU SURE?"
-msgstr "JSTE SI JISTI?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "RESETOVÁNÍ ÚDAJŮ O POUŽÍVÁNÍ SEZNAMŮ HER"
 
@@ -961,26 +1126,110 @@ msgstr ""
 "NĚKTERÉ SOUBORY, KTERÉ JSTE PROPOJILI, SE NACHÁZEJÍ MIMO CESTU K SEZNAMU HER.\n"
 "CHCETE POUŽÍT KOPII TĚCHTO SOUBORŮ VZHLEDEM K SEZNAMU HER ?"
 
-msgid "SAVE CHANGES?"
-msgstr "ULOŽIT ZMĚNY?"
-
 msgid "EDIT METADATA"
 msgstr "EDITACE METADAT"
 
 msgid "GENRES"
 msgstr "ŽÁNRY"
 
-msgid "SAVE"
-msgstr "ULOŽIT"
+msgid "FAILED"
+msgstr "NEÚSPĚŠNÉ"
 
-msgid "DELETE"
-msgstr "ODSTRANIT"
+msgid "LAN GAMES"
+msgstr "HRY LOKÁLNÍ SÍTĚ"
+
+msgid "AVAILABLE GAMES"
+msgstr "DOSTUPNÉ HRY"
+
+msgid "ONLINE GAMES"
+msgstr "ONLINE HRY"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "NEDOSTUPNÉ HRY"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "PŘIPOJIT SE K SÍTI"
+
+msgid "JOIN GAME"
+msgstr "PŘIPOJIT HRU"
+
+msgid "WATCH GAME"
+msgstr "SLEDOVAT HRU"
+
+msgid "Select a game lobby to join"
+msgstr "Vyberte herní lobby, do které se chcete připojit"
+
+msgid "REFRESH"
+msgstr "OBNOVIT"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "NEZNÁMÁ VERZE ROM"
+
+msgid "DIFFERENT ROM"
+msgstr "ROZDÍLNÉ ROM"
+
+msgid "SAME ROM"
+msgstr "STEJNÁ ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "NEDOSTUPNÉ JÁDRO"
+
+msgid "NETPLAY SETTINGS"
+msgstr "NASTAVENÍ NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "POVOLIT NETPLAY"
+
+msgid "NICKNAME"
+msgstr "PŘEZDÍVKA"
+
+msgid "PORT"
+msgstr "PORT"
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "ZOBRAZIT POUZE HRY SERVERU RELAY"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Hry na Relay serveru mají větší šanci na úspěšný vstup."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "ZOBRAZIT NEDOSTUPNÉ HRY"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Zobrazení místností pro hry, které se v tomto počítači nenacházejí."
+
+msgid "GAME INDEXES"
+msgstr "INDEXY HRY"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEXOVAT NOVÉ HRY PŘI SPUŠTĚNÍ"
+
+msgid "INDEX GAMES"
+msgstr "INDEXOVANÉ HRY"
+
+msgid "USE RELAY SERVER"
+msgstr "POUŽÍT PŘENOSOVÝ SERVER"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "VLASTNÍ"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "VLASTNÍ RELAY SERVER"
 
 msgid "ALL"
 msgstr "VŠECHNY"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "NEJSTE PŘIPOJENI K SÍTI"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1007,15 +1256,6 @@ msgstr "ZOBRAZIT POLOŽKU RETROÚSPĚCHY V HLAVNÍ NABÍDCE"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Prohlédněte si své statistiky RetroÚspechu přímo z hlavního menu!"
 
-msgid "GAME INDEXES"
-msgstr "INDEXY HRY"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "INDEXOVAT NOVÉ HRY PŘI SPUŠTĚNÍ"
-
-msgid "INDEX GAMES"
-msgstr "INDEXOVANÉ HRY"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "NELZE AKTIVOVAT RETROÚSPĚCHY:"
 
@@ -1027,9 +1267,6 @@ msgstr "POUZE CHYBĚJÍCÍ"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "OBSAŽENÉ SYSTÉMY"
-
-msgid "START"
-msgstr "START"
 
 msgid "START NEW GAME"
 msgstr "START NOVÉ HRY"
@@ -1093,9 +1330,6 @@ msgstr "CHYBÍ VŠECHNA MÉDIA PRO HRY"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "IGNOROVAT NEDÁVNO VYHLEDANÉ HRY"
-
-msgid "SCREENSHOT"
-msgstr "SNÍMEK OBRAZOVKY"
 
 msgid "TITLE SCREENSHOT"
 msgstr "TITULNÍ SNÍMEK OBRAZOVKY"
@@ -1363,6 +1597,15 @@ msgstr "POUŽITÍ VIDEÍ V PODSLOŽKÁCH VLASTNÍHO ADRESÁŘE"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "VLASTNÍ ROZŠÍŘENÍ SOUBORU VIDEA"
 
+msgid "INPUT MANUALLY"
+msgstr "MANUÁLNÍ VSTUP"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "NEBYLY NALEZENY ŽÁDNÉ SÍTĚ WI-FI"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI"
+
 msgid "ACCOUNTS"
 msgstr "ÚČTY"
 
@@ -1401,6 +1644,15 @@ msgstr "BEZPEČNOST"
 
 msgid "STORAGE"
 msgstr "ULOŽIŠTĚ"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "AUTOMATICKÉ PÁROVÁNÍ BLUETOOTH OVLADAČE"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "RUČNÍ SPÁROVÁNÍ ZAŘÍZENÍ BLUETOOTH"
+
+msgid "DEFAULT"
+msgstr "VÝCHOZÍ"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "NASTAVENÍ UŽIVATELSKÉHO ROZHRANÍ"
@@ -1453,9 +1705,6 @@ msgstr "Nastaví rozlišení displeje. Neovlivňuje rozlišení vykreslování."
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "PLYNULOST HRY (BILINEAR FILTERING)"
-
-msgid "REWIND"
-msgstr "PŘETOČENÍ"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1616,9 +1865,6 @@ msgstr "Instalované systémy"
 msgid "All"
 msgstr "Všechno"
 
-msgid "REFRESH"
-msgstr "OBNOVIT"
-
 msgid "refresh"
 msgstr "obnovit"
 
@@ -1639,9 +1885,6 @@ msgstr "INSTALACE NA NOVÝ DISK"
 
 msgid "NETWORK REQUIRED"
 msgstr "POŽADOVANÁ SÍŤ"
-
-msgid "SELECT"
-msgstr "VÝBĚR"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "CÍLOVÁ ARCHITEKTURA"
@@ -1840,9 +2083,6 @@ msgstr "ČASOVÉ PÁSMO"
 
 msgid "POWER SAVING MODE"
 msgstr "ÚSPORNÝ REŽIM"
-
-msgid "DEFAULT"
-msgstr "VÝCHOZÍ"
 
 msgid "ENHANCED"
 msgstr "VYLEPŠENÝ"
@@ -2057,25 +2297,13 @@ msgstr "KLÁVESNICE"
 msgid "PLEASE WAIT..."
 msgstr "PROSÍM, ČEKEJTE..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "AUTOMATICKÉ PÁROVÁNÍ BLUETOOTH OVLADAČE"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Vyhledávání..."
 
-msgid "DEVICE OPTIONS"
-msgstr "MOŽNOSTI ZAŘÍZENÍ"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Baterie"
-
-msgid "DISCONNECT"
-msgstr "ODPOJIT"
-
-msgid "CONNECT"
-msgstr "PŘIPOJIT"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2096,9 +2324,6 @@ msgstr "POVOLIT WI-FI"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "NEBYLY NALEZENY ŽÁDNÉ SÍTĚ WI-FI"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2132,6 +2357,10 @@ msgstr "RYCHLÉ HLEDÁNÍ"
 msgid "CONFIGURATION"
 msgstr "KONFIGURACE"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "HLEDAT"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2143,9 +2372,9 @@ msgstr[2] "{} HER"
 msgid "quick access"
 msgstr "RYCHLÝ PŘÍSTUP"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "HLEDAT"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2353,14 +2582,6 @@ msgid "select"
 msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD NAHORU"
 
@@ -2377,20 +2598,28 @@ msgid "D-PAD RIGHT"
 msgstr "D-PAD VPRAVO"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "LEVÁ PÁČKA VLEVO"
+msgid "START"
+msgstr "START"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "LEVÁ PÁČKA VPRAVO"
+msgid "SELECT"
+msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "PRAVÁ PÁČKA VLEVO"
+msgid "EAST"
+msgstr "VÝCHOD"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "PRAVÁ PÁČKA VPRAVO"
+msgid "SOUTH"
+msgstr "JIH"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "SEVER"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "ZÁPAD"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2423,6 +2652,34 @@ msgstr "PRAVÝ ANALOG VLEVO"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "PRAVÝ ANALOG VPRAVO"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "LEVÁ PÁČKA VLEVO"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "LEVÁ PÁČKA VPRAVO"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "PRAVÁ PÁČKA VLEVO"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "PRAVÁ PÁČKA VPRAVO"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "STISKNOUT LEVOU PÁČKU"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "STISKNOUT PRAVOU PÁČKU"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "HOTKEY"
 
 msgctxt "joystick"
 msgid "start"

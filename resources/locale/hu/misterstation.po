@@ -110,6 +110,15 @@ msgstr "NINCS A FELTÉTELEKNEK MEGFELELŐ JÁTÉK."
 msgid "PLEASE WAIT"
 msgstr "KÉRLEK VÁRJ"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "BLUETOOTH KERESÉS MÁR FUT."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "BLUETOOTH KERESÉS"
+
+msgid "Searching for devices..."
+msgstr "Kontrollerek keresése…"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ÍRJ EGY NFC TAGET ENNEK A JÁTÉKNAK"
 
@@ -191,6 +200,67 @@ msgstr "KERESÉS"
 msgid "accept result"
 msgstr "EREDMÉNYEK MENTÉSE"
 
+msgid "DEVICE OPTIONS"
+msgstr "ESZKÖZ OPCIÓK"
+
+msgid "DISCONNECT"
+msgstr "SZÉTKAPCSOL"
+
+msgid "CONNECT"
+msgstr "KAPCSOLAT"
+
+msgid "FORGET"
+msgstr "ELFELEJT"
+
+msgid "BACK"
+msgstr "VISSZA"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "BIZTOS, HOGY EL AKAROD FELEJTENI A '{}' -T?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "BIZTOS, HOGY A '{}'-HOZ AKARSZ CSATLAKOZNI?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "BIZTOS VAGY BENNE, HOGY A '{}'-T LE AKAROD VÁLASZTANI?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "VISSZA"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "BLUETOOTH ESZKÖZÖK LISTÁJA"
+
+msgid "REMOVE ALL"
+msgstr "MINDET ELTÁVOLÍT"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "NEM TALÁLHATÓ BLUETOOTH ESZKÖZ"
+
+msgid " (Connected)"
+msgstr " (Csatlakoztatva)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "A BLUETOOTH-ESZKÖZÖK TÖRÖLVE LETTEK."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "BIZTOSAN EL AKARJA TÁVOLÍTANI A '{}' -OKAT?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "ELTÁVOLÍTÁS"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "BLUETOOTH-ESZKÖZ PÁROSÍTÁSA"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "PÁR"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "JÁTÉK GYŰJTEMÉNY BEÁLLÍTÁSOK"
 
@@ -268,9 +338,6 @@ msgstr ""
 msgid "UPDATE GAMELISTS"
 msgstr "JÁTÉKLISTÁK FRISSÍTÉSE"
 
-msgid "BACK"
-msgstr "VISSZA"
-
 msgid "New Collection Name"
 msgstr "Új gyűjtemény neve"
 
@@ -288,10 +355,6 @@ msgstr "AUTOMATIKUS GYŰJTEMÉNYEK"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "EGYEDI GYŰJTEMÉNY"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "VISSZA"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "VEZÉRLŐ BEÁLLÍTÁSAI"
@@ -322,8 +385,17 @@ msgstr "BLUETOOTH ENGEDÉLYEZÉSE"
 msgid "BEHAVIOR"
 msgstr "VISELKEDÉS"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "JOYSTICK GYORSBILLENTYŰK"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "KORLÁTOZZA A JOYSTICKOK GYORSBILLENTYŰIT A KILÉPÉSHEZ"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "GLOBÁLIS GYORSBILLENTYŰK"
+
+msgid "KEYBOARDTOPADS"
+msgstr "BILLENTYŰZETBŐLGAMEPAD"
 
 msgid "DISPLAY OPTIONS"
 msgstr "BEÁLLÍTÁSOK MEGJELENÍTÉSE"
@@ -503,6 +575,33 @@ msgstr "A KIVÁLASZTOTT CORE NEM KOMPATIBILIS"
 msgid "COMPATIBLE CORE(S)"
 msgstr "KOMPATIBILIS MAG(OK)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "PADTOKEY PROFIL SZERKESZTÉSE"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "PADTOKEY PROFIL LÉTREHOZÁSA"
+
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "JÁTÉK INDÍTÁS"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "HÁZIGAZDA NETES JÁTÉK"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NEM VAGY CSATLAKOZVA HÁLÓZATHOZ"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "JÁTÉK PUBLIKUS INDÍTÁSA"
+
+msgid "PLAYER PASSWORD"
+msgstr "JÁTÉKOS JELSZAVA"
+
+msgid "VIEWER PASSWORD"
+msgstr "NÉZŐ JELSZAVA"
+
 msgid "NO GAMES FOUND"
 msgstr "NEM TALÁLHATÓ JÁTÉK"
 
@@ -526,6 +625,9 @@ msgstr "JÁTÉKÁLLÁS REKESZ"
 
 msgid "OPEN"
 msgstr "MEGNYITÁS"
+
+msgid "START A NETPLAY GAME"
+msgstr "NETPLAY JÁTÉK INDÍTÁSA"
 
 msgid "DELETE ITEM"
 msgstr "TÉTEL TÖRLÉSE"
@@ -563,6 +665,9 @@ msgstr "KÖNYVTÁR METAADATAINAK SZERKESZTÉSE"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "JÁTÉK METAADATAINAK SZERKESZTÉSE"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "PAD2KEY INFORMÁCIÓ"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -675,6 +780,198 @@ msgstr "NAGYÍTÁS"
 #. Batocera: MOVE
 msgid "move"
 msgstr "MOZGAT"
+
+msgid "D-PAD UP"
+msgstr "D-PAD FEL"
+
+msgid "D-PAD DOWN"
+msgstr "D-PAD LE"
+
+msgid "D-PAD LEFT"
+msgstr "D-PAD BAL"
+
+msgid "D-PAD RIGHT"
+msgstr "D-PAD JOBB"
+
+msgid "START"
+msgstr "START"
+
+msgid "SELECT"
+msgstr "KIVÁLASZT"
+
+msgid "EAST"
+msgstr "KELET"
+
+msgid "SOUTH"
+msgstr "DÉL"
+
+msgid "NORTH"
+msgstr "ÉSZAK"
+
+msgid "WEST"
+msgstr "NYUGAT"
+
+msgid "LEFT SHOULDER"
+msgstr "BAL VÁLL"
+
+msgid "RIGHT SHOULDER"
+msgstr "JOBB VÁLL"
+
+msgid "LEFT TRIGGER"
+msgstr "BAL RACASZ"
+
+msgid "RIGHT TRIGGER"
+msgstr "JOBB RAVASZ"
+
+msgid "LEFT STICK PRESS"
+msgstr "BAL KAR NYOMÁS"
+
+msgid "RIGHT STICK PRESS"
+msgstr "JOBB BOT NYOMÁSA"
+
+msgid "COMBINATIONS"
+msgstr "KOMBINÁCIÓK"
+
+msgid "MOUSE CURSOR"
+msgstr "EGÉR KURZOR"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EGÉR KURZOR EMULÁLÁSA"
+
+msgid "LEFT ANALOG STICK"
+msgstr "BAL ANALÓG KAR"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "JOBB ANALÓG KAR"
+
+msgid "SAVE CHANGES?"
+msgstr "MENTI A VÁLTOZÁSOKAT?"
+
+msgid "ARE YOU SURE?"
+msgstr "BIZTOS VAGY BENNE?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "PAD2KEY BEÁLLÍTÁSOK"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "VÁLTOZTANI KÍVÁNT MOZGÁS"
+
+msgid "SAVE"
+msgstr "MENTÉS"
+
+msgid "DELETE"
+msgstr "TÖRLÉS"
+
+msgid "EDIT DESCRIPTION"
+msgstr "LEÍRÁS SZERKESZTÉSE"
+
+msgid "DELETE MAPPING"
+msgstr "MEGFELELTETÉS TÖRLÉSE"
+
+msgid "ADD COMBINATION KEY"
+msgstr "KOMBINÁCIÓS BILLENTYŰ MEGADÁSA"
+
+msgid "HOTKEY"
+msgstr "GYORSBILLENTYŰ"
+
+msgid "PLAYER 1"
+msgstr "ELSŐ JÁTÉKOS"
+
+msgid "PLAYER 2"
+msgstr "MÁSODIK JÁTÉKOS"
+
+msgid "PLAYER 3"
+msgstr "HARMADIK JÁTÉKOS"
+
+msgid "PLAYER 4"
+msgstr "NEGYEDIK JÁTÉKOS"
+
+msgid "HOTKEYS"
+msgstr "GYORSBILLENTYŰ"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "A BILLENTYŰK MEGHATÁROZVA VANNAK, DE A JOYSTICKNAK NINCS NEVE"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "A JOYSTICK ELNEVEZVE, DE NINCSENEK MEGADOTT BILLENTYŰK"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "HÚZZA KI, MAJD CSATLAKOZTASSA ÚJRA A KÉSZÜLÉKET A HOZZÁFÉRÉSHEZ"
+
+msgid "JOYSTICK NAME"
+msgstr "JOYSTICK NEVE"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "NYOMJON MEG EGY GOMBOT, VAGY VÁRJON 4 MÁSODPERCET A TÖRLÉSHEZ"
+
+msgid "OVERLAYS"
+msgstr "ÁTFEDÉSEK"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "FÉNYERŐ CIKLUS"
+
+msgid "CONTROL CENTER"
+msgstr "VEZÉRLŐKÖZPONT"
+
+msgid "EXIT"
+msgstr "KIJÁRAT"
+
+msgid "PAUSE"
+msgstr "SZÜNET"
+
+msgid "MENU"
+msgstr "MENÜ"
+
+msgid "FILES"
+msgstr "FÁJLOK"
+
+msgid "COIN"
+msgstr "ÉRME"
+
+msgid "FAST FORWARD"
+msgstr "GYORS ELŐRE"
+
+msgid "NEXT DISK"
+msgstr "KÖVETKEZŐ LEMEZ"
+
+msgid "NEXT SLOT"
+msgstr "KÖVETKEZŐ SLOT"
+
+msgid "PREVIOUS SLOT"
+msgstr "ELŐZŐ HELY"
+
+msgid "SAVE STATE"
+msgstr "ÁLLAPOT MENTÉSE"
+
+msgid "RESTORE STATE"
+msgstr "ÁLLAPOT VISSZAÁLLÍTÁSA"
+
+msgid "REWIND"
+msgstr "VISSZATEKER"
+
+msgid "SCREEN LAYOUT"
+msgstr "KÉPERNYŐELRENDEZÉS"
+
+msgid "SCREENSHOT"
+msgstr "KÉPERNYŐKÉP"
+
+msgid "SWAP SCREEN"
+msgstr "KÉPERNYŐ CSERE"
+
+msgid "TRANSLATION"
+msgstr "FORDÍTÁS"
+
+msgid "VOLUME DOWN"
+msgstr "HANGERŐ LE"
+
+msgid "VOLUME UP"
+msgstr "HANGERŐ NÖVELÉSE"
+
+msgid "VOLUME MUTE"
+msgstr "HANGERŐ NÉMÍTÁS"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "KÉTSZER HOZZÁRENDELT KULCS"
 
 msgid "MAIN MENU"
 msgstr "FŐMENÜ"
@@ -903,9 +1200,6 @@ msgid "Remove unused entries, and clean references to missing medias."
 msgstr ""
 "Távolítsa el a fel nem használt bejegyzéseket, és törölje a hiányzó adathordozókra vonatkozó hivatkozásokat."
 
-msgid "ARE YOU SURE?"
-msgstr "BIZTOS VAGY BENNE?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "A JÁTÉKLISTÁK HASZNÁLATI ADATAINAK VISSZAÁLLÍTÁSA"
 
@@ -996,9 +1290,6 @@ msgstr ""
 "NÉHÁNY FÁJL A JÁTÉLKLISTA ELÉRHETŐSÉGI ÚTJÁN KÍVÜL TALÁLHATÓ MAG.\n"
 "AKARSZ EZEKBŐL MÁSOLATOT HASZNÁLNI, AMI RELATÍV A JÁTÉKLISTÁHOZ KÉPEST?"
 
-msgid "SAVE CHANGES?"
-msgstr "MENTI A VÁLTOZÁSOKAT?"
-
 msgid "EDIT METADATA"
 msgstr "META SZERKESZTÉSE"
 
@@ -1008,17 +1299,119 @@ msgstr "CÍMKÉK"
 msgid "GENRES"
 msgstr "MŰFAJ"
 
-msgid "SAVE"
-msgstr "MENTÉS"
+msgid "FAILED"
+msgstr "SIKERTELEN"
 
-msgid "DELETE"
-msgstr "TÖRLÉS"
+msgid "LAN GAMES"
+msgstr "LAN JÁTÉKOK"
+
+msgid "AVAILABLE GAMES"
+msgstr "ELÉRHETŐ JÁTÉKOK"
+
+msgid "ONLINE GAMES"
+msgstr "ONLINE JÁTÉKOK"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "NEM ELÉRHETŐ JÁTÉKOK"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "CSATLAKOZÁS NETPLAY-HEZ"
+
+msgid "JOIN GAME"
+msgstr "CSATLAKOZÁS JÁTÉKHOZ"
+
+msgid "WATCH GAME"
+msgstr "JÁTÉK NÉZÉS"
+
+msgid "Select a game lobby to join"
+msgstr "Válassza ki azt a játéklobbyt, amelyhez csatlakozni szeretne"
+
+msgid "REFRESH"
+msgstr "FRISSÍTÉS"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "ISMERETLEN ROM VERZIÓ"
+
+msgid "DIFFERENT ROM"
+msgstr "KÜLÖNBÖZŐ ROM"
+
+msgid "SAME ROM"
+msgstr "AZONOS ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "NEM ELÉRHETŐ CORE"
+
+msgid "PARIS"
+msgstr "PÁRIZS"
+
+msgid "OSAKA"
+msgstr "OSZAKA"
+
+msgid "SEOUL"
+msgstr "Szöul"
+
+msgid "NETPLAY SETTINGS"
+msgstr "NETPLAY BEÁLLÍTÁSOK"
+
+msgid "ENABLE NETPLAY"
+msgstr "NETPLAY ENGEDÉLYEZÉSE"
+
+msgid "NICKNAME"
+msgstr "BECENÉV"
+
+msgid "PORT"
+msgstr "PORT"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "AUTOMATIKUSAN LÉTREHOZZA A LOBBIT"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "A játék indításakor automatikusan létrehoz egy Netplay-lobbit."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "CSAK RELAY SZERVER JÁTÉKOK MUTATÁSA"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Relay szerver játékoknak nagyobb az esélyük a sikeres csatlakozáshoz."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "NEM ELÉRHETŐ JÁTÉKOK MEGJELENÍTÉSE"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Mutasd meg a gépen nem található játékok szobáit."
+
+msgid "GAME INDEXES"
+msgstr "JÁTÉK INDEXEK"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "ÚJ JÁTÉKOK INDEXELÉSE INDÍTÁSKOR"
+
+msgid "INDEX GAMES"
+msgstr "INDEX JÁTÉKOK"
+
+msgid "USE RELAY SERVER"
+msgstr "RELAY SZERVER HASZNÁLATA"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "EGYEDI"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "EGYÉNI RELAY SZERVER"
 
 msgid "ALL"
 msgstr "ÖSSZES"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "NEM VAGY CSATLAKOZVA HÁLÓZATHOZ"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1045,15 +1438,6 @@ msgstr "RETROACHIEVEMENTS BEJEGYZÉS MEGJELENÍTÉSE A FŐMENÜBEN"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Tekintse meg RetroAchievements statisztikáit közvetlenül a főmenüből!"
 
-msgid "GAME INDEXES"
-msgstr "JÁTÉK INDEXEK"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "ÚJ JÁTÉKOK INDEXELÉSE INDÍTÁSKOR"
-
-msgid "INDEX GAMES"
-msgstr "INDEX JÁTÉKOK"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "NEM LEHET AKTIVÁLNI A RETROACHIEVEMENTS-EKET:"
 
@@ -1065,9 +1449,6 @@ msgstr "CSAK HIÁNYZÓ"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "RENDSZEREK TARTALMAZZÁK"
-
-msgid "START"
-msgstr "START"
 
 msgid "START NEW GAME"
 msgstr "ÚJ JÁTÉK INDÍTÁSA"
@@ -1131,9 +1512,6 @@ msgstr "JÁTÉKOKBÓL HIÁNYZÓ ÖSSZES MÉDIA"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "FIGYELMEN KÍVÜL HAGYJA A NEMRÉG LEKÉRT JÁTÉKOKAT"
-
-msgid "SCREENSHOT"
-msgstr "KÉPERNYŐKÉP"
 
 msgid "TITLE SCREENSHOT"
 msgstr "KEZDŐKÉPERNYŐ KÉP"
@@ -1428,6 +1806,15 @@ msgstr "VIDEÓK HASZNÁLATA AZ EGYÉNI KÖNYVTÁR ALMAPPÁIBAN"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EGYÉNI VIDEOFÁJLKITERJESZTÉSEK"
 
+msgid "INPUT MANUALLY"
+msgstr "KÉZI BEVITEL"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "NINCS WI-FI HÁLÓZAT"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "WI-FI HÁLÓZAT KERESÉSE"
+
 msgid "ACCOUNTS"
 msgstr "FIÓKOK"
 
@@ -1466,6 +1853,28 @@ msgstr "BIZTONSÁG"
 
 msgid "STORAGE"
 msgstr "TÁROLÓ"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "BLUETOOTH-PADOK AUTOMATIKUS PÁROSÍTÁSA"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "BLUETOOTH-ESZKÖZ MANUÁLIS PÁROSÍTÁSA"
+
+msgid "DEFAULT"
+msgstr "ALAPÉRTELMEZETT"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "ÚJ GLOBÁLIS GYORSBILLENTYŰ MEGADÁSA"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr ""
+"4 MÁSODPERCED VAN, HOGY PONTOSAN KÉTSZER MEGNYOMD A GLOBÁLIS GYORSBILLENTYŰT"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "NEM ÉRZÉKELHETŐ GLOBÁLIS GYORSBILLENTYŰ"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "TÖBB GLOBÁLIS GYORSBILLENTYŰ ÉRZÉKELVE"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "FELHASZNÁLÓI FELÜLET BEÁLLÍTÁSAI"
@@ -1519,9 +1928,6 @@ msgstr ""
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "SIMA JÁTÉKOK (BILINEÁRIS SZŰRÉS)"
-
-msgid "REWIND"
-msgstr "VISSZATEKER"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1686,9 +2092,6 @@ msgstr "Telepített rendszerek"
 msgid "All"
 msgstr "Összes"
 
-msgid "REFRESH"
-msgstr "FRISSÍTÉS"
-
 msgid "refresh"
 msgstr "frissítés"
 
@@ -1709,9 +2112,6 @@ msgstr "TELEPÍTÉS ÚJ LEMEZRE"
 
 msgid "NETWORK REQUIRED"
 msgstr "HÁLÓZAT SZÜKSÉGES"
-
-msgid "SELECT"
-msgstr "KIVÁLASZT"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "CÉL ARCHITEKTÚRA"
@@ -1935,9 +2335,6 @@ msgstr "IDŐZÓNA"
 
 msgid "POWER SAVING MODE"
 msgstr "ENERGIATAKARÉKOS MÓD"
-
-msgid "DEFAULT"
-msgstr "ALAPÉRTELMEZETT"
 
 msgid "ENHANCED"
 msgstr "ENHANCED"
@@ -2170,25 +2567,13 @@ msgstr "BILLENTYŰZET"
 msgid "PLEASE WAIT..."
 msgstr "KÉRLEK VÁRJ..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "BLUETOOTH-PADOK AUTOMATIKUS PÁROSÍTÁSA"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Keresés..."
 
-msgid "DEVICE OPTIONS"
-msgstr "ESZKÖZ OPCIÓK"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Akkumulátor"
-
-msgid "DISCONNECT"
-msgstr "SZÉTKAPCSOL"
-
-msgid "CONNECT"
-msgstr "KAPCSOLAT"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2212,9 +2597,6 @@ msgstr "WI-FI ORSZÁG"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WI-FI HÁLÓZAT KERESÉSE..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "NINCS WI-FI HÁLÓZAT"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2248,6 +2630,10 @@ msgstr "GYORS KERESÉS"
 msgid "CONFIGURATION"
 msgstr "KONFIGURÁCIÓ"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "KERESÉS"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2258,9 +2644,9 @@ msgstr[1] "{} JÁTÉK"
 msgid "quick access"
 msgstr "GYORS ELÉRÉS"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "KERESÉS"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2416,30 +2802,6 @@ msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "{} GAMEPAD ÉRZÉKELVE"
 msgstr[1] "{} GAMEPAD ÉRZÉKELVE"
 
-msgid "D-PAD UP"
-msgstr "D-PAD FEL"
-
-msgid "D-PAD DOWN"
-msgstr "D-PAD LE"
-
-msgid "D-PAD LEFT"
-msgstr "D-PAD BAL"
-
-msgid "D-PAD RIGHT"
-msgstr "D-PAD JOBB"
-
-msgid "LEFT SHOULDER"
-msgstr "BAL VÁLL"
-
-msgid "RIGHT SHOULDER"
-msgstr "JOBB VÁLL"
-
-msgid "LEFT TRIGGER"
-msgstr "BAL RACASZ"
-
-msgid "RIGHT TRIGGER"
-msgstr "JOBB RAVASZ"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "BAL KAR NYOMÁS"
@@ -2497,14 +2859,6 @@ msgid "select"
 msgstr "KIVÁLASZT"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "KIVÁLASZT"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "IRÁNYVÁLASZTÓ FEL"
 
@@ -2521,20 +2875,28 @@ msgid "D-PAD RIGHT"
 msgstr "IRÁNYVÁLASZTÓ JOBB"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "BAL ÜTKÖZŐ"
+msgid "START"
+msgstr "START"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "JOBB ÜTKÖZŐ"
+msgid "SELECT"
+msgstr "KIVÁLASZT"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "BAL RAVASZ"
+msgid "EAST"
+msgstr "KELET"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "JOBB RAVASZ"
+msgid "SOUTH"
+msgstr "DÉL"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "ÉSZAK"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "NYUGAT"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2567,6 +2929,34 @@ msgstr "JOBB ANALÓG BAL"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "JOBB ANALÓG JOBB"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "BAL ÜTKÖZŐ"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "JOBB ÜTKÖZŐ"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "BAL RAVASZ"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "JOBB RAVASZ"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "BAL KAR LENYOMÁS"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "JOBB KAR LENYOMÁS"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "GYORSBILLENTYŰ"
 
 msgctxt "joystick"
 msgid "start"

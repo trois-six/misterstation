@@ -110,6 +110,15 @@ msgstr "KHÔNG CÓ TRÒ CHƠI PHÙ HỢP VỚI TIÊU CHÍ ĐÓ."
 msgid "PLEASE WAIT"
 msgstr "VUI LÒNG ĐỢI"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "BLUETOOTH ĐANG QUÉT."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "ĐANG QUÉT BLUETOOTH"
+
+msgid "Searching for devices..."
+msgstr "Đang tìm thiết bị…"
+
 msgid "CANCEL"
 msgstr "HUỶ"
 
@@ -168,6 +177,67 @@ msgstr "TÌM KIẾM"
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
 msgstr "CHẤP NHẬN KẾT QUẢ"
+
+msgid "DEVICE OPTIONS"
+msgstr "TÙY CHỌN THIẾT BỊ"
+
+msgid "DISCONNECT"
+msgstr "NGẮT KẾT NỐI"
+
+msgid "CONNECT"
+msgstr "KẾT NỐI"
+
+msgid "FORGET"
+msgstr "QUÊN"
+
+msgid "BACK"
+msgstr "TRỞ VỀ"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "BẠN CÓ CHẮC MUỐN QUÊN '{}' KHÔNG?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "BẠN CÓ CHẮC MUỐN KẾT NỐI VỚI '{}' KHÔNG?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "BẠN CÓ CHẮC MUỐN NGẮT KẾT NỐI '{}' KHÔNG?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "TRỞ VỀ"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "DANH SÁCH THIẾT BỊ BLUETOOTH"
+
+msgid "REMOVE ALL"
+msgstr "XÓA TẤT CẢ"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "KHÔNG TÌM THẤY THIẾT BỊ BLUETOOTH NÀO"
+
+msgid " (Connected)"
+msgstr " (Đã kết nối)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "THIẾT BỊ BLUETOOTH ĐÃ ĐƯỢC XÓA."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "BẠN CÓ CHẮC BẠN MUỐN XÓA '{}' ?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "XOÁ"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "GHÉP NỐI THIẾT BỊ BLUETOOTH"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "GHÉP NỐI"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "CÀI ĐẶT BỘ SƯU TẬP TRÒ CHƠI"
@@ -239,9 +309,6 @@ msgstr "DON'T SHOW GROUPS WITH ONLY ONE SYSTEM"
 msgid "UPDATE GAMELISTS"
 msgstr "CẬP NHẬT DANH SÁCH TRÒ CHƠI"
 
-msgid "BACK"
-msgstr "TRỞ VỀ"
-
 msgid "New Collection Name"
 msgstr "Tên Bộ sưu tập Mới"
 
@@ -259,10 +326,6 @@ msgstr "BỘ SƯU TẬP TRÒ CHƠI TỰ ĐỘNG"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "BỘ SƯU TẬP TRÒ CHƠI TÙY CHỈNH"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "TRỞ VỀ"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "CÀI ĐẶT BỘ ĐIỀU KHIỂN"
@@ -468,6 +531,33 @@ msgstr "LÕI HIỆN TẠI KHÔNG TƯƠNG THÍCH"
 msgid "COMPATIBLE CORE(S)"
 msgstr "CÁC LÕI TƯƠNG THÍCH"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "CHỈNH SỬA HỒ SƠ PADTOKEY"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "TẠO HỒ SƠ PADTOKEY"
+
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "BẮT ĐẦU TRÒ CHƠI"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "TỔ CHỨC TRÒ CHƠI NETPLAY"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "CHƯA KẾT NỐI MẠNG"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "PUBLICLY ANNOUNCE GAME"
+
+msgid "PLAYER PASSWORD"
+msgstr "MẬT KHẨU NGƯỜI CHƠI"
+
+msgid "VIEWER PASSWORD"
+msgstr "MẬT KHẨU NGƯỜI XEM"
+
 msgid "NO GAMES FOUND"
 msgstr "KHÔNG TÌM THẤY TRÒ CHƠI"
 
@@ -491,6 +581,9 @@ msgstr "ĐIỂM LƯU"
 
 msgid "OPEN"
 msgstr "MỞ"
+
+msgid "START A NETPLAY GAME"
+msgstr "BẮT ĐẦU TRÒ CHƠI NETPLAY"
 
 msgid "DELETE ITEM"
 msgstr "XÓA MỤC"
@@ -528,6 +621,9 @@ msgstr "CHỈNH SỬA THƯ MỤC METADATA"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "CHỈNH METADATA CỦA TRÒ CHƠI NÀY"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "XEM THÔNG TIN PAD TO KEYBOARD"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -640,6 +736,78 @@ msgstr "PHÓNG TO"
 #. Batocera: MOVE
 msgid "move"
 msgstr "DI CHUYỂN"
+
+msgid "START"
+msgstr "BẮT ĐẦU"
+
+msgid "SELECT"
+msgstr "CHỌN"
+
+msgid "COMBINATIONS"
+msgstr "KẾT HỢP"
+
+msgid "MOUSE CURSOR"
+msgstr "CON TRỎ CHUỘT"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "GIẢ LẬP CON TRỎ CHUỘT"
+
+msgid "LEFT ANALOG STICK"
+msgstr "STICK ANALOG TRÁI"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "STICK ANALOG PHẢI"
+
+msgid "SAVE CHANGES?"
+msgstr "LƯU THAY ĐỔI?"
+
+msgid "ARE YOU SURE?"
+msgstr "BẠN CHẮC CHỨ?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "CHUYỂN ĐỔI PAD SANG BÀN PHÍM"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "CHỌN HÀNH ĐỘNG ĐỂ THAY ĐỔI"
+
+msgid "SAVE"
+msgstr "LƯU"
+
+msgid "DELETE"
+msgstr "XOÁ"
+
+msgid "EDIT DESCRIPTION"
+msgstr "CHỈNH SỬA MÔ TẢ"
+
+msgid "DELETE MAPPING"
+msgstr "XOÁ BẢN ĐỒ PHÍM"
+
+msgid "ADD COMBINATION KEY"
+msgstr "THÊM PHÍM TỔ HỢP"
+
+msgid "PLAYER 1"
+msgstr "NGƯỜI CHƠI 1"
+
+msgid "PLAYER 2"
+msgstr "NGƯỜI CHƠI 2"
+
+msgid "PLAYER 3"
+msgstr "NGƯỜI CHƠI 3"
+
+msgid "PLAYER 4"
+msgstr "NGƯỜI CHƠI 4"
+
+msgid "MENU"
+msgstr "MENU"
+
+msgid "FILES"
+msgstr "TỆP"
+
+msgid "REWIND"
+msgstr "TUA LẠI"
+
+msgid "SCREENSHOT"
+msgstr "ẢNH MÀN HÌNH"
 
 msgid "MAIN MENU"
 msgstr "MENU CHÍNH"
@@ -867,9 +1035,6 @@ msgstr "DỌN DẸP DANH SÁCH TRÒ CHƠI VÀ XÓA MEDIA KHÔNG SỬ DỤNG"
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "Remove unused entries, and clean references to missing medias."
 
-msgid "ARE YOU SURE?"
-msgstr "BẠN CHẮC CHỨ?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "ĐẶT LẠI DỮ LIỆU SỬ DỤNG DANH SÁCH TRÒ CHƠI"
 
@@ -958,26 +1123,104 @@ msgstr ""
 "MỘT SỐ TỆP BẠN LIÊN KẾT NẰM BÊN NGOÀI ĐƯỜNG DẪN DANH SÁCH TRÒ CHƠI.\n"
 "BẠN CÓ MUỐN SỬ DỤNG BẢN SAO CỦA CÁC TỆP NÀY LIÊN QUAN ĐẾN DANH SÁCH TRÒ CHƠI KHÔNG?"
 
-msgid "SAVE CHANGES?"
-msgstr "LƯU THAY ĐỔI?"
-
 msgid "EDIT METADATA"
 msgstr "CHỈNH SỬA SIÊU DỮ LIỆU"
 
 msgid "GENRES"
 msgstr "THỂ LOẠI"
 
-msgid "SAVE"
-msgstr "LƯU"
+msgid "FAILED"
+msgstr "LỖI"
 
-msgid "DELETE"
-msgstr "XOÁ"
+msgid "AVAILABLE GAMES"
+msgstr "TRÒ CHƠI CÓ SẴN"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "TRÒ CHƠI KHÔNG CÓ SẴN"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "KẾT NỐI ĐẾN NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "THAM GIA TRÒ CHƠI"
+
+msgid "WATCH GAME"
+msgstr "XEM TRÒ CHƠI"
+
+msgid "Select a game lobby to join"
+msgstr "Chọn sảnh trò chơi để tham gia"
+
+msgid "REFRESH"
+msgstr "LÀM MỚI"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "KHÔNG RÕ PHIÊN BẢN ROM"
+
+msgid "DIFFERENT ROM"
+msgstr "ROM KHÁC"
+
+msgid "SAME ROM"
+msgstr "CÙNG ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "LÕI KHÔNG KHẢ DỤNG"
+
+msgid "NETPLAY SETTINGS"
+msgstr "CÀI ĐẶT NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "KÍCH HOẠT NETPLAY"
+
+msgid "NICKNAME"
+msgstr "BIỆT DANH"
+
+msgid "PORT"
+msgstr "CỔNG"
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "CHỈ HIỂN THỊ MÁY CHỦ TRÒ CHƠI CHUYỂN TIẾP"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Máy chủ trò chơi chuyển tiếp có cơ hội tham gia thành công cao hơn."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "HIỂN THỊ TRÒ CHƠI KHÔNG CÓ SẴN"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Hiển thị phòng cho các trò chơi không có trên thiết bị này."
+
+msgid "GAME INDEXES"
+msgstr "GAME INDEXES"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEX NEW GAMES AT STARTUP"
+
+msgid "INDEX GAMES"
+msgstr "INDEX GAMES"
+
+msgid "USE RELAY SERVER"
+msgstr "DÙNG MÁY CHỦ CHUYỂN TIẾP"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "TÙY CHỈNH"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "TÙY CHỈNH MÁY CHỦ CHUYỂN TIẾP"
 
 msgid "ALL"
 msgstr "TẤT CẢ"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "CHƯA KẾT NỐI MẠNG"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1004,15 +1247,6 @@ msgstr "HIỂN THỊ RETROACHIEVEMENTS Ở MENU CHÍNH"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Xem chỉ số RetroAchievements ngay tại menu chính!"
 
-msgid "GAME INDEXES"
-msgstr "GAME INDEXES"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "INDEX NEW GAMES AT STARTUP"
-
-msgid "INDEX GAMES"
-msgstr "INDEX GAMES"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "KHÔNG THỂ KÍCH HOẠT RETROACHIEVEMENTS:"
 
@@ -1024,9 +1258,6 @@ msgstr "CHỈ THIẾU"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "BAO GỒM HỆ THỐNG"
-
-msgid "START"
-msgstr "BẮT ĐẦU"
 
 msgid "START NEW GAME"
 msgstr "BẮT ĐẦU TRÒ CHƠI MỚI"
@@ -1090,9 +1321,6 @@ msgstr "NHỮNG TRÒ CHƠI THIẾU TẤT CẢ MEDIA"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "BỎ QUA CÁC TRÒ CHƠI ĐƯỢC LẤY DỮ LIỆU GẦN ĐÂY"
-
-msgid "SCREENSHOT"
-msgstr "ẢNH MÀN HÌNH"
 
 msgid "TITLE SCREENSHOT"
 msgstr "TIÊU ĐỀ ẢNH MÀN HÌNH"
@@ -1351,6 +1579,15 @@ msgstr "SỬ DỤNG VIDEO TRONG THƯ MỤC CON CỦA THƯ MỤC TÙY CHỈNH"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "MỞ RỘNG TỆP TIN VIDEO TÙY CHỈNH"
 
+msgid "INPUT MANUALLY"
+msgstr "NHẬP THỦ CÔNG"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "KHÔNG TÌM THẤY MẠNG WI-FI"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "TÌM KIẾM MẠNG WI-FI"
+
 msgid "ACCOUNTS"
 msgstr "TÀI KHOẢN"
 
@@ -1389,6 +1626,15 @@ msgstr "BẢO MẬT"
 
 msgid "STORAGE"
 msgstr "LƯU TRỮ"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "KẾT NỐI BLUETOOTH PADS TỰ ĐỘNG"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "KẾT NỐI THIẾT BỊ BLUETOOTH THỦ CÔNG"
+
+msgid "DEFAULT"
+msgstr "MẶC ĐỊNH"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "CÀI ĐẶT GIAO DIỆN NGƯỜI DÙNG"
@@ -1442,9 +1688,6 @@ msgstr ""
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "TRÒ CHƠI MƯỢT (LỌC BILINEAR)"
-
-msgid "REWIND"
-msgstr "TUA LẠI"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1605,9 +1848,6 @@ msgstr "Hệ thống đã cài đặt"
 msgid "All"
 msgstr "Tất cả"
 
-msgid "REFRESH"
-msgstr "LÀM MỚI"
-
 msgid "refresh"
 msgstr "làm mới"
 
@@ -1628,9 +1868,6 @@ msgstr "CÀI ĐẶT TRÊN ĐĨA MỚI"
 
 msgid "NETWORK REQUIRED"
 msgstr "YÊU CẦU KẾT NỐI MẠNG"
-
-msgid "SELECT"
-msgstr "CHỌN"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "KIẾN TRÚC MỤC TIÊU"
@@ -1829,9 +2066,6 @@ msgstr "MÚI GIỜ"
 
 msgid "POWER SAVING MODE"
 msgstr "CHẾ ĐỘ TIẾT KIỆM PIN"
-
-msgid "DEFAULT"
-msgstr "MẶC ĐỊNH"
 
 msgid "ENHANCED"
 msgstr "NÂNG CAO"
@@ -2045,25 +2279,13 @@ msgstr "BÀN PHÍM"
 msgid "PLEASE WAIT..."
 msgstr "VUI LÒNG ĐỢI..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "KẾT NỐI BLUETOOTH PADS TỰ ĐỘNG"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Đang tìm kiếm..."
 
-msgid "DEVICE OPTIONS"
-msgstr "TÙY CHỌN THIẾT BỊ"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Pin"
-
-msgid "DISCONNECT"
-msgstr "NGẮT KẾT NỐI"
-
-msgid "CONNECT"
-msgstr "KẾT NỐI"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2084,9 +2306,6 @@ msgstr "BẬT WI-FI"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "TÌM KIẾM MẠNG WI-FI..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "KHÔNG TÌM THẤY MẠNG WI-FI"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2120,6 +2339,10 @@ msgstr "TÌM KIẾM NHANH"
 msgid "CONFIGURATION"
 msgstr "CẤU HÌNH"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "TÌM KIẾM"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2129,9 +2352,9 @@ msgstr[0] "{} TRÒ CHƠI"
 msgid "quick access"
 msgstr "TRUY CẬP NHANH"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "TÌM KIẾM"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2333,14 +2556,6 @@ msgid "select"
 msgstr "CHỌN"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "BẮT ĐẦU"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "CHỌN"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD TRÊN"
 
@@ -2357,20 +2572,28 @@ msgid "D-PAD RIGHT"
 msgstr "D-PAD PHẢI"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "VAI TRÁI"
+msgid "START"
+msgstr "BẮT ĐẦU"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "VAI PHẢI"
+msgid "SELECT"
+msgstr "CHỌN"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "NÚT BẤM TRÁI"
+msgid "EAST"
+msgstr "ĐÔNG"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "NÚT BẤM PHẢI"
+msgid "SOUTH"
+msgstr "NAM"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "BẮC"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "TÂY"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2403,6 +2626,34 @@ msgstr "ANALOG PHẢI TRÁI"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "ANALOG PHẢI PHẢI"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "VAI TRÁI"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "VAI PHẢI"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "NÚT BẤM TRÁI"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "NÚT BẤM PHẢI"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "NHẤN STICK TRÁI"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "NHẤN STICK PHẢI"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "PHÍM NÓNG"
 
 msgctxt "joystick"
 msgid "start"

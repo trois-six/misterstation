@@ -158,6 +158,15 @@ msgstr "조건에 맞는 게임이 없습니다."
 msgid "PLEASE WAIT"
 msgstr "잠시만 기다려주세요"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "블루투스 검색이 이미 실행 중입니다."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "블루투스 검색"
+
+msgid "Searching for devices..."
+msgstr "장치를 검색 중…"
+
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
@@ -253,6 +262,67 @@ msgstr "검색"
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
 msgstr "결과 동의"
+
+msgid "DEVICE OPTIONS"
+msgstr "장치 옵션"
+
+msgid "DISCONNECT"
+msgstr "연결 해제"
+
+msgid "CONNECT"
+msgstr "연결"
+
+msgid "FORGET"
+msgstr "제거"
+
+msgid "BACK"
+msgstr "뒤로 가기"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "'{}'을(를) 정말로 제거할까요?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "'{}'에 연결할까요?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "'{}'을(를) 연결 해제할까요?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "뒤로 가기"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "블루투스 장치 목록"
+
+msgid "REMOVE ALL"
+msgstr "모두 제거"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "블루투스 장치를 찾을 수 없음"
+
+msgid " (Connected)"
+msgstr " (연결됨)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "블루투스 장치가 삭제되었습니다."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "'{}'을 제거할까요?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "제거"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "블루투스 장치 페어링"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "패어링"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "게임 컬렉션 설정"
@@ -351,9 +421,6 @@ msgstr "화면 보호기 중 게임 추가/제거 대상"
 msgid "<DEFAULT>"
 msgstr "<기본값>"
 
-msgid "BACK"
-msgstr "뒤로 가기"
-
 msgid "New Collection Name"
 msgstr "새 컬렉션 이름"
 
@@ -383,10 +450,6 @@ msgstr "커스텀 게임 컬렉션"
 
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "다이나믹 게임 컬렉션"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "뒤로 가기"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "컨트롤러 설정"
@@ -425,8 +488,17 @@ msgstr "블루투스 활성화"
 msgid "BEHAVIOR"
 msgstr "동작"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "조이스틱 단축키"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "조이스틱 단축키를 나가기로 제한"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "글로벌 단축키"
+
+msgid "KEYBOARDTOPADS"
+msgstr "키보드탑패드"
 
 msgid "DISPLAY OPTIONS"
 msgstr "디스플레이 옵션"
@@ -641,6 +713,33 @@ msgstr "현재 코어가 호환 안됨"
 msgid "COMPATIBLE CORE(S)"
 msgstr "코어 호환"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "패드-키 프로파일 편집"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "패드-키 프로파일 만들기"
+
+msgid "NETPLAY"
+msgstr "넷플레이"
+
+msgid "START GAME"
+msgstr "게임 시작"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "넷플레이 게임 호스트"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "네트워크에 접속 중이 아닙니다"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "공개 게임"
+
+msgid "PLAYER PASSWORD"
+msgstr "플레이어 비밀번호"
+
+msgid "VIEWER PASSWORD"
+msgstr "관전자 비밀번호"
+
 msgid "NO GAMES FOUND"
 msgstr "발견된 게임 없음"
 
@@ -664,6 +763,9 @@ msgstr "상태저장"
 
 msgid "OPEN"
 msgstr "열기"
+
+msgid "START A NETPLAY GAME"
+msgstr "넷플레이 게임 시작"
 
 msgid "DELETE ITEM"
 msgstr "아이템 삭제"
@@ -701,6 +803,9 @@ msgstr "폴더 메타데이터 편집"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "게임 메타데이터 편집"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "패드에서 키보드 정보 보기"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -868,6 +973,231 @@ msgstr "확대"
 #. Batocera: MOVE
 msgid "move"
 msgstr "이동"
+
+msgid "D-PAD UP"
+msgstr "십자 패드 위"
+
+msgid "D-PAD DOWN"
+msgstr "십자 패드 아래"
+
+msgid "D-PAD LEFT"
+msgstr "십자 패드 왼쪽"
+
+msgid "D-PAD RIGHT"
+msgstr "십자 패드 오른쪽"
+
+msgid "START"
+msgstr "시작"
+
+msgid "SELECT"
+msgstr "선택"
+
+msgid "EAST"
+msgstr "→"
+
+msgid "SOUTH"
+msgstr "↓"
+
+msgid "NORTH"
+msgstr "↑"
+
+msgid "WEST"
+msgstr "←"
+
+msgid "LEFT ANALOG UP"
+msgstr "왼쪽 아날로그 위"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "왼쪽 아날로그 아래"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "왼쪽 아날로그 왼쪽"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "왼쪽 아날로그 오른쪽"
+
+msgid "RIGHT ANALOG UP"
+msgstr "오른쪽 아날로그 위"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "오른쪽 아날로그 아래"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "오른쪽 아날로그 왼쪽"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "오른쪽 아날로그 오른쪽"
+
+msgid "LEFT SHOULDER"
+msgstr "왼쪽 숄더"
+
+msgid "RIGHT SHOULDER"
+msgstr "오른쪽 숄더"
+
+msgid "LEFT TRIGGER"
+msgstr "왼쪽 트리거"
+
+msgid "RIGHT TRIGGER"
+msgstr "오른쪽 트리거"
+
+msgid "LEFT STICK PRESS"
+msgstr "왼쪽 스틱 누르기"
+
+msgid "RIGHT STICK PRESS"
+msgstr "오른쪽 스틱 누르기"
+
+msgid "COMBINATIONS"
+msgstr "콤보"
+
+msgid "MOUSE CURSOR"
+msgstr "마우스 커서"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "마우스 커서 에뮬"
+
+msgid "LEFT ANALOG STICK"
+msgstr "왼쪽 아날로그 스틱"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "오른쪽 아날로그 스틱"
+
+msgid "SAVE CHANGES?"
+msgstr "변경 사항을 저장할까요?"
+
+msgid "ARE YOU SURE?"
+msgstr "확실하나요?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "패드에서 키보드 구성"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "변경할 동작 선택"
+
+msgid "SAVE"
+msgstr "저장"
+
+msgid "DELETE"
+msgstr "삭제"
+
+msgid "EDIT DESCRIPTION"
+msgstr "설명 편집"
+
+msgid "DELETE MAPPING"
+msgstr "맵핑 삭제"
+
+msgid "ADD COMBINATION KEY"
+msgstr "콤보 키 추가"
+
+msgid "HOTKEY"
+msgstr "단축키"
+
+msgid "PLAYER 1"
+msgstr "플레이어 1"
+
+msgid "PLAYER 2"
+msgstr "플레이어 2"
+
+msgid "PLAYER 3"
+msgstr "플레이어 3"
+
+msgid "PLAYER 4"
+msgstr "플레이어 4"
+
+msgid "HOTKEYS"
+msgstr "단축키"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "키는 정의되었지만 조이스틱은 이름이 지정되지 않음"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "조이스틱 이름은 지정되었지만 키가 정의되지 않음"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "장치를 분리했다가 다시 연결하여 적용"
+
+msgid "JOYSTICK NAME"
+msgstr "조이스틱 이름"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "A 키를 누르거나 4초간 기다려서 지우기"
+
+msgid "OVERLAYS"
+msgstr "오버레이"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "밝기 사이클"
+
+msgid "CONTROL CENTER"
+msgstr "제어 센ㅌ"
+
+msgid "EXIT"
+msgstr "나가기"
+
+msgid "PAUSE"
+msgstr "일시 정지"
+
+msgid "MENU"
+msgstr "메뉴"
+
+msgid "FILES"
+msgstr "파일"
+
+msgid "COIN"
+msgstr "동전"
+
+msgid "FAST FORWARD"
+msgstr "빨리 감기"
+
+msgid "NEXT DISK"
+msgstr "다음 디스크"
+
+msgid "NEXT SLOT"
+msgstr "다음 슬롯"
+
+msgid "PREVIOUS SLOT"
+msgstr "이전 슬롯"
+
+msgid "SAVE STATE"
+msgstr "상태 저장"
+
+msgid "RESTORE STATE"
+msgstr "상태 복원"
+
+msgid "REWIND"
+msgstr "되감기"
+
+msgid "SCREEN LAYOUT"
+msgstr "화면 레이아웃"
+
+msgid "SCREENSHOT"
+msgstr "스크린샷"
+
+msgid "SWAP SCREEN"
+msgstr "화면 교체"
+
+msgid "TRANSLATION"
+msgstr "번역"
+
+msgid "VOLUME DOWN"
+msgstr "볼륨 낮추기"
+
+msgid "VOLUME UP"
+msgstr "볼륨 높이기"
+
+msgid "VOLUME MUTE"
+msgstr "볼륨 음소거"
+
+msgid "START RECORDING"
+msgstr "녹화 시작"
+
+msgid "STOP RECORDING"
+msgstr "녹화 중지"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "키보드 전환"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "키가 두 번 할당됨"
 
 msgid "MAIN MENU"
 msgstr "메인 메뉴"
@@ -1157,9 +1487,6 @@ msgstr "게임 목록 지우기 & 미사용 미디어 삭제"
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "사용하지 않는 항목을 제거하고, 누락된 미디어에 대한 참조를 정리합니다."
 
-msgid "ARE YOU SURE?"
-msgstr "확실하나요?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "게임목록 데이터 재설정"
 
@@ -1260,9 +1587,6 @@ msgstr ""
 "링크한 일부 파일은 게임목록 경로 밖에 있습니다.\n"
 "게임목록과 관련하여 이 파일의 사본을 사용할까요?"
 
-msgid "SAVE CHANGES?"
-msgstr "변경 사항을 저장할까요?"
-
 msgid "EDIT METADATA"
 msgstr "메타데이터 편집"
 
@@ -1272,11 +1596,116 @@ msgstr "태그"
 msgid "GENRES"
 msgstr "장르"
 
-msgid "SAVE"
-msgstr "저장"
+msgid "FAILED"
+msgstr "실패함"
 
-msgid "DELETE"
-msgstr "삭제"
+msgid "LAN GAMES"
+msgstr "랜 게임"
+
+msgid "AVAILABLE GAMES"
+msgstr "실행 가능한 게임"
+
+msgid "ONLINE GAMES"
+msgstr "온라인 게임"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "실행할 수 없는 게임"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "넷플레이에 연결"
+
+msgid "JOIN GAME"
+msgstr "게임 참가"
+
+msgid "WATCH GAME"
+msgstr "게임 관전"
+
+msgid "Select a game lobby to join"
+msgstr "참가할 게임 로비 선택"
+
+msgid "REFRESH"
+msgstr "새로고침"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "알 수 없는 롬 버전"
+
+msgid "DIFFERENT ROM"
+msgstr "다른 롬"
+
+msgid "SAME ROM"
+msgstr "동일 롬"
+
+msgid "UNAVAILABLE CORE"
+msgstr "사용할 수 없는 코어"
+
+msgid "PARIS"
+msgstr "파리"
+
+msgid "OSAKA"
+msgstr "오사카"
+
+msgid "SEOUL"
+msgstr "서울"
+
+msgid "NETPLAY SETTINGS"
+msgstr "넷플레이 설정"
+
+msgid "ENABLE NETPLAY"
+msgstr "넷플레이 활성화"
+
+msgid "NICKNAME"
+msgstr "닉네임"
+
+msgid "PORT"
+msgstr "포트"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "게임 시작 시 자동 방 생성"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "지원하는 코어에서 호스트 모드로 게임을 시작합니다."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "중계 서버 게임만 표시"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "성공적으로 게임이 시작될 확률이 높습니다."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "실행할 수 없는 게임 표시"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "현재 기기에 없는 게임의 방을 표시합니다."
+
+msgid "GAME INDEXES"
+msgstr "게임 색인"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "시작 시 새로운 게임 색인"
+
+msgid "INDEX GAMES"
+msgstr "색인 게임"
+
+msgid "USE RELAY SERVER"
+msgstr "중계 서버 사용"
+
+msgid "NEW YORK"
+msgstr "뉴욕"
+
+msgid "MADRID"
+msgstr "마드리드"
+
+msgid "MONTREAL"
+msgstr "몬트리올"
+
+msgid "SAO PAULO"
+msgstr "상파울루"
+
+msgid "CUSTOM"
+msgstr "커스텀"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "커스텀 중계 서버"
 
 msgid "RANDOM COLLECTION"
 msgstr "무작위 컬렉션"
@@ -1304,9 +1733,6 @@ msgstr "모두"
 
 msgid "INCLUDE GAMES FROM"
 msgstr "게임 포함 대상"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "네트워크에 접속 중이 아닙니다"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1336,15 +1762,6 @@ msgstr "메인 메뉴에 레트로도전과제 엔트리 표시"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "메인 메뉴에서 레트로도전과제 상태를 바로 확인합니다!"
 
-msgid "GAME INDEXES"
-msgstr "게임 색인"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "시작 시 새로운 게임 색인"
-
-msgid "INDEX GAMES"
-msgstr "색인 게임"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "레트로도전과제를 활성화할 수 없음:"
 
@@ -1356,9 +1773,6 @@ msgstr "누락"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "시스템 포함"
-
-msgid "START"
-msgstr "시작"
 
 msgid "START NEW GAME"
 msgstr "새 게임 시작"
@@ -1449,9 +1863,6 @@ msgstr "모든 미디어가 누락된 게임"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "최근에 스크랩한 게임 무시하기"
-
-msgid "SCREENSHOT"
-msgstr "스크린샷"
 
 msgid "TITLE SCREENSHOT"
 msgstr "타이틀 스크린샷"
@@ -1812,6 +2223,15 @@ msgstr "커스텀 비디오 파일 확장자"
 msgid "GOT IT!"
 msgstr "알겠습니다!"
 
+msgid "INPUT MANUALLY"
+msgstr "수동 입력"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "Wi-Fi 네트워크를 찾을 수 없음"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "WI-FI 네트워크 검색 중"
+
 msgid "ACCOUNTS"
 msgstr "계정"
 
@@ -1866,6 +2286,27 @@ msgstr "날짜 & 시간"
 msgid "UPDATES"
 msgstr "업데이트"
 
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "블루투스 패드를 자동으로 페어링"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "수동으로 블루투스 장치 페어링"
+
+msgid "DEFAULT"
+msgstr "기본"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "새로운 글로벌 단축키 선언"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "글로벌 단축키를 정확히 2번 누르는 데 4초가 주어짐"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "글로벌 핫키가 감지되지 않았"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "두 개 이상의 글로벌 핫키가 감지되었음"
+
 msgid "USER INTERFACE SETTINGS"
 msgstr "사용자 인터페이스 설정"
 
@@ -1917,9 +2358,6 @@ msgstr "화면 해상도를 설정합니다. 렌더링 해상도에는 영향을
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "부드러운 게임 (이중선형 필터링)"
-
-msgid "REWIND"
-msgstr "되감기"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr "코어가 지원하면 실시간 되감기 기능을 위해 지난 상태를 저장합니다."
@@ -2080,9 +2518,6 @@ msgstr "설치된 시스템"
 msgid "All"
 msgstr "모두"
 
-msgid "REFRESH"
-msgstr "새로고침"
-
 msgid "refresh"
 msgstr "새로고침"
 
@@ -2103,9 +2538,6 @@ msgstr "새 디스크에 설치"
 
 msgid "NETWORK REQUIRED"
 msgstr "네트워크 요구됨"
-
-msgid "SELECT"
-msgstr "선택"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "대상 아카텍처"
@@ -2328,9 +2760,6 @@ msgstr "시간대"
 
 msgid "POWER SAVING MODE"
 msgstr "절전 모드"
-
-msgid "DEFAULT"
-msgstr "기본"
 
 msgid "ENHANCED"
 msgstr "향상됨"
@@ -2670,9 +3099,6 @@ msgstr "블루투스 어댑터"
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "USB 블루투스 어댑터 재설정"
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "블루투스 패드를 자동으로 페어링"
-
 msgid "PUT YOUR PAD IN PAIRING MODE"
 msgstr "패드를 페어링 모드로 전환하세요"
 
@@ -2717,9 +3143,6 @@ msgstr ""
 "어댑터를 재설정할 수 없음:\n"
 "{}"
 
-msgid "DEVICE OPTIONS"
-msgstr "장치 옵션"
-
 msgid "ADDRESS"
 msgstr "주소"
 
@@ -2729,12 +3152,6 @@ msgstr "배터리"
 
 msgid "TRUSTED"
 msgstr "신뢰됨"
-
-msgid "DISCONNECT"
-msgstr "연결 해제"
-
-msgid "CONNECT"
-msgstr "연결"
 
 msgid "FORGET THIS DEVICE"
 msgstr "이 장치 제거"
@@ -4005,9 +4422,6 @@ msgstr "사용 가능한 네트워크"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WI-FI 네트워크 검색 중..."
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "Wi-Fi 네트워크를 찾을 수 없음"
-
 msgid "ADD A HIDDEN NETWORK"
 msgstr "숨겨진 네트워크 추가"
 
@@ -4763,6 +5177,10 @@ msgstr "빠른 검색"
 msgid "CONFIGURATION"
 msgstr "구성"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "검색"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -4772,9 +5190,9 @@ msgstr[0] "{} 개의 게임"
 msgid "quick access"
 msgstr "빠른 연결"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "검색"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "넷플레이"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -4952,18 +5370,6 @@ msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "{} 개의 게임패드 감지됨"
 
-msgid "D-PAD UP"
-msgstr "십자 패드 위"
-
-msgid "D-PAD DOWN"
-msgstr "십자 패드 아래"
-
-msgid "D-PAD LEFT"
-msgstr "십자 패드 왼쪽"
-
-msgid "D-PAD RIGHT"
-msgstr "십자 패드 오른쪽"
-
 msgid "BUTTON A / EAST"
 msgstr "A 버튼 / 오른쪽"
 
@@ -4976,18 +5382,6 @@ msgstr "X 버튼 / 위쪽"
 msgid "BUTTON Y / WEST"
 msgstr "Y 버튼 / 왼쪽"
 
-msgid "LEFT SHOULDER"
-msgstr "왼쪽 숄더"
-
-msgid "RIGHT SHOULDER"
-msgstr "오른쪽 숄더"
-
-msgid "LEFT TRIGGER"
-msgstr "왼쪽 트리거"
-
-msgid "RIGHT TRIGGER"
-msgstr "오른쪽 트리거"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "왼쪽 스틱 누르기"
@@ -4995,30 +5389,6 @@ msgstr "왼쪽 스틱 누르기"
 #. Batocera: RIGHT STICK PRESS
 msgid "RIGHT THUMB"
 msgstr "오른쪽 스틱 누르기"
-
-msgid "LEFT ANALOG UP"
-msgstr "왼쪽 아날로그 위"
-
-msgid "LEFT ANALOG DOWN"
-msgstr "왼쪽 아날로그 아래"
-
-msgid "LEFT ANALOG LEFT"
-msgstr "왼쪽 아날로그 왼쪽"
-
-msgid "LEFT ANALOG RIGHT"
-msgstr "왼쪽 아날로그 오른쪽"
-
-msgid "RIGHT ANALOG UP"
-msgstr "오른쪽 아날로그 위"
-
-msgid "RIGHT ANALOG DOWN"
-msgstr "오른쪽 아날로그 아래"
-
-msgid "RIGHT ANALOG LEFT"
-msgstr "오른쪽 아날로그 왼쪽"
-
-msgid "RIGHT ANALOG RIGHT"
-msgstr "오른쪽 아날로그 오른쪽"
 
 msgid "HOTKEY ENABLE"
 msgstr "단축키 활성화"
@@ -5110,14 +5480,6 @@ msgid "select"
 msgstr "선택"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "시작"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "선택"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "십자패드 위"
 
@@ -5134,20 +5496,28 @@ msgid "D-PAD RIGHT"
 msgstr "십자패드 오른쪽"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "왼쪽 숄더 (LS)"
+msgid "START"
+msgstr "시작"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "오른쪽 솔더 (RS)"
+msgid "SELECT"
+msgstr "선택"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "왼쪽 트리거 (LT)"
+msgid "EAST"
+msgstr "→"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "오른쪽 트리거 (RT)"
+msgid "SOUTH"
+msgstr "↓"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "↑"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "←"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -5180,6 +5550,34 @@ msgstr "오른쪽 아날로그 왼쪽"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "오른쪽 아날로그 오른쪽"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "왼쪽 숄더 (LS)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "오른쪽 솔더 (RS)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "왼쪽 트리거 (LT)"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "오른쪽 트리거 (RT)"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "왼쪽 스틱 누름"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "오른쪽 스틱 누름"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "단축키"
 
 msgctxt "joystick"
 msgid "start"

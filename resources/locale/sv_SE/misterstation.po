@@ -110,6 +110,15 @@ msgstr "INGA SPEL UPPFYLLER DE KRITERIERNA."
 msgid "PLEASE WAIT"
 msgstr "VÄNTA"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "BLUETOOTH-SÖKNINGEN ÄR REDAN IGÅNG."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "SÖKER BLUETOOTH"
+
+msgid "Searching for devices..."
+msgstr "Söker efter enheter…"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SKRIV EN NFC-TAGG FÖR DETTA SPEL"
 
@@ -191,6 +200,67 @@ msgstr "SÖK EFTER"
 msgid "accept result"
 msgstr "ACCEPTERA RESULTAT"
 
+msgid "DEVICE OPTIONS"
+msgstr "ENHETENS ALTERNATIV"
+
+msgid "DISCONNECT"
+msgstr "FRÅNKOPPLING"
+
+msgid "CONNECT"
+msgstr "ANSLUTA"
+
+msgid "FORGET"
+msgstr "FÖRGLÖM"
+
+msgid "BACK"
+msgstr "TILLBAKA"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "ÄR DU SÄKER PÅ ATT DU VILL GLÖMMA \\\"{}\\\"?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "ÄR DU SÄKER PÅ ATT DU VILL ANSLUTA TILL \\\"{}\\\"?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "ÄR DU SÄKER PÅ ATT DU VILL AVBRYTA KOPPLINGEN AV \\\"{}\\\"?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "TILLBAKA"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "LISTA ÖVER BLUETOOTH-ENHETER"
+
+msgid "REMOVE ALL"
+msgstr "TA BORT ALLA"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "INGA BLUETOOTH-ENHETER HITTADES"
+
+msgid " (Connected)"
+msgstr " (Ansluten)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "BLUETOOTH-ENHETER HAR TAGITS BORT."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "ÄR DU SÄKER PÅ ATT DU VILL TA BORT \\\"{}\\\"?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "AVLÄGSNA"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "PARA IHOP EN BLUETOOTH-ENHET"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "PARA IHOP"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "INSTÄLLNINGAR FÖR SPELSAMLING"
 
@@ -267,9 +337,6 @@ msgstr "VISA INTE GRUPPER MED ENDAST ETT SYSTEM"
 msgid "UPDATE GAMELISTS"
 msgstr "UPPDATERA SPELLISTOR"
 
-msgid "BACK"
-msgstr "TILLBAKA"
-
 msgid "New Collection Name"
 msgstr "Nytt namn på kollektionen"
 
@@ -287,10 +354,6 @@ msgstr "AUTOMATISKA SPELINSAMLINGAR"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "ANPASSADE SPELSAMLINGAR"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "TILLBAKA"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "INSTÄLLNINGAR FÖR STYRENHET"
@@ -321,8 +384,17 @@ msgstr "AKTIVERA BLUETOOTH"
 msgid "BEHAVIOR"
 msgstr "BETEENDE"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "JOYSTICKS SNABBTANGENTER"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "BEGRÄNSA JOYSTICKS SNABBTANGENTER FÖR ATT AVSLUTA"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "GLOBALA snabbtangentS"
+
+msgid "KEYBOARDTOPADS"
+msgstr "TANGENTBORDDATORER"
 
 msgid "DISPLAY OPTIONS"
 msgstr "VISNINGSALTERNATIV"
@@ -512,6 +584,33 @@ msgstr "NUVARANDE KÄRNA ÄR INTE KOMPATIBEL"
 msgid "COMPATIBLE CORE(S)"
 msgstr "KOMPATIBEL(A) KÄRNA(R)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "REDIGERA handkontrollTOKEY-PROFIL"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "SKAPA handkontrollTOKEY-PROFIL"
+
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "START SPEL"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "VARA VÄRD FÖR ETT NETPLAY-SPEL"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "DU INTE ÄR ANSLUTEN TILL ETT NÄTVERK"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "OFFENTLIGT TILLKÄNNAGE SPEL"
+
+msgid "PLAYER PASSWORD"
+msgstr "SPELARENS LÖSENORD"
+
+msgid "VIEWER PASSWORD"
+msgstr "LÖSENORD FÖR TITTARE"
+
 msgid "NO GAMES FOUND"
 msgstr "INGA SPEL FUNNA"
 
@@ -535,6 +634,9 @@ msgstr "RÄDDA STATEN"
 
 msgid "OPEN"
 msgstr "ÖPPNA"
+
+msgid "START A NETPLAY GAME"
+msgstr "STARTA ETT NETPLAY-SPEL"
 
 msgid "DELETE ITEM"
 msgstr "RADERA ITEM"
@@ -572,6 +674,9 @@ msgstr "REDIGERA MAPPENS METADATA"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "REDIGERA METADATA FÖR DETTA SPEL"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "VISA INFORMATION FRÅN handkontrollDA TILL TANGENTBORD"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -684,6 +789,207 @@ msgstr "ZOOMA IN"
 #. Batocera: MOVE
 msgid "move"
 msgstr "FÖRFLYTNING"
+
+msgid "D-PAD UP"
+msgstr "D-handkontroll UPP"
+
+msgid "D-PAD DOWN"
+msgstr "D-handkontroll NER"
+
+msgid "D-PAD LEFT"
+msgstr "D-handkontroll VÄNSTER"
+
+msgid "D-PAD RIGHT"
+msgstr "D-handkontroll RIGHT"
+
+msgid "START"
+msgstr "STARTA"
+
+msgid "SELECT"
+msgstr "VÄLJ"
+
+msgid "EAST"
+msgstr "ÖST"
+
+msgid "SOUTH"
+msgstr "SÖD"
+
+msgid "NORTH"
+msgstr "NORDEN"
+
+msgid "WEST"
+msgstr "VÄST"
+
+msgid "LEFT SHOULDER"
+msgstr "VÄNSTER AXEL"
+
+msgid "RIGHT SHOULDER"
+msgstr "HÖGER SKULDER"
+
+msgid "LEFT TRIGGER"
+msgstr "VÄNSTER TRIGGER"
+
+msgid "RIGHT TRIGGER"
+msgstr "RÄTT TRIGGER"
+
+msgid "LEFT STICK PRESS"
+msgstr "TRYCK PÅ VÄNSTER SPAK"
+
+msgid "RIGHT STICK PRESS"
+msgstr "TRYCK PÅ HÖGER SPAK"
+
+msgid "COMBINATIONS"
+msgstr "KOMBINATIONER"
+
+msgid "MOUSE CURSOR"
+msgstr "MUSPEKARE"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EMULERA MUSPEKARE"
+
+msgid "LEFT ANALOG STICK"
+msgstr "VÄNSTER ANALOG SPAK"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "HÖGER ANALOG SPAK"
+
+msgid "SAVE CHANGES?"
+msgstr "SPARA ÄNDRINGAR?"
+
+msgid "ARE YOU SURE?"
+msgstr "ÄR DU SÄKER?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "KONFIGURATION AV handkontrollDA TILL TANGENTBORD"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "VÄLJA ÅTGÄRDER FÖR ATT ÄNDRA"
+
+msgid "SAVE"
+msgstr "SÄKERHET"
+
+msgid "DELETE"
+msgstr "RADERA"
+
+msgid "EDIT DESCRIPTION"
+msgstr "REDIGERA BESKRIVNING"
+
+msgid "DELETE MAPPING"
+msgstr "TA BORT MAPPNING"
+
+msgid "ADD COMBINATION KEY"
+msgstr "LÄGG TILL KOMBINATIONSNYCKEL"
+
+msgid "HOTKEY"
+msgstr "SNABBTANGENT"
+
+msgid "PLAYER 1"
+msgstr "SPELARE 1"
+
+msgid "PLAYER 2"
+msgstr "SPELARE 2"
+
+msgid "PLAYER 3"
+msgstr "SPELARE 3"
+
+msgid "PLAYER 4"
+msgstr "SPELARE 4"
+
+msgid "HOTKEYS"
+msgstr "SNABBTANGENTER"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "TANGENTER DEFINIERADE MEN JOYSTICK INTE NAMNGIVEN"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "JOYSTICK NAMNGIVEN MEN INGA TANGENTER DEFINIERADE"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "KOPPLA UR OCH ÅTERANSLUTA ENHETEN FÖR ATT APPLICERA"
+
+msgid "JOYSTICK NAME"
+msgstr "JOYSTICK NAMN"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "TRYCK PÅ EN TANGENT ELLER VÄNTA 4 SEKUNDER FÖR ATT RENSA"
+
+msgid "OVERLAYS"
+msgstr "ÖVERLÄGG"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "LJUSHETSCYKEL"
+
+msgid "CONTROL CENTER"
+msgstr "KONTROLLCENTER"
+
+msgid "EXIT"
+msgstr "UTGÅNG"
+
+msgid "PAUSE"
+msgstr "PAUSA"
+
+msgid "MENU"
+msgstr "MENY"
+
+msgid "FILES"
+msgstr "FILER"
+
+msgid "COIN"
+msgstr "MYNT"
+
+msgid "FAST FORWARD"
+msgstr "SNABBT FRAMÅT"
+
+msgid "NEXT DISK"
+msgstr "NÄSTA DISK"
+
+msgid "NEXT SLOT"
+msgstr "NÄSTA SLOT"
+
+msgid "PREVIOUS SLOT"
+msgstr "FÖREGÅENDE SKIVA"
+
+msgid "SAVE STATE"
+msgstr "RÄDDA STATEN"
+
+msgid "RESTORE STATE"
+msgstr "ÅTERSTÄLL STAT"
+
+msgid "REWIND"
+msgstr "ÅTERSPOLNING"
+
+msgid "SCREEN LAYOUT"
+msgstr "SKÄRMLAYOUT"
+
+msgid "SCREENSHOT"
+msgstr "SKÄRMBILD"
+
+msgid "SWAP SCREEN"
+msgstr "SWAP-SKÄRM"
+
+msgid "TRANSLATION"
+msgstr "ÖVERSÄTTNING"
+
+msgid "VOLUME DOWN"
+msgstr "VOLYM NER"
+
+msgid "VOLUME UP"
+msgstr "VOLYM UPP"
+
+msgid "VOLUME MUTE"
+msgstr "VOLYM MUTE"
+
+msgid "START RECORDING"
+msgstr "STARTA INSPELNING"
+
+msgid "STOP RECORDING"
+msgstr "STOPPA INSPELNING"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "VÄXLA TANGENTBORD"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "TANGENT TILLDELAD TVÅ GÅNGER"
 
 msgid "MAIN MENU"
 msgstr "HUVUDMENY"
@@ -916,9 +1222,6 @@ msgid "Remove unused entries, and clean references to missing medias."
 msgstr ""
 "Ta bort oanvända poster och rensa bort hänvisningar till saknade medier."
 
-msgid "ARE YOU SURE?"
-msgstr "ÄR DU SÄKER?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "ÅTERSTÄLLA ANVÄNDNINGSDATA FÖR SPELLISTOR"
 
@@ -1022,9 +1325,6 @@ msgstr ""
 "VISSA FILER SOM DU LÄNKAT TILL FINNS UTANFÖR GAMELISTANS SÖKVÄG.\n"
 "VILL DU ANVÄNDA EN KOPIA AV DESSA FILER RELATIVT TILL GAMELISTAN?"
 
-msgid "SAVE CHANGES?"
-msgstr "SPARA ÄNDRINGAR?"
-
 msgid "EDIT METADATA"
 msgstr "REDIGERA METADATA"
 
@@ -1034,17 +1334,119 @@ msgstr "TAGGAR"
 msgid "GENRES"
 msgstr "GENRER"
 
-msgid "SAVE"
-msgstr "SÄKERHET"
+msgid "FAILED"
+msgstr "MISSLYCKAD"
 
-msgid "DELETE"
-msgstr "RADERA"
+msgid "LAN GAMES"
+msgstr "LAN-SPEL"
+
+msgid "AVAILABLE GAMES"
+msgstr "TILLGÄNGLIGA SPEL"
+
+msgid "ONLINE GAMES"
+msgstr "ONLINE SPEL"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "OTILLGÄNGLIGA SPEL"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "ANSLUT TILL NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "GÅ MED I SPELET"
+
+msgid "WATCH GAME"
+msgstr "TITTA PÅ SPELET"
+
+msgid "Select a game lobby to join"
+msgstr "Välj en spellobby att gå med i"
+
+msgid "REFRESH"
+msgstr "ÅTERUPPFRISKNING"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "OKÄND ROM-VERSION"
+
+msgid "DIFFERENT ROM"
+msgstr "OLIKA ROM"
+
+msgid "SAME ROM"
+msgstr "SAMMA ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "OTILLGÄNGLIG KÄRNA"
+
+msgid "PARIS"
+msgstr "PARIS"
+
+msgid "OSAKA"
+msgstr "OSAKA"
+
+msgid "SEOUL"
+msgstr "SEOUL"
+
+msgid "NETPLAY SETTINGS"
+msgstr "INSTÄLLNINGAR FÖR NÄTSPEL"
+
+msgid "ENABLE NETPLAY"
+msgstr "AKTIVERA NETPLAY"
+
+msgid "NICKNAME"
+msgstr "SMEKNAMN"
+
+msgid "PORT"
+msgstr "PORT"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "AUTOMATISKT SKAPA LOBBY"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "Skapar automatiskt en Netplay-lobby när du startar ett spel."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "VISA ENDAST RELÄSERVERSPEL"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Relay server-spel har större chans att lyckas med deltagandet."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "VISA OTILLGÄNGLIGA SPEL"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Visa rum för spel som inte finns på den här maskinen."
+
+msgid "GAME INDEXES"
+msgstr "INDEX FÖR SPEL"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEXERA NYA SPEL VID UPPSTART"
+
+msgid "INDEX GAMES"
+msgstr "INDEX SPEL"
+
+msgid "USE RELAY SERVER"
+msgstr "ANVÄND RELÄSERVER"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "ANPASSAD"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "ANPASSAD RELÄSERVER"
 
 msgid "ALL"
 msgstr "ALLA"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "DU INTE ÄR ANSLUTEN TILL ETT NÄTVERK"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1071,15 +1473,6 @@ msgstr "VISA RETROACHIEVEMENTS-POST I HUVUDMENYN"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Se din RetroAchievements-statistik direkt från huvudmenyn!"
 
-msgid "GAME INDEXES"
-msgstr "INDEX FÖR SPEL"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "INDEXERA NYA SPEL VID UPPSTART"
-
-msgid "INDEX GAMES"
-msgstr "INDEX SPEL"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "INTE KAN AKTIVERA RETROACHIEVEMENTS:"
 
@@ -1091,9 +1484,6 @@ msgstr "ENDAST SAKNAD"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "SYSTEM INGÅR"
-
-msgid "START"
-msgstr "STARTA"
 
 msgid "START NEW GAME"
 msgstr "STARTA NYTT SPEL"
@@ -1157,9 +1547,6 @@ msgstr "SPEL SAKNAS ALLA MEDIER"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "IGNORERA NYLIGEN SKROTADE SPEL"
-
-msgid "SCREENSHOT"
-msgstr "SKÄRMBILD"
 
 msgid "TITLE SCREENSHOT"
 msgstr "TITEL SKÄRMDUMP"
@@ -1454,6 +1841,15 @@ msgstr "ANVÄNDA VIDEOR I UNDERMAPPAR I DEN ANPASSADE KATALOGEN"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "ANPASSADE VIDEOFILTILLÄGG"
 
+msgid "INPUT MANUALLY"
+msgstr "INPUT MANUELLT"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "INGA WI-FI-NÄTVERK HITTADES"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "SÖKNING AV WI-FI-NÄTVERK"
+
 msgid "ACCOUNTS"
 msgstr "KONTON"
 
@@ -1495,6 +1891,28 @@ msgstr "SÄKERHET"
 
 msgid "STORAGE"
 msgstr "FÖRVARING"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "PARKOPPLA BLUETOOTH-DYNOR AUTOMATISKT"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "PARA IHOP EN BLUETOOTH-ENHET MANUELLT"
+
+msgid "DEFAULT"
+msgstr "STANDARD"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "ANGE EN NY GLOBAL SNABBTANGENT"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr ""
+"DU HAR 4 SEKUNDER PÅ DIG ATT TRYCKA EXAKT 2 GÅNGER PÅ DEN GLOBALA SNABBTANGENTEN"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "INGEN GLOBAL SNABBTANGENT UPPTÄCKT"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "MER ÄN EN GLOBAL SNABBTANGENT UPPTÄCKT"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "INSTÄLLNINGAR FÖR ANVÄNDARGRÄNSSNITT"
@@ -1547,9 +1965,6 @@ msgstr "Ställer in skärmens upplösning. Påverkar inte renderingsupplösninge
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "SLÄTA SPEL (BILINJÄR FILTRERING)"
-
-msgid "REWIND"
-msgstr "ÅTERSPOLNING"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1713,9 +2128,6 @@ msgstr "Installerade system"
 msgid "All"
 msgstr "Alla"
 
-msgid "REFRESH"
-msgstr "ÅTERUPPFRISKNING"
-
 msgid "refresh"
 msgstr "uppdatera"
 
@@ -1736,9 +2148,6 @@ msgstr "INSTALLERA PÅ EN NY DISK"
 
 msgid "NETWORK REQUIRED"
 msgstr "NÄTVERK KRÄVS"
-
-msgid "SELECT"
-msgstr "VÄLJ"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "MÅLARKITEKTUR"
@@ -1962,9 +2371,6 @@ msgstr "TIDSZON"
 
 msgid "POWER SAVING MODE"
 msgstr "ENERGISPARLÄGE"
-
-msgid "DEFAULT"
-msgstr "STANDARD"
 
 msgid "ENHANCED"
 msgstr "FÖRBÄTTRAD"
@@ -2194,25 +2600,13 @@ msgstr "TANGENTBORD"
 msgid "PLEASE WAIT..."
 msgstr "VÄNTA..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "PARKOPPLA BLUETOOTH-DYNOR AUTOMATISKT"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Söker..."
 
-msgid "DEVICE OPTIONS"
-msgstr "ENHETENS ALTERNATIV"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batteri"
-
-msgid "DISCONNECT"
-msgstr "FRÅNKOPPLING"
-
-msgid "CONNECT"
-msgstr "ANSLUTA"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2239,9 +2633,6 @@ msgstr "WI-FI LAND"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SÖKNING AV WI-FI-NÄTVERK..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "INGA WI-FI-NÄTVERK HITTADES"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2275,6 +2666,10 @@ msgstr "SNABBSÖKNING"
 msgid "CONFIGURATION"
 msgstr "KONFIGURATION"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "SÖK"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2285,9 +2680,9 @@ msgstr[1] "{} SPEL"
 msgid "quick access"
 msgstr "SNABB ÅTKOMST"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "SÖK"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2443,30 +2838,6 @@ msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "{} HANDKONTROLL UPPTÄCKTES"
 msgstr[1] "{} HANDKONTROLLER UPPTÄCKTES"
 
-msgid "D-PAD UP"
-msgstr "D-handkontroll UPP"
-
-msgid "D-PAD DOWN"
-msgstr "D-handkontroll NER"
-
-msgid "D-PAD LEFT"
-msgstr "D-handkontroll VÄNSTER"
-
-msgid "D-PAD RIGHT"
-msgstr "D-handkontroll RIGHT"
-
-msgid "LEFT SHOULDER"
-msgstr "VÄNSTER AXEL"
-
-msgid "RIGHT SHOULDER"
-msgstr "HÖGER SKULDER"
-
-msgid "LEFT TRIGGER"
-msgstr "VÄNSTER TRIGGER"
-
-msgid "RIGHT TRIGGER"
-msgstr "RÄTT TRIGGER"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "TRYCK PÅ VÄNSTER SPAK"
@@ -2524,14 +2895,6 @@ msgid "select"
 msgstr "VÄLJ"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "VÄLJ"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "STYRKORS UPP"
 
@@ -2548,20 +2911,28 @@ msgid "D-PAD RIGHT"
 msgstr "STYRKORS HÖGER"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "VÄNSTER AXELKNAPP"
+msgid "START"
+msgstr "START"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "HÖGER AXELKNAPP"
+msgid "SELECT"
+msgstr "VÄLJ"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "VÄNSTER AVTRYCKARE"
+msgid "EAST"
+msgstr "ÖST"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "HÖGER AVTRYCKARE"
+msgid "SOUTH"
+msgstr "SÖDER"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "NORD"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "VÄST"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2594,6 +2965,34 @@ msgstr "HÖGER ANALOGSPAK VÄNSTER"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "HÖGER ANALOGSPAK HÖGER"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "VÄNSTER AXELKNAPP"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "HÖGER AXELKNAPP"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "VÄNSTER AVTRYCKARE"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "HÖGER AVTRYCKARE"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "TRYCK PÅ VÄNSTER SPAK"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "TRYCK PÅ HÖGER SPAK"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "SNABBTANGENT"
 
 msgctxt "joystick"
 msgid "start"

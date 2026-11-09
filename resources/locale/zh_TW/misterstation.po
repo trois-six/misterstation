@@ -107,6 +107,15 @@ msgstr "沒有符合該標準的遊戲。"
 msgid "PLEASE WAIT"
 msgstr "請耐心等待"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "搜尋藍牙裝置已經在進行了。"
+
+msgid "SCANNING BLUETOOTH"
+msgstr "搜尋藍牙裝置"
+
+msgid "Searching for devices..."
+msgstr "搜尋遊戲控制器…"
+
 msgid "CANCEL"
 msgstr "取消"
 
@@ -165,6 +174,67 @@ msgstr "要搜尋什麼"
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
 msgstr "確認結果"
+
+msgid "DEVICE OPTIONS"
+msgstr "裝置選項"
+
+msgid "DISCONNECT"
+msgstr "斷開連線"
+
+msgid "CONNECT"
+msgstr "連線"
+
+msgid "FORGET"
+msgstr "忘記"
+
+msgid "BACK"
+msgstr "返回"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "你確定要忘記「{}」嗎？"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "你確定要連線「{}」嗎？"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "你確定要斷開「{}」連線嗎？"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "返回"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "藍牙裝置列表"
+
+msgid "REMOVE ALL"
+msgstr "移除全部"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "沒有發現藍牙裝置"
+
+msgid " (Connected)"
+msgstr "(已連線)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "藍牙裝置已被刪除。"
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "您確定要移除「{}」嗎？"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "刪除"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "配對藍牙裝置"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "配對"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "遊戲合輯設定"
@@ -236,9 +306,6 @@ msgstr "不要顯示只有一個系統的群組"
 msgid "UPDATE GAMELISTS"
 msgstr "更新遊戲清單"
 
-msgid "BACK"
-msgstr "返回"
-
 msgid "New Collection Name"
 msgstr "新的合輯名稱"
 
@@ -256,10 +323,6 @@ msgstr "自動化遊戲合輯"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "自定義遊戲合輯"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "返回"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "控制器設定"
@@ -470,6 +533,33 @@ msgstr "目前的核心並不相容"
 msgid "COMPATIBLE CORE(S)"
 msgstr "相容的核心"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "編輯手把轉鍵盤設定檔"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "建立手把轉鍵盤設定檔"
+
+msgid "NETPLAY"
+msgstr "多人遊戲"
+
+msgid "START GAME"
+msgstr "開始遊戲"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "主持一場連線遊戲"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "您沒有連線到網際網路"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "公開的遊戲"
+
+msgid "PLAYER PASSWORD"
+msgstr "玩家密碼"
+
+msgid "VIEWER PASSWORD"
+msgstr "觀眾密碼"
+
 msgid "NO GAMES FOUND"
 msgstr "沒有找到遊戲"
 
@@ -493,6 +583,9 @@ msgstr "即時存檔"
 
 msgid "OPEN"
 msgstr "開啟"
+
+msgid "START A NETPLAY GAME"
+msgstr "開始一場連線遊戲"
 
 msgid "DELETE ITEM"
 msgstr "刪除項目"
@@ -530,6 +623,9 @@ msgstr "編輯資料夾中繼資料"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "編輯此遊戲的中繼資料"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "檢視手把轉鍵盤資訊"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -642,6 +738,78 @@ msgstr "放大"
 #. Batocera: MOVE
 msgid "move"
 msgstr "移動"
+
+msgid "START"
+msgstr "開始"
+
+msgid "SELECT"
+msgstr "選擇"
+
+msgid "COMBINATIONS"
+msgstr "組合鍵"
+
+msgid "MOUSE CURSOR"
+msgstr "滑鼠游標"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "模擬滑鼠游標"
+
+msgid "LEFT ANALOG STICK"
+msgstr "左類比搖桿"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "右類比搖桿"
+
+msgid "SAVE CHANGES?"
+msgstr "要儲存修改嗎？"
+
+msgid "ARE YOU SURE?"
+msgstr "您確定嗎？"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "手把轉鍵盤設定"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "選擇一個動作來修改"
+
+msgid "SAVE"
+msgstr "儲存"
+
+msgid "DELETE"
+msgstr "刪除"
+
+msgid "EDIT DESCRIPTION"
+msgstr "編輯簡介"
+
+msgid "DELETE MAPPING"
+msgstr "刪除映射"
+
+msgid "ADD COMBINATION KEY"
+msgstr "新增組合按鍵"
+
+msgid "PLAYER 1"
+msgstr "玩家 1"
+
+msgid "PLAYER 2"
+msgstr "玩家 2"
+
+msgid "PLAYER 3"
+msgstr "玩家 3"
+
+msgid "PLAYER 4"
+msgstr "玩家 4"
+
+msgid "MENU"
+msgstr "主選單"
+
+msgid "FILES"
+msgstr "檔案"
+
+msgid "REWIND"
+msgstr "倒帶功能"
+
+msgid "SCREENSHOT"
+msgstr "螢幕截圖"
 
 msgid "MAIN MENU"
 msgstr "主選單"
@@ -868,9 +1036,6 @@ msgstr "清理遊戲清單 & 移除未使用的媒體"
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "刪除未使用的條目，並清除遺失媒體的引用"
 
-msgid "ARE YOU SURE?"
-msgstr "您確定嗎？"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "重設遊戲清單使用記錄"
 
@@ -959,26 +1124,116 @@ msgstr ""
 "您連結的部分檔案是放在遊戲清單路徑以外的地方。\n"
 "您是否想要使用與遊戲清單相關的這些檔案的副本？"
 
-msgid "SAVE CHANGES?"
-msgstr "要儲存修改嗎？"
-
 msgid "EDIT METADATA"
 msgstr "編輯中繼資料"
 
 msgid "GENRES"
 msgstr "類型"
 
-msgid "SAVE"
-msgstr "儲存"
+msgid "FAILED"
+msgstr "失敗"
 
-msgid "DELETE"
-msgstr "刪除"
+msgid "LAN GAMES"
+msgstr "區網遊戲"
+
+msgid "AVAILABLE GAMES"
+msgstr "可以執行的遊戲"
+
+msgid "ONLINE GAMES"
+msgstr "線上遊戲"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "無法執行的遊戲"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "連線到多人遊戲"
+
+msgid "JOIN GAME"
+msgstr "加入遊戲"
+
+msgid "WATCH GAME"
+msgstr "參觀遊戲"
+
+msgid "Select a game lobby to join"
+msgstr "選擇您要加入的遊戲大廳"
+
+msgid "REFRESH"
+msgstr "重新整理"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "未知的 ROM 版本"
+
+msgid "DIFFERENT ROM"
+msgstr "不同的 ROM"
+
+msgid "SAME ROM"
+msgstr "相同的 ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "無法使用的核心"
+
+msgid "NETPLAY SETTINGS"
+msgstr "多人遊戲設定"
+
+msgid "ENABLE NETPLAY"
+msgstr "啟用多人遊戲"
+
+msgid "NICKNAME"
+msgstr "暱稱"
+
+msgid "PORT"
+msgstr "連接埠"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "自動建立大廳"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "開始遊戲時自動建立 Netplay 大廳"
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "僅顯示中繼伺服器遊戲"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "中繼伺服器遊戲有更高的成功進入機會"
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "顯示無法使用的遊戲"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "顯示這部機器未提供的遊戲的對戰房。"
+
+msgid "GAME INDEXES"
+msgstr "遊戲索引"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "於啟動期間索引新遊戲"
+
+msgid "INDEX GAMES"
+msgstr "索引遊戲"
+
+msgid "USE RELAY SERVER"
+msgstr "使用中繼伺服器"
+
+msgid "NEW YORK"
+msgstr "紐約"
+
+msgid "MADRID"
+msgstr "馬德里"
+
+msgid "MONTREAL"
+msgstr "蒙特婁"
+
+msgid "SAO PAULO"
+msgstr "聖保羅"
+
+msgid "CUSTOM"
+msgstr "自訂"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "自訂中繼伺服器"
 
 msgid "ALL"
 msgstr "全部"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "您沒有連線到網際網路"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1005,15 +1260,6 @@ msgstr "顯示 RETROACHIEVEMENTS 項目在主選單"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "從主選單直接檢視您的 RetroAchievements 狀態！"
 
-msgid "GAME INDEXES"
-msgstr "遊戲索引"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "於啟動期間索引新遊戲"
-
-msgid "INDEX GAMES"
-msgstr "索引遊戲"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "無法啟用 RETROACHIEVEMENTS："
 
@@ -1025,9 +1271,6 @@ msgstr "僅限缺少的"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "已包含的遊戲平台"
-
-msgid "START"
-msgstr "開始"
 
 msgid "START NEW GAME"
 msgstr "新遊戲"
@@ -1091,9 +1334,6 @@ msgstr "缺少全部媒體的遊戲"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "忽略最近搜刮過的遊戲"
-
-msgid "SCREENSHOT"
-msgstr "螢幕截圖"
 
 msgid "TITLE SCREENSHOT"
 msgstr "標題畫面截圖"
@@ -1364,6 +1604,15 @@ msgstr "使用自訂資料夾中子資料夾裡的影片"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "自訂影片副檔名"
 
+msgid "INPUT MANUALLY"
+msgstr "手動輸入"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "沒有找到 WI-FI 網路"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "搜尋 WI-FI 網路"
+
 msgid "ACCOUNTS"
 msgstr "帳戶"
 
@@ -1402,6 +1651,15 @@ msgstr "安全防護"
 
 msgid "STORAGE"
 msgstr "儲存"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "自動配對藍牙手把"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "手動配對藍牙裝置"
+
+msgid "DEFAULT"
+msgstr "預設"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "使用者介面設定"
@@ -1454,9 +1712,6 @@ msgstr "指定顯示裝置的解析度。不會影響渲染解析度。"
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "平滑遊戲畫面（雙線性過濾）"
-
-msgid "REWIND"
-msgstr "倒帶功能"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr "如果模擬器核心支援的話，儲存過去的狀態用以即時倒帶。"
@@ -1614,9 +1869,6 @@ msgstr "已安裝的系統"
 msgid "All"
 msgstr "全部"
 
-msgid "REFRESH"
-msgstr "重新整理"
-
 msgid "refresh"
 msgstr "重新整理"
 
@@ -1637,9 +1889,6 @@ msgstr "安裝至新的磁碟"
 
 msgid "NETWORK REQUIRED"
 msgstr "需要網路連線"
-
-msgid "SELECT"
-msgstr "選擇"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "目標架構"
@@ -1838,9 +2087,6 @@ msgstr "時區"
 
 msgid "POWER SAVING MODE"
 msgstr "省電模式"
-
-msgid "DEFAULT"
-msgstr "預設"
 
 msgid "ENHANCED"
 msgstr "增強"
@@ -2049,25 +2295,13 @@ msgstr "鍵盤"
 msgid "PLEASE WAIT..."
 msgstr "請耐心等待..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "自動配對藍牙手把"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "搜尋中..."
 
-msgid "DEVICE OPTIONS"
-msgstr "裝置選項"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "電池"
-
-msgid "DISCONNECT"
-msgstr "斷開連線"
-
-msgid "CONNECT"
-msgstr "連線"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2088,9 +2322,6 @@ msgstr "啟用 WI-FI 無線網絡"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "搜尋 WI-FI 網路..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "沒有找到 WI-FI 網路"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2124,6 +2355,10 @@ msgstr "快速搜尋"
 msgid "CONFIGURATION"
 msgstr "設定"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "搜尋"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2133,9 +2368,9 @@ msgstr[0] "{} 個遊戲"
 msgid "quick access"
 msgstr "快速存取"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "搜尋"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "多人遊戲"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2337,14 +2572,6 @@ msgid "select"
 msgstr "選擇"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "開始"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "選擇"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD 上"
 
@@ -2361,20 +2588,28 @@ msgid "D-PAD RIGHT"
 msgstr "D-PAD 右"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "左肩鍵"
+msgid "START"
+msgstr "開始"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "右肩鍵"
+msgid "SELECT"
+msgstr "選擇"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "左板機"
+msgid "EAST"
+msgstr "東功能鍵"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "右板機"
+msgid "SOUTH"
+msgstr "南功能鍵"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "北功能鍵"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "西功能鍵"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2407,6 +2642,34 @@ msgstr "右類比 左"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "右類比 右"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "左肩鍵"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "右肩鍵"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "左板機"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "右板機"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "左搖桿按下"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "右搖桿按下"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "熱鍵"
 
 msgctxt "joystick"
 msgid "start"

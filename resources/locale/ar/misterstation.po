@@ -110,6 +110,15 @@ msgstr "لا توجد ألعاب تناسب هذه المعايير."
 msgid "PLEASE WAIT"
 msgstr "المرجو الإنتظار"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "بحث البلوتوث يعمل حاليا."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "بحث بلوتوث"
+
+msgid "Searching for devices..."
+msgstr "البحث عن وحدة تحكم…"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "كتابة وسم NFC لهذه اللعبة"
 
@@ -191,6 +200,67 @@ msgstr "البحث عن"
 msgid "accept result"
 msgstr "قبول النتيجة"
 
+msgid "DEVICE OPTIONS"
+msgstr "إعدادات الجهاز"
+
+msgid "DISCONNECT"
+msgstr "قطع الاتصال"
+
+msgid "CONNECT"
+msgstr "اتصال"
+
+msgid "FORGET"
+msgstr "نسيان"
+
+msgid "BACK"
+msgstr "رجوع"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "هل أنت متأكد أنك تريد أن تنسى '{}' ؟"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "هل أنت متأكد أنك تريد الاتصال بـ '{}'؟"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "هل أنت متأكد أنك تريد فصل '{}'؟"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "رجوع"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "قائمة أجهزة البلوتوث"
+
+msgid "REMOVE ALL"
+msgstr "إزالة الكل"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "لا توجد أي أجهزة بلوتوث"
+
+msgid " (Connected)"
+msgstr " (متصل)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "تمت إزالة أجهزة البلوتوث."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "أترغب حقا في إزالة '{}' ؟"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "حذف"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "اقتران جهاز بلوتوث"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "اقتران"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "إعدادات مجموعة الألعاب"
 
@@ -267,9 +337,6 @@ msgstr "لا تعرض المجموعات التي تستخدم نظامًا وا
 msgid "UPDATE GAMELISTS"
 msgstr "تحديث قائمة الألعاب"
 
-msgid "BACK"
-msgstr "رجوع"
-
 msgid "New Collection Name"
 msgstr "اسم جديد للمجموعة"
 
@@ -287,10 +354,6 @@ msgstr "مجموعات ألعاب تلقائية"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "مجموعات ألعاب مخصصه"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "رجوع"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "خصائص وحدة التحكم"
@@ -321,8 +384,17 @@ msgstr "تمكين البلوتوث"
 msgid "BEHAVIOR"
 msgstr "سلوك"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "مفاتيح اختصار عصا التحكم"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "تقييد مفاتيح اختصار عصا التحكم للخروج فقط"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "مفاتيح الاختصار العامة"
+
+msgid "KEYBOARDTOPADS"
+msgstr "لوحة المفاتيح إلى أذرع تحكم"
 
 msgid "DISPLAY OPTIONS"
 msgstr "خيارات العرض"
@@ -513,6 +585,33 @@ msgstr "النواة الحالية غير متوافقة"
 msgid "COMPATIBLE CORE(S)"
 msgstr "النواة/الأنوية المتوافقة"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "تعديل الملف الشخصي لوحدة التحكم إلى لوحة المفاتيح"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "إنشاء ملف شخصي لوحدة التحكم إلى لوحة المفاتيح"
+
+msgid "NETPLAY"
+msgstr "نت بلاي NETPLAY"
+
+msgid "START GAME"
+msgstr "بدئ اللعبة"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "استضف اللعب عبر النت (نت بلاي) NETPLAY"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "لست متصلا بأي شبكة"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "الإعلان عن اللعبة للجماهير"
+
+msgid "PLAYER PASSWORD"
+msgstr "كلمة سر اللاعب"
+
+msgid "VIEWER PASSWORD"
+msgstr "كلمة سر المتفرج"
+
 msgid "NO GAMES FOUND"
 msgstr "لا توجد العاب"
 
@@ -536,6 +635,9 @@ msgstr "حالات الحفظ"
 
 msgid "OPEN"
 msgstr "فتح"
+
+msgid "START A NETPLAY GAME"
+msgstr "ابدأ اللعب عبر النت (نت بلاي) NETPLAY"
 
 msgid "DELETE ITEM"
 msgstr "حذف العنصر"
@@ -573,6 +675,9 @@ msgstr "تعديل مجلد البيانات الوصفية"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "تعديل البيانات الوصفية لهذه اللعبة"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "عرض معلومات وحدة التحكم إلى لوحة المفاتيح"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -685,6 +790,207 @@ msgstr "تكبير"
 #. Batocera: MOVE
 msgid "move"
 msgstr "تحريك"
+
+msgid "D-PAD UP"
+msgstr "سهم لأعلى"
+
+msgid "D-PAD DOWN"
+msgstr "سهم لأسفل"
+
+msgid "D-PAD LEFT"
+msgstr "سهم لليسار"
+
+msgid "D-PAD RIGHT"
+msgstr "سهم لليمين"
+
+msgid "START"
+msgstr "ابدأ"
+
+msgid "SELECT"
+msgstr "اختار"
+
+msgid "EAST"
+msgstr "الشرق"
+
+msgid "SOUTH"
+msgstr "الجنوب"
+
+msgid "NORTH"
+msgstr "الشمال"
+
+msgid "WEST"
+msgstr "الغرب"
+
+msgid "LEFT SHOULDER"
+msgstr "الكتف الأيسر"
+
+msgid "RIGHT SHOULDER"
+msgstr "الكتف الأيمن"
+
+msgid "LEFT TRIGGER"
+msgstr "الزناد الأيسر"
+
+msgid "RIGHT TRIGGER"
+msgstr "الزناد الأيمن"
+
+msgid "LEFT STICK PRESS"
+msgstr "ضغط العصا اليسرى"
+
+msgid "RIGHT STICK PRESS"
+msgstr "ضغط العصا اليمنى"
+
+msgid "COMBINATIONS"
+msgstr "التركيبات"
+
+msgid "MOUSE CURSOR"
+msgstr "مؤشر الفأرة"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "محاكاة مؤشر الفأرة"
+
+msgid "LEFT ANALOG STICK"
+msgstr "عصا الأنالوج اليسرى"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "عصا الأنالوج اليمنى"
+
+msgid "SAVE CHANGES?"
+msgstr "حفظ التغييرات؟"
+
+msgid "ARE YOU SURE?"
+msgstr "هل أنت متأكد ؟"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "إعدادات لوحة تحكم إلى لوحة مفاتيح"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "اختر للتغيير"
+
+msgid "SAVE"
+msgstr "حفظ"
+
+msgid "DELETE"
+msgstr "حذف"
+
+msgid "EDIT DESCRIPTION"
+msgstr "تعديل التفاصيل"
+
+msgid "DELETE MAPPING"
+msgstr "إزالة ضبط الأزرار"
+
+msgid "ADD COMBINATION KEY"
+msgstr "أضف زر مزيج"
+
+msgid "HOTKEY"
+msgstr "مفتاح اختصار"
+
+msgid "PLAYER 1"
+msgstr "لاعب 1"
+
+msgid "PLAYER 2"
+msgstr "لاعب 2"
+
+msgid "PLAYER 3"
+msgstr "لاعب 3"
+
+msgid "PLAYER 4"
+msgstr "لاعب 4"
+
+msgid "HOTKEYS"
+msgstr "مفاتيح الاختصار"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "تم تعريف المفاتيح ولكن لم يتم تسمية عصا التحكم"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "تم تسمية عصا التحكم ولكن لم يتم تعريف أي مفاتيح"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "افصل الجهاز وأعد توصيله لتطبيق التغييرات"
+
+msgid "JOYSTICK NAME"
+msgstr "اسم عصا التحكم"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "اضغط على مفتاح أو انتظر 4 ثوانٍ للإلغاء"
+
+msgid "OVERLAYS"
+msgstr "التراكبات"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "دورة السطوع"
+
+msgid "CONTROL CENTER"
+msgstr "مركز التحكم"
+
+msgid "EXIT"
+msgstr "خروج"
+
+msgid "PAUSE"
+msgstr "إيقاف مؤقت"
+
+msgid "MENU"
+msgstr "القائمة"
+
+msgid "FILES"
+msgstr "ملفات"
+
+msgid "COIN"
+msgstr "عملة"
+
+msgid "FAST FORWARD"
+msgstr "تقديم سريع"
+
+msgid "NEXT DISK"
+msgstr "القرص التالي"
+
+msgid "NEXT SLOT"
+msgstr "الخانة التالية"
+
+msgid "PREVIOUS SLOT"
+msgstr "الخانة السابقة"
+
+msgid "SAVE STATE"
+msgstr "حفظ الحالة"
+
+msgid "RESTORE STATE"
+msgstr "استعادة الحالة"
+
+msgid "REWIND"
+msgstr "الترجيع"
+
+msgid "SCREEN LAYOUT"
+msgstr "نظام تخطيط الشاشة"
+
+msgid "SCREENSHOT"
+msgstr "لقطة شاشة"
+
+msgid "SWAP SCREEN"
+msgstr "تبديل الشاشة"
+
+msgid "TRANSLATION"
+msgstr "الترجمة"
+
+msgid "VOLUME DOWN"
+msgstr "خفض الصوت"
+
+msgid "VOLUME UP"
+msgstr "رفع الصوت"
+
+msgid "VOLUME MUTE"
+msgstr "كتم الصوت"
+
+msgid "START RECORDING"
+msgstr "بدء التسجيل"
+
+msgid "STOP RECORDING"
+msgstr "إيقاف التسجيل"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "تبديل لوحة المفاتيح"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "تم تعيين المفتاح مرتين"
 
 msgid "MAIN MENU"
 msgstr "القائمة الرئيسية"
@@ -915,9 +1221,6 @@ msgstr "تنقية قائمة الألعاب وإزالة الوسائط الغ�
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "إزالة الإدخالات غير المستخدمة وتنظيف المراجع إلى الوسائط المفقودة."
 
-msgid "ARE YOU SURE?"
-msgstr "هل أنت متأكد ؟"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "إعادة تعيين بيانات استخدام قوائم الألعاب"
 
@@ -1021,9 +1324,6 @@ msgstr ""
 "بعض الملفات التي ربطتها صارت خارج مسار قائمة الألعاب.\n"
 "أترغب في استعمال نسخة من هذه الملفات مرتبطة بقائمة الألعاب ؟"
 
-msgid "SAVE CHANGES?"
-msgstr "حفظ التغييرات؟"
-
 msgid "EDIT METADATA"
 msgstr "تعديل بيانات التعريف"
 
@@ -1033,17 +1333,119 @@ msgstr "الأوسمة"
 msgid "GENRES"
 msgstr "الأنواع"
 
-msgid "SAVE"
-msgstr "حفظ"
+msgid "FAILED"
+msgstr "فشل"
 
-msgid "DELETE"
-msgstr "حذف"
+msgid "LAN GAMES"
+msgstr "العاب الشبكة المحلية"
+
+msgid "AVAILABLE GAMES"
+msgstr "العاب متوفرة"
+
+msgid "ONLINE GAMES"
+msgstr "العاب اونلاين"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "العاب غير متوفرة"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "الإتصال بـ نت بلاي NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "الانضمام إلى لُعبة"
+
+msgid "WATCH GAME"
+msgstr "مشاهدة اللعبة"
+
+msgid "Select a game lobby to join"
+msgstr "اختر حُجرَة اللعبة للانضمام"
+
+msgid "REFRESH"
+msgstr "تحديث"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "نسخة مِلف اللعبة (روم) غير معروفة"
+
+msgid "DIFFERENT ROM"
+msgstr "روم متخلفة"
+
+msgid "SAME ROM"
+msgstr "نفس الروم"
+
+msgid "UNAVAILABLE CORE"
+msgstr "النواة غير متوفرة"
+
+msgid "PARIS"
+msgstr "باريس"
+
+msgid "OSAKA"
+msgstr "أوساكا"
+
+msgid "SEOUL"
+msgstr "سول-كوريا"
+
+msgid "NETPLAY SETTINGS"
+msgstr "اعدادات اللعب عبر الانترنت (نت بلاي) NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "تفعيل اللعب عبر الانترنت (نت بلاي) NETPLAY"
+
+msgid "NICKNAME"
+msgstr "اللقب"
+
+msgid "PORT"
+msgstr "المنفذ"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "انشاء لوبي بشكل اوتوماتيكي"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "انشاء لوبي نت بلاي (Netplay) عند تشغيل اللعبة بشكل اوتوماتيكي."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "عرض ألعاب خادم التتابع فقط"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "تتمتع ألعاب خادم التتابع بفرصة أعلى للدخول الناجح."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "عرض الألعاب الغير موجودة"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "عرض الغرف للألعاب الغير موجودة على هذا الجهاز."
+
+msgid "GAME INDEXES"
+msgstr "فهرسة الألعاب"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "فهرسة الألعاب الجديدة عند البداية"
+
+msgid "INDEX GAMES"
+msgstr "فهرسة الألعاب"
+
+msgid "USE RELAY SERVER"
+msgstr "استخدم خادم حقيقي"
+
+msgid "NEW YORK"
+msgstr "نيو يورك NEW YORK"
+
+msgid "MADRID"
+msgstr "مدريد MADRID"
+
+msgid "MONTREAL"
+msgstr "مونريال MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "ساو باولو SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "مخصص"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "خادم التتابع المخصص"
 
 msgid "ALL"
 msgstr "الكل"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "لست متصلا بأي شبكة"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1070,15 +1472,6 @@ msgstr "عرض خِيار إنجازات الريترو في القائمة ال
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "عرض إحصائيات إنجازاتك للريترو من القائمة الأساسية!"
 
-msgid "GAME INDEXES"
-msgstr "فهرسة الألعاب"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "فهرسة الألعاب الجديدة عند البداية"
-
-msgid "INDEX GAMES"
-msgstr "فهرسة الألعاب"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "تعذر تفعيل انجازات الريترو:"
 
@@ -1090,9 +1483,6 @@ msgstr "المفقودة فقط"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "الأنظمة المعنية"
-
-msgid "START"
-msgstr "ابدأ"
 
 msgid "START NEW GAME"
 msgstr "بدئ لُعبة جديدة"
@@ -1156,9 +1546,6 @@ msgstr "الألعاب التي تنقصها كل الوسائط"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "تجاهل الألعاب المجلوب لها حديثًا"
-
-msgid "SCREENSHOT"
-msgstr "لقطة شاشة"
 
 msgid "TITLE SCREENSHOT"
 msgstr "عنوان لقطة شاشة"
@@ -1453,6 +1840,15 @@ msgstr "استعمال الفيديوهات الموجودة بالمجلدات 
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "امتدادات ملف الفيديو المخصصة"
 
+msgid "INPUT MANUALLY"
+msgstr "الإدخال اليدوي"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "لم يتم العثور على شبكة وايفاي"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "جارِ البحث عن شبكة WI-FI"
+
 msgid "ACCOUNTS"
 msgstr "حسابات"
 
@@ -1494,6 +1890,27 @@ msgstr "الأمان"
 
 msgid "STORAGE"
 msgstr "التخزين"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "اقتران البلوتوث بذراع التحكم تِلقائيا"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "اقتران بلوتوث يدوي"
+
+msgid "DEFAULT"
+msgstr "افتراضي"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "تعيين مفتاح اختصار عام جديد"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "لديك 4 ثوانٍ للضغط مرتين بالضبط على مفتاح الاختصار العام"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "لم يتم اكتشاف مفتاح اختصار عام"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "تم اكتشاف أكثر من مفتاح اختصار عام"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "إعدادات واجهة المستخدم"
@@ -1546,9 +1963,6 @@ msgstr "تغيير دقة الشاشة.لن يؤثر على دقة شاشة ال
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "الألعاب السلسة (التصفية الخطية الثنائية)"
-
-msgid "REWIND"
-msgstr "الترجيع"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1711,9 +2125,6 @@ msgstr "الأنظمة المثبتة"
 msgid "All"
 msgstr "الكل"
 
-msgid "REFRESH"
-msgstr "تحديث"
-
 msgid "refresh"
 msgstr "تحديث"
 
@@ -1734,9 +2145,6 @@ msgstr "تثبيت على قرص جديد"
 
 msgid "NETWORK REQUIRED"
 msgstr "مطلوب الاتصال بالشبكة"
-
-msgid "SELECT"
-msgstr "اختار"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "حدد المعمارية"
@@ -1959,9 +2367,6 @@ msgstr "المنطقة الزمنية"
 
 msgid "POWER SAVING MODE"
 msgstr "وضع توفير الطاقة"
-
-msgid "DEFAULT"
-msgstr "افتراضي"
 
 msgid "ENHANCED"
 msgstr "تحسين"
@@ -2189,25 +2594,13 @@ msgstr "لوحة مفاتيح"
 msgid "PLEASE WAIT..."
 msgstr "المرجو الإنتظار..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "اقتران البلوتوث بذراع التحكم تِلقائيا"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "يبحث..."
 
-msgid "DEVICE OPTIONS"
-msgstr "إعدادات الجهاز"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "البطارية"
-
-msgid "DISCONNECT"
-msgstr "قطع الاتصال"
-
-msgid "CONNECT"
-msgstr "اتصال"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2234,9 +2627,6 @@ msgstr "دولة الواي فاي"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "جارِ البحث عن شبكة WI-FI..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "لم يتم العثور على شبكة وايفاي"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2270,6 +2660,10 @@ msgstr "البحث السريع"
 msgid "CONFIGURATION"
 msgstr "إعدادات السمة"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "بحث"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2284,9 +2678,9 @@ msgstr[5] "{} لعبة"
 msgid "quick access"
 msgstr "الوصول السريع"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "بحث"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "نت بلاي NETPLAY"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2450,30 +2844,6 @@ msgstr[3] "{} أيادي تحكم تم اكتشافها"
 msgstr[4] "{} يد تحكم تم اكتشافها"
 msgstr[5] "{} يد تحكم تم اكتشافها"
 
-msgid "D-PAD UP"
-msgstr "سهم لأعلى"
-
-msgid "D-PAD DOWN"
-msgstr "سهم لأسفل"
-
-msgid "D-PAD LEFT"
-msgstr "سهم لليسار"
-
-msgid "D-PAD RIGHT"
-msgstr "سهم لليمين"
-
-msgid "LEFT SHOULDER"
-msgstr "الكتف الأيسر"
-
-msgid "RIGHT SHOULDER"
-msgstr "الكتف الأيمن"
-
-msgid "LEFT TRIGGER"
-msgstr "الزناد الأيسر"
-
-msgid "RIGHT TRIGGER"
-msgstr "الزناد الأيمن"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "ضغط العصا اليسرى"
@@ -2535,14 +2905,6 @@ msgid "select"
 msgstr "اختار (SELECT)"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "ابدأ (START)"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "اختار (SELECT)"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "أعلى"
 
@@ -2559,20 +2921,28 @@ msgid "D-PAD RIGHT"
 msgstr "يمين"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "الكتف اليسرى"
+msgid "START"
+msgstr "ابدأ (START)"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "الكتف اليمنى"
+msgid "SELECT"
+msgstr "اختار (SELECT)"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "الزناد الأيسر"
+msgid "EAST"
+msgstr "شرق"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "الزناد الأيمن"
+msgid "SOUTH"
+msgstr "جنوب"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "شمال"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "غرب"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2605,6 +2975,34 @@ msgstr "الأنالوج اليمنى يسار"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "الأنالوج اليمنى يمين"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "الكتف اليسرى"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "الكتف اليمنى"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "الزناد الأيسر"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "الزناد الأيمن"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "ضغط العصا اليسرى"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "ضغط العصا اليمنى"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "مفتاح الاختصار"
 
 msgctxt "joystick"
 msgid "start"

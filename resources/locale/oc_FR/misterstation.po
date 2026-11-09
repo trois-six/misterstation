@@ -86,6 +86,15 @@ msgstr "NON"
 msgid "PLEASE WAIT"
 msgstr "ESPERATZ"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "ANALISI BLUETOOTH JA EN CORS."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "SCAN. BLUETOOTH"
+
+msgid "Searching for devices..."
+msgstr "Recrca de manetas…"
+
 msgid "CANCEL"
 msgstr "ANULLAR"
 
@@ -142,6 +151,26 @@ msgstr "TELECARGAMENT"
 msgid "accept result"
 msgstr "ACCEPTAR RESULTAT"
 
+msgid "BACK"
+msgstr "TORNAR"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "TORNAR"
+
+msgid "REMOVE ALL"
+msgstr "TOT SUPRIMIR"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "CAP DE PERIFERIC BLUETOOTH PAS TROBAT"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "TOTES LOS PERIFERICS BLUETOOTH SON ESTATS SUPRIMITS."
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "SUPRIMIR"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "PARAMÈTRES DE LAS COLLECCIONS DE JÒCS"
 
@@ -195,9 +224,6 @@ msgstr "MOSTRAR LO NOM DEL SISTÈMA DINS LAS COLLECCIONS"
 msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
 msgstr "MOSTRAR LOS JÒCS DELS SISTÈMAS RESCONDUTS A LAS COLLECCIONS"
 
-msgid "BACK"
-msgstr "TORNAR"
-
 msgid "New Collection Name"
 msgstr "Nom de la colleccion novèla"
 
@@ -209,10 +235,6 @@ msgstr "COLLECCIONS AUTOMATICAS"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "COLLECCIONS PERSONALIZADAS"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "TORNAR"
 
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "PARAMÈTRES DE MANETAS"
@@ -305,6 +327,9 @@ msgstr "LANÇAR"
 msgid "launch"
 msgstr "LANÇAR"
 
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "VOLÈTZ VERTADIÈRAMENT SUPRIMIR AQUESTE ELEMENT ?"
 
@@ -323,6 +348,9 @@ msgstr "RECUPERAR INFO"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "MODIFICAR LAS DONADAS D’AQUESTE JÒC"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "VEIRE LA CONFIGURACION PADTOKEY"
 
 msgid "INPUT"
 msgstr "ENTRADA"
@@ -383,6 +411,36 @@ msgstr "ESTALVIADOR D’ECRAN APRÈP"
 #. Batocera: SCREENSAVER TYPE
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "COMPÒRTAMENT ESTALVIADOR"
+
+msgid "START"
+msgstr "COMENÇAR"
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
+msgid "SAVE CHANGES?"
+msgstr "SALVAR LAS MODIFICACIONS ?"
+
+msgid "ARE YOU SURE?"
+msgstr "PER DE BON ?"
+
+msgid "SAVE"
+msgstr "SAVE"
+
+msgid "DELETE"
+msgstr "SUPRIMIR"
+
+msgid "MENU"
+msgstr "MENÚ"
+
+msgid "FILES"
+msgstr "FICHIÈRS"
+
+msgid "REWIND"
+msgstr "RECULAR"
+
+msgid "SCREENSHOT"
+msgstr "CAPTURA D'ECRAN"
 
 msgid "MAIN MENU"
 msgstr "MENÚ PRINCIPAL"
@@ -479,9 +537,6 @@ msgstr "LENGA"
 msgid "TOOLS"
 msgstr "AISINAS"
 
-msgid "ARE YOU SURE?"
-msgstr "PER DE BON ?"
-
 msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
 msgstr "VOLÈTZ ATUDAR PER DE BON SENS ENREGISTRAR LAS METADONADAS ?"
 
@@ -495,9 +550,6 @@ msgstr "AVIAR L'ESTALVIADOR D'ECRAN"
 msgid "choose"
 msgstr "CAUSIR"
 
-msgid "SAVE CHANGES?"
-msgstr "SALVAR LAS MODIFICACIONS ?"
-
 msgid "EDIT METADATA"
 msgstr "MODIFICAR METADONADAS"
 
@@ -505,11 +557,50 @@ msgstr "MODIFICAR METADONADAS"
 msgid "GENRES"
 msgstr "Genres"
 
-msgid "SAVE"
-msgstr "SAVE"
+msgid "FAILED"
+msgstr "FRACÀS"
 
-msgid "DELETE"
-msgstr "SUPRIMIR"
+msgid "AVAILABLE GAMES"
+msgstr "JÒCS DISPONIBLES"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "JÒCS PAS DISPONIBLES"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "SE CONNECTAR A NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "REJÓNHER LO JÒC"
+
+msgid "WATCH GAME"
+msgstr "AGACHAR LO JÒC"
+
+msgid "REFRESH"
+msgstr "ACTUALIZAR"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "VERSION DE ROM DESCONEGUDA"
+
+msgid "DIFFERENT ROM"
+msgstr "ROM DIFERENTA"
+
+msgid "SAME ROM"
+msgstr "ROM IDENTICA"
+
+msgid "UNAVAILABLE CORE"
+msgstr "CÒS PAS DISPONIBLE"
+
+msgid "NETPLAY SETTINGS"
+msgstr "PARAMÈTRES NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "ACTIVAR NETPLAY"
+
+msgid "NICKNAME"
+msgstr "ESCAIS"
+
+msgid "PORT"
+msgstr "PÒRT"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -521,18 +612,12 @@ msgstr "NOM UTILIZAIRE"
 msgid "PASSWORD"
 msgstr "SENHAL"
 
-msgid "START"
-msgstr "COMENÇAR"
-
 #. Batocera: DELETE
 msgid "delete"
 msgstr "SUPRIMIR"
 
 msgid "SYSTEM"
 msgstr "SISTÈMA"
-
-msgid "SCREENSHOT"
-msgstr "CAPTURA D'ECRAN"
 
 #. Batocera: Fan art
 msgid "FAN ART"
@@ -611,6 +696,12 @@ msgstr "MOSTRAR LAS INFO DEL JÒC"
 msgid "left"
 msgstr "ESQUÈRRA"
 
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "CAP DE RET WI-FI PAS TROBAT"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "RECÈRCA DE RET WI-FI"
+
 msgid "SHOW CLOCK"
 msgstr "MOSTRAR LO RELÒTGE"
 
@@ -629,11 +720,12 @@ msgstr "SEGURETAT"
 msgid "STORAGE"
 msgstr "EMMAGAZINATGE"
 
+#. Batocera: default
+msgid "DEFAULT"
+msgstr "per defaut"
+
 msgid "VIDEO MODE"
 msgstr "MÒDE VIDÈO"
-
-msgid "REWIND"
-msgstr "RECULAR"
 
 msgid "Full"
 msgstr "Complet"
@@ -674,9 +766,6 @@ msgstr "ACTUALIZAR"
 msgid "REMOVE"
 msgstr "SUPRIMIR"
 
-msgid "REFRESH"
-msgstr "ACTUALIZAR"
-
 #. Batocera: REFRESH
 msgid "refresh"
 msgstr "ACTUALIZAR"
@@ -686,9 +775,6 @@ msgstr "TERMINAT"
 
 msgid "BACKUP USER DATA"
 msgstr "SALVAGARDAR DONADAS UTILIZAIRE"
-
-msgid "SELECT"
-msgstr "SELECCIONAR"
 
 msgid "A REBOOT IS REQUIRED TO COMPLETE THE OPERATION"
 msgstr "UNA REAVIADA ES NECESSÀRIA PER APLICAR LAS MODIFICACION"
@@ -719,10 +805,6 @@ msgstr "AUTRE"
 
 msgid "UPDATE INSTALLED CONTENT"
 msgstr "ACTUALIZAR CONTENGUT INSTALLAT"
-
-#. Batocera: default
-msgid "DEFAULT"
-msgstr "per defaut"
 
 msgid "HARDWARE"
 msgstr "MATERIAL"
@@ -792,12 +874,13 @@ msgstr "ACTIVAR LO WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "RECÈRCA DE RET WI-FI..."
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "CAP DE RET WI-FI PAS TROBAT"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Cargament…"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "RECERCAR"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -805,9 +888,9 @@ msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} JÒC"
 msgstr[1] "{} JÒcs"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "RECERCAR"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: FILES
 msgid "files"

@@ -148,6 +148,15 @@ msgstr ""
 msgid "PLEASE WAIT"
 msgstr ""
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr ""
+
+msgid "SCANNING BLUETOOTH"
+msgstr ""
+
+msgid "Searching for devices..."
+msgstr ""
+
 msgid "ZAPAROO"
 msgstr ""
 
@@ -230,6 +239,60 @@ msgid "SEARCH FOR"
 msgstr ""
 
 msgid "accept result"
+msgstr ""
+
+msgid "DEVICE OPTIONS"
+msgstr ""
+
+msgid "DISCONNECT"
+msgstr ""
+
+msgid "CONNECT"
+msgstr ""
+
+msgid "FORGET"
+msgstr ""
+
+msgid "BACK"
+msgstr ""
+
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr ""
+
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr ""
+
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr ""
+
+msgid "back"
+msgstr ""
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr ""
+
+msgid "REMOVE ALL"
+msgstr ""
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr ""
+
+msgid " (Connected)"
+msgstr ""
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr ""
+
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr ""
+
+msgid "remove"
+msgstr ""
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr ""
+
+msgid "pair"
 msgstr ""
 
 msgid "GAME COLLECTION SETTINGS"
@@ -328,9 +391,6 @@ msgstr ""
 msgid "<DEFAULT>"
 msgstr ""
 
-msgid "BACK"
-msgstr ""
-
 msgid "New Collection Name"
 msgstr ""
 
@@ -359,9 +419,6 @@ msgid "CUSTOM GAME COLLECTIONS"
 msgstr ""
 
 msgid "DYNAMIC GAME COLLECTIONS"
-msgstr ""
-
-msgid "back"
 msgstr ""
 
 msgid "CONTROLLER SETTINGS"
@@ -399,7 +456,16 @@ msgstr ""
 msgid "BEHAVIOR"
 msgstr ""
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr ""
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
+msgstr ""
+
+msgid "GLOBAL HOTKEYS"
+msgstr ""
+
+msgid "KEYBOARDTOPADS"
 msgstr ""
 
 msgid "DISPLAY OPTIONS"
@@ -605,6 +671,33 @@ msgstr ""
 msgid "COMPATIBLE CORE(S)"
 msgstr ""
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr ""
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr ""
+
+msgid "NETPLAY"
+msgstr ""
+
+msgid "START GAME"
+msgstr ""
+
+msgid "HOST A NETPLAY GAME"
+msgstr ""
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr ""
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr ""
+
+msgid "PLAYER PASSWORD"
+msgstr ""
+
+msgid "VIEWER PASSWORD"
+msgstr ""
+
 msgid "NO GAMES FOUND"
 msgstr ""
 
@@ -627,6 +720,9 @@ msgid "SAVESTATES"
 msgstr ""
 
 msgid "OPEN"
+msgstr ""
+
+msgid "START A NETPLAY GAME"
 msgstr ""
 
 msgid "DELETE ITEM"
@@ -662,6 +758,9 @@ msgid "EDIT FOLDER METADATA"
 msgstr ""
 
 msgid "EDIT THIS GAME'S METADATA"
+msgstr ""
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
 msgstr ""
 
 msgid "advanced game options"
@@ -809,6 +908,249 @@ msgid "zoom in"
 msgstr ""
 
 msgid "move"
+msgstr ""
+
+msgid "D-PAD UP"
+msgstr ""
+
+msgid "D-PAD DOWN"
+msgstr ""
+
+msgid "D-PAD LEFT"
+msgstr ""
+
+msgid "D-PAD RIGHT"
+msgstr ""
+
+msgid "START"
+msgstr ""
+
+msgid "SELECT"
+msgstr ""
+
+msgid "EAST"
+msgstr ""
+
+msgid "SOUTH"
+msgstr ""
+
+msgid "NORTH"
+msgstr ""
+
+msgid "WEST"
+msgstr ""
+
+msgid "LEFT ANALOG UP"
+msgstr ""
+
+msgid "LEFT ANALOG DOWN"
+msgstr ""
+
+msgid "LEFT ANALOG LEFT"
+msgstr ""
+
+msgid "LEFT ANALOG RIGHT"
+msgstr ""
+
+msgid "RIGHT ANALOG UP"
+msgstr ""
+
+msgid "RIGHT ANALOG DOWN"
+msgstr ""
+
+msgid "RIGHT ANALOG LEFT"
+msgstr ""
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr ""
+
+msgid "LEFT SHOULDER"
+msgstr ""
+
+msgid "RIGHT SHOULDER"
+msgstr ""
+
+msgid "LEFT TRIGGER"
+msgstr ""
+
+msgid "RIGHT TRIGGER"
+msgstr ""
+
+msgid "LEFT STICK PRESS"
+msgstr ""
+
+msgid "RIGHT STICK PRESS"
+msgstr ""
+
+msgid "HOTKEY + START"
+msgstr ""
+
+msgid "HOTKEY + EAST"
+msgstr ""
+
+msgid "HOTKEY + SOUTH"
+msgstr ""
+
+msgid "HOTKEY + NORTH"
+msgstr ""
+
+msgid "HOTKEY + WEST"
+msgstr ""
+
+msgid "COMBINATIONS"
+msgstr ""
+
+msgid "MOUSE CURSOR"
+msgstr ""
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr ""
+
+msgid "LEFT ANALOG STICK"
+msgstr ""
+
+msgid "RIGHT ANALOG STICK"
+msgstr ""
+
+msgid "SAVE CHANGES?"
+msgstr ""
+
+msgid "ARE YOU SURE?"
+msgstr ""
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr ""
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr ""
+
+msgid "SAVE"
+msgstr ""
+
+msgid "DELETE"
+msgstr ""
+
+msgid "PLAYER {}"
+msgstr ""
+
+msgid "EDIT DESCRIPTION"
+msgstr ""
+
+msgid "DELETE MAPPING"
+msgstr ""
+
+msgid "ADD COMBINATION KEY"
+msgstr ""
+
+msgid "HOTKEY"
+msgstr ""
+
+msgid "PLAYER 1"
+msgstr ""
+
+msgid "PLAYER 2"
+msgstr ""
+
+msgid "PLAYER 3"
+msgstr ""
+
+msgid "PLAYER 4"
+msgstr ""
+
+msgid "HOTKEYS"
+msgstr ""
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr ""
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr ""
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr ""
+
+msgid "JOYSTICK NAME"
+msgstr ""
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr ""
+
+msgid "OVERLAYS"
+msgstr ""
+
+msgid "BRIGHTNESS CYCLE"
+msgstr ""
+
+msgid "CONTROL CENTER"
+msgstr ""
+
+msgid "EXIT"
+msgstr ""
+
+msgid "PAUSE"
+msgstr ""
+
+msgid "MENU"
+msgstr ""
+
+msgid "FILES"
+msgstr ""
+
+msgid "COIN"
+msgstr ""
+
+msgid "FAST FORWARD"
+msgstr ""
+
+msgid "NEXT DISK"
+msgstr ""
+
+msgid "NEXT SLOT"
+msgstr ""
+
+msgid "PREVIOUS SLOT"
+msgstr ""
+
+msgid "SAVE STATE"
+msgstr ""
+
+msgid "RESTORE STATE"
+msgstr ""
+
+msgid "REWIND"
+msgstr ""
+
+msgid "SCREEN LAYOUT"
+msgstr ""
+
+msgid "SCREENSHOT"
+msgstr ""
+
+msgid "SWAP SCREEN"
+msgstr ""
+
+msgid "TRANSLATION"
+msgstr ""
+
+msgid "VOLUME DOWN"
+msgstr ""
+
+msgid "VOLUME UP"
+msgstr ""
+
+msgid "VOLUME MUTE"
+msgstr ""
+
+msgid "START RECORDING"
+msgstr ""
+
+msgid "STOP RECORDING"
+msgstr ""
+
+msgid "KEYBOARD TOGGLE"
+msgstr ""
+
+msgid "KEY ASSIGNED TWICE"
 msgstr ""
 
 msgid "MAIN MENU"
@@ -1088,9 +1430,6 @@ msgstr ""
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr ""
 
-msgid "ARE YOU SURE?"
-msgstr ""
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr ""
 
@@ -1188,9 +1527,6 @@ msgid ""
 "DO YOU WANT TO USE A COPY OF THESE FILES RELATIVE TO THE GAMELIST ?"
 msgstr ""
 
-msgid "SAVE CHANGES?"
-msgstr ""
-
 msgid "EDIT METADATA"
 msgstr ""
 
@@ -1200,10 +1536,115 @@ msgstr ""
 msgid "GENRES"
 msgstr ""
 
-msgid "SAVE"
+msgid "FAILED"
 msgstr ""
 
-msgid "DELETE"
+msgid "LAN GAMES"
+msgstr ""
+
+msgid "AVAILABLE GAMES"
+msgstr ""
+
+msgid "ONLINE GAMES"
+msgstr ""
+
+msgid "UNAVAILABLE GAMES"
+msgstr ""
+
+msgid "CONNECT TO NETPLAY"
+msgstr ""
+
+msgid "JOIN GAME"
+msgstr ""
+
+msgid "WATCH GAME"
+msgstr ""
+
+msgid "Select a game lobby to join"
+msgstr ""
+
+msgid "REFRESH"
+msgstr ""
+
+msgid "UNKNOWN ROM VERSION"
+msgstr ""
+
+msgid "DIFFERENT ROM"
+msgstr ""
+
+msgid "SAME ROM"
+msgstr ""
+
+msgid "UNAVAILABLE CORE"
+msgstr ""
+
+msgid "PARIS"
+msgstr ""
+
+msgid "OSAKA"
+msgstr ""
+
+msgid "SEOUL"
+msgstr ""
+
+msgid "NETPLAY SETTINGS"
+msgstr ""
+
+msgid "ENABLE NETPLAY"
+msgstr ""
+
+msgid "NICKNAME"
+msgstr ""
+
+msgid "PORT"
+msgstr ""
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr ""
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr ""
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr ""
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr ""
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr ""
+
+msgid "Show rooms for games not present on this machine."
+msgstr ""
+
+msgid "GAME INDEXES"
+msgstr ""
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr ""
+
+msgid "INDEX GAMES"
+msgstr ""
+
+msgid "USE RELAY SERVER"
+msgstr ""
+
+msgid "NEW YORK"
+msgstr ""
+
+msgid "MADRID"
+msgstr ""
+
+msgid "MONTREAL"
+msgstr ""
+
+msgid "SAO PAULO"
+msgstr ""
+
+msgid "CUSTOM"
+msgstr ""
+
+msgid "CUSTOM RELAY SERVER"
 msgstr ""
 
 msgid "RANDOM COLLECTION"
@@ -1233,9 +1674,6 @@ msgstr ""
 msgid "INCLUDE GAMES FROM"
 msgstr ""
 
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr ""
-
 msgid "view details"
 msgstr ""
 
@@ -1263,15 +1701,6 @@ msgstr ""
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr ""
 
-msgid "GAME INDEXES"
-msgstr ""
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr ""
-
-msgid "INDEX GAMES"
-msgstr ""
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr ""
 
@@ -1282,9 +1711,6 @@ msgid "ONLY MISSING"
 msgstr ""
 
 msgid "SYSTEMS INCLUDED"
-msgstr ""
-
-msgid "START"
 msgstr ""
 
 msgid "START NEW GAME"
@@ -1371,9 +1797,6 @@ msgid "GAMES MISSING ALL MEDIA"
 msgstr ""
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
-msgstr ""
-
-msgid "SCREENSHOT"
 msgstr ""
 
 msgid "TITLE SCREENSHOT"
@@ -1724,6 +2147,15 @@ msgstr ""
 msgid "GOT IT!"
 msgstr ""
 
+msgid "INPUT MANUALLY"
+msgstr ""
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr ""
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr ""
+
 msgid "ACCOUNTS"
 msgstr ""
 
@@ -1776,6 +2208,30 @@ msgid "DATE & TIME"
 msgstr ""
 
 msgid "UPDATES"
+msgstr ""
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr ""
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr ""
+
+msgid "DEFAULT"
+msgstr ""
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr ""
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr ""
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr ""
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr ""
+
+msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
 msgstr ""
 
 msgid "USER INTERFACE SETTINGS"
@@ -1834,9 +2290,6 @@ msgid ""
 msgstr ""
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
-msgstr ""
-
-msgid "REWIND"
 msgstr ""
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
@@ -2006,9 +2459,6 @@ msgstr ""
 msgid "All"
 msgstr ""
 
-msgid "REFRESH"
-msgstr ""
-
 msgid "refresh"
 msgstr ""
 
@@ -2028,9 +2478,6 @@ msgid "INSTALL ON A NEW DISK"
 msgstr ""
 
 msgid "NETWORK REQUIRED"
-msgstr ""
-
-msgid "SELECT"
 msgstr ""
 
 msgid "TARGET ARCHITECTURE"
@@ -2271,9 +2718,6 @@ msgid "TIME ZONE"
 msgstr ""
 
 msgid "POWER SAVING MODE"
-msgstr ""
-
-msgid "DEFAULT"
 msgstr ""
 
 msgid "ENHANCED"
@@ -2608,9 +3052,6 @@ msgstr ""
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr ""
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr ""
-
 msgid "PUT YOUR PAD IN PAIRING MODE"
 msgstr ""
 
@@ -2652,9 +3093,6 @@ msgid ""
 "{}"
 msgstr ""
 
-msgid "DEVICE OPTIONS"
-msgstr ""
-
 msgid "ADDRESS"
 msgstr ""
 
@@ -2662,12 +3100,6 @@ msgid "BATTERY"
 msgstr ""
 
 msgid "TRUSTED"
-msgstr ""
-
-msgid "DISCONNECT"
-msgstr ""
-
-msgid "CONNECT"
 msgstr ""
 
 msgid "FORGET THIS DEVICE"
@@ -3914,9 +4346,6 @@ msgstr ""
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr ""
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr ""
-
 msgid "ADD A HIDDEN NETWORK"
 msgstr ""
 
@@ -4606,6 +5035,9 @@ msgstr ""
 msgid "CONFIGURATION"
 msgstr ""
 
+msgid "search"
+msgstr ""
+
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] ""
@@ -4614,7 +5046,7 @@ msgstr[1] ""
 msgid "quick access"
 msgstr ""
 
-msgid "search"
+msgid "netplay"
 msgstr ""
 
 msgid "navigation bar"
@@ -4762,18 +5194,6 @@ msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] ""
 msgstr[1] ""
 
-msgid "D-PAD UP"
-msgstr ""
-
-msgid "D-PAD DOWN"
-msgstr ""
-
-msgid "D-PAD LEFT"
-msgstr ""
-
-msgid "D-PAD RIGHT"
-msgstr ""
-
 msgid "BUTTON A / EAST"
 msgstr ""
 
@@ -4786,46 +5206,10 @@ msgstr ""
 msgid "BUTTON Y / WEST"
 msgstr ""
 
-msgid "LEFT SHOULDER"
-msgstr ""
-
-msgid "RIGHT SHOULDER"
-msgstr ""
-
-msgid "LEFT TRIGGER"
-msgstr ""
-
-msgid "RIGHT TRIGGER"
-msgstr ""
-
 msgid "LEFT THUMB"
 msgstr ""
 
 msgid "RIGHT THUMB"
-msgstr ""
-
-msgid "LEFT ANALOG UP"
-msgstr ""
-
-msgid "LEFT ANALOG DOWN"
-msgstr ""
-
-msgid "LEFT ANALOG LEFT"
-msgstr ""
-
-msgid "LEFT ANALOG RIGHT"
-msgstr ""
-
-msgid "RIGHT ANALOG UP"
-msgstr ""
-
-msgid "RIGHT ANALOG DOWN"
-msgstr ""
-
-msgid "RIGHT ANALOG LEFT"
-msgstr ""
-
-msgid "RIGHT ANALOG RIGHT"
 msgstr ""
 
 msgid "HOTKEY ENABLE"

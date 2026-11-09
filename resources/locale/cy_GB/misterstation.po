@@ -88,6 +88,15 @@ msgstr "DIM GEMAU SY'N FFITIO'R MEINI PRAWF YNA."
 msgid "PLEASE WAIT"
 msgstr "ARHOSWCH OS GWELWCH YN DDA"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "SGANIO BLUETOOTH YN BAROD YN RHEDEG."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "SGANIO'R BLUETOOTH"
+
+msgid "Searching for devices..."
+msgstr "Chwilio am rheolyddion…"
+
 msgid "CANCEL"
 msgstr "CANSLO"
 
@@ -144,6 +153,23 @@ msgstr "LAWRLWYTHO"
 msgid "accept result"
 msgstr "DERBYN CANLYNIAD"
 
+msgid "BACK"
+msgstr "NÔL"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "NÔL"
+
+msgid "REMOVE ALL"
+msgstr "DIDDYMU POPETH"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "HEB FFEINDIO DYFEISIAU BLUETOOTH"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "DIDDYMU"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "GOSODIADAU CASGLIADAU GEMAU"
 
@@ -197,9 +223,6 @@ msgstr "DANGOS ENW'R SYSTEM MEWN CASGLIADAU"
 msgid "SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS"
 msgstr "DANGOS ENW'R SYSTEMAU CUDD MEWN CASGLIADAU"
 
-msgid "BACK"
-msgstr "NÔL"
-
 msgid "New Collection Name"
 msgstr "Enw Casgliad Newydd"
 
@@ -211,10 +234,6 @@ msgstr "CASGLIADAU GEMAU AWTOMATIG"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "CASGLIADAU GEMAU WEDI'I ADDASU"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "NÔL"
 
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "GOSODIADAU RHEOLYDDION"
@@ -317,6 +336,15 @@ msgstr "Lansio"
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "NID YW CRAIDD PRESENNOL YN GYMWYS"
 
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "DECHRAU GAME"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NID YDYCH CHI'N GYSWLLT Â RHWYDWAITH"
+
 msgid "FIND SIMILAR GAMES..."
 msgstr "DOD O HYD I GEMAU TEBYG…"
 
@@ -353,6 +381,9 @@ msgstr "GOLYGU FFOLDER METADATA"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "GOLYGU METADATA Y GÊM HWN"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "GWELD GWYBODAETH PAD I ALWEDDFWRDD"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -454,6 +485,81 @@ msgstr "CHWYDDO"
 #. Batocera: MOVE
 msgid "move"
 msgstr "SYMUD"
+
+msgid "START"
+msgstr "DECHRAU"
+
+msgid "SELECT"
+msgstr "DETHOL"
+
+msgid "COMBINATIONS"
+msgstr "CYFUNIADAU"
+
+msgid "MOUSE CURSOR"
+msgstr "CYRCHWR LLYGODEN"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EFELYCHU CYRCHWR LLYGODEN"
+
+msgid "LEFT ANALOG STICK"
+msgstr "FFON ANALOG CHWITH"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "FFON ANALOG DDE"
+
+msgid "SAVE CHANGES?"
+msgstr "ARBED NEWIDIADAU?"
+
+msgid "ARE YOU SURE?"
+msgstr "WYT TI'N SIWR ?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "FFURFWEDDIAD PAD I ALWEDDFWRDD"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "DETHOL CAMAU GWEITHREDU I NEWID"
+
+msgid "SAVE"
+msgstr "ARBED"
+
+msgid "DELETE"
+msgstr "DILEU"
+
+msgid "EDIT DESCRIPTION"
+msgstr "GOLYGU DISGRIFIAD"
+
+msgid "DELETE MAPPING"
+msgstr "DILEU MAPIO"
+
+msgid "ADD COMBINATION KEY"
+msgstr "YCHWANEGU ALLWEDD CYFUNO"
+
+msgid "HOTKEY"
+msgstr "BYSELL FRYS"
+
+msgid "PLAYER 1"
+msgstr "CHWARAEWR 1"
+
+msgid "PLAYER 2"
+msgstr "CHWARAEWR 2"
+
+msgid "PLAYER 3"
+msgstr "CHWARAEWR 3"
+
+msgid "PLAYER 4"
+msgstr "CHWARAEWR 4"
+
+msgid "MENU"
+msgstr "DEWISLEN"
+
+msgid "FILES"
+msgstr "FFEILIAU"
+
+msgid "REWIND"
+msgstr "AILDDIRWYN"
+
+msgid "SCREENSHOT"
+msgstr "SGRINLUN"
 
 msgid "MAIN MENU"
 msgstr "PRIF DDEWISLEN"
@@ -605,9 +711,6 @@ msgstr "LEFEL LOG"
 msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
 msgstr "GLANHAU RHESTR GEMAU & DIDDYMU CYFRYNGAU HEB EI DDEFNYDDIO"
 
-msgid "ARE YOU SURE?"
-msgstr "WYT TI'N SIWR ?"
-
 msgid "RESET FILE EXTENSIONS"
 msgstr "AILOSOD ESTYNIADAU FFEIL"
 
@@ -651,20 +754,59 @@ msgstr "LANSIO ARBEDYDD SGRIN"
 msgid "choose"
 msgstr "DEWIS"
 
-msgid "SAVE CHANGES?"
-msgstr "ARBED NEWIDIADAU?"
-
 msgid "EDIT METADATA"
 msgstr "GOLYGU METADATA"
 
-msgid "SAVE"
-msgstr "ARBED"
+msgid "FAILED"
+msgstr "METHU"
 
-msgid "DELETE"
-msgstr "DILEU"
+msgid "AVAILABLE GAMES"
+msgstr "GEMAU AR GAEL"
 
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "NID YDYCH CHI'N GYSWLLT Â RHWYDWAITH"
+msgid "UNAVAILABLE GAMES"
+msgstr "GEMAU ANNERBYNIOL"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "CYSYLLTWCH Â RHWYDWAITH"
+
+msgid "JOIN GAME"
+msgstr "YMUNO Â GÊM"
+
+msgid "WATCH GAME"
+msgstr "GWYLIO GÊM"
+
+msgid "REFRESH"
+msgstr "ADNEWYDDU"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "FERSIWN ROM ANHYSBYS"
+
+msgid "DIFFERENT ROM"
+msgstr "ROM GWAHANOL"
+
+msgid "SAME ROM"
+msgstr "UN ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "CRAIDD ANNERBYNIOL"
+
+msgid "NETPLAY SETTINGS"
+msgstr "GOSODIADAU NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "GALLUOGI NETPLAY"
+
+msgid "NICKNAME"
+msgstr "LLYSENW"
+
+msgid "PORT"
+msgstr "PORTH"
+
+msgid "GAME INDEXES"
+msgstr "MYNEGAI GÊM"
+
+msgid "USE RELAY SERVER"
+msgstr "DEFNYDDIO GWEINYDD RELAY"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -675,12 +817,6 @@ msgstr "ENW DEFNYDDIWR"
 
 msgid "PASSWORD"
 msgstr "CYFINAIR"
-
-msgid "GAME INDEXES"
-msgstr "MYNEGAI GÊM"
-
-msgid "START"
-msgstr "DECHRAU"
 
 msgid "START NEW GAME"
 msgstr "DECHRAU GÊM NEWYDD"
@@ -701,9 +837,6 @@ msgstr "SYSTEM"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "MAE CRAFU YN RHEDEG. A YDYCH AM STOPIO?"
-
-msgid "SCREENSHOT"
-msgstr "SGRINLUN"
 
 msgid "TITLE SCREENSHOT"
 msgstr "SGRINLUN TEITL"
@@ -867,6 +1000,12 @@ msgstr "DEFNYDDIO FIDEOS WEDI'I ADDASU"
 msgid "CUSTOM VIDEO DIRECTORY"
 msgstr "CYFEIRIADUR FIDEO WEDI'I ADDASU"
 
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "HEB FFEINDIO RHWYDWEITHIAU WI-FI"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "CHWILIO RHWYDWEITHIAU WI-FI"
+
 msgid "SHOW CLOCK"
 msgstr "DANGOS CLOC"
 
@@ -894,6 +1033,10 @@ msgstr "DIOGELWCH"
 msgid "STORAGE"
 msgstr "STORFA"
 
+#. Batocera: default
+msgid "DEFAULT"
+msgstr "rhagosodiad"
+
 msgid "MISSING BIOS CHECK"
 msgstr "BIOS AR GOLL"
 
@@ -902,9 +1045,6 @@ msgstr "GWIRIO BIOS CYN RHEDEG GÊM"
 
 msgid "VIDEO MODE"
 msgstr "MODD FIDEO"
-
-msgid "REWIND"
-msgstr "AILDDIRWYN"
 
 msgid "INTEGER SCALING (PIXEL PERFECT)"
 msgstr "GRADDFA CYFANRIF (PIXEL PERFFAITH)"
@@ -975,9 +1115,6 @@ msgstr "DIDDYMU"
 msgid "NO MISSING BIOS"
 msgstr "DIM BIOS AR GOLL"
 
-msgid "REFRESH"
-msgstr "ADNEWYDDU"
-
 #. Batocera: REFRESH
 msgid "refresh"
 msgstr "ADNEWYDDU"
@@ -996,9 +1133,6 @@ msgstr "DATA DEFNYDDIWR WRTH GEFN"
 
 msgid "NETWORK REQUIRED"
 msgstr "ANGEN RHWYDWAITH"
-
-msgid "SELECT"
-msgstr "DETHOL"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "SYSTEM TARGED"
@@ -1062,10 +1196,6 @@ msgstr "AMRYWIOL"
 
 msgid "UPDATE INSTALLED CONTENT"
 msgstr "DIWEDDARU CYNNWYS WEDI'I OSOD"
-
-#. Batocera: default
-msgid "DEFAULT"
-msgstr "rhagosodiad"
 
 msgid "ENHANCED"
 msgstr "GWELL"
@@ -1160,9 +1290,6 @@ msgstr "GALLUOGI WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "CHWILIO RHWYDWEITHIAU WI-FI..."
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "HEB FFEINDIO RHWYDWEITHIAU WI-FI"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Llwytho…"
@@ -1188,6 +1315,10 @@ msgstr "CHWILIO CYFLYM"
 msgid "CONFIGURATION"
 msgstr "FFURFWEDDIAD"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CHWILIO"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -1202,9 +1333,9 @@ msgstr[5] "{} GEMAU"
 msgid "quick access"
 msgstr "MYNEDIAD CYFLYM"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "CHWILIO"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: FILES
 msgid "files"

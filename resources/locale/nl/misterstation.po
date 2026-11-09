@@ -107,6 +107,15 @@ msgstr "GEEN SPELLEN DIE AAN DIE CRITERIA VOLDOEN."
 msgid "PLEASE WAIT"
 msgstr "WACHT ALSTUBLIEFT"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "DE BLUETOOTH SCAN IS AL BEZIG."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "BLUETOOTH WORDT GESCAND"
+
+msgid "Searching for devices..."
+msgstr "Zoeken naar apparaten…"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SCHRIJF EEN NFC-TAG VOOR DIT SPEL"
 
@@ -187,6 +196,67 @@ msgstr "ZOEK NAAR"
 msgid "accept result"
 msgstr "ACCEPTEER RESULTAAT"
 
+msgid "DEVICE OPTIONS"
+msgstr "APPARAATOPTIES"
+
+msgid "DISCONNECT"
+msgstr "VERBREEK"
+
+msgid "CONNECT"
+msgstr "VERBIND"
+
+msgid "FORGET"
+msgstr "VERGEET"
+
+msgid "BACK"
+msgstr "TERUG"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "WEET U ZEKER DAT U '{}' WILT VERGETEN?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "WEET U ZEKER DAT U MET '{}' WILT VERBINDEN?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "WEET U ZEKER DAT U '{}' WILT VERBREKEN?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "TERUG"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "BLUETOOTH APPARAATLIJST"
+
+msgid "REMOVE ALL"
+msgstr "VERWIJDER ALLES"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "GEEN BLUETOOTH APPARATEN GEVONDEN"
+
+msgid " (Connected)"
+msgstr "(Verbonden)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "BLUETOOTH APPARATEN ZIJN VERWIJDERD."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "WEET U ZEKER DAT U '{}' WILT VERWIJDEREN?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "VERWIJDER"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "KOPPEL EEN BLUETOOTH APPARAAT"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "KOPPELEN"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "INSTELLINGEN SPELCOLLECTIE"
 
@@ -263,9 +333,6 @@ msgstr "TOON GEEN GROEPEN MET SLECHTS ÉÉN SYSTEEM"
 msgid "UPDATE GAMELISTS"
 msgstr "UPDATE DE SPELLIJSTEN"
 
-msgid "BACK"
-msgstr "TERUG"
-
 msgid "New Collection Name"
 msgstr "Naam Nieuwe Collectie"
 
@@ -283,10 +350,6 @@ msgstr "AUTOMATISCHE SPELCOLLECTIES"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "AANGEPASTE SPELCOLLECTIES"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "TERUG"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "INSTELLINGEN CONTROLLER"
@@ -317,8 +380,17 @@ msgstr "BLUETOOTH INSCHAKELEN"
 msgid "BEHAVIOR"
 msgstr "GEDRAG"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "JOYSTICKS SNELTOETSEN"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "BEPERK JOYSTICKS SNELTOETSEN OM AF TE SLUITEN"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "GLOBALE SNELTOETSEN"
+
+msgid "KEYBOARDTOPADS"
+msgstr "KEYBOARDTOPADS"
 
 msgid "DISPLAY OPTIONS"
 msgstr "WEERGAVEOPTIES"
@@ -510,6 +582,33 @@ msgstr "HUIDIGE CORE IS NIET COMPATIBEL"
 msgid "COMPATIBLE CORE(S)"
 msgstr "COMPATIBELE CORE(S)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "BEWERK PAD-TO-KEY PROFIEL"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "MAAK PAD-TO-KEY PROFIEL"
+
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "START SPEL"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "HOST EEN NETPLAY SPEL"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "U BENT NIET VERBONDEN MET EEN NETWERK"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "EEN SPEL PUBLIEKELIJK AANKONDIGEN"
+
+msgid "PLAYER PASSWORD"
+msgstr "SPELER WACHTWOORD"
+
+msgid "VIEWER PASSWORD"
+msgstr "TOESCHOUWER WACHTWOORD"
+
 msgid "NO GAMES FOUND"
 msgstr "GEEN SPELLEN GEVONDEN"
 
@@ -533,6 +632,9 @@ msgstr "SAVESTATES"
 
 msgid "OPEN"
 msgstr "OPEN"
+
+msgid "START A NETPLAY GAME"
+msgstr "START EEN NETPLAY SPEL"
 
 msgid "DELETE ITEM"
 msgstr "VERWIJDER ITEM"
@@ -568,6 +670,9 @@ msgstr "BEWERK MAP METADATA"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "BEWERK DE METADATA VAN DIT SPEL"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "BEKIJK PAD-TO-KEY INFORMATIE"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -680,6 +785,208 @@ msgstr "ZOOM IN"
 #. Batocera: MOVE
 msgid "move"
 msgstr "VERPLAATS"
+
+msgid "D-PAD UP"
+msgstr "D-PAD OMHOOG"
+
+msgid "D-PAD DOWN"
+msgstr "D-PAD OMLAAG"
+
+msgid "D-PAD LEFT"
+msgstr "D-PAD LINKS"
+
+msgid "D-PAD RIGHT"
+msgstr "D-PAD RECHTS"
+
+msgid "START"
+msgstr "START"
+
+msgid "SELECT"
+msgstr "SELECTEER"
+
+msgid "EAST"
+msgstr "OOST"
+
+msgid "SOUTH"
+msgstr "ZUID"
+
+msgid "NORTH"
+msgstr "NOORD"
+
+msgid "WEST"
+msgstr "WEST"
+
+msgid "LEFT SHOULDER"
+msgstr "LINKER SCHOUDER"
+
+msgid "RIGHT SHOULDER"
+msgstr "RECHTER SCHOUDER"
+
+msgid "LEFT TRIGGER"
+msgstr "LINKER TREKKER"
+
+msgid "RIGHT TRIGGER"
+msgstr "RECHTER TREKKER"
+
+msgid "LEFT STICK PRESS"
+msgstr "LINKER STICK DRUKKEN"
+
+msgid "RIGHT STICK PRESS"
+msgstr "RECHTER STICK DRUKKEN"
+
+msgid "COMBINATIONS"
+msgstr "COMBINATIES"
+
+msgid "MOUSE CURSOR"
+msgstr "MUISAANWIJZER"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EMULEER MUISAANWIJZER"
+
+msgid "LEFT ANALOG STICK"
+msgstr "LINKER ANALOGE STICK"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "RECHTER ANALOGE STICK"
+
+msgid "SAVE CHANGES?"
+msgstr "VERANDERINGEN OPSLAAN?"
+
+msgid "ARE YOU SURE?"
+msgstr "WEET U HET ZEKER?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "PAD-TO-KEY CONFIGURATIE"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "SELECTEER ACTIES OM TE VERANDEREN"
+
+msgid "SAVE"
+msgstr "OPSLAAN"
+
+msgid "DELETE"
+msgstr "VERWIJDEREN"
+
+msgid "EDIT DESCRIPTION"
+msgstr "WIJZIG BESCHRIJVING"
+
+msgid "DELETE MAPPING"
+msgstr "VERWIJDER MAPPING"
+
+msgid "ADD COMBINATION KEY"
+msgstr "COMBINATIE KNOP TOEVOEGEN"
+
+msgid "HOTKEY"
+msgstr "SNELTOETS"
+
+msgid "PLAYER 1"
+msgstr "SPELER 1"
+
+msgid "PLAYER 2"
+msgstr "SPELER 2"
+
+msgid "PLAYER 3"
+msgstr "SPELER 3"
+
+msgid "PLAYER 4"
+msgstr "SPELER 4"
+
+msgid "HOTKEYS"
+msgstr "SNELTOETSEN"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "TOETSEN GEDEFINIEERD MAAR JOYSTICK GEEN NAAM"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "JOYSTICK MET NAAM MAAR GEEN TOETSEN GEDEFINIEERD"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr ""
+"HAAL DE STEKKER UIT HET APPARAAT EN SLUIT HET DAARNA WEER AAN OM TOE TE PASSEN"
+
+msgid "JOYSTICK NAME"
+msgstr "JOYSTICK NAAM"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "DRUK OP EEN TOETS OF WACHT 4 SECONDEN OM TE WISSEN"
+
+msgid "OVERLAYS"
+msgstr "OVERLAYS"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "HELDERHEIDSCYCLUS"
+
+msgid "CONTROL CENTER"
+msgstr "CONTROLE CENTRUM"
+
+msgid "EXIT"
+msgstr "AFSLUITEN"
+
+msgid "PAUSE"
+msgstr "PAUZE"
+
+msgid "MENU"
+msgstr "MENU"
+
+msgid "FILES"
+msgstr "BESTANDEN"
+
+msgid "COIN"
+msgstr "COIN"
+
+msgid "FAST FORWARD"
+msgstr "SNEL VOORUIT"
+
+msgid "NEXT DISK"
+msgstr "VOLGENDE SCHIJF"
+
+msgid "NEXT SLOT"
+msgstr "VOLGENDE SLOT"
+
+msgid "PREVIOUS SLOT"
+msgstr "VORIG SLOT"
+
+msgid "SAVE STATE"
+msgstr "STAAT OPSLAAN"
+
+msgid "RESTORE STATE"
+msgstr "HERSTEL STAAT"
+
+msgid "REWIND"
+msgstr "TERUGSPOELEN"
+
+msgid "SCREEN LAYOUT"
+msgstr "SCHERM LAY-OUT"
+
+msgid "SCREENSHOT"
+msgstr "SCREENSHOT"
+
+msgid "SWAP SCREEN"
+msgstr "SWAP SCHERM"
+
+msgid "TRANSLATION"
+msgstr "VERTALING"
+
+msgid "VOLUME DOWN"
+msgstr "VOLUME ONLAAG"
+
+msgid "VOLUME UP"
+msgstr "VOLUME OMHOOG"
+
+msgid "VOLUME MUTE"
+msgstr "VOLUME MUTE"
+
+msgid "START RECORDING"
+msgstr "BEGIN MET OPNEMEN"
+
+msgid "STOP RECORDING"
+msgstr "STOP MET OPNEMEN"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "TOETSENBORDSCHAKELING"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "TOETS TWEE KEER TOEGEWEZEN"
 
 msgid "MAIN MENU"
 msgstr "HOOFDMENU"
@@ -912,9 +1219,6 @@ msgid "Remove unused entries, and clean references to missing medias."
 msgstr ""
 "Verwijder ongebruikte vermeldingen en verwijder verwijzingen naar ontbrekende media."
 
-msgid "ARE YOU SURE?"
-msgstr "WEET U HET ZEKER?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "RESET SPELLIJSTEN GEBRUIKSGEGEVENS"
 
@@ -1009,9 +1313,6 @@ msgstr ""
 "SOMMIGE GELINKTE BESTANDEN BEVINDEN ZICH BUITEN HET PAD VAN DE SPELLIJST.\n"
 "WILT U EEN KOPIE GEBRUIKEN VAN DEZE BESTANDEN REALITIEF AAN DE SPEELLIJST?"
 
-msgid "SAVE CHANGES?"
-msgstr "VERANDERINGEN OPSLAAN?"
-
 msgid "EDIT METADATA"
 msgstr "BEWERK METADATA"
 
@@ -1021,17 +1322,119 @@ msgstr "TAGS"
 msgid "GENRES"
 msgstr "GENRES"
 
-msgid "SAVE"
-msgstr "OPSLAAN"
+msgid "FAILED"
+msgstr "MISLUKT"
 
-msgid "DELETE"
-msgstr "VERWIJDEREN"
+msgid "LAN GAMES"
+msgstr "LAN SPELLEN"
+
+msgid "AVAILABLE GAMES"
+msgstr "BESCHIKBARE SPELLEN"
+
+msgid "ONLINE GAMES"
+msgstr "ONLINE SPELLEN"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "NIET-BESCHIKBARE SPELLEN"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "VERBIND MET NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "DEELNEMEN AAN SPEL"
+
+msgid "WATCH GAME"
+msgstr "BEKIJK SPEL"
+
+msgid "Select a game lobby to join"
+msgstr "Selecteer een spel lobby voor deelname"
+
+msgid "REFRESH"
+msgstr "VERVERS"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "ONBEKENDE ROM VERSIE"
+
+msgid "DIFFERENT ROM"
+msgstr "ANDERE ROM"
+
+msgid "SAME ROM"
+msgstr "DEZELFDE ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "NIET-BESCHIKBARE CORE"
+
+msgid "PARIS"
+msgstr "PARIJS"
+
+msgid "OSAKA"
+msgstr "OSAKA"
+
+msgid "SEOUL"
+msgstr "SEOUL"
+
+msgid "NETPLAY SETTINGS"
+msgstr "NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "NETPLAY INSCHAKELEN"
+
+msgid "NICKNAME"
+msgstr "BIJNAAM"
+
+msgid "PORT"
+msgstr "POORT"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "AUTOMATISCH EEN LOBBY MAKEN"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "Creëert automatisch een Netplay-lobby wanneer u een spel start."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "ALLEEN RELAY SERVER SPELLEN TONEN"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Relay server spellen hebben een grotere kans op succesvolle toegang."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "TOON NIET-BESCHIKBARE SPELLEN"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Toon ruimtes voor spellen die niet op deze machine aanwezig zijn."
+
+msgid "GAME INDEXES"
+msgstr "SPELINDEXEN"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEXEER NIEUWE SPELLEN BIJ HET OPSTARTEN"
+
+msgid "INDEX GAMES"
+msgstr "INDEXEER SPELLEN"
+
+msgid "USE RELAY SERVER"
+msgstr "RELAY SERVER GEBRUIKEN"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "AANGEPAST"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "AANGEPASTE RELAY SERVER"
 
 msgid "ALL"
 msgstr "ALLES"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "U BENT NIET VERBONDEN MET EEN NETWERK"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1058,15 +1461,6 @@ msgstr "TOON RETROPRESTATIES IN HOOFDMENU"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Bekijk je Retroprestaties statistieken direct vanuit het hoofdmenu!"
 
-msgid "GAME INDEXES"
-msgstr "SPELINDEXEN"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "INDEXEER NIEUWE SPELLEN BIJ HET OPSTARTEN"
-
-msgid "INDEX GAMES"
-msgstr "INDEXEER SPELLEN"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "KAN RETROPRESTATIES NIET ACTIVEREN:"
 
@@ -1078,9 +1472,6 @@ msgstr "ALLEEN ONTBREKENDE"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "INBEGREPEN SYSTEMEN"
-
-msgid "START"
-msgstr "START"
 
 msgid "START NEW GAME"
 msgstr "START EEN NIEUW SPEL"
@@ -1144,9 +1535,6 @@ msgstr "SPELLEN DIE ALLE MEDIA MISSEN"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "NEGEER SPELLEN DIE RECENT GESCRAPED ZIJN"
-
-msgid "SCREENSHOT"
-msgstr "SCREENSHOT"
 
 msgid "TITLE SCREENSHOT"
 msgstr "TITEL SCREENSHOT"
@@ -1441,6 +1829,15 @@ msgstr "GEBRUIK VIDEOS IN SUBMAPPEN VAN AAGEPASTE MAP"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "AANGEPASTE VIDEO BESTANDEXTENSIES"
 
+msgid "INPUT MANUALLY"
+msgstr "HANDMATIG INVOEREN"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "GEEN WI-FI NETWERKEN GEVONDEN"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "WI-FI NETWERKEN ZOEKEN"
+
 msgid "ACCOUNTS"
 msgstr "ACCOUNTS"
 
@@ -1482,6 +1879,27 @@ msgstr "BEVEILIGING"
 
 msgid "STORAGE"
 msgstr "OPSLAG"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "KOPPEL BLUETOOTH PADS AUTOMATISCH"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "KOPPEL EEN BLUETOOTH APPARAAT HANDMATIG"
+
+msgid "DEFAULT"
+msgstr "STANDAARD"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "WIJS EEN NIEUWE GLOBALE SNELTOETS AAN"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "U HEBT 4 SECONDEN OM PRECIES 2 KEER OP DE GLOBALE SNELTOETS TE DRUKKEN"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "GEEN GLOBALE SNELTOETS GEDETECTEERD"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "MEER DAN ÉÉN GLOBALE SNELTOETS GEDETECTEERD"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "GEBRUIKERSINTERFACE"
@@ -1535,9 +1953,6 @@ msgstr ""
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "SPELLEN GLADDER MAKEN (BILINEAR FILTERING)"
-
-msgid "REWIND"
-msgstr "TERUGSPOELEN"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1701,9 +2116,6 @@ msgstr "Geïnstalleerde systemen"
 msgid "All"
 msgstr "Alle"
 
-msgid "REFRESH"
-msgstr "VERVERS"
-
 msgid "refresh"
 msgstr "vernieuw"
 
@@ -1724,9 +2136,6 @@ msgstr "INSTALLEER OP EEN NIEUWE SCHIJF"
 
 msgid "NETWORK REQUIRED"
 msgstr "NETWERK VEREIST"
-
-msgid "SELECT"
-msgstr "SELECTEER"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "DOELARCHITECTUUR"
@@ -1949,9 +2358,6 @@ msgstr "TIJD ZONE"
 
 msgid "POWER SAVING MODE"
 msgstr "ENERGIEBESPARINGSMODUS"
-
-msgid "DEFAULT"
-msgstr "STANDAARD"
 
 msgid "ENHANCED"
 msgstr "VERBETERD"
@@ -2185,25 +2591,13 @@ msgstr "TOETSENBORD"
 msgid "PLEASE WAIT..."
 msgstr "WACHT ALSTUBLIEFT..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "KOPPEL BLUETOOTH PADS AUTOMATISCH"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Zoeken..."
 
-msgid "DEVICE OPTIONS"
-msgstr "APPARAATOPTIES"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batterij"
-
-msgid "DISCONNECT"
-msgstr "VERBREEK"
-
-msgid "CONNECT"
-msgstr "VERBIND"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2227,9 +2621,6 @@ msgstr "WI-FI LAND"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WI-FI NETWERKEN ZOEKEN..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "GEEN WI-FI NETWERKEN GEVONDEN"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2263,6 +2654,10 @@ msgstr "SNEL ZOEKEN"
 msgid "CONFIGURATION"
 msgstr "CONFIGURATIE"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ZOEK"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2273,9 +2668,9 @@ msgstr[1] "{} SPELLEN"
 msgid "quick access"
 msgstr "SNELLE TOEGANG"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "ZOEK"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2431,30 +2826,6 @@ msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "{} CONTROLLER GEVONDEN"
 msgstr[1] "{} CONTROLLERS GEVONDEN"
 
-msgid "D-PAD UP"
-msgstr "D-PAD OMHOOG"
-
-msgid "D-PAD DOWN"
-msgstr "D-PAD OMLAAG"
-
-msgid "D-PAD LEFT"
-msgstr "D-PAD LINKS"
-
-msgid "D-PAD RIGHT"
-msgstr "D-PAD RECHTS"
-
-msgid "LEFT SHOULDER"
-msgstr "LINKER SCHOUDER"
-
-msgid "RIGHT SHOULDER"
-msgstr "RECHTER SCHOUDER"
-
-msgid "LEFT TRIGGER"
-msgstr "LINKER TREKKER"
-
-msgid "RIGHT TRIGGER"
-msgstr "RECHTER TREKKER"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "LINKER STICK DRUKKEN"
@@ -2512,14 +2883,6 @@ msgid "select"
 msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD OMHOOG"
 
@@ -2536,20 +2899,28 @@ msgid "D-PAD RIGHT"
 msgstr "D-PAD RECHTS"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "LINKER SCHOUDER"
+msgid "START"
+msgstr "START"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "RECHTER SCHOUDER"
+msgid "SELECT"
+msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "LINKER TREKKER"
+msgid "EAST"
+msgstr "OOST"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "RECHTER TREKKER"
+msgid "SOUTH"
+msgstr "ZUID"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "NOORD"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "WEST"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2582,6 +2953,34 @@ msgstr "RECHTER ANALOGE STICK LINKS"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "RECHTER ANALOGE STICK RECHTS"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "LINKER SCHOUDER"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "RECHTER SCHOUDER"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "LINKER TREKKER"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "RECHTER TREKKER"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "LINKER STICK DRUKKEN"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "RECHTER STICK DRUKKEN"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "HOTKEY"
 
 msgctxt "joystick"
 msgid "start"

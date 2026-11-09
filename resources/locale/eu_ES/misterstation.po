@@ -107,6 +107,15 @@ msgstr "EZ DAGO IRIZPIDE HORIEK BETETZEN DITUEN JOKORIK."
 msgid "PLEASE WAIT"
 msgstr "ITXARON, MESEDEZ"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "BLUETOOTH BILAKETA MARTXAN DAGO DAGOENEKO."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "BLUETOOTH GAILUAK BILATZEN"
+
+msgid "Searching for devices..."
+msgstr "Gailuak bilatzen..."
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "IDATZI NFC ETIKETA BAT JOKO HONENTZAT"
 
@@ -188,6 +197,67 @@ msgstr "BILAKETA"
 msgid "accept result"
 msgstr "ONARTU EMAITZA"
 
+msgid "DEVICE OPTIONS"
+msgstr "GAILUAREN AUKERAK"
+
+msgid "DISCONNECT"
+msgstr "DESKONEKTATU"
+
+msgid "CONNECT"
+msgstr "KONEKTATU"
+
+msgid "FORGET"
+msgstr "AHAZTU"
+
+msgid "BACK"
+msgstr "ATZERA"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "ZIUR '{}' AHAZTU NAHI DUZULA?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "ZIUR '{}' GAILURA KONEKTATU NAHI DUZULA?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "ZIUR '{}' DESKONEKTATU NAHI DUZULA?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "ATZERA"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "BLUETOOTH GAILUEN ZERRENDA"
+
+msgid "REMOVE ALL"
+msgstr "KENDU GUZTIAK"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "EZ DA BLUETOOTH GAILURIK AURKITU"
+
+msgid " (Connected)"
+msgstr " (Konektatuta)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "BLUETOOTH GAILUAK EZABATU DIRA."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "ZIUR '{}' KENDU NAHI DUZULA?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "KENDU"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "PAREKATU BLUETOOTH GAILU BAT"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "PAREKATU"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "JOKO-BILDUMEN EZARPENAK"
 
@@ -264,9 +334,6 @@ msgstr "EZ ERAKUTSI SISTEMA BAKARREKO TALDEAK"
 msgid "UPDATE GAMELISTS"
 msgstr "EGUNERATU JOKO-ZERRENDAK"
 
-msgid "BACK"
-msgstr "ATZERA"
-
 msgid "New Collection Name"
 msgstr "Bilduma berriaren izena"
 
@@ -284,10 +351,6 @@ msgstr "JOKO-BILDUMA AUTOMATIKOAK"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "JOKO-BILDUMA PERTSONALIZATUAK"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "ATZERA"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "AGINTE-KONTROLEN EZARPENAK"
@@ -318,8 +381,17 @@ msgstr "GAITU BLUETOOTH"
 msgid "BEHAVIOR"
 msgstr "PORTAERA"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "JOYSTICKEN LASTER-TEKLAK"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "MUGATU JOYSTICKEN LASTER-TEKLAK IRTETEKORA"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "LASTER-TEKLA OROKORRAK"
+
+msgid "KEYBOARDTOPADS"
+msgstr "TEKLATUTIK AGINTE-KONTROLETARA"
 
 msgid "DISPLAY OPTIONS"
 msgstr "BISTARATZE-AUKERAK"
@@ -510,6 +582,33 @@ msgstr "UNEKO NUKLEOA EZ DA BATERAGARRIA"
 msgid "COMPATIBLE CORE(S)"
 msgstr "NUKLEO BATERAGARRIA(K)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "EDITATU AGINTE-KONTROLETIK TEKLATURAKO PROFILA"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "SORTU AGINTE-KONTROLETIK TEKLATURAKO PROFILA"
+
+msgid "NETPLAY"
+msgstr "SAREKO JOKOA"
+
+msgid "START GAME"
+msgstr "HASI JOKOA"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "SORTU SAREKO JOKO BAT (OSTALARI)"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "EZ ZAUDE SAREAN KONEKTATUTA"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "IRAGARRI JOKOA PUBLIKOKI"
+
+msgid "PLAYER PASSWORD"
+msgstr "JOKALARIEN PASAHITZA"
+
+msgid "VIEWER PASSWORD"
+msgstr "IKUSLEEN PASAHITZA"
+
 msgid "NO GAMES FOUND"
 msgstr "EZ DA JOKORIK AURKITU"
 
@@ -533,6 +632,9 @@ msgstr "GORDETAKO EGOERAK"
 
 msgid "OPEN"
 msgstr "IREKI"
+
+msgid "START A NETPLAY GAME"
+msgstr "HASI SAREKO JOKO BAT"
 
 msgid "DELETE ITEM"
 msgstr "EZABATU ELEMENTUA"
@@ -570,6 +672,9 @@ msgstr "EDITATU KARPETAREN METADATUAK"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "EDITATU JOKO HONEN METADATUAK"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "IKUSI AGINTE-KONTROLETIK TEKLATURAKO INFORMAZIOA"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -682,6 +787,207 @@ msgstr "HANDIAGOTU"
 #. Batocera: MOVE
 msgid "move"
 msgstr "MUGITU"
+
+msgid "D-PAD UP"
+msgstr "GURUTZEA GORA"
+
+msgid "D-PAD DOWN"
+msgstr "GURUTZEA BEHERA"
+
+msgid "D-PAD LEFT"
+msgstr "GURUTZEA EZKERRERA"
+
+msgid "D-PAD RIGHT"
+msgstr "GURUTZEA ESKUINERA"
+
+msgid "START"
+msgstr "HASI"
+
+msgid "SELECT"
+msgstr "HAUTATU"
+
+msgid "EAST"
+msgstr "EKIALDEA"
+
+msgid "SOUTH"
+msgstr "HEGOA"
+
+msgid "NORTH"
+msgstr "IPARRA"
+
+msgid "WEST"
+msgstr "MENDEBALDEA"
+
+msgid "LEFT SHOULDER"
+msgstr "EZKERREKO SORBALDA-BOTOIA"
+
+msgid "RIGHT SHOULDER"
+msgstr "ESKUINEKO SORBALDA-BOTOIA"
+
+msgid "LEFT TRIGGER"
+msgstr "EZKERREKO KATUA"
+
+msgid "RIGHT TRIGGER"
+msgstr "ESKUINEKO KATUA"
+
+msgid "LEFT STICK PRESS"
+msgstr "EZKERREKO PALANKA SAKATU"
+
+msgid "RIGHT STICK PRESS"
+msgstr "ESKUINEKO PALANKA SAKATU"
+
+msgid "COMBINATIONS"
+msgstr "KONBINAZIOAK"
+
+msgid "MOUSE CURSOR"
+msgstr "XAGUAREN KURTSOREA"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EMULATU XAGUAREN KURTSOREA"
+
+msgid "LEFT ANALOG STICK"
+msgstr "EZKERREKO PALANKA ANALOGIKOA"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "ESKUINEKO PALANKA ANALOGIKOA"
+
+msgid "SAVE CHANGES?"
+msgstr "ALDAKETAK GORDE?"
+
+msgid "ARE YOU SURE?"
+msgstr "ZIUR ZAUDE?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "AGINTE-KONTROLETIK TEKLATURAKO KONFIGURAZIOA"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "HAUTATU ALDATU BEHARREKO EKINTZAK"
+
+msgid "SAVE"
+msgstr "GORDE"
+
+msgid "DELETE"
+msgstr "EZABATU"
+
+msgid "EDIT DESCRIPTION"
+msgstr "EDITATU DESKRIBAPENA"
+
+msgid "DELETE MAPPING"
+msgstr "EZABATU ESLEIPENA"
+
+msgid "ADD COMBINATION KEY"
+msgstr "GEHITU KONBINAZIO-TEKLA"
+
+msgid "HOTKEY"
+msgstr "LASTER-TEKLA"
+
+msgid "PLAYER 1"
+msgstr "1. JOKALARIA"
+
+msgid "PLAYER 2"
+msgstr "2. JOKALARIA"
+
+msgid "PLAYER 3"
+msgstr "3. JOKALARIA"
+
+msgid "PLAYER 4"
+msgstr "4. JOKALARIA"
+
+msgid "HOTKEYS"
+msgstr "LASTER-TEKLAK"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "TEKLAK DEFINITUTA, BAINA JOYSTICKAK EZ DU IZENIK"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "JOYSTICKAK IZENA DU, BAINA EZ DA TEKLARIK DEFINITU"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "DESKONEKTATU ETA KONEKTATU BERRIRO GAILUA ALDAKETAK APLIKATZEKO"
+
+msgid "JOYSTICK NAME"
+msgstr "JOYSTICKAREN IZENA"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "SAKATU TEKLA BAT EDO ITXARON 4 SEGUNDO GARBITZEKO"
+
+msgid "OVERLAYS"
+msgstr "GAINJARTZEAK"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "DISTIRA-ZIKLOA"
+
+msgid "CONTROL CENTER"
+msgstr "KONTROL-ZENTROA"
+
+msgid "EXIT"
+msgstr "IRTEN"
+
+msgid "PAUSE"
+msgstr "PAUSATU"
+
+msgid "MENU"
+msgstr "MENUA"
+
+msgid "FILES"
+msgstr "FITXATEGIAK"
+
+msgid "COIN"
+msgstr "TXANPONA"
+
+msgid "FAST FORWARD"
+msgstr "AURRERA AZKAR"
+
+msgid "NEXT DISK"
+msgstr "HURRENGO DISKOA"
+
+msgid "NEXT SLOT"
+msgstr "HURRENGO ZIRRIKITUA"
+
+msgid "PREVIOUS SLOT"
+msgstr "AURREKO ZIRRIKITUA"
+
+msgid "SAVE STATE"
+msgstr "GORDE EGOERA"
+
+msgid "RESTORE STATE"
+msgstr "LEHENERATU EGOERA"
+
+msgid "REWIND"
+msgstr "ATZERA EGIN"
+
+msgid "SCREEN LAYOUT"
+msgstr "PANTAILAREN ANTOLAMENDUA"
+
+msgid "SCREENSHOT"
+msgstr "PANTAILA-ARGAZKIA"
+
+msgid "SWAP SCREEN"
+msgstr "TRUKATU PANTAILAK"
+
+msgid "TRANSLATION"
+msgstr "ITZULPENA"
+
+msgid "VOLUME DOWN"
+msgstr "BOLUMENA JAITSI"
+
+msgid "VOLUME UP"
+msgstr "BOLUMENA IGO"
+
+msgid "VOLUME MUTE"
+msgstr "BOLUMENA ISILDU"
+
+msgid "START RECORDING"
+msgstr "HASI GRABATZEN"
+
+msgid "STOP RECORDING"
+msgstr "GELDITU GRABAZIOA"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "TEKLATUA ERAKUTSI/EZKUTATU"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "TEKLA BI ALDIZ ESLEITUTA"
 
 msgid "MAIN MENU"
 msgstr "MENU NAGUSIA"
@@ -914,9 +1220,6 @@ msgid "Remove unused entries, and clean references to missing medias."
 msgstr ""
 "Kendu erabili gabeko sarrerak eta garbitu falta diren multimedia-fitxategien erreferentziak."
 
-msgid "ARE YOU SURE?"
-msgstr "ZIUR ZAUDE?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "BERREZARRI JOKO-ZERRENDEN ERABILERA-DATUAK"
 
@@ -1022,9 +1325,6 @@ msgstr ""
 "ESTEKATU DITUZUN FITXATEGI BATZUK JOKO-ZERRENDAREN BIDETIK KANPO DAUDE.\n"
 "FITXATEGI HORIEN KOPIA BAT ERABILI NAHI DUZU, JOKO-ZERRENDAREKIKO BIDE ERLATIBOAREKIN?"
 
-msgid "SAVE CHANGES?"
-msgstr "ALDAKETAK GORDE?"
-
 msgid "EDIT METADATA"
 msgstr "EDITATU METADATUAK"
 
@@ -1034,17 +1334,119 @@ msgstr "ETIKETAK"
 msgid "GENRES"
 msgstr "GENEROAK"
 
-msgid "SAVE"
-msgstr "GORDE"
+msgid "FAILED"
+msgstr "HUTS EGIN DU"
 
-msgid "DELETE"
-msgstr "EZABATU"
+msgid "LAN GAMES"
+msgstr "SARE LOKALEKO JOKOAK"
+
+msgid "AVAILABLE GAMES"
+msgstr "JOKO ESKURAGARRIAK"
+
+msgid "ONLINE GAMES"
+msgstr "LINEAKO JOKOAK"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "JOKO EZ-ESKURAGARRIAK"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "KONEKTATU SAREKO JOKORA"
+
+msgid "JOIN GAME"
+msgstr "SARTU JOKOAN"
+
+msgid "WATCH GAME"
+msgstr "IKUSI JOKOA"
+
+msgid "Select a game lobby to join"
+msgstr "Hautatu sartu nahi duzun joko-gela"
+
+msgid "REFRESH"
+msgstr "FRESKATU"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "ROM BERTSIO EZEZAGUNA"
+
+msgid "DIFFERENT ROM"
+msgstr "ROM DESBERDINA"
+
+msgid "SAME ROM"
+msgstr "ROM BERA"
+
+msgid "UNAVAILABLE CORE"
+msgstr "NUKLEOA EZ DAGO ESKURAGARRI"
+
+msgid "PARIS"
+msgstr "PARIS"
+
+msgid "OSAKA"
+msgstr "OSAKA"
+
+msgid "SEOUL"
+msgstr "SEUL"
+
+msgid "NETPLAY SETTINGS"
+msgstr "SAREKO JOKOAREN EZARPENAK"
+
+msgid "ENABLE NETPLAY"
+msgstr "GAITU SAREKO JOKOA"
+
+msgid "NICKNAME"
+msgstr "EZIZENA"
+
+msgid "PORT"
+msgstr "ATAKA"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "SORTU GELA AUTOMATIKOKI"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "Sareko joko-gela bat sortzen du automatikoki joko bat abiaraztean."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "ERAKUTSI ERRELE-ZERBITZARIKO JOKOAK SOILIK"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Errele-zerbitzariko jokoetan errazago sartzen da."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "ERAKUTSI JOKO EZ-ESKURAGARRIAK"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Erakutsi makina honetan ez dauden jokoen gelak."
+
+msgid "GAME INDEXES"
+msgstr "JOKOEN INDIZEAK"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEXATU JOKO BERRIAK ABIARAZTEAN"
+
+msgid "INDEX GAMES"
+msgstr "INDEXATU JOKOAK"
+
+msgid "USE RELAY SERVER"
+msgstr "ERABILI ERRELE-ZERBITZARIA"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRIL"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SÃO PAULO"
+
+msgid "CUSTOM"
+msgstr "PERTSONALIZATUA"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "ERRELE-ZERBITZARI PERTSONALIZATUA"
 
 msgid "ALL"
 msgstr "GUZTIAK"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "EZ ZAUDE SAREAN KONEKTATUTA"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1071,15 +1473,6 @@ msgstr "ERAKUTSI RETROACHIEVEMENTS SARRERA MENU NAGUSIAN"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Ikusi zure RetroAchievements estatistikak menu nagusitik bertatik!"
 
-msgid "GAME INDEXES"
-msgstr "JOKOEN INDIZEAK"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "INDEXATU JOKO BERRIAK ABIARAZTEAN"
-
-msgid "INDEX GAMES"
-msgstr "INDEXATU JOKOAK"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "EZIN IZAN DA RETROACHIEVEMENTS AKTIBATU:"
 
@@ -1091,9 +1484,6 @@ msgstr "FALTA DIRENAK SOILIK"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "BARNE HARTUTAKO SISTEMAK"
-
-msgid "START"
-msgstr "HASI"
 
 msgid "START NEW GAME"
 msgstr "HASI JOKO BERRIA"
@@ -1157,9 +1547,6 @@ msgstr "MULTIMEDIA GUZTIA FALTA DUTEN JOKOAK"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "BAZTERTU BERRIKI DATUAK BILDU ZAIZKIEN JOKOAK"
-
-msgid "SCREENSHOT"
-msgstr "PANTAILA-ARGAZKIA"
 
 msgid "TITLE SCREENSHOT"
 msgstr "IZENBURU-PANTAILAREN ARGAZKIA"
@@ -1454,6 +1841,15 @@ msgstr "ERABILI KARPETA PERTSONALIZATUAREN AZPIKARPETETAKO BIDEOAK"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "BIDEO PERTSONALIZATUEN FITXATEGI-LUZAPENAK"
 
+msgid "INPUT MANUALLY"
+msgstr "SARTU ESKUZ"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "EZ DA WIFI SARERIK AURKITU"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "WIFI SAREAK BILATZEN"
+
 msgid "ACCOUNTS"
 msgstr "KONTUAK"
 
@@ -1495,6 +1891,27 @@ msgstr "SEGURTASUNA"
 
 msgid "STORAGE"
 msgstr "BILTEGIRATZEA"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "PAREKATU BLUETOOTH AGINTE-KONTROLAK AUTOMATIKOKI"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "PAREKATU BLUETOOTH GAILU BAT ESKUZ"
+
+msgid "DEFAULT"
+msgstr "LEHENETSIA"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "DEFINITU LASTER-TEKLA OROKOR BERRI BAT"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "4 SEGUNDO DITUZU LASTER-TEKLA OROKORRA ZEHAZKI 2 ALDIZ SAKATZEKO"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "EZ DA LASTER-TEKLA OROKORRIK HAUTEMAN"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "LASTER-TEKLA OROKOR BAT BAINO GEHIAGO HAUTEMAN DA"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "ERABILTZAILE-INTERFAZEAREN EZARPENAK"
@@ -1548,9 +1965,6 @@ msgstr ""
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "JOKO LEUNAK (IRAGAZKI BILINEALA)"
-
-msgid "REWIND"
-msgstr "ATZERA EGIN"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1714,9 +2128,6 @@ msgstr "Instalatutako sistemak"
 msgid "All"
 msgstr "Guztiak"
 
-msgid "REFRESH"
-msgstr "FRESKATU"
-
 msgid "refresh"
 msgstr "freskatu"
 
@@ -1737,9 +2148,6 @@ msgstr "INSTALATU DISKO BERRI BATEAN"
 
 msgid "NETWORK REQUIRED"
 msgstr "SAREA BEHAR DA"
-
-msgid "SELECT"
-msgstr "HAUTATU"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "HELBURUKO ARKITEKTURA"
@@ -1962,9 +2370,6 @@ msgstr "ORDU-ZONA"
 
 msgid "POWER SAVING MODE"
 msgstr "ENERGIA AURREZTEKO MODUA"
-
-msgid "DEFAULT"
-msgstr "LEHENETSIA"
 
 msgid "ENHANCED"
 msgstr "HOBETUA"
@@ -2197,25 +2602,13 @@ msgstr "TEKLATUA"
 msgid "PLEASE WAIT..."
 msgstr "ITXARON, MESEDEZ..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "PAREKATU BLUETOOTH AGINTE-KONTROLAK AUTOMATIKOKI"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Bilatzen..."
 
-msgid "DEVICE OPTIONS"
-msgstr "GAILUAREN AUKERAK"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Bateria"
-
-msgid "DISCONNECT"
-msgstr "DESKONEKTATU"
-
-msgid "CONNECT"
-msgstr "KONEKTATU"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2242,9 +2635,6 @@ msgstr "WIFI HERRIALDEA"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WIFI SAREAK BILATZEN..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "EZ DA WIFI SARERIK AURKITU"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2278,6 +2668,10 @@ msgstr "BILAKETA AZKARRA"
 msgid "CONFIGURATION"
 msgstr "KONFIGURAZIOA"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "BILATU"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2288,9 +2682,9 @@ msgstr[1] "{} JOKO"
 msgid "quick access"
 msgstr "SARBIDE AZKARRA"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "BILATU"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "SAREKO JOKOA"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2446,30 +2840,6 @@ msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "AGINTE-KONTROL {} HAUTEMAN DA"
 msgstr[1] "{} AGINTE-KONTROL HAUTEMAN DIRA"
 
-msgid "D-PAD UP"
-msgstr "GURUTZEA GORA"
-
-msgid "D-PAD DOWN"
-msgstr "GURUTZEA BEHERA"
-
-msgid "D-PAD LEFT"
-msgstr "GURUTZEA EZKERRERA"
-
-msgid "D-PAD RIGHT"
-msgstr "GURUTZEA ESKUINERA"
-
-msgid "LEFT SHOULDER"
-msgstr "EZKERREKO SORBALDA-BOTOIA"
-
-msgid "RIGHT SHOULDER"
-msgstr "ESKUINEKO SORBALDA-BOTOIA"
-
-msgid "LEFT TRIGGER"
-msgstr "EZKERREKO KATUA"
-
-msgid "RIGHT TRIGGER"
-msgstr "ESKUINEKO KATUA"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "EZKERREKO PALANKA SAKATU"
@@ -2527,14 +2897,6 @@ msgid "select"
 msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "GURUTZEA GORA"
 
@@ -2551,20 +2913,28 @@ msgid "D-PAD RIGHT"
 msgstr "GURUTZEA ESKUINERA"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "EZKERREKO SORBALDA-BOTOIA"
+msgid "START"
+msgstr "START"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "ESKUINEKO SORBALDA-BOTOIA"
+msgid "SELECT"
+msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "EZKERREKO KATUA"
+msgid "EAST"
+msgstr "EKIALDEA"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "ESKUINEKO KATUA"
+msgid "SOUTH"
+msgstr "HEGOA"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "IPARRA"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "MENDEBALDEA"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2597,6 +2967,34 @@ msgstr "ESKUINEKO ANALOGIKOA EZKERRERA"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "ESKUINEKO ANALOGIKOA ESKUINERA"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "EZKERREKO SORBALDA-BOTOIA"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "ESKUINEKO SORBALDA-BOTOIA"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "EZKERREKO KATUA"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "ESKUINEKO KATUA"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "EZKERREKO PALANKA SAKATU"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "ESKUINEKO PALANKA SAKATU"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "LASTER-TEKLA"
 
 msgctxt "joystick"
 msgid "start"

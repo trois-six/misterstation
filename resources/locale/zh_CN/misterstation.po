@@ -158,6 +158,15 @@ msgstr "没有匹配的游戏。"
 msgid "PLEASE WAIT"
 msgstr "请稍候"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "蓝牙扫描已在运行。"
+
+msgid "SCANNING BLUETOOTH"
+msgstr "正在扫描蓝牙设备"
+
+msgid "Searching for devices..."
+msgstr "正在搜索设备…"
+
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
@@ -253,6 +262,67 @@ msgstr "搜索方式按"
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
 msgstr "接受结果"
+
+msgid "DEVICE OPTIONS"
+msgstr "设备选项"
+
+msgid "DISCONNECT"
+msgstr "断开连接"
+
+msgid "CONNECT"
+msgstr "连接"
+
+msgid "FORGET"
+msgstr "忘记"
+
+msgid "BACK"
+msgstr "返回"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "你确定要忘记 '{}' 吗?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "您确定要连接到 '{}' 吗?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "您确定要断开 '{}' 的连接吗?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "返回"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "蓝牙设备列表"
+
+msgid "REMOVE ALL"
+msgstr "移除全部"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "未发现蓝牙设备"
+
+msgid " (Connected)"
+msgstr " (已连接)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "已删除蓝牙设备。"
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "你确定要移除 '{}' 吗?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "移除"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "配对蓝牙手柄"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "配对"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "游戏合辑设置"
@@ -351,9 +421,6 @@ msgstr "屏保时添加/移除游戏到"
 msgid "<DEFAULT>"
 msgstr "<默认>"
 
-msgid "BACK"
-msgstr "返回"
-
 msgid "New Collection Name"
 msgstr "新合辑名称"
 
@@ -383,10 +450,6 @@ msgstr "自定游戏合辑"
 
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "动态游戏合辑"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "返回"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "手柄按键设置"
@@ -427,8 +490,17 @@ msgstr "启用蓝牙"
 msgid "BEHAVIOR"
 msgstr "行为"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "操纵杆快捷键"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "禁止使用手柄热键退出"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "全局热键"
+
+msgid "KEYBOARDTOPADS"
+msgstr "键盘支架"
 
 msgid "DISPLAY OPTIONS"
 msgstr "视图画面选项"
@@ -644,6 +716,33 @@ msgstr "当前核心不兼容"
 msgid "COMPATIBLE CORE(S)"
 msgstr "兼容内核"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "编辑映射键盘文件"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "创建映射键盘文件（手柄映射键鼠）"
+
+msgid "NETPLAY"
+msgstr "联网游戏"
+
+msgid "START GAME"
+msgstr "开始游戏"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "作为主机启动联网游戏"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "你还未连接网络"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "公开的游戏"
+
+msgid "PLAYER PASSWORD"
+msgstr "玩家密码"
+
+msgid "VIEWER PASSWORD"
+msgstr "观众密码"
+
 msgid "NO GAMES FOUND"
 msgstr "找不到游戏"
 
@@ -667,6 +766,9 @@ msgstr "存档槽"
 
 msgid "OPEN"
 msgstr "打开"
+
+msgid "START A NETPLAY GAME"
+msgstr "开始联网游戏"
 
 msgid "DELETE ITEM"
 msgstr "删除项目"
@@ -704,6 +806,9 @@ msgstr "编辑文件夹元数据"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "编辑此游戏元数据"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "查看键盘映射信息"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -871,6 +976,231 @@ msgstr "放大"
 #. Batocera: MOVE
 msgid "move"
 msgstr "移动"
+
+msgid "D-PAD UP"
+msgstr "方向键上"
+
+msgid "D-PAD DOWN"
+msgstr "方向键下"
+
+msgid "D-PAD LEFT"
+msgstr "方向键左"
+
+msgid "D-PAD RIGHT"
+msgstr "方向键右"
+
+msgid "START"
+msgstr "开始"
+
+msgid "SELECT"
+msgstr "选择"
+
+msgid "EAST"
+msgstr "东"
+
+msgid "SOUTH"
+msgstr "南"
+
+msgid "NORTH"
+msgstr "北"
+
+msgid "WEST"
+msgstr "西"
+
+msgid "LEFT ANALOG UP"
+msgstr "左摇杆上"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "左摇杆下"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "左摇杆左"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "左摇杆右"
+
+msgid "RIGHT ANALOG UP"
+msgstr "右摇杆上"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "右摇杆下"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "右摇杆左"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "右摇杆右"
+
+msgid "LEFT SHOULDER"
+msgstr "左肩键"
+
+msgid "RIGHT SHOULDER"
+msgstr "右肩键"
+
+msgid "LEFT TRIGGER"
+msgstr "左扳机"
+
+msgid "RIGHT TRIGGER"
+msgstr "右扳机"
+
+msgid "LEFT STICK PRESS"
+msgstr "左摇杆按下"
+
+msgid "RIGHT STICK PRESS"
+msgstr "右摇杆按下"
+
+msgid "COMBINATIONS"
+msgstr "组合键"
+
+msgid "MOUSE CURSOR"
+msgstr "鼠标光标"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "模拟鼠标光标"
+
+msgid "LEFT ANALOG STICK"
+msgstr "左摇杆"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "右摇杆"
+
+msgid "SAVE CHANGES?"
+msgstr "是否保存更改?"
+
+msgid "ARE YOU SURE?"
+msgstr "确定吗？"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "按键到键盘映射设置"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "选择动作以更改"
+
+msgid "SAVE"
+msgstr "保存"
+
+msgid "DELETE"
+msgstr "删除"
+
+msgid "EDIT DESCRIPTION"
+msgstr "编辑描述"
+
+msgid "DELETE MAPPING"
+msgstr "删除（按键/设备）映射"
+
+msgid "ADD COMBINATION KEY"
+msgstr "增加组合键"
+
+msgid "HOTKEY"
+msgstr "热键"
+
+msgid "PLAYER 1"
+msgstr "玩家1"
+
+msgid "PLAYER 2"
+msgstr "玩家2"
+
+msgid "PLAYER 3"
+msgstr "玩家3"
+
+msgid "PLAYER 4"
+msgstr "玩家4"
+
+msgid "HOTKEYS"
+msgstr "热键"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "按键已定义，但摇杆未命名"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "摇杆已命名，但未定义按键"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "拔下设备插头并重新插入以应用"
+
+msgid "JOYSTICK NAME"
+msgstr "摇杆名称"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "按任意键或等待4秒以清除"
+
+msgid "OVERLAYS"
+msgstr "叠加层"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "亮度循环"
+
+msgid "CONTROL CENTER"
+msgstr "控制中心"
+
+msgid "EXIT"
+msgstr "退出"
+
+msgid "PAUSE"
+msgstr "暂停"
+
+msgid "MENU"
+msgstr "菜单"
+
+msgid "FILES"
+msgstr "文件"
+
+msgid "COIN"
+msgstr "投币"
+
+msgid "FAST FORWARD"
+msgstr "快进"
+
+msgid "NEXT DISK"
+msgstr "下一张磁盘"
+
+msgid "NEXT SLOT"
+msgstr "下一个槽位"
+
+msgid "PREVIOUS SLOT"
+msgstr "上一个槽位"
+
+msgid "SAVE STATE"
+msgstr "保存状态"
+
+msgid "RESTORE STATE"
+msgstr "恢复状态"
+
+msgid "REWIND"
+msgstr "倒退功能"
+
+msgid "SCREEN LAYOUT"
+msgstr "屏幕布局"
+
+msgid "SCREENSHOT"
+msgstr "截图"
+
+msgid "SWAP SCREEN"
+msgstr "交换屏幕"
+
+msgid "TRANSLATION"
+msgstr "翻译"
+
+msgid "VOLUME DOWN"
+msgstr "减小音量"
+
+msgid "VOLUME UP"
+msgstr "增大音量"
+
+msgid "VOLUME MUTE"
+msgstr "静音音量"
+
+msgid "START RECORDING"
+msgstr "开始录制"
+
+msgid "STOP RECORDING"
+msgstr "停止录制"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "键盘切换"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "密钥被重复分配"
 
 msgid "MAIN MENU"
 msgstr "主菜单"
@@ -1161,9 +1491,6 @@ msgstr "清除游戏列表并删除未使用的媒体"
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "删除未使用的条目， 并清除对缺失媒体的引用。"
 
-msgid "ARE YOU SURE?"
-msgstr "确定吗？"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "重置游戏列表使用数据"
 
@@ -1264,9 +1591,6 @@ msgstr ""
 "你链接的一些文件位于游戏列表路径之外。\n"
 "是否要使用这些文件相对于游戏列表的副本？"
 
-msgid "SAVE CHANGES?"
-msgstr "是否保存更改?"
-
 msgid "EDIT METADATA"
 msgstr "编辑元数据"
 
@@ -1276,11 +1600,116 @@ msgstr "标签"
 msgid "GENRES"
 msgstr "类型"
 
-msgid "SAVE"
-msgstr "保存"
+msgid "FAILED"
+msgstr "失败"
 
-msgid "DELETE"
-msgstr "删除"
+msgid "LAN GAMES"
+msgstr "局域网游戏"
+
+msgid "AVAILABLE GAMES"
+msgstr "可用的游戏"
+
+msgid "ONLINE GAMES"
+msgstr "在线游戏"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "不可用的游戏"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "进行联网游戏"
+
+msgid "JOIN GAME"
+msgstr "加入游戏"
+
+msgid "WATCH GAME"
+msgstr "观看游戏"
+
+msgid "Select a game lobby to join"
+msgstr "选择要加入的游戏大厅"
+
+msgid "REFRESH"
+msgstr "刷新"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "未知ROM版本"
+
+msgid "DIFFERENT ROM"
+msgstr "不一致的ROM"
+
+msgid "SAME ROM"
+msgstr "相同的ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "核心不可用"
+
+msgid "PARIS"
+msgstr "巴黎"
+
+msgid "OSAKA"
+msgstr "大阪"
+
+msgid "SEOUL"
+msgstr "首尔"
+
+msgid "NETPLAY SETTINGS"
+msgstr "联网游戏设置"
+
+msgid "ENABLE NETPLAY"
+msgstr "启用联网游戏"
+
+msgid "NICKNAME"
+msgstr "昵称"
+
+msgid "PORT"
+msgstr "端口"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "自动创建大厅"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "开始游戏时自动创建网络游戏大厅."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "仅显示中继服务器游戏"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "中继服务器游戏有更高机会成功进入."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "显示不可用的游戏"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "对于本机所没有的游戏，仍显示其游戏房间。"
+
+msgid "GAME INDEXES"
+msgstr "游戏索引"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "在启动时索引新游戏"
+
+msgid "INDEX GAMES"
+msgstr "游戏索引"
+
+msgid "USE RELAY SERVER"
+msgstr "使用中继服务"
+
+msgid "NEW YORK"
+msgstr "纽约"
+
+msgid "MADRID"
+msgstr "马德里"
+
+msgid "MONTREAL"
+msgstr "蒙特利尔"
+
+msgid "SAO PAULO"
+msgstr "圣保罗"
+
+msgid "CUSTOM"
+msgstr "定制"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "定制中继服务器"
 
 msgid "RANDOM COLLECTION"
 msgstr "随机合辑"
@@ -1308,9 +1737,6 @@ msgstr "所有数据"
 
 msgid "INCLUDE GAMES FROM"
 msgstr "包含游戏来源"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "你还未连接网络"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1340,15 +1766,6 @@ msgstr "在主菜单中显示成就菜单项"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "从主菜单查看您的RetroAchievements统计数据！"
 
-msgid "GAME INDEXES"
-msgstr "游戏索引"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "在启动时索引新游戏"
-
-msgid "INDEX GAMES"
-msgstr "游戏索引"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "无法激活RetroAchievements:"
 
@@ -1360,9 +1777,6 @@ msgstr "仅缺失的"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "包含的游戏系统"
-
-msgid "START"
-msgstr "开始"
 
 msgid "START NEW GAME"
 msgstr "开始新游戏"
@@ -1453,9 +1867,6 @@ msgstr "缺失所有媒体的游戏"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "忽略最近已抓取过的游戏"
-
-msgid "SCREENSHOT"
-msgstr "截图"
 
 msgid "TITLE SCREENSHOT"
 msgstr "标题画面截图"
@@ -1816,6 +2227,15 @@ msgstr "自定义视频文件扩展名"
 msgid "GOT IT!"
 msgstr "知道了！"
 
+msgid "INPUT MANUALLY"
+msgstr "手动输入"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "未发现可用的WI-FI网络"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "正在查询WI-FI网络"
+
 msgid "ACCOUNTS"
 msgstr "账户"
 
@@ -1870,6 +2290,27 @@ msgstr "日期和时间"
 msgid "UPDATES"
 msgstr "更新"
 
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "自动配对蓝牙键盘"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "手动配对蓝牙设备"
+
+msgid "DEFAULT"
+msgstr "默认"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "新建全局热键"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "你有4秒钟的时间, 必须准确地按下全局热键两次"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "未检测到全局热键"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "检测到多个全局热键"
+
 msgid "USER INTERFACE SETTINGS"
 msgstr "用户界面设置"
 
@@ -1921,9 +2362,6 @@ msgstr "设置显示器的分辨率。不会影响游戏渲染分辨率。"
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "平滑游戏（双线性过滤）"
-
-msgid "REWIND"
-msgstr "倒退功能"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr "如果核心支持，将过去的状态存储起来用于实时倒退。"
@@ -2084,9 +2522,6 @@ msgstr "已安装的系统"
 msgid "All"
 msgstr "所有"
 
-msgid "REFRESH"
-msgstr "刷新"
-
 msgid "refresh"
 msgstr "刷新"
 
@@ -2107,9 +2542,6 @@ msgstr "安装到新的磁盘"
 
 msgid "NETWORK REQUIRED"
 msgstr "需要联网"
-
-msgid "SELECT"
-msgstr "选择"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "目标架构"
@@ -2332,9 +2764,6 @@ msgstr "时区"
 
 msgid "POWER SAVING MODE"
 msgstr "省电模式"
-
-msgid "DEFAULT"
-msgstr "默认"
 
 msgid "ENHANCED"
 msgstr "增强"
@@ -2674,9 +3103,6 @@ msgstr "蓝牙适配器"
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "重置 USB 蓝牙适配器"
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "自动配对蓝牙键盘"
-
 msgid "PUT YOUR PAD IN PAIRING MODE"
 msgstr "请将手柄置于配对模式"
 
@@ -2721,9 +3147,6 @@ msgstr ""
 "无法重置适配器：\n"
 "{}"
 
-msgid "DEVICE OPTIONS"
-msgstr "设备选项"
-
 msgid "ADDRESS"
 msgstr "地址"
 
@@ -2733,12 +3156,6 @@ msgstr "电池"
 
 msgid "TRUSTED"
 msgstr "已信任"
-
-msgid "DISCONNECT"
-msgstr "断开连接"
-
-msgid "CONNECT"
-msgstr "连接"
 
 msgid "FORGET THIS DEVICE"
 msgstr "忘记此设备"
@@ -4009,9 +4426,6 @@ msgstr "可用网络"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "正在查询WI-FI网络..."
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "未发现可用的WI-FI网络"
-
 msgid "ADD A HIDDEN NETWORK"
 msgstr "添加隐藏网络"
 
@@ -4767,6 +5181,10 @@ msgstr "快捷搜索"
 msgid "CONFIGURATION"
 msgstr "配置"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "搜索"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -4776,9 +5194,9 @@ msgstr[0] "{} 个游戏"
 msgid "quick access"
 msgstr "快速进入"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "搜索"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "联网游戏"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -4956,18 +5374,6 @@ msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "检测到有 {} 个手柄/控制器"
 
-msgid "D-PAD UP"
-msgstr "方向键上"
-
-msgid "D-PAD DOWN"
-msgstr "方向键下"
-
-msgid "D-PAD LEFT"
-msgstr "方向键左"
-
-msgid "D-PAD RIGHT"
-msgstr "方向键右"
-
 msgid "BUTTON A / EAST"
 msgstr "A 键 / 东"
 
@@ -4980,18 +5386,6 @@ msgstr "X 键 / 北"
 msgid "BUTTON Y / WEST"
 msgstr "Y 键 / 西"
 
-msgid "LEFT SHOULDER"
-msgstr "左肩键"
-
-msgid "RIGHT SHOULDER"
-msgstr "右肩键"
-
-msgid "LEFT TRIGGER"
-msgstr "左扳机"
-
-msgid "RIGHT TRIGGER"
-msgstr "右扳机"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "左摇杆按下"
@@ -4999,30 +5393,6 @@ msgstr "左摇杆按下"
 #. Batocera: RIGHT STICK PRESS
 msgid "RIGHT THUMB"
 msgstr "右摇杆按下"
-
-msgid "LEFT ANALOG UP"
-msgstr "左摇杆上"
-
-msgid "LEFT ANALOG DOWN"
-msgstr "左摇杆下"
-
-msgid "LEFT ANALOG LEFT"
-msgstr "左摇杆左"
-
-msgid "LEFT ANALOG RIGHT"
-msgstr "左摇杆右"
-
-msgid "RIGHT ANALOG UP"
-msgstr "右摇杆上"
-
-msgid "RIGHT ANALOG DOWN"
-msgstr "右摇杆下"
-
-msgid "RIGHT ANALOG LEFT"
-msgstr "右摇杆左"
-
-msgid "RIGHT ANALOG RIGHT"
-msgstr "右摇杆右"
 
 msgid "HOTKEY ENABLE"
 msgstr "热键启用"
@@ -5114,14 +5484,6 @@ msgid "select"
 msgstr "选择"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "开始"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "选择"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "十字方向键上"
 
@@ -5138,20 +5500,28 @@ msgid "D-PAD RIGHT"
 msgstr "十字方向键右"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "肩键L1"
+msgid "START"
+msgstr "开始"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "肩键R1"
+msgid "SELECT"
+msgstr "选择"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "扳机键L2"
+msgid "EAST"
+msgstr "东按钮"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "扳机键R2"
+msgid "SOUTH"
+msgstr "南按钮"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "北按钮"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "西按钮"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -5184,6 +5554,34 @@ msgstr "右摇杆左"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "右摇杆右"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "肩键L1"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "肩键R1"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "扳机键L2"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "扳机键R2"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "左摇杆按压键（L3）"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "右摇杆按压键（R3）"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "热键"
 
 msgctxt "joystick"
 msgid "start"

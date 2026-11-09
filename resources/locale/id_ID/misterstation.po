@@ -107,6 +107,15 @@ msgstr "TIDAK ADA GAME YANG COCOK DENGAN KRITERIA ITU."
 msgid "PLEASE WAIT"
 msgstr "MOHON TUNGGU"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "PEMINDAI BLUETOOTH SUDAH BERJALAN."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "MEMINDAI BLUETOOTH"
+
+msgid "Searching for devices..."
+msgstr "Mencari perangkat…"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "TULIS LABEL NFC UNTUK GAME INI"
 
@@ -188,6 +197,67 @@ msgstr "PENCARIAN UNTUK"
 msgid "accept result"
 msgstr "DAPATKAN HASIL"
 
+msgid "DEVICE OPTIONS"
+msgstr "OPSI PERANGKAT"
+
+msgid "DISCONNECT"
+msgstr "PUTUSKAN"
+
+msgid "CONNECT"
+msgstr "SAMBUNGKAN"
+
+msgid "FORGET"
+msgstr "LUPAKAN"
+
+msgid "BACK"
+msgstr "KEMBALI"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "ANDA YAKIN INGIN MELUPAKAN '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "ANDA YAKIN INGIN MENYAMBUNGKAN KE '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "ANDA YAKIN INGIN MEMUTUS SAMBUNGAN '{}' ?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "KEMBALI"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "DAFTAR PERANGKAT BLUETOOTH"
+
+msgid "REMOVE ALL"
+msgstr "HAPUS SEMUA"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "TIDAK DITEMUKAN PERANGKAT BLUETOOTH"
+
+msgid " (Connected)"
+msgstr " (Terhubung)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "PERANGKAT BLUETOOTH DIHAPUS."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "ANDA YAKIN INGIN MENGHAPUS '{}'?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "HAPUS"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "PASANGKAN PERANGKAT BLUETOOTH"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "PASANGKAN"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "PENGATURAN KOLEKSI GAME"
 
@@ -264,9 +334,6 @@ msgstr "SEMBUNYIKAN GRUP DENGAN SISTEM TUNGGAL"
 msgid "UPDATE GAMELISTS"
 msgstr "PERBARUI LIST GAME"
 
-msgid "BACK"
-msgstr "KEMBALI"
-
 msgid "New Collection Name"
 msgstr "Nama Koleksi Baru"
 
@@ -284,10 +351,6 @@ msgstr "KOLEKSI GAME OTOMATIS"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "KOLEKSI GAME KOSTUM"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "KEMBALI"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "PENGATURAN CONTROLLER"
@@ -318,8 +381,17 @@ msgstr "NYALAKAN BLUETOOTH"
 msgid "BEHAVIOR"
 msgstr "PERILAKU"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "TOMBOL PINTAS JOYSTICK"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "BATASI TOMBOL PINTAS JOYSTICK HANYA UNTUK KELUAR"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "TOMBOL PINTAS GLOBAL"
+
+msgid "KEYBOARDTOPADS"
+msgstr "KEYBOARD KE PAD"
 
 msgid "DISPLAY OPTIONS"
 msgstr "TAMPILAN PILIHAN"
@@ -511,6 +583,33 @@ msgstr "CORE SAAT INI TIDAK KOMPATIBEL"
 msgid "COMPATIBLE CORE(S)"
 msgstr "KOMPATIBEL CORE(S)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "EDIT PROFIL PADTOKEY"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "BUAT PROFIL PADTOKEY"
+
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "MULAI GAME"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "HOST GAME NETPLAY"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ANDA TIDAK TERHUBUNG KE JARINGAN"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "UMUMKAN GAME SECARA PUBLIK"
+
+msgid "PLAYER PASSWORD"
+msgstr "PASSWORD PEMAIN"
+
+msgid "VIEWER PASSWORD"
+msgstr "PASSWOR PENONTON"
+
 msgid "NO GAMES FOUND"
 msgstr "GAME TIDAK DITEMUKAN"
 
@@ -534,6 +633,9 @@ msgstr "SIMPAN STATUS"
 
 msgid "OPEN"
 msgstr "BUKA"
+
+msgid "START A NETPLAY GAME"
+msgstr "MULAI GAME NETPLAY"
 
 msgid "DELETE ITEM"
 msgstr "HAPUS ITEM"
@@ -571,6 +673,9 @@ msgstr "EDIT METADATA FOLDER"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "EDIT METADATA GAME INI"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "LIHAT INFORMASI PAD KE KEYBOARD"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -683,6 +788,207 @@ msgstr "PERBESAR"
 #. Batocera: MOVE
 msgid "move"
 msgstr "PINDAH"
+
+msgid "D-PAD UP"
+msgstr "D-PAD ATAS"
+
+msgid "D-PAD DOWN"
+msgstr "D-PAD BAWAH"
+
+msgid "D-PAD LEFT"
+msgstr "D-PAD KIRI"
+
+msgid "D-PAD RIGHT"
+msgstr "D-PAD KANAN"
+
+msgid "START"
+msgstr "MULAI"
+
+msgid "SELECT"
+msgstr "PILIH"
+
+msgid "EAST"
+msgstr "TIMUR (KANAN)"
+
+msgid "SOUTH"
+msgstr "SELATAN (BAWAH)"
+
+msgid "NORTH"
+msgstr "UTARA (ATAS)"
+
+msgid "WEST"
+msgstr "BARAT (KIRI)"
+
+msgid "LEFT SHOULDER"
+msgstr "BAHU KIRI (L1/LB)"
+
+msgid "RIGHT SHOULDER"
+msgstr "BAHU KANAN (R1/RB)"
+
+msgid "LEFT TRIGGER"
+msgstr "PEMICU KIRI (L2/LT)"
+
+msgid "RIGHT TRIGGER"
+msgstr "PEMICU KANAN (R2/RT)"
+
+msgid "LEFT STICK PRESS"
+msgstr "TEKAN STIK KIRI (L3)"
+
+msgid "RIGHT STICK PRESS"
+msgstr "TEKAN STIK KANAN (R3)"
+
+msgid "COMBINATIONS"
+msgstr "KOMBINASI"
+
+msgid "MOUSE CURSOR"
+msgstr "KURSOR MOUSE"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "MENGEMULASI KURSOR MOUSE"
+
+msgid "LEFT ANALOG STICK"
+msgstr "STIK ANALOG KIRI"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "STIK ANALOG KANAN"
+
+msgid "SAVE CHANGES?"
+msgstr "SIMPAN PERUBAHAN?"
+
+msgid "ARE YOU SURE?"
+msgstr "YAKIN?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "KONFIGURASI PAD KE KEYBOARD"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "PILIH TINDAKAN YANG AKAN DIUBAH"
+
+msgid "SAVE"
+msgstr "SIMPAN"
+
+msgid "DELETE"
+msgstr "HAPUS"
+
+msgid "EDIT DESCRIPTION"
+msgstr "EDIT DESKRIPSI"
+
+msgid "DELETE MAPPING"
+msgstr "HAPUS PEMETAAN"
+
+msgid "ADD COMBINATION KEY"
+msgstr "TAMBAH KOMBINASI"
+
+msgid "HOTKEY"
+msgstr "TOMBOL PINTAS"
+
+msgid "PLAYER 1"
+msgstr "PEMAIN 1"
+
+msgid "PLAYER 2"
+msgstr "PEMAIN 2"
+
+msgid "PLAYER 3"
+msgstr "PEMAIN 3"
+
+msgid "PLAYER 4"
+msgstr "PEMAIN 4"
+
+msgid "HOTKEYS"
+msgstr "TOMBOL PINTAS"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "TOMBOL DITETAPKAN TAPI JOYSTICK TANPA NAMA"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "JOYSTICK BERNAMA TAPI TOMBOL BELUM DITETAPKAN"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "CABUT DAN PASANG KEMBALI PERANGKAT UNTUK MENERAPKAN"
+
+msgid "JOYSTICK NAME"
+msgstr "NAMA JOYSTICK"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "TEKAN TOMBOL ATAU TUNGGU 4 DETIK UNTUK MENGHAPUS"
+
+msgid "OVERLAYS"
+msgstr "OVERLAY"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "SIKLUS KECERAHAN"
+
+msgid "CONTROL CENTER"
+msgstr "PUSAT KONTROL"
+
+msgid "EXIT"
+msgstr "KELUAR"
+
+msgid "PAUSE"
+msgstr "JEDA"
+
+msgid "MENU"
+msgstr "MENU"
+
+msgid "FILES"
+msgstr "FILE"
+
+msgid "COIN"
+msgstr "KOIN"
+
+msgid "FAST FORWARD"
+msgstr "PERCEPAT (FAST FORWARD)"
+
+msgid "NEXT DISK"
+msgstr "DISK BERIKUTNYA"
+
+msgid "NEXT SLOT"
+msgstr "SLOT BERIKUTNYA"
+
+msgid "PREVIOUS SLOT"
+msgstr "SLOT SEBELUMNYA"
+
+msgid "SAVE STATE"
+msgstr "SIMPAN PROGRES / SIMPAN DATA GAME"
+
+msgid "RESTORE STATE"
+msgstr "MUAT STATE (RESTORE)"
+
+msgid "REWIND"
+msgstr "MEMUTAR ULANG"
+
+msgid "SCREEN LAYOUT"
+msgstr "TATA LETAK LAYAR"
+
+msgid "SCREENSHOT"
+msgstr "TANGKAPAN LAYAR"
+
+msgid "SWAP SCREEN"
+msgstr "TUKAR LAYAR"
+
+msgid "TRANSLATION"
+msgstr "TERJEMAHAN"
+
+msgid "VOLUME DOWN"
+msgstr "KECILKAN VOLUME"
+
+msgid "VOLUME UP"
+msgstr "BESARKAN VOLUME"
+
+msgid "VOLUME MUTE"
+msgstr "BISUKAN VOLUME"
+
+msgid "START RECORDING"
+msgstr "MULAI REKAM"
+
+msgid "STOP RECORDING"
+msgstr "HENTIKAN REKAMAN"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "TOMBOL KEYBOARD / AKTIFKAN KEYBOARD"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "TOMBOL DITETAPKAN DUA KALI"
 
 msgid "MAIN MENU"
 msgstr "MENU UTAMA"
@@ -914,9 +1220,6 @@ msgstr "BERSIHKAN LIST GAME dan HAPUS MEDIA YANG TIDAK DIGUNAKAN"
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "Buang entri tidak terpakai, dan hapus referensi ke media yang hilang."
 
-msgid "ARE YOU SURE?"
-msgstr "YAKIN?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "ATUR ULANG PENGGUNAAN DATA DAFTAR GAME"
 
@@ -1010,9 +1313,6 @@ msgstr ""
 "BEBERAPA FILE YANG ANDA TAUTkAN BERADA DI LUAR JALUR LISTGAME.\n"
 "INGIN MEMAKAI SALINAN FILE RELATIVE INI KE GAMELIST ?"
 
-msgid "SAVE CHANGES?"
-msgstr "SIMPAN PERUBAHAN?"
-
 msgid "EDIT METADATA"
 msgstr "UBAH METADATA"
 
@@ -1022,17 +1322,120 @@ msgstr "LABEL"
 msgid "GENRES"
 msgstr "GENRE"
 
-msgid "SAVE"
-msgstr "SIMPAN"
+msgid "FAILED"
+msgstr "GAGAL"
 
-msgid "DELETE"
-msgstr "HAPUS"
+msgid "LAN GAMES"
+msgstr "GAME LAN"
+
+msgid "AVAILABLE GAMES"
+msgstr "GAME TERSEDIA"
+
+msgid "ONLINE GAMES"
+msgstr "GAME DARING"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "GAME TIDAK TERSEDIA"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "HUBUNGKAN KE NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "GABUNG GAME"
+
+msgid "WATCH GAME"
+msgstr "TONTON GAME"
+
+msgid "Select a game lobby to join"
+msgstr "Pilih lobi permainan untuk bergabung"
+
+msgid "REFRESH"
+msgstr "SEGARKAN"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "VERSI ROM TIDAK DIKENAL"
+
+msgid "DIFFERENT ROM"
+msgstr "ROM BERBEDA"
+
+msgid "SAME ROM"
+msgstr "ROM SAMA"
+
+msgid "UNAVAILABLE CORE"
+msgstr "CORE TIDAK TERSEDIA"
+
+msgid "PARIS"
+msgstr "PARIS"
+
+msgid "OSAKA"
+msgstr "OSAKA"
+
+msgid "SEOUL"
+msgstr "SEOUL"
+
+msgid "NETPLAY SETTINGS"
+msgstr "PENGATURAN NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "AKTIFKAN NETPLAY"
+
+msgid "NICKNAME"
+msgstr "INISIAL"
+
+msgid "PORT"
+msgstr "PORT"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "BUAT LOBBY OTOMATIS"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "Otomatis membuat lobby Netplay saat memulai permainan."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "TAMPILKAN SERVER RELAY GAME SAJA"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr ""
+"Game di server relay memiliki peluang keberhasilan masuk yang lebih tinggi."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "TAMPILKAN GAME YANG TIDAK TERSEDIA"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Tampilkan ruang untuk game yang tidak ada di mesin ini."
+
+msgid "GAME INDEXES"
+msgstr "INDEKS GAME"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEKS GAME BARU - SAAT MEMULAI"
+
+msgid "INDEX GAMES"
+msgstr "INDEK GAME"
+
+msgid "USE RELAY SERVER"
+msgstr "GUNAKAN SERVER RELAY"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "KUSTOM"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "KUSTOM SERVER RELAY"
 
 msgid "ALL"
 msgstr "SEMUA"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "ANDA TIDAK TERHUBUNG KE JARINGAN"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1059,15 +1462,6 @@ msgstr "TAMPILKAN PENCAPAIAN RETRO DI MENU UTAMA"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Lihat statistik RetroAchievements Anda langsung dari menu utama!"
 
-msgid "GAME INDEXES"
-msgstr "INDEKS GAME"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "INDEKS GAME BARU - SAAT MEMULAI"
-
-msgid "INDEX GAMES"
-msgstr "INDEK GAME"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "TIDAK DAPAT MENGAKTIFKAN PENCAPAIAN:"
 
@@ -1079,9 +1473,6 @@ msgstr "HANYA HILANG"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEM TERMASUK"
-
-msgid "START"
-msgstr "MULAI"
 
 msgid "START NEW GAME"
 msgstr "MULAI GAME BARU"
@@ -1145,9 +1536,6 @@ msgstr "GAME TIDAK MEMILIKI SEMUA MEDIA"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "ABAIKAN GAME YANG BARU DISCRAPE"
-
-msgid "SCREENSHOT"
-msgstr "TANGKAPAN LAYAR"
 
 msgid "TITLE SCREENSHOT"
 msgstr "JUDUL TANGKAPAN LAYAR"
@@ -1442,6 +1830,15 @@ msgstr "GUNAKAN VIDEO DALAM SUBFOLDER DIREKTORI KUSTOM"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EKSTENSI FILE VIDEO KUSTOM"
 
+msgid "INPUT MANUALLY"
+msgstr "INPUT MANUAL"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "TIDAK DITEMUKAN JARINGAN WI-FI"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "MENCARI JARINGAN WI-FI"
+
 msgid "ACCOUNTS"
 msgstr "AKUN"
 
@@ -1483,6 +1880,27 @@ msgstr "KEAMANAN"
 
 msgid "STORAGE"
 msgstr "PENYIMPANAN"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "PASANGKAN PAD BLUETOOTH SECARA OTOMATIS"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "PASANGKAN PERANGKAT BLUETOOTH SECARA MANUAL"
+
+msgid "DEFAULT"
+msgstr "BAWAAN"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "TETAPKAN TOMBOL PINTAS GLOBAL BARU"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "ANDA PUNYA 4 DETIK UNTUK MENEKAN TOMBOL PINTAS GLOBAL TEPAT 2 KALI"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "TIDAK ADA TOMBOL PINTAS GLOBAL TERDETEKSI"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "LEBIH DARI SATU TOMBOL PINTAS GLOBAL TERDETEKSI"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "PENGATURAN ANTARMUKA PENGGUNA"
@@ -1535,9 +1953,6 @@ msgstr "Mengatur resolusi tampilan. Tidak memengaruhi resolusi rendering."
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "GAME HALUS (FILTERING BILINEAR)"
-
-msgid "REWIND"
-msgstr "MEMUTAR ULANG"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1701,9 +2116,6 @@ msgstr "Sistem diinstall"
 msgid "All"
 msgstr "SEMUA"
 
-msgid "REFRESH"
-msgstr "SEGARKAN"
-
 msgid "refresh"
 msgstr "segarkan"
 
@@ -1724,9 +2136,6 @@ msgstr "INSTALL PADA DISK BARU"
 
 msgid "NETWORK REQUIRED"
 msgstr "JARINGAN DIPERLUKAN"
-
-msgid "SELECT"
-msgstr "PILIH"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "ARSITEKTUR TARGET"
@@ -1949,9 +2358,6 @@ msgstr "ZONA WAKTU"
 
 msgid "POWER SAVING MODE"
 msgstr "MODE HEMAT DAYA"
-
-msgid "DEFAULT"
-msgstr "BAWAAN"
 
 msgid "ENHANCED"
 msgstr "DITINGKATKAN"
@@ -2182,25 +2588,13 @@ msgstr "KEYBOARD"
 msgid "PLEASE WAIT..."
 msgstr "MOHON TUNGGU..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "PASANGKAN PAD BLUETOOTH SECARA OTOMATIS"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Mencari..."
 
-msgid "DEVICE OPTIONS"
-msgstr "OPSI PERANGKAT"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Baterai"
-
-msgid "DISCONNECT"
-msgstr "PUTUSKAN"
-
-msgid "CONNECT"
-msgstr "SAMBUNGKAN"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2224,9 +2618,6 @@ msgstr "NEGARA WI-FI"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "MENCARI JARINGAN WI-FI..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "TIDAK DITEMUKAN JARINGAN WI-FI"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2260,6 +2651,10 @@ msgstr "PENCARIAN CEPAT"
 msgid "CONFIGURATION"
 msgstr "KONFIGURASI"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CARI"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2269,9 +2664,9 @@ msgstr[0] "GAME {}"
 msgid "quick access"
 msgstr "AKSES CEPAT"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "CARI"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2425,30 +2820,6 @@ msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "{} GAMEPAD TERDETEKSI"
 
-msgid "D-PAD UP"
-msgstr "D-PAD ATAS"
-
-msgid "D-PAD DOWN"
-msgstr "D-PAD BAWAH"
-
-msgid "D-PAD LEFT"
-msgstr "D-PAD KIRI"
-
-msgid "D-PAD RIGHT"
-msgstr "D-PAD KANAN"
-
-msgid "LEFT SHOULDER"
-msgstr "BAHU KIRI (L1/LB)"
-
-msgid "RIGHT SHOULDER"
-msgstr "BAHU KANAN (R1/RB)"
-
-msgid "LEFT TRIGGER"
-msgstr "PEMICU KIRI (L2/LT)"
-
-msgid "RIGHT TRIGGER"
-msgstr "PEMICU KANAN (R2/RT)"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "TEKAN STIK KIRI (L3)"
@@ -2505,14 +2876,6 @@ msgid "select"
 msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD ATAS"
 
@@ -2529,20 +2892,28 @@ msgid "D-PAD RIGHT"
 msgstr "D-PAD KANAN"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "BAHU TANGAN KANAN-(R1)"
+msgid "START"
+msgstr "START"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "BAHU TANGAN KANAN-(R1)"
+msgid "SELECT"
+msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "PEMICU KIRI-(L2)"
+msgid "EAST"
+msgstr "TIMUR / KANAN"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "PEMICU KANAN-(R2)"
+msgid "SOUTH"
+msgstr "SELATAN / BAWAH"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "UTARA / ATAS"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "BARAT / KIRI"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2575,6 +2946,34 @@ msgstr "ANALOG KANAN, KIRI"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "ANALOG KANAN, KANAN"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "BAHU TANGAN KANAN-(R1)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "BAHU TANGAN KANAN-(R1)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "PEMICU KIRI-(L2)"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "PEMICU KANAN-(R2)"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "STIK KIRI TEKAN-(L3)"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "STIK KANAN TEKAN-(R3)"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "HOTKEY"
 
 msgctxt "joystick"
 msgid "start"

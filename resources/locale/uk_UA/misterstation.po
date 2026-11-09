@@ -97,6 +97,15 @@ msgstr "НЕМАЄ ПІДХОДЯЩИХ ІГР."
 msgid "PLEASE WAIT"
 msgstr "ЗАЧЕКАЙТЕ"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "СКАНУВАННЯ BLUETOOTH ЗАПУЩЕНО"
+
+msgid "SCANNING BLUETOOTH"
+msgstr "BLUETOOTH СКАНУВАННЯ"
+
+msgid "Searching for devices..."
+msgstr "Пошук контролерів…"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ЗАПИШІТЬ NFC-МІТКУ ДЛЯ ЦІЄЇ ГРИ"
 
@@ -178,6 +187,37 @@ msgstr "Шукати"
 msgid "accept result"
 msgstr "ПРИЙНЯТИ РЕЗУЛЬТАТ"
 
+msgid "BACK"
+msgstr "НАЗАД"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "НАЗАД"
+
+msgid "REMOVE ALL"
+msgstr "ВИДАЛИТИ ВСЕ"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "НЕ ЗНАЙДЕНО BLUETOOTH КОНТРОЛЛЕРІВ"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "ПРИСТРІЙ BLUETOOTH ВИДАЛЕНО"
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "ВИ ВПЕВНЕНІб ЩО БАЖАЄТЕ ВИДАЛИТИ '{}' ?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "ВИДАЛИТИ"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "СТВОРИТИ ПАРУ З BLUETOOTH ПРИСТРОЄМ"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "СТВОРИТИ ПАРУ"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "НАЛАШТУВАННЯ КОЛЕКЦІЇ ІГОР"
 
@@ -246,9 +286,6 @@ msgstr "ВІДОБРАЖАТИ ПОРОЖНІ СИСТЕМИ"
 msgid "UPDATE GAMELISTS"
 msgstr "ОНОВИТИ СПИСКИ ІГР"
 
-msgid "BACK"
-msgstr "НАЗАД"
-
 msgid "New Collection Name"
 msgstr "Назва нової колекції"
 
@@ -266,10 +303,6 @@ msgstr "АВТО-КОЛЕКЦІЇ ІГР"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "КОЛЕКЦІЇ ІГР"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "НАЗАД"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "НАЛАШТУВАННЯ КОНТРОЛЕРА"
@@ -415,6 +448,9 @@ msgstr "ЗАПУСК"
 msgid "launch"
 msgstr "ЗАПУСК"
 
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ВИ НЕ ПІДЄДНАННІ ДО ІНТЕРНЕТУ"
+
 msgid "NO GAMES FOUND"
 msgstr "НЕ ЗНАЙДЕНО ЖОДНОЇ ГРИ"
 
@@ -451,6 +487,9 @@ msgstr "РЕДАГУВАТИ МЕТАДАННІ ПАПКИ"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "РЕДАГУВАТИ МЕТАДАННІ"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "ПЕРЕГЛЯНУТИ ІНФОРМАЦІЮ ПРО КЕРУВАННЯ"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -541,6 +580,81 @@ msgstr "НАЛАШТУВАННЯ СЛАЙДШОУ ЗАСТАВКИ"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "НАЛАШТУВАННЯ СЛАЙДШОУ ЗАСТАВКИ"
+
+msgid "START"
+msgstr "ПОЧАТИ"
+
+msgid "SELECT"
+msgstr "ВИБІР"
+
+msgid "COMBINATIONS"
+msgstr "КОМБІНАЦІЇ"
+
+msgid "MOUSE CURSOR"
+msgstr "КУРСОР МИШІ"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "ЕМУЛЮВАТИ КУРСОР МИШІ"
+
+msgid "LEFT ANALOG STICK"
+msgstr "ЛІВИЙ АНАЛОГОВИЙ СТІК"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "ПРАВИЙ АНАЛОГОВИЙ СТІК"
+
+msgid "SAVE CHANGES?"
+msgstr "ЗБЕРЕГТИ ЗМІНИ?"
+
+msgid "ARE YOU SURE?"
+msgstr "ВИ ВПЕВНЕНІ?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "НАЛАШТУВАННЯ ГЕЙМПАДУ ДО КЛАВІАТУРИ"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "ОБРАТИ ДІЇ ДЛЯ ЗМІНИ"
+
+msgid "SAVE"
+msgstr "ЗБЕРЕГТИ"
+
+msgid "DELETE"
+msgstr "ВИДАЛИТИ"
+
+msgid "EDIT DESCRIPTION"
+msgstr "РЕДАГУВАТИ ОПИС"
+
+msgid "DELETE MAPPING"
+msgstr "ВИДАЛИТИ ПРИЗНАЧЕНІ КНОПКИ"
+
+msgid "ADD COMBINATION KEY"
+msgstr "ДОДАТИ КОМБІНАЦІЇ КНОПОК"
+
+msgid "HOTKEY"
+msgstr "ГАРЯЧА КНОПКА"
+
+msgid "PLAYER 1"
+msgstr "ГРАВЕЦЬ 1"
+
+msgid "PLAYER 2"
+msgstr "ГРАВЕЦЬ 2"
+
+msgid "PLAYER 3"
+msgstr "ГРАВЕЦЬ 3"
+
+msgid "PLAYER 4"
+msgstr "ГРАВЕЦЬ 4"
+
+msgid "MENU"
+msgstr "МЕНЮ"
+
+msgid "FILES"
+msgstr "ФАЙЛИ"
+
+msgid "REWIND"
+msgstr "ПЕРЕМОТКА"
+
+msgid "SCREENSHOT"
+msgstr "СКРІНШОТ"
 
 msgid "MAIN MENU"
 msgstr "ГОЛОВНЕ МЕНЮ"
@@ -716,9 +830,6 @@ msgstr "РІВЕНЬ ЖУРНАЛУ"
 msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
 msgstr "ОЧИСТИТИ ГЕЙМЛИСТ ТА ВИДАЛИТИ ДАННІ"
 
-msgid "ARE YOU SURE?"
-msgstr "ВИ ВПЕВНЕНІ?"
-
 msgid "RESET FILE EXTENSIONS"
 msgstr "СКИНУТИ РОЗШИРЕННЯ ФАЙЛІВ"
 
@@ -756,9 +867,6 @@ msgstr "ЗАСТАВКА"
 msgid "choose"
 msgstr "ВИБЕРІТЬ"
 
-msgid "SAVE CHANGES?"
-msgstr "ЗБЕРЕГТИ ЗМІНИ?"
-
 msgid "EDIT METADATA"
 msgstr "РЕДАГУВАТИ МЕТАДАННІ"
 
@@ -766,17 +874,71 @@ msgstr "РЕДАГУВАТИ МЕТАДАННІ"
 msgid "GENRES"
 msgstr "Жанри"
 
-msgid "SAVE"
-msgstr "ЗБЕРЕГТИ"
+msgid "FAILED"
+msgstr "ПОМИЛКА"
 
-msgid "DELETE"
-msgstr "ВИДАЛИТИ"
+msgid "AVAILABLE GAMES"
+msgstr "ДОСТУПНІ ІГРИ"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "НЕДОСТУПНІ ІГРИ"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "ПІД'ЄДНАТИСЬ ДО NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "ПРИЄДНАТИСЬ ДО ГРИ"
+
+msgid "WATCH GAME"
+msgstr "ПОДИВИТИСЬ ГРУ"
+
+msgid "REFRESH"
+msgstr "ОНОВИТИ"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "НЕВІДОМА ВЕРСІЯ ГРИ"
+
+msgid "DIFFERENT ROM"
+msgstr "ІНША ВЕРСІЯ ГРИ"
+
+msgid "SAME ROM"
+msgstr "ТА Ж САМА ГРА"
+
+msgid "UNAVAILABLE CORE"
+msgstr "НЕДОСТУПНЕ ЯДРО"
+
+msgid "NETPLAY SETTINGS"
+msgstr "НАЛАШТУВАННЯ NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "УВІМКНУТИ NETPLAY"
+
+msgid "NICKNAME"
+msgstr "НІК"
+
+msgid "PORT"
+msgstr "ПОРТ"
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "ПОКАЗАТИ НЕДОСТУПНІ ІГРИ"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Відобразити кімнати ігор, що відсутні на пристрої"
+
+msgid "GAME INDEXES"
+msgstr "ПЕРЕЛІК ІГОР"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "ІНДЕКСУВАТИ НОВІ ІГРИ ПРИ ЗАВАНТАЖЕННІ"
+
+msgid "INDEX GAMES"
+msgstr "ІНДЕКСУВАТИ ІГРИ"
+
+msgid "USE RELAY SERVER"
+msgstr "ВИКОРИСТОВУВАТИ РЕЛЕЙНИЙ СЕРВЕР"
 
 msgid "ALL"
 msgstr "УСІ"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "ВИ НЕ ПІДЄДНАННІ ДО ІНТЕРНЕТУ"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -803,23 +965,11 @@ msgstr "ВІДОБРАЖАТИ РЕТРОДОСЯГНЕННЯ В ГОЛОВНО�
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Переглянути статистику ваших РетроДосягненнь в головному меню! "
 
-msgid "GAME INDEXES"
-msgstr "ПЕРЕЛІК ІГОР"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "ІНДЕКСУВАТИ НОВІ ІГРИ ПРИ ЗАВАНТАЖЕННІ"
-
-msgid "INDEX GAMES"
-msgstr "ІНДЕКСУВАТИ ІГРИ"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "НЕМОЖЛИВО АКТИВУВАТИ РЕТРОДОСЯГНЕННЯ"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "ІНТЕГРОВАНІ"
-
-msgid "START"
-msgstr "ПОЧАТИ"
 
 #. Batocera: DELETE
 msgid "delete"
@@ -860,9 +1010,6 @@ msgstr "ІГРИ З ВІДСТУНІМ БУДЬ-ЯКИМ МЕДІА"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "ІГНОРУВАТИ НЕЩОДАВНІ"
-
-msgid "SCREENSHOT"
-msgstr "СКРІНШОТ"
 
 msgid "TITLE SCREENSHOT"
 msgstr "СКРІНШОТ ГОЛОВНОГО МЕНЮ"
@@ -1061,6 +1208,15 @@ msgstr "ВИКОРИСТАТИ ІНШЕ ВІДЕО"
 msgid "CUSTOM VIDEO DIRECTORY"
 msgstr "ПАПКА З ІНШИМИ ВІДЕО"
 
+msgid "INPUT MANUALLY"
+msgstr "ВВЕСТИ ВРУЧНУ"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "МЕРЕЖА WI-FI НЕ ЗНАЙДЕНА"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "ПОШУК МЕРЕЖІ WI-FI"
+
 msgid "SHOW CLOCK"
 msgstr "ПОКАЗАТИ ГОДИННИК"
 
@@ -1079,6 +1235,10 @@ msgstr "БЕЗПЕКА"
 msgid "STORAGE"
 msgstr "МІСЦЕ ЗБЕРЕЖЕННЯ"
 
+#. Batocera: default
+msgid "DEFAULT"
+msgstr "за замовчуванням"
+
 msgid "USER INTERFACE SETTINGS"
 msgstr "НАЛАШТУВАННЯ ІНТЕРФЕЙСУ КОРИСТУВАЧА"
 
@@ -1087,9 +1247,6 @@ msgstr "ВІДСУТНІ БІОСИ"
 
 msgid "VIDEO MODE"
 msgstr "ВІДЕО РЕЖИМ"
-
-msgid "REWIND"
-msgstr "ПЕРЕМОТКА"
 
 msgid "INTEGER SCALING (PIXEL PERFECT)"
 msgstr "ЦІЛЕ МАСШТАБУВАННЯ (ІДЕАЛЬНО)"
@@ -1175,9 +1332,6 @@ msgstr "Встановлені системи"
 msgid "All"
 msgstr "Усе"
 
-msgid "REFRESH"
-msgstr "ОНОВИТИ"
-
 msgid "refresh"
 msgstr "оновити"
 
@@ -1198,9 +1352,6 @@ msgstr "ВСТАНОВИТИ НА НОВИЙ НОСІЙ"
 
 msgid "NETWORK REQUIRED"
 msgstr "ПОТРІБНА МЕРЕЖА"
-
-msgid "SELECT"
-msgstr "ВИБІР"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "ЦІЛЬОВА АРХІТЕКТУРА"
@@ -1291,10 +1442,6 @@ msgstr "РІЗНЕ"
 
 msgid "UPDATE INSTALLED CONTENT"
 msgstr "ОНОВИТИ ВСТАНОВЛЕНИЙ КОНТЕНТ"
-
-#. Batocera: default
-msgid "DEFAULT"
-msgstr "за замовчуванням"
 
 msgid "ENHANCED"
 msgstr "РАЗГОРНУТИЙ"
@@ -1412,9 +1559,6 @@ msgstr "УВІМКНУТИ WI-FI"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ПОШУК МЕРЕЖІ WI-FI..."
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "МЕРЕЖА WI-FI НЕ ЗНАЙДЕНА"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "Завантаження…"
@@ -1441,13 +1585,13 @@ msgstr "ШВИДКИЙ ПОШУК"
 msgid "CONFIGURATION"
 msgstr "КОНФІГУРАЦІЯ"
 
-#. Batocera: QUICK ACCESS
-msgid "quick access"
-msgstr "ШВИДКИЙ ДОСТУП"
-
 #. Batocera: SEARCH
 msgid "search"
 msgstr "ПОШУК"
+
+#. Batocera: QUICK ACCESS
+msgid "quick access"
+msgstr "ШВИДКИЙ ДОСТУП"
 
 #. Batocera: FILES
 msgid "files"

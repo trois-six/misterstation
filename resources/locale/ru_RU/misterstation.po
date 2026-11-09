@@ -158,6 +158,15 @@ msgstr "НЕТ ПОДХОДЯЩИХ ИГР."
 msgid "PLEASE WAIT"
 msgstr "ПОДОЖДИТЕ"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "BLUETOOTH СКАНИРОВАНИЕ УЖЕ ЗАПУЩЕНО."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "BLUETOOTH СКАНИРОВАНИЕ"
+
+msgid "Searching for devices..."
+msgstr "Поиск устройств…"
+
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
@@ -253,6 +262,67 @@ msgstr "ПОИСК ДЛЯ"
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
 msgstr "ПРИНЯТЬ РЕЗУЛЬТАТ"
+
+msgid "DEVICE OPTIONS"
+msgstr "ОПЦИИ УСТРОЙСТВА"
+
+msgid "DISCONNECT"
+msgstr "ОТКЛЮЧИТЬ"
+
+msgid "CONNECT"
+msgstr "ПОДКЛЮЧИТЬ"
+
+msgid "FORGET"
+msgstr "ЗАБЫТЬ"
+
+msgid "BACK"
+msgstr "НАЗАД"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "ВЫ УВЕРЕНЫ, ЧТО ХОТИТЕ ЗАБЫТЬ '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "ВЫ УВЕРЕНЫ, ЧТО ХОТИТЕ ПОДКЛЮЧИТЬ '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "ВЫ УВЕРЕНЫ, ЧТО ХОТИТЕ ОТКЛЮЧИТЬ '{}' ?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "НАЗАД"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "СПИСОК BLUETOOTH УСТРОЙСТВ"
+
+msgid "REMOVE ALL"
+msgstr "УДАЛИТЬ ВСЕ"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "BLUETOOTH УСТРОЙСТВА НЕ НАЙДЕНЫ"
+
+msgid " (Connected)"
+msgstr " (Подключено)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "BLUETOOTH УСТРОЙСТВО УДАЛЕНО."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "ВЫ УВЕРЕНЫ, ЧТО ХОТИТЕ УДАЛИТЬ '{}'?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "УДАЛИТЬ"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "СОПРЯЖЕНИЕ BLUETOOTH УСТРОЙСТВ"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "CОПРЯЖЕНИЕ"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "НАСТРОЙКИ КОЛЛЕКЦИИ ИГР"
@@ -351,9 +421,6 @@ msgstr "ДОБАВЛЯТЬ/УДАЛЯТЬ ИГРЫ ИЗ ЗАСТАВКИ В"
 msgid "<DEFAULT>"
 msgstr "<ПО УМОЛЧАНИЮ>"
 
-msgid "BACK"
-msgstr "НАЗАД"
-
 msgid "New Collection Name"
 msgstr "Название новой коллекции"
 
@@ -383,10 +450,6 @@ msgstr "КОЛЛЕКЦИИ ИГР"
 
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "ДИНАМИЧЕСКИЕ КОЛЛЕКЦИИ ИГР"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "НАЗАД"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "НАСТРОЙКИ КОНТРОЛЛЕРА"
@@ -425,8 +488,17 @@ msgstr "ВКЛЮЧИТЬ BLUETOOTH"
 msgid "BEHAVIOR"
 msgstr "ПОВЕДЕНИЕ"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "ХОТКЕИ ДЖОЙСТИКОВ"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "ОГРАНИЧИТЬ ХОТКЕИ ДЖОЙСТИКОВ ТОЛЬКО ВЫХОДОМ"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "ГЛОБАЛЬНЫЕ ХОТКЕИ"
+
+msgid "KEYBOARDTOPADS"
+msgstr "KEYBOARDTOPADS"
 
 msgid "DISPLAY OPTIONS"
 msgstr "НАСТРОЙКИ ЭКРАНА"
@@ -646,6 +718,33 @@ msgstr "ТЕКУЩЕЕ ЯДРО НЕ СОВМЕСТИМО"
 msgid "COMPATIBLE CORE(S)"
 msgstr "СОВМЕСТИМЫЕ ЯДРА"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "ИЗМЕНИТЬ ПРОФИЛЬ PADTOKEY"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "СОЗДАТЬ ПРОФИЛЬ PADTOKEY"
+
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "НАЧАТЬ ИГРУ"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "ХОСТ NETPLAY ИГРЫ"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ВЫ НЕ ПОДКЛЮЧЕНЫ К СЕТИ"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "ПУБЛИЧНО АНОНСИРУЕМАЯ ИГРА"
+
+msgid "PLAYER PASSWORD"
+msgstr "ПАРОЛЬ ИГРОКА"
+
+msgid "VIEWER PASSWORD"
+msgstr "ПАРОЛЬ ЗРИТЕЛЯ"
+
 msgid "NO GAMES FOUND"
 msgstr "ИГР НЕ НАЙДЕНО"
 
@@ -669,6 +768,9 @@ msgstr "БЫСТРЫЕ СОХРАНЕНИЯ"
 
 msgid "OPEN"
 msgstr "ОТКРЫТЬ"
+
+msgid "START A NETPLAY GAME"
+msgstr "НАЧАТЬ NETPLAY ИГРУ"
 
 msgid "DELETE ITEM"
 msgstr "УДАЛИТЬ ОБЪЕКТ"
@@ -706,6 +808,9 @@ msgstr "РЕДАКТИРОВАТЬ МЕТАДАННЫЕ ПАПКИ"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "РЕДАКТИРОВАТЬ МЕТАДАННЫЕ"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "ПОСМОТРЕТЬ ДАННЫЕ PADTOKEY"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -875,6 +980,231 @@ msgstr "УВЕЛИЧИТЬ"
 #. Batocera: MOVE
 msgid "move"
 msgstr "ДВИГАТЬ"
+
+msgid "D-PAD UP"
+msgstr "D-PAD ВВЕРХ"
+
+msgid "D-PAD DOWN"
+msgstr "D-PAD ВНИЗ"
+
+msgid "D-PAD LEFT"
+msgstr "D-PAD ВЛЕВО"
+
+msgid "D-PAD RIGHT"
+msgstr "D-PAD ВПРАВО"
+
+msgid "START"
+msgstr "НАЧАТЬ"
+
+msgid "SELECT"
+msgstr "ВЫБОР"
+
+msgid "EAST"
+msgstr "ВОСТОК"
+
+msgid "SOUTH"
+msgstr "ЮГ"
+
+msgid "NORTH"
+msgstr "СЕВЕР"
+
+msgid "WEST"
+msgstr "ЗАПАД"
+
+msgid "LEFT ANALOG UP"
+msgstr "ЛЕВЫЙ АНАЛОГ ВВЕРХ"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "ЛЕВЫЙ АНАЛОГ ВНИЗ"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "ЛЕВЫЙ АНАЛОГ ВЛЕВО"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "ЛЕВЫЙ АНАЛОГ ВПРАВО"
+
+msgid "RIGHT ANALOG UP"
+msgstr "ПРАВЫЙ АНАЛОГ ВВЕРХ"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "ПРАВЫЙ АНАЛОГ ВНИЗ"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "ПРАВЫЙ АНАЛОГ ВЛЕВО"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ПРАВЫЙ АНАЛОГ ВПРАВО"
+
+msgid "LEFT SHOULDER"
+msgstr "ЛЕВЫЙ БАМПЕР"
+
+msgid "RIGHT SHOULDER"
+msgstr "ПРАВЫЙ БАМПЕР"
+
+msgid "LEFT TRIGGER"
+msgstr "ЛЕВЫЙ ТРИГГЕР"
+
+msgid "RIGHT TRIGGER"
+msgstr "ПРАВЫЙ ТРИГГЕР"
+
+msgid "LEFT STICK PRESS"
+msgstr "НАЖАТИЕ ЛЕВОГО СТИКА"
+
+msgid "RIGHT STICK PRESS"
+msgstr "НАЖАТИЕ ПРАВОГО СТИКА"
+
+msgid "COMBINATIONS"
+msgstr "КОМБИНАЦИИ"
+
+msgid "MOUSE CURSOR"
+msgstr "КУРСОР МЫШИ"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "ЭМУЛЯЦИЯ КУРСОРА МЫШИ"
+
+msgid "LEFT ANALOG STICK"
+msgstr "ЛЕВЫЙ СТИК"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "ПРАВЫЙ СТИК"
+
+msgid "SAVE CHANGES?"
+msgstr "СОХРАНИТЬ ИЗМЕНЕНИЯ?"
+
+msgid "ARE YOU SURE?"
+msgstr "ВЫ УВЕРЕНЫ?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "НАСТРОЙКИ PADTOKEY"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "ВЫБЕРИТЕ ДЕЙСТВИЯ ДЛЯ ИЗМЕНЕНИЯ"
+
+msgid "SAVE"
+msgstr "СОХРАНИТЬ"
+
+msgid "DELETE"
+msgstr "УДАЛИТЬ"
+
+msgid "EDIT DESCRIPTION"
+msgstr "ИЗМЕНИТЬ ОПИСАНИЕ"
+
+msgid "DELETE MAPPING"
+msgstr "УДАЛИТЬ СОПОСТАВЛЕНИЕ"
+
+msgid "ADD COMBINATION KEY"
+msgstr "ДОБАВИТЬ КОМБИНАЦИЮ"
+
+msgid "HOTKEY"
+msgstr "ГОРЯЧАЯ КНОПКА"
+
+msgid "PLAYER 1"
+msgstr "ИГРОК 1"
+
+msgid "PLAYER 2"
+msgstr "ИГРОК 2"
+
+msgid "PLAYER 3"
+msgstr "ИГРОК 3"
+
+msgid "PLAYER 4"
+msgstr "ИГРОК 4"
+
+msgid "HOTKEYS"
+msgstr "ГОРЯЧИЕ КЛАВИШИ (HOTKEYS)"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "КЛАВИШИ НАЗНАЧЕНЫ, НО ДЖОЙСТИК НЕ УКАЗАН"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "ДЖОЙСТИК УКАЗАН, НО КЛАВИШИ НЕ НАЗНАЧЕНЫ"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "ОТКЛЮЧИТЕ И СНОВА ПОДКЛЮЧИТЕ УСТРОЙСТВО ДЛЯ ПРИМЕНИЯ"
+
+msgid "JOYSTICK NAME"
+msgstr "НАЗВАНИЕ ДЖОЙСТИКА"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "НАЖМИТЕ ЛЮБУЮ КЛАВИШУ ИЛИ ПОДОЖДИТЕ 4 СЕК., ЧТОБЫ ОЧИСТИТЬ"
+
+msgid "OVERLAYS"
+msgstr "ОВЕРЛЕИ"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "ЦИКЛ ЯРКОСТИ"
+
+msgid "CONTROL CENTER"
+msgstr "ЦЕНТР УПРАВЛЕНИЯ"
+
+msgid "EXIT"
+msgstr "ВЫХОД"
+
+msgid "PAUSE"
+msgstr "ПАУЗА"
+
+msgid "MENU"
+msgstr "МЕНЮ"
+
+msgid "FILES"
+msgstr "ФАЙЛЫ"
+
+msgid "COIN"
+msgstr "МОНЕТА"
+
+msgid "FAST FORWARD"
+msgstr "ПЕРЕМОТКА ВПЕРЁД"
+
+msgid "NEXT DISK"
+msgstr "СЛЕДУЮЩИЙ ДИСК"
+
+msgid "NEXT SLOT"
+msgstr "СЛЕДУЮЩИЙ СЛОТ"
+
+msgid "PREVIOUS SLOT"
+msgstr "ПРЕДЫДУЩИЙ СЛОТ"
+
+msgid "SAVE STATE"
+msgstr "СОХРАНЕНИЕ"
+
+msgid "RESTORE STATE"
+msgstr "ЗАГРУЗКА"
+
+msgid "REWIND"
+msgstr "ПЕРЕМОТКА"
+
+msgid "SCREEN LAYOUT"
+msgstr "РАСПОЛОЖЕНИЕ ЭКРАНА"
+
+msgid "SCREENSHOT"
+msgstr "СКРИНШОТ"
+
+msgid "SWAP SCREEN"
+msgstr "ПЕРЕКЛЮЧИТЬ ЭКРАН"
+
+msgid "TRANSLATION"
+msgstr "ПЕРЕВОД"
+
+msgid "VOLUME DOWN"
+msgstr "УМЕНЬШИТЬ ГРОМКОСТЬ"
+
+msgid "VOLUME UP"
+msgstr "УВЕЛИЧИТЬ ГРОМКОСТЬ"
+
+msgid "VOLUME MUTE"
+msgstr "ВЫКЛЮЧИТЬ ЗВУК"
+
+msgid "START RECORDING"
+msgstr "НАЧАТЬ ЗАПИСЬ"
+
+msgid "STOP RECORDING"
+msgstr "ОСТАНОВИТЬ ЗАПИСЬ"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "ПЕРЕКЛЮЧЕНИЕ КЛАВИАТУРЫ"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "КЛАВИША НАЗНАЧЕНА ДВАЖДЫ"
 
 msgid "MAIN MENU"
 msgstr "ГЛАВНОЕ МЕНЮ"
@@ -1167,9 +1497,6 @@ msgstr "ОЧИСТИТЬ СПИСОК ИГР И УДАЛИТЬ НЕ ИСПОЛЬ
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "Удаляет неиспользуемые записи и очищает ссылки на отсутствующие медиа."
 
-msgid "ARE YOU SURE?"
-msgstr "ВЫ УВЕРЕНЫ?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "СБРОС СТАТИСТИКИ ИСП. ГЕЙМЛИСТОВ"
 
@@ -1274,9 +1601,6 @@ msgstr ""
 "НЕКОТОРЫЕ ФАЙЛЫ, РАСПОЛОЖЕНЫ ВНЕ ПАПКИ СО СПИСКОМ ИГР.\n"
 "ВЫ ХОТИТЕ СОЗДАТЬ КОПИЮ ЭТИХ ФАЙЛОВ В ПАПКУ СО СПИСКОМ ИГР?"
 
-msgid "SAVE CHANGES?"
-msgstr "СОХРАНИТЬ ИЗМЕНЕНИЯ?"
-
 msgid "EDIT METADATA"
 msgstr "РЕДАКТИРОВАТЬ МЕТАДАННЫЕ"
 
@@ -1286,11 +1610,116 @@ msgstr "ТЕГИ"
 msgid "GENRES"
 msgstr "ЖАНРЫ"
 
-msgid "SAVE"
-msgstr "СОХРАНИТЬ"
+msgid "FAILED"
+msgstr "НЕ УДАЛОСЬ"
 
-msgid "DELETE"
-msgstr "УДАЛИТЬ"
+msgid "LAN GAMES"
+msgstr "ИГРЫ ПО ЛОКАЛЬНОЙ СЕТИ"
+
+msgid "AVAILABLE GAMES"
+msgstr "ДОСТУПНЫЕ ИГРЫ"
+
+msgid "ONLINE GAMES"
+msgstr "СЕТЕВЫЕ ИГРЫ"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "НЕДОСТУПНЫЕ ИГРЫ"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "ПОДКЛЮЧИТЬСЯ К NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "ПРИСОЕДИНИТЬСЯ К ИГРЕ"
+
+msgid "WATCH GAME"
+msgstr "СМОТРЕТЬ ИГРУ"
+
+msgid "Select a game lobby to join"
+msgstr "Выберите лобби для присоединения"
+
+msgid "REFRESH"
+msgstr "ОБНОВИТЬ"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "НЕИЗВЕСТНАЯ ROM ВЕРСИЯ"
+
+msgid "DIFFERENT ROM"
+msgstr "ДРУГОЙ ROM"
+
+msgid "SAME ROM"
+msgstr "ОДИНАКОВЫЙ ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "НЕДОСТУПНОЕ ЯДРО"
+
+msgid "PARIS"
+msgstr "PARIS"
+
+msgid "OSAKA"
+msgstr "OSAKA"
+
+msgid "SEOUL"
+msgstr "SEOUL"
+
+msgid "NETPLAY SETTINGS"
+msgstr "НАСТРОЙКИ NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "ВКЛЮЧИТЬ NETPLAY"
+
+msgid "NICKNAME"
+msgstr "НИКНЕЙМ"
+
+msgid "PORT"
+msgstr "ПОРТ"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "АВТОМАТИЧЕСКИ СОЗДАВАТЬ ЛОББИ"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "Автоматически создает лобби Netplay при начале игры."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "ПОКАЗАТЬ ТОЛЬКО ИГРЫ RELAY-СЕРВЕРА"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Игры на relay-серверах имеют больше шансов на успешное подключение."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "ПОКАЗАТЬ НЕДОСТУПНЫЕ ИГРЫ"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Показать комнаты для игр, отсутствующие на данном устройстве."
+
+msgid "GAME INDEXES"
+msgstr "ИНДЕКСЫ ИГРЫ"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "ИНДЕКСИРОВАТЬ НОВЫЕ ИГРЫ ПРИ ЗАПУСКЕ"
+
+msgid "INDEX GAMES"
+msgstr "ИНДЕКСАЦИЯ ИГР"
+
+msgid "USE RELAY SERVER"
+msgstr "ИСПОЛЬЗОВАТЬ RELAY-СЕРВЕР"
+
+msgid "NEW YORK"
+msgstr "НЬЮ-ЙОРК"
+
+msgid "MADRID"
+msgstr "МАДРИД"
+
+msgid "MONTREAL"
+msgstr "МОНРЕАЛЬ"
+
+msgid "SAO PAULO"
+msgstr "САН-ПАУЛУ"
+
+msgid "CUSTOM"
+msgstr "ПОЛЬЗОВАТЕЛЬСКИЙ"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "ПОЛЬЗОВАТЕЛЬСКИЙ RELAY-СЕРВЕР"
 
 msgid "RANDOM COLLECTION"
 msgstr "СЛУЧАЙНАЯ КОЛЛЕКЦИЯ"
@@ -1318,9 +1747,6 @@ msgstr "ВСЕ"
 
 msgid "INCLUDE GAMES FROM"
 msgstr "ВКЛЮЧИТЬ ИГРЫ ИЗ"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "ВЫ НЕ ПОДКЛЮЧЕНЫ К СЕТИ"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1350,15 +1776,6 @@ msgstr "ПОКАЗЫВАТЬ РЕТРОДОСТИЖЕНИЯ В ГЛАВНОМ М
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Показать свою статистику RetroAchievements прямо из главного меню!"
 
-msgid "GAME INDEXES"
-msgstr "ИНДЕКСЫ ИГРЫ"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "ИНДЕКСИРОВАТЬ НОВЫЕ ИГРЫ ПРИ ЗАПУСКЕ"
-
-msgid "INDEX GAMES"
-msgstr "ИНДЕКСАЦИЯ ИГР"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "НЕВОЗМОЖНО АКТИВИРОВАТЬ РЕТРОДОСТИЖЕНИЯ:"
 
@@ -1370,9 +1787,6 @@ msgstr "ТОЛЬКО ОТСУТСТВУЮЩИЕ"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "ВЫБРАННЫЕ СИСТЕМЫ"
-
-msgid "START"
-msgstr "НАЧАТЬ"
 
 msgid "START NEW GAME"
 msgstr "НАЧАТЬ НОВУЮ ИГРУ"
@@ -1467,9 +1881,6 @@ msgstr "ИГРЫ С ОТСУТВУЮЩИМ МЕДИА"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "ИГНОРИРОВАТЬ НЕДАВНО ЗАСКРАПЛЕНЫЕ ИГРЫ"
-
-msgid "SCREENSHOT"
-msgstr "СКРИНШОТ"
 
 msgid "TITLE SCREENSHOT"
 msgstr "СКРИНШОТ ГЛАВНОГО МЕНЮ"
@@ -1830,6 +2241,15 @@ msgstr "РАСШИРЕНИЕ ПОЛЬЗ. ВИДЕО"
 msgid "GOT IT!"
 msgstr "ПОНЯТНО!"
 
+msgid "INPUT MANUALLY"
+msgstr "ВВОД ВРУЧНУЮ"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "СЕТЬ WI-FI НЕ НАЙДЕНА"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "ПОИСК WI-FI СЕТИ"
+
 msgid "ACCOUNTS"
 msgstr "АККАУНТЫ"
 
@@ -1884,6 +2304,27 @@ msgstr "ДАТА И ВРЕМЯ"
 msgid "UPDATES"
 msgstr "ОБНОВЛЕНИЯ"
 
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "АВТОМАТИЧЕСКОЕ СОПРЯЖЕНИЕ BLUETOOTH УСТРОЙСТВ"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "РУЧНОЕ СОПРЯЖЕНИЕ BLUETOOTH УСТРОЙСТВ"
+
+msgid "DEFAULT"
+msgstr "ПО УМОЛЧАНИЮ"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "НАЗНАЧИТЬ НОВЫЙ ГЛОБАЛЬНЫЙ ХОТКЕЙ"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "У ВАС ЕСТЬ 4 СЕК., ЧТОБЫ НАЖАТЬ ГЛОБАЛЬНЫЙ ХОТКЕЙ РОВНО 2 РАЗА"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "ГЛОБАЛЬНЫЙ ХОТКЕЙ НЕ ОБНАРУЖЕН"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "ОБНАРУЖЕНО БОЛЕЕ ОДНОГО ГЛОБАЛЬНОГО ХОТКЕЯ"
+
 msgid "USER INTERFACE SETTINGS"
 msgstr "НАСТРОЙКИ ИНТЕРФЕЙСА"
 
@@ -1935,9 +2376,6 @@ msgstr "Устанавливает разрешение дисплея. Не в�
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "СГЛАЖИВАНИЕ ИГР (БИЛИНЕЙНАЯ ФИЛЬТРАЦИЯ)"
-
-msgid "REWIND"
-msgstr "ПЕРЕМОТКА"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -2100,9 +2538,6 @@ msgstr "Установленные системы"
 msgid "All"
 msgstr "Все"
 
-msgid "REFRESH"
-msgstr "ОБНОВИТЬ"
-
 msgid "refresh"
 msgstr "обновить"
 
@@ -2123,9 +2558,6 @@ msgstr "УСТАНОВИТЬ НА НОВЫЙ ДИСК"
 
 msgid "NETWORK REQUIRED"
 msgstr "ТРЕБУЕТСЯ СЕТЬ"
-
-msgid "SELECT"
-msgstr "ВЫБОР"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "ЦЕЛЕВАЯ АРХИТЕКТУРА"
@@ -2348,9 +2780,6 @@ msgstr "ЧАСОВОЙ ПОЯС"
 
 msgid "POWER SAVING MODE"
 msgstr "РЕЖИМ ЭНЕРГОСБЕРЕЖЕНИЯ"
-
-msgid "DEFAULT"
-msgstr "ПО УМОЛЧАНИЮ"
 
 msgid "ENHANCED"
 msgstr "РАСШИРЕННЫЙ"
@@ -2696,9 +3125,6 @@ msgstr "АДАПТЕР BLUETOOTH"
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "СБРОСИТЬ USB-АДАПТЕР BLUETOOTH"
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "АВТОМАТИЧЕСКОЕ СОПРЯЖЕНИЕ BLUETOOTH УСТРОЙСТВ"
-
 msgid "PUT YOUR PAD IN PAIRING MODE"
 msgstr "ПЕРЕВЕДИТЕ ГЕЙМПАД В РЕЖИМ СОПРЯЖЕНИЯ"
 
@@ -2743,9 +3169,6 @@ msgstr ""
 "НЕ УДАЛОСЬ СБРОСИТЬ АДАПТЕР:\n"
 "{}"
 
-msgid "DEVICE OPTIONS"
-msgstr "ОПЦИИ УСТРОЙСТВА"
-
 msgid "ADDRESS"
 msgstr "АДРЕС"
 
@@ -2755,12 +3178,6 @@ msgstr "Батарея"
 
 msgid "TRUSTED"
 msgstr "ДОВЕРЕННОЕ"
-
-msgid "DISCONNECT"
-msgstr "ОТКЛЮЧИТЬ"
-
-msgid "CONNECT"
-msgstr "ПОДКЛЮЧИТЬ"
 
 msgid "FORGET THIS DEVICE"
 msgstr "ЗАБЫТЬ ЭТО УСТРОЙСТВО"
@@ -4040,9 +4457,6 @@ msgstr "ДОСТУПНЫЕ СЕТИ"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ПОИСК WI-FI СЕТИ..."
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "СЕТЬ WI-FI НЕ НАЙДЕНА"
-
 msgid "ADD A HIDDEN NETWORK"
 msgstr "ДОБАВИТЬ СКРЫТУЮ СЕТЬ"
 
@@ -4800,6 +5214,10 @@ msgstr "БЫСТРЫЙ ПОИСК"
 msgid "CONFIGURATION"
 msgstr "КОНФИГУРАЦИЯ"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ПОИСК"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -4811,9 +5229,9 @@ msgstr[2] "{} ИГР"
 msgid "quick access"
 msgstr "БЫСТРЫЙ ДОСТУП"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "ПОИСК"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -4995,18 +5413,6 @@ msgstr[0] "ОБНАРУЖЕН {} КОНТРОЛЛЕР"
 msgstr[1] "ОБНАРУЖЕНО {} КОНТРОЛЛЕРА"
 msgstr[2] "ОБНАРУЖЕНО {} КОНТРОЛЛЕРОВ"
 
-msgid "D-PAD UP"
-msgstr "D-PAD ВВЕРХ"
-
-msgid "D-PAD DOWN"
-msgstr "D-PAD ВНИЗ"
-
-msgid "D-PAD LEFT"
-msgstr "D-PAD ВЛЕВО"
-
-msgid "D-PAD RIGHT"
-msgstr "D-PAD ВПРАВО"
-
 msgid "BUTTON A / EAST"
 msgstr "КНОПКА A / ПРАВАЯ"
 
@@ -5019,18 +5425,6 @@ msgstr "КНОПКА X / ВЕРХНЯЯ"
 msgid "BUTTON Y / WEST"
 msgstr "КНОПКА Y / ЛЕВАЯ"
 
-msgid "LEFT SHOULDER"
-msgstr "ЛЕВЫЙ БАМПЕР"
-
-msgid "RIGHT SHOULDER"
-msgstr "ПРАВЫЙ БАМПЕР"
-
-msgid "LEFT TRIGGER"
-msgstr "ЛЕВЫЙ ТРИГГЕР"
-
-msgid "RIGHT TRIGGER"
-msgstr "ПРАВЫЙ ТРИГГЕР"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "НАЖАТИЕ ЛЕВОГО СТИКА"
@@ -5038,30 +5432,6 @@ msgstr "НАЖАТИЕ ЛЕВОГО СТИКА"
 #. Batocera: RIGHT STICK PRESS
 msgid "RIGHT THUMB"
 msgstr "НАЖАТИЕ ПРАВОГО СТИКА"
-
-msgid "LEFT ANALOG UP"
-msgstr "ЛЕВЫЙ АНАЛОГ ВВЕРХ"
-
-msgid "LEFT ANALOG DOWN"
-msgstr "ЛЕВЫЙ АНАЛОГ ВНИЗ"
-
-msgid "LEFT ANALOG LEFT"
-msgstr "ЛЕВЫЙ АНАЛОГ ВЛЕВО"
-
-msgid "LEFT ANALOG RIGHT"
-msgstr "ЛЕВЫЙ АНАЛОГ ВПРАВО"
-
-msgid "RIGHT ANALOG UP"
-msgstr "ПРАВЫЙ АНАЛОГ ВВЕРХ"
-
-msgid "RIGHT ANALOG DOWN"
-msgstr "ПРАВЫЙ АНАЛОГ ВНИЗ"
-
-msgid "RIGHT ANALOG LEFT"
-msgstr "ПРАВЫЙ АНАЛОГ ВЛЕВО"
-
-msgid "RIGHT ANALOG RIGHT"
-msgstr "ПРАВЫЙ АНАЛОГ ВПРАВО"
 
 msgid "HOTKEY ENABLE"
 msgstr "АКТИВАЦИЯ ХОТКЕЕВ"
@@ -5155,14 +5525,6 @@ msgid "select"
 msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "КРЕСТОВИНА - ВВЕРХ"
 
@@ -5179,20 +5541,28 @@ msgid "D-PAD RIGHT"
 msgstr "КРЕСТОВИНА - ВПРАВО"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "ЛЕВЫЙ БАМПЕР"
+msgid "START"
+msgstr "START"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "ПРАВЫЙ БАМПЕР"
+msgid "SELECT"
+msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "ЛЕВЫЙ ТРИГГЕР"
+msgid "EAST"
+msgstr "ВОСТОК (СПРАВА)"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "ПРАВЫЙ ТРИГГЕР"
+msgid "SOUTH"
+msgstr "ЮГ (СНИЗУ)"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "СЕВЕР (СВЕРХУ)"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "ЗАПАД (СЛЕВА)"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -5225,6 +5595,34 @@ msgstr "ПРАВЫЙ АНАЛОГ ВЛЕВО"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "ПРАВЫЙ АНАЛОГ ВПРАВО"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "ЛЕВЫЙ БАМПЕР"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "ПРАВЫЙ БАМПЕР"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "ЛЕВЫЙ ТРИГГЕР"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "ПРАВЫЙ ТРИГГЕР"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "НАЖАТИЕ НА ЛЕВЫЙ СТИК"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "НАЖАТИЕ НА ПРАВЫЙ СТИК"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "ХОТКЕЙ"
 
 msgctxt "joystick"
 msgid "start"

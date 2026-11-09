@@ -107,6 +107,15 @@ msgstr "INGEN SPILL MATCHER DISSE KRITERIENE."
 msgid "PLEASE WAIT"
 msgstr "VENNLIGST VENT"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "BLUETOOTH SKANNING PÅGÅR ALLEREDE."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "SKANNER BLUETOOTH"
+
+msgid "Searching for devices..."
+msgstr "Søker etter enheter…"
+
 msgid "CANCEL"
 msgstr "AVBRYT"
 
@@ -165,6 +174,67 @@ msgstr "SØK ETTER"
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
 msgstr "AKSEPTER RESULTAT"
+
+msgid "DEVICE OPTIONS"
+msgstr "ENHETSVALG"
+
+msgid "DISCONNECT"
+msgstr "FRAKOBLE"
+
+msgid "CONNECT"
+msgstr "TILKOBLE"
+
+msgid "FORGET"
+msgstr "GLEM"
+
+msgid "BACK"
+msgstr "TILBAKE"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "ER DU SIKKER PÅ AT DU VIL GLEMME '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "ER DU SIKKER PÅ AT DU VIL KOBLE TIL '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "ER DU SIKKER PÅ AT DU VIL KOBLE FRA '{}' ?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "TILBAKE"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "BLUETOOTH ENHETSLISTE"
+
+msgid "REMOVE ALL"
+msgstr "FJERN ALL"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "INGEN BLUETOOTH ENHETER FUNNET"
+
+msgid " (Connected)"
+msgstr " (Tilkoblet)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "BLUETOOTH ENHETER HAR BLITT SLETTET."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "ER DU SIKKER PÅ AT DU VIL SLETTE '{}'?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "FJERN"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "PAR EN BLUETOOTH ENHET"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "PAR"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "INNSTILLINGER FOR SPILL SAMLING"
@@ -236,9 +306,6 @@ msgstr "IKKE VIS GRUPPER MED KUN ETT SYSTEM"
 msgid "UPDATE GAMELISTS"
 msgstr "OPPDATER SPILLLISTE"
 
-msgid "BACK"
-msgstr "TILBAKE"
-
 msgid "New Collection Name"
 msgstr "Nytt navn på samling"
 
@@ -256,10 +323,6 @@ msgstr "AUTOMATISK SPILL SAMLINGER"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "EGENDEFINERT SPILLSAMLING"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "TILBAKE"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "KONTROLLINNSTILLINGER"
@@ -467,6 +530,33 @@ msgstr "NÅVÆRENDE KJERNE ER IKKE KOMPATIBEL"
 msgid "COMPATIBLE CORE(S)"
 msgstr "KOMPATIBLE KJERNE(R)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "REDIGER PADTOKEY PROFIL"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "LAG PADTOKEY PROFIL"
+
+msgid "NETPLAY"
+msgstr "NETTSPILL"
+
+msgid "START GAME"
+msgstr "START SPILL"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "VERT ET NETTSPILL"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "DU ER IKKE KOBLET TIL ET NETTVERK"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "OFFENTLIG KUNNGJØR SPILLET"
+
+msgid "PLAYER PASSWORD"
+msgstr "SPILLER PASSORD"
+
+msgid "VIEWER PASSWORD"
+msgstr "SEERPASSORD"
+
 msgid "NO GAMES FOUND"
 msgstr "INGEN SPILL FUNNET"
 
@@ -490,6 +580,9 @@ msgstr "LAGRINGSTILSTAND"
 
 msgid "OPEN"
 msgstr "ÅPNE"
+
+msgid "START A NETPLAY GAME"
+msgstr "START ET NETTSPILL"
 
 msgid "DELETE ITEM"
 msgstr "SLETT ELEMENT"
@@ -527,6 +620,9 @@ msgstr "REDIGER MAPPE METADATA"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "ENDRE DETTE SPILLETS METADATA"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "SE PAD TIL TASTATURINFORMASJON"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -639,6 +735,78 @@ msgstr "ZOOM IN"
 #. Batocera: MOVE
 msgid "move"
 msgstr "FLYTT"
+
+msgid "START"
+msgstr "START"
+
+msgid "SELECT"
+msgstr "VELG"
+
+msgid "COMBINATIONS"
+msgstr "KOMBINASJONER"
+
+msgid "MOUSE CURSOR"
+msgstr "MUSEPEKER"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EMULER MUSEPEKER"
+
+msgid "LEFT ANALOG STICK"
+msgstr "VENSTRE ANALOG PINNE"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "HØYRE ANALOG PINNE"
+
+msgid "SAVE CHANGES?"
+msgstr "LAGRE ENDRINGER?"
+
+msgid "ARE YOU SURE?"
+msgstr "ER DU SIKKER?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "PAD TIL TASTATUR KONFIGURASJON"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "VELG HANDLINGER SOM SKAL ENDRES"
+
+msgid "SAVE"
+msgstr "LAGRE"
+
+msgid "DELETE"
+msgstr "SLETT"
+
+msgid "EDIT DESCRIPTION"
+msgstr "REDIGER BESKRIVELSE"
+
+msgid "DELETE MAPPING"
+msgstr "SLETT KARTLEGGING"
+
+msgid "ADD COMBINATION KEY"
+msgstr "LEGG TIL KOMBINASJONSNØKKEL"
+
+msgid "PLAYER 1"
+msgstr "SPILLER 1"
+
+msgid "PLAYER 2"
+msgstr "SPILLER 2"
+
+msgid "PLAYER 3"
+msgstr "SPILLER 3"
+
+msgid "PLAYER 4"
+msgstr "SPILLER 4"
+
+msgid "MENU"
+msgstr "MENY"
+
+msgid "FILES"
+msgstr "FILER"
+
+msgid "REWIND"
+msgstr "SPOL TILBAKE"
+
+msgid "SCREENSHOT"
+msgstr "SKJERMBILDE"
 
 msgid "MAIN MENU"
 msgstr "HOVEDMENY"
@@ -867,9 +1035,6 @@ msgstr "RENS SPILLISTER OG FJERN UBRUKTE MEDIER"
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "Fjern ubrukte oppføringer, og fjern referanser til manglende medier."
 
-msgid "ARE YOU SURE?"
-msgstr "ER DU SIKKER?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "TILBAKESTILL BRUKSDATA FOR SPILL-LISTER"
 
@@ -959,26 +1124,104 @@ msgstr ""
 "NOEN FILER DU LINKET TIL ER PLASSERT UTENFOR SPILLLISTE-BANEN.\n"
 "VIL DU BRUKE EN KOPI AV DISSE FILENE RELATIVT TIL SPILLLISTEN?"
 
-msgid "SAVE CHANGES?"
-msgstr "LAGRE ENDRINGER?"
-
 msgid "EDIT METADATA"
 msgstr "ENDRE METADATA"
 
 msgid "GENRES"
 msgstr "SJANGRE"
 
-msgid "SAVE"
-msgstr "LAGRE"
+msgid "FAILED"
+msgstr "FEILET"
 
-msgid "DELETE"
-msgstr "SLETT"
+msgid "AVAILABLE GAMES"
+msgstr "TILGJENGELIGE SPILL"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "UTILGJENGELIG SPILL"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "KOBLE TIL NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "BLI MED I SPILLET"
+
+msgid "WATCH GAME"
+msgstr "SE PÅ SPILL"
+
+msgid "Select a game lobby to join"
+msgstr "Velg en spill-lobby å bli med i"
+
+msgid "REFRESH"
+msgstr "FORFRISKE"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "UKJENT ROM VERSJON"
+
+msgid "DIFFERENT ROM"
+msgstr "FORSKJELLIG FRA"
+
+msgid "SAME ROM"
+msgstr "SAMME ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "UTILGJENGELIG KJERNE"
+
+msgid "NETPLAY SETTINGS"
+msgstr "NETPLAY INNSTILLINGER"
+
+msgid "ENABLE NETPLAY"
+msgstr "AKTIVER NETPLAY"
+
+msgid "NICKNAME"
+msgstr "KALLENAVN"
+
+msgid "PORT"
+msgstr "PORT"
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "VIS KUN RELAY-SERVER SPILL"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Relay-server-spill har tilgangen større sjanse for å lykkes."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "VIS UTILGJENGELIGE SPILL"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Vis rom for spill som ikke finnes på denne maskinen."
+
+msgid "GAME INDEXES"
+msgstr "SPILL INDEKSER"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEKSER SPILL VED OPPSTART"
+
+msgid "INDEX GAMES"
+msgstr "INDEKSER SPILL"
+
+msgid "USE RELAY SERVER"
+msgstr "BRUK RELÆSERVER"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "EGENDEFINERT"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "EGENDEFINERT RELAY SERVER"
 
 msgid "ALL"
 msgstr "ALLE"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "DU ER IKKE KOBLET TIL ET NETTVERK"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1005,15 +1248,6 @@ msgstr "VIS RETROACHIEVEMENTS INNLEGG I HOVEDMENY"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Se RetroAchievements-statistikken din rett fra hovedmenyen!"
 
-msgid "GAME INDEXES"
-msgstr "SPILL INDEKSER"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "INDEKSER SPILL VED OPPSTART"
-
-msgid "INDEX GAMES"
-msgstr "INDEKSER SPILL"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "KUNNE IKKE AKTIVERE RETROACHIEVEMENTS:"
 
@@ -1025,9 +1259,6 @@ msgstr "KUN MANGLENDE"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "SYSTEMER INKLUDERT"
-
-msgid "START"
-msgstr "START"
 
 msgid "START NEW GAME"
 msgstr "START NYTT SPILL"
@@ -1091,9 +1322,6 @@ msgstr "SPILL SOM MANGLER ALL MEDIA"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "IGNORER NYLIG SKRAPEDE SPILL"
-
-msgid "SCREENSHOT"
-msgstr "SKJERMBILDE"
 
 msgid "TITLE SCREENSHOT"
 msgstr "Tittel skjermbilde"
@@ -1352,6 +1580,15 @@ msgstr "BRUK VIDEOER I UNDERMAPPER AV EGENDEFINERT MAPPE"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EGENDEFINERTE VIDEO FILENDELSER"
 
+msgid "INPUT MANUALLY"
+msgstr "MANUELL INNTASTING"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "INGEN WI-FI-NETTVERK FUNNET"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "SØKER WI-FI-NETTVERK"
+
 msgid "ACCOUNTS"
 msgstr "KONTOER"
 
@@ -1390,6 +1627,15 @@ msgstr "SIKKERHET"
 
 msgid "STORAGE"
 msgstr "LAGRING"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "PAR BLUETOOTH PAD-ER AUTOMATISK"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "PAR EN BLUETOOTH ENHET MANUELT"
+
+msgid "DEFAULT"
+msgstr "STANDARD"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "BRUKERGRENSESNITT INNSTILLINGER"
@@ -1443,9 +1689,6 @@ msgstr ""
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "GLATTE SPILL (BILINEÆRT FILTER)"
-
-msgid "REWIND"
-msgstr "SPOL TILBAKE"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1606,9 +1849,6 @@ msgstr "Installerte systemer"
 msgid "All"
 msgstr "Alle"
 
-msgid "REFRESH"
-msgstr "FORFRISKE"
-
 msgid "refresh"
 msgstr "oppdater"
 
@@ -1629,9 +1869,6 @@ msgstr "INSTALLER PÅ NY DISK"
 
 msgid "NETWORK REQUIRED"
 msgstr "NETTVERK KREVES"
-
-msgid "SELECT"
-msgstr "VELG"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "MÅLARKITEKTUR"
@@ -1830,9 +2067,6 @@ msgstr "TIDSSONE"
 
 msgid "POWER SAVING MODE"
 msgstr "STRØMSPARINGSMODUS"
-
-msgid "DEFAULT"
-msgstr "STANDARD"
 
 msgid "ENHANCED"
 msgstr "FORBEDRET"
@@ -2044,25 +2278,13 @@ msgstr "TASTATUR"
 msgid "PLEASE WAIT..."
 msgstr "VENNLIGST VENT..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "PAR BLUETOOTH PAD-ER AUTOMATISK"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Søker..."
 
-msgid "DEVICE OPTIONS"
-msgstr "ENHETSVALG"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batteri"
-
-msgid "DISCONNECT"
-msgstr "FRAKOBLE"
-
-msgid "CONNECT"
-msgstr "TILKOBLE"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2083,9 +2305,6 @@ msgstr "AKTIVER WI-FI"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "SØKER WI-FI-NETTVERK..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "INGEN WI-FI-NETTVERK FUNNET"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2119,6 +2338,10 @@ msgstr "RASKT SØK"
 msgid "CONFIGURATION"
 msgstr "KONFIGURASJON"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "SØK"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2129,9 +2352,9 @@ msgstr[1] "{} SPILL"
 msgid "quick access"
 msgstr "RASK TILGANG"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "SØK"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETTSPILL"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2336,14 +2559,6 @@ msgid "select"
 msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-PAD OPP"
 
@@ -2360,20 +2575,28 @@ msgid "D-PAD RIGHT"
 msgstr "D-PAD HØYRE"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "VENSTRE SKULDER"
+msgid "START"
+msgstr "START"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "HØYRE SKULDER"
+msgid "SELECT"
+msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "VENSTRE TRIGGER"
+msgid "EAST"
+msgstr "ØST"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "HØYRE TRIGGER"
+msgid "SOUTH"
+msgstr "SØR"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "NORD"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "VEST"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2406,6 +2629,34 @@ msgstr "HØYRE ANALOG VENSTRE"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "HØYRE ANALOG HØYRE"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "VENSTRE SKULDER"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "HØYRE SKULDER"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "VENSTRE TRIGGER"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "HØYRE TRIGGER"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "VENSTRE PINNE PRESS"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "HØYRE PINNE PRESS"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "HOTKEY"
 
 msgctxt "joystick"
 msgid "start"

@@ -90,19 +90,19 @@ msgstr "SØK ETTER"
 msgid "accept result"
 msgstr "AKSEPTER RESULTAT"
 
-msgid "OPTIONS"
-msgstr "VALG"
-
-#. Batocera: never
-msgid "NEVER"
-msgstr "aldri"
-
 msgid "BACK"
 msgstr "TILBAKE"
 
 #. Batocera: BACK
 msgid "back"
 msgstr "TILBAKE"
+
+msgid "OPTIONS"
+msgstr "VALG"
+
+#. Batocera: never
+msgid "NEVER"
+msgstr "aldri"
 
 msgid "CONTROLLER & BLUETOOTH SETTINGS"
 msgstr "KONTROLL INSTILLINGER"
@@ -178,6 +178,30 @@ msgstr "SKJERMSPARER ETTER"
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "SKJERMSPARER OPPFØRSEL"
 
+msgid "START"
+msgstr "START"
+
+msgid "SELECT"
+msgstr "VELG"
+
+msgid "SAVE CHANGES?"
+msgstr "LAGRE ENDRINGER?"
+
+msgid "SAVE"
+msgstr "LAGRE"
+
+msgid "DELETE"
+msgstr "SLETT"
+
+msgid "HOTKEY"
+msgstr "HURTIGTAST"
+
+msgid "MENU"
+msgstr "MENY"
+
+msgid "REWIND"
+msgstr "SPOL TILBAKE"
+
 msgid "MAIN MENU"
 msgstr "HOVED MENY"
 
@@ -252,26 +276,14 @@ msgstr "RASK AVSLUTTING"
 msgid "choose"
 msgstr "VELG"
 
-msgid "SAVE CHANGES?"
-msgstr "LAGRE ENDRINGER?"
-
 msgid "EDIT METADATA"
 msgstr "ENDRE METADATA"
-
-msgid "SAVE"
-msgstr "LAGRE"
-
-msgid "DELETE"
-msgstr "SLETT"
 
 msgid "USERNAME"
 msgstr "BRUKERNAVN"
 
 msgid "PASSWORD"
 msgstr "PASSORD"
-
-msgid "START"
-msgstr "START"
 
 #. Batocera: DELETE
 msgid "delete"
@@ -298,9 +310,6 @@ msgstr "NETTVERKSINSTILLINGER"
 msgid "SECURITY"
 msgstr "SIKKERHET"
 
-msgid "REWIND"
-msgstr "SPOL TILBAKE"
-
 msgid "START UPDATE"
 msgstr "START OPPDATERING"
 
@@ -309,9 +318,6 @@ msgstr "VERSJON"
 
 msgid "DISK USAGE"
 msgstr "HARDISK BRUK"
-
-msgid "SELECT"
-msgstr "VELG"
 
 msgid "IP ADDRESS"
 msgstr "IP ADRESSE"

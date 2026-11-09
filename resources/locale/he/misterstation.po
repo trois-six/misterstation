@@ -94,6 +94,12 @@ msgstr "אין משחק שמתאים לקריטריון."
 msgid "PLEASE WAIT"
 msgstr "נא להמתין"
 
+msgid "SCANNING BLUETOOTH"
+msgstr "סורק בלו-טות'"
+
+msgid "Searching for devices..."
+msgstr "מחפש התקנים"
+
 msgid "CANCEL"
 msgstr "ביטול"
 
@@ -129,6 +135,37 @@ msgstr "שחקנים:"
 
 msgid "DOWNLOADING"
 msgstr "מוריד"
+
+msgid "BACK"
+msgstr "הקודם"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "הקודם"
+
+msgid "REMOVE ALL"
+msgstr "הסר הכל"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "לא נמצא התקן בלו-טות'"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "התקן בלו-טות' נמחק."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "האם אתה בטוח שאתה רוצה למחוק את '{}'?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "הסרה"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "הצמדת בתקן בלו-טות'"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "חבר"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "הגדרות אוספי משחקים"
@@ -191,9 +228,6 @@ msgstr "הצג מערכות ללא משחקים"
 msgid "UPDATE GAMELISTS"
 msgstr "עדכן רשימת משחקים"
 
-msgid "BACK"
-msgstr "הקודם"
-
 msgid "New Collection Name"
 msgstr "שם לאוסף חדש"
 
@@ -208,10 +242,6 @@ msgstr "אוספי משחקים אוטומטיים"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "אוספי משחקים בהתאמה אישית"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "הקודם"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "הגדרות שלט"
@@ -362,6 +392,24 @@ msgstr "הפעל"
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "ליבה נוכחית אינה מתאימה"
 
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "התחל משחק"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "ארח משחק רשת"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "המערכת אינה מחוברת לרשת"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "הכרז ציבורית על משחק"
+
+msgid "PLAYER PASSWORD"
+msgstr "סיסמת שחקן"
+
 msgid "NO GAMES FOUND"
 msgstr "לא נמצאו משחקים"
 
@@ -414,6 +462,9 @@ msgstr "עריכת METADATA  של תיקיה"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "ערוך METADATA של משחק זה"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "צפייה במידע משטח למקלדת"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -507,6 +558,78 @@ msgstr "הגדרות מצגת שומר מסך"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "הגדרות מצגת שומר מסך"
+
+msgid "START"
+msgstr "התחלה"
+
+msgid "SELECT"
+msgstr "בחירה"
+
+msgid "COMBINATIONS"
+msgstr "צירופים"
+
+msgid "MOUSE CURSOR"
+msgstr "סמן העכבר"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "דימוי סמן עכבר"
+
+msgid "LEFT ANALOG STICK"
+msgstr "ג'ויסטיק ימין"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "ג'ויסטיק שמאל"
+
+msgid "SAVE CHANGES?"
+msgstr "שמירת שינויים ?"
+
+msgid "ARE YOU SURE?"
+msgstr "האם אתה בטוח?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "תצורת מקלדת למשטח"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "בחירת פעולות לשינוי"
+
+msgid "SAVE"
+msgstr "שמירה"
+
+msgid "DELETE"
+msgstr "מחיקה"
+
+msgid "EDIT DESCRIPTION"
+msgstr "עריכת תיאור"
+
+msgid "DELETE MAPPING"
+msgstr "מחיקת מיפוי"
+
+msgid "ADD COMBINATION KEY"
+msgstr "הוסף מקש צירופים"
+
+msgid "PLAYER 1"
+msgstr "שחקן 1"
+
+msgid "PLAYER 2"
+msgstr "שחקן 2"
+
+msgid "PLAYER 3"
+msgstr "שחקן 3"
+
+msgid "PLAYER 4"
+msgstr "שחקן 4"
+
+msgid "MENU"
+msgstr "תפריט"
+
+msgid "FILES"
+msgstr "קבצים"
+
+msgid "REWIND"
+msgstr "החזרה לאחור"
+
+msgid "SCREENSHOT"
+msgstr "צילום מסך"
 
 msgid "MAIN MENU"
 msgstr "תפריט ראשי"
@@ -680,9 +803,6 @@ msgstr "כלים"
 msgid "LOG LEVEL"
 msgstr "רמת חיבור"
 
-msgid "ARE YOU SURE?"
-msgstr "האם אתה בטוח?"
-
 msgid "RESET FILE EXTENSIONS"
 msgstr "איפוס סיומות קבצים"
 
@@ -717,24 +837,69 @@ msgstr "הפעלת שומר מסך"
 msgid "choose"
 msgstr "בחירה"
 
-msgid "SAVE CHANGES?"
-msgstr "שמירת שינויים ?"
-
 #. Batocera: Genres
 msgid "GENRES"
 msgstr "ז'אנרים"
 
-msgid "SAVE"
-msgstr "שמירה"
+msgid "FAILED"
+msgstr "נכשל"
 
-msgid "DELETE"
-msgstr "מחיקה"
+msgid "AVAILABLE GAMES"
+msgstr "משחקים זמנים"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "משחקים לא זמינים"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "התחברות לרשת NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "הצטרפות למשחק"
+
+msgid "WATCH GAME"
+msgstr "צפייה במשחק"
+
+msgid "Select a game lobby to join"
+msgstr "בחר לובי משחק בכדי להתחבר"
+
+msgid "REFRESH"
+msgstr "ריענון"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "גרסה לא ידועה ROM"
+
+msgid "DIFFERENT ROM"
+msgstr "ROM אחר"
+
+msgid "SAME ROM"
+msgstr "אותו ה ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "ליבה לא זמינה"
+
+msgid "NETPLAY SETTINGS"
+msgstr "הגדרות NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "הפוך NETPLAY לזמין"
+
+msgid "NICKNAME"
+msgstr "כינוי"
+
+msgid "PORT"
+msgstr "יציאה"
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "הצג משחקים לא זמינים"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "הצג חדרי משחק שלא זמינים במכונה זו"
+
+msgid "GAME INDEXES"
+msgstr "אינדקס משחקים"
 
 msgid "ALL"
 msgstr "הכל"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "המערכת אינה מחוברת לרשת"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -748,12 +913,6 @@ msgstr "סיסמה"
 
 msgid "UNLOCK SOUND"
 msgstr "ביטול נעילת שמע"
-
-msgid "GAME INDEXES"
-msgstr "אינדקס משחקים"
-
-msgid "START"
-msgstr "התחלה"
 
 msgid "START NEW GAME"
 msgstr "התחלת משחק חדש"
@@ -792,9 +951,6 @@ msgstr "3 חודשים אחורה"
 
 msgid "LAST YEAR"
 msgstr "השנה"
-
-msgid "SCREENSHOT"
-msgstr "צילום מסך"
 
 msgid "TITLE SCREENSHOT"
 msgstr "צילום מסך מנצח"
@@ -974,6 +1130,15 @@ msgstr "שמאל"
 msgid "USE CUSTOM VIDEOS"
 msgstr "שימוש בסרטון בבחירה אישית"
 
+msgid "INPUT MANUALLY"
+msgstr "הזן ידנית"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "לא נמצאו רשתות אלחוטיות"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "סורק רשתות אלחוטיות"
+
 msgid "ACCOUNTS"
 msgstr "חשבונות"
 
@@ -1010,6 +1175,9 @@ msgstr "אבטחה"
 msgid "STORAGE"
 msgstr "איחסון"
 
+msgid "DEFAULT"
+msgstr "ברירת מחדל"
+
 msgid "USER INTERFACE SETTINGS"
 msgstr "הגדרות ממשק משתמש"
 
@@ -1021,9 +1189,6 @@ msgstr "שמירה/טעינה אוטומטית"
 
 msgid "VIDEO MODE"
 msgstr "מצד וידאו"
-
-msgid "REWIND"
-msgstr "החזרה לאחור"
 
 msgid "LATENCY REDUCTION"
 msgstr "הפחתת השהייה"
@@ -1100,9 +1265,6 @@ msgstr "אין חוסר BIOS"
 msgid "All"
 msgstr "הכל"
 
-msgid "REFRESH"
-msgstr "ריענון"
-
 #. Batocera: REFRESH
 msgid "refresh"
 msgstr "ריענון"
@@ -1124,9 +1286,6 @@ msgstr "התקנה על כונן חדש"
 
 msgid "NETWORK REQUIRED"
 msgstr "נדרש חיבור לרשת"
-
-msgid "SELECT"
-msgstr "בחירה"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "ארכיטקטורת יעד"
@@ -1220,9 +1379,6 @@ msgstr "איזור זמן"
 
 msgid "POWER SAVING MODE"
 msgstr "מצב חיסכון בסוללה"
-
-msgid "DEFAULT"
-msgstr "ברירת מחדל"
 
 msgid "ENHANCED"
 msgstr "משופר"
@@ -1328,9 +1484,6 @@ msgstr "הפוך WI-FI לזמין"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "סורק רשתות אלחוטיות..."
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "לא נמצאו רשתות אלחוטיות"
-
 #. Batocera: Loading...
 msgid "LOADING..."
 msgstr "טוען…"
@@ -1348,13 +1501,17 @@ msgstr "חיפוש מהיר"
 msgid "CONFIGURATION"
 msgstr "תצורה"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "חיפוש"
+
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "גישה מהירה "
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "חיפוש"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: FILES
 msgid "files"

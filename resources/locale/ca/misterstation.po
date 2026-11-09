@@ -110,6 +110,15 @@ msgstr "NO HI HA CAP JOC QUE COMPLEIXI AQUESTS CRITERIS."
 msgid "PLEASE WAIT"
 msgstr "ESPERI SI US PLAU"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "L’ESCANEIG BLUETOOTH JA ESTÀ ACTIU."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "ESCANEJANT BLUETOOTH"
+
+msgid "Searching for devices..."
+msgstr "Buscant comandaments…"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ESCRIURE UNA TARGETA NFC PER AQUEST JOC"
 
@@ -191,6 +200,67 @@ msgstr "CERCA PER"
 msgid "accept result"
 msgstr "ACCEPTA EL RESULTAT"
 
+msgid "DEVICE OPTIONS"
+msgstr "OPCIONS DE DISPOSITIU"
+
+msgid "DISCONNECT"
+msgstr "DESCONNECTAR"
+
+msgid "CONNECT"
+msgstr "CONNECTAR"
+
+msgid "FORGET"
+msgstr "OBLIDAR"
+
+msgid "BACK"
+msgstr "ENRERE"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "ESTÀS SEGUR DE VOLER OBLIDAR ‘{}’?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "ESTÀS SEGUR DE VOLER CONNECTAR ‘{}’?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "ESTÀS SEGUR DE VOLER DESCONNECTAR ‘{}’?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "ENRERE"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "LLISTA DE DISPOSITIUS BLUETOOTH"
+
+msgid "REMOVE ALL"
+msgstr "DESVINCULAR TOT"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "NO S’HA TROBAT CAP DISPOSITIU BLUETOOTH"
+
+msgid " (Connected)"
+msgstr " (Connectat)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "ELS DISPOSITIUS BLUETOOTH S'HAN ELIMINAT."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "ESTEU SEGURS DE VOLER ELIMINAR ‘{}’?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "DESINSTAL·LAR"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "APARELLAR UN DISPOSITIU BLUETOOTH"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "ENLLAÇAR"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "CONFIGURACIÓ DE COL·LECCIONS DE JOCS"
 
@@ -267,9 +337,6 @@ msgstr "NO MOSTRAR GRUPS AMB UN SOL SISTEMA"
 msgid "UPDATE GAMELISTS"
 msgstr "ACTUALITZAR LLISTES DE JOCS"
 
-msgid "BACK"
-msgstr "ENRERE"
-
 msgid "New Collection Name"
 msgstr "Nom de la nova col·lecció"
 
@@ -287,10 +354,6 @@ msgstr "COL·LECCIONS DE JOCS AUTOMÀTIQUES"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "COL·LECCIONS DE JOCS PERSONALITZADES"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "ENRERE"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "AJUSTOS DE COMADAMENT"
@@ -321,8 +384,17 @@ msgstr "ENCENDRE BLUETOOTH"
 msgid "BEHAVIOR"
 msgstr "COMPORTAMENT"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "DRECERES DEL COMANDAMENT"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "RESTRINGIR DRECERES DELS COMANDAMENTS PER SORTIR"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "DRECERES GLOBALS"
+
+msgid "KEYBOARDTOPADS"
+msgstr "TECLATS"
 
 msgid "DISPLAY OPTIONS"
 msgstr "OPCIONS DE VISUALITZACIÓ"
@@ -513,6 +585,33 @@ msgstr "EL NUCLI ACTUAL NO ÉS COMPATIBLE"
 msgid "COMPATIBLE CORE(S)"
 msgstr "NUCLI(S) COMPATIBLE(S)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "EDITAR PERFIL COMANDAMENT-A-TECLA"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "CREAR PERFIL COMANDAMENT-A-TECLA"
+
+msgid "NETPLAY"
+msgstr "NETPLAY"
+
+msgid "START GAME"
+msgstr "INICIAR JOC"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "ALLOTJAR UN JOC NETGAME"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NO ESTÀS CONNECTAT A CAP XARXA"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "MOSTRAR COM PARTIDA PÚBLICA"
+
+msgid "PLAYER PASSWORD"
+msgstr "CONTRASENYA DEL JUGADOR"
+
+msgid "VIEWER PASSWORD"
+msgstr "CONTRASENYA PER ESPECTADORS"
+
 msgid "NO GAMES FOUND"
 msgstr "NO S'HA TROBAT JOCS"
 
@@ -536,6 +635,9 @@ msgstr "ESTATS DESATS"
 
 msgid "OPEN"
 msgstr "OBRIR"
+
+msgid "START A NETPLAY GAME"
+msgstr "COMENÇAR UN JOC NETPLAY"
 
 msgid "DELETE ITEM"
 msgstr "ESBORRAR ELEMENT"
@@ -573,6 +675,9 @@ msgstr "EDITAR LA CARPETA DE METADADES"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "EDITAR LES METADADES DEL JOC"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "VEURE INFORMACIÓ DE COMANDAMENT A TECLAT"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -685,6 +790,207 @@ msgstr "APROPAR"
 #. Batocera: MOVE
 msgid "move"
 msgstr "MOURE"
+
+msgid "D-PAD UP"
+msgstr "D-PAD AMUNT"
+
+msgid "D-PAD DOWN"
+msgstr "D-PAD AVALL"
+
+msgid "D-PAD LEFT"
+msgstr "D-PAD ESQUERRA"
+
+msgid "D-PAD RIGHT"
+msgstr "D-PAD DRETA"
+
+msgid "START"
+msgstr "COMENÇA"
+
+msgid "SELECT"
+msgstr "SELECCIONAR"
+
+msgid "EAST"
+msgstr "EST"
+
+msgid "SOUTH"
+msgstr "SUD"
+
+msgid "NORTH"
+msgstr "NORD"
+
+msgid "WEST"
+msgstr "OEST"
+
+msgid "LEFT SHOULDER"
+msgstr "BOTÓ ESQUERRE (LB/R1)"
+
+msgid "RIGHT SHOULDER"
+msgstr "BOTÓ DRET (RB/R1)"
+
+msgid "LEFT TRIGGER"
+msgstr "GALLET ESQUERRE"
+
+msgid "RIGHT TRIGGER"
+msgstr "GALLET DRET"
+
+msgid "LEFT STICK PRESS"
+msgstr "PRESSIÓ ANALÒGIC ESQUERRE"
+
+msgid "RIGHT STICK PRESS"
+msgstr "PRESSIÓ ANALÒGIC DRET"
+
+msgid "COMBINATIONS"
+msgstr "COMBINACIONS"
+
+msgid "MOUSE CURSOR"
+msgstr "CURSOR DE RATOLÍ"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EMULAR EL CURSOR DEL RATOLÍ"
+
+msgid "LEFT ANALOG STICK"
+msgstr "STICK ANALÒGIC ESQUERRE"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "STICK ANALÒGIC DRET"
+
+msgid "SAVE CHANGES?"
+msgstr "VOLEU DESAR ELS CANVIS?"
+
+msgid "ARE YOU SURE?"
+msgstr "ESTÀS SEGUR?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "CONFIGURACIÓ DE COMANDAMENT A TECLAT"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "SELECCIONA LES ACCIONS A CANVIAR"
+
+msgid "SAVE"
+msgstr "DESAR"
+
+msgid "DELETE"
+msgstr "ESBORRAR"
+
+msgid "EDIT DESCRIPTION"
+msgstr "EDITAR DESCRIPCIÓ"
+
+msgid "DELETE MAPPING"
+msgstr "ELIMINA EL MAPATGE"
+
+msgid "ADD COMBINATION KEY"
+msgstr "AFEGIR COMBINACIÓ DE TECLES"
+
+msgid "HOTKEY"
+msgstr "BOTÓ DREÇERA"
+
+msgid "PLAYER 1"
+msgstr "JUGADOR 1"
+
+msgid "PLAYER 2"
+msgstr "JUGADOR 2"
+
+msgid "PLAYER 3"
+msgstr "JUGADOR 3"
+
+msgid "PLAYER 4"
+msgstr "JUGADOR 4"
+
+msgid "HOTKEYS"
+msgstr "DREÇERES"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "TECLES DEFINIDES, PERÒ COMANDAMENT NO NOMENAT"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "COMANDAMENT NOMENAT, PERÒ SENSE TECLES DEFINIDES"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "DESCONNECTA I CONNECTA DE NOU EL DISPOSITIU PER APLICAR"
+
+msgid "JOYSTICK NAME"
+msgstr "NOM DEL COMANDAMENT"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "PREM UNA TECLA, O ESPERA 4 SEGONS PER ESBORRAR"
+
+msgid "OVERLAYS"
+msgstr "SUPERPOSICIONS"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "CICLE DE BRILLANTOR"
+
+msgid "CONTROL CENTER"
+msgstr "CENTRE DE CONTROL"
+
+msgid "EXIT"
+msgstr "SORTIR"
+
+msgid "PAUSE"
+msgstr "PAUSA"
+
+msgid "MENU"
+msgstr "MENÚ"
+
+msgid "FILES"
+msgstr "ARXIUS"
+
+msgid "COIN"
+msgstr "MONEDA"
+
+msgid "FAST FORWARD"
+msgstr "AVANÇ RÀPID"
+
+msgid "NEXT DISK"
+msgstr "DISC SEGÜENT"
+
+msgid "NEXT SLOT"
+msgstr "RANURA SEGÜENT"
+
+msgid "PREVIOUS SLOT"
+msgstr "RANURA ANTERIOR"
+
+msgid "SAVE STATE"
+msgstr "DESAR ESTAT"
+
+msgid "RESTORE STATE"
+msgstr "CARREGAR ESTAT"
+
+msgid "REWIND"
+msgstr "REBOBINA"
+
+msgid "SCREEN LAYOUT"
+msgstr "DISENY DE PANTALLA"
+
+msgid "SCREENSHOT"
+msgstr "CAPTURA"
+
+msgid "SWAP SCREEN"
+msgstr "INTERCANVIAR PANTALLES"
+
+msgid "TRANSLATION"
+msgstr "TRADUCCIÓ"
+
+msgid "VOLUME DOWN"
+msgstr "BAIXAR VOLUM"
+
+msgid "VOLUME UP"
+msgstr "PUJAR VOLUM"
+
+msgid "VOLUME MUTE"
+msgstr "SILENCIAR"
+
+msgid "START RECORDING"
+msgstr "INICIAR GRAVACIÓ"
+
+msgid "STOP RECORDING"
+msgstr "PARAR GRAVACIÓ"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "ALTERNAR TECLATT"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "TECLA ASSIGNADA 2 COPS"
 
 msgid "MAIN MENU"
 msgstr "MENÚ PRINCIPAL"
@@ -916,9 +1222,6 @@ msgid "Remove unused entries, and clean references to missing medias."
 msgstr ""
 "Elimineu les entrades no utilitzades i netegeu les referències als mitjans que falten."
 
-msgid "ARE YOU SURE?"
-msgstr "ESTÀS SEGUR?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "RESTABLEIX LES DADES D'ÚS DE LES LLISTES DE JOCS"
 
@@ -1023,9 +1326,6 @@ msgstr ""
 "ALGUNS DELS ARXIUS QUE HA VINCULAT ESTÀN UBICATS FORA DE LA RUTA DE LLISTES DE JOCS.\n"
 "VOL USAR UNA CÒPIA D'AQUESTS ARXIUS RELATIVA A LA MATEIXA?"
 
-msgid "SAVE CHANGES?"
-msgstr "VOLEU DESAR ELS CANVIS?"
-
 msgid "EDIT METADATA"
 msgstr "EDICIÓ DE METADADES"
 
@@ -1035,17 +1335,119 @@ msgstr "ETIQUETES"
 msgid "GENRES"
 msgstr "GÈNERES"
 
-msgid "SAVE"
-msgstr "DESAR"
+msgid "FAILED"
+msgstr "HA FALLAT"
 
-msgid "DELETE"
-msgstr "ESBORRAR"
+msgid "LAN GAMES"
+msgstr "JOCS DE XARXA LOCAL"
+
+msgid "AVAILABLE GAMES"
+msgstr "JOCS DISPONIBLES"
+
+msgid "ONLINE GAMES"
+msgstr "JOCS ONLINE"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "JOCS NO DISPONIBLES"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "CONNECTAR A NETPLAY"
+
+msgid "JOIN GAME"
+msgstr "UNIR-SE A LA PARTIDA"
+
+msgid "WATCH GAME"
+msgstr "UNIR-SE COM A ESPECTADOR"
+
+msgid "Select a game lobby to join"
+msgstr "Seleccionar una sala de joc per unir-se"
+
+msgid "REFRESH"
+msgstr "ACTUALITZAR"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "VERSIÓ DESCONEGUDA DE LA ROM"
+
+msgid "DIFFERENT ROM"
+msgstr "LA ROM ÉS DIFERENT"
+
+msgid "SAME ROM"
+msgstr "LA ROM ÉS IGUAL"
+
+msgid "UNAVAILABLE CORE"
+msgstr "NUCLI NO DISPONIBLE"
+
+msgid "PARIS"
+msgstr "PARIS"
+
+msgid "OSAKA"
+msgstr "OSAKA"
+
+msgid "SEOUL"
+msgstr "SEÜL"
+
+msgid "NETPLAY SETTINGS"
+msgstr "AJUSTOS DE NETPLAY"
+
+msgid "ENABLE NETPLAY"
+msgstr "HABILITAR NETPLAY"
+
+msgid "NICKNAME"
+msgstr "SOBRENOM"
+
+msgid "PORT"
+msgstr "PORT"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "CREAR LOBBY AUTOMÀTICAMENT"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "Crea automàticament un lobby Netplay quan comença el joc."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "MOSTRAR NOMÉS JOCS RETRANSMITITS"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Els jocs retransmitits tenen més probabilitats d’accedir."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "MOSTRAR JOCS NO DISPONIBLES"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Mostrar sales de jocs no presents a Batocera."
+
+msgid "GAME INDEXES"
+msgstr "ÍNDEXS DE JOC"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEXAR JOCS NOUS EN INICIAR EL SISTEMA"
+
+msgid "INDEX GAMES"
+msgstr "INDEXAR JOCS"
+
+msgid "USE RELAY SERVER"
+msgstr "USAR SERVIDOR REPETIDOR"
+
+msgid "NEW YORK"
+msgstr "NOVA YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "PERSONALITZAT"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "SERVIDOR DE RETRANSMISSIÓ PERSONALITZAT"
 
 msgid "ALL"
 msgstr "TOTS"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "NO ESTÀS CONNECTAT A CAP XARXA"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1073,15 +1475,6 @@ msgid "View your RetroAchievements stats right from the main menu!"
 msgstr ""
 "Mostra les teves estadístiques de trofeus a la dreta del menú principal!"
 
-msgid "GAME INDEXES"
-msgstr "ÍNDEXS DE JOC"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "INDEXAR JOCS NOUS EN INICIAR EL SISTEMA"
-
-msgid "INDEX GAMES"
-msgstr "INDEXAR JOCS"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "NO ES PODEN ACTIVAR ELS TROFEUS:"
 
@@ -1093,9 +1486,6 @@ msgstr "NOMÉS NO TROBATS"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEMES INCLOSOS"
-
-msgid "START"
-msgstr "COMENÇA"
 
 msgid "START NEW GAME"
 msgstr "COMENÇAR NOVA PARTIDA"
@@ -1160,9 +1550,6 @@ msgstr "JOCS SENSE CAP CONTINGUT"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "IGNORAR JOCS AMB CONTINGUTS OBTINGUTS RECENTMENT"
-
-msgid "SCREENSHOT"
-msgstr "CAPTURA"
 
 msgid "TITLE SCREENSHOT"
 msgstr "CAPTURA DEL TÍTOL"
@@ -1457,6 +1844,15 @@ msgstr "USAR VIDEOS A SUBCARPETES DEL DIRECTORI PERSONALITZAT"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "PERSONALITZAR EXTENSIONES D'ARXIUS DE VIDEO"
 
+msgid "INPUT MANUALLY"
+msgstr "TECLEJAR MANUALMENT"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "NO S’HA TROBAR CAP XARXA WI-FI"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "BUSCANT XARXES WI-FI"
+
 msgid "ACCOUNTS"
 msgstr "COMPTE"
 
@@ -1498,6 +1894,27 @@ msgstr "SEGURETAT"
 
 msgid "STORAGE"
 msgstr "EMMAGATZEMATGE"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "ENLLAÇAR COMANDAMENTS BLUETOOTH AUTOMÀTICAMENT"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "ENLLAÇAR UN DISPOSITIU BLUETOOTH MANUALMENT"
+
+msgid "DEFAULT"
+msgstr "PER DEFECTE"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "DECLARAR UNA NOVA DREÇERA GLOBAL"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "TENS 4 SEGONS PER PITJAR 2 COPS LA DREÇERA GLOBAL"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "DREÇERA GLOBAL NO DETECTADA"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "S’HA DETECTAT MÉS D’UNA DREÇERA GLOBAL"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "AJUSTOS D'INTERFÍCIE D'USUARI"
@@ -1551,9 +1968,6 @@ msgstr ""
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "SUAVITZAR JOCS (FILTRE BILINEAR)"
-
-msgid "REWIND"
-msgstr "REBOBINA"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1717,9 +2131,6 @@ msgstr "Sistemes instal·lats"
 msgid "All"
 msgstr "Tots"
 
-msgid "REFRESH"
-msgstr "ACTUALITZAR"
-
 msgid "refresh"
 msgstr "actualitzar"
 
@@ -1740,9 +2151,6 @@ msgstr "INSTAL·LACIÓ EN UN NOU DISC"
 
 msgid "NETWORK REQUIRED"
 msgstr "ES REQUEREIX CONNEXIÓ A INTERNET"
-
-msgid "SELECT"
-msgstr "SELECCIONAR"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "ARQUITECTURA DE DESTINACIÓ"
@@ -1966,9 +2374,6 @@ msgstr "ZONA HORÀRIA"
 
 msgid "POWER SAVING MODE"
 msgstr "MODE D'ESTALVI ENERGÈTIC"
-
-msgid "DEFAULT"
-msgstr "PER DEFECTE"
 
 msgid "ENHANCED"
 msgstr "MILLORAT"
@@ -2202,25 +2607,13 @@ msgstr "TECLAT"
 msgid "PLEASE WAIT..."
 msgstr "ESPERI SI US PLAU..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "ENLLAÇAR COMANDAMENTS BLUETOOTH AUTOMÀTICAMENT"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Cercant..."
 
-msgid "DEVICE OPTIONS"
-msgstr "OPCIONS DE DISPOSITIU"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Bateria"
-
-msgid "DISCONNECT"
-msgstr "DESCONNECTAR"
-
-msgid "CONNECT"
-msgstr "CONNECTAR"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2247,9 +2640,6 @@ msgstr "PAÍS DE LA WI-FI"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "BUSCANT XARXES WI-FI..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "NO S’HA TROBAR CAP XARXA WI-FI"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2283,6 +2673,10 @@ msgstr "CERCA RÀPIDA"
 msgid "CONFIGURATION"
 msgstr "CONFIGURACIÓ"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CERCAR"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2293,9 +2687,9 @@ msgstr[1] "{} JOCS"
 msgid "quick access"
 msgstr "ACCÈS RÀPID"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "CERCAR"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "NETPLAY"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2451,30 +2845,6 @@ msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "S'HA DETECTAT {} COMANDAMENT"
 msgstr[1] "S'HA DETECTAT {} CONTROLADORS"
 
-msgid "D-PAD UP"
-msgstr "D-PAD AMUNT"
-
-msgid "D-PAD DOWN"
-msgstr "D-PAD AVALL"
-
-msgid "D-PAD LEFT"
-msgstr "D-PAD ESQUERRA"
-
-msgid "D-PAD RIGHT"
-msgstr "D-PAD DRETA"
-
-msgid "LEFT SHOULDER"
-msgstr "BOTÓ ESQUERRE (LB/R1)"
-
-msgid "RIGHT SHOULDER"
-msgstr "BOTÓ DRET (RB/R1)"
-
-msgid "LEFT TRIGGER"
-msgstr "GALLET ESQUERRE"
-
-msgid "RIGHT TRIGGER"
-msgstr "GALLET DRET"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "PRESSIÓ ANALÒGIC ESQUERRE"
@@ -2532,14 +2902,6 @@ msgid "select"
 msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "START"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELECT"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "CREU DIGITAL, AMUNT"
 
@@ -2556,20 +2918,28 @@ msgid "D-PAD RIGHT"
 msgstr "CREU DIGITAL, DRETA"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "L (BOTÓ SUPERIOR ESQUERRE)"
+msgid "START"
+msgstr "START"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "R (BOTÓ SUPERIOR DRET)"
+msgid "SELECT"
+msgstr "SELECT"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "GALLET ESQUERRE"
+msgid "EAST"
+msgstr "EST"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "GALLET DRET"
+msgid "SOUTH"
+msgstr "SUD"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "NORD"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "OEST"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2602,6 +2972,34 @@ msgstr "ANALÒGICA DRETA, ESQUERRA"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "ANALÒGICA DRETA, DRETA"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "L (BOTÓ SUPERIOR ESQUERRE)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "R (BOTÓ SUPERIOR DRET)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "GALLET ESQUERRE"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "GALLET DRET"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "BOTÓ PALANCA ESQUERRA"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "BOTÓ PALANCA DRETA"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "BOTÓ DRECERA"
 
 msgctxt "joystick"
 msgid "start"

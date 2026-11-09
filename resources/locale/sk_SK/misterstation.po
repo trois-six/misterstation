@@ -107,6 +107,15 @@ msgstr "Žiadne hry vyhovujúce kritériu."
 msgid "PLEASE WAIT"
 msgstr "Prosím čakajte"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "Hľadanie Bluetooth už beží."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "Prehľadávam Bluetooth"
+
+msgid "Searching for devices..."
+msgstr "Hľadám zariadenia…"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "Zapísať NFC značku pre túto hru"
 
@@ -188,6 +197,67 @@ msgstr "Hľadať"
 msgid "accept result"
 msgstr "Prijať výsledok"
 
+msgid "DEVICE OPTIONS"
+msgstr "Voľby zariadenia"
+
+msgid "DISCONNECT"
+msgstr "Odpojiť"
+
+msgid "CONNECT"
+msgstr "Pripojiť"
+
+msgid "FORGET"
+msgstr "Zabudnúť"
+
+msgid "BACK"
+msgstr "Späť"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "Určite chcete zabudnúť '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "Určite sa chcete pripojiť ku '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "Určite sa chcete odpojiť z '{}' ?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "Späť"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "Zoznam zariadení Bluetooth"
+
+msgid "REMOVE ALL"
+msgstr "Odstrániť všetko"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "Nenašli sa bluetooth zariadenia"
+
+msgid " (Connected)"
+msgstr " (Pripojené)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "Bluetooth zariadenia boli vymazané."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "Určite chcete odstrániť '{}' ?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "Odstrániť"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "Spárovať Bluetooth zariadenie"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "Spárovať"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "Nastavenie hernej kolekcie"
 
@@ -264,9 +334,6 @@ msgstr "Nezobrazovať skupiny s jedným systémom"
 msgid "UPDATE GAMELISTS"
 msgstr "Aktualizovať zoznamy hier"
 
-msgid "BACK"
-msgstr "Späť"
-
 msgid "New Collection Name"
 msgstr "Názov novej kolekcie"
 
@@ -284,10 +351,6 @@ msgstr "Automatické herné kolekcie"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "Vlastné herné kolekcie"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "Späť"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "Nastavenia ovládača"
@@ -318,8 +381,17 @@ msgstr "Povoliť Bluetooth"
 msgid "BEHAVIOR"
 msgstr "Správanie"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "Hotkey joysticku"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "Obmedziť ukončenie tlačidlami joysticku"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "Globálne hotkey"
+
+msgid "KEYBOARDTOPADS"
+msgstr "Klávesnica na tlačidlo"
 
 msgid "DISPLAY OPTIONS"
 msgstr "Voľby zobrazenia"
@@ -504,6 +576,33 @@ msgstr "Aktuálne jadro nie je kompatibilné"
 msgid "COMPATIBLE CORE(S)"
 msgstr "Kompatibilné jadro(á)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "Upraviť profil PadToKey"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "Vytvoriť profil Padtokey"
+
+msgid "NETPLAY"
+msgstr "Sieťová hra"
+
+msgid "START GAME"
+msgstr "Spustiť hru"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "Hostovať sieťovú hru"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "Nie ste pripojení k sieti"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "Verejne oznámiť hru"
+
+msgid "PLAYER PASSWORD"
+msgstr "Heslo hráča"
+
+msgid "VIEWER PASSWORD"
+msgstr "Heslo prezerača"
+
 msgid "NO GAMES FOUND"
 msgstr "Nenašli sa hry"
 
@@ -527,6 +626,9 @@ msgstr "Uložené pozície"
 
 msgid "OPEN"
 msgstr "Otvoriť"
+
+msgid "START A NETPLAY GAME"
+msgstr "Spustiť sieťovú hru"
 
 msgid "DELETE ITEM"
 msgstr "Vymazať položku"
@@ -564,6 +666,9 @@ msgstr "Upraviť metadáta priečinka"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "Upraviť metadáta tejto hry"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "Zobraziť informáciu o tlačidle na klávesnicu"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -676,6 +781,207 @@ msgstr "Priblížiť"
 #. Batocera: MOVE
 msgid "move"
 msgstr "Posunúť"
+
+msgid "D-PAD UP"
+msgstr "D-PAD hore"
+
+msgid "D-PAD DOWN"
+msgstr "D-PAD dolu"
+
+msgid "D-PAD LEFT"
+msgstr "D-PAD vľavo"
+
+msgid "D-PAD RIGHT"
+msgstr "D-PAD vpravo"
+
+msgid "START"
+msgstr "Spustiť"
+
+msgid "SELECT"
+msgstr "Vybrať"
+
+msgid "EAST"
+msgstr "Východ"
+
+msgid "SOUTH"
+msgstr "Juh"
+
+msgid "NORTH"
+msgstr "Sever"
+
+msgid "WEST"
+msgstr "Západ"
+
+msgid "LEFT SHOULDER"
+msgstr "Ľavé rameno"
+
+msgid "RIGHT SHOULDER"
+msgstr "Pravé rameno"
+
+msgid "LEFT TRIGGER"
+msgstr "Ľavý spúšťač"
+
+msgid "RIGHT TRIGGER"
+msgstr "Pravý spúšťač"
+
+msgid "LEFT STICK PRESS"
+msgstr "Stlačenie ľavej páčky"
+
+msgid "RIGHT STICK PRESS"
+msgstr "Stlačenie pravej páčky"
+
+msgid "COMBINATIONS"
+msgstr "Kombinácie"
+
+msgid "MOUSE CURSOR"
+msgstr "Kurzor myši"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "Emulovať kurzor myši"
+
+msgid "LEFT ANALOG STICK"
+msgstr "Ľavá analógová páčka"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "Pravá analógová páčka"
+
+msgid "SAVE CHANGES?"
+msgstr "Uložiť zmeny?"
+
+msgid "ARE YOU SURE?"
+msgstr "Ste si istí?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "Nastavenie tlačidla na klávesnicu"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "Vyberte akcie na zmenu"
+
+msgid "SAVE"
+msgstr "Uložiť"
+
+msgid "DELETE"
+msgstr "Vymazať"
+
+msgid "EDIT DESCRIPTION"
+msgstr "Upraviť popis"
+
+msgid "DELETE MAPPING"
+msgstr "Vymazať mapovanie"
+
+msgid "ADD COMBINATION KEY"
+msgstr "Pridať klávesu kombinácie"
+
+msgid "HOTKEY"
+msgstr "Hotkey"
+
+msgid "PLAYER 1"
+msgstr "Hráč 1"
+
+msgid "PLAYER 2"
+msgstr "Hráč 2"
+
+msgid "PLAYER 3"
+msgstr "Hráč 3"
+
+msgid "PLAYER 4"
+msgstr "Hráč 4"
+
+msgid "HOTKEYS"
+msgstr "Hotkeys"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "Tlačidlá definované, ale joystick nepomenovaný"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "Joystick pomenovaný, ale tlačidlá nedefinované"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "Odpojte a zapojte zariadenie na použitie"
+
+msgid "JOYSTICK NAME"
+msgstr "Názov joysticku"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "Stlačte tlačidlo alebo čakajte 4 sekundy na vymazanie"
+
+msgid "OVERLAYS"
+msgstr "Prekrytia"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "Cyklus jasu"
+
+msgid "CONTROL CENTER"
+msgstr "Ovládacie centrum"
+
+msgid "EXIT"
+msgstr "Koniec"
+
+msgid "PAUSE"
+msgstr "Pozastaviť"
+
+msgid "MENU"
+msgstr "Ponuka"
+
+msgid "FILES"
+msgstr "Súbory"
+
+msgid "COIN"
+msgstr "Minca"
+
+msgid "FAST FORWARD"
+msgstr "Posun dopredu"
+
+msgid "NEXT DISK"
+msgstr "Ďalší disk"
+
+msgid "NEXT SLOT"
+msgstr "Ďalší slot"
+
+msgid "PREVIOUS SLOT"
+msgstr "Predošlý slot"
+
+msgid "SAVE STATE"
+msgstr "Uložiť stav"
+
+msgid "RESTORE STATE"
+msgstr "Obnoviť stav"
+
+msgid "REWIND"
+msgstr "Pretočiť"
+
+msgid "SCREEN LAYOUT"
+msgstr "Rozloženie obrazovky"
+
+msgid "SCREENSHOT"
+msgstr "Snímka obrazovky"
+
+msgid "SWAP SCREEN"
+msgstr "Vymeniť obrazovky"
+
+msgid "TRANSLATION"
+msgstr "Preklad"
+
+msgid "VOLUME DOWN"
+msgstr "Stíšiť"
+
+msgid "VOLUME UP"
+msgstr "Zhlasniť"
+
+msgid "VOLUME MUTE"
+msgstr "Stlmiť zvuk"
+
+msgid "START RECORDING"
+msgstr "Spustiť záznam"
+
+msgid "STOP RECORDING"
+msgstr "Zastaviť záznam"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "Prepnúť klávesnicu"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "Klávesa priradená dvakrát"
 
 msgid "MAIN MENU"
 msgstr "Hlavná ponuka"
@@ -904,9 +1210,6 @@ msgstr "Vyčistiť zoznamy hier a odstrániť nepoužité médiá"
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "Odstrániť nepoužité položky a vyčistiť referencie na chýbajúce médiá."
 
-msgid "ARE YOU SURE?"
-msgstr "Ste si istí?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "Vynulovať údaje použitia zoznamov"
 
@@ -999,9 +1302,6 @@ msgstr ""
 "Niektoré súbory, ktoré ste prepojili, sa nachádzajú mimo cesty zoznamu hier.\n"
 "Chcete použiť kópiu týchto súborov relatívnú k zoznamu hier?"
 
-msgid "SAVE CHANGES?"
-msgstr "Uložiť zmeny?"
-
 msgid "EDIT METADATA"
 msgstr "Upraviť metadáta"
 
@@ -1011,17 +1311,119 @@ msgstr "Značky"
 msgid "GENRES"
 msgstr "Žánre"
 
-msgid "SAVE"
-msgstr "Uložiť"
+msgid "FAILED"
+msgstr "Zlyhalo"
 
-msgid "DELETE"
-msgstr "Vymazať"
+msgid "LAN GAMES"
+msgstr "LAN hry"
+
+msgid "AVAILABLE GAMES"
+msgstr "Dostupné hry"
+
+msgid "ONLINE GAMES"
+msgstr "Online hry"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "Nedostupné hry"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "Pripojiť k sieťovej hre"
+
+msgid "JOIN GAME"
+msgstr "Pripojiť k hre"
+
+msgid "WATCH GAME"
+msgstr "Sledovať hru"
+
+msgid "Select a game lobby to join"
+msgstr "Vyberte hernú miestnosť na pripojenie"
+
+msgid "REFRESH"
+msgstr "Obnoviť"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "Neznáma verzia ROM"
+
+msgid "DIFFERENT ROM"
+msgstr "Odlišný ROM"
+
+msgid "SAME ROM"
+msgstr "Rovnaký ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "Nedostupné jadro"
+
+msgid "PARIS"
+msgstr "Paríž"
+
+msgid "OSAKA"
+msgstr "Osaka"
+
+msgid "SEOUL"
+msgstr "Soul"
+
+msgid "NETPLAY SETTINGS"
+msgstr "Nastavenia netplay"
+
+msgid "ENABLE NETPLAY"
+msgstr "Povoliť sieťovú hru"
+
+msgid "NICKNAME"
+msgstr "Prezývka"
+
+msgid "PORT"
+msgstr "Port"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "Automaticky vytvoriť lobby"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "Automaticky vytvorí netplay lobby pri spustení hry."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "Zobraziť iba hry cez relay server"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Hry cez relay server majú väčšiu šancu na pripojenie."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "Zobraziť nedostupné hry"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Zobraziť miestnosti pre hry neprítomné na tomto stroji."
+
+msgid "GAME INDEXES"
+msgstr "Herné indexy"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "Indexovať nové hry pri spustení"
+
+msgid "INDEX GAMES"
+msgstr "Indexovať hry"
+
+msgid "USE RELAY SERVER"
+msgstr "Použiť Relay server"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
+
+msgid "CUSTOM"
+msgstr "Vlastné"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "Vlastný relay server"
 
 msgid "ALL"
 msgstr "Všetko"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "Nie ste pripojení k sieti"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1048,15 +1450,6 @@ msgstr "Zobraziť položku Retroachievements v hlavnej ponuke"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "Zobraziť vaše RetroAchievements štatistiky z hlavnej ponuky!"
 
-msgid "GAME INDEXES"
-msgstr "Herné indexy"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "Indexovať nové hry pri spustení"
-
-msgid "INDEX GAMES"
-msgstr "Indexovať hry"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "Nemôžem aktivovať RetroAchievementy:"
 
@@ -1068,9 +1461,6 @@ msgstr "Iba chýbajúce"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "Systémy zahrnuté"
-
-msgid "START"
-msgstr "Spustiť"
 
 msgid "START NEW GAME"
 msgstr "Spustiť novú hru"
@@ -1134,9 +1524,6 @@ msgstr "Hry bez žiadnych médií"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "Ignorovať nedávno vyhľadané hry"
-
-msgid "SCREENSHOT"
-msgstr "Snímka obrazovky"
 
 msgid "TITLE SCREENSHOT"
 msgstr "Titulná obrazovka"
@@ -1431,6 +1818,15 @@ msgstr "Použiť videá v podpriečinkoch aktuálneho adresára"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "Vlastné prípony súborov videa"
 
+msgid "INPUT MANUALLY"
+msgstr "Zadať ručne"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "Nenašli sa žiadne Wi-Fi siete"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "Hľadám Wi-Fi siete"
+
 msgid "ACCOUNTS"
 msgstr "Účty"
 
@@ -1469,6 +1865,27 @@ msgstr "Zabezpečenie"
 
 msgid "STORAGE"
 msgstr "Úložisko"
+
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "Spárovať Bluetooth ovládače automaticky"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "Spárovať Bluetooth zariadenie ručne"
+
+msgid "DEFAULT"
+msgstr "Predvolené"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "Nastaviť nový globálny hotkey"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "Máte 4 sekundy na stlačenie 2x globálneho hotkey"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "Nezistil sa globálny hotkey"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "Zistil sa viac ako jeden globálny hotkey"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "Nastavenia užívateľského rozhrania"
@@ -1521,9 +1938,6 @@ msgstr "Nastaví rozlíšenie obrazovky. Nemá vplyv na renderovacie rozlíšeni
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "Vyhladené hry (bilineárne filtrovanie)"
-
-msgid "REWIND"
-msgstr "Pretočiť"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1687,9 +2101,6 @@ msgstr "Nainštalované systémy"
 msgid "All"
 msgstr "Všetko"
 
-msgid "REFRESH"
-msgstr "Obnoviť"
-
 msgid "refresh"
 msgstr "obnoviť"
 
@@ -1710,9 +2121,6 @@ msgstr "Nainštalovať na nový disk"
 
 msgid "NETWORK REQUIRED"
 msgstr "Vyžaduje sa sieť"
-
-msgid "SELECT"
-msgstr "Vybrať"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "Cieľová architektúra"
@@ -1935,9 +2343,6 @@ msgstr "Časové pásmo"
 
 msgid "POWER SAVING MODE"
 msgstr "Šetriaci režim"
-
-msgid "DEFAULT"
-msgstr "Predvolené"
 
 msgid "ENHANCED"
 msgstr "Rozšírené"
@@ -2166,25 +2571,13 @@ msgstr "Klávesnica"
 msgid "PLEASE WAIT..."
 msgstr "Prosím čakajte..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "Spárovať Bluetooth ovládače automaticky"
-
 #. Batocera: Searching
 msgid "SEARCHING..."
 msgstr "Hľadám..."
 
-msgid "DEVICE OPTIONS"
-msgstr "Voľby zariadenia"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batéria"
-
-msgid "DISCONNECT"
-msgstr "Odpojiť"
-
-msgid "CONNECT"
-msgstr "Pripojiť"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
@@ -2208,9 +2601,6 @@ msgstr "Krajina WI-FI"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "Hľadám Wi-Fi siete..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "Nenašli sa žiadne Wi-Fi siete"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -2244,6 +2634,10 @@ msgstr "Rýchle hľadanie"
 msgid "CONFIGURATION"
 msgstr "Nastavenie"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "Hľadať"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -2255,9 +2649,9 @@ msgstr[2] "{} hier"
 msgid "quick access"
 msgstr "Rýchly prístup"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "Hľadať"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "Sieťová hra"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -2415,30 +2809,6 @@ msgstr[0] "{} gamepad zistený"
 msgstr[1] "{} gamepady zistené"
 msgstr[2] "{} gamepadov zistených"
 
-msgid "D-PAD UP"
-msgstr "D-PAD hore"
-
-msgid "D-PAD DOWN"
-msgstr "D-PAD dolu"
-
-msgid "D-PAD LEFT"
-msgstr "D-PAD vľavo"
-
-msgid "D-PAD RIGHT"
-msgstr "D-PAD vpravo"
-
-msgid "LEFT SHOULDER"
-msgstr "Ľavé rameno"
-
-msgid "RIGHT SHOULDER"
-msgstr "Pravé rameno"
-
-msgid "LEFT TRIGGER"
-msgstr "Ľavý spúšťač"
-
-msgid "RIGHT TRIGGER"
-msgstr "Pravý spúšťač"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "Stlačenie ľavej páčky"
@@ -2497,14 +2867,6 @@ msgid "select"
 msgstr "Vybrať"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "Spustiť"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "Vybrať"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "D-pad hore"
 
@@ -2521,20 +2883,28 @@ msgid "D-PAD RIGHT"
 msgstr "D-pad vpravo"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "Ľavé rameno"
+msgid "START"
+msgstr "Spustiť"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "Pravé rameno"
+msgid "SELECT"
+msgstr "Vybrať"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "Ľavý spúšťač"
+msgid "EAST"
+msgstr "VÝCHOD"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "Pravý spúšťač"
+msgid "SOUTH"
+msgstr "JUH"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "SEVER"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "ZÁPAD"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -2567,6 +2937,34 @@ msgstr "Pravý analóg vľavo"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "Pravý analóg vpravo"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "Ľavé rameno"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "Pravé rameno"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "Ľavý spúšťač"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "Pravý spúšťač"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "Stlačenie ľavej páčky"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "Stlačenie pravej páčky"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "Hotkey"
 
 msgctxt "joystick"
 msgid "start"

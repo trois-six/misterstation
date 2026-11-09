@@ -159,6 +159,15 @@ msgstr "NENHUM JOGO SE AJUSTA AO CRITÉRIO."
 msgid "PLEASE WAIT"
 msgstr "POR FAVOR, AGUARDE"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "O ESCANEAMENTO BLUETOOTH JÁ ESTÁ EM EXECUÇÃO."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "ESCANEANDO BLUETOOTH"
+
+msgid "Searching for devices..."
+msgstr "Procurando controles…"
+
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
@@ -254,6 +263,67 @@ msgstr "PROCURAR POR"
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
 msgstr "ACEITAR RESULTADOS"
+
+msgid "DEVICE OPTIONS"
+msgstr "OPÇÕES DO DISPOSITIVO"
+
+msgid "DISCONNECT"
+msgstr "DESCONECTAR"
+
+msgid "CONNECT"
+msgstr "CONECTAR"
+
+msgid "FORGET"
+msgstr "ESQUECER"
+
+msgid "BACK"
+msgstr "VOLTAR"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "VOCÊ TEM CERTEZA QUE QUER ESQUECER '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "VOCÊ TEM CERTEZA QUE QUER CONECTAR EM '{}' ?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "VOCÊ TEM CERTEZA QUE QUER DESCONECTAR DE '{}' ?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "VOLTAR"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "LISTA DE DISPOSITIVOS BLUETOOTH"
+
+msgid "REMOVE ALL"
+msgstr "REMOVER TODOS"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "NENHUM DISPOSITIVO BLUETOOTH ENCONTRADO"
+
+msgid " (Connected)"
+msgstr " (Conectado)"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "TODOS OS DISPOSITIVOS BLUETOOTH FORAM REMOVIDOS."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "TEM CERTEZA QUE DESEJA REMOVER '{}'?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "REMOVER"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "PAREAR DISPOSITIVO BLUETOOTH"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "EMPARELHAR"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "AJUSTES DA COLEÇÃO DE JOGOS"
@@ -352,9 +422,6 @@ msgstr "COLEÇÃO PARA ADICIONAR/REMOVER NA PROTEÇÃO DE TELA"
 msgid "<DEFAULT>"
 msgstr "<PADRÃO>"
 
-msgid "BACK"
-msgstr "VOLTAR"
-
 msgid "New Collection Name"
 msgstr "Novo Nome da Coleção"
 
@@ -384,10 +451,6 @@ msgstr "COLEÇÕES DE JOGO PERSONALIZADOS"
 
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "COLEÇÕES DE JOGOS DINÂMICAS"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "VOLTAR"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "AJUSTES DE CONTROLE"
@@ -426,8 +489,17 @@ msgstr "HABILITAR BLUETOOTH"
 msgid "BEHAVIOR"
 msgstr "COMPORTAMENTO"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "TECLAS DE ATALHO DO CONTROLE"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "RESTRINGIR AS TECLAS DE ATALHO DO CONTROLE PARA SAIR"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "TECLAS DE ATALHO GLOBAIS"
+
+msgid "KEYBOARDTOPADS"
+msgstr "TECLADO PARA CONTROLES (KEYBOARDTOPADS)"
 
 msgid "DISPLAY OPTIONS"
 msgstr "OPÇÕES DE EXIBIÇÃO"
@@ -647,6 +719,33 @@ msgstr "O NÚCLEO ATUAL NÃO É COMPATÍVEL"
 msgid "COMPATIBLE CORE(S)"
 msgstr "NÚCLEO(S) COMPATÍVEL(IS)"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "EDITAR PERFIL DE CONTROLE PARA TECLADO (PADTOKEY)"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "CRIAR PERFIL DE CONTROLE PARA TECLADO (PADTOKEY)"
+
+msgid "NETPLAY"
+msgstr "JOGOS EM REDE"
+
+msgid "START GAME"
+msgstr "INICIAR JOGO"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "ORGANIZAR JOGO EM REDE"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "NÃO ESTÁ CONECTADO A UMA REDE"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "ANUNCIAR PUBLICAMENTE O JOGO"
+
+msgid "PLAYER PASSWORD"
+msgstr "SENHA DO JOGADOR"
+
+msgid "VIEWER PASSWORD"
+msgstr "SENHA DE ESPECTADOR"
+
 msgid "NO GAMES FOUND"
 msgstr "NENHUM JOGO ENCONTRADO"
 
@@ -670,6 +769,9 @@ msgstr "ESTADOS DE SALVAMENTO"
 
 msgid "OPEN"
 msgstr "ABRIR"
+
+msgid "START A NETPLAY GAME"
+msgstr "INICIAR JOGO EM REDE"
 
 msgid "DELETE ITEM"
 msgstr "APAGAR ITEM"
@@ -707,6 +809,9 @@ msgstr "EDITAR PASTA DE INFORMAÇÕES"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "EDITAR AS INFORMAÇÕES DO JOGO"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "VISUALIZAR INFORMAÇÕES DO CONTROLE E TECLADO"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -876,6 +981,231 @@ msgstr "AMPLIAR MAIS"
 #. Batocera: MOVE
 msgid "move"
 msgstr "MOVER"
+
+msgid "D-PAD UP"
+msgstr "DIRECIONAL CIMA"
+
+msgid "D-PAD DOWN"
+msgstr "DIRECIONAL PARA CIMA"
+
+msgid "D-PAD LEFT"
+msgstr "DIRECIONAL PARA BAIXO"
+
+msgid "D-PAD RIGHT"
+msgstr "DIRECIONAL PARA DIREITA"
+
+msgid "START"
+msgstr "INICIAR"
+
+msgid "SELECT"
+msgstr "SELECIONAR"
+
+msgid "EAST"
+msgstr "LESTE"
+
+msgid "SOUTH"
+msgstr "SUL"
+
+msgid "NORTH"
+msgstr "NORTE"
+
+msgid "WEST"
+msgstr "OESTE"
+
+msgid "LEFT ANALOG UP"
+msgstr "ANALÓGICO ESQUERDO PARA CIMA"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "ANALÓGICO ESQUERDO PARA BAIXO"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "ANALÓGICO ESQUERDO PARA ESQUERDA"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "ANALÓGICO ESQUERDO PARA DIREITA"
+
+msgid "RIGHT ANALOG UP"
+msgstr "ANALÓGICO DIREITO PARA CIMA"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "ANALÓGICO DIREITO PARA BAIXO"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "ANALÓGICO DIREITO PARA ESQUERDA"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "ANALÓGICO DIREITO PARA DIREITA"
+
+msgid "LEFT SHOULDER"
+msgstr "SUPERIOR ESQUERDO"
+
+msgid "RIGHT SHOULDER"
+msgstr "SUPERIOR DIREITO"
+
+msgid "LEFT TRIGGER"
+msgstr "GATILHO ESQUERDO"
+
+msgid "RIGHT TRIGGER"
+msgstr "GATILHO DIREITO"
+
+msgid "LEFT STICK PRESS"
+msgstr "PRESSIONAR ALAVANCA ESQUERDA"
+
+msgid "RIGHT STICK PRESS"
+msgstr "PRESSIONAR ALAVANCA DIREITA"
+
+msgid "COMBINATIONS"
+msgstr "COMBINAÇÕES"
+
+msgid "MOUSE CURSOR"
+msgstr "CURSOR DO MOUSE"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EMULAR CURSOR DO MOUSE"
+
+msgid "LEFT ANALOG STICK"
+msgstr "ALAVANCA ANALÓGICA ESQUERDA"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "ALAVANCA ANALÓGICA DIREITA"
+
+msgid "SAVE CHANGES?"
+msgstr "SALVAR MODIFICAÇÕES?"
+
+msgid "ARE YOU SURE?"
+msgstr "TEM CERTEZA?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "AJUSTE DE CONTROLE PARA TECLADO (PADTOKEY)"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "SELECIONE AÇÕES PARA ALTERAR"
+
+msgid "SAVE"
+msgstr "SALVAR"
+
+msgid "DELETE"
+msgstr "EXCLUIR"
+
+msgid "EDIT DESCRIPTION"
+msgstr "EDITAR DESCRIÇÃO"
+
+msgid "DELETE MAPPING"
+msgstr "APAGAR MAPEAMENTO"
+
+msgid "ADD COMBINATION KEY"
+msgstr "ADICIONAR UMA COMBINAÇÃO DE TECLAS"
+
+msgid "HOTKEY"
+msgstr "TECLA DE ATALHO"
+
+msgid "PLAYER 1"
+msgstr "JOGADOR 1"
+
+msgid "PLAYER 2"
+msgstr "JOGADOR 2"
+
+msgid "PLAYER 3"
+msgstr "JOGADOR 3"
+
+msgid "PLAYER 4"
+msgstr "JOGADOR 4"
+
+msgid "HOTKEYS"
+msgstr "ATALHOS"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "TECLAS DEFINIDAS MAS CONTROLE NÃO NOMEADO"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "CONTROLE NOMEADO MAS TECLAS NÃO DEFINIDAS"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "DESCONECTE E RECONECTE O APARELHO PARA ATIVAR"
+
+msgid "JOYSTICK NAME"
+msgstr "NOME DO CONTROLE"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "APERTE UMA TECLA OU ESPERE 4 SEGUNDOS PARA LIMPAR"
+
+msgid "OVERLAYS"
+msgstr "INDICADORES"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "CICLO DE BRILHO"
+
+msgid "CONTROL CENTER"
+msgstr "CENTRO DE CONTROLE"
+
+msgid "EXIT"
+msgstr "SAIR"
+
+msgid "PAUSE"
+msgstr "PAUSAR"
+
+msgid "MENU"
+msgstr "MENU"
+
+msgid "FILES"
+msgstr "ARQUIVOS"
+
+msgid "COIN"
+msgstr "MOEDA"
+
+msgid "FAST FORWARD"
+msgstr "AVANÇO RÁPIDO"
+
+msgid "NEXT DISK"
+msgstr "PRÓXIMO DISCO"
+
+msgid "NEXT SLOT"
+msgstr "PRÓXIMO ESPAÇO"
+
+msgid "PREVIOUS SLOT"
+msgstr "ESPAÇO ANTERIOR"
+
+msgid "SAVE STATE"
+msgstr "ESTADO DE SALVAMENTO"
+
+msgid "RESTORE STATE"
+msgstr "CARREGAR ESTADO"
+
+msgid "REWIND"
+msgstr "REBOBINAR"
+
+msgid "SCREEN LAYOUT"
+msgstr "DISPOSIÇÃO DE TELA"
+
+msgid "SCREENSHOT"
+msgstr "CAPTURA DE TELA"
+
+msgid "SWAP SCREEN"
+msgstr "ALTERNAR TELA"
+
+msgid "TRANSLATION"
+msgstr "TRADUÇÃO"
+
+msgid "VOLUME DOWN"
+msgstr "DIMINUIR VOLUME"
+
+msgid "VOLUME UP"
+msgstr "AUMENTAR VOLUME"
+
+msgid "VOLUME MUTE"
+msgstr "SILENCIAR VOLUME"
+
+msgid "START RECORDING"
+msgstr "INICIAR GRAVAÇÃO"
+
+msgid "STOP RECORDING"
+msgstr "PARAR GRAVAÇÃO"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "ATIVAR TECLADO"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "TECLA ASSINALADA DUAS VEZES"
 
 msgid "MAIN MENU"
 msgstr "MENU PRINCIPAL"
@@ -1170,9 +1500,6 @@ msgid "Remove unused entries, and clean references to missing medias."
 msgstr ""
 "Remove entradas ausentes da lista de jogos e apaga arquivos de mídia não referenciados."
 
-msgid "ARE YOU SURE?"
-msgstr "TEM CERTEZA?"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "REDEFINIR DADOS DE USO DAS LISTAS DE JOGOS"
 
@@ -1278,9 +1605,6 @@ msgstr ""
 "ALGUNS ARQUIVOS VINCULADOS ESTÃO LOCALIZADOS FORA DO CAMINHO DA LISTA DE JOGOS.\n"
 "DESEJA USAR UMA CÓPIA DESTES ARQUIVOS RELACIONADOS A LISTA DE JOGOS ?"
 
-msgid "SAVE CHANGES?"
-msgstr "SALVAR MODIFICAÇÕES?"
-
 msgid "EDIT METADATA"
 msgstr "EDITAR INFORMAÇÕES"
 
@@ -1290,11 +1614,117 @@ msgstr "ETIQUETAS"
 msgid "GENRES"
 msgstr "GÊNEROS"
 
-msgid "SAVE"
-msgstr "SALVAR"
+msgid "FAILED"
+msgstr "FALHOU"
 
-msgid "DELETE"
-msgstr "EXCLUIR"
+msgid "LAN GAMES"
+msgstr "JOGOS EM LAN"
+
+msgid "AVAILABLE GAMES"
+msgstr "JOGOS DISPONÍVEIS"
+
+msgid "ONLINE GAMES"
+msgstr "JOGOS ONLINE"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "JOGOS INDISPONÍVEIS"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "CONECTE-SE AOS JOGOS EM REDE"
+
+msgid "JOIN GAME"
+msgstr "ENTRAR NO JOGO"
+
+msgid "WATCH GAME"
+msgstr "ASSISTIR O JOGO"
+
+msgid "Select a game lobby to join"
+msgstr "Seleciona uma sala de jogo para juntar-se"
+
+msgid "REFRESH"
+msgstr "ATUALIZAR"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "VERSÃO DE ROM DESCONHECIDA"
+
+msgid "DIFFERENT ROM"
+msgstr "ROM DIFERENTE"
+
+msgid "SAME ROM"
+msgstr "MESMA ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "NÚCLEO INDISPONÍVEL"
+
+msgid "PARIS"
+msgstr "PARIS"
+
+msgid "OSAKA"
+msgstr "OSAKA"
+
+msgid "SEOUL"
+msgstr "SEUL"
+
+msgid "NETPLAY SETTINGS"
+msgstr "AJUSTES DOS JOGOS EM REDE"
+
+msgid "ENABLE NETPLAY"
+msgstr "ATIVAR JOGOS EM REDE"
+
+msgid "NICKNAME"
+msgstr "APELIDO"
+
+msgid "PORT"
+msgstr "PORTA"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "CRIAR LOBBY AUTOMATICAMENTE"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr ""
+"Automaticamente cria um lobby Netplay quando estiver começando um jogo."
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "MOSTRAR APENAS JOGOS DO SERVIDOR"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "Os jogos em servidor têm uma chance maior de entrada bem-sucedida."
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "EXIBIR JOGOS INDISPONÍVEIS"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "Exibe salas para jogos que não estão presentes nesta máquina."
+
+msgid "GAME INDEXES"
+msgstr "ÍNDICES DO JOGO"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "INDEXAR NOVOS JOGOS NA INICIALIZAÇÃO"
+
+msgid "INDEX GAMES"
+msgstr "INDEXAR JOGOS"
+
+msgid "USE RELAY SERVER"
+msgstr "USAR SERVIDOR DE RETRANSMISSÃO"
+
+msgid "NEW YORK"
+msgstr "NOVA IORQUE"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SÃO PAULO"
+
+msgid "CUSTOM"
+msgstr "PERSONALIZAR"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "SERVIDOR PERSONALIZADO"
 
 msgid "RANDOM COLLECTION"
 msgstr "COLEÇÃO ALEATÓRIA"
@@ -1322,9 +1752,6 @@ msgstr "TODOS"
 
 msgid "INCLUDE GAMES FROM"
 msgstr "INCLUIR JOGOS DE"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "NÃO ESTÁ CONECTADO A UMA REDE"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1355,15 +1782,6 @@ msgid "View your RetroAchievements stats right from the main menu!"
 msgstr ""
 "Veja suas estatísticas do RetroAchievements diretamente no menu principal!"
 
-msgid "GAME INDEXES"
-msgstr "ÍNDICES DO JOGO"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "INDEXAR NOVOS JOGOS NA INICIALIZAÇÃO"
-
-msgid "INDEX GAMES"
-msgstr "INDEXAR JOGOS"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "INCAPAZ DE ATIVAR CONQUISTAS:"
 
@@ -1375,9 +1793,6 @@ msgstr "APENAS AUSENTES"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "SISTEMAS INCLUÍDOS"
-
-msgid "START"
-msgstr "INICIAR"
 
 msgid "START NEW GAME"
 msgstr "INICIAR NOVO JOGO"
@@ -1470,9 +1885,6 @@ msgstr "FALTANDO TODAS AS MÍDIAS"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "IGNORAR JOGOS COM MÍDIAS RECENTES"
-
-msgid "SCREENSHOT"
-msgstr "CAPTURA DE TELA"
 
 msgid "TITLE SCREENSHOT"
 msgstr "IMAGEM DO TÍTULO"
@@ -1833,6 +2245,15 @@ msgstr "EXTENSÕES DE ARQUIVOS DE VÍDEO PERSONALIZADOS"
 msgid "GOT IT!"
 msgstr "ENTENDI!"
 
+msgid "INPUT MANUALLY"
+msgstr "ENTRAR MANUALMENTE"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "NENHUMA REDE WI-FI ENCONTRADA"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "PESQUISANDO REDES WI-FI"
+
 msgid "ACCOUNTS"
 msgstr "CONTAS"
 
@@ -1887,6 +2308,28 @@ msgstr "DATA & HORA"
 msgid "UPDATES"
 msgstr "ATUALIZAÇÕES"
 
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "EMPARELHAR CONTROLES BLUETOOTH AUTOMATICAMENTE"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "EMPARELHAR UM DISPOSITIVO BLUETOOTH MANUALMENTE"
+
+msgid "DEFAULT"
+msgstr "PADRÃO"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "DECLARAR UMA NOVA TECLA DE ATALHO GLOBAL"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr ""
+"VOCÊ TEM 4 SEGUNDOS PARA PRESSIONAR EXATAMENTE 2 VEZES A TECLA DE ATALHO GLOBAL"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "NENHUMA TECLA DE ATALHO GLOBAL DETECTADA"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "MAIS DE UMA TECLA DE ATALHO GLOBAL DETECTADA"
+
 msgid "USER INTERFACE SETTINGS"
 msgstr "AJUSTES DE INTERFACE DO USUÁRIO"
 
@@ -1938,9 +2381,6 @@ msgstr "Define a resolução do monitor. Não afeta a resolução de renderizaç
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "JOGOS SUAVES (FILTRO BILINEAR)"
-
-msgid "REWIND"
-msgstr "REBOBINAR"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -2104,9 +2544,6 @@ msgstr "Sistemas instalados"
 msgid "All"
 msgstr "Todos"
 
-msgid "REFRESH"
-msgstr "ATUALIZAR"
-
 msgid "refresh"
 msgstr "atualizar"
 
@@ -2127,9 +2564,6 @@ msgstr "INSTALAR EM UM NOVO DISCO"
 
 msgid "NETWORK REQUIRED"
 msgstr "REDE NECESSÁRIA"
-
-msgid "SELECT"
-msgstr "SELECIONAR"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "ARQUITETURA ALVO"
@@ -2352,9 +2786,6 @@ msgstr "FUSO HORÁRIO"
 
 msgid "POWER SAVING MODE"
 msgstr "MODO DE ECONOMIA DE ENERGIA"
-
-msgid "DEFAULT"
-msgstr "PADRÃO"
 
 msgid "ENHANCED"
 msgstr "MELHORADO"
@@ -2700,9 +3131,6 @@ msgstr "ADAPTADOR BLUETOOTH"
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "REINICIAR O ADAPTADOR BLUETOOTH USB"
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "EMPARELHAR CONTROLES BLUETOOTH AUTOMATICAMENTE"
-
 msgid "PUT YOUR PAD IN PAIRING MODE"
 msgstr "COLOQUE SEU CONTROLE NO MODO DE PAREAMENTO"
 
@@ -2747,9 +3175,6 @@ msgstr ""
 "NÃO FOI POSSÍVEL REINICIAR O ADAPTADOR:\n"
 "{}"
 
-msgid "DEVICE OPTIONS"
-msgstr "OPÇÕES DO DISPOSITIVO"
-
 msgid "ADDRESS"
 msgstr "ENDEREÇO"
 
@@ -2759,12 +3184,6 @@ msgstr "Bateria"
 
 msgid "TRUSTED"
 msgstr "CONFIÁVEL"
-
-msgid "DISCONNECT"
-msgstr "DESCONECTAR"
-
-msgid "CONNECT"
-msgstr "CONECTAR"
 
 msgid "FORGET THIS DEVICE"
 msgstr "ESQUECER ESTE DISPOSITIVO"
@@ -4041,9 +4460,6 @@ msgstr "REDES DISPONÍVEIS"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "PESQUISANDO REDES WI-FI..."
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "NENHUMA REDE WI-FI ENCONTRADA"
-
 msgid "ADD A HIDDEN NETWORK"
 msgstr "ADICIONAR UMA REDE OCULTA"
 
@@ -4804,6 +5220,10 @@ msgstr "PESQUISA RÁPIDA"
 msgid "CONFIGURATION"
 msgstr "CONFIGURAÇÃO"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "PROCURAR"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -4814,9 +5234,9 @@ msgstr[1] "{} JOGOS"
 msgid "quick access"
 msgstr "ACESSO RÁPIDO"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "PROCURAR"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "JOGOS EM REDE"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -4996,18 +5416,6 @@ msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "{} CONTROLE DETECTADO"
 msgstr[1] "{} CONTROLES DETECTADOS"
 
-msgid "D-PAD UP"
-msgstr "DIRECIONAL CIMA"
-
-msgid "D-PAD DOWN"
-msgstr "DIRECIONAL PARA CIMA"
-
-msgid "D-PAD LEFT"
-msgstr "DIRECIONAL PARA BAIXO"
-
-msgid "D-PAD RIGHT"
-msgstr "DIRECIONAL PARA DIREITA"
-
 msgid "BUTTON A / EAST"
 msgstr "BOTÃO A / LESTE"
 
@@ -5020,18 +5428,6 @@ msgstr "BOTÃO X / NORTE"
 msgid "BUTTON Y / WEST"
 msgstr "BOTÃO Y / OESTE"
 
-msgid "LEFT SHOULDER"
-msgstr "SUPERIOR ESQUERDO"
-
-msgid "RIGHT SHOULDER"
-msgstr "SUPERIOR DIREITO"
-
-msgid "LEFT TRIGGER"
-msgstr "GATILHO ESQUERDO"
-
-msgid "RIGHT TRIGGER"
-msgstr "GATILHO DIREITO"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "PRESSIONAR ALAVANCA ESQUERDA"
@@ -5039,30 +5435,6 @@ msgstr "PRESSIONAR ALAVANCA ESQUERDA"
 #. Batocera: RIGHT STICK PRESS
 msgid "RIGHT THUMB"
 msgstr "PRESSIONAR ALAVANCA DIREITA"
-
-msgid "LEFT ANALOG UP"
-msgstr "ANALÓGICO ESQUERDO PARA CIMA"
-
-msgid "LEFT ANALOG DOWN"
-msgstr "ANALÓGICO ESQUERDO PARA BAIXO"
-
-msgid "LEFT ANALOG LEFT"
-msgstr "ANALÓGICO ESQUERDO PARA ESQUERDA"
-
-msgid "LEFT ANALOG RIGHT"
-msgstr "ANALÓGICO ESQUERDO PARA DIREITA"
-
-msgid "RIGHT ANALOG UP"
-msgstr "ANALÓGICO DIREITO PARA CIMA"
-
-msgid "RIGHT ANALOG DOWN"
-msgstr "ANALÓGICO DIREITO PARA BAIXO"
-
-msgid "RIGHT ANALOG LEFT"
-msgstr "ANALÓGICO DIREITO PARA ESQUERDA"
-
-msgid "RIGHT ANALOG RIGHT"
-msgstr "ANALÓGICO DIREITO PARA DIREITA"
 
 msgid "HOTKEY ENABLE"
 msgstr "ATIVAR TECLA DE ATALHO"
@@ -5155,14 +5527,6 @@ msgid "select"
 msgstr "SELEÇÃO"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "INICIAR"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "SELEÇÃO"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "DIRECIONAL PARA CIMA"
 
@@ -5179,20 +5543,28 @@ msgid "D-PAD RIGHT"
 msgstr "DIRECIONAL PARA DIREITA"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "SUPERIOR ESQUERDO"
+msgid "START"
+msgstr "INICIAR"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "SUPERIOR DIREITO"
+msgid "SELECT"
+msgstr "SELEÇÃO"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "GATILHO ESQUERDO"
+msgid "EAST"
+msgstr "LESTE"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "GATILHO DIREITO"
+msgid "SOUTH"
+msgstr "SUL"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "NORTE"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "OESTE"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -5225,6 +5597,34 @@ msgstr "ANALÓGICO DIREITO PARA ESQUERDA"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "ANALÓGICO DIREITO PARA DIREITA"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "SUPERIOR ESQUERDO"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "SUPERIOR DIREITO"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "GATILHO ESQUERDO"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "GATILHO DIREITO"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "PRESSIONAR ALAVANCA ESQUERDA"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "PRESSIONAR ALAVANCA DIREITA"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "TECLA DE ATALHO (HOTKEY)"
 
 msgctxt "joystick"
 msgid "start"

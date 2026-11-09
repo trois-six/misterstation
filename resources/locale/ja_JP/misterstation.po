@@ -158,6 +158,15 @@ msgstr "適合する ゲームが 見つかりませんでした。"
 msgid "PLEASE WAIT"
 msgstr "お待ちください"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "BLUETOOTH は現在、検出実行中です"
+
+msgid "SCANNING BLUETOOTH"
+msgstr "BLUETOOTH 検出中"
+
+msgid "Searching for devices..."
+msgstr "機器を検出中…"
+
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
@@ -253,6 +262,67 @@ msgstr "検索"
 #. Batocera: ACCEPT RESULT
 msgid "accept result"
 msgstr "結果を適用"
+
+msgid "DEVICE OPTIONS"
+msgstr "デバイスオプション"
+
+msgid "DISCONNECT"
+msgstr "接続解除"
+
+msgid "CONNECT"
+msgstr "接続"
+
+msgid "FORGET"
+msgstr "削除"
+
+msgid "BACK"
+msgstr "戻る"
+
+#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
+msgstr "'{}' を削除しますか？"
+
+#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
+msgstr "'{}'に接続しますか?"
+
+#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
+msgstr "'{}'を接続解除しますか?"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "戻る"
+
+msgid "BLUETOOTH DEVICE LIST"
+msgstr "BLUETOOTH デバイスリスト"
+
+msgid "REMOVE ALL"
+msgstr "すべて削除"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "ペアリングしていません"
+
+msgid " (Connected)"
+msgstr "(接続中）"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "BLUETOOTH デバイスを削除しました"
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "'{}' を削除してもよろしいですか？"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "削除"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "BLUETOOTH デバイスのペアリング"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "ペアリング中"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "ゲームコレクション設定"
@@ -351,9 +421,6 @@ msgstr "スクリーンセーバー中のゲーム追加/削除先"
 msgid "<DEFAULT>"
 msgstr "<標準>"
 
-msgid "BACK"
-msgstr "戻る"
-
 msgid "New Collection Name"
 msgstr "新規コレクション名"
 
@@ -383,10 +450,6 @@ msgstr "マイコレクション"
 
 msgid "DYNAMIC GAME COLLECTIONS"
 msgstr "システム・項目別コレクション"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "戻る"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "コントローラー 設定"
@@ -425,8 +488,17 @@ msgstr "BLUETOOTH を有効"
 msgid "BEHAVIOR"
 msgstr "動作"
 
+msgid "JOYSTICKS HOTKEYS"
+msgstr "ホットキー動作設定"
+
 msgid "RESTRICT JOYSTICKS HOTKEYS TO EXIT"
 msgstr "ジョイスティックの終了用のホットキーを制限"
+
+msgid "GLOBAL HOTKEYS"
+msgstr "グローバルホットキー"
+
+msgid "KEYBOARDTOPADS"
+msgstr "キーボード-＞パッド"
 
 msgid "DISPLAY OPTIONS"
 msgstr "表示設定"
@@ -641,6 +713,33 @@ msgstr "現在のコアと互換性がありません"
 msgid "COMPATIBLE CORE(S)"
 msgstr "互換性のあるコア"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "パッドキー設定の編集"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "パッドキー設定の作成"
+
+msgid "NETPLAY"
+msgstr "ネットプレイ"
+
+msgid "START GAME"
+msgstr "ゲームを開始"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "ネットプレイ(ホストで)を開始"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ネットワークに接続されていません"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "プレイ状況を公開する"
+
+msgid "PLAYER PASSWORD"
+msgstr "プレーヤーパスワード"
+
+msgid "VIEWER PASSWORD"
+msgstr "ウォッチパスワード"
+
 msgid "NO GAMES FOUND"
 msgstr "ゲームが見つかりません"
 
@@ -664,6 +763,9 @@ msgstr "ステートセーブ"
 
 msgid "OPEN"
 msgstr "開く"
+
+msgid "START A NETPLAY GAME"
+msgstr "ネットプレイを開始"
 
 msgid "DELETE ITEM"
 msgstr "ファイルを削除"
@@ -701,6 +803,9 @@ msgstr "フォルダのメタ情報を編集"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "このゲームのメタ情報を編集"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "パッドキー設定情報を表示"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -868,6 +973,231 @@ msgstr "拡大+"
 #. Batocera: MOVE
 msgid "move"
 msgstr "移動"
+
+msgid "D-PAD UP"
+msgstr "十字キー上"
+
+msgid "D-PAD DOWN"
+msgstr "十字キー下"
+
+msgid "D-PAD LEFT"
+msgstr "十字キー左"
+
+msgid "D-PAD RIGHT"
+msgstr "十字キー右"
+
+msgid "START"
+msgstr "スタート"
+
+msgid "SELECT"
+msgstr "セレクト(選択)"
+
+msgid "EAST"
+msgstr "E ボタン / 右位置"
+
+msgid "SOUTH"
+msgstr "S ボタン / 下位置"
+
+msgid "NORTH"
+msgstr "N ボタン / 上位置"
+
+msgid "WEST"
+msgstr "W ボタン / 左位置"
+
+msgid "LEFT ANALOG UP"
+msgstr "左アナログST 上"
+
+msgid "LEFT ANALOG DOWN"
+msgstr "左アナログST 下"
+
+msgid "LEFT ANALOG LEFT"
+msgstr "左アナログST 左"
+
+msgid "LEFT ANALOG RIGHT"
+msgstr "左アナログST 右"
+
+msgid "RIGHT ANALOG UP"
+msgstr "右アナログST 上"
+
+msgid "RIGHT ANALOG DOWN"
+msgstr "右アナログST 下"
+
+msgid "RIGHT ANALOG LEFT"
+msgstr "右アナログST 左"
+
+msgid "RIGHT ANALOG RIGHT"
+msgstr "右アナログST 右"
+
+msgid "LEFT SHOULDER"
+msgstr "左 ショルダー(L1)"
+
+msgid "RIGHT SHOULDER"
+msgstr "右 ショルダー(R1)"
+
+msgid "LEFT TRIGGER"
+msgstr "左 トリガー(L2)"
+
+msgid "RIGHT TRIGGER"
+msgstr "右 トリガー(R2)"
+
+msgid "LEFT STICK PRESS"
+msgstr "左 アナログST押(L3)"
+
+msgid "RIGHT STICK PRESS"
+msgstr "右 アナログST押(R3)"
+
+msgid "COMBINATIONS"
+msgstr "同時押しキー"
+
+msgid "MOUSE CURSOR"
+msgstr "マウスカーソル"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "マウスカーソルをエミュレート"
+
+msgid "LEFT ANALOG STICK"
+msgstr "左アナログスティック"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "右アナログスティック"
+
+msgid "SAVE CHANGES?"
+msgstr "変更を保存しますか？"
+
+msgid "ARE YOU SURE?"
+msgstr "確認チェック"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "パッドキー設定(キーボードをパッドに割り当てる)"
+
+msgid "SELECT ACTIONS TO CHANGE"
+msgstr "キーを選択（決定はS、[同時押し]はNで決定-次のキーを選択、最後のキー決定をS、取消はWかE）"
+
+msgid "SAVE"
+msgstr "保存"
+
+msgid "DELETE"
+msgstr "削除"
+
+msgid "EDIT DESCRIPTION"
+msgstr "説明を編集"
+
+msgid "DELETE MAPPING"
+msgstr "パッドキー設定を削除"
+
+msgid "ADD COMBINATION KEY"
+msgstr "同時押しキーを追加"
+
+msgid "HOTKEY"
+msgstr "ホットキー"
+
+msgid "PLAYER 1"
+msgstr "プレイヤー 1"
+
+msgid "PLAYER 2"
+msgstr "プレイヤー 2"
+
+msgid "PLAYER 3"
+msgstr "プレイヤー3"
+
+msgid "PLAYER 4"
+msgstr "プレイヤー4"
+
+msgid "HOTKEYS"
+msgstr "ホットキー組み合わせ変更"
+
+msgid "KEYS DEFINED BUT JOYSTICK NOT NAMED"
+msgstr "キーの定義に対し、ジョイスティック名が指定されていません"
+
+msgid "JOYSTICK NAMED BUT NO KEYS DEFINED"
+msgstr "ジョイスティック名に対し、キーが定義されていません"
+
+msgid "UNPLUG AND REPLUG THE DEVICE TO APPLY"
+msgstr "適用するにはデバイスのプラグを抜き差ししてください"
+
+msgid "JOYSTICK NAME"
+msgstr "ジョイスティック名"
+
+msgid "PRESS A KEY OR WAIT 4 SECONDS TO CLEAR"
+msgstr "キーを押すか4秒待つとクリアされます"
+
+msgid "OVERLAYS"
+msgstr "オーバーレイ"
+
+msgid "BRIGHTNESS CYCLE"
+msgstr "輝度サイクル"
+
+msgid "CONTROL CENTER"
+msgstr "コントロールセンター"
+
+msgid "EXIT"
+msgstr "終了"
+
+msgid "PAUSE"
+msgstr "一時停止"
+
+msgid "MENU"
+msgstr "メニュー"
+
+msgid "FILES"
+msgstr "ファイル"
+
+msgid "COIN"
+msgstr "コイン投入"
+
+msgid "FAST FORWARD"
+msgstr "高速早送り"
+
+msgid "NEXT DISK"
+msgstr "次のディスク"
+
+msgid "NEXT SLOT"
+msgstr "次のスロット"
+
+msgid "PREVIOUS SLOT"
+msgstr "前のスロット"
+
+msgid "SAVE STATE"
+msgstr "ステートセーブ"
+
+msgid "RESTORE STATE"
+msgstr "ステート復元"
+
+msgid "REWIND"
+msgstr "巻き戻し"
+
+msgid "SCREEN LAYOUT"
+msgstr "画面レイアウト"
+
+msgid "SCREENSHOT"
+msgstr "ＳＳ<image>"
+
+msgid "SWAP SCREEN"
+msgstr "画面入れ替え"
+
+msgid "TRANSLATION"
+msgstr "AIゲーム翻訳"
+
+msgid "VOLUME DOWN"
+msgstr "音量 下"
+
+msgid "VOLUME UP"
+msgstr "音量 上"
+
+msgid "VOLUME MUTE"
+msgstr "音声ミュート"
+
+msgid "START RECORDING"
+msgstr "記録を開始"
+
+msgid "STOP RECORDING"
+msgstr "記録を停止"
+
+msgid "KEYBOARD TOGGLE"
+msgstr "キーボードの切り替え"
+
+msgid "KEY ASSIGNED TWICE"
+msgstr "キー割り当てが重複しています"
 
 msgid "MAIN MENU"
 msgstr "メインメニュー"
@@ -1158,9 +1488,6 @@ msgstr "ゲームリストの整理と未使用のメディアを削除"
 msgid "Remove unused entries, and clean references to missing medias."
 msgstr "使用していない項目データや、メディアが無い参照リンクを削除します"
 
-msgid "ARE YOU SURE?"
-msgstr "確認チェック"
-
 msgid "RESET GAMELISTS USAGE DATA"
 msgstr "ゲームリストの使用データをリセット"
 
@@ -1264,9 +1591,6 @@ msgstr ""
 "関連ファイルを指定フォルダ（rom/[system]/images等）に\n"
 "コピーしますか？(いいえ、はコピーせずパス指定のみ)"
 
-msgid "SAVE CHANGES?"
-msgstr "変更を保存しますか？"
-
 msgid "EDIT METADATA"
 msgstr "メタ情報を編集"
 
@@ -1276,11 +1600,116 @@ msgstr "タグ"
 msgid "GENRES"
 msgstr "ジャンル"
 
-msgid "SAVE"
-msgstr "保存"
+msgid "FAILED"
+msgstr "失敗"
 
-msgid "DELETE"
-msgstr "削除"
+msgid "LAN GAMES"
+msgstr "LAN ゲーム"
+
+msgid "AVAILABLE GAMES"
+msgstr "参加可能なゲーム"
+
+msgid "ONLINE GAMES"
+msgstr "オンライン ゲーム"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "参加できないゲーム"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "ネットプレイの接続"
+
+msgid "JOIN GAME"
+msgstr "ゲームに参加"
+
+msgid "WATCH GAME"
+msgstr "ゲームを見る"
+
+msgid "Select a game lobby to join"
+msgstr "参加したいゲームロビーを選択"
+
+msgid "REFRESH"
+msgstr "再読込"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "不明なROMバージョン"
+
+msgid "DIFFERENT ROM"
+msgstr "異なるROM"
+
+msgid "SAME ROM"
+msgstr "同じROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "利用できないコア"
+
+msgid "PARIS"
+msgstr "パリ"
+
+msgid "OSAKA"
+msgstr "大阪"
+
+msgid "SEOUL"
+msgstr "ソウル"
+
+msgid "NETPLAY SETTINGS"
+msgstr "ネットプレイ設定"
+
+msgid "ENABLE NETPLAY"
+msgstr "ネットプレイを有効"
+
+msgid "NICKNAME"
+msgstr "ニックネーム"
+
+msgid "PORT"
+msgstr "ポート"
+
+msgid "AUTOMATICALLY CREATE LOBBY"
+msgstr "ロビーを自動的に作成"
+
+msgid "Automatically creates a Netplay lobby when starting a game."
+msgstr "ゲームを開始時に、自動的にネットプレイ ロビーを作成します"
+
+msgid "SHOW RELAY SERVER GAMES ONLY"
+msgstr "リレーサーバーゲームのみを表示"
+
+msgid "Relay server games have a higher chance of successful entry."
+msgstr "リレーサーバーゲームは参加に成功する可能性が高くなります"
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "利用不可ゲームを表示"
+
+msgid "Show rooms for games not present on this machine."
+msgstr "参加できないゲームルームも表示します"
+
+msgid "GAME INDEXES"
+msgstr "ゲームインデックス"
+
+msgid "INDEX NEW GAMES AT STARTUP"
+msgstr "起動時に新規ゲームにインデックスを付ける"
+
+msgid "INDEX GAMES"
+msgstr "ゲームにインデックスを付ける"
+
+msgid "USE RELAY SERVER"
+msgstr "リレーサーバーを使用"
+
+msgid "NEW YORK"
+msgstr "ニューヨーク"
+
+msgid "MADRID"
+msgstr "マドリッド"
+
+msgid "MONTREAL"
+msgstr "モントリオール"
+
+msgid "SAO PAULO"
+msgstr "サンパウロ"
+
+msgid "CUSTOM"
+msgstr "カスタム"
+
+msgid "CUSTOM RELAY SERVER"
+msgstr "カスタムリレーサーバー"
 
 msgid "RANDOM COLLECTION"
 msgstr "ランダムコレクション"
@@ -1308,9 +1737,6 @@ msgstr "すべて"
 
 msgid "INCLUDE GAMES FROM"
 msgstr "ゲームの取得元"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "ネットワークに接続されていません"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -1340,15 +1766,6 @@ msgstr "メインメニューにRETROACHIEVEMENTSエントリを表示"
 msgid "View your RetroAchievements stats right from the main menu!"
 msgstr "メニューにRETROACHIEVEMENTSの統計を表示します!"
 
-msgid "GAME INDEXES"
-msgstr "ゲームインデックス"
-
-msgid "INDEX NEW GAMES AT STARTUP"
-msgstr "起動時に新規ゲームにインデックスを付ける"
-
-msgid "INDEX GAMES"
-msgstr "ゲームにインデックスを付ける"
-
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "RETROACHIEVEMENTSを有効にできません:"
 
@@ -1360,9 +1777,6 @@ msgstr "不足している部分のみ"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "スクレイプするシステム"
-
-msgid "START"
-msgstr "スタート"
 
 msgid "START NEW GAME"
 msgstr "最初から開始"
@@ -1453,9 +1867,6 @@ msgstr "メディア情報が無い"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "過去にスクレイプしたゲームを無視"
-
-msgid "SCREENSHOT"
-msgstr "ＳＳ<image>"
 
 msgid "TITLE SCREENSHOT"
 msgstr "タイトルＳＳ<image>"
@@ -1816,6 +2227,15 @@ msgstr "カスタム動画ファイル拡張子"
 msgid "GOT IT!"
 msgstr "了解！"
 
+msgid "INPUT MANUALLY"
+msgstr "手動 入力"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "WI-FI ネットワークが見つかりません"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "WI-FIネットワークの検索"
+
 msgid "ACCOUNTS"
 msgstr "アカウント"
 
@@ -1870,6 +2290,27 @@ msgstr "日付と時刻"
 msgid "UPDATES"
 msgstr "更新"
 
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "BLUETOOTH コントローラーをペアリング"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "BLUETOOTH デバイスをペアリング"
+
+msgid "DEFAULT"
+msgstr "標準"
+
+msgid "DECLARE A NEW GLOBAL HOTKEY"
+msgstr "新しいグローバルホットキーを設定"
+
+msgid "YOU'VE 4 SECONDS TO PRESS EXACTLY 2 TIMES THE GLOBAL HOTKEY"
+msgstr "割り当てるボタンを 4秒以内に正確に2回押してください"
+
+msgid "NO GLOBAL HOTKEY DETECTED"
+msgstr "グローバルホットキーが認識できません"
+
+msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
+msgstr "重複したグローバルホットキーです"
+
 msgid "USER INTERFACE SETTINGS"
 msgstr "ユーザーインターフェイス 設定"
 
@@ -1921,9 +2362,6 @@ msgstr "ディスプレイの解像度を設定します。レンダリング解
 
 msgid "SMOOTH GAMES (BILINEAR FILTERING)"
 msgstr "スムーズゲーム（バイリニアフィルタリング）"
-
-msgid "REWIND"
-msgstr "巻き戻し"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr "コアが対応している場合は、過去の状態を保存してすぐ巻き戻します"
@@ -2084,9 +2522,6 @@ msgstr "導入済みシステム"
 msgid "All"
 msgstr "すべて"
 
-msgid "REFRESH"
-msgstr "再読込"
-
 msgid "refresh"
 msgstr "リフレッシュ更新"
 
@@ -2107,9 +2542,6 @@ msgstr "新規ストレージにインストール"
 
 msgid "NETWORK REQUIRED"
 msgstr "ネットワーク接続が必要です"
-
-msgid "SELECT"
-msgstr "セレクト(選択)"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "対象アーキテクチャ"
@@ -2332,9 +2764,6 @@ msgstr "タイムゾーン"
 
 msgid "POWER SAVING MODE"
 msgstr "省電力モード(小型マシン用)"
-
-msgid "DEFAULT"
-msgstr "標準"
 
 msgid "ENHANCED"
 msgstr "拡張"
@@ -2685,9 +3114,6 @@ msgstr "BLUETOOTH アダプター"
 msgid "RESET THE USB BLUETOOTH ADAPTER"
 msgstr "USB BLUETOOTH アダプターをリセット"
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "BLUETOOTH コントローラーをペアリング"
-
 msgid "PUT YOUR PAD IN PAIRING MODE"
 msgstr "パッドをペアリングモードにしてください"
 
@@ -2732,9 +3158,6 @@ msgstr ""
 "アダプターをリセットできませんでした:\n"
 "{}"
 
-msgid "DEVICE OPTIONS"
-msgstr "デバイスオプション"
-
 msgid "ADDRESS"
 msgstr "アドレス"
 
@@ -2744,12 +3167,6 @@ msgstr "バッテリー"
 
 msgid "TRUSTED"
 msgstr "信頼済み"
-
-msgid "DISCONNECT"
-msgstr "接続解除"
-
-msgid "CONNECT"
-msgstr "接続"
 
 msgid "FORGET THIS DEVICE"
 msgstr "このデバイスを削除"
@@ -4020,9 +4437,6 @@ msgstr "利用可能なネットワーク"
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "WI-FIネットワークの検索..."
 
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "WI-FI ネットワークが見つかりません"
-
 msgid "ADD A HIDDEN NETWORK"
 msgstr "非表示ネットワークを追加"
 
@@ -4778,6 +5192,10 @@ msgstr "クイック検索"
 msgid "CONFIGURATION"
 msgstr "設定"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "検索"
+
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -4787,9 +5205,9 @@ msgstr[0] "ゲーム数 : {}"
 msgid "quick access"
 msgstr "クイック アクセス"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "検索"
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "ネットプレイ"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -4967,18 +5385,6 @@ msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "{} パッドが検出されました"
 
-msgid "D-PAD UP"
-msgstr "十字キー上"
-
-msgid "D-PAD DOWN"
-msgstr "十字キー下"
-
-msgid "D-PAD LEFT"
-msgstr "十字キー左"
-
-msgid "D-PAD RIGHT"
-msgstr "十字キー右"
-
 msgid "BUTTON A / EAST"
 msgstr "A ボタン / 東"
 
@@ -4991,18 +5397,6 @@ msgstr "X ボタン / 北"
 msgid "BUTTON Y / WEST"
 msgstr "Y ボタン / 西"
 
-msgid "LEFT SHOULDER"
-msgstr "左 ショルダー(L1)"
-
-msgid "RIGHT SHOULDER"
-msgstr "右 ショルダー(R1)"
-
-msgid "LEFT TRIGGER"
-msgstr "左 トリガー(L2)"
-
-msgid "RIGHT TRIGGER"
-msgstr "右 トリガー(R2)"
-
 #. Batocera: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "左 アナログST押(L3)"
@@ -5010,30 +5404,6 @@ msgstr "左 アナログST押(L3)"
 #. Batocera: RIGHT STICK PRESS
 msgid "RIGHT THUMB"
 msgstr "右 アナログST押(R3)"
-
-msgid "LEFT ANALOG UP"
-msgstr "左アナログST 上"
-
-msgid "LEFT ANALOG DOWN"
-msgstr "左アナログST 下"
-
-msgid "LEFT ANALOG LEFT"
-msgstr "左アナログST 左"
-
-msgid "LEFT ANALOG RIGHT"
-msgstr "左アナログST 右"
-
-msgid "RIGHT ANALOG UP"
-msgstr "右アナログST 上"
-
-msgid "RIGHT ANALOG DOWN"
-msgstr "右アナログST 下"
-
-msgid "RIGHT ANALOG LEFT"
-msgstr "右アナログST 左"
-
-msgid "RIGHT ANALOG RIGHT"
-msgstr "右アナログST 右"
 
 msgid "HOTKEY ENABLE"
 msgstr "ホットキー"
@@ -5125,14 +5495,6 @@ msgid "select"
 msgstr "セレクト"
 
 msgctxt "joystick"
-msgid "START"
-msgstr "スタート"
-
-msgctxt "joystick"
-msgid "SELECT"
-msgstr "セレクト"
-
-msgctxt "joystick"
 msgid "D-PAD UP"
 msgstr "十字キー上"
 
@@ -5149,20 +5511,28 @@ msgid "D-PAD RIGHT"
 msgstr "十字キー右"
 
 msgctxt "joystick"
-msgid "LEFT SHOULDER"
-msgstr "左 ショルダー(L1)"
+msgid "START"
+msgstr "スタート"
 
 msgctxt "joystick"
-msgid "RIGHT SHOULDER"
-msgstr "右 ショルダー(R1)"
+msgid "SELECT"
+msgstr "セレクト"
 
 msgctxt "joystick"
-msgid "LEFT TRIGGER"
-msgstr "左 トリガー(L2)"
+msgid "EAST"
+msgstr "E ボタン / 右位置"
 
 msgctxt "joystick"
-msgid "RIGHT TRIGGER"
-msgstr "右 トリガー(R2)"
+msgid "SOUTH"
+msgstr "S ボタン / 下位置"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "N ボタン / 上位置"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "W ボタン / 左位置"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
@@ -5195,6 +5565,34 @@ msgstr "右アナログST 左"
 msgctxt "joystick"
 msgid "RIGHT ANALOG RIGHT"
 msgstr "右アナログST 右"
+
+msgctxt "joystick"
+msgid "LEFT SHOULDER"
+msgstr "左 ショルダー(L1)"
+
+msgctxt "joystick"
+msgid "RIGHT SHOULDER"
+msgstr "右 ショルダー(R1)"
+
+msgctxt "joystick"
+msgid "LEFT TRIGGER"
+msgstr "左 トリガー(L2)"
+
+msgctxt "joystick"
+msgid "RIGHT TRIGGER"
+msgstr "右 トリガー(R2)"
+
+msgctxt "joystick"
+msgid "LEFT STICK PRESS"
+msgstr "左 アナログST押(L3)"
+
+msgctxt "joystick"
+msgid "RIGHT STICK PRESS"
+msgstr "右 アナログST押(R3)"
+
+msgctxt "joystick"
+msgid "HOTKEY"
+msgstr "ホットキー"
 
 msgctxt "joystick"
 msgid "start"

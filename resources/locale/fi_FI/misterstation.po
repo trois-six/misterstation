@@ -82,6 +82,15 @@ msgstr "MIKÄÄN PELI EI TÄYTÄ KRITEEREITÄ."
 msgid "PLEASE WAIT"
 msgstr "ODOTA HETKI"
 
+msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
+msgstr "BLUETOOTH-SKANNAUS ON JO KÄYNNISSÄ."
+
+msgid "SCANNING BLUETOOTH"
+msgstr "BLUETOOTH-SKANNAUS KÄYNNISSÄ"
+
+msgid "Searching for devices..."
+msgstr "Etsitään laitteita…"
+
 msgid "CANCEL"
 msgstr "TAKAISIN"
 
@@ -121,6 +130,37 @@ msgstr "PELAAJAT:"
 
 msgid "DOWNLOADING"
 msgstr "LADATAAN"
+
+msgid "BACK"
+msgstr "TAKAISIN"
+
+#. Batocera: BACK
+msgid "back"
+msgstr "TAKAISIN"
+
+msgid "REMOVE ALL"
+msgstr "POISTA KAIKKI"
+
+msgid "NO BLUETOOTH DEVICES FOUND"
+msgstr "BLUETOOTH-LAITTEITA EI LÖYTYNYT"
+
+msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
+msgstr "BLUETOOTH-LAITTEET ON POISTETTU."
+
+#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
+msgstr "OLETKO VARMA, ETTÄ HALUAT POISTAA '{}' ?"
+
+#. Batocera: REMOVE
+msgid "remove"
+msgstr "POISTA"
+
+msgid "PAIR A BLUETOOTH DEVICE"
+msgstr "PARITA BLUETOOTH-LAITE"
+
+#. Batocera: PAIR
+msgid "pair"
+msgstr "PARITA"
 
 msgid "GAME COLLECTION SETTINGS"
 msgstr "PELIKOKOELMAN ASETUKSET"
@@ -180,9 +220,6 @@ msgstr "NÄYTÄ TYHJÄT JÄRJESTELMÄT"
 msgid "UPDATE GAMELISTS"
 msgstr "PÄIVITÄ PELILISTA"
 
-msgid "BACK"
-msgstr "TAKAISIN"
-
 msgid "New Collection Name"
 msgstr "Uuden kokelman nimi"
 
@@ -194,10 +231,6 @@ msgstr "AUTOMAATTISET PELIKOKOELMAT"
 
 msgid "CUSTOM GAME COLLECTIONS"
 msgstr "MUKAUTETUT PELIKOKOELMAT"
-
-#. Batocera: BACK
-msgid "back"
-msgstr "TAKAISIN"
 
 msgid "CONTROLLER SETTINGS"
 msgstr "OHJAIMEN ASETUKSET"
@@ -363,6 +396,33 @@ msgstr "NYKYINEN YDIN EI OLE YHTEENSOPIVA"
 msgid "COMPATIBLE CORE(S)"
 msgstr "YHTEENSOPIVAT YTIMET"
 
+msgid "EDIT PADTOKEY PROFILE"
+msgstr "MUOKAA OHJAIMESTA-NÄPPÄIMISTÖÖN PROFIILIA"
+
+msgid "CREATE PADTOKEY PROFILE"
+msgstr "LUO OHJAIMESTA-NÄPPÄIMISTÖÖN PROFIILI"
+
+msgid "NETPLAY"
+msgstr "VERKKOPELI"
+
+msgid "START GAME"
+msgstr "KÄYNNISTÄ PELI"
+
+msgid "HOST A NETPLAY GAME"
+msgstr "ISÄNNÖI VERKKOPELI"
+
+msgid "YOU ARE NOT CONNECTED TO A NETWORK"
+msgstr "ET OLE YHDISTETTYNÄ VERKKOON"
+
+msgid "PUBLICLY ANNOUNCE GAME"
+msgstr "ILMOITA PELISTÄ JULKISESTI"
+
+msgid "PLAYER PASSWORD"
+msgstr "PELAAJAN SALASANA"
+
+msgid "VIEWER PASSWORD"
+msgstr "KATSELIJAN SALASANA"
+
 msgid "NO GAMES FOUND"
 msgstr "PELEJÄ EI LÖYTYNYT"
 
@@ -386,6 +446,9 @@ msgstr "TILATALLENNUKSET"
 
 msgid "OPEN"
 msgstr "AVAA"
+
+msgid "START A NETPLAY GAME"
+msgstr "ALOITA VERKKOPELI"
 
 msgid "DELETE ITEM"
 msgstr "POISTA KOHDE"
@@ -423,6 +486,9 @@ msgstr "MUOKKAA KANSION METADATAA"
 
 msgid "EDIT THIS GAME'S METADATA"
 msgstr "MUOKKAA TÄMÄN PELIN METADATAA"
+
+msgid "VIEW PAD TO KEYBOARD INFORMATION"
+msgstr "NÄYTÄ OHJAIMESTA-NÄPPÄIMISTÖÖN TIEDOT"
 
 #. Batocera: ADVANCED GAME OPTIONS
 msgid "advanced game options"
@@ -507,6 +573,72 @@ msgstr "NÄYTÖNSÄÄSTÄJÄN KUVAESITYKSEN ASETUKSET"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "NÄYTÖNSÄÄSTÄJÄN KUVAESITYKSEN ASETUKSET"
+
+msgid "START"
+msgstr "KÄYNNISTÄ"
+
+msgid "SELECT"
+msgstr "VALITSE"
+
+msgid "COMBINATIONS"
+msgstr "YHDISTELMÄT"
+
+msgid "MOUSE CURSOR"
+msgstr "HIIREN KURSORI"
+
+msgid "EMULATE MOUSE CURSOR"
+msgstr "EMULOI HIIREN KURSORIA"
+
+msgid "LEFT ANALOG STICK"
+msgstr "VASEN ANALOGINEN SAUVA"
+
+msgid "RIGHT ANALOG STICK"
+msgstr "OIKEA ANALOGINEN SAUVA"
+
+msgid "SAVE CHANGES?"
+msgstr "TALLENNA MUUTOKSET?"
+
+msgid "ARE YOU SURE?"
+msgstr "OLETKO VARMA?"
+
+msgid "PAD TO KEYBOARD CONFIGURATION"
+msgstr "OHJAIMESTA-NÄPPÄIMISTÖÖN ASETUKSET"
+
+msgid "SAVE"
+msgstr "TALLENNA"
+
+msgid "DELETE"
+msgstr "POISTA"
+
+msgid "EDIT DESCRIPTION"
+msgstr "MUOKKAA KUVAUSTA"
+
+msgid "DELETE MAPPING"
+msgstr "POISTA KARTOITUS"
+
+msgid "PLAYER 1"
+msgstr "PELAAJA 1"
+
+msgid "PLAYER 2"
+msgstr "PELAAJA 2"
+
+msgid "PLAYER 3"
+msgstr "PELAAJA 3"
+
+msgid "PLAYER 4"
+msgstr "PELAAJA 4"
+
+msgid "MENU"
+msgstr "VALIKKO"
+
+msgid "FILES"
+msgstr "TIEDOSTOT"
+
+msgid "REWIND"
+msgstr "TAKAISIN KELAUS"
+
+msgid "SCREENSHOT"
+msgstr "KUVAKAAPPAUS"
 
 msgid "MAIN MENU"
 msgstr "PÄÄVALIKKO"
@@ -705,9 +837,6 @@ msgstr "LOKITUKSEN TASO"
 msgid "CLEAN GAMELISTS & REMOVE UNUSED MEDIA"
 msgstr "SIIVOA PELILISTA JA POISTA TARPEETTOMAT MEDIAT"
 
-msgid "ARE YOU SURE?"
-msgstr "OLETKO VARMA?"
-
 msgid "RESET FILE EXTENSIONS"
 msgstr "NOLLAA KAIKKI TIEDOSTOPÄÄTTEET"
 
@@ -764,26 +893,80 @@ msgstr "NÄYTÄ OHJEKIRJA"
 msgid "choose"
 msgstr "VALITSE"
 
-msgid "SAVE CHANGES?"
-msgstr "TALLENNA MUUTOKSET?"
-
 msgid "EDIT METADATA"
 msgstr "MUOKKAA METATIETOJA"
 
 msgid "GENRES"
 msgstr "TYYLILAJIT"
 
-msgid "SAVE"
-msgstr "TALLENNA"
+msgid "FAILED"
+msgstr "EPÄONNISTUI"
 
-msgid "DELETE"
-msgstr "POISTA"
+msgid "AVAILABLE GAMES"
+msgstr "SAATAVILLA OLEVAT PELIT"
+
+msgid "UNAVAILABLE GAMES"
+msgstr "EI SAATAVILLA OLEVAT PELIT"
+
+msgid "CONNECT TO NETPLAY"
+msgstr "YHDISTÄ VERKKOPELIIN"
+
+msgid "JOIN GAME"
+msgstr "LIITY PELIIN"
+
+msgid "WATCH GAME"
+msgstr "KATSO PELIÄ"
+
+msgid "Select a game lobby to join"
+msgstr "Valitse pelialue johon liittyä"
+
+msgid "REFRESH"
+msgstr "PÄIVITÄ"
+
+msgid "UNKNOWN ROM VERSION"
+msgstr "TUNTEMATON ROM-VERSIO"
+
+msgid "DIFFERENT ROM"
+msgstr "ERI ROM"
+
+msgid "SAME ROM"
+msgstr "SAMA ROM"
+
+msgid "UNAVAILABLE CORE"
+msgstr "YDIN EI SAATAVILLA"
+
+msgid "NETPLAY SETTINGS"
+msgstr "VERKKOPELIN ASETUKSET"
+
+msgid "ENABLE NETPLAY"
+msgstr "OTA VERKKOPELI KÄYTTÖÖN"
+
+msgid "NICKNAME"
+msgstr "NIMIMERKKI"
+
+msgid "PORT"
+msgstr "PORTTI"
+
+msgid "SHOW UNAVAILABLE GAMES"
+msgstr "NÄYTÄ EI SAATAVILLA OLEVAT PELIT"
+
+msgid "USE RELAY SERVER"
+msgstr "KÄYTÄ VÄLITYSPALVELINTA"
+
+msgid "NEW YORK"
+msgstr "NEW YORK"
+
+msgid "MADRID"
+msgstr "MADRID"
+
+msgid "MONTREAL"
+msgstr "MONTREAL"
+
+msgid "SAO PAULO"
+msgstr "SAO PAULO"
 
 msgid "ALL"
 msgstr "KAIKKI"
-
-msgid "YOU ARE NOT CONNECTED TO A NETWORK"
-msgstr "ET OLE YHDISTETTYNÄ VERKKOON"
 
 #. Batocera: VIEW DETAILS
 msgid "view details"
@@ -800,9 +983,6 @@ msgstr "SALASANA"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "SISÄLLETYT JÄRJESTELMÄT"
-
-msgid "START"
-msgstr "KÄYNNISTÄ"
 
 msgid "START NEW GAME"
 msgstr "ALOITA UUSI PELI"
@@ -856,9 +1036,6 @@ msgstr "JOISTA PUUTTUU KAIKKI MEDIA"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "OHITA HILJATTAIN ETSITYT PELIT"
-
-msgid "SCREENSHOT"
-msgstr "KUVAKAAPPAUS"
 
 msgid "TITLE SCREENSHOT"
 msgstr "OTSIKKOKUVA"
@@ -1052,6 +1229,15 @@ msgstr "KÄYTÄ MUKAUTETUN HAKEMISTON ALIHAKEMISTOISSA OLEVIA VIDEOITA"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "MUKAUTETUT VIDEOIDEN TIEDOSTOPÄÄTTEET"
 
+msgid "INPUT MANUALLY"
+msgstr "SYÖTÄ MANUAALISESTI"
+
+msgid "NO WI-FI NETWORKS FOUND"
+msgstr "WI-FI VERKKOJA EI LÖYTYNYT"
+
+msgid "SEARCHING WI-FI NETWORKS"
+msgstr "ETSITÄÄN WI-FI VERKKOJA"
+
 msgid "SHOW CLOCK"
 msgstr "NÄYTÄ KELLO"
 
@@ -1082,6 +1268,15 @@ msgstr "TURVALLISUUS"
 msgid "STORAGE"
 msgstr "TALLENUSTILA"
 
+msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
+msgstr "YHDISTÄ BLUETOOTH-OHJAIMET AUTOMAATTISESTI"
+
+msgid "PAIR A BLUETOOTH DEVICE MANUALLY"
+msgstr "YHDISTÄ BLUETOOTH-LAITE AUTOMAATTISESTI"
+
+msgid "DEFAULT"
+msgstr "OLETUS"
+
 msgid "USER INTERFACE SETTINGS"
 msgstr "KÄYTTÖLIITTYMÄN ASETUKSET"
 
@@ -1109,9 +1304,6 @@ msgstr "RESOLUUTIO"
 msgid ""
 "Sets the display's resolution. Does not affect the rendering resolution."
 msgstr "Aseta näytön resoluutio. Ei vaikuta renderöitävään resoluution."
-
-msgid "REWIND"
-msgstr "TAKAISIN KELAUS"
 
 msgid "Store past states to rewind to in realtime, if the core supports it."
 msgstr ""
@@ -1239,9 +1431,6 @@ msgstr "EI PUUTTUVAA BIOS:TA"
 msgid "All"
 msgstr "Kaikki"
 
-msgid "REFRESH"
-msgstr "PÄIVITÄ"
-
 #. Batocera: REFRESH
 msgid "refresh"
 msgstr "PÄIVITÄ"
@@ -1263,9 +1452,6 @@ msgstr "ASENNA UUDELLE LEVYLLE"
 
 msgid "NETWORK REQUIRED"
 msgstr "VERKKOYHTEYS VAADITAAN"
-
-msgid "SELECT"
-msgstr "VALITSE"
 
 msgid "TARGET ARCHITECTURE"
 msgstr "KOHDE ARKKITEHTUURI"
@@ -1371,9 +1557,6 @@ msgstr "AIKAVYÖHYKE"
 
 msgid "POWER SAVING MODE"
 msgstr "VIRRANSÄÄSTÖTILA"
-
-msgid "DEFAULT"
-msgstr "OLETUS"
 
 msgid "ENHANCED"
 msgstr "PARANNELTU"
@@ -1532,9 +1715,6 @@ msgstr "UUDELLEENKÄYNNISTÄ VIIMEISTELLÄKSESI"
 msgid "PLEASE WAIT..."
 msgstr "ODOTA HETKI..."
 
-msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
-msgstr "YHDISTÄ BLUETOOTH-OHJAIMET AUTOMAATTISESTI"
-
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Akku"
@@ -1558,9 +1738,6 @@ msgstr "OTA WI-FI KÄYTTÖÖN"
 #. Batocera: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ETSITÄÄN WI-FI VERKKOJA..."
-
-msgid "NO WI-FI NETWORKS FOUND"
-msgstr "WI-FI VERKKOJA EI LÖYTYNYT"
 
 #. Batocera: Loading...
 msgid "LOADING..."
@@ -1591,6 +1768,10 @@ msgstr "NOPEA HAKU"
 #. Batocera: SEARCH
 msgid "search"
 msgstr "ETSI"
+
+#. Batocera: NETPLAY
+msgid "netplay"
+msgstr "VERKKOPELI"
 
 #. Batocera: NAVIGATION BAR
 msgid "navigation bar"
@@ -1718,6 +1899,22 @@ msgstr "RISTIOHJAIN VASEMALLE"
 msgctxt "joystick"
 msgid "D-PAD RIGHT"
 msgstr "RISTIOHJAIN OIKEALLE"
+
+msgctxt "joystick"
+msgid "EAST"
+msgstr "ITÄ"
+
+msgctxt "joystick"
+msgid "SOUTH"
+msgstr "ETELÄ"
+
+msgctxt "joystick"
+msgid "NORTH"
+msgstr "POHJOINEN"
+
+msgctxt "joystick"
+msgid "WEST"
+msgstr "LÄNSI"
 
 msgctxt "joystick"
 msgid "LEFT ANALOG UP"
