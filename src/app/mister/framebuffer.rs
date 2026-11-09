@@ -47,34 +47,8 @@ use super::command::{Command, CommandWriter, FbFormat};
 use super::{MisterError, Result, paths, sys};
 use crate::core::sys::{input, kd, signal};
 
-/// What is present on this machine.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Environment {
-    /// `/dev/MiSTer_cmd` exists.
-    pub cmd_fifo: bool,
-    /// The `MiSTer_fb` kernel driver is loaded.
-    pub fb_driver: bool,
-    /// PIDs of running `MiSTer` (Main) processes.
-    pub main_pids: Vec<i32>,
-}
-
-impl Environment {
-    pub fn detect() -> Self {
-        Self {
-            cmd_fifo: CommandWriter::default().exists(),
-            fb_driver: Path::new(paths::FB_MODE).exists(),
-            main_pids: main_pids(),
-        }
-    }
-
-    /// Running on a MiSTer: the MiSTer kernel framebuffer driver is there.
-    pub fn is_mister(&self) -> bool {
-        self.fb_driver
-    }
-}
-
-/// Shorthand for `Environment::detect().is_mister()`, detected once per
-/// process: the driver is built into MiSTer's kernel, it cannot appear or
+/// Running on a MiSTer: the MiSTer kernel framebuffer driver is there.
+/// Detected once per process: the driver is built into MiSTer's kernel, it cannot appear or
 /// go while MiSTerStation runs (one `stat` at the first call instead of
 /// one per call; the system menus ask about ten times per SYSTEM SETTINGS
 /// build).
@@ -396,9 +370,6 @@ pub struct VirtualKeyboard {
 
 /// Name of MiSTerStation's virtual keyboard.
 pub const KEYBOARD_NAME: &str = crate::core::backend::evdev::MISTERSTATION_UINPUT_NAME;
-/// Name of Main's own uinput device (it translates pads into arrow keys
-/// while the fb is shown); input backends should ignore it, and ours.
-pub const MAIN_UINPUT_NAME: &str = crate::core::backend::evdev::MISTER_UINPUT_NAME;
 
 impl VirtualKeyboard {
     /// Creates the device and waits for its `/dev/input/eventN` node.
@@ -528,7 +499,6 @@ impl Drop for VirtualKeyboard {
 /// Keeps fbcon from drawing over us: `KD_GRAPHICS` on a VT.
 pub struct ConsoleGuard {
     tty: OwnedFd,
-    vt: u32,
     previous: libc::c_int,
 }
 
@@ -541,11 +511,7 @@ impl ConsoleGuard {
         let previous = kd::get_mode(&tty).unwrap_or(sys::KD_TEXT);
         kd::set_mode(&tty, sys::KD_GRAPHICS)
             .map_err(|e| MisterError::io(format!("KDSETMODE on {}", path.display()), e))?;
-        Ok(Self { tty, vt, previous })
-    }
-
-    pub fn vt(&self) -> u32 {
-        self.vt
+        Ok(Self { tty, previous })
     }
 }
 
@@ -690,14 +656,6 @@ impl FbOwner {
             main: MainWatch::new(MAIN_COMM),
             core_name,
         })
-    }
-
-    pub fn keyboard(&self) -> &VirtualKeyboard {
-        &self.kbd
-    }
-
-    pub fn config(&self) -> &FbConfig {
-        &self.cfg
     }
 
     /// The geometry of the last successful [`Self::acquire`].

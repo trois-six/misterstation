@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -140,7 +140,7 @@ behind `file_data::launch_platform`:
 
 MiSTer mode applies when the system has a `<mister>` spec and
 `mister::framebuffer::is_mister()` holds: `runSystemCommand` is replaced
-by `mister::launcher::launch` + `wait_until_menu`, following
+by `mister::launcher::launch_with` + `wait_until_menu`, following
 [the MiSTer lifecycle](/MISTER.md)[^mister]. Everything else (events,
 deinit/init, metadata) is identical, except that `playcount` /
 `lastplayed` are only updated when the core started.

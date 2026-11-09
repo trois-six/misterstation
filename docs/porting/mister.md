@@ -36,8 +36,7 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 | Main `get_rbf`[^main-mra-loader] | `cores::find_rbf`, `cores::resolve_rbf_in`, `cores::resolve_mra_rbf` |
 | Main `set_arcade_root`[^main-mra-loader] | `cores::arcade_root` |
 | Main `get_display_name`[^main-file-io] | `cores::split_core_name` |
-| Main core browser (`SCANO_CORES`) | `cores::list_cores` |
-| Main `findPrefixDir(GAMES_DIR, true)`[^main-file-io] | `cores::Storage::{games_dir_candidates, find_games_dir, all_games_dirs}` |
+| Main core browser (`SCANO_CORES`), `findPrefixDir(GAMES_DIR, true)`[^main-file-io] | not ported: no screen lists cores, and games folders come from `es_systems.cfg` |
 | `video_cmd` stride / formats[^main-video] | `framebuffer::{expected_stride, FbMode}` |
 | `MiSTer_fb` `setup_fb_info`[^kernel-fb] | `framebuffer::PixelLayout` |
 | F9 / F12, `input_switch`[^main-menu][^main-input] | `framebuffer::{VirtualKeyboard, FbOwner}` |
@@ -117,9 +116,9 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   FIFOs with no reader, a slow reader and a drained reader; byte-exact MGL
   output; spec parsing, slot choice and invalid specs; the shipped
   `es_systems.cfg`, where every listed extension must plan; rbf and arcade
-  core lookup on temp trees; the games-dir search order; the core browser;
-  the CORENAME watcher with Main-style rewrites; a simulated launch and
-  return through a fake Main thread; `/proc` fd lookup; and SIGUSR1.
+  core lookup on temp trees; the CORENAME watcher with Main-style
+  rewrites; a simulated launch and return through a fake Main thread;
+  `/proc` fd lookup; and SIGUSR1.
 * The uinput and grab probe test runs only where `/dev/uinput` is writable.
   Otherwise it is skipped silently.
 * ARM build: `cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features`.

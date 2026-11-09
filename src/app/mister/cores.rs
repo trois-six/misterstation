@@ -1,88 +1,34 @@
 //! `mister::cores`: not an ES file (platform layer).
 //!
-//! Installed cores and games folders, found the way Main_MiSTer finds them:
+//! Installed cores, found the way Main_MiSTer finds them:
 //!
 //! * core files carry a build date: `NES_20240101.rbf`. Main resolves a
 //!   dateless reference (`_Console/NES`) by listing the directory and
 //!   keeping the greatest name (`strcmp`) that starts, case-insensitively,
 //!   with `NES` followed by `.` or `_` (`support/arcade/mra_loader.cpp`,
 //!   `get_rbf`). Arcade cores are looked up in `<arcade root>/cores` as
-//!   `Arcade-<name>` or `<name>`.
-//! * the core browser shows the directories whose name starts with `_`
-//!   (`_Console`, `_Computer`, `_Arcade`, `_Other`, `_Utility`,
-//!   `_Unstable`, ...) and hides the date in names (`file_io.cpp`,
-//!   `get_display_name`).
-//! * a core's games folder is searched in `/media/usb0..5`, the network
-//!   share, `/media/fat/cifs` and `/media/fat`, each with and without the
-//!   `games/` prefix (`file_io.cpp`, `findPrefixDir(GAMES_DIR, true, ...)`).
+//!   `Arcade-<name>` or `<name>`; the date is cut from names like Main's
+//!   `get_display_name` (`file_io.cpp`).
 
 use std::fs;
 use std::path::{Path, PathBuf};
-
-/// Number of USB storages Main looks at (`/media/usb0` .. `/media/usb5`).
-pub const USB_COUNT: usize = 6;
 
 /// Where the storages are mounted.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Storage {
     /// Main's root dir (`getRootDir()`), normally `/media/fat`.
     pub fat: PathBuf,
-    /// Parent of `usbN` and `network`, normally `/media`.
-    pub media: PathBuf,
 }
 
 impl Default for Storage {
     fn default() -> Self {
         Self {
             fat: PathBuf::from(super::paths::MEDIA_FAT),
-            media: PathBuf::from("/media"),
         }
     }
 }
 
 impl Storage {
-    /// Candidate directories for `folder`, in Main's search order
-    /// (`findPrefixDir` with `no_prefix_check`).
-    pub fn games_dir_candidates(&self, folder: &str) -> Vec<PathBuf> {
-        let mut v = Vec::with_capacity(4 * USB_COUNT + 6);
-        for n in 0..USB_COUNT {
-            let usb = self.media.join(format!("usb{n}"));
-            v.push(usb.join(folder));
-            v.push(usb.join("games").join(folder));
-        }
-        let net = self.media.join("network");
-        v.push(net.join(folder));
-        v.push(net.join("games").join(folder));
-        let cifs = self.fat.join("cifs");
-        v.push(cifs.join(folder));
-        v.push(cifs.join("games").join(folder));
-        v.push(self.fat.join(folder));
-        v.push(self.fat.join("games").join(folder));
-        v
-    }
-
-    /// The games folder Main would use for `folder` (first existing
-    /// candidate), like `findGamesDir`.
-    pub fn find_games_dir(&self, folder: &str) -> Option<PathBuf> {
-        self.games_dir_candidates(folder)
-            .into_iter()
-            .find(|p| p.is_dir())
-    }
-
-    /// Every existing games folder for any of `folders`, in Main's order,
-    /// without duplicates.
-    pub fn all_games_dirs<S: AsRef<str>>(&self, folders: &[S]) -> Vec<PathBuf> {
-        let mut out: Vec<PathBuf> = Vec::new();
-        for f in folders {
-            for p in self.games_dir_candidates(f.as_ref()) {
-                if p.is_dir() && !out.contains(&p) {
-                    out.push(p);
-                }
-            }
-        }
-        out
-    }
-
     /// Resolves an `<rbf>`-style reference (`_Console/NES`) to the
     /// installed file, like `get_rbf` for MGLs.
     pub fn resolve_rbf(&self, reference: &str) -> Option<PathBuf> {
@@ -209,93 +155,6 @@ pub fn resolve_mra_rbf(mra: &Path, fallback_root: &Path) -> Option<PathBuf> {
     find_rbf(&cores, &[&arcade_name, name])
 }
 
-/// Kind of an entry of the core browser.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CoreKind {
-    Rbf,
-    Mra,
-    Mgl,
-}
-
-/// One launchable entry of the core folders.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CoreEntry {
-    /// Name without extension and date (`get_display_name`).
-    pub name: String,
-    /// Date code of an `.rbf` as Main shows it (`NES_20240101` → `240101`).
-    pub date: Option<String>,
-    pub path: PathBuf,
-    pub kind: CoreKind,
-    /// Folder it lives in, relative to the root (`_Console`, `_Arcade/_Organized`).
-    pub folder: String,
-}
-
-/// Lists the cores of the `_*` folders under `root`, as the core browser
-/// does (`ScanDirectory` with `SCANO_CORES`): only directories starting
-/// with `_` are entered; `menu.rbf`, `menu_20*` and hidden files are
-/// skipped. Sorted by folder, then name.
-pub fn list_cores(root: &Path) -> Vec<CoreEntry> {
-    let mut out = Vec::new();
-    scan_core_dir(root, root, 0, &mut out);
-    out.sort_by(|a, b| {
-        (a.folder.as_str(), a.name.to_lowercase()).cmp(&(b.folder.as_str(), b.name.to_lowercase()))
-    });
-    out
-}
-
-const MAX_CORE_DEPTH: usize = 4;
-
-fn scan_core_dir(root: &Path, dir: &Path, depth: usize, out: &mut Vec<CoreEntry>) {
-    let Ok(rd) = fs::read_dir(dir) else {
-        return;
-    };
-    for entry in rd.flatten() {
-        let Ok(name) = entry.file_name().into_string() else {
-            continue;
-        };
-        if name.starts_with('.') {
-            continue;
-        }
-        let path = entry.path();
-        let Ok(ft) = entry.file_type() else { continue };
-        if ft.is_dir() {
-            if name.starts_with('_') && depth < MAX_CORE_DEPTH {
-                scan_core_dir(root, &path, depth + 1, out);
-            }
-            continue;
-        }
-        // Files directly in the root are not cores (menu.rbf, MiSTer, ...).
-        if depth == 0 {
-            continue;
-        }
-        let lower = name.to_ascii_lowercase();
-        if lower == "menu.rbf" || lower.starts_with("menu_20") {
-            continue;
-        }
-        let kind = if has_ext(&name, "rbf") {
-            CoreKind::Rbf
-        } else if has_ext(&name, "mra") {
-            CoreKind::Mra
-        } else if has_ext(&name, "mgl") {
-            CoreKind::Mgl
-        } else {
-            continue;
-        };
-        let (display, date) = split_core_name(&name);
-        let folder = dir
-            .strip_prefix(root)
-            .map(|p| p.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        out.push(CoreEntry {
-            name: display.to_string(),
-            date: date.map(str::to_string),
-            path,
-            kind,
-            folder,
-        });
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -390,68 +249,5 @@ mod tests {
             Some("sf2")
         );
         assert_eq!(mra_rbf_name("<a></a>"), None);
-    }
-
-    #[test]
-    fn games_dir_search_order() {
-        let t = tempfile::tempdir().unwrap();
-        let s = Storage {
-            fat: t.path().join("fat"),
-            media: t.path().to_path_buf(),
-        };
-        assert_eq!(s.find_games_dir("NES"), None);
-        fs::create_dir_all(s.fat.join("games/NES")).unwrap();
-        assert_eq!(s.find_games_dir("NES").unwrap(), s.fat.join("games/NES"));
-        fs::create_dir_all(t.path().join("usb1/games/NES")).unwrap();
-        assert_eq!(
-            s.find_games_dir("NES").unwrap(),
-            t.path().join("usb1/games/NES")
-        );
-        fs::create_dir_all(t.path().join("usb0/NES")).unwrap();
-        assert_eq!(s.find_games_dir("NES").unwrap(), t.path().join("usb0/NES"));
-        fs::create_dir_all(s.fat.join("cifs/games/GBC")).unwrap();
-        assert_eq!(
-            s.all_games_dirs(&["NES", "GBC", "NES"]),
-            vec![
-                t.path().join("usb0/NES"),
-                t.path().join("usb1/games/NES"),
-                s.fat.join("games/NES"),
-                s.fat.join("cifs/games/GBC"),
-            ]
-        );
-    }
-
-    #[test]
-    fn core_browser_listing() {
-        let t = tempfile::tempdir().unwrap();
-        let r = t.path();
-        touch(&r.join("menu.rbf"));
-        touch(&r.join("MiSTer"));
-        touch(&r.join("_Console/NES_20240101.rbf"));
-        touch(&r.join("_Console/menu_20240101.rbf"));
-        touch(&r.join("_Console/readme.txt"));
-        touch(&r.join("_Console/.hidden.rbf"));
-        touch(&r.join("_Arcade/Pac-Man.mra"));
-        touch(&r.join("_Arcade/cores/Arcade-Pacman_20240101.rbf"));
-        touch(&r.join("_Arcade/_Alternatives/Pac-Man (Bootleg).mra"));
-        touch(&r.join("_Other/Game.mgl"));
-        touch(&r.join("games/NES/x.rbf"));
-        let names: Vec<(String, String, CoreKind)> = list_cores(r)
-            .into_iter()
-            .map(|e| (e.folder, e.name, e.kind))
-            .collect();
-        assert_eq!(
-            names,
-            vec![
-                ("_Arcade".into(), "Pac-Man".into(), CoreKind::Mra),
-                (
-                    "_Arcade/_Alternatives".into(),
-                    "Pac-Man (Bootleg)".into(),
-                    CoreKind::Mra
-                ),
-                ("_Console".into(), "NES".into(), CoreKind::Rbf),
-                ("_Other".into(), "Game".into(), CoreKind::Mgl),
-            ]
-        );
     }
 }

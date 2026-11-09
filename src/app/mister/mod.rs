@@ -42,12 +42,6 @@ pub mod paths {
     /// Name of the running core, written by Main on every start
     /// (`user_io.cpp`, `SetUARTMode`).
     pub const CORENAME: &str = "/tmp/CORENAME";
-    /// Directory holding [`CORENAME`] (watched with inotify).
-    pub const TMP_DIR: &str = "/tmp";
-    /// File name of [`CORENAME`] inside [`TMP_DIR`].
-    pub const CORENAME_FILE: &str = "CORENAME";
-    /// OSD keyboard focus, written only when `log_file_entry=1`.
-    pub const OSD_VISIBLE: &str = "/tmp/OSD_VISIBLE";
     /// Core name of the menu core (`is_menu()` compares with it).
     pub const MENU_CORE_NAME: &str = "MENU";
     /// `MiSTer_fb` kernel driver: `"<format> <rb> <width> <height> <stride>"`.
@@ -56,8 +50,6 @@ pub mod paths {
     pub const FB_RES_COUNT: &str = "/sys/module/MiSTer_fb/parameters/res_count";
     /// Main storage (`getStorageDir(0)`).
     pub const MEDIA_FAT: &str = "/media/fat";
-    /// Main's executable.
-    pub const MAIN_EXE: &str = "/media/fat/MiSTer";
     /// Where MiSTerStation writes the MGL files it launches.
     pub const MGL_DIR: &str = "/tmp/misterstation";
 }

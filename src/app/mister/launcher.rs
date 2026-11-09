@@ -208,13 +208,6 @@ pub struct Launcher {
 }
 
 impl Launcher {
-    pub fn new(cfg: LauncherConfig) -> Self {
-        Self {
-            cfg,
-            writer: CommandWriter::default(),
-        }
-    }
-
     /// Plans the launch of `rom` and writes the MGL if one is needed;
     /// returns the path to give to `load_core`.
     pub fn prepare(&self, spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
@@ -499,11 +492,6 @@ pub fn plan_with(
         mgl.merge_options(choice.options.iter().cloned());
     }
     Ok(plan)
-}
-
-/// [`Launcher::launch`] with the default settings.
-pub fn launch(spec: &MisterSpec, rom: &Path) -> Result<LaunchOutcome> {
-    Launcher::default().launch(spec, rom)
 }
 
 /// [`Launcher::launch_with`] with the default settings.
@@ -812,7 +800,6 @@ mod tests {
                 path_style: PathStyle::Absolute,
                 storage: Storage {
                     fat: root.join("fat"),
-                    media: root.to_path_buf(),
                 },
                 corename: root.join("CORENAME"),
                 check_installed: true,
