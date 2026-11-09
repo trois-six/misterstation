@@ -28,14 +28,17 @@ fn configuration_from_the_settings() {
     // public access needs a token
     settings::set_bool(PUBLIC_WEB_ACCESS, true);
     assert!(!ApiConfig::from_settings().unwrap().public);
+    // or a token that resists guessing
     settings::set_string(WEB_API_TOKEN, " secret ");
+    assert!(!ApiConfig::from_settings().unwrap().public);
+    settings::set_string(WEB_API_TOKEN, " secret-token ");
     settings::set_bool(WEB_API_DESTRUCTIVE, true);
     let public = ApiConfig::from_settings().unwrap();
     assert_eq!(
         public,
         ApiConfig {
             public: true,
-            token: "secret".to_owned(),
+            token: "secret-token".to_owned(),
             destructive: true,
         }
     );
@@ -130,6 +133,21 @@ fn menu_rows() {
     sw[0].borrow_mut().set_state(false);
     s.save();
     assert!(!is_running());
+
+    // a short token typed in is replaced by a generated one, shown
+    settings::set_string(WEB_API_TOKEN, "1234");
+    let mut s = GuiSettings::new("OTHER SETTINGS");
+    let sw = menu::add_rows(&mut s);
+    sw[0].borrow_mut().set_state(true);
+    sw[1].borrow_mut().set_state(true);
+    s.save();
+    let token = settings::get_string_or(WEB_API_TOKEN, "");
+    assert_eq!(token.len(), 19, "{token}");
+    assert!(SERVER.with_borrow(|s| s.as_ref().unwrap().1.public));
+    crate::core::window::flush_deferred();
+    test_util::clear_stack();
+    sw[0].borrow_mut().set_state(false);
+    s.save();
     clear_keys();
 }
 

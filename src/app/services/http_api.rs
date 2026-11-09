@@ -32,7 +32,10 @@
 //! Access (owner's decisions): requests from this machine are served;
 //! from the network only with public access on, and with the token
 //! (`Authorization: Bearer <token>`, a `token=<token>` query parameter,
-//! which also sets a cookie for the web page, or that cookie). Batocera
+//! which also sets a cookie for the web page, or that cookie), of at
+//! least 12 characters; a request without the right one holds the server
+//! for [`WRONG_TOKEN_DELAY`] (no fast guessing). Clients on this machine
+//! are trusted, as in Batocera (a documented limit). Batocera
 //! serves every request from this machine and, with `PublicWebAccess`,
 //! from anywhere, without a token. Browser requests from another site
 //! (`Origin` not this server) and local requests naming another host
@@ -107,6 +110,22 @@ pub enum Access {
     QueryToken,
     /// Refused: status and text.
     Denied(u16, &'static str),
+}
+
+/// How long the server waits after answering a network client without
+/// the right token, before serving anyone else.
+pub const WRONG_TOKEN_DELAY: Duration = Duration::from_secs(1);
+
+/// Waits `delay`, or until the server stops.
+pub fn wait_unless_stopping(stopping: &AtomicBool, delay: Duration) {
+    let end = Instant::now() + delay;
+    while !stopping.load(Ordering::Acquire) {
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            break;
+        }
+        std::thread::sleep(left.min(Duration::from_millis(50)));
+    }
 }
 
 /// Compares two secrets in a time independent of where they differ.
@@ -385,6 +404,11 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
                 ex.add_header("WWW-Authenticate", "Bearer");
             }
             html(ex, status, text);
+            if status == 401 {
+                // one thread serves one request at a time: the token can
+                // only be tried about once a second
+                wait_unless_stopping(ex.stop_flag(), WRONG_TOKEN_DELAY);
+            }
             return;
         }
         Access::QueryToken => {

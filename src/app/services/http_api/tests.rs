@@ -115,6 +115,21 @@ fn access_rules() {
     ));
 }
 
+/// The wait after a wrong token: its whole length, or until the server
+/// stops.
+#[test]
+fn waiting_after_a_wrong_token() {
+    let stop = AtomicBool::new(false);
+    let start = Instant::now();
+    wait_unless_stopping(&stop, Duration::from_millis(120));
+    assert!(start.elapsed() >= Duration::from_millis(120));
+    stop.store(true, Ordering::Release);
+    let start = Instant::now();
+    wait_unless_stopping(&stop, Duration::from_secs(60));
+    assert!(start.elapsed() < Duration::from_secs(10));
+    assert_eq!(WRONG_TOKEN_DELAY, Duration::from_secs(1));
+}
+
 #[test]
 fn origins_and_hosts() {
     let req = |h: &[(&str, &str)]| request_with("127.0.0.1:1", h, "");

@@ -45,7 +45,7 @@ requests as a separate opt-in.
 | Key | Default | Meaning |
 |---|---|---|
 | `WebApi` | off | The server runs (added; Batocera always runs it) |
-| `PublicWebAccess` | off | Batocera's key: listen on `0.0.0.0` instead of `127.0.0.1`; ignored (with a log) while `WebApiToken` is empty |
+| `PublicWebAccess` | off | Batocera's key: listen on `0.0.0.0` instead of `127.0.0.1`; ignored (with a log) while `WebApiToken` is empty or shorter than 12 characters |
 | `WebApiToken` | empty | What network clients must send |
 | `WebApiDestructive` | off | `/quit`, `/restart`, `/removegames` allowed |
 
@@ -55,8 +55,8 @@ The keys are read with `settings::get_*_or` and written with
 OTHER SETTINGS > TOOLS shows ENABLE WEB API, ENABLE PUBLIC WEB API ACCESS
 (Batocera's label and description, "Allow public web access API using
 http://<host name>:1234"[^bato-menu]), WEB API TOKEN and ALLOW
-DESTRUCTIVE WEB API REQUESTS (WEB API TOKEN is masked in its row and typed in a password entry; it is shown once in clear when it is made up). Turning public access on without a token
-makes one up (16 characters without `l`, `o`, `0`, `1`, in groups of
+DESTRUCTIVE WEB API REQUESTS (WEB API TOKEN is masked in its row and typed in a password entry; it is shown once in clear when it is made up). Turning public access on without a token,
+or with one shorter than 12 characters (guessed online), makes one up (16 characters without `l`, `o`, `0`, `1`, in groups of
 four: 80 bits from `ring`'s system random) and shows it in a message
 box. Batocera asks for a reboot; here the menu applies the change when
 it closes (`services::apply_settings`: the server is started, stopped or
@@ -71,7 +71,11 @@ restarted).
   `token=<token>` query parameter (the answer then sets an `HttpOnly`,
   `SameSite=Strict` cookie, so the web page opened as
   `http://host:1234/?token=...` works without code of its own), or that
-  cookie. Otherwise `401`. Tokens are compared in constant time.
+  cookie. Otherwise `401`, after which the server waits 1 s before
+  serving anyone (one thread: about one guess a second). Tokens are
+  compared in constant time.
+* Clients on this machine are trusted, as in Batocera: on a multi-user
+  desktop any local user drives the frontend (a documented limit).
 * A browser request carrying an `Origin` that is not the server (another
   site's page posting to `localhost:1234`) is refused, and so is a local
   request whose `Host` is not `localhost`, a loopback address or the
@@ -206,6 +210,9 @@ folders. The NFC scripts of Batocera (`batocera-nfc`) are not taken.
   named (a gamelist posted to `/addgames` could name `/etc/shadow` or
   `batocera.conf`): only files with a media extension of that type are
   sent.
+* Any token was accepted, and wrong ones could be tried as fast as the
+  server answered (public access): 12 characters at least, 1 s wait
+  after a `401`.
 * Posting unchanged metadata answered `404 game not found`.
 * A media `Content-Type` with parameters (`image/png; charset=...`) made
   the extension `.png; charset=...`.

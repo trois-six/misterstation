@@ -6,7 +6,8 @@
 //! and asks for a reboot when it changes. Here, after the owner's
 //! decisions: ENABLE WEB API (`WebApi`, off), ENABLE PUBLIC WEB API ACCESS
 //! (Batocera's `PublicWebAccess`), WEB API TOKEN (`WebApiToken`, made up
-//! when public access is turned on without one, and shown once; a secret:
+//! when public access is turned on without one, or with one shorter than
+//! [`MIN_TOKEN_LEN`](super::MIN_TOKEN_LEN), and shown once; a secret:
 //! masked in its row and typed in a password entry), and ALLOW
 //! DESTRUCTIVE WEB API REQUESTS (`WebApiDestructive`). A change applies
 //! when the menu closes (the server is started, stopped or restarted):
@@ -131,7 +132,8 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
         let enabled = enabled.borrow().get_state();
         let public = public.borrow().get_state();
         let mut token = token.borrow().clone();
-        if enabled && public && token.is_empty() {
+        // a token too short to resist online guessing is replaced too
+        if enabled && public && !super::is_strong_token(&token) {
             token = new_token();
             let shown = token.clone();
             window::defer(move || {

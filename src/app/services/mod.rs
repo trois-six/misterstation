@@ -52,6 +52,14 @@ pub const PUBLIC_WEB_ACCESS: &str = "PublicWebAccess";
 pub const WEB_API_TOKEN: &str = "WebApiToken";
 /// The destructive requests (quit, reboot, deletion) are allowed.
 pub const WEB_API_DESTRUCTIVE: &str = "WebApiDestructive";
+/// The shortest token public access takes (a shorter one is guessed
+/// online); the generated ones have 19 characters.
+pub const MIN_TOKEN_LEN: usize = 12;
+
+/// Whether a token is long enough for public access ([`MIN_TOKEN_LEN`]).
+pub fn is_strong_token(token: &str) -> bool {
+    token.chars().count() >= MIN_TOKEN_LEN
+}
 
 /// What the server was started with.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -66,15 +74,18 @@ pub struct ApiConfig {
 
 impl ApiConfig {
     /// The configuration in the settings, `None` when the API is off.
-    /// Public access without a token stays local.
+    /// Public access without a token, or with a token shorter than
+    /// [`MIN_TOKEN_LEN`] (set by hand), stays local.
     pub fn from_settings() -> Option<Self> {
         if !settings::get_bool_or(WEB_API, false) {
             return None;
         }
         let token = settings::get_string_or(WEB_API_TOKEN, "").trim().to_owned();
         let mut public = settings::get_bool_or(PUBLIC_WEB_ACCESS, false);
-        if public && token.is_empty() {
-            log::warn!("HttpServer : public access needs a token, listening on 127.0.0.1 only");
+        if public && !is_strong_token(&token) {
+            log::warn!(
+                "HttpServer : public access needs a token of at least {MIN_TOKEN_LEN} characters, listening on 127.0.0.1 only"
+            );
             public = false;
         }
         Some(Self {
