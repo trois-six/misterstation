@@ -41,6 +41,7 @@
 //! settings (`Settings`, not `SystemConf`): in `es_settings.cfg` on every
 //! installation.
 
+use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Mutex, PoisonError};
@@ -202,8 +203,17 @@ impl ConfFile {
     /// default, but looks the default up with the `=` appended, so it never
     /// finds it and the line stays; other tools (`emulatorlauncher`, the
     /// `batocera-settings` scripts) may rely on these lines.
-    pub fn saved_text(&self, text: &str) -> String {
-        let mut lines: Vec<Option<String>> = text.lines().map(|l| Some(l.to_owned())).collect();
+    ///
+    /// The file is handled as bytes, as Batocera's `std::getline` reads it:
+    /// a line no key changes is written back as it was (a Latin-1 SSID or
+    /// comment, a `\r` before the `\n`).
+    pub fn saved_text(&self, text: &[u8]) -> Vec<u8> {
+        let mut pieces: Vec<&[u8]> = text.split(|&b| b == b'\n').collect();
+        if text.is_empty() || text.ends_with(b"\n") {
+            pieces.pop();
+        }
+        let mut lines: Vec<Option<Cow<'_, [u8]>>> =
+            pieces.into_iter().map(|l| Some(Cow::Borrowed(l))).collect();
         for name in &self.changed {
             let key = format!("{name}=");
             let value = self.map.get(name).map_or("", String::as_str);
@@ -216,23 +226,23 @@ impl ConfFile {
                 if current.len() < 3 {
                     continue;
                 }
-                let matches = current.starts_with(&key)
-                    || ((current.starts_with('#') || current.starts_with(';'))
-                        && current[1..].starts_with(&key));
+                let matches = current.starts_with(key.as_bytes())
+                    || ((current[0] == b'#' || current[0] == b';')
+                        && current[1..].starts_with(key.as_bytes()));
                 if !matches {
                     continue;
                 }
-                *line = keep.then(|| format!("{key}{value}"));
+                *line = keep.then(|| Cow::Owned(format!("{key}{value}").into_bytes()));
                 found = true;
             }
             if !found && !is_unset(value) {
-                lines.push(Some(format!("{key}{value}")));
+                lines.push(Some(Cow::Owned(format!("{key}{value}").into_bytes())));
             }
         }
-        let mut out = String::with_capacity(text.len() + 64);
+        let mut out = Vec::with_capacity(text.len() + 64);
         for line in lines.into_iter().flatten() {
-            out.push_str(&line);
-            out.push('\n');
+            out.extend_from_slice(&line);
+            out.push(b'\n');
         }
         out
     }
@@ -248,10 +258,11 @@ impl ConfFile {
             log::error!("Unable to open for saving :  {}", self.path);
             return false;
         };
-        let text = self.saved_text(&String::from_utf8_lossy(&text));
+        // (as bytes, not converted to UTF-8: see `saved_text`)
+        let text = self.saved_text(&text);
         // Batocera writes a temporary file and copies it over the file;
         // here an atomic replacement that keeps links and permissions
-        if let Err(e) = file_system_util::write_file_atomic(&self.path, text.as_bytes()) {
+        if let Err(e) = file_system_util::write_file_atomic(&self.path, &text) {
             log::error!("Unable to open for saving :  {}: {e}", self.path);
             return false;
         }
@@ -615,14 +626,25 @@ mod tests {
         );
         assert_eq!(
             conf.saved_text(
-                "# comment=1\n;x=2\nsystem.language=fr_FR\n#global.ratio=4/3\n\
+                b"# comment=1\n;x=2\nsystem.language=fr_FR\n#global.ratio=4/3\n\
                  audio.device=hdmi\nwifi.ssid=home\nno equal sign\n"
             ),
             // the commented line takes the value; an emptied key's line goes,
             // but audio.device's; new keys at the end; a value set back to
             // its default is still written (Batocera quirk)
-            "# comment=1\n;x=2\nsystem.language=de_DE\nglobal.ratio=16/9\n\
+            b"# comment=1\n;x=2\nsystem.language=de_DE\nglobal.ratio=16/9\n\
              audio.device=\nno equal sign\nkodi.enabled=1\nsnes.core=snes9x\n"
+        );
+        // the lines no key changes are written back byte for byte (a
+        // Latin-1 SSID, CRLF endings); a last line without a newline gets one
+        assert_eq!(
+            conf.saved_text(b"wifi2.ssid=Caf\xe9\r\n# \xe9t\xe9\r\nsystem.language=fr_FR\r\nx=1"),
+            b"wifi2.ssid=Caf\xe9\r\n# \xe9t\xe9\r\nsystem.language=de_DE\nx=1\n\
+              global.ratio=16/9\nkodi.enabled=1\nsnes.core=snes9x\n"
+        );
+        assert_eq!(
+            conf.saved_text(b""),
+            b"global.ratio=16/9\nkodi.enabled=1\nsnes.core=snes9x\nsystem.language=de_DE\n"
         );
     }
 

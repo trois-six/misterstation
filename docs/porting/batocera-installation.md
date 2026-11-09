@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:17:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:31:46Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -150,7 +150,11 @@ defined[^b-paths], `/userdata/system` being the home folder and
   `audio.device`). `system_conf::save` writes the changed keys back in
   place: a key's line, or its commented-out line, takes the new value; an
   emptied key's lines are removed; a new key is appended; the file is not
-  created when missing. It runs with `settings::save_file`. Batocera's
+  created when missing. The other lines are written back byte for byte,
+  as Batocera's `std::getline` does (a port bug fixed: the file went
+  through a lossy UTF-8 conversion, so a Latin-1 SSID or comment anywhere
+  became U+FFFD at every save, and CRLF endings became LF). It runs with
+  `settings::save_file`. Batocera's
   `emulatorlauncher` and `batocera-settings` scripts then see what the
   menus set (emulators and cores, game options, language...).
 * Batocera quirk kept: a value set back to its default keeps its line
