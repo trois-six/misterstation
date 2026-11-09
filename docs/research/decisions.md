@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T20:00:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -59,6 +59,29 @@ reports[^features][^theme-format][^mister-system].
   algorithms and data structures, with the reference tests and golden
   screenshots green. Recorded in CLAUDE.md and
   [the architecture](/ARCHITECTURE.md).
+
+# Review decisions (2026-11-09)
+
+The owner's answers to the full code review (security, quality, unsafe,
+dead code, performance):
+
+* `rustix` becomes a direct dependency, so the syscall and ioctl code
+  needs no hand-written `unsafe`; `unsafe` is denied crate-wide except in
+  an explicit list of FFI modules.
+* `%BASENAME%` is escaped like a path for the shell (`\`, `$`, backtick
+  and `"`), closing the command injection while templates that quote it
+  keep working (an ES bug fixed).
+* The display list is compared bitwise: `-0.0` and `0.0` differ, which at
+  worst costs one redundant repaint, never a different pixel.
+* Frames that cannot change are not rendered again, with explicit change
+  tracking, tests for every source of change and a switch to disable it.
+* Scraped media keep their synced, atomic write, moved to the download
+  thread so the UI never waits on the SD card.
+* MiSTer: the root password hash stays in `misterstation.conf` on the
+  card (the root file system image on the same card holds it anyway); the
+  "deny anonymous FTP" choice survives Linux updates instead.
+* Every follow-up left by the first fix wave is done at once, and the
+  libVLC test fragilities are fixed.
 
 # Batocera features
 
