@@ -2000,6 +2000,10 @@ msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "업데이트가 진행 중입니다: 끝난 후 다시 시도하세요."
 
 # machine translation, to review
+msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
+msgstr "업데이트가 진행 중입니다: 끝난 후 게임을 실행할 수 있습니다."
+
+# machine translation, to review
 msgid "LINUX IS UP TO DATE"
 msgstr "리눅스가 최신 상태임"
 

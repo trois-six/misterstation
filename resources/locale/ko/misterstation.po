@@ -5218,6 +5218,9 @@ msgstr ""
 msgid "RESTART NOW"
 msgstr "지금 다시 시작"
 
+msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
+msgstr "업데이트가 진행 중입니다: 끝난 후 게임을 실행할 수 있습니다."
+
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
 "DO YOU WANT TO LAUNCH IT ANYWAY?"

@@ -294,6 +294,28 @@ pub fn running() -> Option<Running> {
     with_state(|s| s.running).flatten()
 }
 
+/// Whether an update runs (the databases' or Linux's; not a check): no
+/// game may then be launched as a core (`ViewController::launch`).
+pub fn update_running() -> bool {
+    matches!(running(), Some(Running::Update | Running::Linux))
+}
+
+/// Tests: makes [`running`] answer `running` on this thread.
+#[cfg(test)]
+pub(crate) fn set_running_for_tests(running: Option<Running>) {
+    STATE.with(|s| {
+        s.borrow_mut()
+            .get_or_insert_with(|| State {
+                backend: Arc::new(SystemUpdates::default()),
+                running: None,
+                check: None,
+                release: None,
+                screen: None,
+            })
+            .running = running;
+    });
+}
+
 /// Opens UPDATES (SYSTEM SETTINGS).
 pub fn open() {
     open_with(tr("UPDATES"), Arc::new(SystemUpdates::default()));

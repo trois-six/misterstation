@@ -2011,6 +2011,10 @@ msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "ИДЁТ ОБНОВЛЕНИЕ: ПОВТОРИТЕ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
 
 # machine translation, to review
+msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
+msgstr "ИДЁТ ОБНОВЛЕНИЕ: ИГРЫ МОЖНО БУДЕТ ЗАПУСКАТЬ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
+
+# machine translation, to review
 msgid "LINUX IS UP TO DATE"
 msgstr "У LINUX ПОСЛЕДНЯЯ ВЕРСИЯ"
 

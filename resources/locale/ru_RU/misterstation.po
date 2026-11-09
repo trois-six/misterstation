@@ -5257,6 +5257,9 @@ msgstr ""
 msgid "RESTART NOW"
 msgstr "ПЕРЕЗАГРУЗИТЬ СЕЙЧАС"
 
+msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
+msgstr "ИДЁТ ОБНОВЛЕНИЕ: ИГРЫ МОЖНО БУДЕТ ЗАПУСКАТЬ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
+
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
 "DO YOU WANT TO LAUNCH IT ANYWAY?"

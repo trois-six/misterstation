@@ -1988,6 +1988,10 @@ msgid "AN UPDATE IS RUNNING: TRY AGAIN ONCE IT HAS ENDED."
 msgstr "正在进行更新：请在其结束后重试。"
 
 # machine translation, to review
+msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
+msgstr "正在进行更新：更新结束后即可启动游戏。"
+
+# machine translation, to review
 msgid "LINUX IS UP TO DATE"
 msgstr "LINUX 已是最新版本"
 

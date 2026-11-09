@@ -4,7 +4,7 @@ title: "Batocera application-layer integration pass"
 description: "How the Batocera features built in parallel are wired together in the application layer (startup and exit, main and collection menus, game and list menus, views and theme bindings, collections and reference data, MiSTer launches, the VSYNC row), with the costs, the deviations and what is left to other files."
 tags: [porting, batocera, integration, main, menus, views, collections, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -132,6 +132,13 @@ quits like RESTART SYSTEM (game lists saved, then init restarts the
 board). `Launcher::launch_target` also refuses with
 `MisterError::RebootPending`, so nothing sends `load_core` then. One
 atomic load per launch; always false without the system menus.
+
+While an update runs (UPDATES: the databases' or the Linux update, not a
+check), launching a MiSTer game shows "AN UPDATE IS RUNNING: GAMES CAN BE
+LAUNCHED ONCE IT HAS ENDED." instead (`refuse_launch_during_update`): the
+restart flag only covers the moment Main_MiSTer is replaced, this tells
+the user before a core loads under an update writing the cores. One
+thread-local read per launch; always false without the system menus.
 
 # Cost on the DE10-Nano (estimates)
 

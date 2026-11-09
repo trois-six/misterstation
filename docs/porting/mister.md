@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -86,7 +86,8 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   `MisterError::RebootPending` without writing `load_core` (Main would
   cold-reset the board), and the view controller offers RESTART NOW
   instead of launching (see the
-  [integration pass](/porting/batocera-integration.md)).
+  [integration pass](/porting/batocera-integration.md)). While an update
+  runs, the view controller refuses MiSTer launches with its own message.
 * **A written `load_core` is Main's** (`Launcher::launch_target`, quality
   review M14): once the line is in the FIFO, Main loads the core whenever
   it reads it, so a slow read (a busy card) is no failure any more. The

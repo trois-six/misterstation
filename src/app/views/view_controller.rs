@@ -423,6 +423,29 @@ pub fn offer_restart_for_update() {
     )));
 }
 
+/// MiSTer: the box shown instead of a launch while a system update runs
+/// (UPDATES): no core loads while the update writes the cores and
+/// Main_MiSTer. The restart flag ([`offer_restart_for_update`]) covers the
+/// moment Main_MiSTer is replaced; this tells the user before.
+pub fn refuse_launch_during_update() {
+    window::push_gui(gui_component::make(GuiMsgBox::new(tr(
+        "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED.",
+    ))));
+}
+
+/// MiSTer: whether a system update runs (always false without the system
+/// menus).
+fn mister_update_running() -> bool {
+    #[cfg(any(feature = "mister-system", test))]
+    {
+        crate::app::guis::mister::updates::update_running()
+    }
+    #[cfg(not(any(feature = "mister-system", test)))]
+    {
+        false
+    }
+}
+
 /// Batocera's `ViewController::saveState` (C12): with `StartupSystem` set
 /// to `lastsystem`, remembers the system shown (`LastSystem`) and saves the
 /// settings when it changed. Called at exit and, so that a MiSTer switched
@@ -1097,6 +1120,11 @@ impl ViewController {
         // until the system restarts
         if mister::launcher::reboot_pending() && game.get_source_file_data().is_mister_launch() {
             offer_restart_for_update();
+            return;
+        }
+        // MiSTer: nor while a system update runs
+        if mister_update_running() && game.get_source_file_data().is_mister_launch() {
+            refuse_launch_during_update();
             return;
         }
 
@@ -3066,6 +3094,38 @@ mod tests {
             crate::app::guis::gui_menu::tests::take_quit_requests(),
             [crate::core::platform::QuitMode::Reboot]
         );
+        window::remove_gui(id);
+        window::flush_deferred();
+    }
+
+    #[test]
+    fn a_running_update_refuses_launches() {
+        use crate::app::guis::mister::updates::{self, Running};
+        let _env = setup();
+        assert!(!mister_update_running());
+        // a check only reads: launches stay allowed
+        updates::set_running_for_tests(Some(Running::Check));
+        assert!(!mister_update_running());
+        for running in [Running::Update, Running::Linux] {
+            updates::set_running_for_tests(Some(running));
+            assert!(mister_update_running());
+        }
+        updates::set_running_for_tests(None);
+        assert!(!mister_update_running());
+
+        let stack = window::get_gui_stack_size();
+        refuse_launch_during_update();
+        assert_eq!(window::get_gui_stack_size(), stack + 1);
+        let top = window::peek_gui().unwrap();
+        {
+            let top = top.borrow();
+            let msg = top.as_any().downcast_ref::<GuiMsgBox>().unwrap();
+            assert_eq!(
+                msg.msg().borrow().text(),
+                "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
+            );
+        }
+        let id = top.borrow().id();
         window::remove_gui(id);
         window::flush_deferred();
     }
