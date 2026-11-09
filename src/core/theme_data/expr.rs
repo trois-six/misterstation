@@ -256,6 +256,10 @@ fn tokenize(src: &str, as_color: bool) -> Result<Vec<Tok>, ExprError> {
     let mut toks = Vec::new();
     let mut i = 0;
     while i < b.len() {
+        // see MAX_TOKENS (checked again once complete)
+        if toks.len() > MAX_TOKENS {
+            return err("Expression too long.");
+        }
         let c = b[i];
         if c.is_ascii_whitespace() {
             i += 1;
@@ -505,9 +509,23 @@ enum Node {
     Call(Func, Vec<Node>),
 }
 
+/// The most tokens an expression may have (not in Batocera; the longest
+/// `if` of Batocera's carbon has about 20).
+///
+/// Batocera bug fixed: the parser and the evaluation recurse along the
+/// expression's tree, so an attribute of a few kilobytes (`((((...`,
+/// `1+1+1...`, `x.lower().lower()...`) overflowed the stack. Longer or
+/// deeper expressions fail to compile.
+pub const MAX_TOKENS: usize = 1024;
+
+/// The deepest nesting of parentheses (groups and calls).
+pub const MAX_NESTING: usize = 128;
+
 struct Parser {
     toks: Vec<Tok>,
     pos: usize,
+    /// The parentheses open around the current token ([`MAX_NESTING`]).
+    depth: usize,
 }
 
 impl Parser {
@@ -621,8 +639,24 @@ impl Parser {
         Ok(out.pop().expect("one node"))
     }
 
+    /// Opens a parenthesis ([`MAX_NESTING`]).
+    fn enter(&mut self) -> Result<(), ExprError> {
+        if self.depth >= MAX_NESTING {
+            return err("Expression nested too deeply.");
+        }
+        self.depth += 1;
+        Ok(())
+    }
+
     fn args(&mut self) -> Result<Vec<Node>, ExprError> {
         self.expect(&Tok::LParen, "'('")?;
+        self.enter()?;
+        let args = self.args_inner();
+        self.depth -= 1;
+        args
+    }
+
+    fn args_inner(&mut self) -> Result<Vec<Node>, ExprError> {
         let mut args = Vec::new();
         if self.peek() == Some(&Tok::RParen) {
             self.pos += 1;
@@ -656,8 +690,10 @@ impl Parser {
             Some(Tok::Var(name)) => Node::Var(name.into()),
             Some(Tok::Bind(key)) => Node::Bind(key.into()),
             Some(Tok::LParen) => {
+                self.enter()?;
                 let inner = self.ternary()?;
                 self.expect(&Tok::RParen, "')'")?;
+                self.depth -= 1;
                 inner
             }
             Some(Tok::Ident(name)) => {
@@ -708,7 +744,14 @@ impl Expr {
     /// (bindings of color properties).
     pub fn compile_with(src: &str, as_color: bool) -> Result<Self, ExprError> {
         let toks = tokenize(src, as_color)?;
-        let mut parser = Parser { toks, pos: 0 };
+        if toks.len() > MAX_TOKENS {
+            return err("Expression too long.");
+        }
+        let mut parser = Parser {
+            toks,
+            pos: 0,
+            depth: 0,
+        };
         let root = parser.ternary()?;
         if parser.pos < parser.toks.len() {
             return err("Invalid evaluation.");
@@ -1236,6 +1279,39 @@ mod tests {
         assert!(evaluate("./a.png", &v).is_err());
         assert!(evaluate("1 = 2", &v).is_err());
         assert!(evaluate("{game:missing}", &v).is_err());
+    }
+
+    #[test]
+    fn size_and_nesting_are_bounded() {
+        // Batocera bug fixed: deep expressions overflowed the stack
+        let v = vars();
+        let parens = |n: usize| "(".repeat(n) + "1" + &")".repeat(n);
+        assert_eq!(ev(&parens(MAX_NESTING)), Value::Number(1.0));
+        assert_eq!(
+            evaluate(&parens(MAX_NESTING + 1), &v)
+                .unwrap_err()
+                .to_string(),
+            "Expression nested too deeply."
+        );
+        let calls = |n: usize| "lower(".repeat(n) + "'A'" + &")".repeat(n);
+        assert_eq!(ev(&calls(MAX_NESTING)), Value::Str("a".to_owned()));
+        assert!(evaluate(&calls(MAX_NESTING + 1), &v).is_err());
+        // a long chain: too many tokens
+        let sum = |n: usize| vec!["1"; n].join("+");
+        assert_eq!(
+            ev(&sum(MAX_TOKENS / 2)),
+            Value::Number((MAX_TOKENS / 2) as f64)
+        );
+        assert_eq!(
+            evaluate(&sum(MAX_TOKENS / 2 + 1), &v)
+                .unwrap_err()
+                .to_string(),
+            "Expression too long."
+        );
+        let methods = "'A'".to_owned() + &".lower()".repeat(MAX_TOKENS);
+        assert!(evaluate(&methods, &v).is_err());
+        // a megabyte of parentheses: an error, not a crash
+        assert!(evaluate(&"(".repeat(1 << 20), &v).is_err());
     }
 
     #[test]
