@@ -1474,26 +1474,29 @@ impl ImageDownloadHandle {
     /// resized to fit `max_width` x `max_height` (0: keep the aspect
     /// ratio; both 0: not resized).
     pub fn new(url: &str, path: &str, max_width: i32, max_height: i32) -> Self {
+        Self::in_memory(url, path, max_width, max_height, false)
+    }
+
+    /// A picture shrunk to fit within `max_width` x `max_height`, its
+    /// aspect ratio kept (the full-screen media).
+    pub fn fitted(url: &str, path: &str, max_width: i32, max_height: i32) -> Self {
+        Self::in_memory(url, path, max_width, max_height, true)
+    }
+
+    /// An image kept in memory, resized and written by the request's
+    /// thread (see [`image_request`]).
+    fn in_memory(url: &str, path: &str, max_width: i32, max_height: i32, fit: bool) -> Self {
         let url = sized_media_url(url, path, max_width, max_height);
         Self {
             base: AsyncHandleBase::new(),
             save_path: path.to_owned(),
             max_width,
             max_height,
-            req: request(&url),
+            req: image_request(&url, path, max_width, max_height, fit),
             streamed: false,
-            fit: false,
+            fit,
             over_quota: OverQuota::new(),
             error_code: None,
-        }
-    }
-
-    /// A picture shrunk to fit within `max_width` x `max_height`, its
-    /// aspect ratio kept (the full-screen media).
-    pub fn fitted(url: &str, path: &str, max_width: i32, max_height: i32) -> Self {
-        Self {
-            fit: true,
-            ..Self::new(url, path, max_width, max_height)
         }
     }
 
@@ -1528,7 +1531,13 @@ impl ImageDownloadHandle {
             };
             HttpReq::with_options(&url, options)
         } else {
-            request(&url)
+            image_request(
+                &url,
+                &self.save_path,
+                self.max_width,
+                self.max_height,
+                self.fit,
+            )
         };
     }
 
@@ -1563,65 +1572,114 @@ impl ImageDownloadHandle {
 
     /// The download succeeded: the file is written.
     fn finish(&mut self) {
-        let ext = url_extension(&self.save_path).to_ascii_lowercase();
-        let mut final_path = self.save_path.clone();
-
-        // Make sure extension is the good one, according to the response 'Content-Type'
-        if let Some(true_ext) = self
-            .req
-            .get_response_header("Content-Type")
-            .and_then(content_type_extension)
-            && true_ext != ext
-        {
-            final_path = change_extension(&self.save_path, &true_ext);
-        }
-
-        if self.streamed {
-            if final_path != self.save_path {
-                if std::fs::rename(&self.save_path, &final_path).is_ok() {
-                    file_system_util::note_file_created(&final_path);
-                } else {
-                    final_path = self.save_path.clone();
-                }
-            }
-            file_system_util::note_file_created(&final_path);
-            self.save_path = final_path;
+        if !self.streamed {
+            // written by the request's thread: its path, or nothing (not
+            // an image)
+            self.save_path = String::from_utf8_lossy(self.req.get_content()).into_owned();
             self.base.set_status(AsyncHandleStatus::Done);
             return;
         }
 
-        let data = self.req.get_content();
-        let (max_width, max_height) = if self.fit {
-            fit_within(data, self.max_width, self.max_height)
-        } else {
-            (self.max_width, self.max_height)
-        };
-        let resized = if is_resizable_image(&final_path) {
-            match resize_image_data(data, &final_path, max_width, max_height) {
-                Ok(resized) => resized,
-                Err(error) => {
-                    // not an image: nothing is written, the result gets no
-                    // media of this type (Batocera saves the answer as is)
-                    log::warn!("Scraper: {error} ({})", self.req.get_url());
-                    self.save_path.clear();
-                    self.base.set_status(AsyncHandleStatus::Done);
-                    return;
-                }
-            }
-        } else {
-            None
-        };
-        let bytes = resized.as_deref().unwrap_or(data);
-
-        if let Err(error) = write_file_replacing(&final_path, bytes) {
-            self.base.set_error(error);
-            return;
+        let final_path = final_media_path(
+            &self.save_path,
+            self.req.get_response_header("Content-Type"),
+        );
+        if final_path != self.save_path && std::fs::rename(&self.save_path, &final_path).is_ok() {
+            self.save_path = final_path;
         }
-
-        file_system_util::note_file_created(&final_path);
-        self.save_path = final_path;
+        file_system_util::note_file_created(&self.save_path);
         self.base.set_status(AsyncHandleStatus::Done);
     }
+}
+
+/// The path a media downloaded for `save_path` is saved to: its extension
+/// replaced by the one of the response's `Content-Type` when they differ.
+fn final_media_path(save_path: &str, content_type: Option<&str>) -> String {
+    let ext = url_extension(save_path).to_ascii_lowercase();
+    // Make sure extension is the good one, according to the response 'Content-Type'
+    match content_type.and_then(content_type_extension) {
+        Some(true_ext) if true_ext != ext => change_extension(save_path, &true_ext),
+        _ => save_path.to_owned(),
+    }
+}
+
+/// The request of an image kept in memory: its thread resizes the image
+/// and writes it ([`save_image`]), its content is then the path written.
+fn image_request(
+    url: &str,
+    save_path: &str,
+    max_width: i32,
+    max_height: i32,
+    fit: bool,
+) -> HttpReq {
+    let save_path = save_path.to_owned();
+    let log_url = url.to_owned();
+    HttpReq::with_options_then(
+        url,
+        HttpReqOptions::default(),
+        Box::new(move |headers, data| {
+            let content_type = headers
+                .iter()
+                .rev()
+                .find(|(name, _)| name.eq_ignore_ascii_case("Content-Type"))
+                .map(|(_, value)| value.as_str());
+            save_image(
+                &save_path,
+                content_type,
+                &data,
+                (max_width, max_height),
+                fit,
+            )
+            .map(|written| {
+                written.unwrap_or_else(|error| {
+                    log::warn!("Scraper: {error} ({log_url})");
+                    String::new()
+                })
+            })
+            .map(String::into_bytes)
+            .map_err(|error| (HttpStatus::FilestreamError, error.to_owned()))
+        }),
+    )
+}
+
+/// Saves the image `data` downloaded for `save_path`, on the request's
+/// thread: resized to `max` (fitted within it with `fit`) and written to
+/// its final path ([`final_media_path`]). `Ok(Ok(path))` the file written,
+/// `Ok(Err(reason))` nothing written because `data` is not an image,
+/// `Err` ES's text of a failed write.
+///
+/// MiSTerStation: the resize and the write (temporary file, sync, rename)
+/// run on the download's thread, not in the UI's update (quality review
+/// L16): the UI never waits on the card, and a written image is still
+/// durable before it replaces the previous one.
+fn save_image(
+    save_path: &str,
+    content_type: Option<&str>,
+    data: &[u8],
+    max: (i32, i32),
+    fit: bool,
+) -> Result<Result<String, String>, &'static str> {
+    let final_path = final_media_path(save_path, content_type);
+    let (max_width, max_height) = if fit {
+        fit_within(data, max.0, max.1)
+    } else {
+        max
+    };
+    let resized = if is_resizable_image(&final_path) {
+        match resize_image_data(data, &final_path, max_width, max_height) {
+            Ok(resized) => resized,
+            // not an image: nothing is written, the result gets no media
+            // of this type (Batocera saves the answer as is)
+            Err(error) => return Ok(Err(error)),
+        }
+    } else {
+        None
+    };
+    let bytes = resized.as_deref().unwrap_or(data);
+
+    write_file_replacing(&final_path, bytes)?;
+    file_system_util::note_file_created(&final_path);
+    Ok(Ok(final_path))
 }
 
 /// The maximum of [`resize_image_data`] that fits the picture `data`
@@ -1708,6 +1766,10 @@ impl AsyncHandle for ImageDownloadHandle {
         match status {
             HttpStatus::InProgress => {}
             HttpStatus::Success => self.finish(),
+            // the image could not be written (see `save_image`)
+            HttpStatus::FilestreamError if !self.streamed => {
+                self.base.set_error(&self.req.get_error_msg());
+            }
             HttpStatus::HttpError(429) => {
                 if !self
                     .over_quota

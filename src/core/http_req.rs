@@ -240,6 +240,36 @@ impl Failure {
 
 type Outcome = Result<Reply, Failure>;
 
+/// MiSTerStation addition: what the request's thread does with the body of
+/// a successful (2xx) answer kept in memory, before it posts the result
+/// (and before [`HttpReqOptions::wake_ui_when_done`] wakes the main loop):
+/// given the response headers and the body, it returns the content the
+/// request then holds, or the status and message the request fails with.
+/// The scrapers write their images there, so the UI thread never waits on
+/// the card. Not run once the request is dropped.
+pub type BodyHandler =
+    Box<dyn FnOnce(&[(String, String)], Vec<u8>) -> Result<Vec<u8>, (Status, String)> + Send>;
+
+/// Runs `handler` on the body of a successful `outcome`.
+fn handle_body(outcome: Outcome, handler: BodyHandler, cancel: &AtomicBool) -> Outcome {
+    match outcome {
+        Ok(mut reply) if (200..=299).contains(&reply.code) => {
+            if cancel.load(Ordering::Relaxed) {
+                return Err(Failure::io(ABORTED));
+            }
+            let body = std::mem::take(&mut reply.content);
+            match handler(&reply.headers, body) {
+                Ok(content) => {
+                    reply.content = content;
+                    Ok(reply)
+                }
+                Err((status, message)) => Err(Failure { status, message }),
+            }
+        }
+        other => other,
+    }
+}
+
 /// `class HttpReq`.
 pub struct HttpReq {
     status: Status,
@@ -652,13 +682,21 @@ impl HttpReq {
 
     /// `HttpReq(url)`: starts the request.
     pub fn new(url: &str) -> Self {
-        Self::start(url, None)
+        Self::start(url, None, None)
     }
 
     /// Batocera's `HttpReq(url, options)`: starts a request made with
     /// `options` (see the module docs).
     pub fn with_options(url: &str, options: HttpReqOptions) -> Self {
-        Self::start(url, Some(options))
+        Self::start(url, Some(options), None)
+    }
+
+    /// MiSTerStation addition: [`with_options`](Self::with_options) for a
+    /// body kept in memory (no `output_filename`), whose thread gives a
+    /// successful body to `handler` (see [`BodyHandler`]).
+    pub fn with_options_then(url: &str, options: HttpReqOptions, handler: BodyHandler) -> Self {
+        debug_assert!(options.output_filename.is_empty());
+        Self::start(url, Some(options), Some(handler))
     }
 
     /// Batocera's `HttpReq(url, outputFilename)`: downloads `url` to
@@ -667,7 +705,7 @@ impl HttpReq {
         Self::with_options(url, HttpReqOptions::with_output_file(output_filename))
     }
 
-    fn start(url: &str, options: Option<HttpReqOptions>) -> Self {
+    fn start(url: &str, options: Option<HttpReqOptions>, handler: Option<BodyHandler>) -> Self {
         let cancel = Arc::new(AtomicBool::new(false));
         let file_path = options
             .as_ref()
@@ -698,7 +736,11 @@ impl HttpReq {
         let spawned = std::thread::Builder::new()
             .name("HttpReq".to_owned())
             .spawn(move || {
-                let outcome = perform(&AGENT, &url, options.as_ref(), &cancel, progress.as_deref());
+                let mut outcome =
+                    perform(&AGENT, &url, options.as_ref(), &cancel, progress.as_deref());
+                if let Some(handler) = handler {
+                    outcome = handle_body(outcome, handler, &cancel);
+                }
                 let _ = tx.send(outcome);
                 if options.as_ref().is_some_and(|o| o.wake_ui_when_done) {
                     // after the result, so that the woken frame sees it

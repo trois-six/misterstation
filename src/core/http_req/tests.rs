@@ -345,6 +345,47 @@ fn options_report_http_errors() {
     assert_eq!(get("/status/304").status, Status::IoError);
 }
 
+/// The body handler runs on the request's thread, on successful bodies
+/// only; its content or its failure is the request's.
+#[test]
+fn body_handlers_run_on_the_request_thread() {
+    let host = server();
+    let main = std::thread::current().id();
+    let get = |path: &str, fail: bool| {
+        let mut req = HttpReq::with_options_then(
+            &format!("http://{host}{path}"),
+            HttpReqOptions::default(),
+            Box::new(move |headers, body| {
+                assert_ne!(std::thread::current().id(), main);
+                assert!(
+                    headers
+                        .iter()
+                        .any(|(n, _)| n.eq_ignore_ascii_case("content-length"))
+                );
+                if fail {
+                    return Err((Status::FilestreamError, "no room".to_owned()));
+                }
+                let mut content = b"handled ".to_vec();
+                content.extend_from_slice(&body);
+                Ok(content)
+            }),
+        );
+        req.wait();
+        req
+    };
+
+    let req = get("/hello", false);
+    assert_eq!(req.status, Status::Success);
+    assert_eq!(req.get_content(), b"handled /hello");
+    let req = get("/hello", true);
+    assert_eq!(req.status, Status::FilestreamError);
+    assert_eq!(req.get_error_msg(), "no room");
+    // not run on an HTTP error
+    let req = get("/status/404", false);
+    assert_eq!(req.status, Status::HttpError(404));
+    assert_eq!(req.get_content(), b"error 404");
+}
+
 #[test]
 fn response_headers_and_retry_after() {
     let host = server();

@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T17:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:45:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -140,7 +140,7 @@ documented deviations. Items A1 and A9 of the Batocera study[^batocera].
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `ImageDownloadHandle::update` (`Scraper.cpp:220-242`[^es-scraper]) | the image is truncated before the response is checked: an error page, a `NOMEDIA` text, an empty body or a short write destroys an image `gamelist.xml` still references, or leaves a corrupt orphan | written and resized in `<stem>.tmp<ext>` (extension last, the type detection falls back on it), synced, renamed over the image on success, removed on failure; a successful download gives ES's file |
+| `ImageDownloadHandle::update` (`Scraper.cpp:220-242`[^es-scraper]) | the image is truncated before the response is checked: an error page, a `NOMEDIA` text, an empty body or a short write destroys an image `gamelist.xml` still references, or leaves a corrupt orphan | written and resized in `<stem>.tmp<ext>` (extension last, the type detection falls back on it), synced, renamed over the image on success, removed on failure; a successful download gives ES's file. The resize and the write run on the download's thread (`HttpReq::with_options_then`), never in the UI's update: a manual scrape no longer waits on the card for each image (quality review L16) |
 | same, `stream.bad()` after opening | a failed open only sets failbit, so "Failed to open image path to write. Permission error? Disk full?" is never reported (the resize fails with another message, or a 0 x 0 target "succeeds" without a file) | the open failure is reported with that message |
 | `ScraperSearchHandle::update` (`Scraper.cpp:60`[^es-scraper]) | only `ASYNC_DONE` returns early; `ScraperSearchComponent::update` calls `status()` twice, so a failed search turns done: network, quota and credential errors show as "NO GAMES FOUND" | `ASYNC_ERROR` returns early too: `onSearchError` shows the error (RETRY / SKIP / CANCEL) |
 | `ScreenScraperRequest::process` (`ScreenScraper.cpp:183-200`[^es-screenscraper]) | ScreenScraper answers an unknown game with a 404 and plain text, parsed as XML: "Error parsing XML", and the error empties the queue, so the other platforms are never tried | a 404 is a request done without result (Batocera) |
@@ -271,7 +271,7 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
 | Engine registry, media kinds | static tables | — |
 | 429 handling | nothing | one `Instant` per waiting request |
 | ROM hash | nothing | one short thread per search by file name; reads the ROM (up to 128 MiB, ~6 s from SD) unless its MD5 is cached |
-| Media downloads | nothing | one request at a time; pictures in memory (decoded, resized, written once), videos and documents streamed |
+| Media downloads | nothing | one request at a time; pictures in memory (decoded, resized and written once by the request's thread), videos and documents streamed |
 | TheGamesDB images | nothing (only the box asked) | one extra request per search |
 | Background scraper | nothing (no thread, no timer) | 1-8 workers blocked on I/O, a progress card |
 | Multi-engine search | one engine | one search per included engine while the screen is open |

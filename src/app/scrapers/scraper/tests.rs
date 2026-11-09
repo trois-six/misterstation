@@ -758,10 +758,65 @@ fn resolving_from_search_params() {
     assert_eq!(finish(download.as_mut()), AsyncHandleStatus::Done);
     assert_eq!(download.get_image_file_name(), target);
     // ES bug fixed: a path that cannot be written is reported
+    std::fs::write(format!("{root}/Mario.sfc"), "rom").unwrap();
     let mut download =
         download_image_async(&result.image_url, &format!("{root}/Mario.sfc/a-image.png"));
-    std::fs::write(format!("{root}/Mario.sfc"), "rom").unwrap();
     assert_eq!(finish(download.as_mut()), AsyncHandleStatus::Error);
+    assert_eq!(
+        download.get_status_string(),
+        "Failed to open image path to write. Permission error? Disk full?"
+    );
+}
+
+/// Quality review L16: an image is resized and written (temporary file,
+/// sync, rename) by its download's thread, never in the UI's update.
+#[test]
+fn images_are_written_by_the_download_thread() {
+    let _home = home();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_str().unwrap().to_owned();
+    let server = TestServer::start_with(vec![
+        TestRoute::ok("/a.jpg", png(80, 40)).header("Content-Type", "image/png"),
+        TestRoute::ok("/page.png", b"<html>".to_vec()),
+    ]);
+
+    let mut download = ImageDownloadHandle::new(
+        &format!("{}/a.jpg", server.base),
+        &format!("{root}/a.jpg"),
+        40,
+        0,
+    );
+    // the request ended: the file is there before any update
+    assert!(download.req.wait());
+    let written = format!("{root}/a.png");
+    assert_eq!(dims(&written), (40, 20));
+    assert!(!dir.path().join("a.tmp.png").exists());
+    assert_eq!(download.status(), AsyncHandleStatus::Done);
+    assert_eq!(download.get_image_file_name(), written);
+    assert!(file_system_util::exists(&written));
+
+    // not an image: nothing written, no media
+    let mut download = ImageDownloadHandle::new(
+        &format!("{}/page.png", server.base),
+        &format!("{root}/b.png"),
+        40,
+        0,
+    );
+    assert!(download.req.wait());
+    assert_eq!(download.status(), AsyncHandleStatus::Done);
+    assert_eq!(download.get_image_file_name(), "");
+    assert!(!dir.path().join("b.png").exists());
+
+    // a failed write fails the request with ES's text
+    std::fs::write(format!("{root}/file"), "x").unwrap();
+    let mut download = ImageDownloadHandle::new(
+        &format!("{}/a.jpg", server.base),
+        &format!("{root}/file/c.png"),
+        0,
+        0,
+    );
+    assert!(!download.req.wait());
+    assert_eq!(download.status(), AsyncHandleStatus::Error);
     assert_eq!(
         download.get_status_string(),
         "Failed to open image path to write. Permission error? Disk full?"

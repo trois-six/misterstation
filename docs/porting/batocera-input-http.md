@@ -4,7 +4,7 @@ title: "Batocera input helpers and HTTP: long press, on-screen keyboard, HTTP op
 description: "How MiSTerStation re-implements Batocera's long-press helper (A10), on-screen keyboard (P6, with added German, Spanish, Italian, Portuguese and Japanese layouts and a password entry), HTTP request options (A11) and web image component (A12), with their costs, the Batocera bugs fixed and the deliberate differences."
 tags: [porting, batocera, input, keyboard, osk, keyboard-layouts, japanese, password, screen-reader, http, scrapers, images]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:45:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -254,6 +254,13 @@ the RetroPie scrapers and the reference tests rely on.
 | `connect_timeout` | 10 s |
 | `max_content_size` | Addition: the largest in-memory body (32 MiB); larger fails with "Response too large" |
 | `create_parent_directories` | Addition: creates the folders of the output file on the request's thread |
+
+Addition: `HttpReq::with_options_then(url, options, handler)` gives a
+successful body kept in memory to `handler` on the request's thread,
+before the result is posted (and before `wake_ui_when_done` wakes the main
+loop); the handler's content, or its status and message, becomes the
+request's. Not run once the request is dropped. The scrapers resize and
+write their images there, so the UI thread never waits on the card.
 
 Statuses with options (Batocera's): 2xx is `Success`; 400 to 500 is
 `HttpError(code)` with the server's page as the error message (its
