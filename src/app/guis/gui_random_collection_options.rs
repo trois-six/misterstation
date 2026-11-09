@@ -4,6 +4,10 @@
 //! ES's lambdas capture `this`; the members they use live in a [`State`]
 //! behind an `Rc`, reached through a `Weak`. ES's `mSystem` member is
 //! never set nor used and is not ported.
+//!
+//! ES's `addEntry(name, color, add_arrow, func)` is
+//! [`add_entry_row`](crate::core::components::menu_component::add_entry_row)
+//! (shared with the other menus' submenu rows).
 
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;

@@ -8,6 +8,10 @@
 //! through a `Weak` from the closures. ES's `mSystem` member is never set
 //! nor used and is not ported.
 //!
+//! ES's `addEntry(name, color, add_arrow, func)` is
+//! [`add_entry_row`](crate::core::components::menu_component::add_entry_row)
+//! (shared with the other menus' submenu rows).
+//!
 //! What the menu shows comes from the collection manager and the systems;
 //! it is read once into a [`ManagerData`] before the menu is built (ES
 //! reads the same getters while building it, with nothing changing in
