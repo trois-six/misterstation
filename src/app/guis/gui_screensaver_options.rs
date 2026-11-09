@@ -1,23 +1,21 @@
 //! Port of `es-app/src/guis/GuiScreensaverOptions.{h,cpp}`.
 //!
 //! This is just a really simple template for a GUI that calls some save
-//! functions when closed (the base of the screensaver menus). Deleting
-//! and the destructor work like [`GuiSettings`](super::gui_settings)'s.
+//! functions when closed (the base of the screensaver menus). ES's class
+//! is a copy of `GuiSettings`: here it wraps a
+//! [`GuiSettings`](super::gui_settings::GuiSettings), whose code covers
+//! ES's constructor, destructor, `save`, `addRow`, `addWithLabel`,
+//! `addSaveFunc`, `input`, `getHelpPrompts` and `getHelpStyle`.
 //!
 //! The subclasses (`GuiGeneralScreensaverOptions`, ...) wrap this struct
 //! and dereference to it, like the inherited members.
 
-use std::cell::RefCell;
 use std::rc::Rc;
 
-use super::gui_settings::{
-    SaveFuncs, delete_gui, delete_guis_above_view_controller, register_destructor, run_destructor,
-    system_help_style,
-};
+use super::gui_settings::GuiSettings;
 use crate::app::guis::gui_file_browser::{FileTypes, GuiFileBrowser, OkCallback};
 use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::image_component::ImageComponent;
-use crate::core::components::menu_component::{MenuComponent, menu_position};
 use crate::core::components::menu_theme::menu_text;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
@@ -35,69 +33,36 @@ use crate::core::settings;
 use crate::core::utils::{file_system_util, string_util};
 use crate::core::window;
 
-/// `class GuiScreensaverOptions`.
+/// `class GuiScreensaverOptions`: ES's class repeats `GuiSettings`'
+/// (the same menu, BACK button, B and START handling, help and
+/// destructor), so it wraps one and dereferences to it (`new`, `save`,
+/// `addRow`, `addWithLabel`, `addSaveFunc`, `mMenu`). ES quirk kept: the
+/// destructor calls this class's `save()`, never a subclass override
+/// (`GuiVideoScreensaverOptions::save`): it runs the save functions only,
+/// as `GuiSettings`' does.
 pub struct GuiScreensaverOptions {
-    base: GuiComponentBase,
+    settings: GuiSettings,
+}
 
-    pub(crate) menu: Rc<RefCell<MenuComponent>>,
-    pub(crate) save_funcs: Rc<SaveFuncs>,
+impl std::ops::Deref for GuiScreensaverOptions {
+    type Target = GuiSettings;
+    fn deref(&self) -> &GuiSettings {
+        &self.settings
+    }
+}
+
+impl std::ops::DerefMut for GuiScreensaverOptions {
+    fn deref_mut(&mut self) -> &mut GuiSettings {
+        &mut self.settings
+    }
 }
 
 impl GuiScreensaverOptions {
     /// `GuiScreensaverOptions(window, title)`.
     pub fn new(title: &str) -> Self {
-        let base = GuiComponentBase::new();
-        let id = base.id();
-        let menu = gui_component::make(MenuComponent::new(title));
-        let save_funcs = Rc::new(SaveFuncs::default());
-
-        let mut gui = Self {
-            base,
-            menu,
-            save_funcs,
-        };
-        gui.base.add_child(gui.menu.clone());
-
-        gui.menu
-            .borrow_mut()
-            .add_button(tr("BACK"), "go back", move || delete_gui(id));
-
-        gui.set_size(
-            renderer::get_screen_width() as f32,
-            renderer::get_screen_height() as f32,
-        );
-        // Batocera: centered when menus are full screen
-        let pos = menu_position(gui.menu.borrow().get_size());
-        gui.menu.borrow_mut().set_position(pos.x, pos.y, 0.0);
-
-        // ~GuiScreensaverOptions: just calls save(). ES quirk: being called
-        // from the base destructor, the virtual call runs this class's
-        // save(), never a subclass override.
-        let save_funcs = gui.save_funcs.clone();
-        register_destructor(id, Rc::new(move || save_funcs.save()));
-        gui
-    }
-
-    /// `save` (virtual in ES; see `GuiVideoScreensaverOptions::save`).
-    pub fn save(&self) {
-        self.save_funcs.save();
-    }
-
-    /// `addRow(row)`.
-    pub fn add_row(&mut self, row: &ComponentListRow) {
-        self.menu.borrow_mut().add_row(row, false);
-    }
-
-    /// `addWithLabel(label, comp)`.
-    pub fn add_with_label(&mut self, label: &str, comp: ComponentRef) {
-        self.menu
-            .borrow_mut()
-            .add_with_label(label, comp, false, true);
-    }
-
-    /// `addSaveFunc(func)`.
-    pub fn add_save_func(&mut self, func: impl Fn() + 'static) {
-        self.save_funcs.add(Rc::new(func));
+        Self {
+            settings: GuiSettings::new(title),
+        }
     }
 
     /// `addEditableTextComponent(row, label, ed, value)`.
@@ -213,59 +178,23 @@ impl GuiScreensaverOptions {
         self.add_row(&row);
         ed.borrow_mut().set_value(value);
     }
-
-    /// `mMenu`.
-    pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
-        &self.menu
-    }
-}
-
-impl Drop for GuiScreensaverOptions {
-    fn drop(&mut self) {
-        // ~GuiScreensaverOptions: just calls save(), unless deleted already
-        run_destructor(self.base.id());
-    }
 }
 
 impl GuiComponent for GuiScreensaverOptions {
     fn base(&self) -> &GuiComponentBase {
-        &self.base
+        self.settings.base()
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
-        &mut self.base
+        self.settings.base_mut()
     }
-
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
-        if config.is_mapped_to(crate::core::input_config::button_back(), input) && input.value != 0
-        {
-            delete_gui(self.id());
-            return true;
-        }
-
-        if config.is_mapped_to("start", input) && input.value != 0 {
-            // close everything
-            delete_guis_above_view_controller();
-            return true;
-        }
-
-        // GuiComponent::input
-        self.base.input_children(config, input)
+        self.settings.input(config, input)
     }
-
     fn get_help_style(&mut self) -> HelpStyle {
-        system_help_style()
+        self.settings.get_help_style()
     }
-
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        let mut prompts = self.menu.borrow_mut().get_help_prompts();
-
-        prompts.push((
-            crate::core::input_config::button_back().to_owned(),
-            "back".to_owned(),
-        ));
-        prompts.push(("start".to_owned(), "close".to_owned()));
-
-        prompts
+        self.settings.get_help_prompts()
     }
 }
 

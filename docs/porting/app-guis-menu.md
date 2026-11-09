@@ -76,7 +76,7 @@ Constructors return the GUI by value; push it with
 | `GuiMenu(window)` | `GuiMenu::new()`; accessors `menu`, `version` |
 | `GuiSettings(window, title)` | `GuiSettings::new(title)` |
 | `save`, `addRow(row)`, `addWithLabel(label, comp)`, `addSaveFunc(func)` | `save`, `add_row(&row)`, `add_with_label(label, comp)`, `add_save_func(impl Fn())`; `save_handle()` is the `GuiSettings*` a lambda keeps to call `save()`; `menu()` |
-| `GuiScreensaverOptions(window, title)` | `GuiScreensaverOptions::new(title)`, same methods plus `add_editable_text_component(&row, label, ed, value)` |
+| `GuiScreensaverOptions(window, title)` | `GuiScreensaverOptions::new(title)`: ES's class repeats `GuiSettings`, so it wraps a `GuiSettings` and dereferences to it (constructor, destructor, `save`, `addRow`, `addWithLabel`, `addSaveFunc`, input, help: `gui_settings`' code), plus `add_editable_text_component(&row, label, ed, value)` |
 | `GuiGeneralScreensaverOptions(window, title)` and the video / slideshow menus | `::new(title)`; they wrap a `GuiScreensaverOptions` and dereference to it (the inherited members) |
 | `GuiCollectionSystemsOptions(window)` | `GuiCollectionSystemsOptions::new()` |
 | `GuiRandomCollectionOptions(window)` | `GuiRandomCollectionOptions::new()` |
