@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T21:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:45:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -76,6 +76,15 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   cold-reset the board), and the view controller offers RESTART NOW
   instead of launching (see the
   [integration pass](/porting/batocera-integration.md)).
+* **A written `load_core` is Main's** (`Launcher::launch_target`, quality
+  review M14): once the line is in the FIFO, Main loads the core whenever
+  it reads it, so a slow read (a busy card) is no failure any more. The
+  launch waits for `/tmp/CORENAME` in steps of the start timeout (20 s)
+  while Main has not read the line (`SentCommand::read_by_main`,
+  `FIONREAD`), at most 5 minutes, then one more step once it has; when
+  Main read it in the first step, a missing core still fails after 20 s
+  as before. Before, a drain wait of 1 s after the write failed the
+  launch and the UI took the screen back while the core loaded.
 * **Reboot and power-off through init** (`power.rs`): MiSTer Linux has no
   `shutdown` command, so `platform::set_power_commands` replaces ES's
   `sudo shutdown -r/-h now` with `SIGTERM` / `SIGUSR2` to BusyBox init.

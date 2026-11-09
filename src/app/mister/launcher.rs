@@ -199,6 +199,11 @@ impl CoreNameWatcher {
     }
 }
 
+/// How long a launch waits for Main to read a `load_core` it has not read
+/// yet (Main busy on a slow card) before giving up; see
+/// [`Launcher::launch_target`].
+pub const MAX_UNREAD_WAIT: Duration = Duration::from_secs(300);
+
 /// Settings of [`Launcher`].
 #[derive(Debug, Clone)]
 pub struct LauncherConfig {
@@ -374,22 +379,50 @@ impl Launcher {
         let watcher = CoreNameWatcher::new(&self.cfg.corename)?;
         watcher.reset()?;
         log::info!("MiSTer: loading {}", target.display());
-        self.writer.send(&Command::LoadCore(target.clone()))?;
-        match watcher.wait_write(Some(self.cfg.start_timeout))? {
-            WaitResult::Ready(core) => {
-                log::info!("MiSTer: core \"{core}\" started");
-                Ok(LaunchOutcome::Started {
-                    core,
-                    loaded: target,
-                })
+        let sent = self
+            .writer
+            .send_unconfirmed(&Command::LoadCore(target.clone()))?;
+        // Quality fix: Main reading `load_core` late (a busy SD card) was
+        // a failed launch, and the UI took the screen back while Main went
+        // on loading the core. Once written, the command is Main's: while
+        // Main has not read it, the wait goes on (up to
+        // MAX_UNREAD_WAIT); once it has, it gets one more start timeout.
+        let mut waited = Duration::ZERO;
+        let mut read_seen = false;
+        loop {
+            match watcher.wait_write(Some(self.cfg.start_timeout))? {
+                WaitResult::Ready(core) => {
+                    log::info!("MiSTer: core \"{core}\" started");
+                    return Ok(LaunchOutcome::Started {
+                        core,
+                        loaded: target,
+                    });
+                }
+                WaitResult::Interrupted => {
+                    return Err(MisterError::Timeout(
+                        "core start (interrupted by a signal)".to_string(),
+                    ));
+                }
+                WaitResult::Timeout => {}
             }
-            WaitResult::Timeout => Err(MisterError::Timeout(format!(
-                "Main to load {} (core missing or failed to load)",
-                target.display()
-            ))),
-            WaitResult::Interrupted => Err(MisterError::Timeout(
-                "core start (interrupted by a signal)".to_string(),
-            )),
+            waited += self.cfg.start_timeout;
+            let read = sent.read_by_main()?;
+            if (read && (read_seen || waited == self.cfg.start_timeout))
+                || waited >= MAX_UNREAD_WAIT
+            {
+                return Err(MisterError::Timeout(format!(
+                    "Main to load {} (core missing or failed to load)",
+                    target.display()
+                )));
+            }
+            if read {
+                read_seen = true;
+            } else {
+                log::warn!(
+                    "MiSTer: Main has not read load_core after {} s, still waiting",
+                    waited.as_secs()
+                );
+            }
         }
     }
 
@@ -1028,6 +1061,40 @@ mod tests {
             Err(MisterError::Timeout(_))
         ));
         assert!(drain.join().unwrap() > 0);
+    }
+
+    #[test]
+    fn a_launch_main_reads_late_is_waited_for() {
+        let t = tempfile::tempdir().unwrap();
+        let mut l = test_launcher(t.path());
+        l.cfg.check_installed = false;
+        l.cfg.start_timeout = Duration::from_millis(100);
+        let corename = l.cfg.corename.clone();
+        fs::write(&corename, "MENU").unwrap();
+        let fifo = l.writer.path().to_path_buf();
+        let reader = fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(&fifo)
+            .unwrap();
+        // Main busy: it reads the command after several start timeouts,
+        // then loads the core
+        let main = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(450));
+            let mut reader = reader;
+            let mut buf = [0u8; 1024];
+            let n = reader.read(&mut buf).unwrap();
+            thread::sleep(Duration::from_millis(20));
+            fs::write(&corename, "X").unwrap();
+            n
+        });
+        let s = spec(r#"<system><name>x</name><mister rbf="_Console/X" type="f"/></system>"#);
+        let r = l.launch(&s, Path::new("/g/a.bin"));
+        assert!(
+            matches!(&r, Ok(LaunchOutcome::Started { core, .. }) if core == "X"),
+            "{r:?}"
+        );
+        assert!(main.join().unwrap() > 0);
     }
 
     #[test]

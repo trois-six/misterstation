@@ -181,6 +181,26 @@ impl fmt::Display for Command {
     }
 }
 
+/// Bytes still in the pipe (`FIONREAD`).
+fn pending_bytes(fd: &impl AsRawFd) -> Result<libc::c_int> {
+    let mut pending: libc::c_int = 0;
+    sys::ioctl_ptr(fd, libc::FIONREAD as u32, &mut pending)
+        .map_err(|e| MisterError::io("FIONREAD on MiSTer_cmd", e))?;
+    Ok(pending)
+}
+
+/// A command written to the FIFO ([`CommandWriter::send_unconfirmed`]).
+pub struct SentCommand {
+    fd: std::os::fd::OwnedFd,
+}
+
+impl SentCommand {
+    /// Whether Main has read everything written so far.
+    pub fn read_by_main(&self) -> Result<bool> {
+        Ok(pending_bytes(&self.fd)? == 0)
+    }
+}
+
 /// Writes commands to the FIFO.
 #[derive(Debug, Clone)]
 pub struct CommandWriter {
@@ -220,6 +240,15 @@ impl CommandWriter {
     /// [`MisterError::Timeout`] when Main did not consume the command in
     /// [`Self::drain_timeout`] (it may still do so later).
     pub fn send(&self, cmd: &Command) -> Result<()> {
+        let sent = self.send_unconfirmed(cmd)?;
+        self.wait_drained(&sent.fd)
+    }
+
+    /// Writes one command without waiting for Main to read it: from then
+    /// on Main will act on it whenever it reads the pipe, so a caller that
+    /// times out must not assume nothing happens. [`SentCommand`] tells
+    /// whether Main has read it since.
+    pub fn send_unconfirmed(&self, cmd: &Command) -> Result<SentCommand> {
         let line = cmd.to_line();
         cmd.validate(&line)?;
         let meta = std::fs::metadata(&self.path)
@@ -250,15 +279,13 @@ impl CommandWriter {
                 MisterError::io(format!("write {}", self.path.display()), e)
             }
         })?;
-        self.wait_drained(&fd)
+        Ok(SentCommand { fd })
     }
 
     fn wait_drained(&self, fd: &impl AsRawFd) -> Result<()> {
         let deadline = Instant::now() + self.drain_timeout;
         loop {
-            let mut pending: libc::c_int = 0;
-            sys::ioctl_ptr(fd, libc::FIONREAD as u32, &mut pending)
-                .map_err(|e| MisterError::io("FIONREAD on MiSTer_cmd", e))?;
+            let pending = pending_bytes(fd)?;
             if pending == 0 {
                 return Ok(());
             }
