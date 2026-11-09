@@ -19,8 +19,7 @@
 mod sdl_tables;
 
 use std::collections::VecDeque;
-use std::ffi::CString;
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicI32, Ordering};
@@ -79,74 +78,9 @@ const REL_Y: usize = 0x01;
 const AXIS_MIN: i32 = -32768;
 const AXIS_MAX: i32 = 32767;
 
-/// `struct input_event`. The kernel ABI uses two native `long`s for the
-/// timestamp even when a 32-bit libc has a 64-bit `time_t` (musl armv7), so
-/// this is defined here rather than taken from `libc`.
-#[repr(C)]
-#[derive(Clone, Copy, Default)]
-struct InputEvent {
-    sec: libc::c_ulong,
-    usec: libc::c_ulong,
-    kind: u16,
-    code: u16,
-    value: i32,
-}
-
-// The kernel ABI sizes, checked for each target at compile time.
-const _: () =
-    assert!(std::mem::size_of::<InputEvent>() == 2 * std::mem::size_of::<libc::c_ulong>() + 8);
-const _: () = assert!(std::mem::size_of::<AbsInfo>() == 24);
-const _: () = assert!(std::mem::size_of::<InputId>() == 8);
-
-/// `struct input_absinfo`.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct AbsInfo {
-    pub value: i32,
-    pub minimum: i32,
-    pub maximum: i32,
-    pub fuzz: i32,
-    pub flat: i32,
-    pub resolution: i32,
-}
-
-/// `struct input_id`.
-#[repr(C)]
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct InputId {
-    pub bustype: u16,
-    pub vendor: u16,
-    pub product: u16,
-    pub version: u16,
-}
-
-/// `_IOC(_IOC_READ, type, nr, size)` (same encoding on x86 and ARM).
-const fn ioc_read(ty: u8, nr: u32, size: usize) -> u32 {
-    2 << 30 | (size as u32) << 16 | (ty as u32) << 8 | nr
-}
-const EVIOCGID: u32 = ioc_read(b'E', 0x02, std::mem::size_of::<InputId>());
-const fn eviocgname(len: usize) -> u32 {
-    ioc_read(b'E', 0x06, len)
-}
-const fn eviocgkey(len: usize) -> u32 {
-    ioc_read(b'E', 0x18, len)
-}
-const fn eviocgbit(ev: u32, len: usize) -> u32 {
-    ioc_read(b'E', 0x20 + ev, len)
-}
-const fn eviocgabs(abs: usize) -> u32 {
-    ioc_read(b'E', 0x40 + abs as u32, std::mem::size_of::<AbsInfo>())
-}
-
-/// `ioctl(fd, request, ptr)`, returning whether it succeeded.
-///
-/// # Safety
-/// `ptr` must point to a writable object of the size encoded in `request`.
-unsafe fn ioctl_read<T>(fd: RawFd, request: u32, ptr: *mut T) -> bool {
-    // The request parameter is `c_ulong` on glibc and `c_int` on musl.
-    // SAFETY: the caller's contract (`ptr` is valid for the request).
-    unsafe { libc::ioctl(fd, request as _, ptr) >= 0 }
-}
+use crate::core::sys::input::{self, InputEvent};
+pub use crate::core::sys::input::{AbsInfo, InputId};
+use crate::core::sys::{self, inotify};
 
 // ---------------------------------------------------------------------------
 // Device capabilities and SDL's device classification.
@@ -233,45 +167,27 @@ impl DeviceCaps {
 
     /// Reads the capabilities of an open evdev device. `None` when one of
     /// the `EVIOCGBIT` calls SDL makes fails.
-    fn read(fd: RawFd) -> Option<Self> {
+    fn read(fd: BorrowedFd<'_>) -> Option<Self> {
         let mut caps = Self::default();
-        // SAFETY: each buffer is as large as the size in its request.
-        unsafe {
-            if !ioctl_read(fd, eviocgbit(0, caps.ev.len()), caps.ev.as_mut_ptr())
-                || !ioctl_read(
-                    fd,
-                    eviocgbit(u32::from(EV_KEY), KEY_BYTES),
-                    caps.key.as_mut_ptr(),
-                )
-                || !ioctl_read(
-                    fd,
-                    eviocgbit(u32::from(EV_REL), caps.rel.len()),
-                    caps.rel.as_mut_ptr(),
-                )
-                || !ioctl_read(
-                    fd,
-                    eviocgbit(u32::from(EV_ABS), caps.abs.len()),
-                    caps.abs.as_mut_ptr(),
-                )
+        if input::get_bit(fd, 0, &mut caps.ev).is_err()
+            || input::get_bit(fd, EV_KEY as u8, &mut caps.key).is_err()
+            || input::get_bit(fd, EV_REL as u8, &mut caps.rel).is_err()
+            || input::get_bit(fd, EV_ABS as u8, &mut caps.abs).is_err()
+        {
+            return None;
+        }
+        for code in 0..=ABS_MAX {
+            if caps.has_abs(code)
+                && let Ok(info) = input::get_abs(fd, code as u8)
             {
-                return None;
+                caps.absinfo[code] = Some(info);
             }
-            for code in 0..=ABS_MAX {
-                if caps.has_abs(code) {
-                    let mut info = AbsInfo::default();
-                    if ioctl_read(fd, eviocgabs(code), &mut info) {
-                        caps.absinfo[code] = Some(info);
-                    }
-                }
-            }
-            if !ioctl_read(fd, EVIOCGID, &mut caps.id) {
-                caps.id = InputId::default();
-            }
-            let mut name = [0u8; 128];
-            if ioctl_read(fd, eviocgname(name.len()), name.as_mut_ptr()) {
-                let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
-                caps.name = name[..end].to_vec();
-            }
+        }
+        caps.id = input::get_id(fd).unwrap_or_default();
+        let mut name = [0u8; 128];
+        if input::get_name(fd, &mut name).is_ok() {
+            let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
+            caps.name = name[..end].to_vec();
         }
         Some(caps)
     }
@@ -1189,19 +1105,15 @@ impl Joystick {
         let Some(fd) = &self.fd else {
             return state;
         };
-        let fd = fd.as_raw_fd();
         for code in 0..ABS_MAX {
-            if self.config.has_abs[code] || (ABS_HAT0X..=ABS_HAT3Y).contains(&code) {
-                let mut info = AbsInfo::default();
-                // SAFETY: `info` is a `struct input_absinfo`.
-                if unsafe { ioctl_read(fd, eviocgabs(code), &mut info) } {
-                    state.abs[code] = Some(info.value);
-                }
+            if (self.config.has_abs[code] || (ABS_HAT0X..=ABS_HAT3Y).contains(&code))
+                && let Ok(info) = input::get_abs(fd, code as u8)
+            {
+                state.abs[code] = Some(info.value);
             }
         }
         let mut keys = [0u8; KEY_BYTES];
-        // SAFETY: `keys` has the size encoded in the request.
-        if unsafe { ioctl_read(fd, eviocgkey(KEY_BYTES), keys.as_mut_ptr()) } {
+        if input::get_key(fd, &mut keys).is_ok() {
             state.keys = Some(keys);
         }
         state
@@ -1224,12 +1136,12 @@ impl Joystick {
 
     /// `HandleInputEvents`: drains the device.
     fn update(&mut self, out: &mut VecDeque<Event>) {
-        let Some(fd) = self.fd.as_ref().map(AsRawFd::as_raw_fd) else {
-            return;
-        };
         let mut events = [InputEvent::default(); 32];
         loop {
-            match read_events(fd, &mut events) {
+            let Some(fd) = self.fd.as_ref() else {
+                return;
+            };
+            match read_events(fd.as_fd(), &mut events) {
                 Ok(0) => break,
                 Ok(n) => {
                     for ev in &events[..n] {
@@ -1254,19 +1166,18 @@ impl Joystick {
 
 /// Reads whole `input_event`s from a non-blocking fd: `Ok(0)` when there is
 /// nothing to read, `Err(errno)` on error.
-fn read_events(fd: RawFd, buf: &mut [InputEvent]) -> Result<usize, i32> {
-    let size = std::mem::size_of_val(buf);
-    // SAFETY: `buf` is valid for `size` bytes and `InputEvent` is plain data.
-    let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), size) };
-    if n < 0 {
-        let errno = std::io::Error::last_os_error().raw_os_error().unwrap_or(0);
-        return if errno == libc::EAGAIN || errno == libc::EINTR {
-            Ok(0)
-        } else {
-            Err(errno)
-        };
+fn read_events(fd: BorrowedFd<'_>, buf: &mut [InputEvent]) -> Result<usize, i32> {
+    match input::read_events(fd, buf) {
+        Ok(n) => Ok(n),
+        Err(e) => {
+            let errno = e.raw_os_error().unwrap_or(0);
+            if errno == libc::EAGAIN || errno == libc::EINTR {
+                Ok(0)
+            } else {
+                Err(errno)
+            }
+        }
     }
-    Ok(n as usize / std::mem::size_of::<InputEvent>())
 }
 
 // ---------------------------------------------------------------------------
@@ -1400,28 +1311,19 @@ impl EvdevEventSource {
     }
 
     fn init_inotify(&self) -> Option<OwnedFd> {
-        // SAFETY: plain syscall; the fd is owned right away.
-        let fd = unsafe { libc::inotify_init1(libc::IN_NONBLOCK | libc::IN_CLOEXEC) };
-        if fd < 0 {
-            log::warn!(
-                "Unable to initialize inotify, falling back to polling: {}",
-                std::io::Error::last_os_error()
-            );
-            return None;
-        }
-        // SAFETY: `fd` was just created and is owned by nobody else.
-        let fd = unsafe { OwnedFd::from_raw_fd(fd) };
-        let dir = CString::new(self.opts.input_dir.as_os_str().as_bytes()).ok()?;
+        let fd = match inotify::init() {
+            Ok(fd) => fd,
+            Err(e) => {
+                log::warn!("Unable to initialize inotify, falling back to polling: {e}");
+                return None;
+            }
+        };
         // We need to watch for attribute changes in addition to creation,
         // because when a device is first created, it has permissions that
         // we can't read.
         let mask = libc::IN_CREATE | libc::IN_DELETE | libc::IN_MOVE | libc::IN_ATTRIB;
-        // SAFETY: valid fd and NUL-terminated path.
-        if unsafe { libc::inotify_add_watch(fd.as_raw_fd(), dir.as_ptr(), mask) } < 0 {
-            log::warn!(
-                "Unable to add inotify watch, falling back to polling: {}",
-                std::io::Error::last_os_error()
-            );
+        if let Err(e) = inotify::add_watch(&fd, &self.opts.input_dir, mask) {
+            log::warn!("Unable to add inotify watch, falling back to polling: {e}");
             return None;
         }
         Some(fd)
@@ -1509,7 +1411,7 @@ impl EvdevEventSource {
         let Some(fd) = open_device(path, libc::O_RDONLY | libc::O_NONBLOCK) else {
             return;
         };
-        let Some(caps) = DeviceCaps::read(fd.as_raw_fd()) else {
+        let Some(caps) = DeviceCaps::read(fd.as_fd()) else {
             return;
         };
         if self
@@ -1593,48 +1495,33 @@ impl EvdevEventSource {
 
     /// `LINUX_InotifyJoystickDetect`.
     fn inotify_detect(&mut self) {
-        let Some(fd) = self.inotify.as_ref().map(AsRawFd::as_raw_fd) else {
+        // out of `self` while its events change the device lists
+        let Some(fd) = self.inotify.take() else {
             return;
         };
-        let mut buf = [0u8; 4096];
-        loop {
-            // SAFETY: `buf` is valid for its length.
-            let n = unsafe { libc::read(fd, buf.as_mut_ptr().cast(), buf.len()) };
-            if n <= 0 {
-                break;
+        let _ = inotify::drain(&fd, |ev| {
+            if !Self::is_event_node(ev.name) {
+                return;
             }
-            let mut off = 0;
-            let header = std::mem::size_of::<libc::inotify_event>();
-            while off + header <= n as usize {
-                // SAFETY: the kernel wrote a whole inotify_event here;
-                // read_unaligned copes with the byte buffer's alignment.
-                let ev: libc::inotify_event =
-                    unsafe { std::ptr::read_unaligned(buf.as_ptr().add(off).cast()) };
-                let name_len = ev.len as usize;
-                let name = &buf[off + header..(off + header + name_len).min(n as usize)];
-                let name = &name[..name.iter().position(|&b| b == 0).unwrap_or(name.len())];
-                if name_len > 0 && Self::is_event_node(name) {
-                    let path = self.opts.input_dir.join(std::ffi::OsStr::from_bytes(name));
-                    if ev.mask & (libc::IN_CREATE | libc::IN_MOVED_TO | libc::IN_ATTRIB) != 0 {
-                        self.maybe_add_device(&path);
-                    } else if ev.mask & (libc::IN_DELETE | libc::IN_MOVED_FROM) != 0 {
-                        self.maybe_remove_device(&path);
-                    }
-                    // Batocera: a light gun may have no joystick node, so
-                    // every event node change looks for guns again
-                    if ev.mask
-                        & (libc::IN_CREATE
-                            | libc::IN_MOVED_TO
-                            | libc::IN_DELETE
-                            | libc::IN_MOVED_FROM)
-                        != 0
-                    {
-                        crate::core::gun_manager::request_rescan();
-                    }
-                }
-                off += header + name_len;
+            let path = self
+                .opts
+                .input_dir
+                .join(std::ffi::OsStr::from_bytes(ev.name));
+            if ev.mask & (libc::IN_CREATE | libc::IN_MOVED_TO | libc::IN_ATTRIB) != 0 {
+                self.maybe_add_device(&path);
+            } else if ev.mask & (libc::IN_DELETE | libc::IN_MOVED_FROM) != 0 {
+                self.maybe_remove_device(&path);
             }
-        }
+            // Batocera: a light gun may have no joystick node, so every
+            // event node change looks for guns again
+            if ev.mask
+                & (libc::IN_CREATE | libc::IN_MOVED_TO | libc::IN_DELETE | libc::IN_MOVED_FROM)
+                != 0
+            {
+                crate::core::gun_manager::request_rescan();
+            }
+        });
+        self.inotify = Some(fd);
     }
 
     /// `LINUX_JoystickDetect` + `HandlePendingRemovals`. `inotify_ready`:
@@ -1665,10 +1552,9 @@ impl EvdevEventSource {
 
     /// Reads a keyboard's pending events (`SDL_EVDEV_Poll`).
     fn read_keyboard(&mut self, k: usize) -> bool {
-        let fd = self.keyboards[k].fd.as_raw_fd();
         let mut events = [InputEvent::default(); 32];
         loop {
-            match read_events(fd, &mut events) {
+            match read_events(self.keyboards[k].fd.as_fd(), &mut events) {
                 Ok(0) => return true,
                 Ok(n) => {
                     for ev in &events[..n] {
@@ -1772,14 +1658,8 @@ impl EvdevEventSource {
         // volume, network, battery); none while nothing is watched
         let watched_index = self.pollfds.len();
         let watched = crate::core::wait_fds::add_to_poll_set(&mut self.pollfds);
-        // SAFETY: `pollfds` is a valid array of its length.
-        let n = unsafe {
-            libc::poll(
-                self.pollfds.as_mut_ptr(),
-                self.pollfds.len() as libc::nfds_t,
-                timeout_ms,
-            )
-        };
+        // an error (EINTR) reports nothing ready
+        let n = sys::poll(&mut self.pollfds, timeout_ms).unwrap_or(0);
         let ready = |p: &libc::pollfd| n > 0 && p.fd >= 0 && p.revents != 0;
 
         let nk = self.keyboards.len();
@@ -1884,7 +1764,7 @@ impl EventSource for EvdevEventSource {
             return None;
         };
         // Re-read the capabilities like ConfigJoystick does at open time.
-        let caps = DeviceCaps::read(fd.as_raw_fd()).unwrap_or_else(|| item.caps.clone());
+        let caps = DeviceCaps::read(fd.as_fd()).unwrap_or_else(|| item.caps.clone());
         let mut joystick = Joystick::new(instance_id, item.name.clone(), item.guid, &caps);
         joystick.path = Some(item.path.clone());
         joystick.fd = Some(fd);
@@ -1977,12 +1857,17 @@ fn dir_mtime(dir: &Path) -> Option<i64> {
         .map(|m| std::os::unix::fs::MetadataExt::mtime(&m))
 }
 
+/// `open(path, flags | O_CLOEXEC)` (`O_RDONLY` or `O_RDWR`, plus status
+/// flags such as `O_NONBLOCK`).
 fn open_device(path: &Path, flags: libc::c_int) -> Option<OwnedFd> {
-    let c = CString::new(path.as_os_str().as_bytes()).ok()?;
-    // SAFETY: NUL-terminated path; the fd is owned right away.
-    let fd = unsafe { libc::open(c.as_ptr(), flags | libc::O_CLOEXEC) };
-    // SAFETY: `fd` is a fresh descriptor nobody else owns.
-    (fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd) })
+    use std::os::unix::fs::OpenOptionsExt;
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(flags & libc::O_ACCMODE == libc::O_RDWR)
+        .custom_flags(flags & !libc::O_ACCMODE)
+        .open(path)
+        .ok()
+        .map(OwnedFd::from)
 }
 
 #[cfg(test)]

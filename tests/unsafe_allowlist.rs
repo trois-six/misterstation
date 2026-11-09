@@ -24,8 +24,6 @@ const ALLOWED: &[&str] = &[
     "src/app/system_data.rs",
     "src/app/volume_control.rs",
     "src/core/audio/sdl.rs",
-    "src/core/backend/evdev.rs",
-    "src/core/backend/evdev_kbd.rs",
     "src/core/backend/fbdev.rs",
     "src/core/backend/gl.rs",
     "src/core/backend/gl/screen_effects.rs",

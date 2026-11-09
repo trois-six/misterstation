@@ -786,9 +786,7 @@ fn device_order_prefers_js_numbers() {
 fn input_event_has_the_kernel_layout() {
     let words = std::mem::size_of::<libc::c_ulong>();
     assert_eq!(std::mem::size_of::<InputEvent>(), 2 * words + 8);
-    assert_eq!(EVIOCGID, 0x8008_4502);
-    assert_eq!(eviocgabs(0), 0x8018_4540);
-    assert_eq!(eviocgbit(1, 96), 0x8060_4521);
+    // the request numbers are checked in core::sys::input
 }
 
 #[test]

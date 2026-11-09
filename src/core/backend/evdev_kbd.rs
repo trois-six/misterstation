@@ -31,10 +31,11 @@
 //!   uses the kernel's default US tables built into it; this port uses
 //!   the equivalent `keycodes::us_text`, as before.
 
-use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
+use std::os::fd::OwnedFd;
 use std::path::Path;
 
 use super::InputText;
+use crate::core::sys::kd;
 
 /// `NR_KEYS`: entries per table.
 const NR_KEYS: usize = 256;
@@ -139,28 +140,11 @@ impl KbdState {
     /// (`KDGKBMODE` fails), where SDL keeps its built-in US tables.
     pub fn open(tty: &Path) -> Option<Self> {
         let console = TtyConsole::open(tty)?;
-        let fd = console.fd.as_raw_fd();
+        let fd = &console.fd;
         // TIOCL_GETSHIFTSTATE: the kernel's modifier state
-        let mut shift_state = [0u8; std::mem::size_of::<libc::c_long>()];
-        shift_state[0] = TIOCL_GETSHIFTSTATE;
-        // SAFETY: the buffer is as large as the kernel reads and writes.
-        let shift_state = if unsafe { ioctl(fd, TIOCLINUX, shift_state.as_mut_ptr()) } {
-            shift_state[0]
-        } else {
-            0
-        };
-        let mut flag_state: libc::c_char = 0;
-        // SAFETY: KDGKBLED writes one char.
-        let ledflagstate = if unsafe { ioctl(fd, KDGKBLED, &raw mut flag_state) } {
-            flag_state as u8
-        } else {
-            0
-        };
-        let mut mode: libc::c_int = 0;
-        // SAFETY: KDGKBMODE writes one int.
-        if !unsafe { ioctl(fd, KDGKBMODE, &raw mut mode) } {
-            return None;
-        }
+        let shift_state = kd::get_shift_state(fd).unwrap_or(0);
+        let ledflagstate = kd::get_kb_led(fd).unwrap_or(0);
+        kd::get_kb_mode(fd).ok()?;
         log::info!("Typed text follows the console keymap of {}", tty.display());
         Some(Self::new(Box::new(console), shift_state, ledflagstate))
     }
@@ -515,23 +499,6 @@ impl KbdState {
 
 // The console -----------------------------------------------------------------
 
-const KDGKBENT: u32 = 0x4B46;
-const KDGKBDIACR: u32 = 0x4B4A;
-const KDGKBMODE: u32 = 0x4B44;
-const KDGKBLED: u32 = 0x4B64;
-const TIOCLINUX: u32 = 0x541C;
-const TIOCL_GETSHIFTSTATE: u8 = 6;
-
-/// `ioctl(fd, request, ptr)`, returning whether it succeeded.
-///
-/// # Safety
-/// `ptr` must point to a writable object as large as `request` uses.
-unsafe fn ioctl<T>(fd: libc::c_int, request: u32, ptr: *mut T) -> bool {
-    // The request parameter is `c_ulong` on glibc and `c_int` on musl.
-    // SAFETY: the caller's contract (`ptr` is valid for the request).
-    unsafe { libc::ioctl(fd, request as _, ptr) >= 0 }
-}
-
 /// The console (`/dev/tty`), read-only.
 struct TtyConsole {
     fd: OwnedFd,
@@ -539,55 +506,21 @@ struct TtyConsole {
 
 impl TtyConsole {
     fn open(path: &Path) -> Option<Self> {
-        use std::os::unix::ffi::OsStrExt;
-        let c = std::ffi::CString::new(path.as_os_str().as_bytes()).ok()?;
         // This might fail if we're not connected to a tty
-        // SAFETY: a NUL-terminated path; the descriptor is owned at once.
-        let fd = unsafe { libc::open(c.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
-        (fd >= 0).then(|| Self {
-            // SAFETY: a fresh descriptor nothing else owns.
-            fd: unsafe { OwnedFd::from_raw_fd(fd) },
+        let file = std::fs::File::open(path).ok()?;
+        Some(Self {
+            fd: OwnedFd::from(file),
         })
     }
 }
 
-/// `struct kbentry`.
-#[repr(C)]
-struct KbEntry {
-    kb_table: u8,
-    kb_index: u8,
-    kb_value: u16,
-}
-
-/// `struct kbdiacrs`.
-#[repr(C)]
-struct KbDiacrs {
-    kb_cnt: libc::c_uint,
-    kbdiacr: [[u8; 3]; 256],
-}
-
 impl Console for TtyConsole {
     fn entry(&mut self, table: u8, index: u8) -> Option<u16> {
-        let mut kbe = KbEntry {
-            kb_table: table,
-            kb_index: index,
-            kb_value: 0,
-        };
-        // SAFETY: KDGKBENT reads and writes a `struct kbentry`.
-        unsafe { ioctl(self.fd.as_raw_fd(), KDGKBENT, &raw mut kbe) }.then_some(kbe.kb_value)
+        kd::get_kb_entry(&self.fd, table, index).ok()
     }
 
     fn accents(&mut self) -> Option<Vec<[u8; 3]>> {
-        let mut diacrs = KbDiacrs {
-            kb_cnt: 0,
-            kbdiacr: [[0; 3]; 256],
-        };
-        // SAFETY: KDGKBDIACR writes a `struct kbdiacrs`.
-        if !unsafe { ioctl(self.fd.as_raw_fd(), KDGKBDIACR, &raw mut diacrs) } {
-            return None;
-        }
-        let count = (diacrs.kb_cnt as usize).min(diacrs.kbdiacr.len());
-        Some(diacrs.kbdiacr[..count].to_vec())
+        kd::get_kb_diacr(&self.fd).ok()
     }
 }
 

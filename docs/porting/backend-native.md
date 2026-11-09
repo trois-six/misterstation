@@ -111,6 +111,15 @@ meaning.
 The tables in `keycodes.rs` and `sdl_tables.rs` are generated from the SDL
 sources and must not be edited by hand. Each value is SDL's own.
 
+The backends hold no `unsafe` code: the kernel interfaces go through
+`core::sys` (see "Unsafe policy" in [architecture](/ARCHITECTURE.md)).
+`core::sys::input` has the one `struct input_event` and a function per
+`EVIOCG*` request, `core::sys::kd` the console requests (`KDGKB*`,
+`TIOCLINUX`, `KDGETMODE` / `KDSETMODE`), `core::sys::inotify` the
+`/dev/input` watch, `core::sys::poll` the wait on every descriptor, and
+devices are opened with std (close-on-exec). The requests, their order
+and the error handling are the same as before.
+
 ## API mapping
 
 | SDL / ES | Rust |
