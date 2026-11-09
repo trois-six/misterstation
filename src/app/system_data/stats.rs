@@ -105,19 +105,7 @@ impl GameCountInfo {
             return None;
         }
 
-        let seconds = self.play_time;
-        let d = seconds / 86400;
-        let h = (seconds / 3600) % 24;
-        let m = (seconds / 60) % 60;
-        let s = seconds % 60;
-
-        Some(if d > 0 {
-            format!("{d:02}:{h:02}:{m:02}:{s:02}")
-        } else if h > 0 {
-            format!("{h:02}:{m:02}:{s:02}")
-        } else {
-            format!("{m:02}:{s:02}")
-        })
+        Some(time_util::seconds_to_clock(self.play_time, ':'))
     }
 
     /// The `lastPlayedDate` binding: the date in the locale's format

@@ -938,9 +938,75 @@ pub fn days_in_year(year: i32) -> i32 {
     time_struct.tm_yday + 1
 }
 
+/// Batocera's `secondsToString(seconds)` for a play time (more than 0
+/// seconds): days, hours and minutes, or hours and minutes, or minutes,
+/// or seconds (`3 d 2 h 5 mn`, `30 h`, `12 sec`). `tr` translates the
+/// `%d d`, `%d h`, `%d mn` and `%d sec` units.
+pub fn seconds_to_string(seconds: i64, tr: impl Fn(&str) -> String) -> String {
+    let d = seconds / 86400;
+    let h = (seconds / 3600) % 24;
+    let m = (seconds / 60) % 60;
+    let s = seconds % 60;
+    let unit = |key: &str, n: i64| tr(key).replacen("%d", &n.to_string(), 1);
+    let mut text = if d > 1 {
+        let mut text = unit("%d d", d);
+        if h > 0 {
+            text = format!("{text} {}", unit("%d h", h));
+        }
+        text
+    } else if h > 0 || d > 0 {
+        unit("%d h", h + d * 24)
+    } else if m > 0 {
+        return unit("%d mn", m);
+    } else {
+        return unit("%d sec", s);
+    };
+    if m > 0 {
+        text = format!("{text} {}", unit("%d mn", m));
+    }
+    text
+}
+
+/// Batocera's `secondsToString(seconds, true)`: `[DD<day_separator>]HH:MM:SS`
+/// or `MM:SS`.
+pub fn seconds_to_clock(seconds: i64, day_separator: char) -> String {
+    let d = seconds / 86400;
+    let h = (seconds / 3600) % 24;
+    let m = (seconds / 60) % 60;
+    let s = seconds % 60;
+    if d > 0 {
+        format!("{d:02}{day_separator}{h:02}:{m:02}:{s:02}")
+    } else if h > 0 {
+        format!("{h:02}:{m:02}:{s:02}")
+    } else {
+        format!("{m:02}:{s:02}")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn play_times() {
+        let same = |k: &str| k.to_owned();
+        assert_eq!(seconds_to_string(12, same), "12 sec");
+        assert_eq!(seconds_to_string(125, same), "2 mn");
+        assert_eq!(seconds_to_string(3600, same), "1 h");
+        assert_eq!(seconds_to_string(3660, same), "1 h 1 mn");
+        assert_eq!(seconds_to_string(86400 + 60, same), "24 h 1 mn");
+        assert_eq!(seconds_to_string(2 * 86400, same), "2 d");
+        assert_eq!(
+            seconds_to_string(2 * 86400 + 3600 + 60, same),
+            "2 d 1 h 1 mn"
+        );
+        assert_eq!(seconds_to_string(3 * 86400 + 60, same), "3 d 1 mn");
+        assert_eq!(seconds_to_string(65, |k| k.replace("mn", "min")), "1 min");
+        assert_eq!(seconds_to_clock(65, ' '), "01:05");
+        assert_eq!(seconds_to_clock(3665, ' '), "01:01:05");
+        assert_eq!(seconds_to_clock(86400 + 5, ' '), "01 00:00:05");
+        assert_eq!(seconds_to_clock(86400 + 5, ':'), "01:00:00:05");
+    }
 
     #[test]
     fn iso_round_trip() {

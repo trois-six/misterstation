@@ -49,7 +49,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 |---|---|---|
 | `Utils::String` | `core::utils::string_util` | cursors are byte offsets; `format` replaced by `format!`; also Batocera's `toInteger` and the `key=value` line reader of its files (`key_value_lines`: `batocera.conf`, path overrides, theme subsets) |
 | `Utils::FileSystem` | `core::utils::file_system_util` | Unix branches only |
-| `Utils::Time` | `core::utils::time_util` | C `mktime` / `localtime_r`; glibc's `strftime` reimplemented (see [Time formatting](#time-formatting)) |
+| `Utils::Time` | `core::utils::time_util` | C `mktime` / `localtime_r`; glibc's `strftime` reimplemented (see [Time formatting](#time-formatting)); Batocera's `secondsToString` as `seconds_to_string` (units translated by the caller: theme expressions translate, the details panel does not) and `seconds_to_clock` (day separator: a space in theme expressions, `:` in the system `gameTime` binding) |
 | `Utils::ThreadPool` | `core::utils::thread_pool::ThreadPool` | |
 | `Utils::Profiling` + `Profile*` macros[^es-profiling] | not ported | ES's only probe is `ProfileDump()` at exit (`main.cpp`), behind `USE_PROFILING`: an empty table. Measurements use the `perf-stats` feature and the `profiling` cargo profile ([development](/development.md)) |
 | pugixml parser (`xml_document::load_file` / `load_string` / `load_buffer`, `xml_node`, `xml_attribute`, `xml_text`, `as_int`...) | `core::utils::pugixml` (new) | see [XML](#xml) |

@@ -34,7 +34,7 @@ use crate::core::gui_component::{self, ComponentRef, GuiComponent, GuiComponentB
 use crate::core::locale::{n_, tr};
 use crate::core::math::Vec2;
 use crate::core::theme_data::{ThemeData, theme_flags};
-use crate::core::utils::file_system_util;
+use crate::core::utils::{file_system_util, time_util};
 use crate::core::{settings, system_conf};
 
 /// The media images with their fallbacks, in Batocera's order: the first
@@ -146,31 +146,7 @@ pub fn game_time_text(seconds: i64) -> String {
     if seconds <= 0 {
         return String::new();
     }
-    let d = seconds / 86400;
-    let h = (seconds / 3600) % 24;
-    let m = (seconds / 60) % 60;
-    let s = seconds % 60;
-    if d > 1 {
-        let mut text = format!("{d} d");
-        if h > 0 {
-            text += &format!(" {h} h");
-        }
-        if m > 0 {
-            text += &format!(" {m} mn");
-        }
-        text
-    } else if h > 0 || d > 0 {
-        let h = h + d * 24;
-        if m > 0 {
-            format!("{h} h {m} mn")
-        } else {
-            format!("{h} h")
-        }
-    } else if m > 0 {
-        format!("{m} mn")
-    } else {
-        format!("{s} sec")
-    }
+    time_util::seconds_to_string(seconds, str::to_owned)
 }
 
 /// A text of [`TEXTS`] (its index), with its label when themed.

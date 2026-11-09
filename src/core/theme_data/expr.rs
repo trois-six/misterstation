@@ -913,47 +913,11 @@ pub fn to_boolean(s: &str) -> bool {
 /// Batocera's `secondsToString`.
 fn seconds_to_string(scope: &dyn Scope, seconds: i64, as_time: bool) -> String {
     if seconds == 0 {
-        return scope.translate("never");
-    }
-    let d = seconds / 86400;
-    let mut h = (seconds / 3600) % 24;
-    let m = (seconds / 60) % 60;
-    let s = seconds % 60;
-    if as_time {
-        return if d > 0 {
-            format!("{d:02} {h:02}:{m:02}:{s:02}")
-        } else if h > 0 {
-            format!("{h:02}:{m:02}:{s:02}")
-        } else {
-            format!("{m:02}:{s:02}")
-        };
-    }
-    let fmt = |key: &str, n: i64| scope.translate(key).replacen("%d", &n.to_string(), 1);
-    if d > 1 {
-        let days = fmt("%d d", d);
-        if h > 0 {
-            let hours = fmt("%d h", h);
-            if m > 0 {
-                return format!("{days} {hours} {}", fmt("%d mn", m));
-            }
-            return format!("{days} {hours}");
-        } else if m > 0 {
-            return format!("{days} {}", fmt("%d mn", m));
-        }
-        days
-    } else if h > 0 || d > 0 {
-        if d > 0 {
-            h += d * 24;
-        }
-        let hours = fmt("%d h", h);
-        if m > 0 {
-            return format!("{hours} {}", fmt("%d mn", m));
-        }
-        hours
-    } else if m > 0 {
-        fmt("%d mn", m)
+        scope.translate("never")
+    } else if as_time {
+        time_util::seconds_to_clock(seconds, ' ')
     } else {
-        fmt("%d sec", s)
+        time_util::seconds_to_string(seconds, |key| scope.translate(key))
     }
 }
 
