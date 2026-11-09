@@ -455,7 +455,8 @@ Deviations from Batocera:
 
 `SORT_TYPES` is ES's table of 20 sort types; `Comparator` names ES's
 comparator functions (`compare_name`, `compare_rating`, ...), which are
-ported line by line. `FileData::sort` computes each file's comparison key
+ported line by line and compiled for the tests only, as the oracle the
+key sort is checked against. `FileData::sort` computes each file's comparison key
 once (upper-cased name with leading articles stripped, rating, ...) and
 sorts with a port of libstdc++'s `std::stable_sort`[^libstdcxx-algo]
 (chunked insertion sort, buffered merges, adaptive final merge).

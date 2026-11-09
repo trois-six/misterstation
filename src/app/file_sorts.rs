@@ -10,7 +10,8 @@
 //! and release year + system, each sort with an id (remembered per system)
 //! and an icon.
 //!
-//! The `compare_*` functions are the comparators, line by line. To sort,
+//! The `compare_*` functions are the comparators, line by line, compiled
+//! for the tests only: they are the oracle of the keys. To sort,
 //! [`FileData::sort`](crate::app::file_data::FileData::sort) computes each
 //! file's comparison key once ([`Comparator::key`]) instead of re-reading
 //! the metadata, folding names, re-reading the settings and (for the file
@@ -229,6 +230,7 @@ pub fn get_system_sort_type(system_name: &str) -> SortType {
 
 //returns if file1 should come before file2
 /// `compareName`.
+#[cfg(test)]
 pub fn compare_name(file1: &FileData, file2: &FileData) -> bool {
     // we compare the actual metadata name, as collection files have the system appended which messes up the order
     let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
@@ -287,11 +289,13 @@ pub fn strip_leading_article<'a>(string: &'a str, articles: &[String]) -> &'a st
 }
 
 /// `compareRating`.
+#[cfg(test)]
 pub fn compare_rating(file1: &FileData, file2: &FileData) -> bool {
     file1.metadata.borrow().get_float("rating") < file2.metadata.borrow().get_float("rating")
 }
 
 /// `compareTimesPlayed`.
+#[cfg(test)]
 pub fn compare_times_played(file1: &FileData, file2: &FileData) -> bool {
     //only games have playcount metadata
     let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
@@ -303,6 +307,7 @@ pub fn compare_times_played(file1: &FileData, file2: &FileData) -> bool {
 }
 
 /// `compareGameTime` (Batocera): the total play time of games.
+#[cfg(test)]
 pub fn compare_game_time(file1: &FileData, file2: &FileData) -> bool {
     //only games have playcount metadata
     let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
@@ -319,6 +324,7 @@ fn game_time(md: &MetaDataList) -> i32 {
 }
 
 /// `compareLastPlayed`.
+#[cfg(test)]
 pub fn compare_last_played(file1: &FileData, file2: &FileData) -> bool {
     // since it's stored as an ISO string (YYYYMMDDTHHMMSS), we can compare as a string
     // as it's a lot faster than the time casts and then time comparisons
@@ -336,6 +342,7 @@ fn last_played(md: &MetaDataList) -> &str {
 }
 
 /// `compareNumPlayers`.
+#[cfg(test)]
 pub fn compare_num_players(file1: &FileData, file2: &FileData) -> bool {
     file1.metadata.borrow().get_int("players") < file2.metadata.borrow().get_int("players")
 }
@@ -351,6 +358,7 @@ fn release_year(md: &MetaDataList) -> &[u8] {
 ///
 /// Batocera quirk kept: the systems are tested for equality exactly but
 /// ordered case-insensitively.
+#[cfg(test)]
 pub fn compare_system_release_year(file1: &FileData, file2: &FileData) -> bool {
     let system1 = file1.get_system_name();
     let system2 = file2.get_system_name();
@@ -372,6 +380,7 @@ pub fn compare_system_release_year(file1: &FileData, file2: &FileData) -> bool {
 
 /// `compareReleaseYearSystem` (Batocera): by release year, then system,
 /// then name.
+#[cfg(test)]
 pub fn compare_release_year_system(file1: &FileData, file2: &FileData) -> bool {
     let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
     let year1 = release_year(&md1);
@@ -393,6 +402,7 @@ pub fn compare_release_year_system(file1: &FileData, file2: &FileData) -> bool {
 }
 
 /// `compareReleaseDate`.
+#[cfg(test)]
 pub fn compare_release_date(file1: &FileData, file2: &FileData) -> bool {
     // since it's stored as an ISO string (YYYYMMDDTHHMMSS), we can compare as a string
     // as it's a lot faster than the time casts and then time comparisons
@@ -406,6 +416,7 @@ pub fn compare_release_date(file1: &FileData, file2: &FileData) -> bool {
 /// system"); [`Comparator::key`] reads the date once per file instead.
 /// Batocera compares the local-time ISO strings of the dates; the seconds
 /// compare the same, except across a daylight saving time change.
+#[cfg(test)]
 pub fn compare_file_creation_date(file1: &FileData, file2: &FileData) -> bool {
     file_creation_date(file1.get_path()) < file_creation_date(file2.get_path())
 }
@@ -417,24 +428,28 @@ fn file_creation_date(path: &str) -> i64 {
 }
 
 /// `compareGenre`.
+#[cfg(test)]
 pub fn compare_genre(file1: &FileData, file2: &FileData) -> bool {
     let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
     string_util::compare_ignore_case(md1.get("genre"), md2.get("genre")) == Ordering::Less
 }
 
 /// `compareDeveloper`.
+#[cfg(test)]
 pub fn compare_developer(file1: &FileData, file2: &FileData) -> bool {
     let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
     string_util::compare_ignore_case(md1.get("developer"), md2.get("developer")) == Ordering::Less
 }
 
 /// `comparePublisher`.
+#[cfg(test)]
 pub fn compare_publisher(file1: &FileData, file2: &FileData) -> bool {
     let (md1, md2) = (file1.metadata.borrow(), file2.metadata.borrow());
     string_util::compare_ignore_case(md1.get("publisher"), md2.get("publisher")) == Ordering::Less
 }
 
 /// `compareSystem`.
+#[cfg(test)]
 pub fn compare_system(file1: &FileData, file2: &FileData) -> bool {
     let system1 = file1.get_system_name();
     let system2 = file2.get_system_name();
@@ -525,7 +540,9 @@ impl SortContext {
 }
 
 impl Comparator {
-    /// `(*comparisonFunction)(file1, file2)`.
+    /// `(*comparisonFunction)(file1, file2)`: the test oracle of
+    /// [`Self::key`].
+    #[cfg(test)]
     pub fn compare(self, file1: &FileData, file2: &FileData) -> bool {
         match self {
             Comparator::Name => compare_name(file1, file2),
