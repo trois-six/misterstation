@@ -888,7 +888,13 @@ impl<'e, 'a> Run<'e, 'a> {
             linux: db.linux.clone(),
         });
         if let Some(r) = &db.store_replica {
-            self.out.replicas.push((db_id.clone(), r.clone()));
+            if replica_allowed(&db_id, &self.env.config.base_path, r) {
+                self.out.replicas.push((db_id.clone(), r.clone()));
+            } else {
+                self.out.warnings.push(format!(
+                    "Ignoring store_replica \"{r}\" of database {db_id}: invalid path."
+                ));
+            }
         }
 
         let mut zip_files: HashSet<String> = HashSet::new();
@@ -1459,6 +1465,22 @@ fn fix_zip_entries(desc: &Json, files: &mut Map, folders: &mut Map) {
             }
         }
     }
+}
+
+/// Whether a database's `store_replica` (an absolute path, lowercased) may
+/// be written: a path on the SD card (`base_path`) the database could
+/// install a file at.
+///
+/// Downloader bug fixed: a copy of the store was written to any absolute
+/// path the database named, so it could overwrite any file with JSON
+/// (`/media/fat/linux/zimage_dtb` on the case-insensitive card: the
+/// kernel).
+fn replica_allowed(db_id: &str, base_path: &str, replica: &str) -> bool {
+    let base = base_path.to_lowercase();
+    replica
+        .strip_prefix(base.as_str())
+        .and_then(|p| p.strip_prefix('/'))
+        .is_some_and(|rel| db::validate_path(db_id, rel).is_ok())
 }
 
 fn sanitize_name(s: &str) -> String {
@@ -2055,6 +2077,22 @@ mod tests {
             load_transfer("a.json", b"{}".to_vec()).unwrap(),
             Json::obj()
         );
+    }
+
+    #[test]
+    fn store_replicas_stay_where_the_database_may_write() {
+        let ok = "/media/fat/scripts/.config/my_db/store.json";
+        assert!(replica_allowed("my_db", "/media/fat", ok));
+        for bad in [
+            "/media/fat/linux/zimage_dtb",
+            "/media/fat/mister.ini",
+            "/media/fat/../etc/shadow",
+            "/etc/shadow",
+            "/media/fatter/x.json",
+            "/media/fat/",
+        ] {
+            assert!(!replica_allowed("my_db", "/media/fat", bad), "{bad}");
+        }
     }
 
     #[test]

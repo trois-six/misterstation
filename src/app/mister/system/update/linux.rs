@@ -634,13 +634,15 @@ mod loop_mount {
             if libc::ioctl(loop_dev.as_raw_fd(), LOOP_SET_FD as _, img.as_raw_fd()) != 0 {
                 return Err(io::Error::last_os_error());
             }
-            std::fs::create_dir_all(mount_point)?;
-            let (d, m, t) = (
-                cstr(&dev)?,
-                cstr(mount_point)?,
-                std::ffi::CString::new("ext4").unwrap(),
-            );
-            let result =
+            // from here on every error goes through LOOP_CLR_FD (an early
+            // return used to leak the loop device)
+            let result = (|| {
+                std::fs::create_dir_all(mount_point)?;
+                let (d, m, t) = (
+                    cstr(&dev)?,
+                    cstr(mount_point)?,
+                    std::ffi::CString::new("ext4").unwrap(),
+                );
                 if libc::mount(d.as_ptr(), m.as_ptr(), t.as_ptr(), 0, std::ptr::null()) != 0 {
                     Err(io::Error::last_os_error())
                 } else {
@@ -664,7 +666,8 @@ mod loop_mount {
                     } else {
                         copied
                     }
-                };
+                }
+            })();
             libc::ioctl(loop_dev.as_raw_fd(), LOOP_CLR_FD as _, 0);
             let _ = std::fs::remove_dir(mount_point);
             result

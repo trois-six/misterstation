@@ -282,7 +282,8 @@ Linux updater and the release's `updateboot`[^release], with guards:
    the staging folder and the archive; nothing installed was touched.
 4. The six user files are copied into the new image through a native loop
    mount (`LOOP_CTL_GET_FREE`, `LOOP_SET_FD`, `mount(2)`, `umount2`,
-   `LOOP_CLR_FD`).
+   `LOOP_CLR_FD`); every error after `LOOP_SET_FD` still clears the loop
+   device (one leaked it before, quality review L5).
 5. Then: `linux.img` → `linux/linux.img.new`, `zImage_dtb` kept as
    `zImage_dtb.prev`, the other files replace `linux/`'s through temporary
    files, `gamecontrollerdb/` kept.
@@ -390,6 +391,10 @@ well-formed database.
   could install its own kernel, root file system and u-boot with one
   confirmation. A user who wants a Linux release from another database
   now installs it by hand.
+* A database's `store_replica` is only written at a path on the SD card
+  where the database could install a file; Downloader wrote a copy of
+  the store to any absolute path the database named (lowercased: on the
+  case-insensitive card, `/media/fat/linux/zimage_dtb` is the kernel).
 * A store of the wrong shape (`"files": []`, `"external": 5`, a `null`
   database, here or on a drive) is repaired: those members start empty,
   as an unreadable store does, instead of failing the update after the
