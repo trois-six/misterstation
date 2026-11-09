@@ -583,10 +583,7 @@ fn reset_usb_adapter(roots: &Roots) {
         Some(Box::new(|result: Result<usize, String>| match result {
             Ok(0) => live::message(tr("NO USB BLUETOOTH ADAPTER FOUND")),
             Ok(_) => live::toast(tr("USB BLUETOOTH ADAPTER RESET")),
-            Err(e) => live::message(&locale::fmt(
-                tr("THE ADAPTER COULD NOT BE RESET:\n{}"),
-                &[&e],
-            )),
+            Err(e) => live::message_fmt(tr("THE ADAPTER COULD NOT BE RESET:\n{}"), &e),
         })),
     ));
 }

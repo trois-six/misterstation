@@ -335,9 +335,7 @@ pub fn open_with(root: RootSource) {
                     },
                 );
             }
-            Err(e) => {
-                system_screen::message(&locale::fmt(tr("COULD NOT READ MISTER.INI:\n{}"), &[&e]))
-            }
+            Err(e) => system_screen::message_fmt(tr("COULD NOT READ MISTER.INI:\n{}"), &e),
         },
     );
 }
@@ -471,9 +469,7 @@ fn switch_file(session: &SessionRef, screen: &MainScreen, alt: u8) {
                 }
                 screen.show(());
             }
-            Err(e) => {
-                system_screen::message(&locale::fmt(tr("COULD NOT READ THE INI FILE:\n{}"), &[&e]))
-            }
+            Err(e) => system_screen::message_fmt(tr("COULD NOT READ THE INI FILE:\n{}"), &e),
         },
     );
 }
@@ -804,10 +800,10 @@ fn save(session: &SessionRef, then: impl FnOnce() + 'static) {
                 then();
             }
             Err(IniError::Conflict(_)) => conflict(&session, ops, then),
-            Err(e) => system_screen::message(&locale::fmt(
+            Err(e) => system_screen::message_fmt(
                 tr("COULD NOT SAVE MISTER.INI:\n{}"),
-                &[&to_upper(&e.to_string())],
-            )),
+                &to_upper(&e.to_string()),
+            ),
         },
     );
 }
@@ -867,10 +863,10 @@ fn conflict(session: &SessionRef, ops: Vec<Op>, then: impl FnOnce() + 'static) {
                                 then();
                             }
                         }
-                        Err(e) => system_screen::message(&locale::fmt(
+                        Err(e) => system_screen::message_fmt(
                             tr("COULD NOT SAVE MISTER.INI:\n{}"),
-                            &[&to_upper(&e.to_string())],
-                        )),
+                            &to_upper(&e.to_string()),
+                        ),
                     },
                 );
             })),

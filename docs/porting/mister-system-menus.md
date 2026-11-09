@@ -40,7 +40,7 @@ included[^decisions], as the study proposed[^study].
 | File | Content |
 |---|---|
 | `src/app/guis/mister/mod.rs` | module declarations |
-| `src/app/guis/mister/live.rs` | `LiveMenu`, `Screen`, `Builder` (menus rebuilt from backend states), `PumpKey` (worker → UI thread), dialogs (`edit_text`, `confirm`, `ask`, `message`, `toast`) |
+| `src/app/guis/mister/live.rs` | `LiveMenu`, `Screen`, `Builder` (menus rebuilt from backend states), `PumpKey` (worker → UI thread), dialogs (`edit_text`, `confirm`, `ask`, `message`, `message_fmt` for "...:\n{error}", `toast`) |
 | `src/app/guis/mister/network.rs` | NETWORK SETTINGS, WI-FI NETWORKS, a saved network's menu, ETHERNET / WI-FI IP SETTINGS |
 | `src/app/guis/mister/countries.rs` | the WI-FI COUNTRY list (ISO 3166 codes and names from tzdata's `iso3166.tab`[^tzdata]) |
 | `src/app/guis/mister/bluetooth.rs` | BLUETOOTH, DEVICE OPTIONS, the pairing agent's dialogs |

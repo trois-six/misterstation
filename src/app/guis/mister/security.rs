@@ -285,7 +285,7 @@ fn set_password(
 fn report(result: Result<(), String>, done: &str, failed: &str) {
     match result {
         Ok(()) => system_screen::toast(done),
-        Err(e) => system_screen::message(&locale::fmt(failed, &[&e])),
+        Err(e) => system_screen::message_fmt(failed, &e),
     }
 }
 

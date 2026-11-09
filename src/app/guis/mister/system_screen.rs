@@ -49,6 +49,12 @@ pub fn message(text: &str) {
     live::message(text);
 }
 
+/// A message box with an OK button: `template` (`locale::fmt`) filled
+/// with `detail`, mostly an error (`live::message_fmt`).
+pub fn message_fmt(template: &str, detail: &dyn std::fmt::Display) {
+    live::message_fmt(template, detail);
+}
+
 /// A question: `yes` runs `on_yes`, `no` (also B) closes the box.
 pub fn confirm(text: &str, yes: &str, no: &str, on_yes: impl Fn() + 'static) {
     window::push_gui(gui_component::make(GuiMsgBox::new_ex(

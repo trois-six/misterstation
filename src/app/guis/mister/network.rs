@@ -562,10 +562,7 @@ fn apply_hostname(ctx: &Rc<Ctx>, name: &str, dirty: Rc<Cell<bool>>) {
                     report(&locale::fmt(tr("HOSTNAME SET TO {}"), &[&shown]), &applied);
                 }
                 Err(e) => {
-                    live::message(&locale::fmt(
-                        tr("THE HOSTNAME COULD NOT BE CHANGED:\n{}"),
-                        &[&e],
-                    ));
+                    live::message_fmt(tr("THE HOSTNAME COULD NOT BE CHANGED:\n{}"), &e);
                 }
             }
             dirty.set(true);
@@ -1004,10 +1001,7 @@ fn apply_ip(ctx: &Rc<Ctx>, iface: &str, draft: &Rc<RefCell<Draft>>, dirty: Rc<Ce
         Some(Box::new(
             move |result: Result<IpApplied, String>| match result {
                 Err(e) => {
-                    live::message(&locale::fmt(
-                        tr("THE NETWORK SETTINGS COULD NOT BE APPLIED:\n{}"),
-                        &[&e],
-                    ));
+                    live::message_fmt(tr("THE NETWORK SETTINGS COULD NOT BE APPLIED:\n{}"), &e);
                 }
                 Ok(r) if !r.applied.changed => live::toast(tr("NETWORK SETTINGS UNCHANGED")),
                 Ok(r) => {
@@ -1049,10 +1043,10 @@ fn revert_ip(
                     *draft.borrow_mut() = Draft::from_settings(&old);
                     report(tr("PREVIOUS NETWORK SETTINGS RESTORED"), &applied);
                 }
-                Err(e) => live::message(&locale::fmt(
+                Err(e) => live::message_fmt(
                     tr("THE PREVIOUS NETWORK SETTINGS COULD NOT BE RESTORED:\n{}"),
-                    &[&e],
-                )),
+                    &e,
+                ),
             }
             dirty.set(true);
         })),

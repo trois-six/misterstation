@@ -407,10 +407,7 @@ fn switch_storage(
             move |r| match r {
                 Ok(()) => offer_restart(&backend),
                 Err(e) => {
-                    system_screen::message(&locale::fmt(
-                        tr("COULD NOT CHANGE THE STORAGE:\n{}"),
-                        &[&e],
-                    ));
+                    system_screen::message_fmt(tr("COULD NOT CHANGE THE STORAGE:\n{}"), &e);
                 }
             },
         );
@@ -430,7 +427,7 @@ fn offer_restart(backend: &Arc<dyn StorageBackend>) {
                 move || backend.restart(),
                 |r| {
                     if let Err(e) = r {
-                        system_screen::message(&locale::fmt(tr("COULD NOT RESTART:\n{}"), &[&e]));
+                        system_screen::message_fmt(tr("COULD NOT RESTART:\n{}"), &e);
                     }
                 },
             );
@@ -634,10 +631,10 @@ fn build_shares(
                 move || backend.save_shares(&config).map(|()| config),
                 move |r| match r {
                     Ok(config) => p.borrow_mut().loaded = Some(config),
-                    Err(e) => system_screen::message(&locale::fmt(
+                    Err(e) => system_screen::message_fmt(
                         tr("COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n{}"),
-                        &[&e],
-                    )),
+                        &e,
+                    ),
                 },
             );
         }
@@ -729,7 +726,7 @@ fn start_job(
         }
         Err(e) => {
             card.close();
-            system_screen::message(&locale::fmt(tr("COULD NOT START:\n{}"), &[&e]));
+            system_screen::message_fmt(tr("COULD NOT START:\n{}"), &e);
         }
     }
 }
@@ -767,14 +764,14 @@ fn on_job_done() {
             };
             system_screen::message(&text);
         }
-        (Err(e), mount) => system_screen::message(&locale::fmt(
+        (Err(e), mount) => system_screen::message_fmt(
             if mount {
                 tr("COULD NOT MOUNT THE NETWORK SHARES:\n{}")
             } else {
                 tr("COULD NOT UNMOUNT THE NETWORK SHARES:\n{}")
             },
-            &[&e],
-        )),
+            &e,
+        ),
     }
     if let Some(screen) = running.screen
         && screen.gui().is_some()

@@ -397,10 +397,7 @@ fn reset_pad(ctx: &Rc<Ctx>, gui: gui_component::ComponentId, files: Vec<PathBuf>
         Some(Box::new(move |result: Result<usize, String>| {
             match result {
                 Ok(_) => live::toast(tr("MISTER MAPPINGS RESET")),
-                Err(e) => live::message(&locale::fmt(
-                    tr("THE MAPPINGS COULD NOT BE DELETED:\n{}"),
-                    &[&e],
-                )),
+                Err(e) => live::message_fmt(tr("THE MAPPINGS COULD NOT BE DELETED:\n{}"), &e),
             }
             c.stale.set(true);
         })),

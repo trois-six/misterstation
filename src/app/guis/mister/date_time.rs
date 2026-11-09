@@ -204,10 +204,9 @@ fn build(
                         tr("CLOCK SYNCHRONIZED ({} S)"),
                         &[&format!("{offset:+.3}")],
                     )),
-                    Err(e) => system_screen::message(&locale::fmt(
-                        tr("COULD NOT SYNCHRONIZE THE CLOCK:\n{}"),
-                        &[&e],
-                    )),
+                    Err(e) => {
+                        system_screen::message_fmt(tr("COULD NOT SYNCHRONIZE THE CLOCK:\n{}"), &e)
+                    }
                 },
             );
         });
@@ -229,10 +228,10 @@ fn build(
                     move || backend.save_to_rtc(),
                     |r| match r {
                         Ok(()) => system_screen::toast(tr("TIME SAVED TO THE RTC")),
-                        Err(e) => system_screen::message(&locale::fmt(
+                        Err(e) => system_screen::message_fmt(
                             tr("COULD NOT SAVE THE TIME TO THE RTC:\n{}"),
-                            &[&e],
-                        )),
+                            &e,
+                        ),
                     },
                 );
             });
@@ -311,9 +310,7 @@ fn set_zone(backend: &Arc<dyn TimeBackend>, screen: &TimeScreen, zone: &str) {
                 backend.reload_local_time();
                 system_screen::toast(&locale::fmt(tr("TIME ZONE: {}"), &[&to_upper(&label)]));
             }
-            Err(e) => {
-                system_screen::message(&locale::fmt(tr("COULD NOT SET THE TIME ZONE:\n{}"), &[&e]))
-            }
+            Err(e) => system_screen::message_fmt(tr("COULD NOT SET THE TIME ZONE:\n{}"), &e),
         },
     );
 }
@@ -395,10 +392,10 @@ fn build_mac(
         system_screen::edit_text(tr("MAC ADDRESS"), &initial, move |text| {
             match Mac::parse(text.trim()).and_then(Mac::validate) {
                 Ok(mac) => write_mac(&backend, &screen, mac),
-                Err(e) => system_screen::message(&locale::fmt(
+                Err(e) => system_screen::message_fmt(
                     tr("INVALID MAC ADDRESS:\n{}"),
-                    &[&to_upper(&e.to_string())],
-                )),
+                    &to_upper(&e.to_string()),
+                ),
             }
         });
     });
@@ -412,10 +409,7 @@ fn write_mac(backend: &Arc<dyn TimeBackend>, screen: &MacScreen, mac: Mac) {
         move |r| match r {
             Ok(true) => window::reboot_required(false),
             Ok(false) => {}
-            Err(e) => system_screen::message(&locale::fmt(
-                tr("COULD NOT SAVE THE MAC ADDRESS:\n{}"),
-                &[&e],
-            )),
+            Err(e) => system_screen::message_fmt(tr("COULD NOT SAVE THE MAC ADDRESS:\n{}"), &e),
         },
     );
 }

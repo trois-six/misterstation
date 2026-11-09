@@ -505,6 +505,12 @@ pub(crate) fn message(text: &str) {
     message_id(text);
 }
 
+/// A message box with OK: `template` (`locale::fmt`) filled with
+/// `detail`, mostly an error.
+pub(crate) fn message_fmt(template: &str, detail: &dyn std::fmt::Display) {
+    message(&crate::core::locale::fmt(template, &[detail]));
+}
+
 /// A message box with OK; its id.
 pub(crate) fn message_id(text: &str) -> ComponentId {
     push_box(GuiMsgBox::new(text))

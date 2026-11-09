@@ -543,7 +543,7 @@ fn start(backend: &Arc<dyn UpdatesBackend>, screen: &Loaded<Overview>, job: Job)
             }
             screen.refresh();
         }
-        Err(e) => system_screen::message(&locale::fmt(tr("COULD NOT START:\n{}"), &[&e])),
+        Err(e) => system_screen::message_fmt(tr("COULD NOT START:\n{}"), &e),
     }
 }
 
@@ -568,15 +568,14 @@ fn finished(outcome: Outcome) {
                     system_screen::toast(tr("MISTER IS UP TO DATE"));
                 }
                 Ok(_) => {}
-                Err(e) => system_screen::message(&locale::fmt(
-                    tr("COULD NOT CHECK FOR UPDATES:\n{}"),
-                    &[&to_upper(e)],
-                )),
+                Err(e) => {
+                    system_screen::message_fmt(tr("COULD NOT CHECK FOR UPDATES:\n{}"), &to_upper(e))
+                }
             }
             with_state(|s| s.check = Some(result));
         }
         Outcome::Update(Err(e)) => {
-            system_screen::message(&locale::fmt(tr("THE UPDATE FAILED:\n{}"), &[&to_upper(&e)]));
+            system_screen::message_fmt(tr("THE UPDATE FAILED:\n{}"), &to_upper(&e));
         }
         Outcome::Update(Ok(outcome)) => update_done(&backend, &outcome),
     }
@@ -617,10 +616,10 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
                 &[&(report.failed_files.len() - 5)],
             ));
         }
-        system_screen::message(&locale::fmt(
+        system_screen::message_fmt(
             tr("THE UPDATE COULD NOT INSTALL EVERYTHING:\n{}"),
-            &[&lines.join("\n")],
-        ));
+            &lines.join("\n"),
+        );
     }
 
     #[cfg(any(feature = "mister-linux-update", test))]
@@ -674,6 +673,12 @@ fn offer_restart(backend: &Arc<dyn UpdatesBackend>, after_update: bool) {
     } else {
         tr("RESTART MISTER NOW?")
     };
+    ask_restart(text, backend);
+}
+
+/// The question `text` with RESTART and LATER; RESTART restarts MiSTer
+/// under RESTARTING..., or says why it could not.
+fn ask_restart(text: &str, backend: &Arc<dyn UpdatesBackend>) {
     let backend = backend.clone();
     system_screen::confirm(text, tr("RESTART"), tr("LATER"), move || {
         let backend = backend.clone();
@@ -682,7 +687,7 @@ fn offer_restart(backend: &Arc<dyn UpdatesBackend>, after_update: bool) {
             move || backend.restart(),
             |r| {
                 if let Err(e) = r {
-                    system_screen::message(&locale::fmt(tr("COULD NOT RESTART:\n{}"), &[&e]));
+                    system_screen::message_fmt(tr("COULD NOT RESTART:\n{}"), &e);
                 }
             },
         );
@@ -827,7 +832,7 @@ fn start_linux(backend: &Arc<dyn UpdatesBackend>, release: Release) {
             }
             refresh_screen();
         }
-        Err(e) => system_screen::message(&locale::fmt(tr("COULD NOT START:\n{}"), &[&e])),
+        Err(e) => system_screen::message_fmt(tr("COULD NOT START:\n{}"), &e),
     }
 }
 
@@ -846,39 +851,20 @@ fn linux_finished(result: Result<LinuxUpdated, LinuxError>) {
     match result {
         Ok(updated) => {
             with_state(|s| s.release = None);
-            let backend = backend.clone();
-            system_screen::confirm(
+            ask_restart(
                 &locale::fmt(
                     tr("LINUX {} IS INSTALLED. MISTER MUST RESTART TO USE IT.\nRESTART NOW?"),
                     &[&updated.version],
                 ),
-                tr("RESTART"),
-                tr("LATER"),
-                move || {
-                    let backend = backend.clone();
-                    system_screen::busy(
-                        tr("RESTARTING..."),
-                        move || backend.restart(),
-                        |r| {
-                            if let Err(e) = r {
-                                system_screen::message(&locale::fmt(
-                                    tr("COULD NOT RESTART:\n{}"),
-                                    &[&e],
-                                ));
-                            }
-                        },
-                    );
-                },
+                &backend,
             );
         }
         Err(LinuxError::UpToDate) => system_screen::toast(tr("LINUX IS UP TO DATE")),
         Err(LinuxError::Cancelled) => system_screen::toast(tr("LINUX UPDATE CANCELLED")),
-        Err(e @ (LinuxError::Refused(_) | LinuxError::Failed(_))) => {
-            system_screen::message(&locale::fmt(
-                tr("LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n{}"),
-                &[&to_upper(&e.to_string())],
-            ))
-        }
+        Err(e @ (LinuxError::Refused(_) | LinuxError::Failed(_))) => system_screen::message_fmt(
+            tr("LINUX WAS NOT UPDATED; NOTHING INSTALLED WAS CHANGED.\n{}"),
+            &to_upper(&e.to_string()),
+        ),
         Err(e) => system_screen::message(&to_upper(&e.to_string())),
     }
 }
