@@ -280,6 +280,12 @@ and `Texture::new` also check their sizes in bytes (`checked_mul`), so a
 size that wraps is refused (a skipped frame, or a panic for a texture)
 rather than writing past a buffer.
 
+The VLC component has a `Drop` (ES's destructor calls `stopVideo`): a
+player dropped without `stop_video` still hands its player, media and
+render context to the cleanup thread, which stops the player before
+freeing the context libVLC's threads write into (before, only
+`VideoComponent`'s own drop guaranteed it).
+
 ## Deliberate differences
 
 | ES | Here | Why |

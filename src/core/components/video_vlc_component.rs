@@ -770,6 +770,75 @@ pub(crate) fn video_vertices(size: Vec2, fade_in: f32, color_shift: u32) -> [Ver
 }
 
 #[cfg(feature = "vlc")]
+impl VideoVlcComponent {
+    /// `stopVideo`'s release of the media and the player. The player is
+    /// stopped (on the cleanup thread) before the context libVLC renders
+    /// into is freed.
+    fn release_media(&mut self) {
+        // If we were mid-parse with no player yet, cancel the parse on a background
+        // thread so the blocking libvlc_media_parse_stop call doesn't stall the UI.
+        if self.media_parsing && !self.media.is_null() {
+            let media = SendPtr(self.media);
+            self.media = ptr::null_mut();
+            self.media_parsing = false;
+
+            Self::post_cleanup_task(Box::new(move || {
+                let media = media;
+                // SAFETY: the task owns the media.
+                unsafe {
+                    libvlc_media_parse_stop(media.0);
+                    libvlc_media_release(media.0);
+                }
+            }));
+            return;
+        }
+        self.media_parsing = false;
+        // Release the media player on a background thread so the blocking
+        // libvlc_media_player_stop call doesn't freeze the UI.
+        if !self.media_player.is_null() {
+            let player = SendPtr(self.media_player);
+            let media = SendPtr(self.media);
+            let context = self.context.take();
+
+            self.media_player = ptr::null_mut();
+            self.media = ptr::null_mut();
+            self.texture = None;
+
+            Self::post_cleanup_task(Box::new(move || {
+                let (player, media) = (player, media);
+                // SAFETY: the task owns the player and the media; the
+                // context is freed once the player is stopped.
+                unsafe {
+                    libvlc_media_player_stop(player.0);
+                    libvlc_media_player_release(player.0);
+                    libvlc_media_release(media.0);
+                }
+                drop(context);
+                power_saver::resume();
+            }));
+        } else if !self.media.is_null() {
+            // ES bug fixed: a parsed media without a video track gets no
+            // player, and ES never released it (one libVLC media leaked per
+            // such file shown).
+            // SAFETY: the media is live and owned by this component.
+            unsafe { libvlc_media_release(self.media) };
+            self.media = ptr::null_mut();
+        }
+    }
+}
+
+#[cfg(feature = "vlc")]
+impl Drop for VideoVlcComponent {
+    /// `~VideoVlcComponent` (`stopVideo()`): libVLC's threads render into
+    /// the context until the player is stopped, so a component dropped
+    /// without `stop_video` still hands its player to the cleanup thread
+    /// with the context, instead of freeing the context under it.
+    fn drop(&mut self) {
+        self.release_media();
+    }
+}
+
+#[cfg(feature = "vlc")]
 impl VideoPlayer for VideoVlcComponent {
     fn render(&mut self, v: &mut VideoBase, parent_trans: &Transform) {
         if !v.is_visible() {
@@ -874,55 +943,7 @@ impl VideoPlayer for VideoVlcComponent {
         if std::mem::take(&mut self.audible) {
             video::notify_playing(false);
         }
-        // If we were mid-parse with no player yet, cancel the parse on a background
-        // thread so the blocking libvlc_media_parse_stop call doesn't stall the UI.
-        if self.media_parsing && !self.media.is_null() {
-            let media = SendPtr(self.media);
-            self.media = ptr::null_mut();
-            self.media_parsing = false;
-
-            Self::post_cleanup_task(Box::new(move || {
-                let media = media;
-                // SAFETY: the task owns the media.
-                unsafe {
-                    libvlc_media_parse_stop(media.0);
-                    libvlc_media_release(media.0);
-                }
-            }));
-            return;
-        }
-        self.media_parsing = false;
-        // Release the media player on a background thread so the blocking
-        // libvlc_media_player_stop call doesn't freeze the UI.
-        if !self.media_player.is_null() {
-            let player = SendPtr(self.media_player);
-            let media = SendPtr(self.media);
-            let context = self.context.take();
-
-            self.media_player = ptr::null_mut();
-            self.media = ptr::null_mut();
-            self.texture = None;
-
-            Self::post_cleanup_task(Box::new(move || {
-                let (player, media) = (player, media);
-                // SAFETY: the task owns the player and the media; the
-                // context is freed once the player is stopped.
-                unsafe {
-                    libvlc_media_player_stop(player.0);
-                    libvlc_media_player_release(player.0);
-                    libvlc_media_release(media.0);
-                }
-                drop(context);
-                power_saver::resume();
-            }));
-        } else if !self.media.is_null() {
-            // ES bug fixed: a parsed media without a video track gets no
-            // player, and ES never released it (one libVLC media leaked per
-            // such file shown).
-            // SAFETY: the media is live and owned by this component.
-            unsafe { libvlc_media_release(self.media) };
-            self.media = ptr::null_mut();
-        }
+        self.release_media();
     }
 
     fn handle_looping(&mut self, v: &mut VideoBase) {
@@ -1063,6 +1084,20 @@ mod tests {
     }
 
     #[test]
+    fn track_sizes_whose_surface_overflows_are_not_played() {
+        assert!(surface_fits(7680, 4320));
+        // pitch past libVLC's unsigned
+        assert!(!surface_fits(1 << 30, 1));
+        // bytes past the address space (on 32-bit targets, 65536 x 65536
+        // already)
+        assert!(!surface_fits(u32::MAX, u32::MAX));
+        assert_eq!(
+            surface_fits(65536, 65536),
+            cfg!(not(target_pointer_width = "32"))
+        );
+    }
+
+    #[test]
     fn vertices_fade_from_black() {
         let v = video_vertices(Vec2::new(10.4, 20.6), 0.5, 0xFFFFFFFF);
         assert_eq!(v[0].col, 0x7F7F7FFF);
@@ -1101,20 +1136,6 @@ mod tests {
         assert_eq!(a[4].to_str().unwrap(), "--avcodec-hw=none");
         assert_eq!(a[5].to_str().unwrap(), "--no-audio");
         assert_eq!(a.len(), 6);
-    }
-
-    #[test]
-    fn track_sizes_whose_surface_overflows_are_not_played() {
-        assert!(surface_fits(7680, 4320));
-        // pitch past libVLC's unsigned
-        assert!(!surface_fits(1 << 30, 1));
-        // bytes past the address space (on 32-bit targets, 65536 x 65536
-        // already)
-        assert!(!surface_fits(u32::MAX, u32::MAX));
-        assert_eq!(
-            surface_fits(65536, 65536),
-            cfg!(not(target_pointer_width = "32"))
-        );
     }
 
     #[test]
@@ -1167,6 +1188,54 @@ mod tests {
         let mut v = VideoBase::new();
         p.stop_video(&mut v);
         assert!(p.media.is_null());
+    }
+
+    /// A player dropped while libVLC renders into its context (without
+    /// `stop_video`) hands both to the cleanup thread, which stops the
+    /// player before freeing the context.
+    #[cfg(feature = "vlc")]
+    #[test]
+    fn a_player_dropped_while_playing_is_stopped_first() {
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        VideoVlcComponent::setup_vlc("");
+        if !VideoVlcComponent::is_vlc_available() {
+            eprintln!("libVLC unavailable, skipped");
+            return;
+        }
+        {
+            // a cleanup worker that ended (a task run after an earlier
+            // test released the test lock) is started again
+            let mut c = lock_cleanup();
+            if c.thread.as_ref().is_none_or(|t| t.is_finished()) {
+                c.running = false;
+                c.exit = false;
+                c.thread = None;
+            }
+        }
+        let mut v = VideoBase::new();
+        v.video_path = fixture("red_blue_64x48.mp4");
+        let mut p = VideoVlcComponent::player();
+        p.start_video(&mut v);
+        let rendering = |p: &VideoVlcComponent| {
+            p.context
+                .as_ref()
+                .is_some_and(|c| c.frames.load(Ordering::Acquire) > 0)
+        };
+        let start = std::time::Instant::now();
+        while !rendering(&p) && start.elapsed().as_secs() < 10 {
+            p.handle_parsing(&mut v);
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(rendering(&p), "libVLC rendered no frame");
+        drop(p);
+        let (tx, rx) = std::sync::mpsc::channel();
+        VideoVlcComponent::post_cleanup_task(Box::new(move || {
+            let _ = tx.send(());
+        }));
+        rx.recv_timeout(std::time::Duration::from_secs(10))
+            .expect("the cleanup thread stopped the player");
+        settings::set_bool("VideoAudio", true);
     }
 
     /// Plays a real clip through libVLC (skipped when libVLC cannot start,
