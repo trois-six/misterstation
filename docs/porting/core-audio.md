@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T13:37:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -205,6 +205,22 @@ chunk. This is what PulseAudio or PipeWire do for SDL's devices; without
 it, two writers to `/dev/MrAudio` interleave garbage and an ALSA `hw`
 device refuses the second one (`EBUSY`), so music and a video's sound
 could not play together. The thread exists only while a device is open.
+
+### Kernel interface (no unsafe code here)
+
+The ALSA structures (`snd_ctl_elem_id`, `snd_ctl_elem_info`,
+`snd_ctl_elem_value`, `snd_ctl_card_info`, `snd_ctl_event`,
+`snd_pcm_hw_params`...) and one safe function per request live in
+`core::sys::alsa`: the structures are `Pod` with their padding spelled
+out (the 4 bytes before `snd_ctl_elem_value`'s 8-byte aligned union, the
+tail of `snd_ctl_elem_list`), and the two that carry a pointer the kernel
+follows are built inside `core::sys` from a slice: `ctl_elem_list` fills
+a `&mut [ElemId]`, `pcm_writei` takes the bytes of whole frames, so the
+kernel cannot read or write outside them. `alsa_ctl`, `alsa_pcm` and
+`mraudio` hold no `unsafe`; the devices are opened with std
+(`OpenOptions`, close-on-exec), and `/dev/MrAudio` is written with
+`Write::write_all` (interrupted writes retried, a 0-byte write an error,
+as before).
 
 ## MiSTer audio
 

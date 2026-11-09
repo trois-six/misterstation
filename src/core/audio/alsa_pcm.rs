@@ -13,8 +13,8 @@
 use std::io;
 use std::os::fd::OwnedFd;
 
-use super::linux::{self, io as io_none, iow, iowr};
 use super::threaded::PcmSink;
+use crate::core::sys::alsa::{self, HwParams, SndInterval, SndMask};
 
 const SNDRV_PCM_HW_PARAM_ACCESS: usize = 0;
 const SNDRV_PCM_HW_PARAM_FORMAT: usize = 1;
@@ -29,56 +29,6 @@ const SNDRV_PCM_ACCESS_RW_INTERLEAVED: u32 = 3;
 const SNDRV_PCM_FORMAT_S16_LE: u32 = 2;
 const SNDRV_PCM_FORMAT_S32_LE: u32 = 10;
 const SNDRV_PCM_SUBFORMAT_STD: u32 = 0;
-
-/// `struct snd_mask`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct SndMask {
-    bits: [u32; 8],
-}
-
-/// `struct snd_interval`; `flags` holds the `openmin:1, openmax:1,
-/// integer:1, empty:1` bit-fields.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct SndInterval {
-    min: u32,
-    max: u32,
-    flags: u32,
-}
-
-/// `struct snd_pcm_hw_params`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct HwParams {
-    flags: u32,
-    masks: [SndMask; 3],
-    mres: [SndMask; 5],
-    intervals: [SndInterval; 12],
-    ires: [SndInterval; 9],
-    rmask: u32,
-    cmask: u32,
-    info: u32,
-    msbits: u32,
-    rate_num: u32,
-    rate_den: u32,
-    fifo_size: libc::c_ulong,
-    reserved: [u8; 64],
-}
-
-/// `struct snd_xferi`.
-#[repr(C)]
-struct XferI {
-    result: libc::c_long,
-    buf: *mut libc::c_void,
-    frames: libc::c_ulong,
-}
-
-const SNDRV_PCM_IOCTL_HW_REFINE: u32 = iowr::<HwParams>(b'A', 0x10);
-const SNDRV_PCM_IOCTL_HW_PARAMS: u32 = iowr::<HwParams>(b'A', 0x11);
-const SNDRV_PCM_IOCTL_PREPARE: u32 = io_none(b'A', 0x40);
-const SNDRV_PCM_IOCTL_DRAIN: u32 = io_none(b'A', 0x44);
-const SNDRV_PCM_IOCTL_WRITEI_FRAMES: u32 = iow::<XferI>(b'A', 0x50);
 
 impl HwParams {
     /// `_snd_pcm_hw_params_any`: everything allowed.
@@ -167,16 +117,19 @@ pub(crate) struct AlsaSink {
 
 fn refine(fd: &OwnedFd, p: &HwParams) -> Option<HwParams> {
     let mut q = *p;
-    linux::ioctl_ptr(fd, SNDRV_PCM_IOCTL_HW_REFINE, &mut q)
-        .ok()
-        .map(|_| q)
+    alsa::pcm_hw_refine(fd, &mut q).ok().map(|()| q)
 }
 
 impl AlsaSink {
     /// Opens and configures `path` for interleaved stereo at (preferably)
     /// `rate`, with a buffer of about two `chunk` frames.
     pub(crate) fn open(path: &str, rate: u32, chunk: u32) -> Result<Self, String> {
-        let fd = linux::open(path, libc::O_RDWR).map_err(|e| format!("{path}: {e}"))?;
+        let fd = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(path)
+            .map(OwnedFd::from)
+            .map_err(|e| format!("{path}: {e}"))?;
 
         let mut base = HwParams::any();
         base.set_mask(SNDRV_PCM_HW_PARAM_ACCESS, SNDRV_PCM_ACCESS_RW_INTERLEAVED);
@@ -219,10 +172,8 @@ impl AlsaSink {
             })
             .unwrap_or(rated);
         p.rmask = u32::MAX;
-        linux::ioctl_ptr(&fd, SNDRV_PCM_IOCTL_HW_PARAMS, &mut p)
-            .map_err(|e| format!("{path}: HW_PARAMS: {e}"))?;
-        linux::ioctl_none(&fd, SNDRV_PCM_IOCTL_PREPARE)
-            .map_err(|e| format!("{path}: PREPARE: {e}"))?;
+        alsa::pcm_hw_params(&fd, &mut p).map_err(|e| format!("{path}: HW_PARAMS: {e}"))?;
+        alsa::pcm_prepare(&fd).map_err(|e| format!("{path}: PREPARE: {e}"))?;
 
         let (got_rate, _) = p.interval(SNDRV_PCM_HW_PARAM_RATE);
         let s32 = format == SNDRV_PCM_FORMAT_S32_LE;
@@ -239,22 +190,19 @@ impl AlsaSink {
         })
     }
 
-    fn writei(&mut self, ptr: *const u8, frame_bytes: usize, frames: usize) -> io::Result<()> {
+    /// Writes the whole frames of `bytes` (`frame_bytes` each), restarting
+    /// the stream after an underrun.
+    fn writei(fd: &OwnedFd, bytes: &[u8], frame_bytes: usize) -> io::Result<()> {
+        let frames = bytes.len() / frame_bytes;
         let mut done = 0usize;
         while done < frames {
-            let mut x = XferI {
-                result: 0,
-                // SAFETY: offset stays within the caller's buffer.
-                buf: unsafe { ptr.add(done * frame_bytes) } as *mut libc::c_void,
-                frames: (frames - done) as libc::c_ulong,
-            };
-            match linux::ioctl_ptr(&self.fd, SNDRV_PCM_IOCTL_WRITEI_FRAMES, &mut x) {
-                Ok(_) => done += x.result.max(0) as usize,
+            match alsa::pcm_writei(fd, &bytes[done * frame_bytes..], frame_bytes) {
+                Ok(n) => done += n,
                 Err(e) => match e.raw_os_error() {
                     Some(libc::EINTR) => {}
                     // underrun (or resume after suspend): restart the stream
                     Some(libc::EPIPE) | Some(libc::ESTRPIPE) => {
-                        linux::ioctl_none(&self.fd, SNDRV_PCM_IOCTL_PREPARE)?;
+                        alsa::pcm_prepare(fd)?;
                     }
                     _ => return Err(e),
                 },
@@ -275,11 +223,11 @@ impl PcmSink for AlsaSink {
             let mut buf = std::mem::take(&mut self.buf32);
             buf.clear();
             buf.extend(frames.iter().map(|&s| (s as i32) << 16));
-            let r = self.writei(buf.as_ptr().cast(), 8, n);
+            let r = Self::writei(&self.fd, bytemuck::cast_slice(&buf[..n * 2]), 8);
             self.buf32 = buf;
             r
         } else {
-            self.writei(frames.as_ptr().cast(), 4, n)
+            Self::writei(&self.fd, bytemuck::cast_slice(&frames[..n * 2]), 4)
         }
     }
 
@@ -288,31 +236,13 @@ impl PcmSink for AlsaSink {
     }
 
     fn drain(&mut self) {
-        let _ = linux::ioctl_none(&self.fd, SNDRV_PCM_IOCTL_DRAIN);
+        let _ = alsa::pcm_drain(&self.fd);
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn kernel_struct_layouts() {
-        let wide = size_of::<libc::c_ulong>() == 8;
-        assert_eq!(size_of::<HwParams>(), if wide { 608 } else { 604 });
-        assert_eq!(size_of::<XferI>(), if wide { 24 } else { 12 });
-        if wide {
-            // values from <sound/asound.h> on x86_64
-            assert_eq!(SNDRV_PCM_IOCTL_HW_REFINE, 0xC260_4110);
-            assert_eq!(SNDRV_PCM_IOCTL_HW_PARAMS, 0xC260_4111);
-            assert_eq!(SNDRV_PCM_IOCTL_WRITEI_FRAMES, 0x4018_4150);
-        } else {
-            assert_eq!(SNDRV_PCM_IOCTL_HW_PARAMS, 0xC25C_4111);
-            assert_eq!(SNDRV_PCM_IOCTL_WRITEI_FRAMES, 0x400C_4150);
-        }
-        assert_eq!(SNDRV_PCM_IOCTL_PREPARE, 0x4140);
-        assert_eq!(SNDRV_PCM_IOCTL_DRAIN, 0x4144);
-    }
 
     #[test]
     fn masks_and_intervals() {

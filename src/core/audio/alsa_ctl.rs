@@ -26,109 +26,16 @@
 //! interpreted.
 
 use std::io;
-use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
+use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
+use std::os::unix::fs::OpenOptionsExt;
 
-use super::linux::{self, c_str, copy_name, ior, iowr};
+use bytemuck::Zeroable;
+
+use super::linux::{c_str, copy_name};
+use crate::core::sys::alsa::{self, CardInfo, CtlEvent, ElemId, ElemInfo, ElemValue};
 
 const SNDRV_CTL_ELEM_IFACE_MIXER: i32 = 2;
 const SNDRV_CTL_ELEM_TYPE_INTEGER: i32 = 2;
-
-/// `struct snd_ctl_elem_id`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct ElemId {
-    numid: u32,
-    iface: i32,
-    device: u32,
-    subdevice: u32,
-    name: [u8; 44],
-    index: u32,
-}
-
-/// `struct snd_ctl_elem_info` (the `value` union as its `integer` member,
-/// padded to the union's 128 bytes; 8-byte aligned by its `long long`
-/// members).
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct ElemInfo {
-    id: ElemId,
-    type_: i32,
-    access: u32,
-    count: u32,
-    owner: i32,
-    value: InfoValue,
-    reserved: [u8; 64],
-}
-
-#[repr(C, align(8))]
-#[derive(Clone, Copy)]
-struct InfoValue {
-    min: libc::c_long,
-    max: libc::c_long,
-    step: libc::c_long,
-    _pad: [u8; 128 - 3 * size_of::<libc::c_long>()],
-}
-
-/// `struct snd_ctl_elem_value` (`value.integer.value[128]` of `long`,
-/// union padded to its `long long` alternative's size).
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct ElemValue {
-    id: ElemId,
-    indirect: u32,
-    value: ValueUnion,
-    reserved: [u8; 128],
-}
-
-#[repr(C, align(8))]
-#[derive(Clone, Copy)]
-struct ValueUnion {
-    integer: [libc::c_long; 128],
-    _pad: [u8; VALUE_UNION_PAD],
-}
-
-const VALUE_UNION_PAD: usize = if size_of::<libc::c_long>() == 8 {
-    0
-} else {
-    512 - 128 * size_of::<libc::c_long>()
-};
-
-/// `struct snd_ctl_card_info`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct CardInfo {
-    card: i32,
-    pad: i32,
-    id: [u8; 16],
-    driver: [u8; 16],
-    name: [u8; 32],
-    longname: [u8; 80],
-    reserved_: [u8; 16],
-    mixername: [u8; 80],
-    components: [u8; 128],
-}
-
-/// `struct snd_ctl_elem_list`.
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct ElemList {
-    offset: u32,
-    space: u32,
-    used: u32,
-    count: u32,
-    pids: *mut ElemId,
-    reserved: [u8; 50],
-}
-
-/// `struct snd_ctl_event` of an element event (`type` 0: the union's
-/// `elem` member, its largest).
-#[repr(C)]
-#[derive(Clone, Copy)]
-struct CtlEvent {
-    type_: i32,
-    mask: u32,
-    id: ElemId,
-}
 
 /// `SNDRV_CTL_EVENT_ELEM`.
 const SNDRV_CTL_EVENT_ELEM: i32 = 0;
@@ -139,13 +46,6 @@ const SNDRV_CTL_EVENT_MASK_REMOVE: u32 = !0;
 
 /// `SNDRV_CTL_ELEM_ACCESS_INACTIVE`.
 const SNDRV_CTL_ELEM_ACCESS_INACTIVE: u32 = 1 << 8;
-
-const SNDRV_CTL_IOCTL_CARD_INFO: u32 = ior::<CardInfo>(b'U', 0x01);
-const SNDRV_CTL_IOCTL_ELEM_LIST: u32 = iowr::<ElemList>(b'U', 0x10);
-const SNDRV_CTL_IOCTL_ELEM_INFO: u32 = iowr::<ElemInfo>(b'U', 0x11);
-const SNDRV_CTL_IOCTL_ELEM_READ: u32 = iowr::<ElemValue>(b'U', 0x12);
-const SNDRV_CTL_IOCTL_ELEM_WRITE: u32 = iowr::<ElemValue>(b'U', 0x13);
-const SNDRV_CTL_IOCTL_SUBSCRIBE_EVENTS: u32 = iowr::<libc::c_int>(b'U', 0x16);
 
 /// Whether an element event concerns the element `id`: a value change or
 /// its removal.
@@ -169,25 +69,18 @@ fn event_changes(ev: &CtlEvent, id: Option<&ElemId>) -> bool {
 /// Reads the pending control events of a non-blocking descriptor (none
 /// left afterwards), calling `f` for each.
 fn read_events(fd: BorrowedFd<'_>, mut f: impl FnMut(&CtlEvent)) -> io::Result<()> {
-    let mut events = [zeroed::<CtlEvent>(); 16];
+    let mut events = [CtlEvent::zeroed(); 16];
     loop {
-        // SAFETY: reads into a valid buffer of its byte size.
-        let n = unsafe {
-            libc::read(
-                fd.as_raw_fd(),
-                events.as_mut_ptr().cast(),
-                size_of_val(&events),
-            )
+        let count = match alsa::ctl_read_events(fd, &mut events) {
+            Ok(count) => count,
+            Err(e) => {
+                return match e.kind() {
+                    io::ErrorKind::WouldBlock => Ok(()),
+                    io::ErrorKind::Interrupted => continue,
+                    _ => Err(e),
+                };
+            }
         };
-        if n < 0 {
-            let e = io::Error::last_os_error();
-            return match e.kind() {
-                io::ErrorKind::WouldBlock => Ok(()),
-                io::ErrorKind::Interrupted => continue,
-                _ => Err(e),
-            };
-        }
-        let count = n as usize / size_of::<CtlEvent>();
         if count == 0 {
             return Ok(());
         }
@@ -204,11 +97,15 @@ pub fn drain_events(fd: BorrowedFd<'_>) -> io::Result<bool> {
     Ok(changed)
 }
 
-/// Zeroed kernel structure.
-fn zeroed<T: Copy>() -> T {
-    // SAFETY: only used with plain repr(C) integer/array structs, for which
-    // all-zero is a valid value.
-    unsafe { std::mem::zeroed() }
+/// The control device of card `n`, opened like alsa-lib does
+/// (read-write, non-blocking, close-on-exec).
+fn open_control(n: u32) -> io::Result<OwnedFd> {
+    std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(format!("/dev/snd/controlC{n}"))
+        .map(OwnedFd::from)
 }
 
 /// `snd_mixer_selem_channel_id_t` values ES uses.
@@ -252,22 +149,13 @@ impl Mixer {
     pub fn attach(card: &str) -> io::Result<Self> {
         let invalid = || io::Error::new(io::ErrorKind::NotFound, format!("no such card: {card}"));
         match parse_card(card).ok_or_else(invalid)? {
-            CardRef::Index(n) => Ok(Self::loaded(linux::open(
-                &format!("/dev/snd/controlC{n}"),
-                libc::O_RDWR | libc::O_NONBLOCK,
-            )?)),
+            CardRef::Index(n) => Ok(Self::loaded(open_control(n)?)),
             CardRef::Id(id) => {
                 for n in 0..32 {
-                    let Ok(fd) = linux::open(
-                        &format!("/dev/snd/controlC{n}"),
-                        libc::O_RDWR | libc::O_NONBLOCK,
-                    ) else {
+                    let Ok(fd) = open_control(n) else {
                         continue;
                     };
-                    let mut info: CardInfo = zeroed();
-                    if linux::ioctl_ptr(&fd, SNDRV_CTL_IOCTL_CARD_INFO, &mut info).is_ok()
-                        && c_str(&info.id) == id
-                    {
+                    if alsa::ctl_card_info(&fd).is_ok_and(|info: CardInfo| c_str(&info.id) == id) {
                         return Ok(Self::loaded(fd));
                     }
                 }
@@ -280,8 +168,7 @@ impl Mixer {
     /// events [`handle_events`](Self::handle_events) reads (the descriptor
     /// is non-blocking, so reading never waits; the ioctls do not care).
     fn loaded(fd: OwnedFd) -> Self {
-        let mut on: libc::c_int = 1;
-        if let Err(e) = linux::ioctl_ptr(&fd, SNDRV_CTL_IOCTL_SUBSCRIBE_EVENTS, &mut on) {
+        if let Err(e) = alsa::ctl_subscribe_events(&fd, true) {
             log::debug!("ALSA control: cannot subscribe to events: {e}");
         }
         Self { fd }
@@ -305,9 +192,9 @@ impl Mixer {
     /// `selem_read` after a value event).
     #[allow(clippy::unnecessary_cast)]
     pub fn reload(&self, elem: &mut SimpleElement) -> io::Result<()> {
-        let mut v: ElemValue = zeroed();
+        let mut v = ElemValue::zeroed();
         v.id = elem.id;
-        linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_READ, &mut v)?;
+        alsa::ctl_elem_read(&self.fd, &mut v)?;
         for (c, slot) in elem.vol.iter_mut().enumerate() {
             *slot = v.value.integer[c] as i64;
         }
@@ -325,11 +212,11 @@ impl Mixer {
     #[allow(clippy::unnecessary_cast)]
     pub fn find_selem(&self, name: &str, index: u32) -> Option<SimpleElement> {
         for suffix in [" Playback Volume", " Volume"] {
-            let mut info: ElemInfo = zeroed();
+            let mut info = ElemInfo::zeroed();
             info.id.iface = SNDRV_CTL_ELEM_IFACE_MIXER;
             copy_name(&mut info.id.name, &format!("{name}{suffix}"));
             info.id.index = index;
-            if linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_INFO, &mut info).is_err() {
+            if alsa::ctl_elem_info(&self.fd, &mut info).is_err() {
                 continue;
             }
             if info.type_ != SNDRV_CTL_ELEM_TYPE_INTEGER || info.count == 0 {
@@ -343,9 +230,9 @@ impl Mixer {
                 vol: vec![0; channels],
             };
             // load: cache the current values
-            let mut v: ElemValue = zeroed();
+            let mut v = ElemValue::zeroed();
             v.id = elem.id;
-            if linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_READ, &mut v).is_ok() {
+            if alsa::ctl_elem_read(&self.fd, &mut v).is_ok() {
                 for (c, slot) in elem.vol.iter_mut().enumerate() {
                     *slot = v.value.integer[c] as i64;
                 }
@@ -362,17 +249,14 @@ impl Mixer {
     /// `snd_mixer_selem_has_playback_volume` and `snd_mixer_selem_is_active`
     /// hold. One `ELEM_LIST` and one `ELEM_INFO` per volume control.
     pub fn playback_volume_elements(&self) -> Vec<String> {
-        let mut list: ElemList = zeroed();
-        if linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_LIST, &mut list).is_err() {
+        let Ok(count) = alsa::ctl_elem_count(&self.fd) else {
             return Vec::new();
-        }
-        let mut ids: Vec<ElemId> = vec![zeroed(); list.count as usize];
-        list.space = list.count;
-        list.pids = ids.as_mut_ptr();
-        if linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_LIST, &mut list).is_err() {
+        };
+        let mut ids: Vec<ElemId> = vec![ElemId::zeroed(); count as usize];
+        let Ok(used) = alsa::ctl_elem_list(&self.fd, &mut ids) else {
             return Vec::new();
-        }
-        ids.truncate(list.used as usize);
+        };
+        ids.truncate(used);
 
         let mut elements: Vec<(String, u32)> = Vec::new();
         for id in &ids {
@@ -382,9 +266,9 @@ impl Mixer {
             let Some(base) = playback_volume_base(c_str(&id.name)) else {
                 continue;
             };
-            let mut info: ElemInfo = zeroed();
+            let mut info = ElemInfo::zeroed();
             info.id = *id;
-            if linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_INFO, &mut info).is_err()
+            if alsa::ctl_elem_info(&self.fd, &mut info).is_err()
                 || info.type_ != SNDRV_CTL_ELEM_TYPE_INTEGER
                 || info.access & SNDRV_CTL_ELEM_ACCESS_INACTIVE != 0
             {
@@ -417,12 +301,12 @@ impl Mixer {
             return Ok(());
         }
         elem.vol[channel as usize] = value;
-        let mut v: ElemValue = zeroed();
+        let mut v = ElemValue::zeroed();
         v.id = elem.id;
         for (c, &val) in elem.vol.iter().enumerate() {
             v.value.integer[c] = val as libc::c_long;
         }
-        linux::ioctl_ptr(&self.fd, SNDRV_CTL_IOCTL_ELEM_WRITE, &mut v).map(|_| ())
+        alsa::ctl_elem_write(&self.fd, &mut v)
     }
 }
 
@@ -575,7 +459,7 @@ impl SimpleElement {
 
     /// An element not backed by a device (tests of the volume math).
     pub fn detached(min: i64, max: i64, values: &[i64]) -> Self {
-        let mut id: ElemId = zeroed();
+        let mut id = ElemId::zeroed();
         copy_name(&mut id.name, "Test Playback Volume");
         Self {
             id,
@@ -591,38 +475,9 @@ mod tests {
     use super::*;
 
     #[test]
-    fn kernel_struct_layouts() {
-        assert_eq!(size_of::<ElemId>(), 64);
-        assert_eq!(size_of::<ElemInfo>(), 272);
-        assert_eq!(size_of::<CardInfo>(), 376);
-        let wide = size_of::<libc::c_long>() == 8;
-        assert_eq!(size_of::<ElemValue>(), if wide { 1224 } else { 712 });
-        assert_eq!(SNDRV_CTL_IOCTL_ELEM_INFO, 0xC110_5511);
-        assert_eq!(SNDRV_CTL_IOCTL_CARD_INFO, 0x8178_5501);
-        let pointer_wide = size_of::<*const u8>() == 8;
-        assert_eq!(size_of::<ElemList>(), if pointer_wide { 80 } else { 72 });
-        assert_eq!(
-            SNDRV_CTL_IOCTL_ELEM_LIST,
-            if pointer_wide {
-                0xC050_5510
-            } else {
-                0xC048_5510
-            }
-        );
-        if wide {
-            assert_eq!(SNDRV_CTL_IOCTL_ELEM_READ, 0xC4C8_5512);
-            assert_eq!(SNDRV_CTL_IOCTL_ELEM_WRITE, 0xC4C8_5513);
-        } else {
-            assert_eq!(SNDRV_CTL_IOCTL_ELEM_READ, 0xC2C8_5512);
-        }
-    }
-
-    #[test]
     fn control_events() {
-        assert_eq!(size_of::<CtlEvent>(), 72);
-        assert_eq!(SNDRV_CTL_IOCTL_SUBSCRIBE_EVENTS, 0xC004_5516);
         let elem = SimpleElement::detached(0, 100, &[50, 50]);
-        let mut ev: CtlEvent = zeroed();
+        let mut ev = CtlEvent::zeroed();
         ev.mask = SNDRV_CTL_EVENT_MASK_VALUE;
         ev.id = elem.id;
         assert!(event_changes(&ev, Some(&elem.id)));
@@ -651,23 +506,12 @@ mod tests {
     fn events_are_drained_from_a_descriptor() {
         // a pipe stands for the control device: two events, the second one
         // a value change, then nothing (non-blocking)
-        let mut fds = [0; 2];
-        assert_eq!(
-            // SAFETY: valid array of two descriptors.
-            unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_NONBLOCK | libc::O_CLOEXEC) },
-            0
-        );
-        // SAFETY: fresh descriptors we own.
-        let (rx, tx) = unsafe {
-            use std::os::fd::FromRawFd;
-            (OwnedFd::from_raw_fd(fds[0]), OwnedFd::from_raw_fd(fds[1]))
-        };
-        let mut evs = [zeroed::<CtlEvent>(); 2];
+        let (rx, tx) = rustix::pipe::pipe_with(rustix::pipe::PipeFlags::NONBLOCK).unwrap();
+        let mut evs = [CtlEvent::zeroed(); 2];
         evs[0].mask = 1 << 1;
         evs[1].mask = SNDRV_CTL_EVENT_MASK_VALUE;
-        // SAFETY: writes the events' bytes.
-        let n = unsafe { libc::write(tx.as_raw_fd(), evs.as_ptr().cast(), size_of_val(&evs)) };
-        assert_eq!(n as usize, size_of_val(&evs));
+        let n = rustix::io::write(&tx, bytemuck::cast_slice(&evs)).unwrap();
+        assert_eq!(n, size_of_val(&evs));
         assert!(drain_events(rx.as_fd()).unwrap());
         assert!(!drain_events(rx.as_fd()).unwrap());
     }

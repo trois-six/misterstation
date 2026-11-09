@@ -18,11 +18,10 @@
 //! (re)load the FPGA jumps its read pointer to the write pointer, dropping
 //! that write: a short silence is written when the device opens.
 
-use std::io;
-use std::os::fd::{AsRawFd, OwnedFd};
+use std::fs::File;
+use std::io::{self, Write};
 use std::path::Path;
 
-use super::linux;
 use super::threaded::PcmSink;
 
 /// Device node of the MiSTer audio driver.
@@ -36,14 +35,16 @@ pub(crate) fn available() -> bool {
 }
 
 pub(crate) struct MrAudioSink {
-    fd: OwnedFd,
+    file: File,
 }
 
 impl MrAudioSink {
     pub(crate) fn open() -> Result<Self, String> {
-        let fd = linux::open(MRAUDIO_PATH, libc::O_WRONLY)
+        let file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(MRAUDIO_PATH)
             .map_err(|e| format!("{MRAUDIO_PATH}: {e}"))?;
-        let mut sink = Self { fd };
+        let mut sink = Self { file };
         // 10 ms of silence, absorbed by the FPGA's first-data resync.
         let silence = [0i16; (MRAUDIO_RATE as usize / 100) * 2];
         sink.write(&silence)
@@ -61,33 +62,9 @@ impl PcmSink for MrAudioSink {
         if frames.is_empty() {
             return Ok(());
         }
-        // SAFETY: i16 samples are plain bytes; the driver wants S16LE
-        // (every MiSTer CPU is little-endian).
-        let bytes =
-            unsafe { std::slice::from_raw_parts(frames.as_ptr().cast::<u8>(), frames.len() * 2) };
-        let mut off = 0;
-        while off < bytes.len() {
-            // SAFETY: valid buffer of the given length.
-            let n = unsafe {
-                libc::write(
-                    self.fd.as_raw_fd(),
-                    bytes[off..].as_ptr().cast(),
-                    bytes.len() - off,
-                )
-            };
-            if n < 0 {
-                let e = io::Error::last_os_error();
-                if e.kind() == io::ErrorKind::Interrupted {
-                    continue;
-                }
-                return Err(e);
-            }
-            if n == 0 {
-                return Err(io::Error::new(io::ErrorKind::WriteZero, "short write"));
-            }
-            off += n as usize;
-        }
-        Ok(())
+        // the driver wants S16LE (every MiSTer CPU is little-endian);
+        // write_all retries interrupted writes and fails on a 0-byte one
+        (&self.file).write_all(bytemuck::cast_slice(frames))
     }
 
     fn paced(&self) -> bool {
