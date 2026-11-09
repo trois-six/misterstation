@@ -292,6 +292,15 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
         h as usize,
         WindowOptions {
             borderless: config.fullscreen_borderless && !config.windowed,
+            // The frame is shown 1:1 (centered if a window manager gives
+            // the window another size). minifb's default, `Stretch`,
+            // resampled the whole frame bilinearly on every present even
+            // at the window's own size: about 9.2 M instructions per
+            // presented frame at 1280x720, which no DE10-Nano present
+            // does (its framebuffer gets the dirty rectangles) and which
+            // hid the renderer's share in every measurement of the
+            // harness.
+            scale_mode: minifb::ScaleMode::Center,
             ..WindowOptions::default()
         },
     )
