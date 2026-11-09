@@ -117,8 +117,13 @@ The backends hold no `unsafe` code: the kernel interfaces go through
 `EVIOCG*` request, `core::sys::kd` the console requests (`KDGKB*`,
 `TIOCLINUX`, `KDGETMODE` / `KDSETMODE`), `core::sys::inotify` the
 `/dev/input` watch, `core::sys::poll` the wait on every descriptor, and
-devices are opened with std (close-on-exec). The requests, their order
-and the error handling are the same as before.
+devices are opened with std (close-on-exec). The framebuffer's mode
+requests and `FBIO_WAITFORVSYNC` are in `core::sys::fb` (with
+`fb_fix_screeninfo`'s padding spelled out: 68 bytes on ARMv7, 80 on
+64-bit targets), its memory is a `core::sys::mmap::DeviceMap` whose
+visible area is a checked sub-slice, and the row conversions view the
+rows as `u16` / `u32` through `bytemuck::pod_align_to_mut`. The requests,
+their order and the error handling are the same as before.
 
 ## API mapping
 

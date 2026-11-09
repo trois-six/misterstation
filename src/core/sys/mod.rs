@@ -25,6 +25,7 @@ use std::os::fd::{AsFd, AsRawFd};
 pub mod alsa;
 pub mod block;
 pub mod eventfd;
+pub mod fb;
 pub mod ifaddrs;
 pub mod inotify;
 pub mod input;

@@ -178,14 +178,12 @@ enum Converter {
 
 /// Runs `f` on `dst` viewed as `T`s (aligned framebuffer rows), or on a
 /// scratch copy written back bytewise when `dst` isn't aligned.
-fn with_words<T: Copy + Default, const N: usize>(
+fn with_words<T: bytemuck::Pod + Default, const N: usize>(
     dst: &mut [u8],
     to_bytes: impl Fn(T) -> [u8; N],
     f: impl FnOnce(&mut [T]),
 ) {
-    // SAFETY: any bit pattern is a valid u16/u32 and the middle slice is
-    // correctly aligned for T.
-    let (pre, mid, post) = unsafe { dst.align_to_mut::<T>() };
+    let (pre, mid, post) = bytemuck::pod_align_to_mut::<u8, T>(dst);
     if pre.is_empty() && post.is_empty() {
         f(mid);
     } else {
@@ -490,8 +488,8 @@ pub fn create(_config: &VideoConfig) -> Result<Platform, String> {
 
 #[cfg(target_os = "linux")]
 mod device {
-    use std::ffi::CString;
-    use std::os::fd::{AsRawFd, FromRawFd, OwnedFd, RawFd};
+    use std::fs::File;
+    use std::io::Write;
 
     use super::{
         Blitter, ModeTimings, PixelFormat, Placement, Platform, VideoConfig, geometry_for,
@@ -501,126 +499,36 @@ mod device {
     use crate::core::renderer::Rect;
     use crate::core::renderer::software::{SoftwareBackend, Surface};
 
-    const FBIOGET_VSCREENINFO: u32 = 0x4600;
-    const FBIOGET_FSCREENINFO: u32 = 0x4602;
-    /// `_IOW('F', 0x20, __u32)`.
-    const FBIO_WAITFORVSYNC: u32 = 0x4004_4620;
-    const KDSETMODE: u32 = 0x4B3A;
-    const KDGETMODE: u32 = 0x4B3B;
-    const KD_GRAPHICS: libc::c_int = 1;
+    use crate::core::sys::fb::{self, FbBitfield};
+    use crate::core::sys::kd;
+    use crate::core::sys::mmap::DeviceMap;
 
-    #[repr(C)]
-    #[derive(Default, Clone, Copy)]
-    struct FbBitfield {
-        offset: u32,
-        length: u32,
-        msb_right: u32,
-    }
-
-    /// `struct fb_var_screeninfo`.
-    #[repr(C)]
-    #[derive(Default, Clone, Copy)]
-    struct FbVarScreeninfo {
-        xres: u32,
-        yres: u32,
-        xres_virtual: u32,
-        yres_virtual: u32,
-        xoffset: u32,
-        yoffset: u32,
-        bits_per_pixel: u32,
-        grayscale: u32,
-        red: FbBitfield,
-        green: FbBitfield,
-        blue: FbBitfield,
-        transp: FbBitfield,
-        nonstd: u32,
-        activate: u32,
-        height: u32,
-        width: u32,
-        accel_flags: u32,
-        pixclock: u32,
-        left_margin: u32,
-        right_margin: u32,
-        upper_margin: u32,
-        lower_margin: u32,
-        hsync_len: u32,
-        vsync_len: u32,
-        sync: u32,
-        vmode: u32,
-        rotate: u32,
-        colorspace: u32,
-        reserved: [u32; 4],
-    }
-
-    // The kernel ABI sizes, checked for each target at compile time.
-    const _: () = assert!(std::mem::size_of::<FbVarScreeninfo>() == 160);
-    const _: () = assert!(
-        std::mem::size_of::<FbFixScreeninfo>()
-            == if std::mem::size_of::<libc::c_ulong>() == 8 {
-                80
-            } else {
-                68
-            }
-    );
-
-    /// `struct fb_fix_screeninfo`.
-    #[repr(C)]
-    #[derive(Default, Clone, Copy)]
-    struct FbFixScreeninfo {
-        id: [u8; 16],
-        smem_start: libc::c_ulong,
-        smem_len: u32,
-        kind: u32,
-        type_aux: u32,
-        visual: u32,
-        xpanstep: u16,
-        ypanstep: u16,
-        ywrapstep: u16,
-        line_length: u32,
-        mmio_start: libc::c_ulong,
-        mmio_len: u32,
-        accel: u32,
-        capabilities: u16,
-        reserved: [u16; 2],
-    }
-
-    fn ioctl<T>(fd: RawFd, request: u32, arg: *mut T) -> bool {
-        // SAFETY: callers pass a pointer to the structure the request
-        // expects. The request type is c_ulong on glibc and c_int on musl.
-        unsafe { libc::ioctl(fd, request as _, arg) >= 0 }
-    }
-
-    fn open(path: &str, flags: libc::c_int) -> Option<OwnedFd> {
-        let c = CString::new(path).ok()?;
-        // SAFETY: NUL-terminated path; the fd is owned right away.
-        let fd = unsafe { libc::open(c.as_ptr(), flags | libc::O_CLOEXEC) };
-        // SAFETY: fresh descriptor.
-        (fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd) })
+    /// `open(path, O_RDWR | O_CLOEXEC)`.
+    fn open(path: &str) -> std::io::Result<File> {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(path)
     }
 
     /// Puts the console in graphics mode (no text, no cursor) and restores
     /// it when dropped.
     struct ConsoleGuard {
-        tty: OwnedFd,
+        tty: File,
         old_mode: libc::c_int,
     }
 
     impl ConsoleGuard {
         fn new() -> Option<Self> {
             for path in ["/dev/tty", "/dev/tty0", "/dev/console"] {
-                let Some(tty) = open(path, libc::O_RDWR) else {
+                let Ok(tty) = open(path) else {
                     continue;
                 };
-                let mut old_mode: libc::c_int = 0;
-                if !ioctl(tty.as_raw_fd(), KDGETMODE, &mut old_mode) {
+                let Ok(old_mode) = kd::get_mode(&tty) else {
                     continue;
-                }
-                write_all(tty.as_raw_fd(), b"\x1b[?25l");
-                if !ioctl(
-                    tty.as_raw_fd(),
-                    KDSETMODE,
-                    KD_GRAPHICS as usize as *mut libc::c_void,
-                ) {
+                };
+                write_all(&tty, b"\x1b[?25l");
+                if kd::set_mode(&tty, kd::KD_GRAPHICS).is_err() {
                     log::warn!("KDSETMODE KD_GRAPHICS failed on {path}");
                 }
                 return Some(Self { tty, old_mode });
@@ -632,25 +540,21 @@ mod device {
 
     impl Drop for ConsoleGuard {
         fn drop(&mut self) {
-            let fd = self.tty.as_raw_fd();
-            ioctl(fd, KDSETMODE, self.old_mode as usize as *mut libc::c_void);
-            write_all(fd, b"\x1b[?25h");
+            let _ = kd::set_mode(&self.tty, self.old_mode);
+            write_all(&self.tty, b"\x1b[?25h");
         }
     }
 
-    fn write_all(fd: RawFd, data: &[u8]) {
-        // SAFETY: `data` is valid for its length. Best effort.
-        unsafe {
-            libc::write(fd, data.as_ptr().cast(), data.len());
-        }
+    /// One `write(2)` of `data`, best effort.
+    fn write_all(mut file: &File, data: &[u8]) {
+        let _ = file.write(data);
     }
 
     /// The mapped framebuffer.
     struct FbSurface {
         blitter: Blitter,
-        fd: OwnedFd,
-        map: *mut u8,
-        map_len: usize,
+        fd: File,
+        map: DeviceMap,
         /// Byte offset of the visible area (`yoffset` / `xoffset`).
         origin: usize,
         vsync: bool,
@@ -659,14 +563,10 @@ mod device {
         _console: Option<ConsoleGuard>,
     }
 
-    /// The visible part of the mapping.
-    ///
-    /// # Safety
-    /// `map` must be a live mapping with `origin + len` bytes, not aliased
-    /// for the returned lifetime.
-    unsafe fn visible<'a>(map: *mut u8, origin: usize, len: usize) -> &'a mut [u8] {
-        // SAFETY: the caller's contract.
-        unsafe { std::slice::from_raw_parts_mut(map.add(origin), len) }
+    /// The visible part of the mapping (`create` checked that it lies
+    /// inside).
+    fn visible(map: &mut DeviceMap, origin: usize, len: usize) -> &mut [u8] {
+        &mut map.as_mut_slice()[origin..origin + len]
     }
 
     impl Surface for FbSurface {
@@ -695,20 +595,18 @@ mod device {
         ) {
             self.synced = false;
             if self.vsync {
-                let mut crtc: u32 = 0;
-                if ioctl(self.fd.as_raw_fd(), FBIO_WAITFORVSYNC, &mut crtc) {
-                    self.synced = true;
-                } else if std::io::Error::last_os_error().kind() != std::io::ErrorKind::Interrupted
-                {
-                    log::warn!("FBIO_WAITFORVSYNC is not supported, VSync disabled");
-                    self.vsync = false;
+                match fb::wait_for_vsync(&self.fd, 0) {
+                    Ok(()) => self.synced = true,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                    Err(_) => {
+                        log::warn!("FBIO_WAITFORVSYNC is not supported, VSync disabled");
+                        self.vsync = false;
+                    }
                 }
                 // A signal (the MiSTer's SIGUSR1 / SIGTERM handlers have no
                 // SA_RESTART) only cuts this wait short: VSync stays on.
             }
-            // SAFETY: `create` checked that the visible area is inside the
-            // mapping, which lives as long as self.
-            let dst = unsafe { visible(self.map, self.origin, self.blitter.memory_size()) };
+            let dst = visible(&mut self.map, self.origin, self.blitter.memory_size());
             for &dirty in rects {
                 self.blitter.blit(frame, width, height, dirty, dst);
             }
@@ -719,15 +617,6 @@ mod device {
         }
     }
 
-    impl Drop for FbSurface {
-        fn drop(&mut self) {
-            // SAFETY: the mapping was created by mmap with this length.
-            unsafe {
-                libc::munmap(self.map.cast(), self.map_len);
-            }
-        }
-    }
-
     pub(super) fn create(config: &VideoConfig) -> Result<Platform, String> {
         let path = if config.fb_device.is_empty() {
             "/dev/fb0"
@@ -735,18 +624,10 @@ mod device {
             config.fb_device.as_str()
         };
         log::info!("Creating window...");
-        let fd = open(path, libc::O_RDWR)
-            .ok_or_else(|| format!("Error opening {path}: {}", std::io::Error::last_os_error()))?;
-        let mut var = FbVarScreeninfo::default();
-        let mut fix = FbFixScreeninfo::default();
-        if !ioctl(fd.as_raw_fd(), FBIOGET_VSCREENINFO, &mut var)
-            || !ioctl(fd.as_raw_fd(), FBIOGET_FSCREENINFO, &mut fix)
-        {
-            return Err(format!(
-                "Error reading the mode of {path}: {}",
-                std::io::Error::last_os_error()
-            ));
-        }
+        let fd = open(path).map_err(|e| format!("Error opening {path}: {e}"))?;
+        let (var, fix) = fb::get_var_screeninfo(&fd)
+            .and_then(|var| Ok((var, fb::get_fix_screeninfo(&fd)?)))
+            .map_err(|e| format!("Error reading the mode of {path}: {e}"))?;
         let field = |b: FbBitfield| super::Bitfield::new(b.offset, b.length);
         let format = PixelFormat {
             bits_per_pixel: var.bits_per_pixel,
@@ -779,23 +660,8 @@ mod device {
                 "{path}: visible area outside of the framebuffer memory"
             ));
         }
-        // SAFETY: mapping a framebuffer device we opened read-write.
-        let map = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                map_len,
-                libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_SHARED,
-                fd.as_raw_fd(),
-                0,
-            )
-        };
-        if map == libc::MAP_FAILED {
-            return Err(format!(
-                "Error mapping {path}: {}",
-                std::io::Error::last_os_error()
-            ));
-        }
+        let mut map = DeviceMap::map(&fd, map_len, 0, true)
+            .map_err(|e| format!("Error mapping {path}: {e}"))?;
         log::info!(
             "Framebuffer {path}: {}x{} {} bpp (R{}:{} G{}:{} B{}:{}), window {}x{}, screen {}x{}",
             var.xres,
@@ -813,16 +679,13 @@ mod device {
             geometry.screen_height
         );
 
-        let map: *mut u8 = map.cast();
         let console = ConsoleGuard::new();
         // Black outside the screen area (offsets, smaller screen).
-        // SAFETY: checked above; nothing else uses the mapping yet.
-        blitter.clear(unsafe { visible(map, origin, blitter.memory_size()) });
+        blitter.clear(visible(&mut map, origin, blitter.memory_size()));
         let surface = FbSurface {
             blitter,
             fd,
             map,
-            map_len,
             origin,
             vsync: config.vsync,
             synced: false,
