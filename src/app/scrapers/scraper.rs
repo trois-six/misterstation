@@ -449,6 +449,14 @@ pub trait ScraperHttpProcess {
         true
     }
 
+    /// MiSTerStation: whether [`process`](Self::process) may run now. The
+    /// answer waits (the request staying in progress, polled, never
+    /// blocking) until it is: ES blocks inside `process` instead
+    /// (TheGamesDB's resources).
+    fn is_ready(&mut self) -> bool {
+        true
+    }
+
     /// `process(req, results)`: `handle` is the request's own status
     /// (`setError`); `results` is the shared vector the request writes to
     /// (also handed to the requests a list request creates).
@@ -571,6 +579,9 @@ pub struct ScraperHttpRequest<P: ScraperHttpProcess> {
     error_code: Option<u16>,
     /// The main answer, while the dependency request runs.
     main_response: Option<Vec<u8>>,
+    /// The answer to process, while the processor is not ready
+    /// ([`ScraperHttpProcess::is_ready`]).
+    ready_wait: Option<Vec<u8>>,
 }
 
 impl<P: ScraperHttpProcess> ScraperHttpRequest<P> {
@@ -587,6 +598,7 @@ impl<P: ScraperHttpProcess> ScraperHttpRequest<P> {
             over_quota: OverQuota::new(),
             error_code: None,
             main_response: None,
+            ready_wait: None,
         }
     }
 
@@ -615,9 +627,7 @@ impl<P: ScraperHttpProcess> ScraperHttpRequest<P> {
                 self.start(&url);
                 return;
             }
-            self.base.set_status(AsyncHandleStatus::Done); // if process() has an error, status will be changed to ASYNC_ERROR
-            self.processor
-                .process(&mut self.base, &content, &self.results);
+            self.process_when_ready(content);
             return;
         }
 
@@ -628,8 +638,18 @@ impl<P: ScraperHttpProcess> ScraperHttpRequest<P> {
     /// Processes the main answer once its dependency is done.
     fn finish_with_dependency(&mut self) {
         let main = self.main_response.take().unwrap_or_default();
-        self.base.set_status(AsyncHandleStatus::Done);
-        self.processor.process(&mut self.base, &main, &self.results);
+        self.process_when_ready(main);
+    }
+
+    /// Processes `content` now, or keeps it until the processor is ready.
+    fn process_when_ready(&mut self, content: Vec<u8>) {
+        if !self.processor.is_ready() {
+            self.ready_wait = Some(content);
+            return;
+        }
+        self.base.set_status(AsyncHandleStatus::Done); // if process() has an error, status will be changed to ASYNC_ERROR
+        self.processor
+            .process(&mut self.base, &content, &self.results);
     }
 }
 
@@ -644,6 +664,11 @@ impl<P: ScraperHttpProcess> AsyncHandle for ScraperHttpRequest<P> {
 
     /// `ScraperHttpRequest::update`.
     fn update(&mut self) {
+        if let Some(content) = self.ready_wait.take() {
+            self.process_when_ready(content);
+            return;
+        }
+
         match self.over_quota.poll() {
             Some(false) => return,
             Some(true) => {
@@ -713,6 +738,10 @@ impl<P: ScraperHttpProcess> AsyncHandle for ScraperHttpRequest<P> {
 
 impl<P: ScraperHttpProcess> ScraperRequest for ScraperHttpRequest<P> {
     fn wait(&mut self) {
+        if self.ready_wait.is_some() {
+            std::thread::sleep(Duration::from_millis(10));
+            return;
+        }
         if !self.over_quota.wait()
             && let Some(req) = &mut self.req
         {

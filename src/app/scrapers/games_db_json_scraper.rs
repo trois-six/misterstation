@@ -14,6 +14,7 @@
 //! when the settings ask for one of these media.
 
 use std::cell::RefCell;
+use std::time::Instant;
 
 use crate::app::platform_id::{PlatformId, get_platform_name};
 use crate::core::async_handle::AsyncHandleBase;
@@ -21,7 +22,9 @@ use crate::core::http_req::HttpReq;
 use crate::core::settings;
 use crate::core::utils::time_util;
 
-use super::games_db_json_scraper_resources::{TheGamesDBJSONRequestResources, gamesdb_api_url};
+use super::games_db_json_scraper_resources::{
+    self, TheGamesDBJSONRequestResources, gamesdb_api_url,
+};
 use super::rapid_json::{Document, Value, get_parse_error_en};
 use super::scraper::{
     PlatformCheck, Scraper, ScraperGenerate, ScraperHttpProcess, ScraperHttpRequest,
@@ -225,6 +228,9 @@ pub struct TheGamesDBJSONRequest {
     request_queue: Option<WeakScraperRequestQueue>,
     /// The answer of `/v1/Games/Images` for the games of the answer.
     images: Option<Vec<u8>>,
+    /// When the wait for the resources gives up (`ensureResources`'s
+    /// 90 s), once the answer arrived.
+    resources_deadline: Option<Instant>,
 }
 
 impl TheGamesDBJSONRequest {
@@ -240,6 +246,7 @@ impl TheGamesDBJSONRequest {
             Self {
                 request_queue: Some(std::rc::Rc::downgrade(requests_write)),
                 images: None,
+                resources_deadline: None,
             },
         )
     }
@@ -252,6 +259,7 @@ impl TheGamesDBJSONRequest {
             Self {
                 request_queue: None,
                 images: None,
+                resources_deadline: None,
             },
         )
     }
@@ -555,6 +563,22 @@ impl ScraperHttpProcess for TheGamesDBJSONRequest {
         self.images = content;
     }
 
+    /// `resources.ensureResources()` of `process`, without blocking: the
+    /// answer waits for the resource downloads, at most 90 s.
+    fn is_ready(&mut self) -> bool {
+        let deadline = *self
+            .resources_deadline
+            .get_or_insert_with(|| Instant::now() + games_db_json_scraper_resources::MAX_WAIT);
+        if with_resources(|resources| resources.ensure_resources()) {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            log::error!("Timed out while waiting for resources\n");
+            return true;
+        }
+        false
+    }
+
     /// `TheGamesDBJSONRequest::process`.
     fn process(&mut self, handle: &mut AsyncHandleBase, content: &[u8], results: &ScraperResults) {
         let doc = Document::parse(content);
@@ -600,7 +624,7 @@ impl ScraperHttpProcess for TheGamesDBJSONRequest {
 
         let mut results = results.borrow_mut();
         with_resources(|resources| {
-            resources.ensure_resources();
+            // resources.ensureResources(): waited for by `is_ready`
 
             for i in 0..games.size() {
                 let v = games.at(i);
@@ -664,6 +688,37 @@ mod tests {
         let mut handle = start_scraper_search(&params(&system, &game, name_override));
         finish(handle.as_mut());
         handle
+    }
+
+    #[test]
+    fn answers_wait_for_the_resources_without_blocking() {
+        // ES bug fixed: ES slept up to 90 s on the UI thread
+        let _home = home();
+        // a server that never answers
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        test_api_url::set(Some(format!(
+            "http://{}/v1",
+            listener.local_addr().unwrap()
+        )));
+        with_resources(|r| {
+            *r = TheGamesDBJSONRequestResources::new();
+            r.prepare();
+        });
+        let mut req = TheGamesDBJSONRequest {
+            request_queue: None,
+            images: None,
+            resources_deadline: None,
+        };
+        let start = Instant::now();
+        assert!(!req.is_ready());
+        assert!(!req.is_ready());
+        assert!(start.elapsed() < std::time::Duration::from_secs(5));
+        // after ES's 90 s, processed without them
+        assert!(req.resources_deadline.unwrap() > start + std::time::Duration::from_secs(89));
+        req.resources_deadline = Some(Instant::now());
+        assert!(req.is_ready());
+        with_resources(|r| *r = TheGamesDBJSONRequestResources::new());
+        test_api_url::set(None);
     }
 
     #[test]

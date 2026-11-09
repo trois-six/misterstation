@@ -13,8 +13,10 @@ use super::rapid_json::{Document, get_parse_error_en};
 const GAMES_DB_API_KEY: &str = "445fcbc3f32bb2474bc27016b99eb963d318ee3a608212c543b9a79de1041600";
 
 const MAX_WAIT_MS: u64 = 90000;
-const POLL_TIME_MS: u64 = 500;
-const MAX_WAIT_ITER: u64 = MAX_WAIT_MS / POLL_TIME_MS;
+
+/// `MAX_WAIT_MS`: the longest a TheGamesDB answer waits for the resource
+/// downloads before being processed without them.
+pub const MAX_WAIT: Duration = Duration::from_millis(MAX_WAIT_MS);
 
 const SCRAPER_RESOURCES_DIR: &str = "scrapers";
 const DEVELOPERS_JSON_FILE: &str = "gamesdb_developers.json";
@@ -130,55 +132,53 @@ impl TheGamesDBJSONRequestResources {
         }
     }
 
-    /// `ensureResources`: waits (blocking, up to 90 s) for the resource
-    /// downloads started by [`prepare`](Self::prepare), saves and loads
-    /// them.
-    pub fn ensure_resources(&mut self) {
+    /// `ensureResources`, one step: saves and loads the resource downloads
+    /// started by [`prepare`](Self::prepare) that finished; true once none
+    /// is left (or everything is loaded).
+    ///
+    /// ES bug fixed: ES sleeps in a loop here, on the UI thread during a
+    /// manual search, until the downloads end (up to 90 s, the screen
+    /// frozen). The caller polls this instead, and gives up after
+    /// [`MAX_WAIT`] ("Timed out while waiting for resources").
+    pub fn ensure_resources(&mut self) -> bool {
         if self.check_loaded() {
-            return;
+            return true;
         }
 
-        for _ in 0..MAX_WAIT_ITER {
-            if let Some(req) = &mut self.gamesdb_developers_resource_request
-                && save_resource(
-                    Some(req),
-                    &mut self.gamesdb_new_developers_map,
-                    "developers",
-                    &gen_file_path(DEVELOPERS_JSON_FILE),
-                )
-            {
-                self.gamesdb_developers_resource_request = None;
-            }
-            if let Some(req) = &mut self.gamesdb_publishers_resource_request
-                && save_resource(
-                    Some(req),
-                    &mut self.gamesdb_new_publishers_map,
-                    "publishers",
-                    &gen_file_path(PUBLISHERS_JSON_FILE),
-                )
-            {
-                self.gamesdb_publishers_resource_request = None;
-            }
-            if let Some(req) = &mut self.gamesdb_genres_resource_request
-                && save_resource(
-                    Some(req),
-                    &mut self.gamesdb_new_genres_map,
-                    "genres",
-                    &gen_file_path(GENRES_JSON_FILE),
-                )
-            {
-                self.gamesdb_genres_resource_request = None;
-            }
-
-            if self.gamesdb_developers_resource_request.is_none()
-                && self.gamesdb_publishers_resource_request.is_none()
-                && self.gamesdb_genres_resource_request.is_none()
-            {
-                return;
-            }
-            std::thread::sleep(Duration::from_millis(POLL_TIME_MS));
+        if let Some(req) = &mut self.gamesdb_developers_resource_request
+            && save_resource(
+                Some(req),
+                &mut self.gamesdb_new_developers_map,
+                "developers",
+                &gen_file_path(DEVELOPERS_JSON_FILE),
+            )
+        {
+            self.gamesdb_developers_resource_request = None;
         }
-        log::error!("Timed out while waiting for resources\n");
+        if let Some(req) = &mut self.gamesdb_publishers_resource_request
+            && save_resource(
+                Some(req),
+                &mut self.gamesdb_new_publishers_map,
+                "publishers",
+                &gen_file_path(PUBLISHERS_JSON_FILE),
+            )
+        {
+            self.gamesdb_publishers_resource_request = None;
+        }
+        if let Some(req) = &mut self.gamesdb_genres_resource_request
+            && save_resource(
+                Some(req),
+                &mut self.gamesdb_new_genres_map,
+                "genres",
+                &gen_file_path(GENRES_JSON_FILE),
+            )
+        {
+            self.gamesdb_genres_resource_request = None;
+        }
+
+        self.gamesdb_developers_resource_request.is_none()
+            && self.gamesdb_publishers_resource_request.is_none()
+            && self.gamesdb_genres_resource_request.is_none()
     }
 
     /// `checkLoaded`.
@@ -312,6 +312,15 @@ pub(crate) mod tests {
         ]
     }
 
+    /// Polls `ensure_resources` until it is done.
+    fn ensure(res: &mut TheGamesDBJSONRequestResources) {
+        let start = std::time::Instant::now();
+        while !res.ensure_resources() {
+            assert!(start.elapsed() < Duration::from_secs(20));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+    }
+
     #[test]
     fn download_cache_and_reload() {
         let home = home();
@@ -325,7 +334,7 @@ pub(crate) mod tests {
 
         let mut res = TheGamesDBJSONRequestResources::new();
         res.prepare();
-        res.ensure_resources();
+        ensure(&mut res);
         assert_eq!(res.gamesdb_new_developers_map.len(), 2);
         assert_eq!(res.gamesdb_new_developers_map[&7], "Konami");
         assert_eq!(res.gamesdb_new_publishers_map[&4], "Capcom");
@@ -355,7 +364,7 @@ pub(crate) mod tests {
         // a new instance reads the cache
         let mut res = TheGamesDBJSONRequestResources::new();
         res.prepare();
-        res.ensure_resources();
+        ensure(&mut res);
         assert_eq!(server.requests().len(), 3);
         assert_eq!(res.gamesdb_new_developers_map[&1], "Nintendo EAD");
 
@@ -365,7 +374,7 @@ pub(crate) mod tests {
         res.prepare();
         assert!(res.gamesdb_genres_resource_request.is_some());
         assert!(res.gamesdb_developers_resource_request.is_none());
-        res.ensure_resources();
+        ensure(&mut res);
         assert_eq!(res.gamesdb_new_genres_map.len(), 3);
         test_api_url::set(None);
     }

@@ -379,6 +379,56 @@ fn requests_with_a_dependency() {
     }
 }
 
+/// A request whose processor is ready after `polls` checks.
+struct Slow {
+    polls: Rc<RefCell<u32>>,
+    processed: Rc<RefCell<Vec<String>>>,
+}
+
+impl ScraperHttpProcess for Slow {
+    fn is_ready(&mut self) -> bool {
+        let mut polls = self.polls.borrow_mut();
+        *polls = polls.saturating_sub(1);
+        *polls == 0
+    }
+    fn process(&mut self, _: &mut AsyncHandleBase, content: &[u8], _: &ScraperResults) {
+        self.processed
+            .borrow_mut()
+            .push(String::from_utf8_lossy(content).into_owned());
+    }
+}
+
+#[test]
+fn answers_wait_for_their_processor_without_blocking() {
+    // ES bug fixed: TheGamesDB's process slept until its resources came
+    let server = TestServer::start_with(vec![TestRoute::ok("/main", "answer")]);
+    let results = ScraperResults::default();
+    let polls = Rc::new(RefCell::new(5));
+    let processed = Rc::new(RefCell::new(Vec::new()));
+    let mut req = ScraperHttpRequest::new(
+        &results,
+        &format!("{}/main", server.base),
+        Slow {
+            polls: polls.clone(),
+            processed: processed.clone(),
+        },
+    );
+    let start = Instant::now();
+    while *polls.borrow() == 5 {
+        assert_eq!(req.status(), AsyncHandleStatus::InProgress);
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    // the answer is there, the processor is not ready: still in progress
+    for _ in 0..3 {
+        assert_eq!(req.status(), AsyncHandleStatus::InProgress);
+        assert!(processed.borrow().is_empty());
+    }
+    assert_eq!(req.status(), AsyncHandleStatus::Done);
+    assert_eq!(processed.borrow().as_slice(), ["answer"]);
+    assert_eq!(server.requests().len(), 1);
+}
+
 #[test]
 fn temporary_download_paths_keep_the_extension_last() {
     assert_eq!(
