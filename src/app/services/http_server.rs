@@ -328,7 +328,10 @@ pub type Handler = Arc<dyn Fn(&mut Exchange<'_>) + Send + Sync>;
 /// The running server: its thread, and what stops it.
 pub struct Server {
     addr: SocketAddr,
-    listener_fd: i32,
+    /// A descriptor of the listening socket kept here (`dup`), shut down
+    /// to wake the thread's `accept`: it stays open whatever the thread
+    /// has closed.
+    waker: TcpListener,
     stopping: Arc<AtomicBool>,
     /// The connection being served, shut down by [`Server::stop`].
     current: Arc<Mutex<Option<TcpStream>>>,
@@ -340,7 +343,7 @@ impl Server {
     pub fn start(addr: impl ToSocketAddrs, handler: Handler) -> io::Result<Self> {
         let listener = TcpListener::bind(addr)?;
         let addr = listener.local_addr()?;
-        let listener_fd = listener.as_raw_fd();
+        let waker = listener.try_clone()?;
         let stopping = Arc::new(AtomicBool::new(false));
         let current = Arc::new(Mutex::new(None));
         let thread = {
@@ -353,7 +356,7 @@ impl Server {
         log::info!("HttpServer : listening on {addr}");
         Ok(Self {
             addr,
-            listener_fd,
+            waker,
             stopping,
             current,
             thread: Some(thread),
@@ -376,11 +379,14 @@ impl Server {
             return;
         };
         self.stopping.store(true, Ordering::Release);
-        // SAFETY: the listener is owned by the server thread, which is
-        // still running (not joined), so the descriptor is open; shutdown
-        // only wakes the blocked accept (EINVAL), it does not close it.
+        // Not the thread's descriptor: the thread returns as soon as it
+        // sees `stopping` and closes it, and another socket may then reuse
+        // its number.
+        // SAFETY: `self.waker` owns the descriptor, so it is open; shutdown
+        // only wakes the blocked accept (EINVAL) on the shared socket, it
+        // closes nothing.
         unsafe {
-            libc::shutdown(self.listener_fd, libc::SHUT_RDWR);
+            libc::shutdown(self.waker.as_raw_fd(), libc::SHUT_RDWR);
         }
         if let Some(s) = lock(&self.current).as_ref() {
             let _ = s.shutdown(Shutdown::Both);

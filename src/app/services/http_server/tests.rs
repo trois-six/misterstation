@@ -252,6 +252,19 @@ fn huge_chunk_sizes_are_refused() {
     assert!(parse_response(data, 1024).is_err());
 }
 
+/// Stopping wakes `accept` through the server's own descriptor of the
+/// socket, whatever the thread has closed.
+#[test]
+fn stopping_after_a_served_request() {
+    let server = echo_server();
+    let addr = server.local_addr();
+    assert_eq!(get(addr, "/echo").status, 200);
+    let start = Instant::now();
+    server.stop();
+    assert!(start.elapsed() < Duration::from_secs(10));
+    assert!(TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_err());
+}
+
 #[test]
 fn dropping_stops_the_server() {
     let server = echo_server();
