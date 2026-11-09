@@ -19,6 +19,7 @@
 //! never read the environment while it changes.
 
 use std::sync::{OnceLock, PoisonError, RwLock, RwLockReadGuard};
+use std::time::{SystemTime, UNIX_EPOCH};
 
 /// Held shared around the C library's time calls, alone by
 /// [`reload_zone`] (see the module documentation). Never taken twice by
@@ -103,9 +104,7 @@ impl Tm {
     }
 
     fn to_libc(self) -> libc::tm {
-        // SAFETY: `libc::tm` is plain data (integers and a nullable
-        // pointer); all-zero is a valid value.
-        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+        let mut tm = zeroed_tm();
         tm.tm_sec = self.tm_sec;
         tm.tm_min = self.tm_min;
         tm.tm_hour = self.tm_hour;
@@ -130,6 +129,23 @@ impl Tm {
             tm_yday: tm.tm_yday,
             tm_isdst: tm.tm_isdst,
         }
+    }
+}
+
+/// An all-zero `struct tm` (no zone name).
+fn zeroed_tm() -> libc::tm {
+    libc::tm {
+        tm_sec: 0,
+        tm_min: 0,
+        tm_hour: 0,
+        tm_mday: 0,
+        tm_mon: 0,
+        tm_year: 0,
+        tm_wday: 0,
+        tm_yday: 0,
+        tm_isdst: 0,
+        tm_gmtoff: 0,
+        tm_zone: std::ptr::null(),
     }
 }
 
@@ -159,12 +175,10 @@ fn localtime(time: TimeT) -> libc::tm {
 #[allow(deprecated)]
 fn localtime_unlocked(time: TimeT) -> libc::tm {
     let t = time as libc::time_t;
-    // SAFETY: all-zero is a valid `struct tm`; both pointers are valid.
-    unsafe {
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&t, &mut tm);
-        tm
-    }
+    let mut tm = zeroed_tm();
+    // SAFETY: both pointers are valid for the call.
+    unsafe { libc::localtime_r(&t, &mut tm) };
+    tm
 }
 
 /// `Utils::Time::DateTime`.
@@ -299,8 +313,11 @@ pub const DEFAULT_FORMAT: &str = "%Y%m%dT%H%M%S";
 
 /// `now`.
 pub fn now() -> TimeT {
-    // SAFETY: `time(NULL)` only returns the current time.
-    unsafe { libc::time(std::ptr::null_mut()) as TimeT }
+    // `time(NULL)`: the whole seconds of the real-time clock
+    match SystemTime::now().duration_since(UNIX_EPOCH) {
+        Ok(d) => d.as_secs() as TimeT,
+        Err(e) => -(e.duration().as_secs() as TimeT) - TimeT::from(e.duration().subsec_nanos() > 0),
+    }
 }
 
 /// `stringToTime(string, format = "%Y%m%dT%H%M%S")`: parses `%Y %m %d %H
@@ -1015,8 +1032,7 @@ mod tests {
     }
 
     fn tm_of(year: i64, mon: i32, mday: i32, hour: i32, wday: i32, yday: i32) -> libc::tm {
-        // SAFETY: all-zero is a valid `struct tm`.
-        let mut tm: libc::tm = unsafe { std::mem::zeroed() };
+        let mut tm = zeroed_tm();
         tm.tm_year = (year - 1900) as i32;
         tm.tm_mon = mon;
         tm.tm_mday = mday;
