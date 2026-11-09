@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T02:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T06:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -46,6 +46,10 @@ sources:
 | FreeType FFI in font.rs | optional: a font/ft module whose glyphs borrow their face, so only it is allow-listed |
 | The 10 machine translations of "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED." | human review in scripts/locale-extra/*.po |
 | A 429 retry of a UI-thread scrape (HfsDB, IGDB, ArcadeDB) starts up to `UI_POLL_MS` (2 s) after its deadline | ask `power_saver::wake_in` for the retry deadline if it matters |
+| The DE10-Nano build's allocator is zig's SmpAllocator (large blocks mmap'ed, unmapped when freed): 2.2x the cycles and 3x the page faults of glibc on the PC's start-up load (ES: glibc's malloc) | measure on the board (perf-stats build: start-up to the first frame with a large library, page faults, RSS, carousel and list frame times) with zig's malloc, Rust's self-contained musl mallocng and a small Rust size-class allocator, then choose |
+| Game descriptions kept as plain text: 12.2 MB of metadata values at the heap's peak with 20,010 games (ES: std::map of strings) | store long values compressed behind an API that returns an owned or guarded string, measured on real scraped text (not the fixture's lorem) |
+| Collection entries are whole FileData copies of their game (about 4 MB with "all games" on 20,010 games), built on the main thread (ES: CollectionFileData built at start-up on the main thread) | a lighter entry type pointing at its source game, and per-system preparation in the loader threads if the remaining main-thread cost (inserts, sort: ~72 M instructions) matters on the board |
+| Static screens and screensavers still wake 60 times per second, frame elision only skips the drawing (ES renders and swaps at 60 Hz) | demand-driven frames: each component reports its next deadline and the loop blocks in wait_input until the earliest one |
 | Anonymous FTP uploads are allowed again between a Linux update's reboot and MiSTerStation's first start | none planned (same window as the other saved settings) |
 | The 10 new translations of "KEPT AFTER LINUX UPDATES" await review | human review in scripts/locale-extra/*.po |
 | Frame elision: the loop still wakes 60 times a second to run the update when nothing animates | block in the input wait until the next deadline (every timed update declares one) |
