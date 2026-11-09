@@ -205,30 +205,40 @@ struct VideoContext {
     surface: UnsafeCell<Vec<u8>>,
     width: u32,
     height: u32,
-    mutex: UnsafeCell<libc::pthread_mutex_t>,
+    /// ES's `SDL_mutex`, held from libVLC's `lock` callback to its
+    /// `unlock` callback (two calls, so no guard can span them): a binary
+    /// semaphore, `true` while a thread holds the surface.
+    busy: Mutex<bool>,
+    /// Signaled when `busy` becomes `false`.
+    idle: Condvar,
     /// Frames rendered so far (incremented by `unlock`).
     frames: AtomicU32,
     valid: bool,
 }
 
 #[cfg(feature = "vlc")]
-// SAFETY: the surface is only accessed with the mutex held (by libVLC's
-// threads in lock/unlock and by the UI thread in render).
+// SAFETY: the surface is only accessed with the semaphore held (by
+// libVLC's threads between lock/unlock and by the UI thread in render).
 unsafe impl Send for VideoContext {}
 #[cfg(feature = "vlc")]
-// SAFETY: as for `Send`: shared accesses to the surface take the mutex.
+// SAFETY: as for `Send`: shared accesses to the surface take the semaphore.
 unsafe impl Sync for VideoContext {}
 
 #[cfg(feature = "vlc")]
 impl VideoContext {
+    /// `SDL_LockMutex`: waits until no other thread holds the surface.
     fn lock(&self) {
-        // SAFETY: the mutex was initialized and lives as long as self.
-        unsafe { libc::pthread_mutex_lock(self.mutex.get()) };
+        let mut busy = self.busy.lock().unwrap_or_else(PoisonError::into_inner);
+        while *busy {
+            busy = self.idle.wait(busy).unwrap_or_else(PoisonError::into_inner);
+        }
+        *busy = true;
     }
 
+    /// `SDL_UnlockMutex`: hands the surface to the next waiter.
     fn unlock(&self) {
-        // SAFETY: locked by this thread in `lock`.
-        unsafe { libc::pthread_mutex_unlock(self.mutex.get()) };
+        *self.busy.lock().unwrap_or_else(PoisonError::into_inner) = false;
+        self.idle.notify_one();
     }
 }
 
@@ -239,7 +249,7 @@ unsafe extern "C" fn lock(data: *mut c_void, p_pixels: *mut *mut c_void) -> *mut
     // alive until the player is stopped.
     let c = unsafe { &*(data as *const VideoContext) };
     c.lock();
-    // SAFETY: the mutex is held; the buffer is never reallocated.
+    // SAFETY: the semaphore is held; the buffer is never reallocated.
     unsafe { *p_pixels = (*c.surface.get()).as_mut_ptr().cast() };
     ptr::null_mut() // Picture identifier, not needed here.
 }
@@ -450,7 +460,8 @@ impl VideoVlcComponent {
                 surface: UnsafeCell::new(vec![0u8; w as usize * h as usize * 4]),
                 width: w,
                 height: h,
-                mutex: UnsafeCell::new(libc::PTHREAD_MUTEX_INITIALIZER),
+                busy: Mutex::new(false),
+                idle: Condvar::new(),
                 frames: AtomicU32::new(0),
                 valid: true,
             }));
@@ -618,7 +629,7 @@ impl VideoVlcComponent {
         c.lock();
         let frames = c.frames.load(Ordering::Acquire);
         if frames != self.uploaded_frames {
-            // SAFETY: the mutex is held; libVLC renders the next frame
+            // SAFETY: the semaphore is held; libVLC renders the next frame
             // over the whole buffer.
             let surface = unsafe { &mut *c.surface.get() };
             if let Some(fx) = effects {
