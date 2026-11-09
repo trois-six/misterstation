@@ -208,7 +208,9 @@ libgl1-mesa-dev fonts-droid-fallback xvfb`, plus `cargo-zigbuild`, zig
 `aarch64-unknown-linux-gnu` (`rustup target add`).
 
 Feature flags: `desktop` (dev window, default), `sdl` (SDL2 platform),
-`gl` (OpenGL renderer), `gles` (OpenGL ES 2.0).
+`gl` (OpenGL renderer), `gles` (OpenGL ES 2.0), and the others (`music`,
+`ffmpeg`, `vlc`, `pdf`, `cec`, `vulkan`, `mister-linux-update`...) listed
+in `docs/development.md` ("Feature flags").
 
 # Workflow
 

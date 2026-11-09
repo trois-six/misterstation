@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T06:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -50,6 +50,11 @@ sources:
 | Game descriptions kept as plain text: 12.2 MB of metadata values at the heap's peak with 20,010 games (ES: std::map of strings) | store long values compressed behind an API that returns an owned or guarded string, measured on real scraped text (not the fixture's lorem) |
 | Collection entries are whole FileData copies of their game (about 4 MB with "all games" on 20,010 games), built on the main thread (ES: CollectionFileData built at start-up on the main thread) | a lighter entry type pointing at its source game, and per-system preparation in the loader threads if the remaining main-thread cost (inserts, sort: ~72 M instructions) matters on the board |
 | Static screens and screensavers still wake 60 times per second, frame elision only skips the drawing (ES renders and swaps at 60 Hz) | demand-driven frames: each component reports its next deadline and the loop blocks in wait_input until the earliest one |
+| `scraper_engine::ProcessContext.queue` / `EngineHttpRequest.queue` never read | remove the field and the queue parameter of the engine request constructors (after the scraper factorization wave) |
+| `renderer::get_window_width/height`, `get_screen_offset_x/y` used only by omxplayer | gate them and the renderer state fields they read with `#[cfg(feature = "omxplayer")]` |
+| About 90 small ES getters/setters dead in every build (review A.1 "ES" rows: `gui_component` animation getters, `window::get_allow_sleep`, `theme_data::get_default`, `math::lerp`...) | delete while touching their files |
+| `scripts/fix-tr-imports.py` one-shot companion of `wrap-tr.py` | fold into `wrap-tr.py` or drop both once the translation migration is final |
+| `docs/porting/mister.md` "44 tests" count is stale | recount or drop the number |
 | Anonymous FTP uploads are allowed again between a Linux update's reboot and MiSTerStation's first start | none planned (same window as the other saved settings) |
 | The 10 new translations of "KEPT AFTER LINUX UPDATES" await review | human review in scripts/locale-extra/*.po |
 | Frame elision: the loop still wakes 60 times a second to run the update when nothing animates | block in the input wait until the next deadline (every timed update declares one) |
