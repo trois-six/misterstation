@@ -268,6 +268,35 @@ impl fmt::Display for XmlParseResult {
 /// No node / no string.
 const NONE: u32 = u32::MAX;
 
+/// The deepest nesting of elements a document may have.
+///
+/// MiSTerStation: pugixml parses any depth (iteratively), but the code
+/// walking the parsed tree here recurses (the copy into
+/// [`xml_writer`](super::xml_writer), its writer, the theme loader), so a
+/// few kilobytes of `<a><a><a>...` (a gamelist, a theme, a scraper answer)
+/// overflowed the stack and killed the frontend. A deeper element fails
+/// the parse with `status_out_of_memory` (pugixml's status for a resource
+/// it cannot get), keeping the tree parsed before it. Real files nest
+/// fewer than ten levels.
+pub const MAX_DEPTH: usize = 256;
+
+/// The most nodes reserved before parsing (`load_buffer_impl`).
+///
+/// MiSTerStation: the reservation was one node (44 bytes) per `<` byte,
+/// so a file of `<` reserved 44 times its size (1.1 GB for 25 MB) before
+/// failing at its first tag. Larger documents grow as they parse. 256 Ki
+/// nodes (11 MiB) cover a gamelist of about 20,000 games.
+const MAX_RESERVED_NODES: usize = 256 * 1024;
+
+/// The largest file `load_file` reads (it reads files whole, like
+/// pugixml).
+///
+/// MiSTerStation: pugixml fails with `status_out_of_memory` when the
+/// buffer cannot be allocated; here a failed allocation aborts the
+/// program, so a larger file fails the same way before trying. Far above
+/// any real gamelist, theme or settings file.
+pub const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
+
 /// A string of the document: during parsing, `start` is the offset of a C
 /// string in the parse buffer; afterwards a range of the string table.
 /// `start == NONE` is pugixml's null pointer (read as `""`).
@@ -1220,6 +1249,8 @@ struct Parser {
     error_offset: Option<usize>,
     error_status: XmlParseStatus,
     optmsk: u32,
+    /// The elements open around the cursor ([`MAX_DEPTH`]).
+    depth: usize,
 }
 
 /// `PUGI_IMPL_THROW_ERROR` makes the function return `NULL`: `None` here.
@@ -1631,6 +1662,16 @@ impl Parser {
         Some(s)
     }
 
+    /// The parent of `cursor` (`PUGI_IMPL_POPNODE`), one element less deep
+    /// when `cursor` is an element (and not the declaration, whose
+    /// attributes end the same way).
+    fn pop_element(&mut self, cursor: u32) -> u32 {
+        if self.nodes[cursor as usize].kind == XmlNodeType::Element {
+            self.depth -= 1;
+        }
+        self.parent(cursor)
+    }
+
     fn parse_tree(&mut self, mut s: usize, root: u32, endch: u8) -> Step {
         enum Goto {
             Loop,
@@ -1755,6 +1796,11 @@ impl Parser {
 
                     if is_chartype(self.b[s], CT_START_SYMBOL) {
                         // '<#...'
+                        // MiSTerStation: bounded nesting (see MAX_DEPTH)
+                        if self.depth >= MAX_DEPTH {
+                            return self.throw(XmlParseStatus::OutOfMemory, s);
+                        }
+                        self.depth += 1;
                         cursor = self.push_node(cursor, XmlNodeType::Element); // Append a new node to the tree.
 
                         self.nodes[cursor as usize].name = Str::at(s);
@@ -1775,7 +1821,7 @@ impl Parser {
                                 return self.throw(XmlParseStatus::BadStartElement, s);
                             }
 
-                            cursor = self.parent(cursor); // Pop.
+                            cursor = self.pop_element(cursor); // Pop.
 
                             s += usize::from(self.b[s] == b'>');
                         } else if ch == 0 {
@@ -1816,7 +1862,7 @@ impl Parser {
                             }
                         }
 
-                        cursor = self.parent(cursor); // Pop.
+                        cursor = self.pop_element(cursor); // Pop.
 
                         s = skip_ws(&self.b, s);
 
@@ -1910,11 +1956,11 @@ impl Parser {
                             s += 1;
 
                             if self.b[s] == b'>' {
-                                cursor = self.parent(cursor);
+                                cursor = self.pop_element(cursor);
                                 s += 1;
                                 break;
                             } else if self.b[s] == 0 && endch == b'>' {
-                                cursor = self.parent(cursor);
+                                cursor = self.pop_element(cursor);
                                 break;
                             } else {
                                 return self.throw(XmlParseStatus::BadStartElement, s);
@@ -1989,11 +2035,12 @@ fn parse(mut buffer: Vec<u8>, doc: &mut XmlDocument, optmsk: u32) -> XmlParseRes
         error_offset: None,
         error_status: XmlParseStatus::Ok,
         optmsk,
+        depth: 0,
     };
     // Every element and almost every text node follows a '<': reserving
     // that many nodes up front avoids growing (copying) the arrays while
-    // parsing large gamelists.
-    let tags = count_byte(&parser.b, b'<');
+    // parsing large gamelists (MiSTerStation: at most MAX_RESERVED_NODES).
+    let tags = count_byte(&parser.b, b'<').min(MAX_RESERVED_NODES);
     parser.nodes.reserve(tags);
     parser.last_child.reserve(parser.nodes.capacity());
     parser.last_child.resize(parser.nodes.len(), NONE);
@@ -2180,8 +2227,12 @@ impl XmlDocument {
             return XmlParseResult::new(XmlParseStatus::OutOfMemory, 0);
         };
 
-        // allocate buffer for the whole file
-        let mut contents = Vec::with_capacity(size + 1);
+        // allocate buffer for the whole file (MiSTerStation: bounded, and
+        // a failed allocation is pugixml's status instead of an abort)
+        let mut contents = Vec::new();
+        if size as u64 > MAX_FILE_SIZE || contents.try_reserve_exact(size + 1).is_err() {
+            return XmlParseResult::new(XmlParseStatus::OutOfMemory, 0);
+        }
 
         // read file in memory
         let read = (&mut file).take(size as u64).read_to_end(&mut contents);

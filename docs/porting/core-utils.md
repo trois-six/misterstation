@@ -130,6 +130,23 @@ lossily converted). pugixml's value conversions (`as_int`,
 `strtod`, `as_bool`) and `set_value` formats (`%.9g`, `%.17g`) live there
 too and are re-exported by `xml_writer`.
 
+Resource limits (not in pugixml, which parses any depth iteratively and
+fails with `status_out_of_memory` when an allocation fails, where Rust
+aborts):
+
+* elements nested deeper than 256 levels (`MAX_DEPTH`) fail the parse with
+  `status_out_of_memory`, the tree parsed before them kept: the code
+  walking the tree here recurses (the copy into `xml_writer`, its writer,
+  the theme loader), so a few kilobytes of `<a><a><a>...` in a gamelist,
+  a theme or a scraper answer overflowed the stack. Real files nest fewer
+  than ten levels;
+* `load_file` refuses a file larger than 256 MiB (`MAX_FILE_SIZE`) with
+  `status_out_of_memory`, and allocates the file buffer fallibly (the same
+  status instead of an abort);
+* the nodes reserved before parsing (one per `<` byte) are capped at
+  256 Ki nodes (11 MiB): a file of `<` reserved 44 times its size before
+  failing at its first tag. Larger documents grow while parsing.
+
 ### Writer (`core::utils::xml_writer`)
 
 pugixml's `save_file` output (versions 1.9 to 1.15, `format_default`, tab

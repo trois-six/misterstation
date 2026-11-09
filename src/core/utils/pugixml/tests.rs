@@ -692,3 +692,54 @@ fn word_scans_parse_like_the_table_scans() {
         }
     }
 }
+
+#[test]
+fn nesting_is_bounded() {
+    // MiSTerStation: the tree walkers recurse, so the depth is capped
+    let nested = |depth: usize| "<a>".repeat(depth) + &"</a>".repeat(depth);
+    assert!(load(&nested(MAX_DEPTH)).1.ok());
+    let text = nested(MAX_DEPTH + 1);
+    let (doc, result) = load(&text);
+    assert_eq!(result.status, XmlParseStatus::OutOfMemory);
+    assert_eq!(result.offset, 3 * MAX_DEPTH as isize + 1);
+    // the tree parsed before the error is kept
+    let mut depth = 0;
+    let mut node = doc.document_element();
+    while let Some(n) = node {
+        depth += 1;
+        node = n.child("a");
+    }
+    assert_eq!(depth, MAX_DEPTH);
+    // self-closed elements, closed elements and the declaration pop
+    let branch = format!(
+        "{}<b/><c></c><d x='1'/>{}",
+        "<a>".repeat(MAX_DEPTH - 2),
+        "</a>".repeat(MAX_DEPTH - 2)
+    );
+    let wide = format!("<?xml version=\"1.0\"?><r>{}</r>", branch.repeat(3));
+    assert!(load(&wide).1.ok());
+    // a megabyte of open tags: an error, not a crash
+    assert_eq!(
+        load(&"<a>".repeat(1 << 18)).1.status,
+        XmlParseStatus::OutOfMemory
+    );
+}
+
+#[test]
+fn large_files_fail_like_pugixml_out_of_memory() {
+    // MiSTerStation: larger than MAX_FILE_SIZE (a sparse file)
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("huge.xml");
+    let file = std::fs::File::create(&path).unwrap();
+    file.set_len(MAX_FILE_SIZE + 1).unwrap();
+    let mut doc = XmlDocument::new();
+    let result = doc.load_file(path.to_str().unwrap());
+    assert_eq!(result.status, XmlParseStatus::OutOfMemory);
+    assert_eq!(result.description(), "Could not allocate memory");
+
+    // a file of '<' reserves a bounded number of nodes
+    let mut doc = XmlDocument::new();
+    let result = doc.load_buffer(&vec![b'<'; 4 * MAX_RESERVED_NODES]);
+    assert!(!result.ok());
+    assert!(doc.nodes.capacity() <= MAX_RESERVED_NODES + 1);
+}
