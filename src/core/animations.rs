@@ -68,6 +68,8 @@ impl AnimationController {
 
     /// Returns true if the animation is complete.
     pub fn update(&mut self, delta_time: i32) -> bool {
+        // (also while delayed: its first step shows at once)
+        crate::core::frame_elision::request();
         self.time += delta_time;
         if self.time < 0 {
             // still in delay
@@ -134,6 +136,19 @@ mod tests {
         assert!(!done.get());
         drop(c);
         assert!(done.get());
+    }
+
+    #[test]
+    fn a_running_animation_asks_for_its_frames() {
+        let mut c =
+            AnimationController::new(Box::new(LambdaAnimation::new(|_| {}, 100)), 50, None, false);
+        // during its delay too
+        crate::core::frame_elision::clear_request();
+        c.update(10);
+        assert!(crate::core::frame_elision::is_requested());
+        crate::core::frame_elision::clear_request();
+        c.update(100);
+        assert!(crate::core::frame_elision::is_requested());
     }
 
     #[test]

@@ -49,6 +49,7 @@ use super::components::async_notification_component::{
 };
 use super::components::help_component::HelpComponent;
 use super::components::image_component::ImageComponent;
+use super::frame_elision;
 use super::gui_component::{ComponentId, ComponentRef};
 use super::help_prompt::HelpPrompt;
 use super::help_style::HelpStyle;
@@ -191,6 +192,7 @@ pub fn flush_deferred() {
         if work.is_empty() {
             break;
         }
+        frame_elision::request();
         for f in work {
             f();
         }
@@ -222,6 +224,7 @@ fn refresh_help_prompts() {
 
 /// `Window::pushGui`.
 pub fn push_gui(gui: ComponentRef) {
+    frame_elision::request();
     if let Some(top) = peek_gui() {
         call_top_window(top, false);
     }
@@ -281,6 +284,7 @@ pub fn run_close_hook(id: ComponentId) {
 /// dropped once the current dispatch returns.
 pub fn remove_gui(id: ComponentId) {
     run_close_hook(id);
+    frame_elision::request();
     let removed = with(|w| {
         let i = w.gui_stack.iter().position(|(gid, _)| *gid == id)?;
         let was_top = i == w.gui_stack.len() - 1;
@@ -318,6 +322,7 @@ pub fn gui_stack() -> Vec<ComponentRef> {
 
 /// `Window::textInput`.
 pub fn text_input(text: &str) {
+    frame_elision::request();
     if let Some(top) = peek_gui() {
         top.borrow_mut().text_input(text);
     }
@@ -327,6 +332,7 @@ pub fn text_input(text: &str) {
 /// `Window::input`: screensaver controls, wake-up, screensaver cancel and
 /// the `Debug` keyboard toggles, then the top GUI.
 pub fn input(config: &InputConfig, input: Input) {
+    frame_elision::request();
     window_impl::input(config, input);
     flush_deferred();
 }
@@ -337,6 +343,13 @@ pub fn update(delta_time: i32) {
     flush_deferred();
 }
 
+/// Whether the next [`render`] has work of its own beyond drawing: the
+/// screensaver to start or the window to put to sleep (see
+/// `frame_elision`: such a frame is not skipped).
+pub fn render_due() -> bool {
+    window_impl::render_due()
+}
+
 /// `Window::render`.
 pub fn render() {
     window_impl::render();
@@ -345,6 +358,7 @@ pub fn render() {
 
 /// `Window::setHelpPrompts`.
 pub fn set_help_prompts(prompts: &[HelpPrompt], style: &HelpStyle) {
+    frame_elision::request();
     window_impl::set_help_prompts(prompts, style);
 }
 

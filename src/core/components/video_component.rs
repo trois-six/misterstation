@@ -1108,6 +1108,12 @@ impl VideoBase {
     pub fn update(&mut self, p: &mut dyn VideoPlayer, delta_time: i32) {
         self.manage_state(p);
 
+        // MiSTerStation (frame elision): a video waiting for its start,
+        // opening or playing changes the screen without input
+        if self.start_delayed || self.is_playing || !self.playing_video_path.is_empty() {
+            crate::core::frame_elision::request();
+        }
+
         // mStaticImage is not a child, so we must pump its update manually
         // to let its async-load polling (mAsyncPending) resolve.
         self.static_image.update(delta_time);
@@ -1770,6 +1776,25 @@ pub(crate) mod tests {
         c.on_hide();
         assert_eq!(take(&calls), ["stop"]);
         assert!(!c.is_playing());
+    }
+
+    #[test]
+    fn a_starting_or_playing_video_asks_for_its_frames() {
+        use crate::core::frame_elision::{clear_request, is_requested};
+        let _env = TestEnv::new();
+        let (mut c, _calls) = fake();
+        c.set_video("/v.mp4");
+        clear_request();
+        c.update(16);
+        assert!(!is_requested(), "not shown");
+        c.on_show();
+        clear_request();
+        c.update(16);
+        assert!(is_requested(), "playing");
+        c.on_hide();
+        clear_request();
+        c.update(16);
+        assert!(!is_requested(), "stopped");
     }
 
     #[test]

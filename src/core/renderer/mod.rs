@@ -545,6 +545,8 @@ impl Texture {
         data: &[u8],
         convert: fn(&[u8], &mut [u32]) -> bool,
     ) {
+        // the texels drawn next frame changed
+        crate::core::frame_elision::request();
         let tw = self.width as usize;
         let rows = h.min(self.height.saturating_sub(y)) as usize;
         let len = w.min(self.width.saturating_sub(x)) as usize;
@@ -2136,6 +2138,14 @@ mod tests {
             start.elapsed().as_secs_f64() * 1000.0 / n,
             (faults() - f0) as f64 / n
         );
+    }
+
+    #[test]
+    fn texture_updates_ask_for_a_frame() {
+        let tex = Texture::new(TextureType::Alpha, false, false, 2, 1, None);
+        crate::core::frame_elision::clear_request();
+        tex.update(0, 0, 1, 1, &[7]);
+        assert!(crate::core::frame_elision::is_requested());
     }
 
     #[test]

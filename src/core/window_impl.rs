@@ -74,6 +74,8 @@ fn screen_saver() -> Option<Rc<RefCell<dyn ScreenSaver>>> {
 /// `Window::init`. The renderer must already be initialised by the platform
 /// layer (see the module docs).
 pub fn init() -> bool {
+    // a new display: its first frames are drawn
+    crate::core::frame_elision::reset();
     if !renderer::with_backend(|b| b.is_some()) {
         log::error!("Renderer failed to initialize!");
         return false;
@@ -198,6 +200,7 @@ pub(super) fn update(delta_time: i32) {
 
     // Batocera: the work other threads posted, then one toast
     if let Some(mut posted) = super::take_posted() {
+        crate::core::frame_elision::request();
         super::process_posted_functions(&mut posted);
         accept_posted_notifications(posted);
     }
@@ -345,6 +348,8 @@ fn update_notification_popups(delta_time: i32) {
     if count == 0 {
         return;
     }
+    // (a toast on screen: its frames, static or not, are drawn)
+    crate::core::frame_elision::request();
     let mut changed = false;
 
     for i in (0..count).rev() {
@@ -393,6 +398,9 @@ fn layout_notification_popups() {
 /// `Window::updateAsyncNotifications`.
 fn update_async_notifications(delta_time: i32) {
     let count = with(|w| w.async_notifications.len());
+    if count > 0 {
+        crate::core::frame_elision::request();
+    }
     for i in (0..count).rev() {
         let card = with(|w| w.async_notifications[i].clone());
         card.borrow_mut().update(delta_time);
@@ -631,6 +639,25 @@ pub(super) fn render() {
     if overlays {
         window_overlays::end_frame();
     }
+}
+
+/// [`super::render_due`]: the screensaver would start, or the window go to
+/// sleep, in this frame's [`render`] (the same tests).
+pub(super) fn render_due() -> bool {
+    let screensaver_time = settings::get_int("ScreenSaverTime") as u32;
+    let (time_since_last_input, sleeping) = with(|w| (w.time_since_last_input, w.sleeping));
+    // (a sleeping window is not rendered)
+    if sleeping || screensaver_time == 0 || time_since_last_input < screensaver_time {
+        return false;
+    }
+    if !with(|w| w.render_screen_saver) && screen_saver().is_some() {
+        return true;
+    }
+    let system_sleep_time = settings::get_int("SystemSleepTime") as u32;
+    system_sleep_time != 0
+        && time_since_last_input >= system_sleep_time
+        && with(|w| w.allow_sleep)
+        && !is_processing()
 }
 
 /// Batocera's `Window::renderMenuBackgroundShader`: draws the frozen screen
@@ -950,6 +977,7 @@ pub(crate) fn merge_help_prompts(prompts: &[HelpPrompt]) -> Vec<HelpPrompt> {
 
 /// `Window::onSleep`.
 fn on_sleep() {
+    crate::core::frame_elision::request();
     if settings::get_bool("Windowed") {
         log::info!("running windowed. No further onSleep() processing.");
         return;
@@ -968,6 +996,7 @@ fn on_sleep() {
 
 /// `Window::onWake`.
 fn on_wake() {
+    crate::core::frame_elision::request();
     scripting::fire_event("wake", &[]);
 }
 
@@ -999,6 +1028,7 @@ pub fn start_screen_saver(system: Option<SystemDataRef>) {
 
         ss.borrow_mut().start_screen_saver(system);
         with(|w| w.render_screen_saver = true);
+        crate::core::frame_elision::request();
     }
 }
 
@@ -1010,6 +1040,7 @@ pub fn cancel_screen_saver() -> bool {
     if with(|w| w.render_screen_saver) {
         ss.borrow_mut().stop_screen_saver(false);
         with(|w| w.render_screen_saver = false);
+        crate::core::frame_elision::request();
         scripting::fire_event("screensaver-stop", &[]);
 
         // Tell the GUI components the screensaver has stopped
@@ -1458,6 +1489,85 @@ mod tests {
 
         deinit();
         assert_eq!(take(&log), ["bottom hide", "top hide"]);
+    }
+
+    /// Every source of change of the window asks for the next frame (see
+    /// `frame_elision`).
+    #[test]
+    fn window_changes_ask_for_a_frame() {
+        use crate::core::frame_elision::{clear_request, is_requested};
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(1280, 720);
+        assert!(init());
+        assert!(is_requested(), "a new display");
+        let log = Log::default();
+        let cfg = keyboard();
+        let asks = |what: &str, f: &mut dyn FnMut()| {
+            clear_request();
+            f();
+            assert!(is_requested(), "{what}");
+        };
+        let gui = push("gui", &log, &[]);
+        asks("push", &mut || {
+            push("other", &log, &[]);
+        });
+        let id = gui.borrow().id();
+        asks("remove", &mut || window::remove_gui(id));
+        asks("input", &mut || window::input(&cfg, key(SDLK_a, 1)));
+        asks("text input", &mut || window::text_input("a"));
+        asks("deferred call", &mut || {
+            window::defer(|| {});
+            window::flush_deferred();
+        });
+        asks("help prompts", &mut || {
+            window::set_help_prompts(&[p("a", "select")], &HelpStyle::default());
+        });
+        asks("posted work", &mut || {
+            let ui = window::ui_thread();
+            std::thread::spawn(move || ui.post(|| {})).join().unwrap();
+            clear_request();
+            window::update(16);
+        });
+        asks("toast", &mut || {
+            window::display_notification_message("toast", 1000);
+            window::update(16);
+            window::update(16);
+        });
+        stop_notification_popups();
+        // nothing changed: no request
+        clear_request();
+        window::update(16);
+        assert!(!is_requested());
+
+        // the screensaver
+        window::set_screen_saver(Rc::new(RefCell::new(FakeSaver {
+            log: log.clone(),
+            active: false,
+            consume: false,
+        })));
+        settings::set_int("ScreenSaverTime", 1000);
+        with(|w| w.time_since_last_input = 999);
+        assert!(!window::render_due());
+        with(|w| w.time_since_last_input = 1000);
+        assert!(window::render_due(), "the screensaver starts in render");
+        asks("screensaver start", &mut || start_screen_saver(None));
+        assert!(!window::render_due());
+        asks("screensaver stop", &mut || {
+            cancel_screen_saver();
+        });
+        // sleep
+        settings::set_int("SystemSleepTime", 2000);
+        start_screen_saver(None);
+        with(|w| w.time_since_last_input = 2000);
+        assert!(window::render_due(), "the window sleeps in render");
+        asks("sleep", &mut window::render);
+        assert!(window::is_sleeping());
+        assert!(!window::render_due());
+        asks("wake", &mut || window::input(&cfg, key(SDLK_a, 1)));
+
+        settings::set_int("ScreenSaverTime", 5 * settings::ONE_MINUTE_IN_MS);
+        settings::set_int("SystemSleepTime", 0);
+        deinit();
     }
 
     #[test]

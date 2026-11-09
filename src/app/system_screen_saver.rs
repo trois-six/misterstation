@@ -550,6 +550,8 @@ impl SystemScreenSaver {
 
     /// `changeMediaItem(next = true)`.
     fn change_media_item(&mut self, next: bool) {
+        // the next picture or video shows (frame elision)
+        crate::core::frame_elision::request();
         if !next {
             // swap entries
             std::mem::swap(&mut self.current_game, &mut self.previous_game);

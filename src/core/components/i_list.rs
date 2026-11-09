@@ -390,17 +390,25 @@ pub trait IListComponent {
             -1
         }; // fade in if scroll tier is >= 1, otherwise fade out
         let op = i32::from(l.title_overlay_opacity) + delta_time * dir; // we just do a 1-to-1 time -> opacity, no scaling
-        l.title_overlay_opacity = if op >= 255 {
+        let opacity = if op >= 255 {
             255
         } else if op <= 0 {
             0
         } else {
             op as u8
         };
+        // MiSTerStation (frame elision): the overlay fading, the cursor
+        // stepping on its own while a direction is held (static frames
+        // between the steps)
+        if opacity != l.title_overlay_opacity {
+            crate::core::frame_elision::request();
+        }
+        l.title_overlay_opacity = opacity;
 
         if l.scroll_velocity == 0 || l.size() < 2 {
             return;
         }
+        crate::core::frame_elision::request();
 
         // Cap the delta time used for scrolling to prevent multiple scroll jumps
         // after a long-blocking frame (e.g., slow NAS I/O)
@@ -662,6 +670,27 @@ mod tests {
         assert_eq!(l.changes, vec![(l.list.cursor, CursorState::Stopped)]);
         assert_eq!(l.get_scrolling_velocity(), 0);
         assert_eq!(l.list.scroll_tier, 0);
+    }
+
+    #[test]
+    fn a_held_direction_asks_for_the_frames_between_its_steps() {
+        use crate::core::frame_elision::{clear_request, is_requested};
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let mut l = quick(100);
+        // static: nothing to ask
+        clear_request();
+        l.list_update(16);
+        assert!(!is_requested());
+        // held: every frame, the cursor stepping only every 500 ms
+        l.list_input(1);
+        clear_request();
+        l.list_update(16);
+        assert!(is_requested());
+        l.list_input(0);
+        clear_request();
+        l.list_update(16);
+        assert!(!is_requested());
     }
 
     #[test]

@@ -45,6 +45,7 @@ use crate::core::backend::{
     self, Event, EventSource, Platform, RendererKind, VideoConfig, VideoDriver,
 };
 use crate::core::components::video_component;
+use crate::core::frame_elision;
 use crate::core::gui_component::{self, ComponentId};
 use crate::core::guis::gui_detect_device::GuiDetectDevice;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
@@ -1542,8 +1543,20 @@ impl MainLoopHooks for EsLoop {
         power_saver::take_refresh_event();
 
         window::update(delta_time);
+
+        // MiSTerStation: a frame that cannot change the screen is neither
+        // drawn nor swapped (see `frame_elision`); the update above ran
+        let now = video_component::get_ticks();
+        if window::render_due() {
+            frame_elision::request();
+        }
+        if !frame_elision::should_render(now) {
+            es_log::flush();
+            return Swap::Unchanged;
+        }
         window::render();
         let swap = renderer::swap_buffers();
+        frame_elision::rendered(now, swap != Swap::Unchanged);
 
         es_log::flush();
         swap

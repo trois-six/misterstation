@@ -1177,6 +1177,10 @@ impl GuiComponent for ImageComponent {
         // Batocera: "Required when preloading"
         self.watch_loading();
 
+        // (frame elision: the frame where the image appears)
+        if self.async_pending {
+            crate::core::frame_elision::request();
+        }
         if self.async_pending
             && let Some(texture) = &self.texture
             && texture.update_texture_size()
@@ -2572,7 +2576,11 @@ mod tests {
             assert_eq!(img.get_texture_size(), Vec2i::new(0, 0));
             let texture = img.get_texture().unwrap();
             std::thread::sleep(std::time::Duration::from_millis(30));
+            // a loading image asks for the frames that start and show it
+            // (frame elision)
+            crate::core::frame_elision::clear_request();
             img.update(0);
+            assert!(crate::core::frame_elision::is_requested());
             assert_eq!(
                 texture.texture_data().unwrap().load_status(),
                 crate::core::resources::texture_data::LoadStatus::Loading,

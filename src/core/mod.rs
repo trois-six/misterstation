@@ -7,6 +7,7 @@ pub mod audio_manager;
 pub mod backend;
 pub mod cec_input;
 pub mod components;
+pub mod frame_elision;
 pub mod gui_component;
 pub mod guis;
 pub mod gun_manager;

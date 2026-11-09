@@ -174,12 +174,38 @@ pub fn set_state(state: bool) {
 /// `pause`: Paired calls when you want to pause PS briefly till you finish
 /// animating or processing over cycles.
 pub fn pause() {
+    PAUSED.store(true, Ordering::Relaxed);
     set_state(false);
 }
 
 /// `resume`.
 pub fn resume() {
+    PAUSED.store(false, Ordering::Relaxed);
     set_state(true);
+}
+
+/// Something animates ([`pause`] without its [`resume`]), whatever the
+/// mode (the state is always false when the power saver is disabled).
+static PAUSED: AtomicBool = AtomicBool::new(false);
+
+/// [`clock`] milliseconds of the earliest [`wake_in`] deadline not yet
+/// passed to the frame elision, `u64::MAX` for none.
+static FRAME_AT: AtomicU64 = AtomicU64::new(u64::MAX);
+
+/// Whether the main loop's next frame must be rendered by the power
+/// saver's own change tracking (see `frame_elision`): something animates
+/// ([`pause`], [`hold`]), or a [`wake_in`] deadline passed (taken).
+pub fn frame_due() -> bool {
+    if PAUSED.load(Ordering::Relaxed) || HOLDS.load(Ordering::Relaxed) > 0 {
+        return true;
+    }
+    let at = FRAME_AT.load(Ordering::Relaxed);
+    if at == u64::MAX || clock() < at {
+        return false;
+    }
+    // (a later deadline asked for meanwhile stays)
+    let _ = FRAME_AT.compare_exchange(at, u64::MAX, Ordering::Relaxed, Ordering::Relaxed);
+    true
 }
 
 /// `runningScreenSaver`: This is used by ScreenSaver to let PS know when to
@@ -241,6 +267,7 @@ pub fn wake_in(ms: i32) {
     test_lock::assert_held("power_saver::wake_in");
     let at = clock() + u64::from(ms.max(0).unsigned_abs());
     WAKE_AT.fetch_min(at, Ordering::Relaxed);
+    FRAME_AT.fetch_min(at, Ordering::Relaxed);
 }
 
 /// `timeout` shortened to the [`wake_in`] deadline.
@@ -329,6 +356,8 @@ pub fn has_refresh_hook() -> bool {
 /// [`take_refresh_event`], which the main loop calls at the start of each
 /// frame.
 pub fn push_refresh_event() {
+    // whatever the power saver's state: the frame shows the change
+    super::frame_elision::wake();
     if !get_state() || REFRESH_PENDING.swap(true, Ordering::AcqRel) {
         return;
     }
@@ -518,6 +547,41 @@ mod tests {
         pause();
         resume();
         assert!(get_state());
+    }
+
+    #[test]
+    fn animations_holds_and_deadlines_keep_frames_drawn() {
+        let _lock = test_lock::lock();
+        // whatever the mode: the state is always false when disabled
+        settings::set_string("PowerSaverMode", "disabled");
+        init();
+        while frame_due() {
+            // (a deadline left by another test)
+            resume();
+            while HOLDS.load(Ordering::Relaxed) > 0 {
+                release();
+            }
+        }
+        pause();
+        assert!(frame_due() && frame_due());
+        resume();
+        assert!(!frame_due());
+        hold();
+        assert!(frame_due());
+        release();
+        assert!(!frame_due());
+        // a deadline: due once passed, then forgotten
+        wake_in(60_000);
+        assert!(!frame_due());
+        FRAME_AT.store(u64::MAX, Ordering::Relaxed);
+        wake_in(0);
+        assert!(frame_due());
+        assert!(!frame_due());
+        // a refresh pushed by another thread asks for a frame even when
+        // the power saver is off
+        crate::core::frame_elision::clear_request();
+        std::thread::spawn(push_refresh_event).join().unwrap();
+        assert!(crate::core::frame_elision::should_render(0));
     }
 
     #[test]

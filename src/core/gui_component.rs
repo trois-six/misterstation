@@ -818,6 +818,7 @@ pub fn step_animate_to<T: GuiComponent>(
     if let Some(a) = opening(target).take()
         && !a.apply(target)
     {
+        crate::core::frame_elision::request();
         *opening(target) = Some(a);
     }
 }
