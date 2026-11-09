@@ -4,7 +4,7 @@ title: "Batocera system view, view controller and game list views (N5-N9, F7, C1
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, game carousel view, game name decorations, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller, the game list views and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T12:47:40Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:50:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -355,7 +355,10 @@ always get all of Batocera's decorations (`GameNameFormatter::batocera`).
   held over the whole reload; every GUI closed, the controller, the
   collection manager and the systems rebuilt (`SystemData::load_config`),
   then the same system and view (system view or gamelist) shown without a
-  transition.
+  transition. When no system is left (the drive or the share is gone),
+  start-up's error ("WE CAN'T FIND ANY SYSTEMS!", or the invalid
+  `es_systems.cfg` one) is shown with QUIT (`es_main::reload_system_config_file`),
+  as is done when the collection options rebuild the systems.
 * `reload_all` installs the theme environment again
   (`es_main::install_theme_environment()`: screen, language and settings
   may have changed) and parses the theme files once for all systems
@@ -396,6 +399,11 @@ from `go_to_game_list` needs a "move to folder" on the gamelist views
 ## ES bugs fixed
 
 * `isUIModeFull` was also true with `ForceKid` (Batocera's fix).
+* A reload of the systems that found none (Batocera's `reloadAllGames`,
+  the collection options' `reloadSystems`) went to the first system of
+  an empty list (a crash), and the menus' help style read a null system;
+  the error of start-up is shown with QUIT, and the help style is the
+  default one without a system.
 * `reloadAll` in the system view returned to the system the view was
   opened on, not the one under the cursor, and moved the camera to the
   first system's place (a spurious transition); it now keeps the system

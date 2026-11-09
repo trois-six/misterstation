@@ -489,8 +489,10 @@ fn reload_all_games_now(update_gamelists: bool) {
     collection_system_manager::deinit();
     init();
     collection_system_manager::init();
-    if !SystemData::load_config(true) || system_data::with_system_vector(|v| v.is_empty()) {
-        log::error!("UPDATE GAMELISTS: no system could be loaded");
+    // ES bug fixed: no system left (the drive or the share is gone)
+    // left a controller without a system; the error is shown as at
+    // startup, with QUIT
+    if !crate::app::es_main::reload_system_config_file() {
         return;
     }
     apply_ui_theme();
@@ -3621,6 +3623,51 @@ mod tests {
         // the settings changed for the reload are back
         assert!(settings::get_bool("ParseGamelistOnly"));
         settings::set_bool("ParseGamelistOnly", false);
+        deinit();
+        unload_systems();
+    }
+
+    /// ES bug fixed: a reload finding no system (the drive is gone) shows
+    /// startup's error with QUIT instead of leaving a controller without
+    /// a system.
+    #[test]
+    fn update_gamelists_without_systems_shows_the_error() {
+        let env = setup();
+        let home = crate::core::utils::file_system_util::get_home_path();
+        std::fs::write(
+            format!("{home}/.emulationstation/es_systems.cfg"),
+            format!(
+                "<systemList><system><name>gone</name><fullname>gone</fullname>\
+                 <path>{}/gone</path><extension>.nes</extension><command>true</command>\
+                 <platform>gone</platform><theme>gone</theme></system></systemList>",
+                env.roms
+            ),
+        )
+        .unwrap();
+        settings::set_string("CollectionSystemsAuto", "");
+        let nes = add_system(&env, "nes", &["a.nes"]);
+        settings::set_string("TransitionStyle", "instant");
+        init();
+        get().go_to_game_list(&nes);
+
+        reload_all_games(true);
+        window::flush_deferred();
+        assert!(system_data::with_system_vector(|v| v.is_empty()));
+        let top = window::peek_gui().unwrap();
+        let top = top.borrow();
+        let msg = top
+            .as_any()
+            .downcast_ref::<GuiMsgBox>()
+            .expect("the error box");
+        assert!(
+            msg.msg()
+                .borrow()
+                .text()
+                .starts_with("WE CAN'T FIND ANY SYSTEMS!")
+        );
+        drop(top);
+        window::remove_gui(window::peek_gui_id().unwrap());
+        window::flush_deferred();
         deinit();
         unload_systems();
     }

@@ -562,6 +562,34 @@ pub fn load_system_config_file(window: bool) -> (bool, Option<&'static str>) {
     (true, None)
 }
 
+/// `main`'s answer to a failed [`load_system_config_file`]: "we can't
+/// handle es_systems.cfg file problems inside ES itself, so display the
+/// error message then quit". Also what a reload of the systems that finds
+/// none shows (ES bug fixed: the controller was left without a system
+/// and the next input aborted the program).
+pub fn push_config_error(error_msg: &str) {
+    window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+        error_msg,
+        tr("QUIT"),
+        Some(Rc::new(|| input_manager::push_event(Event::Quit))),
+        "",
+        None,
+        "",
+        None,
+    )));
+}
+
+/// [`load_system_config_file`] for a reload of the systems: `false`
+/// (the error shown, see [`push_config_error`]) when it fails.
+pub fn reload_system_config_file() -> bool {
+    let (config_ok, error_msg) = load_system_config_file(true);
+    if !config_ok {
+        window::close_splash_screen();
+        push_config_error(error_msg.unwrap_or("WE CAN'T FIND ANY SYSTEMS!"));
+    }
+    config_ok
+}
+
 /// `onExit()`: called on exit, assuming we get far enough to have the log
 /// initialized (`atexit(&onExit)`).
 struct OnExit;
@@ -1946,15 +1974,7 @@ pub fn run(argv: &[String]) -> i32 {
         };
 
         // we can't handle es_systems.cfg file problems inside ES itself, so display the error message then quit
-        window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-            error_msg,
-            tr("QUIT"),
-            Some(Rc::new(|| input_manager::push_event(Event::Quit))),
-            "",
-            None,
-            "",
-            None,
-        )));
+        push_config_error(error_msg);
     }
     let error_msg = if config_ok { None } else { error_msg };
     if config_ok && !cmd.scrape {

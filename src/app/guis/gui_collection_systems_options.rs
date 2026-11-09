@@ -1148,7 +1148,7 @@ mod actions {
     #[cfg(not(test))]
     use crate::app::guis::gui_settings::delete_guis_above_view_controller;
     #[cfg(not(test))]
-    use crate::app::system_data::{self, SystemData};
+    use crate::app::system_data;
     #[cfg(not(test))]
     use crate::app::views::view_controller;
     #[cfg(not(test))]
@@ -1233,7 +1233,12 @@ mod actions {
             view_controller::init();
             collection_system_manager::deinit();
             collection_system_manager::init();
-            SystemData::load_config(true);
+            // ES bug fixed: no system left aborted the program (the
+            // start view is the first system); the error is shown as at
+            // startup, with QUIT
+            if !crate::app::es_main::reload_system_config_file() {
+                return;
+            }
 
             view_controller::get().preload();
             view_controller::get().go_to_start();

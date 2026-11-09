@@ -111,14 +111,14 @@ pub fn delete_guis_above_view_controller() {
 /// menus.
 ///
 /// Unit tests run without a view controller (another module): they get the
-/// default style.
+/// default style. ES bug fixed: so does a controller showing no system
+/// (a reload that found none), where ES dereferences a null system.
 pub(crate) fn system_help_style() -> HelpStyle {
     let mut style = HelpStyle::new();
-    if !cfg!(test) {
-        style.apply_theme(
-            &view_controller::get().get_state().get_system().get_theme(),
-            "system",
-        );
+    if !cfg!(test)
+        && let Some(system) = view_controller::get().get_state().system().cloned()
+    {
+        style.apply_theme(&system.get_theme(), "system");
     }
     style
 }
