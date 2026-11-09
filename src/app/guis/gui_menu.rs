@@ -374,14 +374,7 @@ fn open_scraper_settings() {
     s.add_save_func(move || settings::set_string("Scraper", &scraper_list.borrow().get_selected()));
 
     // scrape ratings
-    let scrape_ratings = gui_component::make(SwitchComponent::new(false));
-    scrape_ratings
-        .borrow_mut()
-        .set_state(settings::get_bool("ScrapeRatings"));
-    s.add_with_label(tr("SCRAPE RATINGS"), scrape_ratings.clone());
-    s.add_save_func(move || {
-        settings::set_bool("ScrapeRatings", scrape_ratings.borrow().get_state())
-    });
+    s.add_switch(tr("SCRAPE RATINGS"), "", "ScrapeRatings", true, None);
 
     // Batocera's scraper rows (wave 3)
     let flags = MenuFlagsRef::default();
@@ -518,12 +511,7 @@ fn open_sound_settings() {
             settings::set_bool("EnableSounds", sounds_enabled.borrow().get_state());
         });
 
-        let video_audio = gui_component::make(SwitchComponent::new(false));
-        video_audio
-            .borrow_mut()
-            .set_state(settings::get_bool("VideoAudio"));
-        s.add_with_label(tr("ENABLE VIDEO AUDIO"), video_audio.clone());
-        s.add_save_func(move || settings::set_bool("VideoAudio", video_audio.borrow().get_state()));
+        s.add_switch(tr("ENABLE VIDEO AUDIO"), "", "VideoAudio", true, None);
 
         #[cfg(feature = "omxplayer")]
         {
@@ -679,14 +667,13 @@ fn open_ui_settings() {
     s.add_row(&screensaver_row);
 
     // quick system select (left/right in game list view)
-    let quick_sys_select = gui_component::make(SwitchComponent::new(false));
-    quick_sys_select
-        .borrow_mut()
-        .set_state(settings::get_bool("QuickSystemSelect"));
-    s.add_with_label(tr("QUICK SYSTEM SELECT"), quick_sys_select.clone());
-    s.add_save_func(move || {
-        settings::set_bool("QuickSystemSelect", quick_sys_select.borrow().get_state());
-    });
+    s.add_switch(
+        tr("QUICK SYSTEM SELECT"),
+        "",
+        "QuickSystemSelect",
+        true,
+        None,
+    );
 
     // carousel transition option
     let move_carousel = gui_component::make(SwitchComponent::new(false));
@@ -854,20 +841,13 @@ fn open_ui_settings() {
     });
 
     // lb/rb uses full screen size paging instead of -10/+10 steps
-    let use_fullscreen_paging = gui_component::make(SwitchComponent::new(false));
-    use_fullscreen_paging
-        .borrow_mut()
-        .set_state(settings::get_bool("UseFullscreenPaging"));
-    s.add_with_label(
+    s.add_switch(
         tr("USE FULL SCREEN PAGING FOR LB/RB"),
-        use_fullscreen_paging.clone(),
+        "",
+        "UseFullscreenPaging",
+        true,
+        None,
     );
-    s.add_save_func(move || {
-        settings::set_bool(
-            "UseFullscreenPaging",
-            use_fullscreen_paging.borrow().get_state(),
-        );
-    });
 
     // Optionally start in selected system
     let systemfocus_list = OptionListComponent::<String>::new(tr("START ON SYSTEM"), false);
@@ -906,25 +886,19 @@ fn open_ui_settings() {
     s.add_switch(tr("START ON GAMELIST"), "", "StartupOnGameList", true, None);
 
     // show help
-    let show_help = gui_component::make(SwitchComponent::new(false));
-    show_help
-        .borrow_mut()
-        .set_state(settings::get_bool("ShowHelpPrompts"));
-    s.add_with_label(tr("ON-SCREEN HELP"), show_help.clone());
-    s.add_save_func(move || settings::set_bool("ShowHelpPrompts", show_help.borrow().get_state()));
+    s.add_switch(tr("ON-SCREEN HELP"), "", "ShowHelpPrompts", true, None);
 
     // enable filters (ForceDisableFilters)
     add_enable_filters_row(&mut s, tr("ENABLE FILTERS"), "");
 
     // hide start menu in Kid Mode
-    let disable_start = gui_component::make(SwitchComponent::new(false));
-    disable_start
-        .borrow_mut()
-        .set_state(settings::get_bool("DisableKidStartMenu"));
-    s.add_with_label(tr("DISABLE START MENU IN KID MODE"), disable_start.clone());
-    s.add_save_func(move || {
-        settings::set_bool("DisableKidStartMenu", disable_start.borrow().get_state());
-    });
+    s.add_switch(
+        tr("DISABLE START MENU IN KID MODE"),
+        "",
+        "DisableKidStartMenu",
+        true,
+        None,
+    );
 
     add_batocera_ui_settings(&mut s, &flags);
 
@@ -990,38 +964,20 @@ fn open_other_settings() {
         );
     });
 
-    let parse_gamelists = gui_component::make(SwitchComponent::new(false));
-    parse_gamelists
-        .borrow_mut()
-        .set_state(settings::get_bool("ParseGamelistOnly"));
-    s.add_with_label(tr("PARSE GAMESLISTS ONLY"), parse_gamelists.clone());
-    s.add_save_func(move || {
-        settings::set_bool("ParseGamelistOnly", parse_gamelists.borrow().get_state());
-    });
+    s.add_switch(
+        tr("PARSE GAMESLISTS ONLY"),
+        "",
+        "ParseGamelistOnly",
+        true,
+        None,
+    );
 
-    let async_file_io = gui_component::make(SwitchComponent::new(false));
-    async_file_io
-        .borrow_mut()
-        .set_state(settings::get_bool("AsyncFileIO"));
-    s.add_with_label(tr("ASYNC FILE IO"), async_file_io.clone());
-    s.add_save_func(move || settings::set_bool("AsyncFileIO", async_file_io.borrow().get_state()));
+    s.add_switch(tr("ASYNC FILE IO"), "", "AsyncFileIO", true, None);
 
-    let local_art = gui_component::make(SwitchComponent::new(false));
-    local_art
-        .borrow_mut()
-        .set_state(settings::get_bool("LocalArt"));
-    s.add_with_label(tr("SEARCH FOR LOCAL ART"), local_art.clone());
-    s.add_save_func(move || settings::set_bool("LocalArt", local_art.borrow().get_state()));
+    s.add_switch(tr("SEARCH FOR LOCAL ART"), "", "LocalArt", true, None);
 
     // hidden files
-    let hidden_files = gui_component::make(SwitchComponent::new(false));
-    hidden_files
-        .borrow_mut()
-        .set_state(settings::get_bool("ShowHiddenFiles"));
-    s.add_with_label(tr("SHOW HIDDEN FILES"), hidden_files.clone());
-    s.add_save_func(move || {
-        settings::set_bool("ShowHiddenFiles", hidden_files.borrow().get_state())
-    });
+    s.add_switch(tr("SHOW HIDDEN FILES"), "", "ShowHiddenFiles", true, None);
 
     #[cfg(feature = "omxplayer")]
     {
@@ -1048,28 +1004,16 @@ fn open_other_settings() {
     }
 
     // hidden files
-    let background_indexing = gui_component::make(SwitchComponent::new(false));
-    background_indexing
-        .borrow_mut()
-        .set_state(settings::get_bool("BackgroundIndexing"));
-    s.add_with_label(
+    s.add_switch(
         tr("INDEX FILES DURING SCREENSAVER"),
-        background_indexing.clone(),
+        "",
+        "BackgroundIndexing",
+        true,
+        None,
     );
-    s.add_save_func(move || {
-        settings::set_bool(
-            "BackgroundIndexing",
-            background_indexing.borrow().get_state(),
-        );
-    });
 
     // framerate
-    let framerate = gui_component::make(SwitchComponent::new(false));
-    framerate
-        .borrow_mut()
-        .set_state(settings::get_bool("DrawFramerate"));
-    s.add_with_label(tr("SHOW FRAMERATE"), framerate.clone());
-    s.add_save_func(move || settings::set_bool("DrawFramerate", framerate.borrow().get_state()));
+    s.add_switch(tr("SHOW FRAMERATE"), "", "DrawFramerate", true, None);
 
     add_batocera_other_settings(&mut s, &flags);
 

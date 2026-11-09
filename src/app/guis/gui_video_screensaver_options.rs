@@ -17,7 +17,6 @@ use crate::core::components::component_list::ComponentListRow;
 use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
-use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component;
 use crate::core::gui_component::GuiComponent;
@@ -56,31 +55,19 @@ impl GuiVideoScreensaverOptions {
             power_saver::update_timeouts();
         });
 
-        let stretch_screensaver = gui_component::make(SwitchComponent::new(false));
-        stretch_screensaver
-            .borrow_mut()
-            .set_state(settings::get_bool("StretchVideoOnScreenSaver"));
-        s.add_with_label(
+        add_setting_switch(
+            &mut s,
             tr("STRETCH VIDEO ON SCREENSAVER"),
-            stretch_screensaver.clone(),
+            "StretchVideoOnScreenSaver",
         );
-        s.add_save_func(move || {
-            settings::set_bool(
-                "StretchVideoOnScreenSaver",
-                stretch_screensaver.borrow().get_state(),
-            );
-        });
 
         #[cfg(feature = "omxplayer")]
         {
-            let ss_omx = gui_component::make(SwitchComponent::new(false));
-            ss_omx
-                .borrow_mut()
-                .set_state(settings::get_bool("ScreenSaverOmxPlayer"));
-            s.add_with_label(tr("USE OMX PLAYER FOR SCREENSAVER"), ss_omx.clone());
-            s.add_save_func(move || {
-                settings::set_bool("ScreenSaverOmxPlayer", ss_omx.borrow().get_state());
-            });
+            add_setting_switch(
+                &mut s,
+                tr("USE OMX PLAYER FOR SCREENSAVER"),
+                "ScreenSaverOmxPlayer",
+            );
         }
 
         // Render Video Game Name as subtitles
@@ -99,14 +86,7 @@ impl GuiVideoScreensaverOptions {
             settings::set_string("ScreenSaverGameInfo", &ss_info.borrow().get_selected());
         });
 
-        let ss_video_mute = gui_component::make(SwitchComponent::new(false));
-        ss_video_mute
-            .borrow_mut()
-            .set_state(settings::get_bool("ScreenSaverVideoMute"));
-        s.add_with_label(tr("MUTE SCREENSAVER AUDIO"), ss_video_mute.clone());
-        s.add_save_func(move || {
-            settings::set_bool("ScreenSaverVideoMute", ss_video_mute.borrow().get_state());
-        });
+        add_setting_switch(&mut s, tr("MUTE SCREENSAVER AUDIO"), "ScreenSaverVideoMute");
 
         let ss_vlc_resolution = OptionListComponent::<String>::new(tr("VIDEO RESOLUTION"), false);
         let vlc_res = [

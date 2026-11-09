@@ -55,17 +55,7 @@ impl GuiSlideshowScreensaverOptions {
         });
 
         // stretch
-        let sss_stretch = gui_component::make(SwitchComponent::new(false));
-        sss_stretch
-            .borrow_mut()
-            .set_state(settings::get_bool("SlideshowScreenSaverStretch"));
-        s.add_with_label(&row, tr("STRETCH MEDIA"), sss_stretch.clone());
-        s.add_save_func(move || {
-            settings::set_bool(
-                "SlideshowScreenSaverStretch",
-                sss_stretch.borrow().get_state(),
-            );
-        });
+        s.add_bool_setting(&row, tr("STRETCH MEDIA"), "SlideshowScreenSaverStretch");
 
         // background audio file (Batocera: browsed)
         let sss_bg_audio_file = small_text();
@@ -84,17 +74,11 @@ impl GuiSlideshowScreensaverOptions {
         });
 
         // media source
-        let sss_custom_source = gui_component::make(SwitchComponent::new(false));
-        sss_custom_source
-            .borrow_mut()
-            .set_state(settings::get_bool("SlideshowScreenSaverCustomMediaSource"));
-        s.add_with_label(&row, tr("USE CUSTOM MEDIA"), sss_custom_source.clone());
-        s.add_save_func(move || {
-            settings::set_bool(
-                "SlideshowScreenSaverCustomMediaSource",
-                sss_custom_source.borrow().get_state(),
-            );
-        });
+        s.add_bool_setting(
+            &row,
+            tr("USE CUSTOM MEDIA"),
+            "SlideshowScreenSaverCustomMediaSource",
+        );
 
         // custom media directory (Batocera: browsed)
         let sss_media_dir = small_text();
@@ -113,17 +97,11 @@ impl GuiSlideshowScreensaverOptions {
         });
 
         // recurse custom media directory
-        let sss_recurse = gui_component::make(SwitchComponent::new(false));
-        sss_recurse
-            .borrow_mut()
-            .set_state(settings::get_bool("SlideshowScreenSaverRecurse"));
-        s.add_with_label(&row, tr("CUSTOM MEDIA DIR RECURSIVE"), sss_recurse.clone());
-        s.add_save_func(move || {
-            settings::set_bool(
-                "SlideshowScreenSaverRecurse",
-                sss_recurse.borrow().get_state(),
-            );
-        });
+        s.add_bool_setting(
+            &row,
+            tr("CUSTOM MEDIA DIR RECURSIVE"),
+            "SlideshowScreenSaverRecurse",
+        );
 
         // custom image filter
         let sss_image_filter = small_text();
@@ -185,6 +163,16 @@ impl GuiSlideshowScreensaverOptions {
         row.add_element(component, false, true);
 
         self.add_row(&row);
+    }
+
+    /// A switch bound to the bool setting `key` (through this class's
+    /// `addWithLabel(row, label, component)`, which upper-cases the
+    /// label), saved with the menu.
+    fn add_bool_setting(&mut self, row: &ComponentListRow, label: &str, key: &'static str) {
+        let switch = gui_component::make(SwitchComponent::new(false));
+        switch.borrow_mut().set_state(settings::get_bool(key));
+        self.add_with_label(row, label, switch.clone());
+        self.add_save_func(move || settings::set_bool(key, switch.borrow().get_state()));
     }
 }
 

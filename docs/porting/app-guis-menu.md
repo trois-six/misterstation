@@ -53,7 +53,12 @@ is ported in ES's order with ES's comments; quirks are kept and marked
 switches, option lists, sliders, text and file rows, submenus, groups,
 description rows, tabs, finalize function, close button) and the file
 browser is new: see [their notes](/porting/batocera-menus.md)[^batocera-menus].
-ES's menus do not use them. B (and BACK) now go through `close()`:
+ES's menus use the setting-bound switch (`add_switch`) for their plain
+bool rows (a switch showing the setting, the setting set from it when the
+menu saves, in the same save order as ES's hand-written rows); the
+screensaver menus use `add_setting_switch`, and the slideshow menu its own
+`add_bool_setting` (its `addWithLabel(row, ...)` upper-cases the label).
+B (and BACK) now go through `close()`:
 save, then the finalize function (none in ES's menus), then removal, the
 same sequence as ES's `delete this`.
 

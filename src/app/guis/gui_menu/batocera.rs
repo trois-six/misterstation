@@ -273,20 +273,13 @@ fn open_games_settings() {
             false,
         );
 
-        let check_bioses_at_launch = gui_component::make(SwitchComponent::new(false));
-        check_bioses_at_launch
-            .borrow_mut()
-            .set_state(settings::get_bool("CheckBiosesAtLaunch"));
-        s.add_with_label(
+        s.add_switch(
             tr("CHECK BIOS FILES BEFORE RUNNING A GAME"),
-            check_bioses_at_launch.clone(),
+            "",
+            "CheckBiosesAtLaunch",
+            true,
+            None,
         );
-        s.add_save_func(move || {
-            settings::set_bool(
-                "CheckBiosesAtLaunch",
-                check_bioses_at_launch.borrow().get_state(),
-            );
-        });
     }
 
     // Custom config for systems

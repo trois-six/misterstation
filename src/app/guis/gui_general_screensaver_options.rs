@@ -14,7 +14,6 @@ use crate::core::components::menu_component::make_arrow;
 use crate::core::components::menu_theme::menu_theme;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
-use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
@@ -57,14 +56,7 @@ impl GuiGeneralScreensaverOptions {
         }
 
         // Allow ScreenSaver Controls - ScreenSaverControls
-        let ss_controls = gui_component::make(SwitchComponent::new(false));
-        ss_controls
-            .borrow_mut()
-            .set_state(settings::get_bool("ScreenSaverControls"));
-        s.add_with_label(tr("SCREENSAVER CONTROLS"), ss_controls.clone());
-        s.add_save_func(move || {
-            settings::set_bool("ScreenSaverControls", ss_controls.borrow().get_state());
-        });
+        add_setting_switch(&mut s, tr("SCREENSAVER CONTROLS"), "ScreenSaverControls");
 
         // screensaver behavior
         let screensaver_behavior =
