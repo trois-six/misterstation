@@ -1,13 +1,15 @@
 //! NETWORK SETTINGS of a Batocera installation (Batocera's
 //! `openNetworkSettings`): the address and the Internet status, the
 //! network indicator, the host name, and Wi-Fi through `batocera-wifi`
-//! (its network, key and country in `batocera.conf`).
+//! (its network, picked from the scanned ones ([`GuiWifi`]) or typed, its
+//! key and country in `batocera.conf`).
 
 use std::rc::Rc;
 
 use super::super::super::gui_settings::{self, GuiSettings};
 use super::value_text;
 use crate::app::api_system;
+use crate::app::guis::gui_wifi::GuiWifi;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component::{self, ComponentId, GuiComponent};
@@ -61,7 +63,11 @@ pub(in super::super) fn open_network_settings(select_wifi_enable: bool) {
     let base_country = system_conf::get("wifi.country");
 
     if base_wifi_enabled {
-        s.add_input_text_config_row(tr("WIFI SSID"), "wifi.ssid", false, false, None);
+        // openWifiSettings: the network picker
+        let picker: gui_settings::CustomEditor = Rc::new(|title, data, onsave| {
+            window::push_gui(gui_component::make(GuiWifi::new(title, data, onsave)));
+        });
+        s.add_input_text_config_row(tr("WIFI SSID"), "wifi.ssid", false, false, Some(picker));
         s.add_input_text_config_row(tr("WIFI KEY"), "wifi.key", true, false, None);
 
         // Batocera-specific WIFI COUNTRY option

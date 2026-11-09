@@ -31,6 +31,7 @@ pub mod gui_theme_configuration;
 pub mod gui_theme_installer;
 pub mod gui_video_screensaver_options;
 pub mod gui_video_viewer;
+pub mod gui_wifi;
 pub mod menu_stubs;
 #[cfg(any(feature = "mister-system", test))]
 pub mod mister;

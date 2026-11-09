@@ -343,6 +343,22 @@ fn network_settings_and_wifi() {
     assert_eq!(names[0], "N/A");
     assert_eq!(selected, [""]);
 
+    // WIFI SSID opens the network picker, whose pick fills the row
+    fake::set_output("batocera-wifi list", &["Home", "Cafe"], 0);
+    // the menu reopened on ENABLE WIFI
+    go_to_row(
+        &env,
+        pos(&labels, "WIFI SSID") - pos(&labels, "ENABLE WIFI"),
+    );
+    env.press(KEY_B);
+    window::flush_deferred();
+    assert!(top_is::<crate::app::guis::gui_wifi::GuiWifi>());
+    assert_eq!(take_commands(), ["batocera-wifi list"]);
+    env.press(KEY_B);
+    window::flush_deferred();
+    assert!(top_is::<GuiSettings>());
+    assert_eq!(system_conf::get("wifi.ssid"), "Home");
+
     // closing unchanged runs nothing
     clear_stack();
     let commands: Vec<String> = take_commands()
