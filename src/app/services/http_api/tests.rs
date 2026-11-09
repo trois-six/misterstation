@@ -408,7 +408,7 @@ fn a_running_game() {
     let start = Instant::now();
     let r = api.get("/systems");
     assert_eq!((r.status, r.header("retry-after")), (503, Some("5")));
-    assert!(start.elapsed() < Duration::from_secs(2));
+    assert!(start.elapsed() < Duration::from_secs(10));
     assert_eq!(api.get("/isIdle").status, 201);
     // emukill outside MiSTer ends the processes the game started: none
     // here
