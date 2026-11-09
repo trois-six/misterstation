@@ -299,6 +299,35 @@ fn over_quota_retries() {
     assert!(start.elapsed() >= Duration::from_millis(4));
 }
 
+#[test]
+fn over_quota_waits_are_bounded_and_can_be_stopped() {
+    // Batocera bug fixed: any Retry-After was waited for
+    let mut q = OverQuota::new();
+    assert!(q.on_too_many_requests(Some(MAX_RETRY_AFTER), true));
+    let mut q = OverQuota::new();
+    assert!(!q.on_too_many_requests(Some(MAX_RETRY_AFTER + Duration::from_secs(1)), true));
+    assert_eq!(q.until, None);
+
+    // a stopped run ends the wait
+    let stop = Arc::new(AtomicBool::new(false));
+    set_wait_cancel(Some(stop.clone()));
+    let mut q = OverQuota::new();
+    assert!(q.on_too_many_requests(Some(MAX_RETRY_AFTER), true));
+    let stopper = {
+        let stop = stop.clone();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(20));
+            stop.store(true, Ordering::Release);
+        })
+    };
+    let start = Instant::now();
+    assert!(q.wait());
+    assert!(start.elapsed() < Duration::from_secs(10));
+    stopper.join().unwrap();
+    set_wait_cancel(None);
+    assert!(!wait_cancelled());
+}
+
 /// A request with a dependency: the answer is the dependency's path.
 struct Dependent {
     base: String,

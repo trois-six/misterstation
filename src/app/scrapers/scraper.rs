@@ -51,7 +51,8 @@ use std::cell::{Ref, RefCell};
 use std::collections::{BTreeMap, VecDeque};
 use std::io::Write;
 use std::rc::{Rc, Weak};
-use std::sync::LazyLock;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, LazyLock};
 use std::time::{Duration, Instant};
 
 use image::{DynamicImage, ImageFormat, imageops::FilterType};
@@ -77,6 +78,40 @@ pub const OVERQUOTA_RETRY_DELAY: Duration = Duration::from_millis(15000);
 
 /// Batocera's `OVERQUOTA_RETRY_COUNT`: the tries of such a request.
 pub const OVERQUOTA_RETRY_COUNT: u32 = 5;
+
+/// The longest `Retry-After` a request waits for; a longer one gives up
+/// the request (no result, as a long wait does in a manual search).
+///
+/// Batocera bug fixed: Batocera waits for any `Retry-After` (up to 68
+/// years, or any date), so a background scrape answered `Retry-After:
+/// 86400` slept for a day and could not be stopped.
+pub const MAX_RETRY_AFTER: Duration = Duration::from_secs(300);
+
+/// The longest a blocking wait sleeps before checking whether its run was
+/// stopped ([`set_wait_cancel`]).
+const WAIT_SLICE: Duration = Duration::from_millis(250);
+
+thread_local! {
+    /// The flag that ends this thread's blocking waits (a background
+    /// scraper worker: its run's stop flag).
+    static WAIT_CANCEL: RefCell<Option<Arc<AtomicBool>>> = const { RefCell::new(None) };
+}
+
+/// Ends the blocking waits ([`ScraperSearchHandle::wait`],
+/// [`MDResolveHandle::wait`]) of this thread once `flag` is set: they
+/// return the handle's status, still in progress.
+pub fn set_wait_cancel(flag: Option<Arc<AtomicBool>>) {
+    WAIT_CANCEL.with(|c| *c.borrow_mut() = flag);
+}
+
+/// The waits of this thread were cancelled.
+fn wait_cancelled() -> bool {
+    WAIT_CANCEL.with(|c| {
+        c.borrow()
+            .as_ref()
+            .is_some_and(|f| f.load(Ordering::Acquire))
+    })
+}
 
 /// `struct ScraperSearchParams`.
 #[derive(Clone)]
@@ -443,7 +478,7 @@ impl OverQuota {
     /// A "429 too many requests" answer, with its `Retry-After`: schedules
     /// a retry, false when giving up. With `Retry-After`, the request is
     /// retried once, after that delay; a delay over 5 s gives up unless
-    /// `retry_long_waits`.
+    /// `retry_long_waits`, one over [`MAX_RETRY_AFTER`] always.
     fn on_too_many_requests(
         &mut self,
         retry_after: Option<Duration>,
@@ -458,6 +493,14 @@ impl OverQuota {
             self.max_retries = 1;
             self.delay = delay;
             if !retry_long_waits && delay > Duration::from_millis(5000) {
+                return false;
+            }
+            // Batocera bug fixed: any delay was waited for
+            if delay > MAX_RETRY_AFTER {
+                log::warn!(
+                    "REQ_429_TOOMANYREQUESTS : Retry-After of {} seconds, giving up",
+                    delay.as_secs()
+                );
                 return false;
             }
         }
@@ -482,13 +525,19 @@ impl OverQuota {
         Some(true)
     }
 
-    /// Sleeps until the retry deadline, if any (worker threads only).
+    /// Sleeps until the retry deadline, if any, or until the waits of
+    /// this thread are cancelled (worker threads only).
     fn wait(&self) -> bool {
         let Some(until) = self.until else {
             return false;
         };
-        std::thread::sleep(until.saturating_duration_since(Instant::now()));
-        true
+        loop {
+            let left = until.saturating_duration_since(Instant::now());
+            if left.is_zero() || wait_cancelled() {
+                return true;
+            }
+            std::thread::sleep(left.min(WAIT_SLICE));
+        }
     }
 }
 
@@ -737,11 +786,13 @@ impl ScraperSearchHandle {
     }
 
     /// Blocks until the search is done or failed (worker threads only),
-    /// waiting on the current request instead of polling.
+    /// waiting on the current request instead of polling. Returns
+    /// [`AsyncHandleStatus::InProgress`] when the waits of this thread are
+    /// cancelled ([`set_wait_cancel`]).
     pub fn wait(&mut self) -> AsyncHandleStatus {
         loop {
             let status = self.status();
-            if status != AsyncHandleStatus::InProgress {
+            if status != AsyncHandleStatus::InProgress || wait_cancelled() {
                 return status;
             }
             let front = self.request_queue.borrow_mut().pop_front();
@@ -1248,11 +1299,12 @@ impl MDResolveHandle {
     }
 
     /// Blocks until every download is done or one failed (worker threads
-    /// only).
+    /// only). Returns [`AsyncHandleStatus::InProgress`] when the waits of
+    /// this thread are cancelled ([`set_wait_cancel`]).
     pub fn wait(&mut self) -> AsyncHandleStatus {
         loop {
             let status = self.status();
-            if status != AsyncHandleStatus::InProgress {
+            if status != AsyncHandleStatus::InProgress || wait_cancelled() {
                 return status;
             }
             if let Some((_, handle)) = &mut self.current {

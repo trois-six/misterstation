@@ -402,6 +402,16 @@ impl<P: EngineProcess> AsyncHandle for EngineHttpRequest<P> {
                     self.base.set_status(AsyncHandleStatus::Done); // Ignore error if delay > 5 seconds
                     return;
                 }
+                // Batocera bug fixed: any delay was waited for (see
+                // `scraper::MAX_RETRY_AFTER`)
+                if self.over_quota_retry_delay > super::scraper::MAX_RETRY_AFTER {
+                    log::warn!(
+                        "REQ_429_TOOMANYREQUESTS : Retry-After of {} seconds, giving up",
+                        self.over_quota_retry_delay.as_secs()
+                    );
+                    self.base.set_status(AsyncHandleStatus::Done);
+                    return;
+                }
             }
 
             self.base.set_status(AsyncHandleStatus::InProgress);
@@ -1039,6 +1049,31 @@ mod tests {
         }
         assert!(poll.elapsed() < Duration::from_secs(1));
         assert!(req.retry_at.unwrap() > Instant::now() + Duration::from_secs(50));
+    }
+
+    #[test]
+    fn very_long_retry_waits_give_up() {
+        // Batocera bug fixed: a day-long Retry-After was waited for
+        let server = Server::start(vec![(
+            "/slow",
+            vec![Reply::status("429 Too Many Requests", b"").header("Retry-After: 301")],
+        )]);
+        let queue = ScraperRequestQueue::default();
+        let results = ScraperResults::default();
+        let mut req = EngineHttpRequest::new(
+            &queue,
+            &results,
+            &format!("{}/slow", server.base),
+            HttpReqOptions::default(),
+            Echo,
+        );
+        let start = Instant::now();
+        while req.status() == AsyncHandleStatus::InProgress {
+            assert!(start.elapsed() < Duration::from_secs(10));
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(req.status(), AsyncHandleStatus::Done);
+        assert!(req.retry_at.is_none());
     }
 
     #[test]

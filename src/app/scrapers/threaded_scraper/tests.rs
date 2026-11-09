@@ -176,6 +176,47 @@ fn other_errors_skip_the_game_and_stop_ends_the_run() {
 }
 
 #[test]
+fn stop_ends_a_wait_for_a_busy_server() {
+    // Batocera bug fixed: a long Retry-After held the worker until then
+    let fx = Fixture::new();
+    let system = fx.system(
+        "nes",
+        &[PlatformId::NintendoEntertainmentSystem],
+        &["A.nes", "B.nes"],
+    );
+    let games = system.get_root_folder().get_children().clone();
+    let server = TestServer::start_with(vec![
+        TestRoute::ok("/api2/jeuInfos.php", "busy")
+            .status(429)
+            .header("Retry-After", "300"),
+    ]);
+    test_api_url::set(Some(format!("{}/api2", server.base)));
+    start(searches(&games));
+    // the worker waits for the retry
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while server.requests().is_empty() {
+        assert!(Instant::now() < deadline);
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    std::thread::sleep(Duration::from_millis(50));
+    let start = Instant::now();
+    stop();
+    wait_for_run_end();
+    assert!(start.elapsed() < Duration::from_secs(20));
+    test_api_url::set(None);
+    // the game was neither retried nor marked scraped
+    assert_eq!(server.requests().len(), 1);
+    for game in &games {
+        assert!(
+            game.metadata
+                .borrow()
+                .get_scrape_date("ScreenScraper")
+                .is_none()
+        );
+    }
+}
+
+#[test]
 fn applying_a_result() {
     let fx = Fixture::new();
     let system = fx.system(

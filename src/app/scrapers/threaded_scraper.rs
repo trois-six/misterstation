@@ -43,7 +43,7 @@ use crate::core::utils::time_util;
 use crate::core::window::{self, UiThread};
 
 use super::scraper::{
-    MDResolveHandle, Scraper, ScraperQuery, ScraperSearchHandle, ScraperSearchParams,
+    self, MDResolveHandle, Scraper, ScraperQuery, ScraperSearchHandle, ScraperSearchParams,
     ScraperSearchResult,
 };
 
@@ -54,6 +54,9 @@ const GUIICON: &str = "\u{F03E} ";
 /// search and a decoded picture at once, which must fit next to
 /// Main_MiSTer on a DE10-Nano.
 pub const MAX_WORKERS: usize = 8;
+
+/// The error of a game left when its run was stopped (only logged).
+const STOPPED: &str = "stopped";
 
 /// The status of an error that is not an HTTP status: the disk is full
 /// or cannot be written (Batocera's `REQ_FILESTREAM_ERROR`).
@@ -98,7 +101,10 @@ struct Shared {
     /// Workers alive (the first one counts from the start).
     workers: AtomicUsize,
     /// `mExitCode != ASYNC_IN_PROGRESS`: stopped by the user or an error.
-    exit: AtomicBool,
+    /// Also ends the workers' blocking waits ([`scraper::set_wait_cancel`]).
+    ///
+    /// [`scraper::set_wait_cancel`]: super::scraper::set_wait_cancel
+    exit: Arc<AtomicBool>,
     /// Stopped by a fatal error: no "finished" toast.
     failed: AtomicBool,
     card: AsyncNotificationHandle,
@@ -154,7 +160,8 @@ pub fn is_running() -> bool {
     instance().is_some()
 }
 
-/// `ThreadedScraper::stop()`: the workers end after their current game.
+/// `ThreadedScraper::stop()`: the workers end after their current game,
+/// which a wait for a busy server (`Retry-After`) no longer holds.
 pub fn stop() {
     if let Some(shared) = instance().as_ref() {
         shared.exit.store(true, Ordering::Release);
@@ -212,7 +219,7 @@ pub fn start(searches: Vec<ScrapeSearch>) {
         queue: Mutex::new(queue),
         started: AtomicUsize::new(0),
         workers: AtomicUsize::new(1),
-        exit: AtomicBool::new(false),
+        exit: Arc::new(AtomicBool::new(false)),
         failed: AtomicBool::new(false),
         card,
         ui,
@@ -283,6 +290,8 @@ fn first_worker(shared: &Arc<Shared>) {
 fn run_worker(shared: &Arc<Shared>) {
     #[cfg(test)]
     test_urls::set(&shared.test_urls);
+    // a stop ends the current game's waits (a long `Retry-After`)
+    scraper::set_wait_cancel(Some(shared.exit.clone()));
     loop {
         if shared.exit.load(Ordering::Acquire) {
             break;
@@ -321,6 +330,9 @@ fn run_worker(shared: &Arc<Shared>) {
 fn scrape(shared: &Shared, job: &Job) -> Outcome {
     let mut handle = shared.scraper.search(&job.query);
     let status = handle.wait();
+    if status == AsyncHandleStatus::InProgress {
+        return Err((None, STOPPED.to_owned()));
+    }
     let md5 = handle.take_rom_md5();
     log::info!(
         "ThreadedScraper::SearchResponse : {:?} {}",
@@ -352,7 +364,9 @@ fn scrape(shared: &Shared, job: &Job) -> Outcome {
             });
             Err((code, resolve.get_status_string()))
         }
-        _ => Ok((Some(resolve.get_result().clone()), md5)),
+        // the run was stopped during the downloads
+        AsyncHandleStatus::InProgress => Err((None, STOPPED.to_owned())),
+        AsyncHandleStatus::Done => Ok((Some(resolve.get_result().clone()), md5)),
     }
 }
 
