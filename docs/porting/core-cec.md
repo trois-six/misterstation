@@ -4,7 +4,7 @@ title: CEC input (CECInput with libCEC)
 description: How ES's HAVE_LIBCEC build of CECInput maps to the `cec` feature, with the libCEC FFI, the event path into InputManager, preserved quirks, deliberate differences and what still needs real hardware.
 tags: [porting, es-core, input, cec, libcec, ffi, raspberry-pi]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:27:03Z }
 sources:
   - { id: es-cecinput, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.cpp, title: CECInput.cpp }
   - { id: es-cecinput-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/CECInput.h, title: CECInput.h }
@@ -184,6 +184,7 @@ build[^es-inputmanager]. The port keeps this unconditional:
 |---|---|---|
 | `config.callbacks` | points to a local of the constructor, which libCEC keeps (dangling pointer) | a `Box` kept in the singleton until after `libcec_destroy` |
 | null alert parameter | streams a null `char*` (undefined behavior) | prints nothing (`// ES bug fixed:` in `src/core/cec_input.rs`) |
+| adapter names | `strComPath` / `strComName` (fixed `char[1024]` arrays) read as C strings: a name filling its array is read past it | the log reads each array up to its first NUL or its end; the name passed to `libcec_open` gets a NUL in its last byte (unsafe-code review, S10) |
 
 ## Verification
 

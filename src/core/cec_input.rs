@@ -51,13 +51,25 @@ thread_local! {
 /// A C string from libCEC, for the log. ES bug fixed: ES streams the
 /// `char*` as is, which is undefined for a null pointer (libCEC's alerts
 /// without a parameter); here it prints nothing.
+///
+/// # Safety
+/// `s` is null or a NUL-terminated string valid for `'a`.
 #[cfg(feature = "cec")]
-fn c_str<'a>(s: *const c_char) -> std::borrow::Cow<'a, str> {
+unsafe fn c_str<'a>(s: *const c_char) -> std::borrow::Cow<'a, str> {
     if s.is_null() {
         return "".into();
     }
-    // SAFETY: libCEC passes NUL-terminated strings valid during the call.
+    // SAFETY: the caller's contract.
     unsafe { CStr::from_ptr(s) }.to_string_lossy()
+}
+
+/// A fixed-size `char[]` field of a libCEC structure, up to its first NUL
+/// (the whole array when it has none).
+#[cfg(feature = "cec")]
+fn fixed_str(field: &[c_char]) -> std::borrow::Cow<'_, str> {
+    let bytes: &[u8] = bytemuck::cast_slice(field);
+    let end = bytes.iter().position(|&b| b == 0).unwrap_or(bytes.len());
+    String::from_utf8_lossy(&bytes[..end])
 }
 
 #[cfg(feature = "cec")]
@@ -69,7 +81,9 @@ unsafe extern "C" fn on_alert(
     log::debug!(
         "CECInput::onAlert type: {} parameter: {}",
         get_alert_type_string(r#type as u32),
-        c_str(param.paramData.cast())
+        // SAFETY: libCEC passes a NUL-terminated string (or null) valid
+        // during the call.
+        unsafe { c_str(param.paramData.cast()) }
     );
 } // onAlert
 
@@ -113,7 +127,8 @@ unsafe extern "C" fn on_log_message(
 ) {
     // SAFETY: libCEC passes a valid message for the duration of the call.
     let text = unsafe { (*message).message };
-    log::debug!("CECInput::onLogMessage message: {}", c_str(text));
+    // SAFETY: libCEC passes a NUL-terminated string valid during the call.
+    log::debug!("CECInput::onLogMessage message: {}", unsafe { c_str(text) });
 } // onLogMessage
 
 #[cfg(feature = "cec-rpi")]
@@ -246,13 +261,18 @@ impl CecInput {
         for (i, adapter) in adapters.iter().take(num_adapters as usize).enumerate() {
             log::debug!(
                 "CEC adapter: {i} path: {} name: {}",
-                c_str(adapter.strComPath.as_ptr()),
-                c_str(adapter.strComName.as_ptr())
+                fixed_str(&adapter.strComPath),
+                fixed_str(&adapter.strComName)
             );
         }
 
+        // libCEC writes C strings into the zeroed descriptor; a name that
+        // filled the whole array would be read past it: cut it
+        if let Some(last) = adapters[0].strComName.last_mut() {
+            *last = 0;
+        }
         // SAFETY: the connection is valid; the port name is NUL-terminated
-        // (libCEC writes C strings into the zeroed descriptor).
+        // (its last byte at least).
         let opened = unsafe {
             libcec_open(
                 this.libcec,
