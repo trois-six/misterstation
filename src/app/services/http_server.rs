@@ -15,10 +15,12 @@
 //! a `Content-Length` (no chunked uploads: `411`), read on demand by the
 //! handler up to the limit it gives; `Expect: 100-continue` is answered
 //! when the handler reads the body. Reads time out after
-//! [`READ_TIMEOUT`], writes after [`WRITE_TIMEOUT`], so a stalled client
-//! holds the thread for a bounded time. [`Server::stop`] interrupts the
-//! `accept` and any exchange in progress (`shutdown(2)` on both sockets)
-//! and joins the thread.
+//! [`READ_TIMEOUT`], writes after [`WRITE_TIMEOUT`]; the whole head must
+//! arrive within [`HEAD_DEADLINE`], and a body at [`BODY_MIN_RATE`] (plus
+//! [`BODY_GRACE`]), so a client trickling bytes holds the thread for a
+//! bounded time too. [`Server::stop`] interrupts the `accept` and any
+//! exchange in progress (`shutdown(2)` on both sockets) and joins the
+//! thread.
 //!
 //! [`request`] is the matching minimal client (the Zaparoo calls and the
 //! tests).
@@ -29,7 +31,7 @@ use std::os::fd::AsRawFd;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::thread::JoinHandle;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 /// The largest request line plus headers.
 pub const MAX_HEAD: usize = 16 * 1024;
@@ -37,6 +39,27 @@ pub const MAX_HEAD: usize = 16 * 1024;
 pub const READ_TIMEOUT: Duration = Duration::from_secs(5);
 /// How long a write may wait for the client.
 pub const WRITE_TIMEOUT: Duration = Duration::from_secs(10);
+/// How long the whole request head may take to arrive.
+pub const HEAD_DEADLINE: Duration = Duration::from_secs(10);
+/// The slowest body accepted, in bytes per second...
+pub const BODY_MIN_RATE: usize = 64 * 1024;
+/// ...plus this time.
+pub const BODY_GRACE: Duration = Duration::from_secs(10);
+
+/// One read from the client, failing with `TimedOut` once `deadline` has
+/// passed (each read also waits at most [`READ_TIMEOUT`]).
+fn read_before(stream: &mut TcpStream, buf: &mut [u8], deadline: Instant) -> io::Result<usize> {
+    let left = deadline.saturating_duration_since(Instant::now());
+    if left.is_zero() {
+        return Err(io::ErrorKind::TimedOut.into());
+    }
+    stream.set_read_timeout(Some(left.min(READ_TIMEOUT)))?;
+    match stream.read(buf) {
+        // what an expired socket timeout gives on Linux
+        Err(e) if e.kind() == io::ErrorKind::WouldBlock => Err(io::ErrorKind::TimedOut.into()),
+        r => r,
+    }
+}
 
 /// One parsed request.
 #[derive(Debug, Clone, Default)]
@@ -158,6 +181,8 @@ pub struct Exchange<'a> {
     responded: bool,
     extra_headers: Vec<(String, String)>,
     stopping: &'a AtomicBool,
+    /// When the body must have arrived (set when it is first read).
+    body_deadline: Option<Instant>,
 }
 
 impl<'a> Exchange<'a> {
@@ -210,13 +235,16 @@ impl<'a> Exchange<'a> {
                 .map_err(BodyError::Io)?;
             done += n;
         }
+        let deadline = *self.body_deadline.get_or_insert_with(|| {
+            Instant::now() + BODY_GRACE + Duration::from_secs((total / BODY_MIN_RATE) as u64)
+        });
         let mut buf = [0u8; 8192];
         while done < total {
             if self.stopping() {
                 return Err(BodyError::Io(io::ErrorKind::Interrupted.into()));
             }
             let want = (total - done).min(buf.len());
-            let n = self.stream.read(&mut buf[..want]).map_err(BodyError::Io)?;
+            let n = read_before(self.stream, &mut buf[..want], deadline).map_err(BodyError::Io)?;
             if n == 0 {
                 return Err(BodyError::Io(io::ErrorKind::UnexpectedEof.into()));
             }
@@ -439,12 +467,13 @@ fn run(
     }
 }
 
-/// Reads the request head; the bytes read past it are returned too.
-fn read_head(stream: &mut TcpStream) -> Result<(Vec<u8>, Vec<u8>), u16> {
+/// Reads the request head, all of it before `deadline`; the bytes read
+/// past it are returned too.
+fn read_head(stream: &mut TcpStream, deadline: Instant) -> Result<(Vec<u8>, Vec<u8>), u16> {
     let mut buf = Vec::with_capacity(1024);
     let mut chunk = [0u8; 2048];
     loop {
-        let n = match stream.read(&mut chunk) {
+        let n = match read_before(stream, &mut chunk, deadline) {
             Ok(0) => return Err(0),
             Ok(n) => n,
             Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
@@ -516,11 +545,11 @@ pub fn parse_head(head: &[u8]) -> Result<Request, u16> {
 
 /// One connection: one request, one answer.
 fn serve(stream: &mut TcpStream, remote: SocketAddr, handler: &Handler, stopping: &AtomicBool) {
-    let _ = stream.set_read_timeout(Some(READ_TIMEOUT));
     let _ = stream.set_write_timeout(Some(WRITE_TIMEOUT));
     let _ = stream.set_nodelay(true);
 
-    let parsed = read_head(stream).and_then(|(head, rest)| Ok((parse_head(&head)?, rest)));
+    let parsed = read_head(stream, Instant::now() + HEAD_DEADLINE)
+        .and_then(|(head, rest)| Ok((parse_head(&head)?, rest)));
     let (mut req, leftover) = match parsed {
         Ok(p) => p,
         Err(0) => return,
@@ -546,6 +575,7 @@ fn serve(stream: &mut TcpStream, remote: SocketAddr, handler: &Handler, stopping
         responded: false,
         extra_headers: Vec::new(),
         stopping,
+        body_deadline: None,
     };
     handler(&mut ex);
     if !ex.responded {

@@ -148,10 +148,14 @@ unless stated.
   `Content-Length` (`411` for chunked uploads), `Expect: 100-continue`
   answered when the body is read, 1 MB text bodies, 8 MB partial
   gamelists, 1 GB media streamed to disk (`413` above), 5 s read and
-  10 s write timeouts, a refused body up to 1 MB drained so the client
-  reads the answer.
-* `stop` sets a flag, `shutdown(2)`s the listening socket (wakes
-  `accept`) and the connection being served, and joins the thread.
+  10 s write timeouts, the whole head within 10 s (`408`) and a body
+  at 64 KB/s at least (plus 10 s), so a client trickling bytes
+  (slowloris) holds the thread a bounded time, a refused body up to
+  1 MB drained so the client reads the answer.
+* `stop` sets a flag, `shutdown(2)`s the listening socket through a
+  descriptor of its own (`dup`: the thread may have closed its own
+  already, and its number may be another socket's) to wake `accept`,
+  and the connection being served, and joins the thread.
 * UI thread calls (`http_api::on_ui`) post a function with
   `UiThread::post`[^notifications] and wait up to 10 s, in 100 ms steps that check the
   stop flag. A function given up on before it started never runs (an

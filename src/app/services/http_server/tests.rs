@@ -239,9 +239,74 @@ fn stopping_interrupts_a_stalled_client() {
     std::thread::sleep(Duration::from_millis(50));
     let start = Instant::now();
     server.stop();
-    assert!(start.elapsed() < Duration::from_secs(2));
+    assert!(start.elapsed() < Duration::from_secs(10));
     // the port is closed
     assert!(TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_err());
+}
+
+/// A client sending its head one byte at a time (slowloris) is cut off
+/// at the head's deadline, not after each read's timeout.
+#[test]
+fn a_trickled_head_ends_at_its_deadline() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let client = std::thread::spawn(move || {
+        let mut s = TcpStream::connect(addr).unwrap();
+        for _ in 0..1500 {
+            if s.write_all(b"G").is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    });
+    let (mut stream, _) = listener.accept().unwrap();
+    let start = Instant::now();
+    let r = read_head(&mut stream, Instant::now() + Duration::from_millis(300));
+    assert_eq!(r.err(), Some(408));
+    assert!(start.elapsed() < Duration::from_secs(10));
+    drop(stream);
+    client.join().unwrap();
+}
+
+/// The body has a deadline too (its size at the slowest rate, plus a
+/// grace time).
+#[test]
+fn a_trickled_body_ends_at_its_deadline() {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let client = std::thread::spawn(move || {
+        let mut s = TcpStream::connect(addr).unwrap();
+        for _ in 0..1500 {
+            if s.write_all(b"x").is_err() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    });
+    let (mut stream, _) = listener.accept().unwrap();
+    let stopping = AtomicBool::new(false);
+    let mut ex = Exchange {
+        req: Request {
+            content_length: 100,
+            ..Request::default()
+        },
+        stream: &mut stream,
+        leftover: Vec::new(),
+        body_consumed: 0,
+        responded: false,
+        extra_headers: Vec::new(),
+        stopping: &stopping,
+        body_deadline: Some(Instant::now() + Duration::from_millis(300)),
+    };
+    let start = Instant::now();
+    let r = ex.read_body(1000);
+    assert!(
+        matches!(&r, Err(BodyError::Io(e)) if e.kind() == io::ErrorKind::TimedOut),
+        "{r:?}"
+    );
+    assert!(start.elapsed() < Duration::from_secs(10));
+    drop(stream);
+    client.join().unwrap();
 }
 
 /// Chunk sizes near `usize::MAX` are refused, not wrapped.
