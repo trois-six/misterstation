@@ -556,7 +556,7 @@ pub fn update(
     // SAFETY: sync(2) has no arguments.
     unsafe { libc::sync() };
     let _ = super::store::touch(&setup.tmp.join("downloader_needs_reboot_after_linux_update"));
-    super::REBOOT_PENDING.store(true, Ordering::Relaxed);
+    super::set_reboot_pending(&setup.tmp);
     Ok(LinuxUpdated {
         previous,
         version: release.version.clone(),

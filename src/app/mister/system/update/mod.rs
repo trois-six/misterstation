@@ -59,17 +59,75 @@ pub const STACK_SIZE: usize = 512 * 1024;
 /// How long a check or update waits for the clock (NTP) before giving up.
 pub const CLOCK_TIMEOUT: Duration = Duration::from_secs(90);
 
-/// Set once a file with `reboot: true` (`MiSTer`, `menu.rbf`) or a new
-/// Linux image was installed, until the system restarts.
+/// Set once a file with `reboot: true` (`MiSTer`, `menu.rbf`) is about to
+/// be installed, or a new Linux image was, until the system restarts.
 static REBOOT_PENDING: AtomicBool = AtomicBool::new(false);
+
+/// The file in `/tmp` (a tmpfs, empty after a reboot) that keeps
+/// [`reboot_pending`] true when MiSTerStation restarts before the system
+/// does.
+pub const REBOOT_MARKER: &str = "misterstation_needs_reboot";
 
 /// Whether the system must restart before anything else: Main_MiSTer or
 /// its menu core was replaced. Main can no longer re-`exec` itself (its
 /// executable is a deleted inode) and would cold-reset the board on the
 /// next `load_core`, so nothing may ask Main to load a core until the
 /// restart, which must go through init ([`reboot_via_init`]).
+///
+/// One atomic load; the first call of the process also looks for
+/// [`REBOOT_MARKER`] (one `stat`).
 pub fn reboot_pending() -> bool {
+    #[cfg(not(test))]
+    {
+        static MARKER_CHECKED: std::sync::Once = std::sync::Once::new();
+        MARKER_CHECKED.call_once(|| {
+            if reboot_marked(&Setup::system().tmp) {
+                REBOOT_PENDING.store(true, Ordering::Relaxed);
+            }
+        });
+    }
     REBOOT_PENDING.load(Ordering::Relaxed)
+}
+
+/// Whether `tmp` holds [`REBOOT_MARKER`].
+pub fn reboot_marked(tmp: &Path) -> bool {
+    tmp.join(REBOOT_MARKER).exists()
+}
+
+/// Makes [`reboot_pending`] true, also for a later MiSTerStation process
+/// ([`REBOOT_MARKER`] in `tmp`).
+pub fn set_reboot_pending(tmp: &Path) {
+    mark_reboot(&REBOOT_PENDING, tmp);
+}
+
+fn mark_reboot(flag: &AtomicBool, tmp: &Path) {
+    flag.store(true, Ordering::Relaxed);
+    if let Err(e) = store::touch(&tmp.join(REBOOT_MARKER)) {
+        log::warn!("MiSTer: cannot write the restart marker: {e}");
+    }
+}
+
+/// The progress of [`run_update`]: sets [`reboot_pending`] as soon as the
+/// importer is about to replace a `reboot: true` file.
+struct RebootWatch<'a> {
+    inner: &'a dyn Progress,
+    flag: &'a AtomicBool,
+    tmp: &'a Path,
+}
+
+impl Progress for RebootWatch<'_> {
+    fn step(&self, title: &str) {
+        self.inner.step(title);
+    }
+
+    fn item(&self, text: &str, percent: i32) {
+        self.inner.item(text, percent);
+    }
+
+    fn reboot_needed(&self) {
+        mark_reboot(self.flag, self.tmp);
+        self.inner.reboot_needed();
+    }
 }
 
 /// Where the updater works.
@@ -175,6 +233,12 @@ pub fn acquire_lock(setup: &Setup) -> Result<RunLock, UpdateError> {
         return Err(UpdateError::Busy(who.to_owned()));
     }
     Ok(RunLock { _file: file })
+}
+
+/// Runs `f` holding the run lock ([`acquire_lock`]): the Linux update.
+pub fn with_run_lock<T>(setup: &Setup, f: impl FnOnce() -> T) -> Result<T, UpdateError> {
+    let _lock = acquire_lock(setup)?;
+    Ok(f())
 }
 
 /// Reads the configuration and the connected drives.
@@ -283,6 +347,14 @@ pub fn run_update(
     };
     let roots = setup.roots.clone();
     let map = move |p: &str| map_path(&roots, p);
+    // Quality fix: the flag was set when the whole update had ended (and
+    // never when saving the store failed), so a core launched while it
+    // ran, after `MiSTer` was replaced, cold-reset the board
+    let progress = RebootWatch {
+        inner: progress,
+        flag: &REBOOT_PENDING,
+        tmp: &setup.tmp,
+    };
     let env = importer::Env {
         config: &config,
         fetcher,
@@ -292,12 +364,12 @@ pub fn run_update(
         map: &map,
         tmp_dir: setup.tmp.clone(),
         cancel,
-        progress,
+        progress: &progress,
         skip_free_space_checks: setup.skip_free_space_checks,
     };
     let report = importer::run(&env, &store_paths(&config)).map_err(UpdateError::Run)?;
     if report.needs_reboot {
-        REBOOT_PENDING.store(true, Ordering::Relaxed);
+        set_reboot_pending(&setup.tmp);
     }
     let linux = if config.update_linux {
         linux_offer(&report.installed_dbs, &setup.roots.root)

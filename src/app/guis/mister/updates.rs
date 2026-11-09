@@ -224,23 +224,27 @@ impl UpdatesBackend for SystemUpdates {
                 .spawn(move || {
                     let setup = Setup::system();
                     let base = setup.roots.media_fat.to_string_lossy().into_owned();
-                    let result = config::read(&setup.ini, &base)
-                        .map_err(|e| LinuxError::Failed(e.to_string()))
-                        .and_then(|c| {
+                    let failed = |e: &dyn std::fmt::Display| LinuxError::Failed(e.to_string());
+                    // Quality fix: the Linux update took no run lock, so
+                    // Downloader, Update_All or another update could write
+                    // linux/ and u-boot at the same time
+                    let result = update::with_run_lock(&setup, || {
+                        let c = config::read(&setup.ini, &base).map_err(|e| failed(&e))?;
+                        let fetcher =
                             update::fetch::NetFetcher::new(c.downloader_timeout, &c.http_proxy)
-                                .map_err(|e| LinuxError::Failed(e.to_string()))
-                        })
-                        .and_then(|fetcher| {
-                            linux::update(
-                                &LinuxSetup::system(),
-                                &release,
-                                &fetcher,
-                                &SevenZip,
-                                &RealSystem,
-                                &card,
-                                &cancel,
-                            )
-                        });
+                                .map_err(|e| failed(&e))?;
+                        linux::update(
+                            &LinuxSetup::system(),
+                            &release,
+                            &fetcher,
+                            &SevenZip,
+                            &RealSystem,
+                            &card,
+                            &cancel,
+                        )
+                    })
+                    .map_err(|e| failed(&e))
+                    .and_then(|r| r);
                     drop(card);
                     ui.post(move || done(result));
                 })

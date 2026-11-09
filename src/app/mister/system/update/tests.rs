@@ -617,6 +617,91 @@ fn cancelling_keeps_the_store_consistent() {
     assert_eq!(tree(&card), tree(&fresh));
 }
 
+/// Records, at each `reboot_needed`, whether `MiSTer` was already on the
+/// card.
+struct RebootProbe(PathBuf, std::sync::Mutex<Vec<bool>>);
+
+impl super::importer::Progress for RebootProbe {
+    fn step(&self, _: &str) {}
+    fn item(&self, _: &str, _: i32) {}
+    fn reboot_needed(&self) {
+        let present = self.0.join("MiSTer").exists();
+        self.1.lock().unwrap().push(present);
+    }
+}
+
+#[test]
+fn the_restart_is_flagged_before_main_is_replaced() {
+    let server = FixtureServer::start();
+    let t = tempfile::tempdir().unwrap();
+    let card = t.path().join("card");
+    std::fs::create_dir_all(&card).unwrap();
+    std::fs::write(card.join("downloader.ini"), STEPS[0]).unwrap();
+    let base = card.to_string_lossy().into_owned();
+    let mut cfg = config::read(&card.join("downloader.ini"), &base).unwrap();
+    cfg.base_path = base.clone();
+    cfg.base_system_path = base;
+    cfg.storage_priority = StoragePriority::Off;
+    let fetcher = NetFetcher::new(180, &server.proxy()).unwrap();
+    let cancel = AtomicBool::new(false);
+    let probe = RebootProbe(card.clone(), Default::default());
+    let identity = |p: &str| p.to_owned();
+    let env = Env {
+        config: &cfg,
+        fetcher: &fetcher,
+        space: &Statvfs,
+        drives: Vec::new(),
+        mounts: String::new(),
+        map: &identity,
+        tmp_dir: t.path().to_path_buf(),
+        cancel: &cancel,
+        progress: &probe,
+        skip_free_space_checks: true,
+    };
+    let paths = StorePaths {
+        system: card.clone(),
+        stem: "downloader".into(),
+    };
+    let r = importer::run(&env, &paths).unwrap();
+    assert!(r.needs_reboot);
+    // MiSTer and menu.rbf: told before they are put in place
+    let calls = probe.1.lock().unwrap().clone();
+    assert_eq!(calls.len(), 2, "{calls:?}");
+    assert!(!calls[0], "MiSTer was replaced before the flag");
+    assert!(card.join("MiSTer").is_file());
+
+    // the flag survives a restart of the frontend through its marker
+    let tmp = t.path().join("tmp");
+    std::fs::create_dir_all(&tmp).unwrap();
+    assert!(!super::reboot_marked(&tmp));
+    let flag = AtomicBool::new(false);
+    let watch = super::RebootWatch {
+        inner: &NoProgress,
+        flag: &flag,
+        tmp: &tmp,
+    };
+    super::importer::Progress::reboot_needed(&watch);
+    assert!(flag.load(Ordering::Relaxed));
+    assert!(super::reboot_marked(&tmp));
+}
+
+#[test]
+fn the_linux_update_waits_for_no_other_update() {
+    let t = tempfile::tempdir().unwrap();
+    let setup = super::Setup::for_roots(super::Roots::under(t.path()));
+    std::fs::create_dir_all(&setup.roots.proc_dir).unwrap();
+    let held = super::acquire_lock(&setup).unwrap();
+    let ran = std::cell::Cell::new(false);
+    assert!(matches!(
+        super::with_run_lock(&setup, || ran.set(true)),
+        Err(super::UpdateError::Busy(_))
+    ));
+    assert!(!ran.get());
+    drop(held);
+    super::with_run_lock(&setup, || ran.set(true)).unwrap();
+    assert!(ran.get());
+}
+
 #[test]
 fn only_distribution_offers_a_linux_release() {
     let t = tempfile::tempdir().unwrap();

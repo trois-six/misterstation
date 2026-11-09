@@ -51,6 +51,10 @@ pub trait Progress: Send + Sync {
     fn step(&self, title: &str);
     /// The file being processed and the overall percentage (0 to 100).
     fn item(&self, text: &str, percent: i32);
+    /// A file that needs a restart (`reboot: true`: `MiSTer`, `menu.rbf`)
+    /// is about to be put in place: from now on Main_MiSTer must not load
+    /// a core (see `update::reboot_pending`).
+    fn reboot_needed(&self) {}
 }
 
 /// No progress reporting.
@@ -817,6 +821,11 @@ impl<'e, 'a> Run<'e, 'a> {
                 &mut |_| {},
             )
             .and_then(|_| {
+                if pkg.desc.is_true("reboot") {
+                    // before Main's executable is replaced, not once the
+                    // whole update ended: nothing may load a core from now
+                    self.env.progress.reboot_needed();
+                }
                 finalize_install(&temp, &target, pkg.backup_path().as_deref())
                     .map_err(FetchError::Io)
             });
@@ -1397,6 +1406,10 @@ impl<'e, 'a> Run<'e, 'a> {
             }
             if fetch::md5_file(Path::new(path)).as_deref() == Some(pkg.hash()) {
                 let target = pkg.full_path();
+                if pkg.desc.is_true("reboot") {
+                    // see `fetch_file`
+                    self.env.progress.reboot_needed();
+                }
                 if *path == target || finalize_install(path, &target, backup.as_deref()).is_ok() {
                     self.out.installed.push((db_id.to_owned(), pkg));
                     continue;

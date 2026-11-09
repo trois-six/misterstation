@@ -134,8 +134,14 @@ entry point the GUIs need.
   (installing it is a separate, confirmed step).
 * `reboot_via_init()`: `sync()`, `kill(1, SIGTERM)`; BusyBox init runs
   `rcK` and unmounts before rebooting (study, "Power").
-* `reboot_pending()`: true once `MiSTer`, `menu.rbf` (any file with
-  `reboot: true`) or a Linux image was installed.
+* `reboot_pending()`: true from the moment `MiSTer`, `menu.rbf` (any
+  file with `reboot: true`) is about to be put in place, while the update
+  still runs (the importer's `Progress::reboot_needed`), or once a Linux
+  image was installed, until the system restarts. It was only set when
+  the whole update had succeeded (quality review H5): a core launched
+  during the update, after `MiSTer` was replaced, cold-reset the board.
+  `/tmp/misterstation_needs_reboot` keeps it for a MiSTerStation process
+  started again before the reboot (one `stat`, at the first call).
 * `linux::update(&LinuxSetup, &Release, fetcher, &SevenZip, &RealSystem,
   progress, cancel)`: the Linux update (see [below](#linux-image-update)).
   `linux::remove_previous` frees the kept image once the new one booted.
@@ -299,10 +305,12 @@ presence.
 
 ## Concurrency
 
-`run_update` takes `/tmp/misterstation-update.lock` (`flock`) and refuses
-while a process whose command line contains `update_all`, `downloader` or
-`/update.sh` runs (Update_All or Downloader launched from Main's Scripts
-menu).
+`run_update`, and the Linux update (`with_run_lock`), take
+`/tmp/misterstation-update.lock` (`flock`) and refuse while a process
+whose command line contains `update_all`, `downloader` or `/update.sh`
+runs (Update_All or Downloader launched from Main's Scripts menu). The
+Linux update took no lock before (quality review M13), so it could write
+`linux/` and u-boot while Downloader did.
 
 # Deviations
 
