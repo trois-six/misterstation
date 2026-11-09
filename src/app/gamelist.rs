@@ -157,6 +157,13 @@ fn find_or_create_file(
 /// replays the system's recovery entries (see
 /// [`save_to_gamelist_recovery`]).
 pub fn parse_gamelist(system: &SystemDataRef) {
+    // ES bug fixed: with AsyncFileIO, a reload (UPDATE GAMELISTS, a
+    // collection change) destroys the systems, which queues their "on
+    // exit" writes, then reads the gamelists at once: the old file was
+    // read, and its stale entries written back later. The pending write of
+    // this system's gamelist lands first.
+    wait_for_system_gamelist_writes(system);
+
     // Batocera: UPDATE GAMELISTS packs them first (see UpdateGamelists)
     if PACK_GAMELISTS.load(Ordering::Relaxed) {
         pack_gamelist(system);
@@ -1764,6 +1771,30 @@ fn take_pending_write(path: &str) -> Option<JoinHandle<()>> {
     Some(pending.swap_remove(i).1)
 }
 
+/// Blocks until the pending async writes of `system`'s gamelist have
+/// completed: those of either path `SystemData::get_gamelist_path` writes
+/// to (next to the games, or in `~/.emulationstation/gamelists`). Nothing
+/// but a lock when no write is pending.
+fn wait_for_system_gamelist_writes(system: &SystemData) {
+    let mine: Vec<(String, JoinHandle<()>)> = {
+        let mut pending = lock_pending_writes();
+        if pending.is_empty() {
+            return;
+        }
+        let next_to_games = system.get_root_folder().get_path().to_owned() + "/gamelist.xml";
+        let local =
+            crate::core::paths::user_es() + "/gamelists/" + system.get_name() + "/gamelist.xml";
+        let (mine, others) = std::mem::take(&mut *pending)
+            .into_iter()
+            .partition(|(path, _)| *path == next_to_games || *path == local);
+        *pending = others;
+        mine
+    };
+    for (_, f) in mine {
+        let _ = f.join();
+    }
+}
+
 /// `waitForGamelistWrites()`: blocks until all pending async gamelist
 /// writes have completed. Must be called before process exit to avoid data
 /// loss.
@@ -2088,6 +2119,32 @@ mod tests {
         );
         settings::set_bool("AsyncFileIO", false);
         ASYNC_SAVES.with_borrow_mut(Vec::clear);
+    }
+
+    /// ES bug fixed: a system loaded while its gamelist's asynchronous
+    /// write is pending reads the gamelist once the write landed.
+    #[test]
+    fn a_reload_reads_the_gamelist_after_its_pending_write() {
+        let env = setup(Some(ES_ONLY));
+        let new = ES_ONLY.replace("<playcount>2", "<playcount>7");
+        let path = format!("{}/gamelist.xml", env.roms);
+        // a slow write of the gamelist (an "on exit" save on a slow card)
+        let writer = {
+            let (path, new) = (path.clone(), new.clone());
+            std::thread::spawn(move || {
+                std::thread::sleep(std::time::Duration::from_millis(300));
+                file_system_util::write_file_atomic(&path, new.as_bytes()).unwrap();
+            })
+        };
+        lock_pending_writes().push((path, writer));
+
+        let system = env.system();
+
+        assert_eq!(
+            file(&system, "b.nes").metadata.borrow().get("playcount"),
+            "7"
+        );
+        assert!(lock_pending_writes().is_empty());
     }
 
     #[test]
