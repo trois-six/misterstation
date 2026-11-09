@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T02:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -38,6 +38,12 @@ sources:
 
 | Item | Fix |
 |---|---|
+| Unchecked texel gather in renderer/software.rs filter_row | measure `row[t]` against `get_unchecked` on the DE10-Nano; drop the unsafe if the cost is under about 1 % |
+| `meta_data` `Values::get` uses `from_utf8_unchecked` (checked is about 2x slower on a 10,000-game sort on x86) | measure on the DE10-Nano; drop the unsafe if the A9 shows under 1 % |
+| Fonts over 512 KB (CJK/Hangul fallbacks) and PDFs over 16 MB are still memory-mapped: a truncated or unplugged file faults (unsafe review S12) | read or stream them if the RAM allows |
+| core::sys on hardware: fbdev (FBIOGET_*, mapping, vsync), evdev hotplug, MrAudio / ALSA mixer, root remount rw/ro, the updater's loop mount, Bluetooth HCI reset, the timerfd armed at i64::MAX (layouts only checked under qemu-arm) | check on the DE10-Nano |
+| omxplayer through `Command` | check on a legacy Raspberry Pi: overlay placement, kill on stop |
+| FreeType FFI in font.rs | optional: a font/ft module whose glyphs borrow their face, so only it is allow-listed |
 | The 10 machine translations of "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED." | human review in scripts/locale-extra/*.po |
 | A 429 retry of a UI-thread scrape (HfsDB, IGDB, ArcadeDB) starts up to `UI_POLL_MS` (2 s) after its deadline | ask `power_saver::wake_in` for the retry deadline if it matters |
 | Anonymous FTP uploads are allowed again between a Linux update's reboot and MiSTerStation's first start | none planned (same window as the other saved settings) |
