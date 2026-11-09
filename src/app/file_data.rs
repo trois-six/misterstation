@@ -640,6 +640,20 @@ impl FileData {
         c.collection_file_name.borrow().clone()
     }
 
+    /// `getName() == name` for a file that is not a collection entry,
+    /// whose system's `ShowFilenames` is `show_filenames`, without
+    /// building the name (see [`FileData::get_name`]).
+    pub(crate) fn has_name(&self, name: &str, show_filenames: bool) -> bool {
+        debug_assert!(self.collection.is_none());
+        if self.r#type != FileType::Placeholder
+            && show_filenames
+            && self.parent.borrow().strong_count() > 0
+        {
+            return self.get_display_name() == name;
+        }
+        self.metadata.borrow().get("name") == name
+    }
+
     /// `getSortName()`.
     pub fn get_sort_name(&self) -> String {
         let md = self.metadata.borrow();

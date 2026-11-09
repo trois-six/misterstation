@@ -172,14 +172,27 @@ fn file_names_instead_of_names() {
     let env = setup();
     let s = add_system(&env, "nes", &["game (USA).nes", "sub/x.nes"]);
     let game = child(&s, "game (USA)");
+    // `has_name` answers as `get_name() ==`, without building the name
+    let same = |name: &str| {
+        assert_eq!(
+            game.has_name(name, s.get_show_filenames()),
+            game.get_name() == name
+        );
+    };
     game.metadata.borrow_mut().set("name", "Pretty Name");
     assert_eq!(game.get_name(), "Pretty Name");
+    same("Pretty Name");
+    same("game (USA)");
     settings::set_bool("ShowFilenames", true);
     assert_eq!(game.get_name(), "game (USA)");
+    same("Pretty Name");
+    same("game (USA)");
     // the root keeps the system's name
     assert_eq!(s.get_root_folder().get_name(), "nes full");
     system_conf::set("nes.ShowFilenames", "0");
     assert_eq!(game.get_name(), "Pretty Name");
+    same("Pretty Name");
+    same("game (USA)");
 }
 
 #[test]

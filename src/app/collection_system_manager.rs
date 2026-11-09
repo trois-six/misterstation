@@ -2545,6 +2545,8 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
                 let files = sys
                     .get_root_folder()
                     .get_files_recursive(FileType::Game.mask(), false);
+                // the system's `ShowFilenames` (a settings lookup), once
+                let show_filenames = sys.get_show_filenames();
 
                 for game in &files {
                     // Batocera: a group system's own games only; its child
@@ -2557,7 +2559,7 @@ fn populate_auto_collection(sys_data: &mut CollectionSystemData) {
                     {
                         continue;
                     }
-                    let mut include = include_file_in_auto_collections(game);
+                    let mut include = include_listed_file(game, show_filenames);
                     match sys_decl.r#type {
                         CollectionSystemType::AutoLastPlayed => {
                             include = include && game.metadata.borrow().get("playcount") > "0";
@@ -3134,6 +3136,14 @@ fn include_file_in_auto_collections(file: &FileData) -> bool {
     // if/when there are more in the future, maybe this can be a more complex method, with a proper list
     // but for now a simple string comparison is more performant
     file.get_name() != "kodi" && file.get_system().is_game_system()
+}
+
+/// [`include_file_in_auto_collections`] of a game of a game system whose
+/// `ShowFilenames` is `show_filenames`, for the population loop: the name
+/// compared without building it (`getName()` looks the setting up and
+/// copies the name for every game: 1.5 k instructions each).
+fn include_listed_file(file: &FileData, show_filenames: bool) -> bool {
+    !file.has_name("kodi", show_filenames) && file.get_system().is_game_system()
 }
 
 /// Whether the extension of `game` (lower-cased, without the dot) is one of

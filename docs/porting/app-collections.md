@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:30:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -500,6 +500,7 @@ in fakes) to:
 | `populateCustomCollection` copies the all-games map; `addRandomGames` copies the exclusion map | short borrows of the maps | same lookups, no copy |
 | `CollectionFileData` deleted on a random clash: `delete newGame` | `FileData::destroy()` (removes it from the index again) | same bookkeeping |
 | `toggleGameInCollection` runs inline | deferred to the end of the current event | re-entrancy (see above) |
+| `populateAutoCollection` calls `includeFileInAutoCollections` for every game, whose `getName() != "kodi"` looks the system's `ShowFilenames` up and copies the name | the system's `ShowFilenames` looked up once per system, the name compared in place (`FileData::has_name`, tested against `getName()`) | same games; 1.5 k instructions per game and collection: 55 M of the main thread's start-up with 20,010 games and "all games" and favorites on (wave 6, phase B) |
 | `setInfoPopup(new GuiInfoPopup(...))` for the edit mode, add / remove, double press and creation failure messages | Batocera's notifications (toasts), same texts and durations, translated | owner's decision (see "Collection messages as Batocera's notifications") |
 
 ## Verification
