@@ -617,6 +617,33 @@ fn cancelling_keeps_the_store_consistent() {
     assert_eq!(tree(&card), tree(&fresh));
 }
 
+#[test]
+fn only_distribution_offers_a_linux_release() {
+    let t = tempfile::tempdir().unwrap();
+    std::fs::write(t.path().join("MiSTer.version"), "260912").unwrap();
+    let db = |id: &str, version: &str| importer::InstalledDb {
+        db_id: id.into(),
+        linux: Some(
+            json::parse(
+                format!(
+                    r#"{{"url": "https://x/l.7z", "hash": "h", "size": 1, "version": "{version}"}}"#
+                )
+                .as_bytes(),
+            )
+            .unwrap(),
+        ),
+    };
+    // a third-party database first in the INI, Distribution unchanged
+    let installed = [db("my_db", "999999"), db("distribution_mister", "260912")];
+    assert_eq!(super::linux_offer(&installed, t.path()), None);
+    assert_eq!(super::linux_offer(&installed[..1], t.path()), None);
+    let installed = [db("my_db", "999999"), db("distribution_mister", "261012")];
+    assert_eq!(
+        super::linux_offer(&installed, t.path()),
+        Some(("260912".to_owned(), "261012".to_owned()))
+    );
+}
+
 /// Writes `text` at `path`, creating the folders.
 fn write_text_file(path: &Path, text: &str) {
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();

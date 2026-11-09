@@ -85,11 +85,16 @@ pub struct Release {
 }
 
 impl Release {
+    /// `None` when a field is missing or the URL is not one a database
+    /// file may have ([`super::db::is_url_valid`]).
     pub fn from_json(linux: &Json) -> Option<Self> {
         let version = linux.str_of("version")?;
         let chars: Vec<char> = version.chars().collect();
         Some(Self {
-            url: linux.str_of("url")?.to_owned(),
+            url: linux
+                .str_of("url")
+                .filter(|u| super::db::is_url_valid(u))?
+                .to_owned(),
             hash: linux.str_of("hash")?.to_owned(),
             size: linux.get("size")?.as_i64()?.max(0) as u64,
             version: chars[chars.len().saturating_sub(6)..].iter().collect(),
@@ -1076,6 +1081,18 @@ mod tests {
         )
         .unwrap();
         assert_eq!(Release::from_json(&j).unwrap().version, "261012");
+        for url in [
+            "http://192.168.1.2/b.7z",
+            "file:///media/fat/b.7z",
+            "https://localhost/b",
+        ] {
+            let j = super::super::json::parse(
+                format!(r#"{{"url": "{url}", "hash": "h", "size": 5, "version": "20261012"}}"#)
+                    .as_bytes(),
+            )
+            .unwrap();
+            assert_eq!(Release::from_json(&j), None, "{url}");
+        }
         assert_eq!(
             mem_available("MemAvailable:   1024 kB\n"),
             Some(1024 * 1024)

@@ -95,7 +95,7 @@ pub fn check(env: &Env, paths: &StorePaths, root: &Path) -> CheckReport {
                 continue;
             }
         };
-        if linux_offer.is_none() {
+        if linux_offer.is_none() && super::may_offer_linux(&opened.db.db_id) {
             linux_offer = opened.db.linux_version();
         }
         let mut metadata_required = false;

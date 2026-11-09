@@ -626,18 +626,15 @@ fn update_done(backend: &Arc<dyn UpdatesBackend>, outcome: &UpdateOutcome) {
     }
 }
 
-/// The release offered by an update: the `linux` entry of the database
-/// whose version the updater picked (`UpdateOutcome::linux`).
+/// The release offered by an update (`UpdateOutcome::linux`): the `linux`
+/// entry of Distribution, the only database allowed to offer one
+/// (`update::may_offer_linux`).
 #[cfg(any(feature = "mister-linux-update", test))]
 pub fn linux_release(outcome: &UpdateOutcome) -> Option<Release> {
     let (_, version) = outcome.linux.as_ref()?;
-    outcome
-        .report
-        .installed_dbs
-        .iter()
-        .filter_map(|d| d.linux.as_ref())
-        .filter_map(Release::from_json)
-        .find(|r| &r.version == version)
+    update::linux_entry(&outcome.report.installed_dbs)
+        .and_then(Release::from_json)
+        .filter(|r| &r.version == version)
 }
 
 /// Asks to restart now (`after_update`: right after the update that needs
@@ -1095,5 +1092,10 @@ mod tests {
         assert_eq!(release.version, "261001");
         assert_eq!(release.size, 126_000_000);
         assert!(linux_release(&report(false)).is_none());
+        // a third-party database's release is never offered, even with the
+        // version the updater named
+        let mut outcome = report(true);
+        outcome.report.installed_dbs[0].db_id = "my_custom_db".into();
+        assert!(linux_release(&outcome).is_none());
     }
 }

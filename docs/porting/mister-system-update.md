@@ -258,9 +258,11 @@ restart goes through init.
 `linux.rs`, feature `mister-linux-update`. The steps, from Downloader's
 Linux updater and the release's `updateboot`[^release], with guards:
 
-1. Offered by the first processed database (INI order) whose `linux`
-   version's last 6 characters differ from `/MiSTer.version`
-   (`linux_offer`).
+1. Offered by Distribution (`distribution_mister`) only, when its
+   `linux` version's last 6 characters differ from `/MiSTer.version`
+   (`linux_offer`; the other databases' `linux` entries are ignored, see
+   [the fixed bugs](#downloader-bugs-fixed)); a release whose URL is not
+   valid for a database file is not offered.
 2. **Refused** (nothing written) unless: `MemAvailable` ≥ 80 MiB, free
    space ≥ archive + 4 × archive + 64 MiB, `/media/fat` mounted from
    `<disk>p1`, `<disk>` and the u-boot partition (`p3` when it exists,
@@ -372,6 +374,14 @@ well-formed database.
   are refused past 64 MiB, a drive's store file too; downloads stop as
   soon as they pass their declared size (Downloader compared it at the
   end, after filling `/tmp` or the card).
+* The Linux image, kernel and bootloader are only offered from
+  Distribution's `linux` entry (`distribution_mister`, the id Update_All's
+  alternative main databases use too), as `MiSTer` and `menu.rbf` are
+  only accepted from it. Downloader takes any database's `linux` entry
+  (it only gives up when several have one), so a third-party database
+  could install its own kernel, root file system and u-boot with one
+  confirmation. A user who wants a Linux release from another database
+  now installs it by hand.
 * A store of the wrong shape (`"files": []`, `"external": 5`, a `null`
   database, here or on a drive) is repaired: those members start empty,
   as an unreadable store does, instead of failing the update after the

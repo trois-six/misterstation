@@ -300,7 +300,7 @@ pub fn run_update(
         REBOOT_PENDING.store(true, Ordering::Relaxed);
     }
     let linux = if config.update_linux {
-        linux_offer(&config, &report.installed_dbs, &setup.roots.root)
+        linux_offer(&report.installed_dbs, &setup.roots.root)
     } else {
         None
     };
@@ -315,26 +315,33 @@ pub fn run_update(
     })
 }
 
-/// The Linux release Downloader would install: the first processed
-/// database with a `linux` entry, in INI order, when its version differs
-/// from `/MiSTer.version`.
-pub fn linux_offer(
-    config: &Config,
-    installed: &[importer::InstalledDb],
-    root: &Path,
-) -> Option<(String, String)> {
-    let position = |id: &str| {
-        config
-            .databases
-            .iter()
-            .position(|d| d.id == id)
-            .unwrap_or(usize::MAX)
-    };
-    let mut with_linux: Vec<&importer::InstalledDb> =
-        installed.iter().filter(|d| d.linux.is_some()).collect();
-    with_linux.sort_by_key(|d| position(&d.db_id));
-    let first = with_linux.first()?;
-    let version = first.linux.as_ref()?.str_of("version")?;
+/// Whether a database may offer a Linux release (its `linux` entry).
+///
+/// Downloader bug fixed: Downloader takes the `linux` entry of any
+/// database (it only gives up when several have one), so a third-party
+/// database in `downloader.ini`, or whoever controls it, could install its
+/// own kernel, root file system and bootloader with one confirmation. As
+/// for `MiSTer` and `menu.rbf` ([`db::validate_path`]), only Distribution
+/// (`distribution_mister`, which Update_All's alternative main databases
+/// also use as their id) may: the others' `linux` entries are ignored.
+pub fn may_offer_linux(db_id: &str) -> bool {
+    db_id == config::DISTRIBUTION_MISTER_DB_ID
+}
+
+/// The `linux` entry of the processed database allowed to offer one
+/// ([`may_offer_linux`]).
+pub fn linux_entry(installed: &[importer::InstalledDb]) -> Option<&json::Json> {
+    installed
+        .iter()
+        .find(|d| may_offer_linux(&d.db_id))?
+        .linux
+        .as_ref()
+}
+
+/// The Linux release to offer: Distribution's `linux` entry
+/// ([`linux_entry`]), when its version differs from `/MiSTer.version`.
+pub fn linux_offer(installed: &[importer::InstalledDb], root: &Path) -> Option<(String, String)> {
+    let version = linux_entry(installed)?.str_of("version")?;
     let chars: Vec<char> = version.chars().collect();
     let short: String = chars[chars.len().saturating_sub(6)..].iter().collect();
     let current = check::current_linux_version(root);
