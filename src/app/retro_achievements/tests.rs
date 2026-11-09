@@ -12,11 +12,7 @@ use crate::app::system_data::SystemDataRef;
 
 /// A recorded response of `tests/fixtures/retroachievements/`.
 pub fn fixture(name: &str) -> String {
-    std::fs::read_to_string(format!(
-        "{}/tests/fixtures/retroachievements/{name}",
-        env!("CARGO_MANIFEST_DIR")
-    ))
-    .unwrap()
+    crate::test_support::fixture_string(&format!("retroachievements/{name}"))
 }
 
 /// The recorded responses, by request; the requests are logged (without

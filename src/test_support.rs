@@ -1,0 +1,152 @@
+//! Helpers shared by the unit tests (test builds only): a temporary home,
+//! ES's gamelist settings, the fixture files, the test screen geometries
+//! and the window pump. See `docs/development.md` ("Tests and global
+//! state" and "Test helpers").
+
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+#[cfg(feature = "sdl")]
+use crate::core::renderer::Geometry;
+use crate::core::settings;
+use crate::core::test_lock::{self, TestLock};
+use crate::core::utils::file_system_util;
+use crate::core::window;
+
+/// A temporary home: the test lock (the home path and the settings are
+/// process-wide), a temporary folder holding `.emulationstation`, made the
+/// home. The folder is removed when the value is dropped; the lock restores
+/// the previous home when the test's thread ends.
+pub struct TempHome {
+    _lock: TestLock,
+    dir: tempfile::TempDir,
+}
+
+impl TempHome {
+    pub fn new() -> Self {
+        let lock = test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir_all(dir.path().join(".emulationstation")).unwrap();
+        file_system_util::set_home_path(dir.path().to_str().unwrap());
+        Self { _lock: lock, dir }
+    }
+
+    /// The home folder.
+    pub fn path(&self) -> &Path {
+        self.dir.path()
+    }
+
+    /// The home folder, as ES's string paths.
+    pub fn path_str(&self) -> &str {
+        self.dir.path().to_str().unwrap()
+    }
+
+    /// `~/.emulationstation`.
+    pub fn es_dir(&self) -> PathBuf {
+        self.dir.path().join(".emulationstation")
+    }
+}
+
+/// The settings the gamelist tests share, all `false`: gamelists read
+/// synchronously from `gamelist.xml` and the ROM folders, no hidden
+/// files, no local art, no article skipping, no kid or kiosk mode and no
+/// forced filters (a test sets the others it depends on).
+pub fn set_gamelist_settings() {
+    for key in [
+        "ParseGamelistOnly",
+        "IgnoreGamelist",
+        "ShowHiddenFiles",
+        "AsyncFileIO",
+        "LocalArt",
+        "IgnoreLeadingArticles",
+        "ThreadedLoading",
+        "ForceKid",
+        "ForceKiosk",
+        "ForceDisableFilters",
+    ] {
+        settings::set_bool(key, false);
+    }
+}
+
+/// `tests/fixtures/<name>`.
+pub fn fixture_path(name: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/fixtures")
+        .join(name)
+}
+
+/// The text of `tests/fixtures/<name>`.
+pub fn fixture_string(name: &str) -> String {
+    let path = fixture_path(name);
+    std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// The bytes of `tests/fixtures/<name>`.
+pub fn fixture_bytes(name: &str) -> Vec<u8> {
+    let path = fixture_path(name);
+    std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// A 640x480 screen at (10, 20) in a 1000x800 window, turned by `rotate`
+/// quarter turns.
+#[cfg(feature = "sdl")]
+pub fn geometry(rotate: i32) -> Geometry {
+    Geometry {
+        window_width: 1000,
+        window_height: 800,
+        screen_width: 640,
+        screen_height: 480,
+        screen_offset_x: 10,
+        screen_offset_y: 20,
+        screen_rotate: rotate,
+    }
+}
+
+/// A 16x12 screen at (3, 5) in a 30x26 window, turned by `rotate` quarter
+/// turns (small enough to read back every pixel).
+#[cfg(any(
+    feature = "gl",
+    feature = "gl14",
+    feature = "gles1",
+    feature = "vulkan"
+))]
+pub fn small_geometry(rotate: i32) -> Geometry {
+    Geometry {
+        window_width: 30,
+        window_height: 26,
+        screen_width: 16,
+        screen_height: 12,
+        screen_offset_x: 3,
+        screen_offset_y: 5,
+        screen_rotate: rotate,
+    }
+}
+
+/// Runs the functions posted to the UI thread (`window::post_to_ui_thread`)
+/// until `done`, failing after 30 s (background runs: the hasher, the
+/// threaded scraper).
+pub fn run_posted_until(done: impl Fn() -> bool) {
+    let deadline = Instant::now() + Duration::from_secs(30);
+    loop {
+        if let Some(mut posted) = window::take_posted() {
+            window::process_posted_functions(&mut posted);
+        }
+        if done() {
+            return;
+        }
+        assert!(Instant::now() < deadline, "the run did not end");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
+/// Updates the window (16 ms steps, background calls finishing and their
+/// callbacks running) until `done`, failing after 20 s.
+pub fn pump_until(done: impl Fn() -> bool) {
+    let start = Instant::now();
+    while !done() {
+        assert!(start.elapsed() < Duration::from_secs(20), "timed out");
+        window::update(16);
+        window::flush_deferred();
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}

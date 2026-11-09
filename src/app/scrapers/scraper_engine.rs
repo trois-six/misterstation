@@ -900,11 +900,7 @@ pub(crate) mod test_server {
 
     /// A fixture of `tests/fixtures/scrapers/`.
     pub fn fixture(name: &str) -> Vec<u8> {
-        let path = format!(
-            "{}/tests/fixtures/scrapers/{name}",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
+        crate::test_support::fixture_bytes(&format!("scrapers/{name}"))
     }
 }
 

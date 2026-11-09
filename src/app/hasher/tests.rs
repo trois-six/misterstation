@@ -1,6 +1,5 @@
 use std::path::Path;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use super::*;
 use crate::app::system_data::{SystemData, SystemEnvironmentData};
@@ -290,25 +289,14 @@ fn archives_of_arcade_systems_are_not_extracted() {
 
 /// Runs the UI thread's posted functions until the run ends.
 fn wait_for_run_end() {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        if let Some(mut posted) = window::take_posted() {
-            window::process_posted_functions(&mut posted);
-        }
-        let ui_done = UI_RUNS.with(|r| r.borrow().is_empty());
-        if !is_running() && ui_done {
-            return;
-        }
-        assert!(Instant::now() < deadline, "the run did not end");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    crate::test_support::run_posted_until(|| {
+        !is_running() && UI_RUNS.with(|r| r.borrow().is_empty())
+    });
 }
 
 #[test]
 fn background_run() {
-    let _lock = crate::core::test_lock::lock();
-    let dir = tempfile::tempdir().unwrap();
-    crate::core::utils::file_system_util::set_home_path(dir.path().to_str().unwrap());
+    let dir = crate::test_support::TempHome::new();
     let roms = dir.path().join("roms");
     std::fs::create_dir_all(&roms).unwrap();
     write(&roms, "abc.nes", b"abc");

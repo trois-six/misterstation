@@ -2033,7 +2033,7 @@ pub(crate) mod test_util {
     use crate::app::system_data::{SystemData, SystemDataRef, SystemEnvironmentData};
     use crate::core::async_handle::{AsyncHandle, AsyncHandleStatus};
     use crate::core::settings;
-    use crate::core::utils::file_system_util::{set_home_path, test_home_lock};
+    use crate::test_support::TempHome;
 
     use super::ScraperSearchParams;
 
@@ -2182,27 +2182,19 @@ pub(crate) mod test_util {
     /// A temporary home (the process-wide home path and settings are
     /// locked for the duration of the test).
     pub struct Home {
-        _lock: crate::core::test_lock::TestLock,
-        _dir: tempfile::TempDir,
+        _dir: TempHome,
         pub home: String,
     }
 
     pub fn home() -> Home {
-        let lock = test_home_lock();
-        let dir = tempfile::tempdir().unwrap();
-        let home = dir.path().to_str().unwrap().to_owned();
-        std::fs::create_dir_all(format!("{home}/.emulationstation")).unwrap();
-        set_home_path(&home);
+        let dir = TempHome::new();
+        let home = dir.path_str().to_owned();
         settings::set_bool("LocalArt", false);
         settings::set_bool("ScrapeRatings", true);
         settings::set_string("Scraper", "TheGamesDB");
         settings::set_int("ScraperResizeWidth", 400);
         settings::set_int("ScraperResizeHeight", 0);
-        Home {
-            _lock: lock,
-            _dir: dir,
-            home,
-        }
+        Home { _dir: dir, home }
     }
 
     /// A system (built as a collection: no ROM folder scan) and one of its

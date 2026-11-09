@@ -2302,12 +2302,7 @@ mod tests {
     use std::thread::JoinHandle;
 
     fn fixture(name: &str) -> String {
-        fs::read_to_string(
-            Path::new(env!("CARGO_MANIFEST_DIR"))
-                .join("tests/fixtures/mister-system")
-                .join(name),
-        )
-        .unwrap()
+        crate::test_support::fixture_string(&format!("mister-system/{name}"))
     }
 
     // ---- encodings and parsers ----

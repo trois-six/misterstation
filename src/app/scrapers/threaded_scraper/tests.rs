@@ -9,18 +9,9 @@ use crate::core::settings;
 
 /// Runs the UI thread's posted functions until the run ends.
 fn wait_for_run_end() {
-    let deadline = Instant::now() + Duration::from_secs(30);
-    loop {
-        if let Some(mut posted) = window::take_posted() {
-            window::process_posted_functions(&mut posted);
-        }
-        let ui_done = UI_RUNS.with(|r| r.borrow().is_empty());
-        if !is_running() && ui_done {
-            return;
-        }
-        assert!(Instant::now() < deadline, "the run did not end");
-        std::thread::sleep(Duration::from_millis(2));
-    }
+    crate::test_support::run_posted_until(|| {
+        !is_running() && UI_RUNS.with(|r| r.borrow().is_empty())
+    });
 }
 
 fn game_xml(base: &str) -> String {

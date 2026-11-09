@@ -1457,26 +1457,20 @@ pub fn shell_quote(value: &str) -> Cow<'_, str> {
 mod tests {
     use super::*;
     use crate::core::settings;
+    use crate::test_support::TempHome;
 
     /// The test lock and settings from an empty home.
-    struct Env {
-        _lock: test_lock::TestLock,
-        home: tempfile::TempDir,
-    }
+    struct Env(TempHome);
 
     impl Env {
         fn new() -> Self {
-            let lock = fs::test_home_lock();
-            let home = tempfile::tempdir().unwrap();
-            fs::set_home_path(home.path().to_str().unwrap());
+            let home = TempHome::new();
             settings::reset();
-            Self { _lock: lock, home }
+            Self(home)
         }
 
         fn es_dir(&self) -> std::path::PathBuf {
-            let dir = self.home.path().join(".emulationstation");
-            std::fs::create_dir_all(&dir).unwrap();
-            dir
+            self.0.es_dir()
         }
     }
 

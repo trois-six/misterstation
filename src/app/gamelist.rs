@@ -1881,15 +1881,7 @@ mod tests {
             fs::write(format!("{roms}/gamelist.xml"), g).unwrap();
         }
         file_system_util::set_home_path(&home);
-        for (k, v) in [
-            ("ParseGamelistOnly", false),
-            ("IgnoreGamelist", false),
-            ("ShowHiddenFiles", false),
-            ("AsyncFileIO", false),
-            ("LocalArt", false),
-        ] {
-            settings::set_bool(k, v);
-        }
+        crate::test_support::set_gamelist_settings();
         settings::set_string("SaveGamelistsMode", "on exit");
         Env {
             _lock: lock,

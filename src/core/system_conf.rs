@@ -450,25 +450,19 @@ pub fn set_system_override(system: &str, name: &str, value: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::test_lock;
+    use crate::test_support::TempHome;
 
     /// The test lock, and a settings instance created from an empty home.
     struct Env {
-        _lock: test_lock::TestLock,
-        _home: tempfile::TempDir,
+        _home: TempHome,
     }
 
     impl Env {
         fn new() -> Self {
-            let lock = file_system_util::test_home_lock();
-            let home = tempfile::tempdir().unwrap();
-            file_system_util::set_home_path(home.path().to_str().unwrap());
+            let home = TempHome::new();
             settings::reset();
             let _ = get("create the instance");
-            Self {
-                _lock: lock,
-                _home: home,
-            }
+            Self { _home: home }
         }
     }
 

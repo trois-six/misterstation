@@ -322,7 +322,6 @@ impl<St: Send + 'static> Loaded<St> {
 pub(crate) mod test_util {
     use std::cell::RefCell;
     use std::rc::Rc;
-    use std::time::{Duration, Instant};
 
     use crate::app::guis::gui_settings::GuiSettings;
     use crate::app::guis::gui_settings::test_util::{Env, KEY_A, KEY_B};
@@ -361,20 +360,7 @@ pub(crate) mod test_util {
         })
     }
 
-    /// Updates the window until `done` (background calls finish and their
-    /// callbacks run), failing after 10 s.
-    pub fn pump_until(done: impl Fn() -> bool) {
-        let start = Instant::now();
-        loop {
-            window::update(16);
-            window::flush_deferred();
-            if done() {
-                return;
-            }
-            assert!(start.elapsed() < Duration::from_secs(10), "timed out");
-            std::thread::sleep(Duration::from_millis(1));
-        }
-    }
+    pub use crate::test_support::pump_until;
 
     /// The menu of a settings GUI.
     fn menu_of(gui: &ComponentRef) -> Rc<RefCell<MenuComponent>> {

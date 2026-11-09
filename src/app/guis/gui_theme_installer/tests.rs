@@ -1,5 +1,4 @@
 use std::cell::{Cell, RefCell};
-use std::time::{Duration, Instant};
 
 use super::*;
 use crate::app::content_installer::wait_idle;
@@ -10,21 +9,11 @@ use crate::app::scrapers::scraper_engine::test_server::{Reply, Server};
 use crate::core::components::i_list::IListComponent;
 use crate::core::system_conf;
 use crate::core::utils::zip::test_zip::{Member, build};
+use crate::test_support::pump_until;
 
 thread_local! {
     /// `is_connected`'s answer in the tests of this thread.
     pub(super) static CONNECTED: Cell<Option<bool>> = const { Cell::new(Some(true)) };
-}
-
-/// Updates the window until `done` or a timeout.
-fn pump_until(done: impl Fn() -> bool) {
-    let start = Instant::now();
-    while !done() {
-        assert!(start.elapsed() < Duration::from_secs(20), "timed out");
-        window::update(16);
-        window::flush_deferred();
-        std::thread::sleep(Duration::from_millis(2));
-    }
 }
 
 /// The menu of the top GUI (a `GuiSettings`).

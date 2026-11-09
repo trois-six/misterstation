@@ -4,7 +4,6 @@
 use std::cell::RefCell;
 use std::fs;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use super::*;
 use crate::app::guis::gui_settings::test_util::{
@@ -16,6 +15,7 @@ use crate::core::components::menu_component::MenuComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::test_support::pump_until;
 
 // ---- fakes ----
 
@@ -57,15 +57,6 @@ fn backend(bt: &Rc<FakeBt>, roots: Roots) -> Backend {
 
 fn update() {
     window::update(16);
-}
-
-fn pump_until(done: impl Fn() -> bool) {
-    let start = Instant::now();
-    while !done() {
-        assert!(start.elapsed() < Duration::from_secs(10), "timed out");
-        update();
-        std::thread::sleep(Duration::from_millis(1));
-    }
 }
 
 fn top_menu<S: Screen>() -> Rc<RefCell<MenuComponent>> {

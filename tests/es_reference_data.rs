@@ -15,7 +15,6 @@ use misterstation::core::input_config::{
     Input, InputConfig, InputType, input_type_to_string, string_to_input_type,
 };
 use misterstation::core::mame_names;
-use misterstation::core::utils::file_system_util as fsu;
 use misterstation::core::utils::pugixml::XmlDocument;
 use misterstation::core::utils::xml_writer::{Document, Element, Node};
 use rand::Rng;
@@ -42,16 +41,6 @@ fn list_type(name: &str) -> MetaDataListType {
     } else {
         FolderMetadata
     }
-}
-
-/// The same home on both sides (MD_PATH values use `~/`).
-const HOME: &str = "/es-reference-home";
-
-fn start() -> Option<Harness> {
-    let mut es = Harness::start()?;
-    es.ok("fs.sethome", &[HOME]);
-    fsu::set_home_path(HOME);
-    Some(es)
 }
 
 // MetaData ------------------------------------------------------------------------
@@ -120,7 +109,7 @@ fn random_metadata_xml(rng: &mut StdRng, tag: &str) -> String {
 
 #[test]
 fn meta_data() {
-    let Some(mut es) = start() else {
+    let Some(mut es) = Harness::start_with_shared_home() else {
         return;
     };
     let mut diff = Diff::new("MetaData");
@@ -264,7 +253,7 @@ fn meta_data() {
 
 #[test]
 fn platform_ids() {
-    let Some(mut es) = start() else {
+    let Some(mut es) = Harness::start_with_shared_home() else {
         return;
     };
     let mut diff = Diff::new("PlatformIds");
@@ -352,7 +341,7 @@ fn random_input_config(rng: &mut StdRng) -> String {
 
 #[test]
 fn input_config() {
-    let Some(mut es) = start() else {
+    let Some(mut es) = Harness::start_with_shared_home() else {
         return;
     };
     let mut diff = Diff::new("InputConfig");
@@ -512,7 +501,7 @@ fn resource_values(file: &str, tag: &str) -> Vec<String> {
 
 #[test]
 fn mame_names() {
-    let Some(mut es) = start() else {
+    let Some(mut es) = Harness::start_with_shared_home() else {
         return;
     };
     let mut diff = Diff::new("MameNames");

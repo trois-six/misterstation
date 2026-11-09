@@ -340,18 +340,7 @@ impl EffectPass {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    fn geometry(rotate: i32) -> Geometry {
-        Geometry {
-            window_width: 30,
-            window_height: 26,
-            screen_width: 16,
-            screen_height: 12,
-            screen_offset_x: 3,
-            screen_offset_y: 5,
-            screen_rotate: rotate,
-        }
-    }
+    use crate::test_support::small_geometry as geometry;
 
     #[test]
     fn scanline_rows_follow_the_screen_for_every_rotation() {

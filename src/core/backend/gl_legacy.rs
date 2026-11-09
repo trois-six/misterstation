@@ -908,18 +908,7 @@ mod tests {
     use crate::core::math::Vec2;
     use crate::core::renderer::TextureRef;
     use crate::core::renderer::{Geometry, Vertex};
-
-    fn geometry(rotate: i32) -> Geometry {
-        Geometry {
-            window_width: 1000,
-            window_height: 800,
-            screen_width: 640,
-            screen_height: 480,
-            screen_offset_x: 10,
-            screen_offset_y: 20,
-            screen_rotate: rotate,
-        }
-    }
+    use crate::test_support::geometry;
 
     #[test]
     fn blend_factors_and_texture_types_map_to_gl() {

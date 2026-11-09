@@ -6,28 +6,25 @@ use std::sync::mpsc;
 
 use super::*;
 use crate::app::scrapers::scraper_engine::test_server::{Reply, Server};
-use crate::core::test_lock;
 use crate::core::utils::zip::test_zip::{Member, build};
+use crate::test_support::TempHome;
 
-/// The test lock and a home folder with `~/.emulationstation`.
+/// The test lock and a home folder with `~/.emulationstation/themes`.
 struct Env {
-    _lock: test_lock::TestLock,
-    home: tempfile::TempDir,
+    home: TempHome,
 }
 
 impl Env {
     fn new() -> Self {
-        let lock = test_lock::lock();
-        let home = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(home.path().join(".emulationstation/themes")).unwrap();
-        fs::set_home_path(home.path().to_str().unwrap());
+        let home = TempHome::new();
+        std::fs::create_dir_all(home.es_dir().join("themes")).unwrap();
         // a previous test's posted work
         let _ = window::take_posted();
-        Self { _lock: lock, home }
+        Self { home }
     }
 
     fn themes(&self) -> std::path::PathBuf {
-        self.home.path().join(".emulationstation/themes")
+        self.home.es_dir().join("themes")
     }
 }
 

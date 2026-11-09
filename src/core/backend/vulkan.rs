@@ -610,18 +610,7 @@ impl Drop for VulkanBackend {
 #[cfg(test)]
 mod unit_tests {
     use super::*;
-
-    fn geometry(rotate: i32) -> Geometry {
-        Geometry {
-            window_width: 1000,
-            window_height: 800,
-            screen_width: 640,
-            screen_height: 480,
-            screen_offset_x: 10,
-            screen_offset_y: 20,
-            screen_rotate: rotate,
-        }
-    }
+    use crate::test_support::geometry;
 
     const EXTENT: vk::Extent2D = vk::Extent2D {
         width: 1000,

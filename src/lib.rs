@@ -7,6 +7,8 @@
 
 pub mod app;
 pub mod core;
+#[cfg(test)]
+pub(crate) mod test_support;
 
 /// The measurement harness counts every allocation (feature `perf-stats`,
 /// see `core::perf_stats`).

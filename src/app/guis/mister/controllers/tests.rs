@@ -3,7 +3,6 @@
 use std::cell::{Cell, RefCell};
 use std::fs;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
 
 use super::*;
 use crate::app::guis::gui_settings::test_util::{Env, KEY_A, labels, top_is, with_top};
@@ -13,19 +12,7 @@ use crate::core::components::text_component::TextComponent;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::input_config::{Input, InputType};
 use crate::core::input_manager::mister_map::xbox360_caps;
-
-fn update() {
-    window::update(16);
-}
-
-fn pump_until(done: impl Fn() -> bool) {
-    let start = Instant::now();
-    while !done() {
-        assert!(start.elapsed() < Duration::from_secs(10), "timed out");
-        update();
-        std::thread::sleep(Duration::from_millis(1));
-    }
-}
+use crate::test_support::pump_until;
 
 fn select(menu: &Rc<RefCell<MenuComponent>>, label: &str) {
     let i = labels(menu)

@@ -16,6 +16,7 @@ use crate::core::components::i_list::IListComponent;
 use crate::core::components::multi_line_menu_entry::MultiLineMenuEntry;
 use crate::core::installation;
 use crate::core::utils::file_system_util as fs;
+use crate::test_support::pump_until;
 
 /// A Batocera installation in a home of its own (`<env>/system`, its
 /// `batocera.conf` empty), `emulationstation.ini` moving the folders
@@ -70,17 +71,6 @@ fn close_top() {
     let id = top().borrow().id();
     gui_settings::delete_gui(id);
     window::flush_deferred();
-}
-
-/// Updates the window until `done` or a timeout.
-fn pump_until(done: impl Fn() -> bool) {
-    let start = Instant::now();
-    while !done() {
-        assert!(start.elapsed() < Duration::from_secs(20), "timed out");
-        window::update(16);
-        window::flush_deferred();
-        std::thread::sleep(Duration::from_millis(2));
-    }
 }
 
 /// Updates the window until the busy popup of a `T` call is gone.

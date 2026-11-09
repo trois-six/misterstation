@@ -1517,9 +1517,7 @@ fn term_signal_is_a_quit_request_that_wakes_the_wait() {
 
 #[test]
 fn startup_language_follows_the_installation() {
-    let _lock = test_home_lock();
-    let home = tempfile::tempdir().unwrap();
-    crate::core::utils::file_system_util::set_home_path(home.path().to_str().unwrap());
+    let home = crate::test_support::TempHome::new();
     settings::reset();
     let env = |vars: &'static [(&'static str, &'static str)]| {
         move |name: &str| {

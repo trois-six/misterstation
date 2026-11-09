@@ -7,7 +7,6 @@ use std::fs;
 use std::path::Path;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use super::*;
 use crate::app::guis::gui_settings::test_util::{
@@ -21,6 +20,7 @@ use crate::core::components::menu_component::MenuComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::test_support::pump_until;
 
 // ---- fakes ----
 
@@ -65,12 +65,7 @@ impl NetLink for NetHandle {
 }
 
 fn fixture(name: &str) -> String {
-    fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/mister-system")
-            .join(name),
-    )
-    .unwrap()
+    crate::test_support::fixture_string(&format!("mister-system/{name}"))
 }
 
 /// A MiSTer root with the release's network files, dhcpcd running as pid
@@ -132,16 +127,6 @@ impl Fakes {
 
 fn update() {
     crate::core::window::update(16);
-}
-
-/// Updates the window until `done` (busy popups run in the background).
-fn pump_until(done: impl Fn() -> bool) {
-    let start = Instant::now();
-    while !done() {
-        assert!(start.elapsed() < Duration::from_secs(10), "timed out");
-        update();
-        std::thread::sleep(Duration::from_millis(1));
-    }
 }
 
 /// The menu of the top `LiveMenu<S>`.

@@ -490,10 +490,7 @@ msgstr "FEATURES-FUZZY"
 
 #[test]
 fn feature_labels_use_batoceras_feature_catalog() {
-    let _lock = crate::core::test_lock::lock();
-    let previous_home = file_system_util::get_home_path();
-    let home = tempfile::tempdir().unwrap();
-    file_system_util::set_home_path(home.path().to_str().unwrap());
+    let home = crate::test_support::TempHome::new();
     // Batocera's short-language folder
     let dir = home.path().join(".emulationstation/resources/locale/xa");
     std::fs::create_dir_all(&dir).unwrap();
@@ -539,15 +536,11 @@ fn feature_labels_use_batoceras_feature_catalog() {
     assert!(loaded("xb_XB"));
 
     set_catalog(None);
-    file_system_util::set_home_path(&previous_home);
 }
 
 #[test]
 fn feature_catalog_paths_follow_batocera() {
-    let _lock = crate::core::test_lock::lock();
-    let previous_home = file_system_util::get_home_path();
-    let home = tempfile::tempdir().unwrap();
-    file_system_util::set_home_path(home.path().to_str().unwrap());
+    let home = crate::test_support::TempHome::new();
     let resources = home.path().join(".emulationstation/resources");
     let path = |rel: &str| {
         let p = resources.join(rel);
@@ -566,5 +559,4 @@ fn feature_catalog_paths_follow_batocera() {
     assert_eq!(features_catalog_path("xc_XC").as_ref(), Some(&short));
     let full = path("locale/xc_XC/LC_MESSAGES/es-features.po");
     assert_eq!(features_catalog_path("xc_XC").as_ref(), Some(&full));
-    file_system_util::set_home_path(&previous_home);
 }

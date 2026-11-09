@@ -129,18 +129,7 @@ impl EffectPass {
 mod tests {
     use super::*;
     use crate::core::renderer::effects::ScreenEffect;
-
-    fn geometry(rotate: i32) -> Geometry {
-        Geometry {
-            window_width: 30,
-            window_height: 26,
-            screen_width: 16,
-            screen_height: 12,
-            screen_offset_x: 3,
-            screen_offset_y: 5,
-            screen_rotate: rotate,
-        }
-    }
+    use crate::test_support::small_geometry as geometry;
 
     #[test]
     fn readbacks_are_turned_back_into_screen_rows() {

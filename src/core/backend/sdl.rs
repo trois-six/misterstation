@@ -816,6 +816,7 @@ impl EventSource for SdlEvents {
 pub(super) mod tests {
     use super::*;
     use crate::core::backend::{VideoDriver, hat};
+    use crate::test_support::geometry;
     use sdl2::joystick::HatState;
     use sdl2::keyboard::{Keycode, Mod};
 
@@ -845,18 +846,6 @@ pub(super) mod tests {
             monitor_id: -1,
             fb_device: String::new(),
             background_joystick_input: false,
-        }
-    }
-
-    fn geometry(rotate: i32) -> Geometry {
-        Geometry {
-            window_width: 1000,
-            window_height: 800,
-            screen_width: 640,
-            screen_height: 480,
-            screen_offset_x: 10,
-            screen_offset_y: 20,
-            screen_rotate: rotate,
         }
     }
 

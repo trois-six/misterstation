@@ -86,6 +86,10 @@ pub struct Harness {
     pub home: tempfile::TempDir,
 }
 
+/// The home path of [`Harness::start_with_shared_home`] (not created: only
+/// the paths it gives matter).
+pub const SHARED_HOME: &str = "/es-reference-home";
+
 impl Harness {
     /// Starts the harness with a fresh empty home (with its
     /// `.emulationstation` folder), or returns `None` (after printing why)
@@ -128,6 +132,16 @@ impl Harness {
         };
         assert_eq!(harness.ok("ping", &[]), vec!["pong".to_owned()]);
         Some(harness)
+    }
+
+    /// [`Harness::start`], then the same home on both sides: ES's and
+    /// MiSTerStation's home paths set to [`SHARED_HOME`] (theme paths and
+    /// `MD_PATH` values use `~/`).
+    pub fn start_with_shared_home() -> Option<Self> {
+        let mut es = Self::start()?;
+        es.ok("fs.sethome", &[SHARED_HOME]);
+        misterstation::core::utils::file_system_util::set_home_path(SHARED_HOME);
+        Some(es)
     }
 
     /// The home path given to ES, as a string.

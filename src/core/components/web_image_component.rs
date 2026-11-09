@@ -744,11 +744,8 @@ mod tests {
 
     #[test]
     fn cached_urls_are_reused_until_they_expire() {
-        let _lock = crate::core::test_lock::lock();
+        let home = crate::test_support::TempHome::new();
         test_util::screen();
-        let home = tempfile::tempdir().unwrap();
-        let previous_home = file_system_util::get_home_path();
-        file_system_util::set_home_path(home.path().to_str().unwrap());
         let (base, requests) = server();
         let url = format!("{base}/img.png?v=1");
 
@@ -786,7 +783,5 @@ mod tests {
         pump(&mut c);
         requests.recv().unwrap();
         assert_eq!(std::fs::read(&local).unwrap(), png());
-
-        file_system_util::set_home_path(&previous_home);
     }
 }

@@ -319,19 +319,10 @@ impl<T: Send + 'static> GuiComponent for GuiLoading<T> {
 mod tests {
     use super::*;
     use crate::core::components::test_util;
+    use crate::test_support::pump_until;
     use std::cell::Cell;
     use std::sync::mpsc;
     use std::time::{Duration, Instant};
-
-    /// Updates the window until `done` or a timeout.
-    fn pump_until(done: impl Fn() -> bool) {
-        let start = Instant::now();
-        while !done() {
-            assert!(start.elapsed() < Duration::from_secs(10), "timed out");
-            window::update(16);
-            std::thread::sleep(Duration::from_millis(1));
-        }
-    }
 
     #[test]
     fn runs_off_the_ui_thread_and_calls_back_on_it() {

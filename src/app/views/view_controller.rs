@@ -2155,17 +2155,8 @@ pub(crate) mod test_util {
         fs::create_dir_all(format!("{home}/.emulationstation")).unwrap();
         fs::create_dir_all(&roms).unwrap();
         set_home_path(&home);
+        crate::test_support::set_gamelist_settings();
         for (k, v) in [
-            ("ParseGamelistOnly", false),
-            ("IgnoreGamelist", false),
-            ("ShowHiddenFiles", false),
-            ("AsyncFileIO", false),
-            ("LocalArt", false),
-            ("IgnoreLeadingArticles", false),
-            ("ThreadedLoading", false),
-            ("ForceKid", false),
-            ("ForceKiosk", false),
-            ("ForceDisableFilters", false),
             ("MoveCarousel", true),
             ("QuickSystemSelect", true),
             ("ScreenSaverControls", true),

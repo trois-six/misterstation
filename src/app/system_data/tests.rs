@@ -50,22 +50,9 @@ fn setup() -> Env {
     fs::create_dir_all(format!("{home}/.emulationstation")).unwrap();
     fs::create_dir_all(&root).unwrap();
     set_home_path(&home);
-    for (k, v) in [
-        ("ParseGamelistOnly", false),
-        ("IgnoreGamelist", false),
-        ("ShowHiddenFiles", false),
-        ("AsyncFileIO", false),
-        ("LocalArt", false),
-        ("IgnoreLeadingArticles", false),
-        ("ThreadedLoading", false),
-        ("CollectionShowSystemInfo", true),
-        ("CollectionsShowParenthesisData", false),
-        ("ForceKid", false),
-        ("ForceKiosk", false),
-        ("ForceDisableFilters", false),
-    ] {
-        settings::set_bool(k, v);
-    }
+    crate::test_support::set_gamelist_settings();
+    settings::set_bool("CollectionShowSystemInfo", true);
+    settings::set_bool("CollectionsShowParenthesisData", false);
     settings::set_string("SaveGamelistsMode", "on exit");
     settings::set_string("UIMode", "Full");
     settings::set_string("LeadingArticles", "a,an,the");

@@ -1479,13 +1479,10 @@ fn authenticate(stream: &mut UnixStream) -> Result<Vec<u8>> {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use std::path::{Path, PathBuf};
+    use std::path::PathBuf;
 
     pub(crate) fn fixture(name: &str) -> Vec<u8> {
-        let p = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("tests/fixtures/mister-system/dbus")
-            .join(name);
-        std::fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
+        crate::test_support::fixture_bytes(&format!("mister-system/dbus/{name}"))
     }
 
     /// The fixtures written by GLib's GDBus (`Gio.DBusMessage.to_blob`), an

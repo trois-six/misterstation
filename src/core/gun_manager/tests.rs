@@ -9,7 +9,7 @@ use crate::core::gui_component::{self, GuiComponentBase};
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::InputConfig;
 use crate::core::input_manager::sysfs;
-use crate::core::utils::file_system_util::{set_home_path, test_home_lock};
+use crate::test_support::TempHome;
 
 fn key(code: u16, value: i32) -> RawEvent {
     RawEvent {
@@ -215,10 +215,7 @@ fn toasts() -> Vec<String> {
 
 #[test]
 fn guns_are_found_in_udev_s_database_and_send_inputs() {
-    let _lock = test_home_lock();
-    let home = tempfile::tempdir().unwrap();
-    std::fs::create_dir(home.path().join(".emulationstation")).unwrap();
-    set_home_path(home.path().to_str().unwrap());
+    let _home = TempHome::new();
     let tree = tempfile::tempdir().unwrap();
     sysfs::fake::add_event(
         tree.path(),

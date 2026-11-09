@@ -135,14 +135,11 @@ pub fn has_favorites() -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::utils::file_system_util;
 
     #[test]
     fn playlist_lines_are_kept_in_order() {
-        let _lock = file_system_util::test_home_lock();
-        let home = tempfile::tempdir().unwrap();
-        file_system_util::set_home_path(home.path().to_str().unwrap());
-        let music = format!("{}/.emulationstation/music", home.path().to_str().unwrap());
+        let home = crate::test_support::TempHome::new();
+        let music = format!("{}/.emulationstation/music", home.path_str());
         std::fs::create_dir_all(&music).unwrap();
         assert_eq!(get_favorite_music_path(), music);
         let file = get_favorite_music_file_path();

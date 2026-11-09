@@ -88,17 +88,6 @@ fn our_dump(theme: &ThemeData, es_dump: &str) -> String {
     out
 }
 
-/// The home path `~/` theme paths resolve to, the same on both sides (the
-/// tests of this file run in parallel, each with its own harness).
-const HOME: &str = "/es-reference-home";
-
-fn start() -> Option<Harness> {
-    let mut es = Harness::start()?;
-    es.ok("fs.sethome", &[HOME]);
-    misterstation::core::utils::file_system_util::set_home_path(HOME);
-    Some(es)
-}
-
 /// Loads one theme on both sides and compares.
 fn compare(es: &mut Harness, diff: &mut Diff, path: &str, sys: &BTreeMap<String, String>) {
     let mut args: Vec<String> = vec![path.to_owned()];
@@ -272,7 +261,7 @@ fn sys_vars(name: &str) -> BTreeMap<String, String> {
 
 #[test]
 fn carbon_theme() {
-    let Some(mut es) = start() else {
+    let Some(mut es) = Harness::start_with_shared_home() else {
         return;
     };
     let mut diff = Diff::new("ThemeData (carbon)");
@@ -300,7 +289,7 @@ fn carbon_theme() {
 
 #[test]
 fn crafted_themes() {
-    let Some(mut es) = start() else {
+    let Some(mut es) = Harness::start_with_shared_home() else {
         return;
     };
     let mut diff = Diff::new("ThemeData (crafted)");
@@ -560,7 +549,7 @@ fn random_theme(rng: &mut StdRng, include: Option<&str>) -> String {
 
 #[test]
 fn random_themes() {
-    let Some(mut es) = start() else {
+    let Some(mut es) = Harness::start_with_shared_home() else {
         return;
     };
     let mut diff = Diff::new("ThemeData (random)");

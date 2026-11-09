@@ -432,18 +432,7 @@ mod tests {
     #[cfg(any(feature = "gl", feature = "gl14", feature = "gles1"))]
     mod gl_geometry {
         use super::super::*;
-
-        fn geometry(rotate: i32) -> Geometry {
-            Geometry {
-                window_width: 1000,
-                window_height: 800,
-                screen_width: 640,
-                screen_height: 480,
-                screen_offset_x: 10,
-                screen_offset_y: 20,
-                screen_rotate: rotate,
-            }
-        }
+        use crate::test_support::geometry;
 
         #[test]
         fn viewport_matches_renderer_init() {

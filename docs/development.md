@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:29:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -191,6 +191,30 @@ queue of events pushed from other threads.
 * New process-wide state gets the same treatment: `assert_held` in its
   writers, `assert_read` in its readers when tests depend on its value,
   and a snapshot in `src/core/test_lock.rs`.
+
+## Test helpers
+
+`crate::test_support` (`src/test_support.rs`, test builds only) holds the
+helpers shared across modules; area-specific ones stay in the `test_util`
+modules of their area (components, GUIs, views, scrapers).
+
+* `TempHome::new()`: takes the test lock, then makes a temporary folder
+  with `.emulationstation` the home (`path`, `path_str`, `es_dir`). No
+  manual save and restore of the home: the lock restores it.
+* `set_gamelist_settings()`: the gamelist settings the data, view and GUI
+  fixtures share (synchronous reads, no hidden files, no local art, no
+  kid or kiosk mode...); each fixture then sets the ones it differs on.
+* `fixture_path`, `fixture_string`, `fixture_bytes`: `tests/fixtures/`.
+* `geometry(rotate)` and `small_geometry(rotate)`: the two screen
+  geometries of the backend tests (`sdl` and GPU features).
+* `pump_until(done)`: updates the window until `done` (20 s timeout);
+  `run_posted_until(done)`: runs the functions posted to the UI thread
+  until `done` (30 s), for background runs.
+
+The differential tests against the reference ES share
+`tests/es_reference/mod.rs`; `Harness::start_with_shared_home` gives both
+sides the same home (`SHARED_HOME`) when the compared values hold `~/`
+paths.
 
 # 4. Porting rules
 

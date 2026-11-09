@@ -235,17 +235,11 @@ fn setup() -> Env {
     fs::create_dir_all(format!("{home}/.emulationstation")).unwrap();
     fs::create_dir_all(&roms).unwrap();
     set_home_path(&home);
+    crate::test_support::set_gamelist_settings();
     for (k, v) in [
-        ("ParseGamelistOnly", false),
         ("IgnoreGamelist", true),
-        ("ShowHiddenFiles", false),
-        ("LocalArt", false),
-        ("IgnoreLeadingArticles", false),
         ("CollectionShowSystemInfo", false),
         ("CollectionsShowParenthesisData", false),
-        ("ForceKid", false),
-        ("ForceKiosk", false),
-        ("ForceDisableFilters", false),
         ("SortAllSystems", false),
         ("UseCustomCollectionsSystem", true),
         ("DoublePressRemovesFromFavs", false),
