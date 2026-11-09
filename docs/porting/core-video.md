@@ -281,6 +281,7 @@ player resumes is resumed while its test still owns that state (see the
 | omxplayer: an unknown `ScreenRotate` leaves the window/orientation buffers uninitialized | empty strings |
 | `writeSubtitle` crashes when the file cannot be created | logged instead |
 | `mFadeIn` is uninitialized until a start or `setImage` | 0 |
+| VLC: a NULL player from `libvlc_media_player_new_from_media` is used (`play`, callbacks, format) | the video is not played; its media is released by `stop_video`, `PowerSaver` resumed |
 | VLC: the video track's size, read from the file, sizes the surface libVLC renders into (`width * height * 4` bytes, pitch `width * 4`); on 32-bit targets a crafted size wraps to a small buffer libVLC writes past | a video whose surface does not fit is not played, like one without a video track (`surface_fits` in `video_vlc_component.rs`) |
 
 Not an ES bug but the player's own: swscale's SIMD converters write whole
@@ -306,11 +307,25 @@ and `Texture::new` also check their sizes in bytes (`checked_mul`), so a
 size that wraps is refused (a skipped frame, or a panic for a texture)
 rather than writing past a buffer.
 
-The VLC component has a `Drop` (ES's destructor calls `stopVideo`): a
-player dropped without `stop_video` still hands its player, media and
-render context to the cleanup thread, which stops the player before
-freeing the context libVLC's threads write into (before, only
-`VideoComponent`'s own drop guaranteed it).
+The libVLC objects are owned by the types of
+`video_vlc_component/ffi.rs`, the only unsafe code of the VLC player:
+
+* `Instance` (`mVLC`) is shared through an `Arc`, and every `Media`
+  (hence every `Player`) holds a clone. `VideoVlcComponent::deinit`
+  only drops the global handle: the instance is released after the last
+  media or player using it, so a `deinit` while a player is alive (an
+  extras video, a theme reload) no longer releases the instance under it.
+* `Player` owns its media and an `Arc` of the render context. Dropping
+  it, however it happens (`stop_video`, the component's `Drop`, which ES
+  has as `~VideoVlcComponent` calling `stopVideo`, or any other path),
+  hands it to the cleanup thread, which stops the player, releases it,
+  then its media, and only then frees the context libVLC's threads write
+  into. Before, only an outside `Drop` guaranteed that order.
+* libVLC returning no player (`libvlc_media_player_new_from_media`) is an
+  ES bug fixed below.
+* The frame lock held from libVLC's `lock` callback to its `unlock`
+  callback (ES's `SDL_mutex`) is a binary semaphore (`Mutex<bool>` and a
+  `Condvar`): the surface is only reached through `with_surface`.
 
 ## Deliberate differences
 
@@ -364,7 +379,9 @@ resampled; the clock starts at the first picture shown).
 * `video_vlc_component.rs`: `resize`, screensaver scaling, vertices, mute
   condition, `libvlc_new` arguments, and a real playback of
   `tests/fixtures/video/red_blue_64x48.mp4` through libVLC (skipped when
-  libVLC cannot start).
+  libVLC cannot start); a player dropped while rendering is stopped
+  first; a media keeps the libVLC instance alive after the global handle
+  is dropped (`deinit`).
 * `video_player_component.rs`: omxplayer command lines (gamelist,
   screensaver with subtitles, mute, rotation).
 * FFmpeg: decoding, scaling, pacing, looping and resizing of the fixtures

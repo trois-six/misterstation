@@ -73,7 +73,7 @@ const ALLOWED: &[&str] = &[
     "src/core/cec_input/tests.rs",
     "src/core/components/system_status.rs",
     "src/core/components/video_player_component.rs",
-    "src/core/components/video_vlc_component.rs",
+    "src/core/components/video_vlc_component/ffi.rs",
     "src/core/components/web_image_component.rs",
     "src/core/components/window_overlays.rs",
     "src/core/gun_manager.rs",
