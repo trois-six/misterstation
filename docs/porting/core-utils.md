@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T17:30:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -333,7 +333,10 @@ see [Batocera event scripts](/porting/batocera-scripting.md)):
   (emptied once per event). Only `sleep`, `game-start`, `game-end`,
   `quit`, `reboot` and `shutdown` (`scripting::waits_for`) wait as in
   ES, stop at the first failure and return its status; the other events
-  return 0.
+  return 0. The background scripts that ended are reaped at the next
+  event and whenever the main loop is about to wait for events
+  (`scripting::reap_children`, one atomic load when none runs), so they
+  do not stay zombies while nothing is scripted.
 * The folders are listed once and again after inotify reported a change
   (one non-blocking `read` per event): ES's two `stat`s per event are
   gone, and an event without scripts allocates and runs nothing.

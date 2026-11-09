@@ -1476,6 +1476,9 @@ impl MainLoopHooks for EsLoop {
         if let Some(event) = self.held.take() {
             return Some(event);
         }
+        // idle: the background scripts that ended are reaped (no zombie
+        // until the next scripted event)
+        crate::core::scripting::reap_children();
         if Self::quit_requested() {
             return Some(Event::Quit);
         }

@@ -115,7 +115,13 @@ pub fn fire_event(event_name: &str, args: &[&str]) -> i32 {
                 .arg(format!("exec {command}"))
                 .spawn()
             {
-                Ok(child) => registry.children.push(child),
+                Ok(child) => {
+                    registry.children.push(child);
+                    CHILDREN.store(
+                        registry.children.len(),
+                        std::sync::atomic::Ordering::Release,
+                    );
+                }
                 Err(e) => log::warn!("{command} could not be started: {e}"),
             }
         }
@@ -194,6 +200,22 @@ pub(crate) fn shell_quote(value: &str) -> String {
 // ---------------------------------------------------------------------------
 
 static SCRIPTS: Mutex<Option<Registry>> = Mutex::new(None);
+
+/// Background scripts started and not reaped yet (read without the lock
+/// by [`reap_children`]).
+static CHILDREN: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Reaps the background scripts that ended: called by the main loop
+/// before it waits for events, so a finished script does not stay a
+/// zombie until the next scripted event. One atomic load when none runs.
+pub fn reap_children() {
+    if CHILDREN.load(std::sync::atomic::Ordering::Acquire) == 0 {
+        return;
+    }
+    if let Some(registry) = lock().as_mut() {
+        registry.reap();
+    }
+}
 
 fn lock() -> MutexGuard<'static, Option<Registry>> {
     SCRIPTS.lock().unwrap_or_else(PoisonError::into_inner)
@@ -343,6 +365,7 @@ impl Registry {
         if !self.children.is_empty() {
             self.children
                 .retain_mut(|c| matches!(c.try_wait(), Ok(None)));
+            CHILDREN.store(self.children.len(), std::sync::atomic::Ordering::Release);
         }
     }
 }
@@ -697,6 +720,19 @@ mod tests {
             wait_for(&format!("{log}/es_script_stderr.log"), "to-stderr\n"),
             "to-stderr\n"
         );
+
+        // the main loop's idle path reaps the ended scripts (no zombies
+        // until the next event)
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        loop {
+            reap_children();
+            if CHILDREN.load(std::sync::atomic::Ordering::Acquire) == 0 {
+                break;
+            }
+            assert!(std::time::Instant::now() < deadline, "not reaped");
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(lock().as_ref().unwrap().children.is_empty());
     }
 
     #[test]
