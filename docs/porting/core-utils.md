@@ -51,7 +51,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 | `Utils::FileSystem` | `core::utils::file_system_util` | Unix branches only |
 | `Utils::Time` | `core::utils::time_util` | C `mktime` / `localtime_r`; glibc's `strftime` reimplemented (see [Time formatting](#time-formatting)) |
 | `Utils::ThreadPool` | `core::utils::thread_pool::ThreadPool` | |
-| `Utils::Profiling` + `Profile*` macros | `core::utils::profiling_util` + `profile_begin!` / `profile_end!` / `profile_scope!` / `profile_dump!` | macros active with the `profiling` cargo feature (ES's `USE_PROFILING`) |
+| `Utils::Profiling` + `Profile*` macros[^es-profiling] | not ported | ES's only probe is `ProfileDump()` at exit (`main.cpp`), behind `USE_PROFILING`: an empty table. Measurements use the `perf-stats` feature and the `profiling` cargo profile ([development](/development.md)) |
 | pugixml parser (`xml_document::load_file` / `load_string` / `load_buffer`, `xml_node`, `xml_attribute`, `xml_text`, `as_int`...) | `core::utils::pugixml` (new) | see [XML](#xml) |
 | pugixml writer (`append_child`, `save_file`...) | `core::utils::xml_writer` (new) | see [XML](#xml) |
 | (none: C `printf("%g")`, `strtod`, `strtof` of the C library) | `core::utils::c_num` (new) | see [C-locale numbers](#c-locale-numbers) |
@@ -629,7 +629,6 @@ fixed: ...")[^es-reference].
 | `stringToTime` (`TimeUtil.cpp`[^es-time-util]) | literal format characters can push the cursor more than one byte past the string's NUL: undefined behavior | reads `'\0'` there |
 | `localtime` results (`TimeUtil.cpp`[^es-time-util]) | dereferenced without a check (null for an unrepresentable time) | a zeroed struct |
 | `ThreadPool()` (`ThreadPool.cpp:11`[^es-thread-pool]) | `hardware_concurrency() - 1` workers: none on one core, and `wait()` never returns once work is queued (ES's only caller needs more than 2 cores) | at least one worker |
-| `Profiling::_end` (`ProfilingUtil.cpp`[^es-profiling]) | dereferences a null stack without a matching `_begin` | returns 0 |
 | `Scripting::fireEvent` (`Scripting.cpp:39-47`[^es-scripting]) | arguments wrapped in double quotes without escaping, script path bare: the shell expands `$`, `` ` `` and `\` in game names and paths (`Ca$h` arrives as `Ca`, a name can run commands); a space or `"` in the path breaks the command | path and arguments double-quoted with `\`, `"`, `$` and `` ` `` escaped: scripts receive them verbatim |
 | `Scripting::fireEvent` (`Scripting.cpp:19-27`[^es-scripting]) | with the binary in `~/.emulationstation`, the exe and home script folders are the same folder: its scripts run twice | each folder used once |
 | `HttpReq` (`HttpReq.cpp:43-95`[^es-http-req]) | no read timeout: a transfer the server stops answering stays `REQ_IN_PROGRESS` forever; in the port, a dropped `HttpReq` leaked its thread, socket and buffer for good (Batocera study, A7[^batocera]) | 60 s per-read timeout (`READ_TIMEOUT`, ureq `timeout_per_read`, like curl's `LOW_SPEED_TIME`), curl's "Timeout was reached"; the 300 s connect timeout is kept |
@@ -659,8 +658,6 @@ fixed: ...")[^es-reference].
   0).
 * `ThreadPool` workers exit once `wait()` was called and the queue is
   empty[^es-thread-pool].
-* `Profiling::_end` returns whole seconds (`double` to `int`; nothing
-  uses the value)[^es-profiling].
 * `Settings::getX` of an unknown key logs, then inserts the default, which
   is later saved; `setDefaults` clears only the bool and int maps (it only
   runs on an empty instance); strings ignore the "don't save" list (which

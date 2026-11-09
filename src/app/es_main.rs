@@ -2092,7 +2092,8 @@ pub fn run(argv: &[String]) -> i32 {
 
     platform::process_quit_mode();
 
-    crate::profile_dump!();
+    // (ProfileDump: ES's USE_PROFILING probes are not ported, see the
+    // core utils porting notes)
 
     log::info!("MiSTerStation cleanly shutting down.");
 

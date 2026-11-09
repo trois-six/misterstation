@@ -55,7 +55,6 @@ install ziglang`, which provides `python-zig`).
 | `vlc` / `omxplayer` / `ffmpeg` | Video players: libVLC, omxplayer subprocess, FFmpeg software decoding (static FFmpeg for ARM: `scripts/build-ffmpeg.sh`) |
 | `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
 | `vulkan` | Vulkan renderer |
-| `profiling` | ES's profiling macros |
 | `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`), see [the performance baseline](/research/performance-baseline.md) |
 
 # 3. Checks

@@ -5,7 +5,6 @@ pub mod file_system_util;
 pub mod fx_hasher;
 pub mod nanosvg;
 pub mod nanosvgrast;
-pub mod profiling_util;
 pub mod pugixml;
 pub mod string_util;
 pub mod thread_pool;
