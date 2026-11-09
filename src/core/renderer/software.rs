@@ -1182,6 +1182,10 @@ struct Columns {
     /// `GL_LINEAR`: the quad's flat color as `modulate` factors in the
     /// texels' byte order, once per pixel column (see [`lerp_tint_bytes`]).
     tint: Vec<[u8; 4]>,
+    /// `GL_LINEAR` of an alpha texture: the weight of each pixel column's
+    /// second tap, once (the alpha rows are the first bytes of `rows` and
+    /// `scratch`).
+    alpha_weights: Vec<u8>,
 }
 
 impl Columns {
@@ -1262,6 +1266,34 @@ impl Columns {
             weights.as_flattened(),
         );
     }
+}
+
+/// [`Columns::filter_row`] of an alpha texel row (`row`, one byte per
+/// texel) into `out`, `right` holding the second taps.
+fn filter_alpha_row(
+    taps: &[u32],
+    weights: Option<&[u8]>,
+    row: &[u8],
+    out: &mut [u8],
+    right: &mut [u8],
+) {
+    debug_assert!(taps.iter().all(|&t| (t as usize) < row.len()));
+    // SAFETY: as in `Columns::filter_row`, every tap is a texel column
+    // wrapped or clamped to the texture's width, the length of `row`.
+    let texel = |t: u32| *unsafe { row.get_unchecked(t as usize) };
+    let taps = taps.as_chunks::<2>().0;
+    let Some(weights) = weights else {
+        // lerp_channel(a, b, 0) is a
+        for (l, &[a, _]) in out.iter_mut().zip(taps) {
+            *l = texel(a);
+        }
+        return;
+    };
+    for ((l, r), &[a, b]) in out.iter_mut().zip(right.iter_mut()).zip(taps) {
+        *l = texel(a);
+        *r = texel(b);
+    }
+    lerp_bytes(out, right, weights);
 }
 
 /// [`lerp_texel`] of one 8-bit channel: `a + floor((b - a) * w / 256)`,
@@ -1385,21 +1417,54 @@ fn rect_spans(
             Texels::Alpha(p) => {
                 // a font atlas filtered by Batocera's rendering (glyphs at
                 // sub-pixel positions or scaled): `bilinear` of the alpha
-                // bytes, the same steps as the general loop
-                cols.fill_linear(sm, quad);
+                // bytes, the same steps as the general loop, structured
+                // like the RGBA rows below: the texel rows filtered along
+                // the row (gathered, then interpolated over contiguous
+                // bytes), held from one pixel row to the next, then
+                // interpolated between them
+                let weighted = cols.fill_linear(sm, quad);
+                let n = cols.weights.len();
+                let Columns {
+                    cols: taps,
+                    weights,
+                    rows: [h0, h1],
+                    scratch,
+                    alpha_weights,
+                    ..
+                } = cols;
+                alpha_weights.clear();
+                alpha_weights.extend(weights.iter().map(|w| w[0]));
+                let weights = weighted.then_some(&alpha_weights[..]);
+                let mut h0 = &mut h0.as_flattened_mut()[..n];
+                let mut h1 = &mut h1.as_flattened_mut()[..n];
+                let scratch = &mut scratch.as_flattened_mut()[..n];
                 let tw = sm.w as usize;
-                let taps = cols.cols.as_chunks::<2>().0;
+                let texel_row = |y: u32| &p[y as usize * tw..][..tw];
+                let mut held = None;
                 for py in quad.py0..quad.py1 {
                     let (y0, y1, wy) = sm.taps(quad.v_linear(py), sm.h);
-                    let r0 = &p[y0 as usize * tw..][..tw];
-                    let r1 = &p[y1 as usize * tw..][..tw];
-                    let texels = taps.iter().zip(&cols.weights).map(|(&[a, b], w)| {
-                        let (a, b) = (a as usize, b as usize);
-                        let top = lerp_channel(r0[a], r0[b], w[0]);
-                        let bottom = lerp_channel(r1[a], r1[b], w[0]);
-                        lerp_channel(top, bottom, wy as u8)
-                    });
-                    alpha_span(&mut frame[row(py)], texels, c);
+                    match held {
+                        Some(rows) if rows == (y0, y1) => {}
+                        Some((_, below)) if below == y0 => {
+                            std::mem::swap(&mut h0, &mut h1);
+                            filter_alpha_row(taps, weights, texel_row(y1), h1, scratch);
+                        }
+                        _ => {
+                            filter_alpha_row(taps, weights, texel_row(y0), h0, scratch);
+                            filter_alpha_row(taps, weights, texel_row(y1), h1, scratch);
+                        }
+                    }
+                    held = Some((y0, y1));
+                    let texels: &[u8] = if wy == 0 {
+                        // lerp_channel(a, b, 0) is a
+                        h0
+                    } else {
+                        for ((o, &a), &b) in scratch.iter_mut().zip(h0.iter()).zip(h1.iter()) {
+                            *o = lerp_channel(a, b, wy as u8);
+                        }
+                        scratch
+                    };
+                    alpha_span(&mut frame[row(py)], texels.iter().copied(), c);
                 }
                 return true;
             }
@@ -1420,6 +1485,7 @@ fn rect_spans(
             rows: [h0, h1],
             scratch,
             tint,
+            ..
         } = cols;
         let tint = tinted.then_some(tint.as_flattened());
         let weights = weighted.then_some(&weights[..]);
