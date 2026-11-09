@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:26:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -655,6 +655,40 @@ the threaded loader's lines come in any order).
 | #8 (part) FxHash for the by-file-name maps | `huge-startup` | instructions to the first frame 1,138.5 M -> 1,100.7 M; main thread 388.7 M -> 360.0 M (`add_child` 68.8 M -> 35.4 M; SipHash of the children keys 79 M -> 0) | about 60 ms of CPU, 50 ms of it on the serial path |
 | #9 font atlases grown on demand | `huge-startup` (system view) | live heap 40.34 -> 36.67 MB (the atlases' zeroed 1 MB blocks); `RssAnon` 54,972 -> 54,364 kB (the software renderer's untouched atlas pages were never resident); screenshots identical | about 0.6 MB of resident memory on the DE10-Nano (the rest was only allocated); 1 MB of GPU memory per atlas on the Raspberry Pi (64-128 rows allocated instead of 512) |
 | #10 (a) nothing drawn under an opaque screensaver | `screensaver-slideshow`, `screensaver-black`, `huge-saver` (dim), callgrind over the `screensaver` phase | slideshow 551.0 M -> 358.1 M (1.64 M -> 1.06 M per loop); black 105.6 M -> 95.3 M (0.66 M -> 0.60 M per loop, mostly the development window's event pumping); dim unchanged (322 M); screenshots of the three identical | about 1 ms per slideshow frame for the whole time the screensaver runs (the black one's static frames were already skipped by the frame elision) |
+
+Not done in group `startup`: #4 of its list (building the "all games"
+and favorites collections off the main thread). A collection entry is
+an `Rc` node of the collection's tree pointing at its game in another
+system's tree, so the collections cannot be built on a worker while the
+UI thread holds those trees, and per-system preparation in the loader
+threads would leave on the main thread only the inserts and the final
+sort; making the main thread's part cheap instead (#5 part, #6, #8 part
+above) took `populate_entry` from 256.7 M to 72.1 M instructions. Also
+not done: #7 (compressed descriptions, see the
+[data model notes](/porting/app-data.md)) and the collection entries
+pointing at their game (#8).
+
+Allocator of the DE10-Nano build (#4 of the `startup` review). The
+armv7 build (`cargo zigbuild --target armv7-unknown-linux-musleabihf`)
+links zig's libc, not musl's: its `malloc` is zig's `SmpAllocator`
+(the binary holds `heap.SmpAllocator` and `c.malloc` symbols, none of
+mallocng's). The notes above that say "musl's allocator" mean this one.
+`SmpAllocator` serves large blocks straight from `mmap` and unmaps them
+when they are freed. On the PC, the same load (the `huge` home,
+`--scrape`, an `x86_64-unknown-linux-musl` zigbuild against glibc) took
+1.40 G against 0.64 G cycles, 60 k against 18-21 k page faults and 181 M
+against 46 M cycles in the allocator, for a peak RSS 16 MB lower (58
+against 74 MB: freed blocks go back to the kernel). The allocator is
+not changed without a measurement on the board. What to measure there,
+with the `perf-stats` build and `perf stat -e task-clock,page-faults`
+(or `/proc/<pid>/stat` and `status`): the start-up to the first frame
+with a large library, page faults, peak and steady RSS, and the frame
+times of the carousel and a scrolling list; with zig's `malloc`, then
+with Rust's own musl `mallocng` (a build linked by `rustc` for
+`armv7-unknown-linux-musleabihf` with its self-contained musl), and
+with a small pure-Rust size-class allocator set as `#[global_allocator]`.
+The large transient blocks removed since (the SVG rasters at their own
+size, #1) already shrink the gap.
 
 Correction to #4 (group D): the SipHash of `ComponentId` seen in the
 profiles is the texture cache's `u64` key hash (`TextureDataManager::get`,
