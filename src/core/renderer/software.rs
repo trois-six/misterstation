@@ -1116,36 +1116,114 @@ fn mix(d: u32, s: u32, a: u32) -> u32 {
 /// Pixels per chunk of [`over_span`].
 const OVER_CHUNK: usize = 8;
 
-/// [`over`] of each source of `src` onto `dst` (as many as `dst` holds;
-/// a destination pixel is always opaque), in chunks of [`OVER_CHUNK`]
-/// pixels: a chunk of transparent sources is skipped, a chunk of opaque
-/// ones copied, any other blended without a branch per pixel: [`mix`] by
-/// each source's own alpha is [`over`] (`mul255(x, 255)` is x and
-/// `mul255(x, 0)` is 0), and the compiler vectorizes the chunk's loop
-/// (NEON, SSE2). Bit for bit the per-pixel [`over`], for the large images
-/// with soft edges or partial transparency that dominate drawn frames;
-/// not for glyphs (see [`alpha_span`]).
+/// The sources of a span ([`over_span`]), taken in order a chunk of
+/// [`OVER_CHUNK`] at a time without a test per pixel (an iterator's
+/// `next` tests its end for each one); there are at least as many as the
+/// span's pixels.
+trait Sources {
+    /// The next [`OVER_CHUNK`] sources.
+    fn chunk(&mut self) -> [u32; OVER_CHUNK];
+    /// The next source.
+    fn one(&mut self) -> u32;
+}
+
+/// `0xAARRGGBB` texels in a row.
+struct Run<'a>(&'a [u32]);
+
+impl Sources for Run<'_> {
+    #[inline(always)]
+    fn chunk(&mut self) -> [u32; OVER_CHUNK] {
+        let (c, rest) = self.0.split_first_chunk().expect("a source per pixel");
+        self.0 = rest;
+        *c
+    }
+
+    #[inline(always)]
+    fn one(&mut self) -> u32 {
+        let (c, rest) = self.0.split_first().expect("a source per pixel");
+        self.0 = rest;
+        *c
+    }
+}
+
+/// The texels of a row at the given columns (a tiled or scaled image).
+struct Gather<'a> {
+    cols: &'a [u32],
+    /// The texel row: every column is below its length.
+    texels: &'a [u32],
+}
+
+impl Gather<'_> {
+    #[inline(always)]
+    fn texel(&self, x: u32) -> u32 {
+        // SAFETY: every column is `Sampler::wrap`ped (wrapped or clamped)
+        // to the texture's width, the length of `texels` (asserted in
+        // debug builds where a `Gather` is made): no bounds check per texel
+        *unsafe { self.texels.get_unchecked(x as usize) }
+    }
+}
+
+impl Sources for Gather<'_> {
+    #[inline(always)]
+    fn chunk(&mut self) -> [u32; OVER_CHUNK] {
+        let (c, rest) = self
+            .cols
+            .split_first_chunk::<OVER_CHUNK>()
+            .expect("a source per pixel");
+        self.cols = rest;
+        c.map(|x| self.texel(x))
+    }
+
+    #[inline(always)]
+    fn one(&mut self) -> u32 {
+        let (&x, rest) = self.cols.split_first().expect("a source per pixel");
+        self.cols = rest;
+        self.texel(x)
+    }
+}
+
+/// Texels as their bytes (the `GL_LINEAR` rows).
+struct Bytes<'a>(&'a [[u8; 4]]);
+
+impl Sources for Bytes<'_> {
+    #[inline(always)]
+    fn chunk(&mut self) -> [u32; OVER_CHUNK] {
+        let (c, rest) = self
+            .0
+            .split_first_chunk::<OVER_CHUNK>()
+            .expect("a source per pixel");
+        self.0 = rest;
+        c.map(u32::from_ne_bytes)
+    }
+
+    #[inline(always)]
+    fn one(&mut self) -> u32 {
+        let (c, rest) = self.0.split_first().expect("a source per pixel");
+        self.0 = rest;
+        u32::from_ne_bytes(*c)
+    }
+}
+
+/// [`over`] of each source of `src` onto `dst` (a destination pixel is
+/// always opaque), in chunks of [`OVER_CHUNK`] pixels: a chunk of
+/// transparent sources is skipped, a chunk of opaque ones copied, any other
+/// blended without a branch per pixel: [`mix`] by each source's own alpha
+/// is [`over`] (`mul255(x, 255)` is x and `mul255(x, 0)` is 0), and the
+/// compiler vectorizes the chunk's loop (NEON, SSE2). Bit for bit the
+/// per-pixel [`over`], for the large images with soft edges or partial
+/// transparency that dominate drawn frames; not for glyphs (see
+/// [`alpha_span`]).
 #[inline(always)]
-fn over_span(dst: &mut [u32], src: impl Iterator<Item = u32>) {
+fn over_span(dst: &mut [u32], src: impl Sources) {
     over_span_tinted(dst, src, |_| {});
 }
 
-/// [`over_span`] of the sources changed by `tint`, a chunk at a time (a
-/// missing source is a transparent 0, which [`modulate`] keeps
-/// transparent).
+/// [`over_span`] of the sources changed by `tint`, a chunk at a time.
 #[inline(always)]
-fn over_span_tinted(
-    dst: &mut [u32],
-    mut src: impl Iterator<Item = u32>,
-    tint: impl Fn(&mut [u32; OVER_CHUNK]),
-) {
+fn over_span_tinted(dst: &mut [u32], mut src: impl Sources, tint: impl Fn(&mut [u32; OVER_CHUNK])) {
     let (chunks, rest) = dst.as_chunks_mut::<OVER_CHUNK>();
     for d in chunks {
-        let mut s = [0u32; OVER_CHUNK];
-        for x in &mut s {
-            // (a missing source is transparent: `over` leaves the pixel)
-            *x = src.next().unwrap_or(0);
-        }
+        let mut s = src.chunk();
         tint(&mut s);
         let all = s.iter().fold(!0u32, |acc, &x| acc & x) >> 24;
         let any = s.iter().fold(0u32, |acc, &x| acc | x) >> 24;
@@ -1161,9 +1239,10 @@ fn over_span_tinted(
         }
     }
     if !rest.is_empty() {
+        // (the chunk's other sources are transparent: `tint` keeps them so)
         let mut s = [0u32; OVER_CHUNK];
-        for (x, t) in s.iter_mut().zip(src) {
-            *x = t;
+        for x in &mut s[..rest.len()] {
+            *x = src.one();
         }
         tint(&mut s);
         for (d, &s) in rest.iter_mut().zip(&s) {
@@ -1545,10 +1624,7 @@ fn rect_spans(
                     &scratch[..]
                 }
             };
-            over_span(
-                &mut frame[row(py)],
-                texels.iter().map(|&t| u32::from_ne_bytes(t)),
-            );
+            over_span(&mut frame[row(py)], Bytes(texels));
         }
         return true;
     }
@@ -1564,18 +1640,15 @@ fn rect_spans(
         match (&sm.texels, first) {
             (Texels::Rgba(p), Some(f)) => {
                 let texels = &p[ty * tw + f..ty * tw + f + n];
-                rgba_span(dst, texels.iter().copied(), &tint);
+                rgba_span(dst, Run(texels), &tint);
             }
             (Texels::Rgba(p), None) => {
                 let texels = &p[ty * tw..(ty + 1) * tw];
                 debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
-                // SAFETY: every column is `Sampler::wrap`ped (wrapped or
-                // clamped) to the texture's width `tw`, the length of
-                // `texels`: no bounds check per texel
-                let gather = cols
-                    .cols
-                    .iter()
-                    .map(|&x| *unsafe { texels.get_unchecked(x as usize) });
+                let gather = Gather {
+                    cols: &cols.cols,
+                    texels,
+                };
                 rgba_span(dst, gather, &tint);
             }
             (Texels::Alpha(p), Some(f)) => {
@@ -1585,7 +1658,9 @@ fn rect_spans(
             (Texels::Alpha(p), None) => {
                 let texels = &p[ty * tw..(ty + 1) * tw];
                 debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
-                // SAFETY: as above
+                // SAFETY: every column is `Sampler::wrap`ped (wrapped or
+                // clamped) to the texture's width `tw`, the length of
+                // `texels`: no bounds check per texel
                 let gather = cols
                     .cols
                     .iter()
@@ -1658,13 +1733,14 @@ impl Tint {
 
 /// `0xAARRGGBB` texels modulated by the quad's flat color, over `dst`.
 #[inline(always)]
-fn rgba_span(dst: &mut [u32], texels: impl Iterator<Item = u32>, tint: &Tint) {
+fn rgba_span(dst: &mut [u32], texels: impl Sources, tint: &Tint) {
     match tint {
         Tint::White => over_span(dst, texels),
-        Tint::Opacity(a) => over_span(
-            dst,
-            texels.map(|t| (t & 0x00FF_FFFF) | mul255(t >> 24, *a) << 24),
-        ),
+        Tint::Opacity(a) => over_span_tinted(dst, texels, |s| {
+            for t in s {
+                *t = (*t & 0x00FF_FFFF) | mul255(*t >> 24, *a) << 24;
+            }
+        }),
         Tint::Color(k) => over_span_tinted(dst, texels, |s| {
             for x in s {
                 let b = x.to_ne_bytes();
@@ -2712,16 +2788,24 @@ mod tests {
                 over(d, s);
             }
             let mut got = dst.clone();
-            over_span(&mut got, src.iter().copied());
+            over_span(&mut got, Run(&src));
             assert_eq!(got, expected, "{n} {kind}");
-            // fewer sources than pixels: the rest is left
+            // the same sources gathered by column, and as bytes
+            let cols: Vec<u32> = (0..n as u32).rev().collect();
+            let reversed: Vec<u32> = src.iter().rev().copied().collect();
             let mut got = dst.clone();
-            over_span(&mut got, src.iter().copied().take(n / 2));
-            let mut expected = dst.clone();
-            for (d, &s) in expected.iter_mut().zip(&src[..n / 2]) {
-                over(d, s);
-            }
-            assert_eq!(got, expected, "{n} {kind} short");
+            over_span(
+                &mut got,
+                Gather {
+                    cols: &cols,
+                    texels: &reversed,
+                },
+            );
+            assert_eq!(got, expected, "{n} {kind} gathered");
+            let bytes: Vec<[u8; 4]> = src.iter().map(|s| s.to_ne_bytes()).collect();
+            let mut got = dst.clone();
+            over_span(&mut got, Bytes(&bytes));
+            assert_eq!(got, expected, "{n} {kind} bytes");
         }
     }
 
@@ -2744,7 +2828,7 @@ mod tests {
                 blend(d, modulate(t, c), Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
             }
             let mut got = base.clone();
-            rgba_span(&mut got, texels.iter().copied(), &Tint::new(c));
+            rgba_span(&mut got, Run(&texels), &Tint::new(c));
             assert!(got == expected, "{c:?} {n}");
         }
     }
