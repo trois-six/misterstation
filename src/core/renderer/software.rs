@@ -19,7 +19,7 @@ use super::{
     Backend, Blend, DisplayList, DrawCmd, ListCmd, MipLevel, Pixels, Primitive, Rect, Swap,
     TextureType, Vertex,
 };
-use crate::core::math::Vec2;
+use crate::core::math::{self, Vec2};
 
 /// Where finished frames go: a framebuffer device, a window, a test buffer.
 pub trait Surface {
@@ -791,8 +791,8 @@ fn lerp_col(a: [u32; 4], b: [u32; 4], t: f32) -> [u32; 4] {
 fn span(a: f32, b: f32, lo: i32, hi: i32) -> (i32, i32) {
     let (a, b) = if a <= b { (a, b) } else { (b, a) };
     (
-        ((a - 0.5).ceil() as i32).max(lo),
-        ((b - 0.5).ceil() as i32).min(hi),
+        (math::ceil(a - 0.5) as i32).max(lo),
+        (math::ceil(b - 0.5) as i32).min(hi),
     )
 }
 
@@ -870,7 +870,7 @@ impl Quad {
     /// `v` of the pixel row `py`.
     #[inline(always)]
     fn v(&self, py: i32) -> i64 {
-        ((self.v0 + (py as f32 + 0.5 - self.y0) * self.dv_dy) * self.fy) as i64
+        math::to_i64((self.v0 + (py as f32 + 0.5 - self.y0) * self.dv_dy) * self.fy)
     }
 
     /// `GL_LINEAR`'s texel coordinate of the pixel column `px`, minus half
@@ -953,13 +953,13 @@ fn rect(
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let fx = 65536.0 * sw;
         let fy = 65536.0 * sh;
-        let u_step = (du_dx * fx) as i64;
+        let u_step = math::to_i64(du_dx * fx);
         // `u` steps from the quad's own first pixel column, wherever the
         // clip starts: a pixel gets the same texel whatever part of the
         // quad is redrawn (a dirty rectangle cutting through an image
         // repaints exactly what was there). Unclipped quads start there.
         let full_px0 = span(x0, x1, i32::MIN, i32::MAX).0;
-        let u_start = ((q[0].tex.x + (full_px0 as f32 + 0.5 - x0) * du_dx) * fx) as i64
+        let u_start = math::to_i64((q[0].tex.x + (full_px0 as f32 + 0.5 - x0) * du_dx) * fx)
             + (i64::from(px0) - i64::from(full_px0)) * u_step;
         let quad = Quad {
             px0,
@@ -1760,7 +1760,10 @@ fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vert
                                 (v * sh * 256.0) as i32 - 128,
                             )
                         } else {
-                            sm.fetch((u * sw * 65536.0) as i64, (v * sh * 65536.0) as i64)
+                            sm.fetch(
+                                math::to_i64(u * sw * 65536.0),
+                                math::to_i64(v * sh * 65536.0),
+                            )
                         };
                         modulate(texel, col)
                     }

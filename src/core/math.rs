@@ -11,7 +11,52 @@ pub fn deg_to_rad(deg: f32) -> f32 {
 
 /// `Math::round`: rounds half up (`floor(x + 0.5)`), unlike `f32::round`.
 pub fn round(x: f32) -> f32 {
-    (x + 0.5).floor()
+    floor(x + 0.5)
+}
+
+/// Magnitude from which every `f32` is an integer (2^23).
+const INTEGRAL: f32 = 8_388_608.0;
+
+/// `f32::floor`, the same result for every input (the sign of a zero,
+/// infinities, NaN), without a library call. The Cortex-A9's VFPv3 (and
+/// baseline x86-64) has no rounding instruction: `f32::floor` is a call to
+/// `floorf`, on every frame's coordinates. Below 2^23 in magnitude, the
+/// truncating conversion to `i32` (one instruction) corrected by one;
+/// from 2^23 (and for NaN) `x` itself.
+#[inline(always)]
+pub fn floor(x: f32) -> f32 {
+    if x.abs() < INTEGRAL {
+        let t = x as i32 as f32;
+        // the sign of `x`: `floor(-0.0)` is -0.0
+        (if t > x { t - 1.0 } else { t }).copysign(x)
+    } else {
+        x
+    }
+}
+
+/// `f32::ceil`, as [`floor`]: the same result for every input
+/// (`ceil(-0.5)` is -0.0), without a library call.
+#[inline(always)]
+pub fn ceil(x: f32) -> f32 {
+    if x.abs() < INTEGRAL {
+        let t = x as i32 as f32;
+        (if t < x { t + 1.0 } else { t }).copysign(x)
+    } else {
+        x
+    }
+}
+
+/// `x as i64` (truncating, saturating, NaN to 0), without the
+/// `__aeabi_f2lz` library call 32-bit ARM makes for every float to 64-bit
+/// integer conversion: through the single-instruction `i32` conversion
+/// within its range.
+#[inline(always)]
+pub fn to_i64(x: f32) -> i64 {
+    if x.abs() < 2_147_483_648.0 {
+        i64::from(x as i32)
+    } else {
+        x as i64
+    }
 }
 
 pub fn clamp(min: f32, max: f32, x: f32) -> f32 {
@@ -339,6 +384,60 @@ impl Mul<Vec3> for Transform {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Floats around every power of two, integers and halves, signed
+    /// zeros, the limits of the fast paths, infinities and NaN.
+    fn edge_floats() -> Vec<f32> {
+        let mut v = vec![
+            0.0,
+            -0.0,
+            f32::INFINITY,
+            f32::NEG_INFINITY,
+            f32::NAN,
+            f32::MAX,
+            f32::MIN,
+            f32::MIN_POSITIVE,
+            f32::EPSILON,
+            INTEGRAL,
+            2_147_483_648.0,
+            9.223_372e18,
+            1.0e30,
+        ];
+        for e in -30..64 {
+            let p = 2f32.powi(e);
+            for x in [p, p + 0.5, p - 0.5, p * 1.5] {
+                for y in [
+                    x,
+                    f32::from_bits(x.to_bits().wrapping_add(1)),
+                    f32::from_bits(x.to_bits().wrapping_sub(1)),
+                ] {
+                    v.extend([y, -y]);
+                }
+            }
+        }
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        for _ in 0..100_000 {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            let x = f32::from_bits(seed as u32);
+            v.push(x);
+            // screen-sized coordinates
+            v.push((seed >> 40) as f32 / 4096.0 - 2048.0);
+        }
+        v
+    }
+
+    #[test]
+    fn fast_rounding_is_std_rounding_bit_for_bit() {
+        let same = |a: f32, b: f32| a.to_bits() == b.to_bits() || (a.is_nan() && b.is_nan());
+        for x in edge_floats() {
+            assert!(same(floor(x), x.floor()), "floor {x:e} {:08x}", x.to_bits());
+            assert!(same(ceil(x), x.ceil()), "ceil {x:e} {:08x}", x.to_bits());
+            assert!(same(round(x), (x + 0.5).floor()), "round {x:e}");
+            assert_eq!(to_i64(x), x as i64, "to_i64 {x:e}");
+        }
+    }
 
     #[test]
     fn round_is_half_up() {

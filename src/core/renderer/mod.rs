@@ -1599,10 +1599,11 @@ fn record(kind: Primitive, verts: &[Vertex], src: Blend, dst: Blend) {
         // are clamped to the scissor box before the integer conversion.
         let (sx0, sy0) = (s.scissor.x as f32, s.scissor.y as f32);
         let (sx1, sy1) = (sx0 + s.scissor.w as f32, sy0 + s.scissor.h as f32);
-        let bx = (x0.floor() - 1.0).clamp(sx0, sx1) as i32;
-        let by = (y0.floor() - 1.0).clamp(sy0, sy1) as i32;
-        let bx1 = (x1.ceil() + 1.0).clamp(sx0, sx1) as i32;
-        let by1 = (y1.ceil() + 1.0).clamp(sy0, sy1) as i32;
+        let (floor, ceil) = (super::math::floor, super::math::ceil);
+        let bx = (floor(x0) - 1.0).clamp(sx0, sx1) as i32;
+        let by = (floor(y0) - 1.0).clamp(sy0, sy1) as i32;
+        let bx1 = (ceil(x1) + 1.0).clamp(sx0, sx1) as i32;
+        let by1 = (ceil(y1) + 1.0).clamp(sy0, sy1) as i32;
         let bounds = Rect::new(bx, by, bx1 - bx, by1 - by).intersect(&s.scissor);
         if !finite || bounds.is_empty() {
             arena.truncate(start);
