@@ -269,7 +269,10 @@ case-insensitively.
   posts the list, then sleeps in `poll(POLLPRI)`; the kernel reports
   `POLLPRI | POLLERR` when the mount table changed since the last poll
   (the poll itself consumes the event)[^proc-mounts]. A new list is posted
-  only when the table's text changed.
+  only when the table's text changed. Dropping it (STORAGE closed) stops
+  the worker without joining it: its `statvfs` of a share whose server
+  is gone can hang until the CIFS timeout, and the UI thread used to wait
+  for it (quality review M15).
 * `eject`: refuses anything but a USB drive or share in the table, the SD
   card and Main's root (unmounting it would break Main); `sync()`, then
   `umount2(path, 0)`; `EBUSY` is `StorageError::Busy` (a file is open on

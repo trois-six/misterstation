@@ -245,6 +245,17 @@ impl DriveMonitor {
     }
 }
 
+impl Drop for DriveMonitor {
+    /// Closing STORAGE: the worker is stopped without being waited for.
+    /// Quality fix: it was joined on the UI thread, which froze while its
+    /// `statvfs` of a network share whose server is gone hung (until the
+    /// CIFS timeout). It ends on its own thread once that call returns;
+    /// what it holds (the mount table fd, its last list) is its own.
+    fn drop(&mut self) {
+        drop(self.worker.stop_detached());
+    }
+}
+
 /// Why a storage action failed.
 #[derive(Debug)]
 pub enum StorageError {
@@ -689,5 +700,34 @@ mod tests {
         std::thread::sleep(std::time::Duration::from_millis(20));
         assert!(m.take().is_none());
         drop(m);
+    }
+
+    #[test]
+    fn closing_does_not_wait_for_a_busy_worker() {
+        use std::sync::mpsc;
+        use std::sync::{Arc, Mutex};
+        use std::time::{Duration, Instant};
+        let t = tempfile::tempdir().unwrap();
+        let r = fake(t.path());
+        // the worker stays busy after its first list, as in a statvfs of a
+        // share whose server is gone
+        let (entered_tx, entered_rx) = mpsc::channel::<()>();
+        let (release_tx, release_rx) = mpsc::channel::<()>();
+        let entered_tx = Mutex::new(entered_tx);
+        let release_rx = Mutex::new(release_rx);
+        let waker: Waker = Arc::new(move || {
+            let _ = entered_tx.lock().unwrap().send(());
+            let _ = release_rx
+                .lock()
+                .unwrap()
+                .recv_timeout(Duration::from_secs(30));
+        });
+        let m = DriveMonitor::start(r, Some(waker)).unwrap();
+        entered_rx.recv_timeout(Duration::from_secs(30)).unwrap();
+        let start = Instant::now();
+        drop(m);
+        // generous for qemu under load: the busy worker takes 30 s
+        assert!(start.elapsed() < Duration::from_secs(10));
+        release_tx.send(()).unwrap();
     }
 }
