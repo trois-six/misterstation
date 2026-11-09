@@ -654,9 +654,20 @@ impl GlBackend {
                 }
             }
         };
+        // GL reads `r.w * r.h` texels of the format from `data`
+        // (`UNPACK_ALIGNMENT` is 1): a short slice must not be read past
+        let bpp = if format == glow::ALPHA { 1 } else { 4 };
+        assert!(
+            data.len() >= r.w as usize * r.h as usize * bpp,
+            "texture upload of {}x{} texels from {} bytes",
+            r.w,
+            r.h,
+            data.len()
+        );
         let data = glow::PixelUnpackData::Slice(Some(data));
         // SAFETY: the context is current, the texture is bound and `data`
-        // holds exactly the `r.w * r.h` texels of the declared format.
+        // holds at least the `r.w * r.h` texels of the declared format
+        // (asserted above).
         unsafe {
             if region.is_some() {
                 self.gl

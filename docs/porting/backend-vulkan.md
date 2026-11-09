@@ -4,7 +4,7 @@ title: "Platform backend: Vulkan renderer"
 description: Design of the Vulkan 1.0 renderer backend (an addition, not part of EmulationStation) and how its output is kept equal to the OpenGL and software backends.
 tags: [backend, vulkan, renderer, sdl2, shaders]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T21:03:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:00:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -281,6 +281,13 @@ instance, SDL window; `VulkanBackend::drop` first waits for the device to be
 idle. `create()` works again after the drop. Texture handles left by a
 previous painter are recognized by the painter id and recreated; their
 slots go to the dead painter's (orphaned) graveyard.
+
+The `ash` calls are `unsafe`; each block documents the invariant it
+relies on (a live device, GPU work fenced). The push constants and the
+vertex and float uploads are `bytemuck` byte views (`EffectConstants` and
+`GpuVertex` are `Pod`), and a host buffer's mapped bytes are an empty
+slice for an empty range (its pointer is null before the first
+allocation).
 
 # Output equivalence
 

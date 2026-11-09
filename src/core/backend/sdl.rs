@@ -494,9 +494,11 @@ impl Surface for WindowSurface {
         let window = self.display.window.raw();
         // SAFETY: `window` is a live SDL window; the surface pointer returned
         // by SDL stays valid until the window is resized or destroyed, which
-        // can't happen during this call. All pixel accesses below are within
-        // `clipped`, itself within the surface bounds, and within the source
-        // `frame` (`clipped` maps into `dirty`).
+        // can't happen during this call. The locked pixels are viewed as one
+        // slice of `h * pitch` bytes, and the rows are copied through
+        // bounds-checked slices of it and of the source; SDL_ConvertPixels
+        // writes within `clipped` (inside the surface) and reads a source
+        // whose length is asserted.
         unsafe {
             let surf = sys::SDL_GetWindowSurface(window);
             if surf.is_null() {
@@ -531,20 +533,21 @@ impl Surface for WindowSurface {
             }
             let format = (*s.format).format;
             let dst_pitch = s.pitch as usize;
+            let (cw, ch) = (clipped.w as usize, clipped.h as usize);
             let argb = sys::SDL_PixelFormatEnum::SDL_PIXELFORMAT_ARGB8888 as u32;
             let xrgb = sys::SDL_PixelFormatEnum::SDL_PIXELFORMAT_RGB888 as u32;
             if format == argb || format == xrgb {
                 // Same layout as the frame (`0xFFRRGGBB` native words).
-                let dst_base = (s.pixels as *mut u8)
-                    .add(clipped.y as usize * dst_pitch + clipped.x as usize * 4);
-                for row in 0..clipped.h as usize {
-                    std::ptr::copy_nonoverlapping(
-                        src[row * src_pitch..].as_ptr() as *const u8,
-                        dst_base.add(row * dst_pitch),
-                        clipped.w as usize * 4,
-                    );
+                let pixels =
+                    std::slice::from_raw_parts_mut(s.pixels.cast::<u8>(), s.h as usize * dst_pitch);
+                let start = clipped.y as usize * dst_pitch + clipped.x as usize * 4;
+                for row in 0..ch {
+                    let src_row = &src[row * src_pitch..][..cw];
+                    pixels[start + row * dst_pitch..][..cw * 4]
+                        .copy_from_slice(bytemuck::cast_slice(src_row));
                 }
             } else {
+                assert!(src.len() >= (ch - 1) * src_pitch + cw);
                 let dst_ptr = (s.pixels as *mut u8).add(
                     clipped.y as usize * dst_pitch
                         + clipped.x as usize * usize::from((*s.format).BytesPerPixel),

@@ -356,8 +356,7 @@ impl GlLegacyBackend {
         gl.clear_color(0.0, 0.0, 0.0, 1.0);
         gl.enable(ffi::TEXTURE_2D);
         gl.enable(ffi::BLEND);
-        gl.pixel_storei(ffi::PACK_ALIGNMENT, 1);
-        gl.pixel_storei(ffi::UNPACK_ALIGNMENT, 1);
+        gl.set_byte_alignment();
         gl.enable_client_state(ffi::VERTEX_ARRAY);
         gl.enable_client_state(ffi::TEXTURE_COORD_ARRAY);
         gl.enable_client_state(ffi::COLOR_ARRAY);

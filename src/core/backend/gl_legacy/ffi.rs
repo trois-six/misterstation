@@ -266,10 +266,17 @@ impl Gl {
         self.check("glDisable");
     }
 
-    pub fn pixel_storei(&self, name: GLenum, param: GLint) {
-        // SAFETY: scalar arguments; the context is current.
-        unsafe { (self.pixel_storei)(name, param) };
-        self.check("glPixelStorei");
+    /// `glPixelStorei(GL_PACK_ALIGNMENT, 1)` then
+    /// `glPixelStorei(GL_UNPACK_ALIGNMENT, 1)` (`createContext`). The only
+    /// pixel store call: the length checks of [`Self::tex_image_2d`],
+    /// [`Self::tex_sub_image_2d`] and the read-backs count tightly packed
+    /// rows, so no other alignment may be set.
+    pub fn set_byte_alignment(&self) {
+        for name in [PACK_ALIGNMENT, UNPACK_ALIGNMENT] {
+            // SAFETY: scalar arguments; the context is current.
+            unsafe { (self.pixel_storei)(name, 1) };
+            self.check("glPixelStorei");
+        }
     }
 
     pub fn enable_client_state(&self, array: GLenum) {

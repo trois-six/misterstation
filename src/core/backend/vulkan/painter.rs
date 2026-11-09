@@ -225,6 +225,10 @@ impl HostBuffer {
 
     /// The mapped bytes `[offset, offset + len)`.
     fn bytes(&mut self, offset: u64, len: usize) -> &mut [u8] {
+        if len == 0 {
+            // `ptr` is null before the first `ensure`
+            return &mut [];
+        }
         assert!(offset + len as u64 <= self.size);
         // SAFETY: the range lies within the mapped allocation (asserted),
         // which nothing else accesses while `self` is borrowed mutably.

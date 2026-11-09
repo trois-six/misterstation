@@ -161,6 +161,13 @@ pub fn gather_region<'a, T: Copy>(
 ) -> &'a [T] {
     let (w, x, y) = (width as usize, region.x as usize, region.y as usize);
     let (rw, rh) = (region.w as usize, region.h as usize);
+    // the uploads read `rw * rh` texels from the result: a region past the
+    // texels is a caller bug, not a shorter upload
+    assert!(
+        x + rw <= w && texels.len() >= (y + rh) * w,
+        "region {region:?} outside {} texels of width {w}",
+        texels.len()
+    );
     if x == 0 && rw == w {
         return &texels[y * w..(y + rh) * w];
     }
@@ -408,6 +415,18 @@ mod tests {
         scratch.clear();
         let rows = gather_region(&texels, 5, Rect::new(0, 1, 5, 2), &mut scratch);
         assert_eq!(rows.as_ptr(), texels[5..].as_ptr());
+    }
+
+    /// A region past the texels panics instead of returning fewer texels
+    /// than the upload reads (S6 of the unsafe review).
+    #[test]
+    fn gather_region_rejects_a_region_past_the_texels() {
+        let texels = [0u8; 20];
+        for r in [Rect::new(1, 2, 3, 3), Rect::new(3, 0, 3, 1)] {
+            let result =
+                std::panic::catch_unwind(|| gather_region(&texels, 5, r, &mut Vec::new()).len());
+            assert!(result.is_err(), "{r:?}");
+        }
     }
 
     #[cfg(any(feature = "gl", feature = "gl14", feature = "gles1"))]

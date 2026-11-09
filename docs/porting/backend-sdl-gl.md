@@ -4,7 +4,7 @@ title: "Platform backend: SDL2 window/input and OpenGL renderer"
 description: How the SDL2 platform layer and the OpenGL 2.1 / GLES 2.0 renderer backend map onto EmulationStation's Renderer, Renderer_GL21/GLES20 and SDL usage, with deviations and verification.
 tags: [porting, backend, sdl2, opengl, gles, renderer, input]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T13:08:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:00:00Z }
 sources:
   - id: es-renderer
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer.cpp
@@ -297,7 +297,10 @@ Batocera themes' pointwise `screenshader` effects and the menu background
   inverse of the clip-rectangle transform), and calls
   `SDL_UpdateWindowSurfaceRects` on it.
 * `ARGB8888` and `RGB888` (XRGB) surfaces get plain row copies; any other
-  format goes through `SDL_ConvertPixels`.
+  format goes through `SDL_ConvertPixels`. The rows are copied between
+  bounds-checked slices (the locked surface viewed once as `h * pitch`
+  bytes), and the source of `SDL_ConvertPixels` is checked to hold the
+  rows it reads.
 * The whole window is cleared once at creation, since the software backend
   only repaints the screen area.
 * `SDL_WINDOWEVENT` exposed/restored/resized calls `renderer::invalidate()`
@@ -307,6 +310,15 @@ Batocera themes' pointwise `screenshader` effects and the menu background
   at the refresh rate of SDL's desktop display mode
   (`SdlDisplay::refresh_rate`, `Platform::refresh_rate`; 60 Hz when SDL
   reports 0), see [the main loop's frame pacing](/porting/app-main.md).
+
+## Unsafe code
+
+The GL calls go through `glow`, whose functions are `unsafe` (they need a
+current context). Every texture upload asserts that its slice holds the
+`w * h` texels GL reads (`UNPACK_ALIGNMENT` is 1), and `gather_region`
+refuses a region past the texture's texels instead of returning fewer
+texels than the upload reads. Byte views of vertices and texels are
+`bytemuck` casts (`GpuVertex` is `Pod`).
 
 ## Lifecycle
 

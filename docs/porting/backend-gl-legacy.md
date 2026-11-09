@@ -4,7 +4,7 @@ title: "Platform backend: fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderer"
 description: How the legacy fixed-function renderer backend maps onto EmulationStation's Renderer_GL14 and Renderer_GLES10, how it is selected, its deviations and its verification on real GL contexts.
 tags: [porting, backend, opengl, gles, fixed-function, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T21:03:07Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:00:00Z }
 sources:
   - id: es-gl14
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/renderers/Renderer_GL14.cpp
@@ -216,6 +216,12 @@ current; calls taking memory take slices and check the length GL reads.
 earlier. The table is `!Send` (GL contexts are per thread). The screen
 effects add `glReadPixels` (also used by the tests), `glGetIntegerv`
 (`GL_MAX_TEXTURE_SIZE`) and `glTexImage2D` with `NULL` data.
+
+`glPixelStorei` is only reachable through `set_byte_alignment()`, which
+sets `GL_PACK_ALIGNMENT` and `GL_UNPACK_ALIGNMENT` to 1 as
+`createContext` does: the length checks of the uploads and read-backs
+count tightly packed rows, so no other alignment can be set from safe
+code.
 
 # Deviations from ES
 
