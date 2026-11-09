@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -202,6 +202,8 @@ Undefined behavior of nanosvg (ES's copy), marked `// ES bug fixed:`.
 | `nsvg__parseGradient` | an empty `xlink:href` is read from past its terminator | it references nothing |
 | `nsvg__flattenShapeStroke` | the last piece of a dashed stroke is expanded without `nsvg__prepareStroke`, from the directions and extrusions earlier pieces or shapes left in the point buffer (uninitialized memory the first time) | the last piece is prepared like the others |
 | `nsvg__scanlineSolid` | a NaN gradient coordinate indexes the color table with `(int)NaN`, out of bounds on x86 | the first color |
+| `nsvg__curveDivs` | a stroke half-width of about 1e7 or more makes `acosf` 0 and `(int)INFINITY` undefined (`INT_MAX` on ARM): billions of segments per round join or cap (out of memory or a hang) | at most 1024 segments per half circle (a half-width of 200,000 pixels) |
+| `nsvg__addEdge`, `nsvg__flattenShapeStroke` | edges are added without limit, and tiny dashes on a long path loop for ages (forever once a dash is below the coordinates' float precision) | at most `MAX_EDGES` (2^20, 24 MiB) edges per shape fill or stroke, the others dropped (the shape draws incomplete), and at most as many dash steps per path |
 
 ## Bundled fallback fonts (Batocera T4)
 

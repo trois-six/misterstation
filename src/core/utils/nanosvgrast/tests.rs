@@ -152,6 +152,46 @@ fn joins_caps_and_dashes_draw() {
     }
 }
 
+#[test]
+fn huge_strokes_and_tiny_dashes_are_bounded() {
+    // ES bug fixed: billions of edges (out of memory or a hang)
+    assert_eq!(curve_divs(1e8, NSVG_PI, 0.25), MAX_CURVE_DIVS);
+    // an infinite width: NaN, the minimum
+    assert_eq!(curve_divs(f32::INFINITY, NSVG_PI, 0.25), 2);
+    // a usual width is untouched
+    assert_eq!(curve_divs(1.5, NSVG_PI, 0.25), 3);
+
+    let start = std::time::Instant::now();
+    for extra in [
+        "stroke-width='1e8' stroke-linejoin='round' stroke-linecap='round'",
+        "stroke-width='1' stroke-dasharray='0.000001 0.000001'",
+    ] {
+        let svg = format!(
+            "<svg width='20' height='20'><path d='M0 0L4000 0L4000 4000L0 4000L0 1L4000 1' \
+             fill='none' stroke='#000' {extra}/></svg>"
+        );
+        let image = nanosvg::parse(svg.as_bytes(), "px", 96.0);
+        let mut dst = vec![0u8; 20 * 20 * 4];
+        let mut r = Rasterizer::new();
+        r.rasterize(&image, 0.0, 0.0, 1.0, &mut dst, 20, 20, 20 * 4);
+        assert!(r.edges.len() <= MAX_EDGES, "{extra}");
+    }
+    assert!(start.elapsed() < std::time::Duration::from_secs(60));
+
+    let mut edges = vec![
+        Edge {
+            x0: 0.0,
+            y0: 0.0,
+            x1: 0.0,
+            y1: 0.0,
+            dir: 0,
+        };
+        MAX_EDGES
+    ];
+    add_edge(&mut edges, 0.0, 0.0, 1.0, 1.0);
+    assert_eq!(edges.len(), MAX_EDGES);
+}
+
 /// FNV-1a of a raster.
 fn fnv1a(data: &[u8]) -> u64 {
     data.iter().fold(0xcbf2_9ce4_8422_2325, |h, &b| {

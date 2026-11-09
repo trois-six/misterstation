@@ -162,10 +162,27 @@ fn pt_equals(x1: f32, y1: f32, x2: f32, y2: f32, tol: f32) -> bool {
     dx * dx + dy * dy < tol * tol
 }
 
+/// The most edges one shape's fill or stroke gets (24 MiB).
+///
+/// ES bug fixed: nanosvg adds edges without limit, so a stroke with a
+/// huge width (round joins and caps) or tiny dashes on a long path made
+/// billions of edges (out of memory, or a hang). Past this count the
+/// shape's other edges are dropped (it draws incomplete); real images
+/// have a few thousand.
+pub const MAX_EDGES: usize = 1 << 20;
+
+/// The most segments of a round join or cap (half a circle): a stroke
+/// half-width of 200,000 pixels.
+const MAX_CURVE_DIVS: i32 = 1024;
+
 /// `nsvg__addEdge`.
 fn add_edge(edges: &mut Vec<Edge>, x0: f32, y0: f32, x1: f32, y1: f32) {
     // Skip horizontal edges
     if y0 == y1 {
+        return;
+    }
+    // ES bug fixed: see MAX_EDGES
+    if edges.len() >= MAX_EDGES {
         return;
     }
 
@@ -506,7 +523,9 @@ fn curve_divs(r: f32, arc: f32, tol: f32) -> i32 {
     if divs < 2 {
         divs = 2;
     }
-    divs
+    // ES bug fixed: with r >= about 1e7, `da` is 0 and `(int)INFINITY` is
+    // undefined (INT_MAX on ARM): billions of segments per join
+    divs.min(MAX_CURVE_DIVS)
 }
 
 /// `nsvg__expandStroke(r, points, npoints, ...)`: the edges go to `edges`.
@@ -1349,7 +1368,15 @@ impl Rasterizer {
                 let mut dash_len = (dashes[idash] - dash_offset) * scale;
 
                 let mut j = 1;
+                let mut steps = 0usize;
                 while j < self.points2.len() {
+                    // ES bug fixed: tiny dashes on a long path looped for
+                    // ages (forever once a dash is below the coordinates'
+                    // float precision): at most MAX_EDGES steps
+                    steps += 1;
+                    if steps > MAX_EDGES || self.edges.len() >= MAX_EDGES {
+                        break;
+                    }
                     let dx = self.points2[j].x - cur.x;
                     let dy = self.points2[j].y - cur.y;
                     let dist = (dx * dx + dy * dy).sqrt();
