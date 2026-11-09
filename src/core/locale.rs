@@ -554,23 +554,47 @@ impl Parser {
 // parallel keep ES's English.
 #[cfg(not(test))]
 mod current {
-    use std::sync::atomic::{AtomicBool, Ordering};
-    use std::sync::{PoisonError, RwLock};
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     use super::Catalog;
 
-    /// Read on every lookup (an uncontended read lock), written when the
-    /// language changes.
-    static CATALOG: RwLock<Option<&'static Catalog>> = RwLock::new(None);
+    /// The catalogs made current so far (each leaked once per language:
+    /// 36 shipped), in order; `CURRENT` is 1 + the index of the current
+    /// one, 0 for none. A lookup is two atomic loads, no lock.
+    static SLOTS: [OnceLock<&'static Catalog>; 64] = [const { OnceLock::new() }; 64];
+    static CURRENT: AtomicUsize = AtomicUsize::new(0);
     static RTL: AtomicBool = AtomicBool::new(false);
 
-    #[inline]
+    // not inlined: `tr` is called from thousands of places, each would
+    // carry the two loads and the bounds check (about 60 KB on armv7)
+    #[inline(never)]
     pub fn get() -> Option<&'static Catalog> {
-        *CATALOG.read().unwrap_or_else(PoisonError::into_inner)
+        match CURRENT.load(Ordering::Acquire) {
+            0 => None,
+            i => SLOTS.get(i - 1).and_then(|s| s.get().copied()),
+        }
+    }
+
+    /// The slot of `catalog`, registering it in the first free one.
+    fn slot(catalog: &'static Catalog) -> Option<usize> {
+        SLOTS.iter().position(|s| {
+            let held = s.get_or_init(|| catalog);
+            std::ptr::eq(*held, catalog)
+        })
     }
 
     pub fn set(catalog: Option<&'static Catalog>, rtl: bool) {
-        *CATALOG.write().unwrap_or_else(PoisonError::into_inner) = catalog;
+        let current = match catalog.map(slot) {
+            None => 0,
+            Some(Some(i)) => i + 1,
+            Some(None) => {
+                // more catalogs than slots: keep the current one
+                log::error!("Too many translation catalogs, the language is not changed");
+                return;
+            }
+        };
+        CURRENT.store(current, Ordering::Release);
         RTL.store(rtl, Ordering::Release);
     }
 
