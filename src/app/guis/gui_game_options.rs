@@ -107,6 +107,20 @@ mod ext {
         view_controller::get().go_to_game_list(system);
     }
 
+    /// `ViewController::get()->launch(game, options)` (Batocera's
+    /// netplay).
+    pub fn launch_with(
+        game: &FileDataRef,
+        options: crate::app::file_data::netplay::LaunchGameOptions,
+    ) {
+        let center = Vec3::new(
+            renderer::get_screen_width() as f32 / 2.0,
+            renderer::get_screen_height() as f32 / 2.0,
+            0.0,
+        );
+        view_controller::get().launch_with(game, options, center);
+    }
+
     /// The custom collections (`getCustomCollectionSystems()`, custom
     /// declarations only): name and `isEnabled`.
     pub fn custom_collections() -> Vec<(String, bool)> {
@@ -325,6 +339,88 @@ pub fn pad_to_key_entry(game: &FileDataRef) -> Option<&'static str> {
 
 /// Opens the list of the games similar to `game`; picking one shows it
 /// in its system's game list.
+/// START A NETPLAY GAME (a Batocera installation, R3): HOST A NETPLAY
+/// GAME launches the game hosting a lobby (after the network check), with
+/// PUBLICLY ANNOUNCE GAME (`global.netplay_public_announce`), PLAYER
+/// PASSWORD and VIEWER PASSWORD (`global.netplay.password`,
+/// `global.netplay.spectatepassword`) as options.
+fn open_netplay_host(game: &FileDataRef) {
+    use crate::app::file_data::netplay::{LaunchGameOptions, NetPlayMode};
+    use crate::core::components::switch_component::SwitchComponent;
+    use crate::core::system_conf;
+
+    let mut msg_box = GuiSettings::new(tr("NETPLAY"));
+    msg_box.set_subtitle(&game.get_name());
+    let id = msg_box.id();
+    msg_box.add_group(tr("START GAME"));
+    let g = game.clone();
+    msg_box.add_entry(
+        &format!("\u{F144} {}", tr("HOST A NETPLAY GAME")),
+        false,
+        Some(Rc::new(move || {
+            if crate::app::api_system::get_ip_address() == crate::app::api_system::NOT_CONNECTED {
+                window::push_gui(gui_component::make(GuiMsgBox::new_ex(
+                    tr("YOU ARE NOT CONNECTED TO A NETWORK"),
+                    tr("OK"),
+                    None,
+                    "",
+                    None,
+                    "",
+                    None,
+                )));
+                return;
+            }
+            let g = g.clone();
+            // the menu is handling this input
+            window::defer(move || {
+                ext::launch_with(
+                    &g,
+                    LaunchGameOptions {
+                        net_play_mode: NetPlayMode::Server,
+                        ..LaunchGameOptions::default()
+                    },
+                );
+                gui_settings::delete_gui(id);
+            });
+        })),
+        false,
+        false,
+    );
+    msg_box.add_group(tr("OPTIONS"));
+    // pubic announce
+    let public_announce = gui_component::make(SwitchComponent::new(false));
+    public_announce
+        .borrow_mut()
+        .set_state(system_conf::get_bool(
+            "global.netplay_public_announce",
+            true,
+        ));
+    msg_box.add_with_label(tr("PUBLICLY ANNOUNCE GAME"), public_announce.clone());
+    msg_box.add_save_func(move || {
+        system_conf::set_bool(
+            "global.netplay_public_announce",
+            public_announce.borrow().get_state(),
+        );
+    });
+
+    // passwords
+    msg_box.add_input_text_config_row(
+        tr("PLAYER PASSWORD"),
+        "global.netplay.password",
+        false,
+        false,
+        None,
+    );
+    msg_box.add_input_text_config_row(
+        tr("VIEWER PASSWORD"),
+        "global.netplay.spectatepassword",
+        false,
+        false,
+        None,
+    );
+    window::push_gui(gui_component::make(msg_box));
+}
+
 fn open_similar_games(game: &FileDataRef) {
     let files = find_similar_games(&game.get_name());
     if files.is_empty() {
@@ -621,6 +717,18 @@ impl GuiGameOptions {
                         let g = g.clone();
                         s.close();
                         window::defer(move || ext::launch(&g));
+                    }),
+                );
+            }
+
+            // Batocera installation: START A NETPLAY GAME (R3)
+            if crate::app::file_data::netplay::is_netplay_supported(game) {
+                let (s, g) = (state.clone(), game.clone());
+                entry(
+                    tr("START A NETPLAY GAME"),
+                    Rc::new(move || {
+                        open_netplay_host(&g);
+                        s.close();
                     }),
                 );
             }
@@ -1014,6 +1122,17 @@ pub(crate) mod tests {
             log(format!("go to {}", system.get_name()));
         }
 
+        pub fn launch_with(
+            game: &FileDataRef,
+            options: crate::app::file_data::netplay::LaunchGameOptions,
+        ) {
+            log(format!(
+                "launch {} netplay {:?}",
+                game.get_name(),
+                options.net_play_mode
+            ));
+        }
+
         pub fn toggle_game_in_collection_named(file: &FileDataRef, name: &str) {
             log(format!("toggle {} in {name}", file.get_name()));
         }
@@ -1193,6 +1312,72 @@ pub(crate) mod tests {
         hooks::set_save_states(None);
 
         assert_eq!(labels(&open(&zelda))[0], "LAUNCH");
+    }
+
+    #[test]
+    fn netplay_game_on_a_batocera_installation() {
+        use crate::app::api_system::runner;
+        use crate::app::system_data::{SystemData, SystemEnvironmentData};
+
+        let fx = Fixture::new();
+        let path = format!("{}/nes", fx.roms);
+        std::fs::create_dir_all(&path).unwrap();
+        std::fs::write(format!("{path}/Contra.nes"), "").unwrap();
+        let system = SystemData::new(
+            "nes",
+            "NES",
+            Rc::new(SystemEnvironmentData {
+                start_path: path,
+                search_extensions: vec![".nes".to_owned()],
+                launch_command: "emulatorlauncher %ROM% %NETPLAY%".to_owned(),
+                ..SystemEnvironmentData::default()
+            }),
+            "nes",
+            false,
+        );
+        crate::app::system_data::with_system_vector(|v| v.push(system.clone()));
+        let contra = test_util::child(system.get_root_folder(), "Contra");
+        ext::set_custom_collections(&[]);
+
+        // not elsewhere than on a Batocera installation
+        crate::core::system_conf::set("global.netplay", "1");
+        assert!(!labels(&open(&contra)).contains(&"START A NETPLAY GAME".to_owned()));
+        test_util::clear_stack();
+
+        crate::core::installation::set_batocera_for_test(true);
+        crate::core::system_conf::set("global.netplay", "1");
+        let gui = open(&contra);
+        let l = labels(&gui);
+        assert_eq!(
+            l[..3],
+            ["LAUNCH", "START A NETPLAY GAME", "FIND SIMILAR GAMES..."]
+        );
+
+        // the confirm button is south (B) there
+        let cfg = test_util::keyboard();
+        test_util::press(&cfg, DOWN);
+        test_util::press(&cfg, B);
+        window::flush_deferred();
+        assert!(gui_settings::test_util::top_is::<GuiSettings>());
+        assert_eq!(
+            gui_settings::test_util::labels(&gui_settings::test_util::with_top(
+                |s: &GuiSettings| s.menu().clone()
+            )),
+            [
+                "\u{F144} HOST A NETPLAY GAME",
+                "PUBLICLY ANNOUNCE GAME",
+                "PLAYER PASSWORD",
+                "VIEWER PASSWORD"
+            ]
+        );
+        runner::reset();
+        runner::set_ip_address("10.0.0.1");
+        fake::take_log();
+        test_util::press(&cfg, B);
+        window::flush_deferred();
+        assert_eq!(fake::take_log(), ["launch Contra netplay Server"]);
+        runner::reset();
+        crate::core::installation::set_batocera_for_test(false);
     }
 
     #[test]

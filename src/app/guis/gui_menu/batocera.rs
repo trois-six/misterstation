@@ -237,8 +237,7 @@ fn open_games_settings() {
         );
     }
 
-    // RETROACHIEVEMENTS is always supported (NETPLAY SETTINGS is not
-    // ported yet)
+    // RETROACHIEVEMENTS is always supported
     s.add_group(tr("ACCOUNTS"));
 
     // Retroachievements
@@ -249,6 +248,19 @@ fn open_games_settings() {
         false,
         false,
     );
+
+    // Netplay
+    if crate::app::file_data::netplay::is_activated()
+        && api_system::is_scripting_supported(ScriptId::Netplay)
+    {
+        s.add_entry(
+            tr("NETPLAY SETTINGS"),
+            true,
+            Some(Rc::new(super::super::gui_net_play_settings::open)),
+            false,
+            false,
+        );
+    }
 
     // Missing Bios
     if api_system::is_scripting_supported(ScriptId::BiosInformation) {

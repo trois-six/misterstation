@@ -711,3 +711,49 @@ fn script_lines() {
     assert_eq!(mega_bytes_to_string(1536), "1.50 GB");
     assert_eq!(mega_bytes_to_string(3 * 1024 * 1024 * 1024), "3072.00 TB");
 }
+
+#[test]
+fn netplay_settings_with_a_netplay_system_and_7zr() {
+    use crate::app::system_data::{self, SystemData, SystemEnvironmentData};
+
+    let env = Env::new();
+    batocera(&env, &["7zr"]);
+    open_games_settings();
+    assert!(!has(&top_settings_labels(), "NETPLAY SETTINGS"));
+    clear_stack();
+
+    let roms = env.home.path().join("roms");
+    std::fs::create_dir_all(&roms).unwrap();
+    let nes = SystemData::new(
+        "nes",
+        "NES",
+        std::rc::Rc::new(SystemEnvironmentData {
+            start_path: roms.to_str().unwrap().to_owned(),
+            search_extensions: vec![".nes".to_owned()],
+            launch_command: "emulatorlauncher %ROM% %NETPLAY%".to_owned(),
+            ..SystemEnvironmentData::default()
+        }),
+        "nes",
+        false,
+    );
+    system_data::with_system_vector(|v| v.push(nes));
+    open_games_settings();
+    let labels = top_settings_labels();
+    assert!(in_order(
+        &labels,
+        &[
+            "RETROACHIEVEMENT SETTINGS",
+            "NETPLAY SETTINGS",
+            "AUTO SAVE/LOAD"
+        ]
+    ));
+    clear_stack();
+
+    // without 7zr: none
+    fake::set_executables(&[]);
+    open_games_settings();
+    assert!(!has(&top_settings_labels(), "NETPLAY SETTINGS"));
+    clear_stack();
+    system_data::with_system_vector(Vec::clear);
+    cleanup();
+}
