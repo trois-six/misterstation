@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer services, security, network shares and persistence
 description: Backend APIs of the MiSTer system menus for SSH, FTP and Samba, the root and Samba passwords, the neutral security page, CIFS shares from cifs_mount.ini and the settings re-applied after Linux updates (wave 5 of the system integration, without the network configuration).
 tags: [porting, mister, system, services, ssh, ftp, samba, security, cifs, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-03T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:10:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -355,7 +355,15 @@ with the system:
   the user's latest choice.
 * Reinstalling the very same release is not seen as an update.
 * The root hash on the SD card is no more exposed than `/etc/shadow`,
-  which is in `linux.img` on the same card.
+  which is in `linux.img` on the same card: the root file system is that
+  image, loop-mounted from the exFAT partition, and the password change
+  writes the same hash into it. Whoever can read `linux/` (Samba, FTP as
+  root, anonymous FTP if its home reaches the card) can read both. The
+  2026-11-09 security review (S28) suggested keeping the hash off the
+  card while anonymous FTP is on; that would lose the password at every
+  Linux update and protect nothing, since `linux/linux.img` stays
+  readable. What protects it is denying anonymous FTP, which the security
+  page reports.
 * The anonymous FTP fix and the firewall hook are not kept (the decision
   lists the root password, SSH/FTP and NTP); the security page shows them
   again after an update.
