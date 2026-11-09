@@ -1485,6 +1485,12 @@ impl MainLoopHooks for EsLoop {
     }
 
     fn parse_event(&mut self, event: &Event) {
+        // Batocera: HOTKEY + the control center button on player 1's pad
+        if crate::core::installation::is_batocera()
+            && crate::app::guis::gui_controllers_settings::batocera::control_center_event(event)
+        {
+            return;
+        }
         input_manager::parse_event(event);
     }
 

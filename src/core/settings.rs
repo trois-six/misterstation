@@ -166,6 +166,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("GameOptionsAtNorth", B(false)),
         ("GameTransitionStyle", S("auto")),
         ("GunMoveTolerence", F(2.5)),
+        // Batocera: the button opening the control center with HOTKEY (a
+        // Batocera installation)
+        ("HOTKEY_CONTROLCENTER", S("a")),
         ("HfsDBPass", S("")),
         ("HfsDBUser", S("")),
         ("HiddenSystems", S("")),

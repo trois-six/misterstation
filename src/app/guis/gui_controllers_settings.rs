@@ -17,9 +17,11 @@
 //!   (before the menu opens) and deleted behind the busy popup, off the UI
 //!   thread.
 //!
-//! Batocera's joystick and global hotkeys, keyboard-to-pads and LED rows
-//! are tied to its daemons (class B, not added). Everything is built when
-//! the menu opens and dropped when it closes.
+//! On a Batocera installation, Batocera's Bluetooth pairing and device
+//! list, joystick and global hotkeys and keyboard-to-pads entries, through
+//! Batocera's scripts ([`batocera`]); elsewhere those rows are tied to
+//! Batocera's daemons (class B, not added), as are its LED rows.
+//! Everything is built when the menu opens and dropped when it closes.
 
 use std::rc::Rc;
 
@@ -33,6 +35,8 @@ use crate::core::input_manager::{self, JoystickDescription};
 use crate::core::locale::{self, n_, tr};
 use crate::core::settings;
 use crate::core::{gun_manager, window};
+
+pub mod batocera;
 
 /// The menu's title.
 pub const TITLE: &str = n_("CONTROLLER SETTINGS");
@@ -167,8 +171,8 @@ fn add_mapping_entry(
 
 /// BLUETOOTH on a Batocera installation (`batocera-bluetooth`): ENABLE
 /// BLUETOOTH (`controllers.bluetooth.enabled`), applied at once, the menu
-/// then opened again. Batocera's pairing entries (automatic pairing,
-/// manual pairing, device list) are not ported yet.
+/// then opened again; with Bluetooth on, the pairing entries and the
+/// device list ([`batocera::add_bluetooth_entries`]).
 fn add_batocera_bluetooth(s: &mut GuiSettings, id: crate::core::gui_component::ComponentId) {
     use crate::app::api_system::{self, ScriptId};
     use crate::core::components::switch_component::SwitchComponent;
@@ -220,16 +224,29 @@ fn add_batocera_bluetooth(s: &mut GuiSettings, id: crate::core::gui_component::C
             apply(bt_enabled);
         }
     });
+
+    if base_bt_enabled {
+        batocera::add_bluetooth_entries(s);
+    }
 }
 
-/// BEHAVIOR on a Batocera installation: RESTRICT JOYSTICKS HOTKEYS TO
-/// EXIT (`global.exithotkeyonly`). Batocera's hotkey and keyboard-to-pad
-/// editors are not ported yet.
+/// BEHAVIOR on a Batocera installation: JOYSTICKS HOTKEYS, RESTRICT
+/// JOYSTICKS HOTKEYS TO EXIT (`global.exithotkeyonly`), GLOBAL HOTKEYS and
+/// KEYBOARDTOPADS.
 fn add_batocera_behavior(s: &mut GuiSettings) {
     use crate::core::components::switch_component::SwitchComponent;
     use crate::core::system_conf;
 
     s.add_group(tr("BEHAVIOR"));
+
+    s.add_entry(
+        tr("JOYSTICKS HOTKEYS"),
+        true,
+        Some(Rc::new(batocera::open_controllers_hotkeys)),
+        false,
+        false,
+    );
+
     let restrict = gui_component::make(SwitchComponent::new(false));
     restrict
         .borrow_mut()
@@ -238,6 +255,21 @@ fn add_batocera_behavior(s: &mut GuiSettings) {
     s.add_save_func(move || {
         system_conf::set_bool("global.exithotkeyonly", restrict.borrow().get_state());
     });
+
+    s.add_entry(
+        tr("GLOBAL HOTKEYS"),
+        true,
+        Some(Rc::new(batocera::open_global_hotkeys)),
+        false,
+        false,
+    );
+    s.add_entry(
+        tr("KEYBOARDTOPADS"),
+        true,
+        Some(Rc::new(batocera::open_keyboardtopads)),
+        false,
+        false,
+    );
 }
 
 /// DISPLAY OPTIONS.
