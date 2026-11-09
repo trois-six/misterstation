@@ -164,12 +164,8 @@ thread_local! {
     static RASTER: Cell<Raster> = const { Cell::new(Raster { cleared: 0, drawn: 0, presented: 0 }) };
 }
 
-fn clock_us(clock: libc::clockid_t) -> u64 {
-    // (32-bit musl's timespec has private padding: no struct literal)
-    // SAFETY: all-zero bytes are a valid timespec.
-    let mut ts: libc::timespec = unsafe { std::mem::zeroed() };
-    // SAFETY: valid pointer to a timespec.
-    unsafe { libc::clock_gettime(clock, &mut ts) };
+fn clock_us(clock: rustix::time::ClockId) -> u64 {
+    let ts = rustix::time::clock_gettime(clock);
     ts.tv_sec as u64 * 1_000_000 + ts.tv_nsec as u64 / 1000
 }
 
@@ -225,7 +221,7 @@ pub fn init() {
         return;
     };
     let perf_fd = open_instruction_counter();
-    let start = clock_us(libc::CLOCK_REALTIME);
+    let start = clock_us(rustix::time::ClockId::Realtime);
     let _ = writeln!(
         file,
         "# misterstation perf-stats\n# start_us {start}\n# instructions {}\n\
@@ -243,8 +239,8 @@ pub fn init() {
             frame: 0,
             last_line_us: 0,
             acc: Acc::default(),
-            last_cpu_thread: clock_us(libc::CLOCK_THREAD_CPUTIME_ID),
-            last_cpu_proc: clock_us(libc::CLOCK_PROCESS_CPUTIME_ID),
+            last_cpu_thread: clock_us(rustix::time::ClockId::ThreadCPUTime),
+            last_cpu_proc: clock_us(rustix::time::ClockId::ProcessCPUTime),
             last_instr: read_counter(perf_fd),
             last_allocs: allocs,
             last_bytes: bytes,
@@ -283,9 +279,9 @@ pub fn frame_end(cmds: usize, verts: usize) {
     LOG.with(|l| {
         let mut l = l.borrow_mut();
         let Some(log) = l.as_mut() else { return };
-        let t = clock_us(libc::CLOCK_REALTIME);
-        let cpu_t = clock_us(libc::CLOCK_THREAD_CPUTIME_ID);
-        let cpu_p = clock_us(libc::CLOCK_PROCESS_CPUTIME_ID);
+        let t = clock_us(rustix::time::ClockId::Realtime);
+        let cpu_t = clock_us(rustix::time::ClockId::ThreadCPUTime);
+        let cpu_p = clock_us(rustix::time::ClockId::ProcessCPUTime);
         let instr = read_counter(log.perf_fd);
         let (allocs, bytes, frees, live, peak) = heap();
         let a = &mut log.acc;
@@ -345,8 +341,8 @@ pub fn frame_end(cmds: usize, verts: usize) {
         log.last_allocs = allocs;
         log.last_bytes = bytes;
         log.last_frees = frees;
-        log.last_cpu_thread = clock_us(libc::CLOCK_THREAD_CPUTIME_ID);
-        log.last_cpu_proc = clock_us(libc::CLOCK_PROCESS_CPUTIME_ID);
+        log.last_cpu_thread = clock_us(rustix::time::ClockId::ThreadCPUTime);
+        log.last_cpu_proc = clock_us(rustix::time::ClockId::ProcessCPUTime);
         log.last_instr = read_counter(log.perf_fd);
     });
 }
