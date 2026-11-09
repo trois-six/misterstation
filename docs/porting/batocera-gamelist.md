@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview and its thumbnail grid, Batocera's new info panel elements and the detailed view's `md_video`, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -188,8 +188,9 @@ mouse click), see "Changes needed elsewhere".
   detailed, video and grid views hide ES's marquee and no longer load its
   image, so `md_marquee` is drawn once), `md_fanart`, `md_titleshot`, `md_boxart`, `md_wheel`, `md_cartridge`,
   `md_boxback`, `md_mix` (with Batocera's fallbacks) and their `_only`
-  forms; `md_flag` (`:/flags/<flag>.png` of `lang_parser::get_flag`, the
-  language detected on first use); images shown by a property:
+  forms; `md_flag` (`:/flags/<flag>.svg` of `lang_parser::get_flag`,
+  flag-icons' SVGs where Batocera ships PNGs, the language detected on
+  first use); images shown by a property:
   `md_kidgame`, `md_gungame`, `md_wheelgame`, `md_trackballgame`,
   `md_spinnergame`, `md_cheevos`, `md_netplay`, `md_favorite`,
   `md_hidden`, `md_manual`, `md_map`, `md_savestate` and their
@@ -363,7 +364,6 @@ JUMP TO and SELECT RANDOM GAME in the list options
 
 | File (owner) | Change |
 |---|---|
-| `resources/flags/` | the flag images `md_flag` asks for (`:/flags/<flag>.png`, V4 resources) are not bundled |
 | Theme elements, mouse | an `action` theme property (not in `element_map.rs`) and mouse clicks calling `SimpleGameListView::on_action`; needs the mouse input of I8 (see the [input notes](/porting/batocera-input.md)) |
 | Main loop / view controller | optional: keep frames coming with `is_button_held()` if `wake_in` is not enough on a platform |
 

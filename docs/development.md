@@ -47,6 +47,7 @@ install ziglang`, which provides `python-zig`).
 | Flag | Effect |
 |---|---|
 | `desktop` (default) | Development window, software renderer |
+| `music` (default) | MP3, Ogg Vorbis and FLAC background music decoders (pure Rust); without it only WAV plays |
 | `sdl` | SDL2 window, input and audio, linked to the system libSDL2 |
 | `sdl-bundled` | SDL2 built from source and linked statically |
 | `gl` / `gles` | OpenGL 2.1 / OpenGL ES 2.0 renderer |
@@ -55,6 +56,9 @@ install ziglang`, which provides `python-zig`).
 | `vlc` / `omxplayer` / `ffmpeg` | Video players: libVLC, omxplayer subprocess, FFmpeg software decoding (static FFmpeg for ARM: `scripts/build-ffmpeg.sh`) |
 | `gl14` / `gles1` | Fixed-function OpenGL 1.4 / OpenGL ES 1.0 renderers |
 | `vulkan` | Vulkan renderer |
+| `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...) |
+| `mister-linux-update` | `mister-system` plus the Linux image and bootloader update (pure-Rust 7z) |
+| `pdf` | PDF manuals and magazines in the image viewer (hayro); PC and Raspberry Pi builds only |
 | `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`), see [the performance baseline](/research/performance-baseline.md) |
 
 # 3. Checks
