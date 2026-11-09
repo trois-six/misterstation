@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:45:03Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T06:48:15Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -59,18 +59,13 @@ sources:
 | Bluetooth pairing and device list on a Batocera installation (only ENABLE BLUETOOTH exists) | port `ThreadedBluetooth`, `GuiBluetoothPair`, `GuiBluetoothDevices` (`batocera-bluetooth trust input`, `live_devices`, `stop_live_devices`, `trust`, `connect`, `disconnect`, `remove`, `list`) |
 | Wi-Fi network picker for WIFI SSID on a Batocera installation (only text entry exists) | port `GuiWifi` (`batocera-wifi list`, `batocera-wifi scanlist`) |
 | Joystick hotkeys, global hotkeys and keyboard-to-pads on a Batocera installation | port them (`batocera-hotkeys`, `batocera-joysticks-hotkeys`, evmapy key files) |
-| BIOS group in GAME SETTINGS on a Batocera installation: MISSING BIOS CHECK and CHECK BIOS FILES BEFORE RUNNING A GAME | port `GuiBios` (`batocera-systems [--filter]`) and the launch check |
-| Decorations, shader set and video filter rows on a Batocera installation (hidden on 43.1, whose catalog declares them) | port `getDecorationsSets`, `getShaderList`, `getVideoFilterList` |
-| Content downloader, the bezel project, software update progress on a Batocera installation | port `GuiBatoceraStore` (`batocera-store`), `GuiBezelInstaller` (`batocera-es-thebezelproject`), `GuiUpdate` (`batocera-upgrade`, `batocera-config canupdate`) |
-| DMD, MULTISCREENS and LED settings on a Batocera installation | port them (`batocera.conf` dmd/multiscreen keys, LED sysfs, `batocera-brightness`) |
-| Backup, install on a new disk, eject an extra disk, format a disk on a Batocera installation | port them (`batocera-sync`, `batocera-install listDisks/listArchs`, `batocera-storage-manager`, `batocera-format listDisks/format`) |
-| VIDEO DRIVER group of INFORMATION on a Batocera installation | add the renderer's driver information |
 | Theme `resources/` overrides (theme-format P19), including `resources/fontoverrides/<code>.png` glyph images (carbon, ckau-book, knulli: the favorite star U+F006) | resource lookup in the theme set's `resources/` first, image glyphs in text caches |
 | Batocera's system view as an image grid (`<imagegrid>` in the system view: canvas's default layout) | port the grid system view |
 | ckau-book's system view: an extra column of logos at the right edge; art-book-next's system view (logo size, background panels), carbon's detailed icon column (offset, dimming, region flag), knulli's selection bar height, iconic's backgrounds | investigate with the theme sweep (`SWEEP_GL_DUMP`) |
 | Genre names: Batocera 43.1 shows its genre database's names ("Puzzle" becomes "Puzzle-Game") | map free-text genres to genre IDs as Batocera does |
 | RetroPie themes with `PreloadUI` off (Batocera's default): images sharing a file can be sized a pixel differently from ES (view creation order) | preload for RetroPie themes outside a Batocera installation (ES's behavior) |
 | CPU: Hypermax-Plus-PixN's system view redraws about 5.7 M pixels per frame continuously (50 to 65 ms per frame on the PC), knulli 60 to 90 ms frames on its game lists | profile on the DE10-Nano, find what animates |
+| Per-system SHADER SET, VIDEO FILTER and DECORATIONS rows for the legacy `<features>` flags on a Batocera installation | port them with the per-system legacy rows (ratio, rewind, smooth...) if a catalog uses these flags |
 
 
 [^core-theme]: ThemeData porting notes
