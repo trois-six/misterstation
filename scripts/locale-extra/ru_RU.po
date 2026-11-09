@@ -1823,8 +1823,8 @@ msgid "DENY ANONYMOUS UPLOADS"
 msgstr "ЗАПРЕТИТЬ АНОНИМНУЮ ЗАГРУЗКУ"
 
 # machine translation, to review
-msgid "NOT KEPT AFTER LINUX UPDATES"
-msgstr "СБРАСЫВАЕТСЯ ПРИ ОБНОВЛЕНИИ LINUX"
+msgid "KEPT AFTER LINUX UPDATES"
+msgstr "СОХРАНЯЕТСЯ ПРИ ОБНОВЛЕНИИ LINUX"
 
 # machine translation, to review
 msgid "UPDATING THE FTP SETTINGS..."

@@ -1784,8 +1784,8 @@ msgid "DENY ANONYMOUS UPLOADS"
 msgstr "匿名アップロードを拒否"
 
 # machine translation, to review
-msgid "NOT KEPT AFTER LINUX UPDATES"
-msgstr "LINUX の更新後は保持されません"
+msgid "KEPT AFTER LINUX UPDATES"
+msgstr "LINUX の更新後も保持されます"
 
 # machine translation, to review
 msgid "UPDATING THE FTP SETTINGS..."

@@ -823,9 +823,20 @@ pub fn anonymous_ftp(roots: &Roots) -> Option<AnonymousFtp> {
 }
 
 /// Denies writes to anonymous FTP users (`/etc/proftpd.conf`, root
-/// remounted read-write) and tells a running `proftpd` to reload
-/// (`SIGHUP`). This edit is not kept across Linux updates.
+/// remounted read-write), tells a running `proftpd` to reload (`SIGHUP`),
+/// and saves the choice so that it is applied again after a Linux update
+/// ([`persist`]).
 pub fn disable_anonymous_ftp_write(host: &Host<'_>) -> Result<()> {
+    deny_anonymous_ftp_write(host)?;
+    if let Err(e) = persist::record_anonymous_ftp_write_denied(&host.roots) {
+        log::warn!("MiSTer: cannot save the anonymous FTP choice for Linux updates: {e}");
+    }
+    Ok(())
+}
+
+/// The edit of [`disable_anonymous_ftp_write`] (also the re-application
+/// after a Linux update).
+pub(crate) fn deny_anonymous_ftp_write(host: &Host<'_>) -> Result<()> {
     let path = host.path(PROFTPD_CONF);
     let conf = std::fs::read_to_string(&path)?;
     let edited = deny_anonymous_write(&conf);
@@ -1268,6 +1279,8 @@ mod tests {
         assert_eq!(*f.exec.signals.lock().unwrap(), [(master, libc::SIGHUP)]);
         let _ = child;
         assert_eq!(f.remounts(), 2);
+        // saved for after a Linux update
+        assert!(persist::load(&f.roots).unwrap().deny_anonymous_ftp_write);
         // nothing to do the second time
         disable_anonymous_ftp_write(&f.host()).unwrap();
         assert_eq!(f.remounts(), 2);

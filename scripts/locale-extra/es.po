@@ -1811,8 +1811,8 @@ msgid "DENY ANONYMOUS UPLOADS"
 msgstr "DENEGAR SUBIDAS ANÓNIMAS"
 
 # machine translation, to review
-msgid "NOT KEPT AFTER LINUX UPDATES"
-msgstr "SE PIERDE AL ACTUALIZAR LINUX"
+msgid "KEPT AFTER LINUX UPDATES"
+msgstr "SE CONSERVA AL ACTUALIZAR LINUX"
 
 # machine translation, to review
 msgid "UPDATING THE FTP SETTINGS..."

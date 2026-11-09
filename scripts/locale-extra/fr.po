@@ -1792,8 +1792,8 @@ msgid "DENY ANONYMOUS UPLOADS"
 msgstr "INTERDIRE LES ENVOIS ANONYMES"
 
 # machine translation, to review
-msgid "NOT KEPT AFTER LINUX UPDATES"
-msgstr "NON CONSERVÉ APRÈS LES MISES À JOUR LINUX"
+msgid "KEPT AFTER LINUX UPDATES"
+msgstr "CONSERVÉ APRÈS LES MISES À JOUR LINUX"
 
 # machine translation, to review
 msgid "UPDATING THE FTP SETTINGS..."

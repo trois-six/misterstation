@@ -4582,8 +4582,8 @@ msgstr "익명 FTP"
 msgid "DENY ANONYMOUS UPLOADS"
 msgstr "익명 업로드 거부"
 
-msgid "NOT KEPT AFTER LINUX UPDATES"
-msgstr "리눅스 업데이트 후 유지되지 않음"
+msgid "KEPT AFTER LINUX UPDATES"
+msgstr "리눅스 업데이트 후에도 유지됨"
 
 msgid "UPDATING THE FTP SETTINGS..."
 msgstr "FTP 설정 업데이트 중..."

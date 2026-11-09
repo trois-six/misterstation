@@ -4,15 +4,17 @@
 //! A Linux update replaces `linux/linux.img`, the root file system, so
 //! everything MiSTerStation changed under `/etc` is back to the image's
 //! defaults: the root password (`/etc/shadow`), SSH and FTP on or off at
-//! boot (the init script renames) and the NTP servers (`/etc/ntp.conf`).
+//! boot (the init script renames), the NTP servers (`/etc/ntp.conf`) and
+//! anonymous FTP uploads denied on the security page (`/etc/proftpd.conf`).
 //! What survives is on the exFAT partition: Wi-Fi, time zone, Samba
 //! (`samba.sh`), and the six files Downloader copies back into a new
-//! image. So when MiSTerStation changes one of the three, it also saves it
+//! image. So when MiSTerStation changes one of them, it also saves it
 //! under `/media/fat/linux/`:
 //!
 //! * [`STATE`] (`misterstation.conf`): the Linux version it was made on
 //!   (`/MiSTer.version`), root's password hash, `ssh` and `ftp` (`on` /
-//!   `off`), and `ntp=yes` when [`NTP_COPY`] holds a copy of `ntp.conf`.
+//!   `off`), `ntp=yes` when [`NTP_COPY`] holds a copy of `ntp.conf`, and
+//!   `anonymous_ftp_write=deny` when anonymous FTP uploads were denied.
 //!   Only what MiSTerStation changed is listed: the rest follows the image.
 //! * [`NTP_COPY`] (`ntp.conf`).
 //!
@@ -27,7 +29,8 @@
 //! Cost: nothing at all until MiSTerStation changes one of these items.
 //! Then, once per boot: one read of `misterstation.conf` (exFAT, under 200
 //! bytes) and `/MiSTer.version` (6 bytes), and only for the items saved:
-//! `/etc/shadow`, two `stat`s, the two `ntp.conf`. Writes only when
+//! `/etc/shadow`, two `stat`s, the two `ntp.conf`, `/etc/proftpd.conf`
+//! (and a `/proc` scan when `proftpd` must reload). Writes only when
 //! something differs. The boot tasks run on one short-lived thread.
 
 use std::io;
@@ -57,6 +60,8 @@ pub struct Saved {
     pub ftp: Option<bool>,
     /// [`NTP_COPY`] is to be applied.
     pub ntp: bool,
+    /// Anonymous FTP users may not write (the security page's fix).
+    pub deny_anonymous_ftp_write: bool,
 }
 
 impl Saved {
@@ -83,6 +88,7 @@ impl Saved {
                 "ssh" => s.ssh = on_off(value),
                 "ftp" => s.ftp = on_off(value),
                 "ntp" => s.ntp = value == "yes",
+                "anonymous_ftp_write" => s.deny_anonymous_ftp_write = value == "deny",
                 _ => {}
             }
         }
@@ -110,6 +116,9 @@ impl Saved {
         }
         if self.ntp {
             out.push_str("ntp=yes\n");
+        }
+        if self.deny_anonymous_ftp_write {
+            out.push_str("anonymous_ftp_write=deny\n");
         }
         out
     }
@@ -160,6 +169,11 @@ pub fn record_ntp(roots: &Roots, ntp_conf: &[u8]) -> io::Result<()> {
         write_atomic(&copy, ntp_conf, None)?;
     }
     update(roots, |s| s.ntp = true)
+}
+
+/// Saves that anonymous FTP users may not write.
+pub fn record_anonymous_ftp_write_denied(roots: &Roots) -> io::Result<()> {
+    update(roots, |s| s.deny_anonymous_ftp_write = true)
 }
 
 /// What [`reconcile`] did.
@@ -218,6 +232,24 @@ pub fn reconcile(host: &Host<'_>) -> ReconcileReport {
                 saved.root_hash = Some(live);
                 report.adopted.push("root password");
             }
+        }
+    }
+
+    // before FTP is started again below, so a new `proftpd` reads it
+    if saved.deny_anonymous_ftp_write
+        && security::anonymous_ftp(roots) == Some(security::AnonymousFtp::Write)
+    {
+        if reapply {
+            if writable(&mut report) {
+                match security::deny_anonymous_ftp_write(host) {
+                    Ok(()) => report.reapplied.push("anonymous FTP upload denial"),
+                    Err(e) => report.errors.push(format!("anonymous FTP: {e}")),
+                }
+            }
+        } else {
+            // allowed again by hand in `proftpd.conf`
+            saved.deny_anonymous_ftp_write = false;
+            report.adopted.push("anonymous FTP upload denial");
         }
     }
 
@@ -382,6 +414,7 @@ mod tests {
             ssh: Some(false),
             ftp: Some(true),
             ntp: true,
+            deny_anonymous_ftp_write: true,
         };
         assert_eq!(Saved::parse(&s.format()), s);
         assert_eq!(Saved::parse(&Saved::default().format()), Saved::default());
@@ -433,10 +466,11 @@ mod tests {
         services::set(&h, Service::Ssh, false, true).unwrap();
         services::set_enabled_at_boot(&h, Service::Ftp, false, false).unwrap();
         services::set_ntp_servers(&h, &["time.lan".into()]).unwrap();
+        security::disable_anonymous_ftp_write(&h).unwrap();
         // the update: a new image with its defaults, sshd started at boot
         std::fs::write(f.roots.map("/MiSTer.version"), "261001").unwrap();
         let fixtures = std::path::Path::new(services::tests::FIXTURES);
-        for file in ["shadow", "ntp.conf"] {
+        for file in ["shadow", "ntp.conf", "proftpd.conf"] {
             std::fs::copy(
                 fixtures.join("etc").join(file),
                 f.roots.map("/etc").join(file),
@@ -465,7 +499,16 @@ mod tests {
         let remounts = f.remounts();
         let r = reconcile(&f.host());
         assert!(r.image_changed);
-        assert_eq!(r.reapplied, ["root password", "SSH", "FTP", "NTP servers"]);
+        assert_eq!(
+            r.reapplied,
+            [
+                "root password",
+                "anonymous FTP upload denial",
+                "SSH",
+                "FTP",
+                "NTP servers"
+            ]
+        );
         assert!(r.errors.is_empty() && r.adopted.is_empty());
         // one read-write window for all of it
         assert_eq!(f.remounts(), remounts + 2);
@@ -488,6 +531,10 @@ mod tests {
         );
         assert_eq!(services::ntp_servers(&f.roots).unwrap(), ["time.lan"]);
         assert_eq!(
+            security::anonymous_ftp(&f.roots),
+            Some(security::AnonymousFtp::ReadOnly)
+        );
+        assert_eq!(
             load(&f.roots).unwrap().linux_version.as_deref(),
             Some("261001")
         );
@@ -502,19 +549,33 @@ mod tests {
         let h = f.host();
         security::set_root_password(&h, "s3cret").unwrap();
         services::set_enabled_at_boot(&h, Service::Ftp, false, false).unwrap();
-        // by hand: `passwd` and `ftp_on.sh`
+        security::disable_anonymous_ftp_write(&h).unwrap();
+        // by hand: `passwd`, `ftp_on.sh` and `proftpd.conf` put back
         let hash = security::hash_password("other").unwrap();
         security::set_root_hash(&h, &hash).unwrap();
         services::apply_boot_state(&h, Service::Ftp, true).unwrap();
+        std::fs::copy(
+            std::path::Path::new(services::tests::FIXTURES).join("etc/proftpd.conf"),
+            f.roots.map("/etc/proftpd.conf"),
+        )
+        .unwrap();
         let remounts = f.remounts();
         let r = reconcile(&h);
         assert!(!r.image_changed);
-        assert_eq!(r.adopted, ["root password", "FTP"]);
+        assert_eq!(
+            r.adopted,
+            ["root password", "anonymous FTP upload denial", "FTP"]
+        );
         assert!(r.reapplied.is_empty());
         assert_eq!(f.remounts(), remounts);
         let s = load(&f.roots).unwrap();
         assert_eq!(s.root_hash, Some(hash));
         assert_eq!(s.ftp, Some(true));
+        assert!(!s.deny_anonymous_ftp_write);
+        assert_eq!(
+            security::anonymous_ftp(&f.roots),
+            Some(security::AnonymousFtp::Write)
+        );
     }
 
     #[test]
@@ -525,7 +586,10 @@ mod tests {
         std::fs::write(f.roots.map("/etc/shadow"), "garbage\n").unwrap();
         let r = reconcile(&f.host());
         assert_eq!(r.errors.len(), 1);
-        assert_eq!(r.reapplied, ["SSH", "FTP", "NTP servers"]);
+        assert_eq!(
+            r.reapplied,
+            ["anonymous FTP upload denial", "SSH", "FTP", "NTP servers"]
+        );
         assert_eq!(
             load(&f.roots).unwrap().linux_version.as_deref(),
             Some("260912")

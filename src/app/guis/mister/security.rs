@@ -7,7 +7,8 @@
 //!   in the menu.
 //! * SSH host keys: shared by every MiSTer install or unique; generating
 //!   new ones.
-//! * Anonymous FTP: what anonymous users may do; denying uploads.
+//! * Anonymous FTP: what anonymous users may do; denying uploads (kept
+//!   across Linux updates).
 //! * The services' state, with SERVICES one entry away.
 //!
 //! Cost: nothing until opened; opening reads `/etc/shadow`, `samba.sh`,
@@ -200,7 +201,7 @@ fn build(
         system_screen::add_action(
             s,
             tr("DENY ANONYMOUS UPLOADS"),
-            tr("NOT KEPT AFTER LINUX UPDATES"),
+            tr("KEPT AFTER LINUX UPDATES"),
             "",
             move || {
                 let backend = backend.clone();
@@ -379,6 +380,10 @@ mod tests {
             "SHARED BY EVERY MISTER INSTALL"
         );
         assert_eq!(row(&gui, "ANONYMOUS FTP")[1], "DOWNLOADS AND UPLOADS");
+        assert_eq!(
+            row(&gui, "DENY ANONYMOUS UPLOADS")[1],
+            "KEPT AFTER LINUX UPDATES"
+        );
     }
 
     #[test]

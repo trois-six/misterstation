@@ -4597,8 +4597,8 @@ msgstr "匿名 FTP"
 msgid "DENY ANONYMOUS UPLOADS"
 msgstr "匿名アップロードを拒否"
 
-msgid "NOT KEPT AFTER LINUX UPDATES"
-msgstr "LINUX の更新後は保持されません"
+msgid "KEPT AFTER LINUX UPDATES"
+msgstr "LINUX の更新後も保持されます"
 
 msgid "UPDATING THE FTP SETTINGS..."
 msgstr "FTP 設定を更新中..."

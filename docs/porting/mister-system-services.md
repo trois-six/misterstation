@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer services, security, network shares and persistence
 description: Backend APIs of the MiSTer system menus for SSH, FTP and Samba, the root and Samba passwords, the neutral security page, CIFS shares from cifs_mount.ini and the settings re-applied after Linux updates (wave 5 of the system integration, without the network configuration).
 tags: [porting, mister, system, services, ssh, ftp, samba, security, cifs, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -50,7 +50,7 @@ menus only exist when `system::enabled()`. Nothing here runs by itself:
 |---|---|---|---|
 | Setting off, or no menu open | 0 | 0 | 0 |
 | First start after boot, nothing ever saved | 1 short `Job` | one failed open of `misterstation.conf` (plus `cifs_mount.ini` when it exists) | `/run/misterstation.started` (tmpfs) |
-| First start after boot, settings saved | 1 short `Job` | `misterstation.conf` (under 200 B), `/MiSTer.version` (6 B), and only for the saved items `/etc/shadow`, two `stat`s, both `ntp.conf` | only what differs |
+| First start after boot, settings saved | 1 short `Job` | `misterstation.conf` (under 200 B), `/MiSTer.version` (6 B), and only for the saved items `/etc/shadow`, two `stat`s, both `ntp.conf`, `/etc/proftpd.conf` (about 3 KB; plus one `/proc` scan when it is fixed again) | only what differs |
 | Services or security page open | the menu's worker | about 100 `/proc/<pid>/comm` (RAM, one read each) and the `stat` of the daemons found, a few `stat`s, `/etc/shadow`, `samba.sh`, 4 host `.pub` keys, `proftpd.conf`; one SHA-crypt of `1` (5000 SHA-256 rounds, tens of ms, estimate) the first time, then only when root's hash changed | 0 |
 | Network shares page open | the menu's worker | `/proc/self/mounts` (1 to 2 KB), `cifs_mount.ini`, `/proc/filesystems`, `user-startup.sh` | 0 |
 | User applies a change | a `Job` | the target file again | one atomic write per file; a root read-write window only for `/etc` |
@@ -157,7 +157,8 @@ their worker, never on the GUI thread.
   (still `1`), `Changed`, `Empty`, `Unknown`.
 * `set_root_password(host, pw)` (1 to 128 characters, no control
   character), `set_samba_password(host, pw)`, `regenerate_host_keys(host)`,
-  `disable_anonymous_ftp_write(host)`.
+  `disable_anonymous_ftp_write(host)` (saved for Linux updates, see
+  below).
 * `sha_crypt`, `hash_password`, `verify`, `fingerprint` are public for
   tests and other callers.
 
@@ -240,7 +241,8 @@ From `security_fixes.sh`[^scripts] and release 260912[^release]:
 * Anonymous FTP: the image's `proftpd.conf` lets anonymous users write
   (`<Limit WRITE> AllowAll` in `<Anonymous ~ftp>`). The fix turns those
   `AllowAll` into `DenyAll`, keeping anonymous read and the server-wide
-  limits, then `SIGHUP`s the `proftpd` master.
+  limits, then `SIGHUP`s the `proftpd` master. The choice is saved for
+  Linux updates (`anonymous_ftp_write=deny`).
 * Samba password: the last `SAMBA_PASS=` line of `samba.sh` (else
   `_samba.sh`), read as a shell word (quotes, escapes; a `$` expansion
   makes it unknown). Writing replaces that line with
@@ -339,6 +341,7 @@ root_hash=$5$...
 ssh=off
 ftp=on
 ntp=yes
+anonymous_ftp_write=deny
 ```
 
 plus `/media/fat/linux/ntp.conf`, a copy of `/etc/ntp.conf`. Only what
@@ -347,12 +350,16 @@ with the system:
 
 * `/MiSTer.version` differs from `linux_version`: the image was replaced.
   Every item that differs is applied again in one read-write window of the
-  root: root's hash, SSH/FTP at boot and now (as `*_on.sh`/`*_off.sh`),
-  `ntp.conf` with an `ntpd` restart. Then `linux_version` is updated,
-  unless something failed (the next boot tries again).
+  root: root's hash, anonymous FTP uploads denied again when the new
+  `proftpd.conf` allows them (before FTP is started, so a `proftpd`
+  started then reads the fixed file; a running one gets `SIGHUP`), SSH/FTP
+  at boot and now (as `*_on.sh`/`*_off.sh`), `ntp.conf` with an `ntpd`
+  restart. Then `linux_version` is updated, unless something failed (the
+  next boot tries again).
 * Same version: an item that differs was changed by hand (`passwd`,
-  `ftp_on.sh`...); the saved copy follows it, so a later update applies
-  the user's latest choice.
+  `ftp_on.sh`, anonymous uploads allowed again in `proftpd.conf`...); the
+  saved copy follows it, so a later update applies the user's latest
+  choice.
 * Reinstalling the very same release is not seen as an update.
 * The root hash on the SD card is no more exposed than `/etc/shadow`,
   which is in `linux.img` on the same card: the root file system is that
@@ -363,10 +370,14 @@ with the system:
   card while anonymous FTP is on; that would lose the password at every
   Linux update and protect nothing, since `linux/linux.img` stays
   readable. What protects it is denying anonymous FTP, which the security
-  page reports.
-* The anonymous FTP fix and the firewall hook are not kept (the decision
-  lists the root password, SSH/FTP and NTP); the security page shows them
-  again after an update.
+  page reports; the owner kept the hash on the card (2026-11-09) and made
+  that denial survive Linux updates instead (`anonymous_ftp_write=deny`).
+  Between the update's reboot and MiSTerStation's first start, the new
+  image's `proftpd` allows anonymous uploads again, as it does for the
+  other items.
+* The firewall hook is not kept (the decision lists the root password,
+  SSH/FTP and NTP; anonymous FTP was added after the security review);
+  the security page shows it again after an update.
 
 # Tests
 
@@ -385,7 +396,8 @@ with the system:
   `/proc/self/mounts` as the kernel would (bind mounts show their
   origin's source);
 * every script behavior above, the confirmation rule, a Linux update
-  undone, manual changes adopted, a failed re-application retried;
+  undone (anonymous uploads denied again included), manual changes
+  adopted, a failed re-application retried;
 * `SystemExec` runs real binaries (`/bin/cat` with shell metacharacters on
   its standard input, `/usr/bin/env` showing init's environment only).
 

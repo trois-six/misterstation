@@ -4617,8 +4617,8 @@ msgstr "АНОНИМНЫЙ FTP"
 msgid "DENY ANONYMOUS UPLOADS"
 msgstr "ЗАПРЕТИТЬ АНОНИМНУЮ ЗАГРУЗКУ"
 
-msgid "NOT KEPT AFTER LINUX UPDATES"
-msgstr "СБРАСЫВАЕТСЯ ПРИ ОБНОВЛЕНИИ LINUX"
+msgid "KEPT AFTER LINUX UPDATES"
+msgstr "СОХРАНЯЕТСЯ ПРИ ОБНОВЛЕНИИ LINUX"
 
 msgid "UPDATING THE FTP SETTINGS..."
 msgstr "ОБНОВЛЕНИЕ НАСТРОЕК FTP..."

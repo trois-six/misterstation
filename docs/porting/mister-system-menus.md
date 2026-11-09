@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:57:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -324,8 +324,9 @@ warning by itself.
 * SSH HOST KEYS: shared by every MiSTer install, or unique; GENERATE NEW
   HOST KEYS after a confirmation (clients will report a changed key).
 * ANONYMOUS FTP: off, downloads only, or downloads and uploads; DENY
-  ANONYMOUS UPLOADS when uploads are allowed ("NOT KEPT AFTER LINUX
-  UPDATES").
+  ANONYMOUS UPLOADS when uploads are allowed ("KEPT AFTER LINUX
+  UPDATES": re-applied at the first start after an update, see the
+  [services notes](/porting/mister-system-services.md)).
 * The services' states, and MANAGE SERVICES (the SERVICES screen).
 
 ## STORAGE and NETWORK SHARES (`storage.rs`)

@@ -1800,8 +1800,8 @@ msgid "DENY ANONYMOUS UPLOADS"
 msgstr "禁止匿名上传"
 
 # machine translation, to review
-msgid "NOT KEPT AFTER LINUX UPDATES"
-msgstr "LINUX 更新后不保留"
+msgid "KEPT AFTER LINUX UPDATES"
+msgstr "LINUX 更新后保留"
 
 # machine translation, to review
 msgid "UPDATING THE FTP SETTINGS..."

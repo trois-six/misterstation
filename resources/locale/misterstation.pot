@@ -4498,7 +4498,7 @@ msgstr ""
 msgid "DENY ANONYMOUS UPLOADS"
 msgstr ""
 
-msgid "NOT KEPT AFTER LINUX UPDATES"
+msgid "KEPT AFTER LINUX UPDATES"
 msgstr ""
 
 msgid "UPDATING THE FTP SETTINGS..."
