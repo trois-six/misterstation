@@ -18,8 +18,11 @@
 //! commands, so a `"`, `$` or backquote in it broke the command or ran a
 //! part of it; the values are quoted for the shell ([`shell_quote`]).
 
+use std::sync::{Arc, Mutex, PoisonError};
+
 use crate::core::components::system_status;
 use crate::core::system_conf;
+use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 
 mod content;
 mod disks;
@@ -183,6 +186,17 @@ pub(crate) fn execute_logged_script(
     (last, code)
 }
 
+/// [`execute_script_with`] in a process group of its own, whose id
+/// `on_start` gets (to interrupt it); the exit code.
+fn execute_script_streamed(
+    command: &str,
+    on_start: Option<&mut dyn FnMut(i32)>,
+    on_line: &mut dyn FnMut(&str),
+) -> i32 {
+    log::info!("ApiSystem::executeScript -> {command}");
+    runner::popen_stream(command, on_start, on_line)
+}
+
 /// `executeEnumerationScript(command)`: the lines of `command`'s output.
 pub fn execute_enumeration_script(command: &str) -> Vec<String> {
     log::debug!("ApiSystem::executeEnumerationScript -> {command}");
@@ -287,6 +301,141 @@ pub fn enable_bluetooth() -> bool {
 /// `disableBluetooth()`.
 pub fn disable_bluetooth() -> bool {
     execute_script("batocera-bluetooth disable")
+}
+
+/// The device list of `batocera-bluetooth live_devices` (Batocera's
+/// `startBluetoothLiveDevices` / `stopBluetoothLiveDevices`), read on a
+/// thread of its own while a pairing screen is open. Dropping it stops
+/// the listing ([`LiveDevices::stop`]).
+pub struct LiveDevices {
+    state: Arc<Mutex<LiveState>>,
+}
+
+/// The listing's process group (0 while not started or ended) and
+/// whether it was stopped.
+#[derive(Default)]
+struct LiveState {
+    pid: i32,
+    stopped: bool,
+}
+
+/// `startBluetoothLiveDevices(func)`: `func` gets each line of the
+/// listing (`<device id="..." name="..." type="..." status="..." />`), on
+/// the listing's thread, until it is stopped.
+///
+/// The script turns the Bluetooth agent's discovery on and follows its
+/// device file with `tail -f`; it ends only when stopped.
+pub fn start_bluetooth_live_devices(func: impl FnMut(&str) + Send + 'static) -> LiveDevices {
+    let state = Arc::new(Mutex::new(LiveState::default()));
+    let shared = state.clone();
+    let mut func = func;
+    runner::spawn(
+        "bt-live-devices",
+        runner::carry(move || {
+            let lock = || shared.lock().unwrap_or_else(PoisonError::into_inner);
+            // `exec`: the script itself leads the process group, so its
+            // interrupt handler runs
+            execute_script_streamed(
+                "exec batocera-bluetooth live_devices",
+                Some(&mut |pid| {
+                    let mut s = lock();
+                    s.pid = pid;
+                    if s.stopped {
+                        // stopped before it started
+                        runner::interrupt(pid);
+                    }
+                }),
+                &mut |line| func(line),
+            );
+            lock().pid = 0;
+        }),
+    );
+    LiveDevices { state }
+}
+
+impl LiveDevices {
+    /// `stopBluetoothLiveDevices()`: `batocera-bluetooth
+    /// stop_live_devices`, as Batocera runs it when its pairing screen
+    /// closes. Once.
+    ///
+    /// Batocera bug fixed: that command only ends the script's `tail`, so
+    /// the script exits without telling the Bluetooth agent to end its
+    /// discovery, which went on after the screen closed. The listing is
+    /// interrupted first (`SIGINT` to its process group): the script's own
+    /// interrupt handler ends the discovery and removes its files, as when
+    /// it is stopped from a terminal.
+    pub fn stop(&self) {
+        let pid = {
+            let mut s = self.state.lock().unwrap_or_else(PoisonError::into_inner);
+            if s.stopped {
+                return;
+            }
+            s.stopped = true;
+            s.pid
+        };
+        runner::interrupt(pid);
+        execute_script("batocera-bluetooth stop_live_devices");
+    }
+}
+
+impl Drop for LiveDevices {
+    fn drop(&mut self) {
+        self.stop();
+    }
+}
+
+/// `pairBluetoothDevice(deviceName)`: `batocera-bluetooth trust <mac>`
+/// (the script waits up to 60 s for the device to be paired).
+pub fn pair_bluetooth_device(mac: &str) -> bool {
+    execute_script(&format!("batocera-bluetooth trust {}", shell_quote(mac)))
+}
+
+/// `connectBluetoothDevice(deviceName)`.
+pub fn connect_bluetooth_device(mac: &str) -> bool {
+    execute_script(&format!("batocera-bluetooth connect {}", shell_quote(mac)))
+}
+
+/// `disconnectBluetoothDevice(deviceName)`.
+pub fn disconnect_bluetooth_device(mac: &str) -> bool {
+    execute_script(&format!(
+        "batocera-bluetooth disconnect {}",
+        shell_quote(mac)
+    ))
+}
+
+/// `removeBluetoothDevice(deviceName)`.
+pub fn remove_bluetooth_device(mac: &str) -> bool {
+    execute_script(&format!("batocera-bluetooth remove {}", shell_quote(mac)))
+}
+
+/// `scanNewBluetooth(func)`: `batocera-bluetooth trust input`, which pairs
+/// the pads found within 60 s; `func` gets its status lines as they come.
+/// Whether it exited with 0.
+pub fn scan_new_bluetooth(func: &dyn Fn(&str)) -> bool {
+    execute_script_with("batocera-bluetooth trust input", Some(func)).1 == 0
+}
+
+/// `getPairedBluetoothDeviceList()`: the lines of `batocera-bluetooth
+/// list` (`<device id="..." name="..." type="..." connected="yes|no" />`).
+pub fn get_paired_bluetooth_device_list() -> Vec<String> {
+    execute_enumeration_script("batocera-bluetooth list")
+}
+
+/// `forgetBluetoothControllers()`.
+pub fn forget_bluetooth_controllers() -> bool {
+    execute_script("batocera-config forgetBT")
+}
+
+/// `Utils::String::extractString(s, "<attr>=\"", "\"", false)`: the value
+/// of `attr` in a device line, empty without one.
+pub fn extract_attribute(line: &str, attr: &str) -> String {
+    let start = format!("{attr}=\"");
+    let Some(i) = line.find(&start) else {
+        return String::new();
+    };
+    let rest = &line[i + start.len()..];
+    rest.find('"')
+        .map_or_else(String::new, |j| rest[..j].to_owned())
 }
 
 // ---- video and audio ---------------------------------------------------------
@@ -633,7 +782,344 @@ pub fn set_keyboard(layout: &str, variant: &str) -> bool {
     )) == 0
 }
 
+// ---- hotkeys and keyboard-to-pads --------------------------------------------
+
+/// A joystick hotkey of `batocera-joysticks-hotkeys` (`Hotkey`): HOTKEY +
+/// `button` does `action` (`""`: nothing), `default_action` without the
+/// user's file.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Hotkey {
+    pub button: String,
+    pub action: String,
+    pub default_action: String,
+}
+
+/// A global hotkey of `batocera-hotkeys` (`GlobalHotkey`): `key` of the
+/// device whose configuration is `device_config` does `action`.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct GlobalHotkey {
+    pub device_fancy_name: String,
+    pub device_config: String,
+    pub key: String,
+    pub action: String,
+}
+
+/// A keyboard turned into pads by `keyboardToPads` (`Keyboardtopad`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Keyboardtopad {
+    pub name: String,
+    pub config: String,
+    pub device_path: String,
+}
+
+/// A key of a keyboard-to-pads device (`KeyboardtopadKey`): the keyboard
+/// key `name` gives the pad input `value` (`btn:south`...).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KeyboardtopadKey {
+    pub name: String,
+    pub value: String,
+}
+
+/// A pad (`joystick`) or the hotkeys device (`hotkeys`) a keyboard-to-pads
+/// configuration makes (`KeyboardtopadDevice`).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct KeyboardtopadDevice {
+    pub name: String,
+    pub type_: String,
+    pub keys: Vec<KeyboardtopadKey>,
+}
+
+/// The XML a script printed (its lines joined with `\n`), parsed; `None`
+/// (logged as Batocera does) when empty or not XML.
+fn script_xml(command: &str, what: &str) -> Option<XmlDocument> {
+    let data = execute_enumeration_script(command).join("\n");
+    if data.is_empty() {
+        log::error!("List is empty");
+        return None;
+    }
+    let mut doc = XmlDocument::new();
+    if !doc.load_string(&data).ok() {
+        log::error!("Unable to parse {what}");
+        return None;
+    }
+    Some(doc)
+}
+
+/// The `<root>` element of `doc` (logged when missing).
+fn xml_root<'a>(doc: &'a XmlDocument, root: &str) -> Option<XmlNode<'a>> {
+    let node = doc.child(root);
+    if node.is_none() {
+        log::error!("Could not find <{root}> node");
+    }
+    node
+}
+
+/// An attribute's value, empty without it.
+fn attr(node: XmlNode<'_>, name: &str) -> String {
+    node.attribute(name)
+        .map_or_else(String::new, |a| a.value().to_owned())
+}
+
+/// `getJoysticksHotkeys()`: `batocera-joysticks-hotkeys`'s `<hotkeys>`
+/// (player 1's HOTKEY + button actions, from the user's
+/// `/userdata/system/configs/hotkeys.keys` or Batocera's).
+pub fn get_joysticks_hotkeys() -> Vec<Hotkey> {
+    log::debug!("ApiSystem::getJoysticksHotkeys");
+    let Some(doc) = script_xml("batocera-joysticks-hotkeys", "hotkeys") else {
+        return Vec::new();
+    };
+    let Some(root) = xml_root(&doc, "hotkeys") else {
+        return Vec::new();
+    };
+    root.children_named("hotkey")
+        .map(|h| Hotkey {
+            button: attr(h, "button"),
+            action: attr(h, "action"),
+            default_action: attr(h, "default"),
+        })
+        .collect()
+}
+
+/// `getJoysticksHotkeysValues()`: the actions a hotkey can do, one per
+/// line.
+pub fn get_joysticks_hotkeys_values() -> Vec<String> {
+    execute_enumeration_script("batocera-joysticks-hotkeys --values")
+}
+
+/// `setJoysticksHotkeys(hotkeys)`: `batocera-joysticks-hotkeys --<button>
+/// <action>...` (`default` and `none` as the script takes them).
+pub fn set_joysticks_hotkeys(hotkeys: &[Hotkey]) {
+    log::debug!("ApiSystem::setJoysticksHotkeys");
+    let params: String = hotkeys
+        .iter()
+        .map(|h| format!(" --{} {}", h.button, shell_quote(&h.action)))
+        .collect();
+    execute_script(&format!("batocera-joysticks-hotkeys {params}"));
+}
+
+/// `getGlobalHotkeysValues()`: the `name`s of `batocera-hotkeys
+/// --values`'s `<mapping>`.
+pub fn get_global_hotkeys_values() -> Vec<String> {
+    log::debug!("ApiSystem::getGlobalHotkeysValues");
+    let Some(doc) = script_xml("batocera-hotkeys --values", "hotkeys values") else {
+        return Vec::new();
+    };
+    let Some(root) = xml_root(&doc, "mapping") else {
+        return Vec::new();
+    };
+    root.children_named("key")
+        .filter_map(|k| k.attribute("name").map(|a| a.value().to_owned()))
+        .collect()
+}
+
+/// `detectGlobalHotkeys()`: the keys pressed twice within 4 s
+/// (`batocera-hotkeys --detect`).
+pub fn detect_global_hotkeys() -> Vec<GlobalHotkey> {
+    log::debug!("ApiSystem::detectGlobalHotkey");
+    let Some(doc) = script_xml("batocera-hotkeys --detect", "hotkeys") else {
+        return Vec::new();
+    };
+    let Some(root) = xml_root(&doc, "keys") else {
+        return Vec::new();
+    };
+    root.children_named("key")
+        .map(|k| GlobalHotkey {
+            key: attr(k, "key"),
+            device_config: attr(k, "config"),
+            ..GlobalHotkey::default()
+        })
+        .collect()
+}
+
+/// `getGlobalHotkeys()`: `batocera-hotkeys`'s hotkeys of the connected
+/// devices and the user's, device by device.
+pub fn get_global_hotkeys() -> Vec<GlobalHotkey> {
+    log::debug!("ApiSystem::getGlobalHotkeys");
+    let Some(doc) = script_xml("batocera-hotkeys", "hotkeys") else {
+        return Vec::new();
+    };
+    let Some(root) = xml_root(&doc, "hotkeys") else {
+        return Vec::new();
+    };
+    let mut hotkeys = Vec::new();
+    for device in root.children_named("device") {
+        for hotkey in device.children_named("hotkey") {
+            hotkeys.push(GlobalHotkey {
+                device_fancy_name: attr(device, "fancy_name"),
+                device_config: attr(device, "config"),
+                key: attr(hotkey, "key"),
+                action: attr(hotkey, "action"),
+            });
+        }
+    }
+    hotkeys
+}
+
+/// `setGlobalHotkey(config, key, action)`.
+pub fn set_global_hotkey(config: &str, key: &str, action: &str) {
+    log::debug!("ApiSystem::setGlobalHotkey");
+    execute_script(&format!(
+        "batocera-hotkeys --set --config {} --key {} --action {}",
+        shell_quote(config),
+        shell_quote(key),
+        shell_quote(action)
+    ));
+}
+
+/// `removeGlobalHotkey(config, key)`.
+pub fn remove_global_hotkey(config: &str, key: &str) {
+    log::debug!("ApiSystem::removeGlobalHotkey");
+    execute_script(&format!(
+        "batocera-hotkeys --remove --config {} --key {}",
+        shell_quote(config),
+        shell_quote(key)
+    ));
+}
+
+/// `getKeyboardtopads()`: the keyboards `keyboardToPads --search` finds
+/// (udev's `ID_INPUT_KEYBOARDTOPADS`: JammaSD, I-PAC...).
+pub fn get_keyboardtopads() -> Vec<Keyboardtopad> {
+    log::debug!("ApiSystem::getKeyboardtopads");
+    let Some(doc) = script_xml("keyboardToPads --search", "keyboardtopads") else {
+        return Vec::new();
+    };
+    let Some(root) = xml_root(&doc, "keyboardtopads") else {
+        return Vec::new();
+    };
+    root.children_named("device")
+        .map(|d| Keyboardtopad {
+            name: attr(d, "name"),
+            config: attr(d, "config"),
+            device_path: attr(d, "device"),
+        })
+        .collect()
+}
+
+/// `getKeyboardtopadDevices(config)`: the devices of a keyboard-to-pads
+/// configuration (`keyboardToPads --config <config> --get-config`).
+pub fn get_keyboardtopad_devices(config: &str) -> Vec<KeyboardtopadDevice> {
+    log::debug!("ApiSystem::getKeyboardtopadDevices");
+    let command = format!(
+        "keyboardToPads --config {} --get-config",
+        shell_quote(config)
+    );
+    let Some(doc) = script_xml(&command, "getKeyboardtopadDevices") else {
+        return Vec::new();
+    };
+    let Some(root) = xml_root(&doc, "keyboardtopad") else {
+        return Vec::new();
+    };
+    root.children_named("device")
+        .map(|d| KeyboardtopadDevice {
+            name: attr(d, "name"),
+            type_: attr(d, "type"),
+            keys: d
+                .children_named("key")
+                .map(|k| KeyboardtopadKey {
+                    name: attr(k, "name"),
+                    value: attr(k, "value"),
+                })
+                .collect(),
+        })
+        .collect()
+}
+
+/// `getKeyboardtopadKeyValues()`: the hotkey actions and their event codes
+/// (`batocera-hotkeys --values`: `name`, `evcode`).
+pub fn get_keyboardtopad_key_values() -> Vec<KeyboardtopadKey> {
+    log::debug!("ApiSystem::getKeyboardtopadValues");
+    let Some(doc) = script_xml("batocera-hotkeys --values", "hotkeys values") else {
+        return Vec::new();
+    };
+    let Some(root) = xml_root(&doc, "mapping") else {
+        return Vec::new();
+    };
+    root.children_named("key")
+        .map(|k| KeyboardtopadKey {
+            name: attr(k, "name"),
+            value: attr(k, "evcode"),
+        })
+        .collect()
+}
+
+/// `saveKeyboardtopads(ktp, devices)`: one `keyboardToPads --set` per
+/// device. The pads after the first one without a name or keys are
+/// removed (`--device-keep`), the others are numbered by type.
+pub fn save_keyboardtopads(ktp: &Keyboardtopad, devices: &[KeyboardtopadDevice]) {
+    log::debug!("ApiSystem::saveKeyboardtopads");
+    let cmd = format!("keyboardToPads --set --config {}", shell_quote(&ktp.config));
+
+    let mut njoys = 0;
+    let mut nhotkeys = 0;
+    let mut stopjoy = false;
+
+    for (d, dev) in devices.iter().enumerate() {
+        let mut enabled = (!dev.name.is_empty() || dev.type_ != "joystick") && !dev.keys.is_empty();
+
+        // don't continue on joysticks if one is disabled
+        if dev.type_ == "joystick" && !enabled && !stopjoy {
+            stopjoy = true;
+            execute_script(&format!(
+                "{cmd} --device-type {} --device-keep {d}",
+                shell_quote(&dev.type_)
+            ));
+        }
+        if dev.type_ == "joystick" && enabled && stopjoy {
+            enabled = false;
+        }
+
+        if enabled {
+            let ndev = match dev.type_.as_str() {
+                "joystick" => njoys,
+                "hotkeys" => nhotkeys,
+                _ => 0,
+            };
+            let values: Vec<String> = dev
+                .keys
+                .iter()
+                .map(|k| format!("{}={}", k.value, k.name))
+                .collect();
+            execute_script(&format!(
+                "{cmd} --device-number {ndev} --device-name {} --device-type {} --set-values {}",
+                shell_quote(&dev.name),
+                shell_quote(&dev.type_),
+                shell_quote(&values.join(","))
+            ));
+        }
+        match dev.type_.as_str() {
+            "joystick" => njoys += 1,
+            "hotkeys" => nhotkeys += 1,
+            _ => {}
+        }
+    }
+}
+
+/// `detectEvKey(devicePath)`: the first key pressed on the device within
+/// 4 s, in evdev form (`key:a`), empty without one.
+pub fn detect_ev_key(device_path: &str) -> String {
+    log::debug!("ApiSystem::detectEvKey");
+    let command = format!(
+        "batocera-hotkeys --detect --count 1 --nowait --evformat --device {}",
+        shell_quote(device_path)
+    );
+    let Some(doc) = script_xml(&command, "hotkeys") else {
+        return String::new();
+    };
+    let Some(root) = xml_root(&doc, "keys") else {
+        return String::new();
+    };
+    root.children_named("key")
+        .filter_map(|k| k.attribute("key").map(|a| a.value().to_owned()))
+        .last()
+        .unwrap_or_default()
+}
+
 // ---- external programs -------------------------------------------------------
+
+/// `launchControlcenter()`: Batocera's control center, waited for.
+pub fn launch_controlcenter() {
+    runner::system("batocera-controlcenter");
+}
 
 /// `launchFileManager(window)`: the file manager (`filemanagerlauncher`)
 /// in place of MiSTerStation, as a game runs (`launchExternalWindow_before
@@ -674,27 +1160,74 @@ pub mod runner {
     /// on the pipe: nothing runs between two lines.
     #[cfg(not(test))]
     pub fn popen_with(command: &str, func: &mut dyn FnMut(&str)) -> i32 {
+        popen_stream(command, None, func)
+    }
+
+    /// [`popen_with`]; with `on_start`, the command runs in a process
+    /// group of its own, whose id `on_start` gets once it is started (for
+    /// [`interrupt`]).
+    #[cfg(not(test))]
+    pub fn popen_stream(
+        command: &str,
+        on_start: Option<&mut dyn FnMut(i32)>,
+        on_line: &mut dyn FnMut(&str),
+    ) -> i32 {
         use std::io::{BufRead, BufReader};
+        use std::os::unix::process::CommandExt;
         use std::process::{Command, Stdio};
 
-        let mut child = match Command::new("/bin/sh")
-            .arg("-c")
-            .arg(command)
-            .stdout(Stdio::piped())
-            .spawn()
-        {
+        let mut cmd = Command::new("/bin/sh");
+        cmd.arg("-c").arg(command).stdout(Stdio::piped());
+        if on_start.is_some() {
+            cmd.process_group(0);
+        }
+        let mut child = match cmd.spawn() {
             Ok(child) => child,
             Err(e) => {
                 log::error!("Error executing {command}: {e}");
                 return -1;
             }
         };
+        if let Some(on_start) = on_start {
+            on_start(child.id() as i32);
+        }
         if let Some(out) = child.stdout.take() {
             for line in BufReader::new(out).split(b'\n').map_while(Result::ok) {
-                func(&String::from_utf8_lossy(&line));
+                on_line(&String::from_utf8_lossy(&line));
             }
         }
         child.wait().ok().and_then(|s| s.code()).unwrap_or(-1)
+    }
+
+    /// Sends `SIGINT` to the process group `pid` started by
+    /// [`popen_stream`] (nothing for 0).
+    #[cfg(not(test))]
+    pub fn interrupt(pid: i32) {
+        if pid > 0 {
+            // SAFETY: kill(2) on the process group of a command we started.
+            unsafe {
+                libc::kill(-pid, libc::SIGINT);
+            }
+        }
+    }
+
+    /// Runs `job` on a thread of its own (Batocera's `std::thread` of the
+    /// scans); in test builds, at once on this thread, where the
+    /// commands' fake lives.
+    #[cfg(not(test))]
+    pub fn spawn(name: &str, job: impl FnOnce() + Send + 'static) {
+        if let Err(e) = std::thread::Builder::new().name(name.to_owned()).spawn(job) {
+            log::error!("Cannot start the {name} thread: {e}");
+        }
+    }
+
+    /// `job` made to run on another thread with this thread's commands
+    /// (the fake's state in test builds; `job` itself in the program).
+    #[cfg(not(test))]
+    pub fn carry<R>(
+        job: impl FnOnce() -> R + Send + 'static,
+    ) -> impl FnOnce() -> R + Send + 'static {
+        job
     }
 
     /// `system(command)`: its exit code (`-1` when it did not exit).
@@ -737,6 +1270,9 @@ pub mod runner {
         }
 
         type Shared = Arc<Mutex<Fake>>;
+
+        /// The process group id the fake gives a command run in its own.
+        pub const FAKE_PID: i32 = 4242;
 
         thread_local! {
             /// This thread's fake, once it set something.
@@ -838,11 +1374,46 @@ pub mod runner {
         }
 
         pub fn popen_with(command: &str, func: &mut dyn FnMut(&str)) -> i32 {
+            popen_stream(command, None, func)
+        }
+
+        pub fn popen_stream(
+            command: &str,
+            on_start: Option<&mut dyn FnMut(i32)>,
+            on_line: &mut dyn FnMut(&str),
+        ) -> i32 {
             let (lines, code) = popen(command);
+            if let Some(on_start) = on_start {
+                // the fake's "process group"
+                on_start(FAKE_PID);
+            }
             for line in &lines {
-                func(line);
+                on_line(line);
             }
             code
+        }
+
+        /// Records `kill -INT -<pid>`.
+        pub fn interrupt(pid: i32) {
+            if pid > 0 {
+                with(&current(), |f| f.commands.push(format!("kill -INT -{pid}")));
+            }
+        }
+
+        /// Runs `job` at once (see the program's `spawn`).
+        pub fn spawn(_name: &str, job: impl FnOnce() + Send + 'static) {
+            job();
+        }
+
+        /// `job` with this thread's fake used by the thread running it.
+        pub fn carry<R>(
+            job: impl FnOnce() -> R + Send + 'static,
+        ) -> impl FnOnce() -> R + Send + 'static {
+            let fake = current();
+            move || {
+                FAKE.with(|f| *f.borrow_mut() = Some(fake));
+                job()
+            }
         }
 
         pub fn system(command: &str) -> i32 {

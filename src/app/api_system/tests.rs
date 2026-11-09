@@ -464,6 +464,246 @@ fn update_and_disk_scripts() {
     );
 }
 
+// ---- bluetooth -----------------------------------------------------------------
+
+#[test]
+fn bluetooth_device_commands_quote_the_address() {
+    reset();
+    assert!(pair_bluetooth_device("00:11:22:33:44:55"));
+    assert!(connect_bluetooth_device("00:11:22:33:44:55"));
+    assert!(disconnect_bluetooth_device("00:11:22:33:44:55"));
+    assert!(remove_bluetooth_device("00:11:22:33:44:55"));
+    assert!(forget_bluetooth_controllers());
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-bluetooth trust '00:11:22:33:44:55'",
+            "batocera-bluetooth connect '00:11:22:33:44:55'",
+            "batocera-bluetooth disconnect '00:11:22:33:44:55'",
+            "batocera-bluetooth remove '00:11:22:33:44:55'",
+            "batocera-config forgetBT",
+        ]
+    );
+    set_code("batocera-bluetooth remove 'x'", 1);
+    assert!(!remove_bluetooth_device("x"));
+}
+
+#[test]
+fn automatic_pairing_streams_its_status() {
+    reset();
+    set_output(
+        "batocera-bluetooth trust input",
+        &["Searching", "Paired 00:11:22:33:44:55"],
+        0,
+    );
+    let seen = std::cell::RefCell::new(Vec::new());
+    assert!(scan_new_bluetooth(&|l: &str| seen
+        .borrow_mut()
+        .push(l.to_owned())));
+    assert_eq!(*seen.borrow(), ["Searching", "Paired 00:11:22:33:44:55"]);
+    set_output("batocera-bluetooth trust input", &[], 1);
+    assert!(!scan_new_bluetooth(&|_: &str| {}));
+}
+
+#[test]
+fn paired_devices_and_their_attributes() {
+    reset();
+    let line =
+        r#"<device id="00:11:22:33:44:55" name="8BitDo Pro 2" type="joystick" connected="yes" />"#;
+    set_output("batocera-bluetooth list", &[line], 0);
+    assert_eq!(get_paired_bluetooth_device_list(), [line]);
+    assert_eq!(extract_attribute(line, "id"), "00:11:22:33:44:55");
+    assert_eq!(extract_attribute(line, "name"), "8BitDo Pro 2");
+    assert_eq!(extract_attribute(line, "type"), "joystick");
+    assert_eq!(extract_attribute(line, "connected"), "yes");
+    assert_eq!(extract_attribute(line, "status"), "");
+    assert_eq!(extract_attribute(r#"<device id="x"#, "id"), "");
+}
+
+#[test]
+fn live_devices_stream_then_stop_once() {
+    reset();
+    set_output(
+        "exec batocera-bluetooth live_devices",
+        &[r#"<device id="AA:BB:CC:DD:EE:FF" name="Pad" type="joystick" status="added" />"#],
+        0,
+    );
+    let lines = Arc::new(Mutex::new(Vec::new()));
+    let l = lines.clone();
+    let live = start_bluetooth_live_devices(move |line| l.lock().unwrap().push(line.to_owned()));
+    assert_eq!(lines.lock().unwrap().len(), 1);
+    assert_eq!(take_commands(), ["exec batocera-bluetooth live_devices"]);
+    live.stop();
+    live.stop();
+    drop(live);
+    assert_eq!(take_commands(), ["batocera-bluetooth stop_live_devices"]);
+}
+
+#[test]
+fn a_live_listing_still_running_is_interrupted() {
+    reset();
+    // the listing's thread has started the script (the fake's process
+    // group) and is blocked on its output
+    let live = LiveDevices {
+        state: Arc::new(Mutex::new(LiveState {
+            pid: super::runner::fake::FAKE_PID,
+            stopped: false,
+        })),
+    };
+    drop(live);
+    assert_eq!(
+        take_commands(),
+        [
+            format!("kill -INT -{}", super::runner::fake::FAKE_PID),
+            "batocera-bluetooth stop_live_devices".to_owned(),
+        ]
+    );
+}
+
+// ---- hotkeys and keyboard-to-pads --------------------------------------------
+
+/// `batocera-joysticks-hotkeys`'s output on a Batocera 43.1 cabinet (no
+/// user file).
+const JOYSTICKS_HOTKEYS: &[&str] = &[
+    "<hotkeys>",
+    r#"  <hotkey button="start" action="exit" default="exit" />"#,
+    r#"  <hotkey button="select" action="" default="" />"#,
+    r#"  <hotkey button="a" action="controlcenter" default="controlcenter" />"#,
+    r#"  <hotkey button="pageup" action="screenshot" default="screenshot" />"#,
+    r#"  <hotkey button="r3" action="bezels" default="bezels" />"#,
+    "</hotkeys>",
+];
+
+#[test]
+fn joysticks_hotkeys_are_read_and_written() {
+    reset();
+    set_output("batocera-joysticks-hotkeys", JOYSTICKS_HOTKEYS, 0);
+    let hotkeys = get_joysticks_hotkeys();
+    assert_eq!(hotkeys.len(), 5);
+    assert_eq!(
+        hotkeys[0],
+        Hotkey {
+            button: "start".to_owned(),
+            action: "exit".to_owned(),
+            default_action: "exit".to_owned(),
+        }
+    );
+    assert_eq!(hotkeys[1].action, "");
+    assert_eq!(hotkeys[1].default_action, "");
+
+    set_output(
+        "batocera-joysticks-hotkeys --values",
+        &["bezels", "exit", "menu"],
+        0,
+    );
+    assert_eq!(get_joysticks_hotkeys_values(), ["bezels", "exit", "menu"]);
+
+    take_commands();
+    set_joysticks_hotkeys(&[
+        Hotkey {
+            button: "start".to_owned(),
+            action: "default".to_owned(),
+            ..Hotkey::default()
+        },
+        Hotkey {
+            button: "select".to_owned(),
+            action: "menu".to_owned(),
+            ..Hotkey::default()
+        },
+    ]);
+    assert_eq!(
+        take_commands(),
+        ["batocera-joysticks-hotkeys  --start 'default' --select 'menu'"]
+    );
+
+    // no output, or not XML: nothing
+    set_output("batocera-joysticks-hotkeys", &[], 0);
+    assert!(get_joysticks_hotkeys().is_empty());
+    set_output("batocera-joysticks-hotkeys", &["hotkey + start : exit"], 0);
+    assert!(get_joysticks_hotkeys().is_empty());
+}
+
+/// `batocera-hotkeys --values`'s output (first lines) on the cabinet.
+const HOTKEYS_VALUES: &[&str] = &[
+    "<mapping>",
+    r#"<key code="KEY_FRONT" evcode="key:front" name="bezels" />"#,
+    r#"<key code="KEY_EXIT" evcode="key:exit" name="exit" />"#,
+    "</mapping>",
+];
+
+#[test]
+fn global_hotkeys_are_read_and_written() {
+    reset();
+    set_output("batocera-hotkeys --values", HOTKEYS_VALUES, 0);
+    assert_eq!(get_global_hotkeys_values(), ["bezels", "exit"]);
+    assert_eq!(
+        get_keyboardtopad_key_values(),
+        [
+            KeyboardtopadKey {
+                name: "bezels".to_owned(),
+                value: "key:front".to_owned(),
+            },
+            KeyboardtopadKey {
+                name: "exit".to_owned(),
+                value: "key:exit".to_owned(),
+            },
+        ]
+    );
+
+    set_output(
+        "batocera-hotkeys",
+        &[
+            "<hotkeys>",
+            r#"  <device fancy_name="Steam Deck" config="Steam_Deck-28de-1205.mapping">"#,
+            r#"    <hotkey key="BTN_MODE" action="menu" />"#,
+            r#"    <hotkey key="KEY_VOLUMEUP" action="" />"#,
+            "  </device>",
+            "</hotkeys>",
+        ],
+        0,
+    );
+    let hotkeys = get_global_hotkeys();
+    assert_eq!(hotkeys.len(), 2);
+    assert_eq!(
+        hotkeys[0],
+        GlobalHotkey {
+            device_fancy_name: "Steam Deck".to_owned(),
+            device_config: "Steam_Deck-28de-1205.mapping".to_owned(),
+            key: "BTN_MODE".to_owned(),
+            action: "menu".to_owned(),
+        }
+    );
+    assert_eq!(hotkeys[1].action, "");
+    // the cabinet: no device with hotkeys
+    set_output("batocera-hotkeys", &["<hotkeys>", "</hotkeys>"], 0);
+    assert!(get_global_hotkeys().is_empty());
+
+    set_output(
+        "batocera-hotkeys --detect",
+        &[
+            "<keys>",
+            r#"<key event="/dev/input/event3" key="KEY_F12" config="Kb-01-02.mapping" count="2" />"#,
+            "</keys>",
+        ],
+        0,
+    );
+    let detected = detect_global_hotkeys();
+    assert_eq!(detected.len(), 1);
+    assert_eq!(detected[0].key, "KEY_F12");
+    assert_eq!(detected[0].device_config, "Kb-01-02.mapping");
+
+    take_commands();
+    set_global_hotkey("Kb-01-02.mapping", "KEY_F12", "exit");
+    remove_global_hotkey("Kb-01-02.mapping", "KEY_F12");
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-hotkeys --set --config 'Kb-01-02.mapping' --key 'KEY_F12' --action 'exit'",
+            "batocera-hotkeys --remove --config 'Kb-01-02.mapping' --key 'KEY_F12'",
+        ]
+    );
+}
+
 #[test]
 fn leds_follow_the_sysfs_devices() {
     let _lock = test_lock::lock();
@@ -538,4 +778,140 @@ fn background_threads_use_the_shared_fake() {
     assert_eq!(take_commands().len(), 1);
     reset();
     assert!(other().is_empty());
+}
+
+#[test]
+fn keyboardtopads_are_read() {
+    reset();
+    set_output(
+        "keyboardToPads --search",
+        &[
+            "<keyboardtopads>",
+            r#"  <device name="JammASD" config="JammASD.v04d8.pf1d0.yml" device="/dev/input/event4" />"#,
+            "</keyboardtopads>",
+        ],
+        0,
+    );
+    assert_eq!(
+        get_keyboardtopads(),
+        [Keyboardtopad {
+            name: "JammASD".to_owned(),
+            config: "JammASD.v04d8.pf1d0.yml".to_owned(),
+            device_path: "/dev/input/event4".to_owned(),
+        }]
+    );
+    set_output(
+        "keyboardToPads --config 'JammASD.v04d8.pf1d0.yml' --get-config",
+        &[
+            r#"<keyboardtopad name="JammASD" config="JammASD.v04d8.pf1d0.yml">"#,
+            r#"  <device name="P1" type="joystick">"#,
+            r#"    <key name="key:a" value="btn:south" />"#,
+            "  </device>",
+            r#"  <device name="HK" type="hotkeys">"#,
+            "  </device>",
+            "</keyboardtopad>",
+        ],
+        0,
+    );
+    let devices = get_keyboardtopad_devices("JammASD.v04d8.pf1d0.yml");
+    assert_eq!(devices.len(), 2);
+    assert_eq!(devices[0].name, "P1");
+    assert_eq!(devices[0].type_, "joystick");
+    assert_eq!(
+        devices[0].keys,
+        [KeyboardtopadKey {
+            name: "key:a".to_owned(),
+            value: "btn:south".to_owned(),
+        }]
+    );
+    assert_eq!(devices[1].type_, "hotkeys");
+    assert!(devices[1].keys.is_empty());
+
+    // the cabinet: no encoder
+    set_output(
+        "keyboardToPads --search",
+        &["<keyboardtopads>", "</keyboardtopads>"],
+        0,
+    );
+    assert!(get_keyboardtopads().is_empty());
+}
+
+#[test]
+fn keyboardtopads_are_saved_device_by_device() {
+    reset();
+    let key = |name: &str, value: &str| KeyboardtopadKey {
+        name: name.to_owned(),
+        value: value.to_owned(),
+    };
+    let dev = |name: &str, type_: &str, keys: Vec<KeyboardtopadKey>| KeyboardtopadDevice {
+        name: name.to_owned(),
+        type_: type_.to_owned(),
+        keys,
+    };
+    let ktp = Keyboardtopad {
+        name: "JammASD".to_owned(),
+        config: "J.yml".to_owned(),
+        device_path: "/dev/input/event4".to_owned(),
+    };
+    save_keyboardtopads(
+        &ktp,
+        &[
+            dev(
+                "P1",
+                "joystick",
+                vec![key("key:a", "btn:south"), key("key:b", "btn:east")],
+            ),
+            // a pad without a name ends the pads
+            dev("", "joystick", vec![key("key:c", "btn:south")]),
+            dev("P3", "joystick", vec![key("key:d", "btn:south")]),
+            dev("", "joystick", vec![]),
+            dev("", "hotkeys", vec![key("key:f12", "key:exit")]),
+        ],
+    );
+    assert_eq!(
+        take_commands(),
+        [
+            "keyboardToPads --set --config 'J.yml' --device-number 0 --device-name 'P1' \
+             --device-type 'joystick' --set-values 'btn:south=key:a,btn:east=key:b'",
+            "keyboardToPads --set --config 'J.yml' --device-type 'joystick' --device-keep 1",
+            "keyboardToPads --set --config 'J.yml' --device-number 0 --device-name '' \
+             --device-type 'hotkeys' --set-values 'key:exit=key:f12'",
+        ]
+    );
+}
+
+#[test]
+fn an_ev_key_is_detected_on_the_device() {
+    reset();
+    let command =
+        "batocera-hotkeys --detect --count 1 --nowait --evformat --device '/dev/input/event4'";
+    set_output(
+        command,
+        &[
+            "<keys>",
+            r#"<key event="/dev/input/event4" key="key:a" config="J-01-02.mapping" count="1" />"#,
+            "</keys>",
+        ],
+        0,
+    );
+    assert_eq!(detect_ev_key("/dev/input/event4"), "key:a");
+    set_output(command, &["<keys>", "</keys>"], 0);
+    assert_eq!(detect_ev_key("/dev/input/event4"), "");
+}
+
+#[test]
+fn control_center_is_waited_for() {
+    reset();
+    launch_controlcenter();
+    assert_eq!(take_commands(), ["batocera-controlcenter"]);
+}
+
+#[test]
+fn a_background_job_carries_the_fake() {
+    reset();
+    set_output("batocera-wifi scanlist", &["home"], 0);
+    let job = super::runner::carry(|| get_wifi_networks(true));
+    let found = std::thread::spawn(job).join().unwrap();
+    assert_eq!(found, ["home"]);
+    assert_eq!(take_commands(), ["batocera-wifi scanlist"]);
 }
