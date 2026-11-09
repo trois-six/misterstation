@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -316,7 +316,11 @@ changes axis numbers:
 - **Buttons.** Value 2 (autorepeat) is an invalid state and is dropped.
   Duplicates are dropped too.
 - **Open.** The current state is read (`PollAllValues`) when a joystick is
-  opened. Held buttons and hats generate events then.
+  opened, into a discarded queue (`absorb_state_at_open`): held buttons,
+  hats and off-center axes are the rest state, as the SDL backend reads
+  it with joystick events off (ES bug fixed, see
+  [core input](/porting/core-input.md); they generated events until the
+  2026-11-09 review, H6). `SYN_DROPPED` resyncs still generate events.
 - **`SYN_DROPPED`.** Events are ignored until the next `SYN_REPORT`, then
   the state is re-read.
 - **`joystick_axis`** returns SDL's tracked value: the last reported

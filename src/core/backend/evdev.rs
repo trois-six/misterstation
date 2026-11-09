@@ -1206,6 +1206,21 @@ impl Joystick {
         state
     }
 
+    /// The state the joystick is in when it is opened, taken as its rest
+    /// state: SDL's `driver->Update` at open, with events off.
+    ///
+    /// ES bug fixed: that state (a button held down, a GPIO input wired to
+    /// nothing that always reads "pressed", an axis resting off center) was
+    /// reported as input, so a stuck START opened the menu at every
+    /// start-up; the SDL backend already reads it with events off
+    /// (`sdl.rs`, `open_joystick`). Only later changes are input now, on
+    /// both backends.
+    fn absorb_state_at_open(&mut self, state: &DeviceState) {
+        let mut ignored = VecDeque::new();
+        self.poll_all_values(state, &mut ignored);
+        self.update(&mut ignored);
+    }
+
     /// `HandleInputEvents`: drains the device.
     fn update(&mut self, out: &mut VecDeque<Event>) {
         let Some(fd) = self.fd.as_ref().map(AsRawFd::as_raw_fd) else {
@@ -1874,8 +1889,7 @@ impl EventSource for EvdevEventSource {
         joystick.fd = Some(fd);
         // driver->Update: the joystick is fresh, poll its current state.
         let state = joystick.read_state();
-        joystick.poll_all_values(&state, &mut self.queue);
-        joystick.update(&mut self.queue);
+        joystick.absorb_state_at_open(&state);
         let info = joystick.info();
         self.joysticks.insert(0, joystick);
         Some(info)

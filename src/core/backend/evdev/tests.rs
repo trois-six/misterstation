@@ -488,6 +488,41 @@ fn two_axis_pads_are_centered_at_zero() {
 }
 
 #[test]
+fn the_state_at_open_is_the_rest_state() {
+    // ES bug fixed: START held (or a GPIO input stuck "pressed") and a
+    // d-pad held when the pad is opened are not presses, as with SDL
+    let (_dir, mut src) = empty_source();
+    let mut j = open(&xbox360());
+    let mut state = DeviceState::default();
+    let mut keys = [0u8; KEY_BYTES];
+    keys[BTN_START / 8] |= 1 << (BTN_START % 8);
+    state.keys = Some(keys);
+    state.abs[ABS_HAT0Y] = Some(-1);
+    j.absorb_state_at_open(&state);
+    src.joysticks.push(j);
+    assert!(src.queue.is_empty(), "{:?}", src.queue);
+    // the releases are the first input
+    let start = src.joysticks[0].config.button_of(BTN_START).unwrap();
+    let mut out = VecDeque::new();
+    src.joysticks[0].handle_event(EV_KEY, BTN_START as u16, 0, &mut out);
+    src.joysticks[0].handle_event(EV_ABS, ABS_HAT0Y as u16, 0, &mut out);
+    assert_eq!(
+        Vec::from(out),
+        vec![
+            Event::JoyButtonUp {
+                which: 7,
+                button: start
+            },
+            Event::JoyHatMotion {
+                which: 7,
+                hat: 0,
+                value: hat::CENTERED
+            },
+        ]
+    );
+}
+
+#[test]
 fn syn_dropped_skips_until_report_then_resyncs() {
     let mut j = open(&xbox360());
     let mut out = VecDeque::new();
