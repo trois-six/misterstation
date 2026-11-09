@@ -156,3 +156,7 @@ opt-level = 3
 
 [profile.dev]
 opt-level = 1
+
+# Unsafe policy (docs/ARCHITECTURE.md, "Unsafe policy").
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"

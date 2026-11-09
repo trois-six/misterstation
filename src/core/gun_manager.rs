@@ -586,6 +586,7 @@ const fn eviocgabs(abs: usize) -> u32 {
 /// `ptr` must point to a writable object of the size encoded in `request`.
 unsafe fn ioctl_read<T>(fd: RawFd, request: u32, ptr: *mut T) -> bool {
     // The request parameter is `c_ulong` on glibc and `c_int` on musl.
+    // SAFETY: the caller's contract (`ptr` is valid for the request).
     unsafe { libc::ioctl(fd, request as _, ptr) >= 0 }
 }
 

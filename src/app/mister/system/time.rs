@@ -467,8 +467,8 @@ impl ClockSetWatch {
         if fd < 0 {
             return Err(io::Error::last_os_error());
         }
-        // SAFETY: a new descriptor owned by nobody else.
         let watch = Self {
+            // SAFETY: a new descriptor owned by nobody else.
             fd: unsafe { OwnedFd::from_raw_fd(fd) },
         };
         watch.arm()?;
@@ -591,6 +591,7 @@ mod tests {
             // SAFETY: valid pointers.
             let mut tm: libc::tm = unsafe { std::mem::zeroed() };
             #[allow(deprecated)]
+            // SAFETY: valid pointers.
             unsafe {
                 libc::gmtime_r(&tt, &mut tm)
             };

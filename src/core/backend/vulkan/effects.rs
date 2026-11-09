@@ -523,7 +523,7 @@ impl EffectPass {
             (vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL, self.final_layout),
             self.final_layout,
         )?;
-        // SAFETY (whole body): valid create infos on a live device; each
+        // SAFETY: (whole body) valid create infos on a live device; each
         // handle is stored in `self` as soon as it exists.
         unsafe {
             let binding = [vk::DescriptorSetLayoutBinding::default()
@@ -726,7 +726,7 @@ impl EffectPass {
                 vk::AccessFlags::empty(),
                 vk::AccessFlags::TRANSFER_WRITE,
             ));
-            // SAFETY (block): the command buffer is recording, outside a
+            // SAFETY: (block) the command buffer is recording, outside a
             // render pass; the images, the framebuffer and the pipeline are
             // live; the region lies within both images.
             unsafe {

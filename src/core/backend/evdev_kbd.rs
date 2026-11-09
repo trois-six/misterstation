@@ -528,6 +528,7 @@ const TIOCL_GETSHIFTSTATE: u8 = 6;
 /// `ptr` must point to a writable object as large as `request` uses.
 unsafe fn ioctl<T>(fd: libc::c_int, request: u32, ptr: *mut T) -> bool {
     // The request parameter is `c_ulong` on glibc and `c_int` on musl.
+    // SAFETY: the caller's contract (`ptr` is valid for the request).
     unsafe { libc::ioctl(fd, request as _, ptr) >= 0 }
 }
 
@@ -543,8 +544,8 @@ impl TtyConsole {
         // This might fail if we're not connected to a tty
         // SAFETY: a NUL-terminated path; the descriptor is owned at once.
         let fd = unsafe { libc::open(c.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC) };
-        // SAFETY: a fresh descriptor nothing else owns.
         (fd >= 0).then(|| Self {
+            // SAFETY: a fresh descriptor nothing else owns.
             fd: unsafe { OwnedFd::from_raw_fd(fd) },
         })
     }

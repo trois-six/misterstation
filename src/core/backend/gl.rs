@@ -208,7 +208,7 @@ unsafe fn build_program(
     fragment_body: &str,
     mvp: &[f32; 16],
 ) -> Result<glow::Program, String> {
-    // SAFETY (whole body): the caller guarantees a current GL context.
+    // SAFETY: (whole body) the caller guarantees a current GL context.
     unsafe {
         let vs = gl.create_shader(glow::VERTEX_SHADER)?;
         gl.shader_source(vs, VERTEX_SHADER);
@@ -375,7 +375,7 @@ impl GlBackend {
             })
         };
 
-        // SAFETY (all GL calls below): the context is current.
+        // SAFETY: (all GL calls below) the context is current.
         let (programs, buffer, rgba_upload) = unsafe {
             let vendor = gl.get_parameter_string(glow::VENDOR);
             let renderer = gl.get_parameter_string(glow::RENDERER);

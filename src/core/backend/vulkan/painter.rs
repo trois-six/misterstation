@@ -350,7 +350,7 @@ impl Painter {
         family: u32,
     ) -> Result<(), vk::Result> {
         let d = &self.device;
-        // SAFETY (whole body): valid create infos on a live device; each
+        // SAFETY: (whole body) valid create infos on a live device; each
         // handle is stored in `self` as soon as it exists.
         unsafe {
             // swapBuffers' glClear: the whole window is cleared to black.

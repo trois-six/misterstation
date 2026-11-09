@@ -216,6 +216,7 @@ struct VideoContext {
 // threads in lock/unlock and by the UI thread in render).
 unsafe impl Send for VideoContext {}
 #[cfg(feature = "vlc")]
+// SAFETY: as for `Send`: shared accesses to the surface take the mutex.
 unsafe impl Sync for VideoContext {}
 
 #[cfg(feature = "vlc")]

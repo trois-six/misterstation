@@ -214,7 +214,7 @@ impl EffectPass {
             format!("{TEXEL}{FRAGMENT_NEGATIVE}"),
             format!("{TEXEL}{FRAGMENT_SCANLINES}"),
         ];
-        // SAFETY (whole body): the caller guarantees a current context.
+        // SAFETY: (whole body) the caller guarantees a current context.
         unsafe {
             let mut programs = Vec::with_capacity(3);
             let mut failed = None;
@@ -278,7 +278,7 @@ impl EffectPass {
         effects: &[ScreenEffectRegion],
         g: &Geometry,
     ) {
-        // SAFETY (whole body): the caller guarantees a current context.
+        // SAFETY: (whole body) the caller guarantees a current context.
         unsafe {
             gl.disable(glow::SCISSOR_TEST);
             gl.disable(glow::BLEND);

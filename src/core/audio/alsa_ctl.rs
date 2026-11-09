@@ -652,8 +652,8 @@ mod tests {
         // a pipe stands for the control device: two events, the second one
         // a value change, then nothing (non-blocking)
         let mut fds = [0; 2];
-        // SAFETY: valid array of two descriptors.
         assert_eq!(
+            // SAFETY: valid array of two descriptors.
             unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_NONBLOCK | libc::O_CLOEXEC) },
             0
         );

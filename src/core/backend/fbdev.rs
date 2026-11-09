@@ -665,6 +665,7 @@ mod device {
     /// `map` must be a live mapping with `origin + len` bytes, not aliased
     /// for the returned lifetime.
     unsafe fn visible<'a>(map: *mut u8, origin: usize, len: usize) -> &'a mut [u8] {
+        // SAFETY: the caller's contract.
         unsafe { std::slice::from_raw_parts_mut(map.add(origin), len) }
     }
 
