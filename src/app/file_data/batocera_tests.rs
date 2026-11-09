@@ -422,6 +422,57 @@ fn names_reach_the_command_verbatim() {
     assert!(!std::path::Path::new(&canary).exists());
 }
 
+/// ES bug fixed (S11): `%BASENAME%` was inserted raw, so a ROM's name
+/// could run commands. Inside the template's own double quotes the stem
+/// reaches the program verbatim; bare, it is still split into words as in
+/// ES, with no command run.
+#[test]
+fn basename_cannot_run_commands() {
+    let dir = tempfile::tempdir().unwrap();
+    let canary = format!("{}/ran", dir.path().to_str().unwrap());
+    let stems = [
+        "Sonic".to_owned(),
+        "Street Fighter II (World 910522)".to_owned(),
+        format!("$(touch {canary})"),
+        format!("a`touch {canary}`b"),
+        "Ca$h \\ \"x\" $HOME".to_owned(),
+    ];
+    for stem in &stems {
+        let escaped = escape_basename(stem);
+        assert_eq!(
+            shell_arguments(&format!("\"{escaped}\"")),
+            format!("[{stem}]")
+        );
+        // bare parentheses are a syntax error, as in ES
+        if !stem.contains(['(', ')']) {
+            let words: String = stem
+                .split_ascii_whitespace()
+                .map(|w| format!("[{w}]"))
+                .collect();
+            assert_eq!(shell_arguments(&escaped), words);
+        }
+    }
+    assert!(!std::path::Path::new(&canary).exists());
+    // plain names are unchanged
+    assert_eq!(escape_basename("Sonic (USA) [!]"), "Sonic (USA) [!]");
+
+    // in a launch command; the game-start event gets the raw stem
+    let env = setup();
+    let path = format!("{}/nes", env.roms);
+    fs::create_dir_all(&path).unwrap();
+    env.write("nes/Ca$h `x`.nes", "");
+    let env_data = SystemEnvironmentData {
+        start_path: path,
+        search_extensions: vec![".nes".to_owned()],
+        launch_command: "emu \"%BASENAME%\"".to_owned(),
+        ..SystemEnvironmentData::default()
+    };
+    let s = SystemData::new("nes", "Nintendo NES", Rc::new(env_data), "nes", false);
+    let lc = child(&s, "Ca$h `x`").launch_command_in(true, dir.path().to_str().unwrap());
+    assert_eq!(lc.command, "emu \"Ca\\$h \\`x\\`\"");
+    assert_eq!(lc.basename, "Ca$h `x`");
+}
+
 #[test]
 fn launch_command_expansion() {
     let env = setup();

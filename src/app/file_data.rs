@@ -1329,7 +1329,8 @@ impl FileData {
         let command = expand_command(&template, |key| {
             Some(match key {
                 "ROM" => rom.clone(),
-                "BASENAME" => basename.clone(),
+                // ES bug fixed: the stem was inserted raw (shell injection)
+                "BASENAME" => escape_basename(&basename),
                 "ROM_RAW" => rom_raw.clone(),
                 "SYSTEM" => system.get_name().to_owned(),
                 "EMULATOR" => emulator.clone(),
@@ -1682,7 +1683,8 @@ pub struct LaunchCommand {
     pub command: String,
     /// `%ROM%`: the path escaped for the shell.
     pub rom: String,
-    /// `%BASENAME%`: the file stem.
+    /// `%BASENAME%`: the file stem (the `game-start` event's, unescaped;
+    /// the command's is escaped by `escape_basename`).
     pub basename: String,
     /// `getName()`.
     pub name: String,
@@ -1756,6 +1758,30 @@ pub fn expand_command(template: &str, mut value: impl FnMut(&str) -> Option<Stri
     }
     out.push_str(rest);
     out
+}
+
+/// `%BASENAME%` in a `<command>`: the stem with `\`, `$`, `` ` `` and `"`
+/// escaped by a backslash.
+///
+/// ES bug fixed: ES inserted the stem raw, so a ROM named `$(reboot).zip`
+/// or ``a`reboot`.zip`` ran `reboot` when its command used `%BASENAME%`.
+/// The four characters the shell still interprets inside double quotes are
+/// escaped, which is the same text bare or inside the `"%BASENAME%"` that
+/// templates write around it (the usual MAME-family form): command
+/// substitution and variables are closed, a name without these characters
+/// launches as before, and a bare `%BASENAME%` is still split into words as
+/// in ES. ES quirk kept: no other quoting, templates rely on adding
+/// their own quotes. The `game-start` event receives the raw stem (the
+/// event quotes its arguments itself).
+fn escape_basename(stem: &str) -> String {
+    let mut escaped = String::with_capacity(stem.len() + 4);
+    for c in stem.chars() {
+        if matches!(c, '\\' | '$' | '`' | '"') {
+            escaped.push('\\');
+        }
+        escaped.push(c);
+    }
+    escaped
 }
 
 /// `formatCommandLineArgument(name)`: `"` escaped, the whole quoted when

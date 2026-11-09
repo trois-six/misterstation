@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T10:23:26Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:40:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -122,6 +122,9 @@ one pass (`expand_command`):
 * ES bug fixed: ES replaced its placeholders one after the other, so a
   value holding a placeholder name (a ROM called `%BASENAME%.nes`) was
   expanded again. Unknown `%NAME%` and lone `%` are kept.
+* ES bug fixed: `%BASENAME%` was inserted raw, so a ROM's name could run
+  commands; `\`, `$`, `` ` `` and `"` are now escaped with a backslash
+  (security review S11), see [the data model notes](/porting/app-data.md).
 * Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
   `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
   so `$( )` and `` ` `` (still expanded inside double quotes) and a
