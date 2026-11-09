@@ -688,7 +688,14 @@ pub fn parse_response(data: &[u8], max_body: usize) -> io::Result<ClientResponse
             if size == 0 {
                 break;
             }
-            if rest.len() < size + 2 || response.body.len() + size > max_body {
+            // overflow-checked: the sizes come from the server
+            let fits = size.checked_add(2).is_some_and(|n| rest.len() >= n)
+                && response
+                    .body
+                    .len()
+                    .checked_add(size)
+                    .is_some_and(|n| n <= max_body);
+            if !fits {
                 return Err(invalid("chunk data"));
             }
             response.body.extend_from_slice(&rest[..size]);

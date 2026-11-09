@@ -244,6 +244,14 @@ fn stopping_interrupts_a_stalled_client() {
     assert!(TcpStream::connect_timeout(&addr, Duration::from_millis(200)).is_err());
 }
 
+/// Chunk sizes near `usize::MAX` are refused, not wrapped.
+#[test]
+fn huge_chunk_sizes_are_refused() {
+    let data =
+        b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nffffffffffffffff\r\nab\r\n0\r\n\r\n";
+    assert!(parse_response(data, 1024).is_err());
+}
+
 #[test]
 fn dropping_stops_the_server() {
     let server = echo_server();
