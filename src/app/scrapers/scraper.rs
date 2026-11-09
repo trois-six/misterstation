@@ -1115,6 +1115,13 @@ pub fn url_extension(url: &str) -> String {
     }
 }
 
+/// A media extension a scraper may give: `.` and 1 to 8 ASCII letters or
+/// digits (`.png`, `.mp4`).
+pub fn is_plain_extension(ext: &str) -> bool {
+    ext.strip_prefix('.')
+        .is_some_and(|e| (1..=8).contains(&e.len()) && e.bytes().all(|b| b.is_ascii_alphanumeric()))
+}
+
 impl MDResolveHandle {
     /// `MDResolveHandle(result, search)`: every media of the result, the
     /// existing ones replaced (manual scraping).
@@ -1164,7 +1171,10 @@ impl MDResolveHandle {
 
             // If we have a file extension returned by the scraper, then use it.
             // Otherwise, try to guess it by the name of the URL, which point to an image.
-            let ext = if format.is_empty() {
+            // ES bug fixed: ES used the server's format as is, so a format
+            // such as `png/../../x` made the file name a path out of the
+            // media folder; only a plain extension is taken.
+            let ext = if !is_plain_extension(format) {
                 url_extension(url)
             } else {
                 format.to_owned()

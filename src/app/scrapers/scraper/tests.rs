@@ -598,6 +598,37 @@ fn media_downloads() {
 }
 
 #[test]
+fn server_formats_are_plain_extensions() {
+    // ES bug fixed: the server's format was used as is
+    assert!(is_plain_extension(".png"));
+    assert!(is_plain_extension(".JPEG"));
+    assert!(is_plain_extension(".12345678"));
+    assert!(!is_plain_extension(""));
+    assert!(!is_plain_extension("."));
+    assert!(!is_plain_extension("png"));
+    assert!(!is_plain_extension(".123456789"));
+    assert!(!is_plain_extension(".png/../../x"));
+    assert!(!is_plain_extension(".p g"));
+    assert!(!is_plain_extension(".pñg"));
+
+    let _home = home();
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().to_str().unwrap().to_owned();
+    let server = TestServer::start_with(vec![TestRoute::ok("/box.png", png(4, 4))]);
+    let mut result = ScraperSearchResult::new();
+    let url = format!("{}/box.png", server.base);
+    result.set_url("image", &url, ".png/../../x");
+    let mut handle = MDResolveHandle::from_query(&result, &query_in(&root), true);
+    assert_eq!(finish(handle.as_mut_dyn()), AsyncHandleStatus::Done);
+    // the URL's extension instead
+    assert_eq!(
+        handle.get_result().mdl.get("image"),
+        format!("{root}/images/Mario (USA)-image.png")
+    );
+    assert!(!dir.path().join("x").exists());
+}
+
+#[test]
 fn downloads_wait_after_too_many_requests() {
     let _home = home();
     let dir = tempfile::tempdir().unwrap();
