@@ -702,7 +702,7 @@ mod tests {
         use crate::core::theme_data::{ThemeEnvironment, environment, set_environment};
 
         /// Puts the previous theme environment back, even on a failure.
-        struct Restore(Rc<ThemeEnvironment>);
+        struct Restore(std::sync::Arc<ThemeEnvironment>);
         impl Drop for Restore {
             fn drop(&mut self) {
                 set_environment((*self.0).clone());

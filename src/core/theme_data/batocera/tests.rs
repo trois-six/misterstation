@@ -2,6 +2,7 @@
 //! Batocera's theme format (docs/research/batocera/theme-format.md).
 
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use super::super::environment::{DialectSetting, set_environment};
 use super::super::menu::{MenuAlignment, MenuTheme};
@@ -68,7 +69,9 @@ fn env_with(settings: &[(&str, &str)]) -> ThemeEnvironment {
         arch: "mister".to_owned(),
         screen_width: 640,
         screen_height: 360,
-        settings: Some(Rc::new(move |name: &str| map.get(name).cloned())),
+        settings: Some(std::sync::Arc::new(move |name: &str| {
+            map.get(name).cloned()
+        })),
         ..Default::default()
     }
 }

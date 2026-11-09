@@ -9,7 +9,7 @@
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
-use std::rc::Rc;
+use std::sync::Arc;
 
 use super::binding::{self, Binding};
 use super::element_map::{self, AUTO_EXTRA_TYPES, SUPPORTED_ITEM_TEMPLATE};
@@ -270,7 +270,7 @@ impl ThemeData {
         &mut self,
         sys_data_map: &BTreeMap<String, String>,
         path: &str,
-        env: Rc<ThemeEnvironment>,
+        env: Arc<ThemeEnvironment>,
     ) -> Result<(), ThemeException> {
         self.paths.push(path.to_owned());
 

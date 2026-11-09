@@ -13,7 +13,7 @@
 
 use std::cell::RefCell;
 use std::fmt;
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// The `ThemeDialect` setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -54,10 +54,10 @@ impl DialectSetting {
 
 /// Reads a setting by name, as text (`true` / `false` for booleans); `None`
 /// when the setting does not exist. Must not create the setting.
-pub type SettingLookup = Rc<dyn Fn(&str) -> Option<String>>;
+pub type SettingLookup = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 /// Translates a message (`_()`).
-pub type Translator = Rc<dyn Fn(&str) -> String>;
+pub type Translator = Arc<dyn Fn(&str) -> String + Send + Sync>;
 
 /// The inputs of the `batocera` dialect (see the module documentation).
 #[derive(Clone)]
@@ -216,7 +216,7 @@ impl ThemeEnvironment {
             draw_clock: settings::get_bool_or("DrawClock", false),
             clock_mode_12: settings::get_bool_or("ClockMode12", false),
             theme_set: settings::get_string_or("ThemeSet", ""),
-            settings: Some(Rc::new(lookup_setting)),
+            settings: Some(Arc::new(lookup_setting)),
             translate: None,
         }
     }
@@ -420,13 +420,13 @@ pub fn aspect_ratio(width: i32, height: i32) -> &'static str {
 }
 
 thread_local! {
-    static ENVIRONMENT: RefCell<Option<Rc<ThemeEnvironment>>> = const { RefCell::new(None) };
+    static ENVIRONMENT: RefCell<Option<Arc<ThemeEnvironment>>> = const { RefCell::new(None) };
 }
 
 /// Installs the environment of the next theme loads (on the UI thread),
 /// and forgets the dialects detected so far.
 pub fn set_environment(env: ThemeEnvironment) {
-    ENVIRONMENT.with(|e| *e.borrow_mut() = Some(Rc::new(env)));
+    ENVIRONMENT.with(|e| *e.borrow_mut() = Some(Arc::new(env)));
     super::clear_dialect_cache();
 }
 
@@ -441,11 +441,14 @@ pub struct EnvironmentSeed {
     settings: bool,
 }
 
-// SAFETY: `env` holds no `Rc`: its two closures (`settings`, `translate`)
-// are taken out by `EnvironmentSeed::current`, the rest is owned data
-// (`String`s, numbers, flags). The settings lookup is rebuilt on the
-// worker, where it reads the process-wide settings.
-unsafe impl Send for EnvironmentSeed {}
+// The seed goes to the loading threads: `Send` (checked here) since the
+// environment's closures are `Send + Sync` (they are still taken out by
+// `EnvironmentSeed::current`: the settings lookup is rebuilt on the worker,
+// where it reads the process-wide settings).
+const _: () = {
+    const fn assert_send<T: Send>() {}
+    assert_send::<EnvironmentSeed>();
+};
 
 impl EnvironmentSeed {
     /// The current environment (UI thread), without its closures. A
@@ -463,17 +466,17 @@ impl EnvironmentSeed {
     pub fn install(self) {
         let mut env = self.env;
         if self.settings {
-            env.settings = Some(Rc::new(lookup_setting));
+            env.settings = Some(Arc::new(lookup_setting));
         }
-        ENVIRONMENT.with(|e| *e.borrow_mut() = Some(Rc::new(env)));
+        ENVIRONMENT.with(|e| *e.borrow_mut() = Some(Arc::new(env)));
     }
 }
 
 /// The current environment (the default one when none is installed).
-pub fn environment() -> Rc<ThemeEnvironment> {
+pub fn environment() -> Arc<ThemeEnvironment> {
     ENVIRONMENT.with(|e| {
         e.borrow_mut()
-            .get_or_insert_with(|| Rc::new(ThemeEnvironment::default()))
+            .get_or_insert_with(|| Arc::new(ThemeEnvironment::default()))
             .clone()
     })
 }
@@ -508,8 +511,8 @@ mod tests {
             screen_width: 1920,
             screen_height: 1080,
             small_screen: true,
-            settings: Some(Rc::new(|_: &str| None)),
-            translate: Some(Rc::new(|s: &str| s.to_owned())),
+            settings: Some(Arc::new(|_: &str| None)),
+            translate: Some(Arc::new(|s: &str| s.to_owned())),
             ..ThemeEnvironment::default()
         });
         let seed = EnvironmentSeed::current();
@@ -650,7 +653,7 @@ mod tests {
     fn settings_lookup() {
         let mut env = ThemeEnvironment::default();
         assert_eq!(env.setting("ThemeColorSet"), None);
-        env.settings = Some(Rc::new(|name: &str| {
+        env.settings = Some(Arc::new(|name: &str| {
             (name == "ThemeColorSet").then(|| "dark".to_owned())
         }));
         assert_eq!(env.setting("ThemeColorSet").as_deref(), Some("dark"));

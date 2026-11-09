@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:26:54Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -97,7 +97,11 @@ The environment is a thread-local of the UI thread. With
 `ThreadPool` workers: each work item installs the UI thread's
 environment first (`EnvironmentSeed`: the environment without its
 closures, the settings lookup rebuilt on the worker; one clone of a few
-strings per system). Before this, the workers parsed the game systems'
+strings per system). The environment's closures are `Arc<dyn Fn + Send +
+Sync>` and the thread-local holds an `Arc<ThemeEnvironment>`, so the seed
+is `Send` by construction (checked at compile time; it was an `unsafe
+impl Send`, unsafe-code review S9) and a loaded theme's environment can
+cross threads with its system. Before this, the workers parsed the game systems'
 themes in the default environment (English, no screen size, no output
 font scales, no subset selections or `ThemeDialect`) while the
 collections, loaded on the UI thread, had the right one: carbon's

@@ -2394,15 +2394,20 @@ fn load_systems_sequentially(systems: &[SystemNode], window: bool) -> usize {
 /// `Rc` is not `Send`, but a system freshly built by [`SystemData::load_system`]
 /// is a closed graph: every `Rc`, `Weak` and `RefCell` it contains (the
 /// `SystemData`, its `SystemEnvironmentData`, its `FileData` tree, its
-/// `ThemeData`) was created by the worker for this system only and is
-/// referenced from nowhere else (no thread-local, no global keeps a
-/// clone). Moving the whole graph to another thread at once, through a
-/// mutex, is therefore sound: its non-atomic counters are only ever
-/// touched by one thread at a time.
+/// `ThemeData`) was created by the worker for this system only. What the
+/// graph shares with the worker's thread-locals is thread-safe: the theme
+/// environment of a Batocera theme (`ThemeExt::env`) is an `Arc`.
+/// Moving the whole graph to another thread at once, through a mutex, is
+/// therefore sound: its non-atomic counters are only ever touched by one
+/// thread at a time. As a second line of defense, [`ThreadedLoader::finish`]
+/// drops (joins) the pool before it touches a graph, so whatever a
+/// worker's thread-locals still held was released (thread-local
+/// destructors run before `join` returns).
 struct LoadedSystem(Option<SystemDataRef>);
 
-// SAFETY: see the type documentation: the graph is moved as a whole and
-// is never shared between threads.
+// SAFETY: see the type documentation: the graph is moved as a whole, its
+// `Rc`s are referenced only from inside it, and the workers are joined
+// before the UI thread touches it.
 unsafe impl Send for LoadedSystem {}
 
 /// The `ThreadPool` part of `loadConfig`.
@@ -2484,6 +2489,8 @@ impl ThreadedLoader {
             std::mem::take(&mut *self.systems.lock().unwrap_or_else(PoisonError::into_inner));
         for LoadedSystem(p_system) in loaded {
             if let Some(p_system) = p_system {
+                // the graph is referenced from nowhere else (see LoadedSystem)
+                debug_assert_eq!(std::rc::Rc::strong_count(&p_system), 1);
                 with_system_vector(|v| v.push(p_system));
             }
         }

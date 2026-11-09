@@ -189,8 +189,14 @@ worker runs `loadSystem` and builds the complete `Rc` graph of its system
 (system, environment, file tree, theme), and the main thread collects the
 graphs in file order once the pool is done. The graphs cross threads in a
 `LoadedSystem` wrapper (`unsafe impl Send`): sound because a freshly
-loaded system is a closed graph referenced from nowhere else, moved as a
-whole through a mutex. ES queues `loadCollectionSystems(true)` on the pool;
+loaded system is a closed graph whose `Rc`s are referenced only from
+inside it, moved as a whole through a mutex. The one value it shares with
+the worker's thread-locals, a Batocera theme's environment
+(`ThemeExt::env`), is an `Arc` (unsafe-code review, S8: it was an `Rc`
+cloned from the worker's thread-local, safe only because the pool is
+joined, thread-local destructors included, before the main thread touches
+the graphs; that join stays a second line of defense, and a debug build
+asserts that each received system has a single strong reference). ES queues `loadCollectionSystems(true)` on the pool;
 collection systems are `Rc`-based, so it runs on the main thread while the
 workers load.
 

@@ -40,7 +40,6 @@ const ALLOWED: &[&str] = &[
     "src/core/sys/process.rs",
     "src/core/sys/signal.rs",
     "src/core/sys/time.rs",
-    "src/core/theme_data/environment.rs",
     "src/core/utils/c_num/tests.rs",
     "src/core/utils/time_util.rs",
     "src/core/video/ffmpeg_sys.rs",

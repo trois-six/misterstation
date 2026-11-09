@@ -6,7 +6,6 @@
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::collections::HashMap;
-use std::rc::Rc;
 use std::sync::Arc;
 
 use super::binding::Binding;
@@ -149,7 +148,7 @@ pub struct ShaderSpec {
 /// The theme-level data of a `batocera` theme.
 #[derive(Debug, Clone)]
 pub(crate) struct ThemeExt {
-    pub(crate) env: Rc<ThemeEnvironment>,
+    pub(crate) env: Arc<ThemeEnvironment>,
     /// `mSystemThemeFolder` (`system.theme`, or `default` after a
     /// `$system` include fell back to it).
     pub(crate) system_theme_folder: String,
@@ -175,7 +174,7 @@ pub(crate) struct ThemeExt {
 }
 
 impl ThemeExt {
-    pub(crate) fn new(env: Rc<ThemeEnvironment>, system_theme_folder: String) -> Self {
+    pub(crate) fn new(env: Arc<ThemeEnvironment>, system_theme_folder: String) -> Self {
         Self {
             env,
             system_theme_folder,
