@@ -483,7 +483,7 @@ the kernel structures of the `ioctl` requests:
 | `sys::ioctl` | the private helpers: the size and direction a request encodes are asserted against a `Pod` argument; `value` (requests taking an integer by value), `none`, `loop_set_fd`, `fionread` | the raw call |
 | `sys::input`, `kd`, `fb`, `rtc`, `alsa`, `block` | one function per request with its kernel structure (`Pod`, padding spelled out); ALSA's two structures holding a pointer are built from a slice inside `sys` | none |
 | `sys::mmap` | `Mmap`, `DeviceMap` (framebuffer, `/dev/mem`), `FileBytes` (read when small, mapped when large) | `mmap`, `munmap`, the slices |
-| `sys::signal` | the one signal handler: sets a flag, signals an `EventFd`, forwards to a thread (`tgkill`), installed without `SA_RESTART` | `sigaction`, `tgkill` |
+| `sys::signal` | the one signal handler: sets a flag, signals an `EventFd`, forwards to a thread (`tgkill`), installed without `SA_RESTART`; `IgnoredInterrupts`, `SIGINT` and `SIGQUIT` ignored while a game runs (`platform::run_game_command`, as `system()` does) | `sigaction`, `tgkill` |
 | `sys::ifaddrs` | `getifaddrs` as a `Vec` of names, flags and IP addresses | the list walk |
 | `sys::process`, `sys::time` | `kill`, `open_max`, the daemons' child set-up (`pre_exec`), `adjtimex` | `pre_exec`, `close_range`, `adjtimex` |
 

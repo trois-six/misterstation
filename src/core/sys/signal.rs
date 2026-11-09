@@ -108,6 +108,44 @@ pub fn catch(sig: libc::c_int, what: Catch) -> io::Result<()> {
     Ok(())
 }
 
+/// `SIGINT` and `SIGQUIT` ignored while alive, their previous actions
+/// restored on drop (what `system()` does in its caller while the command
+/// runs).
+pub struct IgnoredInterrupts([libc::sigaction; 2]);
+
+impl IgnoredInterrupts {
+    pub fn new() -> Self {
+        // SAFETY: an all-zero sigaction is a valid value (no handler, no
+        // flag, an empty mask); `ignore` is set to SIG_IGN below.
+        let mut ignore: libc::sigaction = unsafe { std::mem::zeroed() };
+        ignore.sa_sigaction = libc::SIG_IGN;
+        // SAFETY: as above; overwritten by `sigaction` with the previous
+        // actions.
+        let mut old: [libc::sigaction; 2] = unsafe { std::mem::zeroed() };
+        for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(&mut old) {
+            // SAFETY: valid pointers; ignoring a signal runs no code.
+            unsafe { libc::sigaction(sig, &raw const ignore, old) };
+        }
+        Self(old)
+    }
+}
+
+impl Default for IgnoredInterrupts {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl Drop for IgnoredInterrupts {
+    fn drop(&mut self) {
+        for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(&self.0) {
+            // SAFETY: restores an action `sigaction` itself returned in
+            // `new` (a handler installed then, or a disposition).
+            unsafe { libc::sigaction(sig, old, std::ptr::null_mut()) };
+        }
+    }
+}
+
 /// Runs what the handler does for `sig` on this thread, as if it had
 /// arrived (tests of the code that catches a signal).
 #[cfg(test)]

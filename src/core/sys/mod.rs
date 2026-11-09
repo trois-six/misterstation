@@ -126,6 +126,19 @@ pub fn online_cpus() -> usize {
     rustix::thread::sched_getaffinity(None).map_or(0, |set| set.count() as usize)
 }
 
+/// The minor page faults of the process so far (`getrusage`, benchmarks).
+#[cfg(test)]
+pub fn minor_page_faults() -> i64 {
+    let mut usage = std::mem::MaybeUninit::<libc::rusage>::zeroed();
+    // SAFETY: getrusage fills the struct it is given.
+    unsafe { libc::getrusage(libc::RUSAGE_SELF, usage.as_mut_ptr()) };
+    // SAFETY: zeroed, then filled: an initialized plain-data struct.
+    let usage = unsafe { usage.assume_init() };
+    // `c_long`: 32 bits on armv7
+    #[allow(clippy::useless_conversion)]
+    i64::from(usage.ru_minflt)
+}
+
 /// C's `system(command)`: runs `command` with `/bin/sh -c`, `SIGCHLD`
 /// blocked and `SIGINT` / `SIGQUIT` ignored in the caller while it waits,
 /// and returns the wait status (-1 when the shell could not be run).

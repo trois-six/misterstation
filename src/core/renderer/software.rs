@@ -1154,6 +1154,8 @@ struct Gather<'a> {
 }
 
 impl Gather<'_> {
+    // the unchecked gather (see the unsafe policy, docs/ARCHITECTURE.md)
+    #[allow(unsafe_code)]
     #[inline(always)]
     fn texel(&self, x: u32) -> u32 {
         // SAFETY: every column is `Sampler::wrap`ped (wrapped or clamped)
@@ -1371,6 +1373,8 @@ impl Columns {
 
 /// [`Columns::filter_row`] of an alpha texel row (`row`, one byte per
 /// texel) into `out`, `right` holding the second taps.
+// the unchecked gather (see the unsafe policy, docs/ARCHITECTURE.md)
+#[allow(unsafe_code)]
 fn filter_alpha_row(
     taps: &[u32],
     weights: Option<&[u8]>,
@@ -1455,6 +1459,8 @@ fn lerp_tint_bytes(out: &mut [u8], a: &[u8], b: &[u8], w: u8, tint: Option<&[u8]
 /// [`SolidBlend::TABLE_PIXELS`] pixels with any blend factors. Returns
 /// false (nothing drawn) for any other quad, which takes
 /// [`rect_general`].
+// the unchecked gather (see the unsafe policy, docs/ARCHITECTURE.md)
+#[allow(unsafe_code)]
 fn rect_spans(
     frame: &mut [u32],
     stride: i32,

@@ -2107,14 +2107,7 @@ mod tests {
             tex.set_release_after_upload(true);
             tex.on_uploaded();
         }
-        let faults = || {
-            let mut u = std::mem::MaybeUninit::<libc::rusage>::uninit();
-            // SAFETY: getrusage fills the struct it is given.
-            unsafe {
-                libc::getrusage(libc::RUSAGE_SELF, u.as_mut_ptr());
-                u.assume_init().ru_minflt
-            }
-        };
+        let faults = crate::core::sys::minor_page_faults;
         let (f0, start) = (faults(), std::time::Instant::now());
         for _ in 0..n {
             if argb {
