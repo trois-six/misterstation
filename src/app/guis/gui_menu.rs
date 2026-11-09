@@ -57,7 +57,7 @@ use crate::core::locale::{self, n_, tr};
 use crate::core::log::{self as es_log, LogLevel};
 use crate::core::math::{self, Transform, Vec2};
 use crate::core::platform::QuitMode;
-use crate::core::power_saver::{self, Mode};
+use crate::core::power_saver;
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_small};
 use crate::core::resources::rtl;
@@ -477,12 +477,8 @@ fn open_sound_settings() {
             .set_state(settings::get_bool("EnableSounds"));
         s.add_with_label(tr("ENABLE NAVIGATION SOUNDS"), sounds_enabled.clone());
         s.add_save_func(move || {
-            if sounds_enabled.borrow().get_state()
-                && !settings::get_bool("EnableSounds")
-                && power_saver::get_mode() == Mode::Instant
-            {
-                settings::set_string("PowerSaverMode", "default");
-                power_saver::init();
+            if sounds_enabled.borrow().get_state() && !settings::get_bool("EnableSounds") {
+                power_saver::leave_instant_mode();
             }
             settings::set_bool("EnableSounds", sounds_enabled.borrow().get_state());
         });
@@ -653,12 +649,8 @@ fn open_ui_settings() {
         .set_state(settings::get_bool("MoveCarousel"));
     s.add_with_label(tr("CAROUSEL TRANSITIONS"), move_carousel.clone());
     s.add_save_func(move || {
-        if move_carousel.borrow().get_state()
-            && !settings::get_bool("MoveCarousel")
-            && power_saver::get_mode() == Mode::Instant
-        {
-            settings::set_string("PowerSaverMode", "default");
-            power_saver::init();
+        if move_carousel.borrow().get_state() && !settings::get_bool("MoveCarousel") {
+            power_saver::leave_instant_mode();
         }
         settings::set_bool("MoveCarousel", move_carousel.borrow().get_state());
     });
@@ -684,10 +676,8 @@ fn open_ui_settings() {
     s.add_save_func(move || {
         if settings::get_string("TransitionStyle") == "instant"
             && transition_style.borrow().get_selected() != "instant"
-            && power_saver::get_mode() == Mode::Instant
         {
-            settings::set_string("PowerSaverMode", "default");
-            power_saver::init();
+            power_saver::leave_instant_mode();
         }
         settings::set_string("TransitionStyle", &transition_style.borrow().get_selected());
     });

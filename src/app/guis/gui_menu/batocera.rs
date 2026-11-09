@@ -1047,9 +1047,8 @@ fn open_sound_settings() {
         "EnableSounds",
         true,
         Some(Rc::new(|| {
-            if settings::get_bool("EnableSounds") && power_saver::get_mode() == Mode::Instant {
-                settings::set_string("PowerSaverMode", "default");
-                power_saver::init();
+            if settings::get_bool("EnableSounds") {
+                power_saver::leave_instant_mode();
             }
         })),
     );

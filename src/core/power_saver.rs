@@ -141,6 +141,17 @@ pub fn get_mode() -> Mode {
     Mode::from_i32(MODE.load(Ordering::Relaxed))
 }
 
+/// What ES's and Batocera's menus do when a setting the `instant` mode
+/// turns off is turned back on (navigation sounds, carousel transitions,
+/// a list transition other than `instant`): in the `instant` mode, back
+/// to the `default` mode (`PowerSaverMode`), reloaded (`init`).
+pub fn leave_instant_mode() {
+    if get_mode() == Mode::Instant {
+        settings::set_string("PowerSaverMode", "default");
+        init();
+    }
+}
+
 /// `updateMode`: Called when user changes mode from Settings.
 pub fn update_mode() {
     test_lock::assert_held("power_saver::update_mode");
@@ -600,6 +611,25 @@ mod tests {
         let t = get_timeout();
         assert!((0..=300).contains(&t), "{t}");
         WAKE_AT.store(u64::MAX, Ordering::Relaxed);
+    }
+
+    #[test]
+    fn leaving_instant_mode_goes_back_to_default() {
+        let _lock = test_lock::lock();
+        // only from the instant mode
+        for (mode, after) in [
+            ("instant", "default"),
+            ("enhanced", "enhanced"),
+            ("disabled", "disabled"),
+        ] {
+            settings::set_string("PowerSaverMode", mode);
+            init();
+            leave_instant_mode();
+            assert_eq!(settings::get_string("PowerSaverMode"), after);
+            assert_ne!(get_mode(), Mode::Instant);
+        }
+        settings::set_string("PowerSaverMode", "default");
+        init();
     }
 
     static HOOK_CALLS: AtomicUsize = AtomicUsize::new(0);
