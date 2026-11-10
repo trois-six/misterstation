@@ -29,7 +29,8 @@
 //! start; a drive without an id is merged until it is unplugged
 //! ([`merge_for_session`]); ejecting a drive forgets its merge
 //! ([`forget_merge`], as Batocera's eject). Network shares (NETWORK
-//! SHARES, or Main's own `/media/network`) are always merged.
+//! SHARES, or Main's own `/media/network`) and Main's root drive when
+//! Main's storage is USB ([`main_root_usb`]) are always merged.
 //!
 //! Cost, once per load of the systems in MiSTer mode: one read of
 //! `/proc/self/mounts`, of the choices file, one 4 KiB read per mounted
@@ -336,6 +337,29 @@ pub fn usb_mounts(mounts_text: &str) -> Vec<UsbMount> {
     out
 }
 
+/// Number of USB drives Main considers for its root (`isUSBMounted`).
+const MAIN_ROOT_USB_COUNT: u32 = 4;
+
+/// Main_MiSTer's root when it is a USB drive: `config/device.bin` on the
+/// SD card is not 0 and one of `/media/usb0..3` is mounted with another
+/// file system than ext2/3/4 (`FindStorage`, `isUSBMounted`, which takes
+/// the first). That drive is Main's `/media/fat`: always merged, never
+/// asked about, never offered to format. Its mount point, from a
+/// `/proc/self/mounts` text.
+pub fn main_root_usb(layout: &Layout, mounts_text: &str) -> Option<String> {
+    let data = fs::read(layout.fat.join("config/device.bin")).ok()?;
+    let mut device = [0u8; 4];
+    let n = data.len().min(4);
+    device[..n].copy_from_slice(&data[..n]);
+    if i32::from_le_bytes(device) == 0 {
+        return None;
+    }
+    usb_mounts(mounts_text)
+        .into_iter()
+        .find(|u| u.index < MAIN_ROOT_USB_COUNT && !u.fs_type.starts_with("ext"))
+        .map(|u| u.mount_point)
+}
+
 /// The id of the file system on `source` (`/dev/sda1`), as the choices
 /// are keyed; `None` when it has none or can't be read.
 pub fn drive_id(layout: &Layout, source: &str) -> Option<String> {
@@ -448,12 +472,17 @@ fn find<'a>(names: &'a [String], name: &str, insensitive: bool) -> Option<&'a st
 }
 
 /// The merged USB drives of a mount table (`choices`, or this session).
+/// Main's root drive ([`main_root_usb`]) whatever the choices.
 fn merged_usb(layout: &Layout, choices: &Choices, mounts_text: &str) -> Vec<UsbMount> {
+    let main_root = main_root_usb(layout, mounts_text);
     usb_mounts(mounts_text)
         .into_iter()
-        .filter(|usb| match drive_id(layout, &usb.source) {
-            Some(id) => choices.get(&id) == Some(Choice::Merge),
-            None => is_merged_for_session(&usb.source),
+        .filter(|usb| {
+            main_root.as_deref() == Some(usb.mount_point.as_str())
+                || match drive_id(layout, &usb.source) {
+                    Some(id) => choices.get(&id) == Some(Choice::Merge),
+                    None => is_merged_for_session(&usb.source),
+                }
         })
         .collect()
 }
@@ -776,6 +805,36 @@ mod tests {
         );
         forget_unmounted(&[]);
         assert!(Storages::default().is_empty());
+    }
+
+    #[test]
+    fn mains_usb_root_is_always_merged() {
+        let (_t, l) = fake();
+        let fat = path_text(&l.fat);
+        let usb1 = path_text(&l.media.join("usb1"));
+        mkdir(&l.media.join("usb1/games/NES"));
+        let text = l.read_mounts();
+        // device.bin absent or 0: no USB root
+        assert_eq!(main_root_usb(&l, &text), None);
+        mkdir(&l.fat.join("config"));
+        fs::write(l.fat.join("config/device.bin"), 0i32.to_le_bytes()).unwrap();
+        assert_eq!(main_root_usb(&l, &text), None);
+        // Main's storage on USB: the first of usb0..3 not ext2/3/4
+        fs::write(l.fat.join("config/device.bin"), 1i32.to_le_bytes()).unwrap();
+        assert_eq!(main_root_usb(&l, &text).as_deref(), Some("/media/usb0"));
+        let ext = "/dev/sda1 /media/usb0 ext4 rw 0 0\n/dev/sdb1 /media/usb1 vfat rw 0 0\n";
+        assert_eq!(main_root_usb(&l, ext).as_deref(), Some("/media/usb1"));
+        let far = "/dev/sdb1 /media/usb4 vfat rw 0 0\n";
+        assert_eq!(main_root_usb(&l, far), None);
+        // both drives ignored for good: usb1 (sdb1) is merged anyway as
+        // Main's root
+        fs::write(l.proc_dir.join("self/mounts"), ext).unwrap();
+        let s = Storages::scan(&l, &Choices::parse("ignore 1111-2222\nignore 3333-4444"));
+        assert_eq!(s.keys(), ["/media/usb1\t/dev/sdb1"]);
+        assert_eq!(
+            s.roots_for(&format!("{fat}/games/NES"), &["NES".into()]),
+            [format!("{usb1}/games/NES"), format!("{fat}/games/NES")]
+        );
     }
 
     #[test]

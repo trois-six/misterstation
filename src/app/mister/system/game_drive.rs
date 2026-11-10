@@ -6,7 +6,8 @@
 //! * [`detect`]: the drives to ask about. A USB drive `usbmount` mounted
 //!   on `/media/usbN` with a games folder of MiSTer's layout (`games/`,
 //!   or a system's folder at its top) that was neither merged nor ignored
-//!   gives a [`MergeRequest`] (Batocera's `REQUEST_MERGE`); a USB disk
+//!   gives a [`MergeRequest`] (Batocera's `REQUEST_MERGE`; never Main's
+//!   root drive, always merged when Main's storage is USB); a USB disk
 //!   with nothing mounted and no file system MiSTer mounts (no vfat,
 //!   exfat, ext or ntfs in its partitions or on the whole disk) gives a
 //!   [`FormatRequest`] (`REQUEST_FORMAT`). The device's model and size
@@ -319,13 +320,16 @@ pub fn detect(roots: &Roots, choices: &Choices, folders: &[String], disks: bool)
         storages: game_drives::merged_keys(&layout, choices, &text),
         ..Detection::default()
     };
+    // Main's root drive (Main's storage on USB): merged, never asked about
+    let main_root = game_drives::main_root_usb(&layout, &text);
     for usb in game_drives::usb_mounts(&text) {
         out.mounted.push(usb.source.clone());
         let id = game_drives::drive_id(&layout, &usb.source);
-        let decided = match &id {
-            Some(id) => choices.get(id).is_some(),
-            None => game_drives::is_merged_for_session(&usb.source),
-        };
+        let decided = main_root.as_deref() == Some(usb.mount_point.as_str())
+            || match &id {
+                Some(id) => choices.get(id).is_some(),
+                None => game_drives::is_merged_for_session(&usb.source),
+            };
         let name = usb.source.trim_start_matches("/dev/");
         let request = Request::Merge(MergeRequest {
             device: usb.source.clone(),
@@ -434,9 +438,12 @@ pub fn check_formattable(roots: &Roots, request: &FormatRequest) -> Result<(), S
     }
     let text = layout(roots).read_mounts();
     let entries = mounts::parse_mounts(&text);
+    let main_root = game_drives::main_root_usb(&layout(roots), &text);
     if let Some(m) = entries.iter().find(|m| is_on_disk(&m.source, disk)) {
         let what = if m.mount_point == crate::app::mister::paths::MEDIA_FAT {
             "the SD card's"
+        } else if main_root.as_deref() == Some(m.mount_point.as_str()) {
+            "MiSTer's storage, a"
         } else {
             "a"
         };
@@ -630,6 +637,29 @@ mod tests {
         let choices = Choices::load();
         assert!(detect(&r, &choices, &folders, false).requests.is_empty());
         assert!(detect(&r, &choices, &folders, false).storages.is_empty());
+        // Main's storage on USB: its drive is never asked about, merged
+        // even when ignored, and never offered to format
+        mkdir(&r.media_fat.join("config"));
+        fs::write(r.media_fat.join("config/device.bin"), 1i32.to_le_bytes()).unwrap();
+        let d = detect(&r, &Choices::default(), &folders, true);
+        assert!(d.requests.iter().all(|q| !matches!(q, Request::Merge(_))));
+        assert_eq!(d.storages, ["/media/usb0\t/dev/sda1"]);
+        let mut sda = FormatRequest {
+            device: "/dev/sda".into(),
+            model: String::new(),
+            size: String::new(),
+            id: None,
+            disk: "sda".into(),
+            bytes: 32 << 30,
+        };
+        assert!(
+            check_formattable(&r, &sda)
+                .unwrap_err()
+                .contains("MiSTer's storage")
+        );
+        sda.bytes = 0;
+        assert!(prepare(&r, &sda, &[]).is_err());
+        fs::remove_file(r.media_fat.join("config/device.bin")).unwrap();
         // a drive gone: nothing merged
         let mut gone = m.clone();
         gone.mount = "/media/usb3".into();
