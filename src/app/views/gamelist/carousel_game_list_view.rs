@@ -168,6 +168,7 @@ impl CarouselGameListView {
     }
 
     /// The video, when the theme has one.
+    #[cfg(test)]
     pub fn video(&self) -> Option<&Rc<RefCell<VideoComponent>>> {
         self.video.as_ref()
     }

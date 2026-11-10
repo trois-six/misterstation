@@ -1101,16 +1101,19 @@ impl GuiNetPlay {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }
 
     /// Whether the lobby is loading (the busy animation shows).
+    #[cfg(test)]
     pub fn is_busy(&self) -> bool {
         self.state.is_busy()
     }
 
     /// The lobby entries (`mLobbyEntries`).
+    #[cfg(test)]
     pub fn lobby_entries(&self) -> Vec<LobbyAppEntry> {
         self.state.lobby_entries.borrow().clone()
     }

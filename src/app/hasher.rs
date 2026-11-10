@@ -428,6 +428,7 @@ pub const CRC32: HashSpec = HashSpec {
 };
 
 /// The MD5 (`FileData::checkMd5`), stored upper-case.
+#[cfg(test)]
 pub const MD5: HashSpec = HashSpec {
     key: "md5",
     param: every_game,
@@ -523,11 +524,13 @@ pub fn is_running() -> bool {
 }
 
 /// `ThreadedHasher::pause()`: the workers stop before their next game.
+#[cfg(test)]
 pub fn pause() {
     *PAUSED.lock().unwrap_or_else(PoisonError::into_inner) = true;
 }
 
 /// `ThreadedHasher::resume()`.
+#[cfg(test)]
 pub fn resume() {
     *PAUSED.lock().unwrap_or_else(PoisonError::into_inner) = false;
     PAUSE_CHANGED.notify_all();

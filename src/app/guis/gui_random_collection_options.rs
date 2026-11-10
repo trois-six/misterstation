@@ -107,6 +107,7 @@ impl GuiRandomCollectionOptions {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }

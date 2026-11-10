@@ -581,6 +581,7 @@ pub fn get_save_state_configs(
 
 /// Forgets the parsed file and the per-system layouts (the next question
 /// reads the file again).
+#[cfg(test)]
 pub fn reset() {
     INSTANCE.with(|i| i.borrow_mut().take());
     CACHE.with(|c| c.borrow_mut().clear());

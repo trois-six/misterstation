@@ -201,6 +201,7 @@ pub fn has_save_states(game: &FileDataRef) -> bool {
 }
 
 /// `getSaveStates(game)`.
+#[cfg(test)]
 pub fn get_save_states(game: &FileDataRef) -> Vec<Rc<SaveState>> {
     let source = game.get_source_file_data();
     repository(&source).map_or_else(Vec::new, |r| {
@@ -291,6 +292,7 @@ pub fn new_auto_save_state() -> SaveState {
 
 /// Forgets every repository and the parsed layouts (the next question
 /// lists the folders again).
+#[cfg(test)]
 pub fn reset() {
     REPOSITORIES.with(|r| r.borrow_mut().clear());
     MISTER_DIRS.with(|d| d.borrow_mut().clear());

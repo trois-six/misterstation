@@ -24,6 +24,7 @@ pub struct SystemMetadata {
 
 impl SystemMetadata {
     /// Whether none of the three values is set.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.manufacturer.is_empty() && self.release_year <= 0 && self.hardware_type.is_empty()
     }

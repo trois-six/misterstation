@@ -60,6 +60,7 @@ impl Archive {
     }
 
     /// The page names (tests).
+    #[cfg(test)]
     pub fn page_names(&self) -> Vec<&str> {
         self.pages
             .iter()

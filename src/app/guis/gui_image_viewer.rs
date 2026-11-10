@@ -401,6 +401,7 @@ impl GuiImageViewer {
     }
 
     /// Whether the opening animation runs.
+    #[cfg(test)]
     pub fn is_opening(&self) -> bool {
         self.opening.is_some()
     }
@@ -441,11 +442,13 @@ impl GuiImageViewer {
     }
 
     /// The picture or page shown.
+    #[cfg(test)]
     pub fn cursor(&self) -> usize {
         self.cursor
     }
 
     /// The page textures kept (tests).
+    #[cfg(test)]
     pub fn kept_pages(&self) -> Vec<usize> {
         match &self.content {
             Content::Images(_) => Vec::new(),
@@ -454,6 +457,7 @@ impl GuiImageViewer {
     }
 
     /// The image component (tests).
+    #[cfg(test)]
     pub fn image(&self) -> &ImageComponent {
         &self.image
     }
@@ -713,6 +717,7 @@ impl ZoomableImage {
     }
 
     /// Whether the zoomed page arrived (tests).
+    #[cfg(test)]
     pub fn has_zoomed_page(&self) -> bool {
         self.zoomed.is_none() && self.image.has_image()
     }

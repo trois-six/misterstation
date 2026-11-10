@@ -99,6 +99,7 @@ pub struct ScraperEngine {
 
 impl ScraperEngine {
     /// `isMediaSupported(md)`.
+    #[cfg(test)]
     pub fn is_media_supported(&self, media: MediaSource) -> bool {
         self.supported_medias.contains(&media)
     }
@@ -173,6 +174,7 @@ impl EngineResult {
     }
 
     /// The URL set for `metadata`.
+    #[cfg(test)]
     pub fn media(&self, metadata: &str) -> Option<&MediaUrl> {
         self.medias.iter().find(|m| m.metadata == metadata)
     }
@@ -320,6 +322,7 @@ impl<P: EngineProcess> EngineHttpRequest<P> {
     /// `retryOn249()` (Batocera's name): whether a long `Retry-After` is
     /// waited for. True by default; HfsDB and IGDB turn it off for manual
     /// searches.
+    #[cfg(test)]
     pub fn with_retry_on_429(mut self, retry: bool) -> Self {
         self.retry_on_429 = retry;
         self

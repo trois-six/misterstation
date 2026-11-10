@@ -159,6 +159,7 @@ impl GuiGameAchievements {
     }
 
     /// The menu (tests).
+    #[cfg(test)]
     pub fn settings(&self) -> &GuiSettings {
         &self.settings
     }

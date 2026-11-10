@@ -68,6 +68,7 @@ impl GuiVideoViewer {
     }
 
     /// Whether the video ended (tests).
+    #[cfg(test)]
     pub fn has_ended(&self) -> bool {
         self.ended.get()
     }

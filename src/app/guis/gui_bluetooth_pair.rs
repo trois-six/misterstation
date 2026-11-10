@@ -140,6 +140,7 @@ impl GuiBluetoothPair {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }

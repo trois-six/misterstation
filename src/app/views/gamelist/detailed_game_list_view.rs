@@ -973,11 +973,13 @@ impl DetailedGameListView {
     }
 
     /// Batocera's elements (V12).
+    #[cfg(test)]
     pub fn batocera(&self) -> &BatoceraPanel {
         &self.batocera
     }
 
     /// Batocera's `md_video`, when the theme has one.
+    #[cfg(test)]
     pub fn video(&self) -> Option<&Rc<RefCell<VideoComponent>>> {
         self.video.as_ref()
     }

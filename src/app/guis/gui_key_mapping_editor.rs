@@ -675,16 +675,19 @@ impl GuiKeyMappingEditor {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }
 
     /// The mapping being edited.
+    #[cfg(test)]
     pub fn mapping(&self) -> KeyMappingFile {
         self.editor.mapping.borrow().clone()
     }
 
     /// Whether the mapping changed since it was read or saved.
+    #[cfg(test)]
     pub fn is_dirty(&self) -> bool {
         self.editor.dirty.get()
     }

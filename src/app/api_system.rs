@@ -21,6 +21,7 @@
 use std::sync::{Arc, Mutex, PoisonError};
 
 use crate::core::components::system_status;
+#[cfg(test)]
 use crate::core::system_conf;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
 
@@ -282,6 +283,7 @@ pub fn get_wifi_networks(scan: bool) -> Vec<String> {
 }
 
 /// `getHostsName()`: `system.hostname`, `127.0.0.1` when unset.
+#[cfg(test)]
 pub fn get_hosts_name() -> String {
     let host_name = system_conf::get("system.hostname");
     if host_name.is_empty() {

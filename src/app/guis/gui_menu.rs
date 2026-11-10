@@ -237,6 +237,7 @@ impl GuiMenu {
     }
 
     /// Whether the opening animation runs.
+    #[cfg(test)]
     pub fn is_opening(&self) -> bool {
         self.opening.is_some()
     }
@@ -312,11 +313,13 @@ impl GuiMenu {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }
 
     /// `mVersion`.
+    #[cfg(test)]
     pub fn version(&self) -> &Rc<RefCell<TextComponent>> {
         &self.version
     }
@@ -1260,6 +1263,7 @@ impl GuiUnlockUiMode {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }

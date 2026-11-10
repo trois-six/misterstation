@@ -48,6 +48,7 @@ pub struct GuiGameScraper {
 
     /// `mSearchParams`, shared with the search popup, which writes the
     /// entered name to it.
+    #[cfg(test)]
     search_params: Rc<RefCell<ScraperSearchParams>>,
 
     /// Batocera's `mBox.setPostProcessShader(Background.menuShader)`:
@@ -188,6 +189,7 @@ impl GuiGameScraper {
             system_name,
             search,
             button_grid,
+            #[cfg(test)]
             search_params,
             menu_shader: MenuFrameShader::from_menu_theme(),
         };
@@ -218,21 +220,25 @@ impl GuiGameScraper {
     }
 
     /// `mSearch`.
+    #[cfg(test)]
     pub fn search(&self) -> &Rc<RefCell<ScraperSearchComponent>> {
         &self.search
     }
 
     /// `mSearchParams`.
+    #[cfg(test)]
     pub fn search_params(&self) -> &Rc<RefCell<ScraperSearchParams>> {
         &self.search_params
     }
 
     /// `mGrid`.
+    #[cfg(test)]
     pub fn grid(&self) -> &Rc<RefCell<ComponentGrid>> {
         &self.grid
     }
 
     /// `mGameName` and `mSystemName` texts.
+    #[cfg(test)]
     pub fn titles(&self) -> (String, String) {
         (
             self.game_name.borrow().text().to_owned(),

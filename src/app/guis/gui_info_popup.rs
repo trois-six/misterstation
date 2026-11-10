@@ -68,6 +68,7 @@ fn ease_out_cubic(x: f32) -> f32 {
 
 impl GuiInfoPopup {
     /// `GuiInfoPopup(window, message, duration, fadein = 500, fadeout = 500)`.
+    #[cfg(test)]
     pub fn new(message: &str, duration: i32, fadein: i32, fadeout: i32) -> Self {
         // Batocera: the menu theme's text color with a `batocera` theme
         let theme = menu_theme();

@@ -914,6 +914,7 @@ pub trait SimpleGameListView: IGameListView {
 
     /// Whether a watched button is held: the view needs frames (for its
     /// long press) only then.
+    #[cfg(test)]
     fn is_button_held(&self) -> bool {
         let s = self.simple();
         s.ok_button.is_held()

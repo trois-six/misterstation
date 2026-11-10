@@ -130,6 +130,7 @@ impl RatingComponent {
     }
 
     /// The eight vertices (filled quad, then unfilled quad), as last built.
+    #[cfg(test)]
     pub fn vertices(&self) -> &[Vertex; 8] {
         &self.vertices
     }

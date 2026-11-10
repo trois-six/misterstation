@@ -303,6 +303,7 @@ impl VideoGameListView {
     }
 
     /// `mVideoPlaying`.
+    #[cfg(test)]
     pub fn is_video_playing(&self) -> bool {
         self.video_playing
     }

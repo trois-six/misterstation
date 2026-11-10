@@ -464,11 +464,13 @@ impl GuiGamelistFilter {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }
 
     /// `mFilterOptions`, in the map's order.
+    #[cfg(test)]
     pub fn filter_options(&self) -> Vec<(FilterIndexType, FilterOptions)> {
         self.state.filter_options.borrow().clone()
     }

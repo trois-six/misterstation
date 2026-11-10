@@ -70,6 +70,7 @@ use crate::core::utils::{file_system_util, string_util};
 
 use super::{games_db_json_scraper, scraper_engine, screen_scraper};
 
+#[cfg(test)]
 pub const MAX_SCRAPER_RESULTS: usize = 7;
 
 /// Batocera's `OVERQUOTA_RETRY_DELAY`: the wait before retrying a request
@@ -621,6 +622,7 @@ impl<P: ScraperHttpProcess> ScraperHttpRequest<P> {
     }
 
     /// The concrete request.
+    #[cfg(test)]
     pub fn processor(&self) -> &P {
         &self.processor
     }
@@ -1110,11 +1112,13 @@ impl Scraper {
 
     /// `hasMissingMedia(file)`: a media the settings ask for is not set or
     /// its file is missing. `media(key)` gives the game's path.
+    #[cfg(test)]
     pub fn has_missing_media(&self, media: &dyn Fn(&str) -> String) -> bool {
         has_missing_media(&self.wanted_media(), media)
     }
 
     /// `hasAnyMedia(file)`: a media the settings ask for exists.
+    #[cfg(test)]
     pub fn has_any_media(&self, media: &dyn Fn(&str) -> String) -> bool {
         has_any_media(&self.wanted_media(), media)
     }
@@ -1814,6 +1818,7 @@ fn temp_download_path(save_path: &str) -> String {
 /// `downloadImageAsync`: will resize according to
 /// `Settings::getInt("ScraperResizeWidth")` and
 /// `Settings::getInt("ScraperResizeHeight")`.
+#[cfg(test)]
 pub fn download_image_async(url: &str, save_as: &str) -> Box<ImageDownloadHandle> {
     Box::new(ImageDownloadHandle::new(
         url,
@@ -1945,6 +1950,7 @@ pub fn resize_image_data(
 /// `resizeImage`: you can pass 0 for width or height to keep aspect ratio.
 /// Will overwrite the image at `path` with the new resized one. Returns
 /// true if successful, false otherwise. See [`resize_image_data`].
+#[cfg(test)]
 pub fn resize_image(path: &str, max_width: i32, max_height: i32) -> bool {
     // nothing to do
     if max_width == 0 && max_height == 0 {

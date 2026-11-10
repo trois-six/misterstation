@@ -558,6 +558,7 @@ pub struct GuiMetaDataEd {
     title: Rc<RefCell<TextComponent>>,
     subtitle: Rc<RefCell<TextComponent>>,
     header_grid: Rc<RefCell<ComponentGrid>>,
+    #[cfg(test)]
     list: Rc<RefCell<ComponentList>>,
     buttons: Rc<RefCell<ComponentGrid>>,
 
@@ -927,6 +928,7 @@ impl GuiMetaDataEd {
             title,
             subtitle,
             header_grid,
+            #[cfg(test)]
             list,
             buttons: button_grid,
             inner,
@@ -956,31 +958,37 @@ impl GuiMetaDataEd {
     }
 
     /// `mEditors`.
+    #[cfg(test)]
     pub fn editors(&self) -> Vec<ComponentRef> {
         self.inner.editors.iter().map(|e| e.comp.clone()).collect()
     }
 
     /// The metadata key of each editor (`mEditors[i]->getTag()`).
+    #[cfg(test)]
     pub fn editor_keys(&self) -> Vec<&'static str> {
         self.inner.editors.iter().map(|e| e.key).collect()
     }
 
     /// `mList`.
+    #[cfg(test)]
     pub fn list(&self) -> &Rc<RefCell<ComponentList>> {
         &self.list
     }
 
     /// `mButtons`.
+    #[cfg(test)]
     pub fn button_grid(&self) -> &Rc<RefCell<ComponentGrid>> {
         &self.buttons
     }
 
     /// `mSubtitle` text.
+    #[cfg(test)]
     pub fn subtitle(&self) -> String {
         self.subtitle.borrow().text().to_owned()
     }
 
     /// `hasChanges`.
+    #[cfg(test)]
     pub fn has_changes(&self) -> bool {
         self.inner.has_changes()
     }

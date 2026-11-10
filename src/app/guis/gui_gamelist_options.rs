@@ -1070,6 +1070,7 @@ impl GuiGamelistOptions {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }
@@ -1080,6 +1081,7 @@ impl GuiGamelistOptions {
     }
 
     /// `mListSort`.
+    #[cfg(test)]
     pub fn list_sort(&self) -> Option<Rc<RefCell<OptionListComponent<u32>>>> {
         self.state.list_sort.borrow().clone()
     }

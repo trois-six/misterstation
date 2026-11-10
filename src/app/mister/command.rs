@@ -19,7 +19,9 @@
 use std::fmt;
 use std::os::fd::AsFd;
 use std::os::unix::fs::FileTypeExt;
-use std::path::{Path, PathBuf};
+#[cfg(any(test, feature = "mister-system"))]
+use std::path::Path;
+use std::path::PathBuf;
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -220,6 +222,7 @@ impl CommandWriter {
         }
     }
 
+    #[cfg(any(test, feature = "mister-system"))]
     pub fn path(&self) -> &Path {
         &self.path
     }

@@ -163,6 +163,7 @@ pub fn stop() {
 }
 
 /// Whether the server runs.
+#[cfg(test)]
 pub fn is_running() -> bool {
     SERVER.with_borrow(Option::is_some)
 }

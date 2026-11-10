@@ -968,11 +968,13 @@ impl GuiGameOptions {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }
 
     /// `mHasAdvancedGameOptions`.
+    #[cfg(test)]
     pub fn has_advanced_game_options(&self) -> bool {
         self.has_advanced_game_options
     }

@@ -32,12 +32,16 @@ use crate::core::http_req::HttpReq;
 use crate::core::settings;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{PARSE_DEFAULT, XmlDocument, XmlEncoding};
-use crate::core::utils::xml_writer::{Document, Element, Node};
+#[cfg(test)]
+use crate::core::utils::xml_writer::Node;
+use crate::core::utils::xml_writer::{Document, Element};
 
+#[cfg(test)]
+use super::scraper::MAX_SCRAPER_RESULTS;
 use super::scraper::{
-    MAX_SCRAPER_RESULTS, PlatformCheck, RomMd5, Scraper, ScraperGenerate, ScraperHttpProcess,
-    ScraperHttpRequest, ScraperMediaSource, ScraperQuery, ScraperRequest, ScraperRequestQueue,
-    ScraperResults, ScraperSearchHandle, ScraperSearchResult, ThreadCount, WeakScraperRequestQueue,
+    PlatformCheck, RomMd5, Scraper, ScraperGenerate, ScraperHttpProcess, ScraperHttpRequest,
+    ScraperMediaSource, ScraperQuery, ScraperRequest, ScraperRequestQueue, ScraperResults,
+    ScraperSearchHandle, ScraperSearchResult, ThreadCount, WeakScraperRequestQueue,
     always_available, remove_html_tags,
 };
 use super::scraper_engine::engine_url;
@@ -153,6 +157,7 @@ fn screenscraper_platform_id(platform: PlatformId) -> Option<u16> {
 /// `//name` is an absolute XPath: it searches the whole document of
 /// `node`, which is why the document is given here. The first name with a
 /// match wins, matches are in document order.
+#[cfg(test)]
 pub fn find_node_by_name_re<'a>(doc: &'a Document, node_names: &[&str]) -> Option<&'a Element> {
     fn find<'a>(nodes: &'a [Node], name: &str) -> Option<&'a Element> {
         for element in nodes.iter().filter_map(Node::as_element) {
@@ -177,6 +182,7 @@ pub fn find_node_by_name_re<'a>(doc: &'a Document, node_names: &[&str]) -> Optio
 
 /// Help XML parsing method, finding an direct child XML node starting from
 /// the parent and filtering by an attribute value list.
+#[cfg(test)]
 pub fn find_child_by_attribute_list<'a>(
     node_parent: Option<&'a Element>,
     node_name: &str,
@@ -604,6 +610,7 @@ impl ScreenScraperRequest {
     }
 
     /// ctor for a GetGame request
+    #[cfg(test)]
     pub fn new_game_request(
         results_write: &ScraperResults,
         url: &str,
@@ -710,6 +717,7 @@ impl ScreenScraperRequest {
     }
 
     /// `processList`. Currently not used in this module.
+    #[cfg(test)]
     pub fn process_list(&self, xmldoc: &Document, results: &ScraperResults) {
         debug_assert!(self.request_queue.is_some());
 

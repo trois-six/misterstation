@@ -469,6 +469,7 @@ impl<T: 'static> TextListComponent<T> {
     }
 
     /// The item template instances made so far, with their entries.
+    #[cfg(test)]
     pub fn template_instances(&self) -> Vec<(usize, ComponentRef)> {
         self.bato
             .as_ref()
@@ -484,6 +485,7 @@ impl<T: 'static> TextListComponent<T> {
     /// Batocera's `mHotRow`: the row drawn as hovered by the mouse (the
     /// selector's colors at a tenth of their opacity), -1 for none. Only
     /// drawn with Batocera's render.
+    #[cfg(test)]
     pub fn set_hot_row(&mut self, row: i32) {
         if row < 0 && self.bato.is_none() {
             return;
@@ -499,6 +501,7 @@ impl<T: 'static> TextListComponent<T> {
     /// The row at the screen point `(x, y)` (Batocera's `hitTest` rows),
     /// `parent_trans` being the transform `render` gets; `None` outside
     /// the box or the rows. Batocera's layout only.
+    #[cfg(test)]
     pub fn row_at(&mut self, parent_trans: &Transform, x: f32, y: f32) -> Option<i32> {
         if !self.batocera || self.size() == 0 {
             return None;
@@ -521,6 +524,7 @@ impl<T: 'static> TextListComponent<T> {
     }
 
     /// The scrollbar of a Batocera theme (`scrollbarColor`).
+    #[cfg(test)]
     pub fn scrollbar(&self) -> Option<&ScrollbarComponent> {
         self.bato.as_ref().and_then(|b| b.scrollbar.as_ref())
     }

@@ -144,6 +144,7 @@ impl Flags {
     pub const CHEEVOS: Self = Self(131072);
     pub const AUTOCONTROLLERS: Self = Self(262144);
     pub const VIDEOFILTERS: Self = Self(524288);
+    #[cfg(test)]
     pub const ALL: Self = Self(0x0FFF_FFFF);
 
     /// Whether every bit of `other` is set.
@@ -615,11 +616,13 @@ impl CustomFeatures {
     }
 
     /// The number of definitions held.
+    #[cfg(test)]
     pub fn definition_count(&self) -> usize {
         self.defs.len()
     }
 
     /// `SharedFeatures`.
+    #[cfg(test)]
     pub fn shared_features(&self) -> impl Iterator<Item = &Feature> + '_ {
         self.shared.iter().map(|&i| self.feature(i))
     }
@@ -636,6 +639,7 @@ impl CustomFeatures {
     }
 
     /// The emulators, by name.
+    #[cfg(test)]
     pub fn emulators(&self) -> impl Iterator<Item = &EmulatorFeatures> + '_ {
         self.emulators.values()
     }
@@ -736,6 +740,7 @@ impl CustomFeatures {
     }
 
     /// Parses a catalog (no overlay). `None` when it is not a catalog.
+    #[cfg(test)]
     pub fn parse(xml: &str) -> Option<Self> {
         let mut doc = XmlDocument::new();
         let res = doc.load_string(xml);

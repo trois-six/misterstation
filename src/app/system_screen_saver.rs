@@ -230,11 +230,13 @@ impl SystemScreenSaver {
     }
 
     /// `mState` (tests and diagnostics).
+    #[cfg(test)]
     pub fn state(&self) -> State {
         self.state
     }
 
     /// `mOpacity`.
+    #[cfg(test)]
     pub fn opacity(&self) -> f32 {
         self.opacity
     }

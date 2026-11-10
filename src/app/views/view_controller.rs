@@ -261,6 +261,7 @@ pub fn get() -> Rc<ViewController> {
 
 /// The controller as a GUI of the window stack (`window.pushGui(
 /// ViewController::get())`).
+#[cfg(test)]
 pub fn get_gui() -> ComponentRef {
     INSTANCE.with(|i| {
         i.borrow()
@@ -1320,6 +1321,7 @@ impl ViewController {
         }
     }
 
+    #[cfg(test)]
     pub fn get_game_list_view_type(&self) -> GameListViewType {
         //decide type
         let mut selected_view_type = GameListViewType::Automatic;
@@ -1985,16 +1987,19 @@ impl ViewController {
     }
 
     /// `mCamera`.
+    #[cfg(test)]
     pub fn get_camera(&self) -> Transform {
         self.camera.get()
     }
 
     /// `mFadeOpacity`.
+    #[cfg(test)]
     pub fn get_fade_opacity(&self) -> f32 {
         self.fade_opacity.get()
     }
 
     /// `mLockInput`.
+    #[cfg(test)]
     pub fn is_input_locked(&self) -> bool {
         self.lock_input.get()
     }
@@ -2005,6 +2010,7 @@ impl ViewController {
     }
 
     /// `mCurrentView`.
+    #[cfg(test)]
     pub fn get_current_view(&self) -> Option<ComponentRef> {
         self.current()
     }

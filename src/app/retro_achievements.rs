@@ -783,6 +783,7 @@ pub struct MisterUnlock {
 /// on the background worker. Then the settings menu would write the
 /// account and the hardcore switch to that file on save. Until a
 /// Main_MiSTer release supports it, `None`: the screens are viewers only.
+#[cfg(test)]
 pub fn mister_unlock_support() -> Option<MisterUnlock> {
     None
 }

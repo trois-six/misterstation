@@ -775,6 +775,7 @@ pub fn is_in_queue(kind: ContentType, name: &str) -> bool {
 }
 
 /// `ContentInstaller::isRunning`.
+#[cfg(test)]
 pub fn is_running() -> bool {
     queue().running
 }

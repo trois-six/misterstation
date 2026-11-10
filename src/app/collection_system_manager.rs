@@ -1300,6 +1300,7 @@ pub fn delete_collection_files(file: &FileDataRef) {
 ///
 /// Only ES's own collections are checked: no RetroPie theme has folders
 /// for Batocera's.
+#[cfg(test)]
 pub fn is_theme_generic_collection_compatible(generic_custom_collections: bool) -> bool {
     let cfg_sys: Vec<String> = with(|s| {
         s.collection_system_decls_index
@@ -1317,6 +1318,7 @@ pub fn is_theme_generic_collection_compatible(generic_custom_collections: bool) 
 }
 
 /// `isThemeCustomCollectionCompatible(stringVector)`.
+#[cfg(test)]
 pub fn is_theme_custom_collection_compatible(string_vector: &[String]) -> bool {
     if is_theme_generic_collection_compatible(true) {
         return true;

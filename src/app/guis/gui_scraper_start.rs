@@ -444,11 +444,13 @@ impl GuiScraperStart {
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }
 
     /// The names of the systems offered, and whether each is selected.
+    #[cfg(test)]
     pub fn systems(&self) -> Vec<(String, bool)> {
         let systems = self.state.systems.borrow();
         let selected = systems.get_selected_objects();

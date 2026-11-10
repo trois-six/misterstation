@@ -49,7 +49,9 @@ use rand::SeedableRng;
 use rand::rngs::StdRng;
 use rand::seq::SliceRandom;
 
-pub use emulators::{CoreData, EmulatorData};
+#[cfg(test)]
+pub use emulators::CoreData;
+pub use emulators::EmulatorData;
 pub use stats::GameCountInfo;
 pub use system_info::SystemMetadata;
 
@@ -564,6 +566,7 @@ impl SystemData {
 
     /// `getSystemMetadata()`: `<manufacturer>`, `<release>` and
     /// `<hardware>` as `es_systems.cfg` gives them.
+    #[cfg(test)]
     pub fn get_system_metadata(&self) -> &SystemMetadata {
         &self.metadata
     }
@@ -635,6 +638,7 @@ impl SystemData {
     }
 
     /// `getCoreNames(emulatorName)`.
+    #[cfg(test)]
     pub fn get_core_names(&self, emulator_name: &str) -> Vec<String> {
         self.emulator_list().get_core_names(emulator_name)
     }
@@ -1846,6 +1850,7 @@ impl SystemData {
     }
 
     /// `hasGamelist()`.
+    #[cfg(test)]
     pub fn has_gamelist(&self) -> bool {
         file_system_util::exists(&self.get_gamelist_path(false))
     }

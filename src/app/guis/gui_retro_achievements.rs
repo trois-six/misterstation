@@ -137,6 +137,7 @@ impl RetroAchievementProgress {
     }
 
     /// The label.
+    #[cfg(test)]
     pub fn label(&self) -> String {
         self.text.borrow().text().to_owned()
     }
@@ -278,16 +279,19 @@ impl AchievementRow {
     }
 
     /// The title line.
+    #[cfg(test)]
     pub fn title(&self) -> String {
         self.title.borrow().text().to_owned()
     }
 
     /// The description line.
+    #[cfg(test)]
     pub fn description(&self) -> String {
         self.description.borrow().text().to_owned()
     }
 
     /// The progress bar's label.
+    #[cfg(test)]
     pub fn progress_label(&self) -> Option<String> {
         self.progress.as_ref().map(|p| p.borrow().label())
     }
@@ -605,6 +609,7 @@ impl GuiRetroAchievements {
     }
 
     /// The menu (tests).
+    #[cfg(test)]
     pub fn settings(&self) -> &GuiSettings {
         &self.settings
     }

@@ -879,22 +879,26 @@ impl ScraperSearchComponent {
     }
 
     /// `mBlockAccept`.
+    #[cfg(test)]
     pub fn is_accept_blocked(&self) -> bool {
         self.block_accept
     }
 
     /// `mResultList`.
+    #[cfg(test)]
     pub fn result_list(&self) -> &Rc<RefCell<ComponentList>> {
         &self.result_list
     }
 
     /// `mScraperResults`.
+    #[cfg(test)]
     pub fn results(&self) -> &[ScraperSearchResult] {
         &self.scraper_results
     }
 
     /// `mResultName`, `mResultDesc`, `mMD_Developer`, `mMD_Publisher`,
     /// `mMD_Genre`, `mMD_Players` texts, in that order.
+    #[cfg(test)]
     pub fn info_texts(&self) -> [String; 6] {
         [
             &self.result_name,
@@ -908,6 +912,7 @@ impl ScraperSearchComponent {
     }
 
     /// `mMD_Rating` and `mMD_ReleaseDate` values.
+    #[cfg(test)]
     pub fn info_values(&self) -> [String; 2] {
         [
             self.md_rating.borrow().get_value(),
@@ -916,16 +921,19 @@ impl ScraperSearchComponent {
     }
 
     /// `mResultThumbnail`.
+    #[cfg(test)]
     pub fn thumbnail(&self) -> &Rc<RefCell<ImageComponent>> {
         &self.result_thumbnail
     }
 
     /// Whether a search, a thumbnail or an asset download is in progress.
+    #[cfg(test)]
     pub fn is_busy(&self) -> bool {
         self.is_searching() || self.thumbnail_req.is_some() || self.md_resolve_handle.is_some()
     }
 
     /// `mGrid`.
+    #[cfg(test)]
     pub fn grid(&self) -> &Rc<RefCell<ComponentGrid>> {
         &self.grid
     }

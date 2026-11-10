@@ -38,7 +38,9 @@
 //! written for them.
 
 use std::fmt::Write as _;
-use std::path::{Component, Path};
+#[cfg(test)]
+use std::path::Component;
+use std::path::Path;
 
 use super::{MisterError, Result};
 
@@ -143,6 +145,7 @@ pub struct Mgl {
 
 impl Mgl {
     /// A document loading `rbf` only.
+    #[cfg(test)]
     pub fn new(rbf: impl Into<String>) -> Self {
         Self {
             rbf: rbf.into(),
@@ -330,6 +333,7 @@ impl Mgl {
 /// Converts an rbf path (absolute, or relative to `root`) into the `<rbf>`
 /// form: relative to `root`, date suffix and extension removed
 /// (`/media/fat/_Console/NES_20240101.rbf` → `_Console/NES`).
+#[cfg(test)]
 pub fn rbf_reference(root: &Path, rbf: &Path) -> Option<String> {
     let rel = if rbf.is_absolute() {
         rbf.strip_prefix(root).ok()?

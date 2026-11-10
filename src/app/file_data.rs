@@ -158,6 +158,7 @@ impl ChildrenByFilename {
         self.0.values()
     }
 
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.0.len()
     }
@@ -658,6 +659,7 @@ impl FileData {
     }
 
     /// `getSortName()`.
+    #[cfg(test)]
     pub fn get_sort_name(&self) -> String {
         let md = self.metadata.borrow();
         if md.get("sortname").is_empty() {
@@ -1719,6 +1721,7 @@ impl FileData {
     /// overwriting, kept for the gamelist (the metadata is marked changed;
     /// `gamelist::redetect_languages_and_regions` clears the mark again on
     /// the games whose values did not change).
+    #[cfg(test)]
     pub fn redetect_language_and_region(&self) {
         if self.r#type != FileType::Game || self.get_system().is_collection() {
             return;

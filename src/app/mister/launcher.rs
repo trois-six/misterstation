@@ -210,6 +210,7 @@ pub struct Launcher {
 impl Launcher {
     /// Plans the launch of `rom` and writes the MGL if one is needed;
     /// returns the path to give to `load_core`.
+    #[cfg(test)]
     pub fn prepare(&self, spec: &MisterSpec, rom: &Path) -> Result<PathBuf> {
         self.prepare_with(spec, rom, &GameChoice::default())
     }
@@ -297,6 +298,7 @@ impl Launcher {
     /// The caller has released the display (see the module docs); on error
     /// nothing changed on the MiSTer side and the caller reacquires the
     /// screen with [`super::framebuffer::FbOwner::acquire`].
+    #[cfg(test)]
     pub fn launch(&self, spec: &MisterSpec, rom: &Path) -> Result<LaunchOutcome> {
         self.launch_with(spec, rom, &GameChoice::default())
     }

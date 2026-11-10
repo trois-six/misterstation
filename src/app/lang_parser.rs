@@ -175,6 +175,7 @@ impl LangInfo {
     }
 
     /// `empty()`.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.region.is_empty() && self.languages.is_empty()
     }

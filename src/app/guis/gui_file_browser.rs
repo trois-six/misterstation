@@ -49,6 +49,7 @@ impl FileTypes {
     pub const DIRECTORY: Self = Self(8);
     /// Every file.
     pub const FILES: Self = Self(16);
+    #[cfg(test)]
     pub const ALL: Self = Self(255);
 
     /// Whether every flag of `other` is set.
@@ -259,11 +260,13 @@ impl GuiFileBrowser {
     }
 
     /// The folder shown.
+    #[cfg(test)]
     pub fn current_path(&self) -> String {
         self.state.borrow().current_path.clone()
     }
 
     /// `mMenu`.
+    #[cfg(test)]
     pub fn menu(&self) -> &Rc<RefCell<MenuComponent>> {
         &self.menu
     }

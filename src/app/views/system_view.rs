@@ -999,11 +999,13 @@ impl SystemView {
     }
 
     /// The carousel geometry the theme produced.
+    #[cfg(test)]
     pub fn carousel(&self) -> &SystemViewCarousel {
         &self.carousel
     }
 
     /// `mSystemInfo`.
+    #[cfg(test)]
     pub fn system_info(&self) -> &Rc<RefCell<TextComponent>> {
         &self.system_info
     }
@@ -1014,32 +1016,38 @@ impl SystemView {
     }
 
     /// `mCamOffset`.
+    #[cfg(test)]
     pub fn cam_offset(&self) -> f32 {
         self.cam_offset.get()
     }
 
     /// `mExtrasCamOffset`.
+    #[cfg(test)]
     pub fn extras_cam_offset(&self) -> f32 {
         self.extras_cam_offset.get()
     }
 
     /// `mExtrasFadeOpacity`.
+    #[cfg(test)]
     pub fn extras_fade_opacity(&self) -> f32 {
         self.extras_fade_opacity.get()
     }
 
     /// Whether the view behaves as Batocera's (a `batocera` theme, or a
     /// Batocera installation).
+    #[cfg(test)]
     pub fn batocera(&self) -> bool {
         self.batocera
     }
 
     /// Batocera's `mStaticBackgrounds`.
+    #[cfg(test)]
     pub fn static_backgrounds(&self) -> &[ComponentRef] {
         &self.static_backgrounds
     }
 
     /// `mShowing`.
+    #[cfg(test)]
     pub fn is_showing(&self) -> bool {
         self.showing
     }

@@ -41,6 +41,7 @@
 //! too (feature A1, [`system_conf`]).
 
 use std::cell::{Cell, RefCell};
+#[cfg(test)]
 use std::collections::HashMap;
 use std::rc::{Rc, Weak};
 
@@ -254,6 +255,7 @@ pub struct GuiSettings {
     /// `mCloseButton` (Batocera): the button closing every menu.
     close_button: String,
     /// `mVariableMap` (Batocera).
+    #[cfg(test)]
     variables: HashMap<String, bool>,
 }
 
@@ -289,6 +291,7 @@ impl GuiSettings {
             save_funcs,
             on_finalize,
             close_button: "start".to_owned(),
+            #[cfg(test)]
             variables: HashMap::new(),
         };
         gui.base.add_child(gui.menu.clone());
@@ -339,6 +342,7 @@ impl GuiSettings {
     }
 
     /// `setSave` (Batocera): `false` turns saving off.
+    #[cfg(test)]
     pub fn set_save(&mut self, save: bool) {
         self.save_funcs.do_save.set(save);
     }
@@ -356,11 +360,13 @@ impl GuiSettings {
     }
 
     /// `getVariable` (Batocera).
+    #[cfg(test)]
     pub fn get_variable(&self, name: &str) -> bool {
         self.variables.get(name).copied().unwrap_or(false)
     }
 
     /// `setVariable` (Batocera).
+    #[cfg(test)]
     pub fn set_variable(&mut self, name: &str, value: bool) {
         self.variables.insert(name.to_owned(), value);
     }
@@ -856,6 +862,7 @@ impl GuiSettings {
     }
 
     /// `getTabIndex` (Batocera).
+    #[cfg(test)]
     pub fn get_tab_index(&self) -> i32 {
         self.menu.borrow().get_tab_index()
     }

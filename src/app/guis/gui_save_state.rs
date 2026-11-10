@@ -275,16 +275,19 @@ impl GuiSaveState {
     }
 
     /// Whether the opening animation runs.
+    #[cfg(test)]
     pub fn is_opening(&self) -> bool {
         self.opening.is_some()
     }
 
     /// The entries (tests).
+    #[cfg(test)]
     pub fn items(&self) -> Vec<Item> {
         self.model.borrow().items.clone()
     }
 
     /// The selected entry's index (tests).
+    #[cfg(test)]
     pub fn cursor(&self) -> usize {
         self.model.borrow().cursor
     }

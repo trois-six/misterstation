@@ -182,6 +182,7 @@ const fn decl(
 
 /// `filterDecls`: ES's filter menu.
 #[rustfmt::skip]
+#[cfg(test)]
 const FILTER_DECLS: [FilterDataDecl; 7] = [
     //type              //primaryKey    //hasSecondaryKey   //secondaryKey  //menuLabel
     decl(FavoritesFilter, "favorite",   false,              "",             "FAVORITES"),
@@ -484,6 +485,7 @@ impl FileFilterIndex {
     }
 
     /// `getFilterDataDecls()`: ES's filter menu (the types ES offers).
+    #[cfg(test)]
     pub fn get_filter_data_decls(&self) -> &'static [FilterDataDecl] {
         &FILTER_DECLS
     }
@@ -503,11 +505,13 @@ impl FileFilterIndex {
     }
 
     /// `*decl.filteredByRef`: is it filtered by this type.
+    #[cfg(test)]
     pub fn is_filtered_by(&self, r#type: FilterIndexType) -> bool {
         self.state(r#type).filtered_by
     }
 
     /// `*decl.currentFilteredKeys`: current keys being filtered for.
+    #[cfg(test)]
     pub fn current_filtered_keys(&self, r#type: FilterIndexType) -> &[String] {
         &self.state(r#type).filtered_keys
     }
@@ -564,6 +568,7 @@ impl FileFilterIndex {
 
     /// [`Self::ensure_indexed`], chained (tests and menus reading the
     /// counts).
+    #[cfg(test)]
     pub fn counted(&mut self) -> &mut Self {
         self.ensure_indexed();
         self
@@ -602,6 +607,7 @@ impl FileFilterIndex {
 
     /// `copyFrom(indexToImport)` (Batocera): the keys, active filters and
     /// text filter of another index, the UI mode filters dropped.
+    #[cfg(test)]
     pub fn copy_from(&mut self, index_to_import: &FileFilterIndex) {
         self.deferred = Deferred::default();
         if let Some(mut counted) = Self::counted_copy(index_to_import) {
@@ -684,6 +690,7 @@ impl FileFilterIndex {
     }
 
     /// Whether Batocera's types are indexed.
+    #[cfg(test)]
     pub fn is_extended_indexed(&self) -> bool {
         self.extended
     }
@@ -1028,6 +1035,7 @@ impl FileFilterIndex {
     }
 
     /// `debugPrintIndexes()` (counted: [`Self::ensure_indexed`] first).
+    #[cfg(test)]
     pub fn debug_print_indexes(&self) {
         debug_assert!(!self.is_indexing_deferred());
         log::info!("Printing Indexes...");
@@ -1600,11 +1608,13 @@ impl CollectionFilter {
     }
 
     /// `mName`.
+    #[cfg(test)]
     pub fn get_name(&self) -> &str {
         &self.name
     }
 
     /// `mPath`.
+    #[cfg(test)]
     pub fn get_path(&self) -> &str {
         &self.path
     }

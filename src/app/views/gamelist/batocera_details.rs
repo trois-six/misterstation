@@ -522,6 +522,7 @@ impl BatoceraPanel {
     }
 
     /// The components of the new elements.
+    #[cfg(test)]
     pub fn components(&self) -> Vec<ComponentRef> {
         self.details
             .as_ref()
@@ -672,6 +673,7 @@ impl FolderGrid {
     }
 
     /// The thumbnails' images (tests).
+    #[cfg(test)]
     pub fn images(&self) -> &[Rc<RefCell<ImageComponent>>] {
         &self.images
     }

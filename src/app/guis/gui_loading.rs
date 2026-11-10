@@ -236,6 +236,7 @@ impl<T: Send + 'static> GuiLoading<T> {
     }
 
     /// The busy label's text.
+    #[cfg(test)]
     pub fn text(&self) -> String {
         self.busy_text.as_ref().map_or_else(String::new, |label| {
             label

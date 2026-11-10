@@ -139,6 +139,7 @@ impl GuiSystemEmulatorSettings {
     }
 
     /// The menu.
+    #[cfg(test)]
     pub fn settings(&self) -> &GuiSettings {
         &self.settings
     }

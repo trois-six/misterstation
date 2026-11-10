@@ -217,6 +217,7 @@ impl Emulators<'_> {
     }
 
     /// `getCoreNames(emulatorName)`.
+    #[cfg(test)]
     pub fn get_core_names(&self, emulator_name: &str) -> Vec<String> {
         self.list
             .iter()

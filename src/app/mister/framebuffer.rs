@@ -439,6 +439,7 @@ impl VirtualKeyboard {
     }
 
     /// The `/dev/input/eventN` node of the keyboard.
+    #[cfg(test)]
     pub fn node(&self) -> &Path {
         &self.node
     }

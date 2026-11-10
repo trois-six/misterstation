@@ -108,6 +108,7 @@ pub fn region_flag_index(code: &str) -> Option<u8> {
 
 /// `getLangFlag(lang)`: the image of a flag code, `None` for a code
 /// Batocera has no flag for.
+#[cfg(test)]
 pub fn region_flag_path(code: &str) -> Option<&'static str> {
     region_flag_index(code).map(|i| REGION_FLAG_PATHS[usize::from(i)])
 }
@@ -139,6 +140,7 @@ pub struct RegionFlag {
 
 impl RegionFlag {
     /// The flag's image.
+    #[cfg(test)]
     pub fn path(&self) -> &'static str {
         REGION_FLAG_PATHS[usize::from(self.index)]
     }

@@ -44,6 +44,7 @@ use crate::core::utils::string_util::to_integer;
 
 /// `GENRE_LIGHTGUN`: the "Lightgun Shooter" genre (it gets no per-genre
 /// collection: the light-gun collection covers it).
+#[cfg(test)]
 pub const GENRE_LIGHTGUN: i32 = 32;
 // (Batocera's `GENRE_WHEEL`, `GENRE_TRACKBALL` and `GENRE_SPINNER`, 33 to
 // 35, are unused there too: the wheel, trackball and spinner games come
@@ -206,6 +207,7 @@ pub fn get() -> &'static Genres {
 }
 
 /// `Genres::init()`: loads the genres now (nothing if already loaded).
+#[cfg(test)]
 pub fn init() {
     get();
 }
@@ -216,11 +218,13 @@ pub fn get_game_genres() -> &'static [GameGenre] {
 }
 
 /// `genreExists(id)`.
+#[cfg(test)]
 pub fn genre_exists(id: i32) -> bool {
     get().genre_exists(id)
 }
 
 /// `genreExists(file, id)`.
+#[cfg(test)]
 pub fn genre_exists_in(metadata: &MetaDataList, id: i32) -> bool {
     get().genre_exists_in(metadata, id)
 }
@@ -278,6 +282,7 @@ pub fn display_genre(metadata: &MetaDataList) -> String {
 }
 
 /// `getGenreFiltersNames(game)`.
+#[cfg(test)]
 pub fn get_genre_filters_names(metadata: &MetaDataList) -> Vec<String> {
     get().get_genre_filters_names(metadata)
 }
@@ -298,6 +303,7 @@ pub fn genre_filter_ids(metadata: &MetaDataList) -> Vec<i32> {
 }
 
 /// The parent genre of `genre` (a genre of [`get`]).
+#[cfg(test)]
 pub fn parent_of(genre: &GameGenre) -> Option<&'static GameGenre> {
     get().parent_of(genre)
 }
@@ -321,6 +327,7 @@ impl Genres {
     }
 
     /// Parses the text of a genres file.
+    #[cfg(test)]
     pub fn load_string(xml: &str) -> Self {
         let mut doc = XmlDocument::new();
         if !doc.load_string(xml).ok() {
@@ -449,12 +456,14 @@ impl Genres {
     }
 
     /// `genreExists(id)`.
+    #[cfg(test)]
     pub fn genre_exists(&self, id: i32) -> bool {
         id > 0 && self.by_id.contains_key(&id)
     }
 
     /// `getGenreFiltersNames(game)`: the ids of the game's genres for the
     /// filters, each sub-genre preceded by its parent.
+    #[cfg(test)]
     pub fn get_genre_filters_names(&self, metadata: &MetaDataList) -> Vec<String> {
         let mut ret = Vec::new();
 
@@ -572,6 +581,7 @@ impl Genres {
 
     /// `genreExists(file, id)`: whether the game's genres (or their
     /// parents) include `id`.
+    #[cfg(test)]
     pub fn genre_exists_in(&self, metadata: &MetaDataList, id: i32) -> bool {
         let id_to_find = id.to_string();
         self.get_genre_filters_names(metadata).contains(&id_to_find)

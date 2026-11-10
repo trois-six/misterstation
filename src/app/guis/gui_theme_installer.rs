@@ -517,6 +517,7 @@ impl ThemeEntry {
     }
 
     /// The icon, name and details components.
+    #[cfg(test)]
     pub fn texts(&self) -> (&TextComponent, &TextComponent, &TextComponent) {
         (&self.image, &self.text, &self.substring)
     }
@@ -603,6 +604,7 @@ impl PreviewBox {
     }
 
     /// The screenshot.
+    #[cfg(test)]
     pub fn image(&self) -> &WebImageComponent {
         &self.image
     }
