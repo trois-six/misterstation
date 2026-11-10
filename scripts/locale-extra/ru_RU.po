@@ -328,36 +328,6 @@ msgid "WEB API KEY"
 msgstr "КЛЮЧ WEB API"
 
 # machine translation, to review
-msgid "GAME {} OF {} - {}"
-msgstr "ИГРА {} ИЗ {} - {}"
-
-# machine translation, to review
-msgid "NO GAMES WERE SCRAPED."
-msgstr "НИ ОДНА ИГРА НЕ ОБРАБОТАНА."
-
-# machine translation, to review
-msgid "SCRAPING IN PROGRESS"
-msgstr "ИДЁТ ЗАГРУЗКА ДАННЫХ"
-
-# machine translation, to review
-msgid "STOP"
-msgstr "СТОП"
-
-# machine translation, to review
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "{} ИГРА УСПЕШНО ОБРАБОТАНА!"
-msgstr[1] "{} ИГРЫ УСПЕШНО ОБРАБОТАНЫ!"
-msgstr[2] "{} ИГР УСПЕШНО ОБРАБОТАНО!"
-
-# machine translation, to review
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "{} ИГРА ПРОПУЩЕНА."
-msgstr[1] "{} ИГРЫ ПРОПУЩЕНЫ."
-msgstr[2] "{} ИГР ПРОПУЩЕНО."
-
-# machine translation, to review
 msgid "EUROPE"
 msgstr "ЕВРОПА"
 
@@ -420,10 +390,6 @@ msgstr "OMX: ПУТЬ К ФАЙЛУ ШРИФТА"
 # machine translation, to review
 msgid "OMX: PATH TO ITALIC FONT FILE"
 msgstr "OMX: ПУТЬ К ФАЙЛУ КУРСИВА"
-
-# machine translation, to review
-msgid "GOT IT!"
-msgstr "ПОНЯТНО!"
 
 # machine translation, to review
 msgid "CONTROLLERS"

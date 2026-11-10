@@ -95,12 +95,6 @@ msgstr "ARA"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "OYUN SAĞLAMASI DEVAM EDİYOR. DURDURMAK İSTERMİSİNİZ?"
 
-msgid "YES"
-msgstr "EVET"
-
-msgid "NO"
-msgstr "HAYIR"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "HİÇBİR OYUN BU KRİTERE UYMUYOR."
 
@@ -146,10 +140,6 @@ msgstr "TAMAM"
 
 msgid "CLOSE"
 msgstr "KAPAT"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "İPTAL"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -254,6 +244,10 @@ msgstr "KALDIR"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "BİR BLUETOOTH CİHAZI EŞLE"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "İPTAL"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "EŞLE"
@@ -281,6 +275,9 @@ msgstr "DİNAMİK YENİ KOLEKSİYON OLUŞTUR"
 
 msgid "OPTIONS"
 msgstr "SEÇENEKLER"
+
+msgid "NO"
+msgstr "HAYIR"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETİK"
@@ -618,6 +615,9 @@ msgstr "BENZER OYUNLARI BUL..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "BUNU SİLMEK İSTEDİĞİNİZDEN EMİN MİSİNİZ?"
+
+msgid "YES"
+msgstr "EVET"
 
 msgid "GAME MEDIA"
 msgstr "OYUN MEDYASI"
@@ -1036,9 +1036,6 @@ msgstr "SİSTEM SESİ"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "GEZİNTİ SESLERİNİ ETKİNLEŞTİR"
 
-msgid "Do you want to proceed?"
-msgstr "Devam etmek istiyor musunuz?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "EKRAN KORUYUCU AYARLARI"
 
@@ -1270,6 +1267,9 @@ msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr ""
 "Her ROM klasörünün içinde taranan maksimum derinlik, çok sayıda dosya içeren alt klasörlerin göz ardı edilmesini sağlar."
+
+msgid "Do you want to proceed?"
+msgstr "Devam etmek istiyor musunuz?"
 
 msgid "THREADED LOADING"
 msgstr "İŞ PARÇACIKLARI YÜKLENİYOR"
@@ -1503,9 +1503,6 @@ msgstr "SİL"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "BOŞ YUVAYA KOPYALA"
-
-msgid "SYSTEM"
-msgstr "SİSTEM"
 
 msgid "LAST DAY"
 msgstr "SON GÜN"
@@ -1915,6 +1912,21 @@ msgstr "BİRDEN FAZLA GENEL KISAYOL ALGILANDI"
 msgid "USER INTERFACE SETTINGS"
 msgstr "KULLANICI ARAYÜZÜ AYARLARI"
 
+msgid "0 DEGREES"
+msgstr "0 DERECE"
+
+msgid "90 DEGREES"
+msgstr "90 DERECE"
+
+msgid "180 DEGREES"
+msgstr "180 DERECE"
+
+msgid "270 DEGREES"
+msgstr "270 DERECE"
+
+msgid "SCREEN ROTATION"
+msgstr "EKRANI DÖNDÜR"
+
 msgid "BIOS SETTINGS"
 msgstr "BIOS AYARLARI"
 
@@ -2090,6 +2102,9 @@ msgstr "SİSTEM DİSK KULLANIMI"
 msgid "DISK USAGE"
 msgstr "DİSK KULLANIMI"
 
+msgid "SYSTEM"
+msgstr "SİSTEM"
+
 msgid "VIDEO DRIVER"
 msgstr "VİDEO SÜRÜCÜSÜ"
 
@@ -2254,21 +2269,6 @@ msgstr "Ekranın çözünürlüğünü ayarlar."
 
 msgid "ROTATION"
 msgstr "DÖNDÜR"
-
-msgid "0 DEGREES"
-msgstr "0 DERECE"
-
-msgid "90 DEGREES"
-msgstr "90 DERECE"
-
-msgid "180 DEGREES"
-msgstr "180 DERECE"
-
-msgid "270 DEGREES"
-msgstr "270 DERECE"
-
-msgid "SCREEN ROTATION"
-msgstr "EKRANI DÖNDÜR"
 
 msgid "LED HARDWARE"
 msgstr "LED DONANIM"
@@ -2604,6 +2604,72 @@ msgstr "Aranıyor..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Pil"
+
+msgid "Reloaded the games list..."
+msgstr "Oyun listesi yeniden yükleniyor..."
+
+msgid "Please check the logs."
+msgstr "Lütfen günlükleri kontrol edin."
+
+msgid "Adding drive to ignore list..."
+msgstr "Yoksayılacak sürücü listesine ekleniyor..."
+
+msgid "GAME DRIVE DETECTED"
+msgstr "OYUN SÜRÜCÜSÜ ALGILANDI"
+
+msgid "DEVICE"
+msgstr "CİHAZ"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "BOYUT"
+
+msgid "MOUNT"
+msgstr "BAĞLA"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Bu sürücü bölümündeki oyunları şimdi birleştirelim mi?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Bu aynı zamanda gelecekteki botlar için de geçerli olacaktır)"
+
+msgid "Merge requested... Please wait."
+msgstr "Birleştirme isteği yapıldı... Lütfen bekleyin."
+
+msgid "MERGE FAILED"
+msgstr "BİRLEŞTİRME BAŞARISIZ"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "HAYIR, BU KEZ YOKSAY"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "HAYIR, SÜREKLİ YOKSAY"
+
+msgid "YES, MERGE DRIVE"
+msgstr "EVET, SÜRÜCÜYÜ BİRLEŞTİR"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "YENİ SÜRÜCÜ ALGILANDI"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Bu sürücü biçimlendirilip oyun depolaması için hazırlansın mı?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(MEVCUT TÜM VERİLER SİLİNECEKTİR)"
+
+msgid "Starting format process..."
+msgstr "Biçimlendirme işlemi başlıyor..."
+
+msgid "FORMAT FAILED"
+msgstr "BİÇİMLENDİRME BAŞARISIZ"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "EVET, BİÇİMLENDİR & BİRLEŞTİR"
+
+msgid "NO, IGNORE"
+msgstr "HAYIR, YOKSAY"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

@@ -25,12 +25,6 @@ msgstr "SLUTT"
 msgid "SEARCH"
 msgstr "SØK"
 
-msgid "YES"
-msgstr "JA"
-
-msgid "NO"
-msgstr "NEI"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "INGEN SPILL MATCHER DISSE KRITERIENE"
 
@@ -42,10 +36,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "LUKK"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "Avbryt"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -97,8 +87,15 @@ msgstr "TILBAKE"
 msgid "back"
 msgstr "TILBAKE"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "Avbryt"
+
 msgid "OPTIONS"
 msgstr "VALG"
+
+msgid "NO"
+msgstr "NEI"
 
 #. Batocera: never
 msgid "NEVER"
@@ -154,6 +151,9 @@ msgstr "START"
 #. Batocera: LAUNCH
 msgid "launch"
 msgstr "START"
+
+msgid "YES"
+msgstr "JA"
 
 msgid "SCRAPE"
 msgstr "SØK"
@@ -289,9 +289,6 @@ msgstr "PASSORD"
 msgid "delete"
 msgstr "SLETT"
 
-msgid "SYSTEM"
-msgstr "SYSTEM"
-
 #. Batocera: NONE
 msgid "none"
 msgstr "INGEN"
@@ -318,6 +315,9 @@ msgstr "VERSJON"
 
 msgid "DISK USAGE"
 msgstr "HARDISK BRUK"
+
+msgid "SYSTEM"
+msgstr "SYSTEM"
 
 msgid "IP ADDRESS"
 msgstr "IP ADRESSE"

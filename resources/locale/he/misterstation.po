@@ -82,12 +82,6 @@ msgstr "יציאה"
 msgid "SEARCH"
 msgstr "חיפוש"
 
-msgid "YES"
-msgstr "כן"
-
-msgid "NO"
-msgstr "לא"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "אין משחק שמתאים לקריטריון."
 
@@ -108,10 +102,6 @@ msgstr "אישור"
 
 msgid "CLOSE"
 msgstr "סגור"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "ביטול"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -163,6 +153,10 @@ msgstr "הסרה"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "הצמדת בתקן בלו-טות'"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ביטול"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "חבר"
@@ -190,6 +184,9 @@ msgstr "יצירת אוסף דינמי חדש"
 
 msgid "OPTIONS"
 msgstr "אפשרויות"
+
+msgid "NO"
+msgstr "לא"
 
 msgid "ALPHABETICALLY"
 msgstr "בסדר אָלֶפְבֵּיתִי"
@@ -418,6 +415,9 @@ msgstr "מציאת משחקים דומים…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "?האם אתה בטוח שאתה רוצה למחוק פריט זה"
+
+msgid "YES"
+msgstr "כן"
 
 msgid "GAME"
 msgstr "משחק"
@@ -677,9 +677,6 @@ msgstr "עוצמת שמע של מערכת"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "הוך צלילי ניווט לפעילים"
 
-msgid "Do you want to proceed?"
-msgstr "האם אתה רוצה להתקדם?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "הגדרות שומר מסך"
 
@@ -818,6 +815,9 @@ msgstr "ממשק משתמש"
 msgid "OPTIMIZATIONS"
 msgstr "התאמות לייעול מלא"
 
+msgid "Do you want to proceed?"
+msgstr "האם אתה רוצה להתקדם?"
+
 msgid "THREADED LOADING"
 msgstr "טעינה בשיטת THREADED"
 
@@ -930,9 +930,6 @@ msgstr "מחיקה"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "העתק לחריץ פנוי"
-
-msgid "SYSTEM"
-msgstr "מערכת"
 
 msgid "LAST DAY"
 msgstr "היום"
@@ -1181,6 +1178,21 @@ msgstr "ברירת מחדל"
 msgid "USER INTERFACE SETTINGS"
 msgstr "הגדרות ממשק משתמש"
 
+msgid "0 DEGREES"
+msgstr "0 מעלות"
+
+msgid "90 DEGREES"
+msgstr "90 מעלות"
+
+msgid "180 DEGREES"
+msgstr "180 מעלות"
+
+msgid "270 DEGREES"
+msgstr "270 מעלות"
+
+msgid "SCREEN ROTATION"
+msgstr "סיבוב מסך"
+
 msgid "BIOS SETTINGS"
 msgstr "הגדרות BIOS"
 
@@ -1243,6 +1255,9 @@ msgstr "שימוש משתמש ב'דיסק'"
 
 msgid "SYSTEM DISK USAGE"
 msgstr "שימוש מערכת ב'דיסק'"
+
+msgid "SYSTEM"
+msgstr "מערכת"
 
 msgid "VIDEO DRIVER"
 msgstr "מנהל התקן וידאו"
@@ -1325,21 +1340,6 @@ msgstr "בהירות"
 
 msgid "VIDEO OUTPUT"
 msgstr "פלט וידאו"
-
-msgid "0 DEGREES"
-msgstr "0 מעלות"
-
-msgid "90 DEGREES"
-msgstr "90 מעלות"
-
-msgid "180 DEGREES"
-msgstr "180 מעלות"
-
-msgid "270 DEGREES"
-msgstr "270 מעלות"
-
-msgid "SCREEN ROTATION"
-msgstr "סיבוב מסך"
 
 msgid "IP ADDRESS"
 msgstr "כתובת IP"

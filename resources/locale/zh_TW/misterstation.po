@@ -95,12 +95,6 @@ msgstr "搜尋"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "遊戲校驗正在進行中。您想要終止嗎？"
 
-msgid "YES"
-msgstr "是"
-
-msgid "NO"
-msgstr "否"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "沒有符合該標準的遊戲。"
 
@@ -124,10 +118,6 @@ msgstr "確定"
 
 msgid "CLOSE"
 msgstr "關閉"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "取消"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -232,6 +222,10 @@ msgstr "刪除"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "配對藍牙裝置"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "取消"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "配對"
@@ -259,6 +253,9 @@ msgstr "建立新的動態合輯"
 
 msgid "OPTIONS"
 msgstr "選項"
+
+msgid "NO"
+msgstr "否"
 
 msgid "ALPHABETICALLY"
 msgstr "依字母順序"
@@ -569,6 +566,9 @@ msgstr "尋找相似的遊戲…"
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "您確定要刪除這個項目嗎？"
 
+msgid "YES"
+msgstr "是"
+
 msgid "GAME MEDIA"
 msgstr "遊戲媒體"
 
@@ -857,9 +857,6 @@ msgstr "系統音量"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "啟動導覽音效"
 
-msgid "Do you want to proceed?"
-msgstr "是否繼續？"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "螢幕保護程式設定"
 
@@ -1073,6 +1070,9 @@ msgstr "於啟動期間預先載入中繼媒體"
 msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr "藉由完全擷取遊戲清單來減少捲動時的卡頓，會增加啟動時間"
+
+msgid "Do you want to proceed?"
+msgstr "是否繼續？"
 
 msgid "THREADED LOADING"
 msgstr "多執行緒載入"
@@ -1291,9 +1291,6 @@ msgstr "刪除"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "複製到空檔案槽"
-
-msgid "SYSTEM"
-msgstr "系統"
 
 msgid "LAST DAY"
 msgstr "昨天"
@@ -1664,6 +1661,21 @@ msgstr "預設"
 msgid "USER INTERFACE SETTINGS"
 msgstr "使用者介面設定"
 
+msgid "0 DEGREES"
+msgstr "0 度"
+
+msgid "90 DEGREES"
+msgstr "90 度"
+
+msgid "180 DEGREES"
+msgstr "180 度"
+
+msgid "270 DEGREES"
+msgstr "270 度"
+
+msgid "SCREEN ROTATION"
+msgstr "螢幕旋轉"
+
 msgid "BIOS SETTINGS"
 msgstr "BIOS 設定"
 
@@ -1833,6 +1845,9 @@ msgstr "使用者磁碟用量"
 msgid "SYSTEM DISK USAGE"
 msgstr "系統磁碟用量"
 
+msgid "SYSTEM"
+msgstr "系統"
+
 msgid "VIDEO DRIVER"
 msgstr "影像驅動程式"
 
@@ -1979,21 +1994,6 @@ msgstr "設定顯示解析度"
 
 msgid "ROTATION"
 msgstr "旋轉"
-
-msgid "0 DEGREES"
-msgstr "0 度"
-
-msgid "90 DEGREES"
-msgstr "90 度"
-
-msgid "180 DEGREES"
-msgstr "180 度"
-
-msgid "270 DEGREES"
-msgstr "270 度"
-
-msgid "SCREEN ROTATION"
-msgstr "螢幕旋轉"
 
 msgid "LED HARDWARE"
 msgstr "LED硬體"
@@ -2302,6 +2302,10 @@ msgstr "搜尋中..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "電池"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "型號"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

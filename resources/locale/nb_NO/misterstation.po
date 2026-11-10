@@ -95,12 +95,6 @@ msgstr "SØK"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "SPILL HASHING KJØRER. ØNSKER DU Å STOPPE DET?"
 
-msgid "YES"
-msgstr "JA"
-
-msgid "NO"
-msgstr "NEI"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "INGEN SPILL MATCHER DISSE KRITERIENE."
 
@@ -124,10 +118,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "LUKK"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "AVBRYT"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -232,6 +222,10 @@ msgstr "FJERN"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PAR EN BLUETOOTH ENHET"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "AVBRYT"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "PAR"
@@ -259,6 +253,9 @@ msgstr "LAG NY DYNAMISK SAMLING"
 
 msgid "OPTIONS"
 msgstr "VALG"
+
+msgid "NO"
+msgstr "NEI"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETISK"
@@ -566,6 +563,9 @@ msgstr "FINN LIGNENDE SPILL…"
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ER DU SIKKER PÅ AT DU VIL SLETTE DENNE ?"
 
+msgid "YES"
+msgstr "JA"
+
 msgid "GAME MEDIA"
 msgstr "SPILL MEDIA"
 
@@ -854,9 +854,6 @@ msgstr "SYSTEM VOLUM"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "AKTIVER NAVIGASJONSLYDER"
 
-msgid "Do you want to proceed?"
-msgstr "Ønsker du å fortsette?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "SKJERMSPARERINNSTILLINGER"
 
@@ -1074,6 +1071,9 @@ msgid ""
 msgstr ""
 "Reduserer etterslep når du blar gjennom en fullstendig skrapet spillliste, øker oppstartstiden"
 
+msgid "Do you want to proceed?"
+msgstr "Ønsker du å fortsette?"
+
 msgid "THREADED LOADING"
 msgstr "TRÅD LASTER"
 
@@ -1279,9 +1279,6 @@ msgstr "SLETT"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "KOPIER TIL LEDIG PLASS"
-
-msgid "SYSTEM"
-msgstr "SYSTEM"
 
 msgid "LAST DAY"
 msgstr "SISTE DAG"
@@ -1640,6 +1637,21 @@ msgstr "STANDARD"
 msgid "USER INTERFACE SETTINGS"
 msgstr "BRUKERGRENSESNITT INNSTILLINGER"
 
+msgid "0 DEGREES"
+msgstr "0 GRADER"
+
+msgid "90 DEGREES"
+msgstr "90 GRADER"
+
+msgid "180 DEGREES"
+msgstr "180 GRADER"
+
+msgid "270 DEGREES"
+msgstr "270 GRADER"
+
+msgid "SCREEN ROTATION"
+msgstr "SKJERM ROTASJON"
+
 msgid "BIOS SETTINGS"
 msgstr "BIOS INNSTILLINGER"
 
@@ -1813,6 +1825,9 @@ msgstr "BRUK AV DISKPLASS"
 msgid "SYSTEM DISK USAGE"
 msgstr "BRUK AV DISKPLASS"
 
+msgid "SYSTEM"
+msgstr "SYSTEM"
+
 msgid "VIDEO DRIVER"
 msgstr "VIDEO DRIVER"
 
@@ -1959,21 +1974,6 @@ msgstr "Stiller inn skjermens oppløsning."
 
 msgid "ROTATION"
 msgstr "ROTASJON"
-
-msgid "0 DEGREES"
-msgstr "0 GRADER"
-
-msgid "90 DEGREES"
-msgstr "90 GRADER"
-
-msgid "180 DEGREES"
-msgstr "180 GRADER"
-
-msgid "270 DEGREES"
-msgstr "270 GRADER"
-
-msgid "SCREEN ROTATION"
-msgstr "SKJERM ROTASJON"
 
 msgid "LED HARDWARE"
 msgstr "LED MASKINVARE"
@@ -2285,6 +2285,10 @@ msgstr "Søker..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batteri"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Modell"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

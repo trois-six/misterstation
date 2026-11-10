@@ -98,12 +98,6 @@ msgstr "TÌM KIẾM"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "HASHING TRÒ CHƠI ĐANG CHẠY. BẠN CÓ MUỐN DỪNG LẠI KHÔNG?"
 
-msgid "YES"
-msgstr "CÓ"
-
-msgid "NO"
-msgstr "KHÔNG"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "KHÔNG CÓ TRÒ CHƠI PHÙ HỢP VỚI TIÊU CHÍ ĐÓ."
 
@@ -127,10 +121,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "ĐÓNG"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "HUỶ"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -235,6 +225,10 @@ msgstr "XOÁ"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "GHÉP NỐI THIẾT BỊ BLUETOOTH"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "HUỶ"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "GHÉP NỐI"
@@ -262,6 +256,9 @@ msgstr "TẠO BỘ SƯU TẬP ĐỘNG MỚI"
 
 msgid "OPTIONS"
 msgstr "TÙY CHỌN"
+
+msgid "NO"
+msgstr "KHÔNG"
 
 msgid "ALPHABETICALLY"
 msgstr "THEO THỨ TỰ BẢNG CHỮ CÁI"
@@ -567,6 +564,9 @@ msgstr "TÌM TRÒ CHƠI TƯƠNG TỰ…"
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "BẠN CÓ MUỐN XOÁ MỤC NÀY KHÔNG?"
 
+msgid "YES"
+msgstr "CÓ"
+
 msgid "GAME MEDIA"
 msgstr "GAME MEDIA"
 
@@ -855,9 +855,6 @@ msgstr "ÂM LƯỢNG HỆ THỐNG"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "BẬT ĐIỀU HƯỚNG ÂM THANH"
 
-msgid "Do you want to proceed?"
-msgstr "Bạn có muốn tiếp tục?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH"
 
@@ -1073,6 +1070,9 @@ msgid ""
 msgstr ""
 "Giảm lag khi cuộn danh sách game, có thể làm tăng thời gian khởi động hệ thống"
 
+msgid "Do you want to proceed?"
+msgstr "Bạn có muốn tiếp tục?"
+
 msgid "THREADED LOADING"
 msgstr "NẠP DỮ LIỆU THEO LUỒNG"
 
@@ -1278,9 +1278,6 @@ msgstr "XOÁ"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "SAO CHÉP VÀO CHỖ TRỐNG"
-
-msgid "SYSTEM"
-msgstr "HỆ THỐNG"
 
 msgid "LAST DAY"
 msgstr "HÔM QUA"
@@ -1639,6 +1636,21 @@ msgstr "MẶC ĐỊNH"
 msgid "USER INTERFACE SETTINGS"
 msgstr "CÀI ĐẶT GIAO DIỆN NGƯỜI DÙNG"
 
+msgid "0 DEGREES"
+msgstr "0 ĐỘ"
+
+msgid "90 DEGREES"
+msgstr "90 ĐỘ"
+
+msgid "180 DEGREES"
+msgstr "180 ĐỘ"
+
+msgid "270 DEGREES"
+msgstr "270 ĐỘ"
+
+msgid "SCREEN ROTATION"
+msgstr "XOAY MÀN HÌNH"
+
 msgid "BIOS SETTINGS"
 msgstr "CÀI ĐẶT BIOS"
 
@@ -1812,6 +1824,9 @@ msgstr "LƯỢNG SỬ DỤNG Ổ ĐĨA CỦA NGƯỜI DÙNG"
 msgid "SYSTEM DISK USAGE"
 msgstr "LƯỢNG SỬ DỤNG Ổ ĐĨA CỦA HỆ THỐNG"
 
+msgid "SYSTEM"
+msgstr "HỆ THỐNG"
+
 msgid "VIDEO DRIVER"
 msgstr "VIDEO DRIVER"
 
@@ -1958,21 +1973,6 @@ msgstr "Đặt độ phân giải màn hình."
 
 msgid "ROTATION"
 msgstr "XOAY"
-
-msgid "0 DEGREES"
-msgstr "0 ĐỘ"
-
-msgid "90 DEGREES"
-msgstr "90 ĐỘ"
-
-msgid "180 DEGREES"
-msgstr "180 ĐỘ"
-
-msgid "270 DEGREES"
-msgstr "270 ĐỘ"
-
-msgid "SCREEN ROTATION"
-msgstr "XOAY MÀN HÌNH"
 
 msgid "LED HARDWARE"
 msgstr "PHẦN CỨNG LED"
@@ -2286,6 +2286,10 @@ msgstr "Đang tìm kiếm..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Pin"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Thiết bị"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

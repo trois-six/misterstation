@@ -85,12 +85,6 @@ msgstr "ПОШУК"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "ХЕШУВАННЯ ЗАПУЩЕНО. ХОЧЕТЕ ЗУПИНИТИ?"
 
-msgid "YES"
-msgstr "ТАК"
-
-msgid "NO"
-msgstr "НІ"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "НЕМАЄ ПІДХОДЯЩИХ ІГР."
 
@@ -136,10 +130,6 @@ msgstr "ОК"
 
 msgid "CLOSE"
 msgstr "ЗАКРИТИ"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "ВІДМІНА"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -214,6 +204,10 @@ msgstr "ВИДАЛИТИ"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "СТВОРИТИ ПАРУ З BLUETOOTH ПРИСТРОЄМ"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ВІДМІНА"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "СТВОРИТИ ПАРУ"
@@ -241,6 +235,9 @@ msgstr "СТВОРИТИ ДИНАМІЧНУ КОЛЕКЦІЮ"
 
 msgid "OPTIONS"
 msgstr "ПАРАМЕТРИ"
+
+msgid "NO"
+msgstr "НІ"
 
 msgid "ALPHABETICALLY"
 msgstr "ЗА АЛФАВІТОМ"
@@ -459,6 +456,9 @@ msgstr "ЗНАЙТИ СХОЖІ ІГРИ…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ВИ ВПЕВНЕНІ ЩО ХОЧЕТЕ ЦЕ ВИДАЛИТИ?"
+
+msgid "YES"
+msgstr "ТАК"
 
 msgid ""
 "THIS WILL DELETE THE ACTUAL GAME FILE(S)!\n"
@@ -702,9 +702,6 @@ msgstr "ГУЧНІСТЬ СИСТЕМИ"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "УВІМКНУТИ ЗВУКИ НАВИГАЦІЇ"
 
-msgid "Do you want to proceed?"
-msgstr "Ви хочете продовжити?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "НАЛАШТУВАННЯ ЗАСТАВКИ"
 
@@ -838,6 +835,9 @@ msgstr "ОЧИСТИТИ КЕШ"
 
 msgid "OPTIMIZATIONS"
 msgstr "ОПТИМІЗАЦІЯ"
+
+msgid "Do you want to proceed?"
+msgstr "Ви хочете продовжити?"
 
 msgid "THREADED LOADING"
 msgstr "THREADED ЗАВАНТАЖЕННЯ"
@@ -974,9 +974,6 @@ msgstr "ІНТЕГРОВАНІ"
 #. Batocera: DELETE
 msgid "delete"
 msgstr "ВИДАЛИТИ"
-
-msgid "SYSTEM"
-msgstr "СИСТЕМА"
 
 msgid "LAST DAY"
 msgstr "ПРОТЯГОМ ДНЯ"
@@ -1242,6 +1239,21 @@ msgstr "за замовчуванням"
 msgid "USER INTERFACE SETTINGS"
 msgstr "НАЛАШТУВАННЯ ІНТЕРФЕЙСУ КОРИСТУВАЧА"
 
+msgid "0 DEGREES"
+msgstr "0 ГРАДУСІВ"
+
+msgid "90 DEGREES"
+msgstr "90 ГРАДУСІВ"
+
+msgid "180 DEGREES"
+msgstr "180 ГРАДУСІВ"
+
+msgid "270 DEGREES"
+msgstr "270 ГРАДУСІВ"
+
+msgid "SCREEN ROTATION"
+msgstr "ОБЕРТАННЯ ЕКРАНУ"
+
 msgid "MISSING BIOS CHECK"
 msgstr "ВІДСУТНІ БІОСИ"
 
@@ -1307,6 +1319,9 @@ msgstr "ЗАЙНЯТИЙ ПРОСТІР ДИСКУ"
 
 msgid "DISK USAGE"
 msgstr "ВИКОРИСТАННЯ ДИСКА"
+
+msgid "SYSTEM"
+msgstr "СИСТЕМА"
 
 msgid "VIDEO DRIVER"
 msgstr "ВІДЕОДРАЙВЕР"
@@ -1400,21 +1415,6 @@ msgstr "Обрати роздільну здатність екрану"
 
 msgid "ROTATION"
 msgstr "ОБЕРТАННЯ"
-
-msgid "0 DEGREES"
-msgstr "0 ГРАДУСІВ"
-
-msgid "90 DEGREES"
-msgstr "90 ГРАДУСІВ"
-
-msgid "180 DEGREES"
-msgstr "180 ГРАДУСІВ"
-
-msgid "270 DEGREES"
-msgstr "270 ГРАДУСІВ"
-
-msgid "SCREEN ROTATION"
-msgstr "ОБЕРТАННЯ ЕКРАНУ"
 
 msgid "IP ADDRESS"
 msgstr "IP-АДРЕСА"
@@ -1543,6 +1543,10 @@ msgstr "Пошук..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Батарея"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Модель"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

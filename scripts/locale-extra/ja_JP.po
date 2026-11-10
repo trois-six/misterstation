@@ -298,32 +298,6 @@ msgid "WEB API KEY"
 msgstr "WEB API キー"
 
 # machine translation, to review
-msgid "GAME {} OF {} - {}"
-msgstr "ゲーム {}/{} - {}"
-
-# machine translation, to review
-msgid "NO GAMES WERE SCRAPED."
-msgstr "スクレイプされたゲームはありません。"
-
-# machine translation, to review
-msgid "SCRAPING IN PROGRESS"
-msgstr "スクレイプ中"
-
-# machine translation, to review
-msgid "STOP"
-msgstr "中止"
-
-# machine translation, to review
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "{} 本のゲームをスクレイプしました！"
-
-# machine translation, to review
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "{} 本のゲームをスキップしました。"
-
-# machine translation, to review
 msgid "EUROPE"
 msgstr "ヨーロッパ"
 
@@ -386,10 +360,6 @@ msgstr "OMX: フォントファイルのパス"
 # machine translation, to review
 msgid "OMX: PATH TO ITALIC FONT FILE"
 msgstr "OMX: 斜体フォントファイルのパス"
-
-# machine translation, to review
-msgid "GOT IT!"
-msgstr "了解！"
 
 # machine translation, to review
 msgid "CONTROLLERS"

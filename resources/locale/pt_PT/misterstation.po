@@ -146,12 +146,6 @@ msgstr "PROCURAR"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "A VALIDAÇÃO DOS JOGOS ESTÁ EM EXECUÇÃO. DESEJA INTERROMPER?"
 
-msgid "YES"
-msgstr "SIM"
-
-msgid "NO"
-msgstr "NÃO"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "NENHUM JOGO CORRESPONDE A ESSE CRITÉRIO."
 
@@ -200,10 +194,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "FECHAR"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "CANCELAR"
 
 msgid "add star"
 msgstr "ADICIONAR ESTRELA"
@@ -320,6 +310,10 @@ msgstr "REMOVER"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "EMPARELHAR DISPOSITIVO BLUETOOTH"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "CANCELAR"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "EMPARELHAR"
@@ -353,6 +347,9 @@ msgstr "CRIAR NOVA COLEÇÃO DINÂMICA"
 
 msgid "OPTIONS"
 msgstr "OPÇÕES"
+
+msgid "NO"
+msgstr "NÃO"
 
 msgid "ALPHABETICALLY"
 msgstr "POR ORDEM ALFABÉTICA"
@@ -753,6 +750,9 @@ msgstr "JOGOS SEMELHANTES…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "TEM A CERTEZA QUE DESEJA ELIMINAR ESTE ITEM?"
+
+msgid "YES"
+msgstr "SIM"
 
 msgid "GAME MEDIA"
 msgstr "MEDIA DE JOGO"
@@ -1288,9 +1288,6 @@ msgid "To unlock and return to the full UI, enter this code: \n"
 msgstr ""
 "Para desbloquear e voltar à interface completa, introduza este código: \n"
 
-msgid "Do you want to proceed?"
-msgstr "Deseja continuar?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "DEFINIÇÕES DO PROTETOR DE ECRÃ"
 
@@ -1550,6 +1547,9 @@ msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr ""
 "Profundidade máxima de pesquisa dentro de cada pasta de ROMs, para ignorar subpastas com muitos ficheiros."
+
+msgid "Do you want to proceed?"
+msgstr "Deseja continuar?"
 
 msgid "THREADED LOADING"
 msgstr "CARREGAMENTO PARALELO"
@@ -1812,31 +1812,6 @@ msgstr "EXCLUIR"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "COPIAR PARA UM SLOT LIVRE"
-
-msgid "GAME {} OF {} - {}"
-msgstr "JOGO {} DE {} - {}"
-
-msgid "NO GAMES WERE SCRAPED."
-msgstr "NENHUMA MEDIA OBTIDA."
-
-msgid "SCRAPING IN PROGRESS"
-msgstr "PROCURA EM CURSO"
-
-msgid "SYSTEM"
-msgstr "SISTEMA"
-
-msgid "STOP"
-msgstr "PARAR"
-
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "MEDIA DE {} JOGO OBTIDA COM SUCESSO!"
-msgstr[1] "MEDIA DE {} JOGOS OBTIDA COM SUCESSO!"
-
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "{} JOGO IGNORADO."
-msgstr[1] "{} JOGOS IGNORADOS."
 
 msgid "LAST DAY"
 msgstr "ÚLTIMO DIA"
@@ -2241,9 +2216,6 @@ msgstr "UTILIZAR VÍDEOS EM SUBPASTAS DO DIRETÓRIO PERSONALIZADO"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "EXTENSÕES DE FICHEIROS DE VÍDEO PERSONALIZADOS"
 
-msgid "GOT IT!"
-msgstr "ENTENDIDO!"
-
 msgid "INPUT MANUALLY"
 msgstr "INSERIR MANUALMENTE"
 
@@ -2330,6 +2302,21 @@ msgstr "MAIS DE UMA TECLA DE ATALHO GLOBAL DETECTADA"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "AJUSTES DE INTERFACE DO UTILIZADOR"
+
+msgid "0 DEGREES"
+msgstr "0 GRAUS"
+
+msgid "90 DEGREES"
+msgstr "90 GRAUS"
+
+msgid "180 DEGREES"
+msgstr "180 GRAUS"
+
+msgid "270 DEGREES"
+msgstr "270 GRAUS"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTAÇÃO DO ECRÃ"
 
 msgid "BIOS SETTINGS"
 msgstr "DEFINIÇÕES DA BIOS"
@@ -2506,6 +2493,9 @@ msgstr "DISCO DO SISTEMA"
 msgid "DISK USAGE"
 msgstr "USO DO DISCO"
 
+msgid "SYSTEM"
+msgstr "SISTEMA"
+
 msgid "VIDEO DRIVER"
 msgstr "DRIVER DE VÍDEO"
 
@@ -2670,21 +2660,6 @@ msgstr "Define a resolução do ecrã."
 
 msgid "ROTATION"
 msgstr "ROTAÇÃO"
-
-msgid "0 DEGREES"
-msgstr "0 GRAUS"
-
-msgid "90 DEGREES"
-msgstr "90 GRAUS"
-
-msgid "180 DEGREES"
-msgstr "180 GRAUS"
-
-msgid "270 DEGREES"
-msgstr "270 GRAUS"
-
-msgid "SCREEN ROTATION"
-msgstr "ROTAÇÃO DO ECRÃ"
 
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
@@ -4128,6 +4103,72 @@ msgid ""
 msgstr ""
 "NÃO FOI POSSÍVEL GUARDAR O ENDEREÇO MAC:\n"
 "{}"
+
+msgid "Reloaded the games list..."
+msgstr "Lista de jogos recarregada…"
+
+msgid "Please check the logs."
+msgstr "Por favor, verifique os registos."
+
+msgid "Adding drive to ignore list..."
+msgstr "A adicionar o disco à lista de ignorados…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "DISCO DE JOGO DETETADO"
+
+msgid "DEVICE"
+msgstr "DISPOSITIVO"
+
+msgid "MODEL"
+msgstr "MODELO"
+
+msgid "SIZE"
+msgstr "TAMANHO"
+
+msgid "MOUNT"
+msgstr "MONTAR"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Combinar jogos desta partição da unidade agora?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Isto também se aplicará em arranques futuros)"
+
+msgid "Merge requested... Please wait."
+msgstr "Combinação solicitada… Por favor, aguarde."
+
+msgid "MERGE FAILED"
+msgstr "A COPIA FALHOU"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NÃO, IGNORAR DESTA VEZ"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NÃO, IGNORAR PARA SEMPRE"
+
+msgid "YES, MERGE DRIVE"
+msgstr "SIM, UNIR UNIDADE"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NOVA UNIDADE DETECTADA"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formatar e preparar este disco para armazenamento de jogos?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(TODOS OS DADOS EXISTENTES SERÃO APAGADOS)"
+
+msgid "Starting format process..."
+msgstr "A iniciar o processo de formatação…"
+
+msgid "FORMAT FAILED"
+msgstr "FALHA NA FORMATAÇÃO"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "SIM, FORMATAR E COPIAR"
+
+msgid "NO, IGNORE"
+msgstr "NÃO, IGNORAR"
 
 msgid "{} FREE OF {}"
 msgstr "{} LIVRES DE {}"

@@ -98,12 +98,6 @@ msgstr "CAUTĂ"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "SE CALCULEAZĂ HASH-URILE JOCURILOR. DOREȘTI SĂ OPREȘTI PROCESUL?"
 
-msgid "YES"
-msgstr "DA"
-
-msgid "NO"
-msgstr "NU"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "NICIUN JOC NU SE POTRIVEȘTE CU CRITERIUL."
 
@@ -149,10 +143,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "ÎNCHIDE"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "ANULEAZĂ"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -257,6 +247,10 @@ msgstr "ELIMINĂ"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "CONECTEAZĂ UN DISPOZITIV BLUETOOTH"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ANULEAZĂ"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "CONECTEAZĂ"
@@ -284,6 +278,9 @@ msgstr "CREEAZĂ O NOUĂ COLECȚIE DINAMICĂ"
 
 msgid "OPTIONS"
 msgstr "OPȚIUNI"
+
+msgid "NO"
+msgstr "NU"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETIC"
@@ -619,6 +616,9 @@ msgstr "GĂSEȘTE JOCURI SIMILARE…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "EȘTI SIGUR CĂ DOREȘTI SĂ ȘTERGI ACEST ELEMENT?"
+
+msgid "YES"
+msgstr "DA"
 
 msgid "GAME MEDIA"
 msgstr "FIȘIERE MEDIA JOCURI"
@@ -1037,9 +1037,6 @@ msgstr "VOLUM SISTEM"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "ACTIVEAZĂ SUNETELE ÎN NAVIGARE"
 
-msgid "Do you want to proceed?"
-msgstr "Dorești să continui?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "SETĂRI ECONOMIZOR DE ECRAN"
 
@@ -1271,6 +1268,9 @@ msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr ""
 "Adâncimea maximă de scanat în interiorul fiecărui dosar ROM, pentru a ignora subdosarele cu multe fișiere."
+
+msgid "Do you want to proceed?"
+msgstr "Dorești să continui?"
 
 msgid "THREADED LOADING"
 msgstr "ÎNCĂRCARE PE FIRE DE EXECUȚIE"
@@ -1505,9 +1505,6 @@ msgstr "ȘTERGE"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "COPIAZĂ ÎNTR-UN SLOT LIBER"
-
-msgid "SYSTEM"
-msgstr "SISTEM"
 
 msgid "LAST DAY"
 msgstr "ULTIMA ZI"
@@ -1917,6 +1914,21 @@ msgstr "MAI MULT DE O SCURTĂTURĂ GLOBALĂ DETECTATĂ"
 msgid "USER INTERFACE SETTINGS"
 msgstr "SETĂRI INTERFAȚĂ"
 
+msgid "0 DEGREES"
+msgstr "0 GRADE"
+
+msgid "90 DEGREES"
+msgstr "90 DE GRADE"
+
+msgid "180 DEGREES"
+msgstr "180 DE GRADE"
+
+msgid "270 DEGREES"
+msgstr "270 DE GRADE"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTAȚIE ECRAN"
+
 msgid "BIOS SETTINGS"
 msgstr "SETĂRI BIOS"
 
@@ -2092,6 +2104,9 @@ msgstr "OCUPAREA DISCULUI SISTEM"
 msgid "DISK USAGE"
 msgstr "UTILIZARE DISC"
 
+msgid "SYSTEM"
+msgstr "SISTEM"
+
 msgid "VIDEO DRIVER"
 msgstr "DRIVER VIDEO"
 
@@ -2256,21 +2271,6 @@ msgstr "Setează rezoluția ecranului."
 
 msgid "ROTATION"
 msgstr "ROTAȚIE"
-
-msgid "0 DEGREES"
-msgstr "0 GRADE"
-
-msgid "90 DEGREES"
-msgstr "90 DE GRADE"
-
-msgid "180 DEGREES"
-msgstr "180 DE GRADE"
-
-msgid "270 DEGREES"
-msgstr "270 DE GRADE"
-
-msgid "SCREEN ROTATION"
-msgstr "ROTAȚIE ECRAN"
 
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
@@ -2610,6 +2610,72 @@ msgstr "Se caută..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Baterie"
+
+msgid "Reloaded the games list..."
+msgstr "S-a reîncărcat lista de jocuri…"
+
+msgid "Please check the logs."
+msgstr "Te rog verifică jurnalele."
+
+msgid "Adding drive to ignore list..."
+msgstr "Se adaugă unitatea la lista de ignorate…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "UNITATE CU JOCURI DETECTATĂ"
+
+msgid "DEVICE"
+msgstr "DISPOZITIV"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "MĂRIME"
+
+msgid "MOUNT"
+msgstr "MONTEAZĂ"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Combini jocurile din această partiție a unității acum?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Acest lucru va fi aplicat și la pornirile ulterioare)"
+
+msgid "Merge requested... Please wait."
+msgstr "Combinare solicitată… Te rog așteaptă."
+
+msgid "MERGE FAILED"
+msgstr "COMBINARE EȘUATĂ"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NU, IGNORĂ DE ACEASTĂ DATĂ"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NU, IGNORĂ ÎNTOTDEAUNA"
+
+msgid "YES, MERGE DRIVE"
+msgstr "DA, COMBINĂ UNITATEA"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "UNITATE NOUĂ DETECTATĂ"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formatezi și pregătești această unitate pentru stocare de jocuri?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(TOATE DATELE EXISTENTE VOR FI ȘTERSE)"
+
+msgid "Starting format process..."
+msgstr "Se începe procesul de formatare…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMATAREA A EȘUAT"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "DA, FORMATEAZĂ ȘI COMBINĂ"
+
+msgid "NO, IGNORE"
+msgstr "NU, IGNORĂ"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

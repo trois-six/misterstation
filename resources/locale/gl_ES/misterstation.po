@@ -95,12 +95,6 @@ msgstr "BUSCAR"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "ESTANSE VALIDANDO XOGOS. QUERES DETELO PROCESO?"
 
-msgid "YES"
-msgstr "SI"
-
-msgid "NO"
-msgstr "NON"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "NINGÚN XOGO COINCIDE CO CRITERIO."
 
@@ -146,10 +140,6 @@ msgstr "DE ACORDO"
 
 msgid "CLOSE"
 msgstr "PECHAR"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "CANCELAR"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -254,6 +244,10 @@ msgstr "ELIMINAR"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "EMPARELLAR DISPOSITIVO BLUETOOTH"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "CANCELAR"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "EMPARELLAR"
@@ -281,6 +275,9 @@ msgstr "CREAR NOVA COLECCIÓN DINÁMICA"
 
 msgid "OPTIONS"
 msgstr "OPCIÓNS"
+
+msgid "NO"
+msgstr "NON"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABÉTICO"
@@ -617,6 +614,9 @@ msgstr "ATOPAR XOGOS SIMILARES…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "SEGURO DE QUERER BORRAR ESTE ELEMENTO?"
+
+msgid "YES"
+msgstr "SI"
 
 msgid "GAME MEDIA"
 msgstr "MEDIOS DO XOGO"
@@ -1035,9 +1035,6 @@ msgstr "VOLUME DO SISTEMA"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "ACTIVAR SONS DE NAVEGACIÓN"
 
-msgid "Do you want to proceed?"
-msgstr "Queres seguir?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "AXUSTES DO SALVAPANTALLAS"
 
@@ -1259,6 +1256,9 @@ msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr ""
 "Reduce o atraso ao desprazarse por unha listaxe de xogos totalmente auditada, aumenta o tempo de arranque"
+
+msgid "Do you want to proceed?"
+msgstr "Queres seguir?"
 
 msgid "THREADED LOADING"
 msgstr "ACELERAR CARGA DO SISTEMA"
@@ -1494,9 +1494,6 @@ msgstr "BORRAR"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "COPIAR A UNHA RAÑURA LIBRE"
-
-msgid "SYSTEM"
-msgstr "SISTEMA"
 
 msgid "LAST DAY"
 msgstr "ÚLTIMO DÍA"
@@ -1907,6 +1904,21 @@ msgstr "DETECTOUSE MÁIS DUNHA TECLA DE ATALLO RÁPIDO GLOBAL"
 msgid "USER INTERFACE SETTINGS"
 msgstr "AXUSTES DA INTERFACE DE USUARIO"
 
+msgid "0 DEGREES"
+msgstr "0 GRAOS"
+
+msgid "90 DEGREES"
+msgstr "90 GRAOS"
+
+msgid "180 DEGREES"
+msgstr "180 GRAOS"
+
+msgid "270 DEGREES"
+msgstr "270 GRAOS"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTACIÓN DA PANTALLA"
+
 msgid "BIOS SETTINGS"
 msgstr "AXUSTES DE BIOS"
 
@@ -2083,6 +2095,9 @@ msgstr "USO DE DISCO DO SISTEMA"
 msgid "DISK USAGE"
 msgstr "USO DO DISCO"
 
+msgid "SYSTEM"
+msgstr "SISTEMA"
+
 msgid "VIDEO DRIVER"
 msgstr "CONTROLADOR DE VÍDEO"
 
@@ -2247,21 +2262,6 @@ msgstr "Estabelece a resolución da pantalla."
 
 msgid "ROTATION"
 msgstr "ROTACIÓN"
-
-msgid "0 DEGREES"
-msgstr "0 GRAOS"
-
-msgid "90 DEGREES"
-msgstr "90 GRAOS"
-
-msgid "180 DEGREES"
-msgstr "180 GRAOS"
-
-msgid "270 DEGREES"
-msgstr "270 GRAOS"
-
-msgid "SCREEN ROTATION"
-msgstr "ROTACIÓN DA PANTALLA"
 
 msgid "LED HARDWARE"
 msgstr "LED DE HARDWARE"
@@ -2599,6 +2599,72 @@ msgstr "Buscando..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batería"
+
+msgid "Reloaded the games list..."
+msgstr "Lista de xogos recargada…"
+
+msgid "Please check the logs."
+msgstr "Por favor, revisa os rexistros."
+
+msgid "Adding drive to ignore list..."
+msgstr "Engadindo a unidade á lista de ignorados…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "UNIDADE DE XOGOS DETECTADA"
+
+msgid "DEVICE"
+msgstr "DISPOSITIVO"
+
+msgid "MODEL"
+msgstr "MODELO"
+
+msgid "SIZE"
+msgstr "TAMAÑO"
+
+msgid "MOUNT"
+msgstr "MONTAR"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Combinar xogos desta partición da unidade agora?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Isto tamén se aplicará nos vindeiros inicios)"
+
+msgid "Merge requested... Please wait."
+msgstr "Combinación solicitada… Agarda, por favor."
+
+msgid "MERGE FAILED"
+msgstr "ERRO AO COMBINAR"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NON, IGNORAR ESTA VEZ"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NON, IGNORAR PARA SEMPRE"
+
+msgid "YES, MERGE DRIVE"
+msgstr "SI, COMBINAR UNIDADES"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NOVA UNIDADE DETECTADA"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formatar e preparar esta unidade para almacenar xogos?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(TODOS OS DATOS EXISTENTES SERÁN ELIMINADOS)"
+
+msgid "Starting format process..."
+msgstr "Iniciando proceso de formatado…"
+
+msgid "FORMAT FAILED"
+msgstr "ERRO AO FORMATAR"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "SI, FORMATAR E COMBINAR"
+
+msgid "NO, IGNORE"
+msgstr "NON, IGNORAR"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

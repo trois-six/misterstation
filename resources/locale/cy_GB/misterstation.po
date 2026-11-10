@@ -76,12 +76,6 @@ msgstr "CHWILIO"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "HASHIO GÊM YN RHEDEG. A YDYCH AM EI STOPIO?"
 
-msgid "YES"
-msgstr "IE"
-
-msgid "NO"
-msgstr "NA"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "DIM GEMAU SY'N FFITIO'R MEINI PRAWF YNA."
 
@@ -105,10 +99,6 @@ msgstr "IAWN"
 
 msgid "CLOSE"
 msgstr "CAU"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "CANSLO"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -170,6 +160,10 @@ msgstr "HEB FFEINDIO DYFEISIAU BLUETOOTH"
 msgid "remove"
 msgstr "DIDDYMU"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "CANSLO"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "GOSODIADAU CASGLIADAU GEMAU"
 
@@ -193,6 +187,9 @@ msgstr "CREU CASGLIAD DYNAMIG NEWYDD"
 
 msgid "OPTIONS"
 msgstr "OPSIYNAU"
+
+msgid "NO"
+msgstr "NA"
 
 msgid "ALPHABETICALLY"
 msgstr "YN NHREFN YR WYDDOR"
@@ -350,6 +347,9 @@ msgstr "DOD O HYD I GEMAU TEBYG…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "A YDYCH CHI'N SIWR CHI EISIAU DILEU'R EITEM HON ?"
+
+msgid "YES"
+msgstr "IE"
 
 msgid "GAME"
 msgstr "GÊM"
@@ -597,9 +597,6 @@ msgstr "LEFEL SAIN SYSTEM"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "GALLUOGI SEINIAU MORDWYO"
 
-msgid "Do you want to proceed?"
-msgstr "Ydych chi am barhau?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "GOSODIADAU ARBEDYDD SGRIN"
 
@@ -726,6 +723,9 @@ msgstr "CLIRIO COF DROS DRO"
 msgid "OPTIMIZATIONS"
 msgstr "OPTIMEIDDIAETHAU"
 
+msgid "Do you want to proceed?"
+msgstr "Ydych chi am barhau?"
+
 msgid "THREADED LOADING"
 msgstr "LLWYTHO EDEFYNNAU"
 
@@ -831,9 +831,6 @@ msgstr "DILEU"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "COPI I SLOT RHYDD"
-
-msgid "SYSTEM"
-msgstr "SYSTEM"
 
 msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "MAE CRAFU YN RHEDEG. A YDYCH AM STOPIO?"
@@ -1105,6 +1102,9 @@ msgstr "DISG DEFNYDDWR A DEFNYDDIWYD"
 
 msgid "SYSTEM DISK USAGE"
 msgstr "SYSTEM DISG A DEFNYDDIWYD"
+
+msgid "SYSTEM"
+msgstr "SYSTEM"
 
 msgid "UPDATE"
 msgstr "DIWEDDARIAD"

@@ -146,12 +146,6 @@ msgstr "검색"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "게임 해시 구성이 실행 중입니다. 중지할까요?"
 
-msgid "YES"
-msgstr "예"
-
-msgid "NO"
-msgstr "아니요"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "조건에 맞는 게임이 없습니다."
 
@@ -200,10 +194,6 @@ msgstr "확인"
 
 msgid "CLOSE"
 msgstr "닫기"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "취소"
 
 msgid "add star"
 msgstr "별 추가"
@@ -320,6 +310,10 @@ msgstr "제거"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "블루투스 장치 페어링"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "취소"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "패어링"
@@ -353,6 +347,9 @@ msgstr "새 다이나믹 컬렉션 만들기"
 
 msgid "OPTIONS"
 msgstr "옵션"
+
+msgid "NO"
+msgstr "아니요"
 
 msgid "ALPHABETICALLY"
 msgstr "알파벳순"
@@ -748,6 +745,9 @@ msgstr "비슷한 게임 찾기…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "정말로 이 항목을 삭제할까요?"
+
+msgid "YES"
+msgstr "예"
 
 msgid "GAME MEDIA"
 msgstr "게임 미디어"
@@ -1279,9 +1279,6 @@ msgstr "시스템 변경을 막기 위해 대부분의 메뉴 옵션이 숨겨�
 msgid "To unlock and return to the full UI, enter this code: \n"
 msgstr "잠금을 해제하고 전체 UI로 돌아가려면 다음 코드를 입력하세요: \n"
 
-msgid "Do you want to proceed?"
-msgstr "계속 진행할까요?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "화면 보호기 설정"
 
@@ -1533,6 +1530,9 @@ msgstr "무제한"
 msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr "각 ROM 폴더 안에서 검색할 최대 깊이로, 파일이 많은 하위 폴더를 무시합니다."
+
+msgid "Do you want to proceed?"
+msgstr "계속 진행할까요?"
 
 msgid "THREADED LOADING"
 msgstr "스레드된 불러오기"
@@ -1793,29 +1793,6 @@ msgstr "삭제"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "비어있는 슬롯에 복사"
-
-msgid "GAME {} OF {} - {}"
-msgstr "게임 {}/{} - {}"
-
-msgid "NO GAMES WERE SCRAPED."
-msgstr "스크랩된 게임이 없습니다."
-
-msgid "SCRAPING IN PROGRESS"
-msgstr "스크랩 진행 중"
-
-msgid "SYSTEM"
-msgstr "시스템"
-
-msgid "STOP"
-msgstr "중지"
-
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "게임 {}개를 성공적으로 스크랩했습니다!"
-
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "게임 {}개를 건너뛰었습니다."
 
 msgid "LAST DAY"
 msgstr "마지막 날"
@@ -2220,9 +2197,6 @@ msgstr "커스텀 디렉터리의 하위 폴더에 있는 비디오 사용"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "커스텀 비디오 파일 확장자"
 
-msgid "GOT IT!"
-msgstr "알겠습니다!"
-
 msgid "INPUT MANUALLY"
 msgstr "수동 입력"
 
@@ -2309,6 +2283,21 @@ msgstr "두 개 이상의 글로벌 핫키가 감지되었음"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "사용자 인터페이스 설정"
+
+msgid "0 DEGREES"
+msgstr "0°"
+
+msgid "90 DEGREES"
+msgstr "90°"
+
+msgid "180 DEGREES"
+msgstr "180°"
+
+msgid "270 DEGREES"
+msgstr "270°"
+
+msgid "SCREEN ROTATION"
+msgstr "화면 회전"
 
 msgid "BIOS SETTINGS"
 msgstr "바이오스 설정"
@@ -2482,6 +2471,9 @@ msgstr "시스템 디스크 사용량"
 msgid "DISK USAGE"
 msgstr "디스크 사용량"
 
+msgid "SYSTEM"
+msgstr "시스템"
+
 msgid "VIDEO DRIVER"
 msgstr "비디오 드라이버"
 
@@ -2646,21 +2638,6 @@ msgstr "디스플레이의 해상도를 설정합니다."
 
 msgid "ROTATION"
 msgstr "회전"
-
-msgid "0 DEGREES"
-msgstr "0°"
-
-msgid "90 DEGREES"
-msgstr "90°"
-
-msgid "180 DEGREES"
-msgstr "180°"
-
-msgid "270 DEGREES"
-msgstr "270°"
-
-msgid "SCREEN ROTATION"
-msgstr "화면 회전"
 
 msgid "LED HARDWARE"
 msgstr "LED 하드웨어"
@@ -4095,6 +4072,72 @@ msgid ""
 msgstr ""
 "MAC 주소를 저장할 수 없음:\n"
 "{}"
+
+msgid "Reloaded the games list..."
+msgstr "게임 목록을 다시 불러옴…"
+
+msgid "Please check the logs."
+msgstr "로그를 확인하세요."
+
+msgid "Adding drive to ignore list..."
+msgstr "무시 목록에 드라이브를 추가하는 중…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "게임 드라이브 감지됨"
+
+msgid "DEVICE"
+msgstr "장치"
+
+msgid "MODEL"
+msgstr "모델"
+
+msgid "SIZE"
+msgstr "크기"
+
+msgid "MOUNT"
+msgstr "마운트"
+
+msgid "Merge games from this drive partition now?"
+msgstr "이 드라이브 파티션의 게임들을 지금 병합할까요?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(이 사항은 향후 출시될 부츠에도 적용됨)"
+
+msgid "Merge requested... Please wait."
+msgstr "병합 요청됨… 잠시 기다려 주세요."
+
+msgid "MERGE FAILED"
+msgstr "병합 실패"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "아니요, 이번에는 무시합니다"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "아니오, 영원히 무시합니다"
+
+msgid "YES, MERGE DRIVE"
+msgstr "네, 병합 드라이브"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "새로운 드라이브가 감지되었음"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "이 드라이브를 게임 저장용으로 포맷하고 준비할까요?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(기존 데이터는 모두 삭제됨)"
+
+msgid "Starting format process..."
+msgstr "포맷 프로세스 시작 중…"
+
+msgid "FORMAT FAILED"
+msgstr "포맷 실패하였음"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "예, 포맷 & 병합"
+
+msgid "NO, IGNORE"
+msgstr "아니요, 무시합니다"
 
 msgid "{} FREE OF {}"
 msgstr "{1} 중 {0} 남음"

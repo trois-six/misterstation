@@ -98,12 +98,6 @@ msgstr "CERCAR"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "LA VALIDACIÓ DE JOCS S'ESTÀ REALITZANT. VOL ATURAR-LA?"
 
-msgid "YES"
-msgstr "SÍ"
-
-msgid "NO"
-msgstr "NO"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "NO HI HA CAP JOC QUE COMPLEIXI AQUESTS CRITERIS."
 
@@ -149,10 +143,6 @@ msgstr "ACCEPTA"
 
 msgid "CLOSE"
 msgstr "TANCAR"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "CANCEL·LAR"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -257,6 +247,10 @@ msgstr "DESINSTAL·LAR"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "APARELLAR UN DISPOSITIU BLUETOOTH"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "CANCEL·LAR"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "ENLLAÇAR"
@@ -284,6 +278,9 @@ msgstr "CREAR NOVA COL·LECCIÓ DINÀMICA"
 
 msgid "OPTIONS"
 msgstr "OPCIONS"
+
+msgid "NO"
+msgstr "NO"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABÈTICAMENT"
@@ -620,6 +617,9 @@ msgstr "CERCAR JOCS SIMILARS…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ESTÀS SEGUR QUE VOLS ESBORRAR AQUEST ELEMENT?"
+
+msgid "YES"
+msgstr "SÍ"
 
 msgid "GAME MEDIA"
 msgstr "CONTINGUTS DE JOC"
@@ -1038,9 +1038,6 @@ msgstr "VOLUM DEL SISTEMA"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "HABILITAR ELS SONS DE NAVEGACIÓ"
 
-msgid "Do you want to proceed?"
-msgstr "Vol procedir?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "CONFIGURACIÓ DE L’ESTALVI DE PANTALLA"
 
@@ -1272,6 +1269,9 @@ msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr ""
 "Profunditat màxima a escanejar dins de cada carpeta de ROM, per ignorar les subcarpetes amb molts arxius."
+
+msgid "Do you want to proceed?"
+msgstr "Vol procedir?"
 
 msgid "THREADED LOADING"
 msgstr "CÀRREGA PER FILS"
@@ -1506,9 +1506,6 @@ msgstr "ESBORRAR"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "COPIAR A UNA RANURA LLIURE"
-
-msgid "SYSTEM"
-msgstr "SISTEMA"
 
 msgid "LAST DAY"
 msgstr "DARRER DIA"
@@ -1919,6 +1916,21 @@ msgstr "S’HA DETECTAT MÉS D’UNA DREÇERA GLOBAL"
 msgid "USER INTERFACE SETTINGS"
 msgstr "AJUSTOS D'INTERFÍCIE D'USUARI"
 
+msgid "0 DEGREES"
+msgstr "0 GRAUS"
+
+msgid "90 DEGREES"
+msgstr "90 GRAUS"
+
+msgid "180 DEGREES"
+msgstr "180 GRAUS"
+
+msgid "270 DEGREES"
+msgstr "270 GRAUS"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTACIÓ DE LA PANTALLA"
+
 msgid "BIOS SETTINGS"
 msgstr "AJUSTOS DE BIOS"
 
@@ -2095,6 +2107,9 @@ msgstr "OCUPACIÓ DEL DISC DE SISTEMA"
 msgid "DISK USAGE"
 msgstr "ÚS DEL DISC"
 
+msgid "SYSTEM"
+msgstr "SISTEMA"
+
 msgid "VIDEO DRIVER"
 msgstr "CONTROLADOR DE VIDEO"
 
@@ -2259,21 +2274,6 @@ msgstr "Estableix la resolució de pantalla."
 
 msgid "ROTATION"
 msgstr "ROTACIÓ"
-
-msgid "0 DEGREES"
-msgstr "0 GRAUS"
-
-msgid "90 DEGREES"
-msgstr "90 GRAUS"
-
-msgid "180 DEGREES"
-msgstr "180 GRAUS"
-
-msgid "270 DEGREES"
-msgstr "270 GRAUS"
-
-msgid "SCREEN ROTATION"
-msgstr "ROTACIÓ DE LA PANTALLA"
 
 msgid "LED HARDWARE"
 msgstr "LED DE MAQUINARI"
@@ -2614,6 +2614,72 @@ msgstr "Cercant..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Bateria"
+
+msgid "Reloaded the games list..."
+msgstr "Llista de jocs recarregada…"
+
+msgid "Please check the logs."
+msgstr "Si su plau, revisa els logs."
+
+msgid "Adding drive to ignore list..."
+msgstr "Afegint unitat a la llista d’unitats ignorades…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "UNITAT DE JOCS DETECTADA"
+
+msgid "DEVICE"
+msgstr "DISPOSITIU"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "TAMANY"
+
+msgid "MOUNT"
+msgstr "MUNTATGE"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Vols que es fusionin els jocs d’aquesta unitat ara?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(S’aplicarà en arrencades futures)"
+
+msgid "Merge requested... Please wait."
+msgstr "Fusió realitzant-se… Si us plau, espera."
+
+msgid "MERGE FAILED"
+msgstr "LA FUSIÓ HA FALLAT"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NO, IGNORA PER ARA"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NO, IGNORA PER SEMPRE"
+
+msgid "YES, MERGE DRIVE"
+msgstr "SÍ,FUSIONA LA UNITAT"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NOVA UNITAT DETECTADA"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Vols formatar i preparar aquesta unitat per emmagatzemar jocs?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(TOTES LES DADES EXISTENTS S'ESBORRARAN)"
+
+msgid "Starting format process..."
+msgstr "S’està iniciant el procès de formatat…"
+
+msgid "FORMAT FAILED"
+msgstr "EL FORMATAT HA FALLAT"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "SÍ, FORMATA I FUSIONA"
+
+msgid "NO, IGNORE"
+msgstr "NO, IGNORA"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

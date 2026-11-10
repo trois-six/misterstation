@@ -98,12 +98,6 @@ msgstr "SÖK"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "SPEL HASHING ÄR IGÅNG. VILL DU STOPPA DET?"
 
-msgid "YES"
-msgstr "JA"
-
-msgid "NO"
-msgstr "NEJ"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "INGA SPEL UPPFYLLER DE KRITERIERNA."
 
@@ -149,10 +143,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "STÄNGD"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "AVBRYT"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -257,6 +247,10 @@ msgstr "AVLÄGSNA"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PARA IHOP EN BLUETOOTH-ENHET"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "AVBRYT"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "PARA IHOP"
@@ -284,6 +278,9 @@ msgstr "SKAPA EN NY DYNAMISK KOLLEKTION"
 
 msgid "OPTIONS"
 msgstr "ALTERNATIV"
+
+msgid "NO"
+msgstr "NEJ"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETISKT"
@@ -619,6 +616,9 @@ msgstr "HITTA LIKNANDE SPEL…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ÄR DU SÄKER PÅ ATT DU VILL TA BORT DET HÄR OBJEKTET?"
+
+msgid "YES"
+msgstr "JA"
 
 msgid "GAME MEDIA"
 msgstr "SPELMEDIA"
@@ -1037,9 +1037,6 @@ msgstr "SYSTEMVOLYM"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "AKTIVERA NAVIGATIONSLJUD"
 
-msgid "Do you want to proceed?"
-msgstr "Vill du gå vidare?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "INSTÄLLNINGAR FÖR SKÄRMSLÄCKARE"
 
@@ -1271,6 +1268,9 @@ msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr ""
 "Största djup som genomsöks i varje ROM-mapp för att ignorera undermappar med många filer."
+
+msgid "Do you want to proceed?"
+msgstr "Vill du gå vidare?"
 
 msgid "THREADED LOADING"
 msgstr "GÄNGAD LASTNING"
@@ -1504,9 +1504,6 @@ msgstr "RADERA"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "KOPIERA TILL GRATIS SLOT"
-
-msgid "SYSTEM"
-msgstr "SYSTEM"
 
 msgid "LAST DAY"
 msgstr "SISTA DAGEN"
@@ -1917,6 +1914,21 @@ msgstr "MER ÄN EN GLOBAL SNABBTANGENT UPPTÄCKT"
 msgid "USER INTERFACE SETTINGS"
 msgstr "INSTÄLLNINGAR FÖR ANVÄNDARGRÄNSSNITT"
 
+msgid "0 DEGREES"
+msgstr "0 GRADER"
+
+msgid "90 DEGREES"
+msgstr "90 GRADER"
+
+msgid "180 DEGREES"
+msgstr "180 GRADER"
+
+msgid "270 DEGREES"
+msgstr "270 GRADER"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTATION AV SKÄRMEN"
+
 msgid "BIOS SETTINGS"
 msgstr "BIOS-INSTÄLLNINGAR"
 
@@ -2092,6 +2104,9 @@ msgstr "SYSTEMETS DISKANVÄNDNING"
 msgid "DISK USAGE"
 msgstr "DISKANVÄNDNING"
 
+msgid "SYSTEM"
+msgstr "SYSTEM"
+
 msgid "VIDEO DRIVER"
 msgstr "VIDEODRIVRUTIN"
 
@@ -2256,21 +2271,6 @@ msgstr "Ställer in displayens upplösning."
 
 msgid "ROTATION"
 msgstr "ROTATION"
-
-msgid "0 DEGREES"
-msgstr "0 GRADER"
-
-msgid "90 DEGREES"
-msgstr "90 GRADER"
-
-msgid "180 DEGREES"
-msgstr "180 GRADER"
-
-msgid "270 DEGREES"
-msgstr "270 GRADER"
-
-msgid "SCREEN ROTATION"
-msgstr "ROTATION AV SKÄRMEN"
 
 msgid "LED HARDWARE"
 msgstr "LED-HÅRDVARA"
@@ -2607,6 +2607,72 @@ msgstr "Söker..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batteri"
+
+msgid "Reloaded the games list..."
+msgstr "Läste om spellistan…"
+
+msgid "Please check the logs."
+msgstr "Kontrollera loggarna."
+
+msgid "Adding drive to ignore list..."
+msgstr "Lägger till drive till ignoreringslistan…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "GAME DRIVE UPPTÄCKT"
+
+msgid "DEVICE"
+msgstr "ANORDNING"
+
+msgid "MODEL"
+msgstr "MODELL"
+
+msgid "SIZE"
+msgstr "STORLEK"
+
+msgid "MOUNT"
+msgstr "MONTERA"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Sammanfoga spel från den här hårddiskpartitionen nu?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Detta kommer även att gälla framtida uppstarter)"
+
+msgid "Merge requested... Please wait."
+msgstr "Sammanslagning begärd… Vänta."
+
+msgid "MERGE FAILED"
+msgstr "SAMMANFOGNING MISSLYCKAD"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NEJ, IGNORERA DEN HÄR GÅNGEN"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NEJ, IGNORERA FÖR ALLTID"
+
+msgid "YES, MERGE DRIVE"
+msgstr "JA, SLÅ SAMMAN ENHETEN"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NY ENHET UPPTÄCKT"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formatera och förbereda den här enheten för spellagring?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(ALLA BEFINTLIGA DATA KOMMER ATT RADERAS)"
+
+msgid "Starting format process..."
+msgstr "Startar formatprocessen…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMAT MISSLYCKAD"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "JA, FORMATERA OCH SLÅ SAMMAN"
+
+msgid "NO, IGNORE"
+msgstr "NEJ, IGNORERA"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

@@ -136,12 +136,6 @@ msgstr ""
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr ""
 
-msgid "YES"
-msgstr ""
-
-msgid "NO"
-msgstr ""
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr ""
 
@@ -185,9 +179,6 @@ msgid "OK"
 msgstr ""
 
 msgid "CLOSE"
-msgstr ""
-
-msgid "cancel"
 msgstr ""
 
 msgid "add star"
@@ -292,6 +283,9 @@ msgstr ""
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr ""
 
+msgid "cancel"
+msgstr ""
+
 msgid "pair"
 msgstr ""
 
@@ -323,6 +317,9 @@ msgid "CREATE NEW DYNAMIC COLLECTION"
 msgstr ""
 
 msgid "OPTIONS"
+msgstr ""
+
+msgid "NO"
 msgstr ""
 
 msgid "ALPHABETICALLY"
@@ -705,6 +702,9 @@ msgid "FIND SIMILAR GAMES..."
 msgstr ""
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
+msgstr ""
+
+msgid "YES"
 msgstr ""
 
 msgid "GAME MEDIA"
@@ -1230,9 +1230,6 @@ msgstr ""
 msgid "To unlock and return to the full UI, enter this code: \n"
 msgstr ""
 
-msgid "Do you want to proceed?"
-msgstr ""
-
 msgid "SCREENSAVER SETTINGS"
 msgstr ""
 
@@ -1475,6 +1472,9 @@ msgstr ""
 
 msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
+msgstr ""
+
+msgid "Do you want to proceed?"
 msgstr ""
 
 msgid "THREADED LOADING"
@@ -1730,31 +1730,6 @@ msgstr ""
 
 msgid "copy to free slot"
 msgstr ""
-
-msgid "GAME {} OF {} - {}"
-msgstr ""
-
-msgid "NO GAMES WERE SCRAPED."
-msgstr ""
-
-msgid "SCRAPING IN PROGRESS"
-msgstr ""
-
-msgid "SYSTEM"
-msgstr ""
-
-msgid "STOP"
-msgstr ""
-
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] ""
-msgstr[1] ""
-
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] ""
-msgstr[1] ""
 
 msgid "LAST DAY"
 msgstr ""
@@ -2144,9 +2119,6 @@ msgstr ""
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr ""
 
-msgid "GOT IT!"
-msgstr ""
-
 msgid "INPUT MANUALLY"
 msgstr ""
 
@@ -2235,6 +2207,21 @@ msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
 msgstr ""
 
 msgid "USER INTERFACE SETTINGS"
+msgstr ""
+
+msgid "0 DEGREES"
+msgstr ""
+
+msgid "90 DEGREES"
+msgstr ""
+
+msgid "180 DEGREES"
+msgstr ""
+
+msgid "270 DEGREES"
+msgstr ""
+
+msgid "SCREEN ROTATION"
 msgstr ""
 
 msgid "RETROACHIEVEMENT SETTINGS"
@@ -2423,6 +2410,9 @@ msgstr ""
 msgid "DISK USAGE"
 msgstr ""
 
+msgid "SYSTEM"
+msgstr ""
+
 msgid "VIDEO DRIVER"
 msgstr ""
 
@@ -2586,21 +2576,6 @@ msgid "Sets the display's resolution."
 msgstr ""
 
 msgid "ROTATION"
-msgstr ""
-
-msgid "0 DEGREES"
-msgstr ""
-
-msgid "90 DEGREES"
-msgstr ""
-
-msgid "180 DEGREES"
-msgstr ""
-
-msgid "270 DEGREES"
-msgstr ""
-
-msgid "SCREEN ROTATION"
 msgstr ""
 
 msgid "LED HARDWARE"
@@ -4030,6 +4005,72 @@ msgstr ""
 msgid ""
 "COULD NOT SAVE THE MAC ADDRESS:\n"
 "{}"
+msgstr ""
+
+msgid "Reloaded the games list..."
+msgstr ""
+
+msgid "Please check the logs."
+msgstr ""
+
+msgid "Adding drive to ignore list..."
+msgstr ""
+
+msgid "GAME DRIVE DETECTED"
+msgstr ""
+
+msgid "DEVICE"
+msgstr ""
+
+msgid "MODEL"
+msgstr ""
+
+msgid "SIZE"
+msgstr ""
+
+msgid "MOUNT"
+msgstr ""
+
+msgid "Merge games from this drive partition now?"
+msgstr ""
+
+msgid "(This will also apply on future boots)"
+msgstr ""
+
+msgid "Merge requested... Please wait."
+msgstr ""
+
+msgid "MERGE FAILED"
+msgstr ""
+
+msgid "NO, IGNORE THIS TIME"
+msgstr ""
+
+msgid "NO, IGNORE FOREVER"
+msgstr ""
+
+msgid "YES, MERGE DRIVE"
+msgstr ""
+
+msgid "NEW DRIVE DETECTED"
+msgstr ""
+
+msgid "Format and prepare this drive for game storage?"
+msgstr ""
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr ""
+
+msgid "Starting format process..."
+msgstr ""
+
+msgid "FORMAT FAILED"
+msgstr ""
+
+msgid "YES, FORMAT & MERGE"
+msgstr ""
+
+msgid "NO, IGNORE"
 msgstr ""
 
 msgid "{} FREE OF {}"

@@ -98,12 +98,6 @@ msgstr "KERESÉS"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "JÁTÉK HASH-ELÉS FUT: MEG SZERETNÉD ÁLLÍTANI?"
 
-msgid "YES"
-msgstr "IGEN"
-
-msgid "NO"
-msgstr "NEM"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "NINCS A FELTÉTELEKNEK MEGFELELŐ JÁTÉK."
 
@@ -149,10 +143,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "BEZÁR"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "MÉGSE"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -257,6 +247,10 @@ msgstr "ELTÁVOLÍTÁS"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "BLUETOOTH-ESZKÖZ PÁROSÍTÁSA"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "MÉGSE"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "PÁR"
@@ -284,6 +278,9 @@ msgstr "ÚJ DINAMIKUS GYŰJTEMÉNY KÉSZÍTÉSE"
 
 msgid "OPTIONS"
 msgstr "BEÁLLÍTÁSOK"
+
+msgid "NO"
+msgstr "NEM"
 
 msgid "ALPHABETICALLY"
 msgstr "NÉVSORRENDBEN"
@@ -610,6 +607,9 @@ msgstr "HASONLÓ JÁTÉKOK KERESÉSE…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "BIZTOSAN TÖRÖLNI SZERETNÉD?"
+
+msgid "YES"
+msgstr "IGEN"
 
 msgid "GAME MEDIA"
 msgstr "JÁTÉK MÉDIA"
@@ -1019,9 +1019,6 @@ msgstr "RENDSZER HANGERŐ"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "NAVIGÁCIÓS HANGOK ENGEDÉLYEZÉSE"
 
-msgid "Do you want to proceed?"
-msgstr "Akarod folytatni?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "KÉPERNYŐKÍMÉLŐ BEÁLLÍTÁSOK"
 
@@ -1239,6 +1236,9 @@ msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr ""
 "Csökkenti a késleltetést egy teljesen lekért játéklista görgetésekor, növeli a rendszerindítási időt"
+
+msgid "Do you want to proceed?"
+msgstr "Akarod folytatni?"
 
 msgid "THREADED LOADING"
 msgstr "TÖBBSZÁLAS TÖLTÉS"
@@ -1469,9 +1469,6 @@ msgstr "TÖRLÉS"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "SZABAD HELYRE MÁSOLÁS"
-
-msgid "SYSTEM"
-msgstr "RENDSZER"
 
 msgid "LAST DAY"
 msgstr "ELMÚLT NAP"
@@ -1879,6 +1876,21 @@ msgstr "TÖBB GLOBÁLIS GYORSBILLENTYŰ ÉRZÉKELVE"
 msgid "USER INTERFACE SETTINGS"
 msgstr "FELHASZNÁLÓI FELÜLET BEÁLLÍTÁSAI"
 
+msgid "0 DEGREES"
+msgstr "0 FOK"
+
+msgid "90 DEGREES"
+msgstr "90 FOK"
+
+msgid "180 DEGREES"
+msgstr "180 FOK"
+
+msgid "270 DEGREES"
+msgstr "270 FOK"
+
+msgid "SCREEN ROTATION"
+msgstr "KÉPERNYŐ ELFORGATÁSA"
+
 msgid "BIOS SETTINGS"
 msgstr "BIOS BEÁLLÍTÁSOK"
 
@@ -2056,6 +2068,9 @@ msgstr "RENDSZER TÁRHELY HASZNÁLAT"
 msgid "DISK USAGE"
 msgstr "LEMEZ HASZNÁLAT"
 
+msgid "SYSTEM"
+msgstr "RENDSZER"
+
 msgid "VIDEO DRIVER"
 msgstr "VIDEÓ ILLESZTŐPROGRAM"
 
@@ -2220,21 +2235,6 @@ msgstr "Beállítja a kijelző felbontását."
 
 msgid "ROTATION"
 msgstr "ELFORGATÁS"
-
-msgid "0 DEGREES"
-msgstr "0 FOK"
-
-msgid "90 DEGREES"
-msgstr "90 FOK"
-
-msgid "180 DEGREES"
-msgstr "180 FOK"
-
-msgid "270 DEGREES"
-msgstr "270 FOK"
-
-msgid "SCREEN ROTATION"
-msgstr "KÉPERNYŐ ELFORGATÁSA"
 
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
@@ -2574,6 +2574,69 @@ msgstr "Keresés..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Akkumulátor"
+
+msgid "Reloaded the games list..."
+msgstr "Újratöltöttem a játékok listáját…"
+
+msgid "Please check the logs."
+msgstr "Kérlek, ellenőrizd a naplókat."
+
+msgid "Adding drive to ignore list..."
+msgstr "Meghajtó hozzáadása a tiltólistához…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "JÁTÉKMEGHAJTÓ ÉSZLELVE"
+
+msgid "DEVICE"
+msgstr "MEGHAJTÓ"
+
+msgid "MODEL"
+msgstr "MODELL"
+
+msgid "SIZE"
+msgstr "MÉRET"
+
+msgid "MOUNT"
+msgstr "FELCSATOLÁS"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Játékok egyesítése erről a meghajtópartícióról most?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Ez a jövőbeli indításokra is vonatkozik)"
+
+msgid "Merge requested... Please wait."
+msgstr "Egyesítés kérése megtörtént… Kérjük, várjon."
+
+msgid "MERGE FAILED"
+msgstr "EGYESÍTÉS SIKERTELEN"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NEM, EZUTÁN FELEJTSD EL"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NEM, ÖRÖKKÉ FIGYELMEN KÍVÜL"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "ÚJ MEGHAJTÓ ÉRZÉKELVE"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formatálni és előkészíteni ezt a meghajtót játékok tárolására?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(MINDEN MEGLÉVŐ ADAT TÖRLŐDIK)"
+
+msgid "Starting format process..."
+msgstr "Formatálási folyamat indítása…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMATÁLÁS SIKERTELEN"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "IGEN, FORMÁZÁS ÉS EGYESÍTÉS"
+
+msgid "NO, IGNORE"
+msgstr "NEM, FIGYELMEN KÍVÜL HAGY"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

@@ -95,12 +95,6 @@ msgstr "CARI"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "HASHING GAME SEDANG BERJALAN. INGIN MENGHENTIKANNYA?"
 
-msgid "YES"
-msgstr "YA"
-
-msgid "NO"
-msgstr "TIDAK"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "TIDAK ADA GAME YANG COCOK DENGAN KRITERIA ITU."
 
@@ -146,10 +140,6 @@ msgstr "OKE"
 
 msgid "CLOSE"
 msgstr "TUTUP"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "BATALKAN"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -254,6 +244,10 @@ msgstr "HAPUS"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PASANGKAN PERANGKAT BLUETOOTH"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "BATALKAN"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "PASANGKAN"
@@ -281,6 +275,9 @@ msgstr "BUAT KOLEKSI DINAMIS BARU"
 
 msgid "OPTIONS"
 msgstr "PILIHAN"
+
+msgid "NO"
+msgstr "TIDAK"
 
 msgid "ALPHABETICALLY"
 msgstr "URUT ALFABET"
@@ -618,6 +615,9 @@ msgstr "TEMUKAN GAME SERUPA…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ANDA YAKIN INGIN MENGHAPUS ITEM INI?"
+
+msgid "YES"
+msgstr "YA"
 
 msgid "GAME MEDIA"
 msgstr "MEDIA GAME"
@@ -1036,9 +1036,6 @@ msgstr "VOLUME SISTEM"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "AKTIFKAN SUARA NAVIGASI"
 
-msgid "Do you want to proceed?"
-msgstr "Apakah Anda ingin melanjutkan?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "PENGATURAN SCREENSAVER"
 
@@ -1259,6 +1256,9 @@ msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr ""
 "Mengurangi lag saat menggulir sepenuhnya daftar game yang yang terhimpu meningkatkan waktu boot"
+
+msgid "Do you want to proceed?"
+msgstr "Apakah Anda ingin melanjutkan?"
 
 msgid "THREADED LOADING"
 msgstr "MEMUAT THREAD"
@@ -1493,9 +1493,6 @@ msgstr "HAPUS"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "SALIN KE SLOT BEBAS"
-
-msgid "SYSTEM"
-msgstr "SISTEM"
 
 msgid "LAST DAY"
 msgstr "HARI TERAKHIR"
@@ -1905,6 +1902,21 @@ msgstr "LEBIH DARI SATU TOMBOL PINTAS GLOBAL TERDETEKSI"
 msgid "USER INTERFACE SETTINGS"
 msgstr "PENGATURAN ANTARMUKA PENGGUNA"
 
+msgid "0 DEGREES"
+msgstr "0 DERAJAT"
+
+msgid "90 DEGREES"
+msgstr "90 DERAJAT"
+
+msgid "180 DEGREES"
+msgstr "180 DERAJAT"
+
+msgid "270 DEGREES"
+msgstr "270 DERAJAT"
+
+msgid "SCREEN ROTATION"
+msgstr "ROTASI LAYAR"
+
 msgid "BIOS SETTINGS"
 msgstr "PENGATURAN BIOS"
 
@@ -2080,6 +2092,9 @@ msgstr "PENGGUNAAN DISK SISTEM"
 msgid "DISK USAGE"
 msgstr "PENGGUNAAN DISK"
 
+msgid "SYSTEM"
+msgstr "SISTEM"
+
 msgid "VIDEO DRIVER"
 msgstr "DRIVER VIDEO"
 
@@ -2244,21 +2259,6 @@ msgstr "Atur resolusi layer."
 
 msgid "ROTATION"
 msgstr "ROTASI"
-
-msgid "0 DEGREES"
-msgstr "0 DERAJAT"
-
-msgid "90 DEGREES"
-msgstr "90 DERAJAT"
-
-msgid "180 DEGREES"
-msgstr "180 DERAJAT"
-
-msgid "270 DEGREES"
-msgstr "270 DERAJAT"
-
-msgid "SCREEN ROTATION"
-msgstr "ROTASI LAYAR"
 
 msgid "LED HARDWARE"
 msgstr "PERANGKAT LED"
@@ -2595,6 +2595,72 @@ msgstr "Mencari..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Baterai"
+
+msgid "Reloaded the games list..."
+msgstr "Memuat ulang daftar game…"
+
+msgid "Please check the logs."
+msgstr "Silakan periksa log."
+
+msgid "Adding drive to ignore list..."
+msgstr "Menambahkan drive ke daftar abaikan…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "DRIVE GAME TERDETEKSI"
+
+msgid "DEVICE"
+msgstr "PERANGKAT"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "UKURAN"
+
+msgid "MOUNT"
+msgstr "MOUNT (KAITKAN)"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Gabungkan game dari partisi drive ini sekarang?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Ini juga akan diterapkan pada proses booting mendatang)"
+
+msgid "Merge requested... Please wait."
+msgstr "Penggabungan diminta… Mohon tunggu."
+
+msgid "MERGE FAILED"
+msgstr "PENGGABUNGAN GAGAL"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "TIDAK, ABAIKAN KALI INI"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "TIDAK, ABAIKAN SELAMANYA"
+
+msgid "YES, MERGE DRIVE"
+msgstr "YA, GABUNGKAN PENYIMPANAN (DRIVE)"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "DRIVE BARU TERDETEKSI"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Format dan siapkan drive ini untuk penyimpanan game?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(SEMUA DATA YANG ADA AKAN DIHAPUS)"
+
+msgid "Starting format process..."
+msgstr "Memulai proses format…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMAT GAGAL"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "YA, FORMAT & GABUNGKAN"
+
+msgid "NO, IGNORE"
+msgstr "TIDAK, ABAIKAN"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

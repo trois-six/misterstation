@@ -98,12 +98,6 @@ msgstr "بحث"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "تجزئة اللعبة تعمل حالياً. هل تريد ايقافها ؟"
 
-msgid "YES"
-msgstr "نعم"
-
-msgid "NO"
-msgstr "لا"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "لا توجد ألعاب تناسب هذه المعايير."
 
@@ -149,10 +143,6 @@ msgstr "موافق"
 
 msgid "CLOSE"
 msgstr "إغلاق"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "إلغاء"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -257,6 +247,10 @@ msgstr "حذف"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "اقتران جهاز بلوتوث"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "إلغاء"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "اقتران"
@@ -284,6 +278,9 @@ msgstr "إنشاء مجموعة مرنة جديدة"
 
 msgid "OPTIONS"
 msgstr "خيارات"
+
+msgid "NO"
+msgstr "لا"
 
 msgid "ALPHABETICALLY"
 msgstr "أبجدياً"
@@ -620,6 +617,9 @@ msgstr "أوجد ألعاب مماثلة…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "أمتأكد أنك ترغب في حذف هذا العنصر ؟"
+
+msgid "YES"
+msgstr "نعم"
 
 msgid "GAME MEDIA"
 msgstr "وسائط اللعبة"
@@ -1038,9 +1038,6 @@ msgstr "مستوى صوت النظام"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "تفعيل أصوات التنقل"
 
-msgid "Do you want to proceed?"
-msgstr "هل تريد المتابعة ؟"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "إعدادات شاشة التوقف"
 
@@ -1270,6 +1267,9 @@ msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr ""
 "أقصى عمق يتم مسحه داخل كل مجلد ROM، لتجاهل المجلدات الفرعية التي تحتوي على العديد من الملفات."
+
+msgid "Do you want to proceed?"
+msgstr "هل تريد المتابعة ؟"
 
 msgid "THREADED LOADING"
 msgstr "تحميل مترابط"
@@ -1503,9 +1503,6 @@ msgstr "حذف"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "نسخ إلى فُتحة فارغة"
-
-msgid "SYSTEM"
-msgstr "النظام"
 
 msgid "LAST DAY"
 msgstr "آخر يوم"
@@ -1915,6 +1912,21 @@ msgstr "تم اكتشاف أكثر من مفتاح اختصار عام"
 msgid "USER INTERFACE SETTINGS"
 msgstr "إعدادات واجهة المستخدم"
 
+msgid "0 DEGREES"
+msgstr "0 درجة"
+
+msgid "90 DEGREES"
+msgstr "90 درجة"
+
+msgid "180 DEGREES"
+msgstr "180 درجة"
+
+msgid "270 DEGREES"
+msgstr "270 درجة"
+
+msgid "SCREEN ROTATION"
+msgstr "تدوير الشاشة"
+
 msgid "BIOS SETTINGS"
 msgstr "إعدادات النظام الأساسي والإخراج"
 
@@ -2089,6 +2101,9 @@ msgstr "حجم تخزين النظام"
 msgid "DISK USAGE"
 msgstr "استخدام القرص"
 
+msgid "SYSTEM"
+msgstr "النظام"
+
 msgid "VIDEO DRIVER"
 msgstr "برنامج تشغيل الرسوميات"
 
@@ -2253,21 +2268,6 @@ msgstr "تعيين دقة العرض."
 
 msgid "ROTATION"
 msgstr "التدوير"
-
-msgid "0 DEGREES"
-msgstr "0 درجة"
-
-msgid "90 DEGREES"
-msgstr "90 درجة"
-
-msgid "180 DEGREES"
-msgstr "180 درجة"
-
-msgid "270 DEGREES"
-msgstr "270 درجة"
-
-msgid "SCREEN ROTATION"
-msgstr "تدوير الشاشة"
 
 msgid "LED HARDWARE"
 msgstr "أجهزة LED"
@@ -2601,6 +2601,72 @@ msgstr "يبحث..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "البطارية"
+
+msgid "Reloaded the games list..."
+msgstr "تم إعادة تحميل قائمة الألعاب …"
+
+msgid "Please check the logs."
+msgstr "يرجى التحقق من السجلات."
+
+msgid "Adding drive to ignore list..."
+msgstr "جاري إضافة المحرك إلى قائمة التجاهل…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "تم اكتشاف محرك اللعبة"
+
+msgid "DEVICE"
+msgstr "الجهاز"
+
+msgid "MODEL"
+msgstr "الطراز"
+
+msgid "SIZE"
+msgstr "الحجم"
+
+msgid "MOUNT"
+msgstr "تركيب"
+
+msgid "Merge games from this drive partition now?"
+msgstr "هل تريد دمج الألعاب من قسم هذا المحرك الآن؟"
+
+msgid "(This will also apply on future boots)"
+msgstr "(سيتم تطبيق هذا أيضاً عند الإقلاع في المستقبل)"
+
+msgid "Merge requested... Please wait."
+msgstr "جاري طلب الدمج ...الرجاء الانتظار."
+
+msgid "MERGE FAILED"
+msgstr "فشل الدمج"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "لا، تجاهل هذه المرة"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "لا، تجاهل نهائياً"
+
+msgid "YES, MERGE DRIVE"
+msgstr "نعم، دمج المحرك"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "تم اكتشاف محرك جديد"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "هل تريد تهيئة هذا المحرك وتجهيزه لتخزين الألعاب؟"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(سيتم محو جميع البيانات الموجودة)"
+
+msgid "Starting format process..."
+msgstr "بدء عملية التهيئة…"
+
+msgid "FORMAT FAILED"
+msgstr "فشلت التهيئة"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "نعم , تهيئة و دمج"
+
+msgid "NO, IGNORE"
+msgstr "لا , تجاهل"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

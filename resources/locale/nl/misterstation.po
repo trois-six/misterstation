@@ -95,12 +95,6 @@ msgstr "ZOEK"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "SPEL HASHING IS BEZIG. WILT U HET STOPPEN?"
 
-msgid "YES"
-msgstr "JA"
-
-msgid "NO"
-msgstr "NEE"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "GEEN SPELLEN DIE AAN DIE CRITERIA VOLDOEN."
 
@@ -145,10 +139,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "SLUITEN"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "ANNULEREN"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -253,6 +243,10 @@ msgstr "VERWIJDER"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "KOPPEL EEN BLUETOOTH APPARAAT"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ANNULEREN"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "KOPPELEN"
@@ -280,6 +274,9 @@ msgstr "MAAK NIEUWE DYNAMISCHE COLLECTIE"
 
 msgid "OPTIONS"
 msgstr "OPTIES"
+
+msgid "NO"
+msgstr "NEE"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETISCH"
@@ -617,6 +614,9 @@ msgstr "VIND SOORTGELIJKE SPELLEN…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "WEET U ZEKER DAT U DIT ITEM WILT VERWIJDEREN?"
+
+msgid "YES"
+msgstr "JA"
 
 msgid "GAME MEDIA"
 msgstr "SPELMEDIA"
@@ -1034,9 +1034,6 @@ msgstr "SYSTEEMVOLUME"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "NAVIGATIEGELUIDEN INSCHAKELEN"
 
-msgid "Do you want to proceed?"
-msgstr "Wilt u doorgaan?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "INSTELLINGEN SCHERMBEVEILIGING"
 
@@ -1259,6 +1256,9 @@ msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr ""
 "Vermindert lag bij het scrollen door volledig gescrapete spellijsten, vermeerdert opstarttijd"
+
+msgid "Do you want to proceed?"
+msgstr "Wilt u doorgaan?"
 
 msgid "THREADED LOADING"
 msgstr "THREADED LADEN"
@@ -1492,9 +1492,6 @@ msgstr "VERWIJDEREN"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "KOPIEER NAAR VRIJ SLOT"
-
-msgid "SYSTEM"
-msgstr "SYSTEEM"
 
 msgid "LAST DAY"
 msgstr "VORIGE DAG"
@@ -1904,6 +1901,21 @@ msgstr "MEER DAN ÉÉN GLOBALE SNELTOETS GEDETECTEERD"
 msgid "USER INTERFACE SETTINGS"
 msgstr "GEBRUIKERSINTERFACE"
 
+msgid "0 DEGREES"
+msgstr "0 GRADEN"
+
+msgid "90 DEGREES"
+msgstr "90 GRADEN"
+
+msgid "180 DEGREES"
+msgstr "180 GRADEN"
+
+msgid "270 DEGREES"
+msgstr "270 GRADEN"
+
+msgid "SCREEN ROTATION"
+msgstr "SCHERMROTATIE"
+
 msgid "BIOS SETTINGS"
 msgstr "INSTELLINGEN BIOS"
 
@@ -2080,6 +2092,9 @@ msgstr "GEBRUIK SCHIJFRUIMTE VAN SYSTEEM"
 msgid "DISK USAGE"
 msgstr "SCHIJFGEBRUIK"
 
+msgid "SYSTEM"
+msgstr "SYSTEEM"
+
 msgid "VIDEO DRIVER"
 msgstr "VIDEO DRIVER"
 
@@ -2244,21 +2259,6 @@ msgstr "Stelt de resolutie van het beeldscherm in."
 
 msgid "ROTATION"
 msgstr "ROTATIE"
-
-msgid "0 DEGREES"
-msgstr "0 GRADEN"
-
-msgid "90 DEGREES"
-msgstr "90 GRADEN"
-
-msgid "180 DEGREES"
-msgstr "180 GRADEN"
-
-msgid "270 DEGREES"
-msgstr "270 GRADEN"
-
-msgid "SCREEN ROTATION"
-msgstr "SCHERMROTATIE"
 
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
@@ -2598,6 +2598,72 @@ msgstr "Zoeken..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batterij"
+
+msgid "Reloaded the games list..."
+msgstr "De spellijst is opnieuw geladen…"
+
+msgid "Please check the logs."
+msgstr "Controleer de logbestanden."
+
+msgid "Adding drive to ignore list..."
+msgstr "Schijf toevoegen aan de negeerlijst…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "SPEL SCHIJF GEDETECTEERD"
+
+msgid "DEVICE"
+msgstr "APPARAAT"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "GROOTTE"
+
+msgid "MOUNT"
+msgstr "KOPPEL"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Spellen van deze schijfpartitie nu samenvoegen?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Dit geldt ook voor toekomstige boots)"
+
+msgid "Merge requested... Please wait."
+msgstr "Samenvoeging aangevraagd… Even geduld alstublieft."
+
+msgid "MERGE FAILED"
+msgstr "SAMENVOEGING MISLUKT"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NEE, NEGEER DEZE KEER"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NEE, NEGEER ALTIJD"
+
+msgid "YES, MERGE DRIVE"
+msgstr "JA, DRIVE SAMENVOEGEN"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NIEUWE SCHIJF GEDETECTEERD"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Deze schijf formatteren en voorbereiden voor spelopslag?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(ALLE BESTAANDE DATA ZAL WORDEN VERWIJDERD)"
+
+msgid "Starting format process..."
+msgstr "Het formatteringsproces wordt gestart…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMATTEREN MISLUKT"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "JA, OPMAKEN & SAMENVOEGEN"
+
+msgid "NO, IGNORE"
+msgstr "NEE, NEGEER"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

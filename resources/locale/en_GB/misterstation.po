@@ -89,12 +89,6 @@ msgstr "SEARCH"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 
-msgid "YES"
-msgstr "YES"
-
-msgid "NO"
-msgstr "NO"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "NO GAMES FIT THAT CRITERIA."
 
@@ -140,10 +134,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "CLOSE"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "CANCEL"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -218,6 +208,10 @@ msgstr "REMOVE"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PAIR A BLUETOOTH DEVICE"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "CANCEL"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "PAIR"
@@ -245,6 +239,9 @@ msgstr "CREATE NEW DYNAMIC COLLECTION"
 
 msgid "OPTIONS"
 msgstr "OPTIONS"
+
+msgid "NO"
+msgstr "NO"
 
 msgid "ALPHABETICALLY"
 msgstr "ALPHABETICALLY"
@@ -543,6 +540,9 @@ msgstr "FIND SIMILAR GAMES…"
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 
+msgid "YES"
+msgstr "YES"
+
 msgid "GAME MEDIA"
 msgstr "GAME MEDIA"
 
@@ -831,9 +831,6 @@ msgstr "SYSTEM VOLUME"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "ENABLE NAVIGATION SOUNDS"
 
-msgid "Do you want to proceed?"
-msgstr "Do you want to proceed?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "SCREENSAVER SETTINGS"
 
@@ -1045,6 +1042,9 @@ msgid ""
 msgstr ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 
+msgid "Do you want to proceed?"
+msgstr "Do you want to proceed?"
+
 msgid "THREADED LOADING"
 msgstr "THREADED LOADING"
 
@@ -1238,9 +1238,6 @@ msgstr "DELETE"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "COPY TO FREE SLOT"
-
-msgid "SYSTEM"
-msgstr "SYSTEM"
 
 msgid "LAST DAY"
 msgstr "LAST DAY"
@@ -1593,6 +1590,21 @@ msgstr "DEFAULT"
 msgid "USER INTERFACE SETTINGS"
 msgstr "USER INTERFACE SETTINGS"
 
+msgid "0 DEGREES"
+msgstr "0 DEGREES"
+
+msgid "90 DEGREES"
+msgstr "90 DEGREES"
+
+msgid "180 DEGREES"
+msgstr "180 DEGREES"
+
+msgid "270 DEGREES"
+msgstr "270 DEGREES"
+
+msgid "SCREEN ROTATION"
+msgstr "SCREEN ROTATION"
+
 msgid "BIOS SETTINGS"
 msgstr "BIOS SETTINGS"
 
@@ -1755,6 +1767,9 @@ msgstr "USER DISK USAGE"
 msgid "SYSTEM DISK USAGE"
 msgstr "SYSTEM DISK USAGE"
 
+msgid "SYSTEM"
+msgstr "SYSTEM"
+
 msgid "VIDEO DRIVER"
 msgstr "VIDEO DRIVER"
 
@@ -1901,21 +1916,6 @@ msgstr "Sets the display's resolution."
 
 msgid "ROTATION"
 msgstr "ROTATION"
-
-msgid "0 DEGREES"
-msgstr "0 DEGREES"
-
-msgid "90 DEGREES"
-msgstr "90 DEGREES"
-
-msgid "180 DEGREES"
-msgstr "180 DEGREES"
-
-msgid "270 DEGREES"
-msgstr "270 DEGREES"
-
-msgid "SCREEN ROTATION"
-msgstr "SCREEN ROTATION"
 
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
@@ -2227,6 +2227,10 @@ msgstr "Searching..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Battery"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Model"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

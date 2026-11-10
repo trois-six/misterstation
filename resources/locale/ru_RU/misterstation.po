@@ -146,12 +146,6 @@ msgstr "ПОИСК"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "ЗАПУЩЕНО ХЕШИРОВАНИЕ ИГР. ОСТАНОВИТЬ?"
 
-msgid "YES"
-msgstr "ДА"
-
-msgid "NO"
-msgstr "НЕТ"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "НЕТ ПОДХОДЯЩИХ ИГР."
 
@@ -200,10 +194,6 @@ msgstr "ОК"
 
 msgid "CLOSE"
 msgstr "ЗАКРЫТЬ"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "ОТМЕНА"
 
 msgid "add star"
 msgstr "ОЦЕНИТЬ"
@@ -320,6 +310,10 @@ msgstr "УДАЛИТЬ"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "СОПРЯЖЕНИЕ BLUETOOTH УСТРОЙСТВ"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ОТМЕНА"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "CОПРЯЖЕНИЕ"
@@ -353,6 +347,9 @@ msgstr "СОЗДАТЬ ДИНАМИЧЕСКУЮ КОЛЛЕКЦИЮ"
 
 msgid "OPTIONS"
 msgstr "НАСТРОЙКИ"
+
+msgid "NO"
+msgstr "НЕТ"
 
 msgid "ALPHABETICALLY"
 msgstr "ПО АЛФАВИТУ"
@@ -753,6 +750,9 @@ msgstr "НАЙТИ ПОХОЖИЕ ИГРЫ…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ВЫ УВЕРЕНЫ, ЧТО ХОТИТЕ УДАЛИТЬ ЭТОТ ОБЪЕКТ?"
+
+msgid "YES"
+msgstr "ДА"
 
 msgid "GAME MEDIA"
 msgstr "МЕДИА ИГРЫ"
@@ -1287,9 +1287,6 @@ msgstr ""
 msgid "To unlock and return to the full UI, enter this code: \n"
 msgstr "Чтобы разблокировать и вернуть полный интерфейс, введите этот код: \n"
 
-msgid "Do you want to proceed?"
-msgstr "Вы хотите продолжить?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "НАСТРОЙКА ЗАСТАВКИ"
 
@@ -1547,6 +1544,9 @@ msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr ""
 "Максимальная глубина сканирования в каждой папке ROM, чтобы пропускать подпапки с большим количеством файлов."
+
+msgid "Do you want to proceed?"
+msgstr "Вы хотите продолжить?"
 
 msgid "THREADED LOADING"
 msgstr "МНОГОПОТОЧНАЯ ЗАГРУЗКА"
@@ -1807,33 +1807,6 @@ msgstr "УДАЛИТЬ"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "КОПИРОВАТЬ В СВОБОДНЫЙ СЛОТ"
-
-msgid "GAME {} OF {} - {}"
-msgstr "ИГРА {} ИЗ {} - {}"
-
-msgid "NO GAMES WERE SCRAPED."
-msgstr "НИ ОДНА ИГРА НЕ ОБРАБОТАНА."
-
-msgid "SCRAPING IN PROGRESS"
-msgstr "ИДЁТ ЗАГРУЗКА ДАННЫХ"
-
-msgid "SYSTEM"
-msgstr "СИСТЕМА"
-
-msgid "STOP"
-msgstr "СТОП"
-
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "{} ИГРА УСПЕШНО ОБРАБОТАНА!"
-msgstr[1] "{} ИГРЫ УСПЕШНО ОБРАБОТАНЫ!"
-msgstr[2] "{} ИГР УСПЕШНО ОБРАБОТАНО!"
-
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "{} ИГРА ПРОПУЩЕНА."
-msgstr[1] "{} ИГРЫ ПРОПУЩЕНЫ."
-msgstr[2] "{} ИГР ПРОПУЩЕНО."
 
 msgid "LAST DAY"
 msgstr "ПОСЛЕДНИЙ ДЕНЬ"
@@ -2238,9 +2211,6 @@ msgstr "ИСПОЛЬЗОВАТЬ ВИДЕО ИЗ ПОДПАПКИ ПОЛЬЗ. К
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "РАСШИРЕНИЕ ПОЛЬЗ. ВИДЕО"
 
-msgid "GOT IT!"
-msgstr "ПОНЯТНО!"
-
 msgid "INPUT MANUALLY"
 msgstr "ВВОД ВРУЧНУЮ"
 
@@ -2327,6 +2297,21 @@ msgstr "ОБНАРУЖЕНО БОЛЕЕ ОДНОГО ГЛОБАЛЬНОГО ХО
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "НАСТРОЙКИ ИНТЕРФЕЙСА"
+
+msgid "0 DEGREES"
+msgstr "0 ГРАДУСОВ"
+
+msgid "90 DEGREES"
+msgstr "90 ГРАДУСОВ"
+
+msgid "180 DEGREES"
+msgstr "180 ГРАДУСОВ"
+
+msgid "270 DEGREES"
+msgstr "270 ГРАДУСОВ"
+
+msgid "SCREEN ROTATION"
+msgstr "ПОВОРОТ ЭКРАНА"
 
 msgid "BIOS SETTINGS"
 msgstr "НАСТРОЙКИ BIOS"
@@ -2502,6 +2487,9 @@ msgstr "ЗАНЯТО НА СИСТЕМНОМ ДИСКЕ"
 msgid "DISK USAGE"
 msgstr "ИСПОЛЬЗОВАНИЕ ДИСКА"
 
+msgid "SYSTEM"
+msgstr "СИСТЕМА"
+
 msgid "VIDEO DRIVER"
 msgstr "ВИДЕО ДРАЙВЕР"
 
@@ -2666,21 +2654,6 @@ msgstr "Устанавливает разрешение экрана."
 
 msgid "ROTATION"
 msgstr "ПОВОРОТ"
-
-msgid "0 DEGREES"
-msgstr "0 ГРАДУСОВ"
-
-msgid "90 DEGREES"
-msgstr "90 ГРАДУСОВ"
-
-msgid "180 DEGREES"
-msgstr "180 ГРАДУСОВ"
-
-msgid "270 DEGREES"
-msgstr "270 ГРАДУСОВ"
-
-msgid "SCREEN ROTATION"
-msgstr "ПОВОРОТ ЭКРАНА"
 
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
@@ -4127,6 +4100,72 @@ msgid ""
 msgstr ""
 "НЕ УДАЛОСЬ СОХРАНИТЬ MAC-АДРЕС:\n"
 "{}"
+
+msgid "Reloaded the games list..."
+msgstr "Список игр перезагружен…"
+
+msgid "Please check the logs."
+msgstr "Проверьте логи."
+
+msgid "Adding drive to ignore list..."
+msgstr "Добавление носителя в список игнорирования…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "ОБНАРУЖЕН ИГРОВОЙ НОСИТЕЛЬ"
+
+msgid "DEVICE"
+msgstr "УСТРОЙСТВО"
+
+msgid "MODEL"
+msgstr "МОДЕЛЬ"
+
+msgid "SIZE"
+msgstr "РАЗМЕР"
+
+msgid "MOUNT"
+msgstr "МОНТИРОВАТЬ"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Объединить игры с этого раздела носителя сейчас?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Также будет применяться при будущих загрузках)"
+
+msgid "Merge requested... Please wait."
+msgstr "Объединение… Пожалуйста, подождите."
+
+msgid "MERGE FAILED"
+msgstr "ОБЪЕДИНЕНИЕ НЕ УДАЛОСЬ"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "НЕТ, ИГНОРИРОВАТЬ В ЭТОТ РАЗ"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "НЕТ, ИГНОРИРОВАТЬ ВСЕГДА"
+
+msgid "YES, MERGE DRIVE"
+msgstr "ДА, ОБЪЕДИНИТЬ НОСИТЕЛЬ"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "ОБНАРУЖЕН НОВЫЙ НОСИТЕЛЬ"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Отформатировать и подготовить этот носитель для хранения игр?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(ВСЕ СУЩЕСТВУЮЩИЕ ДАННЫЕ БУДУТ УДАЛЕНЫ)"
+
+msgid "Starting format process..."
+msgstr "Начинается процесс форматирования…"
+
+msgid "FORMAT FAILED"
+msgstr "ФОРМАТИРОВАНИЕ НЕ УДАЛОСЬ"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "ДА, ОТФОРМАТИРОВАТЬ И ОБЪЕДИНИТЬ"
+
+msgid "NO, IGNORE"
+msgstr "НЕТ, ИГНОРИРОВАТЬ"
 
 msgid "{} FREE OF {}"
 msgstr "СВОБОДНО {} ИЗ {}"

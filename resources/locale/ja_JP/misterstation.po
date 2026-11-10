@@ -146,12 +146,6 @@ msgstr "検索"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "ゲームのハッシュ化が実行されています。 中止しますか？"
 
-msgid "YES"
-msgstr "はい"
-
-msgid "NO"
-msgstr "いいえ"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "適合する ゲームが 見つかりませんでした。"
 
@@ -200,10 +194,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "閉じる"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "キャンセル"
 
 msgid "add star"
 msgstr "星を追加"
@@ -320,6 +310,10 @@ msgstr "削除"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "BLUETOOTH デバイスのペアリング"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "キャンセル"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "ペアリング中"
@@ -353,6 +347,9 @@ msgstr "システム・項目別コレクションを作成"
 
 msgid "OPTIONS"
 msgstr "設定"
+
+msgid "NO"
+msgstr "いいえ"
 
 msgid "ALPHABETICALLY"
 msgstr "アルファベット順"
@@ -748,6 +745,9 @@ msgstr "類似のゲームを探す…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "削除してもよろしいですか？"
+
+msgid "YES"
+msgstr "はい"
 
 msgid "GAME MEDIA"
 msgstr "ゲームメディア"
@@ -1279,9 +1279,6 @@ msgstr "システムの変更を防ぐため、ほとんどのメニュー項目
 msgid "To unlock and return to the full UI, enter this code: \n"
 msgstr "ロックを解除して通常のUIに戻るには、このコードを入力してください: \n"
 
-msgid "Do you want to proceed?"
-msgstr "続行しますか？"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "スクリーンセーバー設定"
 
@@ -1536,6 +1533,9 @@ msgstr "無制限"
 msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr "各ROMフォルダ内でスキャンする最大階層を設定し、多数のファイルを含むサブフォルダは無視します"
+
+msgid "Do you want to proceed?"
+msgstr "続行しますか？"
 
 msgid "THREADED LOADING"
 msgstr "スレッド読み込み(CPUコアが複数ある場合)"
@@ -1797,29 +1797,6 @@ msgstr "削除"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "空スロットにコピー"
-
-msgid "GAME {} OF {} - {}"
-msgstr "ゲーム {}/{} - {}"
-
-msgid "NO GAMES WERE SCRAPED."
-msgstr "スクレイプされたゲームはありません。"
-
-msgid "SCRAPING IN PROGRESS"
-msgstr "スクレイプ中"
-
-msgid "SYSTEM"
-msgstr "システム"
-
-msgid "STOP"
-msgstr "中止"
-
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "{} 本のゲームをスクレイプしました！"
-
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "{} 本のゲームをスキップしました。"
 
 msgid "LAST DAY"
 msgstr "昨日"
@@ -2224,9 +2201,6 @@ msgstr "カスタムディレクトリのサブフォルダの動画を使用"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "カスタム動画ファイル拡張子"
 
-msgid "GOT IT!"
-msgstr "了解！"
-
 msgid "INPUT MANUALLY"
 msgstr "手動 入力"
 
@@ -2313,6 +2287,21 @@ msgstr "重複したグローバルホットキーです"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "ユーザーインターフェイス 設定"
+
+msgid "0 DEGREES"
+msgstr "回転しない"
+
+msgid "90 DEGREES"
+msgstr "右90度回転"
+
+msgid "180 DEGREES"
+msgstr "180度回転"
+
+msgid "270 DEGREES"
+msgstr "右270度回転"
+
+msgid "SCREEN ROTATION"
+msgstr "画面の回転"
 
 msgid "BIOS SETTINGS"
 msgstr "BIOS 設定"
@@ -2486,6 +2475,9 @@ msgstr "システムデータ使用量/容量"
 msgid "DISK USAGE"
 msgstr "データ使用量/容量"
 
+msgid "SYSTEM"
+msgstr "システム"
+
 msgid "VIDEO DRIVER"
 msgstr "ビデオ ドライバ"
 
@@ -2649,21 +2641,6 @@ msgid "Sets the display's resolution."
 msgstr "ディスプレイの解像度を設定します"
 
 msgid "ROTATION"
-msgstr "画面の回転"
-
-msgid "0 DEGREES"
-msgstr "回転しない"
-
-msgid "90 DEGREES"
-msgstr "右90度回転"
-
-msgid "180 DEGREES"
-msgstr "180度回転"
-
-msgid "270 DEGREES"
-msgstr "右270度回転"
-
-msgid "SCREEN ROTATION"
 msgstr "画面の回転"
 
 msgid "LED HARDWARE"
@@ -4110,6 +4087,72 @@ msgid ""
 msgstr ""
 "MAC アドレスを保存できませんでした:\n"
 "{}"
+
+msgid "Reloaded the games list..."
+msgstr "ゲームリストを再読み込みしました…"
+
+msgid "Please check the logs."
+msgstr "ログを確認してください"
+
+msgid "Adding drive to ignore list..."
+msgstr "無視リストにドライブを追加しています…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "ゲームドライブ検出"
+
+msgid "DEVICE"
+msgstr "デバイス"
+
+msgid "MODEL"
+msgstr "モデル"
+
+msgid "SIZE"
+msgstr "サイズ"
+
+msgid "MOUNT"
+msgstr "マウント"
+
+msgid "Merge games from this drive partition now?"
+msgstr "今すぐこのドライブからゲームをマージ(結合)しますか?"
+
+msgid "(This will also apply on future boots)"
+msgstr "（これは将来のブートにも適用されます）"
+
+msgid "Merge requested... Please wait."
+msgstr "ゲームを結合しています…お待ちください"
+
+msgid "MERGE FAILED"
+msgstr "マージに失敗"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "いいえ、今回は無視します"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "いいえ、永遠に無視します"
+
+msgid "YES, MERGE DRIVE"
+msgstr "はい、ドライブを結合します"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "ゲームドライブ検出"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "このドライブをフォーマットしてゲーム保存用に準備しますか?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "（既存のデータはすべて消去されます）"
+
+msgid "Starting format process..."
+msgstr "フォーマット処理を開始しています…"
+
+msgid "FORMAT FAILED"
+msgstr "フォーマットに失敗"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "はい、フォーマット、マージします"
+
+msgid "NO, IGNORE"
+msgstr "いいえ、無視します"
 
 msgid "{} FREE OF {}"
 msgstr "空き {} / {}"

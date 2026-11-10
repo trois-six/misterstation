@@ -95,12 +95,6 @@ msgstr "SZUKAJ"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "HASZOWANIE GIER W TOKU. CZY CHCESZ JE ZATRZYMAĆ?"
 
-msgid "YES"
-msgstr "TAK"
-
-msgid "NO"
-msgstr "NIE"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "ŻADNA GRA NIE SPEŁNIA KRYTERIUM."
 
@@ -146,10 +140,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "ZAMKNIJ"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "ANULUJ"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -254,6 +244,10 @@ msgstr "USUŃ"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PODŁĄCZ URZĄDZENIE BLUETOOTH"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ANULUJ"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "PARUJ"
@@ -281,6 +275,9 @@ msgstr "STWÓRZ NOWĄ KOLEKCJĘ DYNAMICZNĄ"
 
 msgid "OPTIONS"
 msgstr "OPCJE"
+
+msgid "NO"
+msgstr "NIE"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETYCZNIE"
@@ -618,6 +615,9 @@ msgstr "ZNAJDŹ PODOBNE GRY…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "CZY NA PEWNO CHCESZ USUNĄĆ TEN ELEMENT?"
+
+msgid "YES"
+msgstr "TAK"
 
 msgid "GAME MEDIA"
 msgstr "MEDIA GRY"
@@ -1036,9 +1036,6 @@ msgstr "GŁOŚNOŚĆ SYSTEMOWA"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "WŁĄCZ DŹWIĘKI NAWIGACJI"
 
-msgid "Do you want to proceed?"
-msgstr "Czy chcesz kontynuować?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "USTAWIENIA WYGASZACZA"
 
@@ -1270,6 +1267,9 @@ msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr ""
 "Maksymalna głębokość skanowania w obrębie każdego folderu ROM, aby pominąć podfoldery zawierające zbyt wiele plików."
+
+msgid "Do you want to proceed?"
+msgstr "Czy chcesz kontynuować?"
 
 msgid "THREADED LOADING"
 msgstr "WCZYTYWANIE WĄTKOWE"
@@ -1504,9 +1504,6 @@ msgstr "USUŃ"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "KOPIUJ W DOSTĘPNE MIEJSCE"
-
-msgid "SYSTEM"
-msgstr "SYSTEM"
 
 msgid "LAST DAY"
 msgstr "OSTATNI DZIEŃ"
@@ -1916,6 +1913,21 @@ msgstr "WYKRYTO WIĘCEJ NIŻ JEDEN GLOBALNY HOTKEY"
 msgid "USER INTERFACE SETTINGS"
 msgstr "USTAWIENIA INTERFEJSU UŻYTKOWNIKA"
 
+msgid "0 DEGREES"
+msgstr "0 STOPNI"
+
+msgid "90 DEGREES"
+msgstr "90 STOPNI"
+
+msgid "180 DEGREES"
+msgstr "180 STOPNI"
+
+msgid "270 DEGREES"
+msgstr "270 STOPNI"
+
+msgid "SCREEN ROTATION"
+msgstr "OBRÓT EKRANU"
+
 msgid "BIOS SETTINGS"
 msgstr "USTAWIENIA BIOSU"
 
@@ -2091,6 +2103,9 @@ msgstr "UŻYCIE DYSKU SYSTEMOWEGO"
 msgid "DISK USAGE"
 msgstr "UŻYCIE DYSKU"
 
+msgid "SYSTEM"
+msgstr "SYSTEM"
+
 msgid "VIDEO DRIVER"
 msgstr "STEROWNIK WIDEO"
 
@@ -2255,21 +2270,6 @@ msgstr "Ustawia rozdzielczość wyświetlacza."
 
 msgid "ROTATION"
 msgstr "OBRÓT"
-
-msgid "0 DEGREES"
-msgstr "0 STOPNI"
-
-msgid "90 DEGREES"
-msgstr "90 STOPNI"
-
-msgid "180 DEGREES"
-msgstr "180 STOPNI"
-
-msgid "270 DEGREES"
-msgstr "270 STOPNI"
-
-msgid "SCREEN ROTATION"
-msgstr "OBRÓT EKRANU"
 
 msgid "LED HARDWARE"
 msgstr "TWORZYWO DIODY"
@@ -2607,6 +2607,72 @@ msgstr "Wyszukiwanie..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Bateria"
+
+msgid "Reloaded the games list..."
+msgstr "Ponownie załadowano listę gier…"
+
+msgid "Please check the logs."
+msgstr "Proszę sprawdzić logi."
+
+msgid "Adding drive to ignore list..."
+msgstr "Dodaję dysk do listy ignorowanych…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "WYKRYTO NAPĘD GIER"
+
+msgid "DEVICE"
+msgstr "URZĄDZENIE"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "ROZMIAR"
+
+msgid "MOUNT"
+msgstr "ZAMONTUJ"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Czy chcesz teraz scalić gry z tej partycji?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Dotyczy to również przyszłych uruchomień systemu)"
+
+msgid "Merge requested... Please wait."
+msgstr "Zażądano scalenia. Proszę czekać."
+
+msgid "MERGE FAILED"
+msgstr "SCALANIE NIEUDANE"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NIE, ZIGNORUJ TYM RAZEM"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NIE, ZAWSZE IGNORUJ"
+
+msgid "YES, MERGE DRIVE"
+msgstr "TAK, SCAL DYSKI"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "WYKRYTO NOWY DYSK"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Sformatować i przygotować ten dysk do przechowywania gier?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(WSZYSTKIE DANE ZOSTANĄ USUNIĘTE)"
+
+msgid "Starting format process..."
+msgstr "Rozpoczęcie procesu formatowania…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMAT NIEUDANY"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "TAK, FORMATUJ I SCAL"
+
+msgid "NO, IGNORE"
+msgstr "NIE, IGNORUJ"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

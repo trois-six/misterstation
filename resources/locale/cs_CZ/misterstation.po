@@ -98,12 +98,6 @@ msgstr "HLEDAT"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "HERNÍ HASHING JE SPUŠTĚN.  CHCETE HO ZASTAVIT?"
 
-msgid "YES"
-msgstr "ANO"
-
-msgid "NO"
-msgstr "NE"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "ŽÁDNÁ HRA NESPLŇUJE TYTO KRITÉRIA."
 
@@ -127,10 +121,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "ZAVŘÍT"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "ZRUŠIT"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -235,6 +225,10 @@ msgstr "ODSTRANIT"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PŘIPOJENÍ OVLADAČE PŘES BLUETOOTH"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ZRUŠIT"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "PÁROVÁNÍ"
@@ -262,6 +256,9 @@ msgstr "VYTVOŘIT NOVOU DYNAMICKOU SBÍRKU"
 
 msgid "OPTIONS"
 msgstr "VOLBY"
+
+msgid "NO"
+msgstr "NE"
 
 msgid "ALPHABETICALLY"
 msgstr "ABECEDNĚ"
@@ -571,6 +568,9 @@ msgstr "NAJÍT PODOBNÉ HRY…"
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "JSTE SI JISTI, ŽE CHCETE TUTO POLOŽKU ODSTRANIT?"
 
+msgid "YES"
+msgstr "ANO"
+
 msgid "GAME MEDIA"
 msgstr "MÉDIA HRY"
 
@@ -859,9 +859,6 @@ msgstr "HLASITOST SYSTÉMU"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "POVOLIT NAVIGAČNÍ ZVUKY"
 
-msgid "Do you want to proceed?"
-msgstr "Chcete pokračovat?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "NASTAVENÍ SPOŘIČE OBRAZOVKY"
 
@@ -1076,6 +1073,9 @@ msgid ""
 msgstr ""
 "Snížení zpoždění při procházení plně medializovaného seznamu her, prodlužuje dobu spouštění systému"
 
+msgid "Do you want to proceed?"
+msgstr "Chcete pokračovat?"
+
 msgid "THREADED LOADING"
 msgstr "NAČÍST VLÁKNA"
 
@@ -1287,9 +1287,6 @@ msgstr "ODSTRANIT"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "KOPÍROVÁT DO VOLNÉHO SLOTU"
-
-msgid "SYSTEM"
-msgstr "SYSTÉM"
 
 msgid "LAST DAY"
 msgstr "POSLEDNÍ DEN"
@@ -1657,6 +1654,21 @@ msgstr "VÝCHOZÍ"
 msgid "USER INTERFACE SETTINGS"
 msgstr "NASTAVENÍ UŽIVATELSKÉHO ROZHRANÍ"
 
+msgid "0 DEGREES"
+msgstr "0 STUPŇŮ"
+
+msgid "90 DEGREES"
+msgstr "90 STUPŇŮ"
+
+msgid "180 DEGREES"
+msgstr "180 STUPŇŮ"
+
+msgid "270 DEGREES"
+msgstr "270 STUPŇŮ"
+
+msgid "SCREEN ROTATION"
+msgstr "OTOČENÍ OBRAZOVKY"
+
 msgid "BIOS SETTINGS"
 msgstr "NASTAVENÍ BIOSU"
 
@@ -1829,6 +1841,9 @@ msgstr "VYUŽITÍ DISKU UŽIVATELE"
 msgid "SYSTEM DISK USAGE"
 msgstr "VYUŽITÍ SYSTÉMOVÉHO DISKU"
 
+msgid "SYSTEM"
+msgstr "SYSTÉM"
+
 msgid "VIDEO DRIVER"
 msgstr "OVLADAČ VIDEA"
 
@@ -1975,21 +1990,6 @@ msgstr "Nastaví rozlišení obrazovky."
 
 msgid "ROTATION"
 msgstr "ROTACE"
-
-msgid "0 DEGREES"
-msgstr "0 STUPŇŮ"
-
-msgid "90 DEGREES"
-msgstr "90 STUPŇŮ"
-
-msgid "180 DEGREES"
-msgstr "180 STUPŇŮ"
-
-msgid "270 DEGREES"
-msgstr "270 STUPŇŮ"
-
-msgid "SCREEN ROTATION"
-msgstr "OTOČENÍ OBRAZOVKY"
 
 msgid "LED HARDWARE"
 msgstr "LED HARDWARE"
@@ -2304,6 +2304,10 @@ msgstr "Vyhledávání..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Baterie"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Model"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

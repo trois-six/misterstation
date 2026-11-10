@@ -328,34 +328,6 @@ msgid "WEB API KEY"
 msgstr "CHIAVE WEB API"
 
 # machine translation, to review
-msgid "GAME {} OF {} - {}"
-msgstr "GIOCO {} DI {} - {}"
-
-# machine translation, to review
-msgid "NO GAMES WERE SCRAPED."
-msgstr "NESSUNA INFO SCARICATA."
-
-# machine translation, to review
-msgid "SCRAPING IN PROGRESS"
-msgstr "SCRAPING IN CORSO"
-
-# machine translation, to review
-msgid "STOP"
-msgstr "FERMA"
-
-# machine translation, to review
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "INFO SCARICATE PER {} GIOCO!"
-msgstr[1] "INFO SCARICATE PER {} GIOCHI!"
-
-# machine translation, to review
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "{} GIOCO SALTATO."
-msgstr[1] "{} GIOCHI SALTATI."
-
-# machine translation, to review
 msgid "EUROPE"
 msgstr "EUROPA"
 
@@ -418,10 +390,6 @@ msgstr "OMX: PERCORSO FILE CARATTERE"
 # machine translation, to review
 msgid "OMX: PATH TO ITALIC FONT FILE"
 msgstr "OMX: PERCORSO FILE CARATTERE CORSIVO"
-
-# machine translation, to review
-msgid "GOT IT!"
-msgstr "HO CAPITO!"
 
 # machine translation, to review
 msgid "CONTROLLERS"

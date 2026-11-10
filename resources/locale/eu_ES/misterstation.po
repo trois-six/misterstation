@@ -95,12 +95,6 @@ msgstr "BILATU"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "JOKOEN HASH KALKULUA MARTXAN DAGO. GELDITU NAHI DUZU?"
 
-msgid "YES"
-msgstr "BAI"
-
-msgid "NO"
-msgstr "EZ"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "EZ DAGO IRIZPIDE HORIEK BETETZEN DITUEN JOKORIK."
 
@@ -146,10 +140,6 @@ msgstr "ADOS"
 
 msgid "CLOSE"
 msgstr "ITXI"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "UTZI"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -254,6 +244,10 @@ msgstr "KENDU"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PAREKATU BLUETOOTH GAILU BAT"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "UTZI"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "PAREKATU"
@@ -281,6 +275,9 @@ msgstr "SORTU BILDUMA DINAMIKO BERRIA"
 
 msgid "OPTIONS"
 msgstr "AUKERAK"
+
+msgid "NO"
+msgstr "EZ"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETIKOKI"
@@ -617,6 +614,9 @@ msgstr "BILATU ANTZEKO JOKOAK..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ZIUR ELEMENTU HAU EZABATU NAHI DUZULA?"
+
+msgid "YES"
+msgstr "BAI"
 
 msgid "GAME MEDIA"
 msgstr "JOKOAREN MULTIMEDIA"
@@ -1035,9 +1035,6 @@ msgstr "SISTEMAREN BOLUMENA"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "GAITU NABIGAZIO-SOINUAK"
 
-msgid "Do you want to proceed?"
-msgstr "Jarraitu nahi duzu?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "PANTAILA-BABESLEAREN EZARPENAK"
 
@@ -1272,6 +1269,9 @@ msgid ""
 msgstr ""
 "ROM karpeta bakoitzaren barruan arakatzen den gehieneko sakonera, fitxategi asko dituzten azpikarpetak baztertzeko."
 
+msgid "Do you want to proceed?"
+msgstr "Jarraitu nahi duzu?"
+
 msgid "THREADED LOADING"
 msgstr "HARIKATUTAKO KARGA"
 
@@ -1504,9 +1504,6 @@ msgstr "EZABATU"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "KOPIATU ZIRRIKITU LIBRE BATERA"
-
-msgid "SYSTEM"
-msgstr "SISTEMA"
 
 msgid "LAST DAY"
 msgstr "AZKEN EGUNA"
@@ -1916,6 +1913,21 @@ msgstr "LASTER-TEKLA OROKOR BAT BAINO GEHIAGO HAUTEMAN DA"
 msgid "USER INTERFACE SETTINGS"
 msgstr "ERABILTZAILE-INTERFAZEAREN EZARPENAK"
 
+msgid "0 DEGREES"
+msgstr "0 GRADU"
+
+msgid "90 DEGREES"
+msgstr "90 GRADU"
+
+msgid "180 DEGREES"
+msgstr "180 GRADU"
+
+msgid "270 DEGREES"
+msgstr "270 GRADU"
+
+msgid "SCREEN ROTATION"
+msgstr "PANTAILAREN BIRAKETA"
+
 msgid "BIOS SETTINGS"
 msgstr "BIOS EZARPENAK"
 
@@ -2092,6 +2104,9 @@ msgstr "SISTEMA-DISKOAREN ERABILERA"
 msgid "DISK USAGE"
 msgstr "DISKOAREN ERABILERA"
 
+msgid "SYSTEM"
+msgstr "SISTEMA"
+
 msgid "VIDEO DRIVER"
 msgstr "BIDEO-KONTROLATZAILEA"
 
@@ -2256,21 +2271,6 @@ msgstr "Pantailaren bereizmena ezartzen du."
 
 msgid "ROTATION"
 msgstr "BIRAKETA"
-
-msgid "0 DEGREES"
-msgstr "0 GRADU"
-
-msgid "90 DEGREES"
-msgstr "90 GRADU"
-
-msgid "180 DEGREES"
-msgstr "180 GRADU"
-
-msgid "270 DEGREES"
-msgstr "270 GRADU"
-
-msgid "SCREEN ROTATION"
-msgstr "PANTAILAREN BIRAKETA"
 
 msgid "LED HARDWARE"
 msgstr "LED HARDWAREA"
@@ -2609,6 +2609,72 @@ msgstr "Bilatzen..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Bateria"
+
+msgid "Reloaded the games list..."
+msgstr "Joko-zerrenda berriro kargatu da..."
+
+msgid "Please check the logs."
+msgstr "Begiratu erregistroak."
+
+msgid "Adding drive to ignore list..."
+msgstr "Unitatea baztertuen zerrendara gehitzen..."
+
+msgid "GAME DRIVE DETECTED"
+msgstr "JOKO-UNITATEA HAUTEMAN DA"
+
+msgid "DEVICE"
+msgstr "GAILUA"
+
+msgid "MODEL"
+msgstr "MODELOA"
+
+msgid "SIZE"
+msgstr "TAMAINA"
+
+msgid "MOUNT"
+msgstr "MUNTATZE-PUNTUA"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Unitatearen partizio honetako jokoak orain bateratu?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Hurrengo abiarazteetan ere aplikatuko da)"
+
+msgid "Merge requested... Please wait."
+msgstr "Bateratzea eskatu da... Itxaron, mesedez."
+
+msgid "MERGE FAILED"
+msgstr "BATERATZEAK HUTS EGIN DU"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "EZ, BAZTERTU ORAINGOAN"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "EZ, BAZTERTU BETIRAKO"
+
+msgid "YES, MERGE DRIVE"
+msgstr "BAI, BATERATU UNITATEA"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "UNITATE BERRIA HAUTEMAN DA"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Unitate hau formateatu eta jokoak gordetzeko prestatu?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(DAUDEN DATU GUZTIAK EZABATUKO DIRA)"
+
+msgid "Starting format process..."
+msgstr "Formateatze-prozesua abiarazten..."
+
+msgid "FORMAT FAILED"
+msgstr "FORMATEATZEAK HUTS EGIN DU"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "BAI, FORMATEATU ETA BATERATU"
+
+msgid "NO, IGNORE"
+msgstr "EZ, BAZTERTU"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

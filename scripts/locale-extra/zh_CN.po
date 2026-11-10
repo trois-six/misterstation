@@ -310,32 +310,6 @@ msgid "WEB API KEY"
 msgstr "WEB API 密钥"
 
 # machine translation, to review
-msgid "GAME {} OF {} - {}"
-msgstr "游戏 {}/{} - {}"
-
-# machine translation, to review
-msgid "NO GAMES WERE SCRAPED."
-msgstr "未抓取任何游戏。"
-
-# machine translation, to review
-msgid "SCRAPING IN PROGRESS"
-msgstr "正在抓取"
-
-# machine translation, to review
-msgid "STOP"
-msgstr "停止"
-
-# machine translation, to review
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "成功抓取 {} 个游戏！"
-
-# machine translation, to review
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "已跳过 {} 个游戏。"
-
-# machine translation, to review
 msgid "EUROPE"
 msgstr "欧洲"
 
@@ -398,10 +372,6 @@ msgstr "OMX：字体文件路径"
 # machine translation, to review
 msgid "OMX: PATH TO ITALIC FONT FILE"
 msgstr "OMX：斜体字体文件路径"
-
-# machine translation, to review
-msgid "GOT IT!"
-msgstr "知道了！"
 
 # machine translation, to review
 msgid "CONTROLLERS"

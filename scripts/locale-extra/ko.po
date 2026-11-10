@@ -322,32 +322,6 @@ msgid "WEB API KEY"
 msgstr "웹 API 키"
 
 # machine translation, to review
-msgid "GAME {} OF {} - {}"
-msgstr "게임 {}/{} - {}"
-
-# machine translation, to review
-msgid "NO GAMES WERE SCRAPED."
-msgstr "스크랩된 게임이 없습니다."
-
-# machine translation, to review
-msgid "SCRAPING IN PROGRESS"
-msgstr "스크랩 진행 중"
-
-# machine translation, to review
-msgid "STOP"
-msgstr "중지"
-
-# machine translation, to review
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "게임 {}개를 성공적으로 스크랩했습니다!"
-
-# machine translation, to review
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "게임 {}개를 건너뛰었습니다."
-
-# machine translation, to review
 msgid "EUROPE"
 msgstr "유럽"
 
@@ -410,10 +384,6 @@ msgstr "OMX: 글꼴 파일 경로"
 # machine translation, to review
 msgid "OMX: PATH TO ITALIC FONT FILE"
 msgstr "OMX: 기울임꼴 글꼴 파일 경로"
-
-# machine translation, to review
-msgid "GOT IT!"
-msgstr "알겠습니다!"
 
 # machine translation, to review
 msgid "CONTROLLERS"

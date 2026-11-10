@@ -77,12 +77,6 @@ msgstr "QUITAR"
 msgid "SEARCH"
 msgstr "RECERCAR"
 
-msgid "YES"
-msgstr "ÒC"
-
-msgid "NO"
-msgstr "NON"
-
 msgid "PLEASE WAIT"
 msgstr "ESPERATZ"
 
@@ -103,10 +97,6 @@ msgstr "D'ACÒRDI"
 
 msgid "CLOSE"
 msgstr "TAMPAR"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "ANULLAR"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -171,6 +161,10 @@ msgstr "TOTES LOS PERIFERICS BLUETOOTH SON ESTATS SUPRIMITS."
 msgid "remove"
 msgstr "SUPRIMIR"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ANULLAR"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "PARAMÈTRES DE LAS COLLECCIONS DE JÒCS"
 
@@ -194,6 +188,9 @@ msgstr "COLLECCION DINAMICA NOVÈLA"
 
 msgid "OPTIONS"
 msgstr "OPCIONS"
+
+msgid "NO"
+msgstr "NON"
 
 msgid "ALPHABETICALLY"
 msgstr "ALFABETICAMENT"
@@ -332,6 +329,9 @@ msgstr "NETPLAY"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "VOLÈTZ VERTADIÈRAMENT SUPRIMIR AQUESTE ELEMENT ?"
+
+msgid "YES"
+msgstr "ÒC"
 
 #. Batocera: collections
 msgid "COLLECTIONS"
@@ -616,9 +616,6 @@ msgstr "SENHAL"
 msgid "delete"
 msgstr "SUPRIMIR"
 
-msgid "SYSTEM"
-msgstr "SISTÈMA"
-
 #. Batocera: Fan art
 msgid "FAN ART"
 msgstr "Creacion d'afogat"
@@ -759,6 +756,9 @@ msgstr "LANÇAR MESA A JORN"
 
 msgid "VERSION"
 msgstr "VERSION"
+
+msgid "SYSTEM"
+msgstr "SISTÈMA"
 
 msgid "UPDATE"
 msgstr "ACTUALIZAR"

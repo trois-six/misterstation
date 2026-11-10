@@ -146,12 +146,6 @@ msgstr "搜索"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "正在校验游戏。是否停止?"
 
-msgid "YES"
-msgstr "是"
-
-msgid "NO"
-msgstr "否"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "没有匹配的游戏。"
 
@@ -200,10 +194,6 @@ msgstr "确定"
 
 msgid "CLOSE"
 msgstr "关闭"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "取消"
 
 msgid "add star"
 msgstr "加星"
@@ -320,6 +310,10 @@ msgstr "移除"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "配对蓝牙手柄"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "取消"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "配对"
@@ -353,6 +347,9 @@ msgstr "新建动态合辑"
 
 msgid "OPTIONS"
 msgstr "选项"
+
+msgid "NO"
+msgstr "否"
 
 msgid "ALPHABETICALLY"
 msgstr "按字母排序"
@@ -751,6 +748,9 @@ msgstr "寻找类似游戏…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "是否确定删除这个组件？"
+
+msgid "YES"
+msgstr "是"
 
 msgid "GAME MEDIA"
 msgstr "游戏媒体"
@@ -1282,9 +1282,6 @@ msgstr "这将隐藏大部分菜单选项，以防止对系统进行更改。\n"
 msgid "To unlock and return to the full UI, enter this code: \n"
 msgstr "要解锁并返回完整界面，请输入此代码：\n"
 
-msgid "Do you want to proceed?"
-msgstr "是否继续?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "屏保设置"
 
@@ -1537,6 +1534,9 @@ msgstr "无限制"
 msgid ""
 "Maximum depth scanned inside each ROM folder, to ignore subfolders with many files."
 msgstr "每个 ROM 文件夹内扫描的最大深度，用于忽略包含大量文件的子文件夹。"
+
+msgid "Do you want to proceed?"
+msgstr "是否继续?"
 
 msgid "THREADED LOADING"
 msgstr "线程载入中"
@@ -1797,29 +1797,6 @@ msgstr "删除"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "复制到空存档槽"
-
-msgid "GAME {} OF {} - {}"
-msgstr "游戏 {}/{} - {}"
-
-msgid "NO GAMES WERE SCRAPED."
-msgstr "未抓取任何游戏。"
-
-msgid "SCRAPING IN PROGRESS"
-msgstr "正在抓取"
-
-msgid "SYSTEM"
-msgstr "系统"
-
-msgid "STOP"
-msgstr "停止"
-
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "成功抓取 {} 个游戏！"
-
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "已跳过 {} 个游戏。"
 
 msgid "LAST DAY"
 msgstr "最近一天"
@@ -2224,9 +2201,6 @@ msgstr "使用自定义目录的子目录中的视频"
 msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "自定义视频文件扩展名"
 
-msgid "GOT IT!"
-msgstr "知道了！"
-
 msgid "INPUT MANUALLY"
 msgstr "手动输入"
 
@@ -2313,6 +2287,21 @@ msgstr "检测到多个全局热键"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "用户界面设置"
+
+msgid "0 DEGREES"
+msgstr "0度"
+
+msgid "90 DEGREES"
+msgstr "90度"
+
+msgid "180 DEGREES"
+msgstr "180度"
+
+msgid "270 DEGREES"
+msgstr "270度"
+
+msgid "SCREEN ROTATION"
+msgstr "屏幕旋转"
 
 msgid "BIOS SETTINGS"
 msgstr "BIOS设置"
@@ -2486,6 +2475,9 @@ msgstr "系统磁盘使用"
 msgid "DISK USAGE"
 msgstr "磁盘使用情况"
 
+msgid "SYSTEM"
+msgstr "系统"
+
 msgid "VIDEO DRIVER"
 msgstr "显卡驱动"
 
@@ -2650,21 +2642,6 @@ msgstr "设置显示器的分辨率."
 
 msgid "ROTATION"
 msgstr "旋转"
-
-msgid "0 DEGREES"
-msgstr "0度"
-
-msgid "90 DEGREES"
-msgstr "90度"
-
-msgid "180 DEGREES"
-msgstr "180度"
-
-msgid "270 DEGREES"
-msgstr "270度"
-
-msgid "SCREEN ROTATION"
-msgstr "屏幕旋转"
 
 msgid "LED HARDWARE"
 msgstr "LED硬件"
@@ -4099,6 +4076,72 @@ msgid ""
 msgstr ""
 "无法保存 MAC 地址：\n"
 "{}"
+
+msgid "Reloaded the games list..."
+msgstr "已重新加载游戏列表…"
+
+msgid "Please check the logs."
+msgstr "请检查日志."
+
+msgid "Adding drive to ignore list..."
+msgstr "将驱动器添加到忽略列表中…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "检测到游戏驱动器"
+
+msgid "DEVICE"
+msgstr "设备"
+
+msgid "MODEL"
+msgstr "型号"
+
+msgid "SIZE"
+msgstr "大小"
+
+msgid "MOUNT"
+msgstr "安装"
+
+msgid "Merge games from this drive partition now?"
+msgstr "现在从这个驱动器分区合并游戏吗?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(这也将适用于未来的启动)"
+
+msgid "Merge requested... Please wait."
+msgstr "合并请求中… 请稍候."
+
+msgid "MERGE FAILED"
+msgstr "合并失败"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "否, 这次忽略"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "否, 永远忽略"
+
+msgid "YES, MERGE DRIVE"
+msgstr "是的，合并驱动器"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "检测到新驱动器"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "是否格式化并将此硬盘用于游戏存储?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(所有现有数据将被清除)"
+
+msgid "Starting format process..."
+msgstr "正在启动格式化进程…"
+
+msgid "FORMAT FAILED"
+msgstr "格式化失败"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "是, 格式化并合并"
+
+msgid "NO, IGNORE"
+msgstr "否, 忽略"
 
 msgid "{} FREE OF {}"
 msgstr "可用 {}，共 {}"

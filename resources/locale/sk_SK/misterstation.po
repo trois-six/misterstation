@@ -95,12 +95,6 @@ msgstr "Hľadať"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "Beží hashovanie hry. Chcete ho zastaviť?"
 
-msgid "YES"
-msgstr "Áno"
-
-msgid "NO"
-msgstr "Nie"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "Žiadne hry vyhovujúce kritériu."
 
@@ -146,10 +140,6 @@ msgstr "OK"
 
 msgid "CLOSE"
 msgstr "Zatvoriť"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "Zrušiť"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -254,6 +244,10 @@ msgstr "Odstrániť"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "Spárovať Bluetooth zariadenie"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "Zrušiť"
+
 #. Batocera: PAIR
 msgid "pair"
 msgstr "Spárovať"
@@ -281,6 +275,9 @@ msgstr "Vytvoriť novú dynamickú kolekciu"
 
 msgid "OPTIONS"
 msgstr "Voľby"
+
+msgid "NO"
+msgstr "Nie"
 
 msgid "ALPHABETICALLY"
 msgstr "Abecedne"
@@ -611,6 +608,9 @@ msgstr "Nájsť podobné hry…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "Určite chcete vymazať túto položku?"
+
+msgid "YES"
+msgstr "Áno"
 
 msgid "GAME MEDIA"
 msgstr "Herné médiá"
@@ -1029,9 +1029,6 @@ msgstr "Systémová hlasitosť"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "Povoliť zvuky navigácie"
 
-msgid "Do you want to proceed?"
-msgstr "Chcete pokračovať?"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "Nastavenia šetriča obrazovky"
 
@@ -1248,6 +1245,9 @@ msgid ""
 "Reduces lag when scrolling through a fully scraped gamelist, increases boot time"
 msgstr ""
 "Znižuje oneskorenie pri prechádzaní vyhľadaným zoznamom hier, predlžuje čas spustenia"
+
+msgid "Do you want to proceed?"
+msgstr "Chcete pokračovať?"
 
 msgid "THREADED LOADING"
 msgstr "Súčasné načítavanie"
@@ -1481,9 +1481,6 @@ msgstr "Vymazať"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "Kopírovať do voľného slotu"
-
-msgid "SYSTEM"
-msgstr "Systém"
 
 msgid "LAST DAY"
 msgstr "Posledný deň"
@@ -1890,6 +1887,21 @@ msgstr "Zistil sa viac ako jeden globálny hotkey"
 msgid "USER INTERFACE SETTINGS"
 msgstr "Nastavenia užívateľského rozhrania"
 
+msgid "0 DEGREES"
+msgstr "0 stupňov"
+
+msgid "90 DEGREES"
+msgstr "90 stupňov"
+
+msgid "180 DEGREES"
+msgstr "180 stupňov"
+
+msgid "270 DEGREES"
+msgstr "270 stupňov"
+
+msgid "SCREEN ROTATION"
+msgstr "Otočenie obrazovky"
+
 msgid "BIOS SETTINGS"
 msgstr "Nastavenia BIOSu"
 
@@ -2065,6 +2077,9 @@ msgstr "Využitie disku systému"
 msgid "DISK USAGE"
 msgstr "Využitie disku"
 
+msgid "SYSTEM"
+msgstr "Systém"
+
 msgid "VIDEO DRIVER"
 msgstr "Video ovládač"
 
@@ -2229,21 +2244,6 @@ msgstr "Nastaví rozlíšenie obrazovky."
 
 msgid "ROTATION"
 msgstr "Otočenie"
-
-msgid "0 DEGREES"
-msgstr "0 stupňov"
-
-msgid "90 DEGREES"
-msgstr "90 stupňov"
-
-msgid "180 DEGREES"
-msgstr "180 stupňov"
-
-msgid "270 DEGREES"
-msgstr "270 stupňov"
-
-msgid "SCREEN ROTATION"
-msgstr "Otočenie obrazovky"
 
 msgid "LED HARDWARE"
 msgstr "LED hardvér"
@@ -2578,6 +2578,72 @@ msgstr "Hľadám..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batéria"
+
+msgid "Reloaded the games list..."
+msgstr "Znovu načítaný zoznam hier…"
+
+msgid "Please check the logs."
+msgstr "Prosím skontrolujte záznamy."
+
+msgid "Adding drive to ignore list..."
+msgstr "Pridávam disk do ignore listu…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "Zistil sa disk s hrou"
+
+msgid "DEVICE"
+msgstr "Zariadenie"
+
+msgid "MODEL"
+msgstr "Model"
+
+msgid "SIZE"
+msgstr "Veľkosť"
+
+msgid "MOUNT"
+msgstr "Pripojiť"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Zlúčiť hry z tohto oddielu teraz?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Toto sa použije aj pri ďalších spusteniach)"
+
+msgid "Merge requested... Please wait."
+msgstr "Požadované zlúčenie… prosím čakajte."
+
+msgid "MERGE FAILED"
+msgstr "Zlúčenie zlyhalo"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "Nie, ignorovať teraz"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "Nie, ignorovať navždy"
+
+msgid "YES, MERGE DRIVE"
+msgstr "Áno, zlúčiť disk"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "Zistil sa nový disk"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formátovať a pripraviť tento disk na uloženie hier?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(všetky existujúce dáta budú vymazané)"
+
+msgid "Starting format process..."
+msgstr "Spúšťam proces formátovania…"
+
+msgid "FORMAT FAILED"
+msgstr "Formátovanie zlyhalo"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "Áno, formátovať a zlúčiť"
+
+msgid "NO, IGNORE"
+msgstr "Nie, ignorovať"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

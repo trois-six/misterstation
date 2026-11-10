@@ -84,12 +84,6 @@ msgstr "ΑΝΑΖΗΤΗΣΗ"
 msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "ΤΟ HASHING ΤΟΥ ΠΑΙΧΝΙΔΙΟΥ ΕΚΤΕΛΕΙΤΑΙ. ΝΑ ΓΙΝΕΙ ΔΙΑΚΟΠΗ ;"
 
-msgid "YES"
-msgstr "ΝΑΙ"
-
-msgid "NO"
-msgstr "ΟΧΙ"
-
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "ΔΕΝ ΤΑΙΡΙΑΖΟΥΝ ΠΑΙΧΝΙΔΙΑ ΜΕ ΑΥΤΑ ΤΑ ΚΡΙΤΗΡΙΑ."
 
@@ -113,10 +107,6 @@ msgstr "ΕΝΤΑΞΕΙ"
 
 msgid "CLOSE"
 msgstr "ΚΛΕΙΣΙΜΟ"
-
-#. Batocera: CANCEL
-msgid "cancel"
-msgstr "ΑΚΥΡΩΣΗ"
 
 #. Batocera: RATING
 msgid "RATING:"
@@ -191,6 +181,10 @@ msgstr "ΑΦΑΙΡΕΣΗ"
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "ΖΕΥΞΗ ΣΥΣΚΕΥΗΣ BLUETOOTH"
 
+#. Batocera: CANCEL
+msgid "cancel"
+msgstr "ΑΚΥΡΩΣΗ"
+
 msgid "GAME COLLECTION SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΣΥΛΛΟΓΩΝ ΠΑΙΧΝΙΔΙΩΝ"
 
@@ -214,6 +208,9 @@ msgstr "ΔΗΜΙΟΥΡΓΙΑ ΝΕΑΣ ΔΥΝΑΜΙΚΗΣ ΣΥΛΛΟΓΗΣ"
 
 msgid "OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ"
+
+msgid "NO"
+msgstr "ΟΧΙ"
 
 msgid "ALPHABETICALLY"
 msgstr "ΑΛΦΑΒΗΤΙΚΑ"
@@ -475,6 +472,9 @@ msgstr "ΒΡΕΙΤΕ ΠΑΡΟΜΟΙΑ ΠΑΙΧΝΙΔΙΑ…"
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "ΕΙΣΤΕ ΣΙΓΟΥΡΟΣ ΠΩΣ ΘΕΛΕΤΕ ΝΑ ΔΙΑΓΡΑΨΕΤΕ ΑΥΤΟ ΤΟ ΑΝΤΙΚΕΙΜΕΝΟ ;"
+
+msgid "YES"
+msgstr "ΝΑΙ"
 
 msgid "GAME MEDIA"
 msgstr "ΜΕΣΑ ΠΑΙΧΝΙΔΙΟΥ"
@@ -758,9 +758,6 @@ msgstr "ΕΝΤΑΣΗ ΣΥΣΤΗΜΑΤΟΣ"
 msgid "ENABLE NAVIGATION SOUNDS"
 msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΗΧΩΝ ΠΛΟΗΓΗΣΗΣ"
 
-msgid "Do you want to proceed?"
-msgstr "Θελετε να επικυρωσετε ;"
-
 msgid "SCREENSAVER SETTINGS"
 msgstr "ΡΥΘΜΙΣΗΣ ΠΡΟΦΥΛΑΞΗΣ ΟΘΟΝΗΣ"
 
@@ -943,6 +940,9 @@ msgstr "ΒΕΛΤΙΣΤΟΠΟΙΗΣΕΙΣ"
 msgid "PRELOAD METADATA MEDIA ON BOOT"
 msgstr "ΠΡΟΦΟΡΤΩΣΗ ΜΕΤΑΔΕΔΟΜΕΝΩΝ ΚΑΤΑ ΤΗΝ ΕΚΚΙΝΗΣΗ"
 
+msgid "Do you want to proceed?"
+msgstr "Θελετε να επικυρωσετε ;"
+
 msgid "THREADED LOADING"
 msgstr "THREADED ΦΟΡΤΩΣΗ"
 
@@ -1115,9 +1115,6 @@ msgstr "ΔΙΑΓΡΑΦΗ"
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "ΑΝΤΙΓΡΑΦΗ ΣΕ ΕΛΕΥΘΕΡΟ SLOT"
-
-msgid "SYSTEM"
-msgstr "ΣΥΣΤΗΜΑ"
 
 msgid "LAST DAY"
 msgstr "ΤΕΛΕΥΤΑΙΑ ΗΜΕΡΑ"
@@ -1427,6 +1424,21 @@ msgstr "ΠΡΟΚΑΘΟΡΙΣΜΕΝΟ"
 msgid "USER INTERFACE SETTINGS"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΔΙΕΠΑΦΗΣ ΧΡΗΣΤΗ"
 
+msgid "0 DEGREES"
+msgstr "0 ΜΟΙΡΕΣ"
+
+msgid "90 DEGREES"
+msgstr "90 ΜΟΙΡΕΣ"
+
+msgid "180 DEGREES"
+msgstr "180 ΜΟΙΡΕΣ"
+
+msgid "270 DEGREES"
+msgstr "270 ΜΟΙΡΕΣ"
+
+msgid "SCREEN ROTATION"
+msgstr "ΠΕΡΙΣΤΡΟΦΗ ΟΘΟΝΗΣ"
+
 msgid "MISSING BIOS CHECK"
 msgstr "ΕΛΕΓΧΟΣ ΑΡΧΕΙΩΝ BIOS ΠΟΥ ΛΕΙΠΟΥΝ"
 
@@ -1538,6 +1550,9 @@ msgstr "ΧΡΗΣΗ ΔΙΣΚΟΥ (ΑΠΟ) ΧΡΗΣΤΗ"
 msgid "SYSTEM DISK USAGE"
 msgstr "ΧΡΗΣΗ ΔΙΣΚΟΥ (ΑΠΟ) ΣΥΣΤΗΜΑ"
 
+msgid "SYSTEM"
+msgstr "ΣΥΣΤΗΜΑ"
+
 msgid "VIDEO DRIVER"
 msgstr "ΟΔΗΓΟΣ ΒΙΝΤΕΟ"
 
@@ -1648,21 +1663,6 @@ msgstr "ΕΞΟΔΟΣ ΒΙΝΤΕΟ"
 
 msgid "ROTATION"
 msgstr "ΠΕΡΙΣΤΡΟΦΗ"
-
-msgid "0 DEGREES"
-msgstr "0 ΜΟΙΡΕΣ"
-
-msgid "90 DEGREES"
-msgstr "90 ΜΟΙΡΕΣ"
-
-msgid "180 DEGREES"
-msgstr "180 ΜΟΙΡΕΣ"
-
-msgid "270 DEGREES"
-msgstr "270 ΜΟΙΡΕΣ"
-
-msgid "SCREEN ROTATION"
-msgstr "ΠΕΡΙΣΤΡΟΦΗ ΟΘΟΝΗΣ"
 
 msgid "IP ADDRESS"
 msgstr "ΔΙΕΥΘΥΝΣΗ IP"
@@ -1877,6 +1877,10 @@ msgstr "Αναζητηση..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "ΜΠΑΤΑΡΙΑ"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Μοντελο"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

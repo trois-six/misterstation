@@ -294,34 +294,6 @@ msgid "WEB API KEY"
 msgstr "CHAVE DA API WEB"
 
 # machine translation, to review
-msgid "GAME {} OF {} - {}"
-msgstr "JOGO {} DE {} - {}"
-
-# machine translation, to review
-msgid "NO GAMES WERE SCRAPED."
-msgstr "NENHUMA MEDIA OBTIDA."
-
-# machine translation, to review
-msgid "SCRAPING IN PROGRESS"
-msgstr "PROCURA EM CURSO"
-
-# machine translation, to review
-msgid "STOP"
-msgstr "PARAR"
-
-# machine translation, to review
-msgid "{} GAME SUCCESSFULLY SCRAPED!"
-msgid_plural "{} GAMES SUCCESSFULLY SCRAPED!"
-msgstr[0] "MEDIA DE {} JOGO OBTIDA COM SUCESSO!"
-msgstr[1] "MEDIA DE {} JOGOS OBTIDA COM SUCESSO!"
-
-# machine translation, to review
-msgid "{} GAME SKIPPED."
-msgid_plural "{} GAMES SKIPPED."
-msgstr[0] "{} JOGO IGNORADO."
-msgstr[1] "{} JOGOS IGNORADOS."
-
-# machine translation, to review
 msgid "EUROPE"
 msgstr "EUROPA"
 
@@ -384,10 +356,6 @@ msgstr "OMX: CAMINHO DO FICHEIRO DE FONTE"
 # machine translation, to review
 msgid "OMX: PATH TO ITALIC FONT FILE"
 msgstr "OMX: CAMINHO DA FONTE ITÁLICA"
-
-# machine translation, to review
-msgid "GOT IT!"
-msgstr "ENTENDIDO!"
 
 # machine translation, to review
 msgid "CONTROLLERS"
