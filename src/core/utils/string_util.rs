@@ -314,6 +314,7 @@ pub fn scramble_bytes(input: &[u8], key: &[u8]) -> Vec<u8> {
 
 /// `scramble` on strings; a result that is not valid UTF-8 is decoded
 /// lossily (use [`scramble_bytes`] for binary data).
+#[cfg(test)]
 pub fn scramble(input: &str, key: &str) -> String {
     from_bytes(scramble_bytes(input.as_bytes(), key.as_bytes()))
 }

@@ -162,6 +162,7 @@ impl GuiComponentBase {
     }
 
     /// `clearChildren`.
+    #[cfg(test)]
     pub fn clear_children(&mut self) {
         self.children.clear();
     }

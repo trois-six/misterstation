@@ -477,6 +477,7 @@ impl TextureDataShared {
     }
 
     /// The 2x box steps the loaded pixels were reduced by.
+    #[cfg(test)]
     pub fn reduction(&self) -> u32 {
         self.lock().reduction
     }
@@ -600,6 +601,7 @@ impl TextureData {
     }
 
     /// `initFromRGBA` without the copy.
+    #[cfg(test)]
     pub fn init_from_rgba_vec(&self, data_rgba: Vec<u8>, width: usize, height: usize) -> bool {
         self.shared.init_from_rgba_vec(data_rgba, width, height)
     }
@@ -776,6 +778,7 @@ impl TextureData {
     }
 
     /// The 2x box steps the loaded pixels were reduced by.
+    #[cfg(test)]
     pub fn reduction(&self) -> u32 {
         self.shared.reduction()
     }

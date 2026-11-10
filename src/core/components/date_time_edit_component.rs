@@ -102,6 +102,7 @@ impl DateTimeEditComponent {
     ///    ago". Automatically updates as time marches on.
     ///
     /// The initial value is `Date`.
+    #[cfg(test)]
     pub fn set_display_mode(&mut self, mode: DisplayMode) {
         self.display_mode = mode;
         self.update_text_cache();
@@ -252,21 +253,25 @@ impl DateTimeEditComponent {
     }
 
     /// `mEditing`.
+    #[cfg(test)]
     pub fn is_editing(&self) -> bool {
         self.editing
     }
 
     /// `mEditIndex`.
+    #[cfg(test)]
     pub fn edit_index(&self) -> i32 {
         self.edit_index
     }
 
     /// `mCursorBoxes`: x, y, width, height of month, day and year.
+    #[cfg(test)]
     pub fn cursor_boxes(&self) -> &[Vec4] {
         &self.cursor_boxes
     }
 
     /// The text cache built by the last `updateTextCache`.
+    #[cfg(test)]
     pub fn text_cache(&self) -> Option<&TextCache> {
         self.text_cache.as_ref()
     }

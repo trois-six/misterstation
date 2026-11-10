@@ -213,6 +213,7 @@ impl StoryboardAnimator {
 
     /// Whether the storyboard never ends (its updates are capped at 30 per
     /// second).
+    #[cfg(test)]
     pub fn is_infinite(&self) -> bool {
         self.infinite
     }

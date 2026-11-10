@@ -339,11 +339,13 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
     }
 
     /// Whether the theme replaced the tiles with an `<itemTemplate>`.
+    #[cfg(test)]
     pub fn has_item_template(&self) -> bool {
         self.template.is_some()
     }
 
     /// The item template instance shown by each tile.
+    #[cfg(test)]
     pub fn template_instances(&self) -> Vec<ComponentRef> {
         self.template.as_ref().map_or(Vec::new(), |t| {
             t.instances.iter().map(|i| i.2.clone()).collect()
@@ -390,26 +392,31 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
     }
 
     /// The tiles (`mTiles`).
+    #[cfg(test)]
     pub fn tiles(&self) -> &[GridTileComponent] {
         &self.tiles
     }
 
     /// `mGridDimension` (including the extra rows or columns).
+    #[cfg(test)]
     pub fn grid_dimension(&self) -> Vec2i {
         self.grid_dimension
     }
 
     /// `mStartPosition`.
+    #[cfg(test)]
     pub fn start_position(&self) -> i32 {
         self.start_position
     }
 
     /// `mTileSize`.
+    #[cfg(test)]
     pub fn tile_size(&self) -> Vec2 {
         self.tile_size
     }
 
     /// `mLastRowPartial`.
+    #[cfg(test)]
     pub fn last_row_partial(&self) -> bool {
         self.last_row_partial
     }

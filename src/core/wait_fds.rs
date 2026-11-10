@@ -121,6 +121,7 @@ pub struct Watch {
 
 impl Watch {
     /// The watched descriptor.
+    #[cfg(test)]
     pub fn fd(&self) -> BorrowedFd<'_> {
         self.slot.fd.as_fd()
     }

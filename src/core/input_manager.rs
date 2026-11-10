@@ -59,9 +59,12 @@ use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
 use std::sync::{Mutex, PoisonError};
 
-use super::backend::keycodes::{SDLK_BACKSPACE, SDLK_DOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2};
-use super::backend::keycodes::{SDLK_F4, SDLK_LEFT, SDLK_LEFTBRACKET, SDLK_RETURN};
-use super::backend::keycodes::{SDLK_RIGHT, SDLK_RIGHTBRACKET, SDLK_UP};
+use super::backend::keycodes::{SDLK_BACKSPACE, SDLK_F4};
+#[cfg(test)]
+use super::backend::keycodes::{
+    SDLK_DOWN, SDLK_ESCAPE, SDLK_F1, SDLK_F2, SDLK_LEFT, SDLK_LEFTBRACKET, SDLK_RETURN, SDLK_RIGHT,
+    SDLK_RIGHTBRACKET, SDLK_UP,
+};
 use super::backend::{Event, EventSource, JoystickId, JoystickInfo};
 use super::cec_input;
 use super::input_config::{
@@ -1071,6 +1074,7 @@ pub fn guid_eq_ignoring_crc(a: &str, b: &str) -> bool {
 /// could be loaded from the inputmanager config file; allows the user to
 /// select to reconfigure in menus if this happens without having to delete
 /// es_input.cfg manually. (Private and never called in ES.)
+#[cfg(test)]
 pub fn load_default_kb_config() {
     let Some(cfg) = get_input_config_by_device(DEVICE_KEYBOARD) else {
         return;
@@ -1273,6 +1277,7 @@ pub fn get_num_configured_devices() -> i32 {
 }
 
 /// `getDeviceGUIDString`.
+#[cfg(test)]
 pub fn get_device_guid_string(device_id: i32) -> String {
     if device_id == DEVICE_KEYBOARD {
         return KEYBOARD_GUID_STRING.to_owned();

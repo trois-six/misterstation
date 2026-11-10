@@ -67,6 +67,7 @@ impl TabLabel {
     }
 
     /// The label.
+    #[cfg(test)]
     pub fn text(&self) -> &TextComponent {
         &self.text
     }
@@ -176,6 +177,7 @@ impl ComponentTab {
     }
 
     /// `moveCursor`.
+    #[cfg(test)]
     pub fn move_cursor(&mut self, amt: i32) -> bool {
         let ret = self.list_input(amt);
         self.list_input(0);
@@ -188,11 +190,13 @@ impl ComponentTab {
     }
 
     /// `getTotalTabWidth`.
+    #[cfg(test)]
     pub fn get_total_tab_width(&self) -> f32 {
         self.list.entries.iter().map(|e| tab_width(&e.data)).sum()
     }
 
     /// `getTabWidth(int row)`.
+    #[cfg(test)]
     pub fn get_tab_width(&self, row: i32) -> f32 {
         tab_width(&self.list.entries[row as usize].data)
     }
@@ -203,11 +207,13 @@ impl ComponentTab {
     }
 
     /// `mSelectorBarOffset`.
+    #[cfg(test)]
     pub fn selector_bar_offset(&self) -> f32 {
         self.selector_bar_offset
     }
 
     /// `mCameraOffset`.
+    #[cfg(test)]
     pub fn camera_offset(&self) -> f32 {
         self.camera_offset
     }

@@ -97,6 +97,7 @@ impl BusyComponent {
     }
 
     /// `reset`: reset to frame 0.
+    #[cfg(test)]
     pub fn reset(&mut self) {
         //mAnimation->reset();
     }

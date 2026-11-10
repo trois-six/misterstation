@@ -125,6 +125,7 @@ fn test_bit(bits: &[u8], bit: usize) -> bool {
     bits.get(bit / 8).is_some_and(|b| b >> (bit % 8) & 1 != 0)
 }
 
+#[cfg(test)]
 fn set_bit(bits: &mut [u8], bit: usize) {
     bits[bit / 8] |= 1 << (bit % 8);
 }
@@ -144,6 +145,7 @@ impl DeviceCaps {
     }
 
     /// Declares a key/button (for tests and fakes).
+    #[cfg(test)]
     pub fn with_key(mut self, code: usize) -> Self {
         set_bit(&mut self.ev, EV_KEY as usize);
         set_bit(&mut self.key, code);
@@ -151,6 +153,7 @@ impl DeviceCaps {
     }
 
     /// Declares an absolute axis with its `absinfo` (for tests and fakes).
+    #[cfg(test)]
     pub fn with_abs(mut self, code: usize, info: AbsInfo) -> Self {
         set_bit(&mut self.ev, EV_ABS as usize);
         set_bit(&mut self.abs, code);
@@ -159,6 +162,7 @@ impl DeviceCaps {
     }
 
     /// Declares a relative axis (for tests and fakes).
+    #[cfg(test)]
     pub fn with_rel(mut self, code: usize) -> Self {
         set_bit(&mut self.ev, EV_REL as usize);
         set_bit(&mut self.rel, code);

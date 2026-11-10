@@ -213,6 +213,7 @@ const NIL: u32 = u32::MAX;
 
 /// A node of ES's `mTextures` list.
 struct Node {
+    #[cfg(test)]
     key: TextureKey,
     data: Option<Rc<TextureData>>,
     /// Towards the front (more recently used).
@@ -309,6 +310,7 @@ impl Textures {
             return;
         }
         let node = Node {
+            #[cfg(test)]
             key,
             data: Some(data),
             prev: NIL,
@@ -591,6 +593,7 @@ impl TextureDataManager {
     }
 
     /// Keys from the most to the least recently used (ES's list order).
+    #[cfg(test)]
     pub fn keys_by_recency(&self) -> Vec<TextureKey> {
         let textures = self.textures.borrow();
         let mut keys: Vec<_> = textures.iter_from_back().map(|n| n.key).collect();

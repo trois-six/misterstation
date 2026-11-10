@@ -2322,6 +2322,7 @@ impl XmlDocument {
     }
 
     /// `document_element()`: the first top-level element.
+    #[cfg(test)]
     pub fn document_element(&self) -> Option<XmlNode<'_>> {
         self.children().find(|n| n.is_element())
     }
@@ -2508,6 +2509,7 @@ impl<'a> XmlNode<'a> {
     }
 
     /// `find_child_by_attribute(name, attr_name, attr_value)`.
+    #[cfg(test)]
     pub fn find_child_by_attribute(
         &self,
         name: &str,
@@ -2579,6 +2581,7 @@ impl<'a> XmlAttribute<'a> {
     }
 
     /// `as_float()`.
+    #[cfg(test)]
     pub fn as_float(self) -> f32 {
         as_float(self.value())
     }
@@ -2607,6 +2610,7 @@ impl<'a> XmlText<'a> {
     }
 
     /// `empty()`: no text node.
+    #[cfg(test)]
     pub fn is_empty(self) -> bool {
         self.node.is_none()
     }
@@ -2617,6 +2621,7 @@ impl<'a> XmlText<'a> {
     }
 
     /// `as_string(def)`.
+    #[cfg(test)]
     pub fn as_string<'d>(self, def: &'d str) -> &'d str
     where
         'a: 'd,
@@ -2625,6 +2630,7 @@ impl<'a> XmlText<'a> {
     }
 
     /// `as_int(def)`.
+    #[cfg(test)]
     pub fn as_int(self, def: i32) -> i32 {
         self.data().map_or(def, as_int)
     }

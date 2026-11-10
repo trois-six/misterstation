@@ -243,6 +243,7 @@ pub fn warm_directory_cache(path: &str) -> bool {
 }
 
 /// Whether `path`'s folder is listed (see [`warm_directory_cache`]).
+#[cfg(test)]
 pub fn is_directory_cached(path: &str) -> bool {
     LISTINGS_USED.load(Ordering::Acquire) && lock(&LISTINGS).contains_key(&*generic_path(path))
 }

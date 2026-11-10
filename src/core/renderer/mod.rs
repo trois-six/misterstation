@@ -370,6 +370,7 @@ impl Texture {
     }
 
     /// The 2x box steps these texels were reduced by (`OptimizeVRAM`).
+    #[cfg(test)]
     pub fn reduction(&self) -> u32 {
         self.full.get().2
     }
@@ -1107,6 +1108,7 @@ impl DisplayList {
         self.cmds.len()
     }
 
+    #[cfg(any(feature = "perf-stats", test))]
     pub fn is_empty(&self) -> bool {
         self.cmds.is_empty()
     }

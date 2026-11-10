@@ -159,6 +159,7 @@ pub fn thread_id() -> i32 {
 }
 
 /// Sends `sig` to this process (`kill(getpid(), sig)`).
+#[cfg(test)]
 pub fn raise_in_process(sig: libc::c_int) -> io::Result<()> {
     let sig = rustix::process::Signal::from_named_raw(sig)
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;

@@ -243,26 +243,31 @@ impl Sound {
     }
 
     /// `getData`: the converted samples (`AUDIO_S16` stereo 44.1 kHz).
+    #[cfg(test)]
     pub fn get_data(&self) -> Option<Arc<[u8]>> {
         self.lock_state().sample_data.clone()
     }
 
     /// `getPosition`, in bytes.
+    #[cfg(test)]
     pub fn get_position(&self) -> u32 {
         self.lock_state().get_position()
     }
 
     /// `getLength`, in bytes.
+    #[cfg(test)]
     pub fn get_length(&self) -> u32 {
         self.lock_state().get_length()
     }
 
     /// `getLengthMS`.
+    #[cfg(test)]
     pub fn get_length_ms(&self) -> u32 {
         length_ms(self.get_length())
     }
 
     /// The path the sound was loaded from (`mPath`).
+    #[cfg(test)]
     pub fn path(&self) -> String {
         self.lock_state().path.clone()
     }
@@ -322,6 +327,7 @@ fn load_sound_data(path: &str) -> Result<audio::wave::Wav, String> {
 }
 
 /// `getLengthMS`'s formula.
+#[cfg(test)]
 fn length_ms(sample_length: u32) -> u32 {
     //44100 samples per second, 2 channels (stereo)
     //I have no idea why the *0.75 is necessary, but otherwise it's inaccurate

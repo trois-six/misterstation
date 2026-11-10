@@ -113,6 +113,7 @@ impl DeviceMap {
     }
 
     /// The mapping's length.
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.map.len
     }

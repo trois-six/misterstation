@@ -902,6 +902,7 @@ impl ImageComponent {
     }
 
     /// `uncrop`.
+    #[cfg(test)]
     pub fn uncrop(&mut self) {
         self.crop(0.0, 0.0, 0.0, 0.0);
     }
@@ -1104,6 +1105,7 @@ impl ImageComponent {
     }
 
     /// The four vertices of the quad (triangle strip order), as last built.
+    #[cfg(test)]
     pub fn vertices(&self) -> &[Vertex; 4] {
         &self.vertices
     }
@@ -1865,6 +1867,7 @@ impl ImageComponent {
     }
 
     /// The playlist shown, if any.
+    #[cfg(test)]
     pub fn playlist(&self) -> Option<&Playlist> {
         self.bato.as_ref().and_then(|b| b.playlist.as_ref())
     }

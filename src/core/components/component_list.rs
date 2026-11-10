@@ -230,6 +230,7 @@ impl GroupHeaderComponent {
     }
 
     /// The label.
+    #[cfg(test)]
     pub fn text(&self) -> &str {
         self.text.text()
     }
@@ -540,11 +541,13 @@ impl ComponentList {
     }
 
     /// `mUpdateType`.
+    #[cfg(test)]
     pub fn update_type(&self) -> UpdateType {
         self.update_type
     }
 
     /// `setReadOnly` (Batocera): no selector bar, no input.
+    #[cfg(test)]
     pub fn set_read_only(&mut self, value: bool) {
         self.read_only = value;
     }
@@ -581,6 +584,7 @@ impl ComponentList {
     }
 
     /// `mScrollbar`, when the menu theme has one.
+    #[cfg(test)]
     pub fn scrollbar(&self) -> Option<&ScrollbarComponent> {
         self.scrollbar.as_deref()
     }
@@ -618,6 +622,7 @@ impl ComponentList {
     }
 
     /// `getCursorChangedCallback`.
+    #[cfg(test)]
     pub fn get_cursor_changed_callback(&self) -> Option<&CursorChangedCallback> {
         self.cursor_changed_callback.as_ref()
     }
@@ -726,16 +731,19 @@ impl ComponentList {
     }
 
     /// `mSelectorBarOffset`.
+    #[cfg(test)]
     pub fn selector_bar_offset(&self) -> f32 {
         self.selector_bar_offset
     }
 
     /// `mCameraOffset`.
+    #[cfg(test)]
     pub fn camera_offset(&self) -> f32 {
         self.camera_offset
     }
 
     /// `mFocused`.
+    #[cfg(test)]
     pub fn is_focused(&self) -> bool {
         self.focused
     }

@@ -39,13 +39,17 @@ impl PixelFormat {
     /// `XRGB8888`: the renderer's own layout, copied as is.
     pub const XRGB8888: Self = Self::new32(16, 8, 0, Bitfield::new(0, 0));
     /// `ARGB8888`.
+    #[cfg(test)]
     pub const ARGB8888: Self = Self::new32(16, 8, 0, Bitfield::new(24, 8));
     /// `ABGR8888`: bytes R, G, B, A in memory, what MiSTer_fb exposes in its
     /// default `8888 1` mode (red/blue swapped).
+    #[cfg(test)]
     pub const ABGR8888: Self = Self::new32(0, 8, 16, Bitfield::new(24, 8));
     /// `RGBA8888`.
+    #[cfg(test)]
     pub const RGBA8888: Self = Self::new32(24, 16, 8, Bitfield::new(0, 8));
     /// `RGB565`.
+    #[cfg(test)]
     pub const RGB565: Self = Self {
         bits_per_pixel: 16,
         red: Bitfield::new(11, 5),
@@ -54,6 +58,7 @@ impl PixelFormat {
         transp: Bitfield::new(0, 0),
     };
     /// `ARGB1555`.
+    #[cfg(test)]
     pub const ARGB1555: Self = Self {
         bits_per_pixel: 16,
         red: Bitfield::new(10, 5),
@@ -62,6 +67,7 @@ impl PixelFormat {
         transp: Bitfield::new(15, 1),
     };
     /// `RGB888` (24 bpp, bytes B, G, R in memory).
+    #[cfg(test)]
     pub const RGB888: Self = Self {
         bits_per_pixel: 24,
         red: Bitfield::new(16, 8),

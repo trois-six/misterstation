@@ -1673,6 +1673,7 @@ impl ThemeData {
     /// A variable like Batocera's `getVariable`: the theme's, the system
     /// map's, then (`batocera` dialect) the built-ins (`lang`, `screen.*`,
     /// `global.*`, `settings.*`...).
+    #[cfg(test)]
     pub fn get_variable_with_builtins(&self, name: &str) -> Option<Cow<'_, str>> {
         self.variable_value(name)
     }

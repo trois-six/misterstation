@@ -206,6 +206,7 @@ static FRAME_AT: AtomicU64 = AtomicU64::new(u64::MAX);
 /// Whether the main loop's next frame must be rendered by the power
 /// saver's own change tracking (see `frame_elision`): something animates
 /// ([`pause`], [`hold`]), or a [`wake_in`] deadline passed (taken).
+#[cfg(test)]
 pub fn frame_due() -> bool {
     if PAUSED.load(Ordering::Relaxed) || HOLDS.load(Ordering::Relaxed) > 0 {
         return true;
@@ -231,6 +232,7 @@ pub fn running_screen_saver(state: bool) {
 }
 
 /// `isScreenSaverActive`.
+#[cfg(test)]
 pub fn is_screen_saver_active() -> bool {
     test_lock::assert_read("power_saver::is_screen_saver_active");
     RUNNING_SCREEN_SAVER.load(Ordering::Relaxed)

@@ -198,6 +198,7 @@ impl WebImageComponent {
     }
 
     /// The image (to set its resize, max size, colors...).
+    #[cfg(test)]
     pub fn image(&self) -> &ImageComponent {
         &self.image
     }
@@ -209,17 +210,20 @@ impl WebImageComponent {
 
     /// `setOnImageLoaded`: called (deferred, after the frame) once the
     /// image set by [`set_image`](Self::set_image) is shown.
+    #[cfg(test)]
     pub fn set_on_image_loaded(&mut self, on_loaded: Option<OnLoaded>) {
         self.on_loaded = on_loaded;
     }
 
     /// True while a download is in progress or waits to be drawn.
+    #[cfg(test)]
     pub fn is_loading(&self) -> bool {
         self.request.is_some() || !self.url_to_load.is_empty()
     }
 
     /// The cache file of the current URL (empty when downloaded to memory
     /// or for a local path).
+    #[cfg(test)]
     pub fn local_file(&self) -> &str {
         &self.local_file
     }

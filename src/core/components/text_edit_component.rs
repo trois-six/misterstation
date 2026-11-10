@@ -171,6 +171,7 @@ impl TextEditComponent {
     }
 
     /// `isEditing`.
+    #[cfg(test)]
     pub fn is_editing(&self) -> bool {
         self.editing
     }
@@ -197,6 +198,7 @@ impl TextEditComponent {
     }
 
     /// Whether this is a password field.
+    #[cfg(test)]
     pub fn is_password(&self) -> bool {
         self.password
     }
@@ -356,6 +358,7 @@ impl TextEditComponent {
     }
 
     /// `mScrollOffset`.
+    #[cfg(test)]
     pub fn scroll_offset(&self) -> Vec2 {
         self.scroll_offset
     }

@@ -233,6 +233,7 @@ impl GridTileComponent {
     }
 
     /// `setImage(const std::shared_ptr<TextureResource>&)`.
+    #[cfg(test)]
     pub fn set_image_texture(&mut self, texture: Option<Rc<TextureResource>>) {
         self.image.borrow_mut().set_image_texture(texture);
         self.invalidate_batocera();
@@ -368,6 +369,7 @@ impl GridTileComponent {
     }
 
     /// The tile's own visibility flag (see [`Self::set_visible`]).
+    #[cfg(test)]
     pub fn is_tile_visible(&self) -> bool {
         self.visible
     }
@@ -477,26 +479,31 @@ impl GridTileComponent {
     }
 
     /// `mDefaultProperties`.
+    #[cfg(test)]
     pub fn default_properties(&self) -> &GridTileProperties {
         &self.default_properties
     }
 
     /// `mSelectedProperties`.
+    #[cfg(test)]
     pub fn selected_properties(&self) -> &GridTileProperties {
         &self.selected_properties
     }
 
     /// `mSelectedZoomPercent`.
+    #[cfg(test)]
     pub fn selected_zoom_percent(&self) -> f32 {
         self.selected_zoom_percent.get()
     }
 
     /// `mImage`.
+    #[cfg(test)]
     pub fn image(&self) -> &Rc<RefCell<ImageComponent>> {
         &self.image
     }
 
     /// `mBackground`.
+    #[cfg(test)]
     pub fn background(&self) -> &Rc<RefCell<NinePatchComponent>> {
         &self.background
     }

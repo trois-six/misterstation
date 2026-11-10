@@ -159,11 +159,13 @@ impl SliderComponent {
     }
 
     /// `mKnob`.
+    #[cfg(test)]
     pub fn knob(&self) -> &ImageComponent {
         &self.knob
     }
 
     /// `mValueCache`.
+    #[cfg(test)]
     pub fn value_cache(&self) -> Option<&TextCache> {
         self.value_cache.as_ref()
     }

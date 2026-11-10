@@ -74,8 +74,11 @@ pub fn smoother_step(left: f32, right: f32, x: f32) -> f32 {
 
 /// `Math::Scroll`: offsets for text marquees.
 pub mod scroll {
-    use super::{lerp, smoother_step};
+    use super::lerp;
+    #[cfg(test)]
+    use super::smoother_step;
 
+    #[cfg(test)]
     pub fn bounce(delay: f32, scroll_time: f32, current: f32, length: f32) -> f32 {
         if current < delay {
             0.0

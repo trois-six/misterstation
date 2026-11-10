@@ -786,6 +786,7 @@ pub fn tr_game_option(msgid: &str) -> &str {
 }
 
 /// Uses `catalog` as the current catalog (tests and tools).
+#[cfg(test)]
 pub fn set_catalog(catalog: Option<&'static Catalog>) {
     let rtl = catalog.is_some_and(|c| is_rtl_language(c.language()));
     current::set(catalog, rtl);

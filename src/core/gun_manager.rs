@@ -348,6 +348,7 @@ pub fn reload_settings() {
 }
 
 /// The guns (Batocera's `getGuns`).
+#[cfg(test)]
 pub fn guns() -> Vec<Gun> {
     with(|s| s.guns.clone())
 }

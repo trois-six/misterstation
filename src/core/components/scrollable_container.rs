@@ -72,11 +72,13 @@ impl ScrollableContainer {
     }
 
     /// `getScrollPos`.
+    #[cfg(test)]
     pub fn get_scroll_pos(&self) -> Vec2 {
         self.scroll_pos
     }
 
     /// `setScrollPos`.
+    #[cfg(test)]
     pub fn set_scroll_pos(&mut self, pos: Vec2) {
         self.scroll_pos = pos;
     }

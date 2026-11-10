@@ -81,17 +81,20 @@ impl AnimatedImageComponent {
     }
 
     /// `reset`: set to frame 0.
+    #[cfg(test)]
     pub fn reset(&mut self) {
         self.current_frame = 0;
         self.frame_accumulator = 0;
     }
 
     /// The index of the frame being shown.
+    #[cfg(test)]
     pub fn current_frame(&self) -> usize {
         self.current_frame
     }
 
     /// The number of loaded frames.
+    #[cfg(test)]
     pub fn frame_count(&self) -> usize {
         self.frames.len()
     }

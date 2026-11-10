@@ -320,6 +320,7 @@ impl Splash {
     }
 
     /// The progress text.
+    #[cfg(test)]
     pub fn text(&self) -> &str {
         self.text.text()
     }

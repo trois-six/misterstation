@@ -209,6 +209,7 @@ pub fn is_device(device_name: &str) -> bool {
 }
 
 /// Batocera's `isBiosOrDevice(name)`: a set hidden from arcade gamelists.
+#[cfg(test)]
 pub fn is_bios_or_device(name: &str) -> bool {
     is_bios(name) || is_device(name)
 }
@@ -996,11 +997,13 @@ impl ArcadeRoms {
     }
 
     /// The number of sets.
+    #[cfg(test)]
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
     /// Whether there is no set.
+    #[cfg(test)]
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
@@ -1256,21 +1259,25 @@ pub fn input_flags(name: &str, system_name: &str, is_arcade: bool) -> ArcadeRomT
 }
 
 /// Batocera's `isLightgun(name, systemName, isArcade)`.
+#[cfg(test)]
 pub fn is_lightgun(name: &str, system_name: &str, is_arcade: bool) -> bool {
     input_flags(name, system_name, is_arcade).contains(ArcadeRomType::LIGHTGUN)
 }
 
 /// Batocera's `isWheel(name, systemName, isArcade)`.
+#[cfg(test)]
 pub fn is_wheel(name: &str, system_name: &str, is_arcade: bool) -> bool {
     input_flags(name, system_name, is_arcade).contains(ArcadeRomType::WHEEL)
 }
 
 /// Batocera's `isTrackball(name, systemName, isArcade)`.
+#[cfg(test)]
 pub fn is_trackball(name: &str, system_name: &str, is_arcade: bool) -> bool {
     input_flags(name, system_name, is_arcade).contains(ArcadeRomType::TRACKBALL)
 }
 
 /// Batocera's `isSpinner(name, systemName, isArcade)`.
+#[cfg(test)]
 pub fn is_spinner(name: &str, system_name: &str, is_arcade: bool) -> bool {
     input_flags(name, system_name, is_arcade).contains(ArcadeRomType::SPINNER)
 }

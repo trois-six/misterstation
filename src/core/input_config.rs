@@ -246,10 +246,12 @@ impl InputConfig {
         &self.device_guid
     }
 
+    #[cfg(test)]
     pub fn get_vendor_id(&self) -> u16 {
         self.vendor_id.get()
     }
 
+    #[cfg(test)]
     pub fn get_product_id(&self) -> u16 {
         self.product_id.get()
     }

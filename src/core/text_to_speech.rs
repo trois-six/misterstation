@@ -243,6 +243,7 @@ pub fn enable(on: bool, announce: bool) -> bool {
 
 /// Batocera's `toogle`: the reader on if it was off and the other way
 /// around, announced. Returns whether it is on.
+#[cfg(test)]
 pub fn toggle() -> bool {
     enable(!is_enabled(), true)
 }

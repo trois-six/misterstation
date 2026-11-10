@@ -582,21 +582,25 @@ impl VideoBase {
     }
 
     /// Batocera's `getPlayAudio`.
+    #[cfg(test)]
     pub fn play_audio(&self) -> bool {
         self.play_audio
     }
 
     /// `mEffect`.
+    #[cfg(test)]
     pub fn effect(&self) -> VideoEffect {
         self.effect
     }
 
     /// `mLoops`.
+    #[cfg(test)]
     pub fn loops(&self) -> i32 {
         self.loops
     }
 
     /// `mEnabled`.
+    #[cfg(test)]
     pub fn is_enabled(&self) -> bool {
         self.enabled
     }
@@ -1211,6 +1215,7 @@ impl VideoBase {
     }
 
     /// `mIsPlaying`.
+    #[cfg(test)]
     pub fn is_playing(&self) -> bool {
         self.is_playing
     }
@@ -1232,11 +1237,13 @@ impl VideoBase {
     }
 
     /// `mStartDelayed`.
+    #[cfg(test)]
     pub fn is_start_delayed(&self) -> bool {
         self.start_delayed
     }
 
     /// `mFadeIn`.
+    #[cfg(test)]
     pub fn fade_in(&self) -> f32 {
         self.fade_in
     }
@@ -1257,11 +1264,13 @@ impl VideoBase {
     }
 
     /// `mVideoWidth` x `mVideoHeight`.
+    #[cfg(test)]
     pub fn video_size(&self) -> (u32, u32) {
         (self.video_width, self.video_height)
     }
 
     /// The embedded static image (`mStaticImage`).
+    #[cfg(test)]
     pub fn static_image(&self) -> &ImageComponent {
         &self.static_image
     }
@@ -1350,6 +1359,7 @@ impl VideoComponent {
     }
 
     /// The concrete player.
+    #[cfg(test)]
     pub fn player(&self) -> &dyn VideoPlayer {
         self.player.as_ref()
     }
@@ -1449,6 +1459,7 @@ impl VideoComponent {
     }
 
     /// Batocera's `isPaused`.
+    #[cfg(test)]
     pub fn is_paused(&self) -> bool {
         self.player.is_paused()
     }

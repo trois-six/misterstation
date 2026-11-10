@@ -1762,6 +1762,7 @@ impl TextCache {
     }
 
     /// Whether some glyph is marked for the extra color.
+    #[cfg(test)]
     pub fn has_extra(&self) -> bool {
         self.vertex_lists.iter().any(|l| !l.extra.is_empty())
     }

@@ -15,6 +15,7 @@
 pub const SDLK_SCANCODE_MASK: i32 = 1 << 30;
 
 /// `SDL_SCANCODE_TO_KEYCODE`.
+#[cfg(test)]
 pub const fn scancode_to_keycode(scancode: u16) -> i32 {
     scancode as i32 | SDLK_SCANCODE_MASK
 }
@@ -52,6 +53,7 @@ pub fn scancode_from_linux(code: u32) -> u16 {
 
 /// `SDL_GetDefaultKeyFromScancode`: the keycode of a scancode with SDL's
 /// default (US) keymap, the one in effect on KMSDRM / fbdev.
+#[cfg(test)]
 pub fn default_keycode(scancode: u16) -> i32 {
     DEFAULT_KEYMAP
         .get(scancode as usize)
@@ -61,11 +63,13 @@ pub fn default_keycode(scancode: u16) -> i32 {
 
 /// Evdev `KEY_*` code -> `SDL_Keycode`, as `event.key.keysym.sym` is
 /// computed by SDL2's evdev keyboard (`SDLK_UNKNOWN` if SDL ignores it).
+#[cfg(test)]
 pub fn keycode_from_linux(code: u32) -> i32 {
     default_keycode(scancode_from_linux(code))
 }
 
 /// `SDL_GetScancodeFromKey` with the default keymap.
+#[cfg(test)]
 pub fn scancode_from_keycode(keycode: i32) -> u16 {
     DEFAULT_KEYMAP
         .iter()
@@ -218,6 +222,7 @@ impl KeyboardState {
     }
 
     /// `SDL_ResetKeyboard`: releases every pressed key.
+    #[cfg(test)]
     pub fn reset(&mut self) -> Vec<KeyEvent> {
         let mut released = Vec::new();
         for sc in 0..scancode::NUM_SCANCODES as u16 {

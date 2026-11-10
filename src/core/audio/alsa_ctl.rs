@@ -453,11 +453,13 @@ impl SimpleElement {
     }
 
     /// The control's name.
+    #[cfg(test)]
     pub fn name(&self) -> &str {
         c_str(&self.id.name)
     }
 
     /// An element not backed by a device (tests of the volume math).
+    #[cfg(test)]
     pub fn detached(min: i64, max: i64, values: &[i64]) -> Self {
         let mut id = ElemId::zeroed();
         copy_name(&mut id.name, "Test Playback Volume");

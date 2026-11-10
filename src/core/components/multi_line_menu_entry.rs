@@ -185,6 +185,7 @@ impl MultiLineMenuEntry {
     }
 
     /// The label.
+    #[cfg(test)]
     pub fn get_text(&self) -> &str {
         self.text.text()
     }
@@ -206,16 +207,19 @@ impl MultiLineMenuEntry {
     }
 
     /// `mMultiLine`.
+    #[cfg(test)]
     pub fn is_multi_line(&self) -> bool {
         self.multi_line
     }
 
     /// The label and description components.
+    #[cfg(test)]
     pub fn texts(&self) -> (&TextComponent, &TextComponent) {
         (&self.text, &self.substring)
     }
 
     /// Whether the description is scrolling, and its offsets.
+    #[cfg(test)]
     pub fn marquee_offsets(&self) -> Option<(i32, i32)> {
         self.marquee.as_ref().map(|m| (m.offset, m.offset2))
     }

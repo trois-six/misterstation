@@ -351,6 +351,7 @@ impl MenuFrameShader {
     }
 
     /// The layer (`None` without a shader).
+    #[cfg(test)]
     pub fn layer(&self) -> Option<&MenuShaderLayer> {
         self.0.as_deref()
     }
@@ -758,6 +759,7 @@ impl MenuComponent {
     }
 
     /// The subtitle's text, if there is one.
+    #[cfg(test)]
     pub fn subtitle(&self) -> Option<String> {
         self.header.as_ref().and_then(|h| {
             h.borrow()
@@ -1144,6 +1146,7 @@ impl MenuComponent {
     }
 
     /// `setCursorToList`.
+    #[cfg(test)]
     pub fn set_cursor_to_list(&mut self) {
         let list: ComponentRef = self.list.clone();
         self.grid.borrow_mut().set_cursor_to(&list);
@@ -1200,6 +1203,7 @@ impl MenuComponent {
     }
 
     /// `mTabs`.
+    #[cfg(test)]
     pub fn tabs(&self) -> Option<&Rc<RefCell<ComponentTab>>> {
         self.tabs.as_ref().map(|t| &t.tabs)
     }
@@ -1210,11 +1214,13 @@ impl MenuComponent {
     }
 
     /// `mButtonGrid`.
+    #[cfg(test)]
     pub fn get_button_grid(&self) -> Option<&Rc<RefCell<ComponentGrid>>> {
         self.button_grid.as_ref()
     }
 
     /// `mButtons`.
+    #[cfg(test)]
     pub fn buttons(&self) -> &[Rc<RefCell<ButtonComponent>>] {
         &self.buttons
     }
@@ -1225,6 +1231,7 @@ impl MenuComponent {
     }
 
     /// `mGrid`.
+    #[cfg(test)]
     pub fn grid(&self) -> &Rc<RefCell<ComponentGrid>> {
         &self.grid
     }
@@ -1232,11 +1239,13 @@ impl MenuComponent {
     /// `mBackground`: the menu theme's frame (ES's `:/frame.png` by
     /// default, over which the `menuShader` layer is skipped while its
     /// colors are opaque).
+    #[cfg(test)]
     pub fn background(&self) -> &Rc<RefCell<NinePatchComponent>> {
         &self.background
     }
 
     /// The `menuShader` layer drawn under the frame (`None` without one).
+    #[cfg(test)]
     pub fn menu_shader(&self) -> Option<&MenuShaderLayer> {
         self.menu_shader.layer()
     }
@@ -1249,6 +1258,7 @@ impl MenuComponent {
     }
 
     /// Whether the menu's opening animation runs.
+    #[cfg(test)]
     pub fn is_opening(&self) -> bool {
         self.opening.is_some()
     }

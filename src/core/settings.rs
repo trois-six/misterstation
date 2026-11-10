@@ -1294,6 +1294,7 @@ pub fn reset() {
 }
 
 /// `loadFile`: merges `es_settings.cfg` into the current values.
+#[cfg(test)]
 pub fn load_file() {
     test_lock::assert_held("settings::load_file");
     let path = settings_path();

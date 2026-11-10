@@ -34,6 +34,7 @@ use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
 use crate::core::locale::tr;
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
+#[cfg(test)]
 use crate::core::renderer::effects::MenuShaderLayer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING, Font, font_size_large};
 use crate::core::resources::resource_manager;
@@ -363,16 +364,19 @@ impl GuiMsgBox {
     }
 
     /// `mButtons`.
+    #[cfg(test)]
     pub fn buttons(&self) -> &[Rc<RefCell<ButtonComponent>>] {
         &self.buttons
     }
 
     /// `mMsg`.
+    #[cfg(test)]
     pub fn msg(&self) -> &Rc<RefCell<TextComponent>> {
         &self.msg
     }
 
     /// `mImage`: the icon, if any.
+    #[cfg(test)]
     pub fn image(&self) -> Option<&Rc<RefCell<ImageComponent>>> {
         self.image.as_ref()
     }
@@ -478,6 +482,7 @@ impl GuiComponent for GuiMsgBox {
 
 impl GuiMsgBox {
     /// The `menuShader` layer drawn under the frame (`None` without one).
+    #[cfg(test)]
     pub fn menu_shader(&self) -> Option<&MenuShaderLayer> {
         self.menu_shader.layer()
     }

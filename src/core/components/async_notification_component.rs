@@ -169,6 +169,7 @@ pub struct AsyncNotificationComponent {
     fade_time: i32,
     fade_out_opacity: i32,
 
+    #[cfg(test)]
     full_size: Vec2,
 
     /// The menu theme's frame colors (`Background.color`,
@@ -236,6 +237,7 @@ impl AsyncNotificationComponent {
             fade_out: 0.0,
             fade_time: 0,
             fade_out_opacity: 0,
+            #[cfg(test)]
             full_size,
             frame_colors: (theme.background_color, theme.frame.center_color),
             bar_color: theme.text_color,
@@ -288,6 +290,7 @@ impl AsyncNotificationComponent {
     }
 
     /// `getFullSize`.
+    #[cfg(test)]
     pub fn get_full_size(&self) -> Vec2 {
         self.full_size
     }
@@ -298,11 +301,13 @@ impl AsyncNotificationComponent {
     }
 
     /// The bar's percent (`mPercent`).
+    #[cfg(test)]
     pub fn percent(&self) -> i32 {
         self.percent
     }
 
     /// The title, text and action lines.
+    #[cfg(test)]
     pub fn texts(&self) -> (String, String, Option<String>) {
         (
             self.title.borrow().text().to_owned(),

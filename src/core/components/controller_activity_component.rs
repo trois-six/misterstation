@@ -275,6 +275,7 @@ impl ControllerActivityComponent {
     }
 
     /// `mView`.
+    #[cfg(test)]
     pub fn view(&self) -> u32 {
         self.view
     }

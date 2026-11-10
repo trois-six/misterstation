@@ -62,6 +62,7 @@ impl From<EventFd> for OwnedFd {
 
 /// Reads and resets the counter of the `eventfd` `fd` (see
 /// [`EventFd::take`]), for a descriptor owned elsewhere.
+#[cfg(test)]
 pub fn take(fd: BorrowedFd<'_>) -> Option<u64> {
     let mut value = [0u8; 8];
     match rustix::io::read(fd, &mut value) {

@@ -40,6 +40,7 @@ impl AsyncHandleBase {
     }
 
     /// `mError`.
+    #[cfg(test)]
     pub fn get_error(&self) -> &str {
         &self.error
     }

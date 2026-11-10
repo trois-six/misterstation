@@ -380,6 +380,7 @@ impl<T: 'static> CarouselComponent<T> {
     }
 
     /// `mCamOffset`.
+    #[cfg(test)]
     pub fn cam_offset(&self) -> f32 {
         self.cam_offset.get()
     }
@@ -393,16 +394,19 @@ impl<T: 'static> CarouselComponent<T> {
     }
 
     /// The carousel type.
+    #[cfg(test)]
     pub fn carousel_type(&self) -> CarouselType {
         self.carousel_type
     }
 
     /// The image the items show.
+    #[cfg(test)]
     pub fn image_source(&self) -> CarouselImageSource {
         self.image_source
     }
 
     /// `getLogo(index)`.
+    #[cfg(test)]
     pub fn get_logo(&self, index: i32) -> Option<ComponentRef> {
         usize::try_from(index)
             .ok()
@@ -411,6 +415,7 @@ impl<T: 'static> CarouselComponent<T> {
     }
 
     /// The number of items holding a component.
+    #[cfg(test)]
     pub fn live_logo_count(&self) -> usize {
         self.live.len()
     }

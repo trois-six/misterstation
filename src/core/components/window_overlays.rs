@@ -856,11 +856,13 @@ pub fn end_frame() {
 }
 
 /// The clock's text (tests and diagnostics).
+#[cfg(test)]
 pub fn clock_shown() -> Option<String> {
     with(|o| o.clock.as_ref().map(|c| c.text().to_owned())).flatten()
 }
 
 /// Whether the volume box is showing.
+#[cfg(test)]
 pub fn volume_showing() -> bool {
     with(|o| o.volume.as_ref().is_some_and(|v| v.is_showing())).unwrap_or(false)
 }

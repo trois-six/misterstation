@@ -95,11 +95,13 @@ impl Binding {
     }
 
     /// Whether the value is a single binding and nothing else.
+    #[cfg(test)]
     pub fn is_single(&self) -> bool {
         self.unique
     }
 
     /// The compiled expression, when the value parses as one.
+    #[cfg(test)]
     pub fn expression(&self) -> Option<&Expr> {
         self.expr.as_ref()
     }

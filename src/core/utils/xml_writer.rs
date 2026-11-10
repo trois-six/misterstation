@@ -156,6 +156,7 @@ impl Element {
 
     /// `attribute(name).set_value(value)`, appending the attribute when it
     /// does not exist. Chainable.
+    #[cfg(test)]
     pub fn set_attribute(&mut self, name: &str, value: impl Into<String>) -> &mut Self {
         match self.attributes.iter_mut().find(|a| a.name == name) {
             Some(a) => a.value = value.into(),
@@ -172,6 +173,7 @@ impl Element {
     }
 
     /// `child(name)`, mutable.
+    #[cfg(test)]
     pub fn child_mut(&mut self, name: &str) -> Option<&mut Element> {
         self.elements_mut().find(|e| e.name == name)
     }
@@ -182,6 +184,7 @@ impl Element {
     }
 
     /// The child elements, mutable.
+    #[cfg(test)]
     pub fn elements_mut(&mut self) -> impl Iterator<Item = &mut Element> {
         self.children.iter_mut().filter_map(Node::as_element_mut)
     }

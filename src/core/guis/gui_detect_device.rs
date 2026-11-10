@@ -49,6 +49,7 @@ pub struct GuiDetectDevice {
     title: Rc<RefCell<TextComponent>>,
     msg1: Rc<RefCell<TextComponent>>,
     msg2: Rc<RefCell<TextComponent>>,
+    #[cfg(test)]
     device_info: Rc<RefCell<TextComponent>>,
     device_held: Rc<RefCell<TextComponent>>,
 
@@ -165,6 +166,7 @@ impl GuiDetectDevice {
             title,
             msg1,
             msg2,
+            #[cfg(test)]
             device_info,
             device_held,
             done_callback,
@@ -192,11 +194,13 @@ impl GuiDetectDevice {
     }
 
     /// `mDeviceInfo`.
+    #[cfg(test)]
     pub fn device_info(&self) -> &Rc<RefCell<TextComponent>> {
         &self.device_info
     }
 
     /// `mDeviceHeld`.
+    #[cfg(test)]
     pub fn device_held(&self) -> &Rc<RefCell<TextComponent>> {
         &self.device_held
     }

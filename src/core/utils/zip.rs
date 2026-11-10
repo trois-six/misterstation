@@ -324,6 +324,7 @@ impl<R: Read + Seek> Archive<R> {
     }
 
     /// The index of the member called `name`.
+    #[cfg(test)]
     pub fn find(&self, name: &str) -> Option<usize> {
         self.entries.iter().position(|e| e.name == name)
     }

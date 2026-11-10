@@ -116,6 +116,7 @@ impl MultiStateInput {
     }
 
     /// The watched button, as given to [`new`](Self::new).
+    #[cfg(test)]
     pub fn button_name(&self) -> &str {
         &self.button_name
     }

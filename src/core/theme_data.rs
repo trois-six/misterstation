@@ -58,7 +58,9 @@ pub use self::environment::{DialectSetting, ThemeEnvironment, environment, set_e
 use self::model::{ElementExt, ThemeExt};
 pub use self::model::{ExtraMode, ShaderSpec, ViewInfo};
 use self::shared::{Dedup, Interner, PropertyList};
-pub use self::storyboard::{Animation, AnimationKind, AnimationValue, Easing, Storyboard};
+#[cfg(test)]
+pub use self::storyboard::Easing;
+pub use self::storyboard::{Animation, AnimationKind, AnimationValue, Storyboard};
 use super::gui_component::ComponentRef;
 use super::math::{Vec2, Vec4};
 use super::settings;
@@ -290,6 +292,7 @@ impl ThemeElement {
 
     /// Whether any property is bound (the component must be re-bound on
     /// cursor changes).
+    #[cfg(test)]
     pub fn has_bindings(&self) -> bool {
         self.ext
             .as_ref()
@@ -297,6 +300,7 @@ impl ThemeElement {
     }
 
     /// The storyboard started by `event` (`""` at theme application).
+    #[cfg(test)]
     pub fn storyboard(&self, event: &str) -> Option<&Arc<Storyboard>> {
         let ext = self.ext.as_deref()?;
         ext.storyboards.iter().find(|sb| sb.event == event)
@@ -1301,6 +1305,7 @@ impl ThemeData {
     }
 
     /// The dialect this theme was parsed in.
+    #[cfg(test)]
     pub fn dialect(&self) -> ThemeDialect {
         self.dialect
     }

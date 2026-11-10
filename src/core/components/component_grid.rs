@@ -455,6 +455,7 @@ impl ComponentGrid {
     }
 
     /// `mLines`: the cell separators (two vertices per line).
+    #[cfg(test)]
     pub fn lines(&self) -> &[Vertex] {
         &self.lines
     }

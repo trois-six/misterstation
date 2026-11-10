@@ -249,6 +249,7 @@ pub fn add_reloadable(reloadable: Weak<dyn IReloadable>) {
 
 /// Number of entries in the reloadable list (expired ones included until
 /// the next [`unload_all`] / [`reload_all`]), for tests and diagnostics.
+#[cfg(test)]
 pub fn reloadable_count() -> usize {
     RELOADABLES.with(|r| r.borrow().len())
 }

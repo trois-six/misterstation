@@ -271,6 +271,7 @@ pub trait IListComponent {
     }
 
     /// `getSelectedName`.
+    #[cfg(test)]
     fn get_selected_name(&self) -> &str {
         let l = self.ilist();
         debug_assert!(l.size() > 0);

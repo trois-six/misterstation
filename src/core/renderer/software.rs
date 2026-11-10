@@ -96,6 +96,7 @@ impl SoftwareBackend {
         }
     }
 
+    #[cfg(test)]
     pub fn frame(&self) -> &[u32] {
         &self.frame
     }

@@ -111,6 +111,7 @@ impl Default for ViewInfo {
 
 impl ViewInfo {
     /// `isOfType`: the view is `view_type` or inherits it.
+    #[cfg(test)]
     pub fn is_of_type(&self, view_type: &str) -> bool {
         self.base_type == view_type || self.base_types.iter().any(|t| t == view_type)
     }

@@ -79,6 +79,7 @@ impl BakedTexture {
 
     /// Its size in texels (a source much larger than the display is
     /// reduced).
+    #[cfg(test)]
     pub fn size(&self) -> Vec2i {
         Vec2i::new(self.texture.width() as i32, self.texture.height() as i32)
     }
@@ -616,6 +617,7 @@ impl TextureResource {
     }
 
     /// The 2x box steps `OptimizeVRAM` reduced the loaded pixels by.
+    #[cfg(test)]
     pub fn reduction(&self) -> u32 {
         self.peek_data().map_or(0, |d| d.reduction())
     }
@@ -732,6 +734,7 @@ impl TextureResource {
     }
 
     /// The identity the texture data manager knows this texture by.
+    #[cfg(test)]
     pub fn key(&self) -> TextureKey {
         self.key
     }

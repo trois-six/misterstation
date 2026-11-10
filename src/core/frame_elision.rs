@@ -112,6 +112,7 @@ pub fn wake() {
 
 /// Whether a frame was asked for on this thread since the last rendered
 /// one.
+#[cfg(test)]
 pub fn is_requested() -> bool {
     STATE.with(|s| s.requested.get())
 }

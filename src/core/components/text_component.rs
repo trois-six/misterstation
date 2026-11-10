@@ -531,6 +531,7 @@ impl TextComponent {
     }
 
     /// The cache built by the last `onTextChanged`.
+    #[cfg(test)]
     pub fn text_cache(&self) -> Option<&TextCache> {
         self.text_cache.as_ref()
     }
@@ -909,6 +910,7 @@ impl TextComponent {
     }
 
     /// The marquee offsets (`mMarqueeOffset`, `mMarqueeOffset2`).
+    #[cfg(test)]
     pub fn marquee_offsets(&self) -> (i32, i32) {
         self.bato
             .as_ref()

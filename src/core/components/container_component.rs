@@ -29,6 +29,7 @@ impl ContainerComponent {
     }
 
     /// The themed children.
+    #[cfg(test)]
     pub fn children(&self) -> &[ComponentRef] {
         self.ext.as_ref().map_or(&[], |e| &e.children)
     }

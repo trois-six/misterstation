@@ -91,11 +91,13 @@ impl HelpComponent {
     }
 
     /// The prompts shown.
+    #[cfg(test)]
     pub fn prompts(&self) -> &[HelpPrompt] {
         &self.prompts
     }
 
     /// `mGrid`.
+    #[cfg(test)]
     pub fn grid(&self) -> Option<&Rc<RefCell<ComponentGrid>>> {
         self.grid.as_ref()
     }

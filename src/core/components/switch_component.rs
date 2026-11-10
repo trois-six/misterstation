@@ -83,6 +83,7 @@ impl SwitchComponent {
     }
 
     /// `mImage`.
+    #[cfg(test)]
     pub fn image(&self) -> &ImageComponent {
         &self.image
     }

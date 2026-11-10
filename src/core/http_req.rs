@@ -651,6 +651,7 @@ impl HttpReq {
 
     /// `isUrl`: "the worst guess": not an existing file and contains
     /// `http://`, `https://` or `www.`.
+    #[cfg(test)]
     pub fn is_url(s: &str) -> bool {
         //the worst guess
         !s.is_empty()
@@ -822,6 +823,7 @@ impl HttpReq {
     /// With [`new`](Self::new), any status is still a success (see the
     /// module docs); the scrapers use it to tell "not found" from other
     /// answers.
+    #[cfg(test)]
     pub fn get_response_code(&self) -> u16 {
         self.response_code
     }
@@ -847,6 +849,7 @@ impl HttpReq {
 
     /// Batocera's `getFilePath`: the file the body is streamed to, empty
     /// for a body kept in memory.
+    #[cfg(test)]
     pub fn get_file_path(&self) -> &str {
         &self.file_path
     }
@@ -877,6 +880,7 @@ impl HttpReq {
     /// Batocera's `getResponseHeaders`: the headers of the final response
     /// of a request made with options, names in lowercase, in the order
     /// received (Batocera also keeps those of the redirects).
+    #[cfg(test)]
     pub fn get_response_headers(&self) -> &[(String, String)] {
         &self.response_headers
     }

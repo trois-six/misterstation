@@ -367,6 +367,7 @@ pub fn is_sleeping() -> bool {
     with(|w| w.sleeping)
 }
 
+#[cfg(test)]
 pub fn set_allow_sleep(sleep: bool) {
     with(|w| w.allow_sleep = sleep);
 }

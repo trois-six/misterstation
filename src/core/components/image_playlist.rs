@@ -148,6 +148,7 @@ impl M3uPlaylist {
     }
 
     /// The images listed.
+    #[cfg(test)]
     pub fn paths(&self) -> &[String] {
         &self.paths
     }

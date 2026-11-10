@@ -407,6 +407,7 @@ impl Storyboard {
     }
 
     /// Whether the storyboard never ends.
+    #[cfg(test)]
     pub fn is_infinite(&self) -> bool {
         self.repeat == 0 || self.animations.iter().any(|a| a.repeat == 0)
     }

@@ -401,6 +401,7 @@ impl<T: Clone + 'static> OptionListComponent<T> {
     }
 
     /// `selectAll`.
+    #[cfg(test)]
     pub fn select_all(&mut self) {
         for e in &mut self.entries {
             e.selected = true;
@@ -526,6 +527,7 @@ impl<T: Clone + 'static> OptionListComponent<T> {
     }
 
     /// `mText`.
+    #[cfg(test)]
     pub fn text(&self) -> &Rc<RefCell<TextComponent>> {
         &self.text
     }

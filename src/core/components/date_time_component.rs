@@ -20,7 +20,9 @@ use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
 };
 use crate::core::locale::{self, tr};
-use crate::core::math::{Transform, Vec2, Vec3};
+#[cfg(test)]
+use crate::core::math::Vec3;
+use crate::core::math::{Transform, Vec2};
 use crate::core::resources::font::{Alignment, Font};
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::time_util::{self, DateTime, Duration};
@@ -102,6 +104,7 @@ impl DateTimeComponent {
 
     /// `DateTimeComponent(window, text, font, color, align, pos, size,
     /// bgcolor)`.
+    #[cfg(test)]
     pub fn new_ex(
         text: &str,
         font: Rc<Font>,
@@ -118,6 +121,7 @@ impl DateTimeComponent {
 
     /// `DateTimeComponent(window, text, font)` with ES's defaults (black,
     /// left aligned, at the origin, autosized, no background).
+    #[cfg(test)]
     pub fn with_text(text: &str, font: Rc<Font>) -> Self {
         Self::new_ex(
             text,

@@ -152,11 +152,13 @@ impl VolumeInfoComponent {
     }
 
     /// Whether the box is on screen (shown or fading out).
+    #[cfg(test)]
     pub fn is_showing(&self) -> bool {
         self.display_time >= 0
     }
 
     /// The text shown.
+    #[cfg(test)]
     pub fn label_text(&self) -> String {
         self.label.borrow().text().to_owned()
     }

@@ -159,6 +159,7 @@ impl ButtonComponent {
     }
 
     /// `setEnabled`.
+    #[cfg(test)]
     pub fn set_enabled(&mut self, enabled: bool) {
         self.enabled = enabled;
         self.update_image();
@@ -218,6 +219,7 @@ impl ButtonComponent {
     }
 
     /// `mBox`.
+    #[cfg(test)]
     pub fn nine_patch(&self) -> &NinePatchComponent {
         &self.r#box
     }

@@ -262,11 +262,13 @@ impl AnimatedImage {
     }
 
     /// The canvas size.
+    #[cfg(test)]
     pub fn size(&self) -> (usize, usize) {
         (self.width, self.height)
     }
 
     /// How long the current frame shows, in ms.
+    #[cfg(test)]
     pub fn delay(&self) -> i32 {
         self.delay
     }

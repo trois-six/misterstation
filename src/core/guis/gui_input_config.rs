@@ -517,21 +517,25 @@ impl GuiInputConfig {
     }
 
     /// `mList`.
+    #[cfg(test)]
     pub fn list(&self) -> &Rc<RefCell<ComponentList>> {
         &self.state.list
     }
 
     /// `mMappings`: the mapping text of each row.
+    #[cfg(test)]
     pub fn mappings(&self) -> &[Rc<RefCell<TextComponent>>] {
         &self.state.mappings
     }
 
     /// `mSubtitle2`.
+    #[cfg(test)]
     pub fn subtitle2(&self) -> &Rc<RefCell<TextComponent>> {
         &self.state.subtitle2
     }
 
     /// `mGrid`.
+    #[cfg(test)]
     pub fn grid(&self) -> &Rc<RefCell<ComponentGrid>> {
         &self.state.grid
     }

@@ -464,6 +464,7 @@ pub fn register_sound(sound: &Arc<Sound>) {
 }
 
 /// `unregisterSound`.
+#[cfg(test)]
 pub fn unregister_sound(sound: &Arc<Sound>) {
     get_instance();
     let mut sounds = lock(&SOUND_VECTOR);

@@ -897,6 +897,7 @@ fn box_pass(src: &[u64], dst: &mut [u64], w: usize, h: usize, r: usize, horizont
 /// Blurs a `0xFFRRGGBB` frame: reduced by `factor`, three box passes of
 /// radius `radius / factor` in each direction (about a gaussian), then
 /// upsampled bilinearly to the full size. Returns `w * h` pixels.
+#[cfg(test)]
 pub fn blur_frame(frame: &[u32], w: usize, h: usize, radius: f32, factor: usize) -> Vec<u32> {
     let all = Rect::new(0, 0, w as i32, h as i32);
     blur_area(frame, w, h, Vec2::new(radius, radius), factor, 1.0, all)
@@ -1171,6 +1172,7 @@ impl MenuBackgroundShader {
     }
 
     /// Bytes held by the cached screen.
+    #[cfg(test)]
     pub fn mem_usage(&self) -> usize {
         self.bytes
     }
@@ -1232,6 +1234,7 @@ impl MenuShaderLayer {
     /// `pos`, `size` (corner size `corner`), computing it at the first draw
     /// and again only when the frame's inside moves or changes size.
     /// `opacity` modulates it (Batocera's `0xFFFFFF00 | getOpacity()`).
+    #[cfg(test)]
     pub fn render(&mut self, pos: Vec2, size: Vec2, corner: Vec2, opacity: u8) {
         self.render_onto(pos, size, corner, opacity, pos, size);
     }
@@ -1330,6 +1333,7 @@ impl MenuShaderLayer {
     }
 
     /// Bytes held by the processed area.
+    #[cfg(test)]
     pub fn mem_usage(&self) -> usize {
         self.texture.as_ref().map_or(0, |t| t.mem_usage())
     }

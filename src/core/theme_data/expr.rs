@@ -752,6 +752,7 @@ impl Expr {
     }
 
     /// Whether the expression reads a `{ns:path}` binding.
+    #[cfg(test)]
     pub fn has_bindings(&self) -> bool {
         fn walk(n: &Node) -> bool {
             match n {

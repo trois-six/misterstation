@@ -34,6 +34,7 @@ use crate::core::locale::tr;
 use crate::core::math::Transform;
 use crate::core::math::{Vec2, Vec2i, Vec3};
 use crate::core::renderer;
+#[cfg(test)]
 use crate::core::renderer::effects::MenuShaderLayer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};
 use crate::core::settings;
@@ -130,6 +131,7 @@ impl GuiTextEditPopup {
     }
 
     /// `mMultiLine`.
+    #[cfg(test)]
     pub fn is_multi_line(&self) -> bool {
         match &self.popup {
             Popup::Es(p) => p.is_multi_line(),
@@ -138,6 +140,7 @@ impl GuiTextEditPopup {
     }
 
     /// The on-screen keyboard, when it is the popup.
+    #[cfg(test)]
     pub fn keyboard(&self) -> Option<&GuiTextEditPopupKeyboard> {
         match &self.popup {
             Popup::Keyboard(p) => Some(p),
@@ -146,6 +149,7 @@ impl GuiTextEditPopup {
     }
 
     /// ES's popup, when it is the popup.
+    #[cfg(test)]
     pub fn es(&self) -> Option<&EsTextEditPopup> {
         match &self.popup {
             Popup::Es(p) => Some(p),
@@ -213,6 +217,7 @@ pub struct EsTextEditPopup {
     text: Rc<RefCell<TextEditComponent>>,
     button_grid: Rc<RefCell<ComponentGrid>>,
 
+    #[cfg(test)]
     multi_line: bool,
     /// Batocera: the menu theme's `menuShader` under the frame.
     menu_shader: MenuFrameShader,
@@ -221,6 +226,7 @@ pub struct EsTextEditPopup {
 impl EsTextEditPopup {
     /// `GuiTextEditPopup(window, title, initValue, okCallback, multiLine)`
     /// with ES's default accept button text, "OK".
+    #[cfg(test)]
     pub fn new(title: &str, init_value: &str, ok_callback: OkCallback, multi_line: bool) -> Self {
         Self::new_ex(title, init_value, ok_callback, multi_line, tr("OK"))
     }
@@ -325,6 +331,7 @@ impl EsTextEditPopup {
             title,
             text,
             button_grid,
+            #[cfg(test)]
             multi_line,
             menu_shader: MenuFrameShader::from_menu_theme(),
         };
@@ -347,11 +354,13 @@ impl EsTextEditPopup {
     }
 
     /// `mMultiLine`.
+    #[cfg(test)]
     pub fn is_multi_line(&self) -> bool {
         self.multi_line
     }
 
     /// The `menuShader` layer drawn under the frame (`None` without one).
+    #[cfg(test)]
     pub fn menu_shader(&self) -> Option<&MenuShaderLayer> {
         self.menu_shader.layer()
     }

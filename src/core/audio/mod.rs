@@ -49,6 +49,7 @@ mod threaded;
 
 use std::sync::{Mutex, PoisonError};
 
+#[cfg(test)]
 use crate::core::test_lock;
 
 /// `SDL_AudioFormat`.
@@ -101,6 +102,7 @@ pub const fn audio_is_big_endian(x: AudioFormat) -> bool {
     x & AUDIO_MASK_ENDIAN != 0
 }
 /// `SDL_AUDIO_ISSIGNED`.
+#[cfg(test)]
 pub const fn audio_is_signed(x: AudioFormat) -> bool {
     x & AUDIO_MASK_SIGNED != 0
 }
@@ -222,6 +224,7 @@ static FACTORY_OVERRIDE: Mutex<Option<DeviceFactory>> = Mutex::new(None);
 
 /// Replaces the output backend selection of [`open_audio`] (tests, or a
 /// front end that brings its own output). `None` restores it.
+#[cfg(test)]
 pub fn set_device_factory(factory: Option<DeviceFactory>) {
     test_lock::assert_held("audio::set_device_factory");
     *FACTORY_OVERRIDE

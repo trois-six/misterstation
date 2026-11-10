@@ -932,6 +932,7 @@ impl GuiTextEditPopupKeyboard {
     }
 
     /// Whether the opening animation runs.
+    #[cfg(test)]
     pub fn is_opening(&self) -> bool {
         self.opening.is_some()
     }
@@ -942,21 +943,25 @@ impl GuiTextEditPopupKeyboard {
     }
 
     /// `mMultiLine`.
+    #[cfg(test)]
     pub fn is_multi_line(&self) -> bool {
         self.state.multi_line
     }
 
     /// `mShift`.
+    #[cfg(test)]
     pub fn is_shifted(&self) -> bool {
         self.state.shift.get()
     }
 
     /// `mAlt`.
+    #[cfg(test)]
     pub fn is_alted(&self) -> bool {
         self.state.alt.get()
     }
 
     /// The keyboard grid's cursor.
+    #[cfg(test)]
     pub fn keyboard_cursor(&self) -> Vec2i {
         self.keyboard_grid.borrow().cursor()
     }

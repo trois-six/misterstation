@@ -1253,6 +1253,7 @@ impl GridTileComponent {
     }
 
     /// The per-tile video component, once created.
+    #[cfg(test)]
     pub fn video(&self) -> Option<&Rc<RefCell<VideoComponent>>> {
         self.bato
             .as_ref()
@@ -1486,12 +1487,14 @@ impl GridTileComponent {
     }
 
     /// The label (batocera themes with a `gridtile` text).
+    #[cfg(test)]
     pub fn label(&self) -> Option<&TextComponent> {
         self.bato.as_ref().and_then(|b| b.label.as_deref())
     }
 
     /// The favorite flag image (batocera themes with a
     /// `gridtile.favorite`).
+    #[cfg(test)]
     pub fn favorite(&self) -> Option<&ImageComponent> {
         self.bato.as_ref().and_then(|b| b.favorite.as_deref())
     }
