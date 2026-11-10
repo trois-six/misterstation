@@ -1445,7 +1445,7 @@ impl SystemData {
             .collect();
         drop(doc);
         load_additional_config(&mut systems, &path);
-        assign_game_drive_roots(&mut systems);
+        assign_game_drive_roots(&mut systems, false);
 
         let system = systems
             .iter()
@@ -1594,7 +1594,7 @@ impl SystemData {
         };
 
         load_additional_config(&mut systems, &path);
-        assign_game_drive_roots(&mut systems);
+        assign_game_drive_roots(&mut systems, true);
 
         // Batocera's loadEsFeaturesFile: es_features.cfg is read again, on
         // its first use
@@ -2321,7 +2321,10 @@ fn expand_start_path(path: &str) -> String {
 /// ([`SystemEnvironmentData::roots`], see `mister::game_drives`), and what
 /// they were found with (`game_drives::set_loaded`). Nothing outside MiSTer
 /// mode.
-fn assign_game_drive_roots(systems: &mut [SystemNode]) {
+///
+/// `load_config` records what the lists were loaded with (`record`), a
+/// system loaded on its own (`load_system_named`) does not.
+fn assign_game_drive_roots(systems: &mut [SystemNode], record: bool) {
     use crate::app::mister::game_drives::{self, Choices, Layout, Loaded, Storages};
     let with_folders = |s: &SystemNode| s.mister.as_ref().is_some_and(|m| !m.folders.is_empty());
     if !crate::app::mister::framebuffer::is_mister() {
@@ -2329,14 +2332,16 @@ fn assign_game_drive_roots(systems: &mut [SystemNode]) {
     }
     let storages = Storages::scan(&Layout::current(), &Choices::load());
     // what the drive prompt and the mount watch compare with
-    game_drives::set_loaded(Loaded {
-        keys: storages.keys().to_vec(),
-        folders: systems
-            .iter()
-            .filter(|s| with_folders(s))
-            .map(|s| s.mister.as_ref().expect("filtered").folders.clone())
-            .collect(),
-    });
+    if record {
+        game_drives::set_loaded(Loaded {
+            keys: storages.keys().to_vec(),
+            folders: systems
+                .iter()
+                .filter(|s| with_folders(s))
+                .map(|s| s.mister.as_ref().expect("filtered").folders.clone())
+                .collect(),
+        });
+    }
     if storages.is_empty() {
         return;
     }
