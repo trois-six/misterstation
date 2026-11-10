@@ -1245,7 +1245,7 @@ mod ui_side {
         }
         let kind = media_kind(media)?;
         let query = ScraperQuery {
-            media_root: game.get_system().get_start_path().to_owned(),
+            media_root: game.storage_root().to_owned(),
             path: game.get_full_path(),
             ..ScraperQuery::default()
         };

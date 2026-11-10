@@ -2082,3 +2082,170 @@ fn a_system_loaded_by_name_outside_the_list() {
         Some(LoadSystemError::NotFound)
     );
 }
+
+/// A MiSTer with a USB drive (`/dev/sda1`, id `1111-2222`) for the game
+/// drives tests: returns the SD card's and the drive's games folders of
+/// NES.
+fn game_drives_mister(env: &Env) -> (String, String) {
+    use crate::app::mister::game_drives::{Layout, set_test_layout};
+    let base = std::path::Path::new(&env.root)
+        .parent()
+        .unwrap()
+        .join("mister");
+    let layout = Layout::under(&base);
+    fs::create_dir_all(layout.proc_dir.join("self")).unwrap();
+    fs::write(
+        layout.proc_dir.join("self/mounts"),
+        "/dev/mmcblk0p1 /media/fat exfat rw 0 0\n/dev/sda1 /media/usb0 exfat rw 0 0\n",
+    )
+    .unwrap();
+    fs::create_dir_all(layout.root.join("dev")).unwrap();
+    let mut sb = vec![0u8; 4096];
+    sb[3..11].copy_from_slice(b"EXFAT   ");
+    sb[100..104].copy_from_slice(&0x1111_2222u32.to_le_bytes());
+    fs::write(layout.root.join("dev/sda1"), sb).unwrap();
+    let sd = format!("{}/games/NES", layout.fat.to_str().unwrap());
+    let usb = format!("{}/usb0/games/NES", layout.media.to_str().unwrap());
+    fs::create_dir_all(&sd).unwrap();
+    fs::create_dir_all(&usb).unwrap();
+    fs::write(
+        format!("{}/.emulationstation/es_systems.cfg", env.home),
+        format!(
+            "<systemList><system><name>nes</name><fullname>NES</fullname><path>{sd}</path>\
+             <extension>.nes</extension><command>mister</command>\
+             <mister rbf=\"_Console/NES\" folder=\"NES\" type=\"f\" index=\"1\"/></system></systemList>"
+        ),
+    )
+    .unwrap();
+    crate::app::mister::framebuffer::set_test_is_mister(Some(true));
+    set_test_layout(Some(layout));
+    (sd, usb)
+}
+
+fn end_game_drives() {
+    crate::app::mister::framebuffer::set_test_is_mister(None);
+    crate::app::mister::game_drives::set_test_layout(None);
+}
+
+fn games_by_path(sys: &SystemDataRef) -> Vec<(String, String)> {
+    let mut v: Vec<(String, String)> = sys
+        .get_root_folder()
+        .get_files_recursive(FileType::Game.mask(), false)
+        .iter()
+        .map(|g| (g.get_path().to_owned(), g.get_name()))
+        .collect();
+    v.sort();
+    v
+}
+
+fn write_all(dir: &str, files: &[&str]) {
+    for f in files {
+        let p = format!("{dir}/{f}");
+        fs::create_dir_all(std::path::Path::new(&p).parent().unwrap()).unwrap();
+        fs::write(p, "").unwrap();
+    }
+}
+
+#[test]
+fn game_drives_union_precedence_and_gamelists() {
+    let env = setup();
+    settings::set_string("CollectionSystemsAuto", "");
+    settings::set_string("CollectionSystemsCustom", "");
+    collection_system_manager::ensure_init_for_tests();
+    let (sd, usb) = game_drives_mister(&env);
+    write_all(&sd, &["a.nes", "b.nes", "sub/c.nes"]);
+    write_all(&usb, &["a.nes", "d.nes", "sub/e.nes"]);
+    // each gamelist names its own games (a.nes on the SD card is the
+    // shadowed copy)
+    fs::write(
+        format!("{sd}/gamelist.xml"),
+        "<gameList><game><path>./a.nes</path><name>A sd</name></game>\
+         <game><path>./b.nes</path><name>B sd</name></game></gameList>",
+    )
+    .unwrap();
+    fs::write(
+        format!("{usb}/gamelist.xml"),
+        "<gameList><game><path>./a.nes</path><name>A usb</name></game>\
+         <game><path>./d.nes</path><name>D usb</name></game></gameList>",
+    )
+    .unwrap();
+
+    // the drive not merged: the SD card alone
+    assert!(SystemData::load_config(false));
+    let nes = find_system("nes");
+    assert!(!nes.get_system_env_data().has_several_roots());
+    assert_eq!(games_by_path(&nes).len(), 3);
+
+    // merged (YES on a former start)
+    fs::write(
+        format!("{}/.emulationstation/game_drives.cfg", env.home),
+        "merge 1111-2222\n",
+    )
+    .unwrap();
+    assert!(SystemData::load_config(false));
+    let nes = find_system("nes");
+    assert_eq!(nes.get_system_env_data().roots, [usb.clone(), sd.clone()]);
+    assert_eq!(
+        games_by_path(&nes),
+        [
+            (format!("{sd}/b.nes"), "B sd".to_owned()),
+            (format!("{sd}/sub/c.nes"), "c".to_owned()),
+            (format!("{usb}/a.nes"), "A usb".to_owned()),
+            (format!("{usb}/d.nes"), "D usb".to_owned()),
+            (format!("{usb}/sub/e.nes"), "e".to_owned()),
+        ]
+    );
+    // one "sub" folder, from the storage coming first
+    let root = nes.get_root_folder().clone();
+    let sub = root
+        .get_children()
+        .iter()
+        .find(|c| c.get_type() == FileType::Folder)
+        .cloned()
+        .unwrap();
+    assert_eq!(sub.get_path(), format!("{usb}/sub"));
+    assert_eq!(sub.get_children().len(), 2);
+    let e = sub
+        .get_children()
+        .iter()
+        .find(|g| g.get_file_name() == "e.nes")
+        .cloned()
+        .unwrap();
+    assert_eq!(e.storage_root(), usb);
+
+    // each change saved in its storage's gamelist, relative to it
+    for g in root.get_files_recursive(FileType::Game.mask(), true) {
+        let count = match g.get_file_name().as_str() {
+            "b.nes" => "3",
+            "c.nes" => "4",
+            "e.nes" => "5",
+            _ => continue,
+        };
+        g.metadata.borrow_mut().set("playcount", count);
+    }
+    update_gamelist(&nes);
+    wait_for_gamelist_writes();
+    let sd_list = fs::read_to_string(format!("{sd}/gamelist.xml")).unwrap();
+    let usb_list = fs::read_to_string(format!("{usb}/gamelist.xml")).unwrap();
+    assert!(sd_list.contains("<path>./b.nes</path>") && sd_list.contains("<playcount>3"));
+    assert!(sd_list.contains("<path>./sub/c.nes</path>"));
+    assert!(!sd_list.contains("e.nes"));
+    assert!(usb_list.contains("<path>./sub/e.nes</path>") && usb_list.contains("<playcount>5"));
+    assert!(!usb_list.contains("b.nes") && !usb_list.contains("c.nes"));
+    // the shadowed copy's entry stays in the SD card's gamelist
+    assert!(sd_list.contains("A sd"));
+
+    // the drive's folder alone is enough for the system to exist
+    fs::remove_dir_all(&sd).unwrap();
+    crate::core::utils::file_system_util::reset_exists_cache();
+    crate::core::utils::file_system_util::reset_directory_cache();
+    assert!(SystemData::load_config(false));
+    assert_eq!(games_by_path(&find_system("nes")).len(), 3);
+
+    // outside MiSTer mode: ES's single folder (gone)
+    crate::app::mister::framebuffer::set_test_is_mister(Some(false));
+    assert!(SystemData::load_config(false));
+    assert!(system_vector().iter().all(|s| s.get_name() != "nes"));
+    end_game_drives();
+    SystemData::delete_systems();
+}

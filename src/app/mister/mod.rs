@@ -10,7 +10,10 @@
 //! * [`framebuffer`]: taking and giving back the screen on the menu core
 //!   (virtual keyboard, F9/F12, `fb_cmd1`, console mode).
 //! * [`mgl`]: MGL documents as Main parses them.
-//! * [`cores`]: installed cores, date-suffixed `.rbf` lookup, games folders.
+//! * [`cores`]: installed cores, date-suffixed `.rbf` lookup.
+//! * [`game_drives`]: a system's games folders on the merged USB drives
+//!   and network shares (Batocera's merged drives), [`fs_probe`]: the
+//!   drives' file systems and ids, [`mounts`]: the mount table.
 //! * [`spec`]: the `<mister>` element of `es_systems.cfg`.
 //! * [`launcher`]: the MiSTer equivalent of `FileData::launchGame` and the
 //!   wait for the return to the menu core.
@@ -23,8 +26,11 @@
 pub mod command;
 pub mod cores;
 pub mod framebuffer;
+pub mod fs_probe;
+pub mod game_drives;
 pub mod launcher;
 pub mod mgl;
+pub mod mounts;
 pub mod power;
 pub mod spec;
 mod sys;

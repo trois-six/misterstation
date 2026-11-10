@@ -621,6 +621,7 @@ fn gamelists() {
             launch_command: "emu %ROM%".to_owned(),
             platform_ids: vec![platform_id::get_platform_id(platforms)],
             mister: None,
+            roots: Vec::new(),
         });
         let system = SystemData::new(&name, "Full Name", env, "nes", false);
         // Batocera leaves the hidden games out of the displayed games
@@ -877,6 +878,7 @@ fn gamelists() {
                     launch_command: "emu %ROM%".to_owned(),
                     platform_ids: vec![platform_id::get_platform_id(platforms)],
                     mister: None,
+                    roots: Vec::new(),
                 });
                 let ours_reread = SystemData::new(&reread, "Full Name", env, "nes", false);
                 eq_dumps(
@@ -971,6 +973,7 @@ fn gamelists() {
             launch_command: "x".to_owned(),
             platform_ids: vec![platform_id::get_platform_id("nes")],
             mister: None,
+            roots: Vec::new(),
         });
         let system = SystemData::new(&name, "Full Name", env, "nes", false);
         diff.eq(

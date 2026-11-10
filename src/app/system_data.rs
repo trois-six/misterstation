@@ -11,6 +11,12 @@
 //!   gamelist save) followed by dropping the `Rc`.
 //! * MiSTerStation addition: the optional `<mister>` element of a system is
 //!   parsed into [`SystemEnvironmentData::mister`] (see `docs/MISTER.md`).
+//! * MiSTerStation addition (game drives, MiSTer mode only): a system's
+//!   games are those of its `<path>` and of its games folders on the
+//!   merged USB drives and network shares ([`SystemEnvironmentData::roots`],
+//!   found by `mister::game_drives`), scanned in Main_MiSTer's order, the
+//!   first copy of a game kept; each folder keeps its own `gamelist.xml`
+//!   (see `gamelist`).
 //!
 //! # Batocera's system model
 //!
@@ -84,6 +90,11 @@ pub struct SystemEnvironmentData {
     pub platform_ids: Vec<PlatformId>,
     /// MiSTerStation: the `<mister>` element of the system, if any.
     pub mister: Option<MisterSpec>,
+    /// MiSTerStation (game drives): every folder the system's games are
+    /// in, `start_path` among them, in Main_MiSTer's search order, when
+    /// merged drives or network shares hold some; empty otherwise (ES:
+    /// `start_path` alone). See `mister::game_drives`.
+    pub roots: Vec<String>,
 }
 
 impl SystemEnvironmentData {
@@ -93,6 +104,32 @@ impl SystemEnvironmentData {
         self.search_extensions
             .iter()
             .any(|e| e.eq_ignore_ascii_case(extension))
+    }
+
+    /// The folders the system's games are in: [`Self::roots`], or
+    /// `start_path` alone.
+    pub fn storage_roots(&self) -> &[String] {
+        if self.roots.is_empty() {
+            std::slice::from_ref(&self.start_path)
+        } else {
+            &self.roots
+        }
+    }
+
+    /// Whether the system shows the games of several folders.
+    pub fn has_several_roots(&self) -> bool {
+        !self.roots.is_empty()
+    }
+
+    /// The folder of [`Self::storage_roots`] holding `path` (the deepest
+    /// one), `start_path` when none does: what its gamelist entries and
+    /// media paths are relative to.
+    pub fn root_of(&self, path: &str) -> &str {
+        self.roots
+            .iter()
+            .filter(|r| crate::app::mister::game_drives::is_within(path, r))
+            .max_by_key(|r| r.len())
+            .map_or(self.start_path.as_str(), String::as_str)
     }
 }
 
@@ -417,7 +454,11 @@ impl SystemData {
         let index_depth = self.get_index_directory_depth();
         let parse_gamelist_only = settings::get_bool("ParseGamelistOnly");
         if !parse_gamelist_only {
-            self.populate_folder(root, 0, index_depth, None);
+            if self.env_data.has_several_roots() {
+                self.populate_roots(root, index_depth);
+            } else {
+                self.populate_folder(root, 0, index_depth, None);
+            }
 
             // Not reproduced: Batocera stops here when the scan found
             // nothing, but ES adds the games the gamelist lists and the
@@ -1149,7 +1190,25 @@ impl SystemData {
             return;
         }
 
-        file_system_util::preload_file_system_cache(&self.env_data.start_path);
+        for root in self.env_data.storage_roots() {
+            file_system_util::preload_file_system_cache(root);
+        }
+    }
+
+    /// MiSTerStation (game drives): [`Self::populate_folder`] of each of
+    /// the system's folders ([`SystemEnvironmentData::roots`]), in
+    /// Main_MiSTer's order, into one tree: a game whose path under its
+    /// folder an earlier folder already has is left out (the copy Main's
+    /// file browser would open is kept), and the sub-folders of the same
+    /// name are one folder (its path is the first folder's). A folder that
+    /// is gone (a drive pulled out since the list was made) is skipped.
+    fn populate_roots(self: &Rc<Self>, root: &FileDataRef, max_depth: usize) {
+        for dir in &self.env_data.roots {
+            if !file_system_util::is_directory(dir) {
+                continue;
+            }
+            self.populate_folder_from(root, dir, 0, max_depth, None, true);
+        }
     }
 
     /// `populateFolder(folder, fileMap, depth, maxDepth)`: adds the games
@@ -1169,7 +1228,23 @@ impl SystemData {
         max_depth: usize,
         is_link: Option<bool>,
     ) {
-        let folder_path = folder.get_path();
+        let folder_path = folder.get_path().to_owned();
+        self.populate_folder_from(folder, &folder_path, depth, max_depth, is_link, false);
+    }
+
+    /// [`Self::populate_folder`] of the folder `folder_path` into the node
+    /// `folder` (MiSTerStation: another storage's folder of the same name
+    /// when `merge`; then the games and folders `folder` already has by
+    /// name are kept, see [`Self::populate_roots`]).
+    fn populate_folder_from(
+        self: &Rc<Self>,
+        folder: &FileDataRef,
+        folder_path: &str,
+        depth: usize,
+        max_depth: usize,
+        is_link: Option<bool>,
+        merge: bool,
+    ) {
         if is_link.is_none() && !file_system_util::is_directory(folder_path) {
             log::warn!("Error - folder with path \"{folder_path}\" is not a directory!");
             return;
@@ -1213,7 +1288,36 @@ impl SystemData {
             //fyi, folders *can* also match the extension and be added as games - this is mostly just to support higan
             //see issue #75: https://github.com/Aloshi/EmulationStation/issues/75
 
+            // game drives: what an earlier storage has under this name
+            let existing = if merge {
+                folder
+                    .get_children_by_filename()
+                    .get(file_system_util::get_file_name(file_path).as_str())
+                    .cloned()
+            } else {
+                None
+            };
+
             let mut is_game = false;
+            if let Some(existing) = &existing {
+                // the earlier storage's game (or a folder of the same name
+                // here and a game there) is kept; a folder is merged
+                if file_info.directory
+                    && existing.get_type() == FileType::Folder
+                    && !self.env_data.is_valid_extension(&extension)
+                    && (max_depth == 0 || depth < max_depth)
+                {
+                    self.populate_folder_from(
+                        existing,
+                        file_path,
+                        depth + 1,
+                        max_depth,
+                        Some(file_info.symlink),
+                        true,
+                    );
+                }
+                continue;
+            }
             if self.env_data.is_valid_extension(&extension) {
                 let new_game =
                     FileData::new_unnamed(FileType::Game, file_path, &self.env_data, self);
@@ -1277,7 +1381,14 @@ impl SystemData {
                 if !file_info.symlink {
                     new_folder.set_listed();
                 }
-                self.populate_folder(&new_folder, depth + 1, max_depth, Some(file_info.symlink));
+                self.populate_folder_from(
+                    &new_folder,
+                    file_path,
+                    depth + 1,
+                    max_depth,
+                    Some(file_info.symlink),
+                    merge,
+                );
 
                 //ignore folders that do not contain games
                 if new_folder.get_children_by_filename().is_empty() {
@@ -1334,6 +1445,7 @@ impl SystemData {
             .collect();
         drop(doc);
         load_additional_config(&mut systems, &path);
+        assign_game_drive_roots(&mut systems);
 
         let system = systems
             .iter()
@@ -1406,13 +1518,7 @@ impl SystemData {
             return None;
         }
 
-        //convert path to generic directory seperators
-        path = file_system_util::get_generic_path(&path);
-
-        //expand home symbol if the startpath contains ~
-        if path.starts_with('~') {
-            path.replace_range(..1, &file_system_util::get_home_path());
-        }
+        path = expand_start_path(&path);
 
         //create the system runtime environment data
         let env_data = Rc::new(SystemEnvironmentData {
@@ -1421,6 +1527,7 @@ impl SystemData {
             launch_command: cmd.clone(),
             platform_ids,
             mister: system.mister.clone(),
+            roots: system.roots.clone(),
         });
 
         let extra = SystemExtra {
@@ -1487,6 +1594,7 @@ impl SystemData {
         };
 
         load_additional_config(&mut systems, &path);
+        assign_game_drive_roots(&mut systems);
 
         // Batocera's loadEsFeaturesFile: es_features.cfg is read again, on
         // its first use
@@ -2185,12 +2293,54 @@ struct SystemNode {
     /// name).
     theme: Option<String>,
     mister: Option<MisterSpec>,
+    /// MiSTerStation (game drives): [`SystemEnvironmentData::roots`].
+    roots: Vec<String>,
     /// Batocera: `<manufacturer>`, `<release>`, `<hardware>`.
     metadata: SystemMetadata,
     /// Batocera: `<group>`.
     group: String,
     /// Batocera: `<emulators>`.
     emulators: Vec<EmulatorData>,
+}
+
+/// A system's `<path>` as its games' paths start: generic separators, `~`
+/// expanded (`loadSystem`).
+fn expand_start_path(path: &str) -> String {
+    //convert path to generic directory seperators
+    let mut path = file_system_util::get_generic_path(path);
+
+    //expand home symbol if the startpath contains ~
+    if path.starts_with('~') {
+        path.replace_range(..1, &file_system_util::get_home_path());
+    }
+    path
+}
+
+/// MiSTerStation (game drives): in MiSTer mode, the folders of each system
+/// with `<mister folder=...>` on the merged USB drives and network shares
+/// ([`SystemEnvironmentData::roots`], see `mister::game_drives`). Nothing
+/// outside MiSTer mode.
+fn assign_game_drive_roots(systems: &mut [SystemNode]) {
+    use crate::app::mister::game_drives::{Choices, Layout, Storages};
+    let with_folders = |s: &SystemNode| s.mister.as_ref().is_some_and(|m| !m.folders.is_empty());
+    if !crate::app::mister::framebuffer::is_mister() || !systems.iter().any(with_folders) {
+        return;
+    }
+    let storages = Storages::scan(&Layout::current(), &Choices::load());
+    if storages.is_empty() {
+        return;
+    }
+    for system in systems.iter_mut().filter(|s| with_folders(s)) {
+        let folders = &system.mister.as_ref().expect("filtered").folders;
+        system.roots = storages.roots_for(&expand_start_path(&system.path), folders);
+        if !system.roots.is_empty() {
+            log::info!(
+                "System \"{}\": games in {}",
+                system.name,
+                system.roots.join(", ")
+            );
+        }
+    }
 }
 
 /// `<mister>` of a system element (an invalid one is logged and ignored).
@@ -2226,6 +2376,7 @@ impl SystemNode {
             platform: text("platform"),
             theme: theme_text(system),
             mister: mister_spec(system),
+            roots: Vec::new(),
             metadata: SystemMetadata {
                 manufacturer: text("manufacturer"),
                 release_year: c_num::atoi(&text("release")),

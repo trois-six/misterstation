@@ -639,8 +639,7 @@ impl GuiMetaDataEd {
         let relative_root = scraper_params
             .game
             .get_source_file_data()
-            .get_system()
-            .get_start_path()
+            .storage_root()
             .to_owned();
         let shown_path = |path: &str| {
             if path.is_empty() {

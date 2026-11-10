@@ -171,6 +171,7 @@ impl Env {
             launch_command: "emu %ROM%".to_owned(),
             platform_ids: Vec::new(),
             mister: None,
+            roots: Vec::new(),
         });
         let sys = SystemData::new(name, &format!("{name} full"), env_data, name, false);
         with_system_vector(|v| v.push(sys.clone()));
@@ -196,6 +197,7 @@ impl Env {
             launch_command: "emu %ROM%".to_owned(),
             platform_ids,
             mister: None,
+            roots: Vec::new(),
         });
         let sys = SystemData::new(name, full_name, env_data, name, false);
         with_system_vector(|v| v.push(sys.clone()));

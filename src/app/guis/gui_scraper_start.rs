@@ -200,8 +200,14 @@ impl State {
         let folders: Vec<String> = systems
             .iter()
             .flat_map(|s| {
-                ["images", "videos", "manuals", "magazines"]
-                    .map(|f| format!("{}/{f}", s.get_start_path()))
+                // (game drives: every storage folder of the system)
+                s.get_system_env_data()
+                    .storage_roots()
+                    .iter()
+                    .flat_map(|root| {
+                        ["images", "videos", "manuals", "magazines"].map(|f| format!("{root}/{f}"))
+                    })
+                    .collect::<Vec<_>>()
             })
             .collect();
 

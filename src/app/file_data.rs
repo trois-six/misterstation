@@ -538,11 +538,12 @@ impl FileData {
     }
 
     /// The first of `<start path>/images/<display name><suffix>.png|.jpg`
-    /// that exists (ES's `extList` loops), or `""`.
+    /// that exists (ES's `extList` loops), or `""`. Game drives: in the
+    /// game's storage folder ([`FileData::storage_root`]).
     fn local_art(&self, suffix: &str) -> String {
         let name = self.get_display_name();
         for ext in IMAGE_EXTENSIONS {
-            let path = format!("{}/images/{name}{suffix}{ext}", self.env_data.start_path);
+            let path = format!("{}/images/{name}{suffix}{ext}", self.storage_root());
             if file_system_util::exists(&path) {
                 return path;
             }
@@ -561,7 +562,8 @@ impl FileData {
         }
 
         let name = self.get_display_name();
-        let start = &self.env_data.start_path;
+        // (game drives: the game's storage folder)
+        let start = self.storage_root();
         let dash = if kind.is_empty() { "" } else { "-" };
         for ext in extensions {
             let path = format!("{start}/images/{name}{dash}{kind}{ext}");
@@ -677,6 +679,14 @@ impl FileData {
     /// `getPath()`.
     pub fn get_path(&self) -> &str {
         &self.path
+    }
+
+    /// The folder of its system its path is under: `<path>`, or with game
+    /// drives (MiSTerStation) its storage's folder of the system. Its
+    /// gamelist entry, its media folders (`images/`...) and its media
+    /// paths are relative to it.
+    pub fn storage_root(&self) -> &str {
+        self.env_data.root_of(&self.path)
     }
 
     /// `getParent()`.
@@ -1770,7 +1780,8 @@ impl FileData {
         }
 
         let path: &str = &self.path;
-        if path.is_empty() || self.env_data.start_path == *path {
+        // (game drives: nor a storage's folder of the system)
+        if path.is_empty() || self.env_data.storage_roots().iter().any(|r| r == path) {
             return;
         }
 

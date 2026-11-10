@@ -1035,14 +1035,8 @@ impl MediaProbe {
             md.get("image").to_owned(),
         );
         drop(md);
-        let local_art_base =
-            (video.is_empty() || marquee.is_empty() || image.is_empty()).then(|| {
-                format!(
-                    "{}/images/{}",
-                    file.get_system_env_data().start_path,
-                    file.get_display_name()
-                )
-            });
+        let local_art_base = (video.is_empty() || marquee.is_empty() || image.is_empty())
+            .then(|| format!("{}/images/{}", file.storage_root(), file.get_display_name()));
         Self {
             video,
             marquee,

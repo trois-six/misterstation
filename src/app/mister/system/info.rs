@@ -33,6 +33,7 @@ use std::time::Duration;
 use super::{Roots, main_root_dir, net, read_line, read_small};
 use crate::app::emulation_station::{MISTERSTATION_VERSION_STRING, PROGRAM_BUILT_STRING};
 use crate::app::mister::framebuffer::FbMode;
+pub use crate::app::mister::mounts::{MountEntry, parse_mounts};
 
 /// Everything the information page shows.
 #[derive(Debug, Clone, PartialEq)]
@@ -317,48 +318,6 @@ pub fn parse_meminfo(text: &str) -> Option<MemInfo> {
 pub fn parse_uptime(text: &str) -> Option<Duration> {
     let secs: f64 = text.split_whitespace().next()?.parse().ok()?;
     (secs.is_finite() && secs >= 0.0).then(|| Duration::from_secs_f64(secs))
-}
-
-/// One line of `/proc/self/mounts`.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MountEntry {
-    pub source: String,
-    pub mount_point: String,
-    pub fs_type: String,
-}
-
-/// Parses `/proc/self/mounts`, decoding the octal escapes (`\040` for a
-/// space) of the first three fields.
-pub fn parse_mounts(text: &str) -> Vec<MountEntry> {
-    fn unescape(s: &str) -> String {
-        let b = s.as_bytes();
-        let mut out = Vec::with_capacity(b.len());
-        let mut i = 0;
-        while i < b.len() {
-            if b[i] == b'\\'
-                && i + 3 < b.len()
-                && b[i + 1..i + 4].iter().all(|c| (b'0'..=b'7').contains(c))
-            {
-                let v = (b[i + 1] - b'0') * 64 + (b[i + 2] - b'0') * 8 + (b[i + 3] - b'0');
-                out.push(v);
-                i += 4;
-            } else {
-                out.push(b[i]);
-                i += 1;
-            }
-        }
-        String::from_utf8_lossy(&out).into_owned()
-    }
-    text.lines()
-        .filter_map(|l| {
-            let mut f = l.split(' ');
-            Some(MountEntry {
-                source: unescape(f.next()?),
-                mount_point: unescape(f.next()?),
-                fs_type: unescape(f.next()?),
-            })
-        })
-        .collect()
 }
 
 /// The kind of drive a mount point is, for the drives Main uses.

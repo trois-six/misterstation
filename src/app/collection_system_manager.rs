@@ -666,6 +666,7 @@ pub fn init() {
         launch_command: String::new(),
         platform_ids: vec![PlatformId::PlatformIgnore],
         mister: None,
+        roots: Vec::new(),
     });
 
     let path = get_collections_folder();

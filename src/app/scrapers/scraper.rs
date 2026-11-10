@@ -169,7 +169,6 @@ impl ScraperQuery {
     pub fn new(params: &ScraperSearchParams) -> Self {
         let game = &params.game;
         let source = game.get_source_file_data();
-        let source_system = source.get_system();
         let path = game.get_full_path();
 
         let md = source.metadata.borrow();
@@ -192,7 +191,7 @@ impl ScraperQuery {
         Self {
             system_name: params.system.get_name().to_owned(),
             platform_ids: params.system.get_platform_ids().to_vec(),
-            media_root: source_system.get_start_path().to_owned(),
+            media_root: source.storage_root().to_owned(),
             file_name: game.get_file_name(),
             clean_name: game.get_clean_name(),
             display_name: game.get_display_name(),

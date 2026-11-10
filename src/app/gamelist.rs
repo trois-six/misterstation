@@ -57,7 +57,13 @@ fn find_or_create_file(
     r#type: FileType,
 ) -> Option<FileDataRef> {
     let root = system.get_root_folder();
-    let system_path = root.get_path();
+    let env = system.get_system_env_data();
+    // MiSTerStation (game drives): the folder of the storage holding it
+    let system_path = if env.has_several_roots() {
+        env.root_of(path)
+    } else {
+        root.get_path()
+    };
 
     // first, verify that path is within the system's root folder
     let (relative, contains) = file_system_util::remove_common_path(path, system_path, true);
@@ -127,9 +133,17 @@ fn find_or_create_file(
                 );
                 return None;
             }
-            // create folder filedata object
+            // create folder filedata object (game drives: in the storage
+            // of the game, whichever storage the folders above came from)
+            let parent_path = if env.has_several_roots() {
+                path_list[..i]
+                    .iter()
+                    .fold(system_path.to_owned(), |p, seg| p + "/" + seg)
+            } else {
+                tree_node.get_path().to_owned()
+            };
             let abs_path = file_system_util::resolve_relative_path(
-                &(tree_node.get_path().to_owned() + "/" + path_segment),
+                &(parent_path + "/" + path_segment),
                 system_path,
                 false,
                 true,
@@ -166,9 +180,18 @@ fn find_or_create_file(
 /// be dangling, and anything not listed (deeper than the scan, another
 /// spelling of the name) is still `stat`ed: same entries kept, same "does
 /// not exist!" lines.
+///
+/// Game drives: the node is looked up by the path under the storage
+/// holding `path`, and must be in that storage.
 fn find_listed_file(system: &SystemDataRef, path: &str) -> Option<FileDataRef> {
     let root = system.get_root_folder();
-    let (relative, contains) = file_system_util::remove_common_path(path, root.get_path(), true);
+    let env = system.get_system_env_data();
+    let base = if env.has_several_roots() {
+        env.root_of(path)
+    } else {
+        root.get_path()
+    };
+    let (relative, contains) = file_system_util::remove_common_path(path, base, true);
     if !contains {
         return None;
     }
@@ -180,7 +203,79 @@ fn find_listed_file(system: &SystemDataRef, path: &str) -> Option<FileDataRef> {
         let child = node.get_children_by_filename().get(segment).cloned()?;
         node = child;
     }
-    node.is_listed().then_some(node)
+    (node.is_listed() && (!env.has_several_roots() || env.root_of(node.get_path()) == base))
+        .then_some(node)
+}
+
+/// Game drives: whether the tree has, at `path`'s place under its storage's
+/// folder, the file of another storage (the copy Main's order keeps): the
+/// entry of `path` is then not loaded. Always false for a system of one
+/// folder.
+fn is_shadowed(system: &SystemDataRef, path: &str) -> bool {
+    let env = system.get_system_env_data();
+    if !env.has_several_roots() {
+        return false;
+    }
+    let base = env.root_of(path);
+    let (relative, contains) = file_system_util::remove_common_path(path, base, true);
+    if !contains {
+        return false;
+    }
+    let mut node = system.get_root_folder().clone();
+    for segment in relative.split('/').filter(|s| !s.is_empty()) {
+        let Some(child) = node.get_children_by_filename().get(segment).cloned() else {
+            return false;
+        };
+        node = child;
+    }
+    !Rc::ptr_eq(&node, system.get_root_folder()) && env.root_of(node.get_path()) != base
+}
+
+/// One `gamelist.xml` of a system: the one ES reads and writes
+/// (`getGamelistPath`, for the games of `<path>`), or, with game drives,
+/// the one next to the games of another storage's folder.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Part<'a> {
+    /// ES's: `<path>/gamelist.xml` or the home folder's.
+    Main,
+    /// `<folder>/gamelist.xml` of another storage's folder.
+    Storage(&'a str),
+}
+
+impl<'a> Part<'a> {
+    /// The gamelists of `system`: ES's, then those of its other storages
+    /// in Main_MiSTer's order.
+    fn all(system: &'a SystemData) -> impl Iterator<Item = Part<'a>> + 'a {
+        let env = system.get_system_env_data();
+        let start = env.start_path.as_str();
+        std::iter::once(Part::Main).chain(
+            env.roots
+                .iter()
+                .filter(move |r| r.as_str() != start)
+                .map(|r| Part::Storage(r.as_str())),
+        )
+    }
+
+    /// The folder its entries' paths are relative to.
+    fn root(self, system: &'a SystemData) -> &'a str {
+        match self {
+            Part::Main => system.get_start_path(),
+            Part::Storage(root) => root,
+        }
+    }
+
+    fn path(self, system: &SystemData, for_write: bool) -> String {
+        match self {
+            Part::Main => system.get_gamelist_path(for_write),
+            Part::Storage(root) => format!("{root}/gamelist.xml"),
+        }
+    }
+
+    /// Whether `file` is one of its games or folders.
+    fn holds(self, system: &SystemData, file: &FileData) -> bool {
+        let env = system.get_system_env_data();
+        !env.has_several_roots() || env.root_of(file.get_path()) == self.root(system)
+    }
 }
 
 /// `parseGamelist(system)`: loads gamelist.xml data into a system, then
@@ -200,12 +295,19 @@ pub fn parse_gamelist(system: &SystemDataRef) {
     }
 
     let xmlpath = system.get_gamelist_path(false);
-    parse_gamelist_file(system, &xmlpath);
+    parse_gamelist_file(system, &xmlpath, system.get_start_path());
     replay_gamelist_recovery(system, &xmlpath);
+
+    // MiSTerStation (game drives): the gamelist of each other storage's
+    // folder, for its games (no recovery entries: they are ES's gamelist's)
+    for part in Part::all(system).skip(1) {
+        parse_gamelist_file(system, &part.path(system, false), part.root(system));
+    }
 }
 
-/// ES's `parseGamelist` body: loads `xmlpath`'s entries into a system.
-fn parse_gamelist_file(system: &SystemDataRef, xmlpath: &str) {
+/// ES's `parseGamelist` body: loads `xmlpath`'s entries, relative to
+/// `relative_to`, into a system.
+fn parse_gamelist_file(system: &SystemDataRef, xmlpath: &str, relative_to: &str) {
     if !file_system_util::exists(xmlpath) {
         return;
     }
@@ -228,17 +330,21 @@ fn parse_gamelist_file(system: &SystemDataRef, xmlpath: &str) {
         return;
     };
 
-    load_gamelist_entries(system, root, false);
+    load_gamelist_entries(system, root, false, relative_to);
 }
 
 /// The entry loop of `parseGamelist` over the `<gameList>` element
-/// `root`. `replayed`: the entries come from recovery files, and their
-/// files stay marked changed so the next save writes them (Batocera's
-/// `setDirty`).
-fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bool) {
+/// `root`, whose paths are relative to `relative_to`. `replayed`: the
+/// entries come from recovery files, and their files stay marked changed
+/// so the next save writes them (Batocera's `setDirty`).
+fn load_gamelist_entries(
+    system: &SystemDataRef,
+    root: XmlNode<'_>,
+    replayed: bool,
+    relative_to: &str,
+) {
     let trust_gamelist = settings::get_bool("ParseGamelistOnly");
     let env_data = system.get_system_env_data().clone();
-    let relative_to = system.get_start_path();
 
     const TAG_LIST: [&str; 2] = ["game", "folder"];
     const TYPE_LIST: [FileType; 2] = [FileType::Game, FileType::Folder];
@@ -257,6 +363,12 @@ fn load_gamelist_entries(system: &SystemDataRef, root: XmlNode<'_>, replayed: bo
             };
             if !trust_gamelist && listed.is_none() && !file_system_util::exists(&path) {
                 log::warn!("File \"{path}\" does not exist! Ignoring.");
+                continue;
+            }
+            // game drives: the same game is in the tree from a storage
+            // coming first in Main's order
+            if listed.is_none() && is_shadowed(system, &path) {
+                log::debug!("File \"{path}\" is shadowed by another storage's copy");
                 continue;
             }
 
@@ -339,9 +451,12 @@ fn add_file_data_node(
     //create game and add to parent node
     let mut new_node = Element::new(tag);
 
+    // MiSTerStation (game drives): relative to its storage's folder
+    let relative_to = system.get_system_env_data().root_of(file.get_path());
+
     //write metadata
     let metadata = file.metadata.borrow();
-    metadata.append_to_xml(&mut new_node, true, system.get_start_path());
+    metadata.append_to_xml(&mut new_node, true, relative_to);
 
     // what the metadata does not hold of the replaced entry
     let (attributes, unknown) = match old {
@@ -381,12 +496,8 @@ fn add_file_data_node(
         //there's something useful in there so we'll keep the node, add the path
 
         // try and make the path relative if we can so things still work if we change the rom folder location in the future
-        let rel_path = file_system_util::create_relative_path(
-            file.get_path(),
-            system.get_start_path(),
-            false,
-            true,
-        );
+        let rel_path =
+            file_system_util::create_relative_path(file.get_path(), relative_to, false, true);
         new_node
             .prepend_child("path")
             .set_text(rel_path.split('\0').next().unwrap_or(""));
@@ -455,10 +566,48 @@ pub fn update_gamelist(system: &SystemData) {
         return;
     }
 
-    let xml_read_path = system.get_gamelist_path(false);
-    let Some((xml_content, num_updated)) =
-        rewrite_gamelist(system, &xml_read_path, [&changed_games, &changed_folders])
-    else {
+    if !system.get_system_env_data().has_several_roots() {
+        save_part(system, Part::Main, &changed_games, &changed_folders);
+        return;
+    }
+    // MiSTerStation (game drives): each storage's changes in its own
+    // gamelist
+    for part in Part::all(system) {
+        let games: Vec<FileDataRef> = changed_games
+            .iter()
+            .filter(|f| part.holds(system, f))
+            .cloned()
+            .collect();
+        let folders: Vec<FileDataRef> = changed_folders
+            .iter()
+            .filter(|f| part.holds(system, f))
+            .cloned()
+            .collect();
+        if !games.is_empty() || !folders.is_empty() {
+            save_part(system, part, &games, &folders);
+        } else if part == Part::Main {
+            gamelist_saved(system.get_name(), None);
+        }
+    }
+}
+
+/// Stages 2 and 3 of `updateGamelist` for the gamelist `part`: its file
+/// rewritten with the changed games and folders of its storage.
+fn save_part(
+    system: &SystemData,
+    part: Part<'_>,
+    changed_games: &[FileDataRef],
+    changed_folders: &[FileDataRef],
+) {
+    // the recovery entries are ES's gamelist's
+    let main = part == Part::Main;
+    let xml_read_path = part.path(system, false);
+    let Some((xml_content, num_updated)) = rewrite_gamelist(
+        system,
+        &xml_read_path,
+        part.root(system),
+        [changed_games, changed_folders],
+    ) else {
         return;
     };
 
@@ -466,7 +615,7 @@ pub fn update_gamelist(system: &SystemData) {
 
     if num_updated > 0 {
         //make sure the folders leading up to this path exist (or the write will fail)
-        let xml_write_path = system.get_gamelist_path(true);
+        let xml_write_path = part.path(system, true);
         file_system_util::create_directory(&file_system_util::get_parent(&xml_write_path));
 
         log::info!("Added/Updated {num_updated} entities in '{xml_read_path}'");
@@ -492,9 +641,11 @@ pub fn update_gamelist(system: &SystemData) {
                     system.get_name()
                 );
             } else {
-                gamelist_saved(system.get_name(), Some(xml_content.len()));
+                if main {
+                    gamelist_saved(system.get_name(), Some(xml_content.len()));
+                }
                 // ES bug fixed: the saved files are not changed any more
-                reset_changed_flags([&changed_games, &changed_folders]);
+                reset_changed_flags([changed_games, changed_folders]);
             }
             log::info!(
                 "Saved gamelist.xml for system \"{}\" in {} ms",
@@ -507,9 +658,13 @@ pub fn update_gamelist(system: &SystemData) {
             // avoid blocking the UI on slow NAS I/O.
             let sys_name = system.get_name().to_owned();
             // the recovery entries written from now on are for this content
-            let recovery = recovery_dir_if_any(&sys_name);
-            set_recovery_gamelist_size(&sys_name, xml_content.len());
-            let write_state = remember_async_write(&sys_name, [&changed_games, &changed_folders]);
+            let recovery = if main {
+                set_recovery_gamelist_size(&sys_name, xml_content.len());
+                recovery_dir_if_any(&sys_name)
+            } else {
+                None
+            };
+            let write_state = remember_async_write(&sys_name, [changed_games, changed_folders]);
 
             // Clean up finished futures
             let mut pending = lock_pending_writes();
@@ -562,10 +717,12 @@ pub fn update_gamelist(system: &SystemData) {
     } else {
         // nothing changed in memory: the recovery entries, if any, are
         // stale (Batocera)
-        gamelist_saved(system.get_name(), None);
+        if main {
+            gamelist_saved(system.get_name(), None);
+        }
         // ES bug fixed: nothing to write for them, the gamelist holds what
         // they hold
-        reset_changed_flags([&changed_games, &changed_folders]);
+        reset_changed_flags([changed_games, changed_folders]);
     }
 }
 
@@ -652,7 +809,8 @@ fn restore_unsaved_async_writes(system: &str) {
 const TAG_LIST: [&str; 2] = ["game", "folder"];
 
 /// Stage 2 of `updateGamelist`: the content of the gamelist at
-/// `xml_read_path` (an empty `<gameList>` when there is none) with the
+/// `xml_read_path` (an empty `<gameList>` when there is none, its paths
+/// relative to `relative_to`) with the
 /// entries of `changes` (games, then folders) removed and appended again
 /// from their metadata, and the number of entries written; `None`, after
 /// ES's logs, when the existing file cannot be read.
@@ -667,11 +825,10 @@ const TAG_LIST: [&str; 2] = ["game", "folder"];
 fn rewrite_gamelist(
     system: &SystemData,
     xml_read_path: &str,
+    relative_to: &str,
     changed_list: [&[FileDataRef]; 2],
 ) -> Option<(String, usize)> {
     let mut doc = XmlDocument::new();
-
-    let relative_to = system.get_start_path();
 
     if file_system_util::exists(xml_read_path) {
         //parse an existing file first
@@ -1028,7 +1185,7 @@ fn replay_gamelist_recovery(system: &SystemDataRef, xmlpath: &str) {
             continue;
         }
 
-        load_gamelist_entries(system, root, true);
+        load_gamelist_entries(system, root, true, system.get_start_path());
     }
 }
 
@@ -1124,13 +1281,13 @@ fn exists_now(path: &str) -> bool {
     !path.is_empty() && std::fs::metadata(path).is_ok()
 }
 
-/// The gamelist of `system` as a round-trip tree, for a tool (`tool`
+/// The gamelist `part` of `system` as a round-trip tree, for a tool (`tool`
 /// prefixes the log messages); `None` when there is none or it cannot be
 /// read. Pending asynchronous writes land first.
-fn load_gamelist_for_tool(system: &SystemData, tool: &str) -> Option<Document> {
+fn load_gamelist_for_tool(system: &SystemData, part: Part<'_>, tool: &str) -> Option<Document> {
     wait_for_gamelist_writes();
 
-    let xml_read_path = system.get_gamelist_path(false);
+    let xml_read_path = part.path(system, false);
     if !exists_now(&xml_read_path) {
         return None;
     }
@@ -1155,9 +1312,9 @@ fn load_gamelist_for_tool(system: &SystemData, tool: &str) -> Option<Document> {
 /// `gamelist.xml.old` (Batocera), then replaced atomically. The recovery
 /// entries are cleared like after any save, and the files still changed
 /// in memory are journaled again (their changes are not in this file).
-fn save_tool_gamelist(system: &SystemData, doc: &Document) -> bool {
+fn save_tool_gamelist(system: &SystemData, part: Part<'_>, doc: &Document) -> bool {
     //make sure the folders leading up to this path exist (or the write will fail)
-    let xml_write_path = system.get_gamelist_path(true);
+    let xml_write_path = part.path(system, true);
     file_system_util::create_directory(&file_system_util::get_parent(&xml_write_path));
 
     let old_xml = xml_write_path.clone() + ".old";
@@ -1174,6 +1331,10 @@ fn save_tool_gamelist(system: &SystemData, doc: &Document) -> bool {
             system.get_name()
         );
         return false;
+    }
+    // (the recovery entries are ES's gamelist's)
+    if part != Part::Main {
+        return true;
     }
     gamelist_saved(system.get_name(), Some(xml_content.len()));
 
@@ -1215,14 +1376,27 @@ fn save_bulk_change(system: &SystemData) {
 /// removes every root element without a `<path>` (a scraper's
 /// `<provider>` included), and clears the recovery entries even when
 /// nothing changed.
+///
+/// Game drives: each storage's gamelist is packed; an entry is kept when
+/// its file is in one of the system's folders.
 pub fn pack_gamelist(system: &SystemData) -> bool {
     if !system.is_game_system() || system.is_collection() {
         return false;
     }
-    let Some(mut doc) = load_gamelist_for_tool(system, "PackGamelist") else {
+    let mut written = false;
+    for part in Part::all(system) {
+        written |= pack_part(system, part);
+    }
+    written
+}
+
+/// [`pack_gamelist`] of the gamelist `part`.
+fn pack_part(system: &SystemData, part: Part<'_>) -> bool {
+    let Some(mut doc) = load_gamelist_for_tool(system, part, "PackGamelist") else {
         return false;
     };
-    let relative_to = system.get_start_path();
+    let relative_to = part.root(system);
+    let roots = system.get_system_env_data().storage_roots();
     let root = doc.child_mut("gameList").expect("checked when loaded");
 
     let mut dirty = false;
@@ -1239,9 +1413,10 @@ pub fn pack_gamelist(system: &SystemData) -> bool {
             .child("path")
             .map(|p| file_system_util::resolve_relative_path(p.text(), relative_to, false, true));
         let loadable = path.as_deref().is_some_and(|path| {
-            let (relative, contains) =
-                file_system_util::remove_common_path(path, relative_to, true);
-            contains && !relative.is_empty() && exists_now(path)
+            roots.iter().any(|folder| {
+                let (relative, contains) = file_system_util::remove_common_path(path, folder, true);
+                contains && !relative.is_empty()
+            }) && exists_now(path)
         });
         if !loadable {
             log::info!(
@@ -1271,7 +1446,7 @@ pub fn pack_gamelist(system: &SystemData) -> bool {
     if !dirty {
         return false;
     }
-    save_tool_gamelist(system, &doc)
+    save_tool_gamelist(system, part, &doc)
 }
 
 /// The media folders of a system's folder, listed on first use, for
@@ -1460,6 +1635,9 @@ fn overlapping_folders(a: &str, b: &str) -> bool {
 /// shared with another system that are its games; root elements other than
 /// `<game>` and `<folder>` are kept; the recovery entries are cleared only
 /// when the gamelist is written.
+///
+/// Game drives: each storage's gamelist is cleaned for the games of its
+/// folder (and its media folders), the results added up.
 pub fn cleanup_gamelist(system: &SystemDataRef) -> GamelistCleanup {
     let mut result = GamelistCleanup::default();
     if !system.is_game_system() || system.is_collection() {
@@ -1472,14 +1650,40 @@ pub fn cleanup_gamelist(system: &SystemDataRef) -> GamelistCleanup {
         );
         return result;
     };
-    let Some(mut doc) = load_gamelist_for_tool(system, "CleanupGamelist") else {
+    let all_files =
+        root_folder.get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false);
+    for part in Part::all(system) {
+        let files: Vec<FileDataRef> = all_files
+            .iter()
+            .filter(|f| part.holds(system, f))
+            .cloned()
+            .collect();
+        let r = cleanup_part(system, part, &files, &all_files);
+        result.removed_entries += r.removed_entries;
+        result.added_entries += r.added_entries;
+        result.relinked_media += r.relinked_media;
+        result.removed_media += r.removed_media;
+        result.deleted_files += r.deleted_files;
+        result.gamelist_written |= r.gamelist_written;
+    }
+    result
+}
+
+/// [`cleanup_gamelist`] of the gamelist `part`, whose games and folders
+/// are `files` (`all_files`: the system's).
+fn cleanup_part(
+    system: &SystemDataRef,
+    part: Part<'_>,
+    files: &[FileDataRef],
+    all_files: &[FileDataRef],
+) -> GamelistCleanup {
+    let mut result = GamelistCleanup::default();
+    let Some(mut doc) = load_gamelist_for_tool(system, part, "CleanupGamelist") else {
         return result;
     };
-    let start = system.get_start_path();
+    let start = part.root(system);
     let root = doc.child_mut("gameList").expect("checked when loaded");
 
-    let files =
-        root_folder.get_files_recursive(FileType::Game.mask() | FileType::Folder.mask(), false);
     let file_map: HashMap<&str, &FileDataRef> = files.iter().map(|f| (f.get_path(), f)).collect();
     // by canonical path, built on the first entry not found by its path
     let mut canonical_map: Option<HashMap<PathBuf, &FileDataRef>> = None;
@@ -1511,7 +1715,7 @@ pub fn cleanup_gamelist(system: &SystemDataRef) -> GamelistCleanup {
                 && overlapping_folders(other.get_start_path(), start)
         })
         .collect();
-    let shared_gamelist = system.get_gamelist_path(false) == format!("{start}/gamelist.xml");
+    let shared_gamelist = part.path(system, false) == format!("{start}/gamelist.xml");
     let others_files: HashSet<String> = others
         .iter()
         .filter(|other| shared_gamelist && other.get_start_path() == start)
@@ -1658,7 +1862,7 @@ pub fn cleanup_gamelist(system: &SystemDataRef) -> GamelistCleanup {
 
     // the media no game references: those of the gamelist, of the
     // metadata in memory, and of the other systems sharing the folder
-    for file in &files {
+    for file in all_files {
         media_of(file, &mut known_media);
     }
     for other in &others {
@@ -1698,7 +1902,7 @@ pub fn cleanup_gamelist(system: &SystemDataRef) -> GamelistCleanup {
     }
 
     if dirty {
-        result.gamelist_written = save_tool_gamelist(system, &doc);
+        result.gamelist_written = save_tool_gamelist(system, part, &doc);
     }
     result
 }
@@ -1810,7 +2014,8 @@ fn take_pending_write(path: &str) -> Option<JoinHandle<()>> {
 
 /// Blocks until the pending async writes of `system`'s gamelist have
 /// completed: those of either path `SystemData::get_gamelist_path` writes
-/// to (next to the games, or in `~/.emulationstation/gamelists`). Nothing
+/// to (next to the games, or in `~/.emulationstation/gamelists`), and
+/// those of its other storages (game drives). Nothing
 /// but a lock when no write is pending.
 fn wait_for_system_gamelist_writes(system: &SystemData) {
     let mine: Vec<(String, JoinHandle<()>)> = {
@@ -1821,9 +2026,16 @@ fn wait_for_system_gamelist_writes(system: &SystemData) {
         let next_to_games = system.get_root_folder().get_path().to_owned() + "/gamelist.xml";
         let local =
             crate::core::paths::user_es() + "/gamelists/" + system.get_name() + "/gamelist.xml";
+        // game drives: the other storages' gamelists
+        let storage_gamelists: Vec<String> = Part::all(system)
+            .skip(1)
+            .map(|part| part.path(system, true))
+            .collect();
         let (mine, others) = std::mem::take(&mut *pending)
             .into_iter()
-            .partition(|(path, _)| *path == next_to_games || *path == local);
+            .partition(|(path, _)| {
+                *path == next_to_games || *path == local || storage_gamelists.contains(path)
+            });
         *pending = others;
         mine
     };
@@ -1899,6 +2111,7 @@ mod tests {
                 launch_command: "emu %ROM%".to_owned(),
                 platform_ids: vec![platform_id::get_platform_id("nes")],
                 mister: None,
+                roots: Vec::new(),
             });
             SystemData::new("nes", "Nintendo", env, "nes", false)
         }
@@ -2034,7 +2247,7 @@ mod tests {
                 [&[][..], &folders[..]],
                 [&games[1..], &folders[..]],
             ] {
-                let fast = rewrite_gamelist(&system, &path, changes);
+                let fast = rewrite_gamelist(&system, &path, system.get_start_path(), changes);
                 let reference = rewrite_gamelist_with_document(&system, &path, changes);
                 assert_eq!(fast, reference, "{gamelist:?}");
                 assert!(fast.is_some_and(|(_, n)| n > 0));
@@ -2045,7 +2258,10 @@ mod tests {
         let system = env.system();
         let path = system.get_gamelist_path(false);
         let a = file(&system, "a.nes");
-        assert_eq!(rewrite_gamelist(&system, &path, [&[a][..], &[][..]]), None);
+        assert_eq!(
+            rewrite_gamelist(&system, &path, system.get_start_path(), [&[a][..], &[][..]]),
+            None
+        );
     }
 
     const ES_ONLY: &str = "<?xml version=\"1.0\"?>\n<gameList>\n\
@@ -2447,6 +2663,7 @@ mod tests {
             launch_command: "emu %ROM%".to_owned(),
             platform_ids: vec![platform_id::get_platform_id("arcade")],
             mister: None,
+            roots: Vec::new(),
         });
         let system = SystemData::new("arcade", "Arcade", env_data, "arcade", false);
         let name = |rel: &str| {
@@ -2689,6 +2906,7 @@ mod tests {
             launch_command: "emu %ROM%".to_owned(),
             platform_ids: vec![platform_id::get_platform_id("fds")],
             mister: None,
+            roots: Vec::new(),
         });
         let other = SystemData::new("fds", "Famicom Disk System", other_env, "fds", false);
         file(&other, "x.fds")
