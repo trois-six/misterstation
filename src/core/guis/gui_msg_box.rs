@@ -369,6 +369,14 @@ impl GuiMsgBox {
         &self.buttons
     }
 
+    /// MiSTerStation: `B` presses the button `index` (a box whose cancel
+    /// button is named neither OK nor NO, nor last).
+    pub fn set_back_button(&mut self, index: usize) {
+        if let Some(button) = self.buttons.get(index) {
+            self.accelerator_func = button.borrow().get_pressed_func();
+        }
+    }
+
     /// `mMsg`.
     #[cfg(test)]
     pub fn msg(&self) -> &Rc<RefCell<TextComponent>> {

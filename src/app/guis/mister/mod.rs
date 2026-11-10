@@ -3,11 +3,14 @@
 //! framework on the backends of `app::mister::system`. Compiled with the
 //! `mister-system` feature; the main menu shows them only when
 //! `mister::system::enabled()`. See `docs/porting/mister-system-menus.md`.
+//! [`game_drives`] is not a menu: Batocera's drive prompts, in MiSTer
+//! mode.
 
 pub mod bluetooth;
 pub mod controllers;
 pub(crate) mod countries;
 pub mod date_time;
+pub mod game_drives;
 pub mod info;
 pub mod ini_settings;
 pub(crate) mod live;

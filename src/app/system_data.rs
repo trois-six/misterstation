@@ -2318,15 +2318,25 @@ fn expand_start_path(path: &str) -> String {
 
 /// MiSTerStation (game drives): in MiSTer mode, the folders of each system
 /// with `<mister folder=...>` on the merged USB drives and network shares
-/// ([`SystemEnvironmentData::roots`], see `mister::game_drives`). Nothing
-/// outside MiSTer mode.
+/// ([`SystemEnvironmentData::roots`], see `mister::game_drives`), and what
+/// they were found with (`game_drives::set_loaded`). Nothing outside MiSTer
+/// mode.
 fn assign_game_drive_roots(systems: &mut [SystemNode]) {
-    use crate::app::mister::game_drives::{Choices, Layout, Storages};
+    use crate::app::mister::game_drives::{self, Choices, Layout, Loaded, Storages};
     let with_folders = |s: &SystemNode| s.mister.as_ref().is_some_and(|m| !m.folders.is_empty());
-    if !crate::app::mister::framebuffer::is_mister() || !systems.iter().any(with_folders) {
+    if !crate::app::mister::framebuffer::is_mister() {
         return;
     }
     let storages = Storages::scan(&Layout::current(), &Choices::load());
+    // what the drive prompt and the mount watch compare with
+    game_drives::set_loaded(Loaded {
+        keys: storages.keys().to_vec(),
+        folders: systems
+            .iter()
+            .filter(|s| with_folders(s))
+            .map(|s| s.mister.as_ref().expect("filtered").folders.clone())
+            .collect(),
+    });
     if storages.is_empty() {
         return;
     }

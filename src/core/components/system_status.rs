@@ -228,7 +228,7 @@ pub mod events {
 
     /// Reads every pending datagram; [`Seen::Changed`] when `matters` held
     /// for one (or one was lost).
-    fn drain(fd: BorrowedFd<'_>, matters: fn(&[u8]) -> bool) -> Seen {
+    pub fn drain(fd: BorrowedFd<'_>, matters: fn(&[u8]) -> bool) -> Seen {
         let mut buf = [0u8; 8192];
         let mut seen = Seen::Nothing;
         loop {

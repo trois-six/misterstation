@@ -7,6 +7,8 @@ use super::ioctl;
 
 /// `BLKFLSBUF`: `_IO(0x12, 97)`.
 const BLKFLSBUF: u32 = ioctl::io(0x12, 97);
+/// `BLKRRPART`: `_IO(0x12, 95)`.
+const BLKRRPART: u32 = ioctl::io(0x12, 95);
 /// `LOOP_CLR_FD`.
 const LOOP_CLR_FD: u32 = 0x4C01;
 /// `LOOP_CTL_GET_FREE`.
@@ -16,6 +18,12 @@ const LOOP_CTL_GET_FREE: u32 = 0x4C82;
 /// from the device (refused on a regular file).
 pub fn flush_buffers(fd: impl AsFd) -> io::Result<()> {
     ioctl::none(fd, BLKFLSBUF).map(|_| ())
+}
+
+/// `BLKRRPART`: makes the kernel read the disk's partition table again
+/// (refused while one of its partitions is in use, and on a regular file).
+pub fn reread_partitions(fd: impl AsFd) -> io::Result<()> {
+    ioctl::none(fd, BLKRRPART).map(|_| ())
 }
 
 /// `LOOP_CTL_GET_FREE` on `/dev/loop-control`: the number of a free loop
@@ -43,6 +51,8 @@ mod tests {
         assert_eq!(BLKFLSBUF, 0x1261);
         let file = tempfile::tempfile().unwrap();
         assert!(flush_buffers(&file).is_err());
+        assert_eq!(BLKRRPART, 0x125F);
+        assert!(reread_partitions(&file).is_err());
         assert!(loop_get_free(&file).is_err());
         assert!(loop_clear_fd(&file).is_err());
         assert!(loop_set_fd(&file, &file).is_err());

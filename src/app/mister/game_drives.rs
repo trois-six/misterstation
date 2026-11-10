@@ -416,6 +416,77 @@ fn find<'a>(names: &'a [String], name: &str, insensitive: bool) -> Option<&'a st
         .map(String::as_str)
 }
 
+/// The merged USB drives of a mount table (`choices`, or this session).
+fn merged_usb(layout: &Layout, choices: &Choices, mounts_text: &str) -> Vec<UsbMount> {
+    usb_mounts(mounts_text)
+        .into_iter()
+        .filter(|usb| match drive_id(layout, &usb.source) {
+            Some(id) => choices.get(&id) == Some(Choice::Merge),
+            None => is_merged_for_session(&usb.source),
+        })
+        .collect()
+}
+
+/// The network shares' mount points Main looks in.
+const SHARE_MOUNT_POINTS: [&str; 2] = ["/media/network", "/media/fat/cifs"];
+
+/// The merged storages mounted now, as `mount point<TAB>source` keys: the
+/// merged USB drives, and what is mounted on the shares' mount points.
+/// The lists are reloaded when they change ([`loaded_keys`]).
+pub fn merged_keys(layout: &Layout, choices: &Choices, mounts_text: &str) -> Vec<String> {
+    let entries = mounts::parse_mounts(mounts_text);
+    let mut keys: Vec<String> = merged_usb(layout, choices, mounts_text)
+        .iter()
+        .map(|u| format!("{}\t{}", u.mount_point, u.source))
+        .collect();
+    keys.extend(
+        entries
+            .iter()
+            .enumerate()
+            .filter(|(i, m)| {
+                SHARE_MOUNT_POINTS.contains(&m.mount_point.as_str())
+                    && mounts::is_visible(&entries, *i)
+            })
+            .map(|(_, m)| format!("{}\t{}", m.mount_point, m.source)),
+    );
+    keys
+}
+
+/// What the systems were last loaded with: the merged storages' keys
+/// ([`merged_keys`]) and the games folder names of every system with a
+/// `<mister>` element (each system's, in `es_systems.cfg`'s order).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Loaded {
+    pub keys: Vec<String>,
+    pub folders: Vec<Vec<String>>,
+}
+
+static LOADED: Mutex<Option<Loaded>> = Mutex::new(None);
+
+/// Records what the systems were loaded with (`SystemData::load_config`).
+pub fn set_loaded(loaded: Loaded) {
+    *LOADED.lock().unwrap_or_else(PoisonError::into_inner) = Some(loaded);
+}
+
+/// What the systems were last loaded with, in MiSTer mode.
+pub fn loaded() -> Option<Loaded> {
+    LOADED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .clone()
+}
+
+/// Replaces the keys of [`loaded`] (a reload is on its way).
+pub fn set_loaded_keys(keys: Vec<String>) {
+    if let Some(l) = LOADED
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_mut()
+    {
+        l.keys = keys;
+    }
+}
+
 /// The merged storages at one time (see the module docs), to find the
 /// systems' folders in.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -423,6 +494,8 @@ pub struct Storages {
     listings: Vec<Listing>,
     /// `/media/fat`, as `<path>` is compared with its candidates.
     fat: String,
+    /// [`merged_keys`] at the time of the scan.
+    keys: Vec<String>,
 }
 
 impl Storages {
@@ -433,14 +506,7 @@ impl Storages {
         let text = layout.read_mounts();
         let entries = mounts::parse_mounts(&text);
         let mut listings = Vec::new();
-        for usb in usb_mounts(&text) {
-            let merged = match drive_id(layout, &usb.source) {
-                Some(id) => choices.get(&id) == Some(Choice::Merge),
-                None => is_merged_for_session(&usb.source),
-            };
-            if !merged {
-                continue;
-            }
+        for usb in merged_usb(layout, choices, &text) {
             let insensitive = case_insensitive(&usb.fs_type);
             listings.extend(Listing::read(
                 path_text(&layout.map(&usb.mount_point)),
@@ -448,7 +514,7 @@ impl Storages {
                 insensitive,
             ));
         }
-        for real in ["/media/network", "/media/fat/cifs"] {
+        for real in SHARE_MOUNT_POINTS {
             let dir = layout.map(real);
             let insensitive = case_insensitive(&fs_type_of(&entries, real));
             listings.extend(Listing::read(path_text(&dir), &dir, insensitive));
@@ -456,7 +522,13 @@ impl Storages {
         Self {
             listings,
             fat: path_text(&layout.fat),
+            keys: merged_keys(layout, choices, &text),
         }
+    }
+
+    /// The merged storages' keys ([`merged_keys`]) at the time of the scan.
+    pub fn keys(&self) -> &[String] {
+        &self.keys
     }
 
     /// Whether no storage is merged (systems keep their `<path>` alone).
@@ -609,6 +681,10 @@ mod tests {
         fs::write(l.media.join("usb0/games/GBA"), b"").unwrap(); // a file
 
         let s = Storages::scan(&l, &merged());
+        assert_eq!(
+            s.keys(),
+            ["/media/usb0\t/dev/sda1", "/media/fat/cifs\t//nas/games"]
+        );
         let nes = s.roots_for(&format!("{fat}/games/NES"), &["NES".into()]);
         assert_eq!(
             nes,

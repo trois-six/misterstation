@@ -3,7 +3,9 @@
 //!
 //! The event sources of Batocera's overlays (the ALSA mixer's control
 //! events and `Volume.dat`'s inotify watch for the volume box, netlink
-//! sockets for the network and battery indicator) register their
+//! sockets for the network and battery indicator) and of the MiSTer game
+//! drives (`/proc/self/mounts`, polled for `POLLPRI` with
+//! [`watch_priority`], and the block devices' uevents) register their
 //! descriptor with [`watch`]. The descriptor then ends the main loop's
 //! wait when something relevant arrives, with no timer and, with the
 //! native backends, no thread:
@@ -25,8 +27,8 @@
 //! (the UI thread, or the helper thread): it drains the descriptor and
 //! tells whether the owner must look ([`Seen`]). A descriptor its filter
 //! accepted is left out of the polls until the UI thread has run its
-//! owner's callback ([`dispatch`], called by the window overlays at the
-//! start of each frame: every watch belongs to an overlay), so a readable
+//! owner's callback ([`dispatch`], called by the window at the start of
+//! each frame), so a readable
 //! descriptor never makes a wait loop spin, and the owner runs at a safe
 //! point of the frame.
 //!
@@ -72,6 +74,8 @@ pub type OnReady = fn(failed: bool);
 /// A watched descriptor.
 struct Slot {
     fd: OwnedFd,
+    /// What it is polled for: `POLLIN`, or `POLLPRI` ([`watch_priority`]).
+    events: libc::c_short,
     filter: Filter,
     on_ready: OnReady,
     /// Accepted by its filter, its callback not run yet: not polled.
@@ -84,6 +88,14 @@ impl Slot {
     /// Whether a poll includes the descriptor.
     fn pollable(&self) -> bool {
         !self.ready.load(Ordering::Acquire) && !self.failed.load(Ordering::Acquire)
+    }
+
+    /// Its entry of a `poll(2)` set.
+    fn poll_entry(&self) -> libc::pollfd {
+        libc::pollfd {
+            events: self.events,
+            ..sys::poll_entry(&self.fd)
+        }
     }
 
     /// Handles what `poll(2)` reported; true when the owner's callback is
@@ -157,7 +169,19 @@ thread_local! {
 /// dropped. `filter` runs when it is readable; `on_ready` on the UI thread
 /// at the next frame after the filter accepted something.
 pub fn watch(fd: OwnedFd, filter: Filter, on_ready: OnReady) -> Watch {
+    watch_events(fd, libc::POLLIN, filter, on_ready)
+}
+
+/// [`watch`] for `POLLPRI` instead of `POLLIN`: the descriptors that are
+/// always readable and flag a change with `POLLPRI` (`/proc/self/mounts`:
+/// a mount added or removed).
+pub fn watch_priority(fd: OwnedFd, filter: Filter, on_ready: OnReady) -> Watch {
+    watch_events(fd, libc::POLLPRI, filter, on_ready)
+}
+
+fn watch_events(fd: OwnedFd, events: libc::c_short, filter: Filter, on_ready: OnReady) -> Watch {
     let slot = Arc::new(Slot {
+        events,
         fd,
         filter,
         on_ready,
@@ -213,7 +237,7 @@ pub fn add_to_poll_set(pollfds: &mut Vec<libc::pollfd>) -> usize {
             slots
                 .iter()
                 .filter(|s| s.pollable())
-                .map(|s| sys::poll_entry(&s.fd)),
+                .map(|s| s.poll_entry()),
         );
         pollfds.len() - before
     })
@@ -330,7 +354,7 @@ impl Helper {
             }
             pollfds.clear();
             pollfds.push(sys::poll_entry(&self.control));
-            pollfds.extend(slots.iter().map(|s| sys::poll_entry(&s.fd)));
+            pollfds.extend(slots.iter().map(|s| s.poll_entry()));
             if let Err(e) = sys::poll(&mut pollfds, -1) {
                 if e.kind() == std::io::ErrorKind::Interrupted {
                     continue;
@@ -476,6 +500,7 @@ mod tests {
         let (owned, _) = fake();
         let slot = Arc::new(Slot {
             fd: owned,
+            events: libc::POLLIN,
             filter,
             on_ready,
             ready: AtomicBool::new(false),

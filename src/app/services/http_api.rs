@@ -59,7 +59,8 @@
 //! `Content-Type` with parameters made a bad extension; `theme` was
 //! written twice in a system; names went into JSON unescaped in the web
 //! page (HTML injection). `/storage/event` (Batocera's USB storage
-//! scripts) is not served.
+//! scripts) is not served: on MiSTer the drives are watched natively
+//! (`guis::mister::game_drives`).
 
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError};

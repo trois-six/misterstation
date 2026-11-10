@@ -2021,6 +2021,10 @@ pub fn run(argv: &[String]) -> i32 {
 
     // Batocera's web API: one listener thread, only while it is enabled
     crate::app::services::start();
+    // MiSTer: Batocera's game drive prompts (the mount table and the
+    // block device arrivals watched by the main loop's wait)
+    #[cfg(feature = "mister-system")]
+    crate::app::guis::mister::game_drives::start();
     // RetroAchievements: hashes new games only when INDEX NEW GAMES AT
     // STARTUP is on
     crate::app::retro_achievements::index_at_startup();
@@ -2028,6 +2032,8 @@ pub fn run(argv: &[String]) -> i32 {
     main_loop(&mut EsLoop::new(platform_state.clone()));
 
     crate::app::services::stop();
+    #[cfg(feature = "mister-system")]
+    crate::app::guis::mister::game_drives::stop();
     text_to_speech::shutdown();
 
     while let Some(top) = window::peek_gui_id() {

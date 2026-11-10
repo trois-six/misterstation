@@ -24,8 +24,10 @@
 //!   itself to `load_core` (arcade `.mra`, `.mgl`, `.rbf`). Files ending in
 //!   `.mra`, `.mgl` or `.rbf` are always launched directly.
 //! * `setname`, `same_dir="1"`: `<setname>` of the MGL.
-//! * `folder`: games folder name(s) (comma separated) for Main-style
-//!   lookup when `<path>` does not exist (`/media/usbN/games/<folder>`, ...).
+//! * `folder`: games folder name(s) (comma separated): in MiSTer mode the
+//!   system also shows the games of these folders on the merged USB drives
+//!   and network shares, as Main_MiSTer names them
+//!   (`/media/usbN/games/<folder>`, ...; see `mister::game_drives`).
 //! * `type`, `index`, `delay`, `reset_delay`, `reset_hold`: a default slot,
 //!   used for any extension no `<slot>` claims. Shorthand for one-slot
 //!   systems: `<mister rbf="_Console/SNES" type="f" index="0" delay="2"/>`.

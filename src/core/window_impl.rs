@@ -197,6 +197,10 @@ pub(super) fn input(config: &InputConfig, input: Input) {
 pub(super) fn update(delta_time: i32) {
     // Batocera: the overlays (clock, indicators, volume box, frame limit)
     window_overlays::update(delta_time);
+    // the descriptors the main loop's wait got that no overlay owns (the
+    // MiSTer game drives' mount table); one thread-local test when none
+    #[cfg(target_os = "linux")]
+    crate::core::wait_fds::dispatch();
 
     // Batocera: the work other threads posted, then one toast
     if let Some(mut posted) = super::take_posted() {

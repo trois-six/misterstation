@@ -51,6 +51,8 @@ pub mod atomic;
 pub mod bluetooth;
 pub mod cifs;
 pub mod dbus;
+pub mod exfat;
+pub mod game_drive;
 pub mod info;
 pub mod ini;
 pub mod input_map;
