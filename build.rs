@@ -258,7 +258,15 @@ fn built_string() {
 /// `MISTERSTATION_GIT_SHA`: the abbreviated commit the binary is built from
 /// (`git rev-parse --short=7 HEAD`), or `unknown` outside a git checkout
 /// (a source tarball). Rebuilt when HEAD or the branch it points to moves.
+/// A `MISTERSTATION_GIT_SHA` set in the environment is used as is and HEAD
+/// is not watched: verification builds set it so that a commit touching
+/// only documentation does not recompile every configuration.
 fn git_version() {
+    println!("cargo::rerun-if-env-changed=MISTERSTATION_GIT_SHA");
+    if let Ok(sha) = std::env::var("MISTERSTATION_GIT_SHA") {
+        println!("cargo::rustc-env=MISTERSTATION_GIT_SHA={sha}");
+        return;
+    }
     let git = |args: &[&str]| {
         std::process::Command::new("git")
             .args(args)
