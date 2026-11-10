@@ -4,7 +4,7 @@ title: "Native MiSTer Linux system integration"
 description: "How MiSTer's Linux side handles network, Wi-Fi, Bluetooth, services, storage, updates, MiSTer.ini, audio, video, power and system information, and how MiSTerStation can manage them natively, without scripts, with Batocera-style system menus."
 tags: [research, mister, linux, network, wifi, bluetooth, updates, mister-ini, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/afb917fce1f3089e3d242331ddae6456ac0da8e4", title: "Main_MiSTer at afb917f (cfg.cpp, menu.cpp, file_io.cpp, audio.cpp, fpga_io.cpp, user_io.cpp, input.cpp, MiSTer.ini)" }
   - { id: kernel, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/tree/3726e2ebac45f7856892f418be01d821d1d72345", title: "Linux-Kernel_MiSTer MiSTer-v6.18 at 3726e2e (init/do_mounts.c, arch/arm/configs/MiSTer_defconfig)" }
@@ -699,8 +699,8 @@ How MiSTer does it:
     mountpoints, despite the log text that says "VFAT".
   * Once the storage is USB, `getRootDir()` is `/media/usbN`, so
     `MiSTer.ini`, `config/`, `saves/` and `games/` are read from it.
-* Games folder priority (`findPrefixDir`), already ported in
-  `cores::Storage`: `/media/usb0..5[/games]`, `/media/network[/games]`,
+* Games folder priority (`findPrefixDir`), the order of the game drives'
+  union (`game_drives::Storages`): `/media/usb0..5[/games]`, `/media/network[/games]`,
   `/media/fat/cifs[/games]`, `/media/fat[/games]`
   ([file_io.cpp#L1060](https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/file_io.cpp#L1060)).
 * `cifs_mount.sh` 2.2.5[^scripts]:
@@ -745,9 +745,11 @@ Native mechanism:
 * **NFS**: `nfs_mount.sh` exists. Kernel NFS without `mount.nfs` needs
   the binary `nfs_mount_data` structure (v2/v3) or text options (v4).
   Treat it as optional.
-* **Format a drive** (Batocera): out of scope. It would need mkfs
-  implementations, carries the highest data-loss risk, and has no MiSTer
-  counterpart.
+* **Format a drive** (Batocera): first judged out of scope (mkfs
+  implementations, the highest data-loss risk, no MiSTer counterpart);
+  decided on 2026-11-10 as Batocera's FORMAT & MERGE, exFAT written
+  natively with checks against erasing the wrong disk (see the
+  [game drives notes](/porting/mister-game-drives.md)).
 
 Files: `/media/fat/config/device.bin`,
 `/media/fat/Scripts/cifs_mount.ini` (or MiSTerStation's own copy; see the

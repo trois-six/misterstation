@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -115,7 +115,7 @@ unless stated.
 | `GET /quit?confirm=menu` | posted | the main menu's QUIT menu (`gui_menu::open_quit_menu`, Batocera's `openQuitMenu_static`, which it ran on the HTTP thread) |
 | `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none. A system that is not loaded (an empty one, say) is loaded from `es_systems.cfg` for the request, as Batocera's `loadSystem(name, false)` (`SystemData::load_system_named`, the start-up parsing): named without case, the `es_systems_*.cfg` overlays applied, its folder scanned and gamelist read, no theme loaded; the games written, it answers `201` "201 Game added. System not updated" and the game lists are reloaded (`GuiMenu::updateGameLists(false)`, posted). `404` when no file names the system, or it has no path or extension |
 | `POST /removegames/{s}` | UI thread | the game menu's DELETE GAME for each entry, recovery entry removed; destructive |
-| `POST /storage/event` | | not served: Batocera's USB storage scripts |
+| `POST /storage/event` | | not served: Batocera's USB storage scripts post the drives there; on MiSTer the mount table and the block uevents are watched natively and Batocera's prompts shown ([game drives](/porting/mister-game-drives.md)) |
 
 ### JSON
 

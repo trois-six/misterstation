@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -277,7 +277,7 @@ So every system keeps a placeholder `<command>mister</command>`.
 | `mister@rbf` | `<rbf>` reference (required in MGL mode) |
 | `mister@mode` | `mgl` (default) or `direct` (`load_core` the file: arcade) |
 | `mister@setname`, `@same_dir` | `<setname>` |
-| `mister@folder` | games folder names for Main-style lookup when `<path>` is missing |
+| `mister@folder` | games folder names (comma separated): the system also shows these folders on the merged USB drives and network shares (game drives) |
 | `mister@type/index/delay/reset_delay/reset_hold` | default slot (one-slot shorthand) |
 | `slot@ext` | extensions (case-insensitive, `?` wildcard); the longest match wins |
 | `slot@type/index/delay` | `<file>` attributes |
@@ -292,10 +292,16 @@ uses RetroPie names, platforms and themes (`nes`, `megadrive`,
 come from the Zaparoo catalog[^zaparoo-catalog][^mrext-systems]. Atari ST
 uses Main's own `tos_mgl_load` slots (`s0` floppy A, `s2` ACSI)[^main-st].
 
-Games folders follow Main's `findPrefixDir` order: `/media/usb0..5/<f>`,
+Game drives (Batocera's merged drives): a system's games are those of its
+`<path>` and of its `folder=` names on the merged USB drives and the
+network shares, in Main's `findPrefixDir` order: `/media/usbN/<f>`,
 `/media/usbN/games/<f>`, `/media/network[/games]/<f>`,
-`/media/fat/cifs[/games]/<f>`, `/media/fat[/games]/<f>`[^main-file-io]
-(`cores::Storage`).
+`/media/fat/cifs[/games]/<f>`, then `<path>` (the SD card)[^main-file-io].
+The first copy of a game wins (the one the core's file browser opens),
+each storage keeps its own `gamelist.xml`, and a USB drive is merged when
+the user says YES to Batocera's GAME DRIVE DETECTED box (a blank drive
+gets NEW DRIVE DETECTED and can be formatted as exFAT). See the
+[game drives notes](/porting/mister-game-drives.md).
 
 # System integration (`mister-system`)
 

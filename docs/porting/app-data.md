@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -169,6 +169,7 @@ next sound), so there is no fourth marker.
 | `loadTheme` (with `system.name`, `system.theme`, `system.fullName`) | `load_theme` |
 | `onMetaDataSavePoint`, `writeMetaData` | same names (`write_meta_data` is `pub(crate)`) |
 | — | `get_mister_spec()`: the system's `<mister>` element |
+| — | `SystemEnvironmentData::{roots, storage_roots, root_of}`, `FileData::storage_root`: the game drives' folders (MiSTer mode) |
 
 `loadSystem` reads `name`, `fullname`, `path`, `defaultCore` (unused, as
 in ES), `extension`, `command`, `platform` and `theme` with pugixml's text
@@ -176,6 +177,19 @@ rules (`child(name).text()`: the first PCDATA or CDATA child, whitespace-only
 text being dropped by `parse_default`), plus `<mister>` through
 `MisterSpec::from_system_node`. An invalid `<mister>` is logged and
 ignored; the system keeps working with its `<command>`[^es-systems-md].
+
+### Game drives (MiSTer mode)
+
+In MiSTer mode a system with `<mister folder=...>` also shows its folders
+on the merged USB drives and network shares
+(`SystemEnvironmentData::roots`, found once per `load_config` by
+`mister::game_drives`): `populateFolder` runs on each folder in
+Main_MiSTer's order into one tree, the first copy of a game kept and
+folders of the same name merged, and each storage folder keeps its own
+`gamelist.xml` (`gamelist::Part`), ES's gamelist rules being those of
+`<path>`. Outside MiSTer mode, or without merged storages, `roots` is
+empty and the code path is ES's. See the
+[game drives notes](/porting/mister-game-drives.md).
 
 ### Threaded loading
 

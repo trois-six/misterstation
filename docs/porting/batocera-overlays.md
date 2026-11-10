@@ -4,7 +4,7 @@ title: Batocera window overlays, frame-rate box, frame limit and message box ico
 description: How MiSTerStation adds Batocera's on-screen clock, controller activity bar, network and battery indicator, volume box, frame-rate details, FPS limit and message box icons, event-driven and free when unused, with their costs on the DE10-Nano and the differences from Batocera.
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:22:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -217,7 +217,10 @@ main loop's wait for events, with no timer:
 
 * `wait_fds::watch(fd, filter, on_ready)` registers a descriptor (owned
   by the returned `Watch`; dropping it unregisters and closes it), on the
-  UI thread (thread-local registry, like the window).
+  UI thread (thread-local registry, like the window);
+  `wait_fds::watch_priority` polls it for `POLLPRI` instead of `POLLIN`
+  (`/proc/self/mounts`, always readable, flags a mount change with
+  `POLLPRI`: the MiSTer [game drives](/porting/mister-game-drives.md)).
 * Native backends (evdev: the framebuffer, and the desktop window on
   Linux, whose 5 ms polling slices poll evdev): the evdev pump adds the
   watched descriptors to its `poll(2)` set after the refresh descriptor
@@ -233,8 +236,8 @@ main loop's wait for events, with no timer:
 * A filter (`fn(BorrowedFd) -> Seen`) drains its descriptor where the
   poll ran and returns `Nothing`, `Changed` or `Failed`. An accepted
   descriptor is left out of the polls until `wait_fds::dispatch` (at the
-  start of `window_overlays::update`: every watch belongs to an overlay)
-  has run its owner's callback, so a readable descriptor never makes a wait
+  start of each frame, from `Window::update`; the overlays' update calls
+  it too) has run its owner's callback, so a readable descriptor never makes a wait
   spin; a failed one (also `POLLHUP` / `POLLNVAL`) is never polled again
   and its owner is told once.
 * Cost: with nothing watched, one empty-list test per evdev poll and per
@@ -278,7 +281,9 @@ at once instead of at the next input or power-saver timeout.
   wide enough for both; without one, the box keeps ES's layout exactly.
   As in Batocera, the two-column grid of a box with an icon also lists
   left/right in the help prompts.
-* `B` presses the last button when none is named OK or NO (ES: nothing[^es-msgbox]).
+* `B` presses the last button when none is named OK or NO (ES: nothing[^es-msgbox]);
+  `GuiMsgBox::set_back_button` names another (the MiSTer game drive
+  boxes, whose last button is YES).
 * The frame, text font and colors come from the menu theme (ES's values
   for every RetroPie theme).
 * A text taller than the screen makes the box fill the screen.
