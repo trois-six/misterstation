@@ -82,6 +82,8 @@
   </g>
   </svg>
   <text x="520" y="300" font-family="DejaVu Sans, Verdana, sans-serif" font-size="88" font-weight="bold" fill="#ffffff">MiSTer<tspan fill="#f5a524">Station</tspan></text>
-  <text x="522" y="372" font-family="DejaVu Sans, Verdana, sans-serif" font-size="34" fill="#c9d6e8">EmulationStation, ported to Rust,</text>
-  <text x="522" y="418" font-family="DejaVu Sans, Verdana, sans-serif" font-size="34" fill="#c9d6e8">for emulators and MiSTer FPGA cores.</text>
+  <text x="522" y="368" font-family="DejaVu Sans, Verdana, sans-serif" font-size="36" font-weight="bold" fill="#ffffff">A game frontend in Rust.</text>
+  <text x="522" y="422" font-family="DejaVu Sans, Verdana, sans-serif" font-size="30" fill="#c9d6e8">No GPU needed.</text>
+  <text x="522" y="464" font-family="DejaVu Sans, Verdana, sans-serif" font-size="30" fill="#c9d6e8">Drop-in for RetroPie and Batocera.</text>
+  <text x="522" y="506" font-family="DejaVu Sans, Verdana, sans-serif" font-size="30" fill="#c9d6e8">Batocera's experience on MiSTer FPGA.</text>
 </svg>

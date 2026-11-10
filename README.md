@@ -1,71 +1,152 @@
 # MiSTerStation
 
 <p align="center">
-	<img src="assets/brand/misterstation.png" alt="MiSTerStation logo" width="240">
+  <img src="assets/brand/misterstation.png" alt="MiSTerStation logo" width="240">
 </p>
 
-MiSTerStation is EmulationStation rewritten in Rust, line by line: the same
-system carousel, game lists, themes, menus, scrapers and screensavers, read
-from the same configuration files. It runs as a drop-in replacement for
-EmulationStation, launching emulators, and as a frontend for the MiSTer FPGA,
-launching cores on a DE10-Nano. It draws with a software renderer on boards
-without a GPU, or with OpenGL and OpenGL ES where one is available.
+<p align="center">
+  <b>A game frontend in Rust that runs on the CPU alone.</b><br>
+  It replaces EmulationStation on RetroPie and on Batocera,
+  and brings Batocera's experience to the MiSTer FPGA.
+</p>
 
-> **Status:** the port is under way and does not run end to end yet. What is
-> done and what remains is in the [Roadmap](docs/roadmap.md).
+MiSTerStation is EmulationStation rebuilt in Rust for small machines. It
+starts from RetroPie's EmulationStation and keeps every screen, setting
+and file it has. On top of that it adds everything Batocera's
+EmulationStation does.
 
-## Highlights
+The target sets the bar. The DE10-Nano behind the MiSTer FPGA has two
+800 MHz Cortex-A9 cores and no GPU, and it shares 500 MB of RAM with the
+MiSTer itself. A frontend that is smooth there is light anywhere. Where
+a GPU exists, MiSTerStation uses it.
 
-- **The same EmulationStation**: every screen, setting and behavior of the
-	RetroPie fork, quirks included, with its `es_systems.cfg`,
-	`es_settings.cfg`, `es_input.cfg`, `gamelist.xml` files, themes and
-	collections.
-- **A MiSTer frontend**: games start as FPGA cores through MGL files, arcade
-	games as `.mra`, and MiSTerStation takes the screen back when the menu core
-	returns, with 94 MiSTer systems configured out of the box.
-- **No GPU needed**: a software renderer that only redraws what changed, for
-	the DE10-Nano's two Cortex-A9 cores; OpenGL 2.1 or OpenGL ES 2.0 on PCs and
-	Raspberry Pi.
-- **Your controllers as configured**: keyboards and gamepads keep their
-	EmulationStation mappings, with or without SDL2, and HDMI-CEC remotes work
-	through libCEC.
-- **Light**: a single static ARMv7 binary, a bounded texture budget,
-	background loading, and no work EmulationStation doesn't do.
+> **Status:** MiSTerStation runs in place of Batocera's EmulationStation
+> on a Raspberry Pi 4. It has not been validated on a DE10-Nano yet. The
+> [Roadmap](docs/roadmap.md) lists what is done and what remains.
 
-The complete list is in [Features](docs/features.md).
+## Light and fast
+
+- **No GPU needed.** A software renderer redraws only the part of the
+  screen that changed. A static screen costs almost nothing.
+  OpenGL 2.1, OpenGL ES 2.0 and Vulkan are used where a GPU exists.
+- **Measured against the original.** On the same homes, the first frame
+  comes in 80–260 ms against EmulationStation's 250–1,200 ms, with far
+  fewer allocations and less memory. The
+  [performance baseline](docs/research/performance-baseline.md) has the
+  method and the numbers.
+- **Free when unused.** A feature loads, polls and spawns nothing until
+  you open it. The system integration waits on kernel events instead of
+  timers.
+- **One binary.** The MiSTer build is a single static ARMv7 executable.
+  Its texture memory is bounded, and gamelists load on several threads.
+
+## Safe and tested
+
+- **Memory-safe code.** `unsafe` is denied crate-wide. The few modules
+  that need it (C libraries, kernel interfaces) are on a reviewed list
+  that a test enforces.
+- **Native system code, not shell scripts.** Network, Bluetooth, storage
+  and updates are handled in Rust. Root writes are atomic, and TLS goes
+  through rustls.
+- **Closed by default.** The web API is off. Once on, it listens on
+  localhost only, and opening it to the network needs a token.
+- **Checked against the real thing.** A reference EmulationStation is
+  built from source. Its output is compared with MiSTerStation's on the
+  same files, down to the rendered pixels. The test suite also runs on
+  ARM under qemu.
+- **Bugs fixed, quirks kept.** A crash or data loss in
+  EmulationStation is fixed and documented. A behavior that themes or
+  users rely on stays as it was.
+
+## Drop-in for RetroPie
+
+MiSTerStation reads the same files: `es_systems.cfg`, `es_settings.cfg`,
+`es_input.cfg`, `gamelist.xml`, collections and themes. It accepts the
+same command-line options and launches emulators through the same
+`<command>`. RetroPie themes render exactly as they do in
+EmulationStation.
+
+## Drop-in for Batocera
+
+On a Batocera installation, MiSTerStation takes Batocera's conventions:
+- `batocera.conf`, its menus, buttons and hotkeys;
+- Batocera themes with their format extensions;
+- RetroAchievements, the web API, the theme and content downloaders;
+- netplay, game options, save states, and the rest of Batocera's
+  features.
+
+It was first tested on a Batocera 43.1 Raspberry Pi 4 cabinet.
+
+## Batocera's experience on MiSTer
+
+On a MiSTer, games start as FPGA cores instead of emulators: MGL files
+for consoles and computers, `.mra` for arcade games. 94 systems are
+configured out of the box. When the core returns to the menu,
+MiSTerStation takes the screen back.
+
+The MiSTer's Linux side is managed from MiSTerStation's own SYSTEM
+SETTINGS. You never need Main_MiSTer's menu or its scripts for:
+- Wi-Fi and Bluetooth pairing;
+- network shares and USB game drives (merged with the SD card, as
+  Batocera merges its storage);
+- `MiSTer.ini` video and audio options;
+- updates of the cores, Main_MiSTer and the Linux image.
+
+## Controllers
+
+- Keyboards and gamepads keep their EmulationStation mappings, with or
+  without SDL2.
+- Batocera's controller features are included: player assignments,
+  wheels, light guns, and controller notifications.
+- On a MiSTer, a pad configured in MiSTerStation also works in the cores,
+  and the other way round.
+- HDMI-CEC remotes work through libCEC.
+
+The full list is in [Features](docs/features.md).
 
 ## Quick start
 
-- **PC**: `cargo run --release` opens a development window; build with
-	`--features gl` for SDL2 and OpenGL.
-- **MiSTer**: cross-compile the static ARMv7 binary and install it with
-	`resources/mister/install.sh`.
-- **Raspberry Pi** (64-bit Raspberry Pi OS, Batocera): `scripts/build-aarch64.sh`
-	cross-compiles the aarch64 binary, OpenGL ES 2.0 with video playback.
+- **PC**: `cargo run --release` opens a development window. Build with
+  `--features gl` for SDL2 and OpenGL.
+- **MiSTer**: cross-compile the static ARMv7 binary, then install it with
+  `resources/mister/install.sh`.
+- **Raspberry Pi** (64-bit Raspberry Pi OS, Batocera):
+  `scripts/build-aarch64.sh` cross-compiles the aarch64 binary, with
+  OpenGL ES 2.0 and video playback.
 
-Requirements and every build and installation path are in the
-[Quickstart](docs/quickstart.md).
+The [Quickstart](docs/quickstart.md) has the requirements and every build
+and install path.
 
 ## Documentation
 
-The documentation in [`docs/`](docs/index.md) describes the architecture, the
-[MiSTer FPGA integration](docs/MISTER.md), and, for each part of
-EmulationStation, how it was ported and what differs. Planned work is in the
-[Roadmap](docs/roadmap.md).
+The documentation is in [`docs/`](docs/index.md):
+- the [architecture](docs/ARCHITECTURE.md);
+- the [MiSTer FPGA integration](docs/MISTER.md);
+- for each part of EmulationStation and each Batocera feature, how it was
+  built and how it differs.
 
 ## Development
 
-The development environment, the feature flags, the checks (including the
-test suite run on ARM under qemu) and the conventions are described in
-[Development](docs/development.md).
+The [Development](docs/development.md) guide covers:
+- the environment;
+- the feature flags;
+- the checks, including the test suite on ARM under qemu;
+- the conventions.
 
 ## Credits
 
-MiSTerStation is a port of [EmulationStation](https://github.com/RetroPie/EmulationStation),
-by Alec Lofquist and the RetroPie contributors, and works with
-[Main_MiSTer](https://github.com/MiSTer-devel/Main_MiSTer). Third-party
-licenses are in [`LICENSES/`](LICENSES/).
+MiSTerStation builds on these projects:
+- [EmulationStation](https://github.com/RetroPie/EmulationStation), by
+  Alec Lofquist and the RetroPie contributors: MiSTerStation is a port of
+  it.
+- [Batocera's EmulationStation](https://github.com/batocera-linux/batocera-emulationstation):
+  its features are re-implemented here from their behavior.
+- [Main_MiSTer](https://github.com/MiSTer-devel/Main_MiSTer): MiSTerStation
+  works with it.
+
+MiSTerStation is not affiliated with RetroPie, Batocera or the MiSTer
+project. Third-party licenses are in [`LICENSES/`](LICENSES/).
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT. See [LICENSE](LICENSE).
