@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settin
 description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and typed output settings, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T15:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -279,7 +279,8 @@ case-insensitively.
   the drive). Network shares are "ejected" the same way.
 * Ejecting a merged drive or a share (or unplugging it, or mounting a
   share) changes the merged storages, which reloads the game lists (the
-  game drives' watch, see the [game drives notes](/porting/mister-game-drives.md)).
+  game drives' watch); an ejected USB drive's merge is forgotten, as
+  Batocera's eject does (see the [game drives notes](/porting/mister-game-drives.md)).
 * Main's storage switch, as `setStorage` and the System Settings page do
   it[^main-file-io][^main-menu]:
   * `main_storage`: `configured` (`device.bin`, `getStorage(1)`),

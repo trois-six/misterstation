@@ -4,7 +4,7 @@ title: "Porting notes: game drives on MiSTer"
 description: How MiSTerStation shows the games of merged USB drives and network shares with those of the SD card in Main_MiSTer's order, keeps a gamelist per storage, and reproduces Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts with a native exFAT format, with its costs, deviations and what to check on a DE10-Nano.
 tags: [porting, mister, batocera, storage, usb, gamelist, exfat, systemdata]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T15:00:00Z }
 sources:
   - { id: bato-window, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp", title: "Batocera Window.cpp (processStorageRequest)" }
   - { id: bato-api, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ApiSystem.cpp", title: "Batocera ApiSystem.cpp (mergeDrive, prepareDrive, ignoreDevicePermanently, ejectDrive)" }
@@ -66,6 +66,14 @@ DE10-Nano build), `SystemData` and `Gamelist` (the union).
 * Network shares are always merged. A USB drive is merged when its file
   system id is `merge` in the choices file, or, without an id, when the
   user said YES this session.
+* Main's root drive is always merged: when Main's storage is USB
+  (`config/device.bin` on the SD card not 0), the first of
+  `/media/usb0..3` mounted with another file system than ext2/3/4
+  (`FindStorage`, `isUSBMounted`[^main-file-io]) is Main's `/media/fat`
+  (`game_drives::main_root_usb`). It is merged whatever the choices
+  file says, never asked about and never offered to format (it is
+  mounted, and the format checks name it); its games come in its USB
+  place in Main's order, the SD card's `<path>` keeps its place.
 * Without merged storages, or outside MiSTer mode, `roots` stays empty
   and everything is ES's (one folder, the same code path).
 * `FileData::storage_root` gives a game's storage folder: its media
@@ -146,7 +154,14 @@ catalogs translate them):
   shown.
 * A drive is asked about once while it stays plugged in (its request's
   key: mount point and device, or disk and size); unplugged and plugged
-  again, it is asked again unless decided. Drives already merged are
+  again, it is asked again unless decided.
+* EJECT in STORAGE is Batocera's eject of a merged drive (SAFELY EJECT A
+  DISK, which also removes it from the boot configuration[^bato-menu]):
+  the drive is unmounted, its merge forgotten (`game_drives::forget_merge`:
+  the choices file's `merge` line, or this session's merge), and the
+  lists reload; plugged in again, it is asked about again. A drive
+  ignored for good stays ignored. Unplugging without EJECT keeps the
+  merge (the drive is merged again when it comes back). Drives already merged are
   merged at start-up without a box; ignored ones are never asked about.
 * At start-up (after the views exist) the drives already plugged in are
   looked at once, disks to format included.
@@ -235,21 +250,17 @@ keeps the shell out:
   reloads): one reload instead of two.
 * exFAT instead of btrfs: Main_MiSTer and the cores read it, and so does
   every computer. There is no `system.external_disk_format` choice.
-* EJECT in STORAGE unmounts and reloads the lists but keeps the drive
-  merged (Batocera's SAFELY EJECT A DISK also removes it from the boot
-  configuration[^bato-menu]); plugged in again, it is merged without a
-  box.
 * MBR, so a disk over 2 TiB (512-byte sectors) gets a 2 TiB partition.
-* With Main's storage on USB (`device.bin`), Main's root drive is a USB
-  drive like the others for the union: it is merged when the user says
-  so, and the SD card's `<path>` keeps its place.
 
 # Tests
 
 * `mister::game_drives`: choices file round trip, USB mounts and ids from
   a fake `/dev`, the union in Main's order (both layouts, any case on
   exFAT, an ignored drive, a `<path>` elsewhere, several folder names),
-  session merges, the games folder check.
+  session merges, the games folder check, Main's USB root (`device.bin`,
+  ext drives skipped, `usb0..3` only, merged though ignored), the merge
+  forgotten on eject (by id, for the session, an ignored drive kept).
+* `mister::system::storage`: EJECT forgets an ejected drive's merge.
 * `system_data::tests::game_drives_union_precedence_and_gamelists`:
   `load_config` on a fake MiSTer (SD card + a USB drive): not merged, then
   merged from the choices file; the shadowed copy, the merged sub-folder,
@@ -260,7 +271,8 @@ keeps the shell out:
 * `mister::system::game_drive`: sysfs (USB bus, model, sizes, serial) on a
   fake tree, the merge and format requests, the choices, MBR / logical /
   GPT file system detection, the refusals (mounted, SD card, other size,
-  wrong device) and a format of an image file.
+  wrong device, Main's root drive: never asked about, refused as MiSTer's
+  storage) and a format of an image file.
 * `mister::system::exfat`: the geometry, the up-case table decompressed as
   the kernel does, timestamps, names, and three disk images (64 MiB and
   300 MiB on 512-byte sectors, 80 MiB on 4 KiB sectors) read back (MBR,

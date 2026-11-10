@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep and an implementation order in parallel waves."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T15:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -764,7 +764,7 @@ a hint for that research, not a design.
 | Y15 | START LOCAL MEDIA UPDATE (update from a file on a drive) | `batocera-upgrade --check-media-upgrade` | offline update file (to define) | S |
 | Y16 | STORAGE DEVICE: where user data/games live | `batocera-config storage` | games root on `/media/fat` vs USB vs network share; done: Main's storage switch in STORAGE, and the games of the merged drives and shares shown with the SD card's in Main's order ([game drives](/porting/mister-game-drives.md)) | S |
 | Y17 | BACKUP USER DATA to a drive with progress | `batocera-sync` | copy of `~/.emulationstation`, saves, MiSTer.ini | S |
-| Y18 | EJECT AN EXTRA DISK (then reload game lists) | `batocera-storage-manager eject` | `umount` of `/media/usb*`; done: EJECT in STORAGE, the lists reloaded when a merged drive or share goes (the drive stays merged) | S |
+| Y18 | EJECT AN EXTRA DISK (then reload game lists) | `batocera-storage-manager eject` | `umount` of `/media/usb*`; done: EJECT in STORAGE, the lists reloaded when a merged drive or share goes; an ejected drive's merge is forgotten, as Batocera's | S |
 | Y19 | Drive hotplug prompt: "game drive detected, merge its games?" (yes / not now / ignore forever), then reload; "new drive detected": format and merge | `Window.cpp:1459-1622`, `POST /storage/event` | netlink block uevents, MiSTer's USB games layout; done: `/proc/self/mounts` (`POLLPRI`) and block uevents, Batocera's boxes and queue, choices by file system id, FORMAT & MERGE as exFAT written natively ([game drives](/porting/mister-game-drives.md)) | S |
 | Y20 | VIDEO OUTPUT selection | `batocera-config lsoutputs` | HDMI / analog (`direct_video`, `vga_mode`) | S |
 | Y21 | VIDEO MODE of the frontend | `batocera-resolution`, `SC:es.resolution` | MiSTer.ini `video_mode` / menu resolution | S |

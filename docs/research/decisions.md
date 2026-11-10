@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T15:00:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -181,7 +181,7 @@ the owner on 2026-11-10 ([game drives notes](/porting/mister-game-drives.md)):
 | Topic | Decision |
 |---|---|
 | Union of storages | In MiSTer mode a system's games are those of its `<path>` (the SD card) and of its `folder=` names on every merged USB drive and network share, in Main_MiSTer's `findPrefixDir` order; the same game on several storages: the first one in that order (what the core's file browser opens); each game launches by its real path; a system exists if any of its folders does. Network shares need no prompt. Each storage keeps its own `gamelist.xml` for its games (drives stay portable and ES-compatible). Outside MiSTer mode nothing changes |
-| Drive prompt | Batocera's GAME DRIVE DETECTED box (texts, buttons, msgids, queue, notifications) for a mounted USB drive with a games folder of MiSTer's layout; YES merges it now and at the next starts and reloads the lists, IGNORE FOREVER remembers it; choices keyed on the file system id (Batocera's two-button YES / NO without one), kept in `~/.emulationstation/game_drives.cfg`; ejecting or unplugging a merged drive reloads the lists |
+| Drive prompt | Batocera's GAME DRIVE DETECTED box (texts, buttons, msgids, queue, notifications) for a mounted USB drive with a games folder of MiSTer's layout; YES merges it now and at the next starts and reloads the lists, IGNORE FOREVER remembers it; choices keyed on the file system id (Batocera's two-button YES / NO without one), kept in `~/.emulationstation/game_drives.cfg`; ejecting or unplugging a merged drive reloads the lists. Decided 2026-11-10 at review: EJECT follows Batocera (the ejected drive's merge is forgotten, the next plug asks again), and with Main's storage on USB (`device.bin`) Main's root drive, Main's `/media/fat`, is always merged, never asked about and never offered to format |
 | Format & merge | A USB drive without a usable file system gets Batocera's NEW DRIVE DETECTED box: YES, FORMAT & MERGE, then ARE YOU SURE?, formats it as **exFAT** (Main and the cores read it; Batocera uses btrfs) with one partition and `games/<folder>` for the systems, then merges it. Only a USB block device that is neither the SD card nor `/media/fat`'s drive and has nothing mounted, checked twice, written natively (no tool on the image, no script) |
 | Cost | Event-driven (`/proc/self/mounts` `POLLPRI`, block uevents in the main loop's wait), no polling and no thread while idle; the storages listed once per load instead of a `stat` per candidate folder |
 
