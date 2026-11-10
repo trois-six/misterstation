@@ -47,7 +47,7 @@ sources:
 
 # Audio: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md).
 ES plays its UI sounds through SDL2's audio API and sets the system volume
 through ALSA's simple mixer. Both are reproduced without C libraries on
 the DE10-Nano: the SDL functions ES depends on are ported from SDL 2.26,

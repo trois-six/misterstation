@@ -16,12 +16,12 @@ sources:
 
 # Quickstart — Build and Run MiSTerStation
 
-> Part of the [MiSTerStation documentation](/index.md).
-> See also: [Features](/features.md) · [Development](/development.md) · [MiSTer FPGA](/MISTER.md)
+> Part of the [MiSTerStation documentation](index.md).
+> See also: [Features](features.md) · [Development](development.md) · [MiSTer FPGA](MISTER.md)
 
 > **Status:** every EmulationStation module is ported; validation on
 > real hardware and the review and performance pass remain, see the
-> [roadmap](/roadmap.md).
+> [roadmap](roadmap.md).
 
 # Requirements
 
@@ -34,7 +34,7 @@ sources:
   `make` and `llvm` for its static FFmpeg.
 
 The full list of development packages is in
-[Development](/development.md)[^development].
+[Development](development.md)[^development].
 
 # Build
 
@@ -44,7 +44,7 @@ The full list of development packages is in
 | PC or GPU board, SDL2 + OpenGL | `cargo build --release --features gl` |
 | GPU board, SDL2 + OpenGL ES 2.0 | `cargo build --release --features gles` |
 | DE10-Nano (MiSTer), static ARMv7 | `CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music` |
-| Raspberry Pi 3/4/5 (64-bit Raspberry Pi OS, Batocera), aarch64, OpenGL ES 2.0, FFmpeg video | `scripts/build-aarch64.sh` (see [Development](/development.md)) |
+| Raspberry Pi 3/4/5 (64-bit Raspberry Pi OS, Batocera), aarch64, OpenGL ES 2.0, FFmpeg video | `scripts/build-aarch64.sh` (see [Development](development.md)) |
 
 # Run
 
@@ -73,7 +73,7 @@ Copy the ARMv7 binary, `resources/` and `resources/mister/` to the MiSTer,
 then run `install.sh` over SSH (`--autostart` to start at boot). It needs
 `fb_terminal=1` in `MiSTer.ini`. The whole procedure, and how MiSTerStation
 shares the screen with the menu core, is in
-[MiSTerStation on MiSTer FPGA](/MISTER.md)[^mister].
+[MiSTerStation on MiSTer FPGA](MISTER.md)[^mister].
 
 [^mister]: MiSTerStation on MiSTer FPGA
 [^development]: Development

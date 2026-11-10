@@ -326,7 +326,7 @@ warning by itself.
 * ANONYMOUS FTP: off, downloads only, or downloads and uploads; DENY
   ANONYMOUS UPLOADS when uploads are allowed ("KEPT AFTER LINUX
   UPDATES": re-applied at the first start after an update, see the
-  [services notes](/porting/mister-system-services.md)).
+  [services notes](mister-system-services.md)).
 * The services' states, and MANAGE SERVICES (the SERVICES screen).
 
 ## STORAGE and NETWORK SHARES (`storage.rs`)
@@ -467,18 +467,18 @@ offered Linux release (a few hundred bytes) and a running job's state.
 
 ## Performance and the free-when-unused review (wave 6)
 
-Group I of the [performance baseline](/research/performance-baseline.md)[^perf-baseline]
+Group I of the [performance baseline](../research/performance-baseline.md)[^perf-baseline]
 (scenario `mister-menus`); nothing visible changes.
 
 Changed:
 
 * SERVICES, SECURITY, DATE & TIME: the `/proc` scans read `comm` and
   `ntpd`'s pid file; SECURITY's SHA-crypt of the default password runs
-  once per root hash (see [the services notes](/porting/mister-system-services.md)[^services]).
+  once per root hash (see [the services notes](mister-system-services.md)[^services]).
 * DATE & TIME: `timezone::current_zone` remembers its answer while
   `linux/timezone` is unchanged (one `stat` instead of about 1,800
   `stat`s, 30 directory listings and 600 allocations per opening and
-  after each action; see [the settings notes](/porting/mister-system-settings.md)[^settings]).
+  after each action; see [the settings notes](mister-system-settings.md)[^settings]).
 * STORAGE: `storage::main_storage` reads `device.bin` and checks the USB
   drives once instead of twice.
 * BLUETOOTH: turning PAIR BLUETOOTH PADS AUTOMATICALLY on read Main's INI
@@ -551,14 +551,14 @@ screens that now read or write the SD card off the GUI thread.
 * **Closing SOUND SETTINGS** (`gui_menu.rs`) re-opened the volume control
   twice (ES's two save functions), re-reading `device.bin` and
   `Volume.dat` on a MiSTer; it is re-opened once, only when AUDIO CARD or
-  AUDIO DEVICE changed (see [the menu notes](/porting/app-guis-menu.md)[^app-guis-menu]).
+  AUDIO DEVICE changed (see [the menu notes](app-guis-menu.md)[^app-guis-menu]).
 * **Closing NETWORK SETTINGS** no longer waits for the Wi-Fi worker: the
   worker saves and detaches on its own thread (`Worker::stop_detached`),
   and `wpa::wait_closed()` joins it before the next Wi-Fi menu starts and
   before a reboot or power-off. The worker's lifetime rules hold: it only
   blocks in bounded requests, owns everything it uses, and its last posts
   reach no menu. Up to 2 s per request (6 s at worst) no longer freeze the
-  UI when `wpa_supplicant` hangs (see [the network notes](/porting/mister-system-network.md)[^network]).
+  UI when `wpa_supplicant` hangs (see [the network notes](mister-system-network.md)[^network]).
 * **Duplicates merged**: `controllers::main_ini` and `MainEnv`'s INI
   reading are `ini::main_config`; the device ids and file names of both
   controller menus come from `input_map::MainLookup`; their resets share

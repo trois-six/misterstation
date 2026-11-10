@@ -124,7 +124,7 @@ one pass (`expand_command`):
   expanded again. Unknown `%NAME%` and lone `%` are kept.
 * ES bug fixed: `%BASENAME%` was inserted raw, so a ROM's name could run
   commands; `\`, `$`, `` ` `` and `"` are now escaped with a backslash
-  (security review S11), see [the data model notes](/porting/app-data.md).
+  (security review S11), see [the data model notes](app-data.md).
 * Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
   `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
   so `$( )` and `` ` `` (still expanded inside double quotes) and a

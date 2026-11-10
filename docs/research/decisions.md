@@ -58,7 +58,7 @@ reports[^features][^theme-format][^mister-system].
   the code may be refactored, factorized, split or merged, or use other
   algorithms and data structures, with the reference tests and golden
   screenshots green. Recorded in CLAUDE.md and
-  [the architecture](/ARCHITECTURE.md).
+  [the architecture](../ARCHITECTURE.md).
 
 # Review decisions (2026-11-09)
 
@@ -112,7 +112,7 @@ the porting follow-ups ("ES bug or quirk: to decide").
 | DateTimeEdit shows 01/01/1970 for an unset date | Bug: an unset date shows empty, the editor does not ask to save it and never writes 1970 |
 | Batch scraping replaces sortname, video, marquee and thumbnail | The user's sortname is kept; media paths are replaced as in ES |
 | ImageGrid's SIZE-only theme pass, "no imagegrid" fallback, `centerSelection` offset | Quirk: ES kept |
-| `rasterizeAt` overwrites the source size of a shared texture | Fixed only if the screen comparisons with ES stay identical, else kept: kept since 2026-11-08 (the theme sweep found pixel-metadata's game list background drawn at its file's size when fixed, full screen in ES; see the [reference playbook](/es-reference.md), "Theme sweep"); a 0x0 raster no longer zeroes the size, and Batocera themes keep the file's size, as Batocera does |
+| `rasterizeAt` overwrites the source size of a shared texture | Fixed only if the screen comparisons with ES stay identical, else kept: kept since 2026-11-08 (the theme sweep found pixel-metadata's game list background drawn at its file's size when fixed, full screen in ES; see the [reference playbook](../es-reference.md), "Theme sweep"); a 0x0 raster no longer zeroes the size, and Batocera themes keep the file's size, as Batocera does |
 | Detailed and video views keep the previous game's play count and last played on folders | Bug: cleared on folders |
 | GuiInputConfig has no auto-scroll while holding | Bug: auto-scroll as everywhere else |
 | `ViewController::launch` unchecked dereference, `OptionListComponent::get_selected` panic (select the first entry), `--scrape` SIGINT 50 s sleep, gamelist changed flag never reset, axis jumping from + to - without input, `parseIncludes` accumulated error text | Bugs by the project's rule (crash, hang, extra writes, lost input, wrong message): fixed |
@@ -142,8 +142,8 @@ Batocera's EmulationStation.
 |---|---|
 | Confirm and cancel buttons | They follow the installation: on a Batocera installation Batocera's convention (confirm `b`, south; cancel `a`, as Batocera's non-`INVERTEDINPUTCONFIG` build), with RetroPie / ES files and on MiSTer ES's (confirm `a`); `InvertButtons` swaps them in both |
 | Batocera behaviors kept for `batocera` themes | They follow the installation too: on a Batocera installation they apply with every theme, RetroPie themes included, exactly as Batocera does (menu opening animations and the game menu's side panel, blinking text cursor, RESET in ES's text-edit popup, wider slider on small outputs, `FontScale` on every other font, Batocera's default font, the text list's layout, the game's image as `md_video`'s snapshot); elsewhere RetroPie themes keep ES's exact rendering and menus |
-| Files, language, launch | On a Batocera installation, Batocera's file layout, `batocera.conf`, `es_settings.cfg` written in Batocera's form, the language from `system.language` and the game launch environment of Batocera's ES ([installation notes](/porting/batocera-installation.md)) |
-| Asynchronous image loading (`AsyncImages`) | Decided 2026-11-07, after the cabinet's texture accounting (224 MB of decoded images, about 25 MB of them ever drawn): Batocera's default (on: an image is read when it is first drawn) with `batocera` themes and on a Batocera installation; RetroPie themes elsewhere keep ES's synchronous loading unless the user turns ASYNC IMAGE LOADING on, which is then stored and saved. The switch shows what applies ([resources notes](/porting/core-resources.md)) |
+| Files, language, launch | On a Batocera installation, Batocera's file layout, `batocera.conf`, `es_settings.cfg` written in Batocera's form, the language from `system.language` and the game launch environment of Batocera's ES ([installation notes](../porting/batocera-installation.md)) |
+| Asynchronous image loading (`AsyncImages`) | Decided 2026-11-07, after the cabinet's texture accounting (224 MB of decoded images, about 25 MB of them ever drawn): Batocera's default (on: an image is read when it is first drawn) with `batocera` themes and on a Batocera installation; RetroPie themes elsewhere keep ES's synchronous loading unless the user turns ASYNC IMAGE LOADING on, which is then stored and saved. The switch shows what applies ([resources notes](../porting/core-resources.md)) |
 
 # Theme extensions
 
@@ -152,7 +152,7 @@ Batocera's EmulationStation.
 | Dialects | Chosen per root theme: `retropie` (the strict port, zero extra cost) or `batocera` (`formatVersion` 7 or more, a Batocera construct RetroPie would reject, or Batocera filter / subset attributes) |
 | Menus | ES's menu look, with Batocera's new entries and functions inside; a Batocera theme can still restyle menus through its `menu` view |
 | Shared properties | ES's rendering in both dialects; Batocera's behavior only where it enables something ES ignores |
-| Rendering of `batocera` themes | Decided 2026-11-07, after the NeoGeo theme on a Batocera cabinet: **Batocera themes get Batocera's rendering mode**. When the UI's theme is a `batocera` one, every renderer (GL 2.1 / GLES 2, legacy GL / GLES 1, Vulkan and the software renderer) draws as Batocera's renderers do: no rounding of drawing positions where Batocera doesn't round, and Batocera's texture filtering (`GL_LINEAR` both ways for the textures it creates linear). Decided once per theme load, no per-draw cost for RetroPie themes, which keep ES's exact rendering everywhere ([theme rendering notes](/porting/batocera-theme-rendering.md)) |
+| Rendering of `batocera` themes | Decided 2026-11-07, after the NeoGeo theme on a Batocera cabinet: **Batocera themes get Batocera's rendering mode**. When the UI's theme is a `batocera` one, every renderer (GL 2.1 / GLES 2, legacy GL / GLES 1, Vulkan and the software renderer) draws as Batocera's renderers do: no rounding of drawing positions where Batocera doesn't round, and Batocera's texture filtering (`GL_LINEAR` both ways for the textures it creates linear). Decided once per theme load, no per-draw cost for RetroPie themes, which keep ES's exact rendering everywhere ([theme rendering notes](../porting/batocera-theme-rendering.md)) |
 | `ifArch` | `mister` on the DE10-Nano |
 | `tinyScreen` | Decided on the real output resolution, not the internal one |
 | `lang` | From a new language setting |
@@ -176,7 +176,7 @@ Batocera's EmulationStation.
 # Game drives on MiSTer (2026-11-10)
 
 Batocera's user-visible behavior with MiSTer's mechanisms, decided by
-the owner on 2026-11-10 ([game drives notes](/porting/mister-game-drives.md)):
+the owner on 2026-11-10 ([game drives notes](../porting/mister-game-drives.md)):
 
 | Topic | Decision |
 |---|---|

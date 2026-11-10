@@ -16,12 +16,12 @@ sources:
 
 # Features — What MiSTerStation Does
 
-> Part of the [MiSTerStation documentation](/index.md).
-> See also: [Quickstart](/quickstart.md) · [Roadmap](/roadmap.md) · [MiSTer FPGA](/MISTER.md)
+> Part of the [MiSTerStation documentation](index.md).
+> See also: [Quickstart](quickstart.md) · [Roadmap](roadmap.md) · [MiSTer FPGA](MISTER.md)
 
 MiSTerStation reproduces every feature of EmulationStation, the RetroPie
 fork[^es], screen for screen. The status column says whether the code is
-ported (merged, tested) or still to come; the [roadmap](/roadmap.md)[^roadmap]
+ported (merged, tested) or still to come; the [roadmap](roadmap.md)[^roadmap]
 tracks the remaining waves.
 
 # EmulationStation features
@@ -58,7 +58,7 @@ tracks the remaining waves.
 | Survives Main_MiSTer's restart, waits for the menu core, takes the screen back | Ported |
 | `es_systems.cfg` for 94 MiSTer systems, compatible with ES themes | Ported |
 | Volume through Main_MiSTer, Linux audio through `/dev/MrAudio` | Ported |
-| Game drives: the games of merged USB drives and network shares shown with the SD card's in Main_MiSTer's order, Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts, FORMAT & MERGE as exFAT ([notes](/porting/mister-game-drives.md)) | Ported |
+| Game drives: the games of merged USB drives and network shares shown with the SD card's in Main_MiSTer's order, Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts, FORMAT & MERGE as exFAT ([notes](porting/mister-game-drives.md)) | Ported |
 
 # Platforms and rendering
 

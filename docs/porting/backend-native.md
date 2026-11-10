@@ -112,7 +112,7 @@ The tables in `keycodes.rs` and `sdl_tables.rs` are generated from the SDL
 sources and must not be edited by hand. Each value is SDL's own.
 
 The backends hold no `unsafe` code: the kernel interfaces go through
-`core::sys` (see "Unsafe policy" in [architecture](/ARCHITECTURE.md)).
+`core::sys` (see "Unsafe policy" in [architecture](../ARCHITECTURE.md)).
 `core::sys::input` has the one `struct input_event` and a function per
 `EVIOCG*` request, `core::sys::kd` the console requests (`KDGKB*`,
 `TIOCLINUX`, `KDGETMODE` / `KDSETMODE`), `core::sys::inotify` the
@@ -242,7 +242,7 @@ driver.[^es-inputmanager] This port reproduces that driver.
   game launch.[^es-inputmanager] The input manager now asks
   `joystick_instance_id` (`SDL_JoystickGetDeviceInstanceID`) first and
   leaves an open pad alone (an ES bug fixed, see
-  [the input notes](/porting/core-input.md)); the SDL backend answers
+  [the input notes](core-input.md)); the SDL backend answers
   with SDL's call, the desktop window through its evdev source.
 - **Classification.** SDL's `JSIOCGNAME` probe fails on event nodes, so
   SDL takes the `EVIOCGID` path. That path filters devices with
@@ -333,7 +333,7 @@ changes axis numbers:
   opened, into a discarded queue (`absorb_state_at_open`): held buttons,
   hats and off-center axes are the rest state, as the SDL backend reads
   it with joystick events off (ES bug fixed, see
-  [core input](/porting/core-input.md); they generated events until the
+  [core input](core-input.md); they generated events until the
   2026-11-09 review, H6). `SYN_DROPPED` resyncs still generate events.
 - **`SYN_DROPPED`.** Events are ignored until the next `SYN_REPORT`, then
   the state is re-read.
@@ -443,7 +443,7 @@ reports are honored.
   reported (`Surface::synced`, `Swap::Synced`): the main loop starts the
   next frame at once, like ES after its swap. Frames that present nothing
   (a static screen) or present without waiting are paced by the main loop
-  (see [the main loop's frame pacing](/porting/app-main.md)), at the
+  (see [the main loop's frame pacing](app-main.md)), at the
   mode's refresh rate (`refresh_rate`: `pixclock` and the margins, as the
   kernel's `fb_var_to_videomode`[^linux-modedb]), or 60 Hz when the driver
   gives no pixel clock (MiSTer_fb[^mister-fb]).
@@ -715,7 +715,7 @@ of the pixels), a carousel frame from about 25 to 15 ms. Memory: none
 `GL_LINEAR` row buffers, plus a screen row of weights).
 
 The per-commit figures are in the commit messages and in the
-[performance baseline](/research/performance-baseline.md) (phase B,
+[performance baseline](../research/performance-baseline.md) (phase B,
 group `runtime`).
 
 ### Texture filtering
@@ -737,7 +737,7 @@ With Batocera's rendering (`batocera` themes), draws marked `smooth`
 two texels per pixel, magnification included, and font atlases at any
 footprint (alpha bytes, same arithmetic); a quad whose pixel centers
 fall on texel centers keeps the nearest loops (bit for bit); see the
-[theme rendering notes](/porting/batocera-theme-rendering.md),
+[theme rendering notes](batocera-theme-rendering.md),
 "Batocera's rendering".
 
 Rotated quads (`triangle`) sample the nearest texel of the level their
@@ -746,7 +746,7 @@ pixel, font atlases at any footprint). Before the middle row was added, the caro
 logos (386 texels over 320 pixels), carbon's header bar (196 rows over
 115) and the help bar background (58 over 47) were drawn sharper than
 in ES; they are now identical to the reference screenshots (see the
-screen comparisons in [the reference playbook](/es-reference.md)).
+screen comparisons in [the reference playbook](../es-reference.md)).
 `minified_quads_filter_like_gl_linear` checks the filter against exact
 GL weights (within 2 levels: the weights have 8 bits),
 `lerp_texel_is_llvmpipe_lerp_per_channel` the packed interpolation

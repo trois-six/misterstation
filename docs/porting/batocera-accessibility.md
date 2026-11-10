@@ -21,7 +21,7 @@ sources:
 
 # Batocera screen reader (text to speech)
 
-Feature T1 of the [Batocera inventory](/research/batocera/features.md)[^features]:
+Feature T1 of the [Batocera inventory](../research/batocera/features.md)[^features]:
 the screen reader, re-implemented from Batocera's behavior[^bato-tts]
 with Batocera's default (`TTS` off)[^decisions]. Module:
 `core::text_to_speech` (`src/core/text_to_speech.rs`).
@@ -57,7 +57,7 @@ As Batocera[^bato-list][^bato-msgbox][^bato-filedata][^bato-vc]:
 
 An interrupting `say` cuts what is being said; an appended one (Batocera's
 `expand`) is said after it. All texts are the UI's translated strings
-(`locale::tr`, see the [locale notes](/porting/batocera-locale.md)[^locale]);
+(`locale::tr`, see the [locale notes](batocera-locale.md)[^locale]);
 game and system names and descriptions are said as they are. Icon glyphs of
 the icon font (private-use characters, in toasts) are left out.
 
@@ -149,7 +149,7 @@ Measured on the development PC (Intel Core Ultra 7 265H) with espeak-ng
 | Pushing a GUI calls `onShow` on it | `window::push_gui` only says its menus (ES's push calls no `onShow`) | ES's components keep ES's behavior |
 | A multi-select list says its values (internal objects) | its selected names (what the row shows) | the values are not meant for the user |
 | F3 not consumed (input goes on to the view) | the same | |
-| A password row's value (`*********`) read out as it is shown | a masked text (`*********`, or only the dots of a password field) is said as "password" (translated) | the owner's password entry decision; see the [on-screen keyboard notes](/porting/batocera-input-http.md) |
+| A password row's value (`*********`) read out as it is shown | a masked text (`*********`, or only the dots of a password field) is said as "password" (translated) | the owner's password entry decision; see the [on-screen keyboard notes](batocera-input-http.md) |
 
 ## Batocera bugs fixed
 

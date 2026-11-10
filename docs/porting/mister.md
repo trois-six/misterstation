@@ -21,7 +21,7 @@ sources:
 
 `src/app/mister/` is not an ES file. It is a platform layer that replaces
 the `runSystemCommand(command)` step of `FileData::launchGame`[^es-filedata].
-The user-level design is in [MiSTer integration](/MISTER.md). All new APIs
+The user-level design is in [MiSTer integration](../MISTER.md). All new APIs
 return `Result<_, MisterError>` (porting rule 3, new platform API).
 
 # API map
@@ -37,7 +37,7 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 | Main `set_arcade_root`[^main-mra-loader] | `cores::arcade_root` |
 | Main `get_display_name`[^main-file-io] | `cores::split_core_name` |
 | Main core browser (`SCANO_CORES`) | not ported: no screen lists cores |
-| Main `findPrefixDir(GAMES_DIR, true)`[^main-file-io] | `game_drives::Storages::roots_for`: a system's folders on the merged drives and shares, in Main's order ([game drives](/porting/mister-game-drives.md)) |
+| Main `findPrefixDir(GAMES_DIR, true)`[^main-file-io] | `game_drives::Storages::roots_for`: a system's folders on the merged drives and shares, in Main's order ([game drives](mister-game-drives.md)) |
 | `/proc/self/mounts` | `mounts::{parse_mounts, is_visible}` (shared with the system menus) |
 | `blkid`'s `UUID` | `fs_probe::{identify, probe}` |
 | `video_cmd` stride / formats[^main-video] | `framebuffer::{expected_stride, FbMode}` |
@@ -88,7 +88,7 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   `MisterError::RebootPending` without writing `load_core` (Main would
   cold-reset the board), and the view controller offers RESTART NOW
   instead of launching (see the
-  [integration pass](/porting/batocera-integration.md)). While an update
+  [integration pass](batocera-integration.md)). While an update
   runs, the view controller refuses MiSTer launches with its own message.
 * **A written `load_core` is Main's** (`Launcher::launch_target`, quality
   review M14): once the line is in the FIFO, Main loads the core whenever
@@ -105,7 +105,7 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
   (the first copy wins), each storage with its own `gamelist.xml`; the
   merge choices are kept in `~/.emulationstation/game_drives.cfg`, keyed
   on the file system id. See the
-  [game drives notes](/porting/mister-game-drives.md).
+  [game drives notes](mister-game-drives.md).
 * **Reboot and power-off through init** (`power.rs`): MiSTer Linux has no
   `shutdown` command, so `platform::set_power_commands` replaces ES's
   `sudo shutdown -r/-h now` with `SIGTERM` / `SIGUSR2` to BusyBox init.

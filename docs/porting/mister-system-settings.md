@@ -27,11 +27,11 @@ sources:
 
 # Scope
 
-Wave 2 of the [system integration study](/research/mister-system.md)[^study]:
+Wave 2 of the [system integration study](../research/mister-system.md)[^study]:
 the settings writers that only write to the exFAT card (`/media/fat`),
 never to the read-only root. No GUI yet: these are the backend APIs the
 system menus will call. Everything is in `src/app/mister/system/`, behind
-the `mister-system` feature, like the [foundations](/porting/mister-system.md)[^foundations].
+the `mister-system` feature, like the [foundations](mister-system.md)[^foundations].
 
 | File | Content |
 |---|---|
@@ -46,7 +46,7 @@ the `mister-system` feature, like the [foundations](/porting/mister-system.md)[^
 
 Nothing runs by itself: no thread, fd, timer or read until a menu calls
 an API. Menus are expected to run the blocking calls on their
-[worker](/porting/mister-system.md#worker-workerrs).
+[worker](mister-system.md#worker-workerrs).
 
 | API | Thread | Blocks | Reads | Writes |
 |---|---|---|---|---|
@@ -280,7 +280,7 @@ case-insensitively.
 * Ejecting a merged drive or a share (or unplugging it, or mounting a
   share) changes the merged storages, which reloads the game lists (the
   game drives' watch); an ejected USB drive's merge is forgotten, as
-  Batocera's eject does (see the [game drives notes](/porting/mister-game-drives.md)).
+  Batocera's eject does (see the [game drives notes](mister-game-drives.md)).
 * Main's storage switch, as `setStorage` and the System Settings page do
   it[^main-file-io][^main-menu]:
   * `main_storage`: `configured` (`device.bin`, `getStorage(1)`),

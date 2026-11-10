@@ -32,12 +32,12 @@ sources:
 
 # Scrapers: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md).
 Every function is ported in ES's order with ES's comments and log
 messages; quirks are kept and marked `// ES quirk:` in the code. HTTP goes
 through `core::http_req::HttpReq` and the handles implement
 `core::async_handle::AsyncHandle` (see the
-[core utilities notes](/porting/core-utils.md)[^core-utils]).
+[core utilities notes](core-utils.md)[^core-utils]).
 
 ## Files
 
@@ -172,7 +172,7 @@ Batocera's behavior by default and no switch back to ES's[^decisions].
 
 | Item | Behavior |
 |---|---|
-| S1 engine registry | `scraper::scrapers()`[^bat-scraper]: ScreenScraper and TheGamesDB, then the [engines](/porting/batocera-scraper-engines.md)[^engines] of `scraper_engine::engines()` (HfsDB, IGDB, ArcadeDB) whose `is_available()` holds, each a `Scraper` with its media, platform check and thread count (`max_threads`). ScreenScraper and TheGamesDB search from a `ScraperQuery` (any thread); the other engines from the game itself (`ScraperGenerate::Params`, UI thread) |
+| S1 engine registry | `scraper::scrapers()`[^bat-scraper]: ScreenScraper and TheGamesDB, then the [engines](batocera-scraper-engines.md)[^engines] of `scraper_engine::engines()` (HfsDB, IGDB, ArcadeDB) whose `is_available()` holds, each a `Scraper` with its media, platform check and thread count (`max_threads`). ScreenScraper and TheGamesDB search from a `ScraperQuery` (any thread); the other engines from the game itself (`ScraperGenerate::Params`, UI thread) |
 | S2 media capabilities | `Scraper::is_media_supported` drives the SCRAPER menu rows and the "missing media" filters (`wanted_media`) |
 | S3 first platform with results | `ScraperSearchHandle::update` drops the requests left once one gave results. MiSTerStation: a request starts when it reaches the front of the queue (ES and Batocera start them all at once), so the dropped ones are never sent: fewer requests against the ScreenScraper quota |
 | S4 rate limiting | HTTP 429: retried after 15 s, 5 tries; with `Retry-After`, once after that delay (an HTTP date counts too); 404 is no result. The wait is a deadline checked when the request is updated: never a sleep on the UI thread (a background worker sleeps until the deadline, or until its run is stopped). A `Retry-After` over 5 minutes (`MAX_RETRY_AFTER`) gives up the request (see below). Other HTTP errors fail the search with the server's text and its status (`error_code`) |
@@ -241,7 +241,7 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   on the UI thread, a `ScraperQuery` copy per queued game (a few hundred
   bytes).
 * ES's modal GuiScraperMulti is not ported: SCRAPE NOW scrapes in the
-  background instead (see [the gamelist GUIs](/porting/app-guis-gamelist.md)).
+  background instead (see [the gamelist GUIs](app-guis-gamelist.md)).
 
 ## Scraper screens (S24, S25, S29, S31)
 

@@ -25,8 +25,8 @@ sources:
 
 # Collections: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md),
-on top of [the data model](/porting/app-data.md)[^app-data]. Every function
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md),
+on top of [the data model](app-data.md)[^app-data]. Every function
 is ported in ES's order with ES's comments and log messages; quirks are
 kept and marked `// ES quirk:` in the code.
 
@@ -303,7 +303,7 @@ reloads the views. Also added: `is_custom_collection(name)` and
   child systems' folders) gives only its own games, so a child system's
   games are not listed twice. Hidden games (F13) are in the collections,
   as in Batocera, but neither shown nor counted unless `ShowHiddenFiles`
-  ([displayed list](/porting/batocera-launch.md)). Cost: one settings
+  ([displayed list](batocera-launch.md)). Cost: one settings
   lookup per system when a collection is populated, one extension compare
   per game when the system has hidden extensions.
 * `mSystemsFromTheme`: during `updateSystemsList` the theme folders are
@@ -392,7 +392,7 @@ when the theme styles groups:
   GROUPED SYSTEMS is flat. START ON SYSTEM and START ON GAMELIST (C12)
   stay in ES's UI settings menu. CREATE NEW DYNAMIC COLLECTION with a
   name opens the new collection's filter editor at once, as Batocera (see
-  the [integration pass](/porting/batocera-integration.md)).
+  the [integration pass](batocera-integration.md)).
 * Cost: nothing until the menu opens; then the declarations (the genre
   table on first need, as before), one pass over the games of the arcade
   systems when arcade board collections exist, one theme scan for the
@@ -424,13 +424,13 @@ copies. ES's semantics are kept exactly: `CollectionFileData`'s
 change to the source is seen by the entry only after `refreshMetadata`,
 a change to the entry never reaches the source), only the bytes are
 shared until one of them changes. Measured with "all games" and 8,050
-games (`large-startup`), see the [data model](/porting/app-data.md)'s
+games (`large-startup`), see the [data model](app-data.md)'s
 "Performance".
 
 ### Reference data
 
 The arcade and controller traits now come from `FileData`'s cached
-flags; see the [integration pass](/porting/batocera-integration.md). The named toggle
+flags; see the [integration pass](batocera-integration.md). The named toggle
 (`toggle_game_in_collection_named`) and the views notified only when
 made are described there too.
 

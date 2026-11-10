@@ -25,7 +25,7 @@ sources:
 
 `src/app/mister/system/update/` is not an ES file. It is the native
 updater of the system integration, waves 6 and 7 of the
-[study](/research/mister-system.md)[^study]: MiSTerStation checks and
+[study](../research/mister-system.md)[^study]: MiSTerStation checks and
 installs the cores, MRAs, Main_MiSTer, `menu.rbf` and every other file of
 the databases listed in `downloader.ini`, and the Linux image, and keeps
 **Downloader's local store in Downloader's own format**, so Downloader and
@@ -347,7 +347,7 @@ Linux update took no lock before (quality review M13), so it could write
   destination once complete and checked, so one whose extraction fails
   or is cancelled leaves no partial file and the file it would have
   replaced untouched (Downloader truncated it first). See
-  [core utilities](/porting/core-utils.md).
+  [core utilities](core-utils.md).
 * Linux update: the previous image and kernel are kept (`.prev`), the
   bootloader write is verified, and the update refuses to start without
   memory, space or the expected disk layout; Downloader's

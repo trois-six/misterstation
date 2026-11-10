@@ -46,7 +46,7 @@ sources:
 
 # Core resources: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md).
 Every function of each ES file is ported in ES's order, with ES's comments;
 quirks are kept and marked `// ES quirk:` in the code.
 
@@ -330,12 +330,12 @@ right-to-left runs. A line without a right-to-left character is used as
 is. Sizes, wrapping and alignment offsets are computed on the logical text
 (Batocera's behavior). `Alignment::start()` is the alignment of menu
 labels: `Left`, `Right` in a right-to-left UI. The menu side is in the
-[locale notes](/porting/batocera-locale.md)[^locale].
+[locale notes](batocera-locale.md)[^locale].
 
 ## Logo images
 
 ES's logo images are replaced by MiSTerStation's (the owner's decision,
-[decisions](/research/decisions.md)), under ES's file names so ES's code
+[decisions](../research/decisions.md)), under ES's file names so ES's code
 reads them unchanged:
 
 | File | Shown by | Content |
@@ -979,7 +979,7 @@ Deliberate differences:
 * **One loader thread** (ES's), not Batocera's 2 or more: on the
   DE10-Nano's 2 cores, the UI keeps one.
 
-Default (owner's decision, [decisions](/research/decisions.md), "Running
+Default (owner's decision, [decisions](../research/decisions.md), "Running
 on a Batocera installation"): `texture_resource::async_images` is on with
 a `batocera` theme and on a Batocera installation (Batocera's default),
 off with RetroPie themes elsewhere (ES's synchronous loading, the screen
@@ -1112,7 +1112,7 @@ file an ordinary image, refused by `image_io`'s own limits).
   game lists draw their `background` extra, which has no `<size>`, at the
   full screen size of the view's built-in background showing the same
   file; fixed, it was drawn at the file's 480x272 (see the
-  [reference playbook](/es-reference.md), "Theme sweep"). The result
+  [reference playbook](../es-reference.md), "Theme sweep"). The result
   depends on the order in which the images sharing a file are sized (ES
   creates every game list view at start-up; the theme sweep turns
   `PreloadUI` on for RetroPie themes to get ES's order), and with

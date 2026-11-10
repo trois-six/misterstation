@@ -33,9 +33,9 @@ sources:
 
 # Gamelist and scraper GUIs: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md),
-building on [the core GUIs](/porting/core-guis.md)[^core-guis] and
-[the scrapers](/porting/app-scrapers.md)[^app-scrapers]. Every function of
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md),
+building on [the core GUIs](core-guis.md)[^core-guis] and
+[the scrapers](app-scrapers.md)[^app-scrapers]. Every function of
 each ES file is ported in ES's order with ES's comments and log messages;
 quirks are kept and marked `// ES quirk:` in the code.
 
@@ -134,9 +134,9 @@ Marked `// ES bug fixed:` in the code.
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `ScraperSearchComponent::update` with `ScraperSearchHandle::update` (`ScraperSearchComponent.cpp:396-412`[^es-search]) | the second `status()` turns a failed search done: every network, quota or credential error shows "NO GAMES FOUND" | a failed search stays failed: `onSearchError` shows it with RETRY / SKIP / CANCEL (see [scrapers](/porting/app-scrapers.md), with the ScreenScraper 404 handled as no result) |
+| `ScraperSearchComponent::update` with `ScraperSearchHandle::update` (`ScraperSearchComponent.cpp:396-412`[^es-search]) | the second `status()` turns a failed search done: every network, quota or credential error shows "NO GAMES FOUND" | a failed search stays failed: `onSearchError` shows it with RETRY / SKIP / CANCEL (see [scrapers](app-scrapers.md), with the ScreenScraper 404 handled as no result) |
 | `GuiGamelistOptions::jumpToLetter` on a game with an empty name | `continue` without changing the bounds: endless loop | skipped (Batocera's search, which replaces the binary search) |
-| `GuiMetaDataEd::hasChanges` / `save` with an unset release date | `not-a-date-time` reads back from the date editor as a date: closing always asks "SAVE CHANGES?", and saving writes that date (1970) into the gamelist | a date editor holding the stored date read back is no change, and is not written; the editor shows an unset date empty (see [lists and editors](/porting/core-components-lists.md)) |
+| `GuiMetaDataEd::hasChanges` / `save` with an unset release date | `not-a-date-time` reads back from the date editor as a date: closing always asks "SAVE CHANGES?", and saving writes that date (1970) into the gamelist | a date editor holding the stored date read back is no change, and is not written; the editor shows an unset date empty (see [lists and editors](core-components-lists.md)) |
 | Accept callback unset; "NO GAMES FOUND - SKIP" accepted (`GuiGameScraper` sets no skip callback) | `std::bad_function_call` | nothing happens |
 
 ## ES quirks kept
@@ -169,7 +169,7 @@ Marked `// ES bug fixed:` in the code.
 
 | ES | Why |
 |---|---|
-| `GuiScraperMulti`[^es-multi] and the automatic modes of `ScraperSearchComponent` (`ALWAYS_ACCEPT_FIRST_RESULT`, `ALWAYS_ACCEPT_MATCHING_CRC`, `getSearchType`, `setSkipCallback`)[^es-search] | Batocera's background scraper (`threaded_scraper`, see [scrapers](/porting/app-scrapers.md)) replaced the modal multi-game scraper: SCRAPE NOW never opens it, and the automatic modes and the skip callback only served it. A documented deviation; the scraped metadata merge keeps the user's flags and statistics there (`MetaDataList::import_scraped_metadata`) |
+| `GuiScraperMulti`[^es-multi] and the automatic modes of `ScraperSearchComponent` (`ALWAYS_ACCEPT_FIRST_RESULT`, `ALWAYS_ACCEPT_MATCHING_CRC`, `getSearchType`, `setSkipCallback`)[^es-search] | Batocera's background scraper (`threaded_scraper`, see [scrapers](app-scrapers.md)) replaced the modal multi-game scraper: SCRAPE NOW never opens it, and the automatic modes and the skip callback only served it. A documented deviation; the scraped metadata merge keeps the user's flags and statistics there (`MetaDataList::import_scraped_metadata`) |
 | `GuiFastSelect`[^es-fastselect], `AsyncReqComponent`[^es-asyncreq] | ES compiles them but never constructs them: deleting them changes nothing observable |
 
 ## Deliberate differences
@@ -198,7 +198,7 @@ behavior by default without a switch[^decisions]. The menus keep ES's
 look (the menu decision): ES's fonts, colors, sizes and centered
 placement, no title image, no side panel; Batocera's group headers are
 added with the menu framework and only show with a theme styling them
-([menus](/porting/batocera-menus.md)[^menus]).
+([menus](batocera-menus.md)[^menus]).
 
 | Item | Where |
 |---|---|
@@ -257,7 +257,7 @@ so a view may push it from its own input. Opening it is up to the views
 
 `open_configuration(title, config_name, system, game)` is Batocera's
 `popSpecificConfigurationGui`[^b-menu] on the
-[options engine](/porting/batocera-options.md)[^options], used by ADVANCED GAME OPTIONS
+[options engine](batocera-options.md)[^options], used by ADVANCED GAME OPTIONS
 (`<system>["<rom>"]`) and ADVANCED SYSTEM OPTIONS (`<system>`):
 
 * EMULATOR (systems with a choice): AUTO, then each emulator, or
@@ -309,7 +309,7 @@ Batocera's grouping with ES's entries kept, ES's title (OPTIONS):
 ### Filter menu (F9, C5 editor)
 
 * Every dimension of `get_all_filter_data_decls()` with keys, in
-  Batocera's order ([sorting and filters](/porting/batocera-sort-filter.md)[^sort-filter]); Batocera's dimensions are indexed when the menu opens
+  Batocera's order ([sorting and filters](batocera-sort-filter.md)[^sort-filter]); Batocera's dimensions are indexed when the menu opens
   (`ensure_extended_index(root)`: one pass over the system's games, once),
   so their yes / no and media keys show.
 * Labels: YES / NO for `TRUE` / `FALSE`, `Unknown`, a tag after its icon.
@@ -343,7 +343,7 @@ Batocera's grouping with ES's entries kept, ES's title (OPTIONS):
   `<system folder>/<images|videos|manuals|magazines>/<rom>-<kind><ext>`,
   NO keeps the path, CANCEL keeps the editor open).
 * The genre ids are computed from the genre text when the editor opens
-  ([reference data](/porting/batocera-data.md)[^data],
+  ([reference data](batocera-data.md)[^data],
   `convert_genre_to_genre_ids`; `genres` is kept in memory, so the game
   is not marked changed). Changing GENRES rewrites the genre text from
   the ids (`genre_string_from_ids(ids, false)`); changing the genre text
@@ -400,7 +400,7 @@ release is remembered for the system (settings written when it changed).
 
 ### Integration (other modules)
 
-Done. The [integration pass](/porting/batocera-integration.md) wired the
+Done. The [integration pass](batocera-integration.md) wired the
 game menu opened from the game list (long A), the named collection
 toggle, dynamic collections edited through the manager's filter, the view
 style per system, VIEW CUSTOMIZATION and the options menus of

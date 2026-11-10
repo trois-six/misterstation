@@ -20,8 +20,8 @@ sources:
 # Scope
 
 Waves 3 (Wi-Fi) and the network part of wave 5 (root file system
-writers) of the [system integration study](/research/mister-system.md)[^study],
-on top of the [foundations](/porting/mister-system.md)[^foundations]. No
+writers) of the [system integration study](../research/mister-system.md)[^study],
+on top of the [foundations](mister-system.md)[^foundations]. No
 GUI: these are the backend APIs the network menus will call. Not ES files.
 
 | File | Content |

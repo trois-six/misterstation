@@ -180,8 +180,8 @@ the screensaver when `VideoAudio` was off).
 | `enabled` | yes (disabled: paused, or never started) |
 | `color` | yes: multiplies the vertex color (no per-pixel cost) |
 | `snapshotSource`, `defaultSnapshot` | stored (`Configuration::snapshot_source`) / default image of the snapshot; the views choose the snapshot media |
-| `roundCorners`, `saturation` | yes: applied to each picture where the player converts it (FFmpeg: on the decoder thread after `sws_scale`; libVLC: before the upload), see [the rendering notes](/porting/batocera-theme-rendering.md); `roundCorners` rounds the snapshot image too; `saturation` keeps values above 1 (as for images) |
-| `<shader>` | `grayscale`, `negative` and `pixelate` applied to each picture with the other picture effects; `shadow`, `scanlines` and `border` drawn as rectangles with the picture; the snapshot image gets the shader (baked as an image's); `crt`, `blur` and theme GLSL files not rendered on pictures, see [the rendering notes](/porting/batocera-theme-rendering.md) |
+| `roundCorners`, `saturation` | yes: applied to each picture where the player converts it (FFmpeg: on the decoder thread after `sws_scale`; libVLC: before the upload), see [the rendering notes](batocera-theme-rendering.md); `roundCorners` rounds the snapshot image too; `saturation` keeps values above 1 (as for images) |
+| `<shader>` | `grayscale`, `negative` and `pixelate` applied to each picture with the other picture effects; `shadow`, `scanlines` and `border` drawn as rectangles with the picture; the snapshot image gets the shader (baked as an image's); `crt`, `blur` and theme GLSL files not rendered on pictures, see [the rendering notes](batocera-theme-rendering.md) |
 | `minSize` | yes: the video covers the box, its overflowing sides cut equally (texture coordinates cropped; the FFmpeg player converts pictures to the covering size); the snapshot fits in the box |
 | `linearSmooth` | yes: pictures converted to the drawn size even when larger (FFmpeg's scaler interpolates; libVLC is asked for pictures of the drawn size) |
 | `path` (video extras) | not rendered: no `video` extra kind is registered (ES has no video extras) |

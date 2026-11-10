@@ -20,10 +20,10 @@ sources:
 # Batocera event scripts
 
 Features X1-X4 of the
-[Batocera inventory](/research/batocera/features.md)[^features],
+[Batocera inventory](../research/batocera/features.md)[^features],
 re-implemented from Batocera's behavior on top of the port of ES's
 `Scripting` (`src/core/scripting.rs`, see
-[the core utilities notes](/porting/core-utils.md)). Owner's decision:
+[the core utilities notes](core-utils.md)). Owner's decision:
 Batocera's event names are fired too, so existing Batocera scripts work;
 Batocera's behavior by default, with no switch[^decisions].
 

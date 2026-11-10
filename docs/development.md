@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -19,8 +19,8 @@ sources:
 
 # Development — Environment, Checks and Conventions
 
-> Part of the [MiSTerStation documentation](/index.md).
-> See also: [Architecture](/ARCHITECTURE.md) · [Porting notes](/porting/) · [Quickstart](/quickstart.md)
+> Part of the [MiSTerStation documentation](index.md).
+> See also: [Architecture](ARCHITECTURE.md) · [Porting notes](porting/) · [Quickstart](quickstart.md)
 
 # 1. Environment
 
@@ -59,7 +59,7 @@ install ziglang`, which provides `python-zig`).
 | `mister-system` | Native MiSTer Linux system menus (network, Bluetooth, INI, information...) |
 | `mister-linux-update` | `mister-system` plus the Linux image and bootloader update (pure-Rust 7z) |
 | `pdf` | PDF manuals and magazines in the image viewer (hayro); PC and Raspberry Pi builds only |
-| `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`), see [the performance baseline](/research/performance-baseline.md) |
+| `perf-stats` | Measurement harness only: counting allocator and per-frame log (`MISTERSTATION_PERF_LOG`), see [the performance baseline](research/performance-baseline.md) |
 
 # 3. Checks
 
@@ -154,7 +154,7 @@ ssh NAME@misterpi.local
 Performance work proves itself with `scripts/profile-screens.sh` (per-screen
 scenarios on MiSTerStation and the reference ES: frames, CPU, allocations,
 pixels drawn, file system calls, heap and instruction counts, and a
-before/after `diff`); see [the performance baseline](/research/performance-baseline.md).
+before/after `diff`); see [the performance baseline](research/performance-baseline.md).
 It needs `valgrind`, `heaptrack`, `strace`, `bubblewrap` and the screen
 comparison packages (`xvfb`, `xdotool`, `x11-apps`, `imagemagick`).
 
@@ -265,9 +265,9 @@ Reading the list:
 # 4. Porting rules
 
 MiSTerStation is a line-by-line port: every ES function, default and quirk
-is reproduced, and each area keeps porting notes in [`porting/`](/porting/).
+is reproduced, and each area keeps porting notes in [`porting/`](porting/).
 The rules and the mapping of ES's C++ idioms to Rust are in
-[Architecture](/ARCHITECTURE.md)[^architecture].
+[Architecture](ARCHITECTURE.md)[^architecture].
 
 # 5. Conventions
 
@@ -275,8 +275,11 @@ The rules and the mapping of ES's C++ idioms to Rust are in
 * Commits follow Conventional Commits[^conventional-commits]:
   `<type>(<scope>): <description>`.
 * `docs/` is an OKF v0.2 bundle[^okf]: every document carries YAML
-  frontmatter with a `type`, `index.md` and `log.md` follow the spec, and
-  `cargo test` checks conformance (`tests/okf_docs.rs`).
+  frontmatter with a `type`, `index.md` and `log.md` follow the spec,
+  links between documents are relative to the linking file (GitHub
+  resolves a leading `/` from the repository root, not from `docs/`), and
+  `cargo test` checks conformance and that every link resolves
+  (`tests/okf_docs.rs`).
 
 [^architecture]: Architecture and porting rules
 [^okf]: Open Knowledge Format v0.2

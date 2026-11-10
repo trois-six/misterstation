@@ -79,7 +79,7 @@ Batocera's `es_settings.cfg` keeps its settings in a `<config>` element; ES's ha
   `es_settings.cfg` as `<string>` entries (Batocera's own behavior when it
   has no `batocera.conf`)[^batocera-systemconf]: no new file. On a
   Batocera installation the store is Batocera's `batocera.conf`, and the
-  paths below are Batocera's ([installation notes](/porting/batocera-installation.md)).
+  paths below are Batocera's ([installation notes](batocera-installation.md)).
 * `set(name, "")` and `set(name, "auto")` remove the key (unless the key
   is an added setting with another default, like `Language`, mapped from
   `system.language`). Nothing is stored for an option at its default.

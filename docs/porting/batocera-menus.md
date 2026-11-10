@@ -51,7 +51,7 @@ equal to RetroPie's hard-coded constants[^b-theme][^theme-format].
 values of a `batocera` theme's `menu` view otherwise (bridged from
 `theme_data::menu`, rebuilt on theme changes; `set_menu_theme` forces a
 look, e.g. in tests): see "Menu theming" in the [rendering
-notes](/porting/batocera-theme-rendering.md). Fonts the theme does not
+notes](batocera-theme-rendering.md). Fonts the theme does not
 set are `None` until asked for (ES's default font at Batocera's sizes),
 so ES's menus pay nothing. The texts of ES's menus come from
 `menu_theme::{menu_text, menu_small_text, font_medium}` (ES's
@@ -184,8 +184,8 @@ empty, so `es_settings.cfg` stays ES's until a file is picked.
 | Folder of the root (`/media`) | `getParent` gives `""`, an empty listing | `/` | no dead end |
 | Text editors | `UseOSK` picks the on-screen keyboard | the text popup; the keyboard factory (P6) plugs in there | wave 0d |
 | Menu icons (`iconName`), mouse, TTS | | not ported here | theme wave (M1), later waves |
-| Opening animations (`animateTo`) | with every theme | ES's menus (main menu, game list and game options, quick access) with a `batocera` theme; Batocera's own screens (navigation bar, keyboard, save-state picker, image viewer) with every theme | see "Menu behaviors" in the [rendering notes](/porting/batocera-theme-rendering.md) |
-| Layout with a `batocera` theme | screen-relative paddings, grid lines, full-screen menus, title image | the same (`MenuComponent::set_title_image`, `menu_position`); RetroPie themes keep ES's | see "Menu theming" in the [rendering notes](/porting/batocera-theme-rendering.md) |
+| Opening animations (`animateTo`) | with every theme | ES's menus (main menu, game list and game options, quick access) with a `batocera` theme; Batocera's own screens (navigation bar, keyboard, save-state picker, image viewer) with every theme | see "Menu behaviors" in the [rendering notes](batocera-theme-rendering.md) |
+| Layout with a `batocera` theme | screen-relative paddings, grid lines, full-screen menus, title image | the same (`MenuComponent::set_title_image`, `menu_position`); RetroPie themes keep ES's | see "Menu theming" in the [rendering notes](batocera-theme-rendering.md) |
 
 ## Batocera bugs fixed
 

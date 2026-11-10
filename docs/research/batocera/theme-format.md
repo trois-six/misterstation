@@ -59,11 +59,11 @@ This document specifies every way Batocera's EmulationStation[^batocera-es]
 reads and renders themes differently from RetroPie ES d9efd746[^es], which
 MiSTerStation ports. It is the input for re-implementing Batocera's theme
 format extensions in MiSTerStation, and for the adapted default theme
-described in [carbon-extended](/research/batocera/carbon-extended.md).
+described in [carbon-extended](carbon-extended.md).
 
 It replaces the "do not take" entry for theme extensions in
-[the fork report](/research/batocera/report.md) (section 4) and
-[the input/theme/UI notes](/research/batocera/input-theme-ui.md): the
+[the fork report](report.md) (section 4) and
+[the input/theme/UI notes](input-theme-ui.md): the
 extensions are now wanted, but **behind the dialect model below**, so the
 reasons they were excluded (diverging semantics) no longer apply to RetroPie
 themes.
@@ -249,7 +249,7 @@ it is invisible to them).
 
 B caches each XML file's text per path during a load
 (`ThemeFileCache`). The port's rank-4 item of
-[the fork report](/research/batocera/report.md) already plans a parsed-DOM
+[the fork report](report.md) already plans a parsed-DOM
 cache cleared after `loadConfig`/`reloadAll`. It is essential for B themes:
 B's carbon has one root `theme.xml` that every system loads, plus about 130
 included files[^batocera-carbon], all re-walked per system. With the DOM cache each file is
@@ -1109,7 +1109,7 @@ degrade like B (no post-process).
 ### 13.6 Carbon
 
 RetroPie carbon uses none of these effects, so
-[carbon-extended](/research/batocera/carbon-extended.md) uses none either:
+[carbon-extended](carbon-extended.md) uses none either:
 its rendering must stay identical.
 
 ## 14. Cost model per extension

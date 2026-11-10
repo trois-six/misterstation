@@ -22,8 +22,8 @@ sources:
 
 # CEC input: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md);
-the rest of the input stack is in [the core input notes](/porting/core-input.md)[^core-input].
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md);
+the rest of the input stack is in [the core input notes](core-input.md)[^core-input].
 
 ## Files and features
 
@@ -148,7 +148,7 @@ non-libCEC build answers `Unknown`), so the two functions, their
 tables and `input_manager::push_event_from_any_thread` (with the CEC
 events, outside tests) are compiled with `cec` only. `getKeyCodeString`
 keeps libCEC's table in every
-build (deliberate, see [the core input notes](/porting/core-input.md)[^core-input]).
+build (deliberate, see [the core input notes](core-input.md)[^core-input]).
 
 ## InputManager wiring
 

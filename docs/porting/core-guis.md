@@ -18,9 +18,9 @@ sources:
 
 # Core GUIs: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md),
-building on [the input layer](/porting/core-input.md) and
-[the lists, grids and menus](/porting/core-components-lists.md). Every
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md),
+building on [the input layer](core-input.md) and
+[the lists, grids and menus](core-components-lists.md). Every
 function of each ES file is ported in ES's order with ES's comments;
 quirks are kept and marked `// ES quirk:` in the code.
 
@@ -123,7 +123,7 @@ Accessors used by tests and callers: `GuiMsgBox::{buttons, msg}`,
 
 ## Batocera additions
 
-Detailed in [the Batocera notifications notes](/porting/batocera-notifications.md)[^batocera-notifications]:
+Detailed in [the Batocera notifications notes](batocera-notifications.md)[^batocera-notifications]:
 
 * `app::guis::gui_loading::GuiLoading<T>` (Batocera's `GuiLoading.h`):
   the "please wait" popup running a call on the shared background worker

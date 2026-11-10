@@ -52,7 +52,7 @@ sources:
 # Batocera theme dialect: rendering in the core components
 
 The `batocera` theme dialect is parsed by `core::theme_data`
-([parsing notes](/porting/batocera-theme.md))[^theme-parsing]. This
+([parsing notes](batocera-theme.md))[^theme-parsing]. This
 document covers what the core components do with the parsed data: the
 properties Batocera adds to every component[^batocera-gui-component], the
 new element types[^batocera-components], bindings[^batocera-binding-manager],
@@ -183,7 +183,7 @@ per phase:
 
 (These counts include the dirty-rectangle bookkeeping and the frame copy
 the profiling build attributes to the rasterizer, so they are larger
-than the spans-only figures of the [native backend notes](/porting/backend-native.md).)
+than the spans-only figures of the [native backend notes](backend-native.md).)
 DE10-Nano estimate (600 M instructions per second): menus unchanged; a
 grid frame 0 to 10 % more rasterizer work (at most about 2 ms of a 24 ms
 scrolling frame); the system view's start-up phase 7 % more rasterizer
@@ -223,7 +223,7 @@ rescaled to it with a box filter (`ImageIO`, `FreeImage_Rescale(...,
 FILTER_BOX)`, the `OptimizeVRAM` of its `TextureData`)[^batocera43-imageio][^batocera43-texturedata],
 then filters the rescaled texture. That load-time rescale is ported
 (FreeImage's arithmetic, byte for byte: see the [resources
-notes](/porting/core-resources.md), "Batocera's load-time rescale"); the
+notes](core-resources.md), "Batocera's load-time rescale"); the
 same regions, after the rendering mode above -> with the rescale:
 
 | Region | Software renderer | GL 2.1 (llvmpipe) |
@@ -301,7 +301,7 @@ itself (pre-transform, `clipRect`, children in the client rectangle).
 | `gridtile` | `selectionMode imageSizeMode reflexion`, the `gridtile.*` sub-elements | grid tiles (below) |
 | `text`, `datetime`, `clock`, `batteryText` | `glowColor glowSize glowOffset verticalAlignment multiLine padding emptyTextDefaults extraTextColor reflexion reflexionOnFrame autoScroll singleLineScroll autoScrollDelay autoScrollSpeed` | glow and reflection baked, marquee and its vertical fades (below) |
 | `ninepatch` | `color centerColor edgeColor cornerSize animateColor animateColorTime` | color pulse at 30 Hz (below) |
-| `video` | `roundCorners saturation minSize linearSmooth <shader>` (and the properties of the [video notes](/porting/batocera-screensaver-video.md)) | applied to each picture by the player (below) |
+| `video` | `roundCorners saturation minSize linearSmooth <shader>` (and the properties of the [video notes](batocera-screensaver-video.md)) | applied to each picture by the player (below) |
 | `container` | children, `clipChildren` | |
 | `stackpanel` | `orientation reverse separator` | layout on theme, size and binding changes only |
 | `rectangle` | `color borderColor borderSize roundCorners` | spans built once per size/style; opacity does not modulate the fill (Batocera quirk) |
@@ -466,7 +466,7 @@ hover row is set): other lists pay one `None` test per row.
 Costs, measured with the profiling harness's `gamelist-basic-batocera`
 and `gamelist-detailed-batocera` (carbon at 1280x720, software renderer,
 callgrind, against the same build drawing plain rows; see the
-[performance baseline](/research/performance-baseline.md)):
+[performance baseline](../research/performance-baseline.md)):
 
 * Templates: each row entering the drawn range is made and bound once
   (about 12 M x86-64 instructions with carbon's five-element template,
@@ -882,7 +882,7 @@ RetroPie themes elsewhere keep ES's drawing and its fade to black.
   property, so RetroPie themes keep ES's offsets. minimal places its
   logos at the top of its carousel with `<logoPos>-1 0</logoPos>`: until
   2026-11-08 they were centered, 72 pixels lower at 720p (found by the
-  theme sweep, see the [reference playbook](/es-reference.md)).
+  theme sweep, see the [reference playbook](../es-reference.md)).
 * **`{random...}` image extras** (Batocera's `SystemRandomPlaylist` for
   images[^batocera43-random]): `{random}` and `{random:image}` show a game
   image of the system, `{random:thumbnail}`, `{random:marquee}`,
@@ -907,7 +907,7 @@ Batocera styles its menus with the default theme's `menu` view
 (`ThemeData::ThemeMenu`, `getMenuTheme`)[^batocera-theme-data]: every
 menu, popup and control reads its frame, fonts, colors and images from
 it. `theme_data::menu` parses that view ([parsing
-notes](/porting/batocera-theme.md)); `components::menu_theme` bridges it
+notes](batocera-theme.md)); `components::menu_theme` bridges it
 to the components:
 
 * `menu_theme()` returns a `MenuTheme` built from
@@ -1018,7 +1018,7 @@ themes included, as in Batocera (owner's decision;
 `menu_theme::batocera_menu_behaviors`), and Batocera's `FontScale`
 scales every font but the menu theme's (1.31 below 720 output lines, 1.5
 below 320; 1 elsewhere): see the
-[installation notes](/porting/batocera-installation.md).
+[installation notes](batocera-installation.md).
 
 The other menus and popups appear at once in Batocera too. While a
 menu fades its frame fades with it (Batocera's `NinePatchComponent`
@@ -1170,7 +1170,7 @@ Cost, measured with `software::bench_menu_shader` under callgrind
 (`MenuShaderLayer::render` at its first draw: rasterization, blur,
 texture; ES's menu size, the screen's height wide and 3/4 of it high;
 x86-64 instructions, DE10-Nano estimate at 600 M instructions per
-second as in the [performance baseline](/research/performance-baseline.md)):
+second as in the [performance baseline](../research/performance-baseline.md)):
 
 | Screen | Under the frame | Instructions | DE10-Nano | Texture |
 |---|---|---|---|---|
@@ -1191,7 +1191,7 @@ order, and upsamples only the frame's inside (the first two also speed
 up the `fadeShader`'s `MenuBackgroundShader`).
 
 Measured in the application with Batocera's carbon (`menus-batocera`
-scenario of the [profiling harness](/research/performance-baseline.md),
+scenario of the [profiling harness](../research/performance-baseline.md),
 1280x720, carbon's `blurfx` subset: `fadeShader` and `gaussianblur.glsl`
 `menuShader`, translucent `242424D0` frames; x86-64 user instructions of
 the opening frame, process pinned to performance cores; the same run
@@ -1304,11 +1304,11 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   including what is drawn above the element (Batocera post-processes what
   was drawn before it). Every backend gives the software renderer's
   pixels for them and for the frame read-back: GL 2.1 / GLES 2.0 with
-  fragment shaders (see the [SDL / OpenGL notes](/porting/backend-sdl-gl.md),
+  fragment shaders (see the [SDL / OpenGL notes](backend-sdl-gl.md),
   "Theme shaders"), legacy GL 1.4 / GLES 1 with a CPU pass over a
-  read-back (see the [legacy GL notes](/porting/backend-gl-legacy.md),
+  read-back (see the [legacy GL notes](backend-gl-legacy.md),
   "Theme shaders"), Vulkan with a copy and a fragment pass (see the
-  [Vulkan notes](/porting/backend-vulkan.md), "Theme shaders"). Only the
+  [Vulkan notes](backend-vulkan.md), "Theme shaders"). Only the
   pointwise bundled shaders are rendered, on every backend: `crt`,
   `pixelate`, region blurs and theme GLSL files are not.
 * Saturation is applied to the texture before the vertex color (Batocera
@@ -1502,7 +1502,7 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 ## Integration (other modules)
 
-Views: done in the [integration pass](/porting/batocera-integration.md) (bound extras in every game list and
+Views: done in the [integration pass](batocera-integration.md) (bound extras in every game list and
 the system view, extras shown and hidden with the selected system,
 item template binder, the UI theme given to the window and the menus).
 The list below is kept as written.
@@ -1512,7 +1512,7 @@ The list below is kept as written.
   one GUI and the menu theme has a rendered `fadeShader`, skips the
   bottom GUI while it is active, and drops it when the stack is back to
   one GUI, the menu theme changes or the window is deinitialized (see
-  [the window notes](/porting/core-components-base.md)). It is not reset
+  [the window notes](core-components-base.md)). It is not reset
   on each push / remove like Batocera's: the frame read back is the one
   on display, which shows the previous menu once one is open.
 * Views: keep `BoundComponents::collect(&extras)` when themed and call

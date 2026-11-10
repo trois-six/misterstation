@@ -162,8 +162,10 @@ frontmatter as a table) and points to `docs/` for the details.
 * **Body**: structural markdown (headings, lists, tables, fenced code).
   Attribute specific claims with footnotes keyed by a `sources[].id`
   (`...[^es]` + `[^es]: EmulationStation`).
-* **Links** between documents are bundle-relative, starting with `/`
-  (relative to `docs/`), e.g. `[architecture](/ARCHITECTURE.md)`.
+* **Links** between documents are relative to the linking file (OKF's
+  relative form), e.g. `[architecture](../ARCHITECTURE.md)` from
+  `docs/porting/`: GitHub resolves a leading `/` from the repository
+  root, not from `docs/`, so bundle-root links would break there.
 * **`index.md`** (any directory): no frontmatter, except the bundle-root
   one which carries only `okf_version: "0.2"`. Body: `#` sections of
   `* [Title](link) - description` entries, using each document's

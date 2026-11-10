@@ -439,7 +439,7 @@ the game menu's GAME MEDIA has VIEW THIS GAME'S ACHIEVEMENTS
   netplay lobby) is unknown here. Nothing calls `on_action` until the
   theme `action` property and mouse input exist (the game list's
   `on_action` waits for the same, see the
-  [game list notes](/porting/batocera-gamelist.md)). Cost: none until an
+  [game list notes](batocera-gamelist.md)). Cost: none until an
   action runs.
 
 Tests: `gui_game_options::tests::achievements_of_a_game_whose_core_is_not_compatible`,

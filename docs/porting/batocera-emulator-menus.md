@@ -181,7 +181,7 @@ Batocera showed its built-in RetroArch options there.
 
 # Integration (other agents' files)
 
-All done in the [integration pass](/porting/batocera-integration.md):
+All done in the [integration pass](batocera-integration.md):
 GAME SETTINGS (with a catalog) calls
 `gui_system_options::add_game_settings_options`, EMULATOR SETTINGS is
 shown when `gui_emulator_settings::systems_with_choice()` is not empty,

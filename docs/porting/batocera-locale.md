@@ -27,9 +27,9 @@ sources:
 
 Features T2 (translation), T3 (right-to-left layout) and the catalog side
 of T5 (LANGUAGE picker) of the
-[Batocera inventory](/research/batocera/features.md)[^features]; T4's
+[Batocera inventory](../research/batocera/features.md)[^features]; T4's
 bundled fallback fonts, which translated menus need on MiSTer Linux, are
-in the [core resources notes](/porting/core-resources.md)[^resources].
+in the [core resources notes](core-resources.md)[^resources].
 The owner's decision: **catalogs are keyed on ES's English strings**, so
 English output stays exactly ES's text[^decisions].
 
@@ -407,7 +407,7 @@ switch at once, as Batocera's Windows build does. The catalog of the
 `Language` setting is loaded at startup, after the settings. On a
 Batocera installation `system.language` is `batocera.conf`'s key and the
 startup language Batocera's (the environment its launcher sets from it,
-else that key): see the [installation notes](/porting/batocera-installation.md).
+else that key): see the [installation notes](batocera-installation.md).
 
 ## Localized dates
 

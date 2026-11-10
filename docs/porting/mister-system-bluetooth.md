@@ -19,12 +19,12 @@ sources:
 
 # Scope
 
-Wave 4 of the [system integration study](/research/mister-system.md)[^study]:
+Wave 4 of the [system integration study](../research/mister-system.md)[^study]:
 the backend the "CONTROLLER & BLUETOOTH SETTINGS" menus will call (the
 owner's decision: Bluetooth pairing is done in MiSTerStation[^decisions]). The
 menus call it (`src/app/guis/mister/bluetooth.rs`); its size in the binary
 is under [Binary size](#binary-size). Built on the
-[foundations](/porting/mister-system.md)[^foundations] (`Worker`, `Roots`),
+[foundations](mister-system.md)[^foundations] (`Worker`, `Roots`),
 behind the `mister-system` feature like them.
 
 | File | Content |
@@ -366,7 +366,7 @@ under `qemu-arm` (`scripts/test-arm.sh`):
 # Follow-ups
 
 * The menus are done (`src/app/guis/mister/bluetooth.rs`, see the
-  [system menus notes](/porting/mister-system-menus.md)); the Bluetooth
+  [system menus notes](mister-system-menus.md)); the Bluetooth
   options of `MiSTer.ini` are in VIDEO & AUDIO > INPUT.
 * The System information page can show the paired and connected counts
   by starting a short-lived `Bluetooth` only when that page is open.

@@ -222,11 +222,11 @@ mouse click), see "Changes needed elsewhere".
     size: a box at most 1.8 lines tall (its height truncated, `int sy`)
     shows the first line of the description, whole and clipped to the box
     (no "..."), and that line scrolls up out of the box as the whole text
-    would (see the vertical marquee in [the rendering notes](/porting/batocera-theme-rendering.md)).
+    would (see the vertical marquee in [the rendering notes](batocera-theme-rendering.md)).
     Taller boxes keep ES's scrolling container.
   * the 54 px line is Batocera's default font, `ubuntu_condensed.ttf`,
     which a Batocera installation loads for ES's default font paths
-    ([resources notes](/porting/core-resources.md)); with ES's OpenSans
+    ([resources notes](core-resources.md)); with ES's OpenSans
     (57 px at 37 px) the box would sit 15 px lower (y 1014, 66 px tall).
     Elsewhere the default font, and so the box, stays ES's.
   Cost: one font height compared per theme change; none per frame.
@@ -262,7 +262,7 @@ mouse click), see "Changes needed elsewhere".
   (stopped, no media). RetroPie themes outside a Batocera installation
   keep ES's detailed view. Cost: nothing without `md_video`; with it,
   one video component (about 1.2 KB) and what a game list video costs
-  (see [the video notes](/porting/core-video.md)).
+  (see [the video notes](core-video.md)).
 * Grid view media with a Batocera theme: Batocera's grid has no default
   `md_marquee`, `md_image` or `md_video`; `DetailedContainer` creates
   them only when the view defines them as elements of their own type (an
@@ -353,7 +353,7 @@ save states.
 
 ## Changes needed elsewhere
 
-Done in the [integration pass](/porting/batocera-integration.md): the named collection toggle (long X), the
+Done in the [integration pass](batocera-integration.md): the named collection toggle (long X), the
 public `game_has_trait` with the arcade and controller traits, the game
 menu registered with `set_game_options`, the bindings through
 `theme_ext::BoundComponents` (the `set_bindings_updater` hook is gone).
@@ -364,7 +364,7 @@ JUMP TO and SELECT RANDOM GAME in the list options
 
 | File (owner) | Change |
 |---|---|
-| Theme elements, mouse | an `action` theme property (not in `element_map.rs`) and mouse clicks calling `SimpleGameListView::on_action`; needs the mouse input of I8 (see the [input notes](/porting/batocera-input.md)) |
+| Theme elements, mouse | an `action` theme property (not in `element_map.rs`) and mouse clicks calling `SimpleGameListView::on_action`; needs the mouse input of I8 (see the [input notes](batocera-input.md)) |
 | Main loop / view controller | optional: keep frames coming with `is_button_held()` if `wake_in` is not enough on a platform |
 
 ## Verification

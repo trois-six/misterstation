@@ -33,7 +33,7 @@ MiSTerStation is a Linux process that runs next to `Main_MiSTer` on the
 DE10-Nano. It shows the EmulationStation UI in the Linux framebuffer
 (`/dev/fb0`). It never runs emulators: it asks Main to load an FPGA core
 with the game. The code is in `src/app/mister/`. The porting notes are in
-[MiSTer porting notes](/porting/mister.md).
+[MiSTer porting notes](porting/mister.md).
 
 # Installation
 
@@ -301,16 +301,16 @@ The first copy of a game wins (the one the core's file browser opens),
 each storage keeps its own `gamelist.xml`, and a USB drive is merged when
 the user says YES to Batocera's GAME DRIVE DETECTED box (a blank drive
 gets NEW DRIVE DETECTED and can be formatted as exFAT). See the
-[game drives notes](/porting/mister-game-drives.md).
+[game drives notes](porting/mister-game-drives.md).
 
 # System integration (`mister-system`)
 
 The Batocera-style system menus (network, Wi-Fi, Bluetooth, services,
 storage, updates, `MiSTer.ini`, information) manage MiSTer Linux from
 MiSTerStation itself, without scripts. The design is in the
-[system integration study](/research/mister-system.md); the code is in
+[system integration study](research/mister-system.md); the code is in
 `src/app/mister/system/`, with
-[porting notes](/porting/mister-system.md).
+[porting notes](porting/mister-system.md).
 
 * Build: the cargo feature `mister-system`, enabled for the DE10-Nano
   (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf

@@ -29,7 +29,7 @@ sources:
 Both follow ES function by function[^es-main][^es-screensaver]. The
 platform layer ES gets from SDL (window creation inside `Window::init`,
 `SDL_Quit` around games, `SDL_PushEvent(SDL_QUIT)`) is done in
-`es_main.rs` too, see [the architecture](/ARCHITECTURE.md).
+`es_main.rs` too, see [the architecture](../ARCHITECTURE.md).
 
 # Command line (`parse_args`)
 
@@ -59,7 +59,7 @@ Every ES option, same texts, same order of processing:
   `--no-startup-game`, `--splash-image`, `--fullscreen`,
   `--anti-aliasing`), with the boot video mode and the ready flag
   `/tmp/emulationstation.ready` written before the main loop: see
-  [Batocera settings and startup](/porting/batocera-settings-startup.md).
+  [Batocera settings and startup](batocera-settings-startup.md).
 * `--help` prints ES's text byte for byte (checked against the C++
   literal) plus a `MiSTerStation:` section before `Generic switches:`,
   except where ES names itself (see
@@ -95,7 +95,7 @@ Every ES option, same texts, same order of processing:
    configured.
 
 Batocera's additions (see the
-[integration pass](/porting/batocera-integration.md)): `VSync` takes the
+[integration pass](batocera-integration.md)): `VSync` takes the
 VSYNC row's `SavedVSync` unless `--vsync` is given; LOG LEVEL is applied
 once the log is open; the game trait provider and the game menu are
 registered where ES calls `MameNames::init`; after the splash, the system volume
@@ -148,7 +148,7 @@ program, a scripted fake in the tests):
   sockets, the mixer's control events, the `Volume.dat` watch): the
   native backends add them to their `poll` set, SDL uses a helper thread
   only while something is watched (see the
-  [overlays notes](/porting/batocera-overlays.md), "Watched descriptors").
+  [overlays notes](batocera-overlays.md), "Watched descriptors").
 
 ## Frame pacing
 
@@ -410,7 +410,7 @@ Marked `// ES bug fixed:` in the code.
 |---|---|---|
 | indexing thread reads `FileData` | strings copied on the main thread | `Rc` is not `Send` |
 | unused `getEditingCollection()` call in `handleScreenSaverEditingCollection` | dropped | no effect |
-| `renderScreenSaver` copies `ScreenSaverBehavior` (and, over a video, `ScreenSaverGameInfo`) with `getString` on every frame | compared in place through `settings::get_string_with` | same comparisons, no allocation per frame (see the [core utilities notes](/porting/core-utils.md), "Performance: the lookup cache") |
+| `renderScreenSaver` copies `ScreenSaverBehavior` (and, over a video, `ScreenSaverGameInfo`) with `getString` on every frame | compared in place through `settings::get_string_with` | same comparisons, no allocation per frame (see the [core utilities notes](core-utils.md), "Performance: the lookup cache") |
 | `window.pushGui(ViewController::get())` in `main` | the view controller's forwarding GUI is pushed by `view_controller::init()` (contract); `main` records its id for the shutdown loop | the forwarding GUI belongs to the view controller port |
 | the loop is paced by `SDL_GL_SwapWindow` (vertical blank) | `pace`: after a frame whose swap did not wait for the vertical blank, a wait for input until one frame period after the frame's start ([frame pacing](#frame-pacing)) | the software renderer presents nothing on a static screen; without it the loop spins a core |
 | every frame of the loop is rendered and swapped | a frame that cannot change the screen is updated but neither rendered nor swapped ([frame elision](#frame-elision)); `MISTERSTATION_FRAME_SKIP=0` restores ES's behavior | the owner's decision of 2026-11-09: the same pixels on screen, without recording and comparing a static frame 60 times per second |

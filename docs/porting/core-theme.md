@@ -17,7 +17,7 @@ sources:
 
 # ThemeData: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md).
 `es-core/src/ThemeData.{h,cpp}`[^es-theme-data-h][^es-theme-data] is
 ported to `src/core/theme_data.rs`, every function in ES's order. The theme
 format itself is documented by ES's THEMES.md[^es-themes-md].
@@ -56,7 +56,7 @@ logging `e.what()` and falling back to `Rc::new(ThemeData::new())` on error.
 Each root theme file is parsed in one of two dialects[^theme-format]:
 `retropie`, the strict port described in this document, unchanged, and
 `batocera`, Batocera's theme format, described in
-[the Batocera theme dialect notes](/porting/batocera-theme.md).
+[the Batocera theme dialect notes](batocera-theme.md).
 
 | ES | Rust |
 |---|---|
@@ -153,7 +153,7 @@ and theme data) with fewer system calls:
 | Theme sets (`get_theme_sets`) | listed for each system's theme path (`getThemeFromCurrentSet`): 2 `stat`s, a directory listing and a `stat` per set, per system | listed once per theme loading pass (`FileCacheScope`, below), for every thread holding a scope |
 | Shared theme files (`load_xml_file`, `file_cache_key`) | each system parses `carbon.xml` again (its include path is `.../carbon/<system>/../carbon.xml`, a different string per system) | during a pass, parsed files are shared by the threads holding a scope (the main thread and each threaded-loading worker; other threads read the disk as ES does) and keyed by the path without its `folder/..` pairs when `folder` is a real folder (one `lstat` per system folder and pass): `carbon.xml` is read and parsed once. Each file has a slot (`OnceLock`) the first thread asking for it fills while the others asking for the same file wait for that parse: the threaded loading's workers no longer parse a file each when they ask for it together (Batocera's carbon, 32 systems: 178 theme file opens otherwise, 114 with the slots) |
 | Existence checks of `.../<system>/../art/...` paths (`theme_file_exists`) | one `stat` per path and system (`exists` caches by string) | during a pass, answered through the `folder/..`-free spelling (`file_system_util::exists_as`): one `stat` per file; the theme's spelling is cached as ES caches it |
-| Batocera's canonical paths (`theme_canonical_path`) | Batocera canonicalizes its `./..`, `././` and `~/` paths for every property: an `lstat` per path component, a `readlink` per link | during a pass, each path canonicalized once, each folder's link check asked once (see [the Batocera theme notes](/porting/batocera-theme.md)): 360,621 -> 10,563 `lstat`s with 32 systems |
+| Batocera's canonical paths (`theme_canonical_path`) | Batocera canonicalizes its `./..`, `././` and `~/` paths for every property: an `lstat` per path component, a `readlink` per link | during a pass, each path canonicalized once, each folder's link check asked once (see [the Batocera theme notes](batocera-theme.md)): 360,621 -> 10,563 `lstat`s with 32 systems |
 
 Measured with the harness (`scripts/profile-screens.sh`, strace up to the
 end of the scenario; DE10-Nano estimates at 600 M instructions per
@@ -166,7 +166,7 @@ second):
 
 Theme loading itself (`ThemeData::load_file`, callgrind, `large-startup`)
 went from 71 M to 58 M instructions; together with the path
-normalization of [the utilities](/porting/core-utils.md), the
+normalization of [the utilities](core-utils.md), the
 instructions to the first frame went from 3.06 G to 2.80 G
 (`large-startup`, -0.44 s estimated on the DE10-Nano) and from 593 M to
 581 M (`startup`). The `stat`s and listings saved are about 2,700
@@ -192,7 +192,7 @@ once per system (`.../<system>/../art/...` is a different texture key per
 system, `core/resources/texture_resource.rs`; fonts are shared through
 their canonical path), and `Font::get` canonicalizes its path on each call
 (`lstat` per component, `core/resources/font.rs`). Both are listed in the
-[follow-ups](/porting/follow-ups.md).
+[follow-ups](follow-ups.md).
 
 ### Shared element data
 
@@ -262,7 +262,7 @@ with `BATOCERA_CARBON_DIR`): 455 storyboards and 500 bindings, of which
 217 and 347 are distinct when each theme shares only its own, 31 and 50
 in a pass. Harness, `large-startup-batocera` (32 theme loads), before ->
 after (with the `exists` cache change of
-[core utilities](/porting/core-utils.md), 1.45 MB of it):
+[core utilities](core-utils.md), 1.45 MB of it):
 
 | Metric | Before | After |
 |---|---|---|
@@ -330,7 +330,7 @@ These ES characterization tests force the `retropie` dialect
 ES's error cases are Batocera constructs and re-parse in the `batocera`
 dialect. The reference test compares the strict dialect with ES and checks
 the `auto` detection on the same themes (see
-[the Batocera theme dialect notes](/porting/batocera-theme.md)).
+[the Batocera theme dialect notes](batocera-theme.md)).
 
 `cargo test` runs characterization tests in `src/core/theme_data.rs` with
 small theme files in temporary directories: variables and system

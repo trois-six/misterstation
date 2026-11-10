@@ -23,7 +23,7 @@ MiSTerStation is a **1:1 Rust port of EmulationStation** (RetroPie
 fork, `github.com/RetroPie/EmulationStation`, commit `d9efd746`). It must be a
 1:1 functional and visual clone of ES; its code may be organized
 differently (owner's decision of 2026-11-09, see
-[decisions](/research/decisions.md)). It runs in two modes:
+[decisions](research/decisions.md)). It runs in two modes:
 
 * **EmulationStation replacement**: reads the same `~/.emulationstation`
   files (`es_systems.cfg`, `es_settings.cfg`, `es_input.cfg`, `gamelist.xml`,

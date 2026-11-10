@@ -24,7 +24,7 @@ sources:
 
 # Video: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md).
 ES draws game videos with `VideoComponent`, an abstract component whose
 players derive from it: `VideoVlcComponent` (libVLC) everywhere and
 `VideoPlayerComponent` (the omxplayer process) on Raspberry Pi builds
@@ -270,7 +270,7 @@ run), and a task that panics is logged and the worker goes on (debug and
 test builds; release builds abort on a panic). In tests, the test lock
 waits for the worker before it is released, so the power saver a dropped
 player resumes is resumed while its test still owns that state (see the
-[development guide](/development.md)).
+[development guide](../development.md)).
 
 ## ES bugs fixed
 
@@ -344,13 +344,13 @@ The libVLC objects are owned by the types of
 
 ## Batocera additions
 
-See [the Batocera screensaver and video notes](/porting/batocera-screensaver-video.md)[^batocera-video]:
+See [the Batocera screensaver and video notes](batocera-screensaver-video.md)[^batocera-video]:
 pause under menus, end of the video, `OptimizeVideo`, libVLC options,
 the mute condition, the video theme properties and what the software
 renderer does not draw. The `video` theme extras of `batocera` themes (the
 system view's console videos, `{random}` and `.m3u` playlists, Batocera's
 undelayed start without fade) are described in [the theme rendering
-notes](/porting/batocera-theme-rendering.md), "Video extras": their player
+notes](batocera-theme-rendering.md), "Video extras": their player
 comes from `video::create_extra_video_component` (`VideoComponent::new_extra`,
 `VideoVlcComponent::new_extra`, `VideoFfmpegComponent::new_extra`: no
 subtitles, no title folder). Their playlists skip the first 0.7 s of each

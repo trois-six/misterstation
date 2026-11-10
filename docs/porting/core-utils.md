@@ -39,7 +39,7 @@ sources:
 
 # Core utilities: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md).
 Every function of each ES file is ported in ES's order, with ES's comments;
 quirks are kept and marked `// ES quirk:` in the code.
 
@@ -51,7 +51,7 @@ quirks are kept and marked `// ES quirk:` in the code.
 | `Utils::FileSystem` | `core::utils::file_system_util` | Unix branches only |
 | `Utils::Time` | `core::utils::time_util` | C `mktime` / `localtime_r`; glibc's `strftime` reimplemented (see [Time formatting](#time-formatting)); Batocera's `secondsToString` as `seconds_to_string` (units translated by the caller: theme expressions translate, the details panel does not) and `seconds_to_clock` (day separator: a space in theme expressions, `:` in the system `gameTime` binding) |
 | `Utils::ThreadPool` | `core::utils::thread_pool::ThreadPool` | |
-| `Utils::Profiling` + `Profile*` macros[^es-profiling] | not ported | ES's only probe is `ProfileDump()` at exit (`main.cpp`), behind `USE_PROFILING`: an empty table. Measurements use the `perf-stats` feature and the `profiling` cargo profile ([development](/development.md)) |
+| `Utils::Profiling` + `Profile*` macros[^es-profiling] | not ported | ES's only probe is `ProfileDump()` at exit (`main.cpp`), behind `USE_PROFILING`: an empty table. Measurements use the `perf-stats` feature and the `profiling` cargo profile ([development](../development.md)) |
 | pugixml parser (`xml_document::load_file` / `load_string` / `load_buffer`, `xml_node`, `xml_attribute`, `xml_text`, `as_int`...) | `core::utils::pugixml` (new) | see [XML](#xml) |
 | pugixml writer (`append_child`, `save_file`...) | `core::utils::xml_writer` (new) | see [XML](#xml) |
 | (none: C `printf("%g")`, `strtod`, `strtof` of the C library) | `core::utils::c_num` (new) | see [C-locale numbers](#c-locale-numbers) |
@@ -292,7 +292,7 @@ is still held), and `reload_zone` takes it alone around `setenv` and
   (`get_*_or`, `with_string`) and `set_*_unless_default` serve the keys
   built at run time; `core::system_conf` (system-level keys) and
   `core::paths` (`emulationstation.ini`) build on them. See
-  [Batocera settings and startup](/porting/batocera-settings-startup.md).
+  [Batocera settings and startup](batocera-settings-startup.md).
 * `core::platform` also writes Batocera's ready flag
   (`/tmp/emulationstation.ready`, `set_ready_flag`, `is_ready_flag_set`).
 * File format: multi-root XML, bools, ints, floats, strings, then maps,
@@ -375,7 +375,7 @@ instructions (-11 %), and every iteration allocates once less
 
 `fire_event` keeps ES's events, folders, order, arguments and quoting
 fix[^es-scripting], with Batocera's event scripts on top (features X1-X4,
-see [Batocera event scripts](/porting/batocera-scripting.md)):
+see [Batocera event scripts](batocera-scripting.md)):
 
 * Batocera's run-time folder `/var/run/emulationstation/scripts` after
   ES's two, each folder used once; then Batocera's single scripts (`.sh`,
@@ -478,7 +478,7 @@ its `test_zip` builder.
 ## System calls (`core::sys`)
 
 Not an ES file: the program's Linux system calls, behind safe functions
-(see the "Unsafe policy" section of [the architecture](/ARCHITECTURE.md)).
+(see the "Unsafe policy" section of [the architecture](../ARCHITECTURE.md)).
 Most go through `rustix` (pure Rust, direct system calls with its
 `linux_raw` backend on every target built here, no allocation or thread
 of its own); `core::sys` holds what `rustix` cannot express safely, and
@@ -566,7 +566,7 @@ parsing. Same results, measured with the harness on `large-startup`
 * `exists_as(path, same_file)`: `exists` of `path` answered by `exists` of
   another spelling of the same file, so the theme loader `stat`s a file
   once for all its `<system>/../` spellings (see
-  [ThemeData](/porting/core-theme.md)); `path` is cached like `exists`
+  [ThemeData](core-theme.md)); `path` is cached like `exists`
   does, and an earlier answer for `path` wins.
 * `getCanonicalPath` of an absolute path skips ES's `exists(path)` and
   `getCWDPath()` (as Batocera does): an absolute path is its own absolute
@@ -576,7 +576,7 @@ parsing. Same results, measured with the harness on `large-startup`
   of the same string `stat`s it then). `get_canonical_path_with` takes
   the symbolic link checks (`lstat`, then `readlink` for a link) from the
   caller: a theme loading pass asks each folder once (see
-  [the Batocera theme notes](/porting/batocera-theme.md)). A test
+  [the Batocera theme notes](batocera-theme.md)). A test
   compares both with ES's function, kept as written, on links (absolute,
   relative, chained, dangling, cycles), `.`, `..`, `//`, `\`, relative
   and built-in paths.
@@ -686,7 +686,7 @@ fixed: ...")[^es-reference].
 ## Performance
 
 Wave 6 (hot spots #5 and #13 of the
-[performance baseline](/research/performance-baseline.md)): XML parsing
+[performance baseline](../research/performance-baseline.md)): XML parsing
 was 10-20 % of start-up, and the MAME names 62 % of the start-up
 allocations of the fixture home.
 
@@ -709,7 +709,7 @@ allocations of the fixture home.
 * **Writer** (`xml_writer::Writer`): writes while the document is produced
   (see above), instead of building a `Document` (one `String` per name,
   value and text) then saving it. `gamelist.xml` saves use it (see
-  [app data](/porting/app-data.md)), and so do `es_settings.cfg` saves
+  [app data](app-data.md)), and so do `es_settings.cfg` saves
   (see "Settings writer" below).
 * **MAME names** (`mame_names`): ES keeps one `std::string` per name (81 k
   strings with the bundled files: 81 k allocations, 1.8 MB of heap). Each
@@ -726,7 +726,7 @@ allocations of the fixture home.
   the files' sorted runs: 126 k string comparisons instead of 722 k.
 
 Measured (callgrind `Ir`, allocation counters of `perf-stats`), before ->
-after, with the data model changes of [app data](/porting/app-data.md):
+after, with the data model changes of [app data](app-data.md):
 
 | Scenario | Metric | Before | After |
 |---|---|---|---|
@@ -770,7 +770,7 @@ dropped after loading, the theme file cache at the end of a theme load).
   empty maps.
 * **MAME names on first use**: ES's `MameNames::init` at start-up is gone;
   the lookups create the instance (see the
-  [main program notes](/porting/app-main.md), "Deliberate differences").
+  [main program notes](app-main.md), "Deliberate differences").
 
 Measured (callgrind `Ir` on the development PC, `perf-stats` counters;
 labels `wp4-before` / `wp4-after`, and `wp4-menu-before` /

@@ -342,7 +342,7 @@ The "already avoided" table and buckets c and d follow the detailed items.
   size, which is the whole one's divided by `2^k` exactly only then), the
   mip level taken from the float's exponent, a reload before drawing
   larger, GL/GLES/Vulkan kept whole (no mipmaps there). See
-  [core resources](/porting/core-resources.md).
+  [core resources](../../porting/core-resources.md).
 * **Proposal**:
   * Add an optional `max_draw_size: Option<Vec2>` hint to
     `TextureResource::get` (default `None`, as in ES).

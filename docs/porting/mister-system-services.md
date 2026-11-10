@@ -21,7 +21,7 @@ sources:
 
 # Scope
 
-Wave 5 of the [system integration study](/research/mister-system.md)[^study],
+Wave 5 of the [system integration study](../research/mister-system.md)[^study],
 without the network configuration (hostname, static IP, DNS, MAC), which
 has its own notes. The owner's decisions apply[^decisions]: services are
 started and stopped by running their own binaries, never a script;
@@ -31,7 +31,7 @@ existing `cifs_mount.ini`; the security page is neutral and disabling SSH
 asks for confirmation.
 
 No GUI yet: these are the APIs the menus of a later wave call. They build
-on the [foundations](/porting/mister-system.md)[^foundations] (`Roots`,
+on the [foundations](mister-system.md)[^foundations] (`Roots`,
 `RootRw`, the atomic writer, `net`, `info`).
 
 | File | Content |
@@ -65,7 +65,7 @@ of armv7 code.
 
 # Performance (wave 6)
 
-Group I of the [performance baseline](/research/performance-baseline.md)[^perf-baseline];
+Group I of the [performance baseline](../research/performance-baseline.md)[^perf-baseline];
 the results are the same as before (tests compare both ways).
 
 * **Process scans read `comm`, not `stat`** (`services::processes_named`,

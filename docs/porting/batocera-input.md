@@ -28,7 +28,7 @@ sources:
 Batocera's input features[^features], re-implemented from their behavior
 with Batocera's behavior by default[^decisions]. The base port and the
 earlier additions (confirm / cancel helpers, players' controllers,
-Main_MiSTer mappings) are in [the core input notes](/porting/core-input.md)[^core-input].
+Main_MiSTer mappings) are in [the core input notes](core-input.md)[^core-input].
 
 ## Files
 
@@ -236,7 +236,7 @@ OTHER SETTINGS gains SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION
 (`InvertButtons`, views reloaded), CONTROL MISTERSTATION WITH FIRST
 JOYSTICK ONLY and RIGHT ANALOG STICK CHANGES VOLUME[^b-menu] (Batocera's
 labels name EmulationStation; MiSTerStation's name its own, see the
-[translation notes](/porting/batocera-locale.md)).
+[translation notes](batocera-locale.md)).
 
 Cost: built when opened (the joystick list, one battery read per pad, in
 MiSTer mode Main's files of each pad: two directory listings and up to

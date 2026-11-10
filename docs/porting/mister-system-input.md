@@ -33,7 +33,7 @@ configuration screen.
 Everything here is re-implemented from Main_MiSTer's observable behavior
 and file formats (Main_MiSTer is GPL-3.0; no code was copied). It is
 behind the `mister-system` feature like the rest of
-`src/app/mister/system/` (see [the foundations](/porting/mister-system.md)).
+`src/app/mister/system/` (see [the foundations](mister-system.md)).
 
 | File | Content |
 |---|---|

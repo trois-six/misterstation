@@ -49,7 +49,7 @@ sources:
 This backend is not a port: ES only has OpenGL renderers[^es-gles20]. It
 is selected with `RendererKind::Vulkan` on the SDL platform (Cargo feature
 `vulkan`, which implies `sdl` and adds `ash`[^ash]). It draws the same
-display list as the [GL backend](/porting/backend-sdl-gl.md) with the same
+display list as the [GL backend](backend-sdl-gl.md) with the same
 semantics, so a theme looks the same on every backend.
 
 # Requirements
@@ -191,7 +191,7 @@ generator word, which records the compiler version);
   (`batocera` themes, draws marked `smooth`): a texture gets a second
   descriptor set pointing at one of them the first time it is drawn so
   (none with ES's rendering), freed with the texture; see the
-  [theme rendering notes](/porting/batocera-theme-rendering.md),
+  [theme rendering notes](batocera-theme-rendering.md),
   "Batocera's rendering".
 * Descriptor sets come from pools of 64 created with
   `FREE_DESCRIPTOR_SET`, added when all are full; freed sets are reused.

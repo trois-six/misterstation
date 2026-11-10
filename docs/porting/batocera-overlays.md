@@ -25,7 +25,7 @@ sources:
 # Batocera window overlays, frame-rate box, frame limit and message box icons
 
 Items P1-P5, P7, M11 and M12 of the
-[Batocera inventory](/research/batocera/features.md)[^features],
+[Batocera inventory](../research/batocera/features.md)[^features],
 re-implemented from Batocera's behavior, with Batocera's behavior and
 defaults[^bato-settings] and no switch back to ES's[^decisions].
 
@@ -205,7 +205,7 @@ screens.
   `Volume.dat` with inotify, in the main loop's wait (`core::wait_fds`).
   The change is reported at the start of the next frame. On a MiSTer it
   shows when Main saves the file, about one second after the key press
-  (see [the audio notes](/porting/core-audio.md)). Turning the option on
+  (see [the audio notes](core-audio.md)). Turning the option on
   creates the volume control (the mixer opened, or `Volume.dat` read).
 * The box is built on the first change shown and rebuilt after a theme
   change (Batocera makes a new one there).
@@ -220,7 +220,7 @@ main loop's wait for events, with no timer:
   UI thread (thread-local registry, like the window);
   `wait_fds::watch_priority` polls it for `POLLPRI` instead of `POLLIN`
   (`/proc/self/mounts`, always readable, flags a mount change with
-  `POLLPRI`: the MiSTer [game drives](/porting/mister-game-drives.md)).
+  `POLLPRI`: the MiSTer [game drives](mister-game-drives.md)).
 * Native backends (evdev: the framebuffer, and the desktop window on
   Linux, whose 5 ms polling slices poll evdev): the evdev pump adds the
   watched descriptors to its `poll(2)` set after the refresh descriptor

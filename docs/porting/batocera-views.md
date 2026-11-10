@@ -90,7 +90,7 @@ deviations (`tests/es_reference_settings.rs`).
   With a `batocera` theme, and on a Batocera installation, the styles
   play as Batocera's: theme speeds and direction, the extras
   cross-fading (`fade`, `fade & slide`), the old system's extras kept
-  until the end (see the [theme rendering notes](/porting/batocera-theme-rendering.md),
+  until the end (see the [theme rendering notes](batocera-theme-rendering.md),
   "System view"). The `instant` power saver stops the carousel from
   moving (Batocera).
 * Game launch (`game_transition_style`): `GameTransitionStyle`, `auto`
@@ -115,7 +115,7 @@ deviations (`tests/es_reference_settings.rs`).
   effect[^notifications][^launch].
 * `window::stop_notification_popups()` where ES calls
   `stopInfoPopup()` (the window has no ES popup slot: see the
-  [notifications](/porting/batocera-notifications.md)).
+  [notifications](batocera-notifications.md)).
 
 ## Start and last system (C12)
 
@@ -445,7 +445,7 @@ from `go_to_game_list` needs a "move to folder" on the gamelist views
 
 ## Integration (other modules)
 
-Done in the [integration pass](/porting/batocera-integration.md): `save_state` at exit, `on_boot_report`,
+Done in the [integration pass](batocera-integration.md): `save_state` at exit, `on_boot_report`,
 UPDATE GAMELISTS and START ON SYSTEM in the main menu, the per-system
 view style, `custom_view` (`set_theme_name`), the collection manager
 notifying only the views made, SELECT's QUICK ACCESS. Done since: the

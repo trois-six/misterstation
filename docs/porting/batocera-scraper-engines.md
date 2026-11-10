@@ -23,7 +23,7 @@ Wave 3b of the Batocera integration[^features]: Batocera's extra scraper
 back-ends and its ScreenScraper additions, re-implemented from their
 behavior (Batocera's code is not copied; the platform id tables are data).
 They plug into the request / search-handle layer of the
-[scrapers](/porting/app-scrapers.md)[^scrapers]: every engine fills a
+[scrapers](app-scrapers.md)[^scrapers]: every engine fills a
 `ScraperRequestQueue` and the shared `ScraperResults`, polled through
 `ScraperSearchHandle` like ES's own scrapers.
 
@@ -112,7 +112,7 @@ query, falling back on the file name. MAME zips keep Batocera's query
   it. A ROM search starts a `ScreenScraperRomRequest`: the folder check,
   `hasher::screen_scraper_rom_query` (size, MD5 up to 128 MiB, cached MD5
   over 1 MiB, first disc of an `.m3u`, see the
-  [reference data notes](/porting/batocera-data.md)[^data]) on a thread of
+  [reference data notes](batocera-data.md)[^data]) on a thread of
   its own, then `romtype=rom`, `md5`, `crc`, `romtaille`; the new MD5 is
   handed back with the results (`ScraperSearchHandle::take_rom_md5`) and
   stored in the game's `md5` metadata on the UI thread. A typed name
@@ -134,7 +134,7 @@ query, falling back on the file name. MAME zips keep Batocera's query
 
 ## Hooks for the scraper core (wave 3a)
 
-Wired by the scraper core (see [scrapers](/porting/app-scrapers.md)): the registry `scraper::scrapers()` lists the engines, `push_result` carries every media and the engine name, ScreenScraper uses these helpers, and batch runs use `ThreadCountRequest`.
+Wired by the scraper core (see [scrapers](app-scrapers.md)): the registry `scraper::scrapers()` lists the engines, `push_result` carries every media and the engine name, ScreenScraper uses these helpers, and batch runs use `ThreadCountRequest`.
 
 ## Cost
 

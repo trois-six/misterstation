@@ -25,7 +25,7 @@ sources:
 
 # Base components, HelpStyle and Window: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md).
 Every function of each ES file is ported in ES's order with ES's comments;
 quirks are kept and marked `// ES quirk:` in the code. Vertex arrays and
 text caches are rebuilt only where ES rebuilds them (property changes),
@@ -125,7 +125,7 @@ without `window::init()` (tools, tests) calls
 
 ### Batocera additions
 
-Detailed in [the Batocera notifications notes](/porting/batocera-notifications.md)[^batocera-notifications]:
+Detailed in [the Batocera notifications notes](batocera-notifications.md)[^batocera-notifications]:
 
 * `window::UiThread` (`ui_thread`, `post`, `post_for`,
   `display_notification_message`, `create_async_notification`) for other
@@ -139,7 +139,7 @@ Detailed in [the Batocera notifications notes](/porting/batocera-notifications.m
   stays ES's otherwise; the launch splash (`set_custom_splash_screen`,
   `render_splash_screen`, `close_splash_screen`); `reboot_required`.
 
-Theme additions, detailed in [the theme rendering notes](/porting/batocera-theme-rendering.md)[^batocera-theme-rendering]:
+Theme additions, detailed in [the theme rendering notes](batocera-theme-rendering.md)[^batocera-theme-rendering]:
 
 * The menu background (`renderMenuBackgroundShader` /
   `resetMenuBackgroundShader`): while the stack has more than one GUI
@@ -169,7 +169,7 @@ Theme additions, detailed in [the theme rendering notes](/porting/batocera-theme
 | `ButtonComponent::render` | `mTextCache->setColor` every frame | only when the color changed | same output, no per-frame vertex loop |
 | `NinePatchComponent` vertices | `new Vertex[54]` per rebuild | inline array | no allocation |
 | `TextComponent` derived classes | virtual `onTextChanged` | `set_text_provider` hook run first by `on_text_changed` | lets `DateTimeComponent` keep its override |
-| Per-frame settings reads (`DebugImage` in `ImageComponent::render`, `DebugText` in `TextComponent::render`, `DebugGrid` in `ComponentGrid::render`, `DrawFramerate`, `ScreenSaverTime` and `SystemSleepTime` in `Window::render`) | a `std::map` lookup each | the same calls, answered by the settings' per-thread lookup cache (see the [core utilities notes](/porting/core-utils.md), "Performance: the lookup cache") | same values; 85 instructions per read instead of 540: the settings went from 12 % to 2 % of an idle iteration of the system view (10,971 to 1,670 instructions) |
+| Per-frame settings reads (`DebugImage` in `ImageComponent::render`, `DebugText` in `TextComponent::render`, `DebugGrid` in `ComponentGrid::render`, `DrawFramerate`, `ScreenSaverTime` and `SystemSleepTime` in `Window::render`) | a `std::map` lookup each | the same calls, answered by the settings' per-thread lookup cache (see the [core utilities notes](core-utils.md), "Performance: the lookup cache") | same values; 85 instructions per read instead of 540: the settings went from 12 % to 2 % of an idle iteration of the system view (10,971 to 1,670 instructions) |
 
 ## ES bugs fixed
 
@@ -195,7 +195,7 @@ Theme additions, detailed in [the theme rendering notes](/porting/batocera-theme
   their `background` extra (no `<size>`) full screen, the size of the
   view's built-in background showing the same file. Fixed from 2026-11-05
   to 2026-11-08, until the theme sweep found that difference (see the
-  [core resources notes](/porting/core-resources.md)); with Batocera's
+  [core resources notes](core-resources.md)); with Batocera's
   rendering (Batocera themes) the file's size is kept, as Batocera's
   images size themselves from `getPhysicalSize`.
 * Textures created with `initFromPixels` have no source size

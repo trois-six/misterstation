@@ -23,7 +23,7 @@ sources:
 # Scope
 
 Batocera's merged drives (features Y16 to Y19 of the
-[feature inventory](/research/batocera/features.md)) on MiSTer, decided
+[feature inventory](../research/batocera/features.md)) on MiSTer, decided
 on 2026-11-10[^decisions]: Batocera's user-visible behavior, MiSTer's
 mechanisms. Not an ES file: ES has one folder per system.
 

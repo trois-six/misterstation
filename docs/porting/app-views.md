@@ -21,10 +21,10 @@ sources:
 
 # Views: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md),
-on top of [the gamelist components](/porting/app-components.md),
-[the data model](/porting/app-data.md) and
-[the video components](/porting/core-video.md). Every function of each ES
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md),
+on top of [the gamelist components](app-components.md),
+[the data model](app-data.md) and
+[the video components](core-video.md). Every function of each ES
 file is ported in ES's order with ES's comments; quirks are kept and marked
 `// ES quirk:` in the code. Nothing is registered in `ThemeData`.
 
@@ -109,7 +109,7 @@ dispatch to the concrete view like ES[^es-basic][^es-detailed][^es-video][^es-gr
   the children; `IGameListView::render` clips to the view. The game list
   buttons, help prompts, `. .` entry, breadcrumb, folder preview and
   Batocera theme elements are Batocera's: see
-  [the Batocera game list notes](/porting/batocera-gamelist.md).
+  [the Batocera game list notes](batocera-gamelist.md).
 * ES's `addChild` moves an existing child to the end (push, then remove
   from the old parent); `i_game_list_view::add_child` does the same, which
   the header text / image swap of `onThemeChanged` relies on.
@@ -165,7 +165,7 @@ the type-dependent part of `renderCarousel`.
 
 | ES | Symptom | Fix |
 |---|---|---|
-| Gamelist views hidden while their list scrolls (`ViewController::launch` → `onHide`) | the list kept its velocity after the game (lost release), see [gamelist components](/porting/app-components.md)[^es-vc] | the lists stop in `on_hide`; the detailed, video and grid views then run their info panel update for the list's STOPPED event, as ES's synchronous cursor callback would |
+| Gamelist views hidden while their list scrolls (`ViewController::launch` → `onHide`) | the list kept its velocity after the game (lost release), see [gamelist components](app-components.md)[^es-vc] | the lists stop in `on_hide`; the detailed, video and grid views then run their info panel update for the list's STOPPED event, as ES's synchronous cursor callback would |
 | `SystemView::onCursorChanged` (`SystemView.cpp:277-279`) | "we're not going anywhere" returns when the camera is already on the target even while the carousel animation of a previous move, not started yet, heads elsewhere: two moves in the same frame (likely at a low frame rate), or a non-animated `goToSystem` right after a move, leave the carousel on another system than the selected one[^es-sv] | return only when animation 0 is not playing; otherwise the move's animation replaces it as for any other move |
 | `SystemView::populate` (`SystemView.cpp:50`) | the logo's `path` is read unchecked (`properties.at`: an exception, so a crash, when the `logo` image has none; Batocera's dialect leaves it out when the file is missing)[^es-sv] | no path is an empty one: the `default` image, else the system name's text, as for a path naming no file (`a_logo_without_path_falls_back_to_the_text`) |
 | `mShowing` | uninitialized until `onShow` / `onHide` (undefined behavior) | `false` |

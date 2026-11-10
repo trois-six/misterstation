@@ -38,7 +38,7 @@ does the work in-process instead: config files, kernel interfaces, control
 sockets, D-Bus and HTTP. The whole integration sits behind one setting.
 
 Current MiSTer integration (framebuffer, MGL, `/dev/MiSTer_cmd`):
-[MiSTer integration guide](/MISTER.md).
+[MiSTer integration guide](../MISTER.md).
 
 ## Summary
 
@@ -749,7 +749,7 @@ Native mechanism:
   implementations, the highest data-loss risk, no MiSTer counterpart);
   decided on 2026-11-10 as Batocera's FORMAT & MERGE, exFAT written
   natively with checks against erasing the wrong disk (see the
-  [game drives notes](/porting/mister-game-drives.md)).
+  [game drives notes](../porting/mister-game-drives.md)).
 
 Files: `/media/fat/config/device.bin`,
 `/media/fat/Scripts/cifs_mount.ini` (or MiSTerStation's own copy; see the
@@ -986,7 +986,7 @@ to [#L645](https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d24
 | Group | Options (ranges) | Notes |
 |---|---|---|
 | Video output | `video_mode` (0-14, custom, calculated), `video_mode_ntsc`, `video_mode_pal`, `vsync_adjust` (0-2), `vscale_mode` (0-5), `vscale_border` (0-399), `vrr_mode` (0-4), `hdr` (0-2), `dvi_mode` (0-1, default auto), `hdmi_limited` (0-2), `hdmi_audio_96k`, `hdmi_game_mode`, `refresh_min`/`refresh_max` | Changing `video_mode` also changes MiSTerStation's own framebuffer size (`fb_cmd1` adapts) |
-| Analog output | `vga_mode` (rgb/ypbpr/svideo/cvbs/subcarrier), `ntsc_mode`, `composite_sync`, `vga_scaler`, `vga_sog`, `forced_scandoubler`, `direct_video` | `vga_scaler=1` is needed for MiSTerStation on VGA (see the [MiSTer integration guide](/MISTER.md)) |
+| Analog output | `vga_mode` (rgb/ypbpr/svideo/cvbs/subcarrier), `ntsc_mode`, `composite_sync`, `vga_scaler`, `vga_sog`, `forced_scandoubler`, `direct_video` | `vga_scaler=1` is needed for MiSTerStation on VGA (see the [MiSTer integration guide](../MISTER.md)) |
 | Picture | `video_brightness`, `video_contrast`, `video_saturation`, `video_hue`, `video_gain_offset`, `vfilter_default`, `vfilter_vertical_default`, `vfilter_scanlines_default`, `shmask_default`, `shmask_mode_default`, `preset_default` | Filter pickers list `/media/fat/{Filters,Shadow_Masks,Presets,Gamma}` |
 | Audio | `afilter_default` (`Filters_Audio`), `hdmi_audio_96k` | Volume goes through the FIFO, not the INI |
 | Menu and OSD | `osd_timeout`, `video_off`, `video_off_logo`, `osd_rotate`, `rbf_hide_datecode`, `menu_pal`, `logo`, `recents`, `browse_expand`, `lookahead`, `video_info`, `controller_info`, `osd_lock`/`osd_lock_time` | `fb_terminal` must stay ≥ 1: read-only in the menu, with a warning |
@@ -1015,7 +1015,7 @@ Per-core sections: offer "this setting for <core> only" by writing to
 * MiSTer's volume is the HPS-to-FPGA attenuation (0 to 7, plus mute).
   Main accepts `volume mute|unmute|0..7` on `/dev/MiSTer_cmd`
   ([input.cpp#L6602](https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/input.cpp#L6602)),
-  as documented in [the MiSTer integration guide](/MISTER.md).
+  as documented in [the MiSTer integration guide](../MISTER.md).
 * Read the current value from `config/Volume.dat` once when the panel
   opens.
 * ES's **System volume** slider (`VolumeControl`) can map onto that on

@@ -23,7 +23,7 @@ sources:
 
 `src/app/mister/system/` is not an ES file. It holds the foundations of
 the Batocera-style system menus on MiSTer, wave 1 of the
-[system integration study](/research/mister-system.md)[^study]: everything
+[system integration study](../research/mister-system.md)[^study]: everything
 read-only, nothing written outside `/tmp`. The menus themselves come
 later; this wave exposes the APIs they call.
 

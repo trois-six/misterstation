@@ -22,7 +22,7 @@ MiSTerStation reads Batocera's theme format[^theme-format] as a second
 **dialect** of `core::theme_data`, chosen per root theme file, as decided
 by the project owner[^decisions]. The `retropie` dialect is the strict port
 of ES's `ThemeData`[^es-theme-data] described in
-[the ThemeData notes](/porting/core-theme.md), unchanged. The `batocera`
+[the ThemeData notes](core-theme.md), unchanged. The `batocera`
 dialect re-implements Batocera's loading rules[^batocera-theme-data] from
 their behavior. This document covers **parsing** only: components read the
 parsed data in a later wave (rendering, binding evaluation on cursor
@@ -68,7 +68,7 @@ the root file is then remembered (`clear_dialect_cache`, also called by
 On a Batocera installation `auto` is `batocera` for every theme
 (`DialectSetting::on_installation`, owner's decision: Batocera's behavior
 there with every theme), see the
-[installation notes](/porting/batocera-installation.md).
+[installation notes](batocera-installation.md).
 
 ## Environment
 
@@ -222,7 +222,7 @@ binding to the game or system. Until 2026-11-08 a theme's `{name}` was
 looked up as a binding, found nothing, and the node was dropped with an
 error (art-book-next's automatic aspect ratio includes, carbon's
 collection elements, canvas, ckau-book; found by the theme sweep, see the
-[reference playbook](/es-reference.md)).
+[reference playbook](../es-reference.md)).
 
 ## Costs (estimates)
 
@@ -234,9 +234,9 @@ collection elements, canvas, ckau-book; found by the theme sweep, see the
 | Custom views | a copy of the ancestors' elements per custom view and system | 0 | 0 |
 | Bindings | one expression compile per bound property | evaluated by the components | 0 |
 | Storyboards | parsed into `Rc` data shared by copies; identical ones of a theme share one `Rc` | started by the components | only while running |
-| Shared element data | at the end of each load: identical property lists shared with the other systems of the pass, identical storyboards and bindings within the theme (see [ThemeData's performance notes](/porting/core-theme.md)) | 0 | 0 |
+| Shared element data | at the end of each load: identical property lists shared with the other systems of the pass, identical storyboards and bindings within the theme (see [ThemeData's performance notes](core-theme.md)) | 0 | 0 |
 | Menu theme | once per theme change | 0 | 0 |
-| File cache (`FileCacheScope`) | each file parsed once per theme loading pass (shared by every thread while a scope is alive, see [ThemeData's performance notes](/porting/core-theme.md)) instead of once per system; freed with the last scope | 0 | 0 |
+| File cache (`FileCacheScope`) | each file parsed once per theme loading pass (shared by every thread while a scope is alive, see [ThemeData's performance notes](core-theme.md)) instead of once per system; freed with the last scope | 0 | 0 |
 | Canonical paths (`theme_canonical_path`) | during a pass, each `./..`, `././` or `~/` path canonicalized once and each folder's link check (`lstat`, `readlink`) asked once, instead of an `lstat` per path component for every property (below) | 0 | 0 |
 
 Measured on a PC (release build, busy machine): Batocera's carbon (one
@@ -248,7 +248,7 @@ element, ES's six-slot `Property`; storyboards: 764 per system, 370 KB);
 with the specification's hash-consing (identical property lists shared
 across the systems of a loading pass, identical storyboards and bindings
 shared within a theme) a system adds 178 KB: 23.8 MB -> 5.7 MB for 32
-systems (see [ThemeData's performance notes](/porting/core-theme.md)).
+systems (see [ThemeData's performance notes](core-theme.md)).
 
 ### Canonical theme paths
 
@@ -266,7 +266,7 @@ instead:
 
 * `getCanonicalPath` of an absolute path no longer asks `exists` and
   `getcwd`, which cannot change it (see the
-  [utilities notes](/porting/core-utils.md));
+  [utilities notes](core-utils.md));
 * during a theme loading pass (`FileCacheScope`), `theme_canonical_path`
   keeps each canonical path by path, and each folder's link answer
   (`lstat`, `readlink`) for the other paths through it. Outside a pass
@@ -356,7 +356,7 @@ while the themes load (`SystemData::load_config`, theme reloads in
 `SystemData`'s theme map has Batocera's `system.*` values
 (`manufacturer`, `releaseYear`, `hardwareType`...); the view controller
 calls `menu::set_default_theme` on theme changes and picks custom views
-and `default_view` (see the [integration pass](/porting/batocera-integration.md)).
+and `default_view` (see the [integration pass](batocera-integration.md)).
 
 ## Verification
 

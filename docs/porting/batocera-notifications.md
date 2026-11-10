@@ -21,7 +21,7 @@ sources:
 # Batocera notifications, busy popup, UI-thread queue and splash screens
 
 Features A5, A6, A7, A8, A16 and the mechanism of P8 of the
-[Batocera inventory](/research/batocera/features.md)[^features],
+[Batocera inventory](../research/batocera/features.md)[^features],
 re-implemented from Batocera's behavior with Batocera's behavior by default
 and RetroPie themes rendering as in ES[^decisions].
 

@@ -645,7 +645,7 @@ documented differences on every RetroPie theme.
 | pixel-metadata | = / 100 | = / 169 | = / 88 | = / 456 | | **fixed** (`rasterizeAt`: the game list background drawn 480x272 instead of full screen); GPU pass: one-pixel edges and ties |
 | tft | = | = | = | = | | no help bar: AE 0 everywhere |
 | cyber | = | = | = | = / 368 | | |
-| ComicBook | = / 17,471 | = / 8,618 | = / 9,864 | = / 9,864 | | GPU pass: logos minified more than 2x, the software renderer's mip levels (documented, [native backend](/porting/backend-native.md)) |
+| ComicBook | = / 17,471 | = / 8,618 | = / 9,864 | = / 9,864 | | GPU pass: logos minified more than 2x, the software renderer's mip levels (documented, [native backend](porting/backend-native.md)) |
 | art-book | = | = | = | = | | |
 | retrorama | 136 / 136 | 36 / 71,101 | 36 / 63,616 | 36 / 64,168 | 36 / 70,784 | at most 6 levels in the Xvfb pass; GPU pass: 1281-pixel backgrounds on 1280 (NVIDIA's bilinear arithmetic; ES differs by 61,238 between llvmpipe and NVIDIA) |
 | eudora | 810 / 0 | = / 675 | = | = | | selected logo (documented) |

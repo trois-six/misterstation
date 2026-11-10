@@ -72,7 +72,7 @@ Cargo features:
 CMake 4 refuses SDL 2.26's `cmake_minimum_required(VERSION 3.0)`
 otherwise. Only CMake reads that variable.
 
-See the [architecture overview](/ARCHITECTURE.md) for how backends plug
+See the [architecture overview](../ARCHITECTURE.md) for how backends plug
 into the display-list renderer.
 
 # API mapping
@@ -166,8 +166,8 @@ Batocera's refresh event (work posted to the UI thread by a worker) is an
 * Program, bound texture, blend function and scissor are cached
   (`StateCache`) and only set when they change.
 * The vertex layout and the batching live in `backend::gpu`, shared with
-  the [legacy GL](/porting/backend-gl-legacy.md) and
-  [Vulkan](/porting/backend-vulkan.md) backends (one implementation, one
+  the [legacy GL](backend-gl-legacy.md) and
+  [Vulkan](backend-vulkan.md) backends (one implementation, one
   set of tests).
 
 ## Textures
@@ -177,7 +177,7 @@ Batocera's refresh event (work posted to the UI thread by a worker) is an
   (`batocera` themes), draws marked `smooth` use `GL_LINEAR` both ways.
   The GL name remembers which kind it has and two `glTexParameteri` calls
   switch it when a draw needs the other (never with ES's rendering); see
-  the [theme rendering notes](/porting/batocera-theme-rendering.md),
+  the [theme rendering notes](batocera-theme-rendering.md),
   "Batocera's rendering".
 * RGBA texels are `0xAARRGGBB` words in RAM:
   * desktop GL: `GL_BGRA` + `GL_UNSIGNED_INT_8_8_8_8_REV`, uploaded as-is;
@@ -228,7 +228,7 @@ Batocera's refresh event (work posted to the UI thread by a worker) is an
   `MaxVRAM` accounting (`Texture::mem_usage`, `getVRAMUsage`) still
   counts the GPU's copy. The software renderer never calls
   `on_uploaded`: its texels are its texture. See the
-  [resources notes](/porting/core-resources.md), "GPU memory".
+  [resources notes](core-resources.md), "GPU memory".
 * Each backend instance has an id; a handle created by another backend
   (the platform is recreated after a game) is ignored and the texture is
   uploaded again (from its RAM copy: a released texture is rebuilt by its
@@ -314,7 +314,7 @@ Batocera themes' pointwise `screenshader` effects and the menu background
   (`Surface::synced` is false): the main loop paces these frames itself,
   at the refresh rate of SDL's desktop display mode
   (`SdlDisplay::refresh_rate`, `Platform::refresh_rate`; 60 Hz when SDL
-  reports 0), see [the main loop's frame pacing](/porting/app-main.md).
+  reports 0), see [the main loop's frame pacing](app-main.md).
 
 ## Unsafe code
 
@@ -376,7 +376,7 @@ reported `Swap::Synced` without waiting, so the loop spun):
 | `menu` / menu-idle | 50 full redraws, 92 % | 62 iterations, 0 redraws, 1.0 % |
 
 The comparison itself is the software renderer's (see
-[the native backend notes](/porting/backend-native.md), "Display list
+[the native backend notes](backend-native.md), "Display list
 and dirty area"): a few microseconds per frame, against a full repaint
 and swap. On a Raspberry Pi, paced by `VSync`, a static screen no longer
 costs a GPU frame and a swap every refresh period.
@@ -411,7 +411,7 @@ Behaviors kept on purpose:
   that would draw what the window already shows are skipped (see
   "Unchanged frames" under the design decisions).
 * The fixed-function renderers (`Renderer_GL14` and `Renderer_GLES10`[^es-gles10])
-  are a separate backend, see [the legacy OpenGL notes](/porting/backend-gl-legacy.md).
+  are a separate backend, see [the legacy OpenGL notes](backend-gl-legacy.md).
 
 # Verification
 

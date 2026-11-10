@@ -38,12 +38,12 @@ sources:
 # carbon-extended: carbon in the Batocera format, rendered identically
 
 > **Deprecated (2026-11-01):** the default theme stays RetroPie's carbon,
-> unchanged; see [the decisions](/research/decisions.md).
+> unchanged; see [the decisions](../decisions.md).
 
 RetroPie's carbon[^carbon], pinned at `b09973e` (still RetroPie's master), is
 MiSTerStation's default theme. The goal is a version written with the
 Batocera format extensions specified in
-[the theme format reference](/research/batocera/theme-format.md) that
+[the theme format reference](theme-format.md) that
 renders **identically** to carbon. This document is the plan; nothing is
 implemented yet.
 

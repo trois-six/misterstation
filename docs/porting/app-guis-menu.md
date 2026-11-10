@@ -29,9 +29,9 @@ sources:
 
 # Main menu and settings menus: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md),
-building on [the menus and lists](/porting/core-components-lists.md) and
-[the core dialogs](/porting/core-guis.md). Every function of each ES file
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md),
+building on [the menus and lists](core-components-lists.md) and
+[the core dialogs](core-guis.md). Every function of each ES file
 is ported in ES's order with ES's comments; quirks are kept and marked
 `// ES quirk:` in the code.
 
@@ -52,7 +52,7 @@ is ported in ES's order with ES's comments; quirks are kept and marked
 `GuiSettings` also carries Batocera's settings-menu helpers (setting-bound
 switches, option lists, sliders, text and file rows, submenus, groups,
 description rows, tabs, finalize function, close button) and the file
-browser is new: see [their notes](/porting/batocera-menus.md)[^batocera-menus].
+browser is new: see [their notes](batocera-menus.md)[^batocera-menus].
 ES's menus use the setting-bound switch (`add_switch`) for their plain
 bool rows (a switch showing the setting, the setting set from it when the
 menu saves, in the same save order as ES's hand-written rows); the
@@ -125,7 +125,7 @@ Marked `// ES bug fixed:` in the code.
 | ES | Symptom in ES | Fix |
 |---|---|---|
 | "SCRAPE FROM" (`GuiMenu.cpp:56-62`[^es-menu]) | a `Scraper` setting no longer offered (left by an older ES: `TheArchive`, `Mamedb`) selects nothing, and closing the menu aborts on `getSelected()` (`std::out_of_range`), although ES's comment promises the first entry | the first scraper is selected |
-| Any other option list whose setting value is not one of its options | nothing selected; closing the menu aborts on `getSelected()` | the first entry is shown and saved (fixed in `OptionListComponent`, see [lists and editors](/porting/core-components-lists.md)) |
+| Any other option list whose setting value is not one of its options | nothing selected; closing the menu aborts on `getSelected()` | the first entry is shown and saved (fixed in `OptionListComponent`, see [lists and editors](core-components-lists.md)) |
 | IGNORE ARTICLES (`GuiMenu.cpp:344`[^es-menu]) | each root folder is re-sorted with `getSortTypeFromString(root->getSortName())`, the system's name: every list becomes "name, ascending" whatever sort the user chose | `getSortDescription()`, the current sort, is applied again |
 
 ## ES quirks kept
@@ -167,7 +167,7 @@ Marked `// ES bug fixed:` in the code.
 | `recreateCollection(getRandomCollection())` | null pointer crashes | skipped when there is no random collection | safety |
 | Help style (`ViewController::get()->getState()...`) in unit tests | n/a | default `HelpStyle` (`cfg!(test)`) | tests run without a view controller |
 | `quitES` in unit tests | n/a | recorded, not performed | tests must not quit, reboot or shut down |
-| QUIT menu: RESTART EMULATIONSTATION, QUIT EMULATIONSTATION | ES's name | RESTART MISTERSTATION, QUIT MISTERSTATION (and Batocera's HIDE MISTERSTATION WHEN RUNNING A GAME, SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION, CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY), translated in every language ([translation notes](/porting/batocera-locale.md), "MiSTerStation's name") | the owner's decision: what the user reads names MiSTerStation |
+| QUIT menu: RESTART EMULATIONSTATION, QUIT EMULATIONSTATION | ES's name | RESTART MISTERSTATION, QUIT MISTERSTATION (and Batocera's HIDE MISTERSTATION WHEN RUNNING A GAME, SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION, CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY), translated in every language ([translation notes](batocera-locale.md), "MiSTerStation's name") | the owner's decision: what the user reads names MiSTerStation |
 | SOUND SETTINGS' AUDIO CARD and AUDIO DEVICE save functions | each re-opens the volume control (`deinit`, `init`) at every close | once, after AUDIO DEVICE's save, only when one of the two changed (marked `// Lean:`) | the re-opens re-read the mixer (on a MiSTer, `device.bin` and `Volume.dat`) twice for nothing; the only effect lost is a volume changed by another program meanwhile being read again on close |
 
 ## Verification
@@ -225,7 +225,7 @@ with the GuiSettings framework[^batocera-menus].
 | M13 | OTHER SETTINGS | LOG LEVEL: default, disabled, warning, error, debug | `LogLevel` (`""` for default), applied at once |
 | M14 | OTHER SETTINGS | CLEAR CACHES | empties `<user>/tmp` and `<user>/pdftmp`, reloads the games |
 | M15 | OTHER SETTINGS > VRAM LIMIT | ES's slider, 40 to 1000 Mb (ES: 0) | `MaxVRAM` |
-| M17-M20 | OTHER SETTINGS, optimizations | PRELOAD METADATA MEDIA ON BOOT, DIRECTORY DEPTH TO INDEX (UNLIMITED, 1-10), THREADED LOADING, ASYNC IMAGE LOADING, OPTIMIZE IMAGES VRAM USE, OPTIMIZE VIDEO VRAM USAGE, USE FILESYSTEM CACHE | `PreloadMedias`, `IndexDirectoryDepth` (reloads the games), `ThreadedLoading`, `AsyncImages` (the switch shows what applies: its default follows the theme and the installation, see the [resources notes](/porting/core-resources.md); stored only when changed), `OptimizeVRAM`, `OptimizeVideo`, `UseFileCache` (resets the caches) |
+| M17-M20 | OTHER SETTINGS, optimizations | PRELOAD METADATA MEDIA ON BOOT, DIRECTORY DEPTH TO INDEX (UNLIMITED, 1-10), THREADED LOADING, ASYNC IMAGE LOADING, OPTIMIZE IMAGES VRAM USE, OPTIMIZE VIDEO VRAM USAGE, USE FILESYSTEM CACHE | `PreloadMedias`, `IndexDirectoryDepth` (reloads the games), `ThreadedLoading`, `AsyncImages` (the switch shows what applies: its default follows the theme and the installation, see the [resources notes](core-resources.md); stored only when changed), `OptimizeVRAM`, `OptimizeVideo`, `UseFileCache` (resets the caches) |
 | M22 | OTHER SETTINGS (not on a MiSTer, where the frame buffer goes to the core) | HIDE MISTERSTATION WHEN RUNNING A GAME (Batocera's HIDE EMULATIONSTATION...) | `HideWindow` |
 | M26 | UI SETTINGS > GAMELIST VIEW STYLE | ES's values, or "automatic" and the theme's views (custom views with their display names) when the theme has custom views | `GamelistViewStyle` |
 | M27 | UI SETTINGS, after THEME SET (themes with options or a grid view) | THEME CONFIGURATION | see below |
@@ -246,7 +246,7 @@ mode's confirmation are built by the same functions as the Batocera
 installation's FRONTEND DEVELOPER OPTIONS and SYSTEM SETTINGS
 (`add_loading_rows`, `add_enable_filters_row`,
 `confirm_restricted_ui_mode`): the Batocera copies had drifted (see
-[the installation notes](/porting/batocera-installation.md)).
+[the installation notes](batocera-installation.md)).
 
 ### Hooks of later features (`menu_stubs`)
 
@@ -388,7 +388,7 @@ MODE, INFORMATION once filled in), the entries of filled-in hooks, menu
 icons of Batocera themes, the QUIT menu's FAST SHUTDOWN SYSTEM row, and
 the rows added to the submenus.
 
-The main menu's footer shows MiSTerStation's version, not ES's: `MISTERSTATION V<crate version>-<commit>` (`MISTERSTATION_VERSION_STRING`, the commit from `build.rs`, `unknown` outside a git checkout), at the owner's request. ES's version strings stay where other programs read them (the ScreenScraper software name, the web API's `caps`); the log and `--help` name MiSTerStation with its version too ([main program notes](/porting/app-main.md)). The footer text puts the menu screen comparison at 6649 (built from `e1aa5a8`; 6680 from `946a6d0`): its commit digits move the figure by a few tens ([reference comparison](/es-reference.md)).
+The main menu's footer shows MiSTerStation's version, not ES's: `MISTERSTATION V<crate version>-<commit>` (`MISTERSTATION_VERSION_STRING`, the commit from `build.rs`, `unknown` outside a git checkout), at the owner's request. ES's version strings stay where other programs read them (the ScreenScraper software name, the web API's `caps`); the log and `--help` name MiSTerStation with its version too ([main program notes](app-main.md)). The footer text puts the menu screen comparison at 6649 (built from `e1aa5a8`; 6680 from `946a6d0`): its commit digits move the figure by a few tens ([reference comparison](../es-reference.md)).
 
 ### Deliberate differences with Batocera
 
@@ -422,7 +422,7 @@ The main menu's footer shows MiSTerStation's version, not ES's: `MISTERSTATION V
 
 ### Changes needed outside these files
 
-All done in the [integration pass](/porting/batocera-integration.md):
+All done in the [integration pass](batocera-integration.md):
 `VSync` kept under `SavedVSync`, the volume restored at startup, LOG
 LEVEL applied at startup, UPDATE GAMELISTS through
 `view_controller::reload_all_games`, the view style per system, SELECT's

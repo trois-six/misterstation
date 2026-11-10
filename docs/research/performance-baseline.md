@@ -15,8 +15,8 @@ sources:
 
 # Performance baseline (wave 6, phase A)
 
-> Part of the [research notes](/research/index.md).
-> See also: [Roadmap](/roadmap.md) · [Reference ES](/es-reference.md) · [Development](/development.md)
+> Part of the [research notes](index.md).
+> See also: [Roadmap](../roadmap.md) · [Reference ES](../es-reference.md) · [Development](../development.md)
 
 Wave 6[^roadmap] reviews every screen for disk I/O, memory, CPU and GPU
 work while staying 1:1 with ES[^es]. This document is its phase A: the
@@ -665,7 +665,7 @@ threads would leave on the main thread only the inserts and the final
 sort; making the main thread's part cheap instead (#5 part, #6, #8 part
 above) took `populate_entry` from 256.7 M to 72.1 M instructions. Also
 not done: #7 (compressed descriptions, see the
-[data model notes](/porting/app-data.md)) and the collection entries
+[data model notes](../porting/app-data.md)) and the collection entries
 pointing at their game (#8).
 
 Allocator of the DE10-Nano build (#4 of the `startup` review). The

@@ -13,8 +13,8 @@ sources:
 
 # Roadmap — Porting Waves
 
-> Part of the [MiSTerStation documentation](/index.md).
-> See also: [Features](/features.md) · [Porting notes](/porting/)
+> Part of the [MiSTerStation documentation](index.md).
+> See also: [Features](features.md) · [Porting notes](porting/)
 
 The port proceeds in dependency waves, each module ported line by line with
 its tests and porting notes.
@@ -27,8 +27,8 @@ its tests and porting notes.
 | 3a | Base components and Window; data model (systems, games, gamelists, metadata, sorts, filters) and game launching | Done |
 | 3b | Lists, grids and menus; video (libVLC, FFmpeg, omxplayer); HDMI-CEC with libCEC | Done |
 | 4 | Core dialogs; views (system carousel, game lists, grid); collections; all menus; screensavers; scrapers; main loop | Done |
-| 5 | Closing the [follow-ups](/porting/follow-ups.md)[^follow-ups]; on-device validation on a DE10-Nano and a Raspberry Pi | To come |
-| 6 | Full review and performance pass, feature by feature and screen by screen: disk I/O, memory, CPU and GPU work minimized while staying 1:1 with ES (golden screenshots and differential tests as the safety net) | In progress (phase A: [baseline](/research/performance-baseline.md) done) |
-| 7 | MiSTer FPGA acceleration: MiSTerStation's own menu core composing layers at scanout and converting and scaling video in the FPGA, downscaled MPEG-2 video cache ([study](/research/mister-fpga-acceleration.md)) | Study; starts with measurements on the DE10-Nano |
+| 5 | Closing the [follow-ups](porting/follow-ups.md)[^follow-ups]; on-device validation on a DE10-Nano and a Raspberry Pi | To come |
+| 6 | Full review and performance pass, feature by feature and screen by screen: disk I/O, memory, CPU and GPU work minimized while staying 1:1 with ES (golden screenshots and differential tests as the safety net) | In progress (phase A: [baseline](research/performance-baseline.md) done) |
+| 7 | MiSTer FPGA acceleration: MiSTerStation's own menu core composing layers at scanout and converting and scaling video in the FPGA, downscaled MPEG-2 video cache ([study](research/mister-fpga-acceleration.md)) | Study; starts with measurements on the DE10-Nano |
 
 [^follow-ups]: Open porting follow-ups

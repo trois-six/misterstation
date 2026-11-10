@@ -17,9 +17,9 @@ sources:
 
 # FPGA acceleration on the DE10-Nano
 
-> Part of the [research notes](/research/index.md). Status: study, nothing
+> Part of the [research notes](index.md). Status: study, nothing
 > implemented. Decided by the owner on 2026-11-09: write the study and put
-> it on the [roadmap](/roadmap.md).
+> it on the [roadmap](../roadmap.md).
 
 The DE10-Nano has no GPU: MiSTerStation draws everything with the
 software renderer on a dual Cortex-A9 at 800 MHz. Its FPGA, though, runs
@@ -110,7 +110,7 @@ copy of `sys`.
   `.cargo/config.toml` turns it back on with `target-cpu=cortex-a9`;
   FFmpeg is built with `-mcpu=cortex-a9+neon` and its NEON assembly[^video-notes].
 * To check: that the renderer's hot loops actually vectorize (the
-  [review's runtime profiling](/research/performance-baseline.md) inspects
+  [review's runtime profiling](performance-baseline.md) inspects
   the generated armv7 code), and what the A9 really spends per screen.
 * The MiSTer kernel has `CONFIG_PERF_EVENTS` and `CONFIG_HW_PERF_EVENTS`,
   so `perf` can profile on the board itself[^kernel-config]. **No FPGA

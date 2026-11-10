@@ -18,7 +18,7 @@ sources:
 
 # Batocera content installer and theme downloader: porting notes
 
-Features A13 and W7 of the [Batocera inventory](/research/batocera/features.md)[^features],
+Features A13 and W7 of the [Batocera inventory](../research/batocera/features.md)[^features],
 re-implemented from Batocera's behavior, with Batocera's behavior by
 default[^decisions]. Not part of RetroPie ES.
 
@@ -51,7 +51,7 @@ default[^decisions]. Not part of RetroPie ES.
 * Content types: theme install and uninstall; on a Batocera installation
   also the bezel project's bezels and the content downloader's packages,
   run through Batocera's scripts (`batocera-es-thebezelproject`,
-  `batocera-store`: see [the installation notes](/porting/batocera-installation.md),
+  `batocera-store`: see [the installation notes](batocera-installation.md),
   "Content downloader and bezel project").
 
 ## Themes (W7)
@@ -128,7 +128,7 @@ list downloads behind "PLEASE WAIT"[^b-gui]:
   rebuilt; when the theme in use was updated, every GUI closes and the
   systems and themes are reloaded (`reloadAllGames`).
 
-The screen is ES's menu ([`GuiSettings`](/porting/batocera-menus.md) with
+The screen is ES's menu ([`GuiSettings`](batocera-menus.md) with
 tabs)[^menus].
 
 ### Menu integration
@@ -194,7 +194,7 @@ Unit tests, with local HTTP servers (no network): the zip reader's
 tests moved with it to `core::utils::zip` (stored and deflated members,
 sizes, progress, paths kept inside, symbolic links skipped, corrupt
 archives and CRC errors refused, see
-[core utilities](/porting/core-utils.md)); the
+[core utilities](core-utils.md)); the
 list URL defaults and system keys; the theme folders and install folder;
 the list's parsing (fields, sizes as strings, screenshot URL, installed
 states by repository, `-master` and name, hidden folders and files

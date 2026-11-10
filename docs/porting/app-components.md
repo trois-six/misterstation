@@ -14,9 +14,9 @@ sources:
 
 # Gamelist components: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md),
-building on [the base components](/porting/core-components-base.md) and
-[the lists](/porting/core-components-lists.md) (`IList`). Every function of
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md),
+building on [the base components](core-components-base.md) and
+[the lists](core-components-lists.md) (`IList`). Every function of
 each ES file is ported in ES's order with ES's comments; quirks are kept and
 marked `// ES quirk:` in the code. None of these components is a
 `ThemeData::makeExtras` extra, so nothing is registered there.
@@ -116,7 +116,7 @@ synchronous `setImage` like ES (dynamic textures; the views use
 
 | ES | Symptom | Fix |
 |---|---|---|
-| GridTile background (`GridTileComponent.cpp:57`, through `NinePatchComponent::updateColors`) | the `backgroundCenterColor` of the `default` / `selected` gridtiles (THEMES.md) is never drawn: the center of the tile background keeps the edge color[^es-gridtile] | fixed in the nine-patch (see [base components](/porting/core-components-base.md)); themes that set only `backgroundColor`, or equal center and edge colors, are unchanged |
+| GridTile background (`GridTileComponent.cpp:57`, through `NinePatchComponent::updateColors`) | the `backgroundCenterColor` of the `default` / `selected` gridtiles (THEMES.md) is never drawn: the center of the tile background keeps the edge color[^es-gridtile] | fixed in the nine-patch (see [base components](core-components-base.md)); themes that set only `backgroundColor`, or equal center and edge colors, are unchanged |
 | `TextListComponent` and `ImageGridComponent` keep `GuiComponent::onHide` (`TextListComponent.h`, `ImageGridComponent.h`) | a list scrolling when its view is hidden keeps its velocity: holding down then pressing A loses the release (`mLockInput` during the launch animation, the input manager closed during the game), so the gamelist scrolls by itself after the game[^es-textlist][^es-imagegrid] | `on_hide` stops the scrolling (`stopScrolling()`, with its STOPPED cursor event) when the velocity is not 0, then hides the children; any velocity counts, not only tiers above 0 like Batocera's `isScrolling()`, so holds shorter than 500 ms stop too |
 | `TextListComponent::viewportTop` (`TextListComponent.h:299-329`) | with `UseFullscreenPaging`, a page from the bottom (top) row moves the top by the page while the cursor is outside the clamped zones: the top goes below 0, and `render`'s signed/unsigned loop then draws **no row** (41 games, 6 rows: end of the list, then 6 page-ups), or above `size - viewportHeight`, leaving blank rows at the end[^es-textlist] | the result is clamped to `[0, size - viewportHeight]`; without paging the top is always in that range already |
 | TextList `mViewportHeight` | uninitialized until the first render (undefined behavior) | 0 |
@@ -162,7 +162,7 @@ synchronous `setImage` like ES (dynamic textures; the views use
 ## Follow-ups
 
 None open: the views built on these components are ported
-(`src/app/views/gamelist/`, see the [views notes](/porting/app-views.md)).
+(`src/app/views/gamelist/`, see the [views notes](app-views.md)).
 
 ## Verification
 

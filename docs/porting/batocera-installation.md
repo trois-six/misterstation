@@ -218,7 +218,7 @@ runs `shutdown -r now` / `shutdown -P -h now`[^b-platform]
 
 Owner's decision: Batocera's behaviors that apply only with `batocera`
 themes elsewhere apply with every theme on a Batocera installation, as
-in Batocera ([rendering notes](/porting/batocera-theme-rendering.md),
+in Batocera ([rendering notes](batocera-theme-rendering.md),
 "Menu behaviors"[^theme-rendering]):
 
 * `menu_theme::batocera_menu_behaviors()` (a `batocera` menu theme, or a
@@ -240,16 +240,16 @@ in Batocera ([rendering notes](/porting/batocera-theme-rendering.md),
   applied by `Font::get` and `Font::get_unscaled`); a theme naming a file
   keeps it. The environment is installed before the window's default
   fonts are made, so the loading screen follows too
-  ([resources notes](/porting/core-resources.md), "Batocera's default
+  ([resources notes](core-resources.md), "Batocera's default
   font"). Hebrew text falls back to Batocera's Rubik, bundled byte for
   byte, instead of ES's OpenSans Hebrew. ES's fonts elsewhere.
 * Game list text lists: Batocera's layout (rows from the top, the
   cursor's row centered with partial rows at the edges, clipped at the
   box, `lines`), decided when the theme is applied
-  ([rendering notes](/porting/batocera-theme-rendering.md), "Text lists").
+  ([rendering notes](batocera-theme-rendering.md), "Text lists").
 * `md_video`'s snapshot in the video, grid and game carousel views: the
   game's image (`batocera_details::view_video_snapshot`), not ES's
-  thumbnail ([game list notes](/porting/batocera-gamelist.md)).
+  thumbnail ([game list notes](batocera-gamelist.md)).
 
 # Main menu, submenus and help bar
 
@@ -531,9 +531,9 @@ and settings): identical but for the menus.
   (the game systems as loaded, the custom collections by name, the
   automatic collections, then the bundle); ES's `SortAllSystems`, which
   Batocera does not have, is ignored there
-  ([collections notes](/porting/app-collections.md)).
+  ([collections notes](app-collections.md)).
 * `md_genre`: the genres in the UI language (Batocera's `getGenre()`,
-  [game list notes](/porting/batocera-gamelist.md)).
+  [game list notes](batocera-gamelist.md)).
 
 # Netplay
 

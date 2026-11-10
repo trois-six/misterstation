@@ -20,8 +20,8 @@ sources:
 
 # Lists, grids, menus and editors: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md),
-building on [the base components](/porting/core-components-base.md). Every
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md),
+building on [the base components](core-components-base.md). Every
 function of each ES file is ported in ES's order with ES's comments; quirks
 are kept and marked `// ES quirk:` in the code.
 
@@ -46,7 +46,7 @@ Batocera's settings-menu framework (group headers, unselectable rows, row
 user data, description rows, tabs, scrollbar, subtitle) extends
 `ComponentList` and `MenuComponent` and adds `menu_theme`,
 `scrollbar_component`, `component_tab` and `multi_line_menu_entry`: see
-[its notes](/porting/batocera-menus.md)[^batocera-menus]. A list or menu
+[its notes](batocera-menus.md)[^batocera-menus]. A list or menu
 built the ES way is unchanged by it.
 
 ## IList: the generic list
@@ -209,7 +209,7 @@ comparisons use the allocation address so they work on borrowed cells.
 ## Follow-ups
 
 None open: the `CellGrid` and `DateTimeComponent` rows are gone from the
-[follow-ups](/porting/follow-ups.md).
+[follow-ups](follow-ups.md).
 
 ## Verification
 

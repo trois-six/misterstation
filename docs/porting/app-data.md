@@ -36,7 +36,7 @@ sources:
 
 # App data model: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md).
 Every function is ported in ES's order with ES's comments and log
 messages; quirks are kept and marked `// ES quirk:` in the code.
 
@@ -141,7 +141,7 @@ behind `file_data::launch_platform`:
 MiSTer mode applies when the system has a `<mister>` spec and
 `mister::framebuffer::is_mister()` holds: `runSystemCommand` is replaced
 by `mister::launcher::launch_with` + `wait_until_menu`, following
-[the MiSTer lifecycle](/MISTER.md)[^mister]. Everything else (events,
+[the MiSTer lifecycle](../MISTER.md)[^mister]. Everything else (events,
 deinit/init, metadata) is identical, except that `playcount` /
 `lastplayed` are only updated when the core started.
 
@@ -189,7 +189,7 @@ folders of the same name merged, and each storage folder keeps its own
 `gamelist.xml` (`gamelist::Part`), ES's gamelist rules being those of
 `<path>`. Outside MiSTer mode, or without merged storages, `roots` is
 empty and the code path is ES's. See the
-[game drives notes](/porting/mister-game-drives.md).
+[game drives notes](mister-game-drives.md).
 
 ### Threaded loading
 
@@ -525,8 +525,8 @@ Marked `// ES bug fixed:` in the code; the reference tests
 | `writeExampleConfig` (`SystemData.cpp:395`[^es-systemdata]) | written in place | `write_file_atomic` |
 | `loadConfig` with `AsyncFileIO` (`SystemData.cpp:263-265`[^es-systemdata], `Gamelist.cpp:345-377`[^es-gamelist]) | `deleteSystems` queues the systems' "on exit" writes, then the gamelists are read at once: on a slow card the old file is read (and the writer then removes the recovery entries), so a later save writes the stale entries back | `parse_gamelist` first joins the pending write of that system's gamelist (either path it is written to); nothing but a lock when no write is pending |
 | `populateFolder` (`SystemData.cpp:83-90`[^es-systemdata]) | the recursive-symlink test is a string prefix test: `<root>/sublink -> <root>/sub` is skipped | the target must be the path itself or one of its folders |
-| `FileFilterIndex::manageGenreEntryInIndex` (`FileFilterIndex.cpp:389-393`[^es-filterindex]) | inverted condition: the secondary key (the first genre of `A/B`, which `showFile` matches) is never indexed, so it is never offered in the genre filter | indexed unless it is `UNKNOWN`; superseded since: the genre filter uses Batocera's genre ids (owner's decision, see [sorting and filters](/porting/batocera-sort-filter.md)), where a sub-genre's parent is a key too |
-| `FileFilterIndex::resetIndex` / `clearIndex` (`FileFilterIndex.cpp:76-86, 537-540`[^es-filterindex]) | `clearIndex` takes the map by value: nothing is cleared, the collections bundle keeps the keys of the collections taken out of it and counts the others again | the maps are cleared (see [collections](/porting/app-collections.md) for the caller) |
+| `FileFilterIndex::manageGenreEntryInIndex` (`FileFilterIndex.cpp:389-393`[^es-filterindex]) | inverted condition: the secondary key (the first genre of `A/B`, which `showFile` matches) is never indexed, so it is never offered in the genre filter | indexed unless it is `UNKNOWN`; superseded since: the genre filter uses Batocera's genre ids (owner's decision, see [sorting and filters](batocera-sort-filter.md)), where a sub-genre's parent is a key too |
+| `FileFilterIndex::resetIndex` / `clearIndex` (`FileFilterIndex.cpp:76-86, 537-540`[^es-filterindex]) | `clearIndex` takes the map by value: nothing is cleared, the collections bundle keeps the keys of the collections taken out of it and counts the others again | the maps are cleared (see [collections](app-collections.md) for the caller) |
 | Sorting by "last played" with folders in the list: `mMap.at("lastplayed")` throws `std::out_of_range` | ES aborts | folders compare as `""` |
 | `FileFilterIndex` rating key: `std::stod` throws on a non-numeric rating; `catch (int)` does not catch it | ES aborts | the rating is logged and ignored (`UNKNOWN`) |
 | `getNext` / `getPrev` on a system missing from `sSystemVector` | start from `end()` (undefined behavior) | start from the last / first system |
@@ -583,7 +583,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 ## Performance
 
 Wave 6 (hot spots #5, #9 and #13 of the
-[performance baseline](/research/performance-baseline.md)) measured
+[performance baseline](../research/performance-baseline.md)) measured
 start-up with 30 systems and 8,050 games (`large-startup`): 1.07 M
 allocations before the first frame, about 150 per game. What the data
 model changed, same behavior:
@@ -627,7 +627,7 @@ model changed, same behavior:
   no file at all.
 
 Measured (callgrind `Ir`, allocation counters), before -> after, with the
-XML and MAME names changes of [core utilities](/porting/core-utils.md):
+XML and MAME names changes of [core utilities](core-utils.md):
 
 | Scenario | Metric | Before | After |
 |---|---|---|---|
@@ -658,7 +658,7 @@ DE10-Nano's exFAT, where `getdents` fills no dentry cache and each
 of start-up with 20,000 games, about 0.5 s for one 5,000-game folder
 (estimated). What remains of the data model's start-up cost is mostly
 `file_system_util` (`get_generic_path`, see
-[core utilities](/porting/core-utils.md)).
+[core utilities](core-utils.md)).
 
 ### Memory per game (wave 6, phase B)
 
@@ -779,7 +779,7 @@ When this module was ported, `collection_system_manager::{load_collection_system
 update_systems_list, refresh_collection_systems, get_system_to_view}`,
 `view_controller::reload_and_go_to_start`, and `window::{init, deinit,
 render_loading_screen}` were stubs. They are all ported now (see
-[collections](/porting/app-collections.md)), and `load_config` is also
+[collections](app-collections.md)), and `load_config` is also
 tested end to end (`system_data/tests.rs`); `launch_game` is still tested
 through `launch_command` and the statistics update.
 

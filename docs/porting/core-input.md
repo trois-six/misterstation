@@ -32,7 +32,7 @@ sources:
 
 # Core input: porting notes
 
-Part of the line-by-line port described in [the architecture](/ARCHITECTURE.md).
+Part of the line-by-line port described in [the architecture](../ARCHITECTURE.md).
 Every function is ported in ES's order with ES's comments and log
 messages; quirks are kept and marked `// ES quirk:` in the code.
 
@@ -188,7 +188,7 @@ compiled with `cec` only); with
 the `cec` feature the libCEC one, which opens the first CEC adapter and
 pushes `Event::CecButtonDown` / `Event::CecButtonUp` from libCEC's key
 press callback. The libCEC FFI, the build, the callbacks and the tests
-are described in [the CEC notes](/porting/core-cec.md)[^core-cec].
+are described in [the CEC notes](core-cec.md)[^core-cec].
 
 `get_key_code_string` carries libCEC's full `cec_user_control_code`
 table (`Select` = 0x00 ... `AN-Channels-List` = 0x96)[^libcec-types] in
@@ -214,7 +214,7 @@ Marked `// ES bug fixed:` in the code.
 | `GuiInputConfig::mSkipAxis` | left uninitialized (undefined behavior) | starts `false` |
 | unknown device ids | `std::map::operator[]` inserts null entries; null configs reach GUIs; unknown joysticks crash | `-1` counts (`SDL_JoystickNumAxes(NULL)`), `None` config, events of unknown joysticks or axes are ignored |
 | `SDL_JoystickOpen` failure | `assert(joy)`: a release build dereferences null | the add is skipped |
-| `parseEvent`, `SDL_JOYDEVICEADDED` (`InputManager.cpp`[^es-inputmanager]) | every joystick present at startup also sends a "device added" event (SDL queues one per joystick it finds when the subsystem starts, see [the native backend notes](/porting/backend-native.md)[^backend-native]), and ES opens it a second time: `SDL_JoystickOpen` takes a second reference that removal never releases (`removeJoystickByJoystickID` closes once), so an unplugged startup pad stays open until the next game launch (with the native backend, its joystick record and a `poll` slot), and the second open replaces the configuration with a fresh one and zeroes the previous axis values (a held axis is reported again) | `EventSource::joystick_instance_id` (`SDL_JoystickGetDeviceInstanceID`) tells whether that device is open already; then the event changes nothing (no reopen, no configuration lookup, no players recomputation, no gun scan) and still returns `true` like ES |
+| `parseEvent`, `SDL_JOYDEVICEADDED` (`InputManager.cpp`[^es-inputmanager]) | every joystick present at startup also sends a "device added" event (SDL queues one per joystick it finds when the subsystem starts, see [the native backend notes](backend-native.md)[^backend-native]), and ES opens it a second time: `SDL_JoystickOpen` takes a second reference that removal never releases (`removeJoystickByJoystickID` closes once), so an unplugged startup pad stays open until the next game launch (with the native backend, its joystick record and a `poll` slot), and the second open replaces the configuration with a fresh one and zeroes the previous axis values (a held axis is reported again) | `EventSource::joystick_instance_id` (`SDL_JoystickGetDeviceInstanceID`) tells whether that device is open already; then the event changes nothing (no reopen, no configuration lookup, no players recomputation, no gun scan) and still returns `true` like ES |
 | `addJoystickByDeviceIndex` (`SDL_JoystickOpen` with joystick events on) | the state a joystick is in when it is opened becomes input: SDL reports its held buttons and off-center axes as presses at the first update, so a button held during start-up, or a GPIO input wired to nothing that always reads "pressed" (seen on a Batocera cabinet's `GPIO Controller` pads: START held opened the main menu at every start, other buttons moved the carousel), acts once; Batocera does not react to them | the SDL backend opens the joystick and reads its state with joystick events off (`SDL_JoystickEventState`, `SDL_JoystickUpdate`), and the evdev backend (MiSTer, fbdev) reads it into a discarded queue (`Joystick::absorb_state_at_open`; it reported it as input until the 2026-11-09 review, H6): that state is the rest state, only later changes are input |
 | `parseEvent`, `SDL_JOYAXISMOTION` (`InputManager.cpp:219-237`[^es-inputmanager]) | an axis going from beyond +23000 straight to beyond -23000 (or the reverse) between two events never crosses the dead zone boundary, so no input is reported: the new direction is lost and the old one stays pressed for the GUIs (Batocera has the same test, on the value minus the resting value[^batocera-inputmanager]) | the release of the old direction (value 0) then the press of the new one are reported, in that order, as if the axis had gone through the dead zone; the test is on the value minus the resting value, as before, with no allocation |
 
@@ -236,18 +236,18 @@ Marked `// ES bug fixed:` in the code.
 | `platform::quit_es` | pushes `SDL_QUIT` | still recorded in `platform` (main loop polls `take_pushed_quit_event`) | Not routed through `poll_event`, to keep that flag's consumers unchanged |
 | Text input state | SDL's video subsystem | tracked here, starts enabled, survives `deinit` / `init`; a new source is told when it is off | `EventSource` has no getter |
 | Axis previous value | stored after `Window::input` | stored before dispatch | Same result; avoids writing into state a GUI may have re-initialized (game launch) |
-| CEC events | `SDL_USER_CECBUTTONDOWN` / `UP` registered user events, pushed from libCEC's threads | fixed `Event::CecButtonDown` / `CecButtonUp`, queued by `push_event_from_any_thread` (a mutex-protected queue polled after this thread's pushed events); `wait_event_timeout` waits in 10 ms slices while libCEC is open | Thread-local input state, no wake-up in `EventSource`; see [the CEC notes](/porting/core-cec.md)[^core-cec] |
+| CEC events | `SDL_USER_CECBUTTONDOWN` / `UP` registered user events, pushed from libCEC's threads | fixed `Event::CecButtonDown` / `CecButtonUp`, queued by `push_event_from_any_thread` (a mutex-protected queue polled after this thread's pushed events); `wait_event_timeout` waits in 10 ms slices while libCEC is open | Thread-local input state, no wake-up in `EventSource`; see [the CEC notes](core-cec.md)[^core-cec] |
 
 ## Batocera additions
 
 The long-press helper (`src/core/multi_state_input.rs`) and the
 on-screen keyboard that replaces the text entry popup are described in
-[their own notes](/porting/batocera-input-http.md)[^batocera-input-http].
+[their own notes](batocera-input-http.md)[^batocera-input-http].
 Batocera's input names, the configuration lookup and system file, pads
 configured from GameController mappings, controller toasts, players and
 `FirstJoystickOnly`, trigger resting values, wheels, light guns and the
 CONTROLLER SETTINGS menu are in
-[the Batocera input notes](/porting/batocera-input.md)[^batocera-input];
+[the Batocera input notes](batocera-input.md)[^batocera-input];
 they change `loadInputConfig` (lookup order), `parseEvent` (axis offsets,
 toasts, gun rescans) and the player path (the USB / Bluetooth parent).
 
@@ -262,14 +262,14 @@ toasts, gun rescans) and the player path (the USB / Bluetooth parent).
   for its input checks and help prompts (ES's literal `"a"` / `"b"`
   replaced), so `InvertButtons` swaps ES's own screens too; the default
   keyboard configuration maps Return and Escape to them. See the
-  [installation notes](/porting/batocera-installation.md).
+  [installation notes](batocera-installation.md).
 * **Device index and path**: `InputManager` keeps, per open joystick, the
   SDL device index and the device path (`EventSource::joystick_path`,
   `SDL_JoystickPathForIndex`; else Batocera's `<index on 4 digits>@<guid>`)
   [^batocera-inputmanager]. `configured_joysticks()` lists the configured
   joysticks (index, GUID, name, path, buttons, hats, axes, config), and
   `init` registers it as `file_data::controllers`' provider for
-  `%CONTROLLERSCONFIG%` ([launch notes](/porting/batocera-launch.md)[^batocera-launch]).
+  `%CONTROLLERSCONFIG%` ([launch notes](batocera-launch.md)[^batocera-launch]).
   Cost: one small string per joystick; the list is built only when a
   launch command asks for it.
 * **Pads defined in Main_MiSTer** (feature `mister-system`, MiSTer with
@@ -282,7 +282,7 @@ toasts, gun rescans) and the player path (the USB / Bluetooth parent).
   `writeDeviceConfig` (after `init` for the joysticks present at
   startup). Otherwise the pad stays unconfigured, as in ES. Outside MiSTer
   mode: one setting lookup per unconfigured pad. Details in
-  [the MiSTer input notes](/porting/mister-system-input.md)[^mister-system-input].
+  [the MiSTer input notes](mister-system-input.md)[^mister-system-input].
 * **`GuiInputConfig` in MiSTer mode**: OK also writes Main's system
   mapping of the joystick (`mister_map::save_main_mapping`) and, once the
   screen is closed, a message box gives the OSD button and the ignored
@@ -290,7 +290,7 @@ toasts, gun rescans) and the player path (the USB / Bluetooth parent).
 
 ## Performance (wave 6)
 
-Measured with the wave 6 harness ([performance baseline](/research/performance-baseline.md)[^perf-baseline],
+Measured with the wave 6 harness ([performance baseline](../research/performance-baseline.md)[^perf-baseline],
 group H); the lookups give the same configurations in the same order.
 
 * **`es_input.cfg` parsed once** (`input_manager::input_files`).
@@ -352,7 +352,7 @@ group H); the lookups give the same configurations in the same order.
   copies the players' joysticks into the caller's array (no `Vec`
   clone), and `players_generation` changes whenever they change, so the
   bar follows them with one thread-local read per frame instead of a
-  copied list once a second ([overlay notes](/porting/batocera-overlays.md)).
+  copied list once a second ([overlay notes](batocera-overlays.md)).
 * Left as it is: `window_input` reads the `FirstJoystickOnly` setting
   per joystick input (group D's settings lookup).
 
@@ -361,7 +361,7 @@ group H); the lookups give the same configurations in the same order.
 * `cargo test`: `input_config` (string forms, type strings, name case,
   `isMappedTo` / `isMappedLike` / `getMappedTo` rules, XML load and write),
   `cec_input` (singleton, name tables; more with `--features cec`, see
-  [the CEC notes](/porting/core-cec.md)[^core-cec]), and `input_manager` through a
+  [the CEC notes](core-cec.md)[^core-cec]), and `input_manager` through a
   fake `EventSource` and a recording GUI on the window stack: init and
   device queries, GUID-then-name lookup, axis dead-zone transitions, hats,
   buttons, keys and repeats, backspace and text input state, F4 quit,
