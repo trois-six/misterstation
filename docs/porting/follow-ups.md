@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T16:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -64,6 +64,10 @@ sources:
 | The OptimizeVRAM gate of the developer menu is checked by unit tests only | capture the GL build's DEVELOPER menu (MS_FEATURES=sdl,gl) in the screenshot harness |
 | `cargo clippy --features cec-rpi` fails in `cec_input.rs`'s VideoCore init (implicit borrow as raw pointer, several unsafe operations per block) | pass explicit raw pointers (`&raw mut`) and split the unsafe blocks |
 | `mister::system::storage::switch_main_storage` (Main's `setStorage`: write `device.bin`, reload the menu core) has no caller: the STORAGE menu's `set_main_storage` writes `device.bin` and reboots instead | check Main's behavior on the board, then keep one path (the menu on `switch_main_storage`, or delete it with `CommandWriter::path`) |
+| Game drives: gamelist recovery covers only the SD card's gamelist | journal the other storages' changes too, keyed per storage gamelist |
+| Game drives: no UI lists the drives ignored forever (a merge is undone by EJECT) | add a GAME DRIVES list in STORAGE (ignored drives, forget) |
+| Game drives: FORMAT & MERGE writes MBR, so disks over 2 TiB get a 2 TiB partition | write GPT for large disks |
+| Game drives: start-up and format costs are estimates | measure them on the DE10-Nano and record them in the notes |
 | Anonymous FTP uploads are allowed again between a Linux update's reboot and MiSTerStation's first start | none planned (same window as the other saved settings) |
 | The 10 new translations of "KEPT AFTER LINUX UPDATES" await review | human review in scripts/locale-extra/*.po |
 | Frame elision: the loop still wakes 60 times a second to run the update when nothing animates | block in the input wait until the next deadline (every timed update declares one) |
