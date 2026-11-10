@@ -27,8 +27,9 @@
 //! [`CHOICES_FILE`], keyed on the drive's file system id
 //! ([`fs_probe`](super::fs_probe)), so it is merged again at the next
 //! start; a drive without an id is merged until it is unplugged
-//! ([`merge_for_session`]). Network shares (NETWORK SHARES, or Main's
-//! own `/media/network`) are always merged.
+//! ([`merge_for_session`]); ejecting a drive forgets its merge
+//! ([`forget_merge`], as Batocera's eject). Network shares (NETWORK
+//! SHARES, or Main's own `/media/network`) are always merged.
 //!
 //! Cost, once per load of the systems in MiSTer mode: one read of
 //! `/proc/self/mounts`, of the choices file, one 4 KiB read per mounted
@@ -227,6 +228,11 @@ impl Choices {
     pub fn set(&mut self, id: &str, choice: Choice) {
         self.0.insert(id.to_owned(), choice);
     }
+
+    /// Forgets the choice for `id`; returns what it was.
+    pub fn remove(&mut self, id: &str) -> Option<Choice> {
+        self.0.remove(id)
+    }
 }
 
 /// Records `choice` for drive `id` in [`Choices::default_path`] (read,
@@ -236,6 +242,30 @@ pub fn remember(id: &str, choice: Choice) -> io::Result<()> {
     let mut choices = Choices::load_from(&path);
     choices.set(id, choice);
     choices.save_to(&path)
+}
+
+/// Batocera's eject (`batocera-storage-manager eject` also removes the
+/// drive from the boot configuration): the drive of `source`
+/// (`/dev/sda1`) is merged no more, by id and for this session; plugged in
+/// again, it is asked about again. A drive ignored for good stays
+/// ignored. Returns whether a merge was forgotten.
+pub fn forget_merge(layout: &Layout, source: &str) -> io::Result<bool> {
+    let mut forgotten = {
+        let mut merged = session_merged();
+        let before = merged.len();
+        merged.retain(|s| s != source);
+        merged.len() != before
+    };
+    if let Some(id) = drive_id(layout, source) {
+        let path = Choices::default_path();
+        let mut choices = Choices::load_from(&path);
+        if choices.get(&id) == Some(Choice::Merge) {
+            choices.remove(&id);
+            choices.save_to(&path)?;
+            forgotten = true;
+        }
+    }
+    Ok(forgotten)
 }
 
 /// The drives merged without an id (Batocera's YES / NO box): their
@@ -746,6 +776,27 @@ mod tests {
         );
         forget_unmounted(&[]);
         assert!(Storages::default().is_empty());
+    }
+
+    #[test]
+    fn eject_forgets_the_merge() {
+        let _lock = crate::core::test_lock::lock();
+        let (_t, l) = fake();
+        let home = tempfile::tempdir().unwrap();
+        crate::core::utils::file_system_util::set_home_path(home.path().to_str().unwrap());
+        remember("1111-2222", Choice::Merge).unwrap();
+        remember("3333-4444", Choice::Ignore).unwrap();
+        assert!(forget_merge(&l, "/dev/sda1").unwrap());
+        assert_eq!(Choices::load().get("1111-2222"), None);
+        // an ignored drive stays ignored
+        assert!(!forget_merge(&l, "/dev/sdb1").unwrap());
+        assert_eq!(Choices::load().get("3333-4444"), Some(Choice::Ignore));
+        // a drive merged for the session only
+        fs::write(l.root.join("dev/sdb1"), vec![0u8; 4096]).unwrap();
+        merge_for_session("/dev/sdb1");
+        assert!(forget_merge(&l, "/dev/sdb1").unwrap());
+        assert!(!is_merged_for_session("/dev/sdb1"));
+        crate::core::utils::file_system_util::set_home_path("");
     }
 
     #[test]

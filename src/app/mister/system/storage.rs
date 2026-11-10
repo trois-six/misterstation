@@ -12,7 +12,8 @@
 //!   list after each change. One fd, no uevent socket, no timer.
 //! * [`eject`]: `sync()` then `umount2()`; refuses the SD card and the
 //!   drive Main uses as its root (unmounting it would break Main), and
-//!   reports a busy drive (a file is open on it).
+//!   reports a busy drive (a file is open on it). An ejected game drive's
+//!   merge is forgotten, as Batocera's eject does.
 //! * [`main_storage`] and [`switch_main_storage`]: Main's System Settings
 //!   "Storage: SD card / USB" and "Switch to USB / SD card"
 //!   (`setStorage` in `file_io.cpp`): write the 4-byte `int` of
@@ -35,6 +36,7 @@ use super::info::{MountEntry, StorageKind, parse_mounts};
 use super::worker::{Ready, Source, Waker, Worker};
 use super::{Roots, main_root_dir};
 use crate::app::mister::command::{Command, CommandWriter};
+use crate::app::mister::game_drives;
 use crate::app::mister::{MisterError, paths};
 
 /// Main's storage setting, under the SD card (`CONFIG_DIR"/device.bin"`,
@@ -284,15 +286,17 @@ impl std::error::Error for StorageError {}
 
 /// Ejects the drive mounted on `mount_point` (real layout, as in
 /// [`Drive::mount_point`]): flushes everything (`sync()`), then unmounts
-/// it. The empty mount point stays (`usbmount` reuses it).
+/// it. The empty mount point stays (`usbmount` reuses it). A merged game
+/// drive is merged no more (Batocera's eject).
 pub fn eject(roots: &Roots, mount_point: &str) -> Result<(), StorageError> {
     let mounts = read_mounts(roots);
-    let Some((kind, _)) = mounted_drives(&mounts)
+    let Some((kind, entry)) = mounted_drives(&mounts)
         .into_iter()
         .find(|(_, m)| m.mount_point == mount_point)
     else {
         return Err(StorageError::NotADrive(mount_point.to_owned()));
     };
+    let source = entry.source;
     if kind == StorageKind::Sd {
         return Err(StorageError::SdCard);
     }
@@ -310,7 +314,22 @@ pub fn eject(roots: &Roots, mount_point: &str) -> Result<(), StorageError> {
         });
     }
     log::info!("MiSTer: ejected {mount_point}");
+    // Batocera: an ejected merged drive is merged no more
+    if kind == StorageKind::Usb {
+        forget_ejected_merge(roots, &source);
+    }
     Ok(())
+}
+
+/// Batocera's eject also removes the drive from the boot configuration:
+/// the game drive's merge is forgotten (asked about again when plugged in
+/// again; see `game_drives::forget_merge`).
+fn forget_ejected_merge(roots: &Roots, source: &str) {
+    match game_drives::forget_merge(&super::game_drive::layout(roots), source) {
+        Ok(true) => log::info!("MiSTer: {source} is merged no more"),
+        Ok(false) => {}
+        Err(e) => log::error!("MiSTer: cannot forget the merge of {source}: {e}"),
+    }
 }
 
 /// A storage for Main's root.
@@ -538,6 +557,25 @@ mod tests {
         assert!(matches!(eject(&r, "/"), Err(StorageError::NotADrive(_))));
         // not root, or not a mount point here: the kernel refuses
         assert!(matches!(eject(&r, "/media/usb1"), Err(StorageError::Io(_))));
+    }
+
+    #[test]
+    fn an_ejected_game_drive_is_merged_no_more() {
+        let _lock = crate::core::test_lock::lock();
+        let t = tempfile::tempdir().unwrap();
+        let r = fake(t.path());
+        let home = tempfile::tempdir().unwrap();
+        crate::core::utils::file_system_util::set_home_path(home.path().to_str().unwrap());
+        std::fs::create_dir_all(r.root.join("dev")).unwrap();
+        let mut sb = vec![0u8; 4096];
+        sb[3..11].copy_from_slice(b"EXFAT   ");
+        sb[100..104].copy_from_slice(&0x1234_5678u32.to_le_bytes());
+        std::fs::write(r.root.join("dev/sda1"), sb).unwrap();
+        game_drives::remember("1234-5678", game_drives::Choice::Merge).unwrap();
+        // what eject does once the drive is unmounted
+        forget_ejected_merge(&r, "/dev/sda1");
+        assert_eq!(game_drives::Choices::load().get("1234-5678"), None);
+        crate::core::utils::file_system_util::set_home_path("");
     }
 
     #[test]
