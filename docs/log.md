@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-10
+* **Update**: [development](development.md) "Checks": changes to `docs/` and markdown alone need only the documentation test, and `MISTERSTATION_GIT_SHA` set in the environment keeps a new commit from recompiling every configuration.
 * **Update**: links between documents made relative to the linking file in every document, so they work on GitHub (a leading `/` resolved from the repository root, not from `docs/`); `tests/okf_docs.rs` now rejects root links and links to missing files, see [development](development.md).
 * **Update**: [game drives notes](porting/mister-game-drives.md) (new): the union of the merged USB drives and network shares with the SD card in Main_MiSTer's order (Main's USB root drive always merged), per-storage gamelists, Batocera's GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts, FORMAT & MERGE as native exFAT, EJECT forgetting the merge as Batocera's; [MiSTer integration](MISTER.md), [MiSTer porting notes](porting/mister.md), [app data notes](porting/app-data.md), [system settings writers](porting/mister-system-settings.md), [overlays notes](porting/batocera-overlays.md) (`watch_priority`, dispatch every frame, `set_back_button`), [web API notes](porting/batocera-web-api.md) (`/storage/event`), [features](features.md), [feature inventory](research/batocera/features.md) Y16/Y18/Y19, [decisions](research/decisions.md) "Game drives on MiSTer (2026-11-10)", [MiSTer system research](research/mister-system.md): format decided; open items in [follow-ups](porting/follow-ups.md).
 

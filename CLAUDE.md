@@ -195,6 +195,10 @@ scripts/build-aarch64.sh   # Raspberry Pi / Batocera on Pi: gles,music,ffmpeg
 scripts/test-aarch64.sh --features music,ffmpeg   # the tests under qemu-aarch64
 ```
 
+* A change touching only `docs/` and markdown files (`README.md`...)
+  compiles nothing and needs only `cargo test --test okf_docs`. Verification runs set `MISTERSTATION_GIT_SHA` (any value) so
+  that a new commit alone recompiles nothing, see `docs/development.md`
+  ("Checks").
 * Tests touching process-wide state (settings, home path, `PowerSaver`...)
   take `crate::core::test_lock::lock()` first; test builds panic on any
   unguarded access, see `docs/development.md` ("Tests and global state").

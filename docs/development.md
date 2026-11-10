@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T14:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -84,6 +84,15 @@ it under qemu-arm, which catches 32-bit and ARM-specific behavior.
 `scripts/test-aarch64.sh` runs the test suite for that target under
 qemu-aarch64, with the release features but `gles` (its libSDL2 cannot be
 loaded there) and the same static FFmpeg.
+
+A change that touches only `docs/` and markdown files (`README.md`...)
+compiles nothing (no source file includes them): it only needs
+`cargo test --test okf_docs`. The binary embeds the commit it is built
+from (`MISTERSTATION_GIT_SHA`, set by `build.rs`), so a new commit
+recompiles every configuration; setting `MISTERSTATION_GIT_SHA` in the
+environment (any value, e.g. `verify`) fixes it and stops `build.rs` from
+watching the git HEAD, so checking a series of commits only recompiles
+what they change. Release builds leave it unset.
 
 ## Raspberry Pi build (aarch64)
 
