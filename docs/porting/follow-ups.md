@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T14:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -62,6 +62,8 @@ sources:
 | Longest functions (open_developer_settings, GuiGameOptions::new, apply_batocera_theme, GuiMetaDataEd::new, GuiGamelistOptions::new, open_ui_settings, GuiInputConfig::new) (F-UI-16) | split by menu section, readability only |
 | Batocera menus' remaining mixed option lists (AUTO/NONE first, then dynamic values) still select the first entry by hand (F-UI-6) | an add_range variant with leading fixed entries |
 | The OptimizeVRAM gate of the developer menu is checked by unit tests only | capture the GL build's DEVELOPER menu (MS_FEATURES=sdl,gl) in the screenshot harness |
+| `cargo clippy --features cec-rpi` fails in `cec_input.rs`'s VideoCore init (implicit borrow as raw pointer, several unsafe operations per block) | pass explicit raw pointers (`&raw mut`) and split the unsafe blocks |
+| `mister::system::storage::switch_main_storage` (Main's `setStorage`: write `device.bin`, reload the menu core) has no caller: the STORAGE menu's `set_main_storage` writes `device.bin` and reboots instead | check Main's behavior on the board, then keep one path (the menu on `switch_main_storage`, or delete it with `CommandWriter::path`) |
 | Anonymous FTP uploads are allowed again between a Linux update's reboot and MiSTerStation's first start | none planned (same window as the other saved settings) |
 | The 10 new translations of "KEPT AFTER LINUX UPDATES" await review | human review in scripts/locale-extra/*.po |
 | Frame elision: the loop still wakes 60 times a second to run the update when nothing animates | block in the input wait until the next deadline (every timed update declares one) |
