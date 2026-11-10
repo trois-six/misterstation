@@ -4,7 +4,7 @@ title: Features — What MiSTerStation Does
 description: The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
 tags: [misterstation, features, product]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-10-31T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -58,6 +58,7 @@ tracks the remaining waves.
 | Survives Main_MiSTer's restart, waits for the menu core, takes the screen back | Ported |
 | `es_systems.cfg` for 94 MiSTer systems, compatible with ES themes | Ported |
 | Volume through Main_MiSTer, Linux audio through `/dev/MrAudio` | Ported |
+| Game drives: the games of merged USB drives and network shares shown with the SD card's in Main_MiSTer's order, Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts, FORMAT & MERGE as exFAT ([notes](/porting/mister-game-drives.md)) | Ported |
 
 # Platforms and rendering
 
