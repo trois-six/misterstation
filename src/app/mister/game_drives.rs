@@ -77,6 +77,7 @@ impl Layout {
     }
 
     /// The same layout under `base`.
+    #[cfg(test)]
     pub fn under(base: &Path) -> Self {
         Self {
             root: base.to_path_buf(),

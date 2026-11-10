@@ -29,18 +29,6 @@ pub enum FsType {
     Ntfs,
 }
 
-impl FsType {
-    /// The kernel's (and `blkid`'s) name.
-    pub fn name(self) -> &'static str {
-        match self {
-            FsType::Vfat => "vfat",
-            FsType::Exfat => "exfat",
-            FsType::Ext => "ext4",
-            FsType::Ntfs => "ntfs",
-        }
-    }
-}
-
 /// What a volume holds.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct FsInfo {
@@ -125,7 +113,7 @@ pub fn identify(buf: &[u8]) -> Option<FsInfo> {
 }
 
 /// Reads up to [`PROBE_SIZE`] bytes of `file` from where it is.
-pub fn read_probe(file: &mut File) -> io::Result<Vec<u8>> {
+fn read_probe(file: &mut File) -> io::Result<Vec<u8>> {
     let mut buf = vec![0u8; PROBE_SIZE];
     let mut n = 0;
     while n < buf.len() {
