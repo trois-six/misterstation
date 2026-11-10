@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:29:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -211,10 +211,56 @@ modules of their area (components, GUIs, views, scrapers).
   `run_posted_until(done)`: runs the functions posted to the UI thread
   until `done` (30 s), for background runs.
 
+Accessors and helpers that only the unit tests use (read accessors of
+private state, test constructors, oracles) are compiled only in test
+builds (`#[cfg(test)]` on the item), so the shipping binaries carry none
+and the dead code probe below shows new dead code.
+
 The differential tests against the reference ES share
 `tests/es_reference/mod.rs`; `Harness::start_with_shared_home` gives both
 sides the same home (`SHARED_HOME`) when the compared values hold `~/`
 paths.
+
+## Dead code probe
+
+As a library, the crate exports its `pub` items, so rustc's `dead_code`
+lint never reports them. `scripts/dead-code-probe.sh` lists them:
+
+```sh
+scripts/dead-code-probe.sh             # the four shipping builds and cfg(test)
+scripts/dead-code-probe.sh --optional  # also every optional feature, built and tested
+```
+
+It copies the crate into `target/dead-code-probe/crate`, makes the copy a
+binary only (`src/lib.rs` becomes the root of `src/main.rs`), and runs
+`cargo check --bin misterstation` on it for the default build,
+`--no-default-features`, the DE10-Nano set (`mister-linux-update,music`),
+the Raspberry Pi set (`gles,music,ffmpeg`) and `--profile test`. It prints
+each item reported dead in all four shipping builds (`file:line kind
+name`), tagged `[tests]` when the unit tests use it and `[feature]` when
+an optional feature does, then the counts on stderr. The working tree is
+never modified; the copy is removed on exit, interrupted or not, and the
+build cache stays in `target/dead-code-probe/target`.
+
+Reading the list:
+
+* An item tagged `[tests]` belongs behind `#[cfg(test)]` (or in the test
+  modules, or `crate::test_support`), `[feature]` behind its feature's
+  `#[cfg]`; an untagged one is dead: delete it.
+* The integration tests (`tests/*.rs`) and the doctests use the library
+  API, which the probe does not see: check an item's name there before
+  removing it (`settings::use_es_defaults`, the `xml_writer` pugixml
+  conversions...). A test-only item they also use stays compiled.
+* Only items compiled in all four shipping builds can be listed: code
+  under a feature (`mister-system`, `ffmpeg`...) dead in that feature's
+  build is in that build's JSON (`target/dead-code-probe/out/*.json`),
+  not in the list.
+* Kept on purpose: complete mirrors of external APIs (SDL scancodes,
+  keycodes and modifiers, SDL audio formats, pugixml and rcheevos
+  enumerations, libCEC constants), enum variants of ES's or Batocera's
+  enumerations, the `is_empty` that clippy's `len_without_is_empty`
+  wants next to a public `len`, macro-generated methods unused for one
+  type, and the unwired Batocera features tracked as gaps.
 
 # 4. Porting rules
 
