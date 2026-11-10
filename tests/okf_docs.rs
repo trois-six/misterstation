@@ -3,6 +3,8 @@
 //! `type`, `index.md` files carry no frontmatter (except `okf_version` at
 //! the bundle root) and `log.md` files use `YYYY-MM-DD` date headings. The
 //! repository's `README.md` is GitHub's landing page and stays plain.
+//! Links between documents are relative (OKF §6) so GitHub follows them,
+//! and must point at a file or directory that exists.
 
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -108,6 +110,64 @@ fn markdown_documents_conform_to_okf_0_2() {
     assert!(
         failures.is_empty(),
         "OKF v0.2 violations:\n{}",
+        failures.join("\n")
+    );
+}
+
+/// Returns the targets of the inline links of `text`, outside fenced
+/// blocks and code spans.
+fn link_targets(text: &str) -> Vec<&str> {
+    let mut targets = Vec::new();
+    let mut fence = false;
+    for line in text.lines() {
+        if line.trim_start().starts_with("```") {
+            fence = !fence;
+            continue;
+        }
+        if fence {
+            continue;
+        }
+        // Even pieces are outside code spans.
+        for piece in line.split('`').step_by(2) {
+            let mut rest = piece;
+            while let Some(start) = rest.find("](") {
+                rest = &rest[start + 2..];
+                let end = rest.find(')').unwrap_or(rest.len());
+                targets.push(&rest[..end]);
+                rest = &rest[end..];
+            }
+        }
+    }
+    targets
+}
+
+#[test]
+fn markdown_links_are_relative_and_resolve() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    markdown_files(root, &mut files);
+    files.push(root.join("README.md"));
+    let mut failures = Vec::new();
+    for file in &files {
+        let text = fs::read_to_string(file).unwrap();
+        let shown = file.strip_prefix(root).unwrap().display();
+        for target in link_targets(&text) {
+            let path = target.split('#').next().unwrap();
+            if path.is_empty() || path.contains("://") || path.starts_with("mailto:") {
+                continue;
+            }
+            if path.starts_with('/') {
+                failures.push(format!(
+                    "{shown}: {target}: root links break on GitHub, use a relative path"
+                ));
+            } else if !file.parent().unwrap().join(path).exists() {
+                failures.push(format!("{shown}: {target}: no such file"));
+            }
+        }
+    }
+    assert!(
+        failures.is_empty(),
+        "broken markdown links:\n{}",
         failures.join("\n")
     );
 }
