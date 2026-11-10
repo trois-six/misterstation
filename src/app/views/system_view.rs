@@ -998,13 +998,6 @@ impl SystemView {
             .find(|s| s.is_collection() && s.get_name() == "all")
     }
 
-    /// `onThemeChanged(theme)`.
-    pub fn on_theme_changed(&mut self, _theme: &Rc<ThemeData>) {
-        log::debug!("SystemView::onThemeChanged()");
-        self.view_needs_reload = true;
-        self.populate();
-    }
-
     /// The carousel geometry the theme produced.
     pub fn carousel(&self) -> &SystemViewCarousel {
         &self.carousel

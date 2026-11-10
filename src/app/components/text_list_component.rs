@@ -565,11 +565,6 @@ impl<T: 'static> TextListComponent<T> {
         self.line_spacing = line_spacing;
     }
 
-    /// `mFont`.
-    pub fn get_font(&self) -> &Rc<Font> {
-        &self.font
-    }
-
     /// The entries (`mEntries`).
     pub fn entries(&self) -> &[Entry<TextListData, T>] {
         &self.list.entries

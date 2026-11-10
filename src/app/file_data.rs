@@ -158,11 +158,6 @@ impl ChildrenByFilename {
         self.0.values()
     }
 
-    /// The keys and children, in no particular order.
-    pub fn iter(&self) -> impl Iterator<Item = (&str, &FileDataRef)> {
-        self.0.iter().map(|(k, v)| (k.as_str(), v))
-    }
-
     pub fn len(&self) -> usize {
         self.0.len()
     }

@@ -302,31 +302,6 @@ impl VideoGameListView {
         self.basic.simple.base.sort_children();
     }
 
-    /// The metadata components (labels, values, name, description).
-    pub fn md(&self) -> &MetaDataPanel {
-        &self.md
-    }
-
-    /// `mVideo`.
-    pub fn video(&self) -> &Rc<RefCell<VideoComponent>> {
-        &self.video
-    }
-
-    /// `mImage`.
-    pub fn image(&self) -> &Rc<RefCell<ImageComponent>> {
-        &self.image
-    }
-
-    /// `mThumbnail`.
-    pub fn thumbnail(&self) -> &Rc<RefCell<ImageComponent>> {
-        &self.thumbnail
-    }
-
-    /// `mMarquee`.
-    pub fn marquee(&self) -> &Rc<RefCell<ImageComponent>> {
-        &self.marquee
-    }
-
     /// `mVideoPlaying`.
     pub fn is_video_playing(&self) -> bool {
         self.video_playing

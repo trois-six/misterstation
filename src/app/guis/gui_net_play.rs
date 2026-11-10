@@ -1370,11 +1370,6 @@ impl LobbyListEntry {
         }
     }
 
-    /// The name, host and core texts.
-    pub fn texts(&self) -> (&TextComponent, &TextComponent, &TextComponent) {
-        (&self.text, &self.substring, &self.details)
-    }
-
     fn layout(&mut self) {
         let size = self.base.size();
         let th = self.text.get_size().y;

@@ -421,11 +421,6 @@ impl GuiKeyboardLayout {
         KB_LAYOUT_CELLS[self.y][self.x]
     }
 
-    /// The keys of the combination being built.
-    pub fn selected_keys(&self) -> &BTreeSet<String> {
-        &self.selected_keys
-    }
-
     /// `selectKey`: the picture with the cursor on `key_name`, rasterized
     /// at the size it is drawn (`setMaxSize(KB_WIDTH x the screen)`).
     fn select_key(&mut self, key_name: &str) {

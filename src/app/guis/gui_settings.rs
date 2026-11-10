@@ -365,13 +365,6 @@ impl GuiSettings {
         self.variables.insert(name.to_owned(), value);
     }
 
-    /// `setTitle` (Batocera).
-    pub fn set_title(&mut self, title: &str) {
-        let font = self.menu.borrow().title().borrow().get_font();
-        let font = font.unwrap_or_else(|| menu_theme().title_font());
-        self.menu.borrow_mut().set_title(title, font);
-    }
-
     /// `setSubTitle` (Batocera).
     pub fn set_subtitle(&mut self, text: &str) {
         self.menu.borrow_mut().set_subtitle(text);

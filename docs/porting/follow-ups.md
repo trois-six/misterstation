@@ -52,7 +52,6 @@ sources:
 | Static screens and screensavers still wake 60 times per second, frame elision only skips the drawing (ES renders and swaps at 60 Hz) | demand-driven frames: each component reports its next deadline and the loop blocks in wait_input until the earliest one |
 | `scraper_engine::ProcessContext.queue` / `EngineHttpRequest.queue` never read | remove the field and the queue parameter of the engine request constructors (after the scraper factorization wave) |
 | `renderer::get_window_width/height`, `get_screen_offset_x/y` used only by omxplayer | gate them and the renderer state fields they read with `#[cfg(feature = "omxplayer")]` |
-| About 90 small ES getters/setters dead in every build (review A.1 "ES" rows: `gui_component` animation getters, `window::get_allow_sleep`, `theme_data::get_default`, `math::lerp`...) | delete while touching their files |
 | `scripts/fix-tr-imports.py` one-shot companion of `wrap-tr.py` | fold into `wrap-tr.py` or drop both once the translation migration is final |
 | `docs/porting/mister.md` "44 tests" count is stale | recount or drop the number |
 | JSON control characters: `multi_disk` writes `\u0008`/`\u000c`, the web API `\b`/`\f`, both lower-case `\u00xx`; RapidJSON (Batocera) writes `\b`, `\f` and upper-case `\u00XX` | align both writers on RapidJSON's escapes, then share `services::json::push_string` (F-X-12) |

@@ -1061,14 +1061,6 @@ pub enum MapContainer {
 }
 
 impl MapContainer {
-    /// `hasKeyboardMapping()`.
-    pub fn has_keyboard_mapping(&self) -> bool {
-        match self {
-            Self::Game(file) => game_has_keyboard_mapping(file),
-            Self::System(system) => system.has_keyboard_mapping(),
-        }
-    }
-
     /// `getKeyboardMapping()`.
     pub fn get_keyboard_mapping(&self) -> KeyMappingFile {
         match self {

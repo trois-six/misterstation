@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -184,7 +184,7 @@ Batocera's behavior by default and no switch back to ES's[^decisions].
 | S16 videos | `ScrapeVideos`; streamed to `<file>.tmp` through the HTTP client's 64 KiB buffer, renamed when complete: never in memory |
 | S17 extra media | fan art, bezel, box back, map, manual, title shot, cartridge switches. Lean: fan art, bezel and box back are shrunk to fit the screen (Batocera keeps them full size: a 1080p fan art is 8 MB of texture); maps are kept (the viewer zooms) |
 | S18-S20 sources | IMAGE SOURCE (`ScrapperImageSrc`), BOX SOURCE (`ScrapperThumbSrc`), LOGO SOURCE (`ScrapperLogoSrc`) |
-| S21 sequential media | `MDResolveHandle` downloads the media one after the other; `get_current_item` / `get_percent`; the manual search's busy text says "DOWNLOADING VIDEO" |
+| S21 sequential media | `MDResolveHandle` downloads the media one after the other; `get_current_item`; the manual search's busy text says "DOWNLOADING VIDEO" |
 | S22 Content-Type | the extension of `image/*` / `video/*` answers replaces the expected one (`.jpeg` -> `.jpg`, `svg+xml` -> `.svg`, `quicktime` -> `.mov`) |
 | S23 OVERWRITE MEDIAS | `ScrapeOverWrite` off (or the "missing any media" filter): an existing file (the game's, or the target) is kept, 1-2 cached `stat`s per media |
 | S27, S28 merge | `MetaDataList::import_scraped_metadata`: names and descriptions kept when OVERWRITE NAMES / DESCRIPTIONS are off, the user's flags (favorite, hidden, kid game), tags, region, languages and statistics kept (the scraper's `id` taken), media the result lacks or the ScreenScraper settings exclude kept, a negative rating ignored, `ZZZ(notgame)` hidden; per-engine `<scrap name date>`. The game menu's SCRAPE uses it |

@@ -17,15 +17,11 @@ use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::slider_component::SliderComponent;
 use crate::core::gui_component;
 use crate::core::gui_component::GuiComponent;
-#[cfg(feature = "omxplayer")]
-use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::locale::{n_, tr};
 use crate::core::math;
 use crate::core::power_saver;
 use crate::core::resources::font::Alignment;
 use crate::core::settings;
-#[cfg(feature = "omxplayer")]
-use crate::core::window;
 
 /// `class GuiVideoScreensaverOptions : public GuiScreensaverOptions`.
 pub struct GuiVideoScreensaverOptions {
@@ -231,36 +227,6 @@ impl GuiVideoScreensaverOptions {
                 &video_filter.borrow().get_value(),
             );
         });
-    }
-
-    /// `save()` override.
-    ///
-    /// ES quirk: only the destructor calls `save()`, from
-    /// `~GuiScreensaverOptions`, where the virtual call resolves to the
-    /// base class: this override (and its OMX warning) never runs.
-    pub fn save(&self) {
-        #[cfg(feature = "omxplayer")]
-        let starting_status_not_risky = settings::get_string("ScreenSaverGameInfo") == "never"
-            || !settings::get_bool("ScreenSaverOmxPlayer");
-        self.inner.save();
-
-        #[cfg(feature = "omxplayer")]
-        {
-            let end_status_risky = settings::get_string("ScreenSaverGameInfo") != "never"
-                && settings::get_bool("ScreenSaverOmxPlayer");
-            if starting_status_not_risky && end_status_risky {
-                // if before it wasn't risky but now there's a risk of problems, show warning
-                window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                    "Using OMX Player and displaying Game Info may result in the video flickering in some TV modes. If that happens, consider:\n\n\u{2022} Disabling the \"Show Game Info\" option;\n\u{2022} Disabling \"Overscan\" on the Pi configuration menu might help:\nRetroPie > Raspi-Config > Advanced Options > Overscan > \"No\".\n\u{2022} Disabling the use of OMX Player for the screensaver.",
-                    tr("GOT IT!"),
-                    Some(Rc::new(|| {})),
-                    "",
-                    None,
-                    "",
-                    None,
-                )));
-            }
-        }
     }
 }
 

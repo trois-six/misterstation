@@ -288,21 +288,6 @@ impl GridGameListView {
         let name = placeholder.get_name();
         self.grid.borrow_mut().add(&name, "", placeholder);
     }
-
-    /// `mGrid`.
-    pub fn grid(&self) -> &Rc<RefCell<FileGrid>> {
-        &self.grid
-    }
-
-    /// The metadata components (labels, values, name, description).
-    pub fn md(&self) -> &MetaDataPanel {
-        &self.md
-    }
-
-    /// `mVideo`.
-    pub fn video(&self) -> &Rc<RefCell<VideoComponent>> {
-        &self.video
-    }
 }
 
 impl SimpleGameListView for GridGameListView {

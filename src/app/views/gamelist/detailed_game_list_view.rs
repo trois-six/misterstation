@@ -981,26 +981,6 @@ impl DetailedGameListView {
     pub fn video(&self) -> Option<&Rc<RefCell<VideoComponent>>> {
         self.video.as_ref()
     }
-
-    /// The metadata components (labels, values, name, description).
-    pub fn md(&self) -> &MetaDataPanel {
-        &self.md
-    }
-
-    /// `mImage`.
-    pub fn image(&self) -> &Rc<RefCell<ImageComponent>> {
-        &self.image
-    }
-
-    /// `mThumbnail`.
-    pub fn thumbnail(&self) -> &Rc<RefCell<ImageComponent>> {
-        &self.thumbnail
-    }
-
-    /// `mMarquee`.
-    pub fn marquee(&self) -> &Rc<RefCell<ImageComponent>> {
-        &self.marquee
-    }
 }
 
 impl BasicGameListViewImpl for DetailedGameListView {

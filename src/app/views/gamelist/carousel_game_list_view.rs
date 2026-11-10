@@ -167,16 +167,6 @@ impl CarouselGameListView {
         v
     }
 
-    /// `mList`.
-    pub fn list(&self) -> &Rc<RefCell<FileCarousel>> {
-        &self.list
-    }
-
-    /// The metadata components (labels, values, name, description).
-    pub fn md(&self) -> &MetaDataPanel {
-        &self.md
-    }
-
     /// The video, when the theme has one.
     pub fn video(&self) -> Option<&Rc<RefCell<VideoComponent>>> {
         self.video.as_ref()

@@ -1334,12 +1334,6 @@ impl MDResolveHandle {
         &self.current_item
     }
 
-    /// Batocera's `getPercent()`: the progress of the current download, -1
-    /// when unknown.
-    pub fn get_percent(&self) -> i32 {
-        self.current.as_ref().map_or(-1, |(_, h)| h.get_percent())
-    }
-
     /// Batocera's `getErrorCode()`.
     pub fn error_code(&self) -> Option<u16> {
         self.error_code
@@ -1564,16 +1558,6 @@ impl ImageDownloadHandle {
     /// `""` when nothing was written (not found, not an image).
     pub fn get_image_file_name(&self) -> &str {
         &self.save_path
-    }
-
-    /// Batocera's `getPercent()`: the progress of a streamed download, -1
-    /// when unknown.
-    pub fn get_percent(&self) -> i32 {
-        if self.streamed {
-            self.req.get_percent()
-        } else {
-            -1
-        }
     }
 
     /// Batocera's `getErrorCode()`.

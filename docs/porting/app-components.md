@@ -4,7 +4,7 @@ title: Gamelist components (TextListComponent, RatingComponent, GridTileComponen
 description: How ES's TextListComponent, RatingComponent, GridTileComponent and ImageGridComponent map to MiSTerStation's Rust modules, with the generic API the views use, the quirks kept and the deliberate differences.
 tags: [porting, es-app, es-core, components, textlist, rating, imagegrid, gridtile]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - { id: es-textlist, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/TextListComponent.h, title: TextListComponent.h }
   - { id: es-rating, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/components/RatingComponent.cpp, title: RatingComponent.cpp }
@@ -48,7 +48,7 @@ Own API: `new()`, `add(name, obj, color_id)` (shadows the trait's
 `set_selector_offset_y`, `set_selector_color`, `set_selector_color_end`,
 `set_selector_color_gradient_horizontal`, `set_selected_color`,
 `set_color(id, color)`, `set_line_spacing`, plus read accessors
-`get_font`, `entries`, `cursor`. The scroll sound plays from `on_scroll`.
+`entries`, `cursor`. The scroll sound plays from `on_scroll`.
 
 `CursorChangedCallback` is `component_list::CursorChangedCallback`
 (`Rc<dyn Fn(CursorState)>`). It runs while the list is mutably borrowed,
