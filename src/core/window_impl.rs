@@ -622,10 +622,6 @@ pub(super) fn render() {
         window_overlays::render_top(&transform);
     }
 
-    if let Some(info_popup) = with(|w| w.info_popup.clone()) {
-        info_popup.borrow_mut().render(&transform);
-    }
-
     // Batocera: the gun calibration screen and crosshairs (nothing without
     // a gun)
     crate::core::gun_manager::render_overlays(&transform, with(|w| w.render_screen_saver));

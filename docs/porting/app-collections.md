@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -163,9 +163,9 @@ ES's fade-in / fade-out times (500 ms, 100 / 200 ms for the double
 press) give way to the toasts' own animation. A new message no longer
 replaces the previous one: toasts stack, like Batocera's add / remove
 messages. Cost: one queued message per action, one small toast texture
-while it shows; nothing when no collection is edited. `GuiInfoPopup`'s
-single-popup path (`window::set_info_popup`) stays for any other caller;
-the collections no longer use it.
+while it shows; nothing when no collection is edited. ES's
+single-popup slot (`Window::setInfoPopup`) has no other caller, so the
+window does not have it.
 
 ## ES bugs fixed
 

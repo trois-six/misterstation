@@ -54,7 +54,6 @@ use super::gui_component::{ComponentId, ComponentRef};
 use super::help_prompt::HelpPrompt;
 use super::help_style::HelpStyle;
 use super::input_config::{Input, InputConfig};
-use super::math::Transform;
 use super::power_saver;
 use super::renderer::effects::MenuBackgroundShader;
 use super::resources::font::{Font, TextCache};
@@ -83,19 +82,12 @@ pub trait ScreenSaver {
     }
 }
 
-/// `Window::InfoPopup`.
-pub trait InfoPopup {
-    fn render(&mut self, parent_trans: &Transform);
-    fn stop(&mut self);
-}
-
 /// The members of ES's `Window`, used by both halves (`window_impl` holds
 /// the rendering and lifecycle code).
 pub(crate) struct WindowState {
     pub(crate) help: Option<Rc<RefCell<HelpComponent>>>,
     pub(crate) background_overlay: Option<Rc<RefCell<ImageComponent>>>,
     pub(crate) screen_saver: Option<Rc<RefCell<dyn ScreenSaver>>>,
-    pub(crate) info_popup: Option<Rc<RefCell<dyn InfoPopup>>>,
     pub(crate) render_screen_saver: bool,
     /// Each GUI with the id it had when pushed, so it can be found while
     /// it is borrowed (a GUI removing itself).
@@ -152,7 +144,6 @@ thread_local! {
         help: None,
         background_overlay: None,
         screen_saver: None,
-        info_popup: None,
         render_screen_saver: false,
         gui_stack: Vec::new(),
         default_fonts: Vec::new(),
@@ -376,26 +367,12 @@ pub fn is_sleeping() -> bool {
     with(|w| w.sleeping)
 }
 
-pub fn get_allow_sleep() -> bool {
-    with(|w| w.allow_sleep)
-}
-
 pub fn set_allow_sleep(sleep: bool) {
     with(|w| w.allow_sleep = sleep);
 }
 
 pub fn set_screen_saver(screen_saver: Rc<RefCell<dyn ScreenSaver>>) {
     with(|w| w.screen_saver = Some(screen_saver));
-}
-
-pub fn set_info_popup(info_popup: Option<Rc<RefCell<dyn InfoPopup>>>) {
-    with(|w| w.info_popup = info_popup);
-}
-
-pub fn stop_info_popup() {
-    if let Some(p) = with(|w| w.info_popup.clone()) {
-        p.borrow_mut().stop();
-    }
 }
 
 // Cross-thread access (Batocera) ---------------------------------------------

@@ -4,7 +4,7 @@ title: "Batocera system view, view controller and game list views (N5-N9, F7, C1
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, game carousel view, game name decorations, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller, the game list views and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:50:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -113,7 +113,9 @@ deviations (`tests/es_reference_settings.rs`).
   `window::render_splash_screen(fade, false)` instead of black (black with
   `HideWindow`); `window::close_splash_screen()` at the end of the return
   effect[^notifications][^launch].
-* `window::stop_notification_popups()` next to ES's `stop_info_popup()`.
+* `window::stop_notification_popups()` where ES calls
+  `stopInfoPopup()` (the window has no ES popup slot: see the
+  [notifications](/porting/batocera-notifications.md)).
 
 ## Start and last system (C12)
 

@@ -4,7 +4,7 @@ title: Batocera notifications, busy popup, UI-thread queue and splash screens
 description: How MiSTerStation adds Batocera's stacked toasts, async progress cards, GuiLoading busy popup, post-to-UI-thread queue with its main-loop wake-up, and themable loading and launch splash screens, with their costs and the differences from Batocera.
 tags: [batocera, window, notifications, power-saver, splash, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -84,8 +84,10 @@ messages, new progress cards) is behind one mutex, like Batocera's
 * Icons are private-use glyphs of the icon font inside the message
   (U+F011 power for "REBOOT REQUIRED"); they render once the icon font of
   T4 is in the font fallback chain.
-* ES's single popup (`window::set_info_popup`, `GuiInfoPopup::new`) is kept
-  unchanged for the ES code still calling it.
+* ES's single popup: every ES caller of `setInfoPopup` shows a toast, so
+  the window has no popup slot (`setInfoPopup`, `stopInfoPopup` and
+  `Window::InfoPopup` are not ported); `GuiInfoPopup::new` (ES's popup)
+  is only built by the tests.
 
 ## Progress cards (A6)
 

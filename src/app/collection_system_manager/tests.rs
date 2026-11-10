@@ -705,7 +705,6 @@ fn custom_collections_round_trip() {
             8000
         )]
     );
-    assert!(window::with(|w| w.info_popup.is_none()));
 
     assert!(toggle_at(&game(&nes, "A.nes"), 10_000));
     assert_eq!(names(&mine.system), ["A", "B", "C"]);
@@ -727,7 +726,6 @@ fn custom_collections_round_trip() {
         timed_toasts(),
         [("Finished editing the 'MINE' Collection.".to_owned(), 4000)]
     );
-    assert!(window::with(|w| w.info_popup.is_none()));
     assert_eq!(
         fs::read_to_string(get_custom_collection_config_path("mine")).unwrap(),
         format!("{nes_dir}/A.nes\n{snes_dir}/C.nes\n")

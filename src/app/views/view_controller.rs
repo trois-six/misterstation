@@ -1190,7 +1190,6 @@ impl ViewController {
 
         center += position;
         self.animations.stop(1); // make sure the fade in isn't still playing
-        window::stop_info_popup(); // make sure we disable any existing info popup
         window::stop_notification_popups();
         self.lock_input.set(true);
 

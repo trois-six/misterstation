@@ -1,7 +1,10 @@
 //! Port of `es-app/src/guis/GuiInfoPopup.{h,cpp}`: the toast shown at the
 //! top of the screen (collection edit mode, favorites, ...). It is not on
-//! the GUI stack: it is installed with `window::set_info_popup` and the
-//! window renders it after everything else until its duration is over.
+//! the GUI stack. In ES, `Window::setInfoPopup` installs it and the window
+//! renders it after everything else until its duration is over; every ES
+//! caller shows Batocera's toast instead (below), so the window has no
+//! such slot and ES's popup ([`GuiInfoPopup::new`]) is only built by the
+//! tests.
 //!
 //! Batocera addition: the same popup as a stacked toast
 //! ([`GuiInfoPopup::new_notification`], created by
@@ -28,7 +31,6 @@ use crate::core::gui_component::{self, GuiComponent, GuiComponentBase};
 use crate::core::math::{Transform, Vec2, Vec2i, Vec3};
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, Font, font_size_mini};
-use crate::core::window::InfoPopup;
 
 /// `class GuiInfoPopup : public GuiComponent, public Window::InfoPopup`.
 pub struct GuiInfoPopup {
@@ -261,8 +263,8 @@ impl GuiInfoPopup {
         self.base.render_children(&trans);
     }
 
-    /// `render(parentTrans)`, shared by both base classes (one C++
-    /// override serves `GuiComponent::render` and `InfoPopup::render`).
+    /// `render(parentTrans)` of ES's popup (one C++ override serves
+    /// `GuiComponent::render` and `Window::InfoPopup::render`).
     fn render_popup(&mut self) {
         // we use identity as we want to render on a specific window position, not on the view
         let trans = self.get_transform() * Transform::IDENTITY;
@@ -352,15 +354,6 @@ impl GuiComponent for GuiInfoPopup {
         if self.notification {
             self.update_notification();
         }
-    }
-}
-
-impl InfoPopup for GuiInfoPopup {
-    fn render(&mut self, _parent_trans: &Transform) {
-        self.render_popup();
-    }
-    fn stop(&mut self) {
-        self.running = false;
     }
 }
 
@@ -468,9 +461,10 @@ mod tests {
         assert_eq!(alpha_at(&mut p, 9_000), None);
 
         let mut p = popup(4000, 500, 500);
-        InfoPopup::stop(&mut p);
+        // `stop()`
+        p.running = false;
         set_test_ticks(Some(100));
-        InfoPopup::render(&mut p, &Transform::IDENTITY);
+        p.render_popup();
         set_test_ticks(None);
         // render did nothing: the clock never started
         assert_eq!(p.start_time, 0);
