@@ -4,7 +4,7 @@ title: "Batocera scraper engines: ArcadeDB, HfsDB, IGDB and the ScreenScraper ad
 description: "How MiSTerStation adds Batocera's ArcadeDB, HfsDB and IGDB scrapers and its ScreenScraper account, query, region, language and metadata additions, with the shared request layer, the user accounts, their costs, the hooks left to the scraper core and the differences from Batocera."
 tags: [batocera, scrapers, arcadedb, hfsdb, igdb, screenscraper, http, json, xml, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:15:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (S5-S9, S12-S14, S30)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -55,7 +55,9 @@ They plug into the request / search-handle layer of the
   waiting more than 5 s; `404` and I/O errors end the request without
   result; other HTTP errors fail the search with the server's text, tags
   removed. The retry wait compares an `Instant` when polled: no sleep, no
-  thread.
+  thread. Its processor gets the status, the search's results and the
+  URL (`ProcessContext`); only the requests that queue others
+  (`TokenRequest`, `DeferredRequest`) hold the search's queue.
 * `TokenRequest` + `TokenCache`: an access token reused for 30 minutes
   after its last use (Batocera's sliding `mTokenDate`), keyed by the
   credentials (changing the account asks for a new token). Any failure is

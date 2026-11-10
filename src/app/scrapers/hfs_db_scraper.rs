@@ -332,7 +332,6 @@ pub fn hfsdb_generate_scraper_requests(
 
     let urls = search_urls(params);
     let is_arcade = params.system.has_platform_id(Arcade);
-    let queue = requests.clone();
     let results = results.clone();
     let make = move |token: &str| -> Vec<Box<dyn ScraperRequest>> {
         let options = HttpReqOptions {
@@ -342,7 +341,6 @@ pub fn hfsdb_generate_scraper_requests(
         urls.iter()
             .map(|url| {
                 let request = EngineHttpRequest::new(
-                    &queue,
                     &results,
                     url,
                     options.clone(),

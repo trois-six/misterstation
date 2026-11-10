@@ -252,9 +252,6 @@ pub struct ProcessContext<'a> {
     pub handle: &'a mut AsyncHandleBase,
     /// The search's results.
     pub results: &'a ScraperResults,
-    /// The search's queue, to add requests (`None` once the search is
-    /// gone).
-    pub queue: Option<ScraperRequestQueue>,
     /// `mUrl`.
     pub url: &'a str,
 }
@@ -281,7 +278,6 @@ pub trait EngineProcess {
 pub struct EngineHttpRequest<P: EngineProcess> {
     base: AsyncHandleBase,
     results: ScraperResults,
-    queue: WeakScraperRequestQueue,
     url: String,
     options: HttpReqOptions,
     req: HttpReq,
@@ -297,7 +293,6 @@ impl<P: EngineProcess> EngineHttpRequest<P> {
     /// `ScraperHttpRequest(resultsWrite, url, options)`: starts the
     /// request.
     pub fn new(
-        queue: &ScraperRequestQueue,
         results: &ScraperResults,
         url: &str,
         mut options: HttpReqOptions,
@@ -310,7 +305,6 @@ impl<P: EngineProcess> EngineHttpRequest<P> {
         Self {
             base,
             results: results.clone(),
-            queue: std::rc::Rc::downgrade(queue),
             url: url.to_owned(),
             req: HttpReq::with_options(url, options.clone()),
             options,
@@ -364,7 +358,6 @@ impl<P: EngineProcess> AsyncHandle for EngineHttpRequest<P> {
             let ctx = ProcessContext {
                 handle: &mut self.base,
                 results: &self.results,
-                queue: self.queue.upgrade(),
                 url: &self.url,
             };
             self.processor.process(ctx, self.req.get_content());
@@ -906,10 +899,8 @@ mod tests {
     }
 
     fn run(server: &Server, path: &str, retry_on_429: bool) -> (AsyncHandleBase, Vec<String>) {
-        let queue = ScraperRequestQueue::default();
         let results = ScraperResults::default();
         let mut req = EngineHttpRequest::new(
-            &queue,
             &results,
             &format!("{}{path}", server.base),
             HttpReqOptions::default(),
@@ -999,10 +990,8 @@ mod tests {
             "/slow",
             vec![Reply::status("429 Too Many Requests", b"").header("Retry-After: 60")],
         )]);
-        let queue = ScraperRequestQueue::default();
         let results = ScraperResults::default();
         let mut req = EngineHttpRequest::new(
-            &queue,
             &results,
             &format!("{}/slow", server.base),
             HttpReqOptions::default(),
@@ -1030,10 +1019,8 @@ mod tests {
             "/slow",
             vec![Reply::status("429 Too Many Requests", b"").header("Retry-After: 301")],
         )]);
-        let queue = ScraperRequestQueue::default();
         let results = ScraperResults::default();
         let mut req = EngineHttpRequest::new(
-            &queue,
             &results,
             &format!("{}/slow", server.base),
             HttpReqOptions::default(),

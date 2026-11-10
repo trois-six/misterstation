@@ -102,7 +102,7 @@ pub fn arcadedb_generate_scraper_requests(
     results: &ScraperResults,
 ) {
     if !params.name_override.is_empty() {
-        let request = new_request(requests, results, &query_url(&params.name_override));
+        let request = new_request(results, &query_url(&params.name_override));
         requests.borrow_mut().push_back(Box::new(request));
         return;
     }
@@ -111,20 +111,19 @@ pub fn arcadedb_generate_scraper_requests(
     let file_name = string_util::remove_parenthesis(&file_system_util::get_stem(&path));
 
     if !file_system_util::get_extension(&path).eq_ignore_ascii_case(".mra") {
-        let request = new_request(requests, results, &query_url(&file_name));
+        let request = new_request(results, &query_url(&file_name));
         requests.borrow_mut().push_back(Box::new(request));
         return;
     }
 
     // MiSTer: the MAME name is the MRA's <setname>, read off this thread
-    let queue = requests.clone();
     let results = results.clone();
     let deferred = DeferredRequest::new(
         requests,
         move || read_mra_setname(&path),
         Box::new(move |setname: Option<String>| {
             let name = setname.unwrap_or(file_name);
-            let request = new_request(&queue, &results, &query_url(&name));
+            let request = new_request(&results, &query_url(&name));
             vec![Box::new(request) as Box<dyn ScraperRequest>]
         }),
     );
@@ -167,18 +166,8 @@ fn mra_setname(xml: &str) -> Option<String> {
 }
 
 /// `new ArcadeDBJSONRequest(results, url)`.
-fn new_request(
-    requests: &ScraperRequestQueue,
-    results: &ScraperResults,
-    url: &str,
-) -> EngineHttpRequest<ArcadeDBJSONRequest> {
-    EngineHttpRequest::new(
-        requests,
-        results,
-        url,
-        HttpReqOptions::default(),
-        ArcadeDBJSONRequest,
-    )
+fn new_request(results: &ScraperResults, url: &str) -> EngineHttpRequest<ArcadeDBJSONRequest> {
+    EngineHttpRequest::new(results, url, HttpReqOptions::default(), ArcadeDBJSONRequest)
 }
 
 /// `class ArcadeDBJSONRequest`: the processing of an answer.
