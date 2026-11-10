@@ -40,11 +40,6 @@ impl ScreenShaderComponent {
         Self::default()
     }
 
-    /// The effect drawn.
-    pub fn effect(&self) -> Option<ScreenEffect> {
-        self.effect
-    }
-
     fn update_effect(&mut self) {
         self.effect = ScreenEffect::from_shader(&self.shader_path, &self.parameters);
         if self.effect.is_none() && !self.shader_path.is_empty() {

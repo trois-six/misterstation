@@ -50,10 +50,6 @@ impl ClockComponent {
         }
     }
 
-    pub fn text(&self) -> &TextComponent {
-        &self.text
-    }
-
     /// Updates the text when the minute changed; returns the milliseconds
     /// to the next minute.
     fn refresh(&mut self, now: time_util::TimeT, mode_12: bool) -> i32 {

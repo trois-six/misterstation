@@ -46,7 +46,7 @@ mod shared;
 pub mod storyboard;
 
 use std::borrow::Cow;
-use std::cell::{OnceCell, RefCell};
+use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::fmt::{self, Display, Write as _};
 use std::rc::Rc;
@@ -1908,30 +1908,6 @@ impl ThemeData {
         }
 
         Some(elem_it)
-    }
-
-    /// `getDefault`: the theme of `~/.emulationstation/es_theme_default.xml`
-    /// if it exists and loads, else an empty theme. Loaded once.
-    pub fn get_default() -> Rc<ThemeData> {
-        thread_local! {
-            static THEME: OnceCell<Rc<ThemeData>> = const { OnceCell::new() };
-        }
-        THEME.with(|theme| {
-            theme
-                .get_or_init(|| {
-                    let path = crate::core::paths::user_es() + "/es_theme_default.xml";
-                    let mut theme = ThemeData::new();
-                    if fs::exists(&path) {
-                        let empty_map = BTreeMap::new();
-                        if let Err(e) = theme.load_file(&empty_map, &path) {
-                            log::error!("{}", e.what());
-                            theme = ThemeData::new(); //reset to empty
-                        }
-                    }
-                    Rc::new(theme)
-                })
-                .clone()
-        })
     }
 
     /// `makeExtras`: the components of the view's `extra="true"` elements,

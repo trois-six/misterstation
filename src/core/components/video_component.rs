@@ -1383,11 +1383,6 @@ impl VideoComponent {
         self.v.set_screensaver_mode(is_screensaver);
     }
 
-    /// `renderSnapshot`.
-    pub fn render_snapshot(&mut self, parent_trans: &Transform) {
-        self.v.render_snapshot(parent_trans);
-    }
-
     /// `setResize` (see [`VideoPlayer::set_resize`]).
     pub fn set_resize(&mut self, width: f32, height: f32) {
         self.v.target_is_min = false;

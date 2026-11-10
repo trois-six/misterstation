@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -70,7 +70,7 @@ of `video_component.rs`. `SDL_GetTicks` is `video_component::get_ticks`
   also removes the subtitle file first: that stays in the view.
 * `VideoComponent`: `set_video`, `set_image`, `set_image_async`,
   `set_default_video`, `set_screensaver_mode`, `set_resize(_v)`,
-  `set_max_size(_v)`, `render_snapshot`, `is_playing`, plus every
+  `set_max_size(_v)`, `is_playing`, plus every
   `GuiComponent` method (`apply_theme`, `on_show`, `on_hide`,
   `top_window`, `on_screen_saver_activate`, `update`, `render`...).
 * `video::deinit()`: called by `es_main` after `window.deinit()`, like

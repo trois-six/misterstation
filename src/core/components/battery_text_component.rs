@@ -37,10 +37,6 @@ impl BatteryTextComponent {
         }
     }
 
-    pub fn text(&self) -> &TextComponent {
-        &self.text
-    }
-
     /// Shows `info` (`update` once the state changed).
     fn show(&mut self, info: BatteryInfo) {
         if self.shown == Some(info) {

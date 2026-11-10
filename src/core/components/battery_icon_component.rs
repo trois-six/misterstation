@@ -38,10 +38,6 @@ impl BatteryIconComponent {
         Self::default()
     }
 
-    pub fn image(&self) -> &ImageComponent {
-        &self.image
-    }
-
     /// The icon for a battery state.
     pub fn icon_for(&self, info: BatteryInfo) -> &str {
         if info.is_charging && !self.incharge.is_empty() {

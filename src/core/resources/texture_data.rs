@@ -576,11 +576,6 @@ impl TextureData {
         inner.reloadable = true;
     }
 
-    /// `initSVGFromMemory`.
-    pub fn init_svg_from_memory(&self, file_data: &[u8]) -> bool {
-        self.shared.init_svg_from_memory(file_data)
-    }
-
     /// `initImageFromMemory`.
     pub fn init_image_from_memory(&self, file_data: &[u8]) -> bool {
         self.shared.init_image_from_memory(file_data)

@@ -1698,13 +1698,6 @@ impl ImageComponent {
         self.bato.get_or_insert_with(Default::default).allow_fading = allow;
     }
 
-    /// `setHorizontalAlignment` / `setVerticalAlignment`.
-    pub fn set_alignment(&mut self, horizontal: ImageAlign, vertical: ImageAlign) {
-        let b = self.bato.get_or_insert_with(Default::default);
-        b.horizontal_alignment = horizontal;
-        b.vertical_alignment = vertical;
-    }
-
     /// The `batocera` part of the image's theming, `None` for RetroPie
     /// themes.
     pub fn has_batocera_properties(&self) -> bool {

@@ -1495,11 +1495,6 @@ impl GridTileComponent {
     pub fn favorite(&self) -> Option<&ImageComponent> {
         self.bato.as_ref().and_then(|b| b.favorite.as_deref())
     }
-
-    /// The marquee image (batocera themes with a `gridtile.marquee`).
-    pub fn marquee(&self) -> Option<&ImageComponent> {
-        self.bato.as_ref().and_then(|b| b.marquee.as_deref())
-    }
 }
 
 /// Batocera's `createVideo` and the theming of `applyTheme`: a video

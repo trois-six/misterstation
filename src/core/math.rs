@@ -67,11 +67,6 @@ pub fn lerp(start: f32, end: f32, fraction: f32) -> f32 {
     start + (end - start) * clamp(0.0, 1.0, fraction)
 }
 
-pub fn smooth_step(left: f32, right: f32, x: f32) -> f32 {
-    let x = clamp(0.0, 1.0, (x - left) / (right - left));
-    x * x * (3.0 - 2.0 * x)
-}
-
 pub fn smoother_step(left: f32, right: f32, x: f32) -> f32 {
     let x = clamp(0.0, 1.0, (x - left) / (right - left));
     x * x * x * (x * (x * 6.0 - 15.0) + 10.0)

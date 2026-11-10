@@ -206,10 +206,6 @@ impl GuiComponentBase {
         drop(old);
     }
 
-    pub fn stop_animation(&mut self, slot: usize) -> bool {
-        self.animation_map[slot].take().is_some()
-    }
-
     pub fn cancel_animation(&mut self, slot: usize) -> bool {
         match self.animation_map[slot].take() {
             Some(mut a) => {
@@ -242,12 +238,6 @@ impl GuiComponentBase {
         true
     }
 
-    pub fn stop_all_animations(&mut self) {
-        for i in 0..MAX_ANIMATIONS {
-            self.stop_animation(i);
-        }
-    }
-
     pub fn cancel_all_animations(&mut self) {
         for i in 0..MAX_ANIMATIONS {
             self.cancel_animation(i);
@@ -256,20 +246,6 @@ impl GuiComponentBase {
 
     pub fn is_animation_playing(&self, slot: usize) -> bool {
         self.animation_map[slot].is_some()
-    }
-
-    pub fn is_animation_reversed(&self, slot: usize) -> bool {
-        self.animation_map[slot]
-            .as_ref()
-            .expect("no animation in slot")
-            .is_reversed()
-    }
-
-    pub fn get_animation_time(&self, slot: usize) -> i32 {
-        self.animation_map[slot]
-            .as_ref()
-            .expect("no animation in slot")
-            .get_time()
     }
 
     /// `updateSelf`: advances animations.
@@ -323,15 +299,6 @@ impl GuiComponentBase {
         for c in &self.children {
             c.borrow_mut().render(transform);
         }
-    }
-
-    /// `getCenter`.
-    pub fn get_center(&self) -> Vec2 {
-        let size = self.size();
-        Vec2::new(
-            self.position.x - size.x * self.origin.x + size.x / 2.0,
-            self.position.y - size.y * self.origin.y + size.y / 2.0,
-        )
     }
 
     fn compute_transform(&mut self, rotation_size: Vec2) -> Transform {
@@ -539,10 +506,6 @@ pub trait GuiComponent: AsAny {
         self.set_origin(origin.x, origin.y);
     }
 
-    fn get_rotation_origin(&self) -> Vec2 {
-        self.base().rotation_origin
-    }
-
     fn set_rotation_origin(&mut self, x: f32, y: f32) {
         self.base_mut().rotation_origin = Vec2::new(x, y);
     }
@@ -554,10 +517,6 @@ pub trait GuiComponent: AsAny {
 
     fn set_size_v(&mut self, size: Vec2) {
         self.set_size(size.x, size.y);
-    }
-
-    fn get_rotation(&self) -> f32 {
-        self.base().rotation
     }
 
     fn set_rotation(&mut self, rotation: f32) {

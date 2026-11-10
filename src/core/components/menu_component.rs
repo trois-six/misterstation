@@ -145,11 +145,6 @@ impl MenuTitleImage {
             }),
         }
     }
-
-    /// The component.
-    pub fn component(&self) -> &ComponentRef {
-        &self.component
-    }
 }
 
 /// The title and what goes with it (Batocera's `mHeaderGrid`): the

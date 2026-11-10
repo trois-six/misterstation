@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, Ordering};
 
 use super::EventFd;
 
-pub use libc::{SIGINT, SIGTERM, SIGUSR1};
+pub use libc::SIGUSR1;
 
 /// The highest signal number caught.
 const MAX: usize = 64;

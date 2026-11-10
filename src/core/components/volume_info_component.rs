@@ -156,11 +156,6 @@ impl VolumeInfoComponent {
         self.display_time >= 0
     }
 
-    /// `mVolume`.
-    pub fn volume(&self) -> i32 {
-        self.volume
-    }
-
     /// The text shown.
     pub fn label_text(&self) -> String {
         self.label.borrow().text().to_owned()

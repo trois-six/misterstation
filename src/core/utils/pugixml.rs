@@ -2578,19 +2578,9 @@ impl<'a> XmlAttribute<'a> {
         as_int(self.value())
     }
 
-    /// `as_uint()`.
-    pub fn as_uint(self) -> u32 {
-        as_uint(self.value())
-    }
-
     /// `as_float()`.
     pub fn as_float(self) -> f32 {
         as_float(self.value())
-    }
-
-    /// `as_double()`.
-    pub fn as_double(self) -> f64 {
-        as_double(self.value())
     }
 
     /// `as_bool()`.
@@ -2639,24 +2629,9 @@ impl<'a> XmlText<'a> {
         self.data().map_or(def, as_int)
     }
 
-    /// `as_uint(def)`.
-    pub fn as_uint(self, def: u32) -> u32 {
-        self.data().map_or(def, as_uint)
-    }
-
     /// `as_float(def)`.
     pub fn as_float(self, def: f32) -> f32 {
         self.data().map_or(def, as_float)
-    }
-
-    /// `as_double(def)`.
-    pub fn as_double(self, def: f64) -> f64 {
-        self.data().map_or(def, as_double)
-    }
-
-    /// `as_bool(def)`.
-    pub fn as_bool(self, def: bool) -> bool {
-        self.data().map_or(def, as_bool)
     }
 }
 

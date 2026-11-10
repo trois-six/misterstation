@@ -590,11 +590,6 @@ impl TextureDataManager {
         self.bind_generation.set(self.bind_generation.get() + 1);
     }
 
-    /// `currentBindGeneration`.
-    pub fn current_bind_generation(&self) -> u64 {
-        self.bind_generation.get()
-    }
-
     /// Keys from the most to the least recently used (ES's list order).
     pub fn keys_by_recency(&self) -> Vec<TextureKey> {
         let textures = self.textures.borrow();

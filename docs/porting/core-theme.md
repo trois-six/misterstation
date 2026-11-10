@@ -4,7 +4,7 @@ title: ThemeData (theme loading and lookup)
 description: How ES's ThemeData (theme XML loading, variables, includes, features, element properties, theme sets and theme extras) maps to MiSTerStation's core::theme_data module.
 tags: [porting, es-core, theme, xml]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
 sources:
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: ThemeData.cpp }
   - { id: es-theme-data-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.h, title: ThemeData.h }
@@ -42,7 +42,7 @@ format itself is documented by ES's THEMES.md[^es-themes-md].
 | `getElement(view, element, expectedType)` | `get_element(&self, &str, &str, &str) -> Option<&ThemeElement>` |
 | `getVariable(name)` | `get_variable(&self, &str) -> &str` |
 | `makeExtras(theme, view, window)` | `ThemeData::make_extras(&Rc<ThemeData>, &str) -> Vec<ComponentRef>` |
-| `getDefault()` | `ThemeData::get_default() -> Rc<ThemeData>` |
+| `getDefault()` | not ported: nothing calls it |
 | `getThemeSets()` | `ThemeData::get_theme_sets() -> BTreeMap<String, ThemeSet>` |
 | `getThemeFromCurrentSet(system)` | `ThemeData::get_theme_from_current_set(&str) -> String` |
 | `std::shared_ptr<ThemeData>` | `Rc<ThemeData>` |

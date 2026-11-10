@@ -47,7 +47,6 @@ pub struct AnimationController {
     finished_callback: Option<FinishedCallback>,
     reverse: bool,
     time: i32,
-    delay: i32,
 }
 
 impl AnimationController {
@@ -62,7 +61,6 @@ impl AnimationController {
             finished_callback,
             reverse,
             time: -delay,
-            delay,
         }
     }
 
@@ -86,10 +84,6 @@ impl AnimationController {
 
     pub fn get_time(&self) -> i32 {
         self.time
-    }
-
-    pub fn get_delay(&self) -> i32 {
-        self.delay
     }
 
     pub fn get_animation(&self) -> &dyn Animation {

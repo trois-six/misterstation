@@ -252,11 +252,6 @@ impl Sound {
         self.lock_state().get_position()
     }
 
-    /// `setPosition`: stops the sound at or beyond its end.
-    pub fn set_position(&self, new_position: u32) {
-        self.lock_state().set_position(new_position);
-    }
-
     /// `getLength`, in bytes.
     pub fn get_length(&self) -> u32 {
         self.lock_state().get_length()

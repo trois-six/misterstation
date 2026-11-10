@@ -107,16 +107,6 @@ impl BusyComponent {
         self.text.borrow_mut().set_text(text);
         self.on_size_changed();
     }
-
-    /// The label.
-    pub fn text(&self) -> String {
-        self.text.borrow().text().to_owned()
-    }
-
-    /// `mBackground`.
-    pub fn background(&self) -> &Rc<RefCell<NinePatchComponent>> {
-        &self.background
-    }
 }
 
 impl GuiComponent for BusyComponent {
