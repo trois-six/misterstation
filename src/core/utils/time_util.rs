@@ -1273,6 +1273,16 @@ mod tests {
             .map(|s| (*s).to_owned()),
         );
 
+        // glibc's localtime_r sets tzname to the zone of the time it
+        // converts: another test's log line between ours and theirs would
+        // change the %Z of these tms (no tm_zone). The zone lock keeps
+        // the logging threads out.
+        let _zone = ZONE.write().unwrap_or_else(PoisonError::into_inner);
+        let ours = |format: &str, tm: &libc::tm| {
+            strftime_unlocked(format.as_bytes(), tm, 256)
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+                .unwrap_or_default()
+        };
         let mut checked = 0;
         for tm in &tms {
             for f in &formats {
