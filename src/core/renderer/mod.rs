@@ -1273,9 +1273,14 @@ pub trait Backend {
 
 /// The state ES keeps in `namespace Renderer` statics.
 struct State {
+    /// The window geometry, read only by omxplayer's overlay placement.
+    #[cfg(feature = "omxplayer")]
     window_width: i32,
+    #[cfg(feature = "omxplayer")]
     window_height: i32,
+    #[cfg(feature = "omxplayer")]
     screen_offset_x: i32,
+    #[cfg(feature = "omxplayer")]
     screen_offset_y: i32,
     screen_rotate: i32,
     matrix: Transform,
@@ -1301,9 +1306,13 @@ struct State {
 
 thread_local! {
     static STATE: RefCell<State> = RefCell::new(State {
+        #[cfg(feature = "omxplayer")]
         window_width: 0,
+        #[cfg(feature = "omxplayer")]
         window_height: 0,
+        #[cfg(feature = "omxplayer")]
         screen_offset_x: 0,
+        #[cfg(feature = "omxplayer")]
         screen_offset_y: 0,
         screen_rotate: 0,
         matrix: Transform::IDENTITY,
@@ -1377,10 +1386,13 @@ impl Geometry {
 pub fn init(geometry: Geometry, backend: Box<dyn Backend>) {
     set_screen_size(geometry.screen_width, geometry.screen_height);
     with(|s| {
-        s.window_width = geometry.window_width;
-        s.window_height = geometry.window_height;
-        s.screen_offset_x = geometry.screen_offset_x;
-        s.screen_offset_y = geometry.screen_offset_y;
+        #[cfg(feature = "omxplayer")]
+        {
+            s.window_width = geometry.window_width;
+            s.window_height = geometry.window_height;
+            s.screen_offset_x = geometry.screen_offset_x;
+            s.screen_offset_y = geometry.screen_offset_y;
+        }
         s.screen_rotate = geometry.screen_rotate;
         s.scissor = Rect::new(0, 0, geometry.screen_width, geometry.screen_height);
         s.clip_stack.clear();
@@ -1414,10 +1426,12 @@ pub fn deinit() -> Option<Box<dyn Backend>> {
     })
 }
 
+#[cfg(feature = "omxplayer")]
 pub fn get_window_width() -> i32 {
     with(|s| s.window_width)
 }
 
+#[cfg(feature = "omxplayer")]
 pub fn get_window_height() -> i32 {
     with(|s| s.window_height)
 }
@@ -1430,10 +1444,12 @@ pub fn get_screen_height() -> i32 {
     screen_height()
 }
 
+#[cfg(feature = "omxplayer")]
 pub fn get_screen_offset_x() -> i32 {
     with(|s| s.screen_offset_x)
 }
 
+#[cfg(feature = "omxplayer")]
 pub fn get_screen_offset_y() -> i32 {
     with(|s| s.screen_offset_y)
 }

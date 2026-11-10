@@ -93,7 +93,7 @@ of `video_component.rs`. `SDL_GetTicks` is `video_component::get_ticks`
 | Feature | Links | Use |
 |---|---|---|
 | `vlc` | the system `libvlc.so` (`libvlc-dev`) through a minimal FFI | ES replacement on PCs |
-| `omxplayer` | nothing (runs `/usr/bin/omxplayer.bin`) | legacy Raspberry Pi systems |
+| `omxplayer` | nothing (runs `/usr/bin/omxplayer.bin`); also compiles the renderer's window size and screen offsets (`renderer::get_window_width/height`, `get_screen_offset_x/y`), which only its overlay placement reads | legacy Raspberry Pi systems |
 | `ffmpeg` | the system FFmpeg via `pkg-config`, or a static FFmpeg from `FFMPEG_DIR` (see `build.rs`) | builds without libVLC, MiSTer |
 
 With `vlc` and `ffmpeg` both enabled, the VLC player is chosen (the FFmpeg
