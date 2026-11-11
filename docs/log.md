@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-11
+* **Update**: [ES reference](es-reference.md): ES and the harness built with `-ffp-contract=off`, so ARM builds of the reference make no fused multiply-adds.
 * **Update**: [native backend notes](porting/backend-native.md) "Display behavior": `EBUSY` and `EAGAIN` from `FBIO_WAITFORVSYNC` miss one wait instead of turning vsync off.
 * **Update**: [native backend notes](porting/backend-native.md) "Display behavior": a `FBIO_WAITFORVSYNC` that does not block (the Raspberry Pi's vc4 DRM framebuffer) no longer counts as synced, so the pacing timer paces the frames.
 * **Update**: [main program notes](porting/app-main.md) "Shutdown": the screensaver and the window's GUIs destroyed before `run` returns, as ES's locals of `main` (a port bug fixed: an abort when quitting during the video screensaver).

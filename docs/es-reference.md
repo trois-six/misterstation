@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera, what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:44:33Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -126,7 +126,12 @@ Configuration: `Release`, `-DGL=ON -DUSE_GL21=ON` (desktop OpenGL 2.1, the
 OMX (the defaults MiSTerStation's settings and porting notes assume), and
 `-DCMAKE_DISABLE_FIND_PACKAGE_pugixml=ON` so ES always uses its pinned
 pugixml rather than whatever the distribution ships (pugixml's output
-format differs between versions).
+format differs between versions). ES and the harness are compiled with
+`-ffp-contract=off`: GCC fuses multiply-adds on ARM, and their single
+rounding moved nanosvg's edges (3 carbon SVGs differed from
+MiSTerStation's, which Rust never fuses, by 17-55 pixels on aarch64). On
+x86-64 GCC makes no fused multiply-add without FMA enabled, so the option
+changes nothing there.
 
 **No source patch is needed** with today's toolchain (GCC 16.2, CMake 4.3,
 SDL 2.32 through sdl2-compat): the only adjustment is

@@ -86,8 +86,13 @@ fi
 # feature ports), ES's bundled pugixml (never a system one), no CEC, RPI or
 # OMX. CMAKE_POLICY_VERSION_MINIMUM lets CMake >= 4 configure the old
 # cmake_minimum_required() calls of nanosvg and es-core/es-app.
+# -ffp-contract=off: no fused multiply-adds, which GCC makes on ARM (not
+# on x86-64 without FMA, where the option changes nothing): their single
+# rounding moved nanosvg's edges, and 3 carbon SVGs differed from
+# MiSTerStation's (Rust does not fuse) by 17-55 pixels on aarch64.
 set -- -DCMAKE_BUILD_TYPE=Release -DGL=ON -DUSE_GL21=ON \
-  -DCMAKE_DISABLE_FIND_PACKAGE_pugixml=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+  -DCMAKE_DISABLE_FIND_PACKAGE_pugixml=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+  -DCMAKE_C_FLAGS=-ffp-contract=off -DCMAKE_CXX_FLAGS=-ffp-contract=off
 
 # 2. The carbon theme (RetroPie's default) for runtime checks.
 if [ "${ES_REFERENCE_SKIP_THEME:-0}" != 1 ]; then
