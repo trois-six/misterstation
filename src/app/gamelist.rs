@@ -937,14 +937,26 @@ fn rewrite_gamelist(
             // rewritten entry at the next start (a reset play count came
             // back). As ES, every entry is removed, and the one written
             // holds what they all held.
+            // ES bug fixed: ES removes the entries of the file's tag only;
+            // a game listed as a `<folder>` (or a folder as a `<game>`)
+            // kept that entry, loaded after the one written (the folders
+            // come second), so every change of the game was lost at the
+            // next start. Its entries of both tags are removed, as
+            // Batocera removes the file's entry whatever its tag.
             let mut old_nodes: HashMap<String, Element> = HashMap::new();
             for (index, file_node) in entries.iter().enumerate() {
-                if removed[index] || !file_node.is_element() || file_node.name() != tag {
+                if removed[index]
+                    || !file_node.is_element()
+                    || !TAG_LIST.contains(&file_node.name())
+                {
                     continue;
                 }
 
                 let Some(path_node) = file_node.child("path") else {
-                    log::error!("<{tag}> node contains no <path> child!");
+                    // (ES's message, for the entries of this pass's tag)
+                    if file_node.name() == tag {
+                        log::error!("<{tag}> node contains no <path> child!");
+                    }
                     continue;
                 };
 
@@ -2235,7 +2247,10 @@ mod tests {
             let mut old_nodes: HashMap<String, Element> = HashMap::new();
             let mut index = 0;
             while index < root.children.len() {
-                let Some(file_node) = root.children[index].as_element().filter(|e| e.name == tag)
+                // (both tags: an ES bug fixed, see rewrite_gamelist)
+                let Some(file_node) = root.children[index]
+                    .as_element()
+                    .filter(|e| TAG_LIST.contains(&e.name.as_str()))
                 else {
                     index += 1;
                     continue;
@@ -2646,6 +2661,37 @@ mod tests {
             assert!(text.contains("<name>a</name>"), "{text}");
             assert!(text.contains("<genre>Sports</genre>"), "{text}");
         }
+    }
+
+    /// ES removed only the entries of the changed file's tag: a game
+    /// listed as a `<folder>` kept that entry, loaded after the new
+    /// `<game>` entry at the next start, and the change was lost.
+    #[test]
+    fn rewrite_removes_the_entries_of_both_tags() {
+        let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+            \t<folder>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\t\t<playcount>1</playcount>\n\
+            \t\t<md5>abc</md5>\n\t</folder>\n\
+            \t<folder>\n\t\t<name>no path</name>\n\t</folder>\n\
+            </gameList>\n";
+        let env = setup(Some(gamelist));
+        let system = env.system();
+        let a = file(&system, "a.nes");
+        assert_eq!(a.metadata.borrow().get("playcount"), "1");
+        a.metadata.borrow_mut().set("playcount", "0");
+        update_gamelist(&system);
+        drop((a, system));
+        assert_eq!(
+            env.gamelist(),
+            "<?xml version=\"1.0\"?>\n<gameList>\n\
+             \t<folder>\n\t\t<name>no path</name>\n\t</folder>\n\
+             \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\t\t<md5>abc</md5>\n\t</game>\n\
+             </gameList>\n"
+        );
+        let system = env.system();
+        assert_eq!(
+            file(&system, "a.nes").metadata.borrow().get("playcount"),
+            "0"
+        );
     }
 
     /// A file the tree does not hold (a game inside a game folder) is
