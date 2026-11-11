@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep and an implementation order in parallel waves."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:30:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -189,7 +189,7 @@ at ES's value or put behind a setting defaulting to ES:
 | Gamelist buttons (X, Y, Select, long presses) | Batocera map | ES map (§8) |
 | System view Select | quick-access menu | ES (screensaver when `ScreenSaverControls`) |
 | `EnableSounds` | false | true |
-| `PowerSaverMode` | `default` waking every 40 ms | ES `disabled` and ES timeouts |
+| `PowerSaverMode` | `default` waking every 40 ms | Batocera's since 2026-11-11 (`default`, its 40 ms wake-up) |
 | `TransitionStyle` | `auto` | `fade` |
 | `ThreadedLoading` | true | false |
 | `StartupSystem` | `lastsystem` | `""` |

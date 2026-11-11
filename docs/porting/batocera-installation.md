@@ -159,9 +159,14 @@ defined[^b-paths], `/userdata/system` being the home folder and
     `INPUT P1`..`P5`, `ScrapePadToKey`, `SystemVolume`), then ES's
     (Batocera's on a Batocera installation for the keys of
     `BATOCERA_DEFAULTED_KEYS`).
-  * `HideWindow`, `MaxVRAM` and `PowerSaverMode`, whose default here is
-    not Batocera 43.1's, are written back while they hold a value read
-    from the file, even when it is our default.
+  * `HideWindow` and `MaxVRAM`, whose default here is not Batocera
+    43.1's, are written back while they hold a value read from the file,
+    even when it is our default (`PowerSaverMode` was one too until its
+    default became Batocera's `default`, 2026-11-11).
+  * Nothing is written when the content would not change (Batocera's
+    `mWasChanged`): UPDATE GAMELISTS no longer rewrites `es_settings.cfg`
+    and `batocera.conf` unchanged ([core utilities](core-utils.md),
+    "Settings").
   * Keys ES renames are written under Batocera's names, the only ones
     Batocera reads: `ScreenSaverSwapImageTimeout`,
     `SlideshowScreenSaverCustomImageSource`, `SlideshowScreenSaverImageDir`,

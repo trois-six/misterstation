@@ -1522,11 +1522,17 @@ fn no_song_or_no_background_music_opens_no_device() {
 #[test]
 fn term_signal_is_a_quit_request_that_wakes_the_wait() {
     let _lock = crate::core::test_lock::lock();
+    // no refresh pushed meanwhile by the threads other tests left running
+    // (pushed only while the power saver is on, Batocera's default mode)
+    settings::set_string("PowerSaverMode", "disabled");
+    power_saver::init();
     install_term_signal_handler();
     let fd = power_saver::refresh_eventfd().unwrap();
     let readable = || crate::core::sys::poll_in(fd, 0).unwrap();
-    // a refresh event left by another test
+    // a refresh event left by another test (its wake-up too: the test lock
+    // restores the pending flag, not the descriptor)
     while power_saver::take_refresh_event() {}
+    while power_saver::take_refresh_wake() {}
     assert!(!take_term_request());
     assert!(!readable());
 

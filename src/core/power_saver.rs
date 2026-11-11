@@ -96,13 +96,25 @@ pub fn get_timeout() -> i32 {
     }
 
     // Used only for SDL_WaitEventTimeout. Use `getMode()` for modes.
-    let timeout = if RUNNING_SCREEN_SAVER.load(Ordering::Relaxed) {
-        WAKEUP_TIMEOUT.load(Ordering::Relaxed)
-    } else {
-        SCREEN_SAVER_TIMEOUT.load(Ordering::Relaxed)
+    // Batocera: the `instant` and `enhanced` modes keep ES's timeouts; in
+    // its `default` mode (the default) the loop in standby wakes every
+    // 40 ms, where ES's sleeps until the screensaver is due (time-driven
+    // changes, a clock, a marquee, were frozen until then)
+    let timeout = match get_mode() {
+        Mode::Instant | Mode::Enhanced => {
+            if RUNNING_SCREEN_SAVER.load(Ordering::Relaxed) {
+                WAKEUP_TIMEOUT.load(Ordering::Relaxed)
+            } else {
+                SCREEN_SAVER_TIMEOUT.load(Ordering::Relaxed)
+            }
+        }
+        Mode::Default | Mode::Disabled => BATOCERA_STANDBY_WAKE_MS,
     };
     apply_wake_deadline(timeout)
 }
+
+/// How often Batocera's loop wakes in standby in the `default` mode.
+const BATOCERA_STANDBY_WAKE_MS: i32 = 40;
 
 /// `loadWakeupTime`.
 fn load_wakeup_time() {
@@ -522,6 +534,14 @@ mod tests {
         settings::set_string("PowerSaverMode", "something");
         update_mode();
         assert_eq!(get_mode(), Mode::Default);
+        // Batocera: the `default` mode wakes every 40 ms in standby, with
+        // or without a screensaver due
+        settings::set_int("ScreenSaverTime", 60000);
+        update_timeouts();
+        assert_eq!(get_timeout(), 40);
+        running_screen_saver(true);
+        assert_eq!(get_timeout(), 40);
+        running_screen_saver(false);
 
         settings::set_string("PowerSaverMode", "disabled");
         set_audio_check(None);

@@ -106,6 +106,7 @@ pub const BATOCERA_DEFAULTED_KEYS: &[&str] = &[
     "CollectionSystemsAuto",
     "EnableSounds",
     "MaxVRAM",
+    "PowerSaverMode",
     "Scraper",
     "ScraperResizeWidth",
     "SortAllSystems",
@@ -401,11 +402,11 @@ fn batocera_only_default(name: &str) -> Option<AddedDefault> {
 
 /// The keys whose default here differs from Batocera 43.1's on the
 /// Raspberry Pi: `HideWindow` (Batocera: true outside x86), `MaxVRAM`
-/// (Batocera 43.1: by board, here by RAM as in later Batocera versions),
-/// `PowerSaverMode` (Batocera: `default`, here ES's `disabled`). A value of
-/// these read from the settings file is saved back in Batocera's form even
-/// when it is our default, since it is not Batocera's.
-const BATOCERA_DIFFERING_DEFAULTS: [&str; 3] = ["HideWindow", "MaxVRAM", "PowerSaverMode"];
+/// (Batocera 43.1: by board, here by RAM as in later Batocera versions).
+/// A value of these read from the settings file is saved back in
+/// Batocera's form even when it is our default, since it is not
+/// Batocera's.
+const BATOCERA_DIFFERING_DEFAULTS: [&str; 2] = ["HideWindow", "MaxVRAM"];
 
 /// `class Settings`: the maps (`std::map`, ordered by key). Two instances
 /// are equal when their maps are.
@@ -551,7 +552,12 @@ impl Settings {
         b.insert(s("ScreenSaverControls"), true);
         st.insert(s("ScreenSaverGameInfo"), s("never"));
         b.insert(s("StretchVideoOnScreenSaver"), false);
-        st.insert(s("PowerSaverMode"), s("disabled"));
+        // Batocera: `default` (its power saver wakes every 40 ms in
+        // standby, see `power_saver::get_timeout`)
+        st.insert(
+            s("PowerSaverMode"),
+            s(batocera_or_es("default", "disabled")),
+        );
 
         i.insert(s("ScreenSaverSwapMediaTimeout"), 10000);
         b.insert(s("SlideshowScreenSaverStretch"), false);

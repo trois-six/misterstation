@@ -534,7 +534,9 @@ allocation; `poll` keeps the callers' reused `pollfd` vectors.
   `EnableSounds` false, `CollectionSystemsAuto` `all,favorites`,
   `SortAllSystems` true on a Batocera installation only (ES's false
   elsewhere, for ES's system order: decision of 2026-11-11),
-  `ThreadedLoading` true, `Scraper`
+  `ThreadedLoading` true, `PowerSaverMode` `default` (decision of
+  2026-11-11, with Batocera's 40 ms wake-up in standby, see the
+  `PowerSaver::getTimeout` row below), `Scraper`
   `ScreenScraper`, `ScraperResizeWidth` 640, `UIMode_passkey` `aaaba`,
   and `MaxVRAM` from the system RAM (128 MB up to 1 GB, 256 up to 2 GB,
   384 up to 4 GB, 512 above). The reference test compares the rest of
@@ -555,6 +557,7 @@ allocation; `poll` keeps the callers' reused `pollfd` vectors.
 | `HttpReq` errors | `curl_easy_strerror` | the same texts (curl 7.88) mapped from `ureq` errors | |
 | `HttpReq` TLS | system OpenSSL + CA store | rustls + bundled Mozilla roots | cross-compiles statically for the DE10-Nano |
 | `PowerSaver::getTimeout` audio check | calls SDL and `AudioManager` | calls the hook registered with `set_audio_check` | the audio manager is another module |
+| `PowerSaver::getTimeout` in the `default` (and `disabled`) mode | the screensaver's timeout: in standby the loop sleeps until the screensaver is due, time-driven changes (a clock, a marquee) freeze until an event | Batocera's 40 ms (`instant` and `enhanced` keep ES's timeouts) | Batocera's behavior; `default` is now the default mode (Batocera's), and its standby wakes 25 times a second where the former default (`disabled`, never in standby) ran the loop at the refresh rate |
 | `quitES` | `SDL_PushEvent(SDL_QUIT)` | flag polled with `take_pushed_quit_event` | event sources are pluggable |
 | `BLANK_DATE` | computed at static init | computed on first use | same value |
 | `timeToString` | the C library's `strftime` | glibc's `strftime` reimplemented | identical to ES on glibc on every target (musl's differs) |
