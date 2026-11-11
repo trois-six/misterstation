@@ -315,7 +315,14 @@ pub fn get_flag_with(lang: &str, region: &str, locale: &str) -> String {
         }
     };
 
-    let langs: Vec<&str> = lang.split(',').collect();
+    // Port bug fixed: Batocera's `split` gives no language for an empty
+    // `lang` (Rust's gives one empty one, so a game with only a region
+    // got the empty flag code: no `md_flag` image)
+    let langs: Vec<&str> = if lang.is_empty() {
+        Vec::new()
+    } else {
+        lang.split(',').collect()
+    };
     if locale != "en" && langs.contains(&locale.as_str()) {
         return locale;
     }
@@ -468,6 +475,9 @@ mod tests {
     #[test]
     fn flags() {
         assert_eq!(get_flag_with("", "", "fr_FR"), "us");
+        // a region alone (scraped gamelists: `<region>jp</region>`)
+        assert_eq!(get_flag_with("", "jp", "fr_FR"), "jp");
+        assert_eq!(get_flag_with("", "eu", "en_US"), "eu");
         assert_eq!(get_flag_with("en,fr", "eu", "fr_FR"), "fr");
         assert_eq!(get_flag_with("en,fr", "", "en_US"), "us");
         assert_eq!(get_flag_with("de", "eu", "en_US"), "de");

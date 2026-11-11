@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview and its thumbnail grid, Batocera's new info panel elements and the detailed view's `md_video`, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -190,7 +190,10 @@ mouse click), see "Changes needed elsewhere".
   `md_boxback`, `md_mix` (with Batocera's fallbacks) and their `_only`
   forms; `md_flag` (`:/flags/<flag>.svg` of `lang_parser::get_flag`,
   flag-icons' SVGs where Batocera ships PNGs, the language detected on
-  first use); images shown by a property:
+  first use; port bug fixed: a game with a region and no language, as
+  scrapers write them (`<region>jp</region>`), got the empty flag code
+  and no flag, where Batocera's `getFlag` splits an empty language list
+  into nothing and shows the region's flag); images shown by a property:
   `md_kidgame`, `md_gungame`, `md_wheelgame`, `md_trackballgame`,
   `md_spinnergame`, `md_cheevos`, `md_netplay`, `md_favorite`,
   `md_hidden`, `md_manual`, `md_map`, `md_savestate` and their
