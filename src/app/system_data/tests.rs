@@ -1859,6 +1859,22 @@ fn a_group_deleted_before_its_systems_gives_their_folders_back() {
 }
 
 #[test]
+fn the_filter_property_leaves_the_statistics_alone() {
+    let env = setup();
+    env.touch("a.nes");
+    let sys = SystemData::load_system(&node("nes", &env.root, ".nes")).unwrap();
+    // Batocera's `filter`: the active filter's label, empty without one;
+    // the statistics are not computed (the theme variables read it while
+    // a collection is still empty: its statistics were cached at 0)
+    assert_eq!(
+        sys.get_property("filter"),
+        Some(BoundValue::Str(String::new()))
+    );
+    assert!(sys.game_count_info.borrow().is_none());
+    assert_eq!(sys.get_property("total"), Some(BoundValue::Int(1)));
+}
+
+#[test]
 fn statistics_and_bindings() {
     let env = setup();
     for f in ["a.nes", "b.nes", "c.nes"] {

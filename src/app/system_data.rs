@@ -1141,6 +1141,18 @@ impl SystemData {
             "isCheevosSupported" => return b(self.is_cheevos_supported()),
             "isNetplaySupported" => return b(self.is_netplay_supported()),
             "hasfilter" => return b(self.filter_index.borrow().is_filtered()),
+            // Port bug fixed: `filter` was missing, so it fell through to
+            // the statistics below, which the theme variables computed
+            // (and cached) before the games of a collection were loaded:
+            // the carbon theme's ALL GAMES statistics read 0
+            "filter" => {
+                let idx = self.filter_index.borrow();
+                return s(&if idx.is_filtered() {
+                    idx.get_display_label(true)
+                } else {
+                    String::new()
+                });
+            }
             "image" | "logo" => {
                 let theme = self.get_theme();
                 let path = theme
@@ -2219,8 +2231,6 @@ impl SystemData {
                 Some(BoundValue::Bool(b)) => bool_text(b).to_owned(),
                 Some(BoundValue::Int(i)) => i.to_string(),
                 Some(BoundValue::Float(f)) => f.to_string(),
-                // `filter`: the label of an active filter (not available
-                // yet: empty, Batocera's value without a filter)
                 None => String::new(),
             };
             sys_data.insert(key, value);
