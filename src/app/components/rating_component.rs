@@ -57,6 +57,14 @@ pub struct RatingComponent {
 
     filled_texture: Rc<TextureResource>,
     unfilled_texture: Rc<TextureResource>,
+
+    /// Batocera's `mUnfilledColor` (a `batocera` theme's `unfilledColor`,
+    /// else its `color`); `None`: the unfilled stars take the color shift
+    /// like the filled ones (ES).
+    unfilled_color: Option<u32>,
+    /// Batocera's `horizontalAlignment` `right`: the stars end at the
+    /// component's right edge.
+    align_right: bool,
 }
 
 impl Default for RatingComponent {
@@ -75,6 +83,8 @@ impl RatingComponent {
             color_shift: 0xFFFFFFFF,
             filled_texture: get_tiled_texture(":/star_filled.svg"),
             unfilled_texture: get_tiled_texture(":/star_unfilled.svg"),
+            unfilled_color: None,
+            align_right: false,
         };
         c.base
             .set_size_raw(Vec2::new(64.0 * NUM_RATING_STARS as f32, 64.0));
@@ -97,16 +107,22 @@ impl RatingComponent {
         let w = self.get_size().y * self.value * num_stars;
         let fw = self.get_size().y * num_stars;
         let value = self.value;
+        // Batocera's ALIGN_RIGHT: the stars start `fw` before the right edge
+        let x = if self.align_right {
+            self.get_size().x - fw
+        } else {
+            0.0
+        };
 
-        self.vertices[0] = Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 1.0), 0);
-        self.vertices[1] = Vertex::new(Vec2::new(0.0, h), Vec2::new(0.0, 0.0), 0);
-        self.vertices[2] = Vertex::new(Vec2::new(w, 0.0), Vec2::new(value * num_stars, 1.0), 0);
-        self.vertices[3] = Vertex::new(Vec2::new(w, h), Vec2::new(value * num_stars, 0.0), 0);
+        self.vertices[0] = Vertex::new(Vec2::new(x, 0.0), Vec2::new(0.0, 1.0), 0);
+        self.vertices[1] = Vertex::new(Vec2::new(x, h), Vec2::new(0.0, 0.0), 0);
+        self.vertices[2] = Vertex::new(Vec2::new(x + w, 0.0), Vec2::new(value * num_stars, 1.0), 0);
+        self.vertices[3] = Vertex::new(Vec2::new(x + w, h), Vec2::new(value * num_stars, 0.0), 0);
 
-        self.vertices[4] = Vertex::new(Vec2::new(0.0, 0.0), Vec2::new(0.0, 1.0), 0);
-        self.vertices[5] = Vertex::new(Vec2::new(0.0, h), Vec2::new(0.0, 0.0), 0);
-        self.vertices[6] = Vertex::new(Vec2::new(fw, 0.0), Vec2::new(num_stars, 1.0), 0);
-        self.vertices[7] = Vertex::new(Vec2::new(fw, h), Vec2::new(num_stars, 0.0), 0);
+        self.vertices[4] = Vertex::new(Vec2::new(x, 0.0), Vec2::new(0.0, 1.0), 0);
+        self.vertices[5] = Vertex::new(Vec2::new(x, h), Vec2::new(0.0, 0.0), 0);
+        self.vertices[6] = Vertex::new(Vec2::new(x + fw, 0.0), Vec2::new(num_stars, 1.0), 0);
+        self.vertices[7] = Vertex::new(Vec2::new(x + fw, h), Vec2::new(num_stars, 0.0), 0);
 
         self.update_colors();
 
@@ -119,13 +135,17 @@ impl RatingComponent {
     /// `updateColors`.
     fn update_colors(&mut self) {
         let opacity = (f64::from(self.base.opacity) / 255.0) as f32;
-        let color = convert_color(
-            (self.color_shift & 0xFFFFFF00)
-                | u32::from(((self.color_shift & 0xFF) as f32 * opacity) as u8),
-        );
+        let with_opacity = |c: u32| {
+            convert_color((c & 0xFFFFFF00) | u32::from(((c & 0xFF) as f32 * opacity) as u8))
+        };
+        let color = with_opacity(self.color_shift);
+        let unfilled = self.unfilled_color.map_or(color, with_opacity);
 
-        for v in &mut self.vertices {
+        for v in &mut self.vertices[..4] {
             v.col = color;
+        }
+        for v in &mut self.vertices[4..] {
+            v.col = unfilled;
         }
     }
 
@@ -249,6 +269,28 @@ impl GuiComponent for RatingComponent {
 
         if properties & COLOR != 0 && elem.has("color") {
             self.set_color_shift(elem.get_uint("color"));
+        }
+
+        if theme.is_batocera() {
+            // Batocera: the unfilled stars' own color (carbon's grey
+            // unfilled stars drawn with the filled star's image), the
+            // stars' alignment and a fixed value
+            if properties & COLOR != 0 {
+                self.unfilled_color = Some(if elem.has("unfilledColor") {
+                    elem.get_uint("unfilledColor")
+                } else {
+                    self.color_shift
+                });
+                self.update_colors();
+            }
+            if properties & ALIGNMENT != 0 && elem.has("horizontalAlignment") {
+                self.align_right = elem.get_string("horizontalAlignment") == "right";
+                self.update_vertices();
+            }
+            if elem.has("value") {
+                self.value = elem.get_float("value").clamp(0.0, 1.0);
+                self.update_vertices();
+            }
         }
 
         if img_changed {
@@ -425,5 +467,47 @@ mod tests {
         r.set_visible(false);
         r.render(&Transform::IDENTITY);
         assert!(rec.frame().is_empty());
+    }
+
+    /// Carbon's game bar: Batocera's `unfilledColor` tints the unfilled
+    /// stars (grey, drawn with the filled star's image) and
+    /// `horizontalAlignment` `right` ends the stars at the right edge.
+    #[test]
+    fn batocera_unfilled_color_and_right_alignment() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let theme = test_util::theme_batocera(
+            r#"<view name="detailed">
+                 <rating name="md_rating">
+                   <pos>0 0</pos><size>0.25 0.05</size>
+                   <color>FFFF00</color>
+                   <unfilledColor>808080</unfilledColor>
+                   <unfilledPath>:/star_filled.svg</unfilledPath>
+                   <horizontalAlignment>right</horizontalAlignment>
+                 </rating>
+               </view>"#,
+        );
+        let mut r = RatingComponent::new();
+        r.apply_theme(&theme, "detailed", "md_rating", theme_flags::ALL);
+        r.set_value("0.6");
+        let v = r.vertices();
+        assert!(v[..4].iter().all(|v| v.col == 0xFFFF00FF));
+        assert!(v[4..].iter().all(|v| v.col == 0x808080FF));
+        // 320 wide, 36 high: five 36 px stars end at 320
+        let size = r.get_size();
+        assert_eq!(size, Vec2::new(320.0, 36.0));
+        assert_eq!(v[4].pos.x, 320.0 - 180.0);
+        assert_eq!(v[6].pos.x, 320.0);
+        assert_eq!(v[2].pos.x, 140.0 + 108.0);
+
+        // without `unfilledColor`, the unfilled stars take `color`
+        let theme = test_util::theme_batocera(
+            r#"<view name="detailed">
+                 <rating name="md_rating"><color>FF0000FF</color></rating>
+               </view>"#,
+        );
+        let mut r = RatingComponent::new();
+        r.apply_theme(&theme, "detailed", "md_rating", theme_flags::ALL);
+        assert!(r.vertices().iter().all(|v| v.col == 0xFF0000FF));
     }
 }
