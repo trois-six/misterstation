@@ -72,7 +72,10 @@ def is_ui(lit):
 
 
 def test_cut(text):
-    m = re.search(r'#\[cfg\(test\)\]\s*\n\s*mod ', text)
+    """Where the inline test module (`#[cfg(test)] mod tests { }`, at the
+    end of the file) starts; a `#[cfg(test)] mod tests;` declaration (the
+    tests in their own file) cuts nothing."""
+    m = re.search(r'#\[cfg\(test\)\]\s*\n\s*(?:pub(?:\([^)]*\))?\s+)?mod\s+\w+\s*\{', text)
     return m.start() if m else len(text)
 
 

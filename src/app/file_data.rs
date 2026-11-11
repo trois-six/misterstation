@@ -2060,12 +2060,12 @@ fn exit_code_of(status: i32) -> i32 {
 /// script, removed once read) when it has text.
 fn get_message_from_exit_code(exit_code: i32, temp_dir: &str) -> String {
     match exit_code {
-        200 => return "THE EMULATOR EXITED UNEXPECTEDLY".to_owned(),
-        201 => return "BAD COMMAND LINE ARGUMENTS".to_owned(),
-        202 => return "INVALID CONFIGURATION".to_owned(),
-        203 => return "UNKNOWN EMULATOR".to_owned(),
-        204 => return "EMULATOR IS MISSING".to_owned(),
-        205 => return "CORE IS MISSING".to_owned(),
+        200 => return tr("THE EMULATOR EXITED UNEXPECTEDLY").to_owned(),
+        201 => return tr("BAD COMMAND LINE ARGUMENTS").to_owned(),
+        202 => return tr("INVALID CONFIGURATION").to_owned(),
+        203 => return tr("UNKNOWN EMULATOR").to_owned(),
+        204 => return tr("EMULATOR IS MISSING").to_owned(),
+        205 => return tr("CORE IS MISSING").to_owned(),
         250 | 299 => {
             let file = format!("{temp_dir}/launch_error.log");
             if let Ok(message) = std::fs::read_to_string(&file) {

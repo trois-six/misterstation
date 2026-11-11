@@ -29,6 +29,7 @@ use super::super::super::gui_settings::{self, GuiSettings};
 use super::super::*;
 use crate::app::api_system;
 use crate::core::components::menu_theme::screen_full_screen_menus;
+use crate::core::locale::tr;
 
 /// The menu's position of Batocera's start screens: centered with
 /// full-screen menus, else centered across and 10 % from the top.
@@ -265,10 +266,10 @@ pub(super) fn open_unmount_drive_settings() {
             }
             // Batocera's untranslated question
             window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                "ARE YOU SURE YOU WANT TO EJECT THIS DRIVE?\n\nThis will unmount the drive and remove it from the boot configuration.",
-                "YES, EJECT",
+                tr("ARE YOU SURE YOU WANT TO EJECT THIS DRIVE?\n\nThis will unmount the drive and remove it from the boot configuration."),
+                tr("YES, EJECT"),
                 Some(Rc::new(move || eject(id, path.clone()))),
-                "NO",
+                tr("NO"),
                 None,
                 "",
                 None,
@@ -292,8 +293,8 @@ fn eject(menu: crate::core::gui_component::ComponentId, path: String) {
             card.close();
             if success {
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                    "DEVICE EJECTED SAFELY.\nGAME LISTS WILL REFRESH WHEN YOU CLICK OK.",
-                    "OK",
+                    tr("DEVICE EJECTED SAFELY.\nGAME LISTS WILL REFRESH WHEN YOU CLICK OK."),
+                    tr("OK"),
                     Some(Rc::new(move || {
                         gui_settings::delete_gui(menu);
                         if menu_stubs::scraper_is_running() || hasher::is_running() {
@@ -309,8 +310,8 @@ fn eject(menu: crate::core::gui_component::ComponentId, path: String) {
                 )));
             } else {
                 window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                    "FAILED TO EJECT DEVICE.",
-                    "OK",
+                    tr("FAILED TO EJECT DEVICE."),
+                    tr("OK"),
                     None,
                     "",
                     None,

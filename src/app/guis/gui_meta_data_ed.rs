@@ -712,7 +712,7 @@ impl GuiMetaDataEd {
                 continue;
             }
 
-            let mut lbl_txt = string_util::to_upper(iter.display_name);
+            let mut lbl_txt = string_util::to_upper(tr(iter.display_name));
             if iter.r#type == MetaDataType::MdDate {
                 lbl_txt += &(" (".to_owned() + &DateTimeComponent::get_dateformat_tip() + ")");
             }
@@ -787,7 +787,7 @@ impl GuiMetaDataEd {
                     });
                     let root = relative_root.clone();
                     let browse_ed = ed.clone();
-                    let title = iter.display_name.to_owned() + " - " + &md.get_name();
+                    let title = tr(iter.display_name).to_owned() + " - " + &md.get_name();
                     row.make_accept_input_handler(move || {
                         let mut file_path = browse_ed.borrow().get_value();
                         if !file_path.is_empty() {
@@ -812,7 +812,7 @@ impl GuiMetaDataEd {
                     let ed = add_value_with_arrow(&mut row, &lbl, screen_width);
 
                     let multi_line = iter.r#type == MetaDataType::MdMultilineString;
-                    let title = iter.display_prompt;
+                    let title = tr(iter.display_prompt);
                     let value_target = ed.clone();
                     // ok callback (apply new value to ed)
                     let update_val: Rc<dyn Fn(&str)> =

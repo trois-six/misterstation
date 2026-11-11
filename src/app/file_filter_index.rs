@@ -34,7 +34,7 @@ use crate::app::genres;
 use crate::app::meta_data::parse_players_range;
 use crate::app::system_data::SystemData;
 use crate::app::views::ui_mode_controller;
-use crate::core::locale::tr;
+use crate::core::locale::{n_, tr};
 use crate::core::settings;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlParseStatus};
@@ -200,27 +200,27 @@ const FILTER_DECLS: [FilterDataDecl; 7] = [
 #[rustfmt::skip]
 const ALL_FILTER_DECLS: [FilterDataDecl; 21] = [
     //type                  //primaryKey    //hasSecondaryKey   //secondaryKey  //menuLabel
-    decl(GenreFilter,        "genre",        true,               "genre",        "GENRE"),
-    decl(FamilyFilter,       "family",       false,              "",             "FAMILY"),
-    decl(PlayerFilter,       "players",      false,              "",             "PLAYERS"),
-    decl(TagFilter,          "tag",          false,              "tag",          "TAG"),
-    decl(RatingsFilter,      "rating",       false,              "",             "RATING"),
-    decl(YearFilter,         "year",         false,              "",             "YEAR"),
-    decl(KidgameFilter,      "kidgame",      false,              "",             "KIDGAME"),
-    decl(HiddenFilter,       "hidden",       false,              "",             "HIDDEN"),
-    decl(PlayedFilter,       "played",       false,              "",             "ALREADY PLAYED"),
-    decl(LangFilter,         "lang",         false,              "",             "LANGUAGE"),
-    decl(RegionFilter,       "region",       false,              "",             "REGION"),
-    decl(FavoritesFilter,    "favorite",     false,              "",             "FAVORITES"),
-    decl(CheevosFilter,      "cheevos",      false,              "",             "HAS ACHIEVEMENTS"),
-    decl(VerticalFilter,     "vertical",     false,              "",             "VERTICAL"),
-    decl(LightgunFilter,     "lightgun",     false,              "",             "LIGHTGUN"),
-    decl(WheelFilter,        "wheel",        false,              "",             "STEERING WHEEL"),
-    decl(HasMediaFilter,     "hasMedia",     false,              "",             "HAVING MEDIAS"),
-    decl(MissingMediaFilter, "missingMedia", false,              "",             "MISSING MEDIAS"),
-    decl(TrackballFilter,    "trackball",    false,              "",             "TRACKBALL"),
-    decl(SpinnerFilter,      "spinner",      false,              "",             "SPINNER"),
-    decl(PubdevFilter,       "developer",    true,               "publisher",    "PUBLISHER / DEVELOPER"),
+    decl(GenreFilter,        "genre",        true,               "genre",        n_("GENRE")),
+    decl(FamilyFilter,       "family",       false,              "",             n_("FAMILY")),
+    decl(PlayerFilter,       "players",      false,              "",             n_("PLAYERS")),
+    decl(TagFilter,          "tag",          false,              "tag",          n_("TAG")),
+    decl(RatingsFilter,      "rating",       false,              "",             n_("RATING")),
+    decl(YearFilter,         "year",         false,              "",             n_("YEAR")),
+    decl(KidgameFilter,      "kidgame",      false,              "",             n_("KIDGAME")),
+    decl(HiddenFilter,       "hidden",       false,              "",             n_("HIDDEN")),
+    decl(PlayedFilter,       "played",       false,              "",             n_("ALREADY PLAYED")),
+    decl(LangFilter,         "lang",         false,              "",             n_("LANGUAGE")),
+    decl(RegionFilter,       "region",       false,              "",             n_("REGION")),
+    decl(FavoritesFilter,    "favorite",     false,              "",             n_("FAVORITES")),
+    decl(CheevosFilter,      "cheevos",      false,              "",             n_("HAS ACHIEVEMENTS")),
+    decl(VerticalFilter,     "vertical",     false,              "",             n_("VERTICAL")),
+    decl(LightgunFilter,     "lightgun",     false,              "",             n_("LIGHTGUN")),
+    decl(WheelFilter,        "wheel",        false,              "",             n_("STEERING WHEEL")),
+    decl(HasMediaFilter,     "hasMedia",     false,              "",             n_("HAVING MEDIAS")),
+    decl(MissingMediaFilter, "missingMedia", false,              "",             n_("MISSING MEDIAS")),
+    decl(TrackballFilter,    "trackball",    false,              "",             n_("TRACKBALL")),
+    decl(SpinnerFilter,      "spinner",      false,              "",             n_("SPINNER")),
+    decl(PubdevFilter,       "developer",    true,               "publisher",    n_("PUBLISHER / DEVELOPER")),
 ];
 
 /// Game properties other modules know (Batocera's `FileData::hasCheevos`,
@@ -1355,7 +1355,7 @@ impl FileFilterIndex {
                     filter_info += ", ";
                 }
 
-                filter_info += decl.menu_label;
+                filter_info += tr(decl.menu_label);
                 filter_info += " : ";
                 filter_info += &items_string;
             }

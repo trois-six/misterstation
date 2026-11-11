@@ -27,3 +27,16 @@ LEFT THUMB	LEFT STICK PRESS
 RIGHT THUMB	RIGHT STICK PRESS
 name, ascending	FILENAME, ASCENDING
 name, descending	FILENAME, DESCENDING
+PUBLISHER / DEVELOPER	PUBLISHER/DEVELOPER
+sortname	Sort name
+thumbnail	Box
+enter game name	this game's name
+enter description	this game's description
+enter game developer	this game's developer
+enter game publisher	this game's publisher
+enter number of players	this game's number of players
+enter favorite off/on	enter favorite
+enter hidden off/on	enter hidden
+enter kidgame off/on	enter kidgame
+enter path to marquee	enter path to logo
+enter path to thumbnail	enter path to box

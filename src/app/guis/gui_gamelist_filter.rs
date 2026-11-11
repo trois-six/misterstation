@@ -430,7 +430,7 @@ impl GuiGamelistFilter {
 
         for it in decls.iter().filter(|d| is_offered(d.r#type)) {
             let r#type = it.r#type; // type of filter
-            let menu_label = it.menu_label; // text to show in menu
+            let menu_label = tr(it.menu_label); // text to show in menu
 
             // add filters (with first one selected)
             let option_list = OptionListComponent::<String>::new(menu_label, true);

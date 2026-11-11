@@ -33,7 +33,7 @@ use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{Input, InputConfig};
-use crate::core::locale::tr;
+use crate::core::locale::{self, tr};
 use crate::core::math::Transform;
 use crate::core::renderer;
 use crate::core::resources::font::{Alignment, DEFAULT_LINE_SPACING};
@@ -490,18 +490,18 @@ pub fn open_from_system_view() {
 pub fn game_points(game: &RetroAchievementGame) -> String {
     let mut desc = String::new();
     if game.score_hardcore != game.score_softcore || game.score_hardcore == 0 {
-        desc = format!(
-            "{} of {} softcore points",
-            game.score_softcore, game.possible_score
+        desc = locale::fmt(
+            tr("{} of {} softcore points"),
+            &[&game.score_softcore, &game.possible_score],
         );
     }
     if game.score_hardcore != 0 {
         if !desc.is_empty() {
             desc.push_str(" - ");
         }
-        desc.push_str(&format!(
-            "{} of {} hardcore points",
-            game.score_hardcore, game.possible_score
+        desc.push_str(&locale::fmt(
+            tr("{} of {} hardcore points"),
+            &[&game.score_hardcore, &game.possible_score],
         ));
     }
     desc
@@ -515,9 +515,13 @@ pub fn game_progress(game: &RetroAchievementGame) -> String {
         (game.won_achievements_softcore as f32 * 100.0 / game.total_achievements as f32).round()
             as i32
     };
-    format!(
-        "{percent}% ({} of {})",
-        game.won_achievements_softcore, game.total_achievements
+    locale::fmt(
+        tr("{}% ({} of {})"),
+        &[
+            &percent,
+            &game.won_achievements_softcore,
+            &game.total_achievements,
+        ],
     )
 }
 
@@ -543,11 +547,14 @@ impl GuiRetroAchievements {
         }
 
         let mut txt = format!(
-            "Softcore points: {}\nPoints (hardcore): {}",
-            ra.soft_points, ra.points
+            "{}: {}\n{}: {}",
+            tr("Softcore points"),
+            ra.soft_points,
+            tr("Points (hardcore)"),
+            ra.points
         );
         if !ra.rank.is_empty() {
-            txt.push_str(&format!("\nRank: {}", ra.rank));
+            txt.push_str(&format!("\n{}: {}", tr("Rank"), ra.rank));
         }
         s.set_subtitle(&txt);
 

@@ -65,22 +65,24 @@ pub(crate) fn relative_string(time: &DateTime) -> String {
     let now = DateTime::from_time(time_util::now());
     let dur = Duration::new(now.get_time() - time.get_time());
 
-    // ES quirk: the plural is used above 1 ("0 second ago")
-    let text = |singular, plural, n: u32| {
-        // ES prints the unsigned fields with "%d"
-        locale::fmt(
-            locale::ngettext_above_one(singular, plural, u64::from(n)),
-            &[&(n as i32)],
-        )
-    };
-    if dur.get_days() > 0 {
-        text("{} day ago", "{} days ago", dur.get_days())
-    } else if dur.get_hours() > 0 {
-        text("{} hour ago", "{} hours ago", dur.get_hours())
-    } else if dur.get_minutes() > 0 {
-        text("{} minute ago", "{} minutes ago", dur.get_minutes())
+    // ES quirk: the plural is used above 1 ("0 second ago"); ES prints the
+    // unsigned fields with "%d" (the messages are written out in each
+    // call so that scripts/gen-locale.py finds them)
+    let text = |template: &str, n: u32| locale::fmt(template, &[&(n as i32)]);
+    let (days, hours) = (dur.get_days(), dur.get_hours());
+    let (minutes, seconds) = (dur.get_minutes(), dur.get_seconds());
+    if days > 0 {
+        let t = locale::ngettext_above_one("{} day ago", "{} days ago", u64::from(days));
+        text(t, days)
+    } else if hours > 0 {
+        let t = locale::ngettext_above_one("{} hour ago", "{} hours ago", u64::from(hours));
+        text(t, hours)
+    } else if minutes > 0 {
+        let t = locale::ngettext_above_one("{} minute ago", "{} minutes ago", u64::from(minutes));
+        text(t, minutes)
     } else {
-        text("{} second ago", "{} seconds ago", dur.get_seconds())
+        let t = locale::ngettext_above_one("{} second ago", "{} seconds ago", u64::from(seconds));
+        text(t, seconds)
     }
 }
 

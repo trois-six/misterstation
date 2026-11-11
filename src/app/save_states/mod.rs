@@ -57,6 +57,7 @@ use crate::app::views::gamelist::hooks;
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::gui_component;
+use crate::core::locale::{n_, tr};
 use crate::core::system_conf;
 use crate::core::utils::file_system_util;
 
@@ -570,7 +571,7 @@ pub fn add_menu_rows(s: &mut GuiSettings) {
         return;
     }
 
-    s.add_group("SAVESTATES");
+    s.add_group(tr("SAVESTATES"));
 
     if emulators {
         // AUTO SAVE/LOAD
@@ -579,8 +580,8 @@ pub fn add_menu_rows(s: &mut GuiSettings) {
             .borrow_mut()
             .set_state(system_conf::get("global.autosave") == "1");
         s.add_with_description(
-            "AUTO SAVE/LOAD",
-            "Load latest savestate on game launch and save state when exiting game.",
+            tr("AUTO SAVE/LOAD"),
+            tr("Load latest savestate on game launch and save state when exiting game."),
             Some(autosave_enabled.clone()),
             None,
             false,
@@ -599,25 +600,25 @@ pub fn add_menu_rows(s: &mut GuiSettings) {
 
         // INCREMENTAL SAVESTATES (Batocera: "Don't use 1 -> 1 is YES,
         // auto too")
-        let incremental = OptionListComponent::<String>::new("INCREMENTAL SAVESTATES", false);
+        let incremental = OptionListComponent::<String>::new(tr("INCREMENTAL SAVESTATES"), false);
         {
             let current = system_conf::get("global.incrementalsavestates");
             let mut list = incremental.borrow_mut();
             let values = [
-                ("INCREMENT PER SAVE", ""),
-                ("INCREMENT SLOT", "0"),
-                ("DO NOT INCREMENT", "2"),
+                (n_("INCREMENT PER SAVE"), ""),
+                (n_("INCREMENT SLOT"), "0"),
+                (n_("DO NOT INCREMENT"), "2"),
             ];
             let found = values.iter().any(|(_, v)| *v == current);
             for (i, (name, value)) in values.iter().enumerate() {
                 list.add(
-                    name,
+                    tr(name),
                     (*value).to_owned(),
                     *value == current || (!found && i == 0),
                 );
             }
         }
-        s.add_with_label("INCREMENTAL SAVESTATES", incremental.clone());
+        s.add_with_label(tr("INCREMENTAL SAVESTATES"), incremental.clone());
         s.add_save_func(move || {
             system_conf::set(
                 "global.incrementalsavestates",
@@ -627,23 +628,27 @@ pub fn add_menu_rows(s: &mut GuiSettings) {
     }
 
     // SHOW SAVE STATES
-    let show = OptionListComponent::<String>::new("SHOW SAVESTATE MANAGER", false);
+    let show = OptionListComponent::<String>::new(tr("SHOW SAVESTATE MANAGER"), false);
     {
         let current = system_conf::get("global.savestates");
         let mut list = show.borrow_mut();
-        let values = [("NO", "auto"), ("ALWAYS", "1"), ("IF NOT EMPTY", "2")];
+        let values = [
+            (n_("NO"), "auto"),
+            (n_("ALWAYS"), "1"),
+            (n_("IF NOT EMPTY"), "2"),
+        ];
         let found = values.iter().any(|(_, v)| *v == current);
         for (i, (name, value)) in values.iter().enumerate() {
             list.add(
-                name,
+                tr(name),
                 (*value).to_owned(),
                 *value == current || (!found && i == 0),
             );
         }
     }
     s.add_with_description(
-        "SHOW SAVESTATE MANAGER",
-        "Display savestate manager before launching a game.",
+        tr("SHOW SAVESTATE MANAGER"),
+        tr("Display savestate manager before launching a game."),
         Some(show.clone()),
         None,
         false,

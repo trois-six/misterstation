@@ -28,6 +28,7 @@
 use std::borrow::Cow;
 use std::sync::{Arc, LazyLock};
 
+use crate::core::locale::n_;
 use crate::core::utils::c_num::atoi;
 use crate::core::utils::pugixml::XmlNode;
 use crate::core::utils::string_util::to_integer;
@@ -115,24 +116,24 @@ fn decl(
 static GAME_MDD: LazyLock<Vec<MetaDataDecl>> = LazyLock::new(|| {
     vec![
         // key,         type,                   default,            statistic,  name in GuiMetaDataEd,  prompt in GuiMetaDataEd
-        decl("name",        MdString,              "",                 false,      "name",                 "enter game name"),
-        decl("sortname",    MdString,              "",                 false,      "sortname",             "enter game sort name"),
-        decl("desc",        MdMultilineString,     "",                 false,      "description",          "enter description"),
-        decl("image",       MdPath,                "",                 false,      "image",                "enter path to image"),
-        decl("video",       MdPath,                "",                 false,      "video",                "enter path to video"),
-        decl("marquee",     MdPath,                "",                 false,      "marquee",              "enter path to marquee"),
-        decl("thumbnail",   MdPath,                "",                 false,      "thumbnail",            "enter path to thumbnail"),
-        decl("rating",      MdRating,              "0",                false,      "rating",               "enter rating"),
-        decl("releasedate", MdDate,                "not-a-date-time",  false,      "release date",         "enter release date"),
-        decl("developer",   MdString,              "unknown",          false,      "developer",            "enter game developer"),
-        decl("publisher",   MdString,              "unknown",          false,      "publisher",            "enter game publisher"),
-        decl("genre",       MdString,              "unknown",          false,      "genre",                "enter game genre"),
-        decl("players",     MdInt,                 "1",                false,      "players",              "enter number of players"),
-        decl("favorite",    MdBool,                "false",            false,      "favorite",             "enter favorite off/on"),
-        decl("hidden",      MdBool,                "false",            false,      "hidden",               "enter hidden off/on"),
-        decl("kidgame",     MdBool,                "false",            false,      "kidgame",              "enter kidgame off/on"),
-        decl("playcount",   MdInt,                 "0",                true,       "play count",           "enter number of times played"),
-        decl("lastplayed",  MdTime,                "0",                true,       "last played",          "enter last played date"),
+        decl("name",        MdString,              "",                 false,      n_("name"),                 n_("enter game name")),
+        decl("sortname",    MdString,              "",                 false,      n_("sortname"),             n_("enter game sort name")),
+        decl("desc",        MdMultilineString,     "",                 false,      n_("description"),          n_("enter description")),
+        decl("image",       MdPath,                "",                 false,      n_("image"),                n_("enter path to image")),
+        decl("video",       MdPath,                "",                 false,      n_("video"),                n_("enter path to video")),
+        decl("marquee",     MdPath,                "",                 false,      n_("marquee"),              n_("enter path to marquee")),
+        decl("thumbnail",   MdPath,                "",                 false,      n_("thumbnail"),            n_("enter path to thumbnail")),
+        decl("rating",      MdRating,              "0",                false,      n_("rating"),               n_("enter rating")),
+        decl("releasedate", MdDate,                "not-a-date-time",  false,      n_("release date"),         n_("enter release date")),
+        decl("developer",   MdString,              "unknown",          false,      n_("developer"),            n_("enter game developer")),
+        decl("publisher",   MdString,              "unknown",          false,      n_("publisher"),            n_("enter game publisher")),
+        decl("genre",       MdString,              "unknown",          false,      n_("genre"),                n_("enter game genre")),
+        decl("players",     MdInt,                 "1",                false,      n_("players"),              n_("enter number of players")),
+        decl("favorite",    MdBool,                "false",            false,      n_("favorite"),             n_("enter favorite off/on")),
+        decl("hidden",      MdBool,                "false",            false,      n_("hidden"),               n_("enter hidden off/on")),
+        decl("kidgame",     MdBool,                "false",            false,      n_("kidgame"),              n_("enter kidgame off/on")),
+        decl("playcount",   MdInt,                 "0",                true,       n_("play count"),           n_("enter number of times played")),
+        decl("lastplayed",  MdTime,                "0",                true,       n_("last played"),          n_("enter last played date")),
     ]
 });
 
@@ -147,19 +148,19 @@ fn blank_date() -> String {
 #[rustfmt::skip]
 static FOLDER_MDD: LazyLock<Vec<MetaDataDecl>> = LazyLock::new(|| {
     vec![
-        decl("name",        MdString,              "",                 false,      "name",                 "enter game name"),
-        decl("sortname",    MdString,              "",                 false,      "sortname",             "enter game sort name"),
-        decl("desc",        MdMultilineString,     "",                 false,      "description",          "enter description"),
-        decl("image",       MdPath,                "",                 false,      "image",                "enter path to image"),
-        decl("thumbnail",   MdPath,                "",                 false,      "thumbnail",            "enter path to thumbnail"),
-        decl("video",       MdPath,                "",                 false,      "video",                "enter path to video"),
-        decl("marquee",     MdPath,                "",                 false,      "marquee",              "enter path to marquee"),
-        decl("rating",      MdRating,              "0",                false,      "rating",               "enter rating"),
-        decl("releasedate", MdDate,                &blank_date(),      true,       "release date",         "enter release date"),
-        decl("developer",   MdString,              "",                 false,      "developer",            "enter game developer"),
-        decl("publisher",   MdString,              "",                 false,      "publisher",            "enter game publisher"),
-        decl("genre",       MdString,              "",                 false,      "genre",                "enter game genre"),
-        decl("players",     MdInt,                 "",                 false,      "players",              "enter number of players"),
+        decl("name",        MdString,              "",                 false,      n_("name"),                 n_("enter game name")),
+        decl("sortname",    MdString,              "",                 false,      n_("sortname"),             n_("enter game sort name")),
+        decl("desc",        MdMultilineString,     "",                 false,      n_("description"),          n_("enter description")),
+        decl("image",       MdPath,                "",                 false,      n_("image"),                n_("enter path to image")),
+        decl("thumbnail",   MdPath,                "",                 false,      n_("thumbnail"),            n_("enter path to thumbnail")),
+        decl("video",       MdPath,                "",                 false,      n_("video"),                n_("enter path to video")),
+        decl("marquee",     MdPath,                "",                 false,      n_("marquee"),              n_("enter path to marquee")),
+        decl("rating",      MdRating,              "0",                false,      n_("rating"),               n_("enter rating")),
+        decl("releasedate", MdDate,                &blank_date(),      true,       n_("release date"),         n_("enter release date")),
+        decl("developer",   MdString,              "",                 false,      n_("developer"),            n_("enter game developer")),
+        decl("publisher",   MdString,              "",                 false,      n_("publisher"),            n_("enter game publisher")),
+        decl("genre",       MdString,              "",                 false,      n_("genre"),                n_("enter game genre")),
+        decl("players",     MdInt,                 "",                 false,      n_("players"),              n_("enter number of players")),
     ]
 });
 
@@ -242,32 +243,32 @@ static EXTENDED_MDD: LazyLock<Vec<MetaDataDecl>> = LazyLock::new(|| {
     let with = |d: MetaDataDecl, xml: XmlForm| MetaDataDecl { xml, ..d };
     vec![
         // key,                     type,       default, statistic, name in editors,        prompt in editors
-        decl("tags",                MdString,   "",      false,     "tags",                  "tags"),
-        decl("emulator",            MdString,   "",      true,      "emulator",              "emulator"),
-        decl("core",                MdString,   "",      true,      "core",                  "core"),
-        decl("fanart",              MdPath,     "",      false,     "fan art",               "enter path to fan art"),
-        decl("titleshot",           MdPath,     "",      false,     "title shot",            "enter path to title shot"),
-        decl("manual",              MdPath,     "",      false,     "manual",                "enter path to manual"),
-        decl("magazine",            MdPath,     "",      false,     "magazine",              "enter path to magazine"),
-        decl("map",                 MdPath,     "",      false,     "map",                   "enter path to map"),
-        decl("bezel",               MdPath,     "",      false,     "bezel (16:9)",          "enter path to bezel (16:9)"),
-        decl("cartridge",           MdPath,     "",      true,      "cartridge",             "enter path to cartridge"),
-        decl("boxart",              MdPath,     "",      true,      "alt boxart",            "enter path to alt boxart"),
-        decl("boxback",             MdPath,     "",      false,     "box backside",          "enter path to box background"),
-        decl("wheel",               MdPath,     "",      true,      "wheel",                 "enter path to wheel"),
-        decl("mix",                 MdPath,     "",      true,      "mix",                   "enter path to mix"),
-        decl("family",              MdString,   "",      false,     "game family",           "this game's game family"),
-        with(decl("genres",         MdString,   "",      false,     "genres",                "enter game genres"), XmlForm::InMemory),
-        decl("arcadesystemname",    MdString,   "",      false,     "arcade system",         "this game's arcade system"),
-        decl("crc32",               MdString,   "",      true,      "crc32",                 "crc32 checksum"),
-        decl("md5",                 MdString,   "",      true,      "md5",                   "md5 checksum"),
-        decl("gametime",            MdInt,      "0",     true,      "game time",             "how long the game has been played in total (seconds)"),
-        decl("lang",                MdString,   "",      false,     "languages",             "this game's languages"),
-        decl("region",              MdString,   "",      false,     "region",                "this game's region"),
-        decl("cheevosHash",         MdString,   "",      true,      "cheevos hash",          "cheevos checksum"),
-        decl("cheevosId",           MdInt,      "",      true,      "cheevos game id",       "cheevos game id"),
-        with(decl("id",             MdInt,      "",      true,      "screenscraper game id", "screenscraper game id"), XmlForm::Attribute),
-        decl("multidisk",           MdString,   "",      true,      "multidisk",             "multidisk"),
+        decl("tags",                MdString,   "",      false,     n_("tags"),                  n_("tags")),
+        decl("emulator",            MdString,   "",      true,      n_("emulator"),              n_("emulator")),
+        decl("core",                MdString,   "",      true,      n_("core"),                  n_("core")),
+        decl("fanart",              MdPath,     "",      false,     n_("fan art"),               n_("enter path to fan art")),
+        decl("titleshot",           MdPath,     "",      false,     n_("title shot"),            n_("enter path to title shot")),
+        decl("manual",              MdPath,     "",      false,     n_("manual"),                n_("enter path to manual")),
+        decl("magazine",            MdPath,     "",      false,     n_("magazine"),              n_("enter path to magazine")),
+        decl("map",                 MdPath,     "",      false,     n_("map"),                   n_("enter path to map")),
+        decl("bezel",               MdPath,     "",      false,     n_("bezel (16:9)"),          n_("enter path to bezel (16:9)")),
+        decl("cartridge",           MdPath,     "",      true,      n_("cartridge"),             n_("enter path to cartridge")),
+        decl("boxart",              MdPath,     "",      true,      n_("alt boxart"),            n_("enter path to alt boxart")),
+        decl("boxback",             MdPath,     "",      false,     n_("box backside"),          n_("enter path to box background")),
+        decl("wheel",               MdPath,     "",      true,      n_("wheel"),                 n_("enter path to wheel")),
+        decl("mix",                 MdPath,     "",      true,      n_("mix"),                   n_("enter path to mix")),
+        decl("family",              MdString,   "",      false,     n_("game family"),           n_("this game's game family")),
+        with(decl("genres",         MdString,   "",      false,     n_("genres"),                n_("enter game genres")), XmlForm::InMemory),
+        decl("arcadesystemname",    MdString,   "",      false,     n_("arcade system"),         n_("this game's arcade system")),
+        decl("crc32",               MdString,   "",      true,      n_("crc32"),                 n_("crc32 checksum")),
+        decl("md5",                 MdString,   "",      true,      n_("md5"),                   n_("md5 checksum")),
+        decl("gametime",            MdInt,      "0",     true,      n_("game time"),             n_("how long the game has been played in total (seconds)")),
+        decl("lang",                MdString,   "",      false,     n_("languages"),             n_("this game's languages")),
+        decl("region",              MdString,   "",      false,     n_("region"),                n_("this game's region")),
+        decl("cheevosHash",         MdString,   "",      true,      n_("cheevos hash"),          n_("cheevos checksum")),
+        decl("cheevosId",           MdInt,      "",      true,      n_("cheevos game id"),       n_("cheevos game id")),
+        with(decl("id",             MdInt,      "",      true,      n_("screenscraper game id"), n_("screenscraper game id")), XmlForm::Attribute),
+        decl("multidisk",           MdString,   "",      true,      n_("multidisk"),             n_("multidisk")),
     ]
 });
 

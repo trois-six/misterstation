@@ -286,6 +286,14 @@ fn entry_row(info: &MappingInfo, target: &KeyMapping) -> ComponentListRow {
     row
 }
 
+/// The tabs' labels, by player (Batocera translates each one).
+const PLAYER_TABS: [&str; 4] = [
+    n_("PLAYER 1"),
+    n_("PLAYER 2"),
+    n_("PLAYER 3"),
+    n_("PLAYER 4"),
+];
+
 /// The editor's state, shared with its rows and popups.
 struct Editor {
     id: gui_component::ComponentId,
@@ -636,8 +644,9 @@ impl GuiKeyMappingEditor {
             }
 
             for (i, p) in editor.tab_players.iter().enumerate() {
-                let label = locale::fmt(tr("PLAYER {}"), &[&(p + 1)]);
-                m.add_tab(&label, &p.to_string(), i == 0);
+                // Batocera's tabs: _("PLAYER 1").. _("PLAYER 4")
+                let label = tr(PLAYER_TABS[*p]);
+                m.add_tab(label, &p.to_string(), i == 0);
             }
             let e = Rc::downgrade(&editor);
             m.set_on_tab_index_changed(Some(Rc::new(move || {
