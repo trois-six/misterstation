@@ -734,8 +734,9 @@ mod tests {
                 ("b", "back"),
                 ("a", "launch"),
                 ("select", "options"),
-                ("x", "favorite"),
-                ("y", "search/random"),
+                // Batocera's msgids (the same text once upper-cased)
+                ("x", "FAVORITE"),
+                ("y", "SEARCH/RANDOM"),
             ]
         );
 
