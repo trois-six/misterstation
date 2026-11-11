@@ -422,12 +422,10 @@ pub fn set_shared_property<C: Themed + ?Sized>(c: &mut C, name: &str, value: &Pr
                     r.w * screen.y,
                 );
             }
-            "padding" => {
-                // `setPadding`: `onPaddingChanged` when it changes
-                if c.theme_ext().is_none_or(|e| e.padding != *r) {
-                    c.ext_mut().padding = *r;
-                    c.on_padding_changed();
-                }
+            // `setPadding`: `onPaddingChanged` when it changes
+            "padding" if c.theme_ext().is_none_or(|e| e.padding != *r) => {
+                c.ext_mut().padding = *r;
+                c.on_padding_changed();
             }
             _ => {}
         },
@@ -1205,7 +1203,7 @@ pub fn handle_template_storyboard(comp: &ComponentRef, activate: bool) {
         .flatten();
         match default {
             Some(false) => {
-                with_themed(&child, |t| start_storyboard(t));
+                with_themed(&child, start_storyboard);
                 child.borrow_mut().update(0);
             }
             Some(true) => {}
@@ -1245,8 +1243,9 @@ pub fn play_template_scroll(comp: &ComponentRef) {
 /// `GridTileComponent::update`'s storyboard part: a finished storyboard
 /// of the instance or of a themed child is deselected, its last values
 /// kept (`deselectStoryboard(false)`).
+/// Called every frame: walks the children in place (no allocation).
 pub fn release_finished_template_storyboards(comp: &ComponentRef) {
-    let release = |c: &ComponentRef| {
+    fn release(c: &ComponentRef) {
         with_themed(c, |t| {
             let finished = t
                 .theme_ext()
@@ -1256,11 +1255,22 @@ pub fn release_finished_template_storyboards(comp: &ComponentRef) {
                 deselect_storyboard(t, false);
             }
         });
-    };
-    release(comp);
-    for child in template_extra_children(comp) {
-        release(&child);
     }
+    fn visit(c: &ComponentRef) {
+        let parent = c.borrow();
+        let Some(ext) = as_themed_ref(&*parent).and_then(|t| t.theme_ext()) else {
+            return;
+        };
+        for child in &ext.children {
+            if !child.borrow().is_visible() {
+                continue;
+            }
+            release(child);
+            visit(child);
+        }
+    }
+    release(comp);
+    visit(comp);
 }
 
 /// `GridTileComponent::onShow` of a tile drawn by an item template
