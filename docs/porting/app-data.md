@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:15:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T20:26:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -258,7 +258,27 @@ file already has (`loadFromXML`[^bat-metadata], `Gamelist.cpp` 208-209[^bat-game
 an entry sets the values it holds, a missing value or one at Batocera's
 default (`<genre />`, `<players />`) keeps the earlier one. This is the
 behavior here (`MetaDataList::merge`), for the entries of one gamelist
-file; recovery entries, which hold the whole entry, still replace it.
+file, `<game>` and `<folder>` entries alike (ES loads the games first,
+then the folders); recovery entries, which hold the whole entry, still
+replace it. The merged values are the ones Batocera has:
+
+* An empty element of a key whose Batocera default is empty
+  (`<publisher />`, `<publisher></publisher>`, `<developer />`,
+  `<genre />`, `<players />`) is not set by Batocera, in any entry: when
+  no entry holds another value, the key is at its default (ES's
+  `unknown` here), not set explicitly empty as ES sets a single entry's
+  `<publisher />`. The same for `<rating>0.000000</rating>`.
+* A value at ES's default but not at Batocera's (`<players>1</players>`,
+  `<rating>0</rating>`, `<developer>unknown</developer>`) is a value for
+  Batocera: a later entry holding it replaces the earlier value (a
+  duplicate entry is read with Batocera's rule, `create_from_xml_as`).
+  Outside a Batocera installation, the result is stored as ES's default
+  (left out when the entry is written, as ES).
+* An empty value of a key whose Batocera default is not empty
+  (`<playcount></playcount>`, `<favorite />`) is a value: it is set.
+* A later `<name>` is set even empty, then the file's display name
+  replaces the empty name (`Gamelist.cpp`: `getDisplayName()`), not the
+  earlier entry's name.
 
 Saving: ES and the port remove every entry of a changed file and append
 one. That entry holds the merged metadata, plus the elements and
@@ -268,9 +288,27 @@ later entry's replacing the earlier one's of the same name,
 bug not copied: Batocera removes only the last entry of the file and
 keeps the first, whose values come back at the next start over a change
 made since (a play count or a favorite reset, a genre cleared). The
-scrape dates of all the entries are kept too (Batocera clears the
-earlier entry's). Cost: one pointer per entry in a set while a gamelist
-loads; a merge (one copy of the list) per duplicate entry.
+entries of both tags are removed (an ES bug fixed, see "ES bugs fixed":
+ES removes the entries of the file's tag only; Batocera removes the
+file's last entry whatever its tag). The scrape dates of all the entries
+are kept too (Batocera clears the earlier entry's).
+
+Cost: one pointer and one reference to the file per entry in a map
+while a gamelist loads (the reference keeps a file the tree does not
+hold, a game inside a game folder, alive until the end of the load: a
+file made later could otherwise get its address and be taken for a
+second entry of it, a port bug fixed); a merge (one copy of the list)
+per duplicate entry.
+
+Reference tests: `tests/es_reference_gamelist.rs` finds the files a
+random gamelist lists several times (the entries ES loads, by resolved
+path) and gives ES that gamelist with their entries merged as Batocera
+loads them (`batocera_merged`: the last element Batocera sets of each
+name, the path, attributes and place of the first entry loaded); the
+trees, sorts and written gamelists are then compared as usual. The
+duplicate entries of the files not rewritten, which the port keeps, are
+merged the same way in the gamelist it writes before the comparison.
+Each case is counted under this deviation.
 
 ### Gamelist recovery (Batocera)
 
@@ -484,8 +522,9 @@ default[^decisions] (features D1-D5[^batocera-features]), keeping
 
 Deviations from Batocera:
 
-* Duplicate entries of a file: the last entry gives the metadata, as in
-  ES (Batocera merges the entries).
+* Duplicate entries of a file: merged as Batocera, written back as one
+  entry holding what all of them held (Batocera keeps the first entry,
+  see "Duplicate entries").
 * `<scrap>` dates are kept only when they have the
   `YYYYMMDDTHHMMSS` shape (ES's date parser accepts any text).
 * A `<genres>` element of a gamelist is kept as unknown data instead of
@@ -555,6 +594,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 | ES | Symptom in ES | Fix |
 |---|---|---|
 | `updateGamelist` / `addFileDataNode` (`Gamelist.cpp:318`[^es-gamelist]) | a changed entry (any launch updates `playcount`) is rebuilt from the declared metadata: its other child elements and its attributes (Skraper / Skyscraper `<md5>`, `<region>`, `<fanart>`, `id="..."`) are lost | the replaced entry's attributes are kept, and its child elements that are neither `<path>` nor written from the metadata (ES's keys and Batocera's, see "Extended metadata") are appended after the metadata, in order (merged when the file has several entries, see "Duplicate entries"); such an entry is kept even when only the default name is left. Gamelists with only ES's elements are written byte for byte as ES does (Batocera study, A4[^batocera]) |
+| `updateGamelist` (`Gamelist.cpp:293-320`[^es-gamelist]) | only the entries of the changed file's tag are removed: a game listed as a `<folder>` (or a folder as a `<game>`) keeps that entry next to the new one, and since the folders load after the games, it replaces the game's metadata at the next start: every change (play count, favorite, edit) is lost | the file's entries of both tags are removed (merged into the one written, see "Duplicate entries"), as Batocera removes the file's entry whatever its tag; ES's "no `<path>` child" error is still logged for the entries of the pass's tag only |
 | `updateGamelist` writes (`Gamelist.cpp:348, 373-377`[^es-gamelist]) | `save_file` / `std::ofstream` truncate the file in place: a power cut during the save leaves a truncated file ES then refuses to update; two `AsyncFileIO` writes of the same path run at once, the older content may land last | `Document::save_file` / `write_file_atomic` (temporary file, sync, rename; a failed write or sync of the data, a full disk say, leaves the file untouched and is reported: only a folder or file system refusing the temporary file, its permissions or the rename falls back to writing in place); each write of a path first joins the pending write of that path |
 | `writeExampleConfig` (`SystemData.cpp:395`[^es-systemdata]) | written in place | `write_file_atomic` |
 | `loadConfig` with `AsyncFileIO` (`SystemData.cpp:263-265`[^es-systemdata], `Gamelist.cpp:345-377`[^es-gamelist]) | `deleteSystems` queues the systems' "on exit" writes, then the gamelists are read at once: on a slow card the old file is read (and the writer then removes the recovery entries), so a later save writes the stale entries back | `parse_gamelist` first joins the pending write of that system's gamelist (either path it is written to); nothing but a lock when no write is pending |
