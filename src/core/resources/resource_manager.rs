@@ -71,11 +71,13 @@ impl Drop for Walk {
 /// `<cwd>/resources/foo`; any other path is returned unmodified.
 ///
 /// On a Batocera installation the first folder is Batocera's configuration
-/// folder's `resources`, and Batocera's own resources
-/// (`/usr/share/emulationstation/resources`) come after the binary's.
-/// Deviation: Batocera looks in its program folder before the binary's;
-/// MiSTerStation's own resources (fonts, translations, help images) must
-/// win over Batocera ES's, so they come first.
+/// folder's `resources`, then, for the images (`.svg`, `.png`, `.jpg`),
+/// Batocera's own resources (`/usr/share/emulationstation/resources`)
+/// before the binary's, as Batocera looks them up: its menus, switches,
+/// arrows, stars, help and battery icons look as in Batocera. Deviation:
+/// MiSTerStation's other resources (fonts, translations, shaders, data
+/// files) and its identity images ([`OWN_IMAGES`]) come before Batocera
+/// ES's, which they must win over.
 pub fn get_resource_path(path: &str) -> String {
     if !path.starts_with(":/") {
         // not a resource, return unmodified path
@@ -90,6 +92,21 @@ pub fn get_resource_path(path: &str) -> String {
         program.as_deref(),
         &file_system_util::get_cwd_path(),
     )
+}
+
+/// The images of MiSTerStation's identity, never taken from Batocera's
+/// resources (the loading screen's logo, the window icon).
+const OWN_IMAGES: [&str; 2] = ["splash.svg", "window_icon_256.png"];
+
+/// Whether the resource `rest` (the path after `:/`) is looked up in
+/// Batocera's program folder before the binary's: the images, but
+/// MiSTerStation's [`OWN_IMAGES`].
+fn batocera_first(rest: &str) -> bool {
+    let ext = rest.rsplit_once('.').map_or("", |(_, e)| e);
+    ["svg", "png", "jpg"]
+        .iter()
+        .any(|e| ext.eq_ignore_ascii_case(e))
+        && !OWN_IMAGES.contains(&rest)
 }
 
 /// [`get_resource_path`] with explicit configuration, exe, program data
@@ -109,6 +126,17 @@ fn resource_path_in(
             return test;
         }
 
+        let program = program.filter(|p| *p != exe);
+        let program_first = program.is_some() && batocera_first(rest);
+
+        // Batocera's program folder, first for its images
+        if program_first && let Some(program) = program {
+            let test = format!("{program}/resources/{rest}");
+            if file_system_util::exists(&test) {
+                return test;
+            }
+        }
+
         // check in exepath
         let test = format!("{exe}/resources/{rest}");
         if file_system_util::exists(&test) {
@@ -116,7 +144,7 @@ fn resource_path_in(
         }
 
         // Batocera's program folder
-        if let Some(program) = program.filter(|p| *p != exe) {
+        if !program_first && let Some(program) = program {
             let test = format!("{program}/resources/{rest}");
             if file_system_util::exists(&test) {
                 return test;
@@ -296,18 +324,35 @@ mod tests {
         assert_eq!(find("/tmp/x.png"), "/tmp/x.png");
         assert_eq!(find(""), "");
 
-        // Batocera: its program folder's resources after the binary's
+        // Batocera: its program folder's resources after the binary's,
+        // but its images (menu switches and arrows, stars, help icons)
+        // before, except MiSTerStation's identity images
         let program = format!("{root}/usr/share/emulationstation");
         let program_res = format!("{program}/resources");
-        std::fs::create_dir_all(&program_res).unwrap();
+        std::fs::create_dir_all(format!("{program_res}/help")).unwrap();
+        std::fs::create_dir_all(format!("{exe_res}/help")).unwrap();
         for f in ["all.txt", "exe_cwd.txt", "program.txt"] {
             std::fs::write(format!("{program_res}/{f}"), f).unwrap();
+        }
+        for f in ["on.svg", "help/buttons_south.svg", "star.PNG", "splash.svg"] {
+            std::fs::write(format!("{program_res}/{f}"), f).unwrap();
+            std::fs::write(format!("{exe_res}/{f}"), f).unwrap();
         }
         let find = |p: &str| resource_path_in(p, &user_es, &exe, Some(&program), &cwd);
         assert_eq!(find(":/all.txt"), format!("{home_res}/all.txt"));
         assert_eq!(find(":/exe_cwd.txt"), format!("{exe_res}/exe_cwd.txt"));
         assert_eq!(find(":/program.txt"), format!("{program_res}/program.txt"));
         assert_eq!(find(":/cwd.txt"), format!("{cwd_res}/cwd.txt"));
+        assert_eq!(find(":/on.svg"), format!("{program_res}/on.svg"));
+        assert_eq!(
+            find(":/help/buttons_south.svg"),
+            format!("{program_res}/help/buttons_south.svg")
+        );
+        assert_eq!(find(":/star.PNG"), format!("{program_res}/star.PNG"));
+        assert_eq!(find(":/splash.svg"), format!("{exe_res}/splash.svg"));
+        // elsewhere the binary's
+        let find = |p: &str| resource_path_in(p, &user_es, &exe, None, &cwd);
+        assert_eq!(find(":/on.svg"), format!("{exe_res}/on.svg"));
     }
 
     #[test]
