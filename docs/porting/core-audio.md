@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T21:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -211,8 +211,34 @@ mixing state out for the chunk and puts it back), so pausing, resuming
 or querying a device never waits for a callback reading a file (the
 music on a slow disk). Non-blocking sinks
 (MrAudio, null) are paced on the monotonic clock with one chunk queued
-ahead. Closing does not block the UI: the thread drains (ALSA `DRAIN`) and
-exits, and the next open joins it first.
+ahead; MrAudio asks for less (`PcmSink::max_queued`, 4000 frames, 83
+ms) and is written in pieces of half that, each once at most that half
+is left to play: `alsa.sv` reads faster than 48 kHz (`hurryup`, +64 Hz
+and more) once 16 KiB (4096 frames) are queued and until less than 1 KiB
+is left, which ran the FPGA ahead of the writer's clock (2026-11-11; the
+queue was one to two chunks, 93 to 186 ms, so it always hurried). Menu
+sounds on MiSTer are heard that much earlier; the writer's margin
+before an underrun is 42 ms instead of 93 (still to measure on a
+DE10-Nano with the music decoding). Closing does not block the UI: the
+thread drains (ALSA `DRAIN`) and exits, and the next open joins it first.
+
+**When a chunk is heard** (not in SDL, 2026-11-11): every backend tells
+the callback when the first frame of the chunk it fills will be heard,
+`audio::chunk_play_time()` (a thread-local set on the audio thread before
+the call), which the FFmpeg player synchronizes its picture on (see the
+[video notes](core-video.md), "Audio and picture sync"):
+
+* SDL: the callback's time plus two chunks (`2 * samples / freq`, 186 ms
+  for ES's spec). SDL has no call for it; its ALSA backend opens the
+  hardware with a period of `samples` frames and two periods and calls
+  back right after a write returned, with the buffer full (read on the
+  Raspberry Pi 4: 4096 and 8192 frames); ffplay assumes the same of every
+  SDL backend. A late callback only makes the estimate later.
+* native: the chunk's start, now plus the hardware's delay for ALSA
+  (`SNDRV_PCM_IOCTL_DELAY`, once per chunk) or the pacing clock's
+  position (start plus frames written) for MrAudio and the null device,
+  plus, for each call, the client's samples already queued before it in
+  the chunk.
 
 The output is **shared**: a device opened while the writer thread runs
 (the FFmpeg video player's, beside `AudioManager`'s) becomes another
@@ -260,7 +286,8 @@ HPS path is the `MiSTer-audio-spi` driver (`CONFIG_SND_MISTER_AUDIO=y`)
   ALSA support (the template's default), the menu core included.
 
 Hence the MrAudio backend: resample 44.1 to 48 kHz, pace writes on the
-clock, write 10 ms of silence at open (absorbed by the first-data jump).
+clock with less than 16 KiB queued (see "Output backends"), write 10 ms
+of silence at open (absorbed by the first-data jump).
 Main_MiSTer itself never opens `/dev/MrAudio` (no reference in its
 sources), and the MiSTer root filesystem ships no `asound.conf` routing
 ALSA's default device to it.
@@ -581,6 +608,12 @@ Marked `// ES bug fixed:` in the code.
   MiSTer state tracked from the saves and the second after a command.
 * `cargo test --features sdl-bundled`: byte-exact comparison with SDL
   2.26.4 (see [SDL ports](#sdl-ports)).
+* Play times (`threaded.rs`, `sdl.rs`): a chunk heard after the ALSA
+  delay or at the pacing clock's position, never before now; each call of
+  a callback after the samples it queued; a sink wanting less than a
+  chunk queued written in pieces; SDL's two-chunk latency. Measured end
+  to end through the FFmpeg player on a Raspberry Pi 4 (see the [video
+  notes](core-video.md), "Audio and picture sync").
 * Music (`cargo test`): the shared output mixing two devices; WAV
   streaming (PCM 8/16/24, float, unsupported codecs), mono / multichannel
   to stereo, resampling, decoding errors ending a song; with `music`, the

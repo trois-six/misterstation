@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T21:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -127,8 +127,9 @@ configuration as ES builds that file.
   at 320x240: an `mmap`, a `munmap` and about 75 page faults each); see
   [Performance](#performance).
 * Pacing (`pacing.rs`): the UI thread shows the newest queued picture whose
-  PTS the clock reached; the clock starts with the first picture and
-  restarts at each loop. The decoder skips the conversion of pictures
+  PTS the clock reached (one UI frame early); the clock starts with the
+  first picture, restarts at each loop and, with sound, follows the sound
+  (see "Audio and picture sync"). The decoder skips the conversion of pictures
   already more than 40 ms late (at most 4 in a row), so a slow CPU drops
   pictures instead of drifting.
 * Looping: at the end of the file the session reports `Ended`;
@@ -158,11 +159,9 @@ configuration as ES builds that file.
     writer thread mixes it with `AudioManager`'s (see the [audio
     notes](core-audio.md), "Output backends").
 
-  It starts with the first picture: on `AudioManager`'s device (4096
-  frames, 93 ms per chunk) the first chunk after the start drops the
-  sound already due (the time since the start plus one chunk, the one the
-  device plays before), so that the sound is not up to two chunks late.
-  A playing ring that nothing drained for 500 ms (the music's callback
+  Sync (2026-11-11, see "Audio and picture sync" below): the picture
+  follows the sound as it is heard, as VLC's and ffplay's do. A playing
+  ring that nothing drained for 500 ms (the music's callback
   stalled on a slow disk, a device lost) drops its oldest samples instead
   of holding the decoder, so the picture goes on. See "ES bugs fixed" for
   why the second SDL device went.
@@ -175,6 +174,91 @@ configuration as ES builds that file.
   Rust side does not depend on FFmpeg's struct layouts (which change
   between major versions); `build.rs` compiles it with the `cc` crate
   against the FFmpeg headers it finds.
+
+### Audio and picture sync
+
+The first version started the sound with the first picture and let both
+run on their own clocks: on the Raspberry Pi 4 the sound was 146 to 188
+ms late (measured below), in every mode. Two causes:
+
+* the output's latency: a chunk mixed by `AudioManager`'s callback is
+  heard two chunks (186 ms) later, SDL's ALSA backend opening the
+  hardware with two periods of the 4096-frame spec (read on the board:
+  `period_size 4096`, `buffer_size 8192`) and calling back as soon as a
+  write returned; the start only compensated one chunk;
+* the decoder only ran 3 pictures (100 ms) ahead of the clock, and an
+  interleaved file has its sound no further ahead than its pictures: the
+  output, which takes the sound 186 ms plus a chunk ahead of the picture,
+  ran dry every chunk and the sound slipped until the ring held a chunk
+  when asked, about 150 ms behind.
+
+How it works now:
+
+* every output tells its callback when the chunk it fills will be heard
+  (`audio::chunk_play_time`): the callback's time plus two chunks on SDL
+  (exact for its ALSA backend; ffplay assumes the same of every SDL
+  backend), the ALSA delay (`SNDRV_PCM_IOCTL_DELAY`) for the native ALSA
+  output, the writer's pacing clock for MrAudio and the null device, plus
+  the client's samples already queued in the writer's chunk (see the
+  [audio notes](core-audio.md), "Output backends");
+* the `AudioRing` keeps the timeline of its sound (the PTS of the first
+  frame pushed after a clear, then frame by frame) and records, for each
+  chunk taken, when its first PTS is heard; its clock is the earliest of
+  the last 8 (a callback that ran late, or a chunk mixed while SDL was
+  filling its buffer, is heard earlier than estimated, never later);
+* the picture's clock (`pacing.rs`) follows it: at once when more than
+  100 ms off, a quarter of the way per frame otherwise. The first picture
+  of a playback waits for its sound (at most 500 ms): about 0.2 s on SDL,
+  during the video's fade-in, where VLC also prerolls, instead of the
+  first 0.2 s of sound being dropped. After a pause the sound joins the
+  picture instead (silence first, or the part already due dropped);
+* sound the decoder did not provide in time is replaced with silence and
+  dropped when it arrives (VLC drops late audio blocks): a slow decoder
+  costs sound, not sync;
+* with its picture queue full, the decoder reads the file ahead for the
+  sound (the video packets wait in the shim's queue of 128, moved without
+  copy) until the ring holds 0.5 s;
+* a picture is taken one UI frame before its time (the running average
+  of the UI's frame interval, 25 to 500 fps), since it is seen a frame
+  later (the end of the render, the next vertical blank);
+* both streams' timestamps count from the file's start
+  (`AVFormatContext.start_time`), not each from its own.
+
+Measured on the Raspberry Pi 4 (Raspberry Pi OS Lite trixie, vc4 HDMI
+ALSA without a sound server, SDL 2.32.4, `scripts/build-aarch64.sh`
+build) with a 10 s clip (30 fps, AAC 48 kHz) flashing white with a 1 kHz
+beep on the same frame every 2 s: the beep's onset in a capture of the
+`snd-aloop` loopback the app played into (same 4096/8192-frame ALSA
+setup as the HDMI device, 1.5 ms capture periods), the flash polled in
+`/dev/fb0` (fbdev) or in the scanned-out DRM buffer (GLES) every 0.3 ms,
+both on `CLOCK_MONOTONIC`; 15 to 23 flashes per run over 3 to 4 loops.
+Positive: the sound is late.
+
+| Mode | Before: mean (min, max) | After: mean (min, max) |
+|---|---|---|
+| fbdev, music | +163.6 ms (+146.2, +177.1) | +3.4 ms (-3.6, +10.6) |
+| fbdev, no music | +170.9 ms (+157.0, +187.8) | +4.7 ms (-3.5, +11.9) |
+| GLES, music | +165.2 ms (+155.1, +173.2) | -3.0 ms (-12.8, +5.3) |
+| GLES, no music | +170.8 ms (+154.1, +181.4) | -3.5 ms (-11.1, +2.1) |
+| fbdev, paused 3 s under a menu | | +4.2 ms (-3.7, +11.6) |
+| GLES, random video screensaver | | -1.8 ms (-9.0, +6.5) |
+| MiSTer path (no `sdl`, MrAudio emulated) | | +14.4 ms (+6.0, +21.0) |
+
+The first flash of a playback is as close as the others. Before, the
+sound also drifted 20 to 30 ms later within each loop (the decoder's
+underruns); now the spread is the UI's frame (16.7 ms). The MiSTer row
+ran a build without SDL on the board, `/dev/MrAudio` being a FIFO read at
+48 kHz into the loopback by a small reader: its 10 ms of silence written
+at open (absorbed by the FPGA after a core load only) explain most of the
+offset. What the TV adds (its picture processing, its HDMI audio) is not
+measured.
+
+Cost: per UI frame, one more lock of the ring and the earliest of 8
+anchors; per output chunk, one anchor recorded; the read-ahead holds up
+to 128 compressed video packets (their data is the demuxer's, moved, a
+few tens of KiB for a snap) and 0.5 s of the 2 s ring that already
+existed. No allocation per frame or chunk; the shim's 128 empty packets
+(about 13 KiB) are allocated with the audio decoder.
 
 ## Static FFmpeg for the DE10-Nano and the Raspberry Pi
 
@@ -279,7 +363,7 @@ one 800 MHz core (44.1 kHz on SDL builds: a little less). It replaces a
 second SDL device and its thread (and on SDL's side a second conversion
 pass). The DE10-Nano (no `sdl`) keeps its 48 kHz client of the native
 writer thread, whose saturated sum costs the same order per sample. The
-start's drop is one index move.
+sync's cost is in "Audio and picture sync".
 
 ## Preserved quirks
 
@@ -412,7 +496,12 @@ resampled; the clock starts at the first picture shown).
 * To check on the Raspberry Pi's TV (vc4 HDMI, no sound server): music
   ducked and the snap's sound heard together in the video view and the
   random-video screensaver, in both the fbdev and the SDL/GLES modes,
-  and the sound's start in sync with the picture.
+  and lip sync by eye and ear (measured at the outputs: within 12 ms,
+  see "Audio and picture sync"; the TV's own delays are not).
+* To measure on a DE10-Nano: the MiSTer path's sync through the real
+  `/dev/MrAudio` (emulated on the Raspberry Pi: +14 ms), and the
+  writer's margin with less than 16 KiB queued (no underrun while the
+  music decodes on the Cortex-A9).
 
 ## Verification
 
@@ -434,9 +523,12 @@ resampled; the clock starts at the first picture shown).
   end to end against the VLC component's behavior (asynchronous parse,
   max size, fade, loop, screensaver scaling, subtitles), on x86 and on
   armv7 under qemu with the static FFmpeg.
-* `audio_out.rs`: the ring mixed into a chunk (saturated add, the start's
-  drop, nothing dropped by a resume's `pull`), a playing ring nothing
-  drains dropping its oldest samples, and on a fake output refusing a
+* `audio_out.rs`: the ring mixed into a chunk (saturated add, from its
+  first frame), its clock (waiting, then when a PTS is heard, the
+  earliest of the last chunks), late sound dropped instead of played
+  late, a resumed sound joining the picture (silence, or the due part
+  dropped), a playing ring nothing drains dropping its oldest samples
+  (its timeline moving past them), and on a fake output refusing a
   second open a video's sound and `AudioManager`'s sounds played mixed
   (`video_sound_and_sounds_share_an_exclusive_output`: `AudioManager`'s
   device with `sdl`, the native writer thread without);
