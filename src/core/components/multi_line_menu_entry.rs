@@ -164,7 +164,12 @@ impl MultiLineMenuEntry {
         self.text.set_size(w, h0);
         self.substring.set_position(0.0, h0, 0.0);
         if self.multi_line {
-            self.substring.set_size(w, h1);
+            // Batocera's TextComponent wraps at its width in whole pixels
+            // (`int sx` of `buildTextCache`): a word ending less than a
+            // pixel inside the fractional width (the row's width less its
+            // option list's) goes to the next line, as on Batocera, rather
+            // than touching the value next to it
+            self.substring.set_size(w.trunc(), h1);
         } else {
             // one line, cut with "..." (the cell is 10 % taller than the
             // line, which would let the text wrap)
@@ -476,6 +481,32 @@ mod tests {
         // no description: a label line
         e.set_description("");
         assert_eq!(e.get_size(), Vec2::new(200.0, th));
+    }
+
+    /// Batocera wraps a description at its width in whole pixels: a word
+    /// ending in the last fraction of a pixel goes to the next line (the
+    /// keyboard variant's description next to "‹ AUCUN ›" on a cabinet:
+    /// "pour" touched the arrow).
+    #[test]
+    fn multi_line_description_wraps_at_whole_pixels() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let (_, small) = fonts();
+        let desc = "aaa bbb ccc";
+        let w = small.size_text("aaa bbb", 1.5).x;
+        assert_eq!(w, w.trunc());
+        let mut e = MultiLineMenuEntry::new("LABEL", desc, true);
+        e.set_size(w + 0.5, 0.0);
+        let (_, sub) = e.texts();
+        assert_eq!(sub.get_size().x, w);
+        // "bbb" ends exactly at the whole-pixel width: it goes down
+        let cache = sub.text_cache().unwrap();
+        assert_eq!(
+            cache.metrics.size,
+            small.size_text(&small.wrap_text(desc, w), 1.5)
+        );
+        assert_eq!(small.wrap_text(desc, w), "aaa \nbbb ccc");
+        assert_eq!(small.wrap_text(desc, w + 0.5), "aaa bbb \nccc");
     }
 
     #[test]
