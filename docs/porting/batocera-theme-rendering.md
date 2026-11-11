@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -23,6 +23,9 @@ sources:
   - { id: batocera-image, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ImageComponent.cpp, title: Batocera ImageComponent.cpp }
   - { id: batocera-playlists, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/playlists, title: "Batocera es-core/src/playlists (AnimatedGifPlaylist, M3uPlaylist)" }
   - { id: batocera-gridtile, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/GridTileComponent.cpp, title: Batocera GridTileComponent.cpp }
+  - { id: batocera43-gridtile, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/GridTileComponent.cpp, title: "Batocera 43.1 GridTileComponent.cpp (resize, renderContent, setImage, GridTextProperties)" }
+  - { id: batocera43-imagegrid, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageGridComponent.h, title: "Batocera 43.1 ImageGridComponent.h (render, applyTheme, loadTile)" }
+  - { id: batocera43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (setHelpPrompts)" }
   - { id: carbon, resource: https://github.com/fabricecaruso/es-theme-carbon/tree/b921e1734d88d6bc7b9e8cb97dd8f8b91ba2058a, title: "Batocera's carbon theme" }
   - { id: batocera-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/MenuComponent.cpp, title: Batocera MenuComponent.cpp }
   - { id: batocera-gles20, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/renderers/Renderer_GLES20.cpp, title: "Batocera Renderer_GLES20.cpp (postProcessShader)" }
@@ -657,6 +660,36 @@ columns = round(rows x proportion / cell). Carbon's `Icons` view
 gridtile's size). `batocera` themes only
 (`image_grid_component::batocera_auto_layout`).
 
+The grid itself, with a `batocera` theme, as Batocera's
+`ImageGridComponent`[^batocera43-imagegrid]: its `zIndex` places it among
+the view's elements (decision C15: ES's second `applyTheme` pass, for the
+size, resets the z-index to the default; Batocera's applies the z-index
+too and leaves the visibility the first pass set), a hidden grid draws
+nothing, and the selected tile is drawn inside the grid's clip rectangle
+(ES draws it last, unclipped). Alekfull-ARTFLIX's `CoinOps Details` view
+puts its vertical strip of marquees (z-index 8) under the info panel's
+bar (an image at 9); with ES's default z-index (20) the strip's tiles
+were drawn over the panel.
+
+Default images, as Batocera's `mIsDefaultImage`[^batocera43-gridtile]
+(a tile showing `:/cartridge.svg` or `:/folder.svg`, the grid's default
+pictures when the theme gives no `gameImage` / `folderImage`): the image
+is fitted (`maxSize`), never cropped by `minSize` nor clipped, 90 % of the
+image area's width (centered) and square-cornered when `gridtile.image`
+is themed; the label is shown whatever the theme says of it, and when the
+theme hides it (a `gridtile` text of height 0, like ARTFLIX's strip, or
+`visible` false) or has none, the name is drawn in white (glow
+`00000010`, 2 px) in the tile's box from 10 % / 20 % of its size, 80 % x
+70 % (ARTFLIX's `10-Yard Fight [nes]` over the cartridge). A theme
+without a `gridtile` text gets that label only for a tile showing a
+default image (made then; Batocera makes one per tile).
+
+A grid of marquees (`imageSource` `marquee`) shows the thumbnail of a
+game without a marquee, as Batocera's `GridGameListView::getImagePath`
+(ES's shows the default picture). The other image sources of Batocera
+(`fanart`, `titleshot`, `boxart`, `cartridge`, `mix`, `marqueeortext`)
+are not ported: the grid reads them as `thumbnail`.
+
 ## Video pictures
 
 `roundCorners` and `saturation` of a `video` element[^batocera-video]
@@ -1012,9 +1045,9 @@ nothing is left once it ends.
 | Save-state picker | slides up from the bottom edge, fading in | every theme (Batocera's panel) |
 | Image and document viewer | rises from the bottom edge with a zoom and a fade | every theme (Batocera's viewer) |
 
-On a Batocera installation these behaviors, the blinking cursor, RESET
-and the small-screen slider below apply with every theme, RetroPie
-themes included, as in Batocera (owner's decision;
+On a Batocera installation these behaviors, the blinking cursor, RESET,
+the small-screen slider and the help bar's order below apply with every
+theme, RetroPie themes included, as in Batocera (owner's decision;
 `menu_theme::batocera_menu_behaviors`), and Batocera's `FontScale`
 scales every font but the menu theme's (1.31 below 720 output lines, 1.5
 below 320; 1 elsewhere): see the
@@ -1027,6 +1060,16 @@ ignore their opacity); the keyboard's key boxes don't fade. A
 `menuShader` layer is computed once at the menu's place at rest and
 drawn stretched over the zooming or moving frame (as for the zooming
 popups), not at every step.
+
+The help bar's order (`Window::setHelpPrompts`[^batocera43-window]):
+Batocera sorts the prompts by its confirm button (`BUTTON_OK`) where ES
+has `a`, and its cancel button (`BUTTON_BACK`) after the shoulders, just
+before START and SELECT (ES: `a`, `b` together). On a Batocera
+installation (confirm `b`, cancel `a`) a game list's bar reads OPTIONS,
+MENU, BACK, SEARCH/RANDOM, SAVE STATES/FAVORITE, GAME OPTIONS (HOLD),
+CHOOSE, as Batocera 43.1 shows it (ES's order put BACK just before
+CHOOSE). Only bars with an `a` or `b` prompt read the switch
+(`window_impl::set_help_prompts`).
 
 The text cursor (`TextEditComponent`[^batocera-text-edit], with a
 `batocera` theme): it blinks while editing (shown for the first 500 ms of
@@ -1283,7 +1326,9 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 | Animated images | the file read, the first frame decoded (a 320x240 GIF: about 2 to 5 ms) | 0 | per frame change: one frame decoded and composited (320x240: 2 to 5 ms), the texture updated (`w x h` pixels), the image's area redrawn; memory: the file, the canvas and the frame buffer (about `2 x w x h x 4` bytes) plus the texture, counted in `MaxVRAM`; 0 while not drawn |
 | `.m3u` playlists | the list read and its images `stat`ed once | 0 | one texture switch per delay (10 s by default), a load the first time each image shows; 0 while not drawn |
 | `shared` false | 0 | 0 | one more texture of the file |
-| Grid tile parts | a component per themed part and tile | layout of the changed tiles, setters only on changed values | the parts drawn; labels with glow rasterized once per text |
+| Grid tile parts | a component per themed part and tile | layout of the changed tiles, setters only on changed values; a theme without `gridtile` text: the name kept in the tile (a string), a label made the first time the tile shows a default image | the parts drawn; labels with glow rasterized once per text |
+| Grid `zIndex`, clipped selection, marquee fallback | 0 | a game without a marquee: its thumbnail path looked up (metadata, local art cached) when the list is filled | 0 (the clip rectangle popped after the selected tile instead of before) |
+| Help bar order | 0 | per help bar with an `a` or `b` prompt: one flag and two button lookups | 0 |
 | Video `minSize`, `<shader>` tint | 0 | 0 | a texture coordinate crop; the tint: one pass over each picture with the other picture effects (FFmpeg: on the decoder thread, about 1 ms per 320x240 picture) |
 | Video `linearSmooth` | 0 | 0 | the scaler outputs the drawn size: a 320x240 video in a 640x480 box converts 4 times the pixels on the decoder thread (FFmpeg, bilinear; libVLC: its own threads, a buffer and texture of the drawn size), the renderer copies instead of magnifying |
 | Video and image `pixelate` | 0 | images: baked once | videos: one pass per picture with the other picture effects, whole rows copied (`memcpy`) and the first row of each cell read texel by texel (320x240: well under 0.5 ms on the decoder thread) |
@@ -1397,6 +1442,14 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 ## Batocera bugs fixed and quirks kept
 
+* Bug fixed: Batocera's grid tile label (`GridTextProperties`[^batocera43-gridtile])
+  leaves `autoScroll` uninitialized, so without `singleLineScroll` a label
+  scrolls on one line (`singleLineScroll` true) or wraps depending on the
+  memory its tile was made in: on the owner's cabinet carbon's grid showed
+  the selected `S.C.A.T. : Special Cybernetic Attack Team [nes]` on one
+  scrolling line and the other long names on two. Without
+  `singleLineScroll` the label does not scroll here: it wraps over two
+  lines when its box holds 1.8 lines, selected or not.
 * Bug fixed: Batocera's text list fades the selector rectangle and the
   glow with its opacity but not the texts nor the selector image, which
   stayed opaque while the list faded; they fade too.
@@ -1639,3 +1692,6 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera43-imageio]: Batocera 43.1 ImageIO.cpp (loadFromMemoryRGBA32, adjustPictureSize)
 [^batocera43-texturedata]: Batocera 43.1 TextureData.cpp (initImageFromMemory, setMaxSize, isMaxSizeValid)
 [^batocera43-themedata]: Batocera 43.1 ThemeData.cpp (createExtraComponent, makeExtras)
+[^batocera43-gridtile]: Batocera 43.1 GridTileComponent.cpp (resize, renderContent, setImage, GridTextProperties)
+[^batocera43-imagegrid]: Batocera 43.1 ImageGridComponent.h (render, applyTheme, loadTile)
+[^batocera43-window]: Batocera 43.1 Window.cpp (setHelpPrompts)

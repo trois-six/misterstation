@@ -81,7 +81,11 @@ Batocera-dialect themes[^theme].
   screen ratio, BACK, A's hold action, OPTIONS, X (SAVESTATES/FAVORITE,
   GAME OPTIONS/FAVORITE or FAVORITE), Y SEARCH/RANDOM. Until the game menu
   (G-1) registers itself, A's prompt is ES's LAUNCH (the hold does nothing
-  then).
+  then). The help bar sorts them by Batocera's order on a Batocera
+  installation or with a `batocera` theme (OPTIONS, MENU, BACK,
+  SEARCH/RANDOM, X, the confirm button's hold, CHOOSE), by ES's elsewhere
+  (`b` then `a`, before CHOOSE): see the
+  [theme rendering notes](batocera-theme-rendering.md), "Menu behaviors".
 * Letters (M21, N3): the first character upper-cased with the Unicode
   table (F3), the initial consonant of a Hangul syllable, a Hangul
   consonant itself; Hangul vowels have no letter. Batocera bug fixed: it
