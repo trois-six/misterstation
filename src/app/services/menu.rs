@@ -87,17 +87,18 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
         Some(enabled.clone()),
         None,
         false,
-        false,
+        true,
     );
 
     let public = switch(settings::get_bool_or(PUBLIC_WEB_ACCESS, false));
     s.add_with_description(
         tr("ENABLE PUBLIC WEB API ACCESS"),
-        &format!("Allow public web access API using {url}"),
+        // Batocera's msgid
+        &locale::fmt(tr("Allow public web access API using {}"), &[&url]),
         Some(public.clone()),
         None,
         false,
-        false,
+        true,
     );
 
     let token = Rc::new(RefCell::new(settings::get_string_or(WEB_API_TOKEN, "")));
@@ -122,7 +123,7 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
         Some(destructive.clone()),
         None,
         false,
-        false,
+        true,
     );
 
     let switches = [enabled.clone(), public.clone(), destructive.clone()];

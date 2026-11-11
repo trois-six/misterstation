@@ -89,7 +89,7 @@ pub(in super::super) fn open_system_settings() {
         Some(power_saver_list.clone()),
         None,
         false,
-        false,
+        true,
     );
     s.add_save_func(move || {
         let selected = power_saver_list.borrow().get_selected();
@@ -297,7 +297,7 @@ fn add_keyboard_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         Some(keyboard_layout.clone()),
         None,
         false,
-        false,
+        true,
     );
     s.add_with_description(
         tr("KEYBOARD VARIANT"),
@@ -305,7 +305,7 @@ fn add_keyboard_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
         Some(keyboard_variant.clone()),
         None,
         false,
-        false,
+        true,
     );
 
     let f = flags.clone();
@@ -338,7 +338,7 @@ fn add_ui_mode_row(s: &mut GuiSettings) {
         Some(ui_mode_selection.clone()),
         None,
         false,
-        false,
+        true,
     );
     s.add_save_func(move || {
         let selected_mode = ui_mode_selection.borrow().get_selected();
@@ -421,7 +421,7 @@ fn add_video_rows(s: &mut GuiSettings, flags: &MenuFlagsRef) {
             Some(video_mode.clone()),
             None,
             false,
-            false,
+            true,
         );
         s.add_save_func(move || {
             system_conf::set("es.resolution", &video_mode.borrow().get_selected());
@@ -525,7 +525,7 @@ fn add_audio_rows(s: &mut GuiSettings) {
             Some(options.clone()),
             None,
             false,
-            false,
+            true,
         );
         s.add_save_func(move || {
             let chosen = options.borrow().get_selected();
@@ -794,7 +794,7 @@ fn open_security_settings(parent_flags: MenuFlagsRef) {
         Some(security.clone()),
         None,
         false,
-        false,
+        true,
     );
     s.add_with_label(
         tr("ROOT PASSWORD"),

@@ -146,7 +146,7 @@ fn add_auto_list(
     if description.is_empty() {
         s.add_with_label(title, list.clone());
     } else {
-        s.add_with_description(title, description, Some(list.clone()), None, false, false);
+        s.add_with_description(title, description, Some(list.clone()), None, false, true);
     }
     s.add_save_func(move || {
         let selected = list.borrow().get_selected();
@@ -217,7 +217,7 @@ pub(super) fn open_decorations(sets: Rc<Vec<DecorationSetInfo>>) {
         Some(resize_tattoo.clone()),
         None,
         false,
-        false,
+        true,
     );
     s.add_save_func(move || {
         let state = resize_tattoo.borrow().get_state();

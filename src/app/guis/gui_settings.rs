@@ -835,13 +835,15 @@ impl GuiSettings {
         comp
     }
 
-    /// `addWithDescription` when there is a description, `addWithLabel`
+    /// `addWithDescription(title, description, comp)` when there is a
+    /// description (Batocera's three-argument form: the description wraps
+    /// to as many lines as it needs, `multiLine`), `addWithLabel`
     /// otherwise.
     pub fn add_labelled(&mut self, title: &str, description: &str, comp: ComponentRef) {
         if description.is_empty() {
             self.add_with_label(title, comp);
         } else {
-            self.add_with_description(title, description, Some(comp), None, false, false);
+            self.add_with_description(title, description, Some(comp), None, false, true);
         }
     }
 
@@ -1297,18 +1299,20 @@ mod tests {
             Some(Rc::new(move || c.set(c.get() + 1))),
         );
         assert!(switch.borrow().get_state());
-        // a description row: the entry, then the switch
+        // a description row: the entry, then the switch; Batocera's
+        // `addWithDescription(title, description, comp)`: the description
+        // wraps (multiLine)
         {
             let menu = s.menu().borrow();
             let list = menu.list().borrow();
             let row = &list.ilist().entries[0].data;
-            assert!(
-                row.elements[0]
-                    .component
-                    .borrow()
-                    .as_any()
-                    .is::<crate::core::components::multi_line_menu_entry::MultiLineMenuEntry>()
-            );
+            let entry = row.elements[0].component.borrow();
+            let entry = entry
+                .as_any()
+                .downcast_ref::<crate::core::components::multi_line_menu_entry::MultiLineMenuEntry>(
+                )
+                .expect("a description entry");
+            assert!(entry.is_multi_line());
         }
         window::push_gui(gui_component::make(s));
         window::flush_deferred();

@@ -64,7 +64,7 @@ pub(super) fn open_dmd_settings() {
         Some(server.clone()),
         None,
         false,
-        false,
+        true,
     );
 
     // format
@@ -80,7 +80,7 @@ pub(super) fn open_dmd_settings() {
         Some(format.clone()),
         None,
         false,
-        false,
+        true,
     );
 
     s.add_group("ZEDMD");
@@ -262,7 +262,7 @@ fn add_screen_rows(
             Some(video_mode.clone()),
             None,
             false,
-            false,
+            true,
         );
         let er = exit_reboot.clone();
         save_conf_on_change(s, video_mode, format!("es.{option}"), move || er.set(true));

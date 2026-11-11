@@ -161,7 +161,7 @@ fn add_conf_option_list(
     if description.is_empty() {
         s.add_with_label(title, list.clone());
     } else {
-        s.add_with_description(title, description, Some(list.clone()), None, false, false);
+        s.add_with_description(title, description, Some(list.clone()), None, false, true);
     }
     s.add_save_func(move || {
         system_conf::set(key, &list.borrow().get_selected());
@@ -327,7 +327,7 @@ fn open_games_settings() {
         Some(autosave.clone()),
         None,
         false,
-        false,
+        true,
     );
     s.add_save_func(move || {
         system_conf::set(
@@ -378,7 +378,7 @@ fn open_games_settings() {
             Some(ratio.clone()),
             None,
             false,
-            false,
+            true,
         );
         s.add_save_func(move || {
             system_conf::set("global.ratio", &ratio.borrow().get_selected());
@@ -395,7 +395,7 @@ fn open_games_settings() {
             Some(video_mode.clone()),
             None,
             false,
-            false,
+            true,
         );
         s.add_save_func(move || {
             system_conf::set("global.videomode", &video_mode.borrow().get_selected());
@@ -597,7 +597,7 @@ fn open_latency_reduction_configuration(config_name: &'static str) {
     for (title, description, option, values) in rows {
         let key = format!("{config_name}.{option}");
         let list = option_list(title, &values, &system_conf::get(&key));
-        s.add_with_description(title, description, Some(list.clone()), None, false, false);
+        s.add_with_description(title, description, Some(list.clone()), None, false, true);
         s.add_save_func(move || {
             system_conf::set(&key, &list.borrow().get_selected());
         });
