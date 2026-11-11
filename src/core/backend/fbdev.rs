@@ -528,8 +528,15 @@ impl VsyncWaits {
                 }
             }
             // A signal (the MiSTer's SIGUSR1 / SIGTERM handlers have no
-            // SA_RESTART) only cuts this wait short: VSync stays on.
-            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => VsyncWait::NotSynced,
+            // SA_RESTART) only cuts this wait short; the DRM framebuffer
+            // answers EBUSY while another process holds the DRM device:
+            // VSync stays on.
+            Err(e)
+                if e.kind() == std::io::ErrorKind::Interrupted
+                    || matches!(e.raw_os_error(), Some(libc::EBUSY | libc::EAGAIN)) =>
+            {
+                VsyncWait::NotSynced
+            }
             Err(_) => VsyncWait::Unsupported,
         }
     }
@@ -1133,17 +1140,20 @@ mod tests {
         assert_eq!(waits.record(Ok(()), instant), VsyncWait::Synced);
     }
 
-    /// A signal only misses one wait; other errors mean the device has no
-    /// such wait.
+    /// A signal, or the DRM framebuffer's EBUSY while another process
+    /// holds the DRM device, only misses one wait; other errors mean the
+    /// device has no such wait.
     #[test]
     fn vsync_wait_errors() {
         use std::io::Error;
         use std::time::Duration;
         let mut waits = VsyncWaits::default();
-        assert_eq!(
-            waits.record(Err(Error::from_raw_os_error(libc::EINTR)), Duration::ZERO),
-            VsyncWait::NotSynced
-        );
+        for errno in [libc::EINTR, libc::EBUSY, libc::EAGAIN] {
+            assert_eq!(
+                waits.record(Err(Error::from_raw_os_error(errno)), Duration::ZERO),
+                VsyncWait::NotSynced
+            );
+        }
         for errno in [libc::ENOTTY, libc::EINVAL, libc::ENODEV] {
             assert_eq!(
                 waits.record(Err(Error::from_raw_os_error(errno)), Duration::ZERO),

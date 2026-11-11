@@ -435,7 +435,11 @@ reports are honored.
 - **VSync.** `config.vsync` waits on `FBIO_WAITFORVSYNC` before copying.
   If the driver rejects the call, a warning is logged once and vsync is
   turned off; a wait cut short by a signal (`EINTR`: the MiSTer's
-  `SIGUSR1` and `SIGTERM` handlers have no `SA_RESTART`) leaves it on.
+  `SIGUSR1` and `SIGTERM` handlers have no `SA_RESTART`) leaves it on,
+  and so do `EBUSY` and `EAGAIN`, which the Raspberry Pi's DRM
+  framebuffer returns while another process holds `/dev/dri/card1` (a
+  port bug fixed: they turned vsync off for the session); that frame is
+  then paced by the timer.
   MiSTer_fb implements the call with its vsync interrupt (50 ms timeout,
   `ETIMEDOUT` without the interrupt, which turns vsync off)[^mister-fb].
   There is no double buffering.
