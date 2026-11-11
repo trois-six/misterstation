@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, printf, strtod, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:30:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -310,6 +310,21 @@ is still held), and `reload_zone` takes it alone around `setenv` and
   atomically like `Document::save_file` (temporary file, `fsync`,
   rename); `InputManager::writeDeviceConfig` writes `es_input.cfg` the
   same atomic way.
+* `saveFile` writes only when the file's content changes (Batocera's
+  `mWasChanged`): nothing is written, logged or fired (`config-changed`,
+  `settings-changed`) when no value changed since the file was read or
+  written, or when the values give the content last read or written (a
+  value changed and set back; a menu's save functions storing the
+  values it showed). ES writes and fires at every call. `Settings` keeps
+  where it stands (`FileState`): read and unchanged, or the hash of the
+  last content, taken before the first change after the file was read
+  (one serialization, at the first change). Found on the cabinet: UPDATE
+  GAMELISTS rewrote `es_settings.cfg` unchanged (the reload deletes the
+  menus, whose destructor saves, see the [menus notes](batocera-menus.md);
+  `ParseGamelistOnly` turned off and back). `batocera.conf`
+  (`system_conf::save`) is likewise not rewritten when its text would
+  not change (Batocera rewrites it identical when a key was set to `""`
+  without a line).
 
 ### Performance: the lookup cache
 

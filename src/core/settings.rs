@@ -419,6 +419,31 @@ pub struct Settings {
     /// Bit `i`: the `i`-th key of [`BATOCERA_DIFFERING_DEFAULTS`] was read
     /// from the settings file. Not in ES.
     differing_from_file: u8,
+    /// What the settings file holds compared with these values. Not in ES
+    /// (see [`save_file_to`](Self::save_file_to)).
+    file_state: FileState,
+}
+
+/// What `es_settings.cfg` holds compared with the values of a
+/// [`Settings`] (Batocera's `mWasChanged`, by content).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum FileState {
+    /// Unknown: the next save writes.
+    #[default]
+    Unknown,
+    /// The values read from the file, unchanged since.
+    Loaded,
+    /// The hash of the content the values gave when last read or written
+    /// (taken before the first change after the file was read).
+    Saved(u64),
+}
+
+/// The hash [`FileState::Saved`] keeps of a content.
+fn content_hash(content: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    content.hash(&mut h);
+    h.finish()
 }
 
 impl PartialEq for Settings {
@@ -454,6 +479,7 @@ impl Settings {
         let mut settings = Self::default();
         settings.set_defaults();
         settings.load_file_from(&settings_path());
+        settings.file_state = FileState::Loaded;
         settings
     }
 
@@ -919,20 +945,68 @@ impl Settings {
         w.finish()
     }
 
-    /// `saveFile` without the event scripts.
+    /// The content `saveFile` writes: ES's form, Batocera's on a Batocera
+    /// installation.
+    fn file_content(&self) -> String {
+        if super::installation::is_batocera() {
+            self.to_xml_batocera()
+        } else {
+            self.to_xml()
+        }
+    }
+
+    /// Remembers the content of the file before the values change for
+    /// the first time since they were read from it (see [`FileState`]).
+    fn before_change(&mut self) {
+        if self.file_state == FileState::Loaded {
+            self.file_state = FileState::Saved(content_hash(&self.file_content()));
+        }
+    }
+
+    /// `saveFile` of the settings file without the event scripts: whether
+    /// the file was written.
+    ///
+    /// Batocera writes the file only when a value changed since it was
+    /// read or written (`mWasChanged`), where ES writes it at every call:
+    /// here, as Batocera, nothing is written (nor logged) when the file
+    /// would get the content it holds, which also covers a value changed
+    /// and set back (UPDATE GAMELISTS turns `ParseGamelistOnly` off for
+    /// the reload) and the menus' save functions storing the values they
+    /// showed, run when a reload deletes the menus.
+    fn save_file_if_changed(&mut self, path: &str) -> bool {
+        if self.file_state == FileState::Loaded {
+            return false;
+        }
+        let xml = self.file_content();
+        let hash = content_hash(&xml);
+        if self.file_state == FileState::Saved(hash) {
+            return false;
+        }
+        if self.write_file(path, &xml) {
+            self.file_state = FileState::Saved(hash);
+        }
+        true
+    }
+
+    /// `saveFile` without the event scripts, unconditionally.
+    #[cfg(test)]
     fn save_file_to(&self, path: &str) {
+        self.write_file(path, &self.file_content());
+    }
+
+    /// Writes `xml` to `path`; whether it was written.
+    fn write_file(&self, path: &str, xml: &str) -> bool {
         log::debug!("Settings::saveFile() : Saving Settings to file.");
         // ES bug fixed: pugixml truncates the file in place; written
         // atomically so a power cut keeps the previous file (as
         // `Document::save_file`).
-        let xml = if super::installation::is_batocera() {
-            self.to_xml_batocera()
-        } else {
-            self.to_xml()
-        };
         // (ES does not report a failed save)
-        if let Err(e) = file_system_util::write_file_atomic(path, xml.as_bytes()) {
-            log::error!("Could not save the settings to \"{path}\": {e}");
+        match file_system_util::write_file_atomic(path, xml.as_bytes()) {
+            Ok(()) => true,
+            Err(e) => {
+                log::error!("Could not save the settings to \"{path}\": {e}");
+                false
+            }
         }
     }
 
@@ -1221,6 +1295,7 @@ fn with<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
 /// lookup cache (see [`GENERATION`]).
 fn with_mut<R>(f: impl FnOnce(&mut Settings) -> R) -> R {
     with(|s| {
+        s.before_change();
         let r = f(s);
         bump_generation();
         r
@@ -1519,16 +1594,20 @@ pub fn load_file() {
 }
 
 /// `saveFile`: writes `es_settings.cfg`, then fires the `config-changed`
-/// and `settings-changed` events.
+/// and `settings-changed` events. As Batocera, neither happens when the
+/// file already holds the values (see `Settings::save_file_if_changed`).
 pub fn save_file() {
     let path = settings_path();
-    with(|s| s.save_file_to(&path));
+    let written = with(|s| s.save_file_if_changed(&path));
     // Batocera installation: batocera.conf too (Batocera saves it with
-    // its menus' settings); nothing elsewhere
+    // its menus' settings, `saveSystemConf`, which fires no event);
+    // nothing elsewhere
     super::system_conf::save();
 
-    scripting::fire_event("config-changed", &[]);
-    scripting::fire_event("settings-changed", &[]);
+    if written {
+        scripting::fire_event("config-changed", &[]);
+        scripting::fire_event("settings-changed", &[]);
+    }
 }
 
 pub fn get_bool(name: &str) -> bool {
@@ -2686,5 +2765,52 @@ mod tests {
         // at most two keys share a home slot (four ways each)
         assert!(slots.len() >= keys.len() - 2, "{slots:?}");
         assert_eq!(KeyWords::of(b"").slot(), KeyWords::of(b"").slot());
+    }
+
+    /// UPDATE GAMELISTS rewrote `es_settings.cfg` with the content it held
+    /// (the reload deletes the menus, whose save functions store the
+    /// values they showed, and turns `ParseGamelistOnly` off and back):
+    /// as Batocera, the file is written only when its content changes.
+    #[test]
+    fn save_file_writes_only_a_changed_content() {
+        let home = crate::test_support::TempHome::new();
+        let file = home.es_dir().join("es_settings.cfg");
+        std::fs::write(&file, "<int name=\"MaxVRAM\" value=\"42\" />\n").unwrap();
+        reset();
+        let modified = || std::fs::metadata(&file).unwrap().modified().unwrap();
+        let inode = || std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&file).unwrap());
+        let (before, ino) = (modified(), inode());
+
+        // nothing changed since the file was read
+        save_file();
+        // set to the values it holds, or changed and set back
+        set_int("MaxVRAM", 42);
+        let parse = get_bool("ParseGamelistOnly");
+        set_bool("ParseGamelistOnly", !parse);
+        set_bool("ParseGamelistOnly", parse);
+        save_file();
+        assert_eq!((modified(), inode()), (before, ino));
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "<int name=\"MaxVRAM\" value=\"42\" />\n"
+        );
+
+        // a change is written, once
+        set_int("MaxVRAM", 64);
+        save_file();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("<int name=\"MaxVRAM\" value=\"64\" />"));
+        let ino = inode();
+        save_file();
+        assert_eq!(inode(), ino);
+        // and set back, written again
+        set_int("MaxVRAM", 42);
+        save_file();
+        assert_ne!(inode(), ino);
+        assert!(
+            std::fs::read_to_string(&file)
+                .unwrap()
+                .contains("<int name=\"MaxVRAM\" value=\"42\" />")
+        );
     }
 }

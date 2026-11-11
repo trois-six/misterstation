@@ -242,16 +242,25 @@ impl ConfFile {
     /// `saveSystemConf`: writes the changed keys back (see
     /// [`saved_text`](Self::saved_text)); `false` when nothing changed or
     /// the file cannot be read (Batocera does not create it).
+    ///
+    /// Not in Batocera: a file that would get the content it holds is not
+    /// written (a key set to the value it had, or emptied without a line:
+    /// the menus' save functions store `""` for an unset key, run when a
+    /// reload deletes the menus). Batocera rewrites it identical.
     pub fn save(&mut self) -> bool {
         if self.changed.is_empty() {
             return false;
         }
-        let Ok(text) = std::fs::read(&self.path) else {
+        let Ok(current) = std::fs::read(&self.path) else {
             log::error!("Unable to open for saving :  {}", self.path);
             return false;
         };
         // (as bytes, not converted to UTF-8: see `saved_text`)
-        let text = self.saved_text(&text);
+        let text = self.saved_text(&current);
+        if text == current {
+            self.changed.clear();
+            return false;
+        }
         // Batocera writes a temporary file and copies it over the file;
         // here an atomic replacement that keeps links and permissions
         if let Err(e) = file_system_util::write_file_atomic(&self.path, &text) {
@@ -631,6 +640,34 @@ mod tests {
         assert_eq!(
             conf.saved_text(b""),
             b"global.ratio=16/9\nkodi.enabled=1\nsnes.core=snes9x\nsystem.language=de_DE\n"
+        );
+    }
+
+    /// UPDATE GAMELISTS rewrote `batocera.conf` unchanged (GAME SETTINGS'
+    /// save functions store `""` for its unset keys when the reload
+    /// deletes the menu): a file that keeps its content is not written.
+    #[test]
+    fn batocera_conf_kept_as_is_is_not_rewritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("batocera.conf");
+        let text = "system.language=fr_FR\n#global.ratio=4/3\n";
+        std::fs::write(&path, text).unwrap();
+        let inode = || std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap());
+        let ino = inode();
+        let mut conf = ConfFile::load(path.to_str().unwrap());
+        // an unset key emptied, a key set to its value
+        assert!(conf.set("global.autosave", ""));
+        assert!(!conf.set("system.language", "fr_FR"));
+        assert!(!conf.save());
+        assert_eq!(inode(), ino);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), text);
+        // a change is written
+        assert!(conf.set("global.autosave", "1"));
+        assert!(conf.save());
+        assert_ne!(inode(), ino);
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            format!("{text}global.autosave=1\n")
         );
     }
 
