@@ -1154,6 +1154,26 @@ impl GuiGamelistOptions {
         }
     }
 
+    /// The magnifier of FILTER GAMES BY TEXT: the menu theme's
+    /// `searchIcon`, else Batocera's `:/search.svg`. That picture is not
+    /// bundled (its licence is unknown): it is Batocera's own resource,
+    /// found on a Batocera installation (Batocera's images are looked up
+    /// first there); elsewhere, or when it is missing, the menu's arrow.
+    fn search_icon(arrow: &str) -> String {
+        let themed = crate::core::theme_data::menu::get_menu_theme()
+            .get_menu_icon("searchIcon")
+            .to_owned();
+        if !themed.is_empty() {
+            return themed;
+        }
+        if crate::core::installation::is_batocera()
+            && crate::core::resources::resource_manager::file_exists(":/search.svg")
+        {
+            return ":/search.svg".to_owned();
+        }
+        arrow.to_owned()
+    }
+
     /// `addTextFilterToMenu` (Batocera): FILTER GAMES BY TEXT, showing
     /// the current text; the popup's text filters the list at once.
     fn add_text_filter_to_menu(
@@ -1194,11 +1214,10 @@ impl GuiGamelistOptions {
             .set_size(renderer::get_screen_width() as f32 * 0.005, 0.0);
         row.add_element(spacer, false, true);
 
-        // Batocera's search icon is a theme icon; ES's arrow here
         let bracket = gui_component::make(ImageComponent::new());
         {
             let mut b = bracket.borrow_mut();
-            b.set_image(&theme.icon_arrow, false);
+            b.set_image(&Self::search_icon(&theme.icon_arrow), false);
             b.set_resize(0.0, font.get_letter_height());
         }
         row.add_element(bracket, false, true);
@@ -1902,6 +1921,24 @@ pub(crate) mod tests {
         assert_eq!(window::get_gui_stack_size(), 1);
         assert!(!system.get_index().borrow().is_filtered());
         fake::take_log();
+    }
+
+    /// FILTER GAMES BY TEXT ends with Batocera's magnifier on a Batocera
+    /// installation (its own `search.svg`, not bundled), the arrow
+    /// elsewhere or when the picture is missing.
+    #[test]
+    fn the_text_filter_shows_batocera_s_magnifier() {
+        let _fx = Fixture::new();
+        let arrow = ":/arrow.svg";
+        assert_eq!(GuiGamelistOptions::search_icon(arrow), arrow);
+        crate::core::installation::set_batocera_for_test(true);
+        assert_eq!(GuiGamelistOptions::search_icon(arrow), arrow);
+        let resources = format!("{}/resources", crate::core::paths::user_es());
+        std::fs::create_dir_all(&resources).unwrap();
+        std::fs::write(format!("{resources}/search.svg"), "<svg/>").unwrap();
+        assert_eq!(GuiGamelistOptions::search_icon(arrow), ":/search.svg");
+        crate::core::installation::set_batocera_for_test(false);
+        assert_eq!(GuiGamelistOptions::search_icon(arrow), arrow);
     }
 
     #[test]
