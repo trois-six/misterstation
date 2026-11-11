@@ -378,8 +378,8 @@ fn extra_translations_are_consistent_and_merged() {
     assert_eq!(
         languages,
         [
-            "ar", "ca", "cs_CZ", "de", "es", "fr", "he", "hu", "it", "ja_JP", "ko", "pt_BR",
-            "pt_PT", "ro_RO", "ru_RU", "sv_SE", "vi_VN", "zh_CN"
+            "ar", "ca", "cs_CZ", "de", "es", "es_MX", "fr", "he", "hu", "it", "ja_JP", "ko",
+            "pt_BR", "pt_PT", "ro_RO", "ru_RU", "sv_SE", "vi_VN", "zh_CN"
         ]
     );
 }
