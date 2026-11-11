@@ -42,6 +42,9 @@ pub(super) mod ext {
     pub fn open_quit_menu() {
         log("quit menu".to_owned());
     }
+    pub fn confirm_switch_screen() {
+        log("switch screen".to_owned());
+    }
 }
 
 fn request_with(remote: &str, headers: &[(&str, &str)], query: &str) -> Request {
@@ -67,6 +70,7 @@ fn access_rules() {
         public: true,
         token: "abcd-efgh".to_owned(),
         destructive: false,
+        local_destructive: false,
     };
     let lan = "192.168.1.20:4000";
 
@@ -568,6 +572,65 @@ fn destructive_requests_when_allowed() {
             .status,
         404
     );
+}
+
+/// A Batocera installation (owner's decision of 2026-11-11): Batocera's
+/// own services (`S31emulationstation suspend`, `batocera-shutdown`,
+/// `batocera-switch-screen-checker`, `batocera-pacman-batoexec`...) get
+/// every route from this machine, as from Batocera's ES; the network
+/// still needs the opt-in.
+#[test]
+fn every_route_for_local_clients_on_a_batocera_installation() {
+    let local = ApiConfig {
+        local_destructive: true,
+        ..ApiConfig::default()
+    };
+    assert!(local.allows_destructive(true));
+    assert!(!local.allows_destructive(false));
+    assert!(!ApiConfig::default().allows_destructive(true));
+    let opted_in = ApiConfig {
+        destructive: true,
+        ..ApiConfig::default()
+    };
+    assert!(opted_in.allows_destructive(false));
+
+    let api = Api::start(local);
+    test_util::ext::take_log();
+    // S31emulationstation suspend, batocera-switch-screen-checker
+    assert_eq!(api.get("/quit").status, 200);
+    assert!(platform::take_pushed_quit_event());
+    assert_eq!(platform::get_quit_mode(), platform::QuitMode::Quit);
+    assert_eq!(api.get("/restart").status, 200);
+    assert!(platform::take_pushed_quit_event());
+    assert_eq!(platform::get_quit_mode(), platform::QuitMode::Reboot);
+    // batocera-shutdown (power button)
+    assert_eq!(api.get("/quit?confirm=menu").status, 200);
+    assert_eq!(test_util::ext::take_log(), ["quit menu"]);
+    assert!(!platform::take_pushed_quit_event());
+    // batocera-pacman-batoexec
+    let xml = "<gameList><game><path>./Contra.nes</path></game></gameList>";
+    let r = api.send("POST", "/removegames/nes", &[], xml.as_bytes());
+    assert_eq!(r.status, 200);
+    assert_eq!(test_util::ext::take_log(), ["delete Contra"]);
+    // batocera-storage-manager, the control center
+    assert_eq!(api.get("/isIdle").status, 200);
+    assert_eq!(api.get("/runningGame").status, 201);
+    assert_eq!(api.get("/reloadgames").status, 200);
+    assert_eq!(api.send("POST", "/notify", &[], b"USB").status, 200);
+    assert_eq!(
+        test_util::ext::take_log(),
+        ["update game lists", "toast USB"]
+    );
+}
+
+#[test]
+fn switching_the_screen_is_asked_on_screen() {
+    // not destructive: the user answers
+    let api = Api::start(ApiConfig::default());
+    test_util::ext::take_log();
+    assert_eq!(api.get("/quit?confirm=switchscreen").status, 200);
+    assert_eq!(test_util::ext::take_log(), ["switch screen"]);
+    assert!(!platform::take_pushed_quit_event());
 }
 
 #[test]

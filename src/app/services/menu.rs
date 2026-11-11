@@ -4,7 +4,8 @@
 //!
 //! Batocera has the public access switch only (its server always runs)
 //! and asks for a reboot when it changes. Here, after the owner's
-//! decisions: ENABLE WEB API (`WebApi`, off), ENABLE PUBLIC WEB API ACCESS
+//! decisions: ENABLE WEB API (`WebApi`: on on a Batocera installation,
+//! as Batocera's always runs, off elsewhere), ENABLE PUBLIC WEB API ACCESS
 //! (Batocera's `PublicWebAccess`), WEB API TOKEN (`WebApiToken`, made up
 //! when public access is turned on without one, or with one shorter than
 //! [`MIN_TOKEN_LEN`](super::MIN_TOKEN_LEN), and shown once; a secret:
@@ -142,7 +143,9 @@ pub(crate) fn add_rows(s: &mut GuiSettings) -> Switches {
                 ))));
             });
         }
-        settings::set_bool_unless_default(WEB_API, enabled, false);
+        // its default is the installation's (on on a Batocera
+        // installation): written only when it differs
+        settings::set_bool(WEB_API, enabled);
         settings::set_bool_unless_default(PUBLIC_WEB_ACCESS, public, false);
         settings::set_string_unless_default(WEB_API_TOKEN, &token, "");
         settings::set_bool_unless_default(

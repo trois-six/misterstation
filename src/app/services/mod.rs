@@ -5,10 +5,14 @@
 //! Re-implemented from Batocera's behavior; not part of RetroPie ES.
 //!
 //! Owner's decisions (`docs/research/decisions.md`): off by default
-//! (`WebApi`); localhost only by default; opening it to the network
-//! (`PublicWebAccess`, Batocera's switch) needs a token (`WebApiToken`),
-//! which the network clients send; the destructive requests (quit,
-//! reboot, game deletion) are a separate opt-in (`WebApiDestructive`).
+//! (`WebApi`), except on a Batocera installation, where it starts at every
+//! start as Batocera's does (Batocera's own services call it on
+//! `localhost:1234`, decision of 2026-11-11); localhost only by default;
+//! opening it to the network (`PublicWebAccess`, Batocera's switch) needs
+//! a token (`WebApiToken`), which the network clients send; the
+//! destructive requests (quit, reboot, game deletion) are a separate
+//! opt-in (`WebApiDestructive`), which clients of this machine on a
+//! Batocera installation do not need (Batocera serves them every route).
 //!
 //! * [`http_server`]: the HTTP/1.1 server, one thread while on.
 //! * [`http_api`]: the routes (`HttpServerThread` + `HttpApi`).
@@ -16,9 +20,11 @@
 //! * [`menu`]: the OTHER SETTINGS rows.
 //!
 //! Free when unused: with `WebApi` off nothing exists (no socket, no
-//! thread, no UI queue); [`start`] reads one setting. On: one thread
-//! blocked in `accept` (about 64 KB of stack touched, no CPU), the UI
-//! thread's queue, and one atomic flag read per game launch.
+//! thread, no UI queue); [`start`] reads one setting. On (the default on a
+//! Batocera installation): one thread blocked in `accept` (a few KB of its
+//! stack touched, no CPU, no wake-up while no client connects), one
+//! listening socket, the UI thread's queue, and one atomic flag read per
+//! game launch.
 //!
 //! Requests needing the game library (thread-local here, where Batocera
 //! reads it from its HTTP threads while the UI thread changes it) are
@@ -43,7 +49,8 @@ use crate::core::{settings, window};
 /// Batocera's port.
 pub const PORT: u16 = 1234;
 
-/// The web API is on (MiSTerStation; Batocera always runs it).
+/// The web API is on (MiSTerStation; Batocera always runs it). Default:
+/// on a Batocera installation only (`settings::added_default`).
 pub const WEB_API: &str = "WebApi";
 /// Listen on every interface, not only on this machine (Batocera's key).
 pub const PUBLIC_WEB_ACCESS: &str = "PublicWebAccess";
@@ -70,6 +77,11 @@ pub struct ApiConfig {
     pub token: String,
     /// The destructive routes are allowed.
     pub destructive: bool,
+    /// The destructive routes are allowed for the clients of this machine
+    /// without [`destructive`](Self::destructive): a Batocera
+    /// installation, whose own services quit and restart through the API
+    /// (Batocera serves every route to them).
+    pub local_destructive: bool,
 }
 
 impl ApiConfig {
@@ -77,6 +89,7 @@ impl ApiConfig {
     /// Public access without a token, or with a token shorter than
     /// [`MIN_TOKEN_LEN`] (set by hand), stays local.
     pub fn from_settings() -> Option<Self> {
+        // (an added key: its default is the installation's)
         if !settings::get_bool_or(WEB_API, false) {
             return None;
         }
@@ -92,7 +105,14 @@ impl ApiConfig {
             public,
             token,
             destructive: settings::get_bool_or(WEB_API_DESTRUCTIVE, false),
+            local_destructive: crate::core::installation::is_batocera(),
         })
+    }
+
+    /// Whether the destructive routes are allowed for a client, `local`
+    /// when it is on this machine.
+    pub fn allows_destructive(&self, local: bool) -> bool {
+        self.destructive || (local && self.local_destructive)
     }
 
     /// The address to listen on.

@@ -7,6 +7,7 @@
 //! GET  /restart                      reboots the system        (destructive)
 //! GET  /quit                         quits                     (destructive)
 //! GET  /quit?confirm=menu            opens the QUIT menu
+//! GET  /quit?confirm=switchscreen    asks whether to switch the screen, quits on YES
 //! GET  /emukill                      ends the running game
 //! GET  /reloadgames                  reloads the game lists
 //! POST /messagebox                   text/plain body: a message box
@@ -40,7 +41,11 @@
 //! from anywhere, without a token. Browser requests from another site
 //! (`Origin` not this server) and local requests naming another host
 //! (DNS rebinding) are refused. The destructive routes need
-//! `WebApiDestructive`.
+//! `WebApiDestructive`, except for clients of this machine on a Batocera
+//! installation (owner's decision of 2026-11-11): Batocera's own services
+//! (`S31emulationstation suspend`, `batocera-shutdown`,
+//! `batocera-switch-screen-checker`, `batocera-pacman-batoexec`...) call
+//! them there, as with Batocera's ES.
 //!
 //! Where the work happens: the library lives on the UI thread, so the
 //! routes reading or changing it post a function to the UI thread
@@ -436,6 +441,7 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
         return;
     }
 
+    let destructive = cfg.allows_destructive(access == Access::Local);
     let stopping = ex.stop_flag();
     let method = ex.req.method.clone();
     let path = ex.req.path.clone();
@@ -456,10 +462,14 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             }
         }
         ("GET", ["quit"]) => {
+            // http://127.0.0.1/quit?confirm=switchscreen (Batocera's
+            // build): asked on screen, so not destructive
+            if ex.req.has_param_value("confirm", "switchscreen") {
+                ui.post(ext::confirm_switch_screen);
             // http://127.0.0.1/quit?confirm=menu
-            if ex.req.has_param_value("confirm", "menu") {
+            } else if ex.req.has_param_value("confirm", "menu") {
                 ui.post(ext::open_quit_menu);
-            } else if cfg.destructive {
+            } else if destructive {
                 ui.post(|| {
                     crate::core::platform::quit_es(crate::core::platform::QuitMode::Quit);
                 });
@@ -468,7 +478,7 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             }
         }
         ("GET", ["restart"]) => {
-            if cfg.destructive {
+            if destructive {
                 ui.post(|| {
                     crate::core::platform::quit_es(crate::core::platform::QuitMode::Reboot);
                 });
@@ -614,7 +624,7 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
             }
         }
         ("POST", ["removegames", system]) => {
-            if !cfg.destructive {
+            if !destructive {
                 forbidden_destructive(ex);
                 return;
             }
@@ -751,8 +761,34 @@ fn emu_kill() {
         }
         return;
     }
+    if crate::core::installation::is_batocera() && batocera_emu_kill() {
+        return;
+    }
     if let Some(game) = crate::core::platform::game_process() {
         kill_process_tree(game);
+    }
+}
+
+/// Batocera's `ApiSystem::emuKill` on a Batocera installation:
+/// `batocera-es-swissknife --emukill` asks `emulatorlauncher`'s emulator to
+/// exit the proper way (`hotkeygen --send exit`, which lets it save), and
+/// kills it after 5 s. Answered once the script is done, as Batocera does
+/// (a client may launch the next game right after). Returns false when
+/// the script found no emulator (exit code 21: a game command not run
+/// through `emulatorlauncher`) or could not run: the game's processes are
+/// then ended as elsewhere.
+fn batocera_emu_kill() -> bool {
+    match std::process::Command::new("batocera-es-swissknife")
+        .arg("--emukill")
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .status()
+    {
+        Ok(status) => status.code() != Some(21),
+        Err(e) => {
+            log::error!("HttpServer : emukill: batocera-es-swissknife: {e}");
+            false
+        }
     }
 }
 
@@ -1547,6 +1583,29 @@ mod ext {
     /// `GuiMenu::openQuitMenu_static(window)`: the main menu's QUIT menu.
     pub fn open_quit_menu() {
         crate::app::guis::gui_menu::open_quit_menu();
+    }
+
+    /// Batocera's `/quit?confirm=switchscreen`: "DO YOU WANT TO SWITCH THE
+    /// SCREEN ?", YES quits (Batocera's launcher starts it again on the
+    /// other screen).
+    pub fn confirm_switch_screen() {
+        use crate::core::gui_component;
+        use crate::core::guis::gui_msg_box::GuiMsgBox;
+        use crate::core::locale::tr;
+        use std::rc::Rc;
+
+        let msg = GuiMsgBox::new_ex(
+            tr("DO YOU WANT TO SWITCH THE SCREEN ?"),
+            tr("YES"),
+            Some(Rc::new(|| {
+                crate::core::platform::quit_es(crate::core::platform::QuitMode::Quit);
+            })),
+            tr("NO"),
+            None,
+            "",
+            None,
+        );
+        crate::core::window::push_gui(gui_component::make(msg));
     }
 }
 

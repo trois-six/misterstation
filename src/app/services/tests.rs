@@ -40,6 +40,7 @@ fn configuration_from_the_settings() {
             public: true,
             token: "secret-token".to_owned(),
             destructive: true,
+            local_destructive: false,
         }
     );
     assert_eq!(public.bind_address(9), (std::net::Ipv4Addr::UNSPECIFIED, 9));
@@ -62,6 +63,67 @@ fn off_by_default_and_free() {
     assert!(!game_running());
     assert_eq!(running_game_json(), None);
     on_game_end();
+}
+
+/// A Batocera installation (owner's decision of 2026-11-11): on by
+/// default, on 127.0.0.1, every route for this machine's clients; the
+/// user can still turn it off, which is then saved.
+#[test]
+fn on_by_default_on_a_batocera_installation() {
+    let _fx = Fixture::new();
+    clear_keys();
+    crate::core::installation::set_batocera_for_test(true);
+    // the key left at its default
+    settings::set_bool_unless_default(WEB_API, true, true);
+    let config = ApiConfig::from_settings().unwrap();
+    assert_eq!(
+        config,
+        ApiConfig {
+            local_destructive: true,
+            ..ApiConfig::default()
+        }
+    );
+    assert_eq!(
+        config.bind_address(PORT),
+        (std::net::Ipv4Addr::LOCALHOST, PORT)
+    );
+    start();
+    assert!(is_running());
+    let addr = SERVER.with_borrow(|s| s.as_ref().unwrap().0.local_addr());
+    assert!(addr.ip().is_loopback());
+
+    // the menu shows it on; closing it unchanged keeps it running
+    let mut s = GuiSettings::new("FRONTEND DEVELOPER OPTIONS");
+    let sw = menu::add_rows(&mut s);
+    assert!(sw[0].borrow().get_state());
+    s.save();
+    assert!(is_running());
+    // at its default: not written
+    assert!(settings::get_bool(WEB_API));
+    let text = settings::test_state().unwrap().to_xml_batocera();
+    assert!(!text.contains("\"WebApi\""), "{text}");
+
+    // turned off: stopped, and kept off
+    sw[0].borrow_mut().set_state(false);
+    s.save();
+    assert!(!is_running());
+    let text = settings::test_state().unwrap().to_xml_batocera();
+    assert!(
+        text.contains("<bool name=\"WebApi\" value=\"false\" />"),
+        "{text}"
+    );
+    assert_eq!(ApiConfig::from_settings(), None);
+
+    // public access still needs the token
+    settings::set_bool(WEB_API, true);
+    settings::set_bool(PUBLIC_WEB_ACCESS, true);
+    assert!(!ApiConfig::from_settings().unwrap().public);
+    settings::set_string(WEB_API_TOKEN, "secret-token");
+    let public = ApiConfig::from_settings().unwrap();
+    assert!(public.public && public.local_destructive && !public.destructive);
+    stop();
+    settings::set_bool_unless_default(WEB_API, true, true);
+    clear_keys();
 }
 
 #[test]
