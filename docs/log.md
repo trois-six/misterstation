@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-11
+* **Update**: [theme rendering notes](porting/batocera-theme-rendering.md): a grid's item template binder kept when the view sets it before its theme (a port bug fixed: carbon's `Icons` tiles were unbound, their background path expression loaded as a file name); [menus notes](porting/batocera-menus.md): descriptions wrapped at whole pixels as Batocera's `TextComponent` (KEYBOARD VARIANT); [Batocera installation notes](porting/batocera-installation.md): FILTER GAMES BY TEXT's magnifier (Batocera's own `search.svg`, not bundled) and Batocera 43.1's tabbed SCRAPER screen; [scrapers notes](porting/app-scrapers.md): the box source leaves out the image source, the tabbed screen on a Batocera installation; [locale notes](porting/batocera-locale.md): `PREFER_43`, 43.1's wording for the screens ported from it.
 * **Update**: [Batocera installation notes](porting/batocera-installation.md): where the output of the commands other than the game goes, as Batocera.
 * **Update**: [Batocera systems notes](porting/batocera-systems.md): the games played counted with Batocera's `toInteger`.
 * **Update**: [Batocera systems notes](porting/batocera-systems.md) and [save states notes](porting/batocera-save-states-viewers.md): `%x` in the environment's locale, as Batocera's `setlocale(LC_TIME, "")` (a port bug fixed: the last played date in the C locale's format).

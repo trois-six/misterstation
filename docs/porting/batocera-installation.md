@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:50:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -48,6 +48,7 @@ sources:
   - { id: b43-disks, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiInstallStart.cpp, title: "Batocera 43.1 GuiBackupStart.cpp, GuiBackup.cpp, GuiInstallStart.cpp, GuiInstall.cpp" }
   - { id: b43-formatter, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/ThreadedBluetooth.cpp, title: "Batocera 43.1 ThreadedBluetooth.cpp (ThreadedFormatter)" }
   - { id: b43-renderer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers/Renderer_GLES20.cpp, title: "Batocera 43.1 Renderer_GLES20.cpp (getDriverInformation)" }
+  - { id: b43-scraperstart, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiScraperStart.cpp, title: "Batocera 43.1 GuiScraperStart.cpp" }
   - { id: b43-gamelistoptions, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiGamelistOptions.cpp, title: "Batocera 43.1 GuiGamelistOptions.cpp" }
   - { id: app-collections, resource: /porting/app-collections.md, title: "Collections porting notes (collection settings menu)" }
   - { id: b43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (processStorageRequest)" }
@@ -377,9 +378,29 @@ the MiSTer menus, unchanged.
   screen high. ES's LAUNCH SYSTEM SCREENSAVER, collection edit mode,
   random collection and metadata editor entries are not offered there
   (Batocera has the metadata editor in the game menu). The sort is saved
-  from a placeholder only in the collections bundle, as Batocera. Not
-  ported: FILTER GAMES BY TEXT's magnifier icon (Batocera's
-  `:/search.svg`, not bundled: ES's arrow is shown).
+  from a placeholder only in the collections bundle, as Batocera. FILTER
+  GAMES BY TEXT (FILTRER LES JEUX PAR NOM, 43.1's French) ends with the
+  menu theme's `searchIcon`, else Batocera's magnifier `:/search.svg`,
+  found among Batocera's own resources on the installation (Batocera's
+  images are looked up first there); it is not bundled (an Adobe
+  Illustrator export of unknown origin and licence), so without it the
+  menu's arrow is shown.
+* SCRAPER (main menu)[^b43-scraperstart]: Batocera 43.1's tabbed screen
+  (`gui_scraper_start::open_batocera`): SCRAPE (SOURCE: SCRAPE FROM,
+  saved as soon as it changes; FILTERS: GAMES TO SCRAPE FOR, IGNORE
+  RECENTLY SCRAPED GAMES, SYSTEMS INCLUDED; the SCRAPE NOW button), OPTIONS
+  (SETTINGS: IMAGE / BOX / LOGO SOURCE, PREFERED REGION, OVERWRITE NAMES /
+  DESCRIPTIONS / MEDIAS; SCRAPE FOR: the media the configured scraper
+  offers, COMMUNITY RATING among them; MANUAL SCRAPE: INCLUDED SCRAPERS)
+  and ACCOUNTS (SCREENSCRAPER, IGDB, and HfsDB, MiSTerStation's
+  addition). Each tab is rebuilt when shown, after saving the one left;
+  LEFT / RIGHT switch tabs (Batocera's `MenuComponent`: the option lists
+  change through their popup); the help bar shows only BACK and CLOSE.
+  The filters are remembered (`ScraperMediaFilter`,
+  `RecentlyScrappedFilter`, as 703116c6a; 43.1 always starts on "missing
+  any media" and "last 15 days"). Elsewhere the SCRAPER menu stays ES's
+  with Batocera's rows after ES's and SCRAPE NOW ([scrapers
+  notes](app-scrapers.md)).
 * Help bar of the system view[^b43-systemview]: CHOOSE, SELECT, RANDOM
   (X), SEARCH (Y, with the all-games collection), or with netplay on
   NETPLAY (X) and SEARCH/RANDOM (Y), Batocera's literal `b`
@@ -1052,6 +1073,7 @@ On the cabinet, without formatting anything:
 [^b43-btdevices]: Batocera 43.1 GuiBluetoothDevices.cpp and GuiBluetoothDeviceOptions.cpp
 [^b43-k2p]: Batocera 43.1 GuiKeyboardtopads.cpp
 [^b43-controllers]: Batocera 43.1 GuiControllersSettings.cpp
+[^b43-scraperstart]: Batocera 43.1 GuiScraperStart.cpp
 [^b43-gamelistoptions]: Batocera 43.1 GuiGamelistOptions.cpp
 [^app-collections]: Collections porting notes (collection settings menu)
 [^b43-window]: Batocera 43.1 Window.cpp (processStorageRequest)

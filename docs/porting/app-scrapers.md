@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -253,7 +253,13 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   manual), MANUAL SCRAPE > INCLUDED SCRAPERS (`DisabledManualScrapers`)
   and the SCREENSCRAPER account (USERNAME, PASSWORD), in ES's look (one
   list; Batocera's SCRAPE / OPTIONS / ACCOUNTS tabs). The rows follow the
-  scraper configured when the menu opens.
+  scraper configured when the menu opens. As Batocera, BOX SOURCE leaves
+  out the picture IMAGE SOURCE takes (BOX 2D or BOX 3D), and gets it back
+  when the image source changes again.
+* On a Batocera installation, SCRAPER opens Batocera 43.1's tabbed screen
+  instead (`gui_scraper_start::open_batocera`: SCRAPE with SCRAPE FROM and
+  the filters below, OPTIONS with COMMUNITY RATING and FANART, ACCOUNTS;
+  see [the Batocera installation notes](batocera-installation.md)).
 * SCRAPE NOW (`GuiScraperStart`[^bat-start]): GAMES TO SCRAPE FOR (all, missing any
   media, missing all media; `ScraperMediaFilter`), IGNORE RECENTLY SCRAPED
   GAMES (no, a day ... a year; `RecentlyScrappedFilter`), SYSTEMS INCLUDED

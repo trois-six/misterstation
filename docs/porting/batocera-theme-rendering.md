@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -369,7 +369,9 @@ are not capped.
 `container` holding the template's elements. `ImageGridComponent` creates
 one instance per tile when a `batocera` theme's `imagegrid` has an
 `<itemTemplate>`, re-binds an instance only when its tile shows another
-entry (`set_item_template_binder`: the view binds the entry), plays
+entry (`set_item_template_binder`: the view binds the entry; the
+grid keeps the binder whether its theme has a template or not, since the
+view sets it when it is built, before its theme is applied), plays
 `activate` / `deactivate` on selection changes, and draws the instances
 instead of the tiles (selected last). Text lists (below) and carousels
 live in the application layer. `select_template_storyboard`,
@@ -1441,6 +1443,15 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
   (as for images).
 
 ## Batocera bugs fixed and quirks kept
+
+* Port bug fixed (2026-11-11, second cabinet test): the grid kept the
+  item template binder only on the template, and the view sets it before
+  its theme brings one, so it was dropped: carbon's `Icons` view (the
+  theme's `defaultView`) showed every tile unbound, an empty dark box
+  with a favorite star, and the background's `<path>` expression
+  (`!{game:folder} && !exists({game:image}) ? ".../defgame.png" : ...`)
+  was loaded as a file name ("Could not initialize texture"). The binder
+  now stays on the grid.
 
 * Bug fixed: Batocera's grid tile label (`GridTextProperties`[^batocera43-gridtile])
   leaves `autoScroll` uninitialized, so without `singleLineScroll` a label

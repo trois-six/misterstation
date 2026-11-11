@@ -4,7 +4,7 @@ title: Settings-menu framework and file browser (Batocera features A4, A9, P9, P
 description: How Batocera's settings-menu framework (group headers, description rows, submenu and text rows, setting-bound helpers, tabs, scrollbar, multi-line entries) and its gamepad file browser are re-implemented on top of ES's menus, what each costs on the DE10-Nano and how ES's menus keep their look.
 tags: [batocera, porting, menus, components, guis, file-browser]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -133,7 +133,12 @@ description shows its first line, cut with "..."; while its row is
 selected and it is wider than the row, it scrolls like Batocera's
 `TextComponent` marquee (1 s wait, 0.247 x the width of the alphabet per
 second, then wraps around with a gap of 1.5 s of scrolling). A multi-line
-description wraps to the row width and the row grows.
+description wraps to the row width and the row grows; it wraps at that
+width in whole pixels, as Batocera's `TextComponent::buildTextCache`
+(`int sx`): a word ending in the last fraction of a pixel goes to the next
+line (the KEYBOARD VARIANT description next to "‹ AUCUN ›" ran into the
+value on the owner's cabinet). The row's height is still computed with
+the fractional width, as Batocera's `onTextChanged`.
 
 ## Tabs and the scrollbar
 
