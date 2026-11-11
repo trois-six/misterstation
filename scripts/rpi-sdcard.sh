@@ -22,6 +22,11 @@
 #   --timezone TZ    default: Europe/Paris
 #   --keymap LAYOUT  console keyboard layout, default: fr
 #   --pubkey FILE    SSH public key, default: ~/.ssh/id_ed25519.pub
+#   --hdmi MODE      force the first HDMI output on in MODE (WxH or
+#                    WxH@Hz, e.g. 1920x1080@60), for a TV that never
+#                    signals hotplug: the boot messages show, then the
+#                    kernel finds the output disconnected and the TV
+#                    reports no signal
 #
 # The password is asked twice and stored only as a SHA-512 crypt hash. The
 # Wi-Fi key is taken from this PC's NetworkManager profile of the same
@@ -31,7 +36,7 @@ set -euo pipefail
 die() { echo "error: $*" >&2; exit 1; }
 
 DEVICE='' IMAGE='' BOOTFS='' USERNAME='' HOST=raspberrypi SSID='' COUNTRY=FR
-TZONE=Europe/Paris KEYMAP=fr PUBKEY="$HOME/.ssh/id_ed25519.pub"
+TZONE=Europe/Paris KEYMAP=fr PUBKEY="$HOME/.ssh/id_ed25519.pub" HDMI=''
 while [ $# -gt 0 ]; do
   case "$1" in
     --device) DEVICE=$2; shift 2 ;;
@@ -44,6 +49,7 @@ while [ $# -gt 0 ]; do
     --timezone) TZONE=$2; shift 2 ;;
     --keymap) KEYMAP=$2; shift 2 ;;
     --pubkey) PUBKEY=$2; shift 2 ;;
+    --hdmi) HDMI=$2; shift 2 ;;
     -h|--help) sed -n '2,/^set -euo/p' "$0" | sed '$d; s/^# \{0,1\}//'; exit 0 ;;
     *) die "unknown option $1 (see --help)" ;;
   esac
@@ -57,6 +63,7 @@ done
 [ -f "/usr/share/zoneinfo/$TZONE" ] || die "unknown time zone: $TZONE"
 [[ "$KEYMAP" =~ ^[a-z_-]+$ ]] || die "invalid keymap: $KEYMAP"
 [ -r "$PUBKEY" ] || die "no public key at $PUBKEY"
+[ -z "$HDMI" ] || [[ "$HDMI" =~ ^[0-9]{3,4}x[0-9]{3,4}(@[0-9]{2,3})?$ ]] || die "invalid HDMI mode: $HDMI"
 KEY=$(head -n1 "$PUBKEY")
 [[ "$KEY" =~ ^(ssh-|ecdsa-|sk-) ]] || die "$PUBKEY is not an SSH public key"
 if [ -n "$BOOTFS" ]; then
@@ -192,8 +199,12 @@ EOF
 unset PSK
 
 # The regulatory domain from the first boot on, as Raspberry Pi Imager does.
-CMDLINE=$(tr -d '\n' <"$BOOTFS/cmdline.txt" | sed 's/ cfg80211.ieee80211_regdom=[A-Z]*//')
-printf '%s cfg80211.ieee80211_regdom=%s\n' "$CMDLINE" "$COUNTRY" >"$BOOTFS/cmdline.txt"
+CMDLINE=$(tr -d '\n' <"$BOOTFS/cmdline.txt" | sed 's/ cfg80211.ieee80211_regdom=[A-Z]*//; s/ video=HDMI-A-1:[^ ]*//')
+CMDLINE="$CMDLINE cfg80211.ieee80211_regdom=$COUNTRY"
+# The kernel's "D" suffix enables the output whatever its hotplug line
+# says; the TV's EDID is still read once it is on.
+[ -z "$HDMI" ] || CMDLINE="$CMDLINE video=HDMI-A-1:${HDMI}D"
+printf '%s\n' "$CMDLINE" >"$BOOTFS/cmdline.txt"
 
 sync
 echo "Done. After the first boot (about two minutes, it reboots once):"
