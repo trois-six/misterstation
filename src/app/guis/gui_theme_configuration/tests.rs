@@ -101,6 +101,26 @@ fn view_styles_are_es_unless_the_theme_has_custom_views() {
 }
 
 #[test]
+fn built_in_view_styles_are_translated() {
+    use crate::core::locale::{self, Catalog};
+    let _env = Env::new();
+    let po = "msgid \"\"\nmsgstr \"\"\n\"Plural-Forms: nplurals=2; plural=(n > 1);\\n\"\n\n\
+              msgid \"automatic\"\nmsgstr \"automatique\"\n\n\
+              msgid \"detailed\"\nmsgstr \"détaillé\"\n";
+    locale::set_catalog(Some(Box::leak(Box::new(Catalog::parse("fr", po)))));
+    let styles = gamelist_view_styles(None);
+    locale::set_catalog(None);
+    // the values stay the views' names
+    assert_eq!(
+        styles[0],
+        ("automatic".to_owned(), "automatique".to_owned())
+    );
+    assert_eq!(styles[2], ("detailed".to_owned(), "détaillé".to_owned()));
+    assert_eq!(styles[1], ("basic".to_owned(), "basic".to_owned()));
+    cleanup();
+}
+
+#[test]
 fn theme_choices_are_kept_per_theme() {
     let env = Env::new();
     let snes = snes(&env);

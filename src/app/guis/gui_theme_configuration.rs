@@ -105,30 +105,52 @@ pub fn subset_setting_name(subset: &str) -> String {
     }
 }
 
+/// The label of the view style `view` named `name`: Batocera's
+/// translated names of the built-in views (`_("automatic")`,
+/// `_("basic")`...), a theme's own view as the theme names it.
+fn view_style_label(view: &str, name: &str) -> String {
+    match view {
+        "automatic" => tr("automatic"),
+        "basic" => tr("basic"),
+        "detailed" => tr("detailed"),
+        "video" => tr("video"),
+        "grid" => tr("grid"),
+        "gamecarousel" => tr("gamecarousel"),
+        _ => name,
+    }
+    .to_owned()
+}
+
 /// The GAMELIST VIEW STYLE values `(value, label)` (M26): ES's list,
 /// unless the theme has custom views (`batocera` themes): then
 /// "automatic" and the theme's views, custom views with their display
-/// names.
+/// names. The built-in views' labels are translated (Batocera).
 pub fn gamelist_view_styles(theme: Option<&ThemeData>) -> Vec<(String, String)> {
     if let Some(theme) = theme {
         let views = theme.get_views_of_theme();
         if views.iter().any(|(view, _)| theme.is_custom_view(view)) {
-            let mut styles = vec![("automatic".to_owned(), "automatic".to_owned())];
+            let mut styles = vec![(
+                "automatic".to_owned(),
+                view_style_label("automatic", "automatic"),
+            )];
             styles.extend(
                 views
                     .into_iter()
-                    .map(|(view, name)| (view.to_owned(), name.to_owned())),
+                    .map(|(view, name)| (view.to_owned(), view_style_label(view, name))),
             );
             return styles;
         }
     }
     let mut styles: Vec<(String, String)> = ES_VIEW_STYLES
         .iter()
-        .map(|v| ((*v).to_owned(), (*v).to_owned()))
+        .map(|v| ((*v).to_owned(), view_style_label(v, v)))
         .collect();
     // Batocera (V1): the game carousel of a theme having it
     if theme.is_some_and(|t| t.has_view("gamecarousel")) {
-        styles.push(("gamecarousel".to_owned(), "gamecarousel".to_owned()));
+        styles.push((
+            "gamecarousel".to_owned(),
+            view_style_label("gamecarousel", "gamecarousel"),
+        ));
     }
     styles
 }
