@@ -1433,7 +1433,15 @@ impl ImageComponent {
                 bato.saturation = elem.get_float("saturation").max(0.0);
             }
             if let Some(shader) = elem.shader("shader") {
-                bato.shader = Some((shader.path, shader.parameters));
+                // `parseCustomShader`: a bound uniform starts empty (its
+                // binding sets it)
+                let mut params = shader.parameters;
+                for (name, _) in &shader.bindings {
+                    if name != "enabled" && !params.iter().any(|(n, _)| n == name) {
+                        params.push((name.clone(), String::new()));
+                    }
+                }
+                bato.shader = Some((shader.path, params));
             }
         }
         for (_, child) in elem.children() {
@@ -1919,7 +1927,44 @@ fn is_m3u(path: &str) -> bool {
         && path[path.len() - 4..].eq_ignore_ascii_case(".m3u")
 }
 
+/// Whether a `<shader>` uniform holds a color: Batocera's
+/// `isColorProperty` (the property's name contains "color").
+fn is_color_uniform(name: &str) -> bool {
+    name.to_ascii_lowercase().contains("color")
+}
+
+/// `mCustomShader.parameters[prop] = value` for a uniform the shader has
+/// (Batocera's `setProperty` ignores the others).
+fn set_uniform(params: &mut [(String, String)], prop: &str, value: String) {
+    if let Some((_, v)) = params.iter_mut().find(|(n, _)| n == prop) {
+        *v = value;
+    }
+}
+
 impl Themed for ImageComponent {
+    /// `ImageComponent::applyTheme`: the `<shader>`'s bound properties
+    /// are the image's `shader.*` (carbon's tiles enable their grayscale
+    /// shader per game), a color uniform's bare colors read as colors.
+    fn add_bindings(&self, elem: &ThemeElement, bindings: &mut Vec<theme_ext::NamedBinding>) {
+        for (_, child) in elem.children() {
+            if child.r#type != "shader" {
+                continue;
+            }
+            for (name, binding) in child.bindings() {
+                let key = format!("shader.{name}");
+                let binding = if is_color_uniform(name) {
+                    std::sync::Arc::new(theme_data::Binding::new(binding.source(), true))
+                } else {
+                    binding.clone()
+                };
+                match bindings.iter_mut().find(|(n, _)| *n == key) {
+                    Some(entry) => entry.1 = binding,
+                    None => bindings.push((key.into(), binding)),
+                }
+            }
+        }
+    }
+
     fn theme_ext(&self) -> Option<&ThemeExt> {
         self.ext.as_deref()
     }
@@ -1946,6 +1991,15 @@ impl Themed for ImageComponent {
             "saturation" => PropValue::Float(b.map_or(1.0, |b| b.saturation)),
             "autoFade" => PropValue::Bool(b.is_none_or(|b| b.allow_fading)),
             "shader.enabled" => PropValue::Bool(b.is_none_or(|b| b.shader_enabled)),
+            // Batocera bug fixed: Batocera gives every uniform as a float, so
+            // a bound color (`colorize` of carbon's tiles) became a float
+            // string its renderer cast to an `int` (overflowing for colors
+            // of red 0x80 or more): a color uniform is a color here
+            _ if name.starts_with("shader.") && is_color_uniform(&name[7..]) => PropValue::Color(
+                b.and_then(|b| b.shader.as_ref())
+                    .and_then(|(_, params)| renderer::effects::uniform_color(params, &name[7..]))
+                    .unwrap_or(0),
+            ),
             _ if name.starts_with("shader.") => {
                 let prop = &name[7..];
                 PropValue::Float(
@@ -2014,10 +2068,19 @@ impl Themed for ImageComponent {
                 let b = self.bato.get_or_insert_with(Default::default);
                 if prop == "enabled" {
                     b.shader_enabled = *f as i32 != 0;
-                } else if let Some((_, params)) = &mut b.shader
-                    && let Some((_, v)) = params.iter_mut().find(|(n, _)| n == prop)
-                {
-                    *v = crate::core::theme_data::expr::std_to_string(f64::from(*f));
+                } else if let Some((_, params)) = &mut b.shader {
+                    set_uniform(
+                        params,
+                        prop,
+                        crate::core::theme_data::expr::std_to_string(f64::from(*f)),
+                    );
+                }
+                b.baked = None;
+            }
+            (_, PropValue::Color(c)) if name.starts_with("shader.") => {
+                let b = self.bato.get_or_insert_with(Default::default);
+                if let Some((_, params)) = &mut b.shader {
+                    set_uniform(params, &name[7..], format!("{c:08X}"));
                 }
                 b.baked = None;
             }
@@ -3185,5 +3248,58 @@ mod tests {
             natural.get_texture().unwrap().get_size(),
             Vec2i::new(1280, 500)
         );
+    }
+
+    /// Carbon's `Icons` tiles: the grayscale `<shader>`'s `enabled` and
+    /// `colorize` are bound per game (`shader.*`), so only the tiles of
+    /// games tagged NOT WORKING, BUGGY or SLOW are gray.
+    #[test]
+    fn shader_properties_are_bound_per_item() {
+        use crate::core::theme_data::{BindingSource, BoundValue};
+        struct Tags(&'static str);
+        impl BindingSource for Tags {
+            fn get(&self, ns: &str, path: &str) -> Option<BoundValue> {
+                (ns == "game" && path == "tags").then(|| BoundValue::Str(self.0.to_owned()))
+            }
+        }
+
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(W, H);
+        crate::core::components::register_theme_extras();
+        let theme = test_util::theme_batocera(
+            r#"<view name="detailed">
+                 <image name="tile" extra="true">
+                   <shader name="shaderOfGame">
+                     <enabled>inlist({game:tags}, 'NOT WORKING') || inlist({game:tags}, 'BUGGY')</enabled>
+                     <path>:/shaders/grayscale.glsl</path>
+                     <colorize>inlist({game:tags}, 'BUGGY') ? FFA040FF : FF4040FF</colorize>
+                   </shader>
+                 </image>
+               </view>"#,
+        );
+        let extras = ThemeData::make_extras(&theme, "detailed");
+        let tile = &extras[0];
+        let get = |name: &str| {
+            let c = tile.borrow();
+            c.as_any()
+                .downcast_ref::<ImageComponent>()
+                .unwrap()
+                .get_property(name)
+        };
+        // unbound, the shader is on (Batocera's default)
+        assert_eq!(get("shader.enabled"), Some(PropValue::Bool(true)));
+
+        theme_ext::update_bindings(tile, &Tags("ACTION"));
+        assert_eq!(get("shader.enabled"), Some(PropValue::Bool(false)));
+
+        theme_ext::update_bindings(tile, &Tags("BUGGY"));
+        assert_eq!(get("shader.enabled"), Some(PropValue::Bool(true)));
+        assert_eq!(get("shader.colorize"), Some(PropValue::Color(0xFFA040FF)));
+
+        theme_ext::update_bindings(tile, &Tags("NOT WORKING"));
+        assert_eq!(get("shader.colorize"), Some(PropValue::Color(0xFF4040FF)));
+
+        theme_ext::update_bindings(tile, &Tags(""));
+        assert_eq!(get("shader.enabled"), Some(PropValue::Bool(false)));
     }
 }

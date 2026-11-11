@@ -33,6 +33,9 @@ use crate::core::theme_data::{
 /// what bindings and storyboards read and write.
 pub type PropValue = AnimationValue;
 
+/// A bound property: its name and its expression.
+pub type NamedBinding = (Cow<'static, str>, Arc<Binding>);
+
 /// Batocera's per-component theme state, the `GuiComponent` members ES
 /// does not have. Boxed and created only by the `batocera` dialect.
 #[derive(Default)]
@@ -57,7 +60,7 @@ pub struct ThemeExt {
     /// h): what normalized `pos` / `size` values are relative to.
     pub client: Vec4,
     /// `mBindingExpressions`: bound properties.
-    pub bindings: Vec<(Cow<'static, str>, Arc<Binding>)>,
+    pub bindings: Vec<NamedBinding>,
     /// `mStoryBoards`.
     pub storyboards: Vec<Arc<Storyboard>>,
     /// `mStoryboardAnimator`.
@@ -198,6 +201,15 @@ pub trait Themed: GuiComponent + AsThemedDyn {
     /// Called after a binding pass changed properties (`StackPanel`
     /// re-lays out its children).
     fn on_bindings_updated(&mut self) {}
+
+    /// The bound properties the component adds to its element's own
+    /// (`mBindingExpressions` entries of its `applyTheme`): Batocera's
+    /// `ImageComponent` binds its `<shader>`'s properties as `shader.*`.
+    fn add_bindings(&self, _elem: &ThemeElement, _bindings: &mut Vec<NamedBinding>) {}
+
+    /// `onPaddingChanged`: the padding changed (theme, storyboard or
+    /// binding). Batocera's `NinePatchComponent` rebuilds its vertices.
+    fn on_padding_changed(&mut self) {}
 
     /// The Batocera state, created on first use.
     fn ext_mut(&mut self) -> &mut ThemeExt {
@@ -410,7 +422,13 @@ pub fn set_shared_property<C: Themed + ?Sized>(c: &mut C, name: &str, value: &Pr
                     r.w * screen.y,
                 );
             }
-            "padding" => c.ext_mut().padding = *r,
+            "padding" => {
+                // `setPadding`: `onPaddingChanged` when it changes
+                if c.theme_ext().is_none_or(|e| e.padding != *r) {
+                    c.ext_mut().padding = *r;
+                    c.on_padding_changed();
+                }
+            }
             _ => {}
         },
         PropValue::Bool(b) => {
@@ -530,10 +548,15 @@ pub fn apply_shared<C: Themed + ?Sized>(
         String::new()
     };
 
-    ext.bindings = elem
+    let mut bindings: Vec<NamedBinding> = elem
         .bindings()
         .map(|(name, b)| (Cow::Owned(name.to_owned()), b.clone()))
         .collect();
+    c.add_bindings(elem, &mut bindings);
+    c.ext_mut().bindings = bindings;
+    if elem.has("padding") {
+        c.on_padding_changed();
+    }
 
     apply_storyboard(c, elem, "");
     load_themed_children(c, theme, elem);
@@ -937,7 +960,20 @@ fn update_bindings_with(comp: &ComponentRef, src: &dyn BindingSource) {
         let bindings = ext.bindings.clone();
         let show_defaults = t.binding_defaults();
         for (name, binding) in &bindings {
-            let Some(ty) = property_type(element_type, name) else {
+            // Batocera takes the type of the component's property
+            // (`getProperty(name).type`): the element map's for the
+            // properties it lists, the component's for the others (the
+            // image's `shader.*`)
+            let ty = property_type(element_type, name).or_else(|| {
+                Some(match t.get_property(name)? {
+                    PropValue::Float(_) => ElementPropertyType::Float,
+                    PropValue::Color(_) => ElementPropertyType::Color,
+                    PropValue::Str(_) => ElementPropertyType::String,
+                    PropValue::Bool(_) => ElementPropertyType::Boolean,
+                    PropValue::Pair(_) | PropValue::Rect(_) => return None,
+                })
+            });
+            let Some(ty) = ty else {
                 continue;
             };
             use ElementPropertyType as T;
