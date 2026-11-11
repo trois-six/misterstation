@@ -1029,8 +1029,14 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
     }
 
     /// ES quirk: the transform is `getTransform() * parentTrans` (reversed)
-    /// and `isVisible()` is not checked.
+    /// and `isVisible()` is not checked. With a `batocera` theme, as
+    /// Batocera: a hidden grid draws nothing, and the selected tile is
+    /// clipped to the grid's box like the others.
     fn render(&mut self, parent_trans: &Transform) {
+        let batocera = self.batocera_view.is_some();
+        if batocera && !self.is_visible() {
+            return;
+        }
         self.flush_pending_tiles_update();
 
         let trans = self.get_transform() * *parent_trans;
@@ -1094,13 +1100,14 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
                 it.translate(Vec3::new(p.x - half.x, p.y - half.y, 0.0));
                 inst.2.borrow_mut().render(&it);
             }
-            renderer::pop_clip_rect();
+            // (batocera themes only: the selected instance is clipped too)
             if let Some(i) = selected {
                 let p = self.tiles[i].get_position();
                 let mut it = tile_trans;
                 it.translate(Vec3::new(p.x - half.x, p.y - half.y, 0.0));
                 t.instances[i].2.borrow_mut().render(&it);
             }
+            renderer::pop_clip_rect();
             self.list_render_title_overlay(&trans);
             self.base.render_children(&trans);
             return;
@@ -1117,11 +1124,18 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
             }
         }
 
-        renderer::pop_clip_rect();
+        // batocera: the selected tile is drawn inside the clip rectangle
+        if !batocera {
+            renderer::pop_clip_rect();
+        }
 
         // Render the selected image on top of the others
         if let Some(i) = selected_tile {
             self.tiles[i].render(&tile_trans);
+        }
+
+        if batocera {
+            renderer::pop_clip_rect();
         }
 
         self.list_render_title_overlay(&trans);
@@ -1276,8 +1290,15 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
 
         // Apply size property, will trigger a call to onSizeChanged() which will build the tiles
         // ES quirk: this second pass also resets the z-index to the default
-        // and the visibility to true.
-        apply_theme_base(self, theme, view, element, SIZE);
+        // and the visibility to true. Batocera's applies the z-index too
+        // (decision C15: a `batocera` theme's `zIndex` places the grid among
+        // the view's elements) and leaves the visibility the first pass set.
+        let second_pass = if theme.is_batocera() {
+            SIZE | Z_INDEX | (properties & VISIBLE)
+        } else {
+            SIZE
+        };
+        apply_theme_base(self, theme, view, element, second_pass);
 
         // Trigger the call manually if the theme have no "imagegrid" element
         // ES quirk: `elem` is the "default" gridtile element by now, so the
@@ -2070,6 +2091,56 @@ mod tests {
         // a RetroPie theme keeps ES's tiles
         let (g, _dir) = grid(2, "");
         assert!(g.tiles().iter().all(|t| !t.is_batocera()));
+    }
+
+    /// A batocera theme's grid takes its `zIndex` (ARTFLIX's `CoinOps
+    /// Details` strip, z-index 8, goes under the info panel's bar at 9)
+    /// and clips its selected tile to its box; a RetroPie theme's keeps
+    /// ES's default z-index and draws the selected tile unclipped.
+    #[test]
+    fn batocera_grid_takes_its_z_index_and_clips_the_selected_tile() {
+        let _lock = crate::core::test_lock::lock();
+        let rec = Recorder::install(1280, 720);
+        test_util::screen();
+        let (dir, paths) = images(3);
+        let theme = test_util::theme_batocera(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid">
+                    <margin>0 0</margin><size>0.4 0.4</size><zIndex>8</zIndex>
+                </imagegrid>
+                <gridtile name="default"><size>0.1 0.1</size></gridtile>
+               </view>"#,
+        );
+        let mut g = Grid::new();
+        g.set_default_z_index(20.0);
+        for (i, p) in paths.iter().enumerate() {
+            let obj = Obj {
+                id: i as i32,
+                folder: false,
+            };
+            g.add(&format!("game {i}"), p.to_str().unwrap(), obj);
+        }
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        assert_eq!(g.get_z_index(), 8.0);
+        g.set_position(100.0, 50.0, 0.0);
+        frame(&mut g, 16);
+        g.render(&Transform::IDENTITY);
+        let cmds = rec.frame();
+        assert!(!cmds.is_empty());
+        let clip = renderer::Rect::new(100, 50, 512, 288);
+        assert!(cmds.iter().all(|c| c.clip == clip));
+        // hidden, it draws nothing
+        g.set_visible(false);
+        g.render(&Transform::IDENTITY);
+        assert!(rec.frame().is_empty());
+        drop(dir);
+
+        // ES: the second pass resets the z-index to the default
+        let (mut g, _dir) = grid(3, "<zIndex>8</zIndex>");
+        g.set_default_z_index(20.0);
+        let theme = grid_theme("<size>0.4 0.4</size><zIndex>8</zIndex>");
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        assert_eq!(g.get_z_index(), 20.0);
     }
 
     /// Batocera's `autoLayout` with a zero axis: computed from the grid's
