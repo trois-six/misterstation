@@ -8,6 +8,17 @@ use crate::app::services::http_server::{self, ClientResponse};
 use crate::app::system_data::SystemDataRef;
 use crate::core::{platform, window};
 
+#[test]
+fn the_destructive_refusal_names_the_menu_of_the_switch() {
+    let _lock = crate::core::test_lock::lock();
+    assert!(forbidden_destructive_text().ends_with("(OTHER SETTINGS)"));
+    // Batocera's menu has no OTHER SETTINGS
+    crate::core::installation::set_batocera_for_test(true);
+    assert!(
+        forbidden_destructive_text().ends_with("(SYSTEM SETTINGS > FRONTEND DEVELOPER OPTIONS)")
+    );
+}
+
 /// The fakes of `ext`: calls logged in the shared GUI test log.
 pub(super) mod ext {
     use crate::app::file_data::{FileChangeType, FileDataRef};

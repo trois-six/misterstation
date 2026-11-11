@@ -353,11 +353,19 @@ fn text_body(ex: &mut Exchange<'_>, max: usize) -> Option<String> {
 }
 
 fn forbidden_destructive(ex: &mut Exchange<'_>) {
-    html(
-        ex,
-        403,
-        "403 - Forbidden: destructive requests are disabled (OTHER SETTINGS)",
-    );
+    html(ex, 403, forbidden_destructive_text());
+}
+
+/// The 403 text of a destructive request, naming the menu that holds
+/// ALLOW DESTRUCTIVE WEB API REQUESTS: Batocera's FRONTEND DEVELOPER
+/// OPTIONS on a Batocera installation, ES's OTHER SETTINGS elsewhere.
+fn forbidden_destructive_text() -> &'static str {
+    if crate::core::installation::is_batocera() {
+        "403 - Forbidden: destructive requests are disabled \
+         (SYSTEM SETTINGS > FRONTEND DEVELOPER OPTIONS)"
+    } else {
+        "403 - Forbidden: destructive requests are disabled (OTHER SETTINGS)"
+    }
 }
 
 /// A file of the resources (`:/...`), streamed.
