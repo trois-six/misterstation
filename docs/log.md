@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-11
+* **Update**: [follow-ups](porting/follow-ups.md): a MiSTer switch for 1000 Hz USB polling (`usbhid.jspoll=1` in `u-boot.txt`).
 * **Update**: [ES reference](es-reference.md): ES and the harness built with `-ffp-contract=off`, so ARM builds of the reference make no fused multiply-adds.
 * **Update**: [native backend notes](porting/backend-native.md) "Display behavior": `EBUSY` and `EAGAIN` from `FBIO_WAITFORVSYNC` miss one wait instead of turning vsync off.
 * **Update**: [native backend notes](porting/backend-native.md) "Display behavior": a `FBIO_WAITFORVSYNC` that does not block (the Raspberry Pi's vc4 DRM framebuffer) no longer counts as synced, so the pacing timer paces the frames.

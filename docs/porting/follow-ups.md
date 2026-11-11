@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T20:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -109,6 +109,7 @@ sources:
 | RetroPie themes with `PreloadUI` off (Batocera's default): images sharing a file can be sized a pixel differently from ES (view creation order) | preload for RetroPie themes outside a Batocera installation (ES's behavior) |
 | CPU: Hypermax-Plus-PixN's system view redraws about 5.7 M pixels per frame continuously (50 to 65 ms per frame on the PC), knulli 60 to 90 ms frames on its game lists | profile on the DE10-Nano, find what animates |
 | Per-system SHADER SET, VIDEO FILTER and DECORATIONS rows for the legacy `<features>` flags on a Batocera installation | port them with the per-system legacy rows (ratio, rewind, smooth...) if a catalog uses these flags |
+| MiSTer: no setting for 1000 Hz USB polling; MiSTer polls a pad at the rate it declares (DragonRise arcade encoders: 10 ms, so 5 ms of input lag on average) unless `u-boot.txt`'s `v=` line passes `usbhid.jspoll=1` (and `xpad.cpoll=1` for Xbox pads), as `u-boot.txt_example` does | A "USB polling at 1000 Hz" switch in the MiSTer controller settings that edits only the `v=` line of `u-boot.txt` through `mister::system::uboot` (keeping `ethaddr` and every other line), applied at the next boot (the menu says so); check on the DE10-Nano which pads follow a forced 1 ms rate (low-speed USB devices may not) |
 
 
 [^core-theme]: ThemeData porting notes
