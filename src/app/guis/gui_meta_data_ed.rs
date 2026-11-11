@@ -167,6 +167,10 @@ struct Inner {
     /// `getRelativeRootPath()`: the system's folder, which media paths
     /// are shown relative to.
     relative_root: String,
+
+    /// Batocera's `mScrappedPk2`: the pad-to-key profile of the last
+    /// result fetched, imported on save.
+    scraped_p2k: RefCell<String>,
 }
 
 impl Inner {
@@ -358,6 +362,10 @@ impl Inner {
             .get_index()
             .borrow_mut()
             .add_to_index(&self.scraper_params.game);
+        crate::app::keyboard_mapping::game_import_p2k(
+            &self.scraper_params.game,
+            &self.scraped_p2k.borrow(),
+        );
 
         if let Some(saved) = &self.saved_callback {
             saved();
@@ -408,6 +416,7 @@ impl Inner {
                 }
             }
         }
+        *self.scraped_p2k.borrow_mut() = result.p2k.clone();
     }
 
     /// `close(closeAllWindows)`.
@@ -857,6 +866,7 @@ impl GuiMetaDataEd {
             saved_callback: save_callback,
             delete_func,
             relative_root,
+            scraped_p2k: RefCell::new(String::new()),
         });
 
         let mut buttons = Vec::new();

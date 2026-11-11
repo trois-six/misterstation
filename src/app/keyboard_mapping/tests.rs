@@ -478,3 +478,32 @@ fn games_and_systems_on_a_batocera_installation() {
     std::fs::write(format!("{}.keys", other.get_path()), ROM_KEYS).unwrap();
     assert!(!game_has_keyboard_mapping(&other));
 }
+
+/// PADTOKEY SETTINGS: a scraped pad-to-key profile becomes the game's
+/// `.p2k.cfg` and replaces its `.keys` file; nothing off a Batocera
+/// installation or for a game ScreenScraper has none for.
+#[test]
+fn scraped_pad_to_key_profiles_are_imported() {
+    let fx = Fixture::new();
+    let system = fx.system("apple2", &[], &["mr robot.nes"]);
+    let root = system.get_root_folder().clone();
+    let game = child(&root, "mr robot");
+    let p2k = format!("{}.p2k.cfg", game.get_path());
+    let keys = format!("{}.keys", game.get_path());
+
+    game_import_p2k(&game, "0:a = b\n");
+    assert!(!std::path::Path::new(&p2k).exists());
+
+    set_batocera_for_test(true);
+    game_import_p2k(&game, "");
+    assert!(!std::path::Path::new(&p2k).exists());
+    std::fs::write(&keys, ROM_KEYS).unwrap();
+    game_import_p2k(&game, "0:a = b\n");
+    assert_eq!(read(&p2k), "0:a = b\n");
+    assert!(!std::path::Path::new(&keys).exists());
+    assert_eq!(
+        game_keyboard_mapping(&game).get_key_mapping(0, "a").targets,
+        set(&["KEY_B"])
+    );
+    set_batocera_for_test(false);
+}

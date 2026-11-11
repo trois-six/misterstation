@@ -245,6 +245,7 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("ScrapeMap", B(false)),
         ("ScrapeNames", B(true)),
         ("ScrapeOverWrite", B(true)),
+        ("ScrapePadToKey", B(true)),
         ("ScrapeShortTitle", B(false)),
         ("ScrapeTitleShot", B(false)),
         ("ScrapeVideos", B(false)),
@@ -388,7 +389,6 @@ const BATOCERA_ONLY_DEFAULTS: &[(&str, AddedDefault)] = &[
     ("INPUT P3", AddedDefault::String("DEFAULT")),
     ("INPUT P4", AddedDefault::String("DEFAULT")),
     ("INPUT P5", AddedDefault::String("DEFAULT")),
-    ("ScrapePadToKey", AddedDefault::Bool(true)),
     ("SystemVolume", AddedDefault::Int(95)),
 ];
 

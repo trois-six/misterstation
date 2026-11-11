@@ -570,6 +570,7 @@ impl State {
             Rc::new(move |result: &ScraperSearchResult| {
                 let system = scraped.get_system();
                 system.get_index().borrow_mut().remove_from_index(&scraped);
+                crate::app::keyboard_mapping::game_import_p2k(&scraped, &result.p2k);
                 {
                     let mut metadata = scraped.metadata.borrow_mut();
                     metadata.import_scraped_metadata(&result.mdl);

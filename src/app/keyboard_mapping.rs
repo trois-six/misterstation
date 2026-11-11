@@ -1104,6 +1104,25 @@ pub fn game_has_p2k_file(file: &FileDataRef) -> bool {
     fs::exists(&game_p2k_path(file))
 }
 
+/// `FileData::importP2k(p2k)`: a scraped pad-to-key profile becomes the
+/// game's `.p2k.cfg`, and its `.keys` file (made from the previous one) is
+/// removed. Nothing for an empty profile, nor off a Batocera installation
+/// (whose `batocera-evmapy` is what reads them).
+pub fn game_import_p2k(file: &FileDataRef, p2k: &str) {
+    if p2k.is_empty() || !crate::core::installation::is_batocera() {
+        return;
+    }
+    let path = game_p2k_path(file);
+    if let Err(e) = fs::write_file_atomic(&path, p2k.as_bytes()) {
+        log::error!("Unable to write \"{path}\": {e}");
+        return;
+    }
+    let keys = game_mapping_path(file);
+    if fs::exists(&keys) {
+        fs::remove_file(&keys);
+    }
+}
+
 /// `FileData::hasKeyboardMapping()`: the game has its own `.keys` file
 /// (or a `.p2k.cfg` one). Always false off a Batocera installation.
 pub fn game_has_keyboard_mapping(file: &FileDataRef) -> bool {

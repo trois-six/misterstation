@@ -245,6 +245,9 @@ pub struct ScraperSearchResult {
     pub scraper: String,
     /// Batocera's `urls`: the other media, by metadata key.
     pub urls: BTreeMap<&'static str, ScraperSearchItem>,
+    /// Batocera's `p2k`: the game's pad-to-key profile (ScreenScraper's
+    /// `sp2kcfg`, PADTOKEY SETTINGS), written as its `.p2k.cfg`.
+    pub p2k: String,
 }
 
 impl ScraperSearchResult {
@@ -257,6 +260,7 @@ impl ScraperSearchResult {
             image_type: String::new(),
             scraper: String::new(),
             urls: BTreeMap::new(),
+            p2k: String::new(),
         }
     }
 
@@ -1029,9 +1033,12 @@ impl Scraper {
         matches!(self.generate, ScraperGenerate::Query(_))
     }
 
-    /// `isMediaSupported`.
+    /// `isMediaSupported`. The pad-to-key profiles only on a Batocera
+    /// installation, whose `batocera-evmapy` reads them (elsewhere the
+    /// game's key mappings are not used).
     pub fn is_media_supported(&self, media: ScraperMediaSource) -> bool {
         self.supported_medias.contains(&media)
+            && (media != ScraperMediaSource::PadToKey || crate::core::installation::is_batocera())
     }
 
     /// `search(params)` from a query: a new search, on any thread. An

@@ -482,8 +482,9 @@ pub(crate) mod test_api_url {
     }
 }
 
-/// Batocera's `ScreenScraperScraper::getSupportedMedias` (but the
-/// pad-to-key profiles, not taken).
+/// Batocera's `ScreenScraperScraper::getSupportedMedias` (the pad-to-key
+/// profiles only on a Batocera installation, see
+/// [`Scraper::is_media_supported`]).
 const SUPPORTED_MEDIAS: &[ScraperMediaSource] = &[
     ScraperMediaSource::Screenshot,
     ScraperMediaSource::Box2d,
@@ -499,6 +500,7 @@ const SUPPORTED_MEDIAS: &[ScraperMediaSource] = &[
     ScraperMediaSource::Mix,
     ScraperMediaSource::Manual,
     ScraperMediaSource::Ratings,
+    ScraperMediaSource::PadToKey,
     ScraperMediaSource::Bezel169,
     ScraperMediaSource::Region,
 ];
@@ -821,6 +823,13 @@ impl ScreenScraperRequest {
         // Batocera: the region from the ROM's tags and the UI language
         let rl = RegionLanguage::new(&self.file_name, &ss_config.region);
         apply_game_metadata(game, &rl, &mut result.mdl);
+
+        // Batocera: the game's pad-to-key profile (PADTOKEY SETTINGS)
+        if settings::get_bool("ScrapePadToKey")
+            && let Some(p2k) = game.child("sp2kcfg")
+        {
+            result.p2k = p2k.text().to_owned();
+        }
 
         // Media super-node
         let Some(media_list) = game.child("medias") else {
@@ -1267,6 +1276,25 @@ mod tests {
         results
     }
 
+    /// PADTOKEY SETTINGS: the game's `sp2kcfg` is the result's pad-to-key
+    /// profile, unless the switch is off.
+    #[test]
+    fn pad_to_key_profiles_are_taken() {
+        let _home = home();
+        let xml = r#"<Data><jeu id="5"><noms><nom region="wor">Doom</nom></noms>
+            <sp2kcfg>0:start = KEY_ENTER</sp2kcfg></jeu></Data>"#;
+        assert_eq!(parse(xml)[0].p2k, "0:start = KEY_ENTER");
+        assert_eq!(parse(SONIC)[0].p2k, "");
+        settings::set_bool("ScrapePadToKey", false);
+        assert_eq!(parse(xml)[0].p2k, "");
+        settings::set_bool("ScrapePadToKey", true);
+
+        crate::core::installation::set_batocera_for_test(true);
+        let on_batocera = SCRAPER.is_media_supported(ScraperMediaSource::PadToKey);
+        crate::core::installation::set_batocera_for_test(false);
+        assert!(on_batocera);
+    }
+
     #[test]
     fn response_parsing() {
         let _home = home();
@@ -1590,6 +1618,7 @@ mod tests {
         assert!(SCRAPER.is_supported_platform(&both));
         assert!(!SCRAPER.is_supported_platform(&daphne));
         assert!(SCRAPER.is_media_supported(ScraperMediaSource::Video));
+        // the pad-to-key profiles only on a Batocera installation
         assert!(!SCRAPER.is_media_supported(ScraperMediaSource::PadToKey));
         // what the settings ask for (Batocera's defaults: image, box, logo)
         assert_eq!(SCRAPER.wanted_media(), ["image", "thumbnail", "marquee"]);

@@ -582,6 +582,7 @@ pub fn apply_scraped_result(
         Some(result) => {
             let system = game.get_system();
             system.get_index().borrow_mut().remove_from_index(game);
+            crate::app::keyboard_mapping::game_import_p2k(game, &result.p2k);
             game.metadata
                 .borrow_mut()
                 .import_scraped_metadata(&result.mdl);
