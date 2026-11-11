@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-11
+* **Update**: [native backend notes](porting/backend-native.md) "Display behavior": a `FBIO_WAITFORVSYNC` that does not block (the Raspberry Pi's vc4 DRM framebuffer) no longer counts as synced, so the pacing timer paces the frames.
 * **Update**: [main program notes](porting/app-main.md) "Shutdown": the screensaver and the window's GUIs destroyed before `run` returns, as ES's locals of `main` (a port bug fixed: an abort when quitting during the video screensaver).
 * **Update**: [Batocera systems notes](porting/batocera-systems.md) and [app data notes](porting/app-data.md): the `multidisk` cache in Batocera 43.1's format and used as is, values that are ES's defaults but not Batocera's kept on a Batocera installation (a port bug fixed: Batocera's gamelists were rewritten at every exit, losing `<rating>0</rating>` and `<players>1</players>`).
 * **Update**: [Batocera installation notes](porting/batocera-installation.md) and [Batocera settings notes](porting/batocera-settings-startup.md): Batocera's form of `es_settings.cfg` compares with Batocera's defaults (the added keys' and Batocera-only keys' too) and writes ES's renamed keys and `SavedVSync` under Batocera's names (a port bug fixed: the owner's `false` / `""` settings were dropped on save).

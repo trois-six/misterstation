@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -439,6 +439,19 @@ reports are honored.
   MiSTer_fb implements the call with its vsync interrupt (50 ms timeout,
   `ETIMEDOUT` without the interrupt, which turns vsync off)[^mister-fb].
   There is no double buffering.
+- **A wait that does not wait.** The Raspberry Pi's vc4 DRM framebuffer
+  accepts `FBIO_WAITFORVSYNC` but returns at once (about 6 µs a call):
+  the presents counted as synced, the pacing timer was skipped, and
+  animations ran at 271-484 frames per second on a full core (a port bug
+  fixed, found on the Raspberry Pi OS board). Each wait is timed
+  (`VsyncWaits`): after 8 waits in a row shorter than 200 µs the
+  presents are reported as not synced, so the main loop's pacing timer
+  paces the frames; one wait that blocks makes them synced again.
+  MiSTer_fb's waits block (a frame ending within 200 µs of the blank 8
+  times in a row does not happen; if it did, the timer would pace the
+  frames until the next blocking wait). Cost on the DE10-Nano (estimated,
+  to be measured): two `clock_gettime` reads through the vDSO per
+  presented frame, well under a microsecond.
 - **Frame pacing.** A present that waited for the vertical blank is
   reported (`Surface::synced`, `Swap::Synced`): the main loop starts the
   next frame at once, like ES after its swap. Frames that present nothing

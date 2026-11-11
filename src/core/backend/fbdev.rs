@@ -475,6 +475,66 @@ pub fn geometry_for(config: &VideoConfig, mode_width: i32, mode_height: i32) -> 
     }
 }
 
+/// A wait for the vertical blank that returns sooner than this did not
+/// wait for anything (the Raspberry Pi's vc4 DRM framebuffer answers
+/// `FBIO_WAITFORVSYNC` at once: about 6 µs a call).
+const NON_BLOCKING_WAIT: std::time::Duration = std::time::Duration::from_micros(200);
+
+/// After this many waits in a row that did not block, the presents are no
+/// longer reported as synced, so the main loop's pacing timer applies; one
+/// wait that blocks reports them synced again. A real wait (the
+/// DE10-Nano's `MiSTer_fb`) shorter than [`NON_BLOCKING_WAIT`] needs a
+/// frame ending within that time before the blank: eight in a row do not
+/// happen, and if they did, the timer would only take over until the next
+/// blocking wait.
+const NON_BLOCKING_WAITS_LIMIT: u32 = 8;
+
+/// What the `FBIO_WAITFORVSYNC` waits tell the presents.
+#[derive(Debug, Default)]
+struct VsyncWaits {
+    /// The waits in a row that returned without blocking.
+    non_blocking: u32,
+}
+
+/// The outcome of one wait.
+#[derive(Debug, PartialEq, Eq)]
+enum VsyncWait {
+    /// The present waited for the vertical blank.
+    Synced,
+    /// It did not this time (a signal, a busy device, a wait that does
+    /// not block): the pacing timer applies to this frame.
+    NotSynced,
+    /// The device has no such wait: VSync off for the session.
+    Unsupported,
+}
+
+impl VsyncWaits {
+    /// Records one wait: its `result` and how long it took.
+    fn record(&mut self, result: std::io::Result<()>, waited: std::time::Duration) -> VsyncWait {
+        match result {
+            Ok(()) => {
+                if waited >= NON_BLOCKING_WAIT {
+                    self.non_blocking = 0;
+                    return VsyncWait::Synced;
+                }
+                self.non_blocking = self.non_blocking.saturating_add(1);
+                if self.non_blocking == NON_BLOCKING_WAITS_LIMIT {
+                    log::info!("FBIO_WAITFORVSYNC does not wait, frames paced by a timer");
+                }
+                if self.non_blocking < NON_BLOCKING_WAITS_LIMIT {
+                    VsyncWait::Synced
+                } else {
+                    VsyncWait::NotSynced
+                }
+            }
+            // A signal (the MiSTer's SIGUSR1 / SIGTERM handlers have no
+            // SA_RESTART) only cuts this wait short: VSync stays on.
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => VsyncWait::NotSynced,
+            Err(_) => VsyncWait::Unsupported,
+        }
+    }
+}
+
 /// Opens the framebuffer and the input devices.
 #[cfg(target_os = "linux")]
 pub fn create(config: &VideoConfig) -> Result<Platform, String> {
@@ -492,8 +552,8 @@ mod device {
     use std::io::Write;
 
     use super::{
-        Blitter, ModeTimings, PixelFormat, Placement, Platform, VideoConfig, geometry_for,
-        refresh_rate,
+        Blitter, ModeTimings, PixelFormat, Placement, Platform, VideoConfig, VsyncWait, VsyncWaits,
+        geometry_for, refresh_rate,
     };
     use crate::core::backend::evdev::{EvdevEventSource, EvdevOptions};
     use crate::core::renderer::Rect;
@@ -558,6 +618,8 @@ mod device {
         /// Byte offset of the visible area (`yoffset` / `xoffset`).
         origin: usize,
         vsync: bool,
+        /// What the waits for the vertical blank did so far.
+        waits: VsyncWaits,
         /// The last present waited for the vertical blank.
         synced: bool,
         _console: Option<ConsoleGuard>,
@@ -595,16 +657,16 @@ mod device {
         ) {
             self.synced = false;
             if self.vsync {
-                match fb::wait_for_vsync(&self.fd, 0) {
-                    Ok(()) => self.synced = true,
-                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
-                    Err(_) => {
+                let start = std::time::Instant::now();
+                let result = fb::wait_for_vsync(&self.fd, 0);
+                match self.waits.record(result, start.elapsed()) {
+                    VsyncWait::Synced => self.synced = true,
+                    VsyncWait::NotSynced => {}
+                    VsyncWait::Unsupported => {
                         log::warn!("FBIO_WAITFORVSYNC is not supported, VSync disabled");
                         self.vsync = false;
                     }
                 }
-                // A signal (the MiSTer's SIGUSR1 / SIGTERM handlers have no
-                // SA_RESTART) only cuts this wait short: VSync stays on.
             }
             let dst = visible(&mut self.map, self.origin, self.blitter.memory_size());
             for &dirty in rects {
@@ -688,6 +750,7 @@ mod device {
             map,
             origin,
             vsync: config.vsync,
+            waits: VsyncWaits::default(),
             synced: false,
             _console: console,
         };
@@ -1037,6 +1100,56 @@ mod tests {
         );
         assert_eq!(&mem[1..5], &0xFF01_0203u32.to_ne_bytes());
         assert_eq!(&mem[5..9], &0xFF04_0506u32.to_ne_bytes());
+    }
+
+    /// The vc4 DRM framebuffer of the Raspberry Pi answers
+    /// `FBIO_WAITFORVSYNC` at once: after a few such waits the presents
+    /// are no longer synced, so the pacing timer applies (animations ran at
+    /// 271-484 frames per second, a core busy); a wait that blocks (the
+    /// DE10-Nano's) keeps them synced.
+    #[test]
+    fn vsync_waits_that_do_not_block_stop_counting_as_synced() {
+        use std::time::Duration;
+        let blocking = Duration::from_millis(9);
+        let instant = Duration::from_micros(6);
+        let mut waits = VsyncWaits::default();
+        for _ in 0..1000 {
+            assert_eq!(waits.record(Ok(()), blocking), VsyncWait::Synced);
+        }
+        // a short wait now and then (a frame ending just before the blank)
+        for _ in 1..NON_BLOCKING_WAITS_LIMIT {
+            assert_eq!(waits.record(Ok(()), instant), VsyncWait::Synced);
+        }
+        assert_eq!(waits.record(Ok(()), blocking), VsyncWait::Synced);
+        // waits that never block
+        for _ in 1..NON_BLOCKING_WAITS_LIMIT {
+            assert_eq!(waits.record(Ok(()), instant), VsyncWait::Synced);
+        }
+        for _ in 0..1000 {
+            assert_eq!(waits.record(Ok(()), instant), VsyncWait::NotSynced);
+        }
+        // until one blocks
+        assert_eq!(waits.record(Ok(()), blocking), VsyncWait::Synced);
+        assert_eq!(waits.record(Ok(()), instant), VsyncWait::Synced);
+    }
+
+    /// A signal only misses one wait; other errors mean the device has no
+    /// such wait.
+    #[test]
+    fn vsync_wait_errors() {
+        use std::io::Error;
+        use std::time::Duration;
+        let mut waits = VsyncWaits::default();
+        assert_eq!(
+            waits.record(Err(Error::from_raw_os_error(libc::EINTR)), Duration::ZERO),
+            VsyncWait::NotSynced
+        );
+        for errno in [libc::ENOTTY, libc::EINVAL, libc::ENODEV] {
+            assert_eq!(
+                waits.record(Err(Error::from_raw_os_error(errno)), Duration::ZERO),
+                VsyncWait::Unsupported
+            );
+        }
     }
 
     #[test]

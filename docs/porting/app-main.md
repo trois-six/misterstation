@@ -164,7 +164,10 @@ core[^baseline]. The loop now runs at most one frame per display refresh:
   after a wait for the vertical blank). The software backend reports what
   its surface did (`Surface::synced`): the framebuffer waits on
   `FBIO_WAITFORVSYNC` before each copy (MiSTer_fb supports it with its
-  vsync interrupt[^mister-fb]), the SDL window surface and the desktop
+  vsync interrupt[^mister-fb]; a wait that does not block, as on the
+  Raspberry Pi's vc4 DRM framebuffer, stops counting as synced after a
+  few frames, see the [native backend notes](backend-native.md)), the
+  SDL window surface and the desktop
   window never wait. The GPU backends keep the trait's default, `Synced`:
   they swap every frame and their swap waits with `VSync`, as in ES.
 * After a frame that is not `Synced`, `pace` waits until one frame period
