@@ -145,11 +145,179 @@ pub const SCREENSCRAPER_PLATFORMID_MAP: &[(PlatformId, u16)] = &[
     (Fmtowns, 253),
 ];
 
+/// Batocera 43.1's `screenscraper_platformid_map`, used on a Batocera
+/// installation (ES's elsewhere): the systems ES's map lacks (Amiga CD32,
+/// Amiga CDTV, EasyRPG, GX4000, MSX2, SuperGrafx, Atomiswave, Naomi,
+/// Daphne...) are scraped and offered in SYSTEMS INCLUDED, as on Batocera.
+/// The duplicate `BBC_MICRO` / `ACORN_BBC_MICRO` entries are one platform
+/// here (the same id).
+pub const BATOCERA_SCREENSCRAPER_PLATFORMID_MAP: &[(PlatformId, u16)] = &[
+    (Threedo, 29),
+    (Actionmax, 81),
+    (Amiga, 64),
+    (AmstradCpc, 65),
+    (AppleIi, 86),
+    (Arcade, 75),
+    (LcdGames, 75),
+    (Atari800, 43),
+    (Atari2600, 26),
+    (Atari5200, 40),
+    (Atari7800, 41),
+    (AtariJaguar, 27),
+    (AtariJaguarCd, 171),
+    (AtariLynx, 28),
+    (AtariSt, 42),
+    // missing Atari XE ?
+    (BbcMicro, 37),
+    (Colecovision, 48),
+    (Commodore64, 66),
+    (Intellivision, 115),
+    (MacOs, 146),
+    (Xbox, 32),
+    (Xbox360, 33),
+    (Msx, 113),
+    (Msx2, 116),
+    (Msx2Plus, 117),
+    (MsxTurboR, 118),
+    (Neogeo, 142),
+    (NeogeoPocket, 25),
+    (NeogeoPocketColor, 82),
+    (Nintendo3ds, 17),
+    (Nintendo64, 14),
+    (Nintendo64DiskDrive, 122),
+    (NintendoDs, 15),
+    (FamicomDiskSystem, 106),
+    (NintendoEntertainmentSystem, 3),
+    (GameBoy, 9),
+    (GameBoyAdvance, 12),
+    (GameBoyColor, 10),
+    (NintendoGamecube, 13),
+    (NintendoWii, 16),
+    (NintendoWiiU, 18),
+    (NintendoSwitch, 225),
+    (NintendoVirtualBoy, 11),
+    (NintendoGameAndWatch, 52),
+    (Pc, 135),
+    (NecPc8801, 221),
+    (NecPc9801, 208),
+    (Scummvm, 123),
+    (Sega32x, 19),
+    (SegaCd, 20),
+    (SegaDreamcast, 23),
+    (SegaGameGear, 21),
+    (SegaGenesis, 1),
+    (SegaMasterSystem, 2),
+    (SegaMegaDrive, 1),
+    (SegaPico, 250),
+    (SegaSaturn, 22),
+    (SegaSg1000, 109),
+    (SharpX1, 220),
+    (SharpX6800, 79),
+    (Playstation, 57),
+    (Playstation2, 58),
+    (Playstation3, 59),
+    (Playstation4, 60),
+    (PlaystationVita, 62),
+    (PlaystationPortable, 61),
+    (SuperNintendo, 4),
+    (Turbografx16, 31),
+    (TurbografxCd, 114),
+    (Wonderswan, 45),
+    (WonderswanColor, 46),
+    (ZxSpectrum, 76),
+    (VideopacOdyssey2, 104),
+    (Vectrex, 102),
+    (Trs80ColorComputer, 144),
+    (Tandy, 144),
+    (Dragon32, 91),
+    (Supergrafx, 105),
+    (Gp32, 101),
+    (Amigacd32, 130),
+    (Amigacdtv, 129),
+    (Atomiswave, 53),
+    (Cavestory, 135),
+    (Gx4000, 87),
+    (Lutro, 206),
+    (Naomi, 56),
+    (NeogeoCd, 70),
+    (NecPcfx, 72),
+    (NintendoPokemonMini, 211),
+    (Prboom, 135),
+    (Satellaview, 107),
+    (Sufamiturbo, 108),
+    (Zx81Sinclar, 77),
+    (Tic80, 222),
+    (Moonlight, 138), // "PC Windows"
+    (Model3, 55),
+    (Ti99, 205),
+    (WataraSupervision, 207),
+    // Windows
+    (Visualpinball, 198),
+    (Futurepinball, 199),
+    (Teknoparrot, 269), // Screenscraper now has Teknoparrot platform
+    // Misc
+    (Vic20, 73),
+    (ElektronikaBk, 93),
+    (Oricatmos, 131),
+    (FairchildChannelf, 80),
+    (ThomsonMoto, 141),
+    (SamCoupe, 213),
+    (Openbor, 214),
+    (Uzebox, 216),
+    (Apple2gs, 217),
+    (Spectravideo, 218),
+    (Palmos, 219),
+    (Daphne, 49),
+    (Solarus, 223),
+    (Pico8, 234),
+    (CassetteVision, 300),
+    (SuperCassetteVision, 67),
+    (Easyrpg, 231),
+    (Sonic, 0),   // All systems
+    (Quake, 135), // DOS PC
+    (SuperGameBoy, 127),
+    (CommodorePet, 240),
+    (CommodorePlus4, 99),
+    (AcornAtom, 36),
+    (NokiaNgage, 30),
+    (BbcMicro, 37),
+    (Astrocade, 44),
+    (Archimedes, 84),
+    (AcornElectron, 85),
+    (Adam, 89),
+    (PhilipsCdi, 133),
+    (SuperNintendoMsu1, 210),
+    (Fmtowns, 253),
+    (FujitsuFm7, 97),
+    (CasioPv1000, 74),
+    (CasioLoopy, 98),
+    (TigerGamecom, 121),
+    (EntexAdventureVision, 78),
+    (EmersonArcadia2001, 94),
+    (VtechCreativision, 241),
+    (VtechVsmile, 120),
+    (HartungGameMaster, 103),
+    (CreatonicMegaDuck, 90),
+    (FuntechSuperACan, 100),
+    (CamputerLynx, 88),
+    (EpochGamepocket, 95),
+    (Wasm4, 262),
+    (Vircon32, 272),
+    (Gamate, 266),
+    (Arduboy, 263),
+    (Lowresnx, 244),
+    (Vc4000, 281),
+];
+
+/// The ScreenScraper system id of `platform`: Batocera 43.1's map on a
+/// Batocera installation, ES's elsewhere.
 fn screenscraper_platform_id(platform: PlatformId) -> Option<u16> {
-    SCREENSCRAPER_PLATFORMID_MAP
-        .iter()
-        .find(|(p, _)| *p == platform)
-        .map(|(_, id)| *id)
+    let map = if crate::core::installation::is_batocera() {
+        BATOCERA_SCREENSCRAPER_PLATFORMID_MAP
+    } else {
+        SCREENSCRAPER_PLATFORMID_MAP
+    };
+    map.iter().find(|(p, _)| *p == platform).map(|(_, id)| *id)
 }
 
 /// Helper XML parsing method, finding a node-by-name recursively.
@@ -1453,8 +1621,40 @@ mod tests {
         );
         assert!(find_child_by_attribute_list(None, "c", "id", &["2"]).is_none());
 
+        let _lock = crate::core::test_lock::lock();
         assert_eq!(SCREENSCRAPER_PLATFORMID_MAP.len(), 84);
         assert_eq!(screenscraper_platform_id(Zmachine), Some(21));
         assert_eq!(screenscraper_platform_id(Playstation4), None);
+    }
+
+    /// On a Batocera installation, Batocera 43.1's map: the cabinet's
+    /// Amiga CD32, Amiga CDTV, EasyRPG, GX4000, MSX2 and SuperGrafx
+    /// systems are scrapable (59 SYSTEMS INCLUDED instead of 53).
+    #[test]
+    fn batocera_installations_use_batocera_s_platform_map() {
+        let _lock = crate::core::test_lock::lock();
+        crate::core::installation::set_batocera_for_test(true);
+        let ids: Vec<_> = [
+            Amigacd32, Amigacdtv, Easyrpg, Gx4000, Msx2, Supergrafx, Zmachine, AtariXe,
+        ]
+        .into_iter()
+        .map(screenscraper_platform_id)
+        .collect();
+        crate::core::installation::set_batocera_for_test(false);
+        assert_eq!(
+            ids,
+            [
+                Some(130),
+                Some(129),
+                Some(231),
+                Some(87),
+                Some(116),
+                Some(105),
+                None,
+                None
+            ]
+        );
+        assert_eq!(BATOCERA_SCREENSCRAPER_PLATFORMID_MAP.len(), 152);
+        assert_eq!(screenscraper_platform_id(Amigacd32), None);
     }
 }
