@@ -3,7 +3,8 @@
 # them into resources/locale/fr/misterstation.po; Batocera's
 # translation wins when both exist, but not over an entry marked
 # "# replaces Batocera's translation": Batocera's names EmulationStation
-# another way than its name, and the entry names MiSTerStation.
+# another way than its name, and the entry names MiSTerStation, or
+# Batocera's has a typo the entry fixes.
 # "# machine translation, to review" marks a translation no one has
 # reviewed yet: a reviewer corrects the msgstr if needed and deletes that
 # line (see docs/porting/batocera-locale.md, "Translations Batocera lacks").
@@ -3424,3 +3425,8 @@ msgstr "erreur"
 # machine translation, to review
 msgid "debug"
 msgstr "débogage"
+
+# replaces Batocera's translation
+# (Batocera 43.1's drops the first quote: "{}' supprimé de '{}'")
+msgid "Removed '{}' from '{}'"
+msgstr "'{}' supprimé de '{}'"

@@ -244,9 +244,9 @@ PARTIE), SAVESTATES SAUVEGARDES (SAUVEGARDES D'ÉTAT), HAS ACHIEVEMENTS
 AVEC SUCCÈS RÉTRO (AVEC DES SUCCÈS), GLOBAL HOTKEYS HOTKEYS GLOBALES
 (RACCOURCIS GLOBAUX), FRONTEND MUSIC ACTIVER LES MUSIQUES D'AMBIANCE
 (MUSIQUE DU MENU), PAD TO KEYBOARD CONFIGURATION PROFIL PADTOKEY
-(CONFIGURATION MANETTE À CLAVIER). 43.1's typo is kept with its wording:
-`Removed '{}' from '{}'` is `{}' supprimé de '{}'` (the first quote
-missing), as on the cabinet. Changed in the other languages: ar 153, ca
+(CONFIGURATION MANETTE À CLAVIER). 43.1's typo in `Removed '{}' from '{}'` (`{}' supprimé de '{}'`, the
+first quote missing) is a Batocera bug fixed: `scripts/locale-extra/fr.po`
+replaces it with `'{}' supprimé de '{}'`, 43.1's wording with both quotes. Changed in the other languages: ar 153, ca
 77, cs_CZ 7, cy_GB 8, de 15, el 6, en_GB 9, es 13, es_MX 507, eu_ES 647,
 fi_FI 5, gl_ES 19, he 5, hu 15, id_ID 12, it 10, ja_JP 13, ko 13, nb_NO 5,
 nl 13, nn_NO 1, oc_FR 7, pl 17, pt_BR 15, pt_PT 14, ro_RO 19, ru_RU 9,

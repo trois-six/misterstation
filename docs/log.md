@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-11
+* **Update**: [locale](porting/batocera-locale.md): Batocera 43.1's French typo in `Removed '{}' from '{}'` fixed by `scripts/locale-extra/fr.po`.
 * **Update**: [decisions](research/decisions.md) "Batocera 43.1's wording (2026-11-11)": the owner's decision, 43.1's translation wins whenever it translates a msgid, in every language; [locale notes](porting/batocera-locale.md) "Which checkout wins": the rule (replacing `PREFER_43`), the counts (1,943 translations changed, 203 in French), the new Mexican Spanish extra file.
 * **Update**: [app data notes](porting/app-data.md) "Duplicate entries": a second gamelist entry of a file merged into the first as Batocera's `loadFromXML` (games played 926 instead of 928 on the cabinet, a game missing from `genre-action` and `genre-sport`), saved as one entry keeping what all of them held (Batocera bug not copied: its kept first entry brought reset values back).
 * **Update**: [Batocera systems notes](porting/batocera-systems.md): `es_features.cfg` loaded once per load by the parallel system loaders (a port bug fixed: parsed four times).

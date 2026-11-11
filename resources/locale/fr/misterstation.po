@@ -66,9 +66,8 @@ msgstr "Fin de l’édition de la collection '{}'."
 msgid "Added '{}' to '{}'"
 msgstr "'{}' ajouté à '{}'"
 
-#. Batocera 43.1: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
-msgstr "{}' supprimé de '{}'"
+msgstr "'{}' supprimé de '{}'"
 
 msgid "Press again to remove from '{}'"
 msgstr "Appuyez à nouveau pour retirer de '{}'"
