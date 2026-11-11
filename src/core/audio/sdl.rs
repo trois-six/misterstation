@@ -8,6 +8,17 @@
 //! when it returns `false` the device is paused from inside the callback
 //! with `SDL_PauseAudio(1)`, as ES's `mixAudio` does.
 //!
+//! The callback is told when its chunk will be heard
+//! ([`super::chunk_play_time`]): SDL has no call for it, so it is the
+//! callback's time plus two chunks. SDL's ALSA backend opens the hardware
+//! with a period of `samples` frames and two periods
+//! (`ALSA_set_buffer_size`) and calls the callback as soon as a write has
+//! returned, that is with the buffer full: the new chunk is heard after
+//! those two periods (measured on a Raspberry Pi 4: an 8192-frame buffer
+//! for ES's 4096-frame spec). ffplay assumes the same of every SDL
+//! backend. A callback that runs late (scheduling) only makes the estimate
+//! later than the truth, never earlier.
+//!
 //! [`SdlOutput`] is the other kind of SDL device: one of its own
 //! (`SDL_OpenAudioDevice`), mixed with device 1 by the system's sound
 //! server. The FFmpeg player's sound and the screen reader's speech play
@@ -17,7 +28,9 @@
 
 use std::ffi::CStr;
 use std::os::raw::{c_int, c_void};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 use sdl2::sys;
 
@@ -25,6 +38,18 @@ use super::{AudioDevice, AudioSpec, AudioStatus, MixCallback};
 
 /// The callback of the open device (one device at a time, like device 1).
 static CALLBACK: Mutex<Option<MixCallback>> = Mutex::new(None);
+/// The open device's output latency, in microseconds: what plays before a
+/// chunk the callback fills (see the module's doc).
+static LATENCY_US: AtomicU64 = AtomicU64::new(0);
+
+/// The latency of an SDL device of `samples` frames per callback at
+/// `freq`: two chunks.
+fn latency_us(samples: u16, freq: c_int) -> u64 {
+    match u64::try_from(freq) {
+        Ok(freq) if freq > 0 => 2 * u64::from(samples) * 1_000_000 / freq,
+        _ => 0,
+    }
+}
 
 fn sdl_error() -> String {
     // SAFETY: SDL_GetError returns a valid NUL-terminated string.
@@ -54,6 +79,8 @@ unsafe extern "C" fn mix_audio(_unused: *mut c_void, stream: *mut u8, len: c_int
     }
     // SAFETY: SDL hands a buffer of `len` writable bytes.
     let buf = unsafe { std::slice::from_raw_parts_mut(stream, len as usize) };
+    let latency = Duration::from_micros(LATENCY_US.load(Ordering::Relaxed));
+    super::set_chunk_play_time(Instant::now() + latency);
     let still_playing =
         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| cb(buf))).unwrap_or(false);
     if !still_playing {
@@ -85,6 +112,8 @@ pub(super) fn open_audio(
     if unsafe { sys::SDL_OpenAudio(&raw mut spec, std::ptr::null_mut()) } < 0 {
         return Err(sdl_error());
     }
+    // SDL converts to the desired spec: the callback gets its chunks
+    LATENCY_US.store(latency_us(spec.samples, spec.freq), Ordering::Relaxed);
     Ok(Box::new(SdlDevice))
 }
 
@@ -466,5 +495,14 @@ mod tests {
             let ours = wave::load_wav_rw(std::io::Cursor::new(file.clone())).unwrap_err();
             assert_eq!(ours, sdl_load(&file).unwrap_err());
         }
+    }
+
+    /// ES's spec (4096 frames at 44.1 kHz) is heard two chunks after its
+    /// callback: 185.8 ms.
+    #[test]
+    fn the_latency_is_two_chunks() {
+        assert_eq!(latency_us(4096, 44100), 185_759);
+        assert_eq!(latency_us(1024, 48000), 42_666);
+        assert_eq!(latency_us(4096, 0), 0);
     }
 }

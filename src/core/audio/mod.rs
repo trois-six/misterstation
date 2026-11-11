@@ -17,6 +17,10 @@
 //!
 //!   The native outputs (all but SDL) are shared: every device opened is
 //!   mixed into one hardware stream (see `threaded.rs`).
+//!
+//!   Each backend tells the callback when the chunk it fills will be heard
+//!   ([`chunk_play_time`]): the FFmpeg player's sound and picture are
+//!   synchronized on it.
 //! * [`alsa_ctl`] (Linux): ALSA simple-mixer volume through the control
 //!   ioctls, for `VolumeControl`.
 //! * Batocera's background music (not in ES): [`music`] (streamed
@@ -50,10 +54,33 @@ mod threaded;
 #[cfg(all(test, feature = "ffmpeg", not(feature = "sdl")))]
 pub(crate) use threaded::{PcmSink, open as open_shared};
 
+use std::cell::Cell;
 use std::sync::{Mutex, PoisonError};
+use std::time::Instant;
 
 #[cfg(test)]
 use crate::core::test_lock;
+
+thread_local! {
+    /// See [`chunk_play_time`]; set by the backend on its audio thread.
+    static CHUNK_PLAY_TIME: Cell<Option<Instant>> = const { Cell::new(None) };
+}
+
+/// When the first frame of the chunk the running [`MixCallback`] fills
+/// will be heard (not in SDL): the callback's time plus what the output
+/// still has to play before it (SDL's buffer, the ALSA delay, the frames
+/// queued in MrAudio's ring...), as its backend estimates it. Outside a
+/// callback, or from a backend that does not know (the tests' fake
+/// devices), now.
+pub fn chunk_play_time() -> Instant {
+    CHUNK_PLAY_TIME.get().unwrap_or_else(Instant::now)
+}
+
+/// Sets what [`chunk_play_time`] returns on this thread, for the callback
+/// called next.
+pub(crate) fn set_chunk_play_time(at: Instant) {
+    CHUNK_PLAY_TIME.set(Some(at));
+}
 
 /// `SDL_AudioFormat`.
 pub type AudioFormat = u16;

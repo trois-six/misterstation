@@ -17,6 +17,11 @@
 //! thread paces itself ([`PcmSink::paced`]). On its first data after a core
 //! (re)load the FPGA jumps its read pointer to the write pointer, dropping
 //! that write: a short silence is written when the device opens.
+//!
+//! The writer thread keeps fewer than 16 KiB queued ([`MRAUDIO_MAX_QUEUED`]),
+//! below the level where `alsa.sv` reads faster than 48 kHz (its
+//! `hurryup`), so that the FPGA plays at the rate the thread's clock
+//! assumes and a video's sound is heard when the clock says.
 
 use std::fs::File;
 use std::io::{self, Write};
@@ -28,6 +33,11 @@ use super::threaded::PcmSink;
 pub(crate) const MRAUDIO_PATH: &str = "/dev/MrAudio";
 /// Rate the FPGA plays the ring buffer at.
 pub(crate) const MRAUDIO_RATE: u32 = 48000;
+/// Frames kept queued at most: the FPGA plays faster (`hurryup`) once 16
+/// KiB (4096 frames) are queued and keeps doing so until less than 1 KiB
+/// is left, which would run it ahead of the writer's clock and of the
+/// time a video's sound is expected to be heard. 4000 frames is 83 ms.
+pub(crate) const MRAUDIO_MAX_QUEUED: usize = 4000;
 
 /// Whether the MiSTer audio driver is present.
 pub(crate) fn available() -> bool {
@@ -69,5 +79,9 @@ impl PcmSink for MrAudioSink {
 
     fn paced(&self) -> bool {
         true
+    }
+
+    fn max_queued(&self) -> Option<usize> {
+        Some(MRAUDIO_MAX_QUEUED)
     }
 }

@@ -232,6 +232,7 @@ struct XferI {
 
 const SNDRV_PCM_IOCTL_HW_REFINE: u32 = iowr(b'A', 0x10, size_of::<HwParams>());
 const SNDRV_PCM_IOCTL_HW_PARAMS: u32 = iowr(b'A', 0x11, size_of::<HwParams>());
+const SNDRV_PCM_IOCTL_DELAY: u32 = ior(b'A', 0x21, size_of::<libc::c_long>());
 const SNDRV_PCM_IOCTL_PREPARE: u32 = io_none(b'A', 0x40);
 const SNDRV_PCM_IOCTL_DRAIN: u32 = io_none(b'A', 0x44);
 const SNDRV_PCM_IOCTL_WRITEI_FRAMES: u32 = iow(b'A', 0x50, size_of::<XferI>());
@@ -244,6 +245,16 @@ pub fn pcm_hw_refine(fd: impl AsFd, params: &mut HwParams) -> io::Result<()> {
 /// `SNDRV_PCM_IOCTL_HW_PARAMS`: installs `params`.
 pub fn pcm_hw_params(fd: impl AsFd, params: &mut HwParams) -> io::Result<()> {
     ioctl::read_write(fd, SNDRV_PCM_IOCTL_HW_PARAMS, params).map(|_| ())
+}
+
+/// `SNDRV_PCM_IOCTL_DELAY`: the frames written that the hardware has not
+/// played yet (`snd_pcm_delay`).
+// (`c_long` is `i64` on 64-bit targets only)
+#[allow(clippy::useless_conversion)]
+pub fn pcm_delay(fd: impl AsFd) -> io::Result<i64> {
+    let mut delay: libc::c_long = 0;
+    ioctl::read(fd, SNDRV_PCM_IOCTL_DELAY, &mut delay)?;
+    Ok(i64::from(delay))
 }
 
 /// `SNDRV_PCM_IOCTL_PREPARE`.
@@ -321,9 +332,11 @@ mod tests {
             assert_eq!(SNDRV_PCM_IOCTL_HW_REFINE, 0xC260_4110);
             assert_eq!(SNDRV_PCM_IOCTL_HW_PARAMS, 0xC260_4111);
             assert_eq!(SNDRV_PCM_IOCTL_WRITEI_FRAMES, 0x4018_4150);
+            assert_eq!(SNDRV_PCM_IOCTL_DELAY, 0x8008_4121);
         } else {
             assert_eq!(SNDRV_PCM_IOCTL_HW_PARAMS, 0xC25C_4111);
             assert_eq!(SNDRV_PCM_IOCTL_WRITEI_FRAMES, 0x400C_4150);
+            assert_eq!(SNDRV_PCM_IOCTL_DELAY, 0x8004_4121);
         }
         assert_eq!(SNDRV_PCM_IOCTL_PREPARE, 0x4140);
         assert_eq!(SNDRV_PCM_IOCTL_DRAIN, 0x4144);
@@ -337,6 +350,7 @@ mod tests {
         assert!(ctl_elem_count(&file).is_err());
         assert!(ctl_elem_list(&file, &mut [ElemId::zeroed(); 2]).is_err());
         assert!(pcm_prepare(&file).is_err());
+        assert!(pcm_delay(&file).is_err());
         assert!(pcm_writei(&file, &[0; 8], 4).is_err());
     }
 

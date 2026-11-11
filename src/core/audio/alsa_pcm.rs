@@ -235,6 +235,11 @@ impl PcmSink for AlsaSink {
         false
     }
 
+    fn queued(&mut self) -> Option<usize> {
+        let delay = alsa::pcm_delay(&self.fd).ok()?;
+        Some(usize::try_from(delay).unwrap_or(0))
+    }
+
     fn drain(&mut self) {
         let _ = alsa::pcm_drain(&self.fd);
     }

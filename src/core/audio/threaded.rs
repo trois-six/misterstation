@@ -26,7 +26,14 @@
 //!
 //! Sinks whose writes do not block until the hardware has room (MrAudio's
 //! ring buffer, the null device) are paced on the monotonic clock, keeping
-//! at most one chunk queued ahead of playback.
+//! at most one chunk queued ahead of playback, or less when the sink says
+//! so ([`PcmSink::max_queued`]: MrAudio's FPGA plays faster above 16 KiB,
+//! which would run it ahead of the clock).
+//!
+//! Each callback is told when the samples it produces will be heard
+//! ([`super::chunk_play_time`]): the chunk's start (now plus the hardware's
+//! delay for ALSA; the pacing clock's position for paced sinks) plus the
+//! client's samples already queued before them.
 //!
 //! Closing the last client (dropping its device) does not wait for the
 //! thread: it finishes the chunk it is writing, lets the queued audio play
@@ -51,6 +58,16 @@ pub(crate) trait PcmSink: Send {
     fn write(&mut self, frames: &[i16]) -> io::Result<()>;
     /// Whether `write` returns immediately (the thread must pace itself).
     fn paced(&self) -> bool;
+    /// The frames written that the hardware has not played yet, when it
+    /// can tell (ALSA's delay).
+    fn queued(&mut self) -> Option<usize> {
+        None
+    }
+    /// For a paced sink: the most frames it should hold queued, when less
+    /// than the default (one chunk queued ahead plus the chunk written).
+    fn max_queued(&self) -> Option<usize> {
+        None
+    }
     /// Waits until the queued audio has played (before closing).
     fn drain(&mut self) {}
 }
@@ -140,9 +157,13 @@ struct Taken {
 
 impl Mixer {
     /// Calls the callback until `want` samples are queued or the device
-    /// pauses itself; returns whether it is paused.
-    fn pull(&mut self, want: usize, mut paused: bool) -> bool {
+    /// pauses itself; returns whether it is paused. The chunk the samples
+    /// go to starts playing at `chunk_at`, at `rate` frames per second.
+    fn pull(&mut self, want: usize, mut paused: bool, chunk_at: Instant, rate: u32) -> bool {
         while self.fifo.len() < want && !paused {
+            // what the callback produces plays after the queued samples
+            let queued = (self.fifo.len() / 2) as u64 * 1_000_000 / u64::from(rate.max(1));
+            super::set_chunk_play_time(chunk_at + Duration::from_micros(queued));
             if !(self.callback)(&mut self.mix) {
                 // no. pause audio till a Sound::play() wakes us up
                 paused = true;
@@ -275,6 +296,12 @@ fn run(output: &Output, mut sink: Box<dyn PcmSink>, chunk: usize) {
     let mut out = vec![0i16; chunk * 2];
     let rate = sink.rate();
     let paced = sink.paced();
+    // a paced sink is written in pieces of `piece` frames, each once at
+    // most `ahead` frames are left to play
+    let (piece, ahead) = match sink.max_queued() {
+        Some(max) => (max.div_ceil(2).clamp(1, chunk), max / 2),
+        None => (chunk, chunk),
+    };
     // (start of the stream, frames written since)
     let mut clock: Option<(Instant, u64)> = None;
     let mut failed = false;
@@ -300,11 +327,12 @@ fn run(output: &Output, mut sink: Box<dyn PcmSink>, chunk: usize) {
                 }
             }
         }
+        let chunk_at = chunk_play_time(sink.as_mut(), paced || failed, clock, rate);
         // the callbacks run without the lock (see the module's doc)
         out.fill(0);
         for t in taken.iter_mut() {
             let m = &mut t.mixer;
-            t.paused = m.pull(out.len(), t.paused);
+            t.paused = m.pull(out.len(), t.paused, chunk_at, rate);
             let n = m.fifo.len().min(out.len());
             for (o, &s) in out.iter_mut().zip(&m.fifo[..n]) {
                 *o = o.saturating_add(s);
@@ -324,41 +352,71 @@ fn run(output: &Output, mut sink: Box<dyn PcmSink>, chunk: usize) {
                 }
             }
         }
-        let out_frames = (out.len() / 2) as u64;
 
-        if paced || failed {
-            let now = Instant::now();
-            match clock {
-                Some((start, written)) => {
-                    let played = (now - start).as_secs_f64() * rate as f64;
-                    if (written as f64) < played {
-                        // underrun (or resumed after a pause): restart the clock
-                        clock = Some((now, 0));
-                    } else {
-                        // keep one chunk of headroom queued
-                        let ahead = written as f64 - played;
-                        if ahead > out_frames as f64 {
-                            thread::sleep(Duration::from_secs_f64(
-                                (ahead - out_frames as f64) / rate as f64,
-                            ));
-                        }
-                    }
-                }
-                None => clock = Some((now, 0)),
+        for part in out.chunks(piece * 2) {
+            if paced || failed {
+                pace(&mut clock, rate, ahead as u64);
             }
-        }
-        if !failed && let Err(e) = sink.write(&out) {
-            log::error!("Audio output error: {e}");
-            // keep the device clocked so sounds still advance and end
-            failed = true;
-        }
-        if let Some((_, written)) = clock.as_mut() {
-            *written += out_frames;
+            if !failed && let Err(e) = sink.write(part) {
+                log::error!("Audio output error: {e}");
+                // keep the device clocked so sounds still advance and end
+                failed = true;
+            }
+            if let Some((_, written)) = clock.as_mut() {
+                *written += (part.len() / 2) as u64;
+            }
         }
     }
 
     if !failed {
         sink.drain();
+    }
+}
+
+/// When the first frame of the chunk about to be mixed will be heard: after
+/// what the hardware still holds (ALSA's delay), or at the pacing clock's
+/// position (`clock`: start of the stream and frames written since), never
+/// before now.
+fn chunk_play_time(
+    sink: &mut dyn PcmSink,
+    clocked: bool,
+    clock: Option<(Instant, u64)>,
+    rate: u32,
+) -> Instant {
+    let now = Instant::now();
+    let rate = u64::from(rate.max(1));
+    if let Some(queued) = sink.queued() {
+        return now + Duration::from_micros(queued as u64 * 1_000_000 / rate);
+    }
+    match clock {
+        Some((start, written)) if clocked => {
+            (start + Duration::from_micros(written * 1_000_000 / rate)).max(now)
+        }
+        _ => now,
+    }
+}
+
+/// Waits until at most `ahead` frames written are left to play on the
+/// pacing clock (`clock`: start of the stream, frames written since);
+/// restarts the clock after an underrun or a pause.
+fn pace(clock: &mut Option<(Instant, u64)>, rate: u32, ahead: u64) {
+    let now = Instant::now();
+    match *clock {
+        Some((start, written)) => {
+            let played = (now - start).as_secs_f64() * f64::from(rate);
+            if (written as f64) < played {
+                // underrun (or resumed after a pause): restart the clock
+                *clock = Some((now, 0));
+            } else {
+                let queued = written as f64 - played;
+                if queued > ahead as f64 {
+                    thread::sleep(Duration::from_secs_f64(
+                        (queued - ahead as f64) / f64::from(rate),
+                    ));
+                }
+            }
+        }
+        None => *clock = Some((now, 0)),
     }
 }
 
@@ -582,5 +640,139 @@ mod tests {
         assert!(out[320..].iter().all(|&s| s == 30000));
         assert_eq!(A_CALLS.load(Ordering::SeqCst), 3);
         assert_eq!(B_CALLS.load(Ordering::SeqCst), 5);
+    }
+
+    /// A sink whose hardware still holds `0` frames.
+    struct Delayed(usize);
+
+    impl PcmSink for Delayed {
+        fn rate(&self) -> u32 {
+            44100
+        }
+        fn write(&mut self, _frames: &[i16]) -> io::Result<()> {
+            Ok(())
+        }
+        fn paced(&self) -> bool {
+            false
+        }
+        fn queued(&mut self) -> Option<usize> {
+            Some(self.0)
+        }
+    }
+
+    /// A chunk is heard after what the hardware holds, or at the pacing
+    /// clock's position, never before now.
+    #[test]
+    fn a_chunk_is_heard_after_what_the_output_holds() {
+        let before = Instant::now();
+        let at = chunk_play_time(&mut Delayed(4410), false, None, 44100);
+        assert!(at >= before + Duration::from_millis(100));
+        assert!(at < Instant::now() + Duration::from_millis(100));
+
+        let mut null = NullSink::new(48000);
+        let start = Instant::now();
+        // 2 s written since the start: heard 2 s after it
+        let at = chunk_play_time(&mut null, true, Some((start, 96_000)), 48000);
+        assert_eq!(at, start + Duration::from_secs(2));
+        // an old clock (underrun): now
+        let old = Instant::now().checked_sub(Duration::from_secs(10)).unwrap();
+        let before = Instant::now();
+        let at = chunk_play_time(&mut null, true, Some((old, 0)), 48000);
+        assert!(at >= before && at <= Instant::now());
+        // a blocking sink that cannot tell: now
+        let before = Instant::now();
+        let at = chunk_play_time(&mut null, false, Some((start, 96_000)), 48000);
+        assert!(at >= before && at <= Instant::now());
+    }
+
+    static HEARD: Mutex<Vec<Instant>> = Mutex::new(Vec::new());
+
+    fn record_play_time(stream: &mut [u8]) -> bool {
+        stream.fill(0);
+        lock(&HEARD).push(super::super::chunk_play_time());
+        true
+    }
+
+    /// Each call of a callback is told when its samples will be heard:
+    /// after the chunk's start and the samples it queued before.
+    #[test]
+    fn each_callback_hears_after_what_it_queued() {
+        let spec = AudioSpec {
+            freq: 44100,
+            format: AUDIO_S16LSB,
+            channels: 2,
+            samples: 100,
+            ..AudioSpec::default()
+        };
+        let mut client = Client::new(1, record_play_time, &spec, 44100, 250);
+        let mixer = client.mixer.as_mut().unwrap();
+        let at = Instant::now() + Duration::from_secs(1);
+        lock(&HEARD).clear();
+        assert!(!mixer.pull(250 * 2, false, at, 44100));
+        let us = |frames: u64| Duration::from_micros(frames * 1_000_000 / 44100);
+        assert_eq!(*lock(&HEARD), [at, at + us(100), at + us(200)]);
+        // 50 frames left over: the next chunk's samples come after them
+        mixer.fifo.drain(..250 * 2);
+        lock(&HEARD).clear();
+        assert!(!mixer.pull(100 * 2, false, at, 44100));
+        assert_eq!(*lock(&HEARD), [at + us(50)]);
+    }
+
+    /// A paced sink recording the size of its writes, which wants at most
+    /// 100 frames queued.
+    struct Limited(Arc<Mutex<Vec<usize>>>);
+
+    impl PcmSink for Limited {
+        fn rate(&self) -> u32 {
+            44100
+        }
+        fn write(&mut self, frames: &[i16]) -> io::Result<()> {
+            lock(&self.0).push(frames.len() / 2);
+            Ok(())
+        }
+        fn paced(&self) -> bool {
+            true
+        }
+        fn max_queued(&self) -> Option<usize> {
+            Some(100)
+        }
+    }
+
+    static LIMITED_CALLS: AtomicUsize = AtomicUsize::new(0);
+
+    fn four_chunks(stream: &mut [u8]) -> bool {
+        stream.fill(0);
+        LIMITED_CALLS.fetch_add(1, Ordering::SeqCst) < 3
+    }
+
+    /// A sink that wants less than a chunk queued (MrAudio) is written in
+    /// pieces of half that, so that it never holds more.
+    #[test]
+    fn a_sink_with_a_queue_limit_is_written_in_pieces() {
+        let _guard = crate::core::test_lock::lock();
+        let writes = Arc::new(Mutex::new(Vec::new()));
+        let sink_writes = writes.clone();
+        let spec = AudioSpec {
+            freq: 44100,
+            format: AUDIO_S16LSB,
+            channels: 2,
+            samples: 441,
+            ..AudioSpec::default()
+        };
+        let mut dev = open(&spec, four_chunks, move || {
+            Ok(Box::new(Limited(sink_writes)))
+        })
+        .unwrap();
+        dev.pause(false);
+        wait_paused(dev.as_ref());
+        let deadline = Instant::now() + Duration::from_secs(5);
+        while lock(&writes).iter().sum::<usize>() < 4 * 441 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(1));
+        }
+        drop(dev);
+        join_pending();
+        let writes = lock(&writes).clone();
+        assert_eq!(writes.iter().sum::<usize>(), 4 * 441);
+        assert!(writes.iter().all(|&n| n <= 50), "{writes:?}");
     }
 }
