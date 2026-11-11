@@ -190,16 +190,23 @@ mod ext {
 #[cfg(test)]
 use tests::ext;
 
-/// `_("ADD TO %s")` / `_("REMOVE FROM %s")`.
+/// `_("ADD TO %s")` / `_("REMOVE FROM %s")` with `collection`, the
+/// translated FAVORITES or a custom collection's name in upper case.
 fn toggle_label(remove: bool, collection: &str) -> String {
-    locale::fmt(
-        tr(if remove {
-            "REMOVE FROM {}"
-        } else {
-            "ADD TO {}"
-        }),
-        &[&string_util::to_upper(collection)],
-    )
+    // (each message in its own `tr`, which the catalog generator extracts)
+    let template = if remove {
+        tr("REMOVE FROM {}")
+    } else {
+        tr("ADD TO {}")
+    };
+    locale::fmt(template, &[&collection])
+}
+
+/// Batocera's `game->getName()`: a collection's entry is named as its
+/// game, without the collection's decorations (system name, parenthesis
+/// removed).
+fn game_name(game: &FileDataRef) -> String {
+    game.get_source_file_data().get_name()
 }
 
 /// `GuiGameOptions::deleteGame(file)`: deletes the game's file(s) and its
@@ -350,7 +357,7 @@ fn open_netplay_host(game: &FileDataRef) {
     use crate::core::system_conf;
 
     let mut msg_box = GuiSettings::new(tr("NETPLAY"));
-    msg_box.set_subtitle(&game.get_name());
+    msg_box.set_subtitle(&game_name(game));
     let id = msg_box.id();
     msg_box.add_group(tr("START GAME"));
     let g = game.clone();
@@ -422,14 +429,14 @@ fn open_netplay_host(game: &FileDataRef) {
 }
 
 fn open_similar_games(game: &FileDataRef) {
-    let files = find_similar_games(&game.get_name());
+    let files = find_similar_games(&game_name(game));
     if files.is_empty() {
         window::push_gui(gui_component::make(GuiMsgBox::new(tr("NO GAMES FOUND"))));
         return;
     }
 
     let mut gui = GuiSettings::new(tr("FIND SIMILAR GAMES..."));
-    gui.set_subtitle(&game.get_name());
+    gui.set_subtitle(&game_name(game));
     for file in files {
         let label = format!(
             "{} [{}]",
@@ -624,10 +631,10 @@ impl GuiGameOptions {
             system: system.clone(),
         });
 
-        // the game's name as title; with a `batocera` menu theme, its
-        // marquee in place of the title when there is one (Batocera; ES's
-        // look is kept with RetroPie themes)
-        let menu = gui_component::make(MenuComponent::new(&game.get_name()));
+        // the game's name as title (a collection's entry: its game's); with a
+        // `batocera` menu theme, its marquee in place of the title when there
+        // is one (Batocera; ES's look is kept with RetroPie themes)
+        let menu = gui_component::make(MenuComponent::new(&game_name(game)));
         if menu_theme().themed {
             let logo = game.get_marquee_path();
             if !logo.is_empty() && file_system_util::exists(&logo) {
@@ -839,7 +846,7 @@ impl GuiGameOptions {
                     }
                     let (s, g, n) = (state.clone(), game.clone(), name.clone());
                     entry(
-                        &toggle_label(*exists, name),
+                        &toggle_label(*exists, &string_util::to_upper(name)),
                         Rc::new(move || {
                             ext::toggle_game_in_collection_named(&g, &n);
                             s.close();
@@ -1464,6 +1471,51 @@ pub(crate) mod tests {
         select(&cfg, &gui, "REMOVE FROM FAVORITES");
         assert_eq!(fake::take_log(), ["toggle Zelda in Favorites"]);
         drop(system);
+    }
+
+    #[test]
+    fn a_collection_entry_is_titled_as_its_game() {
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        let zelda = test_util::child(system.get_root_folder(), "Zelda");
+        ext::set_custom_collections(&[]);
+        settings::set_bool("CollectionShowSystemInfo", true);
+        let all = crate::app::system_data::SystemData::new(
+            "all",
+            "all games",
+            Rc::new(crate::app::system_data::SystemEnvironmentData::default()),
+            "auto-allgames",
+            true,
+        );
+        let entry = crate::app::file_data::FileData::new_collection(&zelda, &all);
+        // the list shows the system's name, the menu (Batocera) does not
+        assert_eq!(entry.get_name(), "Zelda [NES]");
+        let gui = open(&entry);
+        assert_eq!(
+            gui.borrow().menu().borrow().title().borrow().text(),
+            "ZELDA"
+        );
+    }
+
+    #[test]
+    fn collection_entries_are_translated() {
+        use crate::core::locale::{self, Catalog};
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        let zelda = test_util::child(system.get_root_folder(), "Zelda");
+        ext::set_custom_collections(&[("rpg", true, &[])]);
+        let po = "msgid \"\"\nmsgstr \"\"\n\"Plural-Forms: nplurals=2; plural=(n > 1);\\n\"\n\n\
+                  msgid \"ADD TO {}\"\nmsgstr \"AJOUTER À {}\"\n\n\
+                  msgid \"REMOVE FROM {}\"\nmsgstr \"SUPPRIMER DE {}\"\n\n\
+                  msgid \"FAVORITES\"\nmsgstr \"FAVORIS\"\n";
+        locale::set_catalog(Some(Box::leak(Box::new(Catalog::parse("fr", po)))));
+        let gui = open(&zelda);
+        let l = labels(&gui);
+        locale::set_catalog(None);
+        // Batocera: the translated FAVORITES, a collection's name in upper
+        // case
+        assert!(l.contains(&"AJOUTER À FAVORIS".to_owned()));
+        assert!(l.contains(&"AJOUTER À RPG".to_owned()));
     }
 
     #[test]
