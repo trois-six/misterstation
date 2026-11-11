@@ -31,6 +31,10 @@ impl ContainerComponent {
     /// The themed children.
     #[cfg(test)]
     pub fn children(&self) -> &[ComponentRef] {
+        self.themed_children()
+    }
+
+    fn themed_children(&self) -> &[ComponentRef] {
         self.ext.as_ref().map_or(&[], |e| &e.children)
     }
 }
@@ -93,6 +97,27 @@ impl GuiComponent for ContainerComponent {
     fn on_hide(&mut self) {
         self.base.hide_children();
         theme_ext::on_hide(self);
+    }
+
+    // The themed children are Batocera's children: they learn about the
+    // top window and the screensaver too (an item template's video stops
+    // under a menu)
+    fn top_window(&mut self, is_top: bool) {
+        for c in self.base.children.iter().chain(self.themed_children()) {
+            c.borrow_mut().top_window(is_top);
+        }
+    }
+
+    fn on_screen_saver_activate(&mut self) {
+        for c in self.base.children.iter().chain(self.themed_children()) {
+            c.borrow_mut().on_screen_saver_activate();
+        }
+    }
+
+    fn on_screen_saver_deactivate(&mut self) {
+        for c in self.base.children.iter().chain(self.themed_children()) {
+            c.borrow_mut().on_screen_saver_deactivate();
+        }
     }
 
     fn apply_theme(&mut self, theme: &Rc<ThemeData>, view: &str, element: &str, properties: u32) {

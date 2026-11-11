@@ -1132,6 +1132,181 @@ pub fn play_template_activation(comp: &ComponentRef, activation: bool) {
     }
 }
 
+/// `GuiComponent::enumerateExtraChildrens()` of an item template
+/// instance: its themed children at any depth, a hidden child and what it
+/// holds left out.
+pub fn template_extra_children(comp: &ComponentRef) -> Vec<ComponentRef> {
+    let mut out = Vec::new();
+    let mut stack = vec![comp.clone()];
+    while let Some(current) = stack.pop() {
+        for child in template_children(&current) {
+            if !child.borrow().is_visible() {
+                continue;
+            }
+            stack.push(child.clone());
+            out.push(child);
+        }
+    }
+    out
+}
+
+/// Runs `f` on the component's [`Themed`] side.
+fn with_themed<R>(comp: &ComponentRef, f: impl FnOnce(&mut dyn Themed) -> R) -> Option<R> {
+    let mut c = comp.borrow_mut();
+    as_themed(&mut *c).map(f)
+}
+
+/// Selects and starts `name` on the component, then applies its first
+/// frame (`selectStoryboard(name)` + `startStoryboard()` + `update(0)`).
+fn start_with_first_frame(comp: &ComponentRef, name: &str) -> bool {
+    let started = with_themed(comp, |t| {
+        let found = select_storyboard(t, name);
+        if found {
+            start_storyboard(t);
+        }
+        found
+    })
+    .unwrap_or(false);
+    if started {
+        comp.borrow_mut().update(0);
+    }
+    started
+}
+
+/// `GridTileComponent::handleStoryBoard(activate)` of a grid tile drawn
+/// by an item template instance: `activate` (or `deactivate`), else the
+/// default storyboard, on the instance and on every visible themed child
+/// at any depth (carbon's `Icons` selection frame, a nine-patch two
+/// containers down); a child without either replays its `scroll`
+/// storyboard when deactivated.
+pub fn handle_template_storyboard(comp: &ComponentRef, activate: bool) {
+    let event = if activate { "activate" } else { "deactivate" };
+    with_themed(comp, |t| {
+        if is_storyboard_running(t, "activate") || is_storyboard_running(t, "deactivate") {
+            deselect_storyboard(t, false);
+        }
+        if select_storyboard(t, event) || select_storyboard(t, "") {
+            start_storyboard(t);
+        }
+    });
+
+    for child in template_extra_children(comp) {
+        with_themed(&child, |t| {
+            if is_storyboard_running(t, "activate") || is_storyboard_running(t, "deactivate") {
+                deselect_storyboard(t, false);
+            }
+        });
+        if start_with_first_frame(&child, event) {
+            continue;
+        }
+        let default = with_themed(&child, |t| {
+            select_storyboard(t, "").then(|| is_storyboard_running(t, ""))
+        })
+        .flatten();
+        match default {
+            Some(false) => {
+                with_themed(&child, |t| start_storyboard(t));
+                child.borrow_mut().update(0);
+            }
+            Some(true) => {}
+            None if !activate => {
+                with_themed(&child, |t| {
+                    if is_storyboard_running(t, "scroll") {
+                        deselect_storyboard(t, false);
+                    }
+                });
+                start_with_first_frame(&child, "scroll");
+            }
+            None => {}
+        }
+    }
+}
+
+/// `GridTileComponent::setSelected` of a tile staying unselected: the
+/// instance's and its themed children's `scroll` storyboards replay.
+pub fn play_template_scroll(comp: &ComponentRef) {
+    with_themed(comp, |t| {
+        if select_storyboard(t, "scroll") {
+            start_storyboard(t);
+        }
+    });
+    for child in template_extra_children(comp) {
+        with_themed(&child, |t| {
+            if is_storyboard_running(t, "scroll") {
+                deselect_storyboard(t, false);
+            }
+            if select_storyboard(t, "scroll") {
+                start_storyboard(t);
+            }
+        });
+    }
+}
+
+/// `GridTileComponent::update`'s storyboard part: a finished storyboard
+/// of the instance or of a themed child is deselected, its last values
+/// kept (`deselectStoryboard(false)`).
+pub fn release_finished_template_storyboards(comp: &ComponentRef) {
+    let release = |c: &ComponentRef| {
+        with_themed(c, |t| {
+            let finished = t
+                .theme_ext()
+                .and_then(|e| e.animator.as_ref())
+                .is_some_and(|a| !a.is_running());
+            if finished {
+                deselect_storyboard(t, false);
+            }
+        });
+    };
+    release(comp);
+    for child in template_extra_children(comp) {
+        release(&child);
+    }
+}
+
+/// `GridTileComponent::onShow` of a tile drawn by an item template
+/// instance: the instance is shown, then a selected tile plays
+/// `activate`, the others their default (or `scroll`) storyboard.
+pub fn show_template(comp: &ComponentRef, selected: bool) {
+    comp.borrow_mut().on_show();
+    if selected {
+        handle_template_storyboard(comp, true);
+        return;
+    }
+    with_themed(comp, |t| {
+        if select_storyboard(t, "") {
+            start_storyboard(t);
+        }
+    });
+    for child in template_extra_children(comp) {
+        with_themed(&child, |t| {
+            if select_storyboard(t, "") || select_storyboard(t, "scroll") {
+                start_storyboard(t);
+            }
+        });
+    }
+}
+
+/// `GridTileComponent::onHide` of a tile drawn by an item template
+/// instance: a selected tile's running storyboards stop, their first
+/// values restored.
+pub fn hide_template(comp: &ComponentRef, selected: bool) {
+    comp.borrow_mut().on_hide();
+    if !selected {
+        return;
+    }
+    let stop = |c: &ComponentRef| {
+        with_themed(c, |t| {
+            if is_storyboard_running(t, "") {
+                deselect_storyboard(t, true);
+            }
+        });
+    };
+    stop(comp);
+    for child in template_extra_children(comp) {
+        stop(&child);
+    }
+}
+
 /// Whether a themed child of an item template instance has a binding
 /// whose expression contains `needle` (`{game:favorite}`).
 pub fn template_binds(comp: &ComponentRef, needle: &str) -> bool {

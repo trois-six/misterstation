@@ -258,6 +258,8 @@ pub struct ImageGridComponent<T> {
     /// the theme has a template or not: the views set it once, before
     /// their theme is applied.
     template_binder: Option<TemplateBinder<T>>,
+    /// `isShowing()`: template instances made while shown are shown.
+    showing: bool,
     /// A batocera theme: the view the tiles are themed from (Batocera's
     /// `mName`, the custom view's name; ES's tiles always read `grid`).
     batocera_view: Option<String>,
@@ -321,6 +323,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             tiles_update_pending: Rc::new(Cell::new(false)),
             previous_textures: Vec::new(),
             template: None,
+            showing: false,
             template_binder: None,
             batocera_view: None,
             allow_video: false,
@@ -355,6 +358,33 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         })
     }
 
+    /// `GridTileComponent::setSelected`'s storyboards for the item
+    /// template instance of tile `tile` (Batocera's tile holds the
+    /// template's components): `activate` / `deactivate` when its state
+    /// changes.
+    fn select_template(&mut self, tile: usize, selected: bool) {
+        if let Some(inst) = self
+            .template
+            .as_mut()
+            .and_then(|t| t.instances.get_mut(tile))
+            && inst.1 != selected
+        {
+            inst.1 = selected;
+            theme_ext::handle_template_storyboard(&inst.2, selected);
+        }
+    }
+
+    /// The item template instance showing entry `index`.
+    #[cfg(test)]
+    pub fn template_instance_of(&self, index: i32) -> Option<ComponentRef> {
+        self.template.as_ref().and_then(|t| {
+            t.instances
+                .iter()
+                .find(|i| i.0 == Some(index))
+                .map(|i| i.2.clone())
+        })
+    }
+
     /// Creates one template instance per tile.
     fn build_template_instances(&mut self) {
         let tile_size = self.tile_size;
@@ -365,6 +395,9 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         t.instances.clear();
         for _ in 0..count {
             if let Some(inst) = theme_ext::instantiate_template(&t.theme, &t.element, tile_size) {
+                if self.showing {
+                    theme_ext::show_template(&inst, false);
+                }
                 t.instances.push((None, false, inst));
             }
         }
@@ -502,10 +535,11 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
 
             let new_tile = (new_idx >= 0 && new_idx < tile_count).then_some(new_idx as usize);
 
-            for (i, tile) in self.tiles.iter_mut().enumerate() {
-                if tile.is_selected() && Some(i) != old_tile && Some(i) != new_tile {
+            for i in 0..self.tiles.len() {
+                if self.tiles[i].is_selected() && Some(i) != old_tile && Some(i) != new_tile {
                     start_pos = 0.0;
-                    tile.set_selected(false, false, None, false);
+                    self.tiles[i].set_selected(false, false, None, false);
+                    self.select_template(i, false);
                 }
             }
 
@@ -516,6 +550,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             {
                 old_pos = self.tiles[o].get_background_position();
                 self.tiles[o].set_selected(false, true, None, true);
+                self.select_template(o, false);
             }
 
             if let Some(n) = new_tile {
@@ -525,6 +560,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                     Some(old_pos)
                 };
                 self.tiles[n].set_selected(true, true, p, true);
+                self.select_template(n, true);
             }
         }
 
@@ -834,13 +870,16 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                         binder(&self.list.entries[img_pos as usize].object, &inst.2);
                     }
                 }
+                // `GridTileComponent::setSelected` (only when the selected
+                // states are updated, as the tiles')
                 let selected = img_pos == cursor;
-                if selected != inst.1 {
-                    inst.1 = selected;
-                    theme_ext::play_storyboard(
-                        &inst.2,
-                        if selected { "activate" } else { "deactivate" },
-                    );
+                if update_selected_state {
+                    if selected != inst.1 {
+                        inst.1 = selected;
+                        theme_ext::handle_template_storyboard(&inst.2, selected);
+                    } else if !selected {
+                        theme_ext::play_template_scroll(&inst.2);
+                    }
                 }
             }
         }
@@ -999,6 +1038,12 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
                 tile.on_hide();
             }
         }
+        self.showing = false;
+        if let Some(t) = &self.template {
+            for inst in &t.instances {
+                theme_ext::hide_template(&inst.2, inst.1);
+            }
+        }
     }
 
     fn on_show(&mut self) {
@@ -1010,6 +1055,41 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
             for tile in &mut self.tiles {
                 tile.on_show();
             }
+        }
+        // the item template instances are the tiles' children in Batocera
+        // (`GridTileComponent::onShow`): their videos play only while shown
+        self.showing = true;
+        if let Some(t) = &self.template {
+            for inst in &t.instances {
+                theme_ext::show_template(&inst.2, inst.1);
+            }
+        }
+    }
+
+    fn top_window(&mut self, is_top: bool) {
+        for c in &self.base.children {
+            c.borrow_mut().top_window(is_top);
+        }
+        for inst in self.template.iter().flat_map(|t| &t.instances) {
+            inst.2.borrow_mut().top_window(is_top);
+        }
+    }
+
+    fn on_screen_saver_activate(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_screen_saver_activate();
+        }
+        for inst in self.template.iter().flat_map(|t| &t.instances) {
+            inst.2.borrow_mut().on_screen_saver_activate();
+        }
+    }
+
+    fn on_screen_saver_deactivate(&mut self) {
+        for c in &self.base.children {
+            c.borrow_mut().on_screen_saver_deactivate();
+        }
+        for inst in self.template.iter().flat_map(|t| &t.instances) {
+            inst.2.borrow_mut().on_screen_saver_deactivate();
         }
     }
 
@@ -1027,6 +1107,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         if let Some(t) = &self.template {
             for inst in &t.instances {
                 inst.2.borrow_mut().update(delta_time);
+                theme_ext::release_finished_template_storyboards(&inst.2);
             }
         }
     }
@@ -1483,6 +1564,80 @@ mod tests {
         // the same entries are not bound again
         g.render(&Transform::IDENTITY);
         assert_eq!(bound.borrow().len(), 3);
+        drop(dir);
+    }
+
+    /// Carbon's `Icons` view: the selection frame is a nine-patch two
+    /// containers down the item template; the selected tile plays
+    /// `activate` on every themed child at any depth, the tile losing the
+    /// selection `deactivate`.
+    #[test]
+    fn item_template_children_play_the_selection_storyboards() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::components::register_theme_extras();
+        let _rec = Recorder::install(1280, 720);
+        let (dir, paths) = images(2);
+        let mut g = Grid::new();
+        for (i, p) in paths.iter().enumerate() {
+            g.add(
+                &format!("game {i}"),
+                p.to_str().unwrap(),
+                Obj {
+                    id: i as i32,
+                    folder: false,
+                },
+            );
+        }
+        let theme = test_util::theme_batocera(
+            r#"<view name="grid">
+                <imagegrid name="gamegrid">
+                    <margin>0 0</margin><size>0.4 0.4</size>
+                    <itemTemplate>
+                      <container name="inside">
+                        <container name="selection">
+                          <ninepatch>
+                            <path>:/frame.png</path>
+                            <color>000000B0</color>
+                            <storyboard event="activate">
+                              <animation property="color" to="FF0000FF"/>
+                            </storyboard>
+                            <storyboard event="deactivate">
+                              <animation property="color" to="000000B0"/>
+                            </storyboard>
+                          </ninepatch>
+                        </container>
+                      </container>
+                    </itemTemplate>
+                </imagegrid>
+                <gridtile name="default"><size>0.1 0.1</size></gridtile>
+            </view>"#,
+        );
+        g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+        g.on_show();
+        g.render(&Transform::IDENTITY);
+        use crate::core::components::i_list::IListComponent as _;
+        use theme_ext::PropValue;
+        let frame_color = |g: &Grid, i: i32| {
+            let inst = g.template_instance_of(i).unwrap();
+            let frame = theme_ext::template_extra_children(&inst)
+                .into_iter()
+                .find(|c| {
+                    theme_ext::as_themed_ref(&*c.borrow())
+                        .is_some_and(|t| t.theme_type() == "ninepatch")
+                })
+                .unwrap();
+            let c = frame.borrow();
+            theme_ext::as_themed_ref(&*c).unwrap().get_property("color")
+        };
+        assert_eq!(frame_color(&g, 0), Some(PropValue::Color(0xFF0000FF)));
+        assert_eq!(frame_color(&g, 1), Some(PropValue::Color(0x000000B0)));
+
+        g.set_cursor_index(1);
+        g.update(16);
+        g.render(&Transform::IDENTITY);
+        assert_eq!(frame_color(&g, 0), Some(PropValue::Color(0x000000B0)));
+        assert_eq!(frame_color(&g, 1), Some(PropValue::Color(0xFF0000FF)));
         drop(dir);
     }
 
