@@ -31,7 +31,7 @@ use super::theme_ext::{self, PropValue, ThemeExt, Themed};
 use crate::core::gui_component::{
     self, ComponentRef, GuiComponent, GuiComponentBase, apply_theme_base,
 };
-use crate::core::math::{self, Transform, Vec2, Vec3};
+use crate::core::math::{self, Transform, Vec2, Vec3, Vec4};
 use crate::core::power_saver;
 use crate::core::renderer::{self, Vertex};
 use crate::core::resources::texture_resource::TextureResource;
@@ -161,6 +161,15 @@ impl NinePatchComponent {
     /// `buildVertices`.
     fn build_vertices(&mut self) {
         self.vertices = None;
+        let batocera = renderer::batocera_rendering();
+
+        // Batocera: a nine-patch without a path (a theme's, sized before
+        // its path is applied) has no texture, so nothing is built and
+        // nothing logged (`mTexture == nullptr || !isLoaded()`)
+        if batocera && self.path.is_empty() {
+            self.texture = None;
+            return;
+        }
 
         let texture = TextureResource::get(&self.path, false, false, true, true);
         self.texture = Some(texture.clone());
@@ -171,16 +180,30 @@ impl NinePatchComponent {
         }
 
         let mut vertices = [Vertex::default(); VERTEX_COUNT];
-        let batocera = renderer::batocera_rendering();
 
         let tex_size = Vec2::new(texture.get_size().x as f32, texture.get_size().y as f32);
         let size = self.base.size();
         let cs = self.corner_size;
+        // Batocera: the patches are drawn inside the padding (a negative
+        // padding draws them outside the component: carbon's selection
+        // frame around a tile)
+        let pad = self.ext.as_ref().map_or(Vec4::default(), |e| e.padding);
 
-        let img_size_x = [cs.x, size.x - cs.x * 2.0, cs.x];
-        let img_size_y = [cs.y, size.y - cs.y * 2.0, cs.y];
-        let img_pos_x = [0.0, img_size_x[0], img_size_x[0] + img_size_x[1]];
-        let img_pos_y = [0.0, img_size_y[0], img_size_y[0] + img_size_y[1]];
+        let img_size_x = [cs.x, size.x - cs.x * 2.0 - pad.x - pad.z, cs.x];
+        let img_size_y = [cs.y, size.y - cs.y * 2.0 - pad.y - pad.w, cs.y];
+        // Batocera bug fixed: Batocera offsets the middle column by the top
+        // padding and the top row by the left padding; each axis takes its
+        // own (the same for the symmetric paddings themes use)
+        let img_pos_x = [
+            pad.x,
+            pad.x + img_size_x[0],
+            pad.x + img_size_x[0] + img_size_x[1],
+        ];
+        let img_pos_y = [
+            pad.y,
+            pad.y + img_size_y[0],
+            pad.y + img_size_y[0] + img_size_y[1],
+        ];
 
         //the "1 +" in posY and "-" in sizeY is to deal with texture coordinates having a bottom left corner origin vs. verticies having a top left origin
         let tex_size_x = [
@@ -493,6 +516,12 @@ impl Themed for NinePatchComponent {
         "ninepatch"
     }
 
+    /// `NinePatchComponent::onPaddingChanged`: the patches move with the
+    /// padding (carbon's selection frame grows with its storyboard).
+    fn on_padding_changed(&mut self) {
+        self.build_vertices();
+    }
+
     fn get_property(&self, name: &str) -> Option<PropValue> {
         match name {
             "path" => Some(PropValue::Str(self.path.clone())),
@@ -616,5 +645,46 @@ mod tests {
         // a RetroPie nine-patch has no pulse
         let plain = NinePatchComponent::new(":/frame.png");
         assert!(plain.animate.is_none());
+    }
+
+    /// Carbon's selection frame: a theme's nine-patch is drawn inside its
+    /// padding (outside the component when negative) and follows a
+    /// padding set later (its `activate` storyboard); without a path yet
+    /// it builds nothing and logs nothing.
+    #[test]
+    fn batocera_padding_moves_the_patches() {
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+        renderer::set_batocera_rendering(true);
+        let theme = crate::core::components::test_util::theme_batocera(
+            r#"<view name="detailed">
+                 <ninepatch name="n" extra="true"><path>:/frame.png</path>
+                   <cornerSize>20 20</cornerSize><padding>-2 -2</padding>
+                 </ninepatch>
+               </view>"#,
+        );
+        let mut n = NinePatchComponent::new("");
+        n.set_size(100.0, 100.0);
+        assert!(n.vertices().is_none());
+        assert!(n.texture.is_none());
+        n.apply_theme(&theme, "detailed", "n", theme_flags::ALL);
+        n.set_size(100.0, 100.0);
+        let corners = |n: &NinePatchComponent| {
+            let v = n.vertices().unwrap();
+            (v[1].pos, v[6 * 8 + 4].pos)
+        };
+        assert_eq!(
+            corners(&n),
+            (Vec2::new(-2.0, -2.0), Vec2::new(102.0, 102.0))
+        );
+        n.set_property(
+            "padding",
+            &PropValue::Rect(Vec4::new(-15.0, -15.0, -15.0, -15.0)),
+        );
+        assert_eq!(
+            corners(&n),
+            (Vec2::new(-15.0, -15.0), Vec2::new(115.0, 115.0))
+        );
+        renderer::set_batocera_rendering(false);
     }
 }
