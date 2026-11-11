@@ -152,6 +152,10 @@ impl GuiComponent for Recorder {
             icon_color: 0,
             text_color: 0,
             font: None,
+            glow_color: 0,
+            glow_size: 0,
+            glow_offset: Vec2::new(0.0, 0.0),
+            icon_map: Vec::new(),
         }
     }
 }

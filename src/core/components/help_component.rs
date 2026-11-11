@@ -86,6 +86,10 @@ impl HelpComponent {
 
     /// `setStyle`.
     pub fn set_style(&mut self, style: &HelpStyle) {
+        // Batocera: another theme's icons are looked up again
+        if self.style.icon_map != style.icon_map {
+            self.icon_cache.clear();
+        }
         self.style = style.clone();
         self.update_grid();
     }
@@ -147,6 +151,14 @@ impl HelpComponent {
                 self.style.text_color,
                 Alignment::Left,
             ));
+            // Batocera: a theme's glow around the labels
+            if self.style.glow_size != 0 {
+                lbl.borrow_mut().set_glow(
+                    self.style.glow_color,
+                    self.style.glow_size,
+                    self.style.glow_offset,
+                );
+            }
 
             width += icon.borrow().get_size().x
                 + lbl.borrow().get_size().x
@@ -198,6 +210,16 @@ impl HelpComponent {
     fn get_icon_texture(&mut self, name: &str) -> Option<Rc<TextureResource>> {
         if let Some(tex) = self.icon_cache.get(name) {
             return Some(tex.clone());
+        }
+
+        // Batocera: the theme's image of the button first (carbon's
+        // `buttons_east.svg`... where ES draws its A, B, X and Y letters)
+        if let Some((_, path)) = self.style.icon_map.iter().find(|(b, _)| *b == name)
+            && resource_manager::file_exists(path)
+        {
+            let tex = TextureResource::get(path, false, false, true, true);
+            self.icon_cache.insert(name.to_owned(), tex.clone());
+            return Some(tex);
         }
 
         let Some(&(_, path)) = ICON_PATH_MAP.iter().find(|(n, _)| *n == name) else {
@@ -312,6 +334,55 @@ mod tests {
         let grid = help.grid().unwrap().clone();
         let icon_size = grid.borrow().base().get_child(0).borrow().get_size();
         assert_eq!(icon_size, Vec2::ZERO);
+    }
+
+    /// Carbon's help icons: a batocera theme's `iconA`... replace the
+    /// bundled letters; a theme without them (or a RetroPie theme) keeps
+    /// ES's.
+    #[test]
+    fn batocera_theme_icons_replace_the_bundled_ones() {
+        let _lock = test_util::settings_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let east = dir.path().join("east.png");
+        image::RgbaImage::from_pixel(3, 5, image::Rgba([255, 255, 255, 255]))
+            .save(&east)
+            .unwrap();
+        let theme = test_util::theme_batocera(&format!(
+            r#"<view name="detailed">
+                 <helpsystem name="help">
+                   <iconA>{}</iconA>
+                   <iconB>{}/missing.png</iconB>
+                   <glowSize>2</glowSize><glowColor>000000FF</glowColor>
+                 </helpsystem>
+               </view>"#,
+            east.display(),
+            dir.path().display()
+        ));
+        let mut style = HelpStyle::new();
+        style.apply_theme(&theme, "detailed");
+        assert_eq!(style.glow_size, 2);
+        assert_eq!(style.glow_color, 0x000000FF);
+        let mut help = HelpComponent::new();
+        let bundled_b = help.get_icon_texture("b").unwrap().get_size();
+        assert_ne!(
+            help.get_icon_texture("a").unwrap().get_size(),
+            Vec2i::new(3, 5)
+        );
+        help.set_style(&style);
+        // the cache is cleared and the theme's image taken
+        assert_eq!(
+            help.get_icon_texture("a").unwrap().get_size(),
+            Vec2i::new(3, 5)
+        );
+        // a missing file falls back on the bundled icon
+        assert_eq!(help.get_icon_texture("b").unwrap().get_size(), bundled_b);
+
+        let retropie = test_util::theme(
+            r#"<view name="detailed"><helpsystem name="help"><textColor>112233FF</textColor></helpsystem></view>"#,
+        );
+        let mut style = HelpStyle::new();
+        style.apply_theme(&retropie, "detailed");
+        assert!(style.icon_map.is_empty());
     }
 
     #[test]

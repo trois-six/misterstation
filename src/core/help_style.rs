@@ -15,6 +15,14 @@ pub struct HelpStyle {
     pub icon_color: u32,
     pub text_color: u32,
     pub font: Option<Rc<Font>>,
+    /// Batocera's `glowColor`, `glowSize` and `glowOffset` of the labels
+    /// (no glow: size 0).
+    pub glow_color: u32,
+    pub glow_size: i32,
+    pub glow_offset: Vec2,
+    /// Batocera's `iconMap`: a theme's own image for a button (`iconA`...
+    /// keyed `a`...), replacing the bundled one.
+    pub icon_map: Vec<(&'static str, String)>,
 }
 
 impl HelpStyle {
@@ -36,6 +44,10 @@ impl HelpStyle {
             icon_color: 0x777777FF,
             text_color: 0x777777FF,
             font,
+            glow_color: 0,
+            glow_size: 0,
+            glow_offset: Vec2::new(0.0, 0.0),
+            icon_map: Vec::new(),
         }
     }
 
@@ -68,8 +80,49 @@ impl HelpStyle {
         if elem.has("fontPath") || elem.has("fontSize") {
             self.font = Font::get_from_theme(elem, theme_flags::ALL, self.font.as_ref());
         }
+
+        // Batocera's properties (only themes of the `batocera` dialect
+        // have them)
+        if theme.is_batocera() {
+            self.glow_color = if elem.has("glowColor") {
+                elem.get_uint("glowColor")
+            } else {
+                0
+            };
+            if elem.has("glowSize") {
+                self.glow_size = elem.get_float("glowSize") as i32;
+            }
+            if elem.has("glowOffset") {
+                self.glow_offset = elem.get_vec2("glowOffset");
+            }
+            for (property, button) in ICON_PROPERTIES {
+                if elem.has(property) {
+                    let path = elem.get_string(property).to_owned();
+                    match self.icon_map.iter_mut().find(|(b, _)| *b == button) {
+                        Some(entry) => entry.1 = path,
+                        None => self.icon_map.push((button, path)),
+                    }
+                }
+            }
+        }
     }
 }
+
+/// Batocera's `helpsystem` icon properties and the buttons they draw.
+const ICON_PROPERTIES: [(&str, &str); 12] = [
+    ("iconUpDown", "up/down"),
+    ("iconLeftRight", "left/right"),
+    ("iconUpDownLeftRight", "up/down/left/right"),
+    ("iconA", "a"),
+    ("iconB", "b"),
+    ("iconX", "x"),
+    ("iconY", "y"),
+    ("iconL", "l"),
+    ("iconR", "r"),
+    ("iconStart", "start"),
+    ("iconSelect", "select"),
+    ("iconF1", "F1"),
+];
 
 impl Default for HelpStyle {
     fn default() -> Self {
