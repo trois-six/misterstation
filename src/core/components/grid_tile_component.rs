@@ -109,6 +109,10 @@ pub struct GridTileComponent {
 
     /// Batocera's sub-elements (`None` for RetroPie themes).
     bato: Option<Box<batocera::TileBatocera>>,
+    /// Batocera's `mIsDefaultImage`: the image is the grid's default game
+    /// or folder picture (`:/cartridge.svg`, `:/folder.svg`). Only
+    /// `batocera` themes read it.
+    is_default_image: bool,
 }
 
 impl Default for GridTileComponent {
@@ -169,6 +173,7 @@ impl GridTileComponent {
                 background_image: ":/frame.png".to_owned(),
             },
             bato: None,
+            is_default_image: false,
         };
 
         c.update_image_draw_hint();
@@ -225,6 +230,9 @@ impl GridTileComponent {
 
     /// `setImage(const std::string&)`.
     pub fn set_image(&mut self, path: &str) {
+        // Batocera: the bundled default pictures are default images (its
+        // grid's `isDefaultImage` argument is true for these paths only)
+        self.is_default_image = path == ":/folder.svg" || path == ":/cartridge.svg";
         self.image.borrow_mut().set_image(path, false);
         self.invalidate_batocera();
 
@@ -1123,6 +1131,14 @@ mod tests {
         t.update(16);
         assert_eq!(t.get_size(), size * 1.2);
         assert_eq!(t.label().unwrap().get_size().x, 384.0);
+        // Batocera bug fixed: without `singleLineScroll` the selected label
+        // does not scroll (Batocera's `autoScroll` is left uninitialized:
+        // carbon's selected label scrolled on one line on a cabinet), it
+        // wraps like the others
+        assert_eq!(
+            t.label().unwrap().auto_scroll(),
+            crate::core::components::text_component::AutoScroll::None
+        );
         let bg = t.background().borrow();
         // the pulse starts at `animateColor`
         assert_eq!(bg.vertices().unwrap()[0].col, 0xEFEF60B0);

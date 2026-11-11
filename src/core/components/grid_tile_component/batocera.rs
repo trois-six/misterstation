@@ -174,6 +174,11 @@ impl Default for TextProps {
             glow_size: 0.0,
             font_path: Rc::from(""),
             font_size: 0.0,
+            // Batocera bug fixed: `GridTextProperties` leaves `autoScroll`
+            // uninitialized, so a label without `singleLineScroll` scrolls
+            // on one line or wraps depending on memory (on a cabinet,
+            // carbon's selected label scrolled, the others wrapped): it
+            // does not scroll
             auto_scroll: false,
         }
     }
@@ -382,6 +387,15 @@ fn create_image(default_z: f32, visible: bool) -> Box<ImageComponent> {
     Box::new(img)
 }
 
+/// `mLabel` as the tile's constructor makes it: the small font, z-index 10.
+fn create_label() -> Box<TextComponent> {
+    let mut label = TextComponent::new();
+    label.set_font(Some(Font::get(font::font_size_small() as i32, "")));
+    label.set_default_z_index(10.0);
+    label.set_z_index(10.0);
+    Box::new(label)
+}
+
 /// What was last given to the label (its setters rebuild or re-bake).
 #[derive(Debug, Clone, PartialEq)]
 struct LabelApplied {
@@ -398,8 +412,13 @@ struct LabelApplied {
 pub(super) struct TileBatocera {
     pub(super) default: TileProps,
     pub(super) selected: TileProps,
-    /// `mLabel`, when the theme has a `gridtile` text element.
+    /// `mLabel`: made with the theme when it has a `gridtile` text
+    /// element, else the first time the tile shows a default image (the
+    /// only case such a label is drawn).
     label: Option<Box<TextComponent>>,
+    /// The entry's name while the tile has no label yet (no `gridtile`
+    /// text element and no default image shown).
+    pending_label: String,
     label_applied: Option<LabelApplied>,
     /// `mLabelMerged`: the label is drawn over the image area.
     label_merged: bool,
@@ -550,6 +569,7 @@ impl GridTileComponent {
             default,
             selected,
             label: None,
+            pending_label: String::new(),
             label_applied: None,
             label_merged: false,
             marquee: None,
@@ -622,12 +642,9 @@ impl GridTileComponent {
 
         // <text name="gridtile"> or <text name="gridtile.text">
         if let Some(elem) = el("gridtile", "text").or_else(|| el("gridtile.text", "text")) {
-            let mut label = TextComponent::new();
-            label.set_font(Some(Font::get(font::font_size_small() as i32, "")));
-            label.set_default_z_index(10.0);
-            label.set_z_index(10.0);
+            let mut label = create_label();
             label.apply_theme(theme, view, "gridtile", theme_flags::ALL);
-            bato.label = Some(Box::new(label));
+            bato.label = Some(label);
 
             bato.default.label.apply(Some(elem));
             bato.selected.label.apply(Some(elem));
@@ -804,6 +821,7 @@ impl GridTileComponent {
         if self.base.size() != size {
             self.base.set_size_raw(size);
         }
+        let is_default = self.is_default_image;
         let pad = Vec4::new(es.padding.x, es.padding.y, es.padding.x, es.padding.y);
         let selected_padding = self.selected_properties.padding;
         let b = self.bato.as_mut().expect("batocera tile");
@@ -823,15 +841,35 @@ impl GridTileComponent {
         {
             let mut img = self.image.borrow_mut();
             let (mode, box_size) = if m.image.loaded {
+                if is_default {
+                    offset.x += area.x * 0.05;
+                    area.x *= 0.90;
+                }
                 update_image(&mut img, &m.image, offset, area, false);
-                (m.image.size_mode, m.image.size * area)
+                if is_default && img.get_property("roundCorners") != Some(PropValue::Float(0.0)) {
+                    img.set_round_corners(0.0);
+                }
+                // a default image is fitted, whatever the size mode
+                // (`update_image` sized it by the mode: the cache below
+                // must apply the fit again)
+                if is_default && m.image.size_mode != SizeMode::Max {
+                    b.applied_image = None;
+                    (SizeMode::Max, area)
+                } else {
+                    (m.image.size_mode, m.image.size * area)
+                }
             } else {
                 // Retrocompatibility: imagegrid.image is not defined
                 img.set_origin(0.5, 0.5);
                 img.set_position(offset.x + area.x / 2.0, offset.y + area.y / 2.0, 0.0);
                 img.set_color_shift(es.image_color);
                 img.set_reflection(m.image.reflexion);
-                (m.image.size_mode, area)
+                // a default image is fitted, never cropped
+                if is_default && m.image.size_mode == SizeMode::Min {
+                    (SizeMode::Max, area)
+                } else {
+                    (m.image.size_mode, area)
+                }
             };
             // Batocera bug fixed: `size` mode sized the image from the
             // area's width twice
@@ -859,8 +897,15 @@ impl GridTileComponent {
         }
 
         // Text
+        // (the label of a theme without `gridtile` text is made for the
+        // first default image)
+        if b.label.is_none() && is_default && !b.pending_label.is_empty() {
+            let mut label = create_label();
+            label.set_text(&std::mem::take(&mut b.pending_label));
+            b.label = Some(label);
+        }
         if let Some(label) = &mut b.label {
-            label.set_visible(!label.text().is_empty() && m.label.visible);
+            label.set_visible(!label.text().is_empty() && (m.label.visible || is_default));
             if m.label.visible {
                 let reference = if b.label_merged { size - offset } else { size };
                 let mut pos = m.label.pos * reference;
@@ -878,6 +923,15 @@ impl GridTileComponent {
                     }
                 }
                 apply_label(label, &mut b.label_applied, &m.label, pos, lsize);
+            } else if is_default {
+                // the name, in white, over a default image (Batocera draws
+                // it whatever the theme says of the label)
+                b.label_applied = None;
+                label.set_color(0xFFFFFFFF);
+                label.set_glow(0x00000010, 2, Vec2::ZERO);
+                label.set_opacity(255);
+                label.set_position(size.x * 0.1, size.y * 0.2, 0.0);
+                label.set_size(size.x - size.x * 0.2, size.y - size.y * 0.3);
             }
         }
 
@@ -1073,7 +1127,7 @@ impl GridTileComponent {
             self.background.borrow_mut().render(&trans);
         }
 
-        let is_min = m.image.size_mode == SizeMode::Min;
+        let is_min = !self.is_default_image && m.image.size_mode == SizeMode::Min;
         if is_min {
             let padding = m_padding(&self.current_properties);
             let top = padding.y;
@@ -1194,6 +1248,12 @@ impl GridTileComponent {
             return;
         };
         let Some(label) = &mut b.label else {
+            // no label yet: kept for a default image
+            if b.pending_label != name {
+                b.pending_label.clear();
+                b.pending_label.push_str(name);
+                b.dirty |= self.is_default_image;
+            }
             return;
         };
         if label.text() == name {

@@ -2143,6 +2143,67 @@ mod tests {
         assert_eq!(g.get_z_index(), 20.0);
     }
 
+    /// Batocera's `mIsDefaultImage`: a tile showing the default cartridge
+    /// draws its entry's name in white over it, centered in the tile's
+    /// box from 10 % / 20 % (80 % x 70 %), even when the theme hides the
+    /// label (ARTFLIX's `gridtile` text of height 0) or has none; a tile
+    /// with its own picture keeps the label hidden.
+    #[test]
+    fn batocera_default_images_show_the_name() {
+        let _lock = crate::core::test_lock::lock();
+        let _rec = Recorder::install(1280, 720);
+        test_util::screen();
+        let (dir, paths) = images(1);
+        for label in [
+            "<text name=\"gridtile\"><color>80808080</color><size>1 0</size></text>",
+            "",
+        ] {
+            let theme = test_util::theme_batocera(&format!(
+                r#"<view name="grid">
+                    <imagegrid name="gamegrid"><margin>0 0</margin><size>0.4 0.4</size></imagegrid>
+                    <gridtile name="default"><size>0.1 0.1</size></gridtile>
+                    {label}
+                   </view>"#
+            ));
+            let mut g = Grid::new();
+            g.add(
+                "10-Yard Fight [nes]",
+                "/nonexistent/a.png",
+                Obj {
+                    id: 0,
+                    folder: false,
+                },
+            );
+            g.add(
+                "Zynax [nes]",
+                paths[0].to_str().unwrap(),
+                Obj {
+                    id: 1,
+                    folder: false,
+                },
+            );
+            g.apply_theme(&theme, "grid", "gamegrid", theme_flags::ALL);
+            g.on_show();
+            frame(&mut g, 16);
+            let shown: Vec<_> = g.tiles().iter().filter(|t| t.is_tile_visible()).collect();
+            assert_eq!(shown.len(), 2);
+
+            let tile = shown[0];
+            let l = tile.label().expect("a label for the default image");
+            assert!(l.is_visible());
+            assert_eq!(l.text(), "10-Yard Fight [nes]");
+            assert_eq!(l.get_color(), 0xFFFFFFFF);
+            let size = tile.get_size();
+            let pos = l.get_position();
+            assert_eq!((pos.x, pos.y), (size.x * 0.1, size.y * 0.2));
+            assert_eq!(l.get_size(), Vec2::new(size.x * 0.8, size.y * 0.7));
+
+            // a picture of its own: no name
+            assert!(shown[1].label().is_none_or(|l| !l.is_visible()));
+        }
+        drop(dir);
+    }
+
     /// Batocera's `autoLayout` with a zero axis: computed from the grid's
     /// proportion and `cellProportion` (carbon's `Icons` view: 4 columns
     /// of 2 rows); ES ignores it.
