@@ -479,8 +479,12 @@ impl Settings {
     fn new() -> Self {
         let mut settings = Self::default();
         settings.set_defaults();
-        settings.load_file_from(&settings_path());
-        settings.file_state = FileState::Loaded;
+        // A missing or unparseable file leaves the state unknown, so the
+        // first save writes it (ES writes at every save; ES's file is
+        // created by the first one).
+        if settings.load_file_from(&settings_path()) {
+            settings.file_state = FileState::Loaded;
+        }
         settings
     }
 
@@ -1017,9 +1021,10 @@ impl Settings {
     }
 
     /// `loadFile` from `path`.
-    fn load_file_from(&mut self, path: &str) {
+    /// Whether a file was read.
+    fn load_file_from(&mut self, path: &str) -> bool {
         if !file_system_util::exists(path) {
-            return;
+            return false;
         }
 
         let mut doc = XmlDocument::new();
@@ -1032,7 +1037,7 @@ impl Settings {
             // ES bug fixed: the next save writes over the file with the
             // defaults: the user's settings are kept in `.bak`
             file_system_util::keep_unparseable_copy(path);
-            return;
+            return false;
         }
 
         // attribute(n).as_string()
@@ -1102,6 +1107,7 @@ impl Settings {
         }
 
         self.process_backward_compatibility();
+        true
     }
 
     /// `setMap`.
@@ -2818,5 +2824,22 @@ mod tests {
                 .unwrap()
                 .contains("<int name=\"MaxVRAM\" value=\"42\" />")
         );
+    }
+
+    /// Without a settings file, or with one that cannot be parsed, the
+    /// first save writes it, as ES's first `saveFile` creates the file.
+    #[test]
+    fn first_save_writes_a_missing_or_unparseable_file() {
+        let home = crate::test_support::TempHome::new();
+        let file = home.es_dir().join("es_settings.cfg");
+        reset();
+        save_file();
+        assert!(file.exists());
+
+        std::fs::write(&file, "<int name=\"MaxVRAM\" value=").unwrap();
+        reset();
+        save_file();
+        assert!(std::fs::read_to_string(&file).unwrap().ends_with("\n"));
+        assert!(!std::fs::read_to_string(&file).unwrap().contains("value=\n"));
     }
 }

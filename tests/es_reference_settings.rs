@@ -218,13 +218,36 @@ fn settings() {
             );
         }
 
+        let our_cfg = format!("{our_home_path}/.emulationstation/es_settings.cfg");
         let theirs = es
             .ok1("settings.save", &[])
             .replace(&es.home_path(), "$HOME");
         settings::save_file();
-        let ours = fs::read_to_string(format!("{our_home_path}/.emulationstation/es_settings.cfg"))
-            .unwrap();
-        diff.eq(format!("{step}: saveFile()"), theirs, without_ours(&ours));
+        let ours = fs::read_to_string(&our_cfg).unwrap();
+        // ES writes at every save; as Batocera, a file whose values did
+        // not change since they were read is left as it is
+        diff.eq_or_deviation(
+            format!("{step}: saveFile() with nothing changed"),
+            theirs,
+            without_ours(&ours),
+            ours == *text,
+            "core-utils: es_settings.cfg written only when its content changes",
+        );
+
+        // a change, then the file both write
+        let flip = !settings::get_bool("DrawFramerate");
+        es.ok("settings.setbool", &["DrawFramerate", &fmt_b(flip)]);
+        settings::set_bool("DrawFramerate", flip);
+        let theirs = es
+            .ok1("settings.save", &[])
+            .replace(&es.home_path(), "$HOME");
+        settings::save_file();
+        let ours = fs::read_to_string(&our_cfg).unwrap();
+        diff.eq(
+            format!("{step}: saveFile() after a change"),
+            theirs,
+            without_ours(&ours),
+        );
     }
 
     // 2. an instance created without a file, then changed at random and

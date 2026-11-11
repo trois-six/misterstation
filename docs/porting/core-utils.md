@@ -321,7 +321,11 @@ is still held), and `reload_zone` takes it alone around `setenv` and
   (one serialization, at the first change). Found on the cabinet: UPDATE
   GAMELISTS rewrote `es_settings.cfg` unchanged (the reload deletes the
   menus, whose destructor saves, see the [menus notes](batocera-menus.md);
-  `ParseGamelistOnly` turned off and back). `batocera.conf`
+  `ParseGamelistOnly` turned off and back). A missing or unparseable
+  file is written by the first save, as ES's first `saveFile` creates it.
+  The reference test records an unchanged file left as it is as a
+  documented deviation, then compares the file both write after a change.
+  `batocera.conf`
   (`system_conf::save`) is likewise not rewritten when its text would
   not change (Batocera rewrites it identical when a key was set to `""`
   without a line).

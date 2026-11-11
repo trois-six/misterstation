@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-11
+* **Update**: [core utilities](porting/core-utils.md): the first save writes a missing or unparseable `es_settings.cfg`; the reference test's documented deviation for an unchanged file.
 * **Update**: [app data notes](porting/app-data.md) "Duplicate entries": the merged values are Batocera's (an empty `<publisher />` of any entry leaves the default instead of an explicit empty value, a later `<players>1</players>` or `<rating>0</rating>` is set, an empty later name gives the display name), entries of both tags merged and removed on save (an ES bug fixed: a game listed as a `<folder>` lost its changes at the next start), a file the tree does not hold kept alive during the load (a port bug fixed: a later file taken for its duplicate), and how the reference tests give ES the merged gamelist (the 369 differences of `es_reference_gamelist` now a documented deviation).
 * **Update**: [locale](porting/batocera-locale.md): Batocera 43.1's French typo in `Removed '{}' from '{}'` fixed by `scripts/locale-extra/fr.po`.
 * **Update**: [decisions](research/decisions.md) "Batocera 43.1's wording (2026-11-11)": the owner's decision, 43.1's translation wins whenever it translates a msgid, in every language; [locale notes](porting/batocera-locale.md) "Which checkout wins": the rule (replacing `PREFER_43`), the counts (1,943 translations changed, 203 in French), the new Mexican Spanish extra file.
