@@ -804,11 +804,24 @@ impl ViewController {
         }
     }
 
+    /// The start view at start-up and after `ReloadAndGoToStart`. On a
+    /// Batocera installation Batocera's `goToStart(true)`: its
+    /// `goToSystemView` realigns the camera on the system shown, so the
+    /// view appears at once, without the theme's transition (ES plays it:
+    /// with `fade`, a black frame before the first view). Elsewhere ES's
+    /// `goToStart()`.
+    pub fn go_to_start_at_startup(&self) {
+        self.go_to_start();
+        if crate::core::installation::is_batocera() {
+            self.finish_transition();
+        }
+    }
+
     /// `ReloadAndGoToStart`.
     pub fn reload_and_go_to_start(&self) {
         window::render_loading_screen("Loading...", -1.0, 255);
         self.reload_all(false);
-        self.go_to_start();
+        self.go_to_start_at_startup();
     }
 
     /// `getSystemId(system)`: the index of the system in `sSystemVector`
@@ -2803,6 +2816,29 @@ mod tests {
         assert_eq!(vc.get_state().viewing, ViewMode::SystemSelect);
         assert!(Rc::ptr_eq(&vc.get_state().get_system(), &systems[0]));
         deinit();
+    }
+
+    #[test]
+    fn the_start_view_appears_at_once_on_a_batocera_installation() {
+        for batocera in [false, true] {
+            let env = setup();
+            let systems = three_systems(&env);
+            crate::core::installation::set_batocera_for_test(batocera);
+            settings::set_string("TransitionStyle", "fade");
+            settings::set_string("StartupSystem", systems[1].get_name());
+            init();
+            let vc = get();
+            vc.go_to_start_at_startup();
+            assert!(Rc::ptr_eq(&vc.get_state().get_system(), &systems[1]));
+            // ES: the fade to the start system plays, from black;
+            // Batocera's goToStart(true): the view at once
+            assert_eq!(vc.is_animation_playing(0), !batocera);
+            if batocera {
+                assert_eq!(vc.get_fade_opacity(), 0.0);
+                assert_eq!(cam(&vc).x, 1280.0);
+            }
+            deinit();
+        }
     }
 
     #[test]

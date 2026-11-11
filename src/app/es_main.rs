@@ -2049,7 +2049,7 @@ pub fn run(argv: &[String]) -> i32 {
         if file_system_util::exists(&input_manager::get_config_path())
             && input_manager::get_num_configured_devices() > 0
         {
-            view_controller::get().go_to_start();
+            view_controller::get().go_to_start_at_startup();
         } else {
             window::push_gui(gui_component::make(GuiDetectDevice::new(
                 true,
