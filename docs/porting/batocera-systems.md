@@ -4,7 +4,7 @@ title: "Batocera systems: es_systems.cfg extensions, groups, emulators, scan, st
 description: "How MiSTerStation adds Batocera's system model to SystemData (system metadata, groups, emulators and cores, configuration overlays, gamelists next to the ROMs, the scan rules, hidden and empty systems, multi-disc content, statistics, per-system overrides, theme variables), Batocera's platform list and the directory listing cache, with their costs and the Batocera bugs fixed."
 tags: [porting, batocera, systems, es-systems, scan, groups, emulators, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T16:06:23Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D14, D23-D32, D35, E1, G-5, V14)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -236,17 +236,25 @@ folders left empty[^batocera-file-data]:
 * `.cue`: the file of each `FILE` line; `.ccd`: `<stem>.cue/.img/.bin/
   .sub`; `.m3u`: each non-comment line, relative to the sheet; `.gdi`: the
   track file names.
-* The list is cached in the sheet's `multidisk` metadata as Batocera's
-  JSON array (`["mtime:<seconds>", "./relative", ...]`); the game is
-  marked changed when the cache changes, so the gamelist is rewritten once
-  at exit. Next boots: one `stat` per sheet, no read, while the sheet is
-  unchanged. `BuildMultiDiskContentCache` re-reads every sheet.
+* The list is cached in the sheet's `multidisk` metadata in Batocera
+  43.1's format, a JSON array of the files (`["./relative", ...]`); the
+  game is marked changed when the cache is written, so the gamelist is
+  rewritten once at exit. As in Batocera, a sheet with a cache is not read
+  again (its items ending with `/` skipped, a value that is not a JSON
+  array giving no file); `BuildMultiDiskContentCache` re-reads every
+  sheet. A gamelist Batocera wrote is therefore not rewritten while
+  nothing changes.
+* A port bug fixed (found on the cabinet): the cache started with a
+  `"mtime:<seconds>"` stamp, so every cache Batocera wrote looked stale
+  and every sheet game of its gamelists was rewritten at each exit (and
+  Batocera read the stamp as a file). Such a cache, written by earlier
+  versions, is rebuilt once in Batocera's format.
 * Batocera bug fixed: `.m3u` entries went through `getCanonicalPath` (a
   `stat` per path component, and paths that no longer match the scanned
   tree when the ROM folder is a symbolic link); `.` and `..` are removed
   lexically.
 * Cost on: first scan, one read per sheet (a few hundred bytes to a few
-  KB); then one `stat` per sheet per boot. Off, or a system without sheet
+  KB); then nothing per boot (no `stat`). Off, or a system without sheet
   formats: nothing.
 
 # Statistics and bindings (D31)

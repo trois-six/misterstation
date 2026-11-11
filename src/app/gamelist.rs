@@ -344,6 +344,7 @@ fn load_gamelist_entries(
     relative_to: &str,
 ) {
     let trust_gamelist = settings::get_bool("ParseGamelistOnly");
+    let batocera = crate::core::installation::is_batocera();
     let env_data = system.get_system_env_data().clone();
 
     const TAG_LIST: [&str; 2] = ["game", "folder"];
@@ -389,7 +390,7 @@ fn load_gamelist_entries(
                 Some(file) if !file.is_arcade_asset() => {
                     // `defaultName`: the name in `file.metadata`, which is
                     // replaced below (read there, not copied)
-                    let mut metadata = MetaDataList::create_from_xml(
+                    let mut metadata = MetaDataList::create_from_xml_as(
                         if file.get_type() == FileType::Game {
                             GameMetadata
                         } else {
@@ -397,6 +398,7 @@ fn load_gamelist_entries(
                         },
                         file_node,
                         relative_to,
+                        batocera,
                     );
 
                     //make sure name gets set if one didn't exist

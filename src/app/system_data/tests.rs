@@ -1562,6 +1562,56 @@ fn hidden_and_empty_systems() {
     settings::set_bool("LoadEmptySystems", false);
 }
 
+/// A gamelist Batocera wrote, loaded on a Batocera installation: not
+/// written back at exit while nothing changes, and a rewritten entry keeps
+/// its values that are ES's defaults but not Batocera's (the cabinet's
+/// x68000 gamelist was rewritten at every exit, losing `<rating>0</rating>`
+/// and `<players>1</players>`).
+#[test]
+fn a_batocera_gamelist_is_written_only_when_changed() {
+    let env = setup();
+    env.write("g.m3u", "g.dim\n");
+    env.touch("g.dim");
+    env.touch("h.dim");
+    let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+                    \t<game id=\"47120\" source=\"ScreenScraper.fr\">\n\
+                    \t\t<path>./g.m3u</path>\n\t\t<name>G</name>\n\
+                    \t\t<rating>0</rating>\n\t\t<players>1</players>\n\
+                    \t\t<multidisk>[\"./g.dim\"]</multidisk>\n\t</game>\n\
+                    \t<game>\n\t\t<path>./h.dim</path>\n\t\t<name>H</name>\n\
+                    \t\t<rating>0</rating>\n\t</game>\n</gameList>\n";
+    env.write("gamelist.xml", gamelist);
+
+    crate::core::installation::set_batocera_for_test(true);
+    let sys = SystemData::load_system(&node("x68000", &env.root, ".dim .m3u")).unwrap();
+    crate::core::installation::set_batocera_for_test(false);
+    let root = sys.get_root_folder();
+    assert_eq!(child_names(root), ["g.m3u", "h.dim"]);
+
+    update_gamelist(&sys);
+    wait_for_gamelist_writes();
+    assert_eq!(
+        fs::read_to_string(env.path("gamelist.xml")).unwrap(),
+        gamelist
+    );
+
+    let g = root.get_children_by_filename()["g.m3u"].clone();
+    g.metadata.borrow_mut().set("playcount", "1");
+    update_gamelist(&sys);
+    wait_for_gamelist_writes();
+    let out = fs::read_to_string(env.path("gamelist.xml")).unwrap();
+    assert!(
+        out.ends_with(
+            "\t<game id=\"47120\" source=\"ScreenScraper.fr\">\n\
+             \t\t<path>./g.m3u</path>\n\t\t<name>G</name>\n\
+             \t\t<rating>0</rating>\n\t\t<players>1</players>\n\
+             \t\t<playcount>1</playcount>\n\
+             \t\t<multidisk>[\"./g.dim\"]</multidisk>\n\t</game>\n</gameList>\n"
+        ),
+        "{out}"
+    );
+}
+
 #[test]
 fn multi_disc_content_is_hidden() {
     let env = setup();
@@ -1587,31 +1637,53 @@ fn multi_disc_content_is_hidden() {
     assert_eq!(child_names(&multi), ["m.m3u"]);
     assert_eq!(sys.get_game_count(), 3);
 
-    // the list is cached in the metadata, with the sheet's time stamp
+    // the list is cached in the metadata, in Batocera's format (a JSON
+    // array of the files)
     let cue = root.get_children_by_filename()["g.cue"].clone();
-    let cached = multi_disk::from_json(cue.metadata.borrow().get("multidisk")).unwrap();
-    assert!(cached[0].starts_with("mtime:"));
-    assert_eq!(&cached[1..], ["./g (Track 1).bin", "./g (Track 2).bin"]);
+    assert_eq!(
+        cue.metadata.borrow().get("multidisk"),
+        r#"["./g (Track 1).bin","./g (Track 2).bin"]"#
+    );
     assert!(cue.metadata.borrow().was_changed());
 
-    // the cache is used while the sheet does not change: a forged cache
-    // hides lone.bin
-    let forged = multi_disk::to_json(&[cached[0].clone(), "./lone.bin".to_owned()]);
-    // (written through the module, so the exists() cache knows it)
-    file_system_util::write_file_atomic(
-        &env.path("gamelist.xml"),
-        format!(
-            "<gameList><game><path>./g.cue</path><name>G</name>\
-             <multidisk>{}</multidisk></game></gameList>",
-            forged.replace('&', "&amp;").replace('<', "&lt;")
+    // a gamelist holding Batocera's cache: the cache is used as is (a
+    // forged one hides lone.bin, the sheet is not read) and nothing
+    // changes, so the gamelist is not written back at exit (found on the
+    // cabinet: a time stamp added to the cache rewrote every sheet game of
+    // Batocera's gamelists at each exit)
+    let gamelist = |multidisk: &str| {
+        // (written through the module, so the exists() cache knows it)
+        file_system_util::write_file_atomic(
+            &env.path("gamelist.xml"),
+            format!(
+                "<gameList><game><path>./g.cue</path><name>G</name>\
+                 <multidisk>{}</multidisk></game></gameList>",
+                multidisk.replace('&', "&amp;").replace('<', "&lt;")
+            )
+            .as_bytes(),
         )
-        .as_bytes(),
-    )
-    .unwrap();
+        .unwrap();
+    };
+    gamelist(r#"["./lone.bin"]"#);
     let sys = SystemData::load_system(&node("psx", &env.root, exts)).unwrap();
-    let names = child_names(sys.get_root_folder());
+    let root = sys.get_root_folder();
+    let names = child_names(root);
     assert!(!names.contains(&"lone.bin".to_owned()));
     assert!(names.contains(&"g (Track 1).bin".to_owned()));
+    let cue = root.get_children_by_filename()["g.cue"].clone();
+    assert_eq!(cue.metadata.borrow().get("multidisk"), r#"["./lone.bin"]"#);
+    assert!(!cue.metadata.borrow().was_changed());
+
+    // the time-stamped cache of earlier versions is rebuilt once in
+    // Batocera's format
+    gamelist(r#"["mtime:1547847204","./lone.bin"]"#);
+    let sys = SystemData::load_system(&node("psx", &env.root, exts)).unwrap();
+    let cue = sys.get_root_folder().get_children_by_filename()["g.cue"].clone();
+    assert_eq!(
+        cue.metadata.borrow().get("multidisk"),
+        r#"["./g (Track 1).bin","./g (Track 2).bin"]"#
+    );
+    assert!(cue.metadata.borrow().was_changed());
 
     // off: nothing is read or hidden
     settings::set_bool("RemoveMultiDiskContent", false);

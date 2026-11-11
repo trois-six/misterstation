@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -420,7 +420,7 @@ default[^decisions] (features D1-D5[^batocera-features]), keeping
 | keys added to `gameDecls` (`MetaData.cpp:30-101`) | `get_extended_mdd()`: `tags`, `emulator`, `core`, `fanart`, `titleshot`, `manual`, `magazine`, `map`, `bezel`, `cartridge`, `boxart`, `boxback`, `wheel`, `mix`, `family`, `genres`, `arcadesystemname`, `crc32`, `md5`, `gametime`, `lang`, `region`, `cheevosHash`, `cheevosId`, `id`, `multidisk` |
 | `MetaDataDecl::isAttribute`, `GenreIds` not serialized | `MetaDataDecl::xml`: `XmlForm::Element` (all ES keys), `Attribute` (`id`), `InMemory` (`genres`) |
 | one table for games and folders (`visibleForFolder` only hides editor rows) | `get_sparse_mdd_by_type`: games accept Batocera's keys; folders accept the game keys ES does not declare for folders (`favorite`, `hidden`, `kidgame`, `playcount`, `lastplayed`, game defaults) and Batocera's (D3) |
-| `loadFromXML` | `create_from_xml`: one pass over the children; ES's keys as ES reads them (first element of each name), sparse keys skipped when empty or equal to their default, trimmed when they start and end with blanks, paths resolved like ES's; `id` from the attribute |
+| `loadFromXML` | `create_from_xml`: one pass over the children; ES's keys as ES reads them (first element of each name), sparse keys skipped when empty or equal to their default, trimmed when they start and end with blanks, paths resolved like ES's; `id` from the attribute. On a Batocera installation (`create_from_xml_as`), a value of ES's keys that is ES's default but not Batocera's (`<rating>0</rating>`: Batocera's default is `0.000000`; `<players>1</players>`, `<developer>unknown</developer>`...: Batocera's are empty) is kept as a value of its own, so a rewritten entry keeps it as Batocera does (a port bug fixed, found on the cabinet: Batocera's gamelists lost them); `set` to the same value leaves it so |
 | `migrate`: `<hash>` to `crc32` (D5) | in `create_from_xml`, when `crc32` is not set |
 | `<scrap name date/>`, `setScrapeDate`, `getScrapeDate` | `set_scrape_date(scraper, time)`, `get_scrape_date(scraper)`, `KNOWN_SCRAPERS` (ScreenScraper, TheGamesDB, HfsDB, ArcadeDB) |
 | `appendToXML` | ES's keys in ES's order, then the sparse keys that are set (elements, or attributes of the entry) in table order, then the `<scrap>` elements |

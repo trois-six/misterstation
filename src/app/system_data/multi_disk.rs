@@ -3,10 +3,10 @@
 //! `getContentFiles`), and `SystemData::removeMultiDiskContent`, which
 //! hides those files (and the folders left empty) from the game list.
 //!
-//! The list of a sheet is cached in its `multidisk` metadata, as a JSON
-//! array: `"mtime:<seconds>"`, then the files relative to the ROM folder.
-//! At the next start one `stat` of the sheet validates it; the sheet is
-//! read again only when it changed.
+//! The list of a sheet is cached in its `multidisk` metadata, in
+//! Batocera's format: a JSON array of the files, relative to the ROM
+//! folder. A sheet with a cache is not read again (Batocera's behavior:
+//! `BuildMultiDiskContentCache` rebuilds every cache).
 
 use std::collections::HashMap;
 
@@ -250,41 +250,42 @@ pub fn from_json(json: &str) -> Option<Vec<String>> {
     chars.next().is_none().then_some(items)
 }
 
-/// The modification time stamp of the cache (`mtime:<seconds>`).
-fn stamp(path: &str) -> String {
-    let seconds = std::fs::metadata(path)
-        .ok()
-        .and_then(|m| m.modified().ok())
-        .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
-        .map_or(0, |d| d.as_secs());
-    format!("mtime:{seconds}")
-}
+/// The prefix of the time stamp MiSTerStation's earlier versions put
+/// first in the cache (`"mtime:<seconds>"`): such a cache is rebuilt once
+/// in Batocera's format.
+const OLD_STAMP_PREFIX: &str = "mtime:";
 
-/// The content files of a sheet game, from its `multidisk` cache when the
-/// sheet did not change, else read from the sheet (the cache is then
-/// updated, marking the game changed). `use_cache`: false for
-/// `BuildMultiDiskContentCache` (always re-read).
+/// The content files of a sheet game, from its `multidisk` cache when it
+/// has one, else read from the sheet (the cache is then written, marking
+/// the game changed). `use_cache`: false for `BuildMultiDiskContentCache`
+/// (always re-read).
+///
+/// Batocera's rules: a cache that is not empty is used as is (a value
+/// that is not a JSON array gives no file), its items ending with `/`
+/// skipped.
 fn content_files_of(game: &FileDataRef, relative_to: &str, use_cache: bool) -> Vec<String> {
     let path = game.get_path();
-    let stamp = stamp(path);
 
     if use_cache {
-        let cached = from_json(game.metadata.borrow().get("multidisk"));
-        if let Some(items) = cached
-            && items.first() == Some(&stamp)
-        {
-            return items
-                .iter()
-                .skip(1)
-                .filter(|f| !f.starts_with("mtime:") && !f.ends_with('/'))
-                .map(|f| file_system_util::resolve_relative_path(f, relative_to, false, true))
-                .collect();
+        let metadata = game.metadata.borrow();
+        let json = metadata.get("multidisk");
+        if !json.is_empty() {
+            let items = from_json(json).unwrap_or_default();
+            if !items
+                .first()
+                .is_some_and(|first| first.starts_with(OLD_STAMP_PREFIX))
+            {
+                return items
+                    .iter()
+                    .filter(|f| !f.ends_with('/'))
+                    .map(|f| file_system_util::resolve_relative_path(f, relative_to, false, true))
+                    .collect();
+            }
         }
     }
 
     let files = get_content_files(path);
-    let mut items = Vec::with_capacity(files.len() + 1);
-    items.push(stamp);
+    let mut items = Vec::with_capacity(files.len());
     for ct in &files {
         items.push(file_system_util::create_relative_path(
             ct,

@@ -209,6 +209,20 @@ fn decl_index(r#type: MetaDataListType, key: &str) -> Option<usize> {
     }
 }
 
+/// Batocera 43.1's default of one of ES's keys, where it may differ from
+/// ES's game or folder default (Batocera has one table for games and
+/// folders: `rating` `0.000000`, `releasedate` `not-a-date-time`, empty
+/// `developer`, `publisher`, `genre` and `players`). `None`: Batocera's
+/// default is ES's.
+fn batocera_default(key: &str) -> Option<&'static str> {
+    match key {
+        "rating" => Some("0.000000"),
+        "releasedate" => Some("not-a-date-time"),
+        "developer" | "publisher" | "genre" | "players" => Some(""),
+        _ => None,
+    }
+}
+
 // Extended metadata (Batocera) ---------------------------------------------------
 
 /// The keys Batocera adds to ES's game declarations, in Batocera's order.
@@ -567,6 +581,22 @@ impl MetaDataList {
     /// known scrapers with a valid date, the `id` attribute) and migrates
     /// `<hash>` to `crc32` (`migrate`).
     pub fn create_from_xml(r#type: MetaDataListType, node: XmlNode<'_>, relative_to: &str) -> Self {
+        Self::create_from_xml_as(r#type, node, relative_to, false)
+    }
+
+    /// [`create_from_xml`](Self::create_from_xml), with `batocera` (a
+    /// Batocera installation) Batocera's `loadFromXML` rule for ES's keys
+    /// too: a value is left out only when it is Batocera's default, so a
+    /// value that is ES's default but not Batocera's (`<rating>0</rating>`,
+    /// `<players>1</players>`, `<developer>unknown</developer>`...) is kept
+    /// as a value of its own, and written back when the entry is rewritten,
+    /// as Batocera does ([`batocera_default`]).
+    pub fn create_from_xml_as(
+        r#type: MetaDataListType,
+        node: XmlNode<'_>,
+        relative_to: &str,
+        batocera: bool,
+    ) -> Self {
         let mut mdl = MetaDataList::new(r#type);
 
         let mdd = mdl.get_mdd();
@@ -640,11 +670,13 @@ impl MetaDataList {
         }
 
         // `mdl.set(key, value)` of every key found: a value equal to the
-        // default is stored as the default
+        // default is stored as the default (on a Batocera installation,
+        // unless it is not Batocera's default)
         mdl.values = Values::from_values(mdd.iter().zip(&values).map(|(decl, value)| {
-            value
-                .as_deref()
-                .filter(|value| *value != decl.default_value)
+            value.as_deref().filter(|value| {
+                *value != decl.default_value
+                    || (batocera && batocera_default(decl.key).is_some_and(|b| b != *value))
+            })
         }));
         mdl.extra = freeze_extra(extra);
 
@@ -761,9 +793,11 @@ impl MetaDataList {
     }
 
     fn set_index(&mut self, i: usize, value: &str) {
-        // a default is not stored (read from the declaration)
-        let value = Some(value).filter(|v| *v != self.get_mdd()[i].default_value);
-        if value != self.values.get(i) {
+        // an unchanged value is left as stored (a default kept as a value
+        // of its own, see `create_from_xml_as`, stays one)
+        if self.get_index(i) != value {
+            // a default is not stored (read from the declaration)
+            let value = Some(value).filter(|v| *v != self.get_mdd()[i].default_value);
             self.values.set(i, value);
         }
         self.was_changed = true;
@@ -1598,6 +1632,47 @@ mod tests {
             "<?xml version=\"1.0\"?>\n<folder>\n\t<name>S</name>\n\
              \t<hidden>true</hidden>\n\t<playcount>2</playcount>\n</folder>\n"
         );
+    }
+
+    /// On a Batocera installation a value that is ES's default but not
+    /// Batocera's is kept when the entry is rewritten, as Batocera keeps it
+    /// (found on the cabinet: `<rating>0</rating>` and `<players>1</players>`
+    /// of Batocera's gamelists dropped when their entries were rewritten).
+    #[test]
+    fn batocera_keeps_es_defaults_that_are_not_its_own() {
+        let xml = "<game><name>G</name><rating>0</rating><developer>unknown</developer>\
+                   <players>1</players><favorite>false</favorite></game>";
+        let mut doc = XmlDocument::new();
+        assert!(doc.load_string(xml).ok());
+        let write = |md: &MetaDataList| {
+            let mut out = Document::new();
+            md.append_to_xml(out.append_child("game"), true, "/r");
+            out.save()
+        };
+        let node = doc.first_child().unwrap();
+
+        // ES: defaults are not written
+        let md = MetaDataList::create_from_xml(GameMetadata, node, "/r");
+        assert_eq!(
+            write(&md),
+            "<?xml version=\"1.0\"?>\n<game>\n\t<name>G</name>\n</game>\n"
+        );
+
+        // Batocera: `favorite` false is Batocera's default too
+        let kept = "<?xml version=\"1.0\"?>\n<game>\n\t<name>G</name>\n\t<rating>0</rating>\n\
+                    \t<developer>unknown</developer>\n\t<players>1</players>\n</game>\n";
+        let mut md = MetaDataList::create_from_xml_as(GameMetadata, node, "/r", true);
+        assert_eq!(md.get("rating"), "0");
+        assert_eq!(write(&md), kept);
+        // set to the same value: still kept; to another value and back to
+        // ES's default: a default again
+        md.set("rating", "0");
+        md.set("players", "1");
+        assert_eq!(write(&md), kept);
+        md.set("players", "2");
+        md.set("players", "1");
+        assert!(!write(&md).contains("players"));
+        assert_eq!(md.get("players"), "1");
     }
 
     #[test]
