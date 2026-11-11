@@ -47,6 +47,9 @@ struct OptionListData<T> {
     name: String,
     object: T,
     selected: bool,
+    /// Batocera's `group`: the header shown before the entry in the popup
+    /// (empty: none).
+    group: String,
 }
 
 /// `OptionListComponent::OptionListPopup` (only its constructor depends
@@ -151,6 +154,10 @@ impl OptionListPopup {
                 });
             }
 
+            if !it.group.is_empty() {
+                menu.add_group(&it.group, false, true);
+            }
+
             // also set cursor to this row if we're not multi-select and this row is selected
             menu.add_row(&row, !multi_select && it.selected);
         }
@@ -253,6 +260,8 @@ pub struct OptionListComponent<T: Clone + 'static> {
     selected_changed: Option<SelectedChangedCallback<T>>,
     /// Batocera's `mAddRowCallback` (`setRowTemplate`).
     row_template: Option<RowTemplate<T>>,
+    /// Batocera's `mGroup`: the group header of the next entry added.
+    group: String,
 }
 
 impl<T: Clone + 'static> OptionListComponent<T> {
@@ -271,6 +280,7 @@ impl<T: Clone + 'static> OptionListComponent<T> {
                 self_weak: self_weak.clone(),
                 selected_changed: None,
                 row_template: None,
+                group: String::new(),
             })
         });
         list.borrow_mut().init();
@@ -379,8 +389,16 @@ impl<T: Clone + 'static> OptionListComponent<T> {
             name: name.to_owned(),
             object: obj,
             selected,
+            group: std::mem::take(&mut self.group),
         });
         self.on_selected_changed();
+    }
+
+    /// `addGroup(name)` (Batocera): the next entry added is preceded in
+    /// the popup by a group header (shown when the menu theme styles
+    /// groups, like every menu group).
+    pub fn add_group(&mut self, name: &str) {
+        name.clone_into(&mut self.group);
     }
 
     /// `addRange(values, selectedValue)` (Batocera) for the lists whose
@@ -863,6 +881,49 @@ mod tests {
         window::flush_deferred();
         assert_eq!(window::get_gui_stack_size(), stack);
         assert_eq!(ol.borrow().get_selected(), 3);
+    }
+
+    #[test]
+    fn popup_shows_the_groups_the_menu_theme_styles() {
+        use crate::core::components::menu_theme::{MenuGroup, MenuTheme, set_menu_theme};
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        let cfg = keyboard();
+        let ol = OptionListComponent::<i32>::new("collections", true);
+        {
+            let mut o = ol.borrow_mut();
+            o.add_group("AUTOMATIC");
+            o.add("all", 1, true);
+            o.add("favorites", 2, false);
+            o.add_group("PER GENRE");
+            o.add("shooter", 3, false);
+            // the groups are not entries
+            assert_eq!(
+                o.names().collect::<Vec<_>>(),
+                ["all", "favorites", "shooter"]
+            );
+            assert_eq!(o.get_selected_objects(), [1]);
+        }
+        let open_rows = || {
+            ol.borrow_mut().input(&cfg, key(SDLK_a, 1));
+            let popup = top_popup();
+            let menu = popup_menu(&popup);
+            let rows = menu.borrow().list().borrow().size();
+            assert!(popup.borrow_mut().input(&cfg, key(SDLK_b, 1)));
+            window::flush_deferred();
+            rows
+        };
+        // hidden without a menu theme styling groups
+        assert_eq!(open_rows(), 3);
+        set_menu_theme(Some(MenuTheme {
+            group: MenuGroup {
+                visible: true,
+                ..MenuTheme::default().group
+            },
+            ..MenuTheme::default()
+        }));
+        assert_eq!(open_rows(), 5);
+        set_menu_theme(None);
     }
 
     #[test]
