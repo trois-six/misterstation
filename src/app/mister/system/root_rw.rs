@@ -363,8 +363,27 @@ mod tests {
     #[test]
     fn real_statvfs_reads_flags() {
         let flags = SysMountOps.mount_flags(Path::new("/proc")).unwrap();
-        // procfs is mounted nosuid,nodev,noexec everywhere
-        assert_ne!(flags & st::NOSUID, 0);
+        // the flags /proc is mounted with here (nosuid,nodev,noexec on
+        // most systems, but rw,relatime on Raspberry Pi OS): its line of
+        // /proc/self/mountinfo, "<id> <parent> <dev> <root> /proc <options> ..."
+        let mountinfo = std::fs::read_to_string("/proc/self/mountinfo").unwrap();
+        let options = mountinfo
+            .lines()
+            .map(|l| l.split(' ').collect::<Vec<_>>())
+            .rfind(|f| f.len() > 5 && f[4] == "/proc")
+            .map(|f| f[5].to_owned())
+            .expect("/proc in /proc/self/mountinfo");
+        let expected = [
+            ("ro", st::RDONLY),
+            ("nosuid", st::NOSUID),
+            ("nodev", st::NODEV),
+            ("noexec", st::NOEXEC),
+        ]
+        .iter()
+        .filter(|(name, _)| options.split(',').any(|o| o == *name))
+        .fold(0, |acc, (_, flag)| acc | flag);
+        let checked = st::RDONLY | st::NOSUID | st::NODEV | st::NOEXEC;
+        assert_eq!(flags & checked, expected, "/proc mounted {options}");
         assert!(
             SysMountOps
                 .mount_flags(Path::new("/nonexistent/x"))
