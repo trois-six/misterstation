@@ -46,6 +46,9 @@ pub use sdl::SdlOutput;
 // SDL has its own audio thread: there only the tests use it.
 #[cfg(any(not(feature = "sdl"), test))]
 mod threaded;
+// the video player's tests run its output on an exclusive fake sink
+#[cfg(all(test, feature = "ffmpeg", not(feature = "sdl")))]
+pub(crate) use threaded::{PcmSink, open as open_shared};
 
 use std::sync::{Mutex, PoisonError};
 

@@ -670,10 +670,11 @@ mod tests {
             pulled += n;
         }
         assert_eq!(s.phase(), Phase::Ended);
-        // 2 s of 22.05 kHz mono resampled to 48 kHz stereo
+        // 2 s of 22.05 kHz mono resampled to the output's rate, stereo
         let samples = pulled + ring.len();
+        let expected = 4 * audio_out::RATE as usize;
         assert!(
-            (2 * 90_000..=2 * 100_000).contains(&samples),
+            (expected * 94 / 100..=expected * 104 / 100).contains(&samples),
             "{samples} samples"
         );
         s.stop();
