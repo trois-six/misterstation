@@ -43,11 +43,20 @@
 //! * [`deinit`] (game launch, screensaver with `StopMusicOnScreenSaver`)
 //!   stops the music and forbids it until [`resume_music`] (or [`init`]).
 //!
+//! # Mixed sources (not in ES)
+//!
+//! [`attach_source`] mixes another sound into the device, after the
+//! sounds: the FFmpeg player's video sound on SDL builds (see
+//! `video::audio_out`), where a second SDL device would open the
+//! hardware a second time. The device opens for it when it is closed and
+//! keeps playing while it is attached; [`detach_source`] lets it pause and
+//! close as after a sound.
+//!
 //! Free when unused: with no music file found, nothing is opened (the
 //! search is a failed `opendir` per folder, done again only when the
 //! playlist changes); with `audio.bgmusic` off nothing is read at all. The
-//! device and its thread exist only while a sound or a song plays, as in
-//! ES; no timer, no polling.
+//! device and its thread exist only while a sound, a song or an attached
+//! source plays, as in ES; no timer, no polling.
 //!
 //! Locks: the music, then the sound list, then a sound (the mixer's
 //! order); the device is never driven while any is held, because closing
@@ -90,6 +99,25 @@ static SOUND_VECTOR: Mutex<Vec<Arc<Sound>>> = Mutex::new(Vec::new());
 static INSTANCE: AtomicBool = AtomicBool::new(false);
 /// The device opened by `SDL_OpenAudio` (SDL's device 1).
 static DEVICE: Mutex<Option<Box<dyn AudioDevice>>> = Mutex::new(None);
+/// `init`'s spec: 16-bit stereo at 44.1 kHz, 4096 frames per callback.
+const SPEC: AudioSpec = AudioSpec {
+    freq: 44100,
+    format: AUDIO_S16,
+    channels: 2,
+    silence: 0,
+    samples: 4096,
+    size: 0,
+};
+/// The rate of the device's samples (what an attached source adds).
+pub const DEVICE_RATE: i32 = SPEC.freq;
+
+/// A sound mixed into the device after the sounds (not in ES): adds its
+/// samples (S16LE stereo at [`DEVICE_RATE`]) to the chunk, with
+/// saturation. Called on the device's thread: must not allocate or block.
+pub type MixSource = fn(&mut [u8]);
+
+/// The attached source; while there is one the device keeps playing.
+static SOURCE: Mutex<Option<MixSource>> = Mutex::new(None);
 
 // Batocera's music --------------------------------------------------------
 
@@ -354,6 +382,15 @@ fn mix_audio(stream: &mut [u8]) -> bool {
         }
         //advance to next sound
     }
+    drop(sounds);
+
+    // not in ES: an attached source (a video's sound on SDL builds), after
+    // the sounds, as a sound server mixes VLC's own output with ES's
+    let source = *lock(&SOURCE);
+    if let Some(source) = source {
+        source(stream);
+        still_playing = true;
+    }
 
     //we have processed all samples. check if some will still be playing
     //if not: pause audio till a Sound::play() wakes us up
@@ -390,6 +427,12 @@ fn power_saver_audio_check() {
 pub fn init() {
     test_lock::assert_held("audio_manager::init");
     resume_music();
+    open_device();
+}
+
+/// ES's `init` itself: the subsystem, the PowerSaver check, the sounds
+/// stopped, the device opened paused.
+fn open_device() {
     if let Err(e) = audio::init_subsystem() {
         error!("Error initializing SDL audio!\n{e}");
         return;
@@ -404,13 +447,7 @@ pub fn init() {
     }
 
     //Set up format and callback. Play 16-bit stereo audio at 44.1Khz
-    let spec = AudioSpec {
-        freq: 44100,
-        format: AUDIO_S16,
-        channels: 2,
-        samples: 4096,
-        ..AudioSpec::default()
-    };
+    let spec = SPEC;
     *lock(&AUDIO_FORMAT) = spec;
 
     //Open the audio device and pause
@@ -455,6 +492,53 @@ fn close_device() {
     drop(device);
     audio::quit_subsystem();
     INSTANCE.store(false, Ordering::SeqCst);
+
+    // not in ES: an attached source keeps playing, as VLC's own output did
+    // across `deinit` (the views stop their videos before a game launches,
+    // so only the screensaver's `StopMusicOnScreenSaver` gets here with one)
+    if lock(&SOURCE).is_some() {
+        open_device();
+        if let Some(device) = lock(&DEVICE).as_mut() {
+            device.pause(false);
+        }
+    }
+}
+
+/// Mixes `source` into the device until [`detach_source`] (not in ES),
+/// replacing the source attached before: opens the device with ES's spec
+/// when it is closed (whatever `EnableSounds` and the music say) and
+/// resumes it. Returns `false`, attaching nothing, when no device could be
+/// opened (ES's error is logged).
+pub fn attach_source(source: MixSource) -> bool {
+    // set first: a callback that starts from now on mixes it and keeps the
+    // device playing
+    *lock(&SOURCE) = Some(source);
+    if lock(&DEVICE).is_none() {
+        open_device();
+    }
+    // a loaded song keeps the device playing (see `play`); otherwise a
+    // callback still running may pause it: unpausing waits for that one
+    let song = is_song_playing();
+    let mut device = lock(&DEVICE);
+    let Some(device) = device.as_mut() else {
+        *lock(&SOURCE) = None;
+        return false;
+    };
+    if !(song && device.status() == AudioStatus::Playing) {
+        device.pause(false);
+    }
+    true
+}
+
+/// Stops mixing the attached source: the device pauses itself when nothing
+/// else plays, and PowerSaver closes it, as after a sound.
+pub fn detach_source() {
+    *lock(&SOURCE) = None;
+}
+
+/// Whether a source is attached.
+fn has_source() -> bool {
+    lock(&SOURCE).is_some()
 }
 
 /// `registerSound`.
@@ -493,7 +577,8 @@ pub fn play() {
 }
 
 /// `stop`: stops every sound and pauses the device (unless a song plays:
-/// Batocera's `stop` leaves the music alone).
+/// Batocera's `stop` leaves the music alone; nor while a source is
+/// attached).
 pub fn stop() {
     //stop playing all Sounds
     for sound in lock(&SOUND_VECTOR).iter() {
@@ -502,7 +587,8 @@ pub fn stop() {
         }
     }
     //pause audio
-    if is_song_playing() {
+    // (not in ES: nor an attached source, which plays until detached)
+    if is_song_playing() || has_source() {
         return;
     }
     if let Some(device) = lock(&DEVICE).as_mut() {
@@ -1050,11 +1136,147 @@ pub(crate) mod tests {
         let guard = file_system_util::test_home_lock();
         audio::set_device_factory(Some(open_fake));
         settings::set_bool("EnableSounds", true);
+        *lock(&SOURCE) = None;
         deinit();
         guard
     }
 
-    fn write_wav(dir: &tempfile::TempDir, name: &str, samples: &[i16]) -> String {
+    /// Whether an [`open_exclusive`] device holds the output.
+    static EXCLUSIVE_OPEN: AtomicBool = AtomicBool::new(false);
+
+    /// A device of an output that takes one opener (an ALSA `hw` device
+    /// without a sound server); otherwise the fake device.
+    struct Exclusive;
+
+    impl AudioDevice for Exclusive {
+        fn pause(&mut self, pause_on: bool) {
+            FAKE_PAUSED.store(pause_on, Ordering::SeqCst);
+        }
+        fn status(&self) -> AudioStatus {
+            Fake.status()
+        }
+    }
+
+    impl Drop for Exclusive {
+        fn drop(&mut self) {
+            EXCLUSIVE_OPEN.store(false, Ordering::SeqCst);
+        }
+    }
+
+    /// Opens an [`Exclusive`] device: fails while one is open.
+    pub(crate) fn open_exclusive(
+        spec: &AudioSpec,
+        cb: MixCallback,
+    ) -> Result<Box<dyn AudioDevice>, String> {
+        if EXCLUSIVE_OPEN.swap(true, Ordering::SeqCst) {
+            return Err("ALSA: Couldn't open audio device: Device or resource busy".into());
+        }
+        open_fake(spec, cb)?;
+        Ok(Box::new(Exclusive))
+    }
+
+    /// [`setup`] with an exclusive output.
+    pub(crate) fn setup_exclusive() -> crate::core::test_lock::TestLock {
+        let guard = setup();
+        EXCLUSIVE_OPEN.store(false, Ordering::SeqCst);
+        audio::set_device_factory(Some(open_exclusive));
+        guard
+    }
+
+    /// A video's sound: adds 1000 to the first 64 samples of the chunk.
+    fn source_1000(stream: &mut [u8]) {
+        audio::mix_samples_s16(stream, &[1000; 64], MIX_MAXVOLUME);
+    }
+
+    #[test]
+    fn a_source_opens_the_exclusive_device_and_lets_it_close() {
+        let _guard = setup_exclusive();
+        // whatever EnableSounds says
+        settings::set_bool("EnableSounds", false);
+        assert_eq!(get_audio_status(), AudioStatus::Stopped);
+        let opens = *lock(&FAKE_OPENS);
+        assert!(attach_source(source_1000));
+        assert_eq!(*lock(&FAKE_OPENS), opens + 1);
+        assert_eq!(get_audio_status(), AudioStatus::Playing);
+        assert_eq!(run_callback(16), [1000; 8]);
+        assert_eq!(get_audio_status(), AudioStatus::Playing);
+
+        // neither stop nor PowerSaver stop it
+        stop();
+        power_saver::get_timeout();
+        assert_eq!(get_audio_status(), AudioStatus::Playing);
+        assert_eq!(run_callback(16), [1000; 8]);
+
+        // detached: the device pauses itself, PowerSaver closes it
+        detach_source();
+        assert_eq!(run_callback(16), [0; 8]);
+        assert_eq!(get_audio_status(), AudioStatus::Paused);
+        power_saver::get_timeout();
+        assert_eq!(get_audio_status(), AudioStatus::Stopped);
+        assert!(!EXCLUSIVE_OPEN.load(Ordering::SeqCst));
+        settings::set_bool("EnableSounds", true);
+        audio::set_device_factory(None);
+    }
+
+    #[test]
+    fn an_attached_source_mixes_with_the_music_and_sounds() {
+        let home = MusicHome::new();
+        EXCLUSIVE_OPEN.store(false, Ordering::SeqCst);
+        audio::set_device_factory(Some(open_exclusive));
+        home.song("a.wav", 10000, 10000);
+        play_random_music(true);
+        with_state(|s| s.reset_volume = false);
+        lock(&MUSIC).playback.as_mut().unwrap().fade_step = 100;
+        let opens = *lock(&FAKE_OPENS);
+
+        // the device the music opened: no second open
+        assert!(attach_source(source_1000));
+        assert_eq!(*lock(&FAKE_OPENS), opens);
+        let dir = tempfile::tempdir().unwrap();
+        let sound = Sound::get(&write_wav(&dir, "s.wav", &[30000, -30000]));
+        sound.play();
+        // the music, the sounds, then the source, each saturated
+        assert_eq!(
+            run_callback(16),
+            [32767, -19000, 11000, 11000, 11000, 11000, 11000, 11000]
+        );
+        detach_source();
+        assert_eq!(run_callback(16), [10000; 8]);
+        drop(home);
+    }
+
+    #[test]
+    fn deinit_keeps_an_attached_source_playing() {
+        let _guard = setup_exclusive();
+        assert!(attach_source(source_1000));
+        let opens = *lock(&FAKE_OPENS);
+        deinit();
+        // closed then opened again for the source, as VLC's own output
+        // played on; the music stays stopped
+        assert_eq!(*lock(&FAKE_OPENS), opens + 1);
+        assert!(!is_initialized());
+        assert_eq!(get_audio_status(), AudioStatus::Playing);
+        assert_eq!(run_callback(16), [1000; 8]);
+        detach_source();
+        deinit();
+        assert_eq!(get_audio_status(), AudioStatus::Stopped);
+        resume_music();
+        audio::set_device_factory(None);
+    }
+
+    #[test]
+    fn no_source_is_attached_without_a_device() {
+        let _guard = setup_exclusive();
+        // another program holds the output
+        EXCLUSIVE_OPEN.store(true, Ordering::SeqCst);
+        assert!(!attach_source(source_1000));
+        assert!(!has_source());
+        assert_eq!(get_audio_status(), AudioStatus::Stopped);
+        EXCLUSIVE_OPEN.store(false, Ordering::SeqCst);
+        audio::set_device_factory(None);
+    }
+
+    pub(crate) fn write_wav(dir: &tempfile::TempDir, name: &str, samples: &[i16]) -> String {
         let path = dir.path().join(name);
         std::fs::write(&path, wav(1, 2, 44100, 16, 4, &s16(samples))).unwrap();
         path.to_str().unwrap().to_string()
