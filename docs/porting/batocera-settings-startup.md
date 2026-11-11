@@ -4,7 +4,7 @@ title: "Batocera settings and startup: system configuration, added keys, paths, 
 description: "How MiSTerStation adds Batocera's system-level key/value store, per-system overrides, the setting keys of Batocera's features, the configurable directory layout, the new command-line options and the ready flag file, with what each costs and how it stays free when unused."
 tags: [batocera, settings, system-conf, paths, command-line, startup, boot-video]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-06T23:17:22Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (A1, A2, A3, A14, A15)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -25,7 +25,7 @@ default with no switch back to ES's[^decisions]; `es_settings.cfg` stays
 ES's own while the added keys are left alone. Everything below is
 re-implemented from Batocera's behavior, not copied.
 
-Batocera's `es_settings.cfg` keeps its settings in a `<config>` element; ES's has them at the top level. Both are read, as Batocera reads both (`Settings::load_file_from`); the file is written in ES's form, which Batocera reads too. Before this, a Batocera file read as empty and the next save wrote the defaults over it (found on a Batocera cabinet).
+Batocera's `es_settings.cfg` keeps its settings in a `<config>` element; ES's has them at the top level. Both are read, as Batocera reads both (`Settings::load_file_from`); the file is written in ES's form, and on a Batocera installation in Batocera's form, with Batocera's defaults and key names ([installation notes](batocera-installation.md), "`es_settings.cfg` and `batocera.conf`"). Before this, a Batocera file read as empty and the next save wrote the defaults over it (found on a Batocera cabinet).
 
 | Item | Rust |
 |---|---|

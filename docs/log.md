@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-11
+* **Update**: [Batocera installation notes](porting/batocera-installation.md) and [Batocera settings notes](porting/batocera-settings-startup.md): Batocera's form of `es_settings.cfg` compares with Batocera's defaults (the added keys' and Batocera-only keys' too) and writes ES's renamed keys and `SavedVSync` under Batocera's names (a port bug fixed: the owner's `false` / `""` settings were dropped on save).
 * **Update**: [development](development.md): `scripts/rpi-sdcard.sh --hdmi` forces the HDMI output on for a TV that never signals hotplug.
 
 ## 2026-11-10

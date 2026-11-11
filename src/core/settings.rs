@@ -37,7 +37,9 @@ pub const ONE_MINUTE_IN_MS: i32 = 1000 * 60;
 /// Where the VSYNC menu row keeps its value across restarts (Batocera
 /// saves `VSync` itself; ES never saves it, since it is the `--vsync`
 /// command-line option): applied to `VSync` at startup when `--vsync` is
-/// not given. Saved only when off, so `es_settings.cfg` stays ES's.
+/// not given. Saved only when off, so `es_settings.cfg` stays ES's. In
+/// Batocera's form of the file (a Batocera installation) it is read from
+/// and written as Batocera's `VSync`.
 pub const SAVED_VSYNC: &str = "SavedVSync";
 
 // these values are NOT saved to es_settings.xml
@@ -334,14 +336,71 @@ fn added_unsaved(name: &str, is_default: impl FnOnce(AddedDefault) -> bool) -> b
         || (!ADDED_SAVED_AT_DEFAULT.contains(&name) && added_default(name).is_some_and(is_default))
 }
 
-/// `class Settings`: the maps (`std::map`, ordered by key).
-#[derive(Debug, Clone, Default, PartialEq)]
+/// Batocera's "don't save" keys that are not on ES's list: left out of
+/// Batocera's form of the file (`to_xml_batocera`).
+const BATOCERA_DONT_SAVE: &[&str] = &[
+    "AlternateSplashScreen",
+    "BuildMultiDiskContentCache",
+    "DebugMouse",
+    "ExitOnRebootRequired",
+    "PackGamelists",
+    "SplashScreenProgress",
+];
+
+/// Batocera 43.1's defaults (`Settings::setDefaults`, a Linux build) of
+/// the keys MiSTerStation neither has nor adds, when they are not the
+/// type's zero value: a value read from Batocera's file is saved back
+/// unless it is this default (without it, `AllImagesAsync=false` read as a
+/// key without default holding `false`, and was dropped). Sorted by name.
+const BATOCERA_ONLY_DEFAULTS: &[(&str, AddedDefault)] = &[
+    ("AllImagesAsync", AddedDefault::Bool(true)),
+    ("INPUT P1", AddedDefault::String("DEFAULT")),
+    ("INPUT P2", AddedDefault::String("DEFAULT")),
+    ("INPUT P3", AddedDefault::String("DEFAULT")),
+    ("INPUT P4", AddedDefault::String("DEFAULT")),
+    ("INPUT P5", AddedDefault::String("DEFAULT")),
+    ("ScrapePadToKey", AddedDefault::Bool(true)),
+    ("SystemVolume", AddedDefault::Int(95)),
+];
+
+/// [`BATOCERA_ONLY_DEFAULTS`]'s default of `name`, if it is one.
+fn batocera_only_default(name: &str) -> Option<AddedDefault> {
+    BATOCERA_ONLY_DEFAULTS
+        .binary_search_by(|(key, _)| (*key).cmp(name))
+        .ok()
+        .map(|i| BATOCERA_ONLY_DEFAULTS[i].1)
+}
+
+/// The keys whose default here differs from Batocera 43.1's on the
+/// Raspberry Pi: `HideWindow` (Batocera: true outside x86), `MaxVRAM`
+/// (Batocera 43.1: by board, here by RAM as in later Batocera versions),
+/// `PowerSaverMode` (Batocera: `default`, here ES's `disabled`). A value of
+/// these read from the settings file is saved back in Batocera's form even
+/// when it is our default, since it is not Batocera's.
+const BATOCERA_DIFFERING_DEFAULTS: [&str; 3] = ["HideWindow", "MaxVRAM", "PowerSaverMode"];
+
+/// `class Settings`: the maps (`std::map`, ordered by key). Two instances
+/// are equal when their maps are.
+#[derive(Debug, Clone, Default)]
 pub struct Settings {
     bool_map: BTreeMap<String, bool>,
     int_map: BTreeMap<String, i32>,
     float_map: BTreeMap<String, f32>,
     string_map: BTreeMap<String, String>,
     map_int_map: BTreeMap<String, BTreeMap<String, i32>>,
+    /// Bit `i`: the `i`-th key of [`BATOCERA_DIFFERING_DEFAULTS`] was read
+    /// from the settings file. Not in ES.
+    differing_from_file: u8,
+}
+
+impl PartialEq for Settings {
+    fn eq(&self, other: &Self) -> bool {
+        self.bool_map == other.bool_map
+            && self.int_map == other.int_map
+            && self.float_map == other.float_map
+            && self.string_map == other.string_map
+            && self.map_int_map == other.map_int_map
+    }
 }
 
 fn s(v: &str) -> String {
@@ -568,15 +627,10 @@ impl Settings {
     /// "don't save" list. MiSTerStation: nor an added key left at its
     /// default (`is_default`). `format` writes the value into `value`, a
     /// buffer reused for every entry.
-    ///
-    /// With `defaults` (Batocera's `saveMap`, on a Batocera installation):
-    /// nor an entry at its default, nor an entry without default holding
-    /// the type's zero value.
-    fn save_map<V: PartialEq + Default>(
+    fn save_map<V>(
         w: &mut Writer,
         value: &mut String,
         map: &BTreeMap<String, V>,
-        defaults: Option<&BTreeMap<String, V>>,
         type_: &str,
         format: impl Fn(&V, &mut String),
         is_default: impl Fn(AddedDefault, &V) -> bool,
@@ -588,13 +642,6 @@ impl Settings {
             }
             if added_unsaved(name, |d| is_default(d, v)) {
                 continue;
-            }
-            if let Some(defaults) = defaults {
-                match defaults.get(name) {
-                    Some(d) if d == v => continue,
-                    None if *v == V::default() => continue,
-                    _ => {}
-                }
             }
 
             value.clear();
@@ -614,24 +661,6 @@ impl Settings {
     /// each, 1,400 for a full file; here one buffer, plus one `String` per
     /// float). A test compares the two.
     pub fn to_xml(&self) -> String {
-        self.to_xml_as(None)
-    }
-
-    /// The file Batocera's `saveFile` writes, on a Batocera installation,
-    /// so that Batocera's own tools and its ES keep reading it: the
-    /// settings in a `<config>` element, only those that differ from their
-    /// default (an unknown key only when it is not the type's zero value or
-    /// an empty string), and the "don't save" list applied to the strings
-    /// too.
-    pub fn to_xml_batocera(&self) -> String {
-        let mut defaults = Settings::default();
-        defaults.set_defaults();
-        self.to_xml_as(Some(&defaults))
-    }
-
-    /// [`to_xml`](Self::to_xml), or with `defaults`
-    /// [`to_xml_batocera`](Self::to_xml_batocera).
-    fn to_xml_as(&self, defaults: Option<&Settings>) -> String {
         let entries = self.bool_map.len()
             + self.int_map.len()
             + self.float_map.len()
@@ -644,16 +673,11 @@ impl Settings {
         // a line is about 45 bytes
         let mut w = Writer::with_capacity(64 * (entries + 1));
         let mut value = String::new();
-        if defaults.is_some() {
-            // Batocera: the root element
-            w.start_element("config");
-        }
 
         Self::save_map(
             &mut w,
             &mut value,
             &self.bool_map,
-            defaults.map(|d| &d.bool_map),
             "bool",
             |v, out| out.push_str(if *v { "true" } else { "false" }),
             |d, v| d == AddedDefault::Bool(*v),
@@ -662,7 +686,6 @@ impl Settings {
             &mut w,
             &mut value,
             &self.int_map,
-            defaults.map(|d| &d.int_map),
             "int",
             |v, out| push_int(out, *v),
             |d, v| d == AddedDefault::Int(*v),
@@ -671,7 +694,6 @@ impl Settings {
             &mut w,
             &mut value,
             &self.float_map,
-            defaults.map(|d| &d.float_map),
             "float",
             |v, out| out.push_str(&xml_writer::format_float(*v)),
             |d, v| d == AddedDefault::Float(*v),
@@ -684,25 +706,20 @@ impl Settings {
             if added_unsaved(name, |d| matches!(d, AddedDefault::String(s) if s == value)) {
                 continue;
             }
-            if let Some(defaults) = defaults {
-                // Batocera: the "don't save" list, then the defaults
-                if SETTINGS_DONT_SAVE.contains(&name.as_str()) {
-                    continue;
-                }
-                match defaults.string_map.get(name) {
-                    Some(d) if d == value => continue,
-                    None if value.is_empty() => continue,
-                    _ => {}
-                }
-            }
             w.start_element("string")
                 .attribute("name", name)
                 .attribute("value", value);
             w.end_element();
         }
 
+        self.save_maps(&mut w, &mut value, None);
+        w.finish()
+    }
+
+    /// The `<map>` elements (ES's map loop); with `defaults`, a map at its
+    /// default is left out.
+    fn save_maps(&self, w: &mut Writer, value: &mut String, defaults: Option<&Settings>) {
         for (name, map) in &self.map_int_map {
-            // Batocera: a map at its default is left out too
             if defaults.is_some_and(|d| d.map_int_map.get(name) == Some(map)) {
                 continue;
             }
@@ -712,18 +729,158 @@ impl Settings {
             for (key, v) in map {
                 // intMap is a <string, int> map
                 value.clear();
-                push_int(&mut value, *v);
+                push_int(value, *v);
                 w.start_element(datatype)
                     .attribute("name", key)
-                    .attribute("value", &value);
+                    .attribute("value", value);
                 w.end_element();
             }
             w.end_element();
         }
+    }
 
-        if defaults.is_some() {
-            w.end_element();
+    /// Whether Batocera's `saveFile` writes `name` holding `v` (its
+    /// `saveMap` and string loop): not on its "don't save" list (nor ES's,
+    /// nor the keys set from the command line), and not at Batocera's
+    /// default: [`BATOCERA_ONLY_DEFAULTS`], then the added keys' defaults,
+    /// then ES's (`defaults`); a key without default only when it is not
+    /// the type's zero value (`is_zero`).
+    ///
+    /// A key whose default differs from Batocera's
+    /// ([`BATOCERA_DIFFERING_DEFAULTS`]) is also written while it holds the
+    /// value read from the file: Batocera wrote it there because it is not
+    /// Batocera's default, even when it is ours.
+    fn batocera_saves<V: PartialEq>(
+        &self,
+        name: &str,
+        v: &V,
+        defaults: &BTreeMap<String, V>,
+        is_zero: bool,
+        is_default: impl Fn(AddedDefault, &V) -> bool,
+    ) -> bool {
+        if SETTINGS_DONT_SAVE.contains(&name)
+            || BATOCERA_DONT_SAVE.contains(&name)
+            || ADDED_DONT_SAVE.contains(&name)
+        {
+            return false;
         }
+        if ADDED_SAVED_AT_DEFAULT.contains(&name) || self.holds_file_value(name) {
+            return true;
+        }
+        let at_default = match batocera_only_default(name).or_else(|| added_default(name)) {
+            Some(d) => is_default(d, v),
+            None => defaults.get(name).map_or(is_zero, |d| d == v),
+        };
+        !at_default
+    }
+
+    /// Whether `name`, a key of [`BATOCERA_DIFFERING_DEFAULTS`], was read
+    /// from the settings file.
+    fn holds_file_value(&self, name: &str) -> bool {
+        BATOCERA_DIFFERING_DEFAULTS
+            .iter()
+            .position(|k| *k == name)
+            .is_some_and(|i| self.differing_from_file & (1 << i) != 0)
+    }
+
+    /// The file Batocera's `saveFile` writes, on a Batocera installation,
+    /// so that Batocera's own tools and its ES keep reading it: the
+    /// settings in a `<config>` element, sorted by name within each type,
+    /// only those Batocera would write ([`batocera_saves`](Self::batocera_saves)),
+    /// and under Batocera's names where ES renamed a key
+    /// (`process_backward_compatibility`, `SavedVSync`): Batocera reads its
+    /// own names only.
+    pub fn to_xml_batocera(&self) -> String {
+        let mut defaults = Settings::default();
+        defaults.set_defaults();
+
+        let mut bools: Vec<(&str, bool)> = Vec::new();
+        for (name, v) in &self.bool_map {
+            if !self.batocera_saves(name, v, &defaults.bool_map, !*v, |d, v| {
+                d == AddedDefault::Bool(*v)
+            }) {
+                continue;
+            }
+            let name = match name.as_str() {
+                SAVED_VSYNC => "VSync",
+                "SlideshowScreenSaverCustomMediaSource" => "SlideshowScreenSaverCustomImageSource",
+                name => name,
+            };
+            bools.push((name, *v));
+        }
+        let mut ints: Vec<(&str, i32)> = Vec::new();
+        for (name, v) in &self.int_map {
+            if !self.batocera_saves(name, v, &defaults.int_map, *v == 0, |d, v| {
+                d == AddedDefault::Int(*v)
+            }) {
+                continue;
+            }
+            let name = match name.as_str() {
+                "ScreenSaverSwapMediaTimeout" => "ScreenSaverSwapImageTimeout",
+                name => name,
+            };
+            ints.push((name, *v));
+        }
+        let mut floats: Vec<(&str, f32)> = Vec::new();
+        for (name, v) in &self.float_map {
+            if self.batocera_saves(name, v, &defaults.float_map, *v == 0.0, |d, v| {
+                d == AddedDefault::Float(*v)
+            }) {
+                floats.push((name, *v));
+            }
+        }
+        let mut strings: Vec<(&str, &str)> = Vec::new();
+        for (name, v) in &self.string_map {
+            if !self.batocera_saves(
+                name,
+                v,
+                &defaults.string_map,
+                v.is_empty(),
+                |d, v| matches!(d, AddedDefault::String(s) if s == v),
+            ) {
+                continue;
+            }
+            match name.as_str() {
+                // Batocera's switch: on (its default) or off
+                "SaveGamelistsMode" if v == "never" => bools.push(("SaveGamelistsOnExit", false)),
+                "SlideshowScreenSaverMediaDir" => strings.push(("SlideshowScreenSaverImageDir", v)),
+                name => strings.push((name, v)),
+            }
+        }
+        // `std::map` order (byte order)
+        bools.sort_unstable_by_key(|(name, _)| *name);
+        ints.sort_unstable_by_key(|(name, _)| *name);
+        floats.sort_unstable_by_key(|(name, _)| *name);
+        strings.sort_unstable_by_key(|(name, _)| *name);
+
+        let entries = bools.len() + ints.len() + floats.len() + strings.len();
+        let mut w = Writer::with_capacity(64 * (entries + 2));
+        let mut value = String::new();
+        // root element
+        w.start_element("config");
+        let write = |w: &mut Writer, type_: &str, name: &str, value: &str| {
+            w.start_element(type_)
+                .attribute("name", name)
+                .attribute("value", value);
+            w.end_element();
+        };
+        for (name, v) in bools {
+            write(&mut w, "bool", name, if v { "true" } else { "false" });
+        }
+        for (name, v) in ints {
+            value.clear();
+            push_int(&mut value, v);
+            write(&mut w, "int", name, &value);
+        }
+        for (name, v) in floats {
+            write(&mut w, "float", name, &xml_writer::format_float(v));
+        }
+        for (name, v) in strings {
+            write(&mut w, "string", name, v);
+        }
+        // Batocera has no maps: a map at its default is left out
+        self.save_maps(&mut w, &mut value, Some(&defaults));
+        w.end_element();
         w.finish()
     }
 
@@ -775,18 +932,43 @@ impl Settings {
         // element; ES's has them at the top level. Both are read (without
         // this, a Batocera file read as empty and was saved back with the
         // defaults only).
-        let root = doc.child("config").unwrap_or_else(|| doc.root());
+        let config = doc.child("config");
+        let root = config.unwrap_or_else(|| doc.root());
+        let mut from_file = 0;
+        let mut mark = |name: &str| {
+            if let Some(i) = BATOCERA_DIFFERING_DEFAULTS.iter().position(|k| *k == name) {
+                from_file |= 1 << i;
+            }
+        };
+        let mut file_vsync = None;
         for node in root.children_named("bool") {
-            self.set_bool(name(node), pugixml::as_bool(value(node)));
+            mark(name(node));
+            let v = pugixml::as_bool(value(node));
+            if name(node) == "VSync" {
+                file_vsync = Some(v);
+            }
+            self.set_bool(name(node), v);
         }
         for node in root.children_named("int") {
+            mark(name(node));
             self.set_int(name(node), pugixml::as_int(value(node)));
         }
         for node in root.children_named("float") {
             self.set_float(name(node), pugixml::as_float(value(node)));
         }
         for node in root.children_named("string") {
+            mark(name(node));
             self.set_string(name(node), value(node));
+        }
+        self.differing_from_file |= from_file;
+
+        // Batocera saves the VSYNC row as `VSync`, kept here as
+        // `SavedVSync` (see `SAVED_VSYNC`; Batocera's form of the file
+        // writes it back as `VSync`)
+        if config.is_some()
+            && let Some(vsync) = file_vsync
+        {
+            self.set_bool(SAVED_VSYNC, vsync);
         }
 
         for node in root.children_named("map") {
@@ -1788,6 +1970,107 @@ mod tests {
         let mut s2 = defaults();
         s2.load_file_from(&bad);
         assert_eq!(s2, defaults());
+    }
+
+    /// A file Batocera wrote is written back byte for byte in Batocera's
+    /// form: every value that is not Batocera's default survives, whatever
+    /// its type (found on the cabinet: `CheckBiosesAtLaunch`,
+    /// `HiddenSystemsShowGames`, `VideoLowersMusic`, `audio.display_titles`
+    /// at `false` and `SortSystems` at `""` were dropped as if they were
+    /// unknown keys at their zero value, and flipped back to Batocera's
+    /// defaults at the next start).
+    #[test]
+    fn a_batocera_file_survives_a_load_and_save() {
+        let _home = file_system_util::test_home_lock();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("es_settings.cfg");
+        let path = path.to_str().unwrap();
+        let max_vram = default_max_vram(total_system_memory_mb());
+        let line = |t: &str, n: &str, v: &str| format!("\t<{t} name=\"{n}\" value=\"{v}\" />\n");
+        let file = [
+            "<?xml version=\"1.0\"?>\n<config>\n".to_owned(),
+            // the cabinet's keys
+            line("bool", "AllImagesAsync", "false"),
+            line("bool", "CheckBiosesAtLaunch", "false"),
+            line("bool", "HiddenSystemsShowGames", "false"),
+            // our default, not Batocera's (true on the Pi)
+            line("bool", "HideWindow", "false"),
+            line("bool", "MiSTerStationUnknownOn", "true"),
+            // ES renamed it (`SaveGamelistsMode`)
+            line("bool", "SaveGamelistsOnExit", "false"),
+            line("bool", "SlideshowScreenSaverCustomImageSource", "true"),
+            line("bool", "VSync", "false"),
+            line("bool", "VideoLowersMusic", "false"),
+            line("bool", "audio.display_titles", "false"),
+            line("int", "MaxVRAM", &max_vram.to_string()),
+            line("int", "ScreenSaverSwapImageTimeout", "5000"),
+            line("int", "SystemVolume", "0"),
+            line("int", "audio.display_titles_time", "0"),
+            line("float", "GunMoveTolerence", "0"),
+            line("string", "INPUT P1", ""),
+            line("string", "PowerSaverMode", "disabled"),
+            line(
+                "string",
+                "SlideshowScreenSaverImageDir",
+                "/userdata/screensaver",
+            ),
+            line("string", "SortSystems", ""),
+            line("string", "ThemeSet", "es-theme-carbon"),
+            "</config>\n".to_owned(),
+        ]
+        .concat();
+        std::fs::write(path, &file).unwrap();
+
+        let mut s = defaults();
+        s.load_file_from(path);
+        assert!(!s.get_bool("CheckBiosesAtLaunch"));
+        assert!(!s.get_bool("HiddenSystemsShowGames"));
+        assert!(!s.get_bool("VideoLowersMusic"));
+        assert!(!s.get_bool("audio.display_titles"));
+        assert_eq!(s.get_string("SortSystems"), "");
+        assert!(!s.get_bool(SAVED_VSYNC));
+        assert_eq!(s.get_int("ScreenSaverSwapMediaTimeout"), 5000);
+        assert_eq!(s.get_string("SaveGamelistsMode"), "never");
+        assert_eq!(s.to_xml_batocera(), file);
+
+        // nothing read, nothing changed: nothing written, our defaults that
+        // are not Batocera's included
+        let empty = "<?xml version=\"1.0\"?>\n<config />\n";
+        assert_eq!(defaults().to_xml_batocera(), empty);
+        // a value set back to Batocera's default is no longer written
+        for key in [
+            "CheckBiosesAtLaunch",
+            "HiddenSystemsShowGames",
+            "VideoLowersMusic",
+        ] {
+            s.set_bool(key, true);
+        }
+        s.set_string("SortSystems", "manufacturer");
+        s.set_string("SaveGamelistsMode", "on exit");
+        s.set_bool(SAVED_VSYNC, true);
+        let text = s.to_xml_batocera();
+        for key in [
+            "CheckBiosesAtLaunch",
+            "HiddenSystemsShowGames",
+            "VideoLowersMusic",
+            "SortSystems",
+            "SaveGamelistsOnExit",
+            "SaveGamelistsMode",
+            "VSync",
+        ] {
+            assert!(!text.contains(&format!("\"{key}\"")), "{key}: {text}");
+        }
+        // a mode Batocera does not have is kept under ES's key
+        s.set_string("SaveGamelistsMode", "always");
+        assert!(
+            s.to_xml_batocera()
+                .contains(&line("string", "SaveGamelistsMode", "always"))
+        );
+        // Batocera's "don't save" list
+        let mut d = defaults();
+        d.set_bool("SplashScreenProgress", false);
+        d.set_bool("PackGamelists", true);
+        assert_eq!(d.to_xml_batocera(), empty);
     }
 
     #[test]

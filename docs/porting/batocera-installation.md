@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -136,11 +136,34 @@ defined[^b-paths], `/userdata/system` being the home folder and
 
 * `es_settings.cfg` is read in both forms (ES's top-level entries,
   Batocera's `<config>` element)[^settings-startup] and written on a Batocera installation in
-  Batocera's form[^b-settings]: a `<config>` root, only the values that
-  differ from their default (a key without default only when it is not
-  `false` / `0` / empty), the "don't save" list applied to the strings
-  too, maps at their default left out. Batocera's tools and its own ES
-  keep reading it. Elsewhere ES's form, unchanged.
+  Batocera's form[^b-settings]: a `<config>` root, the entries of each
+  type sorted by name, only the values that differ from Batocera's
+  default (a key without default only when it is not `false` / `0` /
+  empty), Batocera's "don't save" list (with ES's, applied to the strings
+  too), maps at their default left out. Batocera's tools and its own ES
+  keep reading it, and a file Batocera wrote is written back byte for
+  byte while nothing changes. Elsewhere ES's form, unchanged.
+  * The defaults compared with are the added keys' (`ADDED_DEFAULTS`),
+    Batocera 43.1's for the keys only Batocera has (`AllImagesAsync`,
+    `INPUT P1`..`P5`, `ScrapePadToKey`, `SystemVolume`), then ES's
+    (Batocera's on a Batocera installation for the keys of
+    `BATOCERA_DEFAULTED_KEYS`).
+  * `HideWindow`, `MaxVRAM` and `PowerSaverMode`, whose default here is
+    not Batocera 43.1's, are written back while they hold a value read
+    from the file, even when it is our default.
+  * Keys ES renames are written under Batocera's names, the only ones
+    Batocera reads: `ScreenSaverSwapImageTimeout`,
+    `SlideshowScreenSaverCustomImageSource`, `SlideshowScreenSaverImageDir`,
+    `SaveGamelistsOnExit` (`false` for `SaveGamelistsMode` `never`; a
+    mode Batocera does not have stays under ES's key), and `VSync` for
+    `SavedVSync` (Batocera's `VSync` is read into `SavedVSync`).
+  * A port bug fixed (found on the cabinet): the defaults compared with
+    were ES's only, so a `false` or `""` value of an added key
+    (`CheckBiosesAtLaunch`, `HiddenSystemsShowGames`, `VideoLowersMusic`,
+    `audio.display_titles`, `SortSystems`...) was dropped as a key
+    without default at its zero value, and the owner's choice flipped
+    back to Batocera's default at the next start; the renamed keys and
+    `VSync` were lost the same way.
 * `core::system_conf` (Batocera's `SystemConf`) is backed by
   `batocera.conf`[^b-systemconf]: `key=value` lines read once at the first
   lookup (`#` / `;` lines, lines without `=`, empty keys or values
