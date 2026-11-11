@@ -2194,8 +2194,14 @@ msgstr "SCRAPE UNTUK"
 msgid "SHORT NAME"
 msgstr "URUTKAN NAMA"
 
+msgid "COMMUNITY RATING"
+msgstr "PERINGKAT KOMUNITAS"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "SENI"
 
 msgid "BEZEL (16:9)"
 msgstr "RESOLUSI (16:9)"
@@ -2208,6 +2214,9 @@ msgstr "PETA"
 
 msgid "MANUAL"
 msgstr "PANDUAN"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "PENGATURAN PADTOKEY"
 
 msgid "MANUAL SCRAPE"
 msgstr "SCRAPE MANUAL"
@@ -2226,6 +2235,18 @@ msgstr "ID KLIEN"
 
 msgid "CLIENT SECRET"
 msgstr "RAHASIA KLIEN"
+
+msgid "ACCOUNTS"
+msgstr "AKUN"
+
+msgid "SCRAPING DATABASE"
+msgstr "DATABASE SCRAPING"
+
+msgid "SOURCE"
+msgstr "SUMBER"
+
+msgid "FILTERS"
+msgstr "FILTER"
 
 #. Batocera: START
 msgid "start"
@@ -2467,9 +2488,6 @@ msgstr "MENCARI JARINGAN WI-FI"
 msgid "refresh"
 msgstr "segarkan"
 
-msgid "ACCOUNTS"
-msgstr "AKUN"
-
 msgid "SHOW CLOCK"
 msgstr "TAMPILKAN JAM"
 
@@ -2508,6 +2526,75 @@ msgstr "KEAMANAN"
 
 msgid "STORAGE"
 msgstr "PENYIMPANAN"
+
+msgid "Reloaded the games list..."
+msgstr "Memuat ulang daftar game…"
+
+msgid "Please check the logs."
+msgstr "Silakan periksa log."
+
+msgid "Adding drive to ignore list..."
+msgstr "Menambahkan drive ke daftar abaikan…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "DRIVE GAME TERDETEKSI"
+
+msgid "DEVICE"
+msgstr "PERANGKAT"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "UKURAN"
+
+msgid "MOUNT"
+msgstr "MOUNT (KAITKAN)"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Gabungkan game dari partisi drive ini sekarang?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Ini juga akan diterapkan pada proses booting mendatang)"
+
+msgid "Merge requested... Please wait."
+msgstr "Penggabungan diminta… Mohon tunggu."
+
+msgid "MERGE FAILED"
+msgstr "PENGGABUNGAN GAGAL"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "TIDAK, ABAIKAN KALI INI"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "TIDAK, ABAIKAN SELAMANYA"
+
+msgid "YES, MERGE DRIVE"
+msgstr "YA, GABUNGKAN PENYIMPANAN (DRIVE)"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "DRIVE BARU TERDETEKSI"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Format dan siapkan drive ini untuk penyimpanan game?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(SEMUA DATA YANG ADA AKAN DIHAPUS)"
+
+msgid "Starting format process..."
+msgstr "Memulai proses format…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMAT GAGAL"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "YA, FORMAT & GABUNGKAN"
+
+msgid "NO, IGNORE"
+msgstr "TIDAK, ABAIKAN"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "KOLEKSI OTOMATIS"
@@ -2942,9 +3029,6 @@ msgstr "PASSWORD WIFI"
 msgid "WIFI COUNTRY"
 msgstr "NEGARA WIFI"
 
-msgid "N/A"
-msgstr "N/A"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI AKTIF"
 
@@ -3259,72 +3343,6 @@ msgstr "Mencari..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Baterai"
-
-msgid "Reloaded the games list..."
-msgstr "Memuat ulang daftar game…"
-
-msgid "Please check the logs."
-msgstr "Silakan periksa log."
-
-msgid "Adding drive to ignore list..."
-msgstr "Menambahkan drive ke daftar abaikan…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "DRIVE GAME TERDETEKSI"
-
-msgid "DEVICE"
-msgstr "PERANGKAT"
-
-msgid "MODEL"
-msgstr "MODEL"
-
-msgid "SIZE"
-msgstr "UKURAN"
-
-msgid "MOUNT"
-msgstr "MOUNT (KAITKAN)"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Gabungkan game dari partisi drive ini sekarang?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Ini juga akan diterapkan pada proses booting mendatang)"
-
-msgid "Merge requested... Please wait."
-msgstr "Penggabungan diminta… Mohon tunggu."
-
-msgid "MERGE FAILED"
-msgstr "PENGGABUNGAN GAGAL"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "TIDAK, ABAIKAN KALI INI"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "TIDAK, ABAIKAN SELAMANYA"
-
-msgid "YES, MERGE DRIVE"
-msgstr "YA, GABUNGKAN PENYIMPANAN (DRIVE)"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "DRIVE BARU TERDETEKSI"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Format dan siapkan drive ini untuk penyimpanan game?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(SEMUA DATA YANG ADA AKAN DIHAPUS)"
-
-msgid "Starting format process..."
-msgstr "Memulai proses format…"
-
-msgid "FORMAT FAILED"
-msgstr "FORMAT GAGAL"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "YA, FORMAT & GABUNGKAN"
-
-msgid "NO, IGNORE"
-msgstr "TIDAK, ABAIKAN"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

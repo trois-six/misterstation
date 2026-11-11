@@ -2144,7 +2144,7 @@ msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "OBTENCIÓ D’INFORMACIÓ EXECUTANT-SE. VOLS PARAR-LO?"
 
 msgid "GAMES TO SCRAPE FOR"
-msgstr "JOCS DELS QUE OBTENIR INFORMACIÓ"
+msgstr "JOCS DELS QUE OBTENIR CONTINGUTS"
 
 msgid "GAMES MISSING ANY MEDIA"
 msgstr "JOCS QUE MANQUEN D’ALGUN CONTINGUT"
@@ -2209,8 +2209,14 @@ msgstr "OBTENIR CONTINGUTS DE"
 msgid "SHORT NAME"
 msgstr "NOM CURT"
 
+msgid "COMMUNITY RATING"
+msgstr "PUNTUACIÓ DE LA COMUNITAT"
+
 msgid "VIDEO"
 msgstr "VÍDEO"
+
+msgid "FANART"
+msgstr "FANART"
 
 msgid "BEZEL (16:9)"
 msgstr "MOTLLURA (16:9)"
@@ -2223,6 +2229,9 @@ msgstr "MAPA"
 
 msgid "MANUAL"
 msgstr "MANUAL"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "AJUSTOS COMANDAMENT-A-TECLA"
 
 msgid "MANUAL SCRAPE"
 msgstr "OBTENCIÓ MANUAL D’INFORMACIÓ DE JOCS"
@@ -2241,6 +2250,18 @@ msgstr "ID DE CLIENT"
 
 msgid "CLIENT SECRET"
 msgstr "CONTRASENYA DE CLIENT"
+
+msgid "ACCOUNTS"
+msgstr "COMPTE"
+
+msgid "SCRAPING DATABASE"
+msgstr "BASE DE DADES D’INFORMACIÓ DE JOCS"
+
+msgid "SOURCE"
+msgstr "ORIGEN"
+
+msgid "FILTERS"
+msgstr "FILTRES"
 
 #. Batocera: START
 msgid "start"
@@ -2482,9 +2503,6 @@ msgstr "BUSCANT XARXES WI-FI"
 msgid "refresh"
 msgstr "actualitzar"
 
-msgid "ACCOUNTS"
-msgstr "COMPTE"
-
 msgid "SHOW CLOCK"
 msgstr "MOSTRA EL RELLOTGE"
 
@@ -2523,6 +2541,75 @@ msgstr "SEGURETAT"
 
 msgid "STORAGE"
 msgstr "EMMAGATZEMATGE"
+
+msgid "Reloaded the games list..."
+msgstr "Llista de jocs recarregada…"
+
+msgid "Please check the logs."
+msgstr "Si su plau, revisa els logs."
+
+msgid "Adding drive to ignore list..."
+msgstr "Afegint unitat a la llista d’unitats ignorades…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "UNITAT DE JOCS DETECTADA"
+
+msgid "DEVICE"
+msgstr "DISPOSITIU"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "TAMANY"
+
+msgid "MOUNT"
+msgstr "MUNTATGE"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Vols que es fusionin els jocs d’aquesta unitat ara?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(S’aplicarà en arrencades futures)"
+
+msgid "Merge requested... Please wait."
+msgstr "Fusió realitzant-se… Si us plau, espera."
+
+msgid "MERGE FAILED"
+msgstr "LA FUSIÓ HA FALLAT"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NO, IGNORA PER ARA"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NO, IGNORA PER SEMPRE"
+
+msgid "YES, MERGE DRIVE"
+msgstr "SÍ,FUSIONA LA UNITAT"
+
+msgid "N/A"
+msgstr "N/D"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NOVA UNITAT DETECTADA"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Vols formatar i preparar aquesta unitat per emmagatzemar jocs?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(TOTES LES DADES EXISTENTS S'ESBORRARAN)"
+
+msgid "Starting format process..."
+msgstr "S’està iniciant el procès de formatat…"
+
+msgid "FORMAT FAILED"
+msgstr "EL FORMATAT HA FALLAT"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "SÍ, FORMATA I FUSIONA"
+
+msgid "NO, IGNORE"
+msgstr "NO, IGNORA"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "COL·LECCIONS AUTOMÀTIQUES"
@@ -2953,9 +3040,6 @@ msgstr "SSID DEL WIFI"
 msgid "WIFI KEY"
 msgstr "CLAU DEL WIFI"
 
-msgid "N/A"
-msgstr "N/D"
-
 msgid "WIFI ENABLED"
 msgstr "EL WIFI ESTÀ ACTIU"
 
@@ -3274,72 +3358,6 @@ msgstr "Cercant..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Bateria"
-
-msgid "Reloaded the games list..."
-msgstr "Llista de jocs recarregada…"
-
-msgid "Please check the logs."
-msgstr "Si su plau, revisa els logs."
-
-msgid "Adding drive to ignore list..."
-msgstr "Afegint unitat a la llista d’unitats ignorades…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "UNITAT DE JOCS DETECTADA"
-
-msgid "DEVICE"
-msgstr "DISPOSITIU"
-
-msgid "MODEL"
-msgstr "MODEL"
-
-msgid "SIZE"
-msgstr "TAMANY"
-
-msgid "MOUNT"
-msgstr "MUNTATGE"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Vols que es fusionin els jocs d’aquesta unitat ara?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(S’aplicarà en arrencades futures)"
-
-msgid "Merge requested... Please wait."
-msgstr "Fusió realitzant-se… Si us plau, espera."
-
-msgid "MERGE FAILED"
-msgstr "LA FUSIÓ HA FALLAT"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NO, IGNORA PER ARA"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NO, IGNORA PER SEMPRE"
-
-msgid "YES, MERGE DRIVE"
-msgstr "SÍ,FUSIONA LA UNITAT"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "NOVA UNITAT DETECTADA"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Vols formatar i preparar aquesta unitat per emmagatzemar jocs?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(TOTES LES DADES EXISTENTS S'ESBORRARAN)"
-
-msgid "Starting format process..."
-msgstr "S’està iniciant el procès de formatat…"
-
-msgid "FORMAT FAILED"
-msgstr "EL FORMATAT HA FALLAT"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "SÍ, FORMATA I FUSIONA"
-
-msgid "NO, IGNORE"
-msgstr "NO, IGNORA"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

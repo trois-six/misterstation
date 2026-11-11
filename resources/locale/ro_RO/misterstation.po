@@ -2208,8 +2208,14 @@ msgstr "PREIA DATE PENTRU"
 msgid "SHORT NAME"
 msgstr "NUME SCURT"
 
+msgid "COMMUNITY RATING"
+msgstr "SCORUL COMUNITĂȚII"
+
 msgid "VIDEO"
 msgstr "VIDEOCLIP"
+
+msgid "FANART"
+msgstr "FANART"
 
 msgid "BEZEL (16:9)"
 msgstr "RAMĂ (16:9)"
@@ -2222,6 +2228,9 @@ msgstr "HARTĂ"
 
 msgid "MANUAL"
 msgstr "MANUAL"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "SETĂRI PADTOKEY"
 
 msgid "MANUAL SCRAPE"
 msgstr "PRELUARE MANUALĂ"
@@ -2240,6 +2249,18 @@ msgstr "ID CLIENT"
 
 msgid "CLIENT SECRET"
 msgstr "SECRET CLIENT"
+
+msgid "ACCOUNTS"
+msgstr "CONTURI"
+
+msgid "SCRAPING DATABASE"
+msgstr "BAZA DE DATE PENTRU INFORMAȚII"
+
+msgid "SOURCE"
+msgstr "SURSĂ"
+
+msgid "FILTERS"
+msgstr "FILTRE"
 
 #. Batocera: START
 msgid "start"
@@ -2481,9 +2502,6 @@ msgstr "SE CAUTĂ REȚELE WI-FI"
 msgid "refresh"
 msgstr "reîmprospătează"
 
-msgid "ACCOUNTS"
-msgstr "CONTURI"
-
 msgid "SHOW CLOCK"
 msgstr "AFIȘEAZĂ CEASUL"
 
@@ -2522,6 +2540,75 @@ msgstr "SECURITATE"
 
 msgid "STORAGE"
 msgstr "STOCARE"
+
+msgid "Reloaded the games list..."
+msgstr "S-a reîncărcat lista de jocuri…"
+
+msgid "Please check the logs."
+msgstr "Te rog verifică jurnalele."
+
+msgid "Adding drive to ignore list..."
+msgstr "Se adaugă unitatea la lista de ignorate…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "UNITATE CU JOCURI DETECTATĂ"
+
+msgid "DEVICE"
+msgstr "DISPOZITIV"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "MĂRIME"
+
+msgid "MOUNT"
+msgstr "MONTEAZĂ"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Combini jocurile din această partiție a unității acum?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Acest lucru va fi aplicat și la pornirile ulterioare)"
+
+msgid "Merge requested... Please wait."
+msgstr "Combinare solicitată… Te rog așteaptă."
+
+msgid "MERGE FAILED"
+msgstr "COMBINARE EȘUATĂ"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NU, IGNORĂ DE ACEASTĂ DATĂ"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NU, IGNORĂ ÎNTOTDEAUNA"
+
+msgid "YES, MERGE DRIVE"
+msgstr "DA, COMBINĂ UNITATEA"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "UNITATE NOUĂ DETECTATĂ"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formatezi și pregătești această unitate pentru stocare de jocuri?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(TOATE DATELE EXISTENTE VOR FI ȘTERSE)"
+
+msgid "Starting format process..."
+msgstr "Se începe procesul de formatare…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMATAREA A EȘUAT"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "DA, FORMATEAZĂ ȘI COMBINĂ"
+
+msgid "NO, IGNORE"
+msgstr "NU, IGNORĂ"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "COLECȚII AUTOMATE"
@@ -2957,9 +3044,6 @@ msgstr "CHEIE WIFI"
 msgid "WIFI COUNTRY"
 msgstr "ȚARĂ WIFI"
 
-msgid "N/A"
-msgstr "N/A"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI ACTIVAT"
 
@@ -3277,72 +3361,6 @@ msgstr "Se caută..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Baterie"
-
-msgid "Reloaded the games list..."
-msgstr "S-a reîncărcat lista de jocuri…"
-
-msgid "Please check the logs."
-msgstr "Te rog verifică jurnalele."
-
-msgid "Adding drive to ignore list..."
-msgstr "Se adaugă unitatea la lista de ignorate…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "UNITATE CU JOCURI DETECTATĂ"
-
-msgid "DEVICE"
-msgstr "DISPOZITIV"
-
-msgid "MODEL"
-msgstr "MODEL"
-
-msgid "SIZE"
-msgstr "MĂRIME"
-
-msgid "MOUNT"
-msgstr "MONTEAZĂ"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Combini jocurile din această partiție a unității acum?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Acest lucru va fi aplicat și la pornirile ulterioare)"
-
-msgid "Merge requested... Please wait."
-msgstr "Combinare solicitată… Te rog așteaptă."
-
-msgid "MERGE FAILED"
-msgstr "COMBINARE EȘUATĂ"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NU, IGNORĂ DE ACEASTĂ DATĂ"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NU, IGNORĂ ÎNTOTDEAUNA"
-
-msgid "YES, MERGE DRIVE"
-msgstr "DA, COMBINĂ UNITATEA"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "UNITATE NOUĂ DETECTATĂ"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Formatezi și pregătești această unitate pentru stocare de jocuri?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(TOATE DATELE EXISTENTE VOR FI ȘTERSE)"
-
-msgid "Starting format process..."
-msgstr "Se începe procesul de formatare…"
-
-msgid "FORMAT FAILED"
-msgstr "FORMATAREA A EȘUAT"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "DA, FORMATEAZĂ ȘI COMBINĂ"
-
-msgid "NO, IGNORE"
-msgstr "NU, IGNORĂ"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

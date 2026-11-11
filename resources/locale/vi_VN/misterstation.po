@@ -1954,8 +1954,14 @@ msgstr "LẤY DỮ LIỆU CHO"
 msgid "SHORT NAME"
 msgstr "TÊN NGẮN"
 
+msgid "COMMUNITY RATING"
+msgstr "ĐÁNH GIÁ CỘNG ĐỒNG"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "FANART"
 
 msgid "BEZEL (16:9)"
 msgstr "BEZEL (16:9)"
@@ -1968,6 +1974,21 @@ msgstr "BẢN ĐỒ"
 
 msgid "MANUAL"
 msgstr "THỦ CÔNG"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "CÀI ĐẶT PADTOKEY"
+
+msgid "ACCOUNTS"
+msgstr "TÀI KHOẢN"
+
+msgid "SCRAPING DATABASE"
+msgstr "ĐANG LẤY DỮ LIỆU"
+
+msgid "SOURCE"
+msgstr "NGUỒN"
+
+msgid "FILTERS"
+msgstr "LỌC"
 
 #. Batocera: START
 msgid "start"
@@ -2194,9 +2215,6 @@ msgstr "TÌM KIẾM MẠNG WI-FI"
 msgid "refresh"
 msgstr "làm mới"
 
-msgid "ACCOUNTS"
-msgstr "TÀI KHOẢN"
-
 msgid "SHOW CLOCK"
 msgstr "HIỆN ĐỒNG HỒ"
 
@@ -2232,6 +2250,10 @@ msgstr "BẢO MẬT"
 
 msgid "STORAGE"
 msgstr "LƯU TRỮ"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Thiết bị"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "BỘ SƯU TẬP TỰ ĐỘNG"
@@ -2923,10 +2945,6 @@ msgstr "Đang tìm kiếm..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Pin"
-
-#. Batocera: Model
-msgid "MODEL"
-msgstr "Thiết bị"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

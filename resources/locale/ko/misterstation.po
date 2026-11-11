@@ -2511,8 +2511,14 @@ msgstr "스크랩"
 msgid "SHORT NAME"
 msgstr "단축 이름"
 
+msgid "COMMUNITY RATING"
+msgstr "사용자 평가"
+
 msgid "VIDEO"
 msgstr "비디오"
+
+msgid "FANART"
+msgstr "팬아트"
 
 msgid "BEZEL (16:9)"
 msgstr "베젤 (16:9)"
@@ -2525,6 +2531,9 @@ msgstr "맵"
 
 msgid "MANUAL"
 msgstr "매뉴얼"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "패드-키 설정"
 
 msgid "MANUAL SCRAPE"
 msgstr "수동 스크레이프"
@@ -2546,6 +2555,18 @@ msgstr "클라이언트 비밀ㅋ"
 
 msgid "HFSDB"
 msgstr "HFSDB"
+
+msgid "ACCOUNTS"
+msgstr "계정"
+
+msgid "SCRAPING DATABASE"
+msgstr "데이터베이스 스크랩핑"
+
+msgid "SOURCE"
+msgstr "출처"
+
+msgid "FILTERS"
+msgstr "필터"
 
 #. Batocera: START
 msgid "start"
@@ -2835,9 +2856,6 @@ msgstr "WI-FI 네트워크 검색 중"
 msgid "refresh"
 msgstr "새로고침"
 
-msgid "ACCOUNTS"
-msgstr "계정"
-
 msgid "SHOW CLOCK"
 msgstr "시계 표시"
 
@@ -2888,6 +2906,75 @@ msgstr "날짜 & 시간"
 
 msgid "UPDATES"
 msgstr "업데이트"
+
+msgid "Reloaded the games list..."
+msgstr "게임 목록을 다시 불러옴…"
+
+msgid "Please check the logs."
+msgstr "로그를 확인하세요."
+
+msgid "Adding drive to ignore list..."
+msgstr "무시 목록에 드라이브를 추가하는 중…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "게임 드라이브 감지됨"
+
+msgid "DEVICE"
+msgstr "장치"
+
+msgid "MODEL"
+msgstr "모델"
+
+msgid "SIZE"
+msgstr "크기"
+
+msgid "MOUNT"
+msgstr "마운트"
+
+msgid "Merge games from this drive partition now?"
+msgstr "이 드라이브 파티션의 게임들을 지금 병합할까요?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(이 사항은 향후 출시될 부츠에도 적용됨)"
+
+msgid "Merge requested... Please wait."
+msgstr "병합 요청됨… 잠시 기다려 주세요."
+
+msgid "MERGE FAILED"
+msgstr "병합 실패"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "아니요, 이번에는 무시합니다"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "아니오, 영원히 무시합니다"
+
+msgid "YES, MERGE DRIVE"
+msgstr "네, 병합 드라이브"
+
+msgid "N/A"
+msgstr "해당 사항 없음"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "새로운 드라이브가 감지되었음"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "이 드라이브를 게임 저장용으로 포맷하고 준비할까요?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(기존 데이터는 모두 삭제됨)"
+
+msgid "Starting format process..."
+msgstr "포맷 프로세스 시작 중…"
+
+msgid "FORMAT FAILED"
+msgstr "포맷 실패하였음"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "예, 포맷 & 병합"
+
+msgid "NO, IGNORE"
+msgstr "아니요, 무시합니다"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "자동 컬렉션"
@@ -3318,9 +3405,6 @@ msgstr "WIFI 비밀번호"
 
 msgid "WIFI COUNTRY"
 msgstr "WIFI 국가"
-
-msgid "N/A"
-msgstr "해당 사항 없음"
 
 msgid "WIFI ENABLED"
 msgstr "WIFI 활성화됨"
@@ -4734,72 +4818,6 @@ msgid ""
 msgstr ""
 "MAC 주소를 저장할 수 없음:\n"
 "{}"
-
-msgid "Reloaded the games list..."
-msgstr "게임 목록을 다시 불러옴…"
-
-msgid "Please check the logs."
-msgstr "로그를 확인하세요."
-
-msgid "Adding drive to ignore list..."
-msgstr "무시 목록에 드라이브를 추가하는 중…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "게임 드라이브 감지됨"
-
-msgid "DEVICE"
-msgstr "장치"
-
-msgid "MODEL"
-msgstr "모델"
-
-msgid "SIZE"
-msgstr "크기"
-
-msgid "MOUNT"
-msgstr "마운트"
-
-msgid "Merge games from this drive partition now?"
-msgstr "이 드라이브 파티션의 게임들을 지금 병합할까요?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(이 사항은 향후 출시될 부츠에도 적용됨)"
-
-msgid "Merge requested... Please wait."
-msgstr "병합 요청됨… 잠시 기다려 주세요."
-
-msgid "MERGE FAILED"
-msgstr "병합 실패"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "아니요, 이번에는 무시합니다"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "아니오, 영원히 무시합니다"
-
-msgid "YES, MERGE DRIVE"
-msgstr "네, 병합 드라이브"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "새로운 드라이브가 감지되었음"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "이 드라이브를 게임 저장용으로 포맷하고 준비할까요?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(기존 데이터는 모두 삭제됨)"
-
-msgid "Starting format process..."
-msgstr "포맷 프로세스 시작 중…"
-
-msgid "FORMAT FAILED"
-msgstr "포맷 실패하였음"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "예, 포맷 & 병합"
-
-msgid "NO, IGNORE"
-msgstr "아니요, 무시합니다"
 
 msgid "{} FREE OF {}"
 msgstr "{1} 중 {0} 남음"

@@ -2528,8 +2528,14 @@ msgstr "ЗАГРУЗКА ДЛЯ"
 msgid "SHORT NAME"
 msgstr "КОРОТКОЕ НАЗВАНИЕ"
 
+msgid "COMMUNITY RATING"
+msgstr "РЕЙТИНГ СООБЩЕСТВА"
+
 msgid "VIDEO"
 msgstr "ВИДЕО"
+
+msgid "FANART"
+msgstr "ФАН-АРТ"
 
 msgid "BEZEL (16:9)"
 msgstr "РАМКИ (16:9)"
@@ -2542,6 +2548,9 @@ msgstr "КАРТА"
 
 msgid "MANUAL"
 msgstr "РУКОВОДСТВО"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "НАСТРОЙКИ PADTOKEY"
 
 msgid "MANUAL SCRAPE"
 msgstr "РУЧНОЙ СКРАПИНГ"
@@ -2563,6 +2572,18 @@ msgstr "CLIENT SECRET"
 
 msgid "HFSDB"
 msgstr "HFSDB"
+
+msgid "ACCOUNTS"
+msgstr "АККАУНТЫ"
+
+msgid "SCRAPING DATABASE"
+msgstr "ИСТОЧНИК ЗАГРУЗКИ"
+
+msgid "SOURCE"
+msgstr "ИСТОЧНИК"
+
+msgid "FILTERS"
+msgstr "ФИЛЬТРЫ"
 
 #. Batocera: START
 msgid "start"
@@ -2852,9 +2873,6 @@ msgstr "ПОИСК WI-FI СЕТИ"
 msgid "refresh"
 msgstr "обновить"
 
-msgid "ACCOUNTS"
-msgstr "АККАУНТЫ"
-
 msgid "SHOW CLOCK"
 msgstr "ПОКАЗАТЬ ЧАСЫ"
 
@@ -2905,6 +2923,75 @@ msgstr "ДАТА И ВРЕМЯ"
 
 msgid "UPDATES"
 msgstr "ОБНОВЛЕНИЯ"
+
+msgid "Reloaded the games list..."
+msgstr "Список игр перезагружен…"
+
+msgid "Please check the logs."
+msgstr "Проверьте логи."
+
+msgid "Adding drive to ignore list..."
+msgstr "Добавление носителя в список игнорирования…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "ОБНАРУЖЕН ИГРОВОЙ НОСИТЕЛЬ"
+
+msgid "DEVICE"
+msgstr "УСТРОЙСТВО"
+
+msgid "MODEL"
+msgstr "МОДЕЛЬ"
+
+msgid "SIZE"
+msgstr "РАЗМЕР"
+
+msgid "MOUNT"
+msgstr "МОНТИРОВАТЬ"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Объединить игры с этого раздела носителя сейчас?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Также будет применяться при будущих загрузках)"
+
+msgid "Merge requested... Please wait."
+msgstr "Объединение… Пожалуйста, подождите."
+
+msgid "MERGE FAILED"
+msgstr "ОБЪЕДИНЕНИЕ НЕ УДАЛОСЬ"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "НЕТ, ИГНОРИРОВАТЬ В ЭТОТ РАЗ"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "НЕТ, ИГНОРИРОВАТЬ ВСЕГДА"
+
+msgid "YES, MERGE DRIVE"
+msgstr "ДА, ОБЪЕДИНИТЬ НОСИТЕЛЬ"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "ОБНАРУЖЕН НОВЫЙ НОСИТЕЛЬ"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Отформатировать и подготовить этот носитель для хранения игр?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(ВСЕ СУЩЕСТВУЮЩИЕ ДАННЫЕ БУДУТ УДАЛЕНЫ)"
+
+msgid "Starting format process..."
+msgstr "Начинается процесс форматирования…"
+
+msgid "FORMAT FAILED"
+msgstr "ФОРМАТИРОВАНИЕ НЕ УДАЛОСЬ"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "ДА, ОТФОРМАТИРОВАТЬ И ОБЪЕДИНИТЬ"
+
+msgid "NO, IGNORE"
+msgstr "НЕТ, ИГНОРИРОВАТЬ"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "АВТО-КОЛЛЕКЦИИ"
@@ -3332,9 +3419,6 @@ msgstr "ИМЯ СЕТИ WI-FI"
 
 msgid "WIFI KEY"
 msgstr "ПАРОЛЬ СЕТИ WI-FI"
-
-msgid "N/A"
-msgstr "N/A"
 
 msgid "WIFI ENABLED"
 msgstr "WI-FI ВКЛЮЧЕН"
@@ -4760,72 +4844,6 @@ msgid ""
 msgstr ""
 "НЕ УДАЛОСЬ СОХРАНИТЬ MAC-АДРЕС:\n"
 "{}"
-
-msgid "Reloaded the games list..."
-msgstr "Список игр перезагружен…"
-
-msgid "Please check the logs."
-msgstr "Проверьте логи."
-
-msgid "Adding drive to ignore list..."
-msgstr "Добавление носителя в список игнорирования…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "ОБНАРУЖЕН ИГРОВОЙ НОСИТЕЛЬ"
-
-msgid "DEVICE"
-msgstr "УСТРОЙСТВО"
-
-msgid "MODEL"
-msgstr "МОДЕЛЬ"
-
-msgid "SIZE"
-msgstr "РАЗМЕР"
-
-msgid "MOUNT"
-msgstr "МОНТИРОВАТЬ"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Объединить игры с этого раздела носителя сейчас?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Также будет применяться при будущих загрузках)"
-
-msgid "Merge requested... Please wait."
-msgstr "Объединение… Пожалуйста, подождите."
-
-msgid "MERGE FAILED"
-msgstr "ОБЪЕДИНЕНИЕ НЕ УДАЛОСЬ"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "НЕТ, ИГНОРИРОВАТЬ В ЭТОТ РАЗ"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "НЕТ, ИГНОРИРОВАТЬ ВСЕГДА"
-
-msgid "YES, MERGE DRIVE"
-msgstr "ДА, ОБЪЕДИНИТЬ НОСИТЕЛЬ"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "ОБНАРУЖЕН НОВЫЙ НОСИТЕЛЬ"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Отформатировать и подготовить этот носитель для хранения игр?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(ВСЕ СУЩЕСТВУЮЩИЕ ДАННЫЕ БУДУТ УДАЛЕНЫ)"
-
-msgid "Starting format process..."
-msgstr "Начинается процесс форматирования…"
-
-msgid "FORMAT FAILED"
-msgstr "ФОРМАТИРОВАНИЕ НЕ УДАЛОСЬ"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "ДА, ОТФОРМАТИРОВАТЬ И ОБЪЕДИНИТЬ"
-
-msgid "NO, IGNORE"
-msgstr "НЕТ, ИГНОРИРОВАТЬ"
 
 msgid "{} FREE OF {}"
 msgstr "СВОБОДНО {} ИЗ {}"

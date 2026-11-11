@@ -1343,6 +1343,9 @@ msgstr "איזור מועדף"
 msgid "SHORT NAME"
 msgstr "שם מקוצר"
 
+msgid "COMMUNITY RATING"
+msgstr "דירוג קהילה"
+
 #. Batocera: video
 msgid "VIDEO"
 msgstr "וידאו"
@@ -1357,6 +1360,15 @@ msgstr "מפה"
 
 msgid "MANUAL"
 msgstr "ידני"
+
+msgid "ACCOUNTS"
+msgstr "חשבונות"
+
+msgid "SOURCE"
+msgstr "מקור"
+
+msgid "FILTERS"
+msgstr "סינון"
 
 #. Batocera: START
 msgid "start"
@@ -1516,9 +1528,6 @@ msgstr "סורק רשתות אלחוטיות"
 #. Batocera: REFRESH
 msgid "refresh"
 msgstr "ריענון"
-
-msgid "ACCOUNTS"
-msgstr "חשבונות"
 
 msgid "SHOW CLOCK"
 msgstr "הצגת שעון"

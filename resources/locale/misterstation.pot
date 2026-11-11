@@ -2354,7 +2354,13 @@ msgstr ""
 msgid "SHORT NAME"
 msgstr ""
 
+msgid "COMMUNITY RATING"
+msgstr ""
+
 msgid "VIDEO"
+msgstr ""
+
+msgid "FANART"
 msgstr ""
 
 msgid "BEZEL (16:9)"
@@ -2367,6 +2373,9 @@ msgid "MAP"
 msgstr ""
 
 msgid "MANUAL"
+msgstr ""
+
+msgid "PADTOKEY SETTINGS"
 msgstr ""
 
 msgid "MANUAL SCRAPE"
@@ -2388,6 +2397,18 @@ msgid "CLIENT SECRET"
 msgstr ""
 
 msgid "HFSDB"
+msgstr ""
+
+msgid "ACCOUNTS"
+msgstr ""
+
+msgid "SCRAPING DATABASE"
+msgstr ""
+
+msgid "SOURCE"
+msgstr ""
+
+msgid "FILTERS"
 msgstr ""
 
 msgid "start"
@@ -2669,9 +2690,6 @@ msgstr ""
 msgid "refresh"
 msgstr ""
 
-msgid "ACCOUNTS"
-msgstr ""
-
 msgid "SHOW CLOCK"
 msgstr ""
 
@@ -2721,6 +2739,75 @@ msgid "DATE & TIME"
 msgstr ""
 
 msgid "UPDATES"
+msgstr ""
+
+msgid "Reloaded the games list..."
+msgstr ""
+
+msgid "Please check the logs."
+msgstr ""
+
+msgid "Adding drive to ignore list..."
+msgstr ""
+
+msgid "GAME DRIVE DETECTED"
+msgstr ""
+
+msgid "DEVICE"
+msgstr ""
+
+msgid "MODEL"
+msgstr ""
+
+msgid "SIZE"
+msgstr ""
+
+msgid "MOUNT"
+msgstr ""
+
+msgid "Merge games from this drive partition now?"
+msgstr ""
+
+msgid "(This will also apply on future boots)"
+msgstr ""
+
+msgid "Merge requested... Please wait."
+msgstr ""
+
+msgid "MERGE FAILED"
+msgstr ""
+
+msgid "NO, IGNORE THIS TIME"
+msgstr ""
+
+msgid "NO, IGNORE FOREVER"
+msgstr ""
+
+msgid "YES, MERGE DRIVE"
+msgstr ""
+
+msgid "N/A"
+msgstr ""
+
+msgid "NEW DRIVE DETECTED"
+msgstr ""
+
+msgid "Format and prepare this drive for game storage?"
+msgstr ""
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr ""
+
+msgid "Starting format process..."
+msgstr ""
+
+msgid "FORMAT FAILED"
+msgstr ""
+
+msgid "YES, FORMAT & MERGE"
+msgstr ""
+
+msgid "NO, IGNORE"
 msgstr ""
 
 msgid "AUTOMATIC COLLECTIONS"
@@ -3176,9 +3263,6 @@ msgid "WIFI KEY"
 msgstr ""
 
 msgid "WIFI COUNTRY"
-msgstr ""
-
-msgid "N/A"
 msgstr ""
 
 msgid "WIFI ENABLED"
@@ -4569,72 +4653,6 @@ msgstr ""
 msgid ""
 "COULD NOT SAVE THE MAC ADDRESS:\n"
 "{}"
-msgstr ""
-
-msgid "Reloaded the games list..."
-msgstr ""
-
-msgid "Please check the logs."
-msgstr ""
-
-msgid "Adding drive to ignore list..."
-msgstr ""
-
-msgid "GAME DRIVE DETECTED"
-msgstr ""
-
-msgid "DEVICE"
-msgstr ""
-
-msgid "MODEL"
-msgstr ""
-
-msgid "SIZE"
-msgstr ""
-
-msgid "MOUNT"
-msgstr ""
-
-msgid "Merge games from this drive partition now?"
-msgstr ""
-
-msgid "(This will also apply on future boots)"
-msgstr ""
-
-msgid "Merge requested... Please wait."
-msgstr ""
-
-msgid "MERGE FAILED"
-msgstr ""
-
-msgid "NO, IGNORE THIS TIME"
-msgstr ""
-
-msgid "NO, IGNORE FOREVER"
-msgstr ""
-
-msgid "YES, MERGE DRIVE"
-msgstr ""
-
-msgid "NEW DRIVE DETECTED"
-msgstr ""
-
-msgid "Format and prepare this drive for game storage?"
-msgstr ""
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr ""
-
-msgid "Starting format process..."
-msgstr ""
-
-msgid "FORMAT FAILED"
-msgstr ""
-
-msgid "YES, FORMAT & MERGE"
-msgstr ""
-
-msgid "NO, IGNORE"
 msgstr ""
 
 msgid "{} FREE OF {}"

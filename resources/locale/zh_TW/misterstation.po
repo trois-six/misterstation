@@ -1967,8 +1967,14 @@ msgstr "搜刮給"
 msgid "SHORT NAME"
 msgstr "簡短名稱"
 
+msgid "COMMUNITY RATING"
+msgstr "社群評分"
+
 msgid "VIDEO"
 msgstr "影片"
+
+msgid "FANART"
+msgstr "粉絲繪圖"
 
 msgid "BEZEL (16:9)"
 msgstr "框體 (16:9)"
@@ -1981,6 +1987,21 @@ msgstr "地圖"
 
 msgid "MANUAL"
 msgstr "使用手冊"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "手把轉鍵盤設定"
+
+msgid "ACCOUNTS"
+msgstr "帳戶"
+
+msgid "SCRAPING DATABASE"
+msgstr "搜刮資料庫"
+
+msgid "SOURCE"
+msgstr "來源"
+
+msgid "FILTERS"
+msgstr "過濾器"
 
 #. Batocera: START
 msgid "start"
@@ -2216,9 +2237,6 @@ msgstr "搜尋 WI-FI 網路"
 msgid "refresh"
 msgstr "重新整理"
 
-msgid "ACCOUNTS"
-msgstr "帳戶"
-
 msgid "SHOW CLOCK"
 msgstr "顯示時鐘"
 
@@ -2254,6 +2272,10 @@ msgstr "安全防護"
 
 msgid "STORAGE"
 msgstr "儲存"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "型號"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "自動化合輯"
@@ -2935,10 +2957,6 @@ msgstr "搜尋中..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "電池"
-
-#. Batocera: Model
-msgid "MODEL"
-msgstr "型號"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

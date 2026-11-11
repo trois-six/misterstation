@@ -2093,7 +2093,7 @@ msgid "ONLY MISSING"
 msgstr "SADECE EKSİKLER"
 
 msgid "SYSTEMS INCLUDED"
-msgstr "DAHİL OLAN SİSTEMLER"
+msgstr "DAHİL EDİLMİŞ SİSTEMLER"
 
 msgid "START NEW GAME"
 msgstr "YENİ OYUN BAŞLAT"
@@ -2205,8 +2205,14 @@ msgstr "BİLGİSİNİ GETİR"
 msgid "SHORT NAME"
 msgstr "KISA İSİM"
 
+msgid "COMMUNITY RATING"
+msgstr "TOPLULUK DEĞERLENDİRMESİ"
+
 msgid "VIDEO"
 msgstr "VİDEO"
+
+msgid "FANART"
+msgstr "FAN GÖRSELİ"
 
 msgid "BEZEL (16:9)"
 msgstr "ÇERÇEVE (16:9)"
@@ -2219,6 +2225,9 @@ msgstr "HARİTA"
 
 msgid "MANUAL"
 msgstr "KILAVUZ"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "KOL İLE TUŞ AYARLARI"
 
 msgid "MANUAL SCRAPE"
 msgstr "EL İLE BİLGİ GETİRİCİ"
@@ -2237,6 +2246,18 @@ msgstr "İSTEMCİ KİMLİĞİ"
 
 msgid "CLIENT SECRET"
 msgstr "GİZLİ İSTEMCİ"
+
+msgid "ACCOUNTS"
+msgstr "HESAPLAR"
+
+msgid "SCRAPING DATABASE"
+msgstr "OYUN BİLGİLERİ VERİTABANI"
+
+msgid "SOURCE"
+msgstr "KAYNAK"
+
+msgid "FILTERS"
+msgstr "FİLTRELER"
 
 #. Batocera: START
 msgid "start"
@@ -2478,9 +2499,6 @@ msgstr "WİFİ AĞLARI TARANIYOR"
 msgid "refresh"
 msgstr "yenile"
 
-msgid "ACCOUNTS"
-msgstr "HESAPLAR"
-
 msgid "SHOW CLOCK"
 msgstr "SAATİ GÖSTER"
 
@@ -2519,6 +2537,75 @@ msgstr "GÜVENLİK"
 
 msgid "STORAGE"
 msgstr "DEPOLAMA"
+
+msgid "Reloaded the games list..."
+msgstr "Oyun listesi yeniden yükleniyor..."
+
+msgid "Please check the logs."
+msgstr "Lütfen günlükleri kontrol edin."
+
+msgid "Adding drive to ignore list..."
+msgstr "Yoksayılacak sürücü listesine ekleniyor..."
+
+msgid "GAME DRIVE DETECTED"
+msgstr "OYUN SÜRÜCÜSÜ ALGILANDI"
+
+msgid "DEVICE"
+msgstr "CİHAZ"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "BOYUT"
+
+msgid "MOUNT"
+msgstr "BAĞLA"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Bu sürücü bölümündeki oyunları şimdi birleştirelim mi?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Bu aynı zamanda gelecekteki botlar için de geçerli olacaktır)"
+
+msgid "Merge requested... Please wait."
+msgstr "Birleştirme isteği yapıldı... Lütfen bekleyin."
+
+msgid "MERGE FAILED"
+msgstr "BİRLEŞTİRME BAŞARISIZ"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "HAYIR, BU KEZ YOKSAY"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "HAYIR, SÜREKLİ YOKSAY"
+
+msgid "YES, MERGE DRIVE"
+msgstr "EVET, SÜRÜCÜYÜ BİRLEŞTİR"
+
+msgid "N/A"
+msgstr "YOK"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "YENİ SÜRÜCÜ ALGILANDI"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Bu sürücü biçimlendirilip oyun depolaması için hazırlansın mı?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(MEVCUT TÜM VERİLER SİLİNECEKTİR)"
+
+msgid "Starting format process..."
+msgstr "Biçimlendirme işlemi başlıyor..."
+
+msgid "FORMAT FAILED"
+msgstr "BİÇİMLENDİRME BAŞARISIZ"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "EVET, BİÇİMLENDİR & BİRLEŞTİR"
+
+msgid "NO, IGNORE"
+msgstr "HAYIR, YOKSAY"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "OTOMATİK KOLEKSİYONLAR"
@@ -2954,9 +3041,6 @@ msgstr "WİFİ ANAHTARI"
 msgid "WIFI COUNTRY"
 msgstr "WİFİ ÜLKESİ"
 
-msgid "N/A"
-msgstr "YOK"
-
 msgid "WIFI ENABLED"
 msgstr "WİFİ ETKİN"
 
@@ -3270,72 +3354,6 @@ msgstr "Aranıyor..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Pil"
-
-msgid "Reloaded the games list..."
-msgstr "Oyun listesi yeniden yükleniyor..."
-
-msgid "Please check the logs."
-msgstr "Lütfen günlükleri kontrol edin."
-
-msgid "Adding drive to ignore list..."
-msgstr "Yoksayılacak sürücü listesine ekleniyor..."
-
-msgid "GAME DRIVE DETECTED"
-msgstr "OYUN SÜRÜCÜSÜ ALGILANDI"
-
-msgid "DEVICE"
-msgstr "CİHAZ"
-
-msgid "MODEL"
-msgstr "MODEL"
-
-msgid "SIZE"
-msgstr "BOYUT"
-
-msgid "MOUNT"
-msgstr "BAĞLA"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Bu sürücü bölümündeki oyunları şimdi birleştirelim mi?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Bu aynı zamanda gelecekteki botlar için de geçerli olacaktır)"
-
-msgid "Merge requested... Please wait."
-msgstr "Birleştirme isteği yapıldı... Lütfen bekleyin."
-
-msgid "MERGE FAILED"
-msgstr "BİRLEŞTİRME BAŞARISIZ"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "HAYIR, BU KEZ YOKSAY"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "HAYIR, SÜREKLİ YOKSAY"
-
-msgid "YES, MERGE DRIVE"
-msgstr "EVET, SÜRÜCÜYÜ BİRLEŞTİR"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "YENİ SÜRÜCÜ ALGILANDI"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Bu sürücü biçimlendirilip oyun depolaması için hazırlansın mı?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(MEVCUT TÜM VERİLER SİLİNECEKTİR)"
-
-msgid "Starting format process..."
-msgstr "Biçimlendirme işlemi başlıyor..."
-
-msgid "FORMAT FAILED"
-msgstr "BİÇİMLENDİRME BAŞARISIZ"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "EVET, BİÇİMLENDİR & BİRLEŞTİR"
-
-msgid "NO, IGNORE"
-msgstr "HAYIR, YOKSAY"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

@@ -1535,8 +1535,14 @@ msgstr "Pyörä"
 msgid "SHORT NAME"
 msgstr "LYHYT NIMI"
 
+msgid "COMMUNITY RATING"
+msgstr "YHTEISÖN ARVOSANA"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "FANITAIDE"
 
 msgid "BEZEL (16:9)"
 msgstr "KEHYS (16:9)"
@@ -1549,6 +1555,18 @@ msgstr "KARTTA"
 
 msgid "MANUAL"
 msgstr "OHJEKIRJA"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "OHJEIMESTA-NÄPPÄIMISTÖÖN ASETUKSET"
+
+msgid "SCRAPING DATABASE"
+msgstr "TIEDONETSIJÄN TIETOKANTA"
+
+msgid "SOURCE"
+msgstr "LÄHDE"
+
+msgid "FILTERS"
+msgstr "SUODATTIMET"
 
 #. Batocera: START
 msgid "start"
@@ -1769,6 +1787,10 @@ msgstr "TURVALLISUUS"
 
 msgid "STORAGE"
 msgstr "TALLENUSTILA"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Malli"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "AUTOMAATTISET KOKOELMAT"
@@ -2247,10 +2269,6 @@ msgstr "ODOTA HETKI..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Akku"
-
-#. Batocera: Model
-msgid "MODEL"
-msgstr "Malli"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

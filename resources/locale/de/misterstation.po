@@ -2534,8 +2534,14 @@ msgstr "SCRAPEN VON"
 msgid "SHORT NAME"
 msgstr "KURZBEZEICHNUNG"
 
+msgid "COMMUNITY RATING"
+msgstr "COMMUNITY-WERTUNG"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "FAN ART"
 
 msgid "BEZEL (16:9)"
 msgstr "BEZEL (16:9)"
@@ -2548,6 +2554,9 @@ msgstr "KARTE"
 
 msgid "MANUAL"
 msgstr "ANLEITUNG"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "PADTOKEY EINSTELLUNGEN"
 
 msgid "MANUAL SCRAPE"
 msgstr "MANUELLES SCRAPING"
@@ -2569,6 +2578,18 @@ msgstr "CLIENT-SCHLÜSSEL"
 
 msgid "HFSDB"
 msgstr "HFSDB"
+
+msgid "ACCOUNTS"
+msgstr "KONTEN"
+
+msgid "SCRAPING DATABASE"
+msgstr "SCRAPING-DATENBANK"
+
+msgid "SOURCE"
+msgstr "QUELLE"
+
+msgid "FILTERS"
+msgstr "FILTER"
 
 #. Batocera: START
 msgid "start"
@@ -2859,9 +2880,6 @@ msgstr "SUCHE NACH WI-FI-NETZWERKEN"
 msgid "refresh"
 msgstr "aktualisieren"
 
-msgid "ACCOUNTS"
-msgstr "KONTEN"
-
 msgid "SHOW CLOCK"
 msgstr "UHRZEIT ANZEIGEN"
 
@@ -2912,6 +2930,75 @@ msgstr "DATUM & UHRZEIT"
 
 msgid "UPDATES"
 msgstr "UPDATES"
+
+msgid "Reloaded the games list..."
+msgstr "Spieleliste neu geladen…"
+
+msgid "Please check the logs."
+msgstr "Bitte Protokolle prüfen."
+
+msgid "Adding drive to ignore list..."
+msgstr "Laufwerk wird zur Ignorierliste hinzugefügt…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "SPIELELAUFWERK ERKANNT"
+
+msgid "DEVICE"
+msgstr "GERÄT"
+
+msgid "MODEL"
+msgstr "MODELL"
+
+msgid "SIZE"
+msgstr "GRÖSSE"
+
+msgid "MOUNT"
+msgstr "EINBINDEN"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Spiele jetzt von dieser Laufwerkspartition zusammenführen?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Dies gilt auch für zukünftige Starts)"
+
+msgid "Merge requested... Please wait."
+msgstr "Zusammenführung angefordert… Bitte warten."
+
+msgid "MERGE FAILED"
+msgstr "ZUSAMMENFÜHRUNG FEHLGESCHLAGEN"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NEIN, DIESES MAL IGNORIEREN"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NEIN, IMMER IGNORIEREN"
+
+msgid "YES, MERGE DRIVE"
+msgstr "JA, LAUFWERK ZUSAMMENFÜHREN"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NEUES LAUFWERK ERKANNT"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Dieses Laufwerk formatieren und für Spiele vorbereiten?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(ALLE BESTEHENDEN DATEN WERDEN GELÖSCHT)"
+
+msgid "Starting format process..."
+msgstr "Formatierungsvorgang wird gestartet…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMATIERUNG FEHLGESCHLAGEN"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "JA, FORMATIEREN & ZUSAMMENFÜHREN"
+
+msgid "NO, IGNORE"
+msgstr "NEIN, IGNORIEREN"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "AUTOMATISCHE SAMMLUNGEN"
@@ -3347,9 +3434,6 @@ msgstr "WLAN PASSWORT"
 
 msgid "WIFI COUNTRY"
 msgstr "WLAN-LAND"
-
-msgid "N/A"
-msgstr "N/A"
 
 msgid "WIFI ENABLED"
 msgstr "WLAN AKTIVIERT"
@@ -4775,72 +4859,6 @@ msgid ""
 msgstr ""
 "DIE MAC-ADRESSE KONNTE NICHT GESPEICHERT WERDEN:\n"
 "{}"
-
-msgid "Reloaded the games list..."
-msgstr "Spieleliste neu geladen…"
-
-msgid "Please check the logs."
-msgstr "Bitte Protokolle prüfen."
-
-msgid "Adding drive to ignore list..."
-msgstr "Laufwerk wird zur Ignorierliste hinzugefügt…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "SPIELELAUFWERK ERKANNT"
-
-msgid "DEVICE"
-msgstr "GERÄT"
-
-msgid "MODEL"
-msgstr "MODELL"
-
-msgid "SIZE"
-msgstr "GRÖSSE"
-
-msgid "MOUNT"
-msgstr "EINBINDEN"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Spiele jetzt von dieser Laufwerkspartition zusammenführen?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Dies gilt auch für zukünftige Starts)"
-
-msgid "Merge requested... Please wait."
-msgstr "Zusammenführung angefordert… Bitte warten."
-
-msgid "MERGE FAILED"
-msgstr "ZUSAMMENFÜHRUNG FEHLGESCHLAGEN"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NEIN, DIESES MAL IGNORIEREN"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NEIN, IMMER IGNORIEREN"
-
-msgid "YES, MERGE DRIVE"
-msgstr "JA, LAUFWERK ZUSAMMENFÜHREN"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "NEUES LAUFWERK ERKANNT"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Dieses Laufwerk formatieren und für Spiele vorbereiten?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(ALLE BESTEHENDEN DATEN WERDEN GELÖSCHT)"
-
-msgid "Starting format process..."
-msgstr "Formatierungsvorgang wird gestartet…"
-
-msgid "FORMAT FAILED"
-msgstr "FORMATIERUNG FEHLGESCHLAGEN"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "JA, FORMATIEREN & ZUSAMMENFÜHREN"
-
-msgid "NO, IGNORE"
-msgstr "NEIN, IGNORIEREN"
 
 msgid "{} FREE OF {}"
 msgstr "{} VON {} FREI"

@@ -1747,6 +1747,9 @@ msgstr "SCRAPE ΓΙΑ"
 msgid "SHORT NAME"
 msgstr "ΜΙΚΡΟ ΟΝΟΜΑ"
 
+msgid "COMMUNITY RATING"
+msgstr "ΑΞΙΟΛΟΓΗΣΗ ΚΟΙΝΟΤΗΤΑΣ"
+
 msgid "VIDEO"
 msgstr "ΒΙΝΤΕΟ"
 
@@ -1764,6 +1767,15 @@ msgstr "Χαρτης"
 
 msgid "MANUAL"
 msgstr "ΕΓΧΕΙΡΙΔΙΑ"
+
+msgid "SCRAPING DATABASE"
+msgstr "Scraping βασης δεδομενων"
+
+msgid "SOURCE"
+msgstr "ΠΗΓΗ"
+
+msgid "FILTERS"
+msgstr "ΦΛΙΤΡΑ"
 
 #. Batocera: START
 msgid "start"
@@ -1986,6 +1998,10 @@ msgstr "ΑΣΦΑΛΕΙΑ"
 
 msgid "STORAGE"
 msgstr "ΑΠΟΘΗΚΕΥΣΗ"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Μοντελο"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "ΑΥΤΟΜΑΤΕΣ ΣΥΛΛΟΓΕΣ"
@@ -2480,10 +2496,6 @@ msgstr "Αναζητηση..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "ΜΠΑΤΑΡΙΑ"
-
-#. Batocera: Model
-msgid "MODEL"
-msgstr "Μοντελο"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

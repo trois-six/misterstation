@@ -1509,6 +1509,15 @@ msgstr "Карта"
 msgid "MANUAL"
 msgstr "Мануал"
 
+msgid "SCRAPING DATABASE"
+msgstr "БАЗА ДАНИХ ДЛЯ СКРАПЕРА"
+
+msgid "SOURCE"
+msgstr "ДЖЕРЕЛО"
+
+msgid "FILTERS"
+msgstr "ФІЛЬТРИ"
+
 #. Batocera: START
 msgid "start"
 msgstr "ПОЧАТИ"
@@ -1692,6 +1701,10 @@ msgstr "БЕЗПЕКА"
 
 msgid "STORAGE"
 msgstr "МІСЦЕ ЗБЕРЕЖЕННЯ"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Модель"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "АВТОМАТИЧНІ КОЛЕКЦІЇ"
@@ -2028,10 +2041,6 @@ msgstr "Пошук..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Батарея"
-
-#. Batocera: Model
-msgid "MODEL"
-msgstr "Модель"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

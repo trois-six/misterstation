@@ -2205,8 +2205,14 @@ msgstr "SKROTA FÖR"
 msgid "SHORT NAME"
 msgstr "KORT NAMN"
 
+msgid "COMMUNITY RATING"
+msgstr "SAMHÄLLSBETYG"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "FANART"
 
 msgid "BEZEL (16:9)"
 msgstr "BEZEL (16:9)"
@@ -2219,6 +2225,9 @@ msgstr "MAPPA"
 
 msgid "MANUAL"
 msgstr "MANUELL"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "INSTÄLLNINGAR FÖR handkontrollTOKEY"
 
 msgid "MANUAL SCRAPE"
 msgstr "MANUELL SKRAPNING"
@@ -2237,6 +2246,18 @@ msgstr "KUND-ID"
 
 msgid "CLIENT SECRET"
 msgstr "KUNDENS HEMLIGHET"
+
+msgid "ACCOUNTS"
+msgstr "KONTON"
+
+msgid "SCRAPING DATABASE"
+msgstr "SKRAPNING AV DATABAS"
+
+msgid "SOURCE"
+msgstr "KÄLLA"
+
+msgid "FILTERS"
+msgstr "FILTER"
 
 #. Batocera: START
 msgid "start"
@@ -2478,9 +2499,6 @@ msgstr "SÖKNING AV WI-FI-NÄTVERK"
 msgid "refresh"
 msgstr "uppdatera"
 
-msgid "ACCOUNTS"
-msgstr "KONTON"
-
 msgid "SHOW CLOCK"
 msgstr "VISA KLOCKA"
 
@@ -2519,6 +2537,75 @@ msgstr "SÄKERHET"
 
 msgid "STORAGE"
 msgstr "FÖRVARING"
+
+msgid "Reloaded the games list..."
+msgstr "Läste om spellistan…"
+
+msgid "Please check the logs."
+msgstr "Kontrollera loggarna."
+
+msgid "Adding drive to ignore list..."
+msgstr "Lägger till drive till ignoreringslistan…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "GAME DRIVE UPPTÄCKT"
+
+msgid "DEVICE"
+msgstr "ANORDNING"
+
+msgid "MODEL"
+msgstr "MODELL"
+
+msgid "SIZE"
+msgstr "STORLEK"
+
+msgid "MOUNT"
+msgstr "MONTERA"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Sammanfoga spel från den här hårddiskpartitionen nu?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Detta kommer även att gälla framtida uppstarter)"
+
+msgid "Merge requested... Please wait."
+msgstr "Sammanslagning begärd… Vänta."
+
+msgid "MERGE FAILED"
+msgstr "SAMMANFOGNING MISSLYCKAD"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NEJ, IGNORERA DEN HÄR GÅNGEN"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NEJ, IGNORERA FÖR ALLTID"
+
+msgid "YES, MERGE DRIVE"
+msgstr "JA, SLÅ SAMMAN ENHETEN"
+
+msgid "N/A"
+msgstr "-"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NY ENHET UPPTÄCKT"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formatera och förbereda den här enheten för spellagring?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(ALLA BEFINTLIGA DATA KOMMER ATT RADERAS)"
+
+msgid "Starting format process..."
+msgstr "Startar formatprocessen…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMAT MISSLYCKAD"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "JA, FORMATERA OCH SLÅ SAMMAN"
+
+msgid "NO, IGNORE"
+msgstr "NEJ, IGNORERA"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "AUTOMATISK INKASSERING"
@@ -2955,9 +3042,6 @@ msgstr "WIFI-NYCKEL"
 msgid "WIFI COUNTRY"
 msgstr "WIFI LAND"
 
-msgid "N/A"
-msgstr "-"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI TILLGÄNGLIG"
 
@@ -3272,72 +3356,6 @@ msgstr "Söker..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batteri"
-
-msgid "Reloaded the games list..."
-msgstr "Läste om spellistan…"
-
-msgid "Please check the logs."
-msgstr "Kontrollera loggarna."
-
-msgid "Adding drive to ignore list..."
-msgstr "Lägger till drive till ignoreringslistan…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "GAME DRIVE UPPTÄCKT"
-
-msgid "DEVICE"
-msgstr "ANORDNING"
-
-msgid "MODEL"
-msgstr "MODELL"
-
-msgid "SIZE"
-msgstr "STORLEK"
-
-msgid "MOUNT"
-msgstr "MONTERA"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Sammanfoga spel från den här hårddiskpartitionen nu?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Detta kommer även att gälla framtida uppstarter)"
-
-msgid "Merge requested... Please wait."
-msgstr "Sammanslagning begärd… Vänta."
-
-msgid "MERGE FAILED"
-msgstr "SAMMANFOGNING MISSLYCKAD"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NEJ, IGNORERA DEN HÄR GÅNGEN"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NEJ, IGNORERA FÖR ALLTID"
-
-msgid "YES, MERGE DRIVE"
-msgstr "JA, SLÅ SAMMAN ENHETEN"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "NY ENHET UPPTÄCKT"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Formatera och förbereda den här enheten för spellagring?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(ALLA BEFINTLIGA DATA KOMMER ATT RADERAS)"
-
-msgid "Starting format process..."
-msgstr "Startar formatprocessen…"
-
-msgid "FORMAT FAILED"
-msgstr "FORMAT MISSLYCKAD"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "JA, FORMATERA OCH SLÅ SAMMAN"
-
-msgid "NO, IGNORE"
-msgstr "NEJ, IGNORERA"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

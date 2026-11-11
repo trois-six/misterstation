@@ -1443,7 +1443,7 @@ msgid "CUSTOM COLLECTION"
 msgstr "COLLECTION PERSONNALISÉE"
 
 msgid "FILTER GAMES BY TEXT"
-msgstr "FILTRER LES JEUX PAR TEXTE"
+msgstr "FILTRER LES JEUX PAR NOM"
 
 #. Batocera: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
@@ -2404,7 +2404,7 @@ msgid "ONLY MISSING"
 msgstr "SEULEMENT LES MANQUANTS"
 
 msgid "SYSTEMS INCLUDED"
-msgstr "SYSTÈMES INCLUS"
+msgstr "SYSTÈMES"
 
 msgid "START NEW GAME"
 msgstr "NOUVELLE PARTIE"
@@ -2458,13 +2458,13 @@ msgstr ""
 "VEUILLEZ CHANGER LA SOURCE DE SCRAPING DANS LES PARAMÈTRES."
 
 msgid "GAMES TO SCRAPE FOR"
-msgstr "JEUX À SCRAPER"
+msgstr "SCRAPER LES JEUX"
 
 msgid "GAMES MISSING ANY MEDIA"
-msgstr "JEUX AVEC DES MÉDIAS MANQUANTS"
+msgstr "JEUX AYANT UN MÉDIA MANQUANT"
 
 msgid "GAMES MISSING ALL MEDIA"
-msgstr "JEUX SANS AUCUN MÉDIA"
+msgstr "JEUX DONT TOUS LES MÉDIAS SONT MANQUANTS"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "IGNORER LES JEUX SCRAPÉS RÉCEMMENT"
@@ -2473,10 +2473,10 @@ msgid "TITLE SCREENSHOT"
 msgstr "ÉCRAN TITRE"
 
 msgid "MIX V1"
-msgstr "MIX V1"
+msgstr "MIX D'IMAGES V1"
 
 msgid "MIX V2"
-msgstr "MIX V2"
+msgstr "MIX D'IMAGES V2"
 
 msgid "BOX 2D"
 msgstr "BOÎTE 2D"
@@ -2494,7 +2494,7 @@ msgid "BOX SOURCE"
 msgstr "BOÎTE SOURCE"
 
 msgid "HD WHEEL"
-msgstr "LOGO HD"
+msgstr "ROUE HD"
 
 msgid "WHEEL"
 msgstr "LOGO"
@@ -2535,8 +2535,14 @@ msgstr "SCRAPER"
 msgid "SHORT NAME"
 msgstr "NOM COURT"
 
+msgid "COMMUNITY RATING"
+msgstr "NOTES"
+
 msgid "VIDEO"
 msgstr "VIDÉO"
+
+msgid "FANART"
+msgstr "FANART"
 
 msgid "BEZEL (16:9)"
 msgstr "DÉCORATION (16:9)"
@@ -2549,6 +2555,9 @@ msgstr "CARTE"
 
 msgid "MANUAL"
 msgstr "MANUEL"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "PARAMÈTRES PADTOKEY"
 
 msgid "MANUAL SCRAPE"
 msgstr "SCRAPE MANUEL"
@@ -2570,6 +2579,18 @@ msgstr "SECRET CLIENT"
 
 msgid "HFSDB"
 msgstr "HFSDB"
+
+msgid "ACCOUNTS"
+msgstr "COMPTES"
+
+msgid "SCRAPING DATABASE"
+msgstr "BASE DE DONNÉES DE SCRAPE"
+
+msgid "SOURCE"
+msgstr "SOURCE"
+
+msgid "FILTERS"
+msgstr "FILTRES"
 
 #. Batocera: START
 msgid "start"
@@ -2859,9 +2880,6 @@ msgstr "RECHERCHE DE RÉSEAUX WI-FI"
 msgid "refresh"
 msgstr "rafraîchir"
 
-msgid "ACCOUNTS"
-msgstr "COMPTES"
-
 msgid "SHOW CLOCK"
 msgstr "AFFICHER L’HORLOGE"
 
@@ -2912,6 +2930,75 @@ msgstr "DATE & HEURE"
 
 msgid "UPDATES"
 msgstr "MISES À JOUR"
+
+msgid "Reloaded the games list..."
+msgstr "Rechargement de la liste des jeux…"
+
+msgid "Please check the logs."
+msgstr "Veuillez consulter les journaux."
+
+msgid "Adding drive to ignore list..."
+msgstr "Ajout du disque à la liste d’exclusion…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "DISQUE DE JEU DÉTECTÉ"
+
+msgid "DEVICE"
+msgstr "APPAREIL"
+
+msgid "MODEL"
+msgstr "MODÈLE"
+
+msgid "SIZE"
+msgstr "TAILLE"
+
+msgid "MOUNT"
+msgstr "MONTER"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Fusionner les jeux de cette partition du disque dur maintenant ?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Cela s’appliquera également aux démarrages futurs)"
+
+msgid "Merge requested... Please wait."
+msgstr "Fusion demandée… Veuillez patienter."
+
+msgid "MERGE FAILED"
+msgstr "ÉCHEC DE LA FUSION"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NON, IGNORER CETTE FOIS"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NON, IGNORER À JAMAIS"
+
+msgid "YES, MERGE DRIVE"
+msgstr "OUI, FUSIONNER LES DISQUES"
+
+msgid "N/A"
+msgstr "N/D"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NOUVEAU DISQUE DÉTECTÉ"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formater et préparer ce disque pour le stockage de jeux ?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(TOUTES LES DONNÉES EXISTANTES SERONT EFFACÉES)"
+
+msgid "Starting format process..."
+msgstr "Démarrage du processus de formatage…"
+
+msgid "FORMAT FAILED"
+msgstr "ÉCHEC DU FORMATTAGE"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "OUI, FORMATER & FUSIONNER"
+
+msgid "NO, IGNORE"
+msgstr "NON, IGNORER"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "COLLECTIONS AUTOMATIQUES"
@@ -3355,9 +3442,6 @@ msgstr "CLÉ WIFI"
 
 msgid "WIFI COUNTRY"
 msgstr "WIFI PAYS"
-
-msgid "N/A"
-msgstr "N/D"
 
 msgid "WIFI ENABLED"
 msgstr "WIFI ACTIVÉ"
@@ -4791,72 +4875,6 @@ msgid ""
 msgstr ""
 "IMPOSSIBLE D’ENREGISTRER L’ADRESSE MAC :\n"
 "{}"
-
-msgid "Reloaded the games list..."
-msgstr "Rechargement de la liste des jeux…"
-
-msgid "Please check the logs."
-msgstr "Veuillez consulter les journaux."
-
-msgid "Adding drive to ignore list..."
-msgstr "Ajout du disque à la liste d’exclusion…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "DISQUE DE JEU DÉTECTÉ"
-
-msgid "DEVICE"
-msgstr "APPAREIL"
-
-msgid "MODEL"
-msgstr "MODÈLE"
-
-msgid "SIZE"
-msgstr "TAILLE"
-
-msgid "MOUNT"
-msgstr "MONTER"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Fusionner les jeux de cette partition du disque dur maintenant ?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Cela s’appliquera également aux démarrages futurs)"
-
-msgid "Merge requested... Please wait."
-msgstr "Fusion demandée… Veuillez patienter."
-
-msgid "MERGE FAILED"
-msgstr "ÉCHEC DE LA FUSION"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NON, IGNORER CETTE FOIS"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NON, IGNORER À JAMAIS"
-
-msgid "YES, MERGE DRIVE"
-msgstr "OUI, FUSIONNER LES DISQUES"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "NOUVEAU DISQUE DÉTECTÉ"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Formater et préparer ce disque pour le stockage de jeux ?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(TOUTES LES DONNÉES EXISTANTES SERONT EFFACÉES)"
-
-msgid "Starting format process..."
-msgstr "Démarrage du processus de formatage…"
-
-msgid "FORMAT FAILED"
-msgstr "ÉCHEC DU FORMATTAGE"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "OUI, FORMATER & FUSIONNER"
-
-msgid "NO, IGNORE"
-msgstr "NON, IGNORER"
 
 msgid "{} FREE OF {}"
 msgstr "{} LIBRES SUR {}"

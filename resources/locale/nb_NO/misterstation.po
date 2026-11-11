@@ -1953,8 +1953,14 @@ msgstr "SKRAP ETTER"
 msgid "SHORT NAME"
 msgstr "KORT NAVN"
 
+msgid "COMMUNITY RATING"
+msgstr "FELLESSKAPS VURDERING"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "FAN KUNST"
 
 msgid "BEZEL (16:9)"
 msgstr "RAMME (16:9)"
@@ -1967,6 +1973,21 @@ msgstr "KART"
 
 msgid "MANUAL"
 msgstr "MANUELT"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "PADTOKEY INNSTILLINGER"
+
+msgid "ACCOUNTS"
+msgstr "KONTOER"
+
+msgid "SCRAPING DATABASE"
+msgstr "SKRAPER DATABASE"
+
+msgid "SOURCE"
+msgstr "KILDE"
+
+msgid "FILTERS"
+msgstr "FILTRE"
 
 #. Batocera: START
 msgid "start"
@@ -2193,9 +2214,6 @@ msgstr "SØKER WI-FI-NETTVERK"
 msgid "refresh"
 msgstr "oppdater"
 
-msgid "ACCOUNTS"
-msgstr "KONTOER"
-
 msgid "SHOW CLOCK"
 msgstr "VIS KLOKKE"
 
@@ -2231,6 +2249,10 @@ msgstr "SIKKERHET"
 
 msgid "STORAGE"
 msgstr "LAGRING"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Modell"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "AUTOMATISKE SAMLINGER"
@@ -2920,10 +2942,6 @@ msgstr "Søker..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batteri"
-
-#. Batocera: Model
-msgid "MODEL"
-msgstr "Modell"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

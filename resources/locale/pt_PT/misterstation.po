@@ -2533,8 +2533,14 @@ msgstr "OBTER MEDIA PARA"
 msgid "SHORT NAME"
 msgstr "NOME ABREVIADO"
 
+msgid "COMMUNITY RATING"
+msgstr "AVALIAÇÃO DA COMUNIDADE"
+
 msgid "VIDEO"
 msgstr "VÍDEO"
+
+msgid "FANART"
+msgstr "ARTE DE FÃS"
 
 msgid "BEZEL (16:9)"
 msgstr "MOLDURA (16:9)"
@@ -2547,6 +2553,9 @@ msgstr "MAPA"
 
 msgid "MANUAL"
 msgstr "MANUAL"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "AJUSTES DE COMANDO PARA TECLADO (PAD2KEY)"
 
 msgid "MANUAL SCRAPE"
 msgstr "PROCURA MANUAL"
@@ -2568,6 +2577,18 @@ msgstr "SEGREDO DO CLIENTE"
 
 msgid "HFSDB"
 msgstr "HFSDB"
+
+msgid "ACCOUNTS"
+msgstr "CONTAS"
+
+msgid "SCRAPING DATABASE"
+msgstr "BASE DE DADOS DAS MEDIA DO JOGO"
+
+msgid "SOURCE"
+msgstr "FONTE"
+
+msgid "FILTERS"
+msgstr "FILTROS"
 
 #. Batocera: START
 msgid "start"
@@ -2857,9 +2878,6 @@ msgstr "A PROCURA DE REDES WIFI"
 msgid "refresh"
 msgstr "atualizar"
 
-msgid "ACCOUNTS"
-msgstr "CONTAS"
-
 msgid "SHOW CLOCK"
 msgstr "MOSTRAR RELÓGIO"
 
@@ -2910,6 +2928,75 @@ msgstr "DATA & HORA"
 
 msgid "UPDATES"
 msgstr "ATUALIZAÇÕES"
+
+msgid "Reloaded the games list..."
+msgstr "Lista de jogos recarregada…"
+
+msgid "Please check the logs."
+msgstr "Por favor, verifique os registos."
+
+msgid "Adding drive to ignore list..."
+msgstr "A adicionar o disco à lista de ignorados…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "DISCO DE JOGO DETETADO"
+
+msgid "DEVICE"
+msgstr "DISPOSITIVO"
+
+msgid "MODEL"
+msgstr "MODELO"
+
+msgid "SIZE"
+msgstr "TAMANHO"
+
+msgid "MOUNT"
+msgstr "MONTAR"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Combinar jogos desta partição da unidade agora?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Isto também se aplicará em arranques futuros)"
+
+msgid "Merge requested... Please wait."
+msgstr "Combinação solicitada… Por favor, aguarde."
+
+msgid "MERGE FAILED"
+msgstr "A COPIA FALHOU"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NÃO, IGNORAR DESTA VEZ"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NÃO, IGNORAR PARA SEMPRE"
+
+msgid "YES, MERGE DRIVE"
+msgstr "SIM, UNIR UNIDADE"
+
+msgid "N/A"
+msgstr "NÃO APLICÁVEL"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NOVA UNIDADE DETECTADA"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formatar e preparar este disco para armazenamento de jogos?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(TODOS OS DADOS EXISTENTES SERÃO APAGADOS)"
+
+msgid "Starting format process..."
+msgstr "A iniciar o processo de formatação…"
+
+msgid "FORMAT FAILED"
+msgstr "FALHA NA FORMATAÇÃO"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "SIM, FORMATAR E COPIAR"
+
+msgid "NO, IGNORE"
+msgstr "NÃO, IGNORAR"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "COLEÇÕES AUTOMÁTICAS"
@@ -3343,9 +3430,6 @@ msgstr "SENHA DO WIFI"
 
 msgid "WIFI COUNTRY"
 msgstr "PAÍS WIFI"
-
-msgid "N/A"
-msgstr "NÃO APLICÁVEL"
 
 msgid "WIFI ENABLED"
 msgstr "WIFI ATIVADO"
@@ -4768,72 +4852,6 @@ msgid ""
 msgstr ""
 "NÃO FOI POSSÍVEL GUARDAR O ENDEREÇO MAC:\n"
 "{}"
-
-msgid "Reloaded the games list..."
-msgstr "Lista de jogos recarregada…"
-
-msgid "Please check the logs."
-msgstr "Por favor, verifique os registos."
-
-msgid "Adding drive to ignore list..."
-msgstr "A adicionar o disco à lista de ignorados…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "DISCO DE JOGO DETETADO"
-
-msgid "DEVICE"
-msgstr "DISPOSITIVO"
-
-msgid "MODEL"
-msgstr "MODELO"
-
-msgid "SIZE"
-msgstr "TAMANHO"
-
-msgid "MOUNT"
-msgstr "MONTAR"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Combinar jogos desta partição da unidade agora?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Isto também se aplicará em arranques futuros)"
-
-msgid "Merge requested... Please wait."
-msgstr "Combinação solicitada… Por favor, aguarde."
-
-msgid "MERGE FAILED"
-msgstr "A COPIA FALHOU"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NÃO, IGNORAR DESTA VEZ"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NÃO, IGNORAR PARA SEMPRE"
-
-msgid "YES, MERGE DRIVE"
-msgstr "SIM, UNIR UNIDADE"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "NOVA UNIDADE DETECTADA"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Formatar e preparar este disco para armazenamento de jogos?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(TODOS OS DADOS EXISTENTES SERÃO APAGADOS)"
-
-msgid "Starting format process..."
-msgstr "A iniciar o processo de formatação…"
-
-msgid "FORMAT FAILED"
-msgstr "FALHA NA FORMATAÇÃO"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "SIM, FORMATAR E COPIAR"
-
-msgid "NO, IGNORE"
-msgstr "NÃO, IGNORAR"
 
 msgid "{} FREE OF {}"
 msgstr "{} LIVRES DE {}"

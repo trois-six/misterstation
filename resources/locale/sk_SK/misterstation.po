@@ -2180,8 +2180,14 @@ msgstr "Vyhľadať pre"
 msgid "SHORT NAME"
 msgstr "Krátky názov"
 
+msgid "COMMUNITY RATING"
+msgstr "Hodnotenie komunity"
+
 msgid "VIDEO"
 msgstr "Video"
+
+msgid "FANART"
+msgstr "Fanart"
 
 msgid "BEZEL (16:9)"
 msgstr "Okraj (16:9)"
@@ -2194,6 +2200,9 @@ msgstr "Mapa"
 
 msgid "MANUAL"
 msgstr "Ručné"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "Nastavenia PadToKey"
 
 msgid "MANUAL SCRAPE"
 msgstr "ručné vyhľadanie"
@@ -2212,6 +2221,18 @@ msgstr "ID klienta"
 
 msgid "CLIENT SECRET"
 msgstr "Heslo klienta"
+
+msgid "ACCOUNTS"
+msgstr "Účty"
+
+msgid "SCRAPING DATABASE"
+msgstr "Databáza vyhľadávača"
+
+msgid "SOURCE"
+msgstr "Zdroj"
+
+msgid "FILTERS"
+msgstr "Filtre"
 
 #. Batocera: START
 msgid "start"
@@ -2453,9 +2474,6 @@ msgstr "Hľadám Wi-Fi siete"
 msgid "refresh"
 msgstr "obnoviť"
 
-msgid "ACCOUNTS"
-msgstr "Účty"
-
 msgid "SHOW CLOCK"
 msgstr "Zobraziť hodiny"
 
@@ -2491,6 +2509,75 @@ msgstr "Zabezpečenie"
 
 msgid "STORAGE"
 msgstr "Úložisko"
+
+msgid "Reloaded the games list..."
+msgstr "Znovu načítaný zoznam hier…"
+
+msgid "Please check the logs."
+msgstr "Prosím skontrolujte záznamy."
+
+msgid "Adding drive to ignore list..."
+msgstr "Pridávam disk do ignore listu…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "Zistil sa disk s hrou"
+
+msgid "DEVICE"
+msgstr "Zariadenie"
+
+msgid "MODEL"
+msgstr "Model"
+
+msgid "SIZE"
+msgstr "Veľkosť"
+
+msgid "MOUNT"
+msgstr "Pripojiť"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Zlúčiť hry z tohto oddielu teraz?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Toto sa použije aj pri ďalších spusteniach)"
+
+msgid "Merge requested... Please wait."
+msgstr "Požadované zlúčenie… prosím čakajte."
+
+msgid "MERGE FAILED"
+msgstr "Zlúčenie zlyhalo"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "Nie, ignorovať teraz"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "Nie, ignorovať navždy"
+
+msgid "YES, MERGE DRIVE"
+msgstr "Áno, zlúčiť disk"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "Zistil sa nový disk"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formátovať a pripraviť tento disk na uloženie hier?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(všetky existujúce dáta budú vymazané)"
+
+msgid "Starting format process..."
+msgstr "Spúšťam proces formátovania…"
+
+msgid "FORMAT FAILED"
+msgstr "Formátovanie zlyhalo"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "Áno, formátovať a zlúčiť"
+
+msgid "NO, IGNORE"
+msgstr "Nie, ignorovať"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "Automatické kolekcie"
@@ -2926,9 +3013,6 @@ msgstr "Wi-Fi heslo"
 msgid "WIFI COUNTRY"
 msgstr "Krajina WIFI"
 
-msgid "N/A"
-msgstr "N/A"
-
 msgid "WIFI ENABLED"
 msgstr "Wi-Fi povolené"
 
@@ -3241,72 +3325,6 @@ msgstr "Hľadám..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batéria"
-
-msgid "Reloaded the games list..."
-msgstr "Znovu načítaný zoznam hier…"
-
-msgid "Please check the logs."
-msgstr "Prosím skontrolujte záznamy."
-
-msgid "Adding drive to ignore list..."
-msgstr "Pridávam disk do ignore listu…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "Zistil sa disk s hrou"
-
-msgid "DEVICE"
-msgstr "Zariadenie"
-
-msgid "MODEL"
-msgstr "Model"
-
-msgid "SIZE"
-msgstr "Veľkosť"
-
-msgid "MOUNT"
-msgstr "Pripojiť"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Zlúčiť hry z tohto oddielu teraz?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Toto sa použije aj pri ďalších spusteniach)"
-
-msgid "Merge requested... Please wait."
-msgstr "Požadované zlúčenie… prosím čakajte."
-
-msgid "MERGE FAILED"
-msgstr "Zlúčenie zlyhalo"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "Nie, ignorovať teraz"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "Nie, ignorovať navždy"
-
-msgid "YES, MERGE DRIVE"
-msgstr "Áno, zlúčiť disk"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "Zistil sa nový disk"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Formátovať a pripraviť tento disk na uloženie hier?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(všetky existujúce dáta budú vymazané)"
-
-msgid "Starting format process..."
-msgstr "Spúšťam proces formátovania…"
-
-msgid "FORMAT FAILED"
-msgstr "Formátovanie zlyhalo"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "Áno, formátovať a zlúčiť"
-
-msgid "NO, IGNORE"
-msgstr "Nie, ignorovať"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

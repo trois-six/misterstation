@@ -2207,8 +2207,14 @@ msgstr "SCRAPE'UJ DLA"
 msgid "SHORT NAME"
 msgstr "NAZWA KRÓTKA"
 
+msgid "COMMUNITY RATING"
+msgstr "OCENA SPOŁECZNOŚCI"
+
 msgid "VIDEO"
 msgstr "WIDEO"
+
+msgid "FANART"
+msgstr "FAN ART"
 
 msgid "BEZEL (16:9)"
 msgstr "RAMKA (16:9)"
@@ -2221,6 +2227,9 @@ msgstr "MAPA"
 
 msgid "MANUAL"
 msgstr "PODRĘCZNIK"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "USTAWIENIA PADTOKEY"
 
 msgid "MANUAL SCRAPE"
 msgstr "RĘCZNE SKRAPE'OWANIE"
@@ -2239,6 +2248,18 @@ msgstr "ID KLIENTA"
 
 msgid "CLIENT SECRET"
 msgstr "SEKRET KLIENTA"
+
+msgid "ACCOUNTS"
+msgstr "KONTA"
+
+msgid "SCRAPING DATABASE"
+msgstr "BAZA DANYCH SCRAPE'A"
+
+msgid "SOURCE"
+msgstr "ŹRÓDŁO"
+
+msgid "FILTERS"
+msgstr "FILTRY"
 
 #. Batocera: START
 msgid "start"
@@ -2480,9 +2501,6 @@ msgstr "WYSZUKIWANIE SIECI WI-FI"
 msgid "refresh"
 msgstr "odśwież"
 
-msgid "ACCOUNTS"
-msgstr "KONTA"
-
 msgid "SHOW CLOCK"
 msgstr "POKAŻ ZEGAR"
 
@@ -2521,6 +2539,75 @@ msgstr "BEZPIECZEŃSTWO"
 
 msgid "STORAGE"
 msgstr "PRZECHOWYWANIE DANYCH"
+
+msgid "Reloaded the games list..."
+msgstr "Ponownie załadowano listę gier…"
+
+msgid "Please check the logs."
+msgstr "Proszę sprawdzić logi."
+
+msgid "Adding drive to ignore list..."
+msgstr "Dodaję dysk do listy ignorowanych…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "WYKRYTO NAPĘD GIER"
+
+msgid "DEVICE"
+msgstr "URZĄDZENIE"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "ROZMIAR"
+
+msgid "MOUNT"
+msgstr "ZAMONTUJ"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Czy chcesz teraz scalić gry z tej partycji?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Dotyczy to również przyszłych uruchomień systemu)"
+
+msgid "Merge requested... Please wait."
+msgstr "Zażądano scalenia. Proszę czekać."
+
+msgid "MERGE FAILED"
+msgstr "SCALANIE NIEUDANE"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NIE, ZIGNORUJ TYM RAZEM"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NIE, ZAWSZE IGNORUJ"
+
+msgid "YES, MERGE DRIVE"
+msgstr "TAK, SCAL DYSKI"
+
+msgid "N/A"
+msgstr "Nd"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "WYKRYTO NOWY DYSK"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Sformatować i przygotować ten dysk do przechowywania gier?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(WSZYSTKIE DANE ZOSTANĄ USUNIĘTE)"
+
+msgid "Starting format process..."
+msgstr "Rozpoczęcie procesu formatowania…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMAT NIEUDANY"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "TAK, FORMATUJ I SCAL"
+
+msgid "NO, IGNORE"
+msgstr "NIE, IGNORUJ"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "KOLEKCJE AUTOMATYCZNE"
@@ -2956,9 +3043,6 @@ msgstr "HASŁO WIFI"
 msgid "WIFI COUNTRY"
 msgstr "KRAJ WI-FI"
 
-msgid "N/A"
-msgstr "Nd"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI WŁĄCZONE"
 
@@ -3274,72 +3358,6 @@ msgstr "Wyszukiwanie..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Bateria"
-
-msgid "Reloaded the games list..."
-msgstr "Ponownie załadowano listę gier…"
-
-msgid "Please check the logs."
-msgstr "Proszę sprawdzić logi."
-
-msgid "Adding drive to ignore list..."
-msgstr "Dodaję dysk do listy ignorowanych…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "WYKRYTO NAPĘD GIER"
-
-msgid "DEVICE"
-msgstr "URZĄDZENIE"
-
-msgid "MODEL"
-msgstr "MODEL"
-
-msgid "SIZE"
-msgstr "ROZMIAR"
-
-msgid "MOUNT"
-msgstr "ZAMONTUJ"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Czy chcesz teraz scalić gry z tej partycji?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Dotyczy to również przyszłych uruchomień systemu)"
-
-msgid "Merge requested... Please wait."
-msgstr "Zażądano scalenia. Proszę czekać."
-
-msgid "MERGE FAILED"
-msgstr "SCALANIE NIEUDANE"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NIE, ZIGNORUJ TYM RAZEM"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NIE, ZAWSZE IGNORUJ"
-
-msgid "YES, MERGE DRIVE"
-msgstr "TAK, SCAL DYSKI"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "WYKRYTO NOWY DYSK"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Sformatować i przygotować ten dysk do przechowywania gier?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(WSZYSTKIE DANE ZOSTANĄ USUNIĘTE)"
-
-msgid "Starting format process..."
-msgstr "Rozpoczęcie procesu formatowania…"
-
-msgid "FORMAT FAILED"
-msgstr "FORMAT NIEUDANY"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "TAK, FORMATUJ I SCAL"
-
-msgid "NO, IGNORE"
-msgstr "NIE, IGNORUJ"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

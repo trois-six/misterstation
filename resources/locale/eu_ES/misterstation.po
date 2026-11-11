@@ -1293,7 +1293,7 @@ msgid "CUSTOM COLLECTION"
 msgstr "BILDUMA PERTSONALIZATUA"
 
 msgid "FILTER GAMES BY TEXT"
-msgstr "IRAGAZI JOKOAK TESTUAREN ARABERA"
+msgstr "FILTRATU JOKOAK TESTUAREN ARABERA"
 
 #. Batocera: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
@@ -2095,7 +2095,7 @@ msgid "ONLY MISSING"
 msgstr "FALTA DIRENAK SOILIK"
 
 msgid "SYSTEMS INCLUDED"
-msgstr "BARNE HARTUTAKO SISTEMAK"
+msgstr "KONTUAN HARTUTAKO SISTEMAK"
 
 msgid "START NEW GAME"
 msgstr "HASI JOKO BERRIA"
@@ -2142,13 +2142,13 @@ msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "DATU-BILKETA MARTXAN DAGO. GELDITU NAHI DUZU?"
 
 msgid "GAMES TO SCRAPE FOR"
-msgstr "DATUAK BILDU BEHARREKO JOKOAK"
+msgstr "JOKUA HAUENTZAT DATUAK LORTZEN"
 
 msgid "GAMES MISSING ANY MEDIA"
-msgstr "MULTIMEDIAREN BAT FALTA DUTEN JOKOAK"
+msgstr "MEDIA-REN BAT FALTA DUTEN JOKUAK"
 
 msgid "GAMES MISSING ALL MEDIA"
-msgstr "MULTIMEDIA GUZTIA FALTA DUTEN JOKOAK"
+msgstr "MEDIA GUZTIAK FALTA DITUZTEN JOKUAK"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "BAZTERTU BERRIKI DATUAK BILDU ZAIZKIEN JOKOAK"
@@ -2157,10 +2157,10 @@ msgid "TITLE SCREENSHOT"
 msgstr "IZENBURU-PANTAILAREN ARGAZKIA"
 
 msgid "MIX V1"
-msgstr "NAHASKETA V1"
+msgstr "V1 NAHASKETA"
 
 msgid "MIX V2"
-msgstr "NAHASKETA V2"
+msgstr "V2 NAHASKETA"
 
 msgid "BOX 2D"
 msgstr "KAXA 2D"
@@ -2207,8 +2207,14 @@ msgstr "BILDU BEHARREKO DATUAK"
 msgid "SHORT NAME"
 msgstr "IZEN LABURRA"
 
+msgid "COMMUNITY RATING"
+msgstr "KOMUNIDADEAREN KALIFIKAZIOA"
+
 msgid "VIDEO"
 msgstr "BIDEOA"
+
+msgid "FANART"
+msgstr "ZALE ARTEA"
 
 msgid "BEZEL (16:9)"
 msgstr "MARKOA (16:9)"
@@ -2221,6 +2227,9 @@ msgstr "MAPA"
 
 msgid "MANUAL"
 msgstr "ESKULIBURUA"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "AGINTE-KONTROLETIK TEKLATURAKO EZARPENAK"
 
 msgid "MANUAL SCRAPE"
 msgstr "ESKUZKO DATU-BILKETA"
@@ -2239,6 +2248,18 @@ msgstr "BEZERO-IDA"
 
 msgid "CLIENT SECRET"
 msgstr "BEZERO-SEKRETUA"
+
+msgid "ACCOUNTS"
+msgstr "KONTUAK"
+
+msgid "SCRAPING DATABASE"
+msgstr "DATU-BILKETARAKO DATU-BASEA"
+
+msgid "SOURCE"
+msgstr "ITURRIA"
+
+msgid "FILTERS"
+msgstr "IRAGAZKIAK"
 
 #. Batocera: START
 msgid "start"
@@ -2480,9 +2501,6 @@ msgstr "WIFI SAREAK BILATZEN"
 msgid "refresh"
 msgstr "freskatu"
 
-msgid "ACCOUNTS"
-msgstr "KONTUAK"
-
 msgid "SHOW CLOCK"
 msgstr "ERAKUTSI ERLOJUA"
 
@@ -2521,6 +2539,75 @@ msgstr "SEGURTASUNA"
 
 msgid "STORAGE"
 msgstr "BILTEGIRATZEA"
+
+msgid "Reloaded the games list..."
+msgstr "Joko-zerrenda berriro kargatu da..."
+
+msgid "Please check the logs."
+msgstr "Begiratu erregistroak."
+
+msgid "Adding drive to ignore list..."
+msgstr "Unitatea baztertuen zerrendara gehitzen..."
+
+msgid "GAME DRIVE DETECTED"
+msgstr "JOKO-UNITATEA HAUTEMAN DA"
+
+msgid "DEVICE"
+msgstr "GAILUA"
+
+msgid "MODEL"
+msgstr "MODELOA"
+
+msgid "SIZE"
+msgstr "TAMAINA"
+
+msgid "MOUNT"
+msgstr "MUNTATZE-PUNTUA"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Unitatearen partizio honetako jokoak orain bateratu?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Hurrengo abiarazteetan ere aplikatuko da)"
+
+msgid "Merge requested... Please wait."
+msgstr "Bateratzea eskatu da... Itxaron, mesedez."
+
+msgid "MERGE FAILED"
+msgstr "BATERATZEAK HUTS EGIN DU"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "EZ, BAZTERTU ORAINGOAN"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "EZ, BAZTERTU BETIRAKO"
+
+msgid "YES, MERGE DRIVE"
+msgstr "BAI, BATERATU UNITATEA"
+
+msgid "N/A"
+msgstr "E/E"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "UNITATE BERRIA HAUTEMAN DA"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Unitate hau formateatu eta jokoak gordetzeko prestatu?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(DAUDEN DATU GUZTIAK EZABATUKO DIRA)"
+
+msgid "Starting format process..."
+msgstr "Formateatze-prozesua abiarazten..."
+
+msgid "FORMAT FAILED"
+msgstr "FORMATEATZEAK HUTS EGIN DU"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "BAI, FORMATEATU ETA BATERATU"
+
+msgid "NO, IGNORE"
+msgstr "EZ, BAZTERTU"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "BILDUMA AUTOMATIKOAK"
@@ -2951,9 +3038,6 @@ msgstr "WIFI SSID-a"
 msgid "WIFI KEY"
 msgstr "WIFI GAKOA"
 
-msgid "N/A"
-msgstr "E/E"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI-a AKTIBATUTA"
 
@@ -3270,72 +3354,6 @@ msgstr "Bilatzen..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Bateria"
-
-msgid "Reloaded the games list..."
-msgstr "Joko-zerrenda berriro kargatu da..."
-
-msgid "Please check the logs."
-msgstr "Begiratu erregistroak."
-
-msgid "Adding drive to ignore list..."
-msgstr "Unitatea baztertuen zerrendara gehitzen..."
-
-msgid "GAME DRIVE DETECTED"
-msgstr "JOKO-UNITATEA HAUTEMAN DA"
-
-msgid "DEVICE"
-msgstr "GAILUA"
-
-msgid "MODEL"
-msgstr "MODELOA"
-
-msgid "SIZE"
-msgstr "TAMAINA"
-
-msgid "MOUNT"
-msgstr "MUNTATZE-PUNTUA"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Unitatearen partizio honetako jokoak orain bateratu?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Hurrengo abiarazteetan ere aplikatuko da)"
-
-msgid "Merge requested... Please wait."
-msgstr "Bateratzea eskatu da... Itxaron, mesedez."
-
-msgid "MERGE FAILED"
-msgstr "BATERATZEAK HUTS EGIN DU"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "EZ, BAZTERTU ORAINGOAN"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "EZ, BAZTERTU BETIRAKO"
-
-msgid "YES, MERGE DRIVE"
-msgstr "BAI, BATERATU UNITATEA"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "UNITATE BERRIA HAUTEMAN DA"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Unitate hau formateatu eta jokoak gordetzeko prestatu?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(DAUDEN DATU GUZTIAK EZABATUKO DIRA)"
-
-msgid "Starting format process..."
-msgstr "Formateatze-prozesua abiarazten..."
-
-msgid "FORMAT FAILED"
-msgstr "FORMATEATZEAK HUTS EGIN DU"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "BAI, FORMATEATU ETA BATERATU"
-
-msgid "NO, IGNORE"
-msgstr "EZ, BAZTERTU"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

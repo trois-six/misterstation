@@ -2194,8 +2194,14 @@ msgstr "SCRAPEN NAAR"
 msgid "SHORT NAME"
 msgstr "KORTE NAAM"
 
+msgid "COMMUNITY RATING"
+msgstr "COMMUNITY BEOORDELING"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "FANART"
 
 msgid "BEZEL (16:9)"
 msgstr "Schermrand (16:9)"
@@ -2208,6 +2214,9 @@ msgstr "MAP"
 
 msgid "MANUAL"
 msgstr "HANDLEIDING"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "INSTELLINGEN PAD-TO-KEY"
 
 msgid "MANUAL SCRAPE"
 msgstr "HANDMATIG SCRAPEN"
@@ -2226,6 +2235,18 @@ msgstr "CLIENT ID"
 
 msgid "CLIENT SECRET"
 msgstr "CLIENT SECRET"
+
+msgid "ACCOUNTS"
+msgstr "ACCOUNTS"
+
+msgid "SCRAPING DATABASE"
+msgstr "SCRAPE DATABASE"
+
+msgid "SOURCE"
+msgstr "BRON"
+
+msgid "FILTERS"
+msgstr "FILTERS"
 
 #. Batocera: START
 msgid "start"
@@ -2467,9 +2488,6 @@ msgstr "WI-FI NETWERKEN ZOEKEN"
 msgid "refresh"
 msgstr "vernieuw"
 
-msgid "ACCOUNTS"
-msgstr "ACCOUNTS"
-
 msgid "SHOW CLOCK"
 msgstr "TOON KLOK"
 
@@ -2508,6 +2526,75 @@ msgstr "BEVEILIGING"
 
 msgid "STORAGE"
 msgstr "OPSLAG"
+
+msgid "Reloaded the games list..."
+msgstr "De spellijst is opnieuw geladen…"
+
+msgid "Please check the logs."
+msgstr "Controleer de logbestanden."
+
+msgid "Adding drive to ignore list..."
+msgstr "Schijf toevoegen aan de negeerlijst…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "SPEL SCHIJF GEDETECTEERD"
+
+msgid "DEVICE"
+msgstr "APPARAAT"
+
+msgid "MODEL"
+msgstr "MODEL"
+
+msgid "SIZE"
+msgstr "GROOTTE"
+
+msgid "MOUNT"
+msgstr "KOPPEL"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Spellen van deze schijfpartitie nu samenvoegen?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Dit geldt ook voor toekomstige boots)"
+
+msgid "Merge requested... Please wait."
+msgstr "Samenvoeging aangevraagd… Even geduld alstublieft."
+
+msgid "MERGE FAILED"
+msgstr "SAMENVOEGING MISLUKT"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NEE, NEGEER DEZE KEER"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NEE, NEGEER ALTIJD"
+
+msgid "YES, MERGE DRIVE"
+msgstr "JA, DRIVE SAMENVOEGEN"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NIEUWE SCHIJF GEDETECTEERD"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Deze schijf formatteren en voorbereiden voor spelopslag?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(ALLE BESTAANDE DATA ZAL WORDEN VERWIJDERD)"
+
+msgid "Starting format process..."
+msgstr "Het formatteringsproces wordt gestart…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMATTEREN MISLUKT"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "JA, OPMAKEN & SAMENVOEGEN"
+
+msgid "NO, IGNORE"
+msgstr "NEE, NEGEER"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "AUTOMATISCHE COLLECTIES"
@@ -2944,9 +3031,6 @@ msgstr "WIFI KEY"
 msgid "WIFI COUNTRY"
 msgstr "WIFI LAND"
 
-msgid "N/A"
-msgstr "N/A"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI IS INGESCHAKELD"
 
@@ -3264,72 +3348,6 @@ msgstr "Zoeken..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batterij"
-
-msgid "Reloaded the games list..."
-msgstr "De spellijst is opnieuw geladen…"
-
-msgid "Please check the logs."
-msgstr "Controleer de logbestanden."
-
-msgid "Adding drive to ignore list..."
-msgstr "Schijf toevoegen aan de negeerlijst…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "SPEL SCHIJF GEDETECTEERD"
-
-msgid "DEVICE"
-msgstr "APPARAAT"
-
-msgid "MODEL"
-msgstr "MODEL"
-
-msgid "SIZE"
-msgstr "GROOTTE"
-
-msgid "MOUNT"
-msgstr "KOPPEL"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Spellen van deze schijfpartitie nu samenvoegen?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Dit geldt ook voor toekomstige boots)"
-
-msgid "Merge requested... Please wait."
-msgstr "Samenvoeging aangevraagd… Even geduld alstublieft."
-
-msgid "MERGE FAILED"
-msgstr "SAMENVOEGING MISLUKT"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NEE, NEGEER DEZE KEER"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NEE, NEGEER ALTIJD"
-
-msgid "YES, MERGE DRIVE"
-msgstr "JA, DRIVE SAMENVOEGEN"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "NIEUWE SCHIJF GEDETECTEERD"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Deze schijf formatteren en voorbereiden voor spelopslag?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(ALLE BESTAANDE DATA ZAL WORDEN VERWIJDERD)"
-
-msgid "Starting format process..."
-msgstr "Het formatteringsproces wordt gestart…"
-
-msgid "FORMAT FAILED"
-msgstr "FORMATTEREN MISLUKT"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "JA, OPMAKEN & SAMENVOEGEN"
-
-msgid "NO, IGNORE"
-msgstr "NEE, NEGEER"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

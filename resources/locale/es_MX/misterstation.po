@@ -2149,13 +2149,13 @@ msgid "SCRAPING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr "LA OBTENCIÓN DE INFORMACIÓN ESTÁ EN CURSO. ¿DESEAS DETENERLA?"
 
 msgid "GAMES TO SCRAPE FOR"
-msgstr "JUEGOS PARA OBTENER INFORMACIÓN"
+msgstr "JUEGOS A ESCRAPEAR"
 
 msgid "GAMES MISSING ANY MEDIA"
-msgstr "JUEGOS A LOS QUE LES FALTA ALGÚN MEDIO"
+msgstr "JUEGOS CON ALGÚN MEDIO AUSENTE"
 
 msgid "GAMES MISSING ALL MEDIA"
-msgstr "JUEGOS A LOS QUE LES FALTAN TODOS LOS MEDIOS"
+msgstr "JUEGOS SIN NINGÚN MEDIO"
 
 msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "IGNORAR LOS JUEGOS CUYA INFORMACIÓN SE OBTUVO RECIENTEMENTE"
@@ -2164,10 +2164,10 @@ msgid "TITLE SCREENSHOT"
 msgstr "CAPTURA DE LA PANTALLA DE TÍTULO"
 
 msgid "MIX V1"
-msgstr "COMPOSICIÓN V1"
+msgstr "MIX V1"
 
 msgid "MIX V2"
-msgstr "COMPOSICIÓN V2"
+msgstr "MIX V2"
 
 msgid "BOX 2D"
 msgstr "CARÁTULA 2D"
@@ -2214,8 +2214,14 @@ msgstr "OBTENER"
 msgid "SHORT NAME"
 msgstr "NOMBRE CORTO"
 
+msgid "COMMUNITY RATING"
+msgstr "VALORACIÓN DE LA COMUNIDAD"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "FANART"
 
 msgid "BEZEL (16:9)"
 msgstr "MARCO DECORATIVO (16:9)"
@@ -2228,6 +2234,9 @@ msgstr "MAPA"
 
 msgid "MANUAL"
 msgstr "MANUAL DE INSTRUCCIONES"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "CONFIGURACIÓN DE MANDO A TECLADO"
 
 msgid "MANUAL SCRAPE"
 msgstr "BÚSQUEDA MANUAL DE INFORMACIÓN"
@@ -2246,6 +2255,18 @@ msgstr "ID DE CLIENTE"
 
 msgid "CLIENT SECRET"
 msgstr "CLAVE SECRETA DEL CLIENTE"
+
+msgid "ACCOUNTS"
+msgstr "CUENTAS"
+
+msgid "SCRAPING DATABASE"
+msgstr "BASE DE DATOS DE INFORMACIÓN DE JUEGOS"
+
+msgid "SOURCE"
+msgstr "FUENTE"
+
+msgid "FILTERS"
+msgstr "FILTROS"
 
 #. Batocera: START
 msgid "start"
@@ -2487,9 +2508,6 @@ msgstr "BUSCANDO REDES WI-FI"
 msgid "refresh"
 msgstr "actualizar"
 
-msgid "ACCOUNTS"
-msgstr "CUENTAS"
-
 msgid "SHOW CLOCK"
 msgstr "MOSTRAR RELOJ"
 
@@ -2528,6 +2546,75 @@ msgstr "SEGURIDAD"
 
 msgid "STORAGE"
 msgstr "ALMACENAMIENTO"
+
+msgid "Reloaded the games list..."
+msgstr "Se ha vuelto a cargar la lista de juegos..."
+
+msgid "Please check the logs."
+msgstr "Consulta los registros para obtener más información."
+
+msgid "Adding drive to ignore list..."
+msgstr "Añadiendo la unidad a la lista de exclusión..."
+
+msgid "GAME DRIVE DETECTED"
+msgstr "UNIDAD DE JUEGOS DETECTADA"
+
+msgid "DEVICE"
+msgstr "DISPOSITIVO"
+
+msgid "MODEL"
+msgstr "MODELO"
+
+msgid "SIZE"
+msgstr "TAMAÑO"
+
+msgid "MOUNT"
+msgstr "PUNTO DE MONTAJE"
+
+msgid "Merge games from this drive partition now?"
+msgstr "¿Deseas combinar ahora los juegos de esta partición de la unidad?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Este cambio también se aplicará en futuros arranques)"
+
+msgid "Merge requested... Please wait."
+msgstr "Combinación solicitada... Espera, por favor."
+
+msgid "MERGE FAILED"
+msgstr "ERROR AL COMBINAR"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NO, IGNORAR ESTA VEZ"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NO, IGNORAR SIEMPRE"
+
+msgid "YES, MERGE DRIVE"
+msgstr "SÍ, COMBINAR UNIDAD"
+
+msgid "N/A"
+msgstr "NO DISPONIBLE"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "NUEVA UNIDAD DETECTADA"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "¿Deseas formatear y preparar esta unidad para almacenar juegos?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(SE BORRARÁN TODOS LOS DATOS EXISTENTES)"
+
+msgid "Starting format process..."
+msgstr "Iniciando el proceso de formateo..."
+
+msgid "FORMAT FAILED"
+msgstr "ERROR AL FORMATEAR"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "SÍ, FORMATEAR Y COMBINAR"
+
+msgid "NO, IGNORE"
+msgstr "NO, IGNORAR"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "COLECCIONES AUTOMÁTICAS"
@@ -2957,9 +3044,6 @@ msgstr "SSID O NOMBRE DE LA WIFI"
 msgid "WIFI KEY"
 msgstr "CLAVE WIFI"
 
-msgid "N/A"
-msgstr "NO DISPONIBLE"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI ACTIVADO"
 
@@ -3279,72 +3363,6 @@ msgstr "Buscando..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Batería"
-
-msgid "Reloaded the games list..."
-msgstr "Se ha vuelto a cargar la lista de juegos..."
-
-msgid "Please check the logs."
-msgstr "Consulta los registros para obtener más información."
-
-msgid "Adding drive to ignore list..."
-msgstr "Añadiendo la unidad a la lista de exclusión..."
-
-msgid "GAME DRIVE DETECTED"
-msgstr "UNIDAD DE JUEGOS DETECTADA"
-
-msgid "DEVICE"
-msgstr "DISPOSITIVO"
-
-msgid "MODEL"
-msgstr "MODELO"
-
-msgid "SIZE"
-msgstr "TAMAÑO"
-
-msgid "MOUNT"
-msgstr "PUNTO DE MONTAJE"
-
-msgid "Merge games from this drive partition now?"
-msgstr "¿Deseas combinar ahora los juegos de esta partición de la unidad?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Este cambio también se aplicará en futuros arranques)"
-
-msgid "Merge requested... Please wait."
-msgstr "Combinación solicitada... Espera, por favor."
-
-msgid "MERGE FAILED"
-msgstr "ERROR AL COMBINAR"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NO, IGNORAR ESTA VEZ"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NO, IGNORAR SIEMPRE"
-
-msgid "YES, MERGE DRIVE"
-msgstr "SÍ, COMBINAR UNIDAD"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "NUEVA UNIDAD DETECTADA"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "¿Deseas formatear y preparar esta unidad para almacenar juegos?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(SE BORRARÁN TODOS LOS DATOS EXISTENTES)"
-
-msgid "Starting format process..."
-msgstr "Iniciando el proceso de formateo..."
-
-msgid "FORMAT FAILED"
-msgstr "ERROR AL FORMATEAR"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "SÍ, FORMATEAR Y COMBINAR"
-
-msgid "NO, IGNORE"
-msgstr "NO, IGNORAR"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

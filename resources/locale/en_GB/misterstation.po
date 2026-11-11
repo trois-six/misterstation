@@ -1906,8 +1906,14 @@ msgstr "SCRAPE FOR"
 msgid "SHORT NAME"
 msgstr "SHORT NAME"
 
+msgid "COMMUNITY RATING"
+msgstr "COMMUNITY RATING"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "FANART"
 
 msgid "BEZEL (16:9)"
 msgstr "BEZEL (16:9)"
@@ -1920,6 +1926,21 @@ msgstr "MAP"
 
 msgid "MANUAL"
 msgstr "MANUAL"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "PADTOKEY SETTINGS"
+
+msgid "ACCOUNTS"
+msgstr "ACCOUNTS"
+
+msgid "SCRAPING DATABASE"
+msgstr "SCRAPING DATABASE"
+
+msgid "SOURCE"
+msgstr "SOURCE"
+
+msgid "FILTERS"
+msgstr "FILTERS"
 
 #. Batocera: START
 msgid "start"
@@ -2140,9 +2161,6 @@ msgstr "SEARCHING WI-FI NETWORKS"
 msgid "refresh"
 msgstr "refresh"
 
-msgid "ACCOUNTS"
-msgstr "ACCOUNTS"
-
 msgid "SHOW CLOCK"
 msgstr "SHOW CLOCK"
 
@@ -2178,6 +2196,10 @@ msgstr "SECURITY"
 
 msgid "STORAGE"
 msgstr "STORAGE"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Model"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "AUTOMATIC COLLECTIONS"
@@ -2855,10 +2877,6 @@ msgstr "Searching..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Battery"
-
-#. Batocera: Model
-msgid "MODEL"
-msgstr "Model"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

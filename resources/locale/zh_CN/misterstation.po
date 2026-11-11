@@ -2515,8 +2515,14 @@ msgstr "抓取数据"
 msgid "SHORT NAME"
 msgstr "短名称"
 
+msgid "COMMUNITY RATING"
+msgstr "社区评分"
+
 msgid "VIDEO"
 msgstr "视频"
+
+msgid "FANART"
+msgstr "同人"
 
 msgid "BEZEL (16:9)"
 msgstr "遮罩（16:9）"
@@ -2529,6 +2535,9 @@ msgstr "地图"
 
 msgid "MANUAL"
 msgstr "手册"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "按键设置"
 
 msgid "MANUAL SCRAPE"
 msgstr "手动刮削"
@@ -2550,6 +2559,18 @@ msgstr "客户端密钥"
 
 msgid "HFSDB"
 msgstr "HFSDB"
+
+msgid "ACCOUNTS"
+msgstr "账户"
+
+msgid "SCRAPING DATABASE"
+msgstr "正在抓取数据库"
+
+msgid "SOURCE"
+msgstr "来源"
+
+msgid "FILTERS"
+msgstr "筛选器"
 
 #. Batocera: START
 msgid "start"
@@ -2839,9 +2860,6 @@ msgstr "正在查询WI-FI网络"
 msgid "refresh"
 msgstr "刷新"
 
-msgid "ACCOUNTS"
-msgstr "账户"
-
 msgid "SHOW CLOCK"
 msgstr "显示时钟"
 
@@ -2892,6 +2910,75 @@ msgstr "日期和时间"
 
 msgid "UPDATES"
 msgstr "更新"
+
+msgid "Reloaded the games list..."
+msgstr "已重新加载游戏列表…"
+
+msgid "Please check the logs."
+msgstr "请检查日志."
+
+msgid "Adding drive to ignore list..."
+msgstr "将驱动器添加到忽略列表中…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "检测到游戏驱动器"
+
+msgid "DEVICE"
+msgstr "设备"
+
+msgid "MODEL"
+msgstr "型号"
+
+msgid "SIZE"
+msgstr "大小"
+
+msgid "MOUNT"
+msgstr "安装"
+
+msgid "Merge games from this drive partition now?"
+msgstr "现在从这个驱动器分区合并游戏吗?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(这也将适用于未来的启动)"
+
+msgid "Merge requested... Please wait."
+msgstr "合并请求中… 请稍候."
+
+msgid "MERGE FAILED"
+msgstr "合并失败"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "否, 这次忽略"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "否, 永远忽略"
+
+msgid "YES, MERGE DRIVE"
+msgstr "是的，合并驱动器"
+
+msgid "N/A"
+msgstr "N/A"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "检测到新驱动器"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "是否格式化并将此硬盘用于游戏存储?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(所有现有数据将被清除)"
+
+msgid "Starting format process..."
+msgstr "正在启动格式化进程…"
+
+msgid "FORMAT FAILED"
+msgstr "格式化失败"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "是, 格式化并合并"
+
+msgid "NO, IGNORE"
+msgstr "否, 忽略"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "自动归类合辑"
@@ -3322,9 +3409,6 @@ msgstr "WiFi 密码"
 
 msgid "WIFI COUNTRY"
 msgstr "WIFI国家代码"
-
-msgid "N/A"
-msgstr "N/A"
 
 msgid "WIFI ENABLED"
 msgstr "WiFi 已启用"
@@ -4738,72 +4822,6 @@ msgid ""
 msgstr ""
 "无法保存 MAC 地址：\n"
 "{}"
-
-msgid "Reloaded the games list..."
-msgstr "已重新加载游戏列表…"
-
-msgid "Please check the logs."
-msgstr "请检查日志."
-
-msgid "Adding drive to ignore list..."
-msgstr "将驱动器添加到忽略列表中…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "检测到游戏驱动器"
-
-msgid "DEVICE"
-msgstr "设备"
-
-msgid "MODEL"
-msgstr "型号"
-
-msgid "SIZE"
-msgstr "大小"
-
-msgid "MOUNT"
-msgstr "安装"
-
-msgid "Merge games from this drive partition now?"
-msgstr "现在从这个驱动器分区合并游戏吗?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(这也将适用于未来的启动)"
-
-msgid "Merge requested... Please wait."
-msgstr "合并请求中… 请稍候."
-
-msgid "MERGE FAILED"
-msgstr "合并失败"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "否, 这次忽略"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "否, 永远忽略"
-
-msgid "YES, MERGE DRIVE"
-msgstr "是的，合并驱动器"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "检测到新驱动器"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "是否格式化并将此硬盘用于游戏存储?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(所有现有数据将被清除)"
-
-msgid "Starting format process..."
-msgstr "正在启动格式化进程…"
-
-msgid "FORMAT FAILED"
-msgstr "格式化失败"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "是, 格式化并合并"
-
-msgid "NO, IGNORE"
-msgstr "否, 忽略"
 
 msgid "{} FREE OF {}"
 msgstr "可用 {}，共 {}"

@@ -1961,8 +1961,14 @@ msgstr "VYHLEDAT PRO"
 msgid "SHORT NAME"
 msgstr "KRÁTKÝ NÁZEV"
 
+msgid "COMMUNITY RATING"
+msgstr "HODNOCENÍ SPOLKU"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "UMĚNÍ FANOUŠKŮ"
 
 msgid "BEZEL (16:9)"
 msgstr "RÁMEČEK (16:9)"
@@ -1975,6 +1981,21 @@ msgstr "MAPA"
 
 msgid "MANUAL"
 msgstr "MANUÁL"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "NASTAVENÍ KLÁVES OVLADAČE"
+
+msgid "ACCOUNTS"
+msgstr "ÚČTY"
+
+msgid "SCRAPING DATABASE"
+msgstr "VYHLEDAT DATABÁZI"
+
+msgid "SOURCE"
+msgstr "ZDROJ"
+
+msgid "FILTERS"
+msgstr "FILTRY"
 
 #. Batocera: START
 msgid "start"
@@ -2210,9 +2231,6 @@ msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI"
 msgid "refresh"
 msgstr "obnovit"
 
-msgid "ACCOUNTS"
-msgstr "ÚČTY"
-
 msgid "SHOW CLOCK"
 msgstr "ZOBRAZIT HODINY"
 
@@ -2248,6 +2266,10 @@ msgstr "BEZPEČNOST"
 
 msgid "STORAGE"
 msgstr "ULOŽIŠTĚ"
+
+#. Batocera: Model
+msgid "MODEL"
+msgstr "Model"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "AUTOMATICKÉ SBÍRKY"
@@ -2938,10 +2960,6 @@ msgstr "Vyhledávání..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Baterie"
-
-#. Batocera: Model
-msgid "MODEL"
-msgstr "Model"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

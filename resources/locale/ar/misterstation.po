@@ -2152,10 +2152,10 @@ msgid "TITLE SCREENSHOT"
 msgstr "عنوان لقطة شاشة"
 
 msgid "MIX V1"
-msgstr "ميكس V1"
+msgstr "مكس 1"
 
 msgid "MIX V2"
-msgstr "ميكس V2"
+msgstr "مكس 2"
 
 msgid "BOX 2D"
 msgstr "صندوق ثنائي البعد"
@@ -2173,7 +2173,7 @@ msgid "BOX SOURCE"
 msgstr "مصدر الصندوق"
 
 msgid "HD WHEEL"
-msgstr "عجلة HD"
+msgstr "HD عجلة"
 
 msgid "WHEEL"
 msgstr "عجلة"
@@ -2202,8 +2202,14 @@ msgstr "جلب لـِ"
 msgid "SHORT NAME"
 msgstr "الاسم القصير"
 
+msgid "COMMUNITY RATING"
+msgstr "تقييم الجماهير"
+
 msgid "VIDEO"
 msgstr "فيديو"
+
+msgid "FANART"
+msgstr "تصاميم الهواة"
 
 msgid "BEZEL (16:9)"
 msgstr "الإطار المحيط (16:9)"
@@ -2216,6 +2222,9 @@ msgstr "خريطة"
 
 msgid "MANUAL"
 msgstr "الكتيب"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "إعدادات وحدة التحكم إلى لوحة المفاتيح"
 
 msgid "MANUAL SCRAPE"
 msgstr "جمع يدوي"
@@ -2234,6 +2243,18 @@ msgstr "معرف العميل"
 
 msgid "CLIENT SECRET"
 msgstr "كلمة سر العميل"
+
+msgid "ACCOUNTS"
+msgstr "حسابات"
+
+msgid "SCRAPING DATABASE"
+msgstr "جلب قاعدة البيانات"
+
+msgid "SOURCE"
+msgstr "المصدر"
+
+msgid "FILTERS"
+msgstr "تعديل فرز مجموعة ديناميكية"
 
 #. Batocera: START
 msgid "start"
@@ -2475,9 +2496,6 @@ msgstr "جارِ البحث عن شبكة WI-FI"
 msgid "refresh"
 msgstr "تحديث"
 
-msgid "ACCOUNTS"
-msgstr "حسابات"
-
 msgid "SHOW CLOCK"
 msgstr "عرض الساعة"
 
@@ -2516,6 +2534,75 @@ msgstr "الأمان"
 
 msgid "STORAGE"
 msgstr "التخزين"
+
+msgid "Reloaded the games list..."
+msgstr "تم إعادة تحميل قائمة الألعاب …"
+
+msgid "Please check the logs."
+msgstr "يرجى التحقق من السجلات."
+
+msgid "Adding drive to ignore list..."
+msgstr "جاري إضافة المحرك إلى قائمة التجاهل…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "تم اكتشاف محرك اللعبة"
+
+msgid "DEVICE"
+msgstr "الجهاز"
+
+msgid "MODEL"
+msgstr "الطراز"
+
+msgid "SIZE"
+msgstr "الحجم"
+
+msgid "MOUNT"
+msgstr "تركيب"
+
+msgid "Merge games from this drive partition now?"
+msgstr "هل تريد دمج الألعاب من قسم هذا المحرك الآن؟"
+
+msgid "(This will also apply on future boots)"
+msgstr "(سيتم تطبيق هذا أيضاً عند الإقلاع في المستقبل)"
+
+msgid "Merge requested... Please wait."
+msgstr "جاري طلب الدمج ...الرجاء الانتظار."
+
+msgid "MERGE FAILED"
+msgstr "فشل الدمج"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "لا، تجاهل هذه المرة"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "لا، تجاهل نهائياً"
+
+msgid "YES, MERGE DRIVE"
+msgstr "نعم، دمج المحرك"
+
+msgid "N/A"
+msgstr "غير متاح"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "تم اكتشاف محرك جديد"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "هل تريد تهيئة هذا المحرك وتجهيزه لتخزين الألعاب؟"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(سيتم محو جميع البيانات الموجودة)"
+
+msgid "Starting format process..."
+msgstr "بدء عملية التهيئة…"
+
+msgid "FORMAT FAILED"
+msgstr "فشلت التهيئة"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "نعم , تهيئة و دمج"
+
+msgid "NO, IGNORE"
+msgstr "لا , تجاهل"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "مجموعات تلقائية"
@@ -2943,9 +3030,6 @@ msgstr "اسم الشبكة"
 msgid "WIFI KEY"
 msgstr "كلمة سر الوايفاي"
 
-msgid "N/A"
-msgstr "غير متاح"
-
 msgid "WIFI ENABLED"
 msgstr "تم تفعيل الوايفاي"
 
@@ -3257,72 +3341,6 @@ msgstr "يبحث..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "البطارية"
-
-msgid "Reloaded the games list..."
-msgstr "تم إعادة تحميل قائمة الألعاب …"
-
-msgid "Please check the logs."
-msgstr "يرجى التحقق من السجلات."
-
-msgid "Adding drive to ignore list..."
-msgstr "جاري إضافة المحرك إلى قائمة التجاهل…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "تم اكتشاف محرك اللعبة"
-
-msgid "DEVICE"
-msgstr "الجهاز"
-
-msgid "MODEL"
-msgstr "الطراز"
-
-msgid "SIZE"
-msgstr "الحجم"
-
-msgid "MOUNT"
-msgstr "تركيب"
-
-msgid "Merge games from this drive partition now?"
-msgstr "هل تريد دمج الألعاب من قسم هذا المحرك الآن؟"
-
-msgid "(This will also apply on future boots)"
-msgstr "(سيتم تطبيق هذا أيضاً عند الإقلاع في المستقبل)"
-
-msgid "Merge requested... Please wait."
-msgstr "جاري طلب الدمج ...الرجاء الانتظار."
-
-msgid "MERGE FAILED"
-msgstr "فشل الدمج"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "لا، تجاهل هذه المرة"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "لا، تجاهل نهائياً"
-
-msgid "YES, MERGE DRIVE"
-msgstr "نعم، دمج المحرك"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "تم اكتشاف محرك جديد"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "هل تريد تهيئة هذا المحرك وتجهيزه لتخزين الألعاب؟"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(سيتم محو جميع البيانات الموجودة)"
-
-msgid "Starting format process..."
-msgstr "بدء عملية التهيئة…"
-
-msgid "FORMAT FAILED"
-msgstr "فشلت التهيئة"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "نعم , تهيئة و دمج"
-
-msgid "NO, IGNORE"
-msgstr "لا , تجاهل"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"

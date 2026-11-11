@@ -2515,8 +2515,14 @@ msgstr "スクレイプ <gamelist項目>"
 msgid "SHORT NAME"
 msgstr "短名"
 
+msgid "COMMUNITY RATING"
+msgstr "コミュニティの評価<rating>"
+
 msgid "VIDEO"
 msgstr "デモ動画<video>"
+
+msgid "FANART"
+msgstr "ファンアート画像<fanart>"
 
 msgid "BEZEL (16:9)"
 msgstr "ベゼル(16:9)<bezel>(decorationsフォルダにコピー)"
@@ -2529,6 +2535,9 @@ msgstr "マップ<map>"
 
 msgid "MANUAL"
 msgstr "マニュアル<manual>"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "パッドキー設定"
 
 msgid "MANUAL SCRAPE"
 msgstr "手動スクレイプ"
@@ -2550,6 +2559,18 @@ msgstr "隠しクライアント"
 
 msgid "HFSDB"
 msgstr "HFSDB"
+
+msgid "ACCOUNTS"
+msgstr "アカウント"
+
+msgid "SCRAPING DATABASE"
+msgstr "スクレイプ データベース選択"
+
+msgid "SOURCE"
+msgstr "ソース元"
+
+msgid "FILTERS"
+msgstr "フィルター"
 
 #. Batocera: START
 msgid "start"
@@ -2839,9 +2860,6 @@ msgstr "WI-FIネットワークの検索"
 msgid "refresh"
 msgstr "リフレッシュ更新"
 
-msgid "ACCOUNTS"
-msgstr "アカウント"
-
 msgid "SHOW CLOCK"
 msgstr "時間を表示"
 
@@ -2892,6 +2910,75 @@ msgstr "日付と時刻"
 
 msgid "UPDATES"
 msgstr "更新"
+
+msgid "Reloaded the games list..."
+msgstr "ゲームリストを再読み込みしました…"
+
+msgid "Please check the logs."
+msgstr "ログを確認してください"
+
+msgid "Adding drive to ignore list..."
+msgstr "無視リストにドライブを追加しています…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "ゲームドライブ検出"
+
+msgid "DEVICE"
+msgstr "デバイス"
+
+msgid "MODEL"
+msgstr "モデル"
+
+msgid "SIZE"
+msgstr "サイズ"
+
+msgid "MOUNT"
+msgstr "マウント"
+
+msgid "Merge games from this drive partition now?"
+msgstr "今すぐこのドライブからゲームをマージ(結合)しますか?"
+
+msgid "(This will also apply on future boots)"
+msgstr "（これは将来のブートにも適用されます）"
+
+msgid "Merge requested... Please wait."
+msgstr "ゲームを結合しています…お待ちください"
+
+msgid "MERGE FAILED"
+msgstr "マージに失敗"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "いいえ、今回は無視します"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "いいえ、永遠に無視します"
+
+msgid "YES, MERGE DRIVE"
+msgstr "はい、ドライブを結合します"
+
+msgid "N/A"
+msgstr "該当なし"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "ゲームドライブ検出"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "このドライブをフォーマットしてゲーム保存用に準備しますか?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "（既存のデータはすべて消去されます）"
+
+msgid "Starting format process..."
+msgstr "フォーマット処理を開始しています…"
+
+msgid "FORMAT FAILED"
+msgstr "フォーマットに失敗"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "はい、フォーマット、マージします"
+
+msgid "NO, IGNORE"
+msgstr "いいえ、無視します"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "個別表示コレクション"
@@ -3324,9 +3411,6 @@ msgstr "WIFI キー"
 
 msgid "WIFI COUNTRY"
 msgstr "WIFI 使用国"
-
-msgid "N/A"
-msgstr "該当なし"
 
 msgid "WIFI ENABLED"
 msgstr "WIFI が有効になりました"
@@ -4751,72 +4835,6 @@ msgid ""
 msgstr ""
 "MAC アドレスを保存できませんでした:\n"
 "{}"
-
-msgid "Reloaded the games list..."
-msgstr "ゲームリストを再読み込みしました…"
-
-msgid "Please check the logs."
-msgstr "ログを確認してください"
-
-msgid "Adding drive to ignore list..."
-msgstr "無視リストにドライブを追加しています…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "ゲームドライブ検出"
-
-msgid "DEVICE"
-msgstr "デバイス"
-
-msgid "MODEL"
-msgstr "モデル"
-
-msgid "SIZE"
-msgstr "サイズ"
-
-msgid "MOUNT"
-msgstr "マウント"
-
-msgid "Merge games from this drive partition now?"
-msgstr "今すぐこのドライブからゲームをマージ(結合)しますか?"
-
-msgid "(This will also apply on future boots)"
-msgstr "（これは将来のブートにも適用されます）"
-
-msgid "Merge requested... Please wait."
-msgstr "ゲームを結合しています…お待ちください"
-
-msgid "MERGE FAILED"
-msgstr "マージに失敗"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "いいえ、今回は無視します"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "いいえ、永遠に無視します"
-
-msgid "YES, MERGE DRIVE"
-msgstr "はい、ドライブを結合します"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "ゲームドライブ検出"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "このドライブをフォーマットしてゲーム保存用に準備しますか?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "（既存のデータはすべて消去されます）"
-
-msgid "Starting format process..."
-msgstr "フォーマット処理を開始しています…"
-
-msgid "FORMAT FAILED"
-msgstr "フォーマットに失敗"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "はい、フォーマット、マージします"
-
-msgid "NO, IGNORE"
-msgstr "いいえ、無視します"
 
 msgid "{} FREE OF {}"
 msgstr "空き {} / {}"

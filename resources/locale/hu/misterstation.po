@@ -2167,8 +2167,14 @@ msgstr "LEKÉRÉS"
 msgid "SHORT NAME"
 msgstr "RÖVID NÉV"
 
+msgid "COMMUNITY RATING"
+msgstr "KÖZÖSSÉGI ÉRTÉKELÉS"
+
 msgid "VIDEO"
 msgstr "VIDEO"
+
+msgid "FANART"
+msgstr "RAJONGÓI ALKOTÁS"
 
 msgid "BEZEL (16:9)"
 msgstr "KERET (16:9)"
@@ -2181,6 +2187,9 @@ msgstr "TÉRKÉP"
 
 msgid "MANUAL"
 msgstr "KÉZIKÖNYV"
+
+msgid "PADTOKEY SETTINGS"
+msgstr "PADTOKEY BEÁLLÍTÁSOK"
 
 msgid "MANUAL SCRAPE"
 msgstr "KÉZI KAPIRGÁLÁS"
@@ -2199,6 +2208,18 @@ msgstr "KLIENS ID"
 
 msgid "CLIENT SECRET"
 msgstr "KLIENS JELSZÓ"
+
+msgid "ACCOUNTS"
+msgstr "FIÓKOK"
+
+msgid "SCRAPING DATABASE"
+msgstr "LEKÉRŐ ADATBÁZIS"
+
+msgid "SOURCE"
+msgstr "FORRÁS"
+
+msgid "FILTERS"
+msgstr "SZŰRŐK"
 
 #. Batocera: START
 msgid "start"
@@ -2440,9 +2461,6 @@ msgstr "WI-FI HÁLÓZAT KERESÉSE"
 msgid "refresh"
 msgstr "frissítés"
 
-msgid "ACCOUNTS"
-msgstr "FIÓKOK"
-
 msgid "SHOW CLOCK"
 msgstr "ÓRA MEGJELENÍTÉSE"
 
@@ -2478,6 +2496,72 @@ msgstr "BIZTONSÁG"
 
 msgid "STORAGE"
 msgstr "TÁROLÓ"
+
+msgid "Reloaded the games list..."
+msgstr "Újratöltöttem a játékok listáját…"
+
+msgid "Please check the logs."
+msgstr "Kérlek, ellenőrizd a naplókat."
+
+msgid "Adding drive to ignore list..."
+msgstr "Meghajtó hozzáadása a tiltólistához…"
+
+msgid "GAME DRIVE DETECTED"
+msgstr "JÁTÉKMEGHAJTÓ ÉSZLELVE"
+
+msgid "DEVICE"
+msgstr "MEGHAJTÓ"
+
+msgid "MODEL"
+msgstr "MODELL"
+
+msgid "SIZE"
+msgstr "MÉRET"
+
+msgid "MOUNT"
+msgstr "FELCSATOLÁS"
+
+msgid "Merge games from this drive partition now?"
+msgstr "Játékok egyesítése erről a meghajtópartícióról most?"
+
+msgid "(This will also apply on future boots)"
+msgstr "(Ez a jövőbeli indításokra is vonatkozik)"
+
+msgid "Merge requested... Please wait."
+msgstr "Egyesítés kérése megtörtént… Kérjük, várjon."
+
+msgid "MERGE FAILED"
+msgstr "EGYESÍTÉS SIKERTELEN"
+
+msgid "NO, IGNORE THIS TIME"
+msgstr "NEM, EZUTÁN FELEJTSD EL"
+
+msgid "NO, IGNORE FOREVER"
+msgstr "NEM, ÖRÖKKÉ FIGYELMEN KÍVÜL"
+
+msgid "N/A"
+msgstr "Ismeretlen"
+
+msgid "NEW DRIVE DETECTED"
+msgstr "ÚJ MEGHAJTÓ ÉRZÉKELVE"
+
+msgid "Format and prepare this drive for game storage?"
+msgstr "Formatálni és előkészíteni ezt a meghajtót játékok tárolására?"
+
+msgid "(ALL EXISTING DATA WILL BE ERASED)"
+msgstr "(MINDEN MEGLÉVŐ ADAT TÖRLŐDIK)"
+
+msgid "Starting format process..."
+msgstr "Formatálási folyamat indítása…"
+
+msgid "FORMAT FAILED"
+msgstr "FORMATÁLÁS SIKERTELEN"
+
+msgid "YES, FORMAT & MERGE"
+msgstr "IGEN, FORMÁZÁS ÉS EGYESÍTÉS"
+
+msgid "NO, IGNORE"
+msgstr "NEM, FIGYELMEN KÍVÜL HAGY"
 
 msgid "AUTOMATIC COLLECTIONS"
 msgstr "AUTOMATIKUS GYŰJTEMÉNY"
@@ -2916,9 +3000,6 @@ msgstr "WIFI JELSZÓ"
 msgid "WIFI COUNTRY"
 msgstr "WIFI ORSZÁG"
 
-msgid "N/A"
-msgstr "Ismeretlen"
-
 msgid "WIFI ENABLED"
 msgstr "WIFI ENGEDÉLYEZVE"
 
@@ -3236,69 +3317,6 @@ msgstr "Keresés..."
 #. Batocera: Battery
 msgid "BATTERY"
 msgstr "Akkumulátor"
-
-msgid "Reloaded the games list..."
-msgstr "Újratöltöttem a játékok listáját…"
-
-msgid "Please check the logs."
-msgstr "Kérlek, ellenőrizd a naplókat."
-
-msgid "Adding drive to ignore list..."
-msgstr "Meghajtó hozzáadása a tiltólistához…"
-
-msgid "GAME DRIVE DETECTED"
-msgstr "JÁTÉKMEGHAJTÓ ÉSZLELVE"
-
-msgid "DEVICE"
-msgstr "MEGHAJTÓ"
-
-msgid "MODEL"
-msgstr "MODELL"
-
-msgid "SIZE"
-msgstr "MÉRET"
-
-msgid "MOUNT"
-msgstr "FELCSATOLÁS"
-
-msgid "Merge games from this drive partition now?"
-msgstr "Játékok egyesítése erről a meghajtópartícióról most?"
-
-msgid "(This will also apply on future boots)"
-msgstr "(Ez a jövőbeli indításokra is vonatkozik)"
-
-msgid "Merge requested... Please wait."
-msgstr "Egyesítés kérése megtörtént… Kérjük, várjon."
-
-msgid "MERGE FAILED"
-msgstr "EGYESÍTÉS SIKERTELEN"
-
-msgid "NO, IGNORE THIS TIME"
-msgstr "NEM, EZUTÁN FELEJTSD EL"
-
-msgid "NO, IGNORE FOREVER"
-msgstr "NEM, ÖRÖKKÉ FIGYELMEN KÍVÜL"
-
-msgid "NEW DRIVE DETECTED"
-msgstr "ÚJ MEGHAJTÓ ÉRZÉKELVE"
-
-msgid "Format and prepare this drive for game storage?"
-msgstr "Formatálni és előkészíteni ezt a meghajtót játékok tárolására?"
-
-msgid "(ALL EXISTING DATA WILL BE ERASED)"
-msgstr "(MINDEN MEGLÉVŐ ADAT TÖRLŐDIK)"
-
-msgid "Starting format process..."
-msgstr "Formatálási folyamat indítása…"
-
-msgid "FORMAT FAILED"
-msgstr "FORMATÁLÁS SIKERTELEN"
-
-msgid "YES, FORMAT & MERGE"
-msgstr "IGEN, FORMÁZÁS ÉS EGYESÍTÉS"
-
-msgid "NO, IGNORE"
-msgstr "NEM, FIGYELMEN KÍVÜL HAGY"
 
 #. Batocera: Temperature
 msgid "TEMPERATURE"
