@@ -254,6 +254,10 @@ pub struct GuiSettings {
     on_finalize: FinalizeFunc,
     /// `mCloseButton` (Batocera): the button closing every menu.
     close_button: String,
+    /// Whether the help bar shows the menu's prompts before BACK and
+    /// CLOSE (a few Batocera screens override `getHelpPrompts` with only
+    /// these two).
+    menu_help_prompts: bool,
     /// `mVariableMap` (Batocera).
     #[cfg(test)]
     variables: HashMap<String, bool>,
@@ -291,6 +295,7 @@ impl GuiSettings {
             save_funcs,
             on_finalize,
             close_button: "start".to_owned(),
+            menu_help_prompts: true,
             #[cfg(test)]
             variables: HashMap::new(),
         };
@@ -306,10 +311,7 @@ impl GuiSettings {
         }
 
         if custom_button != "-----" {
-            let on_finalize = gui.on_finalize.clone();
-            gui.menu
-                .borrow_mut()
-                .add_button(tr("BACK"), "go back", move || close_gui(id, &on_finalize));
+            gui.add_back_button();
         }
 
         gui.set_size(
@@ -334,6 +336,34 @@ impl GuiSettings {
     /// `close` (Batocera): saves, runs the finalize function, closes.
     pub fn close(&self) {
         close_gui(self.base.id(), &self.on_finalize);
+    }
+
+    /// `close` for the callbacks (ES's lambdas keeping the
+    /// `GuiSettings*`): saves, runs the finalize function, closes.
+    pub fn close_handle(&self) -> Rc<dyn Fn()> {
+        let id = self.base.id();
+        let on_finalize = self.on_finalize.clone();
+        Rc::new(move || close_gui(id, &on_finalize))
+    }
+
+    /// `mMenu.addButton(_("BACK"), _("go back"), [this] { close(); })`.
+    pub fn add_back_button(&mut self) {
+        let close = self.close_handle();
+        self.menu
+            .borrow_mut()
+            .add_button(tr("BACK"), "go back", move || close());
+    }
+
+    /// `mMenu.clearButtons()` (Batocera).
+    pub fn clear_buttons(&mut self) {
+        self.menu.borrow_mut().clear_buttons();
+    }
+
+    /// Whether the help bar shows the menu's prompts (`true` by default);
+    /// `false` leaves only BACK and CLOSE, as the Batocera screens whose
+    /// `getHelpPrompts` gives only these.
+    pub fn set_menu_help_prompts(&mut self, show: bool) {
+        self.menu_help_prompts = show;
     }
 
     /// The `GuiSettings*` ES's lambdas keep to call `save()`.
@@ -864,7 +894,6 @@ impl GuiSettings {
     }
 
     /// `getTabIndex` (Batocera).
-    #[cfg(test)]
     pub fn get_tab_index(&self) -> i32 {
         self.menu.borrow().get_tab_index()
     }
@@ -912,7 +941,11 @@ impl GuiComponent for GuiSettings {
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
-        let mut prompts = self.menu.borrow_mut().get_help_prompts();
+        let mut prompts = if self.menu_help_prompts {
+            self.menu.borrow_mut().get_help_prompts()
+        } else {
+            Vec::new()
+        };
 
         prompts.push((
             crate::core::input_config::button_back().to_owned(),
