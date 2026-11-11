@@ -585,11 +585,35 @@ fn named_dynamic_collection_opens_its_filters() {
     set_defaults();
 }
 
+/// Off a Batocera installation the defaults are ES's order (owner's
+/// decision of 2026-11-11): SORT SYSTEMS shows NO, and closing the menu
+/// untouched writes no sort.
+#[test]
+fn the_system_sort_shows_es_order_by_default() {
+    let env = Env::new();
+    set_defaults();
+    // left at its default
+    settings::set_string_unless_default("SortSystems", "", "");
+    window::push_gui(gui_component::make(
+        GuiCollectionSystemsOptions::with_manager_data(data(None, &[])),
+    ));
+    window::flush_deferred();
+    with_top(|g: &GuiCollectionSystemsOptions| {
+        assert_eq!(options::<String>(g.menu(), 6).1, strings(&[""]));
+    });
+    env.press(KEY_B);
+    assert_eq!(settings::get_string("SortSystems"), "");
+    assert!(calls().is_empty());
+    assert!(!env.settings_file().contains("\"SortSystems\""));
+    set_defaults();
+}
+
 #[test]
 fn an_unoffered_system_sort_survives_closing() {
     let env = Env::new();
     set_defaults();
-    // the default sort, without the system metadata that offers it
+    // a sort chosen (Batocera's default, ES's order being the default off
+    // a Batocera installation), without the system metadata that offers it
     settings::set_string("SortSystems", "manufacturer");
     window::push_gui(gui_component::make(
         GuiCollectionSystemsOptions::with_manager_data(data(None, &[])),
@@ -604,7 +628,11 @@ fn an_unoffered_system_sort_survives_closing() {
     // nothing changed: the sort is kept and nothing is reloaded
     assert_eq!(settings::get_string("SortSystems"), "manufacturer");
     assert!(calls().is_empty());
-    assert!(!env.settings_file().contains("SortSystems"));
+    // saved as the user's value it is, not as NO
+    assert!(
+        env.settings_file()
+            .contains("<string name=\"SortSystems\" value=\"manufacturer\" />")
+    );
 
     // a sort picked is saved
     window::push_gui(gui_component::make(

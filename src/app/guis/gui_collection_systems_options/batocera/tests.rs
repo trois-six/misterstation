@@ -200,8 +200,9 @@ fn no_custom_collection_no_row() {
 fn closing_untouched_changes_nothing() {
     let env = Env::new();
     defaults();
-    // the default sort without system metadata, a start system that is not
-    // listed (hidden)
+    // Batocera's default sort without system metadata (a value of its own
+    // off a Batocera installation, where these tests run), a start system
+    // that is not listed (hidden)
     settings::set_string("SortSystems", "manufacturer");
     settings::set_string("StartupSystem", "psx");
     push(data(None, &[]));
@@ -223,7 +224,11 @@ fn closing_untouched_changes_nothing() {
     assert_eq!(settings::get_string("CollectionSystemsAuto"), "all");
     assert_eq!(settings::get_string("CollectionSystemsCustom"), "mycoll");
     assert!(calls().is_empty());
-    assert!(!env.settings_file().contains("SortSystems"));
+    // not saved as NO
+    assert!(
+        !env.settings_file()
+            .contains("<string name=\"SortSystems\" value=\"\" />")
+    );
     defaults();
 }
 
