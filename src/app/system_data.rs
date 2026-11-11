@@ -408,12 +408,16 @@ impl SystemData {
                     .set("name", this.full_name.clone());
                 let _ = this.root_folder.set(root.clone());
 
+                // (counted when first read: `defer_indexing`). Deferred
+                // before the populate, as Batocera's index only exists
+                // once read: the games the populate drops (the disks of a
+                // multi-disk game) are not removed from an empty index,
+                // which logged "Couldn't find entry in index!" for each
+                this.filter_index.borrow_mut().defer_indexing(&root);
+
                 if this.populate(&root) {
                     // Batocera: the sort remembered for the system
                     root.sort(&file_sorts::get_system_sort_type(&this.name));
-
-                    // (counted when first read: `defer_indexing`)
-                    this.filter_index.borrow_mut().defer_indexing(&root);
 
                     // Batocera: no theme for a system that will be dropped
                     // as empty (`withTheme`: none outside the list)

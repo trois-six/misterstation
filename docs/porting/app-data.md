@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T15:50:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -502,7 +502,13 @@ these reads (`ensure_indexed`; an import from a deferred index counts
 its games into a scratch index). Until then `addToIndex` and
 `removeFromIndex` do nothing: their games are in or out of the tree
 that is counted, so the counts read are ES's (a test compares them with
-eager counts after metadata edits, a deletion and an import). Filtering
+eager counts after metadata edits, a deletion and an import). A
+system's index is deferred before its folder is populated, as Batocera's
+index only exists once read (`getIndex(true)`): the games the populate
+drops (the disks of a multi-disk game) are not taken out of an index that
+never counted them (port bug fixed: the Batocera cabinet's x68000, 98
+`.m3u` files over 134 disk images, logged 536 "Couldn't find entry in
+index!" lines at start-up). Filtering
 itself (`showFile`, the text filter) never needed the counts. A group
 system and the other collections count as ES does.
 

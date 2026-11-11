@@ -1612,6 +1612,45 @@ fn a_batocera_gamelist_is_written_only_when_changed() {
     );
 }
 
+/// The disks of a multi-disk game, dropped while the system is populated,
+/// leave the filter index alone (it is counted later, as Batocera creates
+/// it when first read): the cabinet's x68000 logged "Couldn't find entry
+/// in index!" four times per disk at start-up. The counts are those of the
+/// games kept.
+#[test]
+fn multi_disk_removal_does_not_touch_the_index() {
+    let env = setup();
+    env.write("g.m3u", "g1.dim\ng2.dim\n");
+    env.touch("g1.dim");
+    env.touch("g2.dim");
+    env.touch("h.dim");
+    env.write(
+        "gamelist.xml",
+        "<gameList><game><path>./g.m3u</path><name>G</name><players>2</players></game>\
+         <game><path>./g1.dim</path><players>1</players></game>\
+         <game><path>./h.dim</path><players>1</players></game></gameList>",
+    );
+
+    crate::core::log::init();
+    crate::core::log::open();
+    let sys = SystemData::load_system(&node("x68000", &env.root, ".dim .m3u")).unwrap();
+    crate::core::log::flush();
+    let log = fs::read_to_string(crate::core::log::get_log_path()).unwrap_or_default();
+    crate::core::log::close();
+    assert!(!log.contains("Couldn't find entry in index!"), "{log}");
+
+    assert_eq!(child_names(sys.get_root_folder()), ["g.m3u", "h.dim"]);
+    let mut idx = sys.get_index().borrow_mut();
+    assert!(idx.is_indexing_deferred());
+    idx.ensure_indexed();
+    assert_eq!(idx.all_index_keys(FilterIndexType::PlayerFilter)["1"], 1);
+    assert_eq!(idx.all_index_keys(FilterIndexType::PlayerFilter)["2"], 1);
+    assert_eq!(
+        idx.all_index_keys(FilterIndexType::FavoritesFilter)["FALSE"],
+        2
+    );
+}
+
 #[test]
 fn multi_disc_content_is_hidden() {
     let env = setup();
