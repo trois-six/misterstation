@@ -448,6 +448,17 @@ impl<T: Clone + 'static> OptionListComponent<T> {
         self.entries.iter().any(|e| e.selected)
     }
 
+    /// `remove(name)` (Batocera): removes the first entry named `name`;
+    /// when it was selected, the first entry is selected instead.
+    pub fn remove(&mut self, name: &str) {
+        if let Some(i) = self.entries.iter().position(|e| e.name == name) {
+            let was_selected = self.entries.remove(i).selected;
+            if was_selected {
+                self.select_first_item();
+            }
+        }
+    }
+
     /// `clear` (Batocera): no entry left (the text keeps the last one
     /// until an entry is added or [`invalidate`](Self::invalidate)).
     pub fn clear(&mut self) {
