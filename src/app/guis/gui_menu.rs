@@ -19,7 +19,7 @@ use std::sync::mpsc;
 
 use log::{debug, warn};
 
-use super::gui_collection_systems_options::GuiCollectionSystemsOptions;
+use super::gui_collection_systems_options;
 use super::gui_emulator_settings;
 use super::gui_general_screensaver_options::GuiGeneralScreensaverOptions;
 use super::gui_loading::{GuiLoading, GuiLoadingHandler};
@@ -1146,7 +1146,7 @@ fn open_collection_system_settings() {
         ))));
         return;
     }
-    window::push_gui(gui_component::make(GuiCollectionSystemsOptions::new()));
+    gui_collection_systems_options::open();
 }
 
 // Batocera additions ----------------------------------------------------------

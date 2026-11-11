@@ -41,7 +41,7 @@ pub(crate) fn collection(
 }
 
 /// A declaration.
-fn decl(
+pub(super) fn decl(
     r#type: CollectionSystemType,
     name: &str,
     long_name: &str,
@@ -57,7 +57,7 @@ fn decl(
     }
 }
 
-fn data(editing: Option<&str>, unused_folders: &[&str]) -> ManagerData {
+pub(super) fn data(editing: Option<&str>, unused_folders: &[&str]) -> ManagerData {
     ManagerData {
         auto_decls: vec![
             (
@@ -89,6 +89,7 @@ fn data(editing: Option<&str>, unused_folders: &[&str]) -> ManagerData {
             .map(|n| SystemEntry {
                 name: (*n).to_owned(),
                 full_name: format!("{n} full"),
+                manufacturer: "Nintendo".to_owned(),
             })
             .collect(),
         hidden_systems: Vec::new(),
@@ -97,7 +98,7 @@ fn data(editing: Option<&str>, unused_folders: &[&str]) -> ManagerData {
     }
 }
 
-fn set_defaults() {
+pub(super) fn set_defaults() {
     settings::set_string("CollectionSystemsAuto", "all");
     settings::set_string("CollectionSystemsCustom", "mycoll");
     settings::set_bool("UseCustomCollectionsSystem", true);
@@ -115,7 +116,7 @@ fn set_defaults() {
     actions::CALLS.with(|c| c.borrow_mut().clear());
 }
 
-fn calls() -> Vec<String> {
+pub(super) fn calls() -> Vec<String> {
     actions::CALLS.with(|c| std::mem::take(&mut *c.borrow_mut()))
 }
 
@@ -141,7 +142,7 @@ const ROWS: [&str; 17] = [
     "ADD/REMOVE GAMES WHILE SCREENSAVER TO",
 ];
 
-fn strings(v: &[&str]) -> Vec<String> {
+pub(super) fn strings(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| (*s).to_owned()).collect()
 }
 

@@ -43,6 +43,9 @@
 //! systems, the empty systems or the single-system groups reloads the
 //! systems (Batocera's `reloadSystems`); the collection settings refresh
 //! the collections as ES does.
+//!
+//! On a Batocera installation, [`open`] shows Batocera 43.1's menu instead
+//! (`batocera`: its rows, order, grouped popups and creation flows).
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
@@ -83,6 +86,8 @@ type SwitchRef = Rc<RefCell<SwitchComponent>>;
 pub(crate) struct SystemEntry {
     pub name: String,
     pub full_name: String,
+    /// `getSystemMetadata().manufacturer` (Batocera's groups).
+    pub manufacturer: String,
 }
 
 /// A group of the GROUPED SYSTEMS list (D25).
@@ -158,6 +163,8 @@ impl ManagerData {
             .map(|s| SystemEntry {
                 name: s.get_name().to_owned(),
                 full_name: s.get_full_name().to_owned(),
+                // (read by Batocera's menu when it groups the systems)
+                manufacturer: String::new(),
             })
             .collect();
 
@@ -349,6 +356,18 @@ fn single_list(title: &str, entries: &[(&str, &str)], value: &str) -> StringList
     let list = OptionListComponent::<String>::new(title, false);
     list.borrow_mut().add_range(entries, value);
     list
+}
+
+mod batocera;
+
+/// `openCollectionSystemSettings`'s push: on a Batocera installation
+/// Batocera 43.1's menu, elsewhere ES's with Batocera's entries.
+pub fn open() {
+    if crate::core::installation::is_batocera() {
+        batocera::open();
+    } else {
+        window::push_gui(gui_component::make(GuiCollectionSystemsOptions::new()));
+    }
 }
 
 impl GuiCollectionSystemsOptions {
@@ -757,6 +776,12 @@ fn create_collection(state: &State, in_name: &str) {
 /// searches the folder's name (upper case); from a name, it starts empty
 /// (every game), to be edited.
 fn create_filter_collection(state: &State, in_name: &str, edit_filters: bool) {
+    create_filter_collection_in(state.dynamic_option_list.as_ref(), in_name, edit_filters);
+}
+
+/// [`create_filter_collection`] adding the new collection, enabled, to
+/// `list` (the menu's list of dynamic collections, if it has one).
+fn create_filter_collection_in(list: Option<&StringList>, in_name: &str, edit_filters: bool) {
     let name = collection_system_manager::get_valid_new_collection_name(in_name, 0);
     if name.is_empty() {
         return;
@@ -774,7 +799,7 @@ fn create_filter_collection(state: &State, in_name: &str, edit_filters: bool) {
 
     let new_sys = collection_system_manager::add_new_dynamic_collection(&name);
 
-    if let Some(list) = &state.dynamic_option_list {
+    if let Some(list) = list {
         list.borrow_mut().add(&name, name.clone(), true);
     }
     let mut setting = settings::get_string("CollectionSystemsCustom");
@@ -1138,6 +1163,12 @@ mod actions {
         view_controller::get().go_to_system_view(system);
     }
 
+    /// `ViewController::get()->goToGameList(system)`.
+    #[cfg(not(test))]
+    pub(super) fn go_to_game_list(system: &SystemDataRef) {
+        view_controller::get().go_to_game_list(system);
+    }
+
     /// The end of Batocera's `createFilterCollection`: the collections
     /// enabled again, the views rebuilt, the new collection shown.
     #[cfg(not(test))]
@@ -1221,6 +1252,11 @@ mod actions {
     #[cfg(test)]
     pub(super) fn go_to_system_view(system: &SystemDataRef) {
         record(format!("system view {}", system.get_name()));
+    }
+
+    #[cfg(test)]
+    pub(super) fn go_to_game_list(system: &SystemDataRef) {
+        record(format!("game list {}", system.get_name()));
     }
 
     #[cfg(test)]
