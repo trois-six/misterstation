@@ -3507,13 +3507,17 @@ msgstr "Laatst gespeeld: "
 msgid "Times played: "
 msgstr "Aantal keer gespeeld: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "SPELOPTIES"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "SAVESTATES"
+
+msgid "FAVORITE"
+msgstr "FAVORIET"
+
+msgid "RANDOM"
+msgstr "WILLEKEURIG"
 
 #. Batocera: SYSTEM
 msgid "system"

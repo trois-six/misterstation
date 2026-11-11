@@ -2164,7 +2164,7 @@ msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "IGNORAR LOS JUEGOS CUYA INFORMACIÓN SE OBTUVO RECIENTEMENTE"
 
 msgid "TITLE SCREENSHOT"
-msgstr "CAPTURA DE LA PANTALLA DE TÍTULO"
+msgstr "PANTALLA DE TÍTULO"
 
 msgid "MIX V1"
 msgstr "MIX V1"
@@ -2179,7 +2179,7 @@ msgid "BOX 3D"
 msgstr "CARÁTULA 3D"
 
 msgid "FAN ART"
-msgstr "ARTE DE FANS"
+msgstr "ARTE"
 
 msgid "IMAGE SOURCE"
 msgstr "FUENTE DE IMÁGENES"
@@ -3525,13 +3525,17 @@ msgstr "Última vez jugado: "
 msgid "Times played: "
 msgstr "Veces jugado: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "OPCIONES DEL JUEGO"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "PARTIDAS GUARDADAS"
+
+msgid "FAVORITE"
+msgstr "FAVORITO"
+
+msgid "RANDOM"
+msgstr "ALEATORIO"
 
 #. Batocera: SYSTEM
 msgid "system"

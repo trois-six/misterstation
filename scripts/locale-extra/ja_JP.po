@@ -1990,10 +1990,6 @@ msgid "RESTART NOW"
 msgstr "今すぐ再起動"
 
 # machine translation, to review
-msgid "search/random"
-msgstr "検索/ランダム"
-
-# machine translation, to review
 msgid "stop editing"
 msgstr "編集終了"
 

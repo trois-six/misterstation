@@ -3476,13 +3476,17 @@ msgstr "Utoljára játszva: "
 msgid "Times played: "
 msgstr "Játszott idő: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "JÁTÉK BEÁLLÍTÁSOK"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "ÁLLAPOTOK MENTÉSE"
+
+msgid "FAVORITE"
+msgstr "KEDVENC"
+
+msgid "RANDOM"
+msgstr "VÉLETLENSZERŰ"
 
 #. Batocera: SYSTEM
 msgid "system"

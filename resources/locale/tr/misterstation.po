@@ -3516,13 +3516,17 @@ msgstr "Son oynanma: "
 msgid "Times played: "
 msgstr "Oynanan zaman: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "OYUN SEÇENEKLERİ"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "DURUM KAYITLARI"
+
+msgid "FAVORITE"
+msgstr "FAVORİ"
+
+msgid "RANDOM"
+msgstr "RASGELE"
 
 #. Batocera: SYSTEM
 msgid "system"

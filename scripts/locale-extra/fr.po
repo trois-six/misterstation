@@ -1996,10 +1996,6 @@ msgid "RESTART NOW"
 msgstr "REDÉMARRER"
 
 # machine translation, to review
-msgid "search/random"
-msgstr "RECHERCHE/ALÉATOIRE"
-
-# machine translation, to review
 msgid "stop editing"
 msgstr "TERMINER L’ÉDITION"
 

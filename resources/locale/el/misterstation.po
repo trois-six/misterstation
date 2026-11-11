@@ -1712,7 +1712,7 @@ msgstr "ΑΓΝΟΗΣΕ ΠΡΟΣΦΑΤΑ SCRAPED ΠΑΙΧΝΙΔΙΑ"
 msgid "TITLE SCREENSHOT"
 msgstr "ΣΤΙΓΜΙΟΤΥΠΟ ΤΙΤΛΟΥ"
 
-#. Batocera: Fan art
+#. Batocera 43.1: Fan art
 msgid "FAN ART"
 msgstr "Fan art"
 
@@ -2640,13 +2640,17 @@ msgstr "Παιχτηκε τελευταια φορα: "
 msgid "Times played: "
 msgstr "Φορες που παιχτηκε: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ ΠΑΙΧΝΙΔΙΟΥ"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "ΑΠΟΘΗΚΕΥΣΗ ΚΑΤΑΣΤΑΣΗΣ"
+
+msgid "FAVORITE"
+msgstr "ΑΓΑΠΗΜΕΝΟ"
+
+msgid "RANDOM"
+msgstr "ΤΥΧΑΙΟ"
 
 #. Batocera: SYSTEM
 msgid "system"

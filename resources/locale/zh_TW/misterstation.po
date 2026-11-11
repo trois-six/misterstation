@@ -3111,13 +3111,17 @@ msgstr "上次遊玩日期: "
 msgid "Times played: "
 msgstr "遊戲執行次數: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "遊戲設定"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "即時存檔"
+
+msgid "FAVORITE"
+msgstr "我的最愛"
+
+msgid "RANDOM"
+msgstr "隨機選擇"
 
 #. Batocera: SYSTEM
 msgid "system"

@@ -1966,10 +1966,6 @@ msgid "RESTART NOW"
 msgstr "JETZT NEUSTARTEN"
 
 # machine translation, to review
-msgid "search/random"
-msgstr "SUCHE/ZUFALL"
-
-# machine translation, to review
 msgid "stop editing"
 msgstr "BEARBEITEN BEENDEN"
 

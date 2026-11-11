@@ -3117,13 +3117,17 @@ msgstr "Naposledy přehrané: "
 msgid "Times played: "
 msgstr "Přehrané časy: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "HERNÍ MOŽNOSTI"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "ULOŽENÉ"
+
+msgid "FAVORITE"
+msgstr "OBLÍBENÉ"
+
+msgid "RANDOM"
+msgstr "NÁHODNÝ"
 
 #. Batocera: SYSTEM
 msgid "system"

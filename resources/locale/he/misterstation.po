@@ -1973,9 +1973,14 @@ msgstr "שחקנים: "
 msgid "Last played: "
 msgstr "משחק אחרון: "
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "שמור סטטיסטיקות"
+
+msgid "FAVORITE"
+msgstr "מועדף"
+
+msgid "RANDOM"
+msgstr "אקראי"
 
 #. Batocera: SYSTEM
 msgid "system"

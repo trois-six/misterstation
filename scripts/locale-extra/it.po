@@ -2025,10 +2025,6 @@ msgid "RESTART NOW"
 msgstr "RIAVVIA ORA"
 
 # machine translation, to review
-msgid "search/random"
-msgstr "CERCA/CASUALE"
-
-# machine translation, to review
 msgid "stop editing"
 msgstr "FINE MODIFICA"
 

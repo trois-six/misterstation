@@ -1538,7 +1538,7 @@ msgid "SCREEN LAYOUT"
 msgstr "PANTAILAREN ANTOLAMENDUA"
 
 msgid "SCREENSHOT"
-msgstr "PANTAILA-ARGAZKIA"
+msgstr "PANTAILA KAPTURA"
 
 msgid "SWAP SCREEN"
 msgstr "TRUKATU PANTAILAK"
@@ -2157,7 +2157,7 @@ msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "BAZTERTU BERRIKI DATUAK BILDU ZAIZKIEN JOKOAK"
 
 msgid "TITLE SCREENSHOT"
-msgstr "IZENBURU-PANTAILAREN ARGAZKIA"
+msgstr "IZENBURU PANTAILA KAPTURA"
 
 msgid "MIX V1"
 msgstr "V1 NAHASKETA"
@@ -2172,7 +2172,7 @@ msgid "BOX 3D"
 msgstr "KAXA 3D"
 
 msgid "FAN ART"
-msgstr "ZALEEN ARTEA"
+msgstr "ZALE ARTEA"
 
 msgid "IMAGE SOURCE"
 msgstr "IRUDIEN ITURRIA"
@@ -3516,13 +3516,17 @@ msgstr "Azken aldiz jokatua: "
 msgid "Times played: "
 msgstr "Zenbat aldiz jokatua: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "JOKOAREN AUKERAK"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "GORDETAKO EGOERAK"
+
+msgid "FAVORITE"
+msgstr "GOGOKOA"
+
+msgid "RANDOM"
+msgstr "AUSAZKOA"
 
 #. Batocera: SYSTEM
 msgid "system"

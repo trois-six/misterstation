@@ -6048,13 +6048,17 @@ msgstr "Последний запуск: "
 msgid "Times played: "
 msgstr "Сыграно раз: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "ПАРАМЕТРЫ"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "БЫСТРОЕ СОХРАНЕНИЕ"
+
+msgid "FAVORITE"
+msgstr "ИЗБРАННОЕ"
+
+msgid "RANDOM"
+msgstr "СЛУЧАЙНО"
 
 #. Batocera: SYSTEM
 msgid "system"
@@ -6071,9 +6075,6 @@ msgstr "ПАРАМЕТРЫ (УДЕРЖИВАТЬ)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "НАСТРОЙКИ"
-
-msgid "search/random"
-msgstr "ПОИСК/СЛУЧАЙНО"
 
 msgid ""
 "CALIBRATING GUN\n"

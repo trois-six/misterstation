@@ -3507,13 +3507,17 @@ msgstr "Última partida: "
 msgid "Times played: "
 msgstr "Veces xogado: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "OPCIÓNS DO XOGO"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "GARDAR PROGRESOS"
+
+msgid "FAVORITE"
+msgstr "FAVORITO"
+
+msgid "RANDOM"
+msgstr "ALEATORIO"
 
 #. Batocera: SYSTEM
 msgid "system"

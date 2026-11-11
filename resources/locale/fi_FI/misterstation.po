@@ -2403,13 +2403,17 @@ msgstr "Viimeksi pelattu: "
 msgid "Times played: "
 msgstr "Kertoja pelattu: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "PELIN ASETUKSET"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "PELITILA TALLENNUKSET"
+
+msgid "FAVORITE"
+msgstr "SUOSIKKI"
+
+msgid "RANDOM"
+msgstr "SATUNNAINEN"
 
 #. Batocera: SYSTEM
 msgid "system"

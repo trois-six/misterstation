@@ -99,6 +99,9 @@ PREFER_43 = frozenset([
     'HD WHEEL',
     'MIX V1',
     'MIX V2',
+    'SCREENSHOT',
+    'TITLE SCREENSHOT',
+    'FAN ART',
 ])
 
 

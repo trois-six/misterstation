@@ -3100,13 +3100,17 @@ msgstr "Lần chơi gần nhất: "
 msgid "Times played: "
 msgstr "Số lần chơi: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "TÙY CHỌN TRÒ CHƠI"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "ĐIỂM LƯU"
+
+msgid "FAVORITE"
+msgstr "ƯA THÍCH"
+
+msgid "RANDOM"
+msgstr "NGẪU NHIÊN"
 
 #. Batocera: SYSTEM
 msgid "system"

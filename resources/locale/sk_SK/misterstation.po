@@ -3485,13 +3485,17 @@ msgstr "Naposledy hrané: "
 msgid "Times played: "
 msgstr "Počet hraní: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "Herné voľby"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "Uložené pozície"
+
+msgid "FAVORITE"
+msgstr "Obľúbené"
+
+msgid "RANDOM"
+msgstr "Náhodné"
 
 #. Batocera: SYSTEM
 msgid "system"

@@ -5750,10 +5750,16 @@ msgstr ""
 msgid "Times played: "
 msgstr ""
 
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr ""
 
-msgid "save states"
+msgid "SAVE STATES"
+msgstr ""
+
+msgid "FAVORITE"
+msgstr ""
+
+msgid "RANDOM"
 msgstr ""
 
 msgid "system"
@@ -5766,9 +5772,6 @@ msgid "game options (hold)"
 msgstr ""
 
 msgid "options"
-msgstr ""
-
-msgid "search/random"
 msgstr ""
 
 msgid ""

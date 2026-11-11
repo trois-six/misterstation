@@ -2006,10 +2006,6 @@ msgid "RESTART NOW"
 msgstr "立即重启"
 
 # machine translation, to review
-msgid "search/random"
-msgstr "搜索/随机"
-
-# machine translation, to review
 msgid "stop editing"
 msgstr "停止编辑"
 

@@ -580,6 +580,10 @@ msgstr "Sist spilt: "
 msgid "Times played: "
 msgstr "Ganger spilt: "
 
+#. Batocera: Favorite
+msgid "FAVORITE"
+msgstr "Favoritt"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "SYSTEM"

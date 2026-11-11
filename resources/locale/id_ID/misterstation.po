@@ -3500,13 +3500,17 @@ msgstr "Terakhir Dimainkan: "
 msgid "Times played: "
 msgstr "Waktu bermain: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "PILIHAN GAME"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "SIMPAN STATUS"
+
+msgid "FAVORITE"
+msgstr "FAVORIT"
+
+msgid "RANDOM"
+msgstr "ACAK"
 
 #. Batocera: SYSTEM
 msgid "system"

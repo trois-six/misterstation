@@ -1986,10 +1986,6 @@ msgid "RESTART NOW"
 msgstr "REINICIAR AGORA"
 
 # machine translation, to review
-msgid "search/random"
-msgstr "PROCURAR/ALEATÓRIO"
-
-# machine translation, to review
 msgid "stop editing"
 msgstr "PARAR DE EDITAR"
 

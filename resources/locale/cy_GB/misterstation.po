@@ -1828,9 +1828,15 @@ msgstr "Chwaraewyd olaf: "
 msgid "Times played: "
 msgstr "Nifer o weithiau chwaraewyd: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "OPSIYNAU GÊM"
+
+#. Batocera: Favorite
+msgid "FAVORITE"
+msgstr "Ffefryn"
+
+msgid "RANDOM"
+msgstr "AR HAP"
 
 #. Batocera: SYSTEM
 msgid "system"

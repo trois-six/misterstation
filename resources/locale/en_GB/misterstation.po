@@ -3032,13 +3032,17 @@ msgstr "Last played: "
 msgid "Times played: "
 msgstr "Times played: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "GAME OPTIONS"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "SAVE STATES"
+
+msgid "FAVORITE"
+msgstr "FAVOURITE"
+
+msgid "RANDOM"
+msgstr "RANDOM"
 
 #. Batocera: SYSTEM
 msgid "system"

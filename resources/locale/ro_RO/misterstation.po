@@ -3524,13 +3524,17 @@ msgstr "Jucat ultima dată: "
 msgid "Times played: "
 msgstr "Număr partide jucate: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "OPȚIUNI JOC"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "STĂRI SALVATE"
+
+msgid "FAVORITE"
+msgstr "FAVORITE"
+
+msgid "RANDOM"
+msgstr "ALEATOR"
 
 #. Batocera: SYSTEM
 msgid "system"

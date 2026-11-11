@@ -950,7 +950,7 @@ msgstr "SENHAL"
 msgid "none"
 msgstr "PAS RES"
 
-#. Batocera: Fan art
+#. Batocera 43.1: Fan art
 msgid "FAN ART"
 msgstr "Creacion d'afogat"
 
@@ -1306,9 +1306,15 @@ msgstr "Darrièra partida: "
 msgid "Times played: "
 msgstr "Temps jogat: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "OPCIONS DE JÒCS"
+
+#. Batocera: Favorite
+msgid "FAVORITE"
+msgstr "Favorit"
+
+msgid "RANDOM"
+msgstr "ALEATÒRI"
 
 #. Batocera: SYSTEM
 msgid "system"

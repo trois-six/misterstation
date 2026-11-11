@@ -2167,7 +2167,7 @@ msgid "BOX 3D"
 msgstr "صندوق ثلاثي البعد"
 
 msgid "FAN ART"
-msgstr "تصميم غلاف الهواة"
+msgstr "غلاف الجماهير"
 
 msgid "IMAGE SOURCE"
 msgstr "مصدر الصورة"
@@ -3506,13 +3506,17 @@ msgstr "آخر ما لعب: "
 msgid "Times played: "
 msgstr "مرات اللعب: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "خيارات الألعاب"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "حالات الحفظ"
+
+msgid "FAVORITE"
+msgstr "المفضلة"
+
+msgid "RANDOM"
+msgstr "عشوائي"
 
 #. Batocera: SYSTEM
 msgid "system"

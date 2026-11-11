@@ -6061,13 +6061,17 @@ msgstr "Zuletzt gespielt: "
 msgid "Times played: "
 msgstr "Anzahl der Spielaufrufe: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "SPIELOPTIONEN"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "SPEICHERSTÄNDE"
+
+msgid "FAVORITE"
+msgstr "FAVORIT"
+
+msgid "RANDOM"
+msgstr "ZUFALL"
 
 #. Batocera: SYSTEM
 msgid "system"
@@ -6084,9 +6088,6 @@ msgstr "SPIELOPTIONEN (HALTEN)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "OPTIONEN"
-
-msgid "search/random"
-msgstr "SUCHE/ZUFALL"
 
 msgid ""
 "CALIBRATING GUN\n"

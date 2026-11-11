@@ -1757,7 +1757,7 @@ msgid "SCREEN LAYOUT"
 msgstr "DISPOSITION DE L’ÉCRAN"
 
 msgid "SCREENSHOT"
-msgstr "CAPTURE D’ÉCRAN"
+msgstr "IMAGE EN JEU"
 
 msgid "SWAP SCREEN"
 msgstr "CHANGER D’ÉCRAN"
@@ -2473,7 +2473,7 @@ msgid "IGNORE RECENTLY SCRAPED GAMES"
 msgstr "IGNORER LES JEUX SCRAPÉS RÉCEMMENT"
 
 msgid "TITLE SCREENSHOT"
-msgstr "ÉCRAN TITRE"
+msgstr "IMAGE TITRE"
 
 msgid "MIX V1"
 msgstr "MIX D'IMAGES V1"
@@ -2488,7 +2488,7 @@ msgid "BOX 3D"
 msgstr "BOÎTE 3D"
 
 msgid "FAN ART"
-msgstr "FAN ART"
+msgstr "FANART"
 
 msgid "IMAGE SOURCE"
 msgstr "IMAGE SOURCE"
@@ -6081,13 +6081,17 @@ msgstr "Dernier jeu: "
 msgid "Times played: "
 msgstr "Nombre de parties: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "OPTIONS DU JEU"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "SAUVEGARDES"
+
+msgid "FAVORITE"
+msgstr "FAVORIS"
+
+msgid "RANDOM"
+msgstr "ALÉATOIRE"
 
 #. Batocera: SYSTEM
 msgid "system"
@@ -6104,9 +6108,6 @@ msgstr "OPTIONS DU JEU (MAINTENU)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "OPTIONS"
-
-msgid "search/random"
-msgstr "RECHERCHE/ALÉATOIRE"
 
 msgid ""
 "CALIBRATING GUN\n"

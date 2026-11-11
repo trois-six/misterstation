@@ -2018,10 +2018,6 @@ msgid "RESTART NOW"
 msgstr "지금 다시 시작"
 
 # machine translation, to review
-msgid "search/random"
-msgstr "검색/무작위"
-
-# machine translation, to review
 msgid "stop editing"
 msgstr "편집 중지"
 

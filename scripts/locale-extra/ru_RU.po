@@ -2025,10 +2025,6 @@ msgid "RESTART NOW"
 msgstr "ПЕРЕЗАГРУЗИТЬ СЕЙЧАС"
 
 # machine translation, to review
-msgid "search/random"
-msgstr "ПОИСК/СЛУЧАЙНО"
-
-# machine translation, to review
 msgid "stop editing"
 msgstr "ЗАВЕРШИТЬ ПРАВКУ"
 

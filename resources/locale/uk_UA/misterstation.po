@@ -2142,9 +2142,15 @@ msgstr "Останній запуск: "
 msgid "Times played: "
 msgstr "Зіграно раз: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "ОПЦІЇ ГРИ"
+
+#. Batocera: Favorite
+msgid "FAVORITE"
+msgstr "Вибране"
+
+msgid "RANDOM"
+msgstr "ВИПАДКОВО"
 
 #. Batocera: SYSTEM
 msgid "system"

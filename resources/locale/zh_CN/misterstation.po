@@ -6018,13 +6018,17 @@ msgstr "最后游玩时间: "
 msgid "Times played: "
 msgstr "游玩次数: "
 
-#. Batocera: GAME OPTIONS
-msgid "game options"
+msgid "GAME OPTIONS"
 msgstr "游戏设置"
 
-#. Batocera 43.1: SAVE STATES
-msgid "save states"
+msgid "SAVE STATES"
 msgstr "存档槽"
+
+msgid "FAVORITE"
+msgstr "加入收藏夹"
+
+msgid "RANDOM"
+msgstr "随机"
 
 #. Batocera: SYSTEM
 msgid "system"
@@ -6041,9 +6045,6 @@ msgstr "游戏设置（按住）"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "选项"
-
-msgid "search/random"
-msgstr "搜索/随机"
 
 msgid ""
 "CALIBRATING GUN\n"
