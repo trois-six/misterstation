@@ -46,7 +46,7 @@ use crate::app::system_data;
 use crate::core::gui_component;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
 use crate::core::http_req::{HttpReq, HttpReqOptions, Status};
-use crate::core::locale::tr;
+use crate::core::locale::{n_, tr};
 use crate::core::system_conf;
 use crate::core::utils::string_util;
 use crate::core::{settings, window};
@@ -73,50 +73,50 @@ pub const UNLOCK_OPTIONS: &[(&str, &str, &str, &str)] = &[
     (
         "global.retroachievements.hardcore",
         "cheevos_hardcore_mode_enable",
-        "HARDCORE MODE",
-        "Disable loading states, rewind and cheats for more points.",
+        n_("HARDCORE MODE"),
+        n_("Disable loading states, rewind and cheats for more points."),
     ),
     (
         "global.retroachievements.leaderboards",
         "cheevos_leaderboards_enable",
-        "LEADERBOARDS",
-        "Compete in high-score and best time leaderboards (requires hardcore).",
+        n_("LEADERBOARDS"),
+        n_("Compete in high-score and best time leaderboards (requires hardcore)."),
     ),
     (
         "global.retroachievements.verbose",
         "cheevos_verbose_enable",
-        "VERBOSE MODE",
-        "Show achievement progression on game launch and other notifications.",
+        n_("VERBOSE MODE"),
+        n_("Show achievement progression on game launch and other notifications."),
     ),
     (
         "global.retroachievements.richpresence",
         "cheevos_richpresence_enable",
-        "RICH PRESENCE",
+        n_("RICH PRESENCE"),
         "",
     ),
     (
         "global.retroachievements.encore",
         "cheevos_start_active",
-        "ENCORE MODE",
-        "Unlocked achievements can be earned again.",
+        n_("ENCORE MODE"),
+        n_("Unlocked achievements can be earned again."),
     ),
     (
         "global.retroachievements.screenshot",
         "cheevos_auto_screenshot",
-        "AUTOMATIC SCREENSHOT",
-        "Automatically take a screenshot when an achievement is earned.",
+        n_("AUTOMATIC SCREENSHOT"),
+        n_("Automatically take a screenshot when an achievement is earned."),
     ),
     (
         "global.retroachievements.challenge_indicators",
         "cheevos_challenge_indicators",
-        "CHALLENGE INDICATORS",
-        "Shows icons in the bottom right corner when eligible achievements can be earned.",
+        n_("CHALLENGE INDICATORS"),
+        n_("Shows icons in the bottom right corner when eligible achievements can be earned."),
     ),
     (
         "global.retroachievements.unofficial",
         "cheevos_test_unofficial",
-        "UNOFFICIAL ACHIEVEMENTS",
-        "Enable unlocking of unofficial achievements.",
+        n_("UNOFFICIAL ACHIEVEMENTS"),
+        n_("Enable unlocking of unofficial achievements."),
     ),
 ];
 

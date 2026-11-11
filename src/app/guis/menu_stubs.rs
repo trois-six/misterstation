@@ -104,7 +104,7 @@ fn open_game_settings() {
     }
     s.add_group(tr("ACCOUNTS"));
     s.add_entry(
-        tr("RETROACHIEVEMENTS SETTINGS"),
+        tr("RETROACHIEVEMENT SETTINGS"),
         true,
         Some(Rc::new(super::gui_retro_achievements_settings::open)),
         false,

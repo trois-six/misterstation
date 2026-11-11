@@ -845,7 +845,8 @@ pub trait SimpleGameListView: IGameListView {
         } else if invert_north_button {
             prompts.push(p(
                 crate::core::input_config::button_ok(),
-                "savestates (hold)",
+                // Batocera's msgid ("savestates (hold)" had no translation)
+                "save states (hold)",
             ));
         } else {
             prompts.push(p(
@@ -859,15 +860,18 @@ pub trait SimpleGameListView: IGameListView {
         }
 
         if self.cursor_has_save_states_enabled() {
+            // Batocera's `_("SAVE STATES") + "/" + _("FAVORITE")`: each
+            // part translated (the whole "savestates/favorite" had no
+            // translation and showed in English)
             let first = if invert_north_button {
-                "game options"
+                tr("game options")
             } else {
-                "savestates"
+                tr("save states")
             };
             if kid {
                 prompts.push(p("x", first));
             } else {
-                prompts.push(p("x", &format!("{first}/favorite")));
+                prompts.push(p("x", &format!("{first}/{}", tr("favorite"))));
             }
         } else if !kid {
             prompts.push(p("x", "favorite"));

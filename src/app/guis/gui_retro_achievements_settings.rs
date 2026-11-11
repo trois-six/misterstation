@@ -67,7 +67,7 @@ pub fn open() {
 
 /// The menu.
 pub fn build() -> GuiSettings {
-    let mut s = GuiSettings::new(tr("RETROACHIEVEMENTS SETTINGS"));
+    let mut s = GuiSettings::new(tr("RETROACHIEVEMENT SETTINGS"));
     s.add_group(tr("SETTINGS"));
 
     let was_enabled = ra::is_enabled();
@@ -88,7 +88,13 @@ pub fn build() -> GuiSettings {
     s.add_group(tr("OPTIONS"));
     if !is_mister() {
         for (key, _, label, description) in ra::UNLOCK_OPTIONS {
-            s.add_switch(label, description, key, false, None);
+            // (labels and descriptions marked with `n_` in the table)
+            let description = if description.is_empty() {
+                ""
+            } else {
+                tr(description)
+            };
+            s.add_switch(tr(label), description, key, false, None);
         }
 
         // Unlock sound
@@ -96,18 +102,18 @@ pub fn build() -> GuiSettings {
         if !sounds.is_empty() {
             let current = system_conf::get(ra::SOUND);
             let list =
-                OptionListComponent::<String>::new(tr("RETROACHIEVEMENTS UNLOCK SOUND"), false);
+                OptionListComponent::<String>::new(tr("RETROACHIEVEMENT UNLOCK SOUND"), false);
             {
                 let mut l = list.borrow_mut();
                 let known = sounds.contains(&current);
                 // the first item when the current sound is not installed
                 l.add(
-                    "none",
+                    tr("none"),
                     "none".to_owned(),
                     current.is_empty() || current == "none" || !known,
                 );
                 for sound in &sounds {
-                    l.add(&sound.to_uppercase(), sound.clone(), current == *sound);
+                    l.add(tr(&sound.to_uppercase()), sound.clone(), current == *sound);
                 }
             }
             s.add_with_label(tr("UNLOCK SOUND"), list.clone());
@@ -119,7 +125,7 @@ pub fn build() -> GuiSettings {
 
     s.add_switch(
         tr("SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"),
-        tr("View your RetroAchievements stats right from the main menu!"),
+        tr("View your RetroAchievement stats right from the main menu!"),
         "RetroachievementsMenuitem",
         true,
         None,

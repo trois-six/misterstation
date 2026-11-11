@@ -230,9 +230,9 @@ pub fn open() {
 
     let mut s = GuiSettings::new_tabbed(tr("THEMES DOWNLOADER"));
     s.set_subtitle(tr("SELECT THEMES TO INSTALL/REMOVE"));
-    s.add_tab("All", "0", true);
-    s.add_tab("Installed", "1", false);
-    s.add_tab("Available", "2", false);
+    s.add_tab(tr("All"), "0", true);
+    s.add_tab(tr("Installed"), "1", false);
+    s.add_tab(tr("Available"), "2", false);
     // the previews of every row download and appear (Batocera's
     // UPDATE_ALWAYS)
     s.set_update_type(UpdateType::Always);

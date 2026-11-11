@@ -45,6 +45,7 @@ use crate::core::gui_component::{
 };
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::input_config::{self, Input, InputConfig, InputType};
+use crate::core::locale::tr;
 use crate::core::math::{Transform, Vec2};
 use crate::core::paths;
 use crate::core::renderer;
@@ -205,33 +206,36 @@ pub fn game_media_entries(game: &FileDataRef) -> Vec<MediaEntry> {
 
     let manual = metadata_path(&source, "manual");
     if can_show_document(&manual) && file_exists(&manual) {
-        entries.push(("VIEW GAME MANUAL", Rc::new(move || show_document(&manual))));
+        entries.push((
+            tr("VIEW GAME MANUAL"),
+            Rc::new(move || show_document(&manual)),
+        ));
     }
     let magazine = metadata_path(&source, "magazine");
     if can_show_document(&magazine) && file_exists(&magazine) {
         entries.push((
-            "VIEW GAME MAGAZINE",
+            tr("VIEW GAME MAGAZINE"),
             Rc::new(move || show_document(&magazine)),
         ));
     }
     let map = metadata_path(&source, "map");
     if file_exists(&map) && (is_image(&map) || can_show_document(&map)) {
         entries.push((
-            "VIEW GAME MAP",
+            tr("VIEW GAME MAP"),
             Rc::new(move || show_image(&map, extension(&map) != ".pdf")),
         ));
     }
     let video = metadata_path(&source, "video");
     if file_exists(&video) {
         entries.push((
-            "VIEW FULLSCREEN VIDEO",
+            tr("VIEW FULLSCREEN VIDEO"),
             Rc::new(move || super::gui_video_viewer::play_video(&video)),
         ));
     }
     if !get_file_medias(&source).is_empty() {
         let source = source.clone();
         entries.push((
-            "VIEW GAME MEDIA",
+            tr("VIEW GAME MEDIA"),
             Rc::new(move || show_images(&get_file_medias(&source))),
         ));
     }
