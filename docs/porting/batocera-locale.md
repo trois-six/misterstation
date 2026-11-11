@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:50:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -224,25 +224,36 @@ For each message, each checkout's catalog is looked in:
 
 **Which checkout wins**: the one whose msgid is the closest to the
 message (the same text, then the same ignoring case, then the map, then
-the stem), and 703116c6a's when both are as close: its translators' work
-is the newer, and the port follows 703116c6a elsewhere. 43.1's
-translation is taken only where 703116c6a has none or only a reworded
-msgid, and for the messages of `PREFER_43` (in `scripts/gen-locale.py`):
-the screens ported from 43.1 show 43.1's wording, as the cabinet's Batocera
-43.1 does (FILTRER LES JEUX PAR NOM, SCRAPER LES JEUX, JEUX AYANT UN MÉDIA
-MANQUANT, SYSTÈMES, NOTES, ROUE HD, MIX D'IMAGES V1, and the image
-sources IMAGE EN JEU, IMAGE TITRE, FANART where 703116c6a has CAPTURE
-D'ÉCRAN, ÉCRAN TITRE, FAN ART). The game list's help prompts use
-Batocera's msgids (SAVE STATES, GAME OPTIONS, FAVORITE, SEARCH, RANDOM:
-SAUVEGARDES/FAVORIS, RECHERCHER/ALÉATOIRE on the cabinet). In French, 1,122 messages are Batocera's: 1,096 from 703116c6a, 26
-from 43.1; 222 messages are translated by both differently, all with the
-same msgid, so 703116c6a's is used (153 differ in more than apostrophes
-and spaces: `reset` RÉINITIALISER rather than 43.1's RAZ, `RetroAchievements`
-kept rather than SUCCÈS RÉTRO, LEADERBOARDS CLASSEMENTS rather than
-TABLEAU DES SCORES, START GAME DÉMARRER LA PARTIE rather than DÉMARRER LE
-JEU, SAVESTATES SAUVEGARDES D'ÉTAT rather than SAUVEGARDES). A French
-installation of Batocera 43.1 shows 43.1's wording for these; the owner
-may choose 43.1's instead (one more rule in the generator).
+the stem), and Batocera 43.1's when both are as close
+(`PREFERRED_CHECKOUT` in `scripts/gen-locale.py`; the owner's decision of
+2026-11-11, see [decisions](../research/decisions.md) "Batocera 43.1's
+wording"): the UI reads as the cabinet's Batocera 43.1 does, in every
+language. 703116c6a's translation is kept where 43.1 has none or only a
+farther msgid (a reworded one); the input configuration's button names
+are 43.1's too. The game list's help prompts use Batocera's msgids (SAVE
+STATES, GAME OPTIONS, FAVORITE, SEARCH, RANDOM: SAUVEGARDES/FAVORIS,
+RECHERCHER/ALÉATOIRE on the cabinet).
+
+In French, 1,124 messages are Batocera's: 1,103 from 43.1, 21 from
+703116c6a. The rule changed 203 French translations (before it, only
+the screens ported from 43.1 took its wording): 74 in typography only
+(straight apostrophes and `...` where 703116c6a has `’` and `…`), 129 in
+wording, for example RESET RAZ (was RÉINITIALISER), LEADERBOARDS TABLEAU
+DES SCORES (CLASSEMENTS), START GAME DÉMARRER LE JEU (DÉMARRER LA
+PARTIE), SAVESTATES SAUVEGARDES (SAUVEGARDES D'ÉTAT), HAS ACHIEVEMENTS
+AVEC SUCCÈS RÉTRO (AVEC DES SUCCÈS), GLOBAL HOTKEYS HOTKEYS GLOBALES
+(RACCOURCIS GLOBAUX), FRONTEND MUSIC ACTIVER LES MUSIQUES D'AMBIANCE
+(MUSIQUE DU MENU), PAD TO KEYBOARD CONFIGURATION PROFIL PADTOKEY
+(CONFIGURATION MANETTE À CLAVIER). 43.1's typo is kept with its wording:
+`Removed '{}' from '{}'` is `{}' supprimé de '{}'` (the first quote
+missing), as on the cabinet. Changed in the other languages: ar 153, ca
+77, cs_CZ 7, cy_GB 8, de 15, el 6, en_GB 9, es 13, es_MX 507, eu_ES 647,
+fi_FI 5, gl_ES 19, he 5, hu 15, id_ID 12, it 10, ja_JP 13, ko 13, nb_NO 5,
+nl 13, nn_NO 1, oc_FR 7, pl 17, pt_BR 15, pt_PT 14, ro_RO 19, ru_RU 9,
+sk_SK 12, sv_SE 22, tr 31, uk_UA 9, vi_VN 6, zh_CN 19, zh_TW 7 (1,943 in
+all). Mexican Spanish's 43.1 translation of CONTROL MISTERSTATION WITH
+FIRST JOYSTICK ONLY names the system "SISTEMA": `scripts/locale-extra/es_MX.po`
+(new) replaces it with 43.1's wording naming MiSTerStation.
 
 Each step looks a message naming MiSTerStation up as Batocera's message
 naming EmulationStation (see "MiSTerStation's name" below).

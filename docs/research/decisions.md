@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:50:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -200,6 +200,17 @@ first ([video notes](../porting/core-video.md), "ES bugs fixed"):
 | Fix | The FFmpeg player mixes its sound in the process into the output `AudioManager` uses, never a second device: on SDL builds into `AudioManager`'s device itself (opened for the video when nothing else holds it, released as after a sound), with the native outputs (MiSTer's `/dev/MrAudio`, ALSA) as a client of their one writer thread, as before. One SDL path everywhere, the desktop included: the samples go through the same conversions as the sounds (libswresample to 44.1 kHz, then SDL to the hardware), and the start stays in sync with the picture (the samples already due are dropped at the first chunk) |
 | Cost | Under 0.1 % of a Cortex-A9 core to mix 48 kHz stereo S16 (estimate); no thread, device or allocation while no video with sound plays |
 | Not covered | libVLC's output and the screen reader's speech still open their own SDL device (see the video notes' follow-ups) |
+
+# Batocera 43.1's wording (2026-11-11)
+
+Decided by the project owner after the third cabinet test, where screens
+showed 703116c6a's translations next to a Batocera 43.1 using its own
+([locale notes](../porting/batocera-locale.md), "Which checkout wins"):
+
+| Topic | Decision |
+|---|---|
+| Rule | Whenever Batocera 43.1 translates a msgid, its translation wins over 703116c6a's, in every language; 703116c6a's is kept where 43.1 has none or only a different (reworded) msgid. Replaces the per-message `PREFER_43` list of `scripts/gen-locale.py` |
+| Scope | Every catalog, regenerated: 1,943 translations changed, 203 in French (129 in wording, 74 in typography); the input configuration's button names too. 43.1's own slips are kept as the cabinet shows them; a translation that does not name MiSTerStation is replaced in the extra files, as before |
 
 [^features]: Inventory of Batocera EmulationStation features
 [^theme-format]: Batocera theme format specification
