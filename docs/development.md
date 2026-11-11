@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T10:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -155,6 +155,12 @@ ssh NAME@misterpi.local
   failed`). Disabling SAE in the driver (`brcmfmac.feature_disable`)
   also works but its bits move between kernel series (SAE_EXT: bit 22 in
   6.12, bit 25 in 6.18), so the script does it at the protocol level.
+* `--hdmi 1920x1080@60` forces the first HDMI output on in that mode
+  (`video=HDMI-A-1:1920x1080@60D` on the kernel command line), for a TV
+  that never signals hotplug, such as the owner's LG TV: the firmware's
+  boot messages show, then the kernel finds the output disconnected, no
+  frame buffer is created and the TV reports no signal. The TV's EDID is
+  still read once the output is on.
 * It refuses a device that is neither removable nor on USB/MMC, larger
   than 256 GB or holding a system mount point, and asks for the device
   name before erasing it. `--bootfs DIR` configures an already written

@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-11
+* **Update**: [development](development.md): `scripts/rpi-sdcard.sh --hdmi` forces the HDMI output on for a TV that never signals hotplug.
+
 ## 2026-11-10
 * **Update**: [development](development.md) "Checks": changes to `docs/` and markdown alone need only the documentation test, and `MISTERSTATION_GIT_SHA` set in the environment keeps a new commit from recompiling every configuration.
 * **Update**: links between documents made relative to the linking file in every document, so they work on GitHub (a leading `/` resolved from the repository root, not from `docs/`); `tests/okf_docs.rs` now rejects root links and links to missing files, see [development](development.md).
