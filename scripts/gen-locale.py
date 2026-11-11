@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Generates the translation catalogs from Batocera's (feature T2).
 
-    scripts/gen-locale.py BATOCERA_ES_CHECKOUT [--report]
+    scripts/gen-locale.py BATOCERA_ES_CHECKOUT BATOCERA_ES_43_CHECKOUT [--report]
 
 Batocera's EmulationStation (https://github.com/batocera-linux/
-batocera-emulationstation, 703116c6a, MIT; translators' work under the
-same license, see LICENSES/batocera-locale.txt) has gettext catalogs keyed
-on its own English. MiSTerStation's are keyed on ES's English (its
-strings), so this script:
+batocera-emulationstation, MIT; translators' work under the same license,
+see LICENSES/batocera-locale.txt) has gettext catalogs keyed on its own
+English. MiSTerStation's are keyed on ES's English (its strings), so this
+script takes the catalogs of two checkouts: 703116c6a (the commit the port
+tracks) and 2c29a330 (Batocera 43.1, whose msgids some of the port's
+menus use); a checkout of another commit is an error. It:
 
 1. extracts the messages of the sources: `tr("...")`, `tr_ctx("ctx",
    "...")`, `n_("...")`, `ngettext[_above_one]("...", "...", n)` and the
@@ -18,6 +20,11 @@ strings), so this script:
    case, then through `scripts/locale-map.tsv` (an ES message Batocera
    reworded, mapped by hand to the Batocera message with the same meaning
    in the same place); a message found nowhere stays untranslated;
+   both checkouts are looked in: the one whose msgid is the closest to the
+   message wins (the same text, then the same ignoring case, then the
+   map), 703116c6a's when both are as close (its translators' work is the
+   newer), so a message the port words as 43.1 does takes 43.1's
+   translation where 703116c6a only has a reworded msgid;
    a message with a context (`tr_ctx`) the extra file translates takes
    that translation (Batocera has no such context);
    MiSTerStation's name: a message naming MiSTerStation is found as
@@ -55,6 +62,7 @@ UI catalogs (`~/.emulationstation/resources/locale/`).
 """
 import os
 import re
+import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -66,6 +74,29 @@ LANGS = ['ar', 'ca', 'cs_CZ', 'cy_GB', 'de', 'el', 'en_GB', 'es', 'es_MX',
          'ko', 'nb_NO', 'nl', 'nn_NO', 'oc_FR', 'pl', 'pt_BR', 'pt_PT',
          'ro_RO', 'ru_RU', 'sk_SK', 'sv_SE', 'tr', 'uk_UA', 'vi_VN', 'zh_CN',
          'zh_TW']
+
+# Batocera's checkouts the catalogs come from, in the order of the
+# arguments: the commit the port tracks first (its translations win), then
+# Batocera 43.1, the release installed on the owner's cabinet, whose
+# catalogs translate msgids the port takes from 43.1 and HEAD lacks or
+# words differently.
+CHECKOUTS = [('703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52', '703116c6a'),
+             ('2c29a330e487210a7d51ad2650bb7b280ea44c86', '43.1')]
+
+
+def check_commit(path, commit):
+    """Exits when `path` is a git checkout of another commit than `commit`
+    (the generated files would not be reproducible)."""
+    if not os.path.isdir(os.path.join(path, 'locale', 'lang')):
+        sys.exit('%s: not a Batocera EmulationStation checkout (no locale/lang)' % path)
+    try:
+        head = subprocess.run(['git', '-C', path, 'rev-parse', 'HEAD'], capture_output=True,
+                              text=True, check=True).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return
+    if head != commit:
+        sys.exit('%s: checkout of %s, expected %s' % (path, head, commit))
+
 
 BUTTONS = ('a', 'b', 'x', 'y', 'l', 'r', 'lr', 'lt', 'rt', 'start', 'select',
            'up/down', 'left/right', 'up/down/left/right', 'up', 'down',
@@ -224,6 +255,16 @@ def extract():
                 action = unescape_rust(m.group(1))
                 if re.search(r'[a-z]{2}', action) and not action.startswith(':/') \
                         and (action not in BUTTONS or action in ('select', 'start')):
+                    msgs.setdefault(seen((None, action), m), None)
+            # a button's help text (`add_button(name, "accept", ..)`,
+            # `ButtonComponent::new(name, "discard changes", ..)`): the
+            # confirm button's prompt when it is focused
+            lit = r'"(?:\\[\s\S]|[^"\\])*"'
+            arg = r'(?:[^,()"]|' + lit + r'|\((?:[^()"]|' + lit + r')*\))+'
+            for m in re.finditer(r'\b(?:add_button|ButtonComponent::new)\(\s*' + arg + r',\s*' + STR,
+                                 text):
+                action = unescape_rust(m.group(1))
+                if re.search(r'[a-z]{2}', action):
                     msgs.setdefault(seen((None, action), m), None)
     return msgs
 
@@ -445,10 +486,12 @@ def write_license(translators):
                 '==================================================\n\n'
                 'The translations in resources/locale/<language>/misterstation.po come\n'
                 'from the gettext catalogs of Batocera\'s EmulationStation fork\n'
-                '(https://github.com/batocera-linux/batocera-emulationstation, commit\n'
-                '703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52, directory locale/lang/), re-keyed\n'
-                'on EmulationStation\'s English by scripts/gen-locale.py. The translators\'\n'
-                'work is distributed under Batocera\'s MIT license, reproduced below.\n\n'
+                '(https://github.com/batocera-linux/batocera-emulationstation, commits\n'
+                '703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52 and\n'
+                '2c29a330e487210a7d51ad2650bb7b280ea44c86 (Batocera 43.1), directory\n'
+                'locale/lang/), re-keyed on EmulationStation\'s English by\n'
+                'scripts/gen-locale.py. The translators\' work is distributed under\n'
+                'Batocera\'s MIT license, reproduced below.\n\n'
                 'Translators named by each Batocera catalog (Last-Translator and\n'
                 'Language-Team), by language:\n\n')
         for lang, credits in translators:
@@ -471,6 +514,67 @@ def batocera_fits(e, mid, plural):
         return placeholders(to_braces(strs[0])) == placeholders(mid)
     # shown as is: Batocera's text must not be a template
     return not PH.search(strs[0].replace('%%', ''))
+
+
+def load_batocera(checkout, lang):
+    """Batocera's catalog of `lang` in `checkout`, as lookup tables: msgid
+    -> (msgid, msgid_plural, [msgstr]) exact, with `{}` placeholders,
+    uppercased; the "joystick" context (the button names of the input
+    configuration, tr_ctx("joystick", ...)); the header."""
+    path = os.path.join(checkout, 'locale', 'lang', lang, 'LC_MESSAGES', 'emulationstation2.po')
+    entries, header = parse_po(path)
+    exact, normed, upper, joystick = {}, {}, {}, {}
+    for ctx, mid, plural, strs, fuzzy, _ in entries:
+        if fuzzy or not strs or not all(strs):
+            continue
+        e = (mid, plural, strs)
+        if ctx == 'joystick' and plural is None:
+            joystick[mid.upper()] = strs[0]
+        if ctx is None:
+            exact.setdefault(mid, e)
+            normed.setdefault(norm(mid), e)
+            upper.setdefault(norm(mid).upper(), e)
+    return {'exact': exact, 'normed': normed, 'upper': upper, 'joystick': joystick,
+            'header': header}
+
+
+def find_in(src, mid, manual):
+    """Batocera's entry translating `mid` in one catalog (`load_batocera`)
+    and how close its msgid is: 0 the same text (placeholders aside), 1 the
+    same ignoring case, 2 through `locale-map.tsv`, 3 the stem of a message
+    ending with punctuation; (None, None) when none does."""
+    def lookup_key(mid):
+        for rank, key, table in ((0, mid, src['exact']), (0, norm(mid), src['normed']),
+                                 (1, norm(mid).upper(), src['upper'])):
+            if key in table:
+                return table[key], rank
+        if mid in manual:
+            t = manual[mid]
+            e = src['exact'].get(t) or src['normed'].get(norm(t))
+            if e is not None:
+                return e, 2
+        return None, None
+
+    def lookup(mid):
+        # Batocera's message names EmulationStation where ours names
+        # MiSTerStation; its translations name MiSTerStation
+        e, rank = lookup_key(mid)
+        if e is None and es_name(mid) != mid:
+            e, rank = lookup_key(es_name(mid))
+        return (e and (e[0], e[1], [ms_name(s) for s in e[2]])), rank
+
+    e, rank = lookup(mid)
+    if e is not None:
+        return e, rank
+    # the same message with ES's punctuation after it ("Rating: ",
+    # "PLEASE WAIT..."): Batocera's translation plus that suffix
+    for suffix in (': ', ':', ' :', '...', ' ...', '?', ' ?', '.'):
+        stem = mid[:-len(suffix)] if mid.endswith(suffix) else None
+        if stem and not placeholders(stem):
+            e, _ = lookup(stem)
+            if e is not None and e[1] is None:
+                return (e[0], None, [e[2][0].rstrip(' .:?') + suffix]), 3
+    return None, None
 
 
 def missing_skeleton(lang, plural_forms, nplurals, msgs, missing, used_extra):
@@ -542,9 +646,17 @@ def main():
             sys.exit(1)
         write_features(sys.argv[2], sys.argv[3])
         return
-    bat = sys.argv[1]
     report = '--report' in sys.argv
     missing_lang = sys.argv[sys.argv.index('--missing') + 1] if '--missing' in sys.argv else None
+    paths = [a for i, a in enumerate(sys.argv[1:], 1)
+             if not a.startswith('--') and sys.argv[i - 1] != '--missing']
+    if len(paths) != len(CHECKOUTS):
+        print(__doc__)
+        sys.exit(1)
+    checkouts = []
+    for path, (commit, label) in zip(paths, CHECKOUTS):
+        check_commit(path, commit)
+        checkouts.append((path, label))
     msgs = extract()
     manual = load_map()
 
@@ -570,63 +682,41 @@ def main():
     unused_extra = []
     left = []
     for lang in LANGS:
-        path = os.path.join(bat, 'locale', 'lang', lang, 'LC_MESSAGES', 'emulationstation2.po')
-        entries, header = parse_po(path)
         extra, extra_nplurals = load_extra(lang)
-        exact, normed, upper = {}, {}, {}
-        # Batocera's "joystick" context: the button names of the input
-        # configuration (tr_ctx("joystick", ...))
+        sources = [load_batocera(checkout, lang) for checkout, _ in checkouts]
+        # the button names of the input configuration: HEAD's, then 43.1's
         joystick = {}
-        for ctx, mid, plural, strs, fuzzy, _ in entries:
-            if fuzzy or not strs or not all(strs):
-                continue
-            e = (mid, plural, strs)
-            if ctx == 'joystick' and plural is None:
-                joystick[mid.upper()] = strs[0]
-            if ctx is None:
-                exact.setdefault(mid, e)
-                normed.setdefault(norm(mid), e)
-                upper.setdefault(norm(mid).upper(), e)
+        for src in sources:
+            for k, v in src['joystick'].items():
+                joystick.setdefault(k, v)
 
-        def lookup_key(mid):
-            for key, table in ((mid, exact), (norm(mid), normed), (norm(mid).upper(), upper)):
-                if key in table:
-                    return table[key]
-            if mid in manual:
-                t = manual[mid]
-                return exact.get(t) or normed.get(norm(t))
-            return None
+        def find(mid, plural):
+            """The Batocera entry translating `mid` and its source (0: HEAD,
+            1: 43.1), or (None, None): the closest msgid wins (`rank`),
+            HEAD's when both match as closely."""
+            found = []
+            for i, src in enumerate(sources):
+                e, rank = find_in(src, mid, manual)
+                if e is not None and batocera_fits(e, mid, plural):
+                    found.append((rank, i, e))
+            if not found:
+                return None, None
+            rank, i, e = min(found, key=lambda f: (f[0], f[1]))
+            return e, i
 
-        def lookup(mid):
-            # Batocera's message names EmulationStation where ours names
-            # MiSTerStation; its translations name MiSTerStation
-            e = lookup_key(mid) or (lookup_key(es_name(mid)) if es_name(mid) != mid else None)
-            return e and (e[0], e[1], [ms_name(s) for s in e[2]])
-
-        def find(mid):
-            e = lookup(mid)
-            if e is not None:
-                return e
-            # the same message with ES's punctuation after it ("Rating: ",
-            # "PLEASE WAIT..."): Batocera's translation plus that suffix
-            for suffix in (': ', ':', ' :', '...', ' ...', '?', ' ?', '.'):
-                stem = mid[:-len(suffix)] if mid.endswith(suffix) else None
-                if stem and not placeholders(stem):
-                    e = lookup(stem)
-                    if e is not None and e[1] is None:
-                        return (e[0], None, [e[2][0].rstrip(' .:?') + suffix])
-            return None
-
-        plural_forms = re.search(r'Plural-Forms:[^\n]*', header)
-        nplurals = re.search(r'nplurals=(\d+)', header)
+        plural_forms = None
+        for src in sources:
+            plural_forms = plural_forms or re.search(r'Plural-Forms:[^\n]*', src['header'])
+        nplurals = plural_forms and re.search(r'nplurals=(\d+)', plural_forms.group(0))
         nplurals = int(nplurals.group(1)) if nplurals else extra_nplurals
         credits = []
-        for field in ('Last-Translator', 'Language-Team'):
-            m = re.search(field + r': ([^\n]*)', header)
-            if m:
-                who = re.sub(r'\s*<[^>]*>?', '', m.group(1)).strip(' ,')
-                if who and who not in credits:
-                    credits.append(who)
+        for src in sources:
+            for field in ('Last-Translator', 'Language-Team'):
+                m = re.search(field + r': ([^\n]*)', src['header'])
+                if m:
+                    who = re.sub(r'\s*<[^>]*>?', '', m.group(1)).strip(' ,')
+                    if who and who not in credits:
+                        credits.append(who)
         translators.append((lang, credits))
         lines = ['# %s translation of MiSTerStation, from Batocera EmulationStation\'s' % lang,
                  '# catalog (MIT, see LICENSES/batocera-locale.txt), re-keyed on',
@@ -646,17 +736,18 @@ def main():
         done = 0
         missing = set()
         used_extra = set()
+        by_source = [0] * len(sources)
         for (ctx, mid), plural in msgs.items():
             # a message with a context (a word Batocera uses with another
             # meaning) takes the extra translation of that context first
             x = extra.get((ctx, mid)) if extra else None
             own = x is not None and (ctx is not None or REPLACES in x[2])
-            e = None if own else find(mid)
+            e, source = (None, None) if own else find(mid, plural)
             if e is not None and names_ms(mid) and not all(names_ms(s) for s in e[2]):
                 sys.exit('%s: Batocera\'s translation of %r does not name MiSTerStation: %r; '
                          'replace it in scripts/locale-extra/%s.po (%s)'
                          % (lang, mid, e[2], lang, REPLACES))
-            if e is None or not batocera_fits(e, mid, plural):
+            if e is None:
                 missing.add((ctx, mid))
                 x = extra.get((ctx, mid)) if extra else None
                 if x is None:
@@ -679,12 +770,14 @@ def main():
                 done += 1
                 continue
             bmid, bplural, strs = e
+            by_source[source] += 1
+            batocera_label = 'Batocera' if source == 0 else 'Batocera ' + checkouts[source][1]
             if plural is not None:
                 forms = [to_braces(s) for s in strs]
                 if ctx is not None:
                     lines.append('msgctxt %s' % po_quote(ctx))
                 if bmid != mid:
-                    lines.append('#. Batocera: %s' % bmid.replace('\n', '\\n'))
+                    lines.append('#. %s: %s' % (batocera_label, bmid.replace('\n', '\\n')))
                 lines.append('msgid %s' % po_quote(mid))
                 lines.append('msgid_plural %s' % po_quote(plural))
                 for i, form in enumerate(forms):
@@ -694,7 +787,7 @@ def main():
                 if ctx is not None:
                     lines.append('msgctxt %s' % po_quote(ctx))
                 if bmid != mid:
-                    lines.append('#. Batocera: %s' % bmid.replace('\n', '\\n'))
+                    lines.append('#. %s: %s' % (batocera_label, bmid.replace('\n', '\\n')))
                 lines.append('msgid %s' % po_quote(mid))
                 lines.append('msgstr %s' % po_quote(t))
             lines.append('')
@@ -710,7 +803,7 @@ def main():
         os.makedirs(lang_dir, exist_ok=True)
         with open(os.path.join(lang_dir, 'misterstation.po'), 'w', encoding='utf-8') as f:
             f.write('\n'.join(lines))
-        stats.append((lang, done))
+        stats.append((lang, done, by_source))
         if extra is not None:
             unused_extra.extend((lang, k) for k in extra if k not in used_extra)
             left.append((lang, [k for k in msgs if k in missing and k not in used_extra]))
@@ -719,8 +812,9 @@ def main():
         missing_everywhere = missing if missing_everywhere is None else missing_everywhere & missing
     write_license(translators)
     total = len(msgs)
-    for lang, done in stats:
-        print(f'{lang:6} {done:5}/{total}', file=sys.stderr)
+    for lang, done, by_source in stats:
+        print(f'{lang:6} {done:5}/{total} (Batocera: ' + ', '.join(
+            f'{label} {n}' for (_, label), n in zip(checkouts, by_source)) + ')', file=sys.stderr)
     if report:
         print('# Not translated by Batocera in any language:')
         for (ctx, mid), _ in msgs.items():
