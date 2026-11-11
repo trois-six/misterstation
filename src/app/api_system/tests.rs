@@ -445,6 +445,20 @@ fn update_and_disk_scripts() {
         take_commands(),
         ["batocera-storage-manager eject '/media/USB DISK'"]
     );
+    // the storage requests (`mergeDrive`, `prepareDrive`,
+    // `ignoreDevicePermanently`)
+    assert!(merge_drive("/media/My Games"));
+    set_code("batocera-storage-manager format 'sdb' 'btrfs'", 1);
+    assert!(!prepare_drive("sdb", "btrfs"));
+    assert!(ignore_device_permanently("SanDisk_Ultra_4C53$(x)"));
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-storage-manager merge '/media/My Games'",
+            "batocera-storage-manager format 'sdb' 'btrfs'",
+            "batocera-storage-manager ignore 'SanDisk_Ultra_4C53$(x)'",
+        ]
+    );
     set_output("batocera-format format 'sda' 'exfat'", &["Formatting"], 69);
     assert_eq!(format_disk("sda", "exfat", &|_| {}), 69);
     get_available_backup_devices();

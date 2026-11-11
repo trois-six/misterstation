@@ -1,6 +1,7 @@
 //! Batocera's `ApiSystem` for the disks: backup (`batocera-sync`),
 //! installation on a new disk (`batocera-install`), ejecting an extra disk
-//! (`batocera-storage-manager`) and formatting (`batocera-format`).
+//! (`batocera-storage-manager`), the storage requests' merge, format and
+//! ignore (`batocera-storage-manager`) and formatting (`batocera-format`).
 
 use super::{execute_enumeration_script, execute_logged_script, execute_script, shell_quote};
 
@@ -68,6 +69,35 @@ pub fn eject_drive(mount_path: &str) -> bool {
     execute_script(&format!(
         "batocera-storage-manager eject {}",
         shell_quote(mount_path)
+    ))
+}
+
+/// `mergeDrive(mountPath)`: `batocera-storage-manager merge <mount>` (GAME
+/// DRIVE DETECTED's YES, MERGE DRIVE).
+pub fn merge_drive(mount_path: &str) -> bool {
+    execute_script(&format!(
+        "batocera-storage-manager merge {}",
+        shell_quote(mount_path)
+    ))
+}
+
+/// `prepareDrive(device, fsType)`: `batocera-storage-manager format
+/// <disk> <fstype>` (NEW DRIVE DETECTED's YES, FORMAT & MERGE; the script
+/// formats, mounts and merges the drive).
+pub fn prepare_drive(device: &str, fs_type: &str) -> bool {
+    execute_script(&format!(
+        "batocera-storage-manager format {} {}",
+        shell_quote(device),
+        shell_quote(fs_type)
+    ))
+}
+
+/// `ignoreDevicePermanently(deviceId)`: `batocera-storage-manager ignore
+/// <id>` (NO, IGNORE FOREVER).
+pub fn ignore_device_permanently(device_id: &str) -> bool {
+    execute_script(&format!(
+        "batocera-storage-manager ignore {}",
+        shell_quote(device_id)
     ))
 }
 
