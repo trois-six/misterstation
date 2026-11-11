@@ -17,7 +17,7 @@ use super::resource_manager::{self, IReloadable};
 use super::texture_data::{BatoceraLoad, LoadStatus, TextureData, svg_cache};
 use super::texture_data_manager::{TextureDataManager, TextureKey};
 use crate::core::image_io::MaxSizeInfo;
-use crate::core::math::{Vec2, Vec2i};
+use crate::core::math::{self, Vec2, Vec2i};
 use crate::core::renderer::effects::{self, ImageEffects};
 use crate::core::renderer::{self, Pixels, TextureRef};
 use crate::core::settings;
@@ -640,9 +640,22 @@ impl TextureResource {
         // resize of the images showing it. With Batocera's rendering (a
         // Batocera theme) a bitmap keeps the file's size, as Batocera's
         // images size themselves from `getPhysicalSize`.
-        let bitmap_follows =
-            !crate::core::renderer::batocera_rendering() && width > 0 && height > 0;
-        if self.scalable || bitmap_follows {
+        let batocera = crate::core::renderer::batocera_rendering();
+        let bitmap_follows = !batocera && width > 0 && height > 0;
+        let cur = self.source_size.get();
+        if self.scalable && batocera && cur.x > 0.0 && cur.y > 0.0 {
+            // Batocera's `getPhysicalSize` of an SVG keeps the file's aspect
+            // ratio: rasterized larger (`TextureData::rasterizeAt` reloads
+            // only then), the height requested and the width derived from
+            // it; smaller, unchanged. ES's whole-pixel size made an option
+            // list's arrows (resized from it) a third of a pixel narrower
+            // each, and the KEYBOARD VARIANT description wrapped a word
+            // later than on Batocera
+            if (math::round(cur.y) as usize) < height && (math::round(cur.x) as usize) != width {
+                self.source_size
+                    .set(Vec2::new(height as f32 * cur.x / cur.y, height as f32));
+            }
+        } else if self.scalable || bitmap_follows {
             self.source_size.set(Vec2::new(width as f32, height as f32));
         }
         let Some(data) = data else { return };
@@ -1151,6 +1164,44 @@ mod tests {
         a.rasterize_at(30, 15);
         crate::core::renderer::set_batocera_rendering(false);
         assert_eq!(a.get_source_image_size(), Vec2::new(4.0, 2.0));
+    }
+
+    /// Batocera's option arrow (12.158 x 21.913): with Batocera's
+    /// rendering an SVG rasterized larger keeps its aspect ratio (13.316
+    /// wide at 24 px, not ES's whole 13); rasterized smaller, its size
+    /// stays.
+    #[test]
+    fn batocera_svgs_keep_their_aspect_ratio() {
+        let _lock = crate::core::test_lock::lock();
+        let dir = tempfile::tempdir().unwrap();
+        let arrow = |name: &str| {
+            let svg = dir.path().join(name);
+            std::fs::write(
+                &svg,
+                r##"<svg xmlns="http://www.w3.org/2000/svg" width="12.158" height="21.913"><path fill="#fff" d="M0 0h12v21H0z"/></svg>"##,
+            )
+            .unwrap();
+            svg.to_str().unwrap().to_owned()
+        };
+
+        let es = TextureResource::get(&arrow("es.svg"), false, true, true, true);
+        es.rasterize_at(13, 24);
+        assert_eq!(es.get_source_image_size(), Vec2::new(13.0, 24.0));
+
+        crate::core::renderer::set_batocera_rendering(true);
+        let tex = TextureResource::get(&arrow("batocera.svg"), false, true, true, true);
+        let initial = tex.get_source_image_size();
+        assert!(
+            (initial.x - 12.158).abs() < 1e-4 && initial.y == 21.913,
+            "{initial:?}"
+        );
+        tex.rasterize_at(12, 22);
+        assert_eq!(tex.get_source_image_size(), initial);
+        tex.rasterize_at(13, 24);
+        let size = tex.get_source_image_size();
+        crate::core::renderer::set_batocera_rendering(false);
+        assert_eq!(size.y, 24.0);
+        assert!((size.x - 24.0 * 12.158 / 21.913).abs() < 1e-4, "{size:?}");
     }
 
     #[test]
