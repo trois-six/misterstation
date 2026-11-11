@@ -277,6 +277,8 @@ struct State {
     /// GROUPED SYSTEMS and its groups.
     grouped_systems: Option<(StringList, Vec<GroupEntry>)>,
     sort_systems: StringList,
+    /// The value SORT SYSTEMS showed when the menu opened.
+    sort_systems_shown: String,
     group_custom_collections: StringList,
     /// The value GROUP CUSTOM COLLECTIONS showed when the menu opened.
     group_custom_collections_shown: String,
@@ -489,6 +491,7 @@ fn initialize_menu(
     );
     menu.borrow_mut()
         .add_with_label(tr("SORT SYSTEMS"), sort_systems.clone(), false, true);
+    let sort_systems_shown = sort_systems.borrow().get_selected();
 
     let sort_all_systems_switch = switch_for("SortAllSystems");
     menu.borrow_mut().add_with_label(
@@ -627,6 +630,7 @@ fn initialize_menu(
         dynamic_option_list,
         grouped_systems,
         sort_systems,
+        sort_systems_shown,
         group_custom_collections,
         group_custom_collections_shown,
         default_screen_saver_collection,
@@ -926,8 +930,12 @@ fn apply_settings(state: &State) {
     let out_show = state.toggle_system_name_in_collections.borrow().get_state();
     let prev_parenthesis = settings::get_bool("CollectionsShowParenthesisData");
     let out_parenthesis = state.toggle_parenthesis_in_collections.borrow().get_state();
-    let prev_sort_systems = settings::get_string("SortSystems");
     let out_sort_systems = state.sort_systems.borrow().get_selected();
+    // Batocera bug fixed: a sort the list does not offer (BY MANUFACTURER,
+    // the default, without system metadata) showed NO and was saved as NO
+    // at every close, reloading the systems: the choice shown when the
+    // menu opened is the reference
+    let sort_systems_changed = out_sort_systems != state.sort_systems_shown;
     let out_group = state.group_custom_collections.borrow().get_selected();
     let group_changed = out_group != state.group_custom_collections_shown;
 
@@ -956,7 +964,9 @@ fn apply_settings(state: &State) {
         state.double_press_to_remove_favs.borrow().get_state(),
     );
     settings::set_bool("CollectionsShowParenthesisData", out_parenthesis);
-    settings::set_string("SortSystems", &out_sort_systems);
+    if sort_systems_changed {
+        settings::set_string("SortSystems", &out_sort_systems);
+    }
     if group_changed {
         settings::set_string("UseCustomCollectionsSystemEx", &out_group);
         if out_group.is_empty() {
@@ -973,7 +983,7 @@ fn apply_settings(state: &State) {
         || out_sort != prev_sort
         || prev_show != out_show
         || prev_parenthesis != out_parenthesis
-        || prev_sort_systems != out_sort_systems
+        || sort_systems_changed
         || group_changed;
 
     if reload_systems {

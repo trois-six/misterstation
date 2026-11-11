@@ -583,3 +583,37 @@ fn named_dynamic_collection_opens_its_filters() {
     collection_system_manager::deinit();
     set_defaults();
 }
+
+#[test]
+fn an_unoffered_system_sort_survives_closing() {
+    let env = Env::new();
+    set_defaults();
+    // the default sort, without the system metadata that offers it
+    settings::set_string("SortSystems", "manufacturer");
+    window::push_gui(gui_component::make(
+        GuiCollectionSystemsOptions::with_manager_data(data(None, &[])),
+    ));
+    window::flush_deferred();
+    with_top(|g: &GuiCollectionSystemsOptions| {
+        // NO is shown (Batocera's first entry)
+        assert_eq!(options::<String>(g.menu(), 6).1, strings(&[""]));
+    });
+    env.press(KEY_B);
+    assert_eq!(window::get_gui_stack_size(), 1);
+    // nothing changed: the sort is kept and nothing is reloaded
+    assert_eq!(settings::get_string("SortSystems"), "manufacturer");
+    assert!(calls().is_empty());
+    assert!(!env.settings_file().contains("SortSystems"));
+
+    // a sort picked is saved
+    window::push_gui(gui_component::make(
+        GuiCollectionSystemsOptions::with_manager_data(data(None, &[])),
+    ));
+    window::flush_deferred();
+    go_to_row(&env, 6);
+    env.press(KEY_RIGHT);
+    env.press(KEY_B);
+    assert_eq!(settings::get_string("SortSystems"), "alpha");
+    assert_eq!(calls(), ["refresh"]);
+    set_defaults();
+}
