@@ -8,7 +8,14 @@
 //!
 //! ES bugs fixed (documented deviations, `docs/porting/app-data.md`): a
 //! rewritten entry keeps the elements and attributes ES does not declare,
-//! and a symlink to a sibling folder sharing a name prefix is followed.
+//! replaces the file's entries of both tags, and a symlink to a sibling
+//! folder sharing a name prefix is followed.
+//!
+//! Batocera merges the entries of a file listed several times (documented
+//! deviation, "Duplicate entries" in `docs/porting/app-data.md`): ES gets
+//! the gamelist with those entries merged as Batocera loads them
+//! (`batocera_merged`), and the duplicate entries MiSTerStation keeps in
+//! the gamelists it writes are merged the same way before comparing.
 //!
 //! Batocera's metadata keys (`md5`, `fanart`, `region`, `gametime`, `id`,
 //! `<scrap>`, `<hash>`...) appear in the random gamelists: MiSTerStation
@@ -319,8 +326,8 @@ fn without_unknown_data(xml: &str) -> String {
                 .is_some_and(|r| r.starts_with('>') || r.starts_with(' '))
         })
     };
-    // (a rewritten entry can keep one of the two: duplicate entries of a
-    // file give the metadata of the last and the unknown data of the first)
+    // (a rewritten entry can keep one of the two: the entry of a file
+    // listed several times keeps the attributes of all of them)
     let xml = xml
         .replace(" id=\"42\"", "")
         .replace(" source=\"ScreenScraper.fr\"", "");
@@ -369,6 +376,246 @@ fn without_unknown_data(xml: &str) -> String {
     }
     // every entry gone: the empty root as written by pugixml
     out.replace("<gameList>\n</gameList>\n", "<gameList />\n")
+}
+
+/// The porting-notes entry of the duplicate-entries deviation.
+const DUPLICATE_ENTRIES: &str =
+    "app-data: Batocera: a file's duplicate gamelist entries are merged (Duplicate entries)";
+
+/// Batocera's default of a gamelist element: `loadFromXML` sets no value
+/// equal to it. Batocera's defaults are ES's except for the keys of
+/// `batocera_default` in `src/app/meta_data.rs`; any other element (not
+/// metadata ES reads) is empty when unset.
+fn batocera_default(name: &str) -> &'static str {
+    match name {
+        "rating" => "0.000000",
+        "releasedate" => "not-a-date-time",
+        "favorite" | "hidden" | "kidgame" => "false",
+        "playcount" | "lastplayed" => "0",
+        _ => "",
+    }
+}
+
+/// An entry of a gamelist written as `random_gamelist` and pugixml do:
+/// its opening line and its child elements (name, lines).
+struct Entry<'a> {
+    tag: &'static str,
+    /// the attributes of the opening line, with their leading space
+    attributes: &'a str,
+    children: Vec<(&'a str, String)>,
+}
+
+impl Entry<'_> {
+    /// The text of the child element `block` when it is one line.
+    fn value<'b>(name: &str, block: &'b str) -> Option<&'b str> {
+        let inner = block.strip_prefix("\t\t<")?.strip_prefix(name)?;
+        if inner == " />" || inner == "/>" {
+            return Some("");
+        }
+        inner
+            .strip_prefix('>')?
+            .strip_suffix('>')?
+            .strip_suffix(name)?
+            .strip_suffix("</")
+            .filter(|v| !v.contains('\n'))
+    }
+
+    /// Whether Batocera's `loadFromXML` sets the value of the child
+    /// element `block`: any name (an empty one gives the display name), a
+    /// value other than Batocera's default.
+    fn held(name: &str, block: &str) -> bool {
+        name == "name" || Self::value(name, block).is_none_or(|v| v != batocera_default(name))
+    }
+
+    /// The text of the entry's `<path>`.
+    fn path(&self) -> String {
+        self.children
+            .iter()
+            .find(|(name, _)| *name == "path")
+            .and_then(|(name, block)| Entry::value(name, block))
+            .unwrap_or("")
+            .replace("&amp;", "&")
+    }
+
+    fn write(&self, out: &mut Vec<String>) {
+        out.push(format!("\t<{}{}>", self.tag, self.attributes));
+        out.extend(self.children.iter().map(|(_, block)| block.clone()));
+        out.push(format!("\t</{}>", self.tag));
+    }
+}
+
+/// A line of a gamelist, or a `<game>` / `<folder>` entry.
+enum Item<'a> {
+    Line(&'a str),
+    Entry(Entry<'a>),
+}
+
+/// The lines and entries of a gamelist written as `random_gamelist` and
+/// pugixml do.
+fn parse_entries(xml: &str) -> Vec<Item<'_>> {
+    let mut items: Vec<Item> = Vec::new();
+    let mut current: Option<Entry> = None;
+    // (not `lines`: a "\r\n" in a value is kept)
+    for line in xml.split('\n') {
+        if let Some(entry) = &mut current {
+            if line == format!("\t</{}>", entry.tag) {
+                items.extend(current.take().map(Item::Entry));
+            } else if line.starts_with("\t\t<") && !line.starts_with("\t\t</") {
+                let name = &line[3..];
+                let name = &name[..name.find(['>', ' ', '/']).unwrap_or(name.len())];
+                entry.children.push((name, line.to_owned()));
+            } else if let Some((_, block)) = entry.children.last_mut() {
+                // a value or a child element on several lines
+                block.push('\n');
+                block.push_str(line);
+            }
+            continue;
+        }
+        let entry = ["game", "folder"].into_iter().find_map(|tag| {
+            let rest = line
+                .strip_prefix('\t')?
+                .strip_prefix('<')?
+                .strip_prefix(tag)?;
+            let attributes = rest.strip_suffix('>').filter(|a| !a.ends_with('/'))?;
+            (attributes.is_empty() || attributes.starts_with(' ')).then_some(Entry {
+                tag,
+                attributes,
+                children: Vec::new(),
+            })
+        });
+        match entry {
+            Some(entry) => current = Some(entry),
+            None => items.push(Item::Line(line)),
+        }
+    }
+    assert!(current.is_none(), "unterminated entry in {xml}");
+    items
+}
+
+/// The porting-notes entry of the deviation on entries of the other tag.
+const OTHER_TAG_REMOVED: &str =
+    "app-data: ES bug fixed: a rewritten entry replaces the file's entries of both tags";
+
+/// A gamelist ES wrote without the entries it keeps for a file it wrote
+/// again under the other tag (a game listed as a `<folder>`): an entry
+/// whose path a later entry of the other tag has.
+fn without_stale_other_tag(xml: &str) -> String {
+    let items = parse_entries(xml);
+    let mut out: Vec<String> = Vec::new();
+    for (i, item) in items.iter().enumerate() {
+        match item {
+            Item::Line(line) => out.push((*line).to_owned()),
+            Item::Entry(entry) => {
+                let path = entry.path();
+                let stale = !path.is_empty()
+                    && items[i + 1..].iter().any(|later| {
+                        matches!(later, Item::Entry(e) if e.tag != entry.tag && e.path() == path)
+                    });
+                if !stale {
+                    entry.write(&mut out);
+                }
+            }
+        }
+    }
+    out.join("\n")
+}
+
+/// `xml` (a gamelist of the ROM folder `start_path` whose games have the
+/// extensions `exts`) with the entries of a file that has several of them
+/// merged as Batocera loads them, `None` when no file has several: what
+/// ES must load to give MiSTerStation's metadata. The entries ES loads
+/// (the `<game>` entries in order, then the `<folder>` entries; not the
+/// games of other extensions) of the same path are replaced, at the
+/// place of the first one loaded, by one entry holding the path of the
+/// first, the attributes of the first and, for each other element, the
+/// last one Batocera sets (`Entry::held`). The entry is a `<game>` when
+/// one of them is (it creates the file with `ParseGamelistOnly`).
+fn batocera_merged(xml: &str, start_path: &str, exts: &str) -> Option<String> {
+    let items = parse_entries(xml);
+
+    // the entries ES loads, by resolved path, in the order it loads them
+    let exts: Vec<String> = exts.split(' ').map(str::to_lowercase).collect();
+    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    for tag in ["game", "folder"] {
+        for (i, item) in items.iter().enumerate() {
+            let Item::Entry(entry) = item else { continue };
+            let path = entry.path();
+            if entry.tag != tag || path.is_empty() {
+                continue;
+            }
+            let path = fsu::resolve_relative_path(&path, start_path, false, true);
+            let file_name = path.rsplit('/').next().unwrap_or("");
+            let ext = file_name.rfind('.').map_or("", |i| &file_name[i..]);
+            if tag == "game" && !exts.contains(&ext.to_lowercase()) {
+                continue;
+            }
+            match groups.iter_mut().find(|(p, _)| *p == path) {
+                Some((_, group)) => group.push(i),
+                None => groups.push((path, vec![i])),
+            }
+        }
+    }
+    groups.retain(|(_, group)| group.len() > 1);
+    if groups.is_empty() {
+        return None;
+    }
+
+    let mut merged: Vec<Option<Entry>> = Vec::new();
+    for (_, group) in &groups {
+        let entries: Vec<&Entry> = group
+            .iter()
+            .map(|&i| match &items[i] {
+                Item::Entry(e) => e,
+                Item::Line(_) => unreachable!(),
+            })
+            .collect();
+        let mut names: Vec<&str> = Vec::new();
+        for e in &entries {
+            for (name, _) in &e.children {
+                if *name != "path" && !names.contains(name) {
+                    names.push(name);
+                }
+            }
+        }
+        let mut children = vec![
+            entries[0]
+                .children
+                .iter()
+                .find(|(name, _)| *name == "path")
+                .cloned()
+                .unwrap(),
+        ];
+        for name in names {
+            let held = entries.iter().rev().find_map(|e| {
+                e.children
+                    .iter()
+                    .find(|(n, block)| *n == name && Entry::held(n, block))
+            });
+            children.extend(held.cloned());
+        }
+        merged.push(Some(Entry {
+            tag: if entries.iter().any(|e| e.tag == "game") {
+                "game"
+            } else {
+                "folder"
+            },
+            attributes: entries[0].attributes,
+            children,
+        }));
+    }
+
+    let mut out: Vec<String> = Vec::new();
+    for (i, item) in items.iter().enumerate() {
+        match item {
+            Item::Line(line) => out.push((*line).to_owned()),
+            Item::Entry(entry) => match groups.iter().position(|(_, g)| g.contains(&i)) {
+                None => entry.write(&mut out),
+                Some(g) if groups[g].1[0] == i => merged[g].take().unwrap().write(&mut out),
+                Some(_) => {}
+            },
+        }
+    }
+    Some(out.join("\n"))
 }
 
 /// The porting-notes entry of the changed-flag deviation.
@@ -602,6 +849,17 @@ fn gamelists() {
         };
         let what = |s: &str| format!("scenario {scenario} ({platforms}): {s}");
         let had_gamelist = Path::new(&format!("{rs_root}/roms/sys/gamelist.xml")).exists();
+        let rs_start = format!("{rs_root}/roms/sys");
+
+        // Batocera merges the entries of a file listed several times
+        // (documented deviation): ES loads them merged, everything else
+        // is compared as usual
+        if let Ok(gamelist) = fs::read_to_string(format!("{rs_start}/gamelist.xml"))
+            && let Some(merged) = batocera_merged(&gamelist, &rs_start, exts)
+        {
+            fs::write(format!("{es_root}/roms/sys/gamelist.xml"), merged).unwrap();
+            diff.record_deviation(DUPLICATE_ENTRIES, what("gamelist with duplicate entries"));
+        }
 
         let theirs = es.ok(
             "system.create",
@@ -791,6 +1049,20 @@ fn gamelists() {
             let path = system.get_gamelist_path(true);
             let ours = fs::read_to_string(&path).unwrap_or_default();
             gamelist_bytes += ours.len();
+            // the duplicate entries of the files not rewritten are kept,
+            // ES has them merged (documented deviation)
+            let ours = match batocera_merged(&ours, &rs_start, exts) {
+                Some(merged) => {
+                    diff.record_deviation(
+                        DUPLICATE_ENTRIES,
+                        what(&format!(
+                            "updateGamelist round {round}: duplicate entries kept"
+                        )),
+                    );
+                    merged
+                }
+                None => ours,
+            };
             let theirs = vec![es_norm(&theirs[0]), es_norm(&theirs[1])];
             let ours = vec![rs_norm(&path), rs_norm(&ours)];
             // Batocera writes a new gamelist next to the ROMs, ES in the
@@ -819,14 +1091,20 @@ fn gamelists() {
             } else if same_without(&|x| without_unknown_data(&gamelist_without_dot_files_hidden(x)))
             {
                 (true, DOT_FILES_HIDDEN)
+            } else if same_without(&|x| {
+                gamelist_entries_sorted(&without_unknown_data(&gamelist_without_dot_files_hidden(
+                    x,
+                )))
+            }) {
+                (true, CHANGED_FLAG_RESET)
             } else {
                 (
                     same_without(&|x| {
                         gamelist_entries_sorted(&without_unknown_data(
-                            &gamelist_without_dot_files_hidden(x),
+                            &gamelist_without_dot_files_hidden(&without_stale_other_tag(x)),
                         ))
                     }),
-                    CHANGED_FLAG_RESET,
+                    OTHER_TAG_REMOVED,
                 )
             };
             diff.eq_or_deviation(
@@ -848,6 +1126,18 @@ fn gamelists() {
             && system.get_gamelist_path(true) == rs_gamelist
             && let Ok(ours) = fs::read_to_string(&rs_gamelist)
         {
+            // duplicate entries kept: ES loads them merged (documented
+            // deviation)
+            let ours = match batocera_merged(&ours, &rs_start, exts) {
+                Some(merged) => {
+                    diff.record_deviation(
+                        DUPLICATE_ENTRIES,
+                        what("ES loading MiSTerStation's gamelist with duplicate entries"),
+                    );
+                    merged
+                }
+                None => ours,
+            };
             fs::write(
                 format!("{es_root}/roms/sys/gamelist.xml"),
                 ours.replace(&format!("{base}/rs"), &format!("{base}/es")),
