@@ -85,9 +85,20 @@ fn string_util() {
     let corpus = strings_corpus(&mut rng);
 
     for s in &corpus {
+        for (cmd, ours, es_ascii) in [
+            ("str.tolower", su::to_lower(s), s.to_ascii_lowercase()),
+            ("str.toupper", su::to_upper(s), s.to_ascii_uppercase()),
+        ] {
+            let theirs = es.ok1(cmd, &[s]);
+            diff.eq_or_deviation(
+                format!("{cmd}({s:?})"),
+                theirs,
+                ours.clone(),
+                ours != es_ascii,
+                "core-utils ES bugs fixed: toUpper / toLower are ASCII only",
+            );
+        }
         for (cmd, ours) in [
-            ("str.tolower", su::to_lower(s)),
-            ("str.toupper", su::to_upper(s)),
             ("str.trim", su::trim(s)),
             ("str.removeparenthesis", su::remove_parenthesis(s)),
         ] {

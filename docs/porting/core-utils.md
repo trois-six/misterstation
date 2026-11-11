@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, printf, strtod, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:30:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -629,6 +629,7 @@ fixed: ...")[^es-reference].
 | `getAbsolutePath` (`FileSystemUtil.cpp:405-411`[^es-fs-util]), `getCWDPath` (`:205-212`) | when `getcwd` fails (cwd deleted, or 512 bytes or longer) the `""` base is resolved against `""` again forever: stack overflow, e.g. at startup through `setExePath` (Batocera study, A2[^batocera]) | without a cwd the base is resolved against `/`; the `getcwd` buffer is `PATH_MAX` bytes |
 | `replace` (`StringUtil.cpp:190-200`[^es-string-util]) | rescans from the start after each replacement: hangs when `with` contains `replace` (a ROM path containing `%ROM%` hangs the launch) or `replace` is empty; `replace("aab", "ab", "b")` is `"b"` | occurrences replaced once, left to right; an empty `replace` changes nothing |
 | `endsWith` (`StringUtil.cpp:212-216`[^es-string-util]) | compares the *first* occurrence with `size - end.size` (unsigned): `"custom-a.cfg.cfg"` does not end with `".cfg"` (that custom collection is ignored), `endsWith("x", "")` is false, a suffix one byte longer than the string "matches" | plain suffix test |
+| `toUpper` / `toLower` (`StringUtil.cpp`[^es-string-util]) | byte-wise `toupper` / `tolower` in the C locale (ES never calls `setlocale`), i.e. ASCII only: upper-cased text keeps its lower-case accented letters ("VIDéO", "DéVELOPPEUR" in a French menu title, an option list or a theme's `forceUppercase`) | Batocera's `toUpper` / `toLower` and its case table (640 letters: Latin, Greek, Cyrillic, Armenian, Georgian, circled and full-width), with Batocera's own encoding bugs fixed (see the [sort and filter notes](batocera-sort-filter.md)); letters outside the table, such as `ß`, are unchanged; ASCII text costs one copy as before. Every upper- or lower-casing of text goes through them (the `proper` theme function and `system.sortedBy` are Batocera's `proper`: the first character upper-cased, the rest lower-cased) |
 | `unicode2Chars` (`StringUtil.cpp:68`[^es-string-util]) | `< 0xFFFF`: U+FFFF gets the overlong four byte form | `<= 0xFFFF` |
 | `delimitedStringToVector` with an empty delimiter (`StringUtil.cpp:251-270`[^es-string-util]) | ends with `substr(length() + 1)`: throws (crash) | the last piece is `""` |
 | `getCanonicalPath` (`FileSystemUtil.cpp:334-397`[^es-fs-util]) | a symlink cycle (in a ROM folder, say) loops forever | `""` after 40 symlinks (the kernel's `MAXSYMLINKS`), like an unreadable link |
@@ -651,8 +652,7 @@ fixed: ...")[^es-reference].
   (ES only splits on `,` and ` `)[^es-string-util];
   `vectorToDelimitedString` always sorts and drops the delimiter after
   leading empty items (ES joins collection names, never empty).
-* `toLower` / `toUpper` are ASCII only (C locale); `trim` strips only space
-  and tab.
+* `trim` strips only space and tab.
 * `exists` caches every answer forever (keyed by the path as given); only
   `removeFile` / `createDirectory` update it[^es-fs-util].
 * `getExtension` of a name without dot is `"."`; `getFileName("/")` is

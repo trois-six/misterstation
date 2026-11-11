@@ -4,7 +4,7 @@ title: "Batocera sorting, filters, search and dynamic collections (F1, F2, F3, F
 description: "How Batocera's sorts, per-system sort, Unicode case-insensitive compare, text filter, relevance search, extra filter dimensions and dynamic-collection filters are re-implemented in file_sorts, file_filter_index and string_util, what Batocera does by default, the lean designs, the costs on the DE10-Nano, the Batocera bugs fixed and the differences from ES."
 tags: [porting, batocera, sorting, filters, search, collections, unicode]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:09:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -99,15 +99,17 @@ trimmed) so `es_settings.cfg` keeps its meaning.
 
 ## Unicode compare (F3)
 
-`string_util` adds `upper_code_point` / `lower_code_point`,
-`to_upper_unicode` / `to_lower_unicode`, `compare_ignore_case` (no
+`string_util` adds `upper_code_point` / `lower_code_point`, makes
+`to_upper` / `to_lower` Batocera's `toUpper` / `toLower` (ES's were
+ASCII only, an ES bug fixed, see the [core utilities notes](core-utils.md)),
+`compare_ignore_case` (no
 allocation), `starts_with_ignore_case`, `contains_ignore_case` (ASCII),
 `contains_ignore_case_pinyin`, `to_integer`, `split_entries`,
 `trim_whitespace`. The case table keeps Batocera's few mappings that
 differ from today's Unicode (U+0258 to U+018E, Georgian Mkhedruli to
 Asomtavruli, Greek iota-subscript letters to their title case).
 
-Comparing two `to_upper_unicode` strings bytewise gives exactly
+Comparing two `to_upper` strings bytewise gives exactly
 `compareIgnoreCase`'s order (UTF-8 preserves code point order), which is
 what the sort keys rely on.
 
@@ -235,6 +237,7 @@ under Filters).
 | `CollectionFilter::load` | systems accumulated across reloads | replaced |
 | `tolowerUnicode` | binary search over an unsorted table: many upper-case letters never lowered | exact inverse of the upper-case table |
 | `toUpper` / `toLower` | 3-byte letters rewritten with `+=`, `ı` written as an overlong sequence: invalid UTF-8 | proper re-encoding |
+| `proper` | upper-cases the first byte, splitting a first character that is not ASCII | the first character |
 | `startsWithIgnoreCase` | reads past both ends when they end together | equal strings start with each other |
 | `getSortName` | falls back to the virtual `getName()`: collection entries sorted on the name with parenthesis removed and ` [SYSTEM]` appended, against ES's comment | the metadata name, as in ES |
 | sort id | `> size()` let the id 28 through to a throwing `at()` | any unknown id is 0 |

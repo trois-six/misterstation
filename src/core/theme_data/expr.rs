@@ -889,19 +889,6 @@ fn file_size(path: &str) -> u64 {
     std::fs::metadata(path).map_or(0, |m| m.len())
 }
 
-/// `Utils::String::proper`.
-fn proper(s: &str) -> String {
-    let mut chars = s.chars();
-    match chars.next() {
-        None => String::new(),
-        Some(first) => {
-            let mut out = first.to_ascii_uppercase().to_string();
-            out.push_str(&chars.as_str().to_ascii_lowercase());
-            out
-        }
-    }
-}
-
 /// `Utils::String::toBoolean`.
 pub fn to_boolean(s: &str) -> bool {
     matches!(s.as_bytes().first(), Some(b'1' | b't' | b'T' | b'y' | b'Y'))
@@ -993,7 +980,7 @@ fn call(f: Func, args: &[Value], scope: &dyn Scope) -> Result<Value, ExprError> 
             v => v.clone(),
         },
         Func::Trim => Value::Str(string_util::trim(&a(0))),
-        Func::Proper => Value::Str(proper(&a(0))),
+        Func::Proper => Value::Str(string_util::proper(&a(0))),
         Func::ToInteger => match &args[0] {
             Value::Str(s) => reparse_number(s)?,
             v => v.clone(),

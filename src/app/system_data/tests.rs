@@ -2132,9 +2132,10 @@ fn batocera_collections_have_collection_metadata() {
     );
     settings::set_string("SortSystems", "hardware");
     custom.load_theme();
+    // Batocera's `proper`: the first letter alone upper-cased
     assert_eq!(
         text(&custom, "header").as_deref(),
-        Some("Custom Collection")
+        Some("Custom collection")
     );
     settings::set_string("SortSystems", "manufacturer");
 

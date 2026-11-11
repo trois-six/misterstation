@@ -78,6 +78,7 @@ use crate::core::theme_data::{FileCacheScope, ThemeData};
 use crate::core::utils::c_num;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::{XmlDocument, XmlNode};
+use crate::core::utils::string_util;
 use crate::core::utils::thread_pool::ThreadPool;
 use crate::core::window;
 
@@ -251,21 +252,6 @@ const EXCLUDED_FOLDERS: [&str; 11] = [
     "logs",
     "screenshots",
 ];
-
-/// `Utils::String::proper`: each word capitalized.
-fn proper(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    let mut cap_next = true;
-    for c in s.chars() {
-        if cap_next {
-            out.extend(c.to_uppercase());
-        } else {
-            out.extend(c.to_lowercase());
-        }
-        cap_next = c.is_whitespace();
-    }
-    out
-}
 
 /// `"true"` / `"false"`.
 fn bool_text(b: bool) -> &'static str {
@@ -2173,7 +2159,7 @@ impl SystemData {
         set(
             "system.sortedBy",
             if sort_systems == "hardware" || sort_systems == "hardware-year" {
-                proper(&metadata.hardware_type)
+                string_util::proper(&metadata.hardware_type)
             } else {
                 metadata.manufacturer.clone()
             },

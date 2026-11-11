@@ -542,6 +542,7 @@ fn load_main_mappings() -> bool {
 fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
     use crate::app::guis::gui_loading::GuiLoading;
     use crate::core::components::menu_theme::{menu_text, menu_theme};
+    use crate::core::utils::string_util;
 
     use crate::core::input_manager::mister_map::{self, MainStatus};
     use crate::core::resources::font::Alignment;
@@ -559,7 +560,7 @@ fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
             MainStatus::Unknown => tr("UNKNOWN"),
         };
         let value = menu_text(text, Alignment::Right);
-        let name = pad.name.to_uppercase();
+        let name = string_util::to_upper(&pad.name);
         let func: Option<Rc<dyn Fn()>> = (!files.is_empty()).then(|| {
             Rc::new(move || {
                 let count = files.len();
@@ -597,8 +598,10 @@ fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
                         ),
                         &[&n, &name],
                     ),
-                    Err(e) => locale::fmt(tr("COULD NOT DELETE THE MAPPING FILES: {}"), &[&e])
-                        .to_uppercase(),
+                    Err(e) => string_util::to_upper(&locale::fmt(
+                        tr("COULD NOT DELETE THE MAPPING FILES: {}"),
+                        &[&e],
+                    )),
                 };
                 window::push_gui(gui_component::make(GuiMsgBox::new(&message)));
             })),

@@ -328,7 +328,7 @@ impl TextFilter {
 /// and `.`, dashes as spaces, without the words of 2 bytes or less and
 /// `and`, `not`, `for`, `the`, `les`, `des`.
 fn simplify(text: &str) -> Vec<String> {
-    let s = string_util::to_lower_unicode(text);
+    let s = string_util::to_lower(text);
     let s = s
         .replace([':', '.'], "")
         .replace(" - ", " ")
@@ -723,7 +723,7 @@ impl FileFilterIndex {
             } else if value.eq_ignore_ascii_case("false") {
                 Cow::Borrowed("FALSE")
             } else {
-                Cow::Owned(value.to_ascii_uppercase())
+                Cow::Owned(string_util::to_upper(value))
             }
         };
         let key: Cow<'static, str> = match r#type {
@@ -868,7 +868,7 @@ impl FileFilterIndex {
             return Cow::Borrowed(UNKNOWN_LABEL);
         }
 
-        Cow::Owned(string_util::to_upper_unicode(&key))
+        Cow::Owned(string_util::to_upper(&key))
     }
 
     /// `addToIndex(game)` (nothing while deferred: see
@@ -1754,7 +1754,7 @@ impl CollectionFilter {
                     let genre_name = genres::genre_string_from_ids(&[key], true);
                     if !genre_name.is_empty() {
                         root.append_child(element)
-                            .set_text(string_util::to_upper_unicode(&genre_name).as_str());
+                            .set_text(string_util::to_upper(&genre_name).as_str());
                     }
                     continue;
                 }

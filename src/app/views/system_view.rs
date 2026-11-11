@@ -79,6 +79,7 @@ use crate::core::resources::resource_manager;
 use crate::core::sound::Sound;
 use crate::core::theme_data::{self, ExtraMode, ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::file_system_util;
+use crate::core::utils::string_util;
 use crate::core::{input_manager, power_saver, scripting, settings, text_to_speech, window};
 
 /// Batocera's system view transition: `TransitionStyle`, where `auto` (or
@@ -176,7 +177,7 @@ impl SystemGroup {
                     .get_full_name()
                     .chars()
                     .next()
-                    .map(|c| c.to_uppercase().collect())
+                    .map(|c| string_util::to_upper(c.encode_utf8(&mut [0; 4])))
                     .unwrap_or_default()
             }
             Self::Manufacturer => system.get_system_metadata_or_default().manufacturer,

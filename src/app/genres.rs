@@ -25,10 +25,8 @@
 //! * Batocera bug fixed: `fromGenreName` returned the genre of a failed
 //!   lookup (dereferencing the end iterator, undefined behavior) when a
 //!   `/`-separated part matched; the matching part's genre is returned.
-//! * Upper-casing (Batocera's Unicode-aware `toUpper`) maps every
-//!   character with a single-character upper case (Rust's Unicode
-//!   tables); characters whose upper case is several characters (`ß`)
-//!   are kept, as Batocera's table does.
+//! * Upper-casing is Batocera's `toUpper` (`string_util::to_upper`, its
+//!   case table).
 
 use std::collections::{BTreeSet, HashMap};
 use std::sync::OnceLock;
@@ -40,7 +38,7 @@ use crate::core::resources::resource_manager;
 use crate::core::system_conf;
 use crate::core::utils::file_system_util;
 use crate::core::utils::pugixml::XmlDocument;
-use crate::core::utils::string_util::to_integer;
+use crate::core::utils::string_util::{to_integer, to_upper};
 
 /// `GENRE_LIGHTGUN`: the "Lightgun Shooter" genre (it gets no per-genre
 /// collection: the light-gun collection covers it).
@@ -633,19 +631,6 @@ impl Genres {
 
         ids
     }
-}
-
-/// Batocera's Unicode-aware `toUpper` (see the module documentation).
-fn to_upper(s: &str) -> String {
-    s.chars()
-        .map(|c| {
-            let mut upper = c.to_uppercase();
-            match (upper.next(), upper.next()) {
-                (Some(u), None) => u,
-                _ => c,
-            }
-        })
-        .collect()
 }
 
 /// Batocera's `trim`: spaces, tabs and line breaks.

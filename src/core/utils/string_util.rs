@@ -159,15 +159,54 @@ pub fn move_cursor(string: &str, cursor: usize, amount: i32) -> usize {
     result
 }
 
-/// `toLower`: byte-wise `tolower` in the C locale (ES never calls
-/// `setlocale`), i.e. ASCII only.
+/// `toLower`: [`lower_code_point`] on every character (Batocera's
+/// `toLower`, see [`to_upper`]).
 pub fn to_lower(string: &str) -> String {
-    string.to_ascii_lowercase()
+    map_code_points(string, lower_code_point, str::to_ascii_lowercase)
 }
 
-/// `toUpper`: byte-wise `toupper` in the C locale, i.e. ASCII only.
+/// `toUpper`: [`upper_code_point`] on every character (Batocera's
+/// `toUpper` and its case table).
+///
+/// ES bug fixed: ES upper-cases byte by byte with `toupper` in the C locale
+/// (it never calls `setlocale`), i.e. ASCII only, so upper-cased text kept
+/// its lower-case accented letters ("VIDéO" for a theme's
+/// `forceUppercase`, a menu title or an option list in French). Letters
+/// outside Batocera's table are unchanged (`ß` stays `ß`).
+///
+/// Batocera bug fixed: `toUpper` / `toLower` rewrite the bytes in place,
+/// adding the new three-byte sequence to the old one (`+=`) and writing a
+/// two-byte sequence for a letter whose other case is ASCII (`ı`), which
+/// produced invalid UTF-8; the result here is the converted text.
+///
+/// ASCII text (the common case) costs one copy, as ES's.
 pub fn to_upper(string: &str) -> String {
-    string.to_ascii_uppercase()
+    map_code_points(string, upper_code_point, str::to_ascii_uppercase)
+}
+
+/// [`to_upper`], under the name it had while `to_upper` was ASCII only
+/// (its last callers move to `to_upper` with their next change).
+pub fn to_upper_unicode(string: &str) -> String {
+    to_upper(string)
+}
+
+/// `proper` (Batocera): the first character upper-cased, the rest
+/// lower-cased.
+///
+/// Batocera bug fixed: Batocera upper-cases the first byte, splitting a
+/// first character that is not ASCII; the first character is
+/// upper-cased here.
+pub fn proper(string: &str) -> String {
+    let mut chars = string.chars();
+    match chars.next() {
+        None => String::new(),
+        Some(first) => {
+            let mut out = String::with_capacity(string.len());
+            out.push(char::from_u32(upper_code_point(first as u32)).unwrap_or(first));
+            out.push_str(&to_lower(chars.as_str()));
+            out
+        }
+    }
 }
 
 /// `trim`: strips spaces and tabs only (not newlines).
@@ -321,10 +360,9 @@ pub fn scramble(input: &str, key: &str) -> String {
 
 // ---- Batocera additions (not in ES) ---------------------------------------
 //
-// Batocera's case-insensitive compare, search and number parsing, used by
-// the game list sorts and filters (`docs/porting/batocera-sort-filter.md`).
-// ES's `toUpper` / `toLower` above stay ASCII only: ES's rendering
-// (`forceUppercase`, menu titles) is unchanged.
+// Batocera's case table (`toUpper` / `toLower` above), case-insensitive
+// compare, search and number parsing, used by the game list sorts and
+// filters (`docs/porting/batocera-sort-filter.md`).
 
 mod pinyin;
 mod unicode_case;
@@ -375,26 +413,14 @@ fn map_code_points(string: &str, f: fn(u32) -> u32, ascii: fn(&str) -> String) -
     if string.is_ascii() {
         return ascii(string);
     }
-    string
-        .chars()
-        .map(|c| char::from_u32(f(c as u32)).unwrap_or(c))
-        .collect()
-}
-
-/// Batocera's `toUpper`: [`upper_code_point`] on every character.
-///
-/// Batocera bug fixed: `toUpper` rewrites the bytes in place, adding the
-/// new three-byte sequence to the old one (`+=`) and writing a two-byte
-/// sequence for a letter whose upper case is ASCII (`ı`), which produced
-/// invalid UTF-8; the result here is the upper-cased text.
-pub fn to_upper_unicode(string: &str) -> String {
-    map_code_points(string, upper_code_point, str::to_ascii_uppercase)
-}
-
-/// Batocera's `toLower`: [`lower_code_point`] on every character (same
-/// bug fixed as [`to_upper_unicode`]).
-pub fn to_lower_unicode(string: &str) -> String {
-    map_code_points(string, lower_code_point, str::to_ascii_lowercase)
+    // (a converted letter may take one byte less or more: `ı` / `I`)
+    let mut out = String::with_capacity(string.len() + 4);
+    out.extend(
+        string
+            .chars()
+            .map(|c| char::from_u32(f(c as u32)).unwrap_or(c)),
+    );
+    out
 }
 
 /// The upper-cased code points of `string` up to its end or a NUL, as
@@ -409,7 +435,7 @@ fn folded(string: &str) -> impl Iterator<Item = u32> + '_ {
 /// Batocera's `compareIgnoreCase`: compares the code points of both
 /// strings, upper-cased by [`upper_code_point`]; a string that is a prefix
 /// of the other comes first. Same order as comparing
-/// [`to_upper_unicode`] of both (a NUL ends a string here, which XML text
+/// [`to_upper`] of both (a NUL ends a string here, which XML text
 /// never contains). No allocation.
 pub fn compare_ignore_case(name1: &str, name2: &str) -> std::cmp::Ordering {
     folded(name1).cmp(folded(name2))
@@ -613,8 +639,15 @@ mod tests {
 
     #[test]
     fn case_and_trim() {
-        assert_eq!(to_lower("AbC Éé"), "abc Éé");
-        assert_eq!(to_upper("abc éÉ"), "ABC éÉ");
+        // ES bug fixed: not ASCII only (Batocera's table)
+        assert_eq!(to_lower("AbC Éé"), "abc éé");
+        assert_eq!(to_upper("abc éÉ"), "ABC ÉÉ");
+        assert_eq!(to_upper("Vidéo développeur"), "VIDÉO DÉVELOPPEUR");
+        assert_eq!(to_upper("rechercher/aléatoire"), "RECHERCHER/ALÉATOIRE");
+        assert_eq!(proper("éTÉ"), "Été");
+        assert_eq!(proper("console"), "Console");
+        assert_eq!(proper("PORTABLE CONSOLE"), "Portable console");
+        assert_eq!(proper(""), "");
         assert_eq!(trim(" \t a b \t"), "a b");
         assert_eq!(trim("\na\n"), "\na\n");
         assert_eq!(trim(" \t "), "");
@@ -714,10 +747,10 @@ mod tests {
         }
         assert_eq!(unicode_case::UPPER.len(), 640);
 
-        assert_eq!(to_upper_unicode("été ÿ ı ⓐ ｚ abc"), "ÉTÉ Ÿ I Ⓐ Ｚ ABC");
-        assert_eq!(to_lower_unicode("ÉTÉ Ÿ Ⓐ Ｚ ABC Ǝ"), "été ÿ ⓐ ｚ abc ɘ");
+        assert_eq!(to_upper("été ÿ ı ⓐ ｚ abc"), "ÉTÉ Ÿ I Ⓐ Ｚ ABC");
+        assert_eq!(to_lower("ÉTÉ Ÿ Ⓐ Ｚ ABC Ǝ"), "été ÿ ⓐ ｚ abc ɘ");
         // outside the table: unchanged (no full Unicode case mapping)
-        assert_eq!(to_upper_unicode("ǝ ß ﬀ 😀"), "ǝ ß ﬀ 😀");
+        assert_eq!(to_upper("ǝ ß ﬀ 😀"), "ǝ ß ﬀ 😀");
 
         assert_eq!(compare_ignore_case("abc", "ABC"), Equal);
         assert_eq!(compare_ignore_case("été", "ÉTÉ"), Equal);
@@ -736,7 +769,7 @@ mod tests {
             for b in words {
                 assert_eq!(
                     compare_ignore_case(a, b),
-                    to_upper_unicode(a).cmp(&to_upper_unicode(b)),
+                    to_upper(a).cmp(&to_upper(b)),
                     "{a} {b}"
                 );
             }

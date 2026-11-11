@@ -292,7 +292,7 @@ pub fn open() {
                         window::push_gui(gui_component::make(GuiMsgBox::new(&format!(
                             "{}: {}",
                             tr("AN ERROR OCCURRED"),
-                            e.to_uppercase()
+                            crate::core::utils::string_util::to_upper(&e)
                         ))));
                     }
                 }

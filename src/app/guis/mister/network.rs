@@ -289,7 +289,12 @@ pub(crate) fn notice_text(kind: &NoticeKind) -> String {
                 "reconnect" => tr("WI-FI: RECONNECT FAILED ({})"),
                 "save" => tr("WI-FI: SAVE FAILED ({})"),
                 "scan" => tr("WI-FI: SCAN FAILED ({})"),
-                _ => return format!("WI-FI: {} FAILED ({error})", action.to_uppercase()),
+                _ => {
+                    return format!(
+                        "WI-FI: {} FAILED ({error})",
+                        crate::core::utils::string_util::to_upper(action)
+                    );
+                }
             };
             locale::fmt(template, &[error])
         }
@@ -874,7 +879,10 @@ impl Draft {
             s.dns.push(d.parse().map_err(|_| tr("INVALID DNS SERVER"))?);
         }
         s.validate().map_err(|e| {
-            locale::fmt(tr("INVALID SETTINGS: {}"), &[&e.to_string().to_uppercase()])
+            locale::fmt(
+                tr("INVALID SETTINGS: {}"),
+                &[&crate::core::utils::string_util::to_upper(&e.to_string())],
+            )
         })?;
         Ok(s)
     }

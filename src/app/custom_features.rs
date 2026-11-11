@@ -340,7 +340,7 @@ impl Feature {
                 _ => {}
             }
         }
-        shown.to_uppercase()
+        crate::core::utils::string_util::to_upper(shown)
     }
 }
 

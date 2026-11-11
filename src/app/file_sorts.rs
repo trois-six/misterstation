@@ -478,7 +478,7 @@ fn leading_articles() -> Option<Vec<String>> {
 }
 
 /// What a comparator compares, computed once per file for a sort. Strings
-/// are folded with [`string_util::to_upper_unicode`], so comparing them
+/// are folded with [`string_util::to_upper`], so comparing them
 /// bytewise is [`string_util::compare_ignore_case`].
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum SortKey {
@@ -513,11 +513,11 @@ impl SystemYearKey {
         let mut year = [0; 4];
         year[..year_bytes.len()].copy_from_slice(year_bytes);
         Self {
-            folded_system: string_util::to_upper_unicode(&system),
+            folded_system: string_util::to_upper(&system),
             system,
             year,
             year_len: year_bytes.len() as u8,
-            folded_name: string_util::to_upper_unicode(md.get("name")),
+            folded_name: string_util::to_upper(md.get("name")),
         }
     }
 
@@ -566,14 +566,14 @@ impl Comparator {
     /// The value this comparator compares for `file`.
     pub(crate) fn key(self, file: &FileData, ctx: &SortContext) -> SortKey {
         let md = file.metadata.borrow();
-        let folded = |k: &str| SortKey::Str(string_util::to_upper_unicode(md.get(k)));
+        let folded = |k: &str| SortKey::Str(string_util::to_upper(md.get(k)));
         match self {
             Comparator::Name => {
                 let mut name = sort_name(&md);
                 if let Some(articles) = &ctx.articles {
                     name = strip_leading_article(name, articles);
                 }
-                SortKey::Str(string_util::to_upper_unicode(name))
+                SortKey::Str(string_util::to_upper(name))
             }
             Comparator::Rating => SortKey::Float(md.get_float("rating")),
             Comparator::TimesPlayed => SortKey::TimesPlayed(
@@ -590,7 +590,7 @@ impl Comparator {
             Comparator::Publisher => folded("publisher"),
             Comparator::System => {
                 drop(md);
-                SortKey::Str(string_util::to_upper_unicode(&file.get_system_name()))
+                SortKey::Str(string_util::to_upper(&file.get_system_name()))
             }
             Comparator::FileCreationDate => SortKey::Time(file_creation_date(file.get_path())),
             Comparator::SystemReleaseYear => {
@@ -935,14 +935,14 @@ mod tests {
     fn system_year_keys() {
         let key = |system: &str, year: &[u8], name: &str| SystemYearKey {
             system: system.to_owned(),
-            folded_system: string_util::to_upper_unicode(system),
+            folded_system: string_util::to_upper(system),
             year: {
                 let mut y = [0; 4];
                 y[..year.len()].copy_from_slice(year);
                 y
             },
             year_len: year.len() as u8,
-            folded_name: string_util::to_upper_unicode(name),
+            folded_name: string_util::to_upper(name),
         };
         let sy = |k: SystemYearKey| SortKey::SystemYear(Box::new(k));
         let ys = |k: SystemYearKey| SortKey::YearSystem(Box::new(k));
