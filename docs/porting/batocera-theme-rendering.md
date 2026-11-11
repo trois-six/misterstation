@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -25,6 +25,8 @@ sources:
   - { id: batocera-gridtile, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/GridTileComponent.cpp, title: Batocera GridTileComponent.cpp }
   - { id: batocera43-gridtile, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/GridTileComponent.cpp, title: "Batocera 43.1 GridTileComponent.cpp (resize, renderContent, setImage, GridTextProperties)" }
   - { id: batocera43-imagegrid, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageGridComponent.h, title: "Batocera 43.1 ImageGridComponent.h (render, applyTheme, loadTile)" }
+  - { id: batocera43-rating, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/RatingComponent.cpp, title: "Batocera 43.1 RatingComponent.cpp (updateVertices, updateColors, applyTheme)" }
+  - { id: batocera43-helpstyle, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/HelpStyle.cpp, title: "Batocera 43.1 HelpStyle.cpp and HelpComponent.cpp (iconMap, getIconTexture, glow)" }
   - { id: batocera43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (setHelpPrompts)" }
   - { id: carbon, resource: https://github.com/fabricecaruso/es-theme-carbon/tree/b921e1734d88d6bc7b9e8cb97dd8f8b91ba2058a, title: "Batocera's carbon theme" }
   - { id: batocera-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/MenuComponent.cpp, title: Batocera MenuComponent.cpp }
@@ -332,6 +334,16 @@ re-lays out. `WithGlobals` answers the `global` namespace (`help`,
 `batteryLevel`, `network`; `cheevos`, `ip`, `netplay` are empty at this
 layer) and `settings` (the environment's lookup), after the view's source.
 
+A property the element map does not list is typed by the component's
+`get_property`, as Batocera types every binding by `getProperty`: an
+image's `<shader>` properties are bound as `shader.*` (`Themed::add_bindings`,
+Batocera's `ImageComponent::applyTheme`[^batocera-image]), so carbon's
+`Icons` tiles enable their grayscale shader only for games tagged NOT
+WORKING, BUGGY or SLOW[^carbon] (unbound, `shader.enabled` kept its default,
+true, and every tile was gray). A bound uniform starts empty
+(`parseCustomShader`); a color uniform (its name contains "color",
+Batocera's `isColorProperty`) is bound and stored as a color.
+
 `BoundComponents::collect(&extras)` keeps the components that have
 bindings when a view is themed, so a cursor change visits only those.
 File tests in expressions (`exists()`) use the process-wide `exists`
@@ -373,7 +385,26 @@ entry (`set_item_template_binder`: the view binds the entry; the
 grid keeps the binder whether its theme has a template or not, since the
 view sets it when it is built, before its theme is applied), plays
 `activate` / `deactivate` on selection changes, and draws the instances
-instead of the tiles (selected last). Text lists (below) and carousels
+instead of the tiles (selected last).
+
+The selection storyboards are Batocera's
+`GridTileComponent::handleStoryBoard`[^batocera43-gridtile]
+(`theme_ext::handle_template_storyboard`): `activate` (or `deactivate`),
+else the default storyboard, on the instance and on every visible themed
+child at any depth (`enumerateExtraChildrens`: carbon's selection frame is
+a nine-patch two containers down, its picture's `color` and its video's
+`enabled` / `opacity` / `scale` are animated on the image and the video),
+first frame applied (`update(0)`); a child without either replays its
+`scroll` storyboard when deactivated, and a tile staying unselected
+replays `scroll`. They follow the tiles: on `updateTiles` when the
+selected states are updated, and on the cursor change of an animated grid
+(the old and new tiles at once, as Batocera's `setSelected`). The grid's
+`update` deselects finished storyboards keeping their last values
+(`deselectStoryboard(false)`); `on_show` / `on_hide` show and hide the
+instances (a selected one plays `activate`, a hidden selected one stops
+its storyboards), and the top window and screensaver changes reach them
+(a `container` forwards both to its themed children), so the selected
+tile's video plays only while the list is shown and on top. Text lists (below) and carousels
 live in the application layer. `select_template_storyboard`,
 `start_template_storyboard` and `play_template_activation` are
 `CarouselItemTemplate`'s storyboard calls (the instance and its themed
@@ -569,6 +600,23 @@ next step. Carbon pulses the selected grid tile's background this way
 (`gridtile.background:selected`, owned by the grid tile's port);
 `NinePatchComponent::set_animate_color` / `set_animate_timing` are what it
 calls. An `animateColorTime` of 0 stops the pulse.
+
+A theme's nine-patch lays its patches out inside its padding
+(`buildVertices`[^batocera-ninepatch]: sizes less the padding, positions
+from it), a negative padding drawing them outside the component, and
+rebuilds them when the padding changes (`Themed::on_padding_changed`,
+from the theme, a storyboard or `setProperty`): carbon's `Icons` selection
+frame has a padding of -2, -15 while selected. Without a path (sized
+before its theme gives one) it builds nothing and logs nothing.
+
+## Ratings
+
+A `batocera` theme's rating[^batocera43-rating] tints its unfilled stars with
+`unfilledColor` (else its `color`; ES colors all ten triangles with
+`color`), ends the stars at its right edge with `horizontalAlignment`
+`right` (`left` and `center` start them at the left) and takes a fixed
+`value`. Carbon's game bar draws the unfilled stars with the filled star's
+image in grey[^carbon]: they were yellow, five filled stars for every game.
 
 ## Image playlists and `shared`
 
@@ -1073,6 +1121,27 @@ CHOOSE, as Batocera 43.1 shows it (ES's order put BACK just before
 CHOOSE). Only bars with an `a` or `b` prompt read the switch
 (`window_impl::set_help_prompts`).
 
+A `batocera` theme's `helpsystem` also gives the buttons' images
+(`HelpStyle::iconMap`[^batocera43-helpstyle]: `iconA`, `iconB`, `iconX`,
+`iconY`, `iconL`, `iconR`, `iconStart`, `iconSelect`, `iconUpDown`,
+`iconLeftRight`, `iconUpDownLeftRight`, `iconF1`), looked up before the
+bundled ones (an image that does not exist falls back on them), the
+icon cache emptied when another theme's map comes; and a glow around
+the labels (`glowColor`, `glowSize`, `glowOffset`). Carbon's default help
+subset shows Batocera's `buttons_east.svg`... where ES's letters were
+drawn[^carbon].
+
+The SVG sizes (`TextureData::rasterizeAt`, `getPhysicalSize`[^batocera43-texturedata]):
+with Batocera's rendering an SVG keeps the file's aspect ratio. Rasterized
+larger, its size is the requested height and the width derived from it;
+smaller, unchanged (Batocera reloads it only when larger). ES gives it the
+whole-pixel raster size, so an option list's arrows (Batocera's
+`option_arrow.svg`, 12.158 x 21.913, resized to the letter height) were
+13 px wide here and 13.316 on Batocera: a menu description next to an
+option value had two thirds of a pixel more, and on the cabinet (NeoGeo
+theme, menu font scaled) KEYBOARD VARIANT's description kept "pour" on
+its first line, touching the value, where Batocera wraps it.
+
 The text cursor (`TextEditComponent`[^batocera-text-edit], with a
 `batocera` theme): it blinks while editing (shown for the first 500 ms of
 each second, always while it moves; moving it starts the period again)
@@ -1444,6 +1513,25 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 ## Batocera bugs fixed and quirks kept
 
+* Port bugs fixed (2026-11-11, third cabinet test, carbon's `Icons`
+  view): the image's `<shader>` properties were not bound (every tile
+  gray); the selection storyboards reached only the template instance's
+  root (no selection frame, dim picture, no video in the selected tile);
+  a nine-patch ignored its padding (the frame was drawn under the
+  picture) and logged "NinePatchComponent missing texture!" once per
+  tile when sized before its path; the rating ignored `unfilledColor`
+  and `horizontalAlignment`; the help bar ignored the theme's
+  `iconA`... images (ES's letters instead of Batocera's
+  `buttons_east.svg`...).
+* Bug fixed: Batocera gives every `<shader>` uniform to its binding as a
+  float, so a bound color (carbon's `colorize`) became a float string its
+  renderer cast to an `int`, overflowing for colors of red 0x80 or more;
+  a color uniform stays a color.
+* Bug fixed: Batocera's `NinePatchComponent::buildVertices` offsets the
+  middle column by the top padding and the top row by the left padding;
+  each axis takes its own (the same for the symmetric paddings themes
+  use).
+
 * Port bug fixed (2026-11-11, second cabinet test): the grid kept the
   item template binder only on the template, and the view sets it before
   its theme brings one, so it was dropped: carbon's `Icons` view (the
@@ -1705,4 +1793,6 @@ nothing. RetroPie screens are unchanged (`scripts/compare-screens.sh`).
 [^batocera43-themedata]: Batocera 43.1 ThemeData.cpp (createExtraComponent, makeExtras)
 [^batocera43-gridtile]: Batocera 43.1 GridTileComponent.cpp (resize, renderContent, setImage, GridTextProperties)
 [^batocera43-imagegrid]: Batocera 43.1 ImageGridComponent.h (render, applyTheme, loadTile)
+[^batocera43-rating]: Batocera 43.1 RatingComponent.cpp (updateVertices, updateColors, applyTheme)
+[^batocera43-helpstyle]: Batocera 43.1 HelpStyle.cpp and HelpComponent.cpp (iconMap, getIconTexture, glow)
 [^batocera43-window]: Batocera 43.1 Window.cpp (setHelpPrompts)

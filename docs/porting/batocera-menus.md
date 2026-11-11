@@ -4,7 +4,7 @@ title: Settings-menu framework and file browser (Batocera features A4, A9, P9, P
 description: How Batocera's settings-menu framework (group headers, description rows, submenu and text rows, setting-bound helpers, tabs, scrollbar, multi-line entries) and its gamepad file browser are re-implemented on top of ES's menus, what each costs on the DE10-Nano and how ES's menus keep their look.
 tags: [batocera, porting, menus, components, guis, file-browser]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -138,7 +138,14 @@ width in whole pixels, as Batocera's `TextComponent::buildTextCache`
 (`int sx`): a word ending in the last fraction of a pixel goes to the next
 line (the KEYBOARD VARIANT description next to "‹ AUCUN ›" ran into the
 value on the owner's cabinet). The row's height is still computed with
-the fractional width, as Batocera's `onTextChanged`.
+the fractional width, as Batocera's `onTextChanged`. The width is the
+row's (less 20 px of padding) less the option list's: the value's text,
+24 px and its two arrows, each resized to the font's letter height from
+the arrow SVG's own aspect ratio (Batocera's `getPhysicalSize`, see the
+[theme rendering notes](batocera-theme-rendering.md)); with ES's
+whole-pixel SVG size the arrows were a third of a pixel narrower each, and
+with the NeoGeo theme's menu font the description still kept "pour" on
+its first line (third cabinet test).
 
 ## Tabs and the scrollbar
 

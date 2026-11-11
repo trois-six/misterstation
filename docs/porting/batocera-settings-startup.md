@@ -4,7 +4,7 @@ title: "Batocera settings and startup: system configuration, added keys, paths, 
 description: "How MiSTerStation adds Batocera's system-level key/value store, per-system overrides, the setting keys of Batocera's features, the configurable directory layout, the new command-line options and the ready flag file, with what each costs and how it stays free when unused."
 tags: [batocera, settings, system-conf, paths, command-line, startup, boot-video]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (A1, A2, A3, A14, A15)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -65,7 +65,8 @@ Batocera's `es_settings.cfg` keeps its settings in a `<config>` element; ES's ha
   documented deviations ([core utilities](core-utils.md), "Deliberate
   differences")[^es-settings]. `MonitorID` keeps ES's.
 * Not added: class-B keys (netplay, RetroArch, Kodi, Windows-only
-  `ShowOnlyExit` / `HidJoysticks` / `AlwaysOnTop`, `ScrapePadToKey`), and
+  `ShowOnlyExit` / `HidJoysticks` / `AlwaysOnTop`; `ScrapePadToKey` is added
+  since 2026-11-11, for PADTOKEY SETTINGS), and
   the ES-compatibility switches `features.md` proposed (`WriteReadyFlag`,
   `ThemedSplash`, `GamelistDecorations`...), since Batocera's behavior has
   no switch.

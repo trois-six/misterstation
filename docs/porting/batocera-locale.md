@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -230,7 +230,11 @@ translation is taken only where 703116c6a has none or only a reworded
 msgid, and for the messages of `PREFER_43` (in `scripts/gen-locale.py`):
 the screens ported from 43.1 show 43.1's wording, as the cabinet's Batocera
 43.1 does (FILTRER LES JEUX PAR NOM, SCRAPER LES JEUX, JEUX AYANT UN MÉDIA
-MANQUANT, SYSTÈMES, NOTES, ROUE HD, MIX D'IMAGES V1...). In French, 1,113 messages are Batocera's: 1,100 from 703116c6a, 13
+MANQUANT, SYSTÈMES, NOTES, ROUE HD, MIX D'IMAGES V1, and the image
+sources IMAGE EN JEU, IMAGE TITRE, FANART where 703116c6a has CAPTURE
+D'ÉCRAN, ÉCRAN TITRE, FAN ART). The game list's help prompts use
+Batocera's msgids (SAVE STATES, GAME OPTIONS, FAVORITE, SEARCH, RANDOM:
+SAUVEGARDES/FAVORIS, RECHERCHER/ALÉATOIRE on the cabinet). In French, 1,122 messages are Batocera's: 1,096 from 703116c6a, 26
 from 43.1; 222 messages are translated by both differently, all with the
 same msgid, so 703116c6a's is used (153 differ in more than apostrophes
 and spaces: `reset` RÉINITIALISER rather than 43.1's RAZ, `RetroAchievements`

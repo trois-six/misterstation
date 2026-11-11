@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -22,6 +22,7 @@ sources:
   - { id: engines, resource: /porting/batocera-scraper-engines.md, title: "Batocera scraper engines" }
   - { id: bat-scraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/Scraper.cpp, title: "Batocera Scraper.cpp" }
   - { id: bat-screenscraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera ScreenScraper.cpp" }
+  - { id: bat43-screenscraper, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/scrapers/ScreenScraper.cpp, title: "Batocera 43.1 ScreenScraper.cpp (screenscraper_platformid_map, getSupportedMedias, sp2kcfg)" }
   - { id: bat-gamesdb, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/GamesDBJSONScraper.cpp, title: "Batocera GamesDBJSONScraper.cpp" }
   - { id: bat-threaded, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/scrapers/ThreadedScraper.cpp, title: "Batocera ThreadedScraper.cpp" }
   - { id: bat-start, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiScraperStart.cpp, title: "Batocera GuiScraperStart.cpp" }
@@ -260,6 +261,23 @@ that are disabled while it runs (UPDATE GAMELISTS, collections).
   instead (`gui_scraper_start::open_batocera`: SCRAPE with SCRAPE FROM and
   the filters below, OPTIONS with COMMUNITY RATING and FANART, ACCOUNTS;
   see [the Batocera installation notes](batocera-installation.md)).
+* On a Batocera installation ScreenScraper uses Batocera 43.1's platform
+  map[^bat43-screenscraper] (152 platforms; ES's 84 elsewhere): Amiga CD32,
+  Amiga CDTV, EasyRPG, GX4000, MSX2, SuperGrafx (and through it SYSTEMS
+  INCLUDED) were left out, 53 systems selected on the cabinet where
+  Batocera 43.1 selects 59 (OD-Commander, unknown to both, is the 60th).
+* PADTOKEY SETTINGS (`ScrapePadToKey`, an added setting, true): on a
+  Batocera installation ScreenScraper supports the pad-to-key profiles as
+  Batocera 43.1; a game's `sp2kcfg` is the result's `p2k`, written as the
+  game's `.p2k.cfg` (its `.keys` file removed) by the background scraper,
+  the game options' SCRAPE and the metadata editor's save
+  (`keyboard_mapping::game_import_p2k`, Batocera's `FileData::importP2k`).
+  Off a Batocera installation the switch is not shown and nothing is
+  written (the key mappings are Batocera's `batocera-evmapy`'s).
+* INCLUDED SCRAPERS lists 4 engines on the cabinet where Batocera 43.1
+  lists 5: Batocera's build has HfsDB's developer login, MiSTerStation
+  uses the user's own HfsDB account (ACCOUNTS' HFSDB group) and lists the
+  engine only once one is set (see the [engines' notes](batocera-scraper-engines.md)).
 * SCRAPE NOW (`GuiScraperStart`[^bat-start]): GAMES TO SCRAPE FOR (all, missing any
   media, missing all media; `ScraperMediaFilter`), IGNORE RECENTLY SCRAPED
   GAMES (no, a day ... a year; `RecentlyScrappedFilter`), SYSTEMS INCLUDED
@@ -374,6 +392,7 @@ ES's TheGamesDB API key and ScreenScraper developer credentials (identifying as 
 [^engines]: Batocera scraper engines
 [^bat-scraper]: Batocera Scraper.cpp
 [^bat-screenscraper]: Batocera ScreenScraper.cpp
+[^bat43-screenscraper]: Batocera 43.1 ScreenScraper.cpp (screenscraper_platformid_map, getSupportedMedias, sp2kcfg)
 [^bat-gamesdb]: Batocera GamesDBJSONScraper.cpp
 [^bat-threaded]: Batocera ThreadedScraper.cpp
 [^bat-start]: Batocera GuiScraperStart.cpp
