@@ -1615,11 +1615,8 @@ impl SystemData {
             loader.finish(window);
 
             if window {
-                window::render_loading_screen(
-                    "Favorites",
-                    favorites_percent(current_system, system_count),
-                    255,
-                );
+                let (text, percent) = collections_step(current_system, system_count);
+                window::render_loading_screen(&text, percent, 255);
             }
 
             Self::create_grouped_systems(&systems);
@@ -1630,11 +1627,8 @@ impl SystemData {
             let current_system = load_systems_sequentially(&systems, window);
 
             if window {
-                window::render_loading_screen(
-                    "Favorites",
-                    favorites_percent(current_system, system_count),
-                    255,
-                );
+                let (text, percent) = collections_step(current_system, system_count);
+                window::render_loading_screen(&text, percent, 255);
             }
 
             Self::create_grouped_systems(&systems);
@@ -2536,11 +2530,38 @@ pub fn get_known_system_names() -> std::collections::BTreeMap<String, String> {
     ret
 }
 
-/// `systemCount == 0 ? 0 : currentSystem / systemCount`.
-///
-/// ES quirk: integer division, so the "Favorites" step shows 100% (or 0%).
-fn favorites_percent(current_system: usize, system_count: usize) -> f32 {
-    current_system.checked_div(system_count).unwrap_or(0) as f32
+/// The loading screen's step after the systems: ES's "Favorites" at
+/// `systemCount == 0 ? 0 : currentSystem / systemCount` (ES quirk: integer
+/// division, so it shows 100% or 0%); on a Batocera installation
+/// Batocera's `_("Collections")` at `currentSystem / (float)(systemCount +
+/// 1)`.
+fn collections_step(current_system: usize, system_count: usize) -> (String, f32) {
+    if crate::core::installation::is_batocera() {
+        let percent = if system_count == 0 {
+            0.0
+        } else {
+            current_system as f32 / (system_count + 1) as f32
+        };
+        return (crate::core::locale::tr("Collections").to_owned(), percent);
+    }
+    let percent = current_system.checked_div(system_count).unwrap_or(0) as f32;
+    ("Favorites".to_owned(), percent)
+}
+
+/// The loading screen's progress while the `index`-th of `system_count`
+/// systems loads: `index / (systemCount + 1)` in ES, `index /
+/// (systemCount + 2)` on a Batocera installation (Batocera's
+/// `loadConfig`).
+fn system_step_percent(index: usize, system_count: usize) -> f32 {
+    if system_count == 0 {
+        return 0.0;
+    }
+    let steps = if crate::core::installation::is_batocera() {
+        system_count + 2
+    } else {
+        system_count + 1
+    };
+    index as f32 / steps as f32
 }
 
 /// The non-threaded loop of `loadConfig`; returns `currentSystem`.
@@ -2554,11 +2575,7 @@ fn load_systems_sequentially(systems: &[SystemNode], window: bool) -> usize {
         if window {
             window::render_loading_screen(
                 fullname,
-                if system_count == 0 {
-                    0.0
-                } else {
-                    current_system as f32 / (system_count + 1) as f32
-                },
+                system_step_percent(current_system, system_count),
                 255,
             );
         }
@@ -2660,12 +2677,17 @@ impl ThreadedLoader {
                     if px >= 0 && (px as usize) < names.len() {
                         window::render_loading_screen(
                             &names[px as usize],
-                            px as f32 / (system_count + 1) as f32,
+                            system_step_percent(px as usize, system_count),
                             255,
                         );
                     }
                 },
-                10,
+                // Batocera renders its splash every 50 ms
+                if crate::core::installation::is_batocera() {
+                    50
+                } else {
+                    10
+                },
             );
         } else {
             self.pool.wait();

@@ -4,7 +4,7 @@ title: Batocera notifications, busy popup, UI-thread queue and splash screens
 description: How MiSTerStation adds Batocera's stacked toasts, async progress cards, GuiLoading busy popup, post-to-UI-thread queue with its main-loop wake-up, and themable loading and launch splash screens, with their costs and the differences from Batocera.
 tags: [batocera, window, notifications, power-saver, splash, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -142,10 +142,20 @@ result[^bato-loading].
 
 * `window::render_loading_screen(text, percent, opacity)` keeps ES's
   signature and callers. At the first call of a loading sequence it
-  decides once: Batocera's splash when the selected theme set has a
-  `splash.xml` or the `AlternateSplashScreen` setting (`--splash-image`)
-  names an existing picture; otherwise ES's loading screen, pixel for
-  pixel. The choice and the splash are dropped at the main loop's next
+  decides once: Batocera's splash on a Batocera installation (Batocera
+  always shows it, with MiSTerStation's picture here), when the selected
+  theme set has a `splash.xml` or when the `AlternateSplashScreen`
+  setting (`--splash-image`) names an existing picture; otherwise ES's
+  loading screen, pixel for pixel. Port bug fixed: the cabinet's reloads
+  (UPDATE GAMELISTS, `/reloadgames`) showed ES's loading screen and its
+  "Favorites" step.
+* The steps of the systems' loading (`SystemData::load_config`) are
+  Batocera's on a Batocera installation: the name of the system being
+  loaded at `index / (systemCount + 2)` (ES: `+ 1`), redrawn every 50 ms
+  while the threads load (ES: 10 ms), then `Collections` (translated) at
+  `systemCount / (systemCount + 1)` where ES shows `Favorites` at 100 %
+  (integer division); a reload starts with `Loading...` translated
+  (Batocera's `_("Loading...")`). The choice and the splash are dropped at the main loop's next
   frame (`window::render`), Batocera's `closeSplashScreen` after loading.
 * Without a theme file, Batocera's built-in layout: picture covering the
   screen, white medium text centered at 78 %, bar at the bottom (half the

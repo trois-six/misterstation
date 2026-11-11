@@ -504,7 +504,7 @@ fn reload_all_games_now(update_gamelists: bool) {
     drop(vc);
 
     window::close_splash_screen();
-    window::render_loading_screen("Loading...", -1.0, 255);
+    window::render_loading_screen(tr("Loading..."), -1.0, 255);
 
     crate::app::guis::gui_settings::delete_guis_above_view_controller();
     deinit();
@@ -823,7 +823,7 @@ impl ViewController {
 
     /// `ReloadAndGoToStart`.
     pub fn reload_and_go_to_start(&self) {
-        window::render_loading_screen("Loading...", -1.0, 255);
+        window::render_loading_screen(tr("Loading..."), -1.0, 255);
         self.reload_all(false);
         self.go_to_start_at_startup();
     }
@@ -1654,7 +1654,7 @@ impl ViewController {
     /// Batocera's F5 (N7): the resources unloaded and reloaded, then the
     /// themes and the views (`reloadAll`).
     pub fn reload_resources(&self) {
-        window::render_loading_screen("Loading...", -1.0, 255);
+        window::render_loading_screen(tr("Loading..."), -1.0, 255);
         resource_manager::unload_all();
         resource_manager::reload_all();
         self.reload_all(true);

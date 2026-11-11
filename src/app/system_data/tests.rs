@@ -2445,3 +2445,21 @@ fn a_fresh_home_lists_the_systems_in_es_order() {
     crate::core::installation::set_batocera_for_test(false);
     SystemData::delete_systems();
 }
+
+/// The loading screen's steps: ES's ("Favorites", integer division), and
+/// on a Batocera installation Batocera's `loadConfig` ("Collections", the
+/// systems over `systemCount + 2`), which the cabinet's reloads lacked.
+#[test]
+fn loading_screen_steps_follow_the_installation() {
+    let _lock = crate::core::test_lock::lock();
+    crate::core::installation::set_batocera_for_test(false);
+    assert_eq!(system_step_percent(3, 9), 0.3);
+    assert_eq!(collections_step(9, 9), ("Favorites".to_owned(), 1.0));
+    assert_eq!(collections_step(9, 0), ("Favorites".to_owned(), 0.0));
+
+    crate::core::installation::set_batocera_for_test(true);
+    assert_eq!(system_step_percent(3, 9), 3.0 / 11.0);
+    assert_eq!(system_step_percent(0, 0), 0.0);
+    assert_eq!(collections_step(9, 9), ("Collections".to_owned(), 0.9));
+    assert_eq!(collections_step(0, 0), ("Collections".to_owned(), 0.0));
+}

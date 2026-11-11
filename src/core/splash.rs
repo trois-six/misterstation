@@ -187,11 +187,13 @@ pub fn theme_splash_file(full_screen_background: bool) -> Option<String> {
     fs::exists(&path).then_some(path)
 }
 
-/// Whether the loading screen is Batocera's splash: the theme set has a
-/// `splash.xml`, or `AlternateSplashScreen` names an existing picture.
-/// Otherwise it is ES's loading screen.
+/// Whether the loading screen is Batocera's splash: on a Batocera
+/// installation (Batocera always shows it: start-up, UPDATE GAMELISTS and
+/// the other reloads, with MiSTerStation's picture), when the theme set
+/// has a `splash.xml`, or when `AlternateSplashScreen` names an existing
+/// picture. Otherwise it is ES's loading screen.
 pub fn loading_screen_is_themed() -> bool {
-    if theme_splash_file(true).is_some() {
+    if super::installation::is_batocera() || theme_splash_file(true).is_some() {
         return true;
     }
     let alternate = alternate_splash_screen();
@@ -427,6 +429,11 @@ mod tests {
         settings::set_string("AlternateSplashScreen", "");
         let _dir = set_theme_dir(None);
         assert!(!loading_screen_is_themed());
+        assert_eq!(custom_splash_screen_image(), DEFAULT_SPLASH_IMAGE);
+        // Batocera shows its splash whatever the theme (the reloads of the
+        // cabinet showed ES's loading screen), with our picture
+        crate::core::installation::set_batocera_for_test(true);
+        assert!(loading_screen_is_themed());
         assert_eq!(custom_splash_screen_image(), DEFAULT_SPLASH_IMAGE);
     }
 
