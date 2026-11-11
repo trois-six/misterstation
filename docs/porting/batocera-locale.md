@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-08T11:56:20Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -158,6 +158,19 @@ English output stays exactly ES's text[^decisions].
   the command line help; the LANGUAGE list (native names).
 * **Theme expressions**: Batocera themes' `translate()` / plural helpers
   go through the catalog (`Environment::tr`, `tr_plural`).
+
+* **Strings found in English on a French cabinet (2026-11-11)**, now
+  extracted with Batocera 43.1's msgids: the game menu's GAME MEDIA
+  entries (VIEW GAME MANUAL, VIEW GAME MAGAZINE, VIEW GAME MAP, VIEW
+  FULLSCREEN VIDEO, VIEW GAME MEDIA, a table translated where built); the
+  theme downloader's tabs (`All`, `Installed`, `Available`); RETROACHIEVEMENT
+  SETTINGS (Batocera's title, `RETROACHIEVEMENT UNLOCK SOUND`,
+  `View your RetroAchievement stats right from the main menu!`, the
+  switch labels and descriptions of its table marked `n_`, `none` and the
+  sound names); the game list's X prompt built as Batocera's
+  `_("SAVE STATES") + "/" + _("FAVORITE")` (and `save states (hold)`),
+  where `savestates/favorite` had no translation; the web API row's
+  `Allow public web access API using {}`.
 
 ## Re-keying Batocera's translations
 

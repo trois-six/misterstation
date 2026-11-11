@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -81,7 +81,10 @@ restarted).
   request whose `Host` is not `localhost`, a loopback address or the
   machine's host name (DNS rebinding). Other clients (Zaparoo, scripts)
   send no `Origin` and name `localhost` or `127.0.0.1`.
-* Destructive routes answer `403` unless `WebApiDestructive` is on.
+* Destructive routes answer `403` unless `WebApiDestructive` is on; the
+  text names the menu holding ALLOW DESTRUCTIVE WEB API REQUESTS: SYSTEM
+  SETTINGS > FRONTEND DEVELOPER OPTIONS on a Batocera installation (its
+  menu has no OTHER SETTINGS), OTHER SETTINGS elsewhere.
   `/quit?confirm=menu` opens the QUIT menu on screen, so it is not
   destructive.
   `/emukill` ends a game like the user's own exit key and is allowed

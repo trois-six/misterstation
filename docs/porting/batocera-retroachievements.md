@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -36,7 +36,7 @@ found.
 
 | Item | Rust |
 |---|---|
-| H1 RETROACHIEVEMENTS SETTINGS, login | `app::guis::gui_retro_achievements_settings`, `app::retro_achievements::login` |
+| H1 RETROACHIEVEMENT SETTINGS (Batocera's title and texts; WEB API KEY is MiSTerStation's), login | `app::guis::gui_retro_achievements_settings`, `app::retro_achievements::login` |
 | H2 token renewal | `retro_achievements::{token_renewal, apply_token}` |
 | H3 profile | `app::guis::gui_retro_achievements` (`show`, `GuiRetroAchievements`) |
 | H4 a game's achievements | `app::guis::gui_game_achievements` (`show`, `show_for_game`) |

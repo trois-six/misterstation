@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -121,10 +121,15 @@ defined[^b-paths], `/userdata/system` being the home folder and
   `es_systems_*.cfg` overlays are read from the configuration and program
   folders.
 * Resources: the configuration folder's, the binary's, then Batocera's
-  `/usr/share/emulationstation/resources`, then the working folder's.
-  Deviation: Batocera looks in its program folder before the binary's;
-  MiSTerStation's own resources (fonts, translations, help images) must
-  win over Batocera ES's.
+  `/usr/share/emulationstation/resources`, then the working folder's;
+  for the images (`.svg`, `.png`, `.jpg`) Batocera's folder comes before
+  the binary's, as in Batocera, so the menus look as in Batocera (its
+  `on.svg` / `off.svg` switches, `arrow.svg` and `option_arrow.svg`, star,
+  help, battery and checkbox icons, `button.png`)[^b-paths]. Deviation:
+  Batocera looks in its program folder first for every resource;
+  MiSTerStation's other resources (fonts, translations, shaders, data
+  files) and its identity images (`splash.svg`, `window_icon_256.png`)
+  must win over Batocera ES's, so the binary's come first for them.
 * `emulationstation.ini` (in the configuration folder) still overrides
   the paths; the detection pass is skipped (Batocera overwrites what it
   finds).
@@ -273,6 +278,17 @@ in Batocera ([rendering notes](batocera-theme-rendering.md),
 * `md_video`'s snapshot in the video, grid and game carousel views: the
   game's image (`batocera_details::view_video_snapshot`), not ES's
   thumbnail ([game list notes](batocera-gamelist.md)).
+* Start view: Batocera's `goToStart(true)` at start-up and after
+  `ReloadAndGoToStart` (`ViewController::go_to_start_at_startup`): its
+  `goToSystemView` realigns the camera on the system shown, so the first
+  view appears at once, without the theme's transition[^b43-viewcontroller].
+  ES's `goToStart()` plays it (with `fade` and a start system other than
+  the first, a black frame before the first view); kept elsewhere.
+* Descriptions under the menu rows: Batocera's
+  `addWithDescription(label, description, comp)` (switches, option lists
+  and the rows built that way) wraps the description to as many lines as
+  it needs (`multiLine`); only the rows with an action keep one line that
+  scrolls when selected.
 
 # Main menu, submenus and help bar
 
