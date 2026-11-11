@@ -197,13 +197,12 @@ pub type TemplateBinder<T> = Rc<dyn Fn(&T, &ComponentRef)>;
 /// An `<itemTemplate>` of a batocera theme's `imagegrid`: one instance per
 /// tile (a pool, re-bound when a tile shows another entry), drawn instead
 /// of the tile.
-struct GridTemplate<T> {
+struct GridTemplate {
     theme: Rc<ThemeData>,
     element: ThemeElement,
     /// Per tile: the entry it is bound to, whether it is the selected one,
     /// the instance.
     instances: Vec<(Option<i32>, bool, ComponentRef)>,
-    binder: Option<TemplateBinder<T>>,
 }
 
 /// `class ImageGridComponent<T>`.
@@ -254,7 +253,11 @@ pub struct ImageGridComponent<T> {
     previous_textures: Vec<Option<Rc<TextureResource>>>,
 
     /// The `<itemTemplate>` of a batocera theme (`None` otherwise).
-    template: Option<Box<GridTemplate<T>>>,
+    template: Option<Box<GridTemplate>>,
+    /// What binds the template instances to the entries, kept whether
+    /// the theme has a template or not: the views set it once, before
+    /// their theme is applied.
+    template_binder: Option<TemplateBinder<T>>,
     /// A batocera theme: the view the tiles are themed from (Batocera's
     /// `mName`, the custom view's name; ES's tiles always read `grid`).
     batocera_view: Option<String>,
@@ -318,6 +321,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             tiles_update_pending: Rc::new(Cell::new(false)),
             previous_textures: Vec::new(),
             template: None,
+            template_binder: None,
             batocera_view: None,
             allow_video: false,
             video_delay: 750.0,
@@ -325,16 +329,15 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
     }
 
     /// Sets what binds the `<itemTemplate>` instances to the entries
-    /// (batocera themes); without one, templates show unbound values.
+    /// (batocera themes), now or for a template a later theme brings;
+    /// without one, templates show unbound values.
     pub fn set_item_template_binder(&mut self, binder: Option<TemplateBinder<T>>) {
+        self.template_binder = binder;
         if let Some(t) = &mut self.template {
-            t.binder = binder;
             for inst in &mut t.instances {
                 inst.0 = None;
             }
             self.entries_dirty = true;
-        } else if binder.is_some() {
-            log::debug!("ImageGridComponent: no item template to bind");
         }
     }
 
@@ -827,7 +830,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             {
                 if inst.0 != Some(img_pos) {
                     inst.0 = Some(img_pos);
-                    if let Some(binder) = &t.binder {
+                    if let Some(binder) = &self.template_binder {
                         binder(&self.list.entries[img_pos as usize].object, &inst.2);
                     }
                 }
@@ -1266,7 +1269,7 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
             }
 
             // batocera `<itemTemplate>`: replaces the tile drawing
-            let binder = self.template.take().and_then(|t| t.binder);
+            self.template = None;
             if theme.is_batocera()
                 && let Some(template) = elem.item_template()
             {
@@ -1274,7 +1277,6 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
                     theme: theme.clone(),
                     element: template.clone(),
                     instances: Vec::new(),
-                    binder,
                 }));
             }
         }

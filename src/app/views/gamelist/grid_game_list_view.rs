@@ -804,6 +804,81 @@ mod tests {
         assert!(v.batocera.thumbnail().is_none());
     }
 
+    /// A batocera custom view's `<itemTemplate>` (carbon's `Icons`, the
+    /// theme's `defaultView`) is bound to each tile's game: the view sets
+    /// the binder before its theme brings the template. Unbound, carbon's
+    /// background `path` expression was loaded as a file name and every
+    /// tile drew its favorite star over an empty box.
+    #[test]
+    fn a_batocera_item_template_is_bound_to_the_games() {
+        let env = setup();
+        env.write(
+            "nes/theme.xml",
+            "<theme defaultView=\"Icons\"><formatVersion>7</formatVersion>\
+             <view name=\"grid\"><imagegrid name=\"gamegrid\"><size>0.95 0.84</size>\
+             </imagegrid></view>\
+             <customView name=\"Icons\" inherits=\"grid\"><imagegrid name=\"gamegrid\">\
+             <autoLayout>0 2</autoLayout><itemTemplate>\
+             <image name=\"backgroundOfFolder\"><visible>{game:virtualfolder} || !exists({game:image})</visible>\
+             <path>!{game:folder} &amp;&amp; !exists({game:image}) ? \"${themePath}/defgame.png\" :\n\
+               \"${themePath}/deffolder.png\"</path></image>\
+             <image name=\"imageOfGame\"><path>{game:image}</path></image>\
+             <image name=\"favoriteOfGame\"><visible>{game:favorite}</visible>\
+             <path>${themePath}/favorite.png</path></image>\
+             <text name=\"textOfGame\"><text>{game:name}</text></text>\
+             </itemTemplate></imagegrid></customView></theme>",
+        );
+        env.write(
+            "nes/gamelist.xml",
+            "<gameList><game><path>./a.nes</path><name>A</name><image>./a.png</image>\
+             <favorite>true</favorite></game>\
+             <game><path>./b.nes</path><name>B</name></game></gameList>",
+        );
+        let s = add_system(&env, "nes", &["a.nes", "b.nes"]);
+        for f in ["a.png", "defgame.png", "deffolder.png", "favorite.png"] {
+            image::RgbaImage::from_pixel(2, 2, image::Rgba([1, 2, 3, 255]))
+                .save(format!("{}/nes/{f}", env.roms))
+                .unwrap();
+        }
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        let mut v = GridGameListView::new(s.get_root_folder());
+        v.set_theme_name("Icons");
+        v.set_theme(&s.get_theme());
+        v.on_show();
+        v.grid.borrow_mut().render(&Transform::IDENTITY);
+
+        let children = |c: &ComponentRef| {
+            let c = c.borrow();
+            theme_ext::as_themed_ref(&*c)
+                .and_then(|t| t.theme_ext())
+                .map_or(Vec::new(), |e| e.children.clone())
+        };
+        let prop = |c: &ComponentRef, name: &str| {
+            theme_ext::as_themed_ref(&*c.borrow()).and_then(|t| t.get_property(name))
+        };
+        let text = |s: &str| Some(theme_ext::PropValue::Str(s.to_owned()));
+        // the instance showing the game named `name`
+        let shown = |name: &str| {
+            v.grid
+                .borrow()
+                .template_instances()
+                .iter()
+                .map(children)
+                .find(|c| prop(&c[3], "text") == text(name))
+                .unwrap_or_else(|| panic!("no instance bound to {name}"))
+        };
+
+        // A: its image, its favorite star, no default background
+        let a = shown("A");
+        assert!(!a[0].borrow().is_visible());
+        assert!(a[2].borrow().is_visible());
+        // B: the default game picture (the expression evaluated, not
+        // loaded as a file name), no star
+        let b = shown("B");
+        assert!(b[0].borrow().is_visible());
+        assert!(!b[2].borrow().is_visible());
+    }
+
     /// Batocera's `getImagePath`: a grid of marquees (ARTFLIX's `CoinOps
     /// Details` strip) shows the thumbnail of a game without a marquee;
     /// ES's leaves it empty (the default picture).
