@@ -175,7 +175,11 @@ impl GridGameListView {
         if src == ImageSource::Image {
             return file.get_image_path();
         } else if src == ImageSource::Marquee {
-            return file.get_marquee_path();
+            let marquee = file.get_marquee_path();
+            // Batocera: a game without a marquee shows its thumbnail
+            if !marquee.is_empty() || !self.simple.theme.is_batocera() {
+                return marquee;
+            }
         }
 
         file.get_thumbnail_path()
@@ -798,6 +802,42 @@ mod tests {
         let mut v = GridGameListView::new(s.get_root_folder());
         v.set_theme(&s.get_theme());
         assert!(v.batocera.thumbnail().is_none());
+    }
+
+    /// Batocera's `getImagePath`: a grid of marquees (ARTFLIX's `CoinOps
+    /// Details` strip) shows the thumbnail of a game without a marquee;
+    /// ES's leaves it empty (the default picture).
+    #[test]
+    fn a_batocera_marquee_grid_falls_back_to_the_thumbnail() {
+        let env = setup();
+        let theme = |version: u32| {
+            format!(
+                "<theme><formatVersion>{version}</formatVersion><view name=\"grid\">\
+                 <imagegrid name=\"gamegrid\"><imageSource>marquee</imageSource></imagegrid>\
+                 </view></theme>"
+            )
+        };
+        let gamelist = "<gameList><game><path>./a.nes</path><name>A</name>\
+             <marquee>./a-marquee.png</marquee><thumbnail>./a.png</thumbnail></game>\
+             <game><path>./b.nes</path><name>B</name><thumbnail>./b.png</thumbnail></game>\
+             </gameList>";
+        for (system, version) in [("nes", 7), ("snes", 6)] {
+            env.write(&format!("{system}/theme.xml"), &theme(version));
+            env.write(&format!("{system}/gamelist.xml"), gamelist);
+            let s = add_system(&env, system, &["a.nes", "b.nes"]);
+            let mut v = GridGameListView::new(s.get_root_folder());
+            v.set_theme(&s.get_theme());
+            let games = s.get_root_folder().get_children();
+            let (a, b) = (&games[0], &games[1]);
+            assert_eq!(v.get_image_path(a), a.get_marquee_path());
+            let expected = if version == 7 {
+                b.get_thumbnail_path()
+            } else {
+                String::new()
+            };
+            assert!(!b.get_thumbnail_path().is_empty());
+            assert_eq!(v.get_image_path(b), expected, "{system}");
+        }
     }
 
     #[test]
