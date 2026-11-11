@@ -41,6 +41,7 @@ pub mod gui_wifi;
 pub mod menu_stubs;
 #[cfg(any(feature = "mister-system", test))]
 pub mod mister;
+pub mod storage_requests;
 
 /// Helpers shared by the tests of the gamelist and scraper GUIs: a
 /// keyboard input config, a ROM tree fixture, and fakes standing for the

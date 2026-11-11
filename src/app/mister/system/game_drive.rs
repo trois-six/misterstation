@@ -52,52 +52,13 @@ pub fn layout(roots: &Roots) -> Layout {
     }
 }
 
-/// Batocera's `REQUEST_MERGE`: a mounted drive with games.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct MergeRequest {
-    /// The partition (`/dev/sda1`).
-    pub device: String,
-    pub model: String,
-    /// Its size, as `lsblk` shows it (`29.8G`).
-    pub size: String,
-    /// `/media/usb0`.
-    pub mount: String,
-    /// The file system id; `None`: the YES / NO box, merged for this
-    /// session only.
-    pub id: Option<String>,
-}
-
-/// Batocera's `REQUEST_FORMAT`: a disk without a usable file system.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FormatRequest {
-    /// The disk (`/dev/sdb`).
-    pub device: String,
-    pub model: String,
-    pub size: String,
-    /// Its USB serial number; `None`: the two-button box.
-    pub id: Option<String>,
-    /// `sdb`.
-    pub disk: String,
-    /// Its size in bytes when it was found.
-    pub bytes: u64,
-}
-
-/// A storage request.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Request {
-    Merge(MergeRequest),
-    Format(FormatRequest),
-}
-
-impl Request {
-    /// What tells the same drive from another while it stays plugged in.
-    pub fn key(&self) -> String {
-        match self {
-            Request::Merge(m) => format!("merge\t{}\t{}", m.mount, m.device),
-            Request::Format(f) => format!("format\t{}\t{}", f.device, f.bytes),
-        }
-    }
-}
+/// Batocera's requests, shared with a Batocera installation. On MiSTer: a
+/// [`MergeRequest`] names the partition (`/dev/sda1`), its mount
+/// (`/media/usb0`) and its file system id (`None`: the YES / NO box,
+/// merged for this session only); a [`FormatRequest`] names the disk
+/// (`/dev/sdb`, `sdb`), its USB serial number (`None`: the two-button box)
+/// and its size in bytes when it was found.
+pub use crate::app::guis::storage_requests::{FormatRequest, MergeRequest, Request};
 
 /// What [`detect`] found.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

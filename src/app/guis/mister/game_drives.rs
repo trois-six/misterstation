@@ -1,6 +1,8 @@
-//! Batocera's storage requests on MiSTer: `Window::processStorageRequest`
-//! (GAME DRIVE DETECTED, NEW DRIVE DETECTED), fed by the mount table and
-//! the block devices' arrivals instead of `POST /storage/event`.
+//! Batocera's storage requests on MiSTer: GAME DRIVE DETECTED and NEW
+//! DRIVE DETECTED (the boxes and their queue are
+//! [`storage_requests`]'s, shared with a Batocera installation), fed by
+//! the mount table and the block devices' arrivals instead of
+//! `POST /storage/event`, answered natively ([`game_drive`]).
 //!
 //! Started in MiSTer mode once the systems are loaded ([`start`]):
 //!
@@ -13,35 +15,29 @@
 //!   drives to ask about are queued (once each while they stay plugged
 //!   in), and a change of the merged storages (a merged drive or a share
 //!   mounted or gone, an eject from STORAGE included) asks for a reload;
-//! * the queue is Batocera's: one box at a time; when it is empty and a
-//!   drive was merged (or the storages changed) the game lists are
-//!   reloaded (`ViewController::reloadAllGames`) with the "Reloaded the
-//!   games list..." notification.
+//! * the queue is Batocera's ([`storage_requests`]): one box at a time;
+//!   when it is empty and a drive was merged (or the storages changed)
+//!   the game lists are reloaded (`ViewController::reloadAllGames`) with
+//!   the "Reloaded the games list..." notification.
 //!
-//! The texts, buttons and notifications are Batocera's (its catalogs
-//! translate them). Differences, see the porting notes: B answers "NO,
-//! IGNORE THIS TIME" (Batocera's box pressed its last button, YES); after
-//! FORMAT & MERGE the lists reload when `usbmount` mounts the new
-//! partition (Batocera's script mounts it before returning).
+//! Differences, see the porting notes: B answers "NO, IGNORE THIS TIME"
+//! (Batocera's box pressed its last button, YES); after FORMAT & MERGE
+//! the lists reload when `usbmount` mounts the new partition (Batocera's
+//! script mounts it before returning).
 
 use std::cell::RefCell;
-use std::collections::{HashSet, VecDeque};
+use std::collections::HashSet;
 use std::fs::File;
 use std::os::fd::{BorrowedFd, OwnedFd};
-use std::rc::Rc;
 use std::sync::Arc;
 
+use crate::app::guis::storage_requests;
 use crate::app::mister::framebuffer;
 use crate::app::mister::game_drives::{self, Choices};
 use crate::app::mister::system::Roots;
-use crate::app::mister::system::game_drive::{
-    self, Detection, FormatRequest, MergeRequest, Request,
-};
+use crate::app::mister::system::game_drive::{self, Detection, FormatRequest, MergeRequest};
 use crate::app::views::view_controller;
 use crate::core::components::system_status::events;
-use crate::core::gui_component;
-use crate::core::guis::gui_msg_box::{GuiMsgBox, MsgBoxFunc};
-use crate::core::locale::tr;
 use crate::core::wait_fds::{self, Seen, Watch};
 use crate::core::window;
 
@@ -107,17 +103,60 @@ impl Backend for SystemBackend {
     }
 }
 
-/// The requests' state (UI thread).
+/// The answers of the shared boxes, done by a MiSTer [`Backend`].
+struct Answers(Arc<dyn Backend>);
+
+impl storage_requests::Backend for Answers {
+    fn merge(&self, request: &MergeRequest) -> bool {
+        match self.0.merge(request) {
+            Ok(()) => true,
+            Err(e) => {
+                log::error!("MiSTer: merge failed: {e}");
+                false
+            }
+        }
+    }
+
+    fn ignore(&self, id: &str) {
+        if let Err(e) = self.0.ignore(id) {
+            log::error!("MiSTer: cannot ignore the drive {id}: {e}");
+        }
+    }
+
+    fn format(&self, request: &FormatRequest, _fs_type: &str) -> bool {
+        match self.0.format(request, &format_folders()) {
+            Ok(uuid) => {
+                log::info!("MiSTer: drive formatted ({uuid})");
+                true
+            }
+            Err(e) => {
+                log::error!("MiSTer: format failed: {e}");
+                false
+            }
+        }
+    }
+
+    /// exFAT, written natively.
+    fn format_type(&self) -> String {
+        "exfat".to_owned()
+    }
+
+    /// The new partition's mount reloads the lists (a merged drive
+    /// appeared).
+    fn reload_after_format(&self) -> bool {
+        false
+    }
+
+    fn reload(&self) {
+        self.0.reload();
+    }
+}
+
+/// The watch's state (UI thread).
 struct State {
     backend: Arc<dyn Backend>,
     /// The mount table and the uevents (dropping them stops watching).
     _watches: Vec<Watch>,
-    /// Batocera's `storageQueue`.
-    queue: VecDeque<Request>,
-    /// Batocera's `isProcessing`.
-    processing: bool,
-    /// Batocera's `needReload`.
-    need_reload: bool,
     /// The drives asked about (or queued), until unplugged.
     asked: HashSet<String>,
     /// A detection runs.
@@ -163,13 +202,11 @@ pub fn start() {
 
 /// [`start`] with `backend` and the watches given.
 fn start_with(backend: Arc<dyn Backend>, watches: Vec<Watch>) {
+    storage_requests::start(Arc::new(Answers(backend.clone())));
     STATE.with_borrow_mut(|s| {
         *s = Some(State {
             backend,
             _watches: watches,
-            queue: VecDeque::new(),
-            processing: false,
-            need_reload: false,
             asked: HashSet::new(),
             scanning: false,
             rescan: None,
@@ -181,6 +218,7 @@ fn start_with(backend: Arc<dyn Backend>, watches: Vec<Watch>) {
 /// Stops watching (quitting).
 pub fn stop() {
     drop(STATE.with_borrow_mut(Option::take));
+    storage_requests::stop();
 }
 
 /// `/proc/self/mounts` changed: the poll itself took the change, nothing
@@ -259,267 +297,42 @@ fn scan(disks: bool) {
 fn on_detection(d: Detection) {
     let mounted: Vec<&str> = d.mounted.iter().map(String::as_str).collect();
     game_drives::forget_unmounted(&mounted);
-    let Some((idle, rescan)) = with_state(|s| {
+    let Some(rescan) = with_state(|s| {
         s.scanning = false;
         s.asked.retain(|k| d.present.contains(k));
         if let Some(loaded) = game_drives::loaded()
             && loaded.keys != d.storages
         {
             log::info!("MiSTer: the merged storages changed");
-            s.need_reload = true;
+            storage_requests::request_reload();
             game_drives::set_loaded_keys(d.storages.clone());
         }
         for request in d.requests {
             if s.asked.insert(request.key()) {
                 log::info!("Storage Request: {}", request.key().replace('\t', " "));
-                s.queue.push_back(request);
+                storage_requests::push(request);
             }
         }
-        (!s.processing, s.rescan.take())
+        s.rescan.take()
     }) else {
         return;
     };
-    if idle {
-        process_next();
-    }
+    storage_requests::process_if_idle();
     if let Some(disks) = rescan {
         scan(disks);
     }
 }
 
-/// Batocera's `processNext`: the next request, or the reload once the
-/// queue is empty.
-fn process_next() {
-    enum Next {
-        Show(Request),
-        Done(Option<Arc<dyn Backend>>),
-    }
-    let Some(next) = with_state(|s| match s.queue.pop_front() {
-        Some(request) => {
-            s.processing = true;
-            Next::Show(request)
-        }
-        None => {
-            s.processing = false;
-            let reload = std::mem::take(&mut s.need_reload);
-            Next::Done(reload.then(|| s.backend.clone()))
-        }
-    }) else {
-        return;
-    };
-    match next {
-        Next::Show(Request::Merge(m)) => show_merge(m),
-        Next::Show(Request::Format(f)) => show_format(f),
-        Next::Done(Some(backend)) => {
-            backend.reload();
-            window::display_notification_message(tr("Reloaded the games list..."), -1);
-        }
-        Next::Done(None) => {}
-    }
-}
-
-fn backend() -> Option<Arc<dyn Backend>> {
-    with_state(|s| s.backend.clone())
-}
-
-/// Runs `work` on a worker thread, then `done` with its result on the UI
-/// thread (Batocera's `std::thread` + `postToUiThread`).
-fn in_background<T: Send + 'static>(
-    work: impl FnOnce(&dyn Backend) -> T + Send + 'static,
-    done: impl FnOnce(T) + Send + 'static,
-) {
-    let Some(backend) = backend() else {
-        return;
-    };
-    let ui = window::ui_thread();
-    let spawned = std::thread::Builder::new()
-        .name("game-drives".into())
-        .spawn(move || {
-            let result = work(backend.as_ref());
-            ui.post(move || done(result));
-        });
-    if let Err(e) = spawned {
-        log::error!("MiSTer: cannot start the drive job: {e}");
-        process_next();
-    }
-}
-
-fn push_box(text: &str, buttons: [(&str, Option<MsgBoxFunc>); 3], back: Option<usize>) {
-    let [(n1, f1), (n2, f2), (n3, f3)] = buttons;
-    let mut msg = GuiMsgBox::new_ex(text, n1, f1, n2, f2, n3, f3);
-    if let Some(index) = back {
-        msg.set_back_button(index);
-    }
-    window::push_gui(gui_component::make(msg));
-}
-
-fn func(f: impl Fn() + 'static) -> Option<MsgBoxFunc> {
-    Some(Rc::new(f))
-}
-
-/// The failure box (OK goes on with the queue).
-fn failed(title: &str) {
-    let text = format!("{title}\n{}", tr("Please check the logs."));
-    push_box(
-        &text,
-        [(tr("OK"), func(process_next)), ("", None), ("", None)],
-        None,
-    );
-}
-
-/// NO, IGNORE FOREVER.
-fn ignore_forever(id: String) -> impl Fn() + 'static {
-    move || {
-        window::display_notification_message(tr("Adding drive to ignore list..."), -1);
-        let id = id.clone();
-        in_background(
-            move |b| {
-                if let Err(e) = b.ignore(&id) {
-                    log::error!("MiSTer: cannot ignore the drive {id}: {e}");
-                }
-            },
-            |()| process_next(),
-        );
-    }
-}
-
-/// GAME DRIVE DETECTED.
-fn show_merge(m: MergeRequest) {
-    let message = format!(
-        "{}\n\n{}: {}\n{}: {}\n{}: {}\n{}: {}\n\n{}\n{}",
-        tr("GAME DRIVE DETECTED"),
-        tr("DEVICE"),
-        m.device,
-        tr("MODEL"),
-        m.model,
-        tr("SIZE"),
-        m.size,
-        tr("MOUNT"),
-        m.mount,
-        tr("Merge games from this drive partition now?"),
-        tr("(This will also apply on future boots)"),
-    );
-    let id = m.id.clone();
-    let merge = move || {
-        window::display_notification_message(tr("Merge requested... Please wait."), -1);
-        with_state(|s| s.need_reload = true);
-        let m = m.clone();
-        in_background(
-            move |b| b.merge(&m),
-            |result| match result {
-                Ok(()) => process_next(),
-                Err(e) => {
-                    log::error!("MiSTer: merge failed: {e}");
-                    failed(tr("MERGE FAILED"));
-                }
-            },
-        );
-    };
-    match id {
-        Some(id) => push_box(
-            &message,
-            [
-                (tr("NO, IGNORE THIS TIME"), func(process_next)),
-                (tr("NO, IGNORE FOREVER"), func(ignore_forever(id))),
-                (tr("YES, MERGE DRIVE"), func(merge)),
-            ],
-            // Batocera bug fixed: B pressed the last button (YES)
-            Some(0),
-        ),
-        None => push_box(
-            &message,
-            [
-                (tr("YES"), func(merge)),
-                (tr("NO"), func(process_next)),
-                ("", None),
-            ],
-            None,
-        ),
-    }
-}
-
-/// NEW DRIVE DETECTED.
-fn show_format(f: FormatRequest) {
-    let or_na = |s: &str| {
-        if s.is_empty() {
-            tr("N/A").to_owned()
-        } else {
-            s.to_owned()
-        }
-    };
-    let message = format!(
-        "{}\n\n{}: {}\n{}: {}\n{}: {}\n\n{}\n{}",
-        tr("NEW DRIVE DETECTED"),
-        tr("DEVICE"),
-        f.device,
-        tr("MODEL"),
-        or_na(&f.model),
-        tr("SIZE"),
-        or_na(&f.size),
-        tr("Format and prepare this drive for game storage?"),
-        tr("(ALL EXISTING DATA WILL BE ERASED)"),
-    );
-    let id = f.id.clone();
-    let do_format = move || {
-        window::display_notification_message(tr("Starting format process..."), -1);
-        let f = f.clone();
-        in_background(
-            move |b| b.format(&f, &format_folders()),
-            |result| match result {
-                Ok(uuid) => {
-                    log::info!("MiSTer: drive formatted ({uuid})");
-                    process_next();
-                }
-                Err(e) => {
-                    log::error!("MiSTer: format failed: {e}");
-                    failed(tr("FORMAT FAILED"));
-                }
-            },
-        );
-    };
-    let do_format = Rc::new(do_format);
-    let confirm = move || {
-        let do_format = do_format.clone();
-        push_box(
-            tr("ARE YOU SURE?"),
-            [
-                (tr("NO"), func(process_next)),
-                (tr("YES"), func(move || do_format())),
-                ("", None),
-            ],
-            None,
-        );
-    };
-    match id {
-        Some(id) => push_box(
-            &message,
-            [
-                (tr("NO, IGNORE THIS TIME"), func(process_next)),
-                (tr("NO, IGNORE FOREVER"), func(ignore_forever(id))),
-                (tr("YES, FORMAT & MERGE"), func(confirm)),
-            ],
-            // Batocera bug fixed: B pressed the last button
-            Some(0),
-        ),
-        None => push_box(
-            &message,
-            [
-                (tr("NO, IGNORE"), func(process_next)),
-                (tr("YES, FORMAT & MERGE"), func(confirm)),
-                ("", None),
-            ],
-            Some(0),
-        ),
-    }
-}
-
 #[cfg(test)]
 mod tests {
+    use std::collections::VecDeque;
     use std::sync::Mutex;
 
     use super::*;
     use crate::app::guis::gui_settings::test_util::Env;
     use crate::app::guis::mister::system_screen::test_util::*;
+    use crate::app::mister::system::game_drive::Request;
+    use crate::core::guis::gui_msg_box::GuiMsgBox;
     use crate::test_support::pump_until;
 
     #[derive(Default)]
@@ -620,7 +433,7 @@ mod tests {
     }
 
     fn idle() -> bool {
-        with_state(|s| !s.processing && !s.scanning).unwrap_or(true)
+        !storage_requests::is_processing() && with_state(|s| !s.scanning).unwrap_or(true)
     }
 
     #[test]
