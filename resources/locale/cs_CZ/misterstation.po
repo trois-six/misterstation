@@ -56,11 +56,11 @@ msgstr "trackball hry"
 msgid "spinner games"
 msgstr "spinner hry"
 
-#. Batocera: Added '%s' to '%s'
+#. Batocera 43.1: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Přidáno '{}' do '{}'"
 
-#. Batocera: Removed '%s' from '%s'
+#. Batocera 43.1: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "Odstraněno '{}' z '{}'"
 
@@ -106,7 +106,7 @@ msgstr "CHYBÍ EMULÁTOR"
 msgid "CORE IS MISSING"
 msgstr "CHYBÍ JÁDRO"
 
-#. Batocera: UKNOWN ERROR
+#. Batocera 43.1: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "NEZNÁMA CHYBA"
 
@@ -167,7 +167,7 @@ msgstr "TRACKBALL"
 msgid "SPINNER"
 msgstr "SPINNER"
 
-#. Batocera: PUBLISHER/DEVELOPER
+#. Batocera 43.1: PUBLISHER/DEVELOPER
 msgid "PUBLISHER / DEVELOPER"
 msgstr "VYDAVATEL/VÝVOJÁŘ"
 
@@ -180,23 +180,23 @@ msgstr "HERNÍ HASHING JE SPUŠTĚN.  CHCETE HO ZASTAVIT?"
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "ŽÁDNÁ HRA NESPLŇUJE TYTO KRITÉRIA."
 
-#. Batocera: Name
+#. Batocera 43.1: Name
 msgid "name"
 msgstr "Název"
 
-#. Batocera: this game's name
+#. Batocera 43.1: this game's name
 msgid "enter game name"
 msgstr "jméno této hry"
 
-#. Batocera: Description
+#. Batocera 43.1: Description
 msgid "description"
 msgstr "Popis"
 
-#. Batocera: this game's description
+#. Batocera 43.1: this game's description
 msgid "enter description"
 msgstr "popis této hry"
 
-#. Batocera: Image
+#. Batocera 43.1: Image
 msgid "image"
 msgstr "Obrázek"
 
@@ -209,92 +209,92 @@ msgstr "video"
 msgid "enter path to video"
 msgstr "zadejte cestu k videu"
 
-#. Batocera: MARQUEE
+#. Batocera 43.1: MARQUEE
 msgid "marquee"
 msgstr "MARQUEE"
 
-#. Batocera: enter path to logo
+#. Batocera 43.1: enter path to logo
 msgid "enter path to marquee"
 msgstr "zadejte cestu k logu"
 
-#. Batocera: Box
+#. Batocera 43.1: Box
 msgid "thumbnail"
 msgstr "Obal"
 
-#. Batocera: enter path to box
+#. Batocera 43.1: enter path to box
 msgid "enter path to thumbnail"
 msgstr "zadejte cestu ke schránce"
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "rating"
 msgstr "Hodnocení"
 
 msgid "enter rating"
 msgstr "zadejte hodnocení"
 
-#. Batocera: Release date
+#. Batocera 43.1: Release date
 msgid "release date"
 msgstr "Datum vydání"
 
 msgid "enter release date"
 msgstr "zadejte datum vydání"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "developer"
 msgstr "Tvůrce"
 
-#. Batocera: this game's developer
+#. Batocera 43.1: this game's developer
 msgid "enter game developer"
 msgstr "tvůrce této hry"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "publisher"
 msgstr "Vydavatel"
 
-#. Batocera: this game's publisher
+#. Batocera 43.1: this game's publisher
 msgid "enter game publisher"
 msgstr "vydavatel této hry"
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "genre"
 msgstr "Žánr"
 
 msgid "enter game genre"
 msgstr "zadejte žánr hry"
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "players"
 msgstr "Hráči"
 
-#. Batocera: this game's number of players
+#. Batocera 43.1: this game's number of players
 msgid "enter number of players"
 msgstr "počet hráčů této hry"
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "favorite"
 msgstr "Oblíbené"
 
-#. Batocera: enter favorite
+#. Batocera 43.1: enter favorite
 msgid "enter favorite off/on"
 msgstr "zadejte oblíbené"
 
-#. Batocera: HIDDEN
+#. Batocera 43.1: HIDDEN
 msgid "hidden"
 msgstr "SKRYTÝ"
 
-#. Batocera: enter hidden
+#. Batocera 43.1: enter hidden
 msgid "enter hidden off/on"
 msgstr "zadat skryté"
 
-#. Batocera: Kidgame
+#. Batocera 43.1: Kidgame
 msgid "kidgame"
 msgstr "Dětská hra"
 
-#. Batocera: enter kidgame
+#. Batocera 43.1: enter kidgame
 msgid "enter kidgame off/on"
 msgstr "zadat dětskou hru"
 
-#. Batocera: Play count
+#. Batocera 43.1: Play count
 msgid "play count"
 msgstr "Počet přehrávek"
 
@@ -310,154 +310,154 @@ msgstr "emulátor"
 msgid "core"
 msgstr "jádro"
 
-#. Batocera: FAN ART
+#. Batocera 43.1: FAN ART
 msgid "fan art"
 msgstr "OBRÁZEK FANOUŠKŮ"
 
 msgid "enter path to fan art"
 msgstr "zadejte cestu k fanouškovské tvorbě"
 
-#. Batocera: Title shot
+#. Batocera 43.1: Title shot
 msgid "title shot"
 msgstr "Titulní snímek"
 
 msgid "enter path to title shot"
 msgstr "zadejte cestu k titulnímu snímku"
 
-#. Batocera: MANUAL
+#. Batocera 43.1: MANUAL
 msgid "manual"
 msgstr "MANUÁL"
 
 msgid "enter path to manual"
 msgstr "zadejte cestu k příručce"
 
-#. Batocera: Magazine
+#. Batocera 43.1: Magazine
 msgid "magazine"
 msgstr "Časopis"
 
 msgid "enter path to magazine"
 msgstr "zadejte cestu k časopisu"
 
-#. Batocera: MAP
+#. Batocera 43.1: MAP
 msgid "map"
 msgstr "MAPA"
 
 msgid "enter path to map"
 msgstr "zadejte cestu k mapě"
 
-#. Batocera: BEZEL (16:9)
+#. Batocera 43.1: BEZEL (16:9)
 msgid "bezel (16:9)"
 msgstr "RÁMEČEK (16:9)"
 
 msgid "enter path to bezel (16:9)"
 msgstr "zadejte cestu k rámečku (16:9)"
 
-#. Batocera: Cartridge
+#. Batocera 43.1: Cartridge
 msgid "cartridge"
 msgstr "Kazeta"
 
 msgid "enter path to cartridge"
 msgstr "zadejte cestu ke kazetě"
 
-#. Batocera: Alt BoxArt
+#. Batocera 43.1: Alt BoxArt
 msgid "alt boxart"
 msgstr "Alternatívní obrázek obalu"
 
 msgid "enter path to alt boxart"
 msgstr "zadejte cestu k alternativnímu obalu"
 
-#. Batocera: BOX BACKSIDE
+#. Batocera 43.1: BOX BACKSIDE
 msgid "box backside"
 msgstr "BOX ZADNÍ STRANA"
 
 msgid "enter path to box background"
 msgstr "zadejte cestu k zadní straně obalu"
 
-#. Batocera: WHEEL
+#. Batocera 43.1: WHEEL
 msgid "wheel"
 msgstr "KOLO"
 
 msgid "enter path to wheel"
 msgstr "zadejte cestu ke kolu"
 
-#. Batocera: Mix
+#. Batocera 43.1: Mix
 msgid "mix"
 msgstr "Mix"
 
 msgid "enter path to mix"
 msgstr "zadejte cestu k mixu"
 
-#. Batocera: Game family
+#. Batocera 43.1: Game family
 msgid "game family"
 msgstr "Rodinná hra"
 
 msgid "this game's game family"
 msgstr "herní rodina této hry"
 
-#. Batocera: GENRES
+#. Batocera 43.1: GENRES
 msgid "genres"
 msgstr "ŽÁNRY"
 
 msgid "enter game genres"
 msgstr "zadejte herní žánry"
 
-#. Batocera: Arcade system
+#. Batocera 43.1: Arcade system
 msgid "arcade system"
 msgstr "Arkádový systém"
 
 msgid "this game's arcade system"
 msgstr "arkádový systém této hry"
 
-#. Batocera: Crc32
+#. Batocera 43.1: Crc32
 msgid "crc32"
 msgstr "Crc32"
 
-#. Batocera: Crc32 checksum
+#. Batocera 43.1: Crc32 checksum
 msgid "crc32 checksum"
 msgstr "Kontrolní součet Crc32"
 
-#. Batocera: Md5
+#. Batocera 43.1: Md5
 msgid "md5"
 msgstr "Md5"
 
-#. Batocera: Md5 checksum
+#. Batocera 43.1: Md5 checksum
 msgid "md5 checksum"
 msgstr "Kontrolní součet Md5"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "game time"
 msgstr "Herní čas"
 
 msgid "how long the game has been played in total (seconds)"
 msgstr "jak dlouho byla hra celkem hrána (sekundy)"
 
-#. Batocera: Languages
+#. Batocera 43.1: Languages
 msgid "languages"
 msgstr "Jazyky"
 
 msgid "this game's languages"
 msgstr "jazyk této hry"
 
-#. Batocera: Region
+#. Batocera 43.1: Region
 msgid "region"
 msgstr "Region"
 
 msgid "this game's region"
 msgstr "region této hry"
 
-#. Batocera: Cheevos Hash
+#. Batocera 43.1: Cheevos Hash
 msgid "cheevos hash"
 msgstr "Cheevos Hash"
 
-#. Batocera: Cheevos checksum
+#. Batocera 43.1: Cheevos checksum
 msgid "cheevos checksum"
 msgstr "Kontrolní součet Cheevos"
 
-#. Batocera: Cheevos Game ID
+#. Batocera 43.1: Cheevos Game ID
 msgid "cheevos game id"
 msgstr "Cheevos Hry ID"
 
-#. Batocera: Screenscraper Game ID
+#. Batocera 43.1: Screenscraper Game ID
 msgid "screenscraper game id"
 msgstr "Vyhledávač snímku ID hry"
 
@@ -515,7 +515,7 @@ msgid "SCANNING BLUETOOTH"
 msgstr "HLEDÁNÍ BLUETOOTH"
 
 msgid "Searching for devices..."
-msgstr "Vyhledávání zařízení…"
+msgstr "Vyhledávání zařízení..."
 
 msgid "CANCEL"
 msgstr "ZRUŠIT"
@@ -526,32 +526,32 @@ msgstr "OK"
 msgid "CLOSE"
 msgstr "ZAVŘÍT"
 
-#. Batocera: RATING
+#. Batocera 43.1: RATING
 msgid "RATING:"
 msgstr "HODNOCENÍ:"
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "RELEASED:"
 msgstr "Datum vydáni:"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "DEVELOPER:"
 msgstr "Tvůrce:"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "PUBLISHER:"
 msgstr "Vydavatel:"
 
-#. Batocera: GENRE
+#. Batocera 43.1: GENRE
 msgid "GENRE:"
 msgstr "ŽÁNR:"
 
-#. Batocera: PLAYERS
+#. Batocera 43.1: PLAYERS
 msgid "PLAYERS:"
 msgstr "HRÁČI:"
 
 msgid "WORKING..."
-msgstr "PRACUJI…"
+msgstr "PRACUJI..."
 
 msgid "NO GAMES FOUND - SKIP"
 msgstr "NEBYLY NALEZENY ŽÁDNÉ HRY - PŘESKOČIT"
@@ -568,7 +568,7 @@ msgstr "STAHOVÁNÍ"
 msgid "SEARCH FOR"
 msgstr "HLEDAT"
 
-#. Batocera: ACCEPT RESULT
+#. Batocera 43.1: ACCEPT RESULT
 msgid "accept result"
 msgstr "PŘIJMOUT VÝSLEDEK"
 
@@ -587,19 +587,19 @@ msgstr "ZAPOMENOUT"
 msgid "BACK"
 msgstr "ZPĚT"
 
-#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO FORGET '%s' ?
 msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
 msgstr "JSTE SI JISTI, ŽE CHCETE ZAPOMENOUT '{}' ?"
 
-#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
 msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
 msgstr "JSTE SI JISTI, ŽE SE CHCETE PŘIPOJIT K '{}' ?"
 
-#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
 msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
 msgstr "JSTE SI JISTI, ŽE SE CHCETE ODPOJIT OD '{}' ?"
 
-#. Batocera: BACK
+#. Batocera 43.1: BACK
 msgid "back"
 msgstr "ZPĚT"
 
@@ -618,22 +618,22 @@ msgstr " (Připojeno)"
 msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
 msgstr "ZAŘÍZENÍ BLUETOOTH BYLA ODSTRANĚNA."
 
-#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
 msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
 msgstr "JSTE SI JISTI, ŽE CHCETE ODSTRANIT '{}' ?"
 
-#. Batocera: REMOVE
+#. Batocera 43.1: REMOVE
 msgid "remove"
 msgstr "ODSTRANIT"
 
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PŘIPOJENÍ OVLADAČE PŘES BLUETOOTH"
 
-#. Batocera: CANCEL
+#. Batocera 43.1: CANCEL
 msgid "cancel"
 msgstr "ZRUŠIT"
 
-#. Batocera: PAIR
+#. Batocera 43.1: PAIR
 msgid "pair"
 msgstr "PÁROVÁNÍ"
 
@@ -688,7 +688,7 @@ msgstr "SKUPINOVÉ VLASTNÍ SBÍRKY"
 msgid "UNTHEMED"
 msgstr "NEZAMĚŘENÉ"
 
-#. Batocera: never
+#. Batocera 43.1: never
 msgid "NEVER"
 msgstr "nikdy"
 
@@ -775,7 +775,7 @@ msgstr "VYKRESLIT ZAMĚŘOVAČ ZBRANĚ"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "PŘIDĚLENÍ HRÁČŮ"
 
-#. Batocera: P%i'S CONTROLLER
+#. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{}'S HER.OVLADAČ"
 
@@ -821,11 +821,11 @@ msgstr "MODRÁ"
 msgid "BORDER RATIO"
 msgstr "POMĚR OKRAJŮ"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Neznámý"
 
-#. Batocera: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
+#. Batocera 43.1: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
 msgstr "PŘEPÍNÁNÍ TLAČÍTEK POTVRZENÍ A ZRUŠENÍ V MISTERSTATION"
 
@@ -838,11 +838,11 @@ msgstr "OVLÁDÁNÍ MISTERSTATION POUZE PRVNÍM JOYSTICKEM"
 msgid "EMULATOR SETTINGS"
 msgstr "NASTAVENÍ EMULÁTORU"
 
-#. Batocera: Core
+#. Batocera 43.1: Core
 msgid "CORE"
 msgstr "Jádro"
 
-#. Batocera: Emulator
+#. Batocera 43.1: Emulator
 msgid "EMULATOR"
 msgstr "Emulátor"
 
@@ -897,23 +897,23 @@ msgstr "DATOVÝ PROHLÍŽEČ"
 msgid "RESET"
 msgstr "RESETOVAT"
 
-#. Batocera: RESET
+#. Batocera 43.1: RESET
 msgid "reset"
 msgstr "RESETOVAT"
 
-#. Batocera: CLOSE
+#. Batocera 43.1: CLOSE
 msgid "close"
 msgstr "ZAVŘÍT"
 
-#. Batocera: PARENT FOLDER
+#. Batocera 43.1: PARENT FOLDER
 msgid "parent folder"
 msgstr "NADŘAZENÁ SLOŽKA"
 
-#. Batocera: SCREENSHOTS FOLDER
+#. Batocera 43.1: SCREENSHOTS FOLDER
 msgid "screenshots folder"
 msgstr "SLOŽKA SNÍMKŮ OBRAZOVKY"
 
-#. Batocera: SELECT
+#. Batocera 43.1: SELECT
 msgid "select"
 msgstr "VÝBĚR"
 
@@ -923,15 +923,15 @@ msgstr "TATO HRA ZATÍM NEMÁ ŽÁDNÉ ÚSPĚCHY"
 msgid "LAUNCH"
 msgstr "SPUSTIT"
 
-#. Batocera: LAUNCH
+#. Batocera 43.1: LAUNCH
 msgid "launch"
 msgstr "SPUSTIT"
 
-#. Batocera: REMOVE FROM %s
+#. Batocera 43.1: REMOVE FROM %s
 msgid "REMOVE FROM {}"
 msgstr "ODSTRANIT Z {}"
 
-#. Batocera: ADD TO %s
+#. Batocera 43.1: ADD TO %s
 msgid "ADD TO {}"
 msgstr "PŘIDAT DO {}"
 
@@ -972,7 +972,7 @@ msgid "NO GAMES FOUND"
 msgstr "NENALEZENY ŽÁDNÉ HRY"
 
 msgid "FIND SIMILAR GAMES..."
-msgstr "NAJÍT PODOBNÉ HRY…"
+msgstr "NAJÍT PODOBNÉ HRY..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "JSTE SI JISTI, ŽE CHCETE TUTO POLOŽKU ODSTRANIT?"
@@ -990,7 +990,7 @@ msgid "GAME"
 msgstr "HRA"
 
 msgid "SAVESTATES"
-msgstr "ULOŽENÉ"
+msgstr "ULOŽENÉ POZICE"
 
 msgid "OPEN"
 msgstr "OTEVŘÍT"
@@ -1015,7 +1015,7 @@ msgid "COLLECTIONS"
 msgstr "SBÍRKY"
 
 msgid "ADD TO CUSTOM COLLECTION..."
-msgstr "PŘIDAT DO VLASTNÍ SBÍRKY…"
+msgstr "PŘIDAT DO VLASTNÍ SBÍRKY..."
 
 msgid "DELETE COLLECTION"
 msgstr "SMAZAT SBÍRKU"
@@ -1035,7 +1035,7 @@ msgstr "UPRAVIT METADATA TÉTO HRY"
 msgid "VIEW PAD TO KEYBOARD INFORMATION"
 msgstr "ZOBRAZENÍ KONFIGURACE KLÁVESNICE NA HERNÍM OVLADAČI"
 
-#. Batocera: ADVANCED GAME OPTIONS
+#. Batocera 43.1: ADVANCED GAME OPTIONS
 msgid "advanced game options"
 msgstr "POKROČILÉ HERNÍ NASTAVENÍ"
 
@@ -1045,7 +1045,7 @@ msgstr "vrátit se zpět"
 msgid "INPUT"
 msgstr "ZADAT"
 
-#. Batocera: SEARCH
+#. Batocera 43.1: SEARCH
 msgid "search"
 msgstr "HLEDAT"
 
@@ -1067,115 +1067,115 @@ msgstr "HLEDAT HRY"
 msgid "SYSTEMS"
 msgstr "SYSTÉMY"
 
-#. Batocera: FILENAME, ASCENDING
+#. Batocera 43.1: FILENAME, ASCENDING
 msgid "name, ascending"
 msgstr "NÁZEV SOUBORU, VZESTUPNĚ"
 
-#. Batocera: FILENAME, DESCENDING
+#. Batocera 43.1: FILENAME, DESCENDING
 msgid "name, descending"
 msgstr "NÁZEV SOUBORU, SESTUPNĚ"
 
-#. Batocera: RATING, ASCENDING
+#. Batocera 43.1: RATING, ASCENDING
 msgid "rating, ascending"
 msgstr "HODNOCENÍ, VZESTUPNĚ"
 
-#. Batocera: RATING, DESCENDING
+#. Batocera 43.1: RATING, DESCENDING
 msgid "rating, descending"
 msgstr "HODNOCENÍ, SESTUPNĚ"
 
-#. Batocera: TIMES PLAYED, ASCENDING
+#. Batocera 43.1: TIMES PLAYED, ASCENDING
 msgid "times played, ascending"
 msgstr "PŘEHRANÉ ČASY, VZESTUPNĚ"
 
-#. Batocera: TIMES PLAYED, DESCENDING
+#. Batocera 43.1: TIMES PLAYED, DESCENDING
 msgid "times played, descending"
 msgstr "PŘEHRANÉ ČASY, SESTUPNĚ"
 
-#. Batocera: LAST PLAYED, ASCENDING
+#. Batocera 43.1: LAST PLAYED, ASCENDING
 msgid "last played, ascending"
 msgstr "NAPOSLEDY HRANÉ, VZESTUPNĚ"
 
-#. Batocera: LAST PLAYED, DESCENDING
+#. Batocera 43.1: LAST PLAYED, DESCENDING
 msgid "last played, descending"
 msgstr "NAPOSLEDY HRANÉ, SESTUPNĚ"
 
-#. Batocera: NUMBER PLAYERS, ASCENDING
+#. Batocera 43.1: NUMBER PLAYERS, ASCENDING
 msgid "number players, ascending"
 msgstr "POČET HRÁČŮ, VZESTUPNĚ"
 
-#. Batocera: NUMBER PLAYERS, DESCENDING
+#. Batocera 43.1: NUMBER PLAYERS, DESCENDING
 msgid "number players, descending"
 msgstr "POČET HRÁČŮ, SESTUPNĚ"
 
-#. Batocera: RELEASE DATE, ASCENDING
+#. Batocera 43.1: RELEASE DATE, ASCENDING
 msgid "release date, ascending"
 msgstr "DATUM VYDÁNÍ, VZESTUPNĚ"
 
-#. Batocera: RELEASE DATE, DESCENDING
+#. Batocera 43.1: RELEASE DATE, DESCENDING
 msgid "release date, descending"
 msgstr "DATUM VYDÁNÍ, SESTUPNĚ"
 
-#. Batocera: GENRE, ASCENDING
+#. Batocera 43.1: GENRE, ASCENDING
 msgid "genre, ascending"
 msgstr "ŽÁNR, VZESTUPNĚ"
 
-#. Batocera: GENRE, DESCENDING
+#. Batocera 43.1: GENRE, DESCENDING
 msgid "genre, descending"
 msgstr "ŽÁNR, SESTUPNĚ"
 
-#. Batocera: DEVELOPER, ASCENDING
+#. Batocera 43.1: DEVELOPER, ASCENDING
 msgid "developer, ascending"
 msgstr "VÝVOJÁŘ, VZESTUPNĚ"
 
-#. Batocera: DEVELOPER, DESCENDING
+#. Batocera 43.1: DEVELOPER, DESCENDING
 msgid "developer, descending"
 msgstr "VÝVOJÁŘ, SESTUPNĚ"
 
-#. Batocera: PUBLISHER, ASCENDING
+#. Batocera 43.1: PUBLISHER, ASCENDING
 msgid "publisher, ascending"
 msgstr "VYDAVATEL, VZESTUPNĚ"
 
-#. Batocera: PUBLISHER, DESCENDING
+#. Batocera 43.1: PUBLISHER, DESCENDING
 msgid "publisher, descending"
 msgstr "VYDAVATEL, SESTUPNĚ"
 
-#. Batocera: SYSTEM, ASCENDING
+#. Batocera 43.1: SYSTEM, ASCENDING
 msgid "system, ascending"
 msgstr "SYSTÉM, VZESTUPNĚ"
 
-#. Batocera: SYSTEM, DESCENDING
+#. Batocera 43.1: SYSTEM, DESCENDING
 msgid "system, descending"
 msgstr "SYSTÉM, SESTUPNÝ"
 
-#. Batocera: FILE CREATION DATE, ASCENDING
+#. Batocera 43.1: FILE CREATION DATE, ASCENDING
 msgid "file creation date, ascending"
 msgstr "DATUM VYTVOŘENÍ SOUBORU, VZESTUPNĚ"
 
-#. Batocera: FILE CREATION DATE, DESCENDING
+#. Batocera 43.1: FILE CREATION DATE, DESCENDING
 msgid "file creation date, descending"
 msgstr "DATUM VYTVOŘENÍ SOUBORU, SESTUPNĚ"
 
-#. Batocera: GAME TIME, ASCENDING
+#. Batocera 43.1: GAME TIME, ASCENDING
 msgid "game time, ascending"
 msgstr "HERNÍ ČAS, VZESTUPNĚ"
 
-#. Batocera: GAME TIME, DESCENDING
+#. Batocera 43.1: GAME TIME, DESCENDING
 msgid "game time, descending"
 msgstr "HERNÍ ČAS, SESTUPNĚ"
 
-#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, ASCENDING
 msgid "system, release year, ascending"
 msgstr "SYSTÉM, ROK VYDÁNÍ, VZESTUPNĚ"
 
-#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, DESCENDING
 msgid "system, release year, descending"
 msgstr "SYSTÉM, ROK VYDÁNÍ, SESTUPNĚ"
 
-#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, ASCENDING
 msgid "release year, system, ascending"
 msgstr "ROK VYDÁNÍ, SYSTÉM, VZESTUPNĚ"
 
-#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, DESCENDING
 msgid "release year, system, descending"
 msgstr "ROK VYDÁNÍ, SYSTÉM, SESTUPNĚ"
 
@@ -1197,7 +1197,7 @@ msgstr "VYBRAT NÁHODNOU HRU"
 msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
 msgstr "PŘEJÍT NA HRU ZAČÍNAJÍCÍ PÍSMENEM"
 
-#. Batocera: LAUNCH SCREENSAVER
+#. Batocera 43.1: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
 msgstr "SPUSTIT SPOŘIČ OBRAZOVKY"
 
@@ -1225,14 +1225,14 @@ msgstr "SBÍRKA NA MÍRU"
 msgid "FILTER GAMES BY TEXT"
 msgstr "FILTROVAT HRY PODLE TEXTU"
 
-#. Batocera: START SCREENSAVER AFTER
+#. Batocera 43.1: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
 msgstr "SPUSTIT SPOŘIČ OBRAZOVKY PO"
 
 msgid "SCREENSAVER CONTROLS"
 msgstr "OVLÁDÁNÍ SPOŘIČE OBRAZOVKY"
 
-#. Batocera: SCREENSAVER TYPE
+#. Batocera 43.1: SCREENSAVER TYPE
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "TYP SPOŘIČE OBRAZOVKY"
 
@@ -1251,14 +1251,14 @@ msgstr "prezentace"
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "ZASTAVENÍ HUDBY PŘISPOŘIČI OBRAZOVKY"
 
-#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+#. Batocera 43.1: RANDOM VIDEO SCREENSAVER SETTINGS
 msgid "VIDEO SCREENSAVER SETTINGS"
 msgstr "NASTAVENÍ NÁHODNÉHO SPOŘIČE OBRAZOVKY"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "NASTAVENÍ PREZENTACE SPOŘIČE OBRAZOVKY"
 
-#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+#. Batocera 43.1: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "NASTAVENÍ PREZENTACE SPOŘIČE OBRAZOVKY"
 
@@ -1277,19 +1277,19 @@ msgstr "ZOBRAZIT VIDEO NA CELOU OBRAZOVKU"
 msgid "VIEW GAME MEDIA"
 msgstr "ZOBRAZIT HERNÍ MÉDIA"
 
-#. Batocera: ZOOM
+#. Batocera 43.1: ZOOM
 msgid "zoom"
 msgstr "ZVĚTŠENÍ"
 
-#. Batocera: ZOOM OUT
+#. Batocera 43.1: ZOOM OUT
 msgid "zoom out"
 msgstr "ZOOM-"
 
-#. Batocera: ZOOM IN
+#. Batocera 43.1: ZOOM IN
 msgid "zoom in"
 msgstr "ZOOM+"
 
-#. Batocera: MOVE
+#. Batocera 43.1: MOVE
 msgid "move"
 msgstr "PŘESUŇ"
 
@@ -1377,7 +1377,7 @@ msgstr "VYHLEDÁVAČ"
 msgid "SOUND SETTINGS"
 msgstr "NASTAVENÍ ZVUKU"
 
-#. Batocera: USER INTERFACE SETTINGS
+#. Batocera 43.1: USER INTERFACE SETTINGS
 msgid "UI SETTINGS"
 msgstr "NASTAVENÍ UŽIVATELSKÉHO ROZHRANÍ"
 
@@ -1441,7 +1441,7 @@ msgstr "VYBRANÝ MOTIV"
 msgid "THEME CONFIGURATION"
 msgstr "NASTAVENÍ MOTIVU"
 
-#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+#. Batocera 43.1: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "PŘI ŘAZENÍ IGNOROVAT ÚVODNÍ ČLÁNKY"
 
@@ -1460,25 +1460,25 @@ msgstr "ZAČÍT NA SEZNAMU HER"
 msgid "ON-SCREEN HELP"
 msgstr "NÁPOVĚDA NA OBRAZOVCE"
 
-#. Batocera: ENABLE GAME FILTERING
+#. Batocera 43.1: ENABLE GAME FILTERING
 msgid "ENABLE FILTERS"
 msgstr "POVOLIT FILTROVÁNÍ HER"
 
 msgid "VRAM LIMIT"
 msgstr "LIMIT VRAM"
 
-#. Batocera: POWER SAVING MODE
+#. Batocera 43.1: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "ÚSPORNÝ REŽIM"
 
-#. Batocera: DISABLED
+#. Batocera 43.1: DISABLED
 msgid "disabled"
 msgstr "VYPNUTO"
 
 msgid "default"
 msgstr "výchozí"
 
-#. Batocera: ENHANCED
+#. Batocera 43.1: ENHANCED
 msgid "enhanced"
 msgstr "VYLEPŠENÝ"
 
@@ -1488,7 +1488,7 @@ msgstr "vždy"
 msgid "never"
 msgstr "nikdy"
 
-#. Batocera: PARSE GAMELISTS ONLY
+#. Batocera 43.1: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
 msgstr "ANALYZOVAT POUZE SEZNAMY HER"
 
@@ -1498,14 +1498,14 @@ msgstr "VYHLEDAT MÍSTNÍ OBRÁZEK"
 msgid "SHOW HIDDEN FILES"
 msgstr "ZOBRAZIT SKRYTÉ SOUBORY"
 
-#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+#. Batocera 43.1: USE OMX PLAYER (HARDWARE ACCELERATED)
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "POUŽITÍ PŘEHRÁVAČE OMX (HARDWAROVÁ AKCELERACE)"
 
 msgid "SHOW FRAMERATE"
 msgstr "ZOBRAZIT FPS"
 
-#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
 msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
 msgstr "JSTE SI JISTI, ŽE CHCETE KONFIGUROVAT VSTUP?"
 
@@ -1664,7 +1664,7 @@ msgstr "SPUSTIT SPOŘIČ OBRAZOVKY"
 msgid "VIEW USER MANUAL"
 msgstr "ZOBRAZIT UŽIVATELSKÝ MANUÁL"
 
-#. Batocera: CHOOSE
+#. Batocera 43.1: CHOOSE
 msgid "choose"
 msgstr "POHYB"
 
@@ -1681,15 +1681,15 @@ msgstr "EDITACE METADAT"
 msgid "GENRES"
 msgstr "ŽÁNRY"
 
-#. Batocera: SCRAPE
+#. Batocera 43.1: SCRAPE
 msgid "scrape"
 msgstr "VYHLEDÁVAČ"
 
-#. Batocera: SAVE
+#. Batocera 43.1: SAVE
 msgid "save"
 msgstr "ULOŽIT"
 
-#. Batocera: DELETE
+#. Batocera 43.1: DELETE
 msgid "delete"
 msgstr "ODSTRANIT"
 
@@ -1792,19 +1792,19 @@ msgstr "VLASTNÍ RELAY SERVER"
 msgid "ALL"
 msgstr "VŠECHNY"
 
-#. Batocera: OK
+#. Batocera 43.1: OK
 msgid "ok"
 msgstr "OK"
 
-#. Batocera: %d of %d softcore points
+#. Batocera 43.1: %d of %d softcore points
 msgid "{} of {} softcore points"
 msgstr "{} z {} softcore bodů"
 
-#. Batocera: %d of %d hardcore points
+#. Batocera 43.1: %d of %d hardcore points
 msgid "{} of {} hardcore points"
 msgstr "{} z {} hardcore bodů"
 
-#. Batocera: %d%% (%d of %d)
+#. Batocera 43.1: %d%% (%d of %d)
 msgid "{}% ({} of {})"
 msgstr "{}% ({} of {})"
 
@@ -1817,7 +1817,7 @@ msgstr "Body (hardcore)"
 msgid "Rank"
 msgstr "Hodnost"
 
-#. Batocera: VIEW DETAILS
+#. Batocera 43.1: VIEW DETAILS
 msgid "view details"
 msgstr "ZOBRAZIT PODROBNOSTI"
 
@@ -1869,7 +1869,7 @@ msgstr "AUTO. ULOŽENÍ"
 msgid "SAVESTATE MANAGER"
 msgstr "SPRÁVCE UKLÁDÁNÍ POZIC"
 
-#. Batocera: COPY TO FREE SLOT
+#. Batocera 43.1: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "KOPÍROVÁT DO VOLNÉHO SLOTU"
 
@@ -2000,7 +2000,7 @@ msgstr "ZDROJ"
 msgid "FILTERS"
 msgstr "FILTRY"
 
-#. Batocera: START
+#. Batocera 43.1: START
 msgid "start"
 msgstr "START"
 
@@ -2022,19 +2022,19 @@ msgstr "POUŽITÁ SADA DEKORACÍ"
 msgid "systems"
 msgstr "systémy"
 
-#. Batocera: USE CUSTOM IMAGES
+#. Batocera 43.1: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "POUŽÍT VLASTNÍ OBRÁZKY"
 
-#. Batocera: CUSTOM IMAGE DIRECTORY
+#. Batocera 43.1: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "VLASTNÍ ADRESÁŘ OBRÁZKU"
 
-#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
 msgstr "VLASTNÍ PŘÍPONY OBRAZOVÝCH SOUBORŮ"
 
-#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM VIDEO FILE EXTENSIONS
 msgid "CUSTOM VIDEO FILTER"
 msgstr "VLASTNÍ ROZŠÍŘENÍ SOUBORU VIDEA"
 
@@ -2167,7 +2167,7 @@ msgstr "Nainstalováno"
 msgid "Available"
 msgstr "Dostupné"
 
-#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+#. Batocera 43.1: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' PŘIDÁNO DO FRONTY KE STAŽENÍ"
 
@@ -2180,11 +2180,11 @@ msgstr "AKTUÁLNĚ VE FRONTĚ KE STAŽENÍ"
 msgid "CURRENT THEME"
 msgstr "AKTUÁLNÍ MOTIV"
 
-#. Batocera: VIDEO DURATION (SECS)
+#. Batocera 43.1: VIDEO DURATION (SECS)
 msgid "SWAP VIDEO AFTER (SECS)"
 msgstr "TRVÁNÍ VIDEA (SEK)"
 
-#. Batocera: STRETCH VIDEOS
+#. Batocera 43.1: STRETCH VIDEOS
 msgid "STRETCH VIDEO ON SCREENSAVER"
 msgstr "NALEZENA VIDEA"
 
@@ -2194,19 +2194,19 @@ msgstr "POUŽITÍ PŘEHRÁVAČE OMX PRO SPOŘIČ OBRAZOVKY"
 msgid "start & end"
 msgstr "začátek a konec"
 
-#. Batocera: SHOW GAME INFO
+#. Batocera 43.1: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "ZOBRAZIT INFO O HŘE"
 
-#. Batocera: MUTE VIDEO AUDIO
+#. Batocera 43.1: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "VYPNUTÍ ZVUKU VIDEA"
 
-#. Batocera: MEDIUM
+#. Batocera 43.1: MEDIUM
 msgid "medium"
 msgstr "STŘEDNÍ"
 
-#. Batocera: LEFT
+#. Batocera 43.1: LEFT
 msgid "left"
 msgstr "LEVÁ"
 
@@ -2270,7 +2270,7 @@ msgstr "BEZPEČNOST"
 msgid "STORAGE"
 msgstr "ULOŽIŠTĚ"
 
-#. Batocera: Model
+#. Batocera 43.1: Model
 msgid "MODEL"
 msgstr "Model"
 
@@ -2381,7 +2381,7 @@ msgstr "REDUKCE SPOŽDĚNÍ"
 msgid "AI GAME TRANSLATION"
 msgstr "AI PŘEKLAD HRY"
 
-#. Batocera: CUSTOM
+#. Batocera 43.1: CUSTOM
 msgid "Custom"
 msgstr "VLASTNÍ"
 
@@ -2917,7 +2917,7 @@ msgstr "NENÍ K DISPOZICI ŽÁDNÁ AKTUALIZACE"
 msgid "REALLY UPDATE?"
 msgstr "OPRAVDU AKTUALIZOVAT?"
 
-#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "YOU ARE CURRENTLY USING VERSION {}\n"
 "DO YOU WANT TO UPDATE TO VERSION {}?"
@@ -2925,7 +2925,7 @@ msgstr ""
 "V SOUČASNÉ DOBĚ POUŽÍVÁTE VERZI {}\n"
 "CHCETE AKTUALIZOVAT VERZI {}?"
 
-#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
 "UPGRADING COULD BREAK YOUR SYSTEM.\n"
@@ -2935,7 +2935,7 @@ msgstr ""
 "AKTUALIZACE BY MOHLA POŠKODIT VÁŠ SYSTÉM.\n"
 "CHCETE AKTUALIZOVAT NA VERZI {}?"
 
-#. Batocera: UPDATING %s
+#. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"
 msgstr "PROBÍHÁ AKTUALIZACE {}"
 
@@ -2945,26 +2945,26 @@ msgstr "AKTUALIZACE HOTOVÁ"
 msgid "REBOOT TO APPLY"
 msgstr "NUTNÝ RESTART"
 
-#. Batocera: %s disconnected
+#. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} odpojen"
 
 msgid "KEYBOARD"
 msgstr "KLÁVESNICE"
 
-#. Batocera: PLEASE WAIT
+#. Batocera 43.1: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "PROSÍM, ČEKEJTE..."
 
-#. Batocera: Searching
+#. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Vyhledávání..."
 
-#. Batocera: Battery
+#. Batocera 43.1: Battery
 msgid "BATTERY"
 msgstr "Baterie"
 
-#. Batocera: Temperature
+#. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Teplota"
 
@@ -2973,22 +2973,22 @@ msgid "INPUT"
 msgstr "ZADAT"
 
 msgctxt "mister.ini"
-#. Batocera: Full
+#. Batocera 43.1: Full
 msgid "FULL"
 msgstr "Plný"
 
 msgid "ENABLE WI-FI"
 msgstr "POVOLIT WI-FI"
 
-#. Batocera: SEARCHING WI-FI NETWORKS
+#. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "VYHLEDÁVÁNÍ SÍTÍ WI-FI..."
 
-#. Batocera: Loading...
+#. Batocera 43.1: Loading...
 msgid "LOADING..."
-msgstr "Načítání…"
+msgstr "Načítání..."
 
-#. Batocera: Installed
+#. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Nainstalováno"
 
@@ -3002,7 +3002,7 @@ msgstr "CHCETE PŘEPNOUT OBRAZOVKU ?"
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "POVOLIT VEŘEJNÝ PŘÍSTUP K WEBOVÉMU ROZHRANÍ API"
 
-#. Batocera: Allow public web access API using %s
+#. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Povolit veřejný přístup k rozhraní pomocí API {}"
 
@@ -3027,26 +3027,26 @@ msgstr "RYCHLÉ HLEDÁNÍ"
 msgid "CONFIGURATION"
 msgstr "KONFIGURACE"
 
-#. Batocera: %i GAME
+#. Batocera 43.1: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} HRA"
 msgstr[1] "{} HRY"
 msgstr[2] "{} HER"
 
-#. Batocera: QUICK ACCESS
+#. Batocera 43.1: QUICK ACCESS
 msgid "quick access"
 msgstr "RYCHLÝ PŘÍSTUP"
 
-#. Batocera: NETPLAY
+#. Batocera 43.1: NETPLAY
 msgid "netplay"
 msgstr "NETPLAY"
 
-#. Batocera: NAVIGATION BAR
+#. Batocera 43.1: NAVIGATION BAR
 msgid "navigation bar"
 msgstr "NAVIGAČNÍ LIŠTA"
 
-#. Batocera: FILES
+#. Batocera 43.1: FILES
 msgid "files"
 msgstr "SOUBORY"
 
@@ -3057,7 +3057,7 @@ msgid "Kid"
 msgstr "Dítě"
 
 msgid "Loading..."
-msgstr "Načítání…"
+msgstr "Načítání..."
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
@@ -3073,47 +3073,47 @@ msgstr ""
 "VAROVÁNÍ: V SYSTÉMU CHYBÍ SOUBORY BIOSU A HRA NEMŮŽE FUNGOVAT SPRÁVNĚ.\n"
 "CHCETE JI PŘESTO SPUSTIT?"
 
-#. Batocera: MENU
+#. Batocera 43.1: MENU
 msgid "menu"
 msgstr "MENU"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "Game time: "
 msgstr "Herní čas: "
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "Favorite: "
 msgstr "Oblíbené: "
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "Rating: "
 msgstr "Hodnocení: "
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "Released: "
 msgstr "Datum vydáni: "
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "Developer: "
 msgstr "Tvůrce: "
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "Publisher: "
 msgstr "Vydavatel: "
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "Genre: "
 msgstr "Žánr: "
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "Players: "
 msgstr "Hráči: "
 
-#. Batocera: Last played
+#. Batocera 43.1: Last played
 msgid "Last played: "
 msgstr "Naposledy přehrané: "
 
-#. Batocera: Times played
+#. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Přehrané časy: "
 
@@ -3129,7 +3129,7 @@ msgstr "OBLÍBENÉ"
 msgid "RANDOM"
 msgstr "NÁHODNÝ"
 
-#. Batocera: SYSTEM
+#. Batocera 43.1: SYSTEM
 msgid "system"
 msgstr "SYSTÉM"
 
@@ -3137,11 +3137,11 @@ msgstr "SYSTÉM"
 msgid "save states (hold)"
 msgstr "ULOŽENÉ"
 
-#. Batocera: GAME OPTIONS (HOLD)
+#. Batocera 43.1: GAME OPTIONS (HOLD)
 msgid "game options (hold)"
 msgstr "MOŽNOSTI"
 
-#. Batocera: OPTIONS
+#. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "VOLBY"
 
@@ -3161,32 +3161,32 @@ msgstr "VYPNUTÁ ČTEČKA OBRAZOVKY"
 msgid "CHOOSE"
 msgstr "POHYB"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Neznámý"
 
-#. Batocera: %d day ago
+#. Batocera 43.1: %d day ago
 msgid "{} day ago"
 msgid_plural "{} days ago"
 msgstr[0] "{} před dnem"
 msgstr[1] "{} před dny"
 msgstr[2] "{} před dny"
 
-#. Batocera: %d hour ago
+#. Batocera 43.1: %d hour ago
 msgid "{} hour ago"
 msgid_plural "{} hours ago"
 msgstr[0] "{} před hodinou"
 msgstr[1] "{} před hodinami"
 msgstr[2] "{} před hodinami"
 
-#. Batocera: %d minute ago
+#. Batocera 43.1: %d minute ago
 msgid "{} minute ago"
 msgid_plural "{} minutes ago"
 msgstr[0] "{} před minutou"
 msgstr[1] "{} před minutami"
 msgstr[2] "{} před minutami"
 
-#. Batocera: %d second ago
+#. Batocera 43.1: %d second ago
 msgid "{} second ago"
 msgid_plural "{} seconds ago"
 msgstr[0] "{} před sekundou"
@@ -3199,14 +3199,14 @@ msgstr "OZNAČIT VŠE"
 msgid "SELECT NONE"
 msgstr "ŽÁDNÝ VÝBĚR"
 
-#. Batocera: %i SELECTED
+#. Batocera 43.1: %i SELECTED
 msgid "{} SELECTED"
 msgid_plural "{} SELECTED"
 msgstr[0] "{} VYBRANÁ"
 msgstr[1] "{} VYBRANÉ"
 msgstr[2] "{} VYBRANÝCH"
 
-#. Batocera: CHANGE
+#. Batocera 43.1: CHANGE
 msgid "change"
 msgstr "ZMĚNIT"
 
@@ -3219,11 +3219,11 @@ msgstr "označit vše"
 msgid "select none"
 msgstr "žádný výběr"
 
-#. Batocera: MOVE CURSOR
+#. Batocera 43.1: MOVE CURSOR
 msgid "move cursor"
 msgstr "PŘESUNOUT KURZOR"
 
-#. Batocera: EDIT
+#. Batocera 43.1: EDIT
 msgid "edit"
 msgstr "UPRAVIT"
 
@@ -3239,7 +3239,7 @@ msgstr "PODRŽENÍM TLAČÍTKA NA ZAŘÍZENÍ JEJ NAKONFIGURUJETE."
 msgid "PRESS ESC OR A HOTKEY TO CANCEL."
 msgstr "STISKNĚTE ESC NEBO HOTKEY PRO ZRUŠENÍ."
 
-#. Batocera: %i GAMEPAD DETECTED
+#. Batocera 43.1: %i GAMEPAD DETECTED
 msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "DETEKOVÁN {} GAMEPAD"
@@ -3252,7 +3252,7 @@ msgstr "KONFIGUROVÁNÍ"
 msgid "CEC"
 msgstr "CEC"
 
-#. Batocera: GAMEPAD %i
+#. Batocera 43.1: GAMEPAD %i
 msgid "GAMEPAD {}"
 msgstr "GAMEPAD {}"
 
@@ -3268,14 +3268,14 @@ msgstr "STISKNĚTE COKOLI"
 msgid "ALREADY TAKEN"
 msgstr "JIŽ PŘIJATO"
 
-#. Batocera: HOLD FOR %iS TO SKIP
+#. Batocera 43.1: HOLD FOR %iS TO SKIP
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "PODRŽET PRO {}S K PŘESKOČENÍ"
 msgstr[1] "PODRŽET PRO {}S K PŘESKOČENÍ"
 msgstr[2] "PODRŽET PRO {}S K PŘESKOČENÍ"
 
-#. Batocera: DISCARD CHANGES
+#. Batocera 43.1: DISCARD CHANGES
 msgid "discard changes"
 msgstr "ZAHODIT ZMĚNY"
 

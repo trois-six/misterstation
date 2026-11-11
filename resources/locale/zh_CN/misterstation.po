@@ -62,11 +62,11 @@ msgstr "正在编辑合辑“{}”。按 Y 添加/移除游戏。"
 msgid "Finished editing the '{}' Collection."
 msgstr "合辑“{}”编辑完成。"
 
-#. Batocera: Added '%s' to '%s'
+#. Batocera 43.1: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "添加 '{}' 到 '{}'"
 
-#. Batocera: Removed '%s' from '%s'
+#. Batocera 43.1: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "移除 '{}' 从 '{}'"
 
@@ -154,7 +154,7 @@ msgstr "模拟器缺失"
 msgid "CORE IS MISSING"
 msgstr "核心缺失"
 
-#. Batocera: UKNOWN ERROR
+#. Batocera 43.1: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "未知错误"
 
@@ -218,7 +218,7 @@ msgstr "轨迹球"
 msgid "SPINNER"
 msgstr "微调器"
 
-#. Batocera: PUBLISHER/DEVELOPER
+#. Batocera 43.1: PUBLISHER/DEVELOPER
 msgid "PUBLISHER / DEVELOPER"
 msgstr "出版商/开发者"
 
@@ -231,30 +231,30 @@ msgstr "正在校验游戏。是否停止?"
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "没有匹配的游戏。"
 
-#. Batocera: Name
+#. Batocera 43.1: Name
 msgid "name"
 msgstr "名称"
 
-#. Batocera: this game's name
+#. Batocera 43.1: this game's name
 msgid "enter game name"
 msgstr "本游戏名称"
 
-#. Batocera: Sort name
+#. Batocera 43.1: Sort name
 msgid "sortname"
 msgstr "排序名"
 
 msgid "enter game sort name"
 msgstr "输入游戏排序名称"
 
-#. Batocera: Description
+#. Batocera 43.1: Description
 msgid "description"
 msgstr "描述"
 
-#. Batocera: this game's description
+#. Batocera 43.1: this game's description
 msgid "enter description"
 msgstr "本游戏描述"
 
-#. Batocera: Image
+#. Batocera 43.1: Image
 msgid "image"
 msgstr "图片"
 
@@ -267,92 +267,92 @@ msgstr "游戏视频"
 msgid "enter path to video"
 msgstr "输入视频路径"
 
-#. Batocera: MARQUEE
+#. Batocera 43.1: MARQUEE
 msgid "marquee"
 msgstr "广告牌（marquee）"
 
-#. Batocera: enter path to logo
+#. Batocera 43.1: enter path to logo
 msgid "enter path to marquee"
 msgstr "输入LOGO路径"
 
-#. Batocera: Box
+#. Batocera 43.1: Box
 msgid "thumbnail"
 msgstr "盒子"
 
-#. Batocera: enter path to box
+#. Batocera 43.1: enter path to box
 msgid "enter path to thumbnail"
 msgstr "输入盒子路径"
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "rating"
 msgstr "评分"
 
 msgid "enter rating"
 msgstr "输入评分"
 
-#. Batocera: Release date
+#. Batocera 43.1: Release date
 msgid "release date"
 msgstr "发行日期"
 
 msgid "enter release date"
 msgstr "输入发行日期"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "developer"
 msgstr "游戏开发商"
 
-#. Batocera: this game's developer
+#. Batocera 43.1: this game's developer
 msgid "enter game developer"
 msgstr "此游戏开发商"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "publisher"
 msgstr "发行商"
 
-#. Batocera: this game's publisher
+#. Batocera 43.1: this game's publisher
 msgid "enter game publisher"
 msgstr "此游戏发行商"
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "genre"
 msgstr "游戏类型"
 
 msgid "enter game genre"
 msgstr "输入游戏类型"
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "players"
 msgstr "游玩人数"
 
-#. Batocera: this game's number of players
+#. Batocera 43.1: this game's number of players
 msgid "enter number of players"
 msgstr "本游戏支持的游玩人数"
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "favorite"
 msgstr "收藏"
 
-#. Batocera: enter favorite
+#. Batocera 43.1: enter favorite
 msgid "enter favorite off/on"
 msgstr "加入收藏"
 
-#. Batocera: HIDDEN
+#. Batocera 43.1: HIDDEN
 msgid "hidden"
 msgstr "隐藏"
 
-#. Batocera: enter hidden
+#. Batocera 43.1: enter hidden
 msgid "enter hidden off/on"
 msgstr "输入是否隐藏"
 
-#. Batocera: Kidgame
+#. Batocera 43.1: Kidgame
 msgid "kidgame"
 msgstr "儿童游戏"
 
-#. Batocera: enter kidgame
+#. Batocera 43.1: enter kidgame
 msgid "enter kidgame off/on"
 msgstr "输入是否儿童游戏"
 
-#. Batocera: Play count
+#. Batocera 43.1: Play count
 msgid "play count"
 msgstr "游玩次数"
 
@@ -371,154 +371,154 @@ msgstr "模拟器"
 msgid "core"
 msgstr "核心"
 
-#. Batocera: FAN ART
+#. Batocera 43.1: FAN ART
 msgid "fan art"
 msgstr "同人作品"
 
 msgid "enter path to fan art"
 msgstr "输入同人作品路径"
 
-#. Batocera: Title shot
+#. Batocera 43.1: Title shot
 msgid "title shot"
 msgstr "标题画面"
 
 msgid "enter path to title shot"
 msgstr "输入标题画面路径"
 
-#. Batocera: MANUAL
+#. Batocera 43.1: MANUAL
 msgid "manual"
 msgstr "手册"
 
 msgid "enter path to manual"
 msgstr "输入手册路径"
 
-#. Batocera: Magazine
+#. Batocera 43.1: Magazine
 msgid "magazine"
 msgstr "杂志"
 
 msgid "enter path to magazine"
 msgstr "输入杂志路径"
 
-#. Batocera: MAP
+#. Batocera 43.1: MAP
 msgid "map"
 msgstr "地图"
 
 msgid "enter path to map"
 msgstr "输入地图路径"
 
-#. Batocera: BEZEL (16:9)
+#. Batocera 43.1: BEZEL (16:9)
 msgid "bezel (16:9)"
 msgstr "遮罩（16:9）"
 
 msgid "enter path to bezel (16:9)"
 msgstr "输入遮罩（16:9）路径"
 
-#. Batocera: Cartridge
+#. Batocera 43.1: Cartridge
 msgid "cartridge"
 msgstr "卡带"
 
 msgid "enter path to cartridge"
 msgstr "输入卡带路径"
 
-#. Batocera: Alt BoxArt
+#. Batocera 43.1: Alt BoxArt
 msgid "alt boxart"
 msgstr "替代包装盒封面"
 
 msgid "enter path to alt boxart"
 msgstr "输入替代包装盒封面路径"
 
-#. Batocera: BOX BACKSIDE
+#. Batocera 43.1: BOX BACKSIDE
 msgid "box backside"
 msgstr "盒子背面"
 
 msgid "enter path to box background"
 msgstr "输入包装盒背面路径"
 
-#. Batocera: WHEEL
+#. Batocera 43.1: WHEEL
 msgid "wheel"
 msgstr "转盘"
 
 msgid "enter path to wheel"
 msgstr "输入转盘文件路径"
 
-#. Batocera: Mix
+#. Batocera 43.1: Mix
 msgid "mix"
 msgstr "混合图"
 
 msgid "enter path to mix"
 msgstr "输入混合图路径"
 
-#. Batocera: Game family
+#. Batocera 43.1: Game family
 msgid "game family"
 msgstr "游戏所属合集"
 
 msgid "this game's game family"
 msgstr "本游戏所属合集"
 
-#. Batocera: GENRES
+#. Batocera 43.1: GENRES
 msgid "genres"
 msgstr "类型"
 
 msgid "enter game genres"
 msgstr "本游戏载体类型"
 
-#. Batocera: Arcade system
+#. Batocera 43.1: Arcade system
 msgid "arcade system"
 msgstr "游戏系统类型"
 
 msgid "this game's arcade system"
 msgstr "本游戏系统类型"
 
-#. Batocera: Crc32
+#. Batocera 43.1: Crc32
 msgid "crc32"
 msgstr "CRC32值"
 
-#. Batocera: Crc32 checksum
+#. Batocera 43.1: Crc32 checksum
 msgid "crc32 checksum"
 msgstr "Crc32校验"
 
-#. Batocera: Md5
+#. Batocera 43.1: Md5
 msgid "md5"
 msgstr "Md5值"
 
-#. Batocera: Md5 checksum
+#. Batocera 43.1: Md5 checksum
 msgid "md5 checksum"
 msgstr "Md5校验"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "game time"
 msgstr "游戏时间"
 
 msgid "how long the game has been played in total (seconds)"
 msgstr "游戏总游玩时间（秒）"
 
-#. Batocera: Languages
+#. Batocera 43.1: Languages
 msgid "languages"
 msgstr "语言"
 
 msgid "this game's languages"
 msgstr "本游戏语种"
 
-#. Batocera: Region
+#. Batocera 43.1: Region
 msgid "region"
 msgstr "区域"
 
 msgid "this game's region"
 msgstr "本游戏发行区域"
 
-#. Batocera: Cheevos Hash
+#. Batocera 43.1: Cheevos Hash
 msgid "cheevos hash"
 msgstr "Cheevos哈希"
 
-#. Batocera: Cheevos checksum
+#. Batocera 43.1: Cheevos checksum
 msgid "cheevos checksum"
 msgstr "Cheevos校验和"
 
-#. Batocera: Cheevos Game ID
+#. Batocera 43.1: Cheevos Game ID
 msgid "cheevos game id"
 msgstr "Cheevos游戏ID"
 
-#. Batocera: Screenscraper Game ID
+#. Batocera 43.1: Screenscraper Game ID
 msgid "screenscraper game id"
 msgstr "Screenscraper游戏ID"
 
@@ -585,7 +585,7 @@ msgid "SCANNING BLUETOOTH"
 msgstr "正在扫描蓝牙设备"
 
 msgid "Searching for devices..."
-msgstr "正在搜索设备…"
+msgstr "正在搜索设备..."
 
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
@@ -593,7 +593,7 @@ msgstr "ZAPAROO"
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "为这场游戏写一个NFC标签"
 
-#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+#. Batocera 43.1: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
 msgid ""
 "IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
 "'{}'\n"
@@ -610,7 +610,7 @@ msgid "CANCEL"
 msgstr "取消"
 
 msgid "PLACE A TAG ON THE WRITER..."
-msgstr "为作者写入标签…"
+msgstr "为作者写入标签..."
 
 msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
 msgstr "标签写入成功"
@@ -630,32 +630,32 @@ msgstr "结果名称"
 msgid "Result desc"
 msgstr "结果描述"
 
-#. Batocera: RATING
+#. Batocera 43.1: RATING
 msgid "RATING:"
 msgstr "评分:"
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "RELEASED:"
 msgstr "发行日期:"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "DEVELOPER:"
 msgstr "游戏开发商:"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "PUBLISHER:"
 msgstr "发行商:"
 
-#. Batocera: GENRE
+#. Batocera 43.1: GENRE
 msgid "GENRE:"
 msgstr "类型:"
 
-#. Batocera: PLAYERS
+#. Batocera 43.1: PLAYERS
 msgid "PLAYERS:"
 msgstr "玩家数:"
 
 msgid "WORKING..."
-msgstr "进行中…"
+msgstr "进行中..."
 
 msgid "FINISH"
 msgstr "完成"
@@ -675,7 +675,7 @@ msgstr "正在下载"
 msgid "SEARCH FOR"
 msgstr "搜索方式按"
 
-#. Batocera: ACCEPT RESULT
+#. Batocera 43.1: ACCEPT RESULT
 msgid "accept result"
 msgstr "接受结果"
 
@@ -694,19 +694,19 @@ msgstr "忘记"
 msgid "BACK"
 msgstr "返回"
 
-#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO FORGET '%s' ?
 msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
 msgstr "你确定要忘记 '{}' 吗?"
 
-#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
 msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
 msgstr "您确定要连接到 '{}' 吗?"
 
-#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
 msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
 msgstr "您确定要断开 '{}' 的连接吗?"
 
-#. Batocera: BACK
+#. Batocera 43.1: BACK
 msgid "back"
 msgstr "返回"
 
@@ -725,22 +725,22 @@ msgstr " (已连接)"
 msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
 msgstr "已删除蓝牙设备。"
 
-#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
 msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
 msgstr "你确定要移除 '{}' 吗?"
 
-#. Batocera: REMOVE
+#. Batocera 43.1: REMOVE
 msgid "remove"
 msgstr "移除"
 
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "配对蓝牙手柄"
 
-#. Batocera: CANCEL
+#. Batocera 43.1: CANCEL
 msgid "cancel"
 msgstr "取消"
 
-#. Batocera: PAIR
+#. Batocera 43.1: PAIR
 msgid "pair"
 msgstr "配对"
 
@@ -810,7 +810,7 @@ msgstr "对自定义合辑进行分组"
 msgid "UNTHEMED"
 msgstr "无主题"
 
-#. Batocera: never
+#. Batocera 43.1: never
 msgid "NEVER"
 msgstr "从不"
 
@@ -946,7 +946,7 @@ msgstr "绘制枪的准星"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "玩家分配"
 
-#. Batocera: P%i'S CONTROLLER
+#. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "玩家{} 控制器"
 
@@ -1004,7 +1004,7 @@ msgstr "GAMECONTROLLERDB"
 msgid "MAIN'S DEFAULT"
 msgstr "MAIN 默认"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "未知"
 
@@ -1019,7 +1019,7 @@ msgstr "已删除 {1} 的 {0} 个映射文件。MAIN_MISTER 下次启动后将�
 msgid "COULD NOT DELETE THE MAPPING FILES: {}"
 msgstr "无法删除映射文件：{}"
 
-#. Batocera: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
+#. Batocera 43.1: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
 msgstr "在MiSTerStation中互换确认键和取消键"
 
@@ -1038,11 +1038,11 @@ msgstr "向上/向下移动右侧操纵杆可提高或降低音量."
 msgid "EMULATOR SETTINGS"
 msgstr "模拟器设置"
 
-#. Batocera: Core
+#. Batocera 43.1: Core
 msgid "CORE"
 msgstr "核心"
 
-#. Batocera: Emulator
+#. Batocera 43.1: Emulator
 msgid "EMULATOR"
 msgstr "模拟器"
 
@@ -1097,23 +1097,23 @@ msgstr "文件浏览器"
 msgid "RESET"
 msgstr "重置"
 
-#. Batocera: RESET
+#. Batocera 43.1: RESET
 msgid "reset"
 msgstr "重置"
 
-#. Batocera: CLOSE
+#. Batocera 43.1: CLOSE
 msgid "close"
 msgstr "关闭"
 
-#. Batocera: PARENT FOLDER
+#. Batocera 43.1: PARENT FOLDER
 msgid "parent folder"
 msgstr "父文件夹"
 
-#. Batocera: SCREENSHOTS FOLDER
+#. Batocera 43.1: SCREENSHOTS FOLDER
 msgid "screenshots folder"
 msgstr "截图文件夹"
 
-#. Batocera: SELECT
+#. Batocera 43.1: SELECT
 msgid "select"
 msgstr "选择"
 
@@ -1126,15 +1126,15 @@ msgstr "这个游戏还没有取得任何成就"
 msgid "LAUNCH"
 msgstr "启动"
 
-#. Batocera: LAUNCH
+#. Batocera 43.1: LAUNCH
 msgid "launch"
 msgstr "启动"
 
-#. Batocera: REMOVE FROM %s
+#. Batocera 43.1: REMOVE FROM %s
 msgid "REMOVE FROM {}"
 msgstr "从 {} 移除"
 
-#. Batocera: ADD TO %s
+#. Batocera 43.1: ADD TO %s
 msgid "ADD TO {}"
 msgstr "添加到 {}"
 
@@ -1175,7 +1175,7 @@ msgid "NO GAMES FOUND"
 msgstr "找不到游戏"
 
 msgid "FIND SIMILAR GAMES..."
-msgstr "寻找类似游戏…"
+msgstr "寻找类似游戏..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "是否确定删除这个组件？"
@@ -1218,7 +1218,7 @@ msgid "COLLECTIONS"
 msgstr "合辑"
 
 msgid "ADD TO CUSTOM COLLECTION..."
-msgstr "添加到自定义合辑…"
+msgstr "添加到自定义合辑..."
 
 msgid "DELETE COLLECTION"
 msgstr "删除合辑"
@@ -1238,7 +1238,7 @@ msgstr "编辑此游戏元数据"
 msgid "VIEW PAD TO KEYBOARD INFORMATION"
 msgstr "查看键盘映射信息"
 
-#. Batocera: ADVANCED GAME OPTIONS
+#. Batocera 43.1: ADVANCED GAME OPTIONS
 msgid "advanced game options"
 msgstr "高级游戏设置选项"
 
@@ -1248,7 +1248,7 @@ msgstr "返回"
 msgid "INPUT"
 msgstr "输入"
 
-#. Batocera: SEARCH
+#. Batocera 43.1: SEARCH
 msgid "search"
 msgstr "搜索"
 
@@ -1270,115 +1270,115 @@ msgstr "搜索游戏"
 msgid "SYSTEMS"
 msgstr "游戏平台"
 
-#. Batocera: FILENAME, ASCENDING
+#. Batocera 43.1: FILENAME, ASCENDING
 msgid "name, ascending"
 msgstr "文件名（升序）"
 
-#. Batocera: FILENAME, DESCENDING
+#. Batocera 43.1: FILENAME, DESCENDING
 msgid "name, descending"
 msgstr "文件名（降序）"
 
-#. Batocera: RATING, ASCENDING
+#. Batocera 43.1: RATING, ASCENDING
 msgid "rating, ascending"
 msgstr "评分（升序）"
 
-#. Batocera: RATING, DESCENDING
+#. Batocera 43.1: RATING, DESCENDING
 msgid "rating, descending"
 msgstr "评分（降序）"
 
-#. Batocera: TIMES PLAYED, ASCENDING
+#. Batocera 43.1: TIMES PLAYED, ASCENDING
 msgid "times played, ascending"
 msgstr "游玩次数（升序）"
 
-#. Batocera: TIMES PLAYED, DESCENDING
+#. Batocera 43.1: TIMES PLAYED, DESCENDING
 msgid "times played, descending"
 msgstr "游玩次数（降序）"
 
-#. Batocera: LAST PLAYED, ASCENDING
+#. Batocera 43.1: LAST PLAYED, ASCENDING
 msgid "last played, ascending"
 msgstr "最后游玩时间（升序）"
 
-#. Batocera: LAST PLAYED, DESCENDING
+#. Batocera 43.1: LAST PLAYED, DESCENDING
 msgid "last played, descending"
 msgstr "最后游玩时间（降序）"
 
-#. Batocera: NUMBER PLAYERS, ASCENDING
+#. Batocera 43.1: NUMBER PLAYERS, ASCENDING
 msgid "number players, ascending"
 msgstr "玩家数量（升序）"
 
-#. Batocera: NUMBER PLAYERS, DESCENDING
+#. Batocera 43.1: NUMBER PLAYERS, DESCENDING
 msgid "number players, descending"
 msgstr "玩家数量（降序）"
 
-#. Batocera: RELEASE DATE, ASCENDING
+#. Batocera 43.1: RELEASE DATE, ASCENDING
 msgid "release date, ascending"
 msgstr "发行日期（升序）"
 
-#. Batocera: RELEASE DATE, DESCENDING
+#. Batocera 43.1: RELEASE DATE, DESCENDING
 msgid "release date, descending"
 msgstr "发行日期（降序）"
 
-#. Batocera: GENRE, ASCENDING
+#. Batocera 43.1: GENRE, ASCENDING
 msgid "genre, ascending"
 msgstr "类型（升序）"
 
-#. Batocera: GENRE, DESCENDING
+#. Batocera 43.1: GENRE, DESCENDING
 msgid "genre, descending"
 msgstr "类型（降序）"
 
-#. Batocera: DEVELOPER, ASCENDING
+#. Batocera 43.1: DEVELOPER, ASCENDING
 msgid "developer, ascending"
 msgstr "开发商（升序）"
 
-#. Batocera: DEVELOPER, DESCENDING
+#. Batocera 43.1: DEVELOPER, DESCENDING
 msgid "developer, descending"
 msgstr "开发商（降序）"
 
-#. Batocera: PUBLISHER, ASCENDING
+#. Batocera 43.1: PUBLISHER, ASCENDING
 msgid "publisher, ascending"
 msgstr "发行商（升序）"
 
-#. Batocera: PUBLISHER, DESCENDING
+#. Batocera 43.1: PUBLISHER, DESCENDING
 msgid "publisher, descending"
 msgstr "发行商（降序）"
 
-#. Batocera: SYSTEM, ASCENDING
+#. Batocera 43.1: SYSTEM, ASCENDING
 msgid "system, ascending"
 msgstr "系统（升序）"
 
-#. Batocera: SYSTEM, DESCENDING
+#. Batocera 43.1: SYSTEM, DESCENDING
 msgid "system, descending"
 msgstr "系统（降序）"
 
-#. Batocera: FILE CREATION DATE, ASCENDING
+#. Batocera 43.1: FILE CREATION DATE, ASCENDING
 msgid "file creation date, ascending"
 msgstr "文件创建日期，升序"
 
-#. Batocera: FILE CREATION DATE, DESCENDING
+#. Batocera 43.1: FILE CREATION DATE, DESCENDING
 msgid "file creation date, descending"
 msgstr "文件创建日期，降序"
 
-#. Batocera: GAME TIME, ASCENDING
+#. Batocera 43.1: GAME TIME, ASCENDING
 msgid "game time, ascending"
 msgstr "游玩时长，升序"
 
-#. Batocera: GAME TIME, DESCENDING
+#. Batocera 43.1: GAME TIME, DESCENDING
 msgid "game time, descending"
 msgstr "游玩时长，降序"
 
-#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, ASCENDING
 msgid "system, release year, ascending"
 msgstr "游戏系统，发布年份，升序"
 
-#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, DESCENDING
 msgid "system, release year, descending"
 msgstr "游戏系统，发布年份，降序"
 
-#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, ASCENDING
 msgid "release year, system, ascending"
 msgstr "发布年份、游戏系统、升序"
 
-#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, DESCENDING
 msgid "release year, system, descending"
 msgstr "发布年份、游戏系统、降序"
 
@@ -1406,7 +1406,7 @@ msgstr "跳转到以字母开头的游戏"
 msgid "JUMP TO ..."
 msgstr "跳转到..."
 
-#. Batocera: LAUNCH SCREENSAVER
+#. Batocera 43.1: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
 msgstr "启动屏保"
 
@@ -1440,14 +1440,14 @@ msgstr "自定义合辑"
 msgid "FILTER GAMES BY TEXT"
 msgstr "用文本筛选游戏"
 
-#. Batocera: START SCREENSAVER AFTER
+#. Batocera 43.1: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
 msgstr "屏保等待时间"
 
 msgid "SCREENSAVER CONTROLS"
 msgstr "屏保控制选项"
 
-#. Batocera: SCREENSAVER TYPE
+#. Batocera 43.1: SCREENSAVER TYPE
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "屏保样式"
 
@@ -1479,7 +1479,7 @@ msgstr ""
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "屏保启动时停止音乐"
 
-#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+#. Batocera 43.1: RANDOM VIDEO SCREENSAVER SETTINGS
 msgid "VIDEO SCREENSAVER SETTINGS"
 msgstr "屏保-随机视频设置"
 
@@ -1516,7 +1516,7 @@ msgstr ""
 msgid "VIDEO SCREENSAVER"
 msgstr "屏保-随机视频"
 
-#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+#. Batocera 43.1: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "屏保-幻灯片设置"
 
@@ -1535,19 +1535,19 @@ msgstr "查看全屏视频"
 msgid "VIEW GAME MEDIA"
 msgstr "查看游戏媒体"
 
-#. Batocera: ZOOM
+#. Batocera 43.1: ZOOM
 msgid "zoom"
 msgstr "縮放"
 
-#. Batocera: ZOOM OUT
+#. Batocera 43.1: ZOOM OUT
 msgid "zoom out"
 msgstr "缩小"
 
-#. Batocera: ZOOM IN
+#. Batocera 43.1: ZOOM IN
 msgid "zoom in"
 msgstr "放大"
 
-#. Batocera: MOVE
+#. Batocera 43.1: MOVE
 msgid "move"
 msgstr "移动"
 
@@ -1780,7 +1780,7 @@ msgid "MAIN MENU"
 msgstr "主菜单"
 
 msgid "RETROACHIEVEMENTS"
-msgstr "RetroAchievements"
+msgstr "RetroAchievement"
 
 msgid "SCRAPER"
 msgstr "元数据抓取器"
@@ -1788,7 +1788,7 @@ msgstr "元数据抓取器"
 msgid "SOUND SETTINGS"
 msgstr "声音设置"
 
-#. Batocera: USER INTERFACE SETTINGS
+#. Batocera 43.1: USER INTERFACE SETTINGS
 msgid "UI SETTINGS"
 msgstr "用户界面设置"
 
@@ -1889,7 +1889,7 @@ msgstr "主题集"
 msgid "THEME CONFIGURATION"
 msgstr "主题配置"
 
-#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+#. Batocera 43.1: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "排序时忽略前导"
 
@@ -1914,7 +1914,7 @@ msgstr "启动到游戏列表"
 msgid "ON-SCREEN HELP"
 msgstr "显示帮助"
 
-#. Batocera: ENABLE GAME FILTERING
+#. Batocera 43.1: ENABLE GAME FILTERING
 msgid "ENABLE FILTERS"
 msgstr "启用游戏筛选"
 
@@ -1924,18 +1924,18 @@ msgstr "儿童模式下禁用开始菜单"
 msgid "VRAM LIMIT"
 msgstr "限制 VRAM"
 
-#. Batocera: POWER SAVING MODE
+#. Batocera 43.1: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "省电模式"
 
-#. Batocera: DISABLED
+#. Batocera 43.1: DISABLED
 msgid "disabled"
 msgstr "禁用"
 
 msgid "default"
 msgstr "默认"
 
-#. Batocera: ENHANCED
+#. Batocera 43.1: ENHANCED
 msgid "enhanced"
 msgstr "增强"
 
@@ -1951,7 +1951,7 @@ msgstr "总是"
 msgid "never"
 msgstr "从不"
 
-#. Batocera: PARSE GAMELISTS ONLY
+#. Batocera 43.1: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
 msgstr "仅解析游戏列表"
 
@@ -1964,7 +1964,7 @@ msgstr "在磁盘上查找预览图"
 msgid "SHOW HIDDEN FILES"
 msgstr "显示隐藏文件"
 
-#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+#. Batocera 43.1: USE OMX PLAYER (HARDWARE ACCELERATED)
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "使用OMX播放器（硬件加速）"
 
@@ -1974,7 +1974,7 @@ msgstr "屏保时索引文件"
 msgid "SHOW FRAMERATE"
 msgstr "显示帧率"
 
-#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
 msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
 msgstr "确定要配置输入吗？"
 
@@ -1987,7 +1987,7 @@ msgstr "重启MiSTerStation"
 msgid "REALLY QUIT?"
 msgstr "确定退出?"
 
-#. Batocera: QUIT EMULATIONSTATION
+#. Batocera 43.1: QUIT EMULATIONSTATION
 msgid "QUIT MISTERSTATION"
 msgstr "退出MiSTerStation"
 
@@ -2151,7 +2151,7 @@ msgstr "启动屏保"
 msgid "VIEW USER MANUAL"
 msgstr "查看用户手册"
 
-#. Batocera: CHOOSE
+#. Batocera 43.1: CHOOSE
 msgid "choose"
 msgstr "选择"
 
@@ -2171,15 +2171,15 @@ msgstr "标签"
 msgid "GENRES"
 msgstr "类型"
 
-#. Batocera: SCRAPE
+#. Batocera 43.1: SCRAPE
 msgid "scrape"
 msgstr "抓取封面元数据"
 
-#. Batocera: SAVE
+#. Batocera 43.1: SAVE
 msgid "save"
 msgstr "保存"
 
-#. Batocera: DELETE
+#. Batocera 43.1: DELETE
 msgid "delete"
 msgstr "删除"
 
@@ -2321,19 +2321,19 @@ msgstr "所有数据"
 msgid "INCLUDE GAMES FROM"
 msgstr "包含游戏来源"
 
-#. Batocera: OK
+#. Batocera 43.1: OK
 msgid "ok"
 msgstr "确定"
 
-#. Batocera: %d of %d softcore points
+#. Batocera 43.1: %d of %d softcore points
 msgid "{} of {} softcore points"
 msgstr "{} / {} 软核分数"
 
-#. Batocera: %d of %d hardcore points
+#. Batocera 43.1: %d of %d hardcore points
 msgid "{} of {} hardcore points"
 msgstr "{} / {} 硬核分数"
 
-#. Batocera: %d%% (%d of %d)
+#. Batocera 43.1: %d%% (%d of %d)
 msgid "{}% ({} of {})"
 msgstr "{}%（{} / {}）"
 
@@ -2346,7 +2346,7 @@ msgstr "分数（硬核模式）"
 msgid "Rank"
 msgstr "评价等级"
 
-#. Batocera: VIEW DETAILS
+#. Batocera 43.1: VIEW DETAILS
 msgid "view details"
 msgstr "查看详细信息"
 
@@ -2378,7 +2378,7 @@ msgid "View your RetroAchievement stats right from the main menu!"
 msgstr "从主菜单查看您的RetroAchievement统计数据！"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
-msgstr "无法激活RetroAchievements:"
+msgstr "无法激活RetroAchievement:"
 
 msgid "GAMES TO INDEX"
 msgstr "要索引的游戏"
@@ -2401,7 +2401,7 @@ msgstr "自动存档"
 msgid "SAVESTATE MANAGER"
 msgstr "存档管理器"
 
-#. Batocera: COPY TO FREE SLOT
+#. Batocera 43.1: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "复制到空存档槽"
 
@@ -2575,7 +2575,7 @@ msgstr "来源"
 msgid "FILTERS"
 msgstr "筛选器"
 
-#. Batocera: START
+#. Batocera 43.1: START
 msgid "start"
 msgstr "开始"
 
@@ -2606,22 +2606,22 @@ msgstr "拉伸媒体"
 msgid "BACKGROUND AUDIO"
 msgstr "背景音频"
 
-#. Batocera: USE CUSTOM IMAGES
+#. Batocera 43.1: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "使用自定图像"
 
-#. Batocera: CUSTOM IMAGE DIRECTORY
+#. Batocera 43.1: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "自定图像目录"
 
 msgid "CUSTOM MEDIA DIR RECURSIVE"
 msgstr "递归扫描自定图像目录"
 
-#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
 msgstr "自定义图片文件扩展名"
 
-#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM VIDEO FILE EXTENSIONS
 msgid "CUSTOM VIDEO FILTER"
 msgstr "自定义视频文件扩展名"
 
@@ -2716,7 +2716,7 @@ msgid "SHOW MANUAL ICON"
 msgstr "显示手册图标"
 
 msgid "SHOW RETROACHIEVEMENTS ICON"
-msgstr "显示RetroAchievements图标"
+msgstr "显示RetroAchievement图标"
 
 msgid "SHOW GUN ICON"
 msgstr "显示光枪图标"
@@ -2760,7 +2760,7 @@ msgstr "已安装"
 msgid "Available"
 msgstr "可用"
 
-#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+#. Batocera 43.1: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "把 '{}' 添加到下载队列"
 
@@ -2773,11 +2773,11 @@ msgstr "当前下载队列"
 msgid "CURRENT THEME"
 msgstr "当前主题"
 
-#. Batocera: VIDEO DURATION (SECS)
+#. Batocera 43.1: VIDEO DURATION (SECS)
 msgid "SWAP VIDEO AFTER (SECS)"
 msgstr "视频持续时间（秒）"
 
-#. Batocera: STRETCH VIDEOS
+#. Batocera 43.1: STRETCH VIDEOS
 msgid "STRETCH VIDEO ON SCREENSAVER"
 msgstr "视频拉伸"
 
@@ -2787,11 +2787,11 @@ msgstr "屏保使用OMX播放器"
 msgid "start & end"
 msgstr "开始和结束"
 
-#. Batocera: SHOW GAME INFO
+#. Batocera 43.1: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "显示游戏信息"
 
-#. Batocera: MUTE VIDEO AUDIO
+#. Batocera 43.1: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "视频静音"
 
@@ -2804,7 +2804,7 @@ msgstr "原始"
 msgid "low"
 msgstr "低"
 
-#. Batocera: MEDIUM
+#. Batocera 43.1: MEDIUM
 msgid "medium"
 msgstr "中"
 
@@ -2820,7 +2820,7 @@ msgstr "VLC：屏保视频分辨率"
 msgid "GAME INFO ALIGNMENT"
 msgstr "游戏信息对齐"
 
-#. Batocera: LEFT
+#. Batocera 43.1: LEFT
 msgid "left"
 msgstr "左"
 
@@ -2855,10 +2855,10 @@ msgid "INPUT MANUALLY"
 msgstr "手动输入"
 
 msgid "NO WI-FI NETWORKS FOUND"
-msgstr "未发现可用的WI-FI网络"
+msgstr "未发现可用的WIFI网络"
 
 msgid "SEARCHING WI-FI NETWORKS"
-msgstr "正在查询WI-FI网络"
+msgstr "正在查询WIFI网络"
 
 msgid "refresh"
 msgstr "刷新"
@@ -2915,19 +2915,19 @@ msgid "UPDATES"
 msgstr "更新"
 
 msgid "Reloaded the games list..."
-msgstr "已重新加载游戏列表…"
+msgstr "已重新加载游戏列表..."
 
 msgid "Please check the logs."
 msgstr "请检查日志."
 
 msgid "Adding drive to ignore list..."
-msgstr "将驱动器添加到忽略列表中…"
+msgstr "将驱动器添加到忽略列表中..."
 
 msgid "GAME DRIVE DETECTED"
 msgstr "检测到游戏驱动器"
 
 msgid "DEVICE"
-msgstr "设备"
+msgstr "驱动器"
 
 msgid "MODEL"
 msgstr "型号"
@@ -2945,7 +2945,7 @@ msgid "(This will also apply on future boots)"
 msgstr "(这也将适用于未来的启动)"
 
 msgid "Merge requested... Please wait."
-msgstr "合并请求中… 请稍候."
+msgstr "合并请求中... 请稍候."
 
 msgid "MERGE FAILED"
 msgstr "合并失败"
@@ -2972,7 +2972,7 @@ msgid "(ALL EXISTING DATA WILL BE ERASED)"
 msgstr "(所有现有数据将被清除)"
 
 msgid "Starting format process..."
-msgstr "正在启动格式化进程…"
+msgstr "正在启动格式化进程..."
 
 msgid "FORMAT FAILED"
 msgstr "格式化失败"
@@ -3104,7 +3104,7 @@ msgstr "减少延迟"
 msgid "AI GAME TRANSLATION"
 msgstr "AI游戏翻译"
 
-#. Batocera: CUSTOM
+#. Batocera 43.1: CUSTOM
 msgid "Custom"
 msgstr "定制"
 
@@ -3291,7 +3291,7 @@ msgid "NO DRIVE SELECTED"
 msgstr "未选择驱动器"
 
 msgid "Ejecting..."
-msgstr "弹出…"
+msgstr "弹出..."
 
 msgid "FORMAT DEVICE"
 msgstr "格式化设备"
@@ -3675,7 +3675,7 @@ msgstr "暂无可用更新"
 msgid "REALLY UPDATE?"
 msgstr "确定要更新?"
 
-#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "YOU ARE CURRENTLY USING VERSION {}\n"
 "DO YOU WANT TO UPDATE TO VERSION {}?"
@@ -3683,7 +3683,7 @@ msgstr ""
 "当前版本 {}\n"
 "是否更新到版本 {}?（非官方汉化版升级将导致汉化失效）"
 
-#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
 "UPGRADING COULD BREAK YOUR SYSTEM.\n"
@@ -3693,7 +3693,7 @@ msgstr ""
 "升级可能会破坏您的系统。\n"
 "您想把版本更新到 {} 吗?"
 
-#. Batocera: UPDATING %s
+#. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"
 msgstr "正在更新 {}"
 
@@ -3746,7 +3746,7 @@ msgstr "已连接到 {}"
 msgid "CONNECTION TO {} FAILED ({})"
 msgstr "连接 {} 失败（{}）"
 
-#. Batocera: %s disconnected
+#. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} 已断开连接"
 
@@ -3816,7 +3816,7 @@ msgstr "状态"
 msgid "UNAVAILABLE"
 msgstr "不可用"
 
-#. Batocera: PLEASE WAIT
+#. Batocera 43.1: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "请稍候..."
 
@@ -3844,7 +3844,7 @@ msgstr "无已配对设备"
 msgid "DEVICES IN RANGE"
 msgstr "附近的设备"
 
-#. Batocera: Searching
+#. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "搜索中..."
 
@@ -3876,7 +3876,7 @@ msgstr ""
 msgid "ADDRESS"
 msgstr "地址"
 
-#. Batocera: Battery
+#. Batocera 43.1: Battery
 msgid "BATTERY"
 msgstr "电池"
 
@@ -4841,7 +4841,7 @@ msgstr "内核"
 msgid "LOAD"
 msgstr "负载"
 
-#. Batocera: Temperature
+#. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "温度"
 
@@ -5148,9 +5148,9 @@ msgstr "已保存的网络"
 msgid "AVAILABLE NETWORKS"
 msgstr "可用网络"
 
-#. Batocera: SEARCHING WI-FI NETWORKS
+#. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
-msgstr "正在查询WI-FI网络..."
+msgstr "正在查询WIFI网络..."
 
 msgid "ADD A HIDDEN NETWORK"
 msgstr "添加隐藏网络"
@@ -5640,9 +5640,9 @@ msgstr ""
 "无法取消挂载网络共享：\n"
 "{}"
 
-#. Batocera: Loading...
+#. Batocera 43.1: Loading...
 msgid "LOADING..."
-msgstr "载入中…"
+msgstr "载入中..."
 
 msgid "UP TO DATE"
 msgstr "已是最新"
@@ -5760,7 +5760,7 @@ msgstr "立即重启 MISTER？"
 msgid "NOT MET"
 msgstr "未通过"
 
-#. Batocera: Installed
+#. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "已安装"
 
@@ -5869,7 +5869,7 @@ msgstr "启用 WEB API"
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "启用公共WEB API访问"
 
-#. Batocera: Allow public web access API using %s
+#. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "允许使用{}访问公共页面 API（内网登陆操作）"
 
@@ -5917,24 +5917,24 @@ msgstr "快捷搜索"
 msgid "CONFIGURATION"
 msgstr "配置"
 
-#. Batocera: %i GAME
+#. Batocera 43.1: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} 个游戏"
 
-#. Batocera: QUICK ACCESS
+#. Batocera 43.1: QUICK ACCESS
 msgid "quick access"
 msgstr "快速进入"
 
-#. Batocera: NETPLAY
+#. Batocera 43.1: NETPLAY
 msgid "netplay"
 msgstr "联网游戏"
 
-#. Batocera: NAVIGATION BAR
+#. Batocera 43.1: NAVIGATION BAR
 msgid "navigation bar"
 msgstr "导航栏"
 
-#. Batocera: FILES
+#. Batocera 43.1: FILES
 msgid "files"
 msgstr "文件"
 
@@ -5958,7 +5958,7 @@ msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
 msgstr "正在进行更新：更新结束后即可启动游戏。"
 
 msgid "Loading..."
-msgstr "载入中…"
+msgstr "载入中..."
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
@@ -5974,47 +5974,47 @@ msgstr ""
 "警告：系统缺少BIOS文件，游戏可能无法正常运行。\n"
 "仍要启动它吗？"
 
-#. Batocera: MENU
+#. Batocera 43.1: MENU
 msgid "menu"
 msgstr "菜单"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "Game time: "
 msgstr "游戏时间: "
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "Favorite: "
 msgstr "收藏: "
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "Rating: "
 msgstr "评分: "
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "Released: "
 msgstr "发行日期: "
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "Developer: "
 msgstr "游戏开发商: "
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "Publisher: "
 msgstr "发行商: "
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "Genre: "
 msgstr "游戏类型: "
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "Players: "
 msgstr "游玩人数: "
 
-#. Batocera: Last played
+#. Batocera 43.1: Last played
 msgid "Last played: "
 msgstr "最后游玩时间: "
 
-#. Batocera: Times played
+#. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "游玩次数: "
 
@@ -6030,7 +6030,7 @@ msgstr "加入收藏夹"
 msgid "RANDOM"
 msgstr "随机"
 
-#. Batocera: SYSTEM
+#. Batocera 43.1: SYSTEM
 msgid "system"
 msgstr "系统"
 
@@ -6038,11 +6038,11 @@ msgstr "系统"
 msgid "save states (hold)"
 msgstr "存档（按住）"
 
-#. Batocera: GAME OPTIONS (HOLD)
+#. Batocera 43.1: GAME OPTIONS (HOLD)
 msgid "game options (hold)"
 msgstr "游戏设置（按住）"
 
-#. Batocera: OPTIONS
+#. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "选项"
 
@@ -6067,26 +6067,26 @@ msgstr ""
 msgid "CHOOSE"
 msgstr "选择"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "未知"
 
-#. Batocera: %d day ago
+#. Batocera 43.1: %d day ago
 msgid "{} day ago"
 msgid_plural "{} days ago"
 msgstr[0] "{} 天前"
 
-#. Batocera: %d hour ago
+#. Batocera 43.1: %d hour ago
 msgid "{} hour ago"
 msgid_plural "{} hours ago"
 msgstr[0] "{} 小时前"
 
-#. Batocera: %d minute ago
+#. Batocera 43.1: %d minute ago
 msgid "{} minute ago"
 msgid_plural "{} minutes ago"
 msgstr[0] "{} 分钟前"
 
-#. Batocera: %d second ago
+#. Batocera 43.1: %d second ago
 msgid "{} second ago"
 msgid_plural "{} seconds ago"
 msgstr[0] "{} 秒前"
@@ -6097,12 +6097,12 @@ msgstr "全部选择"
 msgid "SELECT NONE"
 msgstr "全部不选"
 
-#. Batocera: %i SELECTED
+#. Batocera 43.1: %i SELECTED
 msgid "{} SELECTED"
 msgid_plural "{} SELECTED"
 msgstr[0] "{} 已选择"
 
-#. Batocera: CHANGE
+#. Batocera 43.1: CHANGE
 msgid "change"
 msgstr "更改"
 
@@ -6115,14 +6115,14 @@ msgstr "全部选择"
 msgid "select none"
 msgstr "全部不选"
 
-#. Batocera: MOVE CURSOR
+#. Batocera 43.1: MOVE CURSOR
 msgid "move cursor"
 msgstr "移动鼠标"
 
 msgid "stop editing"
 msgstr "停止编辑"
 
-#. Batocera: EDIT
+#. Batocera 43.1: EDIT
 msgid "edit"
 msgstr "编辑"
 
@@ -6141,7 +6141,7 @@ msgstr "随时按 F4 退出。"
 msgid "PRESS ESC OR A HOTKEY TO CANCEL."
 msgstr "按ESC或热键取消。"
 
-#. Batocera: %i GAMEPAD DETECTED
+#. Batocera 43.1: %i GAMEPAD DETECTED
 msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "检测到有 {} 个手柄/控制器"
@@ -6158,11 +6158,11 @@ msgstr "X 键 / 北"
 msgid "BUTTON Y / WEST"
 msgstr "Y 键 / 西"
 
-#. Batocera: LEFT STICK PRESS
+#. Batocera 43.1: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "左摇杆按下"
 
-#. Batocera: RIGHT STICK PRESS
+#. Batocera 43.1: RIGHT STICK PRESS
 msgid "RIGHT THUMB"
 msgstr "右摇杆按下"
 
@@ -6175,7 +6175,7 @@ msgstr "配置"
 msgid "CEC"
 msgstr "CEC"
 
-#. Batocera: GAMEPAD %i
+#. Batocera 43.1: GAMEPAD %i
 msgid "GAMEPAD {}"
 msgstr "游戏手柄 {}"
 
@@ -6230,12 +6230,12 @@ msgstr "按任意键"
 msgid "ALREADY TAKEN"
 msgstr "按键已被占用"
 
-#. Batocera: HOLD FOR %iS TO SKIP
+#. Batocera 43.1: HOLD FOR %iS TO SKIP
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "长按 {}S 跳过"
 
-#. Batocera: DISCARD CHANGES
+#. Batocera 43.1: DISCARD CHANGES
 msgid "discard changes"
 msgstr "放弃更改"
 

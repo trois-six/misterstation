@@ -17,7 +17,7 @@ msgstr "viimeksi pelattu"
 msgid "favorites"
 msgstr "suosikit"
 
-#. Batocera: RANDOM
+#. Batocera 43.1: RANDOM
 msgid "random"
 msgstr "SATUNNAINEN"
 
@@ -72,7 +72,7 @@ msgstr "EMULAATTORIA EI OLE"
 msgid "CORE IS MISSING"
 msgstr "YDIN PUUTTUU"
 
-#. Batocera: UKNOWN ERROR
+#. Batocera 43.1: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "TUNTEMATON VIRHE"
 
@@ -118,7 +118,7 @@ msgstr "PYSTYSUUNTAINEN"
 msgid "LIGHTGUN"
 msgstr "VALOASE"
 
-#. Batocera: PUBLISHER/DEVELOPER
+#. Batocera 43.1: PUBLISHER/DEVELOPER
 msgid "PUBLISHER / DEVELOPER"
 msgstr "JULKAISIJA/KEHITTÄJÄ"
 
@@ -128,118 +128,118 @@ msgstr "ETSI"
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "MIKÄÄN PELI EI TÄYTÄ KRITEEREITÄ."
 
-#. Batocera: Name
+#. Batocera 43.1: Name
 msgid "name"
 msgstr "Nimi"
 
-#. Batocera: this game's name
+#. Batocera 43.1: this game's name
 msgid "enter game name"
 msgstr "tämän pelin nimi"
 
-#. Batocera: Description
+#. Batocera 43.1: Description
 msgid "description"
 msgstr "Kuvaus"
 
-#. Batocera: this game's description
+#. Batocera 43.1: this game's description
 msgid "enter description"
 msgstr "tämän pelin kuvaus"
 
-#. Batocera: Image
+#. Batocera 43.1: Image
 msgid "image"
 msgstr "Kuva"
 
 msgid "enter path to image"
 msgstr "polku kuvaan"
 
-#. Batocera: VIDEO
+#. Batocera 43.1: VIDEO
 msgid "video"
 msgstr "VIDEO"
 
 msgid "enter path to video"
 msgstr "polku videoon"
 
-#. Batocera: enter path to logo
+#. Batocera 43.1: enter path to logo
 msgid "enter path to marquee"
 msgstr "polku logoon"
 
-#. Batocera: Box
+#. Batocera 43.1: Box
 msgid "thumbnail"
 msgstr "Kansikuva"
 
-#. Batocera: enter path to box
+#. Batocera 43.1: enter path to box
 msgid "enter path to thumbnail"
 msgstr "polku kansikuvaan"
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "rating"
 msgstr "Arvosana"
 
 msgid "enter rating"
 msgstr "syötä arvosana"
 
-#. Batocera: Release date
+#. Batocera 43.1: Release date
 msgid "release date"
 msgstr "Julkaisupäivä"
 
 msgid "enter release date"
 msgstr "syötä julkaisupäivä"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "developer"
 msgstr "Kehittäjä"
 
-#. Batocera: this game's developer
+#. Batocera 43.1: this game's developer
 msgid "enter game developer"
 msgstr "tämän pelin kehittäjä"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "publisher"
 msgstr "Julkaisija"
 
-#. Batocera: this game's publisher
+#. Batocera 43.1: this game's publisher
 msgid "enter game publisher"
 msgstr "tämän pelin julkaisija"
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "genre"
 msgstr "Tyylilaji"
 
 msgid "enter game genre"
 msgstr "syötä pelin tyylilaji"
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "players"
 msgstr "Pelaajat"
 
-#. Batocera: this game's number of players
+#. Batocera 43.1: this game's number of players
 msgid "enter number of players"
 msgstr "palaaja määrä tälle pelille"
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "favorite"
 msgstr "Suosikki"
 
-#. Batocera: enter favorite
+#. Batocera 43.1: enter favorite
 msgid "enter favorite off/on"
 msgstr "syötä suosikki"
 
-#. Batocera: HIDDEN
+#. Batocera 43.1: HIDDEN
 msgid "hidden"
 msgstr "PIILOTETTU"
 
-#. Batocera: enter hidden
+#. Batocera 43.1: enter hidden
 msgid "enter hidden off/on"
 msgstr "syötä piilotettu"
 
-#. Batocera: Kidgame
+#. Batocera 43.1: Kidgame
 msgid "kidgame"
 msgstr "Lastenpeli"
 
-#. Batocera: enter kidgame
+#. Batocera 43.1: enter kidgame
 msgid "enter kidgame off/on"
 msgstr "syötä lastenpeli"
 
-#. Batocera: Play count
+#. Batocera 43.1: Play count
 msgid "play count"
 msgstr "Pelikerrat"
 
@@ -255,121 +255,121 @@ msgstr "emulaattori"
 msgid "core"
 msgstr "ydin"
 
-#. Batocera: FAN ART
+#. Batocera 43.1: FAN ART
 msgid "fan art"
 msgstr "FANIKUVITUS"
 
 msgid "enter path to fan art"
 msgstr "polku fanitaiteeseen"
 
-#. Batocera: Title shot
+#. Batocera 43.1: Title shot
 msgid "title shot"
 msgstr "Aloitusruutukuva"
 
 msgid "enter path to title shot"
 msgstr "polku aloitusruudun kuvaan"
 
-#. Batocera: MANUAL
+#. Batocera 43.1: MANUAL
 msgid "manual"
 msgstr "OHJEKIRJA"
 
 msgid "enter path to manual"
 msgstr "polku ohjekirjaan"
 
-#. Batocera: Magazine
+#. Batocera 43.1: Magazine
 msgid "magazine"
 msgstr "Lehti"
 
 msgid "enter path to magazine"
 msgstr "polku lehteen"
 
-#. Batocera: MAP
+#. Batocera 43.1: MAP
 msgid "map"
 msgstr "KARTTA"
 
 msgid "enter path to map"
 msgstr "polku karttaan"
 
-#. Batocera: BEZEL (16:9)
+#. Batocera 43.1: BEZEL (16:9)
 msgid "bezel (16:9)"
 msgstr "KEHYS (16:9)"
 
 msgid "enter path to bezel (16:9)"
 msgstr "syötä polku kehykseen (16:9)"
 
-#. Batocera: Cartridge
+#. Batocera 43.1: Cartridge
 msgid "cartridge"
 msgstr "Kasetti"
 
 msgid "enter path to cartridge"
 msgstr "polku kasettiin"
 
-#. Batocera: Alt BoxArt
+#. Batocera 43.1: Alt BoxArt
 msgid "alt boxart"
 msgstr "Vaihtoehtoinen kansikuva"
 
 msgid "enter path to alt boxart"
 msgstr "polku vaihtoehtoiseen kansikuvaan"
 
-#. Batocera: BOX BACKSIDE
+#. Batocera 43.1: BOX BACKSIDE
 msgid "box backside"
 msgstr "KOTELON TAKAKANSI"
 
 msgid "enter path to box background"
 msgstr "polku kotelon kääntöpuoleen"
 
-#. Batocera: Wheel
+#. Batocera 43.1: Wheel
 msgid "wheel"
 msgstr "Pyörä"
 
 msgid "enter path to wheel"
 msgstr "syötä polku pyörään"
 
-#. Batocera: GENRES
+#. Batocera 43.1: GENRES
 msgid "genres"
 msgstr "TYYLILAJIT"
 
 msgid "enter game genres"
 msgstr "syötä pelin tyylilajit"
 
-#. Batocera: Arcade system
+#. Batocera 43.1: Arcade system
 msgid "arcade system"
 msgstr "Pelihalli järjestelmä"
 
 msgid "this game's arcade system"
 msgstr "tämän pelin pelihallijärjestelmä"
 
-#. Batocera: Crc32
+#. Batocera 43.1: Crc32
 msgid "crc32"
 msgstr "CRS32"
 
-#. Batocera: Crc32 checksum
+#. Batocera 43.1: Crc32 checksum
 msgid "crc32 checksum"
 msgstr "CRS32-tarkistussumma"
 
-#. Batocera: Md5
+#. Batocera 43.1: Md5
 msgid "md5"
 msgstr "MD5"
 
-#. Batocera: Md5 checksum
+#. Batocera 43.1: Md5 checksum
 msgid "md5 checksum"
 msgstr "MD5-tarkistussumma"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "game time"
 msgstr "Peliaika"
 
 msgid "how long the game has been played in total (seconds)"
 msgstr "kuinka kauan peliä on pelattu yhteensä (sekuntteina)"
 
-#. Batocera: Languages
+#. Batocera 43.1: Languages
 msgid "languages"
 msgstr "Kielet"
 
 msgid "this game's languages"
 msgstr "tämän pelin kielet"
 
-#. Batocera: Region
+#. Batocera 43.1: Region
 msgid "region"
 msgstr "Alue"
 
@@ -392,7 +392,7 @@ msgstr "AUTOMAATTITEN KUVAKAAPPAUS"
 msgid "PLEASE WAIT"
 msgstr "ODOTA HETKI"
 
-#. Batocera: COLLECTIONS
+#. Batocera 43.1: COLLECTIONS
 msgid "Collections"
 msgstr "KOKOELMAT"
 
@@ -403,7 +403,7 @@ msgid "SCANNING BLUETOOTH"
 msgstr "BLUETOOTH-SKANNAUS KÄYNNISSÄ"
 
 msgid "Searching for devices..."
-msgstr "Etsitään laitteita…"
+msgstr "Etsitään laitteita..."
 
 msgid "CANCEL"
 msgstr "TAKAISIN"
@@ -414,27 +414,27 @@ msgstr "OK"
 msgid "CLOSE"
 msgstr "SULJE"
 
-#. Batocera: RATING
+#. Batocera 43.1: RATING
 msgid "RATING:"
 msgstr "ARVOSANA:"
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "RELEASED:"
 msgstr "Julkaistu:"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "DEVELOPER:"
 msgstr "Kehittäjä:"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "PUBLISHER:"
 msgstr "Julkaisija:"
 
-#. Batocera: GENRE
+#. Batocera 43.1: GENRE
 msgid "GENRE:"
 msgstr "TYYLILAJI:"
 
-#. Batocera: PLAYERS
+#. Batocera 43.1: PLAYERS
 msgid "PLAYERS:"
 msgstr "PELAAJAT:"
 
@@ -444,7 +444,7 @@ msgstr "LADATAAN"
 msgid "BACK"
 msgstr "TAKAISIN"
 
-#. Batocera: BACK
+#. Batocera 43.1: BACK
 msgid "back"
 msgstr "TAKAISIN"
 
@@ -457,22 +457,22 @@ msgstr "BLUETOOTH-LAITTEITA EI LÖYTYNYT"
 msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
 msgstr "BLUETOOTH-LAITTEET ON POISTETTU."
 
-#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
 msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
 msgstr "OLETKO VARMA, ETTÄ HALUAT POISTAA '{}' ?"
 
-#. Batocera: REMOVE
+#. Batocera 43.1: REMOVE
 msgid "remove"
 msgstr "POISTA"
 
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PARITA BLUETOOTH-LAITE"
 
-#. Batocera: CANCEL
+#. Batocera 43.1: CANCEL
 msgid "cancel"
 msgstr "TAKAISIN"
 
-#. Batocera: PAIR
+#. Batocera 43.1: PAIR
 msgid "pair"
 msgstr "PARITA"
 
@@ -521,7 +521,7 @@ msgstr "LAJITTELE KOKOELMAT JA JÄRJESTELMÄT"
 msgid "SORT SYSTEMS"
 msgstr "JÄRJESTELE JÄRJESTELMÄT"
 
-#. Batocera: never
+#. Batocera 43.1: never
 msgid "NEVER"
 msgstr "ei koskaan"
 
@@ -570,7 +570,7 @@ msgstr "NÄYTÄ OHJAIMEN AKTIIVISUUS"
 msgid "SHOW CONTROLLER BATTERY LEVEL"
 msgstr "NÄYTÄ OHJAIMEN AKUNTASO"
 
-#. Batocera: P%i'S CONTROLLER
+#. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "P{} OHJAIN"
 
@@ -604,22 +604,22 @@ msgstr "VIHREÄ"
 msgid "BLUE"
 msgstr "SININEN"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Tuntematon"
 
-#. Batocera: CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY
+#. Batocera 43.1: CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "OHJAA MISTERSTATIONIA PELKÄLLÄ OHJAUSSAUVALLA"
 
 msgid "EMULATOR SETTINGS"
 msgstr "EMULAATTORIN ASETUKSET"
 
-#. Batocera: Core
+#. Batocera 43.1: Core
 msgid "CORE"
 msgstr "Ydin"
 
-#. Batocera: Emulator
+#. Batocera 43.1: Emulator
 msgid "EMULATOR"
 msgstr "Emulaattori"
 
@@ -674,23 +674,23 @@ msgstr "TIEDOSTOSELAIN"
 msgid "RESET"
 msgstr "TYHJENNÄ"
 
-#. Batocera: RESET
+#. Batocera 43.1: RESET
 msgid "reset"
 msgstr "TYHJENNÄ"
 
-#. Batocera: CLOSE
+#. Batocera 43.1: CLOSE
 msgid "close"
 msgstr "SULJE"
 
-#. Batocera: PARENT FOLDER
+#. Batocera 43.1: PARENT FOLDER
 msgid "parent folder"
 msgstr "YLÄTASON KANSION"
 
-#. Batocera: SCREENSHOTS FOLDER
+#. Batocera 43.1: SCREENSHOTS FOLDER
 msgid "screenshots folder"
 msgstr "KUVAKAAPPAUSTEN KANSION"
 
-#. Batocera: SELECT
+#. Batocera 43.1: SELECT
 msgid "select"
 msgstr "VALITSE"
 
@@ -700,15 +700,15 @@ msgstr "TÄLLÄ PELILLÄ EI OLE SAAVUTUKSIA VIELÄ"
 msgid "LAUNCH"
 msgstr "KÄYNNISTÄ"
 
-#. Batocera: LAUNCH
+#. Batocera 43.1: LAUNCH
 msgid "launch"
 msgstr "KÄYNNISTÄ"
 
-#. Batocera: REMOVE FROM %s
+#. Batocera 43.1: REMOVE FROM %s
 msgid "REMOVE FROM {}"
 msgstr "POISTA KOKOELMASTA {}"
 
-#. Batocera: ADD TO %s
+#. Batocera 43.1: ADD TO %s
 msgid "ADD TO {}"
 msgstr "LISÄÄ KOKOELMAAN {}"
 
@@ -749,7 +749,7 @@ msgid "NO GAMES FOUND"
 msgstr "PELEJÄ EI LÖYTYNYT"
 
 msgid "FIND SIMILAR GAMES..."
-msgstr "ETSI SAMANKALTAISIA PELEJÄ…"
+msgstr "ETSI SAMANKALTAISIA PELEJÄ..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "OLETKO VARMA ETTÄ HALUAT POISTAA TÄMÄN KOHTEEN?"
@@ -792,7 +792,7 @@ msgid "COLLECTIONS"
 msgstr "KOKOELMAT"
 
 msgid "ADD TO CUSTOM COLLECTION..."
-msgstr "LISÄÄ MUKAUTETTUUN KOKOELMAAN…"
+msgstr "LISÄÄ MUKAUTETTUUN KOKOELMAAN..."
 
 msgid "DELETE COLLECTION"
 msgstr "POISTA KOKOELMA"
@@ -812,7 +812,7 @@ msgstr "MUOKKAA TÄMÄN PELIN METADATAA"
 msgid "VIEW PAD TO KEYBOARD INFORMATION"
 msgstr "NÄYTÄ OHJAIMESTA-NÄPPÄIMISTÖÖN TIEDOT"
 
-#. Batocera: ADVANCED GAME OPTIONS
+#. Batocera 43.1: ADVANCED GAME OPTIONS
 msgid "advanced game options"
 msgstr "EDISTYNEET PELIASETUKSET"
 
@@ -822,7 +822,7 @@ msgstr "mene takaisin"
 msgid "INPUT"
 msgstr "SYÖTE"
 
-#. Batocera: SEARCH
+#. Batocera 43.1: SEARCH
 msgid "search"
 msgstr "ETSI"
 
@@ -838,115 +838,115 @@ msgstr "ETSI PELEJÄ"
 msgid "SYSTEMS"
 msgstr "JÄRJESTELMÄT"
 
-#. Batocera: FILENAME, ASCENDING
+#. Batocera 43.1: FILENAME, ASCENDING
 msgid "name, ascending"
 msgstr "TIEDOSTONIMI, NOUSEVA"
 
-#. Batocera: FILENAME, DESCENDING
+#. Batocera 43.1: FILENAME, DESCENDING
 msgid "name, descending"
 msgstr "TIEDOSTONIMI, LASKEVA"
 
-#. Batocera: RATING, ASCENDING
+#. Batocera 43.1: RATING, ASCENDING
 msgid "rating, ascending"
 msgstr "ARVOSTELU, NOUSEVA"
 
-#. Batocera: RATING, DESCENDING
+#. Batocera 43.1: RATING, DESCENDING
 msgid "rating, descending"
 msgstr "ARVOSTELU, LASKEVA"
 
-#. Batocera: TIMES PLAYED, ASCENDING
+#. Batocera 43.1: TIMES PLAYED, ASCENDING
 msgid "times played, ascending"
 msgstr "PELIKERRAT, NOUSEVA"
 
-#. Batocera: TIMES PLAYED, DESCENDING
+#. Batocera 43.1: TIMES PLAYED, DESCENDING
 msgid "times played, descending"
 msgstr "PELIKERRAT, LASKEVA"
 
-#. Batocera: LAST PLAYED, ASCENDING
+#. Batocera 43.1: LAST PLAYED, ASCENDING
 msgid "last played, ascending"
 msgstr "VIIMEKSI PELATTU, NOUSEVA"
 
-#. Batocera: LAST PLAYED, DESCENDING
+#. Batocera 43.1: LAST PLAYED, DESCENDING
 msgid "last played, descending"
 msgstr "VIIMEKSI PELATTU, LASKEVA"
 
-#. Batocera: NUMBER PLAYERS, ASCENDING
+#. Batocera 43.1: NUMBER PLAYERS, ASCENDING
 msgid "number players, ascending"
 msgstr "PELAAJIEN MÄÄRÄ, NOUSEVA"
 
-#. Batocera: NUMBER PLAYERS, DESCENDING
+#. Batocera 43.1: NUMBER PLAYERS, DESCENDING
 msgid "number players, descending"
 msgstr "PELAAJIEN MÄÄRÄ, LASKEVA"
 
-#. Batocera: RELEASE DATE, ASCENDING
+#. Batocera 43.1: RELEASE DATE, ASCENDING
 msgid "release date, ascending"
 msgstr "JULKAISUPÄIVÄ, NOUSEVA"
 
-#. Batocera: RELEASE DATE, DESCENDING
+#. Batocera 43.1: RELEASE DATE, DESCENDING
 msgid "release date, descending"
 msgstr "JULKAISUPÄIVÄ, LASKEVA"
 
-#. Batocera: GENRE, ASCENDING
+#. Batocera 43.1: GENRE, ASCENDING
 msgid "genre, ascending"
 msgstr "TYYLILAJI, NOUSEVA"
 
-#. Batocera: GENRE, DESCENDING
+#. Batocera 43.1: GENRE, DESCENDING
 msgid "genre, descending"
 msgstr "TYYLILAJI, LASKEVA"
 
-#. Batocera: DEVELOPER, ASCENDING
+#. Batocera 43.1: DEVELOPER, ASCENDING
 msgid "developer, ascending"
 msgstr "KEHITTÄJÄ, NOUSEVA"
 
-#. Batocera: DEVELOPER, DESCENDING
+#. Batocera 43.1: DEVELOPER, DESCENDING
 msgid "developer, descending"
 msgstr "KEHITTÄJÄ, LASKEVA"
 
-#. Batocera: PUBLISHER, ASCENDING
+#. Batocera 43.1: PUBLISHER, ASCENDING
 msgid "publisher, ascending"
 msgstr "JULKAISIJA, NOUSEVA"
 
-#. Batocera: PUBLISHER, DESCENDING
+#. Batocera 43.1: PUBLISHER, DESCENDING
 msgid "publisher, descending"
 msgstr "JULKAISIJA, LASKEVA"
 
-#. Batocera: SYSTEM, ASCENDING
+#. Batocera 43.1: SYSTEM, ASCENDING
 msgid "system, ascending"
 msgstr "JÄRJESTELMÄ, NOUSEVA"
 
-#. Batocera: SYSTEM, DESCENDING
+#. Batocera 43.1: SYSTEM, DESCENDING
 msgid "system, descending"
 msgstr "JÄRJESTELMÄ, LASKEVA"
 
-#. Batocera: FILE CREATION DATE, ASCENDING
+#. Batocera 43.1: FILE CREATION DATE, ASCENDING
 msgid "file creation date, ascending"
 msgstr "TIEDOSTON LUOMISPÄIVÄ, NOUSEVA"
 
-#. Batocera: FILE CREATION DATE, DESCENDING
+#. Batocera 43.1: FILE CREATION DATE, DESCENDING
 msgid "file creation date, descending"
 msgstr "TIEDOSTON LUOMISPÄIVÄ, LASKEVA"
 
-#. Batocera: GAME TIME, ASCENDING
+#. Batocera 43.1: GAME TIME, ASCENDING
 msgid "game time, ascending"
 msgstr "PELIAIKA, NOUSEVA"
 
-#. Batocera: GAME TIME, DESCENDING
+#. Batocera 43.1: GAME TIME, DESCENDING
 msgid "game time, descending"
 msgstr "PELIAIKA, , LASKEVA"
 
-#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, ASCENDING
 msgid "system, release year, ascending"
 msgstr "JÄRJESTELMÄ, JULKAISUVUOSI, NOUSEVA"
 
-#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, DESCENDING
 msgid "system, release year, descending"
 msgstr "JÄRJESTELMÄ, JULKAISUVUOSI, LASKEVA"
 
-#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, ASCENDING
 msgid "release year, system, ascending"
 msgstr "JULKAISUVUOSI, JÄRJESTELMÄ, NOUSEVA"
 
-#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, DESCENDING
 msgid "release year, system, descending"
 msgstr "JULKAISUVUOSI, JÄRJESTELMÄ, , LASKEVA"
 
@@ -965,7 +965,7 @@ msgstr "VALITSE SATUNNAINEN PELI"
 msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
 msgstr "SIIRRY PELIIN JOKA ALKAA KIRJAIMELLA"
 
-#. Batocera: LAUNCH SCREENSAVER
+#. Batocera 43.1: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
 msgstr "KÄYNNISTÄ NÄYTÖNSÄÄSTÄJÄ"
 
@@ -990,14 +990,14 @@ msgstr "MUKAUTETTU KOKOELMA"
 msgid "FILTER GAMES BY TEXT"
 msgstr "SUODATA PELEJÄ TEKSTILLÄ"
 
-#. Batocera: START SCREENSAVER AFTER
+#. Batocera 43.1: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
 msgstr "KÄYNNISTÄ NÄYTÖN SÄÄSTÄJÄ"
 
 msgid "SCREENSAVER CONTROLS"
 msgstr "NÄYTÖNSÄÄSTÄJÄN OHJAUS"
 
-#. Batocera: SCREENSAVER TYPE
+#. Batocera 43.1: SCREENSAVER TYPE
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "NÄYTÖNSÄÄSTÄJÄN TYYPPI"
 
@@ -1016,14 +1016,14 @@ msgstr "diaesitys"
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "PYSÄYTÄ MUSIIKKI NÄYTÖNSÄÄSTÄJÄN AIKANA"
 
-#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+#. Batocera 43.1: RANDOM VIDEO SCREENSAVER SETTINGS
 msgid "VIDEO SCREENSAVER SETTINGS"
 msgstr "SATUNNAISEN VIDEONÄYTÖNSÄÄSTÄJÄN ASETUKSET"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "NÄYTÖNSÄÄSTÄJÄN KUVAESITYKSEN ASETUKSET"
 
-#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+#. Batocera 43.1: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "NÄYTÖNSÄÄSTÄJÄN KUVAESITYKSEN ASETUKSET"
 
@@ -1120,7 +1120,7 @@ msgstr "TIEDONETSIJÄ"
 msgid "SOUND SETTINGS"
 msgstr "ÄÄNIASETUKSET"
 
-#. Batocera: USER INTERFACE SETTINGS
+#. Batocera 43.1: USER INTERFACE SETTINGS
 msgid "UI SETTINGS"
 msgstr "KÄYTTÖLIITTYMÄN ASETUKSET"
 
@@ -1169,7 +1169,7 @@ msgstr "välittömästi"
 msgid "fade & slide"
 msgstr "häivytä ja liu'uta"
 
-#. Batocera: AUTO
+#. Batocera 43.1: AUTO
 msgid "auto"
 msgstr "AUTOMAATTINEN"
 
@@ -1179,7 +1179,7 @@ msgstr "TEEMA"
 msgid "THEME CONFIGURATION"
 msgstr "TEEMAN ASETUKSET"
 
-#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+#. Batocera 43.1: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "OHITA ALKUARTIKKELIT LAJITELTAESSA"
 
@@ -1198,18 +1198,18 @@ msgstr "ALOITA PELILISTALTA"
 msgid "VRAM LIMIT"
 msgstr "VRAM-RAJOITUS"
 
-#. Batocera: POWER SAVING MODE
+#. Batocera 43.1: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "VIRRANSÄÄSTÖTILA"
 
-#. Batocera: DISABLED
+#. Batocera 43.1: DISABLED
 msgid "disabled"
 msgstr "POISTETTU KÄYTÖSTÄ"
 
 msgid "default"
 msgstr "oletus"
 
-#. Batocera: ENHANCED
+#. Batocera 43.1: ENHANCED
 msgid "enhanced"
 msgstr "PARANNELTU"
 
@@ -1225,14 +1225,14 @@ msgstr "ETSI PAIKALLISTA MEDIAA"
 msgid "SHOW HIDDEN FILES"
 msgstr "NÄYTÄ PIILOTETUT TIEDOSTOT"
 
-#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+#. Batocera 43.1: USE OMX PLAYER (HARDWARE ACCELERATED)
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "KÄYTÄ OMX-SOITINTA (LAITTEISTO KIIHDYTETTY)"
 
 msgid "SHOW FRAMERATE"
 msgstr "NÄYTÄ KUVATAAJUUS"
 
-#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
 msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
 msgstr "OLETKO VARMA ETTÄ HALUAT MUOKATA SYÖTETTÄ?"
 
@@ -1242,7 +1242,7 @@ msgstr "KÄYNNISTETÄÄNKÖ UUDELLEEN?"
 msgid "REALLY QUIT?"
 msgstr "LOPETETAANKO?"
 
-#. Batocera: QUIT EMULATIONSTATION
+#. Batocera 43.1: QUIT EMULATIONSTATION
 msgid "QUIT MISTERSTATION"
 msgstr "LOPETA MISTERSTATION"
 
@@ -1314,7 +1314,7 @@ msgstr "TYHJENNÄ VÄLIMUISTI"
 msgid "USER INTERFACE"
 msgstr "KÄYTTÖLIITTYMÄ"
 
-#. Batocera: HIDE EMULATIONSTATION WHEN RUNNING A GAME
+#. Batocera 43.1: HIDE EMULATIONSTATION WHEN RUNNING A GAME
 msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
 msgstr "PIILOTA MISTERSTATION KUN PELIÄ AJETAAN"
 
@@ -1354,7 +1354,7 @@ msgstr "KÄYNNISTÄ NÄYTÖNSÄÄSTÄJÄ"
 msgid "VIEW USER MANUAL"
 msgstr "NÄYTÄ OHJEKIRJA"
 
-#. Batocera: CHOOSE
+#. Batocera 43.1: CHOOSE
 msgid "choose"
 msgstr "VALITSE"
 
@@ -1364,15 +1364,15 @@ msgstr "MUOKKAA METATIETOJA"
 msgid "GENRES"
 msgstr "TYYLILAJIT"
 
-#. Batocera: SCRAPE
+#. Batocera 43.1: SCRAPE
 msgid "scrape"
 msgstr "ETSI TIETOA"
 
-#. Batocera: SAVE
+#. Batocera 43.1: SAVE
 msgid "save"
 msgstr "TALLENNA"
 
-#. Batocera: DELETE
+#. Batocera 43.1: DELETE
 msgid "delete"
 msgstr "POISTA"
 
@@ -1445,14 +1445,14 @@ msgstr "SAO PAULO"
 msgid "ALL"
 msgstr "KAIKKI"
 
-#. Batocera: OK
+#. Batocera 43.1: OK
 msgid "ok"
 msgstr "OK"
 
 msgid "Rank"
 msgstr "Sijoitus"
 
-#. Batocera: VIEW DETAILS
+#. Batocera 43.1: VIEW DETAILS
 msgid "view details"
 msgstr "NÄYTÄ YKSITYSKOHDAT"
 
@@ -1480,7 +1480,7 @@ msgstr "AUTOMAATTINEN TALLENNUS"
 msgid "SAVESTATE MANAGER"
 msgstr "TILATALLENNUSTEN HALLINTA"
 
-#. Batocera: COPY TO FREE SLOT
+#. Batocera 43.1: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "KOPIOI VAPAASEEN LOHKOON"
 
@@ -1532,7 +1532,7 @@ msgstr "FANIKUVITUS"
 msgid "IMAGE SOURCE"
 msgstr "KUVAN LÄHDE"
 
-#. Batocera: Wheel
+#. Batocera 43.1: Wheel
 msgid "WHEEL"
 msgstr "Pyörä"
 
@@ -1572,27 +1572,27 @@ msgstr "LÄHDE"
 msgid "FILTERS"
 msgstr "SUODATTIMET"
 
-#. Batocera: START
+#. Batocera 43.1: START
 msgid "start"
 msgstr "KÄYNNISTÄ"
 
-#. Batocera: SYSTEMS
+#. Batocera 43.1: SYSTEMS
 msgid "systems"
 msgstr "JÄRJESTELMÄT"
 
-#. Batocera: USE CUSTOM IMAGES
+#. Batocera 43.1: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "KÄYTÄ MUKAUTETTUJA KUVIA"
 
-#. Batocera: CUSTOM IMAGE DIRECTORY
+#. Batocera 43.1: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "MUKAUTETTU KUVA HAKEMISTO"
 
-#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
 msgstr "MUKAUTETUT KUVIEN TIEDOSTOPÄÄTTEET"
 
-#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM VIDEO FILE EXTENSIONS
 msgid "CUSTOM VIDEO FILTER"
 msgstr "MUKAUTETUT VIDEOIDEN TIEDOSTOPÄÄTTEET"
 
@@ -1704,7 +1704,7 @@ msgstr "Asennetut"
 msgid "Available"
 msgstr "Saatavilla"
 
-#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+#. Batocera 43.1: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' LISÄTTY LATAUSJONOON"
 
@@ -1717,23 +1717,23 @@ msgstr "TÄLLÄ HETKELLÄ LATAUSJONOSSA"
 msgid "CURRENT THEME"
 msgstr "NYKYINEN TEEMA"
 
-#. Batocera: VIDEO DURATION (SECS)
+#. Batocera 43.1: VIDEO DURATION (SECS)
 msgid "SWAP VIDEO AFTER (SECS)"
 msgstr "VIDEON KESTO (SEKUNTTEINA)"
 
-#. Batocera: STRETCH VIDEOS
+#. Batocera 43.1: STRETCH VIDEOS
 msgid "STRETCH VIDEO ON SCREENSAVER"
 msgstr "VENYTÄ VIDEOT"
 
-#. Batocera: SHOW GAME INFO
+#. Batocera 43.1: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "NÄYTÄ PELIN TIEDOT"
 
-#. Batocera: MUTE VIDEO AUDIO
+#. Batocera 43.1: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "MYKISTÄ VIDEON ÄÄNET"
 
-#. Batocera: MEDIUM
+#. Batocera 43.1: MEDIUM
 msgid "medium"
 msgstr "KESKIKOKOINEN"
 
@@ -1758,7 +1758,7 @@ msgstr "WI-FI VERKKOJA EI LÖYTYNYT"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "ETSITÄÄN WI-FI VERKKOJA"
 
-#. Batocera: REFRESH
+#. Batocera 43.1: REFRESH
 msgid "refresh"
 msgstr "PÄIVITÄ"
 
@@ -1792,7 +1792,7 @@ msgstr "TURVALLISUUS"
 msgid "STORAGE"
 msgstr "TALLENUSTILA"
 
-#. Batocera: Model
+#. Batocera 43.1: Model
 msgid "MODEL"
 msgstr "Malli"
 
@@ -2238,7 +2238,7 @@ msgstr "PÄIVITYKSIÄ EI SAATAVILLA"
 msgid "REALLY UPDATE?"
 msgstr "HALUATKO VARMASTI PÄIVITTÄÄ?"
 
-#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "YOU ARE CURRENTLY USING VERSION {}\n"
 "DO YOU WANT TO UPDATE TO VERSION {}?"
@@ -2246,7 +2246,7 @@ msgstr ""
 "KÄYTÄT TÄLLÄ HETKELLÄ VERSIOTA {}\n"
 "HALUATKO PÄIVITTÄÄ VERSIOON {}?"
 
-#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
 "UPGRADING COULD BREAK YOUR SYSTEM.\n"
@@ -2256,7 +2256,7 @@ msgstr ""
 "PÄIVITTÄMINEN SAATTAA RIKKOA ASENNUKSESI.\n"
 "HALUATKO SILTI PÄIVITTÄÄ VERSIOON {}?"
 
-#. Batocera: UPDATING %s
+#. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"
 msgstr "PÄIVITETÄÄN {}"
 
@@ -2266,15 +2266,15 @@ msgstr "PÄIVITYS ON VALMIS"
 msgid "REBOOT TO APPLY"
 msgstr "UUDELLEENKÄYNNISTÄ VIIMEISTELLÄKSESI"
 
-#. Batocera: PLEASE WAIT
+#. Batocera 43.1: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "ODOTA HETKI..."
 
-#. Batocera: Battery
+#. Batocera 43.1: Battery
 msgid "BATTERY"
 msgstr "Akku"
 
-#. Batocera: Temperature
+#. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Lämpötila"
 
@@ -2283,22 +2283,22 @@ msgid "INPUT"
 msgstr "SYÖTE"
 
 msgctxt "mister.ini"
-#. Batocera: Full
+#. Batocera 43.1: Full
 msgid "FULL"
 msgstr "Täysi"
 
 msgid "ENABLE WI-FI"
 msgstr "OTA WI-FI KÄYTTÖÖN"
 
-#. Batocera: SEARCHING WI-FI NETWORKS
+#. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "ETSITÄÄN WI-FI VERKKOJA..."
 
-#. Batocera: Loading...
+#. Batocera 43.1: Loading...
 msgid "LOADING..."
-msgstr "Ladataan…"
+msgstr "Ladataan..."
 
-#. Batocera: Installed
+#. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Asennetut"
 
@@ -2324,15 +2324,15 @@ msgstr "JÄRJESTELMÄN TIEDOT"
 msgid "QUICK SEARCH"
 msgstr "NOPEA HAKU"
 
-#. Batocera: NETPLAY
+#. Batocera 43.1: NETPLAY
 msgid "netplay"
 msgstr "VERKKOPELI"
 
-#. Batocera: NAVIGATION BAR
+#. Batocera 43.1: NAVIGATION BAR
 msgid "navigation bar"
 msgstr "NAVIGAATIOPALKKI"
 
-#. Batocera: FILES
+#. Batocera 43.1: FILES
 msgid "files"
 msgstr "TIEDOSTOT"
 
@@ -2343,7 +2343,7 @@ msgid "Kid"
 msgstr "Lapsi"
 
 msgid "Loading..."
-msgstr "Ladataan…"
+msgstr "Ladataan..."
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
@@ -2359,47 +2359,47 @@ msgstr ""
 "VAROITUS: JÄRJESTELMÄN BIOS-TIEDOSTOJA PUUTTUU, JOTEN PELI EI SAATA TOIMIA OIKEIN.\n"
 "HALUATKO KÄYNNISTÄÄ PELIN SILTI?"
 
-#. Batocera: MENU
+#. Batocera 43.1: MENU
 msgid "menu"
 msgstr "VALIKKO"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "Game time: "
 msgstr "Peliaika: "
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "Favorite: "
 msgstr "Suosikki: "
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "Rating: "
 msgstr "Arvosana: "
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "Released: "
 msgstr "Julkaistu: "
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "Developer: "
 msgstr "Kehittäjä: "
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "Publisher: "
 msgstr "Julkaisija: "
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "Genre: "
 msgstr "Tyylilaji: "
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "Players: "
 msgstr "Pelaajat: "
 
-#. Batocera: Last played
+#. Batocera 43.1: Last played
 msgid "Last played: "
 msgstr "Viimeksi pelattu: "
 
-#. Batocera: Times played
+#. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Kertoja pelattu: "
 
@@ -2415,15 +2415,15 @@ msgstr "SUOSIKKI"
 msgid "RANDOM"
 msgstr "SATUNNAINEN"
 
-#. Batocera: SYSTEM
+#. Batocera 43.1: SYSTEM
 msgid "system"
 msgstr "JÄRJESTELMÄ"
 
-#. Batocera: GAME OPTIONS (HOLD)
+#. Batocera 43.1: GAME OPTIONS (HOLD)
 msgid "game options (hold)"
 msgstr "PELIN ASETUKSET (PIDÄ)"
 
-#. Batocera: OPTIONS
+#. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "ASETUKSET"
 
@@ -2436,29 +2436,29 @@ msgstr "NÄYTÖNSÄÄSTÄJÄ POISTETTU KÄYTÖSTÄ"
 msgid "CHOOSE"
 msgstr "VALITSE"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Tuntematon"
 
-#. Batocera: %d day ago
+#. Batocera 43.1: %d day ago
 msgid "{} day ago"
 msgid_plural "{} days ago"
 msgstr[0] "{} päivä sitten"
 msgstr[1] "{} päivää sitten"
 
-#. Batocera: %d hour ago
+#. Batocera 43.1: %d hour ago
 msgid "{} hour ago"
 msgid_plural "{} hours ago"
 msgstr[0] "{} tunti sitten"
 msgstr[1] "{} tuntia sitten"
 
-#. Batocera: %d minute ago
+#. Batocera 43.1: %d minute ago
 msgid "{} minute ago"
 msgid_plural "{} minutes ago"
 msgstr[0] "{} minuutti sitten"
 msgstr[1] "{} minuuttia sitten"
 
-#. Batocera: %d second ago
+#. Batocera 43.1: %d second ago
 msgid "{} second ago"
 msgid_plural "{} seconds ago"
 msgstr[0] "{} sekuntti sitten"

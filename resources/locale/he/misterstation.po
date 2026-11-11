@@ -47,11 +47,11 @@ msgstr "'ארקייד' אנכי"
 msgid "lightgun games"
 msgstr "משחקי אקדח"
 
-#. Batocera: Added '%s' to '%s'
+#. Batocera 43.1: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "נוספו '{}' ל '{}'"
 
-#. Batocera: Removed '%s' from '%s'
+#. Batocera 43.1: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "הוסרו '{}' מ- '{}'"
 
@@ -115,23 +115,23 @@ msgstr "חיפוש"
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "אין משחק שמתאים לקריטריון."
 
-#. Batocera: Name
+#. Batocera 43.1: Name
 msgid "name"
 msgstr "שם"
 
-#. Batocera: this game's name
+#. Batocera 43.1: this game's name
 msgid "enter game name"
 msgstr ":שם המשחק"
 
-#. Batocera: Description
+#. Batocera 43.1: Description
 msgid "description"
 msgstr "תיאור"
 
-#. Batocera: this game's description
+#. Batocera 43.1: this game's description
 msgid "enter description"
 msgstr ":תיאור"
 
-#. Batocera: Image
+#. Batocera 43.1: Image
 msgid "image"
 msgstr "תמונה"
 
@@ -144,88 +144,88 @@ msgstr "וידאו"
 msgid "enter path to video"
 msgstr "הזן נתיב קובץ לסרטון"
 
-#. Batocera: MARQUEE
+#. Batocera 43.1: MARQUEE
 msgid "marquee"
 msgstr "דגל"
 
-#. Batocera: enter path to logo
+#. Batocera 43.1: enter path to logo
 msgid "enter path to marquee"
 msgstr "הזן נתיב קובץ לסמל"
 
-#. Batocera: Box
+#. Batocera 43.1: Box
 msgid "thumbnail"
 msgstr "אריזה"
 
-#. Batocera: enter path to box
+#. Batocera 43.1: enter path to box
 msgid "enter path to thumbnail"
 msgstr "הזן נתיב קובץ לאריזה"
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "rating"
 msgstr "דירוג"
 
 msgid "enter rating"
 msgstr "הזן דירוג"
 
-#. Batocera: Release date
+#. Batocera 43.1: Release date
 msgid "release date"
 msgstr "תאריך הוצאה"
 
 msgid "enter release date"
 msgstr "הזן תאריך הוצאה"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "developer"
 msgstr "מפתח"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "publisher"
 msgstr "מפרסם"
 
-#. Batocera: this game's publisher
+#. Batocera 43.1: this game's publisher
 msgid "enter game publisher"
 msgstr ":מפרסם המשחק"
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "genre"
 msgstr "ז'אנר"
 
 msgid "enter game genre"
 msgstr "הזן ז'אנר משחקים"
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "players"
 msgstr "שחקנים"
 
-#. Batocera: this game's number of players
+#. Batocera 43.1: this game's number of players
 msgid "enter number of players"
 msgstr "מספר השחקנים למשחק"
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "favorite"
 msgstr "מועדף"
 
-#. Batocera: enter favorite
+#. Batocera 43.1: enter favorite
 msgid "enter favorite off/on"
 msgstr "הזן מועדף"
 
-#. Batocera: HIDDEN
+#. Batocera 43.1: HIDDEN
 msgid "hidden"
 msgstr "מוסתר"
 
-#. Batocera: enter hidden
+#. Batocera 43.1: enter hidden
 msgid "enter hidden off/on"
 msgstr "הזן מוסתר"
 
-#. Batocera: Kidgame
+#. Batocera 43.1: Kidgame
 msgid "kidgame"
 msgstr "משחק ילדים"
 
-#. Batocera: enter kidgame
+#. Batocera 43.1: enter kidgame
 msgid "enter kidgame off/on"
 msgstr "הזן משחק ילדים"
 
-#. Batocera: Play count
+#. Batocera 43.1: Play count
 msgid "play count"
 msgstr "מונה משחק"
 
@@ -241,138 +241,138 @@ msgstr "אמולטור (חַקַּאי)"
 msgid "core"
 msgstr "ליבה"
 
-#. Batocera: FAN ART
+#. Batocera 43.1: FAN ART
 msgid "fan art"
 msgstr "אומנות מעריצים"
 
 msgid "enter path to fan art"
 msgstr "הזן נתיב קובץ לאומנות מעריצים"
 
-#. Batocera: Title shot
+#. Batocera 43.1: Title shot
 msgid "title shot"
 msgstr "התמודדות שיא"
 
 msgid "enter path to title shot"
 msgstr "הזם נתיב קובץ להתמודדות שיא"
 
-#. Batocera: MANUAL
+#. Batocera 43.1: MANUAL
 msgid "manual"
 msgstr "ידני"
 
 msgid "enter path to manual"
 msgstr "הזן נתיב קובץ למדריך"
 
-#. Batocera: Magazine
+#. Batocera 43.1: Magazine
 msgid "magazine"
 msgstr "כתב עת"
 
 msgid "enter path to magazine"
 msgstr "הזן נתיב קובץ לכתב עת"
 
-#. Batocera: Map
+#. Batocera 43.1: Map
 msgid "map"
 msgstr "מפה"
 
 msgid "enter path to map"
 msgstr "הזן נתיב קובץ למפה"
 
-#. Batocera: Cartridge
+#. Batocera 43.1: Cartridge
 msgid "cartridge"
 msgstr "מחסנית"
 
 msgid "enter path to cartridge"
 msgstr "הזן נתיב קובץ למחסנית"
 
-#. Batocera: Alt BoxArt
+#. Batocera 43.1: Alt BoxArt
 msgid "alt boxart"
 msgstr "אמנות אריזה חלופית"
 
 msgid "enter path to alt boxart"
 msgstr "הזן נתיב קובץ לאמנות אריזה חלופית"
 
-#. Batocera: Box backside
+#. Batocera 43.1: Box backside
 msgid "box backside"
 msgstr "אריזה אחורית"
 
 msgid "enter path to box background"
 msgstr "הזן נתיב קובץ לאריזה אחורית"
 
-#. Batocera: WHEEL
+#. Batocera 43.1: WHEEL
 msgid "wheel"
 msgstr "גלגל"
 
 msgid "enter path to wheel"
 msgstr "הזן נתיב קובץ לגלגל"
 
-#. Batocera: Mix
+#. Batocera 43.1: Mix
 msgid "mix"
 msgstr "ערבל"
 
 msgid "enter path to mix"
 msgstr "הזן נתיב קובץ למערבל"
 
-#. Batocera: Game family
+#. Batocera 43.1: Game family
 msgid "game family"
 msgstr "משפחת משחקים"
 
-#. Batocera: Genres
+#. Batocera 43.1: Genres
 msgid "genres"
 msgstr "ז'אנרים"
 
 msgid "enter game genres"
 msgstr "הזן זא'נרי שמחקים"
 
-#. Batocera: Arcade system
+#. Batocera 43.1: Arcade system
 msgid "arcade system"
 msgstr "משחק 'ארקייד'"
 
-#. Batocera: Crc32
+#. Batocera 43.1: Crc32
 msgid "crc32"
 msgstr "Crc32"
 
-#. Batocera: Crc32 checksum
+#. Batocera 43.1: Crc32 checksum
 msgid "crc32 checksum"
 msgstr "Crc32 checksum"
 
-#. Batocera: Md5
+#. Batocera 43.1: Md5
 msgid "md5"
 msgstr "Md5"
 
-#. Batocera: Md5 checksum
+#. Batocera 43.1: Md5 checksum
 msgid "md5 checksum"
 msgstr "Md5 checksum"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "game time"
 msgstr "זמן משחק"
 
 msgid "how long the game has been played in total (seconds)"
 msgstr "זמן משחק כולל"
 
-#. Batocera: Languages
+#. Batocera 43.1: Languages
 msgid "languages"
 msgstr "שפות"
 
 msgid "this game's languages"
 msgstr "שפת המשחק"
 
-#. Batocera: Region
+#. Batocera 43.1: Region
 msgid "region"
 msgstr "איזור"
 
-#. Batocera: Cheevos Hash
+#. Batocera 43.1: Cheevos Hash
 msgid "cheevos hash"
 msgstr "Cheevos Hash"
 
-#. Batocera: Cheevos checksum
+#. Batocera 43.1: Cheevos checksum
 msgid "cheevos checksum"
 msgstr "Cheevos checksum"
 
-#. Batocera: Cheevos Game ID
+#. Batocera 43.1: Cheevos Game ID
 msgid "cheevos game id"
 msgstr "זהות משחק Cheevos"
 
-#. Batocera: Screenscraper Game ID
+#. Batocera 43.1: Screenscraper Game ID
 msgid "screenscraper game id"
 msgstr "Screenscraper זהות משחק"
 
@@ -394,7 +394,7 @@ msgstr "ביצוע צילום מסך אוטומטי בעת זכייה בהישג
 msgid "PLEASE WAIT"
 msgstr "נא להמתין"
 
-#. Batocera: COLLECTIONS
+#. Batocera 43.1: COLLECTIONS
 msgid "Collections"
 msgstr "אוספים"
 
@@ -413,23 +413,23 @@ msgstr "אישור"
 msgid "CLOSE"
 msgstr "סגור"
 
-#. Batocera: RATING
+#. Batocera 43.1: RATING
 msgid "RATING:"
 msgstr "דירוג:"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "DEVELOPER:"
 msgstr "מפתח:"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "PUBLISHER:"
 msgstr "מפרסם:"
 
-#. Batocera: GENRE
+#. Batocera 43.1: GENRE
 msgid "GENRE:"
 msgstr "ז'אנר:"
 
-#. Batocera: PLAYERS
+#. Batocera 43.1: PLAYERS
 msgid "PLAYERS:"
 msgstr "שחקנים:"
 
@@ -439,7 +439,7 @@ msgstr "מוריד"
 msgid "BACK"
 msgstr "הקודם"
 
-#. Batocera: BACK
+#. Batocera 43.1: BACK
 msgid "back"
 msgstr "הקודם"
 
@@ -452,22 +452,22 @@ msgstr "לא נמצא התקן בלו-טות'"
 msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
 msgstr "התקן בלו-טות' נמחק."
 
-#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
 msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
 msgstr "האם אתה בטוח שאתה רוצה למחוק את '{}'?"
 
-#. Batocera: REMOVE
+#. Batocera 43.1: REMOVE
 msgid "remove"
 msgstr "הסרה"
 
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "הצמדת בתקן בלו-טות'"
 
-#. Batocera: CANCEL
+#. Batocera 43.1: CANCEL
 msgid "cancel"
 msgstr "ביטול"
 
-#. Batocera: PAIR
+#. Batocera 43.1: PAIR
 msgid "pair"
 msgstr "חבר"
 
@@ -516,7 +516,7 @@ msgstr "מיון אוספים ומערכת"
 msgid "SORT SYSTEMS"
 msgstr "מיון מערכות"
 
-#. Batocera: never
+#. Batocera 43.1: never
 msgid "NEVER"
 msgstr "אף פעם"
 
@@ -571,7 +571,7 @@ msgstr "הצגת פעילות בקר"
 msgid "SHOW CONTROLLER BATTERY LEVEL"
 msgstr "הצגת רמת סוללה לבקר"
 
-#. Batocera: P%i'S CONTROLLER
+#. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "שלטי P{}' "
 
@@ -590,34 +590,34 @@ msgstr "רגיל"
 msgid "IN GAME ONLY"
 msgstr "במשחק בלבד"
 
-#. Batocera: white
+#. Batocera 43.1: white
 msgid "WHITE"
 msgstr "לבן"
 
-#. Batocera: red
+#. Batocera 43.1: red
 msgid "RED"
 msgstr "אדום"
 
-#. Batocera: green
+#. Batocera 43.1: green
 msgid "GREEN"
 msgstr "ירוק"
 
-#. Batocera: blue
+#. Batocera 43.1: blue
 msgid "BLUE"
 msgstr "כחול"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "לא ידוע"
 
 msgid "EMULATOR SETTINGS"
 msgstr "הגדרות אמולטור (חַקַּאי)"
 
-#. Batocera: Core
+#. Batocera 43.1: Core
 msgid "CORE"
 msgstr "ליבה"
 
-#. Batocera: Emulator
+#. Batocera 43.1: Emulator
 msgid "EMULATOR"
 msgstr "אמולטור (חַקַּאי)"
 
@@ -666,38 +666,38 @@ msgstr "סייר קבצים"
 msgid "RESET"
 msgstr "איפוס"
 
-#. Batocera: RESET
+#. Batocera 43.1: RESET
 msgid "reset"
 msgstr "איפוס"
 
-#. Batocera: CLOSE
+#. Batocera 43.1: CLOSE
 msgid "close"
 msgstr "סגור"
 
-#. Batocera: PARENT FOLDER
+#. Batocera 43.1: PARENT FOLDER
 msgid "parent folder"
 msgstr "תיקיית אם"
 
-#. Batocera: SCREENSHOTS FOLDER
+#. Batocera 43.1: SCREENSHOTS FOLDER
 msgid "screenshots folder"
 msgstr "תיקיית צילומי מסך"
 
-#. Batocera: SELECT
+#. Batocera 43.1: SELECT
 msgid "select"
 msgstr "בחירה"
 
 msgid "LAUNCH"
 msgstr "הפעל"
 
-#. Batocera: LAUNCH
+#. Batocera 43.1: LAUNCH
 msgid "launch"
 msgstr "הפעל"
 
-#. Batocera: REMOVE FROM %s
+#. Batocera 43.1: REMOVE FROM %s
 msgid "REMOVE FROM {}"
 msgstr "הסר מ- {}"
 
-#. Batocera: ADD TO %s
+#. Batocera 43.1: ADD TO %s
 msgid "ADD TO {}"
 msgstr "הוסף אל {}"
 
@@ -726,7 +726,7 @@ msgid "NO GAMES FOUND"
 msgstr "לא נמצאו משחקים"
 
 msgid "FIND SIMILAR GAMES..."
-msgstr "מציאת משחקים דומים…"
+msgstr "מציאת משחקים דומים..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "?האם אתה בטוח שאתה רוצה למחוק פריט זה"
@@ -758,7 +758,7 @@ msgid "COLLECTIONS"
 msgstr "אוספים"
 
 msgid "ADD TO CUSTOM COLLECTION..."
-msgstr "הוסף לאוסף מותאם אישית…"
+msgstr "הוסף לאוסף מותאם אישית..."
 
 msgid "DELETE COLLECTION"
 msgstr "מחיקת אוסף"
@@ -778,7 +778,7 @@ msgstr "ערוך METADATA של משחק זה"
 msgid "VIEW PAD TO KEYBOARD INFORMATION"
 msgstr "צפייה במידע משטח למקלדת"
 
-#. Batocera: ADVANCED GAME OPTIONS
+#. Batocera 43.1: ADVANCED GAME OPTIONS
 msgid "advanced game options"
 msgstr "אפשרויות משחק מתקדמות"
 
@@ -788,7 +788,7 @@ msgstr "חזרה"
 msgid "INPUT"
 msgstr "קלט"
 
-#. Batocera: SEARCH
+#. Batocera 43.1: SEARCH
 msgid "search"
 msgstr "חיפוש"
 
@@ -825,7 +825,7 @@ msgstr "מסננים אחרים"
 msgid "SELECT RANDOM GAME"
 msgstr "בחירת משחק אקראית"
 
-#. Batocera: LAUNCH SCREENSAVER
+#. Batocera 43.1: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
 msgstr "הפעלת שומר מסך"
 
@@ -850,14 +850,14 @@ msgstr "אוסף מותאם אישית"
 msgid "FILTER GAMES BY TEXT"
 msgstr "סינון משחקים לפי טקסט"
 
-#. Batocera: START SCREENSAVER AFTER
+#. Batocera 43.1: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
-msgstr "התחל שומר מסך לאחר…"
+msgstr "התחל שומר מסך לאחר..."
 
 msgid "SCREENSAVER CONTROLS"
 msgstr "בקרה על שומר מסך"
 
-#. Batocera: SCREENSAVER TYPE
+#. Batocera 43.1: SCREENSAVER TYPE
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "סוג שומר המסך"
 
@@ -876,14 +876,14 @@ msgstr "מצגת"
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "הפסקת מוזיקה בשומר מסך"
 
-#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+#. Batocera 43.1: RANDOM VIDEO SCREENSAVER SETTINGS
 msgid "VIDEO SCREENSAVER SETTINGS"
 msgstr "הגדרות סרטון אקראי בשומר מסך"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "הגדרות מצגת שומר מסך"
 
-#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+#. Batocera 43.1: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "הגדרות מצגת שומר מסך"
 
@@ -983,7 +983,7 @@ msgstr "SCRAPER"
 msgid "SOUND SETTINGS"
 msgstr "הגדרות צליל ושמע"
 
-#. Batocera: USER INTERFACE SETTINGS
+#. Batocera 43.1: USER INTERFACE SETTINGS
 msgid "UI SETTINGS"
 msgstr "הגדרות ממשק משתמש"
 
@@ -1062,18 +1062,18 @@ msgstr "עזרה במסך משחק (ON-SCREEN HELP)"
 msgid "VRAM LIMIT"
 msgstr "מגבלת VRAM"
 
-#. Batocera: POWER SAVING MODE
+#. Batocera 43.1: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "מצב חיסכון בסוללה"
 
-#. Batocera: DISABLED
+#. Batocera 43.1: DISABLED
 msgid "disabled"
 msgstr "מבוטל"
 
 msgid "default"
 msgstr "ברירת מחדל"
 
-#. Batocera: ENHANCED
+#. Batocera 43.1: ENHANCED
 msgid "enhanced"
 msgstr "משופר"
 
@@ -1170,23 +1170,23 @@ msgstr "גישה מהירה "
 msgid "LAUNCH SCREENSAVER"
 msgstr "הפעלת שומר מסך"
 
-#. Batocera: CHOOSE
+#. Batocera 43.1: CHOOSE
 msgid "choose"
 msgstr "בחירה"
 
-#. Batocera: Genres
+#. Batocera 43.1: Genres
 msgid "GENRES"
 msgstr "ז'אנרים"
 
-#. Batocera: SCRAPE
+#. Batocera 43.1: SCRAPE
 msgid "scrape"
 msgstr "SCRAPE"
 
-#. Batocera: SAVE
+#. Batocera 43.1: SAVE
 msgid "save"
 msgstr "שמירה"
 
-#. Batocera: DELETE
+#. Batocera 43.1: DELETE
 msgid "delete"
 msgstr "מחיקה"
 
@@ -1250,18 +1250,18 @@ msgstr "אינדקס משחקים"
 msgid "ALL"
 msgstr "הכל"
 
-#. Batocera: OK
+#. Batocera 43.1: OK
 msgid "ok"
 msgstr "אישור"
 
-#. Batocera: %d%% (%d of %d)
+#. Batocera 43.1: %d%% (%d of %d)
 msgid "{}% ({} of {})"
 msgstr "{}% ({} מתוך {})"
 
 msgid "Rank"
 msgstr "דירוג"
 
-#. Batocera: VIEW DETAILS
+#. Batocera 43.1: VIEW DETAILS
 msgid "view details"
 msgstr "צפייה בפרטים"
 
@@ -1286,7 +1286,7 @@ msgstr "התחל שמירה אוטומטית חדשה"
 msgid "AUTO SAVE"
 msgstr "שמירה אוטומטית"
 
-#. Batocera: COPY TO FREE SLOT
+#. Batocera 43.1: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "העתק לחריץ פנוי"
 
@@ -1350,15 +1350,15 @@ msgstr "שם מקוצר"
 msgid "COMMUNITY RATING"
 msgstr "דירוג קהילה"
 
-#. Batocera: video
+#. Batocera 43.1: video
 msgid "VIDEO"
 msgstr "וידאו"
 
-#. Batocera: Box backside
+#. Batocera 43.1: Box backside
 msgid "BOX BACKSIDE"
 msgstr "אריזה אחורית"
 
-#. Batocera: Map
+#. Batocera 43.1: Map
 msgid "MAP"
 msgstr "מפה"
 
@@ -1374,7 +1374,7 @@ msgstr "מקור"
 msgid "FILTERS"
 msgstr "סינון"
 
-#. Batocera: START
+#. Batocera 43.1: START
 msgid "start"
 msgstr "התחלה"
 
@@ -1384,7 +1384,7 @@ msgstr "השתמש בדגל במידע על משחק"
 msgid "systems"
 msgstr "מערכות"
 
-#. Batocera: USE CUSTOM IMAGES
+#. Batocera 43.1: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "שימוש בתמונות מותאמות אישית"
 
@@ -1478,7 +1478,7 @@ msgstr "מותקן"
 msgid "Available"
 msgstr "זמין"
 
-#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+#. Batocera 43.1: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' נוסף לתור הורדות"
 
@@ -1491,7 +1491,7 @@ msgstr "נמצא כעת בתור הורדות"
 msgid "CURRENT THEME"
 msgstr "ערכת נושא נוכחית"
 
-#. Batocera: VIDEO DURATION (SECS)
+#. Batocera 43.1: VIDEO DURATION (SECS)
 msgid "SWAP VIDEO AFTER (SECS)"
 msgstr "זמן הוידיאו(שניות)"
 
@@ -1501,19 +1501,19 @@ msgstr "שימוש בנגן OMX לשומר מסך"
 msgid "start & end"
 msgstr "התחלה וסיום"
 
-#. Batocera: SHOW GAME INFO
+#. Batocera 43.1: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "הצגת מידע על משחק"
 
-#. Batocera: MUTE VIDEO AUDIO
+#. Batocera 43.1: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "השתקת צלילים בסרטון"
 
-#. Batocera: MEDIUM
+#. Batocera 43.1: MEDIUM
 msgid "medium"
 msgstr "בינוני"
 
-#. Batocera: LEFT
+#. Batocera 43.1: LEFT
 msgid "left"
 msgstr "שמאל"
 
@@ -1529,7 +1529,7 @@ msgstr "לא נמצאו רשתות אלחוטיות"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "סורק רשתות אלחוטיות"
 
-#. Batocera: REFRESH
+#. Batocera 43.1: REFRESH
 msgid "refresh"
 msgstr "ריענון"
 
@@ -1800,7 +1800,7 @@ msgstr "מצב חיסכון בסוללה"
 msgid "ENHANCED"
 msgstr "משופר"
 
-#. Batocera: instant
+#. Batocera 43.1: instant
 msgid "INSTANT"
 msgstr "מיידי"
 
@@ -1861,7 +1861,7 @@ msgstr "אין עדכון זמין"
 msgid "REALLY UPDATE?"
 msgstr "באמת לעדכן ?"
 
-#. Batocera: UPDATING %s
+#. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"
 msgstr "מעדכן {}"
 
@@ -1874,19 +1874,19 @@ msgstr "הפעל מחדש בכדי להחיל הגדרות"
 msgid "KEYBOARD"
 msgstr "מקלדת"
 
-#. Batocera: PLEASE WAIT
+#. Batocera 43.1: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "נא להמתין..."
 
-#. Batocera: Searching
+#. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "מחפש..."
 
-#. Batocera: Battery
+#. Batocera 43.1: Battery
 msgid "BATTERY"
 msgstr "סוללה"
 
-#. Batocera: Temperature
+#. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "טמפרטורה"
 
@@ -1897,19 +1897,19 @@ msgstr "קלט"
 msgid "ENABLE WI-FI"
 msgstr "הפוך WI-FI לזמין"
 
-#. Batocera: SEARCHING WI-FI NETWORKS
+#. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "סורק רשתות אלחוטיות..."
 
-#. Batocera: Loading...
+#. Batocera 43.1: Loading...
 msgid "LOADING..."
-msgstr "טוען…"
+msgstr "טוען..."
 
-#. Batocera: Installed
+#. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "מותקן"
 
-#. Batocera: Allow public web access API using %s
+#. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Allow public web access API using {}"
 
@@ -1922,54 +1922,54 @@ msgstr "חיפוש מהיר"
 msgid "CONFIGURATION"
 msgstr "תצורה"
 
-#. Batocera: QUICK ACCESS
+#. Batocera 43.1: QUICK ACCESS
 msgid "quick access"
 msgstr "גישה מהירה "
 
-#. Batocera: NETPLAY
+#. Batocera 43.1: NETPLAY
 msgid "netplay"
 msgstr "NETPLAY"
 
-#. Batocera: FILES
+#. Batocera 43.1: FILES
 msgid "files"
 msgstr "קבצים"
 
 msgid "Loading..."
-msgstr "טוען…"
+msgstr "טוען..."
 
-#. Batocera: MENU
+#. Batocera 43.1: MENU
 msgid "menu"
 msgstr "תפריט"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "Game time: "
 msgstr "זמן משחק: "
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "Favorite: "
 msgstr "מועדף: "
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "Rating: "
 msgstr "דירוג: "
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "Developer: "
 msgstr "מפתח: "
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "Publisher: "
 msgstr "מפרסם: "
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "Genre: "
 msgstr "ז'אנר: "
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "Players: "
 msgstr "שחקנים: "
 
-#. Batocera: Last played
+#. Batocera 43.1: Last played
 msgid "Last played: "
 msgstr "משחק אחרון: "
 
@@ -1982,18 +1982,18 @@ msgstr "מועדף"
 msgid "RANDOM"
 msgstr "אקראי"
 
-#. Batocera: SYSTEM
+#. Batocera 43.1: SYSTEM
 msgid "system"
 msgstr "מערכת"
 
-#. Batocera: OPTIONS
+#. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "אפשרויות"
 
 msgid "CHOOSE"
 msgstr "בחירה"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "לא ידוע"
 
@@ -2003,7 +2003,7 @@ msgstr "בחר הכל"
 msgid "select all"
 msgstr "בחר הכל"
 
-#. Batocera: EDIT
+#. Batocera 43.1: EDIT
 msgid "edit"
 msgstr "עריכה"
 

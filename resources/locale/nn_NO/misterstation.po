@@ -8,11 +8,11 @@ msgstr ""
 "Language: nn_NO\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-#. Batocera: Last played
+#. Batocera 43.1: Last played
 msgid "last played"
 msgstr "Sist spilt"
 
-#. Batocera: RETROACHIEVEMENTS
+#. Batocera 43.1: RETROACHIEVEMENTS
 msgid "RetroAchievements"
 msgstr "RETROUTMERKELSER"
 
@@ -25,21 +25,21 @@ msgstr "SLUTT"
 msgid "GENRE"
 msgstr "SJANGER"
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "PLAYERS"
 msgstr "Spillere"
 
 msgid "RATING"
 msgstr "RANGERING"
 
-#. Batocera: Hidden
+#. Batocera 43.1: Hidden
 msgid "HIDDEN"
 msgstr "Skjult"
 
 msgid "LANGUAGE"
 msgstr "SPRÅK"
 
-#. Batocera: Region
+#. Batocera 43.1: Region
 msgid "REGION"
 msgstr "Region"
 
@@ -49,67 +49,67 @@ msgstr "SØK"
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "INGEN SPILL MATCHER DISSE KRITERIENE"
 
-#. Batocera: Name
+#. Batocera 43.1: Name
 msgid "name"
 msgstr "Navn"
 
-#. Batocera: Description
+#. Batocera 43.1: Description
 msgid "description"
 msgstr "Beskrivelse"
 
-#. Batocera: Image
+#. Batocera 43.1: Image
 msgid "image"
 msgstr "Bilde"
 
 msgid "enter path to image"
 msgstr "skriv inn bildets sti"
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "rating"
 msgstr "Vurdering"
 
 msgid "enter rating"
 msgstr "skriv inn rangering"
 
-#. Batocera: Release date
+#. Batocera 43.1: Release date
 msgid "release date"
 msgstr "Utgivelsesdato"
 
 msgid "enter release date"
 msgstr "skriv inn utgivelsesdato"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "developer"
 msgstr "Utvikler"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "publisher"
 msgstr "Utgiver"
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "genre"
 msgstr "Sjanger"
 
 msgid "enter game genre"
 msgstr "skriv inn spill sjanger"
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "players"
 msgstr "Spillere"
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "favorite"
 msgstr "Favoritt"
 
-#. Batocera: enter favorite
+#. Batocera 43.1: enter favorite
 msgid "enter favorite off/on"
 msgstr "skriv inn favoritt"
 
-#. Batocera: Hidden
+#. Batocera 43.1: Hidden
 msgid "hidden"
 msgstr "Skjult"
 
-#. Batocera: Play count
+#. Batocera 43.1: Play count
 msgid "play count"
 msgstr "Ganger spilt"
 
@@ -119,15 +119,15 @@ msgstr "skriv inn antall ganger spilt"
 msgid "enter last played date"
 msgstr "skriv inn siste gang spilt"
 
-#. Batocera: Emulator
+#. Batocera 43.1: Emulator
 msgid "emulator"
 msgstr "Emulator"
 
-#. Batocera: Core
+#. Batocera 43.1: Core
 msgid "core"
 msgstr "Kjerne"
 
-#. Batocera: Region
+#. Batocera 43.1: Region
 msgid "region"
 msgstr "Region"
 
@@ -143,32 +143,32 @@ msgstr "OK"
 msgid "CLOSE"
 msgstr "LUKK"
 
-#. Batocera: RATING
+#. Batocera 43.1: RATING
 msgid "RATING:"
 msgstr "RANGERING:"
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "RELEASED:"
 msgstr "Utgitt:"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "DEVELOPER:"
 msgstr "Utvikler:"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "PUBLISHER:"
 msgstr "Utgiver:"
 
-#. Batocera: GENRE
+#. Batocera 43.1: GENRE
 msgid "GENRE:"
 msgstr "SJANGER:"
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "PLAYERS:"
 msgstr "Spillere:"
 
 msgid "WORKING..."
-msgstr "ARBEIDER…"
+msgstr "ARBEIDER..."
 
 msgid "NO GAMES FOUND - SKIP"
 msgstr "INGEN SPILL FUNNET - HOPP OVER"
@@ -182,18 +182,18 @@ msgstr "HOPP OVER"
 msgid "SEARCH FOR"
 msgstr "SØK ETTER"
 
-#. Batocera: ACCEPT RESULT
+#. Batocera 43.1: ACCEPT RESULT
 msgid "accept result"
 msgstr "AKSEPTER RESULTAT"
 
 msgid "BACK"
 msgstr "TILBAKE"
 
-#. Batocera: BACK
+#. Batocera 43.1: BACK
 msgid "back"
 msgstr "TILBAKE"
 
-#. Batocera: CANCEL
+#. Batocera 43.1: CANCEL
 msgid "cancel"
 msgstr "Avbryt"
 
@@ -203,7 +203,7 @@ msgstr "VALG"
 msgid "NO"
 msgstr "NEI"
 
-#. Batocera: never
+#. Batocera 43.1: never
 msgid "NEVER"
 msgstr "aldri"
 
@@ -213,11 +213,11 @@ msgstr "KONTROLL INSTILLINGER"
 msgid "AUTO"
 msgstr "AUTO"
 
-#. Batocera: Core
+#. Batocera 43.1: Core
 msgid "CORE"
 msgstr "Kjerne"
 
-#. Batocera: Emulator
+#. Batocera 43.1: Emulator
 msgid "EMULATOR"
 msgstr "Emulator"
 
@@ -239,18 +239,18 @@ msgstr "FJERN NOVERANDE SONG FRÅ SPELELISTA MED FAVORITTAR"
 msgid "SAVE CURRENT SONG TO THE FAVORITES PLAYLIST"
 msgstr "LAGRE NOVERANDE SONG I SPELELISTA MED FAVORITTAR"
 
-#. Batocera: CLOSE
+#. Batocera 43.1: CLOSE
 msgid "close"
 msgstr "LUKK"
 
-#. Batocera: SELECT
+#. Batocera 43.1: SELECT
 msgid "select"
 msgstr "VELG"
 
 msgid "LAUNCH"
 msgstr "START"
 
-#. Batocera: LAUNCH
+#. Batocera 43.1: LAUNCH
 msgid "launch"
 msgstr "START"
 
@@ -266,53 +266,53 @@ msgstr "ENDRE DETTE SPILLETS METADATA"
 msgid "INPUT"
 msgstr "INNDATA"
 
-#. Batocera: SEARCH
+#. Batocera 43.1: SEARCH
 msgid "search"
 msgstr "SØK"
 
 msgid "SYSTEMS"
 msgstr "KONSOLLER"
 
-#. Batocera: FILENAME, ASCENDING
+#. Batocera 43.1: FILENAME, ASCENDING
 msgid "name, ascending"
 msgstr "FILNAVN, STIGENDE"
 
-#. Batocera: FILENAME, DESCENDING
+#. Batocera 43.1: FILENAME, DESCENDING
 msgid "name, descending"
 msgstr "FILNAVN, SYNKENDE"
 
-#. Batocera: RATING, ASCENDING
+#. Batocera 43.1: RATING, ASCENDING
 msgid "rating, ascending"
 msgstr "RANGERING, STIGENDE"
 
-#. Batocera: RATING, DESCENDING
+#. Batocera 43.1: RATING, DESCENDING
 msgid "rating, descending"
 msgstr "RANGERING, SYNKENDE"
 
-#. Batocera: TIMES PLAYED, ASCENDING
+#. Batocera 43.1: TIMES PLAYED, ASCENDING
 msgid "times played, ascending"
 msgstr "MEST SPILT"
 
-#. Batocera: TIMES PLAYED, DESCENDING
+#. Batocera 43.1: TIMES PLAYED, DESCENDING
 msgid "times played, descending"
 msgstr "MINST SPILT"
 
-#. Batocera: LAST PLAYED, ASCENDING
+#. Batocera 43.1: LAST PLAYED, ASCENDING
 msgid "last played, ascending"
 msgstr "SIST SPILT"
 
-#. Batocera: LAST PLAYED, DESCENDING
+#. Batocera 43.1: LAST PLAYED, DESCENDING
 msgid "last played, descending"
 msgstr "LENGST SIDEN SPILT"
 
 msgid "SORT GAMES BY"
 msgstr "SORTER SPILL ETTER"
 
-#. Batocera: START SCREENSAVER AFTER
+#. Batocera 43.1: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
 msgstr "SKJERMSPARER ETTER"
 
-#. Batocera: SCREENSAVER TYPE
+#. Batocera 43.1: SCREENSAVER TYPE
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "SKJERMSPARER OPPFØRSEL"
 
@@ -370,7 +370,7 @@ msgstr "SYSTEM VOLUM"
 msgid "QUICK SYSTEM SELECT"
 msgstr "RASKT PLATTFORM VALG"
 
-#. Batocera: AUTO
+#. Batocera 43.1: AUTO
 msgid "auto"
 msgstr "AUTO"
 
@@ -407,26 +407,26 @@ msgstr "VIL DU VIRKELIG SLÅ AV UTEN Å LAGRE METADATA?"
 msgid "FAST SHUTDOWN SYSTEM"
 msgstr "RASK AVSLUTTING"
 
-#. Batocera: CHOOSE
+#. Batocera 43.1: CHOOSE
 msgid "choose"
 msgstr "VELG"
 
 msgid "EDIT METADATA"
 msgstr "ENDRE METADATA"
 
-#. Batocera: SCRAPE
+#. Batocera 43.1: SCRAPE
 msgid "scrape"
 msgstr "SØK"
 
-#. Batocera: SAVE
+#. Batocera 43.1: SAVE
 msgid "save"
 msgstr "LAGRE"
 
-#. Batocera: DELETE
+#. Batocera 43.1: DELETE
 msgid "delete"
 msgstr "SLETT"
 
-#. Batocera: OK
+#. Batocera 43.1: OK
 msgid "ok"
 msgstr "OK"
 
@@ -436,19 +436,19 @@ msgstr "BRUKERNAVN"
 msgid "PASSWORD"
 msgstr "PASSORD"
 
-#. Batocera: NONE
+#. Batocera 43.1: NONE
 msgid "none"
 msgstr "INGEN"
 
-#. Batocera: START
+#. Batocera 43.1: START
 msgid "start"
 msgstr "START"
 
-#. Batocera: SYSTEMS
+#. Batocera 43.1: SYSTEMS
 msgid "systems"
 msgstr "KONSOLLER"
 
-#. Batocera: LEFT
+#. Batocera 43.1: LEFT
 msgid "left"
 msgstr "VENSTRE"
 
@@ -540,55 +540,55 @@ msgstr "INNDATA"
 msgid "ENABLE WI-FI"
 msgstr "AKTIVER WI-FI"
 
-#. Batocera: MENU
+#. Batocera 43.1: MENU
 msgid "menu"
 msgstr "MENY"
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "Favorite: "
 msgstr "Favoritt: "
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "Rating: "
 msgstr "Vurdering: "
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "Released: "
 msgstr "Utgitt: "
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "Developer: "
 msgstr "Utvikler: "
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "Publisher: "
 msgstr "Utgiver: "
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "Genre: "
 msgstr "Sjanger: "
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "Players: "
 msgstr "Spillere: "
 
-#. Batocera: Last played
+#. Batocera 43.1: Last played
 msgid "Last played: "
 msgstr "Sist spilt: "
 
-#. Batocera: Times played
+#. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Ganger spilt: "
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "FAVORITE"
 msgstr "Favoritt"
 
-#. Batocera: SYSTEM
+#. Batocera 43.1: SYSTEM
 msgid "system"
 msgstr "SYSTEM"
 
-#. Batocera: OPTIONS
+#. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "VALG"
 
@@ -601,23 +601,23 @@ msgstr "VELG ALLE"
 msgid "SELECT NONE"
 msgstr "VELG INGEN"
 
-#. Batocera: CHANGE
+#. Batocera 43.1: CHANGE
 msgid "change"
 msgstr "ENDRE"
 
-#. Batocera: SELECT ALL
+#. Batocera 43.1: SELECT ALL
 msgid "select all"
 msgstr "VELG ALLE"
 
-#. Batocera: SELECT NONE
+#. Batocera 43.1: SELECT NONE
 msgid "select none"
 msgstr "VELG INGEN"
 
-#. Batocera: MOVE CURSOR
+#. Batocera 43.1: MOVE CURSOR
 msgid "move cursor"
 msgstr "FLYTT MUSEPEKER"
 
-#. Batocera: EDIT
+#. Batocera 43.1: EDIT
 msgid "edit"
 msgstr "ENDRE"
 
@@ -633,7 +633,7 @@ msgstr "HOLD EN KNAPP PÅ ENHETEN DIN FOR Å KONFIGUERE DEN."
 msgid "CONFIGURING"
 msgstr "KONFIGUERER"
 
-#. Batocera: GAMEPAD %i
+#. Batocera 43.1: GAMEPAD %i
 msgid "GAMEPAD {}"
 msgstr "KONTROLLER {}"
 
@@ -649,7 +649,7 @@ msgstr "TRYKK HVA SOM HELST"
 msgid "ALREADY TAKEN"
 msgstr "ALLEREDE OPPTATT"
 
-#. Batocera: DISCARD CHANGES
+#. Batocera 43.1: DISCARD CHANGES
 msgid "discard changes"
 msgstr "FORKAST ENDRINGER"
 

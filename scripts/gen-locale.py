@@ -22,10 +22,10 @@ menus use); a checkout of another commit is an error. It:
    in the same place); a message found nowhere stays untranslated;
    both checkouts are looked in: the one whose msgid is the closest to the
    message wins (the same text, then the same ignoring case, then the
-   map), 703116c6a's when both are as close (its translators' work is the
-   newer; 43.1's for the messages of `PREFER_43`, screens ported from
-   43.1), so a message the port words as 43.1 does takes 43.1's
-   translation where 703116c6a only has a reworded msgid;
+   map), 43.1's when both are as close (the owner's decision: Batocera
+   43.1's wording, the cabinet's, in every language), so a message the
+   port words as 43.1 does takes 43.1's translation where 703116c6a only
+   has a reworded msgid, and 703116c6a's is kept where 43.1 has none;
    a message with a context (`tr_ctx`) the extra file translates takes
    that translation (Batocera has no such context);
    MiSTerStation's name: a message naming MiSTerStation is found as
@@ -84,25 +84,12 @@ LANGS = ['ar', 'ca', 'cs_CZ', 'cy_GB', 'de', 'el', 'en_GB', 'es', 'es_MX',
 CHECKOUTS = [('703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52', '703116c6a'),
              ('2c29a330e487210a7d51ad2650bb7b280ea44c86', '43.1')]
 
-# The messages whose 43.1 translation wins when both checkouts translate
-# the same msgid: the screens ported from Batocera 43.1 (its scraper
-# screen, the view options' text filter) show what a Batocera 43.1
-# installation shows (FILTRER LES JEUX PAR NOM, SCRAPER LES JEUX,
-# SYSTÈMES...), compared on the owner's cabinet.
-PREFER_43 = frozenset([
-    'FILTER GAMES BY TEXT',
-    'GAMES TO SCRAPE FOR',
-    'GAMES MISSING ANY MEDIA',
-    'GAMES MISSING ALL MEDIA',
-    'SYSTEMS INCLUDED',
-    'COMMUNITY RATING',
-    'HD WHEEL',
-    'MIX V1',
-    'MIX V2',
-    'SCREENSHOT',
-    'TITLE SCREENSHOT',
-    'FAN ART',
-])
+# The owner's decision (2026-11-11): Batocera 43.1's wording everywhere.
+# When both checkouts translate a message with an equally close msgid,
+# 43.1's translation wins, in every language: the UI reads as the
+# cabinet's Batocera 43.1 does. 703116c6a's is kept where 43.1 has none or
+# only a farther msgid.
+PREFERRED_CHECKOUT = 1
 
 
 def check_commit(path, commit):
@@ -705,16 +692,16 @@ def main():
     for lang in LANGS:
         extra, extra_nplurals = load_extra(lang)
         sources = [load_batocera(checkout, lang) for checkout, _ in checkouts]
-        # the button names of the input configuration: HEAD's, then 43.1's
+        # the button names of the input configuration: 43.1's, then HEAD's
         joystick = {}
-        for src in sources:
+        for src in [sources[PREFERRED_CHECKOUT]] + sources:
             for k, v in src['joystick'].items():
                 joystick.setdefault(k, v)
 
         def find(mid, plural):
             """The Batocera entry translating `mid` and its source (0: HEAD,
             1: 43.1), or (None, None): the closest msgid wins (`rank`),
-            HEAD's when both match as closely (43.1's for `PREFER_43`)."""
+            43.1's when both match as closely (`PREFERRED_CHECKOUT`)."""
             found = []
             for i, src in enumerate(sources):
                 e, rank = find_in(src, mid, manual)
@@ -722,9 +709,8 @@ def main():
                     found.append((rank, i, e))
             if not found:
                 return None, None
-            # HEAD's when both match as closely, 43.1's for PREFER_43
-            prefer_43 = mid in PREFER_43
-            rank, i, e = min(found, key=lambda f: (f[0], -f[1] if prefer_43 else f[1]))
+            # 43.1's when both match as closely
+            rank, i, e = min(found, key=lambda f: (f[0], f[1] != PREFERRED_CHECKOUT))
             return e, i
 
         plural_forms = None

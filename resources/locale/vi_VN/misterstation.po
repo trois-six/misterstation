@@ -56,11 +56,11 @@ msgstr "trò chơi bi lăn"
 msgid "spinner games"
 msgstr "trò chơi xoay"
 
-#. Batocera: Added '%s' to '%s'
+#. Batocera 43.1: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Đã thêm '{}' vào '{}'"
 
-#. Batocera: Removed '%s' from '%s'
+#. Batocera 43.1: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "Đã xóa '{}' từ '{}'"
 
@@ -106,7 +106,7 @@ msgstr "TRÌNH GIẢ LẬP BỊ THIẾU"
 msgid "CORE IS MISSING"
 msgstr "LÕI BỊ THIẾU"
 
-#. Batocera: UKNOWN ERROR
+#. Batocera 43.1: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "LỖI KHÔNG XÁC ĐỊNH"
 
@@ -167,7 +167,7 @@ msgstr "BI LĂN"
 msgid "SPINNER"
 msgstr "XOAY"
 
-#. Batocera: PUBLISHER/DEVELOPER
+#. Batocera 43.1: PUBLISHER/DEVELOPER
 msgid "PUBLISHER / DEVELOPER"
 msgstr "NHÀ SẢN XUẤT/NGƯỜI PHÁT TRIỂN"
 
@@ -180,23 +180,23 @@ msgstr "HASHING TRÒ CHƠI ĐANG CHẠY. BẠN CÓ MUỐN DỪNG LẠI KHÔNG?"
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "KHÔNG CÓ TRÒ CHƠI PHÙ HỢP VỚI TIÊU CHÍ ĐÓ."
 
-#. Batocera: Name
+#. Batocera 43.1: Name
 msgid "name"
 msgstr "Tên"
 
-#. Batocera: this game's name
+#. Batocera 43.1: this game's name
 msgid "enter game name"
 msgstr "tên của trò chơi này"
 
-#. Batocera: Description
+#. Batocera 43.1: Description
 msgid "description"
 msgstr "Mô tả"
 
-#. Batocera: this game's description
+#. Batocera 43.1: this game's description
 msgid "enter description"
 msgstr "mô tả của trò chơi này"
 
-#. Batocera: Image
+#. Batocera 43.1: Image
 msgid "image"
 msgstr "Hình ảnh"
 
@@ -209,92 +209,92 @@ msgstr "video"
 msgid "enter path to video"
 msgstr "nhập đường dẫn đến Video"
 
-#. Batocera: MARQUEE
+#. Batocera 43.1: MARQUEE
 msgid "marquee"
 msgstr "MARQUEE"
 
-#. Batocera: enter path to logo
+#. Batocera 43.1: enter path to logo
 msgid "enter path to marquee"
 msgstr "nhập đường dẫn đến Logo"
 
-#. Batocera: Box
+#. Batocera 43.1: Box
 msgid "thumbnail"
 msgstr "Hộp"
 
-#. Batocera: enter path to box
+#. Batocera 43.1: enter path to box
 msgid "enter path to thumbnail"
 msgstr "nhập đường dẫn đến Hộp"
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "rating"
 msgstr "Đánh giá"
 
 msgid "enter rating"
 msgstr "nhập đánh giá"
 
-#. Batocera: Release date
+#. Batocera 43.1: Release date
 msgid "release date"
 msgstr "Ngày phát hành"
 
 msgid "enter release date"
 msgstr "nhập ngày phát hành"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "developer"
 msgstr "Nhà phát triển"
 
-#. Batocera: this game's developer
+#. Batocera 43.1: this game's developer
 msgid "enter game developer"
 msgstr "nhà phát triển trò chơi này"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "publisher"
 msgstr "Nhà xuất bản"
 
-#. Batocera: this game's publisher
+#. Batocera 43.1: this game's publisher
 msgid "enter game publisher"
 msgstr "nhà xuất bản trò chơi này"
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "genre"
 msgstr "Thể loại"
 
 msgid "enter game genre"
 msgstr "nhập thể loại trò chơi"
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "players"
 msgstr "Người chơi"
 
-#. Batocera: this game's number of players
+#. Batocera 43.1: this game's number of players
 msgid "enter number of players"
 msgstr "số người chơi của trò chơi này"
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "favorite"
 msgstr "Ưa thích"
 
-#. Batocera: enter favorite
+#. Batocera 43.1: enter favorite
 msgid "enter favorite off/on"
 msgstr "nhập ưa thích"
 
-#. Batocera: HIDDEN
+#. Batocera 43.1: HIDDEN
 msgid "hidden"
 msgstr "ẨN"
 
-#. Batocera: enter hidden
+#. Batocera 43.1: enter hidden
 msgid "enter hidden off/on"
 msgstr "nhập ẩn"
 
-#. Batocera: Kidgame
+#. Batocera 43.1: Kidgame
 msgid "kidgame"
 msgstr "Trò chơi cho trẻ em"
 
-#. Batocera: enter kidgame
+#. Batocera 43.1: enter kidgame
 msgid "enter kidgame off/on"
 msgstr "nhập trò chơi cho trẻ em"
 
-#. Batocera: Play count
+#. Batocera 43.1: Play count
 msgid "play count"
 msgstr "Lượt chơi"
 
@@ -310,154 +310,154 @@ msgstr "giả lập"
 msgid "core"
 msgstr "nhân"
 
-#. Batocera: FAN ART
+#. Batocera 43.1: FAN ART
 msgid "fan art"
 msgstr "FAN ART"
 
 msgid "enter path to fan art"
 msgstr "nhập đường dẫn đến Fan art"
 
-#. Batocera: Title shot
+#. Batocera 43.1: Title shot
 msgid "title shot"
 msgstr "Hình tiêu đề"
 
 msgid "enter path to title shot"
 msgstr "nhập đường dẫn đến Hình tiêu đề"
 
-#. Batocera: MANUAL
+#. Batocera 43.1: MANUAL
 msgid "manual"
 msgstr "THỦ CÔNG"
 
 msgid "enter path to manual"
 msgstr "nhập đường dẫn đến hướng dẫn sử dụng"
 
-#. Batocera: Magazine
+#. Batocera 43.1: Magazine
 msgid "magazine"
 msgstr "Tạp chí"
 
 msgid "enter path to magazine"
 msgstr "nhập đường dẫn đến tạp chí"
 
-#. Batocera: MAP
+#. Batocera 43.1: MAP
 msgid "map"
 msgstr "BẢN ĐỒ"
 
 msgid "enter path to map"
 msgstr "nhập đường dẫn đến bản đồ"
 
-#. Batocera: BEZEL (16:9)
+#. Batocera 43.1: BEZEL (16:9)
 msgid "bezel (16:9)"
 msgstr "BEZEL (16:9)"
 
 msgid "enter path to bezel (16:9)"
 msgstr "nhập đường dẫn đến viền (16:9)"
 
-#. Batocera: Cartridge
+#. Batocera 43.1: Cartridge
 msgid "cartridge"
 msgstr "Băng trò chơi"
 
 msgid "enter path to cartridge"
 msgstr "nhập đường dẫn đến băng trò chơi"
 
-#. Batocera: Alt BoxArt
+#. Batocera 43.1: Alt BoxArt
 msgid "alt boxart"
 msgstr "Hình hộp thay thế"
 
 msgid "enter path to alt boxart"
 msgstr "nhập đường dẫn đến hình hộp thay thế"
 
-#. Batocera: BOX BACKSIDE
+#. Batocera 43.1: BOX BACKSIDE
 msgid "box backside"
 msgstr "MẶT SAU BOX"
 
 msgid "enter path to box background"
 msgstr "nhập đường dẫn đến mặt sau hộp"
 
-#. Batocera: WHEEL
+#. Batocera 43.1: WHEEL
 msgid "wheel"
 msgstr "WHEEL"
 
 msgid "enter path to wheel"
 msgstr "nhập đường dẫn đến vòng quay"
 
-#. Batocera: Mix
+#. Batocera 43.1: Mix
 msgid "mix"
 msgstr "Kết hợp"
 
 msgid "enter path to mix"
 msgstr "nhập đường dẫn đến kết hợp"
 
-#. Batocera: Game family
+#. Batocera 43.1: Game family
 msgid "game family"
 msgstr "Trò chơi cho gia đình"
 
 msgid "this game's game family"
 msgstr "trò chơi cho gia đình này"
 
-#. Batocera: GENRES
+#. Batocera 43.1: GENRES
 msgid "genres"
 msgstr "THỂ LOẠI"
 
 msgid "enter game genres"
 msgstr "nhập thể loại trò chơi"
 
-#. Batocera: Arcade system
+#. Batocera 43.1: Arcade system
 msgid "arcade system"
 msgstr "Hệ thống Arcade"
 
 msgid "this game's arcade system"
 msgstr "hệ thống arcade của trò chơi này"
 
-#. Batocera: Crc32
+#. Batocera 43.1: Crc32
 msgid "crc32"
 msgstr "Crc32"
 
-#. Batocera: Crc32 checksum
+#. Batocera 43.1: Crc32 checksum
 msgid "crc32 checksum"
 msgstr "Kiểm tra Crc32"
 
-#. Batocera: Md5
+#. Batocera 43.1: Md5
 msgid "md5"
 msgstr "Md5"
 
-#. Batocera: Md5 checksum
+#. Batocera 43.1: Md5 checksum
 msgid "md5 checksum"
 msgstr "Kiểm tra Md5"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "game time"
 msgstr "Thời gian chơi"
 
 msgid "how long the game has been played in total (seconds)"
 msgstr "tổng thời gian chơi (giây)"
 
-#. Batocera: Languages
+#. Batocera 43.1: Languages
 msgid "languages"
 msgstr "Ngôn ngữ"
 
 msgid "this game's languages"
 msgstr "ngôn ngữ của trò chơi này"
 
-#. Batocera: Region
+#. Batocera 43.1: Region
 msgid "region"
 msgstr "Khu vực"
 
 msgid "this game's region"
 msgstr "khu vực của trò chơi này"
 
-#. Batocera: Cheevos Hash
+#. Batocera 43.1: Cheevos Hash
 msgid "cheevos hash"
 msgstr "Cheevos Hash"
 
-#. Batocera: Cheevos checksum
+#. Batocera 43.1: Cheevos checksum
 msgid "cheevos checksum"
 msgstr "Kiểm tra Cheevos"
 
-#. Batocera: Cheevos Game ID
+#. Batocera 43.1: Cheevos Game ID
 msgid "cheevos game id"
 msgstr "Cheevos Game ID"
 
-#. Batocera: Screenscraper Game ID
+#. Batocera 43.1: Screenscraper Game ID
 msgid "screenscraper game id"
 msgstr "Screenscraper Game ID"
 
@@ -517,7 +517,7 @@ msgid "SCANNING BLUETOOTH"
 msgstr "ĐANG QUÉT BLUETOOTH"
 
 msgid "Searching for devices..."
-msgstr "Đang tìm thiết bị…"
+msgstr "Đang tìm thiết bị..."
 
 msgid "CANCEL"
 msgstr "HUỶ"
@@ -528,32 +528,32 @@ msgstr "OK"
 msgid "CLOSE"
 msgstr "ĐÓNG"
 
-#. Batocera: RATING
+#. Batocera 43.1: RATING
 msgid "RATING:"
 msgstr "XẾP HẠNG:"
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "RELEASED:"
 msgstr "Phát hành:"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "DEVELOPER:"
 msgstr "Nhà phát triển:"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "PUBLISHER:"
 msgstr "Nhà xuất bản:"
 
-#. Batocera: GENRE
+#. Batocera 43.1: GENRE
 msgid "GENRE:"
 msgstr "THỂ LOẠI:"
 
-#. Batocera: PLAYERS
+#. Batocera 43.1: PLAYERS
 msgid "PLAYERS:"
 msgstr "NGƯỜI CHƠI:"
 
 msgid "WORKING..."
-msgstr "ĐANG LÀM VIỆC…"
+msgstr "ĐANG LÀM VIỆC..."
 
 msgid "NO GAMES FOUND - SKIP"
 msgstr "KHÔNG TÌM THẤY TRÒ CHƠI NÀO - BỎ QUA"
@@ -570,7 +570,7 @@ msgstr "ĐANG TẢI"
 msgid "SEARCH FOR"
 msgstr "TÌM KIẾM"
 
-#. Batocera: ACCEPT RESULT
+#. Batocera 43.1: ACCEPT RESULT
 msgid "accept result"
 msgstr "CHẤP NHẬN KẾT QUẢ"
 
@@ -589,19 +589,19 @@ msgstr "QUÊN"
 msgid "BACK"
 msgstr "TRỞ VỀ"
 
-#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO FORGET '%s' ?
 msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
 msgstr "BẠN CÓ CHẮC MUỐN QUÊN '{}' KHÔNG?"
 
-#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
 msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
 msgstr "BẠN CÓ CHẮC MUỐN KẾT NỐI VỚI '{}' KHÔNG?"
 
-#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
 msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
 msgstr "BẠN CÓ CHẮC MUỐN NGẮT KẾT NỐI '{}' KHÔNG?"
 
-#. Batocera: BACK
+#. Batocera 43.1: BACK
 msgid "back"
 msgstr "TRỞ VỀ"
 
@@ -620,22 +620,22 @@ msgstr " (Đã kết nối)"
 msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
 msgstr "THIẾT BỊ BLUETOOTH ĐÃ ĐƯỢC XÓA."
 
-#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
 msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
 msgstr "BẠN CÓ CHẮC BẠN MUỐN XÓA '{}' ?"
 
-#. Batocera: REMOVE
+#. Batocera 43.1: REMOVE
 msgid "remove"
 msgstr "XOÁ"
 
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "GHÉP NỐI THIẾT BỊ BLUETOOTH"
 
-#. Batocera: CANCEL
+#. Batocera 43.1: CANCEL
 msgid "cancel"
 msgstr "HUỶ"
 
-#. Batocera: PAIR
+#. Batocera 43.1: PAIR
 msgid "pair"
 msgstr "GHÉP NỐI"
 
@@ -690,7 +690,7 @@ msgstr "NHÓM BỘ SƯU TẬP TÙY CHỈNH"
 msgid "UNTHEMED"
 msgstr "KHÔNG THEO CHỦ ĐỀ"
 
-#. Batocera: never
+#. Batocera 43.1: never
 msgid "NEVER"
 msgstr "không bao giờ"
 
@@ -774,7 +774,7 @@ msgstr "Hiện tâm súng"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "NHIỆM VỤ CỦA NGƯỜI CHƠI"
 
-#. Batocera: P%i'S CONTROLLER
+#. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "BỘ ĐIỀU KHIỂN CỦA P{}"
 
@@ -820,7 +820,7 @@ msgstr "XANH DƯƠNG"
 msgid "BORDER RATIO"
 msgstr "TỶ LỆ VIỀN"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Không rõ"
 
@@ -836,11 +836,11 @@ msgstr "CHỈ TAY CẦM 1 CÓ THỂ ĐIỀU KHIỂN MISTERSTATION"
 msgid "EMULATOR SETTINGS"
 msgstr "CÀI ĐẶT TRÌNH GIẢ LẬP"
 
-#. Batocera: Core
+#. Batocera 43.1: Core
 msgid "CORE"
 msgstr "Nhân"
 
-#. Batocera: Emulator
+#. Batocera 43.1: Emulator
 msgid "EMULATOR"
 msgstr "Giả lập"
 
@@ -895,23 +895,23 @@ msgstr "DUYỆT TỆP"
 msgid "RESET"
 msgstr "ĐẶT LẠI"
 
-#. Batocera: RESET
+#. Batocera 43.1: RESET
 msgid "reset"
 msgstr "ĐẶT LẠI"
 
-#. Batocera: CLOSE
+#. Batocera 43.1: CLOSE
 msgid "close"
 msgstr "ĐÓNG"
 
-#. Batocera: PARENT FOLDER
+#. Batocera 43.1: PARENT FOLDER
 msgid "parent folder"
 msgstr "THƯ MỤC CHÍNH"
 
-#. Batocera: SCREENSHOTS FOLDER
+#. Batocera 43.1: SCREENSHOTS FOLDER
 msgid "screenshots folder"
 msgstr "THƯ MỤC ẢNH CHỤP MÀN HÌNH"
 
-#. Batocera: SELECT
+#. Batocera 43.1: SELECT
 msgid "select"
 msgstr "CHỌN"
 
@@ -921,15 +921,15 @@ msgstr "TRÒ CHƠI NÀY CHƯA CÓ THÀNH TÍCH"
 msgid "LAUNCH"
 msgstr "CHẠY"
 
-#. Batocera: LAUNCH
+#. Batocera 43.1: LAUNCH
 msgid "launch"
 msgstr "CHẠY"
 
-#. Batocera: REMOVE FROM %s
+#. Batocera 43.1: REMOVE FROM %s
 msgid "REMOVE FROM {}"
 msgstr "XÓA TỪ {}"
 
-#. Batocera: ADD TO %s
+#. Batocera 43.1: ADD TO %s
 msgid "ADD TO {}"
 msgstr "THÊM VÀO {}"
 
@@ -970,7 +970,7 @@ msgid "NO GAMES FOUND"
 msgstr "KHÔNG TÌM THẤY TRÒ CHƠI"
 
 msgid "FIND SIMILAR GAMES..."
-msgstr "TÌM TRÒ CHƠI TƯƠNG TỰ…"
+msgstr "TÌM TRÒ CHƠI TƯƠNG TỰ..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "BẠN CÓ MUỐN XOÁ MỤC NÀY KHÔNG?"
@@ -1013,7 +1013,7 @@ msgid "COLLECTIONS"
 msgstr "BỘ SƯU TẬP"
 
 msgid "ADD TO CUSTOM COLLECTION..."
-msgstr "THÊM VÀO BỘ SƯU TẬP TÙY CHỈNH…"
+msgstr "THÊM VÀO BỘ SƯU TẬP TÙY CHỈNH..."
 
 msgid "DELETE COLLECTION"
 msgstr "XÓA BỘ SƯU TẬP"
@@ -1033,7 +1033,7 @@ msgstr "CHỈNH METADATA CỦA TRÒ CHƠI NÀY"
 msgid "VIEW PAD TO KEYBOARD INFORMATION"
 msgstr "XEM THÔNG TIN PAD TO KEYBOARD"
 
-#. Batocera: ADVANCED GAME OPTIONS
+#. Batocera 43.1: ADVANCED GAME OPTIONS
 msgid "advanced game options"
 msgstr "LỰA CHỌN TRÒ CHƠI NÂNG CAO"
 
@@ -1043,7 +1043,7 @@ msgstr "trở về"
 msgid "INPUT"
 msgstr "NHẬP"
 
-#. Batocera: SEARCH
+#. Batocera 43.1: SEARCH
 msgid "search"
 msgstr "TÌM KIẾM"
 
@@ -1065,115 +1065,115 @@ msgstr "TÌM TRÒ CHƠI"
 msgid "SYSTEMS"
 msgstr "HỆ THỐNG"
 
-#. Batocera: FILENAME, ASCENDING
+#. Batocera 43.1: FILENAME, ASCENDING
 msgid "name, ascending"
 msgstr "TÊN TỆP, TĂNG DẦN"
 
-#. Batocera: FILENAME, DESCENDING
+#. Batocera 43.1: FILENAME, DESCENDING
 msgid "name, descending"
 msgstr "TÊN TỆP, GIẢM DẦN"
 
-#. Batocera: RATING, ASCENDING
+#. Batocera 43.1: RATING, ASCENDING
 msgid "rating, ascending"
 msgstr "ĐÁNH GIÁ, TĂNG DẦN"
 
-#. Batocera: RATING, DESCENDING
+#. Batocera 43.1: RATING, DESCENDING
 msgid "rating, descending"
 msgstr "ĐÁNH GIÁ, GIẢM DẦN"
 
-#. Batocera: TIMES PLAYED, ASCENDING
+#. Batocera 43.1: TIMES PLAYED, ASCENDING
 msgid "times played, ascending"
 msgstr "SỐ LẦN CHƠI, TĂNG DẦN"
 
-#. Batocera: TIMES PLAYED, DESCENDING
+#. Batocera 43.1: TIMES PLAYED, DESCENDING
 msgid "times played, descending"
 msgstr "SỐ LẦN CHƠI, GIẢM DẦN"
 
-#. Batocera: LAST PLAYED, ASCENDING
+#. Batocera 43.1: LAST PLAYED, ASCENDING
 msgid "last played, ascending"
 msgstr "CHƠI MỚI NHẤT, TĂNG DẦN"
 
-#. Batocera: LAST PLAYED, DESCENDING
+#. Batocera 43.1: LAST PLAYED, DESCENDING
 msgid "last played, descending"
 msgstr "CHƠI MỚI NHẤT, GIẢM DẦN"
 
-#. Batocera: NUMBER PLAYERS, ASCENDING
+#. Batocera 43.1: NUMBER PLAYERS, ASCENDING
 msgid "number players, ascending"
 msgstr "SỐ NGƯỜI CHƠI, TĂNG DẦN"
 
-#. Batocera: NUMBER PLAYERS, DESCENDING
+#. Batocera 43.1: NUMBER PLAYERS, DESCENDING
 msgid "number players, descending"
 msgstr "SỐ NGƯỜI CHƠI, GIẢM DẦN"
 
-#. Batocera: RELEASE DATE, ASCENDING
+#. Batocera 43.1: RELEASE DATE, ASCENDING
 msgid "release date, ascending"
 msgstr "NGÀY PHÁT HÀNH, TĂNG DẦN"
 
-#. Batocera: RELEASE DATE, DESCENDING
+#. Batocera 43.1: RELEASE DATE, DESCENDING
 msgid "release date, descending"
 msgstr "NGÀY PHÁT HÀNH, GIẢM DẦN"
 
-#. Batocera: GENRE, ASCENDING
+#. Batocera 43.1: GENRE, ASCENDING
 msgid "genre, ascending"
 msgstr "THỂ LOẠI, TĂNG DẦN"
 
-#. Batocera: GENRE, DESCENDING
+#. Batocera 43.1: GENRE, DESCENDING
 msgid "genre, descending"
 msgstr "THỂ LOẠI, GIẢM DẦN"
 
-#. Batocera: DEVELOPER, ASCENDING
+#. Batocera 43.1: DEVELOPER, ASCENDING
 msgid "developer, ascending"
 msgstr "NHÀ PHÁT TRIỂN, TĂNG DẦN"
 
-#. Batocera: DEVELOPER, DESCENDING
+#. Batocera 43.1: DEVELOPER, DESCENDING
 msgid "developer, descending"
 msgstr "NHÀ PHÁT TRIỂN, GIẢM DẦN"
 
-#. Batocera: PUBLISHER, ASCENDING
+#. Batocera 43.1: PUBLISHER, ASCENDING
 msgid "publisher, ascending"
 msgstr "NHÀ XUẤT BẢN, TĂNG DẦN"
 
-#. Batocera: PUBLISHER, DESCENDING
+#. Batocera 43.1: PUBLISHER, DESCENDING
 msgid "publisher, descending"
 msgstr "NHÀ XUẤT BẢN, GIẢM DẦN"
 
-#. Batocera: SYSTEM, ASCENDING
+#. Batocera 43.1: SYSTEM, ASCENDING
 msgid "system, ascending"
 msgstr "HỆ THỐNG, TĂNG DẦN"
 
-#. Batocera: SYSTEM, DESCENDING
+#. Batocera 43.1: SYSTEM, DESCENDING
 msgid "system, descending"
 msgstr "HỆ THỐNG, GIẢM DẦN"
 
-#. Batocera: FILE CREATION DATE, ASCENDING
+#. Batocera 43.1: FILE CREATION DATE, ASCENDING
 msgid "file creation date, ascending"
 msgstr "NGÀY TẠO TỆP, TĂNG DẦN"
 
-#. Batocera: FILE CREATION DATE, DESCENDING
+#. Batocera 43.1: FILE CREATION DATE, DESCENDING
 msgid "file creation date, descending"
 msgstr "NGÀY TẠO TỆP, GIẢM DẦN"
 
-#. Batocera: GAME TIME, ASCENDING
+#. Batocera 43.1: GAME TIME, ASCENDING
 msgid "game time, ascending"
 msgstr "THỜI GIAN TRÒ CHƠI, TĂNG DẦN"
 
-#. Batocera: GAME TIME, DESCENDING
+#. Batocera 43.1: GAME TIME, DESCENDING
 msgid "game time, descending"
 msgstr "THỜI GIAN TRÒ CHƠI, GIẢM DẦN"
 
-#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, ASCENDING
 msgid "system, release year, ascending"
 msgstr "HỆ THỐNG, NĂM PHÁT HÀNH, TĂNG DẦN"
 
-#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, DESCENDING
 msgid "system, release year, descending"
 msgstr "HỆ THỐNG, NĂM PHÁT HÀNH, GIẢM DẦN"
 
-#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, ASCENDING
 msgid "release year, system, ascending"
 msgstr "NĂM PHÁT HÀNH, HỆ THỐNG, TĂNG DẦN"
 
-#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, DESCENDING
 msgid "release year, system, descending"
 msgstr "NĂM PHÁT HÀNH, HỆ THỐNG, GIẢM DẦN"
 
@@ -1195,7 +1195,7 @@ msgstr "CHỌN TRÒ CHƠI NGẪU NHIÊN"
 msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
 msgstr "CHUYỂN ĐẾN TRÒ CHƠI BẮT ĐẦU BẰNG CHỮ CÁI"
 
-#. Batocera: LAUNCH SCREENSAVER
+#. Batocera 43.1: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
 msgstr "KHỞI ĐỘNG BẢO VỆ MÀN HÌNH"
 
@@ -1223,14 +1223,14 @@ msgstr "BỘ SƯU TẬP TÙY CHỈNH"
 msgid "FILTER GAMES BY TEXT"
 msgstr "LỌC TRÒ CHƠI THEO VĂN BẢN"
 
-#. Batocera: START SCREENSAVER AFTER
+#. Batocera 43.1: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
 msgstr "BẮT ĐẦU BẢO VỆ MÀN HÌNH SAU"
 
 msgid "SCREENSAVER CONTROLS"
 msgstr "ĐIỀU KHIỂN BẢO VỆ MÀN HÌNH"
 
-#. Batocera: SCREENSAVER TYPE
+#. Batocera 43.1: SCREENSAVER TYPE
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "LOẠI BẢO VỆ MÀN HÌNH"
 
@@ -1249,14 +1249,14 @@ msgstr "trình chiếu"
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "DỪNG NHẠC TRÊN BẢO VỆ MÀN HÌNH"
 
-#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+#. Batocera 43.1: RANDOM VIDEO SCREENSAVER SETTINGS
 msgid "VIDEO SCREENSAVER SETTINGS"
 msgstr "CÀI ĐẶT VIDEO BẢO VỆ MÀN HÌNH NGẪU NHIÊN"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH TRÌNH CHIẾU"
 
-#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+#. Batocera 43.1: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "CÀI ĐẶT BẢO VỆ MÀN HÌNH TRÌNH CHIẾU"
 
@@ -1275,19 +1275,19 @@ msgstr "XEM VIDEO TOÀN MÀN HÌNH"
 msgid "VIEW GAME MEDIA"
 msgstr "XEM GAME MEDIA"
 
-#. Batocera: ZOOM
+#. Batocera 43.1: ZOOM
 msgid "zoom"
 msgstr "THU PHÓNG"
 
-#. Batocera: ZOOM OUT
+#. Batocera 43.1: ZOOM OUT
 msgid "zoom out"
 msgstr "THU NHỎ"
 
-#. Batocera: ZOOM IN
+#. Batocera 43.1: ZOOM IN
 msgid "zoom in"
 msgstr "PHÓNG TO"
 
-#. Batocera: MOVE
+#. Batocera 43.1: MOVE
 msgid "move"
 msgstr "DI CHUYỂN"
 
@@ -1375,7 +1375,7 @@ msgstr "TRÌNH LẤY DỮ LIỆU TRÒ CHƠI"
 msgid "SOUND SETTINGS"
 msgstr "CÀI ĐẶT ÂM THANH"
 
-#. Batocera: USER INTERFACE SETTINGS
+#. Batocera 43.1: USER INTERFACE SETTINGS
 msgid "UI SETTINGS"
 msgstr "CÀI ĐẶT GIAO DIỆN NGƯỜI DÙNG"
 
@@ -1439,7 +1439,7 @@ msgstr "THIẾT ĐẶT GIAO DIỆN"
 msgid "THEME CONFIGURATION"
 msgstr "CẤU HÌNH GIAO DIỆN"
 
-#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+#. Batocera 43.1: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "BỎ QUA BÀI VIẾT HÀNG ĐẦU KHI SẮP XẾP"
 
@@ -1458,25 +1458,25 @@ msgstr "BẮT ĐẦU TRÊN DANH SÁCH TRÒ CHƠI"
 msgid "ON-SCREEN HELP"
 msgstr "TRỢ GIÚP TRÊN MÀN HÌNH"
 
-#. Batocera: ENABLE GAME FILTERING
+#. Batocera 43.1: ENABLE GAME FILTERING
 msgid "ENABLE FILTERS"
 msgstr "BẬT LỌC TRÒ CHƠI"
 
 msgid "VRAM LIMIT"
 msgstr "GIỚI HẠN VRAM"
 
-#. Batocera: POWER SAVING MODE
+#. Batocera 43.1: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "CHẾ ĐỘ TIẾT KIỆM PIN"
 
-#. Batocera: DISABLED
+#. Batocera 43.1: DISABLED
 msgid "disabled"
 msgstr "VÔ HIỆU"
 
 msgid "default"
 msgstr "mặc định"
 
-#. Batocera: ENHANCED
+#. Batocera 43.1: ENHANCED
 msgid "enhanced"
 msgstr "NÂNG CAO"
 
@@ -1486,7 +1486,7 @@ msgstr "luôn luôn"
 msgid "never"
 msgstr "không bao giờ"
 
-#. Batocera: PARSE GAMELISTS ONLY
+#. Batocera 43.1: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
 msgstr "CHỈ DÁN DANH SÁCH GAME"
 
@@ -1496,14 +1496,14 @@ msgstr "TÌM KIẾM ART TRÊN THIẾT BỊ"
 msgid "SHOW HIDDEN FILES"
 msgstr "HIỆN THỊ CÁC TỆP ẨN"
 
-#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+#. Batocera 43.1: USE OMX PLAYER (HARDWARE ACCELERATED)
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "SỬ DỤNG OMX PLAYER (TĂNG TỐC ĐỘ PHẦN CỨNG)"
 
 msgid "SHOW FRAMERATE"
 msgstr "HIỂN THỊ FRAMERATE"
 
-#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
 msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
 msgstr "BẠN CÓ CHẮC CHẮN MUỐN CẤU HÌNH ĐẦU VÀO KHÔNG?"
 
@@ -1663,7 +1663,7 @@ msgstr "KHỞI ĐỘNG BẢO VỆ MÀN HÌNH"
 msgid "VIEW USER MANUAL"
 msgstr "XEM HƯỚNG DẪN SỬ DỤNG"
 
-#. Batocera: CHOOSE
+#. Batocera 43.1: CHOOSE
 msgid "choose"
 msgstr "CHỌN"
 
@@ -1680,15 +1680,15 @@ msgstr "CHỈNH SỬA SIÊU DỮ LIỆU"
 msgid "GENRES"
 msgstr "THỂ LOẠI"
 
-#. Batocera: SCRAPE
+#. Batocera 43.1: SCRAPE
 msgid "scrape"
 msgstr "LẤY DỮ LIỆU TRÒ CHƠI"
 
-#. Batocera: SAVE
+#. Batocera 43.1: SAVE
 msgid "save"
 msgstr "LƯU"
 
-#. Batocera: DELETE
+#. Batocera 43.1: DELETE
 msgid "delete"
 msgstr "XOÁ"
 
@@ -1785,19 +1785,19 @@ msgstr "TÙY CHỈNH MÁY CHỦ CHUYỂN TIẾP"
 msgid "ALL"
 msgstr "TẤT CẢ"
 
-#. Batocera: OK
+#. Batocera 43.1: OK
 msgid "ok"
 msgstr "OK"
 
-#. Batocera: %d of %d softcore points
+#. Batocera 43.1: %d of %d softcore points
 msgid "{} of {} softcore points"
 msgstr "{} của {} điểm độ khó thấp"
 
-#. Batocera: %d of %d hardcore points
+#. Batocera 43.1: %d of %d hardcore points
 msgid "{} of {} hardcore points"
 msgstr "{} của {} điểm độ khó cao"
 
-#. Batocera: %d%% (%d of %d)
+#. Batocera 43.1: %d%% (%d of %d)
 msgid "{}% ({} of {})"
 msgstr "{}% ({} của {})"
 
@@ -1810,7 +1810,7 @@ msgstr "Điểm (độ khó cao)"
 msgid "Rank"
 msgstr "Xếp hạng"
 
-#. Batocera: VIEW DETAILS
+#. Batocera 43.1: VIEW DETAILS
 msgid "view details"
 msgstr "XEM CHI TIẾT"
 
@@ -1862,7 +1862,7 @@ msgstr "TỰ ĐỘNG LƯU"
 msgid "SAVESTATE MANAGER"
 msgstr "QUẢN LÝ ĐIỂM LƯU"
 
-#. Batocera: COPY TO FREE SLOT
+#. Batocera 43.1: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "SAO CHÉP VÀO CHỖ TRỐNG"
 
@@ -1993,7 +1993,7 @@ msgstr "NGUỒN"
 msgid "FILTERS"
 msgstr "LỌC"
 
-#. Batocera: START
+#. Batocera 43.1: START
 msgid "start"
 msgstr "BẮT ĐẦU"
 
@@ -2006,19 +2006,19 @@ msgstr "BỘ TRANG TRÍ ĐƯỢC SỬ DỤNG"
 msgid "systems"
 msgstr "hệ thống"
 
-#. Batocera: USE CUSTOM IMAGES
+#. Batocera 43.1: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "SỬ DỤNG HÌNH ẢNH TÙY CHỈNH"
 
-#. Batocera: CUSTOM IMAGE DIRECTORY
+#. Batocera 43.1: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "THƯ MỤC HÌNH ẢNH TÙY CHỈNH"
 
-#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
 msgstr "MỞ RỘNG TẬP TIN HÌNH ẢNH TÙY CHỈNH"
 
-#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM VIDEO FILE EXTENSIONS
 msgid "CUSTOM VIDEO FILTER"
 msgstr "MỞ RỘNG TỆP TIN VIDEO TÙY CHỈNH"
 
@@ -2151,7 +2151,7 @@ msgstr "Đã cài đặt"
 msgid "Available"
 msgstr "Có sẵn"
 
-#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+#. Batocera 43.1: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' ĐÃ THÊM VÀO HÀNG CHỜ TẢI XUỐNG"
 
@@ -2164,11 +2164,11 @@ msgstr "ĐANG TRONG HÀNG CHỜ TẢI XUỐNG"
 msgid "CURRENT THEME"
 msgstr "GIAO DIỆN HIỆN TẠI"
 
-#. Batocera: VIDEO DURATION (SECS)
+#. Batocera 43.1: VIDEO DURATION (SECS)
 msgid "SWAP VIDEO AFTER (SECS)"
 msgstr "THỜI LƯỢNG VIDEO (GIÂY)"
 
-#. Batocera: STRETCH VIDEOS
+#. Batocera 43.1: STRETCH VIDEOS
 msgid "STRETCH VIDEO ON SCREENSAVER"
 msgstr "KÉO DÃN VIDEO"
 
@@ -2178,19 +2178,19 @@ msgstr "SỬ DỤNG OMX PLAYER CHO BẢO VỆ MÀN HÌNH"
 msgid "start & end"
 msgstr "bắt đầu & kết thúc"
 
-#. Batocera: SHOW GAME INFO
+#. Batocera 43.1: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "HIỂN THỊ THÔNG TIN TRÒ CHƠI"
 
-#. Batocera: MUTE VIDEO AUDIO
+#. Batocera 43.1: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "TẮT ÂM THANH VIDEO"
 
-#. Batocera: MEDIUM
+#. Batocera 43.1: MEDIUM
 msgid "medium"
 msgstr "VỪA"
 
-#. Batocera: LEFT
+#. Batocera 43.1: LEFT
 msgid "left"
 msgstr "TRÁI"
 
@@ -2254,7 +2254,7 @@ msgstr "BẢO MẬT"
 msgid "STORAGE"
 msgstr "LƯU TRỮ"
 
-#. Batocera: Model
+#. Batocera 43.1: Model
 msgid "MODEL"
 msgstr "Thiết bị"
 
@@ -2367,7 +2367,7 @@ msgstr "GIẢM ĐỘ TRỄ"
 msgid "AI GAME TRANSLATION"
 msgstr "DỊCH TRÒ CHƠI BẰNG AI"
 
-#. Batocera: CUSTOM
+#. Batocera 43.1: CUSTOM
 msgid "Custom"
 msgstr "TÙY CHỈNH"
 
@@ -2902,7 +2902,7 @@ msgstr "KHÔNG CÓ BẢN CẬP NHẬP NÀO"
 msgid "REALLY UPDATE?"
 msgstr "BẠN CÓ THỰC SỰ MUỐN CẬP NHẬP KHÔNG?"
 
-#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "YOU ARE CURRENTLY USING VERSION {}\n"
 "DO YOU WANT TO UPDATE TO VERSION {}?"
@@ -2910,7 +2910,7 @@ msgstr ""
 "BẠN ĐANG Ở PHIÊN BẢN {}\n"
 "BẠN CÓ MUỐN CẬP NHẬP SANG PHIÊN BẢN {}?"
 
-#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
 "UPGRADING COULD BREAK YOUR SYSTEM.\n"
@@ -2920,7 +2920,7 @@ msgstr ""
 "NÂNG CẤP CÓ THỂ LÀM HỎNG HỆ THỐNG CỦA BẠN.\n"
 "BẠN CÓ MUỐN CẬP NHẬT PHIÊN BẢN {} không?"
 
-#. Batocera: UPDATING %s
+#. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"
 msgstr "ĐANG CẬP NHẬP {}"
 
@@ -2930,26 +2930,26 @@ msgstr "BẢN CẬP NHẬP ĐÃ SẴN SÀNG"
 msgid "REBOOT TO APPLY"
 msgstr "KHỞI ĐỘNG LẠI ĐỂ ÁP DỤNG CÀI ĐẶT"
 
-#. Batocera: %s disconnected
+#. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} đã ngắt kết nối"
 
 msgid "KEYBOARD"
 msgstr "BÀN PHÍM"
 
-#. Batocera: PLEASE WAIT
+#. Batocera 43.1: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "VUI LÒNG ĐỢI..."
 
-#. Batocera: Searching
+#. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Đang tìm kiếm..."
 
-#. Batocera: Battery
+#. Batocera 43.1: Battery
 msgid "BATTERY"
 msgstr "Pin"
 
-#. Batocera: Temperature
+#. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Nhiệt độ"
 
@@ -2958,22 +2958,22 @@ msgid "INPUT"
 msgstr "NHẬP"
 
 msgctxt "mister.ini"
-#. Batocera: Full
+#. Batocera 43.1: Full
 msgid "FULL"
 msgstr "Đầy đủ"
 
 msgid "ENABLE WI-FI"
 msgstr "BẬT WI-FI"
 
-#. Batocera: SEARCHING WI-FI NETWORKS
+#. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
 msgstr "TÌM KIẾM MẠNG WI-FI..."
 
-#. Batocera: Loading...
+#. Batocera 43.1: Loading...
 msgid "LOADING..."
-msgstr "Đang nạp dữ liệu…"
+msgstr "Đang nạp dữ liệu..."
 
-#. Batocera: Installed
+#. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Đã cài đặt"
 
@@ -2987,7 +2987,7 @@ msgstr "BẠN CÓ MUỐN CHUYỂN MÀN HÌNH?"
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "BẬT TRUY CẬP API WEB PUBLIC"
 
-#. Batocera: Allow public web access API using %s
+#. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Cho phép truy cập public web Api thông qua {}"
 
@@ -3012,24 +3012,24 @@ msgstr "TÌM KIẾM NHANH"
 msgid "CONFIGURATION"
 msgstr "CẤU HÌNH"
 
-#. Batocera: %i GAME
+#. Batocera 43.1: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} TRÒ CHƠI"
 
-#. Batocera: QUICK ACCESS
+#. Batocera 43.1: QUICK ACCESS
 msgid "quick access"
 msgstr "TRUY CẬP NHANH"
 
-#. Batocera: NETPLAY
+#. Batocera 43.1: NETPLAY
 msgid "netplay"
 msgstr "NETPLAY"
 
-#. Batocera: NAVIGATION BAR
+#. Batocera 43.1: NAVIGATION BAR
 msgid "navigation bar"
 msgstr "THANH ĐIỀU HƯỚNG"
 
-#. Batocera: FILES
+#. Batocera 43.1: FILES
 msgid "files"
 msgstr "TỆP"
 
@@ -3040,7 +3040,7 @@ msgid "Kid"
 msgstr "Trẻ em"
 
 msgid "Loading..."
-msgstr "Đang nạp dữ liệu…"
+msgstr "Đang nạp dữ liệu..."
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
@@ -3056,47 +3056,47 @@ msgstr ""
 "CẢNH BÁO: HỆ THỐNG BỊ THIẾU CÁC TẬP TIN BIOS VÀ TRÒ CHƠI CÓ THỂ KHÔNG HOẠT ĐỘNG CHÍNH XÁC.\n"
 "BẠN CÓ MUỐN KHỞI ĐỘNG NÓ KHÔNG?"
 
-#. Batocera: MENU
+#. Batocera 43.1: MENU
 msgid "menu"
 msgstr "MENU"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "Game time: "
 msgstr "Thời gian chơi: "
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "Favorite: "
 msgstr "Ưa thích: "
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "Rating: "
 msgstr "Đánh giá: "
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "Released: "
 msgstr "Phát hành: "
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "Developer: "
 msgstr "Nhà phát triển: "
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "Publisher: "
 msgstr "Nhà xuất bản: "
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "Genre: "
 msgstr "Thể loại: "
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "Players: "
 msgstr "Người chơi: "
 
-#. Batocera: Last played
+#. Batocera 43.1: Last played
 msgid "Last played: "
 msgstr "Lần chơi gần nhất: "
 
-#. Batocera: Times played
+#. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Số lần chơi: "
 
@@ -3112,7 +3112,7 @@ msgstr "ƯA THÍCH"
 msgid "RANDOM"
 msgstr "NGẪU NHIÊN"
 
-#. Batocera: SYSTEM
+#. Batocera 43.1: SYSTEM
 msgid "system"
 msgstr "HỆ THỐNG"
 
@@ -3120,11 +3120,11 @@ msgstr "HỆ THỐNG"
 msgid "save states (hold)"
 msgstr "LƯU TRẠNG THÁI (GIỮ)"
 
-#. Batocera: GAME OPTIONS (HOLD)
+#. Batocera 43.1: GAME OPTIONS (HOLD)
 msgid "game options (hold)"
 msgstr "TÙY CHỌN TRÒ CHƠI (GIỮ)"
 
-#. Batocera: OPTIONS
+#. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "TÙY CHỌN"
 
@@ -3144,26 +3144,26 @@ msgstr "TẮT TRÌNH ĐỌC MÀN HÌNH"
 msgid "CHOOSE"
 msgstr "CHỌN"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Không rõ"
 
-#. Batocera: %d day ago
+#. Batocera 43.1: %d day ago
 msgid "{} day ago"
 msgid_plural "{} days ago"
 msgstr[0] "{} ngày trước"
 
-#. Batocera: %d hour ago
+#. Batocera 43.1: %d hour ago
 msgid "{} hour ago"
 msgid_plural "{} hours ago"
 msgstr[0] "{} giờ trước"
 
-#. Batocera: %d minute ago
+#. Batocera 43.1: %d minute ago
 msgid "{} minute ago"
 msgid_plural "{} minutes ago"
 msgstr[0] "{} phút trước"
 
-#. Batocera: %d second ago
+#. Batocera 43.1: %d second ago
 msgid "{} second ago"
 msgid_plural "{} seconds ago"
 msgstr[0] "{} giây trước"
@@ -3174,12 +3174,12 @@ msgstr "CHỌN TẤT CẢ"
 msgid "SELECT NONE"
 msgstr "KHÔNG CHỌN"
 
-#. Batocera: %i SELECTED
+#. Batocera 43.1: %i SELECTED
 msgid "{} SELECTED"
 msgid_plural "{} SELECTED"
 msgstr[0] "ĐÃ CHỌN {}"
 
-#. Batocera: CHANGE
+#. Batocera 43.1: CHANGE
 msgid "change"
 msgstr "THAY ĐỔI"
 
@@ -3192,11 +3192,11 @@ msgstr "chọn tất cả"
 msgid "select none"
 msgstr "không chọn"
 
-#. Batocera: MOVE CURSOR
+#. Batocera 43.1: MOVE CURSOR
 msgid "move cursor"
 msgstr "DI CHUYỂN CON TRỎ"
 
-#. Batocera: EDIT
+#. Batocera 43.1: EDIT
 msgid "edit"
 msgstr "CHỈNH SỬA"
 
@@ -3212,7 +3212,7 @@ msgstr "GIỮ NÚT A TRÊN THIẾT BỊ CỦA BẠN ĐỂ CẤU HÌNH NÓ."
 msgid "PRESS ESC OR A HOTKEY TO CANCEL."
 msgstr "NHẤN ESC HOẶC PHÍM NÓNG A ĐỂ HỦY."
 
-#. Batocera: %i GAMEPAD DETECTED
+#. Batocera 43.1: %i GAMEPAD DETECTED
 msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "ĐÃ PHÁT HIỆN {} GAMEPAD"
@@ -3223,7 +3223,7 @@ msgstr "CẤU HÌNH"
 msgid "CEC"
 msgstr "CEC"
 
-#. Batocera: GAMEPAD %i
+#. Batocera 43.1: GAMEPAD %i
 msgid "GAMEPAD {}"
 msgstr "GAMEPAD {}"
 
@@ -3239,12 +3239,12 @@ msgstr "NHẤN PHÍM BẤT KỲ"
 msgid "ALREADY TAKEN"
 msgstr "ĐÃ ĐƯỢC CHỌN"
 
-#. Batocera: HOLD FOR %iS TO SKIP
+#. Batocera 43.1: HOLD FOR %iS TO SKIP
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "GIỮ {} ĐỂ BỎ QUA"
 
-#. Batocera: DISCARD CHANGES
+#. Batocera 43.1: DISCARD CHANGES
 msgid "discard changes"
 msgstr "HỦY THAY ĐỔI"
 

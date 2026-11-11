@@ -53,11 +53,11 @@ msgstr "gry z trackball'em"
 msgid "spinner games"
 msgstr "gry na spinner"
 
-#. Batocera: Added '%s' to '%s'
+#. Batocera 43.1: Added '%s' to '%s'
 msgid "Added '{}' to '{}'"
 msgstr "Dodano '{}' do '{}'"
 
-#. Batocera: Removed '%s' from '%s'
+#. Batocera 43.1: Removed '%s' from '%s'
 msgid "Removed '{}' from '{}'"
 msgstr "Usunięto '{}' z '{}'"
 
@@ -103,7 +103,7 @@ msgstr "BRAK EMULATORA"
 msgid "CORE IS MISSING"
 msgstr "BRAK JĄDRA EMULATORA"
 
-#. Batocera: UKNOWN ERROR
+#. Batocera 43.1: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "NIEZNANY BŁĄD"
 
@@ -167,7 +167,7 @@ msgstr "TRACKBALL"
 msgid "SPINNER"
 msgstr "SPINNER"
 
-#. Batocera: PUBLISHER/DEVELOPER
+#. Batocera 43.1: PUBLISHER/DEVELOPER
 msgid "PUBLISHER / DEVELOPER"
 msgstr "WYDAWCA/DEWELOPER"
 
@@ -180,30 +180,30 @@ msgstr "HASZOWANIE GIER W TOKU. CZY CHCESZ JE ZATRZYMAĆ?"
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "ŻADNA GRA NIE SPEŁNIA KRYTERIUM."
 
-#. Batocera: Name
+#. Batocera 43.1: Name
 msgid "name"
 msgstr "Nazwa"
 
-#. Batocera: this game's name
+#. Batocera 43.1: this game's name
 msgid "enter game name"
 msgstr "nazwa tej gry"
 
-#. Batocera: Sort name
+#. Batocera 43.1: Sort name
 msgid "sortname"
 msgstr "Sortuj nazwę"
 
 msgid "enter game sort name"
 msgstr "wprowadź nazwę do sortowania gry"
 
-#. Batocera: Description
+#. Batocera 43.1: Description
 msgid "description"
 msgstr "Opis"
 
-#. Batocera: this game's description
+#. Batocera 43.1: this game's description
 msgid "enter description"
 msgstr "opis tej gry"
 
-#. Batocera: Image
+#. Batocera 43.1: Image
 msgid "image"
 msgstr "ROM"
 
@@ -216,92 +216,92 @@ msgstr "wideo"
 msgid "enter path to video"
 msgstr "wprowadź ścieżkę do wideo"
 
-#. Batocera: MARQUEE
+#. Batocera 43.1: MARQUEE
 msgid "marquee"
 msgstr "MARQUEE"
 
-#. Batocera: enter path to logo
+#. Batocera 43.1: enter path to logo
 msgid "enter path to marquee"
 msgstr "wprowadź ścieżkę do logo"
 
-#. Batocera: Box
+#. Batocera 43.1: Box
 msgid "thumbnail"
 msgstr "Pudełko"
 
-#. Batocera: enter path to box
+#. Batocera 43.1: enter path to box
 msgid "enter path to thumbnail"
 msgstr "wprowadź ścieżkę do pudełka"
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "rating"
 msgstr "Ocena"
 
 msgid "enter rating"
 msgstr "wprowadź ocenę"
 
-#. Batocera: Release date
+#. Batocera 43.1: Release date
 msgid "release date"
 msgstr "Data produkcji"
 
 msgid "enter release date"
 msgstr "wprowadź datę produkcji"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "developer"
 msgstr "Twórca gry"
 
-#. Batocera: this game's developer
+#. Batocera 43.1: this game's developer
 msgid "enter game developer"
 msgstr "twórca tej gry"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "publisher"
 msgstr "Wydawca gry"
 
-#. Batocera: this game's publisher
+#. Batocera 43.1: this game's publisher
 msgid "enter game publisher"
 msgstr "wydawca tej gry"
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "genre"
 msgstr "Gatunek"
 
 msgid "enter game genre"
 msgstr "wprowadź gatunek gry"
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "players"
 msgstr "Graczy"
 
-#. Batocera: this game's number of players
+#. Batocera 43.1: this game's number of players
 msgid "enter number of players"
 msgstr "liczba graczy w tej grze"
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "favorite"
 msgstr "Ulubiona"
 
-#. Batocera: enter favorite
+#. Batocera 43.1: enter favorite
 msgid "enter favorite off/on"
 msgstr "ustaw jako ulubioną"
 
-#. Batocera: HIDDEN
+#. Batocera 43.1: HIDDEN
 msgid "hidden"
 msgstr "UKRYTE"
 
-#. Batocera: enter hidden
+#. Batocera 43.1: enter hidden
 msgid "enter hidden off/on"
 msgstr "ustaw jako ukrytą"
 
-#. Batocera: Kidgame
+#. Batocera 43.1: Kidgame
 msgid "kidgame"
 msgstr "Gra dla dzieci"
 
-#. Batocera: enter kidgame
+#. Batocera 43.1: enter kidgame
 msgid "enter kidgame off/on"
 msgstr "ustaw jako grę dla dzieci"
 
-#. Batocera: Play count
+#. Batocera 43.1: Play count
 msgid "play count"
 msgstr "Liczba rozgrywek"
 
@@ -320,154 +320,154 @@ msgstr "emulator"
 msgid "core"
 msgstr "rdzeń"
 
-#. Batocera: FAN ART
+#. Batocera 43.1: FAN ART
 msgid "fan art"
 msgstr "FAN ART"
 
 msgid "enter path to fan art"
 msgstr "wprowadź ścieżkę do grafik fanów"
 
-#. Batocera: Title shot
+#. Batocera 43.1: Title shot
 msgid "title shot"
 msgstr "Ujęcie tytułu"
 
 msgid "enter path to title shot"
 msgstr "wprowadź ścieżkę do ujęcia tytułu"
 
-#. Batocera: MANUAL
+#. Batocera 43.1: MANUAL
 msgid "manual"
 msgstr "PODRĘCZNIK"
 
 msgid "enter path to manual"
 msgstr "wprowadź ścieżkę do podręcznika"
 
-#. Batocera: Magazine
+#. Batocera 43.1: Magazine
 msgid "magazine"
 msgstr "Magazyn"
 
 msgid "enter path to magazine"
 msgstr "wprowadź ścieżkę do magazynu"
 
-#. Batocera: MAP
+#. Batocera 43.1: MAP
 msgid "map"
 msgstr "MAPA"
 
 msgid "enter path to map"
 msgstr "wprowadź ścieżkę do mapy"
 
-#. Batocera: BEZEL (16:9)
+#. Batocera 43.1: BEZEL (16:9)
 msgid "bezel (16:9)"
 msgstr "RAMKA (16:9)"
 
 msgid "enter path to bezel (16:9)"
 msgstr "wprowadź ścieżkę do ramki (16:9)"
 
-#. Batocera: Cartridge
+#. Batocera 43.1: Cartridge
 msgid "cartridge"
 msgstr "Kartridż"
 
 msgid "enter path to cartridge"
 msgstr "wprowadź ścieżkę do kartridża"
 
-#. Batocera: Alt BoxArt
+#. Batocera 43.1: Alt BoxArt
 msgid "alt boxart"
 msgstr "Alternatywna grafika pudełka"
 
 msgid "enter path to alt boxart"
 msgstr "wprowadź ścieżkę do alternatywnej grafiki pudełka"
 
-#. Batocera: BOX BACKSIDE
+#. Batocera 43.1: BOX BACKSIDE
 msgid "box backside"
 msgstr "TYŁ PUDEŁKA"
 
 msgid "enter path to box background"
 msgstr "wprowadź ścieżkę do tyłu pudełka"
 
-#. Batocera: WHEEL
+#. Batocera 43.1: WHEEL
 msgid "wheel"
 msgstr "KOŁO"
 
 msgid "enter path to wheel"
 msgstr "wprowadź ścieżkę do koła"
 
-#. Batocera: Mix
+#. Batocera 43.1: Mix
 msgid "mix"
 msgstr "Mieszanka"
 
 msgid "enter path to mix"
 msgstr "wprowadź ścieżkę do mieszanki"
 
-#. Batocera: Game family
+#. Batocera 43.1: Game family
 msgid "game family"
 msgstr "Rodzina gry"
 
 msgid "this game's game family"
 msgstr "rodzina gier tej gry"
 
-#. Batocera: GENRES
+#. Batocera 43.1: GENRES
 msgid "genres"
 msgstr "GATUNKI"
 
 msgid "enter game genres"
 msgstr "wprowadź gatunki gry"
 
-#. Batocera: Arcade system
+#. Batocera 43.1: Arcade system
 msgid "arcade system"
 msgstr "System gier zręcznościowych"
 
 msgid "this game's arcade system"
 msgstr "system gier zręcznościowych tej gry"
 
-#. Batocera: Crc32
+#. Batocera 43.1: Crc32
 msgid "crc32"
 msgstr "Crc32"
 
-#. Batocera: Crc32 checksum
+#. Batocera 43.1: Crc32 checksum
 msgid "crc32 checksum"
 msgstr "Suma kontrolna Crc32"
 
-#. Batocera: Md5
+#. Batocera 43.1: Md5
 msgid "md5"
 msgstr "Md5"
 
-#. Batocera: Md5 checksum
+#. Batocera 43.1: Md5 checksum
 msgid "md5 checksum"
 msgstr "Suma kontrolna Md5"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "game time"
 msgstr "Czas gry"
 
 msgid "how long the game has been played in total (seconds)"
 msgstr "łączny czas rozgrywek (w sekundach)"
 
-#. Batocera: Languages
+#. Batocera 43.1: Languages
 msgid "languages"
 msgstr "Języki"
 
 msgid "this game's languages"
 msgstr "języki w tej grze"
 
-#. Batocera: Region
+#. Batocera 43.1: Region
 msgid "region"
 msgstr "Region"
 
 msgid "this game's region"
 msgstr "region tej gry"
 
-#. Batocera: Cheevos Hash
+#. Batocera 43.1: Cheevos Hash
 msgid "cheevos hash"
 msgstr "Skrót Cheevos"
 
-#. Batocera: Cheevos checksum
+#. Batocera 43.1: Cheevos checksum
 msgid "cheevos checksum"
 msgstr "Suma kontrolna Cheevos"
 
-#. Batocera: Cheevos Game ID
+#. Batocera 43.1: Cheevos Game ID
 msgid "cheevos game id"
 msgstr "Identyfikator gry Cheevos"
 
-#. Batocera: Screenscraper Game ID
+#. Batocera 43.1: Screenscraper Game ID
 msgid "screenscraper game id"
 msgstr "Identyfikator gry Screenscraper"
 
@@ -538,12 +538,12 @@ msgid "SCANNING BLUETOOTH"
 msgstr "SKANOWANIE BLUETOOTH"
 
 msgid "Searching for devices..."
-msgstr "Wyszukiwanie urządzeń…"
+msgstr "Wyszukiwanie urządzeń..."
 
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ZAPISZ TAG NFC DLA TEJ GRY"
 
-#. Batocera: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
+#. Batocera 43.1: IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n'%s'\nPRESS THE WRITE BUTTON AND THEN PLACE AN NFC TAG ON THE WRITER
 msgid ""
 "IN ORDER TO WRITE THE LAUNCH COMMAND FOR\n"
 "'{}'\n"
@@ -560,7 +560,7 @@ msgid "CANCEL"
 msgstr "ANULUJ"
 
 msgid "PLACE A TAG ON THE WRITER..."
-msgstr "UMIEŚĆ TAG NA URZĄDZENIU DO ZAPISU…"
+msgstr "UMIEŚĆ TAG NA URZĄDZENIU DO ZAPISU..."
 
 msgid "THE TAG WAS WRITTEN SUCCESSFULLY"
 msgstr "TAG ZOSTAŁ POPRAWNIE ZAPISANY"
@@ -571,32 +571,32 @@ msgstr "OK"
 msgid "CLOSE"
 msgstr "ZAMKNIJ"
 
-#. Batocera: RATING
+#. Batocera 43.1: RATING
 msgid "RATING:"
 msgstr "OCENA:"
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "RELEASED:"
 msgstr "Opublikowana:"
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "DEVELOPER:"
 msgstr "Twórca gry:"
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "PUBLISHER:"
 msgstr "Wydawca gry:"
 
-#. Batocera: GENRE
+#. Batocera 43.1: GENRE
 msgid "GENRE:"
 msgstr "GATUNEK:"
 
-#. Batocera: PLAYERS
+#. Batocera 43.1: PLAYERS
 msgid "PLAYERS:"
 msgstr "GRACZY:"
 
 msgid "WORKING..."
-msgstr "PRACUJĘ…"
+msgstr "PRACUJĘ..."
 
 msgid "NO GAMES FOUND - SKIP"
 msgstr "NIE ZNALEZIONO ŻADNYCH GIER - POMIŃ"
@@ -613,7 +613,7 @@ msgstr "POBIERANIE"
 msgid "SEARCH FOR"
 msgstr "SZUKAJ"
 
-#. Batocera: ACCEPT RESULT
+#. Batocera 43.1: ACCEPT RESULT
 msgid "accept result"
 msgstr "AKCEPTUJ WYNIK"
 
@@ -632,19 +632,19 @@ msgstr "ZAPOMNIJ"
 msgid "BACK"
 msgstr "WSTECZ"
 
-#. Batocera: ARE YOU SURE YOU WANT TO FORGET '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO FORGET '%s' ?
 msgid "ARE YOU SURE YOU WANT TO FORGET '{}' ?"
 msgstr "CZY NA PEWNO ZAPOMNIEĆ '{}'?"
 
-#. Batocera: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO CONNECT TO '%s' ?
 msgid "ARE YOU SURE YOU WANT TO CONNECT TO '{}' ?"
 msgstr "CZY NA PEWNO POŁĄCZYĆ '{}'?"
 
-#. Batocera: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO DISCONNECT '%s' ?
 msgid "ARE YOU SURE YOU WANT TO DISCONNECT '{}' ?"
 msgstr "CZY NA PEWNO ROZŁĄCZYĆ '{}'?"
 
-#. Batocera: BACK
+#. Batocera 43.1: BACK
 msgid "back"
 msgstr "WSTECZ"
 
@@ -663,22 +663,22 @@ msgstr " (Połączone)"
 msgid "BLUETOOTH DEVICES HAVE BEEN DELETED."
 msgstr "URZĄDZENIA BLUETOOTH ZOSTAŁY USUNIĘTE."
 
-#. Batocera: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO REMOVE '%s' ?
 msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
 msgstr "CZY NA PEWNO USUNĄĆ '{}'?"
 
-#. Batocera: REMOVE
+#. Batocera 43.1: REMOVE
 msgid "remove"
 msgstr "USUŃ"
 
 msgid "PAIR A BLUETOOTH DEVICE"
 msgstr "PODŁĄCZ URZĄDZENIE BLUETOOTH"
 
-#. Batocera: CANCEL
+#. Batocera 43.1: CANCEL
 msgid "cancel"
 msgstr "ANULUJ"
 
-#. Batocera: PAIR
+#. Batocera 43.1: PAIR
 msgid "pair"
 msgstr "PARUJ"
 
@@ -739,7 +739,7 @@ msgstr "GRUPUJ KOLEKCJE NIESTANDARDOWE"
 msgid "UNTHEMED"
 msgstr "BEZ MOTYWU"
 
-#. Batocera: never
+#. Batocera 43.1: never
 msgid "NEVER"
 msgstr "nigdy"
 
@@ -841,7 +841,7 @@ msgstr "RYSUJ CELOWNIK BRONI"
 msgid "PLAYER ASSIGNMENTS"
 msgstr "PRZYPISANIE GRACZY"
 
-#. Batocera: P%i'S CONTROLLER
+#. Batocera 43.1: P%i'S CONTROLLER
 msgid "P{}'S CONTROLLER"
 msgstr "KONTROLER P{}"
 
@@ -887,18 +887,18 @@ msgstr "NIEBIESKI"
 msgid "BORDER RATIO"
 msgstr "PROPORCJE OBRAMOWANIA"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "UNKNOWN"
 msgstr "Nieznany"
 
-#. Batocera: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
+#. Batocera 43.1: SWITCH CONFIRM & CANCEL BUTTONS IN EMULATIONSTATION
 msgid "SWITCH CONFIRM & CANCEL BUTTONS IN MISTERSTATION"
 msgstr "PRZEŁĄCZ PRZYCISKI POTWIERDŹ (A) I ANULUJ (B) W MISTERSTATION"
 
 msgid "Switches the South and East buttons' functionality"
 msgstr "Przełącza funkcjonalność dolnego i prawego przycisku"
 
-#. Batocera: CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY
+#. Batocera 43.1: CONTROL EMULATIONSTATION WITH FIRST JOYSTICK ONLY
 msgid "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY"
 msgstr "STERUJ MISTERSTATION TYLKO Z PIERWSZEGO JOYSTICKA"
 
@@ -912,11 +912,11 @@ msgstr ""
 msgid "EMULATOR SETTINGS"
 msgstr "USTAWIENIA EMULATORA"
 
-#. Batocera: Core
+#. Batocera 43.1: Core
 msgid "CORE"
 msgstr "Rdzeń"
 
-#. Batocera: Emulator
+#. Batocera 43.1: Emulator
 msgid "EMULATOR"
 msgstr "Emulator"
 
@@ -971,23 +971,23 @@ msgstr "PRZEGLĄDARKA PLIKÓW"
 msgid "RESET"
 msgstr "ZRESETUJ"
 
-#. Batocera: RESET
+#. Batocera 43.1: RESET
 msgid "reset"
 msgstr "ZRESETUJ"
 
-#. Batocera: CLOSE
+#. Batocera 43.1: CLOSE
 msgid "close"
 msgstr "ZAMKNIJ"
 
-#. Batocera: PARENT FOLDER
+#. Batocera 43.1: PARENT FOLDER
 msgid "parent folder"
 msgstr "FOLDER NADRZĘDNY"
 
-#. Batocera: SCREENSHOTS FOLDER
+#. Batocera 43.1: SCREENSHOTS FOLDER
 msgid "screenshots folder"
 msgstr "FOLDER ZRZUTÓW EKRANU"
 
-#. Batocera: SELECT
+#. Batocera 43.1: SELECT
 msgid "select"
 msgstr "WYBIERZ"
 
@@ -997,15 +997,15 @@ msgstr "TA GRA NIE MA JESZCZE ŻADNEGO OSIĄGNIĘCIA"
 msgid "LAUNCH"
 msgstr "URUCHOM"
 
-#. Batocera: LAUNCH
+#. Batocera 43.1: LAUNCH
 msgid "launch"
 msgstr "URUCHOM"
 
-#. Batocera: REMOVE FROM %s
+#. Batocera 43.1: REMOVE FROM %s
 msgid "REMOVE FROM {}"
 msgstr "USUŃ Z {}"
 
-#. Batocera: ADD TO %s
+#. Batocera 43.1: ADD TO %s
 msgid "ADD TO {}"
 msgstr "DODAJ DO {}"
 
@@ -1046,7 +1046,7 @@ msgid "NO GAMES FOUND"
 msgstr "NIE ZNALEZIONO GIER"
 
 msgid "FIND SIMILAR GAMES..."
-msgstr "ZNAJDŹ PODOBNE GRY…"
+msgstr "ZNAJDŹ PODOBNE GRY..."
 
 msgid "ARE YOU SURE YOU WANT TO DELETE THIS ITEM?"
 msgstr "CZY NA PEWNO CHCESZ USUNĄĆ TEN ELEMENT?"
@@ -1089,7 +1089,7 @@ msgid "COLLECTIONS"
 msgstr "KOLEKCJE"
 
 msgid "ADD TO CUSTOM COLLECTION..."
-msgstr "DODAJ DO KOLEKCJI NIESTANDARDOWEJ…"
+msgstr "DODAJ DO KOLEKCJI NIESTANDARDOWEJ..."
 
 msgid "DELETE COLLECTION"
 msgstr "USUŃ KOLEKCJĘ"
@@ -1109,7 +1109,7 @@ msgstr "EDYTUJ METADANE GRY"
 msgid "VIEW PAD TO KEYBOARD INFORMATION"
 msgstr "ZOBACZ KONFIGURACJĘ KLAWIATURY NA KONTROLERZE"
 
-#. Batocera: ADVANCED GAME OPTIONS
+#. Batocera 43.1: ADVANCED GAME OPTIONS
 msgid "advanced game options"
 msgstr "ZAAWANSOWANE OPCJE GRY"
 
@@ -1119,7 +1119,7 @@ msgstr "wstecz"
 msgid "INPUT"
 msgstr "WEJŚCIE"
 
-#. Batocera: SEARCH
+#. Batocera 43.1: SEARCH
 msgid "search"
 msgstr "SZUKAJ"
 
@@ -1141,115 +1141,115 @@ msgstr "ZNAJDŹ GRY"
 msgid "SYSTEMS"
 msgstr "SYSTEMY"
 
-#. Batocera: FILENAME, ASCENDING
+#. Batocera 43.1: FILENAME, ASCENDING
 msgid "name, ascending"
 msgstr "NAZWA PLIKU, ROSNĄCO"
 
-#. Batocera: FILENAME, DESCENDING
+#. Batocera 43.1: FILENAME, DESCENDING
 msgid "name, descending"
 msgstr "NAZWA PLIKU, MALEJĄCO"
 
-#. Batocera: RATING, ASCENDING
+#. Batocera 43.1: RATING, ASCENDING
 msgid "rating, ascending"
 msgstr "OCENA, ROSNĄCO"
 
-#. Batocera: RATING, DESCENDING
+#. Batocera 43.1: RATING, DESCENDING
 msgid "rating, descending"
 msgstr "OCENA, MALEJĄCO"
 
-#. Batocera: TIMES PLAYED, ASCENDING
+#. Batocera 43.1: TIMES PLAYED, ASCENDING
 msgid "times played, ascending"
 msgstr "ROZEGRANO RAZY, ROSNĄCO"
 
-#. Batocera: TIMES PLAYED, DESCENDING
+#. Batocera 43.1: TIMES PLAYED, DESCENDING
 msgid "times played, descending"
 msgstr "ROZEGRANO RAZY, MALEJĄCO"
 
-#. Batocera: LAST PLAYED, ASCENDING
+#. Batocera 43.1: LAST PLAYED, ASCENDING
 msgid "last played, ascending"
 msgstr "OSTATNIO GRANE, ROSNĄCO"
 
-#. Batocera: LAST PLAYED, DESCENDING
+#. Batocera 43.1: LAST PLAYED, DESCENDING
 msgid "last played, descending"
 msgstr "OSTATNIO GRANE, MALEJĄCO"
 
-#. Batocera: NUMBER PLAYERS, ASCENDING
+#. Batocera 43.1: NUMBER PLAYERS, ASCENDING
 msgid "number players, ascending"
 msgstr "LICZBA GRACZY, ROSNĄCO"
 
-#. Batocera: NUMBER PLAYERS, DESCENDING
+#. Batocera 43.1: NUMBER PLAYERS, DESCENDING
 msgid "number players, descending"
 msgstr "LICZBA GRACZY, MALEJĄCO"
 
-#. Batocera: RELEASE DATE, ASCENDING
+#. Batocera 43.1: RELEASE DATE, ASCENDING
 msgid "release date, ascending"
 msgstr "DATA PREMIERY, ROSNĄCO"
 
-#. Batocera: RELEASE DATE, DESCENDING
+#. Batocera 43.1: RELEASE DATE, DESCENDING
 msgid "release date, descending"
 msgstr "DATA PREMIERY, MALEJĄCO"
 
-#. Batocera: GENRE, ASCENDING
+#. Batocera 43.1: GENRE, ASCENDING
 msgid "genre, ascending"
 msgstr "GATUNEK, ROSNĄCO"
 
-#. Batocera: GENRE, DESCENDING
+#. Batocera 43.1: GENRE, DESCENDING
 msgid "genre, descending"
 msgstr "GATUNEK, MALEJĄCO"
 
-#. Batocera: DEVELOPER, ASCENDING
+#. Batocera 43.1: DEVELOPER, ASCENDING
 msgid "developer, ascending"
 msgstr "DEWELOPER, ROSNĄCO"
 
-#. Batocera: DEVELOPER, DESCENDING
+#. Batocera 43.1: DEVELOPER, DESCENDING
 msgid "developer, descending"
 msgstr "DEWELOPER, MALEJĄCO"
 
-#. Batocera: PUBLISHER, ASCENDING
+#. Batocera 43.1: PUBLISHER, ASCENDING
 msgid "publisher, ascending"
 msgstr "WYDAWCA, ROSNĄCO"
 
-#. Batocera: PUBLISHER, DESCENDING
+#. Batocera 43.1: PUBLISHER, DESCENDING
 msgid "publisher, descending"
 msgstr "WYDAWCA, MALEJĄCO"
 
-#. Batocera: SYSTEM, ASCENDING
+#. Batocera 43.1: SYSTEM, ASCENDING
 msgid "system, ascending"
 msgstr "SYSTEM, ROSNĄCO"
 
-#. Batocera: SYSTEM, DESCENDING
+#. Batocera 43.1: SYSTEM, DESCENDING
 msgid "system, descending"
 msgstr "SYSTEM, MALEJĄCO"
 
-#. Batocera: FILE CREATION DATE, ASCENDING
+#. Batocera 43.1: FILE CREATION DATE, ASCENDING
 msgid "file creation date, ascending"
 msgstr "DATA UTWORZENIA, ROSNĄCO"
 
-#. Batocera: FILE CREATION DATE, DESCENDING
+#. Batocera 43.1: FILE CREATION DATE, DESCENDING
 msgid "file creation date, descending"
 msgstr "DATA UTWORZENIA, MALEJĄCO"
 
-#. Batocera: GAME TIME, ASCENDING
+#. Batocera 43.1: GAME TIME, ASCENDING
 msgid "game time, ascending"
 msgstr "CZAS GRY, ROSNĄCO"
 
-#. Batocera: GAME TIME, DESCENDING
+#. Batocera 43.1: GAME TIME, DESCENDING
 msgid "game time, descending"
 msgstr "CZAS GRY, MALEJĄCO"
 
-#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, ASCENDING
 msgid "system, release year, ascending"
 msgstr "SYSTEM, DATA PREMIERY, ROSNĄCO"
 
-#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+#. Batocera 43.1: SYSTEM, RELEASE YEAR, DESCENDING
 msgid "system, release year, descending"
 msgstr "SYSTEM, DATA PREMIERY, MALEJĄCO"
 
-#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, ASCENDING
 msgid "release year, system, ascending"
 msgstr "DATA PREMIERY, SYSTEM, ROSNĄCO"
 
-#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+#. Batocera 43.1: RELEASE YEAR, SYSTEM, DESCENDING
 msgid "release year, system, descending"
 msgstr "DATA PREMIERY, SYSTEM, MALEJĄCO"
 
@@ -1271,7 +1271,7 @@ msgstr "WYBIERZ LOSOWO GRĘ"
 msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
 msgstr "PRZEJDŹ DO GRY NA LITERĘ"
 
-#. Batocera: LAUNCH SCREENSAVER
+#. Batocera 43.1: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
 msgstr "URUCHOM WYGASZACZ"
 
@@ -1299,14 +1299,14 @@ msgstr "KOLEKCJA NIESTANDARDOWA"
 msgid "FILTER GAMES BY TEXT"
 msgstr "FILTRUJ GRY TEKSTEM"
 
-#. Batocera: START SCREENSAVER AFTER
+#. Batocera 43.1: START SCREENSAVER AFTER
 msgid "SCREENSAVER AFTER"
 msgstr "WYGASZACZ PO"
 
 msgid "SCREENSAVER CONTROLS"
 msgstr "STEROWANIE WYGASZACZA"
 
-#. Batocera: SCREENSAVER TYPE
+#. Batocera 43.1: SCREENSAVER TYPE
 msgid "SCREENSAVER BEHAVIOR"
 msgstr "ZACHOWANIE WYGASZACZA"
 
@@ -1325,14 +1325,14 @@ msgstr "pokaz slajdów"
 msgid "STOP MUSIC ON SCREENSAVER"
 msgstr "ZATRZYMAJ MUZYKĘ NA WYGASZACZU"
 
-#. Batocera: RANDOM VIDEO SCREENSAVER SETTINGS
+#. Batocera 43.1: RANDOM VIDEO SCREENSAVER SETTINGS
 msgid "VIDEO SCREENSAVER SETTINGS"
 msgstr "USTAWIENIA WYGASZACZA LOSOWEGO"
 
 msgid "SLIDESHOW SCREENSAVER SETTINGS"
 msgstr "USTAWIENIA WYGASZACZA Z POKAZEM SLAJDÓW"
 
-#. Batocera: SLIDESHOW SCREENSAVER SETTINGS
+#. Batocera 43.1: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "USTAWIENIA WYGASZACZA Z POKAZEM SLAJDÓW"
 
@@ -1351,19 +1351,19 @@ msgstr "ZOBACZ PEŁNOEKRANOWE WIDEO"
 msgid "VIEW GAME MEDIA"
 msgstr "ZOBACZ MEDIA GRY"
 
-#. Batocera: ZOOM
+#. Batocera 43.1: ZOOM
 msgid "zoom"
 msgstr "ZOOM"
 
-#. Batocera: ZOOM OUT
+#. Batocera 43.1: ZOOM OUT
 msgid "zoom out"
 msgstr "POMNIEJSZENIE"
 
-#. Batocera: ZOOM IN
+#. Batocera 43.1: ZOOM IN
 msgid "zoom in"
 msgstr "POWIĘKSZENIE"
 
-#. Batocera: MOVE
+#. Batocera 43.1: MOVE
 msgid "move"
 msgstr "PRZESUŃ"
 
@@ -1580,7 +1580,7 @@ msgstr "SCRAPER"
 msgid "SOUND SETTINGS"
 msgstr "USTAWIENIA DŹWIĘKU"
 
-#. Batocera: USER INTERFACE SETTINGS
+#. Batocera 43.1: USER INTERFACE SETTINGS
 msgid "UI SETTINGS"
 msgstr "USTAWIENIA INTERFEJSU UŻYTKOWNIKA"
 
@@ -1644,7 +1644,7 @@ msgstr "WYBRANY MOTYW"
 msgid "THEME CONFIGURATION"
 msgstr "KONFIGURACJA MOTYWU"
 
-#. Batocera: IGNORE LEADING ARTICLES WHEN SORTING
+#. Batocera 43.1: IGNORE LEADING ARTICLES WHEN SORTING
 msgid "IGNORE ARTICLES (NAME SORT ONLY)"
 msgstr "IGNORUJ WIODĄCE PRZEDIMKI PODCZAS SORTOWANIA"
 
@@ -1663,25 +1663,25 @@ msgstr "URUCHOM Z LISTĄ GIER"
 msgid "ON-SCREEN HELP"
 msgstr "POMOC NA EKRANIE"
 
-#. Batocera: ENABLE GAME FILTERING
+#. Batocera 43.1: ENABLE GAME FILTERING
 msgid "ENABLE FILTERS"
 msgstr "WŁĄCZ FILTROWANIE GIER"
 
 msgid "VRAM LIMIT"
 msgstr "LIMIT VRAM"
 
-#. Batocera: POWER SAVING MODE
+#. Batocera 43.1: POWER SAVING MODE
 msgid "POWER SAVER MODES"
 msgstr "TRYB OSZCZĘDZANIA ENERGII"
 
-#. Batocera: DISABLED
+#. Batocera 43.1: DISABLED
 msgid "disabled"
 msgstr "WYŁĄCZONE"
 
 msgid "default"
 msgstr "domyślnie"
 
-#. Batocera: ENHANCED
+#. Batocera 43.1: ENHANCED
 msgid "enhanced"
 msgstr "ROZSZERZONY"
 
@@ -1691,7 +1691,7 @@ msgstr "zawsze"
 msgid "never"
 msgstr "nigdy"
 
-#. Batocera: PARSE GAMELISTS ONLY
+#. Batocera 43.1: PARSE GAMELISTS ONLY
 msgid "PARSE GAMESLISTS ONLY"
 msgstr "ANALIZUJ TYLKO LISTY GIER"
 
@@ -1701,14 +1701,14 @@ msgstr "SZUKAJ LOKALNEJ ART"
 msgid "SHOW HIDDEN FILES"
 msgstr "POKAŻ UKRYTE PLIKI"
 
-#. Batocera: USE OMX PLAYER (HARDWARE ACCELERATED)
+#. Batocera 43.1: USE OMX PLAYER (HARDWARE ACCELERATED)
 msgid "USE OMX PLAYER (HW ACCELERATED)"
 msgstr "UŻYWAJ ODTWARZACZA OMX (WSPOMAGANY SPRZĘTOWO)"
 
 msgid "SHOW FRAMERATE"
-msgstr "POKAŻ KL/S"
+msgstr "POKAŻ FPS"
 
-#. Batocera: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
+#. Batocera 43.1: ARE YOU SURE YOU WANT TO CONFIGURE THE INPUT?
 msgid "ARE YOU SURE YOU WANT TO CONFIGURE INPUT?"
 msgstr "CZY NA PEWNO CHCESZ SKONFIGUROWAĆ WEJŚCIA?"
 
@@ -1718,7 +1718,7 @@ msgstr "URUCHOMIĆ PONOWNIE SYSTEM?"
 msgid "REALLY QUIT?"
 msgstr "RZECZYWIŚCIE WYJŚĆ?"
 
-#. Batocera: QUIT EMULATIONSTATION
+#. Batocera 43.1: QUIT EMULATIONSTATION
 msgid "QUIT MISTERSTATION"
 msgstr "WYJDŹ Z MISTERSTATION"
 
@@ -1817,7 +1817,7 @@ msgstr "WYCZYŚĆ PAMIĘĆ PODRĘCZNĄ"
 msgid "USER INTERFACE"
 msgstr "INTERFEJS UŻYTKOWNIKA"
 
-#. Batocera: HIDE EMULATIONSTATION WHEN RUNNING A GAME
+#. Batocera 43.1: HIDE EMULATIONSTATION WHEN RUNNING A GAME
 msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
 msgstr "UKRYJ MISTERSTATION PODCZAS URUCHAMIANIA GRY"
 
@@ -1888,7 +1888,7 @@ msgstr "URUCHOM WYGASZACZ"
 msgid "VIEW USER MANUAL"
 msgstr "ZOBACZ PODRĘCZNIK"
 
-#. Batocera: CHOOSE
+#. Batocera 43.1: CHOOSE
 msgid "choose"
 msgstr "PRZEJDŹ"
 
@@ -1908,15 +1908,15 @@ msgstr "TAGI"
 msgid "GENRES"
 msgstr "GATUNKI"
 
-#. Batocera: SCRAPE
+#. Batocera 43.1: SCRAPE
 msgid "scrape"
 msgstr "SCRAPE'UJ"
 
-#. Batocera: SAVE
+#. Batocera 43.1: SAVE
 msgid "save"
 msgstr "ZAPISZ"
 
-#. Batocera: DELETE
+#. Batocera 43.1: DELETE
 msgid "delete"
 msgstr "USUŃ"
 
@@ -2034,19 +2034,19 @@ msgstr "WŁASNY SERWER POŚREDNICZĄCY"
 msgid "ALL"
 msgstr "WSZYSTKO"
 
-#. Batocera: OK
+#. Batocera 43.1: OK
 msgid "ok"
 msgstr "OK"
 
-#. Batocera: %d of %d softcore points
+#. Batocera 43.1: %d of %d softcore points
 msgid "{} of {} softcore points"
 msgstr "{} z {} punktów softcore"
 
-#. Batocera: %d of %d hardcore points
+#. Batocera 43.1: %d of %d hardcore points
 msgid "{} of {} hardcore points"
 msgstr "{} z {} punktów hardcore"
 
-#. Batocera: %d%% (%d of %d)
+#. Batocera 43.1: %d%% (%d of %d)
 msgid "{}% ({} of {})"
 msgstr "{}% ({} z {})"
 
@@ -2059,7 +2059,7 @@ msgstr "Punkty (hardcore)"
 msgid "Rank"
 msgstr "Ranga"
 
-#. Batocera: VIEW DETAILS
+#. Batocera 43.1: VIEW DETAILS
 msgid "view details"
 msgstr "ZOBACZ SZCZEGÓŁY"
 
@@ -2112,7 +2112,7 @@ msgstr "AUTO ZAPIS"
 msgid "SAVESTATE MANAGER"
 msgstr "MENEDŻER ZAPISU STANÓW"
 
-#. Batocera: COPY TO FREE SLOT
+#. Batocera 43.1: COPY TO FREE SLOT
 msgid "copy to free slot"
 msgstr "KOPIUJ W DOSTĘPNE MIEJSCE"
 
@@ -2264,7 +2264,7 @@ msgstr "ŹRÓDŁO"
 msgid "FILTERS"
 msgstr "FILTRY"
 
-#. Batocera: START
+#. Batocera 43.1: START
 msgid "start"
 msgstr "URUCHOM"
 
@@ -2286,19 +2286,19 @@ msgstr "UŻYWANY ZESTAW DEKORACJI"
 msgid "systems"
 msgstr "systemy"
 
-#. Batocera: USE CUSTOM IMAGES
+#. Batocera 43.1: USE CUSTOM IMAGES
 msgid "USE CUSTOM MEDIA"
 msgstr "UŻYJ NIESTANDARDOWYCH OBRAZÓW"
 
-#. Batocera: CUSTOM IMAGE DIRECTORY
+#. Batocera 43.1: CUSTOM IMAGE DIRECTORY
 msgid "CUSTOM MEDIA DIR"
 msgstr "KATALOG OBRAZÓW NIESTANDARDOWYCH"
 
-#. Batocera: CUSTOM IMAGE FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM IMAGE FILE EXTENSIONS
 msgid "CUSTOM IMAGE FILTER"
 msgstr "ROZSZERZENIA PLIKÓW OBRAZÓW NIESTANDARDOWYCH"
 
-#. Batocera: CUSTOM VIDEO FILE EXTENSIONS
+#. Batocera 43.1: CUSTOM VIDEO FILE EXTENSIONS
 msgid "CUSTOM VIDEO FILTER"
 msgstr "ROZSZERZENIA PLIKÓW FILMÓW NIESTANDARDOWYCH"
 
@@ -2437,7 +2437,7 @@ msgstr "Zainstalowane"
 msgid "Available"
 msgstr "Dostępne"
 
-#. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
+#. Batocera 43.1: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' DODANO DO KOLEJKI POBIERANIA"
 
@@ -2450,11 +2450,11 @@ msgstr "OBECNIE W KOLEJCE POBIERANIA"
 msgid "CURRENT THEME"
 msgstr "AKTUALNY MOTYW"
 
-#. Batocera: VIDEO DURATION (SECS)
+#. Batocera 43.1: VIDEO DURATION (SECS)
 msgid "SWAP VIDEO AFTER (SECS)"
 msgstr "CZAS TRWANIA WIDEO (SEK)"
 
-#. Batocera: STRETCH VIDEOS
+#. Batocera 43.1: STRETCH VIDEOS
 msgid "STRETCH VIDEO ON SCREENSAVER"
 msgstr "ROZCIĄGNIJ WIDEO"
 
@@ -2464,19 +2464,19 @@ msgstr "UŻYJ OMX DLA WYGASZACZA"
 msgid "start & end"
 msgstr "początek i koniec"
 
-#. Batocera: SHOW GAME INFO
+#. Batocera 43.1: SHOW GAME INFO
 msgid "SHOW GAME INFO ON SCREENSAVER"
 msgstr "POKAŻ INFORMACJE O GRZE"
 
-#. Batocera: MUTE VIDEO AUDIO
+#. Batocera 43.1: MUTE VIDEO AUDIO
 msgid "MUTE SCREENSAVER AUDIO"
 msgstr "WYCISZ DŹWIĘK WIDEO"
 
-#. Batocera: MEDIUM
+#. Batocera 43.1: MEDIUM
 msgid "medium"
 msgstr "ŚREDNIE"
 
-#. Batocera: LEFT
+#. Batocera 43.1: LEFT
 msgid "left"
 msgstr "LEWO"
 
@@ -2493,13 +2493,13 @@ msgid "CUSTOM VIDEO FILE EXTENSIONS"
 msgstr "ROZSZERZENIA PLIKÓW FILMÓW NIESTANDARDOWYCH"
 
 msgid "INPUT MANUALLY"
-msgstr "WPROWADŹ RĘCZNIE"
+msgstr "WPROWADŹ RĘCZNE"
 
 msgid "NO WI-FI NETWORKS FOUND"
-msgstr "NIE ZNALEZIONO SIECI WI-FI"
+msgstr "NIE ZNALEZIONO SIECI WIFI"
 
 msgid "SEARCHING WI-FI NETWORKS"
-msgstr "WYSZUKIWANIE SIECI WI-FI"
+msgstr "WYSZUKIWANIE SIECI WIFI"
 
 msgid "refresh"
 msgstr "odśwież"
@@ -2544,13 +2544,13 @@ msgid "STORAGE"
 msgstr "PRZECHOWYWANIE DANYCH"
 
 msgid "Reloaded the games list..."
-msgstr "Ponownie załadowano listę gier…"
+msgstr "Ponownie załadowano listę gier..."
 
 msgid "Please check the logs."
 msgstr "Proszę sprawdzić logi."
 
 msgid "Adding drive to ignore list..."
-msgstr "Dodaję dysk do listy ignorowanych…"
+msgstr "Dodaję dysk do listy ignorowanych..."
 
 msgid "GAME DRIVE DETECTED"
 msgstr "WYKRYTO NAPĘD GIER"
@@ -2601,7 +2601,7 @@ msgid "(ALL EXISTING DATA WILL BE ERASED)"
 msgstr "(WSZYSTKIE DANE ZOSTANĄ USUNIĘTE)"
 
 msgid "Starting format process..."
-msgstr "Rozpoczęcie procesu formatowania…"
+msgstr "Rozpoczęcie procesu formatowania..."
 
 msgid "FORMAT FAILED"
 msgstr "FORMAT NIEUDANY"
@@ -2736,7 +2736,7 @@ msgstr "REDUKCJA OPÓŹNIEŃ"
 msgid "AI GAME TRANSLATION"
 msgstr "TŁUMACZENIE GRY Z SI"
 
-#. Batocera: CUSTOM
+#. Batocera 43.1: CUSTOM
 msgid "Custom"
 msgstr "WŁASNY"
 
@@ -2924,7 +2924,7 @@ msgid "NO DRIVE SELECTED"
 msgstr "BRAK WYBRANEGO NAPĘDU"
 
 msgid "Ejecting..."
-msgstr "Wysuwanie…"
+msgstr "Wysuwanie..."
 
 msgid "FORMAT DEVICE"
 msgstr "SFORMATUJ URZĄDZENIE"
@@ -3219,7 +3219,7 @@ msgid "ROOT PASSWORD"
 msgstr "HASŁO ADMINISTRATORA"
 
 msgid "Also turns on the emulator's native FPS counter, if available."
-msgstr "Włącza również natywny licznik KL/S emulatora, jeśli jest dostępny."
+msgstr "Włącza również natywny licznik FPS emulatora, jeśli jest dostępny."
 
 msgid "OVERSCAN"
 msgstr "PRZESKALOWANIE"
@@ -3315,7 +3315,7 @@ msgstr "BRAK NOWYCH AKTUALIZACJI"
 msgid "REALLY UPDATE?"
 msgstr "ZAKTUALIZOWAĆ?"
 
-#. Batocera: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: YOU ARE CURRENTLY USING VERSION %s\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "YOU ARE CURRENTLY USING VERSION {}\n"
 "DO YOU WANT TO UPDATE TO VERSION {}?"
@@ -3323,7 +3323,7 @@ msgstr ""
 "OBECNIE UŻYWASZ WERSJI {}\n"
 "CZY AKTUALIZOWAĆ DO WERSJI {}?"
 
-#. Batocera: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
+#. Batocera 43.1: UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\nUPGRADING COULD BREAK YOUR SYSTEM.\nDO YOU WANT TO UPDATE TO VERSION %s?
 msgid ""
 "UNOFFICIAL SYSTEM MODIFICATIONS DETECTED.\n"
 "UPGRADING COULD BREAK YOUR SYSTEM.\n"
@@ -3333,7 +3333,7 @@ msgstr ""
 "AKTUALIZACJA MOŻE ZABURZYĆ TWÓJ SYSTEM.\n"
 "CZY CHCESZ ZAKTUALIZOWAĆ DO WERSJI {}?"
 
-#. Batocera: UPDATING %s
+#. Batocera 43.1: UPDATING %s
 msgid "UPDATING {}"
 msgstr "AKTUALIZUJĘ {}"
 
@@ -3343,26 +3343,26 @@ msgstr "AKTUALIZACJA JEST GOTOWA"
 msgid "REBOOT TO APPLY"
 msgstr "ZRESTARTUJ ABY ZASTOSOWAĆ"
 
-#. Batocera: %s disconnected
+#. Batocera 43.1: %s disconnected
 msgid "{} DISCONNECTED"
 msgstr "{} rozłączono"
 
 msgid "KEYBOARD"
 msgstr "KLAWIATURA"
 
-#. Batocera: PLEASE WAIT
+#. Batocera 43.1: PLEASE WAIT
 msgid "PLEASE WAIT..."
 msgstr "PROSZĘ CZEKAĆ..."
 
-#. Batocera: Searching
+#. Batocera 43.1: Searching
 msgid "SEARCHING..."
 msgstr "Wyszukiwanie..."
 
-#. Batocera: Battery
+#. Batocera 43.1: Battery
 msgid "BATTERY"
 msgstr "Bateria"
 
-#. Batocera: Temperature
+#. Batocera 43.1: Temperature
 msgid "TEMPERATURE"
 msgstr "Temperatura"
 
@@ -3371,7 +3371,7 @@ msgid "INPUT"
 msgstr "WEJŚCIE"
 
 msgctxt "mister.ini"
-#. Batocera: Full
+#. Batocera 43.1: Full
 msgid "FULL"
 msgstr "Pełny"
 
@@ -3384,15 +3384,15 @@ msgstr "SIECI WI-FI"
 msgid "WI-FI COUNTRY"
 msgstr "KRAJ WI-FI"
 
-#. Batocera: SEARCHING WI-FI NETWORKS
+#. Batocera 43.1: SEARCHING WI-FI NETWORKS
 msgid "SEARCHING WI-FI NETWORKS..."
-msgstr "WYSZUKIWANIE SIECI WI-FI..."
+msgstr "WYSZUKIWANIE SIECI WIFI..."
 
-#. Batocera: Loading...
+#. Batocera 43.1: Loading...
 msgid "LOADING..."
-msgstr "Wczytywanie…"
+msgstr "Wczytywanie..."
 
-#. Batocera: Installed
+#. Batocera 43.1: Installed
 msgid "INSTALLED"
 msgstr "Zainstalowane"
 
@@ -3406,7 +3406,7 @@ msgstr "CHCESZ PRZEŁĄCZYĆ EKRAN?"
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "WŁĄCZ DOSTĘP PUBLICZNY DO WEB API"
 
-#. Batocera: Allow public web access API using %s
+#. Batocera 43.1: Allow public web access API using %s
 msgid "Allow public web access API using {}"
 msgstr "Zezwól na dostęp publiczny do API przy użyciu {}"
 
@@ -3431,26 +3431,26 @@ msgstr "SZYBKIE WYSZUKIWANIE"
 msgid "CONFIGURATION"
 msgstr "KONFIGURACJA"
 
-#. Batocera: %i GAME
+#. Batocera 43.1: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
 msgstr[0] "{} GRA"
 msgstr[1] "{} GRY"
 msgstr[2] "{} GIER"
 
-#. Batocera: QUICK ACCESS
+#. Batocera 43.1: QUICK ACCESS
 msgid "quick access"
 msgstr "SZYBKI DOSTĘP"
 
-#. Batocera: NETPLAY
+#. Batocera 43.1: NETPLAY
 msgid "netplay"
 msgstr "NETPLAY"
 
-#. Batocera: NAVIGATION BAR
+#. Batocera 43.1: NAVIGATION BAR
 msgid "navigation bar"
 msgstr "PASEK NAWIGACJI"
 
-#. Batocera: FILES
+#. Batocera 43.1: FILES
 msgid "files"
 msgstr "PLIKI"
 
@@ -3461,7 +3461,7 @@ msgid "Kid"
 msgstr "Dziecka"
 
 msgid "Loading..."
-msgstr "Wczytywanie…"
+msgstr "Wczytywanie..."
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
@@ -3477,47 +3477,47 @@ msgstr ""
 "OSTRZEŻENIE: BRAKUJĄCY PLIK BIOS'U, GRA MOŻE NIE DZIAŁAĆ POPRAWNIE.\n"
 "CZY CHCESZ POMIMO TEGO URUCHOMIĆ GRĘ?"
 
-#. Batocera: MENU
+#. Batocera 43.1: MENU
 msgid "menu"
 msgstr "MENU"
 
-#. Batocera: Game time
+#. Batocera 43.1: Game time
 msgid "Game time: "
 msgstr "Czas gry: "
 
-#. Batocera: Favorite
+#. Batocera 43.1: Favorite
 msgid "Favorite: "
 msgstr "Ulubiona: "
 
-#. Batocera: Rating
+#. Batocera 43.1: Rating
 msgid "Rating: "
 msgstr "Ocena: "
 
-#. Batocera: Released
+#. Batocera 43.1: Released
 msgid "Released: "
 msgstr "Opublikowana: "
 
-#. Batocera: Developer
+#. Batocera 43.1: Developer
 msgid "Developer: "
 msgstr "Twórca gry: "
 
-#. Batocera: Publisher
+#. Batocera 43.1: Publisher
 msgid "Publisher: "
 msgstr "Wydawca gry: "
 
-#. Batocera: Genre
+#. Batocera 43.1: Genre
 msgid "Genre: "
 msgstr "Gatunek: "
 
-#. Batocera: Players
+#. Batocera 43.1: Players
 msgid "Players: "
 msgstr "Graczy: "
 
-#. Batocera: Last played
+#. Batocera 43.1: Last played
 msgid "Last played: "
 msgstr "Ostatnia rozgrywka: "
 
-#. Batocera: Times played
+#. Batocera 43.1: Times played
 msgid "Times played: "
 msgstr "Rozegrano razy: "
 
@@ -3533,7 +3533,7 @@ msgstr "ULUBIONE"
 msgid "RANDOM"
 msgstr "LOSOWO"
 
-#. Batocera: SYSTEM
+#. Batocera 43.1: SYSTEM
 msgid "system"
 msgstr "SYSTEM"
 
@@ -3541,11 +3541,11 @@ msgstr "SYSTEM"
 msgid "save states (hold)"
 msgstr "ZAPISANE STANY GRY (PRZYTRZYMAJ)"
 
-#. Batocera: GAME OPTIONS (HOLD)
+#. Batocera 43.1: GAME OPTIONS (HOLD)
 msgid "game options (hold)"
 msgstr "OPCJE GRY (PRZYTRZYMAJ)"
 
-#. Batocera: OPTIONS
+#. Batocera 43.1: OPTIONS
 msgid "options"
 msgstr "OPCJE"
 
@@ -3565,32 +3565,32 @@ msgstr "WYŁĄCZONY CZYTNIK EKRANU"
 msgid "CHOOSE"
 msgstr "PRZEJDŹ"
 
-#. Batocera: Unknown
+#. Batocera 43.1: Unknown
 msgid "unknown"
 msgstr "Nieznany"
 
-#. Batocera: %d day ago
+#. Batocera 43.1: %d day ago
 msgid "{} day ago"
 msgid_plural "{} days ago"
 msgstr[0] "{} dzień temu"
 msgstr[1] "{} dni temu"
 msgstr[2] "{} dni temu"
 
-#. Batocera: %d hour ago
+#. Batocera 43.1: %d hour ago
 msgid "{} hour ago"
 msgid_plural "{} hours ago"
 msgstr[0] "{} godzinę temu"
 msgstr[1] "{} godziny temu"
 msgstr[2] "{} godzin temu"
 
-#. Batocera: %d minute ago
+#. Batocera 43.1: %d minute ago
 msgid "{} minute ago"
 msgid_plural "{} minutes ago"
 msgstr[0] "{} minutę temu"
 msgstr[1] "{} minuty temu"
 msgstr[2] "{} minut temu"
 
-#. Batocera: %d second ago
+#. Batocera 43.1: %d second ago
 msgid "{} second ago"
 msgid_plural "{} seconds ago"
 msgstr[0] "{} sekundę temu"
@@ -3603,14 +3603,14 @@ msgstr "ZAZNACZ WSZYSTKO"
 msgid "SELECT NONE"
 msgstr "ODZNACZ WSZYSTKO"
 
-#. Batocera: %i SELECTED
+#. Batocera 43.1: %i SELECTED
 msgid "{} SELECTED"
 msgid_plural "{} SELECTED"
 msgstr[0] "{} WYBRANA"
 msgstr[1] "{} WYBRANE"
 msgstr[2] "{} WYBRANYCH"
 
-#. Batocera: CHANGE
+#. Batocera 43.1: CHANGE
 msgid "change"
 msgstr "ZMIEŃ"
 
@@ -3623,11 +3623,11 @@ msgstr "zaznacz wszystko"
 msgid "select none"
 msgstr "odznacz wszystko"
 
-#. Batocera: MOVE CURSOR
+#. Batocera 43.1: MOVE CURSOR
 msgid "move cursor"
 msgstr "PORUSZ KURSOREM"
 
-#. Batocera: EDIT
+#. Batocera 43.1: EDIT
 msgid "edit"
 msgstr "EDYTUJ"
 
@@ -3643,18 +3643,18 @@ msgstr "PRZYTRZYMAJ PRZYCISK NA KONTROLERZE ABY GO SKONFIGUROWAĆ."
 msgid "PRESS ESC OR A HOTKEY TO CANCEL."
 msgstr "NACIŚNIJ ESC LUB HOTKEY, ABY ANULOWAĆ."
 
-#. Batocera: %i GAMEPAD DETECTED
+#. Batocera 43.1: %i GAMEPAD DETECTED
 msgid "{} GAMEPAD DETECTED"
 msgid_plural "{} GAMEPADS DETECTED"
 msgstr[0] "WYKRYTO {} KONTROLER"
 msgstr[1] "WYKRYTO {} KONTROLERY"
 msgstr[2] "WYKRYTO {} KONTROLERÓW"
 
-#. Batocera: LEFT STICK PRESS
+#. Batocera 43.1: LEFT STICK PRESS
 msgid "LEFT THUMB"
 msgstr "NACIŚNIĘCIE LEWEGO ANALOGA"
 
-#. Batocera: RIGHT STICK PRESS
+#. Batocera 43.1: RIGHT STICK PRESS
 msgid "RIGHT THUMB"
 msgstr "NACIŚNIĘCIE PRAWEGO ANALOGA"
 
@@ -3664,7 +3664,7 @@ msgstr "KONFIGUROWANIE"
 msgid "CEC"
 msgstr "CEC"
 
-#. Batocera: GAMEPAD %i
+#. Batocera 43.1: GAMEPAD %i
 msgid "GAMEPAD {}"
 msgstr "KONTROLER {}"
 
@@ -3680,14 +3680,14 @@ msgstr "NACIŚNIJ DOWOLNY PRZYCISK"
 msgid "ALREADY TAKEN"
 msgstr "JUŻ W UŻYCIU"
 
-#. Batocera: HOLD FOR %iS TO SKIP
+#. Batocera 43.1: HOLD FOR %iS TO SKIP
 msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "PRZYTRZYMAJ {}S ABY POMINĄĆ"
 msgstr[1] "PRZYTRZYMAJ {}S ABY POMINĄĆ"
 msgstr[2] "PRZYTRZYMAJ {}S ABY POMINĄĆ"
 
-#. Batocera: DISCARD CHANGES
+#. Batocera 43.1: DISCARD CHANGES
 msgid "discard changes"
 msgstr "PORZUĆ ZMIANY"
 
