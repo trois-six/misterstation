@@ -512,6 +512,9 @@ msgstr ""
 msgid "PLEASE WAIT"
 msgstr ""
 
+msgid "Collections"
+msgstr ""
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr ""
 
@@ -5699,6 +5702,9 @@ msgid "RESTART NOW"
 msgstr ""
 
 msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
+msgstr ""
+
+msgid "Loading..."
 msgstr ""
 
 msgid ""

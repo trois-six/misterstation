@@ -526,6 +526,9 @@ msgstr "Nem hivatalos eredmények feloldásának engedélyezése."
 msgid "PLEASE WAIT"
 msgstr "KÉRLEK VÁRJ"
 
+msgid "Collections"
+msgstr "Gyűjtemények"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH KERESÉS MÁR FUT."
 
@@ -3411,6 +3414,9 @@ msgstr "Kiosk"
 
 msgid "Kid"
 msgstr "Gyerek"
+
+msgid "Loading..."
+msgstr "Betöltés…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

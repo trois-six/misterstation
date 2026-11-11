@@ -527,6 +527,9 @@ msgstr "Maak het ontgrendelen van onofficiële prestaties mogelijk."
 msgid "PLEASE WAIT"
 msgstr "WACHT ALSTUBLIEFT"
 
+msgid "Collections"
+msgstr "Collecties"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "DE BLUETOOTH SCAN IS AL BEZIG."
 
@@ -3442,6 +3445,9 @@ msgstr "Kiosk"
 
 msgid "Kid"
 msgstr "Kind"
+
+msgid "Loading..."
+msgstr "Laden…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

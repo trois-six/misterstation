@@ -459,6 +459,9 @@ msgstr ""
 msgid "PLEASE WAIT"
 msgstr "ΠΑΡΑΚΑΛΩ ΠΕΡΙΜΕΝΕΤΕ"
 
+msgid "Collections"
+msgstr "Συλλογες"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "Η ΑΝΙΧΝΕΥΣΗ BLUETOOTH ΓΙΝΕΤΑΙ ΗΔΗ."
 
@@ -2575,6 +2578,9 @@ msgstr "Περιορισμενο"
 
 msgid "Kid"
 msgstr "Παιδικο"
+
+msgid "Loading..."
+msgstr "Φορτωση…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

@@ -501,6 +501,9 @@ msgstr "當能夠獲得符合條件的成就時在右下角顯示圖示。"
 msgid "PLEASE WAIT"
 msgstr "請耐心等待"
 
+msgid "Collections"
+msgstr "合輯"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "搜尋藍牙裝置已經在進行了。"
 
@@ -3046,6 +3049,9 @@ msgstr "遊戲大廳"
 
 msgid "Kid"
 msgstr "兒童"
+
+msgid "Loading..."
+msgstr "載入中…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

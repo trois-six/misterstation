@@ -526,6 +526,9 @@ msgstr "Activar o desbloqueo de logros non oficiais."
 msgid "PLEASE WAIT"
 msgstr "PRÉGASE AGARDAR"
 
+msgid "Collections"
+msgstr "Coleccións"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "A BUSCA BLUETOOTH XA ESTÁ A EXECUTARSE."
 
@@ -3442,6 +3445,9 @@ msgstr "Quiosco"
 
 msgid "Kid"
 msgstr "Infantil"
+
+msgid "Loading..."
+msgstr "Cargando…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

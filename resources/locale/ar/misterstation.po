@@ -527,6 +527,9 @@ msgstr "تمكين فتح الإنجازات غير الرسمية."
 msgid "PLEASE WAIT"
 msgstr "المرجو الإنتظار"
 
+msgid "Collections"
+msgstr "المجموعات"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "بحث البلوتوث يعمل حاليا."
 
@@ -3441,6 +3444,9 @@ msgstr "كشك"
 
 msgid "Kid"
 msgstr "أطفال"
+
+msgid "Loading..."
+msgstr "جارِ التنزيل…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

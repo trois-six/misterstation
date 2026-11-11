@@ -345,6 +345,9 @@ msgstr "SGRINLUN AWTOMATIG"
 msgid "PLEASE WAIT"
 msgstr "ARHOSWCH OS GWELWCH YN DDA"
 
+msgid "Collections"
+msgstr "Casgliadau"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "SGANIO BLUETOOTH YN BAROD YN RHEDEG."
 
@@ -1777,6 +1780,9 @@ msgstr "Ciosg"
 
 msgid "Kid"
 msgstr "Plant"
+
+msgid "Loading..."
+msgstr "Llwytho…"
 
 #. Batocera: MENU
 msgid "menu"

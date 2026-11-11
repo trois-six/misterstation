@@ -350,6 +350,9 @@ msgstr "CAPTURA D'ECRAN AUTOMATICA"
 msgid "PLEASE WAIT"
 msgstr "ESPERATZ"
 
+msgid "Collections"
+msgstr "Colleccions"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "ANALISI BLUETOOTH JA EN CORS."
 
@@ -1255,6 +1258,9 @@ msgstr "NETPLAY"
 #. Batocera: FILES
 msgid "files"
 msgstr "FICHIÈRS"
+
+msgid "Loading..."
+msgstr "Cargament…"
 
 #. Batocera: MENU
 msgid "menu"

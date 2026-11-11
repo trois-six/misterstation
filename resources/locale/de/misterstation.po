@@ -577,6 +577,9 @@ msgstr "Freischalten von inoffiziellen Errungenschaften aktivieren."
 msgid "PLEASE WAIT"
 msgstr "BITTE WARTEN"
 
+msgid "Collections"
+msgstr "Sammlungen"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH-SCAN LÄUFT BEREITS."
 
@@ -5996,6 +5999,9 @@ msgstr "JETZT NEUSTARTEN"
 
 msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
 msgstr "EIN UPDATE LÄUFT: SPIELE KÖNNEN NACH DESSEN ENDE GESTARTET WERDEN."
+
+msgid "Loading..."
+msgstr "Lade…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

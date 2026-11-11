@@ -524,6 +524,9 @@ msgstr "Povoliť odomknutie vlastných úspechov."
 msgid "PLEASE WAIT"
 msgstr "Prosím čakajte"
 
+msgid "Collections"
+msgstr "Kolekcie"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "Hľadanie Bluetooth už beží."
 
@@ -3420,6 +3423,9 @@ msgstr "Kiosk"
 
 msgid "Kid"
 msgstr "Dieťa"
+
+msgid "Loading..."
+msgstr "Načítavam…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

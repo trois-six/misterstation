@@ -579,6 +579,9 @@ msgstr "Activer le déverrouillage des succès non officiels."
 msgid "PLEASE WAIT"
 msgstr "VEUILLEZ PATIENTER"
 
+msgid "Collections"
+msgstr "Collections"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "DÉCOUVERTE BLUETOOTH DÉJÀ EN COURS."
 
@@ -6016,6 +6019,9 @@ msgstr "REDÉMARRER"
 msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
 msgstr ""
 "UNE MISE À JOUR EST EN COURS : LES JEUX POURRONT ÊTRE LANCÉS UNE FOIS TERMINÉE."
+
+msgid "Loading..."
+msgstr "Chargement…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

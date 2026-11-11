@@ -526,6 +526,9 @@ msgstr "Aktifkan pembukaan pencapaian tidak resmi."
 msgid "PLEASE WAIT"
 msgstr "MOHON TUNGGU"
 
+msgid "Collections"
+msgstr "Koleksi"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "PEMINDAI BLUETOOTH SUDAH BERJALAN."
 
@@ -3435,6 +3438,9 @@ msgstr "Kios"
 
 msgid "Kid"
 msgstr "Anak-anak"
+
+msgid "Loading..."
+msgstr "Memuat…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

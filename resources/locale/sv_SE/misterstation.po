@@ -529,6 +529,9 @@ msgstr "Möjliggör upplåsning av inofficiella prestationer."
 msgid "PLEASE WAIT"
 msgstr "VÄNTA"
 
+msgid "Collections"
+msgstr "Samlingar"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH-SÖKNINGEN ÄR REDAN IGÅNG."
 
@@ -3453,6 +3456,9 @@ msgstr "Kiosk"
 
 msgid "Kid"
 msgstr "Barn"
+
+msgid "Loading..."
+msgstr "Laddar…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

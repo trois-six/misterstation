@@ -575,6 +575,9 @@ msgstr "非公式アチーブメントのロック解除を有効"
 msgid "PLEASE WAIT"
 msgstr "お待ちください"
 
+msgid "Collections"
+msgstr "コレクション"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH は現在、検出実行中です"
 
@@ -5966,6 +5969,9 @@ msgstr "今すぐ再起動"
 
 msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
 msgstr "更新を実行中です: 終了後にゲームを起動できます。"
+
+msgid "Loading..."
+msgstr "読み込み中…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

@@ -578,6 +578,9 @@ msgstr "Включить разблокировку неофициальных �
 msgid "PLEASE WAIT"
 msgstr "ПОДОЖДИТЕ"
 
+msgid "Collections"
+msgstr "Коллекции"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH СКАНИРОВАНИЕ УЖЕ ЗАПУЩЕНО."
 
@@ -5983,6 +5986,9 @@ msgstr "ПЕРЕЗАГРУЗИТЬ СЕЙЧАС"
 
 msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
 msgstr "ИДЁТ ОБНОВЛЕНИЕ: ИГРЫ МОЖНО БУДЕТ ЗАПУСКАТЬ ПОСЛЕ ЕГО ЗАВЕРШЕНИЯ."
+
+msgid "Loading..."
+msgstr "Загрузка…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

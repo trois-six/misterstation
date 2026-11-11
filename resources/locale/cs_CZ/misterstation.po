@@ -505,6 +505,9 @@ msgstr "V pravém dolním rohu se zobrazí ikony, když se získa retroúspěch.
 msgid "PLEASE WAIT"
 msgstr "PROSÍM, ČEKEJTE"
 
+msgid "Collections"
+msgstr "Sbírka"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "SKENOVÁNÍ BLUETOOTH JE JIŽ SPUŠTĚNO."
 
@@ -3052,6 +3055,9 @@ msgstr "Prodejna"
 
 msgid "Kid"
 msgstr "Dítě"
+
+msgid "Loading..."
+msgstr "Načítání…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

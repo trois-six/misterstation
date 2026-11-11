@@ -579,6 +579,9 @@ msgstr "Activa el desbloqueo de logros no oficiales."
 msgid "PLEASE WAIT"
 msgstr "POR FAVOR, ESPERE…"
 
+msgid "Collections"
+msgstr "Colecciones"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "ESCANEADO BLUETOOTH EN CURSO."
 
@@ -6003,6 +6006,9 @@ msgstr "REINICIAR AHORA"
 
 msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
 msgstr "HAY UNA ACTUALIZACIÓN EN CURSO: PODRÁS INICIAR JUEGOS CUANDO TERMINE."
+
+msgid "Loading..."
+msgstr "Cargando…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

@@ -581,6 +581,9 @@ msgstr "Ativar conquistas não oficias."
 msgid "PLEASE WAIT"
 msgstr "POR FAVOR, AGUARDE"
 
+msgid "Collections"
+msgstr "Coleções"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "O ESCANEAMENTO BLUETOOTH JÁ ESTÁ EM EXECUÇÃO."
 
@@ -5999,6 +6002,9 @@ msgstr "REINICIAR AGORA"
 msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
 msgstr ""
 "UMA ATUALIZAÇÃO ESTÁ EM ANDAMENTO: OS JOGOS PODERÃO SER INICIADOS QUANDO ELA TERMINAR."
+
+msgid "Loading..."
+msgstr "Carregando…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

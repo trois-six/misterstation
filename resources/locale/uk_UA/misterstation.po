@@ -405,6 +405,10 @@ msgstr "Автоматично робити скрішот коли здобут
 msgid "PLEASE WAIT"
 msgstr "ЗАЧЕКАЙТЕ"
 
+#. Batocera: COLLECTIONS
+msgid "Collections"
+msgstr "КОЛЕКЦІЇ"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "СКАНУВАННЯ BLUETOOTH ЗАПУЩЕНО"
 
@@ -2090,6 +2094,9 @@ msgstr "ШВИДКИЙ ДОСТУП"
 #. Batocera: FILES
 msgid "files"
 msgstr "ФАЙЛИ"
+
+msgid "Loading..."
+msgstr "Завантаження…"
 
 #. Batocera: MENU
 msgid "menu"

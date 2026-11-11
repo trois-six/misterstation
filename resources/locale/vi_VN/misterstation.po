@@ -507,6 +507,9 @@ msgstr ""
 msgid "PLEASE WAIT"
 msgstr "VUI LÒNG ĐỢI"
 
+msgid "Collections"
+msgstr "Bộ sưu tập"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH ĐANG QUÉT."
 
@@ -3035,6 +3038,9 @@ msgstr "Kiosk"
 
 msgid "Kid"
 msgstr "Trẻ em"
+
+msgid "Loading..."
+msgstr "Đang nạp dữ liệu…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

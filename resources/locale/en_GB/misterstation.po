@@ -490,6 +490,9 @@ msgstr ""
 msgid "PLEASE WAIT"
 msgstr "PLEASE WAIT"
 
+msgid "Collections"
+msgstr "Collections"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH SCAN IS ALREADY RUNNING."
 
@@ -2967,6 +2970,9 @@ msgstr "Kiosk"
 
 msgid "Kid"
 msgstr "Kid"
+
+msgid "Loading..."
+msgstr "Loading…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

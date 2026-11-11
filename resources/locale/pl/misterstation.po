@@ -528,6 +528,9 @@ msgstr "Włącz możliwość nieoficjalnych osiągnięć."
 msgid "PLEASE WAIT"
 msgstr "PROSZĘ CZEKAĆ"
 
+msgid "Collections"
+msgstr "Kolekcje"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "SKANOWANIE BLUETOOTH JEST JUŻ URUCHOMIONE."
 
@@ -3456,6 +3459,9 @@ msgstr "Kiosk"
 
 msgid "Kid"
 msgstr "Dziecka"
+
+msgid "Loading..."
+msgstr "Wczytywanie…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

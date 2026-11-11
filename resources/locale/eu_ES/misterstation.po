@@ -528,6 +528,9 @@ msgstr "Gaitu lorpen ez-ofizialak desblokeatzea."
 msgid "PLEASE WAIT"
 msgstr "ITXARON, MESEDEZ"
 
+msgid "Collections"
+msgstr "Bildumak"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH BILAKETA MARTXAN DAGO DAGOENEKO."
 
@@ -3451,6 +3454,9 @@ msgstr "Kioskoa"
 
 msgid "Kid"
 msgstr "Haurrak"
+
+msgid "Loading..."
+msgstr "Kargatzen..."
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

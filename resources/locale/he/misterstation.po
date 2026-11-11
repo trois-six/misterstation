@@ -394,6 +394,10 @@ msgstr "ביצוע צילום מסך אוטומטי בעת זכייה בהישג
 msgid "PLEASE WAIT"
 msgstr "נא להמתין"
 
+#. Batocera: COLLECTIONS
+msgid "Collections"
+msgstr "אוספים"
+
 msgid "SCANNING BLUETOOTH"
 msgstr "סורק בלו-טות'"
 
@@ -1929,6 +1933,9 @@ msgstr "NETPLAY"
 #. Batocera: FILES
 msgid "files"
 msgstr "קבצים"
+
+msgid "Loading..."
+msgstr "טוען…"
 
 #. Batocera: MENU
 msgid "menu"

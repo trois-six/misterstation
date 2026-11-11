@@ -531,6 +531,9 @@ msgstr "Permite deblocarea de realizări neoficiale."
 msgid "PLEASE WAIT"
 msgstr "TE ROG AȘTEAPTĂ"
 
+msgid "Collections"
+msgstr "Colecții"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "SCANAREA BLUETOOTH RULEAZĂ DEJA."
 
@@ -3459,6 +3462,9 @@ msgstr "Chioșc"
 
 msgid "Kid"
 msgstr "Copil"
+
+msgid "Loading..."
+msgstr "Se încarcă…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

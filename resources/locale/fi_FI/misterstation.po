@@ -392,6 +392,10 @@ msgstr "AUTOMAATTITEN KUVAKAAPPAUS"
 msgid "PLEASE WAIT"
 msgstr "ODOTA HETKI"
 
+#. Batocera: COLLECTIONS
+msgid "Collections"
+msgstr "KOKOELMAT"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH-SKANNAUS ON JO KÄYNNISSÄ."
 
@@ -2337,6 +2341,9 @@ msgstr "Kioski"
 
 msgid "Kid"
 msgstr "Lapsi"
+
+msgid "Loading..."
+msgstr "Ladataan…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

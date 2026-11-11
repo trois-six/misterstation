@@ -530,6 +530,9 @@ msgstr "Habilitar desbloqueig de trofeus no oficials."
 msgid "PLEASE WAIT"
 msgstr "ESPERI SI US PLAU"
 
+msgid "Collections"
+msgstr "Coleccions"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "L’ESCANEIG BLUETOOTH JA ESTÀ ACTIU."
 
@@ -3455,6 +3458,9 @@ msgstr "Exposició"
 
 msgid "Kid"
 msgstr "Per a nens"
+
+msgid "Loading..."
+msgstr "Carregant…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

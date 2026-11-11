@@ -577,6 +577,9 @@ msgstr "Abilita e sblocca i successi non-ufficiali"
 msgid "PLEASE WAIT"
 msgstr "ATTENDERE PREGO"
 
+msgid "Collections"
+msgstr "Collezioni"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "LA SCANSIONE BLUETOOTH È GIÀ IN ESECUZIONE"
 
@@ -5979,6 +5982,9 @@ msgstr "RIAVVIA ORA"
 msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
 msgstr ""
 "UN AGGIORNAMENTO È IN CORSO: I GIOCHI POTRANNO ESSERE AVVIATI AL TERMINE."
+
+msgid "Loading..."
+msgstr "Caricamento…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

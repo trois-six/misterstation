@@ -527,6 +527,9 @@ msgstr "Gayri resmi başarımların kilidini açmayı etkinleştirin."
 msgid "PLEASE WAIT"
 msgstr "LÜTFEN BEKLEYİN"
 
+msgid "Collections"
+msgstr "Koleksiyonlar"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "BLUETOOTH ARAMASI ZATEN DEVAM EDİYOR."
 
@@ -3451,6 +3454,9 @@ msgstr "Kiosk"
 
 msgid "Kid"
 msgstr "Çocuk"
+
+msgid "Loading..."
+msgstr "Yükleniyor..."
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"

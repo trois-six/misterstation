@@ -575,6 +575,9 @@ msgstr "允许解锁非官方成就."
 msgid "PLEASE WAIT"
 msgstr "请稍候"
 
+msgid "Collections"
+msgstr "合辑"
+
 msgid "BLUETOOTH SCAN IS ALREADY RUNNING."
 msgstr "蓝牙扫描已在运行。"
 
@@ -5953,6 +5956,9 @@ msgstr "立即重启"
 
 msgid "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED."
 msgstr "正在进行更新：更新结束后即可启动游戏。"
+
+msgid "Loading..."
+msgstr "载入中…"
 
 msgid ""
 "WARNING: THE EMULATOR/CORE CURRENTLY SET DOES NOT SUPPORT THIS GAME'S FILE FORMAT.\n"
