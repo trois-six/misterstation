@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:50:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -235,6 +235,15 @@ defined[^b-paths], `/userdata/system` being the home folder and
   first 300 lines of its output in `es_launch_stdout.log` (`/dev/null`
   with LOG LEVEL disabled), its exit status kept
   (`installation::batocera_launch_command`).
+* The other commands keep Batocera's outputs: `ApiSystem::executeScript(command)`
+  (`api_system::execute_script`: the internet check's `ping`, `batocera-store
+  refresh`...) runs through `system()`, so their output and errors go to the
+  program's own; the `popen` ones (`executeEnumerationScript`,
+  `executeScript(command, func)`: `batocera-store list`...) read the output
+  and leave the errors to the program's error output. Checked on the
+  cabinet: Batocera's own ES prints the same `expr` / `sed` errors (of a
+  Batocera script both programs run) on its error output as MiSTerStation
+  does.
 * Cost: one listing of `XDG_RUNTIME_DIR` per launch, only when `SWAYSOCK`
   is missing.
 
