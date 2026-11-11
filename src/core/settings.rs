@@ -100,6 +100,8 @@ pub fn use_es_defaults(es: bool) {
 }
 
 /// The ES keys whose default follows Batocera's, with ES's value.
+/// `SortAllSystems` follows it on a Batocera installation only (see
+/// [`OFF_BATOCERA_DEFAULTS`]).
 pub const BATOCERA_DEFAULTED_KEYS: &[&str] = &[
     "CollectionSystemsAuto",
     "EnableSounds",
@@ -297,7 +299,9 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("UseOSK", B(true)),
         ("VideoLowersMusic", B(true)),
         ("VolumePopup", B(true)),
-        ("WebApi", B(false)),
+        // Batocera runs its web API at every start; off a Batocera
+        // installation see `OFF_BATOCERA_DEFAULTS`
+        ("WebApi", B(true)),
         ("WebApiDestructive", B(false)),
         ("WebApiToken", S("")),
         ("audio.bgmusic", B(true)),
@@ -320,12 +324,36 @@ const ADDED_DONT_SAVE: &[&str] = &["AlternateSplashScreen", "ExitOnRebootRequire
 /// `texture_resource::async_images`).
 const ADDED_SAVED_AT_DEFAULT: &[&str] = &["AsyncImages"];
 
-/// The default of a key MiSTerStation adds to ES's, if `name` is one.
+/// The added keys whose default in [`ADDED_DEFAULTS`] (Batocera's) holds
+/// on a Batocera installation only, with their default elsewhere (RetroPie
+/// / ES files, MiSTer), the owner's decisions of 2026-11-11:
+///
+/// * `SortSystems` `""`: ES's system order (with ES's `SortAllSystems`
+///   off, see [`Settings::set_defaults`]), where Batocera sorts by
+///   manufacturer;
+/// * `WebApi` off: the web API runs at every start on a Batocera
+///   installation only, where Batocera's own services call it.
+///
+/// Sorted by name.
+const OFF_BATOCERA_DEFAULTS: &[(&str, AddedDefault)] = &[
+    ("SortSystems", AddedDefault::String("")),
+    ("WebApi", AddedDefault::Bool(false)),
+];
+
+/// The default of a key MiSTerStation adds to ES's, if `name` is one: on
+/// the installation MiSTerStation runs on for the keys of
+/// [`OFF_BATOCERA_DEFAULTS`] (an atomic load once the installation is
+/// known).
 pub fn added_default(name: &str) -> Option<AddedDefault> {
-    ADDED_DEFAULTS
+    let i = ADDED_DEFAULTS
         .binary_search_by(|(key, _)| (*key).cmp(name))
-        .ok()
-        .map(|i| ADDED_DEFAULTS[i].1)
+        .ok()?;
+    if let Ok(j) = OFF_BATOCERA_DEFAULTS.binary_search_by(|(key, _)| (*key).cmp(name))
+        && !super::installation::is_batocera()
+    {
+        return Some(OFF_BATOCERA_DEFAULTS[j].1);
+    }
+    Some(ADDED_DEFAULTS[i].1)
 }
 
 /// Whether `saveFile` leaves out an entry of the added keys: on the
@@ -557,7 +585,14 @@ impl Settings {
         st.insert(s("CollectionSystemsCustom"), s(""));
         st.insert(s("DefaultScreenSaverCollection"), s(""));
         b.insert(s("CollectionShowSystemInfo"), true);
-        b.insert(s("SortAllSystems"), batocera_or_es(true, false));
+        // Batocera's default on a Batocera installation (where it only
+        // shows in the menu: with `SortSystems` empty Batocera's order
+        // applies); ES's elsewhere, so that ES's system order is the
+        // default there (owner's decision, 2026-11-11)
+        b.insert(
+            s("SortAllSystems"),
+            batocera_or_es(super::installation::is_batocera(), false),
+        );
         b.insert(s("UseCustomCollectionsSystem"), true);
         b.insert(s("BackgroundIndexing"), false);
 
@@ -1594,6 +1629,14 @@ pub fn string_keys_starting_with(prefix: &str) -> Vec<String> {
     with(|s| s.string_keys_starting_with(prefix))
 }
 
+/// Invalidates every thread's lookup cache: the installation changed
+/// (`installation::set_batocera_for_test`), and with it the defaults of
+/// [`OFF_BATOCERA_DEFAULTS`].
+#[cfg(test)]
+pub(crate) fn installation_changed_for_test() {
+    bump_generation();
+}
+
 /// The instance, saved and restored by the test lock.
 #[cfg(test)]
 pub(crate) type TestState = Option<Settings>;
@@ -1982,6 +2025,8 @@ mod tests {
     #[test]
     fn a_batocera_file_survives_a_load_and_save() {
         let _home = file_system_util::test_home_lock();
+        // Batocera's form is written on a Batocera installation only
+        crate::core::installation::set_batocera_for_test(true);
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("es_settings.cfg");
         let path = path.to_str().unwrap();
@@ -2089,6 +2134,14 @@ mod tests {
         for w in ADDED_DEFAULTS.windows(2) {
             assert!(w[0].0 < w[1].0, "{} must sort before {}", w[0].0, w[1].0);
         }
+        for w in OFF_BATOCERA_DEFAULTS.windows(2) {
+            assert!(w[0].0 < w[1].0, "{} must sort before {}", w[0].0, w[1].0);
+        }
+        for (name, _) in OFF_BATOCERA_DEFAULTS {
+            assert!(ADDED_DEFAULTS.iter().any(|(k, _)| k == name), "{name}");
+        }
+        // the table holds Batocera's defaults
+        crate::core::installation::set_batocera_for_test(true);
         let es = defaults();
         for (name, _) in ADDED_DEFAULTS {
             assert!(
@@ -2244,6 +2297,62 @@ mod tests {
         assert_eq!(s, before);
     }
 
+    /// The owner's decisions of 2026-11-11: Batocera's system sort and web
+    /// API on a Batocera installation, ES's system order and no web API
+    /// elsewhere; a saved value wins, a default is not written.
+    #[test]
+    fn some_defaults_depend_on_the_installation() {
+        let _lock = test_lock::lock();
+        // RetroPie / ES files, MiSTer
+        let mut s = defaults();
+        assert_eq!(s.get_string("SortSystems"), "");
+        assert!(!s.get_bool("SortAllSystems"));
+        assert!(!s.get_bool("WebApi"));
+        // ES's file: nothing of them but ES's own `SortAllSystems`
+        let text = s.to_xml();
+        assert!(!text.contains("\"SortSystems\""), "{text}");
+        assert!(!text.contains("\"WebApi\""), "{text}");
+        assert!(text.contains("<bool name=\"SortAllSystems\" value=\"false\" />"));
+        // set back to the default: not written either
+        s.set_string("SortSystems", "");
+        s.set_bool("WebApi", false);
+        assert_eq!(s.to_xml(), text);
+        // a value chosen is saved, and read back
+        s.set_string("SortSystems", "manufacturer");
+        s.set_bool("WebApi", true);
+        let text = s.to_xml();
+        assert!(text.contains("<string name=\"SortSystems\" value=\"manufacturer\" />"));
+        assert!(text.contains("<bool name=\"WebApi\" value=\"true\" />"));
+
+        // a Batocera installation
+        crate::core::installation::set_batocera_for_test(true);
+        let mut s = defaults();
+        assert_eq!(s.get_string("SortSystems"), "manufacturer");
+        assert!(s.get_bool("SortAllSystems"));
+        assert!(s.get_bool("WebApi"));
+        assert_eq!(s.to_xml_batocera(), "<?xml version=\"1.0\"?>\n<config />\n");
+        // turned off, or ES's order chosen: saved
+        s.set_string("SortSystems", "");
+        s.set_bool("WebApi", false);
+        let text = s.to_xml_batocera();
+        assert!(
+            text.contains("<string name=\"SortSystems\" value=\"\" />"),
+            "{text}"
+        );
+        assert!(
+            text.contains("<bool name=\"WebApi\" value=\"false\" />"),
+            "{text}"
+        );
+
+        // the getters follow a change of installation (lookup cache)
+        crate::core::installation::set_batocera_for_test(false);
+        assert_eq!(get_string_or("SortSystems", "d"), "");
+        assert!(!get_bool_or("WebApi", true));
+        crate::core::installation::set_batocera_for_test(true);
+        assert_eq!(get_string_or("SortSystems", "d"), "manufacturer");
+        assert!(get_bool("WebApi"));
+    }
+
     #[test]
     fn global_non_inserting_api() {
         let _home = file_system_util::test_home_lock();
@@ -2251,7 +2360,9 @@ mod tests {
         assert_eq!(get_int_or("MiSTerStationTest.dyn", 5), 5);
         assert_eq!(get_float_or("MiSTerStationTest.dyn", 0.5), 0.5);
         assert_eq!(get_string_or("MiSTerStationTest.dyn", "d"), "d");
-        assert_eq!(get_string_or("SortSystems", "d"), "manufacturer");
+        // an added key reads as its default (ES's system order off a
+        // Batocera installation)
+        assert_eq!(get_string_or("SortSystems", "d"), "");
         assert!(with(|s| s.lookup_string("MiSTerStationTest.dyn").is_none()));
         set_string_unless_default("MiSTerStationTest.dyn", "v", "");
         assert_eq!(

@@ -162,6 +162,8 @@ static TEST_BATOCERA: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8:
 pub(crate) fn set_batocera_for_test(batocera: bool) {
     test_lock::assert_held("installation::set_batocera_for_test");
     TEST_BATOCERA.store(u8::from(batocera), std::sync::atomic::Ordering::SeqCst);
+    // some settings' defaults depend on the installation
+    super::settings::installation_changed_for_test();
 }
 
 /// The installation kind, saved and restored by the test lock.
@@ -176,6 +178,7 @@ pub(crate) fn test_state() -> TestState {
 #[cfg(test)]
 pub(crate) fn restore_test_state(state: TestState) {
     TEST_BATOCERA.store(state, std::sync::atomic::Ordering::SeqCst);
+    super::settings::installation_changed_for_test();
 }
 
 #[cfg(test)]

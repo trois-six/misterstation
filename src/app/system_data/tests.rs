@@ -2337,3 +2337,69 @@ fn game_drives_union_precedence_and_gamelists() {
     end_game_drives();
     SystemData::delete_systems();
 }
+
+/// A fresh RetroPie-style home (no `es_settings.cfg`) lists the systems in
+/// `es_systems.cfg`'s order, as ES does on its first start: Batocera's
+/// default sort (`SortSystems` `manufacturer`) and `SortAllSystems` apply
+/// on a Batocera installation only (owner's decision of 2026-11-11).
+#[test]
+fn a_fresh_home_lists_the_systems_in_es_order() {
+    let env = setup();
+    // the defaults, the home's es_settings.cfg missing
+    settings::reset();
+    assert!(
+        !std::path::Path::new(&format!("{}/.emulationstation/es_settings.cfg", env.home)).exists()
+    );
+    assert_eq!(settings::get_string("SortSystems"), "");
+    assert!(!settings::get_bool("SortAllSystems"));
+    collection_system_manager::ensure_init_for_tests();
+    // neither by name nor by full name nor by manufacturer, RetroPie's
+    // own menu in the middle (ES's `SortAllSystems` moves it last)
+    let systems = [
+        ("snes", "Super Nintendo", "Nintendo"),
+        ("retropie", "RetroPie", ""),
+        ("amiga", "Amiga", "Commodore"),
+        ("nes", "Nintendo Entertainment System", "Nintendo"),
+        ("megadrive", "Mega Drive", "Sega"),
+    ];
+    let mut cfg = String::from("<systemList>");
+    for (name, fullname, manufacturer) in systems {
+        env.touch(&format!("{name}/{name}.nes"));
+        cfg += &format!(
+            "<system><name>{name}</name><fullname>{fullname}</fullname>\
+             <path>{}/{name}</path><extension>.nes</extension><command>c</command>\
+             <manufacturer>{manufacturer}</manufacturer></system>",
+            env.root
+        );
+    }
+    cfg += "</systemList>";
+    write_cfg(&env, "es_systems.cfg", &cfg);
+    assert!(SystemData::load_config(false));
+    let names = system_names();
+    // the game systems first, in the file's order (the automatic
+    // collections of Batocera's `CollectionSystemsAuto` follow, at ES's
+    // place)
+    assert_eq!(
+        names[..5],
+        ["snes", "retropie", "amiga", "nes", "megadrive"]
+    );
+    assert!(
+        names[5..].iter().all(|n| find_system(n).is_collection()),
+        "{names:?}"
+    );
+
+    // the same systems on a Batocera installation: Batocera's default
+    // sort (without the systems' metadata: by full name, RetroPie after
+    // the collections)
+    crate::core::installation::set_batocera_for_test(true);
+    collection_system_manager::update_systems_list();
+    let names = system_names();
+    assert_eq!(
+        names[..4],
+        ["amiga", "megadrive", "nes", "snes"][..],
+        "{names:?}"
+    );
+    assert_eq!(names.last().map(String::as_str), Some("retropie"));
+    crate::core::installation::set_batocera_for_test(false);
+    SystemData::delete_systems();
+}
