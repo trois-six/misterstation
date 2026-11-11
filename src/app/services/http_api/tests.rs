@@ -45,6 +45,9 @@ pub(super) mod ext {
     pub fn confirm_switch_screen() {
         log("switch screen".to_owned());
     }
+    pub fn storage_event(line: &str) {
+        log(format!("storage {line}"));
+    }
 }
 
 fn request_with(remote: &str, headers: &[(&str, &str)], query: &str) -> Request {
@@ -491,6 +494,33 @@ fn emukill_ends_the_game_alone() {
     other.wait().unwrap();
     // no game: nothing to end
     emu_kill();
+}
+
+#[test]
+fn storage_events_on_a_batocera_installation() {
+    let api = Api::start(ApiConfig::default());
+    test_util::ext::take_log();
+    let event = b"REQUEST_MERGE:sda1:SanDisk Ultra:29.8G:/media/GAMES:4C530001";
+
+    // elsewhere (MiSTer watches its drives itself): not served
+    assert_eq!(api.send("POST", "/storage/event", &[], event).status, 404);
+    assert!(test_util::ext::take_log().is_empty());
+
+    crate::core::installation::set_batocera_for_test(true);
+    let r = api.send("POST", "/storage/event", &[], event);
+    assert_eq!(r.status, 200);
+    assert_eq!(r.header("content-type"), Some("text/plain"));
+    assert_eq!(r.text(), "OK");
+    assert_eq!(
+        test_util::ext::take_log(),
+        ["storage REQUEST_MERGE:sda1:SanDisk Ultra:29.8G:/media/GAMES:4C530001"]
+    );
+    let r = api.send("POST", "/storage/event", &[], b"");
+    assert_eq!(r.status, 400);
+    assert_eq!(r.header("content-type"), Some("text/plain"));
+    assert_eq!(r.text(), "400 bad request - body is missing");
+    assert_eq!(api.get("/storage/event").status, 404);
+    assert!(test_util::ext::take_log().is_empty());
 }
 
 #[test]

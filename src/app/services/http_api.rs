@@ -64,7 +64,8 @@
 //! `Content-Type` with parameters made a bad extension; `theme` was
 //! written twice in a system; names went into JSON unescaped in the web
 //! page (HTML injection). `/storage/event` (Batocera's USB storage
-//! scripts) is not served: on MiSTer the drives are watched natively
+//! scripts) is served on a Batocera installation only
+//! (`guis::storage_requests`); on MiSTer the drives are watched natively
 //! (`guis::mister::game_drives`).
 
 use std::sync::atomic::{AtomicU8, AtomicU64, Ordering};
@@ -79,6 +80,7 @@ use crate::app::emulation_station::PROGRAM_VERSION_STRING;
 use crate::app::file_data::{FileChangeType, FileData, FileDataRef, FileType};
 use crate::app::meta_data::{GameMetadata, MetaDataList, MetaDataType};
 use crate::app::system_data::{self, SystemData, SystemDataRef};
+use crate::core::installation;
 use crate::core::resources::resource_manager;
 use crate::core::utils::file_system_util;
 use crate::core::window::UiThread;
@@ -579,6 +581,20 @@ pub fn handle(ui: &UiThread, cfg: &ApiConfig, ex: &mut Exchange<'_>) {
                 return;
             };
             ui.display_notification_message(&msg, -1);
+        }
+        // Batocera's storage scripts (`batocera-storage-manager`): served
+        // on a Batocera installation (on MiSTer the drives are watched
+        // natively), answers in plain text as Batocera's
+        ("POST", ["storage", "event"]) if installation::is_batocera() => {
+            if ex.req.content_length == 0 {
+                let _ = ex.respond_text(400, "text/plain", "400 bad request - body is missing");
+                return;
+            }
+            let Some(line) = text_body(ex, MAX_TEXT_BODY) else {
+                return;
+            };
+            ui.post(move || ext::storage_event(&line));
+            let _ = ex.respond_text(200, "text/plain", "OK");
         }
         ("POST", ["launch"]) => {
             let Some(path) = text_body(ex, MAX_TEXT_BODY) else {
@@ -1606,6 +1622,11 @@ mod ext {
             None,
         );
         crate::core::window::push_gui(gui_component::make(msg));
+    }
+
+    /// `Window::processStorageRequest(line)`.
+    pub fn storage_event(line: &str) {
+        crate::app::guis::storage_requests::on_event(line);
     }
 }
 
