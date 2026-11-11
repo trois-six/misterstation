@@ -861,20 +861,21 @@ pub trait SimpleGameListView: IGameListView {
 
         if self.cursor_has_save_states_enabled() {
             // Batocera's `_("SAVE STATES") + "/" + _("FAVORITE")`: each
-            // part translated (the whole "savestates/favorite" had no
-            // translation and showed in English)
+            // part translated with Batocera's msgid (the whole
+            // "savestates/favorite" had no translation and showed in
+            // English; "favorite" is FAVORI, Batocera's FAVORITE FAVORIS)
             let first = if invert_north_button {
-                tr("game options")
+                tr("GAME OPTIONS")
             } else {
-                tr("save states")
+                tr("SAVE STATES")
             };
             if kid {
                 prompts.push(p("x", first));
             } else {
-                prompts.push(p("x", &format!("{first}/{}", tr("favorite"))));
+                prompts.push(p("x", &format!("{first}/{}", tr("FAVORITE"))));
             }
         } else if !kid {
-            prompts.push(p("x", "favorite"));
+            prompts.push(p("x", tr("FAVORITE")));
         }
 
         let system = self.simple().root.get_system();
@@ -882,7 +883,9 @@ pub trait SimpleGameListView: IGameListView {
             // ES's collection edit mode (kept)
             prompts.push(p("y", &collection_system_manager::get_editing_collection()));
         } else {
-            prompts.push(p("y", "search/random"));
+            // Batocera's `_("SEARCH") + "/" + _("RANDOM")` (RECHERCHER where
+            // "search/random" is RECHERCHE)
+            prompts.push(p("y", &format!("{}/{}", tr("SEARCH"), tr("RANDOM"))));
         }
 
         prompts
