@@ -4,7 +4,7 @@ title: "Batocera system view, view controller and game list views (N5-N9, F7, C1
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, game carousel view, game name decorations, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller, the game list views and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T15:45:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -357,7 +357,15 @@ always get all of Batocera's decorations (`GameNameFormatter::batocera`).
   held over the whole reload; every GUI closed, the controller, the
   collection manager and the systems rebuilt (`SystemData::load_config`),
   then the same system and view (system view or gamelist) shown without a
-  transition. When no system is left (the drive or the share is gone),
+  transition. Batocera's order: the old controller deleted, the new one
+  made, then the old collection manager deleted (its destructor takes the
+  custom collections bundle's view out of `ViewController::get()`, the
+  new controller) and a new one made. The web API's `/reloadgames`, the
+  menus' UPDATE GAMELISTS and the reload after a storage merge or format
+  all go through it. Port bug fixed: the collection manager was deleted
+  before the new controller existed, so every such reload panicked
+  ("ViewController::init not called") once the bundle was loaded (found
+  on the Batocera cabinet). When no system is left (the drive or the share is gone),
   start-up's error ("WE CAN'T FIND ANY SYSTEMS!", or the invalid
   `es_systems.cfg` one) is shown with QUIT (`es_main::reload_system_config_file`),
   as is done when the collection options rebuild the systems.
@@ -469,7 +477,9 @@ sizes and per-system styles, the view choice with Batocera and RetroPie
 themes, unconfigured pads, the right stick, F5, lazy views and
 `reload_all`, the slide rollover with lazy views, UPDATE GAMELISTS, L2/R2,
 fast moves with and without metadata, the side bar, Y quick search and
-random; `ui_mode_controller.rs`: `ForceKid` is not full.
+random, the reload of every game with the collections calling the real
+controller (`collection_system_manager::use_real_view_controller`);
+`ui_mode_controller.rs`: `ForceKid` is not full.
 
 V1 and V4: `carousel_component.rs` (theme properties, input per
 orientation and page moves, the camera's short way, lazy items and their

@@ -283,6 +283,9 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     })
 }
 
+#[cfg(test)]
+pub(crate) use views::use_real_view_controller;
+
 /// The calls into `ViewController::get()`. A seam: the tests replace the
 /// view controller with a double.
 mod views {
@@ -307,6 +310,32 @@ mod views {
     #[cfg(test)]
     fn double() -> Option<Rc<dyn Double>> {
         DOUBLE.with(|d| d.borrow().clone())
+    }
+
+    /// The double calling the real view controller, as the release build
+    /// does (`ViewController::get()` panics when there is none).
+    #[cfg(test)]
+    struct RealViewController;
+
+    #[cfg(test)]
+    impl Double for RealViewController {
+        fn find_game_list_view(&self, system: &SystemDataRef) -> Option<IGameListViewRef> {
+            crate::app::views::view_controller::get().find_game_list_view(system)
+        }
+        fn on_file_changed(&self, file: &FileDataRef, change: FileChangeType) {
+            crate::app::views::view_controller::get().on_file_changed(file, change);
+        }
+        fn remove_game_list_view(&self, system: &SystemDataRef) {
+            crate::app::views::view_controller::get().remove_game_list_view(system);
+        }
+    }
+
+    /// Tests of other modules: the collections call the real view
+    /// controller (`true`) or no view at all (`false`, the default).
+    #[cfg(test)]
+    pub(crate) fn use_real_view_controller(real: bool) {
+        let double: Option<Rc<dyn Double>> = real.then(|| Rc::new(RealViewController) as _);
+        DOUBLE.with(|d| *d.borrow_mut() = double);
     }
 
     /// Batocera's `ViewController::get()->getGameListView(system, false)`:

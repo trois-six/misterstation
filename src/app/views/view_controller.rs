@@ -510,8 +510,12 @@ fn reload_all_games_now(update_gamelists: bool) {
     deinit();
     window::flush_deferred();
 
-    collection_system_manager::deinit();
+    // Batocera's order: the new controller exists when the collection
+    // manager is deleted (`CollectionSystemManager::init` deletes the old
+    // one, whose destructor takes the custom collections' view out of
+    // `ViewController::get()`)
     init();
+    collection_system_manager::deinit();
     collection_system_manager::init();
     // ES bug fixed: no system left (the drive or the share is gone)
     // left a controller without a system; the error is shown as at
@@ -3750,6 +3754,61 @@ mod tests {
         drop(top);
         window::remove_gui(window::peek_gui_id().unwrap());
         window::flush_deferred();
+        deinit();
+        unload_systems();
+    }
+
+    /// The reload of every game (UPDATE GAMELISTS, the web API's
+    /// `/reloadgames`, the reload after a storage merge or format: all go
+    /// through [`reload_all_games`]) with the collections calling the real
+    /// view controller: deleting the collection manager takes the custom
+    /// collections' view out of the controller, which must exist then
+    /// (it panicked with "ViewController::init not called").
+    #[test]
+    fn reload_all_games_with_the_collections() {
+        let env = setup();
+        let home = crate::core::utils::file_system_util::get_home_path();
+        std::fs::write(
+            format!("{home}/.emulationstation/es_systems.cfg"),
+            format!(
+                "<systemList><system><name>nes</name><fullname>nes</fullname>\
+                 <path>{}/nes</path><extension>.nes</extension><command>true</command>\
+                 <platform>nes</platform><theme>nes</theme></system></systemList>",
+                env.roms
+            ),
+        )
+        .unwrap();
+        settings::set_string("CollectionSystemsAuto", "all");
+        settings::set_string("TransitionStyle", "instant");
+        env.write("nes/a.nes", "");
+        crate::app::collection_system_manager::ensure_init_for_tests();
+        crate::app::collection_system_manager::use_real_view_controller(true);
+        // (main's order: the controller, then the systems)
+        init();
+        assert!(crate::app::es_main::reload_system_config_file());
+        assert!(crate::app::collection_system_manager::get_custom_collections_bundle().is_some());
+        let nes = system_data::system_vector()
+            .into_iter()
+            .find(|s| s.get_name() == "nes")
+            .unwrap();
+        get().go_to_game_list(&nes);
+
+        for update_gamelists in [true, false] {
+            reload_all_games(update_gamelists);
+            window::flush_deferred();
+            let state = get().get_state();
+            assert_eq!(state.viewing, ViewMode::GameList);
+            assert_eq!(state.get_system().get_name(), "nes");
+            assert!(
+                system_data::system_vector()
+                    .iter()
+                    .any(|s| s.get_name() == "all")
+            );
+        }
+
+        crate::app::collection_system_manager::deinit();
+        crate::app::collection_system_manager::use_real_view_controller(false);
+        settings::set_string("CollectionSystemsAuto", "");
         deinit();
         unload_systems();
     }
