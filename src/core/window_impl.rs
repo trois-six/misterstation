@@ -27,12 +27,13 @@ use crate::core::components::async_notification_component::AsyncNotificationComp
 use crate::core::components::fps_overlay;
 use crate::core::components::help_component::HelpComponent;
 use crate::core::components::image_component::ImageComponent;
+use crate::core::components::menu_theme;
 use crate::core::components::video_component::get_ticks;
 use crate::core::components::window_overlays;
 use crate::core::gui_component::GuiComponent;
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
-use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig};
+use crate::core::input_config::{self, DEVICE_KEYBOARD, Input, InputConfig};
 use crate::core::input_manager;
 use crate::core::math::{self, Transform, Vec2i, Vec3};
 use crate::core::power_saver;
@@ -926,9 +927,36 @@ const PROMPT_ORDER: [&str; 11] = [
     "select",
 ];
 
+/// The order Batocera's `setHelpPrompts` sorts prompts by: its confirm
+/// button (`BUTTON_OK`) where ES has `a`, its cancel button (`BUTTON_BACK`)
+/// after the shoulders.
+fn batocera_prompt_order() -> [&'static str; 11] {
+    [
+        "up/down/left/right",
+        "up/down",
+        "left/right",
+        input_config::button_ok(),
+        "x",
+        "y",
+        "l",
+        "r",
+        input_config::button_back(),
+        "start",
+        "select",
+    ]
+}
+
 /// `Window::setHelpPrompts`.
 pub(super) fn set_help_prompts(prompts: &[HelpPrompt], style: &HelpStyle) {
-    let add_prompts = merge_help_prompts(prompts);
+    // Batocera's order where its menu behaviors apply (a Batocera
+    // installation, a `batocera` theme); it only moves `a` and `b`
+    let batocera =
+        prompts.iter().any(|p| p.0 == "a" || p.0 == "b") && menu_theme::batocera_menu_behaviors();
+    let add_prompts = if batocera {
+        merge_help_prompts(prompts, &batocera_prompt_order())
+    } else {
+        merge_help_prompts(prompts, &PROMPT_ORDER)
+    };
 
     let help = help();
     let mut help = help.borrow_mut();
@@ -942,8 +970,9 @@ pub(super) fn set_help_prompts(prompts: &[HelpPrompt], style: &HelpStyle) {
     window_overlays::refresh();
 }
 
-/// The dedup / dpad merge / sort part of `Window::setHelpPrompts`.
-pub(crate) fn merge_help_prompts(prompts: &[HelpPrompt]) -> Vec<HelpPrompt> {
+/// The dedup / dpad merge / sort part of `Window::setHelpPrompts`, sorted
+/// by `order` ([`PROMPT_ORDER`], ES's, or Batocera's).
+pub(crate) fn merge_help_prompts(prompts: &[HelpPrompt], order: &[&str; 11]) -> Vec<HelpPrompt> {
     let mut add_prompts: Vec<HelpPrompt> = Vec::new();
 
     let mut input_seen_map: BTreeMap<&str, bool> = BTreeMap::new();
@@ -981,7 +1010,9 @@ pub(crate) fn merge_help_prompts(prompts: &[HelpPrompt]) -> Vec<HelpPrompt> {
     // the reverse of the comment, and unknown buttons rank like
     // "up/down/left/right" (0). libstdc++'s std::sort is an insertion sort
     // (stable) for the few prompts a screen has; `sort_by` is stable too.
-    let val = |p: &HelpPrompt| PROMPT_ORDER.iter().position(|m| *m == p.0).unwrap_or(0);
+    // Batocera's comparator keeps the last match: its two names of the
+    // same button never meet (BUTTON_OK and BUTTON_BACK are `a` and `b`)
+    let val = |p: &HelpPrompt| order.iter().position(|m| *m == p.0).unwrap_or(0);
     add_prompts.sort_by_key(|a| std::cmp::Reverse(val(a)));
 
     add_prompts
@@ -1232,17 +1263,20 @@ mod tests {
 
     #[test]
     fn help_prompts_dedup_merge_and_sort() {
-        let merged = merge_help_prompts(&[
-            p("up/down", "choose"),
-            p("left/right", "choose"),
-            p("a", "launch"),
-            p("a", "duplicate"),
-            p("b", "back"),
-            p("x", "back"),
-            p("select", "options"),
-            p("start", "menu"),
-            p("hotkey", "foo"),
-        ]);
+        let merged = merge_help_prompts(
+            &[
+                p("up/down", "choose"),
+                p("left/right", "choose"),
+                p("a", "launch"),
+                p("a", "duplicate"),
+                p("b", "back"),
+                p("x", "back"),
+                p("select", "options"),
+                p("start", "menu"),
+                p("hotkey", "foo"),
+            ],
+            &PROMPT_ORDER,
+        );
         // ES quirk: descending order of the table; up/down + left/right with
         // the same action are not merged (the existing entry is up/down)
         assert_eq!(
@@ -1261,12 +1295,77 @@ mod tests {
         // ES quirk: a dpad prompt sharing its action with a button replaces
         // that button's icon with the full dpad
         assert_eq!(
-            merge_help_prompts(&[p("a", "select"), p("up/down", "select")]),
+            merge_help_prompts(&[p("a", "select"), p("up/down", "select")], &PROMPT_ORDER),
             [p("up/down/left/right", "select")]
         );
         assert_eq!(
-            merge_help_prompts(&[p("left/right", "x"), p("left/right", "y")]),
+            merge_help_prompts(&[p("left/right", "x"), p("left/right", "y")], &PROMPT_ORDER),
             [p("left/right", "x")]
+        );
+    }
+
+    /// Batocera's `setHelpPrompts` ranks its confirm button where ES has
+    /// `a` and its cancel button after the shoulders: a game list's bar
+    /// reads OPTIONS, MENU, BACK, SEARCH, SAVE STATES, GAME OPTIONS,
+    /// CHOOSE on a Batocera installation (confirm `b`, cancel `a`), as
+    /// Batocera 43.1 shows it; elsewhere ES's order stays.
+    #[test]
+    fn help_prompts_take_batocera_order_with_its_behaviors() {
+        test_util::screen();
+        let _lock = test_util::settings_lock();
+        renderer::set_screen_size(1280, 720);
+        // Batocera's `ISimpleGameListView::getHelpPrompts` (16:9)
+        let game_list = |ok: &str, back: &str| {
+            vec![
+                p("up/down", "choose"),
+                p(back, "back"),
+                p(ok, "game options (hold)"),
+                p("select", "options"),
+                p("x", "save states/favorite"),
+                p("y", "search/random"),
+                p("start", "menu"),
+            ]
+        };
+        let bar = || help().borrow().prompts().to_vec();
+
+        crate::core::installation::set_batocera_for_test(true);
+        set_help_prompts(&game_list("b", "a"), &HelpStyle::default());
+        assert_eq!(
+            bar(),
+            [
+                p("select", "options"),
+                p("start", "menu"),
+                p("a", "back"),
+                p("y", "search/random"),
+                p("x", "save states/favorite"),
+                p("b", "game options (hold)"),
+                p("up/down", "choose"),
+            ]
+        );
+        // the same prompts by ES's order: the cancel button before confirm
+        assert_eq!(
+            merge_help_prompts(&game_list("b", "a"), &PROMPT_ORDER)[2..],
+            [
+                p("y", "search/random"),
+                p("x", "save states/favorite"),
+                p("b", "game options (hold)"),
+                p("a", "back"),
+                p("up/down", "choose"),
+            ]
+        );
+
+        // RetroPie files, a RetroPie theme: ES's order (confirm `a`)
+        crate::core::installation::set_batocera_for_test(false);
+        set_help_prompts(&game_list("a", "b"), &HelpStyle::default());
+        assert_eq!(
+            bar()[2..],
+            [
+                p("y", "search/random"),
+                p("x", "save states/favorite"),
+                p("b", "back"),
+                p("a", "game options (hold)"),
+                p("up/down", "choose"),
+            ]
         );
     }
 
