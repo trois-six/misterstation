@@ -560,3 +560,320 @@ fn feature_catalog_paths_follow_batocera() {
     let full = path("locale/xc_XC/LC_MESSAGES/es-features.po");
     assert_eq!(features_catalog_path("xc_XC").as_ref(), Some(&full));
 }
+
+/// The messages French leaves in English: neither Batocera's catalogs
+/// (703116c6a, 43.1) nor `scripts/locale-extra/fr.po` translate them
+/// (Batocera shows them in English too).
+const FRENCH_UNTRANSLATED: &[&str] = &[
+    // the key mapping editor's hotkey rows (literals in Batocera)
+    "HOTKEY + START",
+    "HOTKEY + EAST",
+    "HOTKEY + SOUTH",
+    "HOTKEY + NORTH",
+    "HOTKEY + WEST",
+    // a view style's identifier (no translation in Batocera)
+    "gamecarousel",
+    // the EJECT DRIVE texts (literals in Batocera)
+    "ARE YOU SURE YOU WANT TO EJECT THIS DRIVE?\n\nThis will unmount the drive and remove it \
+     from the boot configuration.",
+    "YES, EJECT",
+    "DEVICE EJECTED SAFELY.\nGAME LISTS WILL REFRESH WHEN YOU CLICK OK.",
+    "FAILED TO EJECT DEVICE.",
+];
+
+/// The messages the sources pass to the catalog, as
+/// `scripts/gen-locale.py` extracts them (its rules for help prompts and
+/// button help texts aside): the literal first argument of `tr`, `n_`,
+/// `ngettext` and `ngettext_above_one`, and the context and message of
+/// `tr_ctx`, outside the test files and the inline test modules; each with
+/// the file it is in.
+fn source_messages() -> Vec<(Option<String>, String, String)> {
+    fn walk(dir: &std::path::Path, files: &mut Vec<std::path::PathBuf>) {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            let name = path.file_name().unwrap().to_str().unwrap();
+            if path.is_dir() {
+                if !name.starts_with("tests") {
+                    walk(&path, files);
+                }
+            } else if name.ends_with(".rs") && !name.ends_with("tests.rs") {
+                files.push(path);
+            }
+        }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let mut files = Vec::new();
+    walk(&root.join("src"), &mut files);
+    let mut messages = Vec::new();
+    for path in files {
+        let text: Vec<char> = std::fs::read_to_string(&path).unwrap().chars().collect();
+        let file = path.strip_prefix(root).unwrap().display().to_string();
+        scan_messages(&text, &mut |ctx, id| messages.push((ctx, id, file.clone())));
+    }
+    messages
+}
+
+/// The string literal starting at `text[i]` (`"`): its value and the index
+/// after it.
+fn rust_literal(text: &[char], mut i: usize) -> (String, usize) {
+    let mut out = String::new();
+    i += 1;
+    while text[i] != '"' {
+        if text[i] != '\\' {
+            out.push(text[i]);
+            i += 1;
+            continue;
+        }
+        i += 1;
+        match text[i] {
+            'n' => out.push('\n'),
+            't' => out.push('\t'),
+            'r' => out.push('\r'),
+            '0' => out.push('\0'),
+            'u' => {
+                let end = (i..).find(|&j| text[j] == '}').unwrap();
+                let hex: String = text[i + 2..end].iter().collect();
+                out.push(char::from_u32(u32::from_str_radix(&hex, 16).unwrap()).unwrap());
+                i = end;
+            }
+            'x' => {
+                let hex: String = text[i + 1..i + 3].iter().collect();
+                out.push(char::from(u8::from_str_radix(&hex, 16).unwrap()));
+                i += 2;
+            }
+            '\n' => {
+                // a continued line: the newline and the next indentation
+                // are left out
+                while text[i + 1].is_whitespace() {
+                    i += 1;
+                }
+            }
+            c => out.push(c),
+        }
+        i += 1;
+    }
+    (out, i + 1)
+}
+
+/// Calls `found(ctx, msgid)` for each message `text` passes to the
+/// catalog (see [`source_messages`]), skipping comments, raw strings,
+/// character literals and `#[cfg(test)] mod x { }` blocks.
+fn scan_messages(text: &[char], found: &mut dyn FnMut(Option<String>, String)) {
+    let at = |i: usize, s: &str| {
+        s.chars()
+            .enumerate()
+            .all(|(k, c)| text.get(i + k) == Some(&c))
+    };
+    let ident = |c: char| c.is_alphanumeric() || c == '_';
+    let skip_ws = |mut i: usize| {
+        while i < text.len() && text[i].is_whitespace() {
+            i += 1;
+        }
+        i
+    };
+    // the index after the comment, string or character literal at `i`
+    let skip_token = |i: usize| -> Option<usize> {
+        if at(i, "//") {
+            return Some(
+                (i..text.len())
+                    .find(|&j| text[j] == '\n')
+                    .unwrap_or(text.len()),
+            );
+        }
+        if at(i, "/*") {
+            return Some(
+                (i + 2..text.len())
+                    .find(|&j| at(j, "*/"))
+                    .map_or(text.len(), |j| j + 2),
+            );
+        }
+        if text[i] == 'r' && (i == 0 || !ident(text[i - 1])) {
+            let hashes = (i + 1..text.len()).take_while(|&j| text[j] == '#').count();
+            if text.get(i + 1 + hashes) == Some(&'"') {
+                let close: String = std::iter::once('"')
+                    .chain("#".repeat(hashes).chars())
+                    .collect();
+                let end = (i + 2 + hashes..text.len())
+                    .find(|&j| at(j, &close))
+                    .unwrap();
+                return Some(end + close.len());
+            }
+        }
+        if text[i] == '"' {
+            return Some(rust_literal(text, i).1);
+        }
+        if text[i] == '\'' {
+            // a character literal, else a lifetime
+            if text.get(i + 1) == Some(&'\\') {
+                return Some((i + 2..text.len()).find(|&j| text[j] == '\'').unwrap() + 1);
+            }
+            if text.get(i + 2) == Some(&'\'') {
+                return Some(i + 3);
+            }
+        }
+        None
+    };
+    let mut i = 0;
+    while i < text.len() {
+        if let Some(next) = skip_token(i) {
+            i = next;
+            continue;
+        }
+        if at(i, "#[cfg(test)]") {
+            // an inline test module: skipped up to its closing brace
+            let mut j = skip_ws(i + "#[cfg(test)]".len());
+            if at(j, "pub") {
+                j = skip_ws(j + 3);
+                if text[j] == '(' {
+                    j = skip_ws((j..).find(|&k| text[k] == ')').unwrap() + 1);
+                }
+            }
+            if at(j, "mod") && text[j + 3].is_whitespace() {
+                j = skip_ws(j + 3);
+                while ident(text[j]) {
+                    j += 1;
+                }
+                j = skip_ws(j);
+                if text[j] == '{' {
+                    let mut depth = 1;
+                    j += 1;
+                    while depth > 0 {
+                        if let Some(next) = skip_token(j) {
+                            j = next;
+                            continue;
+                        }
+                        match text[j] {
+                            '{' => depth += 1,
+                            '}' => depth -= 1,
+                            _ => {}
+                        }
+                        j += 1;
+                    }
+                    i = j;
+                    continue;
+                }
+            }
+        }
+        if !ident(text[i]) || (i > 0 && ident(text[i - 1])) {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < text.len() && ident(text[i]) {
+            i += 1;
+        }
+        let name: String = text[start..i].iter().collect();
+        if !matches!(
+            name.as_str(),
+            "tr" | "n_" | "tr_ctx" | "ngettext" | "ngettext_above_one"
+        ) || text.get(i) != Some(&'(')
+        {
+            continue;
+        }
+        let j = skip_ws(i + 1);
+        if text.get(j) != Some(&'"') {
+            continue;
+        }
+        let (first, after) = rust_literal(text, j);
+        let k = skip_ws(after);
+        match name.as_str() {
+            "tr" | "n_" => {
+                let k = if text[k] == ',' { skip_ws(k + 1) } else { k };
+                if text[k] == ')' {
+                    found(None, first);
+                }
+            }
+            _ if text[k] == ',' && text[skip_ws(k + 1)] == '"' => {
+                if name == "tr_ctx" {
+                    found(Some(first), rust_literal(text, skip_ws(k + 1)).0);
+                } else {
+                    found(None, first);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[test]
+fn source_messages_are_found_as_the_generator_finds_them() {
+    let text: Vec<char> = r##"
+fn a() {
+    tr("ONE"); locale::tr("TWO\n\
+        CONTINUED"); n_(
+        "THREE",
+    );
+    tr_ctx("ctx", "FOUR"); ngettext_above_one("{} FIVE", "{} FIVES", n);
+    // tr("COMMENT")
+    let s = r#"tr("RAW")"#; let c = '"'; let l: &'static str = tr("SIX");
+    format!(tr("SEVEN"), x); tr(name); str("NOT"); tr("NOT A MESSAGE" + x);
+}
+#[cfg(test)]
+mod tests;
+fn b() { n_("EIGHT \u{e9}"); }
+#[cfg(test)]
+mod tests {
+    fn t() { tr("TEST"); let s = "}"; }
+}
+fn c() { tr("NINE"); }
+"##
+    .chars()
+    .collect();
+    let mut found = Vec::new();
+    scan_messages(&text, &mut |ctx, id| found.push((ctx, id)));
+    let plain = |s: &str| (None, s.to_owned());
+    assert_eq!(
+        found,
+        [
+            plain("ONE"),
+            plain("TWO\nCONTINUED"),
+            plain("THREE"),
+            (Some("ctx".to_owned()), "FOUR".to_owned()),
+            plain("{} FIVE"),
+            plain("SIX"),
+            plain("SEVEN"),
+            plain("EIGHT \u{e9}"),
+            plain("NINE"),
+        ]
+    );
+}
+
+/// Every message the sources pass to the catalog is translated in French
+/// (Batocera's translation, 703116c6a's or 43.1's, else
+/// `scripts/locale-extra/fr.po`'s) but [`FRENCH_UNTRANSLATED`]: a message
+/// added or reworded without running `scripts/gen-locale.py` with both
+/// Batocera checkouts would show in English on a French installation.
+#[test]
+fn every_source_message_is_translated_in_french() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let path = root.join("resources/locale/fr").join(CATALOG_FILE);
+    let fr = Catalog::parse("fr", &std::fs::read_to_string(&path).unwrap());
+    let messages = source_messages();
+    assert!(messages.len() > 1500, "{} messages", messages.len());
+    let mut missing = Vec::new();
+    for (ctx, id, file) in &messages {
+        let translated = match ctx {
+            Some(ctx) => fr.get_ctx(ctx, id).is_some(),
+            None => fr.get(id).is_some(),
+        };
+        if !translated && !FRENCH_UNTRANSLATED.contains(&id.as_str()) {
+            missing.push(format!("{file}: {id:?}"));
+        }
+    }
+    missing.dedup();
+    assert!(
+        missing.is_empty(),
+        "not in resources/locale/fr/{CATALOG_FILE}: run scripts/gen-locale.py with \
+         Batocera's checkouts (docs/porting/batocera-locale.md), and translate in \
+         scripts/locale-extra/fr.po what Batocera does not:\n{}",
+        missing.join("\n")
+    );
+    // the list holds untranslated messages only
+    for id in FRENCH_UNTRANSLATED {
+        assert!(fr.get(id).is_none(), "{id:?} is translated now");
+        assert!(
+            messages.iter().any(|(_, m, _)| m == id),
+            "{id:?} is no longer used"
+        );
+    }
+}
