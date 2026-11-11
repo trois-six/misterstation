@@ -4,7 +4,7 @@ title: "Decisions on Batocera features, theme extensions and MiSTer system integ
 description: "The user's decisions on how MiSTerStation adds Batocera's features, its theme format extensions and a native MiSTer system integration, recorded for the implementation waves."
 tags: [decisions, batocera, themes, mister, system]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
 verified: { by: "human:trois-six", at: 2026-11-02T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
@@ -91,7 +91,7 @@ dead code, performance):
 | RetroArch-specific options | None in MiSTer mode; as Batocera in emulator mode |
 | Credentials | ES's scraper credentials are kept; users enter their own ScreenScraper and RetroAchievements accounts |
 | Manuals | Images and CBZ everywhere; PDF only on PC and Raspberry Pi (feature flag) |
-| Web API | Off by default, localhost only; a token is required to open it to the network; destructive routes are a separate opt-in |
+| Web API | Off by default, localhost only; a token is required to open it to the network; destructive routes are a separate opt-in. On a Batocera installation (2026-11-11, see "Running on a Batocera installation"): on by default, localhost only, every route for local clients |
 | Batocera data files (MIT) | Reused with attribution (genres, gun and wheel games, arcade lists, flags) |
 | System manufacturer / year / hardware type | Authored independently for MiSTerStation (Batocera's only source of it, batocera.linux's `es_systems.yml`, is LGPL-3.0) |
 | Translations | Keyed on ES's English strings |
@@ -143,6 +143,8 @@ Batocera's EmulationStation.
 | Confirm and cancel buttons | They follow the installation: on a Batocera installation Batocera's convention (confirm `b`, south; cancel `a`, as Batocera's non-`INVERTEDINPUTCONFIG` build), with RetroPie / ES files and on MiSTer ES's (confirm `a`); `InvertButtons` swaps them in both |
 | Batocera behaviors kept for `batocera` themes | They follow the installation too: on a Batocera installation they apply with every theme, RetroPie themes included, exactly as Batocera does (menu opening animations and the game menu's side panel, blinking text cursor, RESET in ES's text-edit popup, wider slider on small outputs, `FontScale` on every other font, Batocera's default font, the text list's layout, the game's image as `md_video`'s snapshot); elsewhere RetroPie themes keep ES's exact rendering and menus |
 | Files, language, launch | On a Batocera installation, Batocera's file layout, `batocera.conf`, `es_settings.cfg` written in Batocera's form, the language from `system.language` and the game launch environment of Batocera's ES ([installation notes](../porting/batocera-installation.md)) |
+| Web API (2026-11-11) | Decided after the cabinet tests: Batocera's own services call its ES on `localhost:1234` (`S31emulationstation suspend`: `/quit`; `batocera-shutdown`: `/runningGame`, `/quit?confirm=menu`; `batocera-switch-screen-checker`: `/isIdle`, `/quit`; the control center: `/runningGame`, `/emukill`; `batocera-storage-manager`: `/isIdle`, `/reloadgames`, `/notify`, `/storage/event`; `batocera-pacman-batoexec`: `/addgames`, `/removegames`; `batocera-es-web-notifier`, `batocera-backglass-window`, the NFC scripts). On a Batocera installation the API is **on by default, bound to 127.0.0.1**, as Batocera's (started at boot, after the systems), and clients of this machine get every route Batocera's ES serves them, the destructive ones (`/quit`, `/restart`, `/removegames`) included, without the separate opt-in. Opening it to the network still needs public access and the token, and network clients still need the destructive opt-in. The user can turn it off (ENABLE WEB API), which is then saved. Elsewhere nothing changes ([web API notes](../porting/batocera-web-api.md)) |
+| System order (2026-11-11) | Batocera's default `SortSystems` (`manufacturer`) and `SortAllSystems` (on) apply on a Batocera installation only. Elsewhere (RetroPie / ES files, MiSTer) the defaults are those giving ES's order: `SortSystems` empty (SORT SYSTEMS: NO) and ES's `SortAllSystems` off, so a fresh home lists the systems in `es_systems.cfg`'s order with the collections at ES's places. A value saved in `es_settings.cfg` always wins; a value at the installation's default is not written ([collections notes](../porting/app-collections.md)) |
 | Asynchronous image loading (`AsyncImages`) | Decided 2026-11-07, after the cabinet's texture accounting (224 MB of decoded images, about 25 MB of them ever drawn): Batocera's default (on: an image is read when it is first drawn) with `batocera` themes and on a Batocera installation; RetroPie themes elsewhere keep ES's synchronous loading unless the user turns ASYNC IMAGE LOADING on, which is then stored and saved. The switch shows what applies ([resources notes](../porting/core-resources.md)) |
 
 # Theme extensions

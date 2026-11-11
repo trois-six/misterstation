@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -241,7 +241,12 @@ automatic collections.
 
 ### SORT SYSTEMS (C11)
 
-`SortSystems` (Batocera's default `manufacturer`):
+`SortSystems`: Batocera's default `manufacturer` on a Batocera
+installation; elsewhere `""` with ES's `SortAllSystems` off, ES's order
+(owner's decision of 2026-11-11: a fresh RetroPie or MiSTer home lists
+the systems in `es_systems.cfg`'s order, as ES). A saved value wins; the
+installation's default is not written, and the menus show it
+(`settings::added_default`).
 
 | Value | Order |
 |---|---|

@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, printf, strtod, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -517,7 +517,9 @@ allocation; `poll` keeps the callers' reused `pollfd` vectors.
 
 * **Defaults of ES's own keys follow Batocera** (the owner's decision):
   `EnableSounds` false, `CollectionSystemsAuto` `all,favorites`,
-  `SortAllSystems` true, `ThreadedLoading` true, `Scraper`
+  `SortAllSystems` true on a Batocera installation only (ES's false
+  elsewhere, for ES's system order: decision of 2026-11-11),
+  `ThreadedLoading` true, `Scraper`
   `ScreenScraper`, `ScraperResizeWidth` 640, `UIMode_passkey` `aaaba`,
   and `MaxVRAM` from the system RAM (128 MB up to 1 GB, 256 up to 2 GB,
   384 up to 4 GB, 512 above). The reference test compares the rest of

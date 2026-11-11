@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -27,7 +27,35 @@ threads, unauthenticated, on 127.0.0.1 or, with `PublicWebAccess`, on
 every interface[^bato-http]. MiSTerStation keeps its routes and answers
 and follows the owner's decisions[^decisions]: off by default, local
 only by default, a token to open it to the network, destructive
-requests as a separate opt-in.
+requests as a separate opt-in. On a Batocera installation (decision of
+2026-11-11) it is on by default, on 127.0.0.1, and clients of this
+machine get every route as from Batocera's ES, the destructive ones
+included: Batocera's own services rely on it (see "Batocera's services"
+below).
+
+## Batocera's services
+
+What Batocera 43.1 calls on `localhost:1234` / `127.0.0.1:1234` (found
+on the owner's cabinet, `/usr/bin` and `/etc/init.d`):
+
+| Caller | Routes | Purpose |
+|---|---|---|
+| `/etc/init.d/S31emulationstation suspend` | `GET /quit` | quit the frontend, the launcher then waits for `resume` |
+| `batocera-shutdown` (power button, fake suspend) | `GET /runningGame` (`201`: no game), `GET /quit?confirm=menu` | the QUIT menu when no game runs |
+| `batocera-switch-screen-checker` (screen hotplug) | `GET /isIdle` (waits for the server), `GET /quit` | restart on the other screen |
+| control center (`controlcenter.xml`) | `GET /runningGame` (and its media URLs), `GET /emukill` | game tab, marquee, manual, "Kill it!" |
+| `batocera-storage-manager` | `GET /isIdle`, `GET /reloadgames`, `POST /notify`, `POST /storage/event` | drives merged or ejected |
+| `batocera-pacman-batoexec` | `POST /addgames/{s}`, `POST /removegames/{s}` | packages adding or removing games |
+| `batocera-es-web-notifier` | `GET /runningGame` every second while a websocket client is connected | the running game to web clients |
+| `batocera-backglass-window` | `GET /systems/{s}`, `/systems/{s}/games`, `/systems/{s}/games/{id}` and media | backglass |
+| NFC scripts (`on-nfc-connect`), `batocera-test` | `GET /runningGame`, `POST /launch` | launch from a tag |
+
+All are served, `/storage/event` excepted (a gap, see the
+[follow-ups](follow-ups.md)). Batocera 43.1's `isAllowed` serves every
+route to `127.0.0.1` and, with `PublicWebAccess`, to anyone, without a
+token; it listens on `127.0.0.1:1234` unless `PublicWebAccess` is on
+(`0.0.0.0`), from `main` after the systems are loaded and the views
+preloaded[^bato-http], where `services::start` runs too.
 
 ## Module mapping
 
@@ -44,13 +72,16 @@ requests as a separate opt-in.
 
 | Key | Default | Meaning |
 |---|---|---|
-| `WebApi` | off | The server runs (added; Batocera always runs it) |
+| `WebApi` | on on a Batocera installation, off elsewhere | The server runs (added; Batocera always runs it) |
 | `PublicWebAccess` | off | Batocera's key: listen on `0.0.0.0` instead of `127.0.0.1`; ignored (with a log) while `WebApiToken` is empty or shorter than 12 characters |
 | `WebApiToken` | empty | What network clients must send |
 | `WebApiDestructive` | off | `/quit`, `/restart`, `/removegames` allowed |
 
-The keys are read with `settings::get_*_or` and written with
-`set_*_unless_default`: `es_settings.cfg` holds them only when changed.
+The keys are read with `settings::get_*_or` and written only when they
+differ from their default (`WebApi`'s is the installation's,
+`settings::added_default`): `es_settings.cfg` holds them only when
+changed, and on a Batocera installation a user who turns the API off has
+`WebApi` `false` saved.
 
 OTHER SETTINGS > TOOLS shows ENABLE WEB API, ENABLE PUBLIC WEB API ACCESS
 (Batocera's label and description, "Allow public web access API using
@@ -81,6 +112,9 @@ restarted).
   request whose `Host` is not `localhost`, a loopback address or the
   machine's host name (DNS rebinding). Other clients (Zaparoo, scripts)
   send no `Origin` and name `localhost` or `127.0.0.1`.
+* On a Batocera installation, clients of this machine get the
+  destructive routes without the opt-in (`ApiConfig::local_destructive`),
+  as from Batocera's ES; network clients still need it.
 * Destructive routes answer `403` unless `WebApiDestructive` is on; the
   text names the menu holding ALLOW DESTRUCTIVE WEB API REQUESTS: SYSTEM
   SETTINGS > FRONTEND DEVELOPER OPTIONS on a Batocera installation (its
@@ -113,12 +147,13 @@ unless stated.
 | `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |
 | `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer | `404` when not found (Batocera answered `200`); a trailing newline is ignored |
 | `POST /input` | UI thread | a press and release of the keyboard configuration's input |
-| `GET /emukill` | server thread | MiSTer: `load_core menu.rbf` unless `/tmp/CORENAME` is `MENU`; elsewhere `SIGTERM` to the game's shell and the processes descending from it, while a game runs (Batocera runs `batocera-es-swissknife --emukill`, which ends the emulator) |
+| `GET /emukill` | server thread | MiSTer: `load_core menu.rbf` unless `/tmp/CORENAME` is `MENU`; on a Batocera installation Batocera's `batocera-es-swissknife --emukill` (the emulator asked to exit through `hotkeygen`, so it saves, then killed after 5 s), answered once it is done, and when it finds no `emulatorlauncher` (exit code 21) the game's processes are ended as elsewhere: `SIGTERM` to the game's shell and the processes descending from it, while a game runs |
 | `GET /quit`, `/restart` | posted | `quitES(QUIT)`, `quitES(REBOOT)`; destructive |
+| `GET /quit?confirm=switchscreen` | posted | Batocera's build only (`#if BATOCERA`), served everywhere: "DO YOU WANT TO SWITCH THE SCREEN ?", YES quits; not destructive (asked on screen) |
 | `GET /quit?confirm=menu` | posted | the main menu's QUIT menu (`gui_menu::open_quit_menu`, Batocera's `openQuitMenu_static`, which it ran on the HTTP thread) |
 | `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none. A system that is not loaded (an empty one, say) is loaded from `es_systems.cfg` for the request, as Batocera's `loadSystem(name, false)` (`SystemData::load_system_named`, the start-up parsing): named without case, the `es_systems_*.cfg` overlays applied, its folder scanned and gamelist read, no theme loaded; the games written, it answers `201` "201 Game added. System not updated" and the game lists are reloaded (`GuiMenu::updateGameLists(false)`, posted). `404` when no file names the system, or it has no path or extension |
 | `POST /removegames/{s}` | UI thread | the game menu's DELETE GAME for each entry, recovery entry removed; destructive |
-| `POST /storage/event` | | not served: Batocera's USB storage scripts post the drives there; on MiSTer the mount table and the block uevents are watched natively and Batocera's prompts shown ([game drives](mister-game-drives.md)) |
+| `POST /storage/event` | | not served: Batocera's USB storage scripts post the drives there; on MiSTer the mount table and the block uevents are watched natively and Batocera's prompts shown ([game drives](mister-game-drives.md)); on a Batocera installation a gap ([follow-ups](follow-ups.md)) |
 
 ### JSON
 
@@ -251,6 +286,7 @@ folders. The NFC scripts of Batocera (`batocera-nfc`) are not taken.
 |---|---|
 | `WebApi` off (default) | `services::start` reads one setting; nothing else exists. `on_game_start` / `on_game_end`: one atomic load each |
 | On, idle | one thread blocked in `accept` (stack reserved, a few KB touched), one socket, the UI thread's queue (`ui_thread`, also used by other features). No timer, no polling |
+| On a Batocera installation (on at boot) | the idle cost above from the start, estimated (to measure on the cabinet, a Pi 4): Rust's default 2 MB thread stack reserved as virtual memory with 8 to 16 KB resident (the pages `accept` and the thread start touch), one kernel task (8 KB kernel stack on 32-bit ARM, 16 KB on arm64), one listening socket; zero CPU and zero wake-ups while no client connects. Batocera's own server costs more: a listener and two pool threads. Each Batocera service call is one connection served in well under a millisecond, except `/emukill` (the script) |
 | Per request | one request head buffer (at most 16 KB), the answer; library routes: one posted function (or one per 32 KB part of a game list) |
 | Game list of 5000 games | about 160 parts of 32 KB; never the whole document in memory (Batocera builds it in one string) |
 | `/addgames` on a system not loaded | `es_systems.cfg` and its overlays parsed once (the start-up parsing, `SystemData::load_system_named`), the folder scanned, the gamelist read; no theme loaded (Batocera's `withTheme` off; the port's first version parsed the system's theme, tens of ms of SD card reads with a full theme, for a system destroyed at the end of the request) |
