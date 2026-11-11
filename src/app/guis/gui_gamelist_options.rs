@@ -264,7 +264,7 @@ pub fn initial_letter(name: &str) -> Option<String> {
             let index = ((code - 0xAC00) / (28 * 21)) as usize;
             Some(HANGUL_INITIALS[index].to_string())
         }
-        _ => Some(string_util::to_upper_unicode(&c.to_string())),
+        _ => Some(string_util::to_upper(&c.to_string())),
     }
 }
 

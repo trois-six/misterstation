@@ -261,7 +261,7 @@ pub fn name_letter(name: &str) -> Option<String> {
         0x314F..=0x3163 => None,
         // syllables
         0xAC00..=0xD7A3 => Some(CHOSUNG[((u - 0xAC00) / (28 * 21)) as usize].to_string()),
-        _ => Some(string_util::to_upper_unicode(c.encode_utf8(&mut [0; 4]))),
+        _ => Some(string_util::to_upper(c.encode_utf8(&mut [0; 4]))),
     }
 }
 

@@ -184,12 +184,6 @@ pub fn to_upper(string: &str) -> String {
     map_code_points(string, upper_code_point, str::to_ascii_uppercase)
 }
 
-/// [`to_upper`], under the name it had while `to_upper` was ASCII only
-/// (its last callers move to `to_upper` with their next change).
-pub fn to_upper_unicode(string: &str) -> String {
-    to_upper(string)
-}
-
 /// `proper` (Batocera): the first character upper-cased, the rest
 /// lower-cased.
 ///
