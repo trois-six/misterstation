@@ -572,7 +572,10 @@ pub fn set_music_volume(linear_volume: i32) {
 /// `VideoAudio`). Batocera keeps this function but no longer calls it;
 /// the port's video components do (features inventory AU5).
 pub fn set_video_playing(state: bool) {
-    if !is_initialized() || !background_music() {
+    // a video stopped while its thread ends (the music state already
+    // destroyed): no music to lower or restore
+    let initialized = STATE.try_with(|s| s.try_borrow().is_ok_and(|s| s.initialized));
+    if !initialized.unwrap_or(false) || !background_music() {
         return;
     }
 
@@ -1618,5 +1621,28 @@ pub(crate) mod tests {
         assert_eq!(get_song_name(), "a");
         assert!(run_posted().is_empty());
         drop(home);
+    }
+
+    /// A video stopped by a thread-local destructor after the music state
+    /// is gone (a screensaver dropped by `exit`) leaves the music alone
+    /// instead of aborting on the destroyed thread-local.
+    #[test]
+    fn a_video_stopping_after_the_music_state_is_destroyed() {
+        struct StopsAVideo;
+        impl Drop for StopsAVideo {
+            fn drop(&mut self) {
+                set_video_playing(false);
+            }
+        }
+        thread_local! {
+            static VIDEO: RefCell<Option<StopsAVideo>> = const { RefCell::new(None) };
+        }
+        std::thread::spawn(|| {
+            // registered first, destroyed after the music state
+            VIDEO.with(|v| *v.borrow_mut() = Some(StopsAVideo));
+            STATE.with(|_| {});
+        })
+        .join()
+        .unwrap();
     }
 }

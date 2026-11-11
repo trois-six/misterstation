@@ -585,6 +585,52 @@ impl Drop for OnExit {
     }
 }
 
+/// ES's `Window window; SystemScreenSaver screensaver(&window);` locals of
+/// `main`, destroyed when [`run`] returns (from any return after they are
+/// made), in ES's order: the screensaver (`~SystemScreenSaver`), then the
+/// window's GUIs (`~Window`: "delete all our GUIs").
+///
+/// The thread-local window would otherwise keep both until the
+/// thread-local destructors `std::process::exit` runs, where a video
+/// screensaver stopping its audio reached thread-locals already destroyed
+/// (an abort when quitting, or on `SIGTERM`, during the video
+/// screensaver).
+struct WindowLocals {
+    screensaver: Option<Rc<RefCell<SystemScreenSaver>>>,
+}
+
+impl WindowLocals {
+    fn new() -> Self {
+        Self {
+            screensaver: Some(SystemScreenSaver::new()),
+        }
+    }
+}
+
+impl Drop for WindowLocals {
+    fn drop(&mut self) {
+        // the window's reference, dropped outside the window's state
+        drop(window::with(|w| w.screen_saver.take()));
+        drop(self.screensaver.take());
+        let remove_top = || match window::peek_gui_id() {
+            Some(top) => {
+                window::remove_gui(top);
+                window::flush_deferred();
+                true
+            }
+            None => false,
+        };
+        // the GUIs above the view controller (the bottom of the stack),
+        // then the controller with its views, then anything left
+        while window::get_gui_stack_size() > usize::from(view_controller::is_initialized())
+            && remove_top()
+        {}
+        view_controller::deinit();
+        window::flush_deferred();
+        while remove_top() {}
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Platform
 
@@ -1872,7 +1918,7 @@ pub fn run(argv: &[String]) -> i32 {
     }
 
     // Window window; (the thread-local window)
-    let _screensaver = SystemScreenSaver::new();
+    let _window = WindowLocals::new();
     install_music_hooks();
     power_saver::init();
     let stack_before = window::get_gui_stack_size();

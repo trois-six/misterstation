@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing, the frame elision and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:09:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -301,7 +301,21 @@ source dropped: `SDL_Quit`), MiSTer screen handed back,
 `SystemData::deleteSystems`, `waitForGamelistWrites` again (Rust threads
 are not joined at exit, ES's futures are), `processQuitMode`,
 `ProfileDump`, `MiSTerStation cleanly shutting down.` (ES logs its own
-name), log closed.
+name), then `main`'s locals: the screensaver (`~SystemScreenSaver`) and
+the window (`~Window`: its remaining GUIs, the view controller and its
+views last), log closed.
+
+* `run`'s `WindowLocals` are ES's `Window window; SystemScreenSaver
+  screensaver(&window);`: dropped on every return of `run` after they are
+  made, they take the screensaver from the window and delete the GUIs
+  and the view controller (`view_controller::deinit`) before `run`
+  returns. A port bug fixed (found on the cabinet and the Raspberry Pi
+  board): the thread-local window kept them until the thread-local
+  destructors of `std::process::exit`, where a video screensaver
+  stopping its audio reached the music state already destroyed and the
+  release build aborted when quitting (or on `SIGTERM`) during the video
+  screensaver. `audio_manager::set_video_playing` also does nothing once
+  the music state is gone.
 
 # Platform relaunch (`SharedPlatform`)
 

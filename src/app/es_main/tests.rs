@@ -1412,6 +1412,28 @@ fn the_music_starts_with_the_view_and_after_a_core() {
     assert!(audio_manager::is_song_playing());
 }
 
+/// `run`'s window locals destroy the screensaver (and the window's GUIs)
+/// when they go out of scope, as ES's locals of `main`, not in the
+/// thread-local destructors of `exit` (where a video screensaver stopping
+/// its audio aborted on thread-locals already destroyed).
+#[test]
+fn the_window_locals_destroy_the_screensaver_before_exit() {
+    let _home = MusicHome::new(false);
+    settings::set_string("ScreenSaverBehavior", "dim");
+    let locals = WindowLocals::new();
+    let screensaver = Rc::downgrade(locals.screensaver.as_ref().unwrap());
+    window::start_screen_saver(None);
+    assert!(window::with(|w| w.screen_saver.is_some()));
+
+    drop(locals);
+    assert!(
+        screensaver.upgrade().is_none(),
+        "destroyed, not kept by the window"
+    );
+    assert!(window::with(|w| w.screen_saver.is_none()));
+    assert_eq!(window::peek_gui_id(), None);
+}
+
 #[test]
 fn the_screensaver_stops_and_restores_the_music() {
     let _home = MusicHome::new(true);
