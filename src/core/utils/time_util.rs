@@ -459,6 +459,176 @@ pub fn time_to_string(time: TimeT, format: &str) -> String {
     }
 }
 
+/// A locale's `LC_TIME` date format (glibc's `d_fmt`, what `%x` prints)
+/// and, when that format names them, its abbreviated day and month names.
+#[derive(Debug, PartialEq)]
+pub struct LocaleDate {
+    pub name: &'static str,
+    pub d_fmt: &'static str,
+    pub abday: Option<[&'static str; 7]>,
+    pub abmon: Option<[&'static str; 12]>,
+}
+
+const fn date(name: &'static str, d_fmt: &'static str) -> LocaleDate {
+    LocaleDate {
+        name,
+        d_fmt,
+        abday: None,
+        abmon: None,
+    }
+}
+
+const NORWEGIAN_ABMON: [&str; 12] = [
+    "jan.", "feb.", "mars", "april", "mai", "juni", "juli", "aug.", "sep.", "okt.", "nov.", "des.",
+];
+
+/// glibc's (2.43) `d_fmt` of the languages of Batocera's SYSTEM LANGUAGE
+/// menu (`system.language`, which Batocera's launcher exports as `LANG`),
+/// sorted by name.
+static LOCALE_DATES: [LocaleDate; 36] = [
+    LocaleDate {
+        abmon: Some([
+            "ينا", "فبر", "مار", "أبر", "ماي", "يون", "يول", "أغس", "سبت", "أكت", "نوف", "ديس",
+        ]),
+        ..date("ar_YE", "%d %b, %Y")
+    },
+    date("ca_ES", "%-d/%-m/%y"),
+    date("cs_CZ", "%-d.%-m.%Y"),
+    date("cy_GB", "%d.%m.%y"),
+    date("de_DE", "%d.%m.%Y"),
+    date("el_GR", "%d/%m/%Y"),
+    date("en_GB", "%d/%m/%y"),
+    date("en_US", "%m/%d/%Y"),
+    date("es_ES", "%d/%m/%y"),
+    date("es_MX", "%d/%m/%y"),
+    LocaleDate {
+        abday: Some(["ig.", "al.", "ar.", "az.", "og.", "or.", "lr."]),
+        abmon: Some([
+            "urt", "ots", "mar", "api", "mai", "eka", "uzt", "abu", "ira", "urr", "aza", "abe",
+        ]),
+        ..date("eu_ES", "%a, %Y.eko %bren %da")
+    },
+    date("fi_FI", "%d.%m.%Y"),
+    date("fr_FR", "%d/%m/%Y"),
+    date("gl_ES", "%d/%m/%y"),
+    date("he_IL", "%d/%m/%y"),
+    date("hu_HU", "%Y-%m-%d"),
+    date("id_ID", "%d/%m/%y"),
+    date("it_IT", "%d/%m/%Y"),
+    date("ja_JP", "%Y年%m月%d日"),
+    date("ko_KR", "%Y년 %m월 %d일"),
+    LocaleDate {
+        abmon: Some(NORWEGIAN_ABMON),
+        ..date("nb_NO", "%d. %b %Y")
+    },
+    date("nl_NL", "%d-%m-%y"),
+    LocaleDate {
+        abmon: Some(NORWEGIAN_ABMON),
+        ..date("nn_NO", "%d. %b %Y")
+    },
+    date("oc_FR", "%d/%m/%Y"),
+    date("pl_PL", "%d.%m.%Y"),
+    date("pt_BR", "%d/%m/%Y"),
+    date("pt_PT", "%d/%m/%Y"),
+    date("ro_RO", "%d.%m.%Y"),
+    date("ru_RU", "%d.%m.%Y"),
+    date("sk_SK", "%d.%m.%Y"),
+    date("sv_SE", "%Y-%m-%d"),
+    date("tr_TR", "%d-%m-%Y"),
+    date("uk_UA", "%d.%m.%y"),
+    date("vi_VN", "%d/%m/%Y"),
+    date("zh_CN", "%Y年%m月%d日"),
+    date("zh_TW", "%Y年%m月%d日"),
+];
+
+/// The locale `setlocale(LC_TIME, "")` selects from a value of `LC_ALL`,
+/// `LC_TIME` or `LANG` (`fr_FR.UTF-8`, `fr_FR@euro`...): its language and
+/// territory, `None` when it is not one of [`LOCALE_DATES`] (the "C"
+/// locale, as glibc falls back to when the locale is not installed).
+pub fn locale_date(value: &str) -> Option<&'static LocaleDate> {
+    let name = value.split(['.', '@']).next().unwrap_or("");
+    LOCALE_DATES
+        .binary_search_by(|l| l.name.cmp(name))
+        .ok()
+        .map(|i| &LOCALE_DATES[i])
+}
+
+/// [`locale_date`] of the environment, read once: the first of `LC_ALL`,
+/// `LC_TIME` and `LANG` that is set and not empty.
+fn environment_locale_date() -> Option<&'static LocaleDate> {
+    static LOCALE: OnceLock<Option<&'static LocaleDate>> = OnceLock::new();
+    *LOCALE.get_or_init(|| {
+        ["LC_ALL", "LC_TIME", "LANG"]
+            .into_iter()
+            .find_map(|k| std::env::var(k).ok().filter(|v| !v.is_empty()))
+            .and_then(|v| locale_date(&v))
+    })
+}
+
+/// Batocera's `setlocale(LC_TIME, "")` (at start-up) then `strftime` of
+/// a format with `%x` (the `lastPlayedDate` system property,
+/// `DateTime::toLocalTimeString`): the date in the format of the
+/// environment's locale, the "C" locale's (`%m/%d/%y`) without one. Only
+/// `%x` is localized (Batocera's callers use no other name or format of
+/// the locale); ES's own dates stay in the "C" locale ([`time_to_string`]).
+pub fn time_to_locale_string(time: TimeT, format: &str) -> String {
+    time_to_string_in(time, format, environment_locale_date())
+}
+
+/// [`time_to_locale_string`] in `locale` ("C" for `None`).
+pub fn time_to_string_in(time: TimeT, format: &str, locale: Option<&LocaleDate>) -> String {
+    let Some(locale) = locale else {
+        return time_to_string(time, format);
+    };
+    let _zone = zone_shared();
+    let tm = localtime_unlocked(time);
+    // the locale's names written into its date format
+    let mut d_fmt = String::with_capacity(locale.d_fmt.len() + 8);
+    let mut rest = locale.d_fmt;
+    while let Some(i) = rest.find('%') {
+        d_fmt.push_str(&rest[..i]);
+        let conv = rest[i + 1..].chars().next();
+        let name = match conv {
+            Some('a') => locale.abday.map(|t| name_of(&t, tm.tm_wday)),
+            Some('b') => locale.abmon.map(|t| name_of(&t, tm.tm_mon)),
+            _ => None,
+        };
+        match (name, conv) {
+            (Some(name), _) => d_fmt.push_str(name),
+            (None, Some(c)) => {
+                d_fmt.push('%');
+                d_fmt.push(c);
+            }
+            (None, None) => d_fmt.push('%'),
+        }
+        rest = &rest[i + 1 + conv.map_or(0, char::len_utf8)..];
+    }
+    d_fmt.push_str(rest);
+
+    // `%x` replaced by the locale's format (`%%` kept as is)
+    let format = format.split('\0').next().unwrap_or("");
+    let mut expanded = String::with_capacity(format.len() + d_fmt.len());
+    let mut chars = format.chars();
+    while let Some(c) = chars.next() {
+        if c != '%' {
+            expanded.push(c);
+            continue;
+        }
+        match chars.next() {
+            Some('x') => expanded.push_str(&d_fmt),
+            Some(next) => {
+                expanded.push('%');
+                expanded.push(next);
+            }
+            None => expanded.push('%'),
+        }
+    }
+    match strftime_unlocked(expanded.as_bytes(), &tm, 256) {
+        Some(out) => String::from_utf8_lossy(&out).into_owned(),
+        None => String::new(),
+    }
+}
+
 /// The "C" locale's names (`LC_TIME`).
 const ABDAY: [&str; 7] = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const DAY: [&str; 7] = [
@@ -986,6 +1156,38 @@ pub fn seconds_to_clock(seconds: i64, day_separator: char) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Batocera's `%x` after `setlocale(LC_TIME, "")`: glibc's results
+    /// (`LC_ALL=<locale>.UTF-8 date +%x`); the cabinet showed `11/11/26`
+    /// where Batocera shows `11/11/2026` in French.
+    #[test]
+    fn locale_dates() {
+        assert!(LOCALE_DATES.windows(2).all(|w| w[0].name < w[1].name));
+        let t = string_to_time("20261111T120000", DEFAULT_FORMAT);
+        let x = |locale: &str| time_to_string_in(t, "%x", locale_date(locale));
+        assert_eq!(x("fr_FR.UTF-8"), "11/11/2026");
+        assert_eq!(x("fr_FR@euro"), "11/11/2026");
+        assert_eq!(x("en_US.UTF-8"), "11/11/2026");
+        assert_eq!(x("en_GB.UTF-8"), "11/11/26");
+        assert_eq!(x("de_DE.UTF-8"), "11.11.2026");
+        assert_eq!(x("ja_JP.UTF-8"), "2026年11月11日");
+        assert_eq!(x("nb_NO.UTF-8"), "11. nov. 2026");
+        assert_eq!(x("eu_ES.UTF-8"), "az., 2026.eko azaren 11a");
+        assert_eq!(x("ar_YE.UTF-8"), "11 نوف, 2026");
+        // the "C" locale: unknown, language alone, "C" / "POSIX"
+        for c in ["", "C", "POSIX", "C.UTF-8", "fr", "xx_XX.UTF-8"] {
+            assert_eq!(locale_date(c), None, "{c}");
+            assert_eq!(x(c), "11/11/26");
+        }
+        let may = string_to_time("20260528T093000", DEFAULT_FORMAT);
+        let ca = locale_date("ca_ES.UTF-8");
+        assert_eq!(time_to_string_in(may, "%x", ca), "28/5/26");
+        // `toLocalTimeString`; `%%x` is not the date
+        assert_eq!(
+            time_to_string_in(t, "%x %R|%%x", locale_date("fr_FR.UTF-8")),
+            "11/11/2026 12:00|%x"
+        );
+    }
 
     #[test]
     fn play_times() {

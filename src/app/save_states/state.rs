@@ -66,7 +66,7 @@ impl SaveState {
 
     /// `creationDate.toLocalTimeString()`: `%x %R`.
     pub fn creation_date_string(&self) -> String {
-        time_util::time_to_string(self.creation_date, "%x %R")
+        time_util::time_to_locale_string(self.creation_date, "%x %R")
     }
 
     /// `makeStateFilename(slot, fullPath, useImageGenerator)`.

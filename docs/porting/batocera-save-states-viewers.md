@@ -4,7 +4,7 @@ title: "Batocera save states and media viewers"
 description: "How MiSTerStation adds Batocera's save states (es_savestates.cfg layouts, the per-system repository, the SAVESTATE MANAGER, launches from a state through command placeholders, MiSTer's own states with a load-state shortcut at launch) and its media viewers (pictures, game media, CBZ and optional PDF manuals, full-screen video, user manual), with their costs and what is left to other files."
 tags: [batocera, save-states, mister, image-viewer, pdf, cbz, video, manuals]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:26:54Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:40:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (K1-K6, J1-J6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -95,7 +95,8 @@ renumbered.
 A panel over the lower 40 % of the screen in the menu's colors: START NEW
 GAME, START NEW AUTO SAVE (AUTO SAVE/LOAD on and no auto save), then each
 state with its screenshot and a label (`SLOT n` or `AUTO SAVE`, the date
-`%x %R`, and `emulator: core` when not the game's current ones). The
+`%x %R` in the environment's locale as Batocera's, see the
+[systems notes](batocera-systems.md), and `emulator: core` when not the game's current ones). The
 game's current emulator's states come first, then the newest first
 (incremental) or by slot[^b-guiss]. A launches, Y deletes after a
 confirmation (then renumbers), X copies to the next free slot, B or L3

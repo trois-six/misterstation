@@ -109,7 +109,7 @@ impl GameCountInfo {
     }
 
     /// The `lastPlayedDate` binding: the date in the locale's format
-    /// (`%x`), `""` when none.
+    /// (`%x` after Batocera's `setlocale(LC_TIME, "")`), `""` when none.
     pub fn last_played_text(&self) -> String {
         if self.last_played_date.is_empty() {
             return String::new();
@@ -119,7 +119,7 @@ impl GameCountInfo {
             return String::new();
         }
 
-        time_util::time_to_string(time, "%x")
+        time_util::time_to_locale_string(time, "%x")
     }
 }
 
