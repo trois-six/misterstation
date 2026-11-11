@@ -48,6 +48,8 @@ sources:
   - { id: b43-disks, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiInstallStart.cpp, title: "Batocera 43.1 GuiBackupStart.cpp, GuiBackup.cpp, GuiInstallStart.cpp, GuiInstall.cpp" }
   - { id: b43-formatter, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/ThreadedBluetooth.cpp, title: "Batocera 43.1 ThreadedBluetooth.cpp (ThreadedFormatter)" }
   - { id: b43-renderer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers/Renderer_GLES20.cpp, title: "Batocera 43.1 Renderer_GLES20.cpp (getDriverInformation)" }
+  - { id: b43-gamelistoptions, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiGamelistOptions.cpp, title: "Batocera 43.1 GuiGamelistOptions.cpp" }
+  - { id: app-collections, resource: /porting/app-collections.md, title: "Collections porting notes (collection settings menu)" }
 ---
 
 # Running in place of Batocera's ES on a Batocera installation
@@ -303,7 +305,7 @@ the MiSTer menus, unchanged.
 | GAME SETTINGS | TOOLS (UPDATE GAMELISTS, RETROACHIEVEMENTS when not a main entry), ACCOUNTS (RETROACHIEVEMENT SETTINGS, NETPLAY SETTINGS with a system supporting netplay and `7zr`), BIOS SETTINGS with `batocera-systems` (MISSING BIOS CHECK, CHECK BIOS FILES BEFORE RUNNING A GAME), SAVESTATES (`global.autosave`, `global.incrementalsavestates`, `global.savestates`), DEFAULT GLOBAL SETTINGS (aspect ratio, video mode from `batocera-resolution listModes`, smoothing, rewind, integer scaling, SHADER SET, VIDEO FILTER, DECORATIONS, LATENCY REDUCTION, AI GAME TRANSLATION, each hidden when `es_features.cfg` declares the global option, then the catalog's global options and AUTOCONFIGURE CONTROLLERS), SYSTEM SETTINGS (PER SYSTEM ADVANCED CONFIGURATION) |
 | CONTROLLER & BLUETOOTH SETTINGS | the controller menu with Batocera's title and mapping text (south confirms), BLUETOOTH (ENABLE BLUETOOTH: `controllers.bluetooth.enabled`, `batocera-bluetooth enable/disable` at once, the menu reopened; with Bluetooth on: PAIR BLUETOOTH PADS AUTOMATICALLY, PAIR A BLUETOOTH DEVICE MANUALLY, BLUETOOTH DEVICE LIST), BEHAVIOR (JOYSTICKS HOTKEYS, RESTRICT JOYSTICKS HOTKEYS TO EXIT: `global.exithotkeyonly`, GLOBAL HOTKEYS, KEYBOARDTOPADS); see "Bluetooth, Wi-Fi networks, hotkeys and keyboard-to-pads" |
 | USER INTERFACE SETTINGS | APPEARANCE (THEME SET sorted without case, THEME CONFIGURATION or GAMELIST VIEW STYLE), DISPLAY OPTIONS (screensaver, list and launch transitions, media while scrolling, clock, help, battery), GAMELIST OPTIONS, ICONS; the views reloaded and the main menu rebuilt as Batocera does |
-| GAME COLLECTION SETTINGS | as elsewhere |
+| GAME COLLECTION SETTINGS | Batocera 43.1's: COLLECTIONS TO DISPLAY, CREATE CUSTOM COLLECTION, OPTIONS (with START ON SYSTEM and START ON GAMELIST), see the [collections notes](app-collections.md), "Batocera 43.1's menu"[^app-collections] |
 | SOUND SETTINGS | VOLUME (system volume, music volume, volume overlay), MUSIC, SOUNDS (navigation sounds, video preview audio) |
 | NETWORK SETTINGS (with `batocera-wifi`) | IP ADDRESS (Batocera's `queryIPAddress`), INTERNET STATUS (`ping` of 8.8.8.8, 1.1.1.1, 9.9.9.9), SHOW NETWORK INDICATOR, HOSTNAME (`system.hostname`), ENABLE WIFI (applied at once, the menu reopened), WIFI SSID (picked from the networks found, or typed), WIFI KEY, WIFI COUNTRY (ISO 3166 list); saving runs `batocera-wifi enable <ssid> <key> <country>` or `disable` when they changed |
 | SCRAPER | the SCRAPER menu (Batocera's scraper screen holds these options in tabs) |
@@ -351,6 +353,21 @@ the MiSTer menus, unchanged.
   rotation with the stored value, so a `display.rotate` that is not a
   choice (shown as AUTO) was saved as `auto`, with REBOOT REQUIRED, at
   every close (MULTISCREENS already compared with the choice shown).
+* Game list options (SELECT in a game list)[^b43-gamelistoptions]:
+  Batocera 43.1's VIEW OPTIONS screen with a BACK button: NAVIGATION
+  (RESET FILTERS when filtered, FILTER GAMES BY TEXT, OTHER FILTERS,
+  SELECT RANDOM GAME, JUMP TO GAME BEGINNING WITH THE LETTER, SORT GAMES
+  BY, the last one from a placeholder too), DYNAMIC COLLECTION / CUSTOM
+  COLLECTION (EDIT DYNAMIC COLLECTION FILTERS, DELETE COLLECTION) or
+  COLLECTION (CREATE NEW DYNAMIC COLLECTION) in every UI mode, VIEW
+  OPTIONS (GAMELIST VIEW STYLE, VIEW CUSTOMIZATION), OPTIONS (VIEW PAD TO
+  KEYBOARD INFORMATION, ADVANCED SYSTEM OPTIONS), at most 85 % of the
+  screen high. ES's LAUNCH SYSTEM SCREENSAVER, collection edit mode,
+  random collection and metadata editor entries are not offered there
+  (Batocera has the metadata editor in the game menu). The sort is saved
+  from a placeholder only in the collections bundle, as Batocera. Not
+  ported: FILTER GAMES BY TEXT's magnifier icon (Batocera's
+  `:/search.svg`, not bundled: ES's arrow is shown).
 * Help bar of the system view[^b43-systemview]: CHOOSE, SELECT, RANDOM
   (X), SEARCH (Y, with the all-games collection), or with netplay on
   NETPLAY (X) and SEARCH/RANDOM (Y), Batocera's literal `b`
@@ -926,3 +943,5 @@ moves, save on close).
 [^b43-btdevices]: Batocera 43.1 GuiBluetoothDevices.cpp and GuiBluetoothDeviceOptions.cpp
 [^b43-k2p]: Batocera 43.1 GuiKeyboardtopads.cpp
 [^b43-controllers]: Batocera 43.1 GuiControllersSettings.cpp
+[^b43-gamelistoptions]: Batocera 43.1 GuiGamelistOptions.cpp
+[^app-collections]: Collections porting notes (collection settings menu)

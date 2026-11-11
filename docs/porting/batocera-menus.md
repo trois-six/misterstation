@@ -4,7 +4,7 @@ title: Settings-menu framework and file browser (Batocera features A4, A9, P9, P
 description: How Batocera's settings-menu framework (group headers, description rows, submenu and text rows, setting-bound helpers, tabs, scrollbar, multi-line entries) and its gamepad file browser are re-implemented on top of ES's menus, what each costs on the DE10-Nano and how ES's menus keep their look.
 tags: [batocera, porting, menus, components, guis, file-browser]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -18,6 +18,8 @@ sources:
   - { id: b-multiline, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/MultiLineMenuEntry.cpp, title: "Batocera MultiLineMenuEntry.cpp" }
   - { id: b-theme, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiSettings.cpp, title: "RetroPie ES GuiSettings.cpp" }
+  - { id: b43-optionlist, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/OptionListComponent.h, title: "Batocera 43.1 OptionListComponent.h (addGroup)" }
+  - { id: b43-gameoptions, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiGameOptions.cpp, title: "Batocera 43.1 GuiGameOptions.cpp" }
 ---
 
 # Settings-menu framework and file browser: porting notes
@@ -89,6 +91,37 @@ Batocera running a RetroPie theme.
 * `focus_all_elements` rows tell every element when they are selected or
   not (Batocera); ES's rows only tell the rightmost one.
 * The scrollbar is built only when the menu theme has one.
+
+## Option list groups
+
+`OptionListComponent::add_group(name)` (Batocera's `addGroup`[^b43-optionlist]):
+the next entry added is preceded in the popup by a group header, shown
+like every group header only when the menu theme styles groups. The
+groups are not entries (`get_selected_objects`, the count of a
+multi-select list). Used by Batocera 43.1's collection settings; ES's
+lists have none. Cost: an empty string per entry (no allocation).
+
+## Game menu titles and messages
+
+Batocera's game menu (all platforms, a Batocera feature)[^b43-gameoptions]:
+
+* The title, the NETPLAY and FIND SIMILAR GAMES... subtitles and the
+  similar games search use the game's name (`game->getName()`): a
+  collection's entry is named as its game, without the system name the
+  collection's list shows ("1942", not "1942 [NES]").
+* ADD TO / REMOVE FROM: Batocera's `_("ADD TO %s")` and
+  `_("REMOVE FROM %s")` are the msgids `ADD TO {}` and `REMOVE FROM {}`
+  (the catalogs' placeholder form), each in its own `tr` so that the
+  catalog generator extracts them; the argument is the translated
+  FAVORITES, or a custom collection's name in upper case.
+* The built-in view styles of GAMELIST VIEW STYLE are shown through
+  Batocera's msgids (`automatic`, `basic`, `detailed`, `video`, `grid`,
+  `gamecarousel`); a theme's own view keeps its display name. Batocera
+  bug fixed: its game list options leave `video` and `gamecarousel`
+  untranslated, its main menu translates them.
+* The sorts of SORT GAMES BY are extracted (ES's English, mapped to
+  Batocera's `FILENAME, ...` messages by `scripts/locale-map.tsv` for the
+  name sorts).
 
 ## MultiLineMenuEntry
 
@@ -230,3 +263,5 @@ help prompts).
 [^b-scrollbar]: Batocera ScrollbarComponent.cpp
 [^b-multiline]: Batocera MultiLineMenuEntry.cpp
 [^b-theme]: Batocera ThemeData.cpp (ThemeMenu)
+[^b43-optionlist]: Batocera 43.1 OptionListComponent.h (addGroup)
+[^b43-gameoptions]: Batocera 43.1 GuiGameOptions.cpp

@@ -4,7 +4,7 @@ title: Collections (CollectionSystemManager, GuiInfoPopup, collection settings)
 description: How ES's CollectionSystemManager and GuiInfoPopup map to MiSTerStation's Rust modules, with the singleton and re-entrancy design, Batocera's added collections, dynamic collections, grouping, system sorts, collection files, theme-declared collections and reorganized collection settings menu with their costs, the ES bugs fixed, the preserved quirks and the deliberate differences.
 tags: [porting, es-app, collections, favorites, custom-collections, dynamic-collections, random, info-popup, batocera, system-sort, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
 sources:
   - { id: es-csm, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.cpp, title: CollectionSystemManager.cpp }
   - { id: es-csm-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/CollectionSystemManager.h, title: CollectionSystemManager.h }
@@ -21,6 +21,7 @@ sources:
   - { id: batocera-options, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiCollectionSystemsOptions.cpp, title: Batocera GuiCollectionSystemsOptions.cpp }
   - { id: es-options, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/guis/GuiCollectionSystemsOptions.cpp, title: GuiCollectionSystemsOptions.cpp }
   - { id: sort-filter, resource: /porting/batocera-sort-filter.md, title: "Batocera sort, filter and search (CollectionFilter)" }
+  - { id: b43-options, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiCollectionSystemsOptions.cpp, title: "Batocera 43.1 GuiCollectionSystemsOptions.cpp" }
 ---
 
 # Collections: porting notes
@@ -356,7 +357,8 @@ folder, which the theme scan makes anyway, shows it.
 
 ### The collection settings menu (C13, D25, D28, D29)
 
-`GuiCollectionSystemsOptions` keeps ES's look, input (B applies the
+On a Batocera installation the menu is Batocera 43.1's (see "Batocera
+43.1's menu" below); elsewhere `GuiCollectionSystemsOptions` keeps ES's look, input (B applies the
 settings and closes) and options (random collection, system name and
 parenthesis in collections, double press, screensaver collection, sort
 all systems), and gains Batocera's entries in Batocera's
@@ -387,9 +389,9 @@ when the theme styles groups:
   ES's `UseCustomCollectionsSystem` (on: UNTHEMED, off: NEVER); it is
   written only when changed, and UNTHEMED also turns ES's switch on.
 * Deviations: Batocera's option lists have group headers in their popup
-  (systems by manufacturer, automatic collections by kind, groups); ES's
-  `OptionListComponent` has none, so each kind is a list of its own and
-  GROUPED SYSTEMS is flat. START ON SYSTEM and START ON GAMELIST (C12)
+  (systems by manufacturer, automatic collections by kind, groups); this
+  menu keeps each kind in a list of its own and GROUPED SYSTEMS flat
+  (Batocera 43.1's menu, above, has the grouped lists). START ON SYSTEM and START ON GAMELIST (C12)
   stay in ES's UI settings menu. CREATE NEW DYNAMIC COLLECTION with a
   name opens the new collection's filter editor at once, as Batocera (see
   the [integration pass](batocera-integration.md)).
@@ -397,6 +399,48 @@ when the theme styles groups:
   table on first need, as before), one pass over the games of the arcade
   systems when arcade board collections exist, one theme scan for the
   unused folders (as ES), the group lists from the system vector.
+* Batocera bug fixed (all platforms): SORT SYSTEMS without system
+  metadata does not offer the default `manufacturer`, so it showed NO
+  (the list's first entry) and every close saved `""` and reloaded the
+  systems, re-sorting the carousel. Only a change from the choice shown
+  when the menu opened is saved.
+
+#### Batocera 43.1's menu
+
+`gui_collection_systems_options::open` (GAME COLLECTION SETTINGS) shows,
+on a Batocera installation, Batocera 43.1's
+`GuiCollectionSystemsOptions`[^b43-options], a settings menu (`GuiSettings`:
+BACK button, B closes and saves) from `gui_collection_systems_options::batocera`:
+
+| Group | Rows |
+|---|---|
+| COLLECTIONS TO DISPLAY | SYSTEMS DISPLAYED (grouped by manufacturer in its popup when the systems are sorted by manufacturer or by manufacturer and type); AUTOMATIC GAME COLLECTIONS (one list, its popup grouped: AUTOMATIC COLLECTIONS, PER GENRE, ARCADE SYSTEMS with games); CUSTOM GAME COLLECTIONS (when there are some: EDITABLE COLLECTIONS then DYNAMIC COLLECTIONS in one list); GROUPED SYSTEMS (when there are groups, each group a header in its popup) |
+| CREATE CUSTOM COLLECTION | CREATE NEW EDITABLE COLLECTION, CREATE NEW DYNAMIC COLLECTION |
+| OPTIONS | SORT SYSTEMS; START ON SYSTEM (NONE, RESTORE LAST SELECTED, the visible systems, grouped as above); START ON GAMELIST; GROUP CUSTOM COLLECTIONS; SHOW SYSTEM NAME IN COLLECTIONS; SHOW GAMES OF HIDDEN SYSTEMS IN COLLECTIONS; SHOW EMPTY SYSTEMS; DON'T SHOW GROUPS WITH ONLY ONE SYSTEM |
+
+* Closing: the systems displayed, the grouping, the games of hidden
+  systems, the empty systems and the single-system groups reload the
+  systems; SORT SYSTEMS, GROUP CUSTOM COLLECTIONS, SHOW SYSTEM NAME and
+  the enabled collections reload the collections and the views.
+* An editable collection is created, enabled, its file written, the
+  menus closed and its game list shown (Batocera; ES's menu enters the
+  edit mode instead). A dynamic collection as in ES's menu.
+* Not offered there (not in Batocera 43.1's): RANDOM GAME COLLECTION
+  SETTINGS, SORT CUSTOM COLLECTIONS AND SYSTEMS, SHOW PARENTHESIS IN
+  COLLECTIONS, PRESS (Y) TWICE TO REMOVE FROM FAVS./COLL., ADD/REMOVE
+  GAMES WHILE SCREENSAVER TO, FINISH EDITING, UPDATE GAMELISTS (Windows
+  only in Batocera); their settings keep their values.
+* Batocera bugs fixed: SORT SYSTEMS and START ON SYSTEM save only a
+  change from the choice shown when the menu opened (a value the list
+  does not offer, such as the default sort without system metadata or a
+  hidden start system, was replaced by the first entry at every close,
+  reloading the views); START ON SYSTEM forgot the last system
+  (`LastSystem`) at every close, now only when it changes. NEVER and
+  ALWAYS are translated (Batocera's are not).
+* Kept from the menu elsewhere: GROUP CUSTOM COLLECTIONS shows ES's
+  `UseCustomCollectionsSystem` while Batocera's setting is empty.
+* Cost: as the menu elsewhere; the manufacturers are read only when the
+  lists are grouped by them (the system sort read them already).
 
 
 ### Free when unused
@@ -558,4 +602,5 @@ stop. The ARM test suite runs the same tests under qemu-arm.
 [^batocera-filedata]: Batocera FileData.cpp
 [^batocera-options]: Batocera GuiCollectionSystemsOptions.cpp
 [^es-options]: GuiCollectionSystemsOptions.cpp
+[^b43-options]: Batocera 43.1 GuiCollectionSystemsOptions.cpp
 [^sort-filter]: Batocera sort, filter and search (CollectionFilter)
