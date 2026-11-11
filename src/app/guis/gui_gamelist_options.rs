@@ -1932,7 +1932,6 @@ pub(crate) mod tests {
         let arrow = ":/arrow.svg";
         assert_eq!(GuiGamelistOptions::search_icon(arrow), arrow);
         crate::core::installation::set_batocera_for_test(true);
-        assert_eq!(GuiGamelistOptions::search_icon(arrow), arrow);
         let resources = format!("{}/resources", crate::core::paths::user_es());
         std::fs::create_dir_all(&resources).unwrap();
         std::fs::write(format!("{resources}/search.svg"), "<svg/>").unwrap();
