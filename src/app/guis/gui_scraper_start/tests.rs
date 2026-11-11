@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use super::*;
 use crate::app::guis::gui_settings::test_util::{labels, options};
-use crate::app::guis::test_util::{self, A, B, DOWN, Fixture, LEFT, START};
+use crate::app::guis::test_util::{self, A, B, DOWN, Fixture, LEFT, RIGHT, START};
 use crate::app::scrapers::scraper::test_util::TestServer;
 use crate::app::scrapers::screen_scraper::test_api_url;
 use crate::app::system_data::with_system_vector;
@@ -259,7 +259,7 @@ fn the_scraper_settings_rows() {
         "OVERWRITE DESCRIPTIONS",
         "OVERWRITE MEDIAS",
         "VIDEO",
-        "FAN ART",
+        "FANART",
         "BEZEL (16:9)",
         "BOX BACKSIDE",
         "MAP",
@@ -317,5 +317,167 @@ fn the_scraper_settings_rows() {
     add_scraper_settings_rows(&mut s);
     let rows = labels(s.menu());
     assert!(!rows.iter().any(|r| r == "VIDEO" || r == "PREFERED REGION"));
-    assert!(rows.iter().any(|r| r == "FAN ART"));
+    assert!(rows.iter().any(|r| r == "FANART"));
+    // ES's SCRAPE RATINGS row stands for COMMUNITY RATING
+    assert!(!rows.iter().any(|r| r == "COMMUNITY RATING"));
+}
+
+/// The menu of the top GUI, Batocera's tabbed scraper screen.
+fn screen_menu() -> Rc<RefCell<MenuComponent>> {
+    let top = window::peek_gui().unwrap();
+    let top = top.borrow();
+    top.as_any()
+        .downcast_ref::<GuiSettings>()
+        .expect("the scraper screen")
+        .menu()
+        .clone()
+}
+
+fn buttons(menu: &Rc<RefCell<MenuComponent>>) -> Vec<String> {
+    menu.borrow()
+        .buttons()
+        .iter()
+        .map(|b| b.borrow().get_text().to_owned())
+        .collect()
+}
+
+/// Batocera 43.1's scraper screen: SCRAPE, OPTIONS and ACCOUNTS tabs,
+/// each rebuilt when shown; SCRAPE NOW on the first only; BACK and CLOSE
+/// in the help bar.
+#[test]
+fn batocera_s_tabbed_screen() {
+    let fx = Fixture::new();
+    systems(&fx);
+    // the ViewController's place
+    window::push_gui(gui_component::make(BasicComponent::default()));
+    open_batocera();
+    window::flush_deferred();
+    let menu = screen_menu();
+    assert_eq!(menu.borrow().title().borrow().text(), "SCRAPER");
+    assert_eq!(
+        labels(&menu),
+        [
+            "SCRAPE FROM",
+            "GAMES TO SCRAPE FOR",
+            "IGNORE RECENTLY SCRAPED GAMES",
+            "SYSTEMS INCLUDED"
+        ]
+    );
+    assert_eq!(
+        options::<String>(&menu, 0).1,
+        [settings::get_string("Scraper")]
+    );
+    assert_eq!(options::<i32>(&menu, 1).1, [FILTER_MISSING_ANY_MEDIA]);
+    assert_eq!(options::<i64>(&menu, 2).1, [15]);
+    assert_eq!(buttons(&menu), ["SCRAPE NOW", "BACK"]);
+    let p = |a: &str, b: &str| (a.to_owned(), b.to_owned());
+    let prompts = window::peek_gui().unwrap().borrow_mut().get_help_prompts();
+    assert_eq!(prompts, [p("b", "back"), p("start", "close")]);
+
+    // OPTIONS: the configured scraper's settings, COMMUNITY RATING among
+    // them; BACK only
+    let cfg = test_util::keyboard();
+    test_util::press(&cfg, RIGHT);
+    window::flush_deferred();
+    let rows = labels(&menu);
+    for label in [
+        "IMAGE SOURCE",
+        "OVERWRITE MEDIAS",
+        "COMMUNITY RATING",
+        "FANART",
+        "INCLUDED SCRAPERS",
+    ] {
+        assert!(rows.iter().any(|r| r == label), "{label} in {rows:?}");
+    }
+    assert!(!rows.iter().any(|r| r == "SCRAPE FROM" || r == "CLIENT ID"));
+    assert_eq!(buttons(&menu), ["BACK"]);
+
+    // ACCOUNTS
+    test_util::press(&cfg, RIGHT);
+    window::flush_deferred();
+    assert_eq!(
+        labels(&menu),
+        [
+            "USERNAME",
+            "PASSWORD",
+            "CLIENT ID",
+            "CLIENT SECRET",
+            "USERNAME",
+            "PASSWORD"
+        ]
+    );
+
+    // back to SCRAPE: built again
+    test_util::press(&cfg, LEFT);
+    test_util::press(&cfg, LEFT);
+    window::flush_deferred();
+    assert_eq!(labels(&menu)[0], "SCRAPE FROM");
+    assert_eq!(buttons(&menu), ["SCRAPE NOW", "BACK"]);
+
+    // B closes; START closes everything
+    test_util::press(&cfg, B);
+    assert_eq!(window::get_gui_stack_size(), 1);
+    open_batocera();
+    window::flush_deferred();
+    test_util::press(&cfg, START);
+    assert_eq!(window::get_gui_stack_size(), 1);
+}
+
+/// Batocera's SCRAPE tab: SCRAPE NOW scrapes the filtered games and
+/// closes the screen; the filters are saved.
+#[test]
+fn batocera_s_scrape_now() {
+    let fx = Fixture::new();
+    let server = TestServer::start(vec![]);
+    test_api_url::set(Some(format!("{}/api2", server.base)));
+    systems(&fx);
+    settings::set_int("ScraperMediaFilter", FILTER_ALL);
+    settings::set_int("RecentlyScrappedFilter", 0);
+    CURRENT_SYSTEM.with(|c| *c.borrow_mut() = Some("nes".to_owned()));
+    window::push_gui(gui_component::make(BasicComponent::default()));
+    open_batocera();
+    window::flush_deferred();
+    let cfg = test_util::keyboard();
+    // the SCRAPE NOW button, below the four rows
+    for _ in 0..4 {
+        test_util::press(&cfg, DOWN);
+    }
+    test_util::press(&cfg, A);
+    pump_until(|| !top_is::<GuiLoading<Vec<usize>>>());
+    assert_eq!(window::get_gui_stack_size(), 1);
+    pump_until(|| !threaded_scraper::is_running());
+    let searched = server
+        .requests()
+        .iter()
+        .filter(|r| r.starts_with("/api2/jeuInfos.php"))
+        .count();
+    assert_eq!(searched, 2);
+    assert_eq!(settings::get_int("ScraperMediaFilter"), FILTER_ALL);
+    test_api_url::set(None);
+    CURRENT_SYSTEM.with(|c| *c.borrow_mut() = None);
+}
+
+/// Batocera: the box source can't be the picture the image source takes
+/// (BOX 2D leaves BOX SOURCE while the image is BOX 2D, and comes back).
+#[test]
+fn the_box_source_leaves_out_the_image_source() {
+    let _fx = Fixture::new();
+    settings::set_string("ScrapperImageSrc", "mixrbv2");
+    let mut s = GuiSettings::new("SCRAPER");
+    add_scraper_settings_rows(&mut s);
+    let menu = s.menu().clone();
+    window::push_gui(gui_component::make(s));
+    window::flush_deferred();
+    let rows = labels(&menu);
+    assert_eq!(rows[0], "IMAGE SOURCE");
+    assert_eq!(rows[1], "BOX SOURCE");
+    let cfg = test_util::keyboard();
+    // MIX V2 -> BOX 2D
+    test_util::press(&cfg, RIGHT);
+    assert_eq!(options::<String>(&menu, 0).1, ["box-2D"]);
+    assert_eq!(options::<String>(&menu, 1).0, ["NONE", "BOX 3D"]);
+    // BOX 2D -> BOX 3D: BOX 2D back (last), BOX 3D out
+    test_util::press(&cfg, RIGHT);
+    assert_eq!(options::<String>(&menu, 1).0, ["NONE", "BOX 2D"]);
+    test_util::clear_stack();
 }

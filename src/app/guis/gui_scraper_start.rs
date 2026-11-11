@@ -9,14 +9,17 @@
 //! (`threaded_scraper`); Batocera replaced ES's modal GuiScraperLog /
 //! GuiScraperMulti with it.
 //!
-//! The scraper settings Batocera shows in the OPTIONS and ACCOUNTS tabs of
-//! this screen are rows of the SCRAPER menu here
-//! ([`add_scraper_settings_rows`]), next to ES's: the menu keeps ES's look
-//! (one list), and the settings are where ES users look for them.
+//! On a Batocera installation the SCRAPER entry of the main menu opens
+//! Batocera 43.1's tabbed screen ([`open_batocera`]): SCRAPE (the scraper,
+//! these filters and SCRAPE NOW), OPTIONS (which media, overwriting, the
+//! manual search's engines) and ACCOUNTS. Elsewhere the SCRAPER menu is
+//! ES's, with the OPTIONS and ACCOUNTS rows after ES's
+//! ([`add_scraper_settings_rows`]: the menu keeps ES's look, one list), and
+//! its SCRAPE NOW entry opens [`GuiScraperStart`].
 //!
 //! The members the button and message box callbacks use (`this` in ES)
 //! are shared with them through `State`; `delete this` is
-//! [`window::remove_gui`].
+//! [`window::remove_gui`] (Batocera's screen: `close()`).
 //!
 //! # Cost
 //!
@@ -116,7 +119,8 @@ fn current_system_name() -> Option<String> {
 
 /// The members the callbacks reach through `this`.
 struct State {
-    id: ComponentId,
+    /// `delete this` (ES) or `close()` (Batocera's tabbed screen).
+    close: Rc<dyn Fn()>,
     filters: Rc<RefCell<OptionListComponent<i32>>>,
     date_filters: Rc<RefCell<OptionListComponent<i64>>>,
     systems: Rc<RefCell<OptionListComponent<SystemDataRef>>>,
@@ -211,7 +215,7 @@ impl State {
             })
             .collect();
 
-        let id = self.id;
+        let close = self.close.clone();
         let callback = Box::new(move |selected: Vec<usize>| {
             if selected.is_empty() {
                 window::push_gui(gui_component::make(GuiMsgBox::new(tr(
@@ -232,7 +236,7 @@ impl State {
                 .collect();
             threaded_scraper::start(searches);
             // delete this
-            window::remove_gui(id);
+            close();
         });
 
         window::push_gui(gui_component::make(GuiLoading::new(
@@ -340,6 +344,72 @@ fn select_by_media(
     selected
 }
 
+/// GAMES TO SCRAPE FOR, on the `ScraperMediaFilter` choice (missing any
+/// media when it is out of range).
+fn media_filter_list() -> Rc<RefCell<OptionListComponent<i32>>> {
+    let mut media_idx = settings::get_int("ScraperMediaFilter");
+    if !(0..=2).contains(&media_idx) {
+        media_idx = FILTER_MISSING_ANY_MEDIA;
+    }
+    let filters = OptionListComponent::<i32>::new(tr("GAMES TO SCRAPE FOR"), false);
+    {
+        let mut f = filters.borrow_mut();
+        f.add(tr("ALL"), FILTER_ALL, media_idx == FILTER_ALL);
+        f.add(
+            tr("GAMES MISSING ANY MEDIA"),
+            FILTER_MISSING_ANY_MEDIA,
+            media_idx == FILTER_MISSING_ANY_MEDIA,
+        );
+        f.add(
+            tr("GAMES MISSING ALL MEDIA"),
+            FILTER_MISSING_ALL_MEDIA,
+            media_idx == FILTER_MISSING_ALL_MEDIA,
+        );
+    }
+    filters
+}
+
+/// IGNORE RECENTLY SCRAPED GAMES, on the `RecentlyScrappedFilter` choice
+/// (the last 15 days when it is out of range).
+fn date_filter_list() -> Rc<RefCell<OptionListComponent<i64>>> {
+    let mut idx = settings::get_int("RecentlyScrappedFilter");
+    if !(0..=6).contains(&idx) {
+        idx = 3;
+    }
+    let date_filters = OptionListComponent::<i64>::new(tr("IGNORE RECENTLY SCRAPED GAMES"), false);
+    for (i, (label, days)) in RECENTLY_SCRAPED.iter().enumerate() {
+        date_filters
+            .borrow_mut()
+            .add(tr(label), *days, i as i32 == idx);
+    }
+    date_filters
+}
+
+/// SYSTEMS INCLUDED: the systems `scraper` knows; the one being browsed,
+/// else all those with a platform, selected.
+fn systems_list(scraper: Option<&Scraper>) -> Rc<RefCell<OptionListComponent<SystemDataRef>>> {
+    let current = current_system_name();
+    let systems = OptionListComponent::<SystemDataRef>::new(tr("SYSTEMS INCLUDED"), true);
+    for it in system_data::system_vector() {
+        let known = scraper.is_none_or(|s| s.is_supported_platform(&it));
+        if it.is_game_system()
+            && !it.is_collection()
+            && !it.has_platform_id(PlatformId::PlatformIgnore)
+            && known
+        {
+            let has_platforms = !it.get_platform_ids().is_empty();
+            let selected = match &current {
+                None => has_platforms,
+                Some(name) => it.get_name() == name && has_platforms,
+            };
+            systems
+                .borrow_mut()
+                .add(it.get_full_name(), it.clone(), selected);
+        }
+    }
+    systems
+}
+
 /// `class GuiScraperStart`.
 pub struct GuiScraperStart {
     base: GuiComponentBase,
@@ -360,74 +430,22 @@ impl GuiScraperStart {
 
         let scraper = Scraper::get("");
 
-        // Media Filter
-        let mut media_idx = settings::get_int("ScraperMediaFilter");
-        if !(0..=2).contains(&media_idx) {
-            media_idx = FILTER_MISSING_ANY_MEDIA;
-        }
-        let filters = OptionListComponent::<i32>::new(tr("GAMES TO SCRAPE FOR"), false);
-        {
-            let mut f = filters.borrow_mut();
-            f.add(tr("ALL"), FILTER_ALL, media_idx == FILTER_ALL);
-            f.add(
-                tr("GAMES MISSING ANY MEDIA"),
-                FILTER_MISSING_ANY_MEDIA,
-                media_idx == FILTER_MISSING_ANY_MEDIA,
-            );
-            f.add(
-                tr("GAMES MISSING ALL MEDIA"),
-                FILTER_MISSING_ALL_MEDIA,
-                media_idx == FILTER_MISSING_ALL_MEDIA,
-            );
-        }
+        let filters = media_filter_list();
         menu.borrow_mut()
             .add_with_label(tr("GAMES TO SCRAPE FOR"), filters.clone(), false, true);
-
-        // Date Filter
-        let mut idx = settings::get_int("RecentlyScrappedFilter");
-        if !(0..=6).contains(&idx) {
-            idx = 3;
-        }
-        let date_filters =
-            OptionListComponent::<i64>::new(tr("IGNORE RECENTLY SCRAPED GAMES"), false);
-        for (i, (label, days)) in RECENTLY_SCRAPED.iter().enumerate() {
-            date_filters
-                .borrow_mut()
-                .add(tr(label), *days, i as i32 == idx);
-        }
+        let date_filters = date_filter_list();
         menu.borrow_mut().add_with_label(
             tr("IGNORE RECENTLY SCRAPED GAMES"),
             date_filters.clone(),
             false,
             true,
         );
-
-        // System Filter: the systems the scraper knows; the one being
-        // browsed, else all those with a platform
-        let current = current_system_name();
-        let systems = OptionListComponent::<SystemDataRef>::new(tr("SYSTEMS INCLUDED"), true);
-        for it in system_data::system_vector() {
-            let known = scraper.is_none_or(|s| s.is_supported_platform(&it));
-            if it.is_game_system()
-                && !it.is_collection()
-                && !it.has_platform_id(PlatformId::PlatformIgnore)
-                && known
-            {
-                let has_platforms = !it.get_platform_ids().is_empty();
-                let selected = match &current {
-                    None => has_platforms,
-                    Some(name) => it.get_name() == name && has_platforms,
-                };
-                systems
-                    .borrow_mut()
-                    .add(it.get_full_name(), it.clone(), selected);
-            }
-        }
+        let systems = systems_list(scraper);
         menu.borrow_mut()
             .add_with_label(tr("SYSTEMS INCLUDED"), systems.clone(), false, true);
 
         let state = Rc::new(State {
-            id,
+            close: Rc::new(move || window::remove_gui(id)),
             filters,
             date_filters,
             systems,
@@ -514,21 +532,31 @@ impl GuiComponent for GuiScraperStart {
     }
 }
 
-/// The SCRAPER menu's Batocera rows (`menu_stubs::scraper_settings_rows`):
-/// Batocera's OPTIONS tab (which picture goes to the image, the box and
-/// the logo, the preferred region, overwriting, the extra media, the
-/// engines of the manual search) and ACCOUNTS tab (the user's
-/// ScreenScraper account and IGDB application, plus the HfsDB account the
-/// HfsDB engine needs here), for the configured scraper. Passwords and
-/// secrets are typed in password entries (dots). ES's SCRAPE
-/// RATINGS row stands for Batocera's COMMUNITY RATING.
+/// The SCRAPER menu's Batocera rows off a Batocera installation
+/// (`menu_stubs::scraper_settings_rows`): Batocera's OPTIONS tab (which
+/// picture goes to the image, the box and the logo, the preferred region,
+/// overwriting, the extra media, the engines of the manual search) and
+/// ACCOUNTS tab (the user's ScreenScraper account and IGDB application,
+/// plus the HfsDB account the HfsDB engine needs here), for the
+/// configured scraper, after ES's rows: the menu keeps ES's look (one
+/// list). ES's SCRAPE RATINGS row stands for Batocera's COMMUNITY RATING.
+/// On a Batocera installation the SCRAPER entry opens Batocera's tabbed
+/// screen instead ([`open_batocera`]).
 ///
-/// Batocera rebuilds its tabs when the scraper changes; here the rows
-/// follow the scraper configured when the menu opens. Batocera also
-/// removes the box source equal to the image source from BOX SOURCE as
-/// the image source changes: not done (the scraper ignores a box source
-/// equal to the image source).
+/// The rows follow the scraper configured when the menu opens (Batocera
+/// rebuilds its OPTIONS tab when it is shown again).
 pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
+    if Scraper::get("").is_none() {
+        return;
+    }
+    add_options_rows(s, false);
+    add_accounts_rows(s);
+}
+
+/// Batocera's `loadSettingsPage` rows for the configured scraper; with
+/// `community_rating`, its COMMUNITY RATING switch (the ES menu has SCRAPE
+/// RATINGS).
+fn add_options_rows(s: &mut GuiSettings, community_rating: bool) {
     let Some(scrap) = Scraper::get("") else {
         return;
     };
@@ -536,6 +564,7 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
     use ScraperMediaSource as M;
 
     // Image source : <image> tag
+    let mut image_source = None;
     if [
         M::Screenshot,
         M::Box2d,
@@ -568,14 +597,14 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
             values.push((tr("FAN ART"), "fanart"));
         }
         values.push((tr("NONE"), ""));
-        s.add_option_list(
+        image_source = Some(s.add_option_list(
             tr("IMAGE SOURCE"),
             "",
             &values,
             "ScrapperImageSrc",
             true,
             None,
-        );
+        ));
     }
 
     // Box source : <thumbnail> tag
@@ -587,7 +616,7 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
         if supports(M::Box3d) {
             values.push((tr("BOX 3D"), "box-3D"));
         }
-        s.add_option_list(
+        let thumb_source = s.add_option_list(
             tr("BOX SOURCE"),
             "",
             &values,
@@ -595,6 +624,33 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
             true,
             None,
         );
+        // the box can't be the picture the image takes
+        if let Some(image_source) = &image_source {
+            let thumb = Rc::downgrade(&thumb_source);
+            let (box_2d, box_3d) = (supports(M::Box2d), supports(M::Box3d));
+            image_source
+                .borrow_mut()
+                .set_selected_changed_callback(Some(Rc::new(move |value: &String| {
+                    let Some(thumb) = thumb.upgrade() else {
+                        return;
+                    };
+                    let mut thumb = thumb.borrow_mut();
+                    for (supported, label, object) in [
+                        (box_2d, tr("BOX 2D"), "box-2D"),
+                        (box_3d, tr("BOX 3D"), "box-3D"),
+                    ] {
+                        if !supported {
+                            continue;
+                        }
+                        if value == object {
+                            thumb.remove(label);
+                        } else if !thumb.names().any(|n| n == label) {
+                            // (Batocera's `add` skips a name already there)
+                            thumb.add(label, object.to_owned(), false);
+                        }
+                    }
+                })));
+        }
     }
 
     // Logo source : <marquee> tag
@@ -647,14 +703,19 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
     s.add_group(tr("SCRAPE FOR"));
     let switches = [
         (M::ShortTitle, tr("SHORT NAME"), "ScrapeShortTitle"),
+        (M::Ratings, tr("COMMUNITY RATING"), "ScrapeRatings"),
         (M::Video, tr("VIDEO"), "ScrapeVideos"),
-        (M::FanArt, tr("FAN ART"), "ScrapeFanart"),
+        (M::FanArt, tr("FANART"), "ScrapeFanart"),
         (M::Bezel169, tr("BEZEL (16:9)"), "ScrapeBezel"),
         (M::BoxBack, tr("BOX BACKSIDE"), "ScrapeBoxBack"),
         (M::Map, tr("MAP"), "ScrapeMap"),
         (M::Manual, tr("MANUAL"), "ScrapeManual"),
+        (M::PadToKey, tr("PADTOKEY SETTINGS"), "ScrapePadToKey"),
     ];
     for (media, title, setting) in switches {
+        if media == M::Ratings && !community_rating {
+            continue;
+        }
         if supports(media) {
             s.add_switch(title, "", setting, true, None);
         }
@@ -681,7 +742,12 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
             .join(";");
         settings::set_string("DisabledManualScrapers", &exclusion);
     });
+}
 
+/// Batocera's `loadAccountsPage`: the ScreenScraper account, the IGDB
+/// application, and (MiSTerStation) the user's own HfsDB account
+/// (Batocera builds a developer login in).
+fn add_accounts_rows(s: &mut GuiSettings) {
     s.add_group(tr("SCREENSCRAPER"));
     s.add_input_text_config_row(tr("USERNAME"), "ScreenScraperUser", false, true, None);
     s.add_input_text_config_row(tr("PASSWORD"), "ScreenScraperPass", true, true, None);
@@ -690,8 +756,6 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
     s.add_input_text_config_row(tr("CLIENT ID"), "IGDBClientID", false, true, None);
     s.add_input_text_config_row(tr("CLIENT SECRET"), "IGDBSecret", true, true, None);
 
-    // MiSTerStation: the user's own HfsDB account (Batocera builds a
-    // developer login in)
     s.add_group(tr("HFSDB"));
     s.add_input_text_config_row(
         tr("USERNAME"),
@@ -707,6 +771,144 @@ pub fn add_scraper_settings_rows(s: &mut GuiSettings) {
         true,
         None,
     );
+}
+
+// Batocera's tabbed screen ---------------------------------------------------
+
+/// The tabs of Batocera's scraper screen.
+const TAB_SCRAPE: i32 = 0;
+const TAB_OPTIONS: i32 = 1;
+const TAB_ACCOUNTS: i32 = 2;
+
+/// Batocera 43.1's `GuiScraperStart(window)`, the SCRAPER entry of the
+/// main menu on a Batocera installation: a settings screen with three tabs
+/// (SCRAPE, OPTIONS, ACCOUNTS), each rebuilt when it is shown
+/// (`loadActivePage`); the settings are saved when a tab is left and when
+/// the screen closes. The help bar shows only BACK and CLOSE, as
+/// Batocera's.
+pub fn open_batocera() {
+    let mut s = GuiSettings::new_tabbed(tr("SCRAPER"));
+    s.add_tab(tr("SCRAPE"), "", false);
+    s.add_tab(tr("OPTIONS"), "", false);
+    s.add_tab(tr("ACCOUNTS"), "", false);
+    let id = s.id();
+    // (runs after the event that changed the tab, when the screen is not
+    // borrowed)
+    s.set_on_tab_index_changed(move || with_screen(id, load_active_page));
+
+    load_active_page(&mut s);
+
+    s.on_finalize(settings::save_file);
+    s.set_menu_help_prompts(false);
+
+    // Batocera: centered when menus are full screen, else 15 % from the top
+    let menu = s.menu().clone();
+    let pos = menu_position(menu.borrow().get_size());
+    menu.borrow_mut().set_position(pos.x, pos.y, 0.0);
+
+    window::push_gui(gui_component::make(s));
+}
+
+/// Runs `f` on the scraper screen `id` if it is still open.
+fn with_screen(id: ComponentId, f: fn(&mut GuiSettings)) {
+    let Some(gui) = window::gui_stack()
+        .into_iter()
+        .find(|g| g.borrow().id() == id)
+    else {
+        return;
+    };
+    let mut gui = gui.borrow_mut();
+    if let Some(s) = gui.as_any_mut().downcast_mut::<GuiSettings>() {
+        f(s);
+    }
+}
+
+/// `loadActivePage`: saves what the shown tab changed, then builds the
+/// selected tab's rows, its buttons and BACK.
+fn load_active_page(s: &mut GuiSettings) {
+    s.save();
+    s.clear_save_funcs();
+
+    s.clear();
+    s.clear_buttons();
+
+    match s.get_tab_index() {
+        TAB_SCRAPE => load_scrape_page(s),
+        TAB_OPTIONS => load_settings_page(s),
+        TAB_ACCOUNTS => add_accounts_rows(s),
+        _ => {}
+    }
+
+    s.add_back_button();
+}
+
+/// `loadScrapPage`: SOURCE (SCRAPE FROM, saved as soon as it changes),
+/// FILTERS (GAMES TO SCRAPE FOR, IGNORE RECENTLY SCRAPED GAMES, SYSTEMS
+/// INCLUDED) and the SCRAPE NOW button.
+fn load_scrape_page(s: &mut GuiSettings) {
+    let mut scraper_name = settings::get_string("Scraper");
+
+    // scrape from
+    let scraper_list = OptionListComponent::<String>::new(tr("SCRAPING DATABASE"), false);
+
+    // Select either the first entry of the one read from the settings, just in case the scraper from settings has vanished.
+    for engine in get_scraper_list() {
+        let selected = engine == scraper_name;
+        scraper_list
+            .borrow_mut()
+            .add(&engine, engine.clone(), selected);
+    }
+
+    s.add_group(tr("SOURCE"));
+    s.add_with_label(tr("SCRAPE FROM"), scraper_list.clone());
+
+    {
+        let mut list = scraper_list.borrow_mut();
+        if !list.has_selection() && list.names().next().is_some() {
+            list.select_first_item();
+            scraper_name = list.get_selected();
+        }
+    }
+
+    s.add_group(tr("FILTERS"));
+
+    let scraper = Scraper::get(&scraper_name);
+
+    let filters = media_filter_list();
+    s.add_with_label(tr("GAMES TO SCRAPE FOR"), filters.clone());
+    let date_filters = date_filter_list();
+    s.add_with_label(tr("IGNORE RECENTLY SCRAPED GAMES"), date_filters.clone());
+    let systems = systems_list(scraper);
+    s.add_with_label(tr("SYSTEMS INCLUDED"), systems.clone());
+
+    let state = Rc::new(State {
+        close: s.close_handle(),
+        filters,
+        date_filters,
+        systems,
+    });
+    let save_state = state.clone();
+    s.add_save_func(move || save_state.save());
+
+    s.clear_buttons();
+    s.menu()
+        .borrow_mut()
+        .add_button(tr("SCRAPE NOW"), "start", move || state.pressed_start());
+
+    scraper_list
+        .borrow_mut()
+        .set_selected_changed_callback(Some(Rc::new(|value: &String| {
+            settings::set_string("Scraper", value);
+        })));
+}
+
+/// `loadSettingsPage`: SETTINGS, then the configured scraper's rows.
+fn load_settings_page(s: &mut GuiSettings) {
+    if Scraper::get("").is_none() {
+        return;
+    }
+    s.add_group(tr("SETTINGS"));
+    add_options_rows(s, true);
 }
 
 #[cfg(test)]

@@ -84,9 +84,13 @@ pub(super) fn add_main_entries(gui: &mut GuiMenu, is_full_ui: bool) {
             );
         }
 
-        // Batocera opens its scraper screen, whose options are this menu's
-        // rows here (see `gui_scraper_start`)
-        gui.add_entry(tr("SCRAPER"), true, open_scraper_settings, "iconScraper");
+        // Batocera's tabbed scraper screen (SCRAPE, OPTIONS, ACCOUNTS)
+        gui.add_entry(
+            tr("SCRAPER"),
+            true,
+            super::super::gui_scraper_start::open_batocera,
+            "iconScraper",
+        );
 
         // the theme downloader is always there, so is the entry
         gui.add_entry(
