@@ -3343,6 +3343,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Načítať najnovší uložený stav pri spustení hry a uložiť stav pri ukočení hry."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "Chcete prepnúť obrazovku?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "Povoliť verejný prístup cez webové API"
 

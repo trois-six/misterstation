@@ -5900,6 +5900,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Charge la dernière sauvegarde d'état automatiquement et sauve en quittant le jeu."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "VOULEZ-VOUS CHANGER D’ÉCRAN ?"
+
 msgid "ENABLE WEB API"
 msgstr "ACTIVER L’API WEB"
 

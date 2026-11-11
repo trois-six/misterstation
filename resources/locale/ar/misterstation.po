@@ -3361,6 +3361,9 @@ msgstr "المثبتة"
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "تحميل آخر مِلف حفظ حين تشغيل اللعبة وحفظ حالة اللعبة حين الخروج."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "أترغب في تبديل الشاشة ؟"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "تفعيل واجهة برمجة التطبيقات للعامة عبر الويب"
 

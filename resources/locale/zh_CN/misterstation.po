@@ -5839,6 +5839,9 @@ msgstr ""
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "在游戏启动时加载最新存档，在退出游戏时存档。"
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "你想切换屏幕吗？"
+
 msgid "ENABLE WEB API"
 msgstr "启用 WEB API"
 

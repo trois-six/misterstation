@@ -3379,6 +3379,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Carrega el darrer estat desat del joc a l'iniciar-lo i el desa al sortir."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "VOL ALTERNAR LA PANTALLA?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "HABILITAR L'ACCÉS WEB A L'API PÚBLICA"
 

@@ -3382,6 +3382,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Încarcă ultima stare salvată la lansarea jocului și salvează starea la închiderea acestuia."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "DOREȘTI SĂ COMUȚI ECRANUL?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "ACTIVEAZĂ ACCES API WEB PUBLIC"
 

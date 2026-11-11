@@ -2891,6 +2891,9 @@ msgstr "Installed"
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Load latest savestate on game launch and save state when exiting game."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "DO YOU WANT TO SWITCH THE SCREEN?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "ENABLE PUBLIC WEB API ACCESS"
 

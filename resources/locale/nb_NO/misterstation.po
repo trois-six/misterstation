@@ -2957,6 +2957,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Last inn siste lagringstilstand ved spillstart og lagringstilstand når du avslutter spillet."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "VIL DU BYTTE SKJERM?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "AKTIVER OFFENTLIG WEB-API-ADGANG"
 

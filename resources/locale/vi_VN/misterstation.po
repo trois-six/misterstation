@@ -2960,6 +2960,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Tải điểm lưu mới nhất khi khởi chạy trò chơi và lưu trạng thái khi thoát khỏi trò chơi."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "BẠN CÓ MUỐN CHUYỂN MÀN HÌNH?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "BẬT TRUY CẬP API WEB PUBLIC"
 

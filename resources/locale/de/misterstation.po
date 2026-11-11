@@ -5881,6 +5881,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Laden des aktuellsten Speicherstands bei Spielstart und automatisches Speichern des Spielstandes bei Spielende."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "MÖCHTEN SIE DIE ANZEIGE WECHSELN ?"
+
 msgid "ENABLE WEB API"
 msgstr "WEB-API AKTIVIEREN"
 

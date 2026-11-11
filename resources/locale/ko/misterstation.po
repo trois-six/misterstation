@@ -5835,6 +5835,9 @@ msgstr ""
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "게임 실행 시 최근 상태저장을 불러오고 종료 시 상태저장합니다."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "스크린 전환을 원하나요?"
+
 msgid "ENABLE WEB API"
 msgstr "웹 API 활성화"
 

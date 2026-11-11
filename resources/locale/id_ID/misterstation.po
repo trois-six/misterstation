@@ -3360,6 +3360,9 @@ msgstr "Terpasang"
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "Muat status terbaru di awal game dan simpan status di akhir game."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "APAKAH INGIN BERALIH LAYAR?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "AKTIFKAN PUBLIK AKSES WEB API"
 

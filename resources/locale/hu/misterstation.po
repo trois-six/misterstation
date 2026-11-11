@@ -3335,6 +3335,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Töltse be a legújabb mentési állapotot a játék indításakor, és mentse az állapotot a játékból való kilépéskor."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "SZERETNÉ VÁLTANI A KÉPERNYŐT?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "NYILVÁNOS WEBES API-HOZZÁFÉRÉS ENGEDÉLYEZÉSE"
 

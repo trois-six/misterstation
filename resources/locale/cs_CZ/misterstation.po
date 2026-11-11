@@ -2975,6 +2975,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Načtení poslední pozice uložení při spuštění hry a uložení pozice při ukončení hry."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "CHCETE PŘEPNOUT OBRAZOVKU ?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "POVOLIT VEŘEJNÝ PŘÍSTUP K WEBOVÉMU ROZHRANÍ API"
 

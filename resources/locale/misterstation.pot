@@ -5597,6 +5597,9 @@ msgstr ""
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr ""
+
 msgid "ENABLE WEB API"
 msgstr ""
 

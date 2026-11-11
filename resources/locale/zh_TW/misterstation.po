@@ -2971,6 +2971,9 @@ msgstr "已安裝"
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "在遊戲啟動時載入最近的即時存檔，並在離開遊戲時儲存即時存檔。"
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "您想要切換畫面嗎？"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "啟用公開的網站 API 存取"
 

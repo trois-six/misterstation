@@ -5852,6 +5852,9 @@ msgstr ""
 msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr "ゲーム開始時にステートを読込み、終了時にステートセーブします"
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "画面を切り替えますか？"
+
 msgid "ENABLE WEB API"
 msgstr "WEB API を有効"
 

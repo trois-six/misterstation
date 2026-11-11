@@ -2513,6 +2513,9 @@ msgstr "Φορτωση…"
 msgid "INSTALLED"
 msgstr "Εγκατεστημενα"
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "ΘΕΛΕΤΕ ΝΑ ΓΥΡΙΣΕΤΕ ΤΗΝ ΟΘΟΝΗ ?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΔΗΜΟΣΙΑΣ ΠΡΟΣΒΑΣΗΣ WEB API"
 

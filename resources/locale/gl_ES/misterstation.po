@@ -3366,6 +3366,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Carga a partida máis recente ao iniciar o xogo e gárdaa ao saír do xogo."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "QUERES CAMBIAR A PANTALLA ?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "ACTIVA O ACCESO A API WEB PÚBLICA"
 

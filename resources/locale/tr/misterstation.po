@@ -3375,6 +3375,9 @@ msgid "Load latest savestate on game launch and save state when exiting game."
 msgstr ""
 "Oyun başlatıldığında en son durum kaydını yükle ve oyundan çıkarken durumu kaydet."
 
+msgid "DO YOU WANT TO SWITCH THE SCREEN ?"
+msgstr "EKRANI DEĞİŞTİRMEK İSTİYOR MUSUN ?"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "GENEL WEB API ERİŞİMİNİ AÇ"
 
