@@ -691,6 +691,33 @@ impl MetaDataList {
         mdl
     }
 
+    /// Batocera's `loadFromXML` into the metadata a file already has, for
+    /// a later entry of the same file in a gamelist: `later` (that entry,
+    /// [`create_from_xml_as`](Self::create_from_xml_as)) gives the values
+    /// it holds, and every key it leaves out, or holds at Batocera's
+    /// default (an empty `<genre />` or `<players />`), keeps this list's
+    /// value.
+    ///
+    /// Batocera clears the scrape dates of the earlier entry; they are
+    /// kept here too (`later`'s replacing the same scraper's), since the
+    /// rewritten entry is the only one left (see `gamelist`'s
+    /// `rewrite_gamelist`).
+    pub fn merge(&mut self, later: &MetaDataList) {
+        debug_assert_eq!(self.r#type, later.r#type);
+        let mdd = self.get_mdd();
+        let values = Values::from_values((0..MAX_KEYS).map(|i| {
+            later
+                .values
+                .get(i)
+                .filter(|v| mdd.get(i).and_then(|d| batocera_default(d.key)) != Some(*v))
+                .or_else(|| self.values.get(i))
+        }));
+        self.values = values;
+        for e in later.extras() {
+            self.put(e.key.clone(), &e.value);
+        }
+    }
+
     /// `appendToXML(parent, ignoreDefaults, relativeTo)`.
     ///
     /// After ES's keys: the sparse keys that are set (elements, or

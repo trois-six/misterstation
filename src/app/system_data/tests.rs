@@ -513,8 +513,9 @@ fn gamelist_update_keeps_unknown_elements_and_attributes() {
     let root = sys.get_root_folder();
     let get = |n: &str| root.get_children_by_filename()[n].clone();
     get("a.nes").metadata.borrow_mut().set("playcount", "2");
-    // only the default name left: kept for its Batocera key (the metadata
-    // of the last duplicate entry, as ES; md5 of the first is lost)
+    // only the default name left: kept for its Batocera keys (the
+    // duplicate entries merged, as Batocera: md5 of the first, region of
+    // the second)
     get("b.nes").metadata.borrow_mut().set("name", "b");
     // `favorite`: a game key folders accept (Batocera), kept
     get("sub").metadata.borrow_mut().set("desc", "d");
@@ -536,6 +537,7 @@ fn gamelist_update_keeps_unknown_elements_and_attributes() {
 \t<game>
 \t\t<path>./b.nes</path>
 \t\t<name>b</name>
+\t\t<md5>def</md5>
 \t\t<region>second entry: its metadata</region>
 \t</game>
 \t<folder>

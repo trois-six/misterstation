@@ -346,6 +346,8 @@ fn load_gamelist_entries(
     let trust_gamelist = settings::get_bool("ParseGamelistOnly");
     let batocera = crate::core::installation::is_batocera();
     let env_data = system.get_system_env_data().clone();
+    // the files this gamelist gave an entry already (see below)
+    let mut loaded: HashSet<*const FileData> = HashSet::new();
 
     const TAG_LIST: [&str; 2] = ["game", "folder"];
     const TYPE_LIST: [FileType; 2] = [FileType::Game, FileType::Folder];
@@ -400,6 +402,20 @@ fn load_gamelist_entries(
                         relative_to,
                         batocera,
                     );
+
+                    // Batocera: a second entry of the same file (a
+                    // gamelist written by several tools) is loaded into
+                    // the metadata of the first, `loadFromXML` setting the
+                    // values it holds only; ES replaces the metadata with
+                    // the last entry, losing the play count or the genre
+                    // only the first one has. Recovery entries hold the
+                    // whole entry and still replace it (a value reset to
+                    // its default is left out of them).
+                    if !replayed && !loaded.insert(Rc::as_ptr(&file)) {
+                        let mut merged = file.metadata.borrow().clone();
+                        merged.merge(&metadata);
+                        metadata = merged;
+                    }
 
                     //make sure name gets set if one didn't exist
                     if metadata.get("name").is_empty() {
@@ -810,6 +826,35 @@ fn restore_unsaved_async_writes(system: &str) {
 /// The tags of `updateGamelist`'s two passes.
 const TAG_LIST: [&str; 2] = ["game", "folder"];
 
+/// Merges `later`, a later gamelist entry of the same file, into `old`, as
+/// the entries were loaded (`MetaDataList::merge`): each attribute or
+/// child element of `later` replaces `old`'s first one of the same name,
+/// or is appended. Only the elements and attributes the metadata does not
+/// rewrite are kept from the result (`add_file_data_node`).
+fn merge_entry(old: &mut Element, later: Element) {
+    for attribute in later.attributes {
+        match old.attributes.iter_mut().find(|a| a.name == attribute.name) {
+            Some(a) => a.value = attribute.value,
+            None => old.attributes.push(attribute),
+        }
+    }
+    for child in later.children {
+        let Node::Element(child) = child else {
+            continue;
+        };
+        if let Some(e) = old
+            .children
+            .iter_mut()
+            .filter_map(Node::as_element_mut)
+            .find(|e| e.name == child.name)
+        {
+            *e = child;
+        } else {
+            old.children.push(Node::Element(child));
+        }
+    }
+}
+
 /// Stage 2 of `updateGamelist`: the content of the gamelist at
 /// `xml_read_path` (an empty `<gameList>` when there is none, its paths
 /// relative to `relative_to`) with the
@@ -872,8 +917,13 @@ fn rewrite_gamelist(
             // (ES compares each entry with every change; a set of the
             // changed paths gives the same result)
             let changed_paths: HashSet<&str> = changes.iter().map(|c| c.get_path()).collect();
-            // the first removed entry of each changed file, to keep what ES
-            // does not know of it (see add_file_data_node)
+            // the removed entries of each changed file, merged, to keep
+            // what ES does not know of it (see add_file_data_node).
+            // Batocera bug fixed: Batocera removes only the last entry of
+            // a file listed twice; the first one, kept, overrode the
+            // rewritten entry at the next start (a reset play count came
+            // back). As ES, every entry is removed, and the one written
+            // holds what they all held.
             let mut old_nodes: HashMap<String, Element> = HashMap::new();
             for (index, file_node) in entries.iter().enumerate() {
                 if removed[index] || !file_node.is_element() || file_node.name() != tag {
@@ -896,9 +946,15 @@ fn rewrite_gamelist(
                 if changed_paths.contains(xmlpath.as_str()) {
                     // found it
                     removed[index] = true;
-                    old_nodes
-                        .entry(xmlpath)
-                        .or_insert_with(|| Element::from_dom(*file_node));
+                    let entry = Element::from_dom(*file_node);
+                    match old_nodes.entry(xmlpath) {
+                        std::collections::hash_map::Entry::Vacant(v) => {
+                            v.insert(entry);
+                        }
+                        std::collections::hash_map::Entry::Occupied(mut o) => {
+                            merge_entry(o.get_mut(), entry);
+                        }
+                    }
                 }
             }
 
@@ -2183,7 +2239,12 @@ mod tests {
                 );
                 if changed_paths.contains(xmlpath.as_str()) {
                     if let Node::Element(old) = root.remove_child(index) {
-                        old_nodes.entry(xmlpath).or_insert(old);
+                        match old_nodes.get_mut(&xmlpath) {
+                            Some(first) => merge_entry(first, old),
+                            None => {
+                                old_nodes.insert(xmlpath, old);
+                            }
+                        }
                     }
                 } else {
                     index += 1;
@@ -2432,6 +2493,78 @@ mod tests {
              \t<folder>\n\t\t<path>./sub</path>\n\t\t<name>Sub</name>\n\t\t<desc>d</desc>\n\
              \t\t<hidden>true</hidden>\n\t</folder>\n\
              </gameList>\n"
+        );
+    }
+
+    /// The cabinet's c64 gamelist lists `Sheepoid DX.prg` twice, the play
+    /// count in the first entry only (`Leaderboard.crt`: its genre): ES
+    /// kept the last entry, Batocera merges the second into the first.
+    #[test]
+    fn duplicate_entries_are_merged_as_batocera() {
+        let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+            \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\t\t<playcount>1</playcount>\n\
+            \t\t<lastplayed>20200108T160813</lastplayed>\n\t\t<genre>Sports</genre>\n\
+            \t\t<other>first</other>\n\t\t<only>1</only>\n\
+            \t\t<scrap name=\"ScreenScraper\" date=\"20240102T030405\" />\n\t</game>\n\
+            \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name>B</name>\n\t</game>\n\
+            \t<game id=\"9\">\n\t\t<path>./a.nes</path>\n\t\t<name>A Later</name>\n\
+            \t\t<image>./media/a.png</image>\n\t\t<genre />\n\t\t<players />\n\
+            \t\t<md5>99</md5>\n\t\t<other>second</other>\n\t</game>\n\
+            </gameList>\n";
+        let env = setup(Some(gamelist));
+        let system = env.system();
+        let a = file(&system, "a.nes");
+        {
+            let md = a.metadata.borrow();
+            // the second entry's values, the first's where it has none
+            assert_eq!(md.get("name"), "A Later");
+            assert_eq!(md.get("image"), format!("{}/media/a.png", env.roms));
+            assert_eq!(md.get("id"), "9");
+            assert_eq!(md.get("md5"), "99");
+            assert_eq!(md.get("playcount"), "1");
+            assert_eq!(md.get("lastplayed"), "20200108T160813");
+            assert_eq!(md.get("genre"), "Sports");
+            assert_eq!(md.get("players"), "1");
+            assert!(md.get_scrape_date("ScreenScraper").is_some());
+            assert!(!md.was_changed());
+        }
+
+        // saved as one entry holding both, the other's place kept
+        a.metadata.borrow_mut().set("playcount", "2");
+        update_gamelist(&system);
+        let text = env.gamelist();
+        assert_eq!(text.matches("<path>./a.nes</path>").count(), 1);
+        assert!(text.starts_with(
+            "<?xml version=\"1.0\"?>\n<gameList>\n\
+             \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name>B</name>\n\t</game>\n\
+             \t<game id=\"9\">\n\t\t<path>./a.nes</path>\n\t\t<name>A Later</name>\n"
+        ));
+        for line in [
+            "<image>./media/a.png</image>",
+            "<genre>Sports</genre>",
+            "<playcount>2</playcount>",
+            "<lastplayed>20200108T160813</lastplayed>",
+            "<md5>99</md5>",
+            "<scrap name=\"ScreenScraper\" date=\"20240102T030405\" />",
+            "<other>second</other>",
+            "<only>1</only>",
+        ] {
+            assert!(text.contains(line), "{line} missing from\n{text}");
+        }
+        drop((a, system));
+
+        // a value reset to its default stays reset (Batocera keeps the
+        // first entry, whose play count came back at the next start)
+        let system = env.system();
+        let a = file(&system, "a.nes");
+        assert_eq!(a.metadata.borrow().get("playcount"), "2");
+        a.metadata.borrow_mut().set("playcount", "0");
+        update_gamelist(&system);
+        drop((a, system));
+        let system = env.system();
+        assert_eq!(
+            file(&system, "a.nes").metadata.borrow().get("playcount"),
+            "0"
         );
     }
 

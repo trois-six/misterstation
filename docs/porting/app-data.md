@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T15:50:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:15:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -243,6 +243,34 @@ and the file is replaced atomically, in order (see "ES bugs fixed").
 ES's pending `std::future`s still block at exit, Rust threads do not:
 `es_main` must call `wait_for_gamelist_writes()` again after
 `SystemData::delete_systems()`.
+
+### Duplicate entries (Batocera)
+
+A gamelist written by several tools can list a file twice (the
+cabinet's c64 gamelist: about forty files, `Sheepoid DX.prg` with its
+play count in the first entry only, `Leaderboard.crt` with its genre in
+the first and `<genre />` in the second). ES replaces the file's
+metadata with each entry (`createFromXML`), so the last one wins and the
+first one's values are lost: on the cabinet 926 games played instead of
+Batocera's 928, one game less in the `genre-action` and `genre-sport`
+filter collections. Batocera loads each entry into the metadata the
+file already has (`loadFromXML`[^bat-metadata], `Gamelist.cpp` 208-209[^bat-gamelist]):
+an entry sets the values it holds, a missing value or one at Batocera's
+default (`<genre />`, `<players />`) keeps the earlier one. This is the
+behavior here (`MetaDataList::merge`), for the entries of one gamelist
+file; recovery entries, which hold the whole entry, still replace it.
+
+Saving: ES and the port remove every entry of a changed file and append
+one. That entry holds the merged metadata, plus the elements and
+attributes the metadata does not hold of all the removed entries (each
+later entry's replacing the earlier one's of the same name,
+`merge_entry`), so nothing is lost and the duplicate is gone. Batocera
+bug not copied: Batocera removes only the last entry of the file and
+keeps the first, whose values come back at the next start over a change
+made since (a play count or a favorite reset, a genre cleared). The
+scrape dates of all the entries are kept too (Batocera clears the
+earlier entry's). Cost: one pointer per entry in a set while a gamelist
+loads; a merge (one copy of the list) per duplicate entry.
 
 ### Gamelist recovery (Batocera)
 
@@ -526,7 +554,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 
 | ES | Symptom in ES | Fix |
 |---|---|---|
-| `updateGamelist` / `addFileDataNode` (`Gamelist.cpp:318`[^es-gamelist]) | a changed entry (any launch updates `playcount`) is rebuilt from the declared metadata: its other child elements and its attributes (Skraper / Skyscraper `<md5>`, `<region>`, `<fanart>`, `id="..."`) are lost | the replaced entry's attributes are kept, and its child elements that are neither `<path>` nor written from the metadata (ES's keys and Batocera's, see "Extended metadata") are appended after the metadata, in order (the first entry when the file has several); such an entry is kept even when only the default name is left. Gamelists with only ES's elements are written byte for byte as ES does (Batocera study, A4[^batocera]) |
+| `updateGamelist` / `addFileDataNode` (`Gamelist.cpp:318`[^es-gamelist]) | a changed entry (any launch updates `playcount`) is rebuilt from the declared metadata: its other child elements and its attributes (Skraper / Skyscraper `<md5>`, `<region>`, `<fanart>`, `id="..."`) are lost | the replaced entry's attributes are kept, and its child elements that are neither `<path>` nor written from the metadata (ES's keys and Batocera's, see "Extended metadata") are appended after the metadata, in order (merged when the file has several entries, see "Duplicate entries"); such an entry is kept even when only the default name is left. Gamelists with only ES's elements are written byte for byte as ES does (Batocera study, A4[^batocera]) |
 | `updateGamelist` writes (`Gamelist.cpp:348, 373-377`[^es-gamelist]) | `save_file` / `std::ofstream` truncate the file in place: a power cut during the save leaves a truncated file ES then refuses to update; two `AsyncFileIO` writes of the same path run at once, the older content may land last | `Document::save_file` / `write_file_atomic` (temporary file, sync, rename; a failed write or sync of the data, a full disk say, leaves the file untouched and is reported: only a folder or file system refusing the temporary file, its permissions or the rename falls back to writing in place); each write of a path first joins the pending write of that path |
 | `writeExampleConfig` (`SystemData.cpp:395`[^es-systemdata]) | written in place | `write_file_atomic` |
 | `loadConfig` with `AsyncFileIO` (`SystemData.cpp:263-265`[^es-systemdata], `Gamelist.cpp:345-377`[^es-gamelist]) | `deleteSystems` queues the systems' "on exit" writes, then the gamelists are read at once: on a slow card the old file is read (and the writer then removes the recovery entries), so a later save writes the stale entries back | `parse_gamelist` first joins the pending write of that system's gamelist (either path it is written to); nothing but a lock when no write is pending |
