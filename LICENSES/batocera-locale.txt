@@ -3,23 +3,25 @@ Translations reused from Batocera EmulationStation
 
 The translations in resources/locale/<language>/misterstation.po come
 from the gettext catalogs of Batocera's EmulationStation fork
-(https://github.com/batocera-linux/batocera-emulationstation, commit
-703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52, directory locale/lang/), re-keyed
-on EmulationStation's English by scripts/gen-locale.py. The translators'
-work is distributed under Batocera's MIT license, reproduced below.
+(https://github.com/batocera-linux/batocera-emulationstation, commits
+703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52 and
+2c29a330e487210a7d51ad2650bb7b280ea44c86 (Batocera 43.1), directory
+locale/lang/), re-keyed on EmulationStation's English by
+scripts/gen-locale.py. The translators' work is distributed under
+Batocera's MIT license, reproduced below.
 
 Translators named by each Batocera catalog (Last-Translator and
 Language-Team), by language:
 
 * ar: Yazan Ayash, Arabic
-* ca: pedrobarbosa
+* ca: pedrobarbosa, Catalan; Valencian
 * cs_CZ: adajan47
 * cy_GB: unnamed
 * de: German
 * el: unnamed
 * en_GB: Mihai Vasiliu
 * es: roliverosc, spanish
-* es_MX: José Ceja, Spanish
+* es_MX: José Ceja, Spanish, joelsedano
 * eu_ES: Eder Etxebarria
 * fi_FI: unnamed
 * fr: MrMeteo, Batocera official
@@ -27,7 +29,7 @@ Language-Team), by language:
 * he: unnamed
 * hu: Albi
 * id_ID: pwn.liangtae, Batocera Indonesia Army ( Comunity )
-* it: Luca Della Santina
+* it: Luca Della Santina, Davide Notaristefano, Italian
 * ja_JP: mikakunin
 * ko: DDinghoya, Korean
 * nb_NO: Svein Jakobsen, Bokmål
@@ -41,7 +43,7 @@ Language-Team), by language:
 * ru_RU: Ckau, Russian
 * sk_SK: Roman Paholík, Slovak
 * sv_SE: Daniel Nylander, Swedish
-* tr: Real Ceday, Turkish
+* tr: Real Ceday, Turkish, Serdar Sağlam
 * uk_UA: Bennington111, viroot, Ukrainian
 * vi_VN: CongMT
 * zh_CN: wanger, mikakunin,王二,monyxie

@@ -79,11 +79,317 @@ msgstr "אירעה שגיאה"
 msgid "QUIT"
 msgstr "יציאה"
 
+msgid "GENRE"
+msgstr "ז'אנר"
+
+msgid "PLAYERS"
+msgstr "שחקנים"
+
+msgid "RATING"
+msgstr "דירוג"
+
+msgid "YEAR"
+msgstr "שנה"
+
+msgid "KIDGAME"
+msgstr "לילדים"
+
+msgid "HIDDEN"
+msgstr "מוסתר"
+
+msgid "ALREADY PLAYED"
+msgstr "שוחק בעבר"
+
+msgid "LANGUAGE"
+msgstr "שפה"
+
+msgid "REGION"
+msgstr "איזור"
+
+msgid "FAVORITES"
+msgstr "מועדפים"
+
 msgid "SEARCH"
 msgstr "חיפוש"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "אין משחק שמתאים לקריטריון."
+
+#. Batocera: Name
+msgid "name"
+msgstr "שם"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr ":שם המשחק"
+
+#. Batocera: Description
+msgid "description"
+msgstr "תיאור"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr ":תיאור"
+
+#. Batocera: Image
+msgid "image"
+msgstr "תמונה"
+
+msgid "enter path to image"
+msgstr "הזן נתיב קובץ לתמונה"
+
+msgid "video"
+msgstr "וידאו"
+
+msgid "enter path to video"
+msgstr "הזן נתיב קובץ לסרטון"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "דגל"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "הזן נתיב קובץ לסמל"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "אריזה"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "הזן נתיב קובץ לאריזה"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "דירוג"
+
+msgid "enter rating"
+msgstr "הזן דירוג"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "תאריך הוצאה"
+
+msgid "enter release date"
+msgstr "הזן תאריך הוצאה"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "מפתח"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "מפרסם"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr ":מפרסם המשחק"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "ז'אנר"
+
+msgid "enter game genre"
+msgstr "הזן ז'אנר משחקים"
+
+#. Batocera: Players
+msgid "players"
+msgstr "שחקנים"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "מספר השחקנים למשחק"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "מועדף"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "הזן מועדף"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "מוסתר"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "הזן מוסתר"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "משחק ילדים"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "הזן משחק ילדים"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "מונה משחק"
+
+msgid "enter number of times played"
+msgstr "הזן מספר משחקים ששוחקו"
+
+msgid "enter last played date"
+msgstr "הזן תאריך משחק אחרון"
+
+msgid "emulator"
+msgstr "אמולטור (חַקַּאי)"
+
+msgid "core"
+msgstr "ליבה"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "אומנות מעריצים"
+
+msgid "enter path to fan art"
+msgstr "הזן נתיב קובץ לאומנות מעריצים"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "התמודדות שיא"
+
+msgid "enter path to title shot"
+msgstr "הזם נתיב קובץ להתמודדות שיא"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "ידני"
+
+msgid "enter path to manual"
+msgstr "הזן נתיב קובץ למדריך"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "כתב עת"
+
+msgid "enter path to magazine"
+msgstr "הזן נתיב קובץ לכתב עת"
+
+#. Batocera: Map
+msgid "map"
+msgstr "מפה"
+
+msgid "enter path to map"
+msgstr "הזן נתיב קובץ למפה"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "מחסנית"
+
+msgid "enter path to cartridge"
+msgstr "הזן נתיב קובץ למחסנית"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "אמנות אריזה חלופית"
+
+msgid "enter path to alt boxart"
+msgstr "הזן נתיב קובץ לאמנות אריזה חלופית"
+
+#. Batocera: Box backside
+msgid "box backside"
+msgstr "אריזה אחורית"
+
+msgid "enter path to box background"
+msgstr "הזן נתיב קובץ לאריזה אחורית"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "גלגל"
+
+msgid "enter path to wheel"
+msgstr "הזן נתיב קובץ לגלגל"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "ערבל"
+
+msgid "enter path to mix"
+msgstr "הזן נתיב קובץ למערבל"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "משפחת משחקים"
+
+#. Batocera: Genres
+msgid "genres"
+msgstr "ז'אנרים"
+
+msgid "enter game genres"
+msgstr "הזן זא'נרי שמחקים"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "משחק 'ארקייד'"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Crc32 checksum"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Md5 checksum"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "זמן משחק"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "זמן משחק כולל"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "שפות"
+
+msgid "this game's languages"
+msgstr "שפת המשחק"
+
+#. Batocera: Region
+msgid "region"
+msgstr "איזור"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos Hash"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Cheevos checksum"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "זהות משחק Cheevos"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "Screenscraper זהות משחק"
+
+msgid "HARDCORE MODE"
+msgstr "מצב קשה-מאוד"
+
+msgid "LEADERBOARDS"
+msgstr "לוחות מובילים"
+
+msgid "VERBOSE MODE"
+msgstr "מצב מילולי"
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "צילום מסך אוטומטי"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "ביצוע צילום מסך אוטומטי בעת זכייה בהישג"
 
 msgid "PLEASE WAIT"
 msgstr "נא להמתין"
@@ -280,9 +586,6 @@ msgstr "רגיל"
 msgid "IN GAME ONLY"
 msgstr "במשחק בלבד"
 
-msgid "HIDDEN"
-msgstr "מוסתר"
-
 #. Batocera: white
 msgid "WHITE"
 msgstr "לבן"
@@ -386,6 +689,14 @@ msgstr "הפעל"
 msgid "launch"
 msgstr "הפעל"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "הסר מ- {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "הוסף אל {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "ליבה נוכחית אינה מתאימה"
 
@@ -442,9 +753,6 @@ msgstr "פעולה זו תמחק את קובצי המשחק סופית, האם �
 msgid "COLLECTIONS"
 msgstr "אוספים"
 
-msgid "FAVORITES"
-msgstr "מועדפים"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "הוסף לאוסף מותאם אישית…"
 
@@ -470,8 +778,15 @@ msgstr "צפייה במידע משטח למקלדת"
 msgid "advanced game options"
 msgstr "אפשרויות משחק מתקדמות"
 
+msgid "go back"
+msgstr "חזרה"
+
 msgid "INPUT"
 msgstr "קלט"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "חיפוש"
 
 msgid "Unknown"
 msgstr "לא ידוע"
@@ -491,11 +806,17 @@ msgstr "חיפוש משחקים"
 msgid "SYSTEMS"
 msgstr "מערכות"
 
+msgid "VIEW OPTIONS"
+msgstr "צפייה באפשרויות"
+
 msgid "NAVIGATION"
 msgstr "ניווט"
 
 msgid "RESET FILTERS"
 msgstr "איפוס מסננים"
+
+msgid "OTHER FILTERS"
+msgstr "מסננים אחרים"
 
 msgid "SELECT RANDOM GAME"
 msgstr "בחירת משחק אקראית"
@@ -510,14 +831,17 @@ msgstr "מיון משחקים לפי"
 msgid "COLLECTION"
 msgstr "אוסף"
 
-msgid "VIEW OPTIONS"
-msgstr "צפייה באפשרויות"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "סגנון צפייה ברשימת משחקים"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "הגדרות מערכות מתקדמות"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "אוסף דינמי"
+
+msgid "CUSTOM COLLECTION"
+msgstr "אוסף מותאם אישית"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "סינון משחקים לפי טקסט"
@@ -559,11 +883,35 @@ msgstr "הגדרות מצגת שומר מסך"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "הגדרות מצגת שומר מסך"
 
+msgid "VIEW GAME MANUAL"
+msgstr "צפייה במדריך משחק"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "צפייה במגזין משחק"
+
+msgid "VIEW GAME MAP"
+msgstr "צפייה במפת משחק"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "הצגה במסך מלא"
+
 msgid "START"
 msgstr "התחלה"
 
 msgid "SELECT"
 msgstr "בחירה"
+
+msgid "PLAYER 1"
+msgstr "שחקן 1"
+
+msgid "PLAYER 2"
+msgstr "שחקן 2"
+
+msgid "PLAYER 3"
+msgstr "שחקן 3"
+
+msgid "PLAYER 4"
+msgstr "שחקן 4"
 
 msgid "COMBINATIONS"
 msgstr "צירופים"
@@ -606,18 +954,6 @@ msgstr "מחיקת מיפוי"
 
 msgid "ADD COMBINATION KEY"
 msgstr "הוסף מקש צירופים"
-
-msgid "PLAYER 1"
-msgstr "שחקן 1"
-
-msgid "PLAYER 2"
-msgstr "שחקן 2"
-
-msgid "PLAYER 3"
-msgstr "שחקן 3"
-
-msgid "PLAYER 4"
-msgstr "שחקן 4"
 
 msgid "MENU"
 msgstr "תפריט"
@@ -773,9 +1109,6 @@ msgstr "כיבוי "
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "הזן את הקוד בכדי לשחרר את הנעילה"
 
-msgid "LANGUAGE"
-msgstr "שפה"
-
 msgid "LANGUAGE (REGION)"
 msgstr "שפה(איזור)"
 
@@ -841,6 +1174,18 @@ msgstr "בחירה"
 msgid "GENRES"
 msgstr "ז'אנרים"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "SCRAPE"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "שמירה"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "מחיקה"
+
 msgid "FAILED"
 msgstr "נכשל"
 
@@ -901,6 +1246,17 @@ msgstr "אינדקס משחקים"
 msgid "ALL"
 msgstr "הכל"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "אישור"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} מתוך {})"
+
+msgid "Rank"
+msgstr "דירוג"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "צפייה בפרטים"
@@ -910,6 +1266,9 @@ msgstr "שם משתמש"
 
 msgid "PASSWORD"
 msgstr "סיסמה"
+
+msgid "none"
+msgstr "ללא"
 
 msgid "UNLOCK SOUND"
 msgstr "ביטול נעילת שמע"
@@ -922,10 +1281,6 @@ msgstr "התחל שמירה אוטומטית חדשה"
 
 msgid "AUTO SAVE"
 msgstr "שמירה אוטומטית"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "מחיקה"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1003,11 +1358,12 @@ msgstr "מפה"
 msgid "MANUAL"
 msgstr "ידני"
 
+#. Batocera: START
+msgid "start"
+msgstr "התחלה"
+
 msgid "USE MARQUEE AS GAME INFO"
 msgstr "השתמש בדגל במידע על משחק"
-
-msgid "none"
-msgstr "ללא"
 
 msgid "systems"
 msgstr "מערכות"
@@ -1033,6 +1389,18 @@ msgstr "לא פעיל"
 
 msgid "Current setting"
 msgstr "הגדרות נוכחיות"
+
+msgid "automatic"
+msgstr "אוטומטי"
+
+msgid "basic"
+msgstr "בסיסי"
+
+msgid "detailed"
+msgstr "מפורט"
+
+msgid "grid"
+msgstr "רשת"
 
 msgid "GAMELIST STYLE"
 msgstr "סגנון רשימת משחקים"
@@ -1085,6 +1453,15 @@ msgstr "אין פריטים"
 msgid "THEMES DOWNLOADER"
 msgstr "מוריד ערכות הנושא"
 
+msgid "All"
+msgstr "הכל"
+
+msgid "Installed"
+msgstr "מותקן"
+
+msgid "Available"
+msgstr "זמין"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' נוסף לתור הורדות"
@@ -1136,6 +1513,10 @@ msgstr "לא נמצאו רשתות אלחוטיות"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "סורק רשתות אלחוטיות"
 
+#. Batocera: REFRESH
+msgid "refresh"
+msgstr "ריענון"
+
 msgid "ACCOUNTS"
 msgstr "חשבונות"
 
@@ -1171,6 +1552,21 @@ msgstr "אבטחה"
 
 msgid "STORAGE"
 msgstr "איחסון"
+
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "אוספים אוטומטיים"
+
+msgid "PER GENRE"
+msgstr "לפי ז'אנר"
+
+msgid "ARCADE SYSTEMS"
+msgstr "מערכות ארקייד"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "אוספים ניתנים לעריכה"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "אוספים דינמיים"
 
 msgid "DEFAULT"
 msgstr "ברירת מחדל"
@@ -1277,13 +1673,6 @@ msgstr "הסרה"
 msgid "NO MISSING BIOS"
 msgstr "אין חוסר BIOS"
 
-msgid "All"
-msgstr "הכל"
-
-#. Batocera: REFRESH
-msgid "refresh"
-msgstr "ריענון"
-
 msgid "FINISHED"
 msgstr "הסתיים"
 
@@ -1355,6 +1744,21 @@ msgstr "מצב אינטרנט"
 
 msgid "HOSTNAME"
 msgstr "שם מארח"
+
+msgid "ENABLE WIFI"
+msgstr "הפוך WIFI לזמין"
+
+msgid "WIFI SSID"
+msgstr "שם רשת (WIFI SSID)"
+
+msgid "WIFI KEY"
+msgstr "סיסמה (WIFI KEY)"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI זמין"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "שגיאה בתצורת WIFI"
 
 msgid "DECORATIONS"
 msgstr "קישוטים"
@@ -1492,6 +1896,10 @@ msgstr "טוען…"
 msgid "INSTALLED"
 msgstr "מותקן"
 
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "Allow public web access API using {}"
+
 msgid "SYSTEM INFO"
 msgstr "מידע מערכת"
 
@@ -1500,10 +1908,6 @@ msgstr "חיפוש מהיר"
 
 msgid "CONFIGURATION"
 msgstr "תצורה"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "חיפוש"
 
 #. Batocera: QUICK ACCESS
 msgid "quick access"
@@ -1553,6 +1957,10 @@ msgstr "שחקנים: "
 msgid "Last played: "
 msgstr "משחק אחרון: "
 
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "שמור סטטיסטיקות"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "מערכת"
@@ -1560,10 +1968,6 @@ msgstr "מערכת"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "אפשרויות"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "מועדף"
 
 msgid "CHOOSE"
 msgstr "בחירה"
@@ -1575,6 +1979,9 @@ msgstr "לא ידוע"
 msgid "SELECT ALL"
 msgstr "בחר הכל"
 
+msgid "select all"
+msgstr "בחר הכל"
+
 #. Batocera: EDIT
 msgid "edit"
 msgstr "עריכה"
@@ -1584,7 +1991,3 @@ msgstr "ברוכים הבאים"
 
 msgid "CONFIGURING"
 msgstr "הגדרות"
-
-#. Batocera: START
-msgid "start"
-msgstr "התחלה"

@@ -63,15 +63,331 @@ msgstr "VIRHE ON TAPAHTUNUT"
 msgid "QUIT"
 msgstr "LOPETA"
 
+msgid "UNKNOWN EMULATOR"
+msgstr "TUNTEMATON EMULAATTORI"
+
+msgid "EMULATOR IS MISSING"
+msgstr "EMULAATTORIA EI OLE"
+
+msgid "CORE IS MISSING"
+msgstr "YDIN PUUTTUU"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "TUNTEMATON VIRHE"
+
+msgid "GENRE"
+msgstr "TYYLILAJI"
+
+msgid "FAMILY"
+msgstr "PELISARJA"
+
+msgid "PLAYERS"
+msgstr "PELAAJAT"
+
+msgid "RATING"
+msgstr "ARVOSANA"
+
+msgid "YEAR"
+msgstr "VUOSI"
+
+msgid "KIDGAME"
+msgstr "LASTENPELI"
+
+msgid "HIDDEN"
+msgstr "PIILOTETTU"
+
+msgid "ALREADY PLAYED"
+msgstr "KERTOJA PELATTU"
+
+msgid "LANGUAGE"
+msgstr "KIELI"
+
+msgid "REGION"
+msgstr "ALUE"
+
+msgid "FAVORITES"
+msgstr "SUOSIKIT"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "TUKEE SAAVUTUKSIA"
+
+msgid "VERTICAL"
+msgstr "PYSTYSUUNTAINEN"
+
+msgid "LIGHTGUN"
+msgstr "VALOASE"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "JULKAISIJA/KEHITTÄJÄ"
 
 msgid "SEARCH"
 msgstr "ETSI"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "MIKÄÄN PELI EI TÄYTÄ KRITEEREITÄ."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Nimi"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "tämän pelin nimi"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Kuvaus"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "tämän pelin kuvaus"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Kuva"
+
+msgid "enter path to image"
+msgstr "polku kuvaan"
+
+#. Batocera: VIDEO
+msgid "video"
+msgstr "VIDEO"
+
+msgid "enter path to video"
+msgstr "polku videoon"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "polku logoon"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Kansikuva"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "polku kansikuvaan"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Arvosana"
+
+msgid "enter rating"
+msgstr "syötä arvosana"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Julkaisupäivä"
+
+msgid "enter release date"
+msgstr "syötä julkaisupäivä"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Kehittäjä"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "tämän pelin kehittäjä"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Julkaisija"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "tämän pelin julkaisija"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Tyylilaji"
+
+msgid "enter game genre"
+msgstr "syötä pelin tyylilaji"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Pelaajat"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "palaaja määrä tälle pelille"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Suosikki"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "syötä suosikki"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "PIILOTETTU"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "syötä piilotettu"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Lastenpeli"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "syötä lastenpeli"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Pelikerrat"
+
+msgid "enter number of times played"
+msgstr "syötä kuinka monesti pelattu"
+
+msgid "enter last played date"
+msgstr "syötä viimeisin pelipäivä"
+
+msgid "emulator"
+msgstr "emulaattori"
+
+msgid "core"
+msgstr "ydin"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "FANIKUVITUS"
+
+msgid "enter path to fan art"
+msgstr "polku fanitaiteeseen"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Aloitusruutukuva"
+
+msgid "enter path to title shot"
+msgstr "polku aloitusruudun kuvaan"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "OHJEKIRJA"
+
+msgid "enter path to manual"
+msgstr "polku ohjekirjaan"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Lehti"
+
+msgid "enter path to magazine"
+msgstr "polku lehteen"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "KARTTA"
+
+msgid "enter path to map"
+msgstr "polku karttaan"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "KEHYS (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "syötä polku kehykseen (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Kasetti"
+
+msgid "enter path to cartridge"
+msgstr "polku kasettiin"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Vaihtoehtoinen kansikuva"
+
+msgid "enter path to alt boxart"
+msgstr "polku vaihtoehtoiseen kansikuvaan"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "KOTELON TAKAKANSI"
+
+msgid "enter path to box background"
+msgstr "polku kotelon kääntöpuoleen"
+
+#. Batocera: Wheel
+msgid "wheel"
+msgstr "Pyörä"
+
+msgid "enter path to wheel"
+msgstr "syötä polku pyörään"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "TYYLILAJIT"
+
+msgid "enter game genres"
+msgstr "syötä pelin tyylilajit"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "Pelihalli järjestelmä"
+
+msgid "this game's arcade system"
+msgstr "tämän pelin pelihallijärjestelmä"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "CRS32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "CRS32-tarkistussumma"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "MD5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "MD5-tarkistussumma"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Peliaika"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "kuinka kauan peliä on pelattu yhteensä (sekuntteina)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Kielet"
+
+msgid "this game's languages"
+msgstr "tämän pelin kielet"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Alue"
+
+msgid "this game's region"
+msgstr "tämän pelin alue"
+
+msgid "HARDCORE MODE"
+msgstr "HARDCORE-TILA"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr ""
+"Lisäpisteiden ansaitsemiseksi, poista käytöstä tilatallennukset, takaisinkelaus ja huijaukset."
+
+msgid "LEADERBOARDS"
+msgstr "PISTEET"
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "AUTOMAATTITEN KUVAKAAPPAUS"
 
 msgid "PLEASE WAIT"
 msgstr "ODOTA HETKI"
@@ -272,9 +588,6 @@ msgstr "NORMAALI"
 msgid "IN GAME ONLY"
 msgstr "VAIN PELISSÄ"
 
-msgid "HIDDEN"
-msgstr "PIILOTETTU"
-
 msgid "WHITE"
 msgstr "VALKOINEN"
 
@@ -387,6 +700,14 @@ msgstr "KÄYNNISTÄ"
 msgid "launch"
 msgstr "KÄYNNISTÄ"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "POISTA KOKOELMASTA {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "LISÄÄ KOKOELMAAN {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "NYKYINEN YDIN EI OLE YHTEENSOPIVA"
 
@@ -466,9 +787,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "KOKOELMAT"
 
-msgid "FAVORITES"
-msgstr "SUOSIKIT"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "LISÄÄ MUKAUTETTUUN KOKOELMAAN…"
 
@@ -494,8 +812,15 @@ msgstr "NÄYTÄ OHJAIMESTA-NÄPPÄIMISTÖÖN TIEDOT"
 msgid "advanced game options"
 msgstr "EDISTYNEET PELIASETUKSET"
 
+msgid "go back"
+msgstr "mene takaisin"
+
 msgid "INPUT"
 msgstr "SYÖTE"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ETSI"
 
 msgid "Unknown"
 msgstr "Tuntematon"
@@ -509,11 +834,132 @@ msgstr "ETSI PELEJÄ"
 msgid "SYSTEMS"
 msgstr "JÄRJESTELMÄT"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "TIEDOSTONIMI, NOUSEVA"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "TIEDOSTONIMI, LASKEVA"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "ARVOSTELU, NOUSEVA"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "ARVOSTELU, LASKEVA"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "PELIKERRAT, NOUSEVA"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "PELIKERRAT, LASKEVA"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "VIIMEKSI PELATTU, NOUSEVA"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "VIIMEKSI PELATTU, LASKEVA"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "PELAAJIEN MÄÄRÄ, NOUSEVA"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "PELAAJIEN MÄÄRÄ, LASKEVA"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "JULKAISUPÄIVÄ, NOUSEVA"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "JULKAISUPÄIVÄ, LASKEVA"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "TYYLILAJI, NOUSEVA"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "TYYLILAJI, LASKEVA"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "KEHITTÄJÄ, NOUSEVA"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "KEHITTÄJÄ, LASKEVA"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "JULKAISIJA, NOUSEVA"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "JULKAISIJA, LASKEVA"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "JÄRJESTELMÄ, NOUSEVA"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "JÄRJESTELMÄ, LASKEVA"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "TIEDOSTON LUOMISPÄIVÄ, NOUSEVA"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "TIEDOSTON LUOMISPÄIVÄ, LASKEVA"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "PELIAIKA, NOUSEVA"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "PELIAIKA, , LASKEVA"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "JÄRJESTELMÄ, JULKAISUVUOSI, NOUSEVA"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "JÄRJESTELMÄ, JULKAISUVUOSI, LASKEVA"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "JULKAISUVUOSI, JÄRJESTELMÄ, NOUSEVA"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "JULKAISUVUOSI, JÄRJESTELMÄ, , LASKEVA"
+
+msgid "VIEW OPTIONS"
+msgstr "NÄYTÄ ASETUKSET"
+
 msgid "RESET FILTERS"
 msgstr "NOLLAA SUODATTIMET"
 
+msgid "OTHER FILTERS"
+msgstr "MUUT SUODATTIMET"
+
 msgid "SELECT RANDOM GAME"
 msgstr "VALITSE SATUNNAINEN PELI"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "SIIRRY PELIIN JOKA ALKAA KIRJAIMELLA"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -525,14 +971,17 @@ msgstr "PELIEN JÄRJESTYS"
 msgid "COLLECTION"
 msgstr "KOKOELMA"
 
-msgid "VIEW OPTIONS"
-msgstr "NÄYTÄ ASETUKSET"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "PELILISTAN TYYLI"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "EDISTYNEET JÄRJESTELMÄASETUKSET"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "DYNAAMINEN KOKOELMA"
+
+msgid "CUSTOM COLLECTION"
+msgstr "MUKAUTETTU KOKOELMA"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "SUODATA PELEJÄ TEKSTILLÄ"
@@ -574,11 +1023,38 @@ msgstr "NÄYTÖNSÄÄSTÄJÄN KUVAESITYKSEN ASETUKSET"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "NÄYTÖNSÄÄSTÄJÄN KUVAESITYKSEN ASETUKSET"
 
+msgid "VIEW GAME MANUAL"
+msgstr "NÄYTÄ PELIN OHJEKIRJA"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "NÄYTÄ PELIN LEHTI"
+
+msgid "VIEW GAME MAP"
+msgstr "NÄYTÄ PELIN KARTTA"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "NÄYTÄ VIDEO KOKORUUDULLA"
+
+msgid "VIEW GAME MEDIA"
+msgstr "NÄYTÄ PELIN MEDIA"
+
 msgid "START"
 msgstr "KÄYNNISTÄ"
 
 msgid "SELECT"
 msgstr "VALITSE"
+
+msgid "PLAYER 1"
+msgstr "PELAAJA 1"
+
+msgid "PLAYER 2"
+msgstr "PELAAJA 2"
+
+msgid "PLAYER 3"
+msgstr "PELAAJA 3"
+
+msgid "PLAYER 4"
+msgstr "PELAAJA 4"
 
 msgid "COMBINATIONS"
 msgstr "YHDISTELMÄT"
@@ -615,18 +1091,6 @@ msgstr "MUOKKAA KUVAUSTA"
 
 msgid "DELETE MAPPING"
 msgstr "POISTA KARTOITUS"
-
-msgid "PLAYER 1"
-msgstr "PELAAJA 1"
-
-msgid "PLAYER 2"
-msgstr "PELAAJA 2"
-
-msgid "PLAYER 3"
-msgstr "PELAAJA 3"
-
-msgid "PLAYER 4"
-msgstr "PELAAJA 4"
 
 msgid "MENU"
 msgstr "VALIKKO"
@@ -793,9 +1257,6 @@ msgstr "TÄMÄ TOIMINTO ON POIS KÄYTÖSTÄ, KUN TIEDON ETSINTÄ ON KÄYNNISSÄ"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "AVATAKSESI, SYÖTÄ KOODI NYT"
 
-msgid "LANGUAGE"
-msgstr "KIELI"
-
 msgid "LANGUAGE (REGION)"
 msgstr "KIELI (ALUE)"
 
@@ -899,6 +1360,18 @@ msgstr "MUOKKAA METATIETOJA"
 msgid "GENRES"
 msgstr "TYYLILAJIT"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "ETSI TIETOA"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "TALLENNA"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "POISTA"
+
 msgid "FAILED"
 msgstr "EPÄONNISTUI"
 
@@ -968,18 +1441,28 @@ msgstr "SAO PAULO"
 msgid "ALL"
 msgstr "KAIKKI"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "OK"
+
+msgid "Rank"
+msgstr "Sijoitus"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "NÄYTÄ YKSITYSKOHDAT"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
-msgstr "RETROACHIEVEMENTS-ASETUKSET"
+msgid "RETROACHIEVEMENT SETTINGS"
+msgstr "RETROACHIEVEMENT-ASETUKSET"
 
 msgid "USERNAME"
 msgstr "KÄYTTÄJÄNIMI"
 
 msgid "PASSWORD"
 msgstr "SALASANA"
+
+msgid "none"
+msgstr "ei mitään"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "SISÄLLETYT JÄRJESTELMÄT"
@@ -992,10 +1475,6 @@ msgstr "AUTOMAATTINEN TALLENNUS"
 
 msgid "SAVESTATE MANAGER"
 msgstr "TILATALLENNUSTEN HALLINTA"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "POISTA"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1071,8 +1550,9 @@ msgstr "KARTTA"
 msgid "MANUAL"
 msgstr "OHJEKIRJA"
 
-msgid "none"
-msgstr "ei mitään"
+#. Batocera: START
+msgid "start"
+msgstr "KÄYNNISTÄ"
 
 #. Batocera: SYSTEMS
 msgid "systems"
@@ -1111,6 +1591,18 @@ msgstr "POIS"
 
 msgid "Current setting"
 msgstr "Nykyinen asetus"
+
+msgid "automatic"
+msgstr "automaattinen"
+
+msgid "basic"
+msgstr "perus"
+
+msgid "detailed"
+msgstr "yksityiskohtainen"
+
+msgid "grid"
+msgstr "ruudukko"
 
 msgid "GAMELIST STYLE"
 msgstr "PELILISTAN TYYLI"
@@ -1181,6 +1673,15 @@ msgstr "TEEMOJEN LATAAJA"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "VALITSE TEEMAT ASENNETTAVAKSI/POISTETTAVAKSI"
 
+msgid "All"
+msgstr "Kaikki"
+
+msgid "Installed"
+msgstr "Asennetut"
+
+msgid "Available"
+msgstr "Saatavilla"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' LISÄTTY LATAUSJONOON"
@@ -1235,6 +1736,10 @@ msgstr "WI-FI VERKKOJA EI LÖYTYNYT"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "ETSITÄÄN WI-FI VERKKOJA"
 
+#. Batocera: REFRESH
+msgid "refresh"
+msgstr "PÄIVITÄ"
+
 msgid "SHOW CLOCK"
 msgstr "NÄYTÄ KELLO"
 
@@ -1264,6 +1769,18 @@ msgstr "TURVALLISUUS"
 
 msgid "STORAGE"
 msgstr "TALLENUSTILA"
+
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "AUTOMAATTISET KOKOELMAT"
+
+msgid "ARCADE SYSTEMS"
+msgstr "PELIHALLIJÄRJESTELMÄT"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "MUOKATTAVAT KOKOELMAT"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "DYNAAMISET KOKELMAT"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "YHDISTÄ BLUETOOTH-OHJAIMET AUTOMAATTISESTI"
@@ -1300,6 +1817,10 @@ msgstr "TARKISTA BIOS-TIEDOSTOT ENNEN PELIN KÄYNNISTYSTÄ"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "AUTOMAATTINEN TALLENNUS/LATAUS"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"Lataa viimeisin tilatallennus, kun avaat pelin, ja tallenna tila kun poistut pelistä."
 
 msgid "IF NOT EMPTY"
 msgstr "JOS EI TYHJÄ"
@@ -1443,13 +1964,6 @@ msgstr "EI PUUTTUVIA BIOS-TIEDOSTOJA"
 msgid "NO MISSING BIOS"
 msgstr "EI PUUTTUVAA BIOS:TA"
 
-msgid "All"
-msgstr "Kaikki"
-
-#. Batocera: REFRESH
-msgid "refresh"
-msgstr "PÄIVITÄ"
-
 msgid "FINISHED"
 msgstr "VALMIS"
 
@@ -1524,6 +2038,21 @@ msgstr "INTERNET-YHTEYDEN TILA"
 
 msgid "HOSTNAME"
 msgstr "ISÄNTÄNIMI"
+
+msgid "ENABLE WIFI"
+msgstr "OTA WIFI KÄYTTÖÖN"
+
+msgid "WIFI SSID"
+msgstr "WIFI:N SSID"
+
+msgid "WIFI KEY"
+msgstr "WIFI:N SALASANA"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI KÄYTÖSSÄ"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "VIRHE WIFI:N ASETUKSISSA"
 
 msgid "SHADER SET"
 msgstr "VARJOSTIN LAJITELMA"
@@ -1751,6 +2280,10 @@ msgstr "Ladataan…"
 msgid "INSTALLED"
 msgstr "Asennetut"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr ""
+"Lataa viimeisin tilatallennus käynnistyksessä ja tallenna tilatallennus poistuttaessa pelistä."
+
 msgid "GO TO LETTER"
 msgstr "SIIRRY KIRJAIMEEN"
 
@@ -1768,10 +2301,6 @@ msgstr "JÄRJESTELMÄN TIEDOT"
 
 msgid "QUICK SEARCH"
 msgstr "NOPEA HAKU"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "ETSI"
 
 #. Batocera: NETPLAY
 msgid "netplay"
@@ -1849,6 +2378,14 @@ msgstr "Viimeksi pelattu: "
 msgid "Times played: "
 msgstr "Kertoja pelattu: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "PELIN ASETUKSET"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "PELITILA TALLENNUKSET"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "JÄRJESTELMÄ"
@@ -1860,10 +2397,6 @@ msgstr "PELIN ASETUKSET (PIDÄ)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "ASETUKSET"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Suosikki"
 
 msgid "SCREEN READER ENABLED"
 msgstr "NÄYTÖNSÄÄSTÄJÄ OTETTU KÄYTTÖÖN"
@@ -1878,15 +2411,41 @@ msgstr "VALITSE"
 msgid "unknown"
 msgstr "Tuntematon"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} päivä sitten"
+msgstr[1] "{} päivää sitten"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} tunti sitten"
+msgstr[1] "{} tuntia sitten"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} minuutti sitten"
+msgstr[1] "{} minuuttia sitten"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} sekuntti sitten"
+msgstr[1] "{} sekunttia sitten"
+
 msgid "SELECT ALL"
 msgstr "VALITSE KAIKKI"
 
 msgid "SELECT NONE"
 msgstr "TYHJENNÄ"
 
-#. Batocera: START
-msgid "start"
-msgstr "KÄYNNISTÄ"
+msgid "select all"
+msgstr "valitse kaikki"
+
+msgid "select none"
+msgstr "tyhjennä"
 
 msgctxt "joystick"
 msgid "D-PAD UP"

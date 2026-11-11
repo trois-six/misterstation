@@ -88,9 +88,91 @@ msgstr "A APĂRUT O EROARE"
 msgid "QUIT"
 msgstr "IEȘIRE"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "EMULATORUL S-A ÎNCHIS NEAȘTEPTAT"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "ARGUMENTE GREȘITE ÎN LINIA DE COMANDĂ"
+
+msgid "INVALID CONFIGURATION"
+msgstr "CONFIGURAȚIE INVALIDĂ"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "EMULATOR NECUNOSCUT"
+
+msgid "EMULATOR IS MISSING"
+msgstr "EMULATORUL LIPSEȘTE"
+
+msgid "CORE IS MISSING"
+msgstr "NUCLEUL LIPSEȘTE"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "EROARE NECUNOSCUTĂ"
+
+msgid "GENRE"
+msgstr "GEN"
+
+msgid "FAMILY"
+msgstr "FAMILIE"
+
+msgid "PLAYERS"
+msgstr "JUCĂTORI"
+
+msgid "TAG"
+msgstr "ETICHETĂ"
+
+msgid "RATING"
+msgstr "SCOR"
+
+msgid "YEAR"
+msgstr "AN"
+
+msgid "KIDGAME"
+msgstr "JOC PENTRU COPII"
+
+msgid "HIDDEN"
+msgstr "ASCUNSĂ"
+
+msgid "ALREADY PLAYED"
+msgstr "DEJA JUCAT"
+
+msgid "LANGUAGE"
+msgstr "LIMBĂ"
+
+msgid "REGION"
+msgstr "REGIUNE"
+
+msgid "FAVORITES"
+msgstr "FAVORITE"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "ARE RETROREALIZĂRI"
+
+msgid "VERTICAL"
+msgstr "VERTICAL"
+
+msgid "LIGHTGUN"
+msgstr "PISTOL LUMINOS"
+
+msgid "STEERING WHEEL"
+msgstr "VOLAN"
+
+msgid "HAVING MEDIAS"
+msgstr "CU FIȘIERE MEDIA"
+
+msgid "MISSING MEDIAS"
+msgstr "FIȘIERE MEDIA LIPSĂ"
+
+msgid "TRACKBALL"
+msgstr "TRACKBALL"
+
+msgid "SPINNER"
+msgstr "SPINNER"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "EDITOR/DEZVOLTATOR"
 
 msgid "SEARCH"
 msgstr "CAUTĂ"
@@ -100,6 +182,351 @@ msgstr "SE CALCULEAZĂ HASH-URILE JOCURILOR. DOREȘTI SĂ OPREȘTI PROCESUL?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "NICIUN JOC NU SE POTRIVEȘTE CU CRITERIUL."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Nume"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "numele jocului"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "Nume sortare"
+
+msgid "enter game sort name"
+msgstr "introdu numele pentru sortare"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Descriere"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "descrierea jocului"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Imagine"
+
+msgid "enter path to image"
+msgstr "introdu calea către imagine"
+
+msgid "video"
+msgstr "video"
+
+msgid "enter path to video"
+msgstr "introdu calea către video"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "BANNER"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "introdu calea către logo"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Cutie"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "introdu calea către cutie"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Scor"
+
+msgid "enter rating"
+msgstr "introdu scor"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Data lansării"
+
+msgid "enter release date"
+msgstr "introdu data lansării"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Dezvoltator"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "dezvoltatorul jocului"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Editor"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "editorul jocului"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Gen"
+
+msgid "enter game genre"
+msgstr "introdu genul jocului"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Jucători"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "numărul de jucători al acestui joc"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Favorite"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "introdu favorite"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "ASCUNSĂ"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "introdu ascuns"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Joc pentru copii"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "introdu joc pentru copii"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Număr de partide jucate"
+
+msgid "enter number of times played"
+msgstr "introdu număr de partide"
+
+msgid "enter last played date"
+msgstr "introdu data ultimei partide"
+
+msgid "tags"
+msgstr "etichete"
+
+msgid "emulator"
+msgstr "emulator"
+
+msgid "core"
+msgstr "nucleu"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "FAN ART"
+
+msgid "enter path to fan art"
+msgstr "introdu calea către fanart"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Captură meniu"
+
+msgid "enter path to title shot"
+msgstr "introdu calea către captura de meniu"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "MANUAL"
+
+msgid "enter path to manual"
+msgstr "introdu calea către manual"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Revistă"
+
+msgid "enter path to magazine"
+msgstr "introdu calea către revistă"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "HARTĂ"
+
+msgid "enter path to map"
+msgstr "introdu calea către hartă"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "RAMĂ (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "introdu calea către ramă (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Cartelă"
+
+msgid "enter path to cartridge"
+msgstr "introdu calea către cartelă"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Cutie alternativă"
+
+msgid "enter path to alt boxart"
+msgstr "introdu calea către cutia alternativă"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "SPATELE CUTIEI"
+
+msgid "enter path to box background"
+msgstr "introdu calea către spatele cutiei"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "ROATĂ"
+
+msgid "enter path to wheel"
+msgstr "introdu calea către roată"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Mix"
+
+msgid "enter path to mix"
+msgstr "introdu calea către mix"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "Familia jocului"
+
+msgid "this game's game family"
+msgstr "familia acestui joc"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "GENURI"
+
+msgid "enter game genres"
+msgstr "introdu genurile jocului"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "Sistem arcade"
+
+msgid "this game's arcade system"
+msgstr "sistemul arcade al acestui joc"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "CRC32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Suma de control CRC32"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "MD5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Suma de control MD5"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Timpul în joc"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "cât de mult a fost jucat jocul în total (în secunde)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Limbi"
+
+msgid "this game's languages"
+msgstr "limbile acestui joc"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Regiune"
+
+msgid "this game's region"
+msgstr "regiunea acestui joc"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Hash Cheevos"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Sumă de control Cheevos"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "ID joc Cheevos"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "ID joc Screenscraper"
+
+#. Batocera: MultiDisk
+msgid "multidisk"
+msgstr "MultiDisk"
+
+msgid "HARDCORE MODE"
+msgstr "MOD HARDCORE"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr ""
+"Dezactivează încărcarea stărilor, rewind-ul și cheat-urile pentru mai multe puncte."
+
+msgid "LEADERBOARDS"
+msgstr "CLASAMENTE"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr ""
+"Concurează pentru clasamente cu scorul cel mai mare și cel mai bun timp (necesită hardcore)."
+
+msgid "VERBOSE MODE"
+msgstr "MOD DETALIAT"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr ""
+"Afișează progresul realizărilor la lansarea jocului și alte notificări."
+
+msgid "RICH PRESENCE"
+msgstr "ACTIVITATE CURENTĂ (RICH PRESENCE)"
+
+msgid "ENCORE MODE"
+msgstr "MOD ENCORE"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "Realizările deja deblocate pot fi dobândite din nou."
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "CAPTURĂ DE ECRAN AUTOMATĂ"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "Realizează o captură de ecran automat când o realizare este dobândită."
+
+msgid "CHALLENGE INDICATORS"
+msgstr "INDICATORI DE PROVOCĂRI"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr ""
+"Afișează pictograme in colțul din dreapta jos când realizări eligibile pot fi dobândite."
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "REALIZĂRI NEOFICIALE"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "Permite deblocarea de realizări neoficiale."
 
 msgid "PLEASE WAIT"
 msgstr "TE ROG AȘTEAPTĂ"
@@ -442,9 +869,6 @@ msgstr "NORMAL"
 msgid "IN GAME ONLY"
 msgstr "DOAR ÎN JOC"
 
-msgid "HIDDEN"
-msgstr "ASCUNSĂ"
-
 msgid "BORDER COLOR"
 msgstr "CULOARE CHENAR"
 
@@ -575,6 +999,14 @@ msgstr "LANSEAZĂ"
 msgid "launch"
 msgstr "LANSEAZĂ"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "ȘTERGE DIN {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "ADAUGĂ LA {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "NUCLEUL CURENT NU ESTE COMPATIBIL"
 
@@ -654,9 +1086,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "COLECȚII"
 
-msgid "FAVORITES"
-msgstr "FAVORITE"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "ADAUGĂ LA O COLECȚIE PERSONALIZATĂ…"
 
@@ -682,8 +1111,15 @@ msgstr "VEZI INFORMAȚIA PADTOKEY"
 msgid "advanced game options"
 msgstr "OPȚIUNI AVANSATE JOC"
 
+msgid "go back"
+msgstr "mergi înapoi"
+
 msgid "INPUT"
 msgstr "INTRARE"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CAUTĂ"
 
 msgid "Unknown"
 msgstr "Necunoscut"
@@ -703,14 +1139,135 @@ msgstr "GĂSEȘTE JOCURI"
 msgid "SYSTEMS"
 msgstr "SISTEME"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "NUMELE DE FIȘIER, CRESCĂTOR"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "NUMELE DE FIȘIER, DESCRESCĂTOR"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "SCOR, CRESCĂTOR"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "SCOR, DESCRESCĂTOR"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "NUMĂR PARTIDE, CRESCĂTOR"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "NUMĂR PARTIDE, DESCRESCĂTOR"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "JUCAT ULTIMA DATĂ, CRESCĂTOR"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "JUCAT ULTIMA DATĂ, DESCRESCĂTOR"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "NUMĂRUL DE JUCĂTORI, CRESCĂTOR"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "NUMĂRUL DE JUCĂTORI, DESCRESCĂTOR"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "DATA LANSĂRII, CRESCĂTOR"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "DATA LANSĂRII, DESCRESCĂTOR"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "GEN, CRESCĂTOR"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "GEN, DESCRESCĂTOR"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "DEZVOLTATOR, CRESCĂTOR"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "DEZVOLTATOR, DESCRESCĂTOR"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "EDITOR, CRESCĂTOR"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "EDITOR, DESCRESCĂTOR"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "SISTEM, CRESCĂTOR"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "SISTEM, DESCRESCĂTOR"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "DATA CREĂRII FIȘIERULUI, CRESCĂTOR"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "DATA CREĂRII FIȘIERULUI, DESCRESCĂTOR"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "TIMPUL ÎN JOC, CRESCĂTOR"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "TIMPUL ÎN JOC, DESCRESCĂTOR"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "SISTEM, ANUL LANSĂRII, CRESCĂTOR"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "SISTEM, ANUL LANSĂRII, DESCRESCĂTOR"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "ANUL LANSĂRII, SISTEM, CRESCĂTOR"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "ANUL LANSĂRII, SISTEM, DESCRESCĂTOR"
+
+msgid "VIEW OPTIONS"
+msgstr "SETĂRI VIZUALIZARE"
+
 msgid "NAVIGATION"
 msgstr "NAVIGARE"
 
 msgid "RESET FILTERS"
 msgstr "RESETEAZĂ FILTRELE"
 
+msgid "OTHER FILTERS"
+msgstr "ALTE FILTRE"
+
 msgid "SELECT RANDOM GAME"
 msgstr "SELECTEAZĂ UN JOC ALEATOR"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "SARI LA JOCURILE CARE ÎNCEP CU LITERA"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -722,9 +1279,6 @@ msgstr "SORTEAZĂ JOCURILE DUPĂ"
 msgid "COLLECTION"
 msgstr "COLECȚIE"
 
-msgid "VIEW OPTIONS"
-msgstr "SETĂRI VIZUALIZARE"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "STIL AFIȘARE LISTĂ DE JOCURI"
 
@@ -733,6 +1287,12 @@ msgstr "PERSONALIZARE AFIȘARE"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "OPȚIUNI DE SISTEM AVANSATE"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "COLECȚIE DINAMICĂ"
+
+msgid "CUSTOM COLLECTION"
+msgstr "COLECȚIE PERSONALIZATĂ"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "FILTREAZĂ JOCURILE DUPĂ TEXT"
@@ -773,6 +1333,21 @@ msgstr "SETĂRI PREZENTARE DIAPOZITIVE ECONOMIZOR DE ECRAN"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "SETĂRI PREZENTARE DIAPOZITIVE ECONOMIZOR DE ECRAN"
+
+msgid "VIEW GAME MANUAL"
+msgstr "VEZI MANUALUL JOCULUI"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "VEZI REVISTA JOCULUI"
+
+msgid "VIEW GAME MAP"
+msgstr "VEZI HARTA JOCULUI"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "VEZI VIDEOCLIP PE TOT ECRANUL"
+
+msgid "VIEW GAME MEDIA"
+msgstr "VEZI FIȘIERELE MEDIA"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -838,6 +1413,18 @@ msgstr "APĂSARE JOYSTICK STÂNG"
 msgid "RIGHT STICK PRESS"
 msgstr "APĂSARE JOYSTICK DREPT"
 
+msgid "PLAYER 1"
+msgstr "JUCĂTOR 1"
+
+msgid "PLAYER 2"
+msgstr "JUCĂTOR 2"
+
+msgid "PLAYER 3"
+msgstr "JUCĂTOR 3"
+
+msgid "PLAYER 4"
+msgstr "JUCĂTOR 4"
+
 msgid "COMBINATIONS"
 msgstr "COMBINAȚII"
 
@@ -882,18 +1469,6 @@ msgstr "ADAUGĂ O TASTĂ DE COMBINAȚIE"
 
 msgid "HOTKEY"
 msgstr "TASTĂ RAPIDĂ"
-
-msgid "PLAYER 1"
-msgstr "JUCĂTOR 1"
-
-msgid "PLAYER 2"
-msgstr "JUCĂTOR 2"
-
-msgid "PLAYER 3"
-msgstr "JUCĂTOR 3"
-
-msgid "PLAYER 4"
-msgstr "JUCĂTOR 4"
 
 msgid "HOTKEYS"
 msgstr "SCURTĂTURI"
@@ -1160,9 +1735,6 @@ msgstr "ACEASTĂ FUNCȚIE ESTE DEZACTIVATĂ CÂT TIMP SE PREIAU INFORMAȚII"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INTRODU CODUL PENTRU DEBLOCARE"
 
-msgid "LANGUAGE"
-msgstr "LIMBĂ"
-
 msgid "LANGUAGE (REGION)"
 msgstr "LIMBĂ (REGIUNE)"
 
@@ -1334,6 +1906,18 @@ msgstr "ETICHETE"
 msgid "GENRES"
 msgstr "GENURI"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "PREIA DATE"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "SALVEAZĂ"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "ȘTERGE"
+
 msgid "FAILED"
 msgstr "EȘUAT"
 
@@ -1449,11 +2033,36 @@ msgstr "SERVER RETRANSLAȚIE PERSONALIZAT"
 msgid "ALL"
 msgstr "TOATE JOCURILE"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "OK"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} din {} puncte softcore"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} din {} puncte hardcore"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} din {})"
+
+msgid "Softcore points"
+msgstr "Puncte (softcore)"
+
+msgid "Points (hardcore)"
+msgstr "Puncte (hardcore)"
+
+msgid "Rank"
+msgstr "Rang"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "VEZI DETALII"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
+msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "SETĂRI RETROREALIZĂRI"
 
 msgid "USERNAME"
@@ -1462,8 +2071,11 @@ msgstr "NUME UTILIZATOR"
 msgid "PASSWORD"
 msgstr "PAROLĂ"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "SUNET DEBLOCARE RETROREALIZARE"
+
+msgid "none"
+msgstr "fără"
 
 msgid "UNLOCK SOUND"
 msgstr "SUNET DEBLOCARE"
@@ -1471,7 +2083,7 @@ msgstr "SUNET DEBLOCARE"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "AFIȘEAZĂ RETROREALIZĂRI ÎN MENIUL PRINCIPAL"
 
-msgid "View your RetroAchievements stats right from the main menu!"
+msgid "View your RetroAchievement stats right from the main menu!"
 msgstr "Vezi statisticile RetroRealizări direct din meniul principal!"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
@@ -1497,10 +2109,6 @@ msgstr "AUTO SALVARE"
 
 msgid "SAVESTATE MANAGER"
 msgstr "MANAGER STĂRI SALVATE"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "ȘTERGE"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1633,6 +2241,10 @@ msgstr "ID CLIENT"
 msgid "CLIENT SECRET"
 msgstr "SECRET CLIENT"
 
+#. Batocera: START
+msgid "start"
+msgstr "ÎNCEPE"
+
 msgid "SHOW DATE TIME"
 msgstr "ARATĂ DATA ȘI ORA"
 
@@ -1647,9 +2259,6 @@ msgstr "FOLOSEȘTE BANNER CA INFORMAȚII JOC"
 
 msgid "DECORATION SET USED"
 msgstr "PACHET DE RAME UTILIZAT"
-
-msgid "none"
-msgstr "fără"
 
 msgid "systems"
 msgstr "sisteme"
@@ -1690,6 +2299,18 @@ msgstr "OPRIT"
 
 msgid "Current setting"
 msgstr "Setare curentă"
+
+msgid "automatic"
+msgstr "automat"
+
+msgid "basic"
+msgstr "de bază"
+
+msgid "detailed"
+msgstr "detaliat"
+
+msgid "grid"
+msgstr "grilă"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "TREBUIE SĂ APLICI TEMA ÎNAINTE DE A-I EDITA CONFIGURAȚIA"
@@ -1784,6 +2405,15 @@ msgstr "TEME"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "ALEGE TEMELE PENTRU INSTALARE/ELIMINARE"
 
+msgid "All"
+msgstr "Toate"
+
+msgid "Installed"
+msgstr "Instalate"
+
+msgid "Available"
+msgstr "Disponibile"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' A FOST ADĂUGAT ÎN COADA DE DESCĂRCARE"
@@ -1848,6 +2478,9 @@ msgstr "NU S-AU GĂSIT REȚELE WI-FI"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "SE CAUTĂ REȚELE WI-FI"
 
+msgid "refresh"
+msgstr "reîmprospătează"
+
 msgid "ACCOUNTS"
 msgstr "CONTURI"
 
@@ -1890,6 +2523,21 @@ msgstr "SECURITATE"
 msgid "STORAGE"
 msgstr "STOCARE"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "COLECȚII AUTOMATE"
+
+msgid "PER GENRE"
+msgstr "DUPĂ GEN"
+
+msgid "ARCADE SYSTEMS"
+msgstr "SISTEME ARCADE"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "COLECȚII EDITABILE"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "COLECȚII DINAMICE"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "CONECTEAZĂ CONTROLERELE BLUETOOTH AUTOMAT"
 
@@ -1910,6 +2558,9 @@ msgstr "NICIO SCURTĂTURĂ GLOBALĂ DETECTATĂ"
 
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr "MAI MULT DE O SCURTĂTURĂ GLOBALĂ DETECTATĂ"
+
+msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
+msgstr "NICIUN DISPOZITIV GĂSIT (JAMMASD, IPAC, ...)"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "SETĂRI INTERFAȚĂ"
@@ -1940,6 +2591,10 @@ msgstr "VERIFICĂ FIȘIERELE BIOS ÎNAINTE DE A RULA UN JOC"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "SALVEAZĂ/ÎNCARCĂ AUTOMAT"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"Încarcă ultima stare salvată la lansarea jocului și salvează starea la închiderea lui."
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "INCREMENTARE"
@@ -2140,12 +2795,6 @@ msgstr "NICIUN BIOS LIPSĂ"
 msgid "Installed systems"
 msgstr "Sisteme instalate"
 
-msgid "All"
-msgstr "Toate"
-
-msgid "refresh"
-msgstr "reîmprospătează"
-
 msgid "FINISHED"
 msgstr "FINALIZAT"
 
@@ -2296,8 +2945,26 @@ msgstr "STARE INTERNET"
 msgid "HOSTNAME"
 msgstr "NUME SISTEM"
 
+msgid "ENABLE WIFI"
+msgstr "ACTIVEAZĂ WIFI"
+
+msgid "WIFI SSID"
+msgstr "SSID WIFI"
+
+msgid "WIFI KEY"
+msgstr "CHEIE WIFI"
+
+msgid "WIFI COUNTRY"
+msgstr "ȚARĂ WIFI"
+
 msgid "N/A"
 msgstr "N/A"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI ACTIVAT"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "EROARE DE CONFIGURARE WIFI"
 
 msgid "SHADER SET"
 msgstr "PACHET SHADERE"
@@ -2711,8 +3378,16 @@ msgstr "Se încarcă…"
 msgid "INSTALLED"
 msgstr "Instalate"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr ""
+"Încarcă ultima stare salvată la lansarea jocului și salvează starea la închiderea acestuia."
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "ACTIVEAZĂ ACCES API WEB PUBLIC"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "Permite acces web public prin API folosind {}"
 
 msgid "GO TO LETTER"
 msgstr "SALT LA LITERĂ"
@@ -2734,10 +3409,6 @@ msgstr "CĂUTARE RAPIDĂ"
 
 msgid "CONFIGURATION"
 msgstr "CONFIGURARE"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "CAUTĂ"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2826,12 +3497,20 @@ msgstr "Jucat ultima dată: "
 msgid "Times played: "
 msgstr "Număr partide jucate: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "OPȚIUNI JOC"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "STĂRI SALVATE"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "SISTEM"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
 msgstr "STĂRI SALVATE (ȚINE APĂSAT)"
 
 #. Batocera: GAME OPTIONS (HOLD)
@@ -2841,10 +3520,6 @@ msgstr "OPȚIUNI JOC (ȚINE APĂSAT)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "OPȚIUNI"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Favorite"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2866,6 +3541,34 @@ msgstr "ALEGE"
 msgid "unknown"
 msgstr "Necunoscut"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "acum {} zi"
+msgstr[1] "acum {} zile"
+msgstr[2] "acum {} de zile"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "acum {} oră"
+msgstr[1] "acum {} ore"
+msgstr[2] "acum {} de ore"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "acum {} minut"
+msgstr[1] "acum {} minute"
+msgstr[2] "acum {} de minute"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "acum {} secundă"
+msgstr[1] "acum {} secunde"
+msgstr[2] "acum {} de secunde"
+
 msgid "SELECT ALL"
 msgstr "SELECTEAZĂ TOT"
 
@@ -2882,6 +3585,15 @@ msgstr[2] "{} SELECTATE"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "SCHIMBĂ"
+
+msgid "accept"
+msgstr "accept"
+
+msgid "select all"
+msgstr "selectează tot"
+
+msgid "select none"
+msgstr "nu selecta nimic"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2947,6 +3659,10 @@ msgstr[0] "ȚINE APĂSAT {}S PENTRU A OMITE"
 msgstr[1] "ȚINE APĂSAT {}S PENTRU A OMITE"
 msgstr[2] "ȚINE APĂSAT {}S PENTRU A OMITE"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "ANULEAZĂ MODIFICĂRILE"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "SHIFT PENTRU MAJUSCULE, MINUSCULE ȘI SPECIALE"
 
@@ -2958,10 +3674,6 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "SPAȚIU"
-
-#. Batocera: START
-msgid "start"
-msgstr "ÎNCEPE"
 
 msgctxt "joystick"
 msgid "select"

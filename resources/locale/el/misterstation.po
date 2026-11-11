@@ -74,9 +74,76 @@ msgstr "ΕΝΑ ΣΦΑΛΜΑ ΠΡΟΕΚΥΨΕ"
 msgid "QUIT"
 msgstr "ΑΠΕΝΕΡΓΟΠΟΙΗΣΗ"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "Ο ΕΞΟΜΟΙΩΤΗΣ ΣΤΑΜΑΤΗΣΕ ΑΝΑΠΑΝΤΕΧΑ"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "ΛΑΝΘΑΣΜΕΝΟΙΠΑΡΑΜΕΤΡΟΙ ΕΝΤΟΛΗΣ"
+
+msgid "INVALID CONFIGURATION"
+msgstr "ΜΗ ΕΓΚΥΡΗ ΔΙΑΜΟΡΦΩΣΗ"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "ΑΓΝΩΣΤΟΣ ΕΞΟΜΟΙΩΤΗΣ"
+
+msgid "EMULATOR IS MISSING"
+msgstr "ΛΕΙΠΕΙ ΕΞΟΜΟΙΩΤΗΣ"
+
+msgid "CORE IS MISSING"
+msgstr "ΛΕΙΠΕΙ Ο ΠΥΡΗΝΑΣ"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "ΑΓΝΩΣΤΟ ΛΑΘΟΣ"
+
+msgid "GENRE"
+msgstr "ΕΙΔΟΣ"
+
+msgid "FAMILY"
+msgstr "ΟΙΚΟΓΕΝΕΙΑ"
+
+msgid "PLAYERS"
+msgstr "ΠΑΙΚΤΕΣ"
+
+msgid "RATING"
+msgstr "ΒΑΘΜΟΛΟΓΙΑ"
+
+msgid "YEAR"
+msgstr "ΕΤΟΣ"
+
+msgid "KIDGAME"
+msgstr "ΠΑΙΔΙΚΟ ΠΑΙΧΙΔΙ"
+
+msgid "HIDDEN"
+msgstr "ΚΡΥΦΟ"
+
+msgid "ALREADY PLAYED"
+msgstr "ΕΧΕΙ ΠΑΙΧΤΕΙ ΗΔΗ"
+
+msgid "LANGUAGE"
+msgstr "ΓΛΩΣΣΑ"
+
+msgid "REGION"
+msgstr "ΠΕΡΙΟΧΗ"
+
+msgid "FAVORITES"
+msgstr "ΑΓΑΠΗΜΕΝΑ"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "ΕΧΕΙ «ΚΑΤΟΡΘΩΜΑΤΑ»"
+
+msgid "VERTICAL"
+msgstr "ΚΑΘΕΤΟ"
+
+msgid "HAVING MEDIAS"
+msgstr "MEDIA ΠΟΥ ΥΠΑΡΧΟΥΝ"
+
+msgid "MISSING MEDIAS"
+msgstr "MEDIA ΠΟΥ ΛΕΙΠΟΥΝ"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "ΕΚΔΟΤΗΣ/ΠΡΟΓΡΑΜΜΑΤΙΣΤΗΣ"
 
 msgid "SEARCH"
 msgstr "ΑΝΑΖΗΤΗΣΗ"
@@ -86,6 +153,308 @@ msgstr "ΤΟ HASHING ΤΟΥ ΠΑΙΧΝΙΔΙΟΥ ΕΚΤΕΛΕΙΤΑΙ. ΝΑ ΓΙ
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "ΔΕΝ ΤΑΙΡΙΑΖΟΥΝ ΠΑΙΧΝΙΔΙΑ ΜΕ ΑΥΤΑ ΤΑ ΚΡΙΤΗΡΙΑ."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Ονομα"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "το ονομα αυτου του παιχνιδιου"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Περιγραφη"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "η περιγραφη αυτου του παιχνιδιου"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Εικονα"
+
+msgid "enter path to image"
+msgstr "προσθηκη διαδρομης εικονας"
+
+msgid "video"
+msgstr "βιντεο"
+
+msgid "enter path to video"
+msgstr "προσθηκη διαδρομης βιντεο"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "ΛΟΓΟΤΥΠΟ"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "προσθηκη διαδρομης λογοτυπου"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Κουτι"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "προσθηκη διαδρομης κουτιου"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Βαθμολογια"
+
+msgid "enter rating"
+msgstr "προσθηκη βαθμολογιας"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Ημερομηνια κυκλοφοριας"
+
+msgid "enter release date"
+msgstr "προσθηκη ημερομηνιας κυκλοφοριας"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Δημιουργος"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "δημιουργος παιχνιδιου"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Εκδοτης"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "εκδοτης παιχνιδιου"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Ειδος"
+
+msgid "enter game genre"
+msgstr "προσθηκη ειδους παιχνιδιου"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Παικτες"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "αριθμος παικτων παιχνιδιου"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Αγαπημενο"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "προσθηκη αγαπημενου"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "ΚΡΥΦΟ"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "προσθηκη κρυμμενου"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Παιδικο παιχνιδι"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "προσθηκη παιδικου παιχνιδιου"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Φορες που παιχτηκε"
+
+msgid "enter number of times played"
+msgstr "προσθηκη αριθμου φορων που παιχτηκε"
+
+msgid "enter last played date"
+msgstr "προσθηκη τελευταιας φορας παιχνιδιου"
+
+msgid "emulator"
+msgstr "εξομοιωτης"
+
+msgid "core"
+msgstr "πυρηνας"
+
+#. Batocera: Fan art
+msgid "fan art"
+msgstr "Fan art"
+
+msgid "enter path to fan art"
+msgstr "επιλογη διαδρομης για fanart"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Στιγμιοτυπο τιτλου"
+
+msgid "enter path to title shot"
+msgstr "επιλογη διαδρομης στιγμιοτυπου τιτλου"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "ΕΓΧΕΙΡΙΔΙΑ"
+
+msgid "enter path to manual"
+msgstr "επιλογη διαδρομης για εγχειριδιο"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Περιοδικο"
+
+msgid "enter path to magazine"
+msgstr "προσθηκη διαδρομης για περιοδικο"
+
+#. Batocera: Map
+msgid "map"
+msgstr "Χαρτης"
+
+msgid "enter path to map"
+msgstr "επιλογη διαδρομης χαρτη"
+
+#. Batocera: Bezel (16:9)
+msgid "bezel (16:9)"
+msgstr "Bezel (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "επιλογη διαδρομης bezel (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Κασετα"
+
+msgid "enter path to cartridge"
+msgstr "επιλογη διαδρομης κασετας"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Εναλλακτικο boxart"
+
+msgid "enter path to alt boxart"
+msgstr "επιλογη διαδρομης εναλλακτικου boxart"
+
+#. Batocera: Box backside
+msgid "box backside"
+msgstr "Πισω πλευρα box"
+
+msgid "enter path to box background"
+msgstr "επιλογη διαδρομης πισω πλευρας box"
+
+#. Batocera: Wheel
+msgid "wheel"
+msgstr "Τροχος"
+
+msgid "enter path to wheel"
+msgstr "επιλογη διαδρομης τροχου"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Μιξη"
+
+msgid "enter path to mix"
+msgstr "επιλογη διαδρομης για μιξη"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "Οικογενεια παιχνιδιου"
+
+msgid "this game's game family"
+msgstr "οικογενεια παιχνιδιου"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "ΕΙΔΗ"
+
+msgid "enter game genres"
+msgstr "προσθηκη ειδων παιχνιδιων"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "Συστημα arcade"
+
+msgid "this game's arcade system"
+msgstr "συστημα arcade παιχνιδιου"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "CRC32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Επαληθευση CRC32"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "MD5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Επαληθευση MD5"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Χρονος παιχνιδιου"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "ποση ωρα παιχτηκε το παιχνιδι συνολικα (δευτερολεπτα)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Γλωσσες"
+
+msgid "this game's languages"
+msgstr "γλωσσες παιχνιδιου"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Περιοχη"
+
+msgid "this game's region"
+msgstr "περιοχη παιχνιδιου"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos Hash"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Επαληθευση Cheevos"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Κωδικος παιχνιδιου Cheevos"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "Κωδικος παιχνιδιου Screenscraper"
+
+msgid "HARDCORE MODE"
+msgstr "ΛΕΙΤΟΥΡΓΙΑ HARDCORE"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr ""
+"Απενεργοποιηση φορτωσης καταστασης, γυρισμα πισω και cheats για περισσοτερους ποντους."
+
+msgid "VERBOSE MODE"
+msgstr "ΛΕΙΤΟΥΡΓΙΑ VERBOSE"
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "AYTOMATO ΣΤΙΓΜΙΟΤΥΠΟ"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "Αυτοματο στιγμιοτυπο οθονης οταν κερδιζεται ο στοχος."
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr ""
+"Προβολη εικονιδιων στην κατω αριστερη γωνια οταν επιλεξιμα επιτευγματα μπορουν να κερδηθουν."
 
 msgid "PLEASE WAIT"
 msgstr "ΠΑΡΑΚΑΛΩ ΠΕΡΙΜΕΝΕΤΕ"
@@ -324,9 +693,6 @@ msgstr "ΚΑΝΟΝΙΚΟ"
 msgid "IN GAME ONLY"
 msgstr "ΜΟΝΟ ΜΕΣΑ ΣΤΟ ΠΑΙΧΝΙΔΙ"
 
-msgid "HIDDEN"
-msgstr "ΚΡΥΦΟ"
-
 msgid "BORDER COLOR"
 msgstr "ΧΡΩΜΑ ΠΕΡΙΓΡΑΜΜΑΤΟΣ"
 
@@ -446,6 +812,14 @@ msgstr "ΕΝΑΡΞΗ"
 msgid "launch"
 msgstr "ΕΝΑΡΞΗ"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "ΑΦΑΙΡΕΣΗ ΑΠΟ {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "ΠΡΟΣΘΗΚΗ ΣΤΟ {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "Ο ΤΡΕΧΩΝ ΠΥΡΗΝΑΣ ΔΕΝ ΕΙΝΑΙ ΣΥΜΒΑΤΟΣ"
 
@@ -504,9 +878,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "ΣΥΛΛΟΓΕΣ"
 
-msgid "FAVORITES"
-msgstr "ΑΓΑΠΗΜΕΝΑ"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "ΠΡΟΣΘΗΚΗ ΣΤΗΝ ΕΞΑΤΟΜΙΚΕΥΜΕΝΗ ΣΥΛΛΟΓΗ…"
 
@@ -532,8 +903,15 @@ msgstr "ΠΡΟΒΟΛΗ PAD ΣΤΙΣ ΠΛΗΡΟΦΟΡΙΕΣ ΠΛΗΚΤΡΟΛΟΓ�
 msgid "advanced game options"
 msgstr "ΣΥΝΘΕΤΕΣ ΡΥΘΜΙΣΕΙΣ ΠΑΙΧΝΙΔΙΟΥ"
 
+msgid "go back"
+msgstr "πηγαινε πισω"
+
 msgid "INPUT"
 msgstr "ΕΙΣΑΓΩΓΗ"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ΑΝΑΖΗΤΗΣΗ"
 
 msgid "Unknown"
 msgstr "Aγνωστο"
@@ -553,14 +931,135 @@ msgstr "ΕΥΡΕΣΗ ΠΑΙΧΝΙΔΙΩΝ"
 msgid "SYSTEMS"
 msgstr "ΣΥΣΤΗΜΑΤΑ"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "ΟΝΟΜΑ ΑΡΧΕΙΟΥ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "ΟΝΟΜΑ ΑΡΧΕΙΟΥ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "ΒΑΘΜΟΛΟΓΙΑ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "ΒΑΘΜΟΛΟΓΙΑ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "ΦΟΡΕΣ ΠΟΥ ΠΑΙΧΤΗΚΕ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "ΦΟΡΕΣ ΠΟΥ ΠΑΙΧΤΗΚΕ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "ΠΑΙΧΤΗΚΕ ΤΕΛΕΥΤΑΙΑ ΦΟΡΑ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "ΠΑΙΧΤΗΚΕ ΤΕΛΕΥΤΑΙΑ ΦΟΡΑ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "ΑΡΙΘΜΟΣ ΠΑΙΚΤΩΝ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "ΑΡΙΘΜΟΣ ΠΑΙΚΤΩΝ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "ΗΜΕΡΟΜΗΝΙΑ ΚΥΚΛΟΦΟΡΙΑΣ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "ΗΜΕΡΟΝΙΑ ΚΥΚΛΟΦΟΡΙΑΣ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "ΕΙΔΟΣ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "ΕΙΔΟΣ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "ΚΑΤΑΣΚΕΥΑΣΤΗΣ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "ΚΑΤΑΣΚΕΥΑΣΤΗΣ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "ΕΚΔΟΤΗΣ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "ΕΚΔΟΤΗΣ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "ΣΥΣΤΗΜΑ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "ΣΥΣΤΗΜΑ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "ΗΜΕΡΟΜΗΝΙΑ ΔΗΜΙΟΥΡΓΙΑΣ ΑΡΧΕΙΟΥ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "ΗΜΕΡΟΜΗΝΙΑ ΔΗΜΙΟΥΡΓΕΙΑ ΑΡΧΕΙΟΥ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "ΧΡΟΝΟΣ ΠΑΙΧΝΙΔΙΟΥ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "ΧΡΟΝΟΣ ΠΑΙΧΝΙΔΙΟΥ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "ΣΥΣΤΗΜΑ, ΕΤΟΣ ΚΥΚΛΟΦΟΡΙΑΣ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "ΣΥΣΤΗΜΑ, ΕΤΟΣ ΚΥΚΛΟΦΟΡΙΑΣ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "ΕΤΟΣ ΚΥΚΛΟΦΟΡΙΑΣ, ΣΥΣΤΗΜΑ, ΑΥΞΟΥΣΑ ΣΕΙΡΑ"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "ΕΤΟΣ ΚΥΚΛΟΦΟΡΙΑΣ, ΣΥΣΤΗΜΑ, ΦΘΙΝΟΥΣΑ ΣΕΙΡΑ"
+
+msgid "VIEW OPTIONS"
+msgstr "ΠΡΟΒΟΛΗ ΕΠΙΛΟΓΩΝ"
+
 msgid "NAVIGATION"
 msgstr "ΠΛΟΗΓΗΣΗ"
 
 msgid "RESET FILTERS"
 msgstr "ΕΠΑΝΑΦΟΡΑ ΦΙΛΤΡΩΝ"
 
+msgid "OTHER FILTERS"
+msgstr "ΑΛΛΑ ΦΙΛΤΡΑ"
+
 msgid "SELECT RANDOM GAME"
 msgstr "ΤΥΧΑΙΑ ΕΠΙΛΟΓΗ ΠΑΙΧΝΙΔΙΟΥ"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "ΜΕΤΑΒΑΣΗ ΣΤΟ ΠΑΙΧΝΙΔΙ ΠΟΥ ΑΡΧΙΖΕΙ ΜΕ ΤΟ ΓΡΑΜΜΑ"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -572,9 +1071,6 @@ msgstr "ΤΑΞΙΝΟΜΗΣΗ ΠΑΙΧΝΙΔΙΩΝ ΚΑΤΑ"
 msgid "COLLECTION"
 msgstr "ΣΥΛΛΟΓΗ"
 
-msgid "VIEW OPTIONS"
-msgstr "ΠΡΟΒΟΛΗ ΕΠΙΛΟΓΩΝ"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "ΣΤΥΛ ΠΡΟΒΟΛΗΣ ΛΙΣΤΑΣ ΠΑΙΧΝΙΔΙΩΝ"
 
@@ -583,6 +1079,12 @@ msgstr "ΠΡΟΒΟΛΗ ΠΡΟΣΑΡΜΟΣΕΩΝ"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "ΣΥΝΘΕΤΕΣ ΕΠΙΛΟΓΕΣ ΣΥΣΤΗΜΑΤΟΣ"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "ΔΥΝΑΜΙΚΗ ΣΥΛΛΟΓΗ"
+
+msgid "CUSTOM COLLECTION"
+msgstr "ΠΡΟΣΑΡΜΟΣΜΕΝΗ ΣΥΛΛΟΓΗ"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "ΦΙΛΤΡΑ ΠΑΙΧΝΙΔΙΟΥ ΚΑΤΑ ΚΕΙΜΕΝΟ"
@@ -621,6 +1123,21 @@ msgstr "ΡΥΘΜΙΣΕΙΣ ΠΡΟΒΟΛΗΣ ΔΙΑΦΑΝΕΙΩΝ ΠΡΟΦΥΛΑ�
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "ΡΥΘΜΙΣΕΙΣ ΠΡΟΒΟΛΗΣ ΔΙΑΦΑΝΕΙΩΝ ΠΡΟΦΥΛΑΞΗΣ ΟΘΟΝΗΣ"
 
+msgid "VIEW GAME MANUAL"
+msgstr "ΠΡΟΒΟΛΗ ΕΓΧΕΙΡΙΔΙΟΥ ΠΑΙΧΝΙΔΙΟΥ"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "ΠΡΟΒΟΛΗ ΠΕΡΙΟΔΙΚΟΥ ΠΑΙΧΝΙΔΙΟΥ"
+
+msgid "VIEW GAME MAP"
+msgstr "ΠΡΟΒΟΛΗ ΧΑΡΤΗ ΠΑΙΧΝΙΔΙΟΥ"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "ΠΡΟΒΟΛΗ ΒΙΝΤΕΟ ΣΕ ΠΛΗΡΗ ΟΘΟΝΗ"
+
+msgid "VIEW GAME MEDIA"
+msgstr "ΠΡΟΒΟΛΗ ΜΕΣΩΝ ΠΑΙΧΝΙΔΙΟΥ"
+
 #. Batocera: ZOOM
 msgid "zoom"
 msgstr "ΜΕΓΕΘΥΝΣΗ"
@@ -642,6 +1159,18 @@ msgstr "ΕΚΚΙΝΗΣΗ"
 
 msgid "SELECT"
 msgstr "ΕΠΙΛΟΓΗ"
+
+msgid "PLAYER 1"
+msgstr "ΠΑΙΚΤΗΣ 1"
+
+msgid "PLAYER 2"
+msgstr "ΠΑΙΚΤΗΣ 2"
+
+msgid "PLAYER 3"
+msgstr "ΠΑΙΚΤΗΣ 3"
+
+msgid "PLAYER 4"
+msgstr "ΠΑΙΚΤΗΣ 4"
 
 msgid "COMBINATIONS"
 msgstr "ΣΥΝΔΥΑΣΜΟΙ"
@@ -687,18 +1216,6 @@ msgstr "ΠΡΟΣΘΗΚΗ ΣΥΝΔΥΑΣΤΙΚΟΥ ΚΛΕΙΔΙΟΥ"
 
 msgid "HOTKEY"
 msgstr "ΠΛΗΚΤΡΟ ΚΛΕΙΔΙ"
-
-msgid "PLAYER 1"
-msgstr "ΠΑΙΚΤΗΣ 1"
-
-msgid "PLAYER 2"
-msgstr "ΠΑΙΚΤΗΣ 2"
-
-msgid "PLAYER 3"
-msgstr "ΠΑΙΚΤΗΣ 3"
-
-msgid "PLAYER 4"
-msgstr "ΠΑΙΚΤΗΣ 4"
 
 msgid "MENU"
 msgstr "ΜΕΝΟΥ"
@@ -873,9 +1390,6 @@ msgstr "ΑΥΤΗ Η ΕΠΙΛΟΓΗ ΕΙΝΑΙ ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΗ �
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ΠΛΗΚΤΡΟΛΟΓΗΣΤΕ ΚΩΔΙΚΟ ΓΙΑ ΞΕΚΛΕΙΔΩΜΑ"
 
-msgid "LANGUAGE"
-msgstr "ΓΛΩΣΣΑ"
-
 msgid "LANGUAGE (REGION)"
 msgstr "ΓΛΩΣΣΑ (ΠΕΡΙΟΧΗ)"
 
@@ -993,6 +1507,18 @@ msgstr "ΕΠΕΞΕΡΓΑΣΙΑ ΜΕΤΑΔΕΔΟΜΕΝΩΝ"
 msgid "GENRES"
 msgstr "ΕΙΔΗ"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "SCRAPE"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "ΑΠΟΘΗΚΕΥΣΗ"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "ΔΙΑΓΡΑΦΗ"
+
 msgid "FAILED"
 msgstr "ΑΠΕΤΥΧΕ"
 
@@ -1071,18 +1597,46 @@ msgstr "ΣΑΟ ΠΑΟΛΟ"
 msgid "ALL"
 msgstr "ΟΛΑ"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "ΕΝΤΑΞΕΙ"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} απο {} softcore ποντοι"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} απο {} hardcore ποντοι"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} απο {})"
+
+msgid "Softcore points"
+msgstr "Ποντοι softcore"
+
+msgid "Points (hardcore)"
+msgstr "Ποντοι (hardcore)"
+
+msgid "Rank"
+msgstr "Σειρα"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "ΠΡΟΒΟΛΗ ΛΕΠΤΟΜΕΡΙΩΝ"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
-msgstr "ΡΥΘΜΙΣΕΙΣ RETROACHIEVEMENTS"
+msgid "RETROACHIEVEMENT SETTINGS"
+msgstr "ΡΥΘΜΙΣΕΙΣ RETROACHIEVEMENT"
 
 msgid "USERNAME"
 msgstr "ΟΝΟΜΑ ΧΡΗΣΤΗ"
 
 msgid "PASSWORD"
 msgstr "ΚΩΔΙΚΟΣ"
+
+msgid "none"
+msgstr "κανενα"
 
 msgid "UNLOCK SOUND"
 msgstr "ΞΕΚΛΕΙΔΩΜΑ ΗΧΟΥ"
@@ -1107,10 +1661,6 @@ msgstr "ΕΝΑΡΞΗ ΑΥΤΟΜΑΤΗΣ ΑΠΟΘΗΚΕΥΣΗΣ"
 
 msgid "AUTO SAVE"
 msgstr "ΑΥΤΟΜΑΤΗ ΑΠΟΘΗΚΕΥΣΗ"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "ΔΙΑΓΡΑΦΗ"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1215,11 +1765,12 @@ msgstr "Χαρτης"
 msgid "MANUAL"
 msgstr "ΕΓΧΕΙΡΙΔΙΑ"
 
+#. Batocera: START
+msgid "start"
+msgstr "ΕΚΚΙΝΗΣΗ"
+
 msgid "USE MARQUEE AS GAME INFO"
 msgstr "ΧΡΗΣΗ ΛΟΓΟΤΥΠΟΥ ΩΣ ΠΛΗΡΟΦΟΡΙΑ ΠΑΙΧΝΙΔΙΟΥ"
-
-msgid "none"
-msgstr "κανενα"
 
 msgid "systems"
 msgstr "συστηματα"
@@ -1246,6 +1797,18 @@ msgstr "ΕΝΕΡΓΟ"
 
 msgid "OFF"
 msgstr "ΑΝΕΝΕΡΓΟ"
+
+msgid "automatic"
+msgstr "αυτοματα"
+
+msgid "basic"
+msgstr "βασικο"
+
+msgid "detailed"
+msgstr "λεπτομερες"
+
+msgid "grid"
+msgstr "πλεγμα"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "ΠΡΕΠΕΙ ΝΑ ΕΦΑΡΜΟΣΤΕΙ ΤΟ ΘΕΜΑ ΠΡΙΝ ΔΙΟΡΘΩΣΕΤΕ ΤΙΣ ΡΥΘΜΙΣΕΙΣ"
@@ -1322,6 +1885,15 @@ msgstr "DOWNLOADER ΘΕΜΑΤΩΝ"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "ΕΠΙΛΟΓΗ ΘΕΜΑΤΩΝ ΓΙΑ ΕΓΚΑΤΑΣΤΑΣΗ/ΑΠΕΓΚΑΤΑΣΤΑΣΗ"
 
+msgid "All"
+msgstr "Ολα"
+
+msgid "Installed"
+msgstr "Εγκατεστημενα"
+
+msgid "Available"
+msgstr "Διαθεσιμα"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' ΠΡΟΣΤΕΘΗΚΕ ΣΤΗΝ ΟΥΡΑ ΜΕΤΑΦΟΡΤΩΣΗΣ"
@@ -1376,6 +1948,9 @@ msgstr "ΔΕΝ ΒΡΕΘΗΚΑΝ ΑΣΥΡΜΑΤΑ ΔΙΚΤΥΑ"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "ΑΝΑΖΗΤΗΣΗ ΑΣΥΡΜΑΤΩΝ ΔΙΚΤΥΩΝ"
 
+msgid "refresh"
+msgstr "ανανεωση"
+
 msgid "SHOW CLOCK"
 msgstr "ΕΜΦΑΝΙΣΗ ΡΟΛΟΓΙΟΥ"
 
@@ -1412,6 +1987,21 @@ msgstr "ΑΣΦΑΛΕΙΑ"
 msgid "STORAGE"
 msgstr "ΑΠΟΘΗΚΕΥΣΗ"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "ΑΥΤΟΜΑΤΕΣ ΣΥΛΛΟΓΕΣ"
+
+msgid "PER GENRE"
+msgstr "ΑΝΑ ΕΙΔΟΣ"
+
+msgid "ARCADE SYSTEMS"
+msgstr "ARCADE ΣΥΣΤΗΜΑΤΑ"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "ΕΠΕΞΕΡΓΑΣΙΜΕΣ ΣΥΛΛΟΓΕΣ"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "ΔΥΝΑΜΙΚΕΣ ΣΥΛΛΟΓΕΣ"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "ΑΥΤΟΜΑΤΗ ΣΥΖΕΥΞΗ ΑΥΤΟΜΑΤΑ BLUETOOTH PADS"
 
@@ -1447,6 +2037,10 @@ msgstr "ΕΛΕΓΧΟΣ ΑΡΧΕΙΩΝ BIOS ΠΡΙΝ ΤΗΝ ΕΝΑΡΞΗ ΕΝΟΣ
 
 msgid "AUTO SAVE/LOAD"
 msgstr "ΑΥΤΟΜΑΤΗ ΑΠΟΘΗΚΕΥΣΗ/ΦΟΡΤΩΣΗ"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"Φορτωση τελευταιας καταστασης παιχνιδιου κατα την εναρξη και αποθηκευση κατα την εξοδο."
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "ΑΥΞΗΤΙΚΗ ΑΠΟΘΗΚΕΥΣΗ ΚΑΤΑΣΤΑΣΗΣ ΠΑΙΧΝΙΔΙΟΥ"
@@ -1580,12 +2174,6 @@ msgstr "ΔΕΝ ΛΕΙΠΟΥΝ BIOS ΑΡΧΕΙΑ"
 msgid "Installed systems"
 msgstr "Εγκατεστημενα συστηματα"
 
-msgid "All"
-msgstr "Ολα"
-
-msgid "refresh"
-msgstr "ανανεωση"
-
 msgid "FINISHED"
 msgstr "ΤΕΤΕΛΕΣΜΕΝΟ"
 
@@ -1678,6 +2266,21 @@ msgstr "ΚΑΤΑΣΤΑΣΗ ΙΝΤΕΡΝΕΤ"
 
 msgid "HOSTNAME"
 msgstr "ΟΝΟΜΑ ΥΠΟΛΟΓΙΣΤΗ"
+
+msgid "ENABLE WIFI"
+msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΑΣΥΡΜΑΤΗΣ ΣΥΝΔΕΣΗΣ"
+
+msgid "WIFI SSID"
+msgstr "SSID ΑΣΥΡΜΑΤΟΥ ΔΙΚΤΥΟΥ"
+
+msgid "WIFI KEY"
+msgstr "ΚΛΕΙΔΙ ΑΣΥΡΜΑΤΟΥ ΔΙΚΤΥΟΥ"
+
+msgid "WIFI ENABLED"
+msgstr "ΑΣΥΡΜΑΤΗΣ ΣΥΝΔΕΣΗ ΕΝΕΡΓΟΠΟΙΗΘΗΚΕ"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "ΣΦΑΛΜΑ ΔΙΜΟΡΦΩΣΗΣ ΑΣΥΡΜΑΤΗΣ ΣΥΝΔΕΣΗΣ"
 
 msgid "SHADER SET"
 msgstr "ΟΡΙΣΜΟΣ ΣΚΙΑΣΕΩΝ"
@@ -1913,6 +2516,10 @@ msgstr "Εγκατεστημενα"
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "ΕΝΕΡΓΟΠΟΙΗΣΗ ΔΗΜΟΣΙΑΣ ΠΡΟΣΒΑΣΗΣ WEB API"
 
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "Επιτρεψτε δημοσια προσβαση ιστου στο API χρησιμοποιωντας {}"
+
 msgid "GO TO LETTER"
 msgstr "ΠΗΓΑΙΝΕ ΣΤΟ ΓΡΑΜΜΑ"
 
@@ -1933,10 +2540,6 @@ msgstr "ΓΡΗΓΟΡΗ ΑΝΑΖΗΤΗΣΗ"
 
 msgid "CONFIGURATION"
 msgstr "ΤΡΟΠΟΠΟΙΗΣΗ"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "ΑΝΑΖΗΤΗΣΗ"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2016,6 +2619,14 @@ msgstr "Παιχτηκε τελευταια φορα: "
 msgid "Times played: "
 msgstr "Φορες που παιχτηκε: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "ΕΠΙΛΟΓΕΣ ΠΑΙΧΝΙΔΙΟΥ"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "ΑΠΟΘΗΚΕΥΣΗ ΚΑΤΑΣΤΑΣΗΣ"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "ΣΥΣΤΗΜΑ"
@@ -2023,10 +2634,6 @@ msgstr "ΣΥΣΤΗΜΑ"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "ΕΠΙΛΟΓΕΣ"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Αγαπημενο"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2041,6 +2648,30 @@ msgstr "ΕΠΙΛΟΓΗ"
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Aγνωστο"
+
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} μερα πριν"
+msgstr[1] "{} μερες πριν"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} ωρα πριν"
+msgstr[1] "{} ωρες πριν"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} λεπτο πριν"
+msgstr[1] "{} λεπτα πριν"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} δευτεροπλεπτο πριν"
+msgstr[1] "{} δευτερολεπτα πριν"
 
 msgid "SELECT ALL"
 msgstr "ΕΠΙΛΟΓΗ ΟΛΩΝ"
@@ -2057,6 +2688,15 @@ msgstr[1] "{} ΕΠΙΛΕΓΜΕΝΑ"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "ΑΛΛΑΓΗ"
+
+msgid "accept"
+msgstr "αποδοχη"
+
+msgid "select all"
+msgstr "επιλογη ολων"
+
+msgid "select none"
+msgstr "καμια επιλογη"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2109,6 +2749,10 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "ΠΕΡΙΜΕΝΕΤΕ ΝΑ ΠΑΡΑΛΕΙΦΘΕΙ ΤΟ {}S"
 msgstr[1] "ΠΕΡΙΜΕΝΕΤΕ ΝΑ ΠΑΡΑΛΕΙΦΘΟΥΝ ΤΑ {}S"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "ΑΚΥΡΩΣΗ ΑΛΛΑΓΩΝ"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "ΑΛΛΑΓΕΣ ΓΙΑ ΚΕΦΑΛΑΙΑ,ΜΙΚΡΑ, ΚΑΙ ΕΙΔΙΚΑ"
 
@@ -2120,10 +2764,6 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "ΚΕΝΟ / ΔΙΑΣΤΗΜΑ"
-
-#. Batocera: START
-msgid "start"
-msgstr "ΕΚΚΙΝΗΣΗ"
 
 msgctxt "joystick"
 msgid "EAST"

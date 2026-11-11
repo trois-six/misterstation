@@ -88,9 +88,91 @@ msgstr "حصل خلل ما"
 msgid "QUIT"
 msgstr "خروج"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "المحاكي أقفِلَ بشكل غير متوقع"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "وسيطات خاطئة لسطر الأوامر"
+
+msgid "INVALID CONFIGURATION"
+msgstr "إعدادات غير صالحة"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "محاكي مجهول"
+
+msgid "EMULATOR IS MISSING"
+msgstr "المحاكي مفقود"
+
+msgid "CORE IS MISSING"
+msgstr "النواة مفقودة"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "خطأ مجهول"
+
+msgid "GENRE"
+msgstr "النوع"
+
+msgid "FAMILY"
+msgstr "العائلة"
+
+msgid "PLAYERS"
+msgstr "اللاعبين"
+
+msgid "TAG"
+msgstr "وسم"
+
+msgid "RATING"
+msgstr "التقييم"
+
+msgid "YEAR"
+msgstr "السنة"
+
+msgid "KIDGAME"
+msgstr "لعبة أطفال"
+
+msgid "HIDDEN"
+msgstr "مخفي"
+
+msgid "ALREADY PLAYED"
+msgstr "لُعِبَت سابقا"
+
+msgid "LANGUAGE"
+msgstr "اللغة"
+
+msgid "REGION"
+msgstr "المنطقة"
+
+msgid "FAVORITES"
+msgstr "المفضلة"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "لديه إنجازات"
+
+msgid "VERTICAL"
+msgstr "عمودية"
+
+msgid "LIGHTGUN"
+msgstr "المسدس"
+
+msgid "STEERING WHEEL"
+msgstr "عجلة القيادة"
+
+msgid "HAVING MEDIAS"
+msgstr "الوسائط الموجودة"
+
+msgid "MISSING MEDIAS"
+msgstr "الوسائط المفقودة"
+
+msgid "TRACKBALL"
+msgstr "كرة التتبع"
+
+msgid "SPINNER"
+msgstr "دوارة"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "الناشر/المطور"
 
 msgid "SEARCH"
 msgstr "بحث"
@@ -100,6 +182,347 @@ msgstr "تجزئة اللعبة تعمل حالياً. هل تريد ايقاف�
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "لا توجد ألعاب تناسب هذه المعايير."
+
+#. Batocera: Name
+msgid "name"
+msgstr "الاسم"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "اسم اللعبة"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "اسم الترتيب"
+
+msgid "enter game sort name"
+msgstr "أدخل اسم ترتيب اللعبة"
+
+#. Batocera: Description
+msgid "description"
+msgstr "الوصف"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "وصف هذه اللعبة"
+
+#. Batocera: Image
+msgid "image"
+msgstr "الصورة"
+
+msgid "enter path to image"
+msgstr "أدخل مسار الصورة"
+
+msgid "video"
+msgstr "الفيديو"
+
+msgid "enter path to video"
+msgstr "أدخل مسار فيديو المعاينة"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "شاشة اسمية"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "أدخل مسار الشعار"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "الغلاف"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "أدخل مسار الغلاف"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "التقييم"
+
+msgid "enter rating"
+msgstr "أدخل التقييم"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "تاريخ الإصدار"
+
+msgid "enter release date"
+msgstr "أدخل تاريخ الإصدار"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "المطوِّر"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "مطور اللعبة"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "الناشر"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "ناشر اللعبة"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "النوع"
+
+msgid "enter game genre"
+msgstr "أدخل نوع اللعبة"
+
+#. Batocera: Players
+msgid "players"
+msgstr "اللاعبين"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "عدد اللاعبين"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "المفضلة"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "أدخل المفضلة"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "مخفي"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "ادخل المخفي"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "العاب أطفال"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "أدخل العاب الأطفال"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "مرات اللعب"
+
+msgid "enter number of times played"
+msgstr "ادخل عدد مرات اللعب"
+
+msgid "enter last played date"
+msgstr "ادخل تاريخ آخر مرة لعب"
+
+msgid "tags"
+msgstr "أوسمة"
+
+msgid "emulator"
+msgstr "المحاكي"
+
+msgid "core"
+msgstr "النواة"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "تصميم غلاف الهواة"
+
+msgid "enter path to fan art"
+msgstr "أدخل مسار تصاميم الهواة"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "لقطة العنوان"
+
+msgid "enter path to title shot"
+msgstr "ادخل المسار للقطة العنوان"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "الكتيب"
+
+msgid "enter path to manual"
+msgstr "أدخل مسار دليل الإستخدام"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "المجلة"
+
+msgid "enter path to magazine"
+msgstr "أدخل مسار المجلة"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "خريطة"
+
+msgid "enter path to map"
+msgstr "أدخل مسار الخريطة"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "الإطار المحيط (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "أدخل مسار الاطار المحيط (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "خرطوشة"
+
+msgid "enter path to cartridge"
+msgstr "أدخل مسار الخرطوشة"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "الغلاف البديل"
+
+msgid "enter path to alt boxart"
+msgstr "أدخل مسار الغلاف البديل"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "الغلاف من الخلف"
+
+msgid "enter path to box background"
+msgstr "أدخل مسار الغلاف الخلفي"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "عجلة"
+
+msgid "enter path to wheel"
+msgstr "أدخل مسار العجلة"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "خلط"
+
+msgid "enter path to mix"
+msgstr "ادخل المسار للدمج"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "لعبة العائلة"
+
+msgid "this game's game family"
+msgstr "لعبة العائلة"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "الأنواع"
+
+msgid "enter game genres"
+msgstr "أدخل أنواع اللعبة"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "نظام الأركيد"
+
+msgid "this game's arcade system"
+msgstr "نظام الأركيد"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "مجموع تحقق Crc32 (checksum)"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "مجموع تحقق Md5 (checksum)"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "وقت اللعب"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "إجمالي المدة التي استُغرقت في لعب اللعبة (بالثواني)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "اللغات"
+
+msgid "this game's languages"
+msgstr "لغة هذه اللعبة"
+
+#. Batocera: Region
+msgid "region"
+msgstr "المنطقة"
+
+msgid "this game's region"
+msgstr "منطقة هذه اللعبة"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos Hash"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "مجموع تحقق Cheevos (checksum)"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Cheevos معرف اللعبة"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "معرف اللعبة لجالب الشاشة"
+
+#. Batocera: MultiDisk
+msgid "multidisk"
+msgstr "أقراص متعددة"
+
+msgid "HARDCORE MODE"
+msgstr "وضع الصعوبة القصوى"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr "قم بتعطيل حالات الحفظ والترجيع والغش للمزيد من النقاط."
+
+msgid "LEADERBOARDS"
+msgstr "لوحات المتصدرين"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr "تنافس في لوحات المتصدرين و أفضل الأوقات (تتطلب الصعوبة القصوى)."
+
+msgid "VERBOSE MODE"
+msgstr "وضع مفصل"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr "عرض نسبة الإنجاز حين تشغيل لعبة وإخطارات أخرى."
+
+msgid "RICH PRESENCE"
+msgstr "عرض الحضور"
+
+msgid "ENCORE MODE"
+msgstr "نمط الاستعداد"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "الإنجازات المكتسبة يمكن اكتسابها مرة أخرى."
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "لقطة شاشة تلقائية"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "أخذ لقطة شاشة تِلقائيا عند كسب إنجاز."
+
+msgid "CHALLENGE INDICATORS"
+msgstr "إشارات المنافسة"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr "عرض أيقونة في الزاوية اليمنى أسفل الشاشة إن كانت هنالك إنجازات لكسبها."
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "إنجازات غير رسمية"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "تمكين فتح الإنجازات غير الرسمية."
 
 msgid "PLEASE WAIT"
 msgstr "المرجو الإنتظار"
@@ -442,9 +865,6 @@ msgstr "عادي"
 msgid "IN GAME ONLY"
 msgstr "أثناء اللعب فقط"
 
-msgid "HIDDEN"
-msgstr "مخفي"
-
 msgid "BORDER COLOR"
 msgstr "لون الإطار"
 
@@ -576,6 +996,14 @@ msgstr "تشغيل"
 msgid "launch"
 msgstr "تشغيل"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "إزالة من {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "إضافة إلى {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "النواة الحالية غير متوافقة"
 
@@ -655,9 +1083,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "مجموعات"
 
-msgid "FAVORITES"
-msgstr "المفضلة"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "إضافة إلى المجموعة المخصصة…"
 
@@ -683,8 +1108,15 @@ msgstr "عرض معلومات وحدة التحكم إلى لوحة المفات
 msgid "advanced game options"
 msgstr "خيارات اللعبة المتقدمة"
 
+msgid "go back"
+msgstr "الرجوع"
+
 msgid "INPUT"
 msgstr "إدخال"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "بحث"
 
 msgid "Unknown"
 msgstr "غير معروف"
@@ -704,14 +1136,135 @@ msgstr "البحث عن لعبة"
 msgid "SYSTEMS"
 msgstr "النظام"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "إسم الملف، تصاعدي"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "إسم الملف، تنازلي"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "تقييم، تصاعدي"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "تقييم، تنازلي"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "وقت اللعب، تصاعدي"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "وقت اللعب، تنازلي"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "لعب مؤخرا، تصاعدي"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "لعب مؤخرا، تنازلي"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "عدد اللاعبين، تصاعدي"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "عدد اللاعبين، تنازلي"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "تاريخ الإصدار، تصاعدي"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "تاريخ الإصدار، تنازلي"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "النوع، تصاعدي"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "النوع، تنازلي"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "المطور، تصاعدي"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "المطور، تنازلي"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "الناشر، تصاعدي"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "الناشر، تنازلي"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "النظام، تصاعدي"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "النظام، تنازلي"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "تاريخ إنشاء المِلف، تصاعدي"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "تاريخ إنشاء المِلف، تنازلي"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "مدة اللعب، تصاعدي"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "مدة اللعب، تنازلي"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "النظام، سنة الإصدار، تصاعدي"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "النظام، سنة الإصدار، تنازلي"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "سنة الإصدار، النظام، تصاعدي"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "سنة الإصدار، النظام، تنازلي"
+
+msgid "VIEW OPTIONS"
+msgstr "خيارات العرض"
+
 msgid "NAVIGATION"
 msgstr "تنقل"
 
 msgid "RESET FILTERS"
 msgstr "الغاء التصنيفات"
 
+msgid "OTHER FILTERS"
+msgstr "تصفيات أخرى"
+
 msgid "SELECT RANDOM GAME"
 msgstr "اختيار لُعبة عشوائيا"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "التنقل إلى اللعبة التي تبدأ بالحرف"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -723,9 +1276,6 @@ msgstr "ترتيب الألعاب حسب"
 msgid "COLLECTION"
 msgstr "مجموعة"
 
-msgid "VIEW OPTIONS"
-msgstr "خيارات العرض"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "نمط عرض قائمة الألعاب"
 
@@ -734,6 +1284,12 @@ msgstr "عرض الخصائص"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "خيارات النظام المتقدمة"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "مجموعة مرنة"
+
+msgid "CUSTOM COLLECTION"
+msgstr "إنشاء مجموعة مخصصه"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "فرز الألعاب حسب"
@@ -774,6 +1330,21 @@ msgstr "إعدادات شاشة توقف عرض الشرائح"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "إعدادات شاشة توقف عرض الشرائح"
+
+msgid "VIEW GAME MANUAL"
+msgstr "قراءة دليل اللعبة"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "عرض مجلة اللعبة"
+
+msgid "VIEW GAME MAP"
+msgstr "مشاهدة خريطة اللعبة"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "فيديو ملئ الشاشة"
+
+msgid "VIEW GAME MEDIA"
+msgstr "عرض وسائط اللعبة"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -839,6 +1410,18 @@ msgstr "ضغط العصا اليسرى"
 msgid "RIGHT STICK PRESS"
 msgstr "ضغط العصا اليمنى"
 
+msgid "PLAYER 1"
+msgstr "لاعب 1"
+
+msgid "PLAYER 2"
+msgstr "لاعب 2"
+
+msgid "PLAYER 3"
+msgstr "لاعب 3"
+
+msgid "PLAYER 4"
+msgstr "لاعب 4"
+
 msgid "COMBINATIONS"
 msgstr "التركيبات"
 
@@ -883,18 +1466,6 @@ msgstr "أضف زر مزيج"
 
 msgid "HOTKEY"
 msgstr "مفتاح اختصار"
-
-msgid "PLAYER 1"
-msgstr "لاعب 1"
-
-msgid "PLAYER 2"
-msgstr "لاعب 2"
-
-msgid "PLAYER 3"
-msgstr "لاعب 3"
-
-msgid "PLAYER 4"
-msgstr "لاعب 4"
 
 msgid "HOTKEYS"
 msgstr "مفاتيح الاختصار"
@@ -1160,9 +1731,6 @@ msgstr "الوظيفة معطلة حينما يكون الجالِب شغّال�
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "أدخل الكود الآن للفتح"
 
-msgid "LANGUAGE"
-msgstr "اللغة"
-
 msgid "LANGUAGE (REGION)"
 msgstr "اللغة (المنطقة)"
 
@@ -1333,6 +1901,18 @@ msgstr "الأوسمة"
 msgid "GENRES"
 msgstr "الأنواع"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "جلب"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "حفظ"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "حذف"
+
 msgid "FAILED"
 msgstr "فشل"
 
@@ -1447,11 +2027,36 @@ msgstr "خادم التتابع المخصص"
 msgid "ALL"
 msgstr "الكل"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "موافق"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} من {} نقاط سوفت كور"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} من {} نقاط وحدة التخزين كور"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} من {})"
+
+msgid "Softcore points"
+msgstr "نقاط سوفتكور"
+
+msgid "Points (hardcore)"
+msgstr "النقاط (هاردكور)"
+
+msgid "Rank"
+msgstr "الرتبة"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "عرض التفاصيل"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
+msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "خصائص إنجازات ريترو"
 
 msgid "USERNAME"
@@ -1460,8 +2065,11 @@ msgstr "اسم المستخدم"
 msgid "PASSWORD"
 msgstr "كلمة المرور"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "صوت فتح إنجاز من إنجازات الريترو"
+
+msgid "none"
+msgstr "لا شيء"
 
 msgid "UNLOCK SOUND"
 msgstr "فك قُفل الصوت"
@@ -1469,8 +2077,8 @@ msgstr "فك قُفل الصوت"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "عرض خِيار إنجازات الريترو في القائمة الأساسية"
 
-msgid "View your RetroAchievements stats right from the main menu!"
-msgstr "عرض إحصائيات إنجازاتك للريترو من القائمة الأساسية!"
+msgid "View your RetroAchievement stats right from the main menu!"
+msgstr "!عرض إحصائيات إنجازاتك للريترو من القائمة الأساسية"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "تعذر تفعيل انجازات الريترو:"
@@ -1495,10 +2103,6 @@ msgstr "الحفظ التلقائي"
 
 msgid "SAVESTATE MANAGER"
 msgstr "مدير حالات الحفظ"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "حذف"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1631,6 +2235,10 @@ msgstr "معرف العميل"
 msgid "CLIENT SECRET"
 msgstr "كلمة سر العميل"
 
+#. Batocera: START
+msgid "start"
+msgstr "ابدأ"
+
 msgid "SHOW DATE TIME"
 msgstr "عرض الوقت و التاريخ"
 
@@ -1645,9 +2253,6 @@ msgstr "استخدم الشاشة الاسمية  كمعلومات للعبة"
 
 msgid "DECORATION SET USED"
 msgstr "مجموعة التزيين المستعملة"
-
-msgid "none"
-msgstr "لا شيء"
 
 msgid "systems"
 msgstr "النظام"
@@ -1688,6 +2293,18 @@ msgstr "تعطيل"
 
 msgid "Current setting"
 msgstr "الإعدادات الحالية"
+
+msgid "automatic"
+msgstr "تلقائي"
+
+msgid "basic"
+msgstr "أساسي"
+
+msgid "detailed"
+msgstr "مفصّل"
+
+msgid "grid"
+msgstr "الشبكة"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "عليك باستعمال السِمَة قبل تعديل خصائصها"
@@ -1782,6 +2399,15 @@ msgstr "تنزيل السمات"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "اختر السمات المراد تثبيتها/إزالتها"
 
+msgid "All"
+msgstr "الكل"
+
+msgid "Installed"
+msgstr "المثبتة"
+
+msgid "Available"
+msgstr "المتوفرة"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' تمت اضافته لقائمة الانتظار"
@@ -1846,6 +2472,9 @@ msgstr "لم يتم العثور على شبكة وايفاي"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "جارِ البحث عن شبكة WI-FI"
 
+msgid "refresh"
+msgstr "تحديث"
+
 msgid "ACCOUNTS"
 msgstr "حسابات"
 
@@ -1887,6 +2516,21 @@ msgstr "الأمان"
 
 msgid "STORAGE"
 msgstr "التخزين"
+
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "مجموعات تلقائية"
+
+msgid "PER GENRE"
+msgstr "حسب النوع"
+
+msgid "ARCADE SYSTEMS"
+msgstr "نظام الأركيد"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "مجموعات قابله للتعديل"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "مجموعات مرنة"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "اقتران البلوتوث بذراع التحكم تِلقائيا"
@@ -1938,6 +2582,9 @@ msgstr "تفقد ملفات البايوس قبل تشغيل لعبة"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "الحفظ/التحميل التلقائي"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr "تشغيل آخر حالة حفظ للعبة حين تشغيلها وحفظ الحالة عند الخروج منها."
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "حالات حفظ متزايدة"
@@ -2137,12 +2784,6 @@ msgstr "لا يوجد بايوس BIOS مفقود"
 msgid "Installed systems"
 msgstr "الأنظمة المثبتة"
 
-msgid "All"
-msgstr "الكل"
-
-msgid "refresh"
-msgstr "تحديث"
-
 msgid "FINISHED"
 msgstr "تم الانتهاء"
 
@@ -2293,8 +2934,23 @@ msgstr "حالة الإنترنت"
 msgid "HOSTNAME"
 msgstr "اسم المضيف"
 
+msgid "ENABLE WIFI"
+msgstr "تفعيل الوايفاي"
+
+msgid "WIFI SSID"
+msgstr "اسم الشبكة"
+
+msgid "WIFI KEY"
+msgstr "كلمة سر الوايفاي"
+
 msgid "N/A"
 msgstr "غير متاح"
+
+msgid "WIFI ENABLED"
+msgstr "تم تفعيل الوايفاي"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "خطأ في إعدادات الوايفاي"
 
 msgid "SHADER SET"
 msgstr "مظللات الفيديو"
@@ -2702,8 +3358,15 @@ msgstr "جارِ التنزيل…"
 msgid "INSTALLED"
 msgstr "المثبتة"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr "تحميل آخر مِلف حفظ حين تشغيل اللعبة وحفظ حالة اللعبة حين الخروج."
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "تفعيل واجهة برمجة التطبيقات للعامة عبر الويب"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "السماح بالوصول العام إلى واجهة برمجة التطبيقات باستخدام {}"
 
 msgid "GO TO LETTER"
 msgstr "اذهب الى الرسالة"
@@ -2725,10 +3388,6 @@ msgstr "البحث السريع"
 
 msgid "CONFIGURATION"
 msgstr "إعدادات السمة"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "بحث"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2820,13 +3479,21 @@ msgstr "آخر ما لعب: "
 msgid "Times played: "
 msgstr "مرات اللعب: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "خيارات الألعاب"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "حالات الحفظ"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "النظام"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
-msgstr "حالات الحفظ (اضغط مع الاستمرار)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
+msgstr "حالات الحفظ (ابقى ضاغطا)"
 
 #. Batocera: GAME OPTIONS (HOLD)
 msgid "game options (hold)"
@@ -2835,10 +3502,6 @@ msgstr "خيارات اللعبة (اضغط مع الاستمرار)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "خيارات"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "المفضلة"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2860,6 +3523,46 @@ msgstr "حدد"
 msgid "unknown"
 msgstr "غير معروف"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} منذ يوم"
+msgstr[1] "يوم {} مضى"
+msgstr[2] "يومين {} مَاضِيَيْن"
+msgstr[3] "{} أيام مضت"
+msgstr[4] "{} يومًا مضى"
+msgstr[5] "{} يوم مضت"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "منذ {} ساعةٍ"
+msgstr[1] "{} منذ ساعة"
+msgstr[2] "منذ {} ساعتين"
+msgstr[3] "منذ {} ساعات"
+msgstr[4] "منذ {} ساعةً"
+msgstr[5] "منذ {} ساعة"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "منذ {} دقيقة"
+msgstr[1] "منذ {} دقيقة"
+msgstr[2] "منذ {} دقيقتين"
+msgstr[3] "منذ {} دقائق"
+msgstr[4] "منذ {} دقيقة"
+msgstr[5] "منذ {} دقيقة"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "منذ {} ثانية"
+msgstr[1] "منذ {} ثانية"
+msgstr[2] "منذ {} ثانيتين"
+msgstr[3] "منذ {} ثوانٍ"
+msgstr[4] "منذ {} ثانية"
+msgstr[5] "منذ {} ثانية"
+
 msgid "SELECT ALL"
 msgstr "تحديد الكل"
 
@@ -2879,6 +3582,15 @@ msgstr[5] "{} تم تحديده"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "تغيير"
+
+msgid "accept"
+msgstr "قبول"
+
+msgid "select all"
+msgstr "تحديد الكل"
+
+msgid "select none"
+msgstr "تحديد لا شيء"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2950,6 +3662,10 @@ msgstr[3] "اضغط مطولا لـ {} للتجاهل"
 msgstr[4] "اضغط مطولا لـ {} للتجاهل"
 msgstr[5] "اضغط مطولا لـ {} للتجاهل"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "تجاهل التغييرات"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "تبديل لـ عالي، منخفض وخاص"
 
@@ -2961,10 +3677,6 @@ msgstr "تبديل (shift)"
 
 msgid "SPACE"
 msgstr "مسافة"
-
-#. Batocera: START
-msgid "start"
-msgstr "ابدأ"
 
 msgctxt "joystick"
 msgid "select"

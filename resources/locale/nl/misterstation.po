@@ -85,9 +85,91 @@ msgstr "ER IS EEN FOUT OPGETREDEN"
 msgid "QUIT"
 msgstr "STOPPEN"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "DE EMULATOR IS ONVERWACHT AFGESLOTEN"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "FOUTE COMMAND LINE ARGUMENTEN"
+
+msgid "INVALID CONFIGURATION"
+msgstr "ONGELDIGE CONFIGURATIE"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "ONBEKENDE EMULATOR"
+
+msgid "EMULATOR IS MISSING"
+msgstr "EMULATOR ONTBREEKT"
+
+msgid "CORE IS MISSING"
+msgstr "CORE ONTBREEKT"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "ONBEKENDE FOUT"
+
+msgid "GENRE"
+msgstr "GENRE"
+
+msgid "FAMILY"
+msgstr "FAMILIE"
+
+msgid "PLAYERS"
+msgstr "SPELERS"
+
+msgid "TAG"
+msgstr "TAG"
+
+msgid "RATING"
+msgstr "BEOORDELING"
+
+msgid "YEAR"
+msgstr "JAAR"
+
+msgid "KIDGAME"
+msgstr "SPEL VOOR KINDEREN"
+
+msgid "HIDDEN"
+msgstr "VERBORGEN"
+
+msgid "ALREADY PLAYED"
+msgstr "AL GESPEELD"
+
+msgid "LANGUAGE"
+msgstr "TAAL"
+
+msgid "REGION"
+msgstr "REGIO"
+
+msgid "FAVORITES"
+msgstr "FAVORIETEN"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "HEEFT PRESTATIES"
+
+msgid "VERTICAL"
+msgstr "VERTICAAL"
+
+msgid "LIGHTGUN"
+msgstr "LIGHTGUN"
+
+msgid "STEERING WHEEL"
+msgstr "STUURWIEL"
+
+msgid "HAVING MEDIAS"
+msgstr "AANWEZIGE MEDIA"
+
+msgid "MISSING MEDIAS"
+msgstr "ONTBREKENDE MEDIA"
+
+msgid "TRACKBALL"
+msgstr "TRACKBALL"
+
+msgid "SPINNER"
+msgstr "SPINNER"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "UITGEVER/ONTWIKKELAAR"
 
 msgid "SEARCH"
 msgstr "ZOEK"
@@ -97,6 +179,350 @@ msgstr "SPEL HASHING IS BEZIG. WILT U HET STOPPEN?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "GEEN SPELLEN DIE AAN DIE CRITERIA VOLDOEN."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Naam"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "naam van dit spel"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "Sorteer naam"
+
+msgid "enter game sort name"
+msgstr "Voer de spelnaam in"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Omschrijving"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "omschrijving van dit spel"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Afbeelding"
+
+msgid "enter path to image"
+msgstr "voer pad naar image in"
+
+msgid "video"
+msgstr "video"
+
+msgid "enter path to video"
+msgstr "voer pad naar video in"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "MARQUEE"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "voer pad naar logo in"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Doos"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "voer pad naar doos in"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Beoordeling"
+
+msgid "enter rating"
+msgstr "voer beoordeling in"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Releasedatum"
+
+msgid "enter release date"
+msgstr "voer pad naar releasedatum in"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Ontwikkelaar"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "ontwikkelaar van dit spel"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Uitgever"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "uitgever van dit spel"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Genre"
+
+msgid "enter game genre"
+msgstr "voer genre van spel in"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Spelers"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "aantal spelers van dit spel"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Favoriet"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "voer favoriet in"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "VERBORGEN"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "voer verborgen in"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Spel voor kinderen"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "voer spel voor kinderen in"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Aantal keer gespeeld"
+
+msgid "enter number of times played"
+msgstr "voer aantal keer gespeeld in"
+
+msgid "enter last played date"
+msgstr "voer laatst gespeelde datum in"
+
+msgid "tags"
+msgstr "tags"
+
+msgid "emulator"
+msgstr "emulator"
+
+msgid "core"
+msgstr "core"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "FANART"
+
+msgid "enter path to fan art"
+msgstr "voer pad naar fanart in"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Titel afbeelding"
+
+msgid "enter path to title shot"
+msgstr "voer pad naar titel afbeelding in"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "HANDLEIDING"
+
+msgid "enter path to manual"
+msgstr "voer pad naar handleiding in"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Magazine"
+
+msgid "enter path to magazine"
+msgstr "voer pad naar magazine in"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "MAP"
+
+msgid "enter path to map"
+msgstr "voer pad naar map in"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "Schermrand (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "voer pad naar schermrand (16:9) in"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Cartridge"
+
+msgid "enter path to cartridge"
+msgstr "voer pad naar cartridge in"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Doos Alternatief"
+
+msgid "enter path to alt boxart"
+msgstr "voer pad naar alternatieve boxart in"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "DOOS ACHTERKANT"
+
+msgid "enter path to box background"
+msgstr "voer pad naar achterkant doos in"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "STUURWIEL"
+
+msgid "enter path to wheel"
+msgstr "voer pad naar stuurwiel in"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Mix"
+
+msgid "enter path to mix"
+msgstr "voer pad naar mix in"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "Spel Familie"
+
+msgid "this game's game family"
+msgstr "spel familie van dit spel"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "GENRES"
+
+msgid "enter game genres"
+msgstr "voer genres van spel in"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "Arcade systeem"
+
+msgid "this game's arcade system"
+msgstr "arcade systeem van dit spel"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "CRC32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "CRC32 checksum"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Md5 checksum"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Speeltijd"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "hoe lang het spel in totaal gespeeld is (seconden)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Talen"
+
+msgid "this game's languages"
+msgstr "talen van dit spel"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Regio"
+
+msgid "this game's region"
+msgstr "regio van dit spel"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos Hash"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Cheevos checksum"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Cheevos Spel ID"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "Screenscraper Spel ID"
+
+#. Batocera: MultiDisk
+msgid "multidisk"
+msgstr "MultiDisk"
+
+msgid "HARDCORE MODE"
+msgstr "HARDCORE MODUS"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr "Schakel laadstatussen, terugspoelen en cheats uit voor meer punten."
+
+msgid "LEADERBOARDS"
+msgstr "SCOREBORD"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr ""
+"Concurreer in klassementen met de hoogste scores en de beste tijd (vereist hardcore)."
+
+msgid "VERBOSE MODE"
+msgstr "UITGEBREIDE MODUS"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr ""
+"Laat achievement voortgang zien bij het starten van het spel en andere notificaties."
+
+msgid "RICH PRESENCE"
+msgstr "RICH PRESENCE"
+
+msgid "ENCORE MODE"
+msgstr "ENCORE MODUS"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "Ontgrendelde prestaties kunnen opnieuw verdiend worden."
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "AUTOMATISCHE SCREENSHOT"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "Maak automatisch een screenshot als een prestatie is verdiend."
+
+msgid "CHALLENGE INDICATORS"
+msgstr "CHALLENGE INDICATOREN"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr ""
+"Laat iconen zien rechts-onder wanneer beschikbare prestaties verdiend kunnen worden."
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "ONOFFICIËLE PRESTATIES"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "Maak het ontgrendelen van onofficiële prestaties mogelijk."
 
 msgid "PLEASE WAIT"
 msgstr "WACHT ALSTUBLIEFT"
@@ -438,9 +864,6 @@ msgstr "NORMAAL"
 msgid "IN GAME ONLY"
 msgstr "ALLEEN IN HET SPEL"
 
-msgid "HIDDEN"
-msgstr "VERBORGEN"
-
 msgid "BORDER COLOR"
 msgstr "RAND KLEUR"
 
@@ -573,6 +996,14 @@ msgstr "START"
 msgid "launch"
 msgstr "START"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "VERWIJDER UIT {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "VOEG TOE AAN {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "HUIDIGE CORE IS NIET COMPATIBEL"
 
@@ -650,9 +1081,6 @@ msgstr "DIT ZAL DE BESTANDEN VAN HET SPEL VERWIJDEREN! WEET U HET ZEKER?"
 msgid "COLLECTIONS"
 msgstr "COLLECTIES"
 
-msgid "FAVORITES"
-msgstr "FAVORIETEN"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "AAN AANGEPASTE COLLECTIE TOEVOEGEN…"
 
@@ -678,8 +1106,15 @@ msgstr "BEKIJK PAD-TO-KEY INFORMATIE"
 msgid "advanced game options"
 msgstr "GEAVANCEERDE SPELOPTIES"
 
+msgid "go back"
+msgstr "ga terug"
+
 msgid "INPUT"
 msgstr "INVOER"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ZOEK"
 
 msgid "Unknown"
 msgstr "Onbekend"
@@ -699,14 +1134,135 @@ msgstr "VIND SPELLEN"
 msgid "SYSTEMS"
 msgstr "SYSTEMEN"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "BESTANDSNAAM, OPLOPEND"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "BESTANDSNAAM, AFLOPEND"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "BEOORDELING, OPLOPEND"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "BEOORDELING, AFLOPEND"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "AANTAL KEER GESPEELD, OPLOPEND"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "AANTAL KEER GESPEELD, AFLOPEND"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "LAATST GESPEELD, OPLOPEND"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "LAATST GESPEELD, AFLOPEND"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "AANTAL SPELERS, OPLOPEND"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "AANTAL SPELERS, AFLOPEND"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "RELEASEDATUM, OPLOPEND"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "RELEASEDATUM, AFLOPEND"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "GENRE, OPLOPEND"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "GENRE, AFLOPEND"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "ONTWIKKELAAR, OPLOPEND"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "ONTWIKKELAAR, AFLOPEND"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "UITGEVER, OPLOPEND"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "UITGEVER, AFLOPEND"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "SYSTEEM, OPLOPEND"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "SYSTEEM, AFLOPEND"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "AANMAAKDATUM BESTAND, OPLOPEND"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "AANMAAKDATUM BESTAND, AFLOPEND"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "SPEELTIJD, OPLOPEND"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "SPEELTIJD, AFLOPEND"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "SYSTEEM, UITGAVEJAAR, OPLOPEND"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "SYSTEEM, UITGAVEJAAR, AFLOPEND"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "UITGAVEJAAR, SYSTEEM, OPLOPEND"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "UITGAVEJAAR, SYSTEEM, AFLOPEND"
+
+msgid "VIEW OPTIONS"
+msgstr "BEKIJK OPTIES"
+
 msgid "NAVIGATION"
 msgstr "NAVIGATIE"
 
 msgid "RESET FILTERS"
 msgstr "RESET FILTERS"
 
+msgid "OTHER FILTERS"
+msgstr "ANDERE FILTERS"
+
 msgid "SELECT RANDOM GAME"
 msgstr "SELECTEER WILLEKEURIG SPEL"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "GA NAAR HET SPEL BEGINNEND MET DE LETTER"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -718,9 +1274,6 @@ msgstr "SORTEER SPELLEN OP"
 msgid "COLLECTION"
 msgstr "COLLECTIE"
 
-msgid "VIEW OPTIONS"
-msgstr "BEKIJK OPTIES"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "SPELLIJST STIJL WEERGAVE"
 
@@ -729,6 +1282,12 @@ msgstr "BEKIJK AANPASSINGEN"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "GEAVANCEERDE SYSTEEMOPTIES"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "DYNAMISCHE COLLECTIE"
+
+msgid "CUSTOM COLLECTION"
+msgstr "AANGEPASTE COLLECTIE"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "FILTER SPELLEN OP TEKST"
@@ -769,6 +1328,21 @@ msgstr "INSTELLINGEN VAN DIAVOORSTELLING SCHERMBEVEILIGING"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "INSTELLINGEN VAN DIAVOORSTELLING SCHERMBEVEILIGING"
+
+msgid "VIEW GAME MANUAL"
+msgstr "BEKIJK SPEL HANDLEIDING"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "BEKIJK SPEL MAGAZINE"
+
+msgid "VIEW GAME MAP"
+msgstr "BEKIJK SPEL MAP"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "BEKIJK VIDEO OP VOLLEDIG SCHERM"
+
+msgid "VIEW GAME MEDIA"
+msgstr "BEKIJK SPELMEDIA"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -834,6 +1408,18 @@ msgstr "LINKER STICK DRUKKEN"
 msgid "RIGHT STICK PRESS"
 msgstr "RECHTER STICK DRUKKEN"
 
+msgid "PLAYER 1"
+msgstr "SPELER 1"
+
+msgid "PLAYER 2"
+msgstr "SPELER 2"
+
+msgid "PLAYER 3"
+msgstr "SPELER 3"
+
+msgid "PLAYER 4"
+msgstr "SPELER 4"
+
 msgid "COMBINATIONS"
 msgstr "COMBINATIES"
 
@@ -878,18 +1464,6 @@ msgstr "COMBINATIE KNOP TOEVOEGEN"
 
 msgid "HOTKEY"
 msgstr "SNELTOETS"
-
-msgid "PLAYER 1"
-msgstr "SPELER 1"
-
-msgid "PLAYER 2"
-msgstr "SPELER 2"
-
-msgid "PLAYER 3"
-msgstr "SPELER 3"
-
-msgid "PLAYER 4"
-msgstr "SPELER 4"
 
 msgid "HOTKEYS"
 msgstr "SNELTOETSEN"
@@ -1157,9 +1731,6 @@ msgstr "DEZE FUNCTIE IS UITGESCHAKELD ALS DE SCRAPER BEZIG IS"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "VOER NU DE CODE IN OM TE ONTGRENDELEN"
 
-msgid "LANGUAGE"
-msgstr "TAAL"
-
 msgid "LANGUAGE (REGION)"
 msgstr "TAAL (REGIO)"
 
@@ -1322,6 +1893,18 @@ msgstr "TAGS"
 msgid "GENRES"
 msgstr "GENRES"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "SCRAPEN"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "OPSLAAN"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "VERWIJDEREN"
+
 msgid "FAILED"
 msgstr "MISLUKT"
 
@@ -1436,11 +2019,36 @@ msgstr "AANGEPASTE RELAY SERVER"
 msgid "ALL"
 msgstr "ALLES"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "OK"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} van {} softcore punten"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} van {} hardcore punten"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} van {})"
+
+msgid "Softcore points"
+msgstr "Softcore punten"
+
+msgid "Points (hardcore)"
+msgstr "Punten (hardcore)"
+
+msgid "Rank"
+msgstr "Rang"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "BEKIJK DETAILS"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
+msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "INSTELLINGEN RETROPRESTATIE"
 
 msgid "USERNAME"
@@ -1449,8 +2057,11 @@ msgstr "GEBRUIKERSNAAM"
 msgid "PASSWORD"
 msgstr "WACHTWOORD"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "RETROPRESTATIE GELUID ONTGRENDELEN"
+
+msgid "none"
+msgstr "geen"
 
 msgid "UNLOCK SOUND"
 msgstr "ONTGRENDEL GELUID"
@@ -1458,7 +2069,7 @@ msgstr "ONTGRENDEL GELUID"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "TOON RETROPRESTATIES IN HOOFDMENU"
 
-msgid "View your RetroAchievements stats right from the main menu!"
+msgid "View your RetroAchievement stats right from the main menu!"
 msgstr "Bekijk je Retroprestaties statistieken direct vanuit het hoofdmenu!"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
@@ -1484,10 +2095,6 @@ msgstr "AUTOMATISCH OPSLAAN"
 
 msgid "SAVESTATE MANAGER"
 msgstr "SAVESTATE MANAGER"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "VERWIJDEREN"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1620,6 +2227,10 @@ msgstr "CLIENT ID"
 msgid "CLIENT SECRET"
 msgstr "CLIENT SECRET"
 
+#. Batocera: START
+msgid "start"
+msgstr "START"
+
 msgid "SHOW DATE TIME"
 msgstr "DATUM EN TIJD WEERGEVEN"
 
@@ -1634,9 +2245,6 @@ msgstr "GEBRUIK MARQUEE ALS SPELINFO"
 
 msgid "DECORATION SET USED"
 msgstr "GEBRUIKTE DECORATIESET"
-
-msgid "none"
-msgstr "geen"
 
 msgid "systems"
 msgstr "systemen"
@@ -1677,6 +2285,18 @@ msgstr "UIT"
 
 msgid "Current setting"
 msgstr "Huidige instelling"
+
+msgid "automatic"
+msgstr "automatisch"
+
+msgid "basic"
+msgstr "basis"
+
+msgid "detailed"
+msgstr "gedetailleerd"
+
+msgid "grid"
+msgstr "raster"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "U MOET HET THEMA TOEPASSEN VOORDAT DE CONFIGURATIE KAN WORDEN BEWERKT"
@@ -1771,6 +2391,15 @@ msgstr "THEMA DOWNLOADER"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "SELECTEER THEMA'S OM TE INSTALLEREN/VERWIJDEREN"
 
+msgid "All"
+msgstr "Alle"
+
+msgid "Installed"
+msgstr "Geïnstalleerd"
+
+msgid "Available"
+msgstr "Beschikbaar"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' TOEGEVOEGD AAN DOWNLOAD WACHTRIJ"
@@ -1835,6 +2464,9 @@ msgstr "GEEN WI-FI NETWERKEN GEVONDEN"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "WI-FI NETWERKEN ZOEKEN"
 
+msgid "refresh"
+msgstr "vernieuw"
+
 msgid "ACCOUNTS"
 msgstr "ACCOUNTS"
 
@@ -1877,6 +2509,21 @@ msgstr "BEVEILIGING"
 msgid "STORAGE"
 msgstr "OPSLAG"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "AUTOMATISCHE COLLECTIES"
+
+msgid "PER GENRE"
+msgstr "PER GENRE"
+
+msgid "ARCADE SYSTEMS"
+msgstr "ARCADE SYSTEMEN"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "BEWERKBARE COLLECTIES"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "DYNAMISCHE COLLECTIES"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "KOPPEL BLUETOOTH PADS AUTOMATISCH"
 
@@ -1897,6 +2544,9 @@ msgstr "GEEN GLOBALE SNELTOETS GEDETECTEERD"
 
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr "MEER DAN ÉÉN GLOBALE SNELTOETS GEDETECTEERD"
+
+msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
+msgstr "GEEN APPARAAT GEVONDEN (JAMMASD, IPAC, ...)"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "GEBRUIKERSINTERFACE"
@@ -1927,6 +2577,10 @@ msgstr "CONTROLEER BIOS-BESTANDEN VOORDAT EEN SPEL START"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "AUTOMATISCH OPSLAAN/LADEN"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"Laad de nieuwste savestate bij het starten van het spel en de savestate bij het afsluiten van het spel."
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "TOEGEVOEGDE SAVESTATES"
@@ -2128,12 +2782,6 @@ msgstr "GEEN ONTBREKENDE BIOS"
 msgid "Installed systems"
 msgstr "Geïnstalleerde systemen"
 
-msgid "All"
-msgstr "Alle"
-
-msgid "refresh"
-msgstr "vernieuw"
-
 msgid "FINISHED"
 msgstr "KLAAR"
 
@@ -2284,8 +2932,26 @@ msgstr "INTERNET STATUS"
 msgid "HOSTNAME"
 msgstr "HOSTNAAM"
 
+msgid "ENABLE WIFI"
+msgstr "WIFI INSCHAKELEN"
+
+msgid "WIFI SSID"
+msgstr "WIFI SSID"
+
+msgid "WIFI KEY"
+msgstr "WIFI KEY"
+
+msgid "WIFI COUNTRY"
+msgstr "WIFI LAND"
+
 msgid "N/A"
 msgstr "N/A"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI IS INGESCHAKELD"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "WIFI CONFIGURATIEFOUT"
 
 msgid "SHADER SET"
 msgstr "SHADER SET"
@@ -2696,8 +3362,16 @@ msgstr "Laden…"
 msgid "INSTALLED"
 msgstr "Geïnstalleerd"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr ""
+"Laad de nieuwste savestate bij het starten van het spel en de savestate bij het afsluiten van het spel."
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "SCHAKEL TOEGANG TOT OPENBARE WEB-API IN"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "Publieke web toegang API toestaan door {}"
 
 msgid "GO TO LETTER"
 msgstr "GA NAAR LETTER"
@@ -2719,10 +3393,6 @@ msgstr "SNEL ZOEKEN"
 
 msgid "CONFIGURATION"
 msgstr "CONFIGURATIE"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "ZOEK"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2810,12 +3480,20 @@ msgstr "Laatst gespeeld: "
 msgid "Times played: "
 msgstr "Aantal keer gespeeld: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "SPELOPTIES"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "SAVESTATES"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "SYSTEEM"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
 msgstr "SAVESTATES (INGEDRUKT HOUDEN)"
 
 #. Batocera: GAME OPTIONS (HOLD)
@@ -2825,10 +3503,6 @@ msgstr "SPELOPTIES (VASTHOUDEN)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "OPTIES"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Favoriet"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2850,6 +3524,30 @@ msgstr "KIES"
 msgid "unknown"
 msgstr "Onbekend"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} dag geleden"
+msgstr[1] "{} dagen geleden"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} uur geleden"
+msgstr[1] "{} uren geleden"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} minuut geleden"
+msgstr[1] "{} minuten geleden"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} seconden geleden"
+msgstr[1] "{} secondes geleden"
+
 msgid "SELECT ALL"
 msgstr "SELECTEER ALLES"
 
@@ -2865,6 +3563,15 @@ msgstr[1] "{} GESELECTEERD"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "WIJZIGEN"
+
+msgid "accept"
+msgstr "accepteer"
+
+msgid "select all"
+msgstr "selecteer alles"
+
+msgid "select none"
+msgstr "selecteer geen"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2928,6 +3635,10 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "HOUD {}S INGEDRUKT OM OVER TE SLAAN"
 msgstr[1] "HOUD {}S INGEDRUKT OM OVER TE SLAAN"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "ANNULEER VERANDERINGEN"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "SHIFTS VOOR HOGER,LAGER EN SPECIAAL"
 
@@ -2939,10 +3650,6 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "SPATIE"
-
-#. Batocera: START
-msgid "start"
-msgstr "START"
 
 msgctxt "joystick"
 msgid "select"

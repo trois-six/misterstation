@@ -2019,14 +2019,6 @@ msgid "search/random"
 msgstr "BUSCAR/ALEATORIO"
 
 # machine translation, to review
-msgid ""
-"CALIBRATING GUN\n"
-"Fire on targets to calibrate"
-msgstr ""
-"CALIBRANDO PISTOLA\n"
-"Dispara a los objetivos para calibrar"
-
-# machine translation, to review
 msgid "stop editing"
 msgstr "TERMINAR EDICIÓN"
 

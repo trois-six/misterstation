@@ -88,9 +88,91 @@ msgstr "HIBA TÖRTÉNT"
 msgid "QUIT"
 msgstr "KILÉPÉS"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "AZ EMULÁTOR VÁRATLANUL KILÉPETT"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "HIBÁS PARANCSSORI ARGUMENTUMOK"
+
+msgid "INVALID CONFIGURATION"
+msgstr "ÉRVÉNYTELEN KONFIGURÁCIÓ"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "ISMERETLEN EMULÁTOR"
+
+msgid "EMULATOR IS MISSING"
+msgstr "HIÁNYZIK AZ EMULÁTOR"
+
+msgid "CORE IS MISSING"
+msgstr "A MAG HIÁNYZIK"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "ISMERETLEN HIBA"
+
+msgid "GENRE"
+msgstr "MŰFAJ"
+
+msgid "FAMILY"
+msgstr "CSALÁD"
+
+msgid "PLAYERS"
+msgstr "JÁTÉKOSOK"
+
+msgid "TAG"
+msgstr "CÍMKE"
+
+msgid "RATING"
+msgstr "ÉRTÉKELÉS"
+
+msgid "YEAR"
+msgstr "ÉV"
+
+msgid "KIDGAME"
+msgstr "GYEREKJÁTÉK"
+
+msgid "HIDDEN"
+msgstr "REJTETT"
+
+msgid "ALREADY PLAYED"
+msgstr "MÁR JÁTSZOTT"
+
+msgid "LANGUAGE"
+msgstr "NYELV"
+
+msgid "REGION"
+msgstr "RÉGIÓ"
+
+msgid "FAVORITES"
+msgstr "KEDVENCEK"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "ACHIEVEMENT ELÉRHETŐ"
+
+msgid "VERTICAL"
+msgstr "VERTIKÁLIS"
+
+msgid "LIGHTGUN"
+msgstr "FÉNYPISZTOLY"
+
+msgid "STEERING WHEEL"
+msgstr "KORMÁNYOS JÁTÉKOK"
+
+msgid "HAVING MEDIAS"
+msgstr "MEGLÉVŐ MÉDIÁK"
+
+msgid "MISSING MEDIAS"
+msgstr "HIÁNYZÓ MÉDIÁK"
+
+msgid "TRACKBALL"
+msgstr "HANYATTEGÉR"
+
+msgid "SPINNER"
+msgstr "PÖRGETTYŰ"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "KIADÓ/FEJLESZTŐ"
 
 msgid "SEARCH"
 msgstr "KERESÉS"
@@ -100,6 +182,346 @@ msgstr "JÁTÉK HASH-ELÉS FUT: MEG SZERETNÉD ÁLLÍTANI?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "NINCS A FELTÉTELEKNEK MEGFELELŐ JÁTÉK."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Név"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "játék neve"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "Rövid  név"
+
+msgid "enter game sort name"
+msgstr "írja be a játék rövid nevét"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Leírás"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "játék leírása"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Kép"
+
+msgid "enter path to image"
+msgstr "kép elérésének megadása"
+
+msgid "video"
+msgstr "videó"
+
+msgid "enter path to video"
+msgstr "videó elérési útja"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "MARQUEE"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "logó elérési útja"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Doboz"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "doboz elérési útja"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Értékelés"
+
+msgid "enter rating"
+msgstr "értékelés megadása"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Kiadás dátuma"
+
+msgid "enter release date"
+msgstr "kiadás dátumának megadása"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Fejlesztő"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "játék fejlesztője"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Kiadó"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "játék kiadója"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Műfaj"
+
+msgid "enter game genre"
+msgstr "játék műfajának megadása"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Játékosok"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "játékos szám"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Kedvenc"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "kedvenc megadása"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "REJTETT"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "elrejtett megadása"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Gyerekjáték"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "gyerekjáték megadása"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Játszások száma"
+
+msgid "enter number of times played"
+msgstr "játszások számának megadása"
+
+msgid "enter last played date"
+msgstr "utolsó játék idejének megadása"
+
+msgid "tags"
+msgstr "címkék"
+
+msgid "emulator"
+msgstr "emulátor"
+
+msgid "core"
+msgstr "mag"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "RAJONGÓI KÉP"
+
+msgid "enter path to fan art"
+msgstr "rajongói kép elérési útja"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Kezdőkép"
+
+msgid "enter path to title shot"
+msgstr "kezdőkép elérési útja"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "KÉZIKÖNYV"
+
+msgid "enter path to manual"
+msgstr "kézikönyv elérési útja"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Magazine"
+
+msgid "enter path to magazine"
+msgstr "magazin elérési útja"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "TÉRKÉP"
+
+msgid "enter path to map"
+msgstr "térkép elérési útja"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "KERET (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "keret elérési útja"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Kazetta"
+
+msgid "enter path to cartridge"
+msgstr "kazetta elérési útja"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Alternatív dobozkép"
+
+msgid "enter path to alt boxart"
+msgstr "alternatív dobozkép elérési útja"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "DOBOZ HÁTOLDAL"
+
+msgid "enter path to box background"
+msgstr "doboz hátoldali képének elérési útja"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "KERÉK"
+
+msgid "enter path to wheel"
+msgstr "tárcsa elérési útja"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Mix"
+
+msgid "enter path to mix"
+msgstr "mix elérési útja"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "Játék típus"
+
+msgid "this game's game family"
+msgstr "játék típusa"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "MŰFAJ"
+
+msgid "enter game genres"
+msgstr "játék műfaj megadása"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "Arcade rendszer"
+
+msgid "this game's arcade system"
+msgstr "játék arcade rendszere"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Crc32 ellenőrző"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Md5 ellenőrző"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Játékidő"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "mennyi ideig játszottál egy játékot (másodperc)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Nyelvek"
+
+msgid "this game's languages"
+msgstr "játék nyelve"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Régió"
+
+msgid "this game's region"
+msgstr "játék régiója"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos Hash"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Cheevos ellenőrző"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Cheevos játék ID"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "Screenscaper játék ID"
+
+msgid "HARDCORE MODE"
+msgstr "HALADÓ MÓD"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr "Betöltési állapot, visszatekerés és csalás letiltása több pontért."
+
+msgid "LEADERBOARDS"
+msgstr "RANGSOR"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr ""
+"Versenyezz magas pontszámot elérő és legjobb idő ranglistákon (haladó mód szükséges)."
+
+msgid "VERBOSE MODE"
+msgstr "KÖVETŐ (VERBOSE) MÓD"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr ""
+"Az eredmények előrehaladásának megjelenítése a játék indításakor és egyéb értesítések."
+
+msgid "RICH PRESENCE"
+msgstr "GAZDAG JELENLÉT"
+
+msgid "ENCORE MODE"
+msgstr "RÁADÁS MÓD"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "A feloldott eredmények újra megszerezhetők."
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "AUTOMATIKUS KÉPERNYŐKÉP"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "Automatikusan képernyőképet készíthet egy eredmény megszerzésekor."
+
+msgid "CHALLENGE INDICATORS"
+msgstr "KIHÍVÁSI MUTATÓK"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr ""
+"Ikonok jelennek meg a jobb alsó sarokban, amikor eredményeket lehet szerezni."
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "NEM HIVATALOS EREDMÉNYEK"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "Nem hivatalos eredmények feloldásának engedélyezése."
 
 msgid "PLEASE WAIT"
 msgstr "KÉRLEK VÁRJ"
@@ -440,9 +862,6 @@ msgstr "NORMÁLIS"
 msgid "IN GAME ONLY"
 msgstr "CSAK JÁTÉKBAN"
 
-msgid "HIDDEN"
-msgstr "REJTETT"
-
 msgid "BORDER COLOR"
 msgstr "SZEGÉLY SZÍNE"
 
@@ -566,6 +985,14 @@ msgstr "ELINDÍT"
 msgid "launch"
 msgstr "ELINDÍT"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "ELTÁVOLÍTÁS {}-BÓL"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "HOZZÁADÁS {}-HOZ"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "A KIVÁLASZTOTT CORE NEM KOMPATIBILIS"
 
@@ -645,9 +1072,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "GYŰJTEMÉNYEK"
 
-msgid "FAVORITES"
-msgstr "KEDVENCEK"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "HOZZÁADÁS EGYEDI GYŰJTEMÉNYHEZ…"
 
@@ -673,8 +1097,15 @@ msgstr "PAD2KEY INFORMÁCIÓ"
 msgid "advanced game options"
 msgstr "HALADÓ JÁTÉK BEÁLLÍTÁSOK"
 
+msgid "go back"
+msgstr "vissza"
+
 msgid "INPUT"
 msgstr "BEMENET"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "KERESÉS"
 
 msgid "Unknown"
 msgstr "Ismeretlen"
@@ -694,14 +1125,135 @@ msgstr "JÁTÉKOK KERESÉSE"
 msgid "SYSTEMS"
 msgstr "RENDSZEREK"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "FÁJLNÉV, NÖVEKVŐ"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "FÁJLNÉV, CSÖKKENŐ"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "ÉRTÉKELÉS, NÖVEKVŐ"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "ÉRTÉKELÉS, CSÖKKENŐ"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "JÁTSZVA, NÖVEKVŐ"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "JÁTSZVA, CSÖKKENŐ"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "UTOLJÁRA JÁTSZVA, NÖVEKVŐ"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "UTOLJÁRA JÁTSZVA, CSÖKKENŐ"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "JÁTÉKOSOK SZÁMA, NÖVEKVŐ"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "JÁTÉKOSOK SZÁMA, CSÖKKENŐ"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "KIADÁSI ÉV, NÖVEKVŐ"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "KIADÁSI ÉV, CSÖKKENŐ"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "MŰFAJ, NÖVEKVŐ"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "MŰFAJ, CSÖKKENŐ"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "FEJLESZTŐ, NÖVEKVŐ"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "FEJLESZTŐ, CSÖKKENŐ"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "KIADÓ, NÖVEKVŐ"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "KIADÓ, CSÖKKENŐ"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "RENDSZER, NÖVEKVŐ"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "RENDSZER, CSÖKKENŐ"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "FÁJL LÉTREHOZÁS DÁTUMA, NÖVEKVŐ"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "FÁJL LÉTREHOZÁS DÁTUMA, CSÖKKENŐ"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "JÁTÉKIDŐ, NÖVEKVŐ"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "JÁTÉKIDŐ, CSÖKKENŐ"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "RENDSZER, MEGJELENÉSI DÁTUM, NÖVEKVŐ SORREND"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "RENDSZER, MEGJELENÉSI DÁTUM, CSÖKKENŐ SORREND"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "MEGJELENÉSI DÁTUM, RENDSZER, NÖVEKVŐ SORREND"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "MEGJELENÉSI DÁTUM, RENDSZER, CSÖKKENŐ SORREND"
+
+msgid "VIEW OPTIONS"
+msgstr "BEÁLLÍTÁSOK MEGTEKINTÉSE"
+
 msgid "NAVIGATION"
 msgstr "NAVIGÁCIÓ"
 
 msgid "RESET FILTERS"
 msgstr "SZŰRŐK VISSZAÁLLÍTÁSA"
 
+msgid "OTHER FILTERS"
+msgstr "EGYÉB SZŰRŐK"
+
 msgid "SELECT RANDOM GAME"
 msgstr "VÉLETLENSZERŰ JÁTÉK KIVÁLASZTÁSA"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "UGRÁS A BETŰVEL KEZDŐDŐ JÁTÉKHOZ"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -713,9 +1265,6 @@ msgstr "JÁTÉKOK RENDEZÉSE"
 msgid "COLLECTION"
 msgstr "GYŰJTEMÉNY"
 
-msgid "VIEW OPTIONS"
-msgstr "BEÁLLÍTÁSOK MEGTEKINTÉSE"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "JÁTÉKLISTA NÉZET"
 
@@ -724,6 +1273,12 @@ msgstr "TESTRESZABÁS MEGTEKINTÉSE"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "HALADÓ RENDSZER BEÁLLÍTÁSOK"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "DINAMIKUS GYŰJTEMÉNY"
+
+msgid "CUSTOM COLLECTION"
+msgstr "EGYÉNI GYŰJTEMÉNY"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "SZÖVEG SZERINTI SZŰRÉS"
@@ -764,6 +1319,21 @@ msgstr "DIAVETÍTÉSES KÉPERNYŐKÍMÉLŐ BEÁLLÍTÁSOK"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "DIAVETÍTÉSES KÉPERNYŐKÍMÉLŐ BEÁLLÍTÁSOK"
+
+msgid "VIEW GAME MANUAL"
+msgstr "JÁTÉK KÉZIKÖNYV MEGJELENÍTÉSE"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "JÁTÉK MAGAZIN MEGJELENÍTÉSE"
+
+msgid "VIEW GAME MAP"
+msgstr "JÁTÉK TÉRKÉP MEGJELENÍTÉSE"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "TELJES KÉPERNYŐS VIDEÓ MEGJELENÍTÉSE"
+
+msgid "VIEW GAME MEDIA"
+msgstr "JÁTÉK MÉDIATARTALMÁNAK MEGJELENÍTÉSE"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -829,6 +1399,18 @@ msgstr "BAL KAR NYOMÁS"
 msgid "RIGHT STICK PRESS"
 msgstr "JOBB BOT NYOMÁSA"
 
+msgid "PLAYER 1"
+msgstr "ELSŐ JÁTÉKOS"
+
+msgid "PLAYER 2"
+msgstr "MÁSODIK JÁTÉKOS"
+
+msgid "PLAYER 3"
+msgstr "HARMADIK JÁTÉKOS"
+
+msgid "PLAYER 4"
+msgstr "NEGYEDIK JÁTÉKOS"
+
 msgid "COMBINATIONS"
 msgstr "KOMBINÁCIÓK"
 
@@ -873,18 +1455,6 @@ msgstr "KOMBINÁCIÓS BILLENTYŰ MEGADÁSA"
 
 msgid "HOTKEY"
 msgstr "GYORSBILLENTYŰ"
-
-msgid "PLAYER 1"
-msgstr "ELSŐ JÁTÉKOS"
-
-msgid "PLAYER 2"
-msgstr "MÁSODIK JÁTÉKOS"
-
-msgid "PLAYER 3"
-msgstr "HARMADIK JÁTÉKOS"
-
-msgid "PLAYER 4"
-msgstr "NEGYEDIK JÁTÉKOS"
 
 msgid "HOTKEYS"
 msgstr "GYORSBILLENTYŰ"
@@ -1141,9 +1711,6 @@ msgstr "EZ A FUNKCIÓ LE VAN TILTVA, AMÍG A LEKÉRÉS FUT"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ÍRJA BE MOST A KÓDOT A FELOLDÁSHOZ"
 
-msgid "LANGUAGE"
-msgstr "NYELV"
-
 msgid "LANGUAGE (REGION)"
 msgstr "NYELV (RÉGIÓ)"
 
@@ -1299,6 +1866,18 @@ msgstr "CÍMKÉK"
 msgid "GENRES"
 msgstr "MŰFAJ"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "LEKÉRÉS"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "MENTÉS"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "TÖRLÉS"
+
 msgid "FAILED"
 msgstr "SIKERTELEN"
 
@@ -1413,12 +1992,37 @@ msgstr "EGYÉNI RELAY SZERVER"
 msgid "ALL"
 msgstr "ÖSSZES"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "OK"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} a {} softcore pontból"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} a {} hardcore pontból"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({}  {} -ból)"
+
+msgid "Softcore points"
+msgstr "Softcore pont"
+
+msgid "Points (hardcore)"
+msgstr "Pont (haladó)"
+
+msgid "Rank"
+msgstr "Rang"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "RÉSZLETEK MEGJELENÍTÉSE"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
-msgstr "RETROACHIEVEMENTS BEÁLLÍTÁSOK"
+msgid "RETROACHIEVEMENT SETTINGS"
+msgstr "RETROACHIEVEMENT BEÁLLÍTÁSOK"
 
 msgid "USERNAME"
 msgstr "FELHASZNÁLÓNÉV"
@@ -1426,8 +2030,11 @@ msgstr "FELHASZNÁLÓNÉV"
 msgid "PASSWORD"
 msgstr "JELSZÓ"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
-msgstr "RETROACHIEVEMENTS FELOLDÁS HANG"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
+msgstr "RETROACHIEVEMENT FELOLDÁS HANG"
+
+msgid "none"
+msgstr "egy sem"
 
 msgid "UNLOCK SOUND"
 msgstr "HANGOK ENGEDÉLYEZÉSE"
@@ -1435,8 +2042,8 @@ msgstr "HANGOK ENGEDÉLYEZÉSE"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "RETROACHIEVEMENTS BEJEGYZÉS MEGJELENÍTÉSE A FŐMENÜBEN"
 
-msgid "View your RetroAchievements stats right from the main menu!"
-msgstr "Tekintse meg RetroAchievements statisztikáit közvetlenül a főmenüből!"
+msgid "View your RetroAchievement stats right from the main menu!"
+msgstr "Tekintse meg RetroAchievement statisztikáit közvetlenül a főmenüből!"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "NEM LEHET AKTIVÁLNI A RETROACHIEVEMENTS-EKET:"
@@ -1461,10 +2068,6 @@ msgstr "AUTOMATIKUS MENTÉS"
 
 msgid "SAVESTATE MANAGER"
 msgstr "JÁTÉKÁLLÁS MENEDZSER"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "TÖRLÉS"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1597,6 +2200,10 @@ msgstr "KLIENS ID"
 msgid "CLIENT SECRET"
 msgstr "KLIENS JELSZÓ"
 
+#. Batocera: START
+msgid "start"
+msgstr "START"
+
 msgid "SHOW DATE TIME"
 msgstr "DÁTUM IDŐ MEGJELENÍTÉS"
 
@@ -1611,9 +2218,6 @@ msgstr "MARQUEE HASZNÁLATA JÁTÉK INFORMÁCIÓKÉNT"
 
 msgid "DECORATION SET USED"
 msgstr "VIDEÓ IDŐTARTAMA (MP)"
-
-msgid "none"
-msgstr "egy sem"
 
 msgid "systems"
 msgstr "rendszer"
@@ -1654,6 +2258,18 @@ msgstr "KI"
 
 msgid "Current setting"
 msgstr "Aktuális beállítás"
+
+msgid "automatic"
+msgstr "automatikus"
+
+msgid "basic"
+msgstr "alap"
+
+msgid "detailed"
+msgstr "kitejesztett"
+
+msgid "grid"
+msgstr "rács"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "A KONFIGURÁCIÓ SZERKESZTÉSE ELŐTT ALKALMAZNIA KELL A TÉMÁT"
@@ -1748,6 +2364,15 @@ msgstr "TÉMA LETÖLTŐ"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "VÁLASSZA KI A TELEPÍTENDŐ/ELTÁVOLÍTANDÓ TÉMÁKAT"
 
+msgid "All"
+msgstr "Összes"
+
+msgid "Installed"
+msgstr "Telepített"
+
+msgid "Available"
+msgstr "Elérhető"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' HOZZÁADVA A LETÖLTÉSI SORHOZ"
@@ -1812,6 +2437,9 @@ msgstr "NINCS WI-FI HÁLÓZAT"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "WI-FI HÁLÓZAT KERESÉSE"
 
+msgid "refresh"
+msgstr "frissítés"
+
 msgid "ACCOUNTS"
 msgstr "FIÓKOK"
 
@@ -1851,6 +2479,21 @@ msgstr "BIZTONSÁG"
 msgid "STORAGE"
 msgstr "TÁROLÓ"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "AUTOMATIKUS GYŰJTEMÉNY"
+
+msgid "PER GENRE"
+msgstr "MŰFAJ SZERINT"
+
+msgid "ARCADE SYSTEMS"
+msgstr "ARCADE RENDSZREK"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "SZERKESZTHETŐ GYŰJTEMÉNY"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "DINAMIKUS GYŰJTEMÉNY"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "BLUETOOTH-PADOK AUTOMATIKUS PÁROSÍTÁSA"
 
@@ -1872,6 +2515,9 @@ msgstr "NEM ÉRZÉKELHETŐ GLOBÁLIS GYORSBILLENTYŰ"
 
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr "TÖBB GLOBÁLIS GYORSBILLENTYŰ ÉRZÉKELVE"
+
+msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
+msgstr "NEM TALÁLHATÓ ESZKÖZ (JAMMASD, IPAC, ...)"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "FELHASZNÁLÓI FELÜLET BEÁLLÍTÁSAI"
@@ -1902,6 +2548,10 @@ msgstr "JÁTÉK FUTTATÁSA ELŐTT A BIOSOK ELLENŐRZÉSE"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "AUTOMATIKUS MENTÉS/BETÖLTÉS"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"Töltse be a legújabb játékállást a játék indításakor és mentse a játékállást a játékból való kilépéskor."
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "NÖVEKVŐ JÁTÉKÁLLÁS REKESZ"
@@ -2104,12 +2754,6 @@ msgstr "NINCS HIÁNYZÓ BIOS"
 msgid "Installed systems"
 msgstr "Telepített rendszerek"
 
-msgid "All"
-msgstr "Összes"
-
-msgid "refresh"
-msgstr "frissítés"
-
 msgid "FINISHED"
 msgstr "BEFEJEZVE"
 
@@ -2260,8 +2904,26 @@ msgstr "INTERNET ÁLLAPOTA"
 msgid "HOSTNAME"
 msgstr "HOSZTNÉV"
 
+msgid "ENABLE WIFI"
+msgstr "WIFI ENGEDÉLYEZÉSE"
+
+msgid "WIFI SSID"
+msgstr "WIFI SSID"
+
+msgid "WIFI KEY"
+msgstr "WIFI JELSZÓ"
+
+msgid "WIFI COUNTRY"
+msgstr "WIFI ORSZÁG"
+
 msgid "N/A"
 msgstr "Ismeretlen"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI ENGEDÉLYEZVE"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "WIFI BEÁLLÍTÁSI HIBA"
 
 msgid "SHADER SET"
 msgstr "SHADER VÁLASZTÁS"
@@ -2669,8 +3331,16 @@ msgstr "Betöltés…"
 msgid "INSTALLED"
 msgstr "Telepített"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr ""
+"Töltse be a legújabb mentési állapotot a játék indításakor, és mentse az állapotot a játékból való kilépéskor."
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "NYILVÁNOS WEBES API-HOZZÁFÉRÉS ENGEDÉLYEZÉSE"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "Publikus web hozzáférési API engedélyezve {} használatával"
 
 msgid "GO TO LETTER"
 msgstr "UGRÁS BETŰHÖZ"
@@ -2692,10 +3362,6 @@ msgstr "GYORS KERESÉS"
 
 msgid "CONFIGURATION"
 msgstr "KONFIGURÁCIÓ"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "KERESÉS"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2783,12 +3449,20 @@ msgstr "Utoljára játszva: "
 msgid "Times played: "
 msgstr "Játszott idő: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "JÁTÉK BEÁLLÍTÁSOK"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "ÁLLAPOTOK MENTÉSE"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "RENDSZER"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
 msgstr "JÁTÉKÁLLÁS MENTÉSE (TARTÁS)"
 
 #. Batocera: GAME OPTIONS (HOLD)
@@ -2798,10 +3472,6 @@ msgstr "JÁTÉKBEÁLLÍTÁSOK (TARTÁS)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "BEÁLLÍTÁSOK"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Kedvenc"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2823,6 +3493,30 @@ msgstr "VÁLASZT"
 msgid "unknown"
 msgstr "Ismeretlen"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} napja"
+msgstr[1] "{} napja"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} órája"
+msgstr[1] "{} órája"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} perce"
+msgstr[1] "{} perce"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} másodperce"
+msgstr[1] "{} másodperce"
+
 msgid "SELECT ALL"
 msgstr "ÖSSZES"
 
@@ -2838,6 +3532,15 @@ msgstr[1] "{} KIJELÖLVE"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "VÁLTOZTAT"
+
+msgid "accept"
+msgstr "elfogad"
+
+msgid "select all"
+msgstr "összes"
+
+msgid "select none"
+msgstr "semelyik"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2901,6 +3604,10 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "NYOMD {} MÁSODPERCIG A KIHAGYÁSHOZ"
 msgstr[1] "NYOMD {} MÁSODPERCIG A KIHAGYÁSHOZ"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "MÓDOSÍTÁSOK ELVETÉSE"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "VÁLTÁS NAGYBETŰ, KISBETŰ, SPECIÁLIS KÖZÖTT"
 
@@ -2912,10 +3619,6 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "SZÓKÖZ"
-
-#. Batocera: START
-msgid "start"
-msgstr "START"
 
 msgctxt "joystick"
 msgid "select"

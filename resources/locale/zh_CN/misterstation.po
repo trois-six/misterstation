@@ -136,9 +136,91 @@ msgstr "出现错误"
 msgid "QUIT"
 msgstr "退出"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "模拟器意外退出"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "错误的命令行参数"
+
+msgid "INVALID CONFIGURATION"
+msgstr "无效配置"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "未知模拟器"
+
+msgid "EMULATOR IS MISSING"
+msgstr "模拟器缺失"
+
+msgid "CORE IS MISSING"
+msgstr "核心缺失"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "未知错误"
+
+msgid "GENRE"
+msgstr "类型"
+
+msgid "FAMILY"
+msgstr "游戏家族"
+
+msgid "PLAYERS"
+msgstr "玩家数"
+
+msgid "TAG"
+msgstr "标签"
+
+msgid "RATING"
+msgstr "评分"
+
+msgid "YEAR"
+msgstr "年份"
+
+msgid "KIDGAME"
+msgstr "儿童游戏"
+
+msgid "HIDDEN"
+msgstr "隐藏"
+
+msgid "ALREADY PLAYED"
+msgstr "玩过的游戏"
+
+msgid "LANGUAGE"
+msgstr "语言"
+
+msgid "REGION"
+msgstr "区域"
+
+msgid "FAVORITES"
+msgstr "收藏"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "有成就的"
+
+msgid "VERTICAL"
+msgstr "竖屏"
+
+msgid "LIGHTGUN"
+msgstr "光枪"
+
+msgid "STEERING WHEEL"
+msgstr "方向盘"
+
+msgid "HAVING MEDIAS"
+msgstr "拥有媒体"
+
+msgid "MISSING MEDIAS"
+msgstr "缺少媒体"
+
+msgid "TRACKBALL"
+msgstr "轨迹球"
+
+msgid "SPINNER"
+msgstr "微调器"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "出版商/开发者"
 
 msgid "SEARCH"
 msgstr "搜索"
@@ -148,6 +230,347 @@ msgstr "正在校验游戏。是否停止?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "没有匹配的游戏。"
+
+#. Batocera: Name
+msgid "name"
+msgstr "名称"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "本游戏名称"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "排序名"
+
+msgid "enter game sort name"
+msgstr "输入游戏排序名称"
+
+#. Batocera: Description
+msgid "description"
+msgstr "描述"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "本游戏描述"
+
+#. Batocera: Image
+msgid "image"
+msgstr "图片"
+
+msgid "enter path to image"
+msgstr "输入图片路径"
+
+msgid "video"
+msgstr "游戏视频"
+
+msgid "enter path to video"
+msgstr "输入视频路径"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "广告牌（marquee）"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "输入LOGO路径"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "盒子"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "输入盒子路径"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "评分"
+
+msgid "enter rating"
+msgstr "输入评分"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "发行日期"
+
+msgid "enter release date"
+msgstr "输入发行日期"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "游戏开发商"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "此游戏开发商"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "发行商"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "此游戏发行商"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "游戏类型"
+
+msgid "enter game genre"
+msgstr "输入游戏类型"
+
+#. Batocera: Players
+msgid "players"
+msgstr "游玩人数"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "本游戏支持的游玩人数"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "收藏"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "加入收藏"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "隐藏"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "输入是否隐藏"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "儿童游戏"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "输入是否儿童游戏"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "游玩次数"
+
+msgid "enter number of times played"
+msgstr "输入游玩次数"
+
+msgid "enter last played date"
+msgstr "输入最后游玩时间"
+
+msgid "tags"
+msgstr "标签"
+
+msgid "emulator"
+msgstr "模拟器"
+
+msgid "core"
+msgstr "核心"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "同人作品"
+
+msgid "enter path to fan art"
+msgstr "输入同人作品路径"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "标题画面"
+
+msgid "enter path to title shot"
+msgstr "输入标题画面路径"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "手册"
+
+msgid "enter path to manual"
+msgstr "输入手册路径"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "杂志"
+
+msgid "enter path to magazine"
+msgstr "输入杂志路径"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "地图"
+
+msgid "enter path to map"
+msgstr "输入地图路径"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "遮罩（16:9）"
+
+msgid "enter path to bezel (16:9)"
+msgstr "输入遮罩（16:9）路径"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "卡带"
+
+msgid "enter path to cartridge"
+msgstr "输入卡带路径"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "替代包装盒封面"
+
+msgid "enter path to alt boxart"
+msgstr "输入替代包装盒封面路径"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "盒子背面"
+
+msgid "enter path to box background"
+msgstr "输入包装盒背面路径"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "转盘"
+
+msgid "enter path to wheel"
+msgstr "输入转盘文件路径"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "混合图"
+
+msgid "enter path to mix"
+msgstr "输入混合图路径"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "游戏所属合集"
+
+msgid "this game's game family"
+msgstr "本游戏所属合集"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "类型"
+
+msgid "enter game genres"
+msgstr "本游戏载体类型"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "游戏系统类型"
+
+msgid "this game's arcade system"
+msgstr "本游戏系统类型"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "CRC32值"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Crc32校验"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5值"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Md5校验"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "游戏时间"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "游戏总游玩时间（秒）"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "语言"
+
+msgid "this game's languages"
+msgstr "本游戏语种"
+
+#. Batocera: Region
+msgid "region"
+msgstr "区域"
+
+msgid "this game's region"
+msgstr "本游戏发行区域"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos哈希"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Cheevos校验和"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Cheevos游戏ID"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "Screenscraper游戏ID"
+
+#. Batocera: MultiDisk
+msgid "multidisk"
+msgstr "多光盘"
+
+msgid "HARDCORE MODE"
+msgstr "硬核模式"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr "禁用加载状态、倒带和作弊以获得更多点数。"
+
+msgid "LEADERBOARDS"
+msgstr "排行榜"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr "在高分榜和最佳时间排行榜上竞争（需要硬核模式）。"
+
+msgid "VERBOSE MODE"
+msgstr "详细模式"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr "在游戏启动时显示成就进度和其他通知。"
+
+msgid "RICH PRESENCE"
+msgstr "详细在线状态"
+
+msgid "ENCORE MODE"
+msgstr "安可模式"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "解锁的成就可以再次获得。"
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "自动截图"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "获得成就时自动截图。"
+
+msgid "CHALLENGE INDICATORS"
+msgstr "挑战标识"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr "在可以获得符合条件的成就时，在右下角显示图标。"
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "非官方成就"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "允许解锁非官方成就."
 
 msgid "PLEASE WAIT"
 msgstr "请稍候"
@@ -548,9 +971,6 @@ msgstr "常规"
 msgid "IN GAME ONLY"
 msgstr "仅在游戏中"
 
-msgid "HIDDEN"
-msgstr "隐藏"
-
 msgid "BORDER COLOR"
 msgstr "边框颜色"
 
@@ -707,6 +1127,14 @@ msgstr "启动"
 msgid "launch"
 msgstr "启动"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "从 {} 移除"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "添加到 {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "当前核心不兼容"
 
@@ -786,9 +1214,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "合辑"
 
-msgid "FAVORITES"
-msgstr "收藏"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "添加到自定义合辑…"
 
@@ -814,8 +1239,15 @@ msgstr "查看键盘映射信息"
 msgid "advanced game options"
 msgstr "高级游戏设置选项"
 
+msgid "go back"
+msgstr "返回"
+
 msgid "INPUT"
 msgstr "输入"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "搜索"
 
 msgid "Unknown"
 msgstr "未知"
@@ -835,17 +1267,138 @@ msgstr "搜索游戏"
 msgid "SYSTEMS"
 msgstr "游戏平台"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "文件名（升序）"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "文件名（降序）"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "评分（升序）"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "评分（降序）"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "游玩次数（升序）"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "游玩次数（降序）"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "最后游玩时间（升序）"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "最后游玩时间（降序）"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "玩家数量（升序）"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "玩家数量（降序）"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "发行日期（升序）"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "发行日期（降序）"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "类型（升序）"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "类型（降序）"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "开发商（升序）"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "开发商（降序）"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "发行商（升序）"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "发行商（降序）"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "系统（升序）"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "系统（降序）"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "文件创建日期，升序"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "文件创建日期，降序"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "游玩时长，升序"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "游玩时长，降序"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "游戏系统，发布年份，升序"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "游戏系统，发布年份，降序"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "发布年份、游戏系统、升序"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "发布年份、游戏系统、降序"
+
+msgid "VIEW OPTIONS"
+msgstr "视图选项"
+
 msgid "NAVIGATION"
 msgstr "导航"
 
 msgid "RESET FILTERS"
 msgstr "重置筛选"
 
+msgid "OTHER FILTERS"
+msgstr "其他筛选器"
+
 msgid "FILTER GAMELIST"
 msgstr "筛选游戏列表"
 
 msgid "SELECT RANDOM GAME"
 msgstr "随机选择游戏"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "跳转到以字母开头的游戏"
 
 msgid "JUMP TO ..."
 msgstr "跳转到..."
@@ -866,9 +1419,6 @@ msgstr "在此游戏合辑中添加/移除游戏"
 msgid "GET NEW RANDOM GAMES"
 msgstr "获取新的随机游戏"
 
-msgid "VIEW OPTIONS"
-msgstr "视图选项"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "游戏列表样式"
 
@@ -877,6 +1427,12 @@ msgstr "自定义视图"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "高级系统（模拟器）设置选项"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "动态合辑"
+
+msgid "CUSTOM COLLECTION"
+msgstr "自定义合辑"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "用文本筛选游戏"
@@ -960,6 +1516,21 @@ msgstr "屏保-随机视频"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "屏保-幻灯片设置"
+
+msgid "VIEW GAME MANUAL"
+msgstr "查看游戏手册"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "查看游戏杂志"
+
+msgid "VIEW GAME MAP"
+msgstr "查看游戏地图"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "查看全屏视频"
+
+msgid "VIEW GAME MEDIA"
+msgstr "查看游戏媒体"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -1049,6 +1620,18 @@ msgstr "左摇杆按下"
 msgid "RIGHT STICK PRESS"
 msgstr "右摇杆按下"
 
+msgid "PLAYER 1"
+msgstr "玩家1"
+
+msgid "PLAYER 2"
+msgstr "玩家2"
+
+msgid "PLAYER 3"
+msgstr "玩家3"
+
+msgid "PLAYER 4"
+msgstr "玩家4"
+
 msgid "COMBINATIONS"
 msgstr "组合键"
 
@@ -1093,18 +1676,6 @@ msgstr "增加组合键"
 
 msgid "HOTKEY"
 msgstr "热键"
-
-msgid "PLAYER 1"
-msgstr "玩家1"
-
-msgid "PLAYER 2"
-msgstr "玩家2"
-
-msgid "PLAYER 3"
-msgstr "玩家3"
-
-msgid "PLAYER 4"
-msgstr "玩家4"
 
 msgid "HOTKEYS"
 msgstr "热键"
@@ -1432,9 +2003,6 @@ msgstr "抓取器运行时此功能被禁用"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "请输入解锁密码"
 
-msgid "LANGUAGE"
-msgstr "语言"
-
 msgid "LANGUAGE (REGION)"
 msgstr "语言（地区）"
 
@@ -1600,6 +2168,18 @@ msgstr "标签"
 msgid "GENRES"
 msgstr "类型"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "抓取封面元数据"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "保存"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "删除"
+
 msgid "FAILED"
 msgstr "失败"
 
@@ -1738,12 +2318,37 @@ msgstr "所有数据"
 msgid "INCLUDE GAMES FROM"
 msgstr "包含游戏来源"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "确定"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} / {} 软核分数"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} / {} 硬核分数"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}%（{} / {}）"
+
+msgid "Softcore points"
+msgstr "软核分数"
+
+msgid "Points (hardcore)"
+msgstr "分数（硬核模式）"
+
+msgid "Rank"
+msgstr "评价等级"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "查看详细信息"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
-msgstr "RetroAchievements设置"
+msgid "RETROACHIEVEMENT SETTINGS"
+msgstr "RetroAchievement设置"
 
 msgid "USERNAME"
 msgstr "用户名"
@@ -1754,8 +2359,11 @@ msgstr "密码"
 msgid "WEB API KEY"
 msgstr "WEB API 密钥"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "成就解锁声音"
+
+msgid "none"
+msgstr "无"
 
 msgid "UNLOCK SOUND"
 msgstr "解锁声音"
@@ -1763,8 +2371,8 @@ msgstr "解锁声音"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "在主菜单中显示成就菜单项"
 
-msgid "View your RetroAchievements stats right from the main menu!"
-msgstr "从主菜单查看您的RetroAchievements统计数据！"
+msgid "View your RetroAchievement stats right from the main menu!"
+msgstr "从主菜单查看您的RetroAchievement统计数据！"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "无法激活RetroAchievements:"
@@ -1789,10 +2397,6 @@ msgstr "自动存档"
 
 msgid "SAVESTATE MANAGER"
 msgstr "存档管理器"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "删除"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1947,6 +2551,10 @@ msgstr "客户端密钥"
 msgid "HFSDB"
 msgstr "HFSDB"
 
+#. Batocera: START
+msgid "start"
+msgstr "开始"
+
 msgid "SHOW DATE TIME"
 msgstr "显示日期时间"
 
@@ -1961,9 +2569,6 @@ msgstr "使用悬浮蒙版图片作为游戏信息"
 
 msgid "DECORATION SET USED"
 msgstr "使用的装饰框"
-
-msgid "none"
-msgstr "无"
 
 msgid "systems"
 msgstr "系统"
@@ -2016,6 +2621,18 @@ msgstr "关闭"
 
 msgid "Current setting"
 msgstr "当前设置"
+
+msgid "automatic"
+msgstr "自动"
+
+msgid "basic"
+msgstr "基本列表"
+
+msgid "detailed"
+msgstr "详细列表"
+
+msgid "grid"
+msgstr "网格列表"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "在编辑其配置之前，先应用主题"
@@ -2109,6 +2726,15 @@ msgstr "主题下载"
 
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "选择要安装或删除的主题"
+
+msgid "All"
+msgstr "所有"
+
+msgid "Installed"
+msgstr "已安装"
+
+msgid "Available"
+msgstr "可用"
 
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
@@ -2210,6 +2836,9 @@ msgstr "未发现可用的WI-FI网络"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "正在查询WI-FI网络"
 
+msgid "refresh"
+msgstr "刷新"
+
 msgid "ACCOUNTS"
 msgstr "账户"
 
@@ -2264,6 +2893,21 @@ msgstr "日期和时间"
 msgid "UPDATES"
 msgstr "更新"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "自动归类合辑"
+
+msgid "PER GENRE"
+msgstr "所有种类"
+
+msgid "ARCADE SYSTEMS"
+msgstr "街机系统"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "可编辑合辑"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "动态合辑"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "自动配对蓝牙键盘"
 
@@ -2284,6 +2928,9 @@ msgstr "未检测到全局热键"
 
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr "检测到多个全局热键"
+
+msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
+msgstr "未找到设备 (JAMMASD, IPAC, ...)"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "用户界面设置"
@@ -2314,6 +2961,9 @@ msgstr "在启动游戏前检查BIOS"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "自动存档/读取"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr "在游戏启动时加载最新的存档，在退出游戏时保存存档。"
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "递增存档"
@@ -2511,12 +3161,6 @@ msgstr "未缺BIOS"
 msgid "Installed systems"
 msgstr "已安装的系统"
 
-msgid "All"
-msgstr "所有"
-
-msgid "refresh"
-msgstr "刷新"
-
 msgid "FINISHED"
 msgstr "已完成"
 
@@ -2667,8 +3311,26 @@ msgstr "网络状态"
 msgid "HOSTNAME"
 msgstr "主机名"
 
+msgid "ENABLE WIFI"
+msgstr "启用 WiFi"
+
+msgid "WIFI SSID"
+msgstr "WiFi 名称"
+
+msgid "WIFI KEY"
+msgstr "WiFi 密码"
+
+msgid "WIFI COUNTRY"
+msgstr "WIFI国家代码"
+
 msgid "N/A"
 msgstr "N/A"
+
+msgid "WIFI ENABLED"
+msgstr "WiFi 已启用"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "WiFi 配置错误"
 
 msgid "SHADER SET"
 msgstr "着色器集"
@@ -5174,11 +5836,18 @@ msgstr ""
 "LINUX 未更新；已安装的内容均未更改。\n"
 "{}"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr "在游戏启动时加载最新存档，在退出游戏时存档。"
+
 msgid "ENABLE WEB API"
 msgstr "启用 WEB API"
 
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "启用公共WEB API访问"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "允许使用{}访问公共页面 API（内网登陆操作）"
 
 msgid "WEB API TOKEN"
 msgstr "WEB API 令牌"
@@ -5223,10 +5892,6 @@ msgstr "快捷搜索"
 
 msgid "CONFIGURATION"
 msgstr "配置"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "搜索"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -5326,12 +5991,20 @@ msgstr "最后游玩时间: "
 msgid "Times played: "
 msgstr "游玩次数: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "游戏设置"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "存档槽"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "系统"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
 msgstr "存档（按住）"
 
 #. Batocera: GAME OPTIONS (HOLD)
@@ -5341,10 +6014,6 @@ msgstr "游戏设置（按住）"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "选项"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "收藏"
 
 msgid "search/random"
 msgstr "搜索/随机"
@@ -5374,6 +6043,26 @@ msgstr "选择"
 msgid "unknown"
 msgstr "未知"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} 天前"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} 小时前"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} 分钟前"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} 秒前"
+
 msgid "SELECT ALL"
 msgstr "全部选择"
 
@@ -5388,6 +6077,15 @@ msgstr[0] "{} 已选择"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "更改"
+
+msgid "accept"
+msgstr "接受"
+
+msgid "select all"
+msgstr "全部选择"
+
+msgid "select none"
+msgstr "全部不选"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -5509,6 +6207,10 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "长按 {}S 跳过"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "放弃更改"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "SHIFT键可切换大小写或特殊字符"
 
@@ -5520,10 +6222,6 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "空格"
-
-#. Batocera: START
-msgid "start"
-msgstr "开始"
 
 msgctxt "joystick"
 msgid "select"

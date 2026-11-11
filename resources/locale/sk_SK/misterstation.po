@@ -85,9 +85,91 @@ msgstr "Nastala chyba"
 msgid "QUIT"
 msgstr "Ukončiť"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "Emulátor sa nečakane ukončil"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "Zlé argumenty príkazového riadku"
+
+msgid "INVALID CONFIGURATION"
+msgstr "Neplatné nastavenie"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "Neznámy emulátor"
+
+msgid "EMULATOR IS MISSING"
+msgstr "Emulátor chýba"
+
+msgid "CORE IS MISSING"
+msgstr "Jadro chýba"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "Neznáma chyba"
+
+msgid "GENRE"
+msgstr "Žáner"
+
+msgid "FAMILY"
+msgstr "Rodina"
+
+msgid "PLAYERS"
+msgstr "Hráči"
+
+msgid "TAG"
+msgstr "Značka"
+
+msgid "RATING"
+msgstr "Hodnotenie"
+
+msgid "YEAR"
+msgstr "Rok"
+
+msgid "KIDGAME"
+msgstr "Detská hra"
+
+msgid "HIDDEN"
+msgstr "Skryté"
+
+msgid "ALREADY PLAYED"
+msgstr "Už hrané"
+
+msgid "LANGUAGE"
+msgstr "Jazyk"
+
+msgid "REGION"
+msgstr "Región"
+
+msgid "FAVORITES"
+msgstr "Obľúbené"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "Má úspechy"
+
+msgid "VERTICAL"
+msgstr "Zvislé"
+
+msgid "LIGHTGUN"
+msgstr "Svetelná pištoľ"
+
+msgid "STEERING WHEEL"
+msgstr "Volant"
+
+msgid "HAVING MEDIAS"
+msgstr "Majú médiá"
+
+msgid "MISSING MEDIAS"
+msgstr "Chýbajúce médiá"
+
+msgid "TRACKBALL"
+msgstr "Trackball"
+
+msgid "SPINNER"
+msgstr "Spinner"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "Vydavateľ/vývojár"
 
 msgid "SEARCH"
 msgstr "Hľadať"
@@ -97,6 +179,347 @@ msgstr "Beží hashovanie hry. Chcete ho zastaviť?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "Žiadne hry vyhovujúce kritériu."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Názov"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "názov tejto hry"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "Triediť meno"
+
+msgid "enter game sort name"
+msgstr "zadajte názov hry na triedenie"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Popis"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "popis tejto hry"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Obrázok"
+
+msgid "enter path to image"
+msgstr "zadajte cestu k obrázku"
+
+msgid "video"
+msgstr "video"
+
+msgid "enter path to video"
+msgstr "zadajte cestu k videu"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "Markíza"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "zadajte cestu k logu"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Krabica"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "zadajte cestu ku kabici"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Hodnotenie"
+
+msgid "enter rating"
+msgstr "zadajte hodnotenie"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Dátum vydania"
+
+msgid "enter release date"
+msgstr "zadajte dátum vydania"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Vývojár"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "zadajte vývojára hry"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Vydavateľ"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "zadajte vydavateľa hry"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Žáner"
+
+msgid "enter game genre"
+msgstr "zadajte žáner hry"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Hráčov"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "počet hráčov tejto hry"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Obľúbené"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "zadajte obľúbené"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "Skryté"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "zadať skryté"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Detská hra"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "zadajte detskú hru"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Počet hraní"
+
+msgid "enter number of times played"
+msgstr "zadajte počet hraní"
+
+msgid "enter last played date"
+msgstr "zadajte dátum poslednej hry"
+
+msgid "tags"
+msgstr "značky"
+
+msgid "emulator"
+msgstr "emulátor"
+
+msgid "core"
+msgstr "jadro"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "Fan art"
+
+msgid "enter path to fan art"
+msgstr "zadajte cestu k fanartu"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Titulná snímka"
+
+msgid "enter path to title shot"
+msgstr "zadajte cestu k titulnej snímke"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "Ručné"
+
+msgid "enter path to manual"
+msgstr "zadajte cestu k manuálu"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Časopis"
+
+msgid "enter path to magazine"
+msgstr "zadajte cestu k časopisu"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "Mapa"
+
+msgid "enter path to map"
+msgstr "zadajte cestu k mape"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "Okraj (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "zadajte cestu k okraju (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Kartridž"
+
+msgid "enter path to cartridge"
+msgstr "zadajte cestu ku kartridžu"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Alt BoxArt"
+
+msgid "enter path to alt boxart"
+msgstr "zadajte cestu k alt boxartu"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "Krabica z druhej strany"
+
+msgid "enter path to box background"
+msgstr "zadajte cestu k pozadiu krabice"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "Koliesko"
+
+msgid "enter path to wheel"
+msgstr "zadajte cestu ku koliesku"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Mix"
+
+msgid "enter path to mix"
+msgstr "zadajte cestu k mixu"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "Rodina hier"
+
+msgid "this game's game family"
+msgstr "rodina tejto hry"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "Žánre"
+
+msgid "enter game genres"
+msgstr "zadajte žánre hier"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "Arkádový systém"
+
+msgid "this game's arcade system"
+msgstr "arkádový systém tejto hry"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Crc32 kontrolný súčet"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "MD5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Kontrolný súčet md5"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Čas hry"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "ako dlho sa táto hra celkovo hrala (v sekundách)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Jazyky"
+
+msgid "this game's languages"
+msgstr "jazyk tejto hry"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Región"
+
+msgid "this game's region"
+msgstr "región tejto hry"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos hash"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Cheevos kontrolný súčet"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Cheevos ID hry"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "ID hry Screenscrapera"
+
+#. Batocera: MultiDisk
+msgid "multidisk"
+msgstr "MultiDisk"
+
+msgid "HARDCORE MODE"
+msgstr "Hardcore režim"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr "Zakázať načítavanie stavov, pretáčanie a cheaty pre viac bodov."
+
+msgid "LEADERBOARDS"
+msgstr "Rebríčky"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr "Súťažiť v bodových a časových rebríčkoch (vyžaduje hardcore)"
+
+msgid "VERBOSE MODE"
+msgstr "Podrobný režim"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr "Zobraziť postupy úspechov pri spustení hry a iné pripomienky."
+
+msgid "RICH PRESENCE"
+msgstr "Bohatá prítomnosť"
+
+msgid "ENCORE MODE"
+msgstr "Encore režim"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "Odomknuté úspechy sa dajú získať znova."
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "Automatická snímka"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "Automaticky urobiť snímku obrazovky pri získaní úspechu."
+
+msgid "CHALLENGE INDICATORS"
+msgstr "Indikátory výziev"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr "Zobrazí ikony v pravom dolnom rohu, ak sa dajú získať vhodné úspechy."
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "Neoficiálne úspechy"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "Povoliť odomknutie vlastných úspechov."
 
 msgid "PLEASE WAIT"
 msgstr "Prosím čakajte"
@@ -439,9 +862,6 @@ msgstr "Normálny"
 msgid "IN GAME ONLY"
 msgstr "Iba v hre"
 
-msgid "HIDDEN"
-msgstr "Skryté"
-
 msgid "BORDER COLOR"
 msgstr "Farba okraja"
 
@@ -567,6 +987,14 @@ msgstr "Spustiť"
 msgid "launch"
 msgstr "Spustiť"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "Odstrániť z {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "Pridať do {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "Aktuálne jadro nie je kompatibilné"
 
@@ -646,9 +1074,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "Kolekcie"
 
-msgid "FAVORITES"
-msgstr "Obľúbené"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "Pridať do vlastnej kolekcie…"
 
@@ -674,8 +1099,15 @@ msgstr "Zobraziť informáciu o tlačidle na klávesnicu"
 msgid "advanced game options"
 msgstr "Pokročilé voľby hry"
 
+msgid "go back"
+msgstr "späť"
+
 msgid "INPUT"
 msgstr "Vstup"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "Hľadať"
 
 msgid "Unknown"
 msgstr "Neznáme"
@@ -695,14 +1127,135 @@ msgstr "Nájsť hry"
 msgid "SYSTEMS"
 msgstr "Systémy"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "Názov súboru, vzostupne"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "Názov súboru, zostupne"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "Hodnotenie, vzostupne"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "Hodnotenie, zostupne"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "Čas hrania, vzostupne"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "Čas hrania, zostupne"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "Posledná hra, vzostupne"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "Posledná hra, zostupne"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "Počet hráčov, vzostupne"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "Počet hráčov, zostupne"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "Dátum vydania, vzostupne"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "Dátum vydania, zostupne"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "Žáner, vzostupne"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "Žáner, zostupne"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "Vývojár, vzostupne"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "Vývojár, zostupne"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "Vydavateľ, vzostupne"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "Vydavateľ, zostupne"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "Systém, vzostupne"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "Systém, zostupne"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "Dátum vystvorenia súboru, vzostupne"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "Dátum vystvorenia súboru, zostupne"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "Čas hry, vzostupne"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "Čas hry, zostupne"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "Systém, rok vydania, vzostupne"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "Systém, rok vydania, zostupne"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "Rok vydania, systém, vzostupne"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "Rok vydania, systém, zostupne"
+
+msgid "VIEW OPTIONS"
+msgstr "Zobraziť voľby"
+
 msgid "NAVIGATION"
 msgstr "Navigácia"
 
 msgid "RESET FILTERS"
 msgstr "Obnoviť filtre"
 
+msgid "OTHER FILTERS"
+msgstr "Iné filtre"
+
 msgid "SELECT RANDOM GAME"
 msgstr "Vybrať náhodnú hru"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "Skočiť na hru začínajúcu na písmeno"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -714,9 +1267,6 @@ msgstr "Zoradiť podľa hier"
 msgid "COLLECTION"
 msgstr "Kolekcia"
 
-msgid "VIEW OPTIONS"
-msgstr "Zobraziť voľby"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "Štýl zobrazenia zoznamu hier"
 
@@ -725,6 +1275,12 @@ msgstr "Zobraziť prispôsobenie"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "Pokročilé voľby systému"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "Dynamická kolekcia"
+
+msgid "CUSTOM COLLECTION"
+msgstr "Vlastná kolekcia"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "Filtrovať hry podľa textu"
@@ -765,6 +1321,21 @@ msgstr "Nastavenia obrázkového šetriča obrazovky"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "Nastavenia obrázkového šetriča obrazovky"
+
+msgid "VIEW GAME MANUAL"
+msgstr "Zobraziť manuál hry"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "Zobraziť herný časopis"
+
+msgid "VIEW GAME MAP"
+msgstr "Zobraziť mapu hry"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "Zobraziť plné video"
+
+msgid "VIEW GAME MEDIA"
+msgstr "Zobraziť médiá hry"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -830,6 +1401,18 @@ msgstr "Stlačenie ľavej páčky"
 msgid "RIGHT STICK PRESS"
 msgstr "Stlačenie pravej páčky"
 
+msgid "PLAYER 1"
+msgstr "Hráč 1"
+
+msgid "PLAYER 2"
+msgstr "Hráč 2"
+
+msgid "PLAYER 3"
+msgstr "Hráč 3"
+
+msgid "PLAYER 4"
+msgstr "Hráč 4"
+
 msgid "COMBINATIONS"
 msgstr "Kombinácie"
 
@@ -874,18 +1457,6 @@ msgstr "Pridať klávesu kombinácie"
 
 msgid "HOTKEY"
 msgstr "Hotkey"
-
-msgid "PLAYER 1"
-msgstr "Hráč 1"
-
-msgid "PLAYER 2"
-msgstr "Hráč 2"
-
-msgid "PLAYER 3"
-msgstr "Hráč 3"
-
-msgid "PLAYER 4"
-msgstr "Hráč 4"
 
 msgid "HOTKEYS"
 msgstr "Hotkeys"
@@ -1152,9 +1723,6 @@ msgstr "Táto funkcia je nedostupná počas behu vyhľadávača"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "Zadajte teraz kód na odomknutie"
 
-msgid "LANGUAGE"
-msgstr "Jazyk"
-
 msgid "LANGUAGE (REGION)"
 msgstr "Jazyk (región)"
 
@@ -1311,6 +1879,18 @@ msgstr "Značky"
 msgid "GENRES"
 msgstr "Žánre"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "Vyhľadať"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "Uložiť"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "Vymazať"
+
 msgid "FAILED"
 msgstr "Zlyhalo"
 
@@ -1425,11 +2005,36 @@ msgstr "Vlastný relay server"
 msgid "ALL"
 msgstr "Všetko"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "OK"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} z {} softcore bodov"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} z {} hardcore bodov"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} z {})"
+
+msgid "Softcore points"
+msgstr "Softcore body"
+
+msgid "Points (hardcore)"
+msgstr "Body (hardcore)"
+
+msgid "Rank"
+msgstr "Hodnosť"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "Zobraziť podrobnosti"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
+msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "Nastavenia Retroachievements"
 
 msgid "USERNAME"
@@ -1438,8 +2043,11 @@ msgstr "Meno používateľa"
 msgid "PASSWORD"
 msgstr "Heslo"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
-msgstr "RetroAchievements odomknúť zvuk"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
+msgstr "RetroAchievement odomknúť zvuk"
+
+msgid "none"
+msgstr "žiadne"
 
 msgid "UNLOCK SOUND"
 msgstr "Odomknúť zvuk"
@@ -1447,8 +2055,8 @@ msgstr "Odomknúť zvuk"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "Zobraziť položku Retroachievements v hlavnej ponuke"
 
-msgid "View your RetroAchievements stats right from the main menu!"
-msgstr "Zobraziť vaše RetroAchievements štatistiky z hlavnej ponuky!"
+msgid "View your RetroAchievement stats right from the main menu!"
+msgstr "Zobraziť vaše RetroAchievement štatistiky z hlavnej ponuky!"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "Nemôžem aktivovať RetroAchievementy:"
@@ -1473,10 +2081,6 @@ msgstr "Automaticky uložiť"
 
 msgid "SAVESTATE MANAGER"
 msgstr "Správca uložených stavov"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "Vymazať"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1609,6 +2213,10 @@ msgstr "ID klienta"
 msgid "CLIENT SECRET"
 msgstr "Heslo klienta"
 
+#. Batocera: START
+msgid "start"
+msgstr "Spustiť"
+
 msgid "SHOW DATE TIME"
 msgstr "Zobraziť dátum a čas"
 
@@ -1623,9 +2231,6 @@ msgstr "Zobraziť markízu ako info o hre"
 
 msgid "DECORATION SET USED"
 msgstr "Použitá sada dekorácií"
-
-msgid "none"
-msgstr "žiadne"
 
 msgid "systems"
 msgstr "systémy"
@@ -1666,6 +2271,18 @@ msgstr "Vypnuté"
 
 msgid "Current setting"
 msgstr "Aktuálne nastavenie"
+
+msgid "automatic"
+msgstr "automaticky"
+
+msgid "basic"
+msgstr "základné"
+
+msgid "detailed"
+msgstr "podrobné"
+
+msgid "grid"
+msgstr "mriežka"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "Musíte použiť tému pred úpravou jej konfigurácie"
@@ -1760,6 +2377,15 @@ msgstr "Sťahovač tém"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "Vyberte témy na inštaláciu/odstránenie"
 
+msgid "All"
+msgstr "Všetko"
+
+msgid "Installed"
+msgstr "Nainštalované"
+
+msgid "Available"
+msgstr "Dostupné"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' pridané do fronty sťahovania"
@@ -1824,6 +2450,9 @@ msgstr "Nenašli sa žiadne Wi-Fi siete"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "Hľadám Wi-Fi siete"
 
+msgid "refresh"
+msgstr "obnoviť"
+
 msgid "ACCOUNTS"
 msgstr "Účty"
 
@@ -1863,6 +2492,21 @@ msgstr "Zabezpečenie"
 msgid "STORAGE"
 msgstr "Úložisko"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "Automatické kolekcie"
+
+msgid "PER GENRE"
+msgstr "Podľa žánru"
+
+msgid "ARCADE SYSTEMS"
+msgstr "Arkádové systémy"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "Editovateľké kolekcie"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "Dynamické kolekcie"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "Spárovať Bluetooth ovládače automaticky"
 
@@ -1883,6 +2527,9 @@ msgstr "Nezistil sa globálny hotkey"
 
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr "Zistil sa viac ako jeden globálny hotkey"
+
+msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
+msgstr "Nenašlo sa zariadenie (JammaSD, IPAC)"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "Nastavenia užívateľského rozhrania"
@@ -1913,6 +2560,10 @@ msgstr "Skontrolovať BIOS súbory pred spustením hry"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "Automaticky uložiť/načítať"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"Načítať posledný uložený stav pri spustení hry a uložiť stav pri ukončení hry."
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "Inkrementálne stavy uloženia"
@@ -2113,12 +2764,6 @@ msgstr "Žiadny chýbajúci BIOS"
 msgid "Installed systems"
 msgstr "Nainštalované systémy"
 
-msgid "All"
-msgstr "Všetko"
-
-msgid "refresh"
-msgstr "obnoviť"
-
 msgid "FINISHED"
 msgstr "Ukončené"
 
@@ -2269,8 +2914,26 @@ msgstr "Stav internetu"
 msgid "HOSTNAME"
 msgstr "Názov hostiteľa"
 
+msgid "ENABLE WIFI"
+msgstr "Povoliť Wi-Fi"
+
+msgid "WIFI SSID"
+msgstr "Názov siete"
+
+msgid "WIFI KEY"
+msgstr "Wi-Fi heslo"
+
+msgid "WIFI COUNTRY"
+msgstr "Krajina WIFI"
+
 msgid "N/A"
 msgstr "N/A"
+
+msgid "WIFI ENABLED"
+msgstr "Wi-Fi povolené"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "Chyba konfigurácie Wi-Fi"
 
 msgid "SHADER SET"
 msgstr "Sada shaderov"
@@ -2676,8 +3339,16 @@ msgstr "Načítavam…"
 msgid "INSTALLED"
 msgstr "Nainštalované"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr ""
+"Načítať najnovší uložený stav pri spustení hry a uložiť stav pri ukočení hry."
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "Povoliť verejný prístup cez webové API"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "Povoliť verejné webové API pomocou {}"
 
 msgid "GO TO LETTER"
 msgstr "Prejsť na písmeno"
@@ -2699,10 +3370,6 @@ msgstr "Rýchle hľadanie"
 
 msgid "CONFIGURATION"
 msgstr "Nastavenie"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "Hľadať"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2791,12 +3458,20 @@ msgstr "Naposledy hrané: "
 msgid "Times played: "
 msgstr "Počet hraní: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "Herné voľby"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "Uložené pozície"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "Systém"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
 msgstr "Uložiť stavy (podržať)"
 
 #. Batocera: GAME OPTIONS (HOLD)
@@ -2806,10 +3481,6 @@ msgstr "Herné voľby (držať)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "Voľby"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Obľúbené"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2831,6 +3502,34 @@ msgstr "Vybrať"
 msgid "unknown"
 msgstr "Neznáme"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "pred {} dňom"
+msgstr[1] "pred {} dňami"
+msgstr[2] "pred {} dňami"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "pred {} hodinou"
+msgstr[1] "pred {} hodinami"
+msgstr[2] "pred {} hodinami"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "Pred {} minútou"
+msgstr[1] "Pred {} minútami"
+msgstr[2] "Pred {} minútami"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "Pred {} sekundou"
+msgstr[1] "Pred {} sekundami"
+msgstr[2] "Pred {} sekundami"
+
 msgid "SELECT ALL"
 msgstr "Vybrať všetko"
 
@@ -2847,6 +3546,15 @@ msgstr[2] "{} vybraných"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "Zmeniť"
+
+msgid "accept"
+msgstr "prijať"
+
+msgid "select all"
+msgstr "vybrať všetko"
+
+msgid "select none"
+msgstr "zrušiť výber"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2912,6 +3620,10 @@ msgstr[0] "Podržte {}S na preskočenie"
 msgstr[1] "Podržte {}S na preskočenie"
 msgstr[2] "Podržte {}S na preskočenie"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "Zahodiť zmeny"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "Zdvih pre horný, dolný a špeciálny"
 
@@ -2923,10 +3635,6 @@ msgstr "Shift"
 
 msgid "SPACE"
 msgstr "Medzera"
-
-#. Batocera: START
-msgid "start"
-msgstr "Spustiť"
 
 msgctxt "joystick"
 msgid "select"

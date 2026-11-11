@@ -70,6 +70,40 @@ msgstr "DIGWYDDODD GWALL"
 msgid "QUIT"
 msgstr "GADAEL"
 
+msgid "GENRE"
+msgstr "GENRE"
+
+msgid "PLAYERS"
+msgstr "CHWARAEWYR"
+
+msgid "RATING"
+msgstr "MARCIAU SÊR"
+
+msgid "YEAR"
+msgstr "BLWYDDYN"
+
+msgid "KIDGAME"
+msgstr "GÊM PLANT"
+
+#. Batocera: Hidden
+msgid "HIDDEN"
+msgstr "Cudd"
+
+msgid "ALREADY PLAYED"
+msgstr "WEDI CHWARAE"
+
+msgid "LANGUAGE"
+msgstr "IAITH"
+
+msgid "REGION"
+msgstr "RHANBARTH"
+
+msgid "FAVORITES"
+msgstr "FFEFRYNNAU"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "GYDA CYFLAWNIADAU"
+
 msgid "SEARCH"
 msgstr "CHWILIO"
 
@@ -78,6 +112,235 @@ msgstr "HASHIO GÊM YN RHEDEG. A YDYCH AM EI STOPIO?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "DIM GEMAU SY'N FFITIO'R MEINI PRAWF YNA."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Enw"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Disgrifiad"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Delwedd"
+
+msgid "enter path to image"
+msgstr "gosod llwybr i'r ddelwedd"
+
+msgid "video"
+msgstr "fideo"
+
+msgid "enter path to video"
+msgstr "gosod llwybr i'r fideo"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "MARQUEE"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "gosod llwybr i'r logo"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Bocs"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "gosod llwybr i'r bocs"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Marciau sêr"
+
+msgid "enter rating"
+msgstr "gosod marciau sêr"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Dyddiad rhyddhau"
+
+msgid "enter release date"
+msgstr "gosod dyddiad rhyddhau"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Datblygwr"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Cyhoeddwr"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Genre"
+
+msgid "enter game genre"
+msgstr "gosod genre gemau"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Chwaraewyr"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Ffefryn"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "gosod ffefryn"
+
+#. Batocera: Hidden
+msgid "hidden"
+msgstr "Cudd"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "gosod cuddio"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Gêm plant"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "gosod gêm plant"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Cyfrif chwarae"
+
+msgid "enter number of times played"
+msgstr "gosod nifer o weithiau chwaraewyd"
+
+msgid "enter last played date"
+msgstr "gosod dyddiad chwaraewyd olaf"
+
+msgid "emulator"
+msgstr "efelychwr"
+
+msgid "core"
+msgstr "craidd"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "CELF FFAN"
+
+msgid "enter path to fan art"
+msgstr "gosod llwybr i'r celf ffan"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Ciplun Teitl"
+
+msgid "enter path to title shot"
+msgstr "gosod llwybr i'r ciplun teitl"
+
+#. Batocera: Manual
+msgid "manual"
+msgstr "Llawlyfr"
+
+msgid "enter path to manual"
+msgstr "gosod llwybr i'r llawlyfr"
+
+#. Batocera: Map
+msgid "map"
+msgstr "Map"
+
+msgid "enter path to map"
+msgstr "gosod llwybr i'r map"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Cetrisen"
+
+msgid "enter path to cartridge"
+msgstr "gosod llwybr i'r cetris"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "CelfBocs Arall"
+
+msgid "enter path to alt boxart"
+msgstr "gosod llwybr i celfbocs arall"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "OLWYN"
+
+msgid "enter path to wheel"
+msgstr "gosod llwybr i'r olwyn"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Cymysgedd"
+
+msgid "enter path to mix"
+msgstr "gosod llwybr i'r cymysgedd"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "System arcêd"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Crc32 checksum"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Md5 checksum"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Amser chwarae"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "cyfanswm yr amser (eiliadau) chwaraewyd o'r gêm"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Ieithoedd"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Rhanbarth"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Hash Cheevos"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Checksum Cheevos"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "ID Gêm Cheevo"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "ID Gêm Screenscraper"
+
+msgid "HARDCORE MODE"
+msgstr "MODD CRAIDD CALED"
+
+msgid "LEADERBOARDS"
+msgstr "BYRDDAU ARWAIN"
+
+msgid "VERBOSE MODE"
+msgstr "MODD VERBOSE"
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "SGRINLUN AWTOMATIG"
 
 msgid "PLEASE WAIT"
 msgstr "ARHOSWCH OS GWELWCH YN DDA"
@@ -247,10 +510,6 @@ msgstr "DANGOS GWEITHGARWCH RHEOLYDD"
 msgid "AUTO"
 msgstr "AWTO"
 
-#. Batocera: Hidden
-msgid "HIDDEN"
-msgstr "Cudd"
-
 #. Batocera: Unknown
 msgid "UNKNOWN"
 msgstr "Anhysbys"
@@ -330,6 +589,14 @@ msgstr "Lansio"
 msgid "launch"
 msgstr "Lansio"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "DIDDYMU O {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "YCHWANEGU I {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "NID YW CRAIDD PRESENNOL YN GYMWYS"
 
@@ -364,9 +631,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "CASGLIADAU"
 
-msgid "FAVORITES"
-msgstr "FFEFRYNNAU"
-
 msgid "DELETE COLLECTION"
 msgstr "DILEU CASGLIAD"
 
@@ -389,8 +653,15 @@ msgstr "GWELD GWYBODAETH PAD I ALWEDDFWRDD"
 msgid "advanced game options"
 msgstr "OPSIYNAU GÊM UWCH"
 
+msgid "go back"
+msgstr "mynd yn ôl"
+
 msgid "INPUT"
 msgstr "MEWNBWN"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CHWILIO"
 
 msgid "Unknown"
 msgstr "Anhysbys"
@@ -410,11 +681,113 @@ msgstr "FFEINDIO GEMAU"
 msgid "SYSTEMS"
 msgstr "SYSTEMAU"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "ENW FFEILIAU, ESGYNNOL"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "ENW FFEILIAU DISGYNNOL"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "MARCIAU SÊR, ESGYNNOL"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "MARCIAU SÊR, DISGYNNOL"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "NIFER O WEITHIAU CHWARAEWYD, ESGYNNOL"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "NIFER O WEITHIAU CHWARAEWYD, DISGYNNOL"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "CHWARAEWYD DIWETHAF, ESGYNNOL"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "CHWARAE DIWETHAF, DISGYNNOL"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "NIFE O CHWARAEWYR, ESGYNNOL"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "NIFE O CHWARAEWYR, DISGYNNOL"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "DYDDIAD RHYDDHAU, ESGYNNOL"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "DYDDIAD RHYDDHAU, DISGYNNOL"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "GENRE, ESGYNNOL"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "GENRE, DISGYNNOL"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "DATBLYGWR, ESGYNNOL"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "DATBLYGWR, DISGYNNOL"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "CYHOEDDWR, ESGYNNOL"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "CYHOEDDWR, DISGYNNOL"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "SYSTEM, ESGYNNOL"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "SYSTEM, DISGYNNOL"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "DYDDIAD CREU FFEIL, ESGYNNOL"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "DYDDIAD CREU FFEIL, DISGYNNOL"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "AMSER GÊM, ESGYNNOL"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "AMSER GÊM, DISGYNNOL"
+
+msgid "VIEW OPTIONS"
+msgstr "GWELD OPSIYNAU"
+
 msgid "NAVIGATION"
 msgstr "MORDWYO"
 
 msgid "RESET FILTERS"
 msgstr "AILOSOD FFILTRAU"
+
+msgid "OTHER FILTERS"
+msgstr "FFILTRAU ERAILL"
 
 msgid "SELECT RANDOM GAME"
 msgstr "DEWIS GÊM AR HAP"
@@ -428,9 +801,6 @@ msgstr "TREFNU GEMAU GAN"
 
 msgid "COLLECTION"
 msgstr "CASGLIAD"
-
-msgid "VIEW OPTIONS"
-msgstr "GWELD OPSIYNAU"
 
 msgid "GAMELIST VIEW STYLE"
 msgstr "GOLWG STEIL RHESTR GEMAU"
@@ -478,6 +848,12 @@ msgstr "GOSODIADAU SIOE SLEID ARBEDYDD SGRIN"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "GOSODIADAU SIOE SLEID ARBEDYDD SGRIN"
 
+msgid "VIEW GAME MANUAL"
+msgstr "GWELD LLAWLYFR Y GÊM"
+
+msgid "VIEW GAME MAP"
+msgstr "GWELD MAP Y GÊM"
+
 #. Batocera: ZOOM
 msgid "zoom"
 msgstr "CHWYDDO"
@@ -491,6 +867,18 @@ msgstr "DECHRAU"
 
 msgid "SELECT"
 msgstr "DETHOL"
+
+msgid "PLAYER 1"
+msgstr "CHWARAEWR 1"
+
+msgid "PLAYER 2"
+msgstr "CHWARAEWR 2"
+
+msgid "PLAYER 3"
+msgstr "CHWARAEWR 3"
+
+msgid "PLAYER 4"
+msgstr "CHWARAEWR 4"
 
 msgid "COMBINATIONS"
 msgstr "CYFUNIADAU"
@@ -536,18 +924,6 @@ msgstr "YCHWANEGU ALLWEDD CYFUNO"
 
 msgid "HOTKEY"
 msgstr "BYSELL FRYS"
-
-msgid "PLAYER 1"
-msgstr "CHWARAEWR 1"
-
-msgid "PLAYER 2"
-msgstr "CHWARAEWR 2"
-
-msgid "PLAYER 3"
-msgstr "CHWARAEWR 3"
-
-msgid "PLAYER 4"
-msgstr "CHWARAEWR 4"
 
 msgid "MENU"
 msgstr "DEWISLEN"
@@ -687,9 +1063,6 @@ msgstr "CAU LAWR SYSTEM GO IAWN?"
 msgid "SHUTDOWN SYSTEM"
 msgstr "CAU LAWR SYSTEM"
 
-msgid "LANGUAGE"
-msgstr "IAITH"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "TRAWSNEWIDIAD LANSIO GÊM"
 
@@ -757,6 +1130,18 @@ msgstr "DEWIS"
 msgid "EDIT METADATA"
 msgstr "GOLYGU METADATA"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "CRAFU"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "ARBED"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "DILEU"
+
 msgid "FAILED"
 msgstr "METHU"
 
@@ -808,6 +1193,17 @@ msgstr "MYNEGAI GÊM"
 msgid "USE RELAY SERVER"
 msgstr "DEFNYDDIO GWEINYDD RELAY"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "IAWN"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} of {})"
+
+msgid "Rank"
+msgstr "Rheng"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "GWELD MANYLION"
@@ -818,15 +1214,14 @@ msgstr "ENW DEFNYDDIWR"
 msgid "PASSWORD"
 msgstr "CYFINAIR"
 
+msgid "none"
+msgstr "dim"
+
 msgid "START NEW GAME"
 msgstr "DECHRAU GÊM NEWYDD"
 
 msgid "AUTO SAVE"
 msgstr "ARBED AWTO"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "DILEU"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -880,11 +1275,12 @@ msgstr "Map"
 msgid "MANUAL"
 msgstr "Llawlyfr"
 
+#. Batocera: START
+msgid "start"
+msgstr "DECHRAU"
+
 msgid "USE MARQUEE AS GAME INFO"
 msgstr "DEFNYDDIWCH MARQUEE FEL GWYBODAETH GÊM"
-
-msgid "none"
-msgstr "dim"
 
 msgid "systems"
 msgstr "systemau"
@@ -911,6 +1307,18 @@ msgstr "YMLAEN"
 
 msgid "OFF"
 msgstr "BANT"
+
+msgid "automatic"
+msgstr "awtomatig"
+
+msgid "basic"
+msgstr "syml"
+
+msgid "detailed"
+msgstr "manwl"
+
+msgid "grid"
+msgstr "grid"
 
 msgid "GAMELIST STYLE"
 msgstr "STEIL RHESTR GEMAU"
@@ -1003,6 +1411,10 @@ msgstr "HEB FFEINDIO RHWYDWEITHIAU WI-FI"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "CHWILIO RHWYDWEITHIAU WI-FI"
 
+#. Batocera: REFRESH
+msgid "refresh"
+msgstr "ADNEWYDDU"
+
 msgid "SHOW CLOCK"
 msgstr "DANGOS CLOC"
 
@@ -1029,6 +1441,18 @@ msgstr "DIOGELWCH"
 
 msgid "STORAGE"
 msgstr "STORFA"
+
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "CASGLIADAU AWTOMATIG"
+
+msgid "ARCADE SYSTEMS"
+msgstr "SYSTEMAU ARCÊD"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "CASGLIADAU SYDD GALLU CAEL EI GOLYGU"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "CASGLIADAU DYNAMIG"
 
 #. Batocera: default
 msgid "DEFAULT"
@@ -1115,10 +1539,6 @@ msgstr "DIDDYMU"
 msgid "NO MISSING BIOS"
 msgstr "DIM BIOS AR GOLL"
 
-#. Batocera: REFRESH
-msgid "refresh"
-msgstr "ADNEWYDDU"
-
 msgid "FINISHED"
 msgstr "GORFFENEDIG"
 
@@ -1181,6 +1601,21 @@ msgstr "STATWS RHYNGRWYD"
 
 msgid "HOSTNAME"
 msgstr "ENW HOST"
+
+msgid "ENABLE WIFI"
+msgstr "GALLUOGI WIFI"
+
+msgid "WIFI SSID"
+msgstr "SSID WIFI"
+
+msgid "WIFI KEY"
+msgstr "ALLWEDD WIFI"
+
+msgid "WIFI ENABLED"
+msgstr "GALLUOGI WIFI"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "GWALL TRAWSWEDDU WIFI"
 
 msgid "SHADER SET"
 msgstr "SET CYSGODYDD"
@@ -1315,10 +1750,6 @@ msgstr "CHWILIO CYFLYM"
 msgid "CONFIGURATION"
 msgstr "FFURFWEDDIAD"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "CHWILIO"
-
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
 msgid_plural "{} GAMES AVAILABLE"
@@ -1391,6 +1822,10 @@ msgstr "Chwaraewyd olaf: "
 msgid "Times played: "
 msgstr "Nifer o weithiau chwaraewyd: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "OPSIYNAU GÊM"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "SYSTEM"
@@ -1399,16 +1834,52 @@ msgstr "SYSTEM"
 msgid "options"
 msgstr "OPSIYNAU"
 
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Ffefryn"
-
 msgid "CHOOSE"
 msgstr "DEWIS"
 
 #. Batocera: Unknown
 msgid "unknown"
 msgstr "Anhysbys"
+
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} diwrnod yn ôl"
+msgstr[1] "{} diwrnod yn ôl"
+msgstr[2] "{} diwrnodau yn ôl"
+msgstr[3] "{} diwrnodau yn ôl"
+msgstr[4] "{} diwrnodau yn ôl"
+msgstr[5] "{} diwrnodau yn ôl"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} awr yn ôl"
+msgstr[1] "{} awr yn ôl"
+msgstr[2] "{} oriau yn ôl"
+msgstr[3] "{} oriau yn ôl"
+msgstr[4] "{} oriau yn ôl"
+msgstr[5] "{} oriau yn ôl"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} munud yn ôl"
+msgstr[1] "{} munud yn ôl"
+msgstr[2] "{} munudau yn ôl"
+msgstr[3] "{} munudau yn ôl"
+msgstr[4] "{} munudau yn ôl"
+msgstr[5] "{} munudau yn ôl"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} eiliad yn ôl"
+msgstr[1] "{} eiliad yn ôl"
+msgstr[2] "{} eiliadau yn ôl"
+msgstr[3] "{} eiliadau yn ôl"
+msgstr[4] "{} eiliadau yn ôl"
+msgstr[5] "{} eiliadau yn ôl"
 
 msgid "SELECT ALL"
 msgstr "DEWIS Y CYFAN"
@@ -1429,6 +1900,15 @@ msgstr[5] "{} WEDI DEWIS"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "NEWID"
+
+msgid "accept"
+msgstr "derbyn"
+
+msgid "select all"
+msgstr "dewis y cyfan"
+
+msgid "select none"
+msgstr "dewiswch dim"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -1489,6 +1969,10 @@ msgstr[3] "DAL AM {} EILIADAU I SGIPIO"
 msgstr[4] "DAL AM {} EILIADAU I SGIPIO"
 msgstr[5] "DAL AM {} EILIADAU I SGIPIO"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "TAFLU NEWIDIADAU"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "SHIFT AM UCHAF, ISEL, AC ARBENNIG"
 
@@ -1500,7 +1984,3 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "GOFOD"
-
-#. Batocera: START
-msgid "start"
-msgstr "DECHRAU"

@@ -85,9 +85,91 @@ msgstr "WYSTĄPIŁ BŁĄD"
 msgid "QUIT"
 msgstr "WYJDŹ"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "EMULATOR NIEOCZEKIWANIE ZAKOŃCZYŁ DZIAŁANIE"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "NIEPRAWIDŁOWE ARGUMENTY WIERSZA POLECEŃ"
+
+msgid "INVALID CONFIGURATION"
+msgstr "NIEPRAWIDŁOWA KONFIGURACJA"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "NIEZNANY EMULATOR"
+
+msgid "EMULATOR IS MISSING"
+msgstr "BRAK EMULATORA"
+
+msgid "CORE IS MISSING"
+msgstr "BRAK JĄDRA EMULATORA"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "NIEZNANY BŁĄD"
+
+msgid "GENRE"
+msgstr "GATUNEK"
+
+msgid "FAMILY"
+msgstr "RODZINA"
+
+msgid "PLAYERS"
+msgstr "GRACZY"
+
+msgid "TAG"
+msgstr "TAG"
+
+msgid "RATING"
+msgstr "OCENA"
+
+msgid "YEAR"
+msgstr "ROK"
+
+msgid "KIDGAME"
+msgstr "DZIECIĘCA"
+
+msgid "HIDDEN"
+msgstr "UKRYTE"
+
+msgid "ALREADY PLAYED"
+msgstr "JUŻ GRANE"
+
+msgid "LANGUAGE"
+msgstr "JĘZYK"
+
+msgid "REGION"
+msgstr "REGION"
+
+msgid "FAVORITES"
+msgstr "ULUBIONE"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "MA ZADANIA DO OSIĄGNIĘCIA"
+
+msgid "VERTICAL"
+msgstr "PIONOWA"
+
+msgid "LIGHTGUN"
+msgstr "PISTOLET ŚWIETLNY"
+
+msgid "STEERING WHEEL"
+msgstr "KIEROWNICA"
+
+msgid "HAVING MEDIAS"
+msgstr "POSIADA MEDIA"
+
+msgid "MISSING MEDIAS"
+msgstr "BRAK MEDIÓW"
+
+msgid "TRACKBALL"
+msgstr "TRACKBALL"
+
+msgid "SPINNER"
+msgstr "SPINNER"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "WYDAWCA/DEWELOPER"
 
 msgid "SEARCH"
 msgstr "SZUKAJ"
@@ -97,6 +179,351 @@ msgstr "HASZOWANIE GIER W TOKU. CZY CHCESZ JE ZATRZYMAĆ?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "ŻADNA GRA NIE SPEŁNIA KRYTERIUM."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Nazwa"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "nazwa tej gry"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "Sortuj nazwę"
+
+msgid "enter game sort name"
+msgstr "wprowadź nazwę do sortowania gry"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Opis"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "opis tej gry"
+
+#. Batocera: Image
+msgid "image"
+msgstr "ROM"
+
+msgid "enter path to image"
+msgstr "wprowadź ścieżkę do ROMu"
+
+msgid "video"
+msgstr "wideo"
+
+msgid "enter path to video"
+msgstr "wprowadź ścieżkę do wideo"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "MARQUEE"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "wprowadź ścieżkę do logo"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Pudełko"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "wprowadź ścieżkę do pudełka"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Ocena"
+
+msgid "enter rating"
+msgstr "wprowadź ocenę"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Data produkcji"
+
+msgid "enter release date"
+msgstr "wprowadź datę produkcji"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Twórca gry"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "twórca tej gry"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Wydawca gry"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "wydawca tej gry"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Gatunek"
+
+msgid "enter game genre"
+msgstr "wprowadź gatunek gry"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Graczy"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "liczba graczy w tej grze"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Ulubiona"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "ustaw jako ulubioną"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "UKRYTE"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "ustaw jako ukrytą"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Gra dla dzieci"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "ustaw jako grę dla dzieci"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Liczba rozgrywek"
+
+msgid "enter number of times played"
+msgstr "wprowadź liczbę rozgrywek"
+
+msgid "enter last played date"
+msgstr "wpisz datę ostatniej rozgrywki"
+
+msgid "tags"
+msgstr "tagi"
+
+msgid "emulator"
+msgstr "emulator"
+
+msgid "core"
+msgstr "rdzeń"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "FAN ART"
+
+msgid "enter path to fan art"
+msgstr "wprowadź ścieżkę do grafik fanów"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Ujęcie tytułu"
+
+msgid "enter path to title shot"
+msgstr "wprowadź ścieżkę do ujęcia tytułu"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "PODRĘCZNIK"
+
+msgid "enter path to manual"
+msgstr "wprowadź ścieżkę do podręcznika"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Magazyn"
+
+msgid "enter path to magazine"
+msgstr "wprowadź ścieżkę do magazynu"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "MAPA"
+
+msgid "enter path to map"
+msgstr "wprowadź ścieżkę do mapy"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "RAMKA (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "wprowadź ścieżkę do ramki (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Kartridż"
+
+msgid "enter path to cartridge"
+msgstr "wprowadź ścieżkę do kartridża"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Alternatywna grafika pudełka"
+
+msgid "enter path to alt boxart"
+msgstr "wprowadź ścieżkę do alternatywnej grafiki pudełka"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "TYŁ PUDEŁKA"
+
+msgid "enter path to box background"
+msgstr "wprowadź ścieżkę do tyłu pudełka"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "KOŁO"
+
+msgid "enter path to wheel"
+msgstr "wprowadź ścieżkę do koła"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Mieszanka"
+
+msgid "enter path to mix"
+msgstr "wprowadź ścieżkę do mieszanki"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "Rodzina gry"
+
+msgid "this game's game family"
+msgstr "rodzina gier tej gry"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "GATUNKI"
+
+msgid "enter game genres"
+msgstr "wprowadź gatunki gry"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "System gier zręcznościowych"
+
+msgid "this game's arcade system"
+msgstr "system gier zręcznościowych tej gry"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Suma kontrolna Crc32"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Suma kontrolna Md5"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Czas gry"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "łączny czas rozgrywek (w sekundach)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Języki"
+
+msgid "this game's languages"
+msgstr "języki w tej grze"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Region"
+
+msgid "this game's region"
+msgstr "region tej gry"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Skrót Cheevos"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Suma kontrolna Cheevos"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Identyfikator gry Cheevos"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "Identyfikator gry Screenscraper"
+
+#. Batocera: MultiDisk
+msgid "multidisk"
+msgstr "MultiDisk"
+
+msgid "HARDCORE MODE"
+msgstr "TRYB HARDCORE"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr ""
+"Wyłącz wczytywanie stanów, przewijanie i cheaty dla większej ilości punktów."
+
+msgid "LEADERBOARDS"
+msgstr "RANKINGI"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr ""
+"Rywalizuj w tabelach wyników i najlepszych czasów (wymaga \"hardcore\")."
+
+msgid "VERBOSE MODE"
+msgstr "TRYB INFORMACJI PEŁNEJ"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr ""
+"Pokaż postępy osiągnięć przy uruchomieniu gry i w innych powiadomieniach."
+
+msgid "RICH PRESENCE"
+msgstr "BOGATA PREZENCJA"
+
+msgid "ENCORE MODE"
+msgstr "TRYB ENCORE"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "Odblokowane osiągnięcia można zdobyć ponownie."
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "AUTOMATYCZNY ZRZUT EKRANU"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "Automatycznie zrób zrzut ekranu po zdobyciu osiągnięcia."
+
+msgid "CHALLENGE INDICATORS"
+msgstr "WSKAŹNIKI WYZWAŃ"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr ""
+"Pokaż ikony w prawym dolnym rogu, kiedy można zdobyć osiągnięcia w grze."
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "NIEOFICJALNE OSIĄGNIĘCIA"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "Włącz możliwość nieoficjalnych osiągnięć."
 
 msgid "PLEASE WAIT"
 msgstr "PROSZĘ CZEKAĆ"
@@ -439,9 +866,6 @@ msgstr "NORMALNE"
 msgid "IN GAME ONLY"
 msgstr "TYLKO W GRZE"
 
-msgid "HIDDEN"
-msgstr "UKRYTE"
-
 msgid "BORDER COLOR"
 msgstr "KOLOR OBRAMOWANIA"
 
@@ -574,6 +998,14 @@ msgstr "URUCHOM"
 msgid "launch"
 msgstr "URUCHOM"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "USUŃ Z {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "DODAJ DO {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "AKTUALNE JĄDRO EMULATORA NIE JEST KOMPATYBILNE"
 
@@ -653,9 +1085,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "KOLEKCJE"
 
-msgid "FAVORITES"
-msgstr "ULUBIONE"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "DODAJ DO KOLEKCJI NIESTANDARDOWEJ…"
 
@@ -681,8 +1110,15 @@ msgstr "ZOBACZ KONFIGURACJĘ KLAWIATURY NA KONTROLERZE"
 msgid "advanced game options"
 msgstr "ZAAWANSOWANE OPCJE GRY"
 
+msgid "go back"
+msgstr "wstecz"
+
 msgid "INPUT"
 msgstr "WEJŚCIE"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "SZUKAJ"
 
 msgid "Unknown"
 msgstr "Nieznany"
@@ -702,14 +1138,135 @@ msgstr "ZNAJDŹ GRY"
 msgid "SYSTEMS"
 msgstr "SYSTEMY"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "NAZWA PLIKU, ROSNĄCO"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "NAZWA PLIKU, MALEJĄCO"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "OCENA, ROSNĄCO"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "OCENA, MALEJĄCO"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "ROZEGRANO RAZY, ROSNĄCO"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "ROZEGRANO RAZY, MALEJĄCO"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "OSTATNIO GRANE, ROSNĄCO"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "OSTATNIO GRANE, MALEJĄCO"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "LICZBA GRACZY, ROSNĄCO"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "LICZBA GRACZY, MALEJĄCO"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "DATA PREMIERY, ROSNĄCO"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "DATA PREMIERY, MALEJĄCO"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "GATUNEK, ROSNĄCO"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "GATUNEK, MALEJĄCO"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "DEWELOPER, ROSNĄCO"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "DEWELOPER, MALEJĄCO"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "WYDAWCA, ROSNĄCO"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "WYDAWCA, MALEJĄCO"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "SYSTEM, ROSNĄCO"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "SYSTEM, MALEJĄCO"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "DATA UTWORZENIA, ROSNĄCO"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "DATA UTWORZENIA, MALEJĄCO"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "CZAS GRY, ROSNĄCO"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "CZAS GRY, MALEJĄCO"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "SYSTEM, DATA PREMIERY, ROSNĄCO"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "SYSTEM, DATA PREMIERY, MALEJĄCO"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "DATA PREMIERY, SYSTEM, ROSNĄCO"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "DATA PREMIERY, SYSTEM, MALEJĄCO"
+
+msgid "VIEW OPTIONS"
+msgstr "OPCJE WIDOKU"
+
 msgid "NAVIGATION"
 msgstr "NAWIGACJA"
 
 msgid "RESET FILTERS"
 msgstr "ZRESETUJ FILTRY"
 
+msgid "OTHER FILTERS"
+msgstr "INNE FILTRY"
+
 msgid "SELECT RANDOM GAME"
 msgstr "WYBIERZ LOSOWO GRĘ"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "PRZEJDŹ DO GRY NA LITERĘ"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -721,9 +1278,6 @@ msgstr "SORTUJ GRY"
 msgid "COLLECTION"
 msgstr "KOLEKCJA"
 
-msgid "VIEW OPTIONS"
-msgstr "OPCJE WIDOKU"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "RODZAJ WIDOKU LISTY GIER"
 
@@ -732,6 +1286,12 @@ msgstr "DOSTOSOWYWANIE WIDOKU"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "ZAAWANSOWANE OPCJE SYSTEMOWE"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "KOLEKCJA DYNAMICZNA"
+
+msgid "CUSTOM COLLECTION"
+msgstr "KOLEKCJA NIESTANDARDOWA"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "FILTRUJ GRY TEKSTEM"
@@ -772,6 +1332,21 @@ msgstr "USTAWIENIA WYGASZACZA Z POKAZEM SLAJDÓW"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "USTAWIENIA WYGASZACZA Z POKAZEM SLAJDÓW"
+
+msgid "VIEW GAME MANUAL"
+msgstr "ZOBACZ PODRĘCZNIK GRY"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "ZOBACZ MAGAZYN O GRZE"
+
+msgid "VIEW GAME MAP"
+msgstr "ZOBACZ MAPĘ GRY"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "ZOBACZ PEŁNOEKRANOWE WIDEO"
+
+msgid "VIEW GAME MEDIA"
+msgstr "ZOBACZ MEDIA GRY"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -837,6 +1412,18 @@ msgstr "NACIŚNIĘCIE LEWEGO ANALOGA"
 msgid "RIGHT STICK PRESS"
 msgstr "NACIŚNIĘCIE PRAWEGO ANALOGA"
 
+msgid "PLAYER 1"
+msgstr "GRACZ 1"
+
+msgid "PLAYER 2"
+msgstr "GRACZ 2"
+
+msgid "PLAYER 3"
+msgstr "GRACZ 3"
+
+msgid "PLAYER 4"
+msgstr "GRACZ 4"
+
 msgid "COMBINATIONS"
 msgstr "KOMBINACJE"
 
@@ -881,18 +1468,6 @@ msgstr "DODAJ KLUCZ KOMBINACJI"
 
 msgid "HOTKEY"
 msgstr "HOTKEY"
-
-msgid "PLAYER 1"
-msgstr "GRACZ 1"
-
-msgid "PLAYER 2"
-msgstr "GRACZ 2"
-
-msgid "PLAYER 3"
-msgstr "GRACZ 3"
-
-msgid "PLAYER 4"
-msgstr "GRACZ 4"
 
 msgid "HOTKEYS"
 msgstr "HOTKEYS"
@@ -1159,9 +1734,6 @@ msgstr "FUNKCJA JEST WYŁĄCZONA GDY SCRAPE JEST URUCHOMIONY"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "WPROWADŹ KOD, ABY ODBLOKOWAĆ"
 
-msgid "LANGUAGE"
-msgstr "JĘZYK"
-
 msgid "LANGUAGE (REGION)"
 msgstr "JĘZYK (REGION)"
 
@@ -1333,6 +1905,18 @@ msgstr "TAGI"
 msgid "GENRES"
 msgstr "GATUNKI"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "SCRAPE'UJ"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "ZAPISZ"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "USUŃ"
+
 msgid "FAILED"
 msgstr "NIE POWIODŁO SIĘ"
 
@@ -1447,11 +2031,36 @@ msgstr "WŁASNY SERWER POŚREDNICZĄCY"
 msgid "ALL"
 msgstr "WSZYSTKO"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "OK"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} z {} punktów softcore"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} z {} punktów hardcore"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} z {})"
+
+msgid "Softcore points"
+msgstr "Punkty (softcore)"
+
+msgid "Points (hardcore)"
+msgstr "Punkty (hardcore)"
+
+msgid "Rank"
+msgstr "Ranga"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "ZOBACZ SZCZEGÓŁY"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
+msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "USTAWIENIA RETROOSIĄGNIĘĆ"
 
 msgid "USERNAME"
@@ -1460,8 +2069,11 @@ msgstr "NAZWA UŻYTKOWNIKA"
 msgid "PASSWORD"
 msgstr "HASŁO"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
-msgstr "DŹWIĘK ODBLOKOWANIA RETROACHIEVEMENTS"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
+msgstr "DŹWIĘK ODBLOKOWANIA RETROACHIEVEMENT"
+
+msgid "none"
+msgstr "brak"
 
 msgid "UNLOCK SOUND"
 msgstr "DŹWIĘK ODBLOKOWANIA"
@@ -1469,9 +2081,9 @@ msgstr "DŹWIĘK ODBLOKOWANIA"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "POKAŻ WPIS RETROOSIĄGNIĘĆ W MENU GŁÓWNYM"
 
-msgid "View your RetroAchievements stats right from the main menu!"
+msgid "View your RetroAchievement stats right from the main menu!"
 msgstr ""
-"Zobacz swoje statystyki \"RetroAchievements\" bezpośrednio z menu głównego!"
+"Zobacz swoje statystyki \"RetroAchievement\" bezpośrednio z menu głównego!"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "NIE MOŻNA AKTYWOWAĆ RETROOSIĄGNIĘĆ:"
@@ -1496,10 +2108,6 @@ msgstr "AUTO ZAPIS"
 
 msgid "SAVESTATE MANAGER"
 msgstr "MENEDŻER ZAPISU STANÓW"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "USUŃ"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1632,6 +2240,10 @@ msgstr "ID KLIENTA"
 msgid "CLIENT SECRET"
 msgstr "SEKRET KLIENTA"
 
+#. Batocera: START
+msgid "start"
+msgstr "URUCHOM"
+
 msgid "SHOW DATE TIME"
 msgstr "POKAŻ CZAS I DATĘ"
 
@@ -1646,9 +2258,6 @@ msgstr "UŻYJ MARQUEE JAKO INFORMACJI O GRZE"
 
 msgid "DECORATION SET USED"
 msgstr "UŻYWANY ZESTAW DEKORACJI"
-
-msgid "none"
-msgstr "brak"
 
 msgid "systems"
 msgstr "systemy"
@@ -1689,6 +2298,18 @@ msgstr "WYŁ."
 
 msgid "Current setting"
 msgstr "Aktualne ustawienie"
+
+msgid "automatic"
+msgstr "automatycznie"
+
+msgid "basic"
+msgstr "podstawowy"
+
+msgid "detailed"
+msgstr "szczegółowy"
+
+msgid "grid"
+msgstr "siatka"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "MUSISZ ZASTOSOWAĆ MOTYW PRZED EDYCJĄ JEGO KONFIGURACJI"
@@ -1783,6 +2404,15 @@ msgstr "POBIERACZ MOTYWÓW"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "WYBIERZ MOTYWY DO INSTALACJI/USUNIĘCIA"
 
+msgid "All"
+msgstr "Wszystko"
+
+msgid "Installed"
+msgstr "Zainstalowane"
+
+msgid "Available"
+msgstr "Dostępne"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' DODANO DO KOLEJKI POBIERANIA"
@@ -1847,6 +2477,9 @@ msgstr "NIE ZNALEZIONO SIECI WI-FI"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "WYSZUKIWANIE SIECI WI-FI"
 
+msgid "refresh"
+msgstr "odśwież"
+
 msgid "ACCOUNTS"
 msgstr "KONTA"
 
@@ -1889,6 +2522,21 @@ msgstr "BEZPIECZEŃSTWO"
 msgid "STORAGE"
 msgstr "PRZECHOWYWANIE DANYCH"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "KOLEKCJE AUTOMATYCZNE"
+
+msgid "PER GENRE"
+msgstr "WEDŁUG GATUNKU"
+
+msgid "ARCADE SYSTEMS"
+msgstr "SYSTEMY GIER ZRĘCZNOŚCIOWYCH"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "KOLEKCJE EDYTOWALNE"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "KOLEKCJE DYNAMICZNE"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "SPARUJ AUTOMATYCZNIE PADY BLUETOOTH"
 
@@ -1909,6 +2557,9 @@ msgstr "NIE WYKRYTO GLOBALNEGO HOTKEY"
 
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr "WYKRYTO WIĘCEJ NIŻ JEDEN GLOBALNY HOTKEY"
+
+msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
+msgstr "NIE ZNALEZIONO URZĄDZENIA (JAMMASD, IPAC, ...)"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "USTAWIENIA INTERFEJSU UŻYTKOWNIKA"
@@ -1939,6 +2590,10 @@ msgstr "SPRAWDŹ BIOS PRZED URUCHOMIENIEM GRY"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "AUTOMATYCZNE ZAPISYWANIE/WCZYTYWANIE"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"Wczytaj najnowszy stan zapisu przy uruchamianiu gry i zapisz stan przy wychodzeniu z gry."
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "PRZYROSTOWY ZAPIS STANU"
@@ -2139,12 +2794,6 @@ msgstr "BIOS'Y NA MIEJSCU"
 msgid "Installed systems"
 msgstr "Zainstalowane systemy"
 
-msgid "All"
-msgstr "Wszystko"
-
-msgid "refresh"
-msgstr "odśwież"
-
 msgid "FINISHED"
 msgstr "ZAKOŃCZONO"
 
@@ -2295,8 +2944,26 @@ msgstr "STATUS INTERNETU"
 msgid "HOSTNAME"
 msgstr "NAZWA HOSTA"
 
+msgid "ENABLE WIFI"
+msgstr "WŁĄCZ WIFI"
+
+msgid "WIFI SSID"
+msgstr "WIFI SSID"
+
+msgid "WIFI KEY"
+msgstr "HASŁO WIFI"
+
+msgid "WIFI COUNTRY"
+msgstr "KRAJ WI-FI"
+
 msgid "N/A"
 msgstr "Nd"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI WŁĄCZONE"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "BŁĄD KONFIGURACJI WIFI"
 
 msgid "SHADER SET"
 msgstr "ZESTAW SHADERÓW"
@@ -2708,8 +3375,16 @@ msgstr "Wczytywanie…"
 msgid "INSTALLED"
 msgstr "Zainstalowane"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr ""
+"Wczytaj najnowszy stan zapisu przy uruchamianiu gry i zapisz stan przy wychodzeniu z gry."
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "WŁĄCZ DOSTĘP PUBLICZNY DO WEB API"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "Zezwól na dostęp publiczny do API przy użyciu {}"
 
 msgid "GO TO LETTER"
 msgstr "PRZEJDŹ DO LITERY"
@@ -2731,10 +3406,6 @@ msgstr "SZYBKIE WYSZUKIWANIE"
 
 msgid "CONFIGURATION"
 msgstr "KONFIGURACJA"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "SZUKAJ"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2823,12 +3494,20 @@ msgstr "Ostatnia rozgrywka: "
 msgid "Times played: "
 msgstr "Rozegrano razy: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "OPCJE GRY"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "ZAPISANE STANY GRY"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "SYSTEM"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
 msgstr "ZAPISANE STANY GRY (PRZYTRZYMAJ)"
 
 #. Batocera: GAME OPTIONS (HOLD)
@@ -2838,10 +3517,6 @@ msgstr "OPCJE GRY (PRZYTRZYMAJ)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "OPCJE"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Ulubiona"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2863,6 +3538,34 @@ msgstr "PRZEJDŹ"
 msgid "unknown"
 msgstr "Nieznany"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} dzień temu"
+msgstr[1] "{} dni temu"
+msgstr[2] "{} dni temu"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} godzinę temu"
+msgstr[1] "{} godziny temu"
+msgstr[2] "{} godzin temu"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} minutę temu"
+msgstr[1] "{} minuty temu"
+msgstr[2] "{} minut temu"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} sekundę temu"
+msgstr[1] "{} sekundy temu"
+msgstr[2] "{} sekund temu"
+
 msgid "SELECT ALL"
 msgstr "ZAZNACZ WSZYSTKO"
 
@@ -2879,6 +3582,15 @@ msgstr[2] "{} WYBRANYCH"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "ZMIEŃ"
+
+msgid "accept"
+msgstr "zaakceptuj"
+
+msgid "select all"
+msgstr "zaznacz wszystko"
+
+msgid "select none"
+msgstr "odznacz wszystko"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2944,6 +3656,10 @@ msgstr[0] "PRZYTRZYMAJ {}S ABY POMINĄĆ"
 msgstr[1] "PRZYTRZYMAJ {}S ABY POMINĄĆ"
 msgstr[2] "PRZYTRZYMAJ {}S ABY POMINĄĆ"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "PORZUĆ ZMIANY"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "SHIFT DLA DYŻYCH, MAŁYCH I SPECJALNYCH ZNAKÓW"
 
@@ -2955,10 +3671,6 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "SPACJA"
-
-#. Batocera: START
-msgid "start"
-msgstr "URUCHOM"
 
 msgctxt "joystick"
 msgid "select"

@@ -85,9 +85,91 @@ msgstr "ERRORE BAT GERTATU DA"
 msgid "QUIT"
 msgstr "IRTEN"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "EMULADOREA USTEKABEAN ITXI DA"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "KOMANDO-LERROKO ARGUMENTU OKERRAK"
+
+msgid "INVALID CONFIGURATION"
+msgstr "KONFIGURAZIO BALIOGABEA"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "EMULADORE EZEZAGUNA"
+
+msgid "EMULATOR IS MISSING"
+msgstr "EMULADOREA FALTA DA"
+
+msgid "CORE IS MISSING"
+msgstr "NUKLEOA FALTA DA"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "ERRORE EZEZAGUNA"
+
+msgid "GENRE"
+msgstr "GENEROA"
+
+msgid "FAMILY"
+msgstr "FAMILIA"
+
+msgid "PLAYERS"
+msgstr "JOKALARIAK"
+
+msgid "TAG"
+msgstr "ETIKETA"
+
+msgid "RATING"
+msgstr "BALORAZIOA"
+
+msgid "YEAR"
+msgstr "URTEA"
+
+msgid "KIDGAME"
+msgstr "HAURRENTZAKO JOKOA"
+
+msgid "HIDDEN"
+msgstr "EZKUTATUTA"
+
+msgid "ALREADY PLAYED"
+msgstr "JOKATUTAKOAK"
+
+msgid "LANGUAGE"
+msgstr "HIZKUNTZA"
+
+msgid "REGION"
+msgstr "ESKUALDEA"
+
+msgid "FAVORITES"
+msgstr "GOGOKOAK"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "LORPENAK DITUZTENAK"
+
+msgid "VERTICAL"
+msgstr "BERTIKALA"
+
+msgid "LIGHTGUN"
+msgstr "ARGI-PISTOLA"
+
+msgid "STEERING WHEEL"
+msgstr "BOLANTEA"
+
+msgid "HAVING MEDIAS"
+msgstr "MULTIMEDIA DUTENAK"
+
+msgid "MISSING MEDIAS"
+msgstr "MULTIMEDIA FALTA DUTENAK"
+
+msgid "TRACKBALL"
+msgstr "TRACKBALL"
+
+msgid "SPINNER"
+msgstr "SPINNER"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "ARGITARATZAILEA/GARATZAILEA"
 
 msgid "SEARCH"
 msgstr "BILATU"
@@ -97,6 +179,351 @@ msgstr "JOKOEN HASH KALKULUA MARTXAN DAGO. GELDITU NAHI DUZU?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "EZ DAGO IRIZPIDE HORIEK BETETZEN DITUEN JOKORIK."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Izena"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "joko honen izena"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "Ordenatzeko izena"
+
+msgid "enter game sort name"
+msgstr "idatzi jokoa ordenatzeko izena"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Deskribapena"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "joko honen deskribapena"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Irudia"
+
+msgid "enter path to image"
+msgstr "idatzi irudiaren bidea"
+
+msgid "video"
+msgstr "bideoa"
+
+msgid "enter path to video"
+msgstr "idatzi bideoaren bidea"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "MARKESINA"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "idatzi logoaren bidea"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Kaxa"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "idatzi kaxaren bidea"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Balorazioa"
+
+msgid "enter rating"
+msgstr "idatzi balorazioa"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Argitaratze-data"
+
+msgid "enter release date"
+msgstr "idatzi argitaratze-data"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Garatzailea"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "joko honen garatzailea"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Argitaratzailea"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "joko honen argitaratzailea"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Generoa"
+
+msgid "enter game genre"
+msgstr "idatzi jokoaren generoa"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Jokalariak"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "joko honen jokalari kopurua"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Gogokoa"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "idatzi gogokoa"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "EZKUTATUTA"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "idatzi ezkutatuta"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Haurrentzako jokoa"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "idatzi haurrentzako jokoa"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Partida kopurua"
+
+msgid "enter number of times played"
+msgstr "idatzi zenbat aldiz jokatu den"
+
+msgid "enter last played date"
+msgstr "idatzi azken partidaren data"
+
+msgid "tags"
+msgstr "etiketak"
+
+msgid "emulator"
+msgstr "emuladorea"
+
+msgid "core"
+msgstr "nukleoa"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "ZALEEN ARTEA"
+
+msgid "enter path to fan art"
+msgstr "idatzi zaleen artearen bidea"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Izenburu-pantaila"
+
+msgid "enter path to title shot"
+msgstr "idatzi izenburu-pantailaren bidea"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "ESKULIBURUA"
+
+msgid "enter path to manual"
+msgstr "idatzi eskuliburuaren bidea"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Aldizkaria"
+
+msgid "enter path to magazine"
+msgstr "idatzi aldizkariaren bidea"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "MAPA"
+
+msgid "enter path to map"
+msgstr "idatzi maparen bidea"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "MARKOA (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "idatzi markoaren bidea (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Kartutxoa"
+
+msgid "enter path to cartridge"
+msgstr "idatzi kartutxoaren bidea"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Kaxaren ordezko irudia"
+
+msgid "enter path to alt boxart"
+msgstr "idatzi kaxaren ordezko irudiaren bidea"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "KAXAREN ATZEALDEA"
+
+msgid "enter path to box background"
+msgstr "idatzi kaxaren atzealdearen bidea"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "WHEEL (LOGOA)"
+
+msgid "enter path to wheel"
+msgstr "idatzi wheel irudiaren bidea"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Nahasketa"
+
+msgid "enter path to mix"
+msgstr "idatzi nahasketaren bidea"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "Joko-familia"
+
+msgid "this game's game family"
+msgstr "joko honen familia"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "GENEROAK"
+
+msgid "enter game genres"
+msgstr "idatzi jokoaren generoak"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "Arcade sistema"
+
+msgid "this game's arcade system"
+msgstr "joko honen arcade sistema"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Crc32 kontrol-batura"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Md5 kontrol-batura"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Joko-denbora"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "jokoan guztira jokatutako denbora (segundotan)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Hizkuntzak"
+
+msgid "this game's languages"
+msgstr "joko honen hizkuntzak"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Eskualdea"
+
+msgid "this game's region"
+msgstr "joko honen eskualdea"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos hasha"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Cheevos kontrol-batura"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Cheevos joko-IDa"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "Screenscraper joko-IDa"
+
+#. Batocera: MultiDisk
+msgid "multidisk"
+msgstr "Disko anitzekoa"
+
+msgid "HARDCORE MODE"
+msgstr "HARDCORE MODUA"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr ""
+"Desgaitu egoerak kargatzea, atzera egitea eta tranpak, puntu gehiago lortzeko."
+
+msgid "LEADERBOARDS"
+msgstr "SAILKAPENAK"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr ""
+"Lehiatu puntuazio altuenen eta denbora onenen sailkapenetan (hardcore modua behar da)."
+
+msgid "VERBOSE MODE"
+msgstr "MODU XEHATUA"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr ""
+"Erakutsi lorpenen aurrerapena jokoa abiaraztean, eta beste jakinarazpen batzuk."
+
+msgid "RICH PRESENCE"
+msgstr "PRESENTZIA ABERATSA"
+
+msgid "ENCORE MODE"
+msgstr "ENCORE MODUA"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "Desblokeatutako lorpenak berriro lor daitezke."
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "PANTAILA-ARGAZKI AUTOMATIKOA"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "Atera pantaila-argazki bat automatikoki lorpen bat lortzean."
+
+msgid "CHALLENGE INDICATORS"
+msgstr "ERRONKA-ADIERAZLEAK"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr ""
+"Ikonoak erakusten ditu beheko eskuineko izkinan, lor daitezkeen lorpenak daudenean."
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "LORPEN EZ-OFIZIALAK"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "Gaitu lorpen ez-ofizialak desblokeatzea."
 
 msgid "PLEASE WAIT"
 msgstr "ITXARON, MESEDEZ"
@@ -439,9 +866,6 @@ msgstr "NORMALA"
 msgid "IN GAME ONLY"
 msgstr "JOKOAN SOILIK"
 
-msgid "HIDDEN"
-msgstr "EZKUTATUTA"
-
 msgid "BORDER COLOR"
 msgstr "ERTZAREN KOLOREA"
 
@@ -573,6 +997,14 @@ msgstr "ABIARAZI"
 msgid "launch"
 msgstr "ABIARAZI"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "KENDU HEMENDIK: {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "GEHITU HONI: {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "UNEKO NUKLEOA EZ DA BATERAGARRIA"
 
@@ -652,9 +1084,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "BILDUMAK"
 
-msgid "FAVORITES"
-msgstr "GOGOKOAK"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "GEHITU BILDUMA PERTSONALIZATU BATI..."
 
@@ -680,8 +1109,15 @@ msgstr "IKUSI AGINTE-KONTROLETIK TEKLATURAKO INFORMAZIOA"
 msgid "advanced game options"
 msgstr "JOKOAREN AUKERA AURRERATUAK"
 
+msgid "go back"
+msgstr "itzuli"
+
 msgid "INPUT"
 msgstr "SARRERA"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "BILATU"
 
 msgid "Unknown"
 msgstr "Ezezaguna"
@@ -701,14 +1137,135 @@ msgstr "BILATU JOKOAK"
 msgid "SYSTEMS"
 msgstr "SISTEMAK"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "FITXATEGI-IZENA, GORANTZ"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "FITXATEGI-IZENA, BEHERANTZ"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "BALORAZIOA, GORANTZ"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "BALORAZIOA, BEHERANTZ"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "ZENBAT ALDIZ JOKATUA, GORANTZ"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "ZENBAT ALDIZ JOKATUA, BEHERANTZ"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "AZKEN PARTIDA, GORANTZ"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "AZKEN PARTIDA, BEHERANTZ"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "JOKALARI KOPURUA, GORANTZ"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "JOKALARI KOPURUA, BEHERANTZ"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "ARGITARATZE-DATA, GORANTZ"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "ARGITARATZE-DATA, BEHERANTZ"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "GENEROA, GORANTZ"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "GENEROA, BEHERANTZ"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "GARATZAILEA, GORANTZ"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "GARATZAILEA, BEHERANTZ"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "ARGITARATZAILEA, GORANTZ"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "ARGITARATZAILEA, BEHERANTZ"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "SISTEMA, GORANTZ"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "SISTEMA, BEHERANTZ"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "FITXATEGIAREN SORRERA-DATA, GORANTZ"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "FITXATEGIAREN SORRERA-DATA, BEHERANTZ"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "JOKO-DENBORA, GORANTZ"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "JOKO-DENBORA, BEHERANTZ"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "SISTEMA, ARGITARATZE-URTEA, GORANTZ"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "SISTEMA, ARGITARATZE-URTEA, BEHERANTZ"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "ARGITARATZE-URTEA, SISTEMA, GORANTZ"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "ARGITARATZE-URTEA, SISTEMA, BEHERANTZ"
+
+msgid "VIEW OPTIONS"
+msgstr "IKUSPEGI-AUKERAK"
+
 msgid "NAVIGATION"
 msgstr "NABIGAZIOA"
 
 msgid "RESET FILTERS"
 msgstr "BERREZARRI IRAGAZKIAK"
 
+msgid "OTHER FILTERS"
+msgstr "BESTE IRAGAZKI BATZUK"
+
 msgid "SELECT RANDOM GAME"
 msgstr "HAUTATU JOKO BAT AUSAZ"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "JOAN LETRA HONEKIN HASTEN DEN JOKORA"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -720,9 +1277,6 @@ msgstr "JOKOEN ORDENA"
 msgid "COLLECTION"
 msgstr "BILDUMA"
 
-msgid "VIEW OPTIONS"
-msgstr "IKUSPEGI-AUKERAK"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "JOKO-ZERRENDAREN IKUSPEGI-ESTILOA"
 
@@ -731,6 +1285,12 @@ msgstr "IKUSPEGIAREN PERTSONALIZAZIOA"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "SISTEMAREN AUKERA AURRERATUAK"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "BILDUMA DINAMIKOA"
+
+msgid "CUSTOM COLLECTION"
+msgstr "BILDUMA PERTSONALIZATUA"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "IRAGAZI JOKOAK TESTUAREN ARABERA"
@@ -771,6 +1331,21 @@ msgstr "DIAPOSITIBA-AURKEZPENAREN PANTAILA-BABESLEAREN EZARPENAK"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "DIAPOSITIBA-AURKEZPENAREN PANTAILA-BABESLEAREN EZARPENAK"
+
+msgid "VIEW GAME MANUAL"
+msgstr "IKUSI JOKOAREN ESKULIBURUA"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "IKUSI JOKOAREN ALDIZKARIA"
+
+msgid "VIEW GAME MAP"
+msgstr "IKUSI JOKOAREN MAPA"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "IKUSI BIDEOA PANTAILA OSOAN"
+
+msgid "VIEW GAME MEDIA"
+msgstr "IKUSI JOKOAREN MULTIMEDIA"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -836,6 +1411,18 @@ msgstr "EZKERREKO PALANKA SAKATU"
 msgid "RIGHT STICK PRESS"
 msgstr "ESKUINEKO PALANKA SAKATU"
 
+msgid "PLAYER 1"
+msgstr "1. JOKALARIA"
+
+msgid "PLAYER 2"
+msgstr "2. JOKALARIA"
+
+msgid "PLAYER 3"
+msgstr "3. JOKALARIA"
+
+msgid "PLAYER 4"
+msgstr "4. JOKALARIA"
+
 msgid "COMBINATIONS"
 msgstr "KONBINAZIOAK"
 
@@ -880,18 +1467,6 @@ msgstr "GEHITU KONBINAZIO-TEKLA"
 
 msgid "HOTKEY"
 msgstr "LASTER-TEKLA"
-
-msgid "PLAYER 1"
-msgstr "1. JOKALARIA"
-
-msgid "PLAYER 2"
-msgstr "2. JOKALARIA"
-
-msgid "PLAYER 3"
-msgstr "3. JOKALARIA"
-
-msgid "PLAYER 4"
-msgstr "4. JOKALARIA"
 
 msgid "HOTKEYS"
 msgstr "LASTER-TEKLAK"
@@ -1158,9 +1733,6 @@ msgstr "FUNTZIO HAU DESGAITUTA DAGO DATU-BILKETA MARTXAN DAGOEN BITARTEAN"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "SARTU KODEA ORAIN DESBLOKEATZEKO"
 
-msgid "LANGUAGE"
-msgstr "HIZKUNTZA"
-
 msgid "LANGUAGE (REGION)"
 msgstr "HIZKUNTZA (ESKUALDEA)"
 
@@ -1334,6 +1906,18 @@ msgstr "ETIKETAK"
 msgid "GENRES"
 msgstr "GENEROAK"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "BILDU DATUAK"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "GORDE"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "EZABATU"
+
 msgid "FAILED"
 msgstr "HUTS EGIN DU"
 
@@ -1448,12 +2032,37 @@ msgstr "ERRELE-ZERBITZARI PERTSONALIZATUA"
 msgid "ALL"
 msgstr "GUZTIAK"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "ADOS"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} / {} softcore puntu"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} / {} hardcore puntu"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} / {})"
+
+msgid "Softcore points"
+msgstr "Softcore puntuak"
+
+msgid "Points (hardcore)"
+msgstr "Puntuak (hardcore)"
+
+msgid "Rank"
+msgstr "Sailkapena"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "IKUSI XEHETASUNAK"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
-msgstr "RETROACHIEVEMENTS EZARPENAK"
+msgid "RETROACHIEVEMENT SETTINGS"
+msgstr "RETROACHIEVEMENT KONFIGURAZIOA"
 
 msgid "USERNAME"
 msgstr "ERABILTZAILE-IZENA"
@@ -1461,8 +2070,11 @@ msgstr "ERABILTZAILE-IZENA"
 msgid "PASSWORD"
 msgstr "PASAHITZA"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
-msgstr "RETROACHIEVEMENTS DESBLOKEATZE-SOINUA"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
+msgstr "RETROACHIEVEMENT SOINUA DESBLOKEATU"
+
+msgid "none"
+msgstr "bat ere ez"
 
 msgid "UNLOCK SOUND"
 msgstr "DESBLOKEATZE-SOINUA"
@@ -1470,8 +2082,8 @@ msgstr "DESBLOKEATZE-SOINUA"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "ERAKUTSI RETROACHIEVEMENTS SARRERA MENU NAGUSIAN"
 
-msgid "View your RetroAchievements stats right from the main menu!"
-msgstr "Ikusi zure RetroAchievements estatistikak menu nagusitik bertatik!"
+msgid "View your RetroAchievement stats right from the main menu!"
+msgstr "Ikusi zure RetroAchivement egoera menu nagusitik zuzenean!"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "EZIN IZAN DA RETROACHIEVEMENTS AKTIBATU:"
@@ -1496,10 +2108,6 @@ msgstr "GORDETZE AUTOMATIKOA"
 
 msgid "SAVESTATE MANAGER"
 msgstr "GORDETAKO EGOEREN KUDEATZAILEA"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "EZABATU"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1632,6 +2240,10 @@ msgstr "BEZERO-IDA"
 msgid "CLIENT SECRET"
 msgstr "BEZERO-SEKRETUA"
 
+#. Batocera: START
+msgid "start"
+msgstr "HASI"
+
 msgid "SHOW DATE TIME"
 msgstr "ERAKUTSI DATA ETA ORDUA"
 
@@ -1646,9 +2258,6 @@ msgstr "ERABILI MARKESINA JOKOAREN INFORMAZIO GISA"
 
 msgid "DECORATION SET USED"
 msgstr "ERABILITAKO DEKORAZIO-MULTZOA"
-
-msgid "none"
-msgstr "bat ere ez"
 
 msgid "systems"
 msgstr "sistemak"
@@ -1689,6 +2298,18 @@ msgstr "DESAKTIBATUTA"
 
 msgid "Current setting"
 msgstr "Uneko ezarpena"
+
+msgid "automatic"
+msgstr "automatikoa"
+
+msgid "basic"
+msgstr "oinarrizkoa"
+
+msgid "detailed"
+msgstr "xehatua"
+
+msgid "grid"
+msgstr "sareta"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "GAIA APLIKATU BEHAR DUZU BERE KONFIGURAZIOA EDITATU AURRETIK"
@@ -1783,6 +2404,15 @@ msgstr "GAI-DESKARGATZAILEA"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "HAUTATU INSTALATU/KENDU BEHARREKO GAIAK"
 
+msgid "All"
+msgstr "Guztiak"
+
+msgid "Installed"
+msgstr "Instalatuta"
+
+msgid "Available"
+msgstr "Eskuragarri"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' DESKARGA-ILARARA GEHITU DA"
@@ -1847,6 +2477,9 @@ msgstr "EZ DA WIFI SARERIK AURKITU"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "WIFI SAREAK BILATZEN"
 
+msgid "refresh"
+msgstr "freskatu"
+
 msgid "ACCOUNTS"
 msgstr "KONTUAK"
 
@@ -1888,6 +2521,21 @@ msgstr "SEGURTASUNA"
 
 msgid "STORAGE"
 msgstr "BILTEGIRATZEA"
+
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "BILDUMA AUTOMATIKOAK"
+
+msgid "PER GENRE"
+msgstr "GENEROAREN ARABERA"
+
+msgid "ARCADE SYSTEMS"
+msgstr "ARCADE SISTEMAK"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "BILDUMA EDITAGARRIAK"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "BILDUMA DINAMIKOAK"
 
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "PAREKATU BLUETOOTH AGINTE-KONTROLAK AUTOMATIKOKI"
@@ -1939,6 +2587,10 @@ msgstr "EGIAZTATU BIOS FITXATEGIAK JOKO BAT EXEKUTATU AURRETIK"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "GORDE/KARGATU AUTOMATIKOKI"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"Kargatu gordetako azken egoera jokua abiaraztean eta gorde egoera jokotik irtetean"
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "GORDETAKO EGOERA GEHIKORRAK"
@@ -2140,12 +2792,6 @@ msgstr "EZ DA BIOSIK FALTA"
 msgid "Installed systems"
 msgstr "Instalatutako sistemak"
 
-msgid "All"
-msgstr "Guztiak"
-
-msgid "refresh"
-msgstr "freskatu"
-
 msgid "FINISHED"
 msgstr "AMAITUTA"
 
@@ -2296,8 +2942,23 @@ msgstr "INTERNETEN EGOERA"
 msgid "HOSTNAME"
 msgstr "OSTALARI-IZENA"
 
+msgid "ENABLE WIFI"
+msgstr "WIFI-a AKTIBATU"
+
+msgid "WIFI SSID"
+msgstr "WIFI SSID-a"
+
+msgid "WIFI KEY"
+msgstr "WIFI GAKOA"
+
 msgid "N/A"
 msgstr "E/E"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI-a AKTIBATUTA"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "WIFI KONFIGURAZIO ERROREA"
 
 msgid "SHADER SET"
 msgstr "SHADER MULTZOA"
@@ -2710,8 +3371,16 @@ msgstr "Kargatzen..."
 msgid "INSTALLED"
 msgstr "Instalatuta"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr ""
+"Kargatu azken gordetako egoera jokoa abiaraztean, eta gorde egoera jokotik irtetean."
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "GAITU WEB API PUBLIKORAKO SARBIDEA"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "Baimendu web API publikorako sarbidea {} erabiliz"
 
 msgid "GO TO LETTER"
 msgstr "JOAN LETRARA"
@@ -2733,10 +3402,6 @@ msgstr "BILAKETA AZKARRA"
 
 msgid "CONFIGURATION"
 msgstr "KONFIGURAZIOA"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "BILATU"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2824,13 +3489,21 @@ msgstr "Azken aldiz jokatua: "
 msgid "Times played: "
 msgstr "Zenbat aldiz jokatua: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "JOKOAREN AUKERAK"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "GORDETAKO EGOERAK"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "SISTEMA"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
-msgstr "GORDETAKO EGOERAK (SAKATUTA EUTSI)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
+msgstr "GORDETAKO EGOERAK (MANTENDU)"
 
 #. Batocera: GAME OPTIONS (HOLD)
 msgid "game options (hold)"
@@ -2839,10 +3512,6 @@ msgstr "JOKOAREN AUKERAK (SAKATUTA EUTSI)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "AUKERAK"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Gogokoa"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2864,6 +3533,30 @@ msgstr "AUKERATU"
 msgid "unknown"
 msgstr "Ezezaguna"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "duela egun {}"
+msgstr[1] "duela {} egun"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "duela ordu {}"
+msgstr[1] "duela {} ordu"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "duela minutu {}"
+msgstr[1] "duela {} minutu"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "duela segundo {}"
+msgstr[1] "duela {} segundo"
+
 msgid "SELECT ALL"
 msgstr "HAUTATU GUZTIAK"
 
@@ -2879,6 +3572,15 @@ msgstr[1] "{} HAUTATUTA"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "ALDATU"
+
+msgid "accept"
+msgstr "onartu"
+
+msgid "select all"
+msgstr "hautatu guztiak"
+
+msgid "select none"
+msgstr "deshautatu guztiak"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2942,6 +3644,10 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "EUTSI {} S SALTATZEKO"
 msgstr[1] "EUTSI {} S SALTATZEKO"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "BAZTERTU ALDAKETAK"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "SHIFT: MAIUSKULAK, MINUSKULAK ETA KARAKTERE BEREZIAK"
 
@@ -2953,10 +3659,6 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "ZURIUNEA"
-
-#. Batocera: START
-msgid "start"
-msgstr "HASI"
 
 msgctxt "joystick"
 msgid "select"

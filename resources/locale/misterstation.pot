@@ -127,7 +127,88 @@ msgstr ""
 msgid "QUIT"
 msgstr ""
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr ""
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr ""
+
+msgid "INVALID CONFIGURATION"
+msgstr ""
+
+msgid "UNKNOWN EMULATOR"
+msgstr ""
+
+msgid "EMULATOR IS MISSING"
+msgstr ""
+
+msgid "CORE IS MISSING"
+msgstr ""
+
 msgid "UNKNOWN ERROR"
+msgstr ""
+
+msgid "GENRE"
+msgstr ""
+
+msgid "FAMILY"
+msgstr ""
+
+msgid "PLAYERS"
+msgstr ""
+
+msgid "TAG"
+msgstr ""
+
+msgid "RATING"
+msgstr ""
+
+msgid "YEAR"
+msgstr ""
+
+msgid "KIDGAME"
+msgstr ""
+
+msgid "HIDDEN"
+msgstr ""
+
+msgid "ALREADY PLAYED"
+msgstr ""
+
+msgid "LANGUAGE"
+msgstr ""
+
+msgid "REGION"
+msgstr ""
+
+msgid "FAVORITES"
+msgstr ""
+
+msgid "HAS ACHIEVEMENTS"
+msgstr ""
+
+msgid "VERTICAL"
+msgstr ""
+
+msgid "LIGHTGUN"
+msgstr ""
+
+msgid "STEERING WHEEL"
+msgstr ""
+
+msgid "HAVING MEDIAS"
+msgstr ""
+
+msgid "MISSING MEDIAS"
+msgstr ""
+
+msgid "TRACKBALL"
+msgstr ""
+
+msgid "SPINNER"
+msgstr ""
+
+msgid "PUBLISHER / DEVELOPER"
 msgstr ""
 
 msgid "SEARCH"
@@ -137,6 +218,295 @@ msgid "GAME HASHING IS RUNNING. DO YOU WANT TO STOP IT?"
 msgstr ""
 
 msgid "NO GAMES FIT THAT CRITERIA."
+msgstr ""
+
+msgid "name"
+msgstr ""
+
+msgid "enter game name"
+msgstr ""
+
+msgid "sortname"
+msgstr ""
+
+msgid "enter game sort name"
+msgstr ""
+
+msgid "description"
+msgstr ""
+
+msgid "enter description"
+msgstr ""
+
+msgid "image"
+msgstr ""
+
+msgid "enter path to image"
+msgstr ""
+
+msgid "video"
+msgstr ""
+
+msgid "enter path to video"
+msgstr ""
+
+msgid "marquee"
+msgstr ""
+
+msgid "enter path to marquee"
+msgstr ""
+
+msgid "thumbnail"
+msgstr ""
+
+msgid "enter path to thumbnail"
+msgstr ""
+
+msgid "rating"
+msgstr ""
+
+msgid "enter rating"
+msgstr ""
+
+msgid "release date"
+msgstr ""
+
+msgid "enter release date"
+msgstr ""
+
+msgid "developer"
+msgstr ""
+
+msgid "enter game developer"
+msgstr ""
+
+msgid "publisher"
+msgstr ""
+
+msgid "enter game publisher"
+msgstr ""
+
+msgid "genre"
+msgstr ""
+
+msgid "enter game genre"
+msgstr ""
+
+msgid "players"
+msgstr ""
+
+msgid "enter number of players"
+msgstr ""
+
+msgid "favorite"
+msgstr ""
+
+msgid "enter favorite off/on"
+msgstr ""
+
+msgid "hidden"
+msgstr ""
+
+msgid "enter hidden off/on"
+msgstr ""
+
+msgid "kidgame"
+msgstr ""
+
+msgid "enter kidgame off/on"
+msgstr ""
+
+msgid "play count"
+msgstr ""
+
+msgid "enter number of times played"
+msgstr ""
+
+msgid "enter last played date"
+msgstr ""
+
+msgid "tags"
+msgstr ""
+
+msgid "emulator"
+msgstr ""
+
+msgid "core"
+msgstr ""
+
+msgid "fan art"
+msgstr ""
+
+msgid "enter path to fan art"
+msgstr ""
+
+msgid "title shot"
+msgstr ""
+
+msgid "enter path to title shot"
+msgstr ""
+
+msgid "manual"
+msgstr ""
+
+msgid "enter path to manual"
+msgstr ""
+
+msgid "magazine"
+msgstr ""
+
+msgid "enter path to magazine"
+msgstr ""
+
+msgid "map"
+msgstr ""
+
+msgid "enter path to map"
+msgstr ""
+
+msgid "bezel (16:9)"
+msgstr ""
+
+msgid "enter path to bezel (16:9)"
+msgstr ""
+
+msgid "cartridge"
+msgstr ""
+
+msgid "enter path to cartridge"
+msgstr ""
+
+msgid "alt boxart"
+msgstr ""
+
+msgid "enter path to alt boxart"
+msgstr ""
+
+msgid "box backside"
+msgstr ""
+
+msgid "enter path to box background"
+msgstr ""
+
+msgid "wheel"
+msgstr ""
+
+msgid "enter path to wheel"
+msgstr ""
+
+msgid "mix"
+msgstr ""
+
+msgid "enter path to mix"
+msgstr ""
+
+msgid "game family"
+msgstr ""
+
+msgid "this game's game family"
+msgstr ""
+
+msgid "genres"
+msgstr ""
+
+msgid "enter game genres"
+msgstr ""
+
+msgid "arcade system"
+msgstr ""
+
+msgid "this game's arcade system"
+msgstr ""
+
+msgid "crc32"
+msgstr ""
+
+msgid "crc32 checksum"
+msgstr ""
+
+msgid "md5"
+msgstr ""
+
+msgid "md5 checksum"
+msgstr ""
+
+msgid "game time"
+msgstr ""
+
+msgid "how long the game has been played in total (seconds)"
+msgstr ""
+
+msgid "languages"
+msgstr ""
+
+msgid "this game's languages"
+msgstr ""
+
+msgid "region"
+msgstr ""
+
+msgid "this game's region"
+msgstr ""
+
+msgid "cheevos hash"
+msgstr ""
+
+msgid "cheevos checksum"
+msgstr ""
+
+msgid "cheevos game id"
+msgstr ""
+
+msgid "screenscraper game id"
+msgstr ""
+
+msgid "multidisk"
+msgstr ""
+
+msgid "HARDCORE MODE"
+msgstr ""
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr ""
+
+msgid "LEADERBOARDS"
+msgstr ""
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr ""
+
+msgid "VERBOSE MODE"
+msgstr ""
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr ""
+
+msgid "RICH PRESENCE"
+msgstr ""
+
+msgid "ENCORE MODE"
+msgstr ""
+
+msgid "Unlocked achievements can be earned again."
+msgstr ""
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr ""
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr ""
+
+msgid "CHALLENGE INDICATORS"
+msgstr ""
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr ""
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr ""
+
+msgid "Enable unlocking of unofficial achievements."
 msgstr ""
 
 msgid "PLEASE WAIT"
@@ -278,6 +648,9 @@ msgid "ARE YOU SURE YOU WANT TO REMOVE '{}' ?"
 msgstr ""
 
 msgid "remove"
+msgstr ""
+
+msgid "manual input"
 msgstr ""
 
 msgid "PAIR A BLUETOOTH DEVICE"
@@ -513,9 +886,6 @@ msgstr ""
 msgid "IN GAME ONLY"
 msgstr ""
 
-msgid "HIDDEN"
-msgstr ""
-
 msgid "BORDER COLOR"
 msgstr ""
 
@@ -662,6 +1032,12 @@ msgstr ""
 msgid "launch"
 msgstr ""
 
+msgid "REMOVE FROM {}"
+msgstr ""
+
+msgid "ADD TO {}"
+msgstr ""
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr ""
 
@@ -739,9 +1115,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr ""
 
-msgid "FAVORITES"
-msgstr ""
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr ""
 
@@ -766,7 +1139,13 @@ msgstr ""
 msgid "advanced game options"
 msgstr ""
 
+msgid "go back"
+msgstr ""
+
 msgid "INPUT"
+msgstr ""
+
+msgid "search"
 msgstr ""
 
 msgid "Unknown"
@@ -787,16 +1166,109 @@ msgstr ""
 msgid "SYSTEMS"
 msgstr ""
 
+msgid "name, ascending"
+msgstr ""
+
+msgid "name, descending"
+msgstr ""
+
+msgid "rating, ascending"
+msgstr ""
+
+msgid "rating, descending"
+msgstr ""
+
+msgid "times played, ascending"
+msgstr ""
+
+msgid "times played, descending"
+msgstr ""
+
+msgid "last played, ascending"
+msgstr ""
+
+msgid "last played, descending"
+msgstr ""
+
+msgid "number players, ascending"
+msgstr ""
+
+msgid "number players, descending"
+msgstr ""
+
+msgid "release date, ascending"
+msgstr ""
+
+msgid "release date, descending"
+msgstr ""
+
+msgid "genre, ascending"
+msgstr ""
+
+msgid "genre, descending"
+msgstr ""
+
+msgid "developer, ascending"
+msgstr ""
+
+msgid "developer, descending"
+msgstr ""
+
+msgid "publisher, ascending"
+msgstr ""
+
+msgid "publisher, descending"
+msgstr ""
+
+msgid "system, ascending"
+msgstr ""
+
+msgid "system, descending"
+msgstr ""
+
+msgid "file creation date, ascending"
+msgstr ""
+
+msgid "file creation date, descending"
+msgstr ""
+
+msgid "game time, ascending"
+msgstr ""
+
+msgid "game time, descending"
+msgstr ""
+
+msgid "system, release year, ascending"
+msgstr ""
+
+msgid "system, release year, descending"
+msgstr ""
+
+msgid "release year, system, ascending"
+msgstr ""
+
+msgid "release year, system, descending"
+msgstr ""
+
+msgid "VIEW OPTIONS"
+msgstr ""
+
 msgid "NAVIGATION"
 msgstr ""
 
 msgid "RESET FILTERS"
 msgstr ""
 
+msgid "OTHER FILTERS"
+msgstr ""
+
 msgid "FILTER GAMELIST"
 msgstr ""
 
 msgid "SELECT RANDOM GAME"
+msgstr ""
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
 msgstr ""
 
 msgid "JUMP TO ..."
@@ -817,9 +1289,6 @@ msgstr ""
 msgid "GET NEW RANDOM GAMES"
 msgstr ""
 
-msgid "VIEW OPTIONS"
-msgstr ""
-
 msgid "GAMELIST VIEW STYLE"
 msgstr ""
 
@@ -827,6 +1296,12 @@ msgid "VIEW CUSTOMIZATION"
 msgstr ""
 
 msgid "ADVANCED SYSTEM OPTIONS"
+msgstr ""
+
+msgid "DYNAMIC COLLECTION"
+msgstr ""
+
+msgid "CUSTOM COLLECTION"
 msgstr ""
 
 msgid "FILTER GAMES BY TEXT"
@@ -896,6 +1371,21 @@ msgid "VIDEO SCREENSAVER"
 msgstr ""
 
 msgid "SLIDESHOW SCREENSAVER"
+msgstr ""
+
+msgid "VIEW GAME MANUAL"
+msgstr ""
+
+msgid "VIEW GAME MAGAZINE"
+msgstr ""
+
+msgid "VIEW GAME MAP"
+msgstr ""
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr ""
+
+msgid "VIEW GAME MEDIA"
 msgstr ""
 
 msgid "zoom"
@@ -997,6 +1487,18 @@ msgstr ""
 msgid "HOTKEY + WEST"
 msgstr ""
 
+msgid "PLAYER 1"
+msgstr ""
+
+msgid "PLAYER 2"
+msgstr ""
+
+msgid "PLAYER 3"
+msgstr ""
+
+msgid "PLAYER 4"
+msgstr ""
+
 msgid "COMBINATIONS"
 msgstr ""
 
@@ -1030,9 +1532,6 @@ msgstr ""
 msgid "DELETE"
 msgstr ""
 
-msgid "PLAYER {}"
-msgstr ""
-
 msgid "EDIT DESCRIPTION"
 msgstr ""
 
@@ -1043,18 +1542,6 @@ msgid "ADD COMBINATION KEY"
 msgstr ""
 
 msgid "HOTKEY"
-msgstr ""
-
-msgid "PLAYER 1"
-msgstr ""
-
-msgid "PLAYER 2"
-msgstr ""
-
-msgid "PLAYER 3"
-msgstr ""
-
-msgid "PLAYER 4"
 msgstr ""
 
 msgid "HOTKEYS"
@@ -1371,9 +1858,6 @@ msgstr ""
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr ""
 
-msgid "LANGUAGE"
-msgstr ""
-
 msgid "LANGUAGE (REGION)"
 msgstr ""
 
@@ -1536,6 +2020,15 @@ msgstr ""
 msgid "GENRES"
 msgstr ""
 
+msgid "scrape"
+msgstr ""
+
+msgid "save"
+msgstr ""
+
+msgid "delete"
+msgstr ""
+
 msgid "FAILED"
 msgstr ""
 
@@ -1674,10 +2167,31 @@ msgstr ""
 msgid "INCLUDE GAMES FROM"
 msgstr ""
 
+msgid "ok"
+msgstr ""
+
+msgid "{} of {} softcore points"
+msgstr ""
+
+msgid "{} of {} hardcore points"
+msgstr ""
+
+msgid "{}% ({} of {})"
+msgstr ""
+
+msgid "Softcore points"
+msgstr ""
+
+msgid "Points (hardcore)"
+msgstr ""
+
+msgid "Rank"
+msgstr ""
+
 msgid "view details"
 msgstr ""
 
-msgid "RETROACHIEVEMENTS SETTINGS"
+msgid "RETROACHIEVEMENT SETTINGS"
 msgstr ""
 
 msgid "USERNAME"
@@ -1689,7 +2203,10 @@ msgstr ""
 msgid "WEB API KEY"
 msgstr ""
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
+msgstr ""
+
+msgid "none"
 msgstr ""
 
 msgid "UNLOCK SOUND"
@@ -1698,7 +2215,7 @@ msgstr ""
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr ""
 
-msgid "View your RetroAchievements stats right from the main menu!"
+msgid "View your RetroAchievement stats right from the main menu!"
 msgstr ""
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
@@ -1723,9 +2240,6 @@ msgid "AUTO SAVE"
 msgstr ""
 
 msgid "SAVESTATE MANAGER"
-msgstr ""
-
-msgid "delete"
 msgstr ""
 
 msgid "copy to free slot"
@@ -1876,6 +2390,9 @@ msgstr ""
 msgid "HFSDB"
 msgstr ""
 
+msgid "start"
+msgstr ""
+
 msgid "SHOW DATE TIME"
 msgstr ""
 
@@ -1889,9 +2406,6 @@ msgid "USE MARQUEE AS GAME INFO"
 msgstr ""
 
 msgid "DECORATION SET USED"
-msgstr ""
-
-msgid "none"
 msgstr ""
 
 msgid "systems"
@@ -1940,6 +2454,21 @@ msgid "OFF"
 msgstr ""
 
 msgid "Current setting"
+msgstr ""
+
+msgid "automatic"
+msgstr ""
+
+msgid "basic"
+msgstr ""
+
+msgid "detailed"
+msgstr ""
+
+msgid "grid"
+msgstr ""
+
+msgid "gamecarousel"
 msgstr ""
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
@@ -2035,6 +2564,15 @@ msgstr ""
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr ""
 
+msgid "All"
+msgstr ""
+
+msgid "Installed"
+msgstr ""
+
+msgid "Available"
+msgstr ""
+
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr ""
 
@@ -2128,6 +2666,9 @@ msgstr ""
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr ""
 
+msgid "refresh"
+msgstr ""
+
 msgid "ACCOUNTS"
 msgstr ""
 
@@ -2182,6 +2723,21 @@ msgstr ""
 msgid "UPDATES"
 msgstr ""
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr ""
+
+msgid "PER GENRE"
+msgstr ""
+
+msgid "ARCADE SYSTEMS"
+msgstr ""
+
+msgid "EDITABLE COLLECTIONS"
+msgstr ""
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr ""
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr ""
 
@@ -2222,9 +2778,6 @@ msgid "270 DEGREES"
 msgstr ""
 
 msgid "SCREEN ROTATION"
-msgstr ""
-
-msgid "RETROACHIEVEMENT SETTINGS"
 msgstr ""
 
 msgid "BIOS SETTINGS"
@@ -2446,12 +2999,6 @@ msgstr ""
 msgid "Installed systems"
 msgstr ""
 
-msgid "All"
-msgstr ""
-
-msgid "refresh"
-msgstr ""
-
 msgid "FINISHED"
 msgstr ""
 
@@ -2491,7 +3038,24 @@ msgstr ""
 msgid "NO DRIVE SELECTED"
 msgstr ""
 
+msgid ""
+"ARE YOU SURE YOU WANT TO EJECT THIS DRIVE?\n"
+"\n"
+"This will unmount the drive and remove it from the boot configuration."
+msgstr ""
+
+msgid "YES, EJECT"
+msgstr ""
+
 msgid "Ejecting..."
+msgstr ""
+
+msgid ""
+"DEVICE EJECTED SAFELY.\n"
+"GAME LISTS WILL REFRESH WHEN YOU CLICK OK."
+msgstr ""
+
+msgid "FAILED TO EJECT DEVICE."
 msgstr ""
 
 msgid "FORMAT DEVICE"
@@ -5030,10 +5594,16 @@ msgid ""
 "{}"
 msgstr ""
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr ""
+
 msgid "ENABLE WEB API"
 msgstr ""
 
 msgid "ENABLE PUBLIC WEB API ACCESS"
+msgstr ""
+
+msgid "Allow public web access API using {}"
 msgstr ""
 
 msgid "WEB API TOKEN"
@@ -5074,9 +5644,6 @@ msgid "QUICK SEARCH"
 msgstr ""
 
 msgid "CONFIGURATION"
-msgstr ""
-
-msgid "search"
 msgstr ""
 
 msgid "{} GAME AVAILABLE"
@@ -5156,19 +5723,22 @@ msgstr ""
 msgid "Times played: "
 msgstr ""
 
+msgid "game options"
+msgstr ""
+
+msgid "save states"
+msgstr ""
+
 msgid "system"
 msgstr ""
 
-msgid "savestates (hold)"
+msgid "save states (hold)"
 msgstr ""
 
 msgid "game options (hold)"
 msgstr ""
 
 msgid "options"
-msgstr ""
-
-msgid "favorite"
 msgstr ""
 
 msgid "search/random"
@@ -5195,6 +5765,26 @@ msgstr ""
 msgid "unknown"
 msgstr ""
 
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "SELECT ALL"
 msgstr ""
 
@@ -5207,6 +5797,15 @@ msgstr[0] ""
 msgstr[1] ""
 
 msgid "change"
+msgstr ""
+
+msgid "accept"
+msgstr ""
+
+msgid "select all"
+msgstr ""
+
+msgid "select none"
 msgstr ""
 
 msgid "move cursor"
@@ -5321,6 +5920,9 @@ msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] ""
 msgstr[1] ""
 
+msgid "discard changes"
+msgstr ""
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr ""
 
@@ -5331,8 +5933,5 @@ msgid "SHIFT"
 msgstr ""
 
 msgid "SPACE"
-msgstr ""
-
-msgid "start"
 msgstr ""
 

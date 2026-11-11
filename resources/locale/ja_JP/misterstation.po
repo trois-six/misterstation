@@ -136,9 +136,91 @@ msgstr "エラーが発生"
 msgid "QUIT"
 msgstr "終了"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "エミュレータが予期せず終了しました"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "コマンドライン引数が違います"
+
+msgid "INVALID CONFIGURATION"
+msgstr "無効な構成です"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "不明なエミュレーター"
+
+msgid "EMULATOR IS MISSING"
+msgstr "エミュレーターがありません"
+
+msgid "CORE IS MISSING"
+msgstr "コアがありません"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "不明なエラー"
+
+msgid "GENRE"
+msgstr "ジャンル"
+
+msgid "FAMILY"
+msgstr "ファミリー"
+
+msgid "PLAYERS"
+msgstr "プレイヤー数"
+
+msgid "TAG"
+msgstr "タグ"
+
+msgid "RATING"
+msgstr "評価"
+
+msgid "YEAR"
+msgstr "発売年"
+
+msgid "KIDGAME"
+msgstr "子供向け"
+
+msgid "HIDDEN"
+msgstr "非表示"
+
+msgid "ALREADY PLAYED"
+msgstr "プレイ済み"
+
+msgid "LANGUAGE"
+msgstr "言語"
+
+msgid "REGION"
+msgstr "リージョン"
+
+msgid "FAVORITES"
+msgstr "お気に入り"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "アチーブメントがある"
+
+msgid "VERTICAL"
+msgstr "縦表示"
+
+msgid "LIGHTGUN"
+msgstr "ライトガン(ガンコン)対応"
+
+msgid "STEERING WHEEL"
+msgstr "ステアリングホイール (ハンコン)"
+
+msgid "HAVING MEDIAS"
+msgstr "メディア有り"
+
+msgid "MISSING MEDIAS"
+msgstr "メディア無し"
+
+msgid "TRACKBALL"
+msgstr "トラックボール"
+
+msgid "SPINNER"
+msgstr "スピナー"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "開発元 / 発売元"
 
 msgid "SEARCH"
 msgstr "検索"
@@ -148,6 +230,347 @@ msgstr "ゲームのハッシュ化が実行されています。 中止しま�
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "適合する ゲームが 見つかりませんでした。"
+
+#. Batocera: Name
+msgid "name"
+msgstr "ゲーム名"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "このゲーム名を入力"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "ソート名"
+
+msgid "enter game sort name"
+msgstr "ゲームのソート名を入力してください"
+
+#. Batocera: Description
+msgid "description"
+msgstr "説明"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "このゲームの説明を入力"
+
+#. Batocera: Image
+msgid "image"
+msgstr "イメージ画像"
+
+msgid "enter path to image"
+msgstr "イメージ画像のパスを入力"
+
+msgid "video"
+msgstr "イメージ動画"
+
+msgid "enter path to video"
+msgstr "デモ動画のパスを入力"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "マーキー<marquee>"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "ロゴ(マーキー)のパスを入力"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "サムネイル画像(ボックス)"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "サムネイル画像のパスを入力"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "評価"
+
+msgid "enter rating"
+msgstr "評価を入力"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "発売日"
+
+msgid "enter release date"
+msgstr "発売日を入力"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "開発"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "このゲームの開発元"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "販売"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "このゲームの販売元"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "ジャンル"
+
+msgid "enter game genre"
+msgstr "ジャンルを入力"
+
+#. Batocera: Players
+msgid "players"
+msgstr "プレイヤー"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "このゲームのプレイヤー人数"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "お気に入り"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "お気に入りを入力"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "非表示"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "非表示項目を入力"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "子供向け"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "子供向けを入力"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "プレイ回数"
+
+msgid "enter number of times played"
+msgstr "プレイ回数を入力"
+
+msgid "enter last played date"
+msgstr "最後にプレイした日時を入力"
+
+msgid "tags"
+msgstr "タグ"
+
+msgid "emulator"
+msgstr "エミュレータ"
+
+msgid "core"
+msgstr "コア"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "ファンアート<fanart>"
+
+msgid "enter path to fan art"
+msgstr "ファンアートのパスを入力"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "タイトルショット"
+
+msgid "enter path to title shot"
+msgstr "タイトルショットのパスを入力"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "マニュアル<manual>"
+
+msgid "enter path to manual"
+msgstr "マニュアルのパスを入力"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "雑誌"
+
+msgid "enter path to magazine"
+msgstr "雑誌のパスを入力"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "マップ<map>"
+
+msgid "enter path to map"
+msgstr "マップのパスを入力"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "ベゼル(16:9)<bezel>(decorationsフォルダにコピー)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "ベゼル(16:9)のパスを入力"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "カートリッジ画"
+
+msgid "enter path to cartridge"
+msgstr "カートリッジ画のパスを入力"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "代替ボックスアート画像"
+
+msgid "enter path to alt boxart"
+msgstr "代替ボックスアート画像のパスを入力"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "ボックス背景<boxback>"
+
+msgid "enter path to box background"
+msgstr "ボックス背景のパスを入力"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "ホイール<marquee>"
+
+msgid "enter path to wheel"
+msgstr "ホイールのパスを入力"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "ミクス"
+
+msgid "enter path to mix"
+msgstr "ミクスのパスを入力"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "ゲームシリーズ"
+
+msgid "this game's game family"
+msgstr "このゲームのシリーズ"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "ジャンル"
+
+msgid "enter game genres"
+msgstr "ジャンルを入力"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "アーケードシステム"
+
+msgid "this game's arcade system"
+msgstr "このゲームのアーケードシステム"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Crc32 チェックサム"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "MD5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Md5チェックサム"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "プレイ時間"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "ゲームの合計プレイ時間（秒）"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "使用言語"
+
+msgid "this game's languages"
+msgstr "このゲームの使用言語"
+
+#. Batocera: Region
+msgid "region"
+msgstr "リージョン"
+
+msgid "this game's region"
+msgstr "このゲームのリージョン"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos ハッシュ"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Cheevos チェックサム"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Cheevos ゲーム ID"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "スクリーンスクレイパー ゲームID"
+
+#. Batocera: MultiDisk
+msgid "multidisk"
+msgstr "マルチディスク"
+
+msgid "HARDCORE MODE"
+msgstr "ハードコアモード"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr "ステート読込み、巻き戻し、チートを無効にしてより多くのポイントを獲得します"
+
+msgid "LEADERBOARDS"
+msgstr "リーダーボード"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr "HighScoreとベストタイムをリーダーボードで競います（ハードコアが必要）"
+
+msgid "VERBOSE MODE"
+msgstr "詳細な処理モード"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr "ゲームの起動やその他の通知でアチーブメントの進行状況を表示します"
+
+msgid "RICH PRESENCE"
+msgstr "リッチプレゼンス(フレンド参加)"
+
+msgid "ENCORE MODE"
+msgstr "アンコール モード"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "ロック解除されたアチーブメントを再び獲得できます"
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "自動スクリーンショット"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "アチーブメントを獲得すると、自動的にスクリーンショットを撮ります"
+
+msgid "CHALLENGE INDICATORS"
+msgstr "チャレンジインジケーター"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr "対象となるアチーブメントを獲得できる場合、右下隅にアイコンを表示します"
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "非公式アチーブメント"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "非公式アチーブメントのロック解除を有効"
 
 msgid "PLEASE WAIT"
 msgstr "お待ちください"
@@ -546,9 +969,6 @@ msgstr "標準"
 msgid "IN GAME ONLY"
 msgstr "ゲーム内のみ"
 
-msgid "HIDDEN"
-msgstr "非表示"
-
 msgid "BORDER COLOR"
 msgstr "境界色"
 
@@ -704,6 +1124,14 @@ msgstr "ゲームを始める"
 msgid "launch"
 msgstr "ゲームを始める"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "{} から削除"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "{} に追加"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "現在のコアと互換性がありません"
 
@@ -783,9 +1211,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "コレクション"
 
-msgid "FAVORITES"
-msgstr "お気に入り"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "コレクションに追加…"
 
@@ -811,8 +1236,15 @@ msgstr "パッドキー設定情報を表示"
 msgid "advanced game options"
 msgstr "このゲームの詳細設定"
 
+msgid "go back"
+msgstr "戻る"
+
 msgid "INPUT"
 msgstr "入力"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "検索"
 
 msgid "Unknown"
 msgstr "---"
@@ -832,17 +1264,138 @@ msgstr "ゲームを検索"
 msgid "SYSTEMS"
 msgstr "システム"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "ファイル名, 昇順"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "ファイル名, 降順"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "評価, 昇順"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "評価, 降順"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "プレイ回数, 昇順"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "プレイ回数, 降順"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "最終プレイ日時, 昇順"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "最終プレイ日時, 降順"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "プレイヤー人数、昇順"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "プレイヤー人数、降順"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "発売日、昇順"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "発売日、降順"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "ジャンル, 昇順"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "ジャンル, 降順"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "開発元、昇順"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "開発元、降順"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "発売元、昇順"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "発売元、降順"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "システム、昇順"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "システム、降順"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "ファイル作成日、昇順"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "ファイル作成日、降順"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "プレイ時間、昇順"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "プレイ時間、降順"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "システム、発売年、昇順"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "システム、発売年、降順"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "発売年、システム、昇順"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "発売年、システム、降順"
+
+msgid "VIEW OPTIONS"
+msgstr "表示設定"
+
 msgid "NAVIGATION"
 msgstr "操作"
 
 msgid "RESET FILTERS"
 msgstr "フィルタのリセット"
 
+msgid "OTHER FILTERS"
+msgstr "項目別ゲームフィルタ"
+
 msgid "FILTER GAMELIST"
 msgstr "ゲームリストのフィルタ"
 
 msgid "SELECT RANDOM GAME"
 msgstr "ランダムにゲーム選択"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "この文字から始まるゲームへ移動(英数字)"
 
 msgid "JUMP TO ..."
 msgstr "ジャンプ ..."
@@ -863,9 +1416,6 @@ msgstr "このコレクションにゲームを追加/削除"
 msgid "GET NEW RANDOM GAMES"
 msgstr "新しいランダムゲームを取得"
 
-msgid "VIEW OPTIONS"
-msgstr "表示設定"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "ゲームリスト表示スタイル"
 
@@ -874,6 +1424,12 @@ msgstr "表示のカスタマイズ"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "システム詳細設定"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "システム・項目別コレクション"
+
+msgid "CUSTOM COLLECTION"
+msgstr "コレクション"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "文字別ゲームフィルタ"
@@ -957,6 +1513,21 @@ msgstr "映像スクリーンセーバー"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "スライドショーセーバー設定"
+
+msgid "VIEW GAME MANUAL"
+msgstr "ゲームマニュアルを表示"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "ゲーム雑誌を表示"
+
+msgid "VIEW GAME MAP"
+msgstr "ゲームマップを表示"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "ゲームイメージ動画を表示"
+
+msgid "VIEW GAME MEDIA"
+msgstr "ゲームメディアを表示"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -1046,6 +1617,18 @@ msgstr "左 アナログST押(L3)"
 msgid "RIGHT STICK PRESS"
 msgstr "右 アナログST押(R3)"
 
+msgid "PLAYER 1"
+msgstr "プレイヤー 1"
+
+msgid "PLAYER 2"
+msgstr "プレイヤー 2"
+
+msgid "PLAYER 3"
+msgstr "プレイヤー3"
+
+msgid "PLAYER 4"
+msgstr "プレイヤー4"
+
 msgid "COMBINATIONS"
 msgstr "同時押しキー"
 
@@ -1090,18 +1673,6 @@ msgstr "同時押しキーを追加"
 
 msgid "HOTKEY"
 msgstr "ホットキー"
-
-msgid "PLAYER 1"
-msgstr "プレイヤー 1"
-
-msgid "PLAYER 2"
-msgstr "プレイヤー 2"
-
-msgid "PLAYER 3"
-msgstr "プレイヤー3"
-
-msgid "PLAYER 4"
-msgstr "プレイヤー4"
 
 msgid "HOTKEYS"
 msgstr "ホットキー組み合わせ変更"
@@ -1429,9 +2000,6 @@ msgstr "この機能は、スクレイプ実行中は無効になります"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ロック解除(ボタンを順に押す)"
 
-msgid "LANGUAGE"
-msgstr "言語"
-
 msgid "LANGUAGE (REGION)"
 msgstr "言語（地域）"
 
@@ -1600,6 +2168,18 @@ msgstr "タグ"
 msgid "GENRES"
 msgstr "ジャンル"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "スクレイプ"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "保存"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "削除"
+
 msgid "FAILED"
 msgstr "失敗"
 
@@ -1738,12 +2318,37 @@ msgstr "すべて"
 msgid "INCLUDE GAMES FROM"
 msgstr "ゲームの取得元"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "OK"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} / {} ソフトコア ポイント"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} / {} ハードコア ポイント"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} 中の {})"
+
+msgid "Softcore points"
+msgstr "ポイント (ソフトコア)"
+
+msgid "Points (hardcore)"
+msgstr "ポイント (ハードコア)"
+
+msgid "Rank"
+msgstr "ランク"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "詳細を表示"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
-msgstr "RETROACHIEVEMENTS 設定"
+msgid "RETROACHIEVEMENT SETTINGS"
+msgstr "RETROACHIEVEMENT 設定"
 
 msgid "USERNAME"
 msgstr "ユーザー名"
@@ -1754,8 +2359,11 @@ msgstr "パスワード"
 msgid "WEB API KEY"
 msgstr "WEB API キー"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "RETROACHIEVEMENTロック解除効果音"
+
+msgid "none"
+msgstr "無し"
 
 msgid "UNLOCK SOUND"
 msgstr "ロック解除効果音"
@@ -1763,7 +2371,7 @@ msgstr "ロック解除効果音"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "メインメニューにRETROACHIEVEMENTSエントリを表示"
 
-msgid "View your RetroAchievements stats right from the main menu!"
+msgid "View your RetroAchievement stats right from the main menu!"
 msgstr "メニューにRETROACHIEVEMENTSの統計を表示します!"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
@@ -1789,10 +2397,6 @@ msgstr "オートセーブから開始"
 
 msgid "SAVESTATE MANAGER"
 msgstr "ステートマネージャ (西＞削除、北＞コピー)"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "削除"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1947,6 +2551,10 @@ msgstr "隠しクライアント"
 msgid "HFSDB"
 msgstr "HFSDB"
 
+#. Batocera: START
+msgid "start"
+msgstr "スタート"
+
 msgid "SHOW DATE TIME"
 msgstr "日時を表示"
 
@@ -1961,9 +2569,6 @@ msgstr "ゲーム情報としてマーキーを使用"
 
 msgid "DECORATION SET USED"
 msgstr "使用するベゼル"
-
-msgid "none"
-msgstr "無し"
 
 msgid "systems"
 msgstr "システム"
@@ -2016,6 +2621,18 @@ msgstr "オフ"
 
 msgid "Current setting"
 msgstr "現在の設定"
+
+msgid "automatic"
+msgstr "自動"
+
+msgid "basic"
+msgstr "基本"
+
+msgid "detailed"
+msgstr "詳細"
+
+msgid "grid"
+msgstr "グリッド"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "設定を編集する前にテーマを適用する必要があります"
@@ -2109,6 +2726,15 @@ msgstr "テーマダウンローダー"
 
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "インストール/削除するテーマを選択"
+
+msgid "All"
+msgstr "すべて"
+
+msgid "Installed"
+msgstr "インストール済"
+
+msgid "Available"
+msgstr "利用可能"
 
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
@@ -2210,6 +2836,9 @@ msgstr "WI-FI ネットワークが見つかりません"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "WI-FIネットワークの検索"
 
+msgid "refresh"
+msgstr "リフレッシュ更新"
+
 msgid "ACCOUNTS"
 msgstr "アカウント"
 
@@ -2264,6 +2893,21 @@ msgstr "日付と時刻"
 msgid "UPDATES"
 msgstr "更新"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "個別表示コレクション"
+
+msgid "PER GENRE"
+msgstr "個別ジャンル(グループ化可能)"
+
+msgid "ARCADE SYSTEMS"
+msgstr "アーケードシステム"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "コレクション"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "システム・項目別コレクション"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "BLUETOOTH コントローラーをペアリング"
 
@@ -2284,6 +2928,9 @@ msgstr "グローバルホットキーが認識できません"
 
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr "重複したグローバルホットキーです"
+
+msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
+msgstr "デバイスが見つかりません (JAMMASD, IPAC , ...)"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "ユーザーインターフェイス 設定"
@@ -2314,6 +2961,11 @@ msgstr "ゲーム実行前にBIOSを確認"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "自動ステートセーブ/読込み"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr ""
+"ゲームの起動時に最新のステートセーブを読込み、\n"
+"終了時にステートセーブを保存します"
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "ステートセーブの方法"
@@ -2511,12 +3163,6 @@ msgstr "BIOSは全てあります"
 msgid "Installed systems"
 msgstr "導入済みシステム"
 
-msgid "All"
-msgstr "すべて"
-
-msgid "refresh"
-msgstr "リフレッシュ更新"
-
 msgid "FINISHED"
 msgstr "完了"
 
@@ -2667,8 +3313,26 @@ msgstr "接続状態"
 msgid "HOSTNAME"
 msgstr "ホスト名"
 
+msgid "ENABLE WIFI"
+msgstr "WI-FI 有効"
+
+msgid "WIFI SSID"
+msgstr "WIFI SSID"
+
+msgid "WIFI KEY"
+msgstr "WIFI キー"
+
+msgid "WIFI COUNTRY"
+msgstr "WIFI 使用国"
+
 msgid "N/A"
 msgstr "該当なし"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI が有効になりました"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "WIFI 設定エラー"
 
 msgid "SHADER SET"
 msgstr "シェーダー設定"
@@ -5185,11 +5849,18 @@ msgstr ""
 "LINUX は更新されませんでした。インストール済みのものは何も変更されていません。\n"
 "{}"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr "ゲーム開始時にステートを読込み、終了時にステートセーブします"
+
 msgid "ENABLE WEB API"
 msgstr "WEB API を有効"
 
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "パブリック WEB API アクセスを有効"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "{} を使用しパブリックWebアクセスAPIを許可"
 
 msgid "WEB API TOKEN"
 msgstr "WEB API トークン"
@@ -5234,10 +5905,6 @@ msgstr "クイック検索"
 
 msgid "CONFIGURATION"
 msgstr "設定"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "検索"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -5337,12 +6004,20 @@ msgstr "最後にプレイした日時: "
 msgid "Times played: "
 msgstr "プレイ回数: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "ゲーム設定"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "ステートマネージャ"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "システム"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
 msgstr "セーブメニュー (長押し)"
 
 #. Batocera: GAME OPTIONS (HOLD)
@@ -5352,10 +6027,6 @@ msgstr "ゲーム設定 (長押し)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "設定"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "お気に入り"
 
 msgid "search/random"
 msgstr "検索/ランダム"
@@ -5385,6 +6056,26 @@ msgstr "移動選択"
 msgid "unknown"
 msgstr "---"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} 日前"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} 時間前"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} 分前"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} 秒前"
+
 msgid "SELECT ALL"
 msgstr "すべて選択"
 
@@ -5399,6 +6090,15 @@ msgstr[0] "{} 種 選択"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "変更"
+
+msgid "accept"
+msgstr "了解"
+
+msgid "select all"
+msgstr "すべて選択"
+
+msgid "select none"
+msgstr "選択解除"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -5520,6 +6220,10 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "{}S 長押しでスキップ"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "変更をしない"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "大文字,小文字,特殊記号用の SHIFT"
 
@@ -5531,10 +6235,6 @@ msgstr "SHIFT(文字種変更)"
 
 msgid "SPACE"
 msgstr "空白"
-
-#. Batocera: START
-msgid "start"
-msgstr "スタート"
 
 msgctxt "joystick"
 msgid "select"

@@ -79,6 +79,34 @@ msgstr "ВІДБУЛАСЬ ПОМИЛКА"
 msgid "QUIT"
 msgstr "ВИХІД"
 
+msgid "GENRE"
+msgstr "ЖАНР"
+
+msgid "PLAYERS"
+msgstr "ГРАВЦІ"
+
+msgid "RATING"
+msgstr "РЕЙТИНГ"
+
+msgid "YEAR"
+msgstr "РІК"
+
+#. Batocera: Kidgame
+msgid "KIDGAME"
+msgstr "Дитяча гра"
+
+msgid "HIDDEN"
+msgstr "ПРИХОВАНО"
+
+msgid "LANGUAGE"
+msgstr "МОВА"
+
+msgid "REGION"
+msgstr "РЕГІОН"
+
+msgid "FAVORITES"
+msgstr "ВИБРАНЕ"
+
 msgid "SEARCH"
 msgstr "ПОШУК"
 
@@ -87,6 +115,292 @@ msgstr "ХЕШУВАННЯ ЗАПУЩЕНО. ХОЧЕТЕ ЗУПИНИТИ?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "НЕМАЄ ПІДХОДЯЩИХ ІГР."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Назва"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "Назва гри"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Опис"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "Опис гри"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Зображення"
+
+msgid "enter path to image"
+msgstr "введіть шлях до зображенння"
+
+msgid "video"
+msgstr "відео"
+
+msgid "enter path to video"
+msgstr "введіть шлях до відео"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "БАНЕР"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "введіть шлях для лого"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Коробка"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "введіть шлях для коробки"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Рейтинг"
+
+msgid "enter rating"
+msgstr "введіть рейтинг"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Дата виходу"
+
+msgid "enter release date"
+msgstr "введіть дату виходу"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Розробник"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "розробник гри"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Видавництво"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "видавник гри"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Жанр"
+
+msgid "enter game genre"
+msgstr "введіть жанр гри"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Гравці"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "кількість гравців у грі"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Вибране"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "введіть вибране"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "ПРИХОВАНО"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "визначити приховані"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Дитяча гра"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "визначити дитячі"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Зіграно раз"
+
+msgid "enter number of times played"
+msgstr "введіть скільки раз було зіграно"
+
+msgid "enter last played date"
+msgstr "введіть дату останього запуску"
+
+msgid "emulator"
+msgstr "емулятор"
+
+msgid "core"
+msgstr "ядро"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "ФАН АРТ"
+
+msgid "enter path to fan art"
+msgstr "введіть шлях для фан арту"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Тайтл-шот"
+
+msgid "enter path to title shot"
+msgstr "введіть шлях для тайтл-шоту"
+
+#. Batocera: Manual
+msgid "manual"
+msgstr "Мануал"
+
+msgid "enter path to manual"
+msgstr "введіть шлях для мануалу"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Журнал"
+
+msgid "enter path to magazine"
+msgstr "введіть шлях для журналу"
+
+#. Batocera: Map
+msgid "map"
+msgstr "Карта"
+
+msgid "enter path to map"
+msgstr "введіть шлях для карти"
+
+#. Batocera: Bezel (16:9)
+msgid "bezel (16:9)"
+msgstr "Рамка (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "введіть шлях для рамки (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Картридж"
+
+msgid "enter path to cartridge"
+msgstr "введіть шлях для картриджу"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Альтернативний бокс арт"
+
+msgid "enter path to alt boxart"
+msgstr "введіть шлях для альтернативного бокс арту"
+
+#. Batocera: Box backside
+msgid "box backside"
+msgstr "Зворот боксу"
+
+msgid "enter path to box background"
+msgstr "введіть шлях для фону боксу"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "КОЛЕСО"
+
+msgid "enter path to wheel"
+msgstr "введіть шлях для колеса"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Мікс"
+
+msgid "enter path to mix"
+msgstr "введіть шлях для міксу"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "Рід гри"
+
+msgid "this game's game family"
+msgstr "рід гри"
+
+#. Batocera: Genres
+msgid "genres"
+msgstr "Жанри"
+
+msgid "enter game genres"
+msgstr "введіть жанри гри"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "Аркадна система"
+
+msgid "this game's arcade system"
+msgstr "адкадна система гри"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Crc32 контрольна сума"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Md5 контрольна сума"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Час гри"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "як довго грали гру (секунди)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Мови"
+
+msgid "this game's languages"
+msgstr "мови у грі"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Регіон"
+
+msgid "this game's region"
+msgstr "регіон гри"
+
+msgid "HARDCORE MODE"
+msgstr "ХАРДКОР РЕЖИМ"
+
+msgid "LEADERBOARDS"
+msgstr "ДОШКА ЛІДЕРІВ"
+
+msgid "VERBOSE MODE"
+msgstr "ДОКЛАДНИЙ РЕЖИМ"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr "Показати прогрес досягненнь при запуску гри та інші повідомлення"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "Розблокувати досягнення для їх повторного здобуття"
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "АВТОМАТИЧНИЙ СКРІНШОТ"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "Автоматично робити скрішот коли здобуто досягнення"
 
 msgid "PLEASE WAIT"
 msgstr "ЗАЧЕКАЙТЕ"
@@ -340,9 +654,6 @@ msgstr "ТИПОВА"
 msgid "IN GAME ONLY"
 msgstr "ТІЛЬКИ У ГРІ"
 
-msgid "HIDDEN"
-msgstr "ПРИХОВАНО"
-
 msgid "BORDER COLOR"
 msgstr "КОЛІР РАМКИ"
 
@@ -470,9 +781,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "КОЛЕКЦІЇ"
 
-msgid "FAVORITES"
-msgstr "ВИБРАНЕ"
-
 msgid "DELETE COLLECTION"
 msgstr "ВИДАЛИТИ КОЛЕКЦІЮ"
 
@@ -495,8 +803,15 @@ msgstr "ПЕРЕГЛЯНУТИ ІНФОРМАЦІЮ ПРО КЕРУВАННЯ"
 msgid "advanced game options"
 msgstr "ДОДАТКОВІ НАЛАШТУВАННЯ ГРИ"
 
+msgid "go back"
+msgstr "назад"
+
 msgid "INPUT"
 msgstr "ВВІД"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "ПОШУК"
 
 msgid "Unknown"
 msgstr "Невідомо"
@@ -516,14 +831,111 @@ msgstr "ЗНАЙТИ ІГРИ"
 msgid "SYSTEMS"
 msgstr "СИСТЕМИ"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "НАЗВА ФАЙЛУ, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "НАЗВА ФАЙЛУ, ЗА СПАДАННЯМ"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "РЕЙТИНГ, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "РЕЙТИНГ, ЗА СПАДАННЯМ"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "ЗІГРАНО РАЗ, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "ЗІГРАНО РАЗ, ЗА СПАДАННЯМ"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "НЕДАВНО ГРАЛИ, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "НЕДАВНО ГРАЛИ, ЗА СПАДАННЯМ"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "КІЛЬКІСТЬ ГРАВЦІВ, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "КІЛЬКІСТЬ ГРАВЦІВ, ЗА СПАДАННЯМ"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "ДАТА ВИХОДУ, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "ДАТА ВИХОДУ, ЗА СПАДАННЯМ"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "ЖАНР, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "ЖАНР, ЗА СПАДАННЯМ"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "РОЗРОБНИК, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "ВИХОДУ, ЗА СПАДАННЯМ"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "ВИДАВЕЦЬ, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "ВИДАЛЕЦЬ, ЗА СПАДАННЯМ"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "СИСТЕМИ, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "СИСТЕМИ, ЗА СПАДАННЯМ"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "ДАТА СТВОРЕННЯ ФАЙЛУ, ЗА ЗРОСТАННЯМ"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "ДАТА СТВОРЕННЯ ФАЙЛУ, ЗА СПАДАННЯМ"
+
+msgid "VIEW OPTIONS"
+msgstr "ОПЦІЇ ПЕРЕГЛЯДУ"
+
 msgid "NAVIGATION"
 msgstr "НАВІГАЦІЯ"
 
 msgid "RESET FILTERS"
 msgstr "СКИНУТИ ФІЛЬТРИ"
 
+msgid "OTHER FILTERS"
+msgstr "ІНШІ ФІЛЬТРИ"
+
 msgid "SELECT RANDOM GAME"
 msgstr "ОБРАТИ ВИПАДКОВУ ГРУ"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "ПЕРЕЙТИ ДО ГРИ ЗА ПОЧАТКОВОЮ ЛІТЕРОЮ"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -535,9 +947,6 @@ msgstr "СОРТУВАННЯ ЗА"
 msgid "COLLECTION"
 msgstr "КОЛЕКЦІЯ"
 
-msgid "VIEW OPTIONS"
-msgstr "ОПЦІЇ ПЕРЕГЛЯДУ"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "ВИД СПИСКА ІГР"
 
@@ -546,6 +955,12 @@ msgstr "ПЕРЕГЛЯНУТИ КАСТОМІЗАЦІЇ"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "ДОДАТКОВІ НАЛАШТУВАННЯ СИСТЕМИ"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "ДИНАМІЧНА КОЛЕКЦІЯ"
+
+msgid "CUSTOM COLLECTION"
+msgstr "КАСТОМНА КОЛЕКЦІЯ"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "ПОШУК"
@@ -581,11 +996,29 @@ msgstr "НАЛАШТУВАННЯ СЛАЙДШОУ ЗАСТАВКИ"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "НАЛАШТУВАННЯ СЛАЙДШОУ ЗАСТАВКИ"
 
+msgid "VIEW GAME MANUAL"
+msgstr "ПЕРЕГЛЯД МАНУАЛУ ГРИ"
+
+msgid "VIEW GAME MAP"
+msgstr "ПЕРЕГЛЯД КАРТИ ГРИ"
+
 msgid "START"
 msgstr "ПОЧАТИ"
 
 msgid "SELECT"
 msgstr "ВИБІР"
+
+msgid "PLAYER 1"
+msgstr "ГРАВЕЦЬ 1"
+
+msgid "PLAYER 2"
+msgstr "ГРАВЕЦЬ 2"
+
+msgid "PLAYER 3"
+msgstr "ГРАВЕЦЬ 3"
+
+msgid "PLAYER 4"
+msgstr "ГРАВЕЦЬ 4"
 
 msgid "COMBINATIONS"
 msgstr "КОМБІНАЦІЇ"
@@ -631,18 +1064,6 @@ msgstr "ДОДАТИ КОМБІНАЦІЇ КНОПОК"
 
 msgid "HOTKEY"
 msgstr "ГАРЯЧА КНОПКА"
-
-msgid "PLAYER 1"
-msgstr "ГРАВЕЦЬ 1"
-
-msgid "PLAYER 2"
-msgstr "ГРАВЕЦЬ 2"
-
-msgid "PLAYER 3"
-msgstr "ГРАВЕЦЬ 3"
-
-msgid "PLAYER 4"
-msgstr "ГРАВЕЦЬ 4"
 
 msgid "MENU"
 msgstr "МЕНЮ"
@@ -806,9 +1227,6 @@ msgstr "ЦЯ ФУНКЦІЯ ВИМКНЕНА ДОКИ ПРАЦЮЄ СКРАПЕ�
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ВВЕДІТЬ КОД ЩОБ РОЗБЛОКУВАТИ"
 
-msgid "LANGUAGE"
-msgstr "МОВА"
-
 msgid "VIDEO OPTIONS"
 msgstr "ОПЦІЇ ВІДЕО"
 
@@ -873,6 +1291,18 @@ msgstr "РЕДАГУВАТИ МЕТАДАННІ"
 #. Batocera: Genres
 msgid "GENRES"
 msgstr "Жанри"
+
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "ЗАВАНТАЖИТИ ДАННІ"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "ЗБЕРЕГТИ"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "ВИДАЛИТИ"
 
 msgid "FAILED"
 msgstr "ПОМИЛКА"
@@ -940,11 +1370,18 @@ msgstr "ВИКОРИСТОВУВАТИ РЕЛЕЙНИЙ СЕРВЕР"
 msgid "ALL"
 msgstr "УСІ"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "ОК"
+
+msgid "Rank"
+msgstr "Рівень"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "ПЕРЕГЛЯНУТИ ДЕТАЛІ"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
+msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "НАЛАШТУВАННЯ РЕСТРОДОСЯГНЕНЬ"
 
 msgid "USERNAME"
@@ -953,8 +1390,11 @@ msgstr "ІМ'Я КОРИСТУВАЧА"
 msgid "PASSWORD"
 msgstr "ПАРОЛЬ"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "ЗВУК РОЗБЛОКУВАННЯ РЕТРОДОСЯГНЕНЬ"
+
+msgid "none"
+msgstr "нічого"
 
 msgid "UNLOCK SOUND"
 msgstr "ЗВУК РОЗБЛОКУВАННЯ"
@@ -962,7 +1402,7 @@ msgstr "ЗВУК РОЗБЛОКУВАННЯ"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "ВІДОБРАЖАТИ РЕТРОДОСЯГНЕННЯ В ГОЛОВНОМУ МЕНЮ"
 
-msgid "View your RetroAchievements stats right from the main menu!"
+msgid "View your RetroAchievement stats right from the main menu!"
 msgstr "Переглянути статистику ваших РетроДосягненнь в головному меню! "
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
@@ -970,10 +1410,6 @@ msgstr "НЕМОЖЛИВО АКТИВУВАТИ РЕТРОДОСЯГНЕННЯ"
 
 msgid "SYSTEMS INCLUDED"
 msgstr "ІНТЕГРОВАНІ"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "ВИДАЛИТИ"
 
 msgid "LAST DAY"
 msgstr "ПРОТЯГОМ ДНЯ"
@@ -1073,14 +1509,15 @@ msgstr "Карта"
 msgid "MANUAL"
 msgstr "Мануал"
 
+#. Batocera: START
+msgid "start"
+msgstr "ПОЧАТИ"
+
 msgid "USE MARQUEE AS GAME INFO"
 msgstr "ВИКОРИСТАТИ БАНЕР ЯК ІНФОРМАЦІЮ ПРО ГРУ"
 
 msgid "DECORATION SET USED"
 msgstr "ВИКОРИСТАНА ДЕКОРАЦІЯ"
-
-msgid "none"
-msgstr "нічого"
 
 msgid "systems"
 msgstr "системи"
@@ -1104,6 +1541,18 @@ msgstr "ВКЛ"
 
 msgid "OFF"
 msgstr "ВИКЛ"
+
+msgid "automatic"
+msgstr "автоматично"
+
+msgid "basic"
+msgstr "базовий"
+
+msgid "detailed"
+msgstr "детально"
+
+msgid "grid"
+msgstr "сітка"
 
 msgid "GAMELIST STYLE"
 msgstr "СТИЛЬ ГЕЙМЛИСТА"
@@ -1155,6 +1604,15 @@ msgstr "ЗАВАНТАЖУВАЧ ТЕМ"
 
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "ОБРАТИ ТЕМИ ДЛЯ ВСТАНОВЛЕННЯ/ВИДАЛЕННЯ"
+
+msgid "All"
+msgstr "Усе"
+
+msgid "Installed"
+msgstr "Встановлені"
+
+msgid "Available"
+msgstr "Доступні"
 
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
@@ -1214,6 +1672,9 @@ msgstr "МЕРЕЖА WI-FI НЕ ЗНАЙДЕНА"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "ПОШУК МЕРЕЖІ WI-FI"
 
+msgid "refresh"
+msgstr "оновити"
+
 msgid "SHOW CLOCK"
 msgstr "ПОКАЗАТИ ГОДИННИК"
 
@@ -1231,6 +1692,21 @@ msgstr "БЕЗПЕКА"
 
 msgid "STORAGE"
 msgstr "МІСЦЕ ЗБЕРЕЖЕННЯ"
+
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "АВТОМАТИЧНІ КОЛЕКЦІЇ"
+
+msgid "PER GENRE"
+msgstr "ПО ЖАНРАМ"
+
+msgid "ARCADE SYSTEMS"
+msgstr "АРКАДНІ СИСТЕМИ"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "ЗМІННІ КОЛЕКЦІЇ"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "ДИНАМІЧНІ КОЛЕКЦІЇ"
 
 #. Batocera: default
 msgid "DEFAULT"
@@ -1344,12 +1820,6 @@ msgstr "НЕМАЄ БРАКУЮЧОГО BIOS"
 msgid "Installed systems"
 msgstr "Встановлені системи"
 
-msgid "All"
-msgstr "Усе"
-
-msgid "refresh"
-msgstr "оновити"
-
 msgid "FINISHED"
 msgstr "ЗАВЕРШЕНО"
 
@@ -1430,6 +1900,21 @@ msgstr "СТАТУС ІНТЕРНЕТУ"
 
 msgid "HOSTNAME"
 msgstr "ІМ'Я ХОСТУ"
+
+msgid "ENABLE WIFI"
+msgstr "УВІМКНУТИ WI-FI"
+
+msgid "WIFI SSID"
+msgstr "ІМ'Я МЕРЕЖІ WI-FI"
+
+msgid "WIFI KEY"
+msgstr "ПАРОЛЬ МЕРЕЖІ WI-FI"
+
+msgid "WIFI ENABLED"
+msgstr "WI-FI УВІМКНУТО"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "ПОМИЛКА КОНФІГУРАЦІЇ WI-FI"
 
 msgid "SHADER SET"
 msgstr "ШЕЙДЕРИ"
@@ -1589,10 +2074,6 @@ msgstr "ШВИДКИЙ ПОШУК"
 msgid "CONFIGURATION"
 msgstr "КОНФІГУРАЦІЯ"
 
-#. Batocera: SEARCH
-msgid "search"
-msgstr "ПОШУК"
-
 #. Batocera: QUICK ACCESS
 msgid "quick access"
 msgstr "ШВИДКИЙ ДОСТУП"
@@ -1645,6 +2126,10 @@ msgstr "Останній запуск: "
 msgid "Times played: "
 msgstr "Зіграно раз: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "ОПЦІЇ ГРИ"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "СИСТЕМА"
@@ -1652,10 +2137,6 @@ msgstr "СИСТЕМА"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "ПАРАМЕТРИ"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Вибране"
 
 msgid "CHOOSE"
 msgstr "ВИБЕРІТЬ"
@@ -1680,6 +2161,15 @@ msgstr[2] "{} ОБРАНО"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "ЗМІНИТИ"
+
+msgid "accept"
+msgstr "прийняти"
+
+msgid "select all"
+msgstr "вибрати все"
+
+msgid "select none"
+msgstr "зняти вибір"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -1734,6 +2224,10 @@ msgstr[0] "ЗАТИСНІТЬ {}S ДЛЯ ПРОПУСКУ"
 msgstr[1] "ЗАТИСНІТЬ {}S ДЛЯ ПРОПУСКУ"
 msgstr[2] "ЗАТИСНІТЬ {}S ДЛЯ ПРОПУСКУ"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "ВІДМІНІТЬ ЗНІНИ"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "SHIFT ДЛЯ РЕЄСТРУ ТА СИМВОЛІВ"
 
@@ -1742,7 +2236,3 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "ПРОБІЛ"
-
-#. Batocera: START
-msgid "start"
-msgstr "ПОЧАТИ"

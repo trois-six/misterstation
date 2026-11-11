@@ -85,9 +85,88 @@ msgstr "發生錯誤"
 msgid "QUIT"
 msgstr "離開"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "模擬器未預期的退出了"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "無效的命令列參數"
+
+msgid "INVALID CONFIGURATION"
+msgstr "無效的設定"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "未知的模擬器"
+
+msgid "EMULATOR IS MISSING"
+msgstr "模擬器遺失"
+
+msgid "CORE IS MISSING"
+msgstr "核心遺失"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "未知的錯誤"
+
+msgid "GENRE"
+msgstr "類型"
+
+msgid "FAMILY"
+msgstr "家族"
+
+msgid "PLAYERS"
+msgstr "遊戲人數"
+
+msgid "RATING"
+msgstr "評分"
+
+msgid "YEAR"
+msgstr "年份"
+
+msgid "KIDGAME"
+msgstr "兒童遊戲"
+
+msgid "HIDDEN"
+msgstr "隱藏"
+
+msgid "ALREADY PLAYED"
+msgstr "已經玩過的"
+
+msgid "LANGUAGE"
+msgstr "語言"
+
+msgid "REGION"
+msgstr "地區"
+
+msgid "FAVORITES"
+msgstr "我的最愛"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "提供成就"
+
+msgid "VERTICAL"
+msgstr "直立式"
+
+msgid "LIGHTGUN"
+msgstr "光線槍"
+
+msgid "STEERING WHEEL"
+msgstr "方向盤"
+
+msgid "HAVING MEDIAS"
+msgstr "擁有媒體"
+
+msgid "MISSING MEDIAS"
+msgstr "缺少媒體"
+
+msgid "TRACKBALL"
+msgstr "軌跡球"
+
+msgid "SPINNER"
+msgstr "旋轉盤"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "發行商/開發商"
 
 msgid "SEARCH"
 msgstr "搜尋"
@@ -97,6 +176,327 @@ msgstr "遊戲校驗正在進行中。您想要終止嗎？"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "沒有符合該標準的遊戲。"
+
+#. Batocera: Name
+msgid "name"
+msgstr "名稱"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "這個遊戲的名稱"
+
+#. Batocera: Description
+msgid "description"
+msgstr "簡介"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "這個遊戲的簡介"
+
+#. Batocera: Image
+msgid "image"
+msgstr "圖片"
+
+msgid "enter path to image"
+msgstr "輸入圖片的路徑"
+
+msgid "video"
+msgstr "影片"
+
+msgid "enter path to video"
+msgstr "輸入影片的路徑"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "跑馬燈"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "輸入 Logo 路徑"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "包裝盒"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "輸入包裝盒路徑"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "評分"
+
+msgid "enter rating"
+msgstr "輸入評分"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "發行日期"
+
+msgid "enter release date"
+msgstr "輸入發行日期"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "開發商"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "這個遊戲的開發商"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "發行商"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "這個遊戲的發行商"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "類型"
+
+msgid "enter game genre"
+msgstr "輸入遊戲類型"
+
+#. Batocera: Players
+msgid "players"
+msgstr "遊戲人數"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "這個遊戲的遊戲人數"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "我的最愛"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "加入我的最愛"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "隱藏"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "加入隱藏"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "兒童遊戲"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "加入兒童遊戲"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "遊玩次數"
+
+msgid "enter number of times played"
+msgstr "輸入遊玩次數"
+
+msgid "enter last played date"
+msgstr "輸入上次遊玩日期"
+
+msgid "emulator"
+msgstr "模擬器"
+
+msgid "core"
+msgstr "核心"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "粉絲繪圖"
+
+msgid "enter path to fan art"
+msgstr "輸入粉絲繪圖路徑"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "標題畫面"
+
+msgid "enter path to title shot"
+msgstr "輸入標題畫面路徑"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "使用手冊"
+
+msgid "enter path to manual"
+msgstr "輸入使用手冊路徑"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "雜誌"
+
+msgid "enter path to magazine"
+msgstr "輸入雜誌路徑"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "地圖"
+
+msgid "enter path to map"
+msgstr "輸入地圖路徑"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "框體 (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "輸入框體的路徑 (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "卡匣"
+
+msgid "enter path to cartridge"
+msgstr "輸入卡匣路徑"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "替選包裝盒封面"
+
+msgid "enter path to alt boxart"
+msgstr "輸入替選包裝盒封面路徑"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "盒子背面"
+
+msgid "enter path to box background"
+msgstr "輸入包裝盒背景路徑"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "商標"
+
+msgid "enter path to wheel"
+msgstr "輸入商標路徑"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "混合圖"
+
+msgid "enter path to mix"
+msgstr "輸入混合圖路徑"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "遊戲家族"
+
+msgid "this game's game family"
+msgstr "這個遊戲的所屬遊戲系列"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "類型"
+
+msgid "enter game genres"
+msgstr "輸入遊戲類型"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "街機系統"
+
+msgid "this game's arcade system"
+msgstr "這個遊戲的所屬街機系統"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "CRC32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "CRC32 校驗值"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "MD5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "MD5 校驗值"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "遊戲時間"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "總共花了多少時間遊玩該遊戲（秒）"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "語言"
+
+msgid "this game's languages"
+msgstr "這個遊戲的語言"
+
+#. Batocera: Region
+msgid "region"
+msgstr "地區"
+
+msgid "this game's region"
+msgstr "這個遊戲的所屬地區"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Cheevos 雜湊值"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Cheevos 校驗值"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "Cheevos 遊戲 ID"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "Screenscraper 遊戲 ID"
+
+msgid "HARDCORE MODE"
+msgstr "硬派模式"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr "停用載入即時存檔、倒帶及作弊功能以取得更多點數。"
+
+msgid "LEADERBOARDS"
+msgstr "排行榜"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr "在高分和最佳時間排行榜中競爭（需要硬派模式）。"
+
+msgid "VERBOSE MODE"
+msgstr "詳細模式"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr "在遊戲啟動及其他通知顯示成就進度。"
+
+msgid "RICH PRESENCE"
+msgstr "RICH PRESENCE"
+
+msgid "ENCORE MODE"
+msgstr "安可模式"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "可以重新再取得已解鎖的成就。"
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "自動化螢幕截圖"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "當達到成就時自動進行螢幕截圖。"
+
+msgid "CHALLENGE INDICATORS"
+msgstr "挑戰指示器"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr "當能夠獲得符合條件的成就時在右下角顯示圖示。"
 
 msgid "PLEASE WAIT"
 msgstr "請耐心等待"
@@ -396,9 +796,6 @@ msgstr "一般"
 msgid "IN GAME ONLY"
 msgstr "僅在遊戲中"
 
-msgid "HIDDEN"
-msgstr "隱藏"
-
 msgid "BORDER COLOR"
 msgstr "邊框顏色"
 
@@ -524,6 +921,14 @@ msgstr "啟動"
 msgid "launch"
 msgstr "啟動"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "從 {} 移除"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "新增至 {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "目前的核心並不相容"
 
@@ -603,9 +1008,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "合輯"
 
-msgid "FAVORITES"
-msgstr "我的最愛"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "新增至自定義合輯…"
 
@@ -631,8 +1033,15 @@ msgstr "檢視手把轉鍵盤資訊"
 msgid "advanced game options"
 msgstr "進階遊戲選項"
 
+msgid "go back"
+msgstr "返回"
+
 msgid "INPUT"
 msgstr "輸入"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "搜尋"
 
 msgid "Unknown"
 msgstr "未知"
@@ -652,14 +1061,135 @@ msgstr "尋找遊戲"
 msgid "SYSTEMS"
 msgstr "遊戲平台"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "遊戲名稱（升序）"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "遊戲名稱（降序）"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "評分（升序）"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "評分（降序）"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "遊戲執行次數（升序）"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "遊戲執行次數（降序）"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "最近執行（升序）"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "最近執行（降序）"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "玩家數量（升序）"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "玩家數量（降序）"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "發佈日期（升序）"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "發佈日期（降序）"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "遊戲類型（升序）"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "遊戲類型（降序）"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "遊戲開發公司 (升序)"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "遊戲開發公司 (降序)"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "遊戲發行公司 (升序)"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "遊戲發行公司 (降序)"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "系統 (升序)"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "系統 (降序)"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "遊戲建立日期 (升序)"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "遊戲建立日期 (降序)"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "遊戲時間升序"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "遊戲時間將序"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "遊戲平台，發行年份（升序）"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "遊戲平台，發行年份（降序）"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "發行年份，遊戲平台（升序）"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "發行年份，遊戲平台（降序）"
+
+msgid "VIEW OPTIONS"
+msgstr "檢視選項"
+
 msgid "NAVIGATION"
 msgstr "導覽"
 
 msgid "RESET FILTERS"
 msgstr "重置篩選器"
 
+msgid "OTHER FILTERS"
+msgstr "其他篩選器"
+
 msgid "SELECT RANDOM GAME"
 msgstr "隨意選擇遊戲"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "跳至以該字母開頭的遊戲"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -671,9 +1201,6 @@ msgstr "排序遊戲依"
 msgid "COLLECTION"
 msgstr "合輯"
 
-msgid "VIEW OPTIONS"
-msgstr "檢視選項"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "遊戲清單模式"
 
@@ -682,6 +1209,12 @@ msgstr "檢視自定義選項"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "進階遊戲平台選項"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "動態合輯"
+
+msgid "CUSTOM COLLECTION"
+msgstr "自定義合輯"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "依文字篩選遊戲"
@@ -723,6 +1256,21 @@ msgstr "幻燈片螢幕保護程式設定"
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "幻燈片螢幕保護程式設定"
 
+msgid "VIEW GAME MANUAL"
+msgstr "檢視遊戲使用手冊"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "檢視遊戲雜誌"
+
+msgid "VIEW GAME MAP"
+msgstr "檢視遊戲地圖"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "檢視全螢幕影片"
+
+msgid "VIEW GAME MEDIA"
+msgstr "檢視遊戲媒體"
+
 #. Batocera: ZOOM
 msgid "zoom"
 msgstr "縮放"
@@ -744,6 +1292,18 @@ msgstr "開始"
 
 msgid "SELECT"
 msgstr "選擇"
+
+msgid "PLAYER 1"
+msgstr "玩家 1"
+
+msgid "PLAYER 2"
+msgstr "玩家 2"
+
+msgid "PLAYER 3"
+msgstr "玩家 3"
+
+msgid "PLAYER 4"
+msgstr "玩家 4"
 
 msgid "COMBINATIONS"
 msgstr "組合鍵"
@@ -786,18 +1346,6 @@ msgstr "刪除映射"
 
 msgid "ADD COMBINATION KEY"
 msgstr "新增組合按鍵"
-
-msgid "PLAYER 1"
-msgstr "玩家 1"
-
-msgid "PLAYER 2"
-msgstr "玩家 2"
-
-msgid "PLAYER 3"
-msgstr "玩家 3"
-
-msgid "PLAYER 4"
-msgstr "玩家 4"
 
 msgid "MENU"
 msgstr "主選單"
@@ -980,9 +1528,6 @@ msgstr "這項功能在搜刮器執行時是停用的"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "現在輸入代碼來解鎖"
 
-msgid "LANGUAGE"
-msgstr "語言"
-
 msgid "LANGUAGE (REGION)"
 msgstr "語言（地區）"
 
@@ -1130,6 +1675,18 @@ msgstr "編輯中繼資料"
 msgid "GENRES"
 msgstr "類型"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "資料搜刮"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "儲存"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "刪除"
+
 msgid "FAILED"
 msgstr "失敗"
 
@@ -1235,12 +1792,37 @@ msgstr "自訂中繼伺服器"
 msgid "ALL"
 msgstr "全部"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "確定"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} 的 {} 軟派點數"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} 的 {} 硬派點數"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% (第 {} 個，共 {} 個)"
+
+msgid "Softcore points"
+msgstr "軟派點數"
+
+msgid "Points (hardcore)"
+msgstr "點數（硬派）"
+
+msgid "Rank"
+msgstr "階級"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "檢視詳細資訊"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
-msgstr "RETROACHIEVEMENTS 復古成就設定"
+msgid "RETROACHIEVEMENT SETTINGS"
+msgstr "RETROACHIEVEMENT 復古成就設定"
 
 msgid "USERNAME"
 msgstr "使用者名稱"
@@ -1248,8 +1830,11 @@ msgstr "使用者名稱"
 msgid "PASSWORD"
 msgstr "使用者密碼"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
-msgstr "RETROACHIEVEMENTS 解鎖音效"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
+msgstr "RETROACHIEVEMENT 解鎖音效"
+
+msgid "none"
+msgstr "沒有"
 
 msgid "UNLOCK SOUND"
 msgstr "解鎖音效"
@@ -1257,8 +1842,8 @@ msgstr "解鎖音效"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "顯示 RETROACHIEVEMENTS 項目在主選單"
 
-msgid "View your RetroAchievements stats right from the main menu!"
-msgstr "從主選單直接檢視您的 RetroAchievements 狀態！"
+msgid "View your RetroAchievement stats right from the main menu!"
+msgstr "從主選單直接檢視您的 RetroAchievement 狀態！"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "無法啟用 RETROACHIEVEMENTS："
@@ -1283,10 +1868,6 @@ msgstr "自動存檔"
 
 msgid "SAVESTATE MANAGER"
 msgstr "即時存檔管理員"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "刪除"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1401,6 +1982,10 @@ msgstr "地圖"
 msgid "MANUAL"
 msgstr "使用手冊"
 
+#. Batocera: START
+msgid "start"
+msgstr "開始"
+
 msgid "SHOW DATE TIME"
 msgstr "顯示日期時間"
 
@@ -1415,9 +2000,6 @@ msgstr "使用跑馬燈作為遊戲資訊"
 
 msgid "DECORATION SET USED"
 msgstr "已使用裝飾框集"
-
-msgid "none"
-msgstr "沒有"
 
 msgid "systems"
 msgstr "遊戲平台"
@@ -1458,6 +2040,18 @@ msgstr "關"
 
 msgid "Current setting"
 msgstr "目前設定"
+
+msgid "automatic"
+msgstr "自動"
+
+msgid "basic"
+msgstr "基本樣式"
+
+msgid "detailed"
+msgstr "詳細樣式"
+
+msgid "grid"
+msgstr "網格"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "在編輯主題設定之前必須先套用該佈景主題"
@@ -1546,6 +2140,15 @@ msgstr "佈景主題下載器"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "選擇要安裝或移除的佈景主題"
 
+msgid "All"
+msgstr "全部"
+
+msgid "Installed"
+msgstr "已安裝"
+
+msgid "Available"
+msgstr "可用的"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "已將「{}」加入到下載隊列中"
@@ -1610,6 +2213,9 @@ msgstr "沒有找到 WI-FI 網路"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "搜尋 WI-FI 網路"
 
+msgid "refresh"
+msgstr "重新整理"
+
 msgid "ACCOUNTS"
 msgstr "帳戶"
 
@@ -1649,6 +2255,21 @@ msgstr "安全防護"
 msgid "STORAGE"
 msgstr "儲存"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "自動化合輯"
+
+msgid "PER GENRE"
+msgstr "個別類型"
+
+msgid "ARCADE SYSTEMS"
+msgstr "街機系統"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "編輯合輯"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "動態合輯"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "自動配對藍牙手把"
 
@@ -1687,6 +2308,9 @@ msgstr "在遊戲執行前檢查 BIOS 檔案"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "自動儲存/載入"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr "在遊戲啟動時載入最後的即時存檔，並在退出遊戲時儲存即時存檔。"
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "遞增即時存檔"
@@ -1881,12 +2505,6 @@ msgstr "沒有缺少 BIOS"
 msgid "Installed systems"
 msgstr "已安裝的系統"
 
-msgid "All"
-msgstr "全部"
-
-msgid "refresh"
-msgstr "重新整理"
-
 msgid "FINISHED"
 msgstr "完成"
 
@@ -2015,6 +2633,21 @@ msgstr "網路狀態"
 
 msgid "HOSTNAME"
 msgstr "主機名稱"
+
+msgid "ENABLE WIFI"
+msgstr "啟用 WIFI 無線網絡"
+
+msgid "WIFI SSID"
+msgstr "WIFI 連線名稱"
+
+msgid "WIFI KEY"
+msgstr "WIFI 連線金鑰"
+
+msgid "WIFI ENABLED"
+msgstr "已啟用 WIFI 無線網路"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "WIFI 無線網路設定錯誤"
 
 msgid "SHADER SET"
 msgstr "著色器設定集"
@@ -2335,8 +2968,15 @@ msgstr "載入中…"
 msgid "INSTALLED"
 msgstr "已安裝"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr "在遊戲啟動時載入最近的即時存檔，並在離開遊戲時儲存即時存檔。"
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "啟用公開的網站 API 存取"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "允許公開網站透過 {} 存取 API"
 
 msgid "GO TO LETTER"
 msgstr "前往字母"
@@ -2358,10 +2998,6 @@ msgstr "快速搜尋"
 
 msgid "CONFIGURATION"
 msgstr "設定"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "搜尋"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2448,12 +3084,20 @@ msgstr "上次遊玩日期: "
 msgid "Times played: "
 msgstr "遊戲執行次數: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "遊戲設定"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "即時存檔"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "系統"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
 msgstr "即時存檔（按住）"
 
 #. Batocera: GAME OPTIONS (HOLD)
@@ -2463,10 +3107,6 @@ msgstr "遊戲選項（按住）"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "選項"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "我的最愛"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2488,6 +3128,26 @@ msgstr "瀏覽"
 msgid "unknown"
 msgstr "未知"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "{} 天前"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} 小時前"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} 分鐘前"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} 幾秒前"
+
 msgid "SELECT ALL"
 msgstr "全部選擇"
 
@@ -2502,6 +3162,15 @@ msgstr[0] "{} 個已選擇"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "變更"
+
+msgid "accept"
+msgstr "確定"
+
+msgid "select all"
+msgstr "全部選擇"
+
+msgid "select none"
+msgstr "取消選擇"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2555,6 +3224,10 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "長按 {} 秒跳過"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "放棄修改"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "SHIFT 鍵可用於切換大小寫或特殊符號"
 
@@ -2566,10 +3239,6 @@ msgstr "SHIFT 鍵"
 
 msgid "SPACE"
 msgstr "空白鍵"
-
-#. Batocera: START
-msgid "start"
-msgstr "開始"
 
 msgctxt "joystick"
 msgid "select"

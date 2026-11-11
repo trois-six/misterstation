@@ -22,11 +22,117 @@ msgstr "DET OPPSTO EN FEIL"
 msgid "QUIT"
 msgstr "SLUTT"
 
+msgid "GENRE"
+msgstr "SJANGER"
+
+#. Batocera: Players
+msgid "PLAYERS"
+msgstr "Spillere"
+
+msgid "RATING"
+msgstr "RANGERING"
+
+#. Batocera: Hidden
+msgid "HIDDEN"
+msgstr "Skjult"
+
+msgid "LANGUAGE"
+msgstr "SPRÅK"
+
+#. Batocera: Region
+msgid "REGION"
+msgstr "Region"
+
 msgid "SEARCH"
 msgstr "SØK"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "INGEN SPILL MATCHER DISSE KRITERIENE"
+
+#. Batocera: Name
+msgid "name"
+msgstr "Navn"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Beskrivelse"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Bilde"
+
+msgid "enter path to image"
+msgstr "skriv inn bildets sti"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Vurdering"
+
+msgid "enter rating"
+msgstr "skriv inn rangering"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Utgivelsesdato"
+
+msgid "enter release date"
+msgstr "skriv inn utgivelsesdato"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Utvikler"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Utgiver"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Sjanger"
+
+msgid "enter game genre"
+msgstr "skriv inn spill sjanger"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Spillere"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Favoritt"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "skriv inn favoritt"
+
+#. Batocera: Hidden
+msgid "hidden"
+msgstr "Skjult"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Ganger spilt"
+
+msgid "enter number of times played"
+msgstr "skriv inn antall ganger spilt"
+
+msgid "enter last played date"
+msgstr "skriv inn siste gang spilt"
+
+#. Batocera: Emulator
+msgid "emulator"
+msgstr "Emulator"
+
+#. Batocera: Core
+msgid "core"
+msgstr "Kjerne"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Region"
+
+msgid "HARDCORE MODE"
+msgstr "HARDCORE MODUS"
 
 msgid "CANCEL"
 msgstr "Avbryt"
@@ -107,10 +213,6 @@ msgstr "KONTROLL INSTILLINGER"
 msgid "AUTO"
 msgstr "AUTO"
 
-#. Batocera: Hidden
-msgid "HIDDEN"
-msgstr "Skjult"
-
 #. Batocera: Core
 msgid "CORE"
 msgstr "Kjerne"
@@ -164,8 +266,44 @@ msgstr "ENDRE DETTE SPILLETS METADATA"
 msgid "INPUT"
 msgstr "INNDATA"
 
+#. Batocera: SEARCH
+msgid "search"
+msgstr "SØK"
+
 msgid "SYSTEMS"
 msgstr "KONSOLLER"
+
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "FILNAVN, STIGENDE"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "FILNAVN, SYNKENDE"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "RANGERING, STIGENDE"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "RANGERING, SYNKENDE"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "MEST SPILT"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "MINST SPILT"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "SIST SPILT"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "LENGST SIDEN SPILT"
 
 msgid "SORT GAMES BY"
 msgstr "SORTER SPILL ETTER"
@@ -263,9 +401,6 @@ msgstr "VIL DU VIRKELIG SLÅ AV?"
 msgid "SHUTDOWN SYSTEM"
 msgstr "SLÅ AV"
 
-msgid "LANGUAGE"
-msgstr "SPRÅK"
-
 msgid "REALLY SHUTDOWN WITHOUT SAVING METADATA?"
 msgstr "VIL DU VIRKELIG SLÅ AV UTEN Å LAGRE METADATA?"
 
@@ -279,19 +414,35 @@ msgstr "VELG"
 msgid "EDIT METADATA"
 msgstr "ENDRE METADATA"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "SØK"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "LAGRE"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "SLETT"
+
+#. Batocera: OK
+msgid "ok"
+msgstr "OK"
+
 msgid "USERNAME"
 msgstr "BRUKERNAVN"
 
 msgid "PASSWORD"
 msgstr "PASSORD"
 
-#. Batocera: DELETE
-msgid "delete"
-msgstr "SLETT"
-
 #. Batocera: NONE
 msgid "none"
 msgstr "INGEN"
+
+#. Batocera: START
+msgid "start"
+msgstr "START"
 
 #. Batocera: SYSTEMS
 msgid "systems"
@@ -330,6 +481,21 @@ msgstr "FRAKOBLET"
 
 msgid "HOSTNAME"
 msgstr "ENHETSNAVN"
+
+msgid "ENABLE WIFI"
+msgstr "AKTIVER WIFI"
+
+msgid "WIFI SSID"
+msgstr "NETTVERKSNAVN"
+
+msgid "WIFI KEY"
+msgstr "NETTVERKSPASSORD"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI AKTIVERT"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "WIFI KONFIGURASJONSFEIL"
 
 msgid "SHADER SET"
 msgstr "SKYGGELEGGER SETT"
@@ -373,10 +539,6 @@ msgstr "INNDATA"
 
 msgid "ENABLE WI-FI"
 msgstr "AKTIVER WI-FI"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "SØK"
 
 #. Batocera: MENU
 msgid "menu"
@@ -426,10 +588,6 @@ msgstr "SYSTEM"
 msgid "options"
 msgstr "VALG"
 
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Favoritt"
-
 msgid "CHOOSE"
 msgstr "VELG"
 
@@ -442,6 +600,14 @@ msgstr "VELG INGEN"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "ENDRE"
+
+#. Batocera: SELECT ALL
+msgid "select all"
+msgstr "VELG ALLE"
+
+#. Batocera: SELECT NONE
+msgid "select none"
+msgstr "VELG INGEN"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -479,6 +645,10 @@ msgstr "TRYKK HVA SOM HELST"
 msgid "ALREADY TAKEN"
 msgstr "ALLEREDE OPPTATT"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "FORKAST ENDRINGER"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "SKIFT TEGN"
 
@@ -487,7 +657,3 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "Mellomrom"
-
-#. Batocera: START
-msgid "start"
-msgstr "START"

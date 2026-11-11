@@ -85,9 +85,91 @@ msgstr "TERJADI KESALAHAN"
 msgid "QUIT"
 msgstr "KELUAR"
 
+msgid "THE EMULATOR EXITED UNEXPECTEDLY"
+msgstr "EMULATOR TIBA-TIBA KELUAR"
+
+msgid "BAD COMMAND LINE ARGUMENTS"
+msgstr "KESALAHAN ARGUMEN BARIS PERINTAH"
+
+msgid "INVALID CONFIGURATION"
+msgstr "KONFIGURASI TIDAK VALID"
+
+msgid "UNKNOWN EMULATOR"
+msgstr "EMULATOR TAK DIKENAL"
+
+msgid "EMULATOR IS MISSING"
+msgstr "EMULATOR HILANG"
+
+msgid "CORE IS MISSING"
+msgstr "CORE HILANG"
+
 #. Batocera: UKNOWN ERROR
 msgid "UNKNOWN ERROR"
 msgstr "ERROR TAK DIKETAHUI"
+
+msgid "GENRE"
+msgstr "GENRE"
+
+msgid "FAMILY"
+msgstr "KELUARGA"
+
+msgid "PLAYERS"
+msgstr "PEMAIN"
+
+msgid "TAG"
+msgstr "LABEL"
+
+msgid "RATING"
+msgstr "PERINGKAT"
+
+msgid "YEAR"
+msgstr "TAHUN"
+
+msgid "KIDGAME"
+msgstr "GAME ANAK"
+
+msgid "HIDDEN"
+msgstr "TERSEMBUNYI"
+
+msgid "ALREADY PLAYED"
+msgstr "SUDAH DIMAINKAN"
+
+msgid "LANGUAGE"
+msgstr "BAHASA"
+
+msgid "REGION"
+msgstr "WILAYAH"
+
+msgid "FAVORITES"
+msgstr "FAVORIT"
+
+msgid "HAS ACHIEVEMENTS"
+msgstr "MEMILIKI PRESTASI"
+
+msgid "VERTICAL"
+msgstr "VERTIKAL"
+
+msgid "LIGHTGUN"
+msgstr "SENJATA RINGAN"
+
+msgid "STEERING WHEEL"
+msgstr "RODA SETIR"
+
+msgid "HAVING MEDIAS"
+msgstr "PUNYA MEDIA"
+
+msgid "MISSING MEDIAS"
+msgstr "TANPA MEDIA"
+
+msgid "TRACKBALL"
+msgstr "TRACKBALL"
+
+msgid "SPINNER"
+msgstr "SPINNER"
+
+#. Batocera: PUBLISHER/DEVELOPER
+msgid "PUBLISHER / DEVELOPER"
+msgstr "PENERBIT/PENGEMBANG"
 
 msgid "SEARCH"
 msgstr "CARI"
@@ -97,6 +179,349 @@ msgstr "HASHING GAME SEDANG BERJALAN. INGIN MENGHENTIKANNYA?"
 
 msgid "NO GAMES FIT THAT CRITERIA."
 msgstr "TIDAK ADA GAME YANG COCOK DENGAN KRITERIA ITU."
+
+#. Batocera: Name
+msgid "name"
+msgstr "Nama"
+
+#. Batocera: this game's name
+msgid "enter game name"
+msgstr "nama game ini"
+
+#. Batocera: Sort name
+msgid "sortname"
+msgstr "Urutkan nama"
+
+msgid "enter game sort name"
+msgstr "masukkan nama urutan game"
+
+#. Batocera: Description
+msgid "description"
+msgstr "Deskripsi"
+
+#. Batocera: this game's description
+msgid "enter description"
+msgstr "deskripsi game ini"
+
+#. Batocera: Image
+msgid "image"
+msgstr "Gambar"
+
+msgid "enter path to image"
+msgstr "masukkan lokasi gambar"
+
+msgid "video"
+msgstr "video"
+
+msgid "enter path to video"
+msgstr "masukkan lokasi video"
+
+#. Batocera: MARQUEE
+msgid "marquee"
+msgstr "MARQUEE"
+
+#. Batocera: enter path to logo
+msgid "enter path to marquee"
+msgstr "masukkan lokasi logo"
+
+#. Batocera: Box
+msgid "thumbnail"
+msgstr "Box"
+
+#. Batocera: enter path to box
+msgid "enter path to thumbnail"
+msgstr "masukkan lokasi box"
+
+#. Batocera: Rating
+msgid "rating"
+msgstr "Peringkat"
+
+msgid "enter rating"
+msgstr "masukkan peringkat"
+
+#. Batocera: Release date
+msgid "release date"
+msgstr "Tanggal Rilis"
+
+msgid "enter release date"
+msgstr "masukkan tanggal rilis"
+
+#. Batocera: Developer
+msgid "developer"
+msgstr "Pengembang"
+
+#. Batocera: this game's developer
+msgid "enter game developer"
+msgstr "pengembang game ini"
+
+#. Batocera: Publisher
+msgid "publisher"
+msgstr "Penerbit"
+
+#. Batocera: this game's publisher
+msgid "enter game publisher"
+msgstr "penerbit game ini"
+
+#. Batocera: Genre
+msgid "genre"
+msgstr "Genre"
+
+msgid "enter game genre"
+msgstr "masukkan jenis game"
+
+#. Batocera: Players
+msgid "players"
+msgstr "Pemain"
+
+#. Batocera: this game's number of players
+msgid "enter number of players"
+msgstr "jumlah pemain game ini"
+
+#. Batocera: Favorite
+msgid "favorite"
+msgstr "Favorit"
+
+#. Batocera: enter favorite
+msgid "enter favorite off/on"
+msgstr "masukkan favorit"
+
+#. Batocera: HIDDEN
+msgid "hidden"
+msgstr "TERSEMBUNYI"
+
+#. Batocera: enter hidden
+msgid "enter hidden off/on"
+msgstr "masukkan tersembunyi"
+
+#. Batocera: Kidgame
+msgid "kidgame"
+msgstr "Game anakan"
+
+#. Batocera: enter kidgame
+msgid "enter kidgame off/on"
+msgstr "masukkan game anakan"
+
+#. Batocera: Play count
+msgid "play count"
+msgstr "Hitungan bermain"
+
+msgid "enter number of times played"
+msgstr "masukkan jumlah hitungan bermain"
+
+msgid "enter last played date"
+msgstr "masukkan tanggal terakhir dimainkan"
+
+msgid "tags"
+msgstr "label"
+
+msgid "emulator"
+msgstr "emulator"
+
+msgid "core"
+msgstr "inti"
+
+#. Batocera: FAN ART
+msgid "fan art"
+msgstr "KARYA SENI"
+
+msgid "enter path to fan art"
+msgstr "masukkan lokasi fanart"
+
+#. Batocera: Title shot
+msgid "title shot"
+msgstr "Judul utama"
+
+msgid "enter path to title shot"
+msgstr "masukkan lokasi judul utama"
+
+#. Batocera: MANUAL
+msgid "manual"
+msgstr "PANDUAN"
+
+msgid "enter path to manual"
+msgstr "masukkan lokasi panduan"
+
+#. Batocera: Magazine
+msgid "magazine"
+msgstr "Majalah"
+
+msgid "enter path to magazine"
+msgstr "masukkan lokasi majalah"
+
+#. Batocera: MAP
+msgid "map"
+msgstr "PETA"
+
+msgid "enter path to map"
+msgstr "masukkan lokasi peta"
+
+#. Batocera: BEZEL (16:9)
+msgid "bezel (16:9)"
+msgstr "RESOLUSI (16:9)"
+
+msgid "enter path to bezel (16:9)"
+msgstr "masukkan lokasi frame layar (16:9)"
+
+#. Batocera: Cartridge
+msgid "cartridge"
+msgstr "Katrid"
+
+msgid "enter path to cartridge"
+msgstr "masukkan lokasi katrid"
+
+#. Batocera: Alt BoxArt
+msgid "alt boxart"
+msgstr "Sampul Depan"
+
+msgid "enter path to alt boxart"
+msgstr "masukkan lokasi sampul depan"
+
+#. Batocera: BOX BACKSIDE
+msgid "box backside"
+msgstr "BAGIAN BELAKANG BOX"
+
+msgid "enter path to box background"
+msgstr "masukkan lokasi sampul belakang"
+
+#. Batocera: WHEEL
+msgid "wheel"
+msgstr "WHEEL"
+
+msgid "enter path to wheel"
+msgstr "masukkan lokasi wheel"
+
+#. Batocera: Mix
+msgid "mix"
+msgstr "Campuran"
+
+msgid "enter path to mix"
+msgstr "masukkan lokasi campuran"
+
+#. Batocera: Game family
+msgid "game family"
+msgstr "Keluarga game"
+
+msgid "this game's game family"
+msgstr "keluarga game ini"
+
+#. Batocera: GENRES
+msgid "genres"
+msgstr "GENRE"
+
+msgid "enter game genres"
+msgstr "masukkan genre game"
+
+#. Batocera: Arcade system
+msgid "arcade system"
+msgstr "Sistem Arcade"
+
+msgid "this game's arcade system"
+msgstr "sistem arkade game ini"
+
+#. Batocera: Crc32
+msgid "crc32"
+msgstr "Crc32"
+
+#. Batocera: Crc32 checksum
+msgid "crc32 checksum"
+msgstr "Ceksum Crc32"
+
+#. Batocera: Md5
+msgid "md5"
+msgstr "Md5"
+
+#. Batocera: Md5 checksum
+msgid "md5 checksum"
+msgstr "Ceksum Md5"
+
+#. Batocera: Game time
+msgid "game time"
+msgstr "Lama Bermain"
+
+msgid "how long the game has been played in total (seconds)"
+msgstr "total durasi game ini dimainkan (detik)"
+
+#. Batocera: Languages
+msgid "languages"
+msgstr "Bahasa"
+
+msgid "this game's languages"
+msgstr "bahasa game ini"
+
+#. Batocera: Region
+msgid "region"
+msgstr "Wilayah"
+
+msgid "this game's region"
+msgstr "wilayah game ini"
+
+#. Batocera: Cheevos Hash
+msgid "cheevos hash"
+msgstr "Hash cheevos"
+
+#. Batocera: Cheevos checksum
+msgid "cheevos checksum"
+msgstr "Ceksum cheevos"
+
+#. Batocera: Cheevos Game ID
+msgid "cheevos game id"
+msgstr "ID Game Cheevos"
+
+#. Batocera: Screenscraper Game ID
+msgid "screenscraper game id"
+msgstr "ID Game Screenscraper"
+
+#. Batocera: MultiDisk
+msgid "multidisk"
+msgstr "BANYAK KASET / MULTI DISK"
+
+msgid "HARDCORE MODE"
+msgstr "MODE HARDCORE"
+
+msgid "Disable loading states, rewind and cheats for more points."
+msgstr ""
+"Matikan status pemuatan, mundur, dan curang /cheat untuk mendapatkan poin lebih."
+
+msgid "LEADERBOARDS"
+msgstr "PAPAN PERINGKAT"
+
+msgid "Compete in high-score and best time leaderboards (requires hardcore)."
+msgstr "Bersaing di papan peringkat dan waktu terbaik (membutuhkan hardcore)."
+
+msgid "VERBOSE MODE"
+msgstr "MODE VERBOSE"
+
+msgid "Show achievement progression on game launch and other notifications."
+msgstr ""
+"Tampilkan perkembangan pencapaian pada saat game dimuali dan notifikasi."
+
+msgid "RICH PRESENCE"
+msgstr "KEHADIRAN TINGGI"
+
+msgid "ENCORE MODE"
+msgstr "MODE ENCORE"
+
+msgid "Unlocked achievements can be earned again."
+msgstr "Pncapaian yang tidak terkunci dapat diperoleh lagi."
+
+msgid "AUTOMATIC SCREENSHOT"
+msgstr "TANGKAPAN LAYAR OTOMATIS"
+
+msgid "Automatically take a screenshot when an achievement is earned."
+msgstr "Otomatis mengambil tangkapan layar saat pencapaian diperoleh."
+
+msgid "CHALLENGE INDICATORS"
+msgstr "INDIKATOR TANTANGAN"
+
+msgid ""
+"Shows icons in the bottom right corner when eligible achievements can be earned."
+msgstr "Menampilkan ikon di pojok kanan bawah saat pencapaian memenuhi syarat."
+
+msgid "UNOFFICIAL ACHIEVEMENTS"
+msgstr "PENCAPAIAN TIDAK RESMI"
+
+msgid "Enable unlocking of unofficial achievements."
+msgstr "Aktifkan pembukaan pencapaian tidak resmi."
 
 msgid "PLEASE WAIT"
 msgstr "MOHON TUNGGU"
@@ -439,9 +864,6 @@ msgstr "NORMAL"
 msgid "IN GAME ONLY"
 msgstr "HANYA DI GAME"
 
-msgid "HIDDEN"
-msgstr "TERSEMBUNYI"
-
 msgid "BORDER COLOR"
 msgstr "WARNA BORDER"
 
@@ -574,6 +996,14 @@ msgstr "LUNCURKAN"
 msgid "launch"
 msgstr "LUNCURKAN"
 
+#. Batocera: REMOVE FROM %s
+msgid "REMOVE FROM {}"
+msgstr "HAPUS DARI {}"
+
+#. Batocera: ADD TO %s
+msgid "ADD TO {}"
+msgstr "TAMBAHKAN KE {}"
+
 msgid "CURRENT CORE IS NOT COMPATIBLE"
 msgstr "CORE SAAT INI TIDAK KOMPATIBEL"
 
@@ -653,9 +1083,6 @@ msgstr ""
 msgid "COLLECTIONS"
 msgstr "KOLEKSI"
 
-msgid "FAVORITES"
-msgstr "FAVORIT"
-
 msgid "ADD TO CUSTOM COLLECTION..."
 msgstr "TAMBAHKAN KE KOLEKSI KUSTOM…"
 
@@ -681,8 +1108,15 @@ msgstr "LIHAT INFORMASI PAD KE KEYBOARD"
 msgid "advanced game options"
 msgstr "OPSI GAME LANJUTAN"
 
+msgid "go back"
+msgstr "kembali"
+
 msgid "INPUT"
 msgstr "MASUKAN"
+
+#. Batocera: SEARCH
+msgid "search"
+msgstr "CARI"
 
 msgid "Unknown"
 msgstr "Tidak dikenal"
@@ -702,14 +1136,135 @@ msgstr "TEMUKAN GAME"
 msgid "SYSTEMS"
 msgstr "SISTEM"
 
+#. Batocera: FILENAME, ASCENDING
+msgid "name, ascending"
+msgstr "NAMA FILE, URUT KE ATAS"
+
+#. Batocera: FILENAME, DESCENDING
+msgid "name, descending"
+msgstr "NAMA FILE, URUT KE BAWAH"
+
+#. Batocera: RATING, ASCENDING
+msgid "rating, ascending"
+msgstr "RATING, URUT KE ATAS"
+
+#. Batocera: RATING, DESCENDING
+msgid "rating, descending"
+msgstr "RATING, URUT KE BAWAH"
+
+#. Batocera: TIMES PLAYED, ASCENDING
+msgid "times played, ascending"
+msgstr "WAKTU BERMAIN, KE ATAS"
+
+#. Batocera: TIMES PLAYED, DESCENDING
+msgid "times played, descending"
+msgstr "WAKTU BERMAIN, KE BAWAH"
+
+#. Batocera: LAST PLAYED, ASCENDING
+msgid "last played, ascending"
+msgstr "DIMAINKAN TERAKHIR, KEATAS"
+
+#. Batocera: LAST PLAYED, DESCENDING
+msgid "last played, descending"
+msgstr "DIMAINKAN TERAKHIR, KEBAWAH"
+
+#. Batocera: NUMBER PLAYERS, ASCENDING
+msgid "number players, ascending"
+msgstr "JUMLAH PEMAIN, KEATAS"
+
+#. Batocera: NUMBER PLAYERS, DESCENDING
+msgid "number players, descending"
+msgstr "JUMLAH PEMAIN, KEBAWAH"
+
+#. Batocera: RELEASE DATE, ASCENDING
+msgid "release date, ascending"
+msgstr "TANGGAL RILIS, KEATAS"
+
+#. Batocera: RELEASE DATE, DESCENDING
+msgid "release date, descending"
+msgstr "TANGGAL RILIS, KEBAWAH"
+
+#. Batocera: GENRE, ASCENDING
+msgid "genre, ascending"
+msgstr "GENRE, KEATAS"
+
+#. Batocera: GENRE, DESCENDING
+msgid "genre, descending"
+msgstr "GENRE, KEBAWAH"
+
+#. Batocera: DEVELOPER, ASCENDING
+msgid "developer, ascending"
+msgstr "PENGENMBANG, KEATAS"
+
+#. Batocera: DEVELOPER, DESCENDING
+msgid "developer, descending"
+msgstr "PENGEMBANG, KEBAWAH"
+
+#. Batocera: PUBLISHER, ASCENDING
+msgid "publisher, ascending"
+msgstr "PENERBIT, KEATAS"
+
+#. Batocera: PUBLISHER, DESCENDING
+msgid "publisher, descending"
+msgstr "PENERBIT, KEBAWAH"
+
+#. Batocera: SYSTEM, ASCENDING
+msgid "system, ascending"
+msgstr "SISTEM, KEATAS"
+
+#. Batocera: SYSTEM, DESCENDING
+msgid "system, descending"
+msgstr "SISTEM, KEBAWAH"
+
+#. Batocera: FILE CREATION DATE, ASCENDING
+msgid "file creation date, ascending"
+msgstr "TANGGAL PEMBUATAN FILE, KEATAS"
+
+#. Batocera: FILE CREATION DATE, DESCENDING
+msgid "file creation date, descending"
+msgstr "TANGGAL PEMBUATAN FILE, KEBAWAH"
+
+#. Batocera: GAME TIME, ASCENDING
+msgid "game time, ascending"
+msgstr "DURASI GAME, KEATAS"
+
+#. Batocera: GAME TIME, DESCENDING
+msgid "game time, descending"
+msgstr "DURASI GAME, KEBAWAH"
+
+#. Batocera: SYSTEM, RELEASE YEAR, ASCENDING
+msgid "system, release year, ascending"
+msgstr "SISTEM, TAHUN RILIS, KEATAS"
+
+#. Batocera: SYSTEM, RELEASE YEAR, DESCENDING
+msgid "system, release year, descending"
+msgstr "SISTEM, TAHUN RILIS, KEBAWAH"
+
+#. Batocera: RELEASE YEAR, SYSTEM, ASCENDING
+msgid "release year, system, ascending"
+msgstr "TAHUN RILIS, SISTEM, KEATAS"
+
+#. Batocera: RELEASE YEAR, SYSTEM, DESCENDING
+msgid "release year, system, descending"
+msgstr "TAHUN RILIS, SISTEM, KEBAWAH"
+
+msgid "VIEW OPTIONS"
+msgstr "LIHAT PILIHAN"
+
 msgid "NAVIGATION"
 msgstr "NAVIGASI"
 
 msgid "RESET FILTERS"
 msgstr "ATUR ULANG FILTERS"
 
+msgid "OTHER FILTERS"
+msgstr "FILTER LAINNYA"
+
 msgid "SELECT RANDOM GAME"
 msgstr "PILIH GAME RANDOM"
+
+msgid "JUMP TO GAME BEGINNING WITH THE LETTER"
+msgstr "LOMPAT KE GAME AWAL"
 
 #. Batocera: LAUNCH SCREENSAVER
 msgid "LAUNCH SYSTEM SCREENSAVER"
@@ -721,9 +1276,6 @@ msgstr "URUT GAME BERDASARKAN"
 msgid "COLLECTION"
 msgstr "KOLEKSI"
 
-msgid "VIEW OPTIONS"
-msgstr "LIHAT PILIHAN"
-
 msgid "GAMELIST VIEW STYLE"
 msgstr "GAYA TAMPILAN GAMELIST"
 
@@ -732,6 +1284,12 @@ msgstr "LIHAT KUSTOMISASI"
 
 msgid "ADVANCED SYSTEM OPTIONS"
 msgstr "PILIHAN SISTEM LANJUTAN"
+
+msgid "DYNAMIC COLLECTION"
+msgstr "KOLEKSI DINAMIS"
+
+msgid "CUSTOM COLLECTION"
+msgstr "KOLEKSI KOSTUM"
 
 msgid "FILTER GAMES BY TEXT"
 msgstr "FILTER ULANG"
@@ -772,6 +1330,21 @@ msgstr "PENGATURAN SLIDESHOW SCREENSAVER"
 #. Batocera: SLIDESHOW SCREENSAVER SETTINGS
 msgid "SLIDESHOW SCREENSAVER"
 msgstr "PENGATURAN SLIDESHOW SCREENSAVER"
+
+msgid "VIEW GAME MANUAL"
+msgstr "LIHAT MANUAL GAME"
+
+msgid "VIEW GAME MAGAZINE"
+msgstr "LIHAT MAJALAH GAME"
+
+msgid "VIEW GAME MAP"
+msgstr "LIHAT PETA PERMAINAN"
+
+msgid "VIEW FULLSCREEN VIDEO"
+msgstr "LIHAT VIDEO LAYAR PENUH"
+
+msgid "VIEW GAME MEDIA"
+msgstr "LIHAT MEDIA GAME"
 
 #. Batocera: ZOOM
 msgid "zoom"
@@ -837,6 +1410,18 @@ msgstr "TEKAN STIK KIRI (L3)"
 msgid "RIGHT STICK PRESS"
 msgstr "TEKAN STIK KANAN (R3)"
 
+msgid "PLAYER 1"
+msgstr "PEMAIN 1"
+
+msgid "PLAYER 2"
+msgstr "PEMAIN 2"
+
+msgid "PLAYER 3"
+msgstr "PEMAIN 3"
+
+msgid "PLAYER 4"
+msgstr "PEMAIN 4"
+
 msgid "COMBINATIONS"
 msgstr "KOMBINASI"
 
@@ -881,18 +1466,6 @@ msgstr "TAMBAH KOMBINASI"
 
 msgid "HOTKEY"
 msgstr "TOMBOL PINTAS"
-
-msgid "PLAYER 1"
-msgstr "PEMAIN 1"
-
-msgid "PLAYER 2"
-msgstr "PEMAIN 2"
-
-msgid "PLAYER 3"
-msgstr "PEMAIN 3"
-
-msgid "PLAYER 4"
-msgstr "PEMAIN 4"
 
 msgid "HOTKEYS"
 msgstr "TOMBOL PINTAS"
@@ -1159,9 +1732,6 @@ msgstr "FUNGSI INI DINONAKTIFKAN SAAT SCRAPER BERJALAN"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "MASUKKAN KODE UNTUK MEMBUKA"
 
-msgid "LANGUAGE"
-msgstr "BAHASA"
-
 msgid "LANGUAGE (REGION)"
 msgstr "BAHASA (WILAYAH)"
 
@@ -1322,6 +1892,18 @@ msgstr "LABEL"
 msgid "GENRES"
 msgstr "GENRE"
 
+#. Batocera: SCRAPE
+msgid "scrape"
+msgstr "SCRAPE"
+
+#. Batocera: SAVE
+msgid "save"
+msgstr "SIMPAN"
+
+#. Batocera: DELETE
+msgid "delete"
+msgstr "HAPUS"
+
 msgid "FAILED"
 msgstr "GAGAL"
 
@@ -1437,11 +2019,36 @@ msgstr "KUSTOM SERVER RELAY"
 msgid "ALL"
 msgstr "SEMUA"
 
+#. Batocera: OK
+msgid "ok"
+msgstr "OKE"
+
+#. Batocera: %d of %d softcore points
+msgid "{} of {} softcore points"
+msgstr "{} dari {} poin softcore"
+
+#. Batocera: %d of %d hardcore points
+msgid "{} of {} hardcore points"
+msgstr "{} dari {} poin hardcore"
+
+#. Batocera: %d%% (%d of %d)
+msgid "{}% ({} of {})"
+msgstr "{}% ({} dari {})"
+
+msgid "Softcore points"
+msgstr "Poin softcore"
+
+msgid "Points (hardcore)"
+msgstr "Poin (hardcore)"
+
+msgid "Rank"
+msgstr "Peringkat"
+
 #. Batocera: VIEW DETAILS
 msgid "view details"
 msgstr "LIHAT RINCIAN"
 
-msgid "RETROACHIEVEMENTS SETTINGS"
+msgid "RETROACHIEVEMENT SETTINGS"
 msgstr "PENGATURAN RETROACHIEVEMENTS"
 
 msgid "USERNAME"
@@ -1450,8 +2057,11 @@ msgstr "NAMA PENGGUNA"
 msgid "PASSWORD"
 msgstr "KATA SANDI"
 
-msgid "RETROACHIEVEMENTS UNLOCK SOUND"
+msgid "RETROACHIEVEMENT UNLOCK SOUND"
 msgstr "MEMBUKA PERINGKAT SUARA RETRO"
+
+msgid "none"
+msgstr "tidak ada"
 
 msgid "UNLOCK SOUND"
 msgstr "MEMBUKA SUARA"
@@ -1459,8 +2069,8 @@ msgstr "MEMBUKA SUARA"
 msgid "SHOW RETROACHIEVEMENTS ENTRY IN MAIN MENU"
 msgstr "TAMPILKAN PENCAPAIAN RETRO DI MENU UTAMA"
 
-msgid "View your RetroAchievements stats right from the main menu!"
-msgstr "Lihat statistik RetroAchievements Anda langsung dari menu utama!"
+msgid "View your RetroAchievement stats right from the main menu!"
+msgstr "Lihat statistik RetroAchievement Anda langsung dari menu utama!"
 
 msgid "UNABLE TO ACTIVATE RETROACHIEVEMENTS:"
 msgstr "TIDAK DAPAT MENGAKTIFKAN PENCAPAIAN:"
@@ -1485,10 +2095,6 @@ msgstr "SIMPAN OTOMATIS"
 
 msgid "SAVESTATE MANAGER"
 msgstr "MANAJER SIMPAN"
-
-#. Batocera: DELETE
-msgid "delete"
-msgstr "HAPUS"
 
 #. Batocera: COPY TO FREE SLOT
 msgid "copy to free slot"
@@ -1621,6 +2227,10 @@ msgstr "ID KLIEN"
 msgid "CLIENT SECRET"
 msgstr "RAHASIA KLIEN"
 
+#. Batocera: START
+msgid "start"
+msgstr "MULAI"
+
 msgid "SHOW DATE TIME"
 msgstr "TAMPILKAN WAKTU TANGGAL"
 
@@ -1635,9 +2245,6 @@ msgstr "GUNAKAN MARQUEE SEBAGAI INFO GAME"
 
 msgid "DECORATION SET USED"
 msgstr "SET DEKORASI YANG DIGUNAKAN"
-
-msgid "none"
-msgstr "tidak ada"
 
 msgid "systems"
 msgstr "sistem"
@@ -1678,6 +2285,18 @@ msgstr "MATI"
 
 msgid "Current setting"
 msgstr "Pengaturan saat ini"
+
+msgid "automatic"
+msgstr "otomatis"
+
+msgid "basic"
+msgstr "biasa"
+
+msgid "detailed"
+msgstr "sangat detail"
+
+msgid "grid"
+msgstr "kisi"
 
 msgid "YOU MUST APPLY THE THEME BEFORE EDITING ITS CONFIGURATION"
 msgstr "ANDA HARUS MENERAPKAN TEMA SEBELUM MENGUBAH KONFIGURASI"
@@ -1772,6 +2391,15 @@ msgstr "PENGUNDUH TEMA"
 msgid "SELECT THEMES TO INSTALL/REMOVE"
 msgstr "PILIH TEMA YANG AKAN DIPASANG/HAPUS"
 
+msgid "All"
+msgstr "SEMUA"
+
+msgid "Installed"
+msgstr "Terpasang"
+
+msgid "Available"
+msgstr "Tersedia"
+
 #. Batocera: '%s' ADDED TO DOWNLOAD QUEUE
 msgid "'{}' ADDED TO DOWNLOAD QUEUE"
 msgstr "'{}' DITAMBAHKAN KE ANTRIAN UNDUH"
@@ -1836,6 +2464,9 @@ msgstr "TIDAK DITEMUKAN JARINGAN WI-FI"
 msgid "SEARCHING WI-FI NETWORKS"
 msgstr "MENCARI JARINGAN WI-FI"
 
+msgid "refresh"
+msgstr "segarkan"
+
 msgid "ACCOUNTS"
 msgstr "AKUN"
 
@@ -1878,6 +2509,21 @@ msgstr "KEAMANAN"
 msgid "STORAGE"
 msgstr "PENYIMPANAN"
 
+msgid "AUTOMATIC COLLECTIONS"
+msgstr "KOLEKSI OTOMATIS"
+
+msgid "PER GENRE"
+msgstr "PER GENRE"
+
+msgid "ARCADE SYSTEMS"
+msgstr "SISTEM ARCADE"
+
+msgid "EDITABLE COLLECTIONS"
+msgstr "KOLEKSI DAPAT DIEDIT"
+
+msgid "DYNAMIC COLLECTIONS"
+msgstr "KOLEKSI DINAMIS"
+
 msgid "PAIR BLUETOOTH PADS AUTOMATICALLY"
 msgstr "PASANGKAN PAD BLUETOOTH SECARA OTOMATIS"
 
@@ -1898,6 +2544,9 @@ msgstr "TIDAK ADA TOMBOL PINTAS GLOBAL TERDETEKSI"
 
 msgid "MORE THAN ONE GLOBAL HOTKEY DETECTED"
 msgstr "LEBIH DARI SATU TOMBOL PINTAS GLOBAL TERDETEKSI"
+
+msgid "NO DEVICE FOUND (JAMMASD, IPAC, ...)"
+msgstr "PERANGKAT TIDAK DITEMUKAN (JAMMASD, IPAC, ...)"
 
 msgid "USER INTERFACE SETTINGS"
 msgstr "PENGATURAN ANTARMUKA PENGGUNA"
@@ -1928,6 +2577,9 @@ msgstr "PERIKSA FILE BIOS SEBELUM MENJALANKAN GAME"
 
 msgid "AUTO SAVE/LOAD"
 msgstr "SAVE/LOAD OTOMATIS"
+
+msgid "Load latest savestate on game launch and savestate when exiting game."
+msgstr "Muat kondisi terbaru ketika mulai dan simpan status ketika keluar."
 
 msgid "INCREMENTAL SAVESTATES"
 msgstr "SIMPAN STATUS SECARA BERTAHAP"
@@ -2128,12 +2780,6 @@ msgstr "TIDAK ADA BIOS YANG HILANG"
 msgid "Installed systems"
 msgstr "Sistem diinstall"
 
-msgid "All"
-msgstr "SEMUA"
-
-msgid "refresh"
-msgstr "segarkan"
-
 msgid "FINISHED"
 msgstr "SELESAI"
 
@@ -2284,8 +2930,26 @@ msgstr "STATUS INTERNET"
 msgid "HOSTNAME"
 msgstr "NAMA HOST"
 
+msgid "ENABLE WIFI"
+msgstr "AKTIFKAN WIFI"
+
+msgid "WIFI SSID"
+msgstr "NAMA WIFI"
+
+msgid "WIFI KEY"
+msgstr "PASSWORD WIFI"
+
+msgid "WIFI COUNTRY"
+msgstr "NEGARA WIFI"
+
 msgid "N/A"
 msgstr "N/A"
+
+msgid "WIFI ENABLED"
+msgstr "WIFI AKTIF"
+
+msgid "WIFI CONFIGURATION ERROR"
+msgstr "KESALAHAN KONFIGURASI WIFI"
 
 msgid "SHADER SET"
 msgstr "SET SHADER"
@@ -2693,8 +3357,15 @@ msgstr "Memuat…"
 msgid "INSTALLED"
 msgstr "Terpasang"
 
+msgid "Load latest savestate on game launch and save state when exiting game."
+msgstr "Muat status terbaru di awal game dan simpan status di akhir game."
+
 msgid "ENABLE PUBLIC WEB API ACCESS"
 msgstr "AKTIFKAN PUBLIK AKSES WEB API"
+
+#. Batocera: Allow public web access API using %s
+msgid "Allow public web access API using {}"
+msgstr "Izinkan akses web API publik menggunakan {}"
 
 msgid "GO TO LETTER"
 msgstr "KE SURAT"
@@ -2716,10 +3387,6 @@ msgstr "PENCARIAN CEPAT"
 
 msgid "CONFIGURATION"
 msgstr "KONFIGURASI"
-
-#. Batocera: SEARCH
-msgid "search"
-msgstr "CARI"
 
 #. Batocera: %i GAME
 msgid "{} GAME AVAILABLE"
@@ -2806,12 +3473,20 @@ msgstr "Terakhir Dimainkan: "
 msgid "Times played: "
 msgstr "Waktu bermain: "
 
+#. Batocera: GAME OPTIONS
+msgid "game options"
+msgstr "PILIHAN GAME"
+
+#. Batocera 43.1: SAVE STATES
+msgid "save states"
+msgstr "SIMPAN STATUS"
+
 #. Batocera: SYSTEM
 msgid "system"
 msgstr "SISTEM"
 
-#. Batocera: SAVESTATES (HOLD)
-msgid "savestates (hold)"
+#. Batocera 43.1: SAVE STATES (HOLD)
+msgid "save states (hold)"
 msgstr "SIMPAN STATUS (HOLD)"
 
 #. Batocera: GAME OPTIONS (HOLD)
@@ -2821,10 +3496,6 @@ msgstr "PILIHAN GAME (HOLD)"
 #. Batocera: OPTIONS
 msgid "options"
 msgstr "PILIHAN"
-
-#. Batocera: Favorite
-msgid "favorite"
-msgstr "Favorit"
 
 msgid ""
 "CALIBRATING GUN\n"
@@ -2846,6 +3517,26 @@ msgstr "PILIH"
 msgid "unknown"
 msgstr "Tidak dikenal"
 
+#. Batocera: %d day ago
+msgid "{} day ago"
+msgid_plural "{} days ago"
+msgstr[0] "\"{} beberapa hari yang lalu"
+
+#. Batocera: %d hour ago
+msgid "{} hour ago"
+msgid_plural "{} hours ago"
+msgstr[0] "{} jam lalu"
+
+#. Batocera: %d minute ago
+msgid "{} minute ago"
+msgid_plural "{} minutes ago"
+msgstr[0] "{} menit lalu"
+
+#. Batocera: %d second ago
+msgid "{} second ago"
+msgid_plural "{} seconds ago"
+msgstr[0] "{} detik lalu"
+
 msgid "SELECT ALL"
 msgstr "PILIH SEMUA"
 
@@ -2860,6 +3551,15 @@ msgstr[0] "{} DIPILIH"
 #. Batocera: CHANGE
 msgid "change"
 msgstr "UBAH"
+
+msgid "accept"
+msgstr "terima"
+
+msgid "select all"
+msgstr "pilih semua"
+
+msgid "select none"
+msgstr "tidak satupun"
 
 #. Batocera: MOVE CURSOR
 msgid "move cursor"
@@ -2921,6 +3621,10 @@ msgid "HOLD FOR {}S TO SKIP"
 msgid_plural "HOLD FOR {}S TO SKIP"
 msgstr[0] "TAHAN {} UNTUK LEWATI"
 
+#. Batocera: DISCARD CHANGES
+msgid "discard changes"
+msgstr "BATALKAN PERUBAHAN"
+
 msgid "SHIFTS FOR UPPER, LOWER, AND SPECIAL"
 msgstr "TEKAN SHIFT UNTUK ATAS, BAWAH, DAN SPESIAL"
 
@@ -2932,10 +3636,6 @@ msgstr "SHIFT"
 
 msgid "SPACE"
 msgstr "SPASI"
-
-#. Batocera: START
-msgid "start"
-msgstr "MULAI"
 
 msgctxt "joystick"
 msgid "select"

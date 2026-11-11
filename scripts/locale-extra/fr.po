@@ -3405,14 +3405,6 @@ msgctxt "mister.ini"
 msgid "FULL"
 msgstr "COMPLÈTE"
 
-# Batocera 43.1's translation (its catalog, newer than the one generated from)
-msgid "RETROACHIEVEMENT SETTINGS"
-msgstr "PARAMÈTRES DES SUCCÈS RÉTRO"
-
-# machine translation, to review
-msgid "Load latest savestate on game launch and savestate when exiting game."
-msgstr "Charger la dernière sauvegarde d’état au lancement du jeu et sauvegarder l’état en quittant le jeu."
-
 # machine translation, to review
 msgid "Config"
 msgstr "Configuration"
@@ -3424,30 +3416,6 @@ msgstr "Fourni par le core"
 # machine translation, to review
 msgid "Square pixel"
 msgstr "Pixel carré"
-
-# Batocera 43.1's translation (its catalog, newer than the one generated from)
-msgid "ENABLE WIFI"
-msgstr "ACTIVER LE WIFI"
-
-# Batocera 43.1's translation (its catalog, newer than the one generated from)
-msgid "WIFI SSID"
-msgstr "NOM DU RÉSEAU WIFI"
-
-# Batocera 43.1's translation (its catalog, newer than the one generated from)
-msgid "WIFI KEY"
-msgstr "CLÉ WIFI"
-
-# Batocera 43.1's translation (its catalog, newer than the one generated from)
-msgid "WIFI COUNTRY"
-msgstr "WIFI PAYS"
-
-# Batocera 43.1's translation (its catalog, newer than the one generated from)
-msgid "WIFI ENABLED"
-msgstr "WIFI ACTIVÉ"
-
-# Batocera 43.1's translation (its catalog, newer than the one generated from)
-msgid "WIFI CONFIGURATION ERROR"
-msgstr "IMPOSSIBLE DE CONFIGURER LE WIFI"
 
 # machine translation, to review
 msgid "warning"
