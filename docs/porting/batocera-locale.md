@@ -4,12 +4,13 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T21:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: bato-locale, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/LocaleES.cpp, title: "Batocera LocaleES.cpp" }
   - { id: bato-locale-dir, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/locale/lang, title: "Batocera's gettext catalogs" }
+  - { id: bato-43-locale-dir, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/2c29a330e487210a7d51ad2650bb7b280ea44c86/locale/lang, title: "Batocera 43.1's gettext catalogs" }
   - { id: bato-font, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/resources/Font.cpp, title: "Batocera Font.cpp (processRTLText)" }
   - { id: bato-menu, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/guis/GuiMenu.cpp, title: "Batocera GuiMenu.cpp (LANGUAGE picker)" }
   - { id: bato-menu-component, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/MenuComponent.cpp, title: "Batocera MenuComponent.cpp" }
@@ -171,43 +172,93 @@ English output stays exactly ES's text[^decisions].
   `_("SAVE STATES") + "/" + _("FAVORITE")` (and `save states (hold)`),
   where `savestates/favorite` had no translation; the web API row's
   `Allow public web access API using {}`.
+* **Strings Batocera translates and the port showed in English**
+  (2026-11-11, found by comparing the code's string literals with
+  Batocera's msgids): the game list filters' labels (OTHER FILTERS' GENRE,
+  PLAYERS, ALREADY PLAYED... and the filter summary, `n_` marked as
+  Batocera's `_()` in `FileFilterIndex`); the metadata editor's labels,
+  prompts and file browser titles (`n_` marked in `meta_data.rs`,
+  translated where shown, as Batocera's `MetaDataDecl`); the launch error
+  messages (THE EMULATOR EXITED UNEXPECTEDLY...); the RetroAchievements
+  screen's points and progress (`{} of {} softcore points`, `{}% ({} of
+  {})`, `Softcore points`, `Points (hardcore)`, `Rank`); the key mapping
+  editor's tabs (`PLAYER 1`.. `PLAYER 4`, Batocera's messages, instead of
+  a `PLAYER {}` template no catalog has); the SAVESTATES rows and their
+  choices; the relative dates (`{} day ago`...), whose messages were
+  passed through a closure the generator did not see; the buttons' help
+  texts (`accept`, `go back`, `select all`, `discard changes`...).
 
 ## Re-keying Batocera's translations
 
-`scripts/gen-locale.py <batocera checkout>` extracts the messages of the
-sources (`tr`, `tr_ctx`, `n_`, `ngettext`, help prompt actions; 1,336
-messages, test modules left out), writes the template
-`resources/locale/misterstation.pot`, and
+`scripts/gen-locale.py <batocera checkout> <batocera 43.1 checkout>`
+extracts the messages of the sources (`tr`, `tr_ctx`, `n_`, `ngettext`,
+help prompt actions, buttons' help texts; 1,916 messages, test modules
+left out), writes the template `resources/locale/misterstation.pot`, and
 for each of Batocera's 35 languages[^bato-locale-dir] writes the
-translated messages only:
+translated messages only. It reads the catalogs of two Batocera
+checkouts, and stops when a checkout is not at its commit:
+
+* `703116c6a`, the commit the port tracks (`target/ref/batocera`);
+* `2c29a330`, Batocera 43.1[^bato-43-locale-dir] (`target/ref/batocera-43`),
+  the release installed on the owner's cabinet, whose msgids some of the
+  port's menus use (the game menu's GAME MEDIA entries, RETROACHIEVEMENT
+  SETTINGS, the collection settings' groups...) and which translates
+  messages 703116c6a has no translation for (`ENABLE WIFI`, `WIFI SSID`,
+  `NO DEVICE FOUND (JAMMASD, IPAC, ...)`...).
+
+For each message, each checkout's catalog is looked in:
 
 1. Batocera's msgid identical to ES's, then identical once Batocera's
    placeholders are written `{}`, then identical ignoring case (ES's
    lowercase help prompts, Batocera's uppercase ones);
 2. ES's message with its punctuation removed (`Rating: `, `PLEASE
    WAIT...`): Batocera's translation of the stem, with the punctuation;
-3. `scripts/locale-map.tsv`: 24 ES messages Batocera reworded in the same
+3. `scripts/locale-map.tsv`: 39 ES messages Batocera reworded in the same
    place with the same meaning (`UI SETTINGS` → `USER INTERFACE SETTINGS`,
    `SCREENSAVER BEHAVIOR` → `SCREENSAVER TYPE`, `{} GAME AVAILABLE` → `%i
-   GAME`...);
+   GAME`, ES's metadata prompts `enter game name` → `this game's name`...);
 4. anything else stays untranslated (no guessing) unless
    `scripts/locale-extra/<language>.po` translates it (see below). A
    Batocera translation whose placeholders don't match the message is
    left out too.
 
+**Which checkout wins**: the one whose msgid is the closest to the
+message (the same text, then the same ignoring case, then the map, then
+the stem), and 703116c6a's when both are as close: its translators' work
+is the newer, and the port follows 703116c6a elsewhere. 43.1's
+translation is taken only where 703116c6a has none or only a reworded
+msgid. In French, 1,113 messages are Batocera's: 1,100 from 703116c6a, 13
+from 43.1; 222 messages are translated by both differently, all with the
+same msgid, so 703116c6a's is used (153 differ in more than apostrophes
+and spaces: `reset` RÉINITIALISER rather than 43.1's RAZ, `RetroAchievements`
+kept rather than SUCCÈS RÉTRO, LEADERBOARDS CLASSEMENTS rather than
+TABLEAU DES SCORES, START GAME DÉMARRER LA PARTIE rather than DÉMARRER LE
+JEU, SAVESTATES SAUVEGARDES D'ÉTAT rather than SAUVEGARDES). A French
+installation of Batocera 43.1 shows 43.1's wording for these; the owner
+may choose 43.1's instead (one more rule in the generator).
+
 Each step looks a message naming MiSTerStation up as Batocera's message
 naming EmulationStation (see "MiSTerStation's name" below).
 
-Coverage from Batocera: 542 to 546 of 1,336 messages in the complete
-Batocera languages (de, fr, pt_BR, ar...), down to 127 for nn_NO; 249 of
+Coverage from Batocera: 1,107 to 1,115 of 1,916 messages in the complete
+Batocera languages (de, fr, pt_BR, ar...), down to 191 for nn_NO; 249 of
 the messages are the WI-FI COUNTRY names and most of the others are
 MiSTerStation's own (MiSTer system screens, controller mappings, web API,
-Zaparoo, screen reader). Sizes: 7-44 KB per catalog with Batocera's
-translations only, 83-109 KB for the ten completed languages, 1.7 MB for
-the 35, plus a 53 KB template. The
-translators' work is MIT-licensed by Batocera; each catalog names
-Batocera's translators in its header and `LICENSES/batocera-locale.txt`
-lists them with the license.
+Zaparoo, screen reader). Of Batocera 43.1's 1,204 French msgids, 1,026
+translate a message of the port; the other 178 are, mostly, features the
+port does not have (Kodi, guns and Wiimotes, LED colors, the system
+information screen, parts of Batocera's RetroAchievements and scraper
+screens), texts the port builds as ES does (the collection folders'
+generated description, the splash screen's `Loading system config...`
+and `Preloading UI`), messages another form of the same text already
+translates (`Manual`, `Fan art`, `Hidden` beside `MANUAL`, `FAN ART`,
+`HIDDEN`), or words the port uses as identifiers (`on`, `off`, the color
+names). Sizes:
+10-93 KB per catalog with Batocera's translations only, 121-160 KB for
+the ten completed languages, 3.0 MB for the 35, plus a 77 KB template.
+The translators' work is MIT-licensed by Batocera; each catalog names
+Batocera's translators (both checkouts') in its header and
+`LICENSES/batocera-locale.txt` lists them with the license.
 
 ## MiSTerStation's name
 
@@ -281,11 +332,11 @@ translate into the main languages, every translation marked for review.
 * **How a reviewer marks one reviewed**: correct the `msgstr` in
   `scripts/locale-extra/<language>.po` if needed, delete its `# machine
   translation, to review` line (optionally write `# reviewed by
-  human:<id>` instead), run `scripts/gen-locale.py <batocera checkout>`
-  and commit both files. `grep -c "machine translation, to review"
+  human:<id>` instead), run `scripts/gen-locale.py <batocera checkout>
+  <batocera 43.1 checkout>` and commit both files. `grep -c "machine translation, to review"
   scripts/locale-extra/*.po` counts what is left to review.
 * **Adding messages or languages**: `scripts/gen-locale.py <batocera
-  checkout> --missing <language>` prints the messages still untranslated
+  checkout> <batocera 43.1 checkout> --missing <language>` prints the messages still untranslated
   in a language as a `.po` skeleton, each with the source line that uses
   it (`#: src/...`); fill it into the extra file. `--report` lists, per
   language with an extra file, what is left untranslated.
@@ -303,7 +354,12 @@ translate into the main languages, every translation marked for review.
   follow the installation, those prompts (back, close, cancel, add star,
   accept result) were no longer extracted, so a regeneration would have
   dropped their translations; the image viewer's zoom prompt was found
-  with them.
+  with them. A button's help text (the second argument of `add_button`
+  and `ButtonComponent::new`, the prompt shown while the button is
+  focused: `accept`, `go back`, `select all`, `discard changes`...) is
+  found too (2026-11-11). A message must be written as a literal in the
+  call: the relative dates' `{} day ago`... were passed through a closure
+  and missed, they are now written in each `ngettext_above_one` call.
 * **Style**: ES's uppercase menu labels stay uppercase (Latin and
   Cyrillic), the lowercase help prompts follow each catalog's style
   (Batocera writes them uppercase in the Latin and Cyrillic languages),
@@ -322,23 +378,27 @@ translate into the main languages, every translation marked for review.
 * **License**: the translations are MiSTerStation's own work, under the
   project's license; Batocera's stay credited as before.
 
-Coverage, of 1,336 messages (all complete, every extra translation to
-review):
+Coverage, of 1,916 messages (every extra translation to review):
 
-| Language | From Batocera | Extra (to review) |
-|---|---|---|
-| French (`fr`) | 544 | 792 |
-| German (`de`) | 544 | 792 |
-| Spanish (`es`) | 537 | 799 |
-| Italian (`it`) | 535 | 801 |
-| Portuguese, Brazil (`pt_BR`) | 544 | 792 |
-| Portuguese, Portugal (`pt_PT`) | 544 | 792 |
-| Japanese (`ja_JP`) | 539 | 797 |
-| Korean (`ko`) | 533 | 803 |
-| Simplified Chinese (`zh_CN`) | 538 | 798 |
-| Russian (`ru_RU`) | 537 | 799 |
+| Language | From Batocera (703116c6a + 43.1) | Extra (to review) | Left in English |
+|---|---|---|---|
+| French (`fr`) | 1,113 (1,100 + 13) | 792 | 11 |
+| German (`de`) | 1,113 (1,100 + 13) | 786 | 17 |
+| Spanish (`es`) | 1,107 (1,093 + 14) | 792 | 17 |
+| Italian (`it`) | 1,102 (1,091 + 11) | 795 | 19 |
+| Portuguese, Brazil (`pt_BR`) | 1,113 (1,100 + 13) | 786 | 17 |
+| Portuguese, Portugal (`pt_PT`) | 1,113 (1,100 + 13) | 786 | 17 |
+| Japanese (`ja_JP`) | 1,108 (1,095 + 13) | 791 | 17 |
+| Korean (`ko`) | 1,102 (1,089 + 13) | 797 | 17 |
+| Simplified Chinese (`zh_CN`) | 1,107 (1,094 + 13) | 792 | 17 |
+| Russian (`ru_RU`) | 1,104 (1,093 + 11) | 793 | 19 |
 
-The 25 other languages keep Batocera's coverage (127 to 546 messages),
+Left in English: messages Batocera shows in English too (the key mapping
+editor's `HOTKEY + START`.. `HOTKEY + WEST`, the `gamecarousel` view
+style, the EJECT DRIVE texts, the `manual input` help text), and, in the
+languages other than French, a few messages added since their extra file
+was written (`Config`, `Core provided`, `Square pixel`, the log levels).
+The 25 other languages keep Batocera's coverage (191 to 1,115 messages),
 with MiSTerStation's name in eight of them from their extra file (see
 "MiSTerStation's name").
 Points the translators flagged for the reviewers: the word used for
@@ -472,7 +532,7 @@ Only with an Arabic or Hebrew UI language (`locale::is_rtl`, Batocera's
 | `is_rtl` in `build_text_cache` | one relaxed atomic load | one scan for right-to-left characters per text build; shaping and the bidi pass (a few small vectors) only for lines that have them |
 | `unicode-bidi` | linked, never called | see above; adds 44 KB to the ARMv7 binary (measured) |
 | Language switch | | one catalog parse (first time), the main menu rebuilt, the views reloaded (as any reload) |
-| Completed catalogs (ten languages) | | 83-109 KB, more than twice Batocera's part: estimated at 55-110 ms of parsing on the DE10-Nano and about 170 KB of RAM per language loaded |
+| Completed catalogs (ten languages) | | 121-160 KB (French: 132 KB, 118 KB before Batocera 43.1's and the newly routed messages): estimated at 80-160 ms of parsing on the DE10-Nano and about 250 KB of RAM per language loaded |
 | Templates of the system screens, option values | `locale::fmt` instead of `format!`: one string built per message, as before | one lookup more per message or option row, when it is built (never per frame) |
 | WI-FI COUNTRY list | the table's order, 249 short strings copied as before | 249 lookups and a sort of 249 names (a folded copy per comparison) when the Wi-Fi rows are built, never per frame |
 | Keyboard word keys | | two lookups when the keyboard is built, one or two per key press |
@@ -509,6 +569,13 @@ None in this area.
 
 * The extra translations are machine translations to review (see
   above); the other 25 languages have no extra file yet.
+* Texts Batocera translates that the port still builds in English: the
+  collection folders' generated description (`This collection is
+  empty.`, `This collection contains %i game:%s`, `None`, `Various`:
+  ES's text, written into the folder's metadata), the splash screen's
+  `Loading system config...` and `Preloading UI`, the file tags' names
+  (`SLOW`, `NOT WORKING`...), and the screen reader's switch states;
+  listed in [follow-ups](follow-ups.md).
 * The system backends' error texts (`{}` values of the MiSTer screens'
   messages: process failures, `wpa_supplicant` replies, file errors) stay
   in English, as the system's own messages do.
@@ -529,6 +596,16 @@ None in this area.
   `scripts/locale-extra/*.po` entry keeps its values, has the bundled
   catalog's number of plural forms, and is in the bundled catalog (the
   generator ran); the ten languages have an extra file.
+* `core::locale` test `every_source_message_is_translated_in_french`:
+  every message the sources pass to `tr`, `tr_ctx`, `n_` and `ngettext`
+  as a literal (found by a scanner of the Rust sources that skips
+  comments, raw strings and inline test modules, checked by its own test
+  against the generator's rules) is translated in the bundled French
+  catalog, but a listed handful Batocera shows in English too: a message
+  added or reworded without running the generator with both Batocera
+  checkouts fails it. Batocera's catalogs are not read by the test (the
+  checkouts are not part of the repository); `gen-locale.py --report`
+  lists, per language, what is left untranslated.
 * System screens: the English of each rewritten message is checked
   against the former pieces (the service states, every Wi-Fi command's
   failure, the Samba password rule against the backend's uppercased
@@ -564,6 +641,7 @@ None in this area.
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^bato-locale]: Batocera LocaleES.cpp
 [^bato-locale-dir]: Batocera's gettext catalogs
+[^bato-43-locale-dir]: Batocera 43.1's gettext catalogs
 [^bato-font]: Batocera Font.cpp (processRTLText)
 [^bato-menu]: Batocera GuiMenu.cpp (LANGUAGE picker)
 [^bato-menu-component]: Batocera MenuComponent.cpp

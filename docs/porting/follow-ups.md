@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T21:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -45,6 +45,8 @@ sources:
 | omxplayer through `Command` | check on a legacy Raspberry Pi: overlay placement, kill on stop |
 | FreeType FFI in font.rs | optional: a font/ft module whose glyphs borrow their face, so only it is allow-listed |
 | The 10 machine translations of "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED." | human review in scripts/locale-extra/*.po |
+| Texts Batocera translates and the port still builds in English (see the [locale notes](batocera-locale.md), "Deferred"): the collection folders' generated description (`This collection is empty.`, `This collection contains %i game:%s`, `None`, `Various`), the splash screen's `Loading system config...` and `Preloading UI`, the file tags' names (`SLOW`, `NOT WORKING`, `BUGGY`, `LIKED`, `DISLIKED`) | route them through `tr` as Batocera's `_()` does (the description on a Batocera installation in Batocera's wording, ES's English kept otherwise; the splash once the catalog is loaded before it) and regenerate the catalogs |
+| The ten completed languages but French lack `Config`, `Core provided`, `Square pixel`, the log levels (`warning`, `error`, `debug`), and Italian and Russian `NO DEVICE FOUND (JAMMASD, IPAC, ...)` / `WIFI COUNTRY` | translate them in scripts/locale-extra/<language>.po (`gen-locale.py --missing <language>`) |
 | A 429 retry of a UI-thread scrape (HfsDB, IGDB, ArcadeDB) starts up to `UI_POLL_MS` (2 s) after its deadline | ask `power_saver::wake_in` for the retry deadline if it matters |
 | The DE10-Nano build's allocator is zig's SmpAllocator (large blocks mmap'ed, unmapped when freed): 2.2x the cycles and 3x the page faults of glibc on the PC's start-up load (ES: glibc's malloc) | measure on the board (perf-stats build: start-up to the first frame with a large library, page faults, RSS, carousel and list frame times) with zig's malloc, Rust's self-contained musl mallocng and a small Rust size-class allocator, then choose |
 | Game descriptions kept as plain text: 12.2 MB of metadata values at the heap's peak with 20,010 games (ES: std::map of strings) | store long values compressed behind an API that returns an owned or guarded string, measured on real scraped text (not the fixture's lorem) |

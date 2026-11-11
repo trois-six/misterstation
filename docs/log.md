@@ -2,6 +2,7 @@
 
 ## 2026-11-11
 * **Update**: [follow-ups](porting/follow-ups.md): a MiSTer switch for 1000 Hz USB polling (`usbhid.jspoll=1` in `u-boot.txt`).
+* **Update**: [locale notes](porting/batocera-locale.md): catalogs generated from Batocera 703116c6a and 43.1 (2c29a330), the closest msgid winning and 703116c6a's translation when both are as close (222 French messages translated differently by the two, 703116c6a's kept); the game list filters, the metadata editor, the launch errors, the RetroAchievements points, the key mapping editor's tabs, the SAVESTATES rows, the relative dates and the buttons' help texts translated; a test fails when a message of the sources is missing from the French catalog; [follow-ups](porting/follow-ups.md): the texts Batocera translates and the port still builds in English, the extra translations the completed languages lack.
 * **Update**: [ES reference](es-reference.md): ES and the harness built with `-ffp-contract=off`, so ARM builds of the reference make no fused multiply-adds.
 * **Update**: [native backend notes](porting/backend-native.md) "Display behavior": `EBUSY` and `EAGAIN` from `FBIO_WAITFORVSYNC` miss one wait instead of turning vsync off.
 * **Update**: [native backend notes](porting/backend-native.md) "Display behavior": a `FBIO_WAITFORVSYNC` that does not block (the Raspberry Pi's vc4 DRM framebuffer) no longer counts as synced, so the pacing timer paces the frames.
