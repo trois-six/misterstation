@@ -23,7 +23,8 @@ menus use); a checkout of another commit is an error. It:
    both checkouts are looked in: the one whose msgid is the closest to the
    message wins (the same text, then the same ignoring case, then the
    map), 703116c6a's when both are as close (its translators' work is the
-   newer), so a message the port words as 43.1 does takes 43.1's
+   newer; 43.1's for the messages of `PREFER_43`, screens ported from
+   43.1), so a message the port words as 43.1 does takes 43.1's
    translation where 703116c6a only has a reworded msgid;
    a message with a context (`tr_ctx`) the extra file translates takes
    that translation (Batocera has no such context);
@@ -82,6 +83,23 @@ LANGS = ['ar', 'ca', 'cs_CZ', 'cy_GB', 'de', 'el', 'en_GB', 'es', 'es_MX',
 # words differently.
 CHECKOUTS = [('703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52', '703116c6a'),
              ('2c29a330e487210a7d51ad2650bb7b280ea44c86', '43.1')]
+
+# The messages whose 43.1 translation wins when both checkouts translate
+# the same msgid: the screens ported from Batocera 43.1 (its scraper
+# screen, the view options' text filter) show what a Batocera 43.1
+# installation shows (FILTRER LES JEUX PAR NOM, SCRAPER LES JEUX,
+# SYSTÈMES...), compared on the owner's cabinet.
+PREFER_43 = frozenset([
+    'FILTER GAMES BY TEXT',
+    'GAMES TO SCRAPE FOR',
+    'GAMES MISSING ANY MEDIA',
+    'GAMES MISSING ALL MEDIA',
+    'SYSTEMS INCLUDED',
+    'COMMUNITY RATING',
+    'HD WHEEL',
+    'MIX V1',
+    'MIX V2',
+])
 
 
 def check_commit(path, commit):
@@ -693,7 +711,7 @@ def main():
         def find(mid, plural):
             """The Batocera entry translating `mid` and its source (0: HEAD,
             1: 43.1), or (None, None): the closest msgid wins (`rank`),
-            HEAD's when both match as closely."""
+            HEAD's when both match as closely (43.1's for `PREFER_43`)."""
             found = []
             for i, src in enumerate(sources):
                 e, rank = find_in(src, mid, manual)
@@ -701,7 +719,9 @@ def main():
                     found.append((rank, i, e))
             if not found:
                 return None, None
-            rank, i, e = min(found, key=lambda f: (f[0], f[1]))
+            # HEAD's when both match as closely, 43.1's for PREFER_43
+            prefer_43 = mid in PREFER_43
+            rank, i, e = min(found, key=lambda f: (f[0], -f[1] if prefer_43 else f[1]))
             return e, i
 
         plural_forms = None
