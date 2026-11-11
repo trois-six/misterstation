@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Running in place of Batocera's ES on a Batocera installation"
-description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information), with nothing changed elsewhere and one stat at startup as the cost."
-tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys]
+description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
+tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:00:00Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -50,6 +50,9 @@ sources:
   - { id: b43-renderer, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/renderers/Renderer_GLES20.cpp, title: "Batocera 43.1 Renderer_GLES20.cpp (getDriverInformation)" }
   - { id: b43-gamelistoptions, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/guis/GuiGamelistOptions.cpp, title: "Batocera 43.1 GuiGamelistOptions.cpp" }
   - { id: app-collections, resource: /porting/app-collections.md, title: "Collections porting notes (collection settings menu)" }
+  - { id: b43-window, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/Window.cpp, title: "Batocera 43.1 Window.cpp (processStorageRequest)" }
+  - { id: b43-http, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-app/src/services/HttpServerThread.cpp, title: "Batocera 43.1 HttpServerThread.cpp (POST /storage/event)" }
+  - { id: b-storage-manager, resource: https://github.com/batocera-linux/batocera.linux, title: "batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)" }
 ---
 
 # Running in place of Batocera's ES on a Batocera installation
@@ -542,6 +545,75 @@ only.
   its thread, which cleared the mark when done: a format ending at once
   left the mark set, refusing every later format; the mark is set first.
 
+## Storage requests (GAME DRIVE DETECTED, NEW DRIVE DETECTED)
+
+Batocera 43.1's udev rules run `batocera-storage-manager detect <dev>`
+for each drive plugged in; the script mounts it and, for a drive with a
+`roms` folder not yet in `mergerfs.roms` (`batocera-boot.conf`) or a
+blank disk over 4 GB, waits until `GET /isIdle` answers true, then posts
+a line to the web API's `POST /storage/event`[^b-storage-manager]
+(`send_notification`, in the background with `curl`). Batocera's ES
+queues the line on its UI thread (`Window::processStorageRequest`[^b43-window]
+from the route[^b43-http]). MiSTerStation serves the route on a Batocera
+installation (`services::http_api`, same access rules as every route:
+local clients without a token) and shows the same boxes through the
+queue it shares with MiSTer's game drives
+(`guis::storage_requests`, see the [game drives notes](mister-game-drives.md)):
+
+| Event line (split on `:`, empty fields kept) | Box | Buttons |
+|---|---|---|
+| `REQUEST_MERGE:<partition>:<model>:<size>:<mount point>[:<id>]` (5 fields at least) | GAME DRIVE DETECTED, DEVICE, MODEL, SIZE, MOUNT, "Merge games from this drive partition now?", "(This will also apply on future boots)" | with an id: NO, IGNORE THIS TIME / NO, IGNORE FOREVER / YES, MERGE DRIVE; without: YES / NO |
+| `REQUEST_FORMAT:<disk>[:<model>[:<size>[:<id>]]]` (2 fields at least) | NEW DRIVE DETECTED, DEVICE, MODEL and SIZE (N/A when empty), "Format and prepare this drive for game storage?", "(ALL EXISTING DATA WILL BE ERASED)" | with an id: NO, IGNORE THIS TIME / NO, IGNORE FOREVER / YES, FORMAT & MERGE (then ARE YOU SURE? NO / YES); without: NO, IGNORE / YES, FORMAT & MERGE |
+
+The answers run the script as Batocera's `ApiSystem`[^b43-apisystem]
+(`system()`, on a worker thread, then the next request on the UI
+thread):
+
+| Button | Notification | Command | Then |
+|---|---|---|---|
+| YES, MERGE DRIVE (YES) | "Merge requested... Please wait." | `batocera-storage-manager merge '<mount point>'` | the next request; MERGE FAILED / "Please check the logs." (OK) when it fails |
+| NO, IGNORE FOREVER | "Adding drive to ignore list..." | `batocera-storage-manager ignore '<id>'` | the next request (the result is not checked, as Batocera) |
+| YES, FORMAT & MERGE, YES | "Starting format process..." | `batocera-storage-manager format '<disk>' '<fs>'`, `<fs>` from `system.external_disk_format` (EXTRA DRIVE FILESYSTEM TYPE), `btrfs` when unset | the next request; FORMAT FAILED / "Please check the logs." (OK) when it fails |
+| NO, IGNORE THIS TIME, NO, NO, IGNORE, ARE YOU SURE? NO | | | the next request |
+
+* One box at a time: a line arriving while a box or its command is in
+  progress waits for it. When the queue is empty after a merge or a
+  format (failed or not, as Batocera's `needReload`), the game lists are
+  reloaded (`reloadAllGames`, `view_controller::reload_all_games`) and
+  "Reloaded the games list..." is shown.
+* The script's own messages ("Merging Drive...", "Storage Expanded
+  Successfully", "Formatting sdb...", "Drive Ignored"...) arrive through
+  `POST /notify`, as with Batocera's ES.
+* The log line is Batocera's: `Storage Request Received via API: <line>`;
+  then `Running <command>` (and `Error executing <command>`).
+* Batocera quirk kept: the line is split on every `:`, so an id holding
+  a `:` (some `ID_SERIAL`s) is cut there; the script's ignore list
+  matches the id without its last `:` part, which keeps ignoring such a
+  drive working.
+* Batocera bug fixed: B on the three-button boxes and on NEW DRIVE
+  DETECTED pressed the last button (YES, MERGE DRIVE or YES, FORMAT &
+  MERGE); it answers NO, IGNORE THIS TIME (NO, IGNORE), as on MiSTer.
+* Batocera bug fixed: the mount point, disk and id came from the request
+  and were put between double quotes in the shell command; they are
+  quoted for the shell (`api_system::shell_quote`).
+* Differences: a trailing line break of the body is ignored (as
+  `/launch`'s); an empty body answers Batocera's `400` "400 bad request -
+  body is missing" in plain text, an accepted line `200` "OK". Outside a
+  Batocera installation the route stays `404` (MiSTer watches its drives
+  itself).
+* The web API is on by default on a Batocera installation, bound to
+  127.0.0.1 ([web API notes](batocera-web-api.md)). Turned off by the
+  user (ENABLE WEB API), `batocera-storage-manager` gets no answer from
+  `/isIdle`, gives up after 300 s ("TIMEOUT: Gave up waiting for ES to
+  accept" in `/var/log/batocera-storage.log`) and nothing is shown;
+  merged drives still mount and merge at boot (the script's job).
+* The game list reload does not run `batocera-preupdate-gamelists-hook`
+  (Batocera's `reloadAllGames(window, true, true)` does when the program
+  exists); see the [follow-ups](follow-ups.md).
+* Cost: nothing exists until the first line arrives (no state, no
+  thread); then a queue, and one short-lived thread per answer that runs
+  a command.
+
 ## Video driver
 
 INFORMATION ends with Batocera's VIDEO DRIVER group (`Renderer::
@@ -914,7 +986,30 @@ stop), `threaded_bluetooth`, `gui_wifi`, `gui_bluetooth_pair`,
 `gui_bluetooth_devices` (with the device options),
 `gui_controllers_settings::batocera` (entries, hotkey choices, writes,
 global hotkey declaration, encoders) and `gui_keyboardtopads` (pages, key
-moves, save on close).
+moves, save on close); `guis::storage_requests` (the event lines, the
+boxes, the queue, each answer's command with the commands' fake, the
+reload and the notifications) and `services::http_api` (`POST
+/storage/event` on a Batocera installation only).
+
+On the cabinet, without formatting anything:
+
+* Events posted by hand, naming no real drive, each answered NO, IGNORE
+  THIS TIME (or B), which runs nothing:
+  `curl -d 'REQUEST_MERGE:sdz1:Test Drive:1G:/media/none:TEST-ID'
+  http://127.0.0.1:1234/storage/event` (three buttons),
+  the same without `:TEST-ID` (YES / NO: answer NO),
+  `REQUEST_FORMAT:sdz:Test Drive:1G:TEST-ID` and `REQUEST_FORMAT:sdz`;
+  two posted together show one after the other.
+* A USB drive with a `roms` folder that is not merged: GAME DRIVE
+  DETECTED once the script posts it (after its `/isIdle` check), its
+  device, model, size and mount as `lsblk` gives them; NO, IGNORE THIS
+  TIME. Unplugging it runs Batocera's own `remove` (its eject: the
+  `mergerfs.roms` line rewritten, the pool rebuilt if one runs, a
+  reload), as with Batocera's ES: note `/boot/batocera-boot.conf`
+  before and check it after.
+* YES, MERGE DRIVE, NO, IGNORE FOREVER (it writes `ignore.drives` in
+  `/boot/batocera-boot.conf`) and FORMAT & MERGE only with a scratch USB
+  stick the owner provides, the boot configuration restored afterwards.
 
 [^decisions]: Decisions on Batocera features, theme extensions and MiSTer system integration
 [^settings-startup]: Batocera settings and startup
@@ -950,3 +1045,6 @@ moves, save on close).
 [^b43-controllers]: Batocera 43.1 GuiControllersSettings.cpp
 [^b43-gamelistoptions]: Batocera 43.1 GuiGamelistOptions.cpp
 [^app-collections]: Collections porting notes (collection settings menu)
+[^b43-window]: Batocera 43.1 Window.cpp (processStorageRequest)
+[^b43-http]: Batocera 43.1 HttpServerThread.cpp (POST /storage/event)
+[^b-storage-manager]: batocera.linux batocera-storage-manager (read on a Batocera 43.1 installation, /usr/bin/batocera-storage-manager)

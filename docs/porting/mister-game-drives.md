@@ -4,7 +4,7 @@ title: "Porting notes: game drives on MiSTer"
 description: How MiSTerStation shows the games of merged USB drives and network shares with those of the SD card in Main_MiSTer's order, keeps a gamelist per storage, and reproduces Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts with a native exFAT format, with its costs, deviations and what to check on a DE10-Nano.
 tags: [porting, mister, batocera, storage, usb, gamelist, exfat, systemdata]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - { id: bato-window, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/Window.cpp", title: "Batocera Window.cpp (processStorageRequest)" }
   - { id: bato-api, resource: "https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ApiSystem.cpp", title: "Batocera ApiSystem.cpp (mergeDrive, prepareDrive, ignoreDevicePermanently, ejectDrive)" }
@@ -31,7 +31,7 @@ mechanisms. Not an ES file: ES has one folder per system.
 |---|---|
 | `batocera-storage-manager merge` (a union file system over `/userdata/roms`) | the union is made by the scan: `mister::game_drives`, `SystemData::populate_roots` |
 | `POST /storage/event` from udev scripts[^bato-http] | `/proc/self/mounts` (`POLLPRI`) and the kernel's block uevents in the main loop's wait (`guis::mister::game_drives`) |
-| `Window::processStorageRequest`[^bato-window] | `guis::mister::game_drives::{on_detection, process_next, show_merge, show_format}` |
+| `Window::processStorageRequest`[^bato-window] | `guis::mister::game_drives::on_detection` (the requests found), `guis::storage_requests::{process_next, show_merge, show_format}` (the queue and the boxes, shared with a Batocera installation, where `POST /storage/event` feeds them) |
 | `ApiSystem::mergeDrive`, `ignoreDevicePermanently`, `prepareDrive`[^bato-api] | `mister::system::game_drive::{merge, ignore, prepare}` |
 | `mReloadGamelistsCallback` (`reloadAllGames(window, true, true)`) | `view_controller::reload_all_games(false)` |
 | btrfs (`system.external_disk_format`) | exFAT, written natively (`mister::system::exfat`) |
@@ -39,7 +39,14 @@ mechanisms. Not an ES file: ES has one folder per system.
 Files: `src/app/mister/{game_drives,fs_probe,mounts}.rs` (always
 compiled, used in MiSTer mode), `src/app/mister/system/{game_drive,exfat}.rs`
 and `src/app/guis/mister/game_drives.rs` (feature `mister-system`, the
-DE10-Nano build), `SystemData` and `Gamelist` (the union).
+DE10-Nano build), `SystemData` and `Gamelist` (the union). The boxes, the
+queue and the reload are `src/app/guis/storage_requests.rs`, always
+compiled and shared with a Batocera installation (whose answers run
+`batocera-storage-manager`, see the
+[installation notes](batocera-installation.md)): the MiSTer side gives
+it its answers (`Answers`, over `guis::mister::game_drives::Backend`:
+the native merge, ignore and exFAT format) and queues the drives it
+finds.
 
 # The union of storages
 
@@ -280,8 +287,10 @@ keeps the shell out:
   checksum, entry set checksums and name hashes, FAT chains, the bitmap)
   and checked by exfatprogs' `fsck.exfat -n` and `dump.exfat` when
   installed (Debian: `exfatprogs`).
-* `guis::mister::game_drives`: the boxes' texts and buttons, YES then
-  reload, IGNORE FOREVER, B, the queue, no second box for the same drive,
+* `guis::mister::game_drives` (through the shared
+  `guis::storage_requests`, whose own tests cover Batocera's event lines
+  and script): the boxes' texts and buttons, YES then reload, IGNORE
+  FOREVER, B, the queue, no second box for the same drive,
   a failed merge, ARE YOU SURE?, the two-button variants, a storage change
   reloading the lists, the uevent filter.
 

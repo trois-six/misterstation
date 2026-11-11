@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -54,7 +54,6 @@ sources:
 | Collection entries are whole FileData copies of their game (about 4 MB with "all games" on 20,010 games), built on the main thread (ES: CollectionFileData built at start-up on the main thread) | a lighter entry type pointing at its source game, and per-system preparation in the loader threads if the remaining main-thread cost (inserts, sort: ~72 M instructions) matters on the board |
 | Static screens and screensavers still wake 60 times per second, frame elision only skips the drawing (ES renders and swaps at 60 Hz) | demand-driven frames: each component reports its next deadline and the loop blocks in wait_input until the earliest one |
 | `scripts/fix-tr-imports.py` one-shot companion of `wrap-tr.py` | fold into `wrap-tr.py` or drop both once the translation migration is final |
-| `POST /storage/event` is not served on a Batocera installation: `batocera-storage-manager`'s GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts (Batocera's `Window::processStorageRequest`) are not shown with MiSTerStation there ([web API notes](batocera-web-api.md)) | share the queue and boxes of `guis::mister::game_drives` (built only with `mister-system`) with a Batocera backend running `batocera-storage-manager merge` / `format <device> <system.external_disk_format or btrfs>` / `ignore`, fed by the route's `REQUEST_MERGE:` / `REQUEST_FORMAT:` lines, the reload being `ViewController::reloadAllGames` |
 | `docs/porting/mister.md` "44 tests" count is stale | recount or drop the number |
 | JSON control characters: `multi_disk` writes `\u0008`/`\u000c`, the web API `\b`/`\f`, both lower-case `\u00xx`; RapidJSON (Batocera) writes `\b`, `\f` and upper-case `\u00XX` | align both writers on RapidJSON's escapes, then share `services::json::push_string` (F-X-12) |
 | `c_num::atoi` is glibc's `strtol` behavior; on the musl targets (DE10-Nano) C's `atoi` wraps on overflow instead of saturating | decide whether out-of-range values should follow musl on musl builds, as `c_num`'s strtod does |
@@ -72,6 +71,8 @@ sources:
 | Game drives: no UI lists the drives ignored forever (a merge is undone by EJECT) | add a GAME DRIVES list in STORAGE (ignored drives, forget) |
 | Game drives: FORMAT & MERGE writes MBR, so disks over 2 TiB get a 2 TiB partition | write GPT for large disks |
 | Game drives: start-up and format costs are estimates | measure them on the DE10-Nano and record them in the notes |
+| Batocera's `reloadAllGames(window, true, true)` runs `batocera-preupdate-gamelists-hook` when it exists (`callBatoceraPreGameListsHook`); no reload calls it here (`ScriptId::BatoceraPreGamelistsHook` is declared, unused), the storage requests' reload included | call the hook in `view_controller::reload_all_games` on a Batocera installation for the callers that pass `doCallExternalTriggers` (UPDATE GAMELISTS, `/reloadgames`, the storage requests) |
+| Storage requests on the cabinet: the boxes from real `batocera-storage-manager` events not yet seen | retest with ignore-this-time only, or a scratch USB stick ([installation notes](batocera-installation.md), "Verification") |
 | Anonymous FTP uploads are allowed again between a Linux update's reboot and MiSTerStation's first start | none planned (same window as the other saved settings) |
 | The 10 new translations of "KEPT AFTER LINUX UPDATES" await review | human review in scripts/locale-extra/*.po |
 | Frame elision: the loop still wakes 60 times a second to run the update when nothing animates | block in the input wait until the next deadline (every timed update declares one) |

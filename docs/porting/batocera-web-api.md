@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T22:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -50,8 +50,9 @@ on the owner's cabinet, `/usr/bin` and `/etc/init.d`):
 | `batocera-backglass-window` | `GET /systems/{s}`, `/systems/{s}/games`, `/systems/{s}/games/{id}` and media | backglass |
 | NFC scripts (`on-nfc-connect`), `batocera-test` | `GET /runningGame`, `POST /launch` | launch from a tag |
 
-All are served, `/storage/event` excepted (a gap, see the
-[follow-ups](follow-ups.md)). Batocera 43.1's `isAllowed` serves every
+All are served (`/storage/event` on a Batocera installation only, see
+the [installation notes](batocera-installation.md), "Storage
+requests"). Batocera 43.1's `isAllowed` serves every
 route to `127.0.0.1` and, with `PublicWebAccess`, to anyone, without a
 token; it listens on `127.0.0.1:1234` unless `PublicWebAccess` is on
 (`0.0.0.0`), from `main` after the systems are loaded and the views
@@ -153,7 +154,7 @@ unless stated.
 | `GET /quit?confirm=menu` | posted | the main menu's QUIT menu (`gui_menu::open_quit_menu`, Batocera's `openQuitMenu_static`, which it ran on the HTTP thread) |
 | `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none. A system that is not loaded (an empty one, say) is loaded from `es_systems.cfg` for the request, as Batocera's `loadSystem(name, false)` (`SystemData::load_system_named`, the start-up parsing): named without case, the `es_systems_*.cfg` overlays applied, its folder scanned and gamelist read, no theme loaded; the games written, it answers `201` "201 Game added. System not updated" and the game lists are reloaded (`GuiMenu::updateGameLists(false)`, posted). `404` when no file names the system, or it has no path or extension |
 | `POST /removegames/{s}` | UI thread | the game menu's DELETE GAME for each entry, recovery entry removed; destructive |
-| `POST /storage/event` | | not served: Batocera's USB storage scripts post the drives there; on MiSTer the mount table and the block uevents are watched natively and Batocera's prompts shown ([game drives](mister-game-drives.md)); on a Batocera installation a gap ([follow-ups](follow-ups.md)) |
+| `POST /storage/event` | posted (`guis::storage_requests::on_event`, Batocera's `Window::processStorageRequest`) | on a Batocera installation only, from `batocera-storage-manager`: `REQUEST_MERGE` / `REQUEST_FORMAT` lines queued as Batocera's GAME DRIVE DETECTED / NEW DRIVE DETECTED boxes, whose answers run the script ([installation notes](batocera-installation.md), "Storage requests"); `200` "OK", `400` "400 bad request - body is missing", both in plain text as Batocera's; a trailing newline is ignored. Elsewhere `404`: on MiSTer the mount table and the block uevents are watched natively and the same boxes shown ([game drives](mister-game-drives.md)) |
 
 ### JSON
 
@@ -321,7 +322,8 @@ Unit tests, all on 127.0.0.1 with ephemeral ports (no external network):
   destructive opt-in, quit, the QUIT menu and reboot, metadata and media
   writes, add games (also to a system loaded from `es_systems.cfg` and
   its overlay for the request) and remove games, files and path
-  traversal), and a UI function given
+  traversal, storage events on a Batocera installation only), and a UI
+  function given
   up on never running.
 * `services::tests`: settings, start and stop by the settings, free when
   off, the menu rows and the token made up.
