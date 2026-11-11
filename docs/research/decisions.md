@@ -187,6 +187,20 @@ the owner on 2026-11-10 ([game drives notes](../porting/mister-game-drives.md)):
 | Format & merge | A USB drive without a usable file system gets Batocera's NEW DRIVE DETECTED box: YES, FORMAT & MERGE, then ARE YOU SURE?, formats it as **exFAT** (Main and the cores read it; Batocera uses btrfs) with one partition and `games/<folder>` for the systems, then merges it. Only a USB block device that is neither the SD card nor `/media/fat`'s drive and has nothing mounted, checked twice, written natively (no tool on the image, no script) |
 | Cost | Event-driven (`/proc/self/mounts` `POLLPRI`, block uevents in the main loop's wait), no polling and no thread while idle; the storages listed once per load instead of a `stat` per candidate folder |
 
+# Video sound with the music (2026-11-11)
+
+Asked by the owner after a Raspberry Pi demo (Pi OS Lite, HDMI through
+ALSA `hdmi:CARD=vc4hdmi0`, no sound server), where a snap's sound was
+heard or not depending on which of it and the music opened the device
+first ([video notes](../porting/core-video.md), "ES bugs fixed"):
+
+| Topic | Decision |
+|---|---|
+| Bug or quirk | Bug: `VideoAudio` and `VideoLowersMusic` mean the video's sound and the ducked music are both heard (Batocera relies on PulseAudio / PipeWire for it); a silent video depending on a race contradicts that |
+| Fix | The FFmpeg player mixes its sound in the process into the output `AudioManager` uses, never a second device: on SDL builds into `AudioManager`'s device itself (opened for the video when nothing else holds it, released as after a sound), with the native outputs (MiSTer's `/dev/MrAudio`, ALSA) as a client of their one writer thread, as before. One SDL path everywhere, the desktop included: the samples go through the same conversions as the sounds (libswresample to 44.1 kHz, then SDL to the hardware), and the start stays in sync with the picture (the samples already due are dropped at the first chunk) |
+| Cost | Under 0.1 % of a Cortex-A9 core to mix 48 kHz stereo S16 (estimate); no thread, device or allocation while no video with sound plays |
+| Not covered | libVLC's output and the screen reader's speech still open their own SDL device (see the video notes' follow-ups) |
+
 [^features]: Inventory of Batocera EmulationStation features
 [^theme-format]: Batocera theme format specification
 [^mister-system]: Native MiSTer Linux system integration

@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T08:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -139,13 +139,33 @@ configuration as ES builds that file.
   the decoder fills its queue and waits, the sound output is released;
   resuming shifts the clock by the pause.
 * Audio: when ES would play it (`VideoAudio`, not muted by
-  `ScreenSaverVideoMute` in screensaver mode), libswresample converts it to
-  48 kHz stereo S16 into a 2 s ring, played by a second output opened for
-  the video (`audio_out.rs`), as VLC uses its own output: an SDL device of
-  its own with `sdl` (`audio::SdlOutput`), else `/dev/MrAudio` (MiSTer) or ALSA through
-  `audio::open_audio`. It starts with the first picture. An ALSA `hw`
-  device is exclusive: `AudioManager` cannot play sounds meanwhile, as with
-  VLC on such a system.
+  `ScreenSaverVideoMute` in screensaver mode), libswresample converts it
+  to stereo S16 at the output's rate (`audio_out::RATE`) into a 2 s ring
+  (`audio_out.rs`), mixed in the process with `AudioManager`'s music and
+  sounds, where VLC has an output of its own that a sound server mixes:
+  * with `sdl`: into `AudioManager`'s device itself
+    (`audio_manager::attach_source`), at its 44.1 kHz, after the sounds,
+    as `SDL_MixAudio` at full volume (a saturated add). The device opens
+    for the video when no sound or song holds it (whatever `EnableSounds`
+    says), keeps playing while the video's sound is attached (its
+    callback, `AudioManager::stop` and PowerSaver leave it running), and
+    pauses then closes as after a sound once the video stops or pauses;
+    `deinit` with a video's sound attached (the screensaver's
+    `StopMusicOnScreenSaver`) opens it again for the video, as VLC's own
+    output played on;
+  * otherwise: a device of its own at 48 kHz (`audio::open_audio`), a
+    client of the native output (`/dev/MrAudio` on MiSTer, ALSA), whose
+    writer thread mixes it with `AudioManager`'s (see the [audio
+    notes](core-audio.md), "Output backends").
+
+  It starts with the first picture: on `AudioManager`'s device (4096
+  frames, 93 ms per chunk) the first chunk after the start drops the
+  sound already due (the time since the start plus one chunk, the one the
+  device plays before), so that the sound is not up to two chunks late.
+  A playing ring that nothing drained for 500 ms (the music's callback
+  stalled on a slow disk, a device lost) drops its oldest samples instead
+  of holding the decoder, so the picture goes on. See "ES bugs fixed" for
+  why the second SDL device went.
 * Subtitles: libVLC draws the `--sub-file` `writeSubtitle` writes; the
   FFmpeg player parses it (`subtitles.rs`) when the playback starts and at
   each loop, and draws the cues in white with a black outline, centered at
@@ -249,6 +269,18 @@ for H.264 with 2 threads), and the 2 s audio ring (384 KiB). About 4 MiB
 for a 320x240 snap, 12 to 15 MiB for 640x480. No allocation per picture
 once playing.
 
+Mixing the sound (2026-11-11, estimate): with `sdl`, the ring is added
+to `AudioManager`'s chunk on its device thread, one `SDL_MixAudio` at
+full volume per sample (multiply, divide by 128, add, clamp: about 6 to
+8 cycles scalar on a Cortex-A9) over two contiguous slices, under the
+ring's lock once per 93 ms chunk, no allocation. At 48 kHz stereo that
+is 96,000 samples, about 0.6 to 0.8 M cycles a second: under 0.1 % of
+one 800 MHz core (44.1 kHz on SDL builds: a little less). It replaces a
+second SDL device and its thread (and on SDL's side a second conversion
+pass). The DE10-Nano (no `sdl`) keeps its 48 kHz client of the native
+writer thread, whose saturated sum costs the same order per sample. The
+start's drop is one index move.
+
 ## Preserved quirks
 
 | Quirk | Where |
@@ -284,6 +316,7 @@ player resumes is resumed while its test still owns that state (see the
 | `mFadeIn` is uninitialized until a start or `setImage` | 0 |
 | VLC: a NULL player from `libvlc_media_player_new_from_media` is used (`play`, callbacks, format) | the video is not played; its media is released by `stop_video`, `PowerSaver` resumed |
 | VLC: the video track's size, read from the file, sizes the surface libVLC renders into (`width * height * 4` bytes, pitch `width * 4`); on 32-bit targets a crafted size wraps to a small buffer libVLC writes past | a video whose surface does not fit is not played, like one without a video track (`surface_fits` in `video_vlc_component.rs`) |
+| A video's sound plays on a second output beside `AudioManager`'s (libVLC's; the FFmpeg player's own SDL device until 2026-11-11), relying on a sound server to mix them, as Batocera does with PulseAudio / PipeWire. Without one (Raspberry Pi OS Lite on the vc4 HDMI ALSA device, whose IEC958 format dmix cannot mix) the device opens once: whichever of the music and the video opened last stayed silent (`Video audio: unable to open an audio output: ALSA: Couldn't open audio device: Device or resource busy`), depending on timing, against `VideoAudio` and `VideoLowersMusic`'s intent (both heard, the music ducked) | FFmpeg player: the video's sound is mixed into `AudioManager`'s device with `sdl` (`// ES bug fixed:` in `audio_out.rs`); the native outputs already mixed the two in their writer thread. libVLC keeps its own output (see "Follow-ups") |
 
 Not an ES bug but the player's own: swscale's SIMD converters write whole
 vectors, past the end of a row whose size is not a multiple of theirs
@@ -370,6 +403,16 @@ resampled; the clock starts at the first picture shown).
   aarch64 it adds 5.6 MiB: `scripts/build-aarch64.sh` gives a 15.3 MiB
   stripped binary (16,036,360 bytes), 9.7 MiB (10,183,200 bytes) without
   `ffmpeg`.
+* Open: the libVLC player (feature `vlc`) and the screen reader's speech
+  (`audio::SdlOutput`) still open an output of their own beside
+  `AudioManager`'s, so on an exclusive ALSA device without a sound server
+  they lose the race the FFmpeg player no longer runs (see "ES bugs
+  fixed"). libVLC can be given an audio callback output
+  (`libvlc_audio_set_callbacks`) feeding the same mixing.
+* To check on the Raspberry Pi's TV (vc4 HDMI, no sound server): music
+  ducked and the snap's sound heard together in the video view and the
+  random-video screensaver, in both the fbdev and the SDL/GLES modes,
+  and the sound's start in sync with the picture.
 
 ## Verification
 
@@ -391,6 +434,17 @@ resampled; the clock starts at the first picture shown).
   end to end against the VLC component's behavior (asynchronous parse,
   max size, fade, loop, screensaver scaling, subtitles), on x86 and on
   armv7 under qemu with the static FFmpeg.
+* `audio_out.rs`: the ring mixed into a chunk (saturated add, the start's
+  drop, nothing dropped by a resume's `pull`), a playing ring nothing
+  drains dropping its oldest samples, and on a fake output refusing a
+  second open a video's sound and `AudioManager`'s sounds played mixed
+  (`video_sound_and_sounds_share_an_exclusive_output`: `AudioManager`'s
+  device with `sdl`, the native writer thread without);
+  `audio_manager.rs`: an attached source opening the device, mixed after
+  the music and the sounds, kept playing by `stop`, PowerSaver and
+  `deinit`, refused without a device. The ES reference harness sends
+  sound to SDL's dummy driver: no differential test observes it, so this
+  deviation is covered by these unit tests.
 
 [^es-video-h]: VideoComponent.h
 [^batocera-video]: Batocera screensaver and video

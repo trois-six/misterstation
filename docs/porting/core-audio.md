@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -125,6 +125,22 @@ Batocera's music API:
   `SDL_BuildAudioCVT` + `SDL_ConvertAudio` port to S16 stereo 44.1 kHz.
   `Sound::play` checks `EnableSounds` (as does `getInstance`), exactly where
   ES does[^es-sound]. `sMap` caches every requested path forever.
+* Attached source (not in ES, 2026-11-11): `attach_source(fn)` mixes
+  another sound into the device after the sounds (`mixAudio` calls it
+  last, as a sound server adds VLC's output to ES's): the FFmpeg player's
+  video sound on SDL builds, so that the music, the sounds and the video
+  play on one SDL device, which an ALSA `hw` device without a sound
+  server requires (see the [video notes](core-video.md), "ES bugs
+  fixed"). Attaching opens the device with ES's spec when it is closed
+  (whatever `EnableSounds` says; Batocera's `init` for the music is not
+  run) and resumes it; while a source is attached the callback reports
+  playing, `stop` does not pause (as for a song) and `deinit` opens the
+  device again after closing it (VLC's own output played on across
+  `deinit`; the views stop their videos before a game launches).
+  `detach_source` only forgets it: the device pauses itself at its next
+  chunk when nothing else plays and PowerSaver closes it, as after a
+  sound. One source at a time; nothing is allocated, no thread or device
+  exists for it while none is attached.
 * Locking replaces `SDL_LockAudio`: each sound's state has its own mutex;
   the mixer holds the sound list then a sound; the device is never paused
   or closed while either is held (both wait for the callback).
@@ -166,8 +182,9 @@ paused; the backend pulls mixed samples through the callback:
    `SDL_PauseAudio(1)` from the callback...). Errors are ES's. The same
    module (`audio/sdl.rs`) has the program's other SDL audio device,
    `SdlOutput` (`SDL_OpenAudioDevice`, a device of its own with the audio
-   subsystem held while it is open, closed on drop): the FFmpeg player's
-   sound and the screen reader's speech each open one. Its callback runs
+   subsystem held while it is open, closed on drop): the screen reader's
+   speech opens one (the FFmpeg player's sound is mixed into device 1
+   instead, see "AudioManager and Sound"). Its callback runs
    the `MixCallback` given at open (boxed as SDL's `userdata`, freed after
    the device is closed) and leaves silence when it returns `false` or
    panics. Every SDL audio call is in that module.
@@ -400,8 +417,9 @@ two texts are skipped with a seek, cover art included).
 The music plays through `/dev/MrAudio` like ES's sounds (the menu core
 has ALSA support), at Main_MiSTer's master volume; a launched core
 releases the device (`deinit` at launch) and the music starts again when
-the menu comes back. A video's sound shares the same writer (see output
-backends).
+the menu comes back. A video's sound is another client of the same
+writer (see output backends); on SDL builds it is mixed into
+`AudioManager`'s device (see "AudioManager and Sound").
 
 ### Menus (AU7)
 
