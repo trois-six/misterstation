@@ -1250,10 +1250,16 @@ static CACHE: Mutex<Option<Cached>> = Mutex::new(None);
 /// The catalog (Batocera's `CustomFeatures::FeaturesLoaded` is
 /// `get().is_some()`): loaded on the first call, again after
 /// [`invalidate`] or when the configuration folder changed.
+///
+/// The cache stays locked while the catalog loads: the system loaders,
+/// running in parallel, ask for it at the same time, and the first one
+/// loads it for all of them (once per load, like Batocera); the others
+/// wait for that catalog instead of each parsing the file.
 pub fn get() -> Option<Arc<CustomFeatures>> {
     test_lock::assert_read("custom_features::get");
     let user_dir = paths::get().user_emulation_station.clone();
-    if let Some((dir, catalog)) = &*CACHE.lock().unwrap_or_else(PoisonError::into_inner)
+    let mut cache = CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((dir, catalog)) = &*cache
         && *dir == user_dir
     {
         return catalog.clone();
@@ -1265,7 +1271,7 @@ pub fn get() -> Option<Arc<CustomFeatures>> {
         SYSTEM_DIR.to_owned()
     };
     let catalog = CustomFeatures::load(&user_dir, &system_dir).map(Arc::new);
-    *CACHE.lock().unwrap_or_else(PoisonError::into_inner) = Some((user_dir, catalog.clone()));
+    *cache = Some((user_dir, catalog.clone()));
     catalog
 }
 
@@ -1946,6 +1952,31 @@ mod tests {
         let mame = c.emulator("mame").unwrap();
         assert_eq!(mame.flags, Flags::NONE);
         assert_eq!(c.features_for("arcade", "mame", "")[0].name, "RATIO 2");
+        invalidate();
+    }
+
+    #[test]
+    fn loaded_once_by_parallel_callers() {
+        // the system loaders ask for the catalog in parallel: one load for
+        // all of them (each loaded its own copy, 4 parses of Batocera's
+        // 483 KB file per load on the cabinet)
+        let env = Env::new();
+        std::fs::write(env.es_dir().join(FILE_NAME), CATALOG).unwrap();
+        invalidate();
+        let barrier = std::sync::Barrier::new(8);
+        let catalogs: Vec<Arc<CustomFeatures>> = std::thread::scope(|s| {
+            let threads: Vec<_> = (0..8)
+                .map(|_| {
+                    s.spawn(|| {
+                        barrier.wait();
+                        get().unwrap()
+                    })
+                })
+                .collect();
+            threads.into_iter().map(|t| t.join().unwrap()).collect()
+        });
+        assert!(catalogs.iter().all(|c| Arc::ptr_eq(c, &catalogs[0])));
+        assert!(Arc::ptr_eq(&catalogs[0], &get().unwrap()));
         invalidate();
     }
 

@@ -4,7 +4,7 @@ title: "Batocera systems: es_systems.cfg extensions, groups, emulators, scan, st
 description: "How MiSTerStation adds Batocera's system model to SystemData (system metadata, groups, emulators and cores, configuration overlays, gamelists next to the ROMs, the scan rules, hidden and empty systems, multi-disc content, statistics, per-system overrides, theme variables), Batocera's platform list and the directory listing cache, with their costs and the Batocera bugs fixed."
 tags: [porting, batocera, systems, es-systems, scan, groups, emulators, theme]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T16:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:30:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D14, D23-D32, D35, E1, G-5, V14)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -84,7 +84,11 @@ A system without `<emulators>` keeps ES's `<command>` and offers no
 choice. Launching with the choice belongs to the launcher.
 
 * Features come from `es_features.cfg` (`app::custom_features`, read on
-  first use; `load_config` invalidates it where Batocera reloads it):
+  first use; `load_config` invalidates it where Batocera reloads it, once
+  per load: the cache stays locked while the catalog loads, so the system
+  loaders running in parallel wait for the first one's catalog. Port bug
+  fixed: each loader that asked before it was stored parsed the file,
+  Batocera 43.1's 483 KB four times per load on the cabinet):
   `is_current_feature_supported(flag)` asks the catalog for the chosen
   emulator and core; without the file, Batocera's answer (every feature
   for a system without emulators, none for one with emulators).
