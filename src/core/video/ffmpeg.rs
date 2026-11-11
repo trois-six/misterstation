@@ -472,16 +472,20 @@ impl VideoPlayer for VideoFfmpegComponent {
         }
         self.paused = false;
         v.is_playing = true;
+        // the clock first: the sound joins the picture where it resumed
+        if let Some(media) = &self.media {
+            media.resume();
+        }
         if let Some(ring) = &self.ring
             && audio_out::claim(ring)
         {
             if self.audio_started {
-                ring.start();
+                match self.media.as_ref().and_then(|m| m.clock_origin()) {
+                    Some(origin) => ring.resume(origin),
+                    None => ring.start(),
+                }
             }
             super::notify_playing(true);
-        }
-        if let Some(media) = &self.media {
-            media.resume();
         }
         power_saver::pause();
     }

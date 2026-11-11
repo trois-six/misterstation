@@ -18,8 +18,17 @@
 //!
 //! The decoder thread fills an [`AudioRing`] (interleaved stereo S16 at
 //! [`RATE`]); the output drains the ring of the video that claimed it
-//! last, starting when its first picture is shown so that sound and
-//! picture start together.
+//! last, from when its first picture is shown.
+//!
+//! Sound and picture are synchronized on the sound as it is heard, as
+//! VLC and ffplay do: the output tells each chunk when it will be heard
+//! ([`crate::core::audio::chunk_play_time`]: two chunks of 93 ms after the
+//! callback on SDL's ALSA backend, the queue of the native outputs); the
+//! ring turns that into the time a PTS is heard ([`AudioRing::clock`]),
+//! and the picture's clock follows it (`pacing.rs`). The first picture of
+//! a playback waits for its sound (about 0.2 s through ES's 4096-frame
+//! buffer, during the video's fade-in) instead of the sound's beginning
+//! being dropped; after a pause, the sound waits for the picture.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
@@ -33,9 +42,13 @@ pub const RATE: i32 = crate::core::audio_manager::DEVICE_RATE;
 #[cfg(not(feature = "sdl"))]
 pub const RATE: i32 = 48000;
 /// Ring capacity, in stereo frames (2 s: containers interleave audio and
-/// video in chunks of up to a second, and the decoder runs ahead of the
-/// picture by its frame queue).
+/// video in chunks of up to a second, and the decoder keeps the sound
+/// [`AHEAD_FRAMES`] ahead of what the output took).
 const CAPACITY_FRAMES: usize = RATE as usize * 2;
+/// The decoder reads the file ahead of the picture until the ring holds
+/// this much sound (0.5 s): the output takes it up to its latency plus a
+/// chunk (280 ms on SDL) before the picture shows it.
+pub const AHEAD_FRAMES: usize = RATE as usize / 2;
 /// A playing ring that no output drained for this long (a device callback
 /// stalled on the music's disk, an output lost) drops its oldest samples
 /// instead of holding the decoder, so that the pictures go on.
@@ -45,19 +58,110 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// Signed microseconds from `from` to `to`.
+pub fn micros_between(from: Instant, to: Instant) -> i64 {
+    match to.checked_duration_since(from) {
+        Some(d) => i64::try_from(d.as_micros()).unwrap_or(i64::MAX),
+        None => -i64::try_from((from - to).as_micros()).unwrap_or(i64::MAX),
+    }
+}
+
+/// Frames at [`RATE`] in `us` microseconds (rounded down).
+fn frames_in(us: i64) -> i64 {
+    us.saturating_mul(i64::from(RATE)) / 1_000_000
+}
+
+/// Microseconds of `frames` frames at [`RATE`].
+fn micros_of(frames: i64) -> i64 {
+    frames.saturating_mul(1_000_000) / i64::from(RATE)
+}
+
+/// Where the sound of a playback is, for its picture (see
+/// [`AudioRing::clock`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioClock {
+    /// Not playing, or resuming (the sound joins the picture): the picture
+    /// keeps its own clock.
+    Idle,
+    /// Started at this time; no chunk was mixed yet: the picture waits.
+    Starting(Instant),
+    /// The sound of `pts_us` is heard at `at`: the picture follows.
+    Anchored { at: Instant, pts_us: i64 },
+}
+
+/// Chunks whose play time [`AudioClock::Anchored`] takes the earliest of.
+const ANCHORS: usize = 8;
+
 struct RingState {
     buf: Box<[i16]>,
     read: usize,
     len: usize,
     started: bool,
-    /// When [`AudioRing::start`] was called, until the next chunk.
-    started_at: Option<Instant>,
+    /// When [`AudioRing::start`] was called.
+    started_at: Instant,
+    /// After [`AudioRing::resume`]: the picture's clock origin (when its
+    /// PTS 0 is shown), which the next chunk aligns the sound to.
+    sync_to: Option<Instant>,
+    /// The timeline: PTS of the first frame pushed, and the frames since
+    /// then up to the ring's head (the next frame mixed). `None` until a
+    /// frame is pushed.
+    timeline: Option<(i64, i64)>,
+    /// Frames the timeline went past while the ring had none (the decoder
+    /// late): the next ones pushed are dropped, too late to be heard.
+    debt: usize,
+    /// Frames of silence to play before the head (the sound waits for the
+    /// picture after a resume).
+    silence: usize,
+    /// The last chunks mixed: when each is heard and its first PTS.
+    anchors: [(Instant, i64); ANCHORS],
+    n_anchors: usize,
+    next_anchor: usize,
     /// When an output last asked for samples (or the ring started).
     drained_at: Instant,
     closed: bool,
 }
 
-/// A bounded queue of interleaved stereo samples, allocated once.
+impl RingState {
+    /// PTS of the frame at the head of the ring.
+    fn head_us(&self) -> Option<i64> {
+        self.timeline.map(|(base, frames)| base + micros_of(frames))
+    }
+
+    /// Drops up to `frames` frames from the head; returns how many.
+    fn skip(&mut self, frames: usize) -> usize {
+        let n = (frames * 2).min(self.len);
+        self.read = (self.read + n) % self.buf.len();
+        self.len -= n;
+        n / 2
+    }
+
+    fn forget_anchors(&mut self) {
+        self.n_anchors = 0;
+        self.next_anchor = 0;
+    }
+
+    fn record_anchor(&mut self, at: Instant, pts_us: i64) {
+        self.anchors[self.next_anchor] = (at, pts_us);
+        self.next_anchor = (self.next_anchor + 1) % ANCHORS;
+        self.n_anchors = (self.n_anchors + 1).min(ANCHORS);
+    }
+}
+
+/// A bounded queue of interleaved stereo samples, allocated once, with the
+/// timeline of the sound it plays.
+///
+/// The ring knows the PTS of its head (from the first frame pushed after
+/// [`AudioRing::clear`], then frame by frame) and, for every chunk an
+/// output takes, when that chunk will be heard
+/// ([`crate::core::audio::chunk_play_time`]): [`AudioRing::clock`] gives the
+/// player's picture the time at which a PTS is heard, and the picture
+/// follows it.
+///
+/// The timeline never stops while the ring plays: a chunk the decoder did
+/// not fill in time is completed with silence and the frames that should
+/// have been there are dropped when they arrive (late sound is not played
+/// late, as VLC drops late audio blocks), so a slow decoder costs sound,
+/// never sync.
 pub struct AudioRing {
     state: Mutex<RingState>,
     space: Condvar,
@@ -65,24 +169,40 @@ pub struct AudioRing {
 
 impl AudioRing {
     pub fn new() -> Arc<Self> {
+        let now = Instant::now();
         Arc::new(Self {
             state: Mutex::new(RingState {
                 buf: vec![0i16; CAPACITY_FRAMES * 2].into_boxed_slice(),
                 read: 0,
                 len: 0,
                 started: false,
-                started_at: None,
-                drained_at: Instant::now(),
+                started_at: now,
+                sync_to: None,
+                timeline: None,
+                debt: 0,
+                silence: 0,
+                anchors: [(now, 0); ANCHORS],
+                n_anchors: 0,
+                next_anchor: 0,
+                drained_at: now,
                 closed: false,
             }),
             space: Condvar::new(),
         })
     }
 
-    /// Appends `samples`, waiting while the ring is full. Returns `false`
-    /// when the ring was closed or `quit` set meanwhile.
-    pub fn push(&self, mut samples: &[i16], quit: &AtomicBool) -> bool {
+    /// Appends `samples`, whose first frame has the PTS `pts_us` (negative
+    /// when unknown), waiting while the ring is full. Returns `false` when
+    /// the ring was closed or `quit` set meanwhile.
+    pub fn push(&self, mut samples: &[i16], pts_us: i64, quit: &AtomicBool) -> bool {
         let mut s = lock(&self.state);
+        if s.timeline.is_none() {
+            s.timeline = Some((pts_us.max(0), 0));
+        }
+        // too late to be heard
+        let late = s.debt.min(samples.len() / 2);
+        s.debt -= late;
+        samples = &samples[late * 2..];
         while !samples.is_empty() {
             if s.closed || quit.load(Ordering::Relaxed) {
                 return false;
@@ -91,10 +211,11 @@ impl AudioRing {
             let mut free = cap - s.len;
             if free == 0 && s.started && s.drained_at.elapsed() >= STALL {
                 // nothing drains the playing ring: the oldest samples go
-                let n = samples.len().min(cap);
-                s.read = (s.read + n) % cap;
-                s.len -= n;
-                free = n;
+                let n = s.skip(samples.len().min(cap) / 2);
+                if let Some((_, frames)) = s.timeline.as_mut() {
+                    *frames += n as i64;
+                }
+                free = n * 2;
             }
             if free == 0 {
                 s = self
@@ -119,32 +240,56 @@ impl AudioRing {
         true
     }
 
-    /// Drops the queued samples and waits for [`AudioRing::start`] again
-    /// (loop restart).
+    /// Drops the queued samples and the timeline, and waits for
+    /// [`AudioRing::start`] again (loop restart).
     pub fn clear(&self) {
         let mut s = lock(&self.state);
         s.read = 0;
         s.len = 0;
         s.started = false;
-        s.started_at = None;
+        s.sync_to = None;
+        s.timeline = None;
+        s.debt = 0;
+        s.silence = 0;
+        s.forget_anchors();
         self.space.notify_all();
     }
 
-    /// Lets the output play the ring (the picture started).
+    /// Lets the output play the ring from its head (the playback's first
+    /// picture is shown): the picture waits for the sound
+    /// ([`AudioClock::Starting`]), then follows it.
     pub fn start(&self) {
         let mut s = lock(&self.state);
         let now = Instant::now();
         s.started = true;
-        s.started_at = Some(now);
+        s.started_at = now;
+        s.sync_to = None;
+        s.silence = 0;
+        s.forget_anchors();
         s.drained_at = now;
     }
 
+    /// Plays the ring again after [`AudioRing::pause`], the picture's
+    /// clock showing PTS 0 at `origin`: the next chunk aligns the sound to
+    /// the picture (silence first, or the sound already due dropped), which
+    /// keeps its clock meanwhile.
+    pub fn resume(&self, origin: Instant) {
+        let mut s = lock(&self.state);
+        s.started = true;
+        s.started_at = Instant::now();
+        s.sync_to = Some(origin);
+        s.silence = 0;
+        s.forget_anchors();
+        s.drained_at = s.started_at;
+    }
+
     /// Stops playing the ring, keeping what it holds (the video paused):
-    /// [`AudioRing::start`] plays it again.
+    /// [`AudioRing::resume`] plays it again.
     pub fn pause(&self) {
         let mut s = lock(&self.state);
         s.started = false;
-        s.started_at = None;
+        s.sync_to = None;
+        s.forget_anchors();
     }
 
     /// Wakes and fails pending pushes (the player stops).
@@ -162,45 +307,79 @@ impl AudioRing {
         self.len() == 0
     }
 
-    /// Takes the samples of one output chunk `out` (S16LE stereo bytes),
-    /// `put` writing them over the start of `out`; returns how many it
-    /// took. With `sync`, the first chunk after [`AudioRing::start`] first
-    /// drops the samples already due: the time since the start, plus one
-    /// chunk (`out`'s length, the chunk the output plays before this one),
-    /// so that the sound starts with the picture through an output whose
-    /// chunks are long (`AudioManager`'s 4096 frames, 93 ms).
-    fn drain(&self, out: &mut [u8], put: fn(&mut [u8], &[i16]), sync: bool) -> usize {
+    /// Where the sound is, for the picture: the earliest play time of the
+    /// last chunks mixed (a callback that ran late, or a chunk mixed while
+    /// the output was filling its buffer, is heard earlier than estimated,
+    /// never later).
+    pub fn clock(&self) -> AudioClock {
+        let s = lock(&self.state);
+        if !s.started || s.sync_to.is_some() {
+            return AudioClock::Idle;
+        }
+        if s.n_anchors == 0 {
+            return AudioClock::Starting(s.started_at);
+        }
+        let origin = |&(at, pts): &(Instant, i64)| micros_between(s.started_at, at) - pts;
+        let (at, pts_us) = s.anchors[..s.n_anchors]
+            .iter()
+            .min_by_key(|a| origin(a))
+            .copied()
+            .unwrap_or((s.started_at, 0));
+        AudioClock::Anchored { at, pts_us }
+    }
+
+    /// Takes the samples of one output chunk `out` (S16LE stereo bytes)
+    /// heard from `play_at`, `put` writing them into `out` (after the
+    /// silence the sound waits with, left as it is).
+    fn drain(&self, out: &mut [u8], put: fn(&mut [u8], &[i16]), play_at: Instant) {
         let mut s = lock(&self.state);
-        let now = Instant::now();
-        s.drained_at = now;
-        let started_at = s.started_at.take();
+        s.drained_at = Instant::now();
         if !s.started {
-            return 0;
+            return;
         }
-        let cap = s.buf.len();
+        let chunk = out.len() / 4;
         let mut freed = false;
-        if sync && let Some(at) = started_at {
-            let elapsed_us = u64::try_from((now - at).as_micros()).unwrap_or(u64::MAX);
-            let due = elapsed_us.saturating_mul(RATE as u64) / 1_000_000 + (out.len() / 4) as u64;
-            let skip = usize::try_from(due.saturating_mul(2))
-                .unwrap_or(usize::MAX)
-                .min(s.len)
-                & !1;
-            s.read = (s.read + skip) % cap;
-            s.len -= skip;
-            freed = skip > 0;
+        // the first chunk after a resume: the sound joins the picture
+        if let Some(origin) = s.sync_to.take()
+            && let Some(head) = s.head_us()
+        {
+            let lag = frames_in(micros_between(origin, play_at) - head);
+            if lag > 0 {
+                let lag = lag as usize;
+                let n = s.skip(lag);
+                s.debt += lag - n;
+                if let Some((_, frames)) = s.timeline.as_mut() {
+                    *frames += lag as i64;
+                }
+                freed = n > 0;
+            } else {
+                s.silence = lag.unsigned_abs() as usize;
+            }
         }
-        let n = (out.len() / 2).min(s.len);
+        // nothing pushed yet: no timeline to follow
+        let Some(head) = s.head_us() else { return };
+        let silence = s.silence.min(chunk);
+        s.silence -= silence;
+        s.record_anchor(play_at, head - micros_of(silence as i64));
+
+        let cap = s.buf.len();
+        let n = ((chunk - silence) * 2).min(s.len);
         let read = s.read;
         let first = n.min(cap - read);
+        let out = &mut out[silence * 4..];
         put(&mut out[..first * 2], &s.buf[read..read + first]);
         put(&mut out[first * 2..n * 2], &s.buf[..n - first]);
         s.read = (read + n) % cap;
         s.len -= n;
+        // what the decoder did not provide in time is dropped when it comes
+        let missing = chunk - silence - n / 2;
+        s.debt += missing;
+        if let Some((_, frames)) = s.timeline.as_mut() {
+            *frames += (chunk - silence) as i64;
+        }
         if n > 0 || freed {
             self.space.notify_all();
         }
-        n
     }
 
     /// Fills `out` (S16LE stereo bytes) from the ring, silence for the
@@ -212,8 +391,8 @@ impl AudioRing {
                 *d = v.to_le_bytes();
             }
         }
-        let n = self.drain(out, copy, false);
-        out[n * 2..].fill(0);
+        out.fill(0);
+        self.drain(out, copy, crate::core::audio::chunk_play_time());
     }
 
     /// Mixes the ring into `out` (S16LE stereo bytes, a chunk of
@@ -224,7 +403,7 @@ impl AudioRing {
         fn add(dst: &mut [u8], src: &[i16]) {
             crate::core::audio::mix_samples_s16(dst, src, crate::core::audio::MIX_MAXVOLUME);
         }
-        self.drain(out, add, true);
+        self.drain(out, add, crate::core::audio::chunk_play_time());
     }
 }
 
@@ -370,7 +549,7 @@ mod tests {
     fn ring_plays_only_once_started_and_wraps() {
         let ring = AudioRing::new();
         let quit = AtomicBool::new(false);
-        assert!(ring.push(&[1, 2, 3, 4], &quit));
+        assert!(ring.push(&[1, 2, 3, 4], 0, &quit));
         let mut out = [0xAAu8; 8];
         ring.pull(&mut out);
         assert_eq!(bytes_to_i16(&out), [0, 0, 0, 0]);
@@ -380,9 +559,10 @@ mod tests {
         assert_eq!(bytes_to_i16(&out), [1, 2, 3, 4, 0, 0]);
         assert!(ring.is_empty());
 
-        // fill to the brim across the wrap point
-        let big = vec![7i16; CAPACITY_FRAMES * 2];
-        assert!(ring.push(&big, &quit));
+        // fill to the brim across the wrap point (the frame missing from
+        // the chunk above is dropped first: too late)
+        let big = vec![7i16; CAPACITY_FRAMES * 2 + 2];
+        assert!(ring.push(&big, -1, &quit));
         assert_eq!(ring.len(), CAPACITY_FRAMES * 2);
         let mut out = vec![0u8; 8];
         ring.pull(&mut out);
@@ -395,18 +575,19 @@ mod tests {
     fn a_full_ring_blocks_until_closed() {
         let ring = AudioRing::new();
         let quit = AtomicBool::new(false);
-        assert!(ring.push(&vec![0i16; CAPACITY_FRAMES * 2], &quit));
+        assert!(ring.push(&vec![0i16; CAPACITY_FRAMES * 2], 0, &quit));
         let r2 = ring.clone();
-        let t = std::thread::spawn(move || r2.push(&[1, 2], &AtomicBool::new(false)));
+        let t = std::thread::spawn(move || r2.push(&[1, 2], 0, &AtomicBool::new(false)));
         std::thread::sleep(Duration::from_millis(50));
         ring.close();
         assert!(!t.join().unwrap());
         quit.store(true, Ordering::Relaxed);
-        assert!(!ring.push(&[1], &quit));
+        assert!(!ring.push(&[1], 0, &quit));
     }
 
     /// A playing ring that nothing drains drops its oldest samples instead
-    /// of blocking the decoder; a ring not started yet keeps waiting.
+    /// of blocking the decoder (its timeline moves past them); a ring not
+    /// started yet keeps waiting.
     #[test]
     fn a_playing_ring_nothing_drains_drops_its_oldest_samples() {
         let ring = AudioRing::new();
@@ -414,15 +595,16 @@ mod tests {
         let ramp: Vec<i16> = (0..CAPACITY_FRAMES * 2)
             .map(|i| (i % 1000) as i16)
             .collect();
-        assert!(ring.push(&ramp, &quit));
+        assert!(ring.push(&ramp, 0, &quit));
         ring.start();
         lock(&ring.state).drained_at = Instant::now()
             .checked_sub(STALL * 2)
             .expect("monotonic clock past the stall time");
         let start = Instant::now();
-        assert!(ring.push(&[-1, -2], &quit));
+        assert!(ring.push(&[-1, -2], 0, &quit));
         assert!(start.elapsed() < STALL, "did not wait for an output");
         assert_eq!(ring.len(), CAPACITY_FRAMES * 2);
+        assert_eq!(lock(&ring.state).head_us(), Some(micros_of(1)));
         let mut out = [0u8; 4];
         ring.pull(&mut out);
         // the first frame went
@@ -430,22 +612,28 @@ mod tests {
 
         // drained recently: it waits (until closed here)
         let r2 = ring.clone();
-        assert!(ring.push(&[5, 6], &quit));
-        let t = std::thread::spawn(move || r2.push(&[7, 8], &AtomicBool::new(false)));
+        assert!(ring.push(&[5, 6], 0, &quit));
+        let t = std::thread::spawn(move || r2.push(&[7, 8], 0, &AtomicBool::new(false)));
         std::thread::sleep(Duration::from_millis(50));
         assert!(!t.is_finished());
         ring.close();
         assert!(!t.join().unwrap());
     }
 
-    /// Mixed into a device chunk: a saturated add, after dropping what is
-    /// already due at the first chunk (one chunk at least).
+    fn copy(dst: &mut [u8], src: &[i16]) {
+        for (d, &v) in dst.as_chunks_mut::<2>().0.iter_mut().zip(src) {
+            *d = v.to_le_bytes();
+        }
+    }
+
+    /// Mixed into a device chunk: a saturated add, from the first frame
+    /// pushed (nothing dropped at the start: the picture waits).
     #[test]
-    fn mixing_adds_the_ring_and_starts_with_the_picture() {
+    fn mixing_adds_the_ring_from_its_start() {
         let ring = AudioRing::new();
         let quit = AtomicBool::new(false);
         let ramp: Vec<i16> = (0..20_000).map(|i| i as i16).collect();
-        assert!(ring.push(&ramp, &quit));
+        assert!(ring.push(&ramp, 0, &quit));
 
         // not started: the chunk is left as is
         let mut out = i16_to_bytes(&[100; 8]);
@@ -456,36 +644,127 @@ mod tests {
         ring.start();
         let mut out = i16_to_bytes(&[100, -100, 32767, -32768, 0, 0, 0, 0]);
         ring.mix_into(&mut out);
-        let got = bytes_to_i16(&out);
-        // the samples due: at least this 4-frame chunk
-        let skipped = (got[4] - 4) as usize;
-        assert!(skipped >= 8 && skipped.is_multiple_of(2), "{skipped}");
-        let s = skipped as i16;
-        assert_eq!(
-            got,
-            [
-                100 + s,
-                -100 + s + 1,
-                32767,
-                -32768 + s + 3,
-                s + 4,
-                s + 5,
-                s + 6,
-                s + 7
-            ]
-        );
-        assert_eq!(ring.len(), 20_000 - skipped - 8);
-        // then contiguous, nothing dropped
+        assert_eq!(bytes_to_i16(&out), [100, -99, 32767, -32765, 4, 5, 6, 7]);
         let mut out = [0u8; 8];
         ring.mix_into(&mut out);
-        assert_eq!(bytes_to_i16(&out), [s + 8, s + 9, s + 10, s + 11]);
+        assert_eq!(bytes_to_i16(&out), [8, 9, 10, 11]);
+        assert_eq!(ring.len(), 20_000 - 12);
+    }
 
-        // a resume drops what is due again; a pull never does
-        ring.pause();
+    /// The clock: the picture waits once started, then gets when a PTS is
+    /// heard, from the earliest chunk of the last ones (a late callback
+    /// overestimates).
+    #[test]
+    fn the_clock_says_when_a_pts_is_heard() {
+        let ring = AudioRing::new();
+        let quit = AtomicBool::new(false);
+        assert_eq!(ring.clock(), AudioClock::Idle);
+        // the first frame's PTS is the timeline's origin
+        assert!(ring.push(&vec![1i16; 48_000], 500_000, &quit));
         ring.start();
-        let mut out = [0u8; 4];
-        ring.pull(&mut out);
-        assert_eq!(bytes_to_i16(&out), [s + 12, s + 13]);
+        assert!(matches!(ring.clock(), AudioClock::Starting(_)));
+
+        let t = Instant::now() + Duration::from_secs(1);
+        let chunk = 1000usize;
+        let dur = Duration::from_micros(micros_of(chunk as i64) as u64);
+        let mut out = vec![0u8; chunk * 4];
+        ring.drain(&mut out, copy, t);
+        assert_eq!(
+            ring.clock(),
+            AudioClock::Anchored {
+                at: t,
+                pts_us: 500_000
+            }
+        );
+        // the next chunk's callback ran 5 ms late: the first one still rules
+        ring.drain(&mut out, copy, t + dur + Duration::from_millis(5));
+        assert_eq!(
+            ring.clock(),
+            AudioClock::Anchored {
+                at: t,
+                pts_us: 500_000
+            }
+        );
+        // one heard 3 ms earlier than the first said
+        ring.drain(&mut out, copy, t + dur * 2 - Duration::from_millis(3));
+        assert_eq!(
+            ring.clock(),
+            AudioClock::Anchored {
+                at: t + dur * 2 - Duration::from_millis(3),
+                pts_us: 500_000 + micros_of(2 * chunk as i64)
+            }
+        );
+        // paused, cleared: nothing to follow
+        ring.pause();
+        assert_eq!(ring.clock(), AudioClock::Idle);
+        ring.start();
+        ring.clear();
+        assert_eq!(ring.clock(), AudioClock::Idle);
+    }
+
+    /// What the decoder did not provide in time is silence, and dropped
+    /// when it comes: the timeline goes on.
+    #[test]
+    fn late_sound_is_dropped_not_played_late() {
+        let ring = AudioRing::new();
+        let quit = AtomicBool::new(false);
+        assert!(ring.push(&[1, 1, 2, 2], 0, &quit));
+        ring.start();
+        let t = Instant::now();
+        let mut out = vec![0u8; 5 * 4];
+        ring.drain(&mut out, copy, t);
+        assert_eq!(bytes_to_i16(&out), [1, 1, 2, 2, 0, 0, 0, 0, 0, 0]);
+        // frames 2 to 4 came too late
+        assert!(ring.push(&[3, 3, 4, 4, 5, 5, 6, 6, 7, 7], -1, &quit));
+        let mut out = vec![0u8; 2 * 4];
+        ring.drain(&mut out, copy, t);
+        assert_eq!(bytes_to_i16(&out), [6, 6, 7, 7]);
+        assert_eq!(lock(&ring.state).head_us(), Some(micros_of(7)));
+    }
+
+    /// After a pause the sound joins the picture: silence while it is
+    /// ahead, its due part dropped while it is behind.
+    #[test]
+    fn a_resumed_sound_joins_the_picture() {
+        let ring = AudioRing::new();
+        let quit = AtomicBool::new(false);
+        let ramp: Vec<i16> = (0..20_000).map(|i| i as i16).collect();
+        assert!(ring.push(&ramp, 0, &quit));
+        ring.start();
+        let chunk = 100usize;
+        let mut out = vec![0u8; chunk * 4];
+        let t = Instant::now() + Duration::from_secs(1);
+        ring.drain(&mut out, copy, t);
+        ring.pause();
+
+        // the picture is 50 frames behind the head (frame 100) at `t`
+        let origin = t - Duration::from_micros(micros_of(50) as u64);
+        ring.resume(origin);
+        assert_eq!(ring.clock(), AudioClock::Idle, "the picture goes on");
+        let mut out = vec![0x55u8; chunk * 4];
+        ring.drain(&mut out, copy, t);
+        let got = bytes_to_i16(&out);
+        // (frame counts rounded through microseconds)
+        let silent = got.iter().take_while(|&&v| v == 0x5555).count() / 2;
+        assert!((49..=51).contains(&silent), "{silent}");
+        assert_eq!(got[silent * 2], 200);
+        let AudioClock::Anchored { at, pts_us } = ring.clock() else {
+            panic!("anchored")
+        };
+        assert_eq!(at, t);
+        assert!((micros_between(origin, at) - pts_us).abs() <= 23);
+
+        // behind: what is due is dropped
+        ring.pause();
+        let late = t - Duration::from_millis(100);
+        ring.resume(late);
+        let mut out = vec![0u8; chunk * 4];
+        ring.drain(&mut out, copy, t);
+        let AudioClock::Anchored { at, pts_us } = ring.clock() else {
+            panic!("anchored")
+        };
+        assert!((micros_between(late, at) - pts_us).abs() <= 23);
+        assert!(bytes_to_i16(&out)[0] > 200);
     }
 
     /// The feature's point: on an output that refuses a second open (an
@@ -506,7 +785,7 @@ mod tests {
         let ring = AudioRing::new();
         assert!(claim(&ring), "mixed into the open device");
         assert_eq!(*lock(&am::FAKE_OPENS), opens, "no second open");
-        assert!(ring.push(&[2000; 4000], &AtomicBool::new(false)));
+        assert!(ring.push(&[2000; 4000], 0, &AtomicBool::new(false)));
         ring.start();
         let out = am::run_callback(64);
         assert_eq!(out, [3000; 32], "the sound and the video's");
@@ -576,7 +855,7 @@ mod tests {
         let ring = AudioRing::new();
         assert!(claim(&ring), "a client of the running output");
         let quit = AtomicBool::new(false);
-        assert!(ring.push(&[2000; 48_000], &quit));
+        assert!(ring.push(&[2000; 48_000], 0, &quit));
         ring.start();
         let deadline = Instant::now() + Duration::from_secs(5);
         while !lock(&WRITTEN).contains(&3000) && Instant::now() < deadline {

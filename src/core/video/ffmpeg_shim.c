@@ -9,7 +9,9 @@
  * DE10-Nano and the Raspberry Pi).
  *
  * Nothing is allocated per frame: the packet, the two frames, the scaler
- * (sws_getCachedContext) and the resampler are created once and reused.
+ * (sws_getCachedContext), the resampler and the queue of video packets
+ * are created once and reused (a queued packet keeps the demuxer's
+ * reference to its data: av_packet_move_ref copies no bytes).
  */
 #include <stdint.h>
 #include <string.h>
@@ -29,6 +31,10 @@ typedef struct ms_video_info {
 	int64_t duration_us;
 } ms_video_info;
 
+/* Video packets read ahead while the picture queue is full, to decode the
+ * sound ahead of the picture (2 s at 60 fps). */
+#define MS_VQ_CAP 128
+
 typedef struct ms_video {
 	AVFormatContext* fmt;
 	AVCodecContext* vdec;
@@ -45,12 +51,20 @@ typedef struct ms_video {
 	int flushing;
 	int vdone;
 	int adone;
+	/* video packets read ahead (a ring), and whether the video decoder
+	 * still has to get the end-of-file flush after them */
+	AVPacket* vq[MS_VQ_CAP];
+	int vq_head;
+	int vq_len;
+	int vflush;
 } ms_video;
 
 enum {
 	MS_EOF = 0,
 	MS_VIDEO = 1,
 	MS_AUDIO = 2,
+	/* nothing more without decoding a picture (see ms_video_next) */
+	MS_BLOCKED = 3,
 };
 
 static AVCodecContext* open_decoder(AVStream* st, int threads, int skip_loop_filter)
@@ -82,6 +96,8 @@ void ms_video_close(ms_video* v)
 		return;
 	sws_freeContext(v->sws);
 	swr_free(&v->swr);
+	for (int i = 0; i < MS_VQ_CAP; i++)
+		av_packet_free(&v->vq[i]);
 	av_frame_free(&v->vframe);
 	av_frame_free(&v->aframe);
 	av_packet_free(&v->pkt);
@@ -152,6 +168,11 @@ int ms_video_enable_audio(ms_video* v, int out_rate)
 	v->aframe = av_frame_alloc();
 	if (!v->aframe)
 		return -1;
+	for (int i = 0; i < MS_VQ_CAP; i++) {
+		v->vq[i] = av_packet_alloc();
+		if (!v->vq[i])
+			return -1;
+	}
 	AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
 	AVChannelLayout in_layout;
 	if (v->adec->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC)
@@ -170,31 +191,55 @@ int ms_video_enable_audio(ms_video* v, int out_rate)
 	return 0;
 }
 
-static int64_t to_us(int64_t ts, AVStream* st)
+/* A timestamp of st in microseconds from the start of the file, which is
+ * common to its streams: from each stream's own start, an AAC track and
+ * its encoder's priming (starting 21 ms before the picture) was heard that
+ * much late. */
+static int64_t to_us(const ms_video* v, int64_t ts, AVStream* st)
 {
 	if (ts == AV_NOPTS_VALUE)
 		return -1;
-	if (st->start_time != AV_NOPTS_VALUE)
-		ts -= st->start_time;
-	return av_rescale_q(ts, st->time_base, AV_TIME_BASE_Q);
+	int64_t us = av_rescale_q(ts, st->time_base, AV_TIME_BASE_Q);
+	if (v->fmt->start_time != AV_NOPTS_VALUE)
+		us -= v->fmt->start_time;
+	else if (st->start_time != AV_NOPTS_VALUE)
+		us -= av_rescale_q(st->start_time, st->time_base, AV_TIME_BASE_Q);
+	return us;
 }
 
 /* Decodes until a video frame (MS_VIDEO) or an audio frame (MS_AUDIO) is
  * ready, or the end of the file (MS_EOF), or an error (< 0). *pts_us and
  * *duration_us get the frame's presentation time and duration (-1 / 0 when
- * unknown). */
-int ms_video_next(ms_video* v, int64_t* pts_us, int64_t* duration_us)
+ * unknown).
+ *
+ * Without want_video, no picture is decoded: the file is read ahead for
+ * its sound, the video packets queued for later, until the queue is full
+ * or the file ends (MS_BLOCKED). */
+int ms_video_next(ms_video* v, int64_t* pts_us, int64_t* duration_us, int want_video)
 {
 	for (;;) {
-		if (!v->vdone) {
+		if (want_video && !v->vdone) {
 			int r = avcodec_receive_frame(v->vdec, v->vframe);
 			if (r == 0) {
 				AVStream* st = v->fmt->streams[v->vidx];
-				*pts_us = to_us(v->vframe->best_effort_timestamp, st);
+				*pts_us = to_us(v, v->vframe->best_effort_timestamp, st);
 				*duration_us = v->vframe->duration > 0
 				    ? av_rescale_q(v->vframe->duration, st->time_base, AV_TIME_BASE_Q)
 				    : 0;
 				return MS_VIDEO;
+			}
+			if (r == AVERROR(EAGAIN) && v->vq_len) {
+				/* the packets read ahead first, in order */
+				avcodec_send_packet(v->vdec, v->vq[v->vq_head]);
+				av_packet_unref(v->vq[v->vq_head]);
+				v->vq_head = (v->vq_head + 1) % MS_VQ_CAP;
+				v->vq_len--;
+				continue;
+			}
+			if (r == AVERROR(EAGAIN) && v->vflush) {
+				avcodec_send_packet(v->vdec, NULL);
+				v->vflush = 0;
+				continue;
 			}
 			/* after the flush packet a decoder only drains then ends */
 			if (r == AVERROR_EOF || (r == AVERROR(EAGAIN) && v->flushing))
@@ -206,7 +251,7 @@ int ms_video_next(ms_video* v, int64_t* pts_us, int64_t* duration_us)
 			int r = avcodec_receive_frame(v->adec, v->aframe);
 			if (r == 0) {
 				AVStream* st = v->fmt->streams[v->aidx];
-				*pts_us = to_us(v->aframe->best_effort_timestamp, st);
+				*pts_us = to_us(v, v->aframe->best_effort_timestamp, st);
 				*duration_us = 0;
 				return MS_AUDIO;
 			}
@@ -217,22 +262,32 @@ int ms_video_next(ms_video* v, int64_t* pts_us, int64_t* duration_us)
 		}
 		if (v->vdone && (!v->adec || v->adone))
 			return MS_EOF;
+		if (!want_video && (!v->adec || v->flushing || v->vq_len == MS_VQ_CAP))
+			return MS_BLOCKED;
 		if (v->flushing)
 			continue;
 
 		int r = av_read_frame(v->fmt, v->pkt);
 		if (r < 0) {
-			/* End of file (or a read error): drain the decoders. */
+			/* End of file (or a read error): drain the decoders, the video
+			 * one after the packets read ahead. */
 			v->flushing = 1;
-			avcodec_send_packet(v->vdec, NULL);
+			v->vflush = 1;
 			if (v->adec)
 				avcodec_send_packet(v->adec, NULL);
 			continue;
 		}
-		if (v->pkt->stream_index == v->vidx)
-			avcodec_send_packet(v->vdec, v->pkt);
-		else if (v->adec && v->pkt->stream_index == v->aidx)
+		if (v->pkt->stream_index == v->vidx) {
+			if (want_video && !v->vq_len) {
+				avcodec_send_packet(v->vdec, v->pkt);
+			} else {
+				int tail = (v->vq_head + v->vq_len) % MS_VQ_CAP;
+				av_packet_move_ref(v->vq[tail], v->pkt);
+				v->vq_len++;
+			}
+		} else if (v->adec && v->pkt->stream_index == v->aidx) {
 			avcodec_send_packet(v->adec, v->pkt);
+		}
 		av_packet_unref(v->pkt);
 	}
 }
@@ -275,6 +330,13 @@ int ms_video_rewind(ms_video* v)
 	int r = avformat_seek_file(v->fmt, -1, INT64_MIN, 0, 0, 0);
 	if (r < 0)
 		r = av_seek_frame(v->fmt, v->vidx, 0, AVSEEK_FLAG_BACKWARD);
+	while (v->vq_len) {
+		av_packet_unref(v->vq[v->vq_head]);
+		v->vq_head = (v->vq_head + 1) % MS_VQ_CAP;
+		v->vq_len--;
+	}
+	v->vq_head = 0;
+	v->vflush = 0;
 	avcodec_flush_buffers(v->vdec);
 	if (v->adec)
 		avcodec_flush_buffers(v->adec);

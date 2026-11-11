@@ -9,10 +9,20 @@
 //! 2. the UI thread starts the playback ([`Session::play`]); the thread
 //!    decodes, converts each picture to RGBA at the size the UI asked for
 //!    and queues it, at most [`QUEUE_FRAMES`] ahead; audio goes to the
-//!    player's [`AudioRing`];
+//!    player's [`AudioRing`]. With the picture queue full, the thread
+//!    reads the file ahead for its sound (the video packets wait in the
+//!    shim's queue) until the ring holds [`audio_out::AHEAD_FRAMES`]: the
+//!    output takes the sound its latency ahead of the picture, and an
+//!    interleaved file only has it that far ahead of the picture's
+//!    packets;
 //! 3. at the end of the file it reports [`Phase::Ended`] and waits for
 //!    [`Session::restart`] (the UI thread loops like VLC's
 //!    `handleLooping`) or for the stop.
+//!
+//! The pictures are shown on the clock of [`crate::core::video::pacing`],
+//! which follows the sound as it is heard ([`AudioRing::clock`]): the
+//! first picture of a playback waits for its sound (at most
+//! [`AUDIO_WAIT`]), then the clock follows the sound's.
 //!
 //! Picture buffers are recycled through a free list: once the queue is
 //! full, nothing is allocated any more (only a size change reallocates).
@@ -25,7 +35,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use super::audio_out::{self, AudioRing};
+use super::audio_out::{self, AudioClock, AudioRing};
 use super::ffmpeg_sys::{self, Decoded, Media, VideoInfo};
 use super::pacing::{FramePacer, PtsTracker};
 use crate::core::renderer::effects::PictureEffects;
@@ -37,6 +47,10 @@ pub const QUEUE_FRAMES: usize = 3;
 const DECODE_THREADS: i32 = 2;
 /// Resampled audio chunk, in stereo frames.
 const AUDIO_CHUNK_FRAMES: usize = 4096;
+/// How long the first picture of a playback waits for its sound to be
+/// mixed (the output's first chunk); an output that takes longer plays
+/// late, the picture goes on meanwhile.
+const AUDIO_WAIT: Duration = Duration::from_millis(500);
 
 /// Scaler and loop-filter choices: on the Cortex-A9 the fastest scaler and
 /// skipping H.264's deblocking filter (as low-end VLC builds do) keep
@@ -102,6 +116,8 @@ struct State {
     /// When the playback was paused (Batocera's `pauseVideo`): the clock
     /// stands still until [`Session::resume`].
     paused_at: Option<i64>,
+    /// The playback's sound, whose clock the pictures follow.
+    audio: Option<Arc<AudioRing>>,
 }
 
 /// One playback of one file.
@@ -131,6 +147,7 @@ impl Session {
                 free: Vec::with_capacity(QUEUE_FRAMES + 2),
                 pacer: FramePacer::new(),
                 paused_at: None,
+                audio: None,
             }),
             cond: Condvar::new(),
             quit: AtomicBool::new(false),
@@ -170,6 +187,7 @@ impl Session {
     pub fn play(&self, width: u32, height: u32, ring: Option<Arc<AudioRing>>) {
         let mut s = lock(&self.state);
         s.out_size = (width.max(1), height.max(1));
+        s.audio.clone_from(&ring);
         s.play = Some(Play { ring });
         s.phase = Phase::Playing;
         self.cond.notify_all();
@@ -207,6 +225,9 @@ impl Session {
     /// drops the sound.
     pub fn restart(&self, keep_audio: bool) {
         let mut s = lock(&self.state);
+        if !keep_audio {
+            s.audio = None;
+        }
         s.restart = Some(keep_audio);
         s.phase = Phase::Playing;
         self.cond.notify_all();
@@ -251,6 +272,24 @@ impl Session {
             let mut s = lock(&self.state);
             let now = self.now_us();
             let s = &mut *s;
+            if s.paused_at.is_none()
+                && let Some(ring) = &s.audio
+            {
+                match ring.clock() {
+                    // the clock follows the sound
+                    AudioClock::Anchored { at, pts_us } => {
+                        s.pacer
+                            .follow(audio_out::micros_between(self.epoch, at) - pts_us);
+                    }
+                    // the first picture waits for its sound
+                    AudioClock::Starting(since)
+                        if s.pacer.t0_us().is_some() && since.elapsed() < AUDIO_WAIT =>
+                    {
+                        return false;
+                    }
+                    _ => {}
+                }
+            }
             let n = s.pacer.due(now, s.ready.iter().map(|f| f.pts_us));
             if n == 0 {
                 return false;
@@ -268,6 +307,18 @@ impl Session {
         s.free.push(frame.data);
         self.cond.notify_all();
         true
+    }
+
+    /// When the playback clock shows PTS 0, once the first picture was
+    /// shown (the origin a resumed sound aligns to).
+    pub fn clock_origin(&self) -> Option<Instant> {
+        let t0 = lock(&self.state).pacer.t0_us()?;
+        let d = Duration::from_micros(t0.unsigned_abs());
+        if t0 >= 0 {
+            self.epoch.checked_add(d)
+        } else {
+            self.epoch.checked_sub(d)
+        }
     }
 
     /// The playback position, once the first picture was shown.
@@ -337,10 +388,12 @@ fn run(s: &Session, path: &str) {
     let mut audio = vec![0i16; AUDIO_CHUNK_FRAMES * 2];
     let mut pts = PtsTracker::default();
     let mut dropped = 0u32;
+    // reading ahead for the sound found nothing more to read
+    let mut blocked = false;
 
     while !s.quit.load(Ordering::Relaxed) {
-        // Commands, and room in the queue
-        let (out_size, effects, start_us) = {
+        // Commands, and room in the queue (or in the sound's ring)
+        let (out_size, effects, start_us, want_video) = {
             let mut st = lock(&s.state);
             loop {
                 if s.quit.load(Ordering::Relaxed) {
@@ -354,6 +407,7 @@ fn run(s: &Session, path: &str) {
                     st.pacer.reset();
                     pts.reset();
                     dropped = 0;
+                    blocked = false;
                     if !keep_audio {
                         ring = None;
                     }
@@ -361,10 +415,17 @@ fn run(s: &Session, path: &str) {
                         r.clear();
                     }
                 }
-                let waiting = matches!(st.phase, Phase::Ended | Phase::Error)
-                    || st.ready.len() >= QUEUE_FRAMES;
-                if !waiting {
-                    break (st.out_size, st.effects, st.start_us);
+                let ended = matches!(st.phase, Phase::Ended | Phase::Error);
+                if !ended && st.ready.len() < QUEUE_FRAMES {
+                    blocked = false;
+                    break (st.out_size, st.effects, st.start_us, true);
+                }
+                // the pictures are queued: the sound ahead of them
+                let sound_wanted = ring
+                    .as_ref()
+                    .is_some_and(|r| r.len() < audio_out::AHEAD_FRAMES * 2);
+                if !ended && !blocked && sound_wanted {
+                    break (st.out_size, st.effects, st.start_us, false);
                 }
                 st = s
                     .cond
@@ -374,7 +435,7 @@ fn run(s: &Session, path: &str) {
             }
         };
 
-        match media.next() {
+        match media.next(want_video) {
             Decoded::Video {
                 pts_us,
                 duration_us,
@@ -428,7 +489,8 @@ fn run(s: &Session, path: &str) {
                     loop {
                         let n = media.audio(&mut audio, fresh);
                         fresh = false;
-                        if n > 0 && !r.push(&audio[..n * 2], &s.quit) {
+                        // (the PTS starts the ring's timeline)
+                        if n > 0 && !r.push(&audio[..n * 2], pts_us, &s.quit) {
                             break;
                         }
                         if n < AUDIO_CHUNK_FRAMES {
@@ -440,6 +502,7 @@ fn run(s: &Session, path: &str) {
             Decoded::Eof => {
                 lock(&s.state).phase = Phase::Ended;
             }
+            Decoded::Blocked => blocked = true,
             Decoded::Error(e) => {
                 log::error!("Video: decoding {path} failed ({e})");
                 lock(&s.state).phase = Phase::Error;
@@ -494,7 +557,7 @@ mod tests {
     fn convert_refuses_sizes_whose_bytes_overflow() {
         let path = fixture("red_blue_64x48.mp4");
         let mut media = Media::open(&path, 1, SKIP_LOOP_FILTER, SWS_FLAGS).expect("open");
-        while !matches!(media.next(), Decoded::Video { .. }) {}
+        while !matches!(media.next(true), Decoded::Video { .. }) {}
         let mut dst = Vec::new();
         // 65536 x 65536 x 4 is 0 in 32-bit arithmetic: never "large enough"
         assert!(!media.convert(&mut dst, 65536, 65536, false));
@@ -680,6 +743,33 @@ mod tests {
         s.stop();
     }
 
+    /// With its picture queue full, the decoder reads the file ahead for
+    /// the sound: the output takes it its latency ahead of the picture.
+    #[test]
+    fn the_sound_is_read_ahead_of_the_pictures() {
+        let s = Session::open(&fixture("red_blue_64x48.mp4"));
+        assert!(matches!(
+            s.wait_opened(Duration::from_secs(5)),
+            Phase::Opened(_)
+        ));
+        let ring = AudioRing::new();
+        s.play(16, 12, Some(ring.clone()));
+        let deadline = Instant::now() + Duration::from_secs(10);
+        while (s.queued() < QUEUE_FRAMES || ring.len() < audio_out::AHEAD_FRAMES * 2)
+            && Instant::now() < deadline
+        {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        // no picture taken: three queued, half a second of sound
+        assert_eq!(s.queued(), QUEUE_FRAMES);
+        assert!(ring.len() >= audio_out::AHEAD_FRAMES * 2, "{}", ring.len());
+        // and no more than that much ahead
+        std::thread::sleep(Duration::from_millis(100));
+        assert!(ring.len() < audio_out::AHEAD_FRAMES * 2 + 2 * 8192);
+        assert_eq!(s.queued(), QUEUE_FRAMES);
+        s.stop();
+    }
+
     #[test]
     fn mpeg4_avi() {
         let s = Session::open(&fixture("green_64x48.avi"));
@@ -724,7 +814,7 @@ mod tests {
         let mut convert = [Duration::ZERO; 2];
         loop {
             let t = Instant::now();
-            let d = media.next();
+            let d = media.next(true);
             let dt = t.elapsed();
             match d {
                 Decoded::Video { .. } => {

@@ -6,7 +6,10 @@
 //! The UI thread, once per rendered frame, shows the newest queued frame
 //! whose PTS has been reached by the playback clock. The clock starts when
 //! the first frame is shown (`t0 = now - pts`) and restarts at each loop,
-//! like libVLC starting a new playback.
+//! like libVLC starting a new playback. With sound, the clock then follows
+//! the time the sound's PTS are heard ([`FramePacer::follow`]), as VLC's
+//! and ffplay's pictures follow their audio clock: the output's latency and
+//! any drift between the audio hardware and the system clock are taken in.
 //!
 //! The decoder skips the conversion of frames that are already too late to
 //! be shown, so a CPU that cannot keep up (the DE10-Nano with a large
@@ -18,6 +21,15 @@ pub const LATE_TOLERANCE_US: i64 = 40_000;
 /// The decoder never drops more than this many frames in a row, so the
 /// picture keeps moving when even decoding is slower than real time.
 pub const MAX_CONSECUTIVE_DROPS: u32 = 4;
+/// A clock farther than this from the sound's jumps to it (the start of a
+/// playback, the output catching up after an underrun); a closer one moves
+/// a quarter of the way per frame, so the picture never stutters for a
+/// callback's jitter.
+pub const FOLLOW_JUMP_US: i64 = 100_000;
+
+/// UI frame intervals the presentation lead is measured from (25 to 500
+/// frames a second); longer gaps are the UI not drawing the video.
+const FRAME_INTERVAL_US: std::ops::RangeInclusive<i64> = 2_000..=40_000;
 
 /// The playback clock and the choice of the frame to show.
 #[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
@@ -25,11 +37,21 @@ pub struct FramePacer {
     /// Time (on the caller's monotonic microsecond clock) at which PTS 0
     /// is shown; `None` until the first frame.
     t0_us: Option<i64>,
+    /// When [`FramePacer::due`] was last called.
+    last_due_us: Option<i64>,
+    /// The UI's frame interval (a running average): a picture taken at a
+    /// frame is seen about one frame later (the end of the frame's render,
+    /// the next vertical blank), so pictures are taken that much early.
+    frame_us: i64,
 }
 
 impl FramePacer {
     pub const fn new() -> Self {
-        Self { t0_us: None }
+        Self {
+            t0_us: None,
+            last_due_us: None,
+            frame_us: 0,
+        }
     }
 
     /// Forgets the clock: the next frame shown starts it again (loop).
@@ -45,6 +67,20 @@ impl FramePacer {
         }
     }
 
+    /// Moves the clock toward `t0_us`, the origin the sound says (when PTS
+    /// 0 is heard): at once when farther than [`FOLLOW_JUMP_US`], a quarter
+    /// of the way otherwise. Nothing before the clock started.
+    pub fn follow(&mut self, t0_us: i64) {
+        if let Some(t0) = &mut self.t0_us {
+            let diff = t0_us - *t0;
+            if diff.abs() > FOLLOW_JUMP_US {
+                *t0 = t0_us;
+            } else {
+                *t0 += diff / 4;
+            }
+        }
+    }
+
     /// The clock origin, once started.
     pub fn t0_us(&self) -> Option<i64> {
         self.t0_us
@@ -56,16 +92,28 @@ impl FramePacer {
     }
 
     /// Given the PTS of the queued frames in decoding order, returns how
-    /// many of them to take off the queue at `now_us`: the last one taken
-    /// is the frame to show, the others were superseded. The first frame of
-    /// a playback is always due and starts the clock.
+    /// many of them to take off the queue at `now_us`, called once per UI
+    /// frame: the last one taken is the frame to show, the others were
+    /// superseded. The first frame of a playback is always due and starts
+    /// the clock. A frame is taken one UI frame before its time (see
+    /// `frame_us`), so that it is seen at its time.
     pub fn due(&mut self, now_us: i64, pts: impl IntoIterator<Item = i64>) -> usize {
+        if let Some(last) = self.last_due_us.replace(now_us) {
+            let interval = now_us - last;
+            if FRAME_INTERVAL_US.contains(&interval) {
+                self.frame_us = if self.frame_us == 0 {
+                    interval
+                } else {
+                    self.frame_us + (interval - self.frame_us) / 8
+                };
+            }
+        }
         let mut pts = pts.into_iter().peekable();
         let Some(&first) = pts.peek() else {
             return 0;
         };
         let t0 = *self.t0_us.get_or_insert(now_us - first);
-        let clock = now_us - t0;
+        let clock = now_us - t0 + self.frame_us;
         pts.take_while(|&p| p <= clock).count()
     }
 
@@ -167,6 +215,50 @@ mod tests {
             900_000,
             MAX_CONSECUTIVE_DROPS
         ));
+    }
+
+    #[test]
+    fn the_clock_follows_the_sound() {
+        let mut p = FramePacer::new();
+        p.follow(1_000);
+        assert_eq!(p.t0_us(), None, "nothing to follow before the start");
+        assert_eq!(p.due(1_000_000, [0, 40_000]), 1);
+        // the sound of PTS 0 is heard 186 ms later: the picture waits
+        p.follow(1_186_000);
+        assert_eq!(p.t0_us(), Some(1_186_000));
+        assert_eq!(p.due(1_200_000, [40_000]), 0);
+        assert_eq!(p.due(1_226_000, [40_000]), 1);
+        // a few milliseconds off: a quarter of the way per frame
+        p.follow(1_190_000);
+        assert_eq!(p.t0_us(), Some(1_187_000));
+        p.follow(1_190_000);
+        assert_eq!(p.t0_us(), Some(1_187_750));
+        for _ in 0..20 {
+            p.follow(1_190_000);
+        }
+        assert!((1_189_990..=1_190_000).contains(&p.t0_us().unwrap()));
+    }
+
+    /// At 60 frames a second a picture is taken one frame (16.7 ms) before
+    /// its time: it is seen at its time.
+    #[test]
+    fn pictures_are_taken_a_ui_frame_early() {
+        let mut p = FramePacer::new();
+        assert_eq!(p.due(0, [0, 1_000_000]), 1);
+        let mut now = 0;
+        for _ in 0..30 {
+            now += 16_667;
+            assert_eq!(p.due(now, [1_000_000]), 0);
+        }
+        assert!((16_600..=16_700).contains(&p.frame_us), "{}", p.frame_us);
+        // a new playback, its second frame at 50 ms
+        p.reset();
+        assert_eq!(p.due(now + 16_667, [0, 50_000]), 1);
+        assert_eq!(p.due(now + 33_334, [50_000]), 0);
+        assert_eq!(p.due(now + 50_001, [50_000]), 1, "16.7 ms early");
+        // the UI stopped drawing the video for a while: not a frame interval
+        p.due(now + 3_000_000, [100_000]);
+        assert!((16_600..=16_700).contains(&p.frame_us));
     }
 
     #[test]

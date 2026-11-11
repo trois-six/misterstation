@@ -30,7 +30,12 @@ unsafe extern "C" {
         info: *mut VideoInfo,
     ) -> *mut MsVideo;
     fn ms_video_enable_audio(v: *mut MsVideo, out_rate: c_int) -> c_int;
-    fn ms_video_next(v: *mut MsVideo, pts_us: *mut i64, duration_us: *mut i64) -> c_int;
+    fn ms_video_next(
+        v: *mut MsVideo,
+        pts_us: *mut i64,
+        duration_us: *mut i64,
+        want_video: c_int,
+    ) -> c_int;
     fn ms_video_convert(
         v: *mut MsVideo,
         dst: *mut u8,
@@ -67,6 +72,9 @@ pub enum Decoded {
     Audio { pts_us: i64 },
     /// The end of the file.
     Eof,
+    /// Nothing more without decoding a picture (asked for sound only: the
+    /// video packets read ahead fill their queue, or the file ended).
+    Blocked,
     /// A decoding error (FFmpeg error code).
     Error(i32),
 }
@@ -110,17 +118,27 @@ impl Media {
         unsafe { ms_video_enable_audio(self.raw, rate) == 0 }
     }
 
-    /// Decodes up to the next frame.
-    pub fn next(&mut self) -> Decoded {
+    /// Decodes up to the next frame; without `want_video`, up to the next
+    /// sound only, reading the file ahead (its video packets are queued
+    /// for later, up to 128).
+    pub fn next(&mut self, want_video: bool) -> Decoded {
         let (mut pts, mut dur) = (-1i64, 0i64);
         // SAFETY: live handle and out pointers.
-        match unsafe { ms_video_next(self.raw, &raw mut pts, &raw mut dur) } {
+        match unsafe {
+            ms_video_next(
+                self.raw,
+                &raw mut pts,
+                &raw mut dur,
+                c_int::from(want_video),
+            )
+        } {
             0 => Decoded::Eof,
             1 => Decoded::Video {
                 pts_us: pts,
                 duration_us: dur,
             },
             2 => Decoded::Audio { pts_us: pts },
+            3 => Decoded::Blocked,
             e => Decoded::Error(e),
         }
     }
