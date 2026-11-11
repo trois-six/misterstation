@@ -346,8 +346,11 @@ fn load_gamelist_entries(
     let trust_gamelist = settings::get_bool("ParseGamelistOnly");
     let batocera = crate::core::installation::is_batocera();
     let env_data = system.get_system_env_data().clone();
-    // the files this gamelist gave an entry already (see below)
-    let mut loaded: HashSet<*const FileData> = HashSet::new();
+    // the files this gamelist gave an entry already (see below), kept
+    // alive: a file the tree does not hold (a game inside a game folder)
+    // is dropped after its entry, and a file made later could get its
+    // address and be taken for it
+    let mut loaded: HashMap<*const FileData, FileDataRef> = HashMap::new();
 
     const TAG_LIST: [&str; 2] = ["game", "folder"];
     const TYPE_LIST: [FileType; 2] = [FileType::Game, FileType::Folder];
@@ -390,19 +393,6 @@ fn load_gamelist_entries(
                     continue;
                 }
                 Some(file) if !file.is_arcade_asset() => {
-                    // `defaultName`: the name in `file.metadata`, which is
-                    // replaced below (read there, not copied)
-                    let mut metadata = MetaDataList::create_from_xml_as(
-                        if file.get_type() == FileType::Game {
-                            GameMetadata
-                        } else {
-                            FolderMetadata
-                        },
-                        file_node,
-                        relative_to,
-                        batocera,
-                    );
-
                     // Batocera: a second entry of the same file (a
                     // gamelist written by several tools) is loaded into
                     // the metadata of the first, `loadFromXML` setting the
@@ -411,9 +401,32 @@ fn load_gamelist_entries(
                     // only the first one has. Recovery entries hold the
                     // whole entry and still replace it (a value reset to
                     // its default is left out of them).
-                    if !replayed && !loaded.insert(Rc::as_ptr(&file)) {
+                    let duplicate =
+                        !replayed && loaded.insert(Rc::as_ptr(&file), file.clone()).is_some();
+
+                    // `defaultName`: the name in `file.metadata`, which is
+                    // replaced below (read there, not copied). A duplicate
+                    // entry is read with Batocera's rule (see `merge`).
+                    let mut metadata = MetaDataList::create_from_xml_as(
+                        if file.get_type() == FileType::Game {
+                            GameMetadata
+                        } else {
+                            FolderMetadata
+                        },
+                        file_node,
+                        relative_to,
+                        batocera || duplicate,
+                    );
+
+                    if duplicate {
                         let mut merged = file.metadata.borrow().clone();
-                        merged.merge(&metadata);
+                        merged.merge(&metadata, batocera);
+                        // Batocera sets the name the entry holds, even
+                        // empty, then the file's display name for an
+                        // empty one (not the earlier entry's name)
+                        if metadata.get("name").is_empty() && file_node.child("name").is_some() {
+                            merged.set("name", file.get_display_name());
+                        }
                         metadata = merged;
                     }
 
@@ -2566,6 +2579,93 @@ mod tests {
             file(&system, "a.nes").metadata.borrow().get("playcount"),
             "0"
         );
+    }
+
+    /// A merged entry has Batocera's values: an empty element (`<k />` or
+    /// `<k></k>`) of a key whose Batocera default is empty is not set by
+    /// any entry, a value at ES's default but not Batocera's is set by the
+    /// later entry, and an empty name gives the file's display name.
+    #[test]
+    fn duplicate_entries_merge_empty_elements_as_batocera() {
+        for batocera in [false, true] {
+            let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+                \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name>A</name>\n\
+                \t\t<publisher />\n\t\t<developer></developer>\n\t\t<genre>Sports</genre>\n\
+                \t\t<players>2</players>\n\t\t<rating>0.5</rating>\n\
+                \t\t<playcount></playcount>\n\t\t<releasedate>19850913T000000</releasedate>\n\
+                \t</game>\n\
+                \t<game>\n\t\t<path>./a.nes</path>\n\t\t<name></name>\n\t\t<genre />\n\
+                \t\t<players>1</players>\n\t\t<rating>0</rating>\n\
+                \t\t<releasedate>not-a-date-time</releasedate>\n\t</game>\n\
+                \t<game>\n\t\t<path>./b.nes</path>\n\t\t<name>B</name>\n\
+                \t\t<publisher></publisher>\n\t</game>\n\
+                \t<game>\n\t\t<path>./b.nes</path>\n\t\t<desc>d</desc>\n\t</game>\n\
+                </gameList>\n";
+            let env = setup(Some(gamelist));
+            crate::core::installation::set_batocera_for_test(batocera);
+            let system = env.system();
+            let a = file(&system, "a.nes");
+            let md = a.metadata.borrow();
+            // Batocera never sets a value at its default: not the default
+            // "unknown" set explicitly empty
+            for key in ["publisher", "developer"] {
+                assert_eq!(md.get(key), "unknown", "{key} (batocera {batocera})");
+            }
+            // `<genre />`, `<releasedate>not-a-date-time</releasedate>`:
+            // the first entry's
+            assert_eq!(md.get("genre"), "Sports");
+            assert_eq!(md.get("releasedate"), "19850913T000000");
+            // values at ES's default, not at Batocera's: set
+            assert_eq!(md.get("players"), "1");
+            assert_eq!(md.get("rating"), "0");
+            // an empty play count is a value for Batocera (its default is 0)
+            assert_eq!(md.get("playcount"), "");
+            // an empty name: the display name, not the first entry's
+            assert_eq!(md.get("name"), "a");
+            assert!(!md.was_changed());
+            drop(md);
+            let b = file(&system, "b.nes");
+            let md = b.metadata.borrow();
+            assert_eq!(md.get("name"), "B");
+            assert_eq!(md.get("publisher"), "unknown");
+            assert_eq!(md.get("desc"), "d");
+            drop(md);
+
+            // rewritten as Batocera's values: the values at ES's default
+            // left out, outside a Batocera installation
+            a.metadata.borrow_mut().set("playcount", "3");
+            update_gamelist(&system);
+            let text = env.gamelist();
+            assert_eq!(text.matches("<path>./a.nes</path>").count(), 1);
+            // (the entries of `b.nes`, unchanged, are kept as they are)
+            let (_, text) = text.split_once("<path>./a.nes</path>").unwrap();
+            assert!(!text.contains("<publisher"), "{text}");
+            assert!(!text.contains("<developer"), "{text}");
+            assert_eq!(text.contains("<players>1</players>"), batocera, "{text}");
+            assert_eq!(text.contains("<rating>0</rating>"), batocera, "{text}");
+            assert!(text.contains("<name>a</name>"), "{text}");
+            assert!(text.contains("<genre>Sports</genre>"), "{text}");
+        }
+    }
+
+    /// A file the tree does not hold (a game inside a game folder) is
+    /// dropped after its entry: the next file made gets its address, and
+    /// was taken for a second entry of it (its empty developer lost).
+    #[test]
+    fn entry_after_a_dropped_file_is_not_a_duplicate() {
+        let gamelist = "<?xml version=\"1.0\"?>\n<gameList>\n\
+            \t<game>\n\t\t<path>./g.nes/x.nes</path>\n\t\t<developer>D</developer>\n\t</game>\n\
+            \t<game>\n\t\t<path>./.d.nes</path>\n\t\t<developer></developer>\n\t</game>\n\
+            </gameList>\n";
+        let env = setup(Some(gamelist));
+        fs::create_dir(format!("{}/g.nes", env.roms)).unwrap();
+        fs::write(format!("{}/g.nes/x.nes", env.roms), "rom").unwrap();
+        fs::write(format!("{}/.d.nes", env.roms), "rom").unwrap();
+        let system = env.system();
+        let d = file(&system, ".d.nes");
+        let md = d.metadata.borrow();
+        assert_eq!(md.get("developer"), "");
+        assert_eq!(md.get("name"), ".d");
     }
 
     #[test]

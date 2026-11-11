@@ -693,24 +693,38 @@ impl MetaDataList {
 
     /// Batocera's `loadFromXML` into the metadata a file already has, for
     /// a later entry of the same file in a gamelist: `later` (that entry,
-    /// [`create_from_xml_as`](Self::create_from_xml_as)) gives the values
-    /// it holds, and every key it leaves out, or holds at Batocera's
-    /// default (an empty `<genre />` or `<players />`), keeps this list's
-    /// value.
+    /// read with Batocera's rule, [`create_from_xml_as`](Self::create_from_xml_as)
+    /// with `batocera` set, so that a value at ES's default but not at
+    /// Batocera's, `<players>1</players>`, is held) gives the values it
+    /// holds, and every key it leaves out, or holds at Batocera's default
+    /// (an empty `<genre />` or `<players />`), keeps this list's value.
+    /// Batocera never sets a value at its default, so a value of this
+    /// list at Batocera's default (an empty `<publisher />` of the first
+    /// entry) is the default after the merge, as when no entry holds the
+    /// key. Outside a Batocera installation (`batocera` unset), a value
+    /// at ES's default is stored as the default, as `create_from_xml`
+    /// does. An empty name is the caller's (Batocera sets the name an
+    /// entry holds, even empty).
     ///
     /// Batocera clears the scrape dates of the earlier entry; they are
     /// kept here too (`later`'s replacing the same scraper's), since the
     /// rewritten entry is the only one left (see `gamelist`'s
     /// `rewrite_gamelist`).
-    pub fn merge(&mut self, later: &MetaDataList) {
+    pub fn merge(&mut self, later: &MetaDataList, batocera: bool) {
         debug_assert_eq!(self.r#type, later.r#type);
         let mdd = self.get_mdd();
-        let values = Values::from_values((0..MAX_KEYS).map(|i| {
-            later
-                .values
-                .get(i)
-                .filter(|v| mdd.get(i).and_then(|d| batocera_default(d.key)) != Some(*v))
-                .or_else(|| self.values.get(i))
+        // the value `list` holds for the `i`-th key, as Batocera sets it
+        fn held<'a>(mdd: &[MetaDataDecl], list: &'a MetaDataList, i: usize) -> Option<&'a str> {
+            let value = list.values.get(i)?;
+            (mdd.get(i).and_then(|d| batocera_default(d.key)) != Some(value)).then_some(value)
+        }
+        let held = |list, i| held(mdd, list, i);
+        let values = Values::from_values((0..MAX_KEYS).map(|i| match held(later, i) {
+            Some(value) if !batocera && mdd.get(i).is_some_and(|d| d.default_value == value) => {
+                None
+            }
+            Some(value) => Some(value),
+            None => held(self, i),
         }));
         self.values = values;
         for e in later.extras() {
