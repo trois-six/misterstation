@@ -51,7 +51,10 @@ impl GameCountInfo {
                 info.hidden_count += 1;
             }
 
-            let play_count = i64::from(crate::core::utils::c_num::atoi(md.get("playcount")));
+            // Batocera's `toInteger` (`"2x"` is 0, C's `atoi` gave 2)
+            let play_count = i64::from(crate::core::utils::string_util::to_integer(
+                md.get("playcount"),
+            ));
             if play_count > 0 {
                 info.games_played += 1;
                 info.play_count += play_count;
@@ -147,5 +150,32 @@ mod tests {
         assert_eq!(info.game_time_text().unwrap(), "02:03:01:05");
 
         assert_eq!(info.last_played_text(), "");
+    }
+
+    /// Batocera's definition of a game played: `toInteger(playcount) > 0`
+    /// over the displayed games.
+    #[test]
+    fn games_played() {
+        use crate::app::file_data::FileData;
+        use crate::app::system_data::{SystemData, SystemEnvironmentData};
+        use std::rc::Rc;
+
+        let _lock = crate::core::test_lock::lock();
+        let env = Rc::new(SystemEnvironmentData::default());
+        let sys = SystemData::new_collection("t", "t", env.clone(), "t", false);
+        let games: Vec<FileDataRef> = ["1", "0", "", "2x", " 3", "-1", "1.0"]
+            .iter()
+            .enumerate()
+            .map(|(i, count)| {
+                let g = FileData::new(FileType::Game, &format!("/r/{i}.nes"), &env, &sys);
+                g.metadata
+                    .borrow_mut()
+                    .set("playcount", (*count).to_owned());
+                g
+            })
+            .collect();
+        let info = GameCountInfo::compute(&games, games.len());
+        assert_eq!(info.games_played, 3);
+        assert_eq!(info.play_count, 5);
     }
 }

@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-11
+* **Update**: [Batocera systems notes](porting/batocera-systems.md): the games played counted with Batocera's `toInteger`.
 * **Update**: [Batocera systems notes](porting/batocera-systems.md) and [save states notes](porting/batocera-save-states-viewers.md): `%x` in the environment's locale, as Batocera's `setlocale(LC_TIME, "")` (a port bug fixed: the last played date in the C locale's format).
 * **Update**: [core utilities notes](porting/core-utils.md): `toUpper` / `toLower` use Batocera's Unicode case table everywhere (an ES bug fixed: "VIDéO" on the cabinet); [sort and filter notes](porting/batocera-sort-filter.md): `to_upper_unicode` folded into `to_upper`, Batocera's `proper` and its bug fixed; [collections notes](porting/app-collections.md): `system.sortedBy` is Batocera's `proper`.
 * **Update**: [app data notes](porting/app-data.md) "Deferred counts": a system's filter index deferred before its folder is populated (a port bug fixed: the disks of multi-disk games logged "Couldn't find entry in index!" at start-up); the row closed in [follow-ups](porting/follow-ups.md).

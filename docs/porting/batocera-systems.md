@@ -277,7 +277,10 @@ language of Batocera's language menu (with their month and day
 abbreviations where the format names them), the "C" locale's `%m/%d/%y`
 for any other locale; ES's own dates stay in the "C" locale. Port bug
 fixed: the cabinet (fr_FR) showed `11/11/26` where Batocera shows
-`11/11/2026`.
+`11/11/2026`. A game counts as played (`gamesPlayed`, `playCount`) when
+Batocera's `toInteger` of its `playcount` is above 0, over the displayed
+games (`getFilesRecursive(GAME, true)`); the port read the count with
+C's `atoi` (`"2x"` counted).
 `filter` is the label of the active filters (`getDisplayLabel(true)`),
 empty without one. Port bug fixed: `filter` was missing and fell
 through to the statistics, which the theme variables of a collection
