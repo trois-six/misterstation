@@ -335,47 +335,91 @@ macro_rules! number {
 
 number!(
     /// `vscale_border`: vertical border in lines (0-399).
-    VscaleBorder, "vscale_border", u16, uint, 0
+    VscaleBorder,
+    "vscale_border",
+    u16,
+    uint,
+    0
 );
 number!(
     /// `refresh_min`: no vsync adjust or VRR below this rate (0: none).
-    RefreshMin, "refresh_min", f32, float, 0.0
+    RefreshMin,
+    "refresh_min",
+    f32,
+    float,
+    0.0
 );
 number!(
     /// `refresh_max`: no vsync adjust or VRR above this rate (0: none).
-    RefreshMax, "refresh_max", f32, float, 0.0
+    RefreshMax,
+    "refresh_max",
+    f32,
+    float,
+    0.0
 );
 number!(
     /// `video_brightness` (0-100, default 50).
-    VideoBrightness, "video_brightness", u8, uint, 50
+    VideoBrightness,
+    "video_brightness",
+    u8,
+    uint,
+    50
 );
 number!(
     /// `video_contrast` (0-100, default 50).
-    VideoContrast, "video_contrast", u8, uint, 50
+    VideoContrast,
+    "video_contrast",
+    u8,
+    uint,
+    50
 );
 number!(
     /// `video_saturation` (0-100, default 100).
-    VideoSaturation, "video_saturation", u8, uint, 100
+    VideoSaturation,
+    "video_saturation",
+    u8,
+    uint,
+    100
 );
 number!(
     /// `video_hue` in degrees (0-360).
-    VideoHue, "video_hue", u16, uint, 0
+    VideoHue,
+    "video_hue",
+    u16,
+    uint,
+    0
 );
 number!(
     /// `shmask_mode_default`: shadow mask mode (0-255).
-    ShmaskModeDefault, "shmask_mode_default", u8, uint, 0
+    ShmaskModeDefault,
+    "shmask_mode_default",
+    u8,
+    uint,
+    0
 );
 number!(
     /// `hdr_max_nits` (100-10000, default 1000).
-    HdrMaxNits, "hdr_max_nits", u16, uint, 1000
+    HdrMaxNits,
+    "hdr_max_nits",
+    u16,
+    uint,
+    1000
 );
 number!(
     /// `hdr_avg_nits` (100-10000, default 250).
-    HdrAvgNits, "hdr_avg_nits", u16, uint, 250
+    HdrAvgNits,
+    "hdr_avg_nits",
+    u16,
+    uint,
+    250
 );
 number!(
     /// `vrr_vesa_framerate`: VESA VRR base rate (0: the output's).
-    VrrVesaFramerate, "vrr_vesa_framerate", u8, uint, 0
+    VrrVesaFramerate,
+    "vrr_vesa_framerate",
+    u8,
+    uint,
+    0
 );
 
 /// Defines a file option: a path relative to `$dir` under Main's root,
