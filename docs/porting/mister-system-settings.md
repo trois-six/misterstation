@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settin
 description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and typed output settings, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T15:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -131,7 +131,19 @@ only" means. Core names come from the RBF name or `setname`.
   `MiSTer_example.ini` in the same directory, else from an empty
   document, as `ini_settings.sh` does[^scripts] (the Scripts' other
   fallback, downloading the file, is not reproduced: no network access
-  for this).
+  for this). Main itself never reads the example in place of a missing
+  `MiSTer.ini`: `ini_parse` returns when `FileOpen` fails and `cfg_parse`
+  keeps its defaults[^main-cfg]. So `exists()` tells whether Main reads
+  the file, and `template()` names the example the document came from
+  until the first `save()` creates the file (the menu names a missing
+  file as Main's defaults).
+* `Parsed::unknown_options` (every option Main reports as unknown, once,
+  ignoring case) and `Parsed::value_errors` (the other errors, 4 at most;
+  `value_error_message()` in Main's `cfg_check_errors` form) are not
+  Main's: they let the menus tell an option of another Main release
+  (the example of a newer release names `vrr_min_framerate` and
+  `vrr_max_framerate`, unknown to an older Main) from a value Main cannot
+  read. `Parsed::errors` stays Main's `cfg_errors` exactly.
 * `IniFile::open_alt(root, alt)`: the file Main reads for alternative
   `alt` (`AltInis`), under Main's root (`main_root_dir`, the USB drive
   when Main uses one). Main lists `MiSTer_example.ini` as an alternative
@@ -376,7 +388,9 @@ case-insensitively.
   `set`/`set_list`/`unset` placement rule, comment columns, placeholder
   uncommenting, section creation, `effective_section` with video
   sections, the second pass and `+name` lines, saving with backup and
-  conflict detection, alternative INIs;
+  conflict detection, alternative INIs, a missing file's example
+  (`exists`, `template`), unknown options listed apart from value
+  errors;
 * output: every setting type read from a parsed INI and written back,
   `video_mode` classification against `parse_custom_video_mode`'s rules,
   `video_gain_offset`, the file pickers;

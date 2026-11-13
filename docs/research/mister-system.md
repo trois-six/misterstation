@@ -975,6 +975,16 @@ to [#L645](https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d24
   directory `fsync`), as Update_All does[^update-all].
 * Keep one backup, `MiSTer.ini.bak` (the script convention). If the file
   is missing, start from the shipped `MiSTer_example.ini`[^release].
+  Main never reads the example itself: without `MiSTer.ini` (or the
+  alternative chosen in its OSD) `ini_parse` returns at `FileOpen` and
+  Main runs on `cfg_parse`'s defaults, with no error. The example only
+  becomes a configuration when it is saved as `MiSTer.ini`, so a menu
+  must not name it as the file in effect. Main does list it as an
+  alternative INI (it matches `MiSTer_*.ini`).
+* An option Main does not know is reported as "unknown option" and
+  ignored (`ini_parse_var`). The example of one release can name options
+  another Main lacks (`vrr_min_framerate`, `vrr_max_framerate`): not the
+  user's mistakes, worded apart from the values Main cannot read.
 * Validate every value against the exact `ini_vars` ranges
   ([cfg.cpp#L37](https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/cfg.cpp#L37))
   and the character filter above, so Main never logs an error.

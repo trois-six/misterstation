@@ -409,27 +409,47 @@ pub struct Parsed {
     pub has_video_sections: bool,
     /// Whether a `[video=...]` section matched.
     pub using_video_section: bool,
+    /// Not Main's: every option Main reported as unknown (all of them, not
+    /// only the first [`ERRORS_MAX`] errors), each once (ignoring case), in
+    /// order. An unknown option is ignored by Main: a typo, or an option of
+    /// another Main release (the `MiSTer_example.ini` of a newer release
+    /// names options an older Main does not have).
+    pub unknown_options: Vec<String>,
+    /// Not Main's: the errors of [`Self::errors`] that are not unknown
+    /// options (values Main could not read), at most [`ERRORS_MAX`].
+    pub value_errors: Vec<String>,
 }
 
 impl Parsed {
     /// `cfg_check_errors`: the message Main shows on the OSD when
     /// `sanity_check=1`, `None` without errors.
     pub fn error_message(&self) -> Option<String> {
-        if self.errors.is_empty() {
-            return None;
-        }
-        let mut msg = format!(
-            "{} INI Error{}\n---",
-            self.errors.len(),
-            if self.errors.len() > 1 { "s" } else { "" }
-        );
-        for e in &self.errors {
-            msg.push('\n');
-            msg.push_str(e);
-            msg.push('\n');
-        }
-        Some(msg)
+        check_errors(&self.errors)
     }
+
+    /// [`Self::error_message`] for the [`Self::value_errors`] only: what
+    /// the menus show as errors, the unknown options being listed apart.
+    pub fn value_error_message(&self) -> Option<String> {
+        check_errors(&self.value_errors)
+    }
+}
+
+/// `cfg_check_errors` on `errors`.
+fn check_errors(errors: &[String]) -> Option<String> {
+    if errors.is_empty() {
+        return None;
+    }
+    let mut msg = format!(
+        "{} INI Error{}\n---",
+        errors.len(),
+        if errors.len() > 1 { "s" } else { "" }
+    );
+    for e in errors {
+        msg.push('\n');
+        msg.push_str(e);
+        msg.push('\n');
+    }
+    Some(msg)
 }
 
 /// `cfg_parse` on the content of an INI file; `None` when the file does
@@ -440,6 +460,8 @@ pub fn parse(data: Option<&[u8]>, ctx: &ParseContext) -> Parsed {
         config: Config::defaults(),
         append: [false; INI_VARS.len()],
         errors: Vec::new(),
+        unknown_options: Vec::new(),
+        value_errors: Vec::new(),
         has_video_sections: false,
         using_video_section: false,
         line: Vec::with_capacity(LINE_SIZE),
@@ -479,6 +501,8 @@ pub fn parse(data: Option<&[u8]>, ctx: &ParseContext) -> Parsed {
         errors: p.errors,
         has_video_sections: p.has_video_sections,
         using_video_section: p.using_video_section,
+        unknown_options: p.unknown_options,
+        value_errors: p.value_errors,
     }
 }
 
@@ -811,18 +835,35 @@ struct Parser<'a> {
     /// `var_array_append`.
     append: [bool; INI_VARS.len()],
     errors: Vec<String>,
+    unknown_options: Vec<String>,
+    value_errors: Vec<String>,
     has_video_sections: bool,
     using_video_section: bool,
     line: Vec<u8>,
 }
 
 impl Parser<'_> {
-    /// `cfg_error`.
-    fn error(&mut self, mut msg: String) {
+    /// `cfg_error`. `unknown`: the option of an "unknown option" error,
+    /// listed in [`Parsed::unknown_options`]; the other errors also go to
+    /// [`Parsed::value_errors`].
+    fn error(&mut self, mut msg: String, unknown: Option<String>) {
+        msg.truncate(ERRORS_STRLEN - 1);
+        match unknown {
+            Some(name) => {
+                if !self
+                    .unknown_options
+                    .iter()
+                    .any(|n| n.eq_ignore_ascii_case(&name))
+                {
+                    self.unknown_options.push(name);
+                }
+            }
+            None if self.value_errors.len() < ERRORS_MAX => self.value_errors.push(msg.clone()),
+            None => {}
+        }
         if self.errors.len() >= ERRORS_MAX {
             return;
         }
-        msg.truncate(ERRORS_STRLEN - 1);
         log::debug!("MiSTer.ini: ERROR CFG: {msg}");
         self.errors.push(msg);
     }
@@ -895,7 +936,8 @@ impl Parser<'_> {
             .iter()
             .rposition(|v| strcasecmp(name, v.name.as_bytes()) == 0)
         else {
-            self.error(format!("{}: unknown option", ascii(name)));
+            let name = ascii(name);
+            self.error(format!("{name}: unknown option"), Some(name));
             return;
         };
 
@@ -959,7 +1001,10 @@ impl Parser<'_> {
     fn parse_numeric(&mut self, var: &IniVar, text: &[u8]) -> Num {
         let (num, error) = parse_numeric(var, text);
         if let Some(error) = error {
-            self.error(format!("{}: '{}' {}", var.name, ascii(text), error.text()));
+            self.error(
+                format!("{}: '{}' {}", var.name, ascii(text), error.text()),
+                None,
+            );
         }
         num
     }
@@ -2018,20 +2063,31 @@ pub struct IniFile {
     /// The document's bytes when loaded or last saved (the example's for
     /// a missing file).
     loaded: Vec<u8>,
+    /// The example a missing file started from.
+    template: Option<PathBuf>,
     pub doc: IniDocument,
 }
 
 impl IniFile {
     /// Reads `path`. A missing file starts from [`EXAMPLE_INI_NAME`] in
-    /// the same directory, or from an empty document.
+    /// the same directory, or from an empty document: the first save
+    /// creates the file from it, as the Scripts' `ini_settings.sh` does.
+    /// Main itself never reads the example for a missing `MiSTer.ini`
+    /// (`ini_parse` returns when `FileOpen` fails): it runs on its
+    /// defaults until the file exists.
     pub fn open(path: &Path) -> Result<Self, IniError> {
         let original = read_optional(path)?;
+        let mut template = None;
         let doc = match &original {
             Some(data) => IniDocument::from_bytes(data)?,
             None => {
                 let example = path.with_file_name(EXAMPLE_INI_NAME);
                 match read_optional(&example)? {
-                    Some(data) => IniDocument::from_bytes(&data)?,
+                    Some(data) => {
+                        let doc = IniDocument::from_bytes(&data)?;
+                        template = Some(example);
+                        doc
+                    }
                     None => IniDocument::new(),
                 }
             }
@@ -2040,8 +2096,24 @@ impl IniFile {
             path: path.to_path_buf(),
             original,
             loaded: doc.to_bytes(),
+            template,
             doc,
         })
+    }
+
+    /// Whether the file exists (it was read, or saved since).
+    pub fn exists(&self) -> bool {
+        self.original.is_some()
+    }
+
+    /// The example the document started from, while the file does not
+    /// exist (`None` once saved, or when it started empty).
+    pub fn template(&self) -> Option<&Path> {
+        if self.exists() {
+            None
+        } else {
+            self.template.as_deref()
+        }
     }
 
     /// The INI Main reads in `root_dir` (Main's `getRootDir()`, see
@@ -2534,6 +2606,45 @@ mod tests {
         assert_eq!(strtof(b"x"), (0.0, 0));
         assert!(strtof(b"nan(1)").0.is_nan());
         assert_eq!(strtof(b"nan(1)").1, 6);
+    }
+
+    /// Unknown options are listed apart from the values Main cannot read,
+    /// all of them, each once; Main's own error list is unchanged.
+    #[test]
+    fn unknown_options_are_listed_apart() {
+        let r = p(
+            "[MiSTer]\nvrr_min_framerate=48\nvideo_info=11\nVRR_MIN_FRAMERATE=50\n\
+                   vrr_max_framerate=120\na=1\nb=1\n",
+        );
+        assert_eq!(
+            r.errors,
+            [
+                "vrr_min_framerate: unknown option",
+                "VIDEO_INFO: '11' out of range",
+                "VRR_MIN_FRAMERATE: unknown option",
+                "vrr_max_framerate: unknown option",
+            ]
+        );
+        assert_eq!(
+            r.unknown_options,
+            ["vrr_min_framerate", "vrr_max_framerate", "a", "b"]
+        );
+        assert_eq!(r.value_errors, ["VIDEO_INFO: '11' out of range"]);
+        assert_eq!(
+            r.value_error_message().as_deref(),
+            Some("1 INI Error\n---\nVIDEO_INFO: '11' out of range\n")
+        );
+        assert_eq!(
+            r.error_message().unwrap().lines().next(),
+            Some("4 INI Errors")
+        );
+        // only unknown options: no value error message
+        let r = p("[MiSTer]\nvrr_min_framerate=48\n");
+        assert_eq!(r.value_error_message(), None);
+        assert!(r.error_message().is_some());
+        // a missing file: Main's defaults, nothing to report
+        let r = parse(None, &menu());
+        assert!(r.errors.is_empty() && r.unknown_options.is_empty());
     }
 
     #[test]
@@ -3056,12 +3167,19 @@ mod editor_tests {
         // missing file: starts from the example, no backup
         std::fs::write(t.path().join(EXAMPLE_INI_NAME), "[MiSTer]\n;logo=1\n").unwrap();
         let mut f = IniFile::open(&path).unwrap();
+        assert!(!f.exists());
+        assert_eq!(
+            f.template(),
+            Some(t.path().join(EXAMPLE_INI_NAME).as_path())
+        );
         assert!(!f.is_modified());
         assert!(!f.save().unwrap());
         assert!(!path.exists());
         f.doc.set("MiSTer", "logo", "0").unwrap();
         assert!(f.is_modified());
         assert!(f.save().unwrap());
+        assert!(f.exists());
+        assert_eq!(f.template(), None);
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             "[MiSTer]\nlogo=0\n"
@@ -3090,6 +3208,7 @@ mod editor_tests {
         std::fs::create_dir(&other).unwrap();
         let f = IniFile::open(&other.join(INI_NAME)).unwrap();
         assert_eq!(f.doc, IniDocument::new());
+        assert!(!f.exists() && f.template().is_none());
         // alternative INIs (Main lists MiSTer_example.ini as one too)
         std::fs::write(t.path().join("MiSTer_crt.ini"), "[MiSTer]\n").unwrap();
         let f = IniFile::open_alt(t.path(), 1).unwrap();

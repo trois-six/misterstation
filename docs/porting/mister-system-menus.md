@@ -16,6 +16,7 @@ sources:
   - { id: settings, resource: /porting/mister-system-settings.md, title: "Porting notes: MiSTer system settings writers" }
   - { id: update, resource: /porting/mister-system-update.md, title: "Porting notes: native MiSTer updater" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/menu.cpp", title: "Main_MiSTer menu.cpp (System Settings storage entries)" }
+  - { id: main-cfg, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/afb917fce1f3089e3d242331ddae6456ac0da8e4/cfg.cpp", title: "Main_MiSTer cfg.cpp (cfg_parse, ini_parse, cfg_get_name, cfg_error)" }
   - { id: menus, resource: /porting/batocera-menus.md, title: "Settings-menu framework and file browser" }
   - { id: notifications, resource: /porting/batocera-notifications.md, title: "Batocera notifications, busy popup, UI-thread queue" }
   - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
@@ -360,7 +361,28 @@ warning by itself.
 ## VIDEO & AUDIO (`ini_settings.rs`)
 
 * INI FILE: `MiSTer.ini` or an alternative INI Main lists
-  (`AltInis`); switching saves the changes first.
+  (`AltInis`); switching saves the changes first. The menu opens on the
+  INI Main reads (`read_altcfg`: the choice of its OSD, one page of
+  `/dev/mem`), else `MiSTer.ini`, and the row names what is in effect:
+  * no `MiSTer.ini` (Main reads it): NONE (MAIN'S DEFAULTS). Main never
+    reads `MiSTer_example.ini` in its place (`ini_parse` returns when
+    `FileOpen` fails, `cfg_parse` keeps its defaults)[^main-cfg]; the
+    menu shows the example (`IniFile::template`) and says the first
+    change saves it as `MiSTer.ini` (the Scripts' `ini_settings.sh`
+    convention), which is what `IniFile::save` does;
+  * another file than the one Main reads: "MAIN_MISTER USES
+    MISTER_CRT.INI (CHOSEN IN ITS MENU)", or "MAIN_MISTER USES ITS
+    DEFAULTS (ITS INI FILE IS GONE)" when Main's choice was deleted.
+* Problems in the file: ERRORS IN THE FILE lists the values Main cannot
+  read (`Parsed::value_errors`, in Main's `cfg_check_errors` form). The
+  options Main does not know (`Parsed::unknown_options`, every one, once;
+  Main ignores them) are listed apart, so they are not presented as the
+  user's mistakes: OPTIONS OF ANOTHER MAIN_MISTER RELEASE for the example
+  (a newer release's example names options, such as
+  `vrr_min_framerate`, that an older Main lacks), OPTIONS MAIN_MISTER
+  IGNORES ("A TYPO, OR AN OPTION OF ANOTHER RELEASE") for the user's
+  file. Main's own error list (`Parsed::errors`, 4 at most) is
+  unchanged.
 * SETTINGS FOR: ALL CORES (`[MiSTer]`), a section of the file, or
   ANOTHER CORE... (a name checked with `validate_section`); the groups
   then edit that section, with the section in their subtitle.
@@ -607,7 +629,11 @@ B, message box buttons, typed text) on fake backends:
 * VIDEO & AUDIO (on temporary INI files): named choices checked against
   Main's values and the INI validator, editors per option type, values
   and "also set for" notes, edits saved on close byte-exact elsewhere with
-  the backup, a new core section, a conflict applied again, file pickers;
+  the backup, a new core section, a conflict applied again, file pickers,
+  a missing `MiSTer.ini` named as Main's defaults and created from the
+  example by the first change, the example's unknown options not shown as
+  errors, the INI Main reads opened first and named when another is
+  edited;
 * date and time: region then city, the zone written then the clock
   reloaded, sync then save to the RTC, no RTC rows without an RTC, MAC
   addresses typed, refused and random;
@@ -741,3 +767,4 @@ dropped when a menu closes; and the waker posting one pump per burst.
 [^main-menu]: Main_MiSTer menu.cpp (System Settings storage entries)
 [^perf-baseline]: Performance baseline (wave 6, phase A)
 [^app-guis-menu]: Main menu and settings menus porting notes
+[^main-cfg]: Main_MiSTer cfg.cpp (cfg_parse, ini_parse, cfg_get_name, cfg_error)

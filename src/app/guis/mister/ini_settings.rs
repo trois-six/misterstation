@@ -284,6 +284,11 @@ struct IniLoad {
     root: PathBuf,
     alts: Vec<(u8, String)>,
     alt: u8,
+    /// The INI Main reads (`altcfg()`).
+    in_effect: u8,
+    /// Whether the INI Main reads exists (Main runs on its defaults
+    /// otherwise).
+    in_effect_exists: bool,
     file: Result<IniFile, String>,
 }
 
@@ -293,6 +298,8 @@ struct Session {
     /// The INI files: `(alt, file name)`.
     alts: Vec<(u8, String)>,
     alt: u8,
+    /// The INI Main reads (`altcfg()`), and whether it exists.
+    in_effect: (u8, bool),
     file: IniFile,
     /// `[MiSTer]` or a core's section.
     section: String,
@@ -305,22 +312,34 @@ struct Session {
 type SessionRef = Rc<RefCell<Session>>;
 type MainScreen = Loaded<()>;
 
-/// Opens VIDEO & AUDIO (the menu entry): the INIs of Main's root.
+/// Which INI Main reads (`altcfg()`: 0 for `MiSTer.ini`); a constant in
+/// tests.
+pub type AltSource = Arc<dyn Fn() -> u8 + Send + Sync>;
+
+/// Opens VIDEO & AUDIO (the menu entry): the INIs of Main's root, on the
+/// one Main reads (the selection of its OSD, one page of `/dev/mem`).
 pub fn open() {
-    open_with(Arc::new(|| main_root_dir(&Roots::system())));
+    open_with(
+        Arc::new(|| main_root_dir(&Roots::system())),
+        Arc::new(|| {
+            let roots = Roots::system();
+            ini::read_altcfg(&roots.map("/dev/mem")).unwrap_or(0)
+        }),
+    );
 }
 
-/// Opens VIDEO & AUDIO on the INIs of `root`.
-pub fn open_with(root: RootSource) {
+/// Opens VIDEO & AUDIO on the INIs of `root`, Main reading `in_effect`.
+pub fn open_with(root: RootSource, in_effect: AltSource) {
     system_screen::busy(
         tr(system_screen::LOADING),
-        move || load(root(), 0),
+        move || load(root(), None, in_effect()),
         |loaded| match loaded.file {
             Ok(file) => {
                 let session = Rc::new(RefCell::new(Session {
                     root: loaded.root,
                     alts: loaded.alts,
                     alt: loaded.alt,
+                    in_effect: (loaded.in_effect, loaded.in_effect_exists),
                     file,
                     section: MAIN_SECTION.to_owned(),
                     ops: Vec::new(),
@@ -340,8 +359,10 @@ pub fn open_with(root: RootSource) {
     );
 }
 
-/// Reads the INI `alt` of `root` and the list of INIs (background).
-fn load(root: PathBuf, alt: u8) -> IniLoad {
+/// Reads the INI `alt` of `root` (`None`: the one Main reads,
+/// `in_effect`, or `MiSTer.ini` when that alternative is gone) and the
+/// list of INIs (background).
+fn load(root: PathBuf, alt: Option<u8>, in_effect: u8) -> IniLoad {
     let scanned = AltInis::scan(&root).unwrap_or_default();
     let alts = (0..4u8)
         .filter_map(|a| {
@@ -349,16 +370,79 @@ fn load(root: PathBuf, alt: u8) -> IniLoad {
             (!name.is_empty()).then(|| (a, name.to_owned()))
         })
         .collect();
+    let alt = alt.unwrap_or_else(|| {
+        if scanned.path(&root, in_effect).is_some() {
+            in_effect
+        } else {
+            0
+        }
+    });
     let file = match scanned.path(&root, alt) {
         Some(path) => IniFile::open(&path).map_err(|e| e.to_string()),
         None => Err(format!("no alternative INI {alt}")),
+    };
+    // Main reads the file of `cfg_get_name(altcfg())`, and its defaults
+    // when that file is missing (`ini_parse` returns when `FileOpen`
+    // fails): it never reads MiSTer_example.ini in place of MiSTer.ini
+    let in_effect_exists = match &file {
+        Ok(f) if alt == in_effect => f.exists(),
+        _ => scanned.path(&root, in_effect).is_some_and(|p| p.is_file()),
     };
     IniLoad {
         root,
         alts,
         alt,
+        in_effect,
+        in_effect_exists,
         file,
     }
+}
+
+/// The INI FILE row: the file edited (value) and what Main reads
+/// (description). A missing `MiSTer.ini` is not named as if it were in
+/// effect: Main runs on its defaults, and the menu shows the example the
+/// first change saves as `MiSTer.ini`.
+fn ini_file_row(ses: &Session) -> (String, String) {
+    let name_of = |alt: u8| {
+        ses.alts
+            .iter()
+            .find(|(a, _)| *a == alt)
+            .map_or_else(|| ini::INI_NAME.to_owned(), |(_, n)| n.clone())
+    };
+    let edited = name_of(ses.alt);
+    let (in_effect, in_effect_exists) = ses.in_effect;
+    let mut notes = Vec::new();
+    let value = if !ses.file.exists() && ses.alt == in_effect {
+        tr("NONE (MAIN'S DEFAULTS)").to_owned()
+    } else {
+        edited
+    };
+    if !ses.file.exists() {
+        notes.push(match ses.file.template() {
+            Some(t) => locale::fmt(
+                tr("SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"),
+                &[
+                    &to_upper(&t.file_name().unwrap_or_default().to_string_lossy()),
+                    &to_upper(&name_of(ses.alt)),
+                ],
+            ),
+            None => locale::fmt(
+                tr("THE FIRST CHANGE CREATES {}"),
+                &[&to_upper(&name_of(ses.alt))],
+            ),
+        });
+    }
+    if in_effect != ses.alt {
+        notes.push(if in_effect_exists {
+            locale::fmt(
+                tr("MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"),
+                &[&to_upper(&name_of(in_effect))],
+            )
+        } else {
+            tr("MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)").to_owned()
+        });
+    }
+    (value, notes.join(", "))
 }
 
 /// The section's label.
@@ -371,22 +455,22 @@ fn section_label(section: &str) -> String {
 }
 
 fn build_main(s: &mut GuiSettings, session: &SessionRef, screen: &MainScreen) {
-    let (file_name, section, errors) = {
+    let ((file_name, file_notes), section, parsed, from_example) = {
         let ses = session.borrow();
-        let name = ses
-            .alts
-            .iter()
-            .find(|(a, _)| *a == ses.alt)
-            .map_or_else(|| ini::INI_NAME.to_owned(), |(_, n)| n.clone());
-        let errors = ses.file.parsed(&ParseContext::menu(None)).error_message();
-        (name, ses.section.clone(), errors)
+        let parsed = ses.file.parsed(&ParseContext::menu(None));
+        (
+            ini_file_row(&ses),
+            ses.section.clone(),
+            parsed,
+            ses.file.template().is_some(),
+        )
     };
 
     s.add_group(tr("MISTER.INI"));
     {
         let session = session.clone();
         let screen = screen.clone();
-        system_screen::add_action(s, tr("INI FILE"), "", &file_name, move || {
+        system_screen::add_action(s, tr("INI FILE"), &file_notes, &file_name, move || {
             pick_file(&session, &screen);
         });
     }
@@ -401,8 +485,26 @@ fn build_main(s: &mut GuiSettings, session: &SessionRef, screen: &MainScreen) {
             move || pick_section(&session, &screen),
         );
     }
-    if let Some(errors) = errors {
+    // values Main cannot read are errors; an unknown option is ignored by
+    // Main, and is not the user's doing when it comes from the example
+    // (options of another Main release)
+    if let Some(errors) = parsed.value_error_message() {
         system_screen::add_info(s, tr("ERRORS IN THE FILE"), &to_upper(&errors), "");
+    }
+    if !parsed.unknown_options.is_empty() {
+        let names = to_upper(&parsed.unknown_options.join(", "));
+        let (label, notes) = if from_example {
+            (
+                tr("OPTIONS OF ANOTHER MAIN_MISTER RELEASE"),
+                tr("IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"),
+            )
+        } else {
+            (
+                tr("OPTIONS MAIN_MISTER IGNORES"),
+                tr("UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"),
+            )
+        };
+        system_screen::add_info(s, label, &format!("{notes}\n{names}"), "");
     }
 
     s.add_group(tr("OPTIONS"));
@@ -451,18 +553,22 @@ fn pick_file(session: &SessionRef, screen: &MainScreen) {
 }
 
 fn switch_file(session: &SessionRef, screen: &MainScreen, alt: u8) {
-    let root = session.borrow().root.clone();
+    let (root, in_effect) = {
+        let ses = session.borrow();
+        (ses.root.clone(), ses.in_effect.0)
+    };
     let session = session.clone();
     let screen = screen.clone();
     system_screen::busy(
         tr(system_screen::LOADING),
-        move || load(root, alt),
+        move || load(root, Some(alt), in_effect),
         move |loaded| match loaded.file {
             Ok(file) => {
                 {
                     let mut ses = session.borrow_mut();
                     ses.alts = loaded.alts;
                     ses.alt = loaded.alt;
+                    ses.in_effect = (loaded.in_effect, loaded.in_effect_exists);
                     ses.file = file;
                     ses.section = MAIN_SECTION.to_owned();
                     ses.ops.clear();
@@ -919,8 +1025,107 @@ mod tests {
     }
 
     fn opened(root: RootSource) -> crate::core::gui_component::ComponentRef {
-        open_with(root);
+        opened_in(root, 0)
+    }
+
+    /// Opens the menu, Main reading the INI `in_effect`.
+    fn opened_in(root: RootSource, in_effect: u8) -> crate::core::gui_component::ComponentRef {
+        open_with(root, Arc::new(move || in_effect));
         wait_for_menu("VIDEO & AUDIO")
+    }
+
+    /// No MiSTer.ini: Main runs on its defaults, the menu says so, shows
+    /// the example (its options unknown to this Main not presented as
+    /// errors), and the first change saves it as MiSTer.ini.
+    #[test]
+    fn a_missing_ini_is_named_as_mains_defaults() {
+        let env = Env::new();
+        let (dir, root) = root_with(INI);
+        std::fs::remove_file(dir.path().join("MiSTer.ini")).unwrap();
+        let example = "[MiSTer]\nvsync_adjust=1\nvrr_min_framerate=0\nvrr_max_framerate=0\n";
+        std::fs::write(dir.path().join(ini::EXAMPLE_INI_NAME), example).unwrap();
+        let gui = opened(root);
+        assert_eq!(
+            row(&gui, "INI FILE")[1..],
+            [
+                "SHOWING MISTER_EXAMPLE.INI: THE FIRST CHANGE SAVES IT AS MISTER.INI",
+                "NONE (MAIN'S DEFAULTS)"
+            ]
+        );
+        assert!(!labels(&gui).iter().any(|l| l == "ERRORS IN THE FILE"));
+        assert_eq!(
+            row(&gui, "OPTIONS OF ANOTHER MAIN_MISTER RELEASE")[1],
+            "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED\n\
+             VRR_MIN_FRAMERATE, VRR_MAX_FRAMERATE"
+        );
+        // a change creates MiSTer.ini from the example, without a backup
+        select(&env, &gui, "VIDEO OUTPUT");
+        let group = wait_for_menu("VIDEO OUTPUT");
+        assert_eq!(value(&group, "VSYNC_ADJUST"), "AUTO");
+        select_row(&group, "VSYNC_ADJUST");
+        env.press(KEY_RIGHT);
+        back(&env);
+        back(&env);
+        pump_until(|| window::get_gui_stack_size() == 1);
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("MiSTer.ini")).unwrap(),
+            example.replace("vsync_adjust=1", "vsync_adjust=2")
+        );
+        assert!(!dir.path().join("MiSTer.ini.bak").exists());
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join(ini::EXAMPLE_INI_NAME)).unwrap(),
+            example
+        );
+
+        // now it exists: named, the same unknown options are the file's
+        let gui = opened(Arc::new({
+            let root = dir.path().to_path_buf();
+            move || root.clone()
+        }));
+        assert_eq!(row(&gui, "INI FILE")[1..], ["MiSTer.ini"]);
+        assert_eq!(
+            row(&gui, "OPTIONS MAIN_MISTER IGNORES")[1],
+            "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE\n\
+             VRR_MIN_FRAMERATE, VRR_MAX_FRAMERATE"
+        );
+        back(&env);
+    }
+
+    /// The menu opens on the INI Main reads, and says when Main reads
+    /// another one.
+    #[test]
+    fn the_ini_in_effect_is_named() {
+        let env = Env::new();
+        let (dir, root) = root_with(INI);
+        std::fs::write(
+            dir.path().join("MiSTer_crt.ini"),
+            "[MiSTer]\nvideo_info=1\n",
+        )
+        .unwrap();
+        // Main reads MiSTer_crt.ini (alternative 1): opened on it
+        let gui = opened_in(root.clone(), 1);
+        assert_eq!(row(&gui, "INI FILE")[1..], ["MiSTer_crt.ini"]);
+        // switched to MiSTer.ini: Main still reads MiSTer_crt.ini
+        select(&env, &gui, "INI FILE");
+        let files = wait_for_menu("INI FILE");
+        select(&env, &files, "MiSTer.ini");
+        pump_until(|| value(&gui, "INI FILE") == "MiSTer.ini");
+        assert_eq!(
+            row(&gui, "INI FILE")[1],
+            "MAIN_MISTER USES MISTER_CRT.INI (CHOSEN IN ITS MENU)"
+        );
+        back(&env);
+        pump_until(|| window::get_gui_stack_size() == 1);
+        // Main's alternative 2 is gone: it runs on its defaults
+        let gui = opened_in(root, 2);
+        assert_eq!(
+            row(&gui, "INI FILE")[1..],
+            [
+                "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)",
+                "MiSTer.ini"
+            ]
+        );
+        back(&env);
     }
 
     #[test]
