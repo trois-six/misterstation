@@ -1800,8 +1800,14 @@ fn play_video(cmd: &CmdLine) {
         frame_start: std::time::Instant::now(),
         ended,
     };
-    let end = boot_video_loop(&mut hooks, cmd.play_video_duration);
-    log::info!("Boot video stopped: {end:?}");
+    // MiSTerStation: a build without a video player returns at once
+    // instead of drawing black frames until the ready flag
+    if hooks.video.borrow().plays_videos() {
+        let end = boot_video_loop(&mut hooks, cmd.play_video_duration);
+        log::info!("Boot video stopped: {end:?}");
+    } else {
+        log::warn!("Boot video not played: this build has no video player");
+    }
 
     let BootVideo { events, video, .. } = hooks;
     drop(video);

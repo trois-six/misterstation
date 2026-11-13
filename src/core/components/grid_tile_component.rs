@@ -1194,6 +1194,8 @@ mod tests {
     fn batocera_selected_tile_plays_its_video() {
         use crate::core::components::video_component::VideoEffect;
         let _env = crate::core::components::video_component::tests::TestEnv::new();
+        // the playback logic, whatever player the build has
+        let _starts = crate::core::video::NullPlayerStarts::new();
         let rec = Recorder::install(1280, 720);
         let dir = tempfile::tempdir().unwrap();
         let game = png_file(dir.path(), "game.png", 100, 50);

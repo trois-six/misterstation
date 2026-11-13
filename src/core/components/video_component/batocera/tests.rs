@@ -30,6 +30,8 @@ fn started(c: &VideoComponent) -> bool {
 #[test]
 fn make_extras_creates_the_video_extras_of_batocera_themes() {
     let _env = TestEnv::new();
+    // the playback logic, whatever player the build has
+    let _starts = crate::core::video::NullPlayerStarts::new();
     test_util::screen();
     crate::core::components::register_theme_extras();
     let (_dir, d) = files(&["system.mp4"]);
@@ -257,6 +259,7 @@ fn m3u_lists_are_read_on_first_use() {
 #[test]
 fn a_delayed_video_starts_its_storyboard_with_the_video() {
     let _env = TestEnv::new();
+    let _starts = crate::core::video::NullPlayerStarts::new();
     test_util::screen();
     crate::core::components::register_theme_extras();
     let (_dir, d) = files(&["a.mp4"]);

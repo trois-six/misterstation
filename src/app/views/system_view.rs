@@ -3083,6 +3083,8 @@ mod tests {
     #[test]
     fn batocera_video_extras_play_for_the_selected_system_only() {
         let env = setup();
+        // the playback logic, whatever player the build has
+        let _starts = crate::core::video::NullPlayerStarts::new();
         // NeoGeo's console video
         let theme = "<theme><formatVersion>7</formatVersion><view name=\"system\">\
              <video name=\"console\" extra=\"true\"><path>./system.mp4</path>\
@@ -3133,6 +3135,7 @@ mod tests {
     #[test]
     fn batocera_video_extras_wait_while_the_carousel_moves_fast() {
         let env = setup();
+        let _starts = crate::core::video::NullPlayerStarts::new();
         let theme = "<theme><formatVersion>7</formatVersion><view name=\"system\">\
              <video name=\"console\" extra=\"true\"><path>./system.mp4</path></video>\
              </view></theme>";

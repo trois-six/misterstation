@@ -14,9 +14,10 @@
 //!   libswscale straight to the on-screen size; the player of builds
 //!   without libVLC, MiSTer (DE10-Nano) included. It reproduces the VLC
 //!   component's behavior as seen by `VideoComponent`;
-//! * [`NullPlayer`]: builds with no video backend; it behaves like a VLC
-//!   component whose media never has a video track (only the snapshot
-//!   configured by the theme is shown).
+//! * [`NullPlayer`]: builds with no video backend; nothing is played and
+//!   the component shows its snapshot in place of the video, where the
+//!   theme shows one without a video or during a start delay
+//!   ([`VideoBase::snapshot_without_player`]).
 
 #[cfg(feature = "ffmpeg")]
 pub mod audio_out;
@@ -307,11 +308,57 @@ pub(crate) fn smooth_video_size(
     (w >= 1.0 && h >= 1.0 && (w > video.x || h > video.y)).then_some((w as u32, h as u32))
 }
 
-/// The player of builds without a video backend: never finds a video
-/// track, like a VLC component given a file it cannot parse.
+/// The player of builds without a video backend: plays nothing
+/// ([`VideoPlayer::plays_videos`]), so the component never starts a video
+/// (no start delay, no frame requested) and draws its snapshot in place
+/// of the video ([`VideoBase::snapshot_without_player`]).
 pub struct NullPlayer;
 
+#[cfg(test)]
+thread_local! {
+    /// See [`NullPlayerStarts`].
+    static NULL_PLAYER_STARTS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Test builds: while held, the [`NullPlayer`]s created on this thread
+/// start their videos like a player whose media never opens (the path
+/// taken, nothing decoded), so the tests of the views' and theme
+/// extras' playback logic run the same in builds without a backend.
+#[cfg(test)]
+pub(crate) struct NullPlayerStarts;
+
+#[cfg(test)]
+impl NullPlayerStarts {
+    pub(crate) fn new() -> Self {
+        NULL_PLAYER_STARTS.with(|s| s.set(true));
+        Self
+    }
+}
+
+#[cfg(test)]
+impl Drop for NullPlayerStarts {
+    fn drop(&mut self) {
+        NULL_PLAYER_STARTS.with(|s| s.set(false));
+    }
+}
+
+/// Whether a [`NullPlayerStarts`] is held on this thread.
+#[cfg(test)]
+fn null_player_starts() -> bool {
+    NULL_PLAYER_STARTS.with(Cell::get)
+}
+
+/// Never outside tests.
+#[cfg(not(test))]
+fn null_player_starts() -> bool {
+    false
+}
+
 impl VideoPlayer for NullPlayer {
+    fn plays_videos(&self) -> bool {
+        null_player_starts()
+    }
+
     fn render(&mut self, v: &mut VideoBase, parent_trans: &Transform) {
         if !v.is_visible() {
             return;
@@ -333,12 +380,12 @@ impl VideoPlayer for NullPlayer {
     }
 
     fn start_video(&mut self, v: &mut VideoBase) {
-        if !v.is_playing {
+        // `manage_state` starts nothing without a player (only reached
+        // in tests, see `NullPlayerStarts`)
+        if !v.is_playing && !v.video_path.is_empty() {
             v.video_width = 0;
             v.video_height = 0;
-            if !v.video_path.is_empty() {
-                v.playing_video_path = v.video_path.clone();
-            }
+            v.playing_video_path = v.video_path.clone();
         }
     }
 
@@ -516,5 +563,100 @@ mod tests {
         c.on_hide();
         c.on_show();
         assert!(!c.is_playing());
+    }
+
+    /// A component on the [`NullPlayer`] showing a red 32x32 snapshot,
+    /// and the recorder of what it draws.
+    fn null_with_snapshot(
+        dir: &std::path::Path,
+    ) -> (VideoComponent, crate::core::components::test_util::Recorder) {
+        let rec = crate::core::components::test_util::Recorder::install(64, 64);
+        let png = dir.join("snap.png");
+        image::RgbaImage::from_pixel(4, 4, image::Rgba([255, 0, 0, 255]))
+            .save(&png)
+            .unwrap();
+        let mut c = VideoComponent::new(Box::new(NullPlayer));
+        c.set_resize(32.0, 32.0);
+        c.set_image(png.to_str().unwrap());
+        (c, rec)
+    }
+
+    #[test]
+    fn without_a_player_the_snapshot_stands_in_for_the_video() {
+        let _env = TestEnv::new();
+        let dir = tempfile::tempdir().unwrap();
+        let (mut c, rec) = null_with_snapshot(dir.path());
+        assert!(!c.plays_videos());
+        // carbon's `md_video`: showSnapshotNoVideo, no delayed snapshot
+        c.v.config.show_snapshot_no_video = true;
+        c.v.config.start_delay = 200;
+        c.set_video("/roms/snap.mp4");
+        c.on_show();
+        crate::core::frame_elision::clear_request();
+        // it fades in like the snapshot of a game without a video
+        c.update(100);
+        assert_eq!(c.video().fade_in(), 0.5);
+        c.render(&Transform::IDENTITY);
+        let frame = rec.frame();
+        assert_eq!(frame.len(), 1);
+        assert_eq!(frame[0].verts[0].col & 0xFF, 0x7F);
+        c.update(100);
+        c.render(&Transform::IDENTITY);
+        assert_eq!(rec.frame()[0].verts[0].col & 0xFF, 0xFF);
+        // no start delay, no playback, no frame asked for: it stays
+        assert!(!c.video().is_start_delayed() && !c.is_playing());
+        assert!(c.video().playing_video_path.is_empty());
+        assert!(!crate::core::frame_elision::is_requested());
+        c.update(10_000);
+        c.render(&Transform::IDENTITY);
+        assert_eq!(rec.frame().len(), 1);
+    }
+
+    #[test]
+    fn without_a_player_the_snapshot_follows_the_theme() {
+        let _env = TestEnv::new();
+        let dir = tempfile::tempdir().unwrap();
+        let (mut c, rec) = null_with_snapshot(dir.path());
+        c.set_video("/roms/snap.mp4");
+        c.on_show();
+        c.update(1000);
+        // no snapshot configured: nothing, as for a game without a video
+        c.render(&Transform::IDENTITY);
+        assert!(rec.frame().is_empty());
+        // a snapshot during the start delay: the delay never ends
+        c.v.config.show_snapshot_delay = true;
+        c.v.config.start_delay = 1000;
+        c.render(&Transform::IDENTITY);
+        assert_eq!(rec.frame().len(), 1);
+        // ... but there is no delay to show it in without a `delay`
+        c.v.config.start_delay = 0;
+        c.render(&Transform::IDENTITY);
+        assert!(rec.frame().is_empty());
+        // without a video path, ES's conditions apply: only
+        // showSnapshotNoVideo shows it
+        c.v.config.start_delay = 1000;
+        c.set_video("");
+        c.render(&Transform::IDENTITY);
+        assert!(rec.frame().is_empty());
+        c.v.config.show_snapshot_no_video = true;
+        c.render(&Transform::IDENTITY);
+        assert_eq!(rec.frame().len(), 1);
+    }
+
+    #[test]
+    fn without_a_player_a_batocera_snapshot_shows_at_once() {
+        let _env = TestEnv::new();
+        let dir = tempfile::tempdir().unwrap();
+        let (mut c, rec) = null_with_snapshot(dir.path());
+        c.v.batocera = true;
+        c.v.config.show_snapshot_no_video = true;
+        c.set_video("/roms/snap.mp4");
+        c.on_show();
+        c.update(16);
+        // Batocera's snapshot is opaque until a video fades in over it
+        c.render(&Transform::IDENTITY);
+        let frame = rec.frame();
+        assert_eq!(frame.len(), 1);
+        assert_eq!(frame[0].verts[0].col & 0xFF, 0xFF);
     }
 }

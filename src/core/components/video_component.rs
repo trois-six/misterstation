@@ -269,6 +269,14 @@ pub trait VideoPlayer {
         false
     }
 
+    /// Whether the player can play videos at all: `false` only for the
+    /// [`NullPlayer`](crate::core::video::NullPlayer) of builds without a
+    /// video backend, whose component shows its snapshot instead (see
+    /// [`VideoBase::snapshot_without_player`]).
+    fn plays_videos(&self) -> bool {
+        true
+    }
+
     /// The player as `Any`, so tests and callers can reach the concrete
     /// type.
     fn as_any(&self) -> &dyn std::any::Any;
@@ -355,6 +363,10 @@ pub struct VideoBase {
     /// time the component shows (Batocera takes it when the playlist is
     /// set, for every system at start-up).
     pub(crate) playlist_pending: bool,
+    /// The player plays no video (builds without a video backend, see
+    /// [`VideoPlayer::plays_videos`]): nothing is started, the snapshot
+    /// stands in for the video.
+    pub(crate) no_player: bool,
 }
 
 impl VideoBase {
@@ -401,6 +413,7 @@ impl VideoBase {
             themed_path: String::new(),
             playlist: None,
             playlist_pending: false,
+            no_player: false,
         }
     }
 
@@ -914,7 +927,10 @@ impl VideoBase {
     /// grows, unless the snapshot's own `snapshot` storyboard runs.
     pub(crate) fn render_snapshot_batocera(&mut self, parent_trans: &Transform) {
         let delayed = (self.start_delayed || self.fade_in < 1.0) && self.config.show_snapshot_delay;
-        if !((self.config.show_snapshot_no_video && self.video_path.is_empty()) || delayed) {
+        if !((self.config.show_snapshot_no_video && self.video_path.is_empty())
+            || delayed
+            || self.snapshot_without_player())
+        {
             return;
         }
         // `t = lerp(0, 1, (-fade)^3 + 1)`
@@ -954,11 +970,32 @@ impl VideoBase {
         // if we need to display a static image
         if (self.config.show_snapshot_no_video && self.video_path.is_empty())
             || (self.start_delayed && self.config.show_snapshot_delay)
+            || self.snapshot_without_player()
         {
             // Display the static image instead
             self.static_image.set_opacity((self.fade_in * 255.0) as u8);
             self.static_image.render(parent_trans);
         }
+    }
+
+    /// Batocera's `showSnapshots`: the element shows a snapshot without a
+    /// video (`showSnapshotNoVideo`), or during a start delay
+    /// (`showSnapshotDelay` with a `delay`).
+    pub(crate) fn shows_snapshots(&self) -> bool {
+        let c = &self.config;
+        c.show_snapshot_no_video || (c.show_snapshot_delay && c.start_delay > 0)
+    }
+
+    /// Builds without a video backend (MiSTerStation, no ES equivalent:
+    /// ES always has libVLC): a game's video is never displayed, so the
+    /// snapshot stands in for it wherever the theme shows one in place of
+    /// a video, as for a game without a video (`showSnapshotNoVideo`) or
+    /// for a video whose start delay never ends (`showSnapshotDelay` with
+    /// a `delay`), with the same fade-in. A theme showing no snapshot
+    /// shows nothing, as ES does for a game without a video. Without a
+    /// video path, ES's own conditions apply unchanged.
+    pub(crate) fn snapshot_without_player(&self) -> bool {
+        self.no_player && !self.video_path.is_empty() && self.shows_snapshots()
     }
 
     /// `VideoComponent::applyTheme`.
@@ -1208,7 +1245,9 @@ impl VideoBase {
         // Need to recheck variable rather than 'else' because it may be modified above
         if !self.is_playing && self.playing_video_path.is_empty() && !p.is_paused() {
             // If we are on display then see if we should start the video
-            if show && !self.video_path.is_empty() {
+            // (MiSTerStation: never without a player; no start delay runs
+            // and nothing asks for frames, the snapshot stays)
+            if show && !self.video_path.is_empty() && !self.no_player {
                 self.start_video_with_delay(p);
             }
         }
@@ -1341,8 +1380,10 @@ impl VideoComponent {
     /// file when any video goes, here a theme's hundred console videos
     /// leave it alone).
     pub fn new_extra(player: Box<dyn VideoPlayer>) -> Self {
+        let mut v = VideoBase::new();
+        v.no_player = !player.plays_videos();
         let mut c = Self {
-            v: VideoBase::new(),
+            v,
             player,
             ext: None,
             title_files: false,
@@ -1422,8 +1463,13 @@ impl VideoComponent {
     /// Batocera's `showSnapshots`: a snapshot shows without a video, or
     /// during a start delay.
     pub fn show_snapshots(&self) -> bool {
-        let c = &self.v.config;
-        c.show_snapshot_no_video || (c.show_snapshot_delay && c.start_delay > 0)
+        self.v.shows_snapshots()
+    }
+
+    /// Whether the player can play videos (`false` in builds without a
+    /// video backend, see [`VideoPlayer::plays_videos`]).
+    pub fn plays_videos(&self) -> bool {
+        self.player.plays_videos()
     }
 
     /// Batocera's `isFading`: playing, not faded in yet.
