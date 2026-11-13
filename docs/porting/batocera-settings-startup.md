@@ -4,7 +4,7 @@ title: "Batocera settings and startup: system configuration, added keys, paths, 
 description: "How MiSTerStation adds Batocera's system-level key/value store, per-system overrides, the setting keys of Batocera's features, the configurable directory layout, the new command-line options and the ready flag file, with what each costs and how it stays free when unused."
 tags: [batocera, settings, system-conf, paths, command-line, startup, boot-video]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T23:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (A1, A2, A3, A14, A15)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -15,6 +15,7 @@ sources:
   - { id: batocera-api, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-app/src/ApiSystem.cpp, title: "Batocera ApiSystem.cpp" }
   - { id: es-settings, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/Settings.cpp, title: "EmulationStation Settings.cpp" }
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: "EmulationStation main.cpp" }
+  - { id: batocera-splash, resource: https://github.com/batocera-linux/batocera.linux/blob/master/package/batocera/core/batocera-splash/batocera-splash.mk, title: "Batocera batocera-splash package (splash.srt)" }
 ---
 
 # Batocera settings and startup
@@ -177,9 +178,26 @@ that Batocera removed[^es-main]. Added[^batocera-main]:
 * Lean: the loop sleeps to stay near 60 frames per second (Batocera relies
   on the vsync of `swapBuffers`, which the software renderer has not).
 * The players report the end of the file (`set_on_video_ended`): the boot video stops there.
+* Subtitles beside the video: Batocera's `VideoVlcComponent` lets libVLC
+  load the subtitle file next to the media (`sub-autodetect-file`), and
+  its build writes `splash.srt` beside `splash.mp4` (the version, over
+  the first two seconds)[^batocera-splash]. The `vlc` player gets it from
+  libVLC; the FFmpeg player is asked to do the same
+  (`set_sidecar_subtitles`), with libVLC's file matching and decoding,
+  SubRip only (see [the video notes](core-video.md), "FFmpeg player").
+  Today's Batocera image plays its boot splash outside ES, with mpv
+  (`S28splash`: `--sub-auto` exact by default, `splash.screen.subtitle=0`
+  gives `--no-sub-auto`, libass with DejaVu Sans); `--video` follows ES's
+  libVLC path instead: same file, same cue, libVLC's style (white, black
+  outline, 6.25 % of the picture height) rather than libass's.
+* Without a video player (neither `vlc` nor `ffmpeg`), `--video` logs
+  `Boot video not played: this build has no video player` and exits at
+  once instead of drawing black frames until the ready flag.
 * Cost: none unless an option is given; the boot video is a second,
   short-lived process (display, decoder, one `stat` of the flag per frame
-  on `/tmp`).
+  on `/tmp`; with the FFmpeg player, one listing of the video's folder and
+  of its four subtitle folders and one read of the subtitle file when it
+  starts).
 
 # A15: ready flag
 
@@ -214,3 +232,4 @@ that Batocera removed[^es-main]. Added[^batocera-main]:
 [^batocera-api]: Batocera ApiSystem.cpp
 [^es-settings]: EmulationStation Settings.cpp
 [^es-main]: EmulationStation main.cpp
+[^batocera-splash]: Batocera batocera-splash package (splash.srt)

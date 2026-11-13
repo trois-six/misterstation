@@ -1,5 +1,10 @@
 # Directory Update Log
 
+## 2026-11-13
+* **Update**: [video notes](porting/core-video.md) "Builds without a video player": without `vlc` or `ffmpeg` the snapshot stands in for the video (`showSnapshotNoVideo`, or `showSnapshotDelay` with a `delay`), nothing started and no frame requested; classified as our bug fixed (the `NullPlayer` copied ES's broken-video behavior, so games with a video showed an empty box on the DE10-Nano). "FFmpeg player": subtitles decoded as libVLC does, sidecar subtitles (`splash.srt`) for the boot video with libVLC 3.0's matching rules, the remaining differences and the open question of loading them for every video.
+* **Update**: [features](features.md): the snapshot of builds without a video player, the boot video's subtitles.
+* **Update**: [Batocera settings and startup](porting/batocera-settings-startup.md) "A14": the boot video's `splash.srt` (libVLC with `vlc`, the FFmpeg player's sidecar subtitles), Batocera's mpv splash compared, `--video` without a player.
+
 ## 2026-11-11
 * **Update**: [core utilities](porting/core-utils.md): the first save writes a missing or unparseable `es_settings.cfg`; the reference test's documented deviation for an unchanged file.
 * **Update**: [app data notes](porting/app-data.md) "Duplicate entries": the merged values are Batocera's (an empty `<publisher />` of any entry leaves the default instead of an explicit empty value, a later `<players>1</players>` or `<rating>0</rating>` is set, an empty later name gives the display name), entries of both tags merged and removed on save (an ES bug fixed: a game listed as a `<folder>` lost its changes at the next start), a file the tree does not hold kept alive during the load (a port bug fixed: a later file taken for its duplicate), and how the reference tests give ES the merged gamelist (the 369 differences of `es_reference_gamelist` now a documented deviation).

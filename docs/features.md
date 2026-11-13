@@ -4,7 +4,7 @@ title: Features — What MiSTerStation Does
 description: The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
 tags: [misterstation, features, product]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T23:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -38,6 +38,8 @@ tracks the remaining waves.
 | Components | Images (resize, tile, crop, color shift), nine-patch, text, buttons, switches, sliders, help bar, busy indicator | Ported |
 | Components | Lists, grids, menus, option lists, text and date editing | Ported |
 | Video | Video snaps in game lists and screensaver (libVLC like ES, FFmpeg software decoding on MiSTer, omxplayer on legacy Raspberry Pi) | Ported |
+| Video | Builds without a video player show the snapshot in place of each video, as the theme shows it for a game without a video ([notes](porting/core-video.md)) | Ported |
+| Video | Batocera's boot video (`--video`) with the subtitle file beside it (`splash.srt`), drawn by libVLC or the FFmpeg player | Ported |
 | Menus | Main menu, scraper, sound, UI settings, game collections, other settings, input configuration, quit | Ported |
 | Scraping | TheGamesDB and ScreenScraper engines, command-line scraper | Ported |
 | Scraping | Single game and batch scraping screens | Ported |

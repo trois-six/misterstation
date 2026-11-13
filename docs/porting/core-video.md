@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T23:00:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -19,6 +19,10 @@ sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: libvlc, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/include/vlc/libvlc_media.h, title: libVLC 3 libvlc_media.h }
   - { id: ffmpeg, resource: https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz, title: FFmpeg 9.0.2 }
+  - { id: vlc-subtitles, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/src/input/subtitles.c, title: "libVLC 3.0 subtitles_Detect (src/input/subtitles.c)" }
+  - { id: vlc-input, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/src/input/input.c, title: "libVLC 3.0 LoadSlaves (src/input/input.c)" }
+  - { id: vlc-subsdec, resource: https://code.videolan.org/videolan/vlc/-/blob/3.0.x/modules/codec/subsdec.c, title: "libVLC 3.0 text subtitle decoder (modules/codec/subsdec.c)" }
+  - { id: batocera-splash, resource: https://github.com/batocera-linux/batocera.linux/blob/master/package/batocera/core/batocera-splash/batocera-splash.mk, title: "Batocera batocera-splash package (splash.srt)" }
   - { id: batocera-video, resource: /porting/batocera-screensaver-video.md, title: "Batocera screensaver and video" }
 ---
 
@@ -98,7 +102,47 @@ of `video_component.rs`. `SDL_GetTicks` is `video_component::get_ticks`
 
 With `vlc` and `ffmpeg` both enabled, the VLC player is chosen (the FFmpeg
 player is the fallback when VLC is not compiled in). With neither, video
-components only show their snapshot.
+components only show their snapshot (see below).
+
+### Builds without a video player
+
+ES always has libVLC, so a build with neither `vlc` nor `ffmpeg` (the
+default DE10-Nano build) has no ES equivalent. Its `NullPlayer`
+(`src/core/video/mod.rs`) plays nothing (`VideoPlayer::plays_videos` is
+`false`) and the component shows its snapshot in place of the video
+(`VideoBase::snapshot_without_player`):
+
+* the snapshot shows where the theme shows one in place of a video: as
+  for a game without a video (`showSnapshotNoVideo`), or as during a
+  start delay that never ends (`showSnapshotDelay` with a `delay`), i.e.
+  Batocera's `showSnapshots()`; it fades in over 200 ms when the game
+  changes, as the snapshot of a game without a video does (`batocera`
+  themes: opaque at once, as Batocera's snapshot before its video fades
+  in);
+* a theme that shows no snapshot (neither property) shows nothing, as ES
+  does for a game without a video; without a video path ES's conditions
+  apply unchanged;
+* no video is ever started: no start delay runs, no frame is requested
+  (`frame_elision`), nothing is opened or read, no timer;
+* `--video` (the boot video) returns at once with a warning instead of
+  drawing black frames until the ready flag.
+
+The tests of the playback logic of views and theme extras (the system
+view's console videos, grid tiles) hold `video::NullPlayerStarts`, a
+test-only switch under which the `NullPlayer` starts its videos like a
+player whose media never opens, so they check the same state in every
+build.
+
+Our bug fixed (2026-11-13, seen on a DE10-Nano with carbon and a scraped
+gamelist): `NullPlayer` behaved like a VLC component whose media has no
+video track, ES's behavior for a broken video file, kept for the real
+players: `renderSnapshot` only draws the snapshot without a video path or
+during the delay, so every game with a `<video>` showed an empty box in
+the video view (which ES picks as soon as one game has a video), against
+the intent stated by the `vlc`/`ffmpeg` features (Cargo.toml: without a
+player "video components only show their snapshot"). It also kept the
+playing path set, so the video view asked for a new frame every frame
+(no frame elision) on the board.
 
 ## FFmpeg player
 
@@ -169,7 +213,30 @@ configuration as ES builds that file.
   FFmpeg player parses it (`subtitles.rs`) when the playback starts and at
   each loop, and draws the cues in white with a black outline, centered at
   the bottom, 6.25 % of the picture height (VLC's default relative size),
-  with ES's default font.
+  with ES's default font. Files are decoded as libVLC does
+  (`subtitles::decode`: UTF-16 and UTF-8 byte order marks, UTF-8 while the
+  cues are valid UTF-8, then Windows-1252, `subsdec`'s default[^vlc-subsdec] for
+  Western locales); `<b>`, `<u>`, `<s>`, `<font>` tags and `{\...}`
+  override codes are removed (not drawn), `<i>` is recognized.
+* Sidecar subtitles (Batocera's boot video): libVLC also loads the
+  subtitle file next to the media by itself[^vlc-input] (`sub-autodetect-file`, on by
+  default; the `--sub-file`, when it loads, goes first). Batocera's
+  `--video` boot video relies on it: its build writes `splash.srt`[^batocera-splash]
+  beside `splash.mp4` (the version, over the first two seconds). The
+  FFmpeg player does it when asked (`VideoComponent::set_sidecar_subtitles`,
+  only `es_main::play_video`): when the `--sub-file` gives no cue, the
+  first of `subtitles::sidecar_files` that gives cues. These follow
+  libVLC 3.0's `subtitles_Detect` and `LoadSlaves` with their defaults[^vlc-subtitles]:
+  the media's folder and its `Subtitles`, `subtitles`, `Subs`, `subs`
+  folders (`sub-autodetect-path`); names compared without extension as
+  lowercase ASCII words (`strcpy_trim`); the same name first
+  (`MATCH_ALL`), then the name followed by other words (`MATCH_LEFT`,
+  `splash.en.srt`), names with words only in front of it or without it
+  ignored (`sub-autodetect-fuzzy` 3); by path within each, as libVLC builds them (`<folder>/./subs/x.srt` before `<folder>/x.srt`); hidden files
+  and non-regular files skipped. The folders are listed once, when the
+  video plays (not at each loop); nothing is read otherwise. libVLC's
+  `vlc` player needs nothing: `libvlc_draws_the_sidecar_subtitles`
+  checks it with libVLC 3.0.
 * `ffmpeg_shim.c` hides every FFmpeg structure behind a small C API, so the
   Rust side does not depend on FFmpeg's struct layouts (which change
   between major versions); `build.rs` compiles it with the `cc` crate
@@ -458,6 +525,10 @@ The libVLC objects are owned by the types of
 | FFmpeg player on ARM: `SWS_FAST_BILINEAR` and H.264 deblocking skipped | — | keeps 320x240 snaps in real time on a Cortex-A9 |
 | FFmpeg player: loop restarts without reopening the file | VLC reopens the input | shorter gap, same behavior |
 | FFmpeg subtitles: ES's default font, no italics, approximated VLC style | libVLC's freetype renderer | no libass / VLC text renderer |
+| FFmpeg subtitles: white text and a black outline, no shadow, no bold, underline, strike-through or colors | libVLC's default style also draws a half-transparent shadow, and the tags | kept small; the splash's version line looks the same apart from the shadow |
+| FFmpeg sidecar subtitles: SubRip (`.srt`) only; with a `splash.ass` (or another format libVLC reads) beside `splash.srt`, libVLC shows the first by name, here the `.srt` | libVLC reads about twenty formats (`SLAVE_SPU_EXTENSIONS`) | one parser; Batocera writes `.srt` |
+| FFmpeg sidecar subtitles only for the `--video` boot video | libVLC loads them for every video, the gamelist's and the screensaver's too (a `snap.srt` beside a game's video) | the cost of listing the media's folder (often thousands of snaps) and four subfolders at each video start on the DE10-Nano, for files scrapers don't write; see "Follow-ups" |
+| No video player: the snapshot stands in for the video, `--video` returns at once | — | ES always has libVLC (see "Builds without a video player") |
 
 ## Batocera additions
 
@@ -482,6 +553,9 @@ resampled; the clock starts at the first picture shown).
   `es_main` calls `video::deinit()` after `window::deinit()`, and the
   views, `SystemScreenSaver` and the video viewer create their video with
   `create_video_component`.
+* Open question: should the FFmpeg player load sidecar subtitles for
+  every video, as libVLC does (one listing of the media's folder and of
+  four subfolders per video start), or only for the boot video as now?
 * The size the static FFmpeg (`scripts/build-ffmpeg-armv7.sh`,
   `FFMPEG_DIR`) adds to the DE10-Nano binary is still to be measured. On
   aarch64 it adds 5.6 MiB: `scripts/build-aarch64.sh` gives a 15.3 MiB
@@ -514,7 +588,17 @@ resampled; the clock starts at the first picture shown).
   `tests/fixtures/video/red_blue_64x48.mp4` through libVLC (skipped when
   libVLC cannot start); a player dropped while rendering is stopped
   first; a media keeps the libVLC instance alive after the global handle
-  is dropped (`deinit`).
+  is dropped (`deinit`); libVLC 3.0 drawing a `splash.srt` beside the
+  clip (`libvlc_draws_the_sidecar_subtitles`, `--features vlc`).
+* `video/mod.rs`: without a player, the snapshot standing in for the
+  video (carbon's `showSnapshotNoVideo` fade-in, a never-ending delay,
+  no snapshot configured, no video path, a `batocera` theme), no start
+  and no frame requested.
+* `video/subtitles.rs`: libVLC's decoding (byte order marks, UTF-8 then
+  Windows-1252 cue by cue), tags removed, sidecar name matching and the
+  order of the files found; `ffmpeg.rs`: the boot video drawing its
+  `splash.srt`, other videos not looking for it, the screensaver's
+  `--sub-file` going first without listing the folder.
 * `video_player_component.rs`: omxplayer command lines (gamelist,
   screensaver with subtitles, mute, rotation); a killed player is reaped
   while another child keeps its exit status.
@@ -543,3 +627,7 @@ resampled; the clock starts at the first picture shown).
 [^es-main]: main.cpp
 [^es-theme]: ThemeData.cpp
 [^es-settings]: Settings.cpp
+[^vlc-subtitles]: libVLC 3.0 subtitles_Detect (src/input/subtitles.c)
+[^vlc-input]: libVLC 3.0 LoadSlaves (src/input/input.c)
+[^vlc-subsdec]: libVLC 3.0 text subtitle decoder (modules/codec/subsdec.c)
+[^batocera-splash]: Batocera batocera-splash package (splash.srt)
