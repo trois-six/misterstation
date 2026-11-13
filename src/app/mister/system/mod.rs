@@ -4,7 +4,9 @@
 //!
 //! Compiled only with the cargo feature `mister-system` (and in test
 //! builds), and active only when [`enabled`] says so: MiSTer mode
-//! (`MiSTer_fb` driver present) and the `MiSTerSystemMenus` setting on.
+//! (`MiSTer_fb` driver present). There is no setting to turn them off
+//! (Batocera's behavior; the `MiSTerSystemMenus` setting of earlier
+//! versions is gone).
 //!
 //! Nothing here runs by itself. There is no thread, socket, timer or file
 //! read until a system menu calls one of these APIs, and each menu closes
@@ -76,18 +78,14 @@ use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use crate::app::mister::framebuffer;
-use crate::core::settings;
 
-/// The setting (in `es_settings.cfg`) that turns the system menus on.
-pub const SETTING: &str = "MiSTerSystemMenus";
-
-/// Whether the system menus are shown: MiSTer mode and the
-/// [`SETTING`] on. The main menu calls this once when it is built (the
-/// only cost when the setting is off). The framebuffer driver is detected
-/// once per process ([`framebuffer::is_mister`]): one setting lookup per
-/// call after that.
+/// Whether the system menus are shown: MiSTer mode, always (Batocera shows
+/// its system menus with no switch to hide them). The main menu calls
+/// this when it is built; showing the entries loads nothing, each screen
+/// reads what it needs when it is opened. The framebuffer driver is
+/// detected once per process ([`framebuffer::is_mister`]).
 pub fn enabled() -> bool {
-    settings::get_bool(SETTING) && framebuffer::is_mister()
+    framebuffer::is_mister()
 }
 
 /// Where the system files are. [`Roots::system`] is the real layout;
@@ -277,18 +275,13 @@ mod tests {
     }
 
     #[test]
-    fn enabled_needs_the_setting() {
+    fn enabled_in_mister_mode_whatever_the_settings() {
         let _lock = crate::core::test_lock::lock();
-        settings::set_bool(SETTING, false);
-        assert!(!enabled());
-        // MiSTer mode faked: the setting decides
-        framebuffer::set_test_is_mister(Some(true));
-        assert!(!enabled());
-        settings::set_bool(SETTING, true);
-        assert!(enabled());
         framebuffer::set_test_is_mister(Some(false));
         assert!(!enabled());
+        // MiSTer mode: on, no setting involved
+        framebuffer::set_test_is_mister(Some(true));
+        assert!(enabled());
         framebuffer::set_test_is_mister(None);
-        settings::set_bool(SETTING, false);
     }
 }

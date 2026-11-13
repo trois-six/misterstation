@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -29,8 +29,8 @@ sources:
 
 # Scope
 
-The screens of SYSTEM SETTINGS (MiSTer mode with the `MiSTerSystemMenus`
-option on, feature `mister-system`) built on the backends of
+The screens of SYSTEM SETTINGS (MiSTer mode, always: no setting
+hides them; feature `mister-system`) built on the backends of
 `src/app/mister/system/`[^foundations]. None is an ES file: they follow
 Batocera's menu structure and texts[^b-menu], keep ES's menu look and are
 built with the `GuiSettings` framework[^menus]. The owner's decisions:
@@ -258,8 +258,8 @@ read, the directory listings say what exists.
   `src/app/guis/mod.rs` declares `mister` under
   `cfg(any(feature = "mister-system", test))`.
 * The hooks of `menu_stubs.rs` return an entry only when
-  `mister::system::enabled()` (MiSTer mode and the `MiSTerSystemMenus`
-  setting): one setting read when the main menu is built.
+  `mister::system::enabled()` (MiSTer mode, detected once per process):
+  showing the entries loads nothing until a screen opens.
 
 | Hook | Entry | Screen |
 |---|---|---|

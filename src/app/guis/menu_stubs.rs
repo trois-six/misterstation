@@ -323,9 +323,9 @@ pub fn stop_scraper() {
 // MiSTer system menus (SYSTEM SETTINGS, wave 4; feature `mister-system`)
 // ---------------------------------------------------------------------------
 //
-// SYSTEM SETTINGS is shown in MiSTer mode with the `MiSTerSystemMenus`
-// option on (`mister::system::enabled()`) and at least one of these
-// entries filled in. The backends are in `src/app/mister/system/`.
+// SYSTEM SETTINGS is shown in MiSTer mode (`mister::system::enabled()`,
+// no setting to turn it off) when at least one of these entries is filled
+// in. The backends are in `src/app/mister/system/`.
 
 /// SYSTEM SETTINGS > NETWORK SETTINGS (Ethernet, Wi-Fi, shares).
 pub fn mister_network() -> Option<MenuAction> {

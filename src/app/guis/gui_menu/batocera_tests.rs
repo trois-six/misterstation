@@ -471,14 +471,14 @@ fn startup_game_entries() {
 fn system_settings_list_the_filled_entries() {
     let _env = Env::new();
     set_defaults();
-    // off a MiSTer, or with the option off, there is no SYSTEM SETTINGS
-    settings::set_bool(crate::app::mister::system::SETTING, true);
-    if !crate::app::mister::framebuffer::is_mister() {
-        assert!(!has_system_settings());
-    }
-    settings::set_bool(crate::app::mister::system::SETTING, false);
+    use crate::app::mister::framebuffer;
+    // off a MiSTer there is no SYSTEM SETTINGS
+    framebuffer::set_test_is_mister(Some(false));
     assert!(!has_system_settings());
 
+    // in MiSTer mode it is there by default, with no setting to turn on
+    framebuffer::set_test_is_mister(Some(true));
+    assert!(has_system_settings());
     open_system_settings();
     let mut expected = Vec::new();
     if menu_stubs::system_information().is_some() {
@@ -489,7 +489,9 @@ fn system_settings_list_the_filled_entries() {
             expected.push(*label);
         }
     }
+    assert_eq!(expected.first(), Some(&"INFORMATION"));
     assert_eq!(top_settings_labels(), expected);
+    framebuffer::set_test_is_mister(None);
     cleanup();
 }
 

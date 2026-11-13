@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -316,8 +316,12 @@ MiSTerStation itself, without scripts. The design is in the
   (`cargo zigbuild --release --target armv7-unknown-linux-musleabihf
   --no-default-features --features mister-system`). Desktop builds do not
   contain it.
-* Run time: the `MiSTerSystemMenus` setting, in MiSTer mode only. Off, the
-  main menu is ES's.
+* Run time: always shown in MiSTer mode, with no setting to turn them off
+  (Batocera's behavior: the user never needs Main's menu or scripts for
+  the system side). Outside MiSTer mode, and in builds without the
+  feature, the main menu has no SYSTEM SETTINGS. The `MiSTerSystemMenus`
+  setting of earlier versions is ignored when `es_settings.cfg` still
+  holds it, and left out of the next save.
 * Cost: nothing runs until a system menu opens. An open menu has at most
   one worker thread that sleeps until the kernel or a daemon reports an
   event; no timer, no polling, no SD writes until the user applies a

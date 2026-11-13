@@ -4,7 +4,7 @@ title: "Native MiSTer Linux system integration"
 description: "How MiSTer's Linux side handles network, Wi-Fi, Bluetooth, services, storage, updates, MiSTer.ini, audio, video, power and system information, and how MiSTerStation can manage them natively, without scripts, with Batocera-style system menus."
 tags: [research, mister, linux, network, wifi, bluetooth, updates, mister-ini, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/afb917fce1f3089e3d242331ddae6456ac0da8e4", title: "Main_MiSTer at afb917f (cfg.cpp, menu.cpp, file_io.cpp, audio.cpp, fpga_io.cpp, user_io.cpp, input.cpp, MiSTer.ini)" }
   - { id: kernel, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/tree/3726e2ebac45f7856892f418be01d821d1d72345", title: "Linux-Kernel_MiSTer MiSTer-v6.18 at 3726e2e (init/do_mounts.c, arch/arm/configs/MiSTer_defconfig)" }
@@ -1183,14 +1183,19 @@ DE10-Nano build), so desktop builds stay unchanged.
 
 ## Setting and gating
 
-* A new MiSTerStation setting (not in ES), `MiSTerSystemMenus` (bool,
-  default `false`). It goes in the "MiSTerStation settings" block of
-  `src/core/settings.rs` and in `es_settings.cfg`.
-* It is active only when MiSTer mode is active (`VideoDriver=fbdev` and
-  `/dev/MiSTer_cmd` present). It is compiled only with the cargo feature
-  `mister-system`, which the DE10-Nano build enables.
-* When the setting is off, `GuiMenu` is exactly ES's: the gate is one
-  `settings::get_bool` in `GuiMenu::new`.
+* No setting: the system menus are shown whenever MiSTer mode is active
+  (the `MiSTer_fb` driver present), Batocera's behavior with no switch
+  to turn it off, so a fresh install never needs Main's menu or scripts.
+  This design first proposed a `MiSTerSystemMenus` setting, default
+  `false`; it hid SYSTEM SETTINGS on every fresh install (no menu turned
+  it on) and was removed on 2026-11-13. An `es_settings.cfg` that still
+  holds it loads as before; the key is ignored and left out of the next
+  save.
+* They are compiled only with the cargo feature `mister-system`, which
+  the DE10-Nano build enables (`mister-linux-update` implies it).
+* Outside MiSTer mode `GuiMenu` is exactly ES's (or Batocera's). Showing
+  the entries loads nothing: each screen reads what it needs when it
+  opens.
 
 ## Modules (`src/app/mister/system/`)
 

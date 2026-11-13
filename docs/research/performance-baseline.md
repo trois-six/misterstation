@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -78,7 +78,7 @@ first frame) and `settle` (2 s), and ends with `end` (SIGTERM, clean exit).
 | `launch` | media | `launch` (A on a game, command `true %ROM%`), `after` | yes |
 | `dialogs` | fixture | `quit-menu`, `msgbox` (QUIT EMULATIONSTATION confirmation), `msgbox-idle`, `close` | yes |
 | `screensaver-dim`, `-black`, `-slideshow` | media, `ScreenSaverTime` 3 s | `screensaver` 10-12 s | yes |
-| `mister-menus` | fixture, `MiSTerSystemMenus` on | MiSTer mode in a `bwrap` sandbox (fake `/sys/module/MiSTer_fb/parameters/mode`, empty `/media/fat`): `open-system-settings`, `system-idle`, then each SYSTEM SETTINGS screen except BLUETOOTH (host BlueZ) and UPDATES (network) | no |
+| `mister-menus` | fixture | MiSTer mode (system menus always shown) in a `bwrap` sandbox (fake `/sys/module/MiSTer_fb/parameters/mode`, empty `/media/fat`): `open-system-settings`, `system-idle`, then each SYSTEM SETTINGS screen except BLUETOOTH (host BlueZ) and UPDATES (network) | no |
 | `large-startup` | large | `idle` 3 s | yes |
 | `large-startup-batocera` | large, Batocera's carbon (pinned b921e173, sparse: XML, fonts, small art, subset shaders, logos) | `idle` 3 s | no |
 | `menus-batocera` | fixture, Batocera's carbon | `main-menu`, `submenu` (UI SETTINGS), `option-popup` (SCRAPER's source list), `msgbox` (QUIT > RESTART confirmation), `text-entry` (game menu, metadata editor, NAME keyboard), `close`; screenshots of each | no |

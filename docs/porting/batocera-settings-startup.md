@@ -43,8 +43,7 @@ Batocera's `es_settings.cfg` keeps its settings in a `<config>` element; ES's ha
   features the later waves read, with Batocera's defaults[^batocera-settings]
   (e.g. `DrawClock` true, `FolderViewMode` `never`, `ShowFoldersFirst`
   true, `UseOSK` true, `audio.bgmusic` true, `INPUT P1NAME`..`P8NAME`
-  `DEFAULT`), plus `MiSTerSystemMenus` (false: the MiSTer system menus are
-  enabled by this option). It is sorted and searched by binary search.
+  `DEFAULT`). It is sorted and searched by binary search.
 * The keys are **not inserted** in the maps: a getter falls back to the
   table when the key is unset (no allocation, no "unset setting" log, no
   insertion: ES's insert-on-get quirk is kept for every other key).

@@ -271,7 +271,6 @@ SCENARIOS = {
         "home": "fixture",
         "apps": ["ms"],
         "mister": True,
-        "settings": {"MiSTerSystemMenus": True},
         "steps": [
             ("key", "F5"), ("wait", 1.5), ("key", "Down", 9, 0.25), ("wait", 0.5),
             ("mark", "open-system-settings"), ("key", "Return"), ("wait", 2),

@@ -209,9 +209,6 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
         ("LoadEmptySystems", B(false)),
         ("LogLevel", S("")),
         ("MenuFontScale", S("")),
-        // the MiSTer system menus (network, updates, services...) are
-        // enabled by this option
-        ("MiSTerSystemMenus", B(false)),
         ("MusicVolume", I(128)),
         // Batocera's netplay (a Batocera installation)
         ("NetPlayAutomaticallyCreateLobby", B(false)),
@@ -320,6 +317,16 @@ const ADDED_DEFAULTS: &[(&str, AddedDefault)] = {
 /// keeps its quirk of not applying to strings).
 const ADDED_DONT_SAVE: &[&str] = &["AlternateSplashScreen", "ExitOnRebootRequired"];
 
+/// Keys earlier MiSTerStation versions had and no longer read: an
+/// `es_settings.cfg` holding one still loads (the key goes to the maps like
+/// any unknown key, and nothing reads it), and it is left out of the next
+/// save so it does not linger in the file.
+///
+/// * `MiSTerSystemMenus`: turned the MiSTer system menus on (off by
+///   default). They are always shown in MiSTer mode now: Batocera's
+///   behavior, with no switch to turn it off.
+const REMOVED_KEYS: &[&str] = &["MiSTerSystemMenus"];
+
 /// Added keys saved even at their default once stored: their default
 /// depends on the theme and the installation, so a value the user chose
 /// must be kept as such (`AsyncImages`, see
@@ -363,6 +370,7 @@ pub fn added_default(name: &str) -> Option<AddedDefault> {
 /// at its default).
 fn added_unsaved(name: &str, is_default: impl FnOnce(AddedDefault) -> bool) -> bool {
     ADDED_DONT_SAVE.contains(&name)
+        || REMOVED_KEYS.contains(&name)
         || (!ADDED_SAVED_AT_DEFAULT.contains(&name) && added_default(name).is_some_and(is_default))
 }
 
@@ -832,6 +840,7 @@ impl Settings {
         if SETTINGS_DONT_SAVE.contains(&name)
             || BATOCERA_DONT_SAVE.contains(&name)
             || ADDED_DONT_SAVE.contains(&name)
+            || REMOVED_KEYS.contains(&name)
         {
             return false;
         }
@@ -2261,7 +2270,6 @@ mod tests {
         let mut s = defaults();
         let before = s.clone();
         assert!(s.get_bool("DrawClock"));
-        assert!(!s.get_bool("MiSTerSystemMenus"));
         assert!(s.get_bool("audio.bgmusic"));
         assert_eq!(s.get_int("MusicVolume"), 128);
         assert_eq!(s.get_float("GunMoveTolerence"), 2.5);
@@ -2824,6 +2832,28 @@ mod tests {
                 .unwrap()
                 .contains("<int name=\"MaxVRAM\" value=\"42\" />")
         );
+    }
+
+    /// A key earlier versions saved (`MiSTerSystemMenus`) still loads, and
+    /// the next save leaves it out.
+    #[test]
+    fn removed_keys_load_and_are_not_saved_again() {
+        let home = crate::test_support::TempHome::new();
+        let file = home.es_dir().join("es_settings.cfg");
+        std::fs::write(
+            &file,
+            "<bool name=\"MiSTerSystemMenus\" value=\"true\" />\n\
+             <int name=\"MaxVRAM\" value=\"42\" />\n",
+        )
+        .unwrap();
+        reset();
+        assert_eq!(get_int("MaxVRAM"), 42);
+        assert!(added_default("MiSTerSystemMenus").is_none());
+        set_int("MaxVRAM", 64);
+        save_file();
+        let text = std::fs::read_to_string(&file).unwrap();
+        assert!(text.contains("<int name=\"MaxVRAM\" value=\"64\" />"));
+        assert!(!text.contains("MiSTerSystemMenus"), "{text}");
     }
 
     /// Without a settings file, or with one that cannot be parsed, the

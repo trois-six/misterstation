@@ -32,7 +32,6 @@ const OUR_SETTINGS: &[&str] = &["Renderer", "VideoDriver", "FbDevice"];
 /// setting them to it on our side only must leave the saved file ES's.
 const ADDED_KEYS: &[&str] = &[
     "DrawClock",
-    "MiSTerSystemMenus",
     "FolderViewMode",
     "MusicVolume",
     "GunMoveTolerence",
