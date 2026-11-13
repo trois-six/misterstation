@@ -2879,16 +2879,8 @@ msgid "NOT RESPONDING"
 msgstr "応答なし"
 
 # machine translation, to review
-msgid "STORAGE: USB"
-msgstr "ストレージ: USB"
-
-# machine translation, to review
 msgid "NO USB FOUND, USING SD CARD"
 msgstr "USB が見つからないため SD カードを使用中"
-
-# machine translation, to review
-msgid "STORAGE: SD CARD"
-msgstr "ストレージ: SD カード"
 
 # machine translation, to review
 msgid "SWITCH TO SD CARD"
@@ -3229,3 +3221,39 @@ msgstr "BGM音量"
 # (Batocera's abbreviates EmulationStation "ES")
 msgid "FRONTEND MUSIC"
 msgstr "BGM 再生"
+
+# machine translation, to review
+msgid "NONE (MAIN'S DEFAULTS)"
+msgstr "なし（MAIN の既定値）"
+
+# machine translation, to review
+msgid "SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"
+msgstr "{} を表示中：最初の変更で {} として保存されます"
+
+# machine translation, to review
+msgid "THE FIRST CHANGE CREATES {}"
+msgstr "最初の変更で {} が作成されます"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"
+msgstr "MAIN_MISTER は {} を使用中（メニューで選択）"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
+msgstr "MAIN_MISTER は既定値を使用中（INI ファイルがありません）"
+
+# machine translation, to review
+msgid "OPTIONS OF ANOTHER MAIN_MISTER RELEASE"
+msgstr "別の MAIN_MISTER リリースのオプション"
+
+# machine translation, to review
+msgid "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"
+msgstr "サンプルファイル内の、この MAIN_MISTER が知らないオプション：無視されます"
+
+# machine translation, to review
+msgid "OPTIONS MAIN_MISTER IGNORES"
+msgstr "MAIN_MISTER が無視するオプション"
+
+# machine translation, to review
+msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
+msgstr "この MAIN_MISTER が知らないオプション：入力ミス、または別リリースのオプション"

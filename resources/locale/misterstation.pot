@@ -4759,6 +4759,21 @@ msgid ""
 "{}"
 msgstr ""
 
+msgid "NONE (MAIN'S DEFAULTS)"
+msgstr ""
+
+msgid "SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"
+msgstr ""
+
+msgid "THE FIRST CHANGE CREATES {}"
+msgstr ""
+
+msgid "MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"
+msgstr ""
+
+msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
+msgstr ""
+
 msgid "ALL CORES"
 msgstr ""
 
@@ -4775,6 +4790,18 @@ msgid "A CORE'S SETTINGS REPLACE THOSE OF ALL CORES"
 msgstr ""
 
 msgid "ERRORS IN THE FILE"
+msgstr ""
+
+msgid "OPTIONS OF ANOTHER MAIN_MISTER RELEASE"
+msgstr ""
+
+msgid "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"
+msgstr ""
+
+msgid "OPTIONS MAIN_MISTER IGNORES"
+msgstr ""
+
+msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
 msgstr ""
 
 msgid "MORE OPTIONS"
@@ -5221,13 +5248,7 @@ msgstr ""
 msgid "NOT RESPONDING"
 msgstr ""
 
-msgid "STORAGE: USB"
-msgstr ""
-
 msgid "NO USB FOUND, USING SD CARD"
-msgstr ""
-
-msgid "STORAGE: SD CARD"
 msgstr ""
 
 msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"

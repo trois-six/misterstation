@@ -4952,6 +4952,21 @@ msgstr ""
 "НЕ УДАЛОСЬ ПРОЧИТАТЬ MISTER.INI:\n"
 "{}"
 
+msgid "NONE (MAIN'S DEFAULTS)"
+msgstr "НЕТ (ЗНАЧЕНИЯ MAIN ПО УМОЛЧАНИЮ)"
+
+msgid "SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"
+msgstr "ПОКАЗАН {}: ПЕРВОЕ ИЗМЕНЕНИЕ СОХРАНИТ ЕГО КАК {}"
+
+msgid "THE FIRST CHANGE CREATES {}"
+msgstr "ПЕРВОЕ ИЗМЕНЕНИЕ СОЗДАСТ {}"
+
+msgid "MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"
+msgstr "MAIN_MISTER ИСПОЛЬЗУЕТ {} (ВЫБРАН В ЕГО МЕНЮ)"
+
+msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
+msgstr "MAIN_MISTER ИСПОЛЬЗУЕТ ЗНАЧЕНИЯ ПО УМОЛЧАНИЮ (ЕГО INI-ФАЙЛ УДАЛЁН)"
+
 msgid "ALL CORES"
 msgstr "ВСЕ ЯДРА"
 
@@ -4969,6 +4984,18 @@ msgstr "НАСТРОЙКИ ЯДРА ЗАМЕНЯЮТ ОБЩИЕ ДЛЯ ВСЕХ 
 
 msgid "ERRORS IN THE FILE"
 msgstr "ОШИБКИ В ФАЙЛЕ"
+
+msgid "OPTIONS OF ANOTHER MAIN_MISTER RELEASE"
+msgstr "ПАРАМЕТРЫ ДРУГОЙ ВЕРСИИ MAIN_MISTER"
+
+msgid "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"
+msgstr "В ФАЙЛЕ-ПРИМЕРЕ, НЕИЗВЕСТНЫ ЭТОМУ MAIN_MISTER: ИГНОРИРУЮТСЯ"
+
+msgid "OPTIONS MAIN_MISTER IGNORES"
+msgstr "ПАРАМЕТРЫ, КОТОРЫЕ MAIN_MISTER ИГНОРИРУЕТ"
+
+msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
+msgstr "НЕИЗВЕСТНЫ ЭТОМУ MAIN_MISTER: ОПЕЧАТКА ИЛИ ПАРАМЕТР ДРУГОЙ ВЕРСИИ"
 
 msgid "MORE OPTIONS"
 msgstr "ДОПОЛНИТЕЛЬНО"
@@ -5447,14 +5474,8 @@ msgstr "СЕТЕВАЯ ПАПКА {}"
 msgid "NOT RESPONDING"
 msgstr "НЕ ОТВЕЧАЕТ"
 
-msgid "STORAGE: USB"
-msgstr "ХРАНИЛИЩЕ: USB"
-
 msgid "NO USB FOUND, USING SD CARD"
 msgstr "USB НЕ НАЙДЕН, ИСПОЛЬЗУЕТСЯ SD-КАРТА"
-
-msgid "STORAGE: SD CARD"
-msgstr "ХРАНИЛИЩЕ: SD-КАРТА"
 
 msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
 msgstr "ГДЕ MISTER ХРАНИТ ЯДРА, НАСТРОЙКИ И СОХРАНЕНИЯ"

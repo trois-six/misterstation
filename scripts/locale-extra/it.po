@@ -3029,16 +3029,8 @@ msgid "NOT RESPONDING"
 msgstr "NON RISPONDE"
 
 # machine translation, to review
-msgid "STORAGE: USB"
-msgstr "ARCHIVIO: USB"
-
-# machine translation, to review
 msgid "NO USB FOUND, USING SD CARD"
 msgstr "USB NON TROVATO, IN USO LA SCHEDA SD"
-
-# machine translation, to review
-msgid "STORAGE: SD CARD"
-msgstr "ARCHIVIO: SCHEDA SD"
 
 # machine translation, to review
 msgid "SWITCH TO SD CARD"
@@ -3445,3 +3437,39 @@ msgstr "UTILIZZO DI MISTERSTATION SOLO PER IL PRIMO CONTROLLER"
 # (Batocera's abbreviates EmulationStation "ES")
 msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
 msgstr "NASCONDI MISTERSTATION ALL'AVVIO DEL GIOCO"
+
+# machine translation, to review
+msgid "NONE (MAIN'S DEFAULTS)"
+msgstr "NESSUNO (VALORI PREDEFINITI DI MAIN)"
+
+# machine translation, to review
+msgid "SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"
+msgstr "VISUALIZZATO {}: LA PRIMA MODIFICA LO SALVA COME {}"
+
+# machine translation, to review
+msgid "THE FIRST CHANGE CREATES {}"
+msgstr "LA PRIMA MODIFICA CREA {}"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"
+msgstr "MAIN_MISTER USA {} (SCELTO NEL SUO MENU)"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
+msgstr "MAIN_MISTER USA I SUOI VALORI PREDEFINITI (IL SUO FILE INI NON C'È PIÙ)"
+
+# machine translation, to review
+msgid "OPTIONS OF ANOTHER MAIN_MISTER RELEASE"
+msgstr "OPZIONI DI UN'ALTRA VERSIONE DI MAIN_MISTER"
+
+# machine translation, to review
+msgid "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"
+msgstr "NEL FILE DI ESEMPIO, SCONOSCIUTE A QUESTO MAIN_MISTER: IGNORATE"
+
+# machine translation, to review
+msgid "OPTIONS MAIN_MISTER IGNORES"
+msgstr "OPZIONI IGNORATE DA MAIN_MISTER"
+
+# machine translation, to review
+msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
+msgstr "SCONOSCIUTE A QUESTO MAIN_MISTER: UN ERRORE DI BATTITURA O UN'OPZIONE DI UN'ALTRA VERSIONE"

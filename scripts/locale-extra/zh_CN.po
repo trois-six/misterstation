@@ -3002,16 +3002,8 @@ msgid "NOT RESPONDING"
 msgstr "无响应"
 
 # machine translation, to review
-msgid "STORAGE: USB"
-msgstr "存储：USB"
-
-# machine translation, to review
 msgid "NO USB FOUND, USING SD CARD"
 msgstr "未找到 USB，正在使用 SD 卡"
-
-# machine translation, to review
-msgid "STORAGE: SD CARD"
-msgstr "存储：SD 卡"
 
 # machine translation, to review
 msgid "SWITCH TO SD CARD"
@@ -3416,3 +3408,39 @@ msgstr "仅使用第一个手柄控制MiSTerStation"
 # (Batocera's names EmulationStation another way)
 msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
 msgstr "运行游戏时隐藏MiSTerStation"
+
+# machine translation, to review
+msgid "NONE (MAIN'S DEFAULTS)"
+msgstr "无（MAIN 的默认值）"
+
+# machine translation, to review
+msgid "SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"
+msgstr "正在显示 {}：首次更改会将其保存为 {}"
+
+# machine translation, to review
+msgid "THE FIRST CHANGE CREATES {}"
+msgstr "首次更改会创建 {}"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"
+msgstr "MAIN_MISTER 使用 {}（在其菜单中选择）"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
+msgstr "MAIN_MISTER 使用其默认值（其 INI 文件已不存在）"
+
+# machine translation, to review
+msgid "OPTIONS OF ANOTHER MAIN_MISTER RELEASE"
+msgstr "其他 MAIN_MISTER 版本的选项"
+
+# machine translation, to review
+msgid "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"
+msgstr "在示例文件中，此 MAIN_MISTER 不认识：已忽略"
+
+# machine translation, to review
+msgid "OPTIONS MAIN_MISTER IGNORES"
+msgstr "MAIN_MISTER 忽略的选项"
+
+# machine translation, to review
+msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
+msgstr "此 MAIN_MISTER 不认识：输入错误，或其他版本的选项"

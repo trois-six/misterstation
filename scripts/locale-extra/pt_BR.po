@@ -2876,16 +2876,8 @@ msgid "NOT RESPONDING"
 msgstr "NÃO RESPONDE"
 
 # machine translation, to review
-msgid "STORAGE: USB"
-msgstr "ARMAZENAMENTO: USB"
-
-# machine translation, to review
 msgid "NO USB FOUND, USING SD CARD"
 msgstr "NENHUM USB ENCONTRADO, USANDO O CARTÃO SD"
-
-# machine translation, to review
-msgid "STORAGE: SD CARD"
-msgstr "ARMAZENAMENTO: CARTÃO SD"
 
 # machine translation, to review
 msgid "SWITCH TO SD CARD"
@@ -3196,3 +3188,39 @@ msgstr "DISPOSITIVOS DE ENTRADA"
 msgctxt "mister.ini"
 msgid "FULL"
 msgstr "COMPLETO"
+
+# machine translation, to review
+msgid "NONE (MAIN'S DEFAULTS)"
+msgstr "NENHUM (PADRÕES DO MAIN)"
+
+# machine translation, to review
+msgid "SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"
+msgstr "EXIBINDO {}: A PRIMEIRA ALTERAÇÃO O SALVA COMO {}"
+
+# machine translation, to review
+msgid "THE FIRST CHANGE CREATES {}"
+msgstr "A PRIMEIRA ALTERAÇÃO CRIA {}"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"
+msgstr "O MAIN_MISTER USA {} (ESCOLHIDO NO MENU DELE)"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
+msgstr "O MAIN_MISTER USA SEUS PADRÕES (O ARQUIVO INI DELE SUMIU)"
+
+# machine translation, to review
+msgid "OPTIONS OF ANOTHER MAIN_MISTER RELEASE"
+msgstr "OPÇÕES DE OUTRA VERSÃO DO MAIN_MISTER"
+
+# machine translation, to review
+msgid "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"
+msgstr "NO ARQUIVO DE EXEMPLO, DESCONHECIDAS POR ESTE MAIN_MISTER: IGNORADAS"
+
+# machine translation, to review
+msgid "OPTIONS MAIN_MISTER IGNORES"
+msgstr "OPÇÕES QUE O MAIN_MISTER IGNORA"
+
+# machine translation, to review
+msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
+msgstr "DESCONHECIDAS POR ESTE MAIN_MISTER: UM ERRO DE DIGITAÇÃO OU UMA OPÇÃO DE OUTRA VERSÃO"

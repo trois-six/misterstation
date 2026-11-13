@@ -4943,6 +4943,21 @@ msgstr ""
 "MISTER.INI を読み込めませんでした:\n"
 "{}"
 
+msgid "NONE (MAIN'S DEFAULTS)"
+msgstr "なし（MAIN の既定値）"
+
+msgid "SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"
+msgstr "{} を表示中：最初の変更で {} として保存されます"
+
+msgid "THE FIRST CHANGE CREATES {}"
+msgstr "最初の変更で {} が作成されます"
+
+msgid "MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"
+msgstr "MAIN_MISTER は {} を使用中（メニューで選択）"
+
+msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
+msgstr "MAIN_MISTER は既定値を使用中（INI ファイルがありません）"
+
 msgid "ALL CORES"
 msgstr "全コア"
 
@@ -4960,6 +4975,18 @@ msgstr "コア別の設定は全コア共通の設定より優先されます"
 
 msgid "ERRORS IN THE FILE"
 msgstr "ファイル内のエラー"
+
+msgid "OPTIONS OF ANOTHER MAIN_MISTER RELEASE"
+msgstr "別の MAIN_MISTER リリースのオプション"
+
+msgid "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"
+msgstr "サンプルファイル内の、この MAIN_MISTER が知らないオプション：無視されます"
+
+msgid "OPTIONS MAIN_MISTER IGNORES"
+msgstr "MAIN_MISTER が無視するオプション"
+
+msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
+msgstr "この MAIN_MISTER が知らないオプション：入力ミス、または別リリースのオプション"
 
 msgid "MORE OPTIONS"
 msgstr "その他のオプション"
@@ -5434,14 +5461,8 @@ msgstr "ネットワーク共有 {}"
 msgid "NOT RESPONDING"
 msgstr "応答なし"
 
-msgid "STORAGE: USB"
-msgstr "ストレージ: USB"
-
 msgid "NO USB FOUND, USING SD CARD"
 msgstr "USB が見つからないため SD カードを使用中"
-
-msgid "STORAGE: SD CARD"
-msgstr "ストレージ: SD カード"
 
 msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
 msgstr "MISTER のコア、設定、セーブデータの保存先"

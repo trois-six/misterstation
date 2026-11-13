@@ -4926,6 +4926,21 @@ msgstr ""
 "MISTER.INI를 읽을 수 없음:\n"
 "{}"
 
+msgid "NONE (MAIN'S DEFAULTS)"
+msgstr "없음 (MAIN 기본값)"
+
+msgid "SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"
+msgstr "{} 표시 중: 첫 변경 시 {}(으)로 저장됩니다"
+
+msgid "THE FIRST CHANGE CREATES {}"
+msgstr "첫 변경 시 {}이(가) 생성됩니다"
+
+msgid "MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"
+msgstr "MAIN_MISTER는 {}을(를) 사용 중 (메뉴에서 선택)"
+
+msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
+msgstr "MAIN_MISTER는 기본값을 사용 중 (INI 파일이 없음)"
+
 msgid "ALL CORES"
 msgstr "모든 코어"
 
@@ -4943,6 +4958,18 @@ msgstr "코어별 설정이 모든 코어 공통 설정을 대체함"
 
 msgid "ERRORS IN THE FILE"
 msgstr "파일 오류"
+
+msgid "OPTIONS OF ANOTHER MAIN_MISTER RELEASE"
+msgstr "다른 MAIN_MISTER 릴리스의 옵션"
+
+msgid "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"
+msgstr "예제 파일에 있으며 이 MAIN_MISTER가 모르는 옵션: 무시됨"
+
+msgid "OPTIONS MAIN_MISTER IGNORES"
+msgstr "MAIN_MISTER가 무시하는 옵션"
+
+msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
+msgstr "이 MAIN_MISTER가 모르는 옵션: 오타 또는 다른 릴리스의 옵션"
 
 msgid "MORE OPTIONS"
 msgstr "추가 옵션"
@@ -5417,14 +5444,8 @@ msgstr "네트워크 공유 {}"
 msgid "NOT RESPONDING"
 msgstr "응답 없음"
 
-msgid "STORAGE: USB"
-msgstr "저장소: USB"
-
 msgid "NO USB FOUND, USING SD CARD"
 msgstr "USB 없음, SD 카드 사용 중"
-
-msgid "STORAGE: SD CARD"
-msgstr "저장소: SD 카드"
 
 msgid "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"
 msgstr "MISTER가 코어, 설정, 세이브를 보관하는 곳"

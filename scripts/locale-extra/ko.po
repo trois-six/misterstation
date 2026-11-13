@@ -2907,16 +2907,8 @@ msgid "NOT RESPONDING"
 msgstr "응답 없음"
 
 # machine translation, to review
-msgid "STORAGE: USB"
-msgstr "저장소: USB"
-
-# machine translation, to review
 msgid "NO USB FOUND, USING SD CARD"
 msgstr "USB 없음, SD 카드 사용 중"
-
-# machine translation, to review
-msgid "STORAGE: SD CARD"
-msgstr "저장소: SD 카드"
 
 # machine translation, to review
 msgid "SWITCH TO SD CARD"
@@ -3251,3 +3243,39 @@ msgstr "MISTERSTATION 종료"
 # (Batocera's names EmulationStation another way)
 msgid "HIDE MISTERSTATION WHEN RUNNING A GAME"
 msgstr "게임 실행 시 MISTERSTATION 숨기기"
+
+# machine translation, to review
+msgid "NONE (MAIN'S DEFAULTS)"
+msgstr "없음 (MAIN 기본값)"
+
+# machine translation, to review
+msgid "SHOWING {}: THE FIRST CHANGE SAVES IT AS {}"
+msgstr "{} 표시 중: 첫 변경 시 {}(으)로 저장됩니다"
+
+# machine translation, to review
+msgid "THE FIRST CHANGE CREATES {}"
+msgstr "첫 변경 시 {}이(가) 생성됩니다"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES {} (CHOSEN IN ITS MENU)"
+msgstr "MAIN_MISTER는 {}을(를) 사용 중 (메뉴에서 선택)"
+
+# machine translation, to review
+msgid "MAIN_MISTER USES ITS DEFAULTS (ITS INI FILE IS GONE)"
+msgstr "MAIN_MISTER는 기본값을 사용 중 (INI 파일이 없음)"
+
+# machine translation, to review
+msgid "OPTIONS OF ANOTHER MAIN_MISTER RELEASE"
+msgstr "다른 MAIN_MISTER 릴리스의 옵션"
+
+# machine translation, to review
+msgid "IN THE EXAMPLE FILE, UNKNOWN TO THIS MAIN_MISTER: IGNORED"
+msgstr "예제 파일에 있으며 이 MAIN_MISTER가 모르는 옵션: 무시됨"
+
+# machine translation, to review
+msgid "OPTIONS MAIN_MISTER IGNORES"
+msgstr "MAIN_MISTER가 무시하는 옵션"
+
+# machine translation, to review
+msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
+msgstr "이 MAIN_MISTER가 모르는 옵션: 오타 또는 다른 릴리스의 옵션"
