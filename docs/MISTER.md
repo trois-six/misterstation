@@ -324,8 +324,12 @@ MiSTerStation itself, without scripts. The design is in the
   holds it, and left out of the next save.
 * Cost: nothing runs until a system menu opens. An open menu has at most
   one worker thread that sleeps until the kernel or a daemon reports an
-  event; no timer, no polling, no SD writes until the user applies a
-  change.
+  event (NETWORK SETTINGS: the Wi-Fi worker, which also keeps the network
+  status from its netlink socket), plus the busy popup's thread while an
+  operation (a load, a write) runs; no timer, no polling, no SD writes
+  until the user applies a change. A closed Wi-Fi menu's worker lives on
+  until it has saved and detached from `wpa_supplicant` (bounded
+  requests).
 * Done (wave 1, read-only): system information, the `MiSTer.ini` parser
   (Main's exact rules and option table, alternative INIs), network status
   with netlink change events, the worker, the read-write remount of the

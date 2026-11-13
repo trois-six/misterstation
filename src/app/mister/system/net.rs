@@ -8,24 +8,24 @@
 //! * [`NetlinkSocket`]: an rtnetlink socket subscribed to link, IPv4
 //!   address and IPv4 route changes, parsed into [`NetEvent`]s. DHCP leases
 //!   show up as `RTM_NEWADDR` (dhcpcd has no event channel of its own).
-//! * [`NetMonitor`]: what a network menu opens: a [`Worker`] that posts a
-//!   first snapshot, then sleeps on the netlink socket and posts a new
-//!   snapshot after each burst of changes. Dropping it closes the socket
-//!   and joins the thread.
+//!
+//! NETWORK SETTINGS keeps its status current from the Wi-Fi worker
+//! ([`super::wpa::WifiMonitor::take_net`]), which already sleeps on a
+//! netlink socket: a first snapshot when it starts, a new one after each
+//! burst of changes. (A separate status worker, `NetMonitor`, made the
+//! screen run two threads and two netlink sockets; it is gone.)
 //!
 //! Main_MiSTer's menu shows the IPv4 of `eth0` or of a `wlan*` interface
 //! (`getNet` in `menu.cpp`); [`NetStatus::main_ip`] reproduces its choice.
 //!
-//! Cost: nothing until a menu calls these. While a network menu is open:
-//! one thread (64 KiB stack), one netlink socket with an 8 KiB receive
-//! buffer, no timer; a new snapshot only when the kernel reports a change.
+//! Cost: nothing until a menu calls these. A snapshot is a handful of
+//! procfs/sysfs reads; a netlink socket has an 8 KiB receive buffer.
 
 use std::io;
 use std::net::{IpAddr, Ipv4Addr};
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::Path;
 
-use super::worker::{Ready, Source, Waker, Worker};
 use super::{Roots, read_line, read_small};
 
 /// What an interface is, from sysfs.
@@ -421,7 +421,7 @@ pub fn parse_messages(buf: &[u8], out: &mut Vec<NetEvent>) {
 const RECV_BUFFER: usize = 8 * 1024;
 
 /// An rtnetlink socket subscribed to link, IPv4 address and IPv4 route
-/// changes. Non-blocking; wait for it with [`Source::readable`].
+/// changes. Non-blocking; wait for it with [`super::worker::Source::readable`].
 pub struct NetlinkSocket {
     fd: OwnedFd,
     buf: Vec<u8>,
@@ -474,49 +474,6 @@ impl NetlinkSocket {
 impl AsFd for NetlinkSocket {
     fn as_fd(&self) -> BorrowedFd<'_> {
         self.fd.as_fd()
-    }
-}
-
-/// The network status of an open network menu, kept current from netlink
-/// events on a [`Worker`]. See the module documentation.
-pub struct NetMonitor {
-    worker: Worker<NetStatus>,
-}
-
-impl NetMonitor {
-    /// Subscribes to changes, then starts the worker, which posts a first
-    /// snapshot right away. `waker` is called after each post.
-    pub fn start(roots: Roots, waker: Option<Waker>) -> io::Result<Self> {
-        // subscribe before the first snapshot so no change is missed
-        let mut socket = NetlinkSocket::open()?;
-        let worker = Worker::spawn("net", waker, move |ctx| {
-            ctx.post(snapshot(&roots));
-            let mut events = Vec::new();
-            loop {
-                match ctx.wait(&[Source::readable(socket.as_fd())]) {
-                    Ok(Ready::Stop) => return,
-                    Ok(_) => {}
-                    Err(e) => {
-                        log::error!("MiSTer: network monitor stopped: {e}");
-                        return;
-                    }
-                }
-                events.clear();
-                if let Err(e) = socket.read_events(&mut events) {
-                    log::error!("MiSTer: netlink read failed: {e}");
-                    return;
-                }
-                if !events.is_empty() {
-                    ctx.post(snapshot(&roots));
-                }
-            }
-        })?;
-        Ok(Self { worker })
-    }
-
-    /// The latest status posted since the last call.
-    pub fn take(&self) -> Option<NetStatus> {
-        self.worker.take()
     }
 }
 
@@ -804,22 +761,5 @@ mod tests {
         s.read_events(&mut out).unwrap();
         let addrs = ipv4_addresses().unwrap();
         assert!(addrs.iter().all(|a| a.net.prefix <= 32));
-    }
-
-    #[test]
-    fn monitor_posts_a_first_snapshot_and_stops() {
-        let t = tempfile::tempdir().unwrap();
-        let r = fake_mister(t.path());
-        let m = NetMonitor::start(r, None).unwrap();
-        let mut status = None;
-        for _ in 0..500 {
-            status = m.take();
-            if status.is_some() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
-        assert_eq!(status.unwrap().hostname.as_deref(), Some("MiSTer"));
-        drop(m);
     }
 }

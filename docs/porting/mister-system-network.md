@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer Wi-Fi and network configuration (wpa.rs, netconfig
 description: Native wpa_supplicant control client, first-time Wi-Fi configuration and daemon start, and the static IP, DNS and hostname writers of MiSTer Linux, with their APIs, threads, costs, deviations and what to validate on a DE10-Nano.
 tags: [porting, mister, system, network, wifi, wpa_supplicant, dhcpcd, hostname]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T20:06:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -41,7 +41,7 @@ spawned or allocated until a network menu calls these APIs.
 | State | Threads | fds | Timers | Reads | SD writes |
 |---|---|---|---|---|---|
 | No network menu open | 0 | 0 | 0 | 0 | 0 |
-| Wi-Fi menu open (`WifiMonitor`) | 1 worker, 64 KiB stack, asleep in `poll` | control socket (4 KiB reply buffer), `eventfd`, netlink socket (8 KiB) | 0 | on open and after each burst of daemon or kernel events: `STATUS`, `LIST_NETWORKS`, `SIGNAL_POLL` (under 1 KB each, RAM), one `readdir` of `/sys/class/net`, the 200-byte configuration once | 0 |
+| Wi-Fi menu open (`WifiMonitor`) | 1 worker, 64 KiB stack, asleep in `poll` (the only one of NETWORK SETTINGS) | control socket (4 KiB reply buffer), `eventfd`, netlink socket (8 KiB) | 0 | on open and after each burst of daemon or kernel events: `STATUS`, `LIST_NETWORKS`, `SIGNAL_POLL` (under 1 KB each, RAM), one `readdir` of `/sys/class/net`, the 200-byte configuration once; on open and after each burst of kernel events, the network status snapshot of NETWORK SETTINGS (`net::snapshot`, under 1 ms) | 0 |
 | A scan | same | same | 0 | one `SCAN_RESULTS` (2 to 4 KB), parsed into a `Vec` kept while the menu is open | 0 |
 | A network added, forgotten, or the country changed | same | same | 0 | | one `SAVE_CONFIG` (the daemon rewrites the 200-byte file: `.tmp` + `rename`) |
 | Wi-Fi turned on the first time | same | same | 0 | | the first configuration (about 60 bytes), atomically; one `fork`/`exec` of `/usr/sbin/wpa_supplicant` |
@@ -67,6 +67,12 @@ daemon about 100 ms (estimate). No new crate; estimated code size +25 to
   `eventfd`. Commands: `Refresh`, `Scan`, `Enable { country }`, `Disable`,
   `Add(NewNetwork)`, `Connect(id)`, `Forget(id)`, `SetCountry(code)`,
   `Disconnect`, `Reconnect`.
+* `monitor.take_net()`: the latest network status (`net::NetStatus`) of
+  NETWORK SETTINGS, a first snapshot when the worker starts, then one
+  after each burst of rtnetlink events. The worker already sleeps on the
+  netlink socket for the Wi-Fi rows, so the screen has one thread and one
+  netlink socket (it had a second worker, `NetMonitor`, with its own
+  socket, for the same events).
 * `monitor.take()` in the GUI's `update()`: the latest `WifiState`
   (interface, enabled at boot, daemon running, `Status`, `Signal`,
   configured networks, scan results, scanning, country, notices). Latest

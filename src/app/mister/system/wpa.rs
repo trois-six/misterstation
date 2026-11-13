@@ -26,6 +26,9 @@
 //!   on the attached control socket, a command queue (`eventfd`) and an
 //!   rtnetlink socket (adapter plugged in, address from DHCP), runs the
 //!   menu's [`WifiCommand`]s and posts a [`WifiState`] after each burst.
+//!   It also keeps NETWORK SETTINGS's network status ([`NetStatus`], a
+//!   new snapshot after each burst of rtnetlink events), so the whole
+//!   screen has one worker thread.
 //!
 //! Cost: nothing until the Wi-Fi menu opens. While it is open: one thread
 //! (64 KiB stack), one control socket with a 4 KiB reply buffer, one
@@ -50,7 +53,7 @@ use crate::core::utils::c_num::atoi;
 
 use super::Roots;
 use super::atomic::write_atomic;
-use super::net::NetlinkSocket;
+use super::net::{self, NetStatus, NetlinkSocket};
 use super::netconfig::{SystemOps, daemon_pid, valid_interface};
 use super::worker::{Ready, Source, Waker, Worker, WorkerContext};
 
@@ -2103,13 +2106,27 @@ impl Session {
     }
 }
 
+/// The network status a [`WifiMonitor`] keeps for NETWORK SETTINGS (latest
+/// value wins, taken by [`WifiMonitor::take_net`]).
+type NetSlot = Mutex<Option<NetStatus>>;
+
+/// Puts a new network status in `slot`; the worker's next post wakes the
+/// menu.
+fn set_net(slot: &NetSlot, roots: &Roots) {
+    *slot.lock().unwrap_or_else(PoisonError::into_inner) = Some(net::snapshot(roots));
+}
+
 /// The body of the Wi-Fi worker.
 fn run_session(
     ctx: &WorkerContext<WifiState>,
     session: &mut Session,
     queue: &CommandQueue,
     mut netlink: Option<NetlinkSocket>,
+    net: &NetSlot,
 ) {
+    // the netlink socket is subscribed before this first snapshot, so no
+    // change is missed
+    set_net(net, &session.roots);
     session.probe(ctx);
     ctx.post(session.state.clone());
     let mut msgs = Vec::new();
@@ -2173,6 +2190,9 @@ fn run_session(
             match nl.read_events(&mut net_events) {
                 Ok(()) => {
                     if !net_events.is_empty() {
+                        // a link, an address or a route changed: the
+                        // status of NETWORK SETTINGS
+                        set_net(net, &session.roots);
                         // a dongle plugged in, a DHCP address on wlan0...
                         session.probe(ctx);
                         session.refresh(ctx);
@@ -2192,12 +2212,17 @@ fn run_session(
     session.close(ctx);
 }
 
-/// The Wi-Fi menu's handle: commands in, [`WifiState`]s out. Dropping it
-/// stops the worker (an attempt still pending is kept and saved first)
-/// without waiting: see [`wait_closed`].
+/// The Wi-Fi menu's handle: commands in, [`WifiState`]s and the network
+/// status out. Dropping it stops the worker (an attempt still pending is
+/// kept and saved first) without waiting: see [`wait_closed`].
+///
+/// NETWORK SETTINGS's status (addresses, links, gateway) comes from the
+/// same worker: it already sleeps on an rtnetlink socket for the Wi-Fi
+/// rows, so one thread and one netlink socket serve the whole screen.
 pub struct WifiMonitor {
     worker: Worker<WifiState>,
     queue: Arc<CommandQueue>,
+    net: Arc<NetSlot>,
 }
 
 /// The workers of closed Wi-Fi menus still saving and detaching, and how
@@ -2261,11 +2286,13 @@ impl WifiMonitor {
             .map_err(|e| log::warn!("MiSTer: no netlink events for the Wi-Fi menu: {e}"))
             .ok();
         let worker_queue = Arc::clone(&queue);
+        let net = Arc::new(NetSlot::new(None));
+        let worker_net = Arc::clone(&net);
         let worker = Worker::spawn("wifi", waker, move |ctx| {
             let mut session = Session::new(roots, ops);
-            run_session(ctx, &mut session, &worker_queue, netlink);
+            run_session(ctx, &mut session, &worker_queue, netlink, &worker_net);
         })?;
-        Ok(Self { worker, queue })
+        Ok(Self { worker, queue, net })
     }
 
     /// Queues a command for the worker.
@@ -2276,6 +2303,16 @@ impl WifiMonitor {
     /// The latest state posted since the last call.
     pub fn take(&self) -> Option<WifiState> {
         self.worker.take()
+    }
+
+    /// The latest network status since the last call: a first one when
+    /// the worker starts, then one after each burst of rtnetlink events
+    /// (link, IPv4 address or route changes).
+    pub fn take_net(&self) -> Option<NetStatus> {
+        self.net
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .take()
     }
 }
 
@@ -3215,6 +3252,31 @@ mod tests {
         assert!(log.contains(&"SET country FR".to_owned()));
         assert_eq!(log.last().map(String::as_str), Some("DETACH"));
         assert_eq!(fake.with(|m| m.saved.len()), 1);
+    }
+
+    /// The worker also gives NETWORK SETTINGS its network status (one
+    /// thread for the screen), with or without wpa_supplicant.
+    #[test]
+    fn the_monitor_gives_the_network_status() {
+        let t = tempfile::tempdir().unwrap();
+        let r = fake_mister(t.path());
+        fs::write(r.proc_dir.join("sys/kernel/hostname"), "MiSTer\n").unwrap();
+        let m = WifiMonitor::start(r, Arc::new(FakeOps::new()), None).unwrap();
+        let mut status = None;
+        for _ in 0..1000 {
+            status = m.take_net();
+            if status.is_some() {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let status = status.expect("no network status");
+        assert_eq!(status.hostname.as_deref(), Some("MiSTer"));
+        assert!(status.interfaces.iter().any(|i| i.name == "eth0"));
+        // taken: nothing new until the kernel reports a change
+        assert!(m.take_net().is_none());
+        drop(m);
+        wait_closed();
     }
 
     #[test]

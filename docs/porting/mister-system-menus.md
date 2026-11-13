@@ -672,7 +672,7 @@ B, message box buttons, typed text) on fake backends:
 |---|---|---|---|---|
 | Feature off | not compiled | | | |
 | Setting off, or no system menu open | 0 | 0 | 0 (the hooks are function pointers) | 0 |
-| NETWORK SETTINGS open | 2 workers (Wi-Fi, network status), 64 KiB stacks, asleep in `poll` | Wi-Fi: control socket, `eventfd`, netlink; status: netlink, `eventfd` | the backends' (see their notes); the rows are rebuilt per posted state (about 15 rows; the WI-FI COUNTRY list holds 250 short strings, about 6 KB, rebuilt with them) | 0 |
+| NETWORK SETTINGS open | 1 worker (the Wi-Fi worker, which also keeps the network status), 64 KiB stack, asleep in `poll` | control socket, `eventfd`, netlink | the backends' (see their notes); the rows are rebuilt per posted state (about 15 rows; the WI-FI COUNTRY list holds 250 short strings, about 6 KB, rebuilt with them) | 0 |
 | A hostname or IP change | the busy popup's shared thread, while it runs | | `dhcpcd.conf` (1.4 KB) or `hostname` + `hosts` | the backends' atomic writes |
 | BLUETOOTH open | 1 worker | bus socket, `eventfd` | the backend's | 0 (bluetoothd writes its pairing files) |
 | CONTROLLERS open | the busy popup's thread while reading | 1 transient per pad | per pad: three `ioctl`s, `/proc/bus/input/devices` (about 2 KB), two directory listings; `device.bin`, `/dev/mem` and the INI (about 20 KB) once, only when a pad can be described | only RESET deletes files (same thread) |
@@ -715,8 +715,8 @@ plus 6 KB of country names. The backends' sizes are in their notes.
 # Tests
 
 `cargo test guis::mister` (22 tests), with the backends' test doubles:
-queue-backed fakes of the Wi-Fi worker, status monitor and Bluetooth
-worker (commands recorded, states posted by the test), the network
+queue-backed fakes of the Wi-Fi worker (states and network statuses)
+and of the Bluetooth worker (commands recorded, states posted by the test), the network
 writers' `FakeOps` on a fake MiSTer root (release `dhcpcd.conf`,
 `hostname`, `hosts`, dhcpcd as pid 321), a fake Main tree for the
 mapping files and a fake `/sys` for the USB reset. They cover the rows

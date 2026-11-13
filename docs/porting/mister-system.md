@@ -35,7 +35,7 @@ later; this wave exposes the APIs they call.
 | `atomic.rs` | the strict atomic file writer (`write_atomic`) |
 | `info.rs` | system information (`collect` and one function per item) |
 | `ini.rs` | `MiSTer.ini` parser, option table, alternative INI files |
-| `net.rs` | network status (`snapshot`), rtnetlink events (`NetlinkSocket`), `NetMonitor` |
+| `net.rs` | network status (`snapshot`), rtnetlink events (`NetlinkSocket`) |
 
 The study put the worker, `RootRw` and the atomic writer in `mod.rs`; they
 are submodules of their own instead, so each stays small and testable.
@@ -63,7 +63,7 @@ are submodules of their own instead, so each stays small and testable.
 | Feature off | not compiled | | | | |
 | Setting off, or no system menu open | 0 | 0 | 0 | 0 (one `settings::get_bool` when the main menu is built) | 0 |
 | Information page open | 1 worker (64 KiB stack) while collecting | 0 after | 0 | about 15 procfs/sysfs reads (RAM), one `statvfs` per drive; the first time, Main's executable (about 1.3 MB, 64 KiB blocks, 30 to 60 ms on SD, estimate), then cached by size and mtime | 0 |
-| Network menu open | 1 worker | 1 netlink socket (8 KiB buffer) + 1 `eventfd` | 0 | one snapshot (one `getifaddrs`, about 6 sysfs reads per interface, `/proc/net/route`, `resolv.conf`; well under 1 ms, estimate) per burst of kernel events | 0 |
+| Network menu open | the Wi-Fi worker (see the [network notes](mister-system-network.md)) | its netlink socket (8 KiB buffer) | 0 | one snapshot (one `getifaddrs`, about 6 sysfs reads per interface, `/proc/net/route`, `resolv.conf`; well under 1 ms, estimate) per burst of kernel events | 0 |
 | INI page open | 0 (parsed on the GUI thread or the worker) | 0 | 0 | the INI (about 20 KB) once; 113 values (a few KB) held while open | 0 |
 
 Measured binary size of the module is part of the integrator's ARM build;
@@ -163,12 +163,17 @@ also has its own function (`main_version`, `linux_version`, `storages`...).
   `/sys/class/net/<if>/wireless`), MAC, `operstate`, carrier, speed and
   IPv4 addresses. `main_ip()` is Main's `getNet`: the last IPv4 of `eth0`,
   overridden by a `wlan*` one, skipping `169.254.x.x`[^main-menu].
-* `NetMonitor::start(roots, waker)`: subscribes to rtnetlink
-  (`RTMGRP_LINK | RTMGRP_IPV4_IFADDR | RTMGRP_IPV4_ROUTE`)[^rtnetlink],
-  then posts a first snapshot and a new one after each burst of events.
+* `NetlinkSocket::open()` subscribes to rtnetlink
+  (`RTMGRP_LINK | RTMGRP_IPV4_IFADDR | RTMGRP_IPV4_ROUTE`)[^rtnetlink].
   The route group is added to the study's two so a new default gateway is
   seen even when dhcpcd adds it after the address. `ENOBUFS` (lost
-  events) also triggers a snapshot.
+  events) is reported as an event, so it also triggers a snapshot.
+* NETWORK SETTINGS takes its snapshots from the Wi-Fi worker
+  (`WifiMonitor::take_net`): a first one when it starts, after its netlink
+  socket is subscribed, then a new one after each burst of events. A
+  separate status worker (`NetMonitor`) made the screen run two threads
+  and two netlink sockets for the same events; it was removed
+  (2026-11-13).
 * `parse_messages` is a bounds-checked parser of the kernel's datagrams;
   malformed input ends the parse.
 

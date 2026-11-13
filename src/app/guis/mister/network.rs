@@ -14,11 +14,13 @@
 //! * ETHERNET / WI-FI IP SETTINGS: DHCP or a static address, gateway and
 //!   name servers, applied with a "keep or revert" question.
 //!
-//! The network status monitor and the Wi-Fi worker start when NETWORK
-//! SETTINGS opens and stop when it closes; the submenus share them. The
-//! file writers (hostname, `dhcpcd.conf`) run on the busy popup's
-//! background thread. Connection results (connected, wrong key, not in
-//! range...) are toasts.
+//! The Wi-Fi worker starts when NETWORK SETTINGS opens and stops when it
+//! closes; the submenus share it. It also keeps the network status
+//! (addresses, links) current from the rtnetlink socket it already sleeps
+//! on, so the screen has one worker thread. The file writers (hostname,
+//! `dhcpcd.conf`) run on the busy popup's background thread, while one is
+//! running. Connection results (connected, wrong key, not in range...)
+//! are toasts.
 
 use std::cell::{Cell, Ref, RefCell};
 use std::net::Ipv4Addr;
@@ -30,7 +32,7 @@ use super::live::{self, Builder, LiveMenu, Poll, PumpKey, Pumped, Screen};
 use crate::app::guis::gui_loading::GuiLoading;
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::Roots;
-use crate::app::mister::system::net::{Ipv4Net, LinkKind, MainNet, NetMonitor, NetStatus};
+use crate::app::mister::system::net::{Ipv4Net, LinkKind, MainNet, NetStatus};
 use crate::app::mister::system::netconfig::{
     self, Applied, DhcpcdConf, IpApplied, IpSettings, RealSystem, SystemOps,
 };
@@ -48,9 +50,12 @@ use crate::core::window;
 // ---------------------------------------------------------------------------
 
 /// The Wi-Fi worker as the menus use it ([`WifiMonitor`]; a fake in tests).
+/// It also gives the screen's network status.
 pub(crate) trait WifiLink {
     fn send(&self, cmd: WifiCommand);
     fn take(&self) -> Option<WifiState>;
+    /// The latest network status since the last call.
+    fn take_net(&self) -> Option<NetStatus>;
 }
 
 impl WifiLink for WifiMonitor {
@@ -60,32 +65,21 @@ impl WifiLink for WifiMonitor {
     fn take(&self) -> Option<WifiState> {
         WifiMonitor::take(self)
     }
-}
-
-/// The network status monitor ([`NetMonitor`]; a fake in tests).
-pub(crate) trait NetLink {
-    fn take(&self) -> Option<NetStatus>;
-}
-
-impl NetLink for NetMonitor {
-    fn take(&self) -> Option<NetStatus> {
-        NetMonitor::take(self)
+    fn take_net(&self) -> Option<NetStatus> {
+        WifiMonitor::take_net(self)
     }
 }
 
 /// Starts the Wi-Fi worker.
 pub(crate) type StartWifi =
     Box<dyn Fn(&Roots, Arc<dyn SystemOps>, Waker) -> Option<Box<dyn WifiLink>>>;
-/// Starts the network status monitor.
-pub(crate) type StartNet = Box<dyn Fn(&Roots, Waker) -> Option<Box<dyn NetLink>>>;
 
 /// What the network menus use: the system's files and calls, and the
-/// workers' constructors.
+/// worker's constructor.
 pub(crate) struct Backend {
     pub roots: Roots,
     pub ops: Arc<dyn SystemOps>,
     pub start_wifi: StartWifi,
-    pub start_net: StartNet,
 }
 
 impl Backend {
@@ -103,15 +97,6 @@ impl Backend {
                     }
                 }
             }),
-            start_net: Box::new(|roots, waker| {
-                match NetMonitor::start(roots.clone(), Some(waker)) {
-                    Ok(m) => Some(Box::new(m) as Box<dyn NetLink>),
-                    Err(e) => {
-                        log::error!("MiSTer: cannot start the network monitor: {e}");
-                        None
-                    }
-                }
-            }),
         }
     }
 }
@@ -120,7 +105,8 @@ impl Backend {
 // Sessions
 // ---------------------------------------------------------------------------
 
-/// The Wi-Fi worker of an open NETWORK SETTINGS and its latest state.
+/// The Wi-Fi worker of an open NETWORK SETTINGS, its latest state and the
+/// latest network status it gave.
 pub(crate) struct WifiSession {
     link: Box<dyn WifiLink>,
     state: RefCell<WifiState>,
@@ -130,6 +116,10 @@ pub(crate) struct WifiSession {
     generation: Cell<u64>,
     /// The last notice shown.
     last_notice: Cell<u64>,
+    /// The network status (`None` until the worker gave one).
+    net: RefCell<Option<NetStatus>>,
+    /// Bumped by each new network status.
+    net_generation: Cell<u64>,
     key: PumpKey,
 }
 
@@ -144,8 +134,13 @@ impl WifiSession {
         self.state.borrow()
     }
 
-    /// Takes a new state: its new notices become toasts.
+    /// Takes a new network status, then a new state: its new notices
+    /// become toasts.
     fn take(&self) {
+        if let Some(status) = self.link.take_net() {
+            *self.net.borrow_mut() = Some(status);
+            self.net_generation.set(self.net_generation.get() + 1);
+        }
         let Some(state) = self.link.take() else {
             return;
         };
@@ -166,41 +161,18 @@ impl Pumped for WifiSession {
     }
 }
 
-/// The network status monitor of an open NETWORK SETTINGS.
-pub(crate) struct NetSession {
-    link: Box<dyn NetLink>,
-    status: RefCell<Option<NetStatus>>,
-    generation: Cell<u64>,
-    key: PumpKey,
-}
-
-impl NetSession {
-    fn take(&self) {
-        if let Some(status) = self.link.take() {
-            *self.status.borrow_mut() = Some(status);
-            self.generation.set(self.generation.get() + 1);
-        }
-    }
-}
-
-impl Pumped for NetSession {
-    fn pump(&self) {
-        self.take();
-    }
-}
-
 /// What the network menus share while NETWORK SETTINGS is open.
 pub(crate) struct Ctx {
     roots: Roots,
     ops: Arc<dyn SystemOps>,
+    /// The worker (`None` when it could not start: no status either).
     wifi: Option<Rc<WifiSession>>,
-    net: Option<Rc<NetSession>>,
     /// The hostname this menu applied (the status has the one read last).
     hostname: RefCell<Option<String>>,
 }
 
 impl Ctx {
-    /// Starts the workers.
+    /// Starts the worker.
     fn start(backend: Backend) -> Rc<Self> {
         let wifi = {
             let key = PumpKey::new();
@@ -211,20 +183,8 @@ impl Ctx {
                     received: Cell::new(false),
                     generation: Cell::new(0),
                     last_notice: Cell::new(0),
-                    key,
-                });
-                let weak: std::rc::Weak<dyn Pumped> = Rc::downgrade(&session) as _;
-                session.key.register(weak);
-                session
-            })
-        };
-        let net = {
-            let key = PumpKey::new();
-            (backend.start_net)(&backend.roots, key.waker()).map(|link| {
-                let session = Rc::new(NetSession {
-                    link,
-                    status: RefCell::new(None),
-                    generation: Cell::new(0),
+                    net: RefCell::new(None),
+                    net_generation: Cell::new(0),
                     key,
                 });
                 let weak: std::rc::Weak<dyn Pumped> = Rc::downgrade(&session) as _;
@@ -236,22 +196,22 @@ impl Ctx {
             roots: backend.roots,
             ops: backend.ops,
             wifi,
-            net,
             hostname: RefCell::new(None),
         })
     }
 
-    /// Takes what both workers posted; their generations.
+    /// Takes what the worker posted; the generations of the Wi-Fi state
+    /// and of the network status.
     fn pump(&self) -> (u64, u64) {
-        let w = self.wifi.as_ref().map_or(0, |w| {
+        self.wifi.as_ref().map_or((0, 0), |w| {
             w.take();
-            w.generation.get()
-        });
-        let n = self.net.as_ref().map_or(0, |n| {
-            n.take();
-            n.generation.get()
-        });
-        (w, n)
+            (w.generation.get(), w.net_generation.get())
+        })
+    }
+
+    /// The latest network status, if the worker gave one.
+    fn net_status(&self) -> Option<NetStatus> {
+        self.wifi.as_ref().and_then(|w| w.net.borrow().clone())
     }
 
     /// Queues a Wi-Fi command.
@@ -410,11 +370,7 @@ impl Screen for NetworkScreen {
 
     fn build(&mut self, b: &mut Builder) {
         let ctx = self.ctx.clone();
-        let status = ctx
-            .net
-            .as_ref()
-            .and_then(|n| n.status.borrow().clone())
-            .unwrap_or_default();
+        let status = ctx.net_status().unwrap_or_default();
         let wifi = ctx
             .wifi
             .as_ref()
@@ -423,7 +379,7 @@ impl Screen for NetworkScreen {
         b.group(tr("INFORMATION"));
         let ip = match status.main_ip() {
             Some((_, ip)) => ip.to_string(),
-            None if ctx.net.is_none() => tr("UNKNOWN").to_owned(),
+            None if ctx.wifi.is_none() => tr("UNKNOWN").to_owned(),
             None => tr("NOT CONNECTED").to_owned(),
         };
         b.info("ip", tr("IP ADDRESS"), &ip);

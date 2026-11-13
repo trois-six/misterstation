@@ -1,6 +1,6 @@
-//! NETWORK SETTINGS driven with fake workers (the Wi-Fi worker and the
-//! status monitor replaced by queues) and the writers' fake system calls
-//! on a fake MiSTer root.
+//! NETWORK SETTINGS driven with a fake worker (the Wi-Fi worker, which
+//! also gives the network status, replaced by queues) and the writers'
+//! fake system calls on a fake MiSTer root.
 
 use std::cell::RefCell;
 use std::fs;
@@ -24,11 +24,13 @@ use crate::test_support::pump_until;
 
 // ---- fakes ----
 
-/// The Wi-Fi worker: records commands, hands out queued states.
+/// The Wi-Fi worker: records commands, hands out queued states and
+/// network statuses.
 #[derive(Default)]
 struct FakeWifi {
     sent: RefCell<Vec<WifiCommand>>,
     next: RefCell<Option<WifiState>>,
+    net: RefCell<Option<NetStatus>>,
 }
 
 struct WifiHandle(Rc<FakeWifi>);
@@ -40,6 +42,9 @@ impl WifiLink for WifiHandle {
     fn take(&self) -> Option<WifiState> {
         self.0.next.borrow_mut().take()
     }
+    fn take_net(&self) -> Option<NetStatus> {
+        self.0.net.borrow_mut().take()
+    }
 }
 
 impl FakeWifi {
@@ -48,19 +53,6 @@ impl FakeWifi {
     }
     fn sent(&self) -> Vec<WifiCommand> {
         std::mem::take(&mut *self.sent.borrow_mut())
-    }
-}
-
-#[derive(Default)]
-struct FakeNet {
-    next: RefCell<Option<NetStatus>>,
-}
-
-struct NetHandle(Rc<FakeNet>);
-
-impl NetLink for NetHandle {
-    fn take(&self) -> Option<NetStatus> {
-        self.0.next.borrow_mut().take()
     }
 }
 
@@ -90,7 +82,6 @@ fn fake_root(base: &Path) -> Roots {
 /// The fakes of one test.
 struct Fakes {
     wifi: Rc<FakeWifi>,
-    net: Rc<FakeNet>,
     ops: Arc<FakeOps>,
     roots: Roots,
     _dir: tempfile::TempDir,
@@ -101,7 +92,6 @@ impl Fakes {
         let dir = tempfile::tempdir().unwrap();
         Self {
             wifi: Rc::new(FakeWifi::default()),
-            net: Rc::new(FakeNet::default()),
             ops: Arc::new(FakeOps::new()),
             roots: fake_root(dir.path()),
             _dir: dir,
@@ -109,15 +99,12 @@ impl Fakes {
     }
 
     fn backend(&self) -> Backend {
-        let (wifi, net) = (self.wifi.clone(), self.net.clone());
+        let wifi = self.wifi.clone();
         Backend {
             roots: self.roots.clone(),
             ops: self.ops.clone(),
             start_wifi: Box::new(move |_, _, _| {
                 Some(Box::new(WifiHandle(wifi.clone())) as Box<dyn WifiLink>)
-            }),
-            start_net: Box::new(move |_, _| {
-                Some(Box::new(NetHandle(net.clone())) as Box<dyn NetLink>)
             }),
         }
     }
@@ -262,7 +249,7 @@ fn the_rows_follow_the_workers_and_keep_the_cursor() {
     assert_eq!(value(&menu, "IP ADDRESS"), "NOT CONNECTED");
     assert_eq!(value(&menu, "WI-FI"), "PLEASE WAIT...");
 
-    f.net.next.replace(Some(ethernet_up()));
+    f.wifi.net.replace(Some(ethernet_up()));
     f.wifi.post(wifi_connected());
     update();
     assert_eq!(
@@ -326,7 +313,7 @@ fn the_rows_follow_the_workers_and_keep_the_cursor() {
 }
 
 #[test]
-fn closing_the_menu_drops_the_workers() {
+fn closing_the_menu_drops_the_worker() {
     let env = Env::new();
     let f = Fakes::new();
     open_with(f.backend());
@@ -336,7 +323,6 @@ fn closing_the_menu_drops_the_workers() {
     crate::core::window::flush_deferred();
     assert!(!top_is::<LiveMenu<NetworkScreen>>());
     assert_eq!(Rc::strong_count(&f.wifi), 1);
-    assert_eq!(Rc::strong_count(&f.net), 1);
 }
 
 #[test]
@@ -344,7 +330,7 @@ fn the_hostname_is_written_in_the_background() {
     let env = Env::new();
     let f = Fakes::new();
     open_with(f.backend());
-    f.net.next.replace(Some(ethernet_up()));
+    f.wifi.net.replace(Some(ethernet_up()));
     update();
     let menu = top_menu::<NetworkScreen>();
 
@@ -577,7 +563,7 @@ fn static_ip_settings_are_applied_then_reverted() {
     let f = Fakes::new();
     let original = fixture("dhcpcd.conf");
     open_with(f.backend());
-    f.net.next.replace(Some(ethernet_up()));
+    f.wifi.net.replace(Some(ethernet_up()));
     update();
     select(&top_menu::<NetworkScreen>(), "ETHERNET SETTINGS");
     env.press(KEY_A);
