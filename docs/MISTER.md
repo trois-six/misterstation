@@ -229,7 +229,7 @@ the pipe would otherwise be read as one line.
 | 2 | expand `%ROM%` etc. in `<command>` | `MisterSpec::plan(rom)` picks a slot and builds the MGL. `Launcher::prepare` checks the core is installed and writes `/tmp/misterstation/<rom>.mgl` |
 | 3 | `game-start` event | same |
 | 4 | `runSystemCommand` | `Launcher::launch`: set up the inotify watch on `/tmp`, send `load_core <mgl>`, wait (20 s) for the next `CORENAME` write. Returns `Started { core }` |
-| 5 | (emulator runs) | `Launcher::wait_until_menu(None)`: `poll(2)` on inotify until `CORENAME` is `MENU`. No CPU use; the caller has freed textures in `deinit` |
+| 5 | (emulator runs) | `Launcher::wait_until_menu_and_clean`: `poll(2)` on inotify until `CORENAME` is `MENU`, then the MGL of step 2 is removed. No CPU use; the caller has freed textures in `deinit` |
 | 6 | `game-end` event | same |
 | 7 | `window->init()`, input and volume init | `FbOwner::acquire()` (F9, `fb_cmd1`, `KD_GRAPHICS`), recreate the platform, init |
 | 8 | `playcount`, `lastplayed`, save point | same, when the core started |
@@ -240,9 +240,16 @@ What happens on the MiSTer side:
   `app_restart`. `app_restart` forks twice, calls `setsid`, and `execl`s a
   new Main with `argv = [rbf, mgl]`[^main-fpga-io].
 * MiSTerStation is not a child of Main, so it survives. The new Main starts
-  with the fb disabled. In `user_io_init` it parses the MGL (which is why
-  the file must stay in `/tmp` until then) and writes `/tmp/CORENAME`
-  through `SetUARTMode`[^main-user-io].
+  with the fb disabled. In `user_io_init` it parses the MGL and only
+  then writes `/tmp/CORENAME` through `SetUARTMode`[^main-user-io].
+* While the core runs, switching INI files (`user_io_set_ini`: the OSD,
+  or the keyboard shortcuts) restarts Main with the same MGL path
+  (`core_path`), which parses the file again[^main-user-io]. The menu
+  core is loaded without it (`fpga_load_rbf("menu.rbf")`). So the MGL
+  must stay in `/tmp` until the menu core is back, and MiSTerStation
+  removes it then (not after a wait ended by a signal or an error: the
+  next launch removes older MGLs). A `.mra`, the user's own `.mgl` and
+  the startup game's lasting MGL are never removed.
 * If the core is missing, Main shows "No rbf found!" and does not restart.
   `launch` then times out, and the caller reacquires the screen. Checking
   `rbf` beforehand (`check_installed`) catches this earlier.
@@ -350,6 +357,8 @@ on a MiSTer:
 * absolute MGL paths on the installed Main version;
 * the Scripts-menu dismissal sequence on tty2;
 * slot indexes for less common cores.
+* switching INI files in a core launched through an MGL (Main reloads
+  the MGL), and `/tmp/misterstation` empty once the menu core is back.
 
 [^main-input]: Main_MiSTer input.cpp
 [^main-video]: Main_MiSTer video.cpp

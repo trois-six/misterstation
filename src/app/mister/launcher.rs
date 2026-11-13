@@ -9,7 +9,7 @@
 //! | `AudioManager/VolumeControl/InputManager::deinit`, `window->deinit()` | same, then drop the display platform (unmaps `/dev/fb0`, closes evdev) and [`FbOwner::release_for_core`] |
 //! | expand `%ROM%`, `%BASENAME%`, `%ROM_RAW%` in `<command>` | [`MisterSpec::plan`]: `<mister>` slot → MGL (or the `.mra` itself) |
 //! | `Scripting::fireEvent("game-start", rom, basename, name)` | same |
-//! | `runSystemCommand(command)` (blocks until the emulator exits) | [`Launcher::launch`] then [`Launcher::wait_until_menu`] |
+//! | `runSystemCommand(command)` (blocks until the emulator exits) | [`Launcher::launch`] then [`Launcher::wait_until_menu_and_clean`] (the MGL removed once the menu core is back) |
 //! | `Scripting::fireEvent("game-end")` | same |
 //! | `window->init()`, `InputManager/VolumeControl::init` | [`FbOwner::acquire`], recreate the platform, then same |
 //! | `playcount`/`lastplayed` update, `onMetaDataSavePoint` | same, when the core started |
@@ -167,8 +167,10 @@ pub const MAX_UNREAD_WAIT: Duration = Duration::from_secs(300);
 /// Settings of [`Launcher`].
 #[derive(Debug, Clone)]
 pub struct LauncherConfig {
-    /// Where MGL files are written (kept until the next launch: the new
-    /// Main reads the MGL after its restart).
+    /// Where MGL files are written. A launch's MGL is removed once the
+    /// menu core is back ([`Launcher::wait_until_menu_and_clean`]): Main
+    /// reads it after its restart, and again whenever the user switches
+    /// INI files while the core runs.
     pub mgl_dir: PathBuf,
     pub path_style: PathStyle,
     pub storage: Storage,
@@ -386,6 +388,48 @@ impl Launcher {
         CoreNameWatcher::new(&self.cfg.corename)?
             .wait_until(timeout, |c| c == paths::MENU_CORE_NAME)
     }
+
+    /// [`Self::wait_until_menu`] after a launch, then the removal of the
+    /// MGL the launch wrote in [`LauncherConfig::mgl_dir`], once the menu
+    /// core is back.
+    ///
+    /// Not earlier: Main reads the MGL when `load_core` arrives
+    /// (`xml_load`), then the new Main parses it again in `user_io_init`
+    /// (`mgl_parse`, before it writes `CORENAME`), and while the core runs
+    /// `user_io_set_ini` (switching INI files from the OSD or with the
+    /// keyboard) reloads the core with the same MGL path (`core_path`).
+    /// The menu core is started without it (`fpga_load_rbf("menu.rbf")`):
+    /// from then on nothing refers to the file. A wait that ends otherwise
+    /// (a signal, an error) keeps the file, which the next launch removes.
+    /// Targets outside the MGL folder (`.mra`, the user's `.mgl`, the
+    /// startup game's lasting MGL) are never removed.
+    pub fn wait_until_menu_and_clean(
+        &self,
+        outcome: &LaunchOutcome,
+        timeout: Option<Duration>,
+    ) -> Result<WaitResult> {
+        let result = self.wait_until_menu(timeout)?;
+        if matches!(result, WaitResult::Ready(_)) {
+            let LaunchOutcome::Started { loaded, .. } = outcome;
+            self.remove_launch_mgl(loaded);
+        }
+        Ok(result)
+    }
+
+    /// Removes `loaded` when it is an MGL this launcher wrote (in
+    /// [`LauncherConfig::mgl_dir`]).
+    fn remove_launch_mgl(&self, loaded: &Path) {
+        let ours = loaded.parent() == Some(self.cfg.mgl_dir.as_path())
+            && loaded.extension().is_some_and(|e| e == "mgl");
+        if !ours {
+            return;
+        }
+        match fs::remove_file(loaded) {
+            Ok(()) => log::debug!("MiSTer: removed {}", loaded.display()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+            Err(e) => log::warn!("MiSTer: cannot remove {}: {e}", loaded.display()),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -525,6 +569,13 @@ pub fn launch_startup_game(target: &Path) -> Result<()> {
 /// [`Launcher::wait_until_menu`] with the default settings, no timeout.
 pub fn wait_until_menu() -> Result<WaitResult> {
     Launcher::default().wait_until_menu(None)
+}
+
+/// [`Launcher::wait_until_menu_and_clean`] with the default settings, no
+/// timeout: after a game's launch, the wait for the menu core, then the
+/// removal of the game's MGL.
+pub fn wait_until_menu_after(outcome: &LaunchOutcome) -> Result<WaitResult> {
+    Launcher::default().wait_until_menu_and_clean(outcome, None)
 }
 
 // ---------------------------------------------------------------------------
@@ -979,14 +1030,59 @@ mod tests {
                 loaded: mgl.clone()
             }
         );
+        // Main may read it again while the core runs (switching INI)
+        assert!(mgl.exists());
         assert_eq!(
-            l.wait_until_menu(Some(Duration::from_secs(5))).unwrap(),
+            l.wait_until_menu_and_clean(&out, Some(Duration::from_secs(5)))
+                .unwrap(),
             WaitResult::Ready("MENU".into())
         );
         assert_eq!(
             main.join().unwrap(),
             format!("load_core {}\n", mgl.display())
         );
+        // the menu core is back: the MGL is gone
+        assert!(!mgl.exists());
+    }
+
+    /// The MGL stays while the menu core is not back, and only the
+    /// launcher's own MGLs are removed.
+    #[test]
+    fn only_a_consumed_launch_mgl_is_removed() {
+        let t = tempfile::tempdir().unwrap();
+        let l = test_launcher(t.path());
+        fs::create_dir_all(&l.cfg.mgl_dir).unwrap();
+        let mgl = l.cfg.mgl_dir.join("Zelda.mgl");
+        fs::write(&mgl, "<mistergamedescription/>").unwrap();
+        let started = |loaded: &Path| LaunchOutcome::Started {
+            core: "SNES".into(),
+            loaded: loaded.to_path_buf(),
+        };
+        // the core still runs: kept
+        fs::write(&l.cfg.corename, "SNES").unwrap();
+        assert_eq!(
+            l.wait_until_menu_and_clean(&started(&mgl), Some(Duration::from_millis(20)))
+                .unwrap(),
+            WaitResult::Timeout
+        );
+        assert!(mgl.exists());
+        // the menu is back, but the target is not the launcher's MGL
+        fs::write(&l.cfg.corename, "MENU").unwrap();
+        let startup = t.path().join("startup.mgl");
+        fs::write(&startup, "<mistergamedescription/>").unwrap();
+        let mra = l.cfg.mgl_dir.join("Pacman.mra");
+        fs::write(&mra, "<misterromdescription/>").unwrap();
+        for kept in [&startup, &mra] {
+            l.wait_until_menu_and_clean(&started(kept), Some(Duration::from_secs(1)))
+                .unwrap();
+            assert!(kept.exists(), "{}", kept.display());
+        }
+        // the launcher's MGL: removed (already gone is fine)
+        for _ in 0..2 {
+            l.wait_until_menu_and_clean(&started(&mgl), Some(Duration::from_secs(1)))
+                .unwrap();
+            assert!(!mgl.exists());
+        }
     }
 
     #[test]

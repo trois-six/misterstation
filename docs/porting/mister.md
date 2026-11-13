@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer integration (src/app/mister)"
 description: API map, differences from EmulationStation's launch path, Main_MiSTer quirks the MiSTer layer reproduces, and how it was verified.
 tags: [porting, mister, launcher, mgl, framebuffer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-10T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
 sources:
   - { id: es-filedata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp", title: "EmulationStation FileData.cpp" }
   - { id: es-systemdata, resource: "https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemData.cpp", title: "EmulationStation SystemData.cpp" }
@@ -28,7 +28,7 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 
 | ES / Main concept | Rust |
 |---|---|
-| `FileData::launchGame` `runSystemCommand` | `launcher::Launcher::launch` + `wait_until_menu` |
+| `FileData::launchGame` `runSystemCommand` | `launcher::Launcher::launch` + `wait_until_menu_and_clean` |
 | `<command>` expansion (`%ROM%`, ...) | `spec::MisterSpec::plan` → `spec::LaunchPlan` |
 | `SystemData::loadSystem` reading `<system>` children[^es-systemdata] | `spec::MisterSpec::from_system_node(pugixml::XmlNode)` |
 | Main `CMD_FIFO` handler[^main-input] | `command::{Command, CommandWriter}` |
@@ -50,6 +50,14 @@ return `Result<_, MisterError>` (porting rule 3, new platform API).
 * **Atomic MGL writes** (`write_file_atomic`: temporary file, sync,
   rename), so Main never loads a half-written MGL, and a power cut never
   leaves a truncated one.
+* **MGL removed when the menu core is back**
+  (`Launcher::wait_until_menu_and_clean`), not when the core starts: Main
+  parses the MGL in `user_io_init` before writing `CORENAME`, but
+  `user_io_set_ini` (switching INI files while the core runs) restarts
+  Main with the same MGL path, which parses it again; the menu core
+  starts without it. A wait ended by a signal or an error keeps it (the
+  next launch removes older MGLs); targets outside the MGL folder are
+  never removed.
 * **Absolute MGL paths** by default (`PathStyle::Absolute`). The Main
   source handles `path[0] == '/'`; Zaparoo still writes
   `../../../../..` + the path, which `PathStyle::HomeRelative` reproduces.

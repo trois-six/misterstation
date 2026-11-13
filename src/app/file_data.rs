@@ -2083,7 +2083,8 @@ fn get_message_from_exit_code(exit_code: i32, temp_dir: &str) -> String {
 
 /// The MiSTer replacement of `runSystemCommand(command)` (docs/MISTER.md):
 /// load the core (`core`, the game's core choice, replaces the system's
-/// in the MGL), then sleep until the menu core is back. Returns the exit
+/// in the MGL), then sleep until the menu core is back, and remove the
+/// game's MGL (Main no longer needs it). Returns the exit
 /// code: 0 when the core started, 205 (CORE IS MISSING) when it is not
 /// installed, 1 on other errors (logged).
 fn launch_mister_core(
@@ -2092,9 +2093,11 @@ fn launch_mister_core(
     choice: &mister::launcher::GameChoice,
 ) -> i32 {
     match mister::launcher::launch_with(spec, Path::new(path), choice) {
-        Ok(mister::launcher::LaunchOutcome::Started { core, .. }) => {
+        Ok(outcome) => {
+            let mister::launcher::LaunchOutcome::Started { core, .. } = &outcome;
             log::info!("\tMiSTer core \"{core}\" running {path}");
-            if let Err(e) = mister::launcher::wait_until_menu() {
+            // the game's MGL is removed once the menu core is back
+            if let Err(e) = mister::launcher::wait_until_menu_after(&outcome) {
                 log::error!("MiSTer: waiting for the menu core failed: {e}");
             }
             0
