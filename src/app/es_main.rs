@@ -1790,6 +1790,9 @@ fn play_video(cmd: &CmdLine) {
         vid.set_position(width / 2.0, height / 2.0, 0.0);
         vid.set_max_size(width, height);
         // (window.pushGui(&vid): the loop drives the video directly)
+        // libVLC draws the subtitle file beside the video (Batocera's
+        // `splash.srt`); the FFmpeg player is asked to
+        vid.set_sidecar_subtitles(true);
         vid.on_show();
         vid.top_window(true);
     }

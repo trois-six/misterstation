@@ -1160,4 +1160,57 @@ mod tests {
         assert!(!c.is_playing());
         settings::set_bool("VideoAudio", true);
     }
+
+    /// libVLC draws the subtitle file next to the media by itself
+    /// (`sub-autodetect-file`), e.g. Batocera's `splash.srt` over the
+    /// `--video` boot video: nothing to do in this player.
+    #[cfg(feature = "vlc")]
+    #[test]
+    fn libvlc_draws_the_sidecar_subtitles() {
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        let rec = Recorder::install(256, 192);
+        let mut c = VideoVlcComponent::new_component(
+            &crate::core::components::video_component::get_title_path(),
+        );
+        if !VideoVlcComponent::is_vlc_available() {
+            eprintln!("libVLC unavailable, skipped");
+            return;
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let media = dir.path().join("splash.mp4");
+        std::fs::copy(fixture("red_blue_64x48.mp4"), &media).unwrap();
+        std::fs::write(
+            dir.path().join("splash.srt"),
+            "1\n00:00:00,000 --> 00:01:00,000\nWWWWWWWWWWWWWWWWWWWWWWWW\n",
+        )
+        .unwrap();
+        // pictures converted at the drawn 256x192 (`linearSmooth`): the
+        // subtitles of a 64x48 picture would be 3 pixels high
+        c.v.linear_smooth = true;
+        c.set_resize(256.0, 192.0);
+        c.set_video(media.to_str().unwrap());
+        c.on_show();
+        let start = std::time::Instant::now();
+        let mut white = false;
+        while start.elapsed().as_secs() < 10 && !white {
+            c.update(16);
+            c.render(&Transform::IDENTITY);
+            let frame = rec.frame();
+            if c.is_playing()
+                && let Some(tex) = frame.first().and_then(|cmd| cmd.texture.clone())
+                && let Pixels::Rgba(p) = &*tex.pixels()
+            {
+                // a white subtitle pixel in a red or blue picture
+                white = p.iter().any(|px| {
+                    let (r, g, b) = ((px >> 16) & 0xFF, (px >> 8) & 0xFF, px & 0xFF);
+                    r > 200 && g > 200 && b > 200
+                });
+            }
+            std::thread::sleep(std::time::Duration::from_millis(16));
+        }
+        c.on_hide();
+        settings::set_bool("VideoAudio", true);
+        assert!(white, "libVLC drew no subtitle");
+    }
 }

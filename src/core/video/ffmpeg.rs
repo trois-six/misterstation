@@ -15,6 +15,7 @@
 //! | `handleLooping`: on `libvlc_Ended`, `setMuteMode` and play again | on [`Phase::Ended`], same, [`Session::restart`] |
 //! | `stopVideo`: player released on the cleanup thread, `PowerSaver::resume` | [`Session::stop`] (the thread releases itself), `PowerSaver::resume` |
 //! | `--sub-file` subtitles drawn by libVLC | [`SubtitleOverlay`] |
+//! | the subtitle file next to the media (`sub-autodetect-file`) | same, with [`VideoPlayer::set_sidecar_subtitles`] (the boot video) |
 //!
 //! Pictures are converted at the size the video is drawn at (`mSize`,
 //! never above the video's own size), so the DE10-Nano never scales on the
@@ -70,6 +71,13 @@ pub struct VideoFfmpegComponent {
     /// The picture effects given to the session (Batocera's `saturation`
     /// and `roundCorners`), applied on the decoder thread.
     effects: Option<PictureEffects>,
+    /// libVLC's `sub-autodetect-file`: the subtitle file next to the media
+    /// is drawn when the `--sub-file` gives none (the boot video's
+    /// `splash.srt`, see [`subtitles::sidecar_files`]).
+    sidecar: bool,
+    /// The sidecar files of the media playing, found when it first played
+    /// (its folders are listed once, not at each loop).
+    sidecar_files: Option<Vec<std::path::PathBuf>>,
 }
 
 impl VideoFfmpegComponent {
@@ -98,6 +106,26 @@ impl VideoFfmpegComponent {
             paused: false,
             optimize: true,
             effects: None,
+            sidecar: false,
+            sidecar_files: None,
+        }
+    }
+
+    /// libVLC's `LoadSlaves` when the input starts: the `--sub-file`;
+    /// when it gives no subtitles (the gamelist removed it, or none), and
+    /// the sidecar files are looked for, the first of `media`'s that
+    /// loads.
+    fn load_subtitles(&mut self, media: &str) {
+        if self.overlay.load(&self.subtitles) || !self.sidecar || media.is_empty() {
+            return;
+        }
+        let files = self
+            .sidecar_files
+            .get_or_insert_with(|| subtitles::sidecar_files(std::path::Path::new(media)));
+        for file in files.iter() {
+            if self.overlay.load_path(file) {
+                return;
+            }
         }
     }
 
@@ -212,8 +240,10 @@ impl VideoFfmpegComponent {
                 media.play(c.width, c.height, self.ring.clone());
             }
             self.player_started = true;
-            // libVLC reads the --sub-file when the input starts
-            self.overlay.load(&self.subtitles);
+            // libVLC reads the --sub-file (or the sidecar file) when the
+            // input starts
+            let media = v.playing_video_path.clone();
+            self.load_subtitles(&media);
 
             // Update the playing state
             v.on_video_started();
@@ -370,6 +400,7 @@ impl VideoPlayer for VideoFfmpegComponent {
                 // Open the media: start async parse — we will poll for
                 // completion in handleParsing()
                 self.media = Some(Session::open(&path));
+                self.sidecar_files = None;
                 // Batocera: a playlist's video skips its first 0.7 s
                 if let Some(media) = &self.media {
                     media.set_start_us(v.start_time_us());
@@ -439,7 +470,8 @@ impl VideoPlayer for VideoFfmpegComponent {
                 if let Some(media) = &self.media {
                     media.restart(self.ring.is_some());
                 }
-                self.overlay.load(&self.subtitles);
+                let media = v.playing_video_path.clone();
+                self.load_subtitles(&media);
             }
         }
     }
@@ -494,6 +526,11 @@ impl VideoPlayer for VideoFfmpegComponent {
         self.paused
     }
 
+    fn set_sidecar_subtitles(&mut self, enabled: bool) {
+        self.sidecar = enabled;
+        self.sidecar_files = None;
+    }
+
     fn as_any(&self) -> &dyn std::any::Any {
         self
     }
@@ -514,15 +551,24 @@ pub struct SubtitleOverlay {
 }
 
 impl SubtitleOverlay {
-    /// Reads the subtitle file (nothing when empty or missing).
-    pub fn load(&mut self, path: &str) {
-        self.clear();
+    /// Reads the subtitle file (nothing when empty or missing): whether it
+    /// gave cues.
+    pub fn load(&mut self, path: &str) -> bool {
         if path.is_empty() {
-            return;
+            self.clear();
+            return false;
         }
-        if let Ok(text) = std::fs::read_to_string(path) {
-            self.cues = subtitles::parse_srt(&text);
+        self.load_path(std::path::Path::new(path))
+    }
+
+    /// [`load`](Self::load) of a path, decoded as libVLC does
+    /// ([`subtitles::decode`]).
+    pub fn load_path(&mut self, path: &std::path::Path) -> bool {
+        self.clear();
+        if let Ok(bytes) = std::fs::read(path) {
+            self.cues = subtitles::parse_srt(&subtitles::decode(&bytes));
         }
+        self.has_cues()
     }
 
     pub fn clear(&mut self) {
@@ -863,6 +909,84 @@ mod tests {
             .downcast_ref::<VideoFfmpegComponent>()
             .unwrap();
         assert!(!p.overlay.has_cues());
+        settings::set_bool("VideoAudio", true);
+    }
+
+    /// A copy of the red and blue clip as `splash.mp4` with a
+    /// `splash.srt` beside it (Batocera's boot video).
+    fn splash_dir() -> (tempfile::TempDir, String) {
+        let dir = tempfile::tempdir().unwrap();
+        let media = dir.path().join("splash.mp4");
+        std::fs::copy(fixture("red_blue_64x48.mp4"), &media).unwrap();
+        // Batocera's: the version over the first two seconds
+        std::fs::write(
+            dir.path().join("splash.srt"),
+            "1\n00:00:00,000 --> 00:00:02,000\n43 2026/11/13\n",
+        )
+        .unwrap();
+        (dir, media.to_string_lossy().into_owned())
+    }
+
+    fn overlay_cues(c: &VideoComponent) -> bool {
+        c.player()
+            .as_any()
+            .downcast_ref::<VideoFfmpegComponent>()
+            .unwrap()
+            .overlay
+            .has_cues()
+    }
+
+    #[test]
+    fn the_boot_video_draws_the_subtitles_beside_it() {
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        let rec = Recorder::install(320, 240);
+        let (_dir, media) = splash_dir();
+        // `play_video`'s component (gamelist mode: the --sub-file goes)
+        let mut c = VideoFfmpegComponent::new_component(&get_title_path());
+        c.set_sidecar_subtitles(true);
+        c.set_max_size(320.0, 240.0);
+        c.set_video(&media);
+        c.on_show();
+        assert!(pump(&mut c, &rec, |c, _| c.is_playing()));
+        assert!(overlay_cues(&c));
+        // the cue starts at once: text quads over the picture
+        assert!(pump(&mut c, &rec, |_, frame| frame.len() > 1));
+        c.on_hide();
+
+        // other videos don't look for it
+        let mut c = VideoFfmpegComponent::new_component(&get_title_path());
+        c.set_video(&media);
+        c.on_show();
+        assert!(pump(&mut c, &rec, |c, _| c.is_playing()));
+        assert!(!overlay_cues(&c));
+        c.on_hide();
+        settings::set_bool("VideoAudio", true);
+    }
+
+    #[test]
+    fn the_sub_file_goes_before_the_sidecar_file() {
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        settings::set_int("ScreenSaverSwapVideoTimeout", 30000);
+        let rec = Recorder::install(320, 240);
+        let (_dir, media) = splash_dir();
+        let mut c = VideoFfmpegComponent::new_component(&get_title_path());
+        c.set_screensaver_mode(true);
+        c.set_sidecar_subtitles(true);
+        write_subtitle("Game", "System", true);
+        c.set_video(&media);
+        c.on_show();
+        assert!(pump(&mut c, &rec, |c, _| c.is_playing()));
+        let p = c
+            .player()
+            .as_any()
+            .downcast_ref::<VideoFfmpegComponent>()
+            .unwrap();
+        // writeSubtitle's cue starts at 1 s, the sidecar's at 0
+        assert_eq!(p.overlay.cues[0].start_ms, 1000);
+        assert!(p.sidecar_files.is_none(), "the folder was not listed");
+        c.on_hide();
         settings::set_bool("VideoAudio", true);
     }
 }

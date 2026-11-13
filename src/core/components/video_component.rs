@@ -277,6 +277,11 @@ pub trait VideoPlayer {
         true
     }
 
+    /// Whether the player also loads the subtitle file next to its media
+    /// (libVLC's `sub-autodetect-file`, the `--video` boot video). libVLC
+    /// always does; the FFmpeg player only when asked.
+    fn set_sidecar_subtitles(&mut self, _enabled: bool) {}
+
     /// The player as `Any`, so tests and callers can reach the concrete
     /// type.
     fn as_any(&self) -> &dyn std::any::Any;
@@ -1470,6 +1475,12 @@ impl VideoComponent {
     /// video backend, see [`VideoPlayer::plays_videos`]).
     pub fn plays_videos(&self) -> bool {
         self.player.plays_videos()
+    }
+
+    /// Also loads the subtitle file next to the media, as libVLC does
+    /// (see [`VideoPlayer::set_sidecar_subtitles`]).
+    pub fn set_sidecar_subtitles(&mut self, enabled: bool) {
+        self.player.set_sidecar_subtitles(enabled);
     }
 
     /// Batocera's `isFading`: playing, not faded in yet.
