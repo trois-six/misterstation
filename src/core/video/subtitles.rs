@@ -1,10 +1,22 @@
-//! The SubRip subtitles of the screensaver (new code): ES hands the file
-//! `writeSubtitle` writes to libVLC (`--sub-file`), which draws it over the
-//! video. The FFmpeg player parses the same file and draws the cues itself.
+//! SubRip subtitles drawn by the FFmpeg player (new code), where libVLC
+//! draws them itself:
 //!
-//! Only what `writeSubtitle` produces needs to be understood (numbered
-//! cues, `H:M:S,ms --> H:M:S,ms` timings whose seconds may exceed 59, text
-//! lines, `<i>` italics), but any well-formed SubRip file is read.
+//! * the screensaver's: ES hands the file `writeSubtitle` writes to
+//!   libVLC (`--sub-file`);
+//! * the file next to the media (`splash.srt` beside `splash.mp4`), which
+//!   libVLC finds by itself (`sub-autodetect-file`, on by default) and
+//!   Batocera relies on for the version shown over its boot video:
+//!   [`sidecar_files`] follows libVLC 3.0's `subtitles_Detect` and
+//!   `LoadSlaves` rules.
+//!
+//! The files are decoded as libVLC does ([`decode`]: byte order marks,
+//! UTF-8 while it is valid, then Windows-1252), and any well-formed
+//! SubRip file is read (numbered cues, `H:M:S,ms --> H:M:S,ms` timings
+//! whose seconds may exceed 59, text lines, `<i>` italics; the other
+//! SubRip tags and `{\...}` override codes are removed, as libVLC's
+//! decoder does, but not drawn).
+
+use std::path::{Path, PathBuf};
 
 /// One line of a cue.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -33,9 +45,45 @@ fn parse_time(s: &str) -> Option<i64> {
     Some(((h * 60 + m) * 60 + sec) * 1000 + ms)
 }
 
+/// The SubRip tags libVLC's decoder interprets (and removes from the
+/// text): `<b>`, `<i>`, `<u>`, `<s>`, `<font ...>` and their closing tags.
+fn is_srt_tag(tag: &str) -> bool {
+    let name = tag.trim_start_matches('/');
+    let name = name
+        .split(|c: char| c.is_ascii_whitespace())
+        .next()
+        .unwrap_or("");
+    ["b", "i", "u", "s", "font"]
+        .iter()
+        .any(|t| name.eq_ignore_ascii_case(t))
+}
+
 fn parse_line(line: &str) -> CueLine {
-    let italic = line.contains("<i>");
-    let text = line.replace("<i>", "").replace("</i>", "");
+    let mut text = String::with_capacity(line.len());
+    let mut italic = false;
+    let mut rest = line;
+    while let Some(i) = rest.find(['<', '{']) {
+        text.push_str(&rest[..i]);
+        let tail = &rest[i..];
+        // `<tag>` / `</tag>`, and SSA override codes `{\...}`
+        let end = if tail.starts_with('<') {
+            tail.find('>')
+                .filter(|&e| is_srt_tag(&tail[1..e]))
+                .inspect(|&e| italic |= tail[1..e].eq_ignore_ascii_case("i"))
+        } else if tail.starts_with("{\\") {
+            tail.find('}')
+        } else {
+            None
+        };
+        match end {
+            Some(e) => rest = &tail[e + 1..],
+            None => {
+                text.push_str(&tail[..1]);
+                rest = &tail[1..];
+            }
+        }
+    }
+    text.push_str(rest);
     CueLine { text, italic }
 }
 
@@ -84,6 +132,166 @@ pub fn active(cues: &[Cue], t_ms: i64) -> Option<&Cue> {
     cues.iter().find(|c| c.start_ms <= t_ms && t_ms < c.end_ms)
 }
 
+/// Windows-1252's characters for the bytes 0x80 to 0x9F (`?` for the five
+/// it leaves undefined, what libVLC's `vlc_iconv` writes for them); the
+/// bytes from 0xA0 are Latin-1.
+const CP1252_HIGH: [char; 32] = [
+    '\u{20AC}', '?', '\u{201A}', '\u{0192}', '\u{201E}', '\u{2026}', '\u{2020}', '\u{2021}',
+    '\u{02C6}', '\u{2030}', '\u{0160}', '\u{2039}', '\u{0152}', '?', '\u{017D}', '?', '?',
+    '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}', '\u{2014}', '\u{02DC}',
+    '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}', '?', '\u{017E}', '\u{0178}',
+];
+
+fn push_cp1252(out: &mut String, bytes: &[u8]) {
+    out.extend(bytes.iter().map(|&b| match b {
+        0x80..=0x9F => CP1252_HIGH[usize::from(b - 0x80)],
+        _ => char::from(b),
+    }));
+}
+
+/// The text of a subtitle file, decoded as libVLC 3.0 does: a UTF-16
+/// byte order mark converts the file, a UTF-8 one is skipped (subtitle
+/// demuxer); then each cue is UTF-8 while the cues are valid UTF-8, and
+/// from the first one that is not, Windows-1252 (`subsdec`'s
+/// `subsdec-autodetect-utf8` and its default encoding, the `GetACP`
+/// translation of Western locales).
+pub fn decode(bytes: &[u8]) -> String {
+    let utf16 = |rest: &[u8], unit: fn([u8; 2]) -> u16| -> String {
+        let units = rest.as_chunks::<2>().0.iter().map(|&c| unit(c));
+        char::decode_utf16(units)
+            .map(|c| c.unwrap_or(char::REPLACEMENT_CHARACTER))
+            .collect()
+    };
+    if let Some(rest) = bytes.strip_prefix(b"\xFF\xFE") {
+        return utf16(rest, u16::from_le_bytes);
+    }
+    if let Some(rest) = bytes.strip_prefix(b"\xFE\xFF") {
+        return utf16(rest, u16::from_be_bytes);
+    }
+    let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
+    if let Ok(text) = std::str::from_utf8(bytes) {
+        return text.to_owned();
+    }
+    // cue by cue (blocks ending at a blank line)
+    let mut out = String::with_capacity(bytes.len() + bytes.len() / 2);
+    let mut utf8 = true;
+    let mut block_start = 0;
+    let mut pos = 0;
+    for line in bytes.split_inclusive(|&b| b == b'\n') {
+        pos += line.len();
+        let blank = line.iter().all(|&b| b == b'\r' || b == b'\n');
+        if blank || pos == bytes.len() {
+            let block = &bytes[block_start..pos];
+            match std::str::from_utf8(block) {
+                Ok(text) if utf8 => out.push_str(text),
+                _ => {
+                    utf8 = false;
+                    push_cp1252(&mut out, block);
+                }
+            }
+            block_start = pos;
+        }
+    }
+    out
+}
+
+/// libVLC's `sub-autodetect-path` default: the folders, relative to the
+/// media's, where subtitle files are also looked for.
+const AUTODETECT_PATHS: [&str; 4] = ["./Subtitles", "./subtitles", "./Subs", "./subs"];
+
+/// libVLC's `SLAVE_PRIORITY_MATCH_LEFT`: the subtitle name is the media's
+/// followed by other words (`splash.en.srt`).
+const MATCH_LEFT: u8 = 3;
+/// `SLAVE_PRIORITY_MATCH_ALL`: the same name (`splash.srt`).
+const MATCH_ALL: u8 = 4;
+
+/// `strcpy_strip_ext`: the name up to its last dot.
+fn strip_ext(name: &str) -> &str {
+    name.rfind('.').map_or(name, |i| &name[..i])
+}
+
+/// `strcpy_trim`: the ASCII letters and digits of `name`, lowercased,
+/// each run of other characters a single space, none at the ends.
+fn trim_name(name: &str) -> String {
+    name.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .map(str::to_ascii_lowercase)
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// The priority `subtitles_Detect` gives a subtitle file named
+/// `sub_name` for a media whose trimmed name is `media_trim`; 0 below
+/// the default `sub-autodetect-fuzzy` of 3 (not loaded): a name not
+/// containing the media's (`MATCH_NONE`), or with other words only in
+/// front of it (`MATCH_RIGHT`).
+fn priority(sub_name: &str, media_trim: &str) -> u8 {
+    let trim = trim_name(strip_ext(sub_name));
+    if trim == media_trim {
+        return MATCH_ALL;
+    }
+    match trim.find(media_trim) {
+        Some(i)
+            if trim[i + media_trim.len()..]
+                .bytes()
+                .any(|b| b.is_ascii_alphanumeric()) =>
+        {
+            MATCH_LEFT
+        }
+        _ => 0,
+    }
+}
+
+/// The subtitle files libVLC 3.0 loads with `media` (`subtitles_Detect`
+/// with its default options, ordered as `LoadSlaves` tries them), of the
+/// format read here (SubRip, `.srt`): in the media's folder and its
+/// `Subtitles`, `subtitles`, `Subs` and `subs` folders, the regular files
+/// whose name, without its extension and cut into lowercase words, is the
+/// media's, then those adding words after it; by path within each (the
+/// subfolders' `<folder>/./subs/...` first, as libVLC builds them). The
+/// first one that loads is shown. Lists these folders once; nothing when
+/// `media` has no folder.
+pub fn sidecar_files(media: &Path) -> Vec<PathBuf> {
+    let (Some(dir), Some(name)) = (media.parent(), media.file_name()) else {
+        return Vec::new();
+    };
+    if dir.as_os_str().is_empty() {
+        return Vec::new();
+    }
+    let media_trim = trim_name(strip_ext(&name.to_string_lossy()));
+    let dirs =
+        std::iter::once(dir.to_path_buf()).chain(AUTODETECT_PATHS.iter().map(|sub| dir.join(sub)));
+    let mut found: Vec<(u8, PathBuf)> = Vec::new();
+    for folder in dirs {
+        let Ok(entries) = std::fs::read_dir(&folder) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let file_name = entry.file_name();
+            let file_name = file_name.to_string_lossy();
+            // libVLC reads more subtitle formats; only SubRip is read here
+            let srt = Path::new(&*file_name)
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("srt"));
+            if file_name.starts_with('.') || !srt {
+                continue;
+            }
+            let prio = priority(&file_name, &media_trim);
+            let path = entry.path();
+            if prio >= MATCH_LEFT && path != media && path.is_file() {
+                found.push((prio, path));
+            }
+        }
+    }
+    // by path (`strcmp` of the URIs), then by priority (glibc's merge sort
+    // keeps the order)
+    found.sort_by(|a, b| {
+        b.0.cmp(&a.0)
+            .then_with(|| a.1.as_os_str().cmp(b.1.as_os_str()))
+    });
+    found.into_iter().map(|(_, path)| path).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -121,5 +329,85 @@ mod tests {
         assert_eq!((cues[0].start_ms, cues[0].end_ms), (1000, 120_000));
         assert_eq!(cues[0].lines[0].text, "A");
         assert!(parse_srt("garbage\n\n").is_empty());
+    }
+
+    #[test]
+    fn srt_tags_and_override_codes_are_removed() {
+        let line = parse_line("<b>Bold</b> <I>it</I> <font color=\"#ff0000\">red</font>");
+        assert_eq!(line.text, "Bold it red");
+        assert!(line.italic);
+        let line = parse_line("{\\an8}Top a<bc>d {not code} 1 < 2");
+        assert_eq!(line.text, "Top a<bc>d {not code} 1 < 2");
+        assert!(!line.italic);
+    }
+
+    #[test]
+    fn decodes_like_libvlc() {
+        // the UTF-8 byte order mark is skipped
+        assert_eq!(decode(b"\xEF\xBB\xBF1\nA\n"), "1\nA\n");
+        // UTF-16 with a byte order mark
+        assert_eq!(decode(b"\xFF\xFEA\0\xE9\0"), "A\u{e9}");
+        assert_eq!(decode(b"\xFE\xFF\0A\0\xE9"), "A\u{e9}");
+        // UTF-8 while the cues are valid, then Windows-1252
+        let mixed = b"1\n0:0:0,0 --> 0:0:1,0\n\xC3\xA9\n\n\
+                      2\n0:0:1,0 --> 0:0:2,0\n\xE9 \x80\x81\n\n\
+                      3\n0:0:2,0 --> 0:0:3,0\n\xC3\xA9\n";
+        let cues = parse_srt(&decode(mixed));
+        assert_eq!(cues.len(), 3);
+        assert_eq!(cues[0].lines[0].text, "\u{e9}");
+        assert_eq!(cues[1].lines[0].text, "\u{e9} \u{20ac}?");
+        assert_eq!(cues[2].lines[0].text, "\u{c3}\u{a9}");
+    }
+
+    #[test]
+    fn sidecar_names_match_like_libvlc() {
+        let media = trim_name(strip_ext("My_Splash.MP4"));
+        assert_eq!(media, "my splash");
+        assert_eq!(priority("my splash.srt", &media), MATCH_ALL);
+        assert_eq!(priority("MY-SPLASH.SRT", &media), MATCH_ALL);
+        assert_eq!(priority("My_Splash.en.srt", &media), MATCH_LEFT);
+        assert_eq!(priority("x My_Splash en.srt", &media), MATCH_LEFT);
+        // words only in front of it, or another name: not loaded
+        assert_eq!(priority("intro My_Splash.srt", &media), 0);
+        assert_eq!(priority("other.srt", &media), 0);
+    }
+
+    #[test]
+    fn sidecar_files_are_found_and_ordered_like_libvlc() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let media = root.join("splash.mp4");
+        std::fs::write(&media, b"").unwrap();
+        assert!(sidecar_files(&media).is_empty());
+        std::fs::create_dir(root.join("subs")).unwrap();
+        for name in [
+            "splash.srt",
+            "splash.fr.srt",
+            "splash.ass",
+            "other.srt",
+            ".splash.srt",
+            "subs/splash.srt",
+            "subs/splash.de.SRT",
+        ] {
+            std::fs::write(root.join(name), b"x").unwrap();
+        }
+        // a folder is not a subtitle file
+        std::fs::create_dir(root.join("splash.en.srt")).unwrap();
+        let found: Vec<_> = sidecar_files(&media)
+            .into_iter()
+            .map(|p| p.strip_prefix(root).unwrap().to_string_lossy().into_owned())
+            .collect();
+        // libVLC compares the paths it built, `<folder>/./subs/...`
+        // before `<folder>/splash...` (`.` sorts before letters)
+        assert_eq!(
+            found,
+            [
+                "subs/splash.srt",
+                "splash.srt",
+                "subs/splash.de.SRT",
+                "splash.fr.srt"
+            ]
+        );
+        assert!(sidecar_files(Path::new("splash.mp4")).is_empty());
     }
 }
