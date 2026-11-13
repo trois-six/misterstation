@@ -1121,9 +1121,7 @@ fn init_paint(cache: &mut CachedPaint, paint: &Paint, opacity: f32) {
         let mut ub = clampf(grad.stops[nstops - 1].offset, ua, 1.0);
         let mut ia = (ua * 255.0) as i32;
         let mut ib = (ub * 255.0) as i32;
-        for i in 0..ia.max(0) as usize {
-            cache.colors[i] = ca;
-        }
+        cache.colors[..ia.max(0) as usize].fill(ca);
 
         for i in 0..nstops - 1 {
             ca = apply_opacity(grad.stops[i].color, opacity);
@@ -1144,9 +1142,7 @@ fn init_paint(cache: &mut CachedPaint, paint: &Paint, opacity: f32) {
             }
         }
 
-        for i in ib.max(0) as usize..256 {
-            cache.colors[i] = cb;
-        }
+        cache.colors[ib.max(0) as usize..].fill(cb);
     }
 }
 

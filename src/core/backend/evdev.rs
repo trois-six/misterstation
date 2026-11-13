@@ -1059,19 +1059,25 @@ impl Joystick {
     /// `SYN_DROPPED`).
     pub fn poll_all_values(&mut self, state: &DeviceState, out: &mut VecDeque<Event>) {
         // Poll all axis
-        for code in ABS_X..ABS_MAX {
+        for (code, &v) in state.abs.iter().enumerate().take(ABS_MAX).skip(ABS_X) {
             if self.config.has_abs[code]
-                && let Some(v) = state.abs[code]
+                && let Some(v) = v
             {
                 let v = self.config.abs_correct[code].apply(v);
                 self.private_axis(self.config.abs_map[code], v, out);
             }
         }
         // Poll all digital hats
-        for code in ABS_HAT0X..=ABS_HAT3Y {
+        for (code, &v) in state
+            .abs
+            .iter()
+            .enumerate()
+            .take(ABS_HAT3Y + 1)
+            .skip(ABS_HAT0X)
+        {
             let base = code - ABS_HAT0X;
             if self.config.has_hat[base / 2]
-                && let Some(v) = state.abs[code]
+                && let Some(v) = v
             {
                 self.handle_hat(base / 2, base % 2, v, out);
             }

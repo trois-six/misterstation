@@ -1043,8 +1043,8 @@ impl<T: 'static> IListComponent for CarouselComponent<T> {
             }
         }
 
-        for k in 0..self.live.len() {
-            let i = self.live[k] as i32;
+        for &i in &self.live {
+            let i = i as i32;
             if (cursor_has_storyboard && i == cursor)
                 || (old_cursor_has_storyboard && i == old_cursor)
             {
