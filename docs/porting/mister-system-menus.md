@@ -332,8 +332,14 @@ warning by itself.
 
 ## STORAGE and NETWORK SHARES (`storage.rs`)
 
-* STORAGE: Main's label (`Storage: SD card`, `Storage: USB`, `No USB
-  found, using SD card`)[^main-menu], then SWITCH TO USB / SWITCH TO SD
+* STORAGE: Main's storage state[^main-menu] laid out as Batocera's
+  storage row (a label and a short value: Batocera never puts a value
+  text beside a long line under the label): SD CARD or USB as the value,
+  under the label what the row means, or Main's `No USB found, using SD
+  card` when it fell back to the SD card. Main's label as the value
+  ("STORAGE: SD CARD", repeating the row's label) left a few pixels
+  between it and the line under the label at 640x360, where they read as
+  one text (a port bug fixed). Then SWITCH TO USB / SWITCH TO SD
   CARD when Main offers it (greyed as "NO USB DRIVE FOUND" otherwise).
   The switch warns that the drive must be there at startup (Main waits
   30 s, then falls back to the SD card), writes `device.bin`, then
@@ -647,7 +653,8 @@ B, message box buttons, typed text) on fake backends:
 
 * The busy popup and progress cards over the menus with the software
   renderer; the drive list updating when a USB drive is plugged in and
-  pulled out with STORAGE open.
+  pulled out with STORAGE open; the STORAGE row's short value for each
+  of Main's states, with room left before it at 640x360.
 * The storage switch, then the restart, with Main finding the USB root.
 * A share mount on an unreachable server: the menus stay usable, the card
   stays until `mount(2)` returns.

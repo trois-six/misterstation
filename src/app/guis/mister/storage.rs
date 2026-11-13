@@ -284,15 +284,23 @@ pub fn drive_text(drive: &Drive) -> String {
     s
 }
 
-/// Main's storage label (`Storage: USB`...), uppercased as the menus show
-/// it, translated.
-pub fn main_storage_text(main: &MainStorage) -> String {
-    match main.label() {
-        "Storage: USB" => tr("STORAGE: USB").to_owned(),
-        "No USB found, using SD card" => tr("NO USB FOUND, USING SD CARD").to_owned(),
-        "Storage: SD card" => tr("STORAGE: SD CARD").to_owned(),
-        other => to_upper(other),
-    }
+/// The STORAGE row: Main's storage state (its label `Storage: USB`,
+/// `Storage: SD card`, `No USB found, using SD card`) as Batocera lays out
+/// its storage row: the device as a short value (`USB`, `SD CARD`), the
+/// line under the label for what it means, or for Main's fallback to the
+/// SD card. Main's label as the value ("STORAGE: SD CARD", repeating the
+/// row's label) ran into the line under the label at 640x360. Returns
+/// (description, value).
+pub fn main_storage_row(main: &MainStorage) -> (&'static str, &'static str) {
+    let value = match main.active {
+        StorageDevice::Usb => "USB",
+        StorageDevice::Sd => tr("SD CARD"),
+    };
+    let description = match main.label() {
+        "No USB found, using SD card" => tr("NO USB FOUND, USING SD CARD"),
+        _ => tr("WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"),
+    };
+    (description, value)
 }
 
 fn build_storage(
@@ -310,12 +318,8 @@ fn build_storage(
     s.add_save_func(stop_watch);
 
     s.add_group(tr("MISTER STORAGE"));
-    system_screen::add_info(
-        s,
-        tr("STORAGE"),
-        tr("WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES"),
-        &main_storage_text(&state.main),
-    );
+    let (description, value) = main_storage_row(&state.main);
+    system_screen::add_info(s, tr("STORAGE"), description, value);
     match state.main.switch_target() {
         Some(target) => {
             let label = match target {
@@ -930,12 +934,89 @@ mod tests {
         }
     }
 
+    /// Main's storage state as Batocera's storage row: the device as a
+    /// short value, the fallback to the SD card under the label.
+    #[test]
+    fn the_storage_row_is_a_short_value() {
+        let main = |configured, active| MainStorage {
+            configured,
+            root: "/media/fat".into(),
+            active,
+            usb: None,
+        };
+        let generic = "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES";
+        assert_eq!(
+            main_storage_row(&main(StorageDevice::Sd, StorageDevice::Sd)),
+            (generic, "SD CARD")
+        );
+        assert_eq!(
+            main_storage_row(&main(StorageDevice::Usb, StorageDevice::Usb)),
+            (generic, "USB")
+        );
+        assert_eq!(
+            main_storage_row(&main(StorageDevice::Usb, StorageDevice::Sd)),
+            ("NO USB FOUND, USING SD CARD", "SD CARD")
+        );
+    }
+
+    /// At 640x360 (the MiSTer surface) the line under STORAGE ends well
+    /// before the value: they no longer run into each other.
+    #[test]
+    fn the_storage_row_leaves_room_at_640x360() {
+        use crate::core::components::i_list::IListComponent;
+        let _env = Env::new();
+        crate::core::renderer::set_screen_size(640, 360);
+        crate::core::components::menu_theme::set_menu_theme(None);
+        let f = FakeStorage::new();
+        open_with(f.clone());
+        let gui = wait_for_menu("STORAGE");
+        let menu = {
+            let b = gui.borrow();
+            b.as_any()
+                .downcast_ref::<GuiSettings>()
+                .unwrap()
+                .menu()
+                .clone()
+        };
+        let m = menu.borrow();
+        let list = m.list().borrow();
+        let elements = &list.ilist().entries[0].data.elements;
+        let entry = elements[0].component.borrow();
+        let value = elements[1].component.borrow();
+        assert_eq!(value.get_value(), "SD CARD");
+        let theme = crate::core::components::menu_theme::menu_theme();
+        let small = theme.text_small_font();
+        let text = small
+            .size_text(
+                "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES",
+                crate::core::resources::font::DEFAULT_LINE_SPACING,
+            )
+            .x;
+        let gap = value.get_position().x - (entry.get_position().x + text);
+        assert!(
+            gap >= small.get_height(1.0),
+            "{gap} px between the description and the value"
+        );
+        drop((entry, value));
+        drop(list);
+        drop(m);
+        crate::core::components::test_util::screen();
+        crate::core::components::menu_theme::set_menu_theme(None);
+    }
+
     #[test]
     fn drives_follow_mount_events_while_open() {
         let env = Env::new();
         let f = FakeStorage::new();
         open_with(f.clone());
         let gui = wait_for_menu("STORAGE");
+        assert_eq!(
+            row(&gui, "STORAGE")[1..],
+            [
+                "WHERE MISTER KEEPS ITS CORES, SETTINGS AND SAVES",
+                "SD CARD"
+            ]
+        );
         assert_eq!(
             labels(&gui),
             [
