@@ -486,7 +486,7 @@ background worker.
 | STORAGE open | the drive monitor (64 KiB stack) | `/proc/self/mounts` (1 to 2 KB, RAM) and one `statvfs` per drive per mount change | 0 |
 | A share mount or unmount | one `Job` (128 KiB stack) until it returns | the backend's | `cifs_mount.ini` when edited |
 | A check or update | one `UpdateTask` thread (512 KiB stack) for its duration, whether menus are open or not | the updater's | the updater's |
-| VIDEO & AUDIO open | 0 | the INI once; the pickers' directories once per open | 2 atomic writes on close, only when changed |
+| VIDEO & AUDIO open | 0 | the INI once, and once one page of `/dev/mem` (the INI Main reads, `read_altcfg`) and a `stat` of that INI when another is edited; the pickers' directories once per open | 2 atomic writes on close, only when changed |
 
 Memory: a screen holds its rows (a few text caches each) while open;
 VIDEO & AUDIO also holds the INI's lines and the file lists; nothing is
