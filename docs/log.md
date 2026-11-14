@@ -1,5 +1,9 @@
 # Directory Update Log
 
+## 2026-11-14
+* **Update**: [video notes](porting/core-video.md) "FFmpeg player" and "Deliberate differences": the owner's answer to the open question; every FFmpeg video (gamelist, screensaver, theme extras) loads `<video base name>.srt` beside it (one open attempt, no listing), the boot video keeps libVLC's whole detection, the decoder thread reads them, the `--sub-file` still goes first; the open question removed from "Follow-ups".
+* **Update**: [Batocera settings and startup](porting/batocera-settings-startup.md) "A14": `set_sidecar_detection` reads the boot video's subtitles on the decoder thread.
+
 ## 2026-11-13
 * **Update**: [video notes](porting/core-video.md) "Builds without a video player": without `vlc` or `ffmpeg` the snapshot stands in for the video (`showSnapshotNoVideo`, or `showSnapshotDelay` with a `delay`), nothing started and no frame requested; classified as our bug fixed (the `NullPlayer` copied ES's broken-video behavior, so games with a video showed an empty box on the DE10-Nano). "FFmpeg player": subtitles decoded as libVLC does, sidecar subtitles (`splash.srt`) for the boot video with libVLC 3.0's matching rules, the remaining differences and the open question of loading them for every video.
 * **Update**: [features](features.md): the snapshot of builds without a video player, the boot video's subtitles.
