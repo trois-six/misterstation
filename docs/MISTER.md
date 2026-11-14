@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T14:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -361,6 +361,17 @@ on a MiSTer:
 * absolute MGL paths on the installed Main version;
 * the Scripts-menu dismissal sequence on tty2;
 * slot indexes for less common cores.
+
+Without a keyboard or pad on the board, `scripts/mister-ssh-keyboard.py`
+types into the MiSTer over SSH. It creates a uinput keyboard and sends
+the keys typed in the terminal to whoever owns the screen (MiSTerStation,
+or Main's menu and OSD), with Ctrl-T to hold the next key for
+EmulationStation's "hold a button" prompts:
+
+```sh
+scp scripts/mister-ssh-keyboard.py root@mister:/media/fat/misterstation/
+ssh -t root@mister python3 /media/fat/misterstation/mister-ssh-keyboard.py
+```
 * switching INI files in a core launched through an MGL (Main reloads
   the MGL), and `/tmp/misterstation` empty once the menu core is back.
 

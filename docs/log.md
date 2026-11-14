@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-14
+* **Update**: [MiSTer guide](MISTER.md) "Testing on the device": `scripts/mister-ssh-keyboard.py`, a keyboard over SSH for a board without a keyboard or pad.
 * **Update**: [MiSTer guide](MISTER.md) "Resolution and pixel layout", [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.1: the default resolution policy is `Auto { 960, 540 }` (1080p at 960x540, scale 2), and goes to 1920x1080 once the FPGA layers make it smooth.
 * **Update**: [native backend notes](porting/backend-native.md) "NEON kernels, deferred clears, bands and the helper thread": the software renderer's NEON assembly kernels, nearest loops, deferred clears, prepare pass, bands drawn by the main thread and one helper thread, measured on the DE10-Nano; "NEON intrinsics" no longer listed as not done.
 * **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.1: the DE10-Nano measurements at 640x360, 960x540 and 1920x1080 before and after (1080p carousel 6.5 -> 14.6 frames per second), what remains for 30 and why the FPGA layers are still needed; §3.5 the framebuffer copy bandwidth; §6 step 0's renderer part done.
