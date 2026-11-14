@@ -14,6 +14,21 @@
 //!
 //! Every other build only declares the `cfg`s below.
 
+/// `cfg(neon_asm)`: the software renderer's NEON assembly kernels
+/// (`src/core/renderer/software/simd.rs`) are built for 32-bit ARM when NEON
+/// is enabled (`-C target-feature=+neon`, set for the armv7 targets in
+/// `.cargo/config.toml`). Rust exposes no `target_feature = "neon"` cfg on
+/// 32-bit ARM (the feature is unstable there), hence this one.
+fn neon_asm() {
+    println!("cargo::rustc-check-cfg=cfg(neon_asm)");
+    let arm = std::env::var("CARGO_CFG_TARGET_ARCH").is_ok_and(|a| a == "arm");
+    let neon = std::env::var("CARGO_ENCODED_RUSTFLAGS")
+        .is_ok_and(|f| f.split('').any(|f| f.contains("+neon")));
+    if arm && neon {
+        println!("cargo::rustc-cfg=neon_asm");
+    }
+}
+
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     git_version();
@@ -21,6 +36,7 @@ fn main() {
     // (`CEC_LIB_VERSION_MAJOR`): see `src/core/cec_input/libcec.rs`
     println!("cargo::rustc-check-cfg=cfg(libcec_ge5)");
     println!("cargo::rustc-check-cfg=cfg(libcec_ge8)");
+    neon_asm();
 
     built_string();
 

@@ -206,7 +206,7 @@ impl Converter {
     fn convert_row(&self, src: &[u32], dst: &mut [u8]) {
         match *self {
             Converter::Copy32 => with_words(dst, u32::to_ne_bytes, |d: &mut [u32]| {
-                d.copy_from_slice(src);
+                crate::core::renderer::software::copy_pixels(d, src);
             }),
             Converter::Swap32 { alpha } => with_words(dst, u32::to_ne_bytes, |d: &mut [u32]| {
                 for (d, &p) in d.iter_mut().zip(src) {

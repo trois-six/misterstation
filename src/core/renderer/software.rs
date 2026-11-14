@@ -16,10 +16,44 @@
 
 use super::effects::{self, ScreenEffectRegion};
 use super::{
-    Backend, Blend, DisplayList, DrawCmd, ListCmd, MipLevel, Pixels, Primitive, Rect, Swap,
-    TextureType, Vertex,
+    Backend, Blend, DisplayList, DrawCmd, ListCmd, Pixels, Primitive, Rect, Swap, TextureType,
+    Vertex,
 };
 use crate::core::math::{self, Vec2};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex};
+
+mod simd;
+#[cfg(feature = "perf-stats")]
+use crate::core::perf_stats::{self, Timer};
+pub(crate) use simd::copy_pixels;
+
+#[cfg(feature = "perf-stats")]
+thread_local! {
+    /// The measurement harness's timers (feature `perf-stats`): the pixel
+    /// loop the last quad drawn took, read by [`repaint`] after each command.
+    static DRAW_PATH: std::cell::Cell<Timer> = const { std::cell::Cell::new(Timer::General) };
+}
+
+/// Records the pixel loop a quad takes (feature `perf-stats`).
+#[cfg(feature = "perf-stats")]
+fn note_path(t: Timer) {
+    DRAW_PATH.set(t);
+}
+
+/// Starts a timer when the harness's timers are on.
+#[cfg(feature = "perf-stats")]
+fn timer_start() -> Option<u64> {
+    perf_stats::timing().then(perf_stats::now_ns)
+}
+
+/// Ends a timer started by [`timer_start`].
+#[cfg(feature = "perf-stats")]
+fn timer_end(start: Option<u64>, t: Timer) {
+    if let Some(s) = start {
+        perf_stats::add_time(t, perf_stats::now_ns().saturating_sub(s));
+    }
+}
 
 /// Where finished frames go: a framebuffer device, a window, a test buffer.
 pub trait Surface {
@@ -78,6 +112,11 @@ pub struct SoftwareBackend {
     /// Texel columns of the quad being drawn (see [`Columns`]): at most a
     /// screen row of `u32`s, reused from quad to quad.
     cols: Columns,
+    /// The thread drawing half of the large repaints ([`Helper`]): started
+    /// by the first one, `None` before (or if it could not start).
+    helper: Option<Helper>,
+    /// The helper could not be started: frames are drawn by one thread.
+    no_helper: bool,
 }
 
 impl SoftwareBackend {
@@ -93,6 +132,8 @@ impl SoftwareBackend {
             scratch: Vec::new(),
             last_swap: Swap::Unchanged,
             cols: Columns::default(),
+            helper: None,
+            no_helper: false,
         }
     }
 
@@ -109,12 +150,18 @@ impl Backend for SoftwareBackend {
     }
 
     fn render_list(&mut self, list: &DisplayList, prev: &DisplayList, force: bool) {
+        #[cfg(feature = "perf-stats")]
+        let frame_start = timer_start();
         let screen = Rect::new(0, 0, self.width, self.height);
         let mut dirty = DirtyRects::default();
         if force {
             dirty.add(screen);
         } else {
+            #[cfg(feature = "perf-stats")]
+            let t = timer_start();
             diff_rects(prev, list, screen, &mut dirty);
+            #[cfg(feature = "perf-stats")]
+            timer_end(t, Timer::Diff);
         }
         if !self.effects_dirty.is_empty() {
             dirty.add(self.effects_dirty.intersect(&screen));
@@ -122,25 +169,36 @@ impl Backend for SoftwareBackend {
         }
         self.last_swap = Swap::Unchanged;
         if !dirty.is_empty() {
-            #[cfg(feature = "perf-stats")]
-            let (mut drawn, mut cleared_px) = (0u64, 0u64);
             for &area in dirty.rects() {
-                let (_drawn, _cleared) =
-                    repaint(&mut self.frame, self.width, list, area, &mut self.cols);
-                #[cfg(feature = "perf-stats")]
-                {
-                    drawn += _drawn;
-                    cleared_px += _cleared;
-                }
+                prepare_list(list, area);
             }
             // what lies between the rectangles is unchanged: a surface may
             // present their bounding box (one present per frame, as
             // before) or only them
             let bounds = dirty.bounds();
+            let pixels: u64 = dirty.rects().iter().map(area).sum();
+            let rows = band_rows(self.width);
+            let job = RenderJob {
+                list,
+                rects: dirty.rects(),
+                bands: Mutex::new(Bands::new(&mut self.frame, self.width, bounds, rows)),
+                drawn: AtomicU64::new(0),
+                cleared: AtomicU64::new(0),
+            };
+            if pixels >= parallel_pixels() && self.helper.is_none() && !self.no_helper {
+                self.helper = Helper::spawn();
+                self.no_helper = self.helper.is_none();
+            }
+            match &mut self.helper {
+                Some(helper) if pixels >= parallel_pixels() => helper.run(&job, &mut self.cols),
+                _ => job.run(&mut self.cols),
+            }
             #[cfg(feature = "perf-stats")]
             {
                 let area = (bounds.w as u64) * (bounds.h as u64);
-                crate::core::perf_stats::software_frame(cleared_px, drawn, area);
+                let drawn = job.drawn.load(Ordering::Relaxed);
+                let cleared = job.cleared.load(Ordering::Relaxed);
+                crate::core::perf_stats::software_frame(cleared, drawn, area);
             }
             if self.effects.is_empty() || self.surface_fuses {
                 self.surface.present_rects(
@@ -159,6 +217,8 @@ impl Backend for SoftwareBackend {
                 Swap::Presented
             };
         }
+        #[cfg(feature = "perf-stats")]
+        timer_end(frame_start, Timer::Frame);
     }
 
     fn render(&mut self, cmds: &[DrawCmd], _force: bool) {
@@ -231,7 +291,14 @@ pub fn rasterize(list: &DisplayList, width: i32, height: i32) -> Vec<u32> {
             if let Some(tex) = &cmd.texture {
                 tex.ensure_texels();
             }
-            draw(&mut buf, width, clip, cmd, verts, &mut cols);
+            prepare(cmd, verts, clip);
+            draw(
+                &mut Target::new(&mut buf, width),
+                clip,
+                cmd,
+                verts,
+                &mut cols,
+            );
         }
     }
     buf
@@ -266,7 +333,8 @@ pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
         if let Some(tex) = &cmd.texture {
             tex.ensure_texels();
         }
-        draw(&mut buf, w, local, cmd, &moved, &mut cols);
+        prepare(cmd, &moved, local);
+        draw(&mut Target::new(&mut buf, w), local, cmd, &moved, &mut cols);
     }
     buf
 }
@@ -274,51 +342,473 @@ pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
 /// Clears `dirty` and replays the commands of `list` over it. Returns the
 /// pixels drawn (draw-command bounds clipped to `dirty`, an upper bound)
 /// and cleared, for the `perf-stats` frame log.
-fn repaint(
-    frame: &mut [u32],
-    width: i32,
-    list: &DisplayList,
-    dirty: Rect,
-    cols: &mut Columns,
-) -> (u64, u64) {
+fn repaint(t: &mut Target<'_>, list: &DisplayList, dirty: Rect, cols: &mut Columns) -> (u64, u64) {
     // The dirty area is cleared to black before the commands are replayed
-    // over it, except where the first command drawing there writes opaque
-    // pixels (a background): each pixel it writes ignores the black under
-    // it. (`settled`: done.)
-    let mut settled = false;
-    let area = (dirty.w as u64) * (dirty.h as u64);
+    // over it, except where the first command drawing a pixel writes it
+    // opaque (a background, or the two backgrounds of adjacent systems
+    // during a carousel scroll): that command ignores the black under it.
+    // `pending` holds the pixels no command has drawn yet; each is cleared
+    // just before the first command that may read it.
+    let mut pending = Pending::new(dirty);
     let (mut drawn, mut cleared) = (0u64, 0u64);
     for (cmd, verts) in list.iter() {
         let clip = cmd.clip.intersect(&dirty);
         if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
-            if !settled {
-                match layer(cmd, verts, dirty) {
+            if !pending.is_empty() {
+                #[cfg(feature = "perf-stats")]
+                let tm = timer_start();
+                cleared += match layer(cmd, verts, dirty) {
                     // draws nothing there (an adjacent system's background
-                    // during a carousel scroll): the next command decides
-                    Layer::Empty => {}
-                    Layer::Opaque(covered) => {
-                        settled = true;
-                        fill_around(frame, width, dirty, covered);
-                        cleared = area - (covered.w as u64) * (covered.h as u64);
-                    }
-                    Layer::Other => {
-                        settled = true;
-                        fill(frame, width, dirty, 0xFF00_0000);
-                        cleared = area;
-                    }
-                }
+                    // seen through its clip): the next command decides
+                    Layer::Empty => 0,
+                    Layer::Opaque(covered) => pending.cover(t, covered),
+                    Layer::Other => pending.clear_in(t, cmd.bounds.intersect(&clip)),
+                };
+                #[cfg(feature = "perf-stats")]
+                timer_end(tm, Timer::Clear);
             }
             let r = cmd.bounds.intersect(&clip);
             drawn += (r.w as u64) * (r.h as u64);
-            draw(frame, width, clip, cmd, verts, cols);
+            #[cfg(feature = "perf-stats")]
+            let tm = timer_start();
+            draw(t, clip, cmd, verts, cols);
+            #[cfg(feature = "perf-stats")]
+            {
+                if perf_stats::dumping() {
+                    dump_cmd(cmd, verts, clip, tm);
+                }
+                timer_end(tm, DRAW_PATH.get());
+            }
         }
     }
-    if !settled {
-        // nothing drawn there: black
-        fill(frame, width, dirty, 0xFF00_0000);
-        cleared = area;
-    }
+    // nothing drawn there: black
+    #[cfg(feature = "perf-stats")]
+    let tm = timer_start();
+    cleared += pending.clear_in(t, dirty);
+    #[cfg(feature = "perf-stats")]
+    timer_end(tm, Timer::Clear);
     (drawn, cleared)
+}
+
+// ---------------------------------------------------------------------------
+// Bands and the helper thread.
+//
+// A repaint is drawn a band of rows at a time, every command over one band
+// before the next band: the band's pixels stay in the cache (512 KB of L2
+// on the DE10-Nano's Cortex-A9) from one layer to the next instead of
+// streaming the whole dirty area through memory once per layer (a
+// background, a fade, a bar, logos...). Each pixel gets what the whole
+// area's repaint gives it: [`repaint`] of a part of an area is that area's
+// repaint there (the quads sample from their own first pixel, see `rect`).
+//
+// Large repaints are drawn by two threads, the main thread and a helper,
+// taking the bands in turn ([`RenderJob`]): the DE10-Nano's second core is
+// idle while MiSTerStation's screen is shown (Main_MiSTer's process uses
+// it only while a core runs or its menu is open). The helper starts with
+// the first large repaint and then sleeps on a condition variable between
+// frames: no thread before, no wakeup while the screen is still.
+
+/// Pixels of a band ([`band_rows`]): 192 KB of `u32`s, so that the two
+/// threads' bands stay in the L2 cache. Each band replays the commands
+/// over it (each quad's set-up again), so smaller bands cost more than
+/// the cache saves: measured on the DE10-Nano, a 1920x1080 carousel frame
+/// takes 60 ms of CPU with 12 K-pixel bands, 55 ms with 24 K, 52 ms with
+/// 48 K and 51 ms with 520-row bands, whose 3 bands share the work badly
+/// between the threads in smaller repaints.
+const BAND_PIXELS: i32 = 48 * 1024;
+
+/// Repaints of at least this many pixels are drawn by both threads; below,
+/// waking the helper costs more than it saves.
+const PARALLEL_PIXELS: u64 = 32 * 1024;
+
+/// Rows of a band of a frame `width` pixels wide.
+fn band_rows(width: i32) -> i32 {
+    #[cfg(feature = "perf-stats")]
+    let band = perf_knob("MISTERSTATION_PERF_BAND_PIXELS", BAND_PIXELS as u64) as i32;
+    #[cfg(not(feature = "perf-stats"))]
+    let band = BAND_PIXELS;
+    (band / width.max(1)).max(4)
+}
+
+/// [`PARALLEL_PIXELS`] (the harness can change it: `u64::MAX` keeps every
+/// frame on one thread).
+fn parallel_pixels() -> u64 {
+    #[cfg(feature = "perf-stats")]
+    return perf_knob("MISTERSTATION_PERF_PARALLEL_PIXELS", PARALLEL_PIXELS);
+    #[cfg(not(feature = "perf-stats"))]
+    PARALLEL_PIXELS
+}
+
+/// A tuning value from the environment, read once (the harness only).
+#[cfg(feature = "perf-stats")]
+fn perf_knob(name: &'static str, default: u64) -> u64 {
+    use std::sync::OnceLock;
+    static BAND: OnceLock<u64> = OnceLock::new();
+    static PARALLEL: OnceLock<u64> = OnceLock::new();
+    let cell = if name.contains("BAND") {
+        &BAND
+    } else {
+        &PARALLEL
+    };
+    *cell.get_or_init(|| {
+        std::env::var(name)
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(default)
+    })
+}
+
+/// The rows of a repaint cut into bands, handed out top to bottom, each
+/// one a [`Target`] of its own rows (disjoint slices of the frame).
+struct Bands<'a> {
+    /// The rows not handed out yet, from `top` to `end`.
+    rest: &'a mut [u32],
+    top: i32,
+    end: i32,
+    rows: i32,
+    stride: i32,
+}
+
+impl<'a> Bands<'a> {
+    /// The rows of `bounds` in bands of `rows` rows.
+    fn new(frame: &'a mut [u32], stride: i32, bounds: Rect, rows: i32) -> Self {
+        let (top, end) = (bounds.y, bounds.y + bounds.h);
+        let rest = &mut frame[(top * stride) as usize..(end * stride) as usize];
+        Self {
+            rest,
+            top,
+            end,
+            rows,
+            stride,
+        }
+    }
+
+    fn next(&mut self) -> Option<Target<'a>> {
+        if self.top >= self.end {
+            return None;
+        }
+        let h = self.rows.min(self.end - self.top);
+        let (band, rest) = std::mem::take(&mut self.rest).split_at_mut((h * self.stride) as usize);
+        self.rest = rest;
+        let t = Target {
+            px: band,
+            stride: self.stride,
+            top: self.top,
+            prepare: false,
+        };
+        self.top += h;
+        Some(t)
+    }
+}
+
+/// One frame's repaint: the dirty rectangles of `list`, drawn band by band
+/// by every thread calling [`run`](Self::run).
+struct RenderJob<'a> {
+    list: &'a DisplayList,
+    rects: &'a [Rect],
+    bands: Mutex<Bands<'a>>,
+    /// The harness's counters ([`repaint`]'s return).
+    drawn: AtomicU64,
+    cleared: AtomicU64,
+}
+
+// SAFETY: the display list (`Rc` textures with `Cell` and `RefCell` state)
+// is not `Sync`, but while a job runs the threads only read it: drawing
+// changes no reference count (commands and textures are borrowed, never
+// cloned or dropped) and takes no `RefCell` borrow (`with_sampler` reads the
+// texels and mip levels the `prepare` pass built, without borrowing), and
+// nothing writes the textures' `Cell`s while a frame is drawn (the main
+// thread, the only one that changes textures, is drawing). Each band is a
+// slice of its own rows, handed out once under the mutex.
+#[allow(unsafe_code)]
+unsafe impl Sync for RenderJob<'_> {}
+
+impl RenderJob<'_> {
+    /// Draws bands until none is left.
+    fn run(&self, cols: &mut Columns) {
+        loop {
+            let band = self
+                .bands
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .next();
+            let Some(mut t) = band else {
+                break;
+            };
+            let rows = Rect::new(0, t.top, t.stride, t.px.len() as i32 / t.stride.max(1));
+            for r in self.rects {
+                let area = r.intersect(&rows);
+                if !area.is_empty() {
+                    let (drawn, cleared) = repaint(&mut t, self.list, area, cols);
+                    self.drawn.fetch_add(drawn, Ordering::Relaxed);
+                    self.cleared.fetch_add(cleared, Ordering::Relaxed);
+                }
+            }
+        }
+    }
+}
+
+/// The helper thread's side of [`Helper`].
+#[derive(Default)]
+struct HelperShared {
+    state: Mutex<HelperState>,
+    cv: Condvar,
+}
+
+#[derive(Default)]
+struct HelperState {
+    /// The job to draw, taken by the helper.
+    job: Option<JobPtr>,
+    /// The helper is done with the job it took (or none was taken).
+    done: bool,
+    /// Drawing panicked in the helper.
+    panicked: bool,
+    quit: bool,
+}
+
+/// A [`RenderJob`] borrowed by the helper thread.
+#[derive(Clone, Copy)]
+struct JobPtr(*const RenderJob<'static>);
+
+// SAFETY: the job is `Sync`, and `Helper::run` keeps it alive (its
+// borrows included) until the helper is done with it.
+#[allow(unsafe_code)]
+unsafe impl Send for JobPtr {}
+
+/// The second thread drawing large repaints with the main thread.
+struct Helper {
+    shared: Arc<HelperShared>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Helper {
+    /// Starts the helper thread; `None` if the system refuses.
+    fn spawn() -> Option<Self> {
+        let shared = Arc::new(HelperShared::default());
+        let theirs = Arc::clone(&shared);
+        let thread = std::thread::Builder::new()
+            .name("renderer".to_owned())
+            .stack_size(256 * 1024)
+            .spawn(move || helper_main(&theirs));
+        match thread {
+            Ok(thread) => Some(Self {
+                shared,
+                thread: Some(thread),
+            }),
+            Err(e) => {
+                log::warn!("Software renderer: no helper thread ({e}), one thread draws");
+                None
+            }
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HelperState> {
+        self.shared
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Draws `job` on both threads; returns once both are done with it.
+    fn run(&mut self, job: &RenderJob<'_>, cols: &mut Columns) {
+        {
+            let mut st = self.lock();
+            st.job = Some(JobPtr(std::ptr::from_ref(job).cast()));
+            st.done = false;
+        }
+        self.shared.cv.notify_all();
+        /// Waits for the helper to be done with the job, also when drawing
+        /// panics here: the helper reads the job until then.
+        struct Wait<'a>(&'a Helper);
+        impl Drop for Wait<'_> {
+            fn drop(&mut self) {
+                let mut st = self.0.lock();
+                if st.job.take().is_some() {
+                    // not taken yet: every band is drawn, it has nothing to do
+                    st.done = true;
+                }
+                while !st.done {
+                    st = self
+                        .0
+                        .shared
+                        .cv
+                        .wait(st)
+                        .unwrap_or_else(std::sync::PoisonError::into_inner);
+                }
+            }
+        }
+        let wait = Wait(self);
+        job.run(cols);
+        drop(wait);
+        assert!(
+            !self.lock().panicked,
+            "the renderer's helper thread panicked"
+        );
+    }
+}
+
+impl Drop for Helper {
+    fn drop(&mut self) {
+        self.lock().quit = true;
+        self.shared.cv.notify_all();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+/// The helper thread: waits for a job, draws bands of it, says it is done.
+fn helper_main(shared: &HelperShared) {
+    let mut cols = Columns::default();
+    let lock = || {
+        shared
+            .state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    };
+    loop {
+        let job = {
+            let mut st = lock();
+            loop {
+                if st.quit {
+                    return;
+                }
+                if let Some(job) = st.job.take() {
+                    break job;
+                }
+                st = shared
+                    .cv
+                    .wait(st)
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
+            }
+        };
+        let drew = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            #[allow(unsafe_code)]
+            // SAFETY: `Helper::run` keeps the job alive until `done` is set
+            // below (see `JobPtr`).
+            let job = unsafe { &*job.0 };
+            job.run(&mut cols);
+        }));
+        let mut st = lock();
+        st.done = true;
+        st.panicked |= drew.is_err();
+        drop(st);
+        shared.cv.notify_all();
+    }
+}
+
+/// Logs a draw command and its time (the harness's `MISTERSTATION_PERF_DUMP`).
+#[cfg(feature = "perf-stats")]
+fn dump_cmd(cmd: &ListCmd, verts: &[Vertex], clip: Rect, start: Option<u64>) {
+    let tex = cmd.texture.as_ref().map(|t| {
+        (
+            t.width(),
+            t.height(),
+            t.kind() == TextureType::Alpha,
+            t.repeat(),
+            t.linear(),
+            t.is_opaque(),
+        )
+    });
+    log::info!(
+        "perf-dump {:?} {}us clip={:?} bounds={:?} verts={} col={:08x} blend={:?}/{:?} smooth={} tex={:?} v0={:?} v3={:?}",
+        DRAW_PATH.get(),
+        start.map_or(0, |s| (perf_stats::now_ns() - s) / 1000),
+        clip,
+        cmd.bounds,
+        verts.len(),
+        verts[0].col,
+        cmd.src,
+        cmd.dst,
+        cmd.smooth,
+        tex,
+        (verts[0].pos, verts[0].tex),
+        verts.get(3).map(|v| (v.pos, v.tex)),
+    );
+}
+
+/// The pixels of a repainted area that no command drew yet and that are
+/// not cleared yet ([`repaint`]): disjoint rectangles, on the stack.
+struct Pending {
+    rects: [Rect; Pending::MAX],
+    len: usize,
+}
+
+impl Pending {
+    /// Beyond this many rectangles, the pieces left over are cleared at
+    /// once (clearing a pixel no command drew yet, early, is the same).
+    const MAX: usize = 16;
+
+    fn new(area: Rect) -> Self {
+        let mut p = Self {
+            rects: [Rect::default(); Self::MAX],
+            len: 0,
+        };
+        if !area.is_empty() {
+            p.rects[0] = area;
+            p.len = 1;
+        }
+        p
+    }
+
+    fn is_empty(&self) -> bool {
+        self.len == 0
+    }
+
+    /// Removes `r` from the pending pixels, clearing them first when
+    /// `clear` (returns the pixels cleared): each pending rectangle it
+    /// overlaps is replaced by the up to four bands around the overlap.
+    fn remove(&mut self, t: &mut Target<'_>, r: Rect, clear: bool) -> u64 {
+        let mut cleared = 0;
+        let mut i = 0;
+        while i < self.len {
+            let p = self.rects[i];
+            let o = p.intersect(&r);
+            if o.is_empty() {
+                i += 1;
+                continue;
+            }
+            if clear {
+                fill(t, o, 0xFF00_0000);
+                cleared += area(&o);
+            }
+            // this one goes; its bands around `o` are added at the end
+            self.len -= 1;
+            self.rects[i] = self.rects[self.len];
+            let (right, bottom) = (o.x + o.w, o.y + o.h);
+            let bands = [
+                Rect::new(p.x, p.y, p.w, o.y - p.y),
+                Rect::new(p.x, bottom, p.w, p.y + p.h - bottom),
+                Rect::new(p.x, o.y, o.x - p.x, o.h),
+                Rect::new(right, o.y, p.x + p.w - right, o.h),
+            ];
+            for b in bands {
+                if b.is_empty() {
+                    continue;
+                }
+                if self.len < Self::MAX {
+                    self.rects[self.len] = b;
+                    self.len += 1;
+                } else {
+                    fill(t, b, 0xFF00_0000);
+                    cleared += area(&b);
+                }
+            }
+            // (the bands don't overlap `r`: they are skipped when reached)
+        }
+        cleared
+    }
+
+    /// A command writes every pixel of `covered` without reading it: they
+    /// are no longer pending, uncleared.
+    fn cover(&mut self, t: &mut Target<'_>, covered: Rect) -> u64 {
+        self.remove(t, covered, false)
+    }
+
+    /// A command may read the pixels of `r`: the pending ones are cleared.
+    fn clear_in(&mut self, t: &mut Target<'_>, r: Rect) -> u64 {
+        self.remove(t, r, true)
+    }
 }
 
 /// The areas a frame repaints: at most [`DirtyRects::MAX`] rectangles that
@@ -451,80 +941,100 @@ fn diff_rects(prev: &DisplayList, cur: &DisplayList, screen: Rect, dirty: &mut D
     dirty.add(pending);
 }
 
-fn fill(frame: &mut [u32], stride: i32, r: Rect, color: u32) {
+fn fill(t: &mut Target<'_>, r: Rect, color: u32) {
     for y in r.y..r.y + r.h {
-        let start = (y * stride + r.x) as usize;
-        frame[start..start + r.w as usize].fill(color);
+        t.row(y)[r.x as usize..(r.x + r.w) as usize].fill(color);
     }
 }
 
-/// Clears `area` to black except `covered` (a rectangle inside it): the
-/// bands above and below it, and on its left and right.
-fn fill_around(frame: &mut [u32], stride: i32, area: Rect, covered: Rect) {
-    let black = 0xFF00_0000;
-    let (right, bottom) = (covered.x + covered.w, covered.y + covered.h);
-    let (area_right, area_bottom) = (area.x + area.w, area.y + area.h);
-    fill(
-        frame,
-        stride,
-        Rect::new(area.x, area.y, area.w, covered.y - area.y),
-        black,
-    );
-    fill(
-        frame,
-        stride,
-        Rect::new(area.x, bottom, area.w, area_bottom - bottom),
-        black,
-    );
-    fill(
-        frame,
-        stride,
-        Rect::new(area.x, covered.y, covered.x - area.x, covered.h),
-        black,
-    );
-    fill(
-        frame,
-        stride,
-        Rect::new(right, covered.y, area_right - right, covered.h),
-        black,
-    );
+/// The pixels a repaint draws into: rows `top..` of the frame (all of it,
+/// or a band of rows drawn by one thread), `stride` pixels each.
+struct Target<'a> {
+    px: &'a mut [u32],
+    stride: i32,
+    /// The frame row of `px`'s first row.
+    top: i32,
+    /// Nothing is drawn: the mip levels the commands sample are built
+    /// ([`prepare`]).
+    prepare: bool,
 }
 
-fn draw(
-    frame: &mut [u32],
-    stride: i32,
-    clip: Rect,
-    cmd: &ListCmd,
-    v: &[Vertex],
-    cols: &mut Columns,
-) {
-    draw_quads(frame, stride, clip, cmd, v, Some(cols));
+impl<'a> Target<'a> {
+    /// The whole frame, `stride` pixels wide.
+    fn new(px: &'a mut [u32], stride: i32) -> Self {
+        Self {
+            px,
+            stride,
+            top: 0,
+            prepare: false,
+        }
+    }
+
+    /// The pixels of frame row `y`.
+    #[inline(always)]
+    fn row(&mut self, y: i32) -> &mut [u32] {
+        let start = ((y - self.top) * self.stride) as usize;
+        &mut self.px[start..start + self.stride as usize]
+    }
+}
+
+/// Builds the mip levels `cmd` samples where it draws inside `clip`
+/// (`cmd.clip` within the area drawn): what the drawing itself built when
+/// it first needed them, done before, so that drawing only reads the
+/// textures (see [`with_sampler`]). The same quads, footprints and levels
+/// as [`draw_quads`], which this runs without drawing.
+fn prepare(cmd: &ListCmd, v: &[Vertex], clip: Rect) {
+    if cmd.texture.is_none() {
+        return;
+    }
+    let mut t = Target {
+        px: &mut [],
+        stride: 0,
+        top: 0,
+        prepare: true,
+    };
+    draw_quads(&mut t, clip, cmd, v, None);
+}
+
+/// [`prepare`] of each command of `list` drawn over `area`.
+fn prepare_list(list: &DisplayList, area: Rect) {
+    for (cmd, verts) in list.iter() {
+        let clip = cmd.clip.intersect(&area);
+        if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
+            prepare(cmd, verts, clip);
+        }
+    }
+}
+
+fn draw(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, v: &[Vertex], cols: &mut Columns) {
+    draw_quads(t, clip, cmd, v, Some(cols));
 }
 
 /// [`draw`]; `cols: None` keeps every quad on the general pixel loop
 /// (the reference the specialized spans are tested against).
 fn draw_quads(
-    frame: &mut [u32],
-    stride: i32,
+    t: &mut Target<'_>,
     clip: Rect,
     cmd: &ListCmd,
     v: &[Vertex],
     mut cols: Option<&mut Columns>,
 ) {
     match cmd.kind {
+        // (untextured)
+        Primitive::Lines if t.prepare => {}
         Primitive::Lines => {
             for pair in v.as_chunks::<2>().0 {
-                line(frame, stride, clip, cmd, &pair[0], &pair[1]);
+                line(t, clip, cmd, &pair[0], &pair[1]);
             }
         }
         Primitive::TriangleStrip => {
             let mut i = 0;
             while i + 2 < v.len() {
                 if i + 3 < v.len() && is_rect(&v[i..i + 4]) {
-                    rect(frame, stride, clip, cmd, &v[i..i + 4], cols.as_deref_mut());
+                    rect(t, clip, cmd, &v[i..i + 4], cols.as_deref_mut());
                     i += 2;
                 } else {
-                    triangle(frame, stride, clip, cmd, [&v[i], &v[i + 1], &v[i + 2]]);
+                    triangle(t, clip, cmd, [&v[i], &v[i + 1], &v[i + 2]]);
                     i += 1;
                 }
             }
@@ -795,26 +1305,53 @@ fn span(a: f32, b: f32, lo: i32, hi: i32) -> (i32, i32) {
 
 /// Runs `f` with a sampler for the command's texture, picking a mip level
 /// matching `texels_per_pixel`. `None` means untextured (white).
-fn with_sampler<R>(
+///
+/// With `build` (the [`prepare`] pass), only builds the mip level, and `f`
+/// is not run. Otherwise the level was built: drawing reads the textures
+/// without borrowing them (no `RefCell` flag, no `Rc` count changes), so
+/// that the helper thread and the main thread draw from the same textures
+/// at once ([`RenderJob`]).
+// the textures read during a frame (see the unsafe policy, docs/ARCHITECTURE.md)
+#[allow(unsafe_code)]
+fn with_sampler(
     cmd: &ListCmd,
     texels_per_pixel: f32,
-    f: impl FnOnce(Option<&Sampler<'_>>) -> R,
-) -> R {
+    build: bool,
+    f: impl FnOnce(Option<&Sampler<'_>>),
+) {
     let Some(tex) = &cmd.texture else {
-        return f(None);
+        if !build {
+            f(None);
+        }
+        return;
     };
-    let mip: Option<std::rc::Rc<MipLevel>> = tex.mip_for(texels_per_pixel);
-    if let Some(level) = &mip {
-        let s = Sampler {
-            texels: Texels::Rgba(&level.pixels),
-            w: level.width as i32,
-            h: level.height as i32,
-            repeat: tex.repeat(),
-        };
-        return f(Some(&s));
+    if build {
+        drop(tex.mip_for(texels_per_pixel));
+        return;
     }
-    let pixels = tex.pixels();
-    let texels = match &*pixels {
+    let wanted = tex.mip_wanted(texels_per_pixel);
+    if wanted > 0 {
+        // SAFETY: no texture changes while a frame is drawn: the levels
+        // were built by the `prepare` pass, and the texels and levels are
+        // only written between frames (uploads, `clear_mips`), on the main
+        // thread, which is drawing now. A shared view of the vector,
+        // without its borrow flag, is a read of memory no one writes.
+        let mips = unsafe { &*tex.mips.as_ptr() };
+        debug_assert!(!mips.is_empty(), "mip levels not prepared");
+        if let Some(level) = mips.get(wanted - 1).or(mips.last()) {
+            let s = Sampler {
+                texels: Texels::Rgba(&level.pixels),
+                w: level.width as i32,
+                h: level.height as i32,
+                repeat: tex.repeat(),
+            };
+            f(Some(&s));
+            return;
+        }
+    }
+    // SAFETY: as above, the texels are not written while a frame is drawn.
+    let pixels = unsafe { &*tex.pixels.as_ptr() };
+    let texels = match pixels {
         Pixels::Rgba(p) => Texels::Rgba(p),
         Pixels::Alpha(p) => Texels::Alpha(p),
     };
@@ -828,7 +1365,7 @@ fn with_sampler<R>(
         h: tex.height() as i32,
         repeat: tex.repeat(),
     };
-    f(Some(&s))
+    f(Some(&s));
 }
 
 /// An axis-aligned quad, set up for its pixel loops: the pixels it covers
@@ -888,14 +1425,7 @@ impl Quad {
 }
 
 /// `cols: None` draws on the general pixel loop only (see [`draw_quads`]).
-fn rect(
-    frame: &mut [u32],
-    stride: i32,
-    clip: Rect,
-    cmd: &ListCmd,
-    q: &[Vertex],
-    cols: Option<&mut Columns>,
-) {
+fn rect(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, q: &[Vertex], cols: Option<&mut Columns>) {
     let (x0, x1) = (q[0].pos.x, q[2].pos.x);
     let (y0, y1) = (q[0].pos.y, q[1].pos.y);
     let (px0, px1) = span(x0, x1, clip.x, clip.x + clip.w);
@@ -946,7 +1476,7 @@ fn rect(
             && footprint > 1.0
             && footprint < 2.0
     };
-    with_sampler(cmd, footprint, |sampler| {
+    with_sampler(cmd, footprint, t.prepare, |sampler| {
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let fx = 65536.0 * sw;
         let fy = 65536.0 * sh;
@@ -980,9 +1510,9 @@ fn rect(
             sw,
             sh,
         };
-        let fast = cols.is_some_and(|cols| rect_spans(frame, stride, cmd, &quad, sampler, cols));
+        let fast = cols.is_some_and(|cols| rect_spans(t, cmd, &quad, sampler, cols));
         if !fast {
-            rect_general(frame, stride, cmd, &quad, sampler);
+            rect_general(t, cmd, &quad, sampler);
         }
     });
 }
@@ -1012,13 +1542,7 @@ fn on_texel_centers(cmd: &ListCmd, q: &[Vertex], du_dx: f32, dv_dy: f32) -> bool
 
 /// The general pixel loop of [`rect`]: any colors, texture and blend
 /// factors, one texel fetch, modulation and blend per pixel.
-fn rect_general(
-    frame: &mut [u32],
-    stride: i32,
-    cmd: &ListCmd,
-    quad: &Quad,
-    sampler: Option<&Sampler<'_>>,
-) {
+fn rect_general(t: &mut Target<'_>, cmd: &ListCmd, quad: &Quad, sampler: Option<&Sampler<'_>>) {
     let Quad {
         px0,
         px1,
@@ -1034,11 +1558,13 @@ fn rect_general(
         u_step,
         ..
     } = *quad;
+    #[cfg(feature = "perf-stats")]
+    note_path(Timer::General);
     for py in py0..py1 {
         let ty = (py as f32 + 0.5 - y0) / (y1 - y0);
         let v = quad.v(py);
         let v_linear = quad.v_linear(py);
-        let row = &mut frame[(py * stride) as usize..((py + 1) * stride) as usize];
+        let row = t.row(py);
         let (left, right) = (
             lerp_col(colors[0], colors[1], ty),
             lerp_col(colors[2], colors[3], ty),
@@ -1181,28 +1707,6 @@ impl Sources for Gather<'_> {
     }
 }
 
-/// Texels as their bytes (the `GL_LINEAR` rows).
-struct Bytes<'a>(&'a [[u8; 4]]);
-
-impl Sources for Bytes<'_> {
-    #[inline(always)]
-    fn chunk(&mut self) -> [u32; OVER_CHUNK] {
-        let (c, rest) = self
-            .0
-            .split_first_chunk::<OVER_CHUNK>()
-            .expect("a source per pixel");
-        self.0 = rest;
-        c.map(u32::from_ne_bytes)
-    }
-
-    #[inline(always)]
-    fn one(&mut self) -> u32 {
-        let (c, rest) = self.0.split_first().expect("a source per pixel");
-        self.0 = rest;
-        u32::from_ne_bytes(*c)
-    }
-}
-
 /// [`over`] of each source of `src` onto `dst` (a destination pixel is
 /// always opaque), in chunks of [`OVER_CHUNK`] pixels: a chunk of
 /// transparent sources is skipped, a chunk of opaque ones copied, any other
@@ -1213,17 +1717,10 @@ impl Sources for Bytes<'_> {
 /// transparency that dominate drawn frames; not for glyphs (see
 /// [`alpha_span`]).
 #[inline(always)]
-fn over_span(dst: &mut [u32], src: impl Sources) {
-    over_span_tinted(dst, src, |_| {});
-}
-
-/// [`over_span`] of the sources changed by `tint`, a chunk at a time.
-#[inline(always)]
-fn over_span_tinted(dst: &mut [u32], mut src: impl Sources, tint: impl Fn(&mut [u32; OVER_CHUNK])) {
+fn over_span(dst: &mut [u32], mut src: impl Sources) {
     let (chunks, rest) = dst.as_chunks_mut::<OVER_CHUNK>();
     for d in chunks {
-        let mut s = src.chunk();
-        tint(&mut s);
+        let s = src.chunk();
         let all = s.iter().fold(!0u32, |acc, &x| acc & x) >> 24;
         let any = s.iter().fold(0u32, |acc, &x| acc | x) >> 24;
         if any == 0 {
@@ -1237,16 +1734,8 @@ fn over_span_tinted(dst: &mut [u32], mut src: impl Sources, tint: impl Fn(&mut [
             *d = mix(*d, s, s >> 24);
         }
     }
-    if !rest.is_empty() {
-        // (the chunk's other sources are transparent: `tint` keeps them so)
-        let mut s = [0u32; OVER_CHUNK];
-        for x in &mut s[..rest.len()] {
-            *x = src.one();
-        }
-        tint(&mut s);
-        for (d, &s) in rest.iter_mut().zip(&s) {
-            over(d, s);
-        }
+    for d in rest {
+        over(d, src.one());
     }
 }
 
@@ -1264,8 +1753,24 @@ fn argb(c: [u32; 4]) -> u32 {
 /// for a `GL_LINEAR` quad, a screen row each of weights, of the two texel
 /// rows filtered along the row ([`filter_row`](Self::filter_row)) and of
 /// scratch texels.
+/// How the texel columns of a quad's row ([`Columns::fill`]) follow each
+/// other.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Layout {
+    /// Consecutive from this one (a texture drawn at its size, not
+    /// wrapping in the row): the texels are a slice of the texel row.
+    Run(usize),
+    /// Consecutive from this one, wrapping to 0 after the last (a tiled
+    /// texture drawn at its size): slices of the texel row end to end.
+    Tiled(usize),
+    /// Any other (a scaled texture): gathered one by one.
+    Gather,
+}
+
 #[derive(Default)]
 struct Columns {
+    /// The texels of the pixel row being drawn (gathered, tinted).
+    texels: Vec<u32>,
     /// The texel column of each pixel column; for a `GL_LINEAR` quad, its
     /// two taps.
     cols: Vec<u32>,
@@ -1287,21 +1792,55 @@ struct Columns {
 }
 
 impl Columns {
-    /// Fills the columns of the quad's pixels `px0..px1`, and
-    /// returns the first one when they are consecutive (a texture drawn
-    /// at its size, not wrapping in the row): the texels are then a slice
-    /// of the texel row.
-    fn fill(&mut self, sm: &Sampler<'_>, quad: &Quad) -> Option<usize> {
+    /// Fills the columns of the quad's pixels `px0..px1`, and tells how
+    /// they follow each other ([`Layout`]).
+    fn fill(&mut self, sm: &Sampler<'_>, quad: &Quad) -> Layout {
         let n = (quad.px1 - quad.px0) as usize;
         self.cols.clear();
         let mut u = quad.u_start;
-        for _ in 0..n {
-            self.cols.push(sm.wrap(u, sm.w) as u32);
-            u += quad.u_step;
+        if sm.repeat {
+            // `wrap`'s `rem_euclid` (a division) once, then stepped: `x`
+            // stays the texel row's `raw` wrapped, without dividing again
+            // unless a step crosses the texture more than once
+            let w = i64::from(sm.w);
+            let mut raw = (u >> 16) as i32;
+            let mut x = i64::from(raw.rem_euclid(sm.w));
+            for _ in 0..n {
+                debug_assert_eq!(x as i32, sm.wrap(u, sm.w));
+                self.cols.push(x as u32);
+                u += quad.u_step;
+                let next = (u >> 16) as i32;
+                x += i64::from(next) - i64::from(raw);
+                raw = next;
+                if x >= w {
+                    x -= w;
+                } else if x < 0 {
+                    x += w;
+                }
+                if !(0..w).contains(&x) {
+                    x = i64::from(raw.rem_euclid(sm.w));
+                }
+            }
+        } else {
+            for _ in 0..n {
+                self.cols.push(sm.wrap(u, sm.w) as u32);
+                u += quad.u_step;
+            }
         }
-        let consecutive =
-            quad.u_step == 0x1_0000 && self.cols.windows(2).all(|p| p[1] == p[0].wrapping_add(1));
-        consecutive.then_some(self.cols[0] as usize)
+        let first = self.cols[0] as usize;
+        if quad.u_step != 0x1_0000 {
+            Layout::Gather
+        } else if self.cols.windows(2).all(|p| p[1] == p[0].wrapping_add(1)) {
+            Layout::Run(first)
+        } else if self
+            .cols
+            .windows(2)
+            .all(|p| p[1] == p[0] + 1 || (p[1] == 0 && p[0] as i32 == sm.w - 1))
+        {
+            Layout::Tiled(first)
+        } else {
+            Layout::Gather
+        }
     }
 
     /// Fills the `GL_LINEAR` taps of the quad's pixels `px0..px1` (see
@@ -1432,7 +1971,7 @@ fn mul255_channel(x: u8, k: u8) -> u8 {
 /// The texels between the filtered rows `a` and `b` ([`lerp_channel`] by
 /// `w`), then modulated by `tint` ([`mul255_channel`] of each channel by
 /// the same byte of `tint`: the flat color repeated per texel), into
-/// `out`: [`rgba_span`]'s tints over a row computed as contiguous bytes,
+/// `out`: [`simd::tint`]'s tints over a row computed as contiguous bytes,
 /// which the compiler vectorizes (the factors are a row of bytes rather
 /// than one color so that no lane needs shuffling).
 #[inline(always)]
@@ -1459,8 +1998,7 @@ fn lerp_tint_bytes(out: &mut [u8], a: &[u8], b: &[u8], w: u8, tint: Option<&[u8]
 // the unchecked gather (see the unsafe policy, docs/ARCHITECTURE.md)
 #[allow(unsafe_code)]
 fn rect_spans(
-    frame: &mut [u32],
-    stride: i32,
+    t: &mut Target<'_>,
     cmd: &ListCmd,
     quad: &Quad,
     sampler: Option<&Sampler<'_>>,
@@ -1471,8 +2009,9 @@ fn rect_spans(
     }
     let c = quad.colors[0];
     let (x0, x1) = (quad.px0 as usize, quad.px1 as usize);
+    let (frame, stride, top) = (&mut *t.px, t.stride, t.top);
     let row = |py: i32| {
-        let start = (py * stride) as usize;
+        let start = ((py - top) * stride) as usize;
         start + x0..start + x1
     };
     let over_blend = (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
@@ -1481,6 +2020,8 @@ fn rect_spans(
         (Some(_), true) => {}
         // a solid rectangle
         (None, true) => {
+            #[cfg(feature = "perf-stats")]
+            note_path(Timer::Solid);
             let s = argb(c);
             match c[3] {
                 0 => {}
@@ -1491,9 +2032,7 @@ fn rect_spans(
                 }
                 a => {
                     for py in quad.py0..quad.py1 {
-                        for d in &mut frame[row(py)] {
-                            *d = mix(*d, s, a);
-                        }
+                        simd::over_const(&mut frame[row(py)], s, a);
                     }
                 }
             }
@@ -1502,6 +2041,8 @@ fn rect_spans(
         // a solid rectangle with other blend factors (the selected row
         // of a menu: `ONE_MINUS_DST_COLOR, ZERO` then `ONE, ONE`)
         (None, false) if pixels >= SolidBlend::TABLE_PIXELS => {
+            #[cfg(feature = "perf-stats")]
+            note_path(Timer::SolidBlend);
             let table = SolidBlend::new(c, cmd.src, cmd.dst);
             for py in quad.py0..quad.py1 {
                 for d in &mut frame[row(py)] {
@@ -1515,6 +2056,12 @@ fn rect_spans(
     let Some(sm) = sampler else {
         return false;
     };
+    #[cfg(feature = "perf-stats")]
+    note_path(match (&sm.texels, quad.linear) {
+        (Texels::Alpha(_), _) => Timer::Glyph,
+        (Texels::Rgba(_), true) => Timer::ImageLinear,
+        (Texels::Rgba(_), false) => Timer::Image,
+    });
     if quad.linear {
         let p = match sm.texels {
             Texels::Rgba(p) => p,
@@ -1629,48 +2176,97 @@ fn rect_spans(
                     &scratch[..]
                 }
             };
-            over_span(&mut frame[row(py)], Bytes(texels));
+            let px = &mut cols.texels;
+            px.clear();
+            px.extend(texels.iter().map(|t| u32::from_ne_bytes(*t)));
+            simd::over(&mut frame[row(py)], px);
         }
         return true;
     }
-    let first = cols.fill(sm, quad);
+    let layout = cols.fill(sm, quad);
     let (tw, n) = (sm.w as usize, x1 - x0);
-    let tint = match sm.texels {
-        Texels::Rgba(_) => Tint::new(c),
-        Texels::Alpha(_) => Tint::White,
+    let p = match sm.texels {
+        Texels::Rgba(p) => p,
+        Texels::Alpha(p) => {
+            for py in quad.py0..quad.py1 {
+                let ty = sm.wrap(quad.v(py), sm.h) as usize;
+                let dst = &mut frame[row(py)];
+                match layout {
+                    Layout::Run(f) => {
+                        let texels = &p[ty * tw + f..ty * tw + f + n];
+                        alpha_span(dst, texels.iter().copied(), c);
+                    }
+                    Layout::Tiled(_) | Layout::Gather => {
+                        let texels = &p[ty * tw..(ty + 1) * tw];
+                        debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
+                        // SAFETY: every column is `Sampler::wrap`ped (wrapped
+                        // or clamped) to the texture's width `tw`, the length
+                        // of `texels`: no bounds check per texel
+                        let gather = cols
+                            .cols
+                            .iter()
+                            .map(|&x| *unsafe { texels.get_unchecked(x as usize) });
+                        alpha_span(dst, gather, c);
+                    }
+                }
+            }
+            return true;
+        }
     };
+    // `modulate` by the flat color, as texels: `mul255(x, 255)` is x, a
+    // white color changes nothing
+    let tinted = c != [255; 4];
+    let k = argb(c);
+    // opaque texels (an opaque texture's mip levels are opaque too) stay
+    // opaque through an opaque color: `over` is then the texel itself
+    let opaque = c[3] == 255 && cmd.texture.as_ref().is_some_and(|t| t.is_opaque());
+    let put = |dst: &mut [u32], src: &[u32]| {
+        if opaque {
+            dst.copy_from_slice(src);
+        } else {
+            simd::over(dst, src);
+        }
+    };
+    // the texel row whose texels `cols.texels` holds (gathered, tinted):
+    // the next pixel rows of a magnified texture sample it again
+    let mut held = None;
     for py in quad.py0..quad.py1 {
         let ty = sm.wrap(quad.v(py), sm.h) as usize;
         let dst = &mut frame[row(py)];
-        match (&sm.texels, first) {
-            (Texels::Rgba(p), Some(f)) => {
-                let texels = &p[ty * tw + f..ty * tw + f + n];
-                rgba_span(dst, Run(texels), &tint);
+        let texel_row = &p[ty * tw..(ty + 1) * tw];
+        match layout {
+            Layout::Run(f) if !tinted => put(dst, &texel_row[f..f + n]),
+            Layout::Tiled(f) if !tinted => {
+                // the texel row's slices end to end
+                let (mut x, mut from) = (0, f);
+                while x < n {
+                    let len = (tw - from).min(n - x);
+                    put(&mut dst[x..x + len], &texel_row[from..from + len]);
+                    x += len;
+                    from = 0;
+                }
             }
-            (Texels::Rgba(p), None) => {
-                let texels = &p[ty * tw..(ty + 1) * tw];
-                debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
-                let gather = Gather {
-                    cols: &cols.cols,
-                    texels,
-                };
-                rgba_span(dst, gather, &tint);
-            }
-            (Texels::Alpha(p), Some(f)) => {
-                let texels = &p[ty * tw + f..ty * tw + f + n];
-                alpha_span(dst, texels.iter().copied(), c);
-            }
-            (Texels::Alpha(p), None) => {
-                let texels = &p[ty * tw..(ty + 1) * tw];
-                debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
-                // SAFETY: every column is `Sampler::wrap`ped (wrapped or
-                // clamped) to the texture's width `tw`, the length of
-                // `texels`: no bounds check per texel
-                let gather = cols
-                    .cols
-                    .iter()
-                    .map(|&x| *unsafe { texels.get_unchecked(x as usize) });
-                alpha_span(dst, gather, c);
+            _ => {
+                if held != Some(ty) {
+                    let px = &mut cols.texels;
+                    px.clear();
+                    match layout {
+                        Layout::Run(f) => px.extend_from_slice(&texel_row[f..f + n]),
+                        Layout::Tiled(_) | Layout::Gather => {
+                            debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
+                            let gather = Gather {
+                                cols: &cols.cols,
+                                texels: texel_row,
+                            };
+                            px.extend(cols.cols.iter().map(|&x| gather.texel(x)));
+                        }
+                    }
+                    if tinted {
+                        simd::tint(px, k);
+                    }
+                    held = Some(ty);
+                }
+                put(dst, &cols.texels);
             }
         }
     }
@@ -1709,57 +2305,6 @@ impl SolidBlend {
     }
 }
 
-/// What [`modulate`] by a quad's flat color does to its RGBA texels,
-/// decided once per quad.
-enum Tint {
-    /// White: the texels as they are.
-    White,
-    /// White with an opacity: only the alpha changes.
-    Opacity(u32),
-    /// Any other color: [`mul255_channel`] of each byte of a texel by the
-    /// same byte of the color packed like the texels (`0xAARRGGBB`), eight
-    /// texels at a time (vectorized). The same values as [`modulate`] per
-    /// texel, which a table of `mul255` results looked up per channel gave
-    /// before (four loads per texel, which SIMD can't do).
-    Color([u8; 4]),
-}
-
-impl Tint {
-    fn new(c: [u32; 4]) -> Self {
-        if c == [255, 255, 255, 255] {
-            Tint::White
-        } else if c[..3] == [255, 255, 255] {
-            Tint::Opacity(c[3])
-        } else {
-            Tint::Color(argb(c).to_ne_bytes())
-        }
-    }
-}
-
-/// `0xAARRGGBB` texels modulated by the quad's flat color, over `dst`.
-#[inline(always)]
-fn rgba_span(dst: &mut [u32], texels: impl Sources, tint: &Tint) {
-    match tint {
-        Tint::White => over_span(dst, texels),
-        Tint::Opacity(a) => over_span_tinted(dst, texels, |s| {
-            for t in s {
-                *t = (*t & 0x00FF_FFFF) | mul255(*t >> 24, *a) << 24;
-            }
-        }),
-        Tint::Color(k) => over_span_tinted(dst, texels, |s| {
-            for x in s {
-                let b = x.to_ne_bytes();
-                *x = u32::from_ne_bytes([
-                    mul255_channel(b[0], k[0]),
-                    mul255_channel(b[1], k[1]),
-                    mul255_channel(b[2], k[2]),
-                    mul255_channel(b[3], k[3]),
-                ]);
-            }
-        }),
-    }
-}
-
 /// Alpha texels (font glyphs: white with that alpha) modulated by the flat
 /// color `c`, over `dst`. Per pixel, not by [`over_span`]'s chunks: glyph
 /// texels are mostly 0 or 255 in runs shorter than a chunk, where the
@@ -1780,12 +2325,14 @@ fn alpha_span(dst: &mut [u32], texels: impl Iterator<Item = u8>, c: [u32; 4]) {
     }
 }
 
-fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vertex; 3]) {
+fn triangle(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vertex; 3]) {
     let (a, b, c) = (t[0].pos, t[1].pos, t[2].pos);
     let area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
     if area.abs() < 1e-6 {
         return;
     }
+    #[cfg(feature = "perf-stats")]
+    note_path(Timer::Triangle);
     let (x0, x1) = span(
         a.x.min(b.x).min(c.x),
         a.x.max(b.x).max(c.x),
@@ -1815,7 +2362,7 @@ fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vert
             .texture
             .as_ref()
             .is_some_and(|t| t.kind() == TextureType::Alpha || du.max(dv) < 2.0);
-    with_sampler(cmd, du.max(dv), |sampler| {
+    with_sampler(cmd, du.max(dv), target.prepare, |sampler| {
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let inv = 1.0 / area;
         // Top-left fill rule so adjacent triangles don't overlap.
@@ -1831,7 +2378,7 @@ fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vert
         let inside = |w: f32, own: bool| if own { w >= 0.0 } else { w > 0.0 };
         for py in y0..y1 {
             let y = py as f32 + 0.5;
-            let row = &mut frame[(py * stride) as usize..((py + 1) * stride) as usize];
+            let row = target.row(py);
             for px in x0..x1 {
                 let x = px as f32 + 0.5;
                 let w0 = ((c.x - b.x) * (y - b.y) - (c.y - b.y) * (x - b.x)) * inv;
@@ -1872,7 +2419,9 @@ fn triangle(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, t: [&Vert
     });
 }
 
-fn line(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, a: &Vertex, b: &Vertex) {
+fn line(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, a: &Vertex, b: &Vertex) {
+    #[cfg(feature = "perf-stats")]
+    note_path(Timer::Triangle);
     let (mut x, mut y) = (a.pos.x as i32, a.pos.y as i32);
     let (x1, y1) = (b.pos.x as i32, b.pos.y as i32);
     let dx = (x1 - x).abs();
@@ -1882,7 +2431,7 @@ fn line(frame: &mut [u32], stride: i32, clip: Rect, cmd: &ListCmd, a: &Vertex, b
     let c = rgba(a.col);
     loop {
         if x >= clip.x && x < clip.x + clip.w && y >= clip.y && y < clip.y + clip.h {
-            blend(&mut frame[(y * stride + x) as usize], c, cmd.src, cmd.dst);
+            blend(&mut t.row(y)[x as usize], c, cmd.src, cmd.dst);
         }
         if x == x1 && y == y1 {
             break;
@@ -2301,8 +2850,9 @@ mod tests {
             let list = DisplayList::from_cmds(&[cmd]);
             let (cmd, verts) = list.iter().next().unwrap();
             let (mut a, mut b) = (base.clone(), base);
-            draw(&mut a, w, cmd.clip, cmd, verts, &mut fast);
-            draw_quads(&mut b, w, cmd.clip, cmd, verts, None);
+            prepare(cmd, verts, cmd.clip);
+            draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
             assert!(a == b, "quad {i}: {tw}x{th} {verts:?}");
         }
     }
@@ -2618,7 +3168,8 @@ mod tests {
                 1 + rng.below((h - y) as u32) as i32,
             );
             let mut frame: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
-            repaint(&mut frame, w, &list, area, &mut cols);
+            prepare_list(&list, area);
+            repaint(&mut Target::new(&mut frame, w), &list, area, &mut cols);
             for py in area.y..area.y + area.h {
                 for px in area.x..area.x + area.w {
                     let k = (py * w + px) as usize;
@@ -2807,10 +3358,6 @@ mod tests {
                 },
             );
             assert_eq!(got, expected, "{n} {kind} gathered");
-            let bytes: Vec<[u8; 4]> = src.iter().map(|s| s.to_ne_bytes()).collect();
-            let mut got = dst.clone();
-            over_span(&mut got, Bytes(&bytes));
-            assert_eq!(got, expected, "{n} {kind} bytes");
         }
     }
 
@@ -2833,7 +3380,9 @@ mod tests {
                 blend(d, modulate(t, c), Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
             }
             let mut got = base.clone();
-            rgba_span(&mut got, Run(&texels), &Tint::new(c));
+            let mut tinted = texels.clone();
+            simd::tint(&mut tinted, argb(c));
+            simd::over(&mut got, &tinted);
             assert!(got == expected, "{c:?} {n}");
         }
     }
@@ -3061,8 +3610,9 @@ mod tests {
             let list = DisplayList::from_cmds(&[random_quad(&mut rng, w, h)]);
             let (cmd, verts) = list.iter().next().unwrap();
             let (mut a, mut b) = (base.clone(), base);
-            draw(&mut a, w, cmd.clip, cmd, verts, &mut fast);
-            draw_quads(&mut b, w, cmd.clip, cmd, verts, None);
+            prepare(cmd, verts, cmd.clip);
+            draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
             assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
         }
     }
@@ -3162,8 +3712,9 @@ mod tests {
             let list = DisplayList::from_cmds(&[cmd]);
             let (cmd, verts) = list.iter().next().unwrap();
             let (mut a, mut b) = (base.clone(), base);
-            draw(&mut a, w, cmd.clip, cmd, verts, &mut fast);
-            draw_quads(&mut b, w, cmd.clip, cmd, verts, None);
+            prepare(cmd, verts, cmd.clip);
+            draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
             assert!(a == b, "quad {i}: {tw}x{th} {verts:?}");
         }
         assert!(linear > 1000, "{linear} linear quads");
@@ -3651,6 +4202,59 @@ mod tests {
     }
 
     #[test]
+    fn bands_and_the_helper_thread_draw_the_whole_repaint() {
+        let (w, h) = (1280, 720);
+        // disjoint, as `DirtyRects` gives them
+        let rects = [
+            Rect::new(0, 0, w, 300),
+            Rect::new(37, 300, 801, 333),
+            Rect::new(1200, 650, 80, 70),
+        ];
+        let bounds = rects[1..].iter().fold(rects[0], |b, r| b.union(r));
+        let inside = |x: i32, y: i32| {
+            rects
+                .iter()
+                .any(|r| x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h)
+        };
+        const UNTOUCHED: u32 = 0x1234_5678;
+        let mut helper = Helper::spawn().expect("the helper thread");
+        let mut cols = Columns::default();
+        for (name, list) in bench_scenes() {
+            let full = rasterize(&list, w, h);
+            for rows in [1, 7, band_rows(w), h] {
+                for threads in [1, 2] {
+                    let mut frame = vec![UNTOUCHED; (w * h) as usize];
+                    for &r in &rects {
+                        prepare_list(&list, r);
+                    }
+                    let job = RenderJob {
+                        list: &list,
+                        rects: &rects,
+                        bands: Mutex::new(Bands::new(&mut frame, w, bounds, rows)),
+                        drawn: AtomicU64::new(0),
+                        cleared: AtomicU64::new(0),
+                    };
+                    if threads == 2 {
+                        helper.run(&job, &mut cols);
+                    } else {
+                        job.run(&mut cols);
+                    }
+                    for y in 0..h {
+                        for x in 0..w {
+                            let i = (y * w + x) as usize;
+                            let want = if inside(x, y) { full[i] } else { UNTOUCHED };
+                            assert!(
+                                frame[i] == want,
+                                "{name}: {rows} rows, {threads} threads, ({x}, {y})"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
     fn rasterize_recorded_sees_what_was_drawn_so_far() {
         setup(8, 8);
         fill(0.0, 0.0, 8.0, 8.0, 0x102030FF);
@@ -3856,7 +4460,8 @@ mod tests {
                     for (i, (cmd, verts)) in list.iter().enumerate() {
                         let cols = (k == 1).then_some(&mut cols);
                         let start = std::time::Instant::now();
-                        draw_quads(frame, w, cmd.clip, cmd, verts, cols);
+                        prepare(cmd, verts, cmd.clip);
+                        draw_quads(&mut Target::new(frame, w), cmd.clip, cmd, verts, cols);
                         let t = start.elapsed().as_secs_f64() * 1000.0 / f64::from(n);
                         layers[i][k] += t;
                         times[k] += t;

@@ -740,18 +740,8 @@ impl Texture {
     /// footprints a few ulps below a power of two from 8 up (see
     /// `texture_data::reduce`).
     pub fn mip_for(&self, texels_per_pixel: f32) -> Option<Rc<MipLevel>> {
-        // also NaN (a degenerate quad): the base level
-        let minified = texels_per_pixel >= 2.0;
-        // (a released texture is only drawn by a GPU backend)
-        if !self.linear || self.kind != TextureType::Rgba || !minified || self.released.get() {
-            return None;
-        }
-        let reduction = self.full.get().2 as usize;
-        let wanted = (mip_exponent(texels_per_pixel) as usize)
-            .min(12)
-            .saturating_sub(reduction);
+        let wanted = self.mip_wanted(texels_per_pixel);
         if wanted == 0 {
-            // the texels held are the level wanted
             return None;
         }
         let mut mips = self.mips.borrow_mut();
@@ -783,6 +773,24 @@ impl Texture {
         // blurred at larger sizes. The wanted level is returned, the
         // smallest one when the chain ends before it.
         mips.get(wanted - 1).or(mips.last()).cloned()
+    }
+
+    /// The level of this texture's own chain [`mip_for`](Self::mip_for)
+    /// samples at `texels_per_pixel`, 0 for the texels held: the level
+    /// returned is the one at this index minus one in the levels built, or
+    /// the last one when the chain ends before it.
+    pub(crate) fn mip_wanted(&self, texels_per_pixel: f32) -> usize {
+        // also NaN (a degenerate quad): the base level
+        let minified = texels_per_pixel >= 2.0;
+        // (a released texture is only drawn by a GPU backend)
+        if !self.linear || self.kind != TextureType::Rgba || !minified || self.released.get() {
+            return 0;
+        }
+        let reduction = self.full.get().2 as usize;
+        // (0: the texels held are the level wanted)
+        (mip_exponent(texels_per_pixel) as usize)
+            .min(12)
+            .saturating_sub(reduction)
     }
 
     /// Drops the mip levels (the texels changed), uncounting them.

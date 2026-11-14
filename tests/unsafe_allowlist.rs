@@ -37,6 +37,7 @@ const ALLOWED: &[&str] = &[
     "src/core/input_manager/tests.rs",
     "src/core/perf_stats.rs",
     "src/core/renderer/software.rs",
+    "src/core/renderer/software/simd.rs",
     "src/core/resources/font.rs",
     "src/core/sys/ifaddrs.rs",
     "src/core/sys/ioctl.rs",
