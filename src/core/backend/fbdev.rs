@@ -666,6 +666,13 @@ mod device {
             if self.vsync {
                 let start = std::time::Instant::now();
                 let result = fb::wait_for_vsync(&self.fd, 0);
+                #[cfg(feature = "perf-stats")]
+                if crate::core::perf_stats::timing() {
+                    crate::core::perf_stats::add_time(
+                        crate::core::perf_stats::Timer::Vsync,
+                        start.elapsed().as_nanos() as u64,
+                    );
+                }
                 match self.waits.record(result, start.elapsed()) {
                     VsyncWait::Synced => self.synced = true,
                     VsyncWait::NotSynced => {}
@@ -675,9 +682,18 @@ mod device {
                     }
                 }
             }
+            #[cfg(feature = "perf-stats")]
+            let blit_start = std::time::Instant::now();
             let dst = visible(&mut self.map, self.origin, self.blitter.memory_size());
             for &dirty in rects {
                 self.blitter.blit(frame, width, height, dirty, dst);
+            }
+            #[cfg(feature = "perf-stats")]
+            if crate::core::perf_stats::timing() {
+                crate::core::perf_stats::add_time(
+                    crate::core::perf_stats::Timer::Blit,
+                    blit_start.elapsed().as_nanos() as u64,
+                );
             }
         }
 

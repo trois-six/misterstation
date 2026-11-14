@@ -13,6 +13,12 @@
 //!   cleared, drew and presented, and the texture memory (`MaxVRAM`
 //!   accounting, sampled every [`VRAM_SAMPLE_FRAMES`] frames).
 //!
+//! * With `MISTERSTATION_PERF_TIMERS` set as well, wall-clock timers of the
+//!   software renderer's work ([`Timer`]): the frame, the comparison of the
+//!   display lists, the clearing, each kind of pixel loop, the wait for the
+//!   vertical blank and the copy to the framebuffer (a clock read per draw
+//!   command: off by default).
+//!
 //! The log is kept in a preallocated buffer and written in large chunks
 //! (and at exit), so the harness neither allocates per frame nor adds a
 //! write per frame; the analyzer ignores the log file's own I/O.
@@ -23,7 +29,7 @@ use std::alloc::{GlobalAlloc, Layout, System};
 use std::cell::{Cell, RefCell};
 use std::fs::File;
 use std::io::Write;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 
 /// Environment variable naming the frame log.
 pub const LOG_ENV: &str = "MISTERSTATION_PERF_LOG";
@@ -101,6 +107,75 @@ unsafe impl GlobalAlloc for CountingAlloc {
     }
 }
 
+/// Environment variable turning the renderer's [`Timer`]s on.
+pub const TIMERS_ENV: &str = "MISTERSTATION_PERF_TIMERS";
+
+/// What the software renderer's wall-clock time goes to (summed over the
+/// threads drawing a frame).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Timer {
+    /// `render_list`, from the comparison to the end of the present.
+    Frame,
+    /// The comparison of the display lists.
+    Diff,
+    /// Clearing the dirty areas.
+    Clear,
+    /// Untextured rectangles blended over.
+    Solid,
+    /// Untextured rectangles with other blend factors.
+    SolidBlend,
+    /// Alpha textures (glyphs).
+    Glyph,
+    /// RGBA textures sampled nearest (or from a mip level).
+    Image,
+    /// RGBA textures sampled with `GL_LINEAR`.
+    ImageLinear,
+    /// The general pixel loop.
+    General,
+    /// Rotated quads, triangles and lines.
+    Triangle,
+    /// The wait for the vertical blank.
+    Vsync,
+    /// The copy to the display.
+    Blit,
+}
+
+impl Timer {
+    const COUNT: usize = 12;
+}
+
+static TIMING: AtomicBool = AtomicBool::new(false);
+/// `MISTERSTATION_PERF_DUMP=n`: the draw commands of every `n`-th frame
+/// are logged with their timers (0: none).
+static DUMP_EVERY: AtomicU64 = AtomicU64::new(0);
+static DUMPING: AtomicBool = AtomicBool::new(false);
+static FRAME: AtomicU64 = AtomicU64::new(0);
+
+/// Whether the draw commands of this frame are logged (see
+/// [`DUMP_EVERY`]).
+#[inline]
+pub fn dumping() -> bool {
+    DUMPING.load(Ordering::Relaxed)
+}
+static TIMERS: [AtomicU64; Timer::COUNT] = [const { AtomicU64::new(0) }; Timer::COUNT];
+
+/// Whether the renderer's [`Timer`]s are on.
+#[inline]
+pub fn timing() -> bool {
+    TIMING.load(Ordering::Relaxed)
+}
+
+/// Monotonic nanoseconds, for the [`Timer`]s.
+pub fn now_ns() -> u64 {
+    let ts = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+    ts.tv_sec as u64 * 1_000_000_000 + ts.tv_nsec as u64
+}
+
+/// Adds `ns` nanoseconds to `timer`.
+pub fn add_time(timer: Timer, ns: u64) {
+    TIMERS[timer as usize].fetch_add(ns, Ordering::Relaxed);
+}
+
 /// Heap counters: (allocations, bytes allocated, frees, live bytes, peak
 /// live bytes).
 pub fn heap() -> (u64, u64, u64, usize, usize) {
@@ -125,6 +200,7 @@ struct Raster {
 #[derive(Default)]
 struct Acc {
     frames: u64,
+    timers: [u64; Timer::COUNT],
     cpu_thread: u64,
     cpu_proc: u64,
     instr: u64,
@@ -223,6 +299,15 @@ pub fn init() {
         return;
     };
     let perf_fd = open_instruction_counter();
+    TIMING.store(std::env::var_os(TIMERS_ENV).is_some(), Ordering::Relaxed);
+    let every = std::env::var("MISTERSTATION_PERF_DUMP")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    DUMP_EVERY.store(every, Ordering::Relaxed);
+    if every > 0 {
+        TIMING.store(true, Ordering::Relaxed);
+    }
     let start = clock_us(rustix::time::ClockId::Realtime);
     let _ = writeln!(
         file,
@@ -230,7 +315,8 @@ pub fn init() {
          # one line per presented frame, idle frames summed over {LINE_US} us\n\
          # columns t_us thread_cpu_us proc_cpu_us instr allocs alloc_bytes frees live_bytes \
          peak_bytes cmds verts cleared_px drawn_px presented_px tex_vram_bytes font_vram_bytes \
-         tex_total_bytes texel_bytes frames",
+         tex_total_bytes texel_bytes frames frame_us diff_us clear_us solid_us solid_blend_us \
+         glyph_us image_us image_linear_us general_us triangle_us vsync_us blit_us",
         if perf_fd >= 0 { "yes" } else { "no" }
     );
     let (allocs, bytes, frees, _, _) = heap();
@@ -277,6 +363,12 @@ pub fn software_frame(cleared: u64, drawn: u64, presented: u64) {
 /// loop can run tens of thousands of frames per second). Counters are sums
 /// over the line's `frames`.
 pub fn frame_end(cmds: usize, verts: usize) {
+    let n = FRAME.fetch_add(1, Ordering::Relaxed) + 1;
+    let every = DUMP_EVERY.load(Ordering::Relaxed);
+    if dumping() {
+        log::info!("perf-dump end of frame {}", n - 1);
+    }
+    DUMPING.store(every > 0 && n.is_multiple_of(every), Ordering::Relaxed);
     let raster = RASTER.with(|r| r.replace(Raster::default()));
     LOG.with(|l| {
         let mut l = l.borrow_mut();
@@ -299,6 +391,9 @@ pub fn frame_end(cmds: usize, verts: usize) {
         a.raster.cleared += raster.cleared;
         a.raster.drawn += raster.drawn;
         a.raster.presented += raster.presented;
+        for (acc, t) in a.timers.iter_mut().zip(&TIMERS) {
+            *acc += t.swap(0, Ordering::Relaxed);
+        }
         log.frame += 1;
         if raster.presented > 0 || log.frame == 1 || t - log.last_line_us >= LINE_US {
             let a = std::mem::take(&mut log.acc);
@@ -322,6 +417,12 @@ pub fn frame_end(cmds: usize, verts: usize) {
                 log.vram[3],
                 a.frames,
             );
+            // the timers, in microseconds
+            log.buf.pop();
+            for t in a.timers {
+                let _ = write!(log.buf, "\t{}", t / 1000);
+            }
+            log.buf.push(b'\n');
             log.last_line_us = t;
         }
         if log.frame % VRAM_SAMPLE_FRAMES == 1 {
