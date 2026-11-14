@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T14:26:54Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T17:00:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -56,14 +56,55 @@ changes, storyboard playback).
 | A Batocera-only attribute on a node ES reads (`subset`, `ifSubset`, `if`, `lang`, `region`, `tinyScreen`, `verticalScreen`, `ifHelpPrompts`, `ifCheevos`, `ifArch`, `ifNotArch`, `appliesTo`, `importProperties`, `defaultView` / `defaultTransition` on `<theme>`, `extraTransition*` on `<view>`, `extra="static"`) | `batocera` |
 | ES rejects a construct Batocera accepts: missing include, element without `name`, element type or property of Batocera's map (storyboard, item template, shader, child element included), pair written as one number, HTML color or binding in a COLOR | `batocera` (re-parse) |
 | ES rejects anything else (unknown type or property Batocera does not know either, bad color, XML error...) | `retropie`: ES's error |
-| Batocera-only views (`menu`, `screen`, `splash`, `gamecarousel`) or root elements (`<customView>`, `<subset>`) alone | `retropie` (ES ignores them: "dual" themes render as in ES) |
+| Batocera-only constructs ES silently ignores (next table) alone | `retropie` (ES ignores them: "dual" themes render as in ES); **`batocera` in MiSTer mode** |
+
+In MiSTer mode (the MiSTer FPGA frontend, `mister::framebuffer::is_mister`)
+`auto` becomes `DialectSetting::AutoAny` (`DialectSetting::on_mister`,
+applied by `es_main::install_theme_environment`): owner's decision of
+2026-11-14, "in MiSTer mode we must be compatible with, and detect,
+whether a theme is a Batocera theme or a plain ES theme". MiSTer users
+install Batocera themes, and a Batocera theme whose Batocera parts ES
+merely ignores must behave as on Batocera. The owner's NeoGeo cabinet
+theme (format version 4 system files including a common file of format
+version 7, which includes a file theming the `menu` view, with
+`./art/sounds/$system.mp3` theme music) loses its theme music and its
+`menu` view in the strict parse. NeoGeo's system files also give their
+`video` extras a `path`, a property ES rejects, which `auto` detects
+everywhere; a dual theme without such a construct is only caught by the
+MiSTer-mode signals. Every signal of the first table counts, plus the
+constructs ES ignores:
+
+| Signal (MiSTer mode only) | Where the strict parse meets it |
+|---|---|
+| An included file of `<formatVersion>` 7 or more (ES reads only the root file's) | `parseIncludes`, after loading the include |
+| A Batocera-only view: `menu`, `screen`, `splash`, `gamecarousel` (Batocera's `sSupportedViews`) | `parseViews`, a view name ES skips |
+| A root element `<customView>` or `<subset>` | `parseViews`' walk of the root's children |
+| A Batocera-only feature: `gamecarousel`, `manufacturer` | `parseFeatures`, a feature ES skips |
+| `<variable name="..." value="..."/>` in `<variables>` | `parseVariables` |
+| An undefined `${...}` variable only Batocera defines: `lang`, `region`, `currentPath`, `themePath`, `root`, `cheevos.username`, `global.*`, `screen.*`, `settings.*`, `subset.*`, `system.*` other than ES's `system.name`, `system.theme`, `system.fullName` | `resolvePlaceholders`, on a miss only |
+| Batocera's `resolveSystemVariable` forms `$system`, `$language`, `$country` in a property or include path | `parseElement`, `parseIncludes`, after `${}` substitution |
+| A `sound` element named `bgsound` or `directory` (the system view's theme music, which only Batocera plays; ES reads `launch`, `back`, `menuOpen`) | `parseView` |
+
+Outside MiSTer mode `auto` is unchanged: on a RetroPie or plain ES
+installation (ES-replacement mode) every theme ES loads keeps ES's parse,
+dual themes included; on a Batocera installation `auto` is `batocera` (next
+paragraph). Pure ES themes stay `retropie` in MiSTer mode: RetroPie's
+carbon and the reference test's crafted and random themes give the same
+result with `AutoAny` as with ES (`tests/es_reference_theme.rs`), and
+ES's own variables, an undefined variable of another name, ES's sounds,
+unknown views and features do not count.
 
 Detection runs inside the strict parse: it only checks the attribute list
 of the nodes ES visits anyway and classifies ES's own errors, so a
-RetroPie theme pays no extra pass and no allocation. A Batocera theme below
-version 7 pays one strict parse aborted at its first Batocera construct;
-the root file is then remembered (`clear_dialect_cache`, also called by
-`set_environment`) so the other systems sharing it skip that parse.
+RetroPie theme pays no extra pass and no allocation. The MiSTer-mode
+signals are tested where ES's parse already is (the root's children ES
+walks to find its views, the view and feature names it skips, the
+`${...}` misses, the property text it has just substituted): a few string
+comparisons, no allocation and no extra file read, and none of them is
+evaluated outside MiSTer mode. A Batocera theme below version 7 pays one
+strict parse aborted at its first Batocera construct; the root file is then
+remembered (`clear_dialect_cache`, also called by `set_environment`) so the
+other systems sharing it skip that parse.
 
 On a Batocera installation `auto` is `batocera` for every theme
 (`DialectSetting::on_installation`, owner's decision: Batocera's behavior
@@ -363,9 +404,12 @@ and `default_view` (see the [integration pass](batocera-integration.md)).
 `cargo test` runs the dialect's characterization tests
 (`theme_data/batocera/tests.rs` and each module's tests: expression
 language with Batocera's own self-tests, bindings, storyboards, colors,
-environment). The reference test (`tests/es_reference_theme.rs`) compares
-the strict dialect with ES on carbon, crafted and random themes, and checks
-that `auto` keeps every theme ES loads in the `retropie` dialect with the
+environment; `mister_mode_detects_dual_batocera_themes` with a synthetic
+theme laid out like the NeoGeo theme, whose license forbids sharing it,
+and each MiSTer-mode signal alone). The reference test
+(`tests/es_reference_theme.rs`) compares the strict dialect with ES on
+carbon, crafted and random themes, and checks that `auto`, and `auto` in
+MiSTer mode, keep every theme ES loads in the `retropie` dialect with the
 same result; only themes ES rejects for a Batocera construct, and the
 fixtures written for Batocera (`batocera-*.xml`), switch dialect, as
 documented deviations. With `BATOCERA_CARBON_DIR` set to a checkout of

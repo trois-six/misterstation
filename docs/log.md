@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-14
+* **Update**: [Batocera theme notes](porting/batocera-theme.md) "Dialect selection": in MiSTer mode `auto` also classifies as Batocera's the themes showing a Batocera-only construct ES ignores (views, root elements, an included format version 7, variables, `$system` paths, theme music), owner's decision of 2026-11-14; [decisions](research/decisions.md) "Theme extensions" and [MiSTer guide](MISTER.md) (themes on MiSTer) and [Batocera theme format](research/batocera/theme-format.md) §2.1 updated.
 * **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.3 and §6: step 2's prototype core built and simulated (board test pending), the bandwidth at 1080p, the open questions answered (install way, `sys_top` change, vsync interrupt, copy into `/dev/mem`).
 * **Update**: [video notes](porting/core-video.md) "Performance": the FFmpeg build at 1920x1080 on the DE10-Nano with a Batocera cabinet theme (system video, video view, menu), against the build without FFmpeg.
 * **Update**: [video notes](porting/core-video.md) "FFmpeg player": the FFmpeg shim's uninitialized input channel layout, freed by `av_channel_layout_copy` (the FFmpeg build's SIGSEGV on the DE10-Nano), fixed.

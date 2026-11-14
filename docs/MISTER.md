@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T15:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T17:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -311,6 +311,15 @@ uses RetroPie names, platforms and themes (`nes`, `megadrive`,
 `pcengine`, `c64`, `arcade`, ...), so themes such as carbon apply. Slots
 come from the Zaparoo catalog[^zaparoo-catalog][^mrext-systems]. Atari ST
 uses Main's own `tos_mgl_load` slots (`s0` floppy A, `s2` ACSI)[^main-st].
+
+Themes: RetroPie themes and Batocera themes both work. With the
+`ThemeDialect` setting at `auto` (the default), a theme showing any
+Batocera-only construct, including the ones ES silently ignores (a `menu`
+view, `<customView>`, an included file of format version 7, `$system`
+theme music...), is parsed as a Batocera theme on MiSTer, and a plain ES
+theme such as carbon keeps ES's parse; forcing `ThemeDialect` to
+`batocera` is not needed (see the
+[dialect selection](porting/batocera-theme.md)).
 
 Game drives (Batocera's merged drives): a system's games are those of its
 `<path>` and of its `folder=` names on the merged USB drives and the

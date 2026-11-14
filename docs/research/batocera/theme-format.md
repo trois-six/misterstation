@@ -4,7 +4,7 @@ title: "Batocera theme format extensions: specification against RetroPie ES"
 description: "Every theme-format difference between Batocera's EmulationStation and RetroPie ES d9efd746 (parsing, variables, includes, filters, subsets, views, elements, properties, bindings, storyboards, menus, effects), with Batocera's implementation sites, the conflicts with RetroPie semantics and a lean design that keeps RetroPie themes rendering exactly as in ES."
 tags: [research, batocera, theme, specification, performance, software-renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-01T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T17:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -141,7 +141,7 @@ Recommended model (details in section 2):
 | `<formatVersion>` of the root file is 7 or more | `batocera` | B documents 7 as "the current version for batocera-emulationstation" and switches to in-document-order parsing above 6 (`B:ThemeData.cpp:1442 parseTheme`); R's current version is 6 and R never wrote 7 into a theme |
 | The strict R parse throws on a construct B accepts (unknown element type or property that is in B's element map, missing include, element without `name`, unparsable color...) | `batocera` (re-parse) | A theme R rejects cannot be a working RetroPie theme |
 | A Batocera-only attribute on a node R visits: `subset`, `ifSubset`, `if`, `lang`, `region`, `tinyScreen`, `verticalScreen`, `ifHelpPrompts`, `ifCheevos`, `ifArch`, `ifNotArch`, `appliesTo`, `importProperties`, `defaultView`/`defaultTransition` on `<theme>`, `extraTransition*` on `<view>`, `extra="static"` | `batocera` (re-parse) | R ignores these attributes; such a theme is written for B (R would, for example, apply every colorset at once) |
-| Batocera-only *views* (`menu`, `screen`, `splash`, `gamecarousel`) or root elements (`<customView>`, `<subset>`) alone in a file R loads fine | stays `retropie` in `auto` | R ignores unknown views, so "dual" themes render in ES exactly as R draws them; keeping `retropie` keeps that promise (user can force `batocera`) |
+| Batocera-only *views* (`menu`, `screen`, `splash`, `gamecarousel`) or root elements (`<customView>`, `<subset>`) alone in a file R loads fine | stays `retropie` in `auto` | R ignores unknown views, so "dual" themes render in ES exactly as R draws them; keeping `retropie` keeps that promise (user can force `batocera`). Owner's decision of 2026-11-14: in MiSTer mode they select `batocera`, with the other constructs R ignores (see the [dialect selection](../../porting/batocera-theme.md)) |
 
 `ThemeDialect` defaults to `auto` (the table). The decision is cached per
 root theme file path, so a single-root Batocera theme set used by 90 systems
