@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T12:00:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -180,8 +180,9 @@ thread-local in the port (window, renderer, view controller...), so tests
 are isolated; a few are process-wide: the settings, the home and exe
 paths, the `PowerSaver` statics, the quit request, the log level and file,
 the audio device and factory, the volume control, the MAME names, the
-installation kind (`core::installation`, with the loaded `batocera.conf`) and the
-queue of events pushed from other threads.
+installation kind (`core::installation`, with the loaded `batocera.conf`), the
+queue of events pushed from other threads and the game drives merged for
+the session (`app::mister::game_drives`).
 
 * A test that reads or changes that state takes the test lock first:
   `let _lock = crate::core::test_lock::lock();` (also exposed as
@@ -203,6 +204,19 @@ queue of events pushed from other threads.
 * A shared worker that outlives tests (the libVLC cleanup worker) must
   survive a panicking task: a write to guarded state made with no owner
   panics.
+* The refresh event (`power_saver::push_refresh_event`), which ends the
+  main loop's wait, is pushed by any test's workers and belongs to the
+  test holding the lock: on the thread of a test that does not hold it,
+  `take_refresh_event` and `take_refresh_wake` take nothing and
+  `refresh_fd` is `None`, so the frames of the other tests never take the
+  wake-up a locked test waits for. A locked test still sees the other
+  tests' pushes (early wake-ups) and loops until its own condition holds,
+  taking each wake-up as the main loop does: the descriptor
+  (`take_refresh_wake`), then the event. The release of the lock restores
+  the pending flag with a matching descriptor.
+* Child processes forked by parallel tests share the test's open files
+  until their `exec` closes the descriptors (close-on-exec): a test that
+  releases a `flock` and takes it again waits for the copies to close.
 * New process-wide state gets the same treatment: `assert_held` in its
   writers, `assert_read` in its readers when tests depend on its value,
   and a snapshot in `src/core/test_lock.rs`.
