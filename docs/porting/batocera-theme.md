@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T22:29:08Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -88,7 +88,8 @@ constructs ES ignores:
 Outside MiSTer mode `auto` is unchanged: on a RetroPie or plain ES
 installation (ES-replacement mode) every theme ES loads keeps ES's parse,
 dual themes included; on a Batocera installation `auto` is `batocera` (next
-paragraph). Pure ES themes stay `retropie` in MiSTer mode: RetroPie's
+paragraph). The owner confirmed on 2026-11-14 that the extended
+detection stays MiSTer-only. Pure ES themes stay `retropie` in MiSTer mode: RetroPie's
 carbon and the reference test's crafted and random themes give the same
 result with `AutoAny` as with ES (`tests/es_reference_theme.rs`), and
 ES's own variables, an undefined variable of another name, ES's sounds,

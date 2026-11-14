@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-14
+* **Update**: [Batocera theme notes](porting/batocera-theme.md) "Dialect selection": the owner confirmed that the detection of Batocera-only constructs ES ignores stays MiSTer-only (ES-replacement mode keeps ES's parse).
 * **Update**: [Batocera theme notes](porting/batocera-theme.md) "Dialect selection": in MiSTer mode `auto` also classifies as Batocera's the themes showing a Batocera-only construct ES ignores (views, root elements, an included format version 7, variables, `$system` paths, theme music), owner's decision of 2026-11-14; [decisions](research/decisions.md) "Theme extensions" and [MiSTer guide](MISTER.md) (themes on MiSTer) and [Batocera theme format](research/batocera/theme-format.md) §2.1 updated.
 * **Update**: [native backend notes](porting/backend-native.md) "Memory traffic": the software renderer's opaque video textures, textures' alpha runs, flat texels, hidden layers and layer cache, measured on the DE10-Nano with the owner's NeoGeo cabinet home and carbon; why a band is not copied to the framebuffer while in the cache (VSync).
 * **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.1 "Memory traffic": before and after at 1920x1080 (NeoGeo home 19.8 -> 24.1 frames per second, carousel 17.5 -> 26.7), what remains and what the FPGA layers still remove.
