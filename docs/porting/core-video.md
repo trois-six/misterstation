@@ -459,6 +459,28 @@ pass). The DE10-Nano (no `sdl`) keeps its 48 kHz client of the native
 writer thread, whose saturated sum costs the same order per sample. The
 sync's cost is in "Audio and picture sync".
 
+Measured on the DE10-Nano (2026-11-14, FFmpeg build with `perf-stats`,
+software renderer at 1920x1080 on the framebuffer, a Batocera cabinet
+theme (NeoGeo) whose system view plays a video in a 912x672 box and
+whose video view plays the scraped snaps, screensaver `random video`).
+CPU is the process's, in percent of one core (two cores: 200 %); frame
+times are `render_list`'s (both renderer threads drawing):
+
+| Screen | CPU | Frames shown per s | Frame ms (median / p90) |
+|---|---|---|---|
+| System carousel, system video playing | 150 % | 19.6 | 46 / 48 |
+| Carousel scrolling (one move per 1.5 s) | 153 % | 14.8 | 46 / 96 |
+| Game list (video view), snap playing | 144 % | 28.8 | 31 / 31 |
+| Game list scrolling (one move per 2.5 s, snaps restarting) | 78 % | 12.1 | 31 / 48 |
+| Main menu open | 6 % | 0.4 | 12 / 12 |
+
+The same scenario with the build without FFmpeg (snapshots instead of
+videos): 4.5 % (carousel), 50 % (carousel scrolling), 7 % (game list),
+12 % (game list scrolling), 6 % (menu). The renderer's time goes to
+the scaled images (the video texture and the full-screen background:
+37 to 56 ms of the two threads per frame), the wait for the vertical
+blank (6 to 10 ms) and the copy to the framebuffer (5 ms).
+
 ## Preserved quirks
 
 | Quirk | Where |

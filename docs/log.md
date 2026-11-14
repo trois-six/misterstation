@@ -2,6 +2,7 @@
 
 ## 2026-11-14
 * **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.3 and §6: step 2's prototype core built and simulated (board test pending), the bandwidth at 1080p, the open questions answered (install way, `sys_top` change, vsync interrupt, copy into `/dev/mem`).
+* **Update**: [video notes](porting/core-video.md) "Performance": the FFmpeg build at 1920x1080 on the DE10-Nano with a Batocera cabinet theme (system video, video view, menu), against the build without FFmpeg.
 * **Update**: [video notes](porting/core-video.md) "FFmpeg player": the FFmpeg shim's uninitialized input channel layout, freed by `av_channel_layout_copy` (the FFmpeg build's SIGSEGV on the DE10-Nano), fixed.
 * **Update**: [resources notes](porting/core-resources.md) "Performance", font atlases: a glyph growing its atlas was uploaded with the bitmap of the last glyph rendered again (an "a" drawn as a "7" at 1080 lines), fixed.
 * **Update**: [MiSTer guide](MISTER.md) "Starting and stopping": the launcher's `MS_DIR`, `MS_BIN`, `MS_ARGS`, and the `--home` it passes.
