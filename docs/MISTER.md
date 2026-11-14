@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T13:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -140,9 +140,13 @@ the OSD).
 menu core. A width or height below 120, or above the output size, falls
 back to the output size. Main scales by the largest integer factor that
 fits, and centers the result. The stride is `(w * bpp + 15) & ~15`[^main-video].
-The default policy, `Resolution::Auto { 640, 480 }`, takes the largest
-`console / n` that fits: 1080p gives 640x360, 720p gives 640x360, and
-1024x768 gives 512x384. The result is always an exact integer scale.
+The default policy, `Resolution::Auto { 960, 540 }`, takes the largest
+`console / n` that fits: 1080p gives 960x540, 720p gives 640x360, and
+1024x768 gives 512x384. It was `{ 640, 480 }` (1080p at 640x360, scale 3)
+until the NEON and two-core renderer made 960x540 smooth on the DE10-Nano
+(carousel at 56 frames per second). The default goes to 1920x1080 once
+the FPGA layers make it smooth too (the owner's decision of 2026-11-14,
+see the [FPGA acceleration study](research/mister-fpga-acceleration.md)). The result is always an exact integer scale.
 
 The driver's `setup_fb_info` with `8888` places red, green and blue at bits
 0, 8 and 16. `rb = 1` swaps red and blue. With MiSTerStation's `rb = 1`,

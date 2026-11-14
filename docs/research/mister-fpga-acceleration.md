@@ -4,7 +4,7 @@ title: "FPGA acceleration on the DE10-Nano"
 description: "How MiSTerStation could replace the MiSTer menu core with its own core that composes layers at scanout and converts and scales video in the FPGA, what Main_MiSTer, the Template's sys framework and the MiSTer kernel allow, and the order of work."
 tags: [research, mister, fpga, de10-nano, video, ffmpeg, scaler, roadmap]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T13:00:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/7912f7693a2328ef5b53ac83be74d5c99b932a47", title: "Main_MiSTer at 7912f76 (user_io.cpp is_menu, fpga_io.cpp fpga_load_rbf, video.cpp video_fb_enable and FB_ADDR, shmem.cpp)" }
   - { id: template, resource: "https://github.com/MiSTer-devel/Template_MiSTer/tree/e901a9fa6548f4eb024619357b89d48be94fd9f8", title: "Template_MiSTer at e901a9f (sys/sys_top.v, sys/ascal.vhd, sys/sysmem.sv, sys/alsa.sv, sys/osd.v)" }
@@ -167,7 +167,8 @@ frames per second**; the NEON and two-core work makes 960x540 (scale 2)
 smooth today (carousel at 56 frames per second, menu opening at most
 45 ms), and 1080p usable at about 15 frames per second for full-screen
 animations, with game lists and menus at the key repeat's pace. The
-defaults are unchanged (640x360, scale 3).
+default became 960x540 (scale 2 on 1080p) on 2026-11-14, the owner's
+decision; it goes to 1920x1080 once the FPGA layers make it smooth.
 
 ## 3.2 Video in the FPGA: YUV to RGB and scaling, in its own layer
 
