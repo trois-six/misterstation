@@ -4,7 +4,7 @@ title: Batocera notifications, busy popup, UI-thread queue and splash screens
 description: How MiSTerStation adds Batocera's stacked toasts, async progress cards, GuiLoading busy popup, post-to-UI-thread queue with its main-loop wake-up, and themable loading and launch splash screens, with their costs and the differences from Batocera.
 tags: [batocera, window, notifications, power-saver, splash, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T12:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -60,7 +60,14 @@ messages, new progress cards) is behind one mutex, like Batocera's
   polling, no timer.
 * `window::update` first reads the flag (one atomic load); only when set
   does it take the lock, drain the descriptor and run the functions in
-  order, then accept the toasts and cards. Functions posted for a
+  order, then accept the toasts and cards.
+* Port bug fixed: the frame took the refresh event's flag, then drained
+  the descriptor. A push landing between the two set the flag again and
+  signalled the descriptor, and the drain took that wake-up: the event
+  stayed pending without a wake-up, every later push was coalesced into
+  it, and the main loop slept through the posted work until an input or
+  its timeout. The descriptor is now signalled again after the drain when
+  the flag is set (one atomic load more per taken event). Functions posted for a
   component (`post_for`) are dropped by `unregister_posted_functions`.
 * Posted functions must be `Send`: Batocera's closures capturing
   `FileData*` become closures carrying a path or an id, resolved on the UI

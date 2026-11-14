@@ -430,9 +430,24 @@ pub fn take_refresh_event() -> bool {
     }
     #[cfg(target_os = "linux")]
     if let Some(fd) = REFRESH_FD.get() {
-        let _ = fd.take();
+        drain_keeping_pending(fd);
     }
     true
+}
+
+/// Drains the wake descriptor, then signals it again if an event is
+/// pending: a push between the taking of the flag and the drain set the
+/// flag again and signalled the descriptor, and the drain took that
+/// wake-up. Left pending without a wake-up, the event would end no wait,
+/// and every later push would be coalesced into it: the main loop would
+/// sleep through the posted work until an input or its timeout. (Port
+/// bug fixed.)
+#[cfg(target_os = "linux")]
+fn drain_keeping_pending(fd: &super::sys::EventFd) {
+    let _ = fd.take();
+    if REFRESH_PENDING.load(Ordering::Acquire) {
+        fd.signal();
+    }
 }
 
 /// The statics, saved and restored by the test lock.
@@ -702,5 +717,33 @@ mod tests {
         assert!(!take_refresh_event());
         assert_eq!(HOOK_CALLS.load(Ordering::SeqCst), 1);
         set_refresh_hook(None);
+    }
+
+    /// A push landing while the frame takes the event (between the taking
+    /// of the flag and the drain of the descriptor) still wakes the next
+    /// wait.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_push_during_the_take_keeps_its_wake_up() {
+        let _lock = test_lock::lock();
+        // no push from the workers of other tests (none while disabled)
+        settings::set_string("PowerSaverMode", "disabled");
+        init();
+        enable_refresh_events();
+        while take_refresh_wake() {}
+        while take_refresh_event() {}
+        let fd = refresh_eventfd().unwrap();
+        let readable = || crate::core::sys::poll_in(fd, 0).unwrap();
+        // the frame took the flag; the push sets it and signals...
+        REFRESH_PENDING.store(true, Ordering::SeqCst);
+        fd.signal();
+        // ...before the frame drains the descriptor
+        drain_keeping_pending(fd);
+        assert!(readable(), "the wait ends");
+        assert!(take_refresh_wake());
+        assert!(take_refresh_event());
+        // nothing pushed meanwhile: drained for good
+        drain_keeping_pending(fd);
+        assert!(!readable());
     }
 }
