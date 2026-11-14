@@ -86,6 +86,13 @@ impl FramePacer {
         self.t0_us
     }
 
+    /// How early a frame is taken (the UI's frame interval, see
+    /// `frame_us`).
+    #[cfg(test)]
+    pub fn lead_us(&self) -> i64 {
+        self.frame_us
+    }
+
     /// The playback position at `now_us`, once started.
     pub fn clock_us(&self, now_us: i64) -> Option<i64> {
         self.t0_us.map(|t0| now_us - t0)

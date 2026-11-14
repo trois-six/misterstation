@@ -677,8 +677,17 @@ mod tests {
         }
         let blue_at = blue_at.expect("no blue frame");
         assert_eq!(blue_at, 1_000_000);
+        // taken at most one UI frame early (the pacer's lead, measured
+        // from this loop's 5 ms sleeps, longer on a loaded machine), so
+        // that it is seen at its time: the sleep since does not always
+        // make up for it
         let clock = s.clock_us().unwrap();
-        assert!(clock >= 1_000_000, "shown early: {clock}");
+        let lead = lock(&s.state).pacer.lead_us();
+        assert!(lead <= 40_000, "lead: {lead}");
+        assert!(
+            clock + lead >= 1_000_000,
+            "shown early: {clock} (lead {lead})"
+        );
 
         // runs to the end, then waits for a restart
         while s.phase() != Phase::Ended && Instant::now() < deadline {
