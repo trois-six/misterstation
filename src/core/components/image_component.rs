@@ -2640,10 +2640,12 @@ mod tests {
             // the first draw starts the load and draws nothing, unless the
             // loader thread finished between the request and the draw's
             // own check (a busy machine can schedule it first): then it
-            // is laid out and drawn at once
+            // is laid out and drawn at once (that frame is taken here,
+            // so the frame compared below draws the image once)
             img.render(&Transform::IDENTITY);
+            let first = rec.frame();
             if img.is_async_pending() {
-                assert!(rec.frame().is_empty());
+                assert!(first.is_empty());
                 if update {
                     wait_for(&mut img, true, |img| !img.is_async_pending());
                 } else {
