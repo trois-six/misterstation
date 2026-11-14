@@ -174,7 +174,11 @@ int ms_video_enable_audio(ms_video* v, int out_rate)
 			return -1;
 	}
 	AVChannelLayout stereo = AV_CHANNEL_LAYOUT_STEREO;
-	AVChannelLayout in_layout;
+	/* zeroed: av_channel_layout_copy uninits its destination first, which
+	 * frees the map of a stack layout whose garbage reads as a custom
+	 * order (a SIGSEGV in free on the decoder thread, depending on what
+	 * the stack held). */
+	AVChannelLayout in_layout = { 0 };
 	if (v->adec->ch_layout.order == AV_CHANNEL_ORDER_UNSPEC)
 		av_channel_layout_default(&in_layout, v->adec->ch_layout.nb_channels);
 	else if (av_channel_layout_copy(&in_layout, &v->adec->ch_layout) < 0)

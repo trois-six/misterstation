@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T10:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T15:30:00Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -256,6 +256,18 @@ configuration as ES builds that file.
   Rust side does not depend on FFmpeg's struct layouts (which change
   between major versions); `build.rs` compiles it with the `cc` crate
   against the FFmpeg headers it finds.
+
+  Our bug fixed (2026-11-14, seen on the DE10-Nano with a Batocera theme
+  whose system view and screensaver play videos with sound): the shim's
+  input channel layout (`ms_video_enable_audio`) was an uninitialized
+  stack variable handed to `av_channel_layout_copy`, which uninits its
+  destination first: when the stack's garbage read as a custom order
+  (`AV_CHANNEL_ORDER_CUSTOM`), FFmpeg freed the garbage map pointer and
+  the decoder thread died in `free` (SIGSEGV, exit 139), a few seconds
+  after the theme loaded or at the screensaver's first video. It is
+  zeroed now; `enabling_the_sound_over_a_dirty_stack` fills the stack
+  with that order before enabling the sound (glibc aborts on the old
+  code).
 
 ### Audio and picture sync
 

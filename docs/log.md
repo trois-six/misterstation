@@ -2,6 +2,7 @@
 
 ## 2026-11-14
 * **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.3 and §6: step 2's prototype core built and simulated (board test pending), the bandwidth at 1080p, the open questions answered (install way, `sys_top` change, vsync interrupt, copy into `/dev/mem`).
+* **Update**: [video notes](porting/core-video.md) "FFmpeg player": the FFmpeg shim's uninitialized input channel layout, freed by `av_channel_layout_copy` (the FFmpeg build's SIGSEGV on the DE10-Nano), fixed.
 * **Update**: [MiSTer guide](MISTER.md) "Testing on the device": `scripts/mister-ssh-keyboard.py`, a keyboard over SSH for a board without a keyboard or pad.
 * **Update**: [MiSTer guide](MISTER.md) "Resolution and pixel layout", [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.1: the default resolution policy is `Auto { 960, 540 }` (1080p at 960x540, scale 2), and goes to 1920x1080 once the FPGA layers make it smooth.
 * **Update**: [native backend notes](porting/backend-native.md) "NEON kernels, deferred clears, bands and the helper thread": the software renderer's NEON assembly kernels, nearest loops, deferred clears, prepare pass, bands drawn by the main thread and one helper thread, measured on the DE10-Nano; "NEON intrinsics" no longer listed as not done.

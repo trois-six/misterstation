@@ -833,6 +833,30 @@ mod tests {
     /// Decode and conversion cost per picture of the clip in
     /// `MS_VIDEO_BENCH` (single-threaded decoding, with this target's
     /// scaler and loop-filter settings):
+    /// Fills the stack below the caller with words reading as FFmpeg's
+    /// `AV_CHANNEL_ORDER_CUSTOM` (2): an uninitialized `AVChannelLayout`
+    /// there is a custom layout whose map pointer is garbage.
+    #[inline(never)]
+    fn poison_stack() {
+        let words = [2u32; 8192];
+        std::hint::black_box(&words);
+    }
+
+    /// The shim's input layout is zeroed before `av_channel_layout_copy`,
+    /// which uninits (frees the map of) its destination first: on the
+    /// DE10-Nano the stack's garbage crashed the decoder thread in `free`
+    /// (SIGSEGV) when a video with sound opened.
+    #[test]
+    fn enabling_the_sound_over_a_dirty_stack() {
+        let path = fixture("red_blue_64x48.mp4");
+        for _ in 0..4 {
+            let mut media = Media::open(&path, 1, SKIP_LOOP_FILTER, SWS_FLAGS).expect("open");
+            assert_ne!(media.info().has_audio, 0);
+            poison_stack();
+            assert!(media.enable_audio(audio_out::RATE));
+        }
+    }
+
     /// `MS_VIDEO_BENCH=clip.mp4 cargo test --release --features ffmpeg
     /// bench_decode -- --ignored --nocapture`.
     #[test]
