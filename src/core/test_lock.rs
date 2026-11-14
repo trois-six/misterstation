@@ -5,7 +5,8 @@
 //! threads read them too, or because ES keeps them in statics: the
 //! settings, the home and exe paths, the `PowerSaver` statics, the quit
 //! request, the log level and file, the audio device, the installation kind, the volume control,
-//! the MAME names and the queue of events pushed from other threads.
+//! the MAME names, the queue of events pushed from other threads and the
+//! game drives merged for the session.
 //!
 //! In test builds every mutation of that state calls [`assert_held`] and
 //! the reads of the settings, paths, `PowerSaver` and quit mode call
@@ -58,6 +59,7 @@ mod imp {
     use std::sync::{Condvar, Mutex, PoisonError};
     use std::thread::{self, ThreadId};
 
+    use crate::app::mister::game_drives;
     use crate::core::utils::file_system_util;
     use crate::core::{audio, input_manager, installation, log, platform, power_saver, settings};
 
@@ -79,6 +81,7 @@ mod imp {
         log: log::TestState,
         audio: audio::TestState,
         installation: installation::TestState,
+        game_drives: Vec<String>,
     }
 
     impl Snapshot {
@@ -91,6 +94,7 @@ mod imp {
                 log: log::test_state(),
                 audio: audio::test_state(),
                 installation: installation::test_state(),
+                game_drives: game_drives::test_state(),
             }
         }
 
@@ -102,6 +106,7 @@ mod imp {
             log::restore_test_state(self.log);
             audio::restore_test_state(self.audio);
             installation::restore_test_state(self.installation);
+            game_drives::restore_test_state(self.game_drives);
             crate::core::system_conf::reset_conf();
             input_manager::clear_thread_events();
         }

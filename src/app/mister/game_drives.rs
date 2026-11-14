@@ -49,6 +49,7 @@ use std::sync::{Mutex, PoisonError};
 use super::fs_probe;
 use super::mounts::{self, MountEntry};
 use super::paths;
+use crate::core::test_lock;
 
 /// The choices file, under `~/.emulationstation`.
 pub const CHOICES_FILE: &str = "game_drives.cfg";
@@ -251,6 +252,7 @@ pub fn remember(id: &str, choice: Choice) -> io::Result<()> {
 /// again, it is asked about again. A drive ignored for good stays
 /// ignored. Returns whether a merge was forgotten.
 pub fn forget_merge(layout: &Layout, source: &str) -> io::Result<bool> {
+    test_lock::assert_held("game_drives::forget_merge");
     let mut forgotten = {
         let mut merged = session_merged();
         let before = merged.len();
@@ -270,7 +272,8 @@ pub fn forget_merge(layout: &Layout, source: &str) -> io::Result<bool> {
 }
 
 /// The drives merged without an id (Batocera's YES / NO box): their
-/// device, until they are unplugged.
+/// device, until they are unplugged. Process-wide (the drives are looked
+/// at on a worker): guarded by the test lock in tests.
 static SESSION_MERGED: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
 fn session_merged() -> std::sync::MutexGuard<'static, Vec<String>> {
@@ -281,6 +284,7 @@ fn session_merged() -> std::sync::MutexGuard<'static, Vec<String>> {
 
 /// Merges the drive of `source` (`/dev/sda1`) until it is unplugged.
 pub fn merge_for_session(source: &str) {
+    test_lock::assert_held("game_drives::merge_for_session");
     let mut merged = session_merged();
     if !merged.iter().any(|s| s == source) {
         merged.push(source.to_owned());
@@ -289,12 +293,25 @@ pub fn merge_for_session(source: &str) {
 
 /// Whether the drive of `source` was merged for this session.
 pub fn is_merged_for_session(source: &str) -> bool {
+    test_lock::assert_read("game_drives::is_merged_for_session");
     session_merged().iter().any(|s| s == source)
 }
 
 /// Forgets the session merges of the devices not in `mounted` (unplugged).
 pub fn forget_unmounted(mounted: &[&str]) {
+    test_lock::assert_held("game_drives::forget_unmounted");
     session_merged().retain(|s| mounted.contains(&s.as_str()));
+}
+
+/// The session merges, saved and restored by the test lock.
+#[cfg(test)]
+pub(crate) fn test_state() -> Vec<String> {
+    session_merged().clone()
+}
+
+#[cfg(test)]
+pub(crate) fn restore_test_state(merged: Vec<String>) {
+    *session_merged() = merged;
 }
 
 /// A USB drive `usbmount` mounted on `/media/usbN`.
@@ -782,6 +799,8 @@ mod tests {
 
     #[test]
     fn session_merges_and_no_storage() {
+        // the session merges are process-wide
+        let _lock = crate::core::test_lock::lock();
         let (_t, l) = fake();
         mkdir(&l.media.join("usb1/games/NES"));
         let fat = path_text(&l.fat);
