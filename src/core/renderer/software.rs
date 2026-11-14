@@ -16,16 +16,18 @@
 
 use super::effects::{self, ScreenEffectRegion};
 use super::{
-    Backend, Blend, DisplayList, DrawCmd, ListCmd, Pixels, Primitive, Rect, Swap, TextureType,
-    Vertex,
+    AlphaRuns, Backend, Blend, DisplayList, DrawCmd, ListCmd, Pixels, Primitive, Rect, Swap,
+    TextureType, Vertex,
 };
 use crate::core::math::{self, Vec2};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
+mod layer_cache;
 mod simd;
 #[cfg(feature = "perf-stats")]
 use crate::core::perf_stats::{self, Timer};
+use layer_cache::{LayerCache, Pieces};
 pub(crate) use simd::copy_pixels;
 
 #[cfg(feature = "perf-stats")]
@@ -117,6 +119,13 @@ pub struct SoftwareBackend {
     helper: Option<Helper>,
     /// The helper could not be started: frames are drawn by one thread.
     no_helper: bool,
+    /// The layers under an animation, kept while it runs.
+    layers: LayerCache,
+    /// Frames drawn (the prepare pass's frame numbers).
+    frames: u64,
+    /// Tests: the band height and the repaint size drawn by two threads.
+    #[cfg(test)]
+    test_bands: Option<(i32, u64)>,
 }
 
 impl SoftwareBackend {
@@ -134,6 +143,10 @@ impl SoftwareBackend {
             cols: Columns::default(),
             helper: None,
             no_helper: false,
+            layers: LayerCache::default(),
+            frames: 0,
+            #[cfg(test)]
+            test_bands: None,
         }
     }
 
@@ -154,43 +167,53 @@ impl Backend for SoftwareBackend {
         let frame_start = timer_start();
         let screen = Rect::new(0, 0, self.width, self.height);
         let mut dirty = DirtyRects::default();
-        if force {
+        let prefix = if force {
             dirty.add(screen);
+            None
         } else {
             #[cfg(feature = "perf-stats")]
             let t = timer_start();
-            diff_rects(prev, list, screen, &mut dirty);
+            let prefix = diff_rects(prev, list, screen, &mut dirty);
             #[cfg(feature = "perf-stats")]
             timer_end(t, Timer::Diff);
-        }
+            Some(prefix)
+        };
         if !self.effects_dirty.is_empty() {
             dirty.add(self.effects_dirty.intersect(&screen));
             self.effects_dirty = Rect::default();
         }
         self.last_swap = Swap::Unchanged;
+        // the pieces drawn: the dirty rectangles, cut where the layer cache
+        // holds part of them
+        let mut pieces = Pieces::default();
+        let cache = self
+            .layers
+            .plan(list, prefix, dirty.rects(), &mut pieces, self.frame.len());
         if !dirty.is_empty() {
+            self.frames += 1;
             for &area in dirty.rects() {
-                prepare_list(list, area);
+                prepare_frame(list, area, self.frames);
             }
             // what lies between the rectangles is unchanged: a surface may
             // present their bounding box (one present per frame, as
             // before) or only them
             let bounds = dirty.bounds();
             let pixels: u64 = dirty.rects().iter().map(area).sum();
-            let rows = band_rows(self.width);
-            let job = RenderJob {
+            let (rows, parallel) = (band_rows(self.width), parallel_pixels());
+            #[cfg(test)]
+            let (rows, parallel) = self.test_bands.unwrap_or((rows, parallel));
+            let job = RenderJob::new(
                 list,
-                rects: dirty.rects(),
-                bands: Mutex::new(Bands::new(&mut self.frame, self.width, bounds, rows)),
-                drawn: AtomicU64::new(0),
-                cleared: AtomicU64::new(0),
-            };
-            if pixels >= parallel_pixels() && self.helper.is_none() && !self.no_helper {
+                pieces.rects(),
+                pieces.bases(),
+                Bands::new(&mut self.frame, cache, self.width, bounds, rows),
+            );
+            if pixels >= parallel && self.helper.is_none() && !self.no_helper {
                 self.helper = Helper::spawn();
                 self.no_helper = self.helper.is_none();
             }
             match &mut self.helper {
-                Some(helper) if pixels >= parallel_pixels() => helper.run(&job, &mut self.cols),
+                Some(helper) if pixels >= parallel => helper.run(&job, &mut self.cols),
                 _ => job.run(&mut self.cols),
             }
             #[cfg(feature = "perf-stats")]
@@ -200,6 +223,11 @@ impl Backend for SoftwareBackend {
                 let cleared = job.cleared.load(Ordering::Relaxed);
                 crate::core::perf_stats::software_frame(cleared, drawn, area);
             }
+            let (capture_ns, copy_ns) = (
+                job.capture_ns.load(Ordering::Relaxed),
+                job.copy_ns.load(Ordering::Relaxed),
+            );
+            self.layers.done(&pieces, capture_ns, copy_ns);
             if self.effects.is_empty() || self.surface_fuses {
                 self.surface.present_rects(
                     &self.frame,
@@ -339,10 +367,46 @@ pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
     buf
 }
 
-/// Clears `dirty` and replays the commands of `list` over it. Returns the
-/// pixels drawn (draw-command bounds clipped to `dirty`, an upper bound)
-/// and cleared, for the `perf-stats` frame log.
-fn repaint(t: &mut Target<'_>, list: &DisplayList, dirty: Rect, cols: &mut Columns) -> (u64, u64) {
+/// What a band's repaint of a dirty rectangle does with the layer cache
+/// ([`LayerCache`]): the first `n` commands of the list are the cached
+/// layers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Base {
+    /// Every command is drawn (no cache).
+    Draw,
+    /// Every command is drawn; the pixels the first `n` give (over black)
+    /// are copied into the cache on the way.
+    Capture(usize),
+    /// The pixels the first `n` commands give are copied from the cache;
+    /// the others are drawn over them.
+    Copy(usize),
+}
+
+/// What [`repaint`] did, for the `perf-stats` frame log and the layer
+/// cache's choice.
+#[derive(Debug, Default, Clone, Copy)]
+struct Painted {
+    /// Pixels drawn (draw-command bounds clipped to the area, an upper
+    /// bound) and cleared.
+    drawn: u64,
+    cleared: u64,
+    /// Nanoseconds spent on the cached layers: drawing them
+    /// ([`Base::Capture`], the copy into the cache left out) or copying
+    /// them ([`Base::Copy`]).
+    base_ns: u64,
+}
+
+/// Clears `dirty` and replays the commands of `list` over it, the first
+/// ones taken from or saved into `cache` (the cache's rows of `t`, empty
+/// with [`Base::Draw`]) as `base` says.
+fn repaint(
+    t: &mut Target<'_>,
+    list: &DisplayList,
+    dirty: Rect,
+    cols: &mut Columns,
+    base: Base,
+    cache: &mut [u32],
+) -> Painted {
     // The dirty area is cleared to black before the commands are replayed
     // over it, except where the first command drawing a pixel writes it
     // opaque (a background, or the two backgrounds of adjacent systems
@@ -350,14 +414,45 @@ fn repaint(t: &mut Target<'_>, list: &DisplayList, dirty: Rect, cols: &mut Colum
     // `pending` holds the pixels no command has drawn yet; each is cleared
     // just before the first command that may read it.
     let mut pending = Pending::new(dirty);
-    let (mut drawn, mut cleared) = (0u64, 0u64);
-    for (cmd, verts) in list.iter() {
+    let mut out = Painted::default();
+    let mut capture = None;
+    // what the commands before the last one covering the area with opaque
+    // pixels draw there doesn't show: they are skipped (a saved cache
+    // needs the commands before the save point)
+    let below = match base {
+        Base::Capture(n) => n,
+        Base::Draw | Base::Copy(_) => list.cmds().len(),
+    };
+    let mut first = covering(list, dirty, below);
+    match base {
+        Base::Draw => {}
+        Base::Capture(n) => capture = Some((n, std::time::Instant::now())),
+        Base::Copy(n) if first < n => {
+            // the cache holds what the first `n` commands draw there over
+            // black: nothing is pending past them
+            let start = std::time::Instant::now();
+            copy_rows(cache, t, dirty, true);
+            out.base_ns = start.elapsed().as_nanos() as u64;
+            pending = Pending::new(Rect::default());
+            first = n;
+        }
+        // a later command covers the cached layers
+        Base::Copy(_) => {}
+    }
+    for (i, (cmd, verts)) in list.iter().enumerate().skip(first) {
+        if let Some((n, start)) = capture
+            && i == n
+        {
+            out.base_ns = start.elapsed().as_nanos() as u64;
+            out.cleared += save_base(t, &mut pending, dirty, cache);
+            capture = None;
+        }
         let clip = cmd.clip.intersect(&dirty);
         if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
             if !pending.is_empty() {
                 #[cfg(feature = "perf-stats")]
                 let tm = timer_start();
-                cleared += match layer(cmd, verts, dirty) {
+                out.cleared += match layer(cmd, verts, dirty) {
                     // draws nothing there (an adjacent system's background
                     // seen through its clip): the next command decides
                     Layer::Empty => 0,
@@ -368,7 +463,7 @@ fn repaint(t: &mut Target<'_>, list: &DisplayList, dirty: Rect, cols: &mut Colum
                 timer_end(tm, Timer::Clear);
             }
             let r = cmd.bounds.intersect(&clip);
-            drawn += (r.w as u64) * (r.h as u64);
+            out.drawn += (r.w as u64) * (r.h as u64);
             #[cfg(feature = "perf-stats")]
             let tm = timer_start();
             draw(t, clip, cmd, verts, cols);
@@ -381,13 +476,58 @@ fn repaint(t: &mut Target<'_>, list: &DisplayList, dirty: Rect, cols: &mut Colum
             }
         }
     }
+    if let Some((_, start)) = capture {
+        // every command is a cached layer
+        out.base_ns = start.elapsed().as_nanos() as u64;
+        out.cleared += save_base(t, &mut pending, dirty, cache);
+    }
     // nothing drawn there: black
     #[cfg(feature = "perf-stats")]
     let tm = timer_start();
-    cleared += pending.clear_in(t, dirty);
+    out.cleared += pending.clear_in(t, dirty);
     #[cfg(feature = "perf-stats")]
     timer_end(tm, Timer::Clear);
-    (drawn, cleared)
+    out
+}
+
+/// The last of the first `below` commands of `list` that writes every
+/// pixel of `area` with a value that doesn't depend on what is under it
+/// ([`Layer::Opaque`] over the whole area), or 0: drawing from there gives
+/// the area's pixels.
+fn covering(list: &DisplayList, area: Rect, below: usize) -> usize {
+    let cmds = &list.cmds()[..below];
+    cmds.iter()
+        .rposition(|cmd| {
+            cmd.bounds.intersect(&area) == area
+                && cmd.clip.intersect(&area) == area
+                && layer(cmd, list.verts(cmd), area) == Layer::Opaque(area)
+        })
+        .unwrap_or(0)
+}
+
+/// Copies the `area` pixels between `t` and `cache` (the cache's rows of
+/// `t`, laid out as them): into `t` when `to_target`, else into the cache.
+fn copy_rows(cache: &mut [u32], t: &mut Target<'_>, area: Rect, to_target: bool) {
+    let (x0, x1) = (area.x as usize, (area.x + area.w) as usize);
+    for y in area.y..area.y + area.h {
+        let start = ((y - t.top) * t.stride) as usize;
+        let c = &mut cache[start + x0..start + x1];
+        let row = &mut t.row(y)[x0..x1];
+        if to_target {
+            row.copy_from_slice(c);
+        } else {
+            c.copy_from_slice(row);
+        }
+    }
+}
+
+/// The cached layers of `area` are drawn: the pixels none of them drew are
+/// cleared (black, as under them), then the area is copied into the cache.
+/// Returns the pixels cleared.
+fn save_base(t: &mut Target<'_>, pending: &mut Pending, area: Rect, cache: &mut [u32]) -> u64 {
+    let cleared = pending.clear_in(t, area);
+    copy_rows(cache, t, area, false);
+    cleared
 }
 
 // ---------------------------------------------------------------------------
@@ -459,10 +599,13 @@ fn perf_knob(name: &'static str, default: u64) -> u64 {
 }
 
 /// The rows of a repaint cut into bands, handed out top to bottom, each
-/// one a [`Target`] of its own rows (disjoint slices of the frame).
+/// one a [`Target`] of its own rows (disjoint slices of the frame) with
+/// the same rows of the layer cache (empty without one).
 struct Bands<'a> {
     /// The rows not handed out yet, from `top` to `end`.
     rest: &'a mut [u32],
+    /// The same rows of the layer cache (empty without one).
+    cache: &'a mut [u32],
     top: i32,
     end: i32,
     rows: i32,
@@ -470,12 +613,25 @@ struct Bands<'a> {
 }
 
 impl<'a> Bands<'a> {
-    /// The rows of `bounds` in bands of `rows` rows.
-    fn new(frame: &'a mut [u32], stride: i32, bounds: Rect, rows: i32) -> Self {
+    /// The rows of `bounds` in bands of `rows` rows; `cache` is empty or
+    /// laid out as `frame`.
+    fn new(
+        frame: &'a mut [u32],
+        cache: &'a mut [u32],
+        stride: i32,
+        bounds: Rect,
+        rows: i32,
+    ) -> Self {
         let (top, end) = (bounds.y, bounds.y + bounds.h);
-        let rest = &mut frame[(top * stride) as usize..(end * stride) as usize];
+        let range = (top * stride) as usize..(end * stride) as usize;
+        let cache = if cache.is_empty() {
+            cache
+        } else {
+            &mut cache[range.clone()]
+        };
         Self {
-            rest,
+            rest: &mut frame[range],
+            cache,
             top,
             end,
             rows,
@@ -483,13 +639,17 @@ impl<'a> Bands<'a> {
         }
     }
 
-    fn next(&mut self) -> Option<Target<'a>> {
+    fn next(&mut self) -> Option<(Target<'a>, &'a mut [u32])> {
         if self.top >= self.end {
             return None;
         }
         let h = self.rows.min(self.end - self.top);
-        let (band, rest) = std::mem::take(&mut self.rest).split_at_mut((h * self.stride) as usize);
+        let n = (h * self.stride) as usize;
+        let (band, rest) = std::mem::take(&mut self.rest).split_at_mut(n);
         self.rest = rest;
+        let cache = std::mem::take(&mut self.cache);
+        let (cache_band, cache_rest) = cache.split_at_mut(n.min(cache.len()));
+        self.cache = cache_rest;
         let t = Target {
             px: band,
             stride: self.stride,
@@ -497,7 +657,7 @@ impl<'a> Bands<'a> {
             prepare: false,
         };
         self.top += h;
-        Some(t)
+        Some((t, cache_band))
     }
 }
 
@@ -506,10 +666,17 @@ impl<'a> Bands<'a> {
 struct RenderJob<'a> {
     list: &'a DisplayList,
     rects: &'a [Rect],
+    /// What each rectangle does with the layer cache (`rects.len()` of
+    /// them).
+    bases: &'a [Base],
     bands: Mutex<Bands<'a>>,
     /// The harness's counters ([`repaint`]'s return).
     drawn: AtomicU64,
     cleared: AtomicU64,
+    /// Time the bands spent drawing the layers they saved into the
+    /// layer cache, and copying them from it ([`Painted`]).
+    capture_ns: AtomicU64,
+    copy_ns: AtomicU64,
 }
 
 // SAFETY: the display list (`Rc` textures with `Cell` and `RefCell` state)
@@ -523,7 +690,21 @@ struct RenderJob<'a> {
 #[allow(unsafe_code)]
 unsafe impl Sync for RenderJob<'_> {}
 
-impl RenderJob<'_> {
+impl<'a> RenderJob<'a> {
+    fn new(list: &'a DisplayList, rects: &'a [Rect], bases: &'a [Base], bands: Bands<'a>) -> Self {
+        debug_assert_eq!(rects.len(), bases.len());
+        Self {
+            list,
+            rects,
+            bases,
+            bands: Mutex::new(bands),
+            drawn: AtomicU64::new(0),
+            cleared: AtomicU64::new(0),
+            capture_ns: AtomicU64::new(0),
+            copy_ns: AtomicU64::new(0),
+        }
+    }
+
     /// Draws bands until none is left.
     fn run(&self, cols: &mut Columns) {
         loop {
@@ -532,16 +713,25 @@ impl RenderJob<'_> {
                 .lock()
                 .unwrap_or_else(std::sync::PoisonError::into_inner)
                 .next();
-            let Some(mut t) = band else {
+            let Some((mut t, cache)) = band else {
                 break;
             };
             let rows = Rect::new(0, t.top, t.stride, t.px.len() as i32 / t.stride.max(1));
-            for r in self.rects {
+            for (r, &base) in self.rects.iter().zip(self.bases) {
                 let area = r.intersect(&rows);
                 if !area.is_empty() {
-                    let (drawn, cleared) = repaint(&mut t, self.list, area, cols);
-                    self.drawn.fetch_add(drawn, Ordering::Relaxed);
-                    self.cleared.fetch_add(cleared, Ordering::Relaxed);
+                    let p = repaint(&mut t, self.list, area, cols, base, cache);
+                    self.drawn.fetch_add(p.drawn, Ordering::Relaxed);
+                    self.cleared.fetch_add(p.cleared, Ordering::Relaxed);
+                    match base {
+                        Base::Draw => {}
+                        Base::Capture(_) => {
+                            self.capture_ns.fetch_add(p.base_ns, Ordering::Relaxed);
+                        }
+                        Base::Copy(_) => {
+                            self.copy_ns.fetch_add(p.base_ns, Ordering::Relaxed);
+                        }
+                    }
                 }
             }
         }
@@ -904,8 +1094,14 @@ fn area(r: &Rect) -> u64 {
 /// `i`-th of each list's rest): a pair that differs adds the bounds of
 /// both, a command beyond the other list's end its own. A pixel none of
 /// these bounds cover is drawn by the same commands in the same order in
-/// both frames: it is unchanged.
-fn diff_rects(prev: &DisplayList, cur: &DisplayList, screen: Rect, dirty: &mut DirtyRects) {
+/// both frames: it is unchanged. Returns the length of the common prefix:
+/// the first commands of `cur` are those of `prev` (see [`LayerCache`]).
+fn diff_rects(
+    prev: &DisplayList,
+    cur: &DisplayList,
+    screen: Rect,
+    dirty: &mut DirtyRects,
+) -> usize {
     let (p, c) = (prev.cmds(), cur.cmds());
     let same = |a: &ListCmd, b: &ListCmd| prev.same_cmd(a, cur, b);
     let prefix = p.iter().zip(c).take_while(|(a, b)| same(a, b)).count();
@@ -939,6 +1135,7 @@ fn diff_rects(prev: &DisplayList, cur: &DisplayList, screen: Rect, dirty: &mut D
         }
     }
     dirty.add(pending);
+    prefix
 }
 
 fn fill(t: &mut Target<'_>, r: Rect, color: u32) {
@@ -994,6 +1191,21 @@ fn prepare(cmd: &ListCmd, v: &[Vertex], clip: Rect) {
         prepare: true,
     };
     draw_quads(&mut t, clip, cmd, v, None);
+}
+
+thread_local! {
+    /// The number of the frame the main thread's prepare pass works for
+    /// (from 1; 0 for offscreen rasterizations): textures build their
+    /// alpha runs when a second frame draws them unchanged
+    /// ([`Texture::prepare_alpha_runs`](super::Texture::prepare_alpha_runs)).
+    static PREPARE_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+}
+
+/// [`prepare_list`] for the frame numbered `frame` (see `PREPARE_FRAME`).
+fn prepare_frame(list: &DisplayList, area: Rect, frame: u64) {
+    PREPARE_FRAME.set(frame);
+    prepare_list(list, area);
+    PREPARE_FRAME.set(0);
 }
 
 /// [`prepare`] of each command of `list` drawn over `area`.
@@ -1326,6 +1538,9 @@ fn with_sampler(
         return;
     };
     if build {
+        if tex.mip_wanted(texels_per_pixel) == 0 {
+            tex.prepare_alpha_runs(PREPARE_FRAME.get());
+        }
         drop(tex.mip_for(texels_per_pixel));
         return;
     }
@@ -1789,6 +2004,8 @@ struct Columns {
     /// second tap, once (the alpha rows are the first bytes of `rows` and
     /// `scratch`).
     alpha_weights: Vec<u8>,
+    /// The pixel spans of a texel row's alpha runs ([`run_spans`]).
+    spans: Vec<(u32, u32, u32)>,
 }
 
 impl Columns {
@@ -1990,6 +2207,100 @@ fn lerp_tint_bytes(out: &mut [u8], a: &[u8], b: &[u8], w: u8, tint: Option<&[u8]
     }
 }
 
+/// The pixel spans the alpha runs of texel row `ty` cover, into `spans`:
+/// `(first, end, kind)` in the quad's pixels (`cols`: each pixel's texel
+/// column, clamped, so in the order of `u_step`'s sign). An opaque run
+/// stays opaque through an opaque color (`opaque_color`), else it is
+/// blended; a transparent one stays transparent whatever the color.
+fn run_spans(
+    runs: &AlphaRuns,
+    ty: usize,
+    tw: usize,
+    cols: &[u32],
+    u_step: i64,
+    opaque_color: bool,
+    spans: &mut Vec<(u32, u32, u32)>,
+) {
+    spans.clear();
+    let mut row = runs.row(ty).peekable();
+    while let Some((start, kind)) = row.next() {
+        let end = row.peek().map_or(tw as u32, |&(next, _)| next);
+        // the pixels whose column is in `start..end`
+        let (lo, hi) = if u_step >= 0 {
+            (
+                cols.partition_point(|&x| x < start),
+                cols.partition_point(|&x| x < end),
+            )
+        } else {
+            (
+                cols.partition_point(|&x| x >= end),
+                cols.partition_point(|&x| x >= start),
+            )
+        };
+        if lo >= hi {
+            continue;
+        }
+        let kind = match kind {
+            AlphaRuns::OPAQUE if !opaque_color => AlphaRuns::MIXED,
+            k => k,
+        };
+        spans.push((lo as u32, hi as u32, kind));
+    }
+}
+
+/// Texels a quad may sample for [`uniform_texel`] to look at them: a
+/// nine-patch's middle, a gradient's flat part, a 1x1 texture stretched.
+const UNIFORM_TEXELS: usize = 4096;
+
+/// The texel every pixel of `quad` samples from `p` (the sampler's RGBA
+/// texels), when the texels it reads are all the same and few
+/// ([`UNIFORM_TEXELS`]): each pixel is then that texel, nearest or
+/// filtered (`GL_LINEAR` between equal texels gives that texel:
+/// `lerp_channel(a, a, w)` is `a`). Clamped textures only, whose texel
+/// coordinates follow the pixels' in order: the texels read lie between
+/// those of the quad's first and last pixels.
+fn uniform_texel(sm: &Sampler<'_>, p: &[u32], quad: &Quad) -> Option<u32> {
+    if sm.repeat || quad.px1 <= quad.px0 || quad.py1 <= quad.py0 {
+        return None;
+    }
+    let (cols, rows) = if quad.linear {
+        let (a0, b0, _) = sm.taps(quad.u_linear(quad.px0), sm.w);
+        let (a1, b1, _) = sm.taps(quad.u_linear(quad.px1 - 1), sm.w);
+        let (c0, d0, _) = sm.taps(quad.v_linear(quad.py0), sm.h);
+        let (c1, d1, _) = sm.taps(quad.v_linear(quad.py1 - 1), sm.h);
+        (
+            (a0.min(b0).min(a1).min(b1), a0.max(b0).max(a1).max(b1)),
+            (c0.min(d0).min(c1).min(d1), c0.max(d0).max(c1).max(d1)),
+        )
+    } else {
+        let last = quad.u_start + i64::from(quad.px1 - 1 - quad.px0) * quad.u_step;
+        let (x0, x1) = (sm.wrap(quad.u_start, sm.w), sm.wrap(last, sm.w));
+        let (y0, y1) = (
+            sm.wrap(quad.v(quad.py0), sm.h),
+            sm.wrap(quad.v(quad.py1 - 1), sm.h),
+        );
+        (
+            (x0.min(x1) as u32, x0.max(x1) as u32),
+            (y0.min(y1) as u32, y0.max(y1) as u32),
+        )
+    };
+    let (w, h) = (
+        (cols.1 - cols.0 + 1) as usize,
+        (rows.1 - rows.0 + 1) as usize,
+    );
+    if w * h > UNIFORM_TEXELS {
+        return None;
+    }
+    let tw = sm.w as usize;
+    let first = p[rows.0 as usize * tw + cols.0 as usize];
+    (rows.0..=rows.1)
+        .all(|y| {
+            let start = y as usize * tw + cols.0 as usize;
+            p[start..start + w].iter().all(|&t| t == first)
+        })
+        .then_some(first)
+}
+
 /// The specialized pixel loops of [`rect`]: flat-colored quads blended
 /// with `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`, and solid rectangles of at least
 /// [`SolidBlend::TABLE_PIXELS`] pixels with any blend factors. Returns
@@ -2062,6 +2373,31 @@ fn rect_spans(
         (Texels::Rgba(_), true) => Timer::ImageLinear,
         (Texels::Rgba(_), false) => Timer::Image,
     });
+    if let Texels::Rgba(p) = sm.texels
+        && let Some(texel) = uniform_texel(sm, p, quad)
+    {
+        // every pixel samples the same texel: the tinted texel over each
+        // pixel, as a solid rectangle (`mix` by its alpha, as `over`)
+        let mut s = [texel];
+        if c != [255; 4] {
+            simd::tint_scalar(&mut s, argb(c));
+        }
+        let s = s[0];
+        match s >> 24 {
+            0 => {}
+            255 => {
+                for py in quad.py0..quad.py1 {
+                    frame[row(py)].fill(s);
+                }
+            }
+            a => {
+                for py in quad.py0..quad.py1 {
+                    simd::over_const(&mut frame[row(py)], s & 0x00FF_FFFF, a);
+                }
+            }
+        }
+        return true;
+    }
     if quad.linear {
         let p = match sm.texels {
             Texels::Rgba(p) => p,
@@ -2220,6 +2556,64 @@ fn rect_spans(
     // opaque texels (an opaque texture's mip levels are opaque too) stay
     // opaque through an opaque color: `over` is then the texel itself
     let opaque = c[3] == 255 && cmd.texture.as_ref().is_some_and(|t| t.is_opaque());
+    // the texture's alpha runs (`AlphaRuns`: built by the prepare pass,
+    // base level of a clamped texture): what they say transparent is not
+    // gathered nor touched, what they say opaque is copied
+    let runs = if opaque || sm.repeat {
+        None
+    } else {
+        cmd.texture.as_ref().and_then(|t| {
+            let base = t.width() as i32 == sm.w && t.height() as i32 == sm.h;
+            // SAFETY: as the texels and mip levels in `with_sampler`: the
+            // runs are built by the prepare pass and only dropped between
+            // frames (texture updates), on the main thread, drawing now.
+            base.then(|| unsafe { &*t.alpha_runs.as_ptr() }.as_ref())
+                .flatten()
+        })
+    };
+    if let Some(runs) = runs {
+        let Columns {
+            texels,
+            cols,
+            spans,
+            ..
+        } = cols;
+        texels.resize(n, 0);
+        // the texel row whose spans and texels are held
+        let mut held = None;
+        for py in quad.py0..quad.py1 {
+            let ty = sm.wrap(quad.v(py), sm.h) as usize;
+            let texel_row = &p[ty * tw..(ty + 1) * tw];
+            if held != Some(ty) {
+                run_spans(runs, ty, tw, cols, quad.u_step, c[3] == 255, spans);
+                for &(a, b, kind) in spans.iter() {
+                    if kind == AlphaRuns::CLEAR {
+                        continue;
+                    }
+                    let (a, b) = (a as usize, b as usize);
+                    for (t, &x) in texels[a..b].iter_mut().zip(&cols[a..b]) {
+                        // SAFETY: every column is `Sampler::wrap`ped to the
+                        // texture's width `tw`, the length of `texel_row`.
+                        *t = *unsafe { texel_row.get_unchecked(x as usize) };
+                    }
+                    if tinted {
+                        simd::tint(&mut texels[a..b], k);
+                    }
+                }
+                held = Some(ty);
+            }
+            let dst = &mut frame[row(py)];
+            for &(a, b, kind) in spans.iter() {
+                let (a, b) = (a as usize, b as usize);
+                match kind {
+                    AlphaRuns::CLEAR => {}
+                    AlphaRuns::OPAQUE => dst[a..b].copy_from_slice(&texels[a..b]),
+                    _ => simd::over(&mut dst[a..b], &texels[a..b]),
+                }
+            }
+        }
+        return true;
+    }
     let put = |dst: &mut [u32], src: &[u32]| {
         if opaque {
             dst.copy_from_slice(src);
@@ -3169,7 +3563,14 @@ mod tests {
             );
             let mut frame: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
             prepare_list(&list, area);
-            repaint(&mut Target::new(&mut frame, w), &list, area, &mut cols);
+            repaint(
+                &mut Target::new(&mut frame, w),
+                &list,
+                area,
+                &mut cols,
+                Base::Draw,
+                &mut [],
+            );
             for py in area.y..area.y + area.h {
                 for px in area.x..area.x + area.w {
                     let k = (py * w + px) as usize;
@@ -3617,6 +4018,175 @@ mod tests {
         }
     }
 
+    /// Quads sampling texels that are all the same (a nine-patch's middle,
+    /// a stretched 1x1 texture, a flat part of an image) are drawn as a
+    /// solid color: the spans and the general loop give the same pixels,
+    /// nearest and `GL_LINEAR`, tinted or not, with any alpha.
+    #[test]
+    fn uniform_texels_draw_what_the_general_loop_draws() {
+        let (w, h) = (61, 47);
+        let mut rng = Rng(0x0001_F0A3_7E11);
+        let mut fast = Columns::default();
+        let mut uniform = 0;
+        for i in 0..4000 {
+            let mut cmd = random_quad(&mut rng, w, h);
+            // a texture with a border of other texels around a flat middle
+            let (tw, th) = (1 + rng.below(24), 1 + rng.below(24));
+            let border = rng.below(3).min((tw.min(th) - 1) / 2);
+            let flat = rng.next() & 0x00FF_FFFF | rng.pick(&[0u32, 255, 128, 1, 254]) << 24;
+            let data: Vec<u8> = (0..tw * th)
+                .flat_map(|k| {
+                    let (x, y) = (k % tw, k / tw);
+                    let inside = x >= border && y >= border && x + border < tw && y + border < th;
+                    let t = if inside { flat } else { rng.next() };
+                    let [b, g, r, a] = t.to_le_bytes();
+                    [r, g, b, a]
+                })
+                .collect();
+            let tex = Texture::new(
+                TextureType::Rgba,
+                rng.below(2) == 0,
+                false,
+                tw,
+                th,
+                Some(&data),
+            );
+            if rng.below(2) == 0 {
+                // texture coordinates inside the middle
+                let (fw, fh) = (tw as f32, th as f32);
+                let (m0, m1) = (border as f32 + 0.5, (tw - border) as f32 - 0.5);
+                let (n0, n1) = (border as f32 + 0.5, (th - border) as f32 - 0.5);
+                let (u0, u1) = (
+                    rng.coord(m0, m1.max(m0)) / fw,
+                    rng.coord(m0, m1.max(m0)) / fw,
+                );
+                let (v0, v1) = (
+                    rng.coord(n0, n1.max(n0)) / fh,
+                    rng.coord(n0, n1.max(n0)) / fh,
+                );
+                cmd.verts[0].tex = Vec2::new(u0, v0);
+                cmd.verts[1].tex = Vec2::new(u0, v1);
+                cmd.verts[2].tex = Vec2::new(u1, v0);
+                cmd.verts[3].tex = Vec2::new(u1, v1);
+            }
+            cmd.tex_version = tex.version();
+            cmd.texture = Some(tex);
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            let base: Vec<u32> = (0..w * h)
+                .map(|_| 0xFF00_0000 | rng.next() & 0x00FF_FFFF)
+                .collect();
+            let (mut a, mut b) = (base.clone(), base);
+            prepare(cmd, verts, cmd.clip);
+            draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
+            assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
+            // (how often the solid path is taken)
+            if is_rect(verts) && (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) {
+                with_sampler(cmd, 1.0, false, |sm| {
+                    let Some(sm) = sm else { return };
+                    if let Texels::Rgba(p) = sm.texels
+                        && p.iter().all(|&t| t == p[0])
+                    {
+                        uniform += 1;
+                    }
+                });
+            }
+        }
+        assert!(uniform > 100, "{uniform}");
+    }
+
+    /// Images whose texture has alpha runs (built by a second frame
+    /// drawing it unchanged) skip what is transparent and copy what is
+    /// opaque: the same pixels as the general loop, for textures of runs
+    /// of transparent, opaque and translucent texels drawn at their size,
+    /// magnified, minified, flipped, clipped, tinted, with an opacity.
+    #[test]
+    fn alpha_runs_draw_what_the_general_loop_draws() {
+        let (w, h) = (97, 61);
+        let mut rng = Rng(0x00A1_FA5E_7E57);
+        let mut fast = Columns::default();
+        let mut with_runs = 0;
+        for i in 0..3000 {
+            let mut cmd = random_quad(&mut rng, w, h);
+            let (tw, th) = (1 + rng.below(60), 1 + rng.below(30));
+            let mut data = Vec::with_capacity((tw * th * 4) as usize);
+            for _ in 0..th {
+                let mut x = 0;
+                while x < tw {
+                    let len = 1 + rng.below(48);
+                    let kind = rng.below(3);
+                    for _ in 0..len.min(tw - x) {
+                        let c = rng.next().to_le_bytes();
+                        let a = match kind {
+                            0 => 0,
+                            1 => 255,
+                            _ => rng.below(256) as u8,
+                        };
+                        data.extend_from_slice(&[c[0], c[1], c[2], a]);
+                    }
+                    x += len;
+                }
+            }
+            let tex = Texture::new(
+                TextureType::Rgba,
+                rng.below(2) == 0,
+                false,
+                tw,
+                th,
+                Some(&data),
+            );
+            tex.prepare_alpha_runs(1);
+            tex.prepare_alpha_runs(2);
+            with_runs += usize::from(tex.alpha_runs.borrow().is_some());
+            cmd.tex_version = tex.version();
+            cmd.texture = Some(tex);
+            cmd.smooth = false;
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            let base: Vec<u32> = (0..w * h)
+                .map(|_| 0xFF00_0000 | rng.next() & 0x00FF_FFFF)
+                .collect();
+            let (mut a, mut b) = (base.clone(), base);
+            prepare(cmd, verts, cmd.clip);
+            draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
+            assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
+        }
+        assert!(with_runs > 1500, "{with_runs}");
+    }
+
+    /// Alpha runs are built by the second frame preparing the same texels,
+    /// dropped when they change, and not built for opaque textures.
+    #[test]
+    fn alpha_runs_wait_for_a_second_frame() {
+        let data: Vec<u8> = [[1u8, 2, 3, 0], [4, 5, 6, 255]].repeat(32).concat();
+        let tex = Texture::new(TextureType::Rgba, false, false, 16, 4, Some(&data));
+        tex.prepare_alpha_runs(1);
+        tex.prepare_alpha_runs(1);
+        assert!(tex.alpha_runs.borrow().is_none(), "the same frame");
+        tex.prepare_alpha_runs(2);
+        let runs = tex.alpha_runs.borrow();
+        let row: Vec<(u32, u32)> = runs.as_ref().unwrap().row(0).collect();
+        // texels alternate: every group of 8 is mixed
+        assert_eq!(row, [(0, AlphaRuns::MIXED)]);
+        drop(runs);
+        tex.update(0, 0, 16, 4, &[[0u8, 0, 0, 0]; 64].concat());
+        assert!(tex.alpha_runs.borrow().is_none(), "dropped by the update");
+        tex.prepare_alpha_runs(3);
+        tex.prepare_alpha_runs(4);
+        let runs = tex.alpha_runs.borrow();
+        assert_eq!(
+            runs.as_ref().unwrap().row(3).collect::<Vec<_>>(),
+            [(0, AlphaRuns::CLEAR)]
+        );
+        drop(runs);
+        let opaque = Texture::new(TextureType::Rgba, false, false, 2, 1, Some(&[255u8; 8]));
+        opaque.prepare_alpha_runs(1);
+        opaque.prepare_alpha_runs(2);
+        assert!(opaque.alpha_runs.borrow().is_none());
+    }
+
     /// Random RGBA quads minified between one and two texels per pixel
     /// (the `GL_LINEAR` spans) drawn by the spans and by the general loop:
     /// clamped and tiled textures, flipped and offset coordinates, one
@@ -3924,6 +4494,185 @@ mod tests {
         assert_eq!(layer_of(&two, screen), Layer::Other);
     }
 
+    /// Makes a quad a rotated one (drawn by `triangle`): its third vertex
+    /// moved off the axis.
+    fn tilt(cmd: &mut DrawCmd, d: f32) {
+        cmd.verts[2].pos.y += d;
+        cmd.bounds = random_bounds(cmd);
+    }
+
+    /// Animations over still layers (layers moving, fading, appearing,
+    /// rotated, clipped; the layers under them sometimes changing, their
+    /// texture updated, a forced repaint), drawn with the layer cache in
+    /// bands of many heights on one and two threads: every frame is the
+    /// whole list drawn over black.
+    fn check_layer_cache(seed: u64, bands: &[(i32, u64)], force: bool) -> (u64, u64) {
+        let (w, h) = (97, 61);
+        let screen = Rect::new(0, 0, w, h);
+        let mut rng = Rng(seed);
+        let (mut copies, mut saves) = (0, 0);
+        for &(rows, parallel) in bands {
+            let probe = Probe {
+                width: w,
+                ..Probe::default()
+            };
+            let mut backend = SoftwareBackend::new(w, h, Box::new(probe.clone()));
+            backend.test_bands = Some((rows, parallel));
+            backend.layers.force = force;
+            let mut base: Vec<DrawCmd> = Vec::new();
+            let mut movers: Vec<DrawCmd> = Vec::new();
+            let mut prev = DisplayList::new();
+            for i in 0..400 {
+                if i % 80 == 0 {
+                    // a new screen: a background and still layers, some
+                    // scaled, filtered, rotated or clipped
+                    let mut bg = random_background(&mut rng, w, h);
+                    bg.bounds = random_bounds(&bg);
+                    base = vec![bg];
+                    for _ in 0..rng.below(6) {
+                        let mut q = random_bounded_quad(&mut rng, w, h);
+                        if rng.below(5) == 0 {
+                            tilt(&mut q, rng.coord(-9.0, 9.0));
+                        }
+                        base.push(q);
+                    }
+                    movers = (0..1 + rng.below(3))
+                        .map(|_| random_bounded_quad(&mut rng, w, h))
+                        .collect();
+                } else if rng.below(40) == 0 && !base.is_empty() {
+                    // a still layer changes (its color, or its texture's
+                    // texels)
+                    let k = rng.below(base.len() as u32) as usize;
+                    match &base[k].texture {
+                        Some(tex) if rng.below(2) == 0 => {
+                            let (tw, th) = (tex.width(), tex.height());
+                            let data: Vec<u8> =
+                                (0..tw * th * 4).map(|_| rng.next() as u8).collect();
+                            if tex.kind() == TextureType::Rgba {
+                                tex.update(0, 0, tw, th, &data);
+                                base[k].tex_version = tex.version();
+                            }
+                        }
+                        _ => {
+                            for v in &mut base[k].verts {
+                                v.col ^= 0x0101_0100;
+                            }
+                        }
+                    }
+                } else if rng.below(8) != 0 {
+                    for m in &mut movers {
+                        match rng.below(5) {
+                            // fading
+                            0 => {
+                                let alpha = rng.below(256);
+                                for v in &mut m.verts {
+                                    v.col = (v.col & !0xFF) | alpha;
+                                }
+                            }
+                            // rotating
+                            1 => tilt(m, rng.coord(-2.0, 2.0)),
+                            // moving
+                            _ => {
+                                let (dx, dy) = (rng.coord(-4.0, 4.0), rng.coord(-2.0, 2.0));
+                                for v in &mut m.verts {
+                                    v.pos.x += dx;
+                                    v.pos.y += dy;
+                                }
+                                m.bounds = random_bounds(m);
+                            }
+                        }
+                    }
+                    if rng.below(10) == 0 {
+                        movers.push(random_bounded_quad(&mut rng, w, h));
+                    }
+                }
+                // (else: a still frame)
+                let cmds: Vec<DrawCmd> = base.iter().chain(&movers).cloned().collect();
+                let list = DisplayList::from_cmds(&cmds);
+                let forced = rng.below(50) == 0;
+                backend.render_list(&list, &prev, forced);
+                let expected = rasterize(&list, w, h);
+                assert!(
+                    backend.frame() == expected.as_slice(),
+                    "seed {seed:x}, bands of {rows} rows, two threads from {parallel} pixels, \
+                     frame {i}"
+                );
+                assert!(backend.layers.bytes() <= (w * h * 4) as usize);
+                prev = list;
+                let _ = screen;
+            }
+            copies += backend.layers.copies;
+            saves += backend.layers.saves;
+        }
+        (copies, saves)
+    }
+
+    #[test]
+    fn layer_cache_draws_the_whole_frame() {
+        let bands = [
+            (1, u64::MAX),
+            (3, 0),
+            (7, u64::MAX),
+            (7, 0),
+            (16, 0),
+            (band_rows(97), 1000),
+            (61, 0),
+        ];
+        let (copies, saves) = check_layer_cache(0xCAC4_E5EE, &bands, true);
+        // (the cache is used: saved, then copied from, many times)
+        assert!(saves > 300, "{saves}");
+        assert!(copies > 1000, "{copies}");
+    }
+
+    /// The cache's own choice (area and cost rules, timing) changes no
+    /// pixel either.
+    #[test]
+    fn layer_cache_choices_change_no_pixel() {
+        check_layer_cache(0x05EE_D0FC_AC4E, &[(16, 0), (61, u64::MAX)], false);
+    }
+
+    /// The buffer is freed once the frames no longer use it, and when the
+    /// layers under the animation change.
+    #[test]
+    fn layer_cache_is_freed_when_idle() {
+        let (w, h) = (64, 32);
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        backend.layers.force = true;
+        let bg = quad(None, [0.0, 0.0, 64.0, 32.0], [0.0; 4], 0x2040_60FF, w, h);
+        let mover = |x: f32| {
+            let mut q = quad(None, [x, 4.0, x + 8.0, 12.0], [0.0; 4], 0xFFFF_FF80, w, h);
+            q.bounds = random_bounds(&q);
+            q
+        };
+        let mut prev = DisplayList::new();
+        let mut frame = |backend: &mut SoftwareBackend, cmds: &[DrawCmd]| {
+            let list = DisplayList::from_cmds(cmds);
+            backend.render_list(&list, &prev, false);
+            assert!(backend.frame() == rasterize(&list, w, h).as_slice());
+            prev = list;
+        };
+        for x in 0..4 {
+            frame(&mut backend, &[bg.clone(), mover(x as f32)]);
+        }
+        assert!(backend.layers.copies > 0);
+        assert_eq!(backend.layers.bytes(), (w * h * 4) as usize);
+        // the animation stops: still frames
+        for _ in 0..layer_cache::IDLE_FRAMES {
+            frame(&mut backend, &[bg.clone(), mover(3.0)]);
+        }
+        assert_eq!(backend.layers.bytes(), 0);
+        // it moves again, then the background changes under it
+        for x in 4..8 {
+            frame(&mut backend, &[bg.clone(), mover(x as f32)]);
+        }
+        assert!(backend.layers.bytes() > 0);
+        let mut bg2 = bg.clone();
+        bg2.verts[0].col = 0x2040_61FF;
+        let copies = backend.layers.copies;
+        frame(&mut backend, &[bg2.clone(), mover(9.0)]);
+        assert_eq!(backend.layers.copies, copies);
+    }
+
     /// A quad command of ES's layout (`tex` = left, top, right, bottom).
     fn quad(
         texture: Option<&TextureRef>,
@@ -4227,13 +4976,13 @@ mod tests {
                     for &r in &rects {
                         prepare_list(&list, r);
                     }
-                    let job = RenderJob {
-                        list: &list,
-                        rects: &rects,
-                        bands: Mutex::new(Bands::new(&mut frame, w, bounds, rows)),
-                        drawn: AtomicU64::new(0),
-                        cleared: AtomicU64::new(0),
-                    };
+                    let bases = [Base::Draw; 3];
+                    let job = RenderJob::new(
+                        &list,
+                        &rects,
+                        &bases,
+                        Bands::new(&mut frame, &mut [], w, bounds, rows),
+                    );
                     if threads == 2 {
                         helper.run(&job, &mut cols);
                     } else {
@@ -4294,6 +5043,183 @@ mod tests {
             0xFF00_0000
         );
         renderer::swap_buffers();
+    }
+
+    /// The NeoGeo theme's system view at 1920x1080 as the DE10-Nano draws
+    /// it while the system's video plays: the video (640x480, magnified
+    /// into a 914x674 box), then the view's foreground (1080x608 drawn over
+    /// the whole screen, a transparent window where the video shows), then
+    /// the text under the video. `opaque_video`: the video texture known
+    /// opaque (updated whole with opaque texels).
+    fn neogeo_home(opaque_video: bool) -> (DisplayList, Rect) {
+        let (w, h) = (1920, 1080);
+        let mut rng = Rng(7);
+        let video_data: Vec<u8> = (0..640 * 480)
+            .flat_map(|_| {
+                let c = rng.next().to_le_bytes();
+                [c[0], c[1], c[2], 255]
+            })
+            .collect();
+        let video = Texture::new(TextureType::Rgba, true, false, 640, 480, None);
+        if opaque_video {
+            video.update(0, 0, 640, 480, &video_data);
+        } else {
+            // the same texels in two halves: opacity unknown
+            video.update(0, 0, 640, 240, &video_data[..640 * 240 * 4]);
+            video.update(0, 240, 640, 240, &video_data[640 * 240 * 4..]);
+        }
+        // the window over the video, in the foreground's texels
+        let (sx, sy) = (1080.0 / 1920.0, 608.0 / 1080.0);
+        let (wx0, wy0) = ((958.0 * sx) as u32, (188.0 * sy) as u32);
+        let (wx1, wy1) = ((1871.0 * sx) as u32, (861.0 * sy) as u32);
+        let fg_data: Vec<u8> = (0..1080 * 608)
+            .flat_map(|i| {
+                let (x, y) = (i % 1080, i / 1080);
+                let c = rng.next().to_le_bytes();
+                let inside = x > wx0 && x < wx1 && y > wy0 && y < wy1;
+                let edge = x >= wx0 && x <= wx1 && y >= wy0 && y <= wy1;
+                let a = if inside {
+                    0
+                } else if edge {
+                    128
+                } else {
+                    255
+                };
+                [c[0], c[1], c[2], a]
+            })
+            .collect();
+        let fg = Texture::new(TextureType::Rgba, true, false, 1080, 608, Some(&fg_data));
+        let atlas = Texture::new(
+            TextureType::Alpha,
+            false,
+            false,
+            256,
+            64,
+            Some(
+                &(0..256 * 64)
+                    .map(|i| (i % 3 * 127) as u8)
+                    .collect::<Vec<_>>(),
+            ),
+        );
+        let mut cmds = vec![
+            quad(
+                Some(&video),
+                [958.0, 188.0, 1872.0, 862.0],
+                [0.0, 0.0, 1.0, 1.0],
+                0xFFFF_FFFF,
+                w,
+                h,
+            ),
+            quad(
+                Some(&fg),
+                [0.0, 0.0, 1920.0, 1080.0],
+                [0.0, 1.0, 1.0, 0.0],
+                0xFFFF_FFFF,
+                w,
+                h,
+            ),
+            quad(
+                None,
+                [958.0, 742.0, 1870.0, 829.0],
+                [0.0; 4],
+                0xFFFF_FFFF,
+                w,
+                h,
+            ),
+        ];
+        let mut text = quad(
+            Some(&atlas),
+            [1024.0, 765.0, 1800.0, 805.0],
+            [0.0, 0.0, 1.0, 0.6],
+            0x0000_00FF,
+            w,
+            h,
+        );
+        text.smooth = true;
+        cmds.push(text);
+        for c in &mut cmds {
+            c.bounds = random_bounds(c);
+        }
+        (DisplayList::from_cmds(&cmds), Rect::new(957, 187, 914, 674))
+    }
+
+    /// Times the repaint of the NeoGeo system view's video box
+    /// ([`neogeo_home`]) per frame, on one and two threads, with the video
+    /// texture's opacity known or not (`cargo test --release
+    /// bench_neogeo_home -- --ignored --nocapture`; on the DE10-Nano for
+    /// the real figures). `BENCH_N` frames (60 by default).
+    #[test]
+    #[ignore]
+    fn bench_neogeo_home() {
+        let (w, h) = (1920, 1080);
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(60);
+        let mut helper = Helper::spawn().expect("the helper thread");
+        let mut cols = Columns::default();
+        let mut frame = vec![0xFF00_0000; (w * h) as usize];
+        // the earlier path (video opacity unknown, no alpha runs), then
+        // the opaque video, then with the foreground's alpha runs
+        for (opaque_video, runs) in [(false, false), (true, false), (true, true)] {
+            let (list, dirty) = neogeo_home(opaque_video);
+            prepare_list(&list, dirty);
+            if runs {
+                // two frames: the foreground's alpha runs are built
+                prepare_frame(&list, dirty, 1);
+                prepare_frame(&list, dirty, 2);
+            }
+            for threads in [1, 2] {
+                let start = std::time::Instant::now();
+                for _ in 0..n {
+                    let rects = [dirty];
+                    let bases = [Base::Draw];
+                    let job = RenderJob::new(
+                        &list,
+                        &rects,
+                        &bases,
+                        Bands::new(&mut frame, &mut [], w, dirty, band_rows(w)),
+                    );
+                    if threads == 2 {
+                        helper.run(&job, &mut cols);
+                    } else {
+                        job.run(&mut cols);
+                    }
+                }
+                let hash = frame.iter().fold(0xCBF2_9CE4_8422_2325u64, |h, &p| {
+                    (h ^ u64::from(p)).wrapping_mul(0x0100_0000_01B3)
+                });
+                println!(
+                    "neogeo home, video opaque {opaque_video}, alpha runs {runs}, {threads} thread(s): {:.2} ms per frame, frame {hash:016x}",
+                    start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+                );
+            }
+            // each layer alone over the whole box, one thread
+            for (i, (cmd, verts)) in list.iter().enumerate() {
+                let clip = cmd.clip.intersect(&dirty);
+                let start = std::time::Instant::now();
+                for _ in 0..n {
+                    draw(&mut Target::new(&mut frame, w), clip, cmd, verts, &mut cols);
+                }
+                println!(
+                    "  layer {i}: {:.2} ms",
+                    start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+                );
+            }
+        }
+        // the box's rows copied, for comparison
+        let copy = frame.clone();
+        let start = std::time::Instant::now();
+        for _ in 0..n {
+            for y in 187..187 + 674 {
+                let row = (y * w + 957) as usize..(y * w + 957 + 914) as usize;
+                frame[row.clone()].copy_from_slice(&copy[row]);
+            }
+        }
+        println!(
+            "  copy of the box: {:.2} ms",
+            start.elapsed().as_secs_f64() * 1000.0 / f64::from(n)
+        );
     }
 
     /// Times the first draw of a `menuShader` layer (rasterization of what

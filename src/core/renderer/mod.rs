@@ -144,6 +144,13 @@ pub struct Texture {
     /// Box-filtered half-size levels used by the software backend to
     /// minify without aliasing.
     mips: RefCell<Vec<Rc<MipLevel>>>,
+    /// The alpha of the texels' rows in runs, for the software renderer
+    /// ([`prepare_alpha_runs`](Self::prepare_alpha_runs)); dropped with
+    /// the mip levels when the texels change.
+    alpha_runs: RefCell<Option<AlphaRuns>>,
+    /// The version and the software frame that last prepared it: the
+    /// runs are built by the second frame drawing the same texels.
+    runs_seen: Cell<(u32, u64)>,
     gpu: RefCell<Option<(u32, Box<dyn GpuHandle>)>>,
     /// Every texel is opaque (RGBA, alpha 255): drawn with an opaque color
     /// and `SRC_ALPHA, ONE_MINUS_SRC_ALPHA`, it hides what is under it.
@@ -184,6 +191,75 @@ pub struct MipLevel {
     pub width: u32,
     pub height: u32,
     pub pixels: Vec<u32>,
+}
+
+/// The alpha of an RGBA texture's rows as runs of texels (software
+/// renderer, see [`Texture::prepare_alpha_runs`]): in each row, runs of
+/// whole groups of [`AlphaRuns::GROUP`] texels (the last group of a row may
+/// be shorter) that are all transparent, all opaque, or anything else.
+/// A draw skips what a transparent run covers and copies what an opaque
+/// one covers, without looking at the texels.
+pub struct AlphaRuns {
+    /// The runs of row `y` are `runs[rows[y]..rows[y + 1]]`.
+    rows: Vec<u32>,
+    /// A run: its first texel `<< 2 | ` its kind ([`AlphaRuns::CLEAR`],
+    /// [`AlphaRuns::OPAQUE`] or [`AlphaRuns::MIXED`]); it ends where the
+    /// next one starts (the row's end for the last).
+    runs: Vec<u32>,
+}
+
+impl AlphaRuns {
+    /// Texels classified together.
+    pub const GROUP: usize = 8;
+    pub const CLEAR: u32 = 0;
+    pub const OPAQUE: u32 = 1;
+    pub const MIXED: u32 = 2;
+
+    /// The runs of `w` x `h` texels, or `None` when the alpha changes too
+    /// often for runs to help (more than one run per 16 texels on
+    /// average: noise, dithered shadows); at most a sixteenth of the
+    /// texels' memory.
+    fn build(texels: &[u32], w: usize, h: usize) -> Option<Self> {
+        let mut rows = Vec::with_capacity(h + 1);
+        let mut runs = Vec::new();
+        let limit = (w * h / 16).max(h);
+        for row in texels.chunks_exact(w.max(1)).take(h) {
+            rows.push(runs.len() as u32);
+            let mut last = u32::MAX;
+            for (i, group) in row.chunks(Self::GROUP).enumerate() {
+                let all = group.iter().fold(!0u32, |acc, &t| acc & t) >> 24;
+                let any = group.iter().fold(0u32, |acc, &t| acc | t) >> 24;
+                let kind = if any == 0 {
+                    Self::CLEAR
+                } else if all == 255 {
+                    Self::OPAQUE
+                } else {
+                    Self::MIXED
+                };
+                if kind != last {
+                    runs.push(((i * Self::GROUP) as u32) << 2 | kind);
+                    last = kind;
+                }
+            }
+            if runs.len() > limit {
+                return None;
+            }
+        }
+        rows.push(runs.len() as u32);
+        runs.shrink_to_fit();
+        Some(Self { rows, runs })
+    }
+
+    /// The runs of row `y`: `(first texel, kind)` each, in order.
+    pub fn row(&self, y: usize) -> impl Iterator<Item = (u32, u32)> + '_ {
+        let (a, b) = (self.rows[y] as usize, self.rows[y + 1] as usize);
+        self.runs[a..b].iter().map(|&r| (r >> 2, r & 3))
+    }
+
+    /// Bytes held.
+    fn bytes(&self) -> usize {
+        (self.rows.capacity() + self.runs.capacity()) * 4
+    }
 }
 
 pub type TextureRef = Rc<Texture>;
@@ -275,6 +351,8 @@ impl Texture {
             pending: RefCell::new(Vec::new()),
             spare: RefCell::new(Vec::new()),
             restorer: RefCell::new(None),
+            alpha_runs: RefCell::new(None),
+            runs_seen: Cell::new((0, 0)),
         };
         TEXTURE_BYTES.fetch_add(tex.ram_bytes(), Ordering::Relaxed);
         Rc::new(tex)
@@ -383,7 +461,12 @@ impl Texture {
     pub fn mem_usage(&self) -> usize {
         let bpp = if self.kind == TextureType::Rgba { 4 } else { 1 };
         let mips: usize = self.mips.borrow().iter().map(|m| m.pixels.len() * 4).sum();
-        self.width as usize * self.height as usize * bpp + mips
+        let runs = self
+            .alpha_runs
+            .borrow()
+            .as_ref()
+            .map_or(0, AlphaRuns::bytes);
+        self.width as usize * self.height as usize * bpp + mips + runs
     }
 
     /// Bytes of texels held in RAM: the texels and their mip levels unless
@@ -715,6 +798,8 @@ impl Texture {
             pending: RefCell::new(Vec::new()),
             spare: RefCell::new(Vec::new()),
             restorer: RefCell::new(None),
+            alpha_runs: RefCell::new(None),
+            runs_seen: Cell::new((0, 0)),
         };
         TEXTURE_BYTES.fetch_add(tex.ram_bytes(), Ordering::Relaxed);
         Rc::new(tex)
@@ -812,6 +897,41 @@ impl Texture {
         let bytes: usize = mips.iter().map(|m| m.pixels.len() * 4).sum();
         TEXTURE_BYTES.fetch_sub(bytes, Ordering::Relaxed);
         mips.clear();
+        if let Some(runs) = self.alpha_runs.borrow_mut().take() {
+            TEXTURE_BYTES.fetch_sub(runs.bytes(), Ordering::Relaxed);
+        }
+    }
+
+    /// Builds the alpha runs of an RGBA texture that is neither opaque nor
+    /// released ([`AlphaRuns`]) when a second frame (`frame`: the software
+    /// renderer's frame number, from 1) draws the same texels: a texture
+    /// updated on every frame (an animation) never pays for them. Counted
+    /// with the texture's memory (`MaxVRAM`).
+    pub(crate) fn prepare_alpha_runs(&self, frame: u64) {
+        if self.kind != TextureType::Rgba || self.opaque.get() || self.released.get() {
+            return;
+        }
+        if self.alpha_runs.borrow().is_some() {
+            return;
+        }
+        let version = self.version.get();
+        match self.runs_seen.get() {
+            (v, f) if v == version && f != 0 && f != frame => {}
+            (v, f) if v == version && f == frame => return,
+            _ => {
+                self.runs_seen.set((version, frame));
+                return;
+            }
+        }
+        let pixels = self.pixels.borrow();
+        let Pixels::Rgba(texels) = &*pixels else {
+            return;
+        };
+        let runs = AlphaRuns::build(texels, self.width as usize, self.height as usize);
+        if let Some(runs) = runs {
+            TEXTURE_BYTES.fetch_add(runs.bytes(), Ordering::Relaxed);
+            *self.alpha_runs.borrow_mut() = Some(runs);
+        }
     }
 }
 

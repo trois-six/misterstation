@@ -29,6 +29,14 @@ const LANES: usize = 8;
 
 /// `dst[i] = over(dst[i], src[i])`: each `0xAARRGGBB` source blended over
 /// its opaque destination pixel with its own alpha ([`mix`]).
+///
+/// Every pixel is blended, whatever its alpha: testing the alphas of each
+/// chunk first (moving them from NEON to core registers) costs more on the
+/// Cortex-A9 than it saves unless whole chunks are transparent or opaque
+/// (`bench_over` on the DE10-Nano: 3.3 and 5.2 ns per pixel against 7.8
+/// for those, 10.2 against 7.8 for translucent ones); the image loops skip
+/// and copy those from the texture's alpha runs instead
+/// (`super::run_spans`).
 #[inline]
 pub(super) fn over(dst: &mut [u32], src: &[u32]) {
     let n = dst.len().min(src.len());
@@ -384,6 +392,82 @@ mod tests {
             *d = mix(*d, s, s >> 24);
         }
         assert_eq!(a, b);
+    }
+
+    /// Rows made of runs of transparent, opaque and translucent pixels
+    /// (the chunks `over` skips, copies and blends, and runs not aligned
+    /// on them).
+    fn runs(rng: &mut Rng, n: usize) -> Vec<u32> {
+        let mut v = Vec::with_capacity(n);
+        while v.len() < n {
+            let len = 1 + (rng.next() % 40) as usize;
+            let kind = rng.next() % 3;
+            for _ in 0..len.min(n - v.len()) {
+                let p = rng.next();
+                v.push(match kind {
+                    0 => p & 0x00FF_FFFF,
+                    1 => p | 0xFF00_0000,
+                    _ => p,
+                });
+            }
+        }
+        v
+    }
+
+    #[test]
+    fn over_is_mix_on_runs() {
+        let mut rng = Rng(0x0F0F_1234_5678_9ABC);
+        for len in [0, 7, 8, 9, 64, 913, 914, 1920] {
+            for start in 0..4 {
+                for _ in 0..20 {
+                    let src = runs(&mut rng, start + len);
+                    let dst: Vec<u32> = rng
+                        .pixels(start + len)
+                        .iter()
+                        .map(|p| p | 0xFF00_0000)
+                        .collect();
+                    let (mut a, mut b) = (dst.clone(), dst);
+                    over(&mut a[start..], &src[start..]);
+                    for (d, &s) in b[start..].iter_mut().zip(&src[start..]) {
+                        *d = mix(*d, s, s >> 24);
+                    }
+                    assert_eq!(a, b, "start {start} len {len}");
+                }
+            }
+        }
+    }
+
+    /// Times `over` on rows of transparent, opaque, translucent and mixed
+    /// sources (`cargo test --release bench_over -- --ignored
+    /// --nocapture`, on the board for NEON).
+    #[test]
+    #[ignore]
+    fn bench_over() {
+        let mut rng = Rng(5);
+        let n = 914;
+        let opaque: Vec<u32> = rng.pixels(n).iter().map(|p| p | 0xFF00_0000).collect();
+        let translucent: Vec<u32> = rng
+            .pixels(n)
+            .iter()
+            .map(|p| p & 0x80FF_FFFF | 0x0100_0000)
+            .collect();
+        let rows: [(&str, Vec<u32>); 4] = [
+            ("transparent", vec![0x0012_3456; n]),
+            ("opaque", opaque),
+            ("translucent", translucent),
+            ("runs", runs(&mut rng, n)),
+        ];
+        let mut dst: Vec<u32> = rng.pixels(n).iter().map(|p| p | 0xFF00_0000).collect();
+        let reps = 20_000;
+        for (name, src) in &rows {
+            let t = std::time::Instant::now();
+            for _ in 0..reps {
+                over(&mut dst, std::hint::black_box(src));
+            }
+            let ns = t.elapsed().as_secs_f64() * 1e9 / (reps * n) as f64;
+            println!("over {name}: {ns:.2} ns/pixel");
+        }
+        std::hint::black_box(&dst);
     }
 
     #[test]
