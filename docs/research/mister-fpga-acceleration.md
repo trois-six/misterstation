@@ -4,7 +4,7 @@ title: "FPGA acceleration on the DE10-Nano"
 description: "How MiSTerStation could replace the MiSTer menu core with its own core that composes layers at scanout and converts and scales video in the FPGA, what Main_MiSTer, the Template's sys framework and the MiSTer kernel allow, and the order of work."
 tags: [research, mister, fpga, de10-nano, video, ffmpeg, scaler, roadmap]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T13:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T16:00:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/7912f7693a2328ef5b53ac83be74d5c99b932a47", title: "Main_MiSTer at 7912f76 (user_io.cpp is_menu, fpga_io.cpp fpga_load_rbf, video.cpp video_fb_enable and FB_ADDR, shmem.cpp)" }
   - { id: template, resource: "https://github.com/MiSTer-devel/Template_MiSTer/tree/e901a9fa6548f4eb024619357b89d48be94fd9f8", title: "Template_MiSTer at e901a9f (sys/sys_top.v, sys/ascal.vhd, sys/sysmem.sv, sys/alsa.sv, sys/osd.v)" }
@@ -196,10 +196,15 @@ under the UI[^video-notes].
   rotations, clipping and z-order, and each layer costs a line buffer and
   a DDR stream. With the dirty-rectangle rendering already in place, the
   gain is in transitions, fades and video.
-* Bandwidth is not a concern: a 640x360 ARGB layer at 60 Hz reads 55 MB/s;
-  the core's 64-bit Avalon port to DDR (`ram1` in `sysmem`) gives far more.
-  Resources are not either: the menu core is small on a Cyclone V SE with
-  41,910 ALMs, 112 DSP blocks and 5,570 Kbit of M10K.
+* Bandwidth: a 640x360 ARGB layer at 60 Hz reads 55 MB/s, but at 1080p it
+  matters. A 1080p ARGB UI plus a full-screen 720p video reads 581 MB/s
+  (58% of each line on one 64-bit port), and `ascal` adds 746 MB/s to
+  store and read back the composed frame: about 1.33 GB/s read by the
+  FPGA, against 498 MB/s with the official menu (step 2's prototype). A
+  background layer should stay small or RGB565 (a 960x540 ARGB one takes
+  the line to 82%). Resources are not a concern: the prototype uses 24%
+  of the ALMs, 31% of the M10K and 49% of the DSP blocks of the Cyclone V
+  SE (41,910 ALMs, 112 DSP blocks, 5,570 Kbit of M10K).
 * Control: a small descriptor table in DDR (per layer: base address,
   format, size, stride, position, scale, opacity), written by
   MiSTerStation, read by the core once per frame during vertical blank.
@@ -276,14 +281,32 @@ it.
 |---|---|---|
 | 0 | Measurements on the DE10-Nano: per screen and per video, NEON code generation, the copy bandwidth of §3.5. Renderer part done (§3.1: NEON kernels and two cores, 1080p carousel 6.5 -> 14.6 frames per second); videos and the uncached copy remain | the board |
 | 1 | No FPGA: the cache of downscaled MPEG-2 videos, `lowres` decoding, the `get_buffer2` pool | step 0's numbers |
-| 2 | Prototype core: fork of Menu_MiSTer, video layer (YUV to RGB, bilinear scaling), UI layer from the Linux framebuffer, opacity, descriptor table; simulated with Verilator / GHDL, built with Quartus | Quartus Prime Lite 17.0 (MiSTer's version) installed by the owner; Debian packages `verilator`, `iverilog`, `ghdl` |
+| 2 | Prototype core: fork of Menu_MiSTer, video layer (YUV to RGB, bilinear scaling), UI layer from the Linux framebuffer, opacity, descriptor table; simulated with Verilator / GHDL, built with Quartus. Done on 2026-11-14 except the board test: separate GPL repository (local, not published yet), descriptor ABI v1.0, Verilator testbench bit-exact against a C reference model under a randomized DDR model, timing met with Quartus 17.0.2 (video clock 133.33 MHz, output up to 1920x1080) | Quartus Prime Lite 17.0.2; `verilator`, `iverilog`, `ghdl` (installed) |
 | 3 | MiSTerStation side: a `mister-fpga` display backend writing the descriptors and video planes, falling back to today's path on the official menu core | step 2 on the board |
 | 4 | Later, if the measurements ask for it: zero copy through ACP and a kernel driver | step 3's numbers |
 
-Open questions, to settle in step 0 or 2: the install way of §2, the
-`sys_top` change of "Keeping the input path", whether the vsync interrupt
-of `MiSTer_fb` keeps firing with the core's own video, and the copy
-bandwidth.
+Open questions, as answered by step 2 (2026-11-14):
+
+* Install way of §2: the core as its own file, loaded by MiSTerStation
+  when it sees the official menu. Updates keep the official `menu.rbf`,
+  and analog or direct-video users keep a fallback (the core's 133 MHz,
+  1080p-class signal does not suit a CRT); the cost is about a second of
+  extra load after each return from a game.
+* `sys_top` change of "Keeping the input path": 31 lines under
+  `MISTER_COMPOSITOR`; `LFB_EN` no longer switches `ascal` to framebuffer
+  mode (source, output window, filter), and the core gets `LFB_EN` and
+  Main's window as ports. Main's state and `input_switch(0)` are
+  untouched.
+* Vsync interrupt: `MiSTer_fb` uses GIC 72, the HDMI output's vsync after
+  `ascal`, which does not depend on the core's video (60 per second with
+  the official menu); still to confirm with the new core. It is not
+  aligned with the core's frames, so tear-free updates go through the
+  descriptor table's sequence counter.
+* Copy into `/dev/mem`: about 98 MB/s of writes and 159 MB/s of reads,
+  with or without `O_SYNC` (the region is outside Linux's RAM, so always
+  strongly ordered). Enough for the descriptor table and video up to
+  about 640x360; full-frame RGB layers (85 ms per 8 MB) and 720p video
+  need a write-combined mapping, which means a kernel change.
 
 [^main]: Main_MiSTer
 [^template]: Template_MiSTer
