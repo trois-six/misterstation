@@ -680,15 +680,18 @@ impl std::fmt::Debug for Font {
 }
 
 impl FontInner {
-    /// `getTextureForNewGlyph`.
-    fn get_texture_for_new_glyph(&mut self, glyph_size: Vec2i) -> Option<(usize, Vec2i)> {
+    /// `getTextureForNewGlyph`: the atlas and the place of the new glyph,
+    /// and whether the atlas grew for it ([`grow_atlas`](Self::grow_atlas):
+    /// its glyphs were rendered again, so FreeType's glyph slot no longer
+    /// holds the new glyph).
+    fn get_texture_for_new_glyph(&mut self, glyph_size: Vec2i) -> Option<(usize, Vec2i, bool)> {
         if let Some(tex) = self.textures.last_mut() {
             // check if the most recent texture has space
             // will this one work?
             if let Some(cursor) = tex.find_empty(glyph_size) {
                 let index = self.textures.len() - 1;
-                self.grow_atlas(index, cursor.y + glyph_size.y);
-                return Some((index, cursor)); // yes
+                let grew = self.grow_atlas(index, cursor.y + glyph_size.y);
+                return Some((index, cursor, grew)); // yes
             }
         }
 
@@ -706,8 +709,8 @@ impl FontInner {
 
         match tex.find_empty(glyph_size) {
             Some(cursor) => {
-                self.grow_atlas(index, cursor.y + glyph_size.y);
-                Some((index, cursor))
+                let grew = self.grow_atlas(index, cursor.y + glyph_size.y);
+                Some((index, cursor, grew))
             }
             None => {
                 log::error!(
@@ -727,12 +730,14 @@ impl FontInner {
     /// again at the next power of two and its glyphs rendered into it
     /// again (`rebuildTextures`), their texture coordinates scaled to it
     /// (exactly: the heights are powers of two). The text caches built
-    /// before follow at their next draw ([`TextCache`]).
-    fn grow_atlas(&mut self, index: usize, bottom: i32) {
+    /// before follow at their next draw ([`TextCache`]). Returns whether
+    /// it grew: the glyphs rendered again went through the faces' glyph
+    /// slots.
+    fn grow_atlas(&mut self, index: usize, bottom: i32) -> bool {
         let tex = &mut self.textures[index];
         let rows = bottom + 1;
         if rows <= tex.height {
-            return;
+            return false;
         }
         let old = tex.height;
         tex.height = (rows as u32)
@@ -753,6 +758,7 @@ impl FontInner {
             .map(|(k, v)| (*k, *v))
             .collect();
         self.upload_glyphs(glyphs);
+        true
     }
 
     /// `getFaceForChar`: the font itself, then the fallback fonts, in order.
@@ -840,7 +846,7 @@ impl FontInner {
             return None;
         }
 
-        let Some(g) = load_char(face, id) else {
+        let Some(mut g) = load_char(face, id) else {
             log::error!(
                 "Could not find glyph for character {id} for font {}, size {}!",
                 self.path,
@@ -853,7 +859,7 @@ impl FontInner {
 
         // getTextureForNewGlyph can fail if the glyph is bigger than the max
         // texture size (absurdly large font size)
-        let Some((tex, cursor)) = self.get_texture_for_new_glyph(glyph_size) else {
+        let Some((tex, cursor, grew)) = self.get_texture_for_new_glyph(glyph_size) else {
             log::error!(
                 "Could not create glyph for character {id} for font {}, size {} (no suitable texture found)!",
                 self.path,
@@ -885,6 +891,20 @@ impl FontInner {
             ),
         };
         self.glyph_map.insert(id, glyph);
+
+        // Bug fixed (MiSTerStation's growing atlases): the atlas grew for
+        // this glyph and rendered its other glyphs again through the same
+        // face, overwriting the glyph slot `g` points into: the bitmap of
+        // the last of them was uploaded in this glyph's place (an "a" drawn
+        // as a "7", or as a sheared copy of a glyph of another width).
+        // The glyph is rendered again (the same bitmap: same face, same
+        // size).
+        if grew {
+            match load_char(face, id) {
+                Some(again) => g = again,
+                None => return Some(glyph),
+            }
+        }
 
         // upload glyph bitmap to texture
         upload_glyph(&self.textures[tex].texture, cursor, &g);
@@ -2012,6 +2032,38 @@ mod tests {
         }
         // ES's memory accounting is kept (2048x512, 4 bytes per texel)
         assert!(f.get_mem_usage() >= 2048 * 512 * 4);
+    }
+
+    /// The glyph an atlas grows for is uploaded with its own bitmap, not
+    /// with the last one the growth rendered again (the carousel's "a"
+    /// drawn as a "7" at 1080 lines).
+    #[test]
+    fn a_glyph_growing_its_atlas_keeps_its_bitmap() {
+        let _lock = crate::core::test_lock::lock();
+        // a size no other test uses: a fresh font, grown by the glyphs of
+        // the second row
+        let f = Font::get(61, FONT_PATH_REGULAR);
+        let many: String = (0x21u8..0x7f).map(char::from).chain('¡'..='ÿ').collect();
+        let mut grew = 0;
+        for c in many.chars() {
+            let before = f.inner.borrow().textures.last().map(|t| t.height);
+            let _ = f.build_text_cache_at(&c.to_string(), 0.0, 0.0, 0xFFFF_FFFF);
+            let inner = &mut *f.inner.borrow_mut();
+            if before.is_some_and(|h| h != inner.textures.last().unwrap().height) {
+                grew += 1;
+            }
+            // every atlas holds its glyphs as FreeType renders them
+            for index in 0..inner.textures.len() {
+                let texture = inner.textures[index].texture.borrow().clone().unwrap();
+                let texels = match &*texture.pixels() {
+                    renderer::Pixels::Alpha(p) => p.clone(),
+                    renderer::Pixels::Rgba(_) => unreachable!(),
+                };
+                let expected = inner.atlas_texels(index).unwrap();
+                assert!(texels == expected, "atlas {index} after {c:?}");
+            }
+        }
+        assert!(grew > 0, "no glyph grew an atlas holding glyphs");
     }
 
     #[test]
