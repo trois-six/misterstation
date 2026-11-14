@@ -703,6 +703,11 @@ mod tests {
         settings::set_string("PowerSaverMode", "default");
         power_saver::init();
         power_saver::enable_refresh_events();
+        // a wake-up left by another test, as the main loop takes it: the
+        // descriptor, then the event (the other order could drain the
+        // wake-up of an event pushed in between, leaving it pending: the
+        // next pushes would then be coalesced without waking anything)
+        while power_saver::take_refresh_wake() {}
         while power_saver::take_refresh_event() {}
         let (base, _requests) = server();
 
@@ -712,8 +717,9 @@ mod tests {
         c.render(&Transform::IDENTITY);
         assert!(c.request.is_some());
         // the main loop's wait, as the evdev backend does it (the refresh
-        // event is process-wide: the texture loaders of tests running in
-        // parallel may wake it first)
+        // event is process-wide: the workers of tests running in parallel
+        // may wake it first, and their frames do not take it as the test
+        // lock is held here)
         let start = std::time::Instant::now();
         while c.request.is_some() {
             assert!(
@@ -722,7 +728,12 @@ mod tests {
             );
             let fd = power_saver::refresh_eventfd().unwrap();
             assert!(crate::core::sys::poll_in(fd, 20_000).unwrap(), "woken");
-            assert!(power_saver::take_refresh_event());
+            // the backend reports the wake-up, draining the descriptor
+            // (only this test can), then the frame takes the event (taken
+            // already when another thread's push signalled the descriptor
+            // after the previous frame took its flag)
+            assert!(power_saver::take_refresh_wake());
+            power_saver::take_refresh_event();
             // the woken frame shows the image
             c.update(16);
         }

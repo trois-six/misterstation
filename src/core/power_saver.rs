@@ -342,9 +342,15 @@ pub fn enable_refresh_events() {
 /// descriptors adds it to its set and ends its wait with `Event::Other`
 /// when it is readable (the UI thread drains it in
 /// [`take_refresh_event`]).
+///
+/// Tests: none on the thread of a test that does not hold the test lock
+/// (see [`take_refresh_event`]).
 #[cfg(target_os = "linux")]
 pub fn refresh_fd() -> Option<std::os::fd::RawFd> {
     use std::os::fd::AsRawFd;
+    if test_lock::unowned_test_thread() {
+        return None;
+    }
     REFRESH_FD.get().map(AsRawFd::as_raw_fd)
 }
 
@@ -411,7 +417,13 @@ static REFRESH_WAKE: AtomicBool = AtomicBool::new(false);
 /// On Linux it drains the descriptor, so a poll loop does not see the
 /// same wake-up again before the frame takes the pushed work with
 /// [`take_refresh_event`] (which the pending flag drives).
+///
+/// Tests: false, draining nothing, on the thread of a test that does not
+/// hold the test lock (see [`take_refresh_event`]).
 pub fn take_refresh_wake() -> bool {
+    if test_lock::unowned_test_thread() {
+        return false;
+    }
     #[cfg(target_os = "linux")]
     {
         REFRESH_FD.get().is_some_and(|fd| fd.take().is_some())
@@ -424,7 +436,17 @@ pub fn take_refresh_wake() -> bool {
 
 /// `resetRefreshEvent`: true once per burst of [`push_refresh_event`],
 /// draining the wake descriptor. One atomic load when nothing was pushed.
+///
+/// Tests: the event is process-wide, and the tests run in parallel, one
+/// thread each. It belongs to the test holding the test lock: the frames
+/// of the other tests (any `window::take_posted`) neither take it nor
+/// drain its descriptor (false), so a locked test waiting for a wake-up
+/// sees it. They still push events, which only wake the locked test's
+/// loop early.
 pub fn take_refresh_event() -> bool {
+    if test_lock::unowned_test_thread() {
+        return false;
+    }
     if !REFRESH_PENDING.load(Ordering::Acquire) || !REFRESH_PENDING.swap(false, Ordering::AcqRel) {
         return false;
     }
@@ -497,7 +519,15 @@ pub(crate) fn restore_test_state(s: TestState) {
         .unwrap_or_else(std::sync::PoisonError::into_inner) = s.audio_check;
     HOLDS.store(s.holds, Ordering::Relaxed);
     WAKE_AT.store(s.wake_at, Ordering::Relaxed);
-    REFRESH_PENDING.store(s.refresh_pending, Ordering::Relaxed);
+    REFRESH_PENDING.store(s.refresh_pending, Ordering::Release);
+    // the wake descriptor follows the flag: readable with an event pending
+    // only (a descriptor left readable with no event would end the next
+    // test's wait with nothing to take; one drained with the flag set
+    // would leave the next pushes coalesced without a wake-up)
+    #[cfg(target_os = "linux")]
+    if let Some(fd) = REFRESH_FD.get() {
+        drain_keeping_pending(fd);
+    }
     *REFRESH_HOOK
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner) = s.refresh_hook;

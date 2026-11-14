@@ -37,8 +37,19 @@ pub(crate) fn assert_held(_what: &str) {}
 #[inline(always)]
 pub(crate) fn assert_read(_what: &str) {}
 
+/// Whether the current thread is a test's own thread that does not hold
+/// the test lock: always false outside tests. State that belongs to the
+/// test holding the lock and that other tests' frames would consume (the
+/// refresh event, see `power_saver::take_refresh_event`) is left alone
+/// there.
+#[cfg(not(test))]
+#[inline(always)]
+pub(crate) const fn unowned_test_thread() -> bool {
+    false
+}
+
 #[cfg(test)]
-pub(crate) use imp::{assert_held, assert_read};
+pub(crate) use imp::{assert_held, assert_read, unowned_test_thread};
 
 #[cfg(test)]
 mod imp {
@@ -169,6 +180,11 @@ mod imp {
         thread::current()
             .name()
             .is_some_and(|n| n == "main" || n.contains("::"))
+    }
+
+    /// See the outer [`unowned_test_thread`](super::unowned_test_thread).
+    pub(crate) fn unowned_test_thread() -> bool {
+        !held() && is_test_thread()
     }
 
     /// See the outer [`assert_held`](super::assert_held).

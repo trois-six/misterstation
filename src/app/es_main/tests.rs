@@ -1529,8 +1529,8 @@ fn term_signal_is_a_quit_request_that_wakes_the_wait() {
     install_term_signal_handler();
     let fd = power_saver::refresh_eventfd().unwrap();
     let readable = || crate::core::sys::poll_in(fd, 0).unwrap();
-    // a refresh event left by another test (its wake-up too: the test lock
-    // restores the pending flag, not the descriptor)
+    // a refresh event left by another test, with its wake-up (the test
+    // lock restores the pending flag and the descriptor with it)
     while power_saver::take_refresh_event() {}
     while power_saver::take_refresh_wake() {}
     assert!(!take_term_request());

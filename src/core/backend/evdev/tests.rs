@@ -547,11 +547,11 @@ fn empty_source() -> (tempfile::TempDir, EvdevEventSource) {
     (dir, src)
 }
 
-/// Asserts that no input comes within `ms` milliseconds. Another test can
-/// wake every waiting source at any time (the process-wide refresh
-/// wake-up, `power_saver::take_refresh_wake`): such a wake-up ends the
-/// wait early with `Event::Other`, so the wait is only timed when none
-/// came.
+/// Asserts that no input comes within `ms` milliseconds. A wake-up that
+/// is not input ends the wait early with `Event::Other`, so the wait is
+/// only timed when none came (the process-wide refresh wake-up is not
+/// one: it belongs to the test holding the test lock, see
+/// `power_saver::take_refresh_event`).
 fn assert_no_input_within(src: &mut EvdevEventSource, ms: i32) {
     let t = Instant::now();
     match src.wait_event_timeout(ms) {
