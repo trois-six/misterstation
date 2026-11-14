@@ -522,6 +522,16 @@ impl Texture {
         true
     }
 
+    /// Whether an update of `len` texels by `rows` rows at (`x`, `y`)
+    /// rewrites every texel.
+    fn covers(&self, x: usize, y: usize, len: usize, rows: usize) -> bool {
+        x == 0
+            && y == 0
+            && len == self.width as usize
+            && rows == self.height as usize
+            && len * rows > 0
+    }
+
     /// `Renderer::updateTexture`.
     pub fn update(&self, x: u32, y: u32, w: u32, h: u32, data: &[u8]) {
         self.update_from(x, y, w, h, data, rgba_into);
@@ -562,16 +572,18 @@ impl Texture {
             );
             return;
         }
+        // an update of every texel (a video picture) decides alone
+        let whole = self.covers(x, y, len, rows);
         match &mut *self.pixels.borrow_mut() {
             Pixels::Rgba(p) => {
-                let mut opaque = self.opaque.get();
+                let mut opaque = whole || self.opaque.get();
                 for row in 0..rows {
                     let src = &data[row * w * 4..row * w * 4 + len * 4];
                     let start = (y + row) * tw + x;
                     opaque &= convert(src, &mut p[start..start + len]);
                 }
-                // (a texture that was not opaque is not scanned again:
-                // it stays "unknown")
+                // (a texture that was not opaque is not scanned again until
+                // an update rewrites all of it: it stays "unknown")
                 self.opaque.set(opaque);
             }
             Pixels::Alpha(p) => {
@@ -606,7 +618,8 @@ impl Texture {
                 // texels are all overwritten
                 let mut p = std::mem::take(&mut *self.spare.borrow_mut());
                 p.resize(len * rows, 0);
-                let mut opaque = self.opaque.get();
+                let whole = self.covers(rect.x as usize, rect.y as usize, len, rows);
+                let mut opaque = whole || self.opaque.get();
                 for (row, dst) in p.chunks_exact_mut(len.max(1)).take(rows).enumerate() {
                     opaque &= convert(&data[row * w * 4..row * w * 4 + len * 4], dst);
                 }
@@ -2190,6 +2203,35 @@ mod tests {
             start.elapsed().as_secs_f64() * 1000.0 / n,
             (faults() - f0) as f64 / n
         );
+    }
+
+    /// A texture created empty (a video's) becomes opaque once an update
+    /// rewrites all its texels with opaque ones, and stops being opaque
+    /// when one brings a translucent texel; a partial update never makes it
+    /// opaque.
+    #[test]
+    fn whole_updates_decide_the_opacity() {
+        let opaque = [1u8, 2, 3, 255].repeat(4);
+        let mut translucent = opaque.clone();
+        translucent[7] = 254;
+        let tex = Texture::new(TextureType::Rgba, false, false, 2, 2, None);
+        assert!(!tex.is_opaque());
+        tex.update(0, 0, 1, 1, &opaque[..4]);
+        assert!(!tex.is_opaque(), "a partial update");
+        tex.update(0, 0, 2, 2, &opaque);
+        assert!(tex.is_opaque());
+        tex.update(0, 0, 2, 2, &translucent);
+        assert!(!tex.is_opaque());
+        tex.update(0, 0, 2, 2, &opaque);
+        assert!(tex.is_opaque());
+        tex.update(1, 1, 1, 1, &translucent[4..8]);
+        assert!(!tex.is_opaque());
+        // the same for a texture whose texels the GPU holds
+        let tex = Texture::new(TextureType::Rgba, false, false, 2, 2, None);
+        tex.set_release_after_upload(true);
+        tex.on_uploaded();
+        tex.update(0, 0, 2, 2, &opaque);
+        assert!(tex.is_opaque());
     }
 
     #[test]
