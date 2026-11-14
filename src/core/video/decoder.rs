@@ -5,7 +5,10 @@
 //!
 //! 1. the thread opens and probes the file (libVLC's asynchronous media
 //!    parsing): [`Phase::Opening`] then [`Phase::Opened`] with the video
-//!    size, or [`Phase::Failed`];
+//!    size, or [`Phase::Failed`]; a file with a video stream also gets the
+//!    cues of the subtitle file beside it (libVLC's
+//!    `sub-autodetect-file`, see [`Sidecar`]), read here rather than on
+//!    the UI thread;
 //! 2. the UI thread starts the playback ([`Session::play`]); the thread
 //!    decodes, converts each picture to RGBA at the size the UI asked for
 //!    and queues it, at most [`QUEUE_FRAMES`] ahead; audio goes to the
@@ -38,6 +41,7 @@ use std::time::{Duration, Instant};
 use super::audio_out::{self, AudioClock, AudioRing};
 use super::ffmpeg_sys::{self, Decoded, Media, VideoInfo};
 use super::pacing::{FramePacer, PtsTracker};
+use super::subtitles::{self, Cue, Sidecar};
 use crate::core::renderer::effects::PictureEffects;
 
 /// Converted pictures queued ahead of the display.
@@ -118,6 +122,9 @@ struct State {
     paused_at: Option<i64>,
     /// The playback's sound, whose clock the pictures follow.
     audio: Option<Arc<AudioRing>>,
+    /// The cues of the subtitle file beside the media, read before
+    /// [`Phase::Opened`] ([`Session::open_with`]).
+    sidecar_cues: Vec<Cue>,
 }
 
 /// One playback of one file.
@@ -134,7 +141,15 @@ static THREADS: Mutex<Vec<(JoinHandle<()>, std::sync::Weak<Session>)>> = Mutex::
 
 impl Session {
     /// Starts opening `path` on a new decoder thread.
+    #[cfg(test)]
     pub fn open(path: &str) -> Arc<Session> {
+        Self::open_with(path, Sidecar::Off)
+    }
+
+    /// [`open`](Self::open), the thread also reading the cues of the
+    /// subtitle file `sidecar` finds beside a media with a video stream
+    /// ([`sidecar_cues`](Self::sidecar_cues)).
+    pub fn open_with(path: &str, sidecar: Sidecar) -> Arc<Session> {
         let session = Arc::new(Session {
             state: Mutex::new(State {
                 phase: Phase::Opening,
@@ -148,6 +163,7 @@ impl Session {
                 pacer: FramePacer::new(),
                 paused_at: None,
                 audio: None,
+                sidecar_cues: Vec::new(),
             }),
             cond: Condvar::new(),
             quit: AtomicBool::new(false),
@@ -157,7 +173,7 @@ impl Session {
         let path = path.to_owned();
         let spawned = std::thread::Builder::new()
             .name("video-decoder".into())
-            .spawn(move || run(&s, &path));
+            .spawn(move || run(&s, &path, sidecar));
         let mut threads = lock(&THREADS);
         // reap the threads of finished sessions
         let mut i = 0;
@@ -180,6 +196,12 @@ impl Session {
 
     pub fn phase(&self) -> Phase {
         lock(&self.state).phase
+    }
+
+    /// Takes the cues of the subtitle file beside the media (empty before
+    /// [`Phase::Opened`], or when none was found).
+    pub fn take_sidecar_cues(&self) -> Vec<Cue> {
+        std::mem::take(&mut lock(&self.state).sidecar_cues)
     }
 
     /// Starts decoding, converting pictures to `width`x`height`; audio
@@ -352,14 +374,24 @@ impl Session {
 }
 
 /// The decoder thread.
-fn run(s: &Session, path: &str) {
+fn run(s: &Session, path: &str, sidecar: Sidecar) {
     let Some(mut media) = Media::open(path, DECODE_THREADS, SKIP_LOOP_FILTER, SWS_FLAGS) else {
         lock(&s.state).phase = Phase::Failed;
         s.cond.notify_all();
         return;
     };
     {
-        lock(&s.state).phase = Phase::Opened(media.info());
+        let info = media.info();
+        // only a video that will play: libVLC reads its subtitles when the
+        // input starts
+        let cues = if info.width > 0 && info.height > 0 && !s.quit.load(Ordering::Relaxed) {
+            subtitles::sidecar_cues(std::path::Path::new(path), sidecar)
+        } else {
+            Vec::new()
+        };
+        let mut st = lock(&s.state);
+        st.sidecar_cues = cues;
+        st.phase = Phase::Opened(info);
         s.cond.notify_all();
     }
 

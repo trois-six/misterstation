@@ -277,10 +277,12 @@ pub trait VideoPlayer {
         true
     }
 
-    /// Whether the player also loads the subtitle file next to its media
-    /// (libVLC's `sub-autodetect-file`, the `--video` boot video). libVLC
-    /// always does; the FFmpeg player only when asked.
-    fn set_sidecar_subtitles(&mut self, _enabled: bool) {}
+    /// How the player finds the subtitle file next to its media (libVLC's
+    /// `sub-autodetect-file`): with `full`, libVLC's whole detection (the
+    /// `--video` boot video); else only `<video base name>.srt` beside it.
+    /// libVLC always detects by itself (nothing to do); the FFmpeg player
+    /// follows this.
+    fn set_sidecar_detection(&mut self, _full: bool) {}
 
     /// The player as `Any`, so tests and callers can reach the concrete
     /// type.
@@ -1477,10 +1479,11 @@ impl VideoComponent {
         self.player.plays_videos()
     }
 
-    /// Also loads the subtitle file next to the media, as libVLC does
-    /// (see [`VideoPlayer::set_sidecar_subtitles`]).
-    pub fn set_sidecar_subtitles(&mut self, enabled: bool) {
-        self.player.set_sidecar_subtitles(enabled);
+    /// Finds the subtitle file next to the media with libVLC's whole
+    /// detection (`full`), or only by its exact name (see
+    /// [`VideoPlayer::set_sidecar_detection`]).
+    pub fn set_sidecar_detection(&mut self, full: bool) {
+        self.player.set_sidecar_detection(full);
     }
 
     /// Batocera's `isFading`: playing, not faded in yet.

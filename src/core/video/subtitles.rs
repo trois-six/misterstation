@@ -7,7 +7,9 @@
 //!   libVLC finds by itself (`sub-autodetect-file`, on by default) and
 //!   Batocera relies on for the version shown over its boot video:
 //!   [`sidecar_files`] follows libVLC 3.0's `subtitles_Detect` and
-//!   `LoadSlaves` rules.
+//!   `LoadSlaves` rules for the boot video ([`Sidecar::Detect`]); the
+//!   other videos only try `<video base name>.srt` ([`Sidecar::Exact`]),
+//!   one open, no folder listed.
 //!
 //! The files are decoded as libVLC does ([`decode`]: byte order marks,
 //! UTF-8 while it is valid, then Windows-1252), and any well-formed
@@ -292,6 +294,48 @@ pub fn sidecar_files(media: &Path) -> Vec<PathBuf> {
     found.into_iter().map(|(_, path)| path).collect()
 }
 
+/// Which subtitle file beside a media the FFmpeg player loads, where
+/// libVLC's `sub-autodetect-file` would find one.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Sidecar {
+    /// None.
+    Off,
+    /// `<video base name>.srt` in the video's folder only: one open
+    /// attempt, no folder listed (the gamelist's, the screensaver's and
+    /// the theme extras' videos).
+    #[default]
+    Exact,
+    /// libVLC's detection ([`sidecar_files`]): the `--video` boot video.
+    Detect,
+}
+
+/// The cues of a subtitle file, decoded as libVLC does; none when it
+/// cannot be read or holds no cue.
+pub fn read_cues(path: &Path) -> Vec<Cue> {
+    std::fs::read(path).map_or_else(|_| Vec::new(), |bytes| parse_srt(&decode(&bytes)))
+}
+
+/// The cues of the subtitle file beside `media` that `mode` loads (the
+/// first one giving cues); none otherwise. Reads files: called on the
+/// decoder thread, once the media opened.
+pub fn sidecar_cues(media: &Path, mode: Sidecar) -> Vec<Cue> {
+    match mode {
+        Sidecar::Off => Vec::new(),
+        Sidecar::Exact => {
+            let srt = media.with_extension("srt");
+            if media.file_name().is_none() || srt == media {
+                return Vec::new();
+            }
+            read_cues(&srt)
+        }
+        Sidecar::Detect => sidecar_files(media)
+            .iter()
+            .map(|file| read_cues(file))
+            .find(|cues| !cues.is_empty())
+            .unwrap_or_default(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -409,5 +453,27 @@ mod tests {
             ]
         );
         assert!(sidecar_files(Path::new("splash.mp4")).is_empty());
+    }
+
+    #[test]
+    fn exact_sidecar_is_the_video_base_name_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let cue = "1\n00:00:00,000 --> 00:00:01,000\nA\n";
+        let media = root.join("Sonic (USA).v1.mp4");
+        assert!(sidecar_cues(&media, Sidecar::Exact).is_empty());
+        // other names, subfolders: only libVLC's detection finds them
+        std::fs::create_dir(root.join("subs")).unwrap();
+        std::fs::write(root.join("subs/Sonic (USA).v1.srt"), cue).unwrap();
+        std::fs::write(root.join("Sonic (USA).v1.en.srt"), cue).unwrap();
+        std::fs::write(root.join("sonic (usa) v1.srt"), cue).unwrap();
+        assert!(sidecar_cues(&media, Sidecar::Exact).is_empty());
+        assert_eq!(sidecar_cues(&media, Sidecar::Detect).len(), 1);
+        // the last extension replaced
+        std::fs::write(root.join("Sonic (USA).v1.srt"), cue).unwrap();
+        assert_eq!(sidecar_cues(&media, Sidecar::Exact).len(), 1);
+        assert!(sidecar_cues(&media, Sidecar::Off).is_empty());
+        // a video named .srt is not its own subtitle file
+        assert!(sidecar_cues(&root.join("Sonic (USA).v1.srt"), Sidecar::Exact).is_empty());
     }
 }
