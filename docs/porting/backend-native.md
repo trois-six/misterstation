@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T12:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -940,12 +940,80 @@ Not done:
 
 - **`triangle`** (rotated images, carousel logos with `logoRotation`):
   unchanged; none of the profiled screens draws one.
-- **NEON intrinsics.** The solid-rectangle loops and the `GL_LINEAR`
-  interpolations (contiguous bytes, see "Vectorized filtering") are
-  left to LLVM's vectorizer, which emits NEON for them; the textured
-  loops gather texels through the column table, which NEON cannot
-  vectorize, and branch on the texel alpha, which skips most work on
-  binary-alpha images.
+- **NEON intrinsics.** Done since, as assembly kernels: see "NEON
+  kernels, deferred clears, bands and the helper thread".
+
+### NEON kernels, deferred clears, bands and the helper thread
+
+Measured on the DE10-Nano itself (dual Cortex-A9 at 800 MHz, MiSTer
+Linux, menu core, `/dev/fb0` at 32 bpp), with a synthetic home (carbon,
+five systems, 3,588 games with box art) and the `perf-stats` build's
+timers (`MISTERSTATION_PERF_TIMERS`, see
+[the FPGA study](../research/mister-fpga-acceleration.md) for the full
+tables). Where a 1920x1080 carbon carousel frame went before (150 ms;
+one frame's commands logged with `MISTERSTATION_PERF_DUMP`): the 32x32
+tiled background 24 ms, the center fade (a 32x32 texture stretched over
+1920x542, tinted) 53 ms, the logos (`GL_LINEAR`, minified) 17 ms, the
+translucent carousel band 8 ms; on average per frame, the clear 6 ms
+and the copy to the framebuffer 17 ms. LLVM vectorized the loops only
+where bytes are contiguous; the blends of whole pixels were scalar.
+
+- **NEON kernels** (`software/simd.rs`): `over` (texels blended over a
+  row), `over_const` (a flat color), `tint` (texels modulated by a
+  color) and `copy_pixels` (the copy into the write-combined
+  framebuffer, 760 MB/s against 500 for `copy_from_slice`). 32-bit ARM
+  NEON intrinsics are unstable in Rust, so they are `asm!` blocks,
+  built when `build.rs` sees `+neon` in the armv7 flags
+  (`cfg(neon_asm)`); elsewhere the scalar twins run. Each is bit for
+  bit its scalar twin: `mul255` is exact with `vmull.u8`, `vrshr.u16`
+  and `vraddhn.u16`; the tests compare them on random rows and run on
+  ARM under `scripts/test-arm.sh`.
+- **Nearest RGBA loop** (`rect_spans`): texel runs (a texture drawn at
+  its size) and tiled runs are blended or, opaque, copied as slices; a
+  scaled texture's row is gathered and tinted once and kept for the
+  following pixel rows that sample the same texel row (a magnified
+  texture); tiled columns are wrapped incrementally (one division per
+  quad instead of one per column). The `GL_LINEAR` loop's rows go
+  through the same `over`.
+- **Deferred clears** (`Pending`): a pixel of the dirty area is cleared
+  only before the first command that may read it, or at the end if no
+  command draws it. Where the first command drawing a pixel is opaque
+  (`layer`), it is never cleared, also when several opaque layers
+  share the area (the two systems' backgrounds of a carousel scroll):
+  1.2-1.3 M of the 2.07 M pixels of a 1080p carousel frame were cleared
+  (59-65 %), 1 % now.
+- **Prepare pass**: the mip levels a frame samples are built before it
+  is drawn (`prepare`, the same quads and footprints as drawing), so
+  that drawing only reads the textures.
+- **Bands and the helper thread**: repaints of at least 32 K pixels are
+  drawn in bands of 48 K pixels (25 rows at 1920), every command over a
+  band before the next band, by the main thread and one helper thread
+  taking bands in turn. The helper is started by the first such repaint
+  and sleeps on a condition variable between frames: no thread before,
+  no wakeup while the screen is still. A part of a dirty area repaints
+  exactly what the whole area does (quads sample from their own first
+  pixel), so the bands change no pixel;
+  `bands_and_the_helper_thread_draw_the_whole_repaint` compares bands
+  of 1, 7, 25 and 720 rows, on one and two threads, with the full
+  rasterization of the benchmark scenes. Smaller bands keep more in the
+  cache but replay each quad's set-up per band: 60 ms of CPU per 1080p
+  carousel frame with 12 K-pixel bands, 55 with 24 K, 52 with 48 K.
+  The helper's memory: its stack (256 KB reserved) and its own texel
+  columns (a few screen rows).
+
+Measured, carbon carousel, ms between presented frames (frames per
+second):
+
+| Build | 640x360 | 960x540 | 1920x1080 |
+|---|---|---|---|
+| Before | 16.8 (42) | 50 (20) | 150 (6.5) |
+| NEON kernels, nearest loops | | | 117 (8.1) |
+| + deferred clears, NEON framebuffer copy | | | 83 (11.6) |
+| + prepare pass, bands, helper thread | 16.7 (59.5) | 16.7 (56) | 66.7 (14.6) |
+
+Not changed: the `GL_LINEAR` logos (20 ms of CPU per 1080p carousel
+frame over both threads) and the copy to the framebuffer (13 ms: the
+write-combined memory takes 760 MB/s from one core and less from two).
 
 ## Desktop window
 

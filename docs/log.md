@@ -1,6 +1,9 @@
 # Directory Update Log
 
 ## 2026-11-14
+* **Update**: [native backend notes](porting/backend-native.md) "NEON kernels, deferred clears, bands and the helper thread": the software renderer's NEON assembly kernels, nearest loops, deferred clears, prepare pass, bands drawn by the main thread and one helper thread, measured on the DE10-Nano; "NEON intrinsics" no longer listed as not done.
+* **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.1: the DE10-Nano measurements at 640x360, 960x540 and 1920x1080 before and after (1080p carousel 6.5 -> 14.6 frames per second), what remains for 30 and why the FPGA layers are still needed; §3.5 the framebuffer copy bandwidth; §6 step 0's renderer part done.
+* **Update**: [roadmap](roadmap.md) item 7 status; [development](development.md) `perf-stats` row: the renderer timers and the command dump.
 * **Update**: [video notes](porting/core-video.md) "FFmpeg player" and "Deliberate differences": the owner's answer to the open question; every FFmpeg video (gamelist, screensaver, theme extras) loads `<video base name>.srt` beside it (one open attempt, no listing), the boot video keeps libVLC's whole detection, the decoder thread reads them, the `--sub-file` still goes first; the open question removed from "Follow-ups".
 * **Update**: [Batocera settings and startup](porting/batocera-settings-startup.md) "A14": `set_sidecar_detection` reads the boot video's subtitles on the decoder thread.
 * **Update**: [Batocera notifications](porting/batocera-notifications.md) "Posting to the UI thread": a refresh event pushed while the frame took the previous one kept its wake-up (port bug fixed: the drain of the descriptor took it, and the main loop slept through the posted work).

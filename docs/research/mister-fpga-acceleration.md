@@ -4,7 +4,7 @@ title: "FPGA acceleration on the DE10-Nano"
 description: "How MiSTerStation could replace the MiSTer menu core with its own core that composes layers at scanout and converts and scales video in the FPGA, what Main_MiSTer, the Template's sys framework and the MiSTer kernel allow, and the order of work."
 tags: [research, mister, fpga, de10-nano, video, ffmpeg, scaler, roadmap]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T11:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T12:00:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/7912f7693a2328ef5b53ac83be74d5c99b932a47", title: "Main_MiSTer at 7912f76 (user_io.cpp is_menu, fpga_io.cpp fpga_load_rbf, video.cpp video_fb_enable and FB_ADDR, shmem.cpp)" }
   - { id: template, resource: "https://github.com/MiSTer-devel/Template_MiSTer/tree/e901a9fa6548f4eb024619357b89d48be94fd9f8", title: "Template_MiSTer at e901a9f (sys/sys_top.v, sys/ascal.vhd, sys/sysmem.sv, sys/alsa.sv, sys/osd.v)" }
@@ -17,8 +17,9 @@ sources:
 
 # FPGA acceleration on the DE10-Nano
 
-> Part of the [research notes](index.md). Status: study, nothing
-> implemented. Decided by the owner on 2026-11-09: write the study and put
+> Part of the [research notes](index.md). Status: study; the software
+> renderer's NEON and two-core work of §3.1 is implemented and measured,
+> no FPGA work yet. Decided by the owner on 2026-11-09: write the study and put
 > it on the [roadmap](../roadmap.md).
 
 The DE10-Nano has no GPU: MiSTerStation draws everything with the
@@ -109,12 +110,64 @@ copy of `sys`.
 * Already on: the armv7 Rust targets disable NEON in their spec, and
   `.cargo/config.toml` turns it back on with `target-cpu=cortex-a9`;
   FFmpeg is built with `-mcpu=cortex-a9+neon` and its NEON assembly[^video-notes].
-* To check: that the renderer's hot loops actually vectorize (the
-  [review's runtime profiling](performance-baseline.md) inspects
-  the generated armv7 code), and what the A9 really spends per screen.
 * The MiSTer kernel has `CONFIG_PERF_EVENTS` and `CONFIG_HW_PERF_EVENTS`,
-  so `perf` can profile on the board itself[^kernel-config]. **No FPGA
-  work starts before these measurements.**
+  so `perf` can profile on the board itself[^kernel-config]; the
+  measurements below use the `perf-stats` build's own timers instead
+  (`MISTERSTATION_PERF_TIMERS`: the frame, the clear, each pixel loop,
+  the vsync wait and the copy to the framebuffer).
+
+### Measured on the board (2026-11-14)
+
+DE10-Nano under MiSTer Linux with the menu core, `/dev/fb0` at 32 bpp,
+build `--no-default-features --features mister-linux-update,music`
+(+ `perf-stats`), a synthetic home: carbon, five systems, 3,588 games
+with box art, music on. Scenario: a carousel scroll (ten steps, then a
+held key), the detailed game list (ten steps, then a held key at the
+keyboard's 33 ms repeat), the main menu. "ms" is the time between
+presented frames (vsync-aligned: 16.7, 33.3, 50, 66.7...), or the
+main thread's CPU per frame where noted; before -> after the work of
+[the renderer notes](../porting/backend-native.md) ("NEON kernels,
+deferred clears, bands and the helper thread").
+
+| | 640x360 | 960x540 | 1920x1080 |
+|---|---|---|---|
+| Carousel, ms per frame (fps) | 16.8 (42) -> 16.7 (59.5) | 50 (20) -> 16.7 (56) | 150 (6.5) -> 66.7 (14.6) |
+| Carousel, main thread CPU per frame (ms) | 16.6 -> 6.4 | 37.6 -> 13.8 | 143.6 -> 51.4 |
+| Carousel, CPU (process; core 0 / core 1) | 72 % -> 62 % (at 60 fps) | 78 % -> 128 % (at 56 fps); 54/30 -> 70/65 % | 98 % -> 136 %; 69/37 -> 74/70 % |
+| Game list, held key, main thread CPU per frame (ms) | 4.8 -> 4.9 | 6.0 -> 4.4 | 11.1 -> 8.7 |
+| Game list, held key, frame with timers (ms) | | | 29.9 -> 17.2 |
+| Main menu opening, worst frame, CPU (ms) | 47.9 -> 32.0 | 80.2 -> 45.0 | 240.4 -> 101.9 |
+| Loading splash, frame (ms) | 12.3 -> 14.4 (mostly the vsync wait) | | 34.6 -> 31.2 |
+| Peak RSS (MB) | 22.9 -> 20.1-24.5 | 26.5 -> 25.5 | 37.0-38.4 -> 38.6-38.9 |
+
+The game list's held key is paced by the key repeat (15-17 frames per
+second at every resolution). The splash shows about five frames while
+the views load (1.5 s at 1080p): loading, not drawing, sets its pace.
+Peak RSS varies by 1-2 MB between runs of the same build; the helper
+thread adds its stack and a few screen rows of texel columns.
+
+Steps at 1920x1080, carousel, ms between frames: before 150; NEON
+kernels and the nearest loops 117; deferred clears and the NEON copy
+to the framebuffer 83; the prepare pass, bands and the helper thread
+66.7 (14.6 frames per second). Where a 1080p carousel frame goes now
+(wall clock 66 ms; the pixel loops summed over both threads): 52 ms of
+nearest RGBA loops, 20 ms of `GL_LINEAR` logos, 6 ms of solid
+rectangles, the wait for the vertical blank 11-12 ms and the copy to
+the framebuffer 13 ms (the main thread alone).
+
+What remains between this and a smooth 1080p (30 frames per second,
+33 ms per frame): the copy (13 ms) and the vsync alignment alone take
+most of a 33 ms frame, and the drawing (about 40 ms on two cores) would
+have to drop to under 20. The memory bounds it (8 MB per full-screen
+layer; 1.3 GB/s of store bandwidth, 760 MB/s into the framebuffer, a
+second core adding little, see §3.5). Composition at scanout (§3.3)
+removes exactly that: the full-screen background layers and the copy of
+the frame. **So the FPGA layer plan is still needed for 1080p at 30
+frames per second**; the NEON and two-core work makes 960x540 (scale 2)
+smooth today (carousel at 56 frames per second, menu opening at most
+45 ms), and 1080p usable at about 15 frames per second for full-screen
+animations, with game lists and menus at the key repeat's pace. The
+defaults are unchanged (640x360, scale 3).
 
 ## 3.2 Video in the FPGA: YUV to RGB and scaling, in its own layer
 
@@ -179,10 +232,14 @@ under the UI[^video-notes].
   kernel has `CONFIG_CMA` and modules, but no `DMA_CMA`, DMA-BUF heaps or
   UIO[^kernel-config]). A later step, only if the copy shows up in the
   measurements.
-* To measure on the board: the write bandwidth of the NEON copy into
-  `/dev/mem` (uncached) memory, against a write-combined mapping. If the
-  uncached copy is too slow, a write-combined mapping needs a small kernel
-  change (for example a second `MiSTer_fb`-like region).
+* Measured on the board (8 MB, 2026-11-14): into the write-combined
+  framebuffer mapping, a NEON copy writes 760 MB/s from cached RAM
+  (`copy_from_slice`: 500 MB/s), 956 MB/s from an L2-resident source,
+  670 MB/s from two threads at once, and a NEON fill 1.6 GB/s; reading
+  it back is 60 MB/s. Cached RAM: 1.35 GB/s of fill, 760 MB/s of read.
+  Still to measure: the copy into `/dev/mem` (uncached) memory. If it
+  is too slow, a write-combined mapping needs a small kernel change (for
+  example a second `MiSTer_fb`-like region).
 
 # 4. FFmpeg and theme videos
 
@@ -216,7 +273,7 @@ it.
 
 | Step | Work | Needs |
 |---|---|---|
-| 0 | Measurements on the DE10-Nano: `perf` per screen and per video, NEON code generation, the copy bandwidth of §3.5 | the board (microSD on order) |
+| 0 | Measurements on the DE10-Nano: per screen and per video, NEON code generation, the copy bandwidth of §3.5. Renderer part done (§3.1: NEON kernels and two cores, 1080p carousel 6.5 -> 14.6 frames per second); videos and the uncached copy remain | the board |
 | 1 | No FPGA: the cache of downscaled MPEG-2 videos, `lowres` decoding, the `get_buffer2` pool | step 0's numbers |
 | 2 | Prototype core: fork of Menu_MiSTer, video layer (YUV to RGB, bilinear scaling), UI layer from the Linux framebuffer, opacity, descriptor table; simulated with Verilator / GHDL, built with Quartus | Quartus Prime Lite 17.0 (MiSTer's version) installed by the owner; Debian packages `verilator`, `iverilog`, `ghdl` |
 | 3 | MiSTerStation side: a `mister-fpga` display backend writing the descriptors and video planes, falling back to today's path on the official menu core | step 2 on the board |
