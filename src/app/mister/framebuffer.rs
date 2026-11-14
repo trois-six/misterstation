@@ -186,16 +186,18 @@ pub enum Resolution {
     /// integer-scales it).
     Fixed { width: u32, height: u32 },
     /// Largest `native / n` fitting in `max_width x max_height`: always an
-    /// exact integer scale of the output (1080p → 640x360, 720p → 640x360,
-    /// 1024x768 → 512x384 with 640x480).
+    /// exact integer scale of the output (1080p → 960x540, 720p → 640x360,
+    /// 1024x768 → 512x384 with 960x540).
     Auto { max_width: u32, max_height: u32 },
 }
 
 impl Default for Resolution {
     fn default() -> Self {
+        // 960x540 until the FPGA layers make 1920x1080 smooth on the
+        // DE10-Nano (docs/research/mister-fpga-acceleration.md §3.1).
         Self::Auto {
-            max_width: 640,
-            max_height: 480,
+            max_width: 960,
+            max_height: 540,
         }
     }
 }
@@ -927,11 +929,14 @@ mod tests {
     #[test]
     fn resolution_choice() {
         let auto = Resolution::default();
-        assert_eq!(choose_size(1920, 1080, auto), (640, 360));
+        assert_eq!(choose_size(1920, 1080, auto), (960, 540));
+        assert_eq!(choose_size(3840, 2160, auto), (960, 540));
         assert_eq!(choose_size(1280, 720, auto), (640, 360));
+        assert_eq!(choose_size(1280, 1024, auto), (640, 512));
         assert_eq!(choose_size(1024, 768, auto), (512, 384));
+        assert_eq!(choose_size(720, 576, auto), (360, 288));
         assert_eq!(choose_size(640, 480, auto), (640, 480));
-        assert_eq!(choose_size(960, 540, auto), (480, 270));
+        assert_eq!(choose_size(960, 540, auto), (960, 540));
         assert_eq!(choose_size(1920, 1080, Resolution::Native), (1920, 1080));
         assert_eq!(choose_size(1920, 1080, Resolution::Divisor(2)), (960, 540));
         assert_eq!(
