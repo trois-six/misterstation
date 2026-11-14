@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T19:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1014,6 +1014,182 @@ second):
 Not changed: the `GL_LINEAR` logos (20 ms of CPU per 1080p carousel
 frame over both threads) and the copy to the framebuffer (13 ms: the
 write-combined memory takes 760 MB/s from one core and less from two).
+
+### Memory traffic: opaque videos, alpha runs, flat texels, hidden layers, layer cache
+
+The owner's cabinet theme (NeoGeo, Batocera dialect) lagged at
+1920x1080 on its home: the system view plays the system's video in a
+914x674 box. The commands of one frame (`MISTERSTATION_PERF_DUMP` on the
+DE10-Nano) show where its 40-55 ms of drawing (both threads, the video
+decoder sharing the cores) went, over the box only:
+
+| Layer, in drawing order | Time per frame (both threads) |
+|---|---|
+| clear of the box (the video texture was not known opaque) | 4.9 ms |
+| the video, 640x480 magnified to 914x674 (nearest), blended | 22-33 ms |
+| the view's foreground, 1080x608 magnified over the screen, a transparent window where the video shows, blended | 19-25 ms |
+| the text under the video | 1 ms |
+
+The box is 2.4 MB of frame: on the DE10-Nano one pass over it (a
+`memcpy` of its rows) takes 5.9 ms, and a second thread barely helps
+(the two cores share the memory bus). Every pixel went through the NEON
+blend twice (read the frame, blend, write it) although the video is
+opaque and the foreground transparent over it. Five changes, each bit for
+bit:
+
+- **Opaque video pictures.** A texture created empty stayed "opacity
+  unknown" whatever its updates. An update that rewrites every texel
+  now decides alone (`Texture::covers`; for the textures a GPU holds as
+  well): opaque when all the new texels are. A video picture (alpha 255
+  from swscale) makes its texture opaque: the box is no longer cleared
+  under it (the opaque-layer rule) and its rows are copied, not blended.
+  Test `whole_updates_decide_the_opacity`.
+- **Alpha runs** (`AlphaRuns`, `run_spans`): the second frame that draws
+  an RGBA texture unchanged (neither opaque nor released) records, per
+  texel row, its runs of 8-texel groups that are all transparent, all
+  opaque, or mixed (built from the texels once; dropped with the mip
+  levels when they change; at most one run per 16 texels on average, else
+  none: a sixteenth of the texels' memory at most, counted in `MaxVRAM`
+  with the texture). The nearest loop of a clamped texture's base level
+  maps a texel row's runs to pixel spans (the columns are monotonic: two
+  binary searches per run): a transparent span is neither gathered nor
+  touched (`mix` by 0 is the destination), an opaque one is copied when
+  the color is opaque (`mix` by 255 is the source), the rest blended.
+  Testing each chunk's alphas inside the NEON blend instead was measured
+  and left out: moving the alphas from NEON to core registers costs more
+  than it saves on translucent rows (`bench_over` on the DE10-Nano:
+  3.3 / 5.2 / 10.2 ns per pixel for transparent, opaque and translucent
+  chunks against 7.8 for the plain blend). Tests
+  `alpha_runs_draw_what_the_general_loop_draws` (3,000 quads over
+  textures of random runs, scaled, flipped, clipped, tinted, against the
+  general loop) and `alpha_runs_wait_for_a_second_frame`.
+- **Flat texels** (`uniform_texel`): a clamped RGBA quad whose texels
+  are all the same where it samples (at most 4,096 of them: a 1x1 texture
+  stretched over the screen, a nine-patch's middle) is a solid color: the
+  tinted texel, filled when opaque, else `over_const` (`mix` by its
+  alpha, as `over`); `GL_LINEAR` between equal texels gives that texel
+  (`lerp_channel(a, a, w)` is `a`). NeoGeo's game list starts with a 1x1
+  texture over the whole screen; its menus with a 48x48 nine-patch
+  stretched over 1126x812 pixels with `GL_LINEAR` (49 ms per frame
+  before). Test `uniform_texels_draw_what_the_general_loop_draws`.
+- **Hidden layers** (`covering`): in each band's piece of a dirty
+  rectangle, the commands before the last one that writes every pixel
+  there opaque (`Layer::Opaque` over the whole piece) are not drawn: that
+  one overwrites them (the deferred clear already skipped the clear).
+  Covered by the frame tests below (`layer_cache_draws_the_whole_frame`
+  draws opaque layers over others, with and without the cache).
+- **Layer cache** (`software/layer_cache.rs`, below).
+
+Measured on the DE10-Nano, first the box alone (`bench_neogeo_home`: its
+commands rebuilt, no decoder; the same frame hash in every case):
+
+| Box of the NeoGeo home | One thread | Two threads | Video layer | Foreground layer |
+|---|---|---|---|---|
+| Before | 31.7 ms | 29.2 ms | 13.5 ms | 12.8 ms |
+| Video known opaque | 23.7 ms | 23.0 ms | 7.0 ms | 12.9 ms |
+| + alpha runs | 12.6 ms | 12.8 ms | 7.0 ms | 1.5 ms |
+
+(the text under the video 2.1 ms; a `memcpy` of the box's rows 6.0 ms:
+the video layer is now one pass over the box). Then the whole program,
+FFmpeg build with `perf-stats`, the same scenario before and after on the
+owner's cabinet home (NeoGeo, a system video playing on the home) and on
+the reference fixture home with carbon; "ms" is the median time between
+presented frames, CPU the process's (both cores: 200 %), "main" the
+main thread's CPU per presented frame:
+
+| Screen | 640x360 | 960x540 | 1920x1080 |
+|---|---|---|---|
+| NeoGeo home, video playing | 24 fps both; main 4.7 -> 4.6 ms | 24 fps both; main 11.4 -> 10.7 ms, CPU 113 -> 110 % | 50 -> 39.8 ms (19.8 -> 24.1 fps); main 27.3 -> 15.8 ms; CPU 147 -> 113 % (cores 76/73 -> 57/58 %) |
+| NeoGeo carousel, held key | 33.3 ms both; CPU 88 -> 87 % | 33.3 ms both; CPU 136 -> 131 % | 50 -> 33.4 ms (17.5 -> 26.7 fps); main 29.7 -> 18.1 ms; CPU 151 -> 135 % |
+| NeoGeo game list, video playing | 33.3 ms both; CPU 58 -> 54 % | 33.3 ms both; CPU 70 -> 57 % | 33.4 -> 33.3 ms; main 27.3 -> 15.5 ms; CPU 149 -> 94 % |
+| NeoGeo main menu opening | main 13.2 -> 6.5 ms per frame (49.5 -> 60 fps) | main 19.1 -> 16.9 ms (33 -> 46 fps) | main 28.3 -> 24.1 ms (24 -> 28 fps) |
+| carbon carousel, held key | 16.7 ms both | 16.7 ms both (44 -> 49 fps) | 66.8 -> 66.7 ms (13.3 -> 14.0 fps); main 55.2 -> 53.5 ms |
+| carbon carousel, steps | 16.7 ms both | 16.7 ms both | 66.7 -> 50.2 ms |
+
+Peak RSS: unchanged on NeoGeo (99.6 -> 100.3 MB at 1080p, 80.0 -> 79.2
+at 960x540, 62.6 -> 62.7 at 640x360); on carbon at 1080p 24.5 -> 31.6 MB
+(the layer cache's 8 MB buffer, freed after the animation). The carbon
+carousel's layers all move with the systems: no change but the hidden
+layers; its 66.7 ms (four refresh periods) are 43 ms of nearest loops
+(the tiled background and the stretched center fade), 18 ms of
+`GL_LINEAR` logos over both threads, and the copy to the framebuffer
+(13 ms).
+
+Band heights, NeoGeo and carbon at 1080p (`MISTERSTATION_PERF_BAND_PIXELS`,
+main thread CPU per frame on a held carousel key): 12 K pixels (6 rows)
+21.0 and 59.6 ms, the default 48 K (25 rows) 18.1 and 53.5 ms, 192 K
+(100 rows) 17.4 and 52.3 ms. Smaller bands cost their set-up again;
+larger ones gain about 1 ms, within the runs' spread: the default stays.
+
+#### Layer cache
+
+While something moves over a still picture (a list scrolling over a
+theme's background, a menu opening over a view, a carousel moving over a
+static background), every frame repaints the moving area and draws the
+layers under the moving element again, the same pixels each time. The
+cache keeps what the first `len` commands of the display list draw over
+black, in a frame-sized buffer, in up to eight rectangles; a later frame
+whose first `len` commands are the same copies those pixels and draws the
+rest of the list over them.
+
+- **Same pixels.** A pixel's value after the first `len` commands
+  depends only on them; the repaint itself saves it when it reaches
+  command `len` (the pixels no command drew yet cleared first, as they
+  would be). The cache is valid while every frame's common prefix with
+  the previous one (`diff_rects`, which compares commands bit for bit,
+  texture object and version included, as the dirty rectangles already
+  rely on) is at least `len`; a shorter prefix or a forced repaint drops
+  it. By induction its `len` commands are those it was saved from.
+- **Pieces.** A dirty rectangle is cut into the parts the cache holds
+  (copied) and the rest (drawn and saved on the way), at most 32 pieces
+  per frame; overlapping copies are harmless (each repaints its pixels
+  from the cache). A rectangle moving along an axis grows one cached
+  rectangle (exact unions are merged).
+- **Only where it pays.** A cache starts on the second frame in a row
+  (up to three still frames between: a 24 or 30 frames per second video)
+  that repaints a large area (32 K pixels or more) where the commands
+  the two frames kept draw more than about one plain layer (a scaled or
+  filtered image counts twice). Once 128 K pixels were copied, the
+  copies are timed against the saves (the time the bands spent drawing
+  the layers they saved): if copying is not faster (a read of memory the
+  CPU no longer has in its caches), the cache is dropped and not tried
+  again until the layers under the animation change. `--debug` logs each
+  cache's start, rejection and release (`Layer cache: ...`). On the
+  NeoGeo cabinet at 1080p: the main menu opening cached the 10 layers of
+  the view under it (0.93 M pixels saved, 3.27 M copied); a single
+  background layer under a game list was dropped by the timing (a copy
+  at 21 ns per pixel against 7.4 to draw it).
+- **Memory, free when unused.** One buffer of the frame's size at most
+  (8 MB at 1920x1080, 2 MB at 960x540, 0.9 MB at 640x360), allocated by
+  the first frame that saves into it, freed after four rendered frames
+  that did not copy from it (the frames the main loop still renders after
+  an animation stops) or when its layers change. Not a texture: not
+  counted in `MaxVRAM`, bounded by the screen instead.
+- Tests: `layer_cache_draws_the_whole_frame` (400 frames for each band
+  height of 1, 3, 7, 16, the default and the screen, on one and two
+  threads: layers moving, fading, appearing, rotated, clipped; the layers
+  under them changing color or texels; forced repaints; each frame
+  compared with the whole list drawn over black), the same with the
+  cache's own choices (`layer_cache_choices_change_no_pixel`), and
+  `layer_cache_is_freed_when_idle`.
+
+#### Copying a band to the framebuffer while it is in the cache: not done
+
+Bands already keep each band's rows in the L2 cache from one layer to the
+next (48 K pixels, 25 rows at 1920: the two threads' bands fit in the
+512 KB). Copying each band to the framebuffer as soon as it is drawn
+would read it from the cache (956 MB/s against 760 from RAM), but the
+copy has to stay where it is for VSync: the framebuffer has a single page
+that the scaler reads at scanout, and the copy waits for the vertical
+blank, then runs ahead of the beam (8 MB in 10.5-13 ms against 16 ms of
+scanout). A band copied while the frame is still being drawn shows in the
+refresh being scanned: a frame drawn in more than a refresh period (every
+full-screen 1080p animation) would tear at a moving line. With `VSync`
+off ES tears anyway, but that is not the default. What would hide the
+copy instead is presenting from the helper thread (the wait for the
+vertical blank and the copy) while the main thread updates and records
+the next frame; not done (a follow-up), as it adds a frame of latency
+when frames are fast.
 
 ## Desktop window
 

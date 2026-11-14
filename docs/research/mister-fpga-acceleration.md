@@ -4,7 +4,7 @@ title: "FPGA acceleration on the DE10-Nano"
 description: "How MiSTerStation could replace the MiSTer menu core with its own core that composes layers at scanout and converts and scales video in the FPGA, what Main_MiSTer, the Template's sys framework and the MiSTer kernel allow, and the order of work."
 tags: [research, mister, fpga, de10-nano, video, ffmpeg, scaler, roadmap]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T16:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T19:00:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/7912f7693a2328ef5b53ac83be74d5c99b932a47", title: "Main_MiSTer at 7912f76 (user_io.cpp is_menu, fpga_io.cpp fpga_load_rbf, video.cpp video_fb_enable and FB_ADDR, shmem.cpp)" }
   - { id: template, resource: "https://github.com/MiSTer-devel/Template_MiSTer/tree/e901a9fa6548f4eb024619357b89d48be94fd9f8", title: "Template_MiSTer at e901a9f (sys/sys_top.v, sys/ascal.vhd, sys/sysmem.sv, sys/alsa.sv, sys/osd.v)" }
@@ -18,7 +18,7 @@ sources:
 # FPGA acceleration on the DE10-Nano
 
 > Part of the [research notes](index.md). Status: study; the software
-> renderer's NEON and two-core work of §3.1 is implemented and measured,
+> renderer's NEON, two-core and memory-traffic work of §3.1 is implemented and measured,
 > no FPGA work yet. Decided by the owner on 2026-11-09: write the study and put
 > it on the [roadmap](../roadmap.md).
 
@@ -169,6 +169,54 @@ smooth today (carousel at 56 frames per second, menu opening at most
 animations, with game lists and menus at the key repeat's pace. The
 default became 960x540 (scale 2 on 1080p) on 2026-11-14, the owner's
 decision; it goes to 1920x1080 once the FPGA layers make it smooth.
+
+### Memory traffic (2026-11-14, later)
+
+The renderer is bound by memory, not by instructions: one pass over a
+914x674 box of the 1080p frame (2.4 MB, a `memcpy` of its rows) takes
+5.9 ms on the board, and a second thread barely helps (the two cores
+share the bus). The second round removed passes rather than
+instructions, each change bit for bit (details in
+[the renderer notes](../porting/backend-native.md), "Memory traffic"):
+video textures known opaque (no clear under them, rows copied instead of
+blended), textures' alpha runs (transparent spans neither gathered nor
+written, opaque ones copied), flat texels drawn as a solid color,
+layers hidden under an opaque one skipped, and a cache of the still
+layers under an animation. On the owner's NeoGeo cabinet home (Batocera
+dialect, a video in a 914x674 box under a full-screen foreground with a
+window) and on carbon, FFmpeg build with `perf-stats`, the same scenario
+for both builds ("ms": median time between presented frames; CPU of the
+process, both cores 200 %):
+
+| 1920x1080 | Before | After |
+|---|---|---|
+| NeoGeo home, system video playing | 50 ms (19.8 fps), 147 % CPU | 39.8 ms (24.1 fps), 113 % |
+| NeoGeo carousel, held key | 50 ms (17.5 fps), 151 % | 33.4 ms (26.7 fps), 135 % |
+| NeoGeo carousel, steps | 50 ms, p90 142 ms | 33.4 ms, p90 115 ms |
+| NeoGeo game list, video playing | 33.4 ms (28.9 fps), 149 % | 33.3 ms (29.6 fps), 94 % |
+| NeoGeo main menu opening | main thread 28.3 ms per frame | 24.1 ms |
+| carbon carousel, held key | 66.8 ms (13.3 fps) | 66.7 ms (14.0 fps) |
+| carbon carousel, steps | 66.7 ms | 50.2 ms |
+
+At 960x540 the NeoGeo home and carousel were already at the video's 30
+frames per second pace; the game list with its video went from 70 to
+57 % of CPU, the menu opening from 33 to 46 frames per second (main
+thread 19.1 to 16.9 ms per frame). At 640x360 nothing changes beyond
+noise (the menu opening: 13.2 to 6.5 ms of main thread per frame).
+
+What remains at 1080p on the NeoGeo home: about 22 ms of image drawing
+over both threads (the video's own pass over the box, under contention
+with the decoder), the wait for the vertical blank (10 ms) and the copy
+to the framebuffer (4.5 ms). On carbon's carousel, whose layers all move
+with the systems, the tiled background and the stretched center fade
+(43 ms of nearest loops), the logos (18 ms) and the copy (13 ms) remain:
+the same 66.7 ms (four refresh periods) when a key is held. The copy to
+the framebuffer cannot be made while the band is still in the cache:
+it must start at the vertical blank to stay ahead of the beam (see the
+renderer notes). So the FPGA still removes what software cannot: the
+full-screen background layers and the copy of each frame (§3.3), and the
+video's scaling (§3.2); the software now gets the cabinet home to the
+pace of its video at 960x540 and to about 25 frames per second at 1080p.
 
 ## 3.2 Video in the FPGA: YUV to RGB and scaling, in its own layer
 
