@@ -36,11 +36,14 @@ start() {
 		return 1
 	fi
 	# ES keeps its files in ~/.emulationstation: keep them on the SD card.
+	# --home too: ES takes the binary's folder as its home before $HOME
+	# when that folder holds .emulationstation/es_systems.cfg, so an
+	# MS_BIN from another install would otherwise use that install's home.
 	export HOME="$MS_DIR"
 	cd "$MS_DIR" || return 1
 	# setsid: survive the end of this script's session (agetty on tty2) and
 	# Main's restarts when cores load.
-	setsid "$MS_BIN" $MS_ARGS </dev/null >"$LOGFILE" 2>&1 &
+	setsid "$MS_BIN" --home "$MS_DIR" $MS_ARGS </dev/null >"$LOGFILE" 2>&1 &
 	echo $! >"$PIDFILE"
 	echo "MiSTerStation started (pid $!)."
 }

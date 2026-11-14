@@ -503,6 +503,23 @@ mod tests {
         }
     }
 
+    /// The launcher names the home: ES's `getHomePath` takes the binary's
+    /// folder before `$HOME` when it holds `.emulationstation/es_systems.cfg`,
+    /// so `MS_BIN` from another install ran on that install's home (its
+    /// systems, settings and log) instead of `MS_DIR`.
+    #[test]
+    fn launcher_passes_the_home_folder() {
+        let script = include_str!("../../../resources/mister/misterstation.sh");
+        let start = script
+            .lines()
+            .find(|l| l.contains("setsid \"$MS_BIN\""))
+            .expect("the start line");
+        assert!(
+            start.contains("\"$MS_BIN\" --home \"$MS_DIR\" $MS_ARGS"),
+            "{start}"
+        );
+    }
+
     #[test]
     fn shipped_es_systems_cfg_is_valid() {
         let xml = include_str!("../../../resources/mister/es_systems.cfg");
