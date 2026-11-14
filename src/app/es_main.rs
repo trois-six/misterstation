@@ -1134,13 +1134,12 @@ pub fn install_theme_environment() {
     let (width, height) = (renderer::get_screen_width(), renderer::get_screen_height());
     let (output_width, output_height) =
         THEME_OUTPUT_SIZE.with(Cell::get).unwrap_or((width, height));
-    theme_data::set_environment(ThemeEnvironment::from_settings(
-        &theme_arch(),
-        width,
-        height,
-        output_width,
-        output_height,
-    ));
+    let mut env =
+        ThemeEnvironment::from_settings(&theme_arch(), width, height, output_width, output_height);
+    // MiSTer mode: `auto` also detects the Batocera themes whose Batocera
+    // parts ES ignores (owner's decision of 2026-11-14)
+    env.dialect = env.dialect.on_mister(mister::framebuffer::is_mister());
+    theme_data::set_environment(env);
 }
 
 // ---------------------------------------------------------------------------

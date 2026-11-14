@@ -32,7 +32,10 @@
 //! The dialect comes from the `ThemeDialect` setting of the
 //! [`ThemeEnvironment`]; `auto` (the default) picks `batocera` for a
 //! `formatVersion` of 7 or more, a Batocera-only attribute on a node ES
-//! reads, or a Batocera construct ES rejects, and `retropie` otherwise.
+//! reads, or a Batocera construct ES rejects, and `retropie` otherwise. In
+//! MiSTer mode (`DialectSetting::AutoAny`) the Batocera-only constructs ES
+//! silently ignores count too (see `docs/porting/batocera-theme.md`,
+//! "Dialect selection").
 
 mod batocera;
 pub mod binding;
@@ -1188,10 +1191,20 @@ enum Detection {
     /// Strict parse, no detection (`retropie` forced).
     #[default]
     Off,
-    /// Strict parse watching for Batocera constructs.
+    /// Strict parse watching for Batocera constructs ES reads or rejects
+    /// (`auto`).
     Watching,
+    /// Strict parse also watching for the Batocera-only constructs ES
+    /// ignores (`auto` in MiSTer mode, `DialectSetting::AutoAny`).
+    WatchingAll,
     /// A Batocera construct was met: the strict parse was aborted.
     Found,
+}
+
+impl Detection {
+    fn watching(self) -> bool {
+        matches!(self, Self::Watching | Self::WatchingAll)
+    }
 }
 
 /// `class ThemeData`.
@@ -1258,6 +1271,48 @@ const BATOCERA_ATTRIBUTES: &[&str] = &[
     "extraTransitionDirection",
 ];
 
+/// MiSTer mode (`DialectSetting::AutoAny`): undefined `${...}` variables
+/// that only Batocera defines (its built-ins and `SystemData::loadTheme`
+/// variables), by exact name...
+const BATOCERA_VARIABLES: &[&str] = &[
+    "lang",
+    "region",
+    "currentPath",
+    "themePath",
+    "root",
+    "cheevos.username",
+];
+
+/// ...and by prefix (`system.*` beyond ES's three is checked apart).
+const BATOCERA_VARIABLE_PREFIXES: &[&str] = &["global.", "screen.", "settings.", "subset."];
+
+/// ES's system variables (`SystemData::loadTheme`): every other `system.*`
+/// variable is Batocera's.
+const ES_SYSTEM_VARIABLES: &[&str] = &["system.name", "system.theme", "system.fullName"];
+
+/// MiSTer mode: an undefined variable only Batocera defines.
+fn is_batocera_variable(name: &str) -> bool {
+    BATOCERA_VARIABLES.contains(&name)
+        || BATOCERA_VARIABLE_PREFIXES
+            .iter()
+            .any(|p| name.starts_with(p))
+        || (name.starts_with("system.") && !ES_SYSTEM_VARIABLES.contains(&name))
+}
+
+/// MiSTer mode: a value using Batocera's `resolveSystemVariable` forms
+/// (`$system`, `$language`, `$country`), which ES leaves as they are.
+fn has_batocera_path_variable(value: &str) -> bool {
+    value.contains('$')
+        && ["$system", "$language", "$country"]
+            .iter()
+            .any(|v| value.contains(v))
+}
+
+/// MiSTer mode: the `sound` element names only Batocera reads (the system
+/// view's theme music, `AudioManager::themeChanged`); ES reads `launch`,
+/// `back` and `menuOpen`.
+const BATOCERA_SOUNDS: &[&str] = &["bgsound", "directory"];
+
 impl ThemeData {
     pub fn new() -> Self {
         Self {
@@ -1286,10 +1341,28 @@ impl ThemeData {
         })
     }
 
-    /// `auto` detection: aborts the strict parse when watching and `found`.
+    /// `auto` detection: aborts the strict parse when watching and `found`
+    /// (or when a Batocera construct was already found, see
+    /// [`resolve_placeholders`](Self::resolve_placeholders)).
     fn detect(&mut self, found: impl FnOnce() -> bool) -> Result<(), ThemeException> {
-        if self.detection == Detection::Watching && found() {
+        if self.detection.watching() && found() {
             self.detection = Detection::Found;
+        }
+        self.abort_if_found()
+    }
+
+    /// `auto` detection in MiSTer mode only: aborts the strict parse on a
+    /// Batocera-only construct ES ignores (`found` is not evaluated
+    /// otherwise, so ES's parse pays nothing for it).
+    fn detect_ignored(&mut self, found: impl FnOnce() -> bool) -> Result<(), ThemeException> {
+        if self.detection == Detection::WatchingAll && found() {
+            self.detection = Detection::Found;
+        }
+        self.abort_if_found()
+    }
+
+    fn abort_if_found(&self) -> Result<(), ThemeException> {
+        if self.detection == Detection::Found {
             return Err(ThemeException::new().with("batocera theme"));
         }
         Ok(())
@@ -1298,7 +1371,7 @@ impl ThemeData {
     /// `auto` detection at a strict parse error: the error is about a
     /// construct Batocera accepts.
     fn detect_error(&mut self, error: ThemeException, batocera: bool) -> ThemeException {
-        if self.detection == Detection::Watching && batocera {
+        if self.detection.watching() && batocera {
             self.detection = Detection::Found;
         }
         error
@@ -1345,6 +1418,11 @@ impl ThemeData {
             match self.variables.get(replace) {
                 Some(value) => push_substitution(&mut out, replace, value),
                 None => {
+                    // auto dialect, MiSTer mode: a variable only Batocera
+                    // defines (the parse stops at the next node)
+                    if self.detection == Detection::WatchingAll && is_batocera_variable(replace) {
+                        self.detection = Detection::Found;
+                    }
                     self.variables.insert(replace.to_owned(), String::new());
                 }
             }
@@ -1456,7 +1534,7 @@ impl ThemeData {
             DialectSetting::Batocera => {
                 self.load_file_batocera(&batocera_map(), path, environment::environment())
             }
-            DialectSetting::Auto => {
+            DialectSetting::Auto | DialectSetting::AutoAny => {
                 let known = BATOCERA_ROOTS.with(|r| r.borrow().iter().any(|p| p == path));
                 if known {
                     return self.load_file_batocera(
@@ -1465,7 +1543,11 @@ impl ThemeData {
                         environment::environment(),
                     );
                 }
-                self.detection = Detection::Watching;
+                self.detection = if dialect == DialectSetting::AutoAny {
+                    Detection::WatchingAll
+                } else {
+                    Detection::Watching
+                };
                 let result = self.load_file_retropie(sys_data_map, path);
                 let found = self.detection == Detection::Found;
                 self.detection = Detection::Off;
@@ -1578,6 +1660,9 @@ impl ThemeData {
             error.msg.truncate(files_len);
             self.detect(|| Self::has_batocera_attribute(node))?;
             let rel_path = self.resolve_placeholders(node.text().get());
+            // auto dialect, MiSTer mode: an include of Batocera's
+            // `$system` / `$language` / `$country` forms
+            self.detect_ignored(|| has_batocera_path_variable(&rel_path))?;
             let back = self.paths.last().map_or("", String::as_str);
             let path = resolve_theme_relative_path(&rel_path, back);
             if !theme_file_exists(&path) {
@@ -1635,6 +1720,14 @@ impl ThemeData {
                 return Err(error.clone().with("Missing <theme> tag!"));
             };
 
+            // auto dialect, MiSTer mode: an included file of Batocera's
+            // format version (ES reads only the root file's)
+            self.detect_ignored(|| {
+                theme
+                    .child("formatVersion")
+                    .is_some_and(|n| n.text().as_float(-404.0) >= 7.0)
+            })?;
+
             self.parse_variables(theme)?;
             self.parse_includes(theme)?;
             self.parse_views(theme)?;
@@ -1658,6 +1751,9 @@ impl ThemeData {
 
             if SUPPORTED_FEATURES.contains(&supported_attr) {
                 self.parse_views(node)?;
+            } else {
+                // auto dialect, MiSTer mode: one of Batocera's features
+                self.detect_ignored(|| element_map::SUPPORTED_FEATURES.contains(&supported_attr))?;
             }
         }
 
@@ -1682,6 +1778,9 @@ impl ThemeData {
 
         for it in variables.children() {
             let key = it.name();
+            // auto dialect, MiSTer mode: Batocera's
+            // `<variable name="..." value="..."/>` form
+            self.detect_ignored(|| key == "variable" && it.attribute("name").is_some())?;
             let val = self.resolve_placeholders(it.text().get());
 
             // ES bug fixed: see resolve_placeholders (a text too long)
@@ -1698,7 +1797,14 @@ impl ThemeData {
         let error = ThemeException::from_files(&self.paths);
 
         // parse views
-        for node in root.children_named("view") {
+        for node in root.children() {
+            // ES walks `children("view")`: the same views, and the walk
+            // notes the root elements only Batocera reads (auto dialect,
+            // MiSTer mode)
+            if node.name() != "view" {
+                self.detect_ignored(|| matches!(node.name(), "customView" | "subset"))?;
+                continue;
+            }
             self.detect(|| Self::has_batocera_attribute(node))?;
             let Some(name_attr) = node.attribute("name").map(|a| a.value()) else {
                 return Err(error.with("View missing \"name\" attribute!"));
@@ -1718,6 +1824,10 @@ impl ThemeData {
                     let result = self.parse_view(node, &mut view);
                     self.views[index].1 = view;
                     result?;
+                } else {
+                    // auto dialect, MiSTer mode: one of Batocera's views
+                    // (`menu`, `screen`, `splash`, `gamecarousel`)
+                    self.detect_ignored(|| element_map::SUPPORTED_VIEWS.contains(&view_key))?;
                 }
             }
         }
@@ -1753,6 +1863,11 @@ impl ThemeData {
                     .with("\"!");
                 return Err(self.detect_error(error, batocera));
             };
+
+            // auto dialect, MiSTer mode: the theme music only Batocera plays
+            self.detect_ignored(|| {
+                elem_type == "sound" && split_names(name_attr).any(|n| BATOCERA_SOUNDS.contains(&n))
+            })?;
 
             for elem_key in split_names(name_attr) {
                 let index = view.insert(elem_key);
@@ -1796,6 +1911,9 @@ impl ThemeData {
 
             let text = node.text().get();
             let str = self.resolve_placeholders(text);
+            // auto dialect, MiSTer mode: Batocera's `$system` forms (and a
+            // Batocera variable `resolve_placeholders` just met)
+            self.detect_ignored(|| has_batocera_path_variable(&str))?;
 
             match property_type {
                 ElementPropertyType::ResolutionRect => {

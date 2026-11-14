@@ -10,7 +10,11 @@
 //! loaded with the `auto` dialect detection: a theme ES loads must stay in
 //! the `retropie` dialect with the same result, and only a theme ES rejects
 //! for a construct Batocera accepts may switch to the `batocera` dialect
-//! (a documented deviation).
+//! (a documented deviation). The `auto` dialect of MiSTer mode
+//! (`AutoAny`) must give the same result, except for the fixtures written
+//! for Batocera (`batocera-*.xml`), whose Batocera-only constructs ES
+//! ignores select the `batocera` dialect there: carbon and every random
+//! theme stay ES's.
 
 mod es_reference;
 
@@ -20,7 +24,7 @@ use std::path::Path;
 
 use es_reference::{Diff, Harness, carbon_theme_dir, fixtures_dir, fmt_b, fmt_f, iterations, rng};
 use misterstation::core::theme_data::{
-    DialectSetting, ELEMENT_MAP, ElementPropertyType, Property, ThemeData,
+    DialectSetting, ELEMENT_MAP, ElementPropertyType, Property, ThemeData, clear_dialect_cache,
 };
 use rand::Rng;
 use rand::rngs::StdRng;
@@ -218,6 +222,37 @@ fn compare_auto(
         format!("theme {path}: auto dialect = retropie dialect"),
         summary(strict, strict_result),
         summary(&auto, &auto_result),
+    );
+
+    // MiSTer mode
+    let mut any = ThemeData::new();
+    let any_result = any.load_file_with(sys, path, DialectSetting::AutoAny);
+    // a root found to be Batocera's is remembered: forget it, so that the
+    // `auto` loads of the next comparisons stay independent
+    clear_dialect_cache();
+    if any.is_batocera() {
+        let batocera_fixture = Path::new(path)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|n| n.starts_with("batocera-"));
+        if batocera_fixture {
+            diff.record_deviation(
+                "core-theme dialects: in MiSTer mode, Batocera-only constructs ES ignores (views, root elements, variables, $system paths) select the batocera dialect",
+                format!("theme {path}"),
+            );
+        } else {
+            diff.eq(
+                format!("theme {path}: auto dialect (MiSTer mode)"),
+                "retropie",
+                "batocera",
+            );
+        }
+        return;
+    }
+    diff.eq(
+        format!("theme {path}: auto dialect (MiSTer mode) = retropie dialect"),
+        summary(strict, strict_result),
+        summary(&any, &any_result),
     );
 }
 

@@ -18,9 +18,17 @@ use std::sync::Arc;
 /// The `ThemeDialect` setting.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum DialectSetting {
-    /// Chosen per root theme file (`auto`, the default).
+    /// Chosen per root theme file (`auto`, the default): `batocera` for a
+    /// Batocera construct ES reads or rejects, so every theme ES loads
+    /// keeps ES's parse.
     #[default]
     Auto,
+    /// `auto` in MiSTer mode (owner's decision of 2026-11-14): also
+    /// `batocera` for a Batocera-only construct ES silently ignores
+    /// (Batocera-only views, features, root elements, variables, `$system`
+    /// paths...), so a "dual" theme written for Batocera behaves as on
+    /// Batocera. See [`on_mister`](Self::on_mister).
+    AutoAny,
     /// Every theme is parsed by the strict ES parser.
     RetroPie,
     /// Every theme is parsed with Batocera's rules and extensions.
@@ -29,7 +37,8 @@ pub enum DialectSetting {
 
 impl DialectSetting {
     /// The value of the `ThemeDialect` setting: `retropie`, `batocera`,
-    /// anything else is `auto`.
+    /// anything else is `auto` (made [`AutoAny`](Self::AutoAny) in MiSTer
+    /// mode by [`on_mister`](Self::on_mister), never by the setting).
     pub fn from_setting(value: &str) -> Self {
         match value {
             "retropie" => Self::RetroPie,
@@ -46,6 +55,21 @@ impl DialectSetting {
     pub fn on_installation(self, batocera_installation: bool) -> Self {
         if self == Self::Auto && batocera_installation {
             Self::Batocera
+        } else {
+            self
+        }
+    }
+
+    /// The dialect in MiSTer mode (the MiSTer FPGA frontend): `auto`
+    /// classifies a theme as a Batocera theme on any Batocera-only
+    /// construct, the ones ES ignores included (owner's decision of
+    /// 2026-11-14: MiSTer users install Batocera themes, and a Batocera
+    /// theme whose Batocera parts ES merely ignores must behave as on
+    /// Batocera, its `$system` sounds, menu and views included). Elsewhere
+    /// (ES replacement) `auto` keeps ES's parse for every theme ES loads.
+    pub fn on_mister(self, mister: bool) -> Self {
+        if self == Self::Auto && mister {
+            Self::AutoAny
         } else {
             self
         }
@@ -490,6 +514,10 @@ mod tests {
         use DialectSetting::*;
         assert_eq!(Auto.on_installation(true), Batocera);
         assert_eq!(Auto.on_installation(false), Auto);
+        assert_eq!(Auto.on_mister(true), AutoAny);
+        assert_eq!(Auto.on_mister(false), Auto);
+        assert_eq!(RetroPie.on_mister(true), RetroPie);
+        assert_eq!(Batocera.on_mister(true), Batocera);
         assert_eq!(RetroPie.on_installation(true), RetroPie);
         assert_eq!(Batocera.on_installation(false), Batocera);
         let _lock = crate::core::test_lock::lock();

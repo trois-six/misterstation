@@ -241,6 +241,198 @@ fn auto_dialect_detection() {
     assert!(BATOCERA_ROOTS.with(|r| r.borrow().is_empty()));
 }
 
+/// A theme laid out like a Batocera theme whose Batocera parts ES only
+/// ignores (synthetic: the constructs of the NeoGeo theme the owner runs
+/// on his MiSTer, whose license forbids sharing it): system folders whose
+/// `theme.xml` (format version 4) includes a common file of format
+/// version 7, which includes a file theming the `menu` view, and
+/// `$system` theme music in the system view. (NeoGeo's system files also
+/// give their `video` extras a `path`, a property ES rejects, which `auto`
+/// already detects everywhere: left out here, so that only constructs ES
+/// ignores remain.)
+fn neogeo_like(dir: &Dir) -> String {
+    dir.write(
+        "neo.xml",
+        r#"<theme>
+    <formatVersion>7</formatVersion>
+    <include>./settings.xml</include>
+    <view name="system">
+        <text name="systemInfo"><fontSize>0.055</fontSize></text>
+    </view>
+    <view name="system">
+        <sound name="bgsound">
+            <path>./art/sounds/$system.mp3</path>
+        </sound>
+    </view>
+    <view name="video">
+        <textlist name="gamelist"><selectorColor>d10000</selectorColor></textlist>
+    </view>
+</theme>"#,
+    );
+    dir.write(
+        "settings.xml",
+        r#"<theme>
+    <formatVersion>7</formatVersion>
+    <view name="menu">
+        <menuText name="menutext"><fontSize>0.035</fontSize><color>AEB5B5</color></menuText>
+        <menuTextSmall name="menutextsmall"><forceUppercase>1</forceUppercase><color>deec00</color></menuTextSmall>
+        <menuBackground name="menubg"><color>343434dd</color></menuBackground>
+    </view>
+</theme>"#,
+    );
+    dir.write("art/sounds/snes.mp3", "x");
+    dir.theme(
+        "snes/theme.xml",
+        4,
+        r#"<include>./../neo.xml</include>
+        <view name="system"><image name="logo"><path>./logo.png</path></image></view>"#,
+    )
+}
+
+#[test]
+fn mister_mode_detects_dual_batocera_themes() {
+    let _lock = crate::core::test_lock::lock();
+    let _env = EnvGuard::new(env_with(&[]));
+    let dir = Dir::new();
+
+    // the NeoGeo-like theme: ES's parse with `auto` (ES ignores all its
+    // Batocera parts), Batocera's in MiSTer mode
+    let p = neogeo_like(&dir);
+    let es = load(&p, DialectSetting::Auto);
+    assert!(!es.is_batocera());
+    assert!(!es.has_view("menu"));
+    assert_eq!(
+        es.get_element("system", "bgsound", "sound")
+            .unwrap()
+            .get_string("path"),
+        // ES quirk: relative to the include's path as written
+        format!("{}/snes/../art/sounds/$system.mp3", dir.path)
+    );
+    super::super::clear_dialect_cache();
+    let t = load(&p, DialectSetting::AutoAny);
+    assert!(t.is_batocera());
+    let music = t
+        .get_element("system", "bgsound", "sound")
+        .unwrap()
+        .get_string("path");
+    assert!(music.ends_with("/art/sounds/snes.mp3"), "{music}");
+    let m = MenuTheme::from_theme(&t, "");
+    assert_eq!(m.text_small.color, 0xDEEC00FF);
+    // remembered: the other systems sharing the file skip the strict parse
+    assert!(BATOCERA_ROOTS.with(|r| r.borrow().contains(&p)));
+    super::super::clear_dialect_cache();
+
+    // each signal ES ignores, alone: `retropie` with `auto`, `batocera` in
+    // MiSTer mode
+    dir.theme("v7.xml", 7, "");
+    dir.theme("plain.xml", 4, "");
+    for (name, body) in [
+        ("inc7.xml", "<include>./v7.xml</include>"),
+        ("menu.xml", r#"<view name="basic, menu"/>"#),
+        ("screen.xml", r#"<view name="screen"/>"#),
+        ("splash.xml", r#"<view name="splash"/>"#),
+        ("gc.xml", r#"<view name="gamecarousel"/>"#),
+        (
+            "custom.xml",
+            r#"<customView name="Boxes" inherits="basic"/>"#,
+        ),
+        (
+            "subset.xml",
+            r#"<subset name="colorset"><include name="dark">./plain.xml</include></subset>"#,
+        ),
+        (
+            "feature.xml",
+            r#"<feature supported="gamecarousel"><view name="basic"/></feature>"#,
+        ),
+        (
+            "manufacturer.xml",
+            r#"<feature supported="manufacturer"><view name="basic"/></feature>"#,
+        ),
+        (
+            "var.xml",
+            r#"<variables><variable name="c" value="FFFFFF"/></variables>"#,
+        ),
+        (
+            "global.xml",
+            r#"<view name="basic"><text name="t"><text>${global.help}</text></text></view>"#,
+        ),
+        (
+            "screenvar.xml",
+            r#"<variables><w>${screen.width}</w></variables>"#,
+        ),
+        (
+            "sysvar.xml",
+            r#"<view name="system"><text name="t"><text>${system.manufacturer}</text></text></view>"#,
+        ),
+        (
+            "lang.xml",
+            r#"<view name="system"><image name="logo"><path>./${lang}/logo.png</path></image></view>"#,
+        ),
+        (
+            "dollar.xml",
+            r#"<view name="system"><image name="logo"><path>./$system/logo.png</path></image></view>"#,
+        ),
+        (
+            "country.xml",
+            r#"<view name="basic"><image name="flag"><path>./flags/$country.png</path></image></view>"#,
+        ),
+        (
+            "bgsound.xml",
+            r#"<view name="system"><sound name="bgsound"><path>./a.mp3</path></sound></view>"#,
+        ),
+        (
+            "dirsound.xml",
+            r#"<view name="system"><sound name="directory"><path>./music</path></sound></view>"#,
+        ),
+    ] {
+        let p = dir.theme(name, 4, body);
+        assert!(!load(&p, DialectSetting::Auto).is_batocera(), "{name}");
+        assert!(load(&p, DialectSetting::AutoAny).is_batocera(), "{name}");
+        // forced strict: ES's parse
+        assert!(!load(&p, DialectSetting::RetroPie).is_batocera(), "{name}");
+        super::super::clear_dialect_cache();
+    }
+
+    // a pure ES theme stays ES's in MiSTer mode: ES's variables, an
+    // undefined one, ES's sounds, a view and a feature nobody knows
+    let p = dir.theme(
+        "es.xml",
+        4,
+        r#"<variables><logo>./art/${system.theme}.svg</logo></variables>
+        <include>./plain.xml</include>
+        <view name="system"><image name="logo"><path>${logo}</path></image></view>
+        <view name="basic, detailed">
+            <text name="t"><text>${system.name} ${system.fullName} ${undefined} $5</text></text>
+            <sound name="launch"><path>./launch.wav</path></sound>
+            <sound name="back, menuOpen"><path>./back.wav</path></sound>
+        </view>
+        <view name="nonexistent"><text name="x"/></view>
+        <feature supported="nope"><view name="basic"/></feature>
+        <feature supported="carousel"><view name="system"/></feature>"#,
+    );
+    let t = load(&p, DialectSetting::AutoAny);
+    assert!(!t.is_batocera());
+    assert_eq!(
+        t.get_element("system", "logo", "image")
+            .unwrap()
+            .get_string("path"),
+        format!("{}/art/snes.svg", dir.path)
+    );
+    assert_eq!(
+        text(&t, "basic", "t"),
+        "snes Full snes  $5",
+        "ES's parse, unchanged"
+    );
+    assert!(BATOCERA_ROOTS.with(|r| r.borrow().is_empty()));
+
+    // the constructs `auto` already detects are detected in MiSTer mode too
+    let p = dir.theme("attr.xml", 4, r#"<view name="basic" ifArch="mister"/>"#);
+    assert!(load(&p, DialectSetting::AutoAny).is_batocera());
+    let p = dir.theme("inc-missing.xml", 4, "<include>./missing.xml</include>");
+    assert!(load(&p, DialectSetting::AutoAny).is_batocera());
+    super::super::clear_dialect_cache();
+}
+
 #[test]
 fn environment_forces_the_dialect() {
     let dir = Dir::new();
