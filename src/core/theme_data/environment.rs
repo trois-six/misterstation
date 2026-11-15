@@ -340,25 +340,32 @@ pub fn default_arch() -> &'static str {
     }
 }
 
-/// Batocera's board name of a Raspberry Pi from `/proc/device-tree/model`
-/// (read once at startup by the caller); empty when unknown.
+/// Batocera's architecture name of a Raspberry Pi from
+/// `/proc/device-tree/model` (read once at startup by the caller); empty
+/// when unknown. It is what `getArchString()` reads on Batocera for that
+/// board, `/usr/share/batocera/batocera.arch`: the name of the Batocera
+/// image the board runs, its SoC (`BR2_BATOCERA_ARCH`: `bcm2835` for the
+/// Pi 1 and Zero, `bcm2836` for the Pi 2, `bcm2837` for the Pi 3 and Zero
+/// 2, `bcm2711` for the Pi 4 and 400, `bcm2712` for the Pi 5 and 500). The
+/// compile-time names after it in `getArchString()` (`rpi4`...) are only
+/// reached without that file, which a Batocera installation always has.
 pub fn arch_from_device_tree_model(model: &str) -> &'static str {
     let model = model.trim_end_matches('\0');
-    if model.contains("Raspberry Pi Zero 2") {
-        "rpizero2"
-    } else if model.contains("Raspberry Pi 5") {
-        "rpi5"
-    } else if model.contains("Raspberry Pi 4")
-        || model.contains("Raspberry Pi Compute Module 4")
-        || model.contains("Raspberry Pi 400")
-    {
-        "rpi4"
-    } else if model.contains("Raspberry Pi 3") || model.contains("Raspberry Pi Compute Module 3") {
-        "rpi3"
+    let any = |names: &[&str]| names.iter().any(|n| model.contains(n));
+    if any(&["Raspberry Pi 5", "Raspberry Pi Compute Module 5"]) {
+        "bcm2712"
+    } else if any(&["Raspberry Pi 4", "Raspberry Pi Compute Module 4"]) {
+        "bcm2711"
+    } else if any(&[
+        "Raspberry Pi 3",
+        "Raspberry Pi Compute Module 3",
+        "Raspberry Pi Zero 2",
+    ]) {
+        "bcm2837"
     } else if model.contains("Raspberry Pi 2") {
-        "rpi2"
+        "bcm2836"
     } else if model.contains("Raspberry Pi") {
-        "rpi1"
+        "bcm2835"
     } else {
         ""
     }
@@ -594,19 +601,23 @@ mod tests {
         assert_eq!(aspect_ratio(640, 480), "4/3");
         assert_eq!(aspect_ratio(640, 360), "16/9");
         assert_eq!(aspect_ratio(0, 0), "1/1");
-        assert_eq!(
-            arch_from_device_tree_model("Raspberry Pi 4 Model B Rev 1.4\0"),
-            "rpi4"
-        );
-        assert_eq!(
-            arch_from_device_tree_model("Raspberry Pi 3 Model B+"),
-            "rpi3"
-        );
-        assert_eq!(
-            arch_from_device_tree_model("Raspberry Pi Zero 2 W Rev 1.0"),
-            "rpizero2"
-        );
-        assert_eq!(arch_from_device_tree_model("Terasic DE10-Nano"), "");
+        // Batocera's image names (`batocera.arch`) of each board
+        for (model, arch) in [
+            ("Raspberry Pi 5 Model B Rev 1.0\0", "bcm2712"),
+            ("Raspberry Pi 500 Rev 1.0", "bcm2712"),
+            ("Raspberry Pi Compute Module 5 Rev 1.0", "bcm2712"),
+            ("Raspberry Pi 4 Model B Rev 1.4\0", "bcm2711"),
+            ("Raspberry Pi 400 Rev 1.0", "bcm2711"),
+            ("Raspberry Pi Compute Module 4 Rev 1.0", "bcm2711"),
+            ("Raspberry Pi 3 Model B+", "bcm2837"),
+            ("Raspberry Pi Zero 2 W Rev 1.0", "bcm2837"),
+            ("Raspberry Pi 2 Model B Rev 1.1", "bcm2836"),
+            ("Raspberry Pi Model B Plus Rev 1.2", "bcm2835"),
+            ("Raspberry Pi Zero W Rev 1.1", "bcm2835"),
+            ("Terasic DE10-Nano", ""),
+        ] {
+            assert_eq!(arch_from_device_tree_model(model), arch, "{model}");
+        }
         assert_eq!(
             DialectSetting::from_setting("batocera"),
             DialectSetting::Batocera

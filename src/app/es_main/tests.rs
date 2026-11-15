@@ -1190,16 +1190,23 @@ fn startup_game_runs_its_command() {
 #[test]
 fn theme_architecture() {
     assert_eq!(
-        theme_arch_of(true, Some("Raspberry Pi 4 Model B")),
+        theme_arch_of(true, Some("x86_64"), Some("Raspberry Pi 4 Model B")),
         "mister"
     );
+    // a Raspberry Pi: the name of Batocera's image for it, as Batocera's
+    // `batocera.arch` holds
     assert_eq!(
-        theme_arch_of(false, Some("Raspberry Pi 4 Model B Rev 1.4\0")),
-        "rpi4"
+        theme_arch_of(false, None, Some("Raspberry Pi 4 Model B Rev 1.4\0")),
+        "bcm2711"
+    );
+    // a Batocera installation: its file, as it is
+    assert_eq!(
+        theme_arch_of(false, Some("rk3326"), Some("Raspberry Pi 4 Model B")),
+        "rk3326"
     );
     let build = environment::default_arch();
-    assert_eq!(theme_arch_of(false, Some("Some board")), build);
-    assert_eq!(theme_arch_of(false, None), build);
+    assert_eq!(theme_arch_of(false, Some(""), Some("Some board")), build);
+    assert_eq!(theme_arch_of(false, None, None), build);
 }
 
 #[test]

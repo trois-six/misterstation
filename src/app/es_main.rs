@@ -1089,12 +1089,27 @@ thread_local! {
     static THEME_OUTPUT_SIZE: Cell<Option<(i32, i32)>> = const { Cell::new(None) };
 }
 
-/// The architecture name of a board: `mister` on a MiSTer, the Raspberry
-/// Pi model of `device_tree_model` (`/proc/device-tree/model`), else the
-/// build's (`default_arch`).
-pub fn theme_arch_of(on_mister: bool, device_tree_model: Option<&str>) -> String {
+/// Batocera's architecture file (`getArchString()`).
+const BATOCERA_ARCH_FILE: &str = "/usr/share/batocera/batocera.arch";
+
+/// The architecture name of a board (`getArchString()`): `mister` on a
+/// MiSTer (no Batocera image exists for it: like Batocera's boards whose
+/// name a theme's `ifArch` lists don't name, it gets the lighter variants
+/// written for every board but the PCs and the strongest ARM ones), the
+/// content of Batocera's `batocera.arch` when there is one (`batocera_arch`,
+/// a Batocera installation, as Batocera reads it: untrimmed), the
+/// Batocera image name of the Raspberry Pi model of `device_tree_model`
+/// (`/proc/device-tree/model`), else the build's (`default_arch`).
+pub fn theme_arch_of(
+    on_mister: bool,
+    batocera_arch: Option<&str>,
+    device_tree_model: Option<&str>,
+) -> String {
     if on_mister {
         return "mister".to_owned();
+    }
+    if let Some(arch) = batocera_arch.filter(|a| !a.is_empty()) {
+        return arch.to_owned();
     }
     let arch = device_tree_model
         .map(environment::arch_from_device_tree_model)
@@ -1106,12 +1121,23 @@ pub fn theme_arch_of(on_mister: bool, device_tree_model: Option<&str>) -> String
     }
 }
 
-/// [`theme_arch_of`] this machine. `/proc/device-tree/model` is read only
-/// on ARM builds (one small read, once).
+/// [`theme_arch_of`] this machine, computed once: `batocera.arch` is read
+/// outside MiSTer mode (one small read, or a failed open), and
+/// `/proc/device-tree/model` only on ARM builds without it.
 fn theme_arch() -> String {
     THEME_ARCH.with(|arch| {
         arch.get_or_init(|| {
             let on_mister = mister::framebuffer::is_mister();
+            let batocera_arch = if on_mister {
+                None
+            } else {
+                std::fs::read(BATOCERA_ARCH_FILE)
+                    .ok()
+                    .map(|b| String::from_utf8_lossy(&b).into_owned())
+            };
+            if let Some(arch) = batocera_arch.as_deref().filter(|a| !a.is_empty()) {
+                return theme_arch_of(on_mister, Some(arch), None);
+            }
             let model = if !on_mister && cfg!(any(target_arch = "arm", target_arch = "aarch64")) {
                 std::fs::read("/proc/device-tree/model")
                     .ok()
@@ -1119,7 +1145,7 @@ fn theme_arch() -> String {
             } else {
                 None
             };
-            theme_arch_of(on_mister, model.as_deref())
+            theme_arch_of(on_mister, None, model.as_deref())
         })
         .clone()
     })
