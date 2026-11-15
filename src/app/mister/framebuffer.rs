@@ -775,6 +775,8 @@ impl FbOwner {
         }
         self.shown = true;
         self.geometry = Some(geometry.clone());
+        // MiSTerStation's menu core, if it runs instead of the official one
+        super::compositor::on_screen_acquired(geometry.width, geometry.height);
         Ok(geometry)
     }
 
@@ -832,6 +834,7 @@ impl FbOwner {
             Visibility::OtherCore(core) => {
                 self.shown = false;
                 self.console = None;
+                super::compositor::release();
                 Ok(FbEvent::CoreRunning(core))
             }
             Visibility::Hidden if self.shown => {
@@ -852,6 +855,7 @@ impl FbOwner {
     /// Before loading a core: give the console back. The fb itself is
     /// dropped by Main when the core loads.
     pub fn release_for_core(&mut self) {
+        super::compositor::release();
         self.console = None;
         self.shown = false;
     }
@@ -859,6 +863,7 @@ impl FbOwner {
     /// On exit: give the console back and, if `hide`, send F12 so Main
     /// shows its own menu again.
     pub fn shutdown(&mut self, hide: bool) -> Result<()> {
+        super::compositor::release();
         self.console = None;
         if hide && matches!(self.visibility()?, Visibility::Shown { vt } if vt != Some(2)) {
             self.kbd.tap(sys::key::F12, self.cfg.key_hold)?;

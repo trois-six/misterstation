@@ -141,6 +141,64 @@ impl DeviceMap {
         // SAFETY: `offset` is inside the readable mapping.
         unsafe { byte.read_volatile() }
     }
+
+    /// The aligned 32-bit word at `offset`, read as the device holds it now
+    /// (a volatile load: memory another bus master writes, MiSTer's FPGA
+    /// through `/dev/mem`). Panics past the end or off a word boundary.
+    pub fn read_u32_volatile(&self, offset: usize) -> u32 {
+        assert!(
+            offset.is_multiple_of(4) && offset + 4 <= self.map.len,
+            "DeviceMap: unaligned or out-of-range word read"
+        );
+        // the mapping is page-aligned and `offset` a multiple of 4
+        #[allow(clippy::cast_ptr_alignment)]
+        let word = self.map.ptr.as_ptr().wrapping_add(offset).cast::<u32>();
+        // SAFETY: four readable bytes at a word-aligned address inside the
+        // mapping (page-aligned base, `offset % 4 == 0`).
+        unsafe { word.read_volatile() }
+    }
+
+    /// Stores the aligned 32-bit word `value` at `offset` (one volatile
+    /// store: the device sees exactly this write). Panics on a read-only
+    /// mapping, past the end or off a word boundary.
+    ///
+    /// Takes `&self`: the device's memory is not memory this program owns
+    /// (no reference into it is ever handed out with `&self`), and its
+    /// users write disjoint parts of it from several threads.
+    pub fn write_u32_volatile(&self, offset: usize, value: u32) {
+        assert!(self.writable, "DeviceMap: read-only mapping");
+        assert!(
+            offset.is_multiple_of(4) && offset + 4 <= self.map.len,
+            "DeviceMap: unaligned or out-of-range word write"
+        );
+        // the mapping is page-aligned and `offset` a multiple of 4
+        #[allow(clippy::cast_ptr_alignment)]
+        let word = self.map.ptr.as_ptr().wrapping_add(offset).cast::<u32>();
+        // SAFETY: four writable bytes at a word-aligned address inside the
+        // mapping; no Rust reference points into the device memory.
+        unsafe { word.write_volatile(value) }
+    }
+
+    /// Copies `src` to `offset` (a `memcpy` into the device memory, whose
+    /// stores the C library keeps aligned to the destination: `offset`
+    /// should be a multiple of 16, as uncached device memory faults on
+    /// unaligned stores). Panics on a read-only mapping or past the end.
+    /// `&self` for the same reason as [`Self::write_u32_volatile`].
+    pub fn copy_from(&self, offset: usize, src: &[u8]) {
+        assert!(self.writable, "DeviceMap: read-only mapping");
+        assert!(
+            offset
+                .checked_add(src.len())
+                .is_some_and(|end| end <= self.map.len),
+            "DeviceMap: copy past the end"
+        );
+        debug_assert!(offset.is_multiple_of(16), "DeviceMap: unaligned copy");
+        let dst = self.map.ptr.as_ptr().wrapping_add(offset);
+        // SAFETY: `src.len()` writable bytes from `offset` lie inside the
+        // mapping (checked above); `src` is ordinary memory of this
+        // program, which cannot overlap a device mapping.
+        unsafe { std::ptr::copy_nonoverlapping(src.as_ptr(), dst, src.len()) }
+    }
 }
 
 /// A file's bytes: read into memory when the file is at most `map_above`
@@ -226,6 +284,31 @@ mod tests {
         assert_eq!(page.read_volatile(4), 0x34);
         drop(map);
         assert_eq!(std::fs::read(&path).unwrap()[4100], 0x34);
+    }
+
+    #[test]
+    fn device_words_and_copies() {
+        let file = tempfile::tempfile().unwrap();
+        file.set_len(8192).unwrap();
+        let map = DeviceMap::map(&file, 8192, 0, true).unwrap();
+        map.write_u32_volatile(8, 0x1234_5678);
+        assert_eq!(map.read_u32_volatile(8), 0x1234_5678);
+        assert_eq!(map.read_volatile(8), 0x78);
+        map.copy_from(4096, &[1, 2, 3, 4, 5]);
+        assert_eq!(
+            map.read_u32_volatile(4096),
+            u32::from_ne_bytes([1, 2, 3, 4])
+        );
+        assert_eq!(map.read_volatile(4100), 5);
+    }
+
+    #[test]
+    #[should_panic(expected = "out-of-range")]
+    fn device_words_stay_inside() {
+        let file = tempfile::tempfile().unwrap();
+        file.set_len(4096).unwrap();
+        let map = DeviceMap::map(&file, 4096, 0, true).unwrap();
+        map.read_u32_volatile(4094);
     }
 
     #[test]

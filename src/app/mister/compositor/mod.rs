@@ -1,8 +1,271 @@
 //! `mister::compositor`: not an ES file. MiSTerStation's side of its own
 //! menu core's compositor (step 3 of `docs/research/mister-fpga-acceleration.md`):
 //! when that core runs in place of the official `menu.rbf`, the FPGA
-//! composes the UI (Main's Linux framebuffer) over a YUV video layer it
-//! converts and scales itself, driven by a descriptor table in DDR
+//! composes the UI (Main's Linux framebuffer, which MiSTerStation keeps
+//! rendering into exactly as before) over a YUV video layer it converts
+//! and scales itself, driven by a descriptor table in DDR
 //! ([`abi`], the core's `docs/compositor-abi.md`).
+//!
+//! * **Detection** ([`on_screen_acquired`]): only on a MiSTer, each time
+//!   [`super::framebuffer::FbOwner::acquire`] took the screen on the menu
+//!   core (`/tmp/CORENAME` is `MENU`): the status block's magic **and** a
+//!   frame counter that moves within 100 ms (the official menu leaves a
+//!   stale block in DDR, counter frozen). A few `/dev/mem` reads; nothing
+//!   stays mapped or allocated when the core is not there.
+//! * **UI layer**: the descriptor enables it with `FOLLOW_LFB` in Main's
+//!   window, opaque, the guard set to our framebuffer size: the picture is
+//!   the one the official menu shows. Giving the screen to a core or
+//!   quitting clears `ENABLE` ([`release`]).
+//!
+//! All state lives on the UI thread ([`current`]). No thread of its own,
+//! no polling.
 
 pub mod abi;
+
+use std::cell::RefCell;
+use std::io;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering, fence};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+use abi::{Descriptor, RgbFormat, RgbLayer, Status};
+
+use crate::core::sys::mmap::DeviceMap;
+
+/// Where the physical memory is reached.
+pub const DEV_MEM: &str = "/dev/mem";
+
+/// The descriptor's page: the table and the status block.
+const PAGE: usize = 4096;
+/// How long detection waits for the frame counter to move, in steps.
+const DETECT_STEP: Duration = Duration::from_millis(20);
+const DETECT_STEPS: u32 = 5;
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+// ---------------------------------------------------------------------------
+// Physical memory
+
+/// The `/dev/mem` mapping of the descriptor's page.
+struct Mem {
+    desc: DeviceMap,
+}
+
+impl Mem {
+    /// Opens `path` (`/dev/mem`; any file in tests) and maps the
+    /// descriptor's page.
+    fn open(path: &Path) -> io::Result<Self> {
+        use std::os::unix::fs::OpenOptionsExt;
+        let file = std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .custom_flags(libc::O_SYNC | libc::O_CLOEXEC)
+            .open(path)?;
+        let desc = DeviceMap::map(&file, PAGE, u64::from(abi::DESC_ADDR), true)?;
+        Ok(Self { desc })
+    }
+
+    fn status(&self) -> Status {
+        let base = (abi::STAT_ADDR - abi::DESC_ADDR) as usize;
+        let mut w = [0u32; 9];
+        for (i, w) in w.iter_mut().enumerate() {
+            *w = self.desc.read_u32_volatile(base + 4 * i);
+        }
+        Status::from_words(&w)
+    }
+
+    fn desc_word(&self, off: usize) -> u32 {
+        self.desc.read_u32_volatile(off)
+    }
+
+    /// Writes the table under the sequence lock: `seq - 1` (odd), the
+    /// other fields, then `seq` (even), with a barrier (`dmb`) after each
+    /// step, as the ABI asks.
+    fn write_locked(&self, d: &Descriptor) {
+        let w = d.pack();
+        let seq = abi::OFF_SEQ / 4;
+        self.desc
+            .write_u32_volatile(abi::OFF_SEQ, d.seq.wrapping_sub(1));
+        fence(Ordering::SeqCst);
+        for (i, &v) in w.iter().enumerate() {
+            if i != seq {
+                self.desc.write_u32_volatile(4 * i, v);
+            }
+        }
+        fence(Ordering::SeqCst);
+        self.desc.write_u32_volatile(abi::OFF_SEQ, d.seq);
+        fence(Ordering::SeqCst);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The compositor
+
+struct State {
+    /// The table to show; written at the next [`Compositor::publish`] when
+    /// it differs from `published`.
+    want: Descriptor,
+    published: Option<Descriptor>,
+    /// The last sequence written (even).
+    seq: u32,
+}
+
+/// The menu core's compositor, once detected.
+pub struct Compositor {
+    mem: Mem,
+    active: AtomicBool,
+    state: Mutex<State>,
+}
+
+impl Compositor {
+    /// Opens `dev_mem` and checks for the core (see the module docs);
+    /// `sleep` waits between two reads of the frame counter.
+    fn detect(dev_mem: &Path, fb: (u32, u32), sleep: impl Fn(Duration)) -> Option<Self> {
+        let mem = match Mem::open(dev_mem) {
+            Ok(m) => m,
+            Err(e) => {
+                log::warn!("MiSTer compositor: cannot map {}: {e}", dev_mem.display());
+                return None;
+            }
+        };
+        let first = mem.status();
+        if !first.is_valid() {
+            log::debug!("MiSTer compositor: no status block, official menu core");
+            return None;
+        }
+        for _ in 0..DETECT_STEPS {
+            sleep(DETECT_STEP);
+            let s = mem.status();
+            if s.is_valid() && s.frame != first.frame {
+                return Some(Self::new(mem, fb, s));
+            }
+        }
+        log::info!(
+            "MiSTer compositor: status block left by an earlier core (frame counter stopped), official menu core"
+        );
+        None
+    }
+
+    fn new(mem: Mem, fb: (u32, u32), status: Status) -> Self {
+        let seq = mem.desc_word(abi::OFF_SEQ);
+        let want = Descriptor {
+            flags: abi::FLAG_ENABLE,
+            lfb_guard: (fb.0 & 0xFFFF) | fb.1 << 16,
+            ui: ui_layer(RgbFormat::Xrgb8888),
+            ..Descriptor::default()
+        };
+        log::info!(
+            "MiSTer compositor: menu core detected (output {}x{}, framebuffer {}x{})",
+            status.out_w,
+            status.out_h,
+            fb.0,
+            fb.1
+        );
+        Self {
+            mem,
+            active: AtomicBool::new(true),
+            state: Mutex::new(State {
+                want,
+                published: None,
+                // the next table gets the next even sequence after
+                // whatever is there
+                seq: (seq | 1).wrapping_sub(1),
+            }),
+        }
+    }
+
+    /// Writes the wanted table if it changed; buffers it no longer shows
+    /// retire with its sequence.
+    fn publish(&self) {
+        let mut st = lock(&self.state);
+        self.publish_locked(&mut st);
+    }
+
+    fn publish_locked(&self, st: &mut State) {
+        let mut want = st.want;
+        let unchanged = st
+            .published
+            .is_some_and(|p| Descriptor { seq: 0, ..p } == want);
+        if !unchanged {
+            let seq = st.seq.wrapping_add(2);
+            want.seq = seq;
+            self.mem.write_locked(&want);
+            st.seq = seq;
+            want.seq = 0;
+            st.published = Some(want);
+        }
+    }
+
+    /// Clears `ENABLE` (the core shows Main's framebuffer as the official
+    /// menu) and stops every use of the buffers.
+    fn deactivate(&self) {
+        self.active.store(false, Ordering::Release);
+        let mut st = lock(&self.state);
+        let off = Descriptor {
+            seq: st.seq.wrapping_add(2),
+            ..Descriptor::default()
+        };
+        self.mem.write_locked(&off);
+        st.seq = off.seq;
+        st.published = Some(Descriptor { seq: 0, ..off });
+    }
+}
+
+/// The UI layer: Main's framebuffer in Main's window, opaque (`Xrgb8888`,
+/// exactly what the official menu shows) or with the renderer's
+/// premultiplied alpha where a video shows through.
+fn ui_layer(fmt: RgbFormat) -> RgbLayer {
+    RgbLayer {
+        enable: true,
+        follow_lfb: true,
+        fmt,
+        opacity: 255,
+        ..RgbLayer::default()
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The UI thread's compositor
+
+thread_local! {
+    static CURRENT: RefCell<Option<Arc<Compositor>>> = const { RefCell::new(None) };
+}
+
+/// The compositor detected when the screen was last taken, if any.
+pub fn current() -> Option<Arc<Compositor>> {
+    CURRENT.with(|c| c.borrow().clone())
+}
+
+/// After [`super::framebuffer::FbOwner::acquire`] took the screen on the
+/// menu core with a `fb_w` x `fb_h` framebuffer: detects MiSTerStation's
+/// menu core and enables its UI layer (see the module docs). Only on a
+/// MiSTer.
+pub fn on_screen_acquired(fb_w: u32, fb_h: u32) {
+    release();
+    if !super::framebuffer::is_mister() {
+        return;
+    }
+    if let Some(c) = Compositor::detect(Path::new(DEV_MEM), (fb_w, fb_h), std::thread::sleep) {
+        install(c);
+    }
+}
+
+fn install(c: Compositor) {
+    c.publish();
+    CURRENT.with(|cur| *cur.borrow_mut() = Some(Arc::new(c)));
+}
+
+/// Before a core loads, and at exit: the table's `ENABLE` is cleared and
+/// the mappings go (once the decoder threads let go of them).
+pub fn release() {
+    if let Some(c) = CURRENT.with(|c| c.borrow_mut().take()) {
+        c.deactivate();
+        log::info!("MiSTer compositor: released");
+    }
+}
+
+#[cfg(test)]
+mod tests;
