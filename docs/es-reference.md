@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:20:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T14:10:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -765,9 +765,9 @@ SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py mister-clean
   `/tmp/CORENAME` is `MENU`, with `--no-splash` and the perf-stats frame
   log (`MISTERSTATION_PERF_LOG`, `MISTERSTATION_PERF_TIMERS`).
 * **Keys**: the fixture's `es_input.cfg` for every theme (START on F5,
-  also for Batocera themes): while the framebuffer is shown, Main still
-  acts on F1 (on the menu core it changes and saves its background), F7
-  and F9 to F12[^main-menu][^mister-guide].
+  also for Batocera themes); F1 would have been safe too: while the
+  framebuffer is shown, Main's menu only gets F12, the other function
+  keys go to the core[^main-menu][^mister-guide].
 * **Timings**: after its screens, every run holds Down 2.5 s on its game
   list, and the basic run Right 2.5 s on the system view. Per screen, the
   frames from the action showing it to its capture; per held key, the

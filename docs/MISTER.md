@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:20:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T14:10:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -201,8 +201,13 @@ details, differences and costs are in the [compositor notes](porting/mister-fpga
 * Ignore the devices named `MiSTer virtual input` (Main's pad-to-keys
   device) and `MiSTerStation virtual keyboard`. Otherwise one pad press
   arrives twice.
-* While the fb is shown, Main still acts on some keys: F12 hides the fb,
-  and on the menu core F1 changes the menu background[^main-menu].
+* While the fb is shown, Main still acts on F12 (or the menu key): it
+  hides the fb. The other keys of `menu.cpp`'s global switch (F1 changes
+  the menu background, F7, F9 to F11) only reach it while the OSD is
+  visible: `user_io_kbd` passes a key to the menu only then, and
+  otherwise to the core[^main-user-io][^main-menu]. With MiSTerStation
+  shown the OSD is hidden, so F1 can be one of its keys (checked on the
+  board: no `MENU.CFG` written in `/media/fat/config`).
 
 # The command FIFO (`command.rs`)
 
@@ -369,11 +374,11 @@ the software renderer; 960x540, the default, draws 44 % fewer pixels):
   carousel (carbon-2021 11, art-book-next 10, carbon 7, Hypermax 2.4) and
   knulli's screen changes take about a second.
 
-On the menu core, Main also reacts to some keyboard keys while
-MiSTerStation is shown: F1 changes and saves the menu core's background,
-F7 opens the joystick mapping, F9 to F12 switch the framebuffer, the
-light gun, Bluetooth pairing and the OSD[^main-menu]. A keyboard mapping
-should not use them for EmulationStation's buttons.
+On the menu core, while MiSTerStation is shown, Main reacts only to F12
+(and the menu key): it hides the framebuffer and opens the OSD. F1, F7
+and F9 to F11 reach Main's menu only while the OSD is visible
+(`user_io_kbd`)[^main-user-io][^main-menu], so a keyboard mapping may use
+them; F12 should stay free.
 
 Game drives (Batocera's merged drives): a system's games are those of its
 `<path>` and of its `folder=` names on the merged USB drives and the
