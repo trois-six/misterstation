@@ -520,6 +520,22 @@ mod tests {
         );
     }
 
+    /// `--stop` finds a binary started under another file name (a test
+    /// build in `MS_BIN`): the pid file records the binary's path and the
+    /// check reads `/proc/PID/exe`, not `comm` (which is the file name).
+    #[test]
+    fn launcher_records_the_started_binary() {
+        let script = include_str!("../../../resources/mister/misterstation.sh");
+        assert!(
+            script.contains(r#""$!" "$(readlink -f "$MS_BIN")" >"$PIDFILE""#),
+            "the pid file records the binary"
+        );
+        assert!(
+            script.contains(r#"readlink "/proc/$pid/exe""#),
+            "running_pid checks the executable"
+        );
+    }
+
     #[test]
     fn shipped_es_systems_cfg_is_valid() {
         let xml = include_str!("../../../resources/mister/es_systems.cfg");
