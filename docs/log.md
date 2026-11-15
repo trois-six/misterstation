@@ -1,6 +1,11 @@
 # Directory Update Log
 
 ## 2026-11-15
+* **Creation**: [MiSTer FPGA compositor notes](porting/mister-fpga.md): step 3 of the FPGA plan, the descriptor ABI port checked against the C model, detection, the UI layer, the FFmpeg videos in the video layer under a transparent key, fallbacks, visible differences, costs, board test.
+* **Update**: [MiSTer guide](MISTER.md) "MiSTerStation's menu core (FPGA compositor)": what the user sees with the core and when the CPU still draws.
+* **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §6: step 3 done (board test pending), what remains.
+* **Update**: [native backend notes](porting/backend-native.md) "Video key (MiSTer compositor)" and [video notes](porting/core-video.md) "MiSTer FPGA compositor": the software renderer's key pass and the FFmpeg player's planes for the video layer.
+* **Update**: [follow-ups](porting/follow-ups.md): the compositor's board test, background layer, direct video and the core's loading.
 * **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.3 and §6: the first prototype's failure on the board (composition before `ascal`), the second prototype composing after `ascal` at the HDMI output, its bandwidth, and its board test passed on 2026-11-15.
 
 ## 2026-11-14

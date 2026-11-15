@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -55,6 +55,10 @@ sources:
 | `scripts/fix-tr-imports.py` one-shot companion of `wrap-tr.py` | fold into `wrap-tr.py` or drop both once the translation migration is final |
 | `docs/porting/mister.md` "44 tests" count is stale | recount or drop the number |
 | JSON control characters: `multi_disk` writes `\u0008`/`\u000c`, the web API `\b`/`\f`, both lower-case `\u00xx`; RapidJSON (Batocera) writes `\b`, `\f` and upper-case `\u00XX` | align both writers on RapidJSON's escapes, then share `services::json::push_string` (F-X-12) |
+| MiSTer FPGA compositor (step 3): board test of the detection, the UI layer and the FFmpeg videos in the video layer (see the [compositor notes](mister-fpga.md), "Board test") | run it on the DE10-Nano with the webcam; measure the plane copies, the decoder and main threads' CPU, and the frame times against the official menu |
+| MiSTer FPGA compositor: the background layer is unused (a theme's still full-screen background could be converted once to RGB565 in the free DDR region and scaled by the core) | detect a still, full-screen, bottom image in the display list and move it to the layer, with the same key technique |
+| MiSTer FPGA compositor under `direct_video=1`: Main offsets its framebuffer window by the direct-video borders, the video layer's placement does not | check on a direct-video setup; take the offsets from Main's registers if the core reports them |
+| MiSTerStation does not load its menu core itself (the study's install way: `load_core` when the official menu runs) | a setting naming the core's `.rbf`, loaded at startup and after each game when the official menu is detected |
 | `c_num::atoi` is glibc's `strtol` behavior; on the musl targets (DE10-Nano) C's `atoi` wraps on overflow instead of saturating | decide whether out-of-range values should follow musl on musl builds, as `c_num`'s strtod does |
 | The atomic writers (`write_file_atomic`, `mister::system::atomic`, the scraper's `write_file_replacing`, the updater's `replace_file` / `copy_synced`) still each build their own temporary file | a shared temporary-file helper if a later change touches them; only the folder sync is shared (F-X-2) |
 | Status components (battery, network, clock, date/time, web image) forward 8-10 GuiComponent methods each by hand (F-UI-5) | factor only if a delegation that shows the overridden methods stays readable; skipped in R3-B |

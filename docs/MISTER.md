@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -25,6 +25,7 @@ sources:
   - { id: zaparoo-catalog, resource: "https://github.com/ZaparooProject/zaparoo-core/blob/main/mister/catalog/catalog.json", title: "Zaparoo MiSTer core catalog (rbf, folders, MGL slots)" }
   - { id: zaparoo-mgl, resource: "https://github.com/ZaparooProject/zaparoo-core/blob/main/mister/mgl/mgl.go", title: "Zaparoo MGL generator" }
   - { id: mrext-systems, resource: "https://github.com/wizzomafizzo/mrext/blob/main/pkg/games/systems.go", title: "mrext system table" }
+  - { id: fpga-notes, resource: porting/mister-fpga.md, title: "MiSTer FPGA compositor porting notes" }
 ---
 
 # MiSTerStation on MiSTer FPGA
@@ -165,6 +166,32 @@ ARGB8888 with the top byte unused; Main's own background drawing writes
 After every `acquire()`, the display backend must therefore reopen
 `/dev/fb0`, re-read `FBIOGET_FSCREENINFO`/`VSCREENINFO`, and repaint
 everything.
+
+## MiSTerStation's menu core (FPGA compositor)
+
+When MiSTerStation's own menu core runs in place of the official
+`menu.rbf` (a fork of the menu core that composes layers at the HDMI
+output, see the [FPGA acceleration study](research/mister-fpga-acceleration.md)),
+MiSTerStation finds it by itself each time it takes the screen: the
+core's status block in DDR, with a frame counter that moves. Nothing is
+to configure, and the official menu keeps working exactly as before
+(MiSTerStation then draws everything itself, as always).
+
+With the core:
+
+* the UI is drawn into `/dev/fb0` as before and looks the same;
+* videos played with the FFmpeg build go to the FPGA's video layer: the
+  CPU no longer converts, scales or redraws them, and they are scaled
+  bilinearly to the TV's resolution (smoother than before);
+* what a theme draws over a video (bezels, texts, subtitles, menus) is
+  drawn as before, over it;
+* a video with a rounded-corner, saturation or tint effect, a rotated
+  video, a screen with a `screenshader`, or a second video at the same
+  time, is drawn by the CPU as before.
+
+Launching a game or quitting MiSTerStation turns the core's table off,
+so the core shows Main's framebuffer as the official menu does. The
+details, differences and costs are in the [compositor notes](porting/mister-fpga.md)[^fpga-notes].
 
 ## Input
 
@@ -393,6 +420,7 @@ ssh -t root@mister python3 /media/fat/misterstation/mister-ssh-keyboard.py
 * switching INI files in a core launched through an MGL (Main reloads
   the MGL), and `/tmp/misterstation` empty once the menu core is back.
 
+[^fpga-notes]: MiSTer FPGA compositor porting notes
 [^main-input]: Main_MiSTer input.cpp
 [^main-video]: Main_MiSTer video.cpp
 [^main-menu]: Main_MiSTer menu.cpp
