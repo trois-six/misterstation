@@ -1,10 +1,17 @@
-DejaVu Sans Bold outlines (resources/splash.svg)
-================================================
+DejaVu Sans (resources/fonts/latin.ttf), DejaVu Sans Bold outlines (resources/splash.svg)
+=========================================================================================
+
+resources/fonts/latin.ttf is a subset of DejaVu Sans, version 2.37
+(DejaVuSans.ttf, https://dejavu-fonts.github.io/, as packaged by Debian's
+fonts-dejavu-core), modified by MiSTerStation: cut by scripts/gen-fonts.py
+to Basic Latin and Latin-1 Supplement, without its layout tables and glyph
+names, and renamed "MiSTerStation Latin" (the license below forbids the
+words "Bitstream" and "Vera" in the names of modified fonts). Its outlines,
+metrics and TrueType hinting are unchanged.
 
 The "MiSTerStation" title of resources/splash.svg is set in DejaVu Sans
-Bold, version 2.37 (https://dejavu-fonts.github.io/), its glyph outlines
-converted to SVG paths by scripts/gen-splash.py (Inkscape's
---export-text-to-path). No font file is bundled.
+Bold, version 2.37, its glyph outlines converted to SVG paths by
+scripts/gen-splash.py (Inkscape's --export-text-to-path).
 
 Fonts are (c) Bitstream (see below). DejaVu changes are in public domain.
 

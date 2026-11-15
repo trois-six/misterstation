@@ -41,6 +41,17 @@ Sources (licenses in `LICENSES/`):
   Kept: Arabic, Arabic Supplement and the Arabic presentation forms A and
   B (MiSTerStation shapes Arabic into presentation forms itself; FreeType
   alone does no shaping).
+* latin.ttf: DejaVu Sans 2.37 (`DejaVuSans.ttf`, Debian
+  `fonts-dejavu-core`, `/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf`),
+  Bitstream Vera license with DejaVu's public-domain changes,
+  https://dejavu-fonts.github.io/
+  Kept: Basic Latin and Latin-1 Supplement. ES's first system fallback
+  font, for the theme fonts that lack some of those characters (an icon
+  font with digits only, whose layout still reads the `S` glyph's
+  bearing): it stands in for the system file where that is missing, so
+  such text renders and sits where it does on a Debian system.
+
+Each subset is written when its source is given.
 
 Hebrew needs no file: ES's own `opensans_hebrew_condensed_regular.ttf` is
 the Hebrew fallback.
@@ -59,6 +70,7 @@ The output is deterministic for the same inputs.
         --droid DroidSansFallbackFull.ttf \\
         --nanum NanumGothic-Regular.ttf \\
         --vazirmatn Vazirmatn-Regular.ttf \\
+        --dejavu /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf \\
         --catalogs batocera-emulationstation/locale/lang
 
 Needs fontTools (`pip install fonttools`).
@@ -208,46 +220,59 @@ def write_subset(src, out_name, unicodes, family, hinting=True):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    p.add_argument("--fontawesome", required=True)
-    p.add_argument("--opensans-condensed", required=True)
-    p.add_argument("--droid", required=True)
-    p.add_argument("--nanum", required=True)
-    p.add_argument("--vazirmatn", required=True)
+    p.add_argument("--fontawesome")
+    p.add_argument("--opensans-condensed")
+    p.add_argument("--droid")
+    p.add_argument("--nanum")
+    p.add_argument("--vazirmatn")
+    p.add_argument("--dejavu")
     p.add_argument("--catalogs", action="append", default=[],
                    help="locale directory holding <lang>/LC_MESSAGES/*.po or <lang>/misterstation.po")
     args = p.parse_args()
 
-    icons = source_icons() | set(BATOCERA_ICONS)
-    missing = sorted(c for c in icons if c not in cmap_of(args.fontawesome))
-    if missing:
-        print("icons missing from Font Awesome: " + " ".join(f"U+{c:04X}" for c in missing),
-              file=sys.stderr)
-    write_subset(args.fontawesome, "icons.ttf", icons, "Icons")
+    if args.fontawesome:
+        icons = source_icons() | set(BATOCERA_ICONS)
+        missing = sorted(c for c in icons if c not in cmap_of(args.fontawesome))
+        if missing:
+            print("icons missing from Font Awesome: " + " ".join(f"U+{c:04X}" for c in missing),
+                  file=sys.stderr)
+        write_subset(args.fontawesome, "icons.ttf", icons, "Icons")
 
-    main_font = cmap_of(os.path.join(ROOT, "resources", "opensans_hebrew_condensed_regular.ttf"))
-    latin = ranges((0x0100, 0x024F), (0x0300, 0x036F), (0x0370, 0x03FF), (0x0400, 0x04FF),
-                   (0x1E00, 0x1EFF), (0x2000, 0x206F), (0x20A0, 0x20CF)) - main_font
-    write_subset(args.opensans_condensed, "latin-greek-cyrillic.ttf", latin,
-                 "Latin Greek Cyrillic")
+    if args.opensans_condensed:
+        main_font = cmap_of(os.path.join(ROOT, "resources",
+                                         "opensans_hebrew_condensed_regular.ttf"))
+        latin = ranges((0x0100, 0x024F), (0x0300, 0x036F), (0x0370, 0x03FF), (0x0400, 0x04FF),
+                       (0x1E00, 0x1EFF), (0x2000, 0x206F), (0x20A0, 0x20CF)) - main_font
+        write_subset(args.opensans_condensed, "latin-greek-cyrillic.ttf", latin,
+                     "Latin Greek Cyrillic")
 
-    catalogs = list(args.catalogs)
-    own = os.path.join(ROOT, "resources", "locale")
-    if os.path.isdir(own):
-        catalogs.append(own)
-    kana = ranges((0x3000, 0x303F), (0x3040, 0x30FF), (0x31F0, 0x31FF), (0xFF00, 0xFFEF))
-    cjk = kana | common_ideographs()
-    cjk |= {c for c in catalog_characters(catalogs, ["zh_CN", "zh_TW", "ja_JP", "ja", "zh"])
-            if c >= 0x2E80}
-    write_subset(args.droid, "cjk.ttf", cjk, "CJK")
+    if args.droid:
+        catalogs = list(args.catalogs)
+        own = os.path.join(ROOT, "resources", "locale")
+        if os.path.isdir(own):
+            catalogs.append(own)
+        kana = ranges((0x3000, 0x303F), (0x3040, 0x30FF), (0x31F0, 0x31FF), (0xFF00, 0xFFEF))
+        cjk = kana | common_ideographs()
+        cjk |= {c for c in catalog_characters(catalogs, ["zh_CN", "zh_TW", "ja_JP", "ja", "zh"])
+                if c >= 0x2E80}
+        write_subset(args.droid, "cjk.ttf", cjk, "CJK")
 
-    hangul = ranges((0x1100, 0x11FF), (0x3130, 0x318F), (0xAC00, 0xD7A3))
-    # Nanum Gothic's TrueType hinting would make the file 1.9 MB instead of
-    # 1.3 MB; unhinted, FreeType's auto-hinter renders it, as it does the
-    # (unhinted) Droid Sans Fallback.
-    write_subset(args.nanum, "hangul.ttf", hangul, "Hangul", hinting=False)
+    if args.nanum:
+        hangul = ranges((0x1100, 0x11FF), (0x3130, 0x318F), (0xAC00, 0xD7A3))
+        # Nanum Gothic's TrueType hinting would make the file 1.9 MB instead
+        # of 1.3 MB; unhinted, FreeType's auto-hinter renders it, as it does
+        # the (unhinted) Droid Sans Fallback.
+        write_subset(args.nanum, "hangul.ttf", hangul, "Hangul", hinting=False)
 
-    arabic = ranges((0x0600, 0x06FF), (0x0750, 0x077F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF))
-    write_subset(args.vazirmatn, "arabic.ttf", arabic, "Arabic")
+    if args.vazirmatn:
+        arabic = ranges((0x0600, 0x06FF), (0x0750, 0x077F), (0xFB50, 0xFDFF), (0xFE70, 0xFEFF))
+        write_subset(args.vazirmatn, "arabic.ttf", arabic, "Arabic")
+
+    if args.dejavu:
+        # ES's first system fallback font, where the system lacks it (see
+        # `latin.ttf` above)
+        write_subset(args.dejavu, "latin.ttf", ranges((0x0020, 0x007E), (0x00A0, 0x00FF)),
+                     "Latin")
 
 
 if __name__ == "__main__":

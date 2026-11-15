@@ -519,6 +519,19 @@ impl FallbackFont {
 /// fallback fonts for the private-use code points the UI writes as icons.
 const ICON_FONT: (&str, &[(u32, u32)]) = (":/fonts/icons.ttf", &[(0xF000, 0xF2FF)]);
 
+/// ES's first system fallback font, DejaVu Sans, cut down to Basic Latin
+/// and Latin-1 (`scripts/gen-fonts.py`): at its place in the chain, for
+/// those code points, where the system file is missing (MiSTer Linux).
+/// Theme fonts lacking some of them (an icon font with digits only) then
+/// render and place their text as on a Debian system: the text layout
+/// reads the `S` glyph's bearing, from the fallback when the font has no
+/// `S` (Alekfull-ARTFLIX's players icon sat 8 pixels higher on the
+/// DE10-Nano than on a PC).
+const LATIN_FONT: (&str, &[(u32, u32)]) = (":/fonts/latin.ttf", &[(0x20, 0x7E), (0xA0, 0xFF)]);
+
+/// The file name of [`LATIN_FONT`]'s source among the system fonts.
+const DEJAVU_SANS: &str = "/DejaVuSans.ttf";
+
 /// The Hebrew block and the Hebrew presentation forms.
 const HEBREW_RANGES: &[(u32, u32)] = &[(0x0590, 0x05FF), (0xFB1D, 0xFB4F)];
 
@@ -571,8 +584,10 @@ const BUNDLED_FALLBACK_FONTS: &[(&str, &[(u32, u32)])] = &[
 ];
 
 /// The fallback chain after the font itself: the icon font for its code
-/// points, ES's system fonts (`getFallbackFontPaths`) for every code point,
-/// then the bundled fonts for theirs. `system` are the system fonts found;
+/// points, ES's system fonts (`getFallbackFontPaths`) for every code point
+/// (DejaVu Sans' Latin subset, [`LATIN_FONT`], in DejaVu Sans' place when
+/// the system lacks it), then the bundled fonts for theirs. `system` are
+/// the system fonts found;
 /// a bundled font is kept when `resolve` finds its file. With `batocera`
 /// (a Batocera installation) the Hebrew font is Batocera's, Rubik
 /// ([`FONT_PATH_BATOCERA_HEBREW`]): Batocera's default font, Ubuntu
@@ -587,6 +602,14 @@ fn build_fallback_chain(
         chain.push(FallbackFont {
             path,
             ranges: Some(ICON_FONT.1),
+        });
+    }
+    if !system.iter().any(|path| path.ends_with(DEJAVU_SANS))
+        && let Some(path) = resolve(LATIN_FONT.0)
+    {
+        chain.push(FallbackFont {
+            path,
+            ranges: Some(LATIN_FONT.1),
         });
     }
     chain.extend(
@@ -2438,13 +2461,34 @@ mod tests {
         assert!(chain[5].serves(0x3042) && !chain[5].serves(0xAC00));
         // a missing bundled file is left out
         assert!(build_fallback_chain(Vec::new(), false, |_| None).is_empty());
+
+        // without DejaVu Sans (MiSTer Linux), its Latin subset at its place,
+        // for Basic Latin and Latin-1 only
+        let chain = build_fallback_chain(vec!["/sys/FreeMono.ttf".into()], false, resolve);
+        let paths: Vec<&str> = chain.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(
+            paths[..3],
+            [
+                "/x/fonts/icons.ttf",
+                "/x/fonts/latin.ttf",
+                "/sys/FreeMono.ttf"
+            ]
+        );
+        assert!(chain[1].serves(u32::from('S')) && chain[1].serves(0xE9));
+        assert!(!chain[1].serves(0x0416) && !chain[1].serves(0x7F) && !chain[1].serves(0x3042));
     }
 
     #[test]
     fn bundled_fonts_serve_their_scripts() {
         let _lock = crate::core::test_lock::lock();
         with_bundled_chain_only(|chain| {
-            assert_eq!(chain.len(), 6, "{chain:?}");
+            assert_eq!(chain.len(), 7, "{chain:?}");
+            // a font without Latin letters (the icon font, as a theme's
+            // icon font with digits only): DejaVu Sans' as on a PC
+            let icons = Font::get(23, ICON_FONT.0);
+            let (path, opened) = face_for(&icons, chain, u32::from('S'));
+            assert!(path.unwrap().ends_with("fonts/latin.ttf"));
+            assert_eq!(opened, [0, 2]);
             let font = Font::get(23, FONT_PATH_REGULAR);
             let expect = |id: u32, file: &str| {
                 let (path, _) = face_for(&font, chain, id);
@@ -2485,6 +2529,7 @@ mod tests {
             paths,
             [
                 "/x/fonts/icons.ttf",
+                "/x/fonts/latin.ttf",
                 "/x/fonts/latin-greek-cyrillic.ttf",
                 "/x/Rubik-Regular.ttf",
                 "/x/fonts/arabic.ttf",
@@ -2492,18 +2537,18 @@ mod tests {
                 "/x/fonts/hangul.ttf",
             ]
         );
-        assert!(chain[2].serves(0x05D0) && chain[2].serves(0xFB2A));
-        assert!(!chain[2].serves(u32::from('A')) && !chain[2].serves(0x0416));
+        assert!(chain[3].serves(0x05D0) && chain[3].serves(0xFB2A));
+        assert!(!chain[3].serves(u32::from('A')) && !chain[3].serves(0x0416));
 
         // the bundled files: Batocera's default font has no Hebrew, Rubik
         // (the file Batocera ships) draws it
         let chain = Rc::new(build_fallback_chain(Vec::new(), true, resolve_bundled_font));
-        assert_eq!(chain.len(), 6, "{chain:?}");
+        assert_eq!(chain.len(), 7, "{chain:?}");
         TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = Some(chain.clone()));
         let font = Font::get_unscaled(23, FONT_PATH_BATOCERA);
         let (path, opened) = face_for(&font, &chain, 0x05D0); // א
         assert!(path.unwrap().ends_with("Rubik-Regular.ttf"));
-        assert_eq!(opened, [0, 3]);
+        assert_eq!(opened, [0, 4]);
         // Latin stays the font's own, Cyrillic Ubuntu Condensed's too
         assert_eq!(face_for(&font, &chain, u32::from('A')).1, [0]);
         assert_eq!(face_for(&font, &chain, 0x0416).1, [0]);
