@@ -295,6 +295,13 @@ impl Blitter {
         self.effects.extend_from_slice(effects);
     }
 
+    /// Whether the frame's top byte reaches the framebuffer as is (32 bpp,
+    /// red, green and blue where the renderer has them): MiSTer's FPGA
+    /// compositor reads it as the UI's alpha.
+    pub fn passes_alpha(&self) -> bool {
+        self.converter == Converter::Copy32
+    }
+
     /// Bytes of memory the blitter writes into (`line_length * fb_height`).
     pub fn memory_size(&self) -> usize {
         self.line_length * self.placement.fb_height.max(0) as usize
@@ -732,6 +739,16 @@ mod device {
             screen_rotate: geometry.screen_rotate,
         };
         let mut blitter = Blitter::new(format, fix.line_length as usize, placement)?;
+        // MiSTer: where the FPGA compositor finds the screen in the
+        // framebuffer (nothing without its menu core)
+        crate::app::mister::compositor::set_display(crate::app::mister::compositor::Display {
+            fb_width: var.xres,
+            fb_height: var.yres,
+            offset_x: geometry.screen_offset_x,
+            offset_y: geometry.screen_offset_y,
+            rotate: geometry.screen_rotate,
+            alpha: blitter.passes_alpha(),
+        });
 
         let map_len = if fix.smem_len > 0 {
             fix.smem_len as usize

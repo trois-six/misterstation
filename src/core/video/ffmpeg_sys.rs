@@ -44,6 +44,23 @@ unsafe extern "C" {
         out_h: c_int,
         argb: c_int,
     ) -> c_int;
+    fn ms_video_yuv420(
+        v: *mut MsVideo,
+        planes: *mut *const u8,
+        linesizes: *mut c_int,
+        w: *mut c_int,
+        h: *mut c_int,
+    ) -> c_int;
+    fn ms_video_convert_yuv420(
+        v: *mut MsVideo,
+        y: *mut u8,
+        ys: c_int,
+        u: *mut u8,
+        vv: *mut u8,
+        cs: c_int,
+        out_w: c_int,
+        out_h: c_int,
+    ) -> c_int;
     fn ms_video_audio(v: *mut MsVideo, out: *mut i16, capacity: c_int, fresh: c_int) -> c_int;
     fn ms_video_rewind(v: *mut MsVideo) -> c_int;
     fn ms_video_close(v: *mut MsVideo);
@@ -77,6 +94,39 @@ pub enum Decoded {
     Blocked,
     /// A decoding error (FFmpeg error code).
     Error(i32),
+}
+
+/// The last video frame's planes, as the decoder left them (8-bit 4:2:0),
+/// borrowed from the [`Media`] until its next call.
+#[derive(Debug)]
+pub struct Yuv420<'a> {
+    pub width: u32,
+    pub height: u32,
+    /// `yuvj420p` (full range).
+    pub full_range: bool,
+    /// Y, U, V, each with its bytes per row.
+    pub planes: [(&'a [u8], usize); 3],
+}
+
+/// The 4:2:0 planes [`Media::convert_yuv420`] writes: `width` x `height`
+/// luma (`stride_y` bytes per row), half-size chroma (`stride_c`), one
+/// after the other in `data`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Yuv420Layout {
+    pub width: u32,
+    pub height: u32,
+    pub stride_y: usize,
+    pub stride_c: usize,
+}
+
+impl Yuv420Layout {
+    /// Bytes of the luma plane, then of each chroma plane.
+    pub fn plane_bytes(&self) -> (usize, usize) {
+        (
+            self.stride_y * self.height as usize,
+            self.stride_c * self.height.div_ceil(2) as usize,
+        )
+    }
 }
 
 /// An opened media file with its decoders.
@@ -177,6 +227,83 @@ impl Media {
                 c_int::from(argb),
             ) == 0
         }
+    }
+
+    /// The last video frame's planes when they are 8-bit 4:2:0 (`yuv420p`,
+    /// `yuvj420p`), else `None`.
+    pub fn yuv420(&mut self) -> Option<Yuv420<'_>> {
+        let mut planes = [std::ptr::null::<u8>(); 3];
+        let mut lines: [c_int; 3] = [0; 3];
+        let (mut w, mut h): (c_int, c_int) = (0, 0);
+        // SAFETY: live handle and out pointers of the sizes the shim
+        // writes (three planes).
+        let full = unsafe {
+            ms_video_yuv420(
+                self.raw,
+                planes.as_mut_ptr(),
+                lines.as_mut_ptr(),
+                &raw mut w,
+                &raw mut h,
+            )
+        };
+        if full < 0 || w <= 0 || h <= 0 {
+            return None;
+        }
+        let (w, h) = (w as u32, h as u32);
+        let mut out = [(&[][..], 0usize); 3];
+        for (i, o) in out.iter_mut().enumerate() {
+            let rows = if i == 0 { h } else { h.div_ceil(2) } as usize;
+            let line = usize::try_from(lines[i]).ok().filter(|&l| l > 0)?;
+            if planes[i].is_null() {
+                return None;
+            }
+            // SAFETY: the frame's plane `i` holds `rows` rows of
+            // `linesize` bytes (FFmpeg's layout of a decoded 4:2:0
+            // picture, positive line sizes checked above); it stays
+            // allocated until the next decoding call, which needs
+            // `&mut self` while this borrow lives.
+            *o = (
+                unsafe { std::slice::from_raw_parts(planes[i], line * rows) },
+                line,
+            );
+        }
+        Some(Yuv420 {
+            width: w,
+            height: h,
+            full_range: full == 1,
+            planes: out,
+        })
+    }
+
+    /// Scales and converts the last video frame to limited-range 4:2:0
+    /// planes laid out as `layout` says, into `dst` (Y, then U, then V);
+    /// `dst` keeps [`SWS_TAIL`] spare bytes after them for swscale's vector
+    /// writes.
+    pub fn convert_yuv420(&mut self, dst: &mut Vec<u8>, layout: Yuv420Layout) -> bool {
+        let (luma, chroma) = layout.plane_bytes();
+        let len = luma + 2 * chroma;
+        let (Ok(ys), Ok(cs), Ok(w), Ok(h)) = (
+            c_int::try_from(layout.stride_y),
+            c_int::try_from(layout.stride_c),
+            c_int::try_from(layout.width),
+            c_int::try_from(layout.height),
+        ) else {
+            return false;
+        };
+        if layout.stride_y < layout.width as usize
+            || layout.stride_c < layout.width.div_ceil(2) as usize
+        {
+            return false;
+        }
+        dst.clear();
+        dst.resize(len, 0);
+        dst.reserve(SWS_TAIL);
+        let y = dst.as_mut_ptr();
+        let (u, v) = (y.wrapping_add(luma), y.wrapping_add(luma + chroma));
+        // SAFETY: dst holds the three planes back to back, followed by at
+        // least SWS_TAIL bytes of capacity (the most swscale writes past
+        // the last row); the strides cover the widths (checked above).
+        unsafe { ms_video_convert_yuv420(self.raw, y, ys, u, v, cs, w, h) == 0 }
     }
 
     /// Resamples the last audio frame (`fresh`) or what the resampler kept

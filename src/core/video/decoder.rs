@@ -29,6 +29,13 @@
 //!
 //! Picture buffers are recycled through a free list: once the queue is
 //! full, nothing is allocated any more (only a size change reallocates).
+//!
+//! On MiSTer with MiSTerStation's menu core, a session the player gave the
+//! FPGA compositor's video layer ([`Session::set_fpga`]) copies each
+//! picture's 4:2:0 planes into one of the compositor's buffers instead
+//! (scaled down first only when they do not fit one), and queues that
+//! buffer ([`FpgaPicture`]); a picture finding no free buffer within
+//! [`SLOT_WAIT`] is converted to RGBA as usual.
 //! Stopping never blocks the UI thread: it raises a flag and the thread
 //! releases everything itself; [`deinit`] joins the threads at exit.
 
@@ -39,9 +46,10 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use super::audio_out::{self, AudioClock, AudioRing};
-use super::ffmpeg_sys::{self, Decoded, Media, VideoInfo};
+use super::ffmpeg_sys::{self, Decoded, Media, VideoInfo, Yuv420Layout};
 use super::pacing::{FramePacer, PtsTracker};
 use super::subtitles::{self, Cue, Sidecar};
+use crate::app::mister::compositor::{self, Compositor, PictureInfo, PlaneLayout, Slot};
 use crate::core::renderer::effects::PictureEffects;
 
 /// Converted pictures queued ahead of the display.
@@ -55,6 +63,10 @@ const AUDIO_CHUNK_FRAMES: usize = 4096;
 /// mixed (the output's first chunk); an output that takes longer plays
 /// late, the picture goes on meanwhile.
 const AUDIO_WAIT: Duration = Duration::from_millis(500);
+
+/// How long a picture for the FPGA compositor waits for a free buffer (the
+/// core frees one at each of its frames once a newer picture shows).
+const SLOT_WAIT: Duration = Duration::from_millis(200);
 
 /// Scaler and loop-filter choices: on the Cortex-A9 the fastest scaler and
 /// skipping H.264's deblocking filter (as low-end VLC builds do) keep
@@ -83,6 +95,28 @@ pub enum Phase {
     Error,
 }
 
+/// A picture in a buffer of MiSTer's FPGA compositor (freed when dropped
+/// unless shown).
+pub struct FpgaPicture {
+    pub slot: Slot,
+    pub info: PictureInfo,
+}
+
+impl std::fmt::Debug for FpgaPicture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("FpgaPicture")
+            .field("info", &self.info)
+            .finish_non_exhaustive()
+    }
+}
+
+/// The FPGA compositor's video layer, given to a session by its player.
+#[derive(Clone)]
+pub struct FpgaTarget {
+    pub comp: Arc<Compositor>,
+    pub owner: u64,
+}
+
 /// A converted picture.
 #[derive(Debug)]
 pub struct Frame {
@@ -96,6 +130,9 @@ pub struct Frame {
     /// reordering their bytes): every picture without effects, which work
     /// on RGBA bytes.
     pub argb: bool,
+    /// The picture is in the FPGA compositor's buffer instead (`data` is
+    /// empty).
+    pub fpga: Option<FpgaPicture>,
 }
 
 struct Play {
@@ -125,6 +162,8 @@ struct State {
     /// The cues of the subtitle file beside the media, read before
     /// [`Phase::Opened`] ([`Session::open_with`]).
     sidecar_cues: Vec<Cue>,
+    /// The FPGA compositor the pictures go to (MiSTer).
+    fpga: Option<FpgaTarget>,
 }
 
 /// One playback of one file.
@@ -164,6 +203,7 @@ impl Session {
                 paused_at: None,
                 audio: None,
                 sidecar_cues: Vec::new(),
+                fpga: None,
             }),
             cond: Condvar::new(),
             quit: AtomicBool::new(false),
@@ -243,6 +283,13 @@ impl Session {
         lock(&self.state).effects
     }
 
+    /// Sends the next pictures to the FPGA compositor's video layer
+    /// (`None`: converted to RGBA again).
+    pub fn set_fpga(&self, target: Option<FpgaTarget>) {
+        lock(&self.state).fpga = target;
+        self.cond.notify_all();
+    }
+
     /// Plays the file again from the start (loop); `keep_audio == false`
     /// drops the sound.
     pub fn restart(&self, keep_audio: bool) {
@@ -286,10 +333,11 @@ impl Session {
         self.epoch.elapsed().as_micros() as i64
     }
 
-    /// Takes the picture to show now, if a new one is due: `show` gets it,
-    /// and its buffer goes back to the decoder. Returns whether a picture
-    /// was shown (the first one starts the playback clock).
-    pub fn show_due_frame(&self, show: impl FnOnce(&Frame)) -> bool {
+    /// Takes the picture to show now, if a new one is due: `show` gets it
+    /// (and may take its FPGA buffer), and its buffer goes back to the
+    /// decoder. Returns whether a picture was shown (the first one starts
+    /// the playback clock).
+    pub fn show_due_frame(&self, show: impl FnOnce(&mut Frame)) -> bool {
         let frame = {
             let mut s = lock(&self.state);
             let now = self.now_us();
@@ -323,8 +371,10 @@ impl Session {
             }
             s.ready.pop_front()
         };
-        let Some(frame) = frame else { return false };
-        show(&frame);
+        let Some(mut frame) = frame else {
+            return false;
+        };
+        show(&mut frame);
         let mut s = lock(&self.state);
         s.free.push(frame.data);
         self.cond.notify_all();
@@ -418,6 +468,9 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
     }
 
     let mut audio = vec![0i16; AUDIO_CHUNK_FRAMES * 2];
+    // the planes scaled for the FPGA compositor (allocated at the first
+    // picture that needs it)
+    let mut yuv = Vec::new();
     let mut pts = PtsTracker::default();
     let mut dropped = 0u32;
     // reading ahead for the sound found nothing more to read
@@ -425,7 +478,7 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
 
     while !s.quit.load(Ordering::Relaxed) {
         // Commands, and room in the queue (or in the sound's ring)
-        let (out_size, effects, start_us, want_video) = {
+        let (out_size, effects, start_us, want_video, fpga) = {
             let mut st = lock(&s.state);
             loop {
                 if s.quit.load(Ordering::Relaxed) {
@@ -450,14 +503,14 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                 let ended = matches!(st.phase, Phase::Ended | Phase::Error);
                 if !ended && st.ready.len() < QUEUE_FRAMES {
                     blocked = false;
-                    break (st.out_size, st.effects, st.start_us, true);
+                    break (st.out_size, st.effects, st.start_us, true, st.fpga.clone());
                 }
                 // the pictures are queued: the sound ahead of them
                 let sound_wanted = ring
                     .as_ref()
                     .is_some_and(|r| r.len() < audio_out::AHEAD_FRAMES * 2);
                 if !ended && !blocked && sound_wanted {
-                    break (st.out_size, st.effects, st.start_us, false);
+                    break (st.out_size, st.effects, st.start_us, false, None);
                 }
                 st = s
                     .cond
@@ -489,6 +542,25 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                     st.free.pop().unwrap_or_default()
                 };
                 dropped = 0;
+                // MiSTer: the planes into the FPGA compositor's buffer
+                if let Some(t) = &fpga {
+                    if let Some(p) = fpga_picture(&mut media, t, &mut yuv, s) {
+                        let mut st = lock(&s.state);
+                        st.free.push(buf);
+                        st.ready.push_back(Frame {
+                            pts_us,
+                            width: p.info.layout.width,
+                            height: p.info.layout.height,
+                            data: Vec::new(),
+                            argb: true,
+                            fpga: Some(p),
+                        });
+                        continue;
+                    }
+                    if s.quit.load(Ordering::Relaxed) {
+                        return;
+                    }
+                }
                 let (w, h) = out_size;
                 // only grows: no allocation once the buffers exist (a size
                 // whose bytes don't fit is not converted)
@@ -507,6 +579,7 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                         height: h,
                         data: buf,
                         argb,
+                        fpga: None,
                     });
                 } else {
                     st.free.push(buf);
@@ -540,6 +613,89 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                 lock(&s.state).phase = Phase::Error;
             }
         }
+    }
+}
+
+/// MiSTer: copies the decoded picture's planes into a buffer of the FPGA
+/// compositor: as they are when they fit one, else scaled down (aspect
+/// kept) through `scratch`. `None` when no buffer freed in time, the
+/// layer went to software, the session stops, or the copy failed: the
+/// picture is then converted to RGBA as usual.
+fn fpga_picture(
+    media: &mut Media,
+    t: &FpgaTarget,
+    scratch: &mut Vec<u8>,
+    s: &Session,
+) -> Option<FpgaPicture> {
+    let slot = wait_for_slot(t, s)?;
+    let size = match media.yuv420() {
+        Some(y) if compositor::fit_picture(y.width, y.height) == (y.width, y.height) => {
+            let layout = PlaneLayout::new(y.width, y.height);
+            for (i, &(plane, stride)) in y.planes.iter().enumerate() {
+                if !slot.write_plane(&layout, i, plane, stride) {
+                    return None;
+                }
+            }
+            return Some(FpgaPicture {
+                slot,
+                info: PictureInfo {
+                    layout,
+                    full_range: y.full_range,
+                },
+            });
+        }
+        Some(y) => (y.width, y.height),
+        None => {
+            let info = media.info();
+            (info.width.max(1) as u32, info.height.max(1) as u32)
+        }
+    };
+    let (w, h) = compositor::fit_picture(size.0, size.1);
+    let layout = PlaneLayout::new(w, h);
+    let planes = Yuv420Layout {
+        width: w,
+        height: h,
+        stride_y: layout.stride_y as usize,
+        stride_c: layout.stride_c as usize,
+    };
+    if !media.convert_yuv420(scratch, planes) {
+        return None;
+    }
+    let (luma, chroma) = planes.plane_bytes();
+    let parts = [
+        (&scratch[..luma], planes.stride_y),
+        (&scratch[luma..luma + chroma], planes.stride_c),
+        (&scratch[luma + chroma..luma + 2 * chroma], planes.stride_c),
+    ];
+    for (i, (plane, stride)) in parts.into_iter().enumerate() {
+        if !slot.write_plane(&layout, i, plane, stride) {
+            return None;
+        }
+    }
+    // libswscale wrote limited range
+    Some(FpgaPicture {
+        slot,
+        info: PictureInfo {
+            layout,
+            full_range: false,
+        },
+    })
+}
+
+/// A free buffer of the compositor, waiting up to [`SLOT_WAIT`] (the core
+/// frees one per frame) while the session plays into it.
+fn wait_for_slot(t: &FpgaTarget, s: &Session) -> Option<Slot> {
+    let deadline = Instant::now() + SLOT_WAIT;
+    loop {
+        if let Some(slot) = t.comp.acquire_slot(t.owner) {
+            return Some(slot);
+        }
+        let st = lock(&s.state);
+        let ours = st.fpga.as_ref().is_some_and(|f| f.owner == t.owner);
+        if !ours || s.quit.load(Ordering::Relaxed) || Instant::now() >= deadline {
+            return None;
+        }
+        let _ = s.cond.wait_timeout(st, Duration::from_millis(4));
     }
 }
 

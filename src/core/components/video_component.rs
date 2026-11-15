@@ -912,14 +912,29 @@ impl VideoBase {
         texture: Option<&renderer::TextureRef>,
         linear: bool,
     ) {
+        self.draw_picture_with(vertices, || {
+            renderer::bind_texture(texture);
+            renderer::set_texture_linear(linear);
+            renderer::draw_triangle_strips(vertices);
+        });
+    }
+
+    /// [`draw_picture`](Self::draw_picture) with the quad drawn as the
+    /// video key MiSTer's FPGA compositor shows its video layer through
+    /// ([`renderer::draw_video_key`]).
+    #[cfg(feature = "ffmpeg")]
+    pub(crate) fn draw_picture_key(&self, vertices: &[Vertex; 4]) {
+        self.draw_picture_with(vertices, || renderer::draw_video_key(vertices));
+    }
+
+    /// The picture's quad drawn by `draw`, with its shader's shapes.
+    fn draw_picture_with(&self, vertices: &[Vertex; 4], draw: impl FnOnce()) {
         let alpha = vertices[0].col & 0xFF;
         let size = self.base.size();
         if let PictureShader::Shadow { offset } = self.shader {
             picture_shader::draw_shadow(size, offset, alpha);
         }
-        renderer::bind_texture(texture);
-        renderer::set_texture_linear(linear);
-        renderer::draw_triangle_strips(vertices);
+        draw();
         match self.shader {
             PictureShader::Scanlines => picture_shader::draw_scanlines(vertices, alpha),
             PictureShader::Border(b) => picture_shader::draw_border(&b, size, alpha),

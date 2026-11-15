@@ -20,13 +20,23 @@
 //! Pictures are converted at the size the video is drawn at (`mSize`,
 //! never above the video's own size), so the DE10-Nano never scales on the
 //! CPU twice and a small view decodes into a small texture.
+//!
+//! MiSTer with MiSTerStation's menu core (`app::mister::compositor`): while
+//! the picture is drawn as a plain axis-aligned quad (no picture effect, a
+//! grey vertex color, no rotation, no screen effect), the player takes the
+//! FPGA's video layer: the decoder copies the YUV planes into the
+//! compositor's buffers, each due picture is shown by the layer, and the
+//! quad is drawn as the renderer's video key (the UI transparent there,
+//! by the alpha the video shows through). Anything else, or another player
+//! holding the layer, stays on the RGBA texture.
 
 use std::rc::Rc;
 use std::sync::Arc;
 
 use super::audio_out::{self, AudioRing};
-use super::decoder::{Phase, Session};
+use super::decoder::{FpgaTarget, Phase, Session};
 use super::subtitles::{self, Cue, Sidecar};
+use crate::app::mister::compositor::{self, Compositor, Placement};
 use crate::core::components::video_component::{
     EndAction, VideoBase, VideoComponent, VideoPlayer, remove_title_path,
 };
@@ -34,7 +44,7 @@ use crate::core::gui_component::GuiComponent;
 use crate::core::math::{self, Transform, Vec2, Vec3};
 use crate::core::power_saver;
 use crate::core::renderer::effects::PictureEffects;
-use crate::core::renderer::{self, TextureRef, TextureType};
+use crate::core::renderer::{self, TextureRef, TextureType, Vertex};
 use crate::core::resources::font::{Alignment, Font, TextCache};
 use crate::core::settings;
 
@@ -79,6 +89,13 @@ pub struct VideoFfmpegComponent {
     /// The cues of the subtitle file beside the media playing, read by the
     /// decoder thread when it opened the media (kept for the loops).
     sidecar_cues: Vec<Cue>,
+    /// MiSTer: the FPGA compositor whose video layer this player holds.
+    fpga: Option<Arc<Compositor>>,
+    /// The last picture shown went to the compositor's layer (else into
+    /// the texture).
+    fpga_shown: bool,
+    /// This player's id for the compositor.
+    owner: u64,
 }
 
 impl VideoFfmpegComponent {
@@ -109,6 +126,9 @@ impl VideoFfmpegComponent {
             effects: None,
             sidecar: Sidecar::Exact,
             sidecar_cues: Vec::new(),
+            fpga: None,
+            fpga_shown: false,
+            owner: compositor::new_owner(),
         }
     }
 
@@ -265,12 +285,103 @@ impl VideoFfmpegComponent {
         }
     }
 
-    /// Uploads the picture due now, if any (`initFromPixels`).
+    /// MiSTer: where the FPGA compositor can show the picture this frame,
+    /// with the compositor: a plain quad (axis-aligned on the screen, not
+    /// mirrored, one grey vertex color, no picture effect) while the core
+    /// can compose a video ([`compositor::video_compositor`]).
+    fn fpga_placement(
+        v: &VideoBase,
+        vertices: &[Vertex; 4],
+        picture: &Transform,
+    ) -> Option<(Arc<Compositor>, Placement)> {
+        let comp = compositor::video_compositor()?;
+        if v.picture_effects().is_some() {
+            return None;
+        }
+        let col = vertices[0].col;
+        let grey = (col >> 24) == (col >> 16) & 0xFF && (col >> 16) & 0xFF == (col >> 8) & 0xFF;
+        if !grey || vertices.iter().any(|v| v.col != col) {
+            return None;
+        }
+        // the quad's corners: top-left, bottom-left, top-right, bottom-right
+        let p = vertices.map(|v| picture.apply2(v.pos));
+        let t = vertices.map(|v| v.tex);
+        let same = |a: f32, b: f32| (a - b).abs() < 1e-3;
+        let aligned = same(p[0].x, p[1].x)
+            && same(p[2].x, p[3].x)
+            && same(p[0].y, p[2].y)
+            && same(p[1].y, p[3].y)
+            && same(t[0].x, t[1].x)
+            && same(t[2].x, t[3].x)
+            && same(t[0].y, t[2].y)
+            && same(t[1].y, t[3].y);
+        if !aligned || p[3].x <= p[0].x || p[3].y <= p[0].y {
+            return None;
+        }
+        Some((
+            comp,
+            Placement {
+                rect: [p[0].x, p[0].y, p[3].x, p[3].y],
+                tex: [t[0].x, t[0].y, t[3].x, t[3].y],
+                clip: renderer::scissor(),
+            },
+        ))
+    }
+
+    /// Takes the compositor's video layer (`Some`) or gives it back, and
+    /// tells the decoder where the pictures go.
+    fn use_fpga(&mut self, comp: Option<&Arc<Compositor>>) {
+        if let (Some(held), Some(c)) = (&self.fpga, comp)
+            && Arc::ptr_eq(held, c)
+        {
+            return;
+        }
+        if self.fpga.is_none() && comp.is_none() {
+            return;
+        }
+        if let Some(old) = self.fpga.take() {
+            old.release_video(self.owner);
+            self.fpga_shown = false;
+        }
+        if let Some(c) = comp
+            && c.claim_video(self.owner)
+        {
+            self.fpga = Some(c.clone());
+        }
+        if let Some(media) = &self.media {
+            media.set_fpga(self.fpga.as_ref().map(|c| FpgaTarget {
+                comp: c.clone(),
+                owner: self.owner,
+            }));
+        }
+    }
+
+    /// Gives the compositor's video layer back (the video stops).
+    fn release_fpga(&mut self) {
+        if let Some(c) = self.fpga.take() {
+            c.release_video(self.owner);
+        }
+        self.fpga_shown = false;
+    }
+
+    /// Uploads the picture due now, if any (`initFromPixels`); a picture
+    /// in the FPGA compositor's buffer goes to its video layer.
     fn upload_frame(&mut self) {
         let (Some(media), Some(c)) = (&self.media, &mut self.context) else {
             return;
         };
+        let (fpga, owner) = (self.fpga.as_ref(), self.owner);
+        let mut to_fpga = None;
         let shown = media.show_due_frame(|f| {
+            if let Some(p) = f.fpga.take() {
+                // (dropped, its buffer freed, once the layer was given up)
+                if let Some(comp) = fpga {
+                    comp.show(owner, p.slot, p.info);
+                    to_fpga = Some(true);
+                }
+                return;
+            }
+            to_fpga = Some(false);
             if (f.width, f.height) != (c.width, c.height) {
                 // the drawn size changed: a texture of the new size
                 c.texture = renderer::create_texture(
@@ -290,6 +401,9 @@ impl VideoFfmpegComponent {
                 renderer::update_texture(&c.texture, 0, 0, f.width, f.height, &f.data);
             }
         });
+        if let Some(to_fpga) = to_fpga {
+            self.fpga_shown = to_fpga;
+        }
         if shown && !self.audio_started {
             self.audio_started = true;
             if let Some(ring) = &self.ring {
@@ -322,6 +436,11 @@ impl VideoPlayer for VideoFfmpegComponent {
             let picture = v.picture_transform(parent_trans);
             renderer::set_matrix(&picture);
 
+            // MiSTer: the FPGA compositor's video layer when it can show
+            // the picture
+            let fpga = Self::fpga_placement(v, &vertices, &picture);
+            self.use_fpga(fpga.as_ref().map(|(c, _)| c));
+
             if !self.paused {
                 // Follow the drawn size
                 let wanted = self.output_size(v);
@@ -345,8 +464,17 @@ impl VideoPlayer for VideoFfmpegComponent {
             let texture = self.context.as_ref().map(|c| c.texture.clone());
 
             // Render it (Batocera's video texture is `linear` with
-            // `linearSmooth`), with its `<shader>`'s shapes
-            v.draw_picture(&vertices, texture.as_ref(), v.linear_smooth);
+            // `linearSmooth`), with its `<shader>`'s shapes; on MiSTer's
+            // compositor, the key the layer shows through
+            match (&self.fpga, fpga) {
+                (Some(comp), Some((_, placement)))
+                    if self.fpga_shown && comp.has_picture(self.owner) =>
+                {
+                    comp.place(self.owner, placement);
+                    v.draw_picture_key(&vertices);
+                }
+                _ => v.draw_picture(&vertices, texture.as_ref(), v.linear_smooth),
+            }
 
             // The subtitles libVLC would draw into the picture
             let clock = self.media.as_ref().and_then(|m| m.clock_us());
@@ -428,6 +556,7 @@ impl VideoPlayer for VideoFfmpegComponent {
             }
             self.player_started = false;
             self.context = None;
+            self.release_fpga();
             self.release_audio();
             self.overlay.clear();
             power_saver::resume();
@@ -762,6 +891,81 @@ mod tests {
 
         c.on_hide();
         assert!(!c.is_playing());
+        settings::set_bool("VideoAudio", true);
+    }
+
+    /// `len` bytes of the file standing in for `/dev/mem` at `addr`.
+    fn ddr(file: &std::path::Path, addr: u32, len: usize) -> Vec<u8> {
+        use std::io::{Read, Seek, SeekFrom};
+        let mut f = std::fs::File::open(file).unwrap();
+        f.seek(SeekFrom::Start(u64::from(addr))).unwrap();
+        let mut b = vec![0; len];
+        f.read_exact(&mut b).unwrap();
+        b
+    }
+
+    #[test]
+    fn mister_s_compositor_shows_the_pictures_through_a_key() {
+        use crate::app::mister::compositor::{Display, abi};
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        let rec = Recorder::install(320, 240);
+        let mem = tempfile::NamedTempFile::new().unwrap();
+        mem.as_file()
+            .set_len(u64::from(abi::BUF1_ADDR + abi::BUF1_SIZE))
+            .unwrap();
+        let display = Display {
+            fb_width: 320,
+            fb_height: 240,
+            offset_x: 0,
+            offset_y: 0,
+            rotate: 0,
+            alpha: true,
+        };
+        compositor::install_for_test(mem.path(), (320, 240), (640, 480), display);
+        let table = || {
+            let b = ddr(mem.path(), abi::DESC_ADDR, abi::DESC_SIZE);
+            let w: Vec<u32> = b
+                .chunks(4)
+                .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                .collect();
+            abi::Descriptor::unpack(&w.try_into().unwrap())
+        };
+
+        let mut c = VideoFfmpegComponent::new_component("");
+        c.set_max_size(32.0, 32.0);
+        assert!(c.set_video(&fixture("red_blue_64x48.mp4")));
+        c.on_show();
+        // the picture goes to the layer, the quad becomes the key: black,
+        // untextured
+        assert!(pump(&mut c, &rec, |c, frame| {
+            c.is_playing()
+                && frame
+                    .first()
+                    .is_some_and(|cmd| cmd.texture.is_none() && cmd.verts[0].col & 0xFFFF_FF00 == 0)
+        }));
+        let d = table();
+        assert!(d.video.enable);
+        assert_eq!(d.ui.fmt, abi::RgbFormat::Pargb8888);
+        // the whole 64x48 picture (no CPU scaling), twice the 32x24 quad
+        // on the 2x output
+        assert_eq!((d.video.src_w, d.video.src_h), (64, 48));
+        assert_eq!((d.video.dst_w, d.video.dst_h), (64, 48));
+        assert_eq!(d.video.csc, abi::CSC_BT601_LIMITED);
+        // a red picture's luma (BT.601: 81) in the buffer
+        let y = ddr(mem.path(), d.video.base_y + 24 * d.video.stride_y + 32, 1)[0];
+        assert!((60..=100).contains(&y), "luma {y}");
+        let v = ddr(mem.path(), d.video.base_v + 12 * d.video.stride_c + 16, 1)[0];
+        assert!(v > 200, "red's V {v}");
+
+        // stopped: the layer goes off, the UI opaque again
+        c.on_hide();
+        rec.frame();
+        let d = table();
+        assert!(!d.video.enable);
+        assert_eq!(d.ui.fmt, abi::RgbFormat::Xrgb8888);
+        compositor::release();
+        assert_eq!(table().flags, 0);
         settings::set_bool("VideoAudio", true);
     }
 

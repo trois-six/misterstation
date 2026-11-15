@@ -115,4 +115,7 @@ fn the_core_gets_the_ui_layer_then_its_table_disabled() {
     c.deactivate();
     let (d, w) = table(&mut file);
     assert_eq!((w[0], d.seq, d.flags), (abi::MAGIC, 10, 0));
+    assert!(!c.video_possible());
+    // nothing is published any more through a released compositor's slots
+    assert!(Arc::new(c).acquire_slot(1).is_none());
 }

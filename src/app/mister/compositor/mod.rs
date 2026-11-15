@@ -16,17 +16,36 @@
 //!   window, opaque, the guard set to our framebuffer size: the picture is
 //!   the one the official menu shows. Giving the screen to a core or
 //!   quitting clears `ENABLE` ([`release`]).
+//! * **Video layer** ([`Compositor::claim_video`]...): the FFmpeg player
+//!   copies each picture's planes into a ring of [`SLOTS`] buffers in a free
+//!   DDR region and places the layer under the video's on-screen rectangle;
+//!   the renderer leaves that rectangle transparent in the UI
+//!   ([`crate::core::renderer::draw_video_key`]), with premultiplied
+//!   alpha, so what is drawn over the video stays drawn by the UI.
+//!   A buffer is reused once the core's applied sequence passed the table
+//!   that stopped showing it.
 //!
-//! All state lives on the UI thread ([`current`]). No thread of its own,
-//! no polling.
+//! All state lives on the UI thread ([`current`]); the decoder threads
+//! hold an `Arc` of the compositor to fill their buffers. No thread of its
+//! own, no polling: the table is written at the end of a frame
+//! ([`frame_end`]) when it changed.
 
 pub mod abi;
+mod video;
+
+#[cfg(all(test, feature = "ffmpeg"))]
+pub(crate) use video::install_for_test;
+pub use video::{
+    Display, PictureInfo, Placement, PlaneLayout, SLOT_BYTES, SLOTS, Slot, Window, fit_picture,
+    frame_end, new_owner, set_display, video_compositor, video_layer,
+};
 
 use std::cell::RefCell;
+use std::fs::File;
 use std::io;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, Ordering, fence};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 
 use abi::{Descriptor, RgbFormat, RgbLayer, Status};
@@ -49,9 +68,12 @@ fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 // ---------------------------------------------------------------------------
 // Physical memory
 
-/// The `/dev/mem` mapping of the descriptor's page.
+/// The `/dev/mem` mappings: the descriptor's page from detection on, the
+/// video ring from the first video.
 struct Mem {
+    file: File,
     desc: DeviceMap,
+    ring: OnceLock<Option<DeviceMap>>,
 }
 
 impl Mem {
@@ -65,7 +87,11 @@ impl Mem {
             .custom_flags(libc::O_SYNC | libc::O_CLOEXEC)
             .open(path)?;
         let desc = DeviceMap::map(&file, PAGE, u64::from(abi::DESC_ADDR), true)?;
-        Ok(Self { desc })
+        Ok(Self {
+            file,
+            desc,
+            ring: OnceLock::new(),
+        })
     }
 
     fn status(&self) -> Status {
@@ -111,6 +137,10 @@ struct State {
     published: Option<Descriptor>,
     /// The last sequence written (even).
     seq: u32,
+    /// Our framebuffer (Main's) and the output, at detection.
+    fb: (u32, u32),
+    out: (u32, u32),
+    video: video::VideoState,
 }
 
 /// The menu core's compositor, once detected.
@@ -173,6 +203,9 @@ impl Compositor {
                 // the next table gets the next even sequence after
                 // whatever is there
                 seq: (seq | 1).wrapping_sub(1),
+                fb,
+                out: (status.out_w, status.out_h),
+                video: video::VideoState::new(),
             }),
         }
     }
@@ -186,6 +219,7 @@ impl Compositor {
 
     fn publish_locked(&self, st: &mut State) {
         let mut want = st.want;
+        video::table(st, &mut want);
         let unchanged = st
             .published
             .is_some_and(|p| Descriptor { seq: 0, ..p } == want);
@@ -197,6 +231,7 @@ impl Compositor {
             want.seq = 0;
             st.published = Some(want);
         }
+        video::retire(st);
     }
 
     /// Clears `ENABLE` (the core shows Main's framebuffer as the official

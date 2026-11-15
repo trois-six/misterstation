@@ -2009,6 +2009,8 @@ pub fn swap_buffers() -> Swap {
     }
     backend.render_list(&list, &prev, force);
     let swap = backend.last_swap();
+    // MiSTer: the FPGA compositor's table follows the frame just presented
+    crate::app::mister::compositor::frame_end();
     #[cfg(feature = "perf-stats")]
     crate::core::perf_stats::frame_end(list.len(), list.vertices().len());
     // this frame's list becomes the previous one; the previous one, emptied,

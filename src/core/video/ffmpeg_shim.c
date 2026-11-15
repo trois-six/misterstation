@@ -45,6 +45,8 @@ typedef struct ms_video {
 	AVFrame* vframe;
 	AVFrame* aframe;
 	struct SwsContext* sws;
+	/* the scaler to 4:2:0 planes (MiSTer's FPGA compositor) */
+	struct SwsContext* sws_yuv;
 	int sws_flags;
 	SwrContext* swr;
 	int out_rate;
@@ -95,6 +97,7 @@ void ms_video_close(ms_video* v)
 	if (!v)
 		return;
 	sws_freeContext(v->sws);
+	sws_freeContext(v->sws_yuv);
 	swr_free(&v->swr);
 	for (int i = 0; i < MS_VQ_CAP; i++)
 		av_packet_free(&v->vq[i]);
@@ -312,6 +315,43 @@ int ms_video_convert(ms_video* v, uint8_t* dst, int stride, int out_w, int out_h
 	int strides[4] = { stride, 0, 0, 0 };
 	int h = sws_scale(v->sws, (const uint8_t* const*)f->data, f->linesize, 0, f->height, planes,
 	                  strides);
+	return h == out_h ? 0 : -1;
+}
+
+/* The last video frame's planes, when they are 8-bit 4:2:0 (yuv420p or
+ * yuvj420p, the formats MiSTer's FPGA compositor reads as they are):
+ * planes and linesizes get Y, U, V; returns 1 for yuvj420p (full range, as
+ * libswscale reads it), 0 for yuv420p, -1 for any other format. */
+int ms_video_yuv420(ms_video* v, const uint8_t** planes, int* linesizes, int* w, int* h)
+{
+	AVFrame* f = v->vframe;
+	if (f->format != AV_PIX_FMT_YUV420P && f->format != AV_PIX_FMT_YUVJ420P)
+		return -1;
+	for (int i = 0; i < 3; i++) {
+		planes[i] = f->data[i];
+		linesizes[i] = f->linesize[i];
+	}
+	*w = f->width;
+	*h = f->height;
+	return f->format == AV_PIX_FMT_YUVJ420P;
+}
+
+/* Scales and converts the last video frame to 8-bit 4:2:0 planes (yuv420p,
+ * limited range: libswscale converts a full-range source), out_w x out_h,
+ * into y (ys bytes per row), u and vv (cs bytes per row). Returns 0 on
+ * success. */
+int ms_video_convert_yuv420(ms_video* v, uint8_t* y, int ys, uint8_t* u, uint8_t* vv, int cs,
+                            int out_w, int out_h)
+{
+	AVFrame* f = v->vframe;
+	v->sws_yuv = sws_getCachedContext(v->sws_yuv, f->width, f->height, f->format, out_w, out_h,
+	                                  AV_PIX_FMT_YUV420P, v->sws_flags, NULL, NULL, NULL);
+	if (!v->sws_yuv)
+		return -1;
+	uint8_t* planes[4] = { y, u, vv, NULL };
+	int strides[4] = { ys, cs, cs, 0 };
+	int h = sws_scale(v->sws_yuv, (const uint8_t* const*)f->data, f->linesize, 0, f->height,
+	                  planes, strides);
 	return h == out_h ? 0 : -1;
 }
 
