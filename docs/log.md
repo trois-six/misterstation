@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-15
+* **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.3 and §6: the first prototype's failure on the board (composition before `ascal`), the second prototype composing after `ascal` at the HDMI output, its bandwidth, and its board test passed on 2026-11-15.
+
 ## 2026-11-14
 * **Update**: [Batocera theme notes](porting/batocera-theme.md) "Dialect selection": the owner confirmed that the detection of Batocera-only constructs ES ignores stays MiSTer-only (ES-replacement mode keeps ES's parse).
 * **Update**: [Batocera theme notes](porting/batocera-theme.md) "Dialect selection": in MiSTer mode `auto` also classifies as Batocera's the themes showing a Batocera-only construct ES ignores (views, root elements, an included format version 7, variables, `$system` paths, theme music), owner's decision of 2026-11-14; [decisions](research/decisions.md) "Theme extensions" and [MiSTer guide](MISTER.md) (themes on MiSTer) and [Batocera theme format](research/batocera/theme-format.md) §2.1 updated.
