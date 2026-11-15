@@ -824,7 +824,8 @@ def cmd_run(args):
 #   mister-push   the ARMv7 binary ($MISTERSTATION_BIN, the armv7 musl
 #                 release build by default) and resources/, mister_board.py,
 #                 and the
-#                 themes plus the generated home in an ext4 image
+#                 themes (those named, else all) plus the generated home in
+#                 an ext4 image
 #                 (/media/fat is exFAT: no symbolic or hard links), mounted
 #                 on $SWEEP_MISTER_DIR/mnt; starts the uinput keyboard
 #   run           as on the PC (MiSTerStation only, one run at a time)
@@ -888,11 +889,12 @@ def mister_stop():
         "exit 1")
 
 
-def cmd_mister_push(_args):
+def cmd_mister_push(args):
     binary = mister_bin()
     if not binary.exists():
         raise SystemExit(f"missing {binary}")
-    names = [t[0] for t in THEMES]
+    # the themes named (a re-check of a few), else every theme
+    names = args.themes or [t[0] for t in THEMES]
     for name in names:
         fetch(name)
     home = gen_home()
@@ -1587,7 +1589,8 @@ def main():
     r.add_argument("themes", nargs="*")
     sub.add_parser("report")
     sub.add_parser("clean")
-    sub.add_parser("mister-push")
+    p = sub.add_parser("mister-push")
+    p.add_argument("themes", nargs="*")
     sub.add_parser("mister-report")
     sub.add_parser("mister-clean")
     sub.add_parser("mister-core-load")

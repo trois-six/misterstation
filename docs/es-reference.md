@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself, with the official menu and with MiSTerStation's menu core), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:53:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -750,7 +750,7 @@ pixel from the framebuffer and compared with the PC pass of the same code
 
 ```sh
 SWEEP_MS_RENDERER=software tools/theme-sweep/theme_sweep.py run --apps ms,es --jobs 4
-SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py mister-push   # binary, resources, themes (ext4 image)
+SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py mister-push   # binary, resources, themes (ext4 image; THEME... for a few)
 SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py run           # runs-mister, about 75 minutes
 SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py mister-report # summary-mister.md
 SWEEP_MISTER=mister SWEEP_RESOLUTION=1920x1080 tools/theme-sweep/theme_sweep.py run THEME...
