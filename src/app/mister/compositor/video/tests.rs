@@ -382,8 +382,15 @@ fn pictures_shrunk_more_than_the_core_can_are_copied_at_the_drawn_size() {
     // larger: the core shrinks it
     c.place(5, whole([0.0, 0.0, 200.0, 150.0]));
     assert_eq!(c.picture_size(5, 640, 480), (640, 480));
-    // given up: no limit any more
+    // given up: no limit while another player may take the layer
     c.place(5, small);
     c.release_video(5);
     assert_eq!(c.picture_size(5, 640, 480), (640, 480));
+    assert!(c.claim_video(6));
+    assert_eq!(c.picture_size(6, 640, 480), (640, 480));
+    c.release_video(6);
+    // the same player's next video (a game list's next game): its first
+    // pictures already fit, before it is placed again
+    assert!(c.claim_video(5));
+    assert_eq!(c.picture_size(5, 640, 480), (320, 232));
 }

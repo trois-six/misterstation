@@ -397,10 +397,11 @@ pub(super) struct VideoState {
     shown: Option<(usize, PictureInfo)>,
     /// Where the video is drawn this frame (`None` once a frame ended).
     placement: Option<Placement>,
-    /// The whole picture's size on the output where it was last placed
-    /// (its quad through Main's window, uncropped), for
-    /// [`Compositor::picture_size`].
-    drawn: Option<(u32, u32)>,
+    /// The whole picture's size on the output where its player (the
+    /// owner) last placed it (its quad through Main's window, uncropped),
+    /// for [`Compositor::picture_size`]; kept when the player gives the
+    /// layer up, for its next video (a game list's next game).
+    drawn: Option<(u64, (u32, u32))>,
 }
 
 impl VideoState {
@@ -498,7 +499,6 @@ impl Compositor {
         }
         st.video.owner = None;
         st.video.placement = None;
-        st.video.drawn = None;
         if let Some((index, _)) = st.video.shown.take() {
             st.video.slots[index] = SlotState::Retiring;
         }
@@ -573,7 +573,7 @@ impl Compositor {
             // (whole output pixels, rounded down: the layer's step stays
             // within the limit)
             st.video.drawn = (w.is_finite() && h.is_finite() && w >= 1.0 && h >= 1.0)
-                .then_some((w as u32, h as u32));
+                .then_some((owner, (w as u32, h as u32)));
         }
     }
 
@@ -582,7 +582,10 @@ impl Compositor {
     pub fn picture_size(&self, owner: u64, width: u32, height: u32) -> (u32, u32) {
         let drawn = {
             let st = lock(&self.state);
-            st.video.drawn.filter(|_| st.video.owner == Some(owner))
+            st.video
+                .drawn
+                .filter(|&(o, _)| o == owner && st.video.owner == Some(owner))
+                .map(|(_, size)| size)
         };
         layer_picture_size(width, height, drawn)
     }
