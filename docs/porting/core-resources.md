@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T17:42:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -42,6 +42,7 @@ sources:
   - { id: batocera-string-util, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/es-core/src/utils/StringUtil.cpp, title: "Batocera's StringUtil.cpp (isKorean)" }
   - { id: fontawesome43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/resources/fontawesome-webfont.ttf, title: "Font Awesome 4.3.0 as Batocera ships it (SIL OFL 1.1)" }
   - { id: pyeojin, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/resources/PyeojinGothic-Medium.ttf, title: "Pyeojin Gothic Medium 1.309 as Batocera ships it (SIL OFL 1.1)" }
+  - { id: buildroot-freetype, resource: https://gitlab.com/buildroot.org/buildroot/-/blob/master/package/freetype/freetype.mk, title: "Buildroot's FreeType package (freetype.mk)" }
   - { id: freetype-autofit, resource: https://gitlab.freedesktop.org/freetype/freetype/-/blob/VER-2-13-2/src/autofit/afblue.dat, title: "FreeType 2.13.2 auto-hinter blue strings (afblue.dat)" }
   - { id: batocera43-font-h, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.h, title: "Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)" }
   - { id: batocera-texture-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (uploadAndBind, initImageFromMemory, setMaxSize)" }
@@ -414,7 +415,9 @@ same files[^batocera-font-43].
   every subset, at 9 sizes from 9 to 64 pixels, with
   `FT_Load_Char(FT_LOAD_RENDER)` from the subset and from Batocera's
   file: no difference in bitmap or metrics, with a FreeType 2.13.2 built
-  without HarfBuzz, as MiSTerStation's. (A FreeType with HarfBuzz, such
+  without HarfBuzz, as MiSTerStation's and as Batocera's (Buildroot
+  builds FreeType `--without-harfbuzz`[^buildroot-freetype]). (A
+  FreeType with HarfBuzz, such
   as freetype-py's wheel, also reads the layout tables the subsets drop,
   and hints a few digits and superscripts differently.)
 * **Lazy**: each part is opened only for the code points it can serve
@@ -1379,4 +1382,5 @@ file an ordinary image, refused by `image_io`'s own limits).
 [^batocera-string-util]: Batocera's StringUtil.cpp (isKorean)
 [^fontawesome43]: Font Awesome 4.3.0 as Batocera ships it (SIL OFL 1.1)
 [^pyeojin]: Pyeojin Gothic Medium 1.309 as Batocera ships it (SIL OFL 1.1)
+[^buildroot-freetype]: Buildroot's FreeType package (freetype.mk)
 [^freetype-autofit]: FreeType 2.13.2 auto-hinter blue strings (afblue.dat)
