@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T21:26:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -371,9 +371,12 @@ the software renderer; 960x540, the default, draws 44 % fewer pixels):
   continuously at 40 to 50 ms per frame) and knulli (a 0.4 s frame at
   every screen change, 70 ms per frame while a game list scrolls). Both
   have faster loops since (rotated images and full-screen gradients,
-  the same pixels): estimated 11 to 14 frames per second on Hypermax's
-  system view, 0.12 to 0.15 s per knulli screen change and 25 to 30 ms
-  per frame while its list scrolls, to be measured on the board.
+  the same pixels), measured on the board at 1280x720 on 2026-11-15
+  with the themes' videos playing: Hypermax's system view 199 ms per
+  frame instead of 355 (about 5 frames per second: its 1920x1080
+  background video is decoded meanwhile), knulli's screen changes 85 to
+  105 ms instead of 420 to 430, its carousel 30 ms per frame instead of
+  286 and its list scrolling 10 ms instead of 68.
   Hypermax's own "Animation off" subset stops its system view's
   continuous animations.
 * At 1920x1080 every theme measured is below 12 frames per second on the
