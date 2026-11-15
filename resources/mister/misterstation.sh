@@ -23,11 +23,17 @@ MS_ARGS="${MS_ARGS:---video fbdev --renderer software}"
 PIDFILE=/tmp/misterstation.pid
 LOGFILE=/tmp/misterstation.log
 
+# The pid file holds the pid and the binary started (an MS_BIN of another
+# name, e.g. a test build, must still be found by --stop).
 running_pid() {
-	local pid
-	pid=$(cat "$PIDFILE" 2>/dev/null) || return 1
-	[ -n "$pid" ] && [ -d "/proc/$pid" ] && \
+	local pid bin
+	{ read -r pid; read -r bin; } 2>/dev/null <"$PIDFILE" || [ -n "$pid" ] || return 1
+	[ -n "$pid" ] && [ -d "/proc/$pid" ] || return 1
+	if [ -n "$bin" ]; then
+		[ "$(readlink "/proc/$pid/exe" 2>/dev/null)" = "$bin" ] && echo "$pid"
+	else
 		[ "$(cat "/proc/$pid/comm" 2>/dev/null)" = "misterstation" ] && echo "$pid"
+	fi
 }
 
 start() {
@@ -44,7 +50,7 @@ start() {
 	# setsid: survive the end of this script's session (agetty on tty2) and
 	# Main's restarts when cores load.
 	setsid "$MS_BIN" --home "$MS_DIR" $MS_ARGS </dev/null >"$LOGFILE" 2>&1 &
-	echo $! >"$PIDFILE"
+	printf '%s\n%s\n' "$!" "$(readlink -f "$MS_BIN")" >"$PIDFILE"
 	echo "MiSTerStation started (pid $!)."
 }
 
