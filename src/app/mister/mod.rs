@@ -7,6 +7,8 @@
 //! `/dev/MiSTer_cmd` FIFO.
 //!
 //! * [`command`]: typed writer for `/dev/MiSTer_cmd`.
+//! * [`compositor`]: MiSTerStation's own menu core, whose FPGA composes
+//!   the UI and the videos (detection, descriptor table, video layer).
 //! * [`framebuffer`]: taking and giving back the screen on the menu core
 //!   (virtual keyboard, F9/F12, `fb_cmd1`, console mode).
 //! * [`mgl`]: MGL documents as Main parses them.
@@ -24,6 +26,7 @@
 //! The full launch/return sequence is documented in `docs/MISTER.md`.
 
 pub mod command;
+pub mod compositor;
 pub mod cores;
 pub mod framebuffer;
 pub mod fs_probe;
