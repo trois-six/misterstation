@@ -2403,7 +2403,7 @@ fn rect_spans(
     cols: &mut Columns,
 ) -> bool {
     if !quad.flat {
-        return false;
+        return gradient_spans(t, cmd, quad, sampler, cols);
     }
     let c = quad.colors[0];
     let (x0, x1) = (quad.px0 as usize, quad.px1 as usize);
@@ -2750,6 +2750,104 @@ fn rect_spans(
                 put(dst, &cols.texels);
             }
         }
+    }
+    true
+}
+
+/// The color [`rect_general`] gives the left edge of pixel row `py`.
+#[inline]
+fn left_color(quad: &Quad, py: i32) -> [u32; 4] {
+    let ty = (py as f32 + 0.5 - quad.y0) / (quad.y1 - quad.y0);
+    lerp_col(quad.colors[0], quad.colors[1], ty)
+}
+
+/// [`rect_spans`] of a quad whose corners differ (`gradientType`): when
+/// the colors only change along one axis, what [`rect_general`] computes
+/// per pixel is constant along the other.
+///
+/// * **Vertical** (top corners alike, bottom corners alike): each row's
+///   left and right colors are equal, and `lerp_col(c, c, t)` is `c`
+///   (`(c * (256 - t) + c * t) >> 8`): every row is flat. The rows are
+///   drawn as flat quads, a band per run of rows of the same color
+///   (knulli's full-screen color masks: a band of 1 to 3 rows at 720p).
+/// * **Horizontal** (left corners alike, right corners alike), blended
+///   source-over, untextured or sampling one texel ([`uniform_texel`]):
+///   each row's edge colors are the corners', so every row has the same
+///   pixels to blend: computed once, then blended over each row.
+///
+/// Anything else (four different corners, a textured horizontal gradient)
+/// stays on the general loop.
+fn gradient_spans(
+    t: &mut Target<'_>,
+    cmd: &ListCmd,
+    quad: &Quad,
+    sampler: Option<&Sampler<'_>>,
+    cols: &mut Columns,
+) -> bool {
+    let c = quad.colors;
+    if c[0] == c[2] && c[1] == c[3] {
+        let mut py = quad.py0;
+        while py < quad.py1 {
+            let color = left_color(quad, py);
+            let mut end = py + 1;
+            while end < quad.py1 && left_color(quad, end) == color {
+                end += 1;
+            }
+            let band = Quad {
+                py0: py,
+                py1: end,
+                colors: [color; 4],
+                flat: true,
+                ..*quad
+            };
+            if !rect_spans(t, cmd, &band, sampler, cols) {
+                rect_general(t, cmd, &band, sampler);
+            }
+            py = end;
+        }
+        return true;
+    }
+    if c[0] != c[1]
+        || c[2] != c[3]
+        || (cmd.src, cmd.dst) != (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+    {
+        return false;
+    }
+    let texel = match sampler {
+        None => None,
+        Some(sm) => match sm.texels {
+            Texels::Rgba(p) => match uniform_texel(sm, p, quad) {
+                Some(texel) => Some(texel),
+                None => return false,
+            },
+            Texels::Alpha(_) => return false,
+        },
+    };
+    #[cfg(feature = "perf-stats")]
+    note_path(if texel.is_some() {
+        Timer::Image
+    } else {
+        Timer::Solid
+    });
+    let src = &mut cols.texels;
+    src.clear();
+    src.extend((quad.px0..quad.px1).map(|px| {
+        let col = lerp_col(
+            c[0],
+            c[2],
+            (px as f32 + 0.5 - quad.x0) / (quad.x1 - quad.x0),
+        );
+        match texel {
+            None => argb(col),
+            Some(texel) => {
+                let mut s = [texel];
+                simd::tint_scalar(&mut s, argb(col));
+                s[0]
+            }
+        }
+    }));
+    for py in quad.py0..quad.py1 {
+        simd::over(&mut t.row(py)[quad.px0 as usize..quad.px1 as usize], src);
     }
     true
 }
@@ -4058,6 +4156,68 @@ mod tests {
             draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
             draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
             assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
+        }
+    }
+
+    /// Vertical and horizontal gradients (`gradientType`: the top corners
+    /// alike and the bottom ones, or the left and the right ones) drawn by
+    /// `gradient_spans` give the general loop's pixels: untextured, over
+    /// a texture of one color (knulli's `white.png` color masks) or any
+    /// texture, nearest and `GL_LINEAR`, with any alphas and blend
+    /// factors.
+    #[test]
+    fn gradients_draw_what_the_general_loop_draws() {
+        let (w, h) = (67, 53);
+        let mut rng = Rng(0x00C0_10E5_4A5C);
+        let mut fast = Columns::default();
+        for i in 0..4000 {
+            let mut cmd = random_quad(&mut rng, w, h);
+            if rng.below(2) == 0 {
+                // one color: a uniform texture (white.png)
+                let (tw, th) = (1 + rng.below(30), 1 + rng.below(30));
+                let flat = rng.next() | rng.pick(&[0xFFu32 << 24, 0]);
+                let data: Vec<u8> = (0..tw * th)
+                    .flat_map(|_| {
+                        let [b, g, r, a] = flat.to_le_bytes();
+                        [r, g, b, a]
+                    })
+                    .collect();
+                let tex = Texture::new(
+                    TextureType::Rgba,
+                    rng.below(2) == 0,
+                    false,
+                    tw,
+                    th,
+                    Some(&data),
+                );
+                cmd.tex_version = tex.version();
+                cmd.texture = (rng.below(5) != 0).then_some(tex);
+            }
+            let color = |rng: &mut Rng| match rng.below(4) {
+                0 => rng.next() & !0xFF,
+                1 => rng.next() | 0xFF,
+                _ => rng.next(),
+            };
+            let (a, b) = (color(&mut rng), color(&mut rng));
+            let cols = match rng.below(3) {
+                // vertical: top, bottom
+                0 | 1 => [a, b, a, b],
+                // horizontal: left, right
+                _ => [a, a, b, b],
+            };
+            for (v, c) in cmd.verts.iter_mut().zip(cols) {
+                v.col = c;
+            }
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            let base: Vec<u32> = (0..w * h)
+                .map(|_| 0xFF00_0000 | rng.next() & 0x00FF_FFFF)
+                .collect();
+            let (mut x, mut y) = (base.clone(), base);
+            prepare(cmd, verts, cmd.clip);
+            draw(&mut Target::new(&mut x, w), cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut Target::new(&mut y, w), cmd.clip, cmd, verts, None);
+            assert!(x == y, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
         }
     }
 
