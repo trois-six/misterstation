@@ -16,6 +16,9 @@ Usage (see docs/es-reference.md, "Theme sweep"):
   theme_sweep.py report                     # target/theme-sweep/summary.{md,json}
   theme_sweep.py clean                      # deletes target/theme-sweep
 
+  SWEEP_MISTER=HOST theme_sweep.py mister-push | run | mister-report | mister-clean
+                                            # the MiSTer pass (below)
+
 Each theme is fetched at its pinned commit (a shallow, blob-less fetch,
 then the blobs of the files kept, in one request), and only the files a
 sweep can use are checked out: XML, fonts, shaders, and the images of the
@@ -46,19 +49,27 @@ MiSTerStation with `--video sdl --renderer $SWEEP_MS_RENDERER`, software
 by default, so its binary needs the `sdl` feature), into runs-gpuN and
 summary-gpuN. SWEEP_GL_DUMP=1 leaves the GL programs' last frame's draw
 calls in each run's gl/ (tools/es-reference/gl-draw-dump.c).
+SWEEP_MISTER=HOST runs MiSTerStation on a MiSTer (DE10-Nano, `ssh HOST`)
+instead, in MiSTer mode with its software renderer on /dev/fb0, and
+captures the framebuffer (the "MiSTer pass" section below), into
+runs-mister and summary-mister. SWEEP_RESOLUTION=WxH sets the screen size
+(1280x720).
 SWEEP_STARTUP sets the seconds waited before the first action (8);
 SWEEP_SETTINGS="Key=value,..." adds settings to every run (true / false
-are booleans), SWEEP_RUNS names the runs folder (runs, runs-gpuN).
+are booleans), SWEEP_RUNS names the runs folder (runs, runs-gpuN,
+runs-mister).
 
 Per run it keeps the screenshots, the program's es_log.txt, its output,
 its exit status and (MiSTerStation built with `perf-stats`) the frame log.
-`report` compares each MiSTerStation screen with the reference's (AE with
-a 2% fuzz, a diff image and a side-by-side image), lists the log lines of
-one program only, abnormal exits and panics, and MiSTerStation's frames
-above 50 ms of CPU after its first second.
+`report` compares each MiSTerStation screen with the reference's (the
+pixels differing by more than 5 levels, a diff image and a side-by-side
+image), lists the log lines of one program only, abnormal exits and
+panics, and MiSTerStation's frames above 50 ms of CPU after its first
+second.
 
 Needs: xvfb (Xvfb), xdotool, x11-apps (xwd), imagemagick (convert,
-compare), git, and for SWEEP_GPU a C compiler and libsdl2-dev.
+compare), git, for SWEEP_GPU a C compiler and libsdl2-dev, and for
+SWEEP_MISTER ssh and e2fsprogs (mke2fs, 1.43 or later for `-d`).
 """
 
 import argparse
@@ -80,7 +91,8 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "target" / "theme-sweep"
 FIXTURE_HOME = ROOT / "tools" / "es-reference" / "fixtures" / "home"
 ES_REF = Path(os.environ.get("ES_REFERENCE_DIR", ROOT / "target" / "es-reference"))
-RESOLUTION = (1280, 720)
+# SWEEP_RESOLUTION=WxH: another screen size (the MiSTer pass's timings)
+RESOLUTION = tuple(int(v) for v in os.environ.get("SWEEP_RESOLUTION", "1280x720").split("x"))
 
 # (name, dialect, repository, commit). "retropie": an ES theme, compared
 # with the reference ES; "batocera": a Batocera theme, compared with
@@ -401,6 +413,19 @@ def make_home(theme, dialect, style):
     themes = home / ".emulationstation" / "themes"
     themes.mkdir(parents=True, exist_ok=True)
     (themes / theme).symlink_to(OUT / "themes" / theme)
+    set_settings(home / ".emulationstation" / "es_settings.cfg",
+                 run_settings(theme, dialect, style))
+    if dialect == "batocera":
+        # START on F1: Batocera's ES reloads everything on F5, whatever
+        # input it is mapped to (MiSTerStation leaves a mapped F5 to its
+        # input)
+        cfg = home / ".emulationstation" / "es_input.cfg"
+        cfg.write_text(cfg.read_text().replace(f'id="{SDLK_F5}"', f'id="{SDLK_F1}"'))
+    return home
+
+
+def run_settings(theme, dialect, style):
+    """The settings of a run, over the fixture's."""
     settings = {"ThemeSet": theme, "GamelistViewStyle": style, "StartupSystem": "nes",
                 "StartupOnGameList": True}
     if dialect == "batocera":
@@ -417,14 +442,7 @@ def make_home(theme, dialect, style):
     for item in filter(None, os.environ.get("SWEEP_SETTINGS", "").split(",")):
         key, _, value = item.partition("=")
         settings[key] = {"true": True, "false": False}.get(value, value)
-    set_settings(home / ".emulationstation" / "es_settings.cfg", settings)
-    if dialect == "batocera":
-        # START on F1: Batocera's ES reloads everything on F5, whatever
-        # input it is mapped to (MiSTerStation leaves a mapped F5 to its
-        # input)
-        cfg = home / ".emulationstation" / "es_input.cfg"
-        cfg.write_text(cfg.read_text().replace(f'id="{SDLK_F5}"', f'id="{SDLK_F1}"'))
-    return home
+    return settings
 
 
 SDLK_F1, SDLK_F5 = 0x4000003A, 0x4000003E
@@ -593,10 +611,25 @@ GPU = os.environ.get("SWEEP_GPU")
 # docs/porting/core-input.md): the fixture's Return (a) and BackSpace (b)
 # are swapped for Batocera's ES so every program gets the same actions.
 BATOCERA_KEYS = {"Return": "BackSpace", "BackSpace": "Return"}
-RUNS = OUT / os.environ.get("SWEEP_RUNS", f"runs-gpu{GPU}" if GPU else "runs")
+# SWEEP_MISTER=HOST: the MiSTer pass, on the board HOST (ssh), see
+# "MiSTer pass" below. Runs go to runs-mister (runs-mister-WxH at another
+# SWEEP_RESOLUTION).
+MISTER = os.environ.get("SWEEP_MISTER")
+
+
+def default_runs():
+    if MISTER:
+        size = "" if RESOLUTION == (1280, 720) else f"-{RESOLUTION[0]}x{RESOLUTION[1]}"
+        return f"runs-mister{size}"
+    return f"runs-gpu{GPU}" if GPU else "runs"
+
+
+RUNS = OUT / os.environ.get("SWEEP_RUNS", default_runs())
 
 
 def run_one(theme, dialect, app, style):
+    if MISTER:
+        return run_one_mister(theme, dialect, style)
     out = RUNS / theme / f"{app}-{style}"
     if out.exists():
         shutil.rmtree(out)
@@ -667,6 +700,9 @@ def run_one(theme, dialect, app, style):
 def cmd_run(args):
     names = args.themes or [t[0] for t in THEMES]
     apps = args.apps.split(",")
+    if MISTER:
+        # MiSTerStation only, one run at a time on the board
+        apps, args.jobs = ["ms"], 1
     jobs = []
     for name in names:
         _, dialect, _, _ = theme_entry(name)
@@ -678,6 +714,8 @@ def cmd_run(args):
                 if app == "bato" and (dialect != "batocera" or app_bin("bato") is None):
                     continue
                 b = app_bin(app)
+                if MISTER:
+                    b = mister_bin()
                 if not b.exists():
                     raise SystemExit(f"missing {b}")
                 jobs.append((name, dialect, app, style))
@@ -686,15 +724,431 @@ def cmd_run(args):
         for f in [pool.submit(run_one, *j) for j in jobs]:
             f.result()
 
+
+# ---------------------------------------------------------------------------
+# MiSTer pass
+#
+# SWEEP_MISTER=HOST runs MiSTerStation on a MiSTer (DE10-Nano) reached by
+# `ssh HOST` as root, in MiSTer mode (software renderer on /dev/fb0, the
+# board's ARMv7 build), on the same themes, home, settings and screens, and
+# captures the framebuffer itself. Everything the pass writes on the board
+# is in $SWEEP_MISTER_DIR (/media/fat/misterstation-sweep) and /tmp:
+#
+#   mister-push   the ARMv7 binary ($MISTERSTATION_BIN, the armv7 musl
+#                 release build by default) and resources/, mister_board.py,
+#                 and the
+#                 themes plus the generated home in an ext4 image
+#                 (/media/fat is exFAT: no symbolic or hard links), mounted
+#                 on $SWEEP_MISTER_DIR/mnt; starts the uinput keyboard
+#   run           as on the PC (MiSTerStation only, one run at a time)
+#   mister-report runs-mister compared with the PC pass's runs
+#                 ($SWEEP_PC_RUNS, `runs`) and the frame timings per screen
+#   mister-clean  stops the sweep's MiSTerStation and keyboard, unmounts and
+#                 deletes $SWEEP_MISTER_DIR
+#
+# MiSTerStation is stopped and started only through Main's launcher
+# (/media/fat/Scripts/misterstation.sh) and only while the menu core runs
+# (/tmp/CORENAME is MENU; otherwise the pass waits). The launcher's
+# `--stop` stops whichever MiSTerStation runs, the owner's included:
+# mister-clean does not restart it. Keys: the fixture's es_input.cfg as is
+# for every theme (START on F5: on the menu core Main changes and saves its
+# background on F1, see mister_board.py). Every run also holds Down on its
+# game list for 2.5 s after its screens, and the basic run Right on the
+# system view, for the frame timings (mister-report).
+
+MISTER_DIR = os.environ.get("SWEEP_MISTER_DIR", "/media/fat/misterstation-sweep")
+MISTER_MNT = f"{MISTER_DIR}/mnt"
+MISTER_LAUNCHER = "/media/fat/Scripts/misterstation.sh"
+MISTER_STARTUP = float(os.environ.get("SWEEP_MISTER_STARTUP", "240"))
+HOLD = 2.5
+
+
+def mister_bin():
+    return Path(os.environ.get("MISTERSTATION_BIN", ROOT / "target"
+                               / "armv7-unknown-linux-musleabihf" / "release"
+                               / "misterstation"))
+
+
+def ssh(cmd, data=None, check=True, timeout=600):
+    """Runs `cmd` on the board (one shared connection); returns stdout."""
+    ctl = Path(tempfile.gettempdir()) / "sweep-ssh-%C"
+    r = subprocess.run(["ssh", "-o", "ControlMaster=auto", "-o", f"ControlPath={ctl}",
+                        "-o", "ControlPersist=600", "-o", "LogLevel=ERROR", MISTER, cmd],
+                       input=data, capture_output=True, timeout=timeout)
+    if check and r.returncode != 0:
+        raise RuntimeError(f"ssh {cmd[:80]!r}: {r.returncode} "
+                           f"{r.stderr.decode(errors='replace').strip()}")
+    return r.stdout
+
+
+def board(*args):
+    return ssh("python3 " + " ".join([f"{MISTER_DIR}/mister_board.py", *args])).decode()
+
+
+def mister_menu_core():
+    """Waits until the menu core runs (the owner may be playing)."""
+    while True:
+        if ssh("cat /tmp/CORENAME", check=False).decode().strip() == "MENU":
+            return
+        print("MiSTer: a core runs, waiting", flush=True)
+        time.sleep(60)
+
+
+def mister_stop():
+    mister_menu_core()
+    ssh(f"{MISTER_LAUNCHER} --stop >/dev/null; "
+        "for i in $(seq 100); do pidof misterstation >/dev/null || exit 0; sleep 0.2; done; "
+        "exit 1")
+
+
+def cmd_mister_push(_args):
+    binary = mister_bin()
+    if not binary.exists():
+        raise SystemExit(f"missing {binary}")
+    names = [t[0] for t in THEMES]
+    for name in names:
+        fetch(name)
+    home = gen_home()
+    # the image's tree: hard links of the themes and the home
+    stage = OUT / "mister-stage"
+    shutil.rmtree(stage, ignore_errors=True)
+    for name in names:
+        shutil.copytree(OUT / "themes" / name, stage / "themes" / name, copy_function=os.link,
+                        symlinks=True)
+    shutil.copytree(home, stage / "home", copy_function=os.link, symlinks=True,
+                    ignore=shutil.ignore_patterns(".sweep-home"))
+    size = sum(f.stat().st_size for f in stage.rglob("*") if f.is_file())
+    blocks = size // 4096 + sum(1 for _ in stage.rglob("*")) + 65536
+    image = OUT / "mister.img"
+    image.unlink(missing_ok=True)
+    subprocess.run(["mke2fs", "-q", "-t", "ext4", "-b", "4096", "-L", "sweep", "-m", "0",
+                    "-E", "root_owner=0:0", "-d", str(stage), str(image),
+                    str(int(blocks * 1.1))], check=True)
+    shutil.rmtree(stage)
+    ssh(f"mkdir -p {MISTER_DIR}/mnt")
+    ssh(f"cat > {MISTER_DIR}/misterstation && chmod +x {MISTER_DIR}/misterstation",
+        data=binary.read_bytes())
+    ssh(f"cat > {MISTER_DIR}/mister_board.py",
+        data=(Path(__file__).parent / "mister_board.py").read_bytes())
+    # resources/ next to the binary (as installed), the MiSTer files left out
+    tar = subprocess.run(["tar", "-C", str(ROOT), "--exclude=resources/mister", "-cf", "-",
+                          "resources"], capture_output=True, check=True).stdout
+    ssh(f"rm -rf {MISTER_DIR}/resources && tar -C {MISTER_DIR} --no-same-owner -xf -", data=tar)
+    ssh(f"umount {MISTER_MNT} 2>/dev/null; true")
+    print(f"sending {image.stat().st_size // 2**20} MiB", flush=True)
+    with open(image, "rb") as f:
+        r = subprocess.run(["ssh", "-o", "LogLevel=ERROR", MISTER,
+                            f"dd of={MISTER_DIR}/sweep.img bs=4M iflag=fullblock 2>/dev/null"],
+                           stdin=f)
+    if r.returncode:
+        raise SystemExit("copy failed")
+    ssh(f"mount -o loop,noatime {MISTER_DIR}/sweep.img {MISTER_MNT}")
+    mister_keyd()
+
+
+def mister_keyd():
+    tmp = f"{MISTER_MNT}/tmp"
+    ssh(f"mkdir -p {tmp}; [ -f {tmp}/keyd.pid ] && [ -d /proc/$(cat {tmp}/keyd.pid) ] || "
+        f"(setsid python3 {MISTER_DIR}/mister_board.py keyd {tmp} </dev/null "
+        f">{tmp}/keyd.log 2>&1 &); sleep 1")
+
+
+def cmd_mister_clean(_args):
+    tmp = f"{MISTER_MNT}/tmp"
+    ssh(f"[ -p {tmp}/keys ] && echo quit > {tmp}/keys; true", check=False, timeout=20)
+    running = ssh("cat /tmp/misterstation.pid 2>/dev/null", check=False).decode().strip()
+    if running and MISTER_DIR in ssh(f"cat /proc/{running}/cmdline 2>/dev/null | tr '\\0' ' '",
+                                     check=False).decode():
+        mister_stop()
+    ssh(f"umount {MISTER_MNT} 2>/dev/null; rm -rf {MISTER_DIR}")
+
+
+def fb_png(raw, path):
+    """The `shot` output (the mode and the red and blue bit offsets, then
+    32-bit pixels) as a PNG."""
+    mode, _, data = raw.partition(b"\n")
+    fmt, _, w, h, _, red, blue = mode.split()
+    if fmt != b"8888":
+        raise RuntimeError(f"framebuffer mode {mode!r}")
+    order = {(b"0", b"16"): "rgba", (b"16", b"0"): "bgra"}[(red, blue)]
+    subprocess.run(["convert", "-size", f"{int(w)}x{int(h)}", "-depth", "8", f"{order}:-",
+                    "-alpha", "off", f"png:{path}"], input=data, check=True)
+    return int(w), int(h)
+
+
+def run_one_mister(theme, dialect, style):
+    out = RUNS / theme / f"ms-{style}"
+    if out.exists():
+        shutil.rmtree(out)
+    out.mkdir(parents=True)
+    home = f"{MISTER_MNT}/run"
+    es = f"{home}/.emulationstation"
+    cfg = Path(tempfile.mkdtemp(prefix="sweep-cfg-", dir=OUT))
+    shutil.copyfile(gen_home() / ".emulationstation" / "es_settings.cfg", cfg / "s")
+    set_settings(cfg / "s", run_settings(theme, dialect, style))
+    settings = (cfg / "s").read_bytes()
+    shutil.rmtree(cfg)
+    mister_stop()
+    tmp = f"{MISTER_MNT}/tmp"
+    # hard links of the home, but its files the program may write copied
+    ssh(f"rm -rf {home} {tmp}/marks && cp -al {MISTER_MNT}/home {home} && "
+        f"find {home} -name '*.xml' -o -name '*.cfg' | while read f; do "
+        f"cp \"$f\" \"$f.new\" && mv \"$f.new\" \"$f\"; done && "
+        f"cat > {es}/es_settings.cfg && "
+        f"mkdir -p {es}/themes && ln -s {MISTER_MNT}/themes/{theme} {es}/themes/{theme}",
+        data=settings)
+    mister_keyd()
+    w, h = RESOLUTION
+    mister_menu_core()
+    ssh(f"MS_DIR={home} MS_BIN={MISTER_DIR}/misterstation "
+        f"MS_ARGS='--video fbdev --renderer software --resolution {w} {h} --no-splash' "
+        f"MISTERSTATION_PERF_LOG={home}/frames.tsv MISTERSTATION_PERF_TIMERS=1 "
+        f"{MISTER_LAUNCHER} >/dev/null")
+    started = time.time()
+    pid = None
+    shots, status = [], None
+    # ready: our screen size shown and a first frame drawn
+    while time.time() - started < MISTER_STARTUP:
+        r = ssh(f"cat /tmp/misterstation.pid; cut -d' ' -f3,4 "
+                f"/sys/module/MiSTer_fb/parameters/mode; grep -c '^[0-9]' {home}/frames.tsv",
+                check=False).decode().split()
+        if len(r) >= 4 and r[1:3] == [str(w), str(h)] and int(r[3]) > 0:
+            pid = r[0]
+            break
+        if r and not ssh(f"[ -d /proc/{r[0]} ] && echo y", check=False).strip():
+            status = "exited"
+            break
+        time.sleep(2)
+    if pid:
+        board("mark", tmp, "ready")
+        # the first screen after its loading
+        board("idle", pid, str(STARTUP_WAIT), "120")
+        for kind, arg in steps_of(style) + timing_steps(style):
+            if not ssh(f"[ -d /proc/{pid} ] && echo y", check=False).strip():
+                status = "exited"
+                break
+            mister_menu_core()
+            if kind == "key":
+                board("key", tmp, arg)
+                time.sleep(KEY_GAP)
+            elif kind == "hold":
+                board("mark", tmp, f"phase:{arg[0]}")
+                board("key", tmp, arg[1], str(HOLD))
+                board("idle", pid, "0.5", "10")
+                board("mark", tmp, f"end:{arg[0]}")
+            elif kind == "shot":
+                board("idle", pid, str(SETTLE), "15")
+                board("mark", tmp, f"shot:{arg}")
+                fb_png(ssh(f"python3 {MISTER_DIR}/mister_board.py shot"), out / f"{arg}.png")
+                shots.append(arg)
+    elif status is None:
+        status = "not ready"
+    mister_stop()
+    if status is None:
+        status = 0
+    for name in ("es_log.txt",):
+        data = ssh(f"cat {es}/{name}", check=False)
+        if data:
+            (out / name).write_bytes(data)
+    for remote, local in ((f"{home}/frames.tsv", "frames.tsv"), (f"{tmp}/marks", "marks.tsv"),
+                          ("/tmp/misterstation.log", "stdout.txt")):
+        (out / local).write_bytes(ssh(f"cat {remote}", check=False))
+    (out / "run.json").write_text(json.dumps({"theme": theme, "app": "ms", "style": style,
+                                              "status": status, "shots": shots,
+                                              "resolution": [w, h]}))
+    print(f"{theme} mister-{style}: status {status}, shots {' '.join(shots)}", flush=True)
+
+
+def timing_steps(style):
+    """After the screens: Down held on a game list (the basic run's: the
+    system's after Right held on the system view)."""
+    if style == "basic":
+        return [("hold", ("carousel", "Right")), ("key", "Return"),
+                ("hold", ("list", "Down"))]
+    return [("hold", ("list", "Down"))]
+
+
+def read_frames(path):
+    """The frame log's presented frames: dicts of the columns."""
+    if not path.exists():
+        return []
+    cols, rows = None, []
+    for line in path.read_text().splitlines():
+        if line.startswith("# columns "):
+            cols = line[len("# columns "):].split()
+        elif line and line[0].isdigit() and cols:
+            v = [int(x or 0) for x in line.split("\t")]
+            row = dict(zip(cols, v))
+            if row.get("presented_px", 0) > 0:
+                rows.append(row)
+    return rows
+
+
+def read_marks(path):
+    marks = []
+    if path.exists():
+        for line in path.read_text().splitlines():
+            t, _, name = line.partition("\t")
+            marks.append((int(t), name))
+    return marks
+
+
+def phase_stats(frames, t0, t1):
+    """Frames presented in [t0, t1): count, per second (from the first to
+    the last), render time (frame minus the wait for the vertical blank:
+    p50, max) and process CPU time per frame (p50), in milliseconds."""
+    sel = [f for f in frames if t0 <= f["t_us"] < t1]
+    if not sel:
+        return None
+    render = sorted((f.get("frame_us", 0) - f.get("vsync_us", 0)) / 1000 for f in sel)
+    cpu = sorted(f["proc_cpu_us"] / 1000 for f in sel)
+    span = (sel[-1]["t_us"] - sel[0]["t_us"]) / 1e6
+    return {"frames": len(sel), "fps": round((len(sel) - 1) / span, 1) if span > 0 else None,
+            "render_p50": round(render[len(render) // 2], 1), "render_max": round(render[-1], 1),
+            "cpu_p50": round(cpu[len(cpu) // 2], 1)}
+
+
+def run_timings(run):
+    """Per screen: the frames from the action showing it (the first
+    screen: from the start, loading included) to its capture; per held
+    key: the frames while it is held (scrolling) and until the screen is
+    still."""
+    frames = read_frames(run / "frames.tsv")
+    marks = read_marks(run / "marks.tsv")
+    res = {}
+    prev = 0
+    for i, (t, name) in enumerate(marks):
+        if name.startswith("shot:"):
+            if prev is not None:
+                res[name[5:]] = phase_stats(frames, prev, t)
+        elif name.startswith("phase:"):
+            end = next((u for u, n in marks[i:] if n == f"end:{name[6:]}"), None)
+            if end:
+                res[name[6:]] = phase_stats(frames, t, end)
+        if name.startswith("key:"):
+            prev = t
+    return res
+
+
+def cmd_mister_report(_args):
+    """runs-mister against the PC pass: per screen the pixels differing
+    from PC MiSTerStation (exactly), from the reference (by more than 2 %
+    above the help bar, as the PC tables), and the timings."""
+    pc = OUT / os.environ.get("SWEEP_PC_RUNS", "runs")
+    w, h = RESOLUTION
+    help_top = round(h * 670 / 720)
+    summary = {}
+    lines = ["# Theme sweep, MiSTer pass", "",
+             "vs PC: pixels differing from PC MiSTerStation's screen (exact); vs ref: pixels "
+             "differing by more than 5 levels from the reference's above the help bar; render: "
+             "p50 / max ms per frame (without the vertical blank wait); scroll: frames per "
+             "second while the key is held.", "",
+             "| Theme | Run | Screen | vs PC | vs ref | frames | render p50 / max | cpu p50 |",
+             "|---|---|---|---|---|---|---|---|"]
+    for name, dialect, _, _ in THEMES:
+        d = RUNS / name
+        if not d.exists():
+            continue
+        ref = "es" if dialect == "retropie" else "bato"
+        res = summary.setdefault(name, {"dialect": dialect, "runs": {}})
+        for run in sorted(d.iterdir()):
+            if not (run / "run.json").exists():
+                continue
+            meta = json.loads((run / "run.json").read_text())
+            style = meta["style"]
+            timings = run_timings(run)
+            rr = res["runs"][style] = {"status": meta["status"], "screens": {},
+                                       "timings": timings}
+            text = (run / "stdout.txt").read_text(errors="replace") \
+                if (run / "stdout.txt").exists() else ""
+            if "panicked" in text:
+                rr["status"] = f"PANIC {meta['status']}"
+            for shot in meta["shots"]:
+                mine = run / f"{shot}.png"
+                vs_pc = vs_ref = None
+                other = pc / name / f"ms-{style}" / f"{shot}.png"
+                if other.exists() and RESOLUTION == (1280, 720):
+                    vs_pc = pixel_diff(other, mine, run / f"{shot}-diff-pc.png", levels=0)
+                    subprocess.run(["convert", str(other), str(mine), "+append", "-resize", "50%",
+                                    str(run / f"{shot}-pair-pc.png")], check=False)
+                refshot = pc / name / f"{ref}-{style}" / f"{shot}.png"
+                if refshot.exists() and RESOLUTION == (1280, 720):
+                    vs_ref = pixel_diff(refshot, mine, levels=5, rows=help_top)
+                rr["screens"][shot] = {"vs_pc": vs_pc, "vs_ref": vs_ref}
+            for key, t in list(rr["screens"].items()) + [(k, None) for k in timings
+                                                        if k not in rr["screens"]]:
+                st = timings.get(key)
+                sc = rr["screens"].get(key, {})
+                lines.append(
+                    f"| {name} | {style} | {key} | {fmt(sc.get('vs_pc'))} | "
+                    f"{fmt(sc.get('vs_ref'))} | "
+                    + (f"{st['frames']} ({st['fps']}/s) | {st['render_p50']} / "
+                       f"{st['render_max']} | {st['cpu_p50']} |" if st else "| | |"))
+            if rr["status"] not in (0, None):
+                lines.append(f"| {name} | {style} | status {rr['status']} | | | | | |")
+    base = OUT / RUNS.name.replace("runs", "summary")
+    base.with_suffix(".json").write_text(json.dumps(summary, indent=1))
+    base.with_suffix(".md").write_text("\n".join(lines) + "\n")
+    print(base.with_suffix(".md"))
+
+
+def fmt(v):
+    return "n/a" if v is None else f"{v:,}"
+
 # ---------------------------------------------------------------------------
 # Report
 
 
+def rgb(path):
+    """(width, height, RGB bytes) of an image."""
+    w, h = (int(v) for v in subprocess.run(
+        ["identify", "-format", "%w %h", str(path)], capture_output=True, text=True,
+        check=True).stdout.split())
+    data = subprocess.run(["convert", str(path), "-alpha", "off", "-depth", "8", "rgb:-"],
+                          capture_output=True, check=True).stdout
+    return w, h, data
+
+
+def pixel_diff(a, b, diff=None, levels=5, rows=None):
+    """The pixels of `a` and `b` whose largest channel difference exceeds
+    `levels` (0: every differing pixel), in their first `rows` rows; with
+    `diff`, an image of them (red over `b` faded). None when the sizes
+    differ. (ImageMagick 7.1.2's `compare -metric AE` no longer counts
+    pixels: it reports fractions of a pixel, smaller than the count.)"""
+    wa, ha, da = rgb(a)
+    wb, hb, db = rgb(b)
+    if (wa, ha) != (wb, hb):
+        return None
+    stride = wa * 3
+    count = 0
+    marks = bytearray(wa * ha) if diff else None
+    for y in range(min(ha, rows or ha)):
+        ra = da[y * stride:(y + 1) * stride]
+        rb = db[y * stride:(y + 1) * stride]
+        if ra == rb:
+            continue
+        for x in range(wa):
+            i = x * 3
+            if (abs(ra[i] - rb[i]) > levels or abs(ra[i + 1] - rb[i + 1]) > levels
+                    or abs(ra[i + 2] - rb[i + 2]) > levels):
+                count += 1
+                if marks is not None:
+                    marks[y * wa + x] = 255
+    if diff:
+        faded = bytes(128 + c // 2 for c in db)
+        out = bytearray(faded)
+        for i, m in enumerate(marks):
+            if m:
+                out[i * 3:i * 3 + 3] = b"\xff\x00\x00"
+        subprocess.run(["convert", "-size", f"{wa}x{ha}", "-depth", "8", "rgb:-",
+                        f"png:{diff}"], input=bytes(out), check=True)
+    return count
+
+
 def ae(a, b, diff):
-    r = subprocess.run(["compare", "-metric", "AE", "-fuzz", "2%", "-highlight-color", "red",
-                        str(a), str(b), str(diff)], capture_output=True, text=True)
-    m = re.match(r"\s*([0-9.e+]+)", r.stderr)
-    return round(float(m.group(1))) if m else None
+    """Pixels differing by more than 5 levels (the 2 % fuzz of the
+    tables)."""
+    return pixel_diff(a, b, diff, levels=5)
 
 
 LOG_LEVELS = re.compile(r"\b(ERROR|WARNING|Warning|Error|lvlError|lvlWarning)\b|lvl[01]:")
@@ -721,19 +1175,14 @@ ENV_NOISE = re.compile(r"VolumeControl::init|Tried to enable vsync")
 
 
 def frame_outliers(path, limit_us=50_000):
-    """Frames (after the first second) whose thread CPU time exceeds
-    `limit_us`: (count, max ms)."""
-    if not path.exists():
+    """Presented frames (after the first second) whose thread CPU time
+    exceeds `limit_us`: (count, max ms)."""
+    frames = read_frames(path)
+    if not frames:
         return None
-    rows = []
-    for line in path.read_text().splitlines():
-        if line and line[0].isdigit():
-            f = line.split("\t")
-            rows.append((int(f[0]), int(f[1]), int(f[-1] or 1)))
-    if not rows:
-        return None
-    t0 = rows[0][0]
-    late = [cpu for t, cpu, n in rows if t - t0 > 1_000_000 and n == 1]
+    t0 = frames[0]["t_us"]
+    late = [f["thread_cpu_us"] for f in frames
+            if f["t_us"] - t0 > 1_000_000 and f.get("frames", 1) == 1]
     big = [c for c in late if c > limit_us]
     return {"frames": len(late), "over_50ms": len(big),
             "max_ms": round(max(late) / 1000, 1) if late else None}
@@ -742,8 +1191,8 @@ def frame_outliers(path, limit_us=50_000):
 def cmd_report(_args):
     summary = {}
     lines = ["# Theme sweep", "",
-             ("AE: ImageMagick `compare -metric AE -fuzz 2%` of MiSTerStation's screen with "
-             "the reference program's (ES for RetroPie themes, Batocera's ES for Batocera "
+             ("AE: the pixels of MiSTerStation's screen differing by more than 5 levels "
+             "from the reference program's (ES for RetroPie themes, Batocera's ES for Batocera "
              "themes)."), ""]
     for name, dialect, _, _ in THEMES:
         d = RUNS / name
@@ -825,6 +1274,9 @@ def main():
     r.add_argument("themes", nargs="*")
     sub.add_parser("report")
     sub.add_parser("clean")
+    sub.add_parser("mister-push")
+    sub.add_parser("mister-report")
+    sub.add_parser("mister-clean")
     args = ap.parse_args()
     if args.cmd == "list":
         for name, dialect, repo, commit in THEMES:
@@ -838,6 +1290,11 @@ def main():
         cmd_report(args)
     elif args.cmd == "clean":
         shutil.rmtree(OUT, ignore_errors=True)
+    elif args.cmd.startswith("mister-"):
+        if not MISTER:
+            raise SystemExit("SWEEP_MISTER names the board (ssh host)")
+        {"mister-push": cmd_mister_push, "mister-report": cmd_mister_report,
+         "mister-clean": cmd_mister_clean}[args.cmd](args)
 
 
 if __name__ == "__main__":
