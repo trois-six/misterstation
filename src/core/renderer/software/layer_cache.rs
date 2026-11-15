@@ -97,8 +97,8 @@ pub(super) struct LayerCache {
 }
 
 impl LayerCache {
-    /// Bytes held (the harness and the documentation).
-    #[cfg(any(test, feature = "perf-stats"))]
+    /// Bytes held (the tests).
+    #[cfg(test)]
     pub(super) fn bytes(&self) -> usize {
         self.px.capacity() * 4
     }
