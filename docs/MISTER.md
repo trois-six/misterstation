@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T21:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T21:40:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -150,13 +150,22 @@ the OSD).
 menu core. A width or height below 120, or above the output size, falls
 back to the output size. Main scales by the largest integer factor that
 fits, and centers the result. The stride is `(w * bpp + 15) & ~15`[^main-video].
-The default policy, `Resolution::Auto { 960, 540 }`, takes the largest
-`console / n` that fits: 1080p gives 960x540, 720p gives 640x360, and
-1024x768 gives 512x384. It was `{ 640, 480 }` (1080p at 640x360, scale 3)
-until the NEON and two-core renderer made 960x540 smooth on the DE10-Nano
-(carousel at 56 frames per second). The default goes to 1920x1080 once
-the FPGA layers make it smooth too (the owner's decision of 2026-11-14,
-see the [FPGA acceleration study](research/mister-fpga-acceleration.md)). The result is always an exact integer scale.
+The default policy, `Resolution::ByCore`, depends on the menu core that
+runs when the screen is taken (the owner's decision of 2026-11-15, see
+the [FPGA acceleration study](research/mister-fpga-acceleration.md)):
+
+* with MiSTerStation's menu core, `Auto { 1920, 1080 }`: the output's own
+  size up to 1080p, and 1920x1080 on 2160p. Its FPGA layers make that
+  size smooth (a video view takes about 60 % of a core at 1920x1080);
+* on the official menu core, where the software renderer draws every
+  pixel, `Auto { 960, 540 }`: 1080p gives 960x540, 720p gives 640x360,
+  and 1024x768 gives 512x384 (carousel at 56 frames per second at
+  960x540, below 12 at 1920x1080). It was `{ 640, 480 }` (1080p at
+  640x360, scale 3) before the NEON and two-core renderer.
+
+`Auto` takes the largest `console / n` that fits, so the result is
+always an exact integer scale. `--resolution W H` sets another size on
+either core.
 
 The driver's `setup_fb_info` with `8888` places red, green and blue at bits
 0, 8 and 16. `rb = 1` swaps red and blue. With MiSTerStation's `rb = 1`,
@@ -355,7 +364,8 @@ theme such as carbon keeps ES's parse; forcing `ThemeDialect` to
 
 Theme speed on the DE10-Nano (theme sweep's MiSTer pass of 2026-11-15,
 [reference comparison](es-reference.md), "MiSTer pass"; at 1280x720 with
-the software renderer; 960x540, the default, draws 44 % fewer pixels):
+the software renderer; 960x540, the default on the official menu core,
+draws 44 % fewer pixels):
 
 * **Smooth** (carousel 20 to 53 frames per second, game lists drawn in
   under 25 ms per frame): simple, clean-look, nbba, pixel-metadata,

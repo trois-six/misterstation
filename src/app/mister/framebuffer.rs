@@ -175,7 +175,7 @@ pub struct FbGeometry {
 }
 
 /// Render resolution policy.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Resolution {
     /// Keep the console size Main chose (full output size with
     /// `fb_size=0` on 1080p: expensive for a CPU renderer).
@@ -186,18 +186,33 @@ pub enum Resolution {
     /// integer-scales it).
     Fixed { width: u32, height: u32 },
     /// Largest `native / n` fitting in `max_width x max_height`: always an
-    /// exact integer scale of the output (1080p → 960x540, 720p → 640x360,
-    /// 1024x768 → 512x384 with 960x540).
+    /// exact integer scale of the output (with 960x540: 1080p → 960x540,
+    /// 720p → 640x360, 1024x768 → 512x384; with 1920x1080: the output's
+    /// size up to 1080p, 2160p → 1920x1080).
     Auto { max_width: u32, max_height: u32 },
+    /// The default: `Auto` within 1920x1080 with MiSTerStation's menu
+    /// core, whose FPGA layers make that size smooth on the DE10-Nano,
+    /// and within 960x540 on the official menu core, where the CPU draws
+    /// every pixel (the owner's decision of 2026-11-15,
+    /// docs/research/mister-fpga-acceleration.md §3.1).
+    #[default]
+    ByCore,
 }
 
-impl Default for Resolution {
-    fn default() -> Self {
-        // 960x540 until the FPGA layers make 1920x1080 smooth on the
-        // DE10-Nano (docs/research/mister-fpga-acceleration.md §3.1).
-        Self::Auto {
-            max_width: 960,
-            max_height: 540,
+impl Resolution {
+    /// The policy to apply, `menu_core` telling whether MiSTerStation's
+    /// menu core runs.
+    pub fn resolve(self, menu_core: bool) -> Self {
+        match self {
+            Self::ByCore if menu_core => Self::Auto {
+                max_width: 1920,
+                max_height: 1080,
+            },
+            Self::ByCore => Self::Auto {
+                max_width: 960,
+                max_height: 540,
+            },
+            other => other,
         }
     }
 }
@@ -206,9 +221,12 @@ impl Default for Resolution {
 /// uses the full output size).
 pub const MIN_FB_SIZE: u32 = 120;
 
-/// The size to request for `policy` given the native console size.
+/// The size to request for `policy` given the native console size
+/// ([`Resolution::ByCore`] as on the official menu core, see
+/// [`Resolution::resolve`]).
 pub fn choose_size(native_w: u32, native_h: u32, policy: Resolution) -> (u32, u32) {
-    let (w, h) = match policy {
+    let (w, h) = match policy.resolve(false) {
+        Resolution::ByCore => unreachable!("resolved"),
         Resolution::Native => (native_w, native_h),
         Resolution::Divisor(n) => {
             let n = n.max(1);
@@ -763,7 +781,10 @@ impl FbOwner {
                 thread::sleep(Duration::from_millis(300));
             }
         }
-        let geometry = self.apply_mode()?;
+        // MiSTerStation's menu core, if it runs instead of the official one
+        // (the default size depends on it)
+        let core = super::compositor::probe();
+        let geometry = self.apply_mode(core.is_some())?;
         self.console = None;
         if self.cfg.console_graphics
             && let Some(vt) = active_vt()
@@ -775,18 +796,21 @@ impl FbOwner {
         }
         self.shown = true;
         self.geometry = Some(geometry.clone());
-        // MiSTerStation's menu core, if it runs instead of the official one
-        super::compositor::on_screen_acquired(geometry.width, geometry.height);
+        super::compositor::on_screen_acquired(geometry.width, geometry.height, core);
         Ok(geometry)
     }
 
     /// Sends `fb_cmd1` for the configured resolution until the driver
     /// reports it (Main may still overwrite it with the console mode).
-    fn apply_mode(&self) -> Result<FbGeometry> {
+    fn apply_mode(&self, menu_core: bool) -> Result<FbGeometry> {
         let native = FbMode::read(&self.cfg.fb_mode).ok_or_else(|| {
             MisterError::NotMister(format!("cannot read {}", self.cfg.fb_mode.display()))
         })?;
-        let (w, h) = choose_size(native.width, native.height, self.cfg.resolution);
+        let (w, h) = choose_size(
+            native.width,
+            native.height,
+            self.cfg.resolution.resolve(menu_core),
+        );
         let (format, rb) = (
             self.cfg.format,
             self.cfg.rb && self.cfg.format != FbFormat::Pal8,
@@ -933,15 +957,37 @@ mod tests {
 
     #[test]
     fn resolution_choice() {
-        let auto = Resolution::default();
-        assert_eq!(choose_size(1920, 1080, auto), (960, 540));
-        assert_eq!(choose_size(3840, 2160, auto), (960, 540));
-        assert_eq!(choose_size(1280, 720, auto), (640, 360));
-        assert_eq!(choose_size(1280, 1024, auto), (640, 512));
-        assert_eq!(choose_size(1024, 768, auto), (512, 384));
-        assert_eq!(choose_size(720, 576, auto), (360, 288));
+        // the default: by the menu core
+        assert_eq!(Resolution::default(), Resolution::ByCore);
+        assert_eq!(choose_size(1920, 1080, Resolution::ByCore), (960, 540));
+        assert_eq!(
+            choose_size(1920, 1080, Resolution::Native.resolve(true)),
+            (1920, 1080)
+        );
+        let auto = Resolution::ByCore.resolve(true);
+        assert_eq!(choose_size(1920, 1080, auto), (1920, 1080));
+        assert_eq!(choose_size(3840, 2160, auto), (1920, 1080));
+        assert_eq!(choose_size(1280, 720, auto), (1280, 720));
+        assert_eq!(choose_size(1280, 1024, auto), (1280, 1024));
+        assert_eq!(choose_size(1024, 768, auto), (1024, 768));
+        assert_eq!(choose_size(720, 576, auto), (720, 576));
         assert_eq!(choose_size(640, 480, auto), (640, 480));
-        assert_eq!(choose_size(960, 540, auto), (960, 540));
+        // on the official menu core
+        let half = Resolution::ByCore.resolve(false);
+        assert_eq!(
+            half,
+            Resolution::Auto {
+                max_width: 960,
+                max_height: 540,
+            }
+        );
+        assert_eq!(choose_size(1920, 1080, half), (960, 540));
+        assert_eq!(choose_size(3840, 2160, half), (960, 540));
+        assert_eq!(choose_size(1280, 720, half), (640, 360));
+        assert_eq!(choose_size(1280, 1024, half), (640, 512));
+        assert_eq!(choose_size(1024, 768, half), (512, 384));
+        assert_eq!(choose_size(720, 576, half), (360, 288));
+        assert_eq!(choose_size(960, 540, half), (960, 540));
         assert_eq!(choose_size(1920, 1080, Resolution::Native), (1920, 1080));
         assert_eq!(choose_size(1920, 1080, Resolution::Divisor(2)), (960, 540));
         assert_eq!(

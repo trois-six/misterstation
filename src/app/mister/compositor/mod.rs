@@ -6,7 +6,7 @@
 //! and scales itself, driven by a descriptor table in DDR
 //! ([`abi`], the core's `docs/compositor-abi.md`).
 //!
-//! * **Detection** ([`on_screen_acquired`]): only on a MiSTer, each time
+//! * **Detection** ([`probe`]): only on a MiSTer, each time
 //!   [`super::framebuffer::FbOwner::acquire`] took the screen on the menu
 //!   core (`/tmp/CORENAME` is `MENU`): the status block's magic **and** a
 //!   frame counter that moves within 100 ms (the official menu leaves a
@@ -151,10 +151,17 @@ pub struct Compositor {
     state: Mutex<State>,
 }
 
-impl Compositor {
+/// MiSTerStation's menu core found running ([`probe`]), before the
+/// framebuffer's size is known: [`on_screen_acquired`] takes it.
+pub struct Probe {
+    mem: Mem,
+    status: Status,
+}
+
+impl Probe {
     /// Opens `dev_mem` and checks for the core (see the module docs);
     /// `sleep` waits between two reads of the frame counter.
-    fn detect(dev_mem: &Path, fb: (u32, u32), sleep: impl Fn(Duration)) -> Option<Self> {
+    fn detect(dev_mem: &Path, sleep: impl Fn(Duration)) -> Option<Self> {
         let mem = match Mem::open(dev_mem) {
             Ok(m) => m,
             Err(e) => {
@@ -171,13 +178,21 @@ impl Compositor {
             sleep(DETECT_STEP);
             let s = mem.status();
             if s.is_valid() && s.frame != first.frame {
-                return Some(Self::new(mem, fb, s));
+                return Some(Self { mem, status: s });
             }
         }
         log::info!(
             "MiSTer compositor: status block left by an earlier core (frame counter stopped), official menu core"
         );
         None
+    }
+}
+
+impl Compositor {
+    /// [`Probe::detect`], then the compositor for a `fb` framebuffer.
+    #[cfg(test)]
+    fn detect(dev_mem: &Path, fb: (u32, u32), sleep: impl Fn(Duration)) -> Option<Self> {
+        Probe::detect(dev_mem, sleep).map(|p| Self::new(p.mem, fb, p.status))
     }
 
     fn new(mem: Mem, fb: (u32, u32), status: Status) -> Self {
@@ -275,17 +290,26 @@ pub fn current() -> Option<Arc<Compositor>> {
     CURRENT.with(|c| c.borrow().clone())
 }
 
-/// After [`super::framebuffer::FbOwner::acquire`] took the screen on the
-/// menu core with a `fb_w` x `fb_h` framebuffer: detects MiSTerStation's
-/// menu core and enables its UI layer (see the module docs). Only on a
-/// MiSTer.
-pub fn on_screen_acquired(fb_w: u32, fb_h: u32) {
+/// While [`super::framebuffer::FbOwner::acquire`] takes the screen on the
+/// menu core, before it sets the framebuffer's size (the default size
+/// depends on the core): detects MiSTerStation's menu core (see the
+/// module docs), the compositor of an earlier acquisition released first.
+/// Only on a MiSTer.
+pub fn probe() -> Option<Probe> {
     release();
     if !super::framebuffer::is_mister() {
-        return;
+        return None;
     }
-    if let Some(c) = Compositor::detect(Path::new(DEV_MEM), (fb_w, fb_h), std::thread::sleep) {
-        install(c);
+    Probe::detect(Path::new(DEV_MEM), std::thread::sleep)
+}
+
+/// After [`super::framebuffer::FbOwner::acquire`] took the screen with a
+/// `fb_w` x `fb_h` framebuffer: enables the UI layer of the core
+/// [`probe`] found.
+pub fn on_screen_acquired(fb_w: u32, fb_h: u32, probe: Option<Probe>) {
+    release();
+    if let Some(p) = probe {
+        install(Compositor::new(p.mem, (fb_w, fb_h), p.status));
     }
 }
 

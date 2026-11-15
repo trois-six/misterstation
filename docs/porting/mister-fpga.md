@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation drives its own menu core's compositor on the DE10-Nano (descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board test and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T21:40:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (local repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -66,10 +66,14 @@ it differs from the last one written.
 
 ## Detection
 
-`compositor::on_screen_acquired` runs at the end of each successful
-`FbOwner::acquire` (startup, F9 after the user went to Main's menu, the
-return from a game): the framebuffer owner only gets there with
-`/tmp/CORENAME` = `MENU`, and only on a MiSTer (`is_mister`). It:
+`compositor::probe` runs in each `FbOwner::acquire` (startup, F9 after
+the user went to Main's menu, the return from a game) once the
+framebuffer is shown and before its size is set: the default size
+depends on the core (1920x1080 with this core, 960x540 on the official
+menu, `Resolution::ByCore`). The framebuffer owner only gets there with
+`/tmp/CORENAME` = `MENU`, and only on a MiSTer (`is_mister`).
+`compositor::on_screen_acquired` then takes the probe with the
+framebuffer's size (step 4). Together they:
 
 1. opens `/dev/mem` and maps the descriptor's 4 KiB page;
 2. reads the status block (nine words): no `MSTS` magic or another major
