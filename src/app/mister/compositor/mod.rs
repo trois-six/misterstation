@@ -36,8 +36,9 @@ mod video;
 #[cfg(all(test, feature = "ffmpeg"))]
 pub(crate) use video::install_for_test;
 pub use video::{
-    Display, PictureInfo, Placement, PlaneLayout, SLOT_BYTES, SLOTS, Slot, Window, fit_picture,
-    frame_end, new_owner, set_display, video_compositor, video_layer,
+    Display, MAX_DOWNSCALE_Y, PictureInfo, Placement, PlaneLayout, SLOT_BYTES, SLOTS, Slot, Window,
+    fit_picture, frame_end, layer_picture_size, new_owner, set_display, video_compositor,
+    video_layer,
 };
 
 use std::cell::RefCell;

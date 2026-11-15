@@ -335,3 +335,55 @@ fn pictures_shown_while_the_layer_is_off_still_retire() {
     lock(&c.state).out = (0, 0);
     assert!(!c.video_possible());
 }
+
+#[test]
+fn pictures_shrunk_more_than_the_core_can_are_copied_at_the_drawn_size() {
+    // pixel-metadata's video view on the DE10-Nano: a 640x480 video drawn
+    // 309x232 (1280x720 framebuffer on 1080p) underran the core's fetcher
+    assert_eq!(layer_picture_size(640, 480, Some((309, 232))), (308, 232));
+    // up to 2x the core shrinks the picture itself
+    assert_eq!(layer_picture_size(640, 480, Some((356, 267))), (640, 480));
+    assert_eq!(layer_picture_size(640, 480, Some((320, 240))), (640, 480));
+    assert_eq!(layer_picture_size(640, 480, None), (640, 480));
+    // magnified: as is; too large for a buffer: fitted as before
+    assert_eq!(layer_picture_size(320, 240, Some((960, 720))), (320, 240));
+    assert_eq!(
+        layer_picture_size(1920, 1080, None),
+        fit_picture(1920, 1080)
+    );
+    assert_eq!(
+        layer_picture_size(1920, 1080, Some((1280, 720))),
+        fit_picture(1920, 1080)
+    );
+    assert_eq!(layer_picture_size(1920, 1080, Some((320, 180))), (320, 180));
+
+    let (tmp, mut file) = dev_mem();
+    put(&mut file, abi::STAT_ADDR, &status(1, 0));
+    let c = Arc::new(detect(tmp.path(), &mut file, true).unwrap());
+    lock(&c.state).video.display = Some(display());
+    assert!(c.claim_video(5));
+    assert_eq!(c.picture_size(5, 640, 480), (640, 480));
+    // 960x540 on 1080p (scale 2): a 160x116 quad is 320x232 output pixels
+    let small = whole([10.0, 20.0, 170.0, 136.0]);
+    c.place(5, small);
+    assert_eq!(c.picture_size(5, 640, 480), (320, 232));
+    // another player gets no limit
+    assert_eq!(c.picture_size(6, 640, 480), (640, 480));
+    // the copied picture keeps the layer's vertical step within 2x
+    let (w, h) = c.picture_size(5, 640, 480);
+    let win = Window::new(960, 540, 1920, 1080);
+    let l = video_layer(&picture(w, h), &small, &display(), &win, (1920, 1080), 0).unwrap();
+    assert!(l.step_y <= MAX_DOWNSCALE_Y << 16, "step {:#x}", l.step_y);
+    // a crop (`minSize`): the whole picture is larger than the quad
+    let mut cropped = small;
+    cropped.tex = [0.0, 0.25, 1.0, 0.75];
+    c.place(5, cropped);
+    assert_eq!(c.picture_size(5, 640, 480), (640, 480));
+    // larger: the core shrinks it
+    c.place(5, whole([0.0, 0.0, 200.0, 150.0]));
+    assert_eq!(c.picture_size(5, 640, 480), (640, 480));
+    // given up: no limit any more
+    c.place(5, small);
+    c.release_video(5);
+    assert_eq!(c.picture_size(5, 640, 480), (640, 480));
+}

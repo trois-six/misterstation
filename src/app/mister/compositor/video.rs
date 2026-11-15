@@ -121,6 +121,31 @@ pub fn fit_picture(width: u32, height: u32) -> (u32, u32) {
     (w, h)
 }
 
+/// The most a picture is shrunk vertically by the core: its line fetcher
+/// keeps four source lines per layer and fetches at most three output
+/// lines ahead, so beyond a 2x vertical downscale it falls behind and
+/// those output lines show black (the status block's `underruns`; the
+/// core's `docs/design.md`, "Known limits"). The theme sweep's FPGA pass
+/// met it: pixel-metadata's video view draws a 640x480 video 232 lines
+/// high, about 16 black lines per frame.
+pub const MAX_DOWNSCALE_Y: u32 = 2;
+
+/// The size a `width` x `height` picture is copied at for the video layer
+/// when the whole picture shows `drawn` output pixels large (`None`: not
+/// placed yet): [`fit_picture`], or, when that is more than
+/// [`MAX_DOWNSCALE_Y`] times the drawn height, the drawn size itself (no
+/// larger than the picture; the decoder scales it with libswscale, as the
+/// software path does to its drawn size).
+pub fn layer_picture_size(width: u32, height: u32, drawn: Option<(u32, u32)>) -> (u32, u32) {
+    let (w, h) = fit_picture(width, height);
+    match drawn {
+        Some((dw, dh)) if h > MAX_DOWNSCALE_Y * dh.max(1) => {
+            fit_picture((dw.min(w) & !1).max(2), (dh.min(h) & !1).max(2))
+        }
+        _ => (w, h),
+    }
+}
+
 /// A picture copied into a buffer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PictureInfo {
@@ -372,6 +397,10 @@ pub(super) struct VideoState {
     shown: Option<(usize, PictureInfo)>,
     /// Where the video is drawn this frame (`None` once a frame ended).
     placement: Option<Placement>,
+    /// The whole picture's size on the output where it was last placed
+    /// (its quad through Main's window, uncropped), for
+    /// [`Compositor::picture_size`].
+    drawn: Option<(u32, u32)>,
 }
 
 impl VideoState {
@@ -382,6 +411,7 @@ impl VideoState {
             slots: [SlotState::Free; SLOTS],
             shown: None,
             placement: None,
+            drawn: None,
         }
     }
 }
@@ -468,6 +498,7 @@ impl Compositor {
         }
         st.video.owner = None;
         st.video.placement = None;
+        st.video.drawn = None;
         if let Some((index, _)) = st.video.shown.take() {
             st.video.slots[index] = SlotState::Retiring;
         }
@@ -535,7 +566,25 @@ impl Compositor {
         let mut st = lock(&self.state);
         if st.video.owner == Some(owner) {
             st.video.placement = Some(p);
+            let k = Window::new(st.fb.0, st.fb.1, st.out.0, st.out.1).scale as f32;
+            let whole = |a: f32, b: f32, t0: f32, t1: f32| (b - a) * k / (t1 - t0);
+            let w = whole(p.rect[0], p.rect[2], p.tex[0], p.tex[2]);
+            let h = whole(p.rect[1], p.rect[3], p.tex[1], p.tex[3]);
+            // (whole output pixels, rounded down: the layer's step stays
+            // within the limit)
+            st.video.drawn = (w.is_finite() && h.is_finite() && w >= 1.0 && h >= 1.0)
+                .then_some((w as u32, h as u32));
         }
+    }
+
+    /// The size `owner`'s next `width` x `height` picture is copied at
+    /// ([`layer_picture_size`] where the video was last placed).
+    pub fn picture_size(&self, owner: u64, width: u32, height: u32) -> (u32, u32) {
+        let drawn = {
+            let st = lock(&self.state);
+            st.video.drawn.filter(|_| st.video.owner == Some(owner))
+        };
+        layer_picture_size(width, height, drawn)
     }
 }
 
