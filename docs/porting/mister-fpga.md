@@ -1,16 +1,17 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation drives its own menu core's compositor on the DE10-Nano (descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs and what the board test checks.
+description: How MiSTerStation drives its own menu core's compositor on the DE10-Nano (descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board test and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:45:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (local repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
   - { id: design, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/docs/design.md", title: "MiSTerStation menu core: design, board test of 2026-11-15, what step 3 needs" }
   - { id: study, resource: ../research/mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/video.cpp", title: "Main_MiSTer video.cpp (video_cmd fb_cmd1 window, video_fb_enable)" }
+  - { id: sweep, resource: ../es-reference.md, title: "Reference comparison, theme sweep (MiSTer pass, FPGA core pass)" }
   - { id: swscale, resource: "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz", title: "FFmpeg 9.0.2 libswscale (default YUV to RGB matrix)" }
 ---
 
@@ -177,6 +178,27 @@ range, or full range for `yuvj420p`: what libswscale uses by default for
 the software path's conversion[^swscale], whatever the stream's
 colorimetry.
 
+### Pictures shrunk more than 2x
+
+The core's line fetcher keeps four source lines per layer and works at
+most three output lines ahead: beyond a 2x vertical downscale it falls
+behind, and the lines it misses show black (the status block's
+`underruns`; the core's "Known limits"[^design]). The theme sweep's FPGA
+pass met it with 640x480 game videos drawn small (pixel-metadata 232,
+cyber 216, eudora 200 output lines: 16 to 80 black lines per frame,
+visible as horizontal stripes on the TV). So the player records, each
+time it places the video, the whole picture's size on the output (its
+quad through Main's window, uncropped, rounded down), and the decoder
+copies a picture more than twice that height at that size instead
+(`layer_picture_size`, libswscale, as the software path converts to its
+drawn size; never larger than the picture, and still within a buffer):
+the layer's step stays at or below 2. Pictures the core can shrink
+itself are copied as they are. The size is kept per player when it gives
+the layer up, so that its next video (the next game of a list) is
+copied at the right size from its first picture; only a player's very
+first pictures, before it was ever placed, are copied as they are (a few
+frames of black lines on such a video's first start).
+
 ### When the software path stays
 
 The player takes the layer only when all of these hold, frame by frame;
@@ -237,6 +259,10 @@ official menu); known deviations:
   downscaled to fit a buffer, then upscaled by the FPGA: softer than the
   software path's conversion straight to the drawn size when the video
   is drawn larger than the buffer's picture.
+* **Pictures shrunk more than 2x** (a 640x480 video drawn under 240
+  output lines): libswscale scales them to the drawn size, as on the
+  software path, and the FPGA places them at about 1x (see
+  [Pictures shrunk more than 2x](#pictures-shrunk-more-than-2x)).
 * **Rounding**: under translucent layers drawn over the video, the
   colors may differ by up to 3 levels (two blends instead of one).
 * **Moving videos** (a carousel slide, an animated element): the
@@ -301,7 +327,7 @@ ABI 1.1, owner's NeoGeo cabinet theme at 1920x1080, watched by a webcam:
 | 1. Official menu | `status block left by an earlier core (frame counter stopped)`; picture unchanged; CPU on the home 115 % of one core, as the previous build |
 | 2. Menu core | `menu core detected (output 1920x1080, framebuffer 1920x1080)`; state `0x07`, underruns 0; the home's static regions unchanged in the webcam picture |
 | 3. Video | the system view's video (618x480, theme rectangle 912x672 at 958,188) and the game list's video (384x288) play in the video layer at the theme's place under the panel's frame; `seq` advancing at the video's frame rate, underruns 0 over 17,000 frames; **CPU on the home 115 % -> 59 - 61 % of one core**, 67 % on the Game Boy game list |
-| 4. Fallbacks | not run (no theme with a screen shader installed) |
+| 4. Fallbacks | not run here (no theme with a screen shader installed); see the theme sweep below |
 | 5. Leaving | launching a Game Boy game logs `released` and loads the core; `load_core` of the menu core back logs `menu core detected` again, the video plays again; `misterstation.sh --stop`: state `0xC0` (`ENABLE` cleared), the OSD over the noise |
 | 6. Clean up | descriptor and free regions wiped, official `menu.rbf` loaded, test files removed |
 
@@ -314,6 +340,32 @@ under another file name (`MS_BIN` of a test build: `/proc/PID/comm` is
 not `misterstation`), so a second instance was started over the first;
 the launcher now records the binary's path with the pid and checks
 `/proc/PID/exe`.
+
+### Theme sweep with the core (2026-11-15)
+
+The theme sweep's MiSTer pass run twice with the same build (FFmpeg,
+`perf-stats`) and a home whose games all have a 640x480 H.264 video,
+first on the official menu, then with the menu core: 23 themes, 70 runs,
+139 captures at 1280x720 on 1080p, plus six heavy themes at 1920x1080
+(method and tables: [reference comparison](../es-reference.md), "FPGA
+core pass"[^sweep]).
+
+| Check | Result |
+|---|---|
+| Detection | `menu core detected (output 1920x1080, framebuffer 1280x720)` in every run, state `07` at every capture, `released` at every stop |
+| UI layer | every capture without a video identical to the official menu's, pixel for pixel (except text moving by itself and a clock text) |
+| Video layer | on for 22 screens of 15 themes (video views, Batocera detailed views, ckau-book's system video, Alekfull-ARTFLIX's game list and the menus over it): no pixel differs outside the layer's rectangle, which is exactly the box the official pass's video covers; webcam: each video at its place under what the theme draws over it |
+| Fallbacks | `roundCorners` (Alekfull-ARTFLIX's system view, canvas), `saturation` + `roundCorners` (knulli), `rotation` + `roundCorners` (Hypermax-Plus-PixN's backgrounds): layer off in every descriptor, same pixels and CPU as the official menu; no sweep screen plays a video under a screen shader |
+| Tables | one per video picture (30 per second), none while no video plays |
+| Underruns | 0, except where the layer shrank the picture more than 2x vertically: **fixed** (below) |
+| CPU, video screens | 54 - 167 % of one core -> 49 - 56 % (the decoding alone): Alekfull-ARTFLIX 167 -> 53, epicnoir 132 -> 53, tft 116 -> 50, minimal 117 -> 53, carbon-2021 77 -> 52 |
+| CPU, other screens | unchanged |
+
+Found: **black lines** on four themes, the core's fetcher falling behind
+on a vertical downscale beyond 2x (pixel-metadata, cyber, eudora,
+minimal's detailed view: 16 to 131 lines per frame, black across the
+whole width), fixed by copying such pictures at their drawn size, see
+[Pictures shrunk more than 2x](#pictures-shrunk-more-than-2x).
 
 ## Gaps and follow-ups
 
@@ -335,3 +387,4 @@ the launcher now records the binary's path with the pid and checks
 [^study]: FPGA acceleration on the DE10-Nano
 [^main-video]: Main_MiSTer video.cpp
 [^swscale]: FFmpeg 9.0.2 libswscale
+[^sweep]: Reference comparison, theme sweep

@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T17:42:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:45:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -55,7 +55,11 @@ sources:
 | `scripts/fix-tr-imports.py` one-shot companion of `wrap-tr.py` | fold into `wrap-tr.py` or drop both once the translation migration is final |
 | `docs/porting/mister.md` "44 tests" count is stale | recount or drop the number |
 | JSON control characters: `multi_disk` writes `\u0008`/`\u000c`, the web API `\b`/`\f`, both lower-case `\u00xx`; RapidJSON (Batocera) writes `\b`, `\f` and upper-case `\u00XX` | align both writers on RapidJSON's escapes, then share `services::json::push_string` (F-X-12) |
-| MiSTer FPGA compositor (step 3): board test done on 2026-11-15 (see the [compositor notes](mister-fpga.md), "Results"); not yet measured: the plane copies' time and the frame times against the official menu, the fallbacks with a screen-shader theme, 960x540 | measure on the DE10-Nano with `perf-stats`; run a theme with a `screenshader` |
+| MiSTer FPGA compositor (step 3): board test and theme sweep with the core done on 2026-11-15 (see the [compositor notes](mister-fpga.md), "Results", and the [reference comparison](../es-reference.md), "FPGA core pass"); not yet measured: the plane copies' time alone, a video under a screen shader (no sweep theme plays one), 960x540, the libswscale pre-scaling's cost on the screens shrinking a video more than 2x | measure on the DE10-Nano with `perf-stats`; run a theme with a `screenshader` over a video |
+| MiSTer FPGA compositor: a player's first pictures are copied before it was ever placed, so the first start of a video shrunk more than 2x shows the core's black lines for a few frames (the theme sweep: 80 to 520 lines at each video view's start) | give the decoder the drawn size before the first picture (the player knows its quad before it has a picture), or wait for the first placement before copying |
+| MiSTer FPGA compositor: MiSTerStation writes the descriptor's version as ABI 1.0 (`0x00010000`) while the core is 1.1; harmless (1.1 changed only the status block's checksum, the core accepts any table of major 1) | port ABI 1.1's constants and checksum (`mst_frame_checksum` as zlib's CRC-32) with the model's fixture regenerated |
+| MiSTer FPGA compositor at 1920x1080, screens without a video layer: carbon-batocera's grid took 95 % of a core on the official menu and 42 % with the menu core for the same pixels (its scrolling the reverse, 50 -> 63 %), knulli's and Hypermax-Plus-PixN's fallbacks ran 5 to 15 % fewer frames per second with the core (theme sweep, "FPGA core pass") | measure the CPU's DDR bandwidth (`devmem_bw`) and the frame times on still screens on both cores at 1080p, then decide whether the UI layer's fetch needs a lower priority |
+| Hypermax-Plus-PixN's video view shows the game's snapshot, its `md_video` (`<loops>3`, `<delay>0.5`) never starts within the sweep's capture time (official menu and menu core alike) | compare with Batocera's ES on a home with game videos |
 | MiSTer FPGA compositor: the background layer is unused (a theme's still full-screen background could be converted once to RGB565 in the free DDR region and scaled by the core) | detect a still, full-screen, bottom image in the display list and move it to the layer, with the same key technique |
 | MiSTer FPGA compositor under `direct_video=1`: Main offsets its framebuffer window by the direct-video borders, the video layer's placement does not | check on a direct-video setup; take the offsets from Main's registers if the core reports them |
 | MiSTerStation does not load its menu core itself (the study's install way: `load_core` when the official menu runs) | a setting naming the core's `.rbf`, loaded at startup and after each game when the official menu is detected |

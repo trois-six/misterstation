@@ -1,10 +1,10 @@
 ---
 type: Playbook
 title: Reference comparison against the real EmulationStation
-description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself), what they cover, the divergences found and the plan for golden screenshots.
+description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself, with the official menu and with MiSTerStation's menu core), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:45:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -66,6 +66,12 @@ sources:
   - id: mister-guide
     resource: /MISTER.md
     title: MiSTerStation on MiSTer FPGA
+  - id: mister-fpga
+    resource: porting/mister-fpga.md
+    title: MiSTer FPGA compositor porting notes
+  - id: menu-core-design
+    resource: https://github.com/trois-six/misterstation-menu/blob/ebc9281/docs/design.md
+    title: "MiSTerStation menu core: design, known limits (local repository, not published yet)"
   - id: freetype-sys-nopng
     resource: https://crates.io/crates/freetype-sys-nopng/0.24.0
     title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
@@ -923,6 +929,218 @@ knulli's screen changes 59-138 to 25-34 ms; under qemu-arm the rotated
 layers 3 to 3.8 times faster); the board timings above predate them. See
 the [follow-ups](porting/follow-ups.md).
 
+### FPGA core pass (2026-11-15)
+
+The MiSTer pass again, with MiSTerStation's own menu core loaded in place
+of the official `menu.rbf` (`misterstation-menu`, ABI 1.1), so that every
+theme runs on the compositor path: the UI layer, and the FFmpeg videos in
+the FPGA's video layer under a transparent key[^mister-fpga]. Both passes
+use the same ARMv7 build (`--features
+mister-linux-update,music,ffmpeg,perf-stats`), the same home and the same
+steps, one after the other on the same board: first on the official menu
+(`runs-mister-video`), then with the core (`runs-mister-core`).
+
+```sh
+SWEEP_VIDEOS=1 tools/theme-sweep/theme_sweep.py fetch    # + the theme videos the XML names
+SWEEP_MISTER=mister SWEEP_VIDEOS=1 tools/theme-sweep/theme_sweep.py mister-push
+export SWEEP_MISTER=mister SWEEP_VIDEOS=1 SWEEP_CPU=10 SWEEP_WEBCAM=/dev/video0
+SWEEP_RUNS=runs-mister-video tools/theme-sweep/theme_sweep.py run       # official menu
+SWEEP_MISTER_CORE=.../output_files/menu.rbf SWEEP_MSTCTL=.../build/tools/mstctl \
+  tools/theme-sweep/theme_sweep.py mister-core-load
+SWEEP_RUNS=runs-mister-core tools/theme-sweep/theme_sweep.py run        # with the core
+tools/theme-sweep/theme_sweep.py mister-core-unload
+SWEEP_RUNS=runs-mister-core SWEEP_BASE_RUNS=runs-mister-video \
+  tools/theme-sweep/theme_sweep.py mister-compare                       # summary-mister-core.md
+tools/theme-sweep/theme_sweep.py mister-clean
+```
+
+* **Videos**: the fetch skips videos, so `SWEEP_VIDEOS` gives every game
+  of the home a generated video (FFmpeg's `testsrc2`, 640x480, H.264
+  4:2:0, 30 fps, 20 s, no sound: the size and kind of a scraped game
+  video; `home-videos`) and fetches the videos the themes' XML names for
+  the sweep's systems: art-book's static, ckau-book's system videos (NES,
+  SNES, Mega Drive, PlayStation: 320x240; arcade 1210x240) and CRT noise,
+  Alekfull-ARTFLIX's system videos (856x480 MPEG-4) and effects,
+  Hypermax-Plus-PixN's 1920x1080 and 1280x720 backgrounds.
+* **Core**: copied to `/media/fat/_Test`, loaded with `load_core` only on
+  the menu, the descriptor cleared first (`mstctl clear`); unloaded the
+  same way (`mstctl clear`, `mstctl wipe`, `load_core
+  /media/fat/menu.rbf`) once MiSTerStation is stopped.
+  `mister-core-load` checks the status block's frame counter moves, and
+  every run's log has `menu core detected (output 1920x1080, framebuffer
+  1280x720)`.
+* **Per capture**: the descriptor and the status block, read only from
+  `/dev/mem` (`mister_board.py desc`), and again 10 s later (the core's
+  frames, the tables it applied, `underruns`); after each game list and
+  system view capture, the program's CPU (`/proc/PID/stat`, utime + stime
+  of every thread) over those 10 s (`SWEEP_CPU`), and a webcam picture of
+  the TV (`SWEEP_WEBCAM`: the composed picture, which `/dev/fb0` does not
+  hold where the video plays).
+* **Comparison** (`mister-compare`): each capture against the official
+  menu's, exactly, and outside the video layer's rectangle (the layer's
+  output rectangle mapped back through Main's window, 2 pixels around):
+  inside it the core pass's framebuffer holds the key, the official
+  pass's the video's picture of that moment.
+
+Results at 1280x720 (70 runs, 139 captures). Video: the layer on (its
+rectangle) or the software path kept (fallback). Pixels differing from
+the official menu's capture, outside the video's rectangle when the
+layer is on:
+
+| Theme | Without video | Video layer | Outside the video | Cause of the other differences |
+|---|---|---|---|---|
+| carbon-2021 | 6 / 6 identical | video view | 0 | |
+| simple, nbba, clean-look, art-book-next | 5 / 5 identical | (no video) | | |
+| pixel-metadata | 5 / 5 identical | video view | 0 | **black lines** (below) |
+| tft | 5 / 5 identical | video view | 0 | the layer's left part is under an opaque panel |
+| cyber | 5 / 5 identical | video view | 0 | **black lines** |
+| ComicBook | 5 / 5 identical | video view | 0 | |
+| art-book | 4 / 5 | video view | 0 | detailed: description scrolling (7,180) |
+| retrorama | 6 / 6 identical | video view | 0 | |
+| eudora | 5 / 5 identical | video view | 0 | **black lines** |
+| switch | 5 / 5 identical | video view | 0 | |
+| epicnoir | 5 / 6 | video view | 0 | grid: description scrolling (1,313) |
+| carbon-batocera | 5 / 6 | (no video shown) | | grid: selection pulsing (3,254) |
+| ckau-book | 3 / 4 | system view, detailed | 0, 0 | grid: selection pulsing (15,804) |
+| Alekfull-NX | 5 / 5 identical | detailed | 0 | |
+| Alekfull-ARTFLIX | 1 / 1 identical | basic, detailed, OPTIONS and main menu over them | 0 | system view: **fallback** (`roundCorners`): its video and animated indicators |
+| Hypermax-Plus-PixN | 1 / 1 identical | **fallback** everywhere (background videos `rotation` + `roundCorners`) | | animated backgrounds and videos (as in the MiSTer pass) |
+| minimal | 4 / 4 identical | detailed, grid, video | 63, 0, 0 | "2212 days ago" became 2213 between the passes; **black lines** (detailed) |
+| iconic | 3 / 4 | detailed, grid | 80, 80 | "days ago"; system view: description scrolling (12,535) |
+| knulli | 4 / 4 identical | **fallback** (`saturation` + `roundCorners`): detailed, grid | | the videos' pictures; hidden-game icon storyboard |
+| canvas | 5 / 5 identical | **fallback** (`roundCorners`): detailed | | the video's picture |
+
+* **No compositor-path difference**: every capture without a video
+  playing is identical to the official menu's, pixel for pixel, except
+  what moves by itself (the causes of the MiSTer pass) and a clock text;
+  with the layer on, no pixel differs outside the video's rectangle, and
+  the rectangle in the descriptor is exactly the box the official pass's
+  differences cover (carbon-2021: 782,123 - 1138,390 both): detection,
+  key and placement are right. The layer stays on under OPTIONS and the
+  main menu (Alekfull-ARTFLIX), with their dimming over the video.
+* **Fallbacks**: Alekfull-ARTFLIX's system view, Hypermax-Plus-PixN,
+  knulli and canvas keep the software path (video layer off in every
+  descriptor, the UI layer opaque) and differ from the official menu
+  only by the moving pictures. No sweep theme plays a video under a
+  screen shader (carbon-batocera's shaders cover no video in these
+  screens): that fallback was not exercised. Hypermax-Plus-PixN's video
+  view shows its snapshot on both passes (its `md_video` did not start
+  by the capture), not investigated.
+* **Black lines** (**fixed**): the core's underrun counter grew only on
+  the screens whose video the layer shrinks more than 2x vertically
+  (pixel-metadata 2.07x: 11,296 lines in 706 frames; cyber 2.22x: 34,028;
+  eudora 2.4x: 58,160; minimal's detailed view 3.64x: 94,582), never on
+  the 18 others (up to exactly 2.0x, art-book). On the TV those lines are
+  black across the whole width (minimal: a band the video's height). The
+  core's fetcher keeps four lines per layer and cannot shrink more than
+  2x vertically (its known limits[^menu-core-design]); MiSTerStation now
+  copies such pictures at their drawn size (libswscale) so that the
+  layer's step stays within 2x (`layer_picture_size`, see the
+  [compositor notes](porting/mister-fpga.md)). Run again with the fix
+  (`runs-mister-core-fix`: the four themes): the four layers show
+  pictures copied at their drawn size (308x232, 286x214, 266x200,
+  174x130: steps 0.99 to 1.0), no underrun over any 10 s measure, the
+  stripes gone on the TV, but 48 to 917 lines while scrolling (each new
+  game's first pictures); with the drawn size then kept per player
+  across its videos (`runs-mister-core-fix2`: pixel-metadata and
+  minimal), none while scrolling either; every capture as before
+  (nothing outside the video's rectangle but the clock text); the CPU on
+  those screens 52 -> 52 - 55 % (libswscale's scaling; 53 -> 43 % on
+  minimal's detailed view, whose copy is 4.5 times smaller). Left: 64
+  and 655 lines when such a video view first starts (its first pictures
+  are copied before the player was ever placed, see the
+  [follow-ups](porting/follow-ups.md)).
+* **Webcam**: the composed pictures show each video at its place, under
+  what the theme draws over it: carbon-2021's video view,
+  pixel-metadata's (with the black stripes before the fix, without
+  after), minimal's detailed view (a black band the video's height
+  across the screen before the fix), ckau-book's
+  NES video inside its television, Alekfull-ARTFLIX's game video under
+  its television's curved-glass shading and the pad drawn over it.
+* **Core status**: the status block's state `07` at every capture, a
+  table applied per video picture (30 per second: 351 to 374 tables in
+  702 to 747 frames over the 10 s), no table written while no video
+  plays (0 applied), underruns 0 except the 2x cases above.
+
+Timings, 1280x720, official menu -> core: the program's CPU over 10 s on
+the screen (% of one core, every thread), and while Down is held on that
+game list (the frame log's CPU over the phase; frames presented):
+
+| Theme | Screen | CPU on the screen | CPU while scrolling | Frames presented while scrolling |
+|---|---|---|---|---|
+| carbon-2021 | video view | 77 -> 52 | 21 -> 20 | 41 -> 25 |
+| pixel-metadata | video view | 85 -> 52 | 75 -> 51 | 420 -> 170 |
+| tft | video view | 116 -> 50 | 108 -> 51 | 394 -> 31 |
+| cyber | video view | 66 -> 52 | 64 -> 53 | 391 -> 64 |
+| ComicBook | video view | 108 -> 52 | 112 -> 59 | 470 -> 154 |
+| art-book | video view | 69 -> 52 | 72 -> 56 | 464 -> 151 |
+| retrorama | video view | 74 -> 51 | 78 -> 71 | 459 -> 182 |
+| eudora | video view | 76 -> 52 | 72 -> 56 | 412 -> 171 |
+| switch | video view | 93 -> 52 | 87 -> 55 | 435 -> 166 |
+| epicnoir | video view | 132 -> 53 | 112 -> 58 | 387 -> 91 |
+| ckau-book | system view (320x240 video) | 54 -> 35 | | |
+| ckau-book | detailed | 88 -> 54 | 79 -> 52 | 368 -> 36 |
+| Alekfull-NX | detailed | 111 -> 52 | 104 -> 57 | 421 -> 138 |
+| Alekfull-ARTFLIX | basic / detailed | 167 -> 53 | 166 - 174 -> 73 | 325 - 385 -> 141 |
+| minimal | detailed / grid / video | 54 / 116 / 117 -> 53 / 52 / 53 | 57 / 117 / 106 -> 57 / 66 / 57 | 391 - 449 -> 159 - 197 |
+| iconic | detailed / grid | 87 -> 56 / 55 | 76 / 96 -> 53 / 65 | 382 / 465 -> 137 / 126 |
+| carbon-batocera / art-book-next | detailed (a video starts once the list stops) | 7 -> 8 / 4 -> 4 | 106 -> 64 / 87 -> 54 | 411 -> 186 / 353 -> 243 |
+| fallbacks (ARTFLIX system, Hypermax-Plus-PixN, knulli, canvas) | | unchanged (within 5 %; Hypermax's grid 170 -> 139) | unchanged | unchanged |
+
+* With the layer, a video costs its decoding (about 50 % of a core for a
+  640x480 H.264 video at 30 fps, the same on every theme) and nothing
+  else: the UI is not redrawn per video picture (on every video screen
+  with the layer, 0 to 4 frames presented in 8 s instead of about 240,
+  only when something else changes), the RGBA conversion and the texture
+  upload are gone.
+  The heaviest themes gain the most: Alekfull-ARTFLIX 167 -> 53 %,
+  epicnoir 132 -> 53 %, tft 116 -> 50 %.
+* While scrolling a video list, fewer frames are presented with the core
+  because only the list's moves need one (the official menu presents
+  every video picture too); each video change still costs the decoder's
+  start.
+* Screens without a video, the carousels and the fallbacks have the same
+  CPU, frame counts and frame times on both passes (within the noise,
+  1 to 5 %): the compositor costs nothing visible while no video plays.
+* A video copied into the layer (640x480: 460,800 bytes per picture,
+  about 4.7 ms of the decoder thread at `/dev/mem`'s 98 MB/s) is
+  included in the 50 %.
+
+At 1920x1080 (`SWEEP_RESOLUTION=1920x1080`, `runs-mister-video-1920x1080`
+and `runs-mister-core-1920x1080`; carbon-2021, carbon-batocera,
+art-book-next, Hypermax-Plus-PixN, knulli, Alekfull-ARTFLIX: 19 runs, 37
+captures): 21 captures identical; with the layer on (carbon-2021's video
+view, Alekfull-ARTFLIX's game lists and the menus over them) nothing
+differs outside the video's rectangle but carbon-2021's "days ago" (115
+pixels) and Alekfull-ARTFLIX's description scrolling under OPTIONS; the
+rest is the 1280x720 causes (selection pulsing, the fallbacks' pictures,
+Hypermax-Plus-PixN's and knulli's animations). Underruns 0.
+
+| Theme | Screen | CPU on the screen | CPU while scrolling |
+|---|---|---|---|
+| carbon-2021 | video view | 153 -> 58 | 29 -> 25 |
+| Alekfull-ARTFLIX | basic / detailed (video) | 155 -> 60 | 152 / 163 -> 89 / 86 |
+| carbon-batocera | detailed (its video starts once the list stops) | 8 -> 8 | 127 -> 83 |
+| art-book-next | detailed (the same) | 4 -> 4 | 109 -> 67 |
+| carbon-batocera | grid (no video) | 95 -> 42 | 50 -> 63 |
+| Hypermax-Plus-PixN | basic, grid, video (fallback) | 158 / 167 / 149 -> 167 / 175 / 158 | 158 / 165 / 161 -> 165 / 156 / 157 |
+| knulli | detailed, grid (fallback) | 167 / 137 -> 174 / 138 | 164 / 139 -> 163 / 137 |
+| the other screens | | unchanged | unchanged |
+
+* The video screens gain as at 1280x720, more in absolute terms:
+  Alekfull-ARTFLIX's game list 155 -> 60 %, carbon-2021's video view
+  153 -> 58 %.
+* carbon-batocera's grid (no video, the selection pulsing) took 95 % on
+  the official menu and 42 % with the core for the same pixels drawn (24
+  and 28 frames per second), and its scrolling the reverse (50 -> 63 %):
+  not investigated (the DDR traffic differs, the official menu's scaler
+  reading the 1080p framebuffer, the core reading it itself).
+* The fallbacks run 5 to 15 % fewer frames per second with the core at
+  1080p (knulli's detailed view 17.7 -> 13.3, Hypermax-Plus-PixN's grid
+  7.2 -> 5.9) for the same CPU: within what their animated pictures make
+  each capture differ by, not investigated further (see the
+  [follow-ups](porting/follow-ups.md)).
+
 [^es]: EmulationStation (RetroPie fork)
 [^es-cmake]: CMakeLists.txt
 [^es-main]: main.cpp
@@ -947,3 +1165,5 @@ the [follow-ups](porting/follow-ups.md).
 [^batocera-es]: Batocera EmulationStation
 [^main-menu]: Main_MiSTer menu.cpp
 [^mister-guide]: MiSTerStation on MiSTer FPGA
+[^mister-fpga]: MiSTer FPGA compositor porting notes
+[^menu-core-design]: MiSTerStation menu core: design
