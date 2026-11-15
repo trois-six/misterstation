@@ -1218,6 +1218,23 @@ const LIST_KEEP_CMDS: usize = 1024;
 pub struct DisplayList {
     cmds: Vec<ListCmd>,
     verts: Vec<Vertex>,
+    /// The video drawn by MiSTer's FPGA compositor ([`draw_video_key`]).
+    video_key: Option<VideoKey>,
+}
+
+/// A video the FPGA compositor of MiSTerStation's menu core shows under
+/// the UI (MiSTer only, see `app::mister::compositor`): its quad is
+/// command `cmd` of the list, drawn untextured in black (the vertex
+/// colors' alpha kept); the software renderer draws the area a second
+/// time with the quad in `white` (the picture's vertex color) and keeps,
+/// in each pixel's top byte, how much of the video shows through (255
+/// minus the difference), so that the core's premultiplied blending of
+/// the frame over the video gives the picture drawn in software.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct VideoKey {
+    pub cmd: usize,
+    /// `0xRRGGBBAA`, the same on the quad's four vertices.
+    pub white: u32,
 }
 
 impl DisplayList {
@@ -1225,7 +1242,19 @@ impl DisplayList {
         Self {
             cmds: Vec::new(),
             verts: Vec::new(),
+            video_key: None,
         }
+    }
+
+    /// The video key of the frame, if any ([`draw_video_key`]).
+    pub fn video_key(&self) -> Option<VideoKey> {
+        self.video_key
+    }
+
+    /// The key's area and color, to tell two frames' keys apart.
+    pub fn video_key_area(&self) -> Option<(Rect, u32)> {
+        self.video_key
+            .and_then(|k| Some((self.cmds.get(k.cmd)?.bounds, k.white)))
     }
 
     /// The commands, in drawing order.
@@ -1282,6 +1311,7 @@ impl DisplayList {
         }
         trim(&mut self.cmds, LIST_KEEP_CMDS);
         trim(&mut self.verts, LIST_KEEP_VERTS);
+        self.video_key = None;
     }
 
     /// Appends a command with its own vertices.
@@ -1822,6 +1852,40 @@ pub fn draw_triangle_strips(verts: &[Vertex]) {
 
 pub fn draw_triangle_strips_ex(verts: &[Vertex], src: Blend, dst: Blend) {
     record(Primitive::TriangleStrip, verts, src, dst);
+}
+
+/// MiSTer, FPGA compositor (not in ES): draws a video's quad (`verts`, a
+/// triangle strip of four vertices of one color) as the frame's
+/// [`VideoKey`] instead of its picture, which the core composes under the
+/// UI. Only the first key of a frame counts; the quad is drawn black
+/// either way.
+pub fn draw_video_key(verts: &[Vertex; 4]) {
+    let mut black = *verts;
+    for v in &mut black {
+        v.col &= 0xFF;
+    }
+    bind_texture(None);
+    let before = with(|s| s.list.cmds.len());
+    draw_triangle_strips(&black);
+    with(|s| {
+        if s.list.cmds.len() > before && s.list.video_key.is_none() {
+            s.list.video_key = Some(VideoKey {
+                cmd: before,
+                white: verts[0].col,
+            });
+        }
+    });
+}
+
+/// The scissor rectangle commands are clipped to now (screen pixels).
+pub fn scissor() -> Rect {
+    with(|s| s.scissor)
+}
+
+/// Whether the frame being recorded, or the last one, has screen effects
+/// (batocera themes' `screenshader`s).
+pub fn has_screen_effects() -> bool {
+    with(|s| s.had_screen_effects || !s.screen_effects.is_empty())
 }
 
 /// `Renderer::drawLines` with the default alpha blending.

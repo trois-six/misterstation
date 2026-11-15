@@ -17,7 +17,7 @@
 use super::effects::{self, ScreenEffectRegion};
 use super::{
     AlphaRuns, Backend, Blend, DisplayList, DrawCmd, ListCmd, Pixels, Primitive, Rect, Swap,
-    TextureType, Vertex,
+    TextureType, Vertex, VideoKey,
 };
 use crate::core::math::{self, Vec2};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -123,6 +123,11 @@ pub struct SoftwareBackend {
     layers: LayerCache,
     /// Frames drawn (the prepare pass's frame numbers).
     frames: u64,
+    /// MiSTer's FPGA compositor ([`VideoKey`]): the dirty part of the
+    /// key drawn with the quad in white, and the moved vertices of that
+    /// pass (empty until a key is drawn; then reused frame to frame).
+    key_scratch: Vec<u32>,
+    key_verts: Vec<Vertex>,
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
@@ -145,6 +150,8 @@ impl SoftwareBackend {
             no_helper: false,
             layers: LayerCache::default(),
             frames: 0,
+            key_scratch: Vec::new(),
+            key_verts: Vec::new(),
             #[cfg(test)]
             test_bands: None,
         }
@@ -181,6 +188,14 @@ impl Backend for SoftwareBackend {
         if !self.effects_dirty.is_empty() {
             dirty.add(self.effects_dirty.intersect(&screen));
             self.effects_dirty = Rect::default();
+        }
+        // MiSTer: a video key that appears, moves, goes or changes its
+        // color changes the alpha of its area
+        let key = list.video_key_area();
+        if key != prev.video_key_area() {
+            for (area, _) in [key, prev.video_key_area()].into_iter().flatten() {
+                dirty.add(area.intersect(&screen));
+            }
         }
         self.last_swap = Swap::Unchanged;
         // the pieces drawn: the dirty rectangles, cut where the layer cache
@@ -228,6 +243,9 @@ impl Backend for SoftwareBackend {
                 job.copy_ns.load(Ordering::Relaxed),
             );
             self.layers.done(&pieces, capture_ns, copy_ns);
+            if let Some(key) = list.video_key() {
+                self.key_alpha(list, key, dirty.rects());
+            }
             if self.effects.is_empty() || self.surface_fuses {
                 self.surface.present_rects(
                     &self.frame,
@@ -281,6 +299,46 @@ impl Backend for SoftwareBackend {
 }
 
 impl SoftwareBackend {
+    /// MiSTer's FPGA compositor: in the parts of `rects` (just repainted,
+    /// the key drawn black) the key covers, the top byte of each pixel
+    /// becomes how much of the video does not show through: 255 minus the
+    /// difference a white key makes ([`VideoKey`]). The color stays the
+    /// black pass's: the UI premultiplied by that alpha. The picture is
+    /// linear in the video's value under alpha blending, so the core's
+    /// `UI + video * (255 - alpha) / 255` is the frame drawn with the
+    /// video (to rounding); the larger channel difference is taken when a
+    /// blend mode makes them differ.
+    fn key_alpha(&mut self, list: &DisplayList, key: VideoKey, rects: &[Rect]) {
+        let Some(bounds) = list.cmds().get(key.cmd).map(|c| c.bounds) else {
+            return;
+        };
+        let width = self.width as usize;
+        for &r in rects {
+            let area = r.intersect(&bounds);
+            if area.is_empty() {
+                continue;
+            }
+            rasterize_area_into(
+                list,
+                area,
+                Some(key),
+                &mut self.key_scratch,
+                &mut self.cols,
+                &mut self.key_verts,
+            );
+            let w = area.w as usize;
+            for (y, white) in self.key_scratch.chunks_exact(w).enumerate() {
+                let start = (area.y as usize + y) * width + area.x as usize;
+                for (b, &wp) in self.frame[start..start + w].iter_mut().zip(white) {
+                    let diff =
+                        |shift: u32| ((wp >> shift) & 0xFF).saturating_sub((*b >> shift) & 0xFF);
+                    let k = diff(16).max(diff(8)).max(diff(0));
+                    *b = (255 - k) << 24 | (*b & 0x00FF_FFFF);
+                }
+            }
+        }
+    }
+
     /// Presents the frame with the screen effects applied to a copy of the
     /// dirty area (surfaces that can't fold them into their own copy).
     fn present_with_effects(&mut self, dirty: Rect) {
@@ -339,32 +397,55 @@ pub fn rasterize(list: &DisplayList, width: i32, height: i32) -> Vec<u32> {
 /// pixels, which rasterizes them identically (their textures' texels
 /// brought back to RAM first, as there).
 pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
+    let mut buf = Vec::new();
+    rasterize_area_into(
+        list,
+        area,
+        None,
+        &mut buf,
+        &mut Columns::default(),
+        &mut Vec::new(),
+    );
+    buf
+}
+
+/// [`rasterize_area`] into `buf` (resized to the area), with the quad of
+/// `key` drawn in its white color (see [`VideoKey`]); `cols` and `moved`
+/// are reused buffers.
+fn rasterize_area_into(
+    list: &DisplayList,
+    area: Rect,
+    key: Option<VideoKey>,
+    buf: &mut Vec<u32>,
+    cols: &mut Columns,
+    moved: &mut Vec<Vertex>,
+) {
     let (w, h) = (area.w.max(0), area.h.max(0));
-    let mut buf = vec![0xFF00_0000; (w * h) as usize];
+    buf.clear();
+    buf.resize((w * h) as usize, 0xFF00_0000);
     if w == 0 || h == 0 {
-        return buf;
+        return;
     }
     let (dx, dy) = (area.x as f32, area.y as f32);
-    let mut cols = Columns::default();
-    let mut moved: Vec<Vertex> = Vec::new();
-    for (cmd, verts) in list.iter() {
+    for (i, (cmd, verts)) in list.iter().enumerate() {
         let clip = cmd.clip.intersect(&area);
         if clip.is_empty() || cmd.bounds.intersect(&clip).is_empty() {
             continue;
         }
+        let white = key.filter(|k| k.cmd == i).map(|k| k.white);
         moved.clear();
         moved.extend(verts.iter().map(|v| Vertex {
             pos: Vec2::new(v.pos.x - dx, v.pos.y - dy),
+            col: white.unwrap_or(v.col),
             ..*v
         }));
         let local = Rect::new(clip.x - area.x, clip.y - area.y, clip.w, clip.h);
         if let Some(tex) = &cmd.texture {
             tex.ensure_texels();
         }
-        prepare(cmd, &moved, local);
-        draw(&mut Target::new(&mut buf, w), local, cmd, &moved, &mut cols);
+        prepare(cmd, moved, local);
+        draw(&mut Target::new(buf, w), local, cmd, moved, cols);
     }
-    buf
 }
 
 /// What a band's repaint of a dirty rectangle does with the layer cache
@@ -2899,6 +2980,56 @@ mod tests {
 
     fn fill(x: f32, y: f32, w: f32, h: f32, c: u32) {
         renderer::draw_rect(x, y, w, h, c, c);
+    }
+
+    /// A video key over `x, y, w, h` in `col` (`0xRRGGBBAA`).
+    fn key(x: f32, y: f32, w: f32, h: f32, col: u32) {
+        let v = |px: f32, py: f32| Vertex::new(Vec2::new(px, py), Vec2::ZERO, col);
+        renderer::draw_video_key(&[v(x, y), v(x, y + h), v(x + w, y), v(x + w, y + h)]);
+    }
+
+    #[test]
+    fn a_video_key_leaves_premultiplied_alpha_where_the_video_shows() {
+        let probe = setup(32, 16);
+        let raw = |x: i32, y: i32| probe.frame.borrow()[(y * 32 + x) as usize];
+        // a background, the key, half a translucent red over it, and a
+        // text-like opaque bar
+        fill(0.0, 0.0, 32.0, 16.0, 0x204060FF);
+        key(4.0, 2.0, 20.0, 12.0, 0xFFFFFFFF);
+        fill(14.0, 2.0, 10.0, 12.0, 0xFF000080);
+        fill(4.0, 12.0, 20.0, 2.0, 0x00FF00FF);
+        renderer::swap_buffers();
+        // outside: opaque, as without a key
+        assert_eq!(raw(1, 1), 0xFF20_4060);
+        // the video alone: fully transparent, black
+        assert_eq!(raw(6, 4), 0x0000_0000);
+        // under the translucent red: alpha 128, red premultiplied
+        assert_eq!(raw(16, 4), 0x8080_0000);
+        // under the opaque bar: opaque
+        assert_eq!(raw(6, 13), 0xFF00_FF00);
+
+        // the same frame: nothing repainted
+        fill(0.0, 0.0, 32.0, 16.0, 0x204060FF);
+        key(4.0, 2.0, 20.0, 12.0, 0xFFFFFFFF);
+        fill(14.0, 2.0, 10.0, 12.0, 0xFF000080);
+        fill(4.0, 12.0, 20.0, 2.0, 0x00FF00FF);
+        let presents = probe.dirty.borrow().len();
+        renderer::swap_buffers();
+        assert_eq!(probe.dirty.borrow().len(), presents);
+
+        // ES's fade from black: the key's color alone changed; the video
+        // shows through by the fade
+        fill(0.0, 0.0, 32.0, 16.0, 0x204060FF);
+        key(4.0, 2.0, 20.0, 12.0, 0x404040FF);
+        fill(14.0, 2.0, 10.0, 12.0, 0xFF000080);
+        fill(4.0, 12.0, 20.0, 2.0, 0x00FF00FF);
+        renderer::swap_buffers();
+        assert_eq!(raw(6, 4), 0xBF00_0000);
+        // the video gone: opaque again where it was
+        fill(0.0, 0.0, 32.0, 16.0, 0x204060FF);
+        renderer::swap_buffers();
+        assert_eq!(raw(6, 4), 0xFF20_4060);
+        assert_eq!(raw(16, 4), 0xFF20_4060);
     }
 
     #[test]
