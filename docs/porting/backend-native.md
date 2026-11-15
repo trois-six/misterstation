@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:20:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -84,6 +84,9 @@ sources:
   - id: linux-modedb
     resource: https://github.com/torvalds/linux/blob/master/drivers/video/fbdev/core/modedb.c
     title: Linux fbdev modedb.c (fb_var_to_videomode)
+  - id: es-reference
+    resource: /es-reference.md
+    title: Reference comparison (theme sweep, MiSTer pass)
 ---
 
 # Native platform backend
@@ -643,7 +646,9 @@ all of that out of the pixel loop:
 | Alpha texture (glyphs), flat color, source-over | the color with the texel's alpha (scaled when the color has an opacity); then `over`, per pixel |
 | Alpha texture filtered with `GL_LINEAR` (Batocera's glyphs at sub-pixel positions or scaled) | the RGBA `GL_LINEAR` structure below on bytes: the two texel rows filtered along the row (gathered, then interpolated in one vectorized pass), kept from one pixel row to the next, then one vectorized pass between them; then `over`, per pixel |
 | RGBA texture minified between one and two texels per pixel (`GL_LINEAR`, see below), flat color, source-over | the two texel columns and the weight of each pixel column once per quad; per pixel row its two texel rows filtered along the row into two row buffers (kept for the next pixel row when it blends the same rows or starts at the lower one: texels gathered, then interpolated byte-wise in one vectorized pass), then one vectorized pass interpolating between them and applying the tint; then `over` |
-| Anything else (corner gradients, textured quads with other blend factors) | `rect_general` |
+| Vertical gradient (`gradientType`: top corners alike, bottom corners alike) | each row is flat: bands of rows of the same color drawn as flat quads by the rows above (`gradient_spans`, see "Rotated quads and gradients") |
+| Horizontal gradient, source-over, untextured or over one texel | the row of sources computed once, blended over every row (`gradient_spans`) |
+| Anything else (four different corners, textured horizontal gradients, textured quads with other blend factors) | `rect_general` |
 
 Shared by all of them:
 
@@ -939,7 +944,8 @@ pixels) and up to 2 ms per carousel frame.
 Not done:
 
 - **`triangle`** (rotated images, carousel logos with `logoRotation`):
-  unchanged; none of the profiled screens draws one.
+  unchanged then (none of the profiled screens drew one); done since,
+  see "Rotated quads and gradients".
 - **NEON intrinsics.** Done since, as assembly kernels: see "NEON
   kernels, deferred clears, bands and the helper thread".
 
@@ -1191,6 +1197,113 @@ vertical blank and the copy) while the main thread updates and records
 the next frame; not done (a follow-up), as it adds a frame of latency
 when frames are fast.
 
+### Rotated quads and gradients
+
+The theme sweep's MiSTer pass[^es-reference] found two Batocera themes
+spending most of their frames in the two loops the earlier passes left
+alone, both measured on the PC with the `perf-stats` timers and one
+frame's commands (`MISTERSTATION_PERF_DUMP`):
+
+- **Hypermax-Plus-PixN's system view** redraws the whole screen every
+  frame: its storyboards animate forever (`Animation-on.xml`: the
+  wallpaper's scale, the character's scale and rotation, the logos'
+  scale and position, the arrows), as Batocera's ES does on its GPU. Per
+  frame: the wallpaper scaled over the screen (nearest), two overlays,
+  the system's character (416x720) turned by up to -5.5 degrees, the
+  carousel wheel's ten translucent logos (`logoRotation`, `GL_LINEAR`),
+  a transparent rotated rectangle and the rotated "12 GAMES AVAILABLE"
+  text: 4.3 M pixels, three quarters of the time in `triangle`, which
+  tested every pixel of each triangle's bounding box (twice the quad's
+  pixels), and computed per pixel the four color channels, the texture
+  coordinates, the sample, the modulation and the blend factors' match.
+- **knulli** puts three full-screen gradients over every view
+  (`colorMask`, `colorTop`, `colorBottom`: `white.png` with
+  `gradientType="vertical"`): corner colors that differ sent them to
+  `rect_general`, 2.7 M pixels per full repaint (every screen change)
+  and the list's rows under them when it scrolls.
+
+Both now take loops that give the same pixels, bit for bit
+(`software/triangle.rs`, `gradient_spans`):
+
+- **Rotated quads** (`triangle::draw`; `triangle::general`, the former
+  loop unchanged, stays the reference and the prepare pass):
+  - *Row spans.* `RowBounds` writes the exact barycentric weights as
+    linear functions of the pixel center (`f64`) and bounds, over the
+    triangle's box, how far the reference's `f32` weights fall from them
+    (the products' magnitudes times a few `f32` roundings, the area's own
+    error, four times over). A row visits only the pixels whose exact
+    weights are above minus that margin (plus a pixel each side): any
+    other has an `f32` weight below 0, which the reference rejects.
+    Inside the span, the pixels whose exact weights all exceed the margin
+    are inside for sure and skip the test; the others run the
+    reference's own test.
+  - *Per triangle, not per pixel.* The weights of a row share its
+    constants (`RowWeights`: the same operations in the same order); a
+    flat gray (white: every image) interpolates each distinct channel
+    value once, 0 staying 0; texture coordinates that are all 0 or 1
+    (ES's images) are sums of weights (a product by 0 is a zero, adding a
+    zero leaves the sum as it is but for the zero's sign, which the
+    integer conversion ignores); coordinates proven within `2^30` use
+    the `i32` conversion `math::to_i64` would; a white color leaves the
+    texel as it is (`mul255(t, 255)` is `t`); `clamp(0, 255) as u32` is
+    `(x as u32).min(255)` for every `f32`; texels stay packed; source-over
+    is `over`. The loops are monomorphized per color (gray or any),
+    coordinates (units or any) and sampling (nearest, small, `GL_LINEAR`)
+    through traits whose methods are `#[inline(always)]`: a closure per
+    pixel was not inlined on ARMv7 and reloaded every constant around a
+    call per pixel.
+  - *Nothing to draw.* A triangle whose vertices are all transparent,
+    blended source-over, is skipped (`blend` returns on alpha 0): the
+    rotated system info background.
+- **Gradients** (`gradient_spans`, from `rect_spans`): a vertical
+  gradient's rows are flat (`lerp_col(c, c, t)` is `c`), drawn as flat
+  quads by the existing loops, a band per run of rows of the same color
+  (1 to 3 rows at 720p); a horizontal gradient blended source-over,
+  untextured or over one texel (`uniform_texel`), has the same sources
+  on every row: computed once into the texel row, then blended over each
+  row with the NEON `over`.
+
+Tests: `rotated_quads_draw_what_the_general_loop_draws` (6,000 quads:
+rotated by any angle and by ES's angles, scaled, free strips, slivers,
+coordinates far off the screen, every texture kind, filter, color,
+alpha and blend pair, against the reference, pixel for pixel),
+`gradients_draw_what_the_general_loop_draws` (4,000 vertical and
+horizontal gradients over one-color and random textures),
+`integer_clamp_is_the_float_clamp`, `tinted_is_modulate`,
+`packed_fetches_are_the_fetches`; `bench_triangles` (Hypermax's rotated
+layers) prints the same frame hash on x86 and under qemu-arm. Whole
+screens of knulli, carbon-batocera, ckau-book and Alekfull-ARTFLIX
+(game list, options, main menu, system view; knulli's detailed and grid
+lists) are identical between the two builds, except where an animation
+is caught at another moment (the same binary differs from itself
+there).
+
+Measured (PC, 1280x720, software renderer, `perf-stats` build, medians
+per presented frame, base commit against this one):
+
+| Screen | Before | After |
+|---|---|---|
+| `bench_triangles` (one frame of Hypermax's rotated layers) | 244 M instructions (x86); 363-461 ms under qemu-arm | 124 M; 122 ms (3.0-3.8x) |
+| Hypermax-Plus-PixN system view (PixelNostalgia, 2026) | `triangle` 29.8 ms, main thread 28.5 ms | 21.8 ms, 19.7 ms |
+| Hypermax-Plus-PixN system view (RGS-MBU, 2025) | `triangle` 31.3 ms, main thread 22.3 ms | 20.7 ms, 16.7 ms |
+| knulli screen changes (heaviest frames) | 59-138 ms, `general` 87-255 ms over two threads | 25-34 ms, `general` 0 |
+| knulli basic list, Down held | 15.2 ms per frame, main thread 13.0 ms | 5.8 ms, 2.9 ms |
+
+The PC gains less on rotated quads than ARMv7 does: x86 converts a
+float to an integer with saturation in several instructions, ARMv7's
+`vcvt` in one, and the per-pixel float work left is the reference's own
+(two weights, the color, the coordinates). DE10-Nano estimate, from the
+qemu-arm ratio and the MiSTer pass's timers: Hypermax's system view from
+about 550 ms of `triangle` per frame over two threads to 150-180 ms, its
+frames from about 190 ms to 70-90 ms at 1280x720 (5 to 11-14 frames per
+second); knulli's screen changes, 740 ms of `general` over two threads,
+become flat rows (`over_const`): with the other loops' board-to-PC
+ratio (about 7), from 360-430 ms to about 120-150 ms, its list scroll
+from 70 to about 25-30 ms. To be measured on the board (see the
+[follow-ups](follow-ups.md)). Memory: none (the bounds and constants on
+the stack; the horizontal gradient's row in the existing texel row
+buffer).
+
 ### Video key (MiSTer compositor)
 
 With MiSTerStation's menu core, the FFmpeg player draws a video's quad
@@ -1293,3 +1406,4 @@ same `Blitter`.
 [^main-input]: Main_MiSTer input.cpp
 [^mister-fb]: MiSTer_fb.c, the MiSTer framebuffer driver
 [^linux-modedb]: Linux fbdev modedb.c (fb_var_to_videomode)
+[^es-reference]: Reference comparison (theme sweep, MiSTer pass)

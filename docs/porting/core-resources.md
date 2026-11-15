@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T15:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -31,6 +31,9 @@ sources:
   - { id: droid, resource: https://android.googlesource.com/platform/frameworks/base/, title: Droid Sans Fallback (Apache 2.0) }
   - { id: nanum, resource: https://github.com/google/fonts/tree/main/ofl/nanumgothic, title: Nanum Gothic (SIL OFL 1.1) }
   - { id: vazirmatn, resource: https://github.com/rastikerdar/vazirmatn, title: Vazirmatn v33.003 (SIL OFL 1.1) }
+  - { id: dejavu, resource: https://dejavu-fonts.github.io/, title: DejaVu Sans 2.37 (Bitstream Vera license, public-domain changes) }
+  - { id: artflix, resource: https://github.com/fagnerpc/Alekfull-ARTFLIX/blob/59d7edc6e9998584c4b28601c864fe1b3bf092ac/theme.xml, title: Alekfull-ARTFLIX theme.xml (md_players) }
+  - { id: es-reference-sweep, resource: /es-reference.md, title: Reference comparison (theme sweep, MiSTer pass) }
   - { id: unicode-bidi, resource: https://crates.io/crates/unicode-bidi/0.3.18, title: unicode-bidi 0.3.18 }
   - { id: locale, resource: /porting/batocera-locale.md, title: "Batocera UI translation, right-to-left layout and language switching" }
   - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
@@ -219,6 +222,7 @@ deterministically; licenses in `LICENSES/`)[^batocera-features]:
 | File (`:/fonts/`) | Source | Code points served | Code points | Size |
 |---|---|---|---|---|
 | `icons.ttf` | Font Awesome 4.7.0[^fontawesome] | U+F000-F2FF (the icons the code and Batocera use) | 65 | 16 KB |
+| `latin.ttf` | DejaVu Sans 2.37[^dejavu] | Basic Latin and Latin-1, only where the system has no DejaVu Sans (below) | 191 | 31 KB |
 | `latin-greek-cyrillic.ttf` | Open Sans Condensed[^opensans] | Latin Extended-A/B, combining marks, Greek, Cyrillic, Latin Extended Additional (Vietnamese), punctuation, currency (what ES's menu font lacks) | 611 | 68 KB |
 | (`opensans_hebrew_condensed_regular.ttf`) | ES's own menu font | Hebrew, for theme fonts without it | 47 | 0 (already shipped) |
 | `arabic.ttf` | Vazirmatn[^vazirmatn] | Arabic, Arabic Supplement, presentation forms A and B | 357 | 26 KB |
@@ -227,7 +231,8 @@ deterministically; licenses in `LICENSES/`)[^batocera-features]:
 
 * **Chain order**: the font itself; the icon font, for U+F000-F2FF only;
   ES's system fonts (DejaVuSans, FreeMono, DroidSansFallbackFull, when
-  present), for every code point as in ES; then the bundled fonts in the
+  present), for every code point as in ES, `latin.ttf` standing in for a
+  missing DejaVuSans; then the other bundled fonts in the
   table's order, each for its code points only. Text the font itself or
   ES's system fonts cover renders exactly as before: on a desktop with
   those fonts, only private-use icons, Hangul syllables and other scripts
@@ -255,6 +260,24 @@ deterministically; licenses in `LICENSES/`)[^batocera-features]:
   Reserved Font Name). Arabic needs the presentation forms because
   FreeType alone does no shaping: the right-to-left text layer (T3) maps
   Arabic letters to their contextual forms before rendering.
+* **ES's first system font where the system lacks it** (`latin.ttf`,
+  2026-11-15): a theme font without some ASCII characters takes them
+  from DejaVu Sans on a Debian system, and from nothing on MiSTer Linux,
+  which also moves its text: ES places a line's baseline from the `S`
+  glyph's bearing, from the fallback when the font has no `S`.
+  Alekfull-ARTFLIX's players icon (`players.ttf`: space, `+`, `-`, digits
+  and a few letters, no `S`)[^artflix] was drawn 8 pixels higher on the
+  DE10-Nano than on the PC (the theme sweep's MiSTer pass[^es-reference-sweep]);
+  the PC renders the board's frame to the pixel with
+  `/usr/share/fonts/truetype` hidden (a mount namespace). Where the system
+  has no `DejaVuSans.ttf`, the chain holds `latin.ttf` at its place, for
+  Basic Latin and Latin-1 only: the same outlines, metrics and hinting,
+  so such text renders and sits as on the PC (with the system fonts hidden,
+  the PC's frame is again identical to its frame with them). Elsewhere the
+  chain is unchanged. Cost: 31 KB on the SD card, opened only when a font
+  lacks one of those characters. Test `bundled_chain_order`,
+  `bundled_fonts_serve_their_scripts` (the icon font's `S` comes from
+  `latin.ttf`).
 * **Reference tests**: ES, with only the system fallback fonts, draws a
   Hangul syllable as the missing glyph (Droid Sans Fallback has 3 of
   them); MiSTerStation draws it from `hangul.ttf`. The font comparisons
@@ -1221,6 +1244,9 @@ file an ordinary image, refused by `image_io`'s own limits).
 [^droid]: Droid Sans Fallback (Apache 2.0)
 [^nanum]: Nanum Gothic (SIL OFL 1.1)
 [^vazirmatn]: Vazirmatn v33.003 (SIL OFL 1.1)
+[^dejavu]: DejaVu Sans 2.37 (Bitstream Vera license, public-domain changes)
+[^artflix]: Alekfull-ARTFLIX theme.xml (md_players)
+[^es-reference-sweep]: Reference comparison (theme sweep, MiSTer pass)
 [^unicode-bidi]: unicode-bidi 0.3.18
 [^locale]: Batocera UI translation, right-to-left layout and language switching
 [^perf-baseline]: Performance baseline (wave 6, phase A)

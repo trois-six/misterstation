@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T18:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -355,9 +355,12 @@ system. Cost: two settings lookups per call.
   after the window is created and before the systems (and their themes)
   load.
 * Architecture (`theme_arch_of`, computed once): `mister` on a MiSTer;
-  on ARM builds, `arch_from_device_tree_model` of
-  `/proc/device-tree/model` (one small read); else (or when unknown) the
-  build's `default_arch()`.
+  elsewhere Batocera's `/usr/share/batocera/batocera.arch` when present
+  (one small read, or a failed open); else, on ARM builds,
+  `arch_from_device_tree_model` of `/proc/device-tree/model` (the name of
+  Batocera's image for that Raspberry Pi); else (or when unknown) the
+  build's `default_arch()`. See the [theme dialect notes](batocera-theme.md),
+  "Environment".
 * Output size: on a MiSTer the screen owner's console mode
   (`ScreenOwner::output_size`, Main's output size divided by `fb_size`:
   Main reports no other), so `tinyScreen` follows the video mode (a 15 kHz

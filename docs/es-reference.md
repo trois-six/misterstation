@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T14:10:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -786,6 +786,13 @@ occur here):
   architecture is `mister`, so `ifArch="windows,x86,x86_64,..."` parts
   are dropped as on Batocera's ARM boards: carbon-batocera and ckau-book's
   menu blur (`blurfx` subset), text glow sizes and system backgrounds.
+  Checked against Batocera's sources on 2026-11-15: Batocera reports its
+  image's name from `batocera.arch` (`odroidxu4`, `rk3288`, `h3` on ARMv7
+  boards, `bcm2711` on a Raspberry Pi 4), and these lists name the PCs
+  and the strongest ARM boards only; no Batocera image exists for the
+  DE10-Nano, and `mister` falls with the other ARMv7 boards (see the
+  [theme dialect notes](porting/batocera-theme.md), "Environment", which
+  also has the Raspberry Pi names fixed that day).
 * **Timing**: what moves on its own is captured at another moment
   (captures follow the program's idle state on the board, a fixed delay
   on the PC): descriptions scrolling by themselves, Batocera storyboards
@@ -814,7 +821,7 @@ style not declared.
 | carbon-batocera | 443,209 | 0 | 758,842 | 756,128 | 36,297 | | 4,856 | `ifArch`: blur, system background, glow; menu row |
 | ckau-book | 56,766 | 0 | 490,673 | 468,254 | 0 | | 18,275 | `ifArch`: blur, glow; grid `animateColor` |
 | Alekfull-NX | 0 | 0 | 0 | 25,730 | 0 | | 0 | menu row |
-| Alekfull-ARTFLIX | 876,861 | 775 | 724 | 27,668 | 775 | | 0 | animated system background; menu row; **players icon 8 pixels higher (open)** |
+| Alekfull-ARTFLIX | 876,861 | 775 | 724 | 27,668 | 775 | | 0 | animated system background; menu row; players icon 8 pixels higher (no DejaVu Sans on the board; fixed 2026-11-15) |
 | art-book-next | 0 | 0 | 0 | 31,518 | 0 | | | menu row |
 | Hypermax-Plus-PixN | 629,122 | 276,867 | 322,658 | 260,376 | 0 | 33,593 | 178,903 | animated backgrounds and storyboards |
 | minimal | 0 | 0 | 0 | 137,275 | 14,495 | 14,606 | 14,606 | menu row; description scrolling |
@@ -851,9 +858,15 @@ this pass (`BATOCERA_ES_BIN` unset): the Batocera themes compare with the
 PC only, the 2026-11-08 table above holds for them.
 
 No difference points at the NEON kernels or the two render threads: no
-screen without movement differs, the one open case excepted
-(Alekfull-ARTFLIX's players icon, see the
-[follow-ups](porting/follow-ups.md)).
+screen without movement differs, but for Alekfull-ARTFLIX's players
+icon. Its font (`players.ttf`) has no `S`, whose bearing places every
+line: the PC took it from the system's DejaVu Sans, MiSTer Linux has
+none. The PC renders the board's frame to the pixel with
+`/usr/share/fonts/truetype` hidden; since 2026-11-15 a bundled subset of
+DejaVu Sans stands in for the missing system font (see the
+[resources notes](porting/core-resources.md), "Bundled fallback fonts"),
+and the PC without its fonts renders the PC's frame again. To be
+confirmed on the board (see the [follow-ups](porting/follow-ups.md)).
 
 Timings at 1280x720 (milliseconds; render p50 / max). Carousel: Right
 held on the system view; lists: Down held on the game list (basic,
@@ -898,11 +911,17 @@ The same at 1920x1080 for heavy themes:
 
 Where the heavy frames go (`MISTERSTATION_PERF_TIMERS`, summed over the
 two threads, 1280x720): Hypermax-Plus-PixN's system view about 550 ms of
-`triangle` (rotated quads, the loop the native backend has not optimized)
+`triangle` (rotated quads, the loop the native backend had not optimized)
 and 90 ms of nearest images per frame, 4.3 M pixels drawn; knulli's screen
 changes about 740 ms of the `general` pixel loop, 6 to 7 M pixels drawn
 (7 times the screen); carbon-batocera's carousel 100 to 145 ms of
-`GL_LINEAR` images. See the [follow-ups](porting/follow-ups.md).
+`GL_LINEAR` images. The rotated quads and knulli's full-screen gradients
+have bit-identical fast loops since 2026-11-15 (see the
+[native backend notes](porting/backend-native.md), "Rotated quads and
+gradients": on the PC, Hypermax's `triangle` time per frame 30 to 22 ms,
+knulli's screen changes 59-138 to 25-34 ms; under qemu-arm the rotated
+layers 3 to 3.8 times faster); the board timings above predate them. See
+the [follow-ups](porting/follow-ups.md).
 
 [^es]: EmulationStation (RetroPie fork)
 [^es-cmake]: CMakeLists.txt

@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T22:29:08Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -14,6 +14,9 @@ sources:
   - { id: batocera-binding-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/BindingManager.cpp, title: Batocera BindingManager.cpp }
   - { id: batocera-storyboard, resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/anim, title: "Batocera es-core/src/anim (ThemeStoryboard, ThemeAnimation, StoryboardAnimator)" }
   - { id: es-theme-data, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/ThemeData.cpp, title: RetroPie ThemeData.cpp }
+  - { id: es-reference, resource: /es-reference.md, title: Reference comparison (theme sweep, MiSTer pass) }
+  - { id: batocera-platform, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/Platform.cpp, title: Batocera Platform.cpp (getArchString) }
+  - { id: batocera-system-config, resource: https://github.com/batocera-linux/batocera.linux/blob/master/package/batocera/core/batocera-system/Config.in, title: "batocera.linux batocera-system Config.in (BR2_BATOCERA_ARCH)" }
 ---
 
 # Batocera theme dialect: parsing and parsed-data API
@@ -124,7 +127,7 @@ output_h)` builds it from the settings without creating missing ones:
 | Field | Source | Used by |
 |---|---|---|
 | `dialect` | `ThemeDialect` setting (`DialectSetting::from_setting`) | dialect choice |
-| `arch` | `mister` on the DE10-Nano; `arch_from_device_tree_model` of `/proc/device-tree/model` on a Raspberry Pi (read once); `default_arch()` on a PC | `ifArch`, `ifNotArch`, `global.architecture` |
+| `arch` | `mister` on the DE10-Nano; elsewhere the content of `/usr/share/batocera/batocera.arch` when there is one (a Batocera installation, as `getArchString()` reads it), else on a Raspberry Pi the name of Batocera's image for it (`arch_from_device_tree_model` of `/proc/device-tree/model`: `bcm2835`, `bcm2836`, `bcm2837`, `bcm2711`, `bcm2712`), else `default_arch()` (`x86_64` on a PC); read once | `ifArch`, `ifNotArch`, `global.architecture` |
 | `screen_width`, `screen_height` | render surface | `screen.*`, `verticalScreen` |
 | `small_screen` | `is_small_screen(ForceSmallScreen, output_w, output_h)` on the **output** mode (720p or 1080p on MiSTer, not the 640x360 surface) | `tinyScreen` |
 | `language` | the new language setting (`fr_FR`) | `lang`, `lang` / `global.language` variables, `$language` |
@@ -133,6 +136,25 @@ output_h)` builds it from the settings without creating missing ones:
 | `theme_set` | `ThemeSet` | Batocera's `next-pixel` / `alekfull` transition rule |
 | `settings` | a lookup that must not create settings | subset selections, `settings.<name>` |
 | `translate` | `_()` | expression functions |
+
+The architecture, checked against Batocera's sources (2026-11-15, after
+the theme sweep's MiSTer pass[^es-reference]): `getArchString()` returns
+the content of `/usr/share/batocera/batocera.arch`, which every Batocera
+image writes (`BR2_BATOCERA_ARCH`, the image's name: `bcm2711` on a
+Raspberry Pi 4, `odroidxu4`, `rk3288` or `h3` on ARMv7 boards, `x86_64`
+on a PC)[^batocera-platform][^batocera-system-config]; the compile-time
+names after it (`rpi4`...) only answer without that file, never on
+Batocera. A Raspberry Pi outside Batocera therefore gets the name of
+Batocera's image for it, and a Batocera installation its own file, read
+as Batocera reads it (untrimmed). The DE10-Nano has no Batocera image:
+`mister` matches no theme's list, like the ARMv7 boards those lists leave
+out, so a theme's `ifArch="windows,x86,x86_64,odroidc4,odroidxu4"` parts
+(carbon-batocera's and ckau-book's menu blur, text glow sizes, system
+backgrounds) are dropped there as on those boards, and its `ifNotArch`
+parts kept: what Batocera would do on a board of its class, and what its
+CPU-only renderer can afford. Before, a Raspberry Pi got `rpi1` to `rpi5`
+and `rpizero2`, which no Batocera installation reports. Test
+`theme_architecture`, `ratios_and_boards`.
 
 The environment is a thread-local of the UI thread. With
 `ThreadedLoading` (Batocera's default) the system themes load on
@@ -425,3 +447,6 @@ Batocera's carbon theme (not in the repository: it is CC BY-NC-SA),
 [^batocera-binding-manager]: Batocera BindingManager.cpp
 [^batocera-storyboard]: Batocera es-core/src/anim (ThemeStoryboard, ThemeAnimation, StoryboardAnimator)
 [^es-theme-data]: RetroPie ThemeData.cpp
+[^es-reference]: Reference comparison (theme sweep, MiSTer pass)
+[^batocera-platform]: Batocera Platform.cpp (getArchString)
+[^batocera-system-config]: batocera.linux batocera-system Config.in (BR2_BATOCERA_ARCH)

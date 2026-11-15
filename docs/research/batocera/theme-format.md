@@ -4,7 +4,7 @@ title: "Batocera theme format extensions: specification against RetroPie ES"
 description: "Every theme-format difference between Batocera's EmulationStation and RetroPie ES d9efd746 (parsing, variables, includes, filters, subsets, views, elements, properties, bindings, storyboards, menus, effects), with Batocera's implementation sites, the conflicts with RetroPie semantics and a lean design that keeps RetroPie themes rendering exactly as in ES."
 tags: [research, batocera, theme, specification, performance, software-renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T17:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -371,6 +371,12 @@ nodes, and the includes scanned for subset defaults. Not on `<theme>`,
   Raspberry Pi (from `/proc/device-tree/model`, read once at startup) and
   `x86_64`/`x86` on PCs. Open question: B themes list low-power boards in
   `ifArch` to pick lighter variants; `mister` matches none of them.
+  Settled on 2026-11-15 (see the
+  [theme dialect notes](../../porting/batocera-theme.md), "Environment"):
+  every Batocera image writes that file (its SoC name: `bcm2711` on a
+  Raspberry Pi 4), so a Pi gets those names and a Batocera installation
+  its file; the themes' lists name the PCs and the strongest ARM boards,
+  and `mister` falls with the other ARMv7 boards.
 * `tinyScreen`: on MiSTer the render surface is 640x360 but the display is
   720p or 1080p; B's rule would select GPi-case (320x240) layouts. Proposal:
   evaluate it on the **output** mode size on MiSTer (render size elsewhere),
