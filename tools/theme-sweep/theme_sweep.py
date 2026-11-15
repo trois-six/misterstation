@@ -18,6 +18,9 @@ Usage (see docs/es-reference.md, "Theme sweep"):
 
   SWEEP_MISTER=HOST theme_sweep.py mister-push | run | mister-report | mister-clean
                                             # the MiSTer pass (below)
+  SWEEP_MISTER=HOST theme_sweep.py mister-core-load | mister-core-unload | mister-compare
+                                            # its core pass (MiSTerStation's
+                                            # menu core, below)
 
 Each theme is fetched at its pinned commit (a shallow, blob-less fetch,
 then the blobs of the files kept, in one request), and only the files a
@@ -54,6 +57,11 @@ instead, in MiSTer mode with its software renderer on /dev/fb0, and
 captures the framebuffer (the "MiSTer pass" section below), into
 runs-mister and summary-mister. SWEEP_RESOLUTION=WxH sets the screen size
 (1280x720).
+SWEEP_VIDEOS=1 gives every game a generated 640x480 H.264 video
+(home-videos) and makes `fetch` add the theme videos the themes' XML
+names for the sweep's systems; SWEEP_CPU=SECONDS measures the program's
+CPU after each game list and system view capture, SWEEP_WEBCAM=DEVICE
+takes a webcam picture of the TV then (MiSTer pass).
 SWEEP_STARTUP sets the seconds waited before the first action (8);
 SWEEP_SETTINGS="Key=value,..." adds settings to every run (true / false
 are booleans), SWEEP_RUNS names the runs folder (runs, runs-gpuN,
@@ -69,7 +77,9 @@ second.
 
 Needs: xvfb (Xvfb), xdotool, x11-apps (xwd), imagemagick (convert,
 compare), git, for SWEEP_GPU a C compiler and libsdl2-dev, and for
-SWEEP_MISTER ssh and e2fsprogs (mke2fs, 1.43 or later for `-d`).
+SWEEP_MISTER ssh and e2fsprogs (mke2fs, 1.43 or later for `-d`), for
+SWEEP_VIDEOS ffmpeg with libx264, for SWEEP_WEBCAM ffmpeg with V4L2, for
+mister-compare python3-numpy.
 """
 
 import argparse
@@ -270,6 +280,62 @@ def fetch(name):
     return dest
 
 
+VIDEO_REF = re.compile(r"[^\"<>\s]*\.(?:mp4|mkv|avi|webm|mov|m4v|ogv)\b", re.I)
+
+
+def fetch_videos(name):
+    """With SWEEP_VIDEOS: the theme's own videos its XML names for the
+    sweep's systems (`${system.theme}` and `${synonym}` replaced by each
+    of them, `${lang}` by en), resolved from the XML file's folder
+    (`${themePath}`: the theme's), added to a fetched theme (the fetch
+    skips videos)."""
+    _, _, repo, commit = theme_entry(name)
+    dest = OUT / "themes" / name
+    stamp = OUT / "themes" / f".{name}.videos"
+    if stamp.exists() and stamp.read_text() == commit:
+        return
+    refs = set()
+    for f in dest.rglob("*.xml"):
+        text = f.read_text(errors="replace")
+        for ref in set(VIDEO_REF.findall(text)):
+            for system, _, _ in SYSTEMS:
+                r = (ref.replace("${system.theme}", system).replace("${synonym}", system)
+                     .replace("${lang}", "en"))
+                if r.startswith("${themePath}"):
+                    r, base = r[len("${themePath}"):].lstrip("/"), dest
+                else:
+                    base = f.parent
+                if "$" in r or "{" in r:
+                    continue
+                path = os.path.normpath(base / r)
+                if path.startswith(str(dest) + "/"):
+                    refs.add(os.path.relpath(path, dest))
+    tmp = Path(tempfile.mkdtemp(prefix=f"videos-{name}-", dir=OUT))
+    try:
+        git("init", "-q", str(tmp))
+        git("-C", str(tmp), "fetch", "-q", "--depth", "1", "--filter=blob:none",
+            f"https://github.com/{repo}", commit)
+        tree = git("-C", str(tmp), "ls-tree", "-r", "-z", commit,
+                   capture_output=True).stdout.decode("utf-8", "surrogateescape")
+        found = {}
+        for entry in filter(None, tree.split("\0")):
+            meta, path = entry.split("\t", 1)
+            if path in refs:
+                found[path] = meta.split()[2]
+        if found:
+            git("-C", str(tmp), "fetch", "-q", "--no-tags", "--no-write-fetch-head",
+                "--filter=blob:none", "--stdin", f"https://github.com/{repo}",
+                input="\n".join(found.values()).encode())
+            for path, oid in found.items():
+                data = git("-C", str(tmp), "cat-file", "blob", oid, capture_output=True).stdout
+                (dest / path).parent.mkdir(parents=True, exist_ok=True)
+                (dest / path).write_bytes(data)
+        print(f"{name}: {len(found)} videos ({', '.join(sorted(found))})", flush=True)
+    finally:
+        shutil.rmtree(tmp)
+    stamp.write_text(commit)
+
+
 def declared_styles(theme):
     """The game list styles a theme declares (`<view name="...">`, comma
     lists included); basic is always run."""
@@ -326,10 +392,28 @@ DESC = ("A hero sets out across a strange land to recover what was lost. Explore
         "world. ")
 
 
+# SWEEP_VIDEOS=1: every game also gets a video (home-videos), see gen_video
+VIDEOS = bool(os.environ.get("SWEEP_VIDEOS"))
+VIDEO_SIZE, VIDEO_RATE, VIDEO_SECONDS = (640, 480), 30, 20
+
+
+def gen_video(path, hue):
+    """A VIDEO_SIZE H.264 4:2:0 test video without sound (FFmpeg's
+    testsrc2: moving shapes and a frame counter), its colours turned by
+    `hue` degrees: the size and kind of a scraped game video."""
+    w, h = VIDEO_SIZE
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i",
+                    f"testsrc2=size={w}x{h}:rate={VIDEO_RATE}:duration={VIDEO_SECONDS}",
+                    "-vf", f"hue=h={hue}", "-c:v", "libx264", "-preset", "veryfast",
+                    "-crf", "26", "-g", str(VIDEO_RATE), "-pix_fmt", "yuv420p",
+                    "-movflags", "+faststart", str(path)], check=True)
+
+
 def gen_home():
-    """target/theme-sweep/home: generated once (in a folder of its own,
-    renamed when complete: sweeps may run side by side)."""
-    final = OUT / "home"
+    """target/theme-sweep/home (home-videos with SWEEP_VIDEOS): generated
+    once (in a folder of its own, renamed when complete: sweeps may run
+    side by side)."""
+    final = OUT / ("home-videos" if VIDEOS else "home")
     if (final / ".sweep-home").exists():
         return final
     OUT.mkdir(parents=True, exist_ok=True)
@@ -349,11 +433,14 @@ def gen_home():
             png(d / "media" / f"{i:02d}-image.png", 320, 240, rgb)
             png(d / "media" / f"{i:02d}-thumb.png", 240, 320, rgb[::-1])
             png(d / "media" / f"{i:02d}-marquee.png", 400, 150, rgb[1:] + rgb[:1], alpha=True)
+            if VIDEOS:
+                gen_video(d / "media" / f"{i:02d}-video.mp4", h)
             out += ["\t<game>", f"\t\t<path>./{rom}</path>", f"\t\t<name>{title}</name>",
                     f"\t\t<desc>{DESC * (1 + i % 3)}</desc>",
                     f"\t\t<image>./media/{i:02d}-image.png</image>",
                     f"\t\t<thumbnail>./media/{i:02d}-thumb.png</thumbnail>",
                     f"\t\t<marquee>./media/{i:02d}-marquee.png</marquee>",
+                    *([f"\t\t<video>./media/{i:02d}-video.mp4</video>"] if VIDEOS else []),
                     f"\t\t<rating>{(i % 10) / 10:.1f}</rating>",
                     f"\t\t<releasedate>{1985 + i % 15}0{1 + i % 9}15T000000</releasedate>",
                     f"\t\t<developer>Studio {i % 5}</developer>",
@@ -856,11 +943,81 @@ def mister_keyd():
 def cmd_mister_clean(_args):
     tmp = f"{MISTER_MNT}/tmp"
     ssh(f"[ -p {tmp}/keys ] && echo quit > {tmp}/keys; true", check=False, timeout=20)
-    running = ssh("cat /tmp/misterstation.pid 2>/dev/null", check=False).decode().strip()
+    running = ssh("head -n1 /tmp/misterstation.pid 2>/dev/null", check=False).decode().strip()
     if running and MISTER_DIR in ssh(f"cat /proc/{running}/cmdline 2>/dev/null | tr '\\0' ' '",
                                      check=False).decode():
         mister_stop()
     ssh(f"umount {MISTER_MNT} 2>/dev/null; rm -rf {MISTER_DIR}")
+
+
+# The core pass: MiSTerStation's own menu core (misterstation-menu,
+# output_files/menu.rbf) loaded in place of the official menu, so the
+# compositor path runs (docs/porting/mister-fpga.md). mister-core-load
+# copies the core ($SWEEP_MISTER_CORE) to MISTER_CORE and its board tool
+# ($SWEEP_MSTCTL, `make -C tools`: build/tools/mstctl) next to the sweep's
+# files, stops MiSTerStation, clears the descriptor and loads the core;
+# mister-core-unload stops MiSTerStation, clears the descriptor and the
+# test regions, loads the official /media/fat/menu.rbf and deletes
+# /media/fat/_Test. Both only while the menu core runs (/tmp/CORENAME).
+MISTER_CORE = "/media/fat/_Test/misterstation-menu.rbf"
+MISTER_OFFICIAL_MENU = "/media/fat/menu.rbf"
+
+
+def mister_frame_moving():
+    """Whether the compositor's status block counts frames (our core runs:
+    the official menu leaves it frozen)."""
+    out = ssh(f"{MISTER_DIR}/mstctl status; sleep 0.2; {MISTER_DIR}/mstctl status",
+              check=False).decode().split("\n")
+    frames = [re.search(r"frame (\d+)", line) for line in out[:2]]
+    return all(frames) and frames[0].group(1) != frames[1].group(1)
+
+
+def mister_no_program():
+    if ssh("pidof misterstation", check=False).strip():
+        raise SystemExit("a MiSTerStation process remains")
+
+
+def mister_load(core):
+    """Loads `core` once the menu core runs; waits until Main shows the
+    menu again."""
+    mister_menu_core()
+    ssh(f"echo 'load_core {core}' > /dev/MiSTer_cmd")
+    time.sleep(5)
+    for _ in range(60):
+        if ssh("cat /tmp/CORENAME", check=False).decode().strip() == "MENU":
+            return
+        time.sleep(1)
+    raise SystemExit("the menu did not come back")
+
+
+def cmd_mister_core_load(_args):
+    core = Path(os.environ.get("SWEEP_MISTER_CORE", ""))
+    tool = Path(os.environ.get("SWEEP_MSTCTL", ""))
+    if not core.is_file() or not tool.is_file():
+        raise SystemExit("SWEEP_MISTER_CORE and SWEEP_MSTCTL name the core and mstctl")
+    ssh(f"mkdir -p {MISTER_DIR} /media/fat/_Test")
+    ssh(f"cat > {MISTER_DIR}/mstctl && chmod +x {MISTER_DIR}/mstctl", data=tool.read_bytes())
+    ssh(f"cat > {MISTER_CORE}", data=core.read_bytes())
+    mister_stop()
+    mister_no_program()
+    ssh(f"{MISTER_DIR}/mstctl clear")
+    mister_load(MISTER_CORE)
+    for _ in range(10):
+        if mister_frame_moving():
+            print(ssh(f"{MISTER_DIR}/mstctl status").decode().strip())
+            return
+        time.sleep(1)
+    raise SystemExit("the core's frame counter does not move")
+
+
+def cmd_mister_core_unload(_args):
+    mister_stop()
+    mister_no_program()
+    ssh(f"{MISTER_DIR}/mstctl clear && {MISTER_DIR}/mstctl wipe")
+    mister_load(MISTER_OFFICIAL_MENU)
+    if mister_frame_moving():
+        raise SystemExit("the status block still moves after loading the official menu")
+    ssh("rm -rf /media/fat/_Test")
 
 
 def fb_png(raw, path):
@@ -906,10 +1063,10 @@ def run_one_mister(theme, dialect, style):
         f"{MISTER_LAUNCHER} >/dev/null")
     started = time.time()
     pid = None
-    shots, status = [], None
+    shots, status, cpu = [], None, {}
     # ready: our screen size shown and a first frame drawn
     while time.time() - started < MISTER_STARTUP:
-        r = ssh(f"cat /tmp/misterstation.pid; cut -d' ' -f3,4 "
+        r = ssh(f"head -n1 /tmp/misterstation.pid; cut -d' ' -f3,4 "
                 f"/sys/module/MiSTer_fb/parameters/mode; grep -c '^[0-9]' {home}/frames.tsv",
                 check=False).decode().split()
         if len(r) >= 4 and r[1:3] == [str(w), str(h)] and int(r[3]) > 0:
@@ -940,7 +1097,17 @@ def run_one_mister(theme, dialect, style):
                 board("idle", pid, str(SETTLE), "15")
                 board("mark", tmp, f"shot:{arg}")
                 fb_png(ssh(f"python3 {MISTER_DIR}/mister_board.py shot"), out / f"{arg}.png")
+                # the compositor's table and status at the capture (the
+                # official menu: a stale or empty block)
+                (out / f"{arg}.desc.json").write_text(board("desc"))
                 shots.append(arg)
+                if arg.startswith(("gamelist", "system")):
+                    if WEBCAM:
+                        webcam(out / f"{arg}-cam.jpg")
+                    if CPU_SECONDS:
+                        cpu[arg] = float(board("cpu", pid, str(CPU_SECONDS)))
+                        # the core's frame and applied sequence moved on?
+                        (out / f"{arg}.desc-after.json").write_text(board("desc"))
     elif status is None:
         status = "not ready"
     mister_stop()
@@ -955,8 +1122,24 @@ def run_one_mister(theme, dialect, style):
         (out / local).write_bytes(ssh(f"cat {remote}", check=False))
     (out / "run.json").write_text(json.dumps({"theme": theme, "app": "ms", "style": style,
                                               "status": status, "shots": shots,
-                                              "resolution": [w, h]}))
+                                              "resolution": [w, h], "cpu": cpu}))
     print(f"{theme} mister-{style}: status {status}, shots {' '.join(shots)}", flush=True)
+
+
+# SWEEP_WEBCAM=DEVICE: a picture of the TV (a webcam facing it, V4L2,
+# MJPEG 1920x1080) after each game list and system view capture, into
+# <screen>-cam.jpg: the composed picture, which the framebuffer does not
+# hold when the menu core composes a video
+WEBCAM = os.environ.get("SWEEP_WEBCAM")
+# SWEEP_CPU=SECONDS: the program's CPU time (every thread) over SECONDS
+# after each game list and system view capture, in run.json's "cpu"
+CPU_SECONDS = float(os.environ.get("SWEEP_CPU", "0"))
+
+
+def webcam(path):
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "v4l2", "-input_format", "mjpeg",
+                    "-video_size", "1920x1080", "-i", WEBCAM, "-vf", "select=gte(n\\,15)",
+                    "-frames:v", "1", str(path)], check=False, timeout=60)
 
 
 def timing_steps(style):
@@ -1090,6 +1273,136 @@ def cmd_mister_report(_args):
     base.with_suffix(".json").write_text(json.dumps(summary, indent=1))
     base.with_suffix(".md").write_text("\n".join(lines) + "\n")
     print(base.with_suffix(".md"))
+
+
+def video_rect(desc):
+    """The video layer's rectangle in framebuffer pixels (x0, y0, x1, y1)
+    from a capture's descriptor dump, or None when the layer is off: the
+    output rectangle mapped back through Main's window (the largest
+    integer scale fitting both ways, centred)."""
+    if not desc or desc["status"]["magic"] != "5354534d":
+        return None
+    v = desc["desc"]["video"]
+    if not (desc["desc"]["flags"] & 1 and v["en"]):
+        return None
+    (ow, oh), (fw, fh) = desc["status"]["out"], desc["status"]["lfb"]
+    if not (ow and oh and fw and fh):
+        return None
+    k = 1
+    while fw * (k + 1) <= ow and fh * (k + 1) <= oh:
+        k += 1
+    wx, wy = (ow - fw * k) // 2, (oh - fh * k) // 2
+    (x, y), (w, h) = v["dst_pos"], v["dst_size"]
+    return ((x - wx) / k, (y - wy) / k, (x + w - wx) / k, (y + h - wy) / k)
+
+
+def load_desc(path):
+    try:
+        return json.loads(path.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def screen_diff(a, b, rect=None, diff=None):
+    """Exact comparison of two captures: differing pixels, those outside
+    `rect` (grown by 2 pixels), their bounding box; with `diff`, an image
+    of them (red over `b` faded, the rectangle in blue)."""
+    import numpy as np
+    wa, ha, da = rgb(a)
+    wb, hb, db = rgb(b)
+    if (wa, ha) != (wb, hb):
+        return None
+    pa = np.frombuffer(da, np.uint8).reshape(ha, wa, 3)
+    pb = np.frombuffer(db, np.uint8).reshape(hb, wb, 3)
+    mask = (pa != pb).any(axis=2)
+    outside = mask.copy()
+    if rect:
+        x0, y0, x1, y1 = (int(rect[0]) - 2, int(rect[1]) - 2, int(rect[2] + 0.999) + 2,
+                          int(rect[3] + 0.999) + 2)
+        outside[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = False
+    res = {"all": int(mask.sum()), "outside": int(outside.sum()), "bbox": None}
+    if mask.any():
+        ys, xs = np.nonzero(mask)
+        res["bbox"] = [int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1]
+    if diff:
+        out = (128 + pb // 2).astype(np.uint8)
+        out[mask] = (255, 0, 0)
+        if rect:
+            x0, y0 = max(0, int(rect[0])), max(0, int(rect[1]))
+            x1, y1 = min(wa, int(rect[2])) - 1, min(ha, int(rect[3])) - 1
+            out[y0:y1 + 1, [x0, x1]] = (0, 0, 255)
+            out[[y0, y1], x0:x1 + 1] = (0, 0, 255)
+        subprocess.run(["convert", "-size", f"{wa}x{ha}", "-depth", "8", "rgb:-",
+                        f"png:{diff}"], input=out.tobytes(), check=True)
+    return res
+
+
+def cmd_mister_compare(_args):
+    """The core pass (RUNS, SWEEP_RUNS) against the official menu pass
+    ($SWEEP_BASE_RUNS) of the same binary and home: per screen the pixels
+    differing (exactly), those outside the video layer's rectangle, the
+    video layer and the core's status at the capture; per screen and held
+    key the frame timings of both; the CPU over SWEEP_CPU seconds."""
+    base = OUT / os.environ.get("SWEEP_BASE_RUNS", "runs-mister-video")
+    summary = {}
+    lines = [f"# Theme sweep, core pass ({RUNS.name}) against the official menu ({base.name})",
+             "", "diff: pixels differing from the official menu's capture (exactly); outside: "
+             "of them, outside the video layer's rectangle (2 pixels around); video: the layer "
+             "in framebuffer pixels (x0,y0-x1,y1) or off; tables / frames, underruns: "
+             "tables the core applied, frames it showed and lines it showed black over the CPU "
+             "measure; render: frames presented: "
+             "p50 / max ms per frame (official -> core); cpu: process CPU % of one core over the measure (official "
+             "-> core).", "",
+             "| Theme | Run | Screen | diff | outside | bbox | video | tables / frames "
+             "| underruns | render | cpu |",
+             "|---|---|---|---|---|---|---|---|---|---|---|"]
+    for name, _, _, _ in THEMES:
+        d = RUNS / name
+        if not d.exists():
+            continue
+        res = summary.setdefault(name, {})
+        for run in sorted(d.iterdir()):
+            if not (run / "run.json").exists():
+                continue
+            meta = json.loads((run / "run.json").read_text())
+            other = base / name / run.name
+            ometa = json.loads((other / "run.json").read_text()) \
+                if (other / "run.json").exists() else {}
+            t_core, t_off = run_timings(run), run_timings(other) if ometa else {}
+            rr = res[meta["style"]] = {"status": meta["status"], "screens": {}}
+            keys = list(meta["shots"]) + [k for k in t_core if k not in meta["shots"]]
+            for shot in keys:
+                desc = load_desc(run / f"{shot}.desc.json")
+                rect = video_rect(desc)
+                sc = {"video": rect, "timing": [t_off.get(shot), t_core.get(shot)],
+                      "cpu": [ometa.get("cpu", {}).get(shot), meta.get("cpu", {}).get(shot)]}
+                if desc:
+                    sc["state"] = desc["status"]["state"]
+                after = load_desc(run / f"{shot}.desc-after.json")
+                if desc and after:
+                    # tables applied and frames shown over the CPU measure
+                    st0, st1 = desc["status"], after["status"]
+                    sc["tables"] = [(st1["applied_seq"] - st0["applied_seq"]) // 2,
+                                    st1["frame"] - st0["frame"]]
+                    sc["underruns"] = st1["underruns"] - st0["underruns"]
+                if shot in meta["shots"] and (other / f"{shot}.png").exists():
+                    sc["diff"] = screen_diff(other / f"{shot}.png", run / f"{shot}.png", rect,
+                                             run / f"{shot}-diff-official.png")
+                rr["screens"][shot] = sc
+                df = sc.get("diff") or {}
+                vid = ("off" if rect is None else
+                       "{:.0f},{:.0f}-{:.0f},{:.0f}".format(*rect)) if desc else ""
+                tm = " -> ".join(f"{t['frames']}: {t['render_p50']} / {t['render_max']}"
+                                 if t else "-" for t in sc["timing"])
+                cpu = " -> ".join("-" if c is None else f"{c}" for c in sc["cpu"])
+                lines.append(f"| {name} | {meta['style']} | {shot} | {fmt(df.get('all'))} | "
+                             f"{fmt(df.get('outside'))} | {df.get('bbox') or ''} | {vid} | "
+                             f"{'/'.join(map(str, sc.get('tables', [])))} | "
+                             f"{sc.get('underruns', '')} | {tm} | {cpu} |")
+    out = OUT / RUNS.name.replace("runs", "summary")
+    out.with_suffix(".json").write_text(json.dumps(summary, indent=1))
+    out.with_suffix(".md").write_text("\n".join(lines) + "\n")
+    print(out.with_suffix(".md"))
 
 
 def fmt(v):
@@ -1277,6 +1590,9 @@ def main():
     sub.add_parser("mister-push")
     sub.add_parser("mister-report")
     sub.add_parser("mister-clean")
+    sub.add_parser("mister-core-load")
+    sub.add_parser("mister-core-unload")
+    sub.add_parser("mister-compare")
     args = ap.parse_args()
     if args.cmd == "list":
         for name, dialect, repo, commit in THEMES:
@@ -1284,6 +1600,8 @@ def main():
     elif args.cmd == "fetch":
         for name in args.themes or [t[0] for t in THEMES]:
             fetch(name)
+            if VIDEOS:
+                fetch_videos(name)
     elif args.cmd == "run":
         cmd_run(args)
     elif args.cmd == "report":
@@ -1294,7 +1612,9 @@ def main():
         if not MISTER:
             raise SystemExit("SWEEP_MISTER names the board (ssh host)")
         {"mister-push": cmd_mister_push, "mister-report": cmd_mister_report,
-         "mister-clean": cmd_mister_clean}[args.cmd](args)
+         "mister-clean": cmd_mister_clean, "mister-core-load": cmd_mister_core_load,
+         "mister-core-unload": cmd_mister_core_unload,
+         "mister-compare": cmd_mister_compare}[args.cmd](args)
 
 
 if __name__ == "__main__":

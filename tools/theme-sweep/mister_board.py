@@ -16,6 +16,11 @@ copied next to the sweep's files by `theme_sweep.py mister-push`.
                                 # waits until PID used less than CPU% (15)
                                 # of one core over a second, at least MIN
                                 # and at most MAX seconds; prints the wait
+  mister_board.py cpu PID SECONDS
+                                # PID's CPU time (utime + stime, every
+                                # thread) over SECONDS, in % of one core
+  mister_board.py desc          # the menu core's compositor descriptor and
+                                # status block (read only, /dev/mem) as JSON
 
 `keyd` creates a keyboard ("Sweep keyboard") once, before MiSTerStation
 starts, so the program sees it as any keyboard at start-up. Main_MiSTer
@@ -187,6 +192,54 @@ def idle(pid, lo, hi, limit=15.0):
     print(f"{time.time() - start:.1f}")
 
 
+def cpu(pid, seconds):
+    hz = os.sysconf("SC_CLK_TCK")
+    a, t = cpu_ticks(pid), time.time()
+    time.sleep(seconds)
+    b, u = cpu_ticks(pid), time.time()
+    print(f"{(b - a) * 100.0 / hz / (u - t):.1f}")
+
+
+# MiSTerStation's menu core (misterstation-menu, docs/compositor-abi.md):
+# the descriptor table at DESC_ADDR, the status block 0x100 after it
+DESC_ADDR = 0x21800000
+
+
+def desc():
+    """The descriptor and the status block, mapped read only."""
+    import json
+    import mmap
+    fd = os.open("/dev/mem", os.O_RDONLY | os.O_SYNC)
+    try:
+        m = mmap.mmap(fd, 4096, mmap.MAP_SHARED, mmap.PROT_READ, offset=DESC_ADDR)
+    finally:
+        os.close(fd)
+    # word by word (uncached device memory)
+    w = [struct.unpack("<I", m[i:i + 4])[0] for i in range(0, 0x128, 4)]
+    m.close()
+
+    def xy(v):
+        return [v & 0xFFFF, v >> 16]
+
+    ui, vid = w[0x20 // 4:0x60 // 4], w[0xA0 // 4:0xE0 // 4]
+    out = {
+        "desc": {"magic": f"{w[0]:08x}", "version": f"{w[1]:08x}", "seq": w[2],
+                 "flags": w[3], "lfb_guard": xy(w[5]),
+                 "ui": {"ctrl": f"{ui[0]:08x}", "en": ui[0] & 1, "follow": ui[0] >> 1 & 1,
+                        "fmt": ui[0] >> 4 & 7, "opacity": ui[0] >> 16 & 255,
+                        "dst_pos": xy(ui[4]), "dst_size": xy(ui[5])},
+                 "video": {"ctrl": f"{vid[0]:08x}", "en": vid[0] & 1, "fmt": vid[0] >> 4 & 7,
+                           "opacity": vid[0] >> 16 & 255, "base_y": f"{vid[1]:08x}",
+                           "src": xy(vid[5]), "dst_pos": xy(vid[6]), "dst_size": xy(vid[7]),
+                           "step": [vid[8], vid[9]]},
+                 "bg": {"ctrl": f"{w[0x60 // 4]:08x}"}},
+        "status": {"magic": f"{w[0x40]:08x}", "version": f"{w[0x41]:08x}", "frame": w[0x42],
+                   "applied_seq": w[0x43], "state": f"{w[0x44]:02x}", "underruns": w[0x45],
+                   "out": xy(w[0x46]), "lfb": xy(w[0x47]), "checksum": f"{w[0x48]:08x}"},
+    }
+    print(json.dumps(out))
+
+
 def main():
     cmd, args = sys.argv[1], sys.argv[2:]
     if cmd == "keyd":
@@ -200,6 +253,10 @@ def main():
     elif cmd == "idle":
         idle(int(args[0]), float(args[1]), float(args[2]),
              float(args[3]) if len(args) > 3 else 15.0)
+    elif cmd == "cpu":
+        cpu(int(args[0]), float(args[1]))
+    elif cmd == "desc":
+        desc()
     else:
         sys.exit(__doc__)
 
