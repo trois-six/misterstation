@@ -1,5 +1,5 @@
-Droid Sans Fallback (resources/fonts/cjk.ttf)
-=============================================
+Droid Sans Fallback (resources/fonts/cjk.ttf, resources/fonts/droid-extra.ttf)
+===============================================================================
 
 resources/fonts/cjk.ttf is a subset of Droid Sans Fallback
 (DroidSansFallbackFull.ttf, Android Open Source Project,
@@ -9,6 +9,13 @@ scripts/gen-fonts.py to kana, CJK symbols and punctuation, halfwidth and
 fullwidth forms and the common CJK ideographs (GB2312 level 1, JIS X 0208
 level 1, Big5 level 1 and those of the bundled translations), without its
 layout tables and glyph names, and renamed "MiSTerStation CJK".
+
+resources/fonts/droid-extra.ttf is a subset of the same file (byte for
+byte the DroidSansFallbackFull.ttf batocera-emulationstation ships),
+modified by MiSTerStation: cut by scripts/gen-fonts.py to the code points
+it serves in Batocera's fallback chain beyond cjk.ttf, except ideographs,
+without its layout tables and glyph names, and renamed "MiSTerStation
+Droid Extra".
 
 Copyright (C) 2006, 2007, 2008, 2009, 2010 Google Corp.
 Droid is a trademark of Google Corp.

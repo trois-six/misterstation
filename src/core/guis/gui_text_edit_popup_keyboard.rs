@@ -102,7 +102,7 @@ fn button_grid_horiz_padding() -> f32 {
 /// Hangul compatibility jamo and syllables (Batocera's `isKorean` on the
 /// first character).
 fn is_korean_char(c: char) -> bool {
-    matches!(u32::from(c), 0x3131..=0x3163 | 0xAC00..=0xD7A3)
+    crate::core::utils::string_util::is_korean(u32::from(c))
 }
 
 /// Batocera's `isKorean(text)`: the text starts with Korean.

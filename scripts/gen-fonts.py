@@ -51,7 +51,37 @@ Sources (licenses in `LICENSES/`):
   bearing): it stands in for the system file where that is missing, so
   such text renders and sits where it does on a Debian system.
 
-Each subset is written when its source is given.
+Batocera's fallback chain (`--batocera`, the `resources/` directory of
+batocera-emulationstation 703116c6a): Batocera-format themes use
+Batocera's chain (`getFallbackFontPaths`: fontawesome-webfont.ttf,
+DroidSansFallbackFull.ttf, PyeojinGothic-Medium.ttf, Vazirmatn-Regular.ttf,
+Rubik-Regular.ttf, each tried for every code point). Each font is cut to
+the code points it serves in that chain (those the fonts before it lack,
+Droid Sans Fallback skipped for Batocera's Korean code points), so the
+glyph picked, and its bitmap and metrics, are Batocera's:
+
+* fontawesome-webfont.ttf: Font Awesome 4.3.0, Batocera's file,
+  unmodified (all 554 code points: its space and Latin-1 symbols are
+  served before any other fallback font).
+* droid-extra.ttf: Droid Sans Fallback (Batocera's file is byte for byte
+  Debian's, the source of cjk.ttf): what it serves beyond cjk.ttf except
+  ideographs (Hangul Jamo, CJK compatibility, small and vertical forms...).
+  The rare ideographs cjk.ttf lacks are not bundled (3 MB).
+* pyeojin-latin.ttf, pyeojin.ttf, pyeojin-hangul.ttf: Pyeojin Gothic
+  Medium 1.309, SIL OFL 1.1: Basic Latin and Latin-1 (Droid Sans Fallback
+  has no Latin: Batocera draws a theme font's missing `S` from Pyeojin
+  Gothic), the rest outside Korean, and Batocera's Korean code points
+  (`isKorean`). Pyeojin Gothic has no hinting: FreeType's auto-hinter
+  renders it, from the reference characters of each script, which
+  pyeojin.ttf keeps (`AUTOHINT_LATIN`).
+* vazirmatn-extra.ttf: Vazirmatn v33.003 (Batocera's file is the source
+  of arabic.ttf): what it serves beyond arabic.ttf.
+* Rubik needs no file: `resources/Rubik-Regular.ttf` is Batocera's file.
+
+Each subset is written when its source is given. `--verify` (needs
+freetype-py) then renders every glyph of every Batocera subset at several
+sizes with `FT_Load_Char(FT_LOAD_RENDER)`, from the subset and from the
+original, and fails on any difference in bitmap or metrics.
 
 Hebrew needs no file: ES's own `opensans_hebrew_condensed_regular.ttf` is
 the Hebrew fallback.
@@ -71,9 +101,10 @@ The output is deterministic for the same inputs.
         --nanum NanumGothic-Regular.ttf \\
         --vazirmatn Vazirmatn-Regular.ttf \\
         --dejavu /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf \\
-        --catalogs batocera-emulationstation/locale/lang
+        --catalogs batocera-emulationstation/locale/lang \\
+        --batocera batocera-emulationstation/resources --verify
 
-Needs fontTools (`pip install fonttools`).
+Needs fontTools (`pip install fonttools`), and freetype-py for `--verify`.
 """
 
 import argparse
@@ -179,6 +210,8 @@ def cmap_of(path):
 
 
 def write_subset(src, out_name, unicodes, family, hinting=True):
+    """Writes the subset of `src` to the code points of `unicodes` it has;
+    returns the code points kept."""
     available = cmap_of(src)
     keep = sorted(c for c in unicodes if c in available)
     options = subset.Options()
@@ -216,6 +249,157 @@ def write_subset(src, out_name, unicodes, family, hinting=True):
     os.makedirs(os.path.dirname(out), exist_ok=True)
     subset.save_font(font, out, options)
     print(f"{out_name}: {len(keep)} code points, {os.path.getsize(out)} bytes")
+    return set(keep)
+
+
+def is_korean(c):
+    """Batocera's `Utils::String::isKorean(unsigned int)`."""
+    return 0x3131 <= c <= 0x3163 or 0xAC00 <= c <= 0xD7A3
+
+
+def is_ideograph(c):
+    return (0x3400 <= c <= 0x4DBF or 0x4E00 <= c <= 0x9FFF or 0xF900 <= c <= 0xFAFF
+            or 0x20000 <= c <= 0x2FFFF)
+
+
+# The reference characters FreeType 2.13's auto-hinter (built without
+# HarfBuzz, as MiSTerStation's) reads a font's Latin, Latin superscript
+# and subscript, Greek and Cyrillic metrics from (`afblue.dat` blue
+# strings, `afscript.h` standard characters, the digits of
+# `af_latin_metrics_check_digits`): a subset of an unhinted font keeps
+# them, so its glyphs are hinted as in the whole font.
+AUTOHINT_REFERENCES = {ord(c) for c in (
+    # latn
+    "0123456789THEZOCQSHEZLOCUSfijkdbhuvxzoescnrxzoescpqgjyoO"
+    # latp
+    "⁰³⁵⁷ᵀᴴᴱᴼ¹²ᴸᵁᵇᵈᵏʰʲᶠⁱᵉᵒʳˢˣᶜᶻᵖʸᵍ"
+    # latb
+    "₀₃₅₇₈₁₂ᵢⱼₕₖₗₐₑₒₓₙₛᵥᵤᵣᵦᵧᵨᵩₚ"
+    # grek
+    "ΓΒΕΖΘΟΩΔΞβθδζλξαειοπστωγημρφχψ"
+    # cyrl
+    "БВЕПЗОСЭШхпншезосруфО"
+)}
+
+
+def autohint_closure(font_path, served):
+    """`served` plus what the auto-hinter needs to hint those glyphs as in
+    the whole font: the reference characters (`AUTOHINT_REFERENCES`) and
+    every code point sharing a glyph with what is kept (a glyph's script
+    is the first one, in FreeType's order, of the code points mapping to
+    it)."""
+    best = TTFont(font_path).getBestCmap()
+    by_glyph = {}
+    for c, g in best.items():
+        by_glyph.setdefault(g, set()).add(c)
+    keep = (set(served) | AUTOHINT_REFERENCES) & set(best)
+    while True:
+        grown = set(keep)
+        for c in keep:
+            grown |= by_glyph[best[c]]
+        if grown == keep:
+            return keep
+        keep = grown
+
+
+def batocera_chain(resources):
+    """Cuts Batocera's fallback fonts (see the module docs); returns the
+    (original, subset) pairs to verify."""
+    fonts = os.path.join(ROOT, "resources", "fonts")
+    fa = os.path.join(resources, "fontawesome-webfont.ttf")
+    droid = os.path.join(resources, "DroidSansFallbackFull.ttf")
+    pyeojin = os.path.join(resources, "PyeojinGothic-Medium.ttf")
+    vazirmatn = os.path.join(resources, "Vazirmatn-Regular.ttf")
+    rubik = os.path.join(resources, "Rubik-Regular.ttf")
+
+    # Font Awesome 4.3.0, whole and unmodified
+    out = os.path.join(fonts, "fontawesome-webfont.ttf")
+    with open(fa, "rb") as f, open(out, "wb") as o:
+        o.write(f.read())
+    print(f"fontawesome-webfont.ttf: copied, {os.path.getsize(out)} bytes")
+
+    with open(rubik, "rb") as f, open(os.path.join(ROOT, "resources", "Rubik-Regular.ttf"),
+                                      "rb") as g:
+        if f.read() != g.read():
+            print("resources/Rubik-Regular.ttf is not Batocera's Rubik-Regular.ttf",
+                  file=sys.stderr)
+
+    # the code points each font serves in Batocera's chain
+    seen = cmap_of(fa)
+    droid_served = {c for c in cmap_of(droid) if c not in seen and not is_korean(c)}
+    seen |= droid_served
+    pyeojin_served = cmap_of(pyeojin) - seen
+    seen |= pyeojin_served
+    vazirmatn_served = cmap_of(vazirmatn) - seen
+
+    pairs = []
+    cjk = cmap_of(os.path.join(fonts, "cjk.ttf"))
+    if not cjk <= droid_served:
+        print("cjk.ttf has code points Droid Sans Fallback does not serve in Batocera's chain",
+              file=sys.stderr)
+    write_subset(droid, "droid-extra.ttf",
+                 {c for c in droid_served - cjk if not is_ideograph(c)}, "Droid Extra")
+    pairs += [(droid, "cjk.ttf"), (droid, "droid-extra.ttf")]
+
+    latin1 = {c for c in pyeojin_served if c <= 0xFF}
+    other = {c for c in pyeojin_served if c > 0xFF and not is_korean(c)}
+    korean = {c for c in pyeojin_served if is_korean(c)}
+    write_subset(pyeojin, "pyeojin-latin.ttf", autohint_closure(pyeojin, latin1),
+                 "Pyeojin Latin")
+    write_subset(pyeojin, "pyeojin.ttf", autohint_closure(pyeojin, other), "Pyeojin")
+    # Hangul is hinted as CJK, from the ideographs Pyeojin Gothic lacks:
+    # nothing to keep for it
+    write_subset(pyeojin, "pyeojin-hangul.ttf", korean, "Pyeojin Hangul")
+    pairs += [(pyeojin, "pyeojin-latin.ttf"), (pyeojin, "pyeojin.ttf"),
+              (pyeojin, "pyeojin-hangul.ttf")]
+
+    arabic = cmap_of(os.path.join(fonts, "arabic.ttf"))
+    write_subset(vazirmatn, "vazirmatn-extra.ttf", vazirmatn_served - arabic,
+                 "Vazirmatn Extra")
+    pairs += [(vazirmatn, "arabic.ttf"), (vazirmatn, "vazirmatn-extra.ttf")]
+    return pairs
+
+
+VERIFY_SIZES = (9, 12, 16, 19, 23, 28, 34, 45, 64)
+
+
+def verify(pairs):
+    """Renders every glyph of each subset from it and from its original;
+    returns the number of differences."""
+    import freetype
+
+    # With HarfBuzz the auto-hinter also reads the layout tables the
+    # subsets drop; MiSTerStation's FreeType is built without it.
+    if hasattr(freetype.raw._lib, "hb_font_create"):
+        sys.exit("--verify needs a FreeType built without HarfBuzz (freetype-py's wheel "
+                 "bundles one with it: replace its libfreetype.so with a build of the "
+                 "sources freetype-sys-nopng bundles)")
+
+    def render(face, c):
+        face.load_char(c, freetype.FT_LOAD_RENDER)
+        g = face.glyph
+        m = g.metrics
+        b = g.bitmap
+        return (b.width, b.rows, b.pitch, bytes(b.buffer), m.horiAdvance, m.vertAdvance,
+                m.horiBearingX, m.horiBearingY, m.width, m.height)
+
+    failures = 0
+    for original, name in pairs:
+        path = os.path.join(ROOT, "resources", "fonts", name)
+        a, b = freetype.Face(original), freetype.Face(path)
+        cps = sorted(cmap_of(path))
+        bad = 0
+        for size in VERIFY_SIZES:
+            a.set_pixel_sizes(0, size)
+            b.set_pixel_sizes(0, size)
+            for c in cps:
+                if render(a, c) != render(b, c):
+                    if bad < 5:
+                        print(f"{name}: U+{c:04X} differs at {size} px", file=sys.stderr)
+                    bad += 1
+        print(f"{name}: {len(cps)} code points x {len(VERIFY_SIZES)} sizes, {bad} differences")
+        failures += bad
+    return failures
 
 
 def main():
@@ -228,6 +412,10 @@ def main():
     p.add_argument("--dejavu")
     p.add_argument("--catalogs", action="append", default=[],
                    help="locale directory holding <lang>/LC_MESSAGES/*.po or <lang>/misterstation.po")
+    p.add_argument("--batocera",
+                   help="batocera-emulationstation's resources/ directory (its fallback fonts)")
+    p.add_argument("--verify", action="store_true",
+                   help="render the Batocera subsets against their originals (freetype-py)")
     args = p.parse_args()
 
     if args.fontawesome:
@@ -273,6 +461,12 @@ def main():
         # `latin.ttf` above)
         write_subset(args.dejavu, "latin.ttf", ranges((0x0020, 0x007E), (0x00A0, 0x00FF)),
                      "Latin")
+
+    if args.batocera:
+        # after cjk.ttf and arabic.ttf, which Batocera's chain reuses
+        pairs = batocera_chain(args.batocera)
+        if args.verify and verify(pairs):
+            sys.exit("the Batocera subsets do not render as their originals")
 
 
 if __name__ == "__main__":

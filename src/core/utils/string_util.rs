@@ -551,6 +551,12 @@ pub fn split_entries(
         .filter(move |piece| !remove_empty || !piece.is_empty())
 }
 
+/// Batocera's `isKorean(unsigned int)`: the Hangul compatibility consonants
+/// and vowels (ㄱ to ㅣ) and the Hangul syllables (가 to 힣).
+pub fn is_korean(uni: u32) -> bool {
+    matches!(uni, 0x3131..=0x3163 | 0xAC00..=0xD7A3)
+}
+
 /// Batocera's `trim`: strips spaces, tabs and line breaks (ES's [`trim`]
 /// strips spaces and tabs only).
 pub fn trim_whitespace(string: &str) -> &str {
@@ -854,6 +860,17 @@ mod tests {
 
         assert_eq!(trim_whitespace(" \r\n\tx y\n"), "x y");
         assert_eq!(trim(" \nx\n "), "\nx\n");
+    }
+
+    #[test]
+    fn korean_code_points() {
+        // ㄱ, ㅣ, 가, 힣 and their neighbours
+        assert!(is_korean(0x3131) && is_korean(0x3163));
+        assert!(is_korean(0xAC00) && is_korean(0xD7A3));
+        assert!(!is_korean(0x3130) && !is_korean(0x3164));
+        assert!(!is_korean(0xABFF) && !is_korean(0xD7A4));
+        // Hangul Jamo and the old compatibility jamo are not
+        assert!(!is_korean(0x1100) && !is_korean(0x3165));
     }
 
     #[test]

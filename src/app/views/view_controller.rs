@@ -395,6 +395,9 @@ pub fn on_theme_changed(theme: &Rc<ThemeData>) {
     // with a RetroPie one: decided here, once per theme load, before the
     // views lay out their vertices
     renderer::set_batocera_rendering(theme.is_batocera());
+    // and the text with Batocera's fallback fonts (owner's decision of
+    // 2026-11-15), before the window gets its default fonts again
+    crate::core::resources::font::set_batocera_theme_fonts(theme.is_batocera());
     theme_data::menu::set_default_theme(Some(theme.clone()));
     window::on_theme_changed(Some(theme));
 }
@@ -3090,6 +3093,28 @@ mod tests {
         let default = theme_data::menu::get_default_theme().unwrap();
         assert!(Rc::ptr_eq(&default, &systems[0].get_theme()));
         deinit();
+        theme_data::menu::set_default_theme(None);
+        window::on_theme_changed(None);
+    }
+
+    #[test]
+    fn the_ui_theme_format_picks_the_fallback_fonts() {
+        use crate::core::components::test_util;
+        use crate::core::resources::font::{FONT_PATH_REGULAR, Font};
+
+        let _env = setup();
+        // a RetroPie theme: ES's fallback chain
+        on_theme_changed(&test_util::theme(""));
+        let es = Font::get(20, FONT_PATH_REGULAR);
+        // a Batocera theme: Batocera's, for the fonts got from then on
+        on_theme_changed(&test_util::theme_batocera(""));
+        assert!(!es.has_current_fallback_fonts());
+        let batocera = Font::get(20, FONT_PATH_REGULAR);
+        assert!(!Rc::ptr_eq(&es, &batocera));
+        // and back
+        on_theme_changed(&test_util::theme(""));
+        assert!(es.has_current_fallback_fonts());
+        assert!(Rc::ptr_eq(&es, &Font::get(20, FONT_PATH_REGULAR)));
         theme_data::menu::set_default_theme(None);
         window::on_theme_changed(None);
     }

@@ -1,11 +1,15 @@
-Vazirmatn (resources/fonts/arabic.ttf)
-======================================
+Vazirmatn (resources/fonts/arabic.ttf, resources/fonts/vazirmatn-extra.ttf)
+===========================================================================
 
 resources/fonts/arabic.ttf is a subset of Vazirmatn Regular v33.003
 (https://github.com/rastikerdar/vazirmatn), cut by scripts/gen-fonts.py to
 the Arabic, Arabic Supplement and Arabic presentation forms code points,
 without its layout tables and glyph names, and renamed "MiSTerStation
-Arabic".
+Arabic". resources/fonts/vazirmatn-extra.ttf is a subset of the same file
+(byte for byte the Vazirmatn-Regular.ttf batocera-emulationstation
+ships), cut by scripts/gen-fonts.py to the code points it serves in
+Batocera's fallback chain beyond arabic.ttf, without its layout tables and
+glyph names, and renamed "MiSTerStation Vazirmatn Extra".
 
 Copyright 2015 The Vazirmatn Project Authors (https://github.com/rastikerdar/vazirmatn)
 

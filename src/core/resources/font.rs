@@ -11,6 +11,10 @@
 //! (`getHeight()` is the tallest glyph bitmap times the line spacing), are
 //! the same. Atlases are 1 byte per texel alpha textures.
 //!
+//! The fallback fonts are ES's chain (`getFallbackFontPaths`), or
+//! Batocera's while a Batocera-format theme is the UI theme or on a
+//! Batocera installation (see [`set_batocera_theme_fonts`]).
+//!
 //! Fonts are main-thread objects shared as `Rc<Font>`; their mutable state
 //! (glyph cache, atlases, face cache) sits behind a `RefCell` so every method
 //! takes `&self` like ES's (mostly non-const) methods on a `shared_ptr`.
@@ -64,8 +68,9 @@ pub const FONT_PATH_REGULAR: &str = ":/opensans_hebrew_condensed_regular.ttf";
 /// paths load on a Batocera installation (see [`Font::get`]).
 pub const FONT_PATH_BATOCERA: &str = ":/ubuntu_condensed.ttf";
 /// Batocera's Hebrew fallback font (Rubik Regular 2.000, the file Batocera
-/// ships): the Hebrew font of the fallback chain on a Batocera installation
-/// (`ThemeEnvironment::batocera_fonts`), ES's own menu font elsewhere.
+/// ships): the last font of Batocera's fallback chain (see
+/// [`set_batocera_theme_fonts`]); ES's chain takes Hebrew from ES's own
+/// menu font.
 pub const FONT_PATH_BATOCERA_HEBREW: &str = ":/Rubik-Regular.ttf";
 
 /// The file loaded for `path`: on a Batocera installation (`batocera`,
@@ -127,8 +132,10 @@ type TextureSlot = Rc<RefCell<Option<TextureRef>>>;
 thread_local! {
     /// `Font::sLibrary`.
     static LIBRARY: Cell<ft::FT_Library> = const { Cell::new(std::ptr::null_mut()) };
-    /// `Font::sFontMap`.
-    static FONT_MAP: RefCell<HashMap<(String, i32), Weak<Font>>> = RefCell::new(HashMap::new());
+    /// `Font::sFontMap`, also keyed by the fallback chain (see
+    /// [`set_batocera_theme_fonts`]).
+    static FONT_MAP: RefCell<HashMap<(String, i32, FallbackFonts), Weak<Font>>> =
+        RefCell::new(HashMap::new());
     /// The canonical path of each font path [`Font::get`] was given (see
     /// [`canonical_font_path`]).
     static CANONICAL_PATHS: RefCell<HashMap<String, String>> = RefCell::new(HashMap::new());
@@ -490,7 +497,7 @@ fn get_fallback_font_paths() -> Vec<String> {
     let paths = [
         "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
         "/usr/share/fonts/truetype/freefont/FreeMono.ttf",
-        "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf", // japanese, chinese, present on Debian
+        DROID_SANS_FALLBACK, // japanese, chinese, present on Debian
     ];
 
     paths
@@ -500,18 +507,78 @@ fn get_fallback_font_paths() -> Vec<String> {
         .collect()
 }
 
+/// ES's third system fallback font, Debian's `fonts-droid-fallback` (its
+/// 1:8.1.0r7 package is byte for byte the `DroidSansFallbackFull.ttf`
+/// Batocera ships).
+const DROID_SANS_FALLBACK: &str = "/usr/share/fonts/truetype/droid/DroidSansFallbackFull.ttf";
+
+/// The fallback chain a font uses: ES's, or Batocera's while a
+/// Batocera-format theme is loaded or on a Batocera installation (see
+/// [`set_batocera_theme_fonts`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+enum FallbackFonts {
+    Es,
+    Batocera,
+}
+
+thread_local! {
+    /// Whether the UI theme (the first system's) is a Batocera-format
+    /// theme (see [`set_batocera_theme_fonts`]).
+    static BATOCERA_THEME_FONTS: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Owner's decision (2026-11-15): Batocera-format themes use Batocera's
+/// fallback font chain, RetroPie themes ES's. Called with the UI theme's
+/// format whenever the themes are (re)loaded (the first system's theme,
+/// as the renderers' Batocera mode). On a Batocera installation the chain
+/// is Batocera's with every theme (Batocera's ES knows no other).
+///
+/// The fonts got from then on use the new chain; a font already built keeps
+/// its own, glyphs and atlases (fonts are shared per path, size and chain),
+/// so the text of a component built before the switch stays whole until
+/// the component is built again (the views and menus are rebuilt by a theme
+/// reload; the window's default fonts are got again by
+/// `window::on_theme_changed`). With a RetroPie theme and outside Batocera
+/// nothing changes: one chain, ES's, for the whole run.
+pub fn set_batocera_theme_fonts(batocera: bool) {
+    BATOCERA_THEME_FONTS.with(|b| b.set(batocera));
+}
+
+/// The fallback chain of the fonts got now (see [`set_batocera_theme_fonts`]).
+fn current_fallback_fonts(batocera_installation: bool) -> FallbackFonts {
+    if batocera_installation || BATOCERA_THEME_FONTS.with(Cell::get) {
+        FallbackFonts::Batocera
+    } else {
+        FallbackFonts::Es
+    }
+}
+
 /// A font of the fallback chain and the code points it is tried for
 /// (`None`: every code point, as ES's fallback fonts).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct FallbackFont {
     path: String,
     ranges: Option<&'static [(u32, u32)]>,
+    /// Batocera quirk kept: Droid Sans Fallback is skipped for Batocera's
+    /// Korean code points (`isKorean`; "this font has a bug when handling
+    /// Korean characters"), drawn by Pyeojin Gothic instead.
+    skip_korean: bool,
 }
 
 impl FallbackFont {
+    fn new(path: String, ranges: Option<&'static [(u32, u32)]>) -> Self {
+        FallbackFont {
+            path,
+            ranges,
+            skip_korean: false,
+        }
+    }
+
     fn serves(&self, id: u32) -> bool {
-        self.ranges
-            .is_none_or(|ranges| ranges.iter().any(|&(a, b)| (a..=b).contains(&id)))
+        !(self.skip_korean && string_util::is_korean(id))
+            && self
+                .ranges
+                .is_none_or(|ranges| ranges.iter().any(|&(a, b)| (a..=b).contains(&id)))
     }
 }
 
@@ -535,6 +602,16 @@ const DEJAVU_SANS: &str = "/DejaVuSans.ttf";
 /// The Hebrew block and the Hebrew presentation forms.
 const HEBREW_RANGES: &[(u32, u32)] = &[(0x0590, 0x05FF), (0xFB1D, 0xFB4F)];
 
+/// The code points of `cjk.ttf`: kana, CJK symbols, common ideographs,
+/// full-width forms.
+const CJK_RANGES: &[(u32, u32)] = &[
+    (0x3000, 0x30FF),
+    (0x31F0, 0x31FF),
+    (0x3400, 0x4DBF),
+    (0x4E00, 0x9FFF),
+    (0xFF00, 0xFFEF),
+];
+
 /// The fonts bundled for what MiSTer Linux lacks (`scripts/gen-fonts.py`),
 /// tried after ES's system fallback fonts, each only for its code points.
 const BUNDLED_FALLBACK_FONTS: &[(&str, &[(u32, u32)])] = &[
@@ -551,8 +628,7 @@ const BUNDLED_FALLBACK_FONTS: &[(&str, &[(u32, u32)])] = &[
             (0x20A0, 0x20CF),
         ],
     ),
-    // Hebrew: ES's own menu font (Batocera: Rubik, see
-    // `build_fallback_chain`)
+    // Hebrew: ES's own menu font
     (FONT_PATH_REGULAR, HEBREW_RANGES),
     // Arabic and its presentation forms (Vazirmatn)
     (
@@ -566,16 +642,7 @@ const BUNDLED_FALLBACK_FONTS: &[(&str, &[(u32, u32)])] = &[
     ),
     // kana, CJK symbols, common ideographs, full-width forms (Droid Sans
     // Fallback)
-    (
-        ":/fonts/cjk.ttf",
-        &[
-            (0x3000, 0x30FF),
-            (0x31F0, 0x31FF),
-            (0x3400, 0x4DBF),
-            (0x4E00, 0x9FFF),
-            (0xFF00, 0xFFEF),
-        ],
-    ),
+    (":/fonts/cjk.ttf", CJK_RANGES),
     // Hangul jamo and syllables (Nanum Gothic)
     (
         ":/fonts/hangul.ttf",
@@ -583,52 +650,211 @@ const BUNDLED_FALLBACK_FONTS: &[(&str, &[(u32, u32)])] = &[
     ),
 ];
 
-/// The fallback chain after the font itself: the icon font for its code
+/// ES's fallback chain after the font itself: the icon font for its code
 /// points, ES's system fonts (`getFallbackFontPaths`) for every code point
 /// (DejaVu Sans' Latin subset, [`LATIN_FONT`], in DejaVu Sans' place when
 /// the system lacks it), then the bundled fonts for theirs. `system` are
-/// the system fonts found;
-/// a bundled font is kept when `resolve` finds its file. With `batocera`
-/// (a Batocera installation) the Hebrew font is Batocera's, Rubik
-/// ([`FONT_PATH_BATOCERA_HEBREW`]): Batocera's default font, Ubuntu
-/// Condensed, has no Hebrew, and Batocera draws it from Rubik.
+/// the system fonts found; a bundled font is kept when `resolve` finds its
+/// file.
 fn build_fallback_chain(
     system: Vec<String>,
-    batocera: bool,
     resolve: impl Fn(&str) -> Option<String>,
 ) -> Vec<FallbackFont> {
     let mut chain = Vec::new();
     if let Some(path) = resolve(ICON_FONT.0) {
-        chain.push(FallbackFont {
-            path,
-            ranges: Some(ICON_FONT.1),
-        });
+        chain.push(FallbackFont::new(path, Some(ICON_FONT.1)));
     }
     if !system.iter().any(|path| path.ends_with(DEJAVU_SANS))
         && let Some(path) = resolve(LATIN_FONT.0)
     {
-        chain.push(FallbackFont {
-            path,
-            ranges: Some(LATIN_FONT.1),
-        });
+        chain.push(FallbackFont::new(path, Some(LATIN_FONT.1)));
     }
-    chain.extend(
-        system
-            .into_iter()
-            .map(|path| FallbackFont { path, ranges: None }),
-    );
+    chain.extend(system.into_iter().map(|path| FallbackFont::new(path, None)));
     for &(resource, ranges) in BUNDLED_FALLBACK_FONTS {
-        let resource = if batocera && resource == FONT_PATH_REGULAR {
-            FONT_PATH_BATOCERA_HEBREW
-        } else {
-            resource
-        };
         if let Some(path) = resolve(resource) {
+            chain.push(FallbackFont::new(path, Some(ranges)));
+        }
+    }
+    chain
+}
+
+/// The CJK ideographs (unified, extension A, compatibility, supplementary
+/// planes).
+const IDEOGRAPH_RANGES: &[(u32, u32)] = &[
+    (0x3400, 0x4DBF),
+    (0x4E00, 0x9FFF),
+    (0xF900, 0xFAFF),
+    (0x20000, 0x2FFFF),
+];
+
+/// One of Batocera's fallback fonts, as bundled (`scripts/gen-fonts.py`):
+/// the file, the code points it is opened for (a superset of what its file
+/// holds, so the files a text does not need stay closed: Batocera tries
+/// each font for every code point, which only its file's coverage
+/// decides) and whether it is Droid Sans Fallback (the Korean skip).
+struct BatoceraFont {
+    resource: &'static str,
+    ranges: &'static [(u32, u32)],
+    droid: bool,
+}
+
+/// Batocera's fallback fonts (`getFallbackFontPaths`), in Batocera's order:
+/// Font Awesome 4.3, Droid Sans Fallback, Pyeojin Gothic Medium,
+/// Vazirmatn, Rubik. Each is cut to the code points it serves in that chain
+/// (those the fonts before it lack), split where that keeps the files a
+/// text needs small, so the glyph picked, its bitmap and its metrics are
+/// Batocera's (`scripts/gen-fonts.py --verify` renders every glyph of the
+/// subsets against Batocera's files). Droid Sans Fallback's rare
+/// ideographs (3 MB) are not bundled: [`DROID_SANS_FALLBACK`] draws them
+/// where the system has it (the same file), as ES's chain does.
+const BATOCERA_FALLBACK_FONTS: &[BatoceraFont] = &[
+    // `:/fontawesome-webfont.ttf`: Batocera's Font Awesome 4.3.0, whole
+    // (its space and Latin-1 symbols come before any other fallback font)
+    BatoceraFont {
+        resource: ":/fonts/fontawesome-webfont.ttf",
+        ranges: &[
+            (0x0020, 0x0020),
+            (0x00A0, 0x00D8),
+            (0x2000, 0x200A),
+            (0x202F, 0x202F),
+            (0x205F, 0x205F),
+            (0x2122, 0x2122),
+            (0x221E, 0x221E),
+            (0x2260, 0x2260),
+            (0x25FC, 0x25FC),
+            (0xF000, 0xF23E),
+            (0xF500, 0xF500),
+        ],
+        droid: false,
+    },
+    // `:/DroidSansFallbackFull.ttf`: the common CJK (ES's chain's file)...
+    BatoceraFont {
+        resource: ":/fonts/cjk.ttf",
+        ranges: CJK_RANGES,
+        droid: true,
+    },
+    // ... and the rest but the rare ideographs: Hangul Jamo, CJK
+    // compatibility, small and vertical forms...
+    BatoceraFont {
+        resource: ":/fonts/droid-extra.ttf",
+        ranges: &[
+            (0x0000, 0x0000),
+            (0x0E3F, 0x0E3F),
+            (0x1100, 0x11F9),
+            (0x202A, 0x202D),
+            (0x3105, 0x33DD),
+            (0xFE10, 0xFE6B),
+            (0x10400, 0x1044F),
+        ],
+        droid: true,
+    },
+    // `:/PyeojinGothic-Medium.ttf`: Basic Latin and Latin-1 (Droid Sans
+    // Fallback has no Latin: Batocera draws a theme font's missing `S`
+    // from Pyeojin Gothic)...
+    BatoceraFont {
+        resource: ":/fonts/pyeojin-latin.ttf",
+        ranges: &[(0x0000, 0x00FF)],
+        droid: false,
+    },
+    // ... the rest outside Korean...
+    BatoceraFont {
+        resource: ":/fonts/pyeojin.ttf",
+        ranges: &[
+            (0x0100, 0x052F),
+            (0x1D43, 0x2B1C),
+            (0x2C7C, 0x2E18),
+            (0x3008, 0x3163),
+            (0x321C, 0x321C),
+            (0xA69F, 0xA92E),
+            (0xE000, 0xF6C3),
+            (0xFE20, 0xFFDC),
+            (0x1F10B, 0x1F852),
+            (0xF0000, 0xF0002),
+        ],
+        droid: false,
+    },
+    // ... and Korean (Batocera's `isKorean`)
+    BatoceraFont {
+        resource: ":/fonts/pyeojin-hangul.ttf",
+        ranges: &[(0x3131, 0x3163), (0xAC00, 0xD7A3)],
+        droid: false,
+    },
+    // `:/Vazirmatn-Regular.ttf`: Arabic (ES's chain's file)...
+    BatoceraFont {
+        resource: ":/fonts/arabic.ttf",
+        ranges: VAZIRMATN_RANGES,
+        droid: false,
+    },
+    // ... and the few other code points it serves
+    BatoceraFont {
+        resource: ":/fonts/vazirmatn-extra.ttf",
+        ranges: VAZIRMATN_RANGES,
+        droid: false,
+    },
+    // `:/Rubik-Regular.ttf`: Hebrew (the file Batocera ships, whole)
+    BatoceraFont {
+        resource: FONT_PATH_BATOCERA_HEBREW,
+        ranges: &[
+            (0x051A, 0x0525),
+            (0x05B0, 0x05F4),
+            (0x2154, 0x2154),
+            (0xFB2A, 0xFB4B),
+        ],
+        droid: false,
+    },
+];
+
+/// The code points Vazirmatn serves in Batocera's chain.
+const VAZIRMATN_RANGES: &[(u32, u32)] = &[
+    (0x0149, 0x0149),
+    (0x060C, 0x06F9),
+    (0x0762, 0x0763),
+    (0x200E, 0x202E),
+    (0x220E, 0x2215),
+    (0x25CC, 0x25CC),
+    (0xFB01, 0xFB04),
+    (0xFB50, 0xFBFF),
+    (0xFD3E, 0xFD3F),
+    (0xFDF2, 0xFDFC),
+    (0xFE70, 0xFEFF),
+    (0xFFFC, 0xFFFD),
+];
+
+/// Batocera's fallback chain after the font itself
+/// ([`BATOCERA_FALLBACK_FONTS`], each kept when `resolve` finds its file),
+/// with [`DROID_SANS_FALLBACK`] (`system_droid`, when the system has it) in
+/// Droid Sans Fallback's place for the ideographs the bundled subsets lack,
+/// then the icon font for the UI's icons Font Awesome 4.3 lacks (none
+/// today: the code points Batocera draws as missing glyphs).
+fn build_batocera_fallback_chain(
+    system_droid: Option<String>,
+    resolve: impl Fn(&str) -> Option<String>,
+) -> Vec<FallbackFont> {
+    let mut chain = Vec::new();
+    let mut system_droid = system_droid;
+    for (i, font) in BATOCERA_FALLBACK_FONTS.iter().enumerate() {
+        if let Some(path) = resolve(font.resource) {
             chain.push(FallbackFont {
                 path,
-                ranges: Some(ranges),
+                ranges: Some(font.ranges),
+                skip_korean: font.droid,
             });
         }
+        // after the last part of Droid Sans Fallback
+        let last_droid = font.droid
+            && !BATOCERA_FALLBACK_FONTS
+                .get(i + 1)
+                .is_some_and(|next| next.droid);
+        if last_droid && let Some(path) = system_droid.take() {
+            chain.push(FallbackFont {
+                path,
+                ranges: Some(IDEOGRAPH_RANGES),
+                skip_korean: true,
+            });
+        }
+    }
+    if let Some(path) = resolve(ICON_FONT.0) {
+        chain.push(FallbackFont::new(path, Some(ICON_FONT.1)));
     }
     chain
 }
@@ -647,9 +873,9 @@ thread_local! {
         const { RefCell::new(None) };
 }
 
-/// The fallback chain, computed once (ES's `static const` list), per
-/// font set (ES's or, on a Batocera installation, Batocera's: one per run).
-fn fallback_chain() -> Rc<Vec<FallbackFont>> {
+/// The fallback chain `fonts`, computed once (ES's and Batocera's
+/// `static const` list), its files checked the first time a font needs it.
+fn fallback_chain(fonts: FallbackFonts) -> Rc<Vec<FallbackFont>> {
     #[cfg(test)]
     if let Some(chain) = TEST_FALLBACK_CHAIN.with(|c| c.borrow().clone()) {
         return chain;
@@ -658,15 +884,19 @@ fn fallback_chain() -> Rc<Vec<FallbackFont>> {
         static CHAINS: RefCell<[Option<Rc<Vec<FallbackFont>>>; 2]> =
             const { RefCell::new([None, None]) };
     }
-    let batocera = crate::core::theme_data::environment().batocera_fonts;
     CHAINS.with_borrow_mut(|chains| {
-        chains[usize::from(batocera)]
+        chains[fonts as usize]
             .get_or_insert_with(|| {
-                Rc::new(build_fallback_chain(
-                    get_fallback_font_paths(),
-                    batocera,
-                    resolve_bundled_font,
-                ))
+                Rc::new(match fonts {
+                    FallbackFonts::Es => {
+                        build_fallback_chain(get_fallback_font_paths(), resolve_bundled_font)
+                    }
+                    FallbackFonts::Batocera => build_batocera_fallback_chain(
+                        resource_manager::file_exists(DROID_SANS_FALLBACK)
+                            .then(|| DROID_SANS_FALLBACK.to_owned()),
+                        resolve_bundled_font,
+                    ),
+                })
             })
             .clone()
     })
@@ -678,6 +908,8 @@ struct FontInner {
     me: Weak<RefCell<FontInner>>,
     size: i32,
     path: String,
+    /// The fallback chain of its glyphs, fixed at its creation.
+    fallback: FallbackFonts,
     textures: Vec<FontTexture>,
     face_cache: BTreeMap<usize, FontFace>,
     glyph_map: HashMap<u32, Glyph>,
@@ -809,7 +1041,8 @@ impl FontInner {
         let mut i = 0;
         loop {
             if i > 0 {
-                let chain = fallback_fonts.get_or_insert_with(fallback_chain);
+                let fallback = self.fallback;
+                let chain = fallback_fonts.get_or_insert_with(|| fallback_chain(fallback));
                 if i > chain.len() {
                     return None;
                 }
@@ -1231,7 +1464,8 @@ impl Font {
 
     /// The font of the file `path` at exactly `size` (ES's `Font::get`
     /// body); an empty path is the default font (Batocera's on a Batocera
-    /// installation, `batocera`).
+    /// installation, `batocera`). Fonts are also shared per fallback chain
+    /// (see [`set_batocera_theme_fonts`]).
     fn get_file(size: i32, path: &str, batocera: bool) -> Rc<Font> {
         // (remembered per path: see `canonical_font_path`)
         let canonical_path = canonical_font_path(path);
@@ -1243,20 +1477,21 @@ impl Font {
                 canonical_path
             },
             size,
+            current_fallback_fonts(batocera),
         );
         let found = FONT_MAP.with(|map| map.borrow().get(&def).and_then(Weak::upgrade));
         if let Some(font) = found {
             return font;
         }
 
-        let font = Rc::new(Font::new(def.1, &def.0));
+        let font = Rc::new(Font::new(def.1, &def.0, def.2));
         FONT_MAP.with(|map| map.borrow_mut().insert(def, Rc::downgrade(&font)));
         resource_manager::add_reloadable(Rc::downgrade(&font) as Weak<dyn IReloadable>);
         font
     }
 
-    /// `Font::Font`.
-    fn new(size: i32, path: &str) -> Self {
+    /// `Font::Font`, with the fallback chain `fallback`.
+    fn new(size: i32, path: &str, fallback: FallbackFonts) -> Self {
         debug_assert!(size > 0);
 
         if LIBRARY.with(Cell::get).is_null() {
@@ -1267,6 +1502,7 @@ impl Font {
             me: Weak::new(),
             size,
             path: path.to_owned(),
+            fallback,
             textures: Vec::with_capacity(MAX_TEXTURES),
             face_cache: BTreeMap::new(),
             glyph_map: HashMap::new(),
@@ -1620,6 +1856,13 @@ impl Font {
     /// `getPath`.
     pub fn get_path(&self) -> &str {
         &self.path
+    }
+
+    /// Whether the font uses the fallback chain the fonts got now use (see
+    /// [`set_batocera_theme_fonts`]).
+    pub fn has_current_fallback_fonts(&self) -> bool {
+        let batocera = crate::core::theme_data::environment().batocera_fonts;
+        self.inner.borrow().fallback == current_fallback_fonts(batocera)
     }
 
     /// `getDefaultPath`.
@@ -2409,11 +2652,7 @@ mod tests {
     /// The chain of a machine without system fonts (MiSTer Linux): the
     /// bundled fonts of `resources/fonts/`, found through the cwd.
     fn with_bundled_chain_only<R>(f: impl FnOnce(&Vec<FallbackFont>) -> R) -> R {
-        let chain = Rc::new(build_fallback_chain(
-            Vec::new(),
-            false,
-            resolve_bundled_font,
-        ));
+        let chain = Rc::new(build_fallback_chain(Vec::new(), resolve_bundled_font));
         TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = Some(chain.clone()));
         let result = f(&chain);
         TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = None);
@@ -2441,7 +2680,7 @@ mod tests {
     fn bundled_chain_order() {
         let _lock = crate::core::test_lock::lock();
         let resolve = |r: &str| Some(format!("/x/{}", r.trim_start_matches(":/")));
-        let chain = build_fallback_chain(vec!["/sys/DejaVuSans.ttf".into()], false, resolve);
+        let chain = build_fallback_chain(vec!["/sys/DejaVuSans.ttf".into()], resolve);
         let paths: Vec<&str> = chain.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(
             paths,
@@ -2460,11 +2699,11 @@ mod tests {
         assert!(chain[0].serves(0xF011) && !chain[0].serves(0x41));
         assert!(chain[5].serves(0x3042) && !chain[5].serves(0xAC00));
         // a missing bundled file is left out
-        assert!(build_fallback_chain(Vec::new(), false, |_| None).is_empty());
+        assert!(build_fallback_chain(Vec::new(), |_| None).is_empty());
 
         // without DejaVu Sans (MiSTer Linux), its Latin subset at its place,
         // for Basic Latin and Latin-1 only
-        let chain = build_fallback_chain(vec!["/sys/FreeMono.ttf".into()], false, resolve);
+        let chain = build_fallback_chain(vec!["/sys/FreeMono.ttf".into()], resolve);
         let paths: Vec<&str> = chain.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(
             paths[..3],
@@ -2517,64 +2756,270 @@ mod tests {
         });
     }
 
+    /// Batocera's chain of the bundled files, without a system Droid Sans
+    /// Fallback (MiSTer Linux).
+    fn with_batocera_chain<R>(f: impl FnOnce(&Vec<FallbackFont>) -> R) -> R {
+        let chain = Rc::new(build_batocera_fallback_chain(None, resolve_bundled_font));
+        TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = Some(chain.clone()));
+        let result = f(&chain);
+        TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = None);
+        result
+    }
+
+    /// The code points a font file maps (its Unicode cmap).
+    fn file_code_points(path: &str) -> Vec<u32> {
+        if LIBRARY.with(Cell::get).is_null() {
+            Font::init_library();
+        }
+        let face = FontFace::new(FaceData::Owned(resource_manager::get_file_data(path)), 16);
+        assert!(!face.face.is_null(), "{path}");
+        let mut out = Vec::new();
+        let mut glyph: ft::FT_UInt = 0;
+        // SAFETY: a live face; `glyph` is a valid out pointer.
+        let mut c = unsafe { ft::FT_Get_First_Char(face.face, &raw mut glyph) };
+        while glyph != 0 {
+            out.push(c as u32);
+            // SAFETY: as above.
+            c = unsafe { ft::FT_Get_Next_Char(face.face, c, &raw mut glyph) };
+        }
+        out
+    }
+
     #[test]
-    fn batocera_hebrew_comes_from_rubik() {
+    fn batocera_chain_order() {
         let _lock = crate::core::test_lock::lock();
-        // the chain: Rubik replaces ES's font, at its place and for its
-        // code points only
         let resolve = |r: &str| Some(format!("/x/{}", r.trim_start_matches(":/")));
-        let chain = build_fallback_chain(Vec::new(), true, resolve);
+        // Batocera's order: Font Awesome, Droid Sans Fallback, Pyeojin
+        // Gothic, Vazirmatn, Rubik; no system font but Droid Sans Fallback,
+        // in its place; the UI's icons last
+        let chain =
+            build_batocera_fallback_chain(Some("/sys/DroidSansFallbackFull.ttf".into()), resolve);
         let paths: Vec<&str> = chain.iter().map(|f| f.path.as_str()).collect();
         assert_eq!(
             paths,
             [
-                "/x/fonts/icons.ttf",
-                "/x/fonts/latin.ttf",
-                "/x/fonts/latin-greek-cyrillic.ttf",
-                "/x/Rubik-Regular.ttf",
-                "/x/fonts/arabic.ttf",
+                "/x/fonts/fontawesome-webfont.ttf",
                 "/x/fonts/cjk.ttf",
-                "/x/fonts/hangul.ttf",
+                "/x/fonts/droid-extra.ttf",
+                "/sys/DroidSansFallbackFull.ttf",
+                "/x/fonts/pyeojin-latin.ttf",
+                "/x/fonts/pyeojin.ttf",
+                "/x/fonts/pyeojin-hangul.ttf",
+                "/x/fonts/arabic.ttf",
+                "/x/fonts/vazirmatn-extra.ttf",
+                "/x/Rubik-Regular.ttf",
+                "/x/fonts/icons.ttf",
             ]
         );
-        assert!(chain[3].serves(0x05D0) && chain[3].serves(0xFB2A));
-        assert!(!chain[3].serves(u32::from('A')) && !chain[3].serves(0x0416));
+        // Batocera quirk kept: Droid Sans Fallback (its three parts) is
+        // skipped for Korean code points, and only it
+        let skipped: Vec<bool> = chain.iter().map(|f| f.skip_korean).collect();
+        assert_eq!(
+            skipped,
+            [
+                false, true, true, true, false, false, false, false, false, false, false
+            ]
+        );
+        // the system file only for the ideographs the bundled parts lack
+        assert!(chain[3].serves(0x4E00) && chain[3].serves(0x3400));
+        assert!(!chain[3].serves(0x3042) && !chain[3].serves(u32::from('S')));
+        assert!(!chain[2].serves(0x3131) && chain[2].serves(0x3164));
+        assert!(chain[6].serves(0x3131) && chain[6].serves(0xAC00));
+        // without the system file, the bundled parts only
+        let chain = build_batocera_fallback_chain(None, resolve);
+        assert_eq!(chain.len(), 10);
+        assert!(build_batocera_fallback_chain(None, |_| None).is_empty());
+    }
 
-        // the bundled files: Batocera's default font has no Hebrew, Rubik
-        // (the file Batocera ships) draws it
-        let chain = Rc::new(build_fallback_chain(Vec::new(), true, resolve_bundled_font));
-        assert_eq!(chain.len(), 7, "{chain:?}");
-        TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = Some(chain.clone()));
-        let font = Font::get_unscaled(23, FONT_PATH_BATOCERA);
-        let (path, opened) = face_for(&font, &chain, 0x05D0); // א
-        assert!(path.unwrap().ends_with("Rubik-Regular.ttf"));
-        assert_eq!(opened, [0, 4]);
-        // Latin stays the font's own, Cyrillic Ubuntu Condensed's too
-        assert_eq!(face_for(&font, &chain, u32::from('A')).1, [0]);
-        assert_eq!(face_for(&font, &chain, 0x0416).1, [0]);
-        TEST_FALLBACK_CHAIN.with(|c| *c.borrow_mut() = None);
+    /// Every code point of a bundled Batocera font is reachable: the
+    /// ranges a font is opened for keep no glyph Batocera would draw from
+    /// it out of reach. (The parts of one font may share code points: the
+    /// auto-hinter's reference characters, drawn from either.)
+    #[test]
+    fn batocera_chain_ranges_cover_the_files() {
+        let _lock = crate::core::test_lock::lock();
+        let chain = build_batocera_fallback_chain(None, resolve_bundled_font);
+        assert_eq!(chain.len(), 10, "{chain:?}");
+        let maps: Vec<Vec<u32>> = chain.iter().map(|f| file_code_points(&f.path)).collect();
+        let source = |i: usize| {
+            let path = &chain[i].path;
+            ["pyeojin", "cjk", "droid", "arabic", "vazirmatn"]
+                .iter()
+                .find(|name| path.contains(*name))
+                .map_or(path.as_str(), |name| match *name {
+                    "cjk" | "droid" => "droid",
+                    "arabic" | "vazirmatn" => "vazirmatn",
+                    other => other,
+                })
+        };
+        for (i, map) in maps.iter().enumerate() {
+            for &c in map {
+                // the entry drawing it
+                let drawn = (0..chain.len())
+                    .find(|&j| chain[j].serves(c) && maps[j].binary_search(&c).is_ok());
+                let reached = drawn.is_some_and(|j| j <= i || source(j) == source(i));
+                // Droid Sans Fallback's Korean code points are not in its
+                // parts (Batocera skips it for them)
+                assert!(
+                    reached || (chain[i].skip_korean && string_util::is_korean(c)),
+                    "U+{c:04X} of {} is out of reach",
+                    chain[i].path
+                );
+            }
+        }
+    }
 
-        // the chain follows the installation (one per run in practice)
+    /// The glyph of `id` in `font`: advance and bearing, through the chain.
+    fn glyph_of(font: &Font, id: u32) -> (f32, f32, f32) {
+        let mut inner = font.inner.borrow_mut();
+        let g = inner.get_glyph(id).unwrap();
+        inner.clear_face_cache();
+        (g.advance.x, g.bearing.x, g.bearing.y)
+    }
+
+    #[test]
+    fn batocera_chain_draws_batocera_glyphs() {
+        let _lock = crate::core::test_lock::lock();
+        with_batocera_chain(|chain| {
+            let expect = |font: &Font, id: u32, file: &str| {
+                let (path, _) = face_for(font, chain, id);
+                let path = path.unwrap_or_else(|| panic!("no face for U+{id:04X}"));
+                assert!(path.ends_with(file), "U+{id:04X}: {path}");
+            };
+            // a font without Latin letters (as Alekfull-ARTFLIX's players
+            // icon font): Batocera draws its `S` from Pyeojin Gothic (Droid
+            // Sans Fallback has no Latin), its space from Font Awesome
+            let icons = Font::get(23, ICON_FONT.0);
+            let (path, opened) = face_for(&icons, chain, u32::from('S'));
+            assert!(path.unwrap().ends_with("fonts/pyeojin-latin.ttf"));
+            // the files a code point cannot come from stay closed
+            assert_eq!(opened, [0, 4]);
+            expect(&icons, u32::from(' '), "fonts/fontawesome-webfont.ttf");
+            expect(&icons, 0xE9, "fonts/pyeojin-latin.ttf"); // é
+            expect(&icons, 0xA9, "fonts/fontawesome-webfont.ttf"); // ©
+            // with Pyeojin Gothic's metrics
+            let pyeojin = Font::get(23, ":/fonts/pyeojin-latin.ttf");
+            assert_eq!(
+                glyph_of(&icons, u32::from('S')),
+                glyph_of(&pyeojin, u32::from('S'))
+            );
+
+            let font = Font::get(23, FONT_PATH_REGULAR);
+            expect(
+                &font,
+                u32::from('A'),
+                "opensans_hebrew_condensed_regular.ttf",
+            );
+            // Batocera's Font Awesome 4.3 draws the icons
+            expect(&font, 0xF011, "fonts/fontawesome-webfont.ttf");
+            expect(&font, 0xF1B9, "fonts/fontawesome-webfont.ttf");
+            expect(&font, 0x3042, "fonts/cjk.ttf"); // あ
+            expect(&font, 0x4E2D, "fonts/cjk.ttf"); // 中
+            expect(&font, 0x3164, "fonts/droid-extra.ttf"); // Hangul filler
+            expect(&font, 0x1100, "fonts/droid-extra.ttf"); // ᄀ (not "Korean")
+            // Batocera quirk kept: Droid Sans Fallback skipped for Korean
+            let (path, opened) = face_for(&font, chain, 0xAC00); // 가
+            assert!(path.unwrap().ends_with("fonts/pyeojin-hangul.ttf"));
+            assert_eq!(opened, [0, 6]);
+            expect(&font, 0xD7A3, "fonts/pyeojin-hangul.ttf"); // 힣
+            // ㄱ: Pyeojin Gothic (the part with its half-width forms, which
+            // share its glyph)
+            let (path, _) = face_for(&font, chain, 0x3131);
+            assert!(path.unwrap().contains("fonts/pyeojin"));
+            expect(&font, 0x0416, "fonts/pyeojin.ttf"); // Ж
+            expect(&font, 0x03A9, "fonts/pyeojin.ttf"); // Ω
+            expect(&font, 0x0142, "fonts/pyeojin.ttf"); // ł
+            expect(&font, 0x0628, "fonts/arabic.ttf"); // ب
+            expect(&font, 0xFE91, "fonts/arabic.ttf"); // initial beh
+            expect(&font, 0x0149, "fonts/vazirmatn-extra.ttf"); // ŉ
+            // Hebrew comes from the font itself (ES's menu font has it)...
+            expect(&font, 0x05D0, "opensans_hebrew_condensed_regular.ttf");
+            // ... and from Rubik for Batocera's (Ubuntu Condensed has none)
+            let ubuntu = Font::get_unscaled(23, FONT_PATH_BATOCERA);
+            expect(&ubuntu, 0x05D0, "Rubik-Regular.ttf"); // א
+            expect(&ubuntu, 0x0416, "ubuntu_condensed.ttf");
+            // nothing has it: no face
+            assert_eq!(face_for(&font, chain, 0x10FFFD).0, None);
+        });
+    }
+
+    #[test]
+    fn es_chain_draws_the_s_from_dejavu_sans() {
+        let _lock = crate::core::test_lock::lock();
+        with_bundled_chain_only(|_| {
+            let icons = Font::get(23, ICON_FONT.0);
+            let latin = Font::get(23, LATIN_FONT.0);
+            assert_eq!(
+                glyph_of(&icons, u32::from('S')),
+                glyph_of(&latin, u32::from('S'))
+            );
+        });
+        // the two chains place it differently
+        let es = with_bundled_chain_only(|_| glyph_of(&Font::get(23, ICON_FONT.0), u32::from('S')));
+        let batocera = with_batocera_chain(|_| {
+            glyph_of(&Font::get(23, ":/fonts/pyeojin-latin.ttf"), u32::from('S'))
+        });
+        assert_ne!(es, batocera);
+    }
+
+    #[test]
+    fn the_chain_follows_the_theme_format() {
+        use crate::core::theme_data::{ThemeEnvironment, set_environment};
+
+        let _lock = crate::core::test_lock::lock();
         let previous = crate::core::theme_data::environment();
-        crate::core::theme_data::set_environment(crate::core::theme_data::ThemeEnvironment {
+        set_environment(ThemeEnvironment::default());
+
+        // a RetroPie theme, outside Batocera: ES's chain
+        set_batocera_theme_fonts(false);
+        let es = Font::get(20, FONT_PATH_REGULAR);
+        assert!(es.has_current_fallback_fonts());
+        assert_eq!(es.inner.borrow().fallback, FallbackFonts::Es);
+        assert!(Rc::ptr_eq(&es, &Font::get(20, FONT_PATH_REGULAR)));
+
+        // a Batocera theme: the fonts got from then on use Batocera's
+        // chain; those got before keep theirs
+        set_batocera_theme_fonts(true);
+        assert!(!es.has_current_fallback_fonts());
+        let batocera = Font::get(20, FONT_PATH_REGULAR);
+        assert!(!Rc::ptr_eq(&es, &batocera));
+        assert_eq!(batocera.inner.borrow().fallback, FallbackFonts::Batocera);
+        assert_eq!(es.inner.borrow().fallback, FallbackFonts::Es);
+        assert!(Rc::ptr_eq(&batocera, &Font::get(20, FONT_PATH_REGULAR)));
+
+        // back to a RetroPie theme: ES's fonts again
+        set_batocera_theme_fonts(false);
+        assert!(Rc::ptr_eq(&es, &Font::get(20, FONT_PATH_REGULAR)));
+
+        // a Batocera installation: Batocera's chain with every theme
+        set_environment(ThemeEnvironment {
             batocera_fonts: true,
             ..Default::default()
         });
-        assert!(
-            fallback_chain()
-                .iter()
-                .any(|f| f.path.ends_with("Rubik-Regular.ttf"))
+        assert_eq!(current_fallback_fonts(true), FallbackFonts::Batocera);
+        assert_eq!(
+            Font::get(20, FONT_PATH_REGULAR).inner.borrow().fallback,
+            FallbackFonts::Batocera
         );
-        crate::core::theme_data::set_environment(crate::core::theme_data::ThemeEnvironment {
-            batocera_fonts: false,
-            ..Default::default()
-        });
+        set_environment((*previous).clone());
+
+        // the two chains: Batocera's has no system font but Droid Sans
+        // Fallback, ES's none of Batocera's files
+        let batocera = fallback_chain(FallbackFonts::Batocera);
         assert!(
-            !fallback_chain()
+            batocera
                 .iter()
-                .any(|f| f.path.ends_with("Rubik-Regular.ttf"))
+                .any(|f| f.path.ends_with("fonts/pyeojin-latin.ttf"))
         );
-        crate::core::theme_data::set_environment((*previous).clone());
+        assert!(
+            batocera
+                .iter()
+                .all(|f| !f.path.starts_with("/usr/") || f.path == DROID_SANS_FALLBACK)
+        );
+        let es = fallback_chain(FallbackFonts::Es);
+        assert!(!es.iter().any(|f| f.path.contains("pyeojin")
+            || f.path.ends_with("Rubik-Regular.ttf")
+            || f.path.ends_with("fontawesome-webfont.ttf")));
     }
 
     #[test]

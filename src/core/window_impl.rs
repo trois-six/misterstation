@@ -58,6 +58,15 @@ fn help() -> Rc<RefCell<HelpComponent>> {
     help
 }
 
+/// `mDefaultFonts`: the menu font at ES's small, medium and large sizes.
+fn default_fonts() -> Vec<Rc<Font>> {
+    vec![
+        Font::get(font_size_small() as i32, FONT_PATH_REGULAR),
+        Font::get(font_size_medium() as i32, FONT_PATH_REGULAR),
+        Font::get(font_size_large() as i32, FONT_PATH_REGULAR),
+    ]
+}
+
 /// `mBackgroundOverlay`.
 fn background_overlay() -> Rc<RefCell<ImageComponent>> {
     if let Some(overlay) = with(|w| w.background_overlay.clone()) {
@@ -90,11 +99,7 @@ pub fn init() -> bool {
 
     //keep a reference to the default fonts, so they don't keep getting destroyed/recreated
     if with(|w| w.default_fonts.is_empty()) {
-        let fonts = vec![
-            Font::get(font_size_small() as i32, FONT_PATH_REGULAR),
-            Font::get(font_size_medium() as i32, FONT_PATH_REGULAR),
-            Font::get(font_size_large() as i32, FONT_PATH_REGULAR),
-        ];
+        let fonts = default_fonts();
         with(|w| w.default_fonts = fonts);
     }
 
@@ -727,6 +732,18 @@ fn reset_menu_background_shader() {
 /// background overlay of its menu theme, and the processed menu background
 /// dropped. The view controller calls it when the UI theme changes.
 pub fn on_theme_changed(theme: Option<&Rc<crate::core::theme_data::ThemeData>>) {
+    // the default fonts of the theme's fallback chain (Batocera's with a
+    // Batocera theme, see `font::set_batocera_theme_fonts`), got again
+    // when it changed
+    if with(|w| {
+        w.default_fonts
+            .first()
+            .is_some_and(|f| !f.has_current_fallback_fonts())
+    }) {
+        let fonts = default_fonts();
+        with(|w| w.default_fonts = fonts);
+    }
+
     let old = with(|w| std::mem::take(&mut w.screen_extras));
     for extra in old {
         extra.borrow_mut().on_hide();
@@ -2224,5 +2241,40 @@ mod tests {
         assert!(with(|w| w.screen_extras.is_empty()));
         window::render();
         assert_eq!(backend.frame().len(), without);
+    }
+
+    #[test]
+    fn default_fonts_follow_the_fallback_chain() {
+        use crate::core::resources::font::set_batocera_theme_fonts;
+
+        let _lock = test_util::settings_lock();
+        let _rec = Recorder::install(1280, 720);
+        overlays_off();
+        set_batocera_theme_fonts(false);
+        assert!(init());
+        let es = with(|w| w.default_fonts.clone());
+        assert_eq!(es.len(), 3);
+
+        // the same chain (a RetroPie theme): the same fonts
+        window::on_theme_changed(None);
+        let same = with(|w| w.default_fonts.clone());
+        assert!(es.iter().zip(&same).all(|(a, b)| Rc::ptr_eq(a, b)));
+
+        // a Batocera theme (the view controller switches the chain first):
+        // the fonts of Batocera's chain, at the same sizes
+        set_batocera_theme_fonts(true);
+        window::on_theme_changed(Some(&test_util::theme_batocera("")));
+        let batocera = with(|w| w.default_fonts.clone());
+        for (a, b) in es.iter().zip(&batocera) {
+            assert!(!Rc::ptr_eq(a, b));
+            assert!(b.has_current_fallback_fonts() && !a.has_current_fallback_fonts());
+            assert_eq!(a.get_size(), b.get_size());
+        }
+
+        set_batocera_theme_fonts(false);
+        window::on_theme_changed(None);
+        let back = with(|w| w.default_fonts.clone());
+        assert!(es.iter().zip(&back).all(|(a, b)| Rc::ptr_eq(a, b)));
+        deinit();
     }
 }
