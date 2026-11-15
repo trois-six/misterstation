@@ -6,6 +6,9 @@
 * **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §6: step 3 done (board test pending), what remains.
 * **Update**: [native backend notes](porting/backend-native.md) "Video key (MiSTer compositor)" and [video notes](porting/core-video.md) "MiSTer FPGA compositor": the software renderer's key pass and the FFmpeg player's planes for the video layer.
 * **Update**: [follow-ups](porting/follow-ups.md): the compositor's board test, background layer, direct video and the core's loading.
+* **Update**: [reference comparison](es-reference.md) "Theme sweep": the MiSTer pass (`SWEEP_MISTER`, `tools/theme-sweep/mister_board.py`): the 23 themes rendered by the ARMv7 build on the DE10-Nano in MiSTer mode, captured from `/dev/fb0` and compared with the PC pass and the references (identical except text and animations moving by themselves, the MiSTer menu row, the themes' `ifArch` parts, and Alekfull-ARTFLIX's players icon), with frame timings per screen at 1280x720 and 1920x1080; the report counts differing pixels itself (ImageMagick 7.1.2's AE is no longer a pixel count).
+* **Update**: [MiSTer guide](MISTER.md) "es_systems.cfg": which themes stay smooth on the DE10-Nano, and the keyboard keys Main acts on while MiSTerStation is shown.
+* **Update**: [porting follow-ups](porting/follow-ups.md): Alekfull-ARTFLIX's players icon on the DE10-Nano, the software renderer's `triangle` loop (Hypermax-Plus-PixN), knulli's screen changes, `compare-screens.sh`'s ImageMagick AE.
 * **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.3 and §6: the first prototype's failure on the board (composition before `ascal`), the second prototype composing after `ascal` at the HDMI output, its bandwidth, and its board test passed on 2026-11-15.
 
 ## 2026-11-14

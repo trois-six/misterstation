@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:20:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -347,6 +347,33 @@ theme music...), is parsed as a Batocera theme on MiSTer, and a plain ES
 theme such as carbon keeps ES's parse; forcing `ThemeDialect` to
 `batocera` is not needed (see the
 [dialect selection](porting/batocera-theme.md)).
+
+Theme speed on the DE10-Nano (theme sweep's MiSTer pass of 2026-11-15,
+[reference comparison](es-reference.md), "MiSTer pass"; at 1280x720 with
+the software renderer; 960x540, the default, draws 44 % fewer pixels):
+
+* **Smooth** (carousel 20 to 53 frames per second, game lists drawn in
+  under 25 ms per frame): simple, clean-look, nbba, pixel-metadata,
+  retrorama, carbon-2021, minimal, art-book, eudora, switch, canvas, and
+  for their game lists cyber, epicnoir and ckau-book (vertical carousels
+  and a text list, not measured).
+* **Slow carousel** (9 to 19 frames per second): ComicBook, carbon
+  (Batocera's), Alekfull-NX, iconic, tft, art-book-next; Alekfull-ARTFLIX
+  has a fast carousel but an animated system background at 13 frames per
+  second and a grid drawn in 64 ms per frame.
+* **Too heavy for the DE10-Nano**: Hypermax-Plus-PixN (system view at 5
+  frames per second, 190 ms per frame, its game lists animate
+  continuously at 40 to 50 ms per frame) and knulli (a 0.4 s frame at
+  every screen change, 70 ms per frame while a game list scrolls).
+* At 1920x1080 every theme measured is below 12 frames per second on the
+  carousel (carbon-2021 11, art-book-next 10, carbon 7, Hypermax 2.4) and
+  knulli's screen changes take about a second.
+
+On the menu core, Main also reacts to some keyboard keys while
+MiSTerStation is shown: F1 changes and saves the menu core's background,
+F7 opens the joystick mapping, F9 to F12 switch the framebuffer, the
+light gun, Bluetooth pairing and the OSD[^main-menu]. A keyboard mapping
+should not use them for EmulationStation's buttons.
 
 Game drives (Batocera's merged drives): a system's games are those of its
 `<path>` and of its `folder=` names on the merged USB drives and the

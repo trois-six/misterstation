@@ -1,10 +1,10 @@
 ---
 type: Playbook
 title: Reference comparison against the real EmulationStation
-description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera, what they cover, the divergences found and the plan for golden screenshots.
+description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:20:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -60,6 +60,12 @@ sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation
     title: Batocera EmulationStation
+  - id: main-menu
+    resource: https://github.com/MiSTer-devel/Main_MiSTer/blob/master/menu.cpp
+    title: Main_MiSTer menu.cpp (the keys Main acts on while the framebuffer is shown)
+  - id: mister-guide
+    resource: /MISTER.md
+    title: MiSTerStation on MiSTer FPGA
   - id: freetype-sys-nopng
     resource: https://crates.io/crates/freetype-sys-nopng/0.24.0
     title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)
@@ -626,8 +632,10 @@ tools/theme-sweep/theme_sweep.py clean
   layout and theme logic with the same rasterizer on both sides; the
   second the software renderer against a real GPU. A difference found in
   neither pass is a port bug.
-* **Report**: per screen the ImageMagick AE (as `compare-screens.sh`), a
-  diff and a side-by-side image, abnormal exits and panics, the log lines
+* **Report**: per screen the pixels differing by more than 5 levels (the
+  "2 % fuzz" of the tables; counted by the script since ImageMagick
+  7.1.2's `compare -metric AE` no longer reports a pixel count), a diff
+  and a side-by-side image, abnormal exits and panics, the log lines
   of one program only and MiSTerStation's frames above 50 ms of CPU.
   `SWEEP_GL_DUMP=1` keeps the reference's last frame's draw calls.
 * **Cost**: about 90 minutes per pass with three jobs (146 runs).
@@ -724,6 +732,178 @@ Found by the sweep, not fixed (see the porting follow-ups):
   on the development machine, far above the DE10-Nano's budget), knulli
   60 to 90 ms frames on its game lists.
 
+### MiSTer pass (2026-11-15)
+
+The same 23 themes, home, settings and screens rendered on the DE10-Nano
+itself: the ARMv7 build (`--features mister-linux-update,music,perf-stats`,
+NEON kernels, the software renderer's two threads) in MiSTer mode
+(`/dev/fb0`, Batocera/RetroPie dialect detection `AutoAny`), at the
+sweep's 1280x720 (`--resolution 1280 720`), each screen read pixel for
+pixel from the framebuffer and compared with the PC pass of the same code
+(x86, `SWEEP_MS_RENDERER=software` under Xvfb) and with the references.
+
+```sh
+SWEEP_MS_RENDERER=software tools/theme-sweep/theme_sweep.py run --apps ms,es --jobs 4
+SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py mister-push   # binary, resources, themes (ext4 image)
+SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py run           # runs-mister, about 75 minutes
+SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py mister-report # summary-mister.md
+SWEEP_MISTER=mister SWEEP_RESOLUTION=1920x1080 tools/theme-sweep/theme_sweep.py run THEME...
+SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py mister-clean
+```
+
+* **Board side** (`tools/theme-sweep/mister_board.py`, Python 3.9, no
+  dependency): a uinput keyboard fed through a FIFO, the framebuffer
+  capture (the `MiSTer_fb` mode and FBIOGET_VSCREENINFO's layout: the
+  `8888 1` mode stores B, G, R, A), the idle wait (the program's CPU below
+  15 % of a core over a second) and the timestamps of every key and
+  capture. Everything lives in `/media/fat/misterstation-sweep` (deleted
+  by `mister-clean`): `/media/fat` is exFAT, without symbolic or hard
+  links, so the themes and the home travel as an ext4 image (3 GB, about
+  5 minutes at 9.5 MB/s) mounted on a loop device.
+* **Program**: started and stopped only through Main's launcher
+  (`misterstation.sh`, `MS_DIR`, `MS_BIN`, `MS_ARGS`), only while
+  `/tmp/CORENAME` is `MENU`, with `--no-splash` and the perf-stats frame
+  log (`MISTERSTATION_PERF_LOG`, `MISTERSTATION_PERF_TIMERS`).
+* **Keys**: the fixture's `es_input.cfg` for every theme (START on F5,
+  also for Batocera themes): while the framebuffer is shown, Main still
+  acts on F1 (on the menu core it changes and saves its background), F7
+  and F9 to F12[^main-menu][^mister-guide].
+* **Timings**: after its screens, every run holds Down 2.5 s on its game
+  list, and the basic run Right 2.5 s on the system view. Per screen, the
+  frames from the action showing it to its capture; per held key, the
+  frames until the screen is still. "Render" is the frame's wall time
+  without the wait for the vertical blank (two threads draw it), "fps"
+  the frames presented per second while something moves.
+
+Expected differences from the PC pass, by cause (no sweep theme changes
+dialect between `auto` and MiSTer mode's `AutoAny`: the dual-theme
+difference of the [dialect selection](porting/batocera-theme.md) does not
+occur here):
+
+* **MiSTer mode's menu**: SYSTEM SETTINGS in the main menu (Batocera
+  menus grow by a row; ES-style menus keep it below the visible rows).
+* **The theme's architecture conditions**: MiSTerStation's theme
+  architecture is `mister`, so `ifArch="windows,x86,x86_64,..."` parts
+  are dropped as on Batocera's ARM boards: carbon-batocera and ckau-book's
+  menu blur (`blurfx` subset), text glow sizes and system backgrounds.
+* **Timing**: what moves on its own is captured at another moment
+  (captures follow the program's idle state on the board, a fixed delay
+  on the PC): descriptions scrolling by themselves, Batocera storyboards
+  repeating forever (knulli's hidden-game icon, Hypermax-Plus-PixN's and
+  Alekfull-ARTFLIX's animated backgrounds), grid selections pulsing
+  (`animateColor`).
+
+Pixels differing from PC MiSTerStation (exactly; `0`: identical). Blank:
+style not declared.
+
+| Theme | System | Basic | Options | Menu | Detailed | Video | Grid | Cause |
+|---|---|---|---|---|---|---|---|---|
+| carbon-2021 | 0 | 0 | 0 | 0 | 0 | 0 | 0 | |
+| simple | 0 | 0 | 0 | 0 | 0 | | | |
+| nbba | 0 | 0 | 0 | 0 | 0 | | | |
+| clean-look | 0 | 0 | 0 | 0 | 0 | | | |
+| pixel-metadata | 0 | 0 | 0 | 0 | 11,955 | 11,955 | | description scrolling |
+| tft | 0 | 0 | 0 | 0 | 0 | 0 | | |
+| cyber | 0 | 0 | 0 | 0 | 0 | 0 | | |
+| ComicBook | 0 | 0 | 0 | 0 | 0 | 0 | | |
+| art-book | 0 | 0 | 0 | 0 | 10,352 | 6,139 | | description scrolling |
+| retrorama | 0 | 0 | 0 | 0 | 0 | 0 | 0 | |
+| eudora | 0 | 0 | 0 | 0 | 0 | 0 | | |
+| switch | 0 | 0 | 0 | 0 | 0 | 0 | | |
+| epicnoir | 0 | 0 | 0 | 0 | 0 | 0 | 2,463 | description scrolling |
+| carbon-batocera | 443,209 | 0 | 758,842 | 756,128 | 36,297 | | 4,856 | `ifArch`: blur, system background, glow; menu row |
+| ckau-book | 56,766 | 0 | 490,673 | 468,254 | 0 | | 18,275 | `ifArch`: blur, glow; grid `animateColor` |
+| Alekfull-NX | 0 | 0 | 0 | 25,730 | 0 | | 0 | menu row |
+| Alekfull-ARTFLIX | 876,861 | 775 | 724 | 27,668 | 775 | | 0 | animated system background; menu row; **players icon 8 pixels higher (open)** |
+| art-book-next | 0 | 0 | 0 | 31,518 | 0 | | | menu row |
+| Hypermax-Plus-PixN | 629,122 | 276,867 | 322,658 | 260,376 | 0 | 33,593 | 178,903 | animated backgrounds and storyboards |
+| minimal | 0 | 0 | 0 | 137,275 | 14,495 | 14,606 | 14,606 | menu row; description scrolling |
+| iconic | 17,787 | 0 | 0 | 32,451 | 0 | | 0 | menu row; description scrolling |
+| knulli | 0 | 0 | 0 | 18,808 | 191 | | 5,945 | menu row; hidden icon storyboard; grid selection |
+| canvas | 0 | 0 | 0 | 34,012 | 21,739 | | 0 | menu row; description scrolling |
+
+Every RetroPie screen is identical to the PC's except text scrolling by
+itself, so the MiSTer screens differ from the reference ES exactly as the
+PC software renderer's do (pixels differing by more than 5 levels above
+the help bar; the OPTIONS and main menu figures are the documented
+differences of every RetroPie theme):
+
+| RetroPie theme | System | Basic | Options | Menu | Detailed | Video | Grid |
+|---|---|---|---|---|---|---|---|
+| carbon-2021 | 2,037 | 0 | 208,329 | 19,461 | 0 | 0 | 0 |
+| simple | 0 | 0 | 209,671 | 18,996 | 0 | | |
+| nbba | 32,478 | 51,118 | 210,215 | 19,568 | 31,348 | | |
+| clean-look | 0 | 0 | 209,671 | 18,996 | 0 | | |
+| pixel-metadata | 100 | 0 | 208,315 | 19,461 | 12,309 | 12,677 | |
+| tft | 0 | 0 | 208,329 | 19,457 | 0 | 0 | |
+| cyber | 0 | 0 | 208,329 | 19,461 | 0 | 368 | |
+| ComicBook | 17,372 | 8,632 | 213,292 | 24,453 | 9,883 | 9,883 | |
+| art-book | 0 | 484 | 208,329 | 19,461 | 10,430 | 376 | |
+| retrorama | 136 | 416 | 208,567 | 19,701 | 2,955 | 3,568 | 11 |
+| eudora | 2,032 | 0 | 208,329 | 19,461 | 0 | 0 | |
+| switch | 15,571 | 0 | 208,169 | 19,457 | 31 | 31 | |
+| epicnoir | 570 | 0 | 208,329 | 19,461 | 0 | 0 | 6,420 |
+
+(The GPU pass's differences of the software renderer: nbba's texel ties,
+ComicBook's mip levels, retrorama's backgrounds; the rest is text
+scrolling.) Batocera's ES was not built on the development machine for
+this pass (`BATOCERA_ES_BIN` unset): the Batocera themes compare with the
+PC only, the 2026-11-08 table above holds for them.
+
+No difference points at the NEON kernels or the two render threads: no
+screen without movement differs, the one open case excepted
+(Alekfull-ARTFLIX's players icon, see the
+[follow-ups](porting/follow-ups.md)).
+
+Timings at 1280x720 (milliseconds; render p50 / max). Carousel: Right
+held on the system view; lists: Down held on the game list (basic,
+then the other styles' `d`etailed, `v`ideo, `g`rid); animated: screens
+redrawing continuously without input.
+
+| Theme | Carousel | Basic list | Other lists | Animated |
+|---|---|---|---|---|
+| carbon-2021 | 29.7 fps, 21.6 / 37.7 | 1.4 / 1.9 | d 11.1 / 30.5, v 7.1 / 30.6, g 2.1 / 19.7 | |
+| simple | 39.7 fps, 16.9 / 25.5 | 1.2 / 1.7 | d 8.4 / 24.5 | |
+| nbba | 43.6 fps, 14.1 / 32.2 | 2.4 / 3.7 | d 9.5 / 29.8 | |
+| clean-look | 39.9 fps, 15.9 / 23.8 | 1.2 / 1.5 | d 6.3 / 25.0 | |
+| pixel-metadata | 53.1 fps, 15.4 / 26.1 | 2.4 / 3.6 | d 9.1 / 25.8, v 4.5 / 24.9 | |
+| tft | 18.4 fps, 29.9 / 55.3 | 6.7 / 7.8 | d 12.5 / 38.2, v 4.5 / 36.9 | |
+| cyber | (vertical: not measured) | 3.2 / 3.4 | d 10.1 / 54.2, v 7.9 / 48.2 | |
+| ComicBook | 9.1 fps, 66.2 / 134.4 | 1.5 / 3.9 | d 9.6 / 13.9, v 6.8 / 15.2 | |
+| art-book | 20.5 fps, 17.6 / 30.4 | 1.3 / 1.6 | d 6.6 / 24.3, v 5.9 / 22.6 | |
+| retrorama | 53.2 fps, 15.1 / 21.6 | 3.8 / 4.0 | d 9.3 / 29.9, v 8.3 / 31.2, g 5.5 / 21.6 | |
+| eudora | 21.4 fps, 17.9 / 29.1 | 1.0 / 1.6 | d 9.7 / 27.5, v 9.1 / 21.5 | |
+| switch | 19.9 fps, 22.6 / 41.7 | 1.9 / 2.5 | d 9.3 / 27.4, v 8.9 / 30.7 | |
+| epicnoir | (vertical: not measured) | 3.3 / 3.5 | d 21.9 / 54.4, v 14.3 / 129.3, g 11.9 / 20.1 | |
+| carbon-batocera | 12.3 fps, 50.6 / 138.9 | 3.5 / 5.2 | d 0.8 / 132.8, g 5.4 / 93.4 | grid 28.9 fps, 4.8 |
+| ckau-book | (text list: not measured) | 5.3 / 26.3 | d 5.2 / 34.2, g 4.3 / 37.4 | lists 29 to 55 fps, 4 to 5 |
+| Alekfull-NX | 13.2 fps, 44.1 / 86.3 | 2.5 / 2.9 | d 6.7 / 27.4, g 4.1 / 64.2 | |
+| Alekfull-ARTFLIX | 32.4 fps, 4.0 / 21.7 | 14.4 / 87.2 | d 14.2 / 84.8, g 63.5 / 70.3 | system 13.3 fps, 83.8 |
+| art-book-next | 19.1 fps, 59.0 / 92.6 | 4.1 / 4.6 | d 19.3 / 47.1 | |
+| Hypermax-Plus-PixN | 5.1 fps, 192.1 / 303.0 | 40.8 / 77.9 | d 8.0 / 28.2, v 32.2 / 60.1, g 48.3 / 94.2 | system 5 fps, 192; lists 19 to 29 fps, 31 to 48 |
+| minimal | 29.7 fps, 19.9 / 44.6 | 6.1 / 13.0 | d 6.7 / 31.9, v 4.8 / 25.3, g 11.7 / 33.3 | |
+| iconic | 13.7 fps, 14.5 / 177.1 | 2.2 / 3.0 | d 8.8 / 47.0, g 14.6 / 61.5 | |
+| knulli | 7.8 fps, 2.1 / 359.6 | 70.1 / 71.4 | d 53.9 / 375.9, g 4.4 / 368.4 | lists 27 to 28 fps, 1 to 5; every screen change 360 to 430 |
+| canvas | 23.0 fps, 42.6 / 57.7 | 3.1 / 9.9 | d 8.3 / 22.4, g 1.1 / 1.1 | |
+
+The same at 1920x1080 for heavy themes:
+
+| Theme | Carousel | Basic list | Other lists | Animated |
+|---|---|---|---|---|
+| carbon-2021 | 11.2 fps, 52.2 / 87.6 | 3.0 / 4.1 | d 18.6 / 63.4, v 12.7 / 59.8, g 5.7 / 40.2 | |
+| carbon-batocera | 6.8 fps, 5.7 / 325.0 | 11.6 / 12.7 | d 3.4 / 282.1, g 5.9 / 160.9 | grid 28.1 fps, 5.1; system background 181 |
+| art-book-next | 9.9 fps, 133.6 / 205.9 | 8.9 / 11.5 | d 4.2 / 111.4 | |
+| Hypermax-Plus-PixN | 2.4 fps, 427.4 / 618.2 | 91.4 / 168.9 | d 14.3 / 48.5, v 71.8 / 134.0, g 106.8 / 198.7 | system 2.4 fps, 426; lists 8 to 12 fps, 70 to 108 |
+| knulli | 8.6 fps, 6.7 / 749.5 | 75.9 / 1,086.7 | d 37.1 / 810.3, g 4.5 / 693.8 | every screen change 750 to 1,130 |
+
+Where the heavy frames go (`MISTERSTATION_PERF_TIMERS`, summed over the
+two threads, 1280x720): Hypermax-Plus-PixN's system view about 550 ms of
+`triangle` (rotated quads, the loop the native backend has not optimized)
+and 90 ms of nearest images per frame, 4.3 M pixels drawn; knulli's screen
+changes about 740 ms of the `general` pixel loop, 6 to 7 M pixels drawn
+(7 times the screen); carbon-batocera's carousel 100 to 145 ms of
+`GL_LINEAR` images. See the [follow-ups](porting/follow-ups.md).
+
 [^es]: EmulationStation (RetroPie fork)
 [^es-cmake]: CMakeLists.txt
 [^es-main]: main.cpp
@@ -746,3 +926,5 @@ Found by the sweep, not fixed (see the porting follow-ups):
 [^retropie-esthemes]: RetroPie-Setup esthemes.sh (RetroPie's theme list)
 [^batocera-themes]: Batocera's theme installer index
 [^batocera-es]: Batocera EmulationStation
+[^main-menu]: Main_MiSTer menu.cpp
+[^mister-guide]: MiSTerStation on MiSTer FPGA

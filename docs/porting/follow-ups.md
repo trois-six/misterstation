@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:20:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -62,6 +62,10 @@ sources:
 | `c_num::atoi` is glibc's `strtol` behavior; on the musl targets (DE10-Nano) C's `atoi` wraps on overflow instead of saturating | decide whether out-of-range values should follow musl on musl builds, as `c_num`'s strtod does |
 | The atomic writers (`write_file_atomic`, `mister::system::atomic`, the scraper's `write_file_replacing`, the updater's `replace_file` / `copy_synced`) still each build their own temporary file | a shared temporary-file helper if a later change touches them; only the folder sync is shared (F-X-2) |
 | Status components (battery, network, clock, date/time, web image) forward 8-10 GuiComponent methods each by hand (F-UI-5) | factor only if a delegation that shows the overridden methods stays readable; skipped in R3-B |
+| Theme sweep, MiSTer pass[^es-reference]: Alekfull-ARTFLIX's players icon (`md_players`, `players.ttf` at 23 pixels in a 0.023-high box) is drawn 8 pixels higher on the DE10-Nano than on the PC (x 833-855, y 633-655 instead of 641-663 at 1280x720, basic and detailed game lists, every run). The font's metrics and text cache are the same on ARMv7 under qemu-arm (probe of `Font::get`, `get_height`, `size_text`, `build_text_cache`), and runs captured 40 s after start-up are unchanged on both machines: the offset fits a text box sized for glyphs about 34 pixels tall instead of 25 (ES's `mMaxGlyphHeight` grows with the glyphs loaded), as if a taller glyph were loaded into that font on the board only | log the font's tallest glyph and the glyphs loaded per font on the board (perf-stats build), find which text loads it |
+| Software renderer's `triangle` loop (rotated quads, lines): Hypermax-Plus-PixN's system view spends about 550 ms of it per frame on the DE10-Nano at 1280x720 (two threads, 5 frames per second; 2.4 at 1080p), see the theme sweep's MiSTer pass[^es-reference] | span set-up and the nearest/opaque fast paths of `rect_spans` for rotated quads, measured on that view |
+| knulli on the DE10-Nano: every screen change draws one frame of 360 to 430 ms at 1280x720 (750 to 1,130 ms at 1080p), about 740 ms of the `general` pixel loop over two threads and 6 to 7 million pixels (7 times the screen); its game list scrolls at 70 ms per frame[^es-reference] | find the layers (`MISTERSTATION_PERF_DUMP`) and give their blend a fast path or cache them |
+| `scripts/compare-screens.sh` reads ImageMagick's `compare -metric AE`, which ImageMagick 7.1.2 no longer reports as a pixel count (the theme sweep counts the pixels itself since the MiSTer pass) | count the pixels as `theme_sweep.py`'s `pixel_diff` does |
 | Basic/detailed/video views repeat the IGameListView and GuiComponent forwards (F-UI-4) | a macro saved ~18 lines net and hid the overrides; revisit with trait defaults if IGameListView gets a `basic()` accessor |
 | The detailed, video, grid and carousel views keep their own updateInfoPanel (F-UI-11) | ES's per-view image load order and video_playing; share more only with a screenshot check of the load order |
 | Value rows of GuiSettings, gui_gamelist_filter and gui_gamelist_options use the theme arrow, the screensaver rows ES's :/arrow.svg (F-UI-8) | decide whether the screensaver rows should take the theme arrow (visible with Batocera themes) before sharing |

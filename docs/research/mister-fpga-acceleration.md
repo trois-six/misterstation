@@ -4,7 +4,7 @@ title: "FPGA acceleration on the DE10-Nano"
 description: "How MiSTerStation could replace the MiSTer menu core with its own core that composes layers at scanout and converts and scales video in the FPGA, what Main_MiSTer, the Template's sys framework and the MiSTer kernel allow, and the order of work."
 tags: [research, mister, fpga, de10-nano, video, ffmpeg, scaler, roadmap]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:20:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/7912f7693a2328ef5b53ac83be74d5c99b932a47", title: "Main_MiSTer at 7912f76 (user_io.cpp is_menu, fpga_io.cpp fpga_load_rbf, video.cpp video_fb_enable and FB_ADDR, shmem.cpp)" }
   - { id: template, resource: "https://github.com/MiSTer-devel/Template_MiSTer/tree/e901a9fa6548f4eb024619357b89d48be94fd9f8", title: "Template_MiSTer at e901a9f (sys/sys_top.v, sys/ascal.vhd, sys/sysmem.sv, sys/alsa.sv, sys/osd.v)" }
