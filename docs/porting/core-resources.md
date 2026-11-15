@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:00:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -39,6 +39,10 @@ sources:
   - { id: perf-baseline, resource: /research/performance-baseline.md, title: "Performance baseline (wave 6, phase A)" }
   - { id: b43-image-component, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/components/ImageComponent.cpp, title: "Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)" }
   - { id: rubik, resource: https://github.com/googlefonts/rubik, title: Rubik 2.000 (SIL OFL 1.1) }
+  - { id: batocera-string-util, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/es-core/src/utils/StringUtil.cpp, title: "Batocera's StringUtil.cpp (isKorean)" }
+  - { id: fontawesome43, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/resources/fontawesome-webfont.ttf, title: "Font Awesome 4.3.0 as Batocera ships it (SIL OFL 1.1)" }
+  - { id: pyeojin, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6a/resources/PyeojinGothic-Medium.ttf, title: "Pyeojin Gothic Medium 1.309 as Batocera ships it (SIL OFL 1.1)" }
+  - { id: freetype-autofit, resource: https://gitlab.freedesktop.org/freetype/freetype/-/blob/VER-2-13-2/src/autofit/afblue.dat, title: "FreeType 2.13.2 auto-hinter blue strings (afblue.dat)" }
   - { id: batocera43-font-h, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/Font.h, title: "Batocera 43.1 Font.h (FONT_PATH_REGULAR, FONT_PATH_LIGHT)" }
   - { id: batocera-texture-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureData.cpp, title: "Batocera 43.1 TextureData.cpp (uploadAndBind, initImageFromMemory, setMaxSize)" }
   - { id: batocera-texture-resource, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/2c29a330e487210a7d51ad2650bb7b280ea44c86/es-core/src/resources/TextureResource.cpp, title: "Batocera 43.1 TextureResource.cpp (AsyncImages)" }
@@ -229,7 +233,9 @@ deterministically; licenses in `LICENSES/`)[^batocera-features]:
 | `cjk.ttf` | Droid Sans Fallback[^droid] | kana, CJK symbols, halfwidth/fullwidth forms, GB2312 level 1 + JIS X 0208 level 1 + Big5 level 1 ideographs and those of Batocera's zh_CN/zh_TW/ja_JP catalogs | 7,557 | 1.16 MB |
 | `hangul.ttf` | Nanum Gothic[^nanum] | Hangul jamo, compatibility jamo, all 11,172 syllables | 11,265 | 1.27 MB |
 
-* **Chain order**: the font itself; the icon font, for U+F000-F2FF only;
+* **Chain order** (ES's chain: RetroPie themes outside a Batocera
+  installation; Batocera-format themes use Batocera's, see "Batocera's
+  fallback chain" below): the font itself; the icon font, for U+F000-F2FF only;
   ES's system fonts (DejaVuSans, FreeMono, DroidSansFallbackFull, when
   present), for every code point as in ES, `latin.ttf` standing in for a
   missing DejaVuSans; then the other bundled fonts in the
@@ -308,37 +314,149 @@ Windows default)[^batocera43-font-h]. On a Batocera installation
   and a theme element without `fontPath`. A theme element naming a file
   in `fontPath` gets that file, ES's `:/opensans...` included
   (`Font::get_from_theme`), as Batocera loads what the theme names.
-* Fallback chain: Ubuntu Condensed covers Latin, Latin Extended, Greek
-  and Cyrillic itself (as in Batocera); Hebrew, which it lacks, comes
-  from Batocera's own Hebrew fallback font, Rubik (below); Arabic, CJK
-  and Hangul from the bundled subsets (Batocera: Vazirmatn, Droid Sans
-  Fallback, Pyeojin Gothic); the cabinet has none of ES's system
-  fallback paths.
-* Hebrew: Batocera's fallback list ends with `:/Rubik-Regular.ttf`
-  ("hebrew")[^batocera-font-43]. `resources/Rubik-Regular.ttf` is Rubik
-  Regular 2.000[^rubik] (SIL OFL 1.1, `LICENSES/Rubik.txt`), byte for
-  byte the file Batocera 43.1 ships (same SHA-256 as the cabinet's
-  `/usr/share/emulationstation/resources/Rubik-Regular.ttf`), not
-  subset. On a Batocera installation it takes the Hebrew entry of the
-  fallback chain (`FONT_PATH_BATOCERA_HEBREW`, the Hebrew block and
-  presentation forms, at the place ES's OpenSans Hebrew has elsewhere),
-  so Hebrew text has Batocera's glyphs and metrics. The chain is built
-  once per font set (`fallback_chain`: one per run, as the installation
-  does not change).
-* Elsewhere (RetroPie / ES files, MiSTer) nothing changes: the flag is
-  false and neither file is ever opened; Hebrew still comes from ES's
-  OpenSans Hebrew.
+* Fallback chain: Batocera's, with every theme (next section; until
+  2026-11-15 ES's chain with Rubik for Hebrew). Ubuntu Condensed covers
+  Latin, Latin Extended, Greek and Cyrillic itself (as in Batocera);
+  Hebrew, which it lacks, comes from Batocera's Rubik[^rubik]
+  (`resources/Rubik-Regular.ttf`, Rubik Regular 2.000, SIL OFL 1.1,
+  `LICENSES/Rubik.txt`, byte for byte the file Batocera 43.1 ships, same
+  SHA-256 as the cabinet's
+  `/usr/share/emulationstation/resources/Rubik-Regular.ttf`, not subset);
+  the cabinet has none of ES's system fallback paths.
+* Elsewhere (RetroPie / ES files, MiSTer) the default font is ES's: the
+  flag is false and Ubuntu Condensed is never opened.
 * Cost: 254 KB on the storage (not in the binary: resources are files).
   On a Batocera installation the file is read once like the other
   bundled UI fonts (254 KB of memory, against 64 KB for ES's two fonts,
   which are then no longer opened). One flag read per `Font::get`
   (the environment was already read there for `FontScale`). Rubik: 130
   KB on the storage, read only when a text has a Hebrew letter (the
-  chain is only consulted for a glyph the font lacks), 130 KB of memory; one more flag read when the chain is first
-  needed.
+  chain is only consulted for a glyph the font lacks), 130 KB of memory.
 * Result: with NeoGeo on the Batocera 43.1 cabinet (1920x1080), the
   `FONT_SIZE_SMALL` line is 54 px (OpenSans: 57), so the game list
   description box lands at y 999 as Batocera draws it.
+
+## Batocera's fallback chain (Batocera-format themes)
+
+Owner's decision of 2026-11-15: **Batocera-format themes use Batocera's
+fallback font chain; RetroPie themes keep ES's chain exactly** (they must
+render as in ES). Batocera's ES tries, after the font itself, five files
+of its `resources/` for every code point, each kept when it exists
+(`getFallbackFontPaths`, `getFaceForChar`)[^batocera-font]:
+`:/fontawesome-webfont.ttf`, `:/DroidSansFallbackFull.ttf`,
+`:/PyeojinGothic-Medium.ttf`, `:/Vazirmatn-Regular.ttf`,
+`:/Rubik-Regular.ttf`; no system font. 43.1 has the same list and the
+same files[^batocera-font-43].
+
+* **Which chain**: `font::set_batocera_theme_fonts`, called by
+  `ViewController::on_theme_changed` with the UI theme's dialect (the
+  first system's theme, the one that already decides the renderers'
+  Batocera mode), at startup and on every theme reload. On a Batocera
+  installation (`ThemeEnvironment::batocera_fonts`) the chain is
+  Batocera's with every theme, as Batocera's ES knows no other; this
+  replaces the earlier swap of ES's Hebrew entry for Rubik there.
+  Elsewhere, with a RetroPie theme, the chain is ES's for the whole run
+  and nothing of this section is ever looked up or opened.
+* **Switching**: a font keeps the chain it was created with (its glyphs,
+  atlases and faces); fonts are shared per path, size **and chain**
+  (`FONT_MAP`). The fonts got after a switch use the new chain; a
+  component built before keeps a consistent font until it is built again
+  (a theme reload rebuilds the views; `window::on_theme_changed` gets the
+  window's default fonts again when their chain is no longer the current
+  one; an open menu keeps its text until reopened). Nothing is rebuilt in
+  place, so no text cache ever points at glyphs of the other chain. Cost
+  of a switch: the second chain's fonts while both are alive.
+* **Files** (`scripts/gen-fonts.py --batocera`, from Batocera's
+  `resources/`; Batocera's DroidSansFallbackFull.ttf is byte for byte
+  Debian's (`fonts-droid-fallback` 1:8.1.0r7), the source of `cjk.ttf`, and its Vazirmatn the source of
+  `arabic.ttf`, checked glyph by glyph; its Rubik is the bundled
+  `resources/Rubik-Regular.ttf`). Each font is cut to the code points it
+  serves in Batocera's chain (those the fonts before it lack), split where
+  that keeps the file a text needs small:
+
+| Batocera's file | Bundled as (`:/fonts/`, in chain order) | Code points | Size |
+|---|---|---|---|
+| `fontawesome-webfont.ttf` (Font Awesome 4.3.0[^fontawesome43]) | `fontawesome-webfont.ttf`, unmodified | all 554 (icons, and its space, no-break space, `©`, `®`, `™`... served before any other fallback) | 122,092 |
+| `DroidSansFallbackFull.ttf` (Droid Sans Fallback[^droid]) | `cjk.ttf` (ES chain's file) | kana, common ideographs, full-width forms | 0 (shared) |
+| | `droid-extra.ttf` | the rest but the rare ideographs: Hangul Jamo, CJK compatibility, small and vertical forms... | 379 / 33,412 |
+| | (system `DroidSansFallbackFull.ttf`, when present) | the ideographs the subsets lack | 0 |
+| `PyeojinGothic-Medium.ttf` (Pyeojin Gothic Medium 1.309[^pyeojin]) | `pyeojin-latin.ttf` | Basic Latin and Latin-1 | 283 / 23,160 |
+| | `pyeojin.ttf` | the rest outside Korean (Latin Extended, Greek, Cyrillic, symbols, half-width Hangul...) | 2,535 / 188,748 |
+| | `pyeojin-hangul.ttf` | Batocera's Korean (`isKorean`: compatibility jamo, all 11,172 syllables) | 11,223 / 2,042,840 |
+| `Vazirmatn-Regular.ttf` (Vazirmatn v33.003[^vazirmatn]) | `arabic.ttf` (ES chain's file) | Arabic, presentation forms | 0 (shared) |
+| | `vazirmatn-extra.ttf` | `ŉ`, the `fi` ligatures, direction marks... | 13 / 2,636 |
+| `Rubik-Regular.ttf` (Rubik 2.000[^rubik]) | `resources/Rubik-Regular.ttf`, whole | Hebrew | 0 (already shipped) |
+
+* **The `S` of a font without it**: Droid Sans Fallback has no Latin
+  letter and Font Awesome only a space and a few Latin-1 symbols, so
+  Batocera draws a theme font's missing Latin letters from **Pyeojin
+  Gothic** (its Latin comes from Inter). The text layout places every
+  line from the `S` glyph's bearing, so with a Batocera theme the `S`,
+  and the line, are Pyeojin Gothic's (`pyeojin-latin.ttf`), with a
+  RetroPie theme DejaVu Sans' as before. A font without a space takes
+  Font Awesome's.
+* **Batocera quirk kept**: Droid Sans Fallback is skipped for Korean
+  code points ("this font has a bug when handling Korean characters":
+  index 2 of the chain with `Utils::String::isKorean`, ㄱ to ㅣ and 가 to
+  힣)[^batocera-string-util]. Its three parts here carry the skip
+  (`FallbackFont::skip_korean`), so Korean comes from Pyeojin Gothic.
+  The skip is narrower than Hangul: Droid Sans Fallback still serves the
+  Hangul Jamo (U+1100) and the other compatibility letters (U+3164 to
+  U+318E), as in Batocera.
+* **Same glyphs, same metrics**: the subsets keep outlines, advances and
+  hinting. Pyeojin Gothic has no hinting: FreeType's auto-hinter hints it
+  from reference characters of each script (`afblue.dat`'s blue
+  strings, the standard characters, the digits)[^freetype-autofit], and
+  a glyph's script is the first of the code points sharing it, so the
+  Pyeojin subsets keep those characters and every code point sharing a
+  kept glyph (`autohint_closure`; they are reachable only through the
+  part that serves them). `gen-fonts.py --verify` renders every glyph of
+  every subset, at 9 sizes from 9 to 64 pixels, with
+  `FT_Load_Char(FT_LOAD_RENDER)` from the subset and from Batocera's
+  file: no difference in bitmap or metrics, with a FreeType 2.13.2 built
+  without HarfBuzz, as MiSTerStation's. (A FreeType with HarfBuzz, such
+  as freetype-py's wheel, also reads the layout tables the subsets drop,
+  and hints a few digits and superscripts differently.)
+* **Lazy**: each part is opened only for the code points it can serve
+  (its ranges, a superset of its file's: Batocera opens every face up to
+  the one having the glyph). The ASCII text of a font with all of ASCII
+  opens nothing; Alekfull-ARTFLIX's players icon opens
+  `pyeojin-latin.ttf` (23 KB, read once) and nothing else.
+  `pyeojin-hangul.ttf` is mapped (over 512 KB), only for Korean text.
+* **Deviation (size)**: Droid Sans Fallback's 20,610 rare ideographs
+  beyond `cjk.ttf` (3 MB) are not bundled: they come from the system's
+  Droid Sans Fallback where it exists (the same file in that Debian package), else
+  show the missing glyph, as with ES's chain on MiSTer Linux. The UI's
+  icons all exist in Font Awesome 4.3; `icons.ttf` ends the chain for
+  any later one (code points Batocera would draw as missing).
+* **Result** (theme sweep, Alekfull-ARTFLIX, a `batocera` theme through
+  its `subset` includes, PC, 1280x720): the players icon (`players.ttf`
+  at 23 px, whose `S` is now Pyeojin Gothic's: bearing 16, advance 14,
+  against DejaVu Sans' 17 and 15) lands at (833, 641)-(856, 664) on the
+  basic and detailed lists, where the PC drew it with DejaVu Sans' `S`;
+  with `/usr/share/fonts/truetype` hidden (a mount namespace) every
+  screen is identical (Batocera's chain reads no system font), so the
+  DE10-Nano draws it there too (the board's frame before `latin.ttf` had
+  it at y 633). Batocera's ES places a line from the `S` glyph as ES
+  does (`buildTextCache`)[^batocera-font-43] and renders the same
+  Pyeojin Gothic glyph, so this is where Batocera draws it, as far as
+  its FreeType hints Pyeojin Gothic as MiSTerStation's does (not compared
+  with a Batocera build: this machine lacks `libsdl2-mixer-dev` to build
+  it).
+* **Costs**: 2,412,988 bytes on the storage (not in the binary). RAM and
+  CPU: nothing with a RetroPie theme outside Batocera; with a Batocera
+  theme, only the parts a text needs, once (shared by every font size).
+  One flag read per `Font::get` (the environment was already read there).
+* **Tests**: `batocera_chain_order` (order, the Korean skip, the system
+  Droid's place), `batocera_chain_ranges_cover_the_files` (every code
+  point of every part reachable), `batocera_chain_draws_batocera_glyphs`
+  (which part serves `S`, space, `©`, kana, Hangul, Arabic, Hebrew...,
+  the faces opened, the `S`'s metrics equal to Pyeojin Gothic's),
+  `es_chain_draws_the_s_from_dejavu_sans`,
+  `the_chain_follows_the_theme_format` (fonts per chain, the installation),
+  `default_fonts_follow_the_fallback_chain` (window),
+  `the_ui_theme_format_picks_the_fallback_fonts` (view controller),
+  `korean_code_points` (`string_util::is_korean`).
 
 ## Right-to-left text (Batocera T3)
 
@@ -1258,3 +1376,7 @@ file an ordinary image, refused by `image_io`'s own limits).
 [^batocera-font-43]: Batocera 43.1 Font.cpp (atlas sizes, getFallbackFontPaths)
 [^b43-image-component]: Batocera 43.1 ImageComponent.cpp (setImage, render, watchTextureLoading, onShow, onHide)
 [^rubik]: Rubik 2.000 (SIL OFL 1.1)
+[^batocera-string-util]: Batocera's StringUtil.cpp (isKorean)
+[^fontawesome43]: Font Awesome 4.3.0 as Batocera ships it (SIL OFL 1.1)
+[^pyeojin]: Pyeojin Gothic Medium 1.309 as Batocera ships it (SIL OFL 1.1)
+[^freetype-autofit]: FreeType 2.13.2 auto-hinter blue strings (afblue.dat)

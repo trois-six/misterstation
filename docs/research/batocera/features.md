@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep and an implementation order in parallel waves."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:00:00Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -211,7 +211,7 @@ at ES's value or put behind a setting defaulting to ES:
 | On-screen keyboard | on | off (ES text popup) |
 | Play count / last played | only when exit code is 0 | always (ES) |
 | Debug keys Ctrl-G/T/I | always active | only with `--debug` (ES) |
-| Fallback fonts | bundled Droid/Pyeojin/Vazirmatn/Rubik | ES chain (DejaVu, FreeMono, Droid from `/usr/share/fonts`) |
+| Fallback fonts | bundled Droid/Pyeojin/Vazirmatn/Rubik | ES chain (DejaVu, FreeMono, Droid from `/usr/share/fonts`); MiSTerStation: Batocera's chain with Batocera-format themes (subsets of Batocera's files), ES's with RetroPie themes |
 | English UI strings | reworded | ES's exact strings |
 | Quit menu | no RESTART ES, no QUIT ES on Linux, always confirms | ES entries and `ConfirmQuit` |
 | `SaveGamelistsMode` | replaced by a bool | ES's three modes |
@@ -704,7 +704,7 @@ pure-Rust decoders behind a feature flag.
 | T1 | Screen reader: speaks the selected game (then its description), system, menu rows and values, buttons, message boxes, toasts; F3 toggles | `TextToSpeech.cpp`; `ST:TTS=false` | espeak (C, feature flag) or an external process | G | false | espeak thread + 2-10 MB voice data while on. · Off: library not loaded (feature flag + gate-setting) | `src/core/text_to_speech.rs`, see [screen reader notes](../../porting/batocera-accessibility.md) |
 | T2 | UI translation: every string through a catalog, plural rules, context; 35 bundled languages; localized dates | `LocaleES.cpp`, `locale/` (1,288 msgids) | `.po` files (an internal parser, as Batocera's Windows build) | G | `Language=en_US` with ES's exact English strings (Batocera rewords many) | Non-English: parse one catalog at startup (a few hundred KB, ~20-50 ms), one hash lookup per string build. · Off (en_US): no catalog loaded, lookups bypassed | `src/core/locale.rs` (new), every UI file (mechanical) |
 | T3 | Right-to-left layout (Arabic, Hebrew): bidi reordering, right-aligned menus and dialogs | `Font.cpp:630-678`, components | FriBidi (C) or a Rust bidi crate | G | only for RTL languages | One bidi pass per text cache build. · Off: none | `src/core/resources/font.rs`, components |
-| T4 | Bundled fallback fonts (icons, CJK, Korean, Arabic, Hebrew) | `resources/*.ttf` | 122 KB icons; 4 MB CJK each | G | ES chain stays default; bundled fonts used only when the system lacks them | Lean: one shared mmap per file (report B8). · Off: not opened until a glyph needs them | `src/core/resources/font.rs` |
+| T4 | Bundled fallback fonts (icons, CJK, Korean, Arabic, Hebrew) | `resources/*.ttf` | 122 KB icons; 4 MB CJK each | G | ES chain stays default for RetroPie themes, bundled fonts used only when the system lacks them; Batocera's chain (subsets of its files) with Batocera-format themes (owner's decision, 2026-11-15) | Lean: one shared mmap per file (report B8). · Off: not opened until a glyph needs them | `src/core/resources/font.rs` |
 | T5 | LANGUAGE picker with native names, also driving the OSK layout, scraper language and date formats | `GuiMenu.cpp:1430-1492` | | G | add | None. | `src/app/guis/gui_menu.rs` |
 
 ## 24. Scripting events

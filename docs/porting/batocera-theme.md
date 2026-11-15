@@ -4,7 +4,7 @@ title: "Batocera theme dialect: parsing and parsed-data API"
 description: "How MiSTerStation parses Batocera's theme format extensions (dialect detection, variables, filters, subsets, includes, custom views, new views, elements and properties, bindings, storyboards, menu theming) in core::theme_data, the data model and API components read, the costs, and the Batocera bugs fixed or quirks kept."
 tags: [porting, batocera, theme, xml, expressions, storyboards]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:00:00Z }
 sources:
   - { id: theme-format, resource: /research/batocera/theme-format.md, title: "Batocera theme format extensions: specification against RetroPie ES" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -17,6 +17,7 @@ sources:
   - { id: es-reference, resource: /es-reference.md, title: Reference comparison (theme sweep, MiSTer pass) }
   - { id: batocera-platform, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/utils/Platform.cpp, title: Batocera Platform.cpp (getArchString) }
   - { id: batocera-system-config, resource: https://github.com/batocera-linux/batocera.linux/blob/master/package/batocera/core/batocera-system/Config.in, title: "batocera.linux batocera-system Config.in (BR2_BATOCERA_ARCH)" }
+  - { id: batocera-font, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/resources/Font.cpp, title: "Batocera Font.cpp (getFallbackFontPaths, getFaceForChar)" }
 ---
 
 # Batocera theme dialect: parsing and parsed-data API
@@ -421,6 +422,12 @@ while the themes load (`SystemData::load_config`, theme reloads in
 (`manufacturer`, `releaseYear`, `hardwareType`...); the view controller
 calls `menu::set_default_theme` on theme changes and picks custom views
 and `default_view` (see the [integration pass](batocera-integration.md)).
+The same call switches the fallback fonts: while the UI theme (the first
+system's) is a `batocera` one, the text uses Batocera's fallback font
+chain (Font Awesome 4.3, Droid Sans Fallback, Pyeojin Gothic, Vazirmatn,
+Rubik), owner's decision of 2026-11-15; a `retropie` theme keeps ES's
+chain (see the [resources notes](core-resources.md), "Batocera's fallback
+chain"[^batocera-font]).
 
 ## Verification
 
@@ -450,3 +457,4 @@ Batocera's carbon theme (not in the repository: it is CC BY-NC-SA),
 [^es-reference]: Reference comparison (theme sweep, MiSTer pass)
 [^batocera-platform]: Batocera Platform.cpp (getArchString)
 [^batocera-system-config]: batocera.linux batocera-system Config.in (BR2_BATOCERA_ARCH)
+[^batocera-font]: Batocera Font.cpp (getFallbackFontPaths, getFaceForChar)
