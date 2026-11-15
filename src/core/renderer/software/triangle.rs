@@ -1,0 +1,769 @@
+//! Rotated quads, triangles: the software renderer's triangle rasterizer
+//! (`Renderer_GL21.cpp`'s triangle strips that are not axis-aligned
+//! rectangles: images with a `rotation`, carousel logos with
+//! `logoRotation`, rotated text).
+//!
+//! [`general`] is the reference: for every pixel of the triangle's
+//! bounding box it computes the barycentric weights in `f32`, tests the
+//! top-left fill rule, interpolates the vertex colors and texture
+//! coordinates, samples, modulates and blends. [`draw`] gives the same
+//! pixels, bit for bit, faster:
+//!
+//! * **Row spans.** Each row only visits the pixels near the triangle,
+//!   not its whole bounding box (half of which a quad's triangle does not
+//!   cover): [`RowBounds`] bounds the error of the `f32` weights against
+//!   the exact ones over the box, and widens the exact span by it, so
+//!   that no pixel the reference draws is left out; the reference's own
+//!   inside test then decides each pixel visited, except those the exact
+//!   weights prove inside.
+//! * **Per triangle, not per pixel.** A row's weights share its constants
+//!   ([`RowWeights`]); a flat gray (every image) interpolates each
+//!   distinct channel value once (white: one interpolation instead of
+//!   four); texture coordinates of 0 and 1 (ES's images) are sums of
+//!   weights ([`Setup::tex_units`]); a white result leaves the texel as it
+//!   is (`mul255(t, 255)` is `t`); texels stay packed; source-over blends
+//!   with [`over`]. Each case is its own loop ([`Raster::textured`]),
+//!   every step inlined.
+//! * **Nothing to draw.** A triangle whose vertices are all transparent,
+//!   blended source-over, changes no pixel ([`blend`] returns on alpha
+//!   0): it is skipped.
+
+use super::{
+    Blend, ListCmd, Rect, Sampler, Target, Texels, TextureType, Vertex, argb, blend, math,
+    modulate, mul255, over, rgba, span, with_sampler,
+};
+#[cfg(feature = "perf-stats")]
+use super::{Timer, note_path};
+use crate::core::math::Vec2;
+
+/// The barycentric weights of a pixel center.
+type Weights = (f32, f32, f32);
+
+/// A triangle set up for its pixel loops: what [`general`] and [`draw`]
+/// share, so that both sample the same mip level with the same filter.
+struct Setup<'a> {
+    t: [&'a Vertex; 3],
+    /// `t`'s positions.
+    a: Vec2,
+    b: Vec2,
+    c: Vec2,
+    /// Twice the signed area.
+    area: f32,
+    /// The pixels of the bounding box, clipped: `[x0, x1)` x `[y0, y1)`.
+    x0: i32,
+    x1: i32,
+    y0: i32,
+    y1: i32,
+    cols: [[u32; 4]; 3],
+    /// Texels per pixel (picks the mip level).
+    footprint: f32,
+    /// Batocera's `GL_LINEAR` textures (see `rect`).
+    linear: bool,
+}
+
+impl<'a> Setup<'a> {
+    fn new(clip: Rect, cmd: &ListCmd, t: [&'a Vertex; 3]) -> Option<Self> {
+        let (a, b, c) = (t[0].pos, t[1].pos, t[2].pos);
+        let area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+        if area.abs() < 1e-6 {
+            return None;
+        }
+        #[cfg(feature = "perf-stats")]
+        note_path(Timer::Triangle);
+        let (x0, x1) = span(
+            a.x.min(b.x).min(c.x),
+            a.x.max(b.x).max(c.x),
+            clip.x,
+            clip.x + clip.w,
+        );
+        let (y0, y1) = span(
+            a.y.min(b.y).min(c.y),
+            a.y.max(b.y).max(c.y),
+            clip.y,
+            clip.y + clip.h,
+        );
+        if x0 >= x1 || y0 >= y1 {
+            return None;
+        }
+        let cols = [rgba(t[0].col), rgba(t[1].col), rgba(t[2].col)];
+        let (tw, th) = cmd.texture.as_ref().map_or((1.0, 1.0), |t| {
+            (t.full_width() as f32, t.full_height() as f32)
+        });
+        // Texel footprint (in texels of the image's own size, see `rect`): texture-space length of a screen pixel along an edge.
+        let edge = |p: Vec2, q: Vec2| (q - p).x.abs().max((q - p).y.abs()).max(1.0);
+        let du = ((t[1].tex.x - t[0].tex.x) * tw).abs() / edge(a, b);
+        let dv = ((t[2].tex.y - t[0].tex.y) * th).abs() / edge(a, c);
+        // Batocera's `GL_LINEAR` textures (see `rect`)
+        let linear = cmd.smooth
+            && cmd
+                .texture
+                .as_ref()
+                .is_some_and(|t| t.kind() == TextureType::Alpha || du.max(dv) < 2.0);
+        Some(Self {
+            t,
+            a,
+            b,
+            c,
+            area,
+            x0,
+            x1,
+            y0,
+            y1,
+            cols,
+            footprint: du.max(dv),
+            linear,
+        })
+    }
+
+    /// The fill rule's edge ownership: top-left, so adjacent triangles
+    /// don't overlap.
+    fn owned(&self) -> [bool; 3] {
+        let (a, b, c, area) = (self.a, self.b, self.c, self.area);
+        let owns = |p: Vec2, q: Vec2| {
+            let e = q - p;
+            if area > 0.0 {
+                e.y < 0.0 || (e.y == 0.0 && e.x > 0.0)
+            } else {
+                e.y > 0.0 || (e.y == 0.0 && e.x < 0.0)
+            }
+        };
+        [owns(b, c), owns(c, a), owns(a, b)]
+    }
+
+    /// The barycentric weights of the pixel center `(x, y)` when it is
+    /// inside (`inv` = `1 / area`, `owned` = [`owned`](Self::owned)).
+    #[inline(always)]
+    fn weights(&self, x: f32, y: f32, inv: f32, owned: [bool; 3]) -> Option<(f32, f32, f32)> {
+        let inside = |w: f32, own: bool| if own { w >= 0.0 } else { w > 0.0 };
+        let (w0, w1, w2) = self.raw_weights(x, y, inv);
+        (inside(w0, owned[0]) && inside(w1, owned[1]) && inside(w2, owned[2]))
+            .then_some((w0, w1, w2))
+    }
+
+    /// [`weights`](Self::weights) without the inside test.
+    #[inline(always)]
+    fn raw_weights(&self, x: f32, y: f32, inv: f32) -> Weights {
+        let (a, b, c) = (self.a, self.b, self.c);
+        let w0 = ((c.x - b.x) * (y - b.y) - (c.y - b.y) * (x - b.x)) * inv;
+        let w1 = ((a.x - c.x) * (y - c.y) - (a.y - c.y) * (x - c.x)) * inv;
+        (w0, w1, 1.0 - w0 - w1)
+    }
+
+    /// The texture coordinates as [`tex`](Self::tex) gives them where
+    /// every vertex coordinate is 0 or 1 (ES's images: the whole texture,
+    /// `units` = [`units`](Self::units)): the sum, in the same order, of
+    /// the weights whose coordinate is 1. A product by 0 is a zero, and
+    /// adding a zero leaves a sum as it is (a zero's sign aside: the sum
+    /// is only scaled and converted to an integer, where both zeros give
+    /// 0); a product by 1 is the weight.
+    #[inline(always)]
+    fn tex_units(&self, (w0, w1, w2): Weights, units: [u8; 2]) -> (f32, f32) {
+        let sum = |mask: u8| match mask {
+            0 => 0.0,
+            1 => w0,
+            2 => w1,
+            3 => w0 + w1,
+            4 => w2,
+            5 => w0 + w2,
+            6 => w1 + w2,
+            _ => w0 + w1 + w2,
+        };
+        (sum(units[0]), sum(units[1]))
+    }
+
+    /// For [`tex_units`](Self::tex_units): the vertices whose `u` (then
+    /// `v`) is 1, as bits, when every coordinate is 0 or 1.
+    fn units(&self) -> Option<[u8; 2]> {
+        let mask = |coord: fn(&Vertex) -> f32| {
+            self.t.iter().enumerate().try_fold(0u8, |m, (i, v)| {
+                let c = coord(v);
+                if c == 0.0 {
+                    Some(m)
+                } else if c == 1.0 {
+                    Some(m | 1 << i)
+                } else {
+                    None
+                }
+            })
+        };
+        Some([mask(|v| v.tex.x)?, mask(|v| v.tex.y)?])
+    }
+
+    /// Whether every texture coordinate [`texel_nearest`] scales stays
+    /// within `2^30` (half the `i32` range) at every pixel: inside, the
+    /// weights are at least 0 and sum to 1 (within a few `f32` roundings),
+    /// so the coordinates stay within the vertices' largest. `math::to_i64`
+    /// is then the `i32` conversion ([`texel_nearest_small`]).
+    ///
+    /// [`texel_nearest`]: Self::texel_nearest
+    /// [`texel_nearest_small`]: Self::texel_nearest_small
+    fn small_texels(&self, (sw, sh): (f32, f32)) -> bool {
+        self.t.iter().all(|v| {
+            let (u, v) = (v.tex.x * sw * 65536.0, v.tex.y * sh * 65536.0);
+            u.abs() < 1_073_741_824.0 && v.abs() < 1_073_741_824.0
+        })
+    }
+
+    /// The texture coordinates at weights `w`, scaled by the sampled
+    /// level's size `(sw, sh)`.
+    #[inline(always)]
+    fn tex(&self, (w0, w1, w2): (f32, f32, f32)) -> (f32, f32) {
+        let t = self.t;
+        (
+            t[0].tex.x * w0 + t[1].tex.x * w1 + t[2].tex.x * w2,
+            t[0].tex.y * w0 + t[1].tex.y * w1 + t[2].tex.y * w2,
+        )
+    }
+
+    /// The `GL_LINEAR` texel at texture coordinates `(u, v)` of a level
+    /// of size `(sw, sh)`, as `0xAARRGGBB`: [`Sampler::fetch_linear`] at
+    /// the coordinates the reference computes.
+    #[inline(always)]
+    fn texel_linear(&self, sm: &Sampler<'_>, (u, v): (f32, f32), (sw, sh): (f32, f32)) -> u32 {
+        sm.fetch_linear_argb((u * sw * 256.0) as i32 - 128, (v * sh * 256.0) as i32 - 128)
+    }
+
+    /// The nearest texel, as [`texel_linear`](Self::texel_linear):
+    /// [`Sampler::fetch`] at the reference's coordinates.
+    #[inline(always)]
+    fn texel_nearest(&self, sm: &Sampler<'_>, (u, v): (f32, f32), (sw, sh): (f32, f32)) -> u32 {
+        sm.fetch_argb(
+            math::to_i64(u * sw * 65536.0),
+            math::to_i64(v * sh * 65536.0),
+        )
+    }
+
+    /// [`texel_nearest`](Self::texel_nearest) where
+    /// [`small_texels`](Self::small_texels) holds: `math::to_i64` of a
+    /// value below `2^31` is its `i32` conversion.
+    #[inline(always)]
+    fn texel_nearest_small(
+        &self,
+        sm: &Sampler<'_>,
+        (u, v): (f32, f32),
+        (sw, sh): (f32, f32),
+    ) -> u32 {
+        sm.fetch_argb(
+            i64::from((u * sw * 65536.0) as i32),
+            i64::from((v * sh * 65536.0) as i32),
+        )
+    }
+}
+
+/// One channel of the vertex colors interpolated at weights `w`, as the
+/// reference does it.
+#[inline(always)]
+fn channel(v: [f32; 3], (w0, w1, w2): (f32, f32, f32)) -> u32 {
+    (v[0] * w0 + v[1] * w1 + v[2] * w2).clamp(0.0, 255.0) as u32
+}
+
+/// [`channel`] with an integer clamp: `x.clamp(0.0, 255.0) as u32` is
+/// `(x as u32).min(255)` for every `x` (the conversion saturates negative
+/// values and NaN to 0, and the part above 255 truncates to 255 or more).
+#[inline(always)]
+fn channel_fast(v: [f32; 3], (w0, w1, w2): (f32, f32, f32)) -> u32 {
+    ((v[0] * w0 + v[1] * w1 + v[2] * w2) as u32).min(255)
+}
+
+/// The reference triangle loop: every pixel of the bounding box, every
+/// step per pixel (see the module documentation). Also the [`prepare`]
+/// pass (`target.prepare`: the mip level is built, nothing drawn).
+///
+/// [`prepare`]: super::prepare
+pub(super) fn general(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vertex; 3]) {
+    let Some(s) = Setup::new(clip, cmd, t) else {
+        return;
+    };
+    with_sampler(cmd, s.footprint, target.prepare, |sampler| {
+        let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
+        let inv = 1.0 / s.area;
+        let owned = s.owned();
+        let cols = s.cols;
+        for py in s.y0..s.y1 {
+            let y = py as f32 + 0.5;
+            let row = target.row(py);
+            for px in s.x0..s.x1 {
+                let x = px as f32 + 0.5;
+                let Some(w) = s.weights(x, y, inv, owned) else {
+                    continue;
+                };
+                let mut col = [0u32; 4];
+                for (ch, out) in col.iter_mut().enumerate() {
+                    *out = channel(
+                        [cols[0][ch] as f32, cols[1][ch] as f32, cols[2][ch] as f32],
+                        w,
+                    );
+                }
+                let src = match sampler {
+                    Some(sm) => {
+                        let (u, v) = s.tex(w);
+                        let texel = if s.linear {
+                            sm.fetch_linear(
+                                (u * sw * 256.0) as i32 - 128,
+                                (v * sh * 256.0) as i32 - 128,
+                            )
+                        } else {
+                            sm.fetch(
+                                math::to_i64(u * sw * 65536.0),
+                                math::to_i64(v * sh * 65536.0),
+                            )
+                        };
+                        modulate(texel, col)
+                    }
+                    None => col,
+                };
+                blend(&mut row[px as usize], src, cmd.src, cmd.dst);
+            }
+        }
+    });
+}
+
+/// [`general`]'s pixels, faster (see the module documentation).
+pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vertex; 3]) {
+    if target.prepare {
+        general(target, clip, cmd, t);
+        return;
+    }
+    let Some(s) = Setup::new(clip, cmd, t) else {
+        return;
+    };
+    if (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha)
+        && s.cols.iter().all(|c| c[3] == 0)
+    {
+        // every source alpha is 0 (`mul255(t, 0)` is 0): `blend` leaves
+        // the pixels as they are
+        return;
+    }
+    let bounds = RowBounds::new(&s);
+    let c = s.cols[0];
+    with_sampler(cmd, s.footprint, false, |sampler| {
+        let r = Raster {
+            s: &s,
+            bounds: bounds.as_ref(),
+            cmd,
+        };
+        if s.cols[1] == c && s.cols[2] == c && c[1] == c[0] && c[2] == c[0] {
+            r.textured(target, sampler, Gray::new(c));
+        } else {
+            r.textured(
+                target,
+                sampler,
+                AnyColor(s.cols.map(|c| c.map(|v| v as f32))),
+            );
+        }
+    });
+}
+
+/// The interpolated color of a pixel from its weights, as `0xAARRGGBB`:
+/// the source of an untextured triangle, the factors [`modulate`]
+/// multiplies a texel by.
+trait Color: Copy {
+    fn at(self, w: Weights) -> u32;
+}
+
+/// A flat gray (white: every image), with any alpha: each distinct value
+/// interpolated once ([`channel`] of the same value for every channel
+/// gives the same result), 0 staying 0 (`0 * w` sums to a zero).
+#[derive(Clone, Copy)]
+struct Gray {
+    c: [u32; 4],
+    v: [f32; 3],
+    a: [f32; 3],
+}
+
+impl Gray {
+    fn new(c: [u32; 4]) -> Self {
+        Self {
+            c,
+            v: [c[0] as f32; 3],
+            a: [c[3] as f32; 3],
+        }
+    }
+}
+
+impl Color for Gray {
+    #[inline(always)]
+    fn at(self, w: Weights) -> u32 {
+        let c = self.c;
+        let f = if c[0] == 0 {
+            0
+        } else {
+            channel_fast(self.v, w)
+        };
+        let fa = if c[3] == c[0] {
+            f
+        } else if c[3] == 0 {
+            0
+        } else {
+            channel_fast(self.a, w)
+        };
+        (fa << 24) | (f * 0x0001_0101)
+    }
+}
+
+/// Any vertex colors, `[vertex][channel]`: each channel interpolated.
+#[derive(Clone, Copy)]
+struct AnyColor([[f32; 4]; 3]);
+
+impl Color for AnyColor {
+    #[inline(always)]
+    fn at(self, w: Weights) -> u32 {
+        let c = self.0;
+        let mut col = [0u32; 4];
+        for (ch, out) in col.iter_mut().enumerate() {
+            *out = channel_fast([c[0][ch], c[1][ch], c[2][ch]], w);
+        }
+        argb(col)
+    }
+}
+
+/// The source pixel at weights `w`, `0xAARRGGBB`.
+trait Source {
+    fn at(&self, w: Weights) -> u32;
+}
+
+/// An untextured triangle: its color.
+struct Solid<C>(C);
+
+impl<C: Color> Source for Solid<C> {
+    #[inline(always)]
+    fn at(&self, w: Weights) -> u32 {
+        self.0.at(w)
+    }
+}
+
+/// A textured triangle: the texel at the interpolated coordinates
+/// ([`Setup::tex`], or with `UNITS` [`Setup::tex_units`]; `LINEAR`:
+/// `GL_LINEAR`; `SMALL`: [`Setup::texel_nearest_small`]), [`tinted`] by
+/// the color.
+struct Textured<'a, C, const UNITS: bool, const LINEAR: bool, const SMALL: bool> {
+    s: &'a Setup<'a>,
+    sm: &'a Sampler<'a>,
+    size: (f32, f32),
+    units: [u8; 2],
+    color: C,
+}
+
+impl<C: Color, const UNITS: bool, const LINEAR: bool, const SMALL: bool> Source
+    for Textured<'_, C, UNITS, LINEAR, SMALL>
+{
+    #[inline(always)]
+    fn at(&self, w: Weights) -> u32 {
+        let uv = if UNITS {
+            self.s.tex_units(w, self.units)
+        } else {
+            self.s.tex(w)
+        };
+        let texel = if LINEAR {
+            self.s.texel_linear(self.sm, uv, self.size)
+        } else if SMALL {
+            self.s.texel_nearest_small(self.sm, uv, self.size)
+        } else {
+            self.s.texel_nearest(self.sm, uv, self.size)
+        };
+        tinted(texel, self.color.at(w))
+    }
+}
+
+/// What [`draw`]'s loops share.
+#[derive(Clone, Copy)]
+struct Raster<'a> {
+    s: &'a Setup<'a>,
+    bounds: Option<&'a RowBounds>,
+    cmd: &'a ListCmd,
+}
+
+impl Raster<'_> {
+    /// The rows with the texture's [`Source`] (monomorphized per kind).
+    fn textured<C: Color>(self, target: &mut Target<'_>, sampler: Option<&Sampler<'_>>, color: C) {
+        let Some(sm) = sampler else {
+            self.rows(target, &Solid(color));
+            return;
+        };
+        let s = self.s;
+        let size = (sm.w as f32, sm.h as f32);
+        let found = s.units();
+        let units = found.unwrap_or_default();
+        macro_rules! with {
+            ($units:literal, $linear:literal, $small:literal) => {
+                self.rows(
+                    target,
+                    &Textured::<C, $units, $linear, $small> {
+                        s,
+                        sm,
+                        size,
+                        units,
+                        color,
+                    },
+                )
+            };
+        }
+        match (found.is_some(), s.linear, s.small_texels(size)) {
+            (true, true, _) => with!(true, true, false),
+            (false, true, _) => with!(false, true, false),
+            (true, false, true) => with!(true, false, true),
+            (false, false, true) => with!(false, false, true),
+            (_, false, false) => with!(false, false, false),
+        }
+    }
+
+    /// The rows of the triangle: each pixel of a row's span
+    /// ([`RowBounds`]) that the reference's inside test keeps, its source
+    /// at its weights blended as the reference does ([`put`]). The pixels
+    /// [`RowBounds::inside`] proves inside skip the test.
+    #[inline(always)]
+    fn rows(self, target: &mut Target<'_>, src: &impl Source) {
+        let (s, cmd) = (self.s, self.cmd);
+        let inv = 1.0 / s.area;
+        let owned = s.owned();
+        let src_over = (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+        for py in s.y0..s.y1 {
+            let y = py as f32 + 0.5;
+            let (x0, x1, i0, i1) = match self.bounds {
+                Some(b) => {
+                    let (x0, x1) = b.row(f64::from(y), s.x0, s.x1);
+                    let (i0, i1) = b.inside(f64::from(y), x0, x1);
+                    (x0, x1, i0, i1)
+                }
+                None => (s.x0, s.x1, s.x0, s.x0),
+            };
+            if x0 >= x1 {
+                continue;
+            }
+            let row = target.row(py);
+            for px in (x0..i0).chain(i1..x1) {
+                if let Some(w) = s.weights(px as f32 + 0.5, y, inv, owned) {
+                    put(&mut row[px as usize], src.at(w), src_over, cmd);
+                }
+            }
+            let weights = RowWeights::new(s, y, inv);
+            for (px, d) in (i0..i1).zip(&mut row[i0 as usize..i1 as usize]) {
+                put(d, src.at(weights.at(px as f32 + 0.5)), src_over, cmd);
+            }
+        }
+    }
+}
+
+/// [`Setup::raw_weights`] along a row: what does not change along it
+/// computed once, the same operations in the same order.
+struct RowWeights {
+    k0: f32,
+    s0: f32,
+    bx: f32,
+    k1: f32,
+    s1: f32,
+    cx: f32,
+    inv: f32,
+}
+
+impl RowWeights {
+    #[inline(always)]
+    fn new(s: &Setup<'_>, y: f32, inv: f32) -> Self {
+        let (a, b, c) = (s.a, s.b, s.c);
+        Self {
+            k0: (c.x - b.x) * (y - b.y),
+            s0: c.y - b.y,
+            bx: b.x,
+            k1: (a.x - c.x) * (y - c.y),
+            s1: a.y - c.y,
+            cx: c.x,
+            inv,
+        }
+    }
+
+    #[inline(always)]
+    fn at(&self, x: f32) -> Weights {
+        let w0 = (self.k0 - self.s0 * (x - self.bx)) * self.inv;
+        let w1 = (self.k1 - self.s1 * (x - self.cx)) * self.inv;
+        (w0, w1, 1.0 - w0 - w1)
+    }
+}
+
+/// The source `p` (`0xAARRGGBB`) blended onto `d` as the reference does:
+/// [`over`] for source-over (it is [`blend`] with those factors).
+#[inline(always)]
+fn put(d: &mut u32, p: u32, src_over: bool, cmd: &ListCmd) {
+    if src_over {
+        over(d, p);
+    } else {
+        blend(d, rgba_of_argb(p), cmd.src, cmd.dst);
+    }
+}
+
+/// [`modulate`] of the texel `t` by the color `k`, both `0xAARRGGBB`
+/// (`mul255(t, 255)` is `t`: a white color leaves it as it is).
+#[inline(always)]
+fn tinted(t: u32, k: u32) -> u32 {
+    if k == u32::MAX {
+        return t;
+    }
+    let [tb, tg, tr, ta] = t.to_le_bytes();
+    let [kb, kg, kr, ka] = k.to_le_bytes();
+    let m = |x: u8, y: u8| mul255(u32::from(x), u32::from(y));
+    m(ta, ka) << 24 | m(tr, kr) << 16 | m(tg, kg) << 8 | m(tb, kb)
+}
+
+/// `0xAARRGGBB` to `[r, g, b, a]`.
+#[inline(always)]
+fn rgba_of_argb(p: u32) -> [u32; 4] {
+    [(p >> 16) & 0xFF, (p >> 8) & 0xFF, p & 0xFF, p >> 24]
+}
+
+/// The pixels of each row a triangle may cover: the exact barycentric
+/// weights `λ` (as linear functions of the pixel center, in `f64`) above
+/// `-margin`, where `margin` bounds how far the reference's `f32` weights
+/// fall from them over the bounding box. A pixel outside has an `f32`
+/// weight below 0, which the reference's inside test rejects: the rows'
+/// spans hold every pixel the reference draws (plus a pixel of padding
+/// on each side), and the inside test decides each of them.
+///
+/// The bound: with `u = 2^-24` (`f32` rounding), each edge function
+/// `(c.x - b.x) * (y - b.y) - (c.y - b.y) * (x - b.x)` and the area are
+/// computed within `4u` of the sum of their products' magnitudes `P`
+/// (two subtractions per product, the product, the difference), so a
+/// weight within `(e + |λ| * eA) / (|A| - eA) + 3u (|λ| + 1)` of `λ`, and
+/// `1 - w0 - w1` within the two weights' errors plus its two roundings;
+/// the margin is four times that, plus the `f64` rounding of the
+/// coefficients. A triangle so thin that the area's own error reaches a
+/// quarter of it gets no bounds (its rows visit the whole box, as the
+/// reference).
+struct RowBounds {
+    /// `λ_i(x, y) = k[i] + gx[i] * x + gy[i] * y`.
+    k: [f64; 3],
+    gx: [f64; 3],
+    gy: [f64; 3],
+    margin: f64,
+}
+
+impl RowBounds {
+    fn new(s: &Setup<'_>) -> Option<Self> {
+        let p = [s.a, s.b, s.c].map(|v| [f64::from(v.x), f64::from(v.y)]);
+        if p.iter().flatten().any(|v| !v.is_finite()) {
+            return None;
+        }
+        let [a, b, c] = p;
+        let u = f64::from(f32::EPSILON) / 2.0;
+        let q = [
+            ((b[0] - a[0]) * (c[1] - a[1])).abs(),
+            ((b[1] - a[1]) * (c[0] - a[0])).abs(),
+        ];
+        let area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+        let e_area = 5.0 * u * (q[0] + q[1]);
+        if !area.is_finite() || area == 0.0 || e_area > 0.25 * area.abs() {
+            return None;
+        }
+        // λ0 over edge b-c, λ1 over c-a, λ2 = 1 - λ0 - λ1
+        let edge = |p: [f64; 2], q: [f64; 2]| {
+            let (dx, dy) = (q[0] - p[0], q[1] - p[1]);
+            (-dx * p[1] + dy * p[0], -dy, dx)
+        };
+        let (k0, gx0, gy0) = edge(b, c);
+        let (k1, gx1, gy1) = edge(c, a);
+        let k = [k0 / area, k1 / area, 1.0 - (k0 + k1) / area];
+        let gx = [gx0 / area, gx1 / area, -(gx0 + gx1) / area];
+        let gy = [gy0 / area, gy1 / area, -(gy0 + gy1) / area];
+        // the box's pixel centers
+        let xs = [f64::from(s.x0) + 0.5, f64::from(s.x1) - 0.5];
+        let ys = [f64::from(s.y0) + 0.5, f64::from(s.y1) - 0.5];
+        let far = |v: f64, r: [f64; 2]| (r[0] - v).abs().max((r[1] - v).abs());
+        // the products' magnitudes of each edge function over the box
+        let products = |p: [f64; 2], q: [f64; 2]| {
+            (q[0] - p[0]).abs() * far(p[1], ys) + (q[1] - p[1]).abs() * far(p[0], xs)
+        };
+        let e = 5.0 * u * products(b, c).max(products(c, a));
+        let mut lambda = 0.0f64;
+        let mut size = 0.0f64;
+        for i in 0..3 {
+            for x in xs {
+                for y in ys {
+                    lambda = lambda.max((k[i] + gx[i] * x + gy[i] * y).abs());
+                }
+            }
+            size = size.max(k[i].abs() + gx[i].abs() * xs[1].abs().max(xs[0].abs()));
+            size = size.max(k[i].abs() + gy[i].abs() * ys[1].abs().max(ys[0].abs()));
+        }
+        let w01 = (e + lambda * e_area) / (area.abs() - e_area) + 3.0 * u * (lambda + 1.0);
+        let w2 = 2.0 * w01 + 3.0 * u * (1.0 + 2.0 * (lambda + w01));
+        let margin = 4.0 * w2 + 1e-12 * (size + 1.0);
+        margin.is_finite().then_some(Self { k, gx, gy, margin })
+    }
+
+    /// The pixels `[x0, x1)` of row `y` (a pixel center) that may be
+    /// inside, within `[lo, hi)`.
+    #[inline]
+    fn row(&self, y: f64, lo: i32, hi: i32) -> (i32, i32) {
+        let (mut x0, mut x1) = (f64::from(lo), f64::from(hi));
+        for i in 0..3 {
+            // λ + margin = a + g * x >= 0, x = px + 0.5
+            let a = self.k[i] + self.gy[i] * y + self.margin;
+            let g = self.gx[i];
+            if g > 0.0 {
+                x0 = x0.max((-a / g - 0.5).floor() - 1.0);
+            } else if g < 0.0 {
+                x1 = x1.min((-a / g - 0.5).floor() + 2.0);
+            } else if a < 0.0 {
+                return (lo, lo);
+            }
+        }
+        let x0 = x0.max(f64::from(lo)) as i32;
+        let x1 = x1.min(f64::from(hi)) as i32;
+        (x0, x1.max(x0))
+    }
+
+    /// The pixels `[x0, x1)` of row `y` within `[lo, hi)` that are inside
+    /// for sure: every exact weight at least `margin`, so every `f32`
+    /// weight above 0 (the inside test passes, owned edge or not), with a
+    /// pixel of padding; empty (`(lo, lo)`) when none is.
+    #[inline]
+    fn inside(&self, y: f64, lo: i32, hi: i32) -> (i32, i32) {
+        let (mut x0, mut x1) = (f64::from(lo), f64::from(hi));
+        for i in 0..3 {
+            // λ - margin = a + g * x >= 0, x = px + 0.5
+            let a = self.k[i] + self.gy[i] * y - self.margin;
+            let g = self.gx[i];
+            if g > 0.0 {
+                x0 = x0.max((-a / g - 0.5).ceil() + 1.0);
+            } else if g < 0.0 {
+                x1 = x1.min((-a / g - 0.5).floor());
+            } else if a < 0.0 {
+                return (lo, lo);
+            }
+        }
+        // (NaN bounds: none inside)
+        if x0.partial_cmp(&x1) != Some(std::cmp::Ordering::Less) {
+            return (lo, lo);
+        }
+        let x0 = x0.max(f64::from(lo)) as i32;
+        let x1 = x1.min(f64::from(hi)) as i32;
+        if x0 < x1 { (x0, x1) } else { (lo, lo) }
+    }
+}
+
+impl Sampler<'_> {
+    /// [`fetch`](Self::fetch) as `0xAARRGGBB`.
+    #[inline(always)]
+    fn fetch_argb(&self, u: i64, v: i64) -> u32 {
+        let (mut x, mut y) = ((u >> 16) as i32, (v >> 16) as i32);
+        if self.repeat {
+            x = x.rem_euclid(self.w);
+            y = y.rem_euclid(self.h);
+        } else {
+            x = x.clamp(0, self.w - 1);
+            y = y.clamp(0, self.h - 1);
+        }
+        let i = (y * self.w + x) as usize;
+        match self.texels {
+            Texels::Rgba(p) => p[i],
+            Texels::Alpha(p) => u32::from(p[i]) << 24 | 0x00FF_FFFF,
+        }
+    }
+
+    /// [`fetch_linear`](Self::fetch_linear) as `0xAARRGGBB`.
+    #[inline(always)]
+    fn fetch_linear_argb(&self, u: i32, v: i32) -> u32 {
+        argb(self.fetch_linear(u, v))
+    }
+}
+
+#[cfg(test)]
+mod tests;

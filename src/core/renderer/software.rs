@@ -25,6 +25,7 @@ use std::sync::{Arc, Condvar, Mutex};
 
 mod layer_cache;
 mod simd;
+mod triangle;
 #[cfg(feature = "perf-stats")]
 use crate::core::perf_stats::{self, Timer};
 use layer_cache::{LayerCache, Pieces};
@@ -1327,7 +1328,12 @@ fn draw_quads(
                     rect(t, clip, cmd, &v[i..i + 4], cols.as_deref_mut());
                     i += 2;
                 } else {
-                    triangle(t, clip, cmd, [&v[i], &v[i + 1], &v[i + 2]]);
+                    let tri = [&v[i], &v[i + 1], &v[i + 2]];
+                    if cols.is_some() {
+                        triangle::draw(t, clip, cmd, tri);
+                    } else {
+                        triangle::general(t, clip, cmd, tri);
+                    }
                     i += 1;
                 }
             }
@@ -2800,100 +2806,6 @@ fn alpha_span(dst: &mut [u32], texels: impl Iterator<Item = u8>, c: [u32; 4]) {
     }
 }
 
-fn triangle(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vertex; 3]) {
-    let (a, b, c) = (t[0].pos, t[1].pos, t[2].pos);
-    let area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-    if area.abs() < 1e-6 {
-        return;
-    }
-    #[cfg(feature = "perf-stats")]
-    note_path(Timer::Triangle);
-    let (x0, x1) = span(
-        a.x.min(b.x).min(c.x),
-        a.x.max(b.x).max(c.x),
-        clip.x,
-        clip.x + clip.w,
-    );
-    let (y0, y1) = span(
-        a.y.min(b.y).min(c.y),
-        a.y.max(b.y).max(c.y),
-        clip.y,
-        clip.y + clip.h,
-    );
-    if x0 >= x1 || y0 >= y1 {
-        return;
-    }
-    let cols = [rgba(t[0].col), rgba(t[1].col), rgba(t[2].col)];
-    let (tw, th) = cmd.texture.as_ref().map_or((1.0, 1.0), |t| {
-        (t.full_width() as f32, t.full_height() as f32)
-    });
-    // Texel footprint (in texels of the image's own size, see `rect`): texture-space length of a screen pixel along an edge.
-    let edge = |p: Vec2, q: Vec2| (q - p).x.abs().max((q - p).y.abs()).max(1.0);
-    let du = ((t[1].tex.x - t[0].tex.x) * tw).abs() / edge(a, b);
-    let dv = ((t[2].tex.y - t[0].tex.y) * th).abs() / edge(a, c);
-    // Batocera's `GL_LINEAR` textures (see `rect`)
-    let linear = cmd.smooth
-        && cmd
-            .texture
-            .as_ref()
-            .is_some_and(|t| t.kind() == TextureType::Alpha || du.max(dv) < 2.0);
-    with_sampler(cmd, du.max(dv), target.prepare, |sampler| {
-        let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
-        let inv = 1.0 / area;
-        // Top-left fill rule so adjacent triangles don't overlap.
-        let owns = |p: Vec2, q: Vec2| {
-            let e = q - p;
-            if area > 0.0 {
-                e.y < 0.0 || (e.y == 0.0 && e.x > 0.0)
-            } else {
-                e.y > 0.0 || (e.y == 0.0 && e.x < 0.0)
-            }
-        };
-        let owned = [owns(b, c), owns(c, a), owns(a, b)];
-        let inside = |w: f32, own: bool| if own { w >= 0.0 } else { w > 0.0 };
-        for py in y0..y1 {
-            let y = py as f32 + 0.5;
-            let row = target.row(py);
-            for px in x0..x1 {
-                let x = px as f32 + 0.5;
-                let w0 = ((c.x - b.x) * (y - b.y) - (c.y - b.y) * (x - b.x)) * inv;
-                let w1 = ((a.x - c.x) * (y - c.y) - (a.y - c.y) * (x - c.x)) * inv;
-                let w2 = 1.0 - w0 - w1;
-                if !(inside(w0, owned[0]) && inside(w1, owned[1]) && inside(w2, owned[2])) {
-                    continue;
-                }
-                let mut col = [0u32; 4];
-                for (ch, out) in col.iter_mut().enumerate() {
-                    *out = (cols[0][ch] as f32 * w0
-                        + cols[1][ch] as f32 * w1
-                        + cols[2][ch] as f32 * w2)
-                        .clamp(0.0, 255.0) as u32;
-                }
-                let s = match sampler {
-                    Some(sm) => {
-                        let u = t[0].tex.x * w0 + t[1].tex.x * w1 + t[2].tex.x * w2;
-                        let v = t[0].tex.y * w0 + t[1].tex.y * w1 + t[2].tex.y * w2;
-                        let texel = if linear {
-                            sm.fetch_linear(
-                                (u * sw * 256.0) as i32 - 128,
-                                (v * sh * 256.0) as i32 - 128,
-                            )
-                        } else {
-                            sm.fetch(
-                                math::to_i64(u * sw * 65536.0),
-                                math::to_i64(v * sh * 65536.0),
-                            )
-                        };
-                        modulate(texel, col)
-                    }
-                    None => col,
-                };
-                blend(&mut row[px as usize], s, cmd.src, cmd.dst);
-            }
-        }
-    });
-}
-
 fn line(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, a: &Vertex, b: &Vertex) {
     #[cfg(feature = "perf-stats")]
     note_path(Timer::Triangle);
@@ -4147,6 +4059,87 @@ mod tests {
             draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
             assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
         }
+    }
+
+    /// Rotated quads and triangles: `triangle::draw` (row spans, flat
+    /// colors, packed texels, `over`) draws what the reference loop
+    /// (`triangle::general`) draws, bit for bit: images rotated by any
+    /// angle (Hypermax-Plus-PixN's characters and carousel wheel), at
+    /// their size, magnified and minified (mip levels, `GL_LINEAR`),
+    /// clipped, tinted, transparent, with gradients and every blend pair;
+    /// sheared quads, thin and nearly flat triangles, coordinates far off
+    /// the screen and on pixel centers.
+    #[test]
+    fn rotated_quads_draw_what_the_general_loop_draws() {
+        let (w, h) = (73, 59);
+        let mut rng = Rng(0x7A1A_96E5_0F0F_1234);
+        let mut fast = Columns::default();
+        let mut drawn = 0usize;
+        for i in 0..6000 {
+            let mut cmd = random_quad(&mut rng, w, h);
+            let center = Vec2::new(
+                rng.coord(-20.0, w as f32 + 20.0),
+                rng.coord(-20.0, h as f32 + 20.0),
+            );
+            match rng.below(8) {
+                // a free triangle strip of four vertices
+                0 => {
+                    for v in &mut cmd.verts {
+                        v.pos = Vec2::new(
+                            rng.coord(-30.0, w as f32 + 30.0),
+                            rng.coord(-30.0, h as f32 + 30.0),
+                        );
+                    }
+                }
+                // a sliver: two vertices nearly on the same line
+                1 => {
+                    let d = rng.pick(&[1e-3, 0.02, 0.3, 1.0]);
+                    cmd.verts[1].pos = cmd.verts[0].pos + Vec2::new(rng.coord(1.0, 80.0), d);
+                    cmd.verts[3].pos = cmd.verts[2].pos + Vec2::new(d, rng.coord(1.0, 80.0));
+                }
+                // far off the screen, partly on it
+                2 => {
+                    let far = rng.pick(&[1e3, 1e4, 3e5]);
+                    cmd.verts[0].pos = Vec2::new(-far, rng.coord(0.0, h as f32));
+                    cmd.verts[3].pos = Vec2::new(far, rng.coord(0.0, h as f32));
+                }
+                // rotated about a point (ES's transform: the angle in
+                // degrees, then sine and cosine in f32)
+                _ => {
+                    let deg = match rng.below(4) {
+                        0 => rng.pick(&[-5.5f32, 2.5, 90.0, 45.0, 180.0, -0.25]),
+                        _ => rng.coord(-360.0, 360.0),
+                    };
+                    let (sin, cos) = deg.to_radians().sin_cos();
+                    let scale = rng.pick(&[1.0f32, 1.08, 0.5, 2.0, 1.0 / 3.0]);
+                    for v in &mut cmd.verts {
+                        let d = (v.pos - center) * scale;
+                        v.pos = center + Vec2::new(d.x * cos - d.y * sin, d.x * sin + d.y * cos);
+                    }
+                }
+            }
+            if rng.below(8) == 0 {
+                // transparent vertices
+                for v in &mut cmd.verts {
+                    v.col &= !0xFF;
+                }
+            }
+            if is_rect(&cmd.verts) {
+                continue;
+            }
+            let list = DisplayList::from_cmds(&[cmd]);
+            let (cmd, verts) = list.iter().next().unwrap();
+            let base: Vec<u32> = (0..w * h)
+                .map(|_| 0xFF00_0000 | rng.next() & 0x00FF_FFFF)
+                .collect();
+            let (mut a, mut b) = (base.clone(), base.clone());
+            prepare(cmd, verts, cmd.clip);
+            draw(&mut Target::new(&mut a, w), cmd.clip, cmd, verts, &mut fast);
+            draw_quads(&mut Target::new(&mut b, w), cmd.clip, cmd, verts, None);
+            assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
+            drawn += usize::from(a != base);
+        }
+        assert!(drawn > 2000, "{drawn}");
     }
 
     /// Quads sampling texels that are all the same (a nine-patch's middle,
@@ -5476,6 +5469,125 @@ mod tests {
         println!(
             "static frame: {:.3} ms",
             start.elapsed().as_secs_f64() * 1000.0 / f64::from(n.max(1))
+        );
+    }
+
+    /// The rotated layers of Hypermax-Plus-PixN's system view at 1280x720
+    /// (one frame of the theme sweep's dump): a 416x720 character rotated
+    /// by -5.5 degrees and scaled by 1.08, the carousel wheel's ten
+    /// translucent logos (238x119, `GL_LINEAR`, each turned a little more),
+    /// a transparent rotated rectangle and a rotated line of text.
+    fn bench_rotated_scene() -> DisplayList {
+        let (w, h) = (1280, 720);
+        let mut rng = Rng(0x0005_EED5);
+        let image = |w: u32, h: u32, rng: &mut Rng| {
+            let data: Vec<u8> = (0..w * h)
+                .flat_map(|i| {
+                    let c = rng.next().to_le_bytes();
+                    let (x, y) = (i % w, i / w);
+                    // an opaque figure in a transparent box, antialiased edges
+                    let a = match (x * 7 / w, y * 9 / h) {
+                        (0, _) | (6, _) | (_, 0) => 0,
+                        (1, _) | (5, _) => c[3],
+                        _ => 255,
+                    };
+                    [c[0], c[1], c[2], a]
+                })
+                .collect();
+            Texture::new(TextureType::Rgba, true, false, w, h, Some(&data))
+        };
+        let rotated = |tex: &TextureRef, center: Vec2, size: Vec2, deg: f32, col: u32| {
+            let mut cmd = quad(
+                Some(tex),
+                [0.0, 0.0, size.x, size.y],
+                [0.0, 1.0, 1.0, 0.0],
+                col,
+                w,
+                h,
+            );
+            let (sin, cos) = deg.to_radians().sin_cos();
+            for v in &mut cmd.verts {
+                let d = v.pos - size * 0.5;
+                v.pos = center + Vec2::new(d.x * cos - d.y * sin, d.x * sin + d.y * cos);
+            }
+            cmd.bounds = random_bounds(&cmd);
+            cmd
+        };
+        let character = image(416, 720, &mut rng);
+        let logo = image(238, 119, &mut rng);
+        let mut cmds = vec![rotated(
+            &character,
+            Vec2::new(150.0, 380.0),
+            Vec2::new(416.0, 720.0) * 1.08,
+            -5.5,
+            0xFFFF_FFFF,
+        )];
+        for i in 0..10 {
+            let t = i as f32 - 4.5;
+            let mut cmd = rotated(
+                &logo,
+                Vec2::new(1100.0 + t * t * 6.0, 360.0 + t * 62.0),
+                Vec2::new(238.0, 119.0),
+                t * 9.0,
+                0xFFFF_FF80,
+            );
+            cmd.smooth = true;
+            cmds.push(cmd);
+        }
+        cmds.push(rotated(
+            &logo,
+            Vec2::new(450.0, 620.0),
+            Vec2::new(1280.0, 136.0),
+            -4.0,
+            0x0000_0000,
+        ));
+        cmds.last_mut().unwrap().texture = None;
+        DisplayList::from_cmds(&cmds)
+    }
+
+    /// Times [`bench_rotated_scene`] drawn by the reference triangle loop
+    /// and by `triangle::draw` (`cargo test --release bench_triangles --
+    /// --ignored --nocapture`), and prints a hash of the frame.
+    #[test]
+    #[ignore]
+    fn bench_triangles() {
+        let (w, h) = (1280, 720);
+        let list = bench_rotated_scene();
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10);
+        let only = std::env::var_os("BENCH_SPANS_ONLY").is_some();
+        let mut cols = Columns::default();
+        let mut frames = [
+            vec![0xFF20_4060; (w * h) as usize],
+            vec![0xFF20_4060; (w * h) as usize],
+        ];
+        let mut times = [0.0; 2];
+        for (k, frame) in frames.iter_mut().enumerate() {
+            if only && k == 0 {
+                continue;
+            }
+            for _ in 0..n {
+                frame.fill(0xFF20_4060);
+                let start = std::time::Instant::now();
+                for (cmd, verts) in list.iter() {
+                    prepare(cmd, verts, cmd.clip);
+                    let cols = (k == 1).then_some(&mut cols);
+                    draw_quads(&mut Target::new(frame, w), cmd.clip, cmd, verts, cols);
+                }
+                times[k] += start.elapsed().as_secs_f64() * 1000.0 / f64::from(n);
+            }
+        }
+        assert!(only || frames[0] == frames[1]);
+        let hash = frames[1].iter().fold(0xCBF2_9CE4_8422_2325u64, |h, &p| {
+            (h ^ u64::from(p)).wrapping_mul(0x0100_0000_01B3)
+        });
+        println!(
+            "rotated: general {:.2} ms, draw {:.2} ms ({:.1}x), frame {hash:016x}",
+            times[0],
+            times[1],
+            times[0] / times[1]
         );
     }
 
