@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-15
+* **Update**: [MiSTer FPGA compositor notes](porting/mister-fpga.md) "Board test": results on the DE10-Nano (detection, video layer, CPU on the NeoGeo home 115 % -> about 60 % of one core, release and detection around a game, no audio stutter), the launcher's `--stop` fix; [FPGA acceleration study](research/mister-fpga-acceleration.md) §6 step 3 tested.
 * **Creation**: [MiSTer FPGA compositor notes](porting/mister-fpga.md): step 3 of the FPGA plan, the descriptor ABI port checked against the C model, detection, the UI layer, the FFmpeg videos in the video layer under a transparent key, fallbacks, visible differences, costs, board test.
 * **Update**: [MiSTer guide](MISTER.md) "MiSTerStation's menu core (FPGA compositor)": what the user sees with the core and when the CPU still draws.
 * **Update**: [FPGA acceleration study](research/mister-fpga-acceleration.md) §6: step 3 done (board test pending), what remains.

@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation drives its own menu core's compositor on the DE10-Nano (descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs and what the board test checks.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:20:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:45:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (local repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -290,6 +290,30 @@ HDMI), with the menu core's `mstctl` (`tools/`) for reading the status:
    the noise.
 6. Clean up as in the core's board test (`mstctl clear`, official
    `menu.rbf`).
+
+### Results (2026-11-15)
+
+Run with MiSTerStation `0.1.0-fdcada3` (FFmpeg build) and the menu core of
+ABI 1.1, owner's NeoGeo cabinet theme at 1920x1080, watched by a webcam:
+
+| Step | Result |
+|---|---|
+| 1. Official menu | `status block left by an earlier core (frame counter stopped)`; picture unchanged; CPU on the home 115 % of one core, as the previous build |
+| 2. Menu core | `menu core detected (output 1920x1080, framebuffer 1920x1080)`; state `0x07`, underruns 0; the home's static regions unchanged in the webcam picture |
+| 3. Video | the system view's video (618x480, theme rectangle 912x672 at 958,188) and the game list's video (384x288) play in the video layer at the theme's place under the panel's frame; `seq` advancing at the video's frame rate, underruns 0 over 17,000 frames; **CPU on the home 115 % -> 59 - 61 % of one core**, 67 % on the Game Boy game list |
+| 4. Fallbacks | not run (no theme with a screen shader installed) |
+| 5. Leaving | launching a Game Boy game logs `released` and loads the core; `load_core` of the menu core back logs `menu core detected` again, the video plays again; `misterstation.sh --stop`: state `0xC0` (`ENABLE` cleared), the OSD over the noise |
+| 6. Clean up | descriptor and free regions wiped, official `menu.rbf` loaded, test files removed |
+
+Audio: the theme music recorded by a microphone shows only the music's
+own breaks (the same 35.3 s spacing as over the official menu), no
+stutter.
+
+Found on the way: the launcher's `--stop` did not find a binary started
+under another file name (`MS_BIN` of a test build: `/proc/PID/comm` is
+not `misterstation`), so a second instance was started over the first;
+the launcher now records the binary's path with the pid and checks
+`/proc/PID/exe`.
 
 ## Gaps and follow-ups
 
