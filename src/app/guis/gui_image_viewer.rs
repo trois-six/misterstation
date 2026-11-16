@@ -365,6 +365,9 @@ pub struct GuiImageViewer {
     /// Batocera's opening animation (rising from the bottom edge, zooming
     /// and fading in), while it runs.
     opening: Option<AnimateTo>,
+    /// Batocera's mouse (I8): a press (where the pointer was last, the
+    /// horizontal drag not turned into pages yet, whether it dragged).
+    press: Option<((i32, i32), i32, bool)>,
 }
 
 /// A texture of decoded pixels.
@@ -382,6 +385,7 @@ impl GuiImageViewer {
             cursor,
             image: ImageComponent::new(),
             opening: None,
+            press: None,
         };
         let (w, h) = (
             renderer::get_screen_width() as f32,
@@ -632,6 +636,64 @@ impl GuiComponent for GuiImageViewer {
         self.image.render(&trans);
     }
 
+    /// Batocera's grid of pages (I8): a click on the page shown is OK
+    /// (it zooms); a drag across half the screen turns a page.
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> Option<bool> {
+        use crate::core::mouse;
+        if button != 1 {
+            return Some(false);
+        }
+        if pressed {
+            self.press = Some(((x, y), 0, false));
+            mouse::set_mouse_capture(self.id());
+        } else if mouse::has_mouse_capture(self.id()) {
+            mouse::release_mouse_capture();
+            if let Some((_, _, false)) = self.press.take() {
+                window::defer(|| crate::core::input_manager::send_mouse_click(1));
+            }
+        }
+        Some(true)
+    }
+
+    fn on_mouse_move(&mut self, x: i32, _y: i32) {
+        if !crate::core::mouse::has_mouse_capture(self.id()) {
+            return;
+        }
+        let Some(((px, py), mut drag, _)) = self.press else {
+            return;
+        };
+        drag += px - x;
+        let page = renderer::get_screen_width();
+        let mut turned = 0;
+        while drag * 2 >= page && page > 0 {
+            drag -= page;
+            turned += 1;
+        }
+        while -drag * 2 >= page && page > 0 {
+            drag += page;
+            turned -= 1;
+        }
+        self.press = Some(((x, py), drag, true));
+        if turned != 0 {
+            self.move_cursor(turned);
+        }
+    }
+
+    /// The grid's wheel: a page per notch.
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.move_cursor(-delta);
+        true
+    }
+
+    /// Batocera's prompt action: BACK closes.
+    fn help_prompt_action(&mut self, button: &str) -> bool {
+        if button == input_config::button_back() {
+            self.close();
+            return true;
+        }
+        false
+    }
+
     /// Batocera bug fixed: A zooms on every picture, the ZOOM prompt was
     /// only shown for documents.
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
@@ -660,6 +722,8 @@ pub struct ZoomableImage {
     first_show: bool,
     zooming: f32,
     moving: Vec2,
+    /// Batocera's `mPressedPoint` (I8): a drag pans the picture.
+    pressed_point: Option<(i32, i32)>,
     /// A document page rendered larger in the background (dropped with
     /// the GUI if it comes later).
     zoomed: Option<ZoomSlot>,
@@ -681,6 +745,7 @@ impl ZoomableImage {
             first_show: true,
             zooming: 0.0,
             moving: Vec2::ZERO,
+            pressed_point: None,
             zoomed: None,
         };
         gui.set_size(w, h);
@@ -893,6 +958,75 @@ impl GuiComponent for ZoomableImage {
         let size = self.base.size();
         renderer::draw_rect(0.0, 0.0, size.x, size.y, 0x000000FF, 0x000000FF);
         self.image.render(&trans);
+    }
+
+    /// Batocera's `ZoomableImageComponent::hitTest` (I8): the whole screen
+    /// (not under the help bar).
+    fn hit_test(
+        &mut self,
+        _x: i32,
+        _y: i32,
+        _parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        hits.push_self();
+        true
+    }
+
+    /// `onMouseWheel`: a tenth of the picture's size per notch.
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        let scale = (self.image.get_scale() + delta as f32 * 0.1).max(0.01);
+        self.image.set_scale(scale);
+        true
+    }
+
+    /// `onMouseClick`: a press takes the mouse for a drag.
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> Option<bool> {
+        use crate::core::mouse;
+        if button != 1 {
+            return Some(false);
+        }
+        if pressed {
+            self.pressed_point = Some((x, y));
+            mouse::set_mouse_capture(self.id());
+        } else if mouse::has_mouse_capture(self.id()) {
+            mouse::release_mouse_capture();
+            self.pressed_point = None;
+        }
+        Some(true)
+    }
+
+    /// `onMouseMove`: a drag pans the picture.
+    fn on_mouse_move(&mut self, x: i32, y: i32) {
+        let Some((px, py)) = self.pressed_point else {
+            return;
+        };
+        if !crate::core::mouse::has_mouse_capture(self.id()) {
+            return;
+        }
+        let scale = self.image.get_scale();
+        let size = self.image.get_size();
+        if size.x != 0.0 && size.y != 0.0 {
+            let org = self.image.get_origin();
+            let dx = (px - x) as f32 / (size.x * scale);
+            let dy = (py - y) as f32 / (size.y * scale);
+            self.image.set_origin(org.x + dx, org.y + dy);
+        }
+        self.pressed_point = Some((x, y));
+    }
+
+    /// Batocera's prompt actions: BACK closes, L and R zoom.
+    fn help_prompt_action(&mut self, button: &str) -> bool {
+        if button == input_config::button_back() {
+            window::remove_gui(self.id());
+        } else if button == "l" {
+            self.on_mouse_wheel(-1);
+        } else if button == "r" {
+            self.on_mouse_wheel(1);
+        } else {
+            return false;
+        }
+        true
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
