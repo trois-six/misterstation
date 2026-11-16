@@ -82,6 +82,8 @@ use crate::core::utils::file_system_util;
 use crate::core::utils::string_util;
 use crate::core::{input_manager, power_saver, scripting, settings, text_to_speech, window};
 
+mod mouse;
+
 /// Batocera's system view transition: `TransitionStyle`, where `auto` (or
 /// an empty value) is `theme_transition` (the theme's system view
 /// transition) when it is one of `instant`, `fade`, `slide`,
@@ -385,6 +387,8 @@ pub struct SystemView {
     /// Scratch flags of the cross-fade (kept between frames: no
     /// allocation per frame).
     fade_flags: Vec<bool>,
+    /// Batocera (I8): a mouse press on the carousel.
+    carousel_press: mouse::CarouselPress,
 }
 
 impl SystemView {
@@ -424,6 +428,7 @@ impl SystemView {
             extras_transition_done: Rc::new(Cell::new(false)),
             static_backgrounds: Vec::new(),
             fade_flags: Vec::new(),
+            carousel_press: mouse::CarouselPress::default(),
         };
 
         s.set_size(
@@ -2411,6 +2416,38 @@ impl GuiComponent for SystemView {
         } else {
             self.render_extras(&trans, hi, f32::from(i16::MAX));
         }
+    }
+
+    // Batocera: the mouse (I8), see `mouse`
+
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        self.mouse_hit_test(x, y, parent_trans, hits)
+    }
+
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> Option<bool> {
+        Some(self.mouse_click(button, pressed, x, y))
+    }
+
+    fn on_mouse_move(&mut self, x: i32, y: i32) {
+        self.mouse_move(x, y);
+    }
+
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.mouse_wheel(delta)
+    }
+
+    fn on_action(&mut self, action: &str) -> bool {
+        SystemView::on_action(self, action)
+    }
+
+    fn help_prompt_action(&mut self, button: &str) -> bool {
+        self.prompt_action(button)
     }
 
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {

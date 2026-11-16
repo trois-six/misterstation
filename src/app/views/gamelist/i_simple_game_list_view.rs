@@ -919,6 +919,47 @@ pub trait SimpleGameListView: IGameListView {
         true
     }
 
+    /// The actions Batocera attaches to the view's help prompts
+    /// (`HelpPrompt::action`, run by a click on the prompt; I8): B goes
+    /// back, A opens the game menu or the save states (what its long press
+    /// does), SELECT the list options, X the save states or the game menu,
+    /// Y the quick search. False for a prompt without one.
+    fn simple_help_prompt_action(&mut self, button: &str) -> bool {
+        let invert = settings::get_bool("GameOptionsAtNorth");
+        let kid = ui_mode_controller::is_ui_mode_kid();
+        if button == crate::core::input_config::button_back() {
+            self.go_back();
+        } else if button == crate::core::input_config::button_ok() {
+            if hooks::game_options().is_none() {
+                return false;
+            }
+            if invert {
+                self.show_selected_game_save_snapshots();
+            } else {
+                self.show_selected_game_options();
+            }
+        } else {
+            match button {
+                "select" if !kid => self.show_gamelist_options(),
+                "x" if self.cursor_has_save_states_enabled() => {
+                    if invert {
+                        self.show_selected_game_options();
+                    } else {
+                        self.show_selected_game_save_snapshots();
+                    }
+                }
+                "y" if !(collection_system_manager::is_editing()
+                    && !kid
+                    && self.simple().root.get_system().is_game_system()) =>
+                {
+                    self.show_quick_search();
+                }
+                _ => return false,
+            }
+        }
+        true
+    }
+
     /// Whether a watched button is held: the view needs frames (for its
     /// long press) only then.
     #[cfg(test)]
@@ -928,6 +969,16 @@ pub trait SimpleGameListView: IGameListView {
             || s.x_button.is_held()
             || s.y_button.is_held()
             || s.select_button.is_held()
+    }
+}
+
+/// Batocera's `onLongMouseClick` of the game lists (I8): a press held on
+/// a row or a tile is the long press of A (the game menu, or the save
+/// states with `GameOptionsAtNorth`), run by the shown view.
+pub fn long_mouse_click() {
+    if let Some(top) = window::peek_gui() {
+        top.borrow_mut()
+            .help_prompt_action(crate::core::input_config::button_ok());
     }
 }
 

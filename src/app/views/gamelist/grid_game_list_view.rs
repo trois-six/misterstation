@@ -87,6 +87,10 @@ impl GridGameListView {
             batocera: BatoceraPanel::default(),
             folder_grid: None,
         };
+        // Batocera (I8): a press held on a tile is the long press of A
+        v.grid
+            .borrow_mut()
+            .set_long_mouse_click(Some(super::i_simple_game_list_view::long_mouse_click));
         let size = v.simple.base.size();
 
         // the components updateInfoPanel fades, in its order
@@ -586,6 +590,17 @@ impl GuiComponent for GridGameListView {
     /// Batocera's (`ISimpleGameListView::getHelpPrompts`).
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.simple_get_help_prompts()
+    }
+    // Batocera: the mouse (I8)
+    fn on_action(&mut self, action: &str) -> bool {
+        SimpleGameListView::on_action(self, action)
+    }
+    fn help_prompt_action(&mut self, button: &str) -> bool {
+        self.simple_help_prompt_action(button)
+    }
+    /// `onMouseWheel`: the list's.
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.grid.borrow_mut().on_mouse_wheel(delta)
     }
     fn get_help_style(&mut self) -> HelpStyle {
         i_game_list_view::get_help_style(&self.simple.theme, self.get_name())

@@ -82,6 +82,7 @@ use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{DEVICE_KEYBOARD, Input, InputConfig, InputType};
 use crate::core::locale::tr;
 use crate::core::math::{self, Transform, Vec2, Vec3};
+use crate::core::mouse::{self, HitTest};
 use crate::core::resources::resource_manager;
 use crate::core::text_to_speech;
 use crate::core::theme_data::{self, ThemeData};
@@ -2147,6 +2148,37 @@ impl GuiComponent for ViewControllerGui {
 
     fn get_help_style(&mut self) -> HelpStyle {
         self.vc.get_help_style()
+    }
+
+    /// Batocera's `ViewController::hitTest`: the views with the camera,
+    /// the current one last (its own rectangle is not a hit).
+    fn hit_test(&mut self, x: i32, y: i32, parent_trans: &Transform, hits: &mut HitTest) -> bool {
+        let trans = self.vc.camera.get() * *parent_trans;
+        let current = self.vc.current();
+        let mut hit = false;
+        for child in self.vc.children_snapshot() {
+            if current.as_ref().is_none_or(|c| !Rc::ptr_eq(c, &child)) {
+                hit |= mouse::hit_test_child(&child, x, y, &trans, hits);
+            }
+        }
+        if let Some(current) = current {
+            mouse::hit_test_child(&current, x, y, &trans, hits);
+        }
+        hit
+    }
+
+    /// Batocera: START's MENU prompt opens the main menu; the others are
+    /// the current view's.
+    fn help_prompt_action(&mut self, button: &str) -> bool {
+        if button == "start"
+            && !(ui_mode_controller::is_ui_mode_kid() && settings::get_bool("DisableKidStartMenu"))
+        {
+            window::push_gui(gui_component::make(GuiMenu::new()));
+            return true;
+        }
+        self.vc
+            .current()
+            .is_some_and(|c| c.borrow_mut().help_prompt_action(button))
     }
 }
 

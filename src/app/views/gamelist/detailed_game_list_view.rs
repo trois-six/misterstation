@@ -1103,6 +1103,17 @@ impl GuiComponent for DetailedGameListView {
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.basic_get_help_prompts()
     }
+    // Batocera: the mouse (I8)
+    fn on_action(&mut self, action: &str) -> bool {
+        SimpleGameListView::on_action(self, action)
+    }
+    fn help_prompt_action(&mut self, button: &str) -> bool {
+        self.simple_help_prompt_action(button)
+    }
+    /// `onMouseWheel`: the list's.
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.basic.list.borrow_mut().on_mouse_wheel(delta)
+    }
     fn get_help_style(&mut self) -> HelpStyle {
         i_game_list_view::get_help_style(&self.basic.simple.theme, self.get_name())
     }

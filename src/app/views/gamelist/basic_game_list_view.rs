@@ -62,6 +62,8 @@ impl BasicGameListView {
             let flag = v.cursor_changed.clone();
             let decorated = v.decorated.clone();
             list.set_icon_paths(&game_name_formatter::REGION_FLAG_PATHS);
+            // Batocera (I8): a press held on a row is the long press of A
+            list.set_long_mouse_click(Some(super::i_simple_game_list_view::long_mouse_click));
             list.set_cursor_changed_callback(Some(Rc::new(move |_state| flag.set(true))));
             list.set_size(size.x, size.y * 0.8);
             list.set_position(0.0, size.y * 0.2, 0.0);
@@ -498,6 +500,17 @@ impl GuiComponent for BasicGameListView {
     }
     fn get_help_prompts(&mut self) -> Vec<HelpPrompt> {
         self.basic_get_help_prompts()
+    }
+    // Batocera: the mouse (I8)
+    fn on_action(&mut self, action: &str) -> bool {
+        SimpleGameListView::on_action(self, action)
+    }
+    fn help_prompt_action(&mut self, button: &str) -> bool {
+        self.simple_help_prompt_action(button)
+    }
+    /// `onMouseWheel`: the list's.
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.list.borrow_mut().on_mouse_wheel(delta)
     }
     fn get_help_style(&mut self) -> HelpStyle {
         i_game_list_view::get_help_style(&self.simple.theme, self.get_name())
