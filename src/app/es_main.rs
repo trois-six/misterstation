@@ -1056,14 +1056,18 @@ fn launch_startup_game(cmd: &CmdLine) {
         StartupGame::Command(command) => {
             // the controllers are known only if the input layer already
             // lists them (see `file_data::controllers`)
+            // (escaped for the quotes it is in, as at a launch: SEC-7)
             let command = if command.contains("%CONTROLLERSCONFIG%") {
-                command.replace(
-                    "%CONTROLLERSCONFIG%",
+                file_data::expand_startup_command(
+                    &command,
                     &controllers::configure_emulators("/tmp"),
                 )
             } else {
                 command
             };
+            if command.is_empty() {
+                return;
+            }
             log::info!("Launching the startup game: {command}");
             platform::run_system_command(&command);
         }

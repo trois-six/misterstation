@@ -1667,6 +1667,21 @@ impl FileData {
     pub fn set_startup_game(&self, on: bool) {
         if on {
             let command = self.startup_command();
+            // SEC-7: a line break in the path or the command would write
+            // lines of their own into `batocera.conf` (another command run
+            // at the next start); an empty command was refused
+            if command.is_empty()
+                || [command.as_str(), &self.path]
+                    .iter()
+                    .any(|s| s.contains(['\n', '\r']))
+            {
+                log::error!(
+                    "Startup game: {} cannot be launched at startup (its command is refused, \
+                     or it holds a line break)",
+                    self.path
+                );
+                return;
+            }
             system_conf::set(STARTUP_GAME_PATH_KEY, &self.path);
             system_conf::set(STARTUP_GAME_CMD_KEY, &command);
         } else if self.is_startup_game() {
@@ -1840,6 +1855,21 @@ pub const STARTUP_GAME_CMD_KEY: &str = "global.bootgame.cmd";
 /// command: `mister:<MGL or MRA path>`.
 pub const MISTER_STARTUP_PREFIX: &str = "mister:";
 
+/// The stored startup command at boot: its `%CONTROLLERSCONFIG%`
+/// replaced by `controllers` (the players' arguments, known then),
+/// escaped for the quoting it is in as at a launch ([`expand_command`]);
+/// empty when refused.
+///
+/// Batocera bug fixed (SEC-7): replaced as plain text, the arguments
+/// (a pad's name, from its USB or Bluetooth device) ran commands inside
+/// the template's quotes, and a copy of the placeholder inside a game's
+/// name was replaced too.
+pub fn expand_startup_command(command: &str, controllers: &str) -> String {
+    expand_command(command, |key, quoting| {
+        (key == "CONTROLLERSCONFIG").then(|| as_bare(controllers.to_owned(), quoting))
+    })
+}
+
 /// STOP LAUNCHING THIS GAME AT STARTUP. The caller saves the settings.
 pub fn clear_startup_game() {
     system_conf::set(STARTUP_GAME_PATH_KEY, "");
@@ -1881,13 +1911,14 @@ pub fn clear_startup_game() {
 /// `'` in a path, a `"$( )"`, a backquote, a comment, a `$'...'` or a
 /// here-document let a value run commands.
 ///
-/// A placeholder the shell would not read as text (after a here-document,
-/// nested backquotes, a `case` in a `$( )`, a backslash in a `$'...'`)
-/// refuses the whole command: an error is logged and the command is empty
-/// (the game does not launch).
+/// Fail closed: a placeholder after a construct the lexer does not model
+/// (a here-document, arithmetic, `let`, a `${...}` with quotes or a
+/// placeholder inside, `$"..."`, nested backquotes, a `case` in a `$( )`,
+/// a backslash in a `$'...'`) refuses the whole command: an error is
+/// logged and the command is empty (the game does not launch).
 ///
 /// Not covered: a template evaluating its own text again
-/// (`sh -c "emu '%ROM%'"`, `eval`) is read here as one shell reads it;
+/// (`sh -c "emu '%ROM%'"`, `su -c`, `ssh`) is read here as one shell reads it;
 /// the inner shell sees other quotes.
 pub fn expand_command(
     template: &str,
@@ -1926,7 +1957,7 @@ pub fn expand_command(
                 // the shell's state after the value: a raw value (or ES's
                 // `\'`) may open or close quotes, and the later
                 // placeholders are escaped for the state the shell is in
-                lexer.read(&text);
+                lexer.read_value(&text);
                 rest = &after[end + 1..];
             }
             None => {

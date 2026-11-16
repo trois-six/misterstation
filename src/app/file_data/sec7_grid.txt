@@ -1,0 +1,1574 @@
+# SEC-7 round 3 review harness (2026-11-16): one case per line, the template
+# then KEY=value fields separated by tabs ("*": every placeholder; ROM, STATE:
+# paths; PAD: a controller name for %CONTROLLERSCONFIG% at boot).
+# Escapes: \\ \n \t \r
+emu $((%GAMENAME% + 1))	*=$(touch ran)
+emu "$((%GAMENAME% + 1))"	*=$(touch ran)
+emu $((%OPTION% * 2))	*=$(touch ran)
+emu --scale=$((%OPTION% * 2))	*=1)) $(touch ran) $((1
+emu $((%STATE_ARGS%))	STATE=/s/$(touch ran)
+emu "$$(%GAMENAME%)"	*=$(touch ran)
+emu "${X:-"%GAMENAME%"}"	*=$(touch ran)
+emu "${X:-"%ROM%"}"	ROM=/r/$(touch ran).zip
+emu "$\\\n(echo %GAMENAME%)"	*=x;touch ran
+emu $\\\n(echo %GAMENAME%)	*=x;touch ran
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x\nEOF\ntouch ran\n#
+emu <<EOF\n%GAMENAME%\nEOF	*=x\nEOF\ntouch ran\n#
+emu "$(echo ${x:-(}) %GAMENAME%"	*=$(touch ran)
+emu "${ echo %GAMENAME%; }"	*=x;touch ran
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=';touch ran;#
+emu "${x#'%GAMENAME%'}" %BASENAME%	BASENAME=';touch ran;#	GAMENAME=x'
+emu "$(e\\\ncho %GAMENAME%)"	*=x;touch ran
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x;touch ran
+emu "`echo \\"%GAMENAME%\\"`"	*=";touch ran;"
+emu "`echo \\"%GAMENAME%\\"`"	*=$(touch ran)
+emu $((%OPTION% * 2))	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $((%OPTION% * 2))	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $((%OPTION% * 2))	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $((%OPTION% * 2))	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $((%OPTION% * 2))	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $((%OPTION% * 2))	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $((%OPTION% * 2))	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $((%OPTION% * 2))	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $((%OPTION% * 2))	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $((%OPTION% * 2))	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $((%OPTION% * 2))	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $((%OPTION% * 2))	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $((%OPTION% * 2))	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $((%OPTION% * 2))	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$((%OPTION% + 1))"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$((%OPTION% + 1))"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$((%OPTION% + 1))"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$((%OPTION% + 1))"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$((%OPTION% + 1))"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$((%OPTION% + 1))"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$((%OPTION% + 1))"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$((%OPTION% + 1))"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$((%OPTION% + 1))"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$((%OPTION% + 1))"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$((%OPTION% + 1))"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$((%OPTION% + 1))"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$((%OPTION% + 1))"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$((%OPTION% + 1))"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $((%GAMENAME% + 1))	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $((%GAMENAME% + 1))	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $((%GAMENAME% + 1))	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $((%GAMENAME% + 1))	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $((%GAMENAME% + 1))	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $((%GAMENAME% + 1))	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $((%GAMENAME% + 1))	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $((%GAMENAME% + 1))	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $((%GAMENAME% + 1))	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $((%GAMENAME% + 1))	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $((%GAMENAME% + 1))	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $((%GAMENAME% + 1))	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $((%GAMENAME% + 1))	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $((%GAMENAME% + 1))	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $(( %BASENAME% ))	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $(( %BASENAME% ))	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $(( %BASENAME% ))	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $(( %BASENAME% ))	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $(( %BASENAME% ))	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $(( %BASENAME% ))	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $(( %BASENAME% ))	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $(( %BASENAME% ))	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $(( %BASENAME% ))	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $(( %BASENAME% ))	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $(( %BASENAME% ))	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $(( %BASENAME% ))	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $(( %BASENAME% ))	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $(( %BASENAME% ))	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $(( %ROM_RAW% ))	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $(( %ROM_RAW% ))	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $(( %ROM_RAW% ))	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $(( %ROM_RAW% ))	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $(( %ROM_RAW% ))	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $(( %ROM_RAW% ))	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $(( %ROM_RAW% ))	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $(( %ROM_RAW% ))	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $(( %ROM_RAW% ))	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $(( %ROM_RAW% ))	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $(( %ROM_RAW% ))	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $(( %ROM_RAW% ))	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $(( %ROM_RAW% ))	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $(( %ROM_RAW% ))	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $((%STATE_ARGS%))	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $((%STATE_ARGS%))	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $((%STATE_ARGS%))	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $((%STATE_ARGS%))	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $((%STATE_ARGS%))	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $((%STATE_ARGS%))	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $((%STATE_ARGS%))	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $((%STATE_ARGS%))	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $((%STATE_ARGS%))	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $((%STATE_ARGS%))	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $((%STATE_ARGS%))	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $((%STATE_ARGS%))	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $((%STATE_ARGS%))	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $((%STATE_ARGS%))	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu --x=$[%OPTION%]	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu --x=$[%OPTION%]	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu --x=$[%OPTION%]	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu --x=$[%OPTION%]	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu --x=$[%OPTION%]	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu --x=$[%OPTION%]	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu --x=$[%OPTION%]	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu --x=$[%OPTION%]	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu --x=$[%OPTION%]	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu --x=$[%OPTION%]	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu --x=$[%OPTION%]	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu --x=$[%OPTION%]	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu --x=$[%OPTION%]	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu --x=$[%OPTION%]	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+[[ %OPTION% -eq 1 ]] && emu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+[[ %OPTION% -eq 1 ]] && emu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+[[ %OPTION% -eq 1 ]] && emu	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+[[ %OPTION% -eq 1 ]] && emu	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+[[ %OPTION% -eq 1 ]] && emu	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+[[ %OPTION% -eq 1 ]] && emu	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+[[ %OPTION% -eq 1 ]] && emu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+[[ %OPTION% -eq 1 ]] && emu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+[[ %OPTION% -eq 1 ]] && emu	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+[[ %OPTION% -eq 1 ]] && emu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+[[ %OPTION% -eq 1 ]] && emu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+[[ %OPTION% -eq 1 ]] && emu	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+[[ %OPTION% -eq 1 ]] && emu	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+[[ %OPTION% -eq 1 ]] && emu	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+(( %OPTION% )) && emu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+(( %OPTION% )) && emu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+(( %OPTION% )) && emu	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+(( %OPTION% )) && emu	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+(( %OPTION% )) && emu	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+(( %OPTION% )) && emu	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+(( %OPTION% )) && emu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+(( %OPTION% )) && emu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+(( %OPTION% )) && emu	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+(( %OPTION% )) && emu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+(( %OPTION% )) && emu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+(( %OPTION% )) && emu	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+(( %OPTION% )) && emu	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+(( %OPTION% )) && emu	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu ${HOME:%OPTION%}	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu ${HOME:%OPTION%}	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu ${HOME:%OPTION%}	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu ${HOME:%OPTION%}	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu ${HOME:%OPTION%}	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu ${HOME:%OPTION%}	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu ${HOME:%OPTION%}	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu ${HOME:%OPTION%}	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu ${HOME:%OPTION%}	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu ${HOME:%OPTION%}	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu ${HOME:%OPTION%}	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu ${HOME:%OPTION%}	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu ${HOME:%OPTION%}	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu ${HOME:%OPTION%}	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$$(%GAMENAME%)"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$$(%GAMENAME%)"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$$(%GAMENAME%)"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$$(%GAMENAME%)"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$$(%GAMENAME%)"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$$(%GAMENAME%)"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$$(%GAMENAME%)"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$$(%GAMENAME%)"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$$(%GAMENAME%)"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$$(%GAMENAME%)"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$$(%GAMENAME%)"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$$(%GAMENAME%)"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$$(%GAMENAME%)"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$$(%GAMENAME%)"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$$(%OPTION%)"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$$(%OPTION%)"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$$(%OPTION%)"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$$(%OPTION%)"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$$(%OPTION%)"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$$(%OPTION%)"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$$(%OPTION%)"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$$(%OPTION%)"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$$(%OPTION%)"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$$(%OPTION%)"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$$(%OPTION%)"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$$(%OPTION%)"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$$(%OPTION%)"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$$(%OPTION%)"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${X:-"%GAMENAME%"}"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${X:-"%GAMENAME%"}"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${X:-"%GAMENAME%"}"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${X:-"%GAMENAME%"}"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${X:-"%GAMENAME%"}"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${X:-"%GAMENAME%"}"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${X:-"%GAMENAME%"}"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${X:-"%GAMENAME%"}"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${X:-"%GAMENAME%"}"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${X:-"%GAMENAME%"}"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${X:-"%GAMENAME%"}"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${X:-"%GAMENAME%"}"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${X:-"%GAMENAME%"}"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${X:-"%GAMENAME%"}"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${X:-"%OPTION%"}"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${X:-"%OPTION%"}"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${X:-"%OPTION%"}"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${X:-"%OPTION%"}"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${X:-"%OPTION%"}"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${X:-"%OPTION%"}"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${X:-"%OPTION%"}"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${X:-"%OPTION%"}"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${X:-"%OPTION%"}"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${X:-"%OPTION%"}"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${X:-"%OPTION%"}"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${X:-"%OPTION%"}"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${X:-"%OPTION%"}"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${X:-"%OPTION%"}"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${X:-"%BASENAME%"}"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${X:-"%BASENAME%"}"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${X:-"%BASENAME%"}"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${X:-"%BASENAME%"}"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${X:-"%BASENAME%"}"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${X:-"%BASENAME%"}"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${X:-"%BASENAME%"}"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${X:-"%BASENAME%"}"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${X:-"%BASENAME%"}"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${X:-"%BASENAME%"}"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${X:-"%BASENAME%"}"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${X:-"%BASENAME%"}"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${X:-"%BASENAME%"}"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${X:-"%BASENAME%"}"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${X:-"%ROM%"}"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${X:-"%ROM%"}"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${X:-"%ROM%"}"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${X:-"%ROM%"}"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${X:-"%ROM%"}"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${X:-"%ROM%"}"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${X:-"%ROM%"}"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${X:-"%ROM%"}"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${X:-"%ROM%"}"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${X:-"%ROM%"}"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${X:-"%ROM%"}"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${X:-"%ROM%"}"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${X:-"%ROM%"}"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${X:-"%ROM%"}"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$(echo ${x:-(}) %OPTION%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$(echo ${x:-(}) %OPTION%"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${ echo %GAMENAME%; }"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${ echo %GAMENAME%; }"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${ echo %GAMENAME%; }"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${ echo %GAMENAME%; }"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${ echo %GAMENAME%; }"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${ echo %GAMENAME%; }"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${ echo %GAMENAME%; }"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${ echo %GAMENAME%; }"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${ echo %GAMENAME%; }"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${ echo %GAMENAME%; }"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${ echo %GAMENAME%; }"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${ echo %GAMENAME%; }"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${ echo %GAMENAME%; }"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${ echo %GAMENAME%; }"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${x#'%GAMENAME%'}" %GAMENAME%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${x#'%GAMENAME%'}" %BASENAME%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x#'%OPTION%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${x#'%OPTION%'}" %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${x#'%BASENAME%'}" %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${x#'%ROM%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x#'%ROM%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x#'%ROM%'}" %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${x#'%ROM%'}" %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${x#'%ROM%'}" %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${x#'%ROM%'}" %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${x#'%ROM%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x#'%ROM%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x#'%ROM%'}" %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${x#'%ROM%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x#'%ROM%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x#'%ROM%'}" %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${x#'%ROM%'}" %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${x#'%ROM%'}" %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "${x%%'%GAMENAME%'}" %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu ${x#"%GAMENAME%"} %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$\\\n(echo %GAMENAME%)"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$\\\n(echo %GAMENAME%)"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$\\\n(echo %GAMENAME%)"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$\\\n(echo %GAMENAME%)"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$\\\n(echo %GAMENAME%)"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$\\\n(echo %GAMENAME%)"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$\\\n(echo %GAMENAME%)"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$\\\n(echo %GAMENAME%)"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$\\\n(echo %GAMENAME%)"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$\\\n(echo %GAMENAME%)"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$\\\n(echo %GAMENAME%)"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$\\\n(echo %GAMENAME%)"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$\\\n(echo %GAMENAME%)"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$\\\n(echo %GAMENAME%)"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu <\\\n<EOF\n%GAMENAME%\nEOF	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$(ca\\\nse x in x) echo %GAMENAME%;; esac)"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $\\\n'%GAMENAME%'	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $\\\n'%GAMENAME%'	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $\\\n'%GAMENAME%'	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $\\\n'%GAMENAME%'	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $\\\n'%GAMENAME%'	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $\\\n'%GAMENAME%'	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $\\\n'%GAMENAME%'	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $\\\n'%GAMENAME%'	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $\\\n'%GAMENAME%'	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $\\\n'%GAMENAME%'	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $\\\n'%GAMENAME%'	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $\\\n'%GAMENAME%'	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $\\\n'%GAMENAME%'	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $\\\n'%GAMENAME%'	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $\\\n'%OPTION%'	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $\\\n'%OPTION%'	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $\\\n'%OPTION%'	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $\\\n'%OPTION%'	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $\\\n'%OPTION%'	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $\\\n'%OPTION%'	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $\\\n'%OPTION%'	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $\\\n'%OPTION%'	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $\\\n'%OPTION%'	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $\\\n'%OPTION%'	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $\\\n'%OPTION%'	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $\\\n'%OPTION%'	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $\\\n'%OPTION%'	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $\\\n'%OPTION%'	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu \\\n#%GAMENAME%\nemu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu \\\n#%GAMENAME%\nemu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu \\\n#%GAMENAME%\nemu	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu \\\n#%GAMENAME%\nemu	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu \\\n#%GAMENAME%\nemu	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu \\\n#%GAMENAME%\nemu	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu \\\n#%GAMENAME%\nemu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu \\\n#%GAMENAME%\nemu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu \\\n#%GAMENAME%\nemu	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu \\\n#%GAMENAME%\nemu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu \\\n#%GAMENAME%\nemu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu \\\n#%GAMENAME%\nemu	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu \\\n#%GAMENAME%\nemu	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu \\\n#%GAMENAME%\nemu	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu x\\\n #%GAMENAME%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu x\\\n #%GAMENAME%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu x\\\n #%GAMENAME%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu x\\\n #%GAMENAME%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu x\\\n #%GAMENAME%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu x\\\n #%GAMENAME%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu x\\\n #%GAMENAME%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu x\\\n #%GAMENAME%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu x\\\n #%GAMENAME%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu x\\\n #%GAMENAME%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu x\\\n #%GAMENAME%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu x\\\n #%GAMENAME%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu x\\\n #%GAMENAME%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu x\\\n #%GAMENAME%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "`echo \\"%GAMENAME%\\"`"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "`echo \\"%GAMENAME%\\"`"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu `echo '%GAMENAME%'`	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu `echo '%GAMENAME%'`	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu `echo '%GAMENAME%'`	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu `echo '%GAMENAME%'`	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu `echo '%GAMENAME%'`	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu `echo '%GAMENAME%'`	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu `echo '%GAMENAME%'`	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu `echo '%GAMENAME%'`	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu `echo '%GAMENAME%'`	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu `echo '%GAMENAME%'`	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu `echo '%GAMENAME%'`	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu `echo '%GAMENAME%'`	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu `echo '%GAMENAME%'`	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu `echo '%GAMENAME%'`	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "`echo '%GAMENAME%'`"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "`echo '%GAMENAME%'`"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "`echo '%GAMENAME%'`"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "`echo '%GAMENAME%'`"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "`echo '%GAMENAME%'`"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "`echo '%GAMENAME%'`"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "`echo '%GAMENAME%'`"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "`echo '%GAMENAME%'`"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "`echo '%GAMENAME%'`"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "`echo '%GAMENAME%'`"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "`echo '%GAMENAME%'`"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "`echo '%GAMENAME%'`"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "`echo '%GAMENAME%'`"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "`echo '%GAMENAME%'`"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu `echo "%GAMENAME%"` %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu `echo "%GAMENAME%"` %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "`echo %OPTION%`"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "`echo %OPTION%`"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "`echo %OPTION%`"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "`echo %OPTION%`"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "`echo %OPTION%`"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "`echo %OPTION%`"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "`echo %OPTION%`"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "`echo %OPTION%`"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "`echo %OPTION%`"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "`echo %OPTION%`"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "`echo %OPTION%`"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "`echo %OPTION%`"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "`echo %OPTION%`"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "`echo %OPTION%`"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu `echo \\'%GAMENAME%`	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu `echo \\'%GAMENAME%`	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu `echo \\'%GAMENAME%`	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu `echo \\'%GAMENAME%`	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu `echo \\'%GAMENAME%`	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu `echo \\'%GAMENAME%`	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu `echo \\'%GAMENAME%`	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu `echo \\'%GAMENAME%`	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu `echo \\'%GAMENAME%`	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu `echo \\'%GAMENAME%`	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu `echo \\'%GAMENAME%`	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu `echo \\'%GAMENAME%`	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu `echo \\'%GAMENAME%`	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu `echo \\'%GAMENAME%`	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu `# %GAMENAME%`	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu `# %GAMENAME%`	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu `# %GAMENAME%`	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu `# %GAMENAME%`	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu `# %GAMENAME%`	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu `# %GAMENAME%`	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu `# %GAMENAME%`	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu `# %GAMENAME%`	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu `# %GAMENAME%`	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu `# %GAMENAME%`	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu `# %GAMENAME%`	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu `# %GAMENAME%`	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu `# %GAMENAME%`	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu `# %GAMENAME%`	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$(# %GAMENAME%\n)"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$(# %GAMENAME%\n)"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$(# %GAMENAME%\n)"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$(# %GAMENAME%\n)"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$(# %GAMENAME%\n)"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$(# %GAMENAME%\n)"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$(# %GAMENAME%\n)"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$(# %GAMENAME%\n)"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$(# %GAMENAME%\n)"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$(# %GAMENAME%\n)"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$(# %GAMENAME%\n)"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$(# %GAMENAME%\n)"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$(# %GAMENAME%\n)"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$(# %GAMENAME%\n)"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $(echo '%GAMENAME%')	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $(echo '%GAMENAME%')	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $(echo '%GAMENAME%')	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $(echo '%GAMENAME%')	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $(echo '%GAMENAME%')	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $(echo '%GAMENAME%')	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $(echo '%GAMENAME%')	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $(echo '%GAMENAME%')	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $(echo '%GAMENAME%')	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $(echo '%GAMENAME%')	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $(echo '%GAMENAME%')	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $(echo '%GAMENAME%')	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $(echo '%GAMENAME%')	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $(echo '%GAMENAME%')	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$(echo "%GAMENAME%")"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$(echo "%GAMENAME%")"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$(echo "%GAMENAME%")"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$(echo "%GAMENAME%")"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$(echo "%GAMENAME%")"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$(echo "%GAMENAME%")"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$(echo "%GAMENAME%")"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$(echo "%GAMENAME%")"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$(echo "%GAMENAME%")"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$(echo "%GAMENAME%")"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$(echo "%GAMENAME%")"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$(echo "%GAMENAME%")"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$(echo "%GAMENAME%")"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$(echo "%GAMENAME%")"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $( (echo %GAMENAME%) )	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $( (echo %GAMENAME%) )	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $( (echo %GAMENAME%) )	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $( (echo %GAMENAME%) )	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $( (echo %GAMENAME%) )	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $( (echo %GAMENAME%) )	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $( (echo %GAMENAME%) )	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $( (echo %GAMENAME%) )	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $( (echo %GAMENAME%) )	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $( (echo %GAMENAME%) )	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $( (echo %GAMENAME%) )	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $( (echo %GAMENAME%) )	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $( (echo %GAMENAME%) )	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $( (echo %GAMENAME%) )	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $( ((1)) && echo %GAMENAME%)	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $( ((1)) && echo %GAMENAME%)	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $( ((1)) && echo %GAMENAME%)	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $( ((1)) && echo %GAMENAME%)	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $( ((1)) && echo %GAMENAME%)	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $( ((1)) && echo %GAMENAME%)	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $( ((1)) && echo %GAMENAME%)	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $( ((1)) && echo %GAMENAME%)	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $( ((1)) && echo %GAMENAME%)	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $( ((1)) && echo %GAMENAME%)	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $( ((1)) && echo %GAMENAME%)	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $( ((1)) && echo %GAMENAME%)	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $( ((1)) && echo %GAMENAME%)	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $( ((1)) && echo %GAMENAME%)	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $(echo <(echo %GAMENAME%))	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $(echo <(echo %GAMENAME%))	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $(echo <(echo %GAMENAME%))	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $(echo <(echo %GAMENAME%))	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $(echo <(echo %GAMENAME%))	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $(echo <(echo %GAMENAME%))	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $(echo <(echo %GAMENAME%))	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $(echo <(echo %GAMENAME%))	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $(echo <(echo %GAMENAME%))	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $(echo <(echo %GAMENAME%))	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $(echo <(echo %GAMENAME%))	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $(echo <(echo %GAMENAME%))	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $(echo <(echo %GAMENAME%))	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $(echo <(echo %GAMENAME%))	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu <(echo %GAMENAME%) "%GAMENAME%"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu x#%GAMENAME% %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu x#%GAMENAME% %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu x#%GAMENAME% %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu x#%GAMENAME% %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu x#%GAMENAME% %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu x#%GAMENAME% %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu x#%GAMENAME% %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu x#%GAMENAME% %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu x#%GAMENAME% %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu x#%GAMENAME% %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu x#%GAMENAME% %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu x#%GAMENAME% %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu x#%GAMENAME% %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu x#%GAMENAME% %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu ''#%GAMENAME% %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu ''#%GAMENAME% %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu ''#%GAMENAME% %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu ''#%GAMENAME% %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu ''#%GAMENAME% %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu ''#%GAMENAME% %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu ''#%GAMENAME% %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu ''#%GAMENAME% %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu ''#%GAMENAME% %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu ''#%GAMENAME% %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu ''#%GAMENAME% %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu ''#%GAMENAME% %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu ''#%GAMENAME% %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu ''#%GAMENAME% %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu %GAMENAME%#%GAMENAME% %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu %OPTION%#'%GAMENAME% %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu ;#%GAMENAME%\nemu %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu &&#%GAMENAME%\nemu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu &&#%GAMENAME%\nemu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu &&#%GAMENAME%\nemu	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu &&#%GAMENAME%\nemu	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu &&#%GAMENAME%\nemu	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu &&#%GAMENAME%\nemu	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu &&#%GAMENAME%\nemu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu &&#%GAMENAME%\nemu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu &&#%GAMENAME%\nemu	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu &&#%GAMENAME%\nemu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu &&#%GAMENAME%\nemu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu &&#%GAMENAME%\nemu	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu &&#%GAMENAME%\nemu	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu &&#%GAMENAME%\nemu	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu {#%GAMENAME%\n} %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu {#%GAMENAME%\n} %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu {#%GAMENAME%\n} %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu {#%GAMENAME%\n} %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu {#%GAMENAME%\n} %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu {#%GAMENAME%\n} %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu {#%GAMENAME%\n} %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu {#%GAMENAME%\n} %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu {#%GAMENAME%\n} %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu {#%GAMENAME%\n} %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu {#%GAMENAME%\n} %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu {#%GAMENAME%\n} %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu {#%GAMENAME%\n} %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu {#%GAMENAME%\n} %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $#%GAMENAME% %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $#%GAMENAME% %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $#%GAMENAME% %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $#%GAMENAME% %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $#%GAMENAME% %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $#%GAMENAME% %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $#%GAMENAME% %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $#%GAMENAME% %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $#%GAMENAME% %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $#%GAMENAME% %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $#%GAMENAME% %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $#%GAMENAME% %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $#%GAMENAME% %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $#%GAMENAME% %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu ${#}%GAMENAME% %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu ${#}%GAMENAME% %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu ${#}%GAMENAME% %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu ${#}%GAMENAME% %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu ${#}%GAMENAME% %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu ${#}%GAMENAME% %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu ${#}%GAMENAME% %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu ${#}%GAMENAME% %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu ${#}%GAMENAME% %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu ${#}%GAMENAME% %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu ${#}%GAMENAME% %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu ${#}%GAMENAME% %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu ${#}%GAMENAME% %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu ${#}%GAMENAME% %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $# %GAMENAME%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $# %GAMENAME%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $# %GAMENAME%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $# %GAMENAME%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $# %GAMENAME%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $# %GAMENAME%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $# %GAMENAME%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $# %GAMENAME%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $# %GAMENAME%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $# %GAMENAME%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $# %GAMENAME%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $# %GAMENAME%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $# %GAMENAME%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $# %GAMENAME%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $'%GAMENAME%'	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $'%GAMENAME%'	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $'%GAMENAME%'	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $'%GAMENAME%'	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $'%GAMENAME%'	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $'%GAMENAME%'	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $'%GAMENAME%'	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $'%GAMENAME%'	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $'%GAMENAME%'	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $'%GAMENAME%'	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $'%GAMENAME%'	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $'%GAMENAME%'	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $'%GAMENAME%'	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $'%GAMENAME%'	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $'%OPTION%' %GAMENAME%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $'%OPTION%' %GAMENAME%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $'%OPTION%' %GAMENAME%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $'%OPTION%' %GAMENAME%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $'%OPTION%' %GAMENAME%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $'%OPTION%' %GAMENAME%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $'%OPTION%' %GAMENAME%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $'%OPTION%' %GAMENAME%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $'%OPTION%' %GAMENAME%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $'%OPTION%' %GAMENAME%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $'%OPTION%' %GAMENAME%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $'%OPTION%' %GAMENAME%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $'%OPTION%' %GAMENAME%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $'%OPTION%' %GAMENAME%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $'a'%GAMENAME%'b'	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $'a'%GAMENAME%'b'	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $'a'%GAMENAME%'b'	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $'a'%GAMENAME%'b'	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $'a'%GAMENAME%'b'	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $'a'%GAMENAME%'b'	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $'a'%GAMENAME%'b'	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $'a'%GAMENAME%'b'	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $'a'%GAMENAME%'b'	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $'a'%GAMENAME%'b'	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $'a'%GAMENAME%'b'	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $'a'%GAMENAME%'b'	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $'a'%GAMENAME%'b'	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $'a'%GAMENAME%'b'	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "$'%GAMENAME%'" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$'%GAMENAME%'" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$'%GAMENAME%'" %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "$'%GAMENAME%'" %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "$'%GAMENAME%'" %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "$'%GAMENAME%'" %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "$'%GAMENAME%'" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$'%GAMENAME%'" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$'%GAMENAME%'" %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "$'%GAMENAME%'" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$'%GAMENAME%'" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$'%GAMENAME%'" %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "$'%GAMENAME%'" %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "$'%GAMENAME%'" %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $$'%GAMENAME%' %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $$'%GAMENAME%' %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $$'%GAMENAME%' %OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $$'%GAMENAME%' %OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $$'%GAMENAME%' %OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $$'%GAMENAME%' %OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $$'%GAMENAME%' %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $$'%GAMENAME%' %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $$'%GAMENAME%' %OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $$'%GAMENAME%' %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $$'%GAMENAME%' %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $$'%GAMENAME%' %OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $$'%GAMENAME%' %OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $$'%GAMENAME%' %OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu $"%GAMENAME%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $"%GAMENAME%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $"%GAMENAME%"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu $"%GAMENAME%"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu $"%GAMENAME%"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu $"%GAMENAME%"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu $"%GAMENAME%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $"%GAMENAME%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $"%GAMENAME%"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu $"%GAMENAME%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $"%GAMENAME%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $"%GAMENAME%"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu $"%GAMENAME%"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu $"%GAMENAME%"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+case %GAMENAME% in *) emu %OPTION%;; esac	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+for a in %GAMENAME%; do emu "$a"; done	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+for a in %GAMENAME%; do emu "$a"; done	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+for a in %GAMENAME%; do emu "$a"; done	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+for a in %GAMENAME%; do emu "$a"; done	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+for a in %GAMENAME%; do emu "$a"; done	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+for a in %GAMENAME%; do emu "$a"; done	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+for a in %GAMENAME%; do emu "$a"; done	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+for a in %GAMENAME%; do emu "$a"; done	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+for a in %GAMENAME%; do emu "$a"; done	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+for a in %GAMENAME%; do emu "$a"; done	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+for a in %GAMENAME%; do emu "$a"; done	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+for a in %GAMENAME%; do emu "$a"; done	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+for a in %GAMENAME%; do emu "$a"; done	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+for a in %GAMENAME%; do emu "$a"; done	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+{ emu %GAMENAME%; } && (emu '%OPTION%') || emu "%BASENAME%"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+f() { emu "$@"; }; f %GAMENAME% '%ROM%' "%OPTION%"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu %GAMENAME%%BASENAME%%OPTION%'%OPTION%'"%GAMENAME%"%ROM%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu '%GAMENAME%'"%GAMENAME%"%GAMENAME%'%BASENAME%'"%BASENAME%"%BASENAME%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu '%ROM%'"%ROM%"%ROM%%ROM_RAW%'%ROM_RAW%'"%ROM_RAW%"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "'%GAMENAME%'" '"%GAMENAME%"'	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu %GAMENAME%\\	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu %GAMENAME%\\	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu %GAMENAME%\\	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu %GAMENAME%\\	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu %GAMENAME%\\	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu %GAMENAME%\\	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu %GAMENAME%\\	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu %GAMENAME%\\	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu %GAMENAME%\\	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu %GAMENAME%\\	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu %GAMENAME%\\	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu %GAMENAME%\\	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu %GAMENAME%\\	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu %GAMENAME%\\	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu \\%OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu \\%OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu \\%OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu \\%OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu \\%OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu \\%OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu \\%OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu \\%OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu \\%OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu \\%OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu \\%OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu \\%OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu \\%OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu \\%OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "\\%OPTION%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "\\%OPTION%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "\\%OPTION%"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "\\%OPTION%"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "\\%OPTION%"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "\\%OPTION%"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "\\%OPTION%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "\\%OPTION%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "\\%OPTION%"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "\\%OPTION%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "\\%OPTION%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "\\%OPTION%"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "\\%OPTION%"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "\\%OPTION%"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu '\\'%OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu '\\'%OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu '\\'%OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu '\\'%OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu '\\'%OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu '\\'%OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu '\\'%OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu '\\'%OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu '\\'%OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu '\\'%OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu '\\'%OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu '\\'%OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu '\\'%OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu '\\'%OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu `\\%OPTION%`	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu `\\%OPTION%`	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu `\\%OPTION%`	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu `\\%OPTION%`	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu `\\%OPTION%`	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu `\\%OPTION%`	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu `\\%OPTION%`	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu `\\%OPTION%`	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu `\\%OPTION%`	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu `\\%OPTION%`	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu `\\%OPTION%`	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu `\\%OPTION%`	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu `\\%OPTION%`	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu `\\%OPTION%`	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "`\\%OPTION%`"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "`\\%OPTION%`"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "`\\%OPTION%`"	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu "`\\%OPTION%`"	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu "`\\%OPTION%`"	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu "`\\%OPTION%`"	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu "`\\%OPTION%`"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "`\\%OPTION%`"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "`\\%OPTION%`"	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu "`\\%OPTION%`"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "`\\%OPTION%`"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "`\\%OPTION%`"	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu "`\\%OPTION%`"	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu "`\\%OPTION%`"	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu %%OPTION%%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu %%OPTION%%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu %%OPTION%%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu %%OPTION%%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu %%OPTION%%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu %%OPTION%%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu %%OPTION%%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu %%OPTION%%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu %%OPTION%%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu %%OPTION%%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu %%OPTION%%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu %%OPTION%%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu %%OPTION%%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu %%OPTION%%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu %NOPE%OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu %NOPE%OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu %NOPE%OPTION%	*=x";touch ran;#	ROM=/r/x";touch ran;#.zip	STATE=/s/x";touch ran;#.state1
+emu %NOPE%OPTION%	*=x';touch ran;#	ROM=/r/x';touch ran;#.zip	STATE=/s/x';touch ran;#.state1
+emu %NOPE%OPTION%	*=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/`touch ran`.state1
+emu %NOPE%OPTION%	*=x\ntouch ran\n#	ROM=/r/x\ntouch ran\n#.zip	STATE=/s/x\ntouch ran\n#.state1
+emu %NOPE%OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu %NOPE%OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu %NOPE%OPTION%	*=x)';touch ran;#	ROM=/r/x)';touch ran;#.zip	STATE=/s/x)';touch ran;#.state1
+emu %NOPE%OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu %NOPE%OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu %NOPE%OPTION%	*=x\\	ROM=/r/x\\.zip	STATE=/s/x\\.state1
+emu %NOPE%OPTION%	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'.state1
+emu %NOPE%OPTION%	*=x\nEOF\ntouch ran\n#	ROM=/r/x\nEOF\ntouch ran\n#.zip	STATE=/s/x\nEOF\ntouch ran\n#.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:-$'%GAMENAME%'}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:-$'%OPTION%'}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:-$'%BASENAME%'}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "$(echo ${x:-)}) %OPTION%"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$(echo ${x:-)}) %OPTION%"	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "$(echo ${x:-)}) %OPTION%"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$(echo ${x:-)}) %OPTION%"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$(echo ${x:-)}) %OPTION%"	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "$(echo ${x:-)}) %OPTION%"	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "$(echo ${x:-)}) %OPTION%"	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "$(echo ${x:-)}) %OPTION%"	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "$(echo ${x:-)}) %OPTION%"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$(echo ${x:-)}) %OPTION%"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$(echo ${x:-)}) %OPTION%"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$(echo ${x:-)}) %OPTION%"	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "$(echo ${x:-)}) %OPTION%"	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "$((%GAMENAME% + 1))"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$((%GAMENAME% + 1))"	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "$((%GAMENAME% + 1))"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$((%GAMENAME% + 1))"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$((%GAMENAME% + 1))"	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "$((%GAMENAME% + 1))"	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "$((%GAMENAME% + 1))"	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "$((%GAMENAME% + 1))"	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "$((%GAMENAME% + 1))"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$((%GAMENAME% + 1))"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$((%GAMENAME% + 1))"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$((%GAMENAME% + 1))"	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "$((%GAMENAME% + 1))"	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu $((%BASENAME% + 1))	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $((%BASENAME% + 1))	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu $((%BASENAME% + 1))	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $((%BASENAME% + 1))	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $((%BASENAME% + 1))	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu $((%BASENAME% + 1))	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu $((%BASENAME% + 1))	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu $((%BASENAME% + 1))	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu $((%BASENAME% + 1))	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $((%BASENAME% + 1))	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $((%BASENAME% + 1))	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $((%BASENAME% + 1))	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu $((%BASENAME% + 1))	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+[[ %GAMENAME% -eq 1 ]] && emu	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+[[ %BASENAME% -eq 1 ]] && emu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+[[ %BASENAME% -eq 1 ]] && emu	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+[[ %BASENAME% -eq 1 ]] && emu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+[[ %BASENAME% -eq 1 ]] && emu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+[[ %BASENAME% -eq 1 ]] && emu	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+[[ %BASENAME% -eq 1 ]] && emu	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+[[ %BASENAME% -eq 1 ]] && emu	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+[[ %BASENAME% -eq 1 ]] && emu	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+[[ %BASENAME% -eq 1 ]] && emu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+[[ %BASENAME% -eq 1 ]] && emu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+[[ %BASENAME% -eq 1 ]] && emu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+[[ %BASENAME% -eq 1 ]] && emu	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+[[ %BASENAME% -eq 1 ]] && emu	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+[[ %ROM_RAW% -eq 1 ]] && emu	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+a[%GAMENAME%]=1; emu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+a[%GAMENAME%]=1; emu	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+a[%GAMENAME%]=1; emu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+a[%GAMENAME%]=1; emu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+a[%GAMENAME%]=1; emu	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+a[%GAMENAME%]=1; emu	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+a[%GAMENAME%]=1; emu	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+a[%GAMENAME%]=1; emu	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+a[%GAMENAME%]=1; emu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+a[%GAMENAME%]=1; emu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+a[%GAMENAME%]=1; emu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+a[%GAMENAME%]=1; emu	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+a[%GAMENAME%]=1; emu	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+let x=%GAMENAME%; emu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+let x=%GAMENAME%; emu	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+let x=%GAMENAME%; emu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+let x=%GAMENAME%; emu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+let x=%GAMENAME%; emu	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+let x=%GAMENAME%; emu	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+let x=%GAMENAME%; emu	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+let x=%GAMENAME%; emu	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+let x=%GAMENAME%; emu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+let x=%GAMENAME%; emu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+let x=%GAMENAME%; emu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+let x=%GAMENAME%; emu	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+let x=%GAMENAME%; emu	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu $((x[%GAMENAME%]))	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu $((x[%GAMENAME%]))	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu $((x[%GAMENAME%]))	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu $((x[%GAMENAME%]))	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu $((x[%GAMENAME%]))	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu $((x[%GAMENAME%]))	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu $((x[%GAMENAME%]))	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu $((x[%GAMENAME%]))	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu $((x[%GAMENAME%]))	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu $((x[%GAMENAME%]))	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu $((x[%GAMENAME%]))	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu $((x[%GAMENAME%]))	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu $((x[%GAMENAME%]))	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x:%GAMENAME%}"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:%GAMENAME%}"	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:%GAMENAME%}"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:%GAMENAME%}"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:%GAMENAME%}"	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:%GAMENAME%}"	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:%GAMENAME%}"	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:%GAMENAME%}"	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:%GAMENAME%}"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:%GAMENAME%}"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:%GAMENAME%}"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:%GAMENAME%}"	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:%GAMENAME%}"	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu ${x:%BASENAME%}	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu ${x:%BASENAME%}	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu ${x:%BASENAME%}	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu ${x:%BASENAME%}	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu ${x:%BASENAME%}	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu ${x:%BASENAME%}	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu ${x:%BASENAME%}	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu ${x:%BASENAME%}	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu ${x:%BASENAME%}	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu ${x:%BASENAME%}	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu ${x:%BASENAME%}	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu ${x:%BASENAME%}	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu ${x:%BASENAME%}	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+test %OPTION% -eq 1; emu	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+test %OPTION% -eq 1; emu	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+test %OPTION% -eq 1; emu	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+test %OPTION% -eq 1; emu	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+test %OPTION% -eq 1; emu	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+test %OPTION% -eq 1; emu	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+test %OPTION% -eq 1; emu	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+test %OPTION% -eq 1; emu	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+test %OPTION% -eq 1; emu	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+test %OPTION% -eq 1; emu	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+test %OPTION% -eq 1; emu	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+test %OPTION% -eq 1; emu	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+test %OPTION% -eq 1; emu	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x/'%GAMENAME%'/y}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x//'%OPTION%'/y}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x#"%GAMENAME%"}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x#"%OPTION%"}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x#"%OPTION%"}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x#"%OPTION%"}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x#"%OPTION%"}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x#"%OPTION%"}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x#"%OPTION%"}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x#"%OPTION%"}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x#"%OPTION%"}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x#"%OPTION%"}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x#"%OPTION%"}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x#"%OPTION%"}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x#"%OPTION%"}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x#"%OPTION%"}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu ${x#"%OPTION%"} %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu ${x#"%OPTION%"} %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu ${x#"%OPTION%"} %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu ${x#"%OPTION%"} %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu ${x#"%OPTION%"} %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu ${x#"%OPTION%"} %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu ${x#"%OPTION%"} %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu ${x#"%OPTION%"} %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu ${x#"%OPTION%"} %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu ${x#"%OPTION%"} %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu ${x#"%OPTION%"} %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu ${x#"%OPTION%"} %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu ${x#"%OPTION%"} %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu ${x:-'%GAMENAME%'} %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:-'%GAMENAME%'}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:-'%BASENAME%'}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x:-'%ROM%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:-'%ROM%'}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:-'%ROM%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:-'%ROM%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:-'%ROM%'}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:-'%ROM%'}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:-'%ROM%'}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:-'%ROM%'}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:-'%ROM%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:-'%ROM%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:-'%ROM%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:-'%ROM%'}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:-'%ROM%'}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:-\\'%GAMENAME%'}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:+'}'%GAMENAME%}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x-"$(echo '%GAMENAME%')"}"	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/$(touch ran).state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=x;touch ran	ROM=/r/x;touch ran.zip	STATE=/s/x;touch ran.state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=x;touch ran;#	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#.state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=a[$(touch ran)]	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)].state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=x'	ROM=/r/x'.zip	STATE=/s/x'.state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=x"	ROM=/r/x".zip	STATE=/s/x".state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=1));touch ran;: $((1	ROM=/r/1));touch ran;: $((1.zip	STATE=/s/1));touch ran;: $((1.state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=1)) ;touch ran; #	ROM=/r/1)) ;touch ran; #.zip	STATE=/s/1)) ;touch ran; #.state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=x}";touch ran;#	ROM=/r/x}";touch ran;#.zip	STATE=/s/x}";touch ran;#.state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=x)";touch ran;#	ROM=/r/x)";touch ran;#.zip	STATE=/s/x)";touch ran;#.state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=\\';touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/\\';touch ran;#.state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=';touch ran;#	ROM=/r/';touch ran;#.zip	STATE=/s/';touch ran;#.state1
+emu "${x-$(echo "%GAMENAME%")}" %OPTION%	*=x";touch ran;"	ROM=/r/x";touch ran;".zip	STATE=/s/x";touch ran;".state1
+emu "$(echo ${x:-)}) %GAMENAME%"	*=x;touch ran
+emu "$(echo ${x:-(}) %GAMENAME%"	*=x;touch ran
+emu "${x:-"'"}%GAMENAME%" %OPTION%	*=$(touch ran)
+emu %CONTROLLERSCONFIG% %ROM%	*=a	PAD=x;touch ran
+emu "%CONTROLLERSCONFIG%" %ROM%	*=a	PAD=x;touch ran
+emu '%CONTROLLERSCONFIG%' %ROM%	*=a	PAD=x';touch ran;'
+emu "%CONTROLLERSCONFIG%" %ROM%	*=a	PAD=Pad & touch ran
+emu "%GAMENAME%" %CONTROLLERSCONFIG%	*=x%CONTROLLERSCONFIG%	PAD=x;touch ran
+emu "%GAMENAME%" %CONTROLLERSCONFIG%	*=x%CONTROLLERSCONFIG%	PAD=Wireless Controller
+emu '%GAMENAME%' %CONTROLLERSCONFIG%	*=x%CONTROLLERSCONFIG%	PAD=Pad 'X' & touch ran
+emu "%CONTROLLERSCONFIG%" %ROM%	*=a
+emu "%CONTROLLERSCONFIG%" %ROM%	*=a	PAD=8BitDo SN30 Pro+
+emu --scale=$((%OPTION% * 2))	*=$(touch ran)
+emu "$((%OPTION% + 1))"	*=`touch ran`
+emu "${X:-"%OPTION%"}"	*=$(touch ran)
+emu "${x:-"'"}%GAMENAME%"	*=$(touch ran)
+emu "${x#'%OPTION%'}" %OPTION%	*=x}";touch ran;#
+emu "${x:-$'%OPTION%'}"	*=$(touch ran)
+emu "$$(%GAMENAME%)"	*=x;touch ran;#
+emu \\\n#%GAMENAME%\nemu	*=x\ntouch ran\n#
+emu "$(case\\\n x in x) echo %GAMENAME%;; esac)"	*=x;touch ran
+emu $\\\n'%GAMENAME%'	*=\\';touch ran;#
+(( %OPTION% )); emu	*=$(touch ran)
+emu $[%OPTION%]	*=$(touch ran)
+emu ${HOME:%OPTION%}	*=$(touch ran)
+[[ %OPTION% -eq 1 ]]; emu	*=a[$(touch ran)]
+let n=%GAMENAME%; emu	*=a[$(touch ran)]
+emu "%CONTROLLERSCONFIG%" %ROM%	*=a	PAD=x";touch ran;#
+emu "%GAMENAME%" %CONTROLLERSCONFIG%	*=x%CONTROLLERSCONFIG%	PAD=x;touch ran;#
+emu <<EOF\n%GAMENAME%\nEOF	*=x
+emu `echo \\`x\\` %GAMENAME%`	*=x
+emu "$(case x in x) echo %GAMENAME%;; esac)"	*=x
+emu $'a\\tb%GAMENAME%'	*=x

@@ -665,7 +665,7 @@ fn expand_with(template: &str, v: &str) -> String {
                 .to_command_line(),
                 q,
             ),
-            "OPTION" => as_bare(crate::core::scripting::shell_quote(v), q),
+            "OPTION" => as_bare(crate::app::custom_features::shell_quote(v).into_owned(), q),
             _ => return None,
         })
     })
@@ -859,6 +859,289 @@ fn values_reach_the_program_in_every_context() {
         expand_with("cat <<EOF\n100%\nEOF", "x"),
         "cat <<EOF\n100%\nEOF"
     );
+}
+
+/// The arguments of one controller named `name` (`%CONTROLLERSCONFIG%`).
+fn pad_arguments(name: &str) -> String {
+    controllers::command_line(&[Some(device(0, name, "g1", "/dev/input/event3"))])
+}
+
+/// The third review's harness (`sec7_grid.txt`, 1 570 cases: arithmetic,
+/// `${...}`, line continuations, `$$(`, `${ cmd; }`, the startup game's
+/// `%CONTROLLERSCONFIG%`, and the earlier rounds' templates x values),
+/// each placeholder escaped as `launch_command_in` does, and a startup
+/// command's `%CONTROLLERSCONFIG%` as at boot: through every POSIX shell,
+/// no value runs a command (a refused command is empty).
+#[test]
+fn the_review_harness_grid_runs_nothing() {
+    use crate::app::save_states::state::LaunchArgs;
+    fn unescape(s: &str) -> String {
+        let mut out = String::with_capacity(s.len());
+        let mut chars = s.chars();
+        while let Some(c) = chars.next() {
+            if c != '\\' {
+                out.push(c);
+                continue;
+            }
+            match chars.next() {
+                Some('n') => out.push('\n'),
+                Some('t') => out.push('\t'),
+                Some('r') => out.push('\r'),
+                Some(c) => out.push(c),
+                None => out.push('\\'),
+            }
+        }
+        out
+    }
+    let shells = posix_shells();
+    let dir = tempfile::tempdir().unwrap();
+    let mut cases = 0;
+    for line in include_str!("sec7_grid.txt").lines() {
+        if line.starts_with('#') || line.is_empty() {
+            continue;
+        }
+        let mut fields = line.split('\t');
+        let template = unescape(fields.next().unwrap());
+        let values: std::collections::HashMap<String, String> = fields
+            .map(|f| {
+                let (k, v) = f.split_once('=').unwrap();
+                (k.to_owned(), unescape(v))
+            })
+            .collect();
+        let get = |k: &str| {
+            values
+                .get(k)
+                .or_else(|| values.get("*"))
+                .cloned()
+                .unwrap_or_default()
+        };
+        let command = expand_command(&template, |k, q| {
+            Some(match k {
+                "GAMENAME" | "SYSTEMNAME" => format_command_line_argument(&get(k), q),
+                "BASENAME" => escape_basename(&get(k), q),
+                "ROM" if q == Quoting::Bare => file_system_util::get_escaped_path(&get("ROM")),
+                "ROM" => file_system_util::get_escaped_path_in(&get("ROM"), q),
+                "ROM_RAW" => escape_basename(&get("ROM"), q),
+                "STATE_ARGS" => as_bare(
+                    LaunchArgs {
+                        state_slot: Some(1),
+                        state_file: Some(get("STATE")),
+                        ..LaunchArgs::default()
+                    }
+                    .to_command_line(),
+                    q,
+                ),
+                "STATE_FILE" => as_bare(file_system_util::get_escaped_path(&get("STATE")), q),
+                "OPTION" => as_bare(
+                    crate::app::custom_features::shell_quote(&get("OPTION")).into_owned(),
+                    q,
+                ),
+                "SYSTEM" | "EMULATOR" | "CORE" => k.to_lowercase(),
+                "HOME" => "/home/u".to_owned(),
+                // the startup command keeps it for the boot
+                "CONTROLLERSCONFIG" if values.contains_key("PAD") => return None,
+                "CONTROLLERSCONFIG" => as_bare(pad_arguments("pad"), q),
+                _ => return None,
+            })
+        });
+        let command = match values.get("PAD") {
+            Some(pad) if !command.is_empty() => {
+                expand_startup_command(&command, &pad_arguments(pad))
+            }
+            _ => command,
+        };
+        for shell in &shells {
+            run_in(shell, &command, dir.path());
+            assert!(
+                !dir.path().join("ran").exists(),
+                "{shell:?}: {template:?} with {values:?} gave {command:?}"
+            );
+        }
+        cases += 1;
+    }
+    assert_eq!(cases, 1570);
+}
+
+/// The third review's classes: each refused (an empty command), or, for
+/// the forms the lexer follows, escaped for the shell's real context.
+#[test]
+fn the_third_review_exploits_are_refused_or_escaped() {
+    let refused = [
+        // 1: arithmetic
+        "emu --scale=$((%OPTION% * 2))",
+        "emu \"$((%OPTION% + 1))\"",
+        "emu $[%OPTION%]",
+        "(( %OPTION% )); emu",
+        "[[ %OPTION% -eq 1 ]]; emu",
+        "let n=%GAMENAME%; emu",
+        "emu ${HOME:%OPTION%}",
+        // 2: ${...} with quotes or a placeholder
+        "emu \"${X:-\"%OPTION%\"}\"",
+        "emu \"${x:-\"'\"}%GAMENAME%\"",
+        "emu \"${x#'%OPTION%'}\" %OPTION%",
+        "emu \"${x:-$'%OPTION%'}\"",
+        "emu ${x:-%GAMENAME%}",
+        // 3: line continuations hiding a refused form
+        "emu <\\\n<EOF\n%GAMENAME%\nEOF",
+        "emu \"$(ca\\\nse x in x) echo %GAMENAME%;; esac)\"",
+        "emu \"$(case\\\n x in x) echo %GAMENAME%;; esac)\"",
+        "emu $\\\n'\\a' %GAMENAME%",
+        // 5: bash's ${ cmd; }
+        "emu \"${ echo %GAMENAME%; }\"",
+        "emu \"${| echo %GAMENAME%; }\"",
+        // bash's $"..."
+        "emu $\"%GAMENAME%\"",
+        // 4: `$$(`, `$${` (bash reads an expansion there)
+        "emu \"$$(%GAMENAME%)\"",
+        "emu $${x} %GAMENAME%",
+        // bash evaluating a value as a variable name's subscript, or as a
+        // command line again
+        "printf -v %GAMENAME% x; emu",
+        "test -v %GAMENAME%; emu",
+        "[ -v %GAMENAME% ]; emu",
+        "read %GAMENAME% < /dev/null; emu",
+        "a[%GAMENAME%]=1 emu",
+        "a[\"%GAMENAME%\"]=1 emu",
+        "a[$(echo %GAMENAME%)]=1 emu",
+        "eval emu %GAMENAME%",
+        "trap \"emu %GAMENAME%\" EXIT",
+    ];
+    for template in refused {
+        assert_eq!(expand_with(template, "x"), "", "{template:?}");
+    }
+    // followed: the shells' own reading
+    let dir = tempfile::tempdir().unwrap();
+    let name = "x;touch ran";
+    for (template, expected) in [
+        // the `(` inside `${...}` is not a `$( )`'s
+        (
+            "printf '[%s]' \"$(echo ${x:-(}) %GAMENAME%\"",
+            "[( x;touch ran]",
+        ),
+        // `$$` is the PID
+        (
+            "printf '[%s]' \"$$x-%GAMENAME%\" | tr -d 0-9",
+            "[x-x;touch ran]",
+        ),
+        // a line continuation removed before the line is read
+        (
+            "printf '[%s]' \"$\\\n(printf %s %GAMENAME%)\"",
+            "[x;touch ran]",
+        ),
+        ("printf '[%s]' \\\n#%GAMENAME%\n", "[]"),
+        (
+            "printf '[%s]' %GAMENAME%\\\n%GAMENAME%",
+            "[x;touch ranx;touch ran]",
+        ),
+        // the plain default-value idiom
+        (
+            "printf '[%s]' \"${X:-default}\" %GAMENAME%",
+            "[default][x;touch ran]",
+        ),
+    ] {
+        for shell in posix_shells() {
+            let command = expand_with(template, name);
+            assert!(!command.is_empty(), "{template:?}");
+            let output = run_in(shell, &command, dir.path());
+            assert_eq!(
+                String::from_utf8(output.stdout).unwrap(),
+                expected,
+                "{shell:?} {command:?}"
+            );
+            assert!(!dir.path().join("ran").exists(), "{shell:?} {command:?}");
+        }
+    }
+    // a game named after a keyword is not one of the template's
+    assert_eq!(
+        expand_with("emu %GAMENAME% %ROM%", "local"),
+        "emu local /r/local.zip"
+    );
+    // the same words used otherwise are not refused
+    assert_eq!(expand_with("emu -v %ROM%", "a"), "emu -v /r/a.zip");
+    assert_eq!(
+        expand_with("[ -f %ROM% ] && emu %ROM%", "a"),
+        "[ -f /r/a.zip ] && emu /r/a.zip"
+    );
+    assert_eq!(expand_with("emu --x[1] %GAMENAME%", "a"), "emu --x[1] a");
+}
+
+/// SEC-7 (third review, 7): the startup game's `%CONTROLLERSCONFIG%` is
+/// expanded at boot for the quotes it is in, and a copy of it inside a
+/// game's name too: a pad's name never runs a command.
+#[test]
+fn the_startup_controllers_are_escaped_for_their_context() {
+    let dir = tempfile::tempdir().unwrap();
+    for (template, name, pad) in [
+        ("emu \"%CONTROLLERSCONFIG%\" %ROM%", "a", "x\";touch ran;#"),
+        ("emu '%CONTROLLERSCONFIG%' %ROM%", "a", "x';touch ran;'"),
+        (
+            "emu \"%GAMENAME%\" %CONTROLLERSCONFIG%",
+            "x%CONTROLLERSCONFIG%",
+            "x;touch ran;#",
+        ),
+    ] {
+        // the stored command keeps the placeholder
+        let stored = expand_command(template, |k, q| match k {
+            "GAMENAME" => Some(format_command_line_argument(name, q)),
+            "ROM" => Some(file_system_util::get_escaped_path("/r/a.zip")),
+            _ => None,
+        });
+        let command = expand_startup_command(&stored, &pad_arguments(pad));
+        assert!(command.contains("-p1name"), "{command:?}");
+        for shell in posix_shells() {
+            run_in(shell, &command, dir.path());
+            assert!(!dir.path().join("ran").exists(), "{shell:?} {command:?}");
+        }
+    }
+    // the arguments as before, bare
+    assert_eq!(
+        expand_startup_command("emu %CONTROLLERSCONFIG% /r/a.zip", "-p1index 0"),
+        "emu -p1index 0 /r/a.zip"
+    );
+}
+
+/// The templates RetroPie, Batocera and MiSTer ship (and ES's own
+/// examples) expand as before, nothing refused.
+#[test]
+fn shipped_templates_are_not_refused() {
+    for (template, expected) in [
+        (
+            "/opt/retropie/supplementary/runcommand/runcommand.sh 0 _SYS_ nes %ROM%",
+            "/opt/retropie/supplementary/runcommand/runcommand.sh 0 _SYS_ nes /r/Sonic\\ \\(USA\\).zip",
+        ),
+        (
+            "emulatorlauncher %CONTROLLERSCONFIG% -system %SYSTEM% -rom %ROM% \
+             -gameinfoxml %GAMEINFOXML% -systemname %SYSTEMNAME%",
+            "emulatorlauncher %CONTROLLERSCONFIG% -system %SYSTEM% -rom /r/Sonic\\ \\(USA\\).zip \
+             -gameinfoxml %GAMEINFOXML% -systemname %SYSTEMNAME%",
+        ),
+        (
+            "steam steam://rungameid/$(tail %ROM%)",
+            "steam steam://rungameid/$(tail /r/Sonic\\ \\(USA\\).zip)",
+        ),
+        (
+            "ppsspp --fullscreen --escape-exit \"%ROM_RAW%\"",
+            "ppsspp --fullscreen --escape-exit \"/r/Sonic (USA).zip\"",
+        ),
+        (
+            "retroarch -L ~/cores/libretro-fceumm.so %ROM%",
+            "retroarch -L ~/cores/libretro-fceumm.so /r/Sonic\\ \\(USA\\).zip",
+        ),
+        (
+            "myemu %OPTION% %ROM%",
+            "myemu 'Sonic (USA)' /r/Sonic\\ \\(USA\\).zip",
+        ),
+        (
+            "emu \"${HOME}/x\" \"${X:-default}\" %ROM% \"%BASENAME%\"",
+            "emu \"${HOME}/x\" \"${X:-default}\" /r/Sonic\\ \\(USA\\).zip \"Sonic (USA)\"",
+        ),
+    ] {
+        assert_eq!(
+            expand_with(template, "Sonic (USA)"),
+            expected,
+            "{template:?}"
+        );
+    }
 }
 
 /// SEC-7: a ROM whose name holds a newline or a tab is launched with its
