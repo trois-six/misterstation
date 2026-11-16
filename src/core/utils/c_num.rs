@@ -161,7 +161,10 @@ pub fn atoi(s: &str) -> i32 {
         i += 1;
     }
     let value = if negative { -value } else { value }.clamp(min, max);
-    value as c_long as i32
+    // `c_long` is `i32` on 32-bit targets: the cast is needed on 64-bit ones
+    #[allow(clippy::unnecessary_cast)]
+    let value = value as c_long as i32;
+    value
 }
 
 /// The target type of a conversion.

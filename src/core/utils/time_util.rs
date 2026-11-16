@@ -1032,6 +1032,8 @@ fn strftime_into(out: &mut Out, format: &[u8], tm: &libc::tm) -> Option<()> {
             }
             b'z' => {
                 if tm.tm_isdst >= 0 {
+                    // `c_long` is `i32` on 32-bit targets
+                    #[allow(clippy::unnecessary_cast)]
                     let mut diff = tm.tm_gmtoff as i32;
                     if diff < 0 {
                         out.add(&spec, 1, |buf| buf.push(b'-'))?;
