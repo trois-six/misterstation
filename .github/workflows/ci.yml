@@ -1,0 +1,90 @@
+# Light CI of pull requests (`just ci`, plus `just docs`).
+#
+# Budget: GitHub Free, 2,000 runner minutes a month for the account's
+# private repositories, 2-vCPU Linux runners. The integrator runs the whole
+# verification list locally (`just verify`) before every push to main, so
+# this is a safety net for pull requests, kept under 5 minutes of wall
+# time with about a minute left for the cheap regression guards to come
+# (`just guard`): rustfmt, the unsafe allow-list and clippy of the default build
+# (every target type-checked, nothing linked or run). The test suite, the
+# ARM targets and the optional features run in the release workflow.
+# Minutes per run and per month: docs/development.md ("Continuous
+# integration").
+#
+# A pull request that changes only docs/ or markdown files runs the
+# documentation check alone.
+name: ci
+
+on:
+  pull_request:
+  # Never on a push to main: the integrator pushes there ~25 times a day,
+  # each push verified locally first (`just verify`). By hand on main, the
+  # same run saves the dependency cache every pull request restores
+  # (caches saved by a pull request are visible to it alone): run it after
+  # a Cargo.lock or toolchain change, and when a week passed without a
+  # pull request (GitHub evicts caches unused for 7 days).
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+env:
+  CARGO_TERM_COLOR: always
+  JUST_VERSION: "1.40.0"
+
+jobs:
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      code: ${{ steps.filter.outputs.code }}
+    steps:
+      # pull requests: the changed files come from the API, no checkout
+      - uses: actions/checkout@v4
+        if: github.event_name != 'pull_request'
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!docs/**'
+              - '!**/*.md'
+
+  docs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - run: just docs
+
+  light:
+    needs: changes
+    if: needs.changes.outputs.code == 'true' || github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      # Dependencies only (the crate itself is always rechecked); saved by
+      # a manual run on main, restored by every pull request.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: light
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: just ci

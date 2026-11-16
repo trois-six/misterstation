@@ -1,0 +1,284 @@
+# Complete CI of a release: the whole verification list of CLAUDE.md
+# (`just verify-host`, `just verify-armv7`, `just verify-aarch64`, as
+# parallel jobs), the optional features (`just verify-features`), the MSRV
+# (`just msrv`), the compositor ABI fixture against the menu core
+# (`just abi-fixture`), then the release binaries and tarballs
+# (`just build-mister`, `just build-pi`, `just package-mister`,
+# `just package-pi`).
+#
+# On a version tag: a draft GitHub release with both tarballs, published
+# by hand after a board test. Run by hand (workflow_dispatch) on any
+# branch: the same checks, the tarballs kept as workflow artifacts.
+#
+# The menu core (misterstation-menu.rbf) is built on the owner's PC (no
+# Quartus in CI) and attached to a misterstation-menu release; this
+# workflow downloads it from that release when the secret MENU_REPO_TOKEN
+# (a fine-grained token with "Contents: read" on misterstation-menu, both
+# repositories being private) is set, and checks the ABI fixture against
+# the same tag. Without the secret the tarball ships without the menu core
+# (install.sh keeps the installed one) and the fixture check is skipped,
+# with a warning.
+#
+# Budget (GitHub Free, 2-vCPU runners): about 200 runner minutes per
+# release, estimated; see docs/development.md ("Continuous integration").
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      menu_tag:
+        description: "misterstation-menu release tag to take the menu core from (default: its latest release)"
+        required: false
+        default: ""
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  JUST_VERSION: "1.40.0"
+  ZIG_VERSION: "0.17.1"
+  CARGO_ZIGBUILD_VERSION: "0.24.1"
+  # Debian/Ubuntu packages of the host tests (docs/development.md): the
+  # D-Bus, 7z and CJK tests must run (MISTERSTATION_TESTS_REQUIRE).
+  HOST_TEST_PACKAGES: >-
+    pkg-config cmake g++ libsdl2-dev dbus-daemon fonts-droid-fallback p7zip-full p7zip
+    libfreeimage-dev libfreetype-dev libcurl4-openssl-dev rapidjson-dev
+    libasound2-dev libgl1-mesa-dev libvlc-dev xvfb
+
+jobs:
+  # The test suite with the strict ES reference comparison: the host half
+  # of the verification list.
+  host:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - name: System packages
+        run: |
+          sudo apt-get update
+          # shellcheck disable=SC2086 # a list of package names
+          sudo apt-get install -y --no-install-recommends $HOST_TEST_PACKAGES
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-host
+      # The pinned ES, pugixml, carbon and FreeType builds.
+      - uses: actions/cache@v4
+        with:
+          path: target/es-reference
+          key: es-reference-${{ hashFiles('scripts/build-es-reference.sh', 'tools/es-reference/**', 'Cargo.lock') }}
+      - run: just es-reference
+      - run: just verify-host
+
+  # DE10-Nano: armv7 clippy, the tests under qemu-arm with the shipped
+  # features, then the release binary.
+  armv7:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: armv7-unknown-linux-musleabihf
+          components: clippy
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-zigbuild@${{ env.CARGO_ZIGBUILD_VERSION }}
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-user qemu-user-binfmt make llvm curl \
+            dbus-daemon p7zip-full p7zip
+          # python-zig, as on the development machine (pipx: the system Python is
+          # externally managed)
+          pipx install "ziglang==$ZIG_VERSION"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-armv7
+      - uses: actions/cache@v4
+        with:
+          path: target/ffmpeg/armv7-unknown-linux-musleabihf
+          key: ffmpeg-armv7-${{ hashFiles('scripts/build-ffmpeg.sh') }}-zig${{ env.ZIG_VERSION }}
+      # release binaries embed the commit (build.rs; the justfile's default
+      # is a fixed `verify`)
+      - run: echo "MISTERSTATION_GIT_SHA=${GITHUB_SHA::7}" >>"$GITHUB_ENV"
+      - run: just verify-armv7
+      - run: just build-mister
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-armv7
+          path: target/armv7-unknown-linux-musleabihf/release/misterstation
+          retention-days: 7
+
+  # Raspberry Pi: aarch64 clippy, the tests under qemu-aarch64, then the
+  # release binary.
+  aarch64:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-gnu
+          components: clippy
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-zigbuild@${{ env.CARGO_ZIGBUILD_VERSION }}
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends qemu-user qemu-user-binfmt libc6-arm64-cross \
+            make llvm curl dbus-daemon p7zip-full p7zip
+          # python-zig, as on the development machine (pipx: the system Python is
+          # externally managed)
+          pipx install "ziglang==$ZIG_VERSION"
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-aarch64
+      - uses: actions/cache@v4
+        with:
+          path: target/ffmpeg/aarch64-unknown-linux-gnu
+          key: ffmpeg-aarch64-${{ hashFiles('scripts/build-ffmpeg.sh') }}-zig${{ env.ZIG_VERSION }}
+      # release binaries embed the commit (build.rs; the justfile's default
+      # is a fixed `verify`)
+      - run: echo "MISTERSTATION_GIT_SHA=${GITHUB_SHA::7}" >>"$GITHUB_ENV"
+      - run: just verify-aarch64
+      - run: just build-pi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: binary-aarch64
+          path: target/aarch64-unknown-linux-gnu/release/misterstation
+          retention-days: 7
+
+  # Every optional feature: clippy, and the library tests with GL and
+  # Vulkan on Mesa (llvmpipe, lavapipe) under Xvfb.
+  features:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - name: System packages
+        run: |
+          sudo apt-get update
+          # shellcheck disable=SC2086 # a list of package names
+          sudo apt-get install -y --no-install-recommends $HOST_TEST_PACKAGES \
+            vlc-plugin-base libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
+            libcec-dev glslc spirv-tools mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers \
+            libgl1-mesa-dri
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-features
+      - run: xvfb-run -a just verify-features
+
+  # Cargo.toml's rust-version.
+  msrv:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: release-msrv
+          workspaces: ". -> target/msrv"
+      - run: just msrv
+
+  # The menu core of the release and the ABI fixture against its model.
+  menu:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.MENU_REPO_TOKEN }}
+      MENU_TAG: ${{ inputs.menu_tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - name: Menu core release
+        id: release
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::MENU_REPO_TOKEN is not set: no menu core in the tarball, no ABI fixture check"
+            exit 0
+          fi
+          tag=${MENU_TAG:-$(gh release view -R "$GITHUB_REPOSITORY_OWNER/misterstation-menu" --json tagName -q .tagName)}
+          echo "tag=$tag" >>"$GITHUB_OUTPUT"
+          gh release download "$tag" -R "$GITHUB_REPOSITORY_OWNER/misterstation-menu" -D menu-core \
+            -p misterstation-menu.rbf -p misterstation-menu.rbf.sha256
+          (cd menu-core && sha256sum -c misterstation-menu.rbf.sha256)
+      - uses: actions/checkout@v4
+        if: steps.release.outputs.tag != ''
+        with:
+          repository: ${{ github.repository_owner }}/misterstation-menu
+          ref: ${{ steps.release.outputs.tag }}
+          token: ${{ secrets.MENU_REPO_TOKEN }}
+          path: misterstation-menu
+      - if: steps.release.outputs.tag != ''
+        run: just abi-fixture misterstation-menu
+      - if: steps.release.outputs.tag != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: menu-core
+          path: menu-core/misterstation-menu.rbf
+          retention-days: 7
+
+  package:
+    needs: [host, armv7, aarch64, features, msrv, menu]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: extractions/setup-just@v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Tarballs
+        run: |
+          version=$(git describe --tags --always)
+          rbf=$(ls artifacts/menu-core/misterstation-menu.rbf 2>/dev/null || true)
+          just package-mister "$rbf" "$version" artifacts/binary-armv7/misterstation
+          just package-pi "$version" artifacts/binary-aarch64/misterstation
+          ls -l dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release
+          path: dist/
+          retention-days: 14
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" --draft --generate-notes dist/*
