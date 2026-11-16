@@ -216,6 +216,33 @@ fn the_queue_ignore_forever_and_ignore_this_time() {
     stop();
 }
 
+/// Batocera bug fixed (Q-6): a full reload deletes the box shown without
+/// a button; the queue goes on instead of waiting for the session's end.
+#[test]
+fn a_box_removed_without_an_answer_goes_on_with_the_queue() {
+    let _env = batocera();
+    on_event(MERGE);
+    on_event("REQUEST_MERGE:sdc1:Generic Drive:8G:/media/sdc1:X");
+    assert!(top_message().unwrap().starts_with("GAME DRIVE DETECTED"));
+    // what `delete_guis_above_view_controller` does
+    window::remove_gui(window::peek_gui_id().unwrap());
+    assert!(is_processing());
+    pump();
+    assert!(top_message().unwrap().contains("DEVICE: sdc1"));
+    // an answered box goes on once only
+    on_event("REQUEST_MERGE:sdd1:Other Drive:8G:/media/sdd1:Y");
+    press_button("NO, IGNORE THIS TIME");
+    pump();
+    assert!(top_message().unwrap().contains("DEVICE: sdd1"));
+    assert!(is_processing());
+    press_button("NO, IGNORE THIS TIME");
+    pump();
+    assert!(top_message().is_none());
+    assert!(idle());
+    assert!(runner::take_commands().is_empty());
+    stop();
+}
+
 #[test]
 fn format_and_merge_after_are_you_sure() {
     let _env = batocera();

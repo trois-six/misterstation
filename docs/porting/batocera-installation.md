@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -631,6 +631,15 @@ thread):
 * Batocera bug fixed: the mount point, disk and id came from the request
   and were put between double quotes in the shell command; they are
   quoted for the shell (`api_system::shell_quote`).
+* Batocera bug fixed (Q-6, 2026-11-16): a full reload of the game lists
+  while a box is shown (`reloadAllGames` deletes every window,
+  `ViewController.cpp:1363-1376` of Batocera 43, from the web API's
+  `/reloadgames` or a menu) removed the box without a button, so
+  `isProcessing` stayed set and every later request waited for the rest
+  of the session. A box closed without an answer goes on with the queue
+  (a close hook, checked after the event: a button closes its box before
+  calling its function); on MiSTer too
+  (`a_box_removed_without_an_answer_goes_on_with_the_queue`).
 * Differences: a trailing line break of the body is ignored (as
   `/launch`'s); an empty body answers Batocera's `400` "400 bad request -
   body is missing" in plain text, an accepted line `200` "OK". Outside a

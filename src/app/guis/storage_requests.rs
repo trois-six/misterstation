@@ -31,13 +31,13 @@
 //! Free when unused: nothing exists until the first request (no thread,
 //! no state); the actions run on short-lived threads, as Batocera's.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::app::api_system;
-use crate::core::gui_component;
+use crate::core::gui_component::{self, GuiComponent};
 use crate::core::guis::gui_msg_box::{GuiMsgBox, MsgBoxFunc};
 use crate::core::locale::tr;
 use crate::core::{system_conf, window};
@@ -337,12 +337,42 @@ fn in_background<T: Send + 'static>(
     }
 }
 
+/// Shows a box of the queue.
+///
+/// Batocera bug fixed: a full reload of the game lists
+/// (`reloadAllGames`, from the web API or a menu) deletes every window,
+/// this box included, without a button: `isProcessing` stayed set and
+/// every later request waited for the rest of the session. A box closed
+/// without an answer goes on with the queue.
 fn push_box(text: &str, buttons: [(&str, Option<MsgBoxFunc>); 3], back: Option<usize>) {
+    let answered = Rc::new(Cell::new(false));
+    let answer = |f: Option<MsgBoxFunc>| -> Option<MsgBoxFunc> {
+        let answered = answered.clone();
+        f.map(|f| -> MsgBoxFunc {
+            Rc::new(move || {
+                answered.set(true);
+                f();
+            })
+        })
+    };
     let [(n1, f1), (n2, f2), (n3, f3)] = buttons;
-    let mut msg = GuiMsgBox::new_ex(text, n1, f1, n2, f2, n3, f3);
+    let mut msg = GuiMsgBox::new_ex(text, n1, answer(f1), n2, answer(f2), n3, answer(f3));
     if let Some(index) = back {
         msg.set_back_button(index);
     }
+    // a button closes the box before it calls its function: the check
+    // waits for the end of the event
+    window::set_close_hook(
+        msg.id(),
+        Rc::new(move || {
+            let answered = answered.clone();
+            window::defer(move || {
+                if !answered.get() {
+                    process_next();
+                }
+            });
+        }),
+    );
     window::push_gui(gui_component::make(msg));
 }
 
