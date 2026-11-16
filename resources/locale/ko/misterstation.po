@@ -590,6 +590,9 @@ msgstr "장치를 검색 중..."
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "이 게임에 사용할 NFC 태그 작성"
 
@@ -3382,6 +3385,73 @@ msgstr "LED 활성화"
 msgid "LED BRIGHTNESS"
 msgstr "LED 밝기"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "게임 시작 시 자동 저장/불러오기"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr "게임 실행 시 최근 상태저장을 불러오고 종료 시 상태저장합니다."
+
+msgid "SHADER SET"
+msgstr "셰이더 설정"
+
+msgid "VIDEO FILTER"
+msgstr "비디오 필터"
+
+msgid "DECORATIONS"
+msgstr "꾸미기"
+
+msgid "COLORIZATION"
+msgstr "채색"
+
+msgid "FULL BOOT"
+msgstr "완전한 부팅"
+
+msgid "EMULATED WIIMOTES"
+msgstr "위모트 에뮬레이트"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "화면 레이아웃 변경"
+
+msgid "LARGE SCREEN"
+msgstr "큰 화면"
+
+msgid "SIDE BY SIDE"
+msgstr "나란히"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "내부 해상도"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "베젤 늘리기 (4K & 울트라 와이드)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "컨트롤러 오버레이 표시"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "시스템 컨트롤러"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "커스텀 .PNG 이미지"
+
+msgid "OVERLAY CORNER"
+msgstr "오버레이 코너"
+
+msgid "NORTH WEST"
+msgstr "↖"
+
+msgid "NORTH EAST"
+msgstr "↗"
+
+msgid "SOUTH EAST"
+msgstr "↘"
+
+msgid "SOUTH WEST"
+msgstr "↙"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "커스텀 .PNG 이미지 경로"
+
 msgid "IP ADDRESS"
 msgstr "IP 주소"
 
@@ -3415,20 +3485,8 @@ msgstr "WIFI 활성화됨"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI 구성 오류"
 
-msgid "SHADER SET"
-msgstr "셰이더 설정"
-
-msgid "VIDEO FILTER"
-msgstr "비디오 필터"
-
-msgid "DECORATIONS"
-msgstr "꾸미기"
-
 msgid "DECORATION SET"
 msgstr "꾸미기 설정"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "베젤 늘리기 (4K & 울트라 와이드)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "베젤 위에 컨트롤러 매핑 각인 표시"
@@ -3436,29 +3494,11 @@ msgstr "베젤 위에 컨트롤러 매핑 각인 표시"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "베젤 위에 겹쳐진 이미지 표시합니다."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "시스템 컨트롤러"
-
 msgid "CUSTOM IMAGE"
 msgstr "커스텀 이미지"
 
 msgid "TATTOO CORNER"
 msgstr "컨트롤러 매핑 각인 코너"
-
-msgid "NORTH WEST"
-msgstr "↖"
-
-msgid "NORTH EAST"
-msgstr "↗"
-
-msgid "SOUTH EAST"
-msgstr "↘"
-
-msgid "SOUTH WEST"
-msgstr "↙"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "커스텀 .PNG 이미지 경로"
 
 msgid "RESIZE TATTOO"
 msgstr "컨트롤러 매핑 각인 크기조절"

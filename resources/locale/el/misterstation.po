@@ -2271,6 +2271,51 @@ msgstr "ΕΞΟΔΟΣ ΒΙΝΤΕΟ"
 msgid "ROTATION"
 msgstr "ΠΕΡΙΣΤΡΟΦΗ"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "ΑΥΤΟΜΑΤΗ ΑΠΟΘΗΚΕΥΣΗ/ΦΟΡΤΩΣΗ"
+
+msgid "SHADER SET"
+msgstr "ΟΡΙΣΜΟΣ ΣΚΙΑΣΕΩΝ"
+
+msgid "DECORATIONS"
+msgstr "ΔΙΑΚΟΣΜΗΣΕΙΣ"
+
+msgid "COLORIZATION"
+msgstr "ΧΡΩΜΑΤΙΣΜΟΣ"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "ΑΛΛΑΓΗ ΣΧΕΔΙΟΥ ΟΘΟΝΗΣ"
+
+msgid "LARGE SCREEN"
+msgstr "ΜΕΓΑΛΗ ΟΘΟΝΗ"
+
+msgid "SIDE BY SIDE"
+msgstr "ΔιΠΛΑ-ΔιΠΛΑ"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "ΕΣΩΤΕΡΙΚΗ ΑΝΑΛΥΣΗ"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ΕΠΕΚΤΑΣΗ ΠΕΡΙΘΟΡΙΩΝ (4K & ULTRAWIDE)"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "ΕΛΕΓΚΤΕΣ ΣΥΣΤΗΜΑΤΟΣ"
+
+msgid "NORTH WEST"
+msgstr "ΒΟΡΕΙΟΔΥΤΙΚΑ"
+
+msgid "NORTH EAST"
+msgstr "ΒΟΡΕΙΟΑΝΑΤΟΛΙΚΑ"
+
+msgid "SOUTH EAST"
+msgstr "ΝΟΤΙΟΑΝΑΤΟΛΙΚΑ"
+
+msgid "SOUTH WEST"
+msgstr "ΝΟΤΙΟΔΥΤΙΚΑ"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ΠΡΟΣΑΡΜΟΣΜΕΝH ΔΙΑΔΡΟΜΗ ΕΙΚΟΝΑΣ .PNG"
+
 msgid "IP ADDRESS"
 msgstr "ΔΙΕΥΘΥΝΣΗ IP"
 
@@ -2301,35 +2346,8 @@ msgstr "ΑΣΥΡΜΑΤΗΣ ΣΥΝΔΕΣΗ ΕΝΕΡΓΟΠΟΙΗΘΗΚΕ"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "ΣΦΑΛΜΑ ΔΙΜΟΡΦΩΣΗΣ ΑΣΥΡΜΑΤΗΣ ΣΥΝΔΕΣΗΣ"
 
-msgid "SHADER SET"
-msgstr "ΟΡΙΣΜΟΣ ΣΚΙΑΣΕΩΝ"
-
-msgid "DECORATIONS"
-msgstr "ΔΙΑΚΟΣΜΗΣΕΙΣ"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ΕΠΕΚΤΑΣΗ ΠΕΡΙΘΟΡΙΩΝ (4K & ULTRAWIDE)"
-
-msgid "SYSTEM CONTROLLERS"
-msgstr "ΕΛΕΓΚΤΕΣ ΣΥΣΤΗΜΑΤΟΣ"
-
 msgid "CUSTOM IMAGE"
 msgstr "ΠΡΟΣΑΡΜΟΣΜΕΝH ΕΙΚΟΝΑ"
-
-msgid "NORTH WEST"
-msgstr "ΒΟΡΕΙΟΔΥΤΙΚΑ"
-
-msgid "NORTH EAST"
-msgstr "ΒΟΡΕΙΟΑΝΑΤΟΛΙΚΑ"
-
-msgid "SOUTH EAST"
-msgstr "ΝΟΤΙΟΑΝΑΤΟΛΙΚΑ"
-
-msgid "SOUTH WEST"
-msgstr "ΝΟΤΙΟΔΥΤΙΚΑ"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "ΠΡΟΣΑΡΜΟΣΜΕΝH ΔΙΑΔΡΟΜΗ ΕΙΚΟΝΑΣ .PNG"
 
 msgid "RESIZE TATTOO"
 msgstr "ΑΛΛΑΓΗ ΜΕΓΕΘΟΥΣ ΤΑΤΤΟΟ"

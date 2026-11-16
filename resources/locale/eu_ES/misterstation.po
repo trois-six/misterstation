@@ -539,6 +539,9 @@ msgstr "BLUETOOTH-a BILATZEN"
 msgid "Searching for devices..."
 msgstr "Gailuak bilatzen..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "IDATZI NFC ETIKETA BAT JOKO HONENTZAT"
 
@@ -3016,6 +3019,74 @@ msgstr "GAITU LEDA"
 msgid "LED BRIGHTNESS"
 msgstr "LEDAREN DISTIRA"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTO GORDE/KARGATU"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Kargatu azken gordetze egoera jokoa abiaraztean eta gorde jokutik irtetean."
+
+msgid "SHADER SET"
+msgstr "EZARRI SHADER-AK"
+
+msgid "VIDEO FILTER"
+msgstr "BIDEO FILTROAK"
+
+msgid "DECORATIONS"
+msgstr "DEKORAZIOAK"
+
+msgid "COLORIZATION"
+msgstr "KOLOREZTATZEA"
+
+msgid "FULL BOOT"
+msgstr "BERRABIARAZTE OSOA"
+
+msgid "EMULATED WIIMOTES"
+msgstr "WIIMOTE EMULATUAK"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "ALDATU PANTAILAREN ANTOLAMENDUA"
+
+msgid "LARGE SCREEN"
+msgstr "PANTAILA HANDIA"
+
+msgid "SIDE BY SIDE"
+msgstr "BATA BESTEAREN ONDOAN"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "BARNE BEREIZMENA"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "LUZATU BEZEL-AK (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "ERAKUTSI KONTROLATZAILEEK KAPAK"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SISTEMAREN KONTROLAGAILUAK"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "NEURRIRA EGINIKO .PNG IRUDIA"
+
+msgid "OVERLAY CORNER"
+msgstr "KAPA IZKINAK"
+
+msgid "NORTH WEST"
+msgstr "IPAR MENDEBALDEA"
+
+msgid "NORTH EAST"
+msgstr "IPAR EKIALDEA"
+
+msgid "SOUTH EAST"
+msgstr "HEGO EKIALDEA"
+
+msgid "SOUTH WEST"
+msgstr "HEGO MENDEBALDEA"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "NEURRIRA EZARRITAKO .PNG IRUDI BIDEA"
+
 msgid "IP ADDRESS"
 msgstr "IP HELBIDEA"
 
@@ -3046,20 +3117,8 @@ msgstr "WIFI-a AKTIBATUTA"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI KONFIGURAZIO ERROREA"
 
-msgid "SHADER SET"
-msgstr "EZARRI SHADER-AK"
-
-msgid "VIDEO FILTER"
-msgstr "BIDEO FILTROAK"
-
-msgid "DECORATIONS"
-msgstr "DEKORAZIOAK"
-
 msgid "DECORATION SET"
 msgstr "DEKORAZIOA"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "LUZATU BEZEL-AK (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "ERAKUTSI TATUAIA BEZEL-AREN GAINEAN"
@@ -3067,29 +3126,11 @@ msgstr "ERAKUTSI TATUAIA BEZEL-AREN GAINEAN"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Erakutsi irudi bat bezel-aren gainean ezarrita"
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "SISTEMAREN KONTROLAGAILUAK"
-
 msgid "CUSTOM IMAGE"
 msgstr "NEURRIRA EZARRITAKO IRUDIA"
 
 msgid "TATTOO CORNER"
 msgstr "TATUAI GUNEA"
-
-msgid "NORTH WEST"
-msgstr "IPAR MENDEBALDEA"
-
-msgid "NORTH EAST"
-msgstr "IPAR EKIALDEA"
-
-msgid "SOUTH EAST"
-msgstr "HEGO EKIALDEA"
-
-msgid "SOUTH WEST"
-msgstr "HEGO MENDEBALDEA"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "NEURRIRA EZARRITAKO .PNG IRUDI BIDEA"
 
 msgid "RESIZE TATTOO"
 msgstr "TATUAIAREN TAMAINA BERREZARRI"

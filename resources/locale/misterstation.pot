@@ -527,6 +527,9 @@ msgstr ""
 msgid "ZAPAROO"
 msgstr ""
 
+msgid "NFC"
+msgstr ""
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr ""
 
@@ -3241,6 +3244,73 @@ msgstr ""
 msgid "LED BRIGHTNESS"
 msgstr ""
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr ""
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+
+msgid "SHADER SET"
+msgstr ""
+
+msgid "VIDEO FILTER"
+msgstr ""
+
+msgid "DECORATIONS"
+msgstr ""
+
+msgid "COLORIZATION"
+msgstr ""
+
+msgid "FULL BOOT"
+msgstr ""
+
+msgid "EMULATED WIIMOTES"
+msgstr ""
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr ""
+
+msgid "LARGE SCREEN"
+msgstr ""
+
+msgid "SIDE BY SIDE"
+msgstr ""
+
+msgid "INTERNAL RESOLUTION"
+msgstr ""
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr ""
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr ""
+
+msgid "SYSTEM CONTROLLERS"
+msgstr ""
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr ""
+
+msgid "OVERLAY CORNER"
+msgstr ""
+
+msgid "NORTH WEST"
+msgstr ""
+
+msgid "NORTH EAST"
+msgstr ""
+
+msgid "SOUTH EAST"
+msgstr ""
+
+msgid "SOUTH WEST"
+msgstr ""
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr ""
+
 msgid "IP ADDRESS"
 msgstr ""
 
@@ -3274,19 +3344,7 @@ msgstr ""
 msgid "WIFI CONFIGURATION ERROR"
 msgstr ""
 
-msgid "SHADER SET"
-msgstr ""
-
-msgid "VIDEO FILTER"
-msgstr ""
-
-msgid "DECORATIONS"
-msgstr ""
-
 msgid "DECORATION SET"
-msgstr ""
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
 msgstr ""
 
 msgid "SHOW TATTOO OVER BEZEL"
@@ -3295,28 +3353,10 @@ msgstr ""
 msgid "Show an image overlaid on top of the bezel."
 msgstr ""
 
-msgid "SYSTEM CONTROLLERS"
-msgstr ""
-
 msgid "CUSTOM IMAGE"
 msgstr ""
 
 msgid "TATTOO CORNER"
-msgstr ""
-
-msgid "NORTH WEST"
-msgstr ""
-
-msgid "NORTH EAST"
-msgstr ""
-
-msgid "SOUTH EAST"
-msgstr ""
-
-msgid "SOUTH WEST"
-msgstr ""
-
-msgid "CUSTOM .PNG IMAGE PATH"
 msgstr ""
 
 msgid "RESIZE TATTOO"

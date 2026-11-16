@@ -536,6 +536,9 @@ msgstr "Prehľadávam Bluetooth"
 msgid "Searching for devices..."
 msgstr "Hľadám zariadenia..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "Zapísať NFC značku pre túto hru"
 
@@ -2989,6 +2992,74 @@ msgstr "Povoliť LED"
 msgid "LED BRIGHTNESS"
 msgstr "LED jasnosť"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "Automaticky uložiť/načítať pri spustení hry"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Načítať najnovší uložený stav pri spustení hry a uložiť stav pri ukočení hry."
+
+msgid "SHADER SET"
+msgstr "Sada shaderov"
+
+msgid "VIDEO FILTER"
+msgstr "Video filter"
+
+msgid "DECORATIONS"
+msgstr "Dekorácie"
+
+msgid "COLORIZATION"
+msgstr "Zafarbenie"
+
+msgid "FULL BOOT"
+msgstr "Plné spustenie"
+
+msgid "EMULATED WIIMOTES"
+msgstr "Emulované wiimotes"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "Zmeniť rozloženie obrazovky"
+
+msgid "LARGE SCREEN"
+msgstr "Veľká obrazovka"
+
+msgid "SIDE BY SIDE"
+msgstr "Strana po strane"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "Vnútorné rozlíšenie"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "Roztiahnuť okraje (4K a ultrawide)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "Zobraziť prekrytia ovládačov"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "Systémové ovládače"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "Vlastný .png súbor"
+
+msgid "OVERLAY CORNER"
+msgstr "Roh prekrytia"
+
+msgid "NORTH WEST"
+msgstr "Severozápad"
+
+msgid "NORTH EAST"
+msgstr "Severovýchod"
+
+msgid "SOUTH EAST"
+msgstr "Juhovýchod"
+
+msgid "SOUTH WEST"
+msgstr "Juhozápad"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "Vlastná cesta k .png obrázku"
+
 msgid "IP ADDRESS"
 msgstr "IP adresa"
 
@@ -3022,20 +3093,8 @@ msgstr "Wi-Fi povolené"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "Chyba konfigurácie Wi-Fi"
 
-msgid "SHADER SET"
-msgstr "Sada shaderov"
-
-msgid "VIDEO FILTER"
-msgstr "Video filter"
-
-msgid "DECORATIONS"
-msgstr "Dekorácie"
-
 msgid "DECORATION SET"
 msgstr "Sada dekorácií"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "Roztiahnuť okraje (4K a ultrawide)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "Zobraziť tetovanie nad obrubou"
@@ -3043,29 +3102,11 @@ msgstr "Zobraziť tetovanie nad obrubou"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Zobraziť obrázok prekrytý v hornej časti rámu."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "Systémové ovládače"
-
 msgid "CUSTOM IMAGE"
 msgstr "Vlastný obraz"
 
 msgid "TATTOO CORNER"
 msgstr "Tetovací kútik"
-
-msgid "NORTH WEST"
-msgstr "Severozápad"
-
-msgid "NORTH EAST"
-msgstr "Severovýchod"
-
-msgid "SOUTH EAST"
-msgstr "Juhovýchod"
-
-msgid "SOUTH WEST"
-msgstr "Juhozápad"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "Vlastná cesta k .png obrázku"
 
 msgid "RESIZE TATTOO"
 msgstr "Zmeniť tetovanie"

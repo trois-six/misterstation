@@ -543,6 +543,9 @@ msgstr "SE SCANEAZĂ BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Se caută dispozitive..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SCRIE UN TAG NFC PENTRU ACEST JOC"
 
@@ -3020,6 +3023,74 @@ msgstr "ACTIVEAZĂ LED"
 msgid "LED BRIGHTNESS"
 msgstr "LUMINOZITATE LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "SALVEAZĂ/ÎNCARCĂ AUTOMAT LA LANSARE"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Încarcă ultima stare salvată la lansarea jocului și salvează starea la închiderea acestuia."
+
+msgid "SHADER SET"
+msgstr "PACHET SHADERE"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRU VIDEO"
+
+msgid "DECORATIONS"
+msgstr "RAME"
+
+msgid "COLORIZATION"
+msgstr "COLORIZARE"
+
+msgid "FULL BOOT"
+msgstr "BOOT-ARE COMPLETĂ"
+
+msgid "EMULATED WIIMOTES"
+msgstr "TELECOMENZI WII EMULATE"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "SCHIMBĂ DISPUNEREA ECRANULUI"
+
+msgid "LARGE SCREEN"
+msgstr "ECRAN MARE"
+
+msgid "SIDE BY SIDE"
+msgstr "UNUL LÂNGĂ ALTUL"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "REZOLUȚIA INTERNĂ"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ÎNTINDE RAMELE (4K ȘI ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "AFIȘEAZĂ GHIDUL CONTROLERULUI"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "CONTROLERE SISTEM"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "IMAGINE PERSONALIZATĂ .PNG"
+
+msgid "OVERLAY CORNER"
+msgstr "COLȚUL RAMELOR"
+
+msgid "NORTH WEST"
+msgstr "NORD VEST"
+
+msgid "NORTH EAST"
+msgstr "NORD EST"
+
+msgid "SOUTH EAST"
+msgstr "SUD EST"
+
+msgid "SOUTH WEST"
+msgstr "SUD VEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "CALE IMAGINE PERSONALIZATĂ .PNG"
+
 msgid "IP ADDRESS"
 msgstr "ADRESĂ IP"
 
@@ -3053,20 +3124,8 @@ msgstr "WIFI ACTIVAT"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "EROARE DE CONFIGURARE WIFI"
 
-msgid "SHADER SET"
-msgstr "PACHET SHADERE"
-
-msgid "VIDEO FILTER"
-msgstr "FILTRU VIDEO"
-
-msgid "DECORATIONS"
-msgstr "RAME"
-
 msgid "DECORATION SET"
 msgstr "PACHET DE RAME"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ÎNTINDE RAMELE (4K ȘI ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "AFIȘEAZĂ TATUAJ PESTE RAMĂ"
@@ -3074,29 +3133,11 @@ msgstr "AFIȘEAZĂ TATUAJ PESTE RAMĂ"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Afișează o imagine suprapusă peste ramă."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "CONTROLERE SISTEM"
-
 msgid "CUSTOM IMAGE"
 msgstr "IMAGINE PERSONALIZATĂ"
 
 msgid "TATTOO CORNER"
 msgstr "POZIȚIA TATUAJELOR"
-
-msgid "NORTH WEST"
-msgstr "NORD VEST"
-
-msgid "NORTH EAST"
-msgstr "NORD EST"
-
-msgid "SOUTH EAST"
-msgstr "SUD EST"
-
-msgid "SOUTH WEST"
-msgstr "SUD VEST"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "CALE IMAGINE PERSONALIZATĂ .PNG"
 
 msgid "RESIZE TATTOO"
 msgstr "REDIMENSIONEAZĂ TATUAJUL"

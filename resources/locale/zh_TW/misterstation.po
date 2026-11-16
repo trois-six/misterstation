@@ -2644,6 +2644,73 @@ msgstr "LED硬體"
 msgid "LED BRIGHTNESS"
 msgstr "LED亮度"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "遊戲啟動時自動儲存/讀取"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr "在遊戲啟動時載入最近的即時存檔，並在離開遊戲時儲存即時存檔。"
+
+msgid "SHADER SET"
+msgstr "著色器設定集"
+
+msgid "VIDEO FILTER"
+msgstr "影片篩選"
+
+msgid "DECORATIONS"
+msgstr "裝飾框"
+
+msgid "COLORIZATION"
+msgstr "著色"
+
+msgid "FULL BOOT"
+msgstr "完全開機"
+
+msgid "EMULATED WIIMOTES"
+msgstr "模擬 WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "變更螢幕排版"
+
+msgid "LARGE SCREEN"
+msgstr "大螢幕"
+
+msgid "SIDE BY SIDE"
+msgstr "並排"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "內部解析度"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "延展框體 (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "顯示遊戲控制器覆層"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "遊戲平台控制器"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "自訂 .PNG 圖片"
+
+msgid "OVERLAY CORNER"
+msgstr "覆層邊角"
+
+msgid "NORTH WEST"
+msgstr "西北"
+
+msgid "NORTH EAST"
+msgstr "東北"
+
+msgid "SOUTH EAST"
+msgstr "東南"
+
+msgid "SOUTH WEST"
+msgstr "西南"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "自訂 .PNG 圖片路徑"
+
 msgid "IP ADDRESS"
 msgstr "IP 位址"
 
@@ -2674,20 +2741,8 @@ msgstr "已啟用 WIFI 無線網路"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI 無線網路設定錯誤"
 
-msgid "SHADER SET"
-msgstr "著色器設定集"
-
-msgid "VIDEO FILTER"
-msgstr "影片篩選"
-
-msgid "DECORATIONS"
-msgstr "裝飾框"
-
 msgid "DECORATION SET"
 msgstr "裝飾框集"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "延展框體 (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "在框體上方顯示彩繪"
@@ -2695,29 +2750,11 @@ msgstr "在框體上方顯示彩繪"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "在框體頂部覆蓋影像。"
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "遊戲平台控制器"
-
 msgid "CUSTOM IMAGE"
 msgstr "自訂影像"
 
 msgid "TATTOO CORNER"
 msgstr "彩繪邊角"
-
-msgid "NORTH WEST"
-msgstr "西北"
-
-msgid "NORTH EAST"
-msgstr "東北"
-
-msgid "SOUTH EAST"
-msgstr "東南"
-
-msgid "SOUTH WEST"
-msgstr "西南"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "自訂 .PNG 圖片路徑"
 
 msgid "RESIZE TATTOO"
 msgstr "調整彩繪大小"

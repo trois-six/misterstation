@@ -538,6 +538,9 @@ msgstr "BLUETOOTH KERESÉS"
 msgid "Searching for devices..."
 msgstr "Kontrollerek keresése..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ÍRJ EGY NFC TAGET ENNEK A JÁTÉKNAK"
 
@@ -2976,6 +2979,74 @@ msgstr "LED ENGEDÉLYEZÉS"
 msgid "LED BRIGHTNESS"
 msgstr "LED FÉNYERŐ"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTO MENTÉS/TÖLTÉS"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Töltse be a legújabb mentési állapotot a játék indításakor, és mentse az állapotot a játékból való kilépéskor."
+
+msgid "SHADER SET"
+msgstr "SHADER VÁLASZTÁS"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEO SZŰRŐ"
+
+msgid "DECORATIONS"
+msgstr "DEKORÁCIÓ"
+
+msgid "COLORIZATION"
+msgstr "SZÍNEZET"
+
+msgid "FULL BOOT"
+msgstr "TELJES BOOT"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMULÁLT WIIMOTE"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "KÉPERNYŐ ELRENDEZÉS ÁTÁLLÍTÁSA"
+
+msgid "LARGE SCREEN"
+msgstr "NAGY KÉPERNYŐ"
+
+msgid "SIDE BY SIDE"
+msgstr "EGYMÁS MELLETT"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "BELSŐ FELBONTÁS"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "KERET NYÚJTÁS (4K és ULTRASZÉLES)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "VEZÉRLŐÁTFEDÉSEK MEGJELENÍTÉSE"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "RENDSZERVEZÉRLŐK"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "EGYÉNI .PNG KÉP"
+
+msgid "OVERLAY CORNER"
+msgstr "FEDŐ SAROK"
+
+msgid "NORTH WEST"
+msgstr "ÉSZAKNYUGAT"
+
+msgid "NORTH EAST"
+msgstr "ÉSZAKKELET"
+
+msgid "SOUTH EAST"
+msgstr "DÉLKELET"
+
+msgid "SOUTH WEST"
+msgstr "DÉLNYUGAT"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "EGYÉNI .PNG KÉPÚTVONAL"
+
 msgid "IP ADDRESS"
 msgstr "IP CÍM"
 
@@ -3009,20 +3080,8 @@ msgstr "WIFI ENGEDÉLYEZVE"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI BEÁLLÍTÁSI HIBA"
 
-msgid "SHADER SET"
-msgstr "SHADER VÁLASZTÁS"
-
-msgid "VIDEO FILTER"
-msgstr "VIDEO SZŰRŐ"
-
-msgid "DECORATIONS"
-msgstr "DEKORÁCIÓ"
-
 msgid "DECORATION SET"
 msgstr "DEKORÁCIÓS SZETT"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "KERET NYÚJTÁS (4K és ULTRASZÉLES)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "TETOVÁLÁS MEGJELENÍTÉSE A KERETEN"
@@ -3030,29 +3089,11 @@ msgstr "TETOVÁLÁS MEGJELENÍTÉSE A KERETEN"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Jelenítsen meg egy képet a keret tetején."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "RENDSZERVEZÉRLŐK"
-
 msgid "CUSTOM IMAGE"
 msgstr "EGYÉNI KÉP"
 
 msgid "TATTOO CORNER"
 msgstr "TETOVÁLÁS SAROK"
-
-msgid "NORTH WEST"
-msgstr "ÉSZAKNYUGAT"
-
-msgid "NORTH EAST"
-msgstr "ÉSZAKKELET"
-
-msgid "SOUTH EAST"
-msgstr "DÉLKELET"
-
-msgid "SOUTH WEST"
-msgstr "DÉLNYUGAT"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "EGYÉNI .PNG KÉPÚTVONAL"
 
 msgid "RESIZE TATTOO"
 msgstr "TETOVÁLÁS ÁTMÉRETEZÉSE"

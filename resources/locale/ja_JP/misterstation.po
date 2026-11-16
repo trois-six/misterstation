@@ -590,6 +590,9 @@ msgstr "機器を検出中..."
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "このゲーム用のNFCタグを作成"
 
@@ -3388,6 +3391,73 @@ msgstr " LED 有効"
 msgid "LED BRIGHTNESS"
 msgstr "LED 輝度"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "自動ステート読込みでゲームを開始"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr "ゲーム開始時にステートを読込み、終了時にステートセーブします"
+
+msgid "SHADER SET"
+msgstr "シェーダー設定"
+
+msgid "VIDEO FILTER"
+msgstr "ビデオ フィルタ"
+
+msgid "DECORATIONS"
+msgstr "ベゼル(ゲーム画面外装飾表示)"
+
+msgid "COLORIZATION"
+msgstr "表示色"
+
+msgid "FULL BOOT"
+msgstr "フルブート"
+
+msgid "EMULATED WIIMOTES"
+msgstr "WIIリモートをエミュレート"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "スクリーンレイアウトの変更"
+
+msgid "LARGE SCREEN"
+msgstr "大画面"
+
+msgid "SIDE BY SIDE"
+msgstr "横に並べる"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "解像度"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "画面に合わせる(4K＆ウルトラワイド)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "コントローラーイメージを表示"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "機種コントローラー"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "カスタム.PNG 画像"
+
+msgid "OVERLAY CORNER"
+msgstr "イメージの表示位置"
+
+msgid "NORTH WEST"
+msgstr "左上"
+
+msgid "NORTH EAST"
+msgstr "右上"
+
+msgid "SOUTH EAST"
+msgstr "右下"
+
+msgid "SOUTH WEST"
+msgstr "左下"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "カスタムイメージ(png)のパス"
+
 msgid "IP ADDRESS"
 msgstr "IP アドレス"
 
@@ -3421,20 +3491,8 @@ msgstr "WIFI が有効になりました"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI 設定エラー"
 
-msgid "SHADER SET"
-msgstr "シェーダー設定"
-
-msgid "VIDEO FILTER"
-msgstr "ビデオ フィルタ"
-
-msgid "DECORATIONS"
-msgstr "ベゼル(ゲーム画面外装飾表示)"
-
 msgid "DECORATION SET"
 msgstr "ベゼルを選択"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "画面に合わせる(4K＆ウルトラワイド)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "ベゼル上にイメージを表示"
@@ -3442,29 +3500,11 @@ msgstr "ベゼル上にイメージを表示"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "ベゼル上にイメージ画像を表示します"
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "機種コントローラー"
-
 msgid "CUSTOM IMAGE"
 msgstr "カスタム画像"
 
 msgid "TATTOO CORNER"
 msgstr "イメージ表示位置"
-
-msgid "NORTH WEST"
-msgstr "左上"
-
-msgid "NORTH EAST"
-msgstr "右上"
-
-msgid "SOUTH EAST"
-msgstr "右下"
-
-msgid "SOUTH WEST"
-msgstr "左下"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "カスタムイメージ(png)のパス"
 
 msgid "RESIZE TATTOO"
 msgstr "イメージサイズを変更"

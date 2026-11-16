@@ -1743,6 +1743,33 @@ msgstr "בהירות"
 msgid "VIDEO OUTPUT"
 msgstr "פלט וידאו"
 
+msgid "DECORATIONS"
+msgstr "קישוטים"
+
+msgid "COLORIZATION"
+msgstr "הוספת צבע"
+
+msgid "FULL BOOT"
+msgstr "איתחול מלא"
+
+msgid "EMULATED WIIMOTES"
+msgstr "דימוי בקרי WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "שינוי פריסת תצוגה"
+
+msgid "LARGE SCREEN"
+msgstr "מסך גדול"
+
+msgid "SIDE BY SIDE"
+msgstr "צד לצד"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "רזולוציה פנימית"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "מתיחת BEZEL  (למסכים רחבים או 4K)"
+
 msgid "IP ADDRESS"
 msgstr "כתובת IP"
 
@@ -1772,12 +1799,6 @@ msgstr "WIFI זמין"
 
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "שגיאה בתצורת WIFI"
-
-msgid "DECORATIONS"
-msgstr "קישוטים"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "מתיחת BEZEL  (למסכים רחבים או 4K)"
 
 msgid "MISC"
 msgstr "שונות"

@@ -2050,6 +2050,35 @@ msgstr "KIRKKAUS"
 msgid "VIDEO OUTPUT"
 msgstr "VIDEON ULOSTULO"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "TALLENNA/LATAA PELI AUTOMAATTISESTI KÄYNNISTYKSESSÄ"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Lataa viimeisin tilatallennus käynnistyksessä ja tallenna tilatallennus poistuttaessa pelistä."
+
+msgid "SHADER SET"
+msgstr "VARJOSTIN LAJITELMA"
+
+msgid "DECORATIONS"
+msgstr "KORISTEET"
+
+msgid "FULL BOOT"
+msgstr "TÄYSI KÄYNNISTYS"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "SISÄINEN RESOLUUTIO"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "VENYTÄ KEHYKSIÄ (4K & ULTRAWIDE)"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "JÄRJESTELMÄN OHJAIMET"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "MUKAUTETTU .PNG KUVA"
+
 msgid "IP ADDRESS"
 msgstr "IP-OSOITE"
 
@@ -2080,20 +2109,8 @@ msgstr "WIFI KÄYTÖSSÄ"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "VIRHE WIFI:N ASETUKSISSA"
 
-msgid "SHADER SET"
-msgstr "VARJOSTIN LAJITELMA"
-
-msgid "DECORATIONS"
-msgstr "KORISTEET"
-
 msgid "DECORATION SET"
 msgstr "KORISTE LAJITELMA"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "VENYTÄ KEHYKSIÄ (4K & ULTRAWIDE)"
-
-msgid "SYSTEM CONTROLLERS"
-msgstr "JÄRJESTELMÄN OHJAIMET"
 
 msgid "SELECT CONTENT TO INSTALL/REMOVE"
 msgstr "VALITSE SISÄLTÖÄ ASENNETTAVAKSI/POISTETTAVAKSI"

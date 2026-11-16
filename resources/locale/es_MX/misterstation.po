@@ -543,6 +543,9 @@ msgstr "ESCANEANDO BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Buscando mandos..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ESCRIBIR UNA ETIQUETA NFC PARA ESTE JUEGO"
 
@@ -3024,6 +3027,74 @@ msgstr "ACTIVAR LED"
 msgid "LED BRIGHTNESS"
 msgstr "BRILLO DEL LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTO GUARDAR/CARGAR PARTIDAS"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Carga la última partida guardada al iniciar un juego y la guarda al salir."
+
+msgid "SHADER SET"
+msgstr "EFECTOS DE PANTALLA (SHADERS)"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRO DE VIDEO"
+
+msgid "DECORATIONS"
+msgstr "DECORACIONES DE PANTALLA"
+
+msgid "COLORIZATION"
+msgstr "COLORIZACIÓN"
+
+msgid "FULL BOOT"
+msgstr "ARRANQUE COMPLETO"
+
+msgid "EMULATED WIIMOTES"
+msgstr "WIIMOTES EMULADOS"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "CAMBIAR DISEÑO DE PANTALLA"
+
+msgid "LARGE SCREEN"
+msgstr "PANTALLA COMPLETA"
+
+msgid "SIDE BY SIDE"
+msgstr "LADO A LADO"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "RESOLUCIÓN INTERNA"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "AJUSTAR BISELES (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "MOSTRAR SUPERPOSICIONES DEL MANDO"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "CONTROLES DEL SISTEMA"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "IMAGEN .PNG PERSONALIZADA"
+
+msgid "OVERLAY CORNER"
+msgstr "ESQUINA DE LA SUPERPOSICIÓN"
+
+msgid "NORTH WEST"
+msgstr "SUPERIOR IZQUIERDA"
+
+msgid "NORTH EAST"
+msgstr "SUPERIOR DERECHA"
+
+msgid "SOUTH EAST"
+msgstr "INFERIOR DERECHA"
+
+msgid "SOUTH WEST"
+msgstr "INFERIOR IZQUIERDA"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "RUTA DE LA IMAGEN .PNG PERSONALIZADA"
+
 msgid "IP ADDRESS"
 msgstr "DIRECCIÓN IP"
 
@@ -3054,20 +3125,8 @@ msgstr "WIFI ACTIVADO"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "ERROR EN LA CONFIGURACIÓN WIFI"
 
-msgid "SHADER SET"
-msgstr "EFECTOS DE PANTALLA (SHADERS)"
-
-msgid "VIDEO FILTER"
-msgstr "FILTRO DE VIDEO"
-
-msgid "DECORATIONS"
-msgstr "DECORACIONES DE PANTALLA"
-
 msgid "DECORATION SET"
 msgstr "SET DE DECORACIONES"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "AJUSTAR BISELES (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "MOSTRAR CALCO SOBRE EL BISEL"
@@ -3075,29 +3134,11 @@ msgstr "MOSTRAR CALCO SOBRE EL BISEL"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Muestra una imagen superpuesta sobre el bisel."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "CONTROLES DEL SISTEMA"
-
 msgid "CUSTOM IMAGE"
 msgstr "IMAGEN PERSONALIZADA"
 
 msgid "TATTOO CORNER"
 msgstr "ESQUINA DEL CALCO"
-
-msgid "NORTH WEST"
-msgstr "SUPERIOR IZQUIERDA"
-
-msgid "NORTH EAST"
-msgstr "SUPERIOR DERECHA"
-
-msgid "SOUTH EAST"
-msgstr "INFERIOR DERECHA"
-
-msgid "SOUTH WEST"
-msgstr "INFERIOR IZQUIERDA"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "RUTA DE LA IMAGEN .PNG PERSONALIZADA"
 
 msgid "RESIZE TATTOO"
 msgstr "MODIFICAR EL TAMAÑO DEL CALCO"

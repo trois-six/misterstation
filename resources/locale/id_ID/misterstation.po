@@ -538,6 +538,9 @@ msgstr "MEMINDAI BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Mencari perangkat..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "TULIS LABEL NFC UNTUK GAME INI"
 
@@ -3005,6 +3008,73 @@ msgstr "AKTIFKAN LED"
 msgid "LED BRIGHTNESS"
 msgstr "KECERAHAN LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "SAVE/LOAD OTOMATIS SAAT PELUNCURAN GAME"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr "Muat status terbaru di awal game dan simpan status di akhir game."
+
+msgid "SHADER SET"
+msgstr "SET SHADER"
+
+msgid "VIDEO FILTER"
+msgstr "FILTER VIDEO"
+
+msgid "DECORATIONS"
+msgstr "DEKORASI"
+
+msgid "COLORIZATION"
+msgstr "PEWARNAAN"
+
+msgid "FULL BOOT"
+msgstr "BOOT LENGKAP"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMULASI WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "UBAH TATA LETAK LAYOUT"
+
+msgid "LARGE SCREEN"
+msgstr "LAYAR PENUH"
+
+msgid "SIDE BY SIDE"
+msgstr "BERDAMPINGAN"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "RESOLUSI BAGIAN DALAM"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "RENTANG LAYAR (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "TAMPILKAN KONTROLER MENYELURUH"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "KONTROL SISTEM"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "GAMBAR .PNG KUSTOM"
+
+msgid "OVERLAY CORNER"
+msgstr "TAMPILKAN DI POJOK"
+
+msgid "NORTH WEST"
+msgstr "BARAT LAUT"
+
+msgid "NORTH EAST"
+msgstr "TIMUR LAUT"
+
+msgid "SOUTH EAST"
+msgstr "TENGGARA"
+
+msgid "SOUTH WEST"
+msgstr "BARAT DAYA"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "LOKASI GAMBAR KUSTOM .PNG"
+
 msgid "IP ADDRESS"
 msgstr "ALAMAT IP"
 
@@ -3038,20 +3108,8 @@ msgstr "WIFI AKTIF"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "KESALAHAN KONFIGURASI WIFI"
 
-msgid "SHADER SET"
-msgstr "SET SHADER"
-
-msgid "VIDEO FILTER"
-msgstr "FILTER VIDEO"
-
-msgid "DECORATIONS"
-msgstr "DEKORASI"
-
 msgid "DECORATION SET"
 msgstr "SET DEKORASI"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "RENTANG LAYAR (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "TAMPILKAN WM DI ATAS LAYAR"
@@ -3059,29 +3117,11 @@ msgstr "TAMPILKAN WM DI ATAS LAYAR"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Tampilkan gambar yang di atas layar."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "KONTROL SISTEM"
-
 msgid "CUSTOM IMAGE"
 msgstr "GAMBAR KUSTOM"
 
 msgid "TATTOO CORNER"
 msgstr "WM DI SUDUT"
-
-msgid "NORTH WEST"
-msgstr "BARAT LAUT"
-
-msgid "NORTH EAST"
-msgstr "TIMUR LAUT"
-
-msgid "SOUTH EAST"
-msgstr "TENGGARA"
-
-msgid "SOUTH WEST"
-msgstr "BARAT DAYA"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "LOKASI GAMBAR KUSTOM .PNG"
 
 msgid "RESIZE TATTOO"
 msgstr "UBAH UKURAN WM"

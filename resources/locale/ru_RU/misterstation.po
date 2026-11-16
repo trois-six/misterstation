@@ -593,6 +593,9 @@ msgstr "Поиск устройств..."
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ЗАПИСАТЬ NFC-МЕТКУ ДЛЯ ЭТОЙ ИГРЫ"
 
@@ -3399,6 +3402,74 @@ msgstr "ВКЛЮЧИТЬ LED"
 msgid "LED BRIGHTNESS"
 msgstr "LED ЯРКОСТЬ"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "АВТО СОХРАНЕНИЕ/ЗАГРУЗКА ПРИ ЗАПУСКЕ"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Загружает последнее сохранение при запуске игры и сохраняет при выходе из игры."
+
+msgid "SHADER SET"
+msgstr "ШЕЙДЕРЫ"
+
+msgid "VIDEO FILTER"
+msgstr "ВИДЕО ФИЛЬТР"
+
+msgid "DECORATIONS"
+msgstr "РАМКИ (ОВЕРЛЕИ)"
+
+msgid "COLORIZATION"
+msgstr "КОЛОРИЗАЦИЯ"
+
+msgid "FULL BOOT"
+msgstr "ПОЛНАЯ ЗАГРУЗКА"
+
+msgid "EMULATED WIIMOTES"
+msgstr "ЭМУЛИРОВАТЬ WIIMOTE"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "ИЗМЕНИТЬ РАСПОЛОЖЕНИЕ ЭКРАНА"
+
+msgid "LARGE SCREEN"
+msgstr "БОЛЬШОЙ ЭКРАН"
+
+msgid "SIDE BY SIDE"
+msgstr "БОК О БОК"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "ВНУТРЕННЕЕ РАЗРЕШЕНИЕ"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "РАСТЯНУТЬ РАМКИ (4K и ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "ПОКАЗАТЬ ОВЕРЛЕЙ КОНТРОЛЛЕРА"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "СИСТЕМНЫЕ КОНТРОЛЛЕРЫ"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "ПОЛЬЗ. ИЗОБРАЖЕНИЕ .PNG"
+
+msgid "OVERLAY CORNER"
+msgstr "РАСПОЛОЖЕНИЕ ОВЕРЛЕЯ"
+
+msgid "NORTH WEST"
+msgstr "СВЕРХУ СЛЕВА"
+
+msgid "NORTH EAST"
+msgstr "СВЕРХУ СПРАВА"
+
+msgid "SOUTH EAST"
+msgstr "СНИЗУ СПРАВА"
+
+msgid "SOUTH WEST"
+msgstr "СНИЗУ СЛЕВА"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ПУТЬ К ПОЛЬЗ. ИЗОБРАЖЕНИЮ .PNG"
+
 msgid "IP ADDRESS"
 msgstr "IP АДРЕС"
 
@@ -3429,20 +3500,8 @@ msgstr "WI-FI ВКЛЮЧЕН"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "ОШИБКА WI-FI КОНФИГУРАЦИИ"
 
-msgid "SHADER SET"
-msgstr "ШЕЙДЕРЫ"
-
-msgid "VIDEO FILTER"
-msgstr "ВИДЕО ФИЛЬТР"
-
-msgid "DECORATIONS"
-msgstr "РАМКИ (ОВЕРЛЕИ)"
-
 msgid "DECORATION SET"
 msgstr "НАБОР РАМОК (ОВЕРЛЕЕВ)"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "РАСТЯНУТЬ РАМКИ (4K и ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "ПОКАЗАТЬ ТАТУ ПОВЕРХ РАМКИ"
@@ -3450,29 +3509,11 @@ msgstr "ПОКАЗАТЬ ТАТУ ПОВЕРХ РАМКИ"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Накладывает изображение поверх рамки."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "СИСТЕМНЫЕ КОНТРОЛЛЕРЫ"
-
 msgid "CUSTOM IMAGE"
 msgstr "ПОЛЬЗ. ИЗОБРАЖЕНИЕ"
 
 msgid "TATTOO CORNER"
 msgstr "РАСПОЛОЖЕНИЕ ТАТУ"
-
-msgid "NORTH WEST"
-msgstr "СВЕРХУ СЛЕВА"
-
-msgid "NORTH EAST"
-msgstr "СВЕРХУ СПРАВА"
-
-msgid "SOUTH EAST"
-msgstr "СНИЗУ СПРАВА"
-
-msgid "SOUTH WEST"
-msgstr "СНИЗУ СЛЕВА"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "ПУТЬ К ПОЛЬЗ. ИЗОБРАЖЕНИЮ .PNG"
 
 msgid "RESIZE TATTOO"
 msgstr "РАЗМЕР ТАТУ"

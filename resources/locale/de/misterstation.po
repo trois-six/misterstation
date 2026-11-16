@@ -592,6 +592,9 @@ msgstr "Suche nach Geräten..."
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SCHREIBE EINEN NFC-TAG FÜR DIESES SPIEL"
 
@@ -3411,6 +3414,74 @@ msgstr "LED AKTIVIEREN"
 msgid "LED BRIGHTNESS"
 msgstr "LED-HELLIGKEIT"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTOM. SPEICHERN/LADEN BEIM SPIELSTART"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Laden des aktuellsten Speicherstands bei Spielstart und automatisches Speichern des Spielstandes bei Spielende."
+
+msgid "SHADER SET"
+msgstr "SHADER SET"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEOFILTER"
+
+msgid "DECORATIONS"
+msgstr "DEKORATIONEN"
+
+msgid "COLORIZATION"
+msgstr "FARBGEBUNG"
+
+msgid "FULL BOOT"
+msgstr "VOLLER START"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMULIERTE WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "BILDSCHIRMLAYOUT ÄNDERN"
+
+msgid "LARGE SCREEN"
+msgstr "GROSSER BILDSCHIRM"
+
+msgid "SIDE BY SIDE"
+msgstr "SEITE AN SEITE"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "INTERNE AUFLÖSUNG"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "BEZELS STRECKEN (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "CONTROLLER-OVERLAYS ANZEIGEN"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SYSTEM CONTROLLER"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "BENUTZERDEF. .PNG-BILD"
+
+msgid "OVERLAY CORNER"
+msgstr "OVERLAY ECKE"
+
+msgid "NORTH WEST"
+msgstr "NORD-WEST"
+
+msgid "NORTH EAST"
+msgstr "NORD-OST"
+
+msgid "SOUTH EAST"
+msgstr "SÜD-OST"
+
+msgid "SOUTH WEST"
+msgstr "SÜD-WEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "BENUTZERDEFINIERTER .PNG BILD-DATEIPFAD"
+
 msgid "IP ADDRESS"
 msgstr "IP-ADDRESSE"
 
@@ -3444,20 +3515,8 @@ msgstr "WLAN AKTIVIERT"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WLAN KONFIGURATIONSFEHLER"
 
-msgid "SHADER SET"
-msgstr "SHADER SET"
-
-msgid "VIDEO FILTER"
-msgstr "VIDEOFILTER"
-
-msgid "DECORATIONS"
-msgstr "DEKORATIONEN"
-
 msgid "DECORATION SET"
 msgstr "DEKORATIONS-SET"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "BEZELS STRECKEN (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "TATTOO-OVERLAY ÜBER BEZEL ANZEIGEN"
@@ -3465,29 +3524,11 @@ msgstr "TATTOO-OVERLAY ÜBER BEZEL ANZEIGEN"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Ein ausgewähltes Bild als Tattoo-Overlay über dem Bezel anzeigen."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "SYSTEM CONTROLLER"
-
 msgid "CUSTOM IMAGE"
 msgstr "BENUTZERDEF. BILD"
 
 msgid "TATTOO CORNER"
 msgstr "TATTOO-OVERLAY ECKPOSITION"
-
-msgid "NORTH WEST"
-msgstr "NORD-WEST"
-
-msgid "NORTH EAST"
-msgstr "NORD-OST"
-
-msgid "SOUTH EAST"
-msgstr "SÜD-OST"
-
-msgid "SOUTH WEST"
-msgstr "SÜD-WEST"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "BENUTZERDEFINIERTER .PNG BILD-DATEIPFAD"
 
 msgid "RESIZE TATTOO"
 msgstr "TATTOO-OVERLAY GRÖSSE ÄNDERN"

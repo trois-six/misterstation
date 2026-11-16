@@ -596,6 +596,9 @@ msgstr "Procurando controles..."
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "GRAVAR UMA ETIQUETA NFC PARA ESTE JOGO"
 
@@ -3412,6 +3415,74 @@ msgstr "HABILITAR LED"
 msgid "LED BRIGHTNESS"
 msgstr "BRILHO LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "CARREGAR/SALVAR AO INICIAR JOGO"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Carrega o estado de salvamento mais recente ao iniciar o jogo e salva o estado ao sair do jogo."
+
+msgid "SHADER SET"
+msgstr "CONJUNTO DE FILTROS"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRO DE VÍDEO"
+
+msgid "DECORATIONS"
+msgstr "MOLDURAS"
+
+msgid "COLORIZATION"
+msgstr "COLORIZAÇÃO"
+
+msgid "FULL BOOT"
+msgstr "INICIALIZAÇÃO COMPLETA"
+
+msgid "EMULATED WIIMOTES"
+msgstr "WIIMOTES EMULADOS"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "ALTERAR DISPOSIÇÃO DA TELA"
+
+msgid "LARGE SCREEN"
+msgstr "TELA GRANDE"
+
+msgid "SIDE BY SIDE"
+msgstr "LADO A LADO"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "RESOLUÇÃO INTERNA"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ESTICAR MOLDURAS (TELAS 4K & ULTRA-PLANA)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "MOSTRAR INDICADORES DO CONTROLE"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "CONTROLES DO SISTEMA"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "IMAGEM PERSONALIZADA .PNG PARA A MOLDURA"
+
+msgid "OVERLAY CORNER"
+msgstr "CANTO DOS INDICADORES DO CONTROLE"
+
+msgid "NORTH WEST"
+msgstr "NOROESTE"
+
+msgid "NORTH EAST"
+msgstr "NORDESTE"
+
+msgid "SOUTH EAST"
+msgstr "SUDESTE"
+
+msgid "SOUTH WEST"
+msgstr "SUDOESTE"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ARQUIVO .PNG PERSONALIZADO"
+
 msgid "IP ADDRESS"
 msgstr "ENDEREÇO IP"
 
@@ -3445,20 +3516,8 @@ msgstr "WIFI ATIVO"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "ERRO NA CONFIGURAÇÃO DO WIFI"
 
-msgid "SHADER SET"
-msgstr "CONJUNTO DE FILTROS"
-
-msgid "VIDEO FILTER"
-msgstr "FILTRO DE VÍDEO"
-
-msgid "DECORATIONS"
-msgstr "MOLDURAS"
-
 msgid "DECORATION SET"
 msgstr "CONJUNTO DE MOLDURAS"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ESTICAR MOLDURAS (TELAS 4K & ULTRA-PLANA)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "MOSTRAR IMAGEM SOBREPOSTA À MOLDURA"
@@ -3466,29 +3525,11 @@ msgstr "MOSTRAR IMAGEM SOBREPOSTA À MOLDURA"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Mostra uma imagem sobreposta sobre a moldura."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "CONTROLES DO SISTEMA"
-
 msgid "CUSTOM IMAGE"
 msgstr ".PNG PERSONALIZADO"
 
 msgid "TATTOO CORNER"
 msgstr "POSIÇÃO DA SOBREPOSIÇÃO"
-
-msgid "NORTH WEST"
-msgstr "NOROESTE"
-
-msgid "NORTH EAST"
-msgstr "NORDESTE"
-
-msgid "SOUTH EAST"
-msgstr "SUDESTE"
-
-msgid "SOUTH WEST"
-msgstr "SUDOESTE"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "ARQUIVO .PNG PERSONALIZADO"
 
 msgid "RESIZE TATTOO"
 msgstr "REDIMENSIONAR SOBREPOSIÇÃO"

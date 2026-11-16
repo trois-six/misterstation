@@ -541,6 +541,9 @@ msgstr "SÖKER BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Söker efter enheter..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SKRIV EN NFC-TAGG FÖR DETTA SPEL"
 
@@ -3016,6 +3019,74 @@ msgstr "LED FÖR AKTIVERING"
 msgid "LED BRIGHTNESS"
 msgstr "LED-LJUSSTYRKA"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "SPARA/LADDA AUTOMATISKT VID SPELSTART"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Ladda senaste sparläget vid spelstart och spara läget när du avslutar spelet."
+
+msgid "SHADER SET"
+msgstr "shader SET"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEOFILTER"
+
+msgid "DECORATIONS"
+msgstr "DEKORATIONER"
+
+msgid "COLORIZATION"
+msgstr "FÄRGSÄTTNING"
+
+msgid "FULL BOOT"
+msgstr "FULLSTÄNDIG UPPSTART"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMULERADE WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "ÄNDRA SKÄRMENS LAYOUT"
+
+msgid "LARGE SCREEN"
+msgstr "STOR SKÄRM"
+
+msgid "SIDE BY SIDE"
+msgstr "SIDA VID SIDA"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "INTERN UPPLÖSNING"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "STRÄCK UT RAMARNA (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "VISA ÖVERLAPPNINGAR FÖR STYRENHET"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SYSTEMKONTROLLER"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "ANPASSAD .PNG-BILD"
+
+msgid "OVERLAY CORNER"
+msgstr "överlägg HÖRN"
+
+msgid "NORTH WEST"
+msgstr "NORDVÄST"
+
+msgid "NORTH EAST"
+msgstr "NORDÖST"
+
+msgid "SOUTH EAST"
+msgstr "SÖDERÖST"
+
+msgid "SOUTH WEST"
+msgstr "SYDVÄST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ANPASSAD .PNG-BILDSÖKVÄG"
+
 msgid "IP ADDRESS"
 msgstr "IP-ADRESS"
 
@@ -3049,20 +3120,8 @@ msgstr "WIFI TILLGÄNGLIG"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "FEL I WIFI-KONFIGURATIONEN"
 
-msgid "SHADER SET"
-msgstr "shader SET"
-
-msgid "VIDEO FILTER"
-msgstr "VIDEOFILTER"
-
-msgid "DECORATIONS"
-msgstr "DEKORATIONER"
-
 msgid "DECORATION SET"
 msgstr "DEKORATIONSUPPSÄTTNING"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "STRÄCK UT RAMARNA (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "VISA TATUERING ÖVER BEZEL"
@@ -3070,29 +3129,11 @@ msgstr "VISA TATUERING ÖVER BEZEL"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Visa en bild som läggs ovanpå ramen."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "SYSTEMKONTROLLER"
-
 msgid "CUSTOM IMAGE"
 msgstr "ANPASSAD BILD"
 
 msgid "TATTOO CORNER"
 msgstr "TATTOO HÖRN"
-
-msgid "NORTH WEST"
-msgstr "NORDVÄST"
-
-msgid "NORTH EAST"
-msgstr "NORDÖST"
-
-msgid "SOUTH EAST"
-msgstr "SÖDERÖST"
-
-msgid "SOUTH WEST"
-msgstr "SYDVÄST"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "ANPASSAD .PNG-BILDSÖKVÄG"
 
 msgid "RESIZE TATTOO"
 msgstr "ÄNDRA STORLEK PÅ TATUERING"

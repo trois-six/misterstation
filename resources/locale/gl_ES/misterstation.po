@@ -538,6 +538,9 @@ msgstr "BUSCANDO BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Buscando dispositivos..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ESCRIBIR UNHA ETIQUETA NFC PARA ESTE XOGO"
 
@@ -3009,6 +3012,74 @@ msgstr "ACTIVAR LED"
 msgid "LED BRIGHTNESS"
 msgstr "BRILLO DO LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTO CARGAR/GARDAR AO INICIAR O XOGO"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Carga a partida máis recente ao iniciar o xogo e gárdaa ao saír do xogo."
+
+msgid "SHADER SET"
+msgstr "ESTILO DE SOMBREADOR"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRO DE VÍDEO"
+
+msgid "DECORATIONS"
+msgstr "DECORACIÓNS"
+
+msgid "COLORIZATION"
+msgstr "COLORIZACIÓN"
+
+msgid "FULL BOOT"
+msgstr "ARRANQUE COMPLETO"
+
+msgid "EMULATED WIIMOTES"
+msgstr "WIIMOTES EMULADOS"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "CAMBIAR DESEÑO DA PANTALLA"
+
+msgid "LARGE SCREEN"
+msgstr "PANTALLA GRANDE"
+
+msgid "SIDE BY SIDE"
+msgstr "Á PAR"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "RESOLUCIÓN INTERNA"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ESTRICAR MARCOS (4K E ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "AMOSAR SUPERPOSICIÓNS DO MANDO"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "MANDOS DO SISTEMA"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "IMAXE .PNG PERSONALIZADA"
+
+msgid "OVERLAY CORNER"
+msgstr "SUPERPOSICIÓN DE RECUNCHO"
+
+msgid "NORTH WEST"
+msgstr "NOROESTE"
+
+msgid "NORTH EAST"
+msgstr "NORESTE"
+
+msgid "SOUTH EAST"
+msgstr "SURESTE"
+
+msgid "SOUTH WEST"
+msgstr "SUR OESTE"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "CAMIÑO DA IMAXE .PNG PERSONALIZADA"
+
 msgid "IP ADDRESS"
 msgstr "DIRECCIÓN IP"
 
@@ -3042,20 +3113,8 @@ msgstr "WIFI ACTIVADO"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "ERRO DE CONFIGURACIÓN DA WIFI"
 
-msgid "SHADER SET"
-msgstr "ESTILO DE SOMBREADOR"
-
-msgid "VIDEO FILTER"
-msgstr "FILTRO DE VÍDEO"
-
-msgid "DECORATIONS"
-msgstr "DECORACIÓNS"
-
 msgid "DECORATION SET"
 msgstr "ESTILO DE DECORACIÓN"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ESTRICAR MARCOS (4K E ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "AMOSA TATUAXE SOBRE O MARCO"
@@ -3063,29 +3122,11 @@ msgstr "AMOSA TATUAXE SOBRE O MARCO"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Amosa unha imaxe superposta na parte superior do marco."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "MANDOS DO SISTEMA"
-
 msgid "CUSTOM IMAGE"
 msgstr "IMAXE PERSONALIZADA"
 
 msgid "TATTOO CORNER"
 msgstr "RECUNCHO DA TATUAXE"
-
-msgid "NORTH WEST"
-msgstr "NOROESTE"
-
-msgid "NORTH EAST"
-msgstr "NORESTE"
-
-msgid "SOUTH EAST"
-msgstr "SURESTE"
-
-msgid "SOUTH WEST"
-msgstr "SUR OESTE"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "CAMIÑO DA IMAXE .PNG PERSONALIZADA"
 
 msgid "RESIZE TATTOO"
 msgstr "REESCALAR TATUAXE"

@@ -539,6 +539,9 @@ msgstr "BLUETOOTH TARANIYOR"
 msgid "Searching for devices..."
 msgstr "Cihazlar aranıyor..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "BU OYUN İÇİN BİR NFC ETİKETİ YAZ"
 
@@ -3017,6 +3020,74 @@ msgstr "LEDİ ETKİNLEŞTİR"
 msgid "LED BRIGHTNESS"
 msgstr "LED PARLAKLIĞI"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "OYUN BAŞLATILDIĞINDA OTOMATİK KAYDET/YÜKLE"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Oyun başlatıldığında en son durum kaydını yükle ve oyundan çıkarken durumu kaydet."
+
+msgid "SHADER SET"
+msgstr "GÖLGE AYARLA"
+
+msgid "VIDEO FILTER"
+msgstr "VİDEO FİLTRESİ"
+
+msgid "DECORATIONS"
+msgstr "DEKORASYONLAR"
+
+msgid "COLORIZATION"
+msgstr "RENKLENDİR"
+
+msgid "FULL BOOT"
+msgstr "TAM ÖNYÜKLEME"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMÜLASYONLU WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "EKRAN DÜZENİNİ DEĞİŞTİR"
+
+msgid "LARGE SCREEN"
+msgstr "BÜYÜK EKRAN"
+
+msgid "SIDE BY SIDE"
+msgstr "YAN YANA"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "DAHİLİ ÇÖZÜNÜRLÜK"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ÇERÇEVELERİ UZAT (4K & GENİŞ EKRAN)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "KONTROLCÜ KAPLAMALARINI GÖSTER"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SİSTEM KONTROLCÜLERİ"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "ÖZEL .PNG GÖRÜNTÜSÜ"
+
+msgid "OVERLAY CORNER"
+msgstr "KÖŞE KAPLAMALARI"
+
+msgid "NORTH WEST"
+msgstr "KUZEY BATI"
+
+msgid "NORTH EAST"
+msgstr "KUZEY DOĞU"
+
+msgid "SOUTH EAST"
+msgstr "GÜNEY DOĞU"
+
+msgid "SOUTH WEST"
+msgstr "GÜNEY BATI"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ÖZEL .PNG GÖRÜNTÜ YOLU"
+
 msgid "IP ADDRESS"
 msgstr "İP ADRESİ"
 
@@ -3050,20 +3121,8 @@ msgstr "WİFİ ETKİN"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WİFİ YAPILANDIRMA HATASI"
 
-msgid "SHADER SET"
-msgstr "GÖLGE AYARLA"
-
-msgid "VIDEO FILTER"
-msgstr "VİDEO FİLTRESİ"
-
-msgid "DECORATIONS"
-msgstr "DEKORASYONLAR"
-
 msgid "DECORATION SET"
 msgstr "DEKORASYON SETİ"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ÇERÇEVELERİ UZAT (4K & GENİŞ EKRAN)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "ÇERÇEVE ÜZERİNDE DÖVME GÖSTER"
@@ -3071,29 +3130,11 @@ msgstr "ÇERÇEVE ÜZERİNDE DÖVME GÖSTER"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Çerçevenin üzerine bindirilmiş bir resim gösterin."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "SİSTEM KONTROLCÜLERİ"
-
 msgid "CUSTOM IMAGE"
 msgstr "ÖZEL GÖRÜNTÜ"
 
 msgid "TATTOO CORNER"
 msgstr "KÖŞE DÖVMESİ"
-
-msgid "NORTH WEST"
-msgstr "KUZEY BATI"
-
-msgid "NORTH EAST"
-msgstr "KUZEY DOĞU"
-
-msgid "SOUTH EAST"
-msgstr "GÜNEY DOĞU"
-
-msgid "SOUTH WEST"
-msgstr "GÜNEY BATI"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "ÖZEL .PNG GÖRÜNTÜ YOLU"
 
 msgid "RESIZE TATTOO"
 msgstr "DÖVME BOYUTU"

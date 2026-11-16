@@ -246,9 +246,8 @@ pub fn add_game_menu_entries(menu: &Rc<RefCell<MenuComponent>>, game: &FileDataR
 fn add_writer_entries(menu: &Rc<RefCell<MenuComponent>>, game: &FileDataRef, writer: TagWriter) {
     let game = game.clone();
     let mut menu = menu.borrow_mut();
-    // (Batocera's ZAPAROO is not translated, its NFC is)
     let group = match writer {
-        TagWriter::Zaparoo => "ZAPAROO",
+        TagWriter::Zaparoo => tr("ZAPAROO"),
         TagWriter::BatoceraNfc => tr("NFC"),
     };
     menu.add_group(group, false, true);

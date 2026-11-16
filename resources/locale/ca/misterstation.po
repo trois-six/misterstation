@@ -542,6 +542,9 @@ msgstr "ESCANEJANT BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Buscant comandaments…"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ESCRIURE UNA TARGETA NFC PER AQUEST JOC"
 
@@ -3019,6 +3022,74 @@ msgstr "HABILITAR LED"
 msgid "LED BRIGHTNESS"
 msgstr "BRILLANTOR DEL LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "DESA / CARREGA AUTOMÀTICAMENT"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Carrega el darrer estat desat del joc a l'iniciar-lo i el desa al sortir."
+
+msgid "SHADER SET"
+msgstr "SHADERS ESTABLERTS"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRE DE VÍDEO"
+
+msgid "DECORATIONS"
+msgstr "DECORACIONS"
+
+msgid "COLORIZATION"
+msgstr "COLORITZACIÓ"
+
+msgid "FULL BOOT"
+msgstr "ARRENCADA COMPLETA"
+
+msgid "EMULATED WIIMOTES"
+msgstr "WIIMOTES EMULATS"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "CANVIAR LA DISPOSICIÓ DE PANTALLA"
+
+msgid "LARGE SCREEN"
+msgstr "PANTALLA COMPLETA"
+
+msgid "SIDE BY SIDE"
+msgstr "CANTÓ A CANTÓ"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "RESOLUCIÓ INTERNA"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ESTIRAR MOTLLURES (4K I ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "MOSTRAR SUPERPOSICIONS DE COMANDAMENT"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "CONTROLADORS DE SISTEMA"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "IMATGE .PNG PERSONALITZADA"
+
+msgid "OVERLAY CORNER"
+msgstr "CANTONADA DE SUPERPOSICIÓ"
+
+msgid "NORTH WEST"
+msgstr "NORD-OEST"
+
+msgid "NORTH EAST"
+msgstr "NORD-EST"
+
+msgid "SOUTH EAST"
+msgstr "SUD-EST"
+
+msgid "SOUTH WEST"
+msgstr "SUD-OEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "RUTA D'IMATGE PERSONALITZADA .PNG"
+
 msgid "IP ADDRESS"
 msgstr "ADREÇA IP"
 
@@ -3049,20 +3120,8 @@ msgstr "EL WIFI ESTÀ ACTIU"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "ERROR EN LA CONFIGURACIÓ DEL WIFI"
 
-msgid "SHADER SET"
-msgstr "SHADERS ESTABLERTS"
-
-msgid "VIDEO FILTER"
-msgstr "FILTRE DE VÍDEO"
-
-msgid "DECORATIONS"
-msgstr "DECORACIONS"
-
 msgid "DECORATION SET"
 msgstr "CONJUNT DE DECORACIONS"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ESTIRAR MOTLLURES (4K I ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "MOSTRAR CALCOMANIA A DAMUNT DE LA MOTLLURA"
@@ -3070,29 +3129,11 @@ msgstr "MOSTRAR CALCOMANIA A DAMUNT DE LA MOTLLURA"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Mostrar una imatge sobre-posada al damunt d’una motllura."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "CONTROLADORS DE SISTEMA"
-
 msgid "CUSTOM IMAGE"
 msgstr "IMATGE PERSONALITZADA"
 
 msgid "TATTOO CORNER"
 msgstr "CANTONADA DE LA CALCOMANIA"
-
-msgid "NORTH WEST"
-msgstr "NORD-OEST"
-
-msgid "NORTH EAST"
-msgstr "NORD-EST"
-
-msgid "SOUTH EAST"
-msgstr "SUD-EST"
-
-msgid "SOUTH WEST"
-msgstr "SUD-OEST"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "RUTA D'IMATGE PERSONALITZADA .PNG"
 
 msgid "RESIZE TATTOO"
 msgstr "REDIMENSIONAR TATUATGE"

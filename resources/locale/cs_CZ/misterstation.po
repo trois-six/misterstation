@@ -2641,6 +2641,74 @@ msgstr "LED HARDWARE"
 msgid "LED BRIGHTNESS"
 msgstr "JAS LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTO. UKLÁDÁNÍ/NAČÍTÁNÍ PŘI STARTU HRY"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Načtení poslední pozice uložení při spuštění hry a uložení pozice při ukončení hry."
+
+msgid "SHADER SET"
+msgstr "SADA SHADERU"
+
+msgid "VIDEO FILTER"
+msgstr "FILTR VIDEA"
+
+msgid "DECORATIONS"
+msgstr "DEKORACE"
+
+msgid "COLORIZATION"
+msgstr "KOLORIZACE"
+
+msgid "FULL BOOT"
+msgstr "ÚPLNÉ SPUŠTĚNÍ"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMULOVANÉ WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "ZMĚNA ROZVRŽENÍ OBRAZOVKY"
+
+msgid "LARGE SCREEN"
+msgstr "VELKÁ OBRAZOVKA"
+
+msgid "SIDE BY SIDE"
+msgstr "VEDLE SEBE"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "VNITŘNÍ ROZLIŠENÍ"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ROZTAŽENÍ RÁMEČKU (4K - ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "ZOBRAZIT PŘEKRYTÍ HER.OVLADAČE"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "HERNÍ OVLADAČE"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "VLASTNÍ .PNG OBRÁZEK"
+
+msgid "OVERLAY CORNER"
+msgstr "PŘEKRYTÍ ROHU"
+
+msgid "NORTH WEST"
+msgstr "SEVEROZÁPAD"
+
+msgid "NORTH EAST"
+msgstr "SEVEROVÝCHOD"
+
+msgid "SOUTH EAST"
+msgstr "JIHOVÝCHOD"
+
+msgid "SOUTH WEST"
+msgstr "JIHOZÁPAD"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "VLASTNÍ CESTA K OBRÁZKU .PNG"
+
 msgid "IP ADDRESS"
 msgstr "IP ADRESA"
 
@@ -2671,20 +2739,8 @@ msgstr "WIFI POVOLENO"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "CHYBA KONFIGURACE WIFI"
 
-msgid "SHADER SET"
-msgstr "SADA SHADERU"
-
-msgid "VIDEO FILTER"
-msgstr "FILTR VIDEA"
-
-msgid "DECORATIONS"
-msgstr "DEKORACE"
-
 msgid "DECORATION SET"
 msgstr "SADA DEKORACÍ"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ROZTAŽENÍ RÁMEČKU (4K - ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "OBRAZEC V OBRAZE"
@@ -2692,29 +2748,11 @@ msgstr "OBRAZEC V OBRAZE"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Zobrazení obrázku/obrazce překrytého rámečkem."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "HERNÍ OVLADAČE"
-
 msgid "CUSTOM IMAGE"
 msgstr "VLASTNÍ OBRÁZEK"
 
 msgid "TATTOO CORNER"
 msgstr "OBRAZEC V OBRAZE"
-
-msgid "NORTH WEST"
-msgstr "SEVEROZÁPAD"
-
-msgid "NORTH EAST"
-msgstr "SEVEROVÝCHOD"
-
-msgid "SOUTH EAST"
-msgstr "JIHOVÝCHOD"
-
-msgid "SOUTH WEST"
-msgstr "JIHOZÁPAD"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "VLASTNÍ CESTA K OBRÁZKU .PNG"
 
 msgid "RESIZE TATTOO"
 msgstr "ZMĚNIT VELIKOST OBRAZCE"

@@ -2627,6 +2627,74 @@ msgstr "PHẦN CỨNG LED"
 msgid "LED BRIGHTNESS"
 msgstr "ĐỘ SÁNG LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "TỰ ĐỘNG LƯU/NẠP KHI KHỞI ĐỘNG TRÒ CHƠI"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Tải điểm lưu mới nhất khi khởi chạy trò chơi và lưu trạng thái khi thoát khỏi trò chơi."
+
+msgid "SHADER SET"
+msgstr "BỘ TẠO BÓNG"
+
+msgid "VIDEO FILTER"
+msgstr "BỘ LỌC VIDEO"
+
+msgid "DECORATIONS"
+msgstr "TRANG TRÍ"
+
+msgid "COLORIZATION"
+msgstr "MÀU SẮC"
+
+msgid "FULL BOOT"
+msgstr "FULL BOOT"
+
+msgid "EMULATED WIIMOTES"
+msgstr "MÔ PHỎNG WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "THAY ĐỔI BỐ CỤC MÀN HÌNH"
+
+msgid "LARGE SCREEN"
+msgstr "MÀN HÌNH LỚN"
+
+msgid "SIDE BY SIDE"
+msgstr "BÊN CẠNH"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "INTERNAL RESOLUTION"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "TRÀN VIỀN (4K & SIÊU RỘNG)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "HIỂN LỚP PHỦ BỘ ĐIỀU KHIỂN"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "BỘ ĐIỀU KHIỂN HỆ THỐNG"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "ẢNH .PNG TÙY CHỈNH"
+
+msgid "OVERLAY CORNER"
+msgstr "GÓC PHỦ"
+
+msgid "NORTH WEST"
+msgstr "TÂY BẮC"
+
+msgid "NORTH EAST"
+msgstr "ĐÔNG BẮC"
+
+msgid "SOUTH EAST"
+msgstr "ĐÔNG NAM"
+
+msgid "SOUTH WEST"
+msgstr "TÂY NAM"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ĐƯỜNG DẪN ẢNH .PNG TÙY CHỈNH"
+
 msgid "IP ADDRESS"
 msgstr "ĐỊA CHỈ IP"
 
@@ -2657,20 +2725,8 @@ msgstr "ĐÃ KÍCH HOẠT WIFI"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "LỖI CẤU HÌNH WIFI"
 
-msgid "SHADER SET"
-msgstr "BỘ TẠO BÓNG"
-
-msgid "VIDEO FILTER"
-msgstr "BỘ LỌC VIDEO"
-
-msgid "DECORATIONS"
-msgstr "TRANG TRÍ"
-
 msgid "DECORATION SET"
 msgstr "BỘ TRANG TRÍ"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "TRÀN VIỀN (4K & SIÊU RỘNG)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "HIỂN THỊ HÌNH NỔI TRÊN VIỀN"
@@ -2678,29 +2734,11 @@ msgstr "HIỂN THỊ HÌNH NỔI TRÊN VIỀN"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Hiển thị hình ảnh được phủ lên trên khung viền."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "BỘ ĐIỀU KHIỂN HỆ THỐNG"
-
 msgid "CUSTOM IMAGE"
 msgstr "TÙY CHỈNH HÌNH ẢNH CÁ NHÂN"
 
 msgid "TATTOO CORNER"
 msgstr "GÓC NỔI"
-
-msgid "NORTH WEST"
-msgstr "TÂY BẮC"
-
-msgid "NORTH EAST"
-msgstr "ĐÔNG BẮC"
-
-msgid "SOUTH EAST"
-msgstr "ĐÔNG NAM"
-
-msgid "SOUTH WEST"
-msgstr "TÂY NAM"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "ĐƯỜNG DẪN ẢNH .PNG TÙY CHỈNH"
 
 msgid "RESIZE TATTOO"
 msgstr "THAY ĐỔI KÍCH THƯỚC HÌNH NỔI"

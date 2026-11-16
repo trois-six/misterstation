@@ -590,6 +590,9 @@ msgstr "正在搜索设备..."
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "为这场游戏写一个NFC标签"
 
@@ -3386,6 +3389,73 @@ msgstr "启用LED"
 msgid "LED BRIGHTNESS"
 msgstr "LED亮度"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "自动保存/加载"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr "在游戏启动时加载最新存档，在退出游戏时存档。"
+
+msgid "SHADER SET"
+msgstr "着色器集"
+
+msgid "VIDEO FILTER"
+msgstr "视频滤镜"
+
+msgid "DECORATIONS"
+msgstr "装饰框（复古游戏边框）"
+
+msgid "COLORIZATION"
+msgstr "彩色化"
+
+msgid "FULL BOOT"
+msgstr "完全启动"
+
+msgid "EMULATED WIIMOTES"
+msgstr "WIIMOTES 模拟"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "更改屏幕布局"
+
+msgid "LARGE SCREEN"
+msgstr "大屏幕"
+
+msgid "SIDE BY SIDE"
+msgstr "并排"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "内部分辨率"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "弹性挡板（4K和超宽）"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "显示控制器覆盖"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "系统控制设备"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "自定义.png图片"
+
+msgid "OVERLAY CORNER"
+msgstr "覆盖边角"
+
+msgid "NORTH WEST"
+msgstr "左上"
+
+msgid "NORTH EAST"
+msgstr "右上"
+
+msgid "SOUTH EAST"
+msgstr "右下"
+
+msgid "SOUTH WEST"
+msgstr "左下"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "自定义.png图片路径"
+
 msgid "IP ADDRESS"
 msgstr "IP地址"
 
@@ -3419,20 +3489,8 @@ msgstr "WiFi 已启用"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WiFi 配置错误"
 
-msgid "SHADER SET"
-msgstr "着色器集"
-
-msgid "VIDEO FILTER"
-msgstr "视频滤镜"
-
-msgid "DECORATIONS"
-msgstr "装饰框（复古游戏边框）"
-
 msgid "DECORATION SET"
 msgstr "装饰框设置"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "弹性挡板（4K和超宽）"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "在框架上显示花纹"
@@ -3440,29 +3498,11 @@ msgstr "在框架上显示花纹"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "显示覆盖在挡板顶部的图像。"
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "系统控制设备"
-
 msgid "CUSTOM IMAGE"
 msgstr "自定义图片"
 
 msgid "TATTOO CORNER"
 msgstr "花纹显示位置"
-
-msgid "NORTH WEST"
-msgstr "左上"
-
-msgid "NORTH EAST"
-msgstr "右上"
-
-msgid "SOUTH EAST"
-msgstr "右下"
-
-msgid "SOUTH WEST"
-msgstr "左下"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "自定义.png图片路径"
 
 msgid "RESIZE TATTOO"
 msgstr "调整花纹大小"

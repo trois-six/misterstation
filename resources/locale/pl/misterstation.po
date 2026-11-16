@@ -540,6 +540,9 @@ msgstr "SKANOWANIE BLUETOOTH"
 msgid "Searching for devices..."
 msgstr "Wyszukiwanie urządzeń..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ZAPISZ TAG NFC DLA TEJ GRY"
 
@@ -3019,6 +3022,74 @@ msgstr "WŁĄCZ LED"
 msgid "LED BRIGHTNESS"
 msgstr "JASNOŚĆ DIODY"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTOMATYCZNY ZAPIS/ODCZYT"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Wczytaj najnowszy stan zapisu przy uruchamianiu gry i zapisz stan przy wychodzeniu z gry."
+
+msgid "SHADER SET"
+msgstr "ZESTAW SHADERÓW"
+
+msgid "VIDEO FILTER"
+msgstr "FILTR WIDEO"
+
+msgid "DECORATIONS"
+msgstr "DEKORACJE"
+
+msgid "COLORIZATION"
+msgstr "KOLOROWANIE"
+
+msgid "FULL BOOT"
+msgstr "PEŁNY ROZRUCH"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMULOWANE WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "ZMIEŃ UKŁAD EKRANU"
+
+msgid "LARGE SCREEN"
+msgstr "DUŻY EKRAN"
+
+msgid "SIDE BY SIDE"
+msgstr "OBOK SIEBIE"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "WEWNĘTRZNA ROZDZIELCZOŚĆ"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ROZCIĄGNIJ RAMKI (4K + ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "POKAŻ NAKŁADKI KONTROLERA"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "KONTROLERY SYSTEMU"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "NIESTANDARDOWY OBRAZ .PNG"
+
+msgid "OVERLAY CORNER"
+msgstr "NAROŻNIK NAKŁADKI"
+
+msgid "NORTH WEST"
+msgstr "LEWY GÓRNY"
+
+msgid "NORTH EAST"
+msgstr "PRAWY GÓRNY"
+
+msgid "SOUTH EAST"
+msgstr "PRAWY DOLNY"
+
+msgid "SOUTH WEST"
+msgstr "LEWY DOLNY"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "ŚCIEŻKA NIESTANDARDOWEGO OBRAZU .PNG"
+
 msgid "IP ADDRESS"
 msgstr "ADRES IP"
 
@@ -3052,20 +3123,8 @@ msgstr "WIFI WŁĄCZONE"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "BŁĄD KONFIGURACJI WIFI"
 
-msgid "SHADER SET"
-msgstr "ZESTAW SHADERÓW"
-
-msgid "VIDEO FILTER"
-msgstr "FILTR WIDEO"
-
-msgid "DECORATIONS"
-msgstr "DEKORACJE"
-
 msgid "DECORATION SET"
 msgstr "ZESTAW DEKORACJI"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ROZCIĄGNIJ RAMKI (4K + ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "POKAŻ TATUAŻ NA RAMCE"
@@ -3073,29 +3132,11 @@ msgstr "POKAŻ TATUAŻ NA RAMCE"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Pokaż obraz nałożony na ramkę."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "KONTROLERY SYSTEMU"
-
 msgid "CUSTOM IMAGE"
 msgstr "OBRAZ NIESTANDARDOWY"
 
 msgid "TATTOO CORNER"
 msgstr "KĄCIK TATUAŻU"
-
-msgid "NORTH WEST"
-msgstr "LEWY GÓRNY"
-
-msgid "NORTH EAST"
-msgstr "PRAWY GÓRNY"
-
-msgid "SOUTH EAST"
-msgstr "PRAWY DOLNY"
-
-msgid "SOUTH WEST"
-msgstr "LEWY DOLNY"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "ŚCIEŻKA NIESTANDARDOWEGO OBRAZU .PNG"
 
 msgid "RESIZE TATTOO"
 msgstr "ZMIEŃ ROZMIAR TATUAŻU"

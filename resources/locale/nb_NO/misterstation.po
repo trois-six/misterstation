@@ -2626,6 +2626,74 @@ msgstr "LED MASKINVARE"
 msgid "LED BRIGHTNESS"
 msgstr "LED LYSSTYRKE"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTO LAGRE/LASTE"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Last inn siste lagringstilstand ved spillstart og lagringstilstand når du avslutter spillet."
+
+msgid "SHADER SET"
+msgstr "SKYGGELEGGER SETT"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEO FILTER"
+
+msgid "DECORATIONS"
+msgstr "DEKORASJONER"
+
+msgid "COLORIZATION"
+msgstr "FARGELEGGING"
+
+msgid "FULL BOOT"
+msgstr "FULL OMSTART"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMULERTE WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "ENDRE SKJERMLAYOUT"
+
+msgid "LARGE SCREEN"
+msgstr "STOR SKJERM"
+
+msgid "SIDE BY SIDE"
+msgstr "SIDE VED SIDE"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "INTERN OPPLØSNING"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "STREKK RAMME (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "VIS KONTROLLOVERLEGG"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SYSTEM KONTROLLERE"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "EGENDEFINERT .PNG BILDE"
+
+msgid "OVERLAY CORNER"
+msgstr "OVERLEGG HJØRNE"
+
+msgid "NORTH WEST"
+msgstr "NORD WEST"
+
+msgid "NORTH EAST"
+msgstr "NORD ØST"
+
+msgid "SOUTH EAST"
+msgstr "SØR ØST"
+
+msgid "SOUTH WEST"
+msgstr "SØR WEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "EGENDEFINERT .PNG BILDE STI"
+
 msgid "IP ADDRESS"
 msgstr "IP ADRESSE"
 
@@ -2656,20 +2724,8 @@ msgstr "WIFI AKTIVERT"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI KONFIGURASJONSFEIL"
 
-msgid "SHADER SET"
-msgstr "SKYGGELEGGER SETT"
-
-msgid "VIDEO FILTER"
-msgstr "VIDEO FILTER"
-
-msgid "DECORATIONS"
-msgstr "DEKORASJONER"
-
 msgid "DECORATION SET"
 msgstr "DEKORASJONSSETT"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "STREKK RAMME (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "VIS TATOVERING OVER RAMME"
@@ -2677,29 +2733,11 @@ msgstr "VIS TATOVERING OVER RAMME"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Vis et bilde lagt på toppen av rammen."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "SYSTEM KONTROLLERE"
-
 msgid "CUSTOM IMAGE"
 msgstr "EGENDEFINERT BILDE"
 
 msgid "TATTOO CORNER"
 msgstr "TATTOVERINGSHJØRNE"
-
-msgid "NORTH WEST"
-msgstr "NORD WEST"
-
-msgid "NORTH EAST"
-msgstr "NORD ØST"
-
-msgid "SOUTH EAST"
-msgstr "SØR ØST"
-
-msgid "SOUTH WEST"
-msgstr "SØR WEST"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "EGENDEFINERT .PNG BILDE STI"
 
 msgid "RESIZE TATTOO"
 msgstr "ENDRE STØRRELSE TATOVERING"

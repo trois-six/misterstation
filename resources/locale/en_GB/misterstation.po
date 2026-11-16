@@ -2561,6 +2561,74 @@ msgstr "LED HARDWARE"
 msgid "LED BRIGHTNESS"
 msgstr "LED BRIGHTNESS"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTO SAVE/LOAD ON GAME LAUNCH"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Load latest save state on game launch and save state when exiting game."
+
+msgid "SHADER SET"
+msgstr "SHADER SET"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEO FILTER"
+
+msgid "DECORATIONS"
+msgstr "DECORATIONS"
+
+msgid "COLORIZATION"
+msgstr "COLOURISATION"
+
+msgid "FULL BOOT"
+msgstr "FULL BOOT"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMULATED WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "CHANGE SCREEN LAYOUT"
+
+msgid "LARGE SCREEN"
+msgstr "LARGE SCREEN"
+
+msgid "SIDE BY SIDE"
+msgstr "SIDE BY SIDE"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "INTERNAL RESOLUTION"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "STRETCH BEZELS (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "SHOW CONTROLLER OVERLAYS"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SYSTEM CONTROLLERS"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "CUSTOM .PNG IMAGE"
+
+msgid "OVERLAY CORNER"
+msgstr "OVERLAY CORNER"
+
+msgid "NORTH WEST"
+msgstr "NORTH WEST"
+
+msgid "NORTH EAST"
+msgstr "NORTH EAST"
+
+msgid "SOUTH EAST"
+msgstr "SOUTH EAST"
+
+msgid "SOUTH WEST"
+msgstr "SOUTH WEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "CUSTOM .PNG IMAGE PATH"
+
 msgid "IP ADDRESS"
 msgstr "IP ADDRESS"
 
@@ -2591,20 +2659,8 @@ msgstr "WIFI ENABLED"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI CONFIGURATION ERROR"
 
-msgid "SHADER SET"
-msgstr "SHADER SET"
-
-msgid "VIDEO FILTER"
-msgstr "VIDEO FILTER"
-
-msgid "DECORATIONS"
-msgstr "DECORATIONS"
-
 msgid "DECORATION SET"
 msgstr "DECORATION SET"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "STRETCH BEZELS (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "SHOW TATTOO OVER BEZEL"
@@ -2612,29 +2668,11 @@ msgstr "SHOW TATTOO OVER BEZEL"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Show an image overlaid on top of the bezel."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "SYSTEM CONTROLLERS"
-
 msgid "CUSTOM IMAGE"
 msgstr "CUSTOM IMAGE"
 
 msgid "TATTOO CORNER"
 msgstr "TATTOO CORNER"
-
-msgid "NORTH WEST"
-msgstr "NORTH WEST"
-
-msgid "NORTH EAST"
-msgstr "NORTH EAST"
-
-msgid "SOUTH EAST"
-msgstr "SOUTH EAST"
-
-msgid "SOUTH WEST"
-msgstr "SOUTH WEST"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "CUSTOM .PNG IMAGE PATH"
 
 msgid "RESIZE TATTOO"
 msgstr "RESIZE TATTOO"

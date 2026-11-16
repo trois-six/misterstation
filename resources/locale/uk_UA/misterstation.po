@@ -1903,6 +1903,36 @@ msgstr "Обрати роздільну здатність екрану"
 msgid "ROTATION"
 msgstr "ОБЕРТАННЯ"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "АВТО ЗБЕРЕЖЕННЯ/ЗАВАНТАЖЕННЯ"
+
+msgid "SHADER SET"
+msgstr "ШЕЙДЕРИ"
+
+msgid "DECORATIONS"
+msgstr "РАМКИ (ОВЕРЛЕЇ)"
+
+msgid "COLORIZATION"
+msgstr "РОЗФАРБУВАННЯ"
+
+msgid "FULL BOOT"
+msgstr "ПОВНЕ ЗАВАНТАЖЕННЯ"
+
+msgid "EMULATED WIIMOTES"
+msgstr "ЕМУЛЮВАТИ ВІМОУТИ"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "ЗМІНИТИ ПОЗИЦІЮ ЕКРАНУ"
+
+msgid "LARGE SCREEN"
+msgstr "ВЕЛИКИЙ ЕКРАН"
+
+msgid "SIDE BY SIDE"
+msgstr "БІК О БІК"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "ВНУТРІШНЄ РОЗШИРЕННЯ"
+
 msgid "IP ADDRESS"
 msgstr "IP-АДРЕСА"
 
@@ -1932,12 +1962,6 @@ msgstr "WI-FI УВІМКНУТО"
 
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "ПОМИЛКА КОНФІГУРАЦІЇ WI-FI"
-
-msgid "SHADER SET"
-msgstr "ШЕЙДЕРИ"
-
-msgid "DECORATIONS"
-msgstr "РАМКИ (ОВЕРЛЕЇ)"
 
 msgid "MISC"
 msgstr "РІЗНЕ"

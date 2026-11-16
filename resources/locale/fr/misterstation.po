@@ -593,6 +593,9 @@ msgstr "Recherche de manettes..."
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "ÉCRIRE UNE BALISE NFC POUR CE JEU"
 
@@ -3418,6 +3421,74 @@ msgstr "ACTIVE DEL"
 msgid "LED BRIGHTNESS"
 msgstr "LUMINOSITÉ DES LEDS"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "SAUV./CHARG. AUTO AU LANCEMENT"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Charge la dernière sauvegarde automatiquement et sauve en quittant le jeu."
+
+msgid "SHADER SET"
+msgstr "PACK DE FILTRES VIDÉOS"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRE VIDÉO"
+
+msgid "DECORATIONS"
+msgstr "DÉCORATIONS"
+
+msgid "COLORIZATION"
+msgstr "COLORISATION"
+
+msgid "FULL BOOT"
+msgstr "DÉMARRAGE COMPLET"
+
+msgid "EMULATED WIIMOTES"
+msgstr "WIIMOTES ÉMULÉES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "MODIFIER LA DISPOSITION DE L'ÉCRAN"
+
+msgid "LARGE SCREEN"
+msgstr "GRAND ÉCRAN"
+
+msgid "SIDE BY SIDE"
+msgstr "CÔTE À CÔTE"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "RÉSOLUTION INTERNE"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ÉTIRER LES DÉCORATIONS (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "AFFICHER LA MANETTE EN SURIMPRESSION"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "MANETTES DU SYSTÈME"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "IMAGE .PNG PERSONNALISÉE"
+
+msgid "OVERLAY CORNER"
+msgstr "POSITION DE LA SURIMPRESSION"
+
+msgid "NORTH WEST"
+msgstr "NORD OUEST"
+
+msgid "NORTH EAST"
+msgstr "NORD EST"
+
+msgid "SOUTH EAST"
+msgstr "SUD EST"
+
+msgid "SOUTH WEST"
+msgstr "SUD OUEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "RÉPERTOIRE D’IMAGES .PNG PERSONNALISÉES"
+
 msgid "IP ADDRESS"
 msgstr "ADRESSE IP"
 
@@ -3451,20 +3522,8 @@ msgstr "WIFI ACTIVÉ"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "IMPOSSIBLE DE CONFIGURER LE WIFI"
 
-msgid "SHADER SET"
-msgstr "PACK DE FILTRES VIDÉOS"
-
-msgid "VIDEO FILTER"
-msgstr "FILTRE VIDÉO"
-
-msgid "DECORATIONS"
-msgstr "DÉCORATIONS"
-
 msgid "DECORATION SET"
 msgstr "PACK DE DÉCORATIONS"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ÉTIRER LES DÉCORATIONS (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "AFFICHER LE TATOUAGE"
@@ -3472,29 +3531,11 @@ msgstr "AFFICHER LE TATOUAGE"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Affiche une image superposée au-dessus de la décoration."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "MANETTES DU SYSTÈME"
-
 msgid "CUSTOM IMAGE"
 msgstr "IMAGE PERSONNALISÉE"
 
 msgid "TATTOO CORNER"
 msgstr "POSITION DU TATOUAGE"
-
-msgid "NORTH WEST"
-msgstr "NORD OUEST"
-
-msgid "NORTH EAST"
-msgstr "NORD EST"
-
-msgid "SOUTH EAST"
-msgstr "SUD EST"
-
-msgid "SOUTH WEST"
-msgstr "SUD OUEST"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "RÉPERTOIRE D’IMAGES .PNG PERSONNALISÉES"
 
 msgid "RESIZE TATTOO"
 msgstr "REDIMENSIONNER LE TATOUAGE"

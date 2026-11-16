@@ -539,6 +539,9 @@ msgstr "BLUETOOTH WORDT GESCAND"
 msgid "Searching for devices..."
 msgstr "Zoeken naar apparaten..."
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SCHRIJF EEN NFC-TAG VOOR DIT SPEL"
 
@@ -3007,6 +3010,74 @@ msgstr "LED INSCHAKELEN"
 msgid "LED BRIGHTNESS"
 msgstr "LED HELDERHEID"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTOMATISCH OPSLAAN/LADEN BIJ STARTEN VAN EEN SPEL"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Laad de nieuwste savestate bij het starten van het spel en de savestate bij het afsluiten van het spel."
+
+msgid "SHADER SET"
+msgstr "SHADER SET"
+
+msgid "VIDEO FILTER"
+msgstr "VIDEO FILTER"
+
+msgid "DECORATIONS"
+msgstr "DECORATIES"
+
+msgid "COLORIZATION"
+msgstr "COLORISATIE"
+
+msgid "FULL BOOT"
+msgstr "VOLLEDIGE BOOT"
+
+msgid "EMULATED WIIMOTES"
+msgstr "GEEMULEERDE WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "SCHERM LAY-OUT WIJZIGEN"
+
+msgid "LARGE SCREEN"
+msgstr "GROOT SCHERM"
+
+msgid "SIDE BY SIDE"
+msgstr "ZIJ AAN ZIJ"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "INTERNE RESOLUTIE"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "STREK SCHERMRANDEN (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "TOON OVERLAYS CONTROLLER"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "SYSTEEMCONTROLLERS"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "AANGEPASTE .PNG IMAGE"
+
+msgid "OVERLAY CORNER"
+msgstr "OVERLAY HOEK"
+
+msgid "NORTH WEST"
+msgstr "NOORDWEST"
+
+msgid "NORTH EAST"
+msgstr "NOORDOOST"
+
+msgid "SOUTH EAST"
+msgstr "ZUIDOOST"
+
+msgid "SOUTH WEST"
+msgstr "ZUIDWEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "AANGEPASTE .PNG IMAGE PAD"
+
 msgid "IP ADDRESS"
 msgstr "IP ADRES"
 
@@ -3040,20 +3111,8 @@ msgstr "WIFI IS INGESCHAKELD"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI CONFIGURATIEFOUT"
 
-msgid "SHADER SET"
-msgstr "SHADER SET"
-
-msgid "VIDEO FILTER"
-msgstr "VIDEO FILTER"
-
-msgid "DECORATIONS"
-msgstr "DECORATIES"
-
 msgid "DECORATION SET"
 msgstr "DECORATIESET"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "STREK SCHERMRANDEN (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "TOON TATTOO OVER SCHERMRANDEN"
@@ -3061,29 +3120,11 @@ msgstr "TOON TATTOO OVER SCHERMRANDEN"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Toon een afbeelding over de schermrand."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "SYSTEEMCONTROLLERS"
-
 msgid "CUSTOM IMAGE"
 msgstr "AANGEPASTE IMAGE"
 
 msgid "TATTOO CORNER"
 msgstr "TATTOO HOEK"
-
-msgid "NORTH WEST"
-msgstr "NOORDWEST"
-
-msgid "NORTH EAST"
-msgstr "NOORDOOST"
-
-msgid "SOUTH EAST"
-msgstr "ZUIDOOST"
-
-msgid "SOUTH WEST"
-msgstr "ZUIDWEST"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "AANGEPASTE .PNG IMAGE PAD"
 
 msgid "RESIZE TATTOO"
 msgstr "TATTOO GROOTTE AANPASSEN"

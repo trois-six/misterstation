@@ -470,6 +470,12 @@ msgstr "HARDISK BRUK"
 msgid "SYSTEM"
 msgstr "SYSTEM"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "AUTO LAGRE/LASTE"
+
+msgid "SHADER SET"
+msgstr "SKYGGELEGGER SETT"
+
 msgid "IP ADDRESS"
 msgstr "IP ADRESSE"
 
@@ -496,9 +502,6 @@ msgstr "WIFI AKTIVERT"
 
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "WIFI KONFIGURASJONSFEIL"
-
-msgid "SHADER SET"
-msgstr "SKYGGELEGGER SETT"
 
 msgid "ADVANCED"
 msgstr "AVANSERT"

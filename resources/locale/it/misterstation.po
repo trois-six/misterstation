@@ -592,6 +592,9 @@ msgstr "Ricerca controller..."
 msgid "ZAPAROO"
 msgstr "ZAPAROO"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "SCRIVI UN TAG NFC PER QUESTO GIOCO"
 
@@ -3398,6 +3401,74 @@ msgstr "ABILITA LED"
 msgid "LED BRIGHTNESS"
 msgstr "LUMINOSITA' LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "SALVA/CARICA AUTOMATICO"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ""
+"Carica l'ultimo salvataggio al lancio del gioco e salva prima di uscire."
+
+msgid "SHADER SET"
+msgstr "EFFETTO SHADER"
+
+msgid "VIDEO FILTER"
+msgstr "FILTRO VIDEO"
+
+msgid "DECORATIONS"
+msgstr "CORNICI"
+
+msgid "COLORIZATION"
+msgstr "COLORAZIONE"
+
+msgid "FULL BOOT"
+msgstr "AVVIO COMPLETO"
+
+msgid "EMULATED WIIMOTES"
+msgstr "EMULA WIIMOTES"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "CAMBIA LAYOUT DELLO SCHERMO"
+
+msgid "LARGE SCREEN"
+msgstr "SCHERMO LARGO"
+
+msgid "SIDE BY SIDE"
+msgstr "AFFIANCATI"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "RISOLUZIONE INTERNA"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "ESTENDI CORNICI (4K & ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "MOSTRA MAPPA DEL CONTROLLER"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "CONTROLLER DI SISTEMA"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "IMMAGINE .PNG PERSONALIZZATA"
+
+msgid "OVERLAY CORNER"
+msgstr "ANGOLO DELLA MAPPA"
+
+msgid "NORTH WEST"
+msgstr "NORD OVEST"
+
+msgid "NORTH EAST"
+msgstr "NORD EST"
+
+msgid "SOUTH EAST"
+msgstr "SUD EST"
+
+msgid "SOUTH WEST"
+msgstr "SUD OVEST"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "PERCORSO IMMAGINE PERSONALIZZATA"
+
 msgid "IP ADDRESS"
 msgstr "INDIRIZZO IP"
 
@@ -3428,20 +3499,8 @@ msgstr "WIFI ATTIVO"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "ERRORE DI CONFIGURAZIONE WIFI"
 
-msgid "SHADER SET"
-msgstr "EFFETTO SHADER"
-
-msgid "VIDEO FILTER"
-msgstr "FILTRO VIDEO"
-
-msgid "DECORATIONS"
-msgstr "CORNICI"
-
 msgid "DECORATION SET"
 msgstr "SET CORNICI"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "ESTENDI CORNICI (4K & ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "MOSTRA IMMAGINE SULLA CORNICE"
@@ -3449,29 +3508,11 @@ msgstr "MOSTRA IMMAGINE SULLA CORNICE"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "Mostra un'immagine sulla cornice di gioco"
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "CONTROLLER DI SISTEMA"
-
 msgid "CUSTOM IMAGE"
 msgstr "IMMAGINE PERSONALIZZATA"
 
 msgid "TATTOO CORNER"
 msgstr "ANGOLO DELL'IMMAGINE"
-
-msgid "NORTH WEST"
-msgstr "NORD OVEST"
-
-msgid "NORTH EAST"
-msgstr "NORD EST"
-
-msgid "SOUTH EAST"
-msgstr "SUD EST"
-
-msgid "SOUTH WEST"
-msgstr "SUD OVEST"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "PERCORSO IMMAGINE PERSONALIZZATA"
 
 msgid "RESIZE TATTOO"
 msgstr "RIDIMENSIONA IMMAGINE"

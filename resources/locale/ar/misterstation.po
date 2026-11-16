@@ -539,6 +539,9 @@ msgstr "بحث بلوتوث"
 msgid "Searching for devices..."
 msgstr "...البحث عن وحدة تحكم"
 
+msgid "NFC"
+msgstr "NFC"
+
 msgid "WRITE AN NFC TAG FOR THIS GAME"
 msgstr "كتابة وسم NFC لهذه اللعبة"
 
@@ -3009,6 +3012,73 @@ msgstr "تمكين LED"
 msgid "LED BRIGHTNESS"
 msgstr "سطوع LED"
 
+msgid "AUTO SAVE/LOAD ON GAME LAUNCH"
+msgstr "حفظ/تحميل تلقائي"
+
+msgid ""
+"Load latest save state on game launch and save state when exiting game."
+msgstr ".تحميل آخر مِلف حفظ حين تشغيل اللعبة وحفظ حالة اللعبة حين الخروج"
+
+msgid "SHADER SET"
+msgstr "مظللات الفيديو"
+
+msgid "VIDEO FILTER"
+msgstr "مرشح الفيديو"
+
+msgid "DECORATIONS"
+msgstr "التزيينات"
+
+msgid "COLORIZATION"
+msgstr "تلوين"
+
+msgid "FULL BOOT"
+msgstr "إقلاع كامل"
+
+msgid "EMULATED WIIMOTES"
+msgstr "جميع ويموت المحاكاة"
+
+msgid "CHANGE SCREEN LAYOUT"
+msgstr "تغيير شاشة العرض"
+
+msgid "LARGE SCREEN"
+msgstr "شاشة كبيرة"
+
+msgid "SIDE BY SIDE"
+msgstr "جنبا إلى جنب"
+
+msgid "INTERNAL RESOLUTION"
+msgstr "دقة الشاشة الداخلية"
+
+msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
+msgstr "تمديد الحواف (جودة 4K وَ ULTRAWIDE)"
+
+msgid "SHOW CONTROLLER OVERLAYS"
+msgstr "عرض أوشام لوحة التحكم"
+
+msgid "SYSTEM CONTROLLERS"
+msgstr "لوحات تحكم النظام"
+
+msgid "CUSTOM .PNG IMAGE"
+msgstr "صورة PNG مخصصة"
+
+msgid "OVERLAY CORNER"
+msgstr "وشم في الزاوية"
+
+msgid "NORTH WEST"
+msgstr "شمال غرب"
+
+msgid "NORTH EAST"
+msgstr "شمال شرق"
+
+msgid "SOUTH EAST"
+msgstr "جنوب شرق"
+
+msgid "SOUTH WEST"
+msgstr "جنوب غرب"
+
+msgid "CUSTOM .PNG IMAGE PATH"
+msgstr "مسار صورة PNG مخصص"
+
 msgid "IP ADDRESS"
 msgstr "عنوان بروتوكول الإنترنت"
 
@@ -3039,20 +3109,8 @@ msgstr "تم تفعيل الوايفاي"
 msgid "WIFI CONFIGURATION ERROR"
 msgstr "خطأ في إعدادات الوايفاي"
 
-msgid "SHADER SET"
-msgstr "مظللات الفيديو"
-
-msgid "VIDEO FILTER"
-msgstr "مرشح الفيديو"
-
-msgid "DECORATIONS"
-msgstr "التزيينات"
-
 msgid "DECORATION SET"
 msgstr "اختيار التزيين"
-
-msgid "STRETCH BEZELS (4K & ULTRAWIDE)"
-msgstr "تمديد الحواف (جودة 4K وَ ULTRAWIDE)"
 
 msgid "SHOW TATTOO OVER BEZEL"
 msgstr "عرض الوشم على الحواف"
@@ -3060,29 +3118,11 @@ msgstr "عرض الوشم على الحواف"
 msgid "Show an image overlaid on top of the bezel."
 msgstr "عرض صورة فوق الحواف."
 
-msgid "SYSTEM CONTROLLERS"
-msgstr "لوحات تحكم النظام"
-
 msgid "CUSTOM IMAGE"
 msgstr "صورة مخصصة"
 
 msgid "TATTOO CORNER"
 msgstr "زاوية الوشم"
-
-msgid "NORTH WEST"
-msgstr "شمال غرب"
-
-msgid "NORTH EAST"
-msgstr "شمال شرق"
-
-msgid "SOUTH EAST"
-msgstr "جنوب شرق"
-
-msgid "SOUTH WEST"
-msgstr "جنوب غرب"
-
-msgid "CUSTOM .PNG IMAGE PATH"
-msgstr "مسار صورة PNG مخصص"
 
 msgid "RESIZE TATTOO"
 msgstr "تصغير الوشم"
