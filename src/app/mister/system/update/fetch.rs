@@ -24,7 +24,15 @@ pub const CHUNK: usize = 64 * 1024;
 
 /// Opens a source for reading.
 pub trait Fetcher: Send + Sync {
+    /// A source the user chose (a `db_url`): any host, or a local file.
     fn open(&self, url: &str) -> io::Result<Box<dyn Read + '_>>;
+
+    /// A source a database gave (its files, archives and summaries, the
+    /// Linux release), checked by [`super::db::is_url_valid`]: only
+    /// public addresses ([`NetFetcher`]).
+    fn open_public(&self, url: &str) -> io::Result<Box<dyn Read + '_>> {
+        self.open(url)
+    }
 }
 
 /// A transfer error.
@@ -57,6 +65,9 @@ impl From<io::Error> for FetchError {
 /// HTTP(S) and local files.
 pub struct NetFetcher {
     agent: ureq::Agent,
+    /// The same, connecting to public addresses only
+    /// ([`PublicResolver`]).
+    public: ureq::Agent,
 }
 
 impl NetFetcher {
@@ -73,15 +84,37 @@ impl NetFetcher {
                     .map_err(|e| io::Error::new(io::ErrorKind::InvalidInput, e.to_string()))?,
             )
         };
-        let agent = ureq::Agent::config_builder()
+        let config = ureq::Agent::config_builder()
             .http_status_as_error(false)
             .timeout_connect(Some(Duration::from_secs(15)))
             .timeout_per_read(Some(read_timeout))
             .proxy(proxy)
-            .build()
-            .into();
-        Ok(Self { agent })
+            .build();
+        let public = ureq::Agent::with_parts(
+            config.clone(),
+            ureq::unversioned::transport::DefaultConnector::default(),
+            PublicResolver::default(),
+        );
+        Ok(Self {
+            agent: config.into(),
+            public,
+        })
     }
+}
+
+/// `GET url` with `agent`; any status but 200 is an error.
+fn get(agent: &ureq::Agent, url: &str) -> io::Result<Box<dyn Read + 'static>> {
+    let response = agent
+        .get(url)
+        .call()
+        .map_err(|e| io::Error::other(format!("{url}: {e}")))?;
+    let status = response.status().as_u16();
+    if status != 200 {
+        return Err(io::Error::other(format!(
+            "Bad http status! {url}: {status}"
+        )));
+    }
+    Ok(Box::new(response.into_body().into_reader()))
 }
 
 impl Fetcher for NetFetcher {
@@ -89,18 +122,59 @@ impl Fetcher for NetFetcher {
         if !url.starts_with("http") {
             return Ok(Box::new(File::open(url)?));
         }
-        let response = self
-            .agent
-            .get(url)
-            .call()
-            .map_err(|e| io::Error::other(format!("{url}: {e}")))?;
-        let status = response.status().as_u16();
-        if status != 200 {
-            return Err(io::Error::other(format!(
-                "Bad http status! {url}: {status}"
+        get(&self.agent, url)
+    }
+
+    fn open_public(&self, url: &str) -> io::Result<Box<dyn Read + '_>> {
+        if !super::db::is_url_valid(url) {
+            return Err(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!("{url}: not a public http(s) URL"),
+            ));
+        }
+        get(&self.public, url)
+    }
+}
+
+/// ureq's resolver, keeping the public addresses only
+/// ([`super::db::is_public_ip`]).
+///
+/// [`super::db::is_url_valid`] only sees a URL's text: a name resolving to
+/// a LAN address (a public name pointed at one, or DNS rebinding) and a
+/// redirect to one got past it, so a database could have the board send
+/// blind GETs to its LAN. The resolver sees every address ureq connects
+/// to, redirects included. Through an HTTP proxy, the proxy resolves the
+/// names (ureq asks this resolver for the proxy's own address only, which
+/// the user chose and may be on the LAN): the destinations are not checked
+/// then.
+///
+/// `ureq::unversioned` is outside ureq's semver promise: a ureq update may
+/// need this adapted (the build fails, nothing silently changes).
+#[derive(Debug, Default)]
+struct PublicResolver(ureq::unversioned::resolver::DefaultResolver);
+
+impl ureq::unversioned::resolver::Resolver for PublicResolver {
+    fn resolve(
+        &self,
+        uri: &ureq::http::Uri,
+        config: &ureq::config::Config,
+        timeout: ureq::unversioned::transport::NextTimeout,
+    ) -> Result<ureq::unversioned::resolver::ResolvedSocketAddrs, ureq::Error> {
+        let addrs = self.0.resolve(uri, config, timeout)?;
+        if config.proxy().is_some_and(|p| p.uri() == uri) {
+            return Ok(addrs);
+        }
+        let mut public = self.empty();
+        for a in addrs.iter().filter(|a| super::db::is_public_ip(a.ip())) {
+            public.push(*a);
+        }
+        if public.is_empty() {
+            return Err(ureq::Error::Io(io::Error::new(
+                io::ErrorKind::PermissionDenied,
+                format!("{}: not a public address", uri.host().unwrap_or_default()),
             )));
         }
-        Ok(Box::new(response.into_body().into_reader()))
+        Ok(public)
     }
 }
 
@@ -166,16 +240,36 @@ pub fn fetch_to_memory(
     url: &str,
     cancel: &AtomicBool,
 ) -> Result<(Vec<u8>, Transferred), FetchError> {
-    fetch_to_memory_max(fetcher, url, cancel, MAX_IN_MEMORY)
+    let reader = fetcher.open(url)?;
+    read_to_memory(reader, cancel, MAX_IN_MEMORY)
 }
 
+/// [`fetch_to_memory`] for a source a database gave (its summaries):
+/// [`Fetcher::open_public`].
+pub fn fetch_public_to_memory(
+    fetcher: &dyn Fetcher,
+    url: &str,
+    cancel: &AtomicBool,
+) -> Result<(Vec<u8>, Transferred), FetchError> {
+    let reader = fetcher.open_public(url)?;
+    read_to_memory(reader, cancel, MAX_IN_MEMORY)
+}
+
+#[cfg(test)]
 fn fetch_to_memory_max(
     fetcher: &dyn Fetcher,
     url: &str,
     cancel: &AtomicBool,
     max: u64,
 ) -> Result<(Vec<u8>, Transferred), FetchError> {
-    let reader = fetcher.open(url)?;
+    read_to_memory(fetcher.open(url)?, cancel, max)
+}
+
+fn read_to_memory(
+    reader: Box<dyn Read + '_>,
+    cancel: &AtomicBool,
+    max: u64,
+) -> Result<(Vec<u8>, Transferred), FetchError> {
     let mut data = Vec::new();
     let t = copy_hashed(
         reader,
@@ -192,6 +286,7 @@ fn fetch_to_memory_max(
 
 /// Downloads `url` to `dest` (created or truncated), `fsync`ed, then
 /// checks the expected MD5 and size; on any error `dest` is removed.
+/// `url` comes from a database ([`Fetcher::open_public`]).
 pub fn download_to(
     fetcher: &dyn Fetcher,
     url: &str,
@@ -202,7 +297,7 @@ pub fn download_to(
     progress: &mut dyn FnMut(u64),
 ) -> Result<Transferred, FetchError> {
     let result = (|| {
-        let reader = fetcher.open(url)?;
+        let reader = fetcher.open_public(url)?;
         if let Some(parent) = dest.parent() {
             std::fs::create_dir_all(parent)?;
         }
@@ -447,6 +542,39 @@ pub(crate) mod tests {
         assert_eq!(std::fs::read(&kernel).unwrap(), b"kernel");
         assert!(std::fs::symlink_metadata(&dest).unwrap().is_file());
         assert_eq!(std::fs::read(&dest).unwrap(), b"rom");
+    }
+
+    #[test]
+    fn database_sources_reach_public_addresses_only() {
+        use ureq::unversioned::resolver::Resolver;
+        use ureq::unversioned::transport::NextTimeout;
+        // SEC-10: what a name resolves to is checked, not its text
+        let r = PublicResolver::default();
+        let config = ureq::config::Config::default();
+        let resolve = |url: &str, config: &ureq::config::Config| {
+            r.resolve(&url.parse().unwrap(), config, NextTimeout::default())
+        };
+        assert!(resolve("http://localhost:8080/x", &config).is_err());
+        assert!(resolve("http://127.0.0.1/x", &config).is_err());
+        assert!(resolve("http://[::ffff:10.0.0.1]/x", &config).is_err());
+        let ok = resolve("http://8.8.8.8/x", &config).unwrap();
+        assert_eq!(ok[..], [std::net::SocketAddr::from(([8, 8, 8, 8], 80))]);
+        // the proxy the user chose may be on the LAN
+        let proxy = ureq::Proxy::new("http://192.168.1.2:3128").unwrap();
+        let config = ureq::Agent::config_builder()
+            .proxy(Some(proxy.clone()))
+            .build();
+        assert!(resolve(&proxy.uri().to_string(), &config).is_ok());
+        assert!(resolve("http://192.168.1.3:3128", &config).is_err());
+        // and the user's own sources go anywhere, local files included
+        let f = NetFetcher::new(60, "").unwrap();
+        let t = tempfile::tempdir().unwrap();
+        let local = t.path().join("db.json");
+        std::fs::write(&local, b"{}").unwrap();
+        assert!(f.open(local.to_str().unwrap()).is_ok());
+        assert!(f.open_public(local.to_str().unwrap()).is_err());
+        let e = f.open_public("http://127.0.0.1:9/x").err().unwrap();
+        assert_eq!(e.kind(), io::ErrorKind::PermissionDenied);
     }
 
     #[test]

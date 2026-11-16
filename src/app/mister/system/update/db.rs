@@ -535,6 +535,12 @@ pub fn validate_path(db_id: &str, path: &str) -> Result<Vec<String>, DbError> {
 
 /// `http`/`https` to a named or public host (not `localhost`, not a
 /// private or loopback address), no CR/LF.
+///
+/// This rule only sees the URL's text: a name that resolves to a LAN
+/// address, or a redirect to one, gets past it. The addresses are checked
+/// again when the transfer connects ([`super::fetch::NetFetcher`]'s
+/// resolver, at every redirect too), except behind an HTTP proxy, which
+/// resolves the names itself.
 pub fn is_url_valid(url: &str) -> bool {
     let (scheme, rest) = match url.split_once("://") {
         Some(x) => x,
@@ -559,30 +565,42 @@ pub fn is_url_valid(url: &str) -> bool {
     if host.is_empty() || host.eq_ignore_ascii_case("localhost") {
         return false;
     }
-    if let Ok(ip) = host.parse::<std::net::IpAddr>() {
-        let private = match ip {
-            std::net::IpAddr::V4(v4) => {
-                v4.is_private()
-                    || v4.is_loopback()
-                    || v4.is_link_local()
-                    || v4.is_unspecified()
-                    || v4.is_broadcast()
-                    || v4.octets()[0] == 0
-                    || (v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1]))
-                    || v4.is_documentation()
-                    || (v4.octets()[0] == 198 && (18..20).contains(&v4.octets()[1]))
-                    || v4.octets()[0] >= 240
-            }
-            std::net::IpAddr::V6(v6) => {
+    match host.parse::<std::net::IpAddr>() {
+        Ok(ip) => is_public_ip(ip),
+        Err(_) => true,
+    }
+}
+
+/// Whether a database's file may be fetched from `ip`: not a private,
+/// loopback, link-local, shared (CGNAT), benchmark, documentation,
+/// reserved or broadcast address, an IPv6 unique-local or link-local
+/// one, or an IPv4-mapped IPv6 form of any of these.
+pub fn is_public_ip(ip: std::net::IpAddr) -> bool {
+    let v4_private = |v4: std::net::Ipv4Addr| {
+        v4.is_private()
+            || v4.is_loopback()
+            || v4.is_link_local()
+            || v4.is_unspecified()
+            || v4.is_broadcast()
+            || v4.octets()[0] == 0
+            || (v4.octets()[0] == 100 && (64..128).contains(&v4.octets()[1]))
+            || v4.is_documentation()
+            || (v4.octets()[0] == 198 && (18..20).contains(&v4.octets()[1]))
+            || v4.octets()[0] >= 240
+    };
+    let private = match ip {
+        std::net::IpAddr::V4(v4) => v4_private(v4),
+        std::net::IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => v4_private(v4),
+            None => {
                 v6.is_loopback()
                     || v6.is_unspecified()
                     || (v6.segments()[0] & 0xfe00) == 0xfc00
                     || (v6.segments()[0] & 0xffc0) == 0xfe80
             }
-        };
-        return !private;
-    }
-    true
+        },
+    };
+    !private
 }
 
 /// `base_files_url + urllib.parse.quote(path)`; `None` without a base.
@@ -821,6 +839,11 @@ mod tests {
         assert!(!is_url_valid("https:///x"));
         assert!(!is_url_valid("https://a.org/x\n"));
         assert!(is_url_valid("http://8.8.8.8/x"));
+        assert!(!is_url_valid("http://[::ffff:192.168.1.2]/x"));
+        assert!(!is_url_valid("http://[::ffff:127.0.0.1]/x"));
+        assert!(is_url_valid("http://[::ffff:8.8.8.8]/x"));
+        assert!(is_url_valid("http://[2001:4860::8888]/x"));
+        assert!(!is_url_valid("http://[fd00::1]/x"));
     }
 
     #[test]

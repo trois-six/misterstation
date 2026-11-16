@@ -1111,7 +1111,7 @@ impl<'e, 'a> Run<'e, 'a> {
         db_id: &str,
         zip_id: &str,
     ) -> Result<(Map, Map, Option<String>), String> {
-        let (data, t) = fetch::fetch_to_memory(self.env.fetcher, url, self.env.cancel)
+        let (data, t) = fetch::fetch_public_to_memory(self.env.fetcher, url, self.env.cancel)
             .map_err(|e| e.to_string())?;
         if info
             .str_of("hash")
