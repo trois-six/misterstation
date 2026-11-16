@@ -23,6 +23,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
+use std::hash::BuildHasherDefault;
 use std::rc::{Rc, Weak};
 
 use freetype_sys_nopng as ft;
@@ -33,6 +34,7 @@ use crate::core::locale;
 use crate::core::math::{Vec2, Vec2i};
 use crate::core::renderer::{self, TextureRef, TextureType, Vertex};
 use crate::core::theme_data::{ThemeElement, theme_flags};
+use crate::core::utils::fx_hasher::FxHasher;
 use crate::core::utils::{file_system_util, string_util};
 
 fn min_screen_dimension() -> f32 {
@@ -912,7 +914,10 @@ struct FontInner {
     fallback: FallbackFonts,
     textures: Vec<FontTexture>,
     face_cache: BTreeMap<usize, FontFace>,
-    glyph_map: HashMap<u32, Glyph>,
+    /// Looked up for every character of every text built: hashed with
+    /// [`FxHasher`] (the code points of the user's own texts need no
+    /// protection against hash flooding; SipHash showed in the profiles).
+    glyph_map: HashMap<u32, Glyph, BuildHasherDefault<FxHasher>>,
     max_glyph_height: i32,
     loaded: bool,
 }
@@ -1505,7 +1510,7 @@ impl Font {
             fallback,
             textures: Vec::with_capacity(MAX_TEXTURES),
             face_cache: BTreeMap::new(),
-            glyph_map: HashMap::new(),
+            glyph_map: HashMap::default(),
             max_glyph_height: 0,
             loaded: true,
         };
