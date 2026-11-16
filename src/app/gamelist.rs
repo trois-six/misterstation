@@ -840,31 +840,55 @@ fn restore_unsaved_async_writes(system: &str) {
 const TAG_LIST: [&str; 2] = ["game", "folder"];
 
 /// Merges `later`, a later gamelist entry of the same file, into `old`, as
-/// the entries were loaded (`MetaDataList::merge`): each attribute or
-/// child element of `later` replaces `old`'s first one of the same name,
-/// or is appended. Only the elements and attributes the metadata does not
+/// the entries were loaded (`MetaDataList::merge`): each attribute of
+/// `later` replaces `old`'s of the same name, or is appended; the child
+/// elements of `later` of one name replace all of `old`'s of that name,
+/// at the first one's place, or are appended (a `<scrap>` is one
+/// scraper's: matched by its `name` attribute). So repeated elements of
+/// another program and the scrape dates of a scraper the metadata does not
+/// know are kept. Only the elements and attributes the metadata does not
 /// rewrite are kept from the result (`add_file_data_node`).
 fn merge_entry(old: &mut Element, later: Element) {
+    /// What a child element replaces: the elements of its name, or, for a
+    /// `<scrap>`, of its scraper.
+    fn key(n: &Node) -> Option<(&str, Option<&str>)> {
+        let Node::Element(e) = n else { return None };
+        let scraper = (e.name == "scrap").then(|| e.attribute("name").unwrap_or_default());
+        Some((e.name.as_str(), scraper))
+    }
     for attribute in later.attributes {
         match old.attributes.iter_mut().find(|a| a.name == attribute.name) {
             Some(a) => a.value = attribute.value,
             None => old.attributes.push(attribute),
         }
     }
-    for child in later.children {
-        let Node::Element(child) = child else {
+    let mut later: Vec<Option<Node>> = later
+        .children
+        .into_iter()
+        .filter(|n| key(n).is_some())
+        .map(Some)
+        .collect();
+    let keys: Vec<(String, Option<String>)> = later
+        .iter()
+        .flatten()
+        .filter_map(key)
+        .map(|(name, scraper)| (name.to_owned(), scraper.map(str::to_owned)))
+        .collect();
+    for i in 0..later.len() {
+        // the first child of a key, which takes the others of its key
+        if later[i].is_none() {
             continue;
-        };
-        if let Some(e) = old
-            .children
-            .iter_mut()
-            .filter_map(Node::as_element_mut)
-            .find(|e| e.name == child.name)
-        {
-            *e = child;
-        } else {
-            old.children.push(Node::Element(child));
         }
+        let k = Some((keys[i].0.as_str(), keys[i].1.as_deref()));
+        // (the elements before the first one of the key stay)
+        let at = old.children.iter().position(|n| key(n) == k);
+        old.children.retain(|n| key(n) != k);
+        let group: Vec<Node> = (i..later.len())
+            .filter(|&j| keys[j] == keys[i])
+            .filter_map(|j| later[j].take())
+            .collect();
+        let at = at.unwrap_or(old.children.len());
+        old.children.splice(at..at, group);
     }
 }
 
@@ -2593,6 +2617,55 @@ mod tests {
         assert_eq!(
             file(&system, "a.nes").metadata.borrow().get("playcount"),
             "0"
+        );
+    }
+
+    /// Q-5: the later entry's elements of one name replace all of the
+    /// first's, at their place; a `<scrap>` replaces its scraper's only, so
+    /// another program's repeated elements and an unknown scraper's date
+    /// are kept.
+    #[test]
+    fn merged_entries_keep_repeated_elements_and_other_scrapers() {
+        fn el(name: &str, attrs: &[(&str, &str)], text: &str) -> Node {
+            let mut e = Element::new(name);
+            for (k, v) in attrs {
+                e.append_attribute(*k, *v);
+            }
+            if !text.is_empty() {
+                e.children.push(Node::Pcdata(text.to_owned()));
+            }
+            Node::Element(e)
+        }
+        let mut old = Element::new("game");
+        old.children = vec![
+            el("x", &[], "1"),
+            el("y", &[], "y"),
+            el("x", &[], "2"),
+            el("scrap", &[("name", "Foo"), ("date", "1")], ""),
+            el("scrap", &[("name", "ScreenScraper"), ("date", "2")], ""),
+            el("w", &[], "w1"),
+        ];
+        let mut later = Element::new("game");
+        later.children = vec![
+            el("x", &[], "3"),
+            el("scrap", &[("name", "ScreenScraper"), ("date", "4")], ""),
+            el("w", &[], "w2"),
+            el("w", &[], "w3"),
+            Node::Pcdata("\n".to_owned()),
+            el("z", &[], "z"),
+        ];
+        merge_entry(&mut old, later);
+        assert_eq!(
+            old.children,
+            [
+                el("x", &[], "3"),
+                el("y", &[], "y"),
+                el("scrap", &[("name", "Foo"), ("date", "1")], ""),
+                el("scrap", &[("name", "ScreenScraper"), ("date", "4")], ""),
+                el("w", &[], "w2"),
+                el("w", &[], "w3"),
+                el("z", &[], "z"),
+            ]
         );
     }
 
