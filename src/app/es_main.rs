@@ -958,6 +958,7 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
         let fb_config = mister::framebuffer::FbConfig {
             resolution: mister_resolution(&config),
             device: config.fb_device.clone().into(),
+            menu_core: Some(mister::menu_core::install_path()),
             ..Default::default()
         };
         match mister::framebuffer::FbOwner::new(fb_config) {

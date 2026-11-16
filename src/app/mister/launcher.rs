@@ -33,7 +33,7 @@ use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use super::command::{Command, CommandWriter};
+use super::command::{Command, CommandWriter, SentCommand};
 use super::cores::{self, Storage};
 use super::mgl::{self, MglOption, PathStyle};
 use super::spec::{LaunchPlan, MisterSpec};
@@ -163,6 +163,38 @@ impl CoreNameWatcher {
 /// yet (Main busy on a slow card) before giving up; see
 /// [`Launcher::launch_target`].
 pub const MAX_UNREAD_WAIT: Duration = Duration::from_secs(300);
+
+/// After a `load_core` was written (`sent`, `watcher` reset before):
+/// waits until Main restarted (rewrote `CORENAME`). While Main has not
+/// read the command the wait goes on, up to [`MAX_UNREAD_WAIT`]; once it
+/// has, it gets one more `step`. [`WaitResult::Timeout`] when it gave up.
+pub(super) fn wait_restart(
+    watcher: &CoreNameWatcher,
+    sent: &SentCommand,
+    step: Duration,
+) -> Result<WaitResult> {
+    let mut waited = Duration::ZERO;
+    let mut read_seen = false;
+    loop {
+        match watcher.wait_write(Some(step))? {
+            WaitResult::Timeout => {}
+            done => return Ok(done),
+        }
+        waited += step;
+        let read = sent.read_by_main()?;
+        if (read && (read_seen || waited == step)) || waited >= MAX_UNREAD_WAIT {
+            return Ok(WaitResult::Timeout);
+        }
+        if read {
+            read_seen = true;
+        } else {
+            log::warn!(
+                "MiSTer: Main has not read load_core after {} s, still waiting",
+                waited.as_secs()
+            );
+        }
+    }
+}
 
 /// Settings of [`Launcher`].
 #[derive(Debug, Clone)]
@@ -341,45 +373,25 @@ impl Launcher {
             .send_unconfirmed(&Command::LoadCore(target.clone()))?;
         // Quality fix: Main reading `load_core` late (a busy SD card) was
         // a failed launch, and the UI took the screen back while Main went
-        // on loading the core. Once written, the command is Main's: while
-        // Main has not read it, the wait goes on (up to
-        // MAX_UNREAD_WAIT); once it has, it gets one more start timeout.
-        let mut waited = Duration::ZERO;
-        let mut read_seen = false;
-        loop {
-            match watcher.wait_write(Some(self.cfg.start_timeout))? {
-                WaitResult::Ready(core) => {
-                    log::info!("MiSTer: core \"{core}\" started");
-                    return Ok(LaunchOutcome::Started {
-                        core,
-                        loaded: target,
-                    });
-                }
-                WaitResult::Interrupted => {
-                    return Err(MisterError::Timeout(
-                        "core start (interrupted by a signal)".to_string(),
-                    ));
-                }
-                WaitResult::Timeout => {}
+        // on loading the core. Once written, the command is Main's
+        // (`wait_restart`): while Main has not read it, the wait goes on
+        // (up to MAX_UNREAD_WAIT); once it has, it gets one more start
+        // timeout.
+        match wait_restart(&watcher, &sent, self.cfg.start_timeout)? {
+            WaitResult::Ready(core) => {
+                log::info!("MiSTer: core \"{core}\" started");
+                Ok(LaunchOutcome::Started {
+                    core,
+                    loaded: target,
+                })
             }
-            waited += self.cfg.start_timeout;
-            let read = sent.read_by_main()?;
-            if (read && (read_seen || waited == self.cfg.start_timeout))
-                || waited >= MAX_UNREAD_WAIT
-            {
-                return Err(MisterError::Timeout(format!(
-                    "Main to load {} (core missing or failed to load)",
-                    target.display()
-                )));
-            }
-            if read {
-                read_seen = true;
-            } else {
-                log::warn!(
-                    "MiSTer: Main has not read load_core after {} s, still waiting",
-                    waited.as_secs()
-                );
-            }
+            WaitResult::Interrupted => Err(MisterError::Timeout(
+                "core start (interrupted by a signal)".to_string(),
+            )),
+            WaitResult::Timeout => Err(MisterError::Timeout(format!(
+                "Main to load {} (core missing or failed to load)",
+                target.display()
+            ))),
         }
     }
 
@@ -434,8 +446,9 @@ impl Launcher {
 
 #[cfg(test)]
 thread_local! {
-    /// Tests: [`reboot_pending`] answers true.
-    static TEST_REBOOT_PENDING: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+    /// Tests: [`reboot_pending`]'s answer on this thread (`None`: the
+    /// system's).
+    static TEST_REBOOT_PENDING: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
 /// Whether a system update replaced Main_MiSTer or its menu core
@@ -445,8 +458,8 @@ thread_local! {
 /// atomic load; always false without the system menus.
 pub fn reboot_pending() -> bool {
     #[cfg(test)]
-    if TEST_REBOOT_PENDING.with(std::cell::Cell::get) {
-        return true;
+    if let Some(pending) = TEST_REBOOT_PENDING.with(std::cell::Cell::get) {
+        return pending;
     }
     #[cfg(any(feature = "mister-system", test))]
     {
@@ -462,7 +475,14 @@ pub fn reboot_pending() -> bool {
 /// system's answer.
 #[cfg(test)]
 pub fn set_reboot_pending_for_tests(pending: bool) {
-    TEST_REBOOT_PENDING.with(|p| p.set(pending));
+    TEST_REBOOT_PENDING.with(|p| p.set(pending.then_some(true)));
+}
+
+/// Tests: [`reboot_pending`]'s answer on this thread, whatever the
+/// process-wide flag other tests may have set (`None`: the system's).
+#[cfg(test)]
+pub fn force_reboot_pending_for_tests(answer: Option<bool>) {
+    TEST_REBOOT_PENDING.with(|p| p.set(answer));
 }
 
 /// `<rom stem>.mgl`, made safe for a file name and bounded in length.

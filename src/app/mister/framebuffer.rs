@@ -620,6 +620,9 @@ pub struct FbConfig {
     pub mode_timeout: Duration,
     /// Put the active VT in `KD_GRAPHICS` while we draw.
     pub console_graphics: bool,
+    /// MiSTerStation's menu core, loaded when the official menu runs
+    /// ([`super::menu_core`]); `None`: never loaded.
+    pub menu_core: Option<PathBuf>,
 }
 
 impl Default for FbConfig {
@@ -637,6 +640,7 @@ impl Default for FbConfig {
             toggle_timeout: Duration::from_millis(1500),
             mode_timeout: Duration::from_secs(3),
             console_graphics: true,
+            menu_core: None,
         }
     }
 }
@@ -654,6 +658,7 @@ pub struct FbOwner {
     shown: bool,
     main: MainWatch,
     core_name: CoreName,
+    menu_core: super::menu_core::MenuCore,
 }
 
 impl FbOwner {
@@ -667,8 +672,11 @@ impl FbOwner {
         }
         let kbd = VirtualKeyboard::create(&cfg.keyboard_name)?;
         let core_name = CoreName::new(cfg.corename.clone());
+        let menu_core =
+            super::menu_core::MenuCore::new(cfg.menu_core.clone(), cfg.corename.clone());
         Ok(Self {
             cfg,
+            menu_core,
             kbd,
             writer: CommandWriter::default(),
             console: None,
@@ -733,7 +741,40 @@ impl FbOwner {
     /// F9 as needed (dismissing a finished Scripts session on tty2 first),
     /// sets our resolution with `fb_cmd1`, and puts the console in graphics
     /// mode. Returns the geometry to open `/dev/fb0` with.
+    ///
+    /// On the official menu, MiSTerStation's menu core is loaded first
+    /// when its file is there ([`super::menu_core`]): Main restarts with
+    /// the framebuffer hidden, and the screen is taken again.
     pub fn acquire(&mut self) -> Result<FbGeometry> {
+        let core = loop {
+            self.show()?;
+            // MiSTerStation's menu core, if it runs instead of the official
+            // one (the default size depends on it)
+            let core = super::compositor::probe();
+            match self.menu_core.after_probe(core.is_some(), &self.writer) {
+                super::menu_core::Next::Continue => break core,
+                super::menu_core::Next::Reacquire => {}
+            }
+        };
+        let geometry = self.apply_mode(core.is_some())?;
+        self.console = None;
+        if self.cfg.console_graphics
+            && let Some(vt) = active_vt()
+        {
+            match ConsoleGuard::graphics(vt) {
+                Ok(g) => self.console = Some(g),
+                Err(e) => log::warn!("cannot hide the console: {e}"),
+            }
+        }
+        self.shown = true;
+        self.geometry = Some(geometry.clone());
+        super::compositor::on_screen_acquired(geometry.width, geometry.height, core);
+        Ok(geometry)
+    }
+
+    /// The first part of [`Self::acquire`]: waits for Main and shows the
+    /// framebuffer (F9), then lets Main's console mode land.
+    fn show(&self) -> Result<()> {
         let deadline = Instant::now() + self.cfg.acquire_timeout;
         let mut res_before_show: Option<Option<u32>> = None;
         loop {
@@ -781,23 +822,7 @@ impl FbOwner {
                 thread::sleep(Duration::from_millis(300));
             }
         }
-        // MiSTerStation's menu core, if it runs instead of the official one
-        // (the default size depends on it)
-        let core = super::compositor::probe();
-        let geometry = self.apply_mode(core.is_some())?;
-        self.console = None;
-        if self.cfg.console_graphics
-            && let Some(vt) = active_vt()
-        {
-            match ConsoleGuard::graphics(vt) {
-                Ok(g) => self.console = Some(g),
-                Err(e) => log::warn!("cannot hide the console: {e}"),
-            }
-        }
-        self.shown = true;
-        self.geometry = Some(geometry.clone());
-        super::compositor::on_screen_acquired(geometry.width, geometry.height, core);
-        Ok(geometry)
+        Ok(())
     }
 
     /// Sends `fb_cmd1` for the configured resolution until the driver

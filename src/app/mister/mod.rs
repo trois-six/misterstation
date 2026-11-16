@@ -8,7 +8,8 @@
 //!
 //! * [`command`]: typed writer for `/dev/MiSTer_cmd`.
 //! * [`compositor`]: MiSTerStation's own menu core, whose FPGA composes
-//!   the UI and the videos (detection, descriptor table, video layer).
+//!   the UI and the videos (detection, descriptor table, video layer);
+//!   [`menu_core`]: that core loaded by itself when the official menu runs.
 //! * [`framebuffer`]: taking and giving back the screen on the menu core
 //!   (virtual keyboard, F9/F12, `fb_cmd1`, console mode).
 //! * [`mgl`]: MGL documents as Main parses them.
@@ -32,6 +33,7 @@ pub mod framebuffer;
 pub mod fs_probe;
 pub mod game_drives;
 pub mod launcher;
+pub mod menu_core;
 pub mod mgl;
 pub mod mounts;
 pub mod power;

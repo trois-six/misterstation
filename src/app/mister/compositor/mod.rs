@@ -303,6 +303,13 @@ pub fn probe() -> Option<Probe> {
     Probe::detect(Path::new(DEV_MEM), std::thread::sleep)
 }
 
+/// Tests: [`probe`] on `dev_mem` (a file standing in for `/dev/mem`),
+/// `sleep` waiting between two reads of the frame counter.
+#[cfg(test)]
+pub(crate) fn probe_at(dev_mem: &Path, sleep: impl Fn(Duration)) -> Option<Probe> {
+    Probe::detect(dev_mem, sleep)
+}
+
 /// After [`super::framebuffer::FbOwner::acquire`] took the screen with a
 /// `fb_w` x `fb_h` framebuffer: enables the UI layer of the core
 /// [`probe`] found.
