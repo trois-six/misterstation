@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:03:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:21:31Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -102,7 +102,6 @@ sources:
 | NeoGeo (batocera dialect): the default md_description box is drawn over the theme's controls extra (zIndex 100); Batocera hides it | check the z-order of the info panel against the extras in the video view |
 | Batocera grid tiles: the label is drawn over the bottom of the image where Batocera's carbon draws it below | compare GridTileComponent's label layout with Batocera's |
 | Text list selected row: the long name scrolls earlier or faster than Batocera's (Neon-Magenta, NeoGeo) | compare the marquee delay and speed of Batocera's TextListComponent |
-| Batocera mouse handlers not done (I8, see the [input notes](batocera-input.md)): the slider knob's drag, the image viewer's wheel zoom and drag, the tab bar (`ComponentTab`), the click outside the game menu, the metadata editor, the save states and the netplay lobby, the image grid's drag scrolling, the Ctrl-M debug view (I15) | port them on the same `core::mouse` dispatch |
 | Rotated quads (`software::triangle`) still use the general per-pixel loop | specialized spans if a screen draws them (none of the profiled ones does) |
 | `GL_LINEAR` minification costs the software renderer about 20 % over the nearest texel on the grid (grid scrolling frame about 24 ms against 20 ms on the DE10-Nano, estimated from PC counts; 34 ms before the vectorized filtering); qemu-arm emulates the NEON loops through helpers and runs them 1.5x slower, so the A9 gain is only estimated from the generated code | measure `bench_spans` and `gamelist-grid` on the board (perf-stats); if the NEON passes underdeliver there, a scalar packed variant for 32-bit ARM |
 | The start-up heap peak is the largest gamelist's parsed document (about 2.2 times the file) on top of the systems loaded meanwhile: with threaded loading on several workers, 8 to 10 MB above the sequential peak with 8,050 games (the DE10-Nano's single worker loads in order); see [the data model notes](app-data.md) | a smaller document (pugixml port's node array), or a gamelist byte budget on multi-core boards if their start-up time may pay for it |

@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:03:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:21:31Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -285,8 +285,13 @@ three small reads), dropped when closed.
 | Help prompts carry their action (`HelpPrompt::action`) | the prompts stay ES's (button, label); a click asks the top GUI for the action of the prompt's button (`help_prompt_action`) | same actions; no change to every prompt list |
 | Every mouse motion hit-tested at once | the last motion of a burst, at the next frame | one hit test per frame; nothing drawn in between |
 | The pointer is the system's (SDL) | the same with SDL and the desktop window; on the framebuffer (MiSTer, Pi without SDL), Batocera's `cursor.png` drawn by the window while shown | the framebuffer has no pointer |
-| Text lists: a drag scrolls the rows | so with Batocera's layout; RetroPie themes keep ES's paged rows, which a drag does not move | ES's layout has no free camera |
-| Image grids: a drag scrolls the tiles | not done (wheel, clicks, long click are) | the grid keeps ES's camera; follow-up |
+| Text lists: a drag scrolls the rows (Batocera has only its own layout, with a free camera) | so with Batocera's layout; with RetroPie themes (ES's rows paged around the cursor) the drag moves the cursor a row per row height crossed | ES's layout has no free camera: its rows follow the cursor |
+| Image grids: a drag moves Batocera's camera with the pointer | the drag moves the cursor a row (a column) per tile distance crossed, ES's camera scrolling after it | the grid keeps ES's camera, which follows the cursor |
+| Image viewer: a grid of the pages (a drag scrolls them, the wheel and a click on the shown page as the grid's) | the viewer shows one page: a drag across half the screen turns a page, the wheel turns one per notch, a click without a drag zooms (OK) | the viewer is a single picture here |
+| Slider: the value is `min + t * max` | `min + t * (max - min)` | Batocera bug fixed: past the range for a slider not starting at 0 |
+| Slider: the knob, once under the pointer, stays "hot" (`mIsKnobHot` never cleared) | follows the pointer | Batocera bug fixed |
+| Tab bar: the release compares the tab with the hover it has just cleared, so no OK follows | kept | Batocera quirk kept: A on a tab bar does nothing anyway |
+| `DebugMouse` is a static setting | a runtime flag of `core::mouse` | it is never saved (Batocera's "don't save" list); ES's files stay unchanged |
 
 ## Mouse and touch (I8)
 
@@ -324,8 +329,17 @@ default and no switch, free while no pointer device is present.
   game carousel (click, drag, wheel), menu lists (hover row with the
   menu theme, click = select + OK, drag, wheel), buttons (hover and
   pressed shades, click), the help bar (a prompt clicked runs its
-  action), the menus (a click outside closes GuiMenu, GuiSettings and the
-  list options; GuiMenu is hit everywhere).
+  action), the menus (a click outside closes GuiMenu, GuiSettings, the
+  list options, the game menu, the metadata editor, the save states and
+  the netplay lobby; they are hit everywhere), the slider (the knob
+  dragged), the tab bar (a press selects the tab under the pointer, the
+  hovered tab darker), the save states (a tile clicked is selected, a
+  click on the selected one launches, the wheel moves), the image viewer
+  and its zoom (wheel zoom, drag pan, L / R prompts), the grids' drag.
+* **Ctrl-M (I15)**: with `--debug`, as Ctrl-G / T / I, toggles the mouse
+  debug view: the box of the text under the pointer, the hovered menu
+  row's texts in yellow (menu theme rows), the help prompt under the
+  pointer (Batocera's button branch of it is unreachable and not drawn).
 
 Cost: no pointer device, nothing (no file descriptor, no state beyond
 the window's few words, no timer); a mouse plugged and idle, one
@@ -335,11 +349,6 @@ Batocera; a few microseconds per hundred components on the PC).
 
 ## Not done (deferred)
 
-* **Mouse, the rest of Batocera's handlers**: the slider's knob drag,
-  the image viewer's wheel zoom and drag, the tab bar (`ComponentTab`),
-  the click outside the game menu, the metadata editor, the save states
-  and the netplay lobby, the grid's drag, and the Ctrl-M debug view
-  (I15); see the [follow-ups](follow-ups.md).
 * **UI shrunk inside the Sinden border**: needs a screen margin in the
   renderer (`Renderer::setScreenMargin`); `render_borders` returns it.
 
