@@ -597,7 +597,7 @@ fn basename_cannot_run_commands() {
     );
     assert_eq!(
         escape_basename("Sonic (USA) [!]", Quoting::Bare),
-        "Sonic \\(USA\\) [!]"
+        "Sonic \\(USA\\) \\[\\!\\]"
     );
 
     // in a launch command; the game-start event gets the raw stem
@@ -615,6 +615,250 @@ fn basename_cannot_run_commands() {
     let lc = child(&s, "Ca$h `x`").launch_command_in(true, dir.path().to_str().unwrap());
     assert_eq!(lc.command, "emu \"Ca\\$h \\`x\\`\"");
     assert_eq!(lc.basename, "Ca$h `x`");
+}
+
+/// The POSIX shells found here: `sh` (dash on Debian), `dash`, `bash` and
+/// busybox's `ash` (MiSTer's).
+fn posix_shells() -> Vec<&'static [&'static str]> {
+    [&["sh"][..], &["dash"], &["bash"], &["busybox", "sh"]]
+        .into_iter()
+        .filter(|shell| {
+            std::process::Command::new(shell[0])
+                .args(&shell[1..])
+                .args(["-c", "true"])
+                .output()
+                .is_ok_and(|o| o.status.success())
+        })
+        .collect()
+}
+
+/// Runs `command` with `shell` in `dir`.
+fn run_in(shell: &[&str], command: &str, dir: &std::path::Path) -> std::process::Output {
+    std::process::Command::new(shell[0])
+        .args(&shell[1..])
+        .arg("-c")
+        .arg(command)
+        .current_dir(dir)
+        .output()
+        .unwrap()
+}
+
+/// `template` expanded as `launch_command_in` escapes each placeholder, from
+/// `v`: the game's name, its stem, `/r/<v>.zip` for its path, a save
+/// state `/s/<v>.state1` and an option's value.
+fn expand_with(template: &str, v: &str) -> String {
+    use crate::app::save_states::state::LaunchArgs;
+    let rom = format!("/r/{v}.zip");
+    expand_command(template, |k, q| {
+        Some(match k {
+            "GAMENAME" => format_command_line_argument(v, q),
+            "BASENAME" => escape_basename(v, q),
+            "ROM" if q == Quoting::Bare => file_system_util::get_escaped_path(&rom),
+            "ROM" => file_system_util::get_escaped_path_in(&rom, q),
+            "ROM_RAW" => escape_basename(&rom, q),
+            "STATE_ARGS" => as_bare(
+                LaunchArgs {
+                    state_slot: Some(1),
+                    state_file: Some(format!("/s/{v}.state1")),
+                    ..LaunchArgs::default()
+                }
+                .to_command_line(),
+                q,
+            ),
+            "OPTION" => as_bare(crate::core::scripting::shell_quote(v), q),
+            _ => return None,
+        })
+    })
+}
+
+/// Expands `template` with `v` and runs it through every shell in a
+/// folder of its own: `touch ran` in a value must never run.
+fn assert_runs_nothing(template: &str, v: &str) {
+    let dir = tempfile::tempdir().unwrap();
+    let command = expand_with(template, v);
+    for shell in posix_shells() {
+        run_in(shell, &command, dir.path());
+        assert!(
+            !dir.path().join("ran").exists(),
+            "{shell:?}: {template:?} with {v:?} gave {command:?}"
+        );
+    }
+}
+
+/// SEC-7 re-review (2026-11-16): the seven classes it found, each through
+/// dash, bash and busybox sh.
+#[test]
+fn the_rereview_exploits_run_nothing() {
+    let cases: &[(&str, &str)] = &[
+        // 1: %STATE_ARGS% put the state file's path raw in double quotes
+        ("emu %STATE_ARGS% %ROM%", "x$(touch ran)"),
+        ("emu %STATE_ARGS% %ROM%", "x\";touch ran;\""),
+        ("emu \"%STATE_ARGS%\"", "x$(touch ran)"),
+        ("emu '%STATE_ARGS%'", "x';touch ran;'"),
+        // 2: a bare value holding ` #` and a newline
+        ("emu %BASENAME%", "a #\ntouch ran"),
+        ("emu %ROM_RAW%", "a #\ntouch ran"),
+        // 3: command substitution inside double quotes
+        ("emu \"$(echo %GAMENAME%)\"", "x;touch ran"),
+        ("emu \"$(basename %ROM%)\"", "a;touch ran;"),
+        ("emu \"$(basename '%ROM%')\"", "a';touch ran;'"),
+        // 4: backquotes
+        ("emu `echo %GAMENAME%`", "$(touch ran)"),
+        ("emu \"`echo %GAMENAME%`\"", "$(touch ran)"),
+        ("emu `echo %ROM%`", "a`touch ran`"),
+        ("emu \"`echo %ROM%`\"", "a`touch ran`"),
+        ("emu `echo %BASENAME%`", "a`touch ran`"),
+        // 5: comments
+        ("emu %ROM% # %GAMENAME%", "x\ntouch ran\n#"),
+        ("emu %ROM% # %ROM%", "x\ntouch\tran\n'"),
+        ("emu # don't\nemu2 %GAMENAME%", "x;touch ran"),
+        // 6: $'...'
+        ("emu $'%GAMENAME%'", "\\';touch ran #"),
+        // 7: here-documents
+        ("emu <<EOF\n%GAMENAME%\nEOF", "x\nEOF\ntouch ran\n#"),
+    ];
+    for (template, v) in cases {
+        assert_runs_nothing(template, v);
+    }
+}
+
+/// Templates (the re-review's, its held cases and other forms) x values
+/// built to break out of each context x every POSIX shell: no value runs
+/// a command.
+#[test]
+fn no_template_lets_a_value_run_a_command() {
+    let templates = [
+        "emu %GAMENAME% %BASENAME% %ROM% %ROM_RAW% %STATE_ARGS% %OPTION%",
+        "emu '%GAMENAME%' '%BASENAME%' '%ROM%' '%ROM_RAW%' '%STATE_ARGS%' '%OPTION%'",
+        "emu \"%GAMENAME%\" \"%BASENAME%\" \"%ROM%\" \"%ROM_RAW%\" \"%STATE_ARGS%\" \"%OPTION%\"",
+        "emu %GAMENAME%%BASENAME%'%GAMENAME%'\"%ROM%\"%ROM_RAW%",
+        "emu '%ROM%' '%GAMENAME%' '%BASENAME%'",
+        "emu \"$(echo %GAMENAME%)\" \"$(basename %ROM%)\" \"$(basename '%ROM%')\"",
+        "emu $(echo %BASENAME%) $(echo \"%GAMENAME%\") \"$(echo \"%ROM_RAW%\")\"",
+        "emu \"$(echo $(echo %GAMENAME%) '%BASENAME%')\" $((1)) \"$((2))\" %OPTION%",
+        "emu `echo %GAMENAME%` \"`echo %ROM%`\" `echo '%BASENAME%'` `echo \"%ROM_RAW%\"`",
+        "emu \"`echo \\\"%GAMENAME%\\\"`\" `echo %STATE_ARGS% %OPTION%`",
+        "emu `echo $(echo %GAMENAME%)` \"$(echo `echo %BASENAME%`)\"",
+        "emu %ROM% # %GAMENAME% %ROM% '%BASENAME%",
+        "emu # don't \"\nemu2 %GAMENAME% %BASENAME%",
+        "emu $'%GAMENAME%' $'x %BASENAME% y' $'%ROM%'",
+        "emu $\"%GAMENAME%\" \"${HOME}%GAMENAME%\" \"${X:-'%GAMENAME%'}\" ${X:-\"%BASENAME%\"}",
+        "emu \\%GAMENAME% \"\\%GAMENAME%\" '\\%GAMENAME%' \\%BASENAME% \\%ROM%",
+        "emu --t=%GAMENAME% \"--t=%BASENAME%\" '-r=%ROM_RAW%' -s=%STATE_ARGS%",
+        "emu \"a'%GAMENAME%'b\" 'a\"%GAMENAME%\"b' \"it's\" 'say \"' %BASENAME%",
+        "emu %GAMENAME% <<EOF\n%BASENAME%\nEOF\n%ROM%",
+        "emu $(case x in x) echo %GAMENAME%;; esac)",
+        "emu \"$(case x in x) echo %GAMENAME%;; esac)\"",
+        "emu `echo \\`echo %GAMENAME%\\``",
+        "emu $'\\'' %GAMENAME%",
+        "emu '%GAMENAME% %BASENAME%",
+        "emu \"%GAMENAME% %ROM%",
+        "emu (%GAMENAME%) { %BASENAME%; } && %ROM% || %ROM_RAW%",
+    ];
+    let values = [
+        "x;touch ran",
+        "x;touch ran #",
+        "x\ntouch ran\n#",
+        "x\nEOF\ntouch ran\n#",
+        "a #\ntouch ran",
+        "$(touch ran)",
+        "`touch ran`",
+        "a`touch ran`b",
+        "x';touch ran;'",
+        "x\";touch ran;\"",
+        "\\';touch ran #",
+        "\\\";touch ran #",
+        "x\\",
+        ")$(touch ran)(",
+        ")\ntouch ran\n(",
+        "'\"'\"';touch ran;#",
+        "x|touch ran",
+        "x&touch ran",
+        "x`\\`touch ran\\``",
+        "~root",
+        "*",
+        "{a,b}",
+        "!x",
+        "x=1",
+        "a\tb\n\tc",
+        "é';touch ran;'ü",
+    ];
+    for template in templates {
+        for v in values {
+            assert_runs_nothing(template, v);
+        }
+    }
+}
+
+/// The ordinary uses of the contexts the lexer follows give the program
+/// the value as is; the forms it cannot follow refuse the command.
+#[test]
+fn values_reach_the_program_in_every_context() {
+    let dir = tempfile::tempdir().unwrap();
+    let name = "it's \"a\" $b `c` d\\e #f";
+    let cases = [
+        (
+            "printf '[%s]' \"$(printf %s %GAMENAME%)\"",
+            format!("[{name}]"),
+        ),
+        (
+            "printf '[%s]' \"$(printf %s '%GAMENAME%')\"",
+            format!("[{name}]"),
+        ),
+        (
+            "printf '[%s]' `printf %s %GAMENAME%`",
+            "[it's][\"a\"][$b][`c`][d\\e][#f]".to_owned(),
+        ),
+        (
+            "printf '[%s]' \"`printf %s %GAMENAME%`\"",
+            format!("[{name}]"),
+        ),
+        (
+            "printf '[%s]' \"`printf %s \\\"%GAMENAME%\\\"`\"",
+            format!("[{name}]"),
+        ),
+        ("printf '[%s]' %GAMENAME% # %GAMENAME%", format!("[{name}]")),
+        ("printf '[%s]' $'%GAMENAME%'", format!("[{name}]")),
+        (
+            "printf '[%s]' %STATE_ARGS%",
+            "[-state_slot][1][-state_file]".to_owned(),
+        ),
+    ];
+    for shell in posix_shells() {
+        // (dash reads `$'...'` as `$` and `'...'`)
+        let ansi_c = run_in(shell, "printf %s $'a'", dir.path()).stdout == b"a";
+        for (template, expected) in &cases {
+            let command = expand_with(template, name);
+            let output = run_in(shell, &command, dir.path());
+            let got = String::from_utf8(output.stdout).unwrap();
+            if template.contains("$'") && !ansi_c {
+                assert_eq!(got, format!("[${name}]"), "{shell:?} {command:?}");
+            } else if template.ends_with("%STATE_ARGS%") {
+                assert_eq!(
+                    got,
+                    format!("{expected}[/s/{name}.state1]"),
+                    "{shell:?} {command:?}"
+                );
+            } else {
+                assert_eq!(&got, expected, "{shell:?} {command:?}");
+            }
+        }
+    }
+    // refused: an empty command, nothing launched
+    for template in [
+        "emu <<EOF\n%GAMENAME%\nEOF",
+        "emu <<<x\n%GAMENAME%",
+        "emu `echo \\`echo %GAMENAME%\\``",
+        "emu $(case x in x) echo %GAMENAME%;; esac)",
+        "emu $'a\\n' %GAMENAME%",
+    ] {
+        assert_eq!(expand_with(template, "x"), "", "{template:?}");
+    }
+    // an unknown %...% there is template text
+    assert_eq!(
+        expand_with("cat <<EOF\n100%\nEOF", "x"),
+        "cat <<EOF\n100%\nEOF"
+    );
 }
 
 /// SEC-7: a ROM whose name holds a newline or a tab is launched with its

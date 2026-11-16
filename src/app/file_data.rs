@@ -1873,22 +1873,29 @@ pub fn clear_startup_game() {
 /// path holding `%BASENAME%` was expanded again.
 ///
 /// `value` also gets the quoting the shell is in where the placeholder
-/// starts ([`Quoting`]), so that a value is escaped for it: the
-/// template's quotes, as changed by the values inserted before (a raw
-/// value, or ES's `\'` in a bare `%ROM%`, opens or closes quotes; SEC-7:
-/// reading only the template, a `'` in a path left the rest of the line
-/// bare while the next placeholder was escaped for single quotes).
+/// starts ([`Quoting`]), so that a value is escaped for it, as
+/// [`shell_lexer`] reads the line: the template's quotes, `$'...'`,
+/// command substitutions, backquotes and comments, as changed by the
+/// values inserted before (a raw value, or ES's `\'` in a bare `%ROM%`,
+/// opens or closes quotes). SEC-7: reading only the template's quotes, a
+/// `'` in a path, a `"$( )"`, a backquote, a comment, a `$'...'` or a
+/// here-document let a value run commands.
+///
+/// A placeholder the shell would not read as text (after a here-document,
+/// nested backquotes, a `case` in a `$( )`, a backslash in a `$'...'`)
+/// refuses the whole command: an error is logged and the command is empty
+/// (the game does not launch).
 ///
 /// Not covered: a template evaluating its own text again
-/// (`sh -c "emu '%ROM%'"`) is read here as one shell reads it; the inner
-/// shell sees other quotes.
+/// (`sh -c "emu '%ROM%'"`, `eval`) is read here as one shell reads it;
+/// the inner shell sees other quotes.
 pub fn expand_command(
     template: &str,
     mut value: impl FnMut(&str, Quoting) -> Option<String>,
 ) -> String {
     let mut out = String::with_capacity(template.len() + 64);
     let mut rest = template;
-    let mut lexer = QuoteLexer::default();
+    let mut lexer = shell_lexer::ShellLexer::default();
     while let Some(start) = rest.find('%') {
         out.push_str(&rest[..start]);
         lexer.read(&rest[..start]);
@@ -1897,21 +1904,29 @@ pub fn expand_command(
             out.push_str(&rest[start..]);
             return out;
         };
-        match value(&after[..end], lexer.quoting) {
+        let placement = lexer.placement();
+        let quoting = placement.map_or(Quoting::Bare, |p| p.quoting);
+        match value(&after[..end], quoting) {
             Some(v) => {
-                if lexer.escaped {
-                    // a backslash right before the placeholder would escape
-                    // the value's first character (an escaped `\` or `"`
-                    // closing the value's own escape or the quotes):
-                    // backslash-newline is a line continuation, both gone
-                    out.push('\n');
-                    lexer.read("\n");
-                }
-                out.push_str(&v);
+                let placement = match placement {
+                    Ok(placement) => placement,
+                    Err(why) => {
+                        log::error!(
+                            "Launch command refused: the placeholder %{}% {why}: {template}",
+                            &after[..end]
+                        );
+                        return String::new();
+                    }
+                };
+                // (after a pending backslash, a newline first: a line
+                // continuation, both gone, instead of an escaped first
+                // character)
+                let text = placement.write(&v);
+                out.push_str(&text);
                 // the shell's state after the value: a raw value (or ES's
                 // `\'`) may open or close quotes, and the later
                 // placeholders are escaped for the state the shell is in
-                lexer.read(&v);
+                lexer.read(&text);
                 rest = &after[end + 1..];
             }
             None => {
@@ -1929,36 +1944,6 @@ pub fn expand_command(
 /// The quotes a `<command>` template has opened where a placeholder
 /// starts.
 pub use crate::core::utils::file_system_util::Quoting;
-
-/// The quoting state of the template text read so far: `sh`'s quote
-/// removal rules, a backslash escaping the next character outside single
-/// quotes.
-#[derive(Debug, Default)]
-struct QuoteLexer {
-    quoting: Quoting,
-    escaped: bool,
-}
-
-impl QuoteLexer {
-    fn read(&mut self, text: &str) {
-        for b in text.bytes() {
-            if self.escaped {
-                self.escaped = false;
-                continue;
-            }
-            self.quoting = match (self.quoting, b) {
-                (Quoting::Bare | Quoting::Double, b'\\') => {
-                    self.escaped = true;
-                    self.quoting
-                }
-                (Quoting::Bare, b'\'') => Quoting::Single,
-                (Quoting::Bare, b'"') => Quoting::Double,
-                (Quoting::Single, b'\'') | (Quoting::Double, b'"') => Quoting::Bare,
-                (q, _) => q,
-            };
-        }
-    }
-}
 
 /// `text` inside a template's double quotes: `\`, `$`, `` ` `` and `"`
 /// escaped by a backslash (the characters the shell interprets there).
@@ -1998,11 +1983,13 @@ fn escape_in_single_quotes(text: &str) -> String {
 /// `"%BASENAME%"` that templates write around it (the usual MAME-family
 /// form) and inside `'%BASENAME%'`. Bare, the shell syntax is escaped by a
 /// backslash (`\`, `$`, `` ` ``, `"`, `'`, `;`, `|`, `&`, `(`, `)`, `<`,
-/// `>` and the control characters: an escaped newline joins the words
-/// around it, as a line continuation), and the stem is still split
-/// into words at its spaces: ES quirk kept, templates rely on adding their
-/// own quotes. The `game-start` event receives the raw stem (the event
-/// quotes its arguments itself).
+/// `>`, `#` (a comment at a word's start, where a backslash-newline is
+/// text: the next line ran), the expansions `~ = * ? [ ] { } !` and the
+/// control characters: an escaped newline joins the words around it, as
+/// a line continuation), and the stem is still split into words at its
+/// spaces: ES quirk kept, templates rely on adding their own quotes. The
+/// `game-start` event receives the raw stem (the event quotes its
+/// arguments itself). `%ROM_RAW%` is escaped the same way.
 fn escape_basename(stem: &str, quoting: Quoting) -> String {
     let mut escaped = String::with_capacity(stem.len() + 4);
     match quoting {
@@ -2012,7 +1999,27 @@ fn escape_basename(stem: &str, quoting: Quoting) -> String {
             for c in stem.chars() {
                 if matches!(
                     c,
-                    '\\' | '$' | '`' | '"' | '\'' | ';' | '|' | '&' | '(' | ')' | '<' | '>'
+                    '\\' | '$'
+                        | '`'
+                        | '"'
+                        | '\''
+                        | ';'
+                        | '|'
+                        | '&'
+                        | '('
+                        | ')'
+                        | '<'
+                        | '>'
+                        | '#'
+                        | '~'
+                        | '='
+                        | '*'
+                        | '?'
+                        | '['
+                        | ']'
+                        | '{'
+                        | '}'
+                        | '!'
                 ) || c.is_ascii_control()
                 {
                     escaped.push('\\');
@@ -2811,6 +2818,7 @@ mod memory_tests {
 }
 
 pub mod netplay;
+mod shell_lexer;
 
 #[cfg(test)]
 mod batocera_tests;
