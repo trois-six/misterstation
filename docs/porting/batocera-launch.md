@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -123,8 +123,18 @@ one pass (`expand_command`):
   value holding a placeholder name (a ROM called `%BASENAME%.nes`) was
   expanded again. Unknown `%NAME%` and lone `%` are kept.
 * ES bug fixed: `%BASENAME%` was inserted raw, so a ROM's name could run
-  commands; `\`, `$`, `` ` `` and `"` are now escaped with a backslash
-  (security review S11), see [the data model notes](app-data.md).
+  commands; it is escaped for the quotes the template puts around it
+  (security reviews S11 and SEC-7), see [the data model notes](app-data.md).
+* Bug fixed (SEC-7, the owner's decision of 2026-11-16 to close every
+  form): `expand_command` reads the template's quotes as `sh` does and
+  gives each placeholder the quoting it sits in (`Quoting`: bare, inside
+  `'...'`, inside `"..."`). `%GAMENAME%` and `%SYSTEMNAME%` inside the
+  template's own quotes (`"%GAMENAME%"`, `'%GAMENAME%'`,
+  `"--title=%GAMENAME%"`) are escaped for them without quotes of their own:
+  the added quotes closed the template's, so a name `a;reboot` ran
+  `reboot`. The program receives the name as is in every form, the
+  bare one unchanged. Tested through `sh` (`names_reach_the_command_verbatim`,
+  `placeholders_know_their_quoting`).
 * Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
   `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
   so `$( )` and `` ` `` (still expanded inside double quotes) and a

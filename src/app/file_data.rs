@@ -1448,18 +1448,18 @@ impl FileData {
         }
 
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
-        let command = expand_command(&template, |key| {
+        let command = expand_command(&template, |key, quoting| {
             Some(match key {
                 "ROM" => rom.clone(),
                 // ES bug fixed: the stem was inserted raw (shell injection)
-                "BASENAME" => escape_basename(&basename),
+                "BASENAME" => escape_basename(&basename, quoting),
                 "ROM_RAW" => rom_raw.clone(),
                 "SYSTEM" => system.get_name().to_owned(),
                 "EMULATOR" => emulator.clone(),
                 "CORE" => core.clone(),
                 "HOME" => file_system_util::get_home_path(),
-                "GAMENAME" => format_command_line_argument(&source.get_name()),
-                "SYSTEMNAME" => format_command_line_argument(system.get_full_name()),
+                "GAMENAME" => format_command_line_argument(&source.get_name(), quoting),
+                "SYSTEMNAME" => format_command_line_argument(system.get_full_name(), quoting),
                 "GAMEINFOXML" => write_game_info_xml(source, &format!("{temp_dir}/game.xml")),
                 "CONTROLLERSCONFIG" if include_controllers => {
                     controllers::configure_emulators(temp_dir)
@@ -1842,10 +1842,10 @@ pub fn clear_startup_game() {
 /// | Placeholder | Value |
 /// |---|---|
 /// | `%ROM%`, `%BASENAME%`, `%ROM_RAW%` | ES's |
-/// | `%SYSTEM%`, `%SYSTEMNAME%` | the system's name, its full name (quoted when it has spaces) |
+/// | `%SYSTEM%`, `%SYSTEMNAME%` | the system's name, its full name (quoted for the shell, or escaped for the template's own quotes) |
 /// | `%EMULATOR%`, `%CORE%` | the game's emulator and core (E1, D9) |
 /// | `%HOME%` | the home folder |
-/// | `%GAMENAME%` | the game's name (quoted when it has spaces) |
+/// | `%GAMENAME%` | the game's name (quoted for the shell, or escaped for the template's own quotes) |
 /// | `%GAMEINFOXML%` | `/tmp/game.xml`, the game written as a one-entry gamelist |
 /// | `%CONTROLLERSCONFIG%` | the players' controllers (E12), see [`controllers`] |
 /// | `%NETPLAY%` | Batocera's netplay arguments on a Batocera installation ([`netplay`]), nothing elsewhere |
@@ -1858,24 +1858,37 @@ pub fn clear_startup_game() {
 ///
 /// ES bug fixed: ES replaced its placeholders one after the other, so a
 /// path holding `%BASENAME%` was expanded again.
-pub fn expand_command(template: &str, mut value: impl FnMut(&str) -> Option<String>) -> String {
+///
+/// `value` also gets the quoting the template puts around the placeholder
+/// ([`Quoting`]), so that `%BASENAME%`, `%GAMENAME%` and `%SYSTEMNAME%`
+/// are escaped for it.
+pub fn expand_command(
+    template: &str,
+    mut value: impl FnMut(&str, Quoting) -> Option<String>,
+) -> String {
     let mut out = String::with_capacity(template.len() + 64);
     let mut rest = template;
+    let mut lexer = QuoteLexer::default();
     while let Some(start) = rest.find('%') {
         out.push_str(&rest[..start]);
+        lexer.read(&rest[..start]);
         let after = &rest[start + 1..];
         let Some(end) = after.find('%') else {
             out.push_str(&rest[start..]);
             return out;
         };
-        match value(&after[..end]) {
+        match value(&after[..end], lexer.quoting) {
             Some(v) => {
                 out.push_str(&v);
+                // a backslash before the placeholder escaped its value's
+                // first character
+                lexer.escaped = false;
                 rest = &after[end + 1..];
             }
             None => {
                 // not a placeholder: its closing '%' may open the next one
                 out.push('%');
+                lexer.read("%");
                 rest = after;
             }
         }
@@ -1884,26 +1897,96 @@ pub fn expand_command(template: &str, mut value: impl FnMut(&str) -> Option<Stri
     out
 }
 
-/// `%BASENAME%` in a `<command>`: the stem with `\`, `$`, `` ` `` and `"`
-/// escaped by a backslash.
-///
-/// ES bug fixed: ES inserted the stem raw, so a ROM named `$(reboot).zip`
-/// or ``a`reboot`.zip`` ran `reboot` when its command used `%BASENAME%`.
-/// The four characters the shell still interprets inside double quotes are
-/// escaped, which is the same text bare or inside the `"%BASENAME%"` that
-/// templates write around it (the usual MAME-family form): command
-/// substitution and variables are closed, a name without these characters
-/// launches as before, and a bare `%BASENAME%` is still split into words as
-/// in ES. ES quirk kept: no other quoting, templates rely on adding
-/// their own quotes. The `game-start` event receives the raw stem (the
-/// event quotes its arguments itself).
-fn escape_basename(stem: &str) -> String {
-    let mut escaped = String::with_capacity(stem.len() + 4);
-    for c in stem.chars() {
-        if matches!(c, '\\' | '$' | '`' | '"') {
-            escaped.push('\\');
+/// The quotes a `<command>` template has opened where a placeholder
+/// starts, as `sh` reads them.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Quoting {
+    /// None: the value is split into words and its shell syntax runs.
+    #[default]
+    Bare,
+    /// Inside `'...'`: only a `'` ends the quotes.
+    Single,
+    /// Inside `"..."`: `\`, `$`, `` ` `` and `"` keep their meaning.
+    Double,
+}
+
+/// The quoting state of the template text read so far: `sh`'s quote
+/// removal rules, a backslash escaping the next character outside single
+/// quotes.
+#[derive(Debug, Default)]
+struct QuoteLexer {
+    quoting: Quoting,
+    escaped: bool,
+}
+
+impl QuoteLexer {
+    fn read(&mut self, text: &str) {
+        for b in text.bytes() {
+            if self.escaped {
+                self.escaped = false;
+                continue;
+            }
+            self.quoting = match (self.quoting, b) {
+                (Quoting::Bare | Quoting::Double, b'\\') => {
+                    self.escaped = true;
+                    self.quoting
+                }
+                (Quoting::Bare, b'\'') => Quoting::Single,
+                (Quoting::Bare, b'"') => Quoting::Double,
+                (Quoting::Single, b'\'') | (Quoting::Double, b'"') => Quoting::Bare,
+                (q, _) => q,
+            };
         }
-        escaped.push(c);
+    }
+}
+
+/// `text` inside a template's double quotes: `\`, `$`, `` ` `` and `"`
+/// escaped by a backslash (the characters the shell interprets there).
+fn escape_in_double_quotes(text: &str, out: &mut String) {
+    for c in text.chars() {
+        if matches!(c, '\\' | '$' | '`' | '"') {
+            out.push('\\');
+        }
+        out.push(c);
+    }
+}
+
+/// `text` inside a template's single quotes: each `'` closed, escaped and
+/// reopened (`'\''`).
+fn escape_in_single_quotes(text: &str) -> String {
+    text.replace('\'', "'\\''")
+}
+
+/// `%BASENAME%` in a `<command>`, escaped for the template's `quoting`.
+///
+/// ES bug fixed: ES inserted the stem raw, so a ROM named `$(reboot).zip`,
+/// ``a`reboot`.zip`` or `a;reboot.zip` ran `reboot` when its command used
+/// `%BASENAME%`. The program receives the stem as is inside the
+/// `"%BASENAME%"` that templates write around it (the usual MAME-family
+/// form) and inside `'%BASENAME%'`. Bare, the shell syntax is escaped by a
+/// backslash (`\`, `$`, `` ` ``, `"`, `'`, `;`, `|`, `&`, `(`, `)`, `<`,
+/// `>` and the control characters: an escaped newline joins the words
+/// around it, as a line continuation), and the stem is still split
+/// into words at its spaces: ES quirk kept, templates rely on adding their
+/// own quotes. The `game-start` event receives the raw stem (the event
+/// quotes its arguments itself).
+fn escape_basename(stem: &str, quoting: Quoting) -> String {
+    let mut escaped = String::with_capacity(stem.len() + 4);
+    match quoting {
+        Quoting::Double => escape_in_double_quotes(stem, &mut escaped),
+        Quoting::Single => return escape_in_single_quotes(stem),
+        Quoting::Bare => {
+            for c in stem.chars() {
+                if matches!(
+                    c,
+                    '\\' | '$' | '`' | '"' | '\'' | ';' | '|' | '&' | '(' | ')' | '<' | '>'
+                ) || c.is_ascii_control()
+                {
+                    escaped.push('\\');
+                }
+                escaped.push(c);
+            }
+        }
     }
     escaped
 }
@@ -1916,13 +1999,27 @@ fn escape_basename(stem: &str) -> String {
 /// spaceless `;` or `|` ran commands from a scraped or edited game name.
 /// A name with any character the shell could interpret is quoted, with
 /// `\`, `"`, `$` and `` ` `` escaped inside: the emulator receives the same
-/// argument for every name that worked before.
-fn format_command_line_argument(name: &str) -> String {
-    let plain = |b: u8| !b.is_ascii() || b.is_ascii_alphanumeric() || b"._/:+,@%=-".contains(&b);
-    if name.bytes().all(plain) {
-        name.to_owned()
-    } else {
-        crate::core::scripting::shell_quote(name)
+/// argument for every name that worked before. A template that quotes the
+/// placeholder itself (`"%GAMENAME%"`, `'%GAMENAME%'`, `"--title=%GAMENAME%"`)
+/// gets the name escaped for its quotes, without quotes of its own: the
+/// added quotes closed the template's, so `a;reboot` ran `reboot`.
+fn format_command_line_argument(name: &str, quoting: Quoting) -> String {
+    match quoting {
+        Quoting::Bare => {
+            let plain =
+                |b: u8| !b.is_ascii() || b.is_ascii_alphanumeric() || b"._/:+,@%=-".contains(&b);
+            if name.bytes().all(plain) {
+                name.to_owned()
+            } else {
+                crate::core::scripting::shell_quote(name)
+            }
+        }
+        Quoting::Double => {
+            let mut escaped = String::with_capacity(name.len() + 4);
+            escape_in_double_quotes(name, &mut escaped);
+            escaped
+        }
+        Quoting::Single => escape_in_single_quotes(name),
     }
 }
 

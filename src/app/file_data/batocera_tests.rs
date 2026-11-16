@@ -363,7 +363,7 @@ fn game_emulator_and_core() {
 #[test]
 fn command_placeholders() {
     let expand = |t: &str| {
-        expand_command(t, |k| match k {
+        expand_command(t, |k, _| match k {
             "ROM" => Some("/r/a%BASENAME%.nes".to_owned()),
             "BASENAME" => Some("a".to_owned()),
             _ => None,
@@ -376,18 +376,44 @@ fn command_placeholders() {
     assert_eq!(expand("%%ROM%"), "%/r/a%BASENAME%.nes");
     assert_eq!(expand("plain"), "plain");
 
-    assert_eq!(format_command_line_argument("Sonic"), "Sonic");
-    assert_eq!(
-        format_command_line_argument("Sonic \"2\" X"),
-        "\"Sonic \\\"2\\\" X\""
-    );
+    let bare = |name: &str| format_command_line_argument(name, Quoting::Bare);
+    assert_eq!(bare("Sonic"), "Sonic");
+    assert_eq!(bare("Sonic \"2\" X"), "\"Sonic \\\"2\\\" X\"");
     // unchanged for the plain names
-    assert_eq!(format_command_line_argument("Pokémon"), "Pokémon");
-    assert_eq!(format_command_line_argument("Sonic 2"), "\"Sonic 2\"");
-    assert_eq!(format_command_line_argument(""), "");
+    assert_eq!(bare("Pokémon"), "Pokémon");
+    assert_eq!(bare("Sonic 2"), "\"Sonic 2\"");
+    assert_eq!(bare(""), "");
     // Batocera bug fixed: shell syntax is quoted
-    assert_eq!(format_command_line_argument("a;b"), "\"a;b\"");
-    assert_eq!(format_command_line_argument("a $(b)"), "\"a \\$(b)\"");
+    assert_eq!(bare("a;b"), "\"a;b\"");
+    assert_eq!(bare("a $(b)"), "\"a \\$(b)\"");
+}
+
+/// The quoting the template puts around each placeholder, as `sh` reads
+/// it.
+#[test]
+fn placeholders_know_their_quoting() {
+    let quoting = |t: &str| {
+        let mut seen = Vec::new();
+        expand_command(t, |k, q| {
+            (k == "P").then(|| {
+                seen.push(q);
+                String::new()
+            })
+        });
+        seen
+    };
+    use Quoting::{Bare, Double, Single};
+    assert_eq!(quoting("emu %P% \"%P%\" '%P%'"), [Bare, Double, Single]);
+    assert_eq!(quoting("emu --title=\"x %P% y\" %P%"), [Double, Bare]);
+    // quotes of the other kind, escaped quotes
+    assert_eq!(quoting("emu \"it's %P%\" 'say \"%P%'"), [Double, Single]);
+    assert_eq!(
+        quoting("emu \\\"%P% \"a\\\"%P%\" 'a\\'%P%"),
+        [Bare, Double, Bare]
+    );
+    // a placeholder's value never changes the quoting, an unknown one is
+    // template text
+    assert_eq!(quoting("\"%P%\" %Q\"% %P%"), [Double, Double]);
 }
 
 /// What `sh` gives a program for `arg`, as `[argument]...`.
@@ -419,8 +445,24 @@ fn names_reach_the_command_verbatim() {
     ];
     for name in &names {
         assert_eq!(
-            shell_arguments(&format_command_line_argument(name)),
+            shell_arguments(&format_command_line_argument(name, Quoting::Bare)),
             format!("[{name}]")
+        );
+        // SEC-7: inside the template's own quotes, the same argument
+        let template = "printf '[%s]' %GAMENAME% \"%GAMENAME%\" '%GAMENAME%' \
+                        \"--title=%GAMENAME%\" '--title='%GAMENAME%";
+        let command = expand_command(template, |k, q| {
+            (k == "GAMENAME").then(|| format_command_line_argument(name, q))
+        });
+        let output = std::process::Command::new("sh")
+            .arg("-c")
+            .arg(&command)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{command:?}");
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            format!("[{name}][{name}][{name}][--title={name}][--title={name}]"),
         );
         let mut pad = device(0, name, "g1", "/dev/input/event3");
         pad.nb_buttons = 1;
@@ -435,10 +477,10 @@ fn names_reach_the_command_verbatim() {
     assert!(!std::path::Path::new(&canary).exists());
 }
 
-/// ES bug fixed (S11): `%BASENAME%` was inserted raw, so a ROM's name
-/// could run commands. Inside the template's own double quotes the stem
-/// reaches the program verbatim; bare, it is still split into words as in
-/// ES, with no command run.
+/// ES bug fixed (S11, SEC-7): `%BASENAME%` was inserted raw, so a ROM's
+/// name could run commands. Inside the template's own double or single
+/// quotes the stem reaches the program verbatim; bare, it is still split
+/// into words at its spaces as in ES, with no command run.
 #[test]
 fn basename_cannot_run_commands() {
     let dir = tempfile::tempdir().unwrap();
@@ -449,25 +491,43 @@ fn basename_cannot_run_commands() {
         format!("$(touch {canary})"),
         format!("a`touch {canary}`b"),
         "Ca$h \\ \"x\" $HOME".to_owned(),
+        format!("a;touch {canary}"),
+        format!("a|touch {canary}&touch {canary}"),
+        format!("a\ntouch {canary}\n"),
+        format!("a\ttab (x) <y> it's \"q\" ' \" ;touch {canary}"),
     ];
     for stem in &stems {
-        let escaped = escape_basename(stem);
+        let double = escape_basename(stem, Quoting::Double);
         assert_eq!(
-            shell_arguments(&format!("\"{escaped}\"")),
+            shell_arguments(&format!("\"{double}\"")),
             format!("[{stem}]")
         );
-        // bare parentheses are a syntax error, as in ES
-        if !stem.contains(['(', ')']) {
-            let words: String = stem
-                .split_ascii_whitespace()
-                .map(|w| format!("[{w}]"))
-                .collect();
-            assert_eq!(shell_arguments(&escaped), words);
-        }
+        let single = escape_basename(stem, Quoting::Single);
+        assert_eq!(shell_arguments(&format!("'{single}'")), format!("[{stem}]"));
+        // bare: split at the spaces; an escaped newline is a line
+        // continuation
+        let words: String = stem
+            .replace('\n', "")
+            .split(' ')
+            .filter(|w| !w.is_empty())
+            .map(|w| format!("[{w}]"))
+            .collect();
+        assert_eq!(
+            shell_arguments(&escape_basename(stem, Quoting::Bare)),
+            words,
+            "{stem:?}"
+        );
     }
     assert!(!std::path::Path::new(&canary).exists());
-    // plain names are unchanged
-    assert_eq!(escape_basename("Sonic (USA) [!]"), "Sonic (USA) [!]");
+    // plain names are unchanged inside double quotes, the usual form
+    assert_eq!(
+        escape_basename("Sonic (USA) [!]", Quoting::Double),
+        "Sonic (USA) [!]"
+    );
+    assert_eq!(
+        escape_basename("Sonic (USA) [!]", Quoting::Bare),
+        "Sonic \\(USA\\) [!]"
+    );
 
     // in a launch command; the game-start event gets the raw stem
     let env = setup();
