@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself, with the official menu and with MiSTerStation's menu core), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T20:53:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:45:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -365,7 +365,11 @@ ships. Identical results need the same FreeType, which is why the
 reference links the bundled one; the core-resources notes, which first
 said that only FreeType releases before 2.7 differ, are corrected.
 
-## Golden screenshots: plan
+## Golden screenshots: plan (not adopted)
+
+The owner decided on 2026-11-16 not to build this as a required test:
+the reference tests and the theme sweep (below) are the checks. The plan
+is kept for reference.
 
 Once views and `main` are ported:
 

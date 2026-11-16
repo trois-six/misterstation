@@ -79,7 +79,9 @@ The full rules, layout and ownership model are in
   written, launched commands, settings and log messages. The code may be
   refactored, factorized, split, merged or given other algorithms and
   data structures when that behavior stays identical; the reference
-  tests (`tests/es_reference*`) and golden screenshots stay green.
+  tests (`tests/es_reference*`) stay green, and a change to rendering
+  is checked with the theme sweep (`tools/theme-sweep`, see
+  `docs/es-reference.md`).
 * A new port starts from ES's file: one ES file = one Rust file
   (`es-core/src/Foo.cpp` → `src/core/foo.rs`, `es-app/...` →
   `src/app/...`), every function, in order, keeping ES's comments; names

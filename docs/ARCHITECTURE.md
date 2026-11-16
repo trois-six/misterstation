@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:32:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:45:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -82,8 +82,8 @@ notes which ES code it covers.
    pixels, input handling, timings, files read and written, launched
    commands, settings, log messages; same constants, defaults and edge
    cases. The control flow and the code structure may differ when that
-   behavior stays identical (the reference tests and golden screenshots
-   are the safety net). Do not "improve" behavior. **ES bugs are fixed, not copied**: a crash, hang, undefined
+   behavior stays identical (the reference tests are the safety net, and
+   the theme sweep checks rendering changes screen by screen). Do not "improve" behavior. **ES bugs are fixed, not copied**: a crash, hang, undefined
    behavior, leak, data loss or corruption, or a result contradicting
    ES's own intent is fixed the smallest way, marked
    `// ES bug fixed: ...`, listed under "ES bugs fixed" in the area's

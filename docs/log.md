@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-16
+* **Update**: [architecture](ARCHITECTURE.md), [reference comparison](es-reference.md) "Golden screenshots" and [roadmap](roadmap.md): golden screenshots are not a required check (the owner's decision); the reference tests and the theme sweep are.
 * **Update**: [roadmap](roadmap.md) and [features](features.md): the development status brought up to date (board tests on the DE10-Nano and the Pi 4 cabinet, the reviews, the FPGA menu core's steps, the MiSTer system settings, a pointer to the Batocera feature list); README status and menu core.
 * **Update**: [development guide](development.md), [quickstart](quickstart.md) and [architecture](ARCHITECTURE.md): the shipped DE10-Nano build includes FFmpeg (`mister-linux-update,music,ffmpeg`, the owner's decision), in the required checks too; the dead-code probe counts an item dead when every shipping build compiling its file reports it.
 * **Update**: [compositor notes](porting/mister-fpga.md) "Loading the core" and [MiSTer guide](MISTER.md): the owner's decisions (no check of the core's file before loading it, no record of a failed load across restarts), `install.sh` installs `misterstation-menu.rbf` from the release directory.
