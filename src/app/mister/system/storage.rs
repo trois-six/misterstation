@@ -680,13 +680,10 @@ mod tests {
         // wait for the reader to open the FIFO
         let writer = CommandWriter::new(&fifo);
         let mut sent = Err(StorageError::NoUsbDrive);
-        for _ in 0..200 {
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
             sent = switch_main_storage(&r, &writer, StorageDevice::Sd);
-            if !matches!(sent, Err(StorageError::Mister(MisterError::NoReader))) {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(10));
-        }
+            !matches!(sent, Err(StorageError::Mister(MisterError::NoReader)))
+        });
         sent.unwrap();
         assert_eq!(reader.join().unwrap(), "load_core menu.rbf\n");
         assert_eq!(read_device_bin(&r), 0);
@@ -713,13 +710,10 @@ mod tests {
         let r = fake(t.path());
         let m = DriveMonitor::start(r, None).unwrap();
         let mut list = None;
-        for _ in 0..500 {
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
             list = m.take();
-            if list.is_some() {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(2));
-        }
+            list.is_some()
+        });
         assert_eq!(list.unwrap().len(), 6);
         // a regular file never reports POLLPRI: no second post
         std::thread::sleep(std::time::Duration::from_millis(20));

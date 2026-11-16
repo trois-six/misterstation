@@ -1082,14 +1082,11 @@ mod tests {
         update(16);
         // the icons load in the background: a few frames at most
         let mut frame = Vec::new();
-        for _ in 0..200 {
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
             render(&Transform::IDENTITY, 1);
             frame = _rec.frame();
-            if frame.len() == 2 {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(5));
-        }
+            frame.len() == 2
+        });
 
         assert_eq!(frame.len(), 2, "network and battery icons");
         assert!(frame.iter().all(|c| c.texture.is_some()));

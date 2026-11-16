@@ -139,6 +139,28 @@ pub fn run_posted_until(done: impl Fn() -> bool) {
     }
 }
 
+/// How long [`wait_until`]'s callers wait for a thread, a socket or a
+/// child process: far more than an idle machine needs, so a loaded one
+/// (parallel tests, a forked child of another test holding a descriptor
+/// until its `exec`) does not fail the test.
+pub const WAIT: Duration = Duration::from_secs(30);
+
+/// Calls `done` every 2 ms until it returns true; false once `timeout`
+/// has passed (the caller asserts with its own message). A deadline, not
+/// a number of tries: the time a try takes does not shorten the wait.
+pub fn wait_until(timeout: Duration, mut done: impl FnMut() -> bool) -> bool {
+    let deadline = Instant::now() + timeout;
+    loop {
+        if done() {
+            return true;
+        }
+        if Instant::now() >= deadline {
+            return false;
+        }
+        std::thread::sleep(Duration::from_millis(2));
+    }
+}
+
 /// Updates the window (16 ms steps, background calls finishing and their
 /// callbacks running) until `done`, failing after 20 s.
 pub fn pump_until(done: impl Fn() -> bool) {

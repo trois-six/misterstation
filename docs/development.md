@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:15:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:32:13Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -375,6 +375,10 @@ the session (`app::mister::game_drives`).
 * Child processes forked by parallel tests share the test's open files
   until their `exec` closes the descriptors (close-on-exec): a test that
   releases a `flock` and takes it again waits for the copies to close.
+  The same holds for a socket a test expects closed, and a loaded
+  machine delays threads and fake daemons: a test waiting for another
+  thread, a socket or a child uses `test_support::wait_until(WAIT, ..)`
+  (a 30 s deadline, polled every 2 ms), never a number of tries.
 * New process-wide state gets the same treatment: `assert_held` in its
   writers, `assert_read` in its readers when tests depend on its value,
   and a snapshot in `src/core/test_lock.rs`.

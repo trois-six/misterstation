@@ -2954,13 +2954,13 @@ mod tests {
         // SCAN-STARTED arrives before the reply, SCAN-RESULTS after it
         assert!(c.scan().unwrap());
         let mut events = Vec::new();
-        for _ in 0..100 {
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
             c.read_events(&mut events).unwrap();
-            if events.len() >= 2 {
-                break;
+            events.len() >= 2 || {
+                poll_wait(c.as_fd(), 100).unwrap();
+                false
             }
-            poll_wait(c.as_fd(), 100).unwrap();
-        }
+        });
         assert_eq!(
             events,
             ["<3>CTRL-EVENT-SCAN-STARTED ", "<3>CTRL-EVENT-SCAN-RESULTS "]
@@ -3171,16 +3171,18 @@ mod tests {
 
     fn wait_state(m: &WifiMonitor, what: &str, pred: impl Fn(&WifiState) -> bool) -> WifiState {
         let mut last = None;
-        for _ in 0..1000 {
+        let mut found = None;
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
             if let Some(s) = m.take() {
                 if pred(&s) {
-                    return s;
+                    found = Some(s);
+                    return true;
                 }
                 last = Some(s);
             }
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        panic!("no state with {what}; last: {last:?}");
+            false
+        });
+        found.unwrap_or_else(|| panic!("no state with {what}; last: {last:?}"))
     }
 
     fn running_mister(base: &Path, model: Model) -> (Roots, FakeWpa) {
@@ -3246,13 +3248,10 @@ mod tests {
         fs::write(r.proc_dir.join("sys/kernel/hostname"), "MiSTer\n").unwrap();
         let m = WifiMonitor::start(r, Arc::new(FakeOps::new()), None).unwrap();
         let mut status = None;
-        for _ in 0..1000 {
+        crate::test_support::wait_until(crate::test_support::WAIT, || {
             status = m.take_net();
-            if status.is_some() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        }
+            status.is_some()
+        });
         let status = status.expect("no network status");
         assert_eq!(status.hostname.as_deref(), Some("MiSTer"));
         assert!(status.interfaces.iter().any(|i| i.name == "eth0"));

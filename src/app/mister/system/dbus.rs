@@ -2151,14 +2151,11 @@ pub(crate) mod tests {
         let bus = t.join().unwrap();
         drop(bus);
         let mut rest = Vec::new();
-        let mut closed = false;
-        for _ in 0..100 {
-            if let Err(Error::Closed) = conn.read(&mut rest) {
-                closed = true;
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(1));
-        }
+        // a child forked by another test may hold the bus end until its
+        // exec: wait for a deadline, not a number of reads
+        let closed = crate::test_support::wait_until(crate::test_support::WAIT, || {
+            matches!(conn.read(&mut rest), Err(Error::Closed))
+        });
         assert!(closed);
     }
 
