@@ -1,0 +1,204 @@
+# MiSTerStation: verification, CI and release packaging (just 1.40 or
+# newer; Debian package `just`). `just` lists the recipes. The GitHub
+# workflows (.github/workflows/) call these same recipes, so a local run
+# and a CI run check the same things. See docs/development.md ("Checks"
+# and "Continuous integration").
+
+set shell := ["bash", "-euo", "pipefail", "-c"]
+
+# A fixed commit id: a new commit alone recompiles nothing (build.rs).
+# `just release` and the release workflow set the real one (short HEAD).
+export MISTERSTATION_GIT_SHA := env("MISTERSTATION_GIT_SHA", "verify")
+export CARGO_INCREMENTAL := env("CARGO_INCREMENTAL", "0")
+export CARGO_ZIGBUILD_ZIG_PATH := env("CARGO_ZIGBUILD_ZIG_PATH", "python-zig")
+
+# The shipped feature sets: DE10-Nano, Raspberry Pi, and the Pi tests
+# under qemu (gles left out: its SDL2 cannot be loaded there).
+mister_features := "mister-linux-update,music,ffmpeg"
+pi_features := "gles,music,ffmpeg"
+pi_test_features := "music,ffmpeg"
+
+# The DE10-Nano set on the host, without FFmpeg (needs no FFmpeg build).
+mister_host_features := "mister-linux-update,music"
+
+# Every optional feature but cec-rpi (the Pi firmware's libraries) and
+# sdl-bundled (SDL built from source); the tests run with the ones that
+# work on a PC (GL and Vulkan through Mesa, offscreen).
+all_features := "sdl,gl,vulkan,gl14,gles1,cec,vlc,omxplayer,pdf,perf-stats,ffmpeg,mister-linux-update"
+all_test_features := "sdl,gl,vulkan,cec,vlc,pdf,ffmpeg,mister-linux-update"
+
+# What the verification environment must provide: a test that would skip
+# for lack of one of these fails instead (MISTERSTATION_TESTS_REQUIRE,
+# docs/development.md, "Tests that skip").
+required := "dbus,7z,cjk"
+
+# Cargo.toml's rust-version.
+msrv := `sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml`
+
+# The menu core repository (ABI fixture check).
+menu_repo := env("MISTERSTATION_MENU_REPO", "../misterstation-menu")
+
+armv7 := "armv7-unknown-linux-musleabihf"
+aarch64 := "aarch64-unknown-linux-gnu"
+
+# `cargo zigbuild` builds only; its clippy is `cargo-zigbuild clippy`.
+zigbuild := 'command -v cargo-zigbuild || echo "${CARGO_HOME:-$HOME/.cargo}/bin/cargo-zigbuild"'
+
+[doc("List the recipes")]
+default:
+    @just --list --unsorted
+
+# --- Light checks ---------------------------------------------------------
+
+# The only check of a change that touches docs/ or markdown files alone.
+# Built with rustc alone (std only, ~1 s), not with a build of the crate.
+[doc("Documentation conformance (OKF v0.2, links)")]
+docs: (_std-test "okf_docs")
+
+# Type-checks the lib, the binary and every test target; nothing is linked
+# or run (see docs/development.md, "Continuous integration", for why the
+# test suite is not in it).
+[doc("Light CI of pull requests: rustfmt, unsafe allow-list, clippy (default)")]
+ci: fmt (_std-test "unsafe_allowlist") clippy-default
+
+[doc("rustfmt check")]
+fmt:
+    cargo fmt --check
+
+[doc("Clippy of the default build, warnings denied")]
+clippy-default:
+    cargo clippy --all-targets -- -D warnings
+
+# A std-only integration test, compiled with rustc alone.
+_std-test name:
+    mkdir -p target/std-tests
+    CARGO_MANIFEST_DIR="$PWD" rustc --edition 2024 --test -o target/std-tests/{{name}} tests/{{name}}.rs
+    target/std-tests/{{name}} -q
+
+# Committed, staged, unstaged or untracked changes since `base`.
+[doc("Print `docs` when only docs/ and markdown files changed since base, else `code`")]
+changes base="origin/main":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    changed=$( { git diff --name-only "{{base}}...HEAD"; git diff --name-only HEAD; git ls-files --others --exclude-standard; } | sort -u)
+    if [ -n "$changed" ] && ! grep -v -E '^docs/|\.md$' <<<"$changed" | grep -q .; then
+      echo docs
+    else
+      echo code
+    fi
+
+# Reserved for the regression guards of a later wave (instruction-count
+# baselines under qemu, per-frame allocation and free-when-unused tests,
+# unsafe-count and dead-code ratchets, cargo-deny, fuzzing, coverage
+# floor): the cheap ones will join `ci` (pull requests, about a minute of
+# the 5-minute budget is kept for them), the heavy ones the release
+# workflow and this recipe.
+[doc("Regression guards (not yet: reserved)")]
+guard:
+    @echo "just guard: no regression guard yet (reserved for a later wave)"
+
+# --- The verification list (CLAUDE.md) -------------------------------------
+
+[doc("What a change needs: `docs` when only documentation changed since base, else `verify`")]
+check base="origin/main":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    if [ "$(just changes {{base}})" = docs ]; then just docs; else just verify; fi
+
+# scripts/verify.sh: one target directory per group, logs in
+# target/verify/, a summary at the end. The ARM groups also build the
+# release binaries (build-mister, build-pi).
+[doc("The whole verification list: host, DE10-Nano and Pi groups in parallel, ABI fixture")]
+verify:
+    scripts/verify.sh
+
+[doc("Host group: rustfmt, clippy of the host builds, the test suite")]
+verify-host: fmt clippy-host test-host
+
+# Default, no default features, the DE10-Nano features (FFmpeg aside).
+# Also what `cargo build` and `cargo build --no-default-features` used to
+# check (warnings included); the test build links the default binary.
+[doc("Clippy of the three host builds, warnings denied")]
+clippy-host: clippy-default
+    cargo clippy --all-targets --no-default-features -- -D warnings
+    cargo clippy --all-targets --no-default-features --features {{mister_host_features}} -- -D warnings
+
+# The ES reference comparison is strict and required (`just es-reference`
+# builds it); a test skipping for lack of a `required` tool fails.
+[doc("The test suite, strict ES reference comparison, no tool-related skip")]
+test-host:
+    ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE={{required}} cargo test
+
+# The test suite includes the Linux image extractor's fixture test
+# (tests/mister_linux_7z.rs), which needs `mister-linux-update`.
+[doc("DE10-Nano group: armv7 clippy and the tests under qemu-arm, shipped features")]
+verify-armv7: _ffmpeg-armv7
+    "$({{zigbuild}})" clippy --all-targets --target {{armv7}} --no-default-features --features {{mister_features}} -- -D warnings
+    scripts/test-arm.sh --features {{mister_features}}
+
+[doc("Raspberry Pi group: aarch64 clippy (shipped features) and the tests under qemu-aarch64")]
+verify-aarch64: _ffmpeg-aarch64
+    FFMPEG_DIR="${FFMPEG_DIR:-$PWD/target/ffmpeg/{{aarch64}}}" "$({{zigbuild}})" clippy --all-targets --target {{aarch64}}.2.17 --no-default-features --features {{pi_features}} -- -D warnings
+    scripts/test-aarch64.sh --features {{pi_test_features}}
+
+[doc("Compositor ABI fixture vs the menu core's C model (MISTERSTATION_MENU_REPO)")]
+abi-fixture repo=menu_repo:
+    scripts/check-compositor-fixture.sh {{repo}}
+
+[doc("Build the reference ES and its harness (idempotent)")]
+es-reference:
+    scripts/build-es-reference.sh
+
+# --- Before a release -------------------------------------------------------
+
+# GL and Vulkan run offscreen: on a headless machine run it under a
+# display (`xvfb-run -a just verify-features`). Nothing may skip.
+[doc("Every optional feature: clippy, then the library tests")]
+verify-features:
+    cargo clippy --all-targets --features {{all_features}} -- -D warnings
+    MISTERSTATION_TESTS_REQUIRE=all cargo test --lib --features {{all_test_features}}
+
+# The toolchain is installed by rustup when missing.
+[doc("Check every target with Cargo.toml's rust-version")]
+msrv:
+    rustup toolchain install --profile minimal --no-self-update {{msrv}}
+    CARGO_TARGET_DIR=target/msrv cargo +{{msrv}} check --all-targets
+
+# Embeds MISTERSTATION_GIT_SHA (`verify` unless set: `just release` and
+# the release workflow set the commit).
+[doc("The DE10-Nano release binary (static FFmpeg built on the first run)")]
+build-mister: _ffmpeg-armv7
+    cargo zigbuild --release --target {{armv7}} --no-default-features --features {{mister_features}}
+
+[doc("The Raspberry Pi release binary (scripts/build-aarch64.sh)")]
+build-pi:
+    scripts/build-aarch64.sh
+
+[doc("Package the DE10-Nano release tarball in dist/ (menu core when rbf is given)")]
+package-mister rbf="" version=`git describe --tags --always --dirty` binary=(env("CARGO_TARGET_DIR", "target") / armv7 / "release/misterstation"):
+    scripts/package-release.sh mister "{{binary}}" dist/misterstation-mister-{{version}}.tar.gz {{rbf}}
+
+[doc("Package the Raspberry Pi release tarball in dist/")]
+package-pi version=`git describe --tags --always --dirty` binary=(env("CARGO_TARGET_DIR", "target") / aarch64 / "release/misterstation"):
+    scripts/package-release.sh pi "{{binary}}" dist/misterstation-pi-{{version}}.tar.gz
+
+# What the release workflow runs, in one go (no draft release), the
+# binaries embedding the real commit.
+[doc("Locally, the whole release: verify, optional features, MSRV, binaries, tarballs")]
+release rbf="":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export MISTERSTATION_GIT_SHA=$(git rev-parse --short=7 HEAD)
+    just verify
+    just verify-features
+    just msrv
+    # the binaries the verification's ARM groups built (scripts/verify.sh)
+    version=$(git describe --tags --always --dirty)
+    just package-mister "{{rbf}}" "$version" target/verify-armv7/{{armv7}}/release/misterstation
+    just package-pi "$version" target/verify-aarch64/{{aarch64}}/release/misterstation
+
+_ffmpeg-armv7:
+    [ -n "${FFMPEG_DIR:-}" ] || [ -f target/ffmpeg/{{armv7}}/lib/libavcodec.a ] || ZIG="$CARGO_ZIGBUILD_ZIG_PATH" scripts/build-ffmpeg-armv7.sh
+
+_ffmpeg-aarch64:
+    [ -n "${FFMPEG_DIR:-}" ] || [ "$(cat target/ffmpeg/{{aarch64}}/zig-target 2>/dev/null)" = aarch64-linux-gnu.2.17 ] || GLIBC=2.17 ZIG="$CARGO_ZIGBUILD_ZIG_PATH" scripts/build-ffmpeg.sh {{aarch64}}
