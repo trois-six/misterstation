@@ -9,8 +9,9 @@
 //!   `/proc/self/mounts`, running only while this screen is open), and
 //!   EJECT for USB drives and shares.
 //! * NETWORK SHARES: `cifs_mount.ini` edited in place (the keys
-//!   `cifs_mount.sh` reads), mount and unmount as the scripts do, and the
-//!   current mounts. A mount can block for a long time on an unreachable
+//!   `cifs_mount.sh` reads), mount and unmount as the scripts do, UNMOUNT
+//!   ALL (`cifs_umount.sh --all`: every CIFS mount, configured or not),
+//!   and the current mounts. A mount can block for a long time on an unreachable
 //!   server (`mount(2)` cannot be interrupted): it runs on a job of its own
 //!   with a progress card, so the menus stay usable and can be closed.
 //!
@@ -78,6 +79,8 @@ pub trait StorageBackend: Send + Sync {
     fn save_shares(&self, config: &CifsConfig) -> Result<(), String>;
     fn mount_shares(&self, config: &CifsConfig) -> Result<MountReport, String>;
     fn unmount_shares(&self, config: &CifsConfig) -> MountReport;
+    /// Unmounts every CIFS mount (`cifs_umount.sh --all`).
+    fn unmount_all_shares(&self) -> MountReport;
 }
 
 /// The real system.
@@ -139,6 +142,10 @@ impl StorageBackend for SystemStorage {
 
     fn unmount_shares(&self, config: &CifsConfig) -> MountReport {
         cifs::unmount_shares(&Host::system(), config)
+    }
+
+    fn unmount_all_shares(&self) -> MountReport {
+        cifs::unmount_all(&Host::system())
     }
 }
 
@@ -475,10 +482,21 @@ struct Pending {
     last: Option<SharesState>,
 }
 
+/// What a share job does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ShareJob {
+    /// The configured shares (`cifs_mount.sh`).
+    Mount,
+    /// The configured shares (`cifs_umount.sh`).
+    Unmount,
+    /// Every CIFS mount (`cifs_umount.sh --all`).
+    UnmountAll,
+}
+
 /// A mount or unmount running on its job.
 struct Running {
     job: Job<Result<MountReport, String>>,
-    mount: bool,
+    kind: ShareJob,
     card: AsyncNotificationHandle,
     screen: Option<SharesScreen>,
 }
@@ -527,12 +545,12 @@ fn build_shares(
         p.last = Some(state.clone());
     }
     let config = pending.borrow().config.clone().unwrap_or_default();
-    let running = RUNNING.with(|r| r.borrow().as_ref().map(|r| r.mount));
+    let running = RUNNING.with(|r| r.borrow().as_ref().map(|r| r.kind));
 
     s.add_group(tr("STATUS"));
     let status = match running {
-        Some(true) => tr("MOUNTING..."),
-        Some(false) => tr("UNMOUNTING..."),
+        Some(ShareJob::Mount) => tr("MOUNTING..."),
+        Some(_) => tr("UNMOUNTING..."),
         None if !config.is_configured() => tr("NO SERVER SET"),
         None if state.mounted => tr("MOUNTED"),
         None => tr("NOT MOUNTED"),
@@ -545,23 +563,29 @@ fn build_shares(
         system_screen::add_info(s, &m.target, &m.source, "");
     }
 
-    if running.is_none() && config.is_configured() {
+    let mounted_any = !state.status.mounts.is_empty();
+    if running.is_none() && (config.is_configured() || mounted_any) {
         s.add_group(tr("ACTIONS"));
-        {
+        let mut action = |label: &str, description: &str, kind: ShareJob| {
             let backend = backend.clone();
             let pending = pending.clone();
             let screen = screen.clone();
-            system_screen::add_action(s, tr("MOUNT NOW"), "", "", move || {
-                start_job(&backend, &pending, &screen, true);
+            system_screen::add_action(s, label, description, "", move || {
+                start_job(&backend, &pending, &screen, kind);
             });
+        };
+        if config.is_configured() {
+            action(tr("MOUNT NOW"), "", ShareJob::Mount);
+            if mounted_any {
+                action(tr("UNMOUNT"), "", ShareJob::Unmount);
+            }
         }
-        if !state.status.mounts.is_empty() {
-            let backend = backend.clone();
-            let pending = pending.clone();
-            let screen = screen.clone();
-            system_screen::add_action(s, tr("UNMOUNT"), "", "", move || {
-                start_job(&backend, &pending, &screen, false);
-            });
+        if mounted_any {
+            action(
+                tr("UNMOUNT ALL"),
+                tr("EVERY NETWORK SHARE, SET HERE OR NOT"),
+                ShareJob::UnmountAll,
+            );
         }
     }
 
@@ -671,13 +695,13 @@ fn edit_value(pending: &Rc<RefCell<Pending>>, screen: &SharesScreen, key: &str, 
     }
 }
 
-/// Starts a mount (`mount`) or an unmount on a job of its own, with a
-/// progress card; the settings are saved first when they changed.
+/// Starts a mount or an unmount on a job of its own, with a progress
+/// card; the settings are saved first when they changed.
 fn start_job(
     backend: &Arc<dyn StorageBackend>,
     pending: &Rc<RefCell<Pending>>,
     screen: &SharesScreen,
-    mount: bool,
+    kind: ShareJob,
 ) {
     if share_job_running() {
         return;
@@ -685,6 +709,7 @@ fn start_job(
     let Some(config) = pending.borrow().config.clone() else {
         return;
     };
+    let mount = kind == ShareJob::Mount;
     let save = changed(pending);
     if save.is_some() {
         pending.borrow_mut().loaded = Some(config.clone());
@@ -707,10 +732,10 @@ fn start_job(
             if let Some(config) = &save {
                 b.save_shares(config)?;
             }
-            if mount {
-                b.mount_shares(&config)
-            } else {
-                Ok(b.unmount_shares(&config))
+            match kind {
+                ShareJob::Mount => b.mount_shares(&config),
+                ShareJob::Unmount => Ok(b.unmount_shares(&config)),
+                ShareJob::UnmountAll => Ok(b.unmount_all_shares()),
             }
         },
     );
@@ -719,7 +744,7 @@ fn start_job(
             RUNNING.with(|r| {
                 *r.borrow_mut() = Some(Running {
                     job,
-                    mount,
+                    kind,
                     card,
                     screen: Some(screen.clone()),
                 })
@@ -748,7 +773,7 @@ fn on_job_done() {
         return;
     };
     running.card.close();
-    match (result, running.mount) {
+    match (result, running.kind == ShareJob::Mount) {
         (Ok(report), true) if report.ok => {
             system_screen::toast(tr("NETWORK SHARES MOUNTED"));
         }
@@ -920,6 +945,18 @@ mod tests {
                 ok: true,
                 ..MountReport::default()
             })
+        }
+        fn unmount_all_shares(&self) -> MountReport {
+            self.calls.lock().unwrap().push("unmount all".into());
+            let mut shares = self.shares.lock().unwrap();
+            let s = shares.as_mut().unwrap();
+            s.mounted = false;
+            let mounted = s.status.mounts.drain(..).map(|m| m.target).collect();
+            MountReport {
+                mounted,
+                ok: true,
+                ..MountReport::default()
+            }
         }
         fn unmount_shares(&self, _config: &CifsConfig) -> MountReport {
             self.calls.lock().unwrap().push("unmount".into());
@@ -1133,6 +1170,54 @@ mod tests {
         back(&env);
         window::flush_deferred();
         assert_eq!(f.saved.lock().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn unmount_all_unmounts_shares_set_elsewhere() {
+        let env = Env::new();
+        let f = FakeStorage::new();
+        {
+            // no server here, but a share mounted by another program
+            let mut shares = f.shares.lock().unwrap();
+            let s = shares.as_mut().unwrap();
+            s.status.config = CifsConfig::default();
+            s.status.mounts = vec![MountEntry {
+                source: "//other/share".into(),
+                target: "/media/fat/games/other".into(),
+                fstype: "cifs".into(),
+            }];
+        }
+        open_shares_with(f.clone());
+        let gui = wait_for_menu("NETWORK SHARES");
+        assert_eq!(value(&gui, "STATUS"), "NO SERVER SET");
+        let rows = labels(&gui);
+        assert!(!rows.contains(&"MOUNT NOW".to_owned()));
+        assert!(!rows.contains(&"UNMOUNT".to_owned()));
+        assert_eq!(
+            row(&gui, "UNMOUNT ALL")[1],
+            "EVERY NETWORK SHARE, SET HERE OR NOT"
+        );
+
+        select(&env, &gui, "UNMOUNT ALL");
+        assert!(share_job_running());
+        assert_eq!(value(&gui, "STATUS"), "UNMOUNTING...");
+        pump_until(|| !share_job_running());
+        // reloaded: the share is gone, and so is UNMOUNT ALL
+        pump_until(|| !labels(&gui).contains(&"/MEDIA/FAT/GAMES/OTHER".to_owned()));
+        assert_eq!(*f.calls.lock().unwrap(), ["unmount all"]);
+        assert!(!labels(&gui).contains(&"UNMOUNT ALL".to_owned()));
+    }
+
+    #[test]
+    fn nothing_mounted_offers_no_unmount() {
+        let _env = Env::new();
+        let f = FakeStorage::new();
+        open_shares_with(f.clone());
+        let gui = wait_for_menu("NETWORK SHARES");
+        let rows = labels(&gui);
+        assert!(rows.contains(&"MOUNT NOW".to_owned()));
+        assert!(!rows.contains(&"UNMOUNT".to_owned()));
+        assert!(!rows.contains(&"UNMOUNT ALL".to_owned()));
     }
 
     #[test]
