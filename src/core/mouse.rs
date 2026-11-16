@@ -285,6 +285,24 @@ fn with<R>(f: impl FnOnce(&mut State) -> R) -> R {
     STATE.with(|s| f(&mut s.borrow_mut()))
 }
 
+thread_local! {
+    /// Batocera's `Settings::DebugMouse` (I15, Ctrl-M with `--debug`): a
+    /// runtime flag, never saved.
+    static DEBUG_MOUSE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Whether the mouse debug view is on: the texts, menu rows and help
+/// prompts under the pointer are marked.
+pub fn debug_mouse() -> bool {
+    DEBUG_MOUSE.with(std::cell::Cell::get)
+}
+
+/// Turns the mouse debug view on or off.
+pub fn set_debug_mouse(on: bool) {
+    DEBUG_MOUSE.with(|d| d.set(on));
+    frame_elision::request();
+}
+
 /// How long the pointer stays shown after the last move.
 pub const CURSOR_HIDE_MS: i32 = 5000;
 

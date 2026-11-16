@@ -20,7 +20,7 @@ use std::rc::Rc;
 use super::{ScreenSaver, SplashState, gui_stack, peek_gui, with};
 use crate::app::guis::gui_info_popup::GuiInfoPopup;
 use crate::app::system_data::SystemDataRef;
-use crate::core::backend::keycodes::{SDLK_g, SDLK_i, SDLK_t};
+use crate::core::backend::keycodes::{SDLK_g, SDLK_i, SDLK_m, SDLK_t};
 use crate::core::backend::keymod;
 use crate::core::components;
 use crate::core::components::async_notification_component::AsyncNotificationComponent;
@@ -188,6 +188,12 @@ pub(super) fn input(config: &InputConfig, input: Input) {
     {
         // toggle TextComponent debug view with Ctrl-I
         settings::set_bool("DebugImage", !settings::get_bool("DebugImage"));
+    } else if dbg_keyboard_key_press
+        && input.id == SDLK_m
+        && input_manager::get_mod_state() & keymod::LCTRL != 0
+    {
+        // Batocera (I15): toggle the mouse debug view with Ctrl-M
+        crate::core::mouse::set_debug_mouse(!crate::core::mouse::debug_mouse());
     } else {
         // Batocera: the controller activity bar sees every input
         window_overlays::input(config, input);

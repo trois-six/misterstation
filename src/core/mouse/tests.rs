@@ -126,6 +126,54 @@ fn release(x: i32, y: i32) -> bool {
 }
 
 #[test]
+fn ctrl_m_toggles_the_mouse_debug_view_in_debug_mode() {
+    use crate::core::backend::keycodes::SDLK_m;
+    use crate::core::input_config::{DEVICE_KEYBOARD, InputType};
+    let _home = TempHome::new();
+    reset_for_test();
+    input_manager::init(Box::new(CtrlHeld));
+    let keyboard = InputConfig::new(DEVICE_KEYBOARD, "Keyboard", "-1");
+    let ctrl_m = Input::new(DEVICE_KEYBOARD, InputType::Key, SDLK_m, 1, false);
+    // without --debug: nothing
+    crate::core::settings::set_bool("Debug", false);
+    window::input(&keyboard, ctrl_m);
+    assert!(!debug_mouse());
+    crate::core::settings::set_bool("Debug", true);
+    window::input(&keyboard, ctrl_m);
+    assert!(debug_mouse());
+    window::input(&keyboard, ctrl_m);
+    assert!(!debug_mouse());
+    crate::core::settings::set_bool("Debug", false);
+    drop(input_manager::deinit());
+}
+
+/// A keyboard with left Ctrl held.
+struct CtrlHeld;
+
+impl EventSource for CtrlHeld {
+    fn poll_event(&mut self) -> Option<Event> {
+        None
+    }
+    fn wait_event_timeout(&mut self, _timeout_ms: i32) -> Option<Event> {
+        None
+    }
+    fn num_joysticks(&mut self) -> i32 {
+        0
+    }
+    fn open_joystick(&mut self, _device_index: i32) -> Option<JoystickInfo> {
+        None
+    }
+    fn close_joystick(&mut self, _id: JoystickId) {}
+    fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
+        0
+    }
+    fn mod_state(&mut self) -> u16 {
+        crate::core::backend::keymod::LCTRL
+    }
+    fn set_text_input(&mut self, _enabled: bool) {}
+}
+
+#[test]
 fn screen_rects_hold_their_edges() {
     let mut t = Transform::IDENTITY;
     t.translate(Vec3::new(10.4, 20.6, 0.0));

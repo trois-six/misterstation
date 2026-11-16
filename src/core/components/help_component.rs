@@ -266,7 +266,35 @@ impl GuiComponent for HelpComponent {
         let trans = *parent_trans * self.get_transform();
 
         if let Some(grid) = &self.grid {
-            grid.borrow_mut().render(&trans);
+            let mut grid = grid.borrow_mut();
+            // Batocera's Ctrl-M view (I15): the prompt under the pointer
+            if self.hot_item >= 0 && crate::core::mouse::debug_mouse() {
+                let grid_trans = trans * grid.get_transform();
+                let height = crate::core::mouse::screen_rect(&grid_trans, grid.get_size()).h;
+                crate::core::renderer::set_matrix(&grid_trans);
+                let mut gx = 0.0;
+                let mut i = 0;
+                while i < grid.grid_size().x {
+                    let width = grid.get_col_width(i)
+                        + grid.get_col_width(i + 1)
+                        + grid.get_col_width(i + 2);
+                    let spacing = grid.get_col_width(i + 3);
+                    if self.hot_item == i / 4 {
+                        crate::core::renderer::draw_rect(
+                            gx - spacing / 2.0,
+                            0.0,
+                            width + spacing / 2.0,
+                            height as f32,
+                            0xFFFF_FF10,
+                            0xFFFF_FF10,
+                        );
+                        break;
+                    }
+                    gx += width + spacing;
+                    i += 4;
+                }
+            }
+            grid.render(&trans);
         }
     }
 

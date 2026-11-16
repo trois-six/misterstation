@@ -625,7 +625,9 @@ impl GuiComponent for TextComponent {
             let off = Vec3::new(0.0, y_off, 0.0);
 
             let debug_text = settings::get_bool("DebugText");
-            if debug_text {
+            // Batocera (I15): with the mouse debug view, the box of the
+            // text under the pointer too
+            if debug_text || (self.base.mouse_over && crate::core::mouse::debug_mouse()) {
                 // draw the "textbox" area, what we are aligned within
                 renderer::set_matrix(&trans);
                 renderer::draw_rect(0.0, 0.0, size.x, size.y, 0xFF000033, 0xFF000033);

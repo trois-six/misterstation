@@ -831,7 +831,14 @@ impl ComponentList {
                         Blend::OneMinusSrcAlpha,
                     );
                 }
-                let color = if entry.data.group {
+                // Batocera's Ctrl-M view (I15): the hovered row's texts in
+                // yellow
+                let color = if !self.read_only
+                    && i as i32 == self.mouse.hot_row
+                    && crate::core::mouse::debug_mouse()
+                {
+                    0xFFFF_00FF
+                } else if entry.data.group {
                     t.group_color
                 } else if selected {
                     t.selected_color
