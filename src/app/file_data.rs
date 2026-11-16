@@ -1669,15 +1669,15 @@ impl FileData {
             let command = self.startup_command();
             // SEC-7: a line break in the path or the command would write
             // lines of their own into `batocera.conf` (another command run
-            // at the next start); an empty command was refused
-            if command.is_empty()
-                || [command.as_str(), &self.path]
-                    .iter()
-                    .any(|s| s.contains(['\n', '\r']))
+            // at the next start). An empty command (a system without one,
+            // or a command the placeholder lexer refused, already logged)
+            // is stored as Batocera stores it: nothing runs at startup.
+            if [command.as_str(), &self.path]
+                .iter()
+                .any(|s| s.contains(['\n', '\r']))
             {
                 log::error!(
-                    "Startup game: {} cannot be launched at startup (its command is refused, \
-                     or it holds a line break)",
+                    "Startup game: {} cannot be launched at startup (it holds a line break)",
                     self.path
                 );
                 return;
