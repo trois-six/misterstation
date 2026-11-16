@@ -149,7 +149,9 @@ pub struct Texture {
     /// the mip levels when the texels change.
     alpha_runs: RefCell<Option<AlphaRuns>>,
     /// The version and the software frame that last prepared it: the
-    /// runs are built by the second frame drawing the same texels.
+    /// runs are built by the second frame drawing the same texels
+    /// ([`RUNS_FAILED`] in place of the frame: these texels do not
+    /// qualify).
     runs_seen: Cell<(u32, u64)>,
     gpu: RefCell<Option<(u32, Box<dyn GpuHandle>)>>,
     /// Every texel is opaque (RGBA, alpha 255): drawn with an opaque color
@@ -920,6 +922,9 @@ impl Texture {
         }
         let version = self.version.get();
         match self.runs_seen.get() {
+            // these texels have too many runs: not scanned again until
+            // they change
+            (v, RUNS_FAILED) if v == version => return,
             (v, f) if v == version && f != 0 && f != frame => {}
             (v, f) if v == version && f == frame => return,
             _ => {
@@ -935,9 +940,17 @@ impl Texture {
         if let Some(runs) = runs {
             TEXTURE_BYTES.fetch_add(runs.bytes(), Ordering::Relaxed);
             *self.alpha_runs.borrow_mut() = Some(runs);
+        } else {
+            // remembered until the next update (a new version): every
+            // frame drawing them would scan and allocate again
+            self.runs_seen.set((version, RUNS_FAILED));
         }
     }
 }
+
+/// [`Texture::prepare_alpha_runs`]'s mark (in place of a frame number) of
+/// texels that do not qualify for [`AlphaRuns`].
+const RUNS_FAILED: u64 = u64::MAX;
 
 /// Copies `piece` (the packed texels of `r`) into `pixels`, a texture
 /// `width` texels wide.

@@ -4594,6 +4594,37 @@ mod tests {
         assert!(opaque.alpha_runs.borrow().is_none());
     }
 
+    /// Texels with too many runs are scanned once, not on every frame
+    /// drawing them (each scan allocated), until they change.
+    #[test]
+    fn alpha_runs_that_do_not_qualify_are_not_built_again() {
+        // two runs per 16-texel row (8 clear, 8 opaque): 8 runs for a
+        // limit of 4
+        let row: Vec<u8> = [[0u8, 0, 0, 0]; 8]
+            .into_iter()
+            .chain([[9u8, 9, 9, 255]; 8])
+            .flatten()
+            .collect();
+        let tex = Texture::new(TextureType::Rgba, false, false, 16, 4, Some(&row.repeat(4)));
+        let version = tex.version.get();
+        tex.prepare_alpha_runs(1);
+        tex.prepare_alpha_runs(2);
+        assert!(tex.alpha_runs.borrow().is_none());
+        assert_eq!(tex.runs_seen.get(), (version, u64::MAX), "remembered");
+        tex.prepare_alpha_runs(3);
+        assert_eq!(
+            tex.runs_seen.get(),
+            (version, u64::MAX),
+            "not scanned again"
+        );
+        // new texels are tried again (the second frame drawing them)
+        tex.update(0, 0, 16, 4, &[[0u8, 0, 0, 0]; 64].concat());
+        tex.prepare_alpha_runs(4);
+        assert_ne!(tex.runs_seen.get().1, u64::MAX);
+        tex.prepare_alpha_runs(5);
+        assert!(tex.alpha_runs.borrow().is_some());
+    }
+
     /// Random RGBA quads minified between one and two texels per pixel
     /// (the `GL_LINEAR` spans) drawn by the spans and by the general loop:
     /// clamped and tiled textures, flipped and offset coordinates, one
