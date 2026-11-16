@@ -86,6 +86,12 @@ impl Setup {
     /// MiSTerStation on a MiSTer, the official menu running, the core's
     /// file installed.
     fn new() -> Self {
+        Self::with_reader(true)
+    }
+
+    /// [`Self::new`]; `idle`: with the idle reader (without it, nothing
+    /// reads the FIFO until [`Self::main`]).
+    fn with_reader(idle: bool) -> Self {
         super::super::framebuffer::set_test_is_mister(Some(true));
         // whatever other tests left in the process-wide flag
         launcher::force_reboot_pending_for_tests(Some(false));
@@ -101,9 +107,11 @@ impl Setup {
         fs::write(&corename, "MENU").unwrap();
         let core = dir.path().join(FILE_NAME);
         fs::write(&core, b"bitstream").unwrap();
-        let idle = crate::app::mister::sys::open(&fifo, libc::O_RDONLY | libc::O_NONBLOCK).unwrap();
+        let idle = idle.then(|| {
+            crate::app::mister::sys::open(&fifo, libc::O_RDONLY | libc::O_NONBLOCK).unwrap()
+        });
         Self {
-            idle: Some(idle),
+            idle,
             core,
             corename,
             writer: CommandWriter::new(fifo),
@@ -340,8 +348,9 @@ fn another_core_in_the_file_gives_the_official_menu_back() {
 #[test]
 fn nothing_is_lost_when_main_does_not_read_its_fifo() {
     let _lock = crate::core::test_lock::lock();
-    let mut s = Setup::new();
-    s.idle = None;
+    // never opened for reading: a reader closed here could live on a while
+    // in a child another test's thread forked (until its exec)
+    let s = Setup::with_reader(false);
     let mut m = s.menu_core();
     // no reader: Main restarting; nothing sent, nothing marked
     assert_eq!(acquire(&mut m, &s), (1, false));
