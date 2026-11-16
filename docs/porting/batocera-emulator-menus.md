@@ -4,7 +4,7 @@ title: "Batocera emulator and option menus (E2, E5)"
 description: "How MiSTerStation re-implements Batocera's EMULATOR SETTINGS, ADVANCED SYSTEM OPTIONS, ADVANCED GAME OPTIONS and the global defaults of GAME SETTINGS from the options engine, in ES's menu look, with MiSTer mode offering the core choice and the MGL options only, their costs and the Batocera bugs fixed."
 tags: [batocera, porting, menus, options, emulators, mister, guis]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:19:04Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:35:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E2, E5)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
