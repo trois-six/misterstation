@@ -1530,12 +1530,17 @@ fn write_member(
 
 /// Moves a verified download into place, copying the replaced file to
 /// `backup` first.
+///
+/// Downloader bug fixed: the replaced file was read through a link at its
+/// path, so on a drive with links (ext4, NTFS, CIFS) a link planted there
+/// had the file it points to copied to `backup`. Only a regular file is
+/// backed up; a link is replaced like any file.
 fn finalize_install(temp: &str, target: &str, backup: Option<&str>) -> io::Result<()> {
     if temp == target {
         return Ok(());
     }
     if let Some(b) = backup
-        && is_file(target)
+        && std::fs::symlink_metadata(target).is_ok_and(|m| m.file_type().is_file())
     {
         copy_synced(target, b)?;
     }
@@ -1545,8 +1550,14 @@ fn finalize_install(temp: &str, target: &str, backup: Option<&str>) -> io::Resul
     std::fs::rename(temp, target)
 }
 
+/// Copies the regular file `from` (never through a link: one put there
+/// since it was checked fails the copy) to `to`, created anew.
 fn copy_synced(from: &str, to: &str) -> io::Result<()> {
-    let mut src = std::fs::File::open(from)?;
+    use std::os::unix::fs::OpenOptionsExt;
+    let mut src = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(from)?;
     let mut dst = fetch::create_new_file(Path::new(to))?;
     io::copy(&mut src, &mut dst)?;
     dst.sync_all()
@@ -2180,5 +2191,28 @@ mod tests {
             -123,
             ""
         ));
+    }
+
+    #[test]
+    fn a_link_at_the_target_is_replaced_not_backed_up() {
+        let t = tempfile::tempdir().unwrap();
+        let p = |n: &str| t.path().join(n).to_string_lossy().into_owned();
+        std::fs::write(p("secret"), b"secret").unwrap();
+        std::fs::write(p("a.bin.new"), b"new").unwrap();
+        std::os::unix::fs::symlink(p("secret"), p("a.bin")).unwrap();
+        finalize_install(&p("a.bin.new"), &p("a.bin"), Some(&p(".a.bin.old"))).unwrap();
+        assert!(!Path::new(&p(".a.bin.old")).exists());
+        assert!(!std::fs::symlink_metadata(p("a.bin")).unwrap().is_symlink());
+        assert_eq!(std::fs::read(p("a.bin")).unwrap(), b"new");
+        assert_eq!(std::fs::read(p("secret")).unwrap(), b"secret");
+        // a regular file is backed up
+        std::fs::write(p("a.bin.new"), b"newer").unwrap();
+        finalize_install(&p("a.bin.new"), &p("a.bin"), Some(&p(".a.bin.old"))).unwrap();
+        assert_eq!(std::fs::read(p(".a.bin.old")).unwrap(), b"new");
+        assert_eq!(std::fs::read(p("a.bin")).unwrap(), b"newer");
+        // never read through a link
+        assert!(copy_synced(&p("link"), &p("x")).is_err());
+        std::os::unix::fs::symlink(p("secret"), p("link")).unwrap();
+        assert!(copy_synced(&p("link"), &p("x")).is_err());
     }
 }
