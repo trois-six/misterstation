@@ -763,6 +763,30 @@ pub fn texture_of(img: ArgbImage) -> TextureRef {
 
 // Text glow -------------------------------------------------------------------
 
+/// The largest glow ring kept, in pixels. Batocera bounds `glowSize` by
+/// nothing: `Font::renderTextCacheEx` draws the text again at each of the
+/// ring's `8 x glowSize + 1` points, every frame
+/// (`target/ref/batocera-43/es-core/src/resources/Font.cpp:462-505`), and
+/// its own uses are 1 and 2 (`Window.cpp`'s calibration text, `Splash.cpp`,
+/// `GridTileComponent.cpp`); the themes found use at most 4. Baked here
+/// once, a ring costs `w x h x 8 x size` for a layer of
+/// `(text w + 4 x size) x (text h + 4 x size)` bytes: 900, from a theme's
+/// `<helpsystem>`, is about 1e11 steps and a 13 MB layer per help label,
+/// baked on the UI thread (the frontend hangs at start). 64, 16 times what
+/// themes use, bounds a 100 x 30 label to about 5e7 steps and 0.1 MB.
+pub const MAX_GLOW_SIZE: i32 = 64;
+
+/// A theme's `glowSize`, as Batocera reads it (`(int)elem->get<float>`),
+/// at most [`MAX_GLOW_SIZE`] (logged when the theme asks for more).
+pub fn theme_glow_size(value: f32) -> i32 {
+    let size = value as i32;
+    if size > MAX_GLOW_SIZE {
+        log::warn!("Theme: glowSize {size} reduced to {MAX_GLOW_SIZE}");
+        return MAX_GLOW_SIZE;
+    }
+    size
+}
+
 /// The glow alpha layer of text whose coverage is `coverage` (`w` x `h`,
 /// one byte per pixel, text drawn once at `(size, size)`): Batocera draws
 /// the text again in the glow color at each point of the square ring of
@@ -1595,6 +1619,18 @@ mod tests {
             .iter()
             .filter(|p| **p >> 24 > 0 && **p & 0xFFFFFF == 0);
         assert!(shadowed.count() > 20);
+    }
+
+    #[test]
+    fn theme_glow_size_is_bounded() {
+        // `(int)` of the float, as Batocera reads it
+        assert_eq!(theme_glow_size(2.9), 2);
+        assert_eq!(theme_glow_size(0.8), 0);
+        assert_eq!(theme_glow_size(-3.0), -3);
+        assert_eq!(theme_glow_size(f32::NAN), 0);
+        assert_eq!(theme_glow_size(64.0), 64);
+        assert_eq!(theme_glow_size(900.0), MAX_GLOW_SIZE);
+        assert_eq!(theme_glow_size(f32::INFINITY), MAX_GLOW_SIZE);
     }
 
     #[test]

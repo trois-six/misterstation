@@ -90,7 +90,7 @@ impl HelpStyle {
                 0
             };
             if elem.has("glowSize") {
-                self.glow_size = elem.get_float("glowSize") as i32;
+                self.glow_size = renderer::effects::theme_glow_size(elem.get_float("glowSize"));
             }
             if elem.has("glowOffset") {
                 self.glow_offset = elem.get_vec2("glowOffset");

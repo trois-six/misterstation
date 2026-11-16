@@ -4,7 +4,7 @@ title: "Batocera theme dialect: rendering in the core components"
 description: "How the core components render the batocera theme dialect's parsed data: shared component properties, new element types, bindings, storyboards (infinite ones at 30 Hz), item templates, text marquees (with the vertical fades), reflections and extra colors, nine-patch color pulses, animated, m3u and random image playlists, the system view's transitions, static backgrounds and extras cross-fade, Batocera's load-time image rescale, unshared textures, the grid tile's sub-elements and per-tile video, video picture effects and sizes, the video shaders drawn as geometry (shadow, scanlines, border), Batocera's video fade-in and snapshot storyboard, the menus themed by the menu view with Batocera's layout, opening animations, blinking cursor, RESET button, MenuFontScale and small-screen sizes, and the shader effects re-placed for a CPU without a GPU (baked image effects, present-pass screen effects, menu and popup blurs computed once per place), Batocera's rendering mode (sub-pixel positions and linear filtering in every renderer), with their costs."
 tags: [porting, batocera, theme, components, renderer, filtering, effects, storyboards, bindings, playlists, grid, menus]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
 sources:
   - { id: batocera-theme-data, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/ThemeData.cpp, title: "Batocera ThemeData.cpp (ThemeMenu)" }
   - { id: batocera-component-list, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/components/ComponentList.cpp, title: Batocera ComponentList.cpp }
@@ -1513,6 +1513,19 @@ Scanline rows follow GL's row parity (rows counted from the bottom).
 
 ## Batocera bugs fixed and quirks kept
 
+* Bug fixed (2026-11-16, SEC-5): a theme's `glowSize` was unbounded.
+  Batocera bounds it by nothing either: `Font::renderTextCacheEx` draws
+  the text at each of the ring's `8 x glowSize + 1` points every frame
+  (`Font.cpp:462-505` of Batocera 43), slow on its GPU but not stuck;
+  baked here, a ring costs `w x h x 8 x size` once, on the UI thread, for
+  a `(w + 4 x size) x (h + 4 x size)` layer: a `<helpsystem>` with
+  `glowSize` 900 froze the frontend at every start (about 1e11 steps and
+  13 MB per help label). The size read from a theme (text, text list,
+  help system), a storyboard and the grid tiles' labels is at most 64
+  (`effects::MAX_GLOW_SIZE`, logged when a theme asks for more): 16 times
+  the largest value found in themes (4; Batocera's own uses are 1 and 2).
+  A negative size draws no glow, as before (Batocera's `unsigned int`
+  makes it about 4 billion, a hang).
 * Port bugs fixed (2026-11-11, third cabinet test, carbon's `Icons`
   view): the image's `<shader>` properties were not bound (every tile
   gray); the selection storyboards reached only the template instance's

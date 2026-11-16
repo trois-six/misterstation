@@ -796,7 +796,7 @@ impl TextComponent {
                 0
             };
             if elem.has("glowSize") {
-                b.glow_size = elem.get_float("glowSize") as i32;
+                b.glow_size = effects::theme_glow_size(elem.get_float("glowSize"));
             }
             if elem.has("glowOffset") {
                 b.glow_offset = elem.get_vec2("glowOffset");
@@ -866,11 +866,12 @@ impl TextComponent {
         }
     }
 
-    /// `setGlowColor`, `setGlowSize`, `setGlowOffset`.
+    /// `setGlowColor`, `setGlowSize`, `setGlowOffset`; the size at most
+    /// [`effects::MAX_GLOW_SIZE`] (the grid tiles' labels animate it).
     pub fn set_glow(&mut self, color: u32, size: i32, offset: Vec2) {
         let b = self.bato.get_or_insert_with(Default::default);
         b.glow_color = color;
-        b.glow_size = size;
+        b.glow_size = size.min(effects::MAX_GLOW_SIZE);
         b.glow_offset = offset;
         b.glow = None;
     }
@@ -1610,7 +1611,8 @@ pub fn text_set_property(t: &mut TextComponent, name: &str, value: &PropValue) -
         }
         ("glowSize", PropValue::Float(f)) => {
             let b = t.bato.get_or_insert_with(Default::default);
-            b.glow_size = *f as i32;
+            // a storyboard's value, bounded as the theme's
+            b.glow_size = (*f as i32).min(effects::MAX_GLOW_SIZE);
             b.glow = None;
         }
         ("glowOffset", PropValue::Pair(v)) => {

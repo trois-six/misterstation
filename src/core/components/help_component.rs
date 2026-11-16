@@ -362,6 +362,18 @@ mod tests {
         style.apply_theme(&theme, "detailed");
         assert_eq!(style.glow_size, 2);
         assert_eq!(style.glow_color, 0x000000FF);
+        // an unbounded size is reduced (baked per label on the UI thread)
+        let huge = test_util::theme_batocera(
+            r#"<view name="detailed"><helpsystem name="help">
+                 <glowSize>900</glowSize><glowColor>000000FF</glowColor>
+               </helpsystem></view>"#,
+        );
+        let mut huge_style = HelpStyle::new();
+        huge_style.apply_theme(&huge, "detailed");
+        assert_eq!(
+            huge_style.glow_size,
+            crate::core::renderer::effects::MAX_GLOW_SIZE
+        );
         let mut help = HelpComponent::new();
         let bundled_b = help.get_icon_texture("b").unwrap().get_size();
         assert_ne!(

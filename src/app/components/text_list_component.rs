@@ -743,7 +743,7 @@ impl<T: 'static> TextListComponent<T> {
                 0
             };
             if elem.has("glowSize") {
-                b.glow_size = elem.get_float("glowSize") as i32;
+                b.glow_size = effects::theme_glow_size(elem.get_float("glowSize"));
             }
             if elem.has("glowOffset") {
                 b.glow_offset = elem.get_vec2("glowOffset");
