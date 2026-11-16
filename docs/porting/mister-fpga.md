@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board test and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:13:25Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:13:40Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -217,6 +217,20 @@ quad in its vertex color (white faded by ES's fade from black) and sets,
 in each pixel's top byte, `255 - (white - black)` (the largest channel
 difference), keeping the black pass's color.
 
+The second pass draws every command at its screen coordinates, clipped
+to the repainted part of the key, into a buffer of that part's size
+whose rows are indexed by the screen column (each row overlapping the
+previous one's unused columns): the frame's own arithmetic, so outside
+the key's quad it gives the frame's pixels bit for bit. An earlier version drew
+the area at its origin, the vertices moved by the area's offset; in
+`f32` that move is not exact for fractional coordinates, and a scaled
+image whose edge lies outside the area could sample a neighbouring
+texel column in one pass: the video showed through an opaque image in
+single-pixel columns (`a_video_key_under_scaled_images_keeps_them_opaque`
+checks 301 such quads). Rasterizations outside the frame's prepare pass
+(this one, offscreen ones) never build a texture's alpha runs: a texture
+updated every frame under the key allocates nothing.
+
 Why this is exact: with ES's `SRC_ALPHA, ONE_MINUS_SRC_ALPHA` blending
 every channel of the final pixel is affine in the video's value `v`:
 `P(v) = B + v * k`, `B` the black pass, `k` what one unit of video
@@ -248,6 +262,13 @@ copies into the uncached mapping stay aligned), Y then U then V.
   pixels, 640x480 included. Larger pictures, and other pixel formats, go
   through libswscale to `yuv420p` first, the largest even size of the same
   aspect that fits, into a cached scratch buffer, then one copy per plane.
+* A picture no size of its aspect fits (2 pixels wide, still over the
+  core's 4095 lines: over about 2,000 times taller than wide) is copied
+  at its drawn size once the video was placed, and stays on the software
+  path before (`fit_picture` returns `None`). A buffer never takes a
+  layout larger than itself (`Slot::write_plane` refuses it): such a
+  picture used to overwrite the next buffers, or abort the frontend past
+  the ring's end.
 * Each picture waits for a free buffer at most 200 ms (the core frees one
   per frame), then is converted to RGBA for the texture as before.
 * The UI thread shows the due picture (same pacing as before) by
@@ -328,7 +349,8 @@ otherwise the picture is converted to RGBA and drawn as before:
   a key: the same code path and the same pixels as before.
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
-  key, 4 bytes per pixel, allocated at the first key repaint), the
+  key, 4 bytes per pixel, plus one pixel per column left of it,
+  allocated at the first key repaint) and builds no alpha runs, the
   scaled-picture scratch (at most 512 KiB plus libswscale's tail) only
   exists for pictures that do not fit a buffer.
 

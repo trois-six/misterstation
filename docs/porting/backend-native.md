@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:13:40Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1051,7 +1051,10 @@ bit:
   under it (the opaque-layer rule) and its rows are copied, not blended.
   Test `whole_updates_decide_the_opacity`.
 - **Alpha runs** (`AlphaRuns`, `run_spans`): the second frame that draws
-  an RGBA texture unchanged (neither opaque nor released) records, per
+  an RGBA texture unchanged (neither opaque nor released; rasterizations
+  outside a frame's prepare pass, such as the video key's second pass or
+  a glow baking, never build them, so a texture updated on every frame
+  never pays for them) records, per
   texel row, its runs of 8-texel groups that are all transparent, all
   opaque, or mixed (built from the texels once; dropped with the mip
   levels when they change; at most one run per 16 texels on average, else
@@ -1310,7 +1313,10 @@ With MiSTerStation's menu core, the FFmpeg player draws a video's quad
 as a key (`renderer::draw_video_key`, black, its vertex alpha) instead of
 its picture. When a frame repaints part of the key, the software
 renderer draws that part again (`rasterize_area_into`, its buffer reused)
-with the key in its vertex color, and writes `255 - (white - black)` in
+with the key in its vertex color, at the frame's own coordinates (a
+`Target` whose rows are indexed by the screen column), so that every
+pixel outside the key is the frame's bit for bit, and writes
+`255 - (white - black)` in
 each pixel's top byte; the color stays the black pass's, the UI
 premultiplied by that alpha. `Blitter::passes_alpha` (32 bpp
 `XRGB8888`, copied as is) tells the compositor that this byte reaches
