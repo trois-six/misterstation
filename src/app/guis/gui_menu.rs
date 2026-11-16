@@ -2214,6 +2214,30 @@ impl GuiComponent for GuiMenu {
         &mut self.base
     }
 
+    /// Batocera's `onMouseClick` (I8): a click outside the menu closes it
+    /// (`delete this`).
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        if pressed && button == 1 && !self.menu.borrow().base().mouse_over {
+            window::remove_gui(self.base.id());
+            return Some(true);
+        }
+        Some(button == 1)
+    }
+
+    /// Batocera's `GuiMenu::hitTest` (I8): always hit, as a full-screen
+    /// GUI, so that a click outside the menu reaches it.
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        hits.push_self();
+        crate::core::mouse::default_hit_test(self, x, y, parent_trans, hits);
+        true
+    }
+
     fn on_size_changed(&mut self) {
         let size = self.base.size();
         let mut version = self.version.borrow_mut();

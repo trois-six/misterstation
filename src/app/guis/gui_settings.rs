@@ -919,6 +919,16 @@ impl GuiComponent for GuiSettings {
         &mut self.base
     }
 
+    /// Batocera's `onMouseClick` (I8): a click outside the menu closes it
+    /// (`delete this`).
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        if pressed && button == 1 && !self.menu.borrow().base().mouse_over {
+            window::remove_gui(self.base.id());
+            return Some(true);
+        }
+        Some(button == 1)
+    }
+
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         if config.is_mapped_to(crate::core::input_config::button_back(), input) && input.value != 0
         {
