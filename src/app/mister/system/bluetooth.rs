@@ -647,6 +647,8 @@ struct Client {
     outbox: Vec<(Message, Option<(Op, Duration)>)>,
     pending: Vec<Pending>,
     agent_registered: bool,
+    /// The capability of the `RegisterAgent` call awaiting its reply.
+    agent_in_flight: Option<Capability>,
     /// [`Command::StartDiscovery`] asked.
     scan: bool,
     /// Automatic pairing: `any_device`, devices already considered.
@@ -674,6 +676,7 @@ impl Client {
             outbox: Vec::new(),
             pending: Vec::new(),
             agent_registered: false,
+            agent_in_flight: None,
             scan: false,
             auto: None,
             pair: None,
@@ -871,24 +874,44 @@ impl Client {
         self.service = Service::Connecting;
         self.discovery_failed = false;
         self.dirty = true;
-        let m = bluez_call(
-            BLUEZ_ROOT,
-            AGENT_MANAGER,
-            "RegisterAgent",
-            vec![
-                Value::path(AGENT_PATH),
-                Value::str(self.opts.capability.as_str()),
-            ],
-        );
-        self.queue(m, Op::RegisterAgent, CALL_TIMEOUT);
+        self.register_agent();
         let m = bluez_call("/", dbus::OBJECT_MANAGER, "GetManagedObjects", vec![]);
         self.queue(m, Op::ManagedObjects, CALL_TIMEOUT);
     }
 
+    /// Registers the agent with [`Options::capability`], unregistering it
+    /// first when it is registered (BlueZ takes one agent per sender:
+    /// `AlreadyExists` otherwise).
+    fn register_agent(&mut self) {
+        if self.agent_registered {
+            self.agent_registered = false;
+            let m = bluez_call(
+                BLUEZ_ROOT,
+                AGENT_MANAGER,
+                "UnregisterAgent",
+                vec![Value::path(AGENT_PATH)],
+            );
+            self.queue(m, Op::Log("UnregisterAgent"), CALL_TIMEOUT);
+        }
+        let capability = self.opts.capability;
+        let m = bluez_call(
+            BLUEZ_ROOT,
+            AGENT_MANAGER,
+            "RegisterAgent",
+            vec![Value::path(AGENT_PATH), Value::str(capability.as_str())],
+        );
+        self.queue(m, Op::RegisterAgent, CALL_TIMEOUT);
+        self.agent_in_flight = Some(capability);
+    }
+
     /// [`Command::SetCapability`]: BlueZ keeps an agent's capability from
     /// its registration, so the agent is unregistered and registered
-    /// again (in that order on the bus). Without bluetoothd, the next
-    /// registration uses it.
+    /// again (in that order on the bus). While a registration awaits its
+    /// reply, nothing is sent: the reply registers again with the latest
+    /// capability (two quick changes would otherwise send a second
+    /// `RegisterAgent` before the first one is known to have succeeded,
+    /// which BlueZ refuses). Without bluetoothd, the next registration
+    /// uses it.
     fn set_capability(&mut self, capability: Capability) {
         if capability == self.opts.capability {
             return;
@@ -903,23 +926,9 @@ impl Client {
                 .push((Message::error(&c.call, ERROR_CANCELED, "Canceled"), None));
         }
         self.agent_display = None;
-        if self.agent_registered {
-            self.agent_registered = false;
-            let m = bluez_call(
-                BLUEZ_ROOT,
-                AGENT_MANAGER,
-                "UnregisterAgent",
-                vec![Value::path(AGENT_PATH)],
-            );
-            self.queue(m, Op::Log("UnregisterAgent"), CALL_TIMEOUT);
+        if self.agent_in_flight.is_none() {
+            self.register_agent();
         }
-        let m = bluez_call(
-            BLUEZ_ROOT,
-            AGENT_MANAGER,
-            "RegisterAgent",
-            vec![Value::path(AGENT_PATH), Value::str(capability.as_str())],
-        );
-        self.queue(m, Op::RegisterAgent, CALL_TIMEOUT);
     }
 
     /// bluetoothd is gone (stopped, or restarting).
@@ -931,6 +940,7 @@ impl Client {
         self.adapters.clear();
         self.devices.clear();
         self.agent_registered = false;
+        self.agent_in_flight = None;
         self.discovery_started = false;
         self.discovery_op = false;
         // calls to the old owner: their NoReply errors are ignored
@@ -1570,11 +1580,18 @@ impl Client {
                     }
                 }
             },
-            Op::RegisterAgent => match err {
-                None => self.agent_registered = true,
-                // pairing still works without it (NoInputNoOutput)
-                Some(e) => log::warn!("Bluetooth: RegisterAgent failed: {e}"),
-            },
+            Op::RegisterAgent => {
+                match err {
+                    None => self.agent_registered = true,
+                    // pairing still works without it (NoInputNoOutput)
+                    Some(e) => log::warn!("Bluetooth: RegisterAgent failed: {e}"),
+                }
+                // the capability changed while this call was in flight
+                let asked = self.agent_in_flight.take();
+                if self.owner.is_some() && asked.is_some_and(|c| c != self.opts.capability) {
+                    self.register_agent();
+                }
+            }
             Op::ManagedObjects => match r {
                 Ok(m) => {
                     if let Some(objects) = m.arg(0) {
@@ -2421,6 +2438,56 @@ mod tests {
         assert_eq!(
             reg.1.body,
             [Value::path(AGENT_PATH), Value::str("KeyboardOnly")]
+        );
+    }
+
+    #[test]
+    fn quick_capability_changes_register_the_last_one_in_order() {
+        let mut h = Harness::running(opts());
+        h.command(Command::SetCapability(Capability::NoInputNoOutput));
+        let unreg = h.take_call(AGENT_MANAGER, "UnregisterAgent");
+        let reg = h.take_call(AGENT_MANAGER, "RegisterAgent");
+        // two more changes before the reply: nothing sent yet
+        h.command(Command::SetCapability(Capability::KeyboardOnly));
+        h.command(Command::SetCapability(Capability::DisplayOnly));
+        assert!(!h.sent_call(AGENT_MANAGER, "UnregisterAgent"));
+        assert!(!h.sent_call(AGENT_MANAGER, "RegisterAgent"));
+        h.reply(&unreg, vec![]);
+        h.reply(&reg, vec![]);
+        // the reply registers the latest one, unregistering first
+        let unreg = h.take_call(AGENT_MANAGER, "UnregisterAgent");
+        let reg = h.take_call(AGENT_MANAGER, "RegisterAgent");
+        assert!(unreg.0 < reg.0);
+        assert_eq!(
+            reg.1.body,
+            [Value::path(AGENT_PATH), Value::str("DisplayOnly")]
+        );
+        h.reply(&unreg, vec![]);
+        h.reply(&reg, vec![]);
+        assert!(h.c.agent_registered);
+        assert!(!h.sent_call(AGENT_MANAGER, "RegisterAgent"));
+
+        // back to the capability in flight before its reply: nothing more
+        h.command(Command::SetCapability(Capability::KeyboardDisplay));
+        let _ = h.take_call(AGENT_MANAGER, "UnregisterAgent");
+        let reg = h.take_call(AGENT_MANAGER, "RegisterAgent");
+        h.command(Command::SetCapability(Capability::NoInputNoOutput));
+        h.command(Command::SetCapability(Capability::KeyboardDisplay));
+        h.reply(&reg, vec![]);
+        assert!(h.c.agent_registered);
+        assert!(!h.sent_call(AGENT_MANAGER, "UnregisterAgent"));
+        assert!(!h.sent_call(AGENT_MANAGER, "RegisterAgent"));
+
+        // a failed registration still registers the latest capability
+        h.command(Command::SetCapability(Capability::KeyboardOnly));
+        let _ = h.take_call(AGENT_MANAGER, "UnregisterAgent");
+        let reg = h.take_call(AGENT_MANAGER, "RegisterAgent");
+        h.command(Command::SetCapability(Capability::DisplayYesNo));
+        h.fail(&reg, "org.bluez.Error.AlreadyExists");
+        let reg = h.take_call(AGENT_MANAGER, "RegisterAgent");
+        assert_eq!(
+            reg.1.body,
+            [Value::path(AGENT_PATH), Value::str("DisplayYesNo")]
         );
     }
 
