@@ -2970,9 +2970,9 @@ mod tests {
     use std::cell::RefCell;
     use std::rc::Rc;
 
-    use super::super::{self as renderer, Geometry, Texture, TextureRef};
     use super::*;
     use crate::core::math::Vec2i;
+    use crate::core::renderer::{self, Geometry, Texture, TextureRef};
 
     /// Surface keeping a copy of the frame and the dirty rectangles.
     #[derive(Default, Clone)]
