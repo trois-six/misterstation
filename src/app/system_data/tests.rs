@@ -1004,7 +1004,8 @@ fn launch_command_expansion_and_statistics() {
     assert_eq!(
         lc.command,
         format!(
-            "emu -L ~/core.so {escaped} --name My Game (USA) [!] --raw \"{}/My Game (USA) [!].nes\" {escaped}",
+            // (a bare %BASENAME%: its shell syntax escaped, SEC-7)
+            "emu -L ~/core.so {escaped} --name My Game \\(USA\\) [!] --raw \"{}/My Game (USA) [!].nes\" {escaped}",
             env.root
         )
     );
