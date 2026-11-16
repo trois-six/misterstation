@@ -30,7 +30,7 @@ use crate::core::components::image_component::ImageComponent;
 use crate::core::components::menu_theme;
 use crate::core::components::video_component::get_ticks;
 use crate::core::components::window_overlays;
-use crate::core::gui_component::GuiComponent;
+use crate::core::gui_component::{ComponentRef, GuiComponent};
 use crate::core::help_prompt::HelpPrompt;
 use crate::core::help_style::HelpStyle;
 use crate::core::input_config::{self, DEVICE_KEYBOARD, Input, InputConfig};
@@ -122,6 +122,18 @@ pub fn init() -> bool {
     }
 
     true
+}
+
+/// Calls `f` on each of Batocera's `screen` view extras, in order, taking
+/// them from the window one at a time (`f` may reach the window): on every
+/// loop, without copying the list (an allocation per update and per
+/// frame).
+fn for_each_screen_extra(mut f: impl FnMut(&ComponentRef)) {
+    let mut i = 0;
+    while let Some(extra) = with(|w| w.screen_extras.get(i).cloned()) {
+        f(&extra);
+        i += 1;
+    }
 }
 
 /// `Window::deinit`, without the final `Renderer::deinit()` (the platform
@@ -269,11 +281,7 @@ pub(super) fn update(delta_time: i32) {
     }
 
     // Batocera: the `screen` view's extras
-    if !with(|w| w.screen_extras.is_empty()) {
-        for extra in with(|w| w.screen_extras.clone()) {
-            extra.borrow_mut().update(delta_time);
-        }
-    }
+    for_each_screen_extra(|extra| extra.borrow_mut().update(delta_time));
 
     // Update the screensaver
     if let Some(ss) = screen_saver() {
@@ -627,10 +635,8 @@ pub(super) fn render() {
     render_screen_saver();
 
     // Batocera: the `screen` view's extras, above everything else
-    if !with(|w| w.render_screen_saver || w.screen_extras.is_empty()) {
-        for extra in with(|w| w.screen_extras.clone()) {
-            extra.borrow_mut().render(&transform);
-        }
+    if !with(|w| w.render_screen_saver) {
+        for_each_screen_extra(|extra| extra.borrow_mut().render(&transform));
     }
 
     // Batocera: the volume box
