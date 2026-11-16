@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:16:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:30:17Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -108,7 +108,7 @@ one pass (`expand_command`):
 
 | Placeholder | Value |
 |---|---|
-| `%ROM%`, `%BASENAME%`, `%ROM_RAW%` | ES's[^es-filedata] |
+| `%ROM%`, `%BASENAME%`, `%ROM_RAW%` | ES's[^es-filedata], escaped for the quotes the shell is in there (below) |
 | `%SYSTEM%`, `%SYSTEMNAME%` | system name, full name (quoted when it has a space or shell syntax, see below) |
 | `%EMULATOR%`, `%CORE%` | the game's emulator and core |
 | `%HOME%` | the home folder |
@@ -126,18 +126,46 @@ one pass (`expand_command`):
   commands; it is escaped for the quotes the template puts around it
   (security reviews S11 and SEC-7), see [the data model notes](app-data.md).
 * Bug fixed (SEC-7, the owner's decision of 2026-11-16 to close every
-  form): `expand_command` reads the template's quotes as `sh` does and
-  gives each placeholder the quoting it sits in (`Quoting`: bare, inside
-  `'...'`, inside `"..."`). `%GAMENAME%` and `%SYSTEMNAME%` inside the
-  template's own quotes (`"%GAMENAME%"`, `'%GAMENAME%'`,
-  `"--title=%GAMENAME%"`) are escaped for them without quotes of their own:
-  the added quotes closed the template's, so a name `a;reboot` ran
-  `reboot`. The program receives the name as is in every form, the
-  bare one unchanged. `%ROM%`'s control characters are written for the
-  same quoting (see the [utilities notes](core-utils.md)): a ROM named
-  with a newline or a tab launches with its path bare, in `'%ROM%'` and
-  in `"%ROM%"`, in dash, bash and busybox's `ash`. Tested through `sh`
+  form): `expand_command` reads the command line as `sh` does, the
+  template's text and every value it inserts (a raw value, or ES's `\'`
+  in a bare `%ROM%`, opens or closes quotes), and gives each placeholder
+  the quoting the shell is really in (`Quoting`: bare, inside `'...'`,
+  inside `"..."`). Each value is escaped for it:
+  * `%GAMENAME%`, `%SYSTEMNAME%`: bare, double-quoted as Batocera's
+    (below); inside the template's quotes (`"%GAMENAME%"`,
+    `'%GAMENAME%'`, `"--title=%GAMENAME%"`), escaped for them without
+    quotes of their own (the added quotes closed the template's, so a
+    name `a;reboot` ran `reboot`);
+  * `%ROM%`: bare, ES's backslashes; inside the template's single
+    quotes, the path with each `'` written `'\''`; inside its double
+    quotes, the path with `$`, `` ` `` and `"` escaped (see the
+    [utilities notes](core-utils.md)). ES's `\'` inside single quotes
+    closed them: with `emu '%ROM%' '%GAMENAME%'`, a ROM `Kirby's.zip` and
+    a name `x;touch CANARY #`, the rest of the line was bare and `touch`
+    ran (found by the wave 1 review of 2026-11-16);
+  * `%BASENAME%` and `%ROM_RAW%` (raw in ES): see
+    [the data model notes](app-data.md);
+  * the values written for a bare context (`%GAMEINFOXML%`,
+    `%CONTROLLERSCONFIG%`, `%NETPLAY%`, the save-state placeholders,
+    `%OPTION:<key>%`, `%RETROARCHCONFIG%`): inside the template's quotes,
+    the quotes are closed before them and reopened after (`as_bare`), so
+    they are read as bare;
+  * `%SYSTEM%`, `%EMULATOR%`, `%CORE%`, `%HOME%`: the configuration's
+    own values, raw as in ES and Batocera; a quote in them changes the
+    shell's state, which the later placeholders follow (a syntax error
+    or a wrong argument, never their text run);
+  * a backslash written right before a placeholder (`\%ROM%`) would
+    escape the value's first character: a newline follows it (a line
+    continuation removes both).
+
+  The program receives every name and path as is in each quoting (a bare
+  `%BASENAME%` or `%ROM_RAW%` is still split at its spaces, as in ES).
+  Not covered: a template evaluating its own text again
+  (`sh -c "emu '%ROM%'"`), where the inner shell sees other quotes.
+  Tested through dash, bash and busybox's `ash`
   (`names_reach_the_command_verbatim`, `placeholders_know_their_quoting`,
+  `later_placeholders_follow_the_quoting_values_leave`,
+  `quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes`,
   `rom_with_control_characters_launches_in_every_quoting`).
 * Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
   `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
