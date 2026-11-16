@@ -36,6 +36,8 @@ pub mod space;
 pub mod store;
 
 #[cfg(test)]
+mod run_tests;
+#[cfg(test)]
 mod tests;
 
 use std::fs::File;
