@@ -4,9 +4,11 @@
 //! `sendMouseClick`; a press held 500 ms is the long click, the game
 //! list's game menu) and `onMouseWheel` (a row or column per notch).
 //!
-//! Deviation: Batocera's drag scrolling of the grid is not reproduced
-//! (its camera is Batocera's; the grid here keeps ES's), see the porting
-//! notes.
+//! A drag scrolls the grid (Batocera's `onMouseMove`): Batocera moves its
+//! camera with the pointer; the grid here keeps ES's camera, which follows
+//! the cursor, so the drag moves the cursor by a row (a column on a
+//! horizontal grid) each time it crosses a tile's distance, the camera
+//! scrolling as with the d-pad. A press that dragged is not a click.
 
 use super::*;
 use crate::core::input_manager;
@@ -25,6 +27,11 @@ pub(super) struct GridMouse {
     hot_entry: i32,
     /// Batocera's `longMouseClick` listener.
     pub(super) long_click: Option<fn()>,
+    /// `mPressedPoint`, the drag not turned into rows yet (pixels along
+    /// the scrolling axis) and `mIsDragging`.
+    pressed_point: Option<(i32, i32)>,
+    drag: f32,
+    dragging: bool,
 }
 
 impl Default for GridMouse {
@@ -34,6 +41,9 @@ impl Default for GridMouse {
             time_holding: -1,
             hot_entry: -1,
             long_click: None,
+            pressed_point: None,
+            drag: 0.0,
+            dragging: false,
         }
     }
 }
@@ -105,7 +115,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
     }
 
     /// `ImageGridComponent::onMouseClick`.
-    pub(super) fn mouse_click(&mut self, button: i32, pressed: bool) -> bool {
+    pub(super) fn mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> bool {
         if button != 1 {
             return false;
         }
@@ -126,16 +136,57 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
                     power_saver::wake_in(HOLD_TIME);
                 }
             }
+            self.mouse.pressed_point = Some((x, y));
+            self.mouse.drag = 0.0;
+            self.mouse.dragging = false;
             mouse::set_mouse_capture(id);
         } else if mouse::has_mouse_capture(id) {
             mouse::release_mouse_capture();
             let pressed_cursor = std::mem::replace(&mut self.mouse.pressed_cursor, -1);
-            if pressed_cursor == self.list.cursor {
+            self.mouse.pressed_point = None;
+            let dragging = std::mem::take(&mut self.mouse.dragging);
+            if !dragging && pressed_cursor == self.list.cursor {
                 // the view is handling this click: the OK input follows it
                 window::defer(|| input_manager::send_mouse_click(1));
             }
         }
         true
+    }
+
+    /// `ImageGridComponent::onMouseMove`: a drag scrolls the grid by rows.
+    pub(super) fn mouse_move(&mut self, x: i32, y: i32) {
+        let Some((px, py)) = self.mouse.pressed_point else {
+            return;
+        };
+        if !mouse::has_mouse_capture(self.id()) {
+            return;
+        }
+        self.mouse.dragging = true;
+        self.mouse.time_holding = -1;
+        let vertical = self.is_vertical();
+        self.mouse.drag += if vertical { py - y } else { px - x } as f32;
+        self.mouse.pressed_point = Some((x, y));
+        let distance = if vertical {
+            self.tile_size.y + self.margin.y
+        } else {
+            self.tile_size.x + self.margin.x
+        };
+        if distance <= 0.0 {
+            return;
+        }
+        let mut rows = 0;
+        while self.mouse.drag >= distance {
+            self.mouse.drag -= distance;
+            rows += 1;
+        }
+        while self.mouse.drag <= -distance {
+            self.mouse.drag += distance;
+            rows -= 1;
+        }
+        if rows != 0 {
+            // (the wheel's move: a row per notch, against the drag)
+            self.mouse_wheel(-rows);
+        }
     }
 
     /// `ImageGridComponent::onMouseWheel`: a row (a column on a

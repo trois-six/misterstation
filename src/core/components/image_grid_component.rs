@@ -1108,8 +1108,11 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
     ) -> bool {
         self.mouse_hit_test(x, y, parent_trans, hits)
     }
-    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
-        Some(self.mouse_click(button, pressed))
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> Option<bool> {
+        Some(self.mouse_click(button, pressed, x, y))
+    }
+    fn on_mouse_move(&mut self, x: i32, y: i32) {
+        self.mouse_move(x, y);
     }
     fn on_mouse_wheel(&mut self, delta: i32) -> bool {
         self.mouse_wheel(delta)

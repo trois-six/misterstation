@@ -5,8 +5,10 @@
 //! game list's game menu), `onMouseMove` (a drag scrolls the rows) and
 //! `onMouseWheel` (one row per notch).
 //!
-//! RetroPie themes keep ES's layout (rows paged around the cursor): their
-//! rows are hit where ES draws them, and a drag does not scroll them.
+//! RetroPie themes keep ES's layout (rows paged around the cursor, no
+//! free camera; Batocera has only its own layout): their rows are hit
+//! where ES draws them, and a drag moves the cursor by a row each time it
+//! crosses a row's height, the rows paging as with the d-pad.
 
 use super::*;
 use crate::core::input_manager;
@@ -21,6 +23,8 @@ pub(super) struct ListMouse {
     pressed_point: Option<(i32, i32)>,
     /// Milliseconds the press has been held, -1 for none.
     time_holding: i32,
+    /// ES's layout: the drag not turned into rows yet (pixels).
+    drag: f32,
 }
 
 impl Default for ListMouse {
@@ -29,6 +33,7 @@ impl Default for ListMouse {
             pressed_row: -1,
             pressed_point: None,
             time_holding: -1,
+            drag: 0.0,
         }
     }
 }
@@ -149,6 +154,7 @@ impl<T: 'static> TextListComponent<T> {
                 }
             }
             self.mouse_state().pressed_point = Some((x, y));
+            self.mouse_state().drag = 0.0;
             mouse::set_mouse_capture(id);
         } else if mouse::has_mouse_capture(id) {
             mouse::release_mouse_capture();
@@ -180,6 +186,8 @@ impl<T: 'static> TextListComponent<T> {
         b.mouse.time_holding = -1;
         b.hot_row = -1;
         if !self.batocera {
+            self.drag_es_rows(py - y);
+            self.mouse_state().pressed_point = Some((state.pressed_point.map_or(0, |p| p.0), y));
             return;
         }
         let row_height = self.batocera_row_height();
@@ -192,6 +200,35 @@ impl<T: 'static> TextListComponent<T> {
         let b = self.bato.get_or_insert_with(Default::default);
         b.camera_override = Some(camera);
         b.mouse.pressed_point = Some((state.pressed_point.map_or(0, |p| p.0), y));
+    }
+
+    /// ES's layout: a drag of `dy` pixels (upwards positive) moves the
+    /// cursor by the rows it crossed.
+    fn drag_es_rows(&mut self, dy: i32) {
+        let entry_size =
+            max(self.font.get_height(1.0), self.font.get_size() as f32) * self.line_spacing;
+        if entry_size <= 0.0 || self.size() == 0 {
+            return;
+        }
+        let state = self.mouse_state();
+        state.drag += dy as f32;
+        let mut rows = 0;
+        while state.drag >= entry_size {
+            state.drag -= entry_size;
+            rows += 1;
+        }
+        while state.drag <= -entry_size {
+            state.drag += entry_size;
+            rows -= 1;
+        }
+        if rows == 0 {
+            return;
+        }
+        let cursor = (self.list.cursor + rows).clamp(0, self.size() - 1);
+        if cursor != self.list.cursor {
+            self.list.cursor = cursor;
+            self.on_cursor_changed(CursorState::Stopped);
+        }
     }
 
     /// `TextListComponent::onMouseWheel`: one row per notch.
