@@ -626,6 +626,34 @@ fn language_switch_loads_the_catalog_and_rebuilds_the_main_menu() {
     cleanup();
 }
 
+/// Q-11: an alias (`fr`) selects its language and, unchanged, is kept as
+/// is when UI SETTINGS closes (Batocera's `language_choice->changed()`):
+/// no rewrite, no reload, no main menu rebuilt.
+#[test]
+fn an_alias_language_is_kept_while_its_entry_stays_selected() {
+    use crate::core::locale;
+
+    let env = Env::new();
+    set_defaults();
+    system_conf::set(LANGUAGE_KEY, "fr");
+    ext::take_log();
+    let stack = window::get_gui_stack_size();
+    push_menu();
+    open_ui_settings();
+    go_to(&env, "LANGUAGE (REGION)");
+    env.press(KEY_B);
+    window::flush_deferred();
+    assert_eq!(system_conf::get(LANGUAGE_KEY), "fr");
+    assert!(ext::take_log().is_empty());
+    // UI SETTINGS closed, the main menu kept
+    assert_eq!(window::get_gui_stack_size(), stack + 1);
+
+    take_without_saving();
+    system_conf::set(LANGUAGE_KEY, "en_US");
+    locale::set_language("en_US");
+    cleanup();
+}
+
 #[test]
 fn option_values_are_shown_translated_and_stored_as_es_values() {
     use crate::core::locale;

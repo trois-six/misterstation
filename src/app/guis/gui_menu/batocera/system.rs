@@ -34,7 +34,14 @@ pub(in super::super) fn open_system_settings() {
         false,
     );
 
-    add_language_row(&mut s, &flags, &reload_menu);
+    // LANGUAGE (REGION): the new language applies at once (the catalog,
+    // and the main menu rebuilt by `reload_menu`) where Batocera asks for
+    // a restart
+    let (f, menu) = (flags.clone(), reload_menu.clone());
+    add_language_row(&mut s, move || {
+        f.reload_all.set(true);
+        menu.set(true);
+    });
     add_keyboard_rows(&mut s, &flags);
 
     // Timezone
@@ -177,45 +184,6 @@ pub(in super::super) fn open_system_settings() {
     });
 
     window::push_gui(gui_component::make(s));
-}
-
-/// LANGUAGE (REGION): `system.language`. The new language applies at once
-/// (the catalog and the main menu, see `add_batocera_ui_settings`) where
-/// Batocera asks for a restart.
-fn add_language_row(s: &mut GuiSettings, flags: &MenuFlagsRef, reload_menu: &Rc<Cell<bool>>) {
-    let mut language = system_conf::get(LANGUAGE_KEY);
-    if language.is_empty() {
-        language = "en_US".to_owned();
-    }
-    let language_choice = OptionListComponent::<String>::new(tr("LANGUAGE"), false);
-    {
-        let mut list = language_choice.borrow_mut();
-        let mut found = false;
-        for (name, code, alias) in LANGUAGES {
-            let selected = language == *code || (!alias.is_empty() && language == *alias);
-            found |= selected;
-            let shown = if locale::is_rtl() {
-                std::borrow::Cow::Borrowed(*name)
-            } else {
-                rtl::visual(name)
-            };
-            list.add(&shown, (*code).to_owned(), selected);
-        }
-        if !found {
-            // a language set by hand stays selectable
-            list.add(&language, language.clone(), true);
-        }
-    }
-    s.add_with_label(tr("LANGUAGE (REGION)"), language_choice.clone());
-    let (f, menu) = (flags.clone(), reload_menu.clone());
-    s.add_save_func(move || {
-        let selected = language_choice.borrow().get_selected();
-        if selected != language && system_conf::set(LANGUAGE_KEY, &selected) {
-            locale::set_language(&selected);
-            f.reload_all.set(true);
-            menu.set(true);
-        }
-    });
 }
 
 /// KEYBOARD LAYOUT and KEYBOARD VARIANT (`batocera-keyboard`).

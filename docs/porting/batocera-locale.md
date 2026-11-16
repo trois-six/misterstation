@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:50:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -499,6 +499,18 @@ switch at once, as Batocera's Windows build does. The catalog of the
 Batocera installation `system.language` is `batocera.conf`'s key and the
 startup language Batocera's (the environment its launcher sets from it,
 else that key): see the [installation notes](batocera-installation.md).
+
+UI SETTINGS (T5) and, on a Batocera installation, SYSTEM SETTINGS show
+the same row (`gui_menu::add_language_row`, one builder since
+2026-11-16: the two copies had drifted, REF-3); each menu passes what
+it rebuilds after a change (UI SETTINGS: the main menu at once, SYSTEM
+SETTINGS: when it closes). A change is Batocera's
+`language_choice->changed()`: the selection differs from the entry the
+menu opened with. An alias Batocera accepts (`fr`, `en`, `es`, `ko`)
+selects its entry and is kept while that entry stays selected (the UI
+SETTINGS copy compared with the raw value: the first close rewrote it
+and reloaded every view, Q-11;
+`an_alias_language_is_kept_while_its_entry_stays_selected`).
 
 ## Localized dates
 

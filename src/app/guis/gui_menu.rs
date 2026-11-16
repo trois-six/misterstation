@@ -1300,45 +1300,13 @@ impl GuiComponent for GuiUnlockUiMode {
 /// the display rows of later features.
 fn add_batocera_ui_settings(s: &mut GuiSettings, flags: &MenuFlagsRef) {
     // language
-    let language = system_conf::get(LANGUAGE_KEY);
-    let language = if language.is_empty() {
-        "en_US".to_owned()
-    } else {
-        language
-    };
-    let language_choice = OptionListComponent::<String>::new(tr("LANGUAGE"), false);
-    {
-        let mut list = language_choice.borrow_mut();
-        let mut found = false;
-        for (name, code, alias) in LANGUAGES {
-            let selected = language == *code || (!alias.is_empty() && language == *alias);
-            found |= selected;
-            // Batocera: the Arabic and Hebrew names are put in display order
-            // here when the UI is left to right (T3 does it otherwise)
-            let shown = if locale::is_rtl() {
-                std::borrow::Cow::Borrowed(*name)
-            } else {
-                rtl::visual(name)
-            };
-            list.add(&shown, (*code).to_owned(), selected);
-        }
-        if !found {
-            // a language set by hand stays selectable
-            list.add(&language, language.clone(), true);
-        }
-    }
-    s.add_with_label(tr("LANGUAGE (REGION)"), language_choice.clone());
     let f = flags.clone();
-    s.add_save_func(move || {
-        let selected = language_choice.borrow().get_selected();
-        if selected != system_conf::get(LANGUAGE_KEY) && system_conf::set(LANGUAGE_KEY, &selected) {
-            // sorts, filters and theme `lang` filters follow the language
-            f.reload_all.set(true);
-            // Batocera (T2): the new language's catalog, then the main menu
-            // rebuilt in it (`reloadGuiMenu`)
-            locale::set_language(&selected);
-            window::defer(reopen_main_menu);
-        }
+    add_language_row(s, move || {
+        // sorts, filters and theme `lang` filters follow the language
+        f.reload_all.set(true);
+        // Batocera (T2): the main menu rebuilt in the new language
+        // (`reloadGuiMenu`)
+        window::defer(reopen_main_menu);
     });
 
     s.add_option_list(
@@ -1398,6 +1366,54 @@ fn reopen_main_menu() {
 
 /// The system configuration key of the language (`Language` setting).
 const LANGUAGE_KEY: &str = "system.language";
+
+/// Batocera's LANGUAGE (REGION) row (`system.language`, UI SETTINGS and
+/// SYSTEM SETTINGS): its save function sets the language, applies its
+/// catalog at once (T2) and calls `on_change` (what each menu rebuilds)
+/// when the selection is not the one the menu opened with (Batocera's
+/// `language_choice->changed()`: an alias such as `fr`, which selects
+/// FRANÇAIS, is kept while that entry stays selected).
+fn add_language_row(s: &mut GuiSettings, on_change: impl Fn() + 'static) {
+    let language = system_conf::get(LANGUAGE_KEY);
+    let language = if language.is_empty() {
+        "en_US".to_owned()
+    } else {
+        language
+    };
+    let language_choice = OptionListComponent::<String>::new(tr("LANGUAGE"), false);
+    // `firstSelected`
+    let mut initial = None;
+    {
+        let mut list = language_choice.borrow_mut();
+        for (name, code, alias) in LANGUAGES {
+            let selected = language == *code || (!alias.is_empty() && language == *alias);
+            if selected {
+                initial = Some((*code).to_owned());
+            }
+            // Batocera: the Arabic and Hebrew names are put in display order
+            // here when the UI is left to right (T3 does it otherwise)
+            let shown = if locale::is_rtl() {
+                std::borrow::Cow::Borrowed(*name)
+            } else {
+                rtl::visual(name)
+            };
+            list.add(&shown, (*code).to_owned(), selected);
+        }
+        if initial.is_none() {
+            // a language set by hand stays selectable
+            list.add(&language, language.clone(), true);
+        }
+    }
+    let initial = initial.unwrap_or(language);
+    s.add_with_label(tr("LANGUAGE (REGION)"), language_choice.clone());
+    s.add_save_func(move || {
+        let selected = language_choice.borrow().get_selected();
+        if selected != initial && system_conf::set(LANGUAGE_KEY, &selected) {
+            locale::set_language(&selected);
+            on_change();
+        }
+    });
+}
 
 /// Batocera's LANGUAGE (REGION) list: native name (never translated), code,
 /// and the short code also selecting it.
