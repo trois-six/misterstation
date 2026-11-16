@@ -631,16 +631,25 @@ impl VideoPlayer for VideoFfmpegComponent {
         if let Some(media) = &self.media {
             media.resume();
         }
-        if let Some(ring) = &self.ring
-            && audio_out::claim(ring)
-        {
-            if self.audio_started {
-                match self.media.as_ref().and_then(|m| m.clock_origin()) {
-                    Some(origin) => ring.resume(origin),
-                    None => ring.start(),
+        if let Some(ring) = self.ring.clone() {
+            if audio_out::claim(&ring) {
+                if self.audio_started {
+                    match self.media.as_ref().and_then(|m| m.clock_origin()) {
+                        Some(origin) => ring.resume(origin),
+                        None => ring.start(),
+                    }
+                }
+                super::notify_playing(true);
+            } else {
+                // no output any more (the device taken by another program):
+                // the video goes on silent, instead of its decoder waiting
+                // for a ring nothing plays (the picture froze)
+                ring.close();
+                self.ring = None;
+                if let Some(media) = &self.media {
+                    media.drop_audio();
                 }
             }
-            super::notify_playing(true);
         }
         power_saver::pause();
     }

@@ -4,7 +4,7 @@ title: Video (VideoComponent, VLC, omxplayer and FFmpeg players)
 description: How ES's VideoComponent and its VLC and omxplayer players map to MiSTerStation, plus the FFmpeg software player used without libVLC, on MiSTer and on the Raspberry Pi, its static armv7 and aarch64 builds and its performance.
 tags: [porting, es-core, video, vlc, omxplayer, ffmpeg, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T13:20:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
 sources:
   - { id: es-video, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.cpp, title: VideoComponent.cpp }
   - { id: es-video-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/components/VideoComponent.h, title: VideoComponent.h }
@@ -250,6 +250,16 @@ configuration as ES builds that file.
     hidden files and non-regular files skipped. The folders are listed
     once per playback, not at each loop.
 
+  A subtitle file (the `--sub-file` and the sidecar ones) is opened
+  without blocking and read only when it is a regular file of at most
+  4 MiB (`subtitles::read_cues`, a refused one logged): a FIFO named
+  `x.srt` blocked the decoder thread, and quitting with it (the threads
+  are joined), and a link to `/dev/zero` filled the memory. Its parsing
+  is linear (a line of a million `<` took minutes on the A9), and a cue
+  time past `i64`'s range skips its cue (it overflowed). Tests:
+  `only_bounded_regular_files_are_read`,
+  `unclosed_tags_are_kept_in_linear_time`, `huge_times_skip_their_cue`.
+
   libVLC's `vlc` player needs nothing: `libvlc_draws_the_sidecar_subtitles`
   checks it with libVLC 3.0.
 * `ffmpeg_shim.c` hides every FFmpeg structure behind a small C API, so the
@@ -310,7 +320,8 @@ How it works now:
   the client's samples already queued in the writer's chunk (see the
   [audio notes](core-audio.md), "Output backends");
 * the `AudioRing` keeps the timeline of its sound (the PTS of the first
-  frame pushed after a clear, then frame by frame) and records, for each
+  frame pushed after a clear, then frame by frame, kept in sync by the
+  later PTS as libVLC does, see below) and records, for each
   chunk taken, when its first PTS is heard; its clock is the earliest of
   the last 8 (a callback that ran late, or a chunk mixed while SDL was
   filling its buffer, is heard earlier than estimated, never later);
@@ -323,6 +334,25 @@ How it works now:
 * sound the decoder did not provide in time is replaced with silence and
   dropped when it arrives (VLC drops late audio blocks): a slow decoder
   costs sound, not sync;
+* the PTS of each decoded audio frame keeps the timeline in sync
+  (`AudioRing::push_from`; the first version kept only the first one and
+  counted samples after it, so a file whose sound starts after its
+  picture, or has a gap, played the picture ahead or behind for the rest
+  of the loop): a sound starting more than 40 ms after the playback's
+  start (`start_us`) is preceded by that much silence (the picture
+  follows the playback's start, as with libVLC, which plays silence for
+  missing sound); a later PTS more than 40 ms past the timeline gets
+  silence first (a gap), one more than 40 ms before it drops what was
+  already played (an overlap); past 2 s, a timestamp discontinuity, the
+  timeline moves to it instead. The anchor of a chunk starting with
+  silence is the PTS before all the silence left (it was the chunk's
+  part only, wrong past a chunk of silence). Tests:
+  `a_sound_starting_late_is_preceded_by_silence`,
+  `later_pts_keep_the_timeline_in_sync`;
+* an output that cannot be opened again when a paused video resumes
+  (the ALSA device taken by another program, `/dev/MrAudio` failing)
+  drops the video's sound: it plays on silent with its own clock. Its
+  decoder waited for a ring nothing played, and the picture froze;
 * with its picture queue full, the decoder reads the file ahead for the
   sound (the video packets wait in the shim's queue of 128, moved without
   copy) until the ring holds 0.5 s;

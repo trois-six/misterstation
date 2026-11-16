@@ -290,6 +290,13 @@ impl Session {
         self.cond.notify_all();
     }
 
+    /// Drops the sound (its output could not be opened again): the clock
+    /// is the pictures' own, and the thread decodes no more sound.
+    pub fn drop_audio(&self) {
+        lock(&self.state).audio = None;
+        self.cond.notify_all();
+    }
+
     /// Plays the file again from the start (loop); `keep_audio == false`
     /// drops the sound.
     pub fn restart(&self, keep_audio: bool) {
@@ -500,6 +507,10 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                         r.clear();
                     }
                 }
+                // the sound dropped by the player (`drop_audio`)
+                if st.audio.is_none() {
+                    ring = None;
+                }
                 let ended = matches!(st.phase, Phase::Ended | Phase::Error);
                 if !ended && st.ready.len() < QUEUE_FRAMES {
                     blocked = false;
@@ -591,12 +602,17 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                     && (pts_us < 0 || pts_us >= start_us)
                 {
                     let mut fresh = true;
+                    // the frame's PTS is its first chunk's (it starts the
+                    // ring's timeline, then keeps it in sync)
+                    let mut chunk_pts = pts_us;
                     loop {
                         let n = media.audio(&mut audio, fresh);
                         fresh = false;
-                        // (the PTS starts the ring's timeline)
-                        if n > 0 && !r.push(&audio[..n * 2], pts_us, &s.quit) {
-                            break;
+                        if n > 0 {
+                            let pts = std::mem::replace(&mut chunk_pts, -1);
+                            if !r.push_from(&audio[..n * 2], pts, Some(start_us), &s.quit) {
+                                break;
+                            }
                         }
                         if n < AUDIO_CHUNK_FRAMES {
                             break;

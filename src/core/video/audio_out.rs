@@ -53,6 +53,14 @@ pub const AHEAD_FRAMES: usize = RATE as usize / 2;
 /// stalled on the music's disk, an output lost) drops its oldest samples
 /// instead of holding the decoder, so that the pictures go on.
 const STALL: Duration = Duration::from_millis(500);
+/// A sound PTS this far from the ring's timeline (a gap, an overlap, a
+/// sound starting after the picture) re-syncs it: about a picture at 25
+/// fps, above the resampler's delay and the containers' rounding.
+const RESYNC_US: i64 = 40_000;
+/// Beyond this (a ring's worth), a PTS jump is a timestamp discontinuity,
+/// not missing sound: the timeline moves to it instead of playing that
+/// much silence.
+const MAX_RESYNC_US: i64 = 2_000_000;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
@@ -102,16 +110,19 @@ struct RingState {
     /// After [`AudioRing::resume`]: the picture's clock origin (when its
     /// PTS 0 is shown), which the next chunk aligns the sound to.
     sync_to: Option<Instant>,
-    /// The timeline: PTS of the first frame pushed, and the frames since
-    /// then up to the ring's head (the next frame mixed). `None` until a
-    /// frame is pushed.
+    /// The timeline: a PTS (the first frame pushed's, moved by a
+    /// discontinuity), and the frames since then up to the ring's head
+    /// (the next frame mixed). `None` until a frame is pushed.
     timeline: Option<(i64, i64)>,
     /// Frames the timeline went past while the ring had none (the decoder
     /// late): the next ones pushed are dropped, too late to be heard.
     debt: usize,
     /// Frames of silence to play before the head (the sound waits for the
-    /// picture after a resume).
+    /// picture after a resume, or starts after it).
     silence: usize,
+    /// Frames of silence before the first frame pushed, when the sound
+    /// starts after the playback's start: played from [`AudioRing::start`].
+    lead: usize,
     /// The last chunks mixed: when each is heard and its first PTS.
     anchors: [(Instant, i64); ANCHORS],
     n_anchors: usize,
@@ -151,7 +162,8 @@ impl RingState {
 /// timeline of the sound it plays.
 ///
 /// The ring knows the PTS of its head (from the first frame pushed after
-/// [`AudioRing::clear`], then frame by frame) and, for every chunk an
+/// [`AudioRing::clear`], then frame by frame, the PTS pushed later
+/// keeping it in sync: [`AudioRing::push_from`]) and, for every chunk an
 /// output takes, when that chunk will be heard
 /// ([`crate::core::audio::chunk_play_time`]): [`AudioRing::clock`] gives the
 /// player's picture the time at which a PTS is heard, and the picture
@@ -181,6 +193,7 @@ impl AudioRing {
                 timeline: None,
                 debt: 0,
                 silence: 0,
+                lead: 0,
                 anchors: [(now, 0); ANCHORS],
                 n_anchors: 0,
                 next_anchor: 0,
@@ -191,27 +204,104 @@ impl AudioRing {
         })
     }
 
+    /// [`push_from`](Self::push_from) without a playback start: the first
+    /// PTS pushed is the timeline's origin.
+    #[cfg(test)]
+    pub fn push(&self, samples: &[i16], pts_us: i64, quit: &AtomicBool) -> bool {
+        self.push_from(samples, pts_us, None, quit)
+    }
+
     /// Appends `samples`, whose first frame has the PTS `pts_us` (negative
     /// when unknown), waiting while the ring is full. Returns `false` when
     /// the ring was closed or `quit` set meanwhile.
-    pub fn push(&self, mut samples: &[i16], pts_us: i64, quit: &AtomicBool) -> bool {
+    ///
+    /// The PTS keeps the timeline in sync, as libVLC's audio output does
+    /// (it plays silence for missing sound and drops the sound already
+    /// played): the first one, past the playback's start `start_us`, is
+    /// heard after that much silence (a file whose sound starts after its
+    /// picture); a later one past where the timeline is gets silence
+    /// first (a gap in the sound), one before it drops what was already
+    /// played (an overlap), beyond [`RESYNC_US`]. A jump past
+    /// [`MAX_RESYNC_US`] is a timestamp discontinuity: the timeline moves
+    /// to it.
+    pub fn push_from(
+        &self,
+        mut samples: &[i16],
+        pts_us: i64,
+        start_us: Option<i64>,
+        quit: &AtomicBool,
+    ) -> bool {
         let mut s = lock(&self.state);
-        if s.timeline.is_none() {
-            s.timeline = Some((pts_us.max(0), 0));
+        let mut gap = 0;
+        match s.timeline {
+            None => {
+                let pts = pts_us.max(0);
+                s.timeline = Some((pts, 0));
+                let lead = start_us.map_or(0, |start| pts - start);
+                if lead > RESYNC_US && lead <= MAX_RESYNC_US {
+                    let lead = frames_in(lead) as usize;
+                    if s.started {
+                        s.silence += lead;
+                    } else {
+                        s.lead = lead;
+                    }
+                }
+            }
+            Some((base, frames)) if pts_us >= 0 => {
+                // where the next frame pushed is on the timeline
+                let pushed = frames + (s.len / 2) as i64 - s.debt as i64;
+                let drift = pts_us - (base + micros_of(pushed));
+                if drift.abs() > MAX_RESYNC_US {
+                    s.debt = 0;
+                    let queued = micros_of(frames + (s.len / 2) as i64);
+                    s.timeline = Some((pts_us - queued, frames));
+                } else if drift > RESYNC_US {
+                    // a gap: what is already late of it is not played
+                    let missing = frames_in(drift) as usize;
+                    let late = s.debt.min(missing);
+                    s.debt -= late;
+                    gap = missing - late;
+                } else if drift < -RESYNC_US {
+                    // an overlap: dropped as the sound too late
+                    s.debt += frames_in(-drift) as usize;
+                }
+            }
+            Some(_) => {}
         }
         // too late to be heard
         let late = s.debt.min(samples.len() / 2);
         s.debt -= late;
         samples = &samples[late * 2..];
-        while !samples.is_empty() {
-            if s.closed || quit.load(Ordering::Relaxed) {
+        if gap > 0 {
+            let Some(guard) = self.append(s, None, gap * 2, quit) else {
                 return false;
+            };
+            s = guard;
+        }
+        let n = samples.len();
+        self.append(s, Some(samples), n, quit).is_some()
+    }
+
+    /// Writes `count` samples, from `samples` or silence, waiting while
+    /// the ring is full; `None` when the ring was closed or `quit` set
+    /// meanwhile.
+    fn append<'a>(
+        &'a self,
+        mut s: MutexGuard<'a, RingState>,
+        samples: Option<&[i16]>,
+        count: usize,
+        quit: &AtomicBool,
+    ) -> Option<MutexGuard<'a, RingState>> {
+        let mut done = 0;
+        while done < count {
+            if s.closed || quit.load(Ordering::Relaxed) {
+                return None;
             }
             let cap = s.buf.len();
             let mut free = cap - s.len;
             if free == 0 && s.started && s.drained_at.elapsed() >= STALL {
                 // nothing drains the playing ring: the oldest samples go
-                let n = s.skip(samples.len().min(cap) / 2);
+                let n = s.skip((count - done).min(cap) / 2);
                 if let Some((_, frames)) = s.timeline.as_mut() {
                     *frames += n as i64;
                 }
@@ -225,19 +315,23 @@ impl AudioRing {
                     .0;
                 continue;
             }
-            let n = free.min(samples.len());
-            let mut write = (s.read + s.len) % cap;
-            for &v in &samples[..n] {
-                s.buf[write] = v;
-                write += 1;
-                if write == cap {
-                    write = 0;
+            let n = free.min(count - done);
+            let write = (s.read + s.len) % cap;
+            let first = n.min(cap - write);
+            match samples {
+                Some(v) => {
+                    s.buf[write..write + first].copy_from_slice(&v[done..done + first]);
+                    s.buf[..n - first].copy_from_slice(&v[done + first..done + n]);
+                }
+                None => {
+                    s.buf[write..write + first].fill(0);
+                    s.buf[..n - first].fill(0);
                 }
             }
             s.len += n;
-            samples = &samples[n..];
+            done += n;
         }
-        true
+        Some(s)
     }
 
     /// Drops the queued samples and the timeline, and waits for
@@ -251,6 +345,7 @@ impl AudioRing {
         s.timeline = None;
         s.debt = 0;
         s.silence = 0;
+        s.lead = 0;
         s.forget_anchors();
         self.space.notify_all();
     }
@@ -264,7 +359,8 @@ impl AudioRing {
         s.started = true;
         s.started_at = now;
         s.sync_to = None;
-        s.silence = 0;
+        // the sound starting after the picture
+        s.silence = std::mem::take(&mut s.lead);
         s.forget_anchors();
         s.drained_at = now;
     }
@@ -358,9 +454,12 @@ impl AudioRing {
         }
         // nothing pushed yet: no timeline to follow
         let Some(head) = s.head_us() else { return };
-        let silence = s.silence.min(chunk);
+        // the chunk starts all the silence left before the head (more
+        // than a chunk's after a long pause, or before a late sound)
+        let pending = s.silence;
+        let silence = pending.min(chunk);
         s.silence -= silence;
-        s.record_anchor(play_at, head - micros_of(silence as i64));
+        s.record_anchor(play_at, head - micros_of(pending as i64));
 
         let cap = s.buf.len();
         let n = ((chunk - silence) * 2).min(s.len);
@@ -442,7 +541,9 @@ pub fn release(ring: &Arc<AudioRing>) {
         }
         *current = None;
     }
-    // Closing waits for the callback, which takes CURRENT (not DEVICE).
+    // Closing does not wait for a callback in progress: it may mix the
+    // ring once more (it holds its own `Arc`, taken from CURRENT, which no
+    // later callback finds); DEVICE is released before the output drops.
     let out = device.take();
     drop(device);
     drop(out);
@@ -577,12 +678,12 @@ mod tests {
         let quit = AtomicBool::new(false);
         assert!(ring.push(&vec![0i16; CAPACITY_FRAMES * 2], 0, &quit));
         let r2 = ring.clone();
-        let t = std::thread::spawn(move || r2.push(&[1, 2], 0, &AtomicBool::new(false)));
+        let t = std::thread::spawn(move || r2.push(&[1, 2], -1, &AtomicBool::new(false)));
         std::thread::sleep(Duration::from_millis(50));
         ring.close();
         assert!(!t.join().unwrap());
         quit.store(true, Ordering::Relaxed);
-        assert!(!ring.push(&[1], 0, &quit));
+        assert!(!ring.push(&[1], -1, &quit));
     }
 
     /// A playing ring that nothing drains drops its oldest samples instead
@@ -601,7 +702,7 @@ mod tests {
             .checked_sub(STALL * 2)
             .expect("monotonic clock past the stall time");
         let start = Instant::now();
-        assert!(ring.push(&[-1, -2], 0, &quit));
+        assert!(ring.push(&[-1, -2], -1, &quit));
         assert!(start.elapsed() < STALL, "did not wait for an output");
         assert_eq!(ring.len(), CAPACITY_FRAMES * 2);
         assert_eq!(lock(&ring.state).head_us(), Some(micros_of(1)));
@@ -612,8 +713,8 @@ mod tests {
 
         // drained recently: it waits (until closed here)
         let r2 = ring.clone();
-        assert!(ring.push(&[5, 6], 0, &quit));
-        let t = std::thread::spawn(move || r2.push(&[7, 8], 0, &AtomicBool::new(false)));
+        assert!(ring.push(&[5, 6], -1, &quit));
+        let t = std::thread::spawn(move || r2.push(&[7, 8], -1, &AtomicBool::new(false)));
         std::thread::sleep(Duration::from_millis(50));
         assert!(!t.is_finished());
         ring.close();
@@ -720,6 +821,101 @@ mod tests {
         ring.drain(&mut out, copy, t);
         assert_eq!(bytes_to_i16(&out), [6, 6, 7, 7]);
         assert_eq!(lock(&ring.state).head_us(), Some(micros_of(7)));
+    }
+
+    /// Stereo frames `from..from + n` of a ramp (each frame's two samples
+    /// its index modulo 1000, plus 1: never silence).
+    fn ramp(from: usize, n: usize) -> Vec<i16> {
+        (from..from + n)
+            .flat_map(|i| [(i % 1000 + 1) as i16; 2])
+            .collect()
+    }
+
+    /// A sound starting after the playback's start is heard after that
+    /// much silence, and the picture follows the playback's start, as
+    /// libVLC plays it (Q-3); within the tolerance, it starts at once.
+    #[test]
+    fn a_sound_starting_late_is_preceded_by_silence() {
+        let quit = AtomicBool::new(false);
+        let ring = AudioRing::new();
+        assert!(ring.push_from(&ramp(1, 100), 1_000_000, Some(0), &quit));
+        ring.start();
+        assert_eq!(lock(&ring.state).silence, frames_in(1_000_000) as usize);
+        let t = Instant::now() + Duration::from_secs(1);
+        let mut out = vec![0x55u8; 100 * 4];
+        ring.drain(&mut out, copy, t);
+        assert!(out.iter().all(|&b| b == 0x55), "silence first");
+        assert_eq!(ring.clock(), AudioClock::Anchored { at: t, pts_us: 0 });
+        assert_eq!(ring.len(), 200);
+
+        // pushed after the start
+        ring.clear();
+        ring.start();
+        assert!(ring.push_from(&ramp(1, 10), 1_500_000, Some(1_000_000), &quit));
+        assert_eq!(lock(&ring.state).silence, frames_in(500_000) as usize);
+
+        // within the tolerance, or from the start time: no silence
+        for (pts, start) in [(30_000, 0), (1_000_000, 1_000_000)] {
+            ring.clear();
+            assert!(ring.push_from(&ramp(1, 10), pts, Some(start), &quit));
+            ring.start();
+            assert_eq!(lock(&ring.state).silence, 0);
+            assert_eq!(lock(&ring.state).head_us(), Some(pts));
+        }
+    }
+
+    /// A later PTS keeps the timeline in sync (Q-3): a gap in the sound is
+    /// played as silence, an overlap dropped, a jump past the ring's
+    /// length moves the timeline; within the tolerance nothing changes.
+    #[test]
+    fn later_pts_keep_the_timeline_in_sync() {
+        let quit = AtomicBool::new(false);
+        let next = micros_of(1000);
+
+        // within the tolerance
+        let ring = AudioRing::new();
+        assert!(ring.push(&ramp(0, 1000), 0, &quit));
+        assert!(ring.push(&ramp(1000, 10), next + 30_000, &quit));
+        assert_eq!(ring.len(), 1010 * 2);
+
+        // a gap of 100 ms: silence, then the sound
+        let ring = AudioRing::new();
+        assert!(ring.push(&ramp(0, 1000), 0, &quit));
+        assert!(ring.push(&ramp(1000, 10), next + 100_000, &quit));
+        let gap = frames_in(100_000) as usize;
+        assert_eq!(ring.len(), (1000 + gap + 10) * 2);
+        ring.start();
+        let mut out = vec![0u8; (1000 + gap + 1) * 4];
+        ring.drain(&mut out, copy, Instant::now());
+        let got = bytes_to_i16(&out);
+        assert_eq!(got[999 * 2], 1000);
+        assert!(got[1000 * 2..(1000 + gap) * 2].iter().all(|&v| v == 0));
+        assert_eq!(got[(1000 + gap) * 2], 1, "the ramp's frame 1000");
+        assert_eq!(
+            lock(&ring.state).head_us(),
+            Some(micros_of((1000 + gap + 1) as i64))
+        );
+
+        // an overlap of 100 ms: what was already pushed is dropped
+        let ring = AudioRing::new();
+        assert!(ring.push(&ramp(0, 10_000), 0, &quit));
+        let overlap = frames_in(100_000) as usize;
+        let later = ramp(10_000 - overlap, 2 * overlap);
+        assert!(ring.push(&later, micros_of(10_000) - 100_000, &quit));
+        assert_eq!(ring.len(), (10_000 + overlap) * 2);
+        ring.start();
+        let mut out = vec![0u8; 10_001 * 4];
+        ring.drain(&mut out, copy, Instant::now());
+        assert_eq!(bytes_to_i16(&out)[10_000 * 2], 1, "frame 10000");
+        assert_eq!(bytes_to_i16(&out)[9_999 * 2], 1000);
+
+        // a discontinuity: no silence, the timeline moves
+        let ring = AudioRing::new();
+        assert!(ring.push(&ramp(0, 1000), 0, &quit));
+        assert!(ring.push(&ramp(1000, 10), 10_000_000, &quit));
+        assert_eq!(ring.len(), 1010 * 2);
+        let head = lock(&ring.state).head_us().unwrap();
+        assert!((head - (10_000_000 - next)).abs() <= 1, "{head}");
     }
 
     /// After a pause the sound joins the picture: silence while it is
