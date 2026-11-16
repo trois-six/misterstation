@@ -906,9 +906,13 @@ impl Texture {
     /// released ([`AlphaRuns`]) when a second frame (`frame`: the software
     /// renderer's frame number, from 1) draws the same texels: a texture
     /// updated on every frame (an animation) never pays for them. Counted
-    /// with the texture's memory (`MaxVRAM`).
+    /// with the texture's memory (`MaxVRAM`). Rasterizations outside the
+    /// frame's prepare pass (`frame` 0: offscreen, `rasterize_area`, the
+    /// MiSTer video key's second pass) neither build them nor count as a
+    /// frame that saw the texels.
     pub(crate) fn prepare_alpha_runs(&self, frame: u64) {
-        if self.kind != TextureType::Rgba || self.opaque.get() || self.released.get() {
+        if frame == 0 || self.kind != TextureType::Rgba || self.opaque.get() || self.released.get()
+        {
             return;
         }
         if self.alpha_runs.borrow().is_some() {

@@ -4534,6 +4534,10 @@ mod tests {
         tex.prepare_alpha_runs(1);
         tex.prepare_alpha_runs(1);
         assert!(tex.alpha_runs.borrow().is_none(), "the same frame");
+        // a rasterization outside a frame (the video key's second pass, a
+        // glow baking) neither builds them nor counts as a frame
+        tex.prepare_alpha_runs(0);
+        assert!(tex.alpha_runs.borrow().is_none(), "off-frame");
         tex.prepare_alpha_runs(2);
         let runs = tex.alpha_runs.borrow();
         let row: Vec<(u32, u32)> = runs.as_ref().unwrap().row(0).collect();
