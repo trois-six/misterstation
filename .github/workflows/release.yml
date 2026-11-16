@@ -59,11 +59,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: clippy, rustfmt
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
       - name: System packages
@@ -71,11 +73,11 @@ jobs:
           sudo apt-get update
           # shellcheck disable=SC2086 # a list of package names
           sudo apt-get install -y --no-install-recommends $HOST_TEST_PACKAGES
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: release-host
       # The pinned ES, pugixml, carbon and FreeType builds.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target/es-reference
           key: es-reference-${{ hashFiles('scripts/build-es-reference.sh', 'tools/es-reference/**', 'Cargo.lock') }}
@@ -88,15 +90,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: armv7-unknown-linux-musleabihf
           components: clippy
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
         with:
           tool: cargo-zigbuild@${{ env.CARGO_ZIGBUILD_VERSION }}
       - name: Tools
@@ -107,10 +111,10 @@ jobs:
           # python-zig, as on the development machine (pipx: the system Python is
           # externally managed)
           pipx install "ziglang==$ZIG_VERSION"
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: release-armv7
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target/ffmpeg/armv7-unknown-linux-musleabihf
           key: ffmpeg-armv7-${{ hashFiles('scripts/build-ffmpeg.sh') }}-zig${{ env.ZIG_VERSION }}
@@ -119,7 +123,7 @@ jobs:
       - run: echo "MISTERSTATION_GIT_SHA=${GITHUB_SHA::7}" >>"$GITHUB_ENV"
       - run: just verify-armv7
       - run: just build-mister
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: binary-armv7
           path: target/armv7-unknown-linux-musleabihf/release/misterstation
@@ -131,15 +135,17 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 150
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           targets: aarch64-unknown-linux-gnu
           components: clippy
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
-      - uses: taiki-e/install-action@v2
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
         with:
           tool: cargo-zigbuild@${{ env.CARGO_ZIGBUILD_VERSION }}
       - name: Tools
@@ -150,10 +156,10 @@ jobs:
           # python-zig, as on the development machine (pipx: the system Python is
           # externally managed)
           pipx install "ziglang==$ZIG_VERSION"
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: release-aarch64
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: target/ffmpeg/aarch64-unknown-linux-gnu
           key: ffmpeg-aarch64-${{ hashFiles('scripts/build-ffmpeg.sh') }}-zig${{ env.ZIG_VERSION }}
@@ -162,7 +168,7 @@ jobs:
       - run: echo "MISTERSTATION_GIT_SHA=${GITHUB_SHA::7}" >>"$GITHUB_ENV"
       - run: just verify-aarch64
       - run: just build-pi
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: binary-aarch64
           path: target/aarch64-unknown-linux-gnu/release/misterstation
@@ -174,11 +180,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           components: clippy
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
       - name: System packages
@@ -189,7 +197,7 @@ jobs:
             vlc-plugin-base libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
             libcec-dev glslc spirv-tools mesa-vulkan-drivers libvulkan-dev vulkan-validationlayers \
             libgl1-mesa-dri
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: release-features
       - run: xvfb-run -a just verify-features
@@ -199,11 +207,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
-      - uses: extractions/setup-just@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
         with:
           shared-key: release-msrv
           workspaces: ". -> target/msrv"
@@ -214,15 +224,20 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     env:
-      GH_TOKEN: ${{ secrets.MENU_REPO_TOKEN }}
       MENU_TAG: ${{ inputs.menu_tag }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: extractions/setup-just@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
       - name: Menu core release
         id: release
+        # the token only in this step: not in the actions' nor in the menu
+        # model that `just abi-fixture` builds and runs
+        env:
+          GH_TOKEN: ${{ secrets.MENU_REPO_TOKEN }}
         run: |
           if [ -z "$GH_TOKEN" ]; then
             echo "::warning::MENU_REPO_TOKEN is not set: no menu core in the tarball, no ABI fixture check"
@@ -233,9 +248,10 @@ jobs:
           gh release download "$tag" -R "$GITHUB_REPOSITORY_OWNER/misterstation-menu" -D menu-core \
             -p misterstation-menu.rbf -p misterstation-menu.rbf.sha256
           (cd menu-core && sha256sum -c misterstation-menu.rbf.sha256)
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         if: steps.release.outputs.tag != ''
         with:
+          persist-credentials: false
           repository: ${{ github.repository_owner }}/misterstation-menu
           ref: ${{ steps.release.outputs.tag }}
           token: ${{ secrets.MENU_REPO_TOKEN }}
@@ -243,7 +259,7 @@ jobs:
       - if: steps.release.outputs.tag != ''
         run: just abi-fixture misterstation-menu
       - if: steps.release.outputs.tag != ''
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: menu-core
           path: menu-core/misterstation-menu.rbf
@@ -256,13 +272,14 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
           fetch-depth: 0
-      - uses: extractions/setup-just@v3
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           path: artifacts
       - name: Tarballs
@@ -272,7 +289,7 @@ jobs:
           just package-mister "$rbf" "$version" artifacts/binary-armv7/misterstation
           just package-pi "$version" artifacts/binary-aarch64/misterstation
           ls -l dist
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: release
           path: dist/
