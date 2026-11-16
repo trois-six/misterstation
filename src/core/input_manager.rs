@@ -754,6 +754,27 @@ pub fn parse_event(ev: &Event) -> bool {
             false
         }
 
+        // Batocera (I8): the mouse and the touch screens
+        Event::MouseButton { button, down, x, y } => {
+            parse_mouse_button(i32::from(button), down, x, y);
+            true
+        }
+
+        Event::MouseMotion { x, y, touch } => {
+            // Batocera reads only the touch screens' motion on its own
+            // installations (Buildroot): a mouse there clicks where SDL's
+            // hidden pointer is, which the motion still moves
+            if touch || !super::installation::is_batocera() {
+                super::mouse::queue_motion(x, y, touch);
+            }
+            false
+        }
+
+        Event::MouseWheel { y } => {
+            super::mouse::process_mouse_wheel(y);
+            false
+        }
+
         Event::Quit | Event::Other => false,
 
         // SDL_USER_CECBUTTONDOWN / SDL_USER_CECBUTTONUP (tested after the
@@ -1538,6 +1559,58 @@ pub(crate) fn clear_thread_events() {
 /// `SDL_GetModState`.
 pub fn get_mod_state() -> u16 {
     with(|s| s.events.as_mut().map_or(0, |e| e.mod_state()))
+}
+
+/// `SDL_ShowCursor`: true when the platform draws the pointer itself
+/// (see [`super::backend::EventSource::show_cursor`]).
+pub fn show_cursor(show: bool) -> bool {
+    with(|s| s.events.as_mut().is_some_and(|e| e.show_cursor(show)))
+}
+
+/// Whether the event source reports light guns' buttons as mouse buttons
+/// (see [`super::backend::EventSource::reports_gun_buttons`]).
+pub fn platform_reports_gun_buttons() -> bool {
+    with(|s| s.events.as_ref().is_some_and(|e| e.reports_gun_buttons()))
+}
+
+/// `SDL_MOUSEBUTTONDOWN` / `UP` (Batocera): a component under the pointer
+/// takes the button (`Window::processMouseButton`), otherwise it is an
+/// input of the mouse's fixed configuration (button 1 OK, 3 BACK).
+///
+/// Batocera bug fixed: a click while the screensaver (or the sleeping
+/// screen) hid the GUIs reached the element under the pointer, which was
+/// not on screen; it only ends the screensaver, as any other input.
+pub fn parse_mouse_button(button: i32, down: bool, x: i32, y: i32) {
+    let hidden = window::is_screen_saver_shown() || window::is_sleeping();
+    if !hidden && super::mouse::process_mouse_button(button, down, x, y) {
+        return;
+    }
+    if let Some(config) = get_input_config_by_device(DEVICE_MOUSE) {
+        window::input(
+            &config,
+            Input::new(
+                DEVICE_MOUSE,
+                InputType::Button,
+                button,
+                i32::from(down),
+                false,
+            ),
+        );
+    }
+}
+
+/// `InputManager::sendMouseClick`: a press and a release of a mouse button
+/// as inputs of the mouse's configuration (a list row clicked twice acts
+/// as OK).
+pub fn send_mouse_click(button: i32) {
+    if let Some(config) = get_input_config_by_device(DEVICE_MOUSE) {
+        for value in [1, 0] {
+            window::input(
+                &config,
+                Input::new(DEVICE_MOUSE, InputType::Button, button, value, false),
+            );
+        }
+    }
 }
 
 /// `SDL_StartTextInput`.

@@ -102,7 +102,24 @@ pub enum Event {
     /// `SDL_USER_CECBUTTONUP`, see [`Event::CecButtonDown`].
     #[cfg(any(feature = "cec", test))]
     CecButtonUp { code: i32 },
-    /// Any other SDL event (mouse, window, audio device...): ES ignores
+    /// `SDL_MOUSEMOTION` (Batocera, I8): the pointer's position in window
+    /// pixels; `touch` when SDL made it from a touch screen
+    /// (`which == SDL_TOUCH_MOUSEID`).
+    MouseMotion { x: i32, y: i32, touch: bool },
+    /// `SDL_MOUSEBUTTONDOWN` / `SDL_MOUSEBUTTONUP` (Batocera): SDL's
+    /// button number (1 left, 2 middle, 3 right, 4 and 5 the side
+    /// buttons) and the pointer's position in window pixels.
+    MouseButton {
+        button: u8,
+        down: bool,
+        x: i32,
+        y: i32,
+    },
+    /// `SDL_MOUSEWHEEL` (Batocera): `y`, positive away from the user.
+    /// Wheels SDL makes from touch screens are [`Event::Other`] (Batocera
+    /// ignores them).
+    MouseWheel { y: i32 },
+    /// Any other SDL event (window, audio device...): ES ignores
     /// it in `InputManager::parseEvent`, but receiving it still resets the
     /// power-saver timer in `main.cpp` and ends `SDL_WaitEventTimeout`.
     Other,
@@ -230,6 +247,19 @@ pub trait EventSource {
     /// (Batocera). `None` when the source has none.
     fn game_controller_mapping(&mut self, _device_index: i32) -> Option<String> {
         None
+    }
+    /// `SDL_ShowCursor` (Batocera shows the mouse pointer while the mouse
+    /// moves): true when the platform draws a pointer of its own, false
+    /// when it has none (the window then draws Batocera's `cursor.png`).
+    fn show_cursor(&mut self, _show: bool) -> bool {
+        false
+    }
+    /// Whether the platform reports a light gun's trigger and second
+    /// button as mouse buttons where it aims (SDL reads guns as mice, as
+    /// for Batocera); false when the gun manager reports them (the evdev
+    /// source leaves guns to it).
+    fn reports_gun_buttons(&self) -> bool {
+        false
     }
     /// Releases the input devices (ES calls `SDL_Quit` before launching a
     /// game); [`create`] reopens them.

@@ -46,7 +46,7 @@ use std::time::{Duration, Instant};
 
 use super::components::text_component::TextComponent;
 use super::gui_component::GuiComponent;
-use super::input_config::{DEVICE_GUN, DEVICE_MOUSE, Input, InputType};
+use super::input_config::{DEVICE_GUN, Input, InputType};
 use super::input_manager;
 use super::input_manager::sysfs;
 use super::math::{Transform, Vec2};
@@ -732,7 +732,8 @@ pub fn on_events(batch: Vec<(String, Option<Vec<RawEvent>>)>) {
 }
 
 /// The ES inputs of a gun's button changes: the gun configuration's
-/// buttons, and the mouse buttons for the trigger and the second button.
+/// buttons, and the mouse buttons for the trigger and the second button,
+/// clicking where the gun aims.
 pub fn send_inputs(old: &GunData, new: &GunData) {
     let gun_buttons = [
         (old.dpad_up, new.dpad_up, BTN_5),
@@ -760,24 +761,19 @@ pub fn send_inputs(old: &GunData, new: &GunData) {
         }
     }
     // SDL reports the trigger and the second button as mouse buttons 1 and
-    // 3 (`processMouseButton` then `DEVICE_MOUSE` inputs)
+    // 3 where the gun aims (`processMouseButton`, then `DEVICE_MOUSE`
+    // inputs); here the gun manager does when the platform does not
+    if input_manager::platform_reports_gun_buttons() {
+        return;
+    }
+    let (w, h) = crate::core::mouse::window_size();
+    let (x, y) = ((new.x * w as f32) as i32, (new.y * h as f32) as i32);
     for (was, is, button) in [
         (old.l_button, new.l_button, 1),
         (old.r_button, new.r_button, 3),
     ] {
-        if was != is
-            && let Some(config) = input_manager::get_input_config_by_device(DEVICE_MOUSE)
-        {
-            window::input(
-                &config,
-                Input::new(
-                    DEVICE_MOUSE,
-                    InputType::Button,
-                    button,
-                    i32::from(is),
-                    false,
-                ),
-            );
+        if was != is {
+            input_manager::parse_mouse_button(button, is, x, y);
         }
     }
 }

@@ -21,6 +21,7 @@ use super::help_prompt::HelpPrompt;
 use super::help_style::HelpStyle;
 use super::input_config::{Input, InputConfig};
 use super::math::{Transform, Vec2, Vec3, deg_to_rad};
+use super::mouse::{self, HitTest};
 use super::renderer;
 use super::theme_data::{ThemeData, theme_flags};
 use super::window;
@@ -70,6 +71,10 @@ pub struct GuiComponentBase {
     pub z_index: f32,
     pub is_processing: bool,
     pub visible: bool,
+    /// Batocera's `mIsMouseOver`: the mouse pointer is over the component.
+    pub mouse_over: bool,
+    /// Batocera's `mMousePressed`: its `onclick` action is pressed.
+    pub mouse_pressed: bool,
     transform: Transform,
     animation_map: [Option<AnimationController>; MAX_ANIMATIONS],
 }
@@ -97,6 +102,8 @@ impl GuiComponentBase {
             z_index: 0.0,
             is_processing: false,
             visible: true,
+            mouse_over: false,
+            mouse_pressed: false,
             transform: Transform::IDENTITY,
             animation_map: Default::default(),
         }
@@ -473,6 +480,52 @@ pub trait GuiComponent: AsAny {
 
     fn is_processing(&self) -> bool {
         self.base().is_processing
+    }
+
+    // Batocera: the mouse and touch input (I8), see `core::mouse` ------------
+
+    /// `hitTest`: whether `(x, y)` (screen pixels; `-1, -1` for no point)
+    /// is over this component or one of its children, each component
+    /// under it added to `hits` and told when the pointer enters, moves
+    /// over and leaves it. See [`mouse::default_hit_test`].
+    fn hit_test(&mut self, x: i32, y: i32, parent_trans: &Transform, hits: &mut HitTest) -> bool {
+        mouse::default_hit_test(self, x, y, parent_trans, hits)
+    }
+
+    /// `onMouseEnter`.
+    fn on_mouse_enter(&mut self) {}
+
+    /// `onMouseLeave`.
+    fn on_mouse_leave(&mut self) {}
+
+    /// `onMouseMove`: the pointer moved over the component (or anywhere,
+    /// while it holds the mouse capture).
+    fn on_mouse_move(&mut self, _x: i32, _y: i32) {}
+
+    /// `onMouseWheel`: true if the wheel was used.
+    fn on_mouse_wheel(&mut self, _delta: i32) -> bool {
+        false
+    }
+
+    /// `onMouseClick` of a component that overrides it: `Some(handled)`.
+    /// `None` keeps `GuiComponent::onMouseClick` (the theme's `onclick`
+    /// action, [`mouse`]).
+    fn on_mouse_click(&mut self, _button: i32, _pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        None
+    }
+
+    /// `onAction`: runs a theme element's `onclick` action; true if
+    /// handled. `GuiComponent`'s own takes `none` and leaves the others to
+    /// the parent (the window walks up the components under the pointer).
+    fn on_action(&mut self, action: &str) -> bool {
+        action == "none"
+    }
+
+    /// The action Batocera attaches to the help prompt of `button`
+    /// (`HelpPrompt::action`, run by a click on the prompt): true if this
+    /// GUI has one and ran it.
+    fn help_prompt_action(&mut self, _button: &str) -> bool {
+        false
     }
 
     // non-virtual -----------------------------------------------------------

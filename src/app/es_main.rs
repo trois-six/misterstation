@@ -806,6 +806,8 @@ impl PlatformState {
         match (self.create)(&self.config) {
             Ok(p) => {
                 self.refresh_rate = p.refresh_rate;
+                // Batocera (I8): where the pointer is on the screen
+                crate::core::mouse::set_geometry(p.geometry);
                 renderer::init(p.geometry, p.backend);
                 Some(p.events)
             }

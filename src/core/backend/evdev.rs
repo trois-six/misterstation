@@ -1,4 +1,5 @@
-//! `backend::evdev`: keyboards and joysticks read from `/dev/input/event*`
+//! `backend::evdev`: keyboards, joysticks, mice and touch screens read from
+//! `/dev/input/event*`
 //! (not an ES file). This replaces SDL2's input on boards without SDL (the
 //! DE10-Nano) while producing exactly the events SDL 2.26.5 produces on
 //! Linux, so `es_input.cfg` files written by EmulationStation keep working:
@@ -11,11 +12,16 @@
 //!   (`src/joystick/linux/SDL_sysjoystick.c`, `SDL_joystick.c`):
 //!   classification, device order, instance ids, names, GUIDs, button / axis
 //!   / hat numbering, axis scaling, hat conversion, initial-state filtering
-//!   and hotplug (inotify on `/dev/input`, with SDL's 3 s polling fallback).
+//!   and hotplug (inotify on `/dev/input`, with SDL's 3 s polling fallback);
+//! * mice and touch screens behave like SDL's evdev mouse and its
+//!   touch-to-mouse emulation ([`pointer`]; Batocera's mouse input, I8),
+//!   when the source is given a window to move a pointer in
+//!   ([`EvdevOptions::pointer_area`]).
 //!
 //! Devices are never grabbed: on MiSTer, Main_MiSTer releases its grab when
 //! the Linux framebuffer is shown. See `docs/porting/backend-native.md`.
 
+mod pointer;
 mod sdl_tables;
 
 use std::collections::VecDeque;
@@ -1212,11 +1218,16 @@ struct JoyItem {
     caps: DeviceCaps,
 }
 
-/// A keyboard read by SDL's evdev layer.
+/// A keyboard or a pointer (mouse, touch screen) read by SDL's evdev
+/// layer.
 #[derive(Debug)]
-struct KeyboardDev {
+struct InputDev {
     path: PathBuf,
     fd: OwnedFd,
+    /// Its keys are a keyboard's.
+    keyboard: bool,
+    /// Its pointer, if it is a mouse or a touch screen read.
+    pointer: Option<pointer::Pointer>,
 }
 
 /// Options of [`EvdevEventSource`].
@@ -1229,6 +1240,10 @@ pub struct EvdevOptions {
     pub sys_class_input: PathBuf,
     /// Read keyboards (off when a window system provides the keyboard).
     pub keyboards: bool,
+    /// The window size (width, height) mice and touch screens move the
+    /// pointer in; `None`: they are not read (a window system provides
+    /// the mouse).
+    pub pointer_area: Option<(i32, i32)>,
     /// Devices skipped entirely, by exact `EVIOCGNAME`. Not an SDL feature:
     /// on MiSTer, Main_MiSTer's uinput keyboard replays gamepad d-pads as
     /// arrow keys while the Linux framebuffer is shown, which would deliver
@@ -1247,6 +1262,7 @@ impl Default for EvdevOptions {
             input_dir: PathBuf::from("/dev/input"),
             sys_class_input: PathBuf::from("/sys/class/input"),
             keyboards: true,
+            pointer_area: None,
             ignored_names: vec![
                 MISTER_UINPUT_NAME.to_owned(),
                 MISTERSTATION_UINPUT_NAME.to_owned(),
@@ -1263,13 +1279,16 @@ pub const MISTER_UINPUT_NAME: &str = "MiSTer virtual input";
 /// Name of the uinput keyboard `app::mister::framebuffer` creates.
 pub const MISTERSTATION_UINPUT_NAME: &str = "MiSTerStation virtual keyboard";
 
-/// SDL's event queue fed by evdev keyboards and joysticks.
+/// SDL's event queue fed by evdev keyboards, joysticks and pointers.
 pub struct EvdevEventSource {
     opts: EvdevOptions,
     inotify: Option<OwnedFd>,
     last_detect: Option<Instant>,
     last_dir_mtime: i64,
-    keyboards: Vec<KeyboardDev>,
+    /// The keyboards and pointers, read through their own descriptor.
+    devices: Vec<InputDev>,
+    /// SDL's mouse position.
+    cursor: pointer::Cursor,
     /// `SDL_joylist`, in device index order.
     joylist: Vec<JoyItem>,
     /// `SDL_joysticks`: opened joysticks, most recently opened first.
@@ -1298,12 +1317,16 @@ impl EvdevEventSource {
     /// the existing devices, queuing `JoyDeviceAdded` for each joystick like
     /// SDL, and watches `/dev/input` for hotplug.
     pub fn new(opts: EvdevOptions) -> Self {
+        let cursor = opts
+            .pointer_area
+            .map_or_else(Default::default, |(w, h)| pointer::Cursor::new(w, h));
         let mut src = Self {
             opts,
             inotify: None,
             last_detect: None,
             last_dir_mtime: 0,
-            keyboards: Vec::new(),
+            devices: Vec::new(),
+            cursor,
             joylist: Vec::new(),
             joysticks: Vec::new(),
             queue: VecDeque::new(),
@@ -1414,8 +1437,8 @@ impl EvdevEventSource {
         let devnum = std::os::unix::fs::MetadataExt::rdev(&meta);
         // Check to make sure it's not already in list.
         let known_joystick = self.joylist.iter().any(|j| j.devnum == devnum);
-        let known_keyboard = self.keyboards.iter().any(|k| k.path == path);
-        if known_joystick || known_keyboard {
+        let known_device = self.devices.iter().any(|k| k.path == path);
+        if known_joystick || known_device {
             return;
         }
         let Some(fd) = open_device(path, libc::O_RDONLY | libc::O_NONBLOCK) else {
@@ -1432,8 +1455,16 @@ impl EvdevEventSource {
         {
             return;
         }
+        // Batocera (I8): SDL's evdev layer also reads the mice and touch
+        // screens, joysticks included. Not the light guns: the gun manager
+        // reads them (crosshair, buttons clicking where they aim).
+        let pointer = self
+            .opts
+            .pointer_area
+            .and_then(|_| pointer::Pointer::from_caps(&caps))
+            .filter(|_| !is_gun(path));
+        let keyboard = self.opts.keyboards && is_keyboard(&caps);
         if let Some((name, guid)) = identify_joystick(&caps) {
-            drop(fd);
             let instance_id = NEXT_INSTANCE_ID.fetch_add(1, Ordering::Relaxed);
             self.joylist.push(JoyItem {
                 instance_id,
@@ -1447,17 +1478,20 @@ impl EvdevEventSource {
             self.queue.push_back(Event::JoyDeviceAdded {
                 device_index: self.joylist.len() as i32 - 1,
             });
-        } else if self.opts.keyboards && is_keyboard(&caps) {
-            self.keyboards.push(KeyboardDev {
+        }
+        if keyboard || pointer.is_some() {
+            self.devices.push(InputDev {
                 path: path.to_path_buf(),
                 fd,
+                keyboard,
+                pointer,
             });
         }
     }
 
     /// `MaybeRemoveDevice`.
     fn maybe_remove_device(&mut self, path: &Path) {
-        self.keyboards.retain(|k| k.path != path);
+        self.devices.retain(|k| k.path != path);
         if let Some(i) = self.joylist.iter().position(|j| j.path == path) {
             self.remove_joylist_item(i);
         }
@@ -1560,21 +1594,36 @@ impl EvdevEventSource {
         }
     }
 
-    /// Reads a keyboard's pending events (`SDL_EVDEV_Poll`).
-    fn read_keyboard(&mut self, k: usize) -> bool {
+    /// Reads a keyboard's or a pointer's pending events (`SDL_EVDEV_Poll`).
+    fn read_device(&mut self, k: usize) -> bool {
         let mut events = [InputEvent::default(); 32];
         loop {
-            match read_events(self.keyboards[k].fd.as_fd(), &mut events) {
+            match read_events(self.devices[k].fd.as_fd(), &mut events) {
                 Ok(0) => return true,
                 Ok(n) => {
                     for ev in &events[..n] {
-                        if ev.kind == EV_KEY {
-                            self.handle_key(u32::from(ev.code), ev.value);
-                        }
+                        self.handle_device_event(k, ev);
                     }
                 }
                 Err(_) => return false,
             }
+        }
+    }
+
+    /// One event of a keyboard or a pointer.
+    fn handle_device_event(&mut self, k: usize, ev: &InputEvent) {
+        let dev = &mut self.devices[k];
+        if let Some(pointer) = dev.pointer.as_mut() {
+            pointer.handle(
+                ev.kind,
+                ev.code,
+                ev.value,
+                &mut self.cursor,
+                &mut self.queue,
+            );
+        }
+        if ev.kind == EV_KEY && dev.keyboard {
+            self.handle_key(u32::from(ev.code), ev.value);
         }
     }
 
@@ -1644,7 +1693,7 @@ impl EvdevEventSource {
                 revents: 0,
             });
         };
-        for k in &self.keyboards {
+        for k in &self.devices {
             push(&mut self.pollfds, k.fd.as_raw_fd());
         }
         for j in &self.joysticks {
@@ -1672,11 +1721,11 @@ impl EvdevEventSource {
         let n = sys::poll(&mut self.pollfds, timeout_ms).unwrap_or(0);
         let ready = |p: &libc::pollfd| n > 0 && p.fd >= 0 && p.revents != 0;
 
-        let nk = self.keyboards.len();
-        let mut dead_keyboards = Vec::new();
+        let nk = self.devices.len();
+        let mut dead_devices = Vec::new();
         for k in 0..nk {
-            if ready(&self.pollfds[k]) && !self.read_keyboard(k) {
-                dead_keyboards.push(k);
+            if ready(&self.pollfds[k]) && !self.read_device(k) {
+                dead_devices.push(k);
             }
         }
         for j in 0..self.joysticks.len() {
@@ -1684,8 +1733,8 @@ impl EvdevEventSource {
                 self.joysticks[j].update(&mut self.queue);
             }
         }
-        for k in dead_keyboards.into_iter().rev() {
-            self.keyboards.remove(k);
+        for k in dead_devices.into_iter().rev() {
+            self.devices.remove(k);
         }
         let inotify_ready = self.inotify.is_some() && ready(&self.pollfds[inotify_index]);
         self.detect(inotify_ready);
@@ -1828,12 +1877,21 @@ impl EventSource for EvdevEventSource {
     fn shutdown(&mut self) {
         self.joysticks.clear();
         self.joylist.clear();
-        self.keyboards.clear();
+        self.devices.clear();
+
         // SDL_EVDEV_kbd_quit: the console is closed
         self.text_keymap = TextKeymap::NotOpened;
         self.inotify = None;
         self.queue.clear();
     }
+}
+
+/// Whether udev marks the device a light gun (`ID_INPUT_GUN`).
+fn is_gun(path: &Path) -> bool {
+    use crate::core::input_manager::sysfs;
+    path.to_str()
+        .and_then(sysfs::udev_properties)
+        .is_some_and(|p| sysfs::udev_flag(&p, "ID_INPUT_GUN"))
 }
 
 /// `SDL_atoi` on a byte string (leading digits).

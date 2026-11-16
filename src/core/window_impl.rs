@@ -636,6 +636,9 @@ pub(super) fn render() {
     // a gun)
     crate::core::gun_manager::render_overlays(&transform, with(|w| w.render_screen_saver));
 
+    // Batocera (I8): the mouse pointer, where the platform draws none
+    crate::core::mouse::render_cursor();
+
     let time_since_last_input = with(|w| w.time_since_last_input);
     if time_since_last_input >= screensaver_time && screensaver_time != 0 {
         let system_sleep_time = settings::get_int("SystemSleepTime") as u32;

@@ -33,6 +33,16 @@ struct Shared {
     input: Rc<RefCell<Vec<WindowInput>>>,
     text_input: bool,
     quit_sent: bool,
+    /// The pointer's last position and buttons (left, middle, right), to
+    /// turn the window's polled mouse state into SDL's mouse events.
+    mouse: MouseState,
+}
+
+/// What [`Shared::harvest_mouse`] saw last.
+#[derive(Default)]
+struct MouseState {
+    pos: Option<(i32, i32)>,
+    buttons: [bool; 3],
 }
 
 /// One input callback of the window, in the order the OS sent them.
@@ -100,9 +110,57 @@ impl Shared {
             self.text_input,
             &mut self.queue,
         );
+        self.harvest_mouse();
         if !self.window.is_open() && !self.quit_sent {
             self.quit_sent = true;
             self.queue.push_back(Event::Quit);
+        }
+    }
+
+    /// The mouse (Batocera, I8): the window's pointer, buttons and wheel
+    /// as SDL's mouse events (the window has no mouse callbacks: its state
+    /// is compared with the last one seen).
+    fn harvest_mouse(&mut self) {
+        use minifb::{MouseButton, MouseMode};
+        let pos = self
+            .window
+            .get_mouse_pos(MouseMode::Discard)
+            .map(|(x, y)| (x as i32, y as i32));
+        if let Some((x, y)) = pos
+            && self.mouse.pos != pos
+        {
+            self.queue
+                .push_back(Event::MouseMotion { x, y, touch: false });
+        }
+        if pos.is_some() {
+            self.mouse.pos = pos;
+        }
+        let (x, y) = self.mouse.pos.unwrap_or_default();
+        for (i, (button, sdl)) in [
+            (MouseButton::Left, 1),
+            (MouseButton::Middle, 2),
+            (MouseButton::Right, 3),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let down = self.window.get_mouse_down(button);
+            if down != self.mouse.buttons[i] {
+                self.mouse.buttons[i] = down;
+                self.queue.push_back(Event::MouseButton {
+                    button: sdl,
+                    down,
+                    x,
+                    y,
+                });
+            }
+        }
+        if let Some((_, dy)) = self.window.get_scroll_wheel()
+            && dy != 0.0
+        {
+            self.queue.push_back(Event::MouseWheel {
+                y: dy.signum() as i32,
+            });
         }
     }
 }
@@ -250,6 +308,16 @@ impl EventSource for WindowEvents {
         self.shared.borrow_mut().text_input = enabled;
     }
 
+    /// The window system moves its pointer with the light guns it knows.
+    fn reports_gun_buttons(&self) -> bool {
+        true
+    }
+
+    /// The window system draws its own pointer over the window.
+    fn show_cursor(&mut self, _show: bool) -> bool {
+        true
+    }
+
     fn joystick_path(&mut self, _device_index: i32) -> Option<String> {
         #[cfg(target_os = "linux")]
         {
@@ -331,6 +399,7 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
         // SDL starts text input by default.
         text_input: true,
         quit_sent: false,
+        mouse: MouseState::default(),
     }));
     let surface = WindowSurface {
         shared: shared.clone(),

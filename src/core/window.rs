@@ -223,6 +223,8 @@ fn refresh_help_prompts() {
 pub fn push_gui(gui: ComponentRef) {
     frame_elision::request();
     if let Some(top) = peek_gui() {
+        // Batocera (I8): `hitTest(-1, -1)`, the pointer leaves the old top
+        super::mouse::clear_hover_of(&top);
         call_top_window(top, false);
     }
     let id = gui.borrow().id();
@@ -289,12 +291,19 @@ pub fn remove_gui(id: ComponentId) {
         Some((gui, was_top && !w.gui_stack.is_empty()))
     });
     if let Some((gui, new_top)) = removed {
+        // Batocera (I8): a removed GUI loses the mouse capture
+        super::mouse::on_gui_removed(id);
         if new_top && let Some(top) = peek_gui() {
             request_help_prompts_update();
             call_top_window(top, true);
         }
         defer(move || drop(gui));
     }
+}
+
+/// `mHelp`, once created (Batocera's mouse tests it after the top GUI).
+pub fn help_component() -> Option<Rc<RefCell<HelpComponent>>> {
+    with(|w| w.help.clone())
 }
 
 /// `Window::peekGui`.
@@ -336,7 +345,11 @@ pub fn input(config: &InputConfig, input: Input) {
 
 /// `Window::update`.
 pub fn update(delta_time: i32) {
+    // Batocera (I8): the coalesced pointer motion, the pointer hidden 5 s
+    // after its last move
+    super::mouse::update(delta_time);
     window_impl::update(delta_time);
+
     flush_deferred();
 }
 
@@ -365,6 +378,11 @@ pub fn normalize_next_update() {
 
 pub fn is_sleeping() -> bool {
     with(|w| w.sleeping)
+}
+
+/// Whether the screensaver covers the screen (`mRenderScreenSaver`).
+pub fn is_screen_saver_shown() -> bool {
+    with(|w| w.render_screen_saver)
 }
 
 #[cfg(test)]

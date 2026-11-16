@@ -803,7 +803,12 @@ mod device {
                 geometry.screen_height,
                 Box::new(surface),
             )),
-            events: Box::new(EvdevEventSource::new(EvdevOptions::default())),
+            // Batocera (I8): the mice and touch screens move a pointer in
+            // the window
+            events: Box::new(EvdevEventSource::new(EvdevOptions {
+                pointer_area: Some((geometry.window_width, geometry.window_height)),
+                ..EvdevOptions::default()
+            })),
             refresh_rate: refresh_rate(&ModeTimings {
                 pixclock: var.pixclock,
                 xres: var.xres,

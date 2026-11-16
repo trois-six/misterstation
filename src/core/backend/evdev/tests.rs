@@ -540,6 +540,7 @@ fn empty_source() -> (tempfile::TempDir, EvdevEventSource) {
         input_dir: dir.path().to_path_buf(),
         sys_class_input: dir.path().join("sys"),
         keyboards: true,
+        pointer_area: Some((640, 480)),
         ignored_names: Vec::new(),
         console: None,
     };
@@ -813,4 +814,69 @@ fn open_joysticks_expose_their_node_and_capabilities() {
     // gone from the device list: nothing to describe any more
     src.maybe_remove_device(Path::new("/x/event4"));
     assert!(src.joystick_device(7).is_none());
+}
+
+#[test]
+fn a_device_can_be_a_keyboard_and_a_mouse() {
+    let (_dir, mut src) = empty_source();
+    let caps = DeviceCaps::default()
+        .with_rel(REL_X)
+        .with_rel(REL_Y)
+        .with_key(BTN_MOUSE)
+        .with_key(30);
+    src.devices.push(InputDev {
+        path: PathBuf::from("/dev/input/event9"),
+        fd: std::fs::File::open("/dev/null").unwrap().into(),
+        keyboard: is_keyboard(&caps),
+        pointer: pointer::Pointer::from_caps(&caps),
+    });
+    let ev = |kind, code, value| InputEvent {
+        kind,
+        code,
+        value,
+        ..InputEvent::default()
+    };
+    // a mouse button is no key, a key no button
+    src.handle_device_event(0, &ev(EV_KEY, BTN_MOUSE as u16, 1));
+    src.handle_device_event(0, &ev(EV_KEY, 30, 1));
+    src.handle_device_event(0, &ev(EV_REL, REL_X as u16, 7));
+    src.handle_device_event(0, &ev(EV_SYN, SYN_REPORT, 0));
+    let events = Vec::from(src.queue.split_off(0));
+    assert_eq!(
+        events[0],
+        Event::MouseButton {
+            button: 1,
+            down: true,
+            x: 0,
+            y: 0
+        }
+    );
+    assert_eq!(
+        events[1],
+        Event::KeyDown {
+            keycode: SDLK_a,
+            repeat: false
+        }
+    );
+    assert_eq!(
+        events.last(),
+        Some(&Event::MouseMotion {
+            x: 7,
+            y: 0,
+            touch: false
+        })
+    );
+}
+
+#[test]
+fn pointers_are_not_read_without_a_window() {
+    let dir = tempfile::tempdir().unwrap();
+    let src = EvdevEventSource::new(EvdevOptions {
+        input_dir: dir.path().to_path_buf(),
+        sys_class_input: dir.path().join("sys"),
+        console: None,
+        ..EvdevOptions::default()
+    });
+    assert_eq!(src.opts.pointer_area, None);
+    assert_eq!(src.cursor, pointer::Cursor::default());
 }

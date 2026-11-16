@@ -22,6 +22,7 @@ pub mod locale;
 pub mod log;
 pub mod mame_names;
 pub mod math;
+pub mod mouse;
 pub mod multi_state_input;
 pub mod paths;
 #[cfg(feature = "perf-stats")]

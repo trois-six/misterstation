@@ -1,0 +1,472 @@
+//! Characterization of Batocera's mouse dispatch: hit testing, the
+//! `onclick` action handed up the hit path, the mouse capture, the wheel,
+//! the buttons nobody takes, the pointer hidden after 5 s.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use super::*;
+use crate::core::backend::{Event, EventSource, JoystickId, JoystickInfo};
+use crate::core::components::image_component::ImageComponent;
+use crate::core::components::theme_ext::{ThemeExt, Themed};
+use crate::core::gui_component::{self, GuiComponentBase};
+use crate::core::input_config::{Input, InputConfig};
+use crate::core::input_manager;
+use crate::core::math::Vec3;
+use crate::test_support::TempHome;
+
+type Log = Rc<RefCell<Vec<String>>>;
+
+/// A component logging what the mouse does to it.
+struct Probe {
+    base: GuiComponentBase,
+    name: &'static str,
+    log: Log,
+    /// Its `onAction` takes these actions.
+    actions: &'static [&'static str],
+    /// Its `onMouseClick` (`None`: GuiComponent's).
+    click: Option<bool>,
+    /// It captures the mouse on a press.
+    captures: bool,
+    /// Its `onMouseWheel` result.
+    wheel: bool,
+}
+
+impl Probe {
+    fn new(name: &'static str, log: &Log, pos: (f32, f32), size: (f32, f32)) -> Self {
+        let mut p = Self {
+            base: GuiComponentBase::new(),
+            name,
+            log: log.clone(),
+            actions: &[],
+            click: None,
+            captures: false,
+            wheel: false,
+        };
+        p.set_position(pos.0, pos.1, 0.0);
+        p.set_size(size.0, size.1);
+        p
+    }
+
+    fn note(&self, what: String) {
+        self.log.borrow_mut().push(format!("{} {what}", self.name));
+    }
+}
+
+impl GuiComponent for Probe {
+    fn base(&self) -> &GuiComponentBase {
+        &self.base
+    }
+    fn base_mut(&mut self) -> &mut GuiComponentBase {
+        &mut self.base
+    }
+    fn input(&mut self, config: &InputConfig, input: Input) -> bool {
+        self.note(format!(
+            "input {}={}",
+            input.value,
+            config.get_mapped_to(input).join(",")
+        ));
+        true
+    }
+    fn on_mouse_enter(&mut self) {
+        self.note("enter".into());
+    }
+    fn on_mouse_leave(&mut self) {
+        self.note("leave".into());
+    }
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.note(format!("wheel {delta}"));
+        self.wheel
+    }
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        let handled = self.click?;
+        self.note(format!("click {button} {pressed}"));
+        if self.captures {
+            if pressed {
+                set_mouse_capture(self.id());
+            } else {
+                release_mouse_capture();
+            }
+        }
+        Some(handled)
+    }
+    fn on_action(&mut self, action: &str) -> bool {
+        self.note(format!("action {action}"));
+        self.actions.contains(&action)
+    }
+}
+
+fn probe(p: Probe) -> Rc<RefCell<Probe>> {
+    gui_component::make(p)
+}
+
+/// An image with a theme `onclick` action.
+fn clickable_image(action: &str, pos: (f32, f32), size: (f32, f32)) -> ComponentRef {
+    crate::core::components::register_theme_extras();
+    let mut image = ImageComponent::new();
+    *image.theme_ext_slot() = Some(Box::new(ThemeExt {
+        click_action: action.to_owned(),
+        ..ThemeExt::new("image")
+    }));
+    image.set_position(pos.0, pos.1, 0.0);
+    image.set_size(size.0, size.1);
+    gui_component::as_ref(&gui_component::make(image))
+}
+
+fn take(log: &Log) -> Vec<String> {
+    std::mem::take(&mut *log.borrow_mut())
+}
+
+fn press(x: i32, y: i32) -> bool {
+    process_mouse_button(1, true, x, y)
+}
+
+fn release(x: i32, y: i32) -> bool {
+    process_mouse_button(1, false, x, y)
+}
+
+#[test]
+fn screen_rects_hold_their_edges() {
+    let mut t = Transform::IDENTITY;
+    t.translate(Vec3::new(10.4, 20.6, 0.0));
+    t.scale(2.0);
+    let r = screen_rect(&t, Vec2::new(5.0, 5.0));
+    assert_eq!(
+        r,
+        ScreenRect {
+            x: 10,
+            y: 21,
+            w: 10,
+            h: 10
+        }
+    );
+    assert!(r.contains(10, 21) && r.contains(20, 31));
+    assert!(!r.contains(9, 21) && !r.contains(21, 31));
+}
+
+#[test]
+fn the_hit_test_walks_parents_before_children_and_tracks_hovering() {
+    let _lock = crate::core::test_lock::lock();
+    reset_for_test();
+    let log = Log::default();
+    let root = probe(Probe::new("root", &log, (0.0, 0.0), (100.0, 100.0)));
+    let child = probe(Probe::new("child", &log, (50.0, 50.0), (20.0, 20.0)));
+    // drawn with the parent's transform: the parent moved, the child too
+    root.borrow_mut().set_position(10.0, 0.0, 0.0);
+    root.borrow_mut()
+        .base_mut()
+        .add_child(gui_component::as_ref(&child));
+    let root_ref = gui_component::as_ref(&root);
+
+    let mut hits = HitTest::new();
+    assert!(hit_test_child(
+        &root_ref,
+        65,
+        55,
+        &Transform::IDENTITY,
+        &mut hits
+    ));
+    let names: Vec<ComponentId> = hits.components().map(|c| c.borrow().id()).collect();
+    assert_eq!(names, [root.borrow().id(), child.borrow().id()]);
+    assert_eq!(take(&log), ["root enter", "child enter"]);
+    assert!(child.borrow().base().mouse_over);
+
+    // out of the child (which is at 60..80 on screen), still in the root
+    let mut hits = HitTest::new();
+    hit_test_child(&root_ref, 59, 55, &Transform::IDENTITY, &mut hits);
+    assert_eq!(hits.components().count(), 1);
+    assert_eq!(take(&log), ["child leave"]);
+
+    // no point: everything is left
+    let mut hits = HitTest::new();
+    assert!(!hit_test_child(
+        &root_ref,
+        -1,
+        -1,
+        &Transform::IDENTITY,
+        &mut hits
+    ));
+    assert_eq!(take(&log), ["root leave"]);
+    assert!(hits.changed);
+
+    // an invisible component is never hit, nor its children
+    root.borrow_mut().set_visible(false);
+    let mut hits = HitTest::new();
+    assert!(!hit_test_child(
+        &root_ref,
+        65,
+        55,
+        &Transform::IDENTITY,
+        &mut hits
+    ));
+    assert_eq!(hits.components().count(), 0);
+}
+
+#[test]
+fn an_onclick_action_runs_on_release_over_it_and_goes_up_to_the_view() {
+    let _lock = crate::core::test_lock::lock();
+    reset_for_test();
+    let log = Log::default();
+    let mut view = Probe::new("view", &log, (0.0, 0.0), (640.0, 480.0));
+    view.actions = &["video"];
+    let view = probe(view);
+    let image = clickable_image("video", (100.0, 100.0), (50.0, 50.0));
+    view.borrow_mut().base_mut().add_child(image.clone());
+    window::push_gui(gui_component::as_ref(&view));
+    take(&log);
+
+    // pressed and released over it: the view runs it
+    assert!(press(120, 120));
+    assert!(has_mouse_capture(image.borrow().id()));
+    assert!(take(&log).iter().all(|l| !l.contains("action")));
+    assert!(release(121, 121));
+    assert!(!has_mouse_capture(image.borrow().id()));
+    assert_eq!(take(&log), ["view action video"]);
+
+    // released elsewhere: nothing (the capture still takes the release)
+    assert!(press(120, 120));
+    process_mouse_move(300, 300, true);
+    assert!(release(300, 300));
+    assert!(!take(&log).iter().any(|l| l.contains("action")));
+
+    // `none` is taken by the element itself
+    let quiet = clickable_image("none", (200.0, 200.0), (10.0, 10.0));
+    view.borrow_mut().base_mut().add_child(quiet);
+    assert!(press(205, 205));
+    assert!(release(205, 205));
+    assert!(!take(&log).iter().any(|l| l.contains("action")));
+
+    // another button: not taken by the element
+    assert!(!process_mouse_button(3, true, 120, 120));
+}
+
+#[test]
+fn an_action_nobody_knows_ends_unhandled() {
+    let _lock = crate::core::test_lock::lock();
+    reset_for_test();
+    let log = Log::default();
+    let view = probe(Probe::new("view", &log, (0.0, 0.0), (640.0, 480.0)));
+    view.borrow_mut()
+        .base_mut()
+        .add_child(clickable_image("teleport", (0.0, 0.0), (10.0, 10.0)));
+    window::push_gui(gui_component::as_ref(&view));
+    assert!(press(5, 5));
+    assert!(release(5, 5));
+    assert_eq!(
+        take(&log)
+            .into_iter()
+            .filter(|l| l.contains("action"))
+            .collect::<Vec<_>>(),
+        ["view action teleport"]
+    );
+}
+
+#[test]
+fn the_deepest_component_takes_the_click_first_and_the_capture_keeps_it() {
+    let _lock = crate::core::test_lock::lock();
+    reset_for_test();
+    let log = Log::default();
+    let mut root = Probe::new("root", &log, (0.0, 0.0), (640.0, 480.0));
+    root.click = Some(true);
+    let root = probe(root);
+    let mut list = Probe::new("list", &log, (0.0, 0.0), (100.0, 100.0));
+    list.click = Some(true);
+    list.captures = true;
+    let list = probe(list);
+    root.borrow_mut()
+        .base_mut()
+        .add_child(gui_component::as_ref(&list));
+    window::push_gui(gui_component::as_ref(&root));
+    take(&log);
+
+    assert!(press(10, 10));
+    assert_eq!(
+        take(&log),
+        ["root enter", "list enter", "list click 1 true"]
+    );
+    // while captured, the release goes to it wherever the pointer is
+    assert!(release(500, 400));
+    assert_eq!(take(&log), ["list click 1 false"]);
+    // outside the list: the root
+    assert!(press(500, 400));
+    assert_eq!(take(&log), ["list leave", "root click 1 true"]);
+}
+
+#[test]
+fn the_wheel_goes_to_the_deepest_component_using_it() {
+    let _lock = crate::core::test_lock::lock();
+    reset_for_test();
+    let log = Log::default();
+    let mut root = Probe::new("root", &log, (0.0, 0.0), (640.0, 480.0));
+    root.wheel = true;
+    let root = probe(root);
+    let grid = probe(Probe::new("grid", &log, (0.0, 0.0), (100.0, 100.0)));
+    root.borrow_mut()
+        .base_mut()
+        .add_child(gui_component::as_ref(&grid));
+    window::push_gui(gui_component::as_ref(&root));
+    process_mouse_move(10, 10, false);
+    take(&log);
+    process_mouse_wheel(-1);
+    assert_eq!(take(&log), ["grid wheel -1", "root wheel -1"]);
+    grid.borrow_mut().wheel = true;
+    process_mouse_wheel(1);
+    assert_eq!(take(&log), ["grid wheel 1"]);
+}
+
+/// No device: the window draws the pointer.
+struct NoDevices;
+
+impl EventSource for NoDevices {
+    fn poll_event(&mut self) -> Option<Event> {
+        None
+    }
+    fn wait_event_timeout(&mut self, _timeout_ms: i32) -> Option<Event> {
+        None
+    }
+    fn num_joysticks(&mut self) -> i32 {
+        0
+    }
+    fn open_joystick(&mut self, _device_index: i32) -> Option<JoystickInfo> {
+        None
+    }
+    fn close_joystick(&mut self, _id: JoystickId) {}
+    fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
+        0
+    }
+    fn mod_state(&mut self) -> u16 {
+        0
+    }
+    fn set_text_input(&mut self, _enabled: bool) {}
+}
+
+#[test]
+fn a_button_nobody_takes_is_an_input_of_the_mouse_configuration() {
+    let _home = TempHome::new();
+    reset_for_test();
+    input_manager::init(Box::new(NoDevices));
+    let log = Log::default();
+    window::push_gui(gui_component::as_ref(&probe(Probe::new(
+        "gui",
+        &log,
+        (0.0, 0.0),
+        (640.0, 480.0),
+    ))));
+    take(&log);
+    input_manager::parse_event(&Event::MouseButton {
+        button: 1,
+        down: true,
+        x: 5,
+        y: 5,
+    });
+    input_manager::parse_event(&Event::MouseButton {
+        button: 3,
+        down: false,
+        x: 5,
+        y: 5,
+    });
+    assert_eq!(take(&log), ["gui enter", "gui input 1=a", "gui input 0=b"]);
+
+    // a list row clicked twice: `sendMouseClick`
+    input_manager::send_mouse_click(1);
+    assert_eq!(take(&log), ["gui input 1=a", "gui input 0=a"]);
+    drop(input_manager::deinit());
+}
+
+#[test]
+fn motions_are_coalesced_and_mice_are_ignored_on_batocera() {
+    let _home = TempHome::new();
+    reset_for_test();
+    let log = Log::default();
+    let gui = probe(Probe::new("gui", &log, (100.0, 100.0), (10.0, 10.0)));
+    window::push_gui(gui_component::as_ref(&gui));
+    take(&log);
+    for x in [0, 50, 105] {
+        input_manager::parse_event(&Event::MouseMotion {
+            x,
+            y: 105,
+            touch: false,
+        });
+    }
+    assert!(take(&log).is_empty());
+    update(0);
+    // one hit test, at the last position
+    assert_eq!(take(&log), ["gui enter"]);
+    assert_eq!(last_mouse_point(), (105, 105));
+
+    // on a Batocera installation only the touch screens move
+    crate::core::installation::set_batocera_for_test(true);
+    input_manager::parse_event(&Event::MouseMotion {
+        x: 0,
+        y: 0,
+        touch: false,
+    });
+    update(0);
+    assert_eq!(last_mouse_point(), (105, 105));
+    input_manager::parse_event(&Event::MouseMotion {
+        x: 1,
+        y: 2,
+        touch: true,
+    });
+    update(0);
+    assert_eq!(last_mouse_point(), (1, 2));
+    crate::core::installation::set_batocera_for_test(false);
+}
+
+#[test]
+fn the_pointer_shows_while_moving_and_hides_after_5_s() {
+    let _lock = crate::core::test_lock::lock();
+    reset_for_test();
+    // SDL's first motion at (0, 0) shows nothing
+    process_mouse_move(0, 0, false);
+    assert!(!is_cursor_shown());
+    process_mouse_move(3, 4, false);
+    assert!(is_cursor_shown());
+    update(5000);
+    assert!(is_cursor_shown());
+    update(1);
+    assert!(!is_cursor_shown());
+    // a touch never shows it
+    process_mouse_move(30, 40, true);
+    assert!(!is_cursor_shown());
+    process_mouse_move(0, 0, false);
+    assert!(is_cursor_shown());
+}
+
+#[test]
+fn a_covered_gui_is_left_and_a_removed_one_loses_the_capture() {
+    let _lock = crate::core::test_lock::lock();
+    reset_for_test();
+    let log = Log::default();
+    let mut bottom = Probe::new("bottom", &log, (0.0, 0.0), (640.0, 480.0));
+    bottom.click = Some(true);
+    bottom.captures = true;
+    let bottom = probe(bottom);
+    window::push_gui(gui_component::as_ref(&bottom));
+    assert!(press(5, 5));
+    assert_eq!(take(&log), ["bottom enter", "bottom click 1 true"]);
+    let top = probe(Probe::new("top", &log, (0.0, 0.0), (640.0, 480.0)));
+    window::push_gui(gui_component::as_ref(&top));
+    assert_eq!(take(&log), ["bottom leave"]);
+    let id = bottom.borrow().id();
+    assert!(has_mouse_capture(id));
+    window::remove_gui(id);
+    assert!(!has_mouse_capture(id));
+}
+
+#[test]
+fn clicks_under_the_screensaver_only_wake_it() {
+    let _home = TempHome::new();
+    reset_for_test();
+    let log = Log::default();
+    let mut gui = Probe::new("gui", &log, (0.0, 0.0), (640.0, 480.0));
+    gui.click = Some(true);
+    window::push_gui(gui_component::as_ref(&probe(gui)));
+    take(&log);
+    input_manager::init(Box::new(NoDevices));
+    crate::core::window::with(|w| w.sleeping = true);
+    input_manager::parse_mouse_button(1, true, 5, 5);
+    assert!(take(&log).iter().all(|l| !l.contains("click")));
+    assert!(!window::is_sleeping());
+    drop(input_manager::deinit());
+}

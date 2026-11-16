@@ -46,6 +46,10 @@ const WINDOW_TITLE: &str = "MiSTerStation";
 /// `SDL_WINDOWPOS_UNDEFINED_MASK`.
 const WINDOWPOS_UNDEFINED_MASK: i32 = 0x1FFF_0000;
 
+/// `SDL_TOUCH_MOUSEID`: the `which` of the mouse events SDL makes from a
+/// touch screen.
+const SDL_TOUCH_MOUSEID: u32 = u32::MAX;
+
 // ---------------------------------------------------------------------------
 // Pure helpers (unit tested)
 
@@ -174,6 +178,31 @@ pub fn map_event(event: SdlEvent) -> Option<Event> {
         SdlEvent::JoyDeviceRemoved { which, .. } => Event::JoyDeviceRemoved {
             which: which as JoystickId,
         },
+        // Batocera (I8): the mouse and the touch screens
+        SdlEvent::MouseMotion { which, x, y, .. } => Event::MouseMotion {
+            x,
+            y,
+            touch: which == SDL_TOUCH_MOUSEID,
+        },
+        SdlEvent::MouseButtonDown {
+            mouse_btn, x, y, ..
+        } => Event::MouseButton {
+            button: mouse_btn as u8,
+            down: true,
+            x,
+            y,
+        },
+        SdlEvent::MouseButtonUp {
+            mouse_btn, x, y, ..
+        } => Event::MouseButton {
+            button: mouse_btn as u8,
+            down: false,
+            x,
+            y,
+        },
+        SdlEvent::MouseWheel { which, y, .. } if which != SDL_TOUCH_MOUSEID => {
+            Event::MouseWheel { y }
+        }
         _ => Event::Other,
     })
 }
@@ -771,6 +800,19 @@ impl EventSource for SdlEvents {
         }
     }
 
+    /// SDL reads light guns as mice.
+    fn reports_gun_buttons(&self) -> bool {
+        true
+    }
+
+    /// `SDL_ShowCursor`: SDL draws the system pointer.
+    fn show_cursor(&mut self, show: bool) -> bool {
+        if let Some(video) = &self.video {
+            video.sdl().mouse().show_cursor(show);
+        }
+        true
+    }
+
     /// `InputManager::deinit`: closes the joysticks, quits the joystick
     /// subsystem and releases the event queue.
     fn shutdown(&mut self) {
@@ -1068,7 +1110,14 @@ pub(super) mod tests {
             yrel: 1,
         };
         assert!(!needs_repaint(&moved));
-        assert_eq!(map_event(moved), Some(Event::Other));
+        assert_eq!(
+            map_event(moved),
+            Some(Event::MouseMotion {
+                x: 1,
+                y: 1,
+                touch: false
+            })
+        );
     }
 
     /// `setIcon` reads `:/window_icon_256.png` through `ResourceManager`
