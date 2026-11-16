@@ -1392,7 +1392,8 @@ fn kept_len(var: &IniVar) -> usize {
 /// reads whole and in range (`0x` for `HEX*`). Stricter than Main on
 /// purpose: empty numbers (Main reads 0), non-finite floats and empty list
 /// items (ignored by Main) are refused. `fb_terminal=0` is refused: it
-/// would hide MiSTerStation's own screen.
+/// would hide MiSTerStation's own screen. `video_mode`, `video_mode_ntsc`
+/// and `video_mode_pal` must also be modes Main uses ([`check_video_mode`]).
 pub fn validate(name: &str, value: &str) -> Result<usize, IniError> {
     let index = find_var(name).ok_or_else(|| IniError::UnknownOption(name.to_owned()))?;
     let var = &INI_VARS[index];
@@ -1432,6 +1433,12 @@ pub fn validate(name: &str, value: &str) -> Result<usize, IniError> {
             if var.ty == VarType::StrArr && bytes.is_empty() {
                 return Err(bad("is empty (Main ignores empty items)".into()));
             }
+            if matches!(
+                var.name,
+                "VIDEO_MODE" | "VIDEO_MODE_NTSC" | "VIDEO_MODE_PAL"
+            ) {
+                check_video_mode(value).map_err(bad)?;
+            }
         }
         _ => {
             if bytes.is_empty() {
@@ -1455,6 +1462,88 @@ pub fn validate(name: &str, value: &str) -> Result<usize, IniError> {
         }
     }
     Ok(index)
+}
+
+/// `VMODES_NUM`: the preset modes a one-number `video_mode` selects
+/// (`vmodes` in `video.cpp`, 0 `1280x720@60` to 14 `2560x1440@60`).
+pub const VIDEO_MODE_PRESETS: u32 = 15;
+
+/// Most `video_mode` tokens Main reads (`str_tokenize(.., 32)`).
+const VIDEO_MODE_TOKENS: usize = 32;
+
+/// A `video_mode` value as `parse_custom_video_mode` classifies it
+/// (`video.cpp`): the comma-separated tokens (`strtok_r`: empty ones
+/// dropped, 32 at most), the leading ones read whole by `strtoul(.., 0)`,
+/// a third one read by `strtod` after two numbers, then flags (`+hsync`,
+/// `-hsync`, `+vsync`, `-vsync`, `cvt`, `cvtrb`, `pr`, any case). One
+/// number is a preset, three a calculated (CVT) mode, 9 or 11 a modeline,
+/// 21 and more raw timings and PLL values. Empty means Main's default.
+///
+/// `Err` says why the value would not give the mode written:
+/// * what Main rejects ("Invalid video_mode", then its default mode): an
+///   unknown flag, another number of values;
+/// * stricter than Main on purpose: a preset past the table (Main uses
+///   preset 0 without a word), a calculated mode with a zero size or a
+///   refresh rate that is not a positive finite number (Main computes
+///   timings from it anyway).
+pub fn check_video_mode(text: &str) -> Result<(), String> {
+    if text.is_empty() {
+        return Ok(());
+    }
+    let tokens: Vec<&str> = text
+        .split(',')
+        .filter(|t| !t.is_empty())
+        .take(VIDEO_MODE_TOKENS)
+        .collect();
+    let mut values = Vec::with_capacity(tokens.len());
+    for t in &tokens {
+        let (v, used) = strtoul32(t.as_bytes());
+        if used != t.len() {
+            break;
+        }
+        values.push(v);
+    }
+    let mut cnt = values.len();
+    let mut refresh = None;
+    if cnt == 2 && tokens.len() > 2 {
+        let t = tokens[2].trim_start();
+        if !t.is_empty()
+            && let Ok(f) = t.parse::<f64>()
+        {
+            refresh = Some(f);
+            cnt = 3;
+        }
+    }
+    const FLAGS: [&str; 7] = ["+hsync", "-hsync", "+vsync", "-vsync", "cvt", "cvtrb", "pr"];
+    if let Some(flag) = tokens[cnt.min(tokens.len())..]
+        .iter()
+        .find(|t| !FLAGS.iter().any(|f| t.eq_ignore_ascii_case(f)))
+    {
+        return Err(format!("has the unknown flag '{flag}'"));
+    }
+    match cnt {
+        1 if values[0] < VIDEO_MODE_PRESETS => Ok(()),
+        1 => Err(format!(
+            "is preset {}: Main has presets 0 to {} (it would use 0)",
+            values[0],
+            VIDEO_MODE_PRESETS - 1
+        )),
+        3 => {
+            let refresh = refresh.unwrap_or_else(|| f64::from(values[2]));
+            if values[0] == 0 || values[1] == 0 {
+                Err("has a zero width or height".into())
+            } else if !(refresh.is_finite() && refresh > 0.0) {
+                Err("has no positive refresh rate".into())
+            } else {
+                Ok(())
+            }
+        }
+        9 | 11 => Ok(()),
+        n if n >= 21 => Ok(()),
+        n => Err(format!(
+            "has {n} numbers: Main takes 1 (a preset), 3 (width, height, refresh), 9 or 11 (a modeline), 21 or more"
+        )),
+    }
 }
 
 /// Checks a section name for [`IniDocument`] targets: what Main can match
@@ -2870,11 +2959,44 @@ mod editor_tests {
         assert!(validate("vga_mode", &"a".repeat(15)).is_err());
         assert!(validate("bootcore", &"a".repeat(254)).is_ok());
         assert!(validate("bootcore", &"a".repeat(255)).is_err());
-        // and the 1023-character line
-        assert!(validate("video_mode", &"1".repeat(1023 - 11)).is_ok());
-        assert!(validate("video_mode", &"1".repeat(1023 - 10)).is_err());
+        // and the 1023-character line (Main reads 32 tokens of it)
+        let long = |n: usize| "1,".repeat(n / 2) + &"1".repeat(n % 2);
+        assert!(validate("video_mode", &long(1023 - 11)).is_ok());
+        assert!(
+            err("video_mode", &long(1023 - 10)).contains("too long"),
+            "{}",
+            err("video_mode", &long(1023 - 10))
+        );
         // lists: one item each
         assert!(validate("deadzone", "0x046d:0xc21d,4").is_ok());
+        // video modes as parse_custom_video_mode classifies them
+        for ok in [
+            "8",
+            "0",
+            "14,pr",
+            "0x8",
+            "1920,1080,60",
+            "1920,1080,59.94,cvt,+HSYNC",
+            "1280,1024,60,cvtrb",
+            "640,16,96,48,480,10,2,33,25175",
+            "640,16,96,48,480,10,2,33,25175,0,1",
+            &"1,".repeat(21),
+            &"1,".repeat(40),
+            ",,8,,",
+        ] {
+            assert!(validate("video_mode", ok).is_ok(), "{ok}");
+            assert!(validate("video_mode_pal", ok).is_ok(), "{ok}");
+        }
+        assert!(err("video_mode", "15").contains("presets 0 to 14"));
+        assert!(err("video_mode_ntsc", "8,+wide").contains("unknown flag '+wide'"));
+        assert!(err("video_mode", "1920,1080").contains("has 2 numbers"));
+        assert!(err("video_mode", "1,2,3,4,5,6,7,8,9,10").contains("has 10 numbers"));
+        assert!(err("video_mode", "1920x1080").contains("unknown flag"));
+        assert!(err("video_mode", "0,1080,60").contains("zero width"));
+        assert!(err("video_mode", "1920,1080,0").contains("refresh"));
+        assert!(err("video_mode", "1920,1080,inf").contains("refresh"));
+        // the other string options are not modes
+        assert!(validate("bootcore", "15").is_ok());
         assert!(validate("deadzone", "").is_err());
         assert!(validate("no_merge_vidpid", "0x12345678").is_ok());
         assert!(validate("no_merge_vidpid", "12").is_err());

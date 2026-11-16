@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settin
 description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and its file pickers, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:41:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:32:13Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -92,6 +92,19 @@ floats (Main accepts `nan`) and empty list items (Main ignores them) are
 refused, and `fb_terminal=0` is refused (`IniError::Protected`): it would
 turn off the Linux framebuffer MiSTerStation draws in. The study asks for
 `fb_terminal` to be read-only in the menu; `MENU_OPTIONS` marks it so.
+
+`video_mode`, `video_mode_ntsc` and `video_mode_pal` must also be modes
+Main uses (`check_video_mode`, the owner's decision of 2026-11-16), as
+`parse_custom_video_mode` classifies them[^main-video]: tokens split on
+`,` with empty ones dropped and 32 at most (`str_tokenize`), leading
+numbers read whole by `strtoul(.., 0)`, a third token read by `strtod`
+after two numbers, then flags (`+hsync`, `-hsync`, `+vsync`, `-vsync`,
+`cvt`, `cvtrb`, `pr`, any case). Refused as Main refuses them ("Invalid
+video_mode", then its default mode): an unknown flag, a number of values
+other than 1, 3, 9, 11 or 21 and more. Refused although Main takes them:
+a preset past its 15 (`VMODES_NUM`; Main uses preset 0 without a word),
+a calculated mode with a zero width or height or without a positive,
+finite refresh rate. Empty is Main's default mode.
 
 `validate_section(name)`: a name Main can match once written as `[name]`
 (kept characters, no `[`/`]`, no leading or trailing space); `*` and
@@ -194,10 +207,8 @@ An earlier typed layer (one Rust type per option, `VideoMode` and
 `VideoGainOffset` parsers) was superseded by the option table and
 removed (2026-11-16 review, DEAD-2): the table covers every option it
 had, `vfilter_interlace_default` and `vrr_vesa_framerate` in EXPERT.
-`video_mode` values are checked as Main's INI parser reads them (a
-string of at most 1,023 bytes), not as `parse_custom_video_mode`
-classifies them: a mode Main rejects makes it report "Invalid
-video_mode" and use its default mode, as when the line is typed by hand.
+The video modes it classified are checked by `validate` (see
+[Validation](#validation)).
 
 # Time zone (`timezone.rs`)
 
