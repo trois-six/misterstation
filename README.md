@@ -20,9 +20,14 @@ The target sets the bar. The DE10-Nano behind the MiSTer FPGA has two
 MiSTer itself. A frontend that is smooth there is light anywhere. Where
 a GPU exists, MiSTerStation uses it.
 
-> **Status:** MiSTerStation runs in place of Batocera's EmulationStation
-> on a Raspberry Pi 4. It has not been validated on a DE10-Nano yet. The
-> [Roadmap](docs/roadmap.md) lists what is done and what remains.
+> **Status:** not released yet. MiSTerStation runs in place of
+> Batocera's EmulationStation on a Batocera 43.1 Raspberry Pi 4 cabinet,
+> and in place of Main_MiSTer's menu on a DE10-Nano: there, 23 RetroPie
+> and Batocera themes were checked screen by screen against the PC, games
+> start as cores and MiSTerStation takes the screen back, and its own
+> FPGA menu core was tested on the board. A second full review's fixes
+> are in progress. The [Roadmap](docs/roadmap.md) lists what is done and
+> what remains.
 
 ## Light and fast
 
@@ -91,6 +96,16 @@ SETTINGS. You never need Main_MiSTer's menu or its scripts for:
   Batocera merges its storage);
 - `MiSTer.ini` video and audio options;
 - updates of the cores, Main_MiSTer and the Linux image.
+
+MiSTerStation also has its own menu core, a fork of the MiSTer menu core
+(`misterstation-menu.rbf`) that composes the screen in the FPGA:
+- videos are converted and scaled by the FPGA into their own layer, under
+  the interface, instead of by the CPU (a video view drops from up to
+  167 % to about 55 % of a core);
+- the interface runs at 1920x1080 with it, 960x540 without it;
+- MiSTerStation loads it by itself when the file is installed and falls
+  back to the official menu core otherwise. The official `menu.rbf` is
+  never replaced.
 
 ## Controllers
 

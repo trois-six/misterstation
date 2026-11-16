@@ -4,7 +4,7 @@ title: Features — What MiSTerStation Does
 description: The complete feature set MiSTerStation reproduces from EmulationStation, plus the MiSTer FPGA and platform additions, each with its porting status.
 tags: [misterstation, features, product]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:35:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -61,6 +61,16 @@ tracks the remaining waves.
 | `es_systems.cfg` for 94 MiSTer systems, compatible with ES themes | Ported |
 | Volume through Main_MiSTer, Linux audio through `/dev/MrAudio` | Ported |
 | Game drives: the games of merged USB drives and network shares shown with the SD card's in Main_MiSTer's order, Batocera's GAME DRIVE DETECTED and NEW DRIVE DETECTED prompts, FORMAT & MERGE as exFAT ([notes](porting/mister-game-drives.md)) | Ported |
+| The MiSTer's Linux side from SYSTEM SETTINGS: Wi-Fi, Bluetooth pairing, network shares, `MiSTer.ini` video and audio options, updates of the cores, Main_MiSTer and the Linux image ([MiSTer guide](MISTER.md)) | Ported |
+| MiSTerStation's menu core: the interface and a video layer composed in the FPGA, videos converted and scaled there, the software path where a theme needs effects the core lacks ([notes](porting/mister-fpga.md)) | Ported, tested on the DE10-Nano |
+| The menu core loaded by MiSTerStation when `misterstation-menu.rbf` is installed; 1920x1080 by default with it, 960x540 on the official menu core | Ported, board test to come |
+
+# Batocera features
+
+Batocera's EmulationStation features (menus, `batocera.conf`, theme
+format extensions, RetroAchievements, web API, downloaders, netplay,
+game options...) are listed with their status in the
+[Batocera feature list](research/batocera/features.md).
 
 # Platforms and rendering
 
