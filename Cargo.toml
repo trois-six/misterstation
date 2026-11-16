@@ -52,7 +52,8 @@ omxplayer = []
 ffmpeg = ["dep:cc"]
 # Native MiSTer Linux system integration (src/app/mister/system): the
 # system menus' network, INI, information... support. Enabled for the
-# DE10-Nano build (`--no-default-features --features mister-system`);
+# DE10-Nano build (`--no-default-features --features
+# mister-linux-update,music,ffmpeg`, `mister-linux-update` enabling it);
 # pure Rust on libc and rustix, no new dependency.
 mister-system = []
 # Linux image and bootloader update of the native updater

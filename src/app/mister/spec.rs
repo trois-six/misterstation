@@ -520,9 +520,8 @@ mod tests {
         );
     }
 
-    /// `--stop` finds a binary started under another file name (a test
-    /// build in `MS_BIN`): the pid file records the binary's path and the
-    /// check reads `/proc/PID/exe`, not `comm` (which is the file name).
+    /// `install.sh` puts MiSTerStation's menu core beside the binary, where
+    /// it is loaded from, and never writes the official `menu.rbf`.
     #[test]
     fn install_copies_the_menu_core_next_to_the_binary() {
         let script = include_str!("../../../resources/mister/install.sh");
@@ -538,6 +537,9 @@ mod tests {
         );
     }
 
+    /// `--stop` finds a binary started under another file name (a test
+    /// build in `MS_BIN`): the pid file records the binary's path and the
+    /// check reads `/proc/PID/exe`, not `comm` (which is the file name).
     #[test]
     fn launcher_records_the_started_binary() {
         let script = include_str!("../../../resources/mister/misterstation.sh");
