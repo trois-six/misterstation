@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:44:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:09:21Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -126,11 +126,32 @@ one pass (`expand_command`):
   commands; it is escaped for the quotes the template puts around it
   (security reviews S11 and SEC-7), see [the data model notes](app-data.md).
 * Bug fixed (SEC-7, the owner's decision of 2026-11-16 to close every
-  form): `expand_command` reads the command line as `sh` does, the
-  template's text and every value it inserts (a raw value, or ES's `\'`
-  in a bare `%ROM%`, opens or closes quotes), and gives each placeholder
-  the quoting the shell is really in (`Quoting`: bare, inside `'...'`,
-  inside `"..."`). Each value is escaped for it:
+  form): `expand_command` reads the command line as `sh` does
+  (`file_data/shell_lexer.rs`), the template's text and every value it
+  inserts (a raw value, or ES's `\'` in a bare `%ROM%`, opens or closes
+  quotes), and gives each placeholder the quoting the shell is really in
+  (`Quoting`: bare, inside `'...'`, inside `"..."`). The contexts it
+  follows (the second re-review of 2026-11-16 found a command run
+  through each of the last five):
+  * single and double quotes, and the backslash;
+  * `$( )`, a new unquoted context even inside double quotes
+    (`"$(dirname %ROM%)"`), its parentheses counted;
+  * backquotes, whose body is read again without one backslash layer: a
+    value there gets that layer (`\`, `` ` ``, `$`, and `"` inside double
+    quotes) on top of the escaping for the body's own context;
+  * `#` at the start of an unquoted word, to the end of the line: a value
+    in a comment has its newlines made spaces (a newline ended it, the
+    next line ran), and a quote in a comment changes nothing;
+  * `$'...'` (bash, busybox's `ash`; dash reads `$` and `'...'`): a value
+    there leaves it (`''`) and is single-quoted, read the same by the
+    three shells (a `\'` in the value closed it);
+  * what it cannot follow refuses the command (an error logged, the game
+    not launched): a placeholder after a here-document's `<<` line (its
+    body has other rules: a value line could end it), inside nested
+    backquotes, after a `case` in a `$( )` (its patterns' `)`), or after
+    a backslash in a `$'...'` (read differently by dash).
+
+  Each value is escaped for the context it is in:
   * `%GAMENAME%`, `%SYSTEMNAME%`: bare, double-quoted as Batocera's
     (below); inside the template's quotes (`"%GAMENAME%"`,
     `'%GAMENAME%'`, `"--title=%GAMENAME%"`), escaped for them without
@@ -158,15 +179,27 @@ one pass (`expand_command`):
     escape the value's first character: a newline follows it (a line
     continuation removes both).
 
+  `%STATE_ARGS%` put the state file's path between double quotes as is
+  (Batocera's `-state_file "<path>"`): a state named after a ROM
+  `x$(reboot)` ran `reboot` at a plain launch with auto-save. The path is
+  quoted for the shell (`shell_quote`): the same text for an ordinary
+  path. A bare `%BASENAME%` or `%ROM_RAW%` also escapes `#` (a word
+  starting with it opened a comment, where `\<newline>` is text and the
+  next line ran) and `~ = * ? [ ] { } !`.
+
   The program receives every name and path as is in each quoting (a bare
   `%BASENAME%` or `%ROM_RAW%` is still split at its spaces, as in ES).
-  Not covered: a template evaluating its own text again
-  (`sh -c "emu '%ROM%'"`), where the inner shell sees other quotes.
-  Tested through dash, bash and busybox's `ash`
+  Not covered: a template evaluating its own text again (`sh -c "..."`,
+  `eval`), where another shell reads the line with other quotes. Tested
+  through dash, bash and busybox's `ash`
   (`names_reach_the_command_verbatim`, `placeholders_know_their_quoting`,
   `later_placeholders_follow_the_quoting_values_leave`,
   `quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes`,
-  `rom_with_control_characters_launches_in_every_quoting`).
+  `rom_with_control_characters_launches_in_every_quoting`,
+  `the_rereview_exploits_run_nothing`,
+  `values_reach_the_program_in_every_context`, and
+  `no_template_lets_a_value_run_a_command`: 26 templates, the
+  re-review's among them, x 26 values x each shell, no command run).
 * Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
   `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
   so `$( )` and `` ` `` (still expanded inside double quotes) and a
