@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer services, security, network shares and persistence
 description: Backend APIs of the MiSTer system menus for SSH, FTP and Samba, the root and Samba passwords, the neutral security page, CIFS shares from cifs_mount.ini and the settings re-applied after Linux updates (wave 5 of the system integration, without the network configuration).
 tags: [porting, mister, system, services, ssh, ftp, samba, security, cifs, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:08:46Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -150,7 +150,8 @@ their worker, never on the GUI thread.
   `ServiceError::ConfirmationRequired` and change nothing.
 * `ntp_servers(&roots)`, `set_ntp_servers(host, &[..])` (validated names,
   `server <name> iburst` lines replacing the `server`/`pool` lines where
-  the first one was), `restart_ntpd`.
+  the first one was), `restart_ntpd`. SYSTEM SETTINGS > DATE & TIME >
+  NTP SERVERS edits them (see the [menus notes](mister-system-menus.md)).
 * SSH and FTP at boot and the NTP servers are saved for Linux updates
   (`persist`); Samba lives on the SD card already.
 
@@ -169,7 +170,7 @@ their worker, never on the GUI thread.
 ## Network shares (`cifs.rs`)
 
 * `status(&roots)` → `CifsStatus { config, ini_found, kernel_support,
-  mounts, script_boot_mount }`, `mounted(&roots)`.
+  mounts, script_boot_mount }`, `mounted(&roots)`. NETWORK SHARES' UNMOUNT ALL runs `unmount_all`.
 * `CifsConfig::load/parse/get/set/save`: the raw values of the 22 keys;
   `save` rewrites only the changed keys as `KEY="value"` on the line that
   set them, or appends them.
@@ -182,6 +183,8 @@ their worker, never on the GUI thread.
 
 ## Persistence and boot (`persist.rs`)
 
+* `Job` keeps its result for one `take`; its unused `is_done` flag was
+  removed (2026-11-16 review, DEAD-6).
 * `start_boot_tasks(waker)`: on the first start since boot
   (`/run/misterstation.started`), a `Job` runs `reconcile` then
   `cifs::mount_at_boot`. `BootReport::shares_mounted()` tells the app to

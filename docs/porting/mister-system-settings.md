@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settin
 description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and its file pickers, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:42:46Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:08:46Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -111,7 +111,7 @@ line Main parses.
 | `set(section, name, value)` | 1. the last line setting it: only the value is replaced; indentation, the name's spelling, the separator (`=`, ` = `, space) and the comment are kept, and a comment aligned with spaces keeps its column (at least one space). 2. else a placeholder `;name=...` of the section (`;` directly before the name, as the shipped file's `;dvi_mode=0`; `; text` comments are left alone) is uncommented with the new value, keeping its comment's column. 3. else `name=value` after the last content line of the section's last block. 4. else the section is created: `[MiSTer]` before the first section (so every other section still overrides it), any other at the end after a blank line. |
 | `set_list(section, name, values)` | the lines of the last block that sets the list are replaced in place, extra lines removed, new ones added after the last; earlier blocks are left alone (Main discards them). An empty list is `unset`. |
 | `unset(section, name)` | every line setting it in the section is commented out (`;name=value`), so a later `set` uncomments it. Used for "use the global value" and for `dvi_mode` "auto" (Main's default 2 is outside the option's range and cannot be written). |
-| `effective_section(name, ctx)` | the section whose line gives the value for a core and output mode: Main's section matching (`section_match`, now shared with the parser), the second pass without the refresh rate, `+name` lines. The menu shows it when a value set in `[MiSTer]` is overridden. |
+| `effective_section(name, ctx)` | the section whose line gives the value for a core and output mode: Main's section matching (`section_match`, now shared with the parser), the second pass without the refresh rate, `+name` lines. Test builds only (2026-11-16 review, DEAD-6): VIDEO & AUDIO names the other sections setting an option instead (`sections`), without Main's matching. |
 
 New lines use the file's line ending (CRLF when its first line has one)
 and a final newline is added before appending to a file without one.

@@ -4,7 +4,7 @@ title: "Porting notes: controller mappings shared with Main_MiSTer (src/app/mist
 description: Main_MiSTer's controller mapping files (binary layout, names, device ids, how Main loads them and decides a pad is configured), and how MiSTerStation converts ES input configurations to and from them so a pad configured in either place works in both.
 tags: [porting, mister, system, input, controllers, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:08:46Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -38,7 +38,7 @@ behind the `mister-system` feature like the rest of
 | File | Content |
 |---|---|
 | `mod.rs` | the map layout (`MainMap`, `slot`), Main's codes (`MainCode`), the files (`MapFiles`), the keyboard remap (`KbdRemap`) |
-| `identity.rs` | the device id of the file names (`DeviceIdentity`, `parse_proc_devices`, `offline_id_from_guid`, `unique_mapping_values`) |
+| `identity.rs` | the device id of the file names (`DeviceIdentity`, `parse_proc_devices`, `proc_keyboards`, `offline_id_from_guid`, `unique_mapping_values`) |
 | `convert.rs` | ES `InputConfig` to Main's system mapping (`system_map_from_es`) and back (`es_inputs_from_system_map`), Main's analog sticks (`sticks`) |
 | `core_map.rs` | per-core default mapping (`CoreButtons`, `default_core_map`) |
 | `gcdb.rs` | what Main uses without a file: `gamecontrollerdb`, then its built-in default (`effective_system_map`, `parse_mapping`) |
@@ -123,7 +123,9 @@ its file name. `_m` marks the alternative mode of a device; only the Atari
 VCS joystick (3250:1001) toggles it, at run time (5/8-button mode), so
 MiSTerStation writes the plain name. `MapFiles::device_files(id)` lists
 every file of a device (two directory listings, no file read) for a
-"reset this pad's mappings" action.
+"reset this pad's mappings" action; `devices_files(ids)` does it for
+several devices with one listing of each directory (the CONTROLLERS
+screen: connected pads, pads not plugged in, keyboards).
 
 # Device identification
 
@@ -175,7 +177,9 @@ a CRC16 of the name, the vendor, the product and the version. So:
   `offline_id_from_guid` gives `vvvv_pppp` and says when it may be wrong
   (`needs_device`: the uniq / name special cases, or
   `controller_unique_mapping` selects the device). GUIDs without VID:PID
-  (some Bluetooth devices) have no offline id.
+  (some Bluetooth devices) have no offline id. SYSTEM SETTINGS >
+  CONTROLLERS lists such pads (NOT CONNECTED) with their files, and offers
+  nothing for the ones whose id `needs_device`.
 
 Two pads ES tells apart (different GUID: version or name) but with the
 same VID:PID share one Main file unless `controller_unique_mapping`
@@ -275,9 +279,15 @@ written for console cores in general. It does not need to: writing the
 system mapping changes every core that has no per-core file. Per-core
 files the user made in Main's OSD override it; `MapFiles::device_files`
 lists them and `delete_map` removes them (a "reset" with confirmation, as
-the study proposed[^study]). For arcade games, the `.mra` gives the names,
-so `default_core_map` can show what each button will do, or produce a
-per-core file if a future menu lets the user change it.
+the study proposed[^study]): CONTROLLERS > a pad > PER-CORE MAPPINGS
+deletes one core's (`delete_map(core_map_name(core, id, modded))`, both
+names and locations, as Main's `delete_map(get_map_name(dev, 0))`) or
+every core's. For arcade games, the `.mra` gives the names, so
+`default_core_map` shows what each button will do: CONTROLLERS > a pad >
+ARCADE GAME BUTTONS runs it on a system mapping whose entries are their
+own index, which gives the system button each game button follows. A
+per-core file written from it is still for a later menu that would let
+the user change the buttons.
 
 # ES to Main (`system_map_from_es`)
 
@@ -344,7 +354,21 @@ unchanged) Main applies to every key below 256 of that keyboard
 ("Remap keyboard" in the OSD); `MapFiles` reads, writes and deletes it.
 An ES keyboard configuration is not a remap (it only says which keys ES
 uses), so it is not converted, and keyboards keep Main's fixed OSD keys
-(F12...). Keyboards used as a joystick (`keyboard_as_joystick`) are left
+(F12...).
+
+CONTROLLERS lists the keyboards of `/proc/bus/input/devices`
+(`proc_keyboards`: the `kbd` handler, an event node, `EV_REP` and
+`KEY_A` in the last word of the `KEY` bitmap, which holds the lowest
+bits whether a word is 32 or 64 bits) and opens KEYBOARD REMAP for each:
+the id is `DeviceIdentity::read` of its event node with
+`controller_unique_mapping` (`get_kbdmap_name` uses
+`get_unique_mapping(dev)`, the same id as the mappings). Main's "Remap
+keyboard" records the first key pressed on a keyboard, then the key
+released on any keyboard, and writes the whole table on Finish or
+deletes the file on Clear[^main-input][^main-menu]; KEYBOARD REMAP picks
+both keys from lists (named after SDL's scancode names) and writes the
+table when the menu closes, or deletes the file when nothing is remapped.
+`KbdRemap::is_empty` and `remapped` serve it. Keyboards used as a joystick (`keyboard_as_joystick`) are left
 to Main's OSD.
 
 # Hookup

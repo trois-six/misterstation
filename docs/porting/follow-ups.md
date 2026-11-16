@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T08:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:09:09Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -79,6 +79,10 @@ sources:
 | The OptimizeVRAM gate of the developer menu is checked by unit tests only | capture the GL build's DEVELOPER menu (MS_FEATURES=sdl,gl) in the screenshot harness |
 | `cargo clippy --features cec-rpi` fails in `cec_input.rs`'s VideoCore init (implicit borrow as raw pointer, several unsafe operations per block) | pass explicit raw pointers (`&raw mut`) and split the unsafe blocks |
 | `mister::system::storage::switch_main_storage` (Main's `setStorage`: write `device.bin`, reload the menu core) has no caller: the STORAGE menu's `set_main_storage` writes `device.bin` and reboots instead | check Main's behavior on the board, then keep one path (the menu on `switch_main_storage`, or delete it with `CommandWriter::path`) |
+| MiSTer menu texts added on 2026-11-16 (DATE & TIME's NTP SERVERS, NETWORK SHARES' UNMOUNT ALL, BLUETOOTH's PAIRING AGENT and its choices, CANCEL PAIRING, CONTROLLERS' NOT CONNECTED and KEYBOARDS groups, PER-CORE MAPPINGS, ARCADE GAME BUTTONS, KEYBOARD REMAP) are not in the catalogs yet | run `scripts/gen-locale.py` once merged (the catalogs are generated, so not regenerated per branch) and translate them in `scripts/locale-extra/*.po` |
+| `video_mode`, `video_mode_ntsc` and `video_mode_pal` are checked as Main's INI parser reads them (a string), not as `parse_custom_video_mode` classifies them: a mode Main rejects is written, and Main then reports "Invalid video_mode" and uses its default (the unused typed layer that classified them was removed, review DEAD-2) | if wanted, check the text editor's value with Main's classification (preset number in the table, 3, 9, 11 or 21+ numbers, known flags) before writing |
+| ARCADE GAME BUTTONS shows Main's default buttons of an `.mra`; no menu writes a per-core file with other buttons, and the core's own positional names (`jp`, `gamepad_defaults=1`) are not known offline | a per-button picker writing `MapFiles::save_map(core_map_name(..))`, once the core's configuration-string name can be known without running it |
+| KEYBOARD REMAP lists the connected keyboards only (`kbd_<id>.map` of a keyboard not plugged in is kept but not shown) | list the `kbd_*.map` files with no connected keyboard (CLEAR only: their id cannot be named) |
 | Game drives: gamelist recovery covers only the SD card's gamelist | journal the other storages' changes too, keyed per storage gamelist |
 | Game drives: no UI lists the drives ignored forever (a merge is undone by EJECT) | add a GAME DRIVES list in STORAGE (ignored drives, forget) |
 | Game drives: FORMAT & MERGE writes MBR, so disks over 2 TiB get a 2 TiB partition | write GPT for large disks |

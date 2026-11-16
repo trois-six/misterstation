@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system menus (src/app/guis/mister)"
 description: The SYSTEM SETTINGS screens of the MiSTer system integration (network and Wi-Fi, Bluetooth, controllers, services, security, storage and network shares, MiSTer.ini video and audio options, date and time, updates and the Linux update, system information), their Batocera-like structure with ES's menu look, how they follow their backends, what they cost and what to validate on a DE10-Nano.
 tags: [porting, mister, system, menus, network, wifi, bluetooth, controllers, services, security, storage, mister-ini, time, updates, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:08:46Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -117,7 +117,9 @@ Batocera's `openNetworkSettings` with MiSTer's backends[^network].
 | ETHERNET | always | `CONNECTED (<speed> MB/S)`, `NOT CONNECTED`, `NO ADAPTER` |
 | WI-FI | once the Wi-Fi worker answered | `<SSID> (<quality> %)`, the connection state, `OFF`, `NO ADAPTER` |
 | HOSTNAME | always | text entry; the name is checked, then written in the background (`apply_hostname`) |
+| MAC ADDRESS | always | DATE & TIME's MAC ADDRESS screen (`date_time::open_mac_address`) |
 | ETHERNET SETTINGS | always | IP SETTINGS of the Ethernet interface (`eth0` when none is up) |
+| NETWORK SHARES | always | STORAGE's NETWORK SHARES screen (`storage::open_shares`) |
 | ENABLE WI-FI | a wireless adapter | `WifiCommand::Enable { country }` / `Disable` at once |
 | WI-FI NETWORKS | Wi-Fi running | the scan list below |
 | WI-FI COUNTRY | Wi-Fi running | `N/A` then 249 countries by name; `SetCountry` at once |
@@ -177,8 +179,8 @@ same way.
 
 Batocera's Bluetooth entries of CONTROLLER & BLUETOOTH SETTINGS and its
 device list and device options[^b-bt][^b-pads], on BlueZ[^bluetooth]. The
-worker starts with the agent asking the user (`auto_accept: false`,
-capability `DisplayYesNo`).
+worker starts with the agent asking the user (`auto_accept: false`), with
+the IO capability of PAIRING AGENT (`DisplayYesNo` by default).
 
 | Row | Shown | Does |
 |---|---|---|
@@ -191,12 +193,19 @@ capability `DisplayYesNo`).
 | DEVICES IN RANGE | while searching | named, unpaired devices, strongest first, with their kind (`GAMEPAD`, `KEYBOARD`...); A pairs (pair, trust, connect) |
 | FORGET ALL DEVICES | a paired or trusted device | YES / NO, then `RemoveAll` |
 | RESET THE BLUETOOTH ADAPTER | an adapter | `ResetController` (`hciconfig hci0 reset`) |
+| PAIRING AGENT (EXPERT group) | an adapter | the agent's IO capability: DISPLAY AND YES/NO (DEFAULT), NO INPUT, NO OUTPUT (JUST WORKS: Batocera's agent, keyboards needing MITM protection fail), KEYBOARD AND DISPLAY (`btctl` on a terminal), DISPLAY ONLY (`btctl` from Main's OSD), KEYBOARD ONLY; saved as `MiSTerBluetoothAgent` in `es_settings.cfg` (BlueZ's name; not saved at its default), applied at once (`SetCapability`: the agent is unregistered and registered again, the questions it was asking are cancelled) and when the worker starts |
 
 REFRESH (button) re-reads the HID batteries.
 
+A device being paired shows `PAIRING...`: A on its row (DEVICES IN RANGE)
+cancels the pairing (`CancelPairing`: BlueZ's `CancelPairing` while
+`Pair()` runs, or the wait for a removed pad to show up again), as
+Batocera's pairing screen has CANCEL[^b-bt]; its toast is `PAIRING WITH
+<device> CANCELED`.
+
 DEVICE OPTIONS (subtitle: the device): ADDRESS, STATUS, BATTERY, TRUSTED
 (switch), CONNECT or DISCONNECT (CONNECT pairs a device that is not
-paired), FORGET THIS DEVICE (YES / NO). The menu closes when the device
+paired; CANCEL PAIRING while it pairs), FORGET THIS DEVICE (YES / NO). The menu closes when the device
 is gone.
 
 Pairing agent requests:
@@ -227,12 +236,27 @@ be read), `NOT CONFIGURED` (no `es_input.cfg` configuration), then BLUETOOTH
 SETTINGS (opens BLUETOOTH, as Batocera's CONTROLLER & BLUETOOTH
 SETTINGS groups them).
 
+Then two more groups, read with the pads:
+
+* NOT CONNECTED: the joysticks of `es_input.cfg` (the user's file) whose
+  GUID matches no connected pad (`guid_eq_ignoring_crc`), with the state
+  of the files their id names (`offline_id_from_guid`: `vvvv_pppp`); a
+  GUID without vendor and product names no file and is not listed. When
+  Main names the device's files from more than the GUID (its special
+  ids, `controller_unique_mapping`), the state is `UNKNOWN` and the
+  pad's menu only says to connect it: the files of that id could be
+  another device's.
+* KEYBOARDS: the keyboards of `/proc/bus/input/devices` (`kbd` handler,
+  `EV_REP`, `KEY_A`: not the power button or a pad's few keys), each with
+  `NOT REMAPPED` or `<n> KEYS REMAPPED`; A opens KEYBOARD REMAP.
+
 A pad's menu: MISTERSTATION CONFIGURATION (its `es_input.cfg`
 configuration; ES CONFIGURATION before the owner's decision to name
 MiSTerStation everywhere[^decisions]), MISTER MAPPING (`DEFINED`, `MAIN'S
 DEFAULT`, `UNREADABLE`, `NOT A MISTER INPUT DEVICE` for a device the
-event source cannot describe), PER-CORE MAPPINGS (count of the per-core
-files made in Main's OSD), then:
+event source cannot describe), CONTROLLER `NOT CONNECTED` for a pad of
+`es_input.cfg`, PER-CORE MAPPINGS (count of the per-core files made in
+Main's OSD; A opens them), ARCADE GAME BUTTONS, then:
 
 * DEFINE BUTTONS: ES's input configuration screen for the pad
   (`GuiInputConfig`, every input asked again); its OK writes
@@ -243,8 +267,44 @@ files made in Main's OSD), then:
   YES deletes every file `MapFiles::device_files` lists for the device
   (system, per-core, advanced, legacy), in the background.
 
+DEFINE BUTTONS is offered for connected pads only (ES's screen needs the
+device); a pad not plugged in keeps the rest.
+
+PER-CORE MAPPINGS (subtitle: the pad): one entry per core with a
+per-core file (`<core>_input_<id>[_m]_v3.map`), then DELETE ALL PER-CORE
+MAPPINGS. A core asks `DELETE THE <core> MAPPING OF '<pad>'? THE CORE
+WILL FOLLOW THE MISTER MAPPING AGAIN.`; YES runs Main's
+`delete_map(get_map_name(dev, 0))` for both of its names (`_m` too) and
+both locations (`MapFiles::delete_map`, `core_map_name`), so Main derives
+the core's mapping from the pad's again (`map_joystick`)[^input].
+
+ARCADE GAME BUTTONS: the `.mra` files at the top of `_Arcade` (Main's
+root), then, for the one picked, each button its `<buttons names
+default>` gives and the pad button Main assigns it without a per-core
+file (`core_map::default_core_map`, Main's quirk after a `-` name kept):
+`A`, `B`, `X`, `Y`, `L`, `R`, `SELECT`, `START` or `NOT MAPPED`. The
+core's own positional names (`jp`, used with `gamepad_defaults=1`) exist
+only while it runs, so they are not followed. An MRA without names says
+that its core's own names apply.
+
+KEYBOARD REMAP (subtitle: the keyboard), Main's "Remap keyboard"
+(`kbd_<id>.map` in `config/`, 256 bytes, `remap[from] = to`):
+
+* REMAPPED KEYS: each remapped key and what it types; A picks what it
+  types (NOT REMAPPED first, then every key);
+* REMAP A KEY: the key (every evdev code below 256 with a name, named as
+  SDL names its scancode: `CAPSLOCK`, `LEFT CTRL`), then what it types
+  (any key but itself, as Main ignores a key mapped to itself);
+* CLEAR ALL REMAPS (YES / NO).
+
+Main's screen asks to press the keys on the keyboard; here they are
+picked from lists, so a pad can edit it and nothing depends on the
+keyboard layout. Edits are kept until the menu closes, then written
+atomically in the background (Main's "Finish"), or the file removed when
+nothing is remapped (Main's "Clear": the same as no file for Main).
+
 The list is read again (busy popup) when the menu comes back on top
-after either.
+after a change (define, reset, a per-core deletion, a remap saved).
 
 The device id comes from the pad's event node (`DeviceIdentity::read`)
 and `controller_unique_mapping` of the INI Main reads (`MiSTer.ini`, or
@@ -273,8 +333,8 @@ read, the directory listings say what exists.
 | `mister_updates` | SYSTEM SETTINGS > UPDATES | `updates::open` |
 | `updates_and_downloads` | main menu UPDATES & DOWNLOADS (Batocera's place for updates) | `updates::open_downloads` |
 
-`date_time::open_mac_address` and `storage::open_shares` are public so the
-network menus can link the MAC address and the shares too.
+`date_time::open_mac_address` and `storage::open_shares` are also NETWORK
+SETTINGS' MAC ADDRESS and NETWORK SHARES rows.
 
 ## Shared helpers (`system_screen.rs`)
 
@@ -353,7 +413,10 @@ warning by itself.
   use, without any I/O on the GUI thread. Closing the screen (B, BACK or
   START) stops the worker (its save function).
 * NETWORK SHARES: the status (mounted or not, the CIFS mounts, kernel
-  support), MOUNT NOW / UNMOUNT, and every key of `cifs_mount.ini` that
+  support), MOUNT NOW / UNMOUNT (the configured shares), UNMOUNT ALL
+  (every CIFS mount, set here or not: `cifs_umount.sh --all`,
+  `cifs::unmount_all`; shown while any is mounted, also without a server
+  set), and every key of `cifs_mount.ini` that
   matters (server, share, folder, user, password masked, domain, local
   folders, base folder, mount options, mount at boot, wait for the
   server, single connection). Edits show at once and are written when
@@ -429,8 +492,15 @@ warning by itself.
   does not point to the setting.
 * DATE AND TIME with the synchronization state ("SYNCHRONIZED, NTP
   RUNNING"), SYNC CLOCK NOW (one SNTP exchange with `0.pool.ntp.org`, 5 s
-  at most; the correction is shown), REAL-TIME CLOCK ("NOT FITTED" without
-  an RTC board), SAVE TIME TO THE RTC once the clock is synchronized.
+  at most; the correction is shown), NTP SERVERS (the `server` / `pool`
+  lines of `/etc/ntp.conf` under the label; A edits them as one line,
+  names separated by spaces or commas, each checked as `ntpd` resolves it
+  (`valid_server_name`), then `services::set_ntp_servers` writes
+  `server <name> iburst` lines, restarts `ntpd` when it runs and keeps a
+  copy for Linux updates (`persist::record_ntp`); unchanged servers write
+  nothing; `/ETC/NTP.CONF IS MISSING` without the file), REAL-TIME CLOCK
+  ("NOT FITTED" without an RTC board), SAVE TIME TO THE RTC once the
+  clock is synchronized.
 * MAC ADDRESS: the current address and the next restart's (marked when it
   is the address every MiSTer shares, or when it changes at the next
   restart), USE A RANDOM ADDRESS (locally administered) and ENTER AN
@@ -609,6 +679,11 @@ screens that now read or write the SD card off the GUI thread.
   (cores scan, `MiSTer.ini` path). The FIFO is still checked first, so the
   setting is not changed behind a Main that is not running.
 * Services apply at once instead of when the menu closes (Batocera).
+* KEYBOARD REMAP picks the keys from lists where Main's "Remap keyboard"
+  asks to press them, and writes when the menu closes (Main: on Finish);
+  an empty remap removes the file, which Main reads the same as an empty
+  table. NTP SERVERS, UNMOUNT ALL, PER-CORE MAPPINGS and PAIRING AGENT are
+  MiSTer additions (Batocera has no equivalent).
 * The text editor does not mask what is typed (the on-screen keyboard has
   no password mode); the rows always show the mask and the editor starts
   empty.
@@ -631,7 +706,9 @@ B, message box buttons, typed text) on fake backends:
   closing stopping the watch, eject, the switch warning and the restart,
   Main's USB choice from a drive list;
 * network shares: invalid values refused, edits shown and masked, MOUNT
-  NOW saving first and mounting on its job, closing saving changes only;
+  NOW saving first and mounting on its job, closing saving changes only,
+  UNMOUNT ALL for a share mounted elsewhere without a server set, no
+  unmount row with nothing mounted;
 * VIDEO & AUDIO (on temporary INI files): named choices checked against
   Main's values and the INI validator, editors per option type, values
   and "also set for" notes, edits saved on close byte-exact elsewhere with
@@ -641,8 +718,9 @@ B, message box buttons, typed text) on fake backends:
   errors, the INI Main reads opened first and named when another is
   edited;
 * date and time: region then city, the zone written then the clock
-  reloaded, sync then save to the RTC, no RTC rows without an RTC, MAC
-  addresses typed, refused and random;
+  reloaded, sync then save to the RTC, no RTC rows without an RTC, NTP
+  servers typed, refused (a bad name, none at all), unchanged and saved,
+  no editor without `ntp.conf`, MAC addresses typed, refused and random;
 * updates: a check per database, an update running across a closed menu,
   CANCEL, the restart prompt and RESTART MISTER, the Linux safeguards
   (NOT MET hides the install), the final confirmation, the restart after
@@ -670,8 +748,6 @@ B, message box buttons, typed text) on fake backends:
   storage switch (and an "apply now" of `MiSTer.ini`) reload the menu core
   as Main does instead of restarting.
 * A password mode for `GuiTextEditPopup` / the on-screen keyboard.
-* NETWORK SETTINGS may link `date_time::open_mac_address` and
-  `storage::open_shares`.
 
 # Cost
 
@@ -682,7 +758,8 @@ B, message box buttons, typed text) on fake backends:
 | NETWORK SETTINGS open | 1 worker (the Wi-Fi worker, which also keeps the network status), 64 KiB stack, asleep in `poll` | control socket, `eventfd`, netlink | the backends' (see their notes); the rows are rebuilt per posted state (about 15 rows; the WI-FI COUNTRY list holds 250 short strings, about 6 KB, rebuilt with them) | 0 |
 | A hostname or IP change | the busy popup's shared thread, while it runs | | `dhcpcd.conf` (1.4 KB) or `hostname` + `hosts` | the backends' atomic writes |
 | BLUETOOTH open | 1 worker | bus socket, `eventfd` | the backend's | 0 (bluetoothd writes its pairing files) |
-| CONTROLLERS open | the busy popup's thread while reading | 1 transient per pad | per pad: three `ioctl`s, `/proc/bus/input/devices` (about 2 KB), two directory listings; `device.bin`, `/dev/mem` and the INI (about 20 KB) once, only when a pad can be described | only RESET deletes files (same thread) |
+| CONTROLLERS open | the busy popup's thread while reading | 1 transient per pad and keyboard | `es_input.cfg` (3-6 KB), `/proc/bus/input/devices` (about 2 KB); per pad and keyboard: three `ioctl`s; per keyboard its remap (256 B); two directory listings for every device together; `device.bin`, `/dev/mem` and the INI (about 20 KB) once, only when a device can be described | only RESET, a per-core deletion and a changed KEYBOARD REMAP (on close) write (same thread) |
+| ARCADE GAME BUTTONS | the busy popup's thread | | `device.bin`, one listing of `_Arcade` (a few hundred names), then the MRA picked (a few KB) | 0 |
 | CONTROLLER SETTINGS open, MiSTer mode with pads | the busy popup's thread while reading | 1 transient per pad | the same, plus the `gamecontrollerdb` files of a pad without mapping file | only a confirmed reset deletes files (same thread) |
 | NETWORK SETTINGS closed | the Wi-Fi worker until it has saved and detached (bounded requests), not waited for | its sockets until then | 0 | the daemon's `SAVE_CONFIG` when changed |
 
@@ -730,11 +807,17 @@ mapping files and a fake `/sys` for the USB reset. They cover the rows
 of every state, cursor kept across rebuilds, switches and lists acting
 at once, the commands sent, toasts shown once, keys and hidden networks
 through the text entry, invalid values, hostname and static IP written
-then reverted byte for byte, agent dialogs (answers, cancellation under
-another menu through the posted pump, closing with the menu), device
-options closing when the device is gone, mapping state with
-`controller_unique_mapping`, reset, DEFINE BUTTONS, and the workers
-dropped when a menu closes; and the waker posting one pump per burst.
+then reverted byte for byte, the MAC ADDRESS and NETWORK SHARES links,
+agent dialogs (answers, cancellation under another menu through the
+posted pump, closing with the menu), a pairing cancelled from its row and
+from DEVICE OPTIONS, the PAIRING AGENT setting sent and saved (removed at
+its default), device options closing when the device is gone, mapping
+state with `controller_unique_mapping`, reset, DEFINE BUTTONS, the pads
+of `es_input.cfg` not plugged in (listed, reset; nothing offered when
+Main needs the device), per-core mappings deleted one by one and all,
+the arcade buttons of an MRA, the keyboards and a remap edited, written
+on close and cleared, and the workers dropped when a menu closes; and
+the waker posting one pump per burst.
 
 # To validate on a DE10-Nano
 
@@ -747,6 +830,15 @@ dropped when a menu closes; and the waker posting one pump per burst.
   legacy PIN device.
 * DEFINE BUTTONS then a core launch using the new mapping; RESET then
   Main's OSD falling back to its default.
+* A per-core mapping made in Main's OSD, deleted in PER-CORE MAPPINGS:
+  the core follows the pad's mapping again; the ARCADE GAME BUTTONS of a
+  game against what the core does with the pad.
+* KEYBOARD REMAP: the keyboard's id against Main's `kbd_<id>.map`, a
+  remap made here used in a core and in Main's OSD, CLEAR ALL then the
+  keyboard back to normal; a keyboard and a mouse receiver not mistaken
+  for each other.
+* PAIRING AGENT `NoInputNoOutput` with a keyboard asking a passkey (the
+  pairing should fail, as Batocera's), CANCEL of a pad in pairing mode.
 * `connected_pads` (`input_manager::joystick_ids`) with pads hot-plugged many times.
 
 # Follow-ups

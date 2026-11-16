@@ -4,7 +4,7 @@ title: "Porting notes: Bluetooth on MiSTer Linux (src/app/mister/system/{dbus,bl
 description: The in-tree D-Bus client and the BlueZ backend of the MiSTer Bluetooth menus (adapters, power, discovery, pairing agent, pair/trust/connect/remove, batteries), their cost, robustness and coexistence with Main_MiSTer's own Bluetooth handling, wave 4 of the system integration.
 tags: [porting, mister, system, bluetooth, dbus, bluez, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:08:46Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -162,7 +162,14 @@ blocked, connected, RSSI, battery and `busy`: the operation in progress),
 connect), `CancelPairing`, `Connect`, `Disconnect`, `SetTrusted`, `Remove`,
 `RemoveAll`, `Answer { id, AgentAnswer }`, `ResetController`,
 `ResetBeforePair` (`ResetController` when `Options::reset_before_pair`
-says so), `Refresh`.
+says so), `Refresh`, `SetCapability` (the agent unregistered and
+registered again with another IO capability, in that order on the bus;
+the requests it was asking are answered `Canceled`; without bluetoothd,
+the next registration uses it). BLUETOOTH's PAIRING AGENT sends it, and
+A on a device being paired sends `CancelPairing` (see the
+[menus notes](mister-system-menus.md)). `Capability::ALL` and
+`Capability::parse` (BlueZ's names) serve the setting
+`MiSTerBluetoothAgent`.
 
 ## Worker
 
@@ -251,7 +258,8 @@ file: bluetoothd keeps writing the pairing image as it does for `btctl`.
   passkey and the pad can answer yes or no. Pads pair with Just Works as
   before; passkey keyboards get `DisplayPasskey`; legacy devices still
   get `RequestPinCode`. `NoInputNoOutput` (Batocera's agent) would refuse
-  keyboards that require MITM protection; it is available in `Options`.
+  keyboards that require MITM protection; it and `btctl`'s capabilities
+  are BLUETOOTH's PAIRING AGENT expert choices.
 * **Automatic pairing only takes discovered devices**: a change carrying
   `RSSI` (an inquiry result) or a new device object. `btctl` takes any
   `Device1` change, so a paired pad reconnecting during its pairing mode
@@ -344,7 +352,8 @@ under `qemu-arm` (`scripts/test-arm.sh`):
   restarted, forged senders, every signal, RSSI-only updates not posted,
   discovery start/stop/failure/`InProgress`/power cycle, each command,
   pairing (trust, connect), timeout with `CancelPairing`, error replies,
-  cancel, re-pairing of a paired device, automatic pairing (input only,
+  cancel, re-pairing of a paired device, a new agent capability (with and
+  without bluetoothd), automatic pairing (input only,
   once, any device), agent automatic and asked (each answer, `Cancel`,
   menu closed), bounds; HID batteries and USB reset on a fake `/sys`.
 
