@@ -41,6 +41,8 @@ use crate::core::resources::font::{Alignment, Font, font_size_large, font_size_m
 use crate::core::settings;
 use crate::core::sound::Sound;
 use crate::core::theme_data::{ThemeData, ThemeElement, environment, theme_flags};
+
+mod mouse;
 use crate::core::utils::file_system_util;
 
 /// The default view of the carousel (`mThemeViewName`).
@@ -183,6 +185,8 @@ pub struct CarouselComponent<T> {
     binder: Option<LogoBinder<T>>,
     /// The entries holding a component.
     live: Vec<usize>,
+    /// Batocera's mouse (I8): a press on the carousel.
+    mouse: mouse::CarouselMouse,
 }
 
 impl<T: 'static> Default for CarouselComponent<T> {
@@ -299,6 +303,7 @@ impl<T: 'static> CarouselComponent<T> {
             theme: None,
             theme_view_name: THEME_VIEW_NAME.to_owned(),
             last_cursor: 0,
+            mouse: mouse::CarouselMouse::default(),
             last_cursor_state: CursorState::Scrolling,
             carousel_type: CarouselType::Vertical,
             image_source: CarouselImageSource::Thumbnail,
@@ -1106,6 +1111,17 @@ impl<T: 'static> GuiComponent for CarouselComponent<T> {
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
+    }
+
+    // Batocera: the mouse (I8), see `mouse`
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> Option<bool> {
+        Some(self.mouse_click(button, pressed, x, y))
+    }
+    fn on_mouse_move(&mut self, x: i32, y: i32) {
+        self.mouse_move(x, y);
+    }
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.mouse_wheel(delta)
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {

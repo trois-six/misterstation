@@ -52,6 +52,8 @@ pub struct HelpComponent {
     grid: Option<Rc<RefCell<ComponentGrid>>>,
     prompts: Vec<HelpPrompt>,
     style: HelpStyle,
+    /// Batocera's `mHotItem` (I8): the prompt under the mouse, -1 for none.
+    hot_item: i32,
 }
 
 impl Default for HelpComponent {
@@ -69,6 +71,7 @@ impl HelpComponent {
             grid: None,
             prompts: Vec::new(),
             style: HelpStyle::new(),
+            hot_item: -1,
         }
     }
 
@@ -265,6 +268,77 @@ impl GuiComponent for HelpComponent {
         if let Some(grid) = &self.grid {
             grid.borrow_mut().render(&trans);
         }
+    }
+
+    /// Batocera's `HelpComponent::hitTest` (I8): the bar (down to the
+    /// screen's bottom when its font is taller than what is left, from
+    /// the left edge when it starts within 20 pixels of it), and the
+    /// prompt under the pointer (`mHotItem`).
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        use crate::core::mouse::screen_rect;
+        self.hot_item = -1;
+        let Some(grid) = self.grid.clone() else {
+            self.base.mouse_over = false;
+            return false;
+        };
+        let mut grid = grid.borrow_mut();
+        let mut trans = *parent_trans * self.get_transform() * grid.get_transform();
+        let mut rect = screen_rect(&trans, grid.get_size());
+        let screen_h = crate::core::renderer::get_screen_height();
+        if let Some(font) = &self.style.font
+            && font.get_height(1.5) > screen_h as f32 - grid.get_position().y
+        {
+            rect.h = screen_h - rect.y;
+        }
+        if rect.x < 20 {
+            rect.w += rect.x;
+            rect.x = 0;
+        }
+        let hit = rect.contains(x, y);
+        self.base.mouse_over = hit;
+        if hit {
+            hits.push_self();
+        }
+        let columns = grid.grid_size().x;
+        let mut i = 0;
+        while i < columns {
+            let width: f32 = (i..i + 4).map(|c| grid.get_col_width(c)).sum();
+            let item = screen_rect(&trans, crate::core::math::Vec2::new(width, rect.h as f32));
+            if item.contains(x, y) {
+                self.hot_item = i / 4;
+                break;
+            }
+            trans.translate(crate::core::math::Vec3::new(width, 0.0, 0.0));
+            i += 4;
+        }
+        hit
+    }
+
+    /// Batocera's `HelpComponent::onMouseClick`: a press on a prompt runs
+    /// the action the top GUI attaches to it (`HelpPrompt::action`).
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        if button == 1
+            && pressed
+            && let Some((prompt, _)) = usize::try_from(self.hot_item)
+                .ok()
+                .and_then(|i| self.prompts.get(i))
+        {
+            let prompt = prompt.clone();
+            // (after this event: the top GUI may be handling it)
+            crate::core::window::defer(move || {
+                if let Some(top) = crate::core::window::peek_gui() {
+                    top.borrow_mut().help_prompt_action(&prompt);
+                }
+            });
+            return Some(true);
+        }
+        Some(button == 1 && self.base.mouse_over)
     }
 }
 

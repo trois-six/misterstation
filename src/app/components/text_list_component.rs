@@ -56,6 +56,9 @@ use crate::core::settings;
 use crate::core::sound::Sound;
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 use crate::core::utils::string_util;
+use crate::core::window;
+
+mod mouse;
 
 /// `struct TextListData`.
 #[derive(Debug, Default)]
@@ -190,6 +193,12 @@ struct TextListBatocera {
     color_epoch: u8,
     /// The opacity the rows' colors were last computed with.
     colored_opacity: u8,
+    /// Batocera's mouse (I8): a press, its row and its hold time.
+    mouse: mouse::ListMouse,
+    /// `mCameraOffset` where the mouse left it (a clicked row is not
+    /// scrolled to; a drag scrolls the rows), until the cursor moves
+    /// otherwise.
+    camera_override: Option<f32>,
 }
 
 impl Default for TextListBatocera {
@@ -206,6 +215,8 @@ impl Default for TextListBatocera {
             glows: Vec::new(),
             color_epoch: 0,
             colored_opacity: 255,
+            mouse: mouse::ListMouse::default(),
+            camera_override: None,
         }
     }
 }
@@ -315,6 +326,9 @@ pub struct TextListComponent<T> {
     line_count: i32,
     /// Batocera's additions of a theme using them (see the module docs).
     bato: Option<Box<TextListBatocera>>,
+    /// Batocera's `longMouseClick` listener: what a press held on a row
+    /// runs (I8), `None` for none.
+    long_mouse_click: Option<fn()>,
     /// Binds the `<itemTemplate>` instances (set by the view; only used
     /// when the theme has a template).
     template_binder: Option<TemplateBinder<T>>,
@@ -379,6 +393,7 @@ impl<T: 'static> TextListComponent<T> {
             batocera: false,
             line_count: -1,
             bato: None,
+            long_mouse_click: None,
             template_binder: None,
             showing: false,
         }
@@ -819,6 +834,10 @@ impl<T: 'static> TextListComponent<T> {
     /// updates it on cursor and size changes: the same value, also right
     /// after a font or list change).
     fn camera_offset(&self, row_height: f32) -> f32 {
+        // Batocera: where the mouse left the rows
+        if let Some(camera) = self.bato.as_ref().and_then(|b| b.camera_override) {
+            return camera;
+        }
         let height = self.base.size().y;
         let total_height = row_height * self.size() as f32;
         let cursor = self.list.cursor;
@@ -1396,6 +1415,10 @@ impl<T: 'static> IListComponent for TextListComponent<T> {
         self.marquee_offset = 0;
         self.marquee_offset2 = 0;
         self.marquee_time = 0;
+        // (`updateCameraOffset`: the cursor's row is scrolled to)
+        if let Some(b) = &mut self.bato {
+            b.camera_override = None;
+        }
 
         if let Some(b) = &mut self.bato {
             if let Some(bar) = &mut b.scrollbar {
@@ -1476,6 +1499,26 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
+    }
+
+    // Batocera: the mouse (I8), see `mouse`
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        self.mouse_hit_test(x, y, parent_trans, hits)
+    }
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> Option<bool> {
+        Some(self.mouse_click(button, pressed, x, y))
+    }
+    fn on_mouse_move(&mut self, x: i32, y: i32) {
+        self.mouse_move(x, y);
+    }
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.mouse_wheel(delta)
     }
 
     /// ES quirk: `isVisible()` is not checked.
@@ -1673,6 +1716,8 @@ impl<T: 'static> GuiComponent for TextListComponent<T> {
         }
 
         self.list_update(delta_time);
+        // Batocera: a press held on a row (I8)
+        self.update_long_click(delta_time);
 
         if !self.is_scrolling() && self.size() > 0 {
             // always reset the marquee offsets

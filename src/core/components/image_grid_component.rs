@@ -35,6 +35,8 @@ use crate::core::resources::texture_resource::TextureResource;
 use crate::core::sound::Sound;
 use crate::core::theme_data::{ThemeData, ThemeElement, theme_flags};
 
+mod mouse;
+
 /// `EXTRAITEMS`: tiles added before and after the visible ones (in rows or
 /// columns) to buffer texture loading.
 pub const EXTRAITEMS: i32 = 2;
@@ -267,6 +269,8 @@ pub struct ImageGridComponent<T> {
     /// milliseconds): the selected tile plays its game's video.
     allow_video: bool,
     video_delay: f32,
+    /// Batocera's mouse (I8): a press and the tile under the pointer.
+    mouse: mouse::GridMouse,
 }
 
 impl<T: ImageGridObject + 'static> Default for ImageGridComponent<T> {
@@ -328,6 +332,7 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
             batocera_view: None,
             allow_video: false,
             video_delay: 750.0,
+            mouse: mouse::GridMouse::default(),
         }
     }
 
@@ -1093,6 +1098,23 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         }
     }
 
+    // Batocera: the mouse (I8), see `mouse`
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        self.mouse_hit_test(x, y, parent_trans, hits)
+    }
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        Some(self.mouse_click(button, pressed))
+    }
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.mouse_wheel(delta)
+    }
+
     fn update(&mut self, delta_time: i32) {
         // GuiComponent::update
         self.base.update_self(delta_time);
@@ -1100,6 +1122,8 @@ impl<T: ImageGridObject + 'static> GuiComponent for ImageGridComponent<T> {
         self.base.update_children(delta_time);
 
         self.list_update(delta_time);
+        // Batocera: a press held on a tile (I8)
+        self.update_long_click(delta_time);
 
         for tile in &mut self.tiles {
             tile.update(delta_time);

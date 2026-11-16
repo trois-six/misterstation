@@ -259,12 +259,45 @@ impl GuiComponent for ButtonComponent {
         self.base.input_children(config, input)
     }
 
+    /// Batocera's `onMouseClick` (I8): pressed and released over it, the
+    /// button is pushed.
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        if button != 1 {
+            return Some(false);
+        }
+        if pressed {
+            self.base.mouse_pressed = true;
+            crate::core::mouse::set_mouse_capture(self.id());
+        } else if self.base.mouse_pressed {
+            crate::core::mouse::release_mouse_capture();
+            self.base.mouse_pressed = false;
+            if self.base.mouse_over
+                && self.enabled
+                && let Some(f) = self.pressed_func.clone()
+            {
+                f();
+            }
+        }
+        Some(true)
+    }
+
     fn render(&mut self, parent_trans: &Transform) {
         let mut trans = *parent_trans * self.get_transform();
 
         self.r#box.render(&trans);
 
         let size = self.base.size();
+        // Batocera (I8): the button under the mouse is lighter, darker
+        // while pressed
+        if self.base.mouse_over {
+            let color = if self.base.mouse_pressed {
+                0x0000_0010
+            } else {
+                0xFFFF_FF10
+            };
+            renderer::set_matrix(&trans);
+            renderer::draw_rect(0.0, 0.0, size.x, size.y, color, color);
+        }
         let color = self.get_cur_text_color();
         if let Some(cache) = &mut self.text_cache {
             let center_offset = Vec3::new(

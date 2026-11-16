@@ -47,6 +47,8 @@ use crate::core::resources::font::Alignment;
 use crate::core::text_to_speech;
 use crate::core::window;
 
+mod mouse;
+
 const TOTAL_HORIZONTAL_PADDING_PX: i32 = 20;
 
 /// ES's separator color (Batocera's default `Text.separatorColor`).
@@ -353,6 +355,8 @@ pub struct ComponentList {
     themed: Option<ListTheme>,
 
     self_weak: Weak<RefCell<ComponentList>>,
+    /// Batocera's mouse (I8): the hover row and a press.
+    mouse: mouse::ListMouse,
 }
 
 impl ComponentList {
@@ -388,6 +392,7 @@ impl ComponentList {
                 group_separator_color,
                 themed,
                 self_weak: self_weak.clone(),
+                mouse: mouse::ListMouse::default(),
             })
         })
     }
@@ -810,6 +815,22 @@ impl ComponentList {
                         Blend::OneMinusSrcAlpha,
                     );
                 }
+                // Batocera (I8): the row under the mouse
+                if !self.read_only && i as i32 == self.mouse.hot_row {
+                    let hot = |c: u32| alpha_scaled(c, opacity * HOT_ROW_OPACITY);
+                    renderer::set_matrix(&trans);
+                    renderer::draw_rect_ex(
+                        0.0,
+                        y,
+                        size.x,
+                        height,
+                        hot(t.selector_color),
+                        hot(t.selector_gradient_color),
+                        t.selector_gradient_horizontal,
+                        Blend::SrcAlpha,
+                        Blend::OneMinusSrcAlpha,
+                    );
+                }
                 let color = if entry.data.group {
                     t.group_color
                 } else if selected {
@@ -883,6 +904,10 @@ impl ComponentList {
 
 /// `getRowHeight(const ComponentListRow&)`: returns the highest component
 /// height found in the row.
+/// The opacity of the mouse hover row (Batocera's `hotOpacity`), relative
+/// to the selector's.
+const HOT_ROW_OPACITY: f32 = 0.1;
+
 fn row_height(row: &ComponentListRow) -> f32 {
     let mut height = 0.0;
     for el in &row.elements {
@@ -1037,6 +1062,26 @@ impl GuiComponent for ComponentList {
         }
 
         self.update_camera_offset();
+    }
+
+    // Batocera: the mouse (I8), see `mouse`
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        self.mouse_hit_test(x, y, parent_trans, hits)
+    }
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, x: i32, y: i32) -> Option<bool> {
+        Some(self.mouse_click(button, pressed, x, y))
+    }
+    fn on_mouse_move(&mut self, x: i32, y: i32) {
+        self.mouse_move(x, y);
+    }
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.mouse_wheel(delta)
     }
 
     fn on_focus_lost(&mut self) {
@@ -1514,6 +1559,52 @@ mod tests {
         list.borrow_mut().add_row(&row, true);
         assert_eq!(list.borrow().get_cursor_id(), 6);
         assert!(p.borrow().focused);
+    }
+
+    /// Batocera's mouse (I8): the hover row, a click selecting a row
+    /// without scrolling and being OK on it, the wheel, a drag.
+    #[test]
+    fn the_mouse_hovers_clicks_scrolls_and_drags_rows() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::mouse::reset_for_test();
+        let (list, _probes) = list_with_rows(200.0, 100.0, &[40.0; 6]);
+        let list_ref: ComponentRef = list.clone();
+        let hit = |y: i32| {
+            let mut hits = crate::core::mouse::HitTest::new();
+            crate::core::mouse::hit_test_child(&list_ref, 10, y, &Transform::IDENTITY, &mut hits);
+        };
+        hit(50);
+        assert_eq!(list.borrow().mouse.hot_row, 1);
+        hit(500);
+        assert_eq!(list.borrow().mouse.hot_row, -1);
+
+        // a press selects the row under the pointer, the camera stays
+        hit(90);
+        assert!(list.borrow_mut().mouse_click(1, true, 10, 90));
+        assert_eq!(list.borrow().get_cursor_id(), 2);
+        assert_eq!(list.borrow().camera_offset(), 0.0);
+        // released on it: OK follows (deferred)
+        assert!(list.borrow_mut().mouse_click(1, false, 10, 90));
+        assert!(!crate::core::mouse::has_mouse_capture(list.borrow().id()));
+        // other buttons are not the list's
+        assert!(!list.borrow_mut().mouse_click(3, true, 10, 90));
+
+        // the wheel: one row per notch, clamped
+        assert!(list.borrow_mut().mouse_wheel(-1));
+        assert_eq!(list.borrow().get_cursor_id(), 3);
+        list.borrow_mut().mouse_wheel(10);
+        assert_eq!(list.borrow().get_cursor_id(), 0);
+
+        // a drag scrolls the rows, within the list
+        list.borrow_mut().mouse_click(1, true, 10, 90);
+        list.borrow_mut().mouse_move(10, 60);
+        assert_eq!(list.borrow().camera_offset(), 30.0);
+        list.borrow_mut().mouse_move(10, -500);
+        assert_eq!(list.borrow().camera_offset(), 140.0);
+        assert_eq!(list.borrow().mouse.hot_row, -1);
+        list.borrow_mut().mouse_click(1, false, 10, -500);
+        window::flush_deferred();
     }
 
     #[test]
