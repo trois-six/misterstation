@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-16
+* **Update**: [compositor notes](porting/mister-fpga.md) "Loading the core" and [MiSTer guide](MISTER.md): the owner's decisions (no check of the core's file before loading it, no record of a failed load across restarts), `install.sh` installs `misterstation-menu.rbf` from the release directory.
 * **Update**: [MiSTer FPGA compositor notes](porting/mister-fpga.md) "Loading the core" (the owner's decision: MiSTerStation loads its menu core by itself whenever `misterstation-menu.rbf` is next to the binary; what Main does on a menu-core load, with Main_MiSTer's lines; the retry rule; leaving; cost) and "Automatic load (to run)"; [MiSTer guide](MISTER.md): where to put the core's file and what happens; [FPGA acceleration study](research/mister-fpga-acceleration.md) §2 and §6: the install way done; [follow-ups](porting/follow-ups.md): the "does not load its menu core itself" row closed, the board test of the automatic load added.
 
 ## 2026-11-15

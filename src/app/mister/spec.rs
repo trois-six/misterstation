@@ -524,6 +524,21 @@ mod tests {
     /// build in `MS_BIN`): the pid file records the binary's path and the
     /// check reads `/proc/PID/exe`, not `comm` (which is the file name).
     #[test]
+    fn install_copies_the_menu_core_next_to_the_binary() {
+        let script = include_str!("../../../resources/mister/install.sh");
+        assert!(
+            script.contains(
+                r#"install -m 0644 "$SRC/misterstation-menu.rbf" "$MS_DIR/misterstation-menu.rbf""#
+            ),
+            "install.sh installs the menu core where MiSTerStation loads it"
+        );
+        assert!(
+            !script.contains("/media/fat/menu.rbf"),
+            "the official menu core is never written"
+        );
+    }
+
+    #[test]
     fn launcher_records_the_started_binary() {
         let script = include_str!("../../../resources/mister/misterstation.sh");
         assert!(

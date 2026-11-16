@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T08:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T08:47:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -181,10 +181,12 @@ everything.
 
 MiSTerStation's own menu core is a fork of the menu core that composes
 layers at the HDMI output (see the [FPGA acceleration study](research/mister-fpga-acceleration.md)).
-To use it, copy it as `misterstation-menu.rbf` into MiSTerStation's
+To use it, put it as `misterstation-menu.rbf` into MiSTerStation's
 folder, next to the `misterstation` binary:
-`/media/fat/misterstation/misterstation-menu.rbf`. Nothing is to
-configure, whatever the resolution:
+`/media/fat/misterstation/misterstation-menu.rbf`. `install.sh` does it
+when the release directory holds `misterstation-menu.rbf` (a release
+without it keeps the installed one). Nothing is to configure, whatever
+the resolution:
 
 * each time MiSTerStation takes the screen (at startup, back from a
   game, F9 from Main's menu) on the official menu, it asks Main to load

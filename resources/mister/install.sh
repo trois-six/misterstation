@@ -6,6 +6,8 @@
 #   resources/                 MiSTerStation resources
 #   mister/es_systems.cfg      systems for MiSTer cores
 #   mister/misterstation.sh    launcher
+#   misterstation-menu.rbf     MiSTerStation's menu core (optional; built
+#                              from the misterstation-menu repository)
 #
 # Options:
 #   --autostart   start MiSTerStation at boot (user-startup.sh)
@@ -38,6 +40,12 @@ fi
 mkdir -p "$MS_DIR" "$ES_HOME" /media/fat/Scripts
 install -m 0755 "$SRC/misterstation" "$MS_DIR/misterstation"
 [ -d "$SRC/resources" ] && cp -r "$SRC/resources" "$MS_DIR/"
+# The menu core, loaded by MiSTerStation itself (never as menu.rbf); a
+# release without it keeps the one installed.
+if [ -f "$SRC/misterstation-menu.rbf" ]; then
+	install -m 0644 "$SRC/misterstation-menu.rbf" "$MS_DIR/misterstation-menu.rbf"
+	echo "Installed the menu core ($MS_DIR/misterstation-menu.rbf)."
+fi
 
 # Keep an es_systems.cfg the user edited.
 if [ -f "$ES_HOME/es_systems.cfg" ]; then
