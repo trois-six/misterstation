@@ -3458,3 +3458,183 @@ msgstr "OPTIONS IGNORÉES PAR MAIN_MISTER"
 # machine translation, to review
 msgid "UNKNOWN TO THIS MAIN_MISTER: A TYPO, OR AN OPTION OF ANOTHER RELEASE"
 msgstr "INCONNUES DE CE MAIN_MISTER : UNE FAUTE DE FRAPPE, OU UNE OPTION D'UNE AUTRE VERSION"
+
+# machine translation, to review
+msgid "UNMOUNT ALL"
+msgstr "TOUT DÉMONTER"
+
+# machine translation, to review
+msgid "EVERY NETWORK SHARE, SET HERE OR NOT"
+msgstr "TOUS LES PARTAGES RÉSEAU, CONFIGURÉS ICI OU NON"
+
+# machine translation, to review
+msgid "DISPLAY AND YES/NO (DEFAULT)"
+msgstr "ÉCRAN ET OUI/NON (PAR DÉFAUT)"
+
+# machine translation, to review
+msgid "NO INPUT, NO OUTPUT (JUST WORKS)"
+msgstr "NI SAISIE, NI AFFICHAGE (JUST WORKS)"
+
+# machine translation, to review
+msgid "KEYBOARD AND DISPLAY"
+msgstr "CLAVIER ET ÉCRAN"
+
+# machine translation, to review
+msgid "DISPLAY ONLY"
+msgstr "ÉCRAN SEULEMENT"
+
+# machine translation, to review
+msgid "KEYBOARD ONLY"
+msgstr "CLAVIER SEULEMENT"
+
+# machine translation, to review
+msgid "PAIRING WITH {} CANCELED"
+msgstr "ASSOCIATION AVEC {} ANNULÉE"
+
+# machine translation, to review
+msgid "PAIRING AGENT"
+msgstr "AGENT D'ASSOCIATION"
+
+# machine translation, to review
+msgid "CANCEL PAIRING"
+msgstr "ANNULER L'ASSOCIATION"
+
+# machine translation, to review
+msgid "NOT REMAPPED"
+msgstr "NON REMAPPÉ"
+
+# machine translation, to review
+msgid "{} KEY REMAPPED"
+msgid_plural "{} KEYS REMAPPED"
+msgstr[0] "{} TOUCHE REMAPPÉE"
+msgstr[1] "{} TOUCHES REMAPPÉES"
+
+# machine translation, to review
+msgid "KEYBOARDS"
+msgstr "CLAVIERS"
+
+# machine translation, to review
+msgid "CONTROLLER"
+msgstr "MANETTE"
+
+# machine translation, to review
+msgid "CONNECT THE CONTROLLER TO SEE ITS MISTER FILES"
+msgstr "BRANCHEZ LA MANETTE POUR VOIR SES FICHIERS MISTER"
+
+# machine translation, to review
+msgid "ARCADE GAME BUTTONS"
+msgstr "BOUTONS DES JEUX ARCADE"
+
+# machine translation, to review
+msgid ""
+"DELETE THE {} MAPPING OF '{}'?\n"
+"THE CORE WILL FOLLOW THE MISTER MAPPING AGAIN."
+msgstr ""
+"SUPPRIMER LE MAPPAGE {} DE '{}' ?\n"
+"LE CORE SUIVRA DE NOUVEAU LE MAPPAGE MISTER."
+
+# machine translation, to review
+msgid "{} MAPPING DELETED"
+msgstr "MAPPAGE {} SUPPRIMÉ"
+
+# machine translation, to review
+msgid "DELETE ALL PER-CORE MAPPINGS"
+msgstr "SUPPRIMER TOUS LES MAPPAGES PAR CORE"
+
+# machine translation, to review
+msgid "DELETE THE MAPPING OF {} CORE FOR '{}'?"
+msgid_plural "DELETE THE MAPPINGS OF {} CORES FOR '{}'?"
+msgstr[0] "SUPPRIMER LE MAPPAGE DE {} CORE POUR '{}' ?"
+msgstr[1] "SUPPRIMER LES MAPPAGES DE {} CORES POUR '{}' ?"
+
+# machine translation, to review
+msgid "PER-CORE MAPPINGS DELETED"
+msgstr "MAPPAGES PAR CORE SUPPRIMÉS"
+
+# machine translation, to review
+msgid "NO ARCADE GAME FOUND IN _ARCADE"
+msgstr "AUCUN JEU ARCADE TROUVÉ DANS _ARCADE"
+
+# machine translation, to review
+msgid "'{}' NAMES NO BUTTONS: ITS CORE'S OWN NAMES APPLY."
+msgstr "'{}' NE NOMME AUCUN BOUTON : LES NOMS DE SON CORE S'APPLIQUENT."
+
+# machine translation, to review
+msgid "NOT MAPPED"
+msgstr "NON MAPPÉ"
+
+# machine translation, to review
+msgid "KEYBOARD REMAP"
+msgstr "REMAPPAGE DU CLAVIER"
+
+# machine translation, to review
+msgid "REMAPPED KEYS"
+msgstr "TOUCHES REMAPPÉES"
+
+# machine translation, to review
+msgid "NO KEY REMAPPED"
+msgstr "AUCUNE TOUCHE REMAPPÉE"
+
+# machine translation, to review
+msgid "REMAP A KEY"
+msgstr "REMAPPER UNE TOUCHE"
+
+# machine translation, to review
+msgid "KEY TO CHANGE"
+msgstr "TOUCHE À CHANGER"
+
+# machine translation, to review
+msgid "CLEAR ALL REMAPS"
+msgstr "EFFACER TOUS LES REMAPPAGES"
+
+# machine translation, to review
+msgid "CLEAR EVERY KEY REMAP OF '{}'?"
+msgstr "EFFACER TOUS LES REMAPPAGES DE TOUCHES DE '{}' ?"
+
+# machine translation, to review
+msgid ""
+"THE KEYBOARD REMAP COULD NOT BE SAVED:\n"
+"{}"
+msgstr ""
+"LE REMAPPAGE DU CLAVIER N'A PAS PU ÊTRE ENREGISTRÉ :\n"
+"{}"
+
+# machine translation, to review
+msgid "{} TYPES"
+msgstr "{} PRODUIT"
+
+# machine translation, to review
+msgid "NTP SERVERS"
+msgstr "SERVEURS NTP"
+
+# machine translation, to review
+msgid "/ETC/NTP.CONF IS MISSING"
+msgstr "/ETC/NTP.CONF EST ABSENT"
+
+# machine translation, to review
+msgid "ENTER AT LEAST ONE NTP SERVER"
+msgstr "SAISISSEZ AU MOINS UN SERVEUR NTP"
+
+# machine translation, to review
+msgid ""
+"INVALID NTP SERVER:\n"
+"{}"
+msgstr ""
+"SERVEUR NTP INVALIDE :\n"
+"{}"
+
+# machine translation, to review
+msgid "SAVING THE NTP SERVERS..."
+msgstr "ENREGISTREMENT DES SERVEURS NTP..."
+
+# machine translation, to review
+msgid "NTP SERVERS SAVED"
+msgstr "SERVEURS NTP ENREGISTRÉS"
+
+# machine translation, to review
+msgid ""
+"COULD NOT SAVE THE NTP SERVERS:\n"
+"{}"
+msgstr ""
+"IMPOSSIBLE D'ENREGISTRER LES SERVEURS NTP :\n"
+"{}"

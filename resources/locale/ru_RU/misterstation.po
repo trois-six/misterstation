@@ -3876,6 +3876,9 @@ msgstr "ЗАБЫТЬ ВСЕ СОПРЯЖЁННЫЕ УСТРОЙСТВА BLUETOOT
 msgid "RESET THE BLUETOOTH ADAPTER"
 msgstr "СБРОСИТЬ АДАПТЕР BLUETOOTH"
 
+msgid "EXPERT"
+msgstr "ЭКСПЕРТ"
+
 msgid "NO USB BLUETOOTH ADAPTER FOUND"
 msgstr "USB-АДАПТЕР BLUETOOTH НЕ НАЙДЕН"
 
@@ -3908,6 +3911,9 @@ msgstr "ЗАБЫТЬ '{}'?"
 msgid "NOT DEFINED"
 msgstr "НЕ ЗАДАНО"
 
+msgid "UNREADABLE"
+msgstr "НЕ ЧИТАЕТСЯ"
+
 msgid "NO CONTROLLERS DETECTED"
 msgstr "КОНТРОЛЛЕРЫ НЕ ОБНАРУЖЕНЫ"
 
@@ -3923,14 +3929,11 @@ msgstr "НАСТРОЙКА MISTERSTATION"
 msgid "CONFIGURED"
 msgstr "НАСТРОЕНО"
 
-msgid "UNREADABLE"
-msgstr "НЕ ЧИТАЕТСЯ"
+msgid "MISTER MAPPING"
+msgstr "СОПОСТАВЛЕНИЕ MISTER"
 
 msgid "NOT A MISTER INPUT DEVICE"
 msgstr "НЕ УСТРОЙСТВО ВВОДА MISTER"
-
-msgid "MISTER MAPPING"
-msgstr "СОПОСТАВЛЕНИЕ MISTER"
 
 msgid "PER-CORE MAPPINGS"
 msgstr "СОПОСТАВЛЕНИЯ ЯДЕР"
@@ -3941,15 +3944,21 @@ msgstr "НАЗНАЧИТЬ КНОПКИ"
 msgid "RESET MISTER MAPPINGS"
 msgstr "СБРОСИТЬ СОПОСТАВЛЕНИЯ MISTER"
 
-msgid "MISTER MAPPINGS RESET"
-msgstr "СОПОСТАВЛЕНИЯ MISTER СБРОШЕНЫ"
-
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
 "{}"
 msgstr ""
 "НЕ УДАЛОСЬ УДАЛИТЬ СОПОСТАВЛЕНИЯ:\n"
 "{}"
+
+msgid "MISTER MAPPINGS RESET"
+msgstr "СОПОСТАВЛЕНИЯ MISTER СБРОШЕНЫ"
+
+msgid "ACTIONS"
+msgstr "ДЕЙСТВИЯ"
+
+msgid "SAVING..."
+msgstr "СОХРАНЕНИЕ..."
 
 msgid ""
 "DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
@@ -4912,9 +4921,6 @@ msgstr "МЕНЮ И OSD"
 msgid "BOOT"
 msgstr "ЗАГРУЗКА"
 
-msgid "EXPERT"
-msgstr "ЭКСПЕРТ"
-
 msgid "LOW LATENCY"
 msgstr "НИЗКАЯ ЗАДЕРЖКА"
 
@@ -5157,6 +5163,9 @@ msgstr "WI-FI"
 
 msgid "ETHERNET SETTINGS"
 msgstr "НАСТРОЙКИ ETHERNET"
+
+msgid "NETWORK SHARES"
+msgstr "СЕТЕВЫЕ ПАПКИ"
 
 msgid "WI-FI ADAPTER"
 msgstr "АДАПТЕР WI-FI"
@@ -5495,9 +5504,6 @@ msgstr "USB-НАКОПИТЕЛЬ НЕ НАЙДЕН"
 msgid "DRIVES"
 msgstr "НАКОПИТЕЛИ"
 
-msgid "NETWORK SHARES"
-msgstr "СЕТЕВЫЕ ПАПКИ"
-
 msgid "EJECT {}?"
 msgstr "ИЗВЛЕЧЬ {}?"
 
@@ -5612,9 +5618,6 @@ msgstr "CIFS"
 msgid "NOT SUPPORTED BY THE KERNEL"
 msgstr "НЕ ПОДДЕРЖИВАЕТСЯ ЯДРОМ LINUX"
 
-msgid "ACTIONS"
-msgstr "ДЕЙСТВИЯ"
-
 msgid "MOUNT NOW"
 msgstr "СМОНТИРОВАТЬ"
 
@@ -5629,9 +5632,6 @@ msgstr "ФАЙЛ НАСТРОЕК"
 
 msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
 msgstr "CIFS_MOUNT.SH САМ МОНТИРУЕТ ИХ ПРИ ЗАГРУЗКЕ"
-
-msgid "SAVING..."
-msgstr "СОХРАНЕНИЕ..."
 
 msgid ""
 "COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n"

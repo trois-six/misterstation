@@ -3860,6 +3860,9 @@ msgstr "忘记所有已配对的蓝牙设备？"
 msgid "RESET THE BLUETOOTH ADAPTER"
 msgstr "重置蓝牙适配器"
 
+msgid "EXPERT"
+msgstr "高级"
+
 msgid "NO USB BLUETOOTH ADAPTER FOUND"
 msgstr "未找到 USB 蓝牙适配器"
 
@@ -3892,6 +3895,9 @@ msgstr "忘记“{}”？"
 msgid "NOT DEFINED"
 msgstr "未定义"
 
+msgid "UNREADABLE"
+msgstr "无法读取"
+
 msgid "NO CONTROLLERS DETECTED"
 msgstr "未检测到手柄"
 
@@ -3907,14 +3913,11 @@ msgstr "MiSTerStation 配置"
 msgid "CONFIGURED"
 msgstr "已配置"
 
-msgid "UNREADABLE"
-msgstr "无法读取"
+msgid "MISTER MAPPING"
+msgstr "MISTER 映射"
 
 msgid "NOT A MISTER INPUT DEVICE"
 msgstr "非 MISTER 输入设备"
-
-msgid "MISTER MAPPING"
-msgstr "MISTER 映射"
 
 msgid "PER-CORE MAPPINGS"
 msgstr "各核心映射"
@@ -3925,15 +3928,21 @@ msgstr "定义按键"
 msgid "RESET MISTER MAPPINGS"
 msgstr "重置 MISTER 映射"
 
-msgid "MISTER MAPPINGS RESET"
-msgstr "MISTER 映射已重置"
-
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
 "{}"
 msgstr ""
 "无法删除映射：\n"
 "{}"
+
+msgid "MISTER MAPPINGS RESET"
+msgstr "MISTER 映射已重置"
+
+msgid "ACTIONS"
+msgstr "操作"
+
+msgid "SAVING..."
+msgstr "正在保存..."
 
 msgid ""
 "DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
@@ -4890,9 +4899,6 @@ msgstr "菜单和 OSD"
 msgid "BOOT"
 msgstr "启动"
 
-msgid "EXPERT"
-msgstr "高级"
-
 msgid "LOW LATENCY"
 msgstr "低延迟"
 
@@ -5133,6 +5139,9 @@ msgstr "WI-FI"
 
 msgid "ETHERNET SETTINGS"
 msgstr "以太网设置"
+
+msgid "NETWORK SHARES"
+msgstr "网络共享"
 
 msgid "WI-FI ADAPTER"
 msgstr "WI-FI 适配器"
@@ -5469,9 +5478,6 @@ msgstr "未找到 USB 驱动器"
 msgid "DRIVES"
 msgstr "驱动器"
 
-msgid "NETWORK SHARES"
-msgstr "网络共享"
-
 msgid "EJECT {}?"
 msgstr "弹出 {}？"
 
@@ -5586,9 +5592,6 @@ msgstr "CIFS"
 msgid "NOT SUPPORTED BY THE KERNEL"
 msgstr "内核不支持"
 
-msgid "ACTIONS"
-msgstr "操作"
-
 msgid "MOUNT NOW"
 msgstr "立即挂载"
 
@@ -5603,9 +5606,6 @@ msgstr "设置文件"
 
 msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
 msgstr "CIFS_MOUNT.SH 会在开机时自行挂载"
-
-msgid "SAVING..."
-msgstr "正在保存..."
 
 msgid ""
 "COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n"

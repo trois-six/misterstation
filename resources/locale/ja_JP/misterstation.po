@@ -3873,6 +3873,9 @@ msgstr "ペアリング済みの BLUETOOTH デバイスをすべて削除しま�
 msgid "RESET THE BLUETOOTH ADAPTER"
 msgstr "BLUETOOTH アダプターをリセット"
 
+msgid "EXPERT"
+msgstr "上級者向け"
+
 msgid "NO USB BLUETOOTH ADAPTER FOUND"
 msgstr "USB BLUETOOTH アダプターが見つかりません"
 
@@ -3905,6 +3908,9 @@ msgstr "'{}' を削除しますか？"
 msgid "NOT DEFINED"
 msgstr "未定義"
 
+msgid "UNREADABLE"
+msgstr "読み取り不可"
+
 msgid "NO CONTROLLERS DETECTED"
 msgstr "コントローラーが検出されません"
 
@@ -3920,14 +3926,11 @@ msgstr "MISTERSTATION のボタン設定"
 msgid "CONFIGURED"
 msgstr "設定済み"
 
-msgid "UNREADABLE"
-msgstr "読み取り不可"
+msgid "MISTER MAPPING"
+msgstr "MISTER ボタン設定"
 
 msgid "NOT A MISTER INPUT DEVICE"
 msgstr "MISTER の入力デバイスではありません"
-
-msgid "MISTER MAPPING"
-msgstr "MISTER ボタン設定"
 
 msgid "PER-CORE MAPPINGS"
 msgstr "コア別ボタン設定"
@@ -3938,15 +3941,21 @@ msgstr "ボタンを割り当て"
 msgid "RESET MISTER MAPPINGS"
 msgstr "MISTER ボタン設定をリセット"
 
-msgid "MISTER MAPPINGS RESET"
-msgstr "MISTER ボタン設定をリセットしました"
-
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
 "{}"
 msgstr ""
 "ボタン設定を削除できませんでした:\n"
 "{}"
+
+msgid "MISTER MAPPINGS RESET"
+msgstr "MISTER ボタン設定をリセットしました"
+
+msgid "ACTIONS"
+msgstr "操作"
+
+msgid "SAVING..."
+msgstr "保存中..."
 
 msgid ""
 "DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
@@ -4903,9 +4912,6 @@ msgstr "メニューと OSD"
 msgid "BOOT"
 msgstr "起動"
 
-msgid "EXPERT"
-msgstr "上級者向け"
-
 msgid "LOW LATENCY"
 msgstr "低遅延"
 
@@ -5146,6 +5152,9 @@ msgstr "WI-FI"
 
 msgid "ETHERNET SETTINGS"
 msgstr "イーサネット設定"
+
+msgid "NETWORK SHARES"
+msgstr "ネットワーク共有"
 
 msgid "WI-FI ADAPTER"
 msgstr "WI-FI アダプター"
@@ -5482,9 +5491,6 @@ msgstr "USB ドライブが見つかりません"
 msgid "DRIVES"
 msgstr "ドライブ"
 
-msgid "NETWORK SHARES"
-msgstr "ネットワーク共有"
-
 msgid "EJECT {}?"
 msgstr "{} を取り出しますか？"
 
@@ -5599,9 +5605,6 @@ msgstr "CIFS"
 msgid "NOT SUPPORTED BY THE KERNEL"
 msgstr "カーネルが対応していません"
 
-msgid "ACTIONS"
-msgstr "操作"
-
 msgid "MOUNT NOW"
 msgstr "今すぐマウント"
 
@@ -5616,9 +5619,6 @@ msgstr "設定ファイル"
 
 msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
 msgstr "起動時は CIFS_MOUNT.SH 自身がマウントします"
-
-msgid "SAVING..."
-msgstr "保存中..."
 
 msgid ""
 "COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n"

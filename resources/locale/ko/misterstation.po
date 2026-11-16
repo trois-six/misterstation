@@ -3856,6 +3856,9 @@ msgstr "페어링된 블루투스 장치를 모두 제거할까요?"
 msgid "RESET THE BLUETOOTH ADAPTER"
 msgstr "블루투스 어댑터 재설정"
 
+msgid "EXPERT"
+msgstr "고급"
+
 msgid "NO USB BLUETOOTH ADAPTER FOUND"
 msgstr "USB 블루투스 어댑터를 찾을 수 없음"
 
@@ -3888,6 +3891,9 @@ msgstr "'{}'을(를) 제거할까요?"
 msgid "NOT DEFINED"
 msgstr "정의되지 않음"
 
+msgid "UNREADABLE"
+msgstr "읽을 수 없음"
+
 msgid "NO CONTROLLERS DETECTED"
 msgstr "감지된 컨트롤러 없음"
 
@@ -3903,14 +3909,11 @@ msgstr "MISTERSTATION 구성"
 msgid "CONFIGURED"
 msgstr "설정됨"
 
-msgid "UNREADABLE"
-msgstr "읽을 수 없음"
+msgid "MISTER MAPPING"
+msgstr "MISTER 매핑"
 
 msgid "NOT A MISTER INPUT DEVICE"
 msgstr "MISTER 입력 장치가 아님"
-
-msgid "MISTER MAPPING"
-msgstr "MISTER 매핑"
 
 msgid "PER-CORE MAPPINGS"
 msgstr "코어별 매핑"
@@ -3921,15 +3924,21 @@ msgstr "버튼 정의"
 msgid "RESET MISTER MAPPINGS"
 msgstr "MISTER 매핑 재설정"
 
-msgid "MISTER MAPPINGS RESET"
-msgstr "MISTER 매핑 재설정됨"
-
 msgid ""
 "THE MAPPINGS COULD NOT BE DELETED:\n"
 "{}"
 msgstr ""
 "매핑을 삭제할 수 없음:\n"
 "{}"
+
+msgid "MISTER MAPPINGS RESET"
+msgstr "MISTER 매핑 재설정됨"
+
+msgid "ACTIONS"
+msgstr "작업"
+
+msgid "SAVING..."
+msgstr "저장 중..."
 
 msgid ""
 "DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
@@ -4886,9 +4895,6 @@ msgstr "메뉴 및 OSD"
 msgid "BOOT"
 msgstr "부팅"
 
-msgid "EXPERT"
-msgstr "고급"
-
 msgid "LOW LATENCY"
 msgstr "저지연"
 
@@ -5129,6 +5135,9 @@ msgstr "WI-FI"
 
 msgid "ETHERNET SETTINGS"
 msgstr "이더넷 설정"
+
+msgid "NETWORK SHARES"
+msgstr "네트워크 공유"
 
 msgid "WI-FI ADAPTER"
 msgstr "WI-FI 어댑터"
@@ -5465,9 +5474,6 @@ msgstr "USB 드라이브를 찾을 수 없음"
 msgid "DRIVES"
 msgstr "드라이브"
 
-msgid "NETWORK SHARES"
-msgstr "네트워크 공유"
-
 msgid "EJECT {}?"
 msgstr "{}을(를) 꺼낼까요?"
 
@@ -5582,9 +5588,6 @@ msgstr "CIFS"
 msgid "NOT SUPPORTED BY THE KERNEL"
 msgstr "커널에서 지원하지 않음"
 
-msgid "ACTIONS"
-msgstr "작업"
-
 msgid "MOUNT NOW"
 msgstr "지금 마운트"
 
@@ -5599,9 +5602,6 @@ msgstr "설정 파일"
 
 msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
 msgstr "CIFS_MOUNT.SH가 부팅 시 직접 마운트함"
-
-msgid "SAVING..."
-msgstr "저장 중..."
 
 msgid ""
 "COULD NOT SAVE THE NETWORK SHARE SETTINGS:\n"

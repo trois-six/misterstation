@@ -3556,6 +3556,21 @@ msgstr ""
 msgid "REBOOT TO APPLY"
 msgstr ""
 
+msgid "DISPLAY AND YES/NO (DEFAULT)"
+msgstr ""
+
+msgid "NO INPUT, NO OUTPUT (JUST WORKS)"
+msgstr ""
+
+msgid "KEYBOARD AND DISPLAY"
+msgstr ""
+
+msgid "DISPLAY ONLY"
+msgstr ""
+
+msgid "KEYBOARD ONLY"
+msgstr ""
+
 msgid ""
 "PAIR WITH '{}'?\n"
 "CHECK THAT IT SHOWS {}."
@@ -3583,6 +3598,9 @@ msgid "TYPE {} ON '{}', THEN PRESS ENTER."
 msgstr ""
 
 msgid "PAIRED WITH {}"
+msgstr ""
+
+msgid "PAIRING WITH {} CANCELED"
 msgstr ""
 
 msgid "PAIRING WITH {} FAILED ({})"
@@ -3708,6 +3726,12 @@ msgstr ""
 msgid "RESET THE BLUETOOTH ADAPTER"
 msgstr ""
 
+msgid "EXPERT"
+msgstr ""
+
+msgid "PAIRING AGENT"
+msgstr ""
+
 msgid "NO USB BLUETOOTH ADAPTER FOUND"
 msgstr ""
 
@@ -3728,6 +3752,9 @@ msgstr ""
 msgid "TRUSTED"
 msgstr ""
 
+msgid "CANCEL PAIRING"
+msgstr ""
+
 msgid "FORGET THIS DEVICE"
 msgstr ""
 
@@ -3737,10 +3764,19 @@ msgstr ""
 msgid "NOT DEFINED"
 msgstr ""
 
+msgid "UNREADABLE"
+msgstr ""
+
+msgid "NOT REMAPPED"
+msgstr ""
+
 msgid "NO CONTROLLERS DETECTED"
 msgstr ""
 
 msgid "NOT CONFIGURED"
+msgstr ""
+
+msgid "KEYBOARDS"
 msgstr ""
 
 msgid "BLUETOOTH SETTINGS"
@@ -3752,16 +3788,22 @@ msgstr ""
 msgid "CONFIGURED"
 msgstr ""
 
-msgid "UNREADABLE"
-msgstr ""
-
-msgid "NOT A MISTER INPUT DEVICE"
+msgid "CONTROLLER"
 msgstr ""
 
 msgid "MISTER MAPPING"
 msgstr ""
 
+msgid "CONNECT THE CONTROLLER TO SEE ITS MISTER FILES"
+msgstr ""
+
+msgid "NOT A MISTER INPUT DEVICE"
+msgstr ""
+
 msgid "PER-CORE MAPPINGS"
+msgstr ""
+
+msgid "ARCADE GAME BUTTONS"
 msgstr ""
 
 msgid "DEFINE BUTTONS"
@@ -3770,7 +3812,27 @@ msgstr ""
 msgid "RESET MISTER MAPPINGS"
 msgstr ""
 
-msgid "MISTER MAPPINGS RESET"
+msgid ""
+"DELETE THE {} MAPPING OF '{}'?\n"
+"THE CORE WILL FOLLOW THE MISTER MAPPING AGAIN."
+msgstr ""
+
+msgid "{} MAPPING DELETED"
+msgstr ""
+
+msgid "DELETE ALL PER-CORE MAPPINGS"
+msgstr ""
+
+msgid "PER-CORE MAPPINGS DELETED"
+msgstr ""
+
+msgid "NO ARCADE GAME FOUND IN _ARCADE"
+msgstr ""
+
+msgid "'{}' NAMES NO BUTTONS: ITS CORE'S OWN NAMES APPLY."
+msgstr ""
+
+msgid "NOT MAPPED"
 msgstr ""
 
 msgid ""
@@ -3778,12 +3840,60 @@ msgid ""
 "{}"
 msgstr ""
 
+msgid "MISTER MAPPINGS RESET"
+msgstr ""
+
+msgid "KEYBOARD REMAP"
+msgstr ""
+
+msgid "REMAPPED KEYS"
+msgstr ""
+
+msgid "NO KEY REMAPPED"
+msgstr ""
+
+msgid "ACTIONS"
+msgstr ""
+
+msgid "REMAP A KEY"
+msgstr ""
+
+msgid "KEY TO CHANGE"
+msgstr ""
+
+msgid "CLEAR ALL REMAPS"
+msgstr ""
+
+msgid "CLEAR EVERY KEY REMAP OF '{}'?"
+msgstr ""
+
+msgid "SAVING..."
+msgstr ""
+
+msgid ""
+"THE KEYBOARD REMAP COULD NOT BE SAVED:\n"
+"{}"
+msgstr ""
+
+msgid "{} TYPES"
+msgstr ""
+
+msgid "{} KEY REMAPPED"
+msgid_plural "{} KEYS REMAPPED"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid ""
 "DELETE THE {} MISTER MAPPING FILE OF '{}'?\n"
 "MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
 msgid_plural ""
 "DELETE THE {} MISTER MAPPING FILES OF '{}'?\n"
 "MAIN_MISTER WILL USE ITS DEFAULT MAPPING."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "DELETE THE MAPPING OF {} CORE FOR '{}'?"
+msgid_plural "DELETE THE MAPPINGS OF {} CORES FOR '{}'?"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -4607,6 +4717,31 @@ msgstr ""
 msgid "MAC ADDRESS"
 msgstr ""
 
+msgid "NTP SERVERS"
+msgstr ""
+
+msgid "/ETC/NTP.CONF IS MISSING"
+msgstr ""
+
+msgid "ENTER AT LEAST ONE NTP SERVER"
+msgstr ""
+
+msgid ""
+"INVALID NTP SERVER:\n"
+"{}"
+msgstr ""
+
+msgid "SAVING THE NTP SERVERS..."
+msgstr ""
+
+msgid "NTP SERVERS SAVED"
+msgstr ""
+
+msgid ""
+"COULD NOT SAVE THE NTP SERVERS:\n"
+"{}"
+msgstr ""
+
 msgid "SETTING THE TIME ZONE..."
 msgstr ""
 
@@ -4719,9 +4854,6 @@ msgid "MENU AND OSD"
 msgstr ""
 
 msgid "BOOT"
-msgstr ""
-
-msgid "EXPERT"
 msgstr ""
 
 msgid "LOW LATENCY"
@@ -4955,6 +5087,9 @@ msgid "WI-FI"
 msgstr ""
 
 msgid "ETHERNET SETTINGS"
+msgstr ""
+
+msgid "NETWORK SHARES"
 msgstr ""
 
 msgid "WI-FI ADAPTER"
@@ -5269,9 +5404,6 @@ msgstr ""
 msgid "DRIVES"
 msgstr ""
 
-msgid "NETWORK SHARES"
-msgstr ""
-
 msgid "EJECT {}?"
 msgstr ""
 
@@ -5374,13 +5506,16 @@ msgstr ""
 msgid "NOT SUPPORTED BY THE KERNEL"
 msgstr ""
 
-msgid "ACTIONS"
-msgstr ""
-
 msgid "MOUNT NOW"
 msgstr ""
 
 msgid "UNMOUNT"
+msgstr ""
+
+msgid "UNMOUNT ALL"
+msgstr ""
+
+msgid "EVERY NETWORK SHARE, SET HERE OR NOT"
 msgstr ""
 
 msgid "SCRIPTS/CIFS_MOUNT.INI, CREATED ON SAVE"
@@ -5390,9 +5525,6 @@ msgid "SETTINGS FILE"
 msgstr ""
 
 msgid "CIFS_MOUNT.SH MOUNTS THEM AT BOOT ITSELF"
-msgstr ""
-
-msgid "SAVING..."
 msgstr ""
 
 msgid ""
