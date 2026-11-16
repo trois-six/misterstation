@@ -19,7 +19,9 @@ use super::{
     AlphaRuns, Backend, Blend, DisplayList, DrawCmd, ListCmd, Pixels, Primitive, Rect, Swap,
     TextureType, Vertex, VideoKey,
 };
-use crate::core::math::{self, Vec2};
+use crate::core::math;
+#[cfg(test)]
+use crate::core::math::Vec2;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
@@ -125,8 +127,9 @@ pub struct SoftwareBackend {
     /// Frames drawn (the prepare pass's frame numbers).
     frames: u64,
     /// MiSTer's FPGA compositor ([`VideoKey`]): the dirty part of the
-    /// key drawn with the quad in white, and the moved vertices of that
-    /// pass (empty until a key is drawn; then reused frame to frame).
+    /// key drawn with the quad in white at the frame's coordinates (see
+    /// [`rasterize_area_into`]), and the quad's recolored vertices (empty
+    /// until a key is drawn; then reused frame to frame).
     key_scratch: Vec<u32>,
     key_verts: Vec<Vertex>,
     /// Tests: the band height and the repaint size drawn by two threads.
@@ -319,6 +322,8 @@ impl SoftwareBackend {
             if area.is_empty() {
                 continue;
             }
+            // the white pass at the frame's own coordinates: what it draws
+            // outside the key is the frame's pixels, bit for bit
             rasterize_area_into(
                 list,
                 area,
@@ -327,9 +332,9 @@ impl SoftwareBackend {
                 &mut self.cols,
                 &mut self.key_verts,
             );
-            let w = area.w as usize;
-            for (y, white) in self.key_scratch.chunks_exact(w).enumerate() {
-                let start = (area.y as usize + y) * width + area.x as usize;
+            let (x, w) = (area.x as usize, area.w as usize);
+            for (y, white) in self.key_scratch[x..].chunks_exact(w).enumerate() {
+                let start = (area.y as usize + y) * width + x;
                 for (b, &wp) in self.frame[start..start + w].iter_mut().zip(white) {
                     let diff =
                         |shift: u32| ((wp >> shift) & 0xFF).saturating_sub((*b >> shift) & 0xFF);
@@ -391,12 +396,13 @@ pub fn rasterize(list: &DisplayList, width: i32, height: i32) -> Vec<u32> {
     buf
 }
 
-/// Rasterizes the commands of `list` over `area` (screen pixels) on a
-/// black background: `area.w * area.h` pixels (`0xFFRRGGBB`), the first
-/// one being the screen pixel (`area.x`, `area.y`). The pixels are those
-/// [`rasterize`] gives there: the commands are moved by a whole number of
-/// pixels, which rasterizes them identically (their textures' texels
-/// brought back to RAM first, as there).
+/// Rasterizes the commands of `list` over `area` (screen pixels, at or
+/// right of and below the screen's origin) on a black background:
+/// `area.w * area.h` pixels (`0xFFRRGGBB`), the first one being the
+/// screen pixel (`area.x`, `area.y`). The pixels are those [`rasterize`]
+/// gives there, bit for bit: the commands are drawn at their screen
+/// coordinates, clipped to the area (their textures' texels brought back
+/// to RAM first, as there).
 pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
     let mut buf = Vec::new();
     rasterize_area_into(
@@ -407,45 +413,60 @@ pub fn rasterize_area(list: &DisplayList, area: Rect) -> Vec<u32> {
         &mut Columns::default(),
         &mut Vec::new(),
     );
+    // (the area's pixels follow its first column's offset)
+    buf.drain(..buf.len().min(area.x.max(0) as usize));
     buf
 }
 
-/// [`rasterize_area`] into `buf` (resized to the area), with the quad of
-/// `key` drawn in its white color (see [`VideoKey`]); `cols` and `moved`
-/// are reused buffers.
+/// Draws the commands of `list` over `area` into `buf`, black where
+/// nothing is drawn, with the quad of `key` drawn in its white color (see
+/// [`VideoKey`]). The commands keep their screen coordinates and the
+/// frame's own arithmetic, so the area's pixels are the frame's bit for
+/// bit: `buf` holds `area.x` unused pixels, then the area's `area.w *
+/// area.h` pixels row after row (a [`Target`] whose rows are indexed by
+/// the screen column, each overlapping the previous one's unused part);
+/// empty for an empty area. `cols` and `white` (the key's recolored
+/// vertices) are reused buffers.
 fn rasterize_area_into(
     list: &DisplayList,
     area: Rect,
     key: Option<VideoKey>,
     buf: &mut Vec<u32>,
     cols: &mut Columns,
-    moved: &mut Vec<Vertex>,
+    white: &mut Vec<Vertex>,
 ) {
-    let (w, h) = (area.w.max(0), area.h.max(0));
+    debug_assert!(area.x >= 0 && area.y >= 0, "area {area:?} off the screen");
+    let (x, w, h) = (area.x.max(0), area.w.max(0), area.h.max(0));
     buf.clear();
-    buf.resize((w * h) as usize, 0xFF00_0000);
     if w == 0 || h == 0 {
         return;
     }
-    let (dx, dy) = (area.x as f32, area.y as f32);
+    buf.resize((x + w * h) as usize, 0xFF00_0000);
+    let mut t = Target {
+        px: buf,
+        stride: w,
+        width: x + w,
+        top: area.y,
+        prepare: false,
+    };
     for (i, (cmd, verts)) in list.iter().enumerate() {
         let clip = cmd.clip.intersect(&area);
         if clip.is_empty() || cmd.bounds.intersect(&clip).is_empty() {
             continue;
         }
-        let white = key.filter(|k| k.cmd == i).map(|k| k.white);
-        moved.clear();
-        moved.extend(verts.iter().map(|v| Vertex {
-            pos: Vec2::new(v.pos.x - dx, v.pos.y - dy),
-            col: white.unwrap_or(v.col),
-            ..*v
-        }));
-        let local = Rect::new(clip.x - area.x, clip.y - area.y, clip.w, clip.h);
         if let Some(tex) = &cmd.texture {
             tex.ensure_texels();
         }
-        prepare(cmd, moved, local);
-        draw(&mut Target::new(buf, w), local, cmd, moved, cols);
+        let verts = match key.filter(|k| k.cmd == i) {
+            Some(k) => {
+                white.clear();
+                white.extend(verts.iter().map(|v| Vertex { col: k.white, ..*v }));
+                &white[..]
+            }
+            None => verts,
+        };
+        prepare(cmd, verts, clip);
+        draw(&mut t, clip, cmd, verts, cols);
     }
 }
 
@@ -735,6 +756,7 @@ impl<'a> Bands<'a> {
         let t = Target {
             px: band,
             stride: self.stride,
+            width: self.stride,
             top: self.top,
             prepare: false,
         };
@@ -1230,7 +1252,15 @@ fn fill(t: &mut Target<'_>, r: Rect, color: u32) {
 /// or a band of rows drawn by one thread), `stride` pixels each.
 struct Target<'a> {
     px: &'a mut [u32],
+    /// Pixels from a row to the next: pixel (`x`, `y`) is
+    /// `px[(y - top) * stride + x]`.
     stride: i32,
+    /// The pixels of a row [`row`](Self::row) gives, from the screen's
+    /// column 0: `stride` for the frame's rows. More for the rows of an
+    /// area that does not start at column 0 ([`rasterize_area_into`]):
+    /// a row then overlaps the end of the previous one, where nothing is
+    /// drawn (drawing stays in its clip, inside the area).
+    width: i32,
     /// The frame row of `px`'s first row.
     top: i32,
     /// Nothing is drawn: the mip levels the commands sample are built
@@ -1244,16 +1274,17 @@ impl<'a> Target<'a> {
         Self {
             px,
             stride,
+            width: stride,
             top: 0,
             prepare: false,
         }
     }
 
-    /// The pixels of frame row `y`.
+    /// The pixels of frame row `y`, indexed by the column.
     #[inline(always)]
     fn row(&mut self, y: i32) -> &mut [u32] {
         let start = ((y - self.top) * self.stride) as usize;
-        &mut self.px[start..start + self.stride as usize]
+        &mut self.px[start..start + self.width as usize]
     }
 }
 
@@ -1269,6 +1300,7 @@ fn prepare(cmd: &ListCmd, v: &[Vertex], clip: Rect) {
     let mut t = Target {
         px: &mut [],
         stride: 0,
+        width: 0,
         top: 0,
         prepare: true,
     };
@@ -3040,6 +3072,59 @@ mod tests {
         renderer::swap_buffers();
         assert_eq!(raw(6, 4), 0xFF20_4060);
         assert_eq!(raw(16, 4), 0xFF20_4060);
+    }
+
+    #[test]
+    fn a_video_key_under_scaled_images_keeps_them_opaque() {
+        // the key's white pass draws what the frame draws, bit for bit: an
+        // opaque image scaled over the key (fractional edges outside the
+        // key's area) hides the video in every pixel (a texel sampled
+        // differently by the two passes would let it show through)
+        let (w, h) = (1024, 4);
+        let mut rng = Rng(0x5EED_0002);
+        let texels: Vec<u8> = (0..800 * 2)
+            .flat_map(|_| {
+                let c = rng.next().to_le_bytes();
+                [c[0], c[1], c[2], 255]
+            })
+            .collect();
+        let frac = |rng: &mut Rng| (rng.next() % 1_000_000) as f32 / 1_000_000.0;
+        // (each over the whole key, its edges outside it)
+        let mut quads = vec![(236.897_93, 992.920_7)];
+        for _ in 0..300 {
+            let x0 = 100.0 + 500.0 * frac(&mut rng);
+            quads.push((x0, 850.0 + 170.0 * frac(&mut rng)));
+        }
+        for (linear, (x0, x1)) in quads.into_iter().enumerate() {
+            let probe = setup(w, h);
+            let tex = Texture::new(
+                TextureType::Rgba,
+                linear % 2 == 1,
+                false,
+                800,
+                2,
+                Some(&texels),
+            );
+            fill(0.0, 0.0, w as f32, h as f32, 0x204060FF);
+            key(640.0, 0.0, 200.0, h as f32, 0xFFFFFFFF);
+            renderer::bind_texture(Some(&tex));
+            let col = 0xFFFF_FFFF;
+            renderer::draw_triangle_strips(&[
+                Vertex::new(Vec2::new(x0, 0.0), Vec2::new(0.0, 0.0), col),
+                Vertex::new(Vec2::new(x0, h as f32), Vec2::new(0.0, 1.0), col),
+                Vertex::new(Vec2::new(x1, 0.0), Vec2::new(1.0, 0.0), col),
+                Vertex::new(Vec2::new(x1, h as f32), Vec2::new(1.0, 1.0), col),
+            ]);
+            renderer::bind_texture(None);
+            renderer::swap_buffers();
+            let frame = probe.frame.borrow();
+            for y in 0..h {
+                for x in 640..840 {
+                    let px = frame[(y * w + x) as usize];
+                    assert_eq!(px >> 24, 0xFF, "{x0} {x1}: ({x}, {y}) {px:#010x}");
+                }
+            }
+        }
     }
 
     #[test]
