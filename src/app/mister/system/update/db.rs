@@ -470,11 +470,11 @@ pub fn check_file_no_url(path: &str, desc: &Json, db_id: &str) -> Result<(), DbE
     if desc.get("size").and_then(Json::as_i64).is_none() {
         return Err(e("File needs a valid size."));
     }
-    // Downloader bug fixed: see `PathPkg::temp_path`
+    // Downloader bug fixed: see `paths::is_aux_name`
     for field in ["tmp", "backup"] {
         match desc.get(field) {
             None => {}
-            Some(Json::Str(name)) if super::paths::is_sibling_name(name) => {}
+            Some(Json::Str(name)) if super::paths::is_aux_name(db_id, path, name) => {}
             Some(_) => return Err(e(&format!("File needs a valid {field}."))),
         }
     }
@@ -760,6 +760,39 @@ mod tests {
         };
         let ok = entry(r#", "tmp": "MiSTer.new", "backup": ".MiSTer.old""#);
         assert!(check_file_no_url("MiSTer", &ok, "distribution_mister").is_ok());
+        let ok = entry(r#", "tmp": "x.sh.new", "backup": ".x.sh.old""#);
+        assert!(check_file_no_url("Scripts/x.sh", &ok, "x").is_ok());
+        // a top-level entry of another database naming protected files
+        // next to it (SEC-1)
+        for bad in [
+            r#", "backup": "MiSTer""#,
+            r#", "tmp": "MiSTer""#,
+            r#", "backup": "menu.rbf""#,
+            r#", "backup": "MiSTer.ini""#,
+            r#", "tmp": "downloader.ini""#,
+            r#", "backup": "evil.bin""#,
+            r#", "backup": "evil.binx""#,
+            r#", "backup": "evil.bin.""#,
+        ] {
+            assert!(
+                check_file_no_url("evil.bin", &entry(bad), "x").is_err(),
+                "{bad}"
+            );
+        }
+        // names made from the entry's but refused to the database
+        for (path, bad) in [
+            ("MiSTer_alt_1", r#", "backup": "MiSTer_alt_1.ini""#),
+            ("menu", r#", "backup": "menu.rbf""#),
+            ("downloader_x", r#", "tmp": "downloader_x.ini""#),
+            ("evil", r#", "backup": ".evil.old""#),
+            ("Scripts/update", r#", "backup": "update.sh""#),
+            ("MiSTer", r#", "tmp": "MiSTer.new""#),
+        ] {
+            assert!(check_file_no_url(path, &entry(bad), "x").is_err(), "{bad}");
+        }
+        // Distribution's exception is for `MiSTer.new` and `.MiSTer.old`
+        let ini = entry(r#", "backup": "MiSTer.ini""#);
+        assert!(check_file_no_url("MiSTer", &ini, "distribution_mister").is_err());
         for bad in [
             r#", "tmp": "linux/zImage_dtb""#,
             r#", "backup": "linux/user-startup.sh""#,

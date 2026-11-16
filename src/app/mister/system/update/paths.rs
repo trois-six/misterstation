@@ -136,7 +136,7 @@ impl PathPkg {
     /// always goes through the temporary name here, so a partial download
     /// never has the final name.
     pub fn temp_path(&self) -> String {
-        match self.desc.str_of("tmp").filter(|t| is_sibling_name(t)) {
+        match self.desc.str_of("tmp").filter(|t| self.is_aux_name(t)) {
             Some(tmp) => self.sibling(tmp),
             None => format!("{}{SUFFIX_IN_PROGRESS}", self.full_path()),
         }
@@ -145,8 +145,20 @@ impl PathPkg {
     /// The entry's `backup` (`.MiSTer.old`), where the replaced file is
     /// copied.
     pub fn backup_path(&self) -> Option<String> {
-        let b = self.desc.str_of("backup").filter(|b| is_sibling_name(b))?;
+        let b = self.desc.str_of("backup").filter(|b| self.is_aux_name(b))?;
         Some(self.sibling(b))
+    }
+
+    /// [`is_aux_name`] under the rules of the most trusted database: the
+    /// entry's own database was checked with the entry
+    /// ([`db::check_file_no_url`]); this keeps a name that did not go
+    /// through that check from naming another file.
+    fn is_aux_name(&self, name: &str) -> bool {
+        is_aux_name(
+            super::config::DISTRIBUTION_MISTER_DB_ID,
+            &self.rel_path,
+            name,
+        )
     }
 
     /// `name` in the entry's folder.
@@ -154,8 +166,8 @@ impl PathPkg {
     /// Downloader bug fixed: `tmp` and `backup` were paths relative to the
     /// drive, unchecked, so a database could have any file truncated and
     /// deleted (`tmp`, on a hash mismatch) or replaced by the file it
-    /// updates (`backup`), `linux/` and `../` included. They are now bare
-    /// file names next to the entry ([`is_sibling_name`]), which is where
+    /// updates (`backup`), `linux/` and `../` included. They are now
+    /// file names next to the entry, made from its own ([`is_aux_name`]), which is where
     /// Distribution's (`MiSTer.new` and `.MiSTer.old` for the top-level
     /// `MiSTer`) always were.
     fn sibling(&self, name: &str) -> String {
@@ -177,6 +189,50 @@ impl PathPkg {
 /// not `.` or `..`, no `/`, `\` or NUL.
 pub fn is_sibling_name(name: &str) -> bool {
     !name.is_empty() && name != "." && name != ".." && !name.contains(['/', '\\', '\0'])
+}
+
+/// Whether `name` may be the `tmp` or `backup` of the entry `rel_path` of
+/// database `db_id`:
+///
+/// * a bare file name ([`is_sibling_name`]);
+/// * made from the entry's own file name: `<file>.<suffix>` or
+///   `.<file>.<suffix>`, as Distribution's `MiSTer.new` and `.MiSTer.old`
+///   are for `MiSTer`;
+/// * a path where the database may install a file
+///   ([`db::validate_path`]), except Distribution's `MiSTer.new` and
+///   `.MiSTer.old` for its own `MiSTer` (`MiSTer.new` is refused to every
+///   database as an entry, and no entry may start with `.` at the top).
+///
+/// Downloader bug fixed: a bare file name could still be any file next to
+/// the entry, so a top-level entry of a third-party database could name
+/// `MiSTer`, `menu.rbf`, `MiSTer.ini` or `downloader.ini` as its `backup`
+/// (the file it updates then copied over that one) or its `tmp` (deleted
+/// after a failed download). A database's `tmp` and `backup` now only
+/// reach files it could install itself.
+pub fn is_aux_name(db_id: &str, rel_path: &str, name: &str) -> bool {
+    if !is_sibling_name(name) {
+        return false;
+    }
+    let (dir, file) = match rel_path.rfind('/') {
+        Some(i) => (&rel_path[..=i], &rel_path[i + 1..]),
+        None => ("", rel_path),
+    };
+    let own = !file.is_empty()
+        && name
+            .strip_prefix('.')
+            .unwrap_or(name)
+            .strip_prefix(file)
+            .and_then(|rest| rest.strip_prefix('.'))
+            .is_some_and(|suffix| !suffix.is_empty());
+    if !own {
+        return false;
+    }
+    if db::validate_path(db_id, &format!("{dir}{name}")).is_ok() {
+        return true;
+    }
+    db_id == super::config::DISTRIBUTION_MISTER_DB_ID
+        && rel_path.eq_ignore_ascii_case("MiSTer")
+        && (name.eq_ignore_ascii_case("MiSTer.new") || name.eq_ignore_ascii_case(".MiSTer.old"))
 }
 
 /// The connected external drives (Downloader's
@@ -662,13 +718,44 @@ mod tests {
         let c = cfg(StoragePriority::Off);
         let is_dir = |_: &str| false;
         let mut t = TargetPaths::new(&c, &[], &is_dir);
-        let d = parse(br#"{"tmp": "a.new", "backup": ".a.old"}"#).unwrap();
+        let d = parse(br#"{"tmp": "a.sh.new", "backup": ".a.sh.old"}"#).unwrap();
         let (p, _) = t.package("Scripts/a.sh", d, false);
-        assert_eq!(p.temp_path(), "/media/fat/Scripts/a.new");
+        assert_eq!(p.temp_path(), "/media/fat/Scripts/a.sh.new");
         assert_eq!(
             p.backup_path().as_deref(),
-            Some("/media/fat/Scripts/.a.old")
+            Some("/media/fat/Scripts/.a.sh.old")
         );
+        // a name not made from the entry's, or one no database may
+        // install, is ignored (SEC-1)
+        let d = parse(br#"{"tmp": "a.new", "backup": "update.sh"}"#).unwrap();
+        let (p, _) = t.package("Scripts/a.sh", d, false);
+        assert_eq!(
+            p.temp_path(),
+            "/media/fat/Scripts/a.sh._downloader_in_progress"
+        );
+        assert_eq!(p.backup_path(), None);
+        let d = parse(br#"{"tmp": "MiSTer", "backup": "MiSTer.ini"}"#).unwrap();
+        let (p, _) = t.package("MiSTer.bin", d.clone(), false);
+        assert_eq!(
+            p.temp_path(),
+            "/media/fat/MiSTer.bin._downloader_in_progress"
+        );
+        assert_eq!(p.backup_path(), None);
+        let (p, _) = t.package("MiSTer", d, false);
+        assert_eq!(p.backup_path(), None);
+        assert!(is_aux_name("x", "evil.bin", "evil.bin.old"));
+        assert!(!is_aux_name("x", "evil.bin", ".evil.bin.old"));
+        assert!(is_aux_name("x", "a/evil.bin", ".evil.bin.old"));
+        for bad in [
+            "MiSTer",
+            "menu.rbf",
+            "MiSTer.ini",
+            "downloader.ini",
+            "evil.bin",
+        ] {
+            assert!(!is_aux_name("x", "evil.bin", bad), "{bad}");
+        }
+        assert!(!is_aux_name("x", "", ".old"));
         // anything else than a file name is ignored
         let d = parse(br#"{"tmp": "linux/zImage_dtb", "backup": "../../etc/shadow"}"#).unwrap();
         let (p, _) = t.package("Scripts/a.sh", d, false);
