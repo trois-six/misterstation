@@ -1671,7 +1671,11 @@ fn with_sampler(
         // thread, which is drawing now. A shared view of the vector,
         // without its borrow flag, is a read of memory no one writes.
         let mips = unsafe { &*tex.mips.as_ptr() };
-        debug_assert!(!mips.is_empty(), "mip levels not prepared");
+        // (a 1x1 texture has no level below its base)
+        debug_assert!(
+            !mips.is_empty() || (tex.width <= 1 && tex.height <= 1),
+            "mip levels not prepared"
+        );
         if let Some(level) = mips.get(wanted - 1).or(mips.last()) {
             let s = Sampler {
                 texels: Texels::Rgba(&level.pixels),
@@ -2079,14 +2083,6 @@ fn argb(c: [u32; 4]) -> u32 {
     c[3] << 24 | c[0] << 16 | c[1] << 8 | c[2]
 }
 
-/// The texel column of each pixel of a quad's row: the same for every
-/// row, so computed once per quad (the wrapping of a tiled texture, a
-/// division on the Cortex-A9, is then paid once per column instead of once
-/// per pixel). Kept by the backend: at most a screen row of `u32`s (two
-/// for a `GL_LINEAR` quad, see [`fill_linear`](Self::fill_linear)), plus,
-/// for a `GL_LINEAR` quad, a screen row each of weights, of the two texel
-/// rows filtered along the row ([`filter_row`](Self::filter_row)) and of
-/// scratch texels.
 /// How the texel columns of a quad's row ([`Columns::fill`]) follow each
 /// other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -2101,6 +2097,14 @@ enum Layout {
     Gather,
 }
 
+/// The texel column of each pixel of a quad's row: the same for every
+/// row, so computed once per quad (the wrapping of a tiled texture, a
+/// division on the Cortex-A9, is then paid once per column instead of once
+/// per pixel). Kept by the backend: at most a screen row of `u32`s (two
+/// for a `GL_LINEAR` quad, see [`fill_linear`](Self::fill_linear)), plus,
+/// for a `GL_LINEAR` quad, a screen row each of weights, of the two texel
+/// rows filtered along the row ([`filter_row`](Self::filter_row)) and of
+/// scratch texels.
 #[derive(Default)]
 struct Columns {
     /// The texels of the pixel row being drawn (gathered, tinted).
@@ -3268,6 +3272,36 @@ mod tests {
         renderer::draw_triangle_strips(&v);
         renderer::swap_buffers();
         (texels, p)
+    }
+
+    /// Q-10: a 1x1 texture drawn under half a pixel wide is minified, but
+    /// has no level below its base: it is sampled at its base (a debug
+    /// assertion fired there).
+    #[test]
+    fn a_minified_1x1_texture_samples_its_base() {
+        let p = setup(4, 4);
+        let tex = Texture::new(
+            TextureType::Rgba,
+            true,
+            false,
+            1,
+            1,
+            Some(&[0x12, 0x34, 0x56, 0xFF]),
+        );
+        renderer::bind_texture(Some(&tex));
+        // 0.4 pixels wide over the first column's centers
+        let (x0, x1) = (0.3, 0.7);
+        let v = [
+            Vertex::new(Vec2::new(x0, 0.0), Vec2::new(0.0, 0.0), 0xFFFFFFFF),
+            Vertex::new(Vec2::new(x0, 4.0), Vec2::new(0.0, 1.0), 0xFFFFFFFF),
+            Vertex::new(Vec2::new(x1, 0.0), Vec2::new(1.0, 0.0), 0xFFFFFFFF),
+            Vertex::new(Vec2::new(x1, 4.0), Vec2::new(1.0, 1.0), 0xFFFFFFFF),
+        ];
+        assert!(tex.mip_wanted(1.0 / (x1 - x0)) > 0, "minified");
+        renderer::draw_triangle_strips(&v);
+        renderer::swap_buffers();
+        assert_eq!(p.px(0, 1), 0x123456);
+        assert_eq!(p.px(1, 1), 0);
     }
 
     /// `GL_LINEAR` with exact weights, clamped to the edges, as `0xRRGGBB`
