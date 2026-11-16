@@ -158,7 +158,6 @@ struct VolumeControl {
     mister: Option<MisterVolume>,
     /// When the last command was sent to Main_MiSTer.
     mister_sent_at: Option<Instant>,
-    original_volume: i32,
     internal_volume: i32,
     /// [`watch_changes`]: the changes made outside are watched.
     watch_wanted: bool,
@@ -346,11 +345,6 @@ fn read_mister_volume(path: &std::path::Path) -> MisterVolume {
     MisterVolume::from_vol_att(vol_att)
 }
 
-/// The system volume at startup (`originalVolume`; ES never restores it).
-pub fn original_volume() -> i32 {
-    with(|vc| vc.original_volume)
-}
-
 /// `rawVolume -> 0-100` of `getVolume`.
 pub fn raw_to_percent(raw_volume: i64, min_volume: i64, max_volume: i64) -> i32 {
     let mut volume = 0;
@@ -392,7 +386,6 @@ impl VolumeControl {
             mixer_index: 0,
             mister: None,
             mister_sent_at: None,
-            original_volume: 0,
             internal_volume: 0,
             watch_wanted: false,
             #[cfg(target_os = "linux")]
@@ -400,8 +393,8 @@ impl VolumeControl {
         };
         vc.init();
 
-        //get original volume levels for system
-        vc.original_volume = vc.get_volume();
+        // ES reads the volume here into `originalVolume`, which nothing
+        // reads again (ES never restores it): not kept
         vc
     }
 
@@ -776,7 +769,6 @@ mod tests {
             mixer_index: 0,
             mister: None,
             mister_sent_at: None,
-            original_volume: 0,
             internal_volume: 0,
             watch_wanted: false,
             watch: None,

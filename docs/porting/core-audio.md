@@ -4,7 +4,7 @@ title: Audio (AudioManager, Sound, output backends, VolumeControl, background mu
 description: How ES's AudioManager, Sound and VolumeControl and the SDL2 audio functions they rely on map to MiSTerStation, including the SDL, ALSA, MiSTer and null output backends, and Batocera's background music, favorite songs and sound menus.
 tags: [porting, es-core, es-app, audio, sdl, alsa, mister, batocera, music]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T21:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: b-audio-manager, resource: https://github.com/batocera-linux/batocera-emulationstation/blob/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52/es-core/src/AudioManager.cpp, title: Batocera AudioManager.cpp }
@@ -85,7 +85,7 @@ and ALSA is reached through the kernel ioctls.
 | `getPosition` / `setPosition` / `getLength` / `getLengthMS` | same names, bytes / ms |
 | `VolumeControl::getInstance()->getVolume()` / `setVolume(v)` / `init()` / `deinit()` | `volume_control::get_volume()` / `set_volume(v)` / `init()` / `deinit()` |
 
-Additions: `volume_control::{get_instance, original_volume, watch_changes, raw_to_percent,
+Additions: `volume_control::{get_instance, watch_changes, raw_to_percent,
 percent_to_raw, MisterVolume}`, `Sound::path`, `audio::set_device_factory`
 (tests, or a front end bringing its own output).
 
@@ -592,6 +592,9 @@ Marked `// ES bug fixed:` in the code.
   init failing, sounds never finishing): sounds advance and end silently.
 * The WAV data buffer grows with what can be read instead of being
   allocated at the declared chunk size.
+* `VolumeControl::originalVolume`, which `init` fills and nothing reads
+  (ES never restores it), is not kept (removed with its unused accessor,
+  2026-11-16).
 
 ## Verification
 

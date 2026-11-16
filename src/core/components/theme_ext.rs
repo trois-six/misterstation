@@ -640,21 +640,6 @@ pub fn is_storyboard_running<C: Themed + ?Sized>(c: &C, name: &str) -> bool {
         .is_some_and(|a| a.is_running() && (name.is_empty() || a.name() == name))
 }
 
-/// Selects and starts the storyboard of `event` on a component (an item
-/// template row or a detail panel component getting `activate`, `open`,
-/// `scroll`...); false when it has none.
-pub fn play_storyboard(comp: &ComponentRef, event: &str) -> bool {
-    let mut c = comp.borrow_mut();
-    let Some(t) = as_themed(&mut *c) else {
-        return false;
-    };
-    if !select_storyboard(t, event) {
-        return false;
-    }
-    start_storyboard(t);
-    true
-}
-
 fn restore_animator<C: Themed + ?Sized>(c: &mut C, animator: Box<StoryboardAnimator>) {
     if let Some(ext) = c.theme_ext_slot().as_mut()
         && ext.animator.is_none()
@@ -1065,7 +1050,8 @@ impl BoundComponents {
 /// Instantiates an `<itemTemplate>` (a `control` tree) as a container of
 /// size `size` whose children are the template's elements, for one item
 /// of a list, grid or carousel. Bind it with [`update_bindings`] and play
-/// its `activate` / `deactivate` storyboards with [`play_storyboard`].
+/// its `activate` / `deactivate` storyboards with
+/// [`handle_template_storyboard`].
 pub fn instantiate_template(
     theme: &Rc<ThemeData>,
     template: &ThemeElement,

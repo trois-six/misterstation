@@ -42,6 +42,9 @@ pub enum ScriptId {
     Resolution,
     BiosInformation,
     Netplay,
+    /// Kept for `isScriptingSupported` parity: Kodi itself is not ported
+    /// (not in Batocera 43.1's build, see
+    /// `docs/porting/batocera-installation.md`, "Not ported: Kodi").
     Kodi,
     GameSettings,
     Decorations,
