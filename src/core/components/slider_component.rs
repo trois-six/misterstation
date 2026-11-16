@@ -54,6 +54,11 @@ pub struct SliderComponent {
     color: u32,
     /// The knob is tinted with `color` (a `batocera` menu theme).
     tint_knob: bool,
+    /// Batocera's mouse (I8): `mScreenX`, the slider's left edge on the
+    /// screen when last hit-tested, and `mIsKnobHot`, the knob under the
+    /// pointer.
+    screen_x: f32,
+    knob_hot: bool,
 }
 
 impl SliderComponent {
@@ -79,6 +84,8 @@ impl SliderComponent {
             value_cache: None,
             color: 0x777777FF,
             tint_knob: false,
+            screen_x: -1.0,
+            knob_hot: false,
         };
 
         let theme = menu_theme();
@@ -177,6 +184,71 @@ impl GuiComponent for SliderComponent {
     }
     fn base_mut(&mut self) -> &mut GuiComponentBase {
         &mut self.base
+    }
+
+    /// Batocera's `SliderComponent::hitTest` (I8): only the knob is hit.
+    ///
+    /// Batocera bug fixed: `mIsKnobHot` was never cleared, so a slider
+    /// whose knob was once under the pointer was taken for hot ever after;
+    /// it follows the pointer.
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        let trans = *parent_trans * self.get_transform();
+        self.screen_x = trans.translation().x;
+        let knob_trans = trans * self.knob.get_transform();
+        self.knob_hot = x != -1
+            && y != -1
+            && crate::core::mouse::screen_rect(&knob_trans, self.knob.get_size()).contains(x, y);
+        if self.knob_hot {
+            hits.push_self();
+        }
+        self.knob_hot
+    }
+
+    /// Batocera's `onMouseClick`: a press on the knob takes the mouse
+    /// until the release.
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        use crate::core::mouse;
+        if button != 1 {
+            return Some(false);
+        }
+        if pressed {
+            if self.knob_hot {
+                mouse::set_mouse_capture(self.id());
+            }
+        } else if mouse::has_mouse_capture(self.id()) {
+            mouse::release_mouse_capture();
+        }
+        Some(mouse::has_mouse_capture(self.id()))
+    }
+
+    /// Batocera's `onMouseMove`: the knob dragged sets the value from the
+    /// pointer's place along the line.
+    ///
+    /// Batocera bug fixed: the value was `min + t * max`, past the range
+    /// for a slider not starting at 0 (clamped to `max` before the line's
+    /// end); it is `min + t * (max - min)`.
+    fn on_mouse_move(&mut self, x: i32, _y: i32) {
+        if !crate::core::mouse::has_mouse_capture(self.id()) {
+            return;
+        }
+        let line_length = self.base.size().x
+            - self.knob.get_size().x
+            - self
+                .value_cache
+                .as_ref()
+                .map_or(0.0, |c| c.metrics.size.x + 4.0);
+        if line_length == 0.0 {
+            return;
+        }
+        let pos = (x as f32 - self.screen_x).clamp(0.0, line_length.max(0.0)) as i32;
+        let t = pos as f32 / line_length;
+        self.set_value(self.min + t * (self.max - self.min));
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
@@ -317,6 +389,38 @@ mod tests {
         c.map_input("left", key(SDLK_LEFT, 1));
         c.map_input("right", key(SDLK_RIGHT, 1));
         c
+    }
+
+    /// Batocera's mouse (I8): the knob is the only part hit; dragged, it
+    /// sets the value along the line (from the minimum: Batocera bug
+    /// fixed).
+    #[test]
+    fn the_knob_is_dragged_along_the_line() {
+        let _lock = crate::core::test_lock::lock();
+        crate::core::components::test_util::screen();
+        crate::core::mouse::reset_for_test();
+        let mut s = SliderComponent::new(10.0, 20.0, 1.0, "");
+        s.set_size(110.0, 10.0);
+        s.knob.set_size(10.0, 10.0);
+        s.set_value(15.0);
+        let knob_x = s.knob.get_position().x as i32;
+        let mut hits = crate::core::mouse::HitTest::new();
+        // off the knob: nothing
+        assert!(!s.hit_test(knob_x + 30, 5, &Transform::IDENTITY, &mut hits));
+        assert_eq!(s.on_mouse_click(1, true, knob_x + 30, 5), Some(false));
+        // on it: the press takes the mouse
+        assert!(s.hit_test(knob_x, 5, &Transform::IDENTITY, &mut hits));
+        assert_eq!(s.on_mouse_click(1, true, knob_x, 5), Some(true));
+        s.on_mouse_move(0, 5);
+        assert_eq!(s.get_value(), 10.0);
+        s.on_mouse_move(50, 5);
+        assert!(s.get_value() > 14.0 && s.get_value() < 16.0);
+        s.on_mouse_move(500, 5);
+        assert_eq!(s.get_value(), 20.0);
+        assert_eq!(s.on_mouse_click(1, false, 500, 5), Some(false));
+        // released: moves change nothing
+        s.on_mouse_move(0, 5);
+        assert_eq!(s.get_value(), 20.0);
     }
 
     #[test]

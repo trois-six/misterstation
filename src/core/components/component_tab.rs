@@ -123,6 +123,8 @@ pub struct ComponentTab {
     camera_offset: f32,
 
     cursor_changed_callback: Option<TabChangedCallback>,
+    /// Batocera's `mHotTab` (I8): the tab under the mouse, -1 for none.
+    hot_tab: i32,
 }
 
 impl Default for ComponentTab {
@@ -139,6 +141,7 @@ impl ComponentTab {
             list: IList::new(&LIST_SCROLL_STYLE_SLOW, ListLoopType::NeverLoop),
             focused: false,
             selector_bar_offset: 0.0,
+            hot_tab: -1,
             camera_offset: 0.0,
             cursor_changed_callback: None,
         }
@@ -328,6 +331,78 @@ impl GuiComponent for ComponentTab {
         self.update_camera_offset();
     }
 
+    /// Batocera's `ComponentTab::hitTest` (I8): the tab under the
+    /// pointer.
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        use crate::core::mouse::{self, screen_rect};
+        let mut trans = *parent_trans * self.get_transform();
+        let size = self.base.size();
+        let mut hot = -1;
+        let mut hit = false;
+        let mut rect = screen_rect(&trans, size);
+        if x != -1 && y != -1 && rect.contains(x, y) {
+            hit = true;
+            let mut rx = 0.0;
+            for (i, entry) in self.list.entries.iter().enumerate() {
+                let width = tab_width(&entry.data);
+                if rx - self.camera_offset + width >= 0.0 {
+                    rect.x =
+                        ((rx - self.camera_offset) * trans.m[0] + trans.translation().x) as i32;
+                    rect.w = (width * trans.m[0]) as i32;
+                    if rect.contains(x, y) {
+                        hot = i as i32;
+                        break;
+                    }
+                }
+                rx += width;
+                if rx - self.camera_offset > size.x {
+                    break;
+                }
+            }
+            hits.push_self();
+        }
+        if std::mem::replace(&mut self.hot_tab, hot) != hot {
+            hits.set_changed();
+        }
+        trans.translate(Vec3::new(-self.camera_offset, 0.0, 0.0));
+        for child in &self.base.children {
+            hit |= mouse::hit_test_child(child, x, y, &trans, hits);
+        }
+        hit
+    }
+
+    /// Batocera's `ComponentTab::onMouseClick`: a press selects the tab
+    /// under the pointer (the tabs do not scroll to it).
+    ///
+    /// Batocera quirk kept: its release compares the tab with the hover
+    /// it has just cleared, so no OK follows (A on a tab bar does
+    /// nothing anyway).
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        use crate::core::mouse;
+        if button != 1 {
+            return Some(false);
+        }
+        if pressed {
+            if self.hot_tab >= 0 {
+                let camera = self.camera_offset;
+                self.list.cursor = self.hot_tab;
+                self.on_cursor_changed(CursorState::Stopped);
+                self.camera_offset = camera;
+            }
+            mouse::set_mouse_capture(self.id());
+        } else if mouse::has_mouse_capture(self.id()) {
+            mouse::release_mouse_capture();
+            self.hot_tab = -1;
+        }
+        Some(true)
+    }
+
     fn on_focus_lost(&mut self) {
         self.focused = false;
     }
@@ -395,6 +470,11 @@ impl GuiComponent for ComponentTab {
         let mut x = 0.0;
         for (i, entry) in self.list.entries.iter().enumerate() {
             let width = tab_width(&entry.data);
+            // Batocera (I8): the tab under the mouse is darker
+            if i as i32 == self.hot_tab {
+                renderer::set_matrix(&trans);
+                renderer::draw_rect(x, 0.0, width, size.y, 0x0000_0010, 0x0000_0010);
+            }
             if i != cursor {
                 let mut label = entry.data.label.borrow_mut();
                 label.set_color(theme.text_color);
@@ -521,6 +601,27 @@ mod tests {
             t.add_tab(l, "", false);
         }
         t
+    }
+
+    #[test]
+    fn a_click_selects_the_tab_under_the_pointer() {
+        let _lock = crate::core::test_lock::lock();
+        test_util::screen();
+        crate::core::mouse::reset_for_test();
+        let mut t = tabs(&["SCRAPE", "OPTIONS", "ACCOUNTS"], 700.0);
+        let w0 = t.get_tab_width(0);
+        let mut hits = crate::core::mouse::HitTest::new();
+        assert!(t.hit_test(w0 as i32 + 5, 20, &Transform::IDENTITY, &mut hits));
+        assert_eq!(t.hot_tab, 1);
+        assert_eq!(t.on_mouse_click(1, true, w0 as i32 + 5, 20), Some(true));
+        assert_eq!(t.get_selected(), "OPTIONS");
+        assert_eq!(t.on_mouse_click(1, false, w0 as i32 + 5, 20), Some(true));
+        assert_eq!(t.hot_tab, -1);
+        assert_eq!(t.on_mouse_click(3, true, 5, 20), Some(false));
+        // outside the bar: no tab
+        let mut hits = crate::core::mouse::HitTest::new();
+        assert!(!t.hit_test(5, 200, &Transform::IDENTITY, &mut hits));
+        assert_eq!(t.hot_tab, -1);
     }
 
     #[test]
