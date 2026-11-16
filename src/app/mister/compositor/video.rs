@@ -409,6 +409,10 @@ pub(super) struct VideoState {
     shown: Option<(usize, PictureInfo)>,
     /// Where the video is drawn this frame (`None` once a frame ended).
     placement: Option<Placement>,
+    /// Where the last rendered frame drew it, and for which owner: where
+    /// [`Compositor::publish_unrendered`] shows the pictures of the frames
+    /// not rendered.
+    last_placement: Option<(Placement, u64)>,
     /// The whole picture's size on the output where its player (the
     /// owner) last placed it (its quad through Main's window, uncropped),
     /// for [`Compositor::picture_size`]; kept when the player gives the
@@ -424,6 +428,7 @@ impl VideoState {
             slots: [SlotState::Free; SLOTS],
             shown: None,
             placement: None,
+            last_placement: None,
             drawn: None,
         }
     }
@@ -566,6 +571,26 @@ impl Compositor {
         st.video.slots[slot.index] = SlotState::Shown;
     }
 
+    /// MiSTerStation (frame elision): publishes `owner`'s picture shown
+    /// between two rendered frames (the UI frame unchanged, so not
+    /// rendered), placed where the last rendered frame drew the video.
+    /// False when that frame did not draw it for `owner`: a frame must be
+    /// rendered to place it.
+    pub fn publish_unrendered(&self, owner: u64) -> bool {
+        let mut st = lock(&self.state);
+        let Some((p, _)) = st.video.last_placement.filter(|&(_, o)| o == owner) else {
+            return false;
+        };
+        if st.video.owner != Some(owner) {
+            return false;
+        }
+        // (between two frames: no frame's placement to keep)
+        let current = st.video.placement.replace(p);
+        self.publish_locked(&mut st);
+        st.video.placement = current;
+        true
+    }
+
     /// Whether `owner` has a picture in the layer.
     pub fn has_picture(&self, owner: u64) -> bool {
         let st = lock(&self.state);
@@ -628,7 +653,7 @@ pub fn frame_end() {
             let mut st = lock(&c.state);
             c.publish_locked(&mut st);
             // a video not drawn in a frame has no hole to show through
-            st.video.placement = None;
+            st.video.last_placement = st.video.placement.take().zip(st.video.owner);
         }
     });
 }

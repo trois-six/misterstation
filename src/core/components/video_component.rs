@@ -269,6 +269,15 @@ pub trait VideoPlayer {
         false
     }
 
+    /// MiSTerStation (frame elision): whether the playing video needs the
+    /// next frame rendered (called by every update while it plays). The
+    /// FFmpeg player answers `false` while MiSTer's FPGA compositor shows
+    /// its pictures under an unchanged frame, handing them to the core
+    /// itself.
+    fn needs_frame(&mut self, _v: &mut VideoBase) -> bool {
+        true
+    }
+
     /// Whether the player can play videos at all: `false` only for the
     /// [`NullPlayer`](crate::core::video::NullPlayer) of builds without a
     /// video backend, whose component shows its snapshot instead (see
@@ -1172,8 +1181,10 @@ impl VideoBase {
         self.manage_state(p);
 
         // MiSTerStation (frame elision): a video waiting for its start,
-        // opening or playing changes the screen without input
-        if self.start_delayed || self.is_playing || !self.playing_video_path.is_empty() {
+        // opening or playing changes the screen without input (unless the
+        // player shows its pictures without frames)
+        let opening = !self.is_playing && !self.playing_video_path.is_empty();
+        if self.start_delayed || opening || self.is_playing && p.needs_frame(self) {
             crate::core::frame_elision::request();
         }
 

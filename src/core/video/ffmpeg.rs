@@ -367,8 +367,15 @@ impl VideoFfmpegComponent {
     /// Uploads the picture due now, if any (`initFromPixels`); a picture
     /// in the FPGA compositor's buffer goes to its video layer.
     fn upload_frame(&mut self) {
+        self.show_due_picture();
+    }
+
+    /// [`upload_frame`](Self::upload_frame): whether a picture went to the
+    /// compositor's layer (`Some(true)`), into the texture (`Some(false)`),
+    /// or none was due (`None`).
+    fn show_due_picture(&mut self) -> Option<bool> {
         let (Some(media), Some(c)) = (&self.media, &mut self.context) else {
-            return;
+            return None;
         };
         let (fpga, owner) = (self.fpga.as_ref(), self.owner);
         let mut to_fpga = None;
@@ -410,10 +417,40 @@ impl VideoFfmpegComponent {
                 ring.start();
             }
         }
+        to_fpga
     }
 }
 
 impl VideoPlayer for VideoFfmpegComponent {
+    /// MiSTer: while the FPGA compositor's layer shows the pictures
+    /// through the key the last rendered frame drew, nothing on the UI's
+    /// frame changes from one picture to the next. The picture due goes to
+    /// the core from here, placed where that frame drew the video, and no
+    /// frame is asked for (one is rendered when something else changes,
+    /// and at least every 250 ms): the frames that recorded and compared
+    /// the same display list on every loop are skipped, the output stays
+    /// the same. Anything else (a fade, subtitles, the end of the media,
+    /// a picture back in the texture...) asks for frames as before.
+    fn needs_frame(&mut self, v: &mut VideoBase) -> bool {
+        let steady = v.is_playing
+            && !self.paused
+            && self.player_started
+            && self.fpga_shown
+            && v.fade_in >= 1.0
+            && !self.overlay.has_cues()
+            && self
+                .media
+                .as_ref()
+                .is_some_and(|m| m.phase() == Phase::Playing);
+        let Some(comp) = self.fpga.clone().filter(|_| steady) else {
+            return true;
+        };
+        if !comp.has_picture(self.owner) || self.show_due_picture() == Some(false) {
+            return true;
+        }
+        !comp.publish_unrendered(self.owner)
+    }
+
     fn render(&mut self, v: &mut VideoBase, parent_trans: &Transform) {
         if !v.is_visible() {
             return;
@@ -975,6 +1012,102 @@ mod tests {
         assert_eq!(d.ui.fmt, abi::RgbFormat::Xrgb8888);
         compositor::release();
         assert_eq!(table().flags, 0);
+        settings::set_bool("VideoAudio", true);
+    }
+
+    /// Once the picture shows through the key, the next pictures reach
+    /// the layer without frames (frame elision skips them: the UI frame
+    /// does not change), placed where the last frame drew the video.
+    #[test]
+    fn mister_s_compositor_gets_the_pictures_without_frames() {
+        use crate::app::mister::compositor::{Display, abi};
+        use crate::core::frame_elision::{clear_request, is_requested};
+        use std::io::{Seek, SeekFrom, Write};
+        let _env = TestEnv::new();
+        settings::set_bool("VideoAudio", false);
+        let rec = Recorder::install(320, 240);
+        let mem = tempfile::NamedTempFile::new().unwrap();
+        mem.as_file()
+            .set_len(u64::from(abi::BUF1_ADDR + abi::BUF1_SIZE))
+            .unwrap();
+        let display = Display {
+            fb_width: 320,
+            fb_height: 240,
+            offset_x: 0,
+            offset_y: 0,
+            rotate: 0,
+            alpha: true,
+        };
+        compositor::install_for_test(mem.path(), (320, 240), (640, 480), display);
+        let table = || {
+            let b = ddr(mem.path(), abi::DESC_ADDR, abi::DESC_SIZE);
+            let w: Vec<u32> = b
+                .chunks(4)
+                .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                .collect();
+            abi::Descriptor::unpack(&w.try_into().unwrap())
+        };
+        // the core: applies each table (its buffers free again)
+        let apply = || {
+            let seq = ddr(mem.path(), abi::DESC_ADDR + abi::OFF_SEQ as u32, 4);
+            let mut f = mem.reopen().unwrap();
+            f.seek(SeekFrom::Start(
+                u64::from(abi::STAT_ADDR) + abi::S_SEQ as u64,
+            ))
+            .unwrap();
+            f.write_all(&seq).unwrap();
+        };
+
+        let mut c = VideoFfmpegComponent::new_component("");
+        c.set_max_size(32.0, 32.0);
+        assert!(c.set_video(&fixture("red_blue_64x48.mp4")));
+        c.on_show();
+        assert!(pump(&mut c, &rec, |c, frame| {
+            apply();
+            c.is_playing() && frame.first().is_some_and(|cmd| cmd.texture.is_none())
+        }));
+        // faded in, the key drawn at full color by a last frame
+        c.update(1000);
+        c.render(&Transform::IDENTITY);
+        rec.frame();
+        let placed = table();
+        assert!(placed.video.enable);
+
+        // the pictures change (the 10 fps fixture), no frame is asked for
+        let mut buffers = std::collections::HashSet::new();
+        let mut frames = 0;
+        let start = Instant::now();
+        while buffers.len() < 4 && start.elapsed() < Duration::from_secs(10) {
+            clear_request();
+            c.update(16);
+            if is_requested() {
+                frames += 1;
+                c.render(&Transform::IDENTITY);
+                rec.frame();
+            }
+            let d = table();
+            assert!(d.video.enable);
+            assert_eq!(
+                (d.video.dst_x, d.video.dst_y, d.video.dst_w, d.video.dst_h),
+                (
+                    placed.video.dst_x,
+                    placed.video.dst_y,
+                    placed.video.dst_w,
+                    placed.video.dst_h
+                ),
+                "where the last frame drew it"
+            );
+            buffers.insert(d.video.base_y);
+            apply();
+            std::thread::sleep(Duration::from_millis(8));
+        }
+        assert_eq!(buffers.len(), 4, "pictures published");
+        assert_eq!(frames, 0, "frames asked for");
+
+        // stopped: the layer goes off
+        c.on_hide();
+        rec.frame();
+        compositor::release();
         settings::set_bool("VideoAudio", true);
     }
 
