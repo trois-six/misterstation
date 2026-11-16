@@ -8,7 +8,8 @@
 # Usage: scripts/test-aarch64.sh [extra cargo arguments]
 #   e.g. `--features music,ffmpeg`: the release features but `gles`, whose
 #   SDL2 is not loadable under qemu-user (with `ffmpeg`, the static FFmpeg
-#   of scripts/build-aarch64.sh is linked).
+#   of scripts/build-aarch64.sh is linked, built first when missing and
+#   FFMPEG_DIR is not set).
 #
 # Requires the Debian packages qemu-user, qemu-user-binfmt and
 # libc6-arm64-cross (the aarch64 glibc and its loader), plus cargo-zigbuild
@@ -23,6 +24,14 @@ if [ ! -e "$QEMU_LD_PREFIX/lib/ld-linux-aarch64.so.1" ]; then
   echo "$0: no aarch64 glibc in $QEMU_LD_PREFIX: install the Debian package libc6-arm64-cross" >&2
   exit 1
 fi
+case " $* " in
+  *ffmpeg*)
+    ffmpeg=target/ffmpeg/$target
+    if [ -z "${FFMPEG_DIR:-}" ] && [ "$(cat "$ffmpeg/zig-target" 2>/dev/null)" != "aarch64-linux-gnu.$glibc" ]; then
+      GLIBC=$glibc ZIG=${CARGO_ZIGBUILD_ZIG_PATH:-python-zig} scripts/build-ffmpeg.sh "$target" "$ffmpeg"
+    fi
+    ;;
+esac
 list=$(mktemp)
 json=$(mktemp)
 trap 'rm -f "$list" "$json"' EXIT

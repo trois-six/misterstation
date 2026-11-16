@@ -39,4 +39,4 @@ FFMPEG_DIR=$ffmpeg \
   CARGO_ZIGBUILD_ZIG_PATH=$zig \
   cargo zigbuild --release --target "$target.$glibc" \
   --no-default-features --features gles,music,ffmpeg "$@"
-echo "Built target/$target/release/misterstation"
+echo "Built ${CARGO_TARGET_DIR:-target}/$target/release/misterstation"

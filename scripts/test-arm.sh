@@ -2,9 +2,22 @@
 # Builds the test binaries for the DE10-Nano target and runs them under
 # qemu-arm (through binfmt_misc). Requires the Debian packages qemu-user and
 # qemu-user-binfmt, plus cargo-zigbuild and zig (python-zig).
+#
+# Usage: scripts/test-arm.sh [extra cargo arguments]
+#   The verification list runs it with the shipped feature set,
+#   `--features mister-linux-update,music,ffmpeg` (CLAUDE.md). With
+#   `ffmpeg`, the static FFmpeg of scripts/build-ffmpeg-armv7.sh is linked:
+#   built on the first run (a few minutes) when FFMPEG_DIR is not set.
 set -eu
 cd "$(dirname "$0")/.."
 target=armv7-unknown-linux-musleabihf
+case " $* " in
+  *ffmpeg*)
+    if [ -z "${FFMPEG_DIR:-}" ] && [ ! -f "target/ffmpeg/$target/lib/libavcodec.a" ]; then
+      ZIG=${CARGO_ZIGBUILD_ZIG_PATH:-python-zig} scripts/build-ffmpeg-armv7.sh
+    fi
+    ;;
+esac
 list=$(mktemp)
 json=$(mktemp)
 trap 'rm -f "$list" "$json"' EXIT
