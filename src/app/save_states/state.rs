@@ -191,7 +191,14 @@ impl LaunchArgs {
             parts.push(format!("-state_slot {slot}"));
         }
         if let Some(file) = &self.state_file {
-            parts.push(format!("-state_file \"{file}\""));
+            // Batocera bug fixed (SEC-7): the path was put between double
+            // quotes as is, so a state named `x$(reboot).state1` (from the
+            // ROM's name) ran `reboot`; quoted for the shell, the same text
+            // for an ordinary path
+            parts.push(format!(
+                "-state_file {}",
+                crate::core::scripting::shell_quote(file)
+            ));
         }
         parts.join(" ")
     }
