@@ -1,14 +1,20 @@
 //! `mister::compositor::abi`: not an ES file. The descriptor ABI (version
 //! 1.0) of MiSTerStation's menu core, ported from its `model/mst_abi.h`, and
 //! the formulas of its bit-exact reference model (`model/mst_ref.c`) that
-//! MiSTerStation needs: the descriptor's packing, the scale steps and
-//! offsets, the colour matrices, and the per-pixel formulas (blending,
-//! bilinear sampling, YUV to RGB) the tests use to check what the core
-//! will show. See `docs/porting/mister-fpga.md` and the core's
-//! `docs/compositor-abi.md`.
+//! MiSTerStation needs: the descriptor's packing and the colour matrices.
+//! The rest of the model (the per-pixel formulas, the scale steps, the
+//! descriptor's unpacking) and the ABI's values MiSTerStation does not
+//! use are built for the tests only ([`model`], `#[cfg(test)]`), which
+//! check what the core will show. See `docs/porting/mister-fpga.md` and
+//! the core's `docs/compositor-abi.md`.
 //!
 //! The values are checked against the C model's own outputs, recorded in
 //! `tests/fixtures/mister/compositor_model.txt`.
+
+#[cfg(test)]
+pub mod model;
+#[cfg(test)]
+pub use model::*;
 
 /// Physical address of the descriptor table (256 bytes).
 pub const DESC_ADDR: u32 = 0x2180_0000;
@@ -19,11 +25,15 @@ pub const DESC_WORDS: usize = DESC_SIZE / 4;
 /// Physical address of the status block the core writes after each read.
 pub const STAT_ADDR: u32 = DESC_ADDR + 0x100;
 /// Size of the status block in bytes.
+#[cfg(test)]
 pub const STAT_SIZE: usize = 40;
 
 /// Free DDR the core never touches, for MiSTerStation's buffers: from
-/// right after the descriptor's page to `0x21FFFFFF`...
+/// right after the descriptor's page to `0x21FFFFFF` (unused: the video
+/// ring is in the second region)...
+#[cfg(test)]
 pub const BUF0_ADDR: u32 = DESC_ADDR + 0x1000;
+#[cfg(test)]
 pub const BUF0_SIZE: u32 = 0x0080_0000 - 0x1000;
 /// ... and after Main's three framebuffers, to `0x23FFFFFF`.
 pub const BUF1_ADDR: u32 = 0x237B_B000;
@@ -48,6 +58,7 @@ pub const OFF_BG_COLOR: usize = 0x010;
 pub const OFF_LFB_GUARD: usize = 0x014;
 
 pub const FLAG_ENABLE: u32 = 1 << 0;
+#[cfg(test)]
 pub const FLAG_VIDEO_ABOVE_UI: u32 = 1 << 1;
 
 // RGB layers (UI, background): 64 bytes each
@@ -78,7 +89,8 @@ pub const fn ctrl_opacity(o: u32) -> u32 {
     (o & 0xFF) << 16
 }
 
-/// Pixel formats of the RGB layers (`enum mst_rgb_fmt`).
+/// Pixel formats of the RGB layers (`enum mst_rgb_fmt`); MiSTerStation
+/// writes the first and the premultiplied one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 #[repr(u32)]
 pub enum RgbFormat {
@@ -86,27 +98,16 @@ pub enum RgbFormat {
     #[default]
     Xrgb8888 = 0,
     /// `u32 0xAARRGGBB`, straight alpha.
+    #[cfg(test)]
     Argb8888 = 1,
     /// `u32 0xAARRGGBB`, premultiplied alpha.
     Pargb8888 = 2,
     /// `u16 RRRRRGGGGGGBBBBB`, opaque.
+    #[cfg(test)]
     Rgb565 = 3,
     /// `u16 ARRRRRGGGGGBBBBB`, 1-bit alpha.
+    #[cfg(test)]
     Argb1555 = 4,
-}
-
-impl RgbFormat {
-    /// The format of a `FMT` field (`None` for the reserved values 5-7).
-    pub fn from_bits(bits: u32) -> Option<Self> {
-        Some(match bits & 7 {
-            0 => Self::Xrgb8888,
-            1 => Self::Argb8888,
-            2 => Self::Pargb8888,
-            3 => Self::Rgb565,
-            4 => Self::Argb1555,
-            _ => return None,
-        })
-    }
 }
 
 // video layer: 64 bytes
@@ -152,52 +153,41 @@ pub const S_OUT_SIZE: usize = 0x18;
 pub const S_LFB_SIZE: usize = 0x1C;
 /// Checksum of the last composed frame (not used by MiSTerStation: its
 /// definition may change).
+#[cfg(test)]
 pub const S_CHECKSUM: usize = 0x20;
 
+// the `state` word's bits (MiSTerStation reads none of them; the core's
+// diagnostics tools do)
+#[cfg(test)]
 pub const ST_DESC_ACTIVE: u32 = 1 << 0;
+#[cfg(test)]
 pub const ST_FB_SHOWN: u32 = 1 << 1;
+#[cfg(test)]
 pub const ST_LFB_EN: u32 = 1 << 2;
+#[cfg(test)]
 pub const ST_TORN: u32 = 1 << 3;
+#[cfg(test)]
 pub const ST_GUARD: u32 = 1 << 4;
+#[cfg(test)]
 pub const ST_BAD_MAGIC: u32 = 1 << 5;
+#[cfg(test)]
 pub const ST_DISABLED: u32 = 1 << 6;
+#[cfg(test)]
 pub const ST_NOISE: u32 = 1 << 7;
 
 // limits
 /// The HDMI mode's active size.
+#[cfg(test)]
 pub const MAX_OUT_W: u32 = 2048;
+#[cfg(test)]
 pub const MAX_OUT_H: u32 = 2048;
 /// RGB layer source width.
+#[cfg(test)]
 pub const MAX_RGB_W: u32 = 2040;
 /// Video luma width (chroma: half).
 pub const MAX_VIDEO_W: u32 = 2032;
 
-// ---- pixel formulas ---------------------------------------------------
-
-/// `mst_blend`: source over destination, one channel. `a`: source alpha,
-/// `op`: layer opacity, `premul`: source colour already multiplied by its
-/// alpha.
-pub fn blend(src: u8, dst: u8, a: u8, op: u8, premul: bool) -> u8 {
-    let (src, dst, a, op) = (u32::from(src), u32::from(dst), u32::from(a), u32::from(op));
-    let op9 = op + (op >> 7);
-    let ae = (a * op9 + 128) >> 8;
-    let a9 = ae + (ae >> 7);
-    let ws = if premul { op9 } else { a9 };
-    let wd = 256 - a9;
-    let t = src * ws + dst * wd + 128;
-    if t >= 65536 { 255 } else { (t >> 8) as u8 }
-}
-
-/// `mst_bilinear`: `a` / `b` the left and right samples of the top line,
-/// `c` / `d` of the bottom line, `fx` / `fy` 8-bit fractions.
-pub fn bilinear(a: u8, b: u8, c: u8, d: u8, fx: u8, fy: u8) -> u8 {
-    let (a, b, c, d) = (i32::from(a), i32::from(b), i32::from(c), i32::from(d));
-    let (fx, fy) = (i32::from(fx), i32::from(fy));
-    let ht = a * 256 + (b - a) * fx;
-    let hb = c * 256 + (d - c) * fx;
-    let v = ht * 256 + (hb - ht) * fy + 32768;
-    (v >> 16) as u8
-}
+// ---- colour matrices --------------------------------------------------
 
 /// A colour matrix: coefficients in signed Q13 (8192 = 1.0), in the order
 /// `ry ru rv gy gu gv by bu bv`, and the luma offset (`struct mst_csc`).
@@ -213,70 +203,11 @@ pub const CSC_BT601_LIMITED: Csc = Csc {
     c: [9539, 0, 13075, 9539, -3209, -6660, 9539, 16525, 0],
     y_off: 16,
 };
-/// BT.709, limited range.
-pub const CSC_BT709_LIMITED: Csc = Csc {
-    c: [9539, 0, 14686, 9539, -1747, -4366, 9539, 17305, 0],
-    y_off: 16,
-};
 /// BT.601, full range (JPEG).
 pub const CSC_BT601_FULL: Csc = Csc {
     c: [8192, 0, 11485, 8192, -2819, -5850, 8192, 14516, 0],
     y_off: 0,
 };
-
-/// `mst_yuv_to_rgb`.
-pub fn yuv_to_rgb(m: &Csc, y: u8, u: u8, v: u8) -> [u8; 3] {
-    let ys = i32::from(y) - i32::from(m.y_off);
-    let us = i32::from(u) - 128;
-    let vs = i32::from(v) - 128;
-    let mut rgb = [0u8; 3];
-    for (i, out) in rgb.iter_mut().enumerate() {
-        let c = |k: usize| i32::from(m.c[3 * i + k]);
-        let s = c(0) * ys + c(1) * us + c(2) * vs + 4096;
-        // `>>` on i32 is arithmetic (floor), the model's `asr`
-        *out = (s >> 13).clamp(0, 255) as u8;
-    }
-    rgb
-}
-
-/// `mst_nearest_index`: the source index of a 16.16 accumulator, clamped
-/// to `0..n`.
-pub fn nearest_index(acc: i32, n: u32) -> u32 {
-    if acc < 0 {
-        return 0;
-    }
-    let fl = (acc as u32) >> 16;
-    if fl >= n { n - 1 } else { fl }
-}
-
-/// `mst_bilinear_index`: the two source indices and the 8-bit fraction of
-/// a 16.16 accumulator.
-pub fn bilinear_index(acc: i32, n: u32) -> (u32, u32, u8) {
-    let fl = (acc as u32) >> 16;
-    let f = ((acc as u32) >> 8) as u8;
-    if acc < 0 {
-        (0, 0, f)
-    } else if fl >= n - 1 {
-        (n - 1, n - 1, f)
-    } else {
-        (fl, fl + 1, f)
-    }
-}
-
-/// `mst_scale_centered`: the step and offset mapping `dst_n` output pixels
-/// onto `src_n` source pixels with pixel centres aligned (`src = (dst +
-/// 0.5) * src_n / dst_n - 0.5`), for bilinear layers.
-pub fn scale_centered(src_n: u32, dst_n: u32) -> (u32, i32) {
-    let step = ((u64::from(src_n) << 16) / u64::from(dst_n.max(1))) as u32;
-    (step, (step >> 1) as i32 - 32768)
-}
-
-/// `mst_scale_nearest`: `src = floor((dst + 0.5) * src_n / dst_n)`, the
-/// core's default placement of Main's framebuffer.
-pub fn scale_nearest(src_n: u32, dst_n: u32) -> (u32, i32) {
-    let step = ((u64::from(src_n) << 16) / u64::from(dst_n.max(1))) as u32;
-    (step, (step >> 1) as i32)
-}
 
 // ---- descriptor -------------------------------------------------------
 
@@ -366,31 +297,6 @@ fn pack_rgb(l: &RgbLayer, w: &mut [u32]) {
     w[word(L_OFFS_Y)] = l.offs_y as u32;
 }
 
-fn unpack_rgb(w: &[u32]) -> RgbLayer {
-    let c = w[word(L_CTRL)];
-    RgbLayer {
-        enable: c & 1 != 0,
-        follow_lfb: (c >> 1) & 1 != 0,
-        // a reserved format reads as the first one (the core ignores the
-        // layer's pixels then; the model keeps the bits)
-        fmt: RgbFormat::from_bits(c >> 4).unwrap_or_default(),
-        swap_rb: (c >> 8) & 1 != 0,
-        opacity: (c >> 16) as u8,
-        base: w[word(L_BASE)],
-        stride: w[word(L_STRIDE)] & 0xFFFF,
-        src_w: w[word(L_SRC)] & 0xFFF,
-        src_h: (w[word(L_SRC)] >> 16) & 0xFFF,
-        dst_x: w[word(L_DST_POS)] & 0xFFF,
-        dst_y: (w[word(L_DST_POS)] >> 16) & 0xFFF,
-        dst_w: w[word(L_DST_SIZE)] & 0xFFF,
-        dst_h: (w[word(L_DST_SIZE)] >> 16) & 0xFFF,
-        step_x: w[word(L_STEP_X)],
-        step_y: w[word(L_STEP_Y)],
-        offs_x: w[word(L_OFFS_X)] as i32,
-        offs_y: w[word(L_OFFS_Y)] as i32,
-    }
-}
-
 /// Two signed 16-bit halves of a word.
 fn halves(lo: i16, hi: i16) -> u32 {
     u32::from(lo as u16) | u32::from(hi as u16) << 16
@@ -439,62 +345,6 @@ impl Descriptor {
         m[word(C_B)] = halves(c[6], c[7]);
         m[word(C_BV_YOFF)] = u32::from(c[8] as u16) | u32::from(v.csc.y_off) << 16;
         w
-    }
-
-    /// `mst_desc_unpack` (the magic and version are not part of the
-    /// struct).
-    pub fn unpack(w: &[u32; DESC_WORDS]) -> Self {
-        let p = &w[word(OFF_VIDEO)..word(OFF_VIDEO) + 16];
-        let m = &w[word(OFF_CSC)..word(OFF_CSC) + 8];
-        let lo = |x: u32| x as u16 as i16;
-        let hi = |x: u32| (x >> 16) as u16 as i16;
-        let ctrl = p[word(V_CTRL)];
-        Self {
-            seq: w[word(OFF_SEQ)],
-            flags: w[word(OFF_FLAGS)],
-            bg_color: w[word(OFF_BG_COLOR)] & 0x00FF_FFFF,
-            lfb_guard: w[word(OFF_LFB_GUARD)],
-            ui: unpack_rgb(&w[word(OFF_UI)..word(OFF_UI) + 16]),
-            bg: unpack_rgb(&w[word(OFF_BG)..word(OFF_BG) + 16]),
-            video: VideoLayer {
-                enable: ctrl & 1 != 0,
-                fmt: (ctrl >> 4) & 7,
-                opacity: (ctrl >> 16) as u8,
-                base_y: p[word(V_BASE_Y)],
-                base_u: p[word(V_BASE_U)],
-                base_v: p[word(V_BASE_V)],
-                stride_y: p[word(V_STRIDES)] & 0xFFFF,
-                stride_c: p[word(V_STRIDES)] >> 16,
-                src_w: p[word(V_SRC)] & 0xFFF,
-                src_h: (p[word(V_SRC)] >> 16) & 0xFFF,
-                dst_x: p[word(V_DST_POS)] & 0xFFF,
-                dst_y: (p[word(V_DST_POS)] >> 16) & 0xFFF,
-                dst_w: p[word(V_DST_SIZE)] & 0xFFF,
-                dst_h: (p[word(V_DST_SIZE)] >> 16) & 0xFFF,
-                step_x: p[word(V_STEP_X)],
-                step_y: p[word(V_STEP_Y)],
-                offs_x: p[word(V_OFFS_X)] as i32,
-                offs_y: p[word(V_OFFS_Y)] as i32,
-                cstep_x: p[word(V_CSTEP_X)],
-                cstep_y: p[word(V_CSTEP_Y)],
-                coffs_x: p[word(V_COFFS_X)] as i32,
-                coffs_y: p[word(V_COFFS_Y)] as i32,
-                csc: Csc {
-                    c: [
-                        lo(m[word(C_R)]),
-                        hi(m[word(C_R)]),
-                        lo(m[word(C_RV_GY)]),
-                        hi(m[word(C_RV_GY)]),
-                        lo(m[word(C_G)]),
-                        hi(m[word(C_G)]),
-                        lo(m[word(C_B)]),
-                        hi(m[word(C_B)]),
-                        lo(m[word(C_BV_YOFF)]),
-                    ],
-                    y_off: (m[word(C_BV_YOFF)] >> 16) as u8,
-                },
-            },
-        }
     }
 }
 
