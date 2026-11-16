@@ -221,6 +221,7 @@ impl MainMap {
     }
 
     /// The high half of an entry.
+    #[cfg(test)]
     pub fn alt_code(&self, index: usize) -> u16 {
         (self.0[index] >> 16) as u16
     }
@@ -303,6 +304,7 @@ impl MapFiles {
     }
 
     /// `<root>/config`.
+    #[cfg(test)]
     pub fn config_dir(&self) -> &Path {
         &self.config_dir
     }
@@ -439,6 +441,8 @@ pub fn delete_files(files: &[PathBuf]) -> io::Result<usize> {
 /// input manager.
 #[derive(Debug, Clone)]
 pub struct MainLookup {
+    /// Main's root directory.
+    #[cfg(test)]
     pub root: PathBuf,
     pub files: MapFiles,
     /// `controller_unique_mapping`.
@@ -454,6 +458,7 @@ impl MainLookup {
             .unwrap_or_default();
         Self {
             files: MapFiles::new(&root),
+            #[cfg(test)]
             root,
             unique,
         }

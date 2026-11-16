@@ -130,8 +130,6 @@ pub enum WpaError {
     Failed { command: String, reply: String },
     /// A value the daemon or its file would refuse.
     Invalid(&'static str),
-    /// No wireless interface.
-    NoInterface,
     /// wpa_supplicant does not answer on its control socket.
     NotRunning,
     /// The worker is being stopped.
@@ -144,7 +142,6 @@ impl fmt::Display for WpaError {
             WpaError::Io(e) => write!(f, "{e}"),
             WpaError::Failed { command, reply } => write!(f, "{command}: {reply}"),
             WpaError::Invalid(why) => write!(f, "invalid value: {why}"),
-            WpaError::NoInterface => write!(f, "no Wi-Fi adapter"),
             WpaError::NotRunning => write!(f, "wpa_supplicant is not running"),
             WpaError::Stopped => write!(f, "stopped"),
         }
@@ -191,6 +188,7 @@ pub fn redact(command: &str) -> String {
 /// `printf_encode` (hostap `utils/common.c`): how the control interface
 /// prints SSIDs (`wpa_ssid_txt`). `"`, `\`, ESC, `\n`, `\r`, `\t` are
 /// backslash-escaped, other bytes outside 32..=126 are `\xNN`.
+#[cfg(test)]
 pub fn printf_encode(data: &[u8]) -> String {
     let mut s = String::with_capacity(data.len());
     for &b in data {
@@ -1040,6 +1038,7 @@ impl WpaCtrl {
         self.timeout_ms = ms;
     }
 
+    #[cfg(test)]
     pub fn is_attached(&self) -> bool {
         self.attached
     }
@@ -1123,6 +1122,7 @@ impl WpaCtrl {
     }
 
     /// `DETACH`.
+    #[cfg(test)]
     pub fn detach(&mut self) -> Result<(), WpaError> {
         let r = self.expect_ok("DETACH");
         self.attached = false;
@@ -1278,11 +1278,6 @@ pub trait WpaRequest {
     /// `DISCONNECT` (stays disconnected until `RECONNECT` or a select).
     fn disconnect(&mut self) -> Result<(), WpaError> {
         self.expect_ok("DISCONNECT")
-    }
-
-    /// `RECONNECT`.
-    fn reconnect(&mut self) -> Result<(), WpaError> {
-        self.expect_ok("RECONNECT")
     }
 
     /// `SET country <CC>`: the daemon sends the regulatory hint to the
@@ -1505,8 +1500,6 @@ pub fn set_country_in_file(roots: &Roots, code: &str) -> Result<bool, WpaError> 
 /// What the Wi-Fi menu asks.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum WifiCommand {
-    /// Re-read status, signal, networks and country.
-    Refresh,
     /// Start a scan; the results come with [`WifiState::scan`].
     Scan,
     /// Turn Wi-Fi on (see [`start`]); `country` for a first configuration.
@@ -1525,7 +1518,6 @@ pub enum WifiCommand {
     /// Set the regulatory country.
     SetCountry(String),
     Disconnect,
-    Reconnect,
 }
 
 /// A one-time message for the menu (a popup), numbered so a menu shows
@@ -1776,10 +1768,6 @@ impl Session {
 
     fn command(&mut self, ctx: &WorkerContext<WifiState>, cmd: WifiCommand) {
         match cmd {
-            WifiCommand::Refresh => {
-                self.probe(ctx);
-                self.refresh(ctx);
-            }
             WifiCommand::Scan => match self.req(ctx, |c| c.scan()) {
                 Ok(_) => self.state.scanning = true,
                 Err(e) => self.failed("scan", &e),
@@ -1804,11 +1792,6 @@ impl Session {
             WifiCommand::Disconnect => {
                 if let Err(e) = self.req(ctx, |c| c.disconnect()) {
                     self.failed("disconnect", &e);
-                }
-            }
-            WifiCommand::Reconnect => {
-                if let Err(e) = self.req(ctx, |c| c.reconnect()) {
-                    self.failed("reconnect", &e);
                 }
             }
         }

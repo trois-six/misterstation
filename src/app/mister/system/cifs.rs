@@ -377,6 +377,7 @@ fn unescape(field: &str) -> String {
 }
 
 /// Escapes a mount table field as the kernel does.
+#[cfg(test)]
 pub fn escape(field: &str) -> String {
     let mut out = String::with_capacity(field.len());
     for c in field.chars() {

@@ -207,12 +207,7 @@ pub fn editor(option: &MenuOption) -> Editor {
     };
     let integer = matches!(
         var.ty,
-        VarType::Uint8
-            | VarType::Int8
-            | VarType::Uint16
-            | VarType::Int16
-            | VarType::Uint32
-            | VarType::Int32
+        VarType::Uint8 | VarType::Uint16 | VarType::Int16 | VarType::Uint32 | VarType::Int32
     );
     if integer && var.min == 0 && var.max == 1 {
         return Editor::Choices(vec![

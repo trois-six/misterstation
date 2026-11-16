@@ -7,7 +7,7 @@
 //! written through [`super::ini`]'s option table, like every other INI
 //! option (SYSTEM SETTINGS > VIDEO & AUDIO). Values are paths relative to
 //! their directory under Main's root (`filters/`, `shadow_masks/`,
-//! `presets/`, `filters_audio/`, `gamma/`), as Main_MiSTer reads them
+//! `presets/`, `filters_audio/`), as Main_MiSTer reads them
 //! (`video.cpp`, `audio.cpp` at `afb917f`); [`list_files`] lists the
 //! choices.
 //!
@@ -42,8 +42,6 @@ pub enum FileKind {
     Presets,
     /// `filters_audio/`, `.txt`.
     AudioFilters,
-    /// `gamma/`, `.txt` (Main has no INI default for it; its OSD only).
-    Gamma,
 }
 
 impl FileKind {
@@ -55,7 +53,6 @@ impl FileKind {
             FileKind::ShadowMasks => "Shadow_Masks",
             FileKind::Presets => "Presets",
             FileKind::AudioFilters => "Filters_Audio",
-            FileKind::Gamma => "Gamma",
         }
     }
 
@@ -113,7 +110,7 @@ fn walk(dir: &Path, prefix: &str, kind: FileKind, depth: usize, out: &mut Vec<St
 /// An option holding files of `kind`, for validation.
 fn file_option(kind: FileKind) -> &'static str {
     match kind {
-        FileKind::Filters | FileKind::Gamma => "vfilter_default",
+        FileKind::Filters => "vfilter_default",
         FileKind::ShadowMasks => "shmask_default",
         FileKind::Presets => "preset_default",
         FileKind::AudioFilters => "afilter_default",
@@ -156,6 +153,5 @@ mod tests {
             ["Core Specific/Game Boy.ini"]
         );
         assert!(list_files(t.path(), FileKind::AudioFilters).is_empty());
-        assert!(list_files(t.path(), FileKind::Gamma).is_empty());
     }
 }

@@ -62,8 +62,6 @@ const MAX_SIGNATURE_DEPTH: usize = 32;
 pub const AUTH_TIMEOUT: Duration = Duration::from_secs(5);
 /// Time allowed for writing one message.
 pub const WRITE_TIMEOUT: Duration = Duration::from_secs(5);
-/// Default reply timeout of [`Connection::call`] (libdbus's default).
-pub const CALL_TIMEOUT: Duration = Duration::from_secs(25);
 /// Longest authentication line accepted from the bus.
 const MAX_AUTH_LINE: usize = 512;
 /// Bytes asked from the socket per `recv`.
@@ -86,8 +84,6 @@ pub const ERROR_NO_REPLY: &str = "org.freedesktop.DBus.Error.NoReply";
 
 /// Header flag: no reply is expected.
 pub const FLAG_NO_REPLY_EXPECTED: u8 = 0x1;
-/// Header flag: do not start the destination service.
-pub const FLAG_NO_AUTO_START: u8 = 0x2;
 
 /// A D-Bus failure.
 #[derive(Debug)]
@@ -851,6 +847,7 @@ impl Message {
     }
 
     /// A signal.
+    #[cfg(test)]
     pub fn signal(path: &str, interface: &str, member: &str) -> Self {
         Self {
             path: Some(path.to_owned()),
@@ -1279,6 +1276,7 @@ impl Connection {
     }
 
     /// The unique name the bus gave this connection (`:1.42`).
+    #[cfg(test)]
     pub fn unique_name(&self) -> &str {
         &self.unique_name
     }

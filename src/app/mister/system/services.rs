@@ -37,7 +37,6 @@
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -315,7 +314,6 @@ pub const JOB_STACK_SIZE: usize = 128 * 1024;
 /// menu never blocks the GUI.
 pub struct Job<T> {
     slot: Arc<Mutex<Option<T>>>,
-    done: Arc<AtomicBool>,
 }
 
 impl<T: Send + 'static> Job<T> {
@@ -326,20 +324,18 @@ impl<T: Send + 'static> Job<T> {
         F: FnOnce() -> T + Send + 'static,
     {
         let slot = Arc::new(Mutex::new(None));
-        let done = Arc::new(AtomicBool::new(false));
-        let (s, d) = (Arc::clone(&slot), Arc::clone(&done));
+        let s = Arc::clone(&slot);
         std::thread::Builder::new()
             .name(format!("misterstation-{name}"))
             .stack_size(JOB_STACK_SIZE)
             .spawn(move || {
                 let value = f();
                 *s.lock().unwrap_or_else(PoisonError::into_inner) = Some(value);
-                d.store(true, Ordering::Release);
                 if let Some(w) = waker {
                     w();
                 }
             })?;
-        Ok(Self { slot, done })
+        Ok(Self { slot })
     }
 
     /// The result, once (`None` while running and after it was taken).
@@ -348,11 +344,6 @@ impl<T: Send + 'static> Job<T> {
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .take()
-    }
-
-    /// Whether the operation has ended.
-    pub fn is_done(&self) -> bool {
-        self.done.load(Ordering::Acquire)
     }
 }
 
@@ -1046,6 +1037,8 @@ pub fn restart_ntpd(host: &Host<'_>, always: bool) -> Result<()> {
 
 #[cfg(test)]
 pub(crate) mod tests {
+    use std::sync::atomic::{AtomicBool, Ordering};
+
     use super::*;
     use crate::app::mister::system::cifs::tests::FakeMount;
     use std::os::unix::fs::PermissionsExt;
@@ -1719,7 +1712,6 @@ pub(crate) mod tests {
         while !woken.load(Ordering::SeqCst) {
             std::thread::yield_now();
         }
-        assert!(job.is_done());
         assert_eq!(job.take(), Some(42));
         assert_eq!(job.take(), None);
     }

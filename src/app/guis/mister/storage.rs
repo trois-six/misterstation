@@ -225,6 +225,7 @@ fn stop_watch() {
 }
 
 /// Whether the drive watch runs.
+#[cfg(test)]
 pub fn watching() -> bool {
     LIVE.with(|l| l.borrow().is_some())
 }

@@ -39,12 +39,10 @@ use std::path::{Path, PathBuf};
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VarType {
     Uint8,
-    Int8,
     Uint16,
     Int16,
     Uint32,
     Int32,
-    Hex8,
     Hex16,
     Hex32,
     Float,
@@ -61,10 +59,7 @@ pub enum VarType {
 
 impl VarType {
     fn is_hex(self) -> bool {
-        matches!(
-            self,
-            VarType::Hex8 | VarType::Hex16 | VarType::Hex32 | VarType::Hex32Arr
-        )
+        matches!(self, VarType::Hex16 | VarType::Hex32 | VarType::Hex32Arr)
     }
 }
 
@@ -255,7 +250,7 @@ impl Config {
         let mut values: Vec<Value> = INI_VARS
             .iter()
             .map(|v| match v.ty {
-                VarType::Int8 | VarType::Int16 | VarType::Int32 => Value::Int(0),
+                VarType::Int16 | VarType::Int32 => Value::Int(0),
                 VarType::Float => Value::Float(0.0),
                 VarType::Str => Value::Str(String::new()),
                 VarType::StrArr => Value::StrList(Vec::new()),
@@ -295,6 +290,7 @@ impl Config {
     }
 
     /// The value of option `index` of [`INI_VARS`].
+    #[cfg(test)]
     pub fn value(&self, index: usize) -> &Value {
         &self.values[index]
     }
@@ -313,6 +309,7 @@ impl Config {
     }
 
     /// A signed option.
+    #[cfg(test)]
     pub fn int(&self, name: &str) -> Option<i32> {
         match self.get(name)? {
             Value::Int(v) => Some(*v),
@@ -321,6 +318,7 @@ impl Config {
     }
 
     /// A float option.
+    #[cfg(test)]
     pub fn float(&self, name: &str) -> Option<f32> {
         match self.get(name)? {
             Value::Float(v) => Some(*v),
@@ -423,6 +421,7 @@ pub struct Parsed {
 impl Parsed {
     /// `cfg_check_errors`: the message Main shows on the OSD when
     /// `sanity_check=1`, `None` without errors.
+    #[cfg(test)]
     pub fn error_message(&self) -> Option<String> {
         check_errors(&self.errors)
     }
@@ -507,6 +506,7 @@ pub fn parse(data: Option<&[u8]>, ctx: &ParseContext) -> Parsed {
 }
 
 /// [`parse`] on a file.
+#[cfg(test)]
 pub fn parse_file(path: &Path, ctx: &ParseContext) -> Parsed {
     let data = std::fs::read(path).ok();
     parse(data.as_deref(), ctx)
@@ -1035,7 +1035,7 @@ fn parse_numeric(var: &IniVar, text: &[u8]) -> (Num, Option<NumericError>) {
     let mut out_of_range = true;
     let invalid_format = var.ty.is_hex() && strncasecmp(text, b"0x", 2) != 0;
     let (num, used) = match var.ty {
-        VarType::Int8 | VarType::Int16 | VarType::Int32 => {
+        VarType::Int16 | VarType::Int32 => {
             let (mut v, used) = strtol32(text);
             if i64::from(v) < var.min {
                 v = var.min as i32;
@@ -1204,6 +1204,7 @@ impl AltInis {
 
     /// `cfg_get_label(alt)`: `Main`, `Alt1`..`Alt3`, ` -- `, or the first
     /// four characters after `MiSTer_` padded with spaces.
+    #[cfg(test)]
     pub fn label(&self, alt: u8) -> String {
         if alt == 0 {
             return "Main".into();
@@ -1718,6 +1719,7 @@ impl IniDocument {
     }
 
     /// Whether `[section]` exists.
+    #[cfg(test)]
     pub fn has_section(&self, section: &str) -> bool {
         !self.section_blocks(section).is_empty()
     }
@@ -1984,6 +1986,7 @@ impl IniDocument {
     /// lines); `None` when no matching section sets it (Main's default).
     /// The menus show it to explain why a value set in `[MiSTer]` is not
     /// the one in effect.
+    #[cfg(test)]
     pub fn effective_section(&self, name: &str, ctx: &ParseContext) -> Option<String> {
         let mut vmode = ctx.vmode.as_deref();
         let (has_video, using_video) = self.walk(name, ctx, vmode, &mut |_, _| {});
@@ -2000,6 +2003,7 @@ impl IniDocument {
     /// `ini_parse`'s section logic over the document, calling `f(section,
     /// line)` for each line setting `name` in a matching section. Returns
     /// `(has_video_sections, using_video_section)`.
+    #[cfg(test)]
     fn walk(
         &self,
         name: &str,
@@ -2119,6 +2123,7 @@ impl IniFile {
     /// The INI Main reads in `root_dir` (Main's `getRootDir()`, see
     /// [`super::main_root_dir`]) for selection `alt` (0 = `MiSTer.ini`);
     /// an alternative that does not exist is refused as not found.
+    #[cfg(test)]
     pub fn open_alt(root_dir: &Path, alt: u8) -> Result<Self, IniError> {
         let alts = AltInis::scan(root_dir).map_err(|e| IniError::Io {
             context: format!("read {}", root_dir.display()),

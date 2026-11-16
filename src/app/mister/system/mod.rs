@@ -118,6 +118,7 @@ impl Roots {
 
     /// The same layout under `base` (`base/proc`, `base/sys`,
     /// `base/media/fat`...).
+    #[cfg(test)]
     pub fn under(base: &Path) -> Self {
         Self {
             root: base.to_path_buf(),

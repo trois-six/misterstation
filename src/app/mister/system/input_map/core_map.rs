@@ -80,6 +80,7 @@ impl CoreButtons {
     }
 
     /// `joy_count`.
+    #[cfg(test)]
     pub fn count(&self) -> usize {
         self.names.len()
     }

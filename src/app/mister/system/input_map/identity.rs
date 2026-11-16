@@ -152,6 +152,7 @@ impl DeviceIdentity {
 
     /// `get_unique_mapping(dev, 1)`: the id `player_N_controller` also
     /// matches.
+    #[cfg(test)]
     pub fn unique_id(&self) -> String {
         format!("{}_{:08x}", self.idstr(), self.unique_hash())
     }

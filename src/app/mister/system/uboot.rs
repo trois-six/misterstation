@@ -102,6 +102,7 @@ impl Mac {
     }
 
     /// Bit 1 of the first octet: not a manufacturer's address.
+    #[cfg(test)]
     pub fn is_locally_administered(self) -> bool {
         self.0[0] & 0x02 != 0
     }
@@ -120,6 +121,7 @@ impl Mac {
 
     /// The same address made locally administered and unicast (what
     /// `mac_address.sh` suggests for manual input).
+    #[cfg(test)]
     pub fn to_local_unicast(self) -> Mac {
         let mut m = self.0;
         m[0] = (m[0] & !0x01) | 0x02;

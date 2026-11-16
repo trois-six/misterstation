@@ -122,6 +122,7 @@ impl NetStatus {
     }
 
     /// The interface named `name`.
+    #[cfg(test)]
     pub fn interface(&self, name: &str) -> Option<&Interface> {
         self.interfaces.iter().find(|i| i.name == name)
     }

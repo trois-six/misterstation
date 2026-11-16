@@ -491,6 +491,7 @@ impl Bluetooth {
     }
 
     /// Whether the worker has stopped ([`Service::Failed`]).
+    #[cfg(test)]
     pub fn is_finished(&self) -> bool {
         self.worker.is_finished()
     }

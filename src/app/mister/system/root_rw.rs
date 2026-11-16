@@ -188,6 +188,7 @@ impl<O: MountOps> RootRwManager<O> {
     }
 
     /// Number of guards alive.
+    #[cfg(test)]
     pub fn users(&self) -> usize {
         self.state
             .lock()

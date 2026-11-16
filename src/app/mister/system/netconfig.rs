@@ -33,7 +33,7 @@
 use std::fmt;
 use std::io;
 use std::net::Ipv4Addr;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, ExitStatus, Stdio};
 
 use super::atomic::write_atomic;
@@ -292,11 +292,6 @@ impl IpSettings {
         Ok(())
     }
 
-    /// Whether this is plain DHCP (nothing to write).
-    pub fn is_dhcp_default(&self) -> bool {
-        self.address.is_none() && self.gateway.is_none() && self.dns.is_empty()
-    }
-
     /// The `static` lines, in this order.
     fn lines(&self) -> Vec<String> {
         let mut out = Vec::new();
@@ -509,6 +504,7 @@ impl DhcpcdConf {
     }
 
     /// Whether any interface has a static address.
+    #[cfg(test)]
     pub fn has_static_address(&self) -> bool {
         self.lines
             .iter()
@@ -605,7 +601,8 @@ pub struct Applied {
 }
 
 /// The copy of `/etc/<name>` Downloader restores after a Linux update.
-pub fn linux_copy(roots: &Roots, name: &str) -> PathBuf {
+#[cfg(test)]
+pub fn linux_copy(roots: &Roots, name: &str) -> std::path::PathBuf {
     roots.media_fat.join(LINUX_DIR).join(name)
 }
 

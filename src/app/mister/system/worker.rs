@@ -235,11 +235,13 @@ impl<T: Send + 'static> Worker<T> {
     }
 
     /// Whether the body has returned.
+    #[cfg(test)]
     pub fn is_finished(&self) -> bool {
         self.thread.as_ref().is_none_or(JoinHandle::is_finished)
     }
 
     /// Stops the worker and waits for its body to return.
+    #[cfg(test)]
     pub fn stop(mut self) {
         self.shutdown();
     }
