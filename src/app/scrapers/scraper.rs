@@ -572,6 +572,22 @@ pub(crate) fn request_options() -> HttpReqOptions {
     }
 }
 
+/// The largest media streamed to a file (videos, manuals, magazines,
+/// maps): ScreenScraper's scanned magazines and manuals reach a few
+/// hundred MB, its videos tens; an endless answer stops here instead of
+/// filling the card ([`HttpReqOptions::max_file_size`]).
+const MAX_STREAMED_MEDIA_SIZE: u64 = 1024 * 1024 * 1024;
+
+/// [`request_options`] streaming the body to `path`, its folders created.
+fn streamed_options(path: &str) -> HttpReqOptions {
+    HttpReqOptions {
+        output_filename: path.to_owned(),
+        create_parent_directories: true,
+        max_file_size: MAX_STREAMED_MEDIA_SIZE,
+        ..request_options()
+    }
+}
+
 /// A scraper request ([`request_options`]).
 fn request(url: &str) -> HttpReq {
     HttpReq::with_options(url, request_options())
@@ -1525,17 +1541,12 @@ impl ImageDownloadHandle {
     /// A media streamed to `path` as it arrives (videos, documents): never
     /// held in memory, written to `<path>.tmp` and renamed once complete.
     pub fn streamed(url: &str, path: &str) -> Self {
-        let options = HttpReqOptions {
-            output_filename: path.to_owned(),
-            create_parent_directories: true,
-            ..request_options()
-        };
         Self {
             base: AsyncHandleBase::new(),
             save_path: path.to_owned(),
             max_width: 0,
             max_height: 0,
-            req: HttpReq::with_options(url, options),
+            req: HttpReq::with_options(url, streamed_options(path)),
             streamed: true,
             fit: false,
             over_quota: OverQuota::new(),
@@ -1546,12 +1557,7 @@ impl ImageDownloadHandle {
     fn restart(&mut self) {
         let url = self.req.get_url().to_owned();
         self.req = if self.streamed {
-            let options = HttpReqOptions {
-                output_filename: self.save_path.clone(),
-                create_parent_directories: true,
-                ..request_options()
-            };
-            HttpReq::with_options(&url, options)
+            HttpReq::with_options(&url, streamed_options(&self.save_path))
         } else {
             image_request(
                 &url,

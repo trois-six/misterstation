@@ -241,6 +241,7 @@ fn options_send_headers_user_agent_and_post_bodies() {
             user_agent: HTTP_REQ_USERAGENT.to_owned(),
             connect_timeout: Duration::from_secs(10),
             max_content_size: 32 * 1024 * 1024,
+            max_file_size: 4 * 1024 * 1024 * 1024 - 1,
             create_parent_directories: false,
             wake_ui_when_done: false,
         }
@@ -543,6 +544,49 @@ fn downloads_into_missing_folders() {
     let mut req = HttpReq::with_options(&format!("http://{host}/bytes/10"), options);
     assert!(req.wait());
     assert_eq!(std::fs::read(&target).unwrap().len(), 10);
+}
+
+#[test]
+fn file_downloads_are_bounded() {
+    // Batocera bug fixed: a body streamed to a file had no limit
+    let host = server();
+    let (_dir, base) = temp_dir();
+    let target = format!("{base}/media.bin");
+    let options = |max| HttpReqOptions {
+        max_file_size: max,
+        ..HttpReqOptions::with_output_file(&target)
+    };
+    let mut req = HttpReq::with_options(&format!("http://{host}/bytes/100000"), options(100_000));
+    assert!(req.wait());
+    assert_eq!(std::fs::read(&target).unwrap().len(), 100_000);
+
+    // a larger Content-Length fails before anything is written, the file
+    // in place is kept
+    let mut req = HttpReq::with_options(&format!("http://{host}/bytes/100001"), options(100_000));
+    assert!(!req.wait());
+    assert_eq!(req.status(), Status::IoError);
+    assert_eq!(req.get_error_msg(), "Response too large");
+    assert_eq!(std::fs::read(&target).unwrap().len(), 100_000);
+    assert!(!std::path::Path::new(&format!("{target}.tmp")).exists());
+
+    // a body without length stops at the limit, its partial file removed
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    std::thread::spawn(move || {
+        let Ok((mut stream, _)) = listener.accept() else {
+            return;
+        };
+        let _ = stream.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n");
+        let chunk = vec![0u8; 64 * 1024];
+        // endless, until the client hangs up
+        while stream.write_all(&chunk).is_ok() {}
+    });
+    let url = format!("http://127.0.0.1:{}/", addr.port());
+    let mut req = HttpReq::with_options(&url, options(1024 * 1024));
+    assert!(!req.wait());
+    assert_eq!(req.get_error_msg(), "Response too large");
+    assert_eq!(std::fs::read(&target).unwrap().len(), 100_000);
+    assert!(!std::path::Path::new(&format!("{target}.tmp")).exists());
 }
 
 #[test]

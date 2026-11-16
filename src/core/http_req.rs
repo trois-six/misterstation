@@ -29,8 +29,10 @@
 //! Memory stays bounded: the transfer reads through one fixed buffer, a
 //! file download never holds more than that buffer, and an in-memory body
 //! larger than [`HttpReqOptions::max_content_size`] (or
-//! [`DEFAULT_MAX_CONTENT_SIZE`] for a request without options) fails. Nothing is
-//! allocated or spawned until a request is made.
+//! [`DEFAULT_MAX_CONTENT_SIZE`] for a request without options) fails. A body
+//! streamed to a file stops past [`HttpReqOptions::max_file_size`], so an
+//! endless one cannot fill the card. Nothing is allocated or spawned until
+//! a request is made.
 //!
 //! Usage:
 //! ```no_run
@@ -109,6 +111,12 @@ pub const HTTP_REQ_USERAGENT: &str =
 /// The default [`HttpReqOptions::max_content_size`]: 32 MiB.
 pub const DEFAULT_MAX_CONTENT_SIZE: u64 = 32 * 1024 * 1024;
 
+/// The default [`HttpReqOptions::max_file_size`]: the largest file FAT32
+/// holds (4 GiB - 1), the SD card's file system on MiSTer and most
+/// Batocera boards, so nothing that could be saved is refused (theme
+/// archives with videos reach a few hundred MB).
+pub const DEFAULT_MAX_FILE_SIZE: u64 = u32::MAX as u64;
+
 /// The read buffer of a transfer kept in memory.
 const MEMORY_BUFFER_SIZE: usize = 16 * 1024;
 
@@ -159,9 +167,13 @@ pub struct HttpReqOptions {
     /// `connectTimeout` (10 s).
     pub connect_timeout: Duration,
     /// MiSTerStation addition: the largest body kept in memory; a larger
-    /// one fails with an I/O error. Bodies streamed to a file have no
-    /// limit (they never stay in memory).
+    /// one fails with an I/O error. Bodies streamed to a file have
+    /// [`Self::max_file_size`] instead (they never stay in memory).
     pub max_content_size: u64,
+    /// MiSTerStation addition: the largest body streamed to a file; a
+    /// larger one fails with an I/O error and its partial file is
+    /// removed.
+    pub max_file_size: u64,
     /// MiSTerStation addition: create the folders of `output_filename`
     /// first (on the request's thread, so the UI thread does no I/O).
     pub create_parent_directories: bool,
@@ -181,6 +193,7 @@ impl Default for HttpReqOptions {
             user_agent: HTTP_REQ_USERAGENT.to_owned(),
             connect_timeout: Duration::from_millis(10000),
             max_content_size: DEFAULT_MAX_CONTENT_SIZE,
+            max_file_size: DEFAULT_MAX_FILE_SIZE,
             create_parent_directories: false,
             wake_ui_when_done: false,
         }
@@ -515,6 +528,15 @@ fn transfer(
     };
 
     // file stream mode
+    // Batocera bug fixed: a body streamed to a file had no limit, so an
+    // endless (or huge) answer, from a broken server or a man in the
+    // middle, filled the SD card or `/userdata` before failing. It stops
+    // at the request's `max_file_size`, generous for what each caller
+    // downloads.
+    let max = options.map_or(DEFAULT_MAX_FILE_SIZE, |o| o.max_file_size);
+    if content_length.is_some_and(|len| len > max) {
+        return Err(Failure::io("Response too large"));
+    }
     if let Some(progress) = progress {
         let total = content_length.and_then(|len| i64::try_from(len).ok());
         progress.total.store(total.unwrap_or(-1), Ordering::Relaxed);
@@ -524,10 +546,15 @@ fn transfer(
         message: "File stream error (disk full ?)".to_owned(),
     };
     let mut buffer = vec![0u8; FILE_BUFFER_SIZE];
+    let mut written = 0u64;
     loop {
         let n = read(&mut reader, &mut buffer)?;
         if n == 0 {
             break;
+        }
+        written += n as u64;
+        if written > max {
+            return Err(Failure::io("Response too large"));
         }
         file.write_all(&buffer[..n])
             .map_err(|_| filestream_error())?;

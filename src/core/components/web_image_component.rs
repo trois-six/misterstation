@@ -316,6 +316,8 @@ impl WebImageComponent {
         } else {
             HttpReqOptions {
                 create_parent_directories: true,
+                // an image: the same limit as one kept in memory
+                max_file_size: crate::core::http_req::DEFAULT_MAX_CONTENT_SIZE,
                 ..HttpReqOptions::with_output_file(&self.local_file)
             }
         };
