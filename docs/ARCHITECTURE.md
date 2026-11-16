@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:13:40Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -135,10 +135,26 @@ notes which ES code it covers.
   raw descriptors, `ioctl`, `mmap`, the signal handler, `getifaddrs`,
   `system()`, `pre_exec`, `adjtimex`), the measurement allocator
   (`perf_stats.rs`, feature `perf-stats`, never shipped), the `Send` of a
-  loaded system's `Rc` graph (`app/system_data.rs`) and two measured
+  loaded system's `Rc` graph (`app/system_data.rs`), two measured
   speed shortcuts (`renderer/software.rs`'s texel gather, `app/meta_data.rs`'s
-  UTF-8 read). Test modules that call an FFI callback or compare with the
-  C library allow it in the test module only.
+  UTF-8 read), and the software renderer's two speed-ups for the
+  DE10-Nano:
+  * **its two-thread frame** (`renderer/software.rs`): the `Sync` of a
+    frame's job (`RenderJob`) and the `Send` of the helper thread's
+    pointer to it (`JobPtr`), and both threads' reads of the textures'
+    texels, mip levels and alpha runs through `RefCell::as_ptr`, without
+    a borrow. Sound because the textures are written only on the main
+    thread, between frames and in the `prepare` pass before the bands
+    are drawn, never while a band is; drawing clones no `Rc`, and
+    `Helper::run` waits for the helper before the job's borrows end,
+    unwinding included.
+  * **its NEON row kernels** (`renderer/software/simd.rs`): `asm!`
+    loops (the 32-bit ARM NEON intrinsics are unstable), compiled only
+    for ARMv7 with NEON (`cfg(neon_asm)`), each one bit for bit its
+    scalar twin (tested on ARM under `scripts/test-arm.sh`).
+
+  Test modules that call an FFI callback or compare with the C library
+  allow it in the test module only.
 * **Everything else is safe code**: system calls through `rustix` (pure
   Rust, direct system calls) or the safe functions of `core::sys`, plain
   data through `bytemuck` (`Pod` structures with their padding spelled
