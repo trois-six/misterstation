@@ -4,9 +4,10 @@
 //! with ES's menu look.
 //!
 //! * NETWORK SETTINGS: the IP address, Ethernet and Wi-Fi status (live,
-//!   from netlink and wpa_supplicant events), the hostname, ETHERNET
-//!   SETTINGS, ENABLE WI-FI, WI-FI NETWORKS, WI-FI COUNTRY and WI-FI IP
-//!   SETTINGS.
+//!   from netlink and wpa_supplicant events), the hostname, MAC ADDRESS
+//!   and NETWORK SHARES (the screens of DATE & TIME and STORAGE, linked
+//!   here too), ETHERNET SETTINGS, ENABLE WI-FI, WI-FI NETWORKS, WI-FI
+//!   COUNTRY and WI-FI IP SETTINGS.
 //! * WI-FI NETWORKS: the connection, the saved networks (connect,
 //!   disconnect, forget) and the networks in range, updated as scans
 //!   report them; joining asks for the key with the on-screen keyboard;
@@ -74,12 +75,19 @@ impl WifiLink for WifiMonitor {
 pub(crate) type StartWifi =
     Box<dyn Fn(&Roots, Arc<dyn SystemOps>, Waker) -> Option<Box<dyn WifiLink>>>;
 
+/// Opens a screen of another menu (MAC ADDRESS, NETWORK SHARES).
+pub(crate) type OpenScreen = Rc<dyn Fn()>;
+
 /// What the network menus use: the system's files and calls, and the
 /// worker's constructor.
 pub(crate) struct Backend {
     pub roots: Roots,
     pub ops: Arc<dyn SystemOps>,
     pub start_wifi: StartWifi,
+    /// DATE & TIME's MAC ADDRESS screen.
+    pub open_mac_address: OpenScreen,
+    /// STORAGE's NETWORK SHARES screen.
+    pub open_shares: OpenScreen,
 }
 
 impl Backend {
@@ -97,6 +105,8 @@ impl Backend {
                     }
                 }
             }),
+            open_mac_address: Rc::new(super::date_time::open_mac_address),
+            open_shares: Rc::new(super::storage::open_shares),
         }
     }
 }
@@ -169,6 +179,8 @@ pub(crate) struct Ctx {
     wifi: Option<Rc<WifiSession>>,
     /// The hostname this menu applied (the status has the one read last).
     hostname: RefCell<Option<String>>,
+    open_mac_address: OpenScreen,
+    open_shares: OpenScreen,
 }
 
 impl Ctx {
@@ -197,6 +209,8 @@ impl Ctx {
             ops: backend.ops,
             wifi,
             hostname: RefCell::new(None),
+            open_mac_address: backend.open_mac_address,
+            open_shares: backend.open_shares,
         })
     }
 
@@ -426,6 +440,13 @@ impl Screen for NetworkScreen {
         b.text("hostname", tr("HOSTNAME"), &hostname, move |name| {
             apply_hostname(&c, name, dirty.clone());
         });
+        let open_mac_address = ctx.open_mac_address.clone();
+        b.entry(
+            "mac-address",
+            tr("MAC ADDRESS"),
+            true,
+            Some(Rc::new(move || open_mac_address())),
+        );
         let ethernet_iface = ethernet.map_or_else(|| "eth0".to_owned(), |i| i.name.clone());
         let c = ctx.clone();
         b.entry(
@@ -435,6 +456,13 @@ impl Screen for NetworkScreen {
             Some(Rc::new(move || {
                 open_ip_settings(&c, &ethernet_iface, tr("ETHERNET SETTINGS"));
             })),
+        );
+        let open_shares = ctx.open_shares.clone();
+        b.entry(
+            "network-shares",
+            tr("NETWORK SHARES"),
+            true,
+            Some(Rc::new(move || open_shares())),
         );
 
         b.group(tr("WI-FI"));

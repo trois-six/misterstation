@@ -84,6 +84,8 @@ struct Fakes {
     wifi: Rc<FakeWifi>,
     ops: Arc<FakeOps>,
     roots: Roots,
+    /// The screens of other menus opened from here.
+    opened: Rc<RefCell<Vec<&'static str>>>,
     _dir: tempfile::TempDir,
 }
 
@@ -94,18 +96,23 @@ impl Fakes {
             wifi: Rc::new(FakeWifi::default()),
             ops: Arc::new(FakeOps::new()),
             roots: fake_root(dir.path()),
+            opened: Rc::default(),
             _dir: dir,
         }
     }
 
     fn backend(&self) -> Backend {
         let wifi = self.wifi.clone();
+        let opened = self.opened.clone();
+        let opened2 = self.opened.clone();
         Backend {
             roots: self.roots.clone(),
             ops: self.ops.clone(),
             start_wifi: Box::new(move |_, _, _| {
                 Some(Box::new(WifiHandle(wifi.clone())) as Box<dyn WifiLink>)
             }),
+            open_mac_address: Rc::new(move || opened.borrow_mut().push("mac address")),
+            open_shares: Rc::new(move || opened2.borrow_mut().push("network shares")),
         }
     }
 }
@@ -242,7 +249,9 @@ fn the_rows_follow_the_workers_and_keep_the_cursor() {
             "NETWORK STATUS",
             "ETHERNET",
             "HOSTNAME",
+            "MAC ADDRESS",
             "ETHERNET SETTINGS",
+            "NETWORK SHARES",
             "WI-FI"
         ]
     );
@@ -260,7 +269,9 @@ fn the_rows_follow_the_workers_and_keep_the_cursor() {
             "ETHERNET",
             "WI-FI",
             "HOSTNAME",
+            "MAC ADDRESS",
             "ETHERNET SETTINGS",
+            "NETWORK SHARES",
             "ENABLE WI-FI",
             "WI-FI NETWORKS",
             "WI-FI COUNTRY",
@@ -282,7 +293,7 @@ fn the_rows_follow_the_workers_and_keep_the_cursor() {
     f.wifi.post(state);
     update();
     assert_eq!(value(&menu, "WI-FI"), "NOT CONNECTED");
-    assert_eq!(menu.borrow().get_cursor_index(), 8);
+    assert_eq!(menu.borrow().get_cursor_index(), 10);
 
     // the country acts when changed (France, then French Guiana)
     env.press(KEY_RIGHT);
@@ -299,7 +310,13 @@ fn the_rows_follow_the_workers_and_keep_the_cursor() {
     update();
     assert_eq!(
         labels(&menu)[4..],
-        ["HOSTNAME", "ETHERNET SETTINGS", "ENABLE WI-FI"]
+        [
+            "HOSTNAME",
+            "MAC ADDRESS",
+            "ETHERNET SETTINGS",
+            "NETWORK SHARES",
+            "ENABLE WI-FI"
+        ]
     );
     assert_eq!(value(&menu, "WI-FI"), "OFF");
     // and on again, with the country
@@ -310,6 +327,19 @@ fn the_rows_follow_the_workers_and_keep_the_cursor() {
     f.wifi.post(WifiState::default());
     update();
     assert_eq!(value(&menu, "WI-FI ADAPTER"), "NONE");
+}
+
+#[test]
+fn mac_address_and_network_shares_are_linked() {
+    let env = Env::new();
+    let f = Fakes::new();
+    open_with(f.backend());
+    let menu = top_menu::<NetworkScreen>();
+    select(&menu, "MAC ADDRESS");
+    env.press(KEY_A);
+    select(&menu, "NETWORK SHARES");
+    env.press(KEY_A);
+    assert_eq!(*f.opened.borrow(), ["mac address", "network shares"]);
 }
 
 #[test]
