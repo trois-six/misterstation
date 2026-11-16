@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-14T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:32:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -72,7 +72,8 @@ cargo build --no-default-features
 cargo test
 cargo clippy --all-targets -- -D warnings
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
-  --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music
+  --target armv7-unknown-linux-musleabihf --no-default-features \
+  --features mister-linux-update,music,ffmpeg
 scripts/test-arm.sh
 scripts/build-aarch64.sh
 scripts/test-aarch64.sh --features music,ffmpeg
@@ -263,10 +264,11 @@ scripts/dead-code-probe.sh --optional  # also every optional feature, built and 
 It copies the crate into `target/dead-code-probe/crate`, makes the copy a
 binary only (`src/lib.rs` becomes the root of `src/main.rs`), and runs
 `cargo check --bin misterstation` on it for the default build,
-`--no-default-features`, the DE10-Nano set (`mister-linux-update,music`),
+`--no-default-features`, the DE10-Nano set (`mister-linux-update,music,ffmpeg`),
 the Raspberry Pi set (`gles,music,ffmpeg`) and `--profile test`. It prints
-each item reported dead in all four shipping builds (`file:line kind
-name`), tagged `[tests]` when the unit tests use it and `[feature]` when
+each item reported dead in every shipping build that compiles its file
+(`file:line kind name`; a module gated to one build, such as
+`mister::system` or the GL backends, counts in that build alone), tagged `[tests]` when the unit tests use it and `[feature]` when
 an optional feature does, then the counts on stderr. The working tree is
 never modified; the copy is removed on exit, interrupted or not, and the
 build cache stays in `target/dead-code-probe/target`.

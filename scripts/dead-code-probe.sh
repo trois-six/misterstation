@@ -60,7 +60,7 @@ check() {
 }
 check default
 check none --no-default-features
-check armv7 --no-default-features --features mister-linux-update,music
+check armv7 --no-default-features --features mister-linux-update,music,ffmpeg
 check aarch64 --no-default-features --features gles,music,ffmpeg
 check test --profile test
 if [ -n "$optional" ]; then
@@ -102,10 +102,38 @@ def dead(name):
                 items[(span["file_name"], span["line_start"], ident)] = kind
     return items
 
-shipping = [dead(n) for n in ("default", "none", "armv7", "aarch64")]
-common = set(shipping[0])
-for s in shipping[1:]:
-    common &= set(s)
+def compiled(name):
+    """The source files the build compiled (the crate's dep-info)."""
+    with open(os.path.join(out, name + ".json")) as f:
+        for line in f:
+            try:
+                m = json.loads(line)
+            except ValueError:
+                continue
+            if m.get("reason") == "compiler-artifact" and m["target"]["name"] == "misterstation":
+                rmeta = next(p for p in m["filenames"] if p.endswith(".rmeta"))
+                with open(re.sub(r"lib(misterstation-[^/]*)\.rmeta$", r"\1.d", rmeta)) as d:
+                    deps = d.readline().split(":", 1)[1]
+                # paths relative to the crate root, as in the diagnostics
+                root = os.path.dirname(m["manifest_path"]) + "/"
+                return {p[len(root):] if p.startswith(root) else p for p in deps.split()}
+    raise SystemExit(f"no artifact in the {name} build")
+
+
+# An item is dead when every shipping build that compiles its file reports
+# it dead: a module gated to one build (mister::system, the compositor's
+# video path, the GL backends) counts in that build alone.
+names = ("default", "none", "armv7", "aarch64")
+shipping = [dead(n) for n in names]
+files = [compiled(n) for n in names]
+kinds = {}
+for s in shipping:
+    kinds.update(s)
+common = {
+    key
+    for key in kinds
+    if all(key in s for s, f in zip(shipping, files) if key[0] in f)
+}
 test = dead("test")
 test_optional = dead("test-optional")
 if test_optional is not None:
@@ -124,9 +152,9 @@ for key in sorted(common, key=lambda k: (k[0], k[1], k[2])):
     if not tags:
         counts["dead"] += 1
     f, l, i = key
-    print(f"{f}:{l} {shipping[0][key]} {i}" + ("" if not tags else " " + " ".join(tags)))
+    print(f"{f}:{l} {kinds[key]} {i}" + ("" if not tags else " " + " ".join(tags)))
 print(
-    f"{len(common)} items dead in all shipping builds: {counts['dead']} unused by the "
+    f"{len(common)} items dead in every shipping build compiling them: {counts['dead']} unused by the "
     f"unit tests{' and every optional feature' if optional is not None else ''}, "
     f"{counts['tests']} used by the unit tests"
     + (f", {counts['feature']} used by an optional feature" if optional is not None else ""),

@@ -4,7 +4,7 @@ title: Quickstart — Build and Run MiSTerStation
 description: How to build MiSTerStation for a PC, a GPU board, a Raspberry Pi or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 tags: [misterstation, quickstart, build, install]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-07T16:00:14Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:32:00Z }
 sources:
   - id: mister
     resource: /MISTER.md
@@ -43,7 +43,7 @@ The full list of development packages is in
 | PC, development window, software renderer | `cargo build --release` |
 | PC or GPU board, SDL2 + OpenGL | `cargo build --release --features gl` |
 | GPU board, SDL2 + OpenGL ES 2.0 | `cargo build --release --features gles` |
-| DE10-Nano (MiSTer), static ARMv7 | `CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music` |
+| DE10-Nano (MiSTer), static ARMv7 | `CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music,ffmpeg` (FFmpeg built once with `scripts/build-ffmpeg-armv7.sh`) |
 | Raspberry Pi 3/4/5 (64-bit Raspberry Pi OS, Batocera), aarch64, OpenGL ES 2.0, FFmpeg video | `scripts/build-aarch64.sh` (see [Development](development.md)) |
 
 # Run

@@ -189,7 +189,8 @@ cargo build --no-default-features
 cargo test
 cargo clippy --all-targets -- -D warnings
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
-  --target armv7-unknown-linux-musleabihf --no-default-features --features mister-linux-update,music
+  --target armv7-unknown-linux-musleabihf --no-default-features \
+  --features mister-linux-update,music,ffmpeg   # FFmpeg: scripts/build-ffmpeg-armv7.sh once
 scripts/test-arm.sh   # the test suite as ARM binaries under qemu-arm
 scripts/build-aarch64.sh   # Raspberry Pi / Batocera on Pi: gles,music,ffmpeg
 scripts/test-aarch64.sh --features music,ffmpeg   # the tests under qemu-aarch64
