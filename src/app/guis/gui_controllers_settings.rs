@@ -8,8 +8,8 @@
 //! * DISPLAY OPTIONS: controller and gun toasts, controller activity and
 //!   battery, gun crosshair;
 //! * PLAYER ASSIGNMENTS: which pad is player 1 to 8 (`INPUT P<n>NAME`,
-//!   `GUID`, `PATH`), each pad shown with its device index and, when its
-//!   driver reports it, its battery level;
+//!   `GUID`, `PATH`), each pad shown with its device index (its battery
+//!   level is in the controller activity bar, as in Batocera);
 //! * MiSTer mode with the system menus on: MAIN_MISTER MAPPINGS, where
 //!   each pad's mapping in Main_MiSTer comes from (defined, its
 //!   `gamecontrollerdb`, its default), and A on a defined pad resets
@@ -309,13 +309,11 @@ fn add_display_options(s: &mut GuiSettings) {
     s.add_switch(tr("DRAW GUN CROSSHAIR"), "", "DrawGunCrosshair", true, None);
 }
 
-/// The label of a pad in a player's list: `#<device index> <name>`, and
-/// its battery level when known.
-pub fn display_name(index: i32, name: &str, battery: Option<i32>) -> String {
-    match battery {
-        Some(level) => format!("#{index} {name} ({level}%)"),
-        None => format!("#{index} {name}"),
-    }
+/// The label of a pad in a player's list: `#<device index> <name>`
+/// (Batocera shows the battery levels in the controller activity bar, not
+/// here).
+pub fn display_name(index: i32, name: &str) -> String {
+    format!("#{index} {name}")
 }
 
 /// One player's list (the non-Windows branch of Batocera's menu): the pad
@@ -325,12 +323,12 @@ pub fn player_choices(
     configured_name: &str,
     configured_guid: &str,
     configured_path: &str,
-    pads: &[(JoystickDescription, Option<i32>)],
+    pads: &[JoystickDescription],
     already_taken: &mut Vec<i32>,
 ) -> Vec<(String, Option<InputConfigInfo>, bool)> {
     let mut found = false;
     let mut choices = vec![("default".to_owned(), None, false)];
-    for (pad, battery) in pads {
+    for pad in pads {
         let found_from_config = if !configured_path.is_empty() {
             pad.sort_path == configured_path
         } else {
@@ -346,11 +344,7 @@ pub fn player_choices(
             found = true;
             already_taken.push(pad.device_id);
         }
-        choices.push((
-            display_name(pad.index, &pad.name, *battery),
-            Some(info),
-            selected,
-        ));
+        choices.push((display_name(pad.index, &pad.name), Some(info), selected));
     }
     if !found {
         choices[0].2 = true;
@@ -363,18 +357,12 @@ pub fn player_choices(
 fn add_player_assignments(s: &mut GuiSettings) {
     s.add_group(tr("PLAYER ASSIGNMENTS"));
 
-    // the configured pads in player order (Batocera's `getInputConfigs`),
-    // with their battery level (a few sysfs reads per pad, once)
+    // the configured pads in player order (Batocera's `getInputConfigs`)
     let all = input_manager::joysticks();
-    let pads: Vec<(JoystickDescription, Option<i32>)> = input_manager::player_input_configs()
+    let pads: Vec<JoystickDescription> = input_manager::player_input_configs()
         .iter()
         .filter_map(|c| all.iter().find(|j| j.device_id == c.get_device_id()))
-        .map(|j| {
-            (
-                j.clone(),
-                input_manager::joystick_battery_level(j.device_id),
-            )
-        })
+        .cloned()
         .collect();
 
     let mut already_taken = Vec::new();
@@ -578,7 +566,7 @@ fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
             }) as Rc<dyn Fn()>
         });
         s.add_with_label_ex(
-            &display_name(pad.index, &pad.name, None),
+            &display_name(pad.index, &pad.name),
             Some(value),
             false,
             func,

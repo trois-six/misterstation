@@ -85,8 +85,8 @@ fn description(device_id: i32, name: &str, path: &str) -> JoystickDescription {
 #[test]
 fn player_lists_select_the_pad_the_settings_name() {
     let pads = vec![
-        (description(0, "Pad A", "/sys/a"), Some(80)),
-        (description(1, "Pad B", "/sys/b"), None),
+        description(0, "Pad A", "/sys/a"),
+        description(1, "Pad B", "/sys/b"),
     ];
     let names = |c: &[(String, Option<InputConfigInfo>, bool)]| {
         c.iter()
@@ -96,17 +96,17 @@ fn player_lists_select_the_pad_the_settings_name() {
     let mut taken = Vec::new();
     // by path
     let p1 = player_choices("x", "y", "/sys/b", &pads, &mut taken);
-    assert_eq!(names(&p1), ["default", "#0 Pad A (80%)", "#1 Pad B *"]);
+    assert_eq!(names(&p1), ["default", "#0 Pad A", "#1 Pad B *"]);
     assert_eq!(p1[2].1.as_ref().unwrap().path, "/sys/b");
     // by name and GUID; a pad already given is not selected again
     let p2 = player_choices("Pad B", "g", "", &pads, &mut taken);
-    assert_eq!(names(&p2), ["default *", "#0 Pad A (80%)", "#1 Pad B"]);
+    assert_eq!(names(&p2), ["default *", "#0 Pad A", "#1 Pad B"]);
     let p3 = player_choices("Pad A", "g", "", &pads, &mut taken);
-    assert_eq!(names(&p3), ["default", "#0 Pad A (80%) *", "#1 Pad B"]);
+    assert_eq!(names(&p3), ["default", "#0 Pad A *", "#1 Pad B"]);
     assert_eq!(taken, [1, 0]);
     // "DEFAULT": the default entry
     let p4 = player_choices("DEFAULT", "", "", &pads, &mut Vec::new());
-    assert_eq!(names(&p4), ["default *", "#0 Pad A (80%)", "#1 Pad B"]);
+    assert_eq!(names(&p4), ["default *", "#0 Pad A", "#1 Pad B"]);
 }
 
 #[test]
