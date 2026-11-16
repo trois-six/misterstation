@@ -35,7 +35,8 @@ pub struct Cue {
     pub lines: Vec<CueLine>,
 }
 
-/// `H:M:S,ms` (fields are not range checked, like VLC's `sscanf`).
+/// `H:M:S,ms` (fields are not range checked, like VLC's `sscanf`; a time
+/// past `i64`'s range is not a time: its cue is skipped).
 fn parse_time(s: &str) -> Option<i64> {
     let s = s.trim();
     let (hms, ms) = s.split_once([',', '.'])?;
@@ -44,48 +45,72 @@ fn parse_time(s: &str) -> Option<i64> {
     let m: i64 = it.next()?.trim().parse().ok()?;
     let sec: i64 = it.next()?.trim().parse().ok()?;
     let ms: i64 = ms.trim().parse().ok()?;
-    Some(((h * 60 + m) * 60 + sec) * 1000 + ms)
+    h.checked_mul(60)?
+        .checked_add(m)?
+        .checked_mul(60)?
+        .checked_add(sec)?
+        .checked_mul(1000)?
+        .checked_add(ms)
 }
 
 /// The SubRip tags libVLC's decoder interprets (and removes from the
 /// text): `<b>`, `<i>`, `<u>`, `<s>`, `<font ...>` and their closing tags.
 fn is_srt_tag(tag: &str) -> bool {
     let name = tag.trim_start_matches('/');
-    let name = name
-        .split(|c: char| c.is_ascii_whitespace())
-        .next()
-        .unwrap_or("");
+    // the name ends at a space: looked for in its first 5 bytes only (the
+    // names are 4 at most), so that a long text up to a `>` is not read
+    // for every `<` before it
+    let end = name
+        .bytes()
+        .take(5)
+        .position(|b| b.is_ascii_whitespace())
+        .unwrap_or(name.len());
+    let Some(name) = name.get(..end) else {
+        return false;
+    };
     ["b", "i", "u", "s", "font"]
         .iter()
         .any(|t| name.eq_ignore_ascii_case(t))
 }
 
+/// The first `c` of `line` at or after `from`, through `cache`: the last
+/// one found (`line.len()` once there is none left), so that the searches
+/// of a line, at increasing positions, read it once.
+fn find_from(line: &str, c: char, from: usize, cache: &mut usize) -> Option<usize> {
+    if *cache < from {
+        *cache = line[from..].find(c).map_or(line.len(), |i| from + i);
+    }
+    (*cache < line.len()).then_some(*cache)
+}
+
 fn parse_line(line: &str) -> CueLine {
     let mut text = String::with_capacity(line.len());
     let mut italic = false;
-    let mut rest = line;
-    while let Some(i) = rest.find(['<', '{']) {
-        text.push_str(&rest[..i]);
-        let tail = &rest[i..];
+    let mut pos = 0;
+    // the next `>` and `}`, cached: a line of unclosed `<` stays linear
+    let (mut gt, mut brace) = (0, 0);
+    while let Some(i) = line[pos..].find(['<', '{']).map(|i| pos + i) {
+        text.push_str(&line[pos..i]);
+        let tail = &line[i..];
         // `<tag>` / `</tag>`, and SSA override codes `{\...}`
         let end = if tail.starts_with('<') {
-            tail.find('>')
-                .filter(|&e| is_srt_tag(&tail[1..e]))
-                .inspect(|&e| italic |= tail[1..e].eq_ignore_ascii_case("i"))
+            find_from(line, '>', i + 1, &mut gt)
+                .filter(|&e| is_srt_tag(&line[i + 1..e]))
+                .inspect(|&e| italic |= line[i + 1..e].eq_ignore_ascii_case("i"))
         } else if tail.starts_with("{\\") {
-            tail.find('}')
+            find_from(line, '}', i + 1, &mut brace)
         } else {
             None
         };
         match end {
-            Some(e) => rest = &tail[e + 1..],
+            Some(e) => pos = e + 1,
             None => {
                 text.push_str(&tail[..1]);
-                rest = &tail[1..];
+                pos = i + 1;
             }
         }
     }
-    text.push_str(rest);
+    text.push_str(&line[pos..]);
     CueLine { text, italic }
 }
 
@@ -309,10 +334,47 @@ pub enum Sidecar {
     Detect,
 }
 
+/// The largest subtitle file read: far above any real SubRip file (a
+/// feature film's is about 100 KB), so that a file from a media pack or a
+/// share cannot fill the memory.
+const MAX_FILE_BYTES: u64 = 4 << 20;
+
+/// The bytes of a subtitle file: a regular file of at most
+/// [`MAX_FILE_BYTES`], opened without blocking (a FIFO named `.srt` would
+/// otherwise block the decoder thread, and quitting, which joins it).
+/// Logs a file refused for its type or size.
+fn read_file(path: &Path) -> Option<Vec<u8>> {
+    use std::io::Read;
+    use std::os::unix::fs::OpenOptionsExt;
+    let file = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK)
+        .open(path)
+        .ok()?;
+    let meta = file.metadata().ok()?;
+    if !meta.is_file() {
+        log::warn!("Subtitles: {} is not a regular file", path.display());
+        return None;
+    }
+    if meta.len() > MAX_FILE_BYTES {
+        log::warn!(
+            "Subtitles: {} is too large ({} bytes, at most {MAX_FILE_BYTES})",
+            path.display(),
+            meta.len()
+        );
+        return None;
+    }
+    // capped again, should the file grow while it is read
+    let mut bytes = Vec::with_capacity(usize::try_from(meta.len()).ok()?);
+    file.take(MAX_FILE_BYTES).read_to_end(&mut bytes).ok()?;
+    Some(bytes)
+}
+
 /// The cues of a subtitle file, decoded as libVLC does; none when it
-/// cannot be read or holds no cue.
+/// cannot be read, is not a regular file, is larger than
+/// [`MAX_FILE_BYTES`] or holds no cue.
 pub fn read_cues(path: &Path) -> Vec<Cue> {
-    std::fs::read(path).map_or_else(|_| Vec::new(), |bytes| parse_srt(&decode(&bytes)))
+    read_file(path).map_or_else(Vec::new, |bytes| parse_srt(&decode(&bytes)))
 }
 
 /// The cues of the subtitle file beside `media` that `mode` loads (the
@@ -383,6 +445,66 @@ mod tests {
         let line = parse_line("{\\an8}Top a<bc>d {not code} 1 < 2");
         assert_eq!(line.text, "Top a<bc>d {not code} 1 < 2");
         assert!(!line.italic);
+    }
+
+    #[test]
+    fn unclosed_tags_are_kept_in_linear_time() {
+        // a megabyte of `<` with a single `>` at the end, then without:
+        // each `<` searched the whole rest of the line
+        for close in [">", ""] {
+            let line = format!("{}x{close}", "<".repeat(1 << 20));
+            let start = std::time::Instant::now();
+            let parsed = parse_line(&line);
+            assert!(start.elapsed() < std::time::Duration::from_secs(5));
+            assert_eq!(parsed.text, line);
+        }
+        // the cached closing character still ends the right tag
+        let line = parse_line("<<i>a</x> {\\an8}{\\b1}b");
+        assert_eq!(line.text, "<a</x> b");
+        assert!(line.italic);
+    }
+
+    #[test]
+    fn huge_times_skip_their_cue() {
+        assert_eq!(parse_time("9223372036854775807:0:0,0"), None);
+        assert_eq!(parse_time("0:0:9223372036854775807,0"), None);
+        assert_eq!(parse_time("0:0:0,9223372036854775807"), Some(i64::MAX));
+        let cues =
+            parse_srt("1\n99999999999999999:0:0,0 --> 0:0:1,0\nA\n\n2\n0:0:1,0 --> 0:0:2,0\nB\n");
+        assert_eq!(cues.len(), 1);
+        assert_eq!(cues[0].lines[0].text, "B");
+    }
+
+    #[test]
+    fn only_bounded_regular_files_are_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path();
+        let cue = "1\n00:00:00,000 --> 00:00:01,000\nA\n";
+        // a FIFO: refused without blocking on its open
+        let fifo = root.join("fifo.srt");
+        rustix::fs::mkfifoat(
+            rustix::fs::CWD,
+            &fifo,
+            rustix::fs::Mode::from_raw_mode(0o600),
+        )
+        .unwrap();
+        assert!(read_cues(&fifo).is_empty());
+        // a link to a device: refused, not read
+        let zero = root.join("zero.srt");
+        std::os::unix::fs::symlink("/dev/zero", &zero).unwrap();
+        assert!(read_cues(&zero).is_empty());
+        // a folder
+        std::fs::create_dir(root.join("dir.srt")).unwrap();
+        assert!(read_cues(&root.join("dir.srt")).is_empty());
+        // larger than the cap, then at the cap
+        let big = root.join("big.srt");
+        let mut text = cue.as_bytes().to_vec();
+        text.resize(usize::try_from(MAX_FILE_BYTES).unwrap() + 1, b'\n');
+        std::fs::write(&big, &text).unwrap();
+        assert!(read_cues(&big).is_empty());
+        text.pop();
+        std::fs::write(&big, &text).unwrap();
+        assert_eq!(read_cues(&big).len(), 1);
     }
 
     #[test]
