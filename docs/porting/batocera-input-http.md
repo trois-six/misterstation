@@ -4,7 +4,7 @@ title: "Batocera input helpers and HTTP: long press, on-screen keyboard, HTTP op
 description: "How MiSTerStation re-implements Batocera's long-press helper (A10), on-screen keyboard (P6, with added German, Spanish, Italian, Portuguese and Japanese layouts and a password entry), HTTP request options (A11) and web image component (A12), with their costs, the Batocera bugs fixed and the deliberate differences."
 tags: [porting, batocera, input, keyboard, osk, keyboard-layouts, japanese, password, screen-reader, http, scrapers, images]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:09:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:48:36Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -253,6 +253,7 @@ the RetroPie scrapers and the reference tests rely on.
 | `user_agent` | Batocera's Firefox user agent by default; empty sends none |
 | `connect_timeout` | 10 s |
 | `max_content_size` | Addition: the largest in-memory body (32 MiB); larger fails with "Response too large" |
+| `max_file_size` | Addition: the largest body streamed to a file (4 GiB - 1, the largest FAT32 file; the scrapers' videos and documents 1 GiB, a cached web image 32 MiB); a larger `Content-Length` fails before anything is written, a body without length stops at the limit, both with "Response too large" and the `.tmp` removed |
 | `create_parent_directories` | Addition: creates the folders of the output file on the request's thread |
 
 Addition: `HttpReq::with_options_then(url, options, handler)` gives a
@@ -314,6 +315,7 @@ rendered).
 | `Retry-After` as an HTTP date was read as 0 s (immediate retry) | The time left until that date |
 | `Retry-After` narrowed to `int` and multiplied by 1000 in an `int`: overflow past 2147483 s | The 64-bit number of seconds (`string_util::to_integer_i64`, Batocera's `toInteger` rules: `12s` is 0 s) |
 | A `..` in an image URL's path escaped the cache folder | Such URLs are not cached (downloaded to memory) |
+| A body streamed to a file had no limit: an endless answer (a broken server, a man in the middle) filled the SD card or `/userdata` | It stops at `max_file_size`, generous for what each caller downloads (2026-11-16 review, SEC-12) |
 
 ## Deliberate differences
 

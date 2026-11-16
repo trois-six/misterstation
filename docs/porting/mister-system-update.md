@@ -4,7 +4,7 @@ title: "Porting notes: native MiSTer updater (src/app/mister/system/update)"
 description: How MiSTerStation checks and installs Downloader's databases itself while keeping Downloader's store in Downloader's format, updates Main_MiSTer and the Linux image safely, and how it is validated against Downloader (waves 6 and 7 of the system integration).
 tags: [porting, mister, system, updates, downloader, linux, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T13:15:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:48:36Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -191,7 +191,10 @@ and its observed results.
   and its alternatives, `MiSTer.new`, `downloader.ini`, `downloader_*.ini`;
   `MiSTer`, `menu.rbf`, `Scripts/update.sh` only for Distribution; files
   in `saves/` only with `overwrite: false`. URLs: `http`/`https`, not
-  `localhost` or a private address. A file failing these is skipped.
+  `localhost` or a private address (an IPv4-mapped IPv6 one included);
+  the addresses a name resolves to are checked again when the transfer
+  connects, at every redirect too (not behind an HTTP proxy, which
+  resolves the names itself). A file failing these is skipped.
 * A file's URL is its `url`, else `base_files_url` plus the path quoted
   as `urllib.parse.quote` does.
 
@@ -368,10 +371,19 @@ well-formed database.
   `extract_all_contents` archive only extracts the files its summary
   lists with a valid path (Downloader extracted every member, unchecked,
   under an unchecked folder).
-* A file's `tmp` and `backup` must be bare file names, next to the file
-  (`MiSTer.new`, `.MiSTer.old`); Downloader took any path relative to the
-  drive, so a database could truncate and delete any file (`tmp` with a
-  wrong hash) or replace one with the file it updates (`backup`).
+* A file's `tmp` and `backup` must be file names next to the file, made
+  from its own (`<name>.<suffix>` or `.<name>.<suffix>`), at a path where
+  the database may install a file (Distribution's `MiSTer.new` and
+  `.MiSTer.old` for its `MiSTer` are the only exceptions); Downloader took
+  any path relative to the drive, so a database could truncate and delete
+  any file (`tmp` with a wrong hash) or replace one with the file it
+  updates (`backup`): a top-level entry of a third-party database naming
+  `MiSTer` as its `backup` had its own file copied over Main_MiSTer.
+  Only Distribution's `MiSTer` uses them (checked on Distribution, the
+  JT cores, the arcade ROMs and the BIOS databases in 2026-11).
+* The file a download replaces is backed up only when it is a regular
+  file: a link at its path is replaced, never read (Downloader copied what
+  a link planted there pointed to into the backup).
 * Paths already on the card with the right hash are validated like the
   ones fetched (Downloader recorded them unchecked); invalid folders are
   neither created nor recorded; recorded files and folders whose path is
@@ -421,7 +433,20 @@ well-formed database.
 * Database and summary transfers, and the JSON a zipped one inflates to,
   are refused past 64 MiB, a drive's store file too; downloads stop as
   soon as they pass their declared size (Downloader compared it at the
-  end, after filling `/tmp` or the card).
+  end, after filling `/tmp` or the card). A JSON document is refused once
+  its parsed values would take more than 128 MiB on armv7 (512 MiB on
+  64-bit targets), estimated from the parser's allocations: 64 MiB of
+  `[0,0,...` (65 KB zipped) became about 1.5 GB of values. Real
+  documents take about 6 times their text on armv7 (Distribution's
+  `db.json`: 315 KB, 32 k values and keys in 2026-11).
+* A database's files, archives, summaries and Linux release are fetched
+  from public addresses only, checked on what their names resolve to when
+  connecting, redirects included: the URL rule only reads the text, so a
+  public name pointing to a LAN address, DNS rebinding or a redirect got
+  past it and a database could have the board send blind GETs to its
+  LAN. Behind an HTTP proxy the proxy resolves the names and the check
+  cannot apply; the user's own `db_url` may still be any host or a local
+  file.
 * The Linux image, kernel and bootloader are only offered from
   Distribution's `linux` entry (`distribution_mister`, the id Update_All's
   alternative main databases use too), as `MiSTer` and `menu.rbf` are

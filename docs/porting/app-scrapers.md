@@ -4,7 +4,7 @@ title: Scrapers (Scraper, TheGamesDB, ScreenScraper, ScraperCmdLine, background 
 description: How ES's scraper layer (search handles, registry, media download and resize, the TheGamesDB JSON and ScreenScraper XML scrapers, the command line scraper) maps to MiSTerStation's Rust modules, with Batocera's scraper core and screens (every media type, background scraping, multi-engine search, merge rules) and their costs, the ES bugs fixed, the preserved quirks and deliberate differences.
 tags: [porting, es-app, scrapers, thegamesdb, screenscraper, http, json, xml, batocera, threaded-scraper]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:48:36Z }
 sources:
   - { id: es-scraper, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.cpp, title: Scraper.cpp }
   - { id: es-scraper-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/scrapers/Scraper.h, title: Scraper.h }
@@ -182,7 +182,7 @@ Batocera's behavior by default and no switch back to ES's[^decisions].
 | S10 media fallbacks | Batocera's rip lists[^bat-screenscraper] (screenshot then title screen, mix v1/v2, 2D then 3D box, wheel then HD wheel, steel, carbon, marquee, normalized video then video...), region order language, region, world, US, Europe, Japan, ScreenScraper, custom, none; PREFERED REGION (`ScraperRegion`) first for media; `#screenscraperserveur#` replaced |
 | S11 TheGamesDB media | screenshot, title screen, clear logo, fan art (large), back box from `/v1/Games/Images`, only when a setting asks for one of them[^bat-gamesdb]. Lean: one request for all the games of the answer (`games_id=1,2,3`; Batocera one per game). Rating `-1` (kept); a result without description nor media is dropped |
 | S15 location | `<system folder>/images/<rom>-<suffix>.<ext>` (`image`, `thumb`, `marquee`, `fanart`, `titleshot`, `map`, `bezel`, `cartridge`, `box`, `boxback`, `wheel`), `videos/`, `manuals/`, `magazines/`; the scanner skips these folders (D30); `gamelist.xml` stores them as `./images/...` as ES does for local art |
-| S16 videos | `ScrapeVideos`; streamed to `<file>.tmp` through the HTTP client's 64 KiB buffer, renamed when complete: never in memory |
+| S16 videos | `ScrapeVideos`; streamed to `<file>.tmp` through the HTTP client's 64 KiB buffer, renamed when complete: never in memory; videos, manuals, magazines and maps stop at 1 GiB (Batocera has no limit: an endless answer filled the card) |
 | S17 extra media | fan art, bezel, box back, map, manual, title shot, cartridge switches. Lean: fan art, bezel and box back are shrunk to fit the screen (Batocera keeps them full size: a 1080p fan art is 8 MB of texture); maps are kept (the viewer zooms) |
 | S18-S20 sources | IMAGE SOURCE (`ScrapperImageSrc`), BOX SOURCE (`ScrapperThumbSrc`), LOGO SOURCE (`ScrapperLogoSrc`) |
 | S21 sequential media | `MDResolveHandle` downloads the media one after the other; `get_current_item`; the manual search's busy text says "DOWNLOADING VIDEO" |
