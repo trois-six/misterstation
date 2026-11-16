@@ -301,7 +301,7 @@ fn eject(menu: crate::core::gui_component::ComponentId, path: String) {
                             return;
                         }
                         scripting::fire_event("update-gamelists", &[]);
-                        ext::reload_all_games(true);
+                        ext::reload_all_games_with_triggers(false);
                     })),
                     "",
                     None,

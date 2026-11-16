@@ -160,7 +160,10 @@ pub fn request_reload() {
     with_state(|s| s.need_reload = true);
 }
 
-/// Whether a box (or its action) is in progress.
+/// Whether a box (or its action) is in progress (Batocera's `isProcessing`
+/// is private to `processStorageRequest`: its web API has no route
+/// reporting it, `/isIdle` does not look at it; the tests only).
+#[cfg(test)]
 pub fn is_processing() -> bool {
     with_state(|s| s.processing).unwrap_or(false)
 }
@@ -271,7 +274,7 @@ impl Backend for BatoceraBackend {
 #[cfg(not(test))]
 mod ext {
     pub fn reload_all_games() {
-        crate::app::views::view_controller::reload_all_games(false);
+        crate::app::views::view_controller::reload_all_games_with_triggers(false);
     }
 }
 

@@ -487,11 +487,34 @@ pub fn save_state() {
 /// ROMs checked, see [`UpdateGamelists`]), and returns to the same system
 /// and view.
 pub fn reload_all_games(update_gamelists: bool) {
-    window::defer(move || reload_all_games_now(update_gamelists));
+    window::defer(move || reload_all_games_now(update_gamelists, false));
+}
+
+/// [`reload_all_games`] with Batocera's `doCallExternalTriggers`
+/// (`reloadAllGames(window, true, true[, updateGameLists])`: UPDATE
+/// GAMELISTS, the web API's `/reloadgames`, an ejected drive, the storage
+/// requests): on a Batocera installation, `batocera-preupdate-gamelists-hook`
+/// runs (when installed) once the views are gone and before the systems
+/// are read again.
+pub fn reload_all_games_with_triggers(update_gamelists: bool) {
+    window::defer(move || reload_all_games_now(update_gamelists, true));
+}
+
+/// `callBatoceraPreGameListsHook()` when `isScriptingSupported(
+/// BATOCERAPREGAMELISTSHOOK)`, on a Batocera installation: the script
+/// runs the `preupdate-gamelists-*` hooks of packages (such as the
+/// store's), waited for on the UI thread as Batocera does.
+fn call_external_triggers() {
+    use crate::app::api_system::{self, ScriptId};
+    if crate::core::installation::is_batocera()
+        && api_system::is_scripting_supported(ScriptId::BatoceraPreGamelistsHook)
+    {
+        api_system::execute_script("batocera-preupdate-gamelists-hook");
+    }
 }
 
 /// [`reload_all_games`], now.
-fn reload_all_games_now(update_gamelists: bool) {
+fn reload_all_games_now(update_gamelists: bool, external_triggers: bool) {
     if !is_initialized() {
         return;
     }
@@ -512,6 +535,11 @@ fn reload_all_games_now(update_gamelists: bool) {
     crate::app::guis::gui_settings::delete_guis_above_view_controller();
     deinit();
     window::flush_deferred();
+
+    // call external triggers
+    if external_triggers {
+        call_external_triggers();
+    }
 
     // Batocera's order: the new controller exists when the collection
     // manager is deleted (`CollectionSystemManager::init` deletes the old
@@ -3818,8 +3846,12 @@ mod tests {
             .unwrap();
         get().go_to_game_list(&nes);
 
-        for update_gamelists in [true, false] {
-            reload_all_games(update_gamelists);
+        for (update_gamelists, triggers) in [(true, false), (false, false), (false, true)] {
+            if triggers {
+                reload_all_games_with_triggers(update_gamelists);
+            } else {
+                reload_all_games(update_gamelists);
+            }
             window::flush_deferred();
             let state = get().get_state();
             assert_eq!(state.viewing, ViewMode::GameList);
@@ -3836,6 +3868,25 @@ mod tests {
         settings::set_string("CollectionSystemsAuto", "");
         deinit();
         unload_systems();
+    }
+
+    /// Batocera's `callBatoceraPreGameListsHook`: on a Batocera
+    /// installation with the script installed only.
+    #[test]
+    fn pre_gamelists_hook_runs_on_batocera_when_installed() {
+        use crate::app::api_system::runner::fake;
+        let _lock = crate::core::test_lock::lock();
+        fake::reset();
+        fake::set_executables(&["batocera-preupdate-gamelists-hook"]);
+        call_external_triggers();
+        assert!(fake::take_commands().is_empty());
+
+        crate::core::installation::set_batocera_for_test(true);
+        call_external_triggers();
+        assert_eq!(fake::take_commands(), ["batocera-preupdate-gamelists-hook"]);
+        fake::set_executables(&[]);
+        call_external_triggers();
+        assert!(fake::take_commands().is_empty());
     }
 
     // Real gamelist views (need the collection manager) -----------------

@@ -1799,7 +1799,10 @@ fn confirm(question: &str, func: fn()) {
 /// `GuiMenu::updateGameLists(window, confirm)`: refused while the
 /// background scraper or hasher runs (each offers to stop), then (after
 /// "REALLY UPDATE GAMELISTS?") the `update-gamelists` event and every
-/// game reloaded from disk, the gamelists checked against the files.
+/// game reloaded from disk, the gamelists checked against the files;
+/// without the question (the web API's `/reloadgames`), every game
+/// reloaded, the settings' gamelist modes kept. Both run Batocera's
+/// pre-gamelists hook (`view_controller::reload_all_games_with_triggers`).
 /// Also for the collection menus (Batocera's UPDATE GAMELISTS there).
 pub fn update_game_lists(confirm_first: bool) {
     if menu_stubs::scraper_is_running() {
@@ -1818,14 +1821,16 @@ pub fn update_game_lists(confirm_first: bool) {
         return;
     }
 
+    // Batocera: `reloadAllGames(window, true, true)` without the question
+    // (the web API's `/reloadgames`), `(window, true, true, true)` after
     if !confirm_first {
-        ext::reload_all_games(true);
+        ext::reload_all_games_with_triggers(false);
         return;
     }
 
     confirm(tr("REALLY UPDATE GAMELISTS?"), || {
         scripting::fire_event("update-gamelists", &[]);
-        ext::reload_all_games(true);
+        ext::reload_all_games_with_triggers(true);
     });
 }
 
@@ -2081,6 +2086,13 @@ pub(crate) mod ext {
         view_controller::reload_all_games(update_gamelists);
     }
 
+    /// `ViewController::reloadAllGames(window, true, true,
+    /// updateGameLists)`: the same, with the external triggers (Batocera's
+    /// pre-gamelists hook).
+    pub fn reload_all_games_with_triggers(update_gamelists: bool) {
+        view_controller::reload_all_games_with_triggers(update_gamelists);
+    }
+
     /// `CollectionSystemManager::get()->updateSystemsList()`.
     pub fn update_systems_list() {
         collection_system_manager::update_systems_list();
@@ -2155,6 +2167,10 @@ pub(crate) mod ext {
 
     pub fn reload_all_games(update_gamelists: bool) {
         log(format!("reload games {update_gamelists}"));
+    }
+
+    pub fn reload_all_games_with_triggers(update_gamelists: bool) {
+        log(format!("reload games {update_gamelists} with triggers"));
     }
 
     pub fn update_systems_list() {
@@ -2252,6 +2268,8 @@ impl GuiComponent for GuiMenu {
 }
 
 mod batocera;
+
+pub(crate) use batocera::legacy::add_legacy_feature_rows;
 
 #[cfg(test)]
 mod batocera_tests;

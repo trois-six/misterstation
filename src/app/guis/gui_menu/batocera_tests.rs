@@ -313,9 +313,9 @@ fn update_gamelists_asks_first() {
     // YES
     env.press(KEY_A);
     env.press(KEY_A);
-    assert_eq!(ext::take_log(), ["reload games true"]);
+    assert_eq!(ext::take_log(), ["reload games true with triggers"]);
     update_game_lists(false);
-    assert_eq!(ext::take_log(), ["reload games true"]);
+    assert_eq!(ext::take_log(), ["reload games false with triggers"]);
     cleanup();
 }
 

@@ -852,7 +852,7 @@ fn eject_asks_then_reloads_the_games() {
     );
     ext::take_log();
     env.press(KEY_B);
-    assert!(ext::take_log().contains(&"reload games true".to_owned()));
+    assert!(ext::take_log().contains(&"reload games false with triggers".to_owned()));
     cleanup();
 }
 
