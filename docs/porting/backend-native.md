@@ -969,8 +969,14 @@ where bytes are contiguous; the blends of whole pixels were scalar.
   color) and `copy_pixels` (the copy into the write-combined
   framebuffer, 760 MB/s against 500 for `copy_from_slice`). 32-bit ARM
   NEON intrinsics are unstable in Rust, so they are `asm!` blocks,
-  built when `build.rs` sees `+neon` in the armv7 flags
-  (`cfg(neon_asm)`); elsewhere the scalar twins run. Each is bit for
+  built with `cfg(neon_asm)`, which `.cargo/config.toml` sets for the
+  armv7 targets next to `target-cpu=cortex-a9`; elsewhere the scalar
+  twins run. `target-cpu=cortex-a9` alone turns NEON on (the asm
+  kernels and LLVM's integer vectorization): the former
+  `-C target-feature=+neon`, which rustc now warns is an unstable
+  feature name that "will become a hard error", was dropped on
+  2026-11-16 after checking that it changes no code (see
+  [the NEON flag check](#neon-without-target-feature)). Each is bit for
   bit its scalar twin: `mul255` is exact with `vmull.u8`, `vrshr.u16`
   and `vraddhn.u16`; the tests compare them on random rows and run on
   ARM under `scripts/test-arm.sh`.

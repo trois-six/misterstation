@@ -1503,6 +1503,23 @@ def diff(before, after, app):
     print(text)
 
 
+def valgrind_smoke(ms_bin):
+    """A one-second `valgrind --tool=none` start of MiSTerStation's binary
+    (`--help`, with the frame log on): a binary that crashes under
+    valgrind fails here, with valgrind's report, instead of every
+    callgrind scenario failing with "exited early" (rustix's vDSO parser
+    in the perf-stats clocks did, 2026-11-09 to 2026-11-16)."""
+    if shutil.which("valgrind") is None:
+        return
+    with tempfile.TemporaryDirectory() as tmp:
+        env = dict(os.environ, MISTERSTATION_PERF_LOG=os.path.join(tmp, "frames.log"))
+        r = subprocess.run(["valgrind", "--tool=none", "--error-exitcode=99", ms_bin, "--help"],
+                           env=env, capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        raise SystemExit(f"{ms_bin} fails under valgrind (status {r.returncode}):\n"
+                         + r.stderr[-3000:])
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1563,6 +1580,8 @@ def main():
         tools = (["stats", "strace", "heaptrack", "callgrind"] if a.tool == "all"
                  else a.tool.split(","))
         apps = ["ms", "es"] if a.app == "both" else [a.app]
+        if "ms" in apps and ({"callgrind", "heaptrack"} & set(tools)):
+            valgrind_smoke(a.ms_bin)
         for n in names:
             for tool in tools:
                 for app in apps:
