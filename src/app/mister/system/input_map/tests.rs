@@ -1091,3 +1091,103 @@ fn deleting_files_counts_the_ones_removed() {
     // a directory cannot be removed as a file: the error is reported
     assert!(delete_files(&[t.path().to_path_buf()]).is_err());
 }
+
+#[test]
+fn keyboards_are_found_in_proc_devices() {
+    // a USB keyboard (two nodes: the keys, and its media keys without
+    // KEY_A), the power button, a pad and a mouse; x86's 64-bit words
+    let text = b"I: Bus=0019 Vendor=0000 Product=0001 Version=0000\n\
+N: Name=\"Power Button\"\n\
+P: Phys=LNXPWRBN/button/input0\n\
+H: Handlers=kbd event0 \n\
+B: EV=3\n\
+B: KEY=10000000000000 0\n\
+\n\
+I: Bus=0003 Vendor=046d Product=c31c Version=0110\n\
+N: Name=\"Logitech USB Keyboard\"\n\
+P: Phys=usb-ff540000.usb-1.2/input0\n\
+H: Handlers=sysrq kbd leds event2 \n\
+B: EV=120013\n\
+B: KEY=1000000000007 ff800000000007ff febeffdff3cfffff fffffffffffffffe\n\
+\n\
+I: Bus=0003 Vendor=046d Product=c31c Version=0110\n\
+N: Name=\"Logitech USB Keyboard Consumer Control\"\n\
+H: Handlers=kbd event3 \n\
+B: EV=13\n\
+B: KEY=1 0 0 0\n\
+\n\
+I: Bus=0003 Vendor=045e Product=028e Version=0114\n\
+N: Name=\"Microsoft X-Box 360 pad\"\n\
+H: Handlers=event4 js0 \n\
+B: EV=20000b\n\
+B: KEY=7cdb000000000000 0 0 0 0\n\
+\n\
+I: Bus=0003 Vendor=413c Product=301a Version=0111\n\
+N: Name=\"Dell Mouse\"\n\
+H: Handlers=mouse0 event5 \n\
+B: EV=17\n\
+B: KEY=70000 0 0 0 0\n";
+    assert_eq!(
+        identity::proc_keyboards(text),
+        [identity::ProcKeyboard {
+            name: "Logitech USB Keyboard".into(),
+            event: "event2".into(),
+        }]
+    );
+    // 32-bit words (the DE10-Nano's longs): KEY_A is in the last word too
+    let arm = b"N: Name=\"Keyboard\"\nH: Handlers=kbd event1 \nB: EV=120013\n\
+B: KEY=7 ff800000 7ff febeffdf f3cfffff ffffffff fffffffe\n";
+    assert_eq!(identity::proc_keyboards(arm)[0].event, "event1");
+    assert!(identity::proc_keyboards(b"").is_empty());
+}
+
+#[test]
+fn keyboard_remaps_list_their_keys() {
+    let mut remap = KbdRemap::default();
+    assert!(remap.is_empty());
+    remap.0[58] = 29; // Caps Lock -> Left Ctrl
+    remap.0[1] = 41; // Esc -> `
+    assert!(!remap.is_empty());
+    assert_eq!(remap.remapped().collect::<Vec<_>>(), [(1, 41), (58, 29)]);
+}
+
+#[test]
+fn files_of_several_devices_are_listed_once() {
+    let dir = tempfile::tempdir().unwrap();
+    let files = MapFiles::new(dir.path());
+    let inputs = dir.path().join("config/inputs");
+    std::fs::create_dir_all(&inputs).unwrap();
+    for name in [
+        "input_045e_028e_v3.map",
+        "SNES_input_045e_028e_v3.map",
+        "input_054c_0ce6_v3.map",
+    ] {
+        std::fs::write(inputs.join(name), [0u8; 128]).unwrap();
+    }
+    std::fs::write(dir.path().join("config/kbd_046d_c31c.map"), [0u8; 256]).unwrap();
+    let lists = files
+        .devices_files(&["045e_028e", "054c_0ce6", "046d_c31c", "1234_5678"])
+        .unwrap();
+    let names: Vec<Vec<String>> = lists
+        .iter()
+        .map(|l| {
+            l.iter()
+                .map(|f| f.path.file_name().unwrap().to_string_lossy().into_owned())
+                .collect()
+        })
+        .collect();
+    assert_eq!(
+        names,
+        [
+            vec!["SNES_input_045e_028e_v3.map", "input_045e_028e_v3.map"],
+            vec!["input_054c_0ce6_v3.map"],
+            vec!["kbd_046d_c31c.map"],
+            vec![],
+        ]
+    );
+    assert_eq!(
+        files.device_files("045e_028e").unwrap().len(),
+        lists[0].len()
+    );
+    assert!(files.devices_files(&[]).unwrap().is_empty());
+}

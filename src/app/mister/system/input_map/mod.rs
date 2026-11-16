@@ -240,6 +240,18 @@ impl Default for KbdRemap {
 }
 
 impl KbdRemap {
+    /// Whether no key is remapped (Main reads it as no file at all).
+    pub fn is_empty(&self) -> bool {
+        self.0.iter().all(|&to| to == 0)
+    }
+
+    /// The remapped keys: `(from, to)` in key order.
+    pub fn remapped(&self) -> impl Iterator<Item = (u8, u8)> + '_ {
+        (0..=255u8)
+            .zip(self.0.iter().copied())
+            .filter(|&(_, to)| to != 0)
+    }
+
     /// Same loading rule as [`MainMap::from_bytes`].
     pub fn from_bytes(data: &[u8]) -> Option<Self> {
         if data.is_empty() {
@@ -392,7 +404,17 @@ impl MapFiles {
     /// Every mapping file of device `id`, in `config/inputs/` and
     /// `config/`, sorted by path. Lists two directories; reads no file.
     pub fn device_files(&self, id: &str) -> io::Result<Vec<DeviceFile>> {
-        let mut files = Vec::new();
+        let mut files = self.devices_files(&[id])?;
+        Ok(files.pop().unwrap_or_default())
+    }
+
+    /// [`device_files`](Self::device_files) of several devices, with one
+    /// listing of each directory for all of them.
+    pub fn devices_files(&self, ids: &[&str]) -> io::Result<Vec<Vec<DeviceFile>>> {
+        let mut files = vec![Vec::new(); ids.len()];
+        if ids.is_empty() {
+            return Ok(files);
+        }
         for dir in [self.config_dir.join(JOYMAP_DIR), self.config_dir.clone()] {
             let entries = match std::fs::read_dir(&dir) {
                 Ok(e) => e,
@@ -405,15 +427,19 @@ impl MapFiles {
                 let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
                     continue;
                 };
-                if let Some(kind) = classify_file(&name, id, in_config) {
-                    files.push(DeviceFile {
-                        kind,
-                        path: entry.path(),
-                    });
+                for (id, list) in ids.iter().zip(files.iter_mut()) {
+                    if let Some(kind) = classify_file(&name, id, in_config) {
+                        list.push(DeviceFile {
+                            kind,
+                            path: entry.path(),
+                        });
+                    }
                 }
             }
         }
-        files.sort_by(|a, b| a.path.cmp(&b.path));
+        for list in &mut files {
+            list.sort_by(|a, b| a.path.cmp(&b.path));
+        }
         Ok(files)
     }
 }

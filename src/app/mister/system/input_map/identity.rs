@@ -261,6 +261,65 @@ pub fn parse_proc_devices(text: &[u8]) -> Vec<ProcDevice> {
     out
 }
 
+/// A keyboard of `/proc/bus/input/devices`, to name its key remap file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProcKeyboard {
+    /// `N: Name=`, without its quotes.
+    pub name: String,
+    /// Its event node (`event2`).
+    pub event: String,
+}
+
+/// The keyboards of `/proc/bus/input/devices`: blocks with the `kbd`
+/// handler and an event node whose events repeat (`EV_REP`) and whose keys
+/// include `KEY_A`, which leaves out power buttons, remotes and pads that
+/// also report a few keys. Main remaps the keys of any device; these are
+/// the ones a user would call keyboards.
+pub fn proc_keyboards(text: &[u8]) -> Vec<ProcKeyboard> {
+    /// `EV_REP`.
+    const EV_REP: u32 = 0x14;
+    /// `KEY_A`.
+    const KEY_A: u32 = 30;
+    let mut out = Vec::new();
+    for block in text
+        .split(|&b| b == b'\n')
+        .collect::<Vec<_>>()
+        .split(|l| l.is_empty())
+    {
+        let value = |prefix: &[u8]| {
+            block
+                .iter()
+                .find_map(|l| l.strip_prefix(prefix))
+                .map(|v| String::from_utf8_lossy(v).into_owned())
+        };
+        // the lowest bits are in the last word (one `%lx` per long)
+        let bit = |prefix: &[u8], n: u32| {
+            value(prefix)
+                .and_then(|v| v.split(' ').next_back().map(str::to_owned))
+                .and_then(|w| u64::from_str_radix(&w, 16).ok())
+                .is_some_and(|w| w >> n & 1 == 1)
+        };
+        let handlers = value(b"H: Handlers=").unwrap_or_default();
+        let mut words = handlers.split_ascii_whitespace();
+        let kbd = handlers.split_ascii_whitespace().any(|h| h == "kbd");
+        let Some(event) = words.find(|h| {
+            h.strip_prefix("event")
+                .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+        }) else {
+            continue;
+        };
+        if !kbd || !bit(b"B: EV=", EV_REP) || !bit(b"B: KEY=", KEY_A) {
+            continue;
+        }
+        let name = value(b"N: Name=").unwrap_or_default();
+        out.push(ProcKeyboard {
+            name: name.trim_matches('"').to_owned(),
+            event: event.to_owned(),
+        });
+    }
+    out
+}
+
 /// The `controller_unique_mapping` list of a parsed `MiSTer.ini`.
 pub fn unique_mapping_values(config: &ini::Config) -> Vec<u32> {
     match config.get("CONTROLLER_UNIQUE_MAPPING") {
