@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:35:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:39:04Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -102,7 +102,7 @@ sources:
 | NeoGeo (batocera dialect): the default md_description box is drawn over the theme's controls extra (zIndex 100); Batocera hides it | check the z-order of the info panel against the extras in the video view |
 | Batocera grid tiles: the label is drawn over the bottom of the image where Batocera's carbon draws it below | compare GridTileComponent's label layout with Batocera's |
 | Text list selected row: the long name scrolls earlier or faster than Batocera's (Neon-Magenta, NeoGeo) | compare the marquee delay and speed of Batocera's TextListComponent |
-| Mouse drag and wheel on the game carousel (V1) | with mouse and touch input (I8) |
+| Batocera mouse handlers not done (I8, see the [input notes](batocera-input.md)): the slider knob's drag, the image viewer's wheel zoom and drag, the tab bar (`ComponentTab`), the click outside the game menu, the metadata editor, the save states and the netplay lobby, the image grid's drag scrolling, the Ctrl-M debug view (I15) | port them on the same `core::mouse` dispatch |
 | Rotated quads (`software::triangle`) still use the general per-pixel loop | specialized spans if a screen draws them (none of the profiled ones does) |
 | `GL_LINEAR` minification costs the software renderer about 20 % over the nearest texel on the grid (grid scrolling frame about 24 ms against 20 ms on the DE10-Nano, estimated from PC counts; 34 ms before the vectorized filtering); qemu-arm emulates the NEON loops through helpers and runs them 1.5x slower, so the A9 gain is only estimated from the generated code | measure `bench_spans` and `gamelist-grid` on the board (perf-stats); if the NEON passes underdeliver there, a scalar packed variant for 32-bit ARM |
 | The start-up heap peak is the largest gamelist's parsed document (about 2.2 times the file) on top of the systems loaded meanwhile: with threaded loading on several workers, 8 to 10 MB above the sequential peak with 8,050 games (the DE10-Nano's single worker loads in order); see [the data model notes](app-data.md) | a smaller document (pugixml port's node array), or a gamelist byte budget on multi-core boards if their start-up time may pay for it |
@@ -119,7 +119,6 @@ sources:
 | Batocera themes: SVG rasterization sized by `OptimizeVRAM`'s `mMaxSize` is not ported; the NeoGeo system view's header art still differs (1,265-1,339 px) | port if a theme's SVGs show it; look at the header's draw |
 | Batocera themes: the system view's video extras' decode cost and start latency, and the extras cross-fade's cost, are estimated, not measured[^theme-rendering] | measure on the cabinet and the DE10-Nano with NeoGeo (TransitionStyle fade) |
 | Text list glow bakes cost about 10 M instructions per row entering at 720p (about 15 ms on the DE10-Nano with carbon's size 2), all pixels times the ring's offsets | composite only the covered pixels (splat) in `effects::glow_alpha`; measure `gamelist-detailed-batocera` on the board |
-| Text list hover row: drawn and `row_at` ready, nothing sets it | with mouse and touch input (I8), with Batocera's click and long-press |
 | Theme `resources/` overrides (theme-format P19), including `resources/fontoverrides/<code>.png` glyph images (carbon, ckau-book, knulli: the favorite star U+F006) | resource lookup in the theme set's `resources/` first, image glyphs in text caches |
 | Batocera's system view as an image grid (`<imagegrid>` in the system view: canvas's default layout) | port the grid system view |
 | ckau-book's system view: an extra column of logos at the right edge; art-book-next's system view (logo size, background panels), carbon's detailed icon column (offset, dimming, region flag), knulli's selection bar height, iconic's backgrounds | investigate with the theme sweep (`SWEEP_GL_DUMP`) |

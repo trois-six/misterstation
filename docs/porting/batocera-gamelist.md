@@ -4,7 +4,7 @@ title: "Batocera game list views: buttons, letters, search, parent folder, bread
 description: "How MiSTerStation's game list views add Batocera's button layout with short and long presses, random game, text filter, favorites-only toggle, letter jumps, theme and mouse actions, the parent folder entry, the folder breadcrumb, the folder preview and its thumbnail grid, Batocera's new info panel elements and the detailed view's `md_video`, per-game theme files and the game bindings, with their costs and how each stays free when unused."
 tags: [batocera, gamelist, views, buttons, long-press, search, favorites, letters, themes, bindings]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:39:04Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (N1-N4, N10, F6, F10, M8, M21, M23, U2, V7-V10, V12, G-3)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -367,11 +367,10 @@ menu registered with `set_game_options`, the bindings through
 Done since: the save states and media viewers registered
 (`save_states::register`, `es_main::register_save_states_and_viewers`),
 JUMP TO and SELECT RANDOM GAME in the list options
-(`gui_gamelist_options.rs`). Still open:
+(`gui_gamelist_options.rs`), the theme elements' `onclick` actions and the mouse (I8: `on_action` and the help prompts' actions of every game list view, see the [input notes](batocera-input.md)). Still open:
 
 | File (owner) | Change |
 |---|---|
-| Theme elements, mouse | an `action` theme property (not in `element_map.rs`) and mouse clicks calling `SimpleGameListView::on_action`; needs the mouse input of I8 (see the [input notes](batocera-input.md)) |
 | Main loop / view controller | optional: keep frames coming with `is_button_held()` if `wake_in` is not enough on a platform |
 
 ## Verification

@@ -4,7 +4,7 @@ title: "Batocera system view, view controller and game list views (N5-N9, F7, C1
 description: "How Batocera's system view navigation, quick search, transitions, startup system, lazy gamelist views, view choice, game carousel view, game name decorations, launch effects, UPDATE GAMELISTS reload, F5 reload, unconfigured pad and right-stick volume are re-implemented in the system view, the view controller, the game list views and the UI mode controller, with their costs on the DE10-Nano and the differences from ES and Batocera."
 tags: [porting, batocera, views, system-view, view-controller, transitions, navigation, carousel, game-names]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T15:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:39:04Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -463,10 +463,7 @@ PRELOAD UI ELEMENTS ON BOOT rows (`gui_menu.rs`).
 
 Done since: the game carousel view (V1) and the name decorations (V4),
 with the opt-in decorations on RetroPie themes (see "Game name
-decorations").
-
-Left: the mouse on the game carousel (Batocera's drag and wheel, with
-I8).
+decorations"). The mouse on the game carousel (Batocera's click, drag and wheel) came with I8 (see the [input notes](batocera-input.md)).
 
 ## Tests
 

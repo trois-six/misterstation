@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:35:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:39:04Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -278,15 +278,68 @@ three small reads), dropped when closed.
 | Sinden camera, recoil, Wiimote and Steam Deck guns, joystick / global hotkeys, keyboard-to-pads, LEDs | not added | class B (Batocera's daemons) |
 | `es_last_input.cfg` copy of each saved configuration | not written | ES's `es_temporaryinput.cfg` role kept |
 | SDL mapping ids read with `toInteger`: an inverted axis (`a2~`) is axis 0 | the leading number (`c_num::atoi`): axis 2 | Batocera bug fixed |
+| Mouse: hit test composed `getTransform() * parentTransform` (reverse of rendering) | the rendering's order | Batocera bug fixed: a scaled element in a moved parent was hit away from where it is drawn |
+| Mouse: the window position taken as the screen position (`physicalScreenToRotatedScreen`) | the renderer's window-to-screen mapping | Batocera bug fixed: `ScreenOffsetX/Y` ignored, rotated positions a pixel off |
+| Mouse: a click under the screensaver reached the hidden element under the pointer | it only ends the screensaver | Batocera bug fixed |
+| Mouse: a capture kept on a deleted component (dangling pointer) | the capture ends | Batocera bug fixed |
+| Help prompts carry their action (`HelpPrompt::action`) | the prompts stay ES's (button, label); a click asks the top GUI for the action of the prompt's button (`help_prompt_action`) | same actions; no change to every prompt list |
+| Every mouse motion hit-tested at once | the last motion of a burst, at the next frame | one hit test per frame; nothing drawn in between |
+| The pointer is the system's (SDL) | the same with SDL and the desktop window; on the framebuffer (MiSTer, Pi without SDL), Batocera's `cursor.png` drawn by the window while shown | the framebuffer has no pointer |
+| Text lists: a drag scrolls the rows | so with Batocera's layout; RetroPie themes keep ES's paged rows, which a drag does not move | ES's layout has no free camera |
+| Image grids: a drag scrolls the tiles | not done (wheel, clicks, long click are) | the grid keeps ES's camera; follow-up |
+
+## Mouse and touch (I8)
+
+Batocera's mouse input[^b-window][^b-im], with Batocera's behavior by
+default and no switch, free while no pointer device is present.
+
+* **Sources** (`backend::Event::MouseMotion` / `MouseButton` /
+  `MouseWheel`): SDL's mouse events (a touch screen's are marked `touch`,
+  `SDL_TOUCH_MOUSEID`; its wheels ignored); the desktop window's polled
+  mouse; the evdev source (framebuffer builds) reads mice (relative and
+  absolute) and touch screens as SDL's evdev layer and its touch-to-mouse
+  emulation do (`backend/evdev/pointer.rs`: SDL's button numbers, the
+  pointer clamped to the window, a touch moving the pointer and pressing
+  button 1, the kernel's single-touch emulation for multi-touch screens),
+  only when given a window (`EvdevOptions::pointer_area`, the framebuffer
+  does). Light guns are left to the gun manager, which clicks where the
+  gun aims (`send_inputs`) when the platform does not report gun buttons
+  itself (SDL and the desktop window do).
+* **Dispatch** (`core/mouse.rs`): Batocera's `Window` hit test (the top
+  GUI, then the help bar), mouse capture, moves, buttons and wheel, and
+  `GuiComponent`'s defaults (`hitTest`, `onMouseClick` running the theme
+  element's `onclick` action, `onAction` handed up the hit path). A
+  button no component takes is an input of the mouse's fixed
+  configuration (button 1 OK, 3 BACK, `parse_mouse_button`). On a Batocera
+  installation only touch screens move the pointer (Batocera's
+  Buildroot rule: a mouse clicks where SDL's hidden pointer is).
+* **Pointer**: shown by a move (not SDL's first motion at 0, 0, never by a
+  touch), hidden 5 s after the last move (`power_saver::wake_in`, no
+  timer); drawn by the window where the platform has none.
+* **Components**: views (`ViewController` with its camera, the system
+  view's extras and carousel: click, drag, wheel, button 2 quick search,
+  button 3 navigation bar; the game list views' `onclick` actions, list
+  wheel), text lists (hover row, click, second click OK, long click = A
+  held, drag, wheel), image grids (tile click, long click, wheel), the
+  game carousel (click, drag, wheel), menu lists (hover row with the
+  menu theme, click = select + OK, drag, wheel), buttons (hover and
+  pressed shades, click), the help bar (a prompt clicked runs its
+  action), the menus (a click outside closes GuiMenu, GuiSettings and the
+  list options; GuiMenu is hit everywhere).
+
+Cost: no pointer device, nothing (no file descriptor, no state beyond
+the window's few words, no timer); a mouse plugged and idle, one
+descriptor in the main loop's `poll`. While moving, one hit test of the
+top GUI per frame (the views: every component of the loaded views, as
+Batocera; a few microseconds per hundred components on the PC).
 
 ## Not done (deferred)
 
-* **Mouse and touch (I8) and the Ctrl-M view (I15)**: the event sources
-  have no mouse events (`backend::Event`), and hit-testing GUI elements
-  needs mouse methods on `GuiComponent` and `Window`
-  (`processMouseButton` / `Move` / `Wheel`, `hitTest`). The mouse
-  configuration (`DEVICE_MOUSE`: button 1 confirm, 3 back) exists, so
-  the backends can feed `window::input` once they report buttons.
+* **Mouse, the rest of Batocera's handlers**: the slider's knob drag,
+  the image viewer's wheel zoom and drag, the tab bar (`ComponentTab`),
+  the click outside the game menu, the metadata editor, the save states
+  and the netplay lobby, the grid's drag, and the Ctrl-M debug view
+  (I15); see the [follow-ups](follow-ups.md).
 * **UI shrunk inside the Sinden border**: needs a screen margin in the
   renderer (`Renderer::setScreenMargin`); `render_borders` returns it.
 
