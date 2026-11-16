@@ -546,6 +546,70 @@ fn basename_cannot_run_commands() {
     assert_eq!(lc.basename, "Ca$h `x`");
 }
 
+/// SEC-7: a ROM whose name holds a newline or a tab is launched with its
+/// path whether the template writes `%ROM%` bare, in single or in double
+/// quotes (`/bin/sh` here is dash on Debian), and no part of it runs.
+#[test]
+fn rom_with_control_characters_launches_in_every_quoting() {
+    let dir = tempfile::tempdir().unwrap();
+    let canary = format!("{}/ran", dir.path().to_str().unwrap());
+    let env = setup();
+    let path = format!("{}/nes", env.roms);
+    fs::create_dir_all(&path).unwrap();
+    let names = [
+        "a\nb".to_owned(),
+        "a\tb".to_owned(),
+        "x\ntouch ran\ny".to_owned(),
+    ];
+    for name in &names {
+        env.write(&format!("nes/{name}.nes"), "");
+    }
+    let env_data = SystemEnvironmentData {
+        start_path: path.clone(),
+        search_extensions: vec![".nes".to_owned()],
+        launch_command: "printf '[%s]' %ROM% '%ROM%' \"%ROM%\"".to_owned(),
+        ..SystemEnvironmentData::default()
+    };
+    let s = SystemData::new("nes", "Nintendo NES", Rc::new(env_data), "nes", false);
+    // (found by their file)
+    let by_file = |name: &str| {
+        let file = format!("{path}/{name}.nes");
+        s.get_root_folder()
+            .get_children()
+            .iter()
+            .find(|c| c.get_path() == file)
+            .cloned()
+            .unwrap()
+    };
+    for name in &names[..2] {
+        let lc = by_file(name).launch_command_in(true, dir.path().to_str().unwrap());
+        let rom = format!("{path}/{name}.nes");
+        let output = std::process::Command::new("/bin/sh")
+            .arg("-c")
+            .arg(&lc.command)
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{:?}", lc.command);
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            format!("[{rom}][{rom}][{rom}]"),
+            "{:?}",
+            lc.command
+        );
+    }
+    // the canary name has spaces: a wrong name inside the quotes (ES's
+    // backslashes), never a command
+    let lc = by_file(&names[2]).launch_command_in(true, dir.path().to_str().unwrap());
+    // (run where the canary `ran` would be made)
+    std::process::Command::new("/bin/sh")
+        .current_dir(dir.path())
+        .arg("-c")
+        .arg(&lc.command)
+        .output()
+        .unwrap();
+    assert!(!std::path::Path::new(&canary).exists());
+}
+
 #[test]
 fn launch_command_expansion() {
     let env = setup();

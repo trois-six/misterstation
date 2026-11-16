@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:47:48Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -133,8 +133,12 @@ one pass (`expand_command`):
   `"--title=%GAMENAME%"`) are escaped for them without quotes of their own:
   the added quotes closed the template's, so a name `a;reboot` ran
   `reboot`. The program receives the name as is in every form, the
-  bare one unchanged. Tested through `sh` (`names_reach_the_command_verbatim`,
-  `placeholders_know_their_quoting`).
+  bare one unchanged. `%ROM%`'s control characters are written for the
+  same quoting (see the [utilities notes](core-utils.md)): a ROM named
+  with a newline or a tab launches with its path bare, in `'%ROM%'` and
+  in `"%ROM%"`, in dash, bash and busybox's `ash`. Tested through `sh`
+  (`names_reach_the_command_verbatim`, `placeholders_know_their_quoting`,
+  `rom_with_control_characters_launches_in_every_quoting`).
 * Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
   `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
   so `$( )` and `` ` `` (still expanded inside double quotes) and a

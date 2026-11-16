@@ -1450,7 +1450,9 @@ impl FileData {
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
         let command = expand_command(&template, |key, quoting| {
             Some(match key {
-                "ROM" => rom.clone(),
+                // (its control characters written for the template's quotes)
+                "ROM" if quoting == Quoting::Bare => rom.clone(),
+                "ROM" => file_system_util::get_escaped_path_in(self.get_path(), quoting),
                 // ES bug fixed: the stem was inserted raw (shell injection)
                 "BASENAME" => escape_basename(&basename, quoting),
                 "ROM_RAW" => rom_raw.clone(),
@@ -1898,17 +1900,8 @@ pub fn expand_command(
 }
 
 /// The quotes a `<command>` template has opened where a placeholder
-/// starts, as `sh` reads them.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub enum Quoting {
-    /// None: the value is split into words and its shell syntax runs.
-    #[default]
-    Bare,
-    /// Inside `'...'`: only a `'` ends the quotes.
-    Single,
-    /// Inside `"..."`: `\`, `$`, `` ` `` and `"` keep their meaning.
-    Double,
-}
+/// starts.
+pub use crate::core::utils::file_system_util::Quoting;
 
 /// The quoting state of the template text read so far: `sh`'s quote
 /// removal rules, a backslash escaping the next character outside single
