@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-09T19:09:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:19:04Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -151,8 +151,32 @@ rules); the device's sysfs ancestors and their `subsystem` links (the
 parent); a `power_supply` below the USB / Bluetooth device (`capacity`,
 else `capacity_level`) for the battery. No libudev, no enumeration of
 every input device: a few small reads in RAM file systems per hotplug
-(battery: when the menu opens). Without udev or Batocera's rules,
-nothing is a wheel or a gun.
+(battery: when a controller of the activity bar changes, and on
+`power_supply` uevents). Without udev or Batocera's rules, nothing is a
+wheel or a gun.
+
+### Pad battery (`batocera-padsinfo`, `ScriptId::PadsInfo`)
+
+Batocera reads the pads' batteries with `batocera-padsinfo`, forked
+every 15 s by its watcher thread when the script exists
+(`CheckPadsBatteryLevelComponent`), and shows them in the controller
+activity bar only (SHOW CONTROLLER BATTERY LEVEL); its controller menu
+has the switch, not the levels[^b-gcs]. The script lists
+`/sys/class/power_supply/*/device/input/input*/event*` with each
+supply's `POWER_SUPPLY_CAPACITY` (else `CAPACITY_LEVEL`) and `STATUS`.
+`sysfs::battery_level` reads the same files for the node asked about,
+on the overlays' `power_supply` uevents ([overlay notes](batocera-overlays.md)),
+on every installation; `ScriptId::PadsInfo` stays for
+`isScriptingSupported`'s parity only (nothing forks the script). A
+charging pad shows no level (Batocera's `-1`).
+
+* Batocera bug fixed: the charging pad's level was made `-1` only when
+  the number of pads had not changed since the previous check, so a
+  pad plugged in to charge showed a level until the next check.
+* Batocera bug fixed (no effect here): `updateBatteryLevel` compares the
+  script's `device` (the `/dev/input/eventN` node, the script prints no
+  `path`) with the pads' GUIDs, so on Batocera Linux no level reached
+  the bar; the node is matched here.
 
 ## Light guns (I12)
 
@@ -223,7 +247,7 @@ The main menu's CONTROLLER SETTINGS (after CONFIGURE INPUT) opens
 | SETTINGS | CONTROLLER MAPPING (message, device detection, then back to a rebuilt menu); SINDEN GUN SETTINGS when a Sinden is plugged: BORDER SIZE, MODE, COLOR, RATIO |
 | BLUETOOTH | BLUETOOTH DEVICES, when the MiSTer system menus provide Bluetooth (`menu_stubs::mister_bluetooth`) |
 | DISPLAY OPTIONS | SHOW CONTROLLER NOTIFICATIONS, SHOW CONTROLLER ACTIVITY, SHOW CONTROLLER BATTERY LEVEL, SHOW GUN NOTIFICATIONS, DRAW GUN CROSSHAIR |
-| PLAYER ASSIGNMENTS | P1'S CONTROLLER ... P8'S CONTROLLER: "default" or a configured pad, `#<device index> <name>`, with its battery level when known |
+| PLAYER ASSIGNMENTS | P1'S CONTROLLER ... P8'S CONTROLLER: "default" or a configured pad, `#<device index> <name>` (as Batocera: no battery level, it is in the activity bar) |
 | MAIN_MISTER MAPPINGS | MiSTer mode with the system menus on: each pad and where Main's mapping comes from (DEFINED, GAMECONTROLLERDB, MAIN'S DEFAULT); A on a defined pad deletes its mapping files (system and per-core) after a confirmation |
 
 The players' lists follow Batocera's non-Windows menu: the pad the
@@ -238,7 +262,7 @@ JOYSTICK ONLY and RIGHT ANALOG STICK CHANGES VOLUME[^b-menu] (Batocera's
 labels name EmulationStation; MiSTerStation's name its own, see the
 [translation notes](batocera-locale.md)).
 
-Cost: built when opened (the joystick list, one battery read per pad, in
+Cost: built when opened (the joystick list; in
 MiSTer mode Main's files of each pad: two directory listings and up to
 three small reads), dropped when closed.
 

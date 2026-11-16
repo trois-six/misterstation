@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:46:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:19:04Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -84,7 +84,7 @@ sources:
 | Game drives: no UI lists the drives ignored forever (a merge is undone by EJECT) | add a GAME DRIVES list in STORAGE (ignored drives, forget) |
 | Game drives: FORMAT & MERGE writes MBR, so disks over 2 TiB get a 2 TiB partition | write GPT for large disks |
 | Game drives: start-up and format costs are estimates | measure them on the DE10-Nano and record them in the notes |
-| Batocera's `reloadAllGames(window, true, true)` runs `batocera-preupdate-gamelists-hook` when it exists (`callBatoceraPreGameListsHook`); no reload calls it here (`ScriptId::BatoceraPreGamelistsHook` is declared, unused), the storage requests' reload included | call the hook in `view_controller::reload_all_games` on a Batocera installation for the callers that pass `doCallExternalTriggers` (UPDATE GAMELISTS, `/reloadgames`, the storage requests) |
+| Batocera's pre-gamelists hook and NFC tag writing (2026-11-16) not tried on the cabinet | UPDATE GAMELISTS with a package hook in `/usr/share/emulationstation/hooks`; WRITE AN NFC TAG FOR THIS GAME with a PN532 reader and the `simple_nfc` service on |
 | Storage requests on the cabinet: the boxes from real `batocera-storage-manager` events not yet seen | retest with ignore-this-time only, or a scratch USB stick ([installation notes](batocera-installation.md), "Verification") |
 | Anonymous FTP uploads are allowed again between a Linux update's reboot and MiSTerStation's first start | none planned (same window as the other saved settings) |
 | The 10 new translations of "KEPT AFTER LINUX UPDATES" await review | human review in scripts/locale-extra/*.po |
@@ -108,7 +108,8 @@ sources:
 | The start-up heap peak is the largest gamelist's parsed document (about 2.2 times the file) on top of the systems loaded meanwhile: with threaded loading on several workers, 8 to 10 MB above the sequential peak with 8,050 games (the DE10-Nano's single worker loads in order); see [the data model notes](app-data.md) | a smaller document (pugixml port's node array), or a gamelist byte budget on multi-core boards if their start-up time may pay for it |
 | Release builds use `panic = "abort"`: the texture loader's `catch_unwind` only guards debug and test builds; decode and SVG size limits are what protects release builds | kept deliberately: unwinding tables cost binary size and a panic is a bug to fix |
 | MiSTer save-state loading at launch uses guessed per-core shortcuts and delays (`mister::launcher::STATE_LOAD_KEYS`) | verify on the device, core by core |
-| RetroAchievements: no hash for Atari Jaguar CD CHD images (CHD metadata has no sessions), encrypted 3DS programs (they need the console's keys) and GameCube/Wii compressed containers (RVZ, WIA, GCZ, WBFS); unlocking on MiSTer once a Main_MiSTer release supports it[^retroachievements] | readers for those formats if wanted; MiSTer detection hook |
+| RetroAchievements: no hash for Atari Jaguar CD CHD images (CHD metadata has no sessions), encrypted 3DS programs (they need the console's keys) and GameCube/Wii compressed containers (RVZ, WIA, GCZ, WBFS)[^retroachievements] | readers for those formats if wanted |
+| RetroAchievements unlocking on MiSTer (2026-11-16): the detection of a Main_MiSTer with rcheevos and the `/media/fat/retroachievements.cfg` it reads are written from odelot's fork's sources, not tried on a board[^retroachievements] | on the DE10-Nano with that fork: the marker found in `/proc/<pid>/exe`, the detection time behind the busy popup, the file written on closing the menu, an achievement unlocked after a core load; and the plain Main_MiSTer found without it |
 | Translation catalogs: parse time and RAM, and the page residency of the CJK and Hangul fonts, are estimates; Batocera's feature catalogs (es-features.po: 9-11 ms and 630 KB on a PC) | measure on the DE10-Nano |
 | The extra translations of ten languages await human review | review scripts/locale-extra/*.po (see [the locale notes](batocera-locale.md)) |
 | Screen reader: espeak start-up, synthesis speed and RAM are estimated for the DE10-Nano; MBROLA voices (16 kHz) would play at the wrong pitch (the output is opened at 22050 Hz) | measure on the board; read the rate from the WAV header |
@@ -125,7 +126,6 @@ sources:
 | Genre names: Batocera 43.1 shows its genre database's names ("Puzzle" becomes "Puzzle-Game") | map free-text genres to genre IDs as Batocera does |
 | RetroPie themes with `PreloadUI` off (Batocera's default): images sharing a file can be sized a pixel differently from ES (view creation order) | preload for RetroPie themes outside a Batocera installation (ES's behavior) |
 | CPU: Hypermax-Plus-PixN's system view redraws the whole screen every frame by design (its storyboards repeat forever: the wallpaper's scale, the character's scale and rotation, the logos), as Batocera's ES does on its GPU; about 4.3 M pixels per frame (wallpaper, two overlays, ten translucent carousel logos), 19-22 ms of CPU per frame on the PC since the rotated-quad loop | `Animation off` (the theme's own subset) is the light variant; nothing to skip without changing pixels |
-| Per-system SHADER SET, VIDEO FILTER and DECORATIONS rows for the legacy `<features>` flags on a Batocera installation | port them with the per-system legacy rows (ratio, rewind, smooth...) if a catalog uses these flags |
 | MiSTer: no setting for 1000 Hz USB polling; MiSTer polls a pad at the rate it declares (DragonRise arcade encoders: 10 ms, so 5 ms of input lag on average) unless `u-boot.txt`'s `v=` line passes `usbhid.jspoll=1` (and `xpad.cpoll=1` for Xbox pads), as `u-boot.txt_example` does | A "USB polling at 1000 Hz" switch in the MiSTer controller settings that edits only the `v=` line of `u-boot.txt` through `mister::system::uboot` (keeping `ethaddr` and every other line), applied at the next boot (the menu says so); check on the DE10-Nano which pads follow a forced 1 ms rate (low-speed USB devices may not) |
 
 

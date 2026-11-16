@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T23:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:19:04Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -144,7 +144,7 @@ unless stated.
 | `POST /systems/{s}/games/{id}/media/{type}` | UI thread chooses the file (`Scraper::getSaveAsPath`), server thread streams the body to `<file>.tmp` and renames it, UI thread records it | `Content-Type` required; Batocera's extension rules (video: mp4, avi, mkv, webm; manual, magazine: pdf, cbz; map: images, pdf, cbz; others: jpg, png, gif) |
 | `GET /runningGame` | server thread | the game JSON, or `201` `{"msg":"NO GAME RUNNING"}` |
 | `GET /isIdle` | UI thread (scraper, hasher, MiSTer updater) | `[ true ]` `200` or `[ false ]` `201` |
-| `GET /reloadgames` | posted | `GuiMenu::updateGameLists(false)` |
+| `GET /reloadgames` | posted | `GuiMenu::updateGameLists(false)`: every game reloaded with Batocera's pre-gamelists hook, the gamelist settings kept |
 | `POST /messagebox`, `/notify` | posted / `UiThread::display_notification_message` | |
 | `POST /launch` | UI thread finds the game (full path or path, game systems only), the launch is deferred until after the answer | `404` when not found (Batocera answered `200`); a trailing newline is ignored |
 | `POST /input` | UI thread | a press and release of the keyboard configuration's input |
@@ -155,6 +155,11 @@ unless stated.
 | `POST /addgames/{s}` | UI thread | `<game>` entries of a partial gamelist: existing games updated, new files (existing on disk, valid extension) added with their folders, the gamelist written, the list told; `204` when none. A system that is not loaded (an empty one, say) is loaded from `es_systems.cfg` for the request, as Batocera's `loadSystem(name, false)` (`SystemData::load_system_named`, the start-up parsing): named without case, the `es_systems_*.cfg` overlays applied, its folder scanned and gamelist read, no theme loaded; the games written, it answers `201` "201 Game added. System not updated" and the game lists are reloaded (`GuiMenu::updateGameLists(false)`, posted). `404` when no file names the system, or it has no path or extension |
 | `POST /removegames/{s}` | UI thread | the game menu's DELETE GAME for each entry, recovery entry removed; destructive |
 | `POST /storage/event` | posted (`guis::storage_requests::on_event`, Batocera's `Window::processStorageRequest`) | on a Batocera installation only, from `batocera-storage-manager`: `REQUEST_MERGE` / `REQUEST_FORMAT` lines queued as Batocera's GAME DRIVE DETECTED / NEW DRIVE DETECTED boxes, whose answers run the script ([installation notes](batocera-installation.md), "Storage requests"); `200` "OK", `400` "400 bad request - body is missing", both in plain text as Batocera's; a trailing newline is ignored. Elsewhere `404`: on MiSTer the mount table and the block uevents are watched natively and the same boxes shown ([game drives](mister-game-drives.md)) |
+
+Batocera's server has no route reporting the storage requests' state
+(its `isProcessing` is private to `Window::processStorageRequest`, and
+`/isIdle` looks at the running game, scraper, content installer, hasher
+and updater only); none is added.
 
 ### JSON
 
@@ -244,7 +249,21 @@ Batocera bugs fixed: the path was put in the JSON-RPC request unescaped;
 a JSON-RPC error was reported as a success; the health check accepted
 only the old plain `OK` (current Zaparoo answers
 `{"status":"ok","state":"ready"}`[^zaparoo-api]); the entry was shown for
-folders. The NFC scripts of Batocera (`batocera-nfc`) are not taken.
+folders; the result boxes had no icon (Batocera passes its information
+and error icons).
+
+### Batocera's own NFC service
+
+Without Zaparoo, Batocera's game menu offers the same entry under an NFC
+group when its own service runs[^bato-game-options]: `batocera-nfc`
+installed (`isScriptingSupported(NFC)`) and its reader ready
+(`/var/run/batocera-nfc.running`, which the `simple_nfc` service of
+BATOCERA SERVICES creates while a PN532 reader is open). The write is
+`batocera-nfc --write <path>` (the path quoted for the shell, Batocera
+put it in double quotes), which waits up to 30 s for a tag; the
+service's `on-nfc-connect` scripts launch the game when the tag is read
+(through `/launch`). On a Batocera installation only
+(`zaparoo::tag_writer`); two `stat`s when the game menu opens.
 
 ## Batocera bugs fixed
 

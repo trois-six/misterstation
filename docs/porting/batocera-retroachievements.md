@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Batocera RetroAchievements"
-description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and display only on MiSTer, with the costs and what is left to other files."
+description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and, on MiSTer, through a Main_MiSTer that supports it (else display only), with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T18:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:19:04Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -70,7 +70,9 @@ POST) gives the token; a failure turns RetroAchievements off with
 games are indexed silently. Turned off, the token is dropped.
 
 In MiSTer mode the OPTIONS switches and UNLOCK SOUND are hidden (they
-are RetroArch's), as the options engine hides RetroArch options there.
+are RetroArch's), as the options engine hides RetroArch options there;
+with a Main_MiSTer that earns achievements, HARDCORE MODE is shown
+(see "Unlocking").
 
 # Web API (H3, H4)
 
@@ -310,16 +312,28 @@ integrator to call, see below).
 * The unlock sound's name stays in `global.retroachievements.sound`
   (`%OPTION:retroachievements.sound%` for a wrapper): RetroArch plays its
   own `unlock.ogg`.
-* MiSTer: display only (`mister_unlock_support()` is `None`). The only
-  known Main_MiSTer with RetroAchievements[^odelot] reads
+* MiSTer: display only, unless Main_MiSTer earns achievements. The only
+  known Main_MiSTer with RetroAchievements[^odelot] (odelot's fork,
+  rcheevos' client; modified cores) reads
   `/media/fat/retroachievements.cfg` (`username`, `password`,
-  `hardcore`) and needs modified cores. Detection, when it is wanted:
-  when RETROACHIEVEMENTS SETTINGS opens in MiSTer mode (once per
-  session), that file exists and the running Main_MiSTer
-  (`/proc/<pid>/exe`, else `/media/fat/MiSTer`) contains rcheevos'
-  `rcheevos/` user agent marker, read in 64 KB chunks on the background
-  worker; the menu would then write the account and hardcore switch to
-  that file on save and show the OPTIONS it supports.
+  `hardcore`, and its own popup and debug keys) when a core loads.
+  Detection (`detect_mister_unlock`): the first time RETROACHIEVEMENTS
+  SETTINGS opens on a MiSTer in the session, behind the busy popup, the
+  running Main_MiSTer's binary (`/proc/<pid of MiSTer>/exe`, else
+  `/media/fat/MiSTer`) is searched for rcheevos' user agent marker
+  (`rcheevos/`) in 64 KB chunks; the answer is kept for the session.
+  The configuration file need not exist: it is created. When found, the
+  menu shows HARDCORE MODE (`global.retroachievements.hardcore`) and,
+  when it closes, `write_mister_config` writes the user name and
+  password (RetroAchievements on; removed when off or after a failed
+  login, which turns Main's off) and `hardcore=0|1`, keeping every other
+  line of the file in its place (one line per key, the first one kept),
+  replaced through a temporary file and only when it changes. The
+  password is in that file in clear text, as the fork requires (and as
+  in `es_settings.cfg`).
+  Cost: nothing until the menu opens on a MiSTer; then one read of the
+  binary (a few MB, mostly in the page cache, once per session), and a
+  small file write when the account or switch changes.
 
 # Costs
 

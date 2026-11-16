@@ -4,7 +4,7 @@ title: "Inventory of Batocera EmulationStation features for MiSTerStation"
 description: "Exhaustive inventory of the user-facing features Batocera's EmulationStation fork has and RetroPie ES d9efd746 lacks, classified as generic, system integration or Batocera-only, with data formats, DE10-Nano costs, zero-cost-when-off designs, the ES defaults to keep and an implementation order in parallel waves."
 tags: [research, batocera, features, roadmap, performance]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T17:42:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:19:04Z }
 sources:
   - id: batocera-es
     resource: https://github.com/batocera-linux/batocera-emulationstation/tree/703116c6aefb61c68f1a5ea1e725ea8bb4d6ba52
@@ -802,6 +802,10 @@ a hint for that research, not a design.
 The hardware PS3-controller toggle, the file manager (F1), `batocera-nfc`,
 the pre-gamelist hook script and the Windows-only options are further B
 items with no user value outside Batocera; they are not counted.
+`batocera-nfc` (the game menu's NFC tag writing) and the pre-gamelist
+hook are done on a Batocera installation (2026-11-16, see the
+[web API notes](../../porting/batocera-web-api.md) and the
+[installation notes](../../porting/batocera-installation.md)).
 
 ## 27. Implementation order (dependency waves)
 

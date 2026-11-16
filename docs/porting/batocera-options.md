@@ -4,7 +4,7 @@ title: "Batocera options engine: es_features.cfg catalog and option delivery (E4
 description: "How MiSTerStation re-implements Batocera's es_features.cfg catalog of emulator, core and system options, loads it lazily, and delivers the chosen values itself through command placeholders, a generated RetroArch config file and MGL options and core choice on MiSTer, with the costs and the Batocera bugs fixed."
 tags: [batocera, options, es-features, retroarch, mister, mgl, launch]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-05T14:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:19:04Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E4, E6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -279,11 +279,11 @@ Example (OSD labels are the core's own; check them in the core's menu):
 * An overlay's global features are added to the main list even when the
   main `<globalFeatures>` keeps its features in a `<features>` child
   (Batocera appended them where they were not read).
-* Batocera's hard-coded RetroArch menu rows (`EmulatorFeatures::ratio`,
-  `smooth`, ...) and its name-gated fallbacks without a catalog (L16) are
-  not added: the flags are parsed for the features that still use them
-  (`autosave`, `netplay`, `cheevos`, `padtokeyboard`), and RetroArch
-  options are configuration (the example file).
+* Batocera's hard-coded menu rows of the legacy flags
+  (`EmulatorFeatures::ratio`, `smooth`, ...) are shown for the flags a
+  catalog sets ([option menus](batocera-emulator-menus.md)); its
+  name-gated fallbacks without a catalog (L16) are not added (no catalog,
+  no options).
 
 # Integration (other agents' files)
 

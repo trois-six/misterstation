@@ -4,7 +4,7 @@ title: "Running in place of Batocera's ES on a Batocera installation"
 description: "How MiSTerStation detects a Batocera installation and then takes Batocera's conventions in place of ES's (confirm and cancel buttons, file layout, batocera.conf, es_settings.cfg form, language, game launch environment and logs, quit flags, menu behaviors, font scale, default font, text list layout and video snapshot with every theme, Batocera 43.1's main menu, submenus, system scripts, netplay, pad-to-keyboard profiles (evmapy key files), Bluetooth pairing, Wi-Fi network picker, hotkeys, keyboard-to-pads and system view help bar, and its system tools: BIOS check, shader, filter and decoration sets, content downloader, bezel project, software update, DMD, multi-screen and LED settings, backup, install, eject and format, video driver information, and the GAME DRIVE DETECTED / NEW DRIVE DETECTED prompts of batocera-storage-manager's storage events), with nothing changed elsewhere and one stat at startup as the cost."
 tags: [batocera, installation, paths, input, buttons, system-conf, locale, launch, sway, wayland, menus, scripts, help-prompts, bios, decorations, store, update, disks, leds, netplay, padtokey, evmapy, bluetooth, wifi, hotkeys, storage, game-drives]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:16:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:19:04Z }
 sources:
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
   - { id: settings-startup, resource: /porting/batocera-settings-startup.md, title: "Batocera settings and startup" }
@@ -467,10 +467,12 @@ only.
   TATTOO), each when something is installed.
 * Batocera bug fixed: a video filter in both folders was listed twice
   (its file name was compared with the names without extension).
-* Not ported: the per-system SHADER SET, VIDEO FILTER and DECORATIONS
-  rows Batocera adds for the `shaders`, `videofilters` and `decoration`
-  flags of `<features>` (the port's per-system menu has none of these
-  legacy rows; Batocera 43.1's catalog uses none of these flags).
+* The per-system SHADER SET (`<system>.shaderset`), VIDEO FILTER
+  (`<system>.videofilter`) and DECORATIONS rows Batocera adds for the
+  `shaders`, `videofilters` and `decoration` flags of `<features>` are
+  there with the other legacy rows ([option menus](batocera-emulator-menus.md));
+  Batocera 43.1's catalog sets none of these flags (shared features
+  stand for them).
 
 ## Content downloader and bezel project
 
@@ -651,9 +653,20 @@ thread):
   `/isIdle`, gives up after 300 s ("TIMEOUT: Gave up waiting for ES to
   accept" in `/var/log/batocera-storage.log`) and nothing is shown;
   merged drives still mount and merge at boot (the script's job).
-* The game list reload does not run `batocera-preupdate-gamelists-hook`
-  (Batocera's `reloadAllGames(window, true, true)` does when the program
-  exists); see the [follow-ups](follow-ups.md).
+* The game list reload after the queue runs
+  `batocera-preupdate-gamelists-hook` (when installed) once the views
+  are gone, before the systems are read again, as Batocera's
+  `reloadAllGames(window, true, true)`; so do UPDATE GAMELISTS, the web
+  API's `/reloadgames` and the reload after EJECT
+  (`view_controller::reload_all_games_with_triggers`). The script runs
+  the `preupdate-gamelists-*` hooks of `/usr/share/emulationstation/hooks`,
+  waited for on the UI thread as Batocera does. `/reloadgames` and the
+  eject reload keep the gamelist settings (Batocera's
+  `updateGameLists` false); only UPDATE GAMELISTS' YES checks the
+  gamelists against the files.
+* Batocera's web API reports no storage-request state (`isProcessing`
+  is private to `processStorageRequest`, `/isIdle` does not look at it):
+  none is added (`storage_requests::is_processing` is for the tests).
 * Cost: nothing exists until the first line arrives (no state, no
   thread); then a queue, and one short-lived thread per answer that runs
   a command.
