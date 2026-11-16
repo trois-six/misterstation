@@ -620,8 +620,9 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
 /// compositor: as they are when they fit one and the core can shrink them
 /// to where they are drawn, else scaled down
 /// ([`Compositor::picture_size`]) through `scratch`. `None` when no
-/// buffer freed in time, the layer went to software, the session stops,
-/// or the copy failed: the picture is then converted to RGBA as usual.
+/// buffer freed in time, no size of the picture fits one, the layer went
+/// to software, the session stops, or the copy failed: the picture is then
+/// converted to RGBA as usual.
 fn fpga_picture(
     media: &mut Media,
     t: &FpgaTarget,
@@ -630,7 +631,7 @@ fn fpga_picture(
 ) -> Option<FpgaPicture> {
     let slot = wait_for_slot(t, s)?;
     let size = match media.yuv420() {
-        Some(y) if t.comp.picture_size(t.owner, y.width, y.height) == (y.width, y.height) => {
+        Some(y) if t.comp.picture_size(t.owner, y.width, y.height) == Some((y.width, y.height)) => {
             let layout = PlaneLayout::new(y.width, y.height);
             for (i, &(plane, stride)) in y.planes.iter().enumerate() {
                 if !slot.write_plane(&layout, i, plane, stride) {
@@ -651,7 +652,7 @@ fn fpga_picture(
             (info.width.max(1) as u32, info.height.max(1) as u32)
         }
     };
-    let (w, h) = t.comp.picture_size(t.owner, size.0, size.1);
+    let (w, h) = t.comp.picture_size(t.owner, size.0, size.1)?;
     let layout = PlaneLayout::new(w, h);
     let planes = Yuv420Layout {
         width: w,

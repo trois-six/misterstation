@@ -233,8 +233,8 @@ fn pictures_fit_the_buffers() {
     assert_eq!(l.off_u, 336 * 241);
     assert_eq!(l.off_v, l.off_u + 176 * 121);
     assert_eq!(l.plane(2), (l.off_v, 176, 121));
-    assert_eq!(fit_picture(640, 480), (640, 480));
-    assert_eq!(fit_picture(320, 240), (320, 240));
+    assert_eq!(fit_picture(640, 480), Some((640, 480)));
+    assert_eq!(fit_picture(320, 240), Some((320, 240)));
     for (w, h) in [
         (1280, 720),
         (1920, 1080),
@@ -242,7 +242,7 @@ fn pictures_fit_the_buffers() {
         (64, 4096),
         (800, 600),
     ] {
-        let (fw, fh) = fit_picture(w, h);
+        let (fw, fh) = fit_picture(w, h).unwrap();
         assert!(PlaneLayout::new(fw, fh).fits(), "{w}x{h} -> {fw}x{fh}");
         let aspect = |a: u32, b: u32| f64::from(a) / f64::from(b);
         assert!(
@@ -256,6 +256,41 @@ fn pictures_fit_the_buffers() {
             "{w}x{h}"
         );
     }
+}
+
+#[test]
+fn pictures_no_buffer_holds_go_to_the_software_path() {
+    // 2 pixels wide, still past the core's 4095 lines and, at 20000 lines,
+    // past a buffer (640,000 bytes): no size of that aspect fits
+    for (w, h) in [(2, 20000), (1, 65535), (2, 65534), (3, 6000), (2, 4096)] {
+        assert_eq!(fit_picture(w, h), None, "{w}x{h}");
+        assert_eq!(layer_picture_size(w, h, None), None, "{w}x{h}");
+    }
+    assert_eq!(fit_picture(2, 4094), Some((2, 4094)));
+    // placed: copied at the drawn size, which fits
+    assert_eq!(
+        layer_picture_size(2, 20000, Some((100, 600))),
+        Some((2, 600))
+    );
+    assert_eq!(layer_picture_size(2, 20000, Some((100, 8000))), None);
+
+    // a layout no buffer holds is never copied (it would overwrite the
+    // next buffers, or run past the ring in the last ones)
+    let (tmp, mut file) = dev_mem();
+    put(&mut file, abi::STAT_ADDR, &status(1, 0));
+    let c = Arc::new(detect(tmp.path(), &mut file, true).unwrap());
+    lock(&c.state).video.display = Some(display());
+    assert!(c.claim_video(7));
+    assert_eq!(c.picture_size(7, 2, 20000), None);
+    let slots: Vec<Slot> = (0..SLOTS).map(|_| c.acquire_slot(7).unwrap()).collect();
+    let last = slots.last().unwrap();
+    let tall = PlaneLayout::new(2, 20000);
+    assert!(tall.bytes() > SLOT_BYTES);
+    let luma = vec![0xAAu8; 16 * 20000];
+    assert!(!last.write_plane(&tall, 0, &luma, 16));
+    assert!(!slots[0].write_plane(&tall, 0, &luma, 16));
+    // the next buffer is untouched
+    assert_eq!(get(&mut file, RING_ADDR + SLOT_BYTES, 1)[0], 0);
 }
 
 /// `mul255` of the software renderer.
@@ -340,13 +375,25 @@ fn pictures_shown_while_the_layer_is_off_still_retire() {
 fn pictures_shrunk_more_than_the_core_can_are_copied_at_the_drawn_size() {
     // pixel-metadata's video view on the DE10-Nano: a 640x480 video drawn
     // 309x232 (1280x720 framebuffer on 1080p) underran the core's fetcher
-    assert_eq!(layer_picture_size(640, 480, Some((309, 232))), (308, 232));
+    assert_eq!(
+        layer_picture_size(640, 480, Some((309, 232))),
+        Some((308, 232))
+    );
     // up to 2x the core shrinks the picture itself
-    assert_eq!(layer_picture_size(640, 480, Some((356, 267))), (640, 480));
-    assert_eq!(layer_picture_size(640, 480, Some((320, 240))), (640, 480));
-    assert_eq!(layer_picture_size(640, 480, None), (640, 480));
+    assert_eq!(
+        layer_picture_size(640, 480, Some((356, 267))),
+        Some((640, 480))
+    );
+    assert_eq!(
+        layer_picture_size(640, 480, Some((320, 240))),
+        Some((640, 480))
+    );
+    assert_eq!(layer_picture_size(640, 480, None), Some((640, 480)));
     // magnified: as is; too large for a buffer: fitted as before
-    assert_eq!(layer_picture_size(320, 240, Some((960, 720))), (320, 240));
+    assert_eq!(
+        layer_picture_size(320, 240, Some((960, 720))),
+        Some((320, 240))
+    );
     assert_eq!(
         layer_picture_size(1920, 1080, None),
         fit_picture(1920, 1080)
@@ -355,22 +402,25 @@ fn pictures_shrunk_more_than_the_core_can_are_copied_at_the_drawn_size() {
         layer_picture_size(1920, 1080, Some((1280, 720))),
         fit_picture(1920, 1080)
     );
-    assert_eq!(layer_picture_size(1920, 1080, Some((320, 180))), (320, 180));
+    assert_eq!(
+        layer_picture_size(1920, 1080, Some((320, 180))),
+        Some((320, 180))
+    );
 
     let (tmp, mut file) = dev_mem();
     put(&mut file, abi::STAT_ADDR, &status(1, 0));
     let c = Arc::new(detect(tmp.path(), &mut file, true).unwrap());
     lock(&c.state).video.display = Some(display());
     assert!(c.claim_video(5));
-    assert_eq!(c.picture_size(5, 640, 480), (640, 480));
+    assert_eq!(c.picture_size(5, 640, 480), Some((640, 480)));
     // 960x540 on 1080p (scale 2): a 160x116 quad is 320x232 output pixels
     let small = whole([10.0, 20.0, 170.0, 136.0]);
     c.place(5, small);
-    assert_eq!(c.picture_size(5, 640, 480), (320, 232));
+    assert_eq!(c.picture_size(5, 640, 480), Some((320, 232)));
     // another player gets no limit
-    assert_eq!(c.picture_size(6, 640, 480), (640, 480));
+    assert_eq!(c.picture_size(6, 640, 480), Some((640, 480)));
     // the copied picture keeps the layer's vertical step within 2x
-    let (w, h) = c.picture_size(5, 640, 480);
+    let (w, h) = c.picture_size(5, 640, 480).unwrap();
     let win = Window::new(960, 540, 1920, 1080);
     let l = video_layer(&picture(w, h), &small, &display(), &win, (1920, 1080), 0).unwrap();
     assert!(l.step_y <= MAX_DOWNSCALE_Y << 16, "step {:#x}", l.step_y);
@@ -378,19 +428,19 @@ fn pictures_shrunk_more_than_the_core_can_are_copied_at_the_drawn_size() {
     let mut cropped = small;
     cropped.tex = [0.0, 0.25, 1.0, 0.75];
     c.place(5, cropped);
-    assert_eq!(c.picture_size(5, 640, 480), (640, 480));
+    assert_eq!(c.picture_size(5, 640, 480), Some((640, 480)));
     // larger: the core shrinks it
     c.place(5, whole([0.0, 0.0, 200.0, 150.0]));
-    assert_eq!(c.picture_size(5, 640, 480), (640, 480));
+    assert_eq!(c.picture_size(5, 640, 480), Some((640, 480)));
     // given up: no limit while another player may take the layer
     c.place(5, small);
     c.release_video(5);
-    assert_eq!(c.picture_size(5, 640, 480), (640, 480));
+    assert_eq!(c.picture_size(5, 640, 480), Some((640, 480)));
     assert!(c.claim_video(6));
-    assert_eq!(c.picture_size(6, 640, 480), (640, 480));
+    assert_eq!(c.picture_size(6, 640, 480), Some((640, 480)));
     c.release_video(6);
     // the same player's next video (a game list's next game): its first
     // pictures already fit, before it is placed again
     assert!(c.claim_video(5));
-    assert_eq!(c.picture_size(5, 640, 480), (320, 232));
+    assert_eq!(c.picture_size(5, 640, 480), Some((320, 232)));
 }

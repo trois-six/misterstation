@@ -101,11 +101,14 @@ impl PlaneLayout {
 
 /// The size a `width` x `height` picture is copied at: its own when it
 /// fits a buffer, else the largest even size of the same aspect that does
-/// (the FPGA scales it to the screen).
-pub fn fit_picture(width: u32, height: u32) -> (u32, u32) {
+/// (the FPGA scales it to the screen). `None` when none does: a picture
+/// so narrow that, 2 pixels wide, it is still over 4095 lines high (the
+/// core's limit) or too large for a buffer; it is then drawn by the
+/// software path.
+pub fn fit_picture(width: u32, height: u32) -> Option<(u32, u32)> {
     let (width, height) = (width.max(1), height.max(1));
     if PlaneLayout::new(width, height).fits() {
-        return (width, height);
+        return Some((width, height));
     }
     // 1.5 bytes per pixel plus the row alignment
     let scale = (f64::from(SLOT_BYTES) / 1.5 / (f64::from(width) * f64::from(height)))
@@ -118,7 +121,7 @@ pub fn fit_picture(width: u32, height: u32) -> (u32, u32) {
         w -= 2;
         h = ((u64::from(w) * u64::from(height) / u64::from(width)) as u32 & !1).max(2);
     }
-    (w, h)
+    PlaneLayout::new(w, h).fits().then_some((w, h))
 }
 
 /// The most a picture is shrunk vertically by the core: its line fetcher
@@ -133,16 +136,23 @@ pub const MAX_DOWNSCALE_Y: u32 = 2;
 /// The size a `width` x `height` picture is copied at for the video layer
 /// when the whole picture shows `drawn` output pixels large (`None`: not
 /// placed yet): [`fit_picture`], or, when that is more than
-/// [`MAX_DOWNSCALE_Y`] times the drawn height, the drawn size itself (no
-/// larger than the picture; the decoder scales it with libswscale, as the
-/// software path does to its drawn size).
-pub fn layer_picture_size(width: u32, height: u32, drawn: Option<(u32, u32)>) -> (u32, u32) {
-    let (w, h) = fit_picture(width, height);
+/// [`MAX_DOWNSCALE_Y`] times the drawn height or when no size of the
+/// picture's aspect fits, the drawn size itself (no larger than the
+/// picture; the decoder scales it with libswscale, as the software path
+/// does to its drawn size). `None` when nothing fits a buffer: the
+/// software path draws the picture.
+pub fn layer_picture_size(
+    width: u32,
+    height: u32,
+    drawn: Option<(u32, u32)>,
+) -> Option<(u32, u32)> {
+    let fitted = fit_picture(width, height);
     match drawn {
-        Some((dw, dh)) if h > MAX_DOWNSCALE_Y * dh.max(1) => {
+        Some((dw, dh)) if fitted.is_none_or(|(_, h)| h > MAX_DOWNSCALE_Y * dh.max(1)) => {
+            let (w, h) = fitted.unwrap_or((width.max(1), height.max(1)));
             fit_picture((dw.min(w) & !1).max(2), (dh.min(h) & !1).max(2))
         }
-        _ => (w, h),
+        _ => fitted,
     }
 }
 
@@ -167,7 +177,9 @@ pub struct Slot {
 impl Slot {
     /// Copies `rows` rows of a plane (`plane` 0 luma, 1 U, 2 V of
     /// `layout`) from `src` (`src_stride` bytes per row; at least the
-    /// plane's width). Returns false once the compositor was released.
+    /// plane's width). Returns false once the compositor was released, and
+    /// for a layout that does not fit a buffer ([`PlaneLayout::fits`]:
+    /// its planes would run into the next buffers or past the ring).
     pub fn write_plane(
         &self,
         layout: &PlaneLayout,
@@ -175,7 +187,7 @@ impl Slot {
         src: &[u8],
         src_stride: usize,
     ) -> bool {
-        if !self.comp.active.load(Ordering::Acquire) {
+        if !layout.fits() || !self.comp.active.load(Ordering::Acquire) {
             return false;
         }
         let Some(ring) = self.comp.mem.ring() else {
@@ -578,8 +590,9 @@ impl Compositor {
     }
 
     /// The size `owner`'s next `width` x `height` picture is copied at
-    /// ([`layer_picture_size`] where the video was last placed).
-    pub fn picture_size(&self, owner: u64, width: u32, height: u32) -> (u32, u32) {
+    /// ([`layer_picture_size`] where the video was last placed); `None`
+    /// when none fits a buffer (the software path draws the picture).
+    pub fn picture_size(&self, owner: u64, width: u32, height: u32) -> Option<(u32, u32)> {
         let drawn = {
             let st = lock(&self.state);
             st.video
