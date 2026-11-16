@@ -167,8 +167,8 @@ pub fn timing() -> bool {
 
 /// Monotonic nanoseconds, for the [`Timer`]s.
 pub fn now_ns() -> u64 {
-    let ts = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
-    ts.tv_sec as u64 * 1_000_000_000 + ts.tv_nsec as u64
+    let (sec, nsec) = clock_gettime(libc::CLOCK_MONOTONIC);
+    sec * 1_000_000_000 + nsec
 }
 
 /// Adds `ns` nanoseconds to `timer`.
@@ -242,9 +242,24 @@ thread_local! {
     static RASTER: Cell<Raster> = const { Cell::new(Raster { cleared: 0, drawn: 0, presented: 0 }) };
 }
 
-fn clock_us(clock: rustix::time::ClockId) -> u64 {
-    let ts = rustix::time::clock_gettime(clock);
-    ts.tv_sec as u64 * 1_000_000 + ts.tv_nsec as u64 / 1000
+/// Reads `clock` as (seconds, nanoseconds) through the C library, as std
+/// does: rustix's own vDSO parser faults under valgrind (it parses the
+/// `AT_SYSINFO_EHDR` image valgrind hands it), which broke the harness's
+/// callgrind runs; libc's vDSO path works there.
+fn clock_gettime(clock: libc::clockid_t) -> (u64, u64) {
+    let mut ts = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    // SAFETY: `ts` is a valid, writable timespec; the clock ids are the
+    // constants every Linux kernel supports.
+    unsafe { libc::clock_gettime(clock, &raw mut ts) };
+    (ts.tv_sec as u64, ts.tv_nsec as u64)
+}
+
+fn clock_us(clock: libc::clockid_t) -> u64 {
+    let (sec, nsec) = clock_gettime(clock);
+    sec * 1_000_000 + nsec / 1000
 }
 
 /// Opens a user-space instruction counter on the calling thread, -1 when
@@ -308,7 +323,7 @@ pub fn init() {
     if every > 0 {
         TIMING.store(true, Ordering::Relaxed);
     }
-    let start = clock_us(rustix::time::ClockId::Realtime);
+    let start = clock_us(libc::CLOCK_REALTIME);
     let _ = writeln!(
         file,
         "# misterstation perf-stats\n# start_us {start}\n# instructions {}\n\
@@ -327,8 +342,8 @@ pub fn init() {
             frame: 0,
             last_line_us: 0,
             acc: Acc::default(),
-            last_cpu_thread: clock_us(rustix::time::ClockId::ThreadCPUTime),
-            last_cpu_proc: clock_us(rustix::time::ClockId::ProcessCPUTime),
+            last_cpu_thread: clock_us(libc::CLOCK_THREAD_CPUTIME_ID),
+            last_cpu_proc: clock_us(libc::CLOCK_PROCESS_CPUTIME_ID),
             last_instr: read_counter(perf_fd),
             last_allocs: allocs,
             last_bytes: bytes,
@@ -373,9 +388,9 @@ pub fn frame_end(cmds: usize, verts: usize) {
     LOG.with(|l| {
         let mut l = l.borrow_mut();
         let Some(log) = l.as_mut() else { return };
-        let t = clock_us(rustix::time::ClockId::Realtime);
-        let cpu_t = clock_us(rustix::time::ClockId::ThreadCPUTime);
-        let cpu_p = clock_us(rustix::time::ClockId::ProcessCPUTime);
+        let t = clock_us(libc::CLOCK_REALTIME);
+        let cpu_t = clock_us(libc::CLOCK_THREAD_CPUTIME_ID);
+        let cpu_p = clock_us(libc::CLOCK_PROCESS_CPUTIME_ID);
         let instr = read_counter(log.perf_fd);
         let (allocs, bytes, frees, live, peak) = heap();
         let a = &mut log.acc;
@@ -444,8 +459,8 @@ pub fn frame_end(cmds: usize, verts: usize) {
         log.last_allocs = allocs;
         log.last_bytes = bytes;
         log.last_frees = frees;
-        log.last_cpu_thread = clock_us(rustix::time::ClockId::ThreadCPUTime);
-        log.last_cpu_proc = clock_us(rustix::time::ClockId::ProcessCPUTime);
+        log.last_cpu_thread = clock_us(libc::CLOCK_THREAD_CPUTIME_ID);
+        log.last_cpu_proc = clock_us(libc::CLOCK_PROCESS_CPUTIME_ID);
         log.last_instr = read_counter(log.perf_fd);
     });
 }
