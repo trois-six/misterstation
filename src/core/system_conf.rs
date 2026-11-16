@@ -167,7 +167,16 @@ impl ConfFile {
 
     /// `SystemConf::set`: stores `value` as is (`""` and `auto` included:
     /// they remove the line when saved). Returns whether it changed.
+    ///
+    /// Batocera bug fixed (SEC-7): the file has no escape, so a value
+    /// holding a line break (a game name in the startup game's command)
+    /// wrote lines of its own, any key read back at the next start; such a
+    /// value is refused (logged, nothing changed).
     pub fn set(&mut self, name: &str, value: &str) -> bool {
+        if value.contains(['\n', '\r']) {
+            log::error!("SystemConf: the value of {name} holds a line break: not set");
+            return false;
+        }
         if self.map.get(name).is_some_and(|v| v == value) {
             return false;
         }
@@ -668,6 +677,34 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(&path).unwrap(),
             format!("{text}global.autosave=1\n")
+        );
+    }
+
+    /// SEC-7 (Batocera bug fixed): a value with a line break wrote lines
+    /// of its own; a startup command naming a game `x<LF>global.bootgame.cmd=...`
+    /// came back at the next start as the injected command. Refused.
+    #[test]
+    fn values_with_line_breaks_are_not_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("batocera.conf");
+        std::fs::write(&path, "system.language=en_US\n").unwrap();
+        let path = path.to_str().unwrap();
+        let mut conf = ConfFile::load(path);
+        assert!(conf.set("global.bootgame.path", "/r/a.zip"));
+        for value in [
+            "emu \"x\nglobal.bootgame.cmd=touch ran #\" /r/a.zip",
+            "emu \rglobal.bootgame.cmd=touch ran",
+        ] {
+            assert!(!conf.set("global.bootgame.cmd", value));
+            assert!(!conf.set("global.bootgame.path", value));
+        }
+        assert!(conf.save());
+        let reloaded = ConfFile::load(path);
+        assert_eq!(reloaded.get("global.bootgame.cmd"), "");
+        assert_eq!(reloaded.get("global.bootgame.path"), "/r/a.zip");
+        assert_eq!(
+            std::fs::read_to_string(path).unwrap(),
+            "system.language=en_US\nglobal.bootgame.path=/r/a.zip\n"
         );
     }
 
