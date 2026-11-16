@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board test and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T08:45:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (local repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }

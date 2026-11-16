@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T08:45:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
