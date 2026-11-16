@@ -182,34 +182,66 @@ frontmatter as a table) and points to `docs/` for the details.
 
 # Build and verification
 
-Every change must pass:
+Every change must pass the verification list. `just verify` (the
+`justfile` at the root) runs it as three groups in parallel, each with its
+own target directory, and sums up warnings, skips and test results:
 
 ```sh
+# host (just verify-host)
 cargo fmt --check
-cargo build
-cargo build --no-default-features
-cargo test
 cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets --no-default-features -- -D warnings
+cargo clippy --all-targets --no-default-features --features mister-linux-update,music -- -D warnings
+ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE=dbus,7z,cjk cargo test
+# DE10-Nano (just verify-armv7 build-mister); FFmpeg: scripts/build-ffmpeg-armv7.sh once
+CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo-zigbuild clippy --all-targets \
+  --target armv7-unknown-linux-musleabihf --no-default-features \
+  --features mister-linux-update,music,ffmpeg -- -D warnings
+scripts/test-arm.sh --features mister-linux-update,music,ffmpeg   # tests under qemu-arm
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
   --target armv7-unknown-linux-musleabihf --no-default-features \
-  --features mister-linux-update,music,ffmpeg   # FFmpeg: scripts/build-ffmpeg-armv7.sh once
-scripts/test-arm.sh   # the test suite as ARM binaries under qemu-arm
-scripts/build-aarch64.sh   # Raspberry Pi / Batocera on Pi: gles,music,ffmpeg
-scripts/test-aarch64.sh --features music,ffmpeg   # the tests under qemu-aarch64
+  --features mister-linux-update,music,ffmpeg
+# Raspberry Pi / Batocera on Pi (just verify-aarch64 build-pi)
+CARGO_ZIGBUILD_ZIG_PATH=python-zig FFMPEG_DIR=$PWD/target/ffmpeg/aarch64-unknown-linux-gnu \
+  cargo-zigbuild clippy --all-targets --target aarch64-unknown-linux-gnu.2.17 \
+  --no-default-features --features gles,music,ffmpeg -- -D warnings
+scripts/test-aarch64.sh --features music,ffmpeg   # tests under qemu-aarch64
+scripts/build-aarch64.sh   # release binary: gles,music,ffmpeg
+# with misterstation-menu checked out next to this repository
+scripts/check-compositor-fixture.sh ../misterstation-menu   # just abi-fixture
 ```
 
 * A change touching only `docs/` and markdown files (`README.md`...)
-  compiles nothing and needs only `cargo test --test okf_docs`. Verification runs set `MISTERSTATION_GIT_SHA` (any value) so
-  that a new commit alone recompiles nothing, see `docs/development.md`
-  ("Checks").
+  compiles nothing and needs only the documentation test: `just docs`
+  (`tests/okf_docs.rs` built with rustc alone, or `cargo test --test
+  okf_docs`). `just check` picks `docs` or `verify` from what changed
+  since `origin/main`. Verification runs set `MISTERSTATION_GIT_SHA` (the
+  justfile sets `verify`) so that a new commit alone recompiles nothing,
+  see `docs/development.md` ("Checks").
+* Before a release, also every optional feature (`just
+  verify-features`), Cargo.toml's `rust-version` (`just msrv`) and the
+  tarballs (`just package-mister`, `just package-pi`): `just release`
+  does it all, as the release workflow does on a `v*` tag.
+* CI (GitHub-hosted runners, within GitHub Free's 2,000 minutes a month,
+  never to be exceeded): pull requests only run the light `just ci`
+  (rustfmt, unsafe allow-list, default clippy; under 5 minutes, a minute
+  of it kept for the cheap regression guards to come) or `just docs`
+  alone for documentation-only changes; nothing runs on a push to main;
+  `v*` tags and manual runs run the whole list
+  (`.github/workflows/release.yml`). `just guard` is reserved for the
+  regression guards. Budget and cadence: `docs/development.md`
+  ("Continuous integration").
+* Tests skip only for a missing tool and say so (`SKIPPED <test>` on
+  stderr); `MISTERSTATION_TESTS_REQUIRE` turns those skips into failures,
+  see `docs/development.md` ("Tests that skip").
 * Tests touching process-wide state (settings, home path, `PowerSaver`...)
   take `crate::core::test_lock::lock()` first; test builds panic on any
   unguarded access, see `docs/development.md` ("Tests and global state").
 
-Development machine packages (Debian): `pkg-config libsdl2-dev qemu-user
-qemu-user-binfmt libc6-arm64-cross libvlc-dev libavcodec-dev
+Development machine packages (Debian): `just pkg-config libsdl2-dev
+qemu-user qemu-user-binfmt libc6-arm64-cross libvlc-dev libavcodec-dev
 libavformat-dev libavutil-dev libswscale-dev libswresample-dev libcec-dev
-dbus-daemon glslc spirv-tools vulkan-validationlayers cmake curl make
+dbus-daemon 7zip glslc spirv-tools vulkan-validationlayers cmake curl make
 llvm`, plus, for the reference ES build: `libfreeimage-dev
 libfreetype-dev libcurl4-openssl-dev rapidjson-dev libasound2-dev
 libgl1-mesa-dev fonts-droid-fallback xvfb`, plus `cargo-zigbuild`, zig

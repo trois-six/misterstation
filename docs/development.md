@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:32:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:15:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -27,7 +27,7 @@ sources:
 Debian packages:
 
 ```sh
-sudo apt install pkg-config cmake libsdl2-dev \
+sudo apt install just pkg-config cmake libsdl2-dev 7zip \
   qemu-user qemu-user-binfmt libc6-arm64-cross curl make llvm \
   libvlc-dev \
   libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev \
@@ -63,37 +63,194 @@ install ziglang`, which provides `python-zig`).
 
 # 3. Checks
 
-Every change passes:
+The checks are recipes of the `justfile` at the root (`just` lists them;
+Debian package `just`, 1.40 or newer). The GitHub workflows call the same
+recipes, so a local run and a CI run check the same things.
+
+| Recipe | What it runs |
+|---|---|
+| `just docs` | the documentation test (`tests/okf_docs.rs`, built with rustc alone: about a second, no crate build) |
+| `just ci` | the light CI of pull requests: rustfmt, the unsafe allow-list, clippy of the default build |
+| `just check` | `docs` when only `docs/` and markdown files changed since `origin/main`, `verify` otherwise |
+| `just verify` | the verification list below, as three parallel groups |
+| `just verify-host`, `just verify-armv7`, `just verify-aarch64` | one group each |
+| `just abi-fixture` | the compositor ABI fixture against misterstation-menu's model |
+| `just verify-features` | every optional feature: clippy and the library tests (before a release) |
+| `just msrv` | `cargo check --all-targets` with Cargo.toml's `rust-version` (before a release) |
+| `just build-mister`, `just build-pi` | the release binaries |
+| `just package-mister [rbf]`, `just package-pi` | the release tarballs in `dist/` (below) |
+| `just release [rbf]` | all of the above, as the release workflow |
+| `just guard` | reserved for the regression guards of a later wave (prints "not yet") |
+
+Every change passes the verification list (`just verify`):
 
 ```sh
+# host: just verify-host
 cargo fmt --check
-cargo build
-cargo build --no-default-features
-cargo test
 cargo clippy --all-targets -- -D warnings
+cargo clippy --all-targets --no-default-features -- -D warnings
+cargo clippy --all-targets --no-default-features --features mister-linux-update,music -- -D warnings
+ES_REFERENCE_STRICT=1 ES_REFERENCE_REQUIRED=1 MISTERSTATION_TESTS_REQUIRE=dbus,7z,cjk cargo test
+# DE10-Nano: just verify-armv7 build-mister
+CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo-zigbuild clippy --all-targets \
+  --target armv7-unknown-linux-musleabihf --no-default-features \
+  --features mister-linux-update,music,ffmpeg -- -D warnings
+scripts/test-arm.sh --features mister-linux-update,music,ffmpeg
 CARGO_ZIGBUILD_ZIG_PATH=python-zig cargo zigbuild --release \
   --target armv7-unknown-linux-musleabihf --no-default-features \
   --features mister-linux-update,music,ffmpeg
-scripts/test-arm.sh
-scripts/build-aarch64.sh
+# Raspberry Pi: just verify-aarch64 build-pi
+CARGO_ZIGBUILD_ZIG_PATH=python-zig FFMPEG_DIR=$PWD/target/ffmpeg/aarch64-unknown-linux-gnu \
+  cargo-zigbuild clippy --all-targets --target aarch64-unknown-linux-gnu.2.17 \
+  --no-default-features --features gles,music,ffmpeg -- -D warnings
 scripts/test-aarch64.sh --features music,ffmpeg
+scripts/build-aarch64.sh
+# misterstation-menu checked out next to this repository: just abi-fixture
+scripts/check-compositor-fixture.sh ../misterstation-menu
 ```
 
-`scripts/test-arm.sh` builds the test suite for the DE10-Nano target and runs
-it under qemu-arm, which catches 32-bit and ARM-specific behavior.
-`scripts/build-aarch64.sh` builds the Raspberry Pi binary (below) and
-`scripts/test-aarch64.sh` runs the test suite for that target under
-qemu-aarch64, with the release features but `gles` (its libSDL2 cannot be
-loaded there) and the same static FFmpeg.
+* **Warnings**: every build of the list is a clippy run with `-D
+  warnings` (the old `cargo build` and `cargo build
+  --no-default-features` lines showed only their last line), the
+  DE10-Nano and Raspberry Pi feature sets included. The test build links
+  the default binary, so `cargo build` is not repeated.
+* **ES reference**: `cargo test` runs the differential tests strict and
+  required (dev profile, ~15 s; the release-profile run it replaced spent
+  ~4 minutes linking). `just es-reference` (`scripts/build-es-reference.sh`)
+  builds the reference ES once.
+* **ARM**: `scripts/test-arm.sh` builds the test suite for the DE10-Nano
+  target with the shipped features and runs it under qemu-arm, which
+  catches 32-bit, musl and ARM-specific behavior, and runs the Linux image
+  extractor on its fixture (`tests/mister_linux_7z.rs`, a few-KB release
+  archive packed like the real ones, BCJ2 + LZMA2). With `ffmpeg` it
+  links the static FFmpeg of `scripts/build-ffmpeg-armv7.sh`, built on
+  its first run. `scripts/build-aarch64.sh` builds the Raspberry Pi
+  binary (below) and `scripts/test-aarch64.sh` runs the test suite for
+  that target under qemu-aarch64, with the release features but `gles`
+  (its libSDL2 cannot be loaded there) and the same static FFmpeg.
+* **Parallel groups**: `scripts/verify.sh` (`just verify`) runs the host,
+  armv7 and aarch64 groups at once, the ARM ones in their own target
+  directories (`target/verify-armv7`, `target/verify-aarch64`: cargo
+  locks a target directory for a whole build, host build scripts
+  included), with their output in `target/verify/<group>.log` and a
+  summary of test results, warnings, skips and failures at the end. The
+  crate is one large compilation unit, mostly built on one core, so the
+  three groups fit on the development PC. `scripts/verify.sh armv7` runs
+  one group.
+* **ABI fixture**: `tests/fixtures/mister/compositor_model.txt` holds the
+  menu core C model's outputs the compositor ABI tests read; the check
+  rebuilds it with `compositor_model_gen.c` against misterstation-menu's
+  `model/` and fails on any difference but the descriptors' minor version
+  word (MiSTerStation writes ABI 1.0 on purpose, the core accepts 1.x).
+  `just verify` runs it when the menu repository is checked out
+  (`MISTERSTATION_MENU_REPO`, default `../misterstation-menu`) and prints
+  a `SKIPPED` line otherwise.
 
 A change that touches only `docs/` and markdown files (`README.md`...)
 compiles nothing (no source file includes them): it only needs
-`cargo test --test okf_docs`. The binary embeds the commit it is built
+the documentation test, `just docs` (or `cargo test --test okf_docs`). The binary embeds the commit it is built
 from (`MISTERSTATION_GIT_SHA`, set by `build.rs`), so a new commit
 recompiles every configuration; setting `MISTERSTATION_GIT_SHA` in the
 environment (any value, e.g. `verify`) fixes it and stops `build.rs` from
 watching the git HEAD, so checking a series of commits only recompiles
-what they change. Release builds leave it unset.
+what they change. The justfile sets `verify` unless the variable is set;
+`just release` and the release workflow set the commit (`git rev-parse
+--short=7 HEAD`).
+
+## Continuous integration
+
+GitHub-hosted runners only (2-vCPU Linux runners for private
+repositories), within GitHub Free's **2,000 runner minutes a month**,
+shared by the account's private repositories (misterstation and
+misterstation-menu), which must not be exceeded. Every job is billed
+rounded up to the minute. The integrator pushes to main about 25 times a
+day, each push verified locally first (`just verify`): CI is a safety
+net, not the gate, and **nothing runs on a push to main**.
+
+| Workflow | Trigger | Jobs | Billed minutes per run (estimate) |
+|---|---|---|---|
+| `ci.yml` | pull request | `changes` (paths filter), `docs` (`just docs`), `light` (`just ci`) | code change: 1 + 1 + 4 = **6**; documentation only: **2** |
+| `ci.yml` | by hand on main | the same, saving the dependency cache pull requests restore | ~10 (dependencies cold) |
+| `release.yml` | `v*` tag, or by hand | `host` (ES reference build, `just verify-host`), `armv7` (`just verify-armv7`, `just build-mister`), `aarch64` (`just verify-aarch64`, `just build-pi`), `features` (`just verify-features` under Xvfb), `msrv`, `menu` (menu core download, `just abi-fixture`), `package` (tarballs, draft release) | ~45 + 55 + 50 + 35 + 12 + 1 + 2 = **~200** |
+
+Expected month for misterstation, with 30 pull requests (one run each on
+average, a third of them documentation only), 2 manual cache runs and
+2-4 releases:
+
+| | Runs | Minutes |
+|---|---|---|
+| pull requests, code | 20 | 120 |
+| pull requests, documentation only | 10 | 20 |
+| manual cache runs | 2 | 20 |
+| releases | 2-4 | 400-800 |
+| **misterstation** | | **560-960** |
+| misterstation-menu (its `docs/ci.md`) | | ~135 |
+| **both repositories** | | **~700-1,100** |
+
+That keeps 45-65 % of the quota free for re-runs, extra releases and the
+regression guards of a later wave (`just guard`, reserved: the cheap
+ones, such as cargo-deny or an unsafe count, will join `just ci`; the
+heavy ones, such as instruction-count baselines under qemu, fuzzing or a
+coverage floor, the release workflow). A release is the expensive unit:
+more than six in a month is what would reach the quota.
+
+* **The light CI stays under 5 minutes of wall time, with about a minute
+  left for the cheap guards**: `just ci` is rustfmt, the unsafe
+  allow-list and clippy of every target of the default build
+  (type-checked, nothing linked). Measured on the development PC limited
+  to two cores (`taskset -c 0,1`, under the load of other builds,
+  dependencies cached): clippy of the crate 1 min 26 s; on a runner,
+  with setup (checkout, toolchain, `just`, cache restore: about a
+  minute), about 3-4 minutes. The test suite does not fit: building its
+  library test binary alone was still compiling after 8 minutes on the
+  same two cores.
+* **Dependency cache**: `Swatinem/rust-cache`, saved only by runs on main
+  (a pull request's cache is visible to that pull request alone). Since
+  nothing runs on a push to main, run `ci.yml` by hand on main after a
+  `Cargo.lock` or toolchain change, and after a week without pull requests
+  (GitHub evicts caches unused for 7 days); otherwise the first run of a
+  pull request checks the dependencies too (about 8 minutes).
+* **Releases** run the whole verification list as parallel jobs (wall
+  time about an hour), plus every optional feature, the MSRV and the
+  packaging; the tarballs are attached to a draft release, published by
+  hand after a board test.
+* **Docs-only changes** run `just docs` alone (the `changes` job's paths
+  filter: everything but `docs/**` and `**/*.md`). A release always runs
+  everything: it ships binaries.
+* **Secrets**: `MENU_REPO_TOKEN`, a fine-grained token with "Contents:
+  read" on misterstation-menu (both repositories are private), lets the
+  release take the menu core from misterstation-menu's latest release (or
+  the `menu_tag` input) and check the ABI fixture against that tag.
+  Without it the release ships without the menu core (`install.sh` keeps
+  the installed one), with a warning.
+* **Every job has a timeout**, and runs of the same pull request or ref
+  cancel the one in progress.
+
+When the repositories become public, Actions minutes on standard runners
+are free and unlimited (and the runners have 4 vCPUs): add `push:
+branches: [main]` to `ci.yml` with a `test` job running `cargo test`
+(the host tests without the ES reference build), and a nightly
+`schedule:` to the release checks (with a gate that skips the run when
+main did not move since the last successful one) so that the ARM groups,
+the optional features and the heavy guards run every day rather than at
+each release. The menu repository's `docs/ci.md` says the same for its
+workflow.
+
+## Release packaging
+
+`scripts/package-release.sh` writes a reproducible tarball (sorted
+members, owner 0, dates from `SOURCE_DATE_EPOCH`, default the last
+commit's) with a `SHA256SUMS` inside and `<tarball>.sha256` next to it;
+the binary's ELF machine is checked (ARM for MiSTer, AArch64 for the Pi).
+
+* `scripts/package-release.sh mister <binary> <out.tar.gz> [misterstation-menu.rbf]`
+  (`just package-mister`): the layout `resources/mister/install.sh`
+  expects: `misterstation`, `resources/` (without `resources/mister/`),
+  `mister/es_systems.cfg`, `mister/misterstation.sh`, `install.sh`, and
+  the menu core when given (built on the PC from misterstation-menu, no
+  Quartus in CI).
+* `scripts/package-release.sh pi <binary> <out.tar.gz>` (`just
+  package-pi`): `misterstation` and `resources/`.
 
 ## Raspberry Pi build (aarch64)
 
@@ -221,6 +378,41 @@ the session (`app::mister::game_drives`).
 * New process-wide state gets the same treatment: `assert_held` in its
   writers, `assert_read` in its readers when tests depend on its value,
   and a snapshot in `src/core/test_lock.rs`.
+
+## Tests that skip
+
+A test that cannot run on the machine (a tool, a device, a font missing)
+calls `crate::test_support::skip(requirement, reason)` and returns. The
+note goes straight to the stderr descriptor, which the test harness does
+not capture, so every run shows `SKIPPED <test> [requirement]: reason`.
+`MISTERSTATION_TESTS_REQUIRE` (comma-separated requirements, or `all`)
+turns those skips into failures: the verification list sets
+`dbus,7z,cjk` (packages `dbus-daemon`, `7zip`, `fonts-droid-fallback`),
+`just verify-features` sets `all`.
+
+| Requirement | Tests | Needs |
+|---|---|---|
+| `dbus` | the D-Bus and Bluetooth tests on a private bus | `dbus-daemon` |
+| `7z` | the hasher's `.7z` test | `7z` and `7zr` |
+| `cjk` | the CJK labels of the on-screen keyboard | `DroidSansFallbackFull.ttf` |
+| `gl` | GL, GL screen effects, GL 1.4 / GLES 1.0 backends | an offscreen SDL display and GL context (Mesa, Xvfb) |
+| `vulkan` | the Vulkan backend | a Vulkan loader and device (lavapipe) |
+| `glslc` | the committed SPIR-V matches the shaders | `glslc` |
+| `libvlc` | the libVLC player | libVLC and its plugins |
+| `sdl-audio` | SDL audio | SDL's dummy audio driver |
+
+The private `dbus-daemon` of the D-Bus tests gets 30 s to open its socket
+(a deadline, not a number of polls: under load it can take seconds); an
+installed daemon that never listens fails the test and is killed, it is
+not a skip. Tests that need a file only the developer has (a real Linux
+release: `MISTER_LINUX_RELEASE`; Downloader's checkout:
+`DOWNLOADER_MISTER_DIR`) stay opt-in.
+
+In test builds the log's console lines (`lvlN:` messages printed before
+the log file is open, errors, everything with `--debug`) go through
+`eprint!`, which the harness captures and shows with a failing test's
+output only: written straight to the descriptor they made ~420 KB of
+stderr per `cargo test` run, in which failures drowned.
 
 ## Test helpers
 

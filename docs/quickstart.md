@@ -4,7 +4,7 @@ title: Quickstart — Build and Run MiSTerStation
 description: How to build MiSTerStation for a PC, a GPU board, a Raspberry Pi or the DE10-Nano, run it in a window or full screen, and install it on a MiSTer.
 tags: [misterstation, quickstart, build, install]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:32:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:15:00Z }
 sources:
   - id: mister
     resource: /MISTER.md
@@ -70,7 +70,10 @@ systems, fake ROMs, a gamelist and the carbon theme (fetched by
 # Install on a MiSTer
 
 Copy the ARMv7 binary, `resources/` and `resources/mister/` to the MiSTer,
-then run `install.sh` over SSH (`--autostart` to start at boot). It needs
+or unpack the release tarball there (`just package-mister
+[misterstation-menu.rbf]` builds it in `dist/`, see
+[Development](development.md)), then run `install.sh` over SSH
+(`--autostart` to start at boot). It needs
 `fb_terminal=1` in `MiSTer.ini`. The whole procedure, and how MiSTerStation
 shares the screen with the menu core, is in
 [MiSTerStation on MiSTer FPGA](MISTER.md)[^mister].
