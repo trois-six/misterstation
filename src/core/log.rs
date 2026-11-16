@@ -137,11 +137,10 @@ fn write_message(message_level: LogLevel, message: &str) {
     let Some(output) = file.as_mut() else {
         drop(file);
         // not open yet, print to stdout
-        let mut stderr = std::io::stderr().lock();
-        let _ = stderr.write_all(
-            b"ERROR - tried to write to log file before it was open! The following won't be logged:\n",
-        );
-        let _ = stderr.write_all(line.as_bytes());
+        to_stderr(&[
+            "ERROR - tried to write to log file before it was open! The following won't be logged:\n",
+            &line,
+        ]);
         return;
     };
 
@@ -151,7 +150,24 @@ fn write_message(message_level: LogLevel, message: &str) {
     //if it's an error, also print to console
     //print all messages if using --debug
     if message_level == LogLevel::Error || get_reporting_level() >= LogLevel::Debug {
-        let _ = std::io::stderr().write_all(line.as_bytes());
+        to_stderr(&[&line]);
+    }
+}
+
+/// Writes log text to stderr. In test builds it goes through `eprint!`,
+/// which the test harness captures and shows with a failing test's output
+/// only: written straight to the descriptor, the lines of the passing
+/// tests made ~420 KB of noise per `cargo test` run, in which failures
+/// drowned.
+fn to_stderr(parts: &[&str]) {
+    #[cfg(test)]
+    eprint!("{}", parts.concat());
+    #[cfg(not(test))]
+    {
+        let mut stderr = std::io::stderr().lock();
+        for part in parts {
+            let _ = stderr.write_all(part.as_bytes());
+        }
     }
 }
 
