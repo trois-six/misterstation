@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:09:21Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:15:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
