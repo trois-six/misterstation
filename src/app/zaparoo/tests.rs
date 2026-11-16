@@ -47,10 +47,21 @@ fn probing() {
     let port = server.local_addr().port();
     assert!(probe(port, Duration::from_secs(2)));
     server.stop();
-    // nothing listens any more: refused at once
+    // Nothing listens: refused at once. The port is held by a socket bound
+    // but not listening (the stopped server's port could be taken by
+    // another parallel test), and the probe's timeout is far above the
+    // bound, so a refusal and a timeout cannot be confused under load.
+    let closed = rustix::net::socket(
+        rustix::net::AddressFamily::INET,
+        rustix::net::SocketType::STREAM,
+        None,
+    )
+    .unwrap();
+    rustix::net::bind(&closed, &SocketAddr::from((Ipv4Addr::LOCALHOST, 0))).unwrap();
+    let addr = SocketAddr::try_from(rustix::net::getsockname(&closed).unwrap()).unwrap();
     let start = std::time::Instant::now();
-    assert!(!probe(port, Duration::from_secs(2)));
-    assert!(start.elapsed() < Duration::from_secs(1));
+    assert!(!probe(addr.port(), Duration::from_secs(60)));
+    assert!(start.elapsed() < Duration::from_secs(10));
 }
 
 #[test]

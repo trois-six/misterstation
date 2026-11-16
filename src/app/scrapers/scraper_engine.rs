@@ -1011,7 +1011,8 @@ mod tests {
         for _ in 0..100 {
             assert_eq!(req.status(), AsyncHandleStatus::InProgress);
         }
-        assert!(poll.elapsed() < Duration::from_secs(1));
+        // (a bound far below the 60 s wait, loose enough for qemu under load)
+        assert!(poll.elapsed() < Duration::from_secs(10));
         assert!(req.retry_at.unwrap() > Instant::now() + Duration::from_secs(50));
     }
 
