@@ -17,8 +17,9 @@
 //!   the one the official menu shows. Giving the screen to a core or
 //!   quitting clears `ENABLE` ([`release`]).
 //! * **Video layer** ([`Compositor::claim_video`]...): the FFmpeg player
-//!   copies each picture's planes into a ring of [`SLOTS`] buffers in a free
-//!   DDR region and places the layer under the video's on-screen rectangle;
+//!   copies each picture's planes into a ring of buffers (`video::SLOTS`)
+//!   in a free DDR region and places the layer under the video's
+//!   on-screen rectangle;
 //!   the renderer leaves that rectangle transparent in the UI
 //!   ([`crate::core::renderer::draw_video_key`]), with premultiplied
 //!   alpha, so what is drawn over the video stays drawn by the UI.
@@ -36,9 +37,8 @@ mod video;
 #[cfg(all(test, feature = "ffmpeg"))]
 pub(crate) use video::install_for_test;
 pub use video::{
-    Display, MAX_DOWNSCALE_Y, PictureInfo, Placement, PlaneLayout, SLOT_BYTES, SLOTS, Slot, Window,
-    fit_picture, frame_end, layer_picture_size, new_owner, set_display, video_compositor,
-    video_layer,
+    Display, PictureInfo, Placement, PlaneLayout, Slot, frame_end, new_owner, set_display,
+    video_compositor,
 };
 
 use std::cell::RefCell;
