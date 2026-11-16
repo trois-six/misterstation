@@ -9,8 +9,11 @@
 //!   MODE, LEADERBOARDS, VERBOSE MODE, RICH PRESENCE, ENCORE MODE,
 //!   AUTOMATIC SCREENSHOT, CHALLENGE INDICATORS, UNOFFICIAL ACHIEVEMENTS,
 //!   UNLOCK SOUND (when sounds are installed); then SHOW RETROACHIEVEMENTS
-//!   ENTRY IN MAIN MENU. In MiSTer mode only the last one: the cores do
-//!   not earn achievements (see `retro_achievements::mister_unlock_support`).
+//!   ENTRY IN MAIN MENU. On MiSTer only the last one, unless Main_MiSTer
+//!   earns achievements (`retro_achievements::mister_unlock_support`,
+//!   detected the first time the menu opens): then HARDCORE MODE too, and
+//!   the account and that switch go to Main_MiSTer's configuration when
+//!   the menu closes (`retro_achievements::write_mister_config`).
 //! * GAME INDEXES: INDEX NEW GAMES AT STARTUP, INDEX GAMES.
 //!
 //! When the menu closes with RetroAchievements turned on, or the account
@@ -60,8 +63,22 @@ pub(crate) mod test_mister {
     }
 }
 
-/// RETROACHIEVEMENTS SETTINGS (GAME SETTINGS > ACCOUNTS).
+/// RETROACHIEVEMENTS SETTINGS (GAME SETTINGS > ACCOUNTS). On MiSTer, the
+/// first time in the session, whether Main_MiSTer earns achievements is
+/// found first, behind the busy popup (its binary is read).
 pub fn open() {
+    if is_mister() && !ra::mister_unlock_detected() {
+        window::push_gui(gui_component::make(GuiLoading::new(
+            tr("PLEASE WAIT"),
+            |_| {
+                ra::detect_mister_unlock();
+            },
+            Some(Box::new(|()| {
+                window::push_gui(gui_component::make(build()));
+            })),
+        )));
+        return;
+    }
     window::push_gui(gui_component::make(build()));
 }
 
@@ -121,6 +138,10 @@ pub fn build() -> GuiSettings {
                 system_conf::set(ra::SOUND, &list.borrow().get_selected());
             });
         }
+    } else if ra::mister_unlock_support().is_some() {
+        // a Main_MiSTer that earns achievements: its hardcore switch
+        let (key, _, label, description) = ra::UNLOCK_OPTIONS[0];
+        s.add_switch(tr(label), tr(description), key, false, None);
     }
 
     s.add_switch(
@@ -210,6 +231,12 @@ fn on_saved(was_enabled: bool, new_state: bool, username: &str, password: &str) 
 fn finish(was_enabled: bool, new_state: bool) {
     let changed = system_conf::set_bool(ra::ENABLED, new_state);
     ra::sync_retroarch_options();
+    // MiSTer: the account and hardcore switch for Main_MiSTer
+    if is_mister()
+        && let Some(support) = ra::mister_unlock_support()
+    {
+        ra::write_mister_config(&support, new_state);
+    }
     if changed && new_state && !was_enabled && !hasher::is_running() {
         ra::start_indexing(IndexType::Cheevos, false, true, None);
     }

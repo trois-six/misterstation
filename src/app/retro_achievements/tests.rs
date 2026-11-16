@@ -561,6 +561,66 @@ fn indexing_errors_and_nothing_to_index() {
 }
 
 #[test]
-fn mister_unlocking_is_display_only() {
+fn mister_unlocking_is_display_only_until_detected() {
+    set_mister_unlock_for_test(None);
     assert_eq!(mister_unlock_support(), None);
+    assert!(!mister_unlock_detected());
+    set_mister_unlock_for_test(Some(None));
+    assert_eq!(mister_unlock_support(), None);
+    assert!(mister_unlock_detected());
+    set_mister_unlock_for_test(None);
+}
+
+/// rcheevos' marker, wherever it is in the binary (across two 64 KB
+/// chunks too).
+#[test]
+fn main_mister_s_rcheevos_marker() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("MiSTer");
+    assert!(!has_rcheevos_marker(&file));
+    for at in [0, 1000, 64 * 1024 - 4, 64 * 1024, 200_000] {
+        let mut data = vec![0u8; 200_000 + 16];
+        data[at..at + 13].copy_from_slice(b"rcheevos/11.6");
+        std::fs::write(&file, &data).unwrap();
+        assert!(has_rcheevos_marker(&file), "marker at {at}");
+    }
+    let mut data = vec![b'r'; 300_000];
+    data[150_000..150_008].copy_from_slice(b"rcheevos");
+    std::fs::write(&file, &data).unwrap();
+    assert!(!has_rcheevos_marker(&file));
+}
+
+/// The running `MiSTer` process's binary, else `/media/fat/MiSTer`.
+#[test]
+fn main_mister_binary_of_the_running_process() {
+    let proc = tempfile::tempdir().unwrap();
+    assert_eq!(
+        main_mister_binary(proc.path()),
+        std::path::PathBuf::from(MISTER_BINARY)
+    );
+    for (pid, comm) in [("1", "init\n"), ("self", "MiSTer\n"), ("812", "MiSTer\n")] {
+        std::fs::create_dir_all(proc.path().join(pid)).unwrap();
+        std::fs::write(proc.path().join(pid).join("comm"), comm).unwrap();
+    }
+    assert_eq!(main_mister_binary(proc.path()), proc.path().join("812/exe"));
+}
+
+/// The account and hardcore lines of Main_MiSTer's configuration; the
+/// other lines, comments and order kept; one line per key.
+#[test]
+fn main_mister_configuration_text() {
+    assert_eq!(
+        mister_config_text("", Some(("u", "p")), true),
+        "username=u\npassword=p\nhardcore=1\n"
+    );
+    let old =
+        "# account\nUserName=old\npopup_position=left\npassword=x\nusername=dup\n#hardcore=1\n";
+    assert_eq!(
+        mister_config_text(old, Some(("new", "a=b\nc")), false),
+        "# account\nusername=new\npopup_position=left\npassword=a=bc\n#hardcore=1\nhardcore=0\n"
+    );
+    assert_eq!(
+        mister_config_text(old, None, true),
+        "# account\npopup_position=left\n#hardcore=1\nhardcore=1\n"
+    );
 }

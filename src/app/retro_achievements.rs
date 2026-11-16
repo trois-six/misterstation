@@ -21,7 +21,8 @@
 //!   options engine puts in the generated `--appendconfig` file
 //!   ([`sync_retroarch_options`]). On MiSTer, display only unless a
 //!   Main_MiSTer with RetroAchievements support is detected
-//!   ([`mister_unlock_support`]).
+//!   ([`detect_mister_unlock`]); then the account and the hardcore switch
+//!   are written to its configuration ([`write_mister_config`]).
 //!
 //! # Cost
 //!
@@ -763,29 +764,208 @@ pub fn unlock_sounds() -> Vec<String> {
 
 // MiSTer ----------------------------------------------------------------------
 
-/// What a Main_MiSTer able to unlock achievements would need.
+/// The RetroAchievements configuration file of a Main_MiSTer that earns
+/// achievements (odelot's fork: `username`, `password`, `hardcore`, and
+/// its own keys).
+pub const MISTER_CONFIG: &str = "/media/fat/retroachievements.cfg";
+/// Main_MiSTer's binary when its process is not found.
+pub const MISTER_BINARY: &str = "/media/fat/MiSTer";
+/// rcheevos' user agent clause (`rcheevos/<version>`), in any binary
+/// built with rcheevos' client.
+const RCHEEVOS_MARKER: &[u8] = b"rcheevos/";
+
+/// A Main_MiSTer able to unlock achievements.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MisterUnlock {
     /// Its configuration file.
     pub config_path: String,
 }
 
-/// The hook of achievements unlocked on MiSTer (decision: display only
-/// unless a Main_MiSTer with RetroAchievements support is detected).
-///
-/// The only such Main_MiSTer known (odelot's experimental fork, 2026)
-/// reads `/media/fat/retroachievements.cfg` (`username`, `password`,
-/// `hardcore`) and needs cores modified for it. Detection, to be done
-/// when the RETROACHIEVEMENTS SETTINGS menu opens in MiSTer mode (once per
-/// session, not at startup): that file exists and the running Main_MiSTer
-/// (`/proc/<pid of MiSTer>/exe`, else `/media/fat/MiSTer`) contains
-/// rcheevos' marker (`rcheevos/` in its user agent), read in 64 KB chunks
-/// on the background worker. Then the settings menu would write the
-/// account and the hardcore switch to that file on save. Until a
-/// Main_MiSTer release supports it, `None`: the screens are viewers only.
+/// This session's detection (`None` until RETROACHIEVEMENTS SETTINGS
+/// opened in MiSTer mode).
+static MISTER_SUPPORT: std::sync::OnceLock<Option<MisterUnlock>> = std::sync::OnceLock::new();
+
 #[cfg(test)]
+thread_local! {
+    static TEST_MISTER_SUPPORT: RefCell<Option<Option<MisterUnlock>>> = const { RefCell::new(None) };
+}
+
+/// Tests: what the detection found (`None`: not detected yet).
+#[cfg(test)]
+pub fn set_mister_unlock_for_test(support: Option<Option<MisterUnlock>>) {
+    TEST_MISTER_SUPPORT.with(|s| *s.borrow_mut() = support);
+}
+
+/// The Main_MiSTer able to unlock achievements, as this session's
+/// detection found it (decision: display only unless a Main_MiSTer with
+/// RetroAchievements support is detected). `None` before the detection
+/// ([`detect_mister_unlock`]) and without one: the screens are then
+/// viewers only.
 pub fn mister_unlock_support() -> Option<MisterUnlock> {
-    None
+    #[cfg(test)]
+    {
+        TEST_MISTER_SUPPORT.with(|s| s.borrow().clone().flatten())
+    }
+    #[cfg(not(test))]
+    {
+        MISTER_SUPPORT.get().cloned().flatten()
+    }
+}
+
+/// Whether this session's detection was made.
+pub fn mister_unlock_detected() -> bool {
+    #[cfg(test)]
+    {
+        TEST_MISTER_SUPPORT.with(|s| s.borrow().is_some())
+    }
+    #[cfg(not(test))]
+    {
+        MISTER_SUPPORT.get().is_some()
+    }
+}
+
+/// Detects, once per session, a Main_MiSTer that earns achievements: the
+/// running Main_MiSTer's binary (`/proc/<pid of MiSTer>/exe`, else
+/// `/media/fat/MiSTer`) holds rcheevos' user agent marker. The only one
+/// known is odelot's experimental fork (2026), whose cores also need its
+/// changes. Reads the binary in 64 KB chunks: to be called off the UI
+/// thread (RETROACHIEVEMENTS SETTINGS does it behind its busy popup).
+pub fn detect_mister_unlock() -> Option<MisterUnlock> {
+    MISTER_SUPPORT
+        .get_or_init(|| {
+            let binary = main_mister_binary(std::path::Path::new("/proc"));
+            let found = has_rcheevos_marker(&binary);
+            log::info!(
+                "RetroAchievements: {} {} rcheevos",
+                binary.display(),
+                if found { "has" } else { "has no" }
+            );
+            found.then(|| MisterUnlock {
+                config_path: MISTER_CONFIG.to_owned(),
+            })
+        })
+        .clone()
+}
+
+/// The binary of the running `MiSTer` process under `proc`, else
+/// [`MISTER_BINARY`].
+pub fn main_mister_binary(proc: &std::path::Path) -> std::path::PathBuf {
+    let running = std::fs::read_dir(proc).ok().and_then(|dir| {
+        dir.flatten().find_map(|entry| {
+            let name = entry.file_name();
+            let pid = name.to_str()?;
+            if !pid.bytes().all(|b| b.is_ascii_digit()) {
+                return None;
+            }
+            let comm = std::fs::read_to_string(entry.path().join("comm")).ok()?;
+            (comm.trim_end() == "MiSTer").then(|| entry.path().join("exe"))
+        })
+    });
+    running.unwrap_or_else(|| std::path::PathBuf::from(MISTER_BINARY))
+}
+
+/// Whether the file at `path` holds rcheevos' marker, read in 64 KB
+/// chunks (the end of each chunk kept for a marker across two).
+pub fn has_rcheevos_marker(path: &std::path::Path) -> bool {
+    use std::io::Read;
+    let Ok(mut file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let keep = RCHEEVOS_MARKER.len() - 1;
+    let mut buf = vec![0u8; 64 * 1024 + keep];
+    let mut held = 0;
+    loop {
+        let n = match file.read(&mut buf[held..]) {
+            Ok(0) | Err(_) => return false,
+            Ok(n) => n,
+        };
+        let end = held + n;
+        if buf[..end]
+            .windows(RCHEEVOS_MARKER.len())
+            .any(|w| w == RCHEEVOS_MARKER)
+        {
+            return true;
+        }
+        let tail = keep.min(end);
+        buf.copy_within(end - tail..end, 0);
+        held = tail;
+    }
+}
+
+/// The text of the Main_MiSTer configuration `old` with the account
+/// (`Some((user name, password))`: RetroAchievements on; `None`: the
+/// account lines removed, which turns them off there) and the hardcore
+/// switch; every other line kept in its place.
+pub fn mister_config_text(old: &str, account: Option<(&str, &str)>, hardcore: bool) -> String {
+    // (one line per value: no line break may get in)
+    let clean = |v: &str| v.replace(['\r', '\n'], "");
+    let hardcore = if hardcore { "1" } else { "0" };
+    // name, value (`None`: removed), written
+    let mut values: [(&str, Option<String>, bool); 3] = [
+        ("username", account.map(|(u, _)| clean(u)), false),
+        ("password", account.map(|(_, p)| clean(p)), false),
+        ("hardcore", Some(hardcore.to_owned()), false),
+    ];
+    fn push(out: &mut String, name: &str, value: &str) {
+        out.push_str(name);
+        out.push('=');
+        out.push_str(value);
+        out.push('\n');
+    }
+    let mut out = String::with_capacity(old.len() + 64);
+    for line in old.lines() {
+        let key = line
+            .split_once('=')
+            .filter(|_| !line.starts_with('#'))
+            .map(|(k, _)| k);
+        let slot = key.and_then(|k| values.iter_mut().find(|v| v.0.eq_ignore_ascii_case(k)));
+        match slot {
+            // the first line of a key takes the value, later ones go
+            Some((name, value, written)) => {
+                if let (false, Some(value)) = (*written, value.as_deref()) {
+                    push(&mut out, name, value);
+                }
+                *written = true;
+            }
+            None => {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
+    for (name, value, written) in &values {
+        if let (false, Some(value)) = (written, value) {
+            push(&mut out, name, value);
+        }
+    }
+    out
+}
+
+/// Writes the account and the hardcore switch of the settings to the
+/// configuration of the Main_MiSTer `support` detected (RetroAchievements
+/// on: the user name and password; off: removed), when it changes; the
+/// file is replaced through a temporary file. Main_MiSTer reads it when a
+/// core loads.
+pub fn write_mister_config(support: &MisterUnlock, enabled: bool) {
+    let user = user_name();
+    let password = system_conf::get(PASSWORD);
+    let account = (enabled && !user.is_empty()).then_some((user.as_str(), password.as_str()));
+    let hardcore = system_conf::get_bool(UNLOCK_OPTIONS[0].0, false);
+    let path = std::path::Path::new(&support.config_path);
+    let old = std::fs::read_to_string(path).unwrap_or_default();
+    let new = mister_config_text(&old, account, hardcore);
+    if new == old {
+        return;
+    }
+    let tmp = path.with_extension("cfg.tmp");
+    let written = std::fs::write(&tmp, &new).and_then(|()| std::fs::rename(&tmp, path));
+    match written {
+        Ok(()) => log::info!("RetroAchievements: {} written", path.display()),
+        Err(e) => {
+            let _ = std::fs::remove_file(&tmp);
+            log::error!("RetroAchievements: cannot write {}: {e}", path.display());
+        }
+    }
 }
 
 // Session cache ---------------------------------------------------------------
