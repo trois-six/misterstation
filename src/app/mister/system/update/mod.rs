@@ -244,8 +244,10 @@ pub fn with_run_lock<T>(setup: &Setup, f: impl FnOnce() -> T) -> Result<T, Updat
 
 /// Reads the configuration and the connected drives.
 fn prepare(setup: &Setup) -> Result<(Config, Vec<String>, String), UpdateError> {
-    let base = setup.roots.media_fat.to_string_lossy().into_owned();
-    let mut config = config::read(&setup.ini, &base).map_err(UpdateError::Config)?;
+    // the defaults are real paths too (the card), like the INI's settings:
+    // mapped once, below
+    let mut config = config::read(&setup.ini, crate::app::mister::paths::MEDIA_FAT)
+        .map_err(UpdateError::Config)?;
     // `base_path` settings are real paths: map them into the roots
     config.base_path = map_path(&setup.roots, &config.base_path);
     config.base_system_path = map_path(&setup.roots, &config.base_system_path);

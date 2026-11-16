@@ -28,8 +28,7 @@ fn system(base: &Path, ini: &str) -> Setup {
 
 /// `[MiSTer]` settings, then the first step's databases. The card's paths
 /// are given as on the real system (`base_path`): `prepare` maps them into
-/// the roots, and the default `base_path` (the roots' card, already mapped)
-/// would be mapped a second time under the fake root.
+/// the roots.
 fn ini(mister: &str) -> String {
     format!(
         "[MiSTer]\nbase_path = /media/fat\nbase_system_path = /media/fat\nstorage_priority = off\n{mister}\n{}",
@@ -52,6 +51,21 @@ fn wait_for_the_lock(setup: &Setup) {
             Err(e) => panic!("{e}"),
         }
     }
+}
+
+/// Without `base_path` in the INI, the default (the card) is mapped into
+/// the roots once, as a `base_path` setting is.
+#[test]
+fn the_default_base_path_is_the_card_of_the_roots() {
+    let t = tempfile::tempdir().unwrap();
+    let setup = system(t.path(), &format!("[MiSTer]\n{}", STEPS[0]));
+    let (config, _, _) = prepare(&setup).unwrap();
+    let card = setup.roots.media_fat.to_string_lossy().into_owned();
+    assert_eq!(config.base_path, card);
+    assert_eq!(config.base_system_path, card);
+    let set = system(t.path(), &ini(""));
+    let (config, _, _) = prepare(&set).unwrap();
+    assert_eq!(config.base_path, card);
 }
 
 #[test]
