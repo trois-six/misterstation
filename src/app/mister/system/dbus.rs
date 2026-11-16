@@ -2221,25 +2221,31 @@ pub(crate) mod tests {
                 ),
             )
             .unwrap();
-            let child = std::process::Command::new(daemon)
+            let mut child = std::process::Command::new(&daemon)
                 .arg(format!("--config-file={}", config.display()))
                 .arg("--nofork")
                 .arg("--nopidfile")
                 .stdout(std::process::Stdio::null())
                 .stderr(std::process::Stdio::null())
                 .spawn()
-                .ok()?;
-            for _ in 0..500 {
-                if socket.exists() {
-                    return Some(Self {
-                        child,
-                        address: format!("unix:path={}", socket.display()),
-                        _dir: dir,
-                    });
+                .unwrap_or_else(|e| panic!("{}: {e}", daemon.display()));
+            // A deadline, not a count of polls: under load the daemon can
+            // take seconds. An installed daemon that never listens is a
+            // failure, not a skip, and is not left running.
+            let deadline = std::time::Instant::now() + Duration::from_secs(30);
+            while !socket.exists() {
+                if std::time::Instant::now() > deadline || !matches!(child.try_wait(), Ok(None)) {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    panic!("dbus-daemon did not open {}", socket.display());
                 }
                 std::thread::sleep(Duration::from_millis(5));
             }
-            None
+            Some(Self {
+                child,
+                address: format!("unix:path={}", socket.display()),
+                _dir: dir,
+            })
         }
     }
 
@@ -2250,11 +2256,16 @@ pub(crate) mod tests {
         }
     }
 
-    /// A private bus, or `None` (with a note) when `dbus-daemon` is missing.
+    /// A private bus, or `None` (a visible skip, a failure when
+    /// `MISTERSTATION_TESTS_REQUIRE` lists `dbus`) when `dbus-daemon` is
+    /// missing.
     pub(crate) fn private_bus() -> Option<PrivateBus> {
         let bus = PrivateBus::start();
         if bus.is_none() {
-            eprintln!("dbus-daemon not found (Debian package dbus-daemon): skipping");
+            crate::test_support::skip(
+                "dbus",
+                "dbus-daemon not installed (Debian package dbus-daemon)",
+            );
         }
         bus
     }

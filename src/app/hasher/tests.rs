@@ -174,7 +174,8 @@ fn seven_zip() {
 
 #[test]
 fn seven_zip_archive_when_available() {
-    // a real archive, when 7z is installed on the development machine
+    // a real archive, when 7z (to make it) and 7zr (what the hasher runs)
+    // are installed on the development machine
     let dir = tempfile::tempdir().unwrap();
     let rom = write(dir.path(), "game.nes", b"abc");
     let archive = dir.path().join("game.7z");
@@ -184,9 +185,12 @@ fn seven_zip_archive_when_available() {
         .stderr(Stdio::null())
         .status()
     else {
+        crate::test_support::skip("7z", "7z not installed (Debian package 7zip)");
         return;
     };
-    if !status.success() || Command::new(SEVEN_ZIP_COMMAND).arg("i").output().is_err() {
+    assert!(status.success(), "7z a: {status}");
+    if Command::new(SEVEN_ZIP_COMMAND).arg("i").output().is_err() {
+        crate::test_support::skip("7z", "7zr not installed (Debian package 7zip)");
         return;
     }
     let archive = archive.to_str().unwrap();

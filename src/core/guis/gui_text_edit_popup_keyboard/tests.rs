@@ -1258,8 +1258,12 @@ fn every_label_has_a_glyph() {
             .collect()
     };
     assert_eq!(missing(bundled.as_slice(), &latin), [], "bundled font");
-    if let Some(cjk) = cjk {
-        assert_eq!(missing(&cjk, &east_asian), [], "CJK font");
+    match cjk {
+        Some(cjk) => assert_eq!(missing(&cjk, &east_asian), [], "CJK font"),
+        None => crate::test_support::skip(
+            "cjk",
+            "no DroidSansFallbackFull.ttf (Debian package fonts-droid-fallback): CJK labels not checked",
+        ),
     }
 }
 

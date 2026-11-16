@@ -1031,14 +1031,14 @@ mod tests {
         let display = match SdlDisplay::open(&config, true, setup_window) {
             Ok(d) => d,
             Err(e) => {
-                eprintln!("skipped: no offscreen SDL display ({e})");
+                crate::test_support::skip("gl", format_args!("no offscreen SDL display ({e})"));
                 return;
             }
         };
         let mut backend = match GlBackend::new(display, false) {
             Ok(b) => b,
             Err(e) => {
-                eprintln!("skipped: no offscreen GL context ({e})");
+                crate::test_support::skip("gl", format_args!("no offscreen GL context ({e})"));
                 return;
             }
         };

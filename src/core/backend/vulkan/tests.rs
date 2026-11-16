@@ -64,14 +64,14 @@ fn load_instance() -> Option<InstanceBox> {
     let entry = match unsafe { ash::Entry::load() } {
         Ok(e) => e,
         Err(e) => {
-            eprintln!("skipped: no Vulkan loader ({e})");
+            crate::test_support::skip("vulkan", format_args!("no Vulkan loader ({e})"));
             return None;
         }
     };
     match InstanceBox::new(entry, &[], true) {
         Ok(i) => Some(i),
         Err(e) => {
-            eprintln!("skipped: {e}");
+            crate::test_support::skip("vulkan", &e);
             None
         }
     }
@@ -636,7 +636,7 @@ fn renders_like_the_software_backend_on_every_device() {
     let _guard = lock();
     let n = devices();
     if n == 0 {
-        eprintln!("skipped: no Vulkan device");
+        crate::test_support::skip("vulkan", "no Vulkan device");
         return;
     }
     let errors_before = VALIDATION_ERRORS.load(Ordering::Relaxed);
@@ -798,7 +798,7 @@ fn screen_effects_and_capture_match_the_software_backend_on_every_device() {
     let _guard = lock();
     let n = devices();
     if n == 0 {
-        eprintln!("skipped: no Vulkan device");
+        crate::test_support::skip("vulkan", "no Vulkan device");
         return;
     }
     let errors_before = VALIDATION_ERRORS.load(Ordering::Relaxed);
@@ -888,7 +888,7 @@ fn screen_effects_and_capture_match_the_software_backend_on_every_device() {
 fn atlas_updates_and_dropped_textures_follow_the_frames() {
     let _guard = lock();
     if devices() == 0 {
-        eprintln!("skipped: no Vulkan device");
+        crate::test_support::skip("vulkan", "no Vulkan device");
         return;
     }
     let errors_before = VALIDATION_ERRORS.load(Ordering::Relaxed);
@@ -960,7 +960,7 @@ fn atlas_updates_and_dropped_textures_follow_the_frames() {
 fn textures_survive_a_backend_restart() {
     let _guard = lock();
     if devices() == 0 {
-        eprintln!("skipped: no Vulkan device");
+        crate::test_support::skip("vulkan", "no Vulkan device");
         return;
     }
     let g = geometry(0);
@@ -1001,7 +1001,10 @@ fn sdl_backend_presents_and_can_be_recreated() {
         let mut platform = match crate::core::backend::sdl::create(&config) {
             Ok(p) => p,
             Err(e) => {
-                eprintln!("skipped: no Vulkan through SDL's offscreen driver ({e})");
+                crate::test_support::skip(
+                    "vulkan",
+                    format_args!("no Vulkan through SDL's offscreen driver ({e})"),
+                );
                 return;
             }
         };

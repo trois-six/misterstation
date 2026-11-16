@@ -150,3 +150,37 @@ pub fn pump_until(done: impl Fn() -> bool) {
         std::thread::sleep(Duration::from_millis(1));
     }
 }
+
+/// The variable listing what the test environment must provide:
+/// comma-separated requirements of [`skip`] (`dbus`, `7z`, `cjk`, `gl`,
+/// `vulkan`, `glslc`, `libvlc`, `sdl-audio`), or `all`.
+pub const REQUIRE_VAR: &str = "MISTERSTATION_TESTS_REQUIRE";
+
+/// Whether `requirement` is listed in [`REQUIRE_VAR`].
+pub fn is_required(requirement: &str) -> bool {
+    std::env::var(REQUIRE_VAR).is_ok_and(|list| {
+        list.split(',')
+            .map(str::trim)
+            .any(|r| r == requirement || r == "all")
+    })
+}
+
+/// A test that cannot run here (a tool, device or font missing) calls this
+/// and returns. The note goes straight to the stderr descriptor, which the
+/// test harness does not capture, so a skip shows in every run as
+/// `SKIPPED <test> [requirement]: <reason>`; and when the environment
+/// lists `requirement` in [`REQUIRE_VAR`] (the verification list and CI
+/// do), the test fails instead: a green run there means the test ran.
+pub fn skip(requirement: &str, reason: impl std::fmt::Display) {
+    use std::io::Write;
+    let current = std::thread::current();
+    let test = current.name().unwrap_or("?");
+    assert!(
+        !is_required(requirement),
+        "{test}: required by {REQUIRE_VAR} but cannot run: {reason}"
+    );
+    let _ = writeln!(
+        std::io::stderr().lock(),
+        "SKIPPED {test} [{requirement}]: {reason}"
+    );
+}

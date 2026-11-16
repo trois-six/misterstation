@@ -349,7 +349,7 @@ fn a_video_extra_plays_its_file() {
     let expected = {
         use crate::core::components::video_vlc_component::VideoVlcComponent;
         if !VideoVlcComponent::is_vlc_available() {
-            eprintln!("libVLC unavailable, skipped");
+            crate::test_support::skip("libvlc", "libVLC unavailable");
             return;
         }
         (32, 24)

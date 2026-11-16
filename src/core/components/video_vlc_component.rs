@@ -998,7 +998,7 @@ mod tests {
         let _env = TestEnv::new();
         drop(VideoVlcComponent::new_component(""));
         let Some(vlc) = vlc_instance() else {
-            eprintln!("libVLC unavailable, skipped");
+            crate::test_support::skip("libvlc", "libVLC unavailable");
             return;
         };
         let path = CString::new(fixture("green_64x48.avi")).unwrap();
@@ -1027,7 +1027,7 @@ mod tests {
         let _env = TestEnv::new();
         VideoVlcComponent::setup_vlc("");
         let Some(vlc) = vlc_instance() else {
-            eprintln!("libVLC unavailable, skipped");
+            crate::test_support::skip("libvlc", "libVLC unavailable");
             return;
         };
         let path = CString::new(fixture("green_64x48.avi")).unwrap();
@@ -1054,7 +1054,7 @@ mod tests {
         settings::set_bool("VideoAudio", false);
         VideoVlcComponent::setup_vlc("");
         if !VideoVlcComponent::is_vlc_available() {
-            eprintln!("libVLC unavailable, skipped");
+            crate::test_support::skip("libvlc", "libVLC unavailable");
             return;
         }
         let mut v = VideoBase::new();
@@ -1131,7 +1131,7 @@ mod tests {
         let rec = Recorder::install(64, 48);
         let mut c = VideoVlcComponent::new_component("");
         if !VideoVlcComponent::is_vlc_available() {
-            eprintln!("libVLC unavailable, skipped");
+            crate::test_support::skip("libvlc", "libVLC unavailable");
             return;
         }
         c.set_resize(64.0, 48.0);
@@ -1174,7 +1174,7 @@ mod tests {
             &crate::core::components::video_component::get_title_path(),
         );
         if !VideoVlcComponent::is_vlc_available() {
-            eprintln!("libVLC unavailable, skipped");
+            crate::test_support::skip("libvlc", "libVLC unavailable");
             return;
         }
         let dir = tempfile::tempdir().unwrap();

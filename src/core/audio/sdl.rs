@@ -467,7 +467,10 @@ mod tests {
         let mut out = match SdlOutput::open(&spec, count_output_calls) {
             Ok(out) => out,
             Err(e) => {
-                eprintln!("skipped: no SDL dummy audio driver ({e})");
+                crate::test_support::skip(
+                    "sdl-audio",
+                    format_args!("no SDL dummy audio driver ({e})"),
+                );
                 return;
             }
         };

@@ -917,7 +917,7 @@ mod unit_tests {
             .output()
             .is_err()
         {
-            eprintln!("skipped: glslc not installed");
+            crate::test_support::skip("glslc", "glslc not installed (Debian package glslc)");
             return;
         }
         let tmp = tempfile::tempdir().expect("temp dir");
