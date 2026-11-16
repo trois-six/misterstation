@@ -135,8 +135,15 @@ pub fn parent_sys_path(devnode: &str) -> String {
 
 /// The battery level of the device, in percent, when its driver reports
 /// one: `capacity`, else `capacity_level` (`Full` 100, `High` 75,
-/// `Normal` 50, `Low` 25, `Critical` 5, as Batocera rounds SDL's power
-/// levels). `None` for wired pads and unknown levels.
+/// `Normal` 50, `Low` 25, `Critical` 5, as `batocera-padsinfo` and
+/// Batocera's rounding of SDL's power levels). `None` for wired pads,
+/// unknown levels and a battery whose `status` is `Charging` (Batocera's
+/// `CheckPadsBatteryLevelComponent` makes the level of a charging pad
+/// `-1`, which is not shown).
+///
+/// This is what Batocera's `batocera-padsinfo` reports (the
+/// `power_supply` of the device an input node belongs to), read for the
+/// node asked about instead of forking the script every 15 s.
 pub fn battery_level(devnode: &str) -> Option<i32> {
     let root = root();
     for dir in ancestors(&root, devnode) {
@@ -149,6 +156,14 @@ pub fn battery_level(devnode: &str) -> Option<i32> {
         };
         for entry in entries.flatten() {
             let supply = entry.path();
+            // Batocera bug fixed: its check made a charging pad's level
+            // -1 only when the number of pads had not changed since the
+            // previous check, so a pad plugged in to charge showed a level
+            if std::fs::read_to_string(supply.join("status"))
+                .is_ok_and(|status| status.trim() == "Charging")
+            {
+                return None;
+            }
             if let Ok(capacity) = std::fs::read_to_string(supply.join("capacity"))
                 && let Ok(level) = capacity.trim().parse::<i32>()
             {
@@ -245,6 +260,18 @@ mod tests {
         );
         assert_eq!(battery_level("/dev/input/event3"), None);
         assert_eq!(battery_level("/dev/input/event4"), Some(80));
+
+        // a charging pad shows no level (Batocera's -1), a full or
+        // discharging one does
+        let status = tree
+            .path()
+            .join("sys/devices/platform/bt/hci0/hid4/power_supply/battery0/status");
+        std::fs::write(&status, "Charging\n").unwrap();
+        assert_eq!(battery_level("/dev/input/event4"), None);
+        for other in ["Discharging\n", "Full\n", "Not charging\n"] {
+            std::fs::write(&status, other).unwrap();
+            assert_eq!(battery_level("/dev/input/event4"), Some(80));
+        }
 
         // not an event node, or unknown
         assert!(udev_properties("/dev/input/js0").is_none());
