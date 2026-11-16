@@ -663,7 +663,7 @@ fn fpga_picture(
     if !media.convert_yuv420(scratch, planes) {
         return None;
     }
-    let (luma, chroma) = planes.plane_bytes();
+    let (luma, chroma) = planes.plane_bytes()?;
     let parts = [
         (&scratch[..luma], planes.stride_y),
         (&scratch[luma..luma + chroma], planes.stride_c),

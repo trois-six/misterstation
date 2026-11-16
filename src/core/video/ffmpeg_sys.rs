@@ -120,12 +120,16 @@ pub struct Yuv420Layout {
 }
 
 impl Yuv420Layout {
-    /// Bytes of the luma plane, then of each chroma plane.
-    pub fn plane_bytes(&self) -> (usize, usize) {
-        (
-            self.stride_y * self.height as usize,
-            self.stride_c * self.height.div_ceil(2) as usize,
-        )
+    /// Bytes of the luma plane, then of each chroma plane; `None` when the
+    /// three planes' bytes overflow `usize` (32-bit targets).
+    pub fn plane_bytes(&self) -> Option<(usize, usize)> {
+        let luma = self.stride_y.checked_mul(self.height as usize)?;
+        let chroma = self
+            .stride_c
+            .checked_mul(self.height.div_ceil(2) as usize)?;
+        // (all three, as `convert_yuv420` lays them out)
+        luma.checked_add(chroma.checked_mul(2)?)?;
+        Some((luma, chroma))
     }
 }
 
@@ -278,10 +282,17 @@ impl Media {
     /// Scales and converts the last video frame to limited-range 4:2:0
     /// planes laid out as `layout` says, into `dst` (Y, then U, then V);
     /// `dst` keeps [`SWS_TAIL`] spare bytes after them for swscale's vector
-    /// writes.
+    /// writes. False when it fails, or when the layout's size overflows
+    /// `usize`.
     pub fn convert_yuv420(&mut self, dst: &mut Vec<u8>, layout: Yuv420Layout) -> bool {
-        let (luma, chroma) = layout.plane_bytes();
+        let Some((luma, chroma)) = layout.plane_bytes() else {
+            return false;
+        };
+        // (`plane_bytes` checked this sum)
         let len = luma + 2 * chroma;
+        if len.checked_add(SWS_TAIL).is_none() {
+            return false;
+        }
         let (Ok(ys), Ok(cs), Ok(w), Ok(h)) = (
             c_int::try_from(layout.stride_y),
             c_int::try_from(layout.stride_c),
@@ -326,5 +337,36 @@ impl Drop for Media {
     fn drop(&mut self) {
         // SAFETY: the handle was returned by ms_video_open.
         unsafe { ms_video_close(self.raw) };
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn yuv420_sizes_are_checked() {
+        let l = Yuv420Layout {
+            width: 321,
+            height: 241,
+            stride_y: 336,
+            stride_c: 176,
+        };
+        assert_eq!(l.plane_bytes(), Some((336 * 241, 176 * 121)));
+        // a size whose planes overflow `usize` (on 32-bit targets, strides
+        // and heights that each pass `c_int`) is refused, not wrapped
+        let huge = Yuv420Layout {
+            stride_y: usize::MAX / 2,
+            stride_c: usize::MAX / 4,
+            ..l
+        };
+        assert_eq!(huge.plane_bytes(), None);
+        let sum = Yuv420Layout {
+            height: 2,
+            stride_y: usize::MAX / 2,
+            stride_c: usize::MAX / 4,
+            ..l
+        };
+        assert_eq!(sum.plane_bytes(), None);
     }
 }
