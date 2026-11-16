@@ -24,7 +24,12 @@ pub(super) fn add_rendering_rows(s: &mut GuiSettings) {
     if !has_global_feature("shaderset") {
         let installed = api_system::get_shader_list();
         if !installed.is_empty() {
-            add_installed_list(s, tr("SHADER SET"), &installed, "global.shaderset");
+            add_installed_list(
+                s,
+                tr("SHADER SET"),
+                &installed,
+                "global.shaderset".to_owned(),
+            );
         }
     }
 
@@ -32,7 +37,12 @@ pub(super) fn add_rendering_rows(s: &mut GuiSettings) {
     if !has_global_feature("videofilters") {
         let installed = api_system::get_video_filter_list();
         if !installed.is_empty() {
-            add_installed_list(s, tr("VIDEO FILTER"), &installed, "global.videofilters");
+            add_installed_list(
+                s,
+                tr("VIDEO FILTER"),
+                &installed,
+                "global.videofilters".to_owned(),
+            );
         }
     }
 
@@ -53,8 +63,13 @@ pub(super) fn add_rendering_rows(s: &mut GuiSettings) {
 }
 
 /// AUTO, NONE, then each installed name in capitals; saved to `key`.
-fn add_installed_list(s: &mut GuiSettings, title: &str, installed: &[String], key: &'static str) {
-    let current = system_conf::get(key);
+pub(super) fn add_installed_list(
+    s: &mut GuiSettings,
+    title: &str,
+    installed: &[String],
+    key: String,
+) {
+    let current = system_conf::get(&key);
     let choices = OptionListComponent::<String>::new(title, false);
     {
         let mut c = choices.borrow_mut();
@@ -77,7 +92,7 @@ fn add_installed_list(s: &mut GuiSettings, title: &str, installed: &[String], ke
     }
     s.add_with_label(title, choices.clone());
     s.add_save_func(move || {
-        system_conf::set(key, &choices.borrow().get_selected());
+        system_conf::set(&key, &choices.borrow().get_selected());
     });
 }
 
@@ -85,7 +100,11 @@ fn add_installed_list(s: &mut GuiSettings, title: &str, installed: &[String], ke
 /// DECORATION SET, its popup rows showing each set's preview. Batocera
 /// quirk kept: the choices' values are their labels (`AUTO` and `NONE`
 /// translated), saved as `""`, `none` or the set's name.
-fn add_decoration_set_list(s: &mut GuiSettings, sets: Rc<Vec<DecorationSetInfo>>, config: &str) {
+pub(super) fn add_decoration_set_list(
+    s: &mut GuiSettings,
+    sets: Rc<Vec<DecorationSetInfo>>,
+    config: &str,
+) {
     let key = format!("{config}.bezel");
     let decorations = OptionListComponent::<String>::new(tr("DECORATION SET"), false);
     let auto = tr("AUTO");
@@ -125,14 +144,14 @@ fn add_decoration_set_list(s: &mut GuiSettings, sets: Rc<Vec<DecorationSetInfo>>
 /// An option list of `batocera.conf`'s `key`: `values` (name, value),
 /// the first one (AUTO) chosen unless the key holds one of the others;
 /// saved (and `batocera.conf` written) when changed.
-fn add_auto_list(
+pub(super) fn add_auto_list(
     s: &mut GuiSettings,
     title: &str,
     description: &str,
     values: &[(&str, &str)],
-    key: &'static str,
+    key: String,
 ) {
-    let current = system_conf::get(key);
+    let current = system_conf::get(&key);
     let list = OptionListComponent::<String>::new(title, false);
     {
         let mut l = list.borrow_mut();
@@ -151,7 +170,7 @@ fn add_auto_list(
     s.add_save_func(move || {
         let selected = list.borrow().get_selected();
         if selected != initial {
-            system_conf::set(key, &selected);
+            system_conf::set(&key, &selected);
             system_conf::save();
         }
     });
@@ -170,7 +189,7 @@ pub(super) fn open_decorations(sets: Rc<Vec<DecorationSetInfo>>) {
         tr("STRETCH BEZELS (4K & ULTRAWIDE)"),
         "",
         &[(tr("AUTO"), "auto"), (tr("ON"), "1"), (tr("OFF"), "0")],
-        "global.bezel_stretch",
+        "global.bezel_stretch".to_owned(),
     );
 
     // tattoo and controller overlays
@@ -184,7 +203,7 @@ pub(super) fn open_decorations(sets: Rc<Vec<DecorationSetInfo>>) {
             (tr("SYSTEM CONTROLLERS"), "system"),
             (tr("CUSTOM IMAGE"), "custom"),
         ],
-        "global.bezel.tattoo",
+        "global.bezel.tattoo".to_owned(),
     );
     add_auto_list(
         &mut s,
@@ -197,7 +216,7 @@ pub(super) fn open_decorations(sets: Rc<Vec<DecorationSetInfo>>) {
             (tr("SOUTH EAST"), "SE"),
             (tr("SOUTH WEST"), "SW"),
         ],
-        "global.bezel.tattoo_corner",
+        "global.bezel.tattoo_corner".to_owned(),
     );
     s.add_input_text_config_row(
         tr("CUSTOM .PNG IMAGE PATH"),

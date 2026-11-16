@@ -36,6 +36,7 @@ mod bezel;
 mod bios;
 mod disks;
 mod hardware;
+pub(super) mod legacy;
 mod network;
 mod rendering;
 mod store;
@@ -159,16 +160,17 @@ fn add_conf_option_list(
     title: &str,
     description: &str,
     values: &[(&str, &str)],
-    key: &'static str,
+    key: &str,
 ) {
-    let list = option_list(title, values, &system_conf::get(key));
+    let key = key.to_owned();
+    let list = option_list(title, values, &system_conf::get(&key));
     if description.is_empty() {
         s.add_with_label(title, list.clone());
     } else {
         s.add_with_description(title, description, Some(list.clone()), None, false, true);
     }
     s.add_save_func(move || {
-        system_conf::set(key, &list.borrow().get_selected());
+        system_conf::set(&key, &list.borrow().get_selected());
     });
 }
 
@@ -553,7 +555,7 @@ type LatencyRow = (
 );
 
 /// `openLatencyReductionConfiguration(window, configName)`.
-fn open_latency_reduction_configuration(config_name: &'static str) {
+fn open_latency_reduction_configuration(config_name: &str) {
     let mut s = GuiSettings::new(tr("LATENCY REDUCTION"));
 
     let rows: [LatencyRow; 4] = [

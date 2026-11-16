@@ -358,6 +358,112 @@ fn game_options() {
     unload();
 }
 
+/// A catalog with Batocera's legacy flags only (no shared feature
+/// standing for them).
+const LEGACY_FEATURES: &str = "<features>\
+<emulator name=\"libretro\" features=\"ratio, videomode, smooth, rewind, autosave, shaders, \
+videofilters, pixel_perfect, decoration, latency_reduction, colorization, fullboot, \
+emulated_wiimotes, screen_layout, internal_resolution\"/>\
+</features>";
+
+/// Batocera's rows of the legacy `features` flags, in its order, before
+/// the catalog's features; SHADER SET, VIDEO FILTER and DECORATIONS only
+/// with something installed; the values under the system's (or game's)
+/// name.
+#[test]
+fn legacy_feature_rows() {
+    let env = Env::new();
+    let (snes, _) = load(&env, false);
+    let es = format!("{}/.emulationstation", env.home.path().to_str().unwrap());
+    std::fs::write(format!("{es}/es_features.cfg"), LEGACY_FEATURES).unwrap();
+    custom_features::invalidate();
+    crate::app::api_system::runner::reset();
+    system_conf::set("snes.internalresolution", "4");
+
+    window::push_gui(gui_component::make(GuiSystemOptions::for_system(
+        &snes, false,
+    )));
+    window::flush_deferred();
+    let menu = top_menu();
+    assert_eq!(
+        row_labels(&menu),
+        [
+            "EMULATOR",
+            "GAME ASPECT RATIO",
+            "VIDEO MODE",
+            "SMOOTH GAMES (BILINEAR FILTERING)",
+            "REWIND",
+            "AUTO SAVE/LOAD ON GAME LAUNCH",
+            "INTEGER SCALING (PIXEL PERFECT)",
+            "LATENCY REDUCTION",
+            "COLORIZATION",
+            "FULL BOOT",
+            "EMULATED WIIMOTES",
+            "CHANGE SCREEN LAYOUT",
+            "INTERNAL RESOLUTION",
+        ]
+    );
+    assert_eq!(
+        description(&menu, 5),
+        "Load latest save state on game launch and save state when exiting game."
+    );
+    let (names, _) = options::<String>(&menu, 8);
+    assert_eq!(names.len(), 128);
+    assert_eq!(names[..3], strings(&["AUTO", "NONE", "GB - DMG"]));
+    assert_eq!(names[127], "TWB76 - Yellow Banana");
+    assert_eq!(
+        options::<String>(&menu, 11),
+        (
+            strings(&["AUTO", "LARGE SCREEN", "SIDE BY SIDE"]),
+            strings(&["auto"])
+        )
+    );
+    assert_eq!(
+        options::<String>(&menu, 12).1,
+        strings(&["4"]),
+        "the stored value is selected"
+    );
+
+    // SMOOTH GAMES on, COLORIZATION NONE: saved under the system's name
+    go_to_row(&env, 3);
+    env.press(KEY_RIGHT);
+    for _ in 0..5 {
+        env.press(KEY_DOWN);
+    }
+    env.press(KEY_RIGHT);
+    env.press(KEY_B);
+    assert_eq!(system_conf::get("snes.smooth"), "1");
+    assert_eq!(system_conf::get("snes-renderer.colorization"), "none");
+    // (AUTO is not stored)
+    assert_eq!(system_conf::get("snes.rewind"), "");
+    unload();
+}
+
+/// Without the flags (Batocera 43.1's catalog gives these options as
+/// shared features), no legacy row; AUTO SAVE/LOAD is left to a catalog
+/// feature of that name.
+#[test]
+fn legacy_rows_need_their_flags() {
+    let env = Env::new();
+    let (snes, _) = load(&env, false);
+    let es = format!("{}/.emulationstation", env.home.path().to_str().unwrap());
+    std::fs::write(
+        format!("{es}/es_features.cfg"),
+        "<features><emulator name=\"libretro\" features=\"autosave, rewind\">\
+         <feature name=\"AUTOSAVE\" value=\"autosave\" preset=\"switch\"/>\
+         </emulator></features>",
+    )
+    .unwrap();
+    custom_features::invalidate();
+
+    window::push_gui(gui_component::make(GuiSystemOptions::for_system(
+        &snes, false,
+    )));
+    window::flush_deferred();
+    assert_eq!(row_labels(&top_menu()), ["EMULATOR", "REWIND", "AUTOSAVE"]);
+    unload();
+}
+
 #[test]
 fn global_options_and_per_system_list() {
     let env = Env::new();

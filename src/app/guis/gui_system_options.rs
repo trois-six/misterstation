@@ -397,6 +397,20 @@ fn build(settings: &mut GuiSettings, ctx: &Context) -> Option<(StringList, Strin
     };
     let emulator = features_emulator(emulator, mister_mode);
 
+    // the rows of the legacy `features` flags (GAME ASPECT RATIO ...
+    // INTERNAL RESOLUTION); emulator mode only (MiSTer mode shows the MGL
+    // options)
+    if !mister_mode {
+        super::gui_menu::add_legacy_feature_rows(
+            settings,
+            &catalog,
+            &ctx.config_name,
+            system.get_name(),
+            &emulator,
+            &core,
+        );
+    }
+
     // Load per-game / per-emulator / per-system custom features
     let features: Vec<Feature> = catalog
         .features_for(system.get_name(), &emulator, &core)
