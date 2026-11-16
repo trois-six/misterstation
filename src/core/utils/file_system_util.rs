@@ -530,20 +530,35 @@ pub enum Quoting {
 }
 
 /// [`get_escaped_path`] for a value inserted with `quoting` around it:
-/// the same backslashes (ES's form, which the template's quotes keep as
-/// text, as in ES), and each control character in a form every POSIX
-/// shell reads as itself there, never as a command separator:
+/// the path, as every POSIX shell (dash, bash, busybox's `ash`) reads it
+/// back there, without leaving the quotes:
 ///
-/// * bare: in single quotes, `'<c>'`;
-/// * inside single quotes: closed and reopened around it in double quotes,
-///   `'"<c>"'` (a `'` of the path, escaped `\'`, closes the template's
-///   quotes: the double-quoted character is still text);
-/// * inside double quotes: the character itself, text there.
+/// * bare: ES's backslashes, a control character in single quotes
+///   (`'<c>'`);
+/// * inside single quotes: the path, each `'` closed, escaped and
+///   reopened (`'\''`);
+/// * inside double quotes: the path, `$`, `` ` `` and `"` escaped by a
+///   backslash (a generic path holds no `\`).
 ///
-/// ES bug fixed (SEC-7): `'<newline>'` inside a template's single quotes
-/// closed them, and the newline ran the rest of the name as a command.
+/// ES bug fixed (SEC-7): ES's backslashes are text inside a template's
+/// quotes (a wrong name), and `\'` inside its single quotes closed them:
+/// the rest of the line was bare, a later placeholder's `;` ran a command.
 pub fn get_escaped_path_in(path: &str, quoting: Quoting) -> String {
     let path = generic_path(path);
+    match quoting {
+        Quoting::Bare => {}
+        Quoting::Single => return path.replace('\'', "'\\''"),
+        Quoting::Double => {
+            let mut out = String::with_capacity(path.len() + 4);
+            for c in path.chars() {
+                if matches!(c, '\\' | '$' | '`' | '"') {
+                    out.push('\\');
+                }
+                out.push(c);
+            }
+            return out;
+        }
+    }
 
     // insert a backslash before most characters that would mess up a bash path
     // (ES bug fixed: `` ` `` and `|` added)
@@ -568,14 +583,9 @@ pub fn get_escaped_path_in(path: &str, quoting: Quoting) -> String {
             // newline is dropped) and a tab or a newline splits the word;
             // quoted, the shell keeps the character
             out.push_str(&path[start..i]);
-            let (open, close) = match quoting {
-                Quoting::Bare => ("'", "'"),
-                Quoting::Single => ("'\"", "\"'"),
-                Quoting::Double => ("", ""),
-            };
-            out.push_str(open);
+            out.push('\'');
             out.push(char::from(c));
-            out.push_str(close);
+            out.push('\'');
             start = i + 1;
         }
     }
@@ -1559,10 +1569,13 @@ mod tests {
         assert_eq!(get_escaped_path("a\tb\nc\x7f"), "a'\t'b'\n'c'\x7f'");
         // inside a template's quotes
         assert_eq!(
-            get_escaped_path_in("a b\nc", Quoting::Single),
-            "a\\ b'\"\n\"'c"
+            get_escaped_path_in("it's a\nb", Quoting::Single),
+            "it'\\''s a\nb"
         );
-        assert_eq!(get_escaped_path_in("a b\nc", Quoting::Double), "a\\ b\nc");
+        assert_eq!(
+            get_escaped_path_in("a \"$x\" `y`\nb", Quoting::Double),
+            "a \\\"\\$x\\\" \\`y\\`\nb"
+        );
         assert_eq!(get_escaped_path_in("a b\nc", Quoting::Bare), "a\\ b'\n'c");
     }
 
@@ -1597,10 +1610,9 @@ mod tests {
     }
 
     /// ES bug fixed: every ASCII byte comes back unchanged through
-    /// `sh -c "printf '[%s]' <escaped>"` in every POSIX shell: one word,
-    /// no expansion, no command run. SEC-7: inside a template's single or
-    /// double quotes no path runs a command, and a path whose only shell
-    /// syntax is a newline or a tab is launched with its name.
+    /// `sh -c "printf '[%s]' <escaped>"` in every POSIX shell, bare and
+    /// (SEC-7) inside a template's single or double quotes: one word, no
+    /// expansion, no command run.
     #[test]
     fn escaped_path_round_trips_through_the_shell() {
         let (_dir, base) = tmp();
@@ -1617,29 +1629,12 @@ mod tests {
         let shells = shells();
         assert!(shells.iter().any(|s| s[0] == "sh"));
         for shell in &shells {
-            for name in &names {
-                let escaped = get_escaped_path(name);
-                let output = run_in(shell, &format!("printf '[%s]' {escaped}"));
-                assert!(output.status.success(), "{shell:?} {name:?}");
-                // the generic path (`\` is `/`), as one argument
-                assert_eq!(
-                    String::from_utf8(output.stdout).unwrap(),
-                    format!("[{}]", get_generic_path(name)),
-                    "{shell:?} {name:?}"
-                );
-                // the template's own quotes: ES's backslashes stay text
-                // there (a wrong name, or a syntax error), but no command
-                for (quoting, quote) in [(Quoting::Single, "'"), (Quoting::Double, "\"")] {
-                    let escaped = get_escaped_path_in(name, quoting);
-                    run_in(shell, &format!("printf '[%s]' {quote}{escaped}{quote}"));
-                }
-                assert!(
-                    !std::path::Path::new(&canary).exists(),
-                    "{shell:?} {name:?}"
-                );
-            }
-            // a newline or a tab, in every quoting: launched with its name
-            for name in ["/r/a\nb.zip", "/r/a\tb.zip", "/r/x\n\ty\n.zip"] {
+            let names = names.iter().map(String::as_str).chain([
+                "/r/a\nb.zip",
+                "/r/a\tb.zip",
+                "/r/x\n\ty\n.zip",
+            ]);
+            for name in names {
                 for (quoting, quote) in [
                     (Quoting::Bare, ""),
                     (Quoting::Single, "'"),
@@ -1648,12 +1643,17 @@ mod tests {
                     let escaped = get_escaped_path_in(name, quoting);
                     let output = run_in(shell, &format!("printf '[%s]' {quote}{escaped}{quote}"));
                     assert!(output.status.success(), "{shell:?} {name:?} {quoting:?}");
+                    // the generic path (`\` is `/`), as one argument
                     assert_eq!(
                         String::from_utf8(output.stdout).unwrap(),
-                        format!("[{name}]"),
+                        format!("[{}]", get_generic_path(name)),
                         "{shell:?} {name:?} {quoting:?}"
                     );
                 }
+                assert!(
+                    !std::path::Path::new(&canary).exists(),
+                    "{shell:?} {name:?}"
+                );
             }
         }
     }

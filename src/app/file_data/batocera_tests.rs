@@ -411,9 +411,80 @@ fn placeholders_know_their_quoting() {
         quoting("emu \\\"%P% \"a\\\"%P%\" 'a\\'%P%"),
         [Bare, Double, Bare]
     );
-    // a placeholder's value never changes the quoting, an unknown one is
-    // template text
+    // an unknown placeholder is template text
     assert_eq!(quoting("\"%P%\" %Q\"% %P%"), [Double, Double]);
+
+    // SEC-7: the values inserted change the quoting the shell is in (a raw
+    // value's quote, ES's `\'` closing single quotes)
+    let quoting_after = |t: &str, raw: &str| {
+        let mut seen = Vec::new();
+        expand_command(t, |k, q| match k {
+            "P" => {
+                seen.push(q);
+                Some(String::new())
+            }
+            "RAW" => Some(raw.to_owned()),
+            _ => None,
+        });
+        seen
+    };
+    assert_eq!(quoting_after("emu %RAW% %P%", "a'b"), [Single]);
+    assert_eq!(quoting_after("emu %RAW% %P%", "a\"b"), [Double]);
+    assert_eq!(quoting_after("emu '%RAW%' %P%", "it\\'s"), [Single]);
+    assert_eq!(quoting_after("emu '%RAW%' '%P%'", "it\\'s"), [Bare]);
+    assert_eq!(quoting_after("emu %RAW% %P%", "a\\'b"), [Bare]);
+}
+
+/// SEC-7: a value that changes the shell's quoting (a raw placeholder
+/// holding a quote, ES's `\'` in `'%ROM%'`) no longer leaves the later
+/// placeholders escaped for the wrong quotes: through dash, bash and
+/// busybox sh, no name runs a command.
+#[test]
+fn later_placeholders_follow_the_quoting_values_leave() {
+    let dir = tempfile::tempdir().unwrap();
+    let canary = format!("{}/ran", dir.path().to_str().unwrap());
+    let name = format!("x;touch {canary} #");
+    // (a raw value is the configuration's: its quotes, not its commands)
+    let raws = ["it's", "a\"b", "a'b'c\"d", "it\\'s"];
+    let templates = [
+        "emu %RAW% '%GAMENAME%'",
+        "emu %RAW% \"%GAMENAME%\"",
+        "emu %RAW% %GAMENAME%",
+        "emu '%RAW%' '%GAMENAME%'",
+        "emu \"%RAW%\" \"%GAMENAME%\" '%BASENAME%' %BASENAME%",
+    ];
+    for shell in [&["sh"][..], &["dash"], &["bash"], &["busybox", "sh"]] {
+        let present = std::process::Command::new(shell[0])
+            .args(&shell[1..])
+            .args(["-c", "true"])
+            .output()
+            .is_ok_and(|o| o.status.success());
+        if !present {
+            continue;
+        }
+        for template in templates {
+            for raw in raws {
+                let command = expand_command(template, |k, q| match k {
+                    "RAW" => Some(raw.to_owned()),
+                    "GAMENAME" => Some(format_command_line_argument(&name, q)),
+                    "BASENAME" => Some(escape_basename(&name, q)),
+                    _ => None,
+                });
+                // (`emu` is no program: the shell's error is expected)
+                std::process::Command::new(shell[0])
+                    .args(&shell[1..])
+                    .arg("-c")
+                    .arg(&command)
+                    .current_dir(dir.path())
+                    .output()
+                    .unwrap();
+                assert!(
+                    !std::path::Path::new(&canary).exists(),
+                    "{shell:?} {command:?}"
+                );
+            }
+        }
+    }
 }
 
 /// What `sh` gives a program for `arg`, as `[argument]...`.
@@ -581,10 +652,12 @@ fn rom_with_control_characters_launches_in_every_quoting() {
             .cloned()
             .unwrap()
     };
-    for name in &names[..2] {
+    for name in &names {
         let lc = by_file(name).launch_command_in(true, dir.path().to_str().unwrap());
         let rom = format!("{path}/{name}.nes");
+        // (run where the canary `ran` would be made)
         let output = std::process::Command::new("/bin/sh")
+            .current_dir(dir.path())
             .arg("-c")
             .arg(&lc.command)
             .output()
@@ -597,17 +670,105 @@ fn rom_with_control_characters_launches_in_every_quoting() {
             lc.command
         );
     }
-    // the canary name has spaces: a wrong name inside the quotes (ES's
-    // backslashes), never a command
-    let lc = by_file(&names[2]).launch_command_in(true, dir.path().to_str().unwrap());
-    // (run where the canary `ran` would be made)
-    std::process::Command::new("/bin/sh")
-        .current_dir(dir.path())
-        .arg("-c")
-        .arg(&lc.command)
-        .output()
-        .unwrap();
     assert!(!std::path::Path::new(&canary).exists());
+}
+
+/// SEC-7 (wave 1 review): a `'` in the ROM's path, or in its folder,
+/// closed a template's single quotes around `%ROM%` (ES's `\'`), and the
+/// next placeholder, escaped for single quotes, ran its `;`. Through dash,
+/// bash and busybox sh, every quoting of `%ROM%`, `%ROM_RAW%`,
+/// `%BASENAME%`, `%GAMENAME%` and a system name holding a quote launches
+/// with the right arguments and runs nothing.
+#[test]
+fn quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes() {
+    let dir = tempfile::tempdir().unwrap();
+    let canary = dir.path().join("ran");
+    let env = setup();
+    let path = format!("{}/it's", env.roms);
+    fs::create_dir_all(&path).unwrap();
+    let files = ["Kirby's", "x;touch ran #", "a\"b'c `d` $(touch ran)"];
+    for file in files {
+        env.write(&format!("it's/{file}.nes"), "");
+    }
+    // each template, and the arguments it gives for a file
+    type Expected = fn(&str, &str) -> String;
+    let templates: [(&str, Expected); 6] = [
+        ("'%ROM%' '%GAMENAME%'", |rom, name| {
+            format!("[{rom}][{name}]")
+        }),
+        ("'%ROM%' '%BASENAME%'", |rom, name| {
+            format!("[{rom}][{name}]")
+        }),
+        ("\"%ROM%\" \"%BASENAME%\" %GAMENAME%", |rom, name| {
+            format!("[{rom}][{name}][{name}]")
+        }),
+        ("'%ROM_RAW%' '%GAMENAME%' \"%ROM_RAW%\"", |rom, name| {
+            format!("[{rom}][{name}][{rom}]")
+        }),
+        // the raw quote of `n'es` breaks the template's own quotes (a
+        // syntax error, or wrong arguments): nothing runs
+        ("%ROM% '%SYSTEM%' '%GAMENAME%'", |_, _| String::new()),
+        ("%SYSTEM% %GAMENAME% '%BASENAME%'", |_, name| {
+            format!("[nes][{name}][{name}]")
+        }),
+    ];
+    let shells: Vec<&[&str]> = [&["sh"][..], &["dash"], &["bash"], &["busybox", "sh"]]
+        .into_iter()
+        .filter(|shell| {
+            std::process::Command::new(shell[0])
+                .args(&shell[1..])
+                .args(["-c", "true"])
+                .output()
+                .is_ok_and(|o| o.status.success())
+        })
+        .collect();
+    for (template, expected) in templates {
+        let env_data = SystemEnvironmentData {
+            start_path: path.clone(),
+            search_extensions: vec![".nes".to_owned()],
+            launch_command: format!("printf '[%s]' {template}"),
+            ..SystemEnvironmentData::default()
+        };
+        // (a raw `%SYSTEM%` with a quote: the configuration's own text,
+        // inserted as is; the template's last one has none)
+        let system = if template.starts_with("%SYSTEM%") {
+            "nes"
+        } else {
+            "n'es"
+        };
+        let s = SystemData::new(system, "Nintendo NES", Rc::new(env_data), "nes", false);
+        for file in files {
+            let rom = format!("{path}/{file}.nes");
+            let game = s
+                .get_root_folder()
+                .get_children()
+                .iter()
+                .find(|c| c.get_path() == rom)
+                .cloned()
+                .unwrap();
+            let lc = game.launch_command_in(true, dir.path().to_str().unwrap());
+            for shell in &shells {
+                let output = std::process::Command::new(shell[0])
+                    .args(&shell[1..])
+                    .arg("-c")
+                    .arg(&lc.command)
+                    .current_dir(dir.path())
+                    .output()
+                    .unwrap();
+                let expected = expected(&rom, file);
+                if !expected.is_empty() {
+                    assert!(output.status.success(), "{shell:?} {:?}", lc.command);
+                    assert_eq!(
+                        String::from_utf8(output.stdout).unwrap(),
+                        expected,
+                        "{shell:?} {:?}",
+                        lc.command
+                    );
+                }
+                assert!(!canary.exists(), "{shell:?} {:?}", lc.command);
+            }
+        }
+    }
 }
 
 #[test]

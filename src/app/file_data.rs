@@ -1450,41 +1450,52 @@ impl FileData {
         let rom_raw = file_system_util::get_preferred_path(self.get_path());
         let command = expand_command(&template, |key, quoting| {
             Some(match key {
-                // (its control characters written for the template's quotes)
+                // (escaped for the quotes the template puts around it)
                 "ROM" if quoting == Quoting::Bare => rom.clone(),
                 "ROM" => file_system_util::get_escaped_path_in(self.get_path(), quoting),
                 // ES bug fixed: the stem was inserted raw (shell injection)
                 "BASENAME" => escape_basename(&basename, quoting),
-                "ROM_RAW" => rom_raw.clone(),
+                // ES bug fixed (SEC-7): the path was inserted raw, its
+                // shell syntax run
+                "ROM_RAW" => escape_basename(&rom_raw, quoting),
+                // the configuration's own values (`es_systems.cfg`, the
+                // settings, `$HOME`), raw as in ES and Batocera
                 "SYSTEM" => system.get_name().to_owned(),
                 "EMULATOR" => emulator.clone(),
                 "CORE" => core.clone(),
                 "HOME" => file_system_util::get_home_path(),
                 "GAMENAME" => format_command_line_argument(&source.get_name(), quoting),
                 "SYSTEMNAME" => format_command_line_argument(system.get_full_name(), quoting),
-                "GAMEINFOXML" => write_game_info_xml(source, &format!("{temp_dir}/game.xml")),
+                // the values written for a bare context (arguments quoted
+                // or escaped for the shell) keep that context inside the
+                // template's quotes (`as_bare`)
+                "GAMEINFOXML" => as_bare(
+                    write_game_info_xml(source, &format!("{temp_dir}/game.xml")),
+                    quoting,
+                ),
                 "CONTROLLERSCONFIG" if include_controllers => {
-                    controllers::configure_emulators(temp_dir)
+                    as_bare(controllers::configure_emulators(temp_dir), quoting)
                 }
                 // Batocera installation: the netplay arguments (R3);
                 // empty elsewhere
-                "NETPLAY" => netplay::argument(&net_play),
+                "NETPLAY" => as_bare(netplay::argument(&net_play), quoting),
                 // Batocera's save states (K3, E7): its `emulatorlauncher`
                 // arguments as placeholders
                 "STATE_SLOT" | "STATE_FILE" | "AUTOSAVE" | "STATE_ARGS" => match &states {
-                    Some(states) => return states.expand(key),
+                    Some(states) => as_bare(states.expand(key)?, quoting),
                     None => String::new(),
                 },
                 // the options engine's (E6): `%OPTION:<key>%`,
                 // `%RETROARCHCONFIG%`
-                _ if key == "RETROARCHCONFIG" || key.starts_with("OPTION:") => {
+                _ if key == "RETROARCHCONFIG" || key.starts_with("OPTION:") => as_bare(
                     custom_features::expand_command(
                         &format!("%{key}%"),
                         system.get_name(),
                         &self.path,
                     )
-                    .into_owned()
-                }
+                    .into_owned(),
+                    quoting,
+                ),
                 _ => return None,
             })
         });
@@ -1843,7 +1854,7 @@ pub fn clear_startup_game() {
 ///
 /// | Placeholder | Value |
 /// |---|---|
-/// | `%ROM%`, `%BASENAME%`, `%ROM_RAW%` | ES's |
+/// | `%ROM%`, `%BASENAME%`, `%ROM_RAW%` | ES's, escaped for the quotes the shell is in there (`%ROM_RAW%` too, raw in ES) |
 /// | `%SYSTEM%`, `%SYSTEMNAME%` | the system's name, its full name (quoted for the shell, or escaped for the template's own quotes) |
 /// | `%EMULATOR%`, `%CORE%` | the game's emulator and core (E1, D9) |
 /// | `%HOME%` | the home folder |
@@ -1861,9 +1872,16 @@ pub fn clear_startup_game() {
 /// ES bug fixed: ES replaced its placeholders one after the other, so a
 /// path holding `%BASENAME%` was expanded again.
 ///
-/// `value` also gets the quoting the template puts around the placeholder
-/// ([`Quoting`]), so that `%BASENAME%`, `%GAMENAME%` and `%SYSTEMNAME%`
-/// are escaped for it.
+/// `value` also gets the quoting the shell is in where the placeholder
+/// starts ([`Quoting`]), so that a value is escaped for it: the
+/// template's quotes, as changed by the values inserted before (a raw
+/// value, or ES's `\'` in a bare `%ROM%`, opens or closes quotes; SEC-7:
+/// reading only the template, a `'` in a path left the rest of the line
+/// bare while the next placeholder was escaped for single quotes).
+///
+/// Not covered: a template evaluating its own text again
+/// (`sh -c "emu '%ROM%'"`) is read here as one shell reads it; the inner
+/// shell sees other quotes.
 pub fn expand_command(
     template: &str,
     mut value: impl FnMut(&str, Quoting) -> Option<String>,
@@ -1881,10 +1899,19 @@ pub fn expand_command(
         };
         match value(&after[..end], lexer.quoting) {
             Some(v) => {
+                if lexer.escaped {
+                    // a backslash right before the placeholder would escape
+                    // the value's first character (an escaped `\` or `"`
+                    // closing the value's own escape or the quotes):
+                    // backslash-newline is a line continuation, both gone
+                    out.push('\n');
+                    lexer.read("\n");
+                }
                 out.push_str(&v);
-                // a backslash before the placeholder escaped its value's
-                // first character
-                lexer.escaped = false;
+                // the shell's state after the value: a raw value (or ES's
+                // `\'`) may open or close quotes, and the later
+                // placeholders are escaped for the state the shell is in
+                lexer.read(&v);
                 rest = &after[end + 1..];
             }
             None => {
@@ -1941,6 +1968,19 @@ fn escape_in_double_quotes(text: &str, out: &mut String) {
             out.push('\\');
         }
         out.push(c);
+    }
+}
+
+/// A value written for a bare context (arguments already quoted or escaped
+/// for the shell), where the template has opened `quoting`: its quotes are
+/// closed before the value and reopened after it, so the shell reads the
+/// value as it would bare (a `'` of an option's value no longer closes the
+/// template's single quotes).
+fn as_bare(value: String, quoting: Quoting) -> String {
+    match quoting {
+        Quoting::Bare => value,
+        Quoting::Single => format!("'{value}'"),
+        Quoting::Double => format!("\"{value}\""),
     }
 }
 
