@@ -132,6 +132,10 @@ pub struct SoftwareBackend {
     /// until a key is drawn; then reused frame to frame).
     key_scratch: Vec<u32>,
     key_verts: Vec<Vertex>,
+    /// Rendered frames in a row without a key: the two buffers above are
+    /// freed after [`layer_cache::IDLE_FRAMES`] of them, as the layer
+    /// cache (up to 8 MB at 1920x1080 once a full-screen video was shown).
+    key_idle: u32,
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
@@ -156,6 +160,7 @@ impl SoftwareBackend {
             frames: 0,
             key_scratch: Vec::new(),
             key_verts: Vec::new(),
+            key_idle: 0,
             #[cfg(test)]
             test_bands: None,
         }
@@ -267,6 +272,7 @@ impl Backend for SoftwareBackend {
                 Swap::Presented
             };
         }
+        self.free_key_buffers(list);
         #[cfg(feature = "perf-stats")]
         timer_end(frame_start, Timer::Frame);
     }
@@ -341,6 +347,21 @@ impl SoftwareBackend {
                     let k = diff(16).max(diff(8)).max(diff(0));
                     *b = (255 - k) << 24 | (*b & 0x00FF_FFFF);
                 }
+            }
+        }
+    }
+
+    /// Frees the video key's buffers once [`layer_cache::IDLE_FRAMES`]
+    /// rendered frames in a row had no key (`list`: this frame's).
+    fn free_key_buffers(&mut self, list: &DisplayList) {
+        if list.video_key().is_some() {
+            self.key_idle = 0;
+        } else if self.key_scratch.capacity() != 0 || self.key_verts.capacity() != 0 {
+            self.key_idle += 1;
+            if self.key_idle >= layer_cache::IDLE_FRAMES {
+                self.key_scratch = Vec::new();
+                self.key_verts = Vec::new();
+                self.key_idle = 0;
             }
         }
     }
@@ -5109,6 +5130,36 @@ mod tests {
         let copies = backend.layers.copies;
         frame(&mut backend, &[bg2.clone(), mover(9.0)]);
         assert_eq!(backend.layers.copies, copies);
+    }
+
+    /// The video key's buffers are freed after as many rendered frames
+    /// without a key as the layer cache waits, and kept while it shows.
+    #[test]
+    fn video_key_buffers_are_freed_when_the_key_goes() {
+        let (w, h) = (32, 16);
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        let bg = quad(None, [0.0, 0.0, 32.0, 16.0], [0.0; 4], 0x2040_60FF, w, h);
+        let hole = quad(None, [4.0, 2.0, 24.0, 14.0], [0.0; 4], 0x0000_00FF, w, h);
+        let mut keyed = DisplayList::from_cmds(&[bg.clone(), hole]);
+        keyed.video_key = Some(VideoKey {
+            cmd: 1,
+            white: 0xFFFF_FFFF,
+        });
+        let plain = DisplayList::from_cmds(&[bg]);
+        backend.render_list(&keyed, &DisplayList::new(), false);
+        assert!(backend.key_scratch.capacity() > 0);
+        // the key stays (nothing repainted): the buffers too
+        for _ in 0..layer_cache::IDLE_FRAMES {
+            backend.render_list(&keyed, &keyed, false);
+        }
+        assert!(backend.key_scratch.capacity() > 0);
+        backend.render_list(&plain, &keyed, false);
+        for _ in 1..layer_cache::IDLE_FRAMES {
+            assert!(backend.key_scratch.capacity() > 0);
+            backend.render_list(&plain, &plain, false);
+        }
+        assert_eq!(backend.key_scratch.capacity(), 0);
+        assert_eq!(backend.key_verts.capacity(), 0);
     }
 
     /// A quad command of ES's layout (`tex` = left, top, right, bottom).
