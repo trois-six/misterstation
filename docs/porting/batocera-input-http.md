@@ -4,7 +4,7 @@ title: "Batocera input helpers and HTTP: long press, on-screen keyboard, HTTP op
 description: "How MiSTerStation re-implements Batocera's long-press helper (A10), on-screen keyboard (P6, with added German, Spanish, Italian, Portuguese and Japanese layouts and a password entry), HTTP request options (A11) and web image component (A12), with their costs, the Batocera bugs fixed and the deliberate differences."
 tags: [porting, batocera, input, keyboard, osk, keyboard-layouts, japanese, password, screen-reader, http, scrapers, images]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:48:36Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:13:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
