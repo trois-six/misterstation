@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-16
+* **Update**: [MiSTer FPGA compositor notes](porting/mister-fpga.md) (sources, "ABI port and its checks") and [reference comparison](es-reference.md) (sources): the menu core's commits after its history was rewritten (`34637b2` is now `cb71861`, `ebc9281` is now `471761a`, same trees), the repository named private; the model fixture's header likewise.
 * **Update**: [updater notes](porting/mister-system-update.md) "Databases" and "Downloader bugs fixed": `tmp` and `backup` made from the entry's own name at a path the database may install (SEC-1), no backup read through a link (SEC-11), the parsed JSON's memory bounded (SEC-6), database sources reaching public addresses only, checked when connecting (SEC-10); [HTTP options notes](porting/batocera-input-http.md) and [scraper notes](porting/app-scrapers.md): `max_file_size`, file downloads bounded per caller (SEC-12).
 * **Update**: [architecture](ARCHITECTURE.md), [reference comparison](es-reference.md) "Golden screenshots" and [roadmap](roadmap.md): golden screenshots are not a required check (the owner's decision); the reference tests and the theme sweep are.
 * **Update**: [roadmap](roadmap.md) and [features](features.md): the development status brought up to date (board tests on the DE10-Nano and the Pi 4 cabinet, the reviews, the FPGA menu core's steps, the MiSTer system settings, a pointer to the Batocera feature list); README status and menu core.

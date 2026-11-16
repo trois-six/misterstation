@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself, with the official menu and with MiSTerStation's menu core), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:45:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:13:25Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -70,8 +70,8 @@ sources:
     resource: porting/mister-fpga.md
     title: MiSTer FPGA compositor porting notes
   - id: menu-core-design
-    resource: https://github.com/trois-six/misterstation-menu/blob/ebc9281/docs/design.md
-    title: "MiSTerStation menu core: design, known limits (local repository, not published yet)"
+    resource: https://github.com/trois-six/misterstation-menu/blob/471761a/docs/design.md
+    title: "MiSTerStation menu core: design, known limits (private repository, not published yet)"
   - id: freetype-sys-nopng
     resource: https://crates.io/crates/freetype-sys-nopng/0.24.0
     title: freetype-sys-nopng 0.24 (bundled FreeType 2.13.2)

@@ -1,5 +1,5 @@
 # Outputs of the MiSTerStation menu core C reference model (model/mst_ref.c at
-# misterstation-menu 34637b2), printed by compositor_model_gen.c built against it.
+# misterstation-menu cb71861), printed by compositor_model_gen.c built against it.
 # Read by src/app/mister/compositor/abi/tests.rs.
 centered 320 960 21845 -21846
 nearest 320 960 21845 10922
