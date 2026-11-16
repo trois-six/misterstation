@@ -31,7 +31,7 @@ mod triangle;
 #[cfg(feature = "perf-stats")]
 use crate::core::perf_stats::{self, Timer};
 use layer_cache::{LayerCache, Pieces};
-pub(crate) use simd::copy_pixels;
+pub(crate) use simd::{copy_pixels, copy_to_device};
 
 #[cfg(feature = "perf-stats")]
 thread_local! {

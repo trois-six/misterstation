@@ -132,13 +132,43 @@ pub(crate) fn copy_pixels(dst: &mut [u32], src: &[u32]) {
         // 16 pixels (64 bytes) per iteration
         let body = n - n % 16;
         if body > 0 {
-            // SAFETY: `dst` and `src` hold `n >= body` pixels, `body` is a
-            // multiple of 16, and two slices (one `&mut`) don't overlap.
-            unsafe { neon::copy(dst.as_mut_ptr(), src.as_ptr(), body) };
+            // SAFETY: `dst` and `src` hold `n >= body` pixels (`4 * body`
+            // bytes, a multiple of 64), and two slices (one `&mut`) don't
+            // overlap.
+            unsafe { neon::copy(dst.as_mut_ptr().cast(), src.as_ptr().cast(), body * 4) };
         }
         (&mut dst[body..], &src[body..])
     };
     dst.copy_from_slice(src);
+}
+
+/// Copies `src` to `dst`, uncached device memory (MiSTer's FPGA
+/// compositor's buffers in `/dev/mem`): the 64-byte blocks with the store
+/// pairs of [`copy_pixels`], each at the destination's alignment (the C
+/// library's `memcpy` aligns its loads instead, so with a source 8 bytes
+/// off, each of its 16-byte stores straddles two 16-byte blocks), the tail
+/// (under 64 bytes) with `copy_nonoverlapping`.
+///
+/// # Safety
+///
+/// `dst` is valid for writes of `src.len()` bytes, does not overlap `src`,
+/// and is 16-byte aligned (unaligned stores fault on device memory).
+#[inline]
+pub(crate) unsafe fn copy_to_device(dst: *mut u8, src: &[u8]) {
+    #[cfg(neon_asm)]
+    let (dst, src) = {
+        let body = src.len() - src.len() % 64;
+        if body > 0 {
+            // SAFETY: `dst` takes `src.len() >= body` bytes (the caller's
+            // contract), `body` is a non-zero multiple of 64, and they
+            // don't overlap.
+            unsafe { neon::copy(dst, src.as_ptr(), body) };
+        }
+        (dst.wrapping_add(body), &src[body..])
+    };
+    // SAFETY: `dst` takes `src.len()` bytes and does not overlap it (the
+    // caller's contract, minus the bytes copied above).
+    unsafe { std::ptr::copy_nonoverlapping(src.as_ptr(), dst, src.len()) }
 }
 
 #[cfg(neon_asm)]
@@ -295,15 +325,16 @@ mod neon {
         }
     }
 
-    /// Copies `n` pixels, 16 at a time, preloading the source 192 bytes
-    /// ahead.
+    /// Copies `n` bytes, 64 at a time, preloading the source 192 bytes
+    /// ahead. The loads take any alignment (`vld1` without an alignment
+    /// hint, from normal memory); the stores are as aligned as `dst`.
     ///
     /// # Safety
     ///
-    /// `dst` is valid for writes and `src` for reads of `n` pixels, `n` a
-    /// non-zero multiple of 16; they don't overlap.
-    pub(super) unsafe fn copy(dst: *mut u32, src: *const u32, n: usize) {
-        // SAFETY: the loop reads `n` pixels at `src` and writes `n` at
+    /// `dst` is valid for writes and `src` for reads of `n` bytes, `n` a
+    /// non-zero multiple of 64; they don't overlap.
+    pub(super) unsafe fn copy(dst: *mut u8, src: *const u8, n: usize) {
+        // SAFETY: the loop reads `n` bytes at `src` and writes `n` at
         // `dst` (the caller's contract; `pld` never faults); only the
         // listed NEON registers are written.
         unsafe {
@@ -314,7 +345,7 @@ mod neon {
                 "vld1.32 {{d4-d7}}, [{s}]!",
                 "vst1.32 {{d0-d3}}, [{d}]!",
                 "vst1.32 {{d4-d7}}, [{d}]!",
-                "subs {n}, {n}, #16",
+                "subs {n}, {n}, #64",
                 "bne 1b",
                 s = inout(reg) src => _,
                 d = inout(reg) dst => _,
@@ -525,5 +556,25 @@ mod tests {
             copy_pixels(&mut dst[start..], &src[start..]);
             assert_eq!(dst[start..], src[start..]);
         });
+    }
+
+    /// Every length, from every source alignment, to an aligned
+    /// destination: the bytes copied, nothing written past them.
+    #[test]
+    fn copy_to_device_copies() {
+        let src: Vec<u8> = (0..700u32).map(|i| (i * 7 + 3) as u8).collect();
+        let mut buf = vec![0u8; 700];
+        let skip = (16 - buf.as_ptr() as usize % 16) % 16;
+        let dst = &mut buf[skip..];
+        for off in 0..16 {
+            for len in (0..300).chain([512, 576, 640, 655]) {
+                dst.fill(0xAA);
+                // SAFETY: `dst` holds over 655 bytes at a 16-byte aligned
+                // address, apart from `src`.
+                unsafe { copy_to_device(dst.as_mut_ptr(), &src[off..off + len]) };
+                assert_eq!(dst[..len], src[off..off + len], "{off} {len}");
+                assert!(dst[len..].iter().all(|&b| b == 0xAA), "{off} {len}");
+            }
+        }
     }
 }

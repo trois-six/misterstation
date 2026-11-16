@@ -179,11 +179,14 @@ impl DeviceMap {
         unsafe { word.write_volatile(value) }
     }
 
-    /// Copies `src` to `offset` (a `memcpy` into the device memory, whose
-    /// stores the C library keeps aligned to the destination: `offset`
-    /// should be a multiple of 16, as uncached device memory faults on
-    /// unaligned stores). Panics on a read-only mapping or past the end.
-    /// `&self` for the same reason as [`Self::write_u32_volatile`].
+    /// Copies `src` to `offset` with stores aligned to the destination
+    /// ([`copy_to_device`]: NEON on the DE10-Nano; `offset` a multiple of
+    /// 16, as uncached device memory faults on unaligned stores). Panics
+    /// on a read-only mapping, past the end or, before a store, off a
+    /// 16-byte boundary. `&self` for the same reason as
+    /// [`Self::write_u32_volatile`].
+    ///
+    /// [`copy_to_device`]: crate::core::renderer::software::copy_to_device
     pub fn copy_from(&self, offset: usize, src: &[u8]) {
         assert!(self.writable, "DeviceMap: read-only mapping");
         assert!(
@@ -192,12 +195,13 @@ impl DeviceMap {
                 .is_some_and(|end| end <= self.map.len),
             "DeviceMap: copy past the end"
         );
-        debug_assert!(offset.is_multiple_of(16), "DeviceMap: unaligned copy");
+        assert!(offset.is_multiple_of(16), "DeviceMap: unaligned copy");
         let dst = self.map.ptr.as_ptr().wrapping_add(offset);
         // SAFETY: `src.len()` writable bytes from `offset` lie inside the
-        // mapping (checked above); `src` is ordinary memory of this
-        // program, which cannot overlap a device mapping.
-        unsafe { std::ptr::copy_nonoverlapping(src.as_ptr(), dst, src.len()) }
+        // mapping (checked above), 16-byte aligned (page-aligned base,
+        // `offset % 16 == 0`); `src` is ordinary memory of this program,
+        // which cannot overlap a device mapping.
+        unsafe { crate::core::renderer::software::copy_to_device(dst, src) }
     }
 }
 
@@ -302,6 +306,42 @@ mod tests {
         assert_eq!(map.read_volatile(4100), 5);
     }
 
+    /// The copy of a 640x480 YUV 4:2:0 picture into device memory as the
+    /// FPGA compositor's `Slot::write_plane` makes it (one
+    /// [`DeviceMap::copy_from`] per plane, the strides matching), its
+    /// source `BENCH_SRC_OFF` bytes (8 by default) past a 16-byte boundary.
+    /// `BENCH_N` pictures (10 by default): under qemu-arm with `BENCH_N=0`
+    /// and `BENCH_N=1` for the ARM instructions of one picture
+    /// (`docs/research/performance-baseline.md`). The board's bus cost of
+    /// the stores (uncached `/dev/mem`) is not seen here.
+    #[test]
+    #[ignore]
+    fn bench_copy_from() {
+        let env = |name: &str, default: usize| {
+            std::env::var(name)
+                .ok()
+                .and_then(|v| v.parse().ok())
+                .unwrap_or(default)
+        };
+        let (n, src_off) = (env("BENCH_N", 10), env("BENCH_SRC_OFF", 8));
+        let (luma, chroma): (usize, usize) = (640 * 480, 320 * 240);
+        let bytes = luma + 2 * chroma;
+        let file = tempfile::tempfile().unwrap();
+        let len = bytes.next_multiple_of(4096);
+        file.set_len(len as u64).unwrap();
+        let map = DeviceMap::map(&file, len, 0, true).unwrap();
+        let buf: Vec<u8> = (0..bytes + 32).map(|i| i as u8).collect();
+        let skip = (16 - buf.as_ptr() as usize % 16) % 16 + src_off % 16;
+        let src = &buf[skip..skip + bytes];
+        let planes = [(0, luma), (luma, chroma), (luma + chroma, chroma)];
+        for _ in 0..n {
+            for &(off, size) in &planes {
+                map.copy_from(off, std::hint::black_box(&src[off..off + size]));
+            }
+        }
+        assert!(n == 0 || map.read_volatile(bytes - 1) == src[bytes - 1]);
+    }
+
     #[test]
     #[should_panic(expected = "out-of-range")]
     fn device_words_stay_inside() {
@@ -309,6 +349,15 @@ mod tests {
         file.set_len(4096).unwrap();
         let map = DeviceMap::map(&file, 4096, 0, true).unwrap();
         map.read_u32_volatile(4094);
+    }
+
+    #[test]
+    #[should_panic(expected = "unaligned copy")]
+    fn device_copies_stay_aligned() {
+        let file = tempfile::tempfile().unwrap();
+        file.set_len(4096).unwrap();
+        let map = DeviceMap::map(&file, 4096, 0, true).unwrap();
+        map.copy_from(8, &[1; 64]);
     }
 
     #[test]
