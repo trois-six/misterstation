@@ -8,9 +8,11 @@
 //!   `btpair`, with `bt_reset_before_pair`), a device search whose results
 //!   appear as BlueZ reports them, the paired devices (connection, battery)
 //!   and FORGET ALL DEVICES; RESET THE BLUETOOTH ADAPTER, or of the USB
-//!   dongle when no adapter came up.
-//! * DEVICE OPTIONS: status, battery, trusted, connect / disconnect,
-//!   forget.
+//!   dongle when no adapter came up; in EXPERT, the pairing agent's IO
+//!   capability (`MiSTerBluetoothAgent` in `es_settings.cfg`).
+//!   A device being paired shows PAIRING...: A on its row cancels it.
+//! * DEVICE OPTIONS: status, battery, trusted, connect / disconnect (or
+//!   CANCEL PAIRING while it pairs), forget.
 //! * Pairing agent: BlueZ's questions (confirm a passkey, accept a pairing
 //!   or a service, type a PIN or passkey, show one to type on a keyboard)
 //!   are message boxes or the on-screen keyboard, shown over whatever
@@ -27,13 +29,33 @@ use super::live::{self, Builder, LiveMenu, Poll, PumpKey, Pumped, Screen};
 use crate::app::guis::gui_loading::GuiLoading;
 use crate::app::mister::system::Roots;
 use crate::app::mister::system::bluetooth::{
-    self, Action, AgentAnswer, AgentRequest, AgentRequestKind, Bluetooth, BtState, Command, Device,
-    Notice, Operation, Options, Service,
+    self, Action, AgentAnswer, AgentRequest, AgentRequestKind, Bluetooth, BtState, Capability,
+    Command, Device, Notice, Operation, Options, Service,
 };
 use crate::app::mister::system::worker::Waker;
 use crate::core::gui_component::{self, ComponentId, GuiComponent};
-use crate::core::locale::{self, tr};
+use crate::core::locale::{self, n_, tr};
+use crate::core::settings;
 use crate::core::window;
+
+/// The `es_settings.cfg` key of the pairing agent's IO capability
+/// (BlueZ's name; not saved at its default, `DisplayYesNo`).
+pub const AGENT_SETTING: &str = "MiSTerBluetoothAgent";
+
+/// The agent's IO capability the user chose.
+pub fn agent_capability() -> Capability {
+    let default = Capability::default().as_str();
+    Capability::parse(&settings::get_string_or(AGENT_SETTING, default)).unwrap_or_default()
+}
+
+/// The choices of PAIRING AGENT, in [`Capability::ALL`]'s order.
+const CAPABILITY_LABELS: [&str; 5] = [
+    n_("DISPLAY AND YES/NO (DEFAULT)"),
+    n_("NO INPUT, NO OUTPUT (JUST WORKS)"),
+    n_("KEYBOARD AND DISPLAY"),
+    n_("DISPLAY ONLY"),
+    n_("KEYBOARD ONLY"),
+];
 
 // ---------------------------------------------------------------------------
 // Backend
@@ -81,6 +103,7 @@ impl Backend {
             start: Box::new(|waker| {
                 let options = Options {
                     auto_accept: false,
+                    capability: agent_capability(),
                     reset_before_pair: system_reset_before_pair,
                     ..Options::default()
                 };
@@ -312,6 +335,9 @@ pub(crate) fn notice_text(n: &Notice, state: &BtState, old: &BtState) -> Option<
     let dev: &dyn std::fmt::Display = &dev;
     Some(match (n.action, &n.error) {
         (Action::Pair, None) => locale::fmt(tr("PAIRED WITH {}"), &[dev]),
+        (Action::Pair, Some(e)) if e.ends_with("Canceled") => {
+            locale::fmt(tr("PAIRING WITH {} CANCELED"), &[dev])
+        }
         (Action::Pair, Some(e)) => locale::fmt(tr("PAIRING WITH {} FAILED ({})"), &[dev, e]),
         (Action::Trust, None) => return None,
         (Action::Trust, Some(e)) => locale::fmt(tr("COULD NOT TRUST {} ({})"), &[dev, e]),
@@ -366,6 +392,11 @@ pub(crate) fn device_status(d: &Device) -> String {
         (false, _) if d.paired => tr("NOT CONNECTED").to_owned(),
         (false, _) => kind_label(d).to_owned(),
     }
+}
+
+/// Whether `d` is being paired (a pairing CANCEL PAIRING can stop).
+fn is_pairing(d: &Device) -> bool {
+    matches!(d.busy, Some(Operation::Pairing | Operation::Rediscovering))
 }
 
 /// Pushes a GUI.
@@ -537,13 +568,18 @@ impl Screen for BluetoothScreen {
             }
             for d in found {
                 let (s, path, name) = (session.clone(), d.path.clone(), d.label().to_owned());
+                let pairing = is_pairing(d);
                 b.named(
                     &d.path,
                     d.label(),
                     &device_status(d),
                     Some(Rc::new(move || {
-                        s.send(Command::Pair(path.clone()));
-                        live::toast(&locale::fmt(tr("PAIRING WITH {}..."), &[&name]));
+                        if pairing {
+                            s.send(Command::CancelPairing(path.clone()));
+                        } else {
+                            s.send(Command::Pair(path.clone()));
+                            live::toast(&locale::fmt(tr("PAIRING WITH {}..."), &[&name]));
+                        }
                     })),
                 );
             }
@@ -570,6 +606,29 @@ impl Screen for BluetoothScreen {
             tr("RESET THE BLUETOOTH ADAPTER"),
             false,
             Some(Rc::new(move || s.send(Command::ResetController))),
+        );
+
+        b.group(tr("EXPERT"));
+        let values: Vec<(String, String)> = Capability::ALL
+            .iter()
+            .zip(CAPABILITY_LABELS)
+            .map(|(c, label)| (tr(label).to_owned(), c.as_str().to_owned()))
+            .collect();
+        let s = session.clone();
+        b.options(
+            "agent",
+            tr("PAIRING AGENT"),
+            &values,
+            agent_capability().as_str(),
+            move |name| {
+                let Some(capability) = Capability::parse(name) else {
+                    return;
+                };
+                let default = Capability::default().as_str();
+                settings::set_string_unless_default(AGENT_SETTING, name, default);
+                settings::save_file();
+                s.send(Command::SetCapability(capability));
+            },
         );
     }
 }
@@ -642,7 +701,16 @@ impl Screen for DeviceScreen {
             });
         }
         let (s, path) = (self.session.clone(), d.path.clone());
-        if d.connected {
+        if is_pairing(&d) {
+            b.entry(
+                "connection",
+                tr("CANCEL PAIRING"),
+                false,
+                Some(Rc::new(move || {
+                    s.send(Command::CancelPairing(path.clone()));
+                })),
+            );
+        } else if d.connected {
             b.entry(
                 "connection",
                 tr("DISCONNECT"),

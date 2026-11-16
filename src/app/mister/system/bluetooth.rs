@@ -131,6 +131,20 @@ pub enum Capability {
 }
 
 impl Capability {
+    /// Every capability, the default first.
+    pub const ALL: [Capability; 5] = [
+        Capability::DisplayYesNo,
+        Capability::NoInputNoOutput,
+        Capability::KeyboardDisplay,
+        Capability::DisplayOnly,
+        Capability::KeyboardOnly,
+    ];
+
+    /// The capability named `name` (BlueZ's name), if any.
+    pub fn parse(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|c| c.as_str() == name)
+    }
+
     /// BlueZ's name.
     pub fn as_str(self) -> &'static str {
         match self {
@@ -424,6 +438,9 @@ pub enum Command {
     ResetBeforePair,
     /// Post the state again (re-reads the HID batteries).
     Refresh,
+    /// Registers the agent again with another IO capability (the
+    /// requests it was asking are canceled).
+    SetCapability(Capability),
 }
 
 // ---------------------------------------------------------------------------
@@ -868,6 +885,43 @@ impl Client {
         self.queue(m, Op::ManagedObjects, CALL_TIMEOUT);
     }
 
+    /// [`Command::SetCapability`]: BlueZ keeps an agent's capability from
+    /// its registration, so the agent is unregistered and registered
+    /// again (in that order on the bus). Without bluetoothd, the next
+    /// registration uses it.
+    fn set_capability(&mut self, capability: Capability) {
+        if capability == self.opts.capability {
+            return;
+        }
+        log::info!("Bluetooth: agent capability {}", capability.as_str());
+        self.opts.capability = capability;
+        if self.owner.is_none() {
+            return;
+        }
+        for c in std::mem::take(&mut self.agent_calls) {
+            self.outbox
+                .push((Message::error(&c.call, ERROR_CANCELED, "Canceled"), None));
+        }
+        self.agent_display = None;
+        if self.agent_registered {
+            self.agent_registered = false;
+            let m = bluez_call(
+                BLUEZ_ROOT,
+                AGENT_MANAGER,
+                "UnregisterAgent",
+                vec![Value::path(AGENT_PATH)],
+            );
+            self.queue(m, Op::Log("UnregisterAgent"), CALL_TIMEOUT);
+        }
+        let m = bluez_call(
+            BLUEZ_ROOT,
+            AGENT_MANAGER,
+            "RegisterAgent",
+            vec![Value::path(AGENT_PATH), Value::str(capability.as_str())],
+        );
+        self.queue(m, Op::RegisterAgent, CALL_TIMEOUT);
+    }
+
     /// bluetoothd is gone (stopped, or restarting).
     fn bluez_vanished(&mut self) {
         if self.owner.take().is_none() {
@@ -1227,6 +1281,10 @@ impl Client {
 
     fn handle_command(&mut self, cmd: Command) {
         self.dirty = true;
+        if let Command::SetCapability(capability) = cmd {
+            self.set_capability(capability);
+            return;
+        }
         if self.owner.is_none() {
             if let Command::Answer { id, answer } = cmd {
                 self.answer(id, answer);
@@ -1325,7 +1383,7 @@ impl Client {
                     self.handle_command(Command::ResetController);
                 }
             }
-            Command::Refresh => {}
+            Command::Refresh | Command::SetCapability(_) => {}
         }
     }
 
@@ -2332,6 +2390,47 @@ mod tests {
         assert!(!stop.1.expects_reply());
         let unreg = h.take_call(AGENT_MANAGER, "UnregisterAgent");
         assert_eq!(unreg.1.body, [Value::path(AGENT_PATH)]);
+    }
+
+    #[test]
+    fn the_agent_is_registered_again_with_a_new_capability() {
+        let mut h = Harness::running(opts());
+        // the same capability: nothing sent
+        h.command(Command::SetCapability(Capability::DisplayYesNo));
+        assert!(!h.sent_call(AGENT_MANAGER, "UnregisterAgent"));
+        h.command(Command::SetCapability(Capability::NoInputNoOutput));
+        let unreg = h.take_call(AGENT_MANAGER, "UnregisterAgent");
+        let reg = h.take_call(AGENT_MANAGER, "RegisterAgent");
+        assert!(unreg.0 < reg.0, "unregistered first");
+        assert_eq!(
+            reg.1.body,
+            [Value::path(AGENT_PATH), Value::str("NoInputNoOutput")]
+        );
+        assert!(!h.c.agent_registered);
+        h.reply(&unreg, vec![]);
+        h.reply(&reg, vec![]);
+        assert!(h.c.agent_registered);
+
+        // without bluetoothd, the next registration takes it
+        let mut h = Harness::new(opts());
+        h.command(Command::SetCapability(Capability::KeyboardOnly));
+        assert!(!h.sent_call(AGENT_MANAGER, "RegisterAgent"));
+        let owner = h.take_call(dbus::BUS_INTERFACE, "GetNameOwner");
+        h.reply(&owner, vec![Value::str(OWNER)]);
+        let reg = h.take_call(AGENT_MANAGER, "RegisterAgent");
+        assert_eq!(
+            reg.1.body,
+            [Value::path(AGENT_PATH), Value::str("KeyboardOnly")]
+        );
+    }
+
+    #[test]
+    fn capabilities_by_name() {
+        for c in Capability::ALL {
+            assert_eq!(Capability::parse(c.as_str()), Some(c));
+        }
+        assert_eq!(Capability::ALL[0], Capability::default());
+        assert_eq!(Capability::parse("displayyesno"), None);
     }
 
     #[test]

@@ -7,11 +7,12 @@ use std::rc::Rc;
 
 use super::*;
 use crate::app::guis::gui_settings::test_util::{
-    Env, KEY_A, KEY_B, KEY_RIGHT, labels, top_is, with_top,
+    Env, KEY_A, KEY_B, KEY_LEFT, KEY_RIGHT, labels, top_is, with_top,
 };
 use crate::app::mister::system::bluetooth::Adapter;
 use crate::core::components::i_list::IListComponent;
 use crate::core::components::menu_component::MenuComponent;
+use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::switch_component::SwitchComponent;
 use crate::core::components::text_component::TextComponent;
 use crate::core::guis::gui_msg_box::GuiMsgBox;
@@ -86,6 +87,9 @@ fn value(menu: &Rc<RefCell<MenuComponent>>, label: &str) -> String {
         }
         if let Some(s) = c.as_any().downcast_ref::<SwitchComponent>() {
             return if s.get_state() { "ON" } else { "OFF" }.to_owned();
+        }
+        if let Some(o) = c.as_any().downcast_ref::<OptionListComponent<String>>() {
+            return o.text().borrow().text().to_owned();
         }
     }
     String::new()
@@ -173,7 +177,8 @@ fn the_rows_follow_the_worker() {
             "ENABLE BLUETOOTH",
             "8BitDo Pro 2",
             "FORGET ALL DEVICES",
-            "RESET THE BLUETOOTH ADAPTER"
+            "RESET THE BLUETOOTH ADAPTER",
+            "PAIRING AGENT"
         ]
     );
     assert_eq!(value(&menu, "ENABLE BLUETOOTH"), "OFF");
@@ -191,7 +196,8 @@ fn the_rows_follow_the_worker() {
             "SEARCH FOR DEVICES",
             "8BitDo Pro 2",
             "FORGET ALL DEVICES",
-            "RESET THE BLUETOOTH ADAPTER"
+            "RESET THE BLUETOOTH ADAPTER",
+            "PAIRING AGENT"
         ]
     );
 
@@ -208,7 +214,8 @@ fn the_rows_follow_the_worker() {
             "Phone",
             "DualSense Wireless Controller",
             "FORGET ALL DEVICES",
-            "RESET THE BLUETOOTH ADAPTER"
+            "RESET THE BLUETOOTH ADAPTER",
+            "PAIRING AGENT"
         ]
     );
     assert_eq!(value(&menu, "Phone"), "PHONE");
@@ -503,7 +510,11 @@ fn device_options() {
     assert!(top_is::<LiveMenu<BluetoothScreen>>());
     assert_eq!(
         labels(&top_menu::<BluetoothScreen>())[3..],
-        ["NO PAIRED DEVICES", "RESET THE BLUETOOTH ADAPTER"]
+        [
+            "NO PAIRED DEVICES",
+            "RESET THE BLUETOOTH ADAPTER",
+            "PAIRING AGENT"
+        ]
     );
     // closing BLUETOOTH stops the worker (the test still holds the
     // device menu's rows)
@@ -581,4 +592,84 @@ fn texts() {
     assert_eq!(device_status(&d), "NOT CONNECTED");
     d.busy = Some(Operation::Removing);
     assert_eq!(device_status(&d), "FORGETTING...");
+}
+
+#[test]
+fn a_pairing_is_canceled_from_its_row_or_its_options() {
+    let env = Env::new();
+    let bt = Rc::new(FakeBt::default());
+    open_with(backend(&bt, Roots::system()));
+    let mut state = scanning();
+    state.devices[1].busy = Some(Operation::Pairing);
+    bt.post(state);
+    update();
+    let menu = top_menu::<BluetoothScreen>();
+    assert_eq!(value(&menu, "DualSense Wireless Controller"), "PAIRING...");
+    // A on the pairing device cancels, no new pairing
+    live::take_test_toasts();
+    select(&menu, "DualSense Wireless Controller");
+    env.press(KEY_A);
+    assert_eq!(bt.sent(), [Command::CancelPairing(SENSE.to_owned())]);
+    assert!(live::take_test_toasts().is_empty());
+
+    // a paired pad paired again (removed, waiting to be seen): DEVICE
+    // OPTIONS offers CANCEL PAIRING instead of CONNECT
+    let mut state = scanning();
+    state.devices[0].busy = Some(Operation::Rediscovering);
+    bt.post(state);
+    update();
+    select(&menu, "8BitDo Pro 2");
+    env.press(KEY_A);
+    let options = top_menu::<DeviceScreen>();
+    assert!(labels(&options).contains(&"CANCEL PAIRING".to_owned()));
+    assert!(!labels(&options).contains(&"DISCONNECT".to_owned()));
+    select(&options, "CANCEL PAIRING");
+    env.press(KEY_A);
+    assert_eq!(bt.sent(), [Command::CancelPairing(PAD.to_owned())]);
+
+    // the worker's notice: canceled, not failed
+    let n = Notice {
+        id: 1,
+        action: Action::Pair,
+        device: Some(PAD.to_owned()),
+        error: Some("org.bluez.Error.Canceled".to_owned()),
+    };
+    let s = scanning();
+    assert_eq!(
+        notice_text(&n, &s, &s).as_deref(),
+        Some("PAIRING WITH 8BitDo Pro 2 CANCELED")
+    );
+}
+
+#[test]
+fn the_pairing_agent_capability_is_an_expert_setting() {
+    let env = Env::new();
+    assert_eq!(agent_capability(), Capability::DisplayYesNo);
+    let bt = Rc::new(FakeBt::default());
+    open_with(backend(&bt, Roots::system()));
+    bt.post(running(true));
+    update();
+    let menu = top_menu::<BluetoothScreen>();
+    assert_eq!(
+        value(&menu, "PAIRING AGENT"),
+        "DISPLAY AND YES/NO (DEFAULT)"
+    );
+    select(&menu, "PAIRING AGENT");
+    env.press(KEY_RIGHT);
+    assert_eq!(
+        bt.sent(),
+        [Command::SetCapability(Capability::NoInputNoOutput)]
+    );
+    assert_eq!(
+        settings::get_string_or(AGENT_SETTING, ""),
+        "NoInputNoOutput"
+    );
+    assert_eq!(agent_capability(), Capability::NoInputNoOutput);
+    // back to the default: the key is removed (not saved)
+    env.press(KEY_LEFT);
+    assert_eq!(
+        bt.sent(),
+        [Command::SetCapability(Capability::DisplayYesNo)]
+    );
+    assert_eq!(settings::get_string_or(AGENT_SETTING, "unset"), "unset");
 }
