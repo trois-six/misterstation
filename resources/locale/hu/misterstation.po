@@ -1714,9 +1714,6 @@ msgstr "EZ A FUNKCIÓ LE VAN TILTVA, AMÍG A LEKÉRÉS FUT"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ÍRJA BE MOST A KÓDOT A FELOLDÁSHOZ"
 
-msgid "LANGUAGE (REGION)"
-msgstr "NYELV (RÉGIÓ)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "JÁTÉK INDÍTÁSI ÁTMENET"
 
@@ -1741,6 +1738,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Csökkenti a késést, amikor a játéklistákat a rendszermenüből adja meg, növeli a rendszerindítási időt"
+
+msgid "LANGUAGE (REGION)"
+msgstr "NYELV (RÉGIÓ)"
 
 msgid "VIDEO OPTIONS"
 msgstr "VIDEÓ BEÁLLÍTÁSOK"

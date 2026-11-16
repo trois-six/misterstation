@@ -1734,9 +1734,6 @@ msgstr "DEZE FUNCTIE IS UITGESCHAKELD ALS DE SCRAPER BEZIG IS"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "VOER NU DE CODE IN OM TE ONTGRENDELEN"
 
-msgid "LANGUAGE (REGION)"
-msgstr "TAAL (REGIO)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "SPEL START TRANSITIE"
 
@@ -1761,6 +1758,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Vermindert lag bij het openen van spellijsten vanuit het systeem menu, vermeerdert opstart tijd"
+
+msgid "LANGUAGE (REGION)"
+msgstr "TAAL (REGIO)"
 
 msgid "VIDEO OPTIONS"
 msgstr "VIDEO OPTIES"

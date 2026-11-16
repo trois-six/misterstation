@@ -2002,9 +2002,6 @@ msgstr "스크레퍼가 실행되는 동안에는 이 기능이 비활성화됩�
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "지금 코드를 입력하여 잠금 해제"
 
-msgid "LANGUAGE (REGION)"
-msgstr "언어 (지역)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "게임 실행 전환"
 
@@ -2027,6 +2024,9 @@ msgstr "부팅 시 사용자 인터페이스 요소 미리 불러옴"
 msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr "시스템 메뉴에서 게임리스트에 들어갈 때 지연을 감소, 부팅 시간 증가"
+
+msgid "LANGUAGE (REGION)"
+msgstr "언어 (지역)"
 
 msgid "VIDEO OPTIONS"
 msgstr "비디오 옵션"

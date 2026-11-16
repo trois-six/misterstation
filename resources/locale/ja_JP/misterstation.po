@@ -2003,9 +2003,6 @@ msgstr "この機能は、スクレイプ実行中は無効になります"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ロック解除(ボタンを順に押す)"
 
-msgid "LANGUAGE (REGION)"
-msgstr "言語（地域）"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "ゲーム開始の画面遷移"
 
@@ -2028,6 +2025,9 @@ msgstr "起動時にUI要素を先読みする"
 msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr "メニューからゲームリストに入るラグを減少(起動時間が長くなります)"
+
+msgid "LANGUAGE (REGION)"
+msgstr "言語（地域）"
 
 msgid "VIDEO OPTIONS"
 msgstr "映像設定"

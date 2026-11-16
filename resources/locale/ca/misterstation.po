@@ -1737,9 +1737,6 @@ msgstr "AQUESTA FUNCIÓ ESTÀ DESHABILITADA MENTRE S'OBTENEN DADES"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INTRODUÏU EL CODI DE DESBLOQUEIG"
 
-msgid "LANGUAGE (REGION)"
-msgstr "IDIOMA (REGIÓ)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "TRANSICIÓ AL INICIAR UN JOC"
 
@@ -1764,6 +1761,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Redueix la latència quan s'introdueixen gamelists des del menú de sistema; incrementa el temps d'arrencada"
+
+msgid "LANGUAGE (REGION)"
+msgstr "IDIOMA (REGIÓ)"
 
 msgid "VIDEO OPTIONS"
 msgstr "OPCIONS DE VIDEO"

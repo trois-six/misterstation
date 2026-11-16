@@ -1113,14 +1113,14 @@ msgstr "כיבוי "
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "הזן את הקוד בכדי לשחרר את הנעילה"
 
-msgid "LANGUAGE (REGION)"
-msgstr "שפה(איזור)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "מעבר הפעלת משחק"
 
 msgid "ACCESS GAME OPTIONS WITH NORTH BUTTON"
 msgstr "פתיחת הגדרות משחק באמצעות מקש 'למעלה'"
+
+msgid "LANGUAGE (REGION)"
+msgstr "שפה(איזור)"
 
 msgid "VIDEO OPTIONS"
 msgstr "אפשרויות וידאו"

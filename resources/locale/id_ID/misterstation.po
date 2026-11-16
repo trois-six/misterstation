@@ -1735,9 +1735,6 @@ msgstr "FUNGSI INI DINONAKTIFKAN SAAT SCRAPER BERJALAN"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "MASUKKAN KODE UNTUK MEMBUKA"
 
-msgid "LANGUAGE (REGION)"
-msgstr "BAHASA (WILAYAH)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "TRANSISI PELUNCURAN GAME"
 
@@ -1762,6 +1759,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Mengurangi lag saat memasukkan daftar game dari menu sistem, menambah waktu boot"
+
+msgid "LANGUAGE (REGION)"
+msgstr "BAHASA (WILAYAH)"
 
 msgid "VIDEO OPTIONS"
 msgstr "PILIHAN VIDEO"

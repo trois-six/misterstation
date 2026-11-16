@@ -1726,9 +1726,6 @@ msgstr "Táto funkcia je nedostupná počas behu vyhľadávača"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "Zadajte teraz kód na odomknutie"
 
-msgid "LANGUAGE (REGION)"
-msgstr "Jazyk (región)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "Prechod pri spustení hry"
 
@@ -1753,6 +1750,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Znižuje oneskorenie pri vstupe do zoznamov hier zo systémovej ponuky, predlžuje čas spustenia"
+
+msgid "LANGUAGE (REGION)"
+msgstr "Jazyk (región)"
 
 msgid "VIDEO OPTIONS"
 msgstr "Voľby videa"

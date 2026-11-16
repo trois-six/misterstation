@@ -1737,9 +1737,6 @@ msgstr "FUNKCJA JEST WYŁĄCZONA GDY SCRAPE JEST URUCHOMIONY"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "WPROWADŹ KOD, ABY ODBLOKOWAĆ"
 
-msgid "LANGUAGE (REGION)"
-msgstr "JĘZYK (REGION)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "PRZEJŚCIE ROZRUCHU GRY"
 
@@ -1764,6 +1761,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Zmniejsza opóźnienia podczas wprowadzania list gier z menu systemowego, wydłuża czas uruchamiania"
+
+msgid "LANGUAGE (REGION)"
+msgstr "JĘZYK (REGION)"
 
 msgid "VIDEO OPTIONS"
 msgstr "OPCJE WIDEO"

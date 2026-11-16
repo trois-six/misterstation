@@ -1261,9 +1261,6 @@ msgstr "TÄMÄ TOIMINTO ON POIS KÄYTÖSTÄ, KUN TIEDON ETSINTÄ ON KÄYNNISSÄ"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "AVATAKSESI, SYÖTÄ KOODI NYT"
 
-msgid "LANGUAGE (REGION)"
-msgstr "KIELI (ALUE)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "PELIN KÄYNNISTYKSEN SIIRTYMÄ"
 
@@ -1277,6 +1274,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Vähentää nykimistä kun siirrytään pelilistoihin järjestelmän valikosta, mutta kasvattaa käynnistysaikaa."
+
+msgid "LANGUAGE (REGION)"
+msgstr "KIELI (ALUE)"
 
 msgid "VIDEO OPTIONS"
 msgstr "VIDEOASETUKSET"

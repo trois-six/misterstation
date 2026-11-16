@@ -2014,9 +2014,6 @@ msgstr "ЭТА ФУНКЦИЯ ОТКЛЮЧЕНА ВО ВРЕМЯ СКАНИРО�
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ВВЕДИТЕ КОД ДЛЯ РАЗБЛОКИРОВКИ"
 
-msgid "LANGUAGE (REGION)"
-msgstr "ЯЗЫК (РЕГИОН)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "АНИМАЦИЯ ЗАПУСКА ИГРЫ"
 
@@ -2040,6 +2037,9 @@ msgstr "ПРЕДЗАГРУЗКА ЭЛЕМЕНТОВ ИНТЕРФЕЙСА"
 msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr "Уменьшает лаги в списке игр, увеличивает время загрузки"
+
+msgid "LANGUAGE (REGION)"
+msgstr "ЯЗЫК (РЕГИОН)"
 
 msgid "VIDEO OPTIONS"
 msgstr "НАСТРОЙКИ ВИДЕО"

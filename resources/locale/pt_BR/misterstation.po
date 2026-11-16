@@ -2017,9 +2017,6 @@ msgstr "ESTA FUNÇÃO ESTÁ DESATIVADA ENQUANTO O RASPADOR ESTÁ EM EXECUÇÃO"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INFORME AGORA O CÓDIGO PARA DESBLOQUEAR"
 
-msgid "LANGUAGE (REGION)"
-msgstr "IDIOMA (REGIÃO)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "ESTILO DE TRANSIÇÃO AO CARREGAR JOGO"
 
@@ -2044,6 +2041,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Reduz o tempo de acesso às listas de jogos à partir do sistema, aumenta o tempo de inicialização"
+
+msgid "LANGUAGE (REGION)"
+msgstr "IDIOMA (REGIÃO)"
 
 msgid "VIDEO OPTIONS"
 msgstr "OPÇÕES DE VÍDEO"

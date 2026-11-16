@@ -1531,9 +1531,6 @@ msgstr "CHỨC NĂNG NÀY BỊ VÔ HIỆU HÓA TRONG KHI TRÌNH LẤY DỮ LIỆ
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "NHẬP MÃ ĐỂ MỞ KHÓA"
 
-msgid "LANGUAGE (REGION)"
-msgstr "NGÔN NGỮ (VÙNG)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "CHUYỂN CẢNH CHẠY TRÒ CHƠI"
 
@@ -1558,6 +1555,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Giảm lag khi truy cập danh sách game từ menu hệ thống, có thể làm tăng thời gian khởi động hệ thống"
+
+msgid "LANGUAGE (REGION)"
+msgstr "NGÔN NGỮ (VÙNG)"
 
 msgid "VIDEO OPTIONS"
 msgstr "TÙY CHỌN VIDEO"

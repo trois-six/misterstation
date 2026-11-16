@@ -1734,9 +1734,6 @@ msgstr "الوظيفة معطلة حينما يكون الجالِب شغّال�
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "أدخل الكود الآن لكي للفتح"
 
-msgid "LANGUAGE (REGION)"
-msgstr "اللغة (المنطقة)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "انتقالات تشغيل لعبة"
 
@@ -1761,6 +1758,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "تخفيض التباطؤ خلال دخول قائمة الألعاب من قائمة النظام، يزيد مدة الإقلاع"
+
+msgid "LANGUAGE (REGION)"
+msgstr "اللغة (المنطقة)"
 
 msgid "VIDEO OPTIONS"
 msgstr "خيارات الفيديو"

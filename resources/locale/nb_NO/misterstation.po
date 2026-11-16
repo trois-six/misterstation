@@ -1529,9 +1529,6 @@ msgstr "DENNE FUNKSJONEN ER DEAKTIVERT MENS SKRAPEREN KJØRER"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "LEGG INN KODE NÅ FOR Å LÅSE OPP"
 
-msgid "LANGUAGE (REGION)"
-msgstr "SPRÅK (REGION)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "SPILLLANSERINGSOVERGANG"
 
@@ -1556,6 +1553,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Reduserer etterslep når du går inn i spilllister fra systemmenyen, øker oppstartstiden"
+
+msgid "LANGUAGE (REGION)"
+msgstr "SPRÅK (REGION)"
 
 msgid "VIDEO OPTIONS"
 msgstr "VIDEO-VALG"

@@ -1738,9 +1738,6 @@ msgstr "ACEASTĂ FUNCȚIE ESTE DEZACTIVATĂ CÂT TIMP SE PREIAU INFORMAȚII"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INTRODU CODUL PENTRU DEBLOCARE"
 
-msgid "LANGUAGE (REGION)"
-msgstr "LIMBĂ (REGIUNE)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "TRANZIȚIE LANSARE JOC"
 
@@ -1765,6 +1762,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Micșorează latența când se intră în listele de jocuri din meniul de sistem, dar mărește timpul de boot"
+
+msgid "LANGUAGE (REGION)"
+msgstr "LIMBĂ (REGIUNE)"
 
 msgid "VIDEO OPTIONS"
 msgstr "OPȚIUNI VIDEO"

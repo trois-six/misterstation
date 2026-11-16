@@ -395,6 +395,31 @@ impl MapFiles {
         Ok(path)
     }
 
+    /// The ids of the keyboards with a remap file (`config/kbd_<id>.map`),
+    /// sorted. One directory listing.
+    pub fn kbd_remap_ids(&self) -> io::Result<Vec<String>> {
+        let entries = match std::fs::read_dir(&self.config_dir) {
+            Ok(e) => e,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(Vec::new()),
+            Err(e) => return Err(e),
+        };
+        let mut ids = Vec::new();
+        for entry in entries {
+            let entry = entry?;
+            if let Some(id) = entry
+                .file_name()
+                .to_str()
+                .and_then(|n| n.strip_prefix("kbd_")?.strip_suffix(".map"))
+                .filter(|id| !id.is_empty())
+                && entry.file_type().is_ok_and(|t| t.is_file())
+            {
+                ids.push(id.to_owned());
+            }
+        }
+        ids.sort();
+        Ok(ids)
+    }
+
     /// Removes a keyboard remap ("Remap keyboard" cancelled with the
     /// clear key does the same).
     pub fn delete_kbd_remap(&self, id: &str) -> io::Result<bool> {

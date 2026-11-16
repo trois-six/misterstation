@@ -1190,4 +1190,22 @@ fn files_of_several_devices_are_listed_once() {
         lists[0].len()
     );
     assert!(files.devices_files(&[]).unwrap().is_empty());
+    // the keyboards with a remap
+    std::fs::write(
+        dir.path().join("config/kbd_1234_5678_0000abcd.map"),
+        [0u8; 256],
+    )
+    .unwrap();
+    std::fs::create_dir(dir.path().join("config/kbd_dir.map")).unwrap();
+    std::fs::write(dir.path().join("config/kbd_.map"), [0u8; 256]).unwrap();
+    assert_eq!(
+        files.kbd_remap_ids().unwrap(),
+        ["046d_c31c", "1234_5678_0000abcd"]
+    );
+    assert!(
+        MapFiles::new(&dir.path().join("none"))
+            .kbd_remap_ids()
+            .unwrap()
+            .is_empty()
+    );
 }

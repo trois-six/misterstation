@@ -1736,9 +1736,6 @@ msgstr "BİLGİ GETİRİCİ ÇALIŞIRKEN BU ÖZELLİK DEVRE DIŞIDIR"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "KİLİDİ AÇMAK İÇİN KODU GİRİN"
 
-msgid "LANGUAGE (REGION)"
-msgstr "DİL (BÖLGE)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "OYUN BAŞLATICI GEÇİŞİ"
 
@@ -1763,6 +1760,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Sistem menüsünden oyun listelerine girerken gecikmeyi azalt, açılış süresini uzatır"
+
+msgid "LANGUAGE (REGION)"
+msgstr "DİL (BÖLGE)"
 
 msgid "VIDEO OPTIONS"
 msgstr "VİDEO SEÇENEKLERİ"

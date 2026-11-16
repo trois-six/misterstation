@@ -1531,9 +1531,6 @@ msgstr "這項功能在搜刮器執行時是停用的"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "現在輸入代碼來解鎖"
 
-msgid "LANGUAGE (REGION)"
-msgstr "語言（地區）"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "遊戲啟動過場"
 
@@ -1556,6 +1553,9 @@ msgstr "於啟動期間預先載入 UI 元素"
 msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr "減少從遊戲平台選單進入遊戲清單時的卡頓，會增加啟動時間"
+
+msgid "LANGUAGE (REGION)"
+msgstr "語言（地區）"
 
 msgid "VIDEO OPTIONS"
 msgstr "影像選項"

@@ -1861,9 +1861,6 @@ msgstr ""
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr ""
 
-msgid "LANGUAGE (REGION)"
-msgstr ""
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr ""
 
@@ -1885,6 +1882,9 @@ msgstr ""
 
 msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
+msgstr ""
+
+msgid "LANGUAGE (REGION)"
 msgstr ""
 
 msgid "VIDEO OPTIONS"
@@ -3762,6 +3762,9 @@ msgid "FORGET '{}'?"
 msgstr ""
 
 msgid "NOT DEFINED"
+msgstr ""
+
+msgid "KEYBOARD {} (NOT CONNECTED)"
 msgstr ""
 
 msgid "UNREADABLE"

@@ -1500,9 +1500,6 @@ msgstr "THIS FUNCTION IS DISABLED WHILE THE SCRAPER IS RUNNING"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ENTER THE CODE NOW TO UNLOCK"
 
-msgid "LANGUAGE (REGION)"
-msgstr "LANGUAGE (REGION)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "GAME LAUNCH TRANSITION"
 
@@ -1524,6 +1521,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
+
+msgid "LANGUAGE (REGION)"
+msgstr "LANGUAGE (REGION)"
 
 msgid "VIDEO OPTIONS"
 msgstr "VIDEO OPTIONS"

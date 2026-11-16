@@ -1734,9 +1734,6 @@ msgstr "DENNA FUNKTION ÄR AVAKTIVERAD NÄR SKRAPAN ÄR IGÅNG"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ANGE KODEN NU FÖR ATT LÅSA UPP"
 
-msgid "LANGUAGE (REGION)"
-msgstr "SPRÅK (REGION)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "ÖVERGÅNG TILL SPELSTART"
 
@@ -1761,6 +1758,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Minskar fördröjningen vid inmatning av spellistor från systemmenyn, ökar starttiden"
+
+msgid "LANGUAGE (REGION)"
+msgstr "SPRÅK (REGION)"
 
 msgid "VIDEO OPTIONS"
 msgstr "VIDEO-ALTERNATIV"

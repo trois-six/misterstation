@@ -2012,9 +2012,6 @@ msgstr "QUESTA FUNZIONE È DISATTIVATA DURANTE L'ESECUZIONE DELLO SCRAPER"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INSERISCI IL CODICE PER LO SBLOCCO"
 
-msgid "LANGUAGE (REGION)"
-msgstr "LINGUA (REGIONE)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "TRANSIZIONE AVVIO DEL GIOCO"
 
@@ -2039,6 +2036,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Precarica tutti gli elementi dell'interfaccia e i giochi nei vari sistemi, riducendo i tempi di caricamento"
+
+msgid "LANGUAGE (REGION)"
+msgstr "LINGUA (REGIONE)"
 
 msgid "VIDEO OPTIONS"
 msgstr "OPZIONI VIDEO"

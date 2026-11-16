@@ -2017,9 +2017,6 @@ msgstr "CETTE FONCTION EST DÉSACTIVÉE LORSQU'UN SCRAPE EST EN COURS"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "SAISIR LE CODE DE DÉVERROUILLAGE"
 
-msgid "LANGUAGE (REGION)"
-msgstr "LANGUE (RÉGION)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "TRANSITION AU LANCEMENT D’UN JEU"
 
@@ -2044,6 +2041,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Réduit les saccades en entrant dans les listes de jeu, augmente le temps de démarrage"
+
+msgid "LANGUAGE (REGION)"
+msgstr "LANGUE (RÉGION)"
 
 msgid "VIDEO OPTIONS"
 msgstr "OPTIONS VIDÉO"
@@ -3966,6 +3966,9 @@ msgstr "OUBLIER '{}' ?"
 
 msgid "NOT DEFINED"
 msgstr "NON DÉFINI"
+
+msgid "KEYBOARD {} (NOT CONNECTED)"
+msgstr "CLAVIER {} (DÉCONNECTÉ)"
 
 msgid "UNREADABLE"
 msgstr "ILLISIBLE"

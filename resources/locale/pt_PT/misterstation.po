@@ -2016,9 +2016,6 @@ msgstr ""
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INTRODUZA O CÓDIGO PARA DESBLOQUEAR"
 
-msgid "LANGUAGE (REGION)"
-msgstr "IDIOMA (REGIÃO)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "TRANSIÇÃO DE INICIAR DO JOGO"
 
@@ -2043,6 +2040,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Reduz o tempo de acesso às listas de jogos a partir do sistema, aumenta o tempo de inicialização"
+
+msgid "LANGUAGE (REGION)"
+msgstr "IDIOMA (REGIÃO)"
 
 msgid "VIDEO OPTIONS"
 msgstr "DEFINIÇÕES DE VÍDEO"

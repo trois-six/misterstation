@@ -460,6 +460,79 @@ B: KEY=7 ff800000 7ff febeffdf f3cfffff ffffffff fffffffe
 ";
 
 #[test]
+fn remaps_of_keyboards_not_plugged_in_are_listed_and_edited() {
+    use crate::app::guis::mister::system_screen::test_util::{
+        back, labels as rows, press_button, select as choose, wait_for_menu,
+    };
+
+    let env = Env::new();
+    let f = Fixture::new();
+    // one keyboard plugged in (no remap), one remap of another keyboard
+    let proc_dir = f.dir.path().join("proc/bus/input");
+    fs::create_dir_all(&proc_dir).unwrap();
+    fs::write(proc_dir.join("devices"), PROC_DEVICES).unwrap();
+    let config = f.dir.path().join("media/fat/config");
+    let mut remap = [0u8; 256];
+    remap[58] = 29;
+    remap[1] = 41;
+    fs::write(config.join("kbd_04d9_0006.map"), remap).unwrap();
+    let mut backend = f.backend();
+    backend.keyboards = true;
+    backend.files.identities = vec![(
+        "event2".to_owned(),
+        DeviceIdentity {
+            bustype: 3,
+            vendor: 0x046d,
+            product: 0xc31c,
+            ..DeviceIdentity::default()
+        },
+    )];
+    open_with(backend);
+    pump_until(top_is::<LiveMenu<ControllersScreen>>);
+    let menu = top_menu();
+    assert_eq!(
+        labels(&menu)[2..],
+        [
+            "Logitech USB Keyboard",
+            "KEYBOARD 04D9_0006 (NOT CONNECTED)",
+            "BLUETOOTH SETTINGS"
+        ]
+    );
+    assert_eq!(value(&menu, "Logitech USB Keyboard"), "NOT REMAPPED");
+    assert_eq!(
+        value(&menu, "KEYBOARD 04D9_0006 (NOT CONNECTED)"),
+        "2 KEYS REMAPPED"
+    );
+
+    // its remap is edited like a connected keyboard's: cleared, the file goes
+    select(&menu, "KEYBOARD 04D9_0006 (NOT CONNECTED)");
+    env.press(KEY_A);
+    let gui = wait_for_menu("KEYBOARD REMAP");
+    assert_eq!(
+        rows(&gui),
+        ["ESCAPE", "CAPSLOCK", "REMAP A KEY", "CLEAR ALL REMAPS"]
+    );
+    choose(&env, &gui, "CLEAR ALL REMAPS");
+    press_button("YES");
+    back(&env);
+    pump_until(|| !config.join("kbd_04d9_0006.map").exists());
+    pump_until(|| {
+        top_is::<LiveMenu<ControllersScreen>>()
+            && !labels(&top_menu()).contains(&"KEYBOARD 04D9_0006 (NOT CONNECTED)".to_owned())
+    });
+
+    // without any device, the remaps are still listed
+    fs::write(config.join("kbd_04d9_0006.map"), remap).unwrap();
+    let files = MainFiles::new(Roots::under(f.dir.path()));
+    fs::remove_file(proc_dir.join("devices")).unwrap();
+    let survey = files.survey(&[], None, true);
+    assert_eq!(survey.keyboards.len(), 1);
+    assert!(!survey.keyboards[0].connected);
+    assert_eq!(survey.keyboards[0].id.as_deref(), Some("04d9_0006"));
+    assert!(files.survey(&[], None, false).keyboards.is_empty());
+}
+
+#[test]
 fn keyboard_remaps_are_edited_and_written_on_close() {
     use crate::app::guis::mister::system_screen::test_util::{
         back, labels as rows, press_button, select as choose, value as row_value, wait_for_menu,

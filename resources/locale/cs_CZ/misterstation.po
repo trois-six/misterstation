@@ -1533,9 +1533,6 @@ msgstr "TATO FUNKCE JE VYPNUTA, KDYŽ JE SPUŠTĚN VYHLEDÁVAČ"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ZADEJTE KÓD A ODEMKNĚTE"
 
-msgid "LANGUAGE (REGION)"
-msgstr "JAZYK (REGION)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "PŘECHOD PO SPUŠTĚNÍ HRY"
 
@@ -1559,6 +1556,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Snížení zpoždění při zadávání seznamů her ze systémové nabídky, prodloužení doby spouštění systému"
+
+msgid "LANGUAGE (REGION)"
+msgstr "JAZYK (REGION)"
 
 msgid "VIDEO OPTIONS"
 msgstr "NASTAVENÍ VIDEA"

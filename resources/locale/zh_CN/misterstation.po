@@ -2006,9 +2006,6 @@ msgstr "抓取器运行时此功能被禁用"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "请输入解锁密码"
 
-msgid "LANGUAGE (REGION)"
-msgstr "语言（地区）"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "游戏启动过渡动画"
 
@@ -2031,6 +2028,9 @@ msgstr "在启动时预加载UI元素"
 msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr "减少从系统菜单输入游戏列表时的延迟，增加启动时间"
+
+msgid "LANGUAGE (REGION)"
+msgstr "语言（地区）"
 
 msgid "VIDEO OPTIONS"
 msgstr "视频选项"

@@ -1735,9 +1735,6 @@ msgstr "FUNTIZO HAU DESGAITUTA DAGO SCRAPER-A MARTXAN DAGOEN BITARTENA"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "SARTU DESBLOKEATZEKO KODEA ORAIN"
 
-msgid "LANGUAGE (REGION)"
-msgstr "HIZKUNTZA (HERRIALDEA)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "JOKOA ABIARAZTERAKO TRANSIZIOA"
 
@@ -1762,6 +1759,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Atzerapena gutxitzen du joko listetara sartzean sistemako menutik, abiarazte denbora handitzen du."
+
+msgid "LANGUAGE (REGION)"
+msgstr "HIZKUNTZA (HERRIALDEA)"
 
 msgid "VIDEO OPTIONS"
 msgstr "BIDEO EZARPENAK"

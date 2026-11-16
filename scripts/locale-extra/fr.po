@@ -3638,3 +3638,7 @@ msgid ""
 msgstr ""
 "IMPOSSIBLE D'ENREGISTRER LES SERVEURS NTP :\n"
 "{}"
+
+# machine translation, to review
+msgid "KEYBOARD {} (NOT CONNECTED)"
+msgstr "CLAVIER {} (DÉCONNECTÉ)"

@@ -160,9 +160,24 @@ pub(crate) struct Keyboard {
     /// Where the remap is (Main's root, `config/`).
     pub files: Option<MapFiles>,
     pub error: Option<String>,
+    /// Plugged in; otherwise only its remap file is known (`name` is
+    /// empty).
+    pub connected: bool,
 }
 
 impl Keyboard {
+    /// The name shown: the device's, or the id for one not plugged in.
+    pub(crate) fn shown_name(&self) -> String {
+        if self.connected {
+            self.name.clone()
+        } else {
+            locale::fmt(
+                tr("KEYBOARD {} (NOT CONNECTED)"),
+                &[&self.id.as_deref().unwrap_or("").to_ascii_uppercase()],
+            )
+        }
+    }
+
     /// The state shown in the list.
     pub(crate) fn label(&self) -> String {
         let n = self.remap.remapped().count();
@@ -377,6 +392,11 @@ impl MainFiles {
             ..Survey::default()
         };
         if events.iter().all(Option::is_none) && offline.is_empty() && found_keyboards.is_empty() {
+            if keyboards {
+                // remaps of keyboards not plugged in: Main's root only
+                let files = MapFiles::new(&self.main_root());
+                survey.keyboards = offline_keyboards(&files, &[]);
+            }
             return survey;
         }
         let lookup = MainLookup::read(&self.roots);
@@ -448,6 +468,7 @@ impl MainFiles {
                         remap,
                         files: Some(lookup.files.clone()),
                         error,
+                        connected: true,
                     }
                 }
                 Err(e) => Keyboard {
@@ -456,12 +477,52 @@ impl MainFiles {
                     remap: KbdRemap::default(),
                     files: None,
                     error: Some(e.to_string()),
+                    connected: true,
                 },
             };
             survey.keyboards.push(keyboard);
         }
+        if keyboards {
+            let connected: Vec<String> = survey
+                .keyboards
+                .iter()
+                .filter_map(|k| k.id.clone())
+                .collect();
+            let more = offline_keyboards(&lookup.files, &connected);
+            survey.keyboards.extend(more);
+        }
         survey
     }
+}
+
+/// The keyboards with a remap file in `files` whose id is not in
+/// `connected`, with their remap (one listing of `config/`, one 256-byte
+/// read each).
+fn offline_keyboards(files: &MapFiles, connected: &[String]) -> Vec<Keyboard> {
+    let ids = match files.kbd_remap_ids() {
+        Ok(ids) => ids,
+        Err(e) => {
+            log::warn!("MiSTer: cannot list the keyboard remaps: {e}");
+            return Vec::new();
+        }
+    };
+    ids.into_iter()
+        .filter(|id| !connected.contains(id))
+        .map(|id| {
+            let (remap, error) = match files.load_kbd_remap(&id) {
+                Ok(r) => (r.unwrap_or_default(), None),
+                Err(e) => (KbdRemap::default(), Some(e.to_string())),
+            };
+            Keyboard {
+                name: String::new(),
+                id: Some(id),
+                remap,
+                files: Some(files.clone()),
+                error,
+                connected: false,
+            }
+        })
+        .collect()
 }
 
 /// The connected joysticks (the input manager's open devices).
@@ -661,7 +722,7 @@ impl Screen for ControllersScreen {
         }
         for (i, kb) in keyboards.into_iter().enumerate() {
             let ctx = self.ctx.clone();
-            let (name, label) = (kb.name.clone(), kb.label());
+            let (name, label) = (kb.shown_name(), kb.label());
             // an unreadable remap is not edited (saving would replace it)
             let editable = kb.id.is_some() && kb.files.is_some() && kb.error.is_none();
             let func: Option<Rc<dyn Fn()>> =
@@ -1004,7 +1065,7 @@ fn open_keyboard(ctx: &Rc<Ctx>, kb: &Keyboard) {
         saved: kb.remap,
         remap: kb.remap,
     }));
-    let (c, name) = (ctx.clone(), kb.name.clone());
+    let (c, name) = (ctx.clone(), kb.shown_name());
     let initial = kb.remap;
     Loaded::open_with(
         tr("KEYBOARD REMAP"),

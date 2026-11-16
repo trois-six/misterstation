@@ -1393,9 +1393,6 @@ msgstr "ΑΥΤΗ Η ΕΠΙΛΟΓΗ ΕΙΝΑΙ ΑΠΕΝΕΡΓΟΠΟΙΗΜΕΝΗ �
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "ΠΛΗΚΤΡΟΛΟΓΗΣΤΕ ΚΩΔΙΚΟ ΓΙΑ ΞΕΚΛΕΙΔΩΜΑ"
 
-msgid "LANGUAGE (REGION)"
-msgstr "ΓΛΩΣΣΑ (ΠΕΡΙΟΧΗ)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "ΜΕΤΑΒΑΣΗ ΕΚΚΙΝΗΣΗΣ ΠΑΙΧΝΙΔΙΟΥ"
 
@@ -1409,6 +1406,9 @@ msgid ""
 "Switches to short-press North for Savestates & long-press South button for Game Options"
 msgstr ""
 "Αντιστροφη βορειου πληκτρου (αποθηκευση σταδιων) & παρατεταμενο πατημα νοτιου (επιλογες παιχνιδιων)"
+
+msgid "LANGUAGE (REGION)"
+msgstr "ΓΛΩΣΣΑ (ΠΕΡΙΟΧΗ)"
 
 msgid "VIDEO OPTIONS"
 msgstr "ΕΠΙΛΟΓΕΣ ΒΙΝΤΕΟ"

@@ -2018,9 +2018,6 @@ msgstr "FUNCIÓN DESACTIVADA MIENTRAS LA BÚSQUEDA ESTÁ EN CURSO"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "INTRODUZCA EL CÓDIGO DE DESBLOQUEO"
 
-msgid "LANGUAGE (REGION)"
-msgstr "IDIOMA (REGIÓN)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "TRANSICIÓN AL INICIAR JUEGO"
 
@@ -2045,6 +2042,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Reduce el retraso al entrar en las listas de juegos desde el menú del sistema, aumenta el tiempo de arranque"
+
+msgid "LANGUAGE (REGION)"
+msgstr "IDIOMA (REGIÓN)"
 
 msgid "VIDEO OPTIONS"
 msgstr "OPCIONES DE VÍDEO"

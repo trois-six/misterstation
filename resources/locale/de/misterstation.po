@@ -2014,9 +2014,6 @@ msgstr "DIESE FUNKTION IST DEAKTIVIERT, WÄHREND DER SCRAPER LÄUFT"
 msgid "ENTER THE CODE NOW TO UNLOCK"
 msgstr "GEBEN SIE JETZT DEN CODE ZUM ENTSPERREN EIN"
 
-msgid "LANGUAGE (REGION)"
-msgstr "SPRACHE (REGION)"
-
 msgid "GAME LAUNCH TRANSITION"
 msgstr "ÜBERGANG BEI SPIELSTART"
 
@@ -2041,6 +2038,9 @@ msgid ""
 "Reduces lag when entering gamelists from the system menu, increases boot time"
 msgstr ""
 "Reduziert Verzögerungen bei der Eingabe von Spielelisten aus dem System-Menü, verlängert Boot-Zeit"
+
+msgid "LANGUAGE (REGION)"
+msgstr "SPRACHE (REGION)"
 
 msgid "VIDEO OPTIONS"
 msgstr "VIDEOEINSTELLUNGEN"
