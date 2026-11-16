@@ -210,6 +210,12 @@ pub struct GuiSaveState {
     /// Batocera's opening animation (sliding up, fading in), while it
     /// runs.
     opening: Option<AnimateTo>,
+    /// Batocera's mouse (I8): the panel under the pointer
+    /// (`mBackground.isMouseOver()`), the entry of the tile under it, the
+    /// entry pressed again (a click on the selected tile is OK).
+    background_hot: bool,
+    hot_item: Option<usize>,
+    pressed_item: Option<usize>,
 }
 
 /// Opens the picker of `game`; A launches the game from the selected
@@ -258,6 +264,9 @@ impl GuiSaveState {
             columns: (SLOTS * screen_proportion / CELL_PROPORTION).max(1.0),
             menu_shader: MenuFrameShader::from_menu_theme(),
             opening: None,
+            background_hot: false,
+            hot_item: None,
+            pressed_item: None,
         };
 
         // centerWindow: slides up from the bottom edge, fading in (with
@@ -514,6 +523,95 @@ impl GuiComponent for GuiSaveState {
 
     fn on_size_changed(&mut self) {
         self.layout();
+    }
+
+    /// Batocera's `GuiSaveState::hitTest` (I8): always hit, as a
+    /// full-screen GUI; the panel and the tile under the pointer
+    /// (Batocera's grid of states).
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        use crate::core::mouse::screen_rect;
+        hits.push_self();
+        crate::core::mouse::default_hit_test(self, x, y, parent_trans, hits);
+        let trans = *parent_trans * self.get_transform();
+        let valid = x != -1 && y != -1;
+        let background = trans * self.background.get_transform();
+        self.background_hot =
+            valid && screen_rect(&background, self.background.get_size()).contains(x, y);
+        let mut hot = None;
+        if valid {
+            for (i, tile) in self.tiles.iter().enumerate() {
+                let Some(item) = tile.item else {
+                    continue;
+                };
+                let mut t = trans;
+                t.translate(Vec3::new(
+                    self.grid_pos.x + column_x(i, self.tile_size),
+                    self.grid_pos.y,
+                    0.0,
+                ));
+                if screen_rect(&t, self.tile_size).contains(x, y) {
+                    hot = Some(item);
+                    break;
+                }
+            }
+        }
+        self.hot_item = hot;
+        true
+    }
+
+    /// Batocera's `GuiSaveState::onMouseClick`: a press outside the panel
+    /// closes it; on a tile, the grid's click (the tile is selected, a
+    /// click on the selected one launches the game from it).
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        use crate::core::mouse;
+        if button != 1 {
+            return Some(false);
+        }
+        if pressed {
+            if !self.background_hot {
+                self.close();
+                return Some(true);
+            }
+            self.pressed_item = None;
+            if let Some(item) = self.hot_item {
+                let cursor = self.model.borrow().cursor;
+                if item == cursor {
+                    self.pressed_item = Some(item);
+                } else {
+                    self.move_cursor(item as i32 - cursor as i32);
+                }
+            }
+            mouse::set_mouse_capture(self.id());
+        } else if mouse::has_mouse_capture(self.id()) {
+            mouse::release_mouse_capture();
+            if let Some(item) = self.pressed_item.take()
+                && self.hot_item == Some(item)
+            {
+                window::defer(|| crate::core::input_manager::send_mouse_click(1));
+            }
+        }
+        Some(true)
+    }
+
+    /// The grid's wheel: one state per notch.
+    fn on_mouse_wheel(&mut self, delta: i32) -> bool {
+        self.move_cursor(-delta);
+        true
+    }
+
+    /// Batocera's prompt action: BACK closes.
+    fn help_prompt_action(&mut self, button: &str) -> bool {
+        if button == input_config::button_back() {
+            self.close();
+            return true;
+        }
+        false
     }
 
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {

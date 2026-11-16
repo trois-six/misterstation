@@ -1168,6 +1168,30 @@ impl GuiComponent for GuiNetPlay {
         &mut self.base
     }
 
+    /// Batocera's `hitTest` (I8): always hit, as a full-screen GUI, so
+    /// that a click outside the lobby reaches it.
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &crate::core::math::Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        hits.push_self();
+        crate::core::mouse::default_hit_test(self, x, y, parent_trans, hits);
+        true
+    }
+
+    /// Batocera's `onMouseClick` (I8): a press outside the lobby closes
+    /// it.
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        if pressed && button == 1 && !self.menu.borrow().base().mouse_over {
+            window::remove_gui(self.id());
+            return Some(true);
+        }
+        Some(button == 1)
+    }
+
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         if config.is_mapped_to(input_config::button_back(), input) && input.value != 0 {
             // `delete this`

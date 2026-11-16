@@ -996,6 +996,30 @@ impl GuiComponent for GuiGameOptions {
         &mut self.base
     }
 
+    /// Batocera's `hitTest` (I8): always hit, as a full-screen GUI, so
+    /// that a click outside the menu reaches it.
+    fn hit_test(
+        &mut self,
+        x: i32,
+        y: i32,
+        parent_trans: &crate::core::math::Transform,
+        hits: &mut crate::core::mouse::HitTest,
+    ) -> bool {
+        hits.push_self();
+        crate::core::mouse::default_hit_test(self, x, y, parent_trans, hits);
+        true
+    }
+
+    /// Batocera's `onMouseClick` (I8): a press outside the menu closes
+    /// it.
+    fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
+        if pressed && button == 1 && !self.menu.borrow().base().mouse_over {
+            self.state.close();
+            return Some(true);
+        }
+        Some(button == 1)
+    }
+
     fn input(&mut self, config: &InputConfig, input: Input) -> bool {
         if (config.is_mapped_to(crate::core::input_config::button_back(), input)
             || config.is_mapped_to("select", input))
