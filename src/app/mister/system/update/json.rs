@@ -328,11 +328,12 @@ const MAX_DEPTH: usize = 256;
 /// or Main_MiSTer. Real documents take about 10 times their text
 /// (Distribution's `db.json`: 315 KB, 32 k values and keys, in 2026-11);
 /// the largest, the store, is 10 to 20 MB parsed on the DE10-Nano: the
-/// limit leaves them several times that.
+/// limit leaves them three times that and keeps a broken database far
+/// from the board's ~500 MB shared with Main_MiSTer.
 const MAX_PARSED_BYTES: usize = if cfg!(target_pointer_width = "64") {
-    512 << 20
+    256 << 20
 } else {
-    128 << 20
+    64 << 20
 };
 
 /// What one heap block costs besides its bytes (the allocator's header

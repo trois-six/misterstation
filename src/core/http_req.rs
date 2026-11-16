@@ -30,8 +30,11 @@
 //! file download never holds more than that buffer, and an in-memory body
 //! larger than [`HttpReqOptions::max_content_size`] (or
 //! [`DEFAULT_MAX_CONTENT_SIZE`] for a request without options) fails. A body
-//! streamed to a file stops past [`HttpReqOptions::max_file_size`], so an
-//! endless one cannot fill the card. Nothing is allocated or spawned until
+//! streamed to a file stops past [`HttpReqOptions::max_file_size`]: an
+//! endless one stops there (the default, [`DEFAULT_MAX_FILE_SIZE`], is the
+//! largest file FAT32 holds; a caller that knows what it downloads sets
+//! less, as the scraper's media and the web images do), and the partial
+//! file is removed. Nothing is allocated or spawned until
 //! a request is made.
 //!
 //! Usage:
