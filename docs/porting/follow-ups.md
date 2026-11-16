@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T21:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:00:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -62,7 +62,7 @@ sources:
 | Hypermax-Plus-PixN's video view shows the game's snapshot, its `md_video` (`<loops>3`, `<delay>0.5`) never starts within the sweep's capture time (official menu and menu core alike) | compare with Batocera's ES on a home with game videos |
 | MiSTer FPGA compositor: the background layer is unused (a theme's still full-screen background could be converted once to RGB565 in the free DDR region and scaled by the core) | detect a still, full-screen, bottom image in the display list and move it to the layer, with the same key technique |
 | MiSTer FPGA compositor under `direct_video=1`: Main offsets its framebuffer window by the direct-video borders, the video layer's placement does not | check on a direct-video setup; take the offsets from Main's registers if the core reports them |
-| MiSTerStation does not load its menu core itself (the study's install way: `load_core` when the official menu runs) | a setting naming the core's `.rbf`, loaded at startup and after each game when the official menu is detected |
+| Board test of the automatic menu core load (`misterstation-menu.rbf` next to the binary, [compositor notes](mister-fpga.md), "Loading the core" and "Automatic load (to run)"): tested on the PC with fakes only | on the DE10-Nano: **startup** (from the Scripts menu and `--boot`: one load, `menu core running`, `menu core detected`, state `0x07`); **return from a game** (`released`, the core loaded again, the video layer back); **exit state** (`--stop`: `ENABLE` cleared, the core stays loaded and works as the menu, F12 shows the OSD); **a corrupt file** (truncated, a text file: does Main quit as `main.cpp:65` says, the warning, no second attempt after the next game; a file Main cannot read: "Not Found", the official menu); **time added** (official menu's `CORENAME` to the first frame, with and without the file) |
 | `c_num::atoi` is glibc's `strtol` behavior; on the musl targets (DE10-Nano) C's `atoi` wraps on overflow instead of saturating | decide whether out-of-range values should follow musl on musl builds, as `c_num`'s strtod does |
 | The atomic writers (`write_file_atomic`, `mister::system::atomic`, the scraper's `write_file_replacing`, the updater's `replace_file` / `copy_synced`) still each build their own temporary file | a shared temporary-file helper if a later change touches them; only the folder sync is shared (F-X-2) |
 | Status components (battery, network, clock, date/time, web image) forward 8-10 GuiComponent methods each by hand (F-UI-5) | factor only if a delegation that shows the overridden methods stays readable; skipped in R3-B |

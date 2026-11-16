@@ -4,7 +4,7 @@ title: "FPGA acceleration on the DE10-Nano"
 description: "How MiSTerStation could replace the MiSTer menu core with its own core that composes layers at scanout and converts and scales video in the FPGA, what Main_MiSTer, the Template's sys framework and the MiSTer kernel allow, and the order of work."
 tags: [research, mister, fpga, de10-nano, video, ffmpeg, scaler, roadmap]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T21:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:00:00Z }
 sources:
   - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/7912f7693a2328ef5b53ac83be74d5c99b932a47", title: "Main_MiSTer at 7912f76 (user_io.cpp is_menu, fpga_io.cpp fpga_load_rbf, video.cpp video_fb_enable and FB_ADDR, shmem.cpp)" }
   - { id: template, resource: "https://github.com/MiSTer-devel/Template_MiSTer/tree/e901a9fa6548f4eb024619357b89d48be94fd9f8", title: "Template_MiSTer at e901a9f (sys/sys_top.v, sys/ascal.vhd, sys/sysmem.sv, sys/alsa.sv, sys/osd.v)" }
@@ -92,6 +92,11 @@ Two ways to install it, to decide after tests:
 |---|---|---|
 | Installed as `menu.rbf` | Main loads it everywhere the menu is loaded; no reload | update_all / Downloader overwrite `menu.rbf`; MiSTerStation must reinstall it after their updates |
 | Its own file, loaded with `load_core` when MiSTerStation sees `CORENAME` = `MENU` from the official core | Official updates untouched; the official menu stays the fallback | One extra core load (about a second) after each return to the menu |
+
+Chosen: its own file (§6), `misterstation-menu.rbf` next to the
+binary, loaded automatically whenever it is there (the owner's decision
+of 2026-11-16; [compositor notes](../porting/mister-fpga.md), "Loading
+the core"[^fpga-notes]).
 
 ## Keeping the input path
 
@@ -344,13 +349,14 @@ it.
 | 0 | Measurements on the DE10-Nano: per screen and per video, NEON code generation, the copy bandwidth of §3.5. Renderer part done (§3.1: NEON kernels and two cores, 1080p carousel 6.5 -> 14.6 frames per second); videos and the uncached copy remain | the board |
 | 1 | No FPGA: the cache of downscaled MPEG-2 videos, `lowres` decoding, the `get_buffer2` pool | step 0's numbers |
 | 2 | Prototype core: fork of Menu_MiSTer, video layer (YUV to RGB, bilinear scaling), UI layer from the Linux framebuffer, opacity, descriptor table; simulated with Verilator / GHDL, built with Quartus. Done: separate GPL repository (local, not published yet), descriptor ABI v1.0, Verilator testbench bit-exact against a C reference model under a randomized DDR model, timing met with Quartus 17.0.2. The first design (composition before `ascal`) failed on the board (2026-11-14); the second (composition after `ascal`, at the HDMI clock) passed the board test on 2026-11-15: no lines, the same UI at 1920x1080 and 960x540, checksum MATCH, no underrun, no audio drop | Quartus Prime Lite 17.0.2; `verilator`, `iverilog`, `ghdl` (installed) |
-| 3 | MiSTerStation side: a `mister-fpga` display backend writing the descriptors and video planes, falling back to today's path on the official menu core. Done and tested on the board (2026-11-15: NeoGeo home at 1080p from 115 % to about 60 % of one core, video in the layer, detection and release around a game): the ABI ported and checked against the C model, detection (status magic and a moving frame counter, at each screen acquisition), the UI layer (`FOLLOW_LFB`, opaque), `ENABLE` cleared before a core and at exit, and the FFmpeg player's pictures copied as 4:2:0 planes into a ring of 8 buffers and shown by the video layer under a transparent key the software renderer leaves with premultiplied alpha (what is drawn over the video stays drawn); the software path stays for screen and picture effects, tints, rotations, a second video. Not done: the background layer, the core's own loading by MiSTerStation. See the [compositor notes](../porting/mister-fpga.md)[^fpga-notes] | step 2 on the board |
+| 3 | MiSTerStation side: a `mister-fpga` display backend writing the descriptors and video planes, falling back to today's path on the official menu core. Done and tested on the board (2026-11-15: NeoGeo home at 1080p from 115 % to about 60 % of one core, video in the layer, detection and release around a game): the ABI ported and checked against the C model, detection (status magic and a moving frame counter, at each screen acquisition), the UI layer (`FOLLOW_LFB`, opaque), `ENABLE` cleared before a core and at exit, and the FFmpeg player's pictures copied as 4:2:0 planes into a ring of 8 buffers and shown by the video layer under a transparent key the software renderer leaves with premultiplied alpha (what is drawn over the video stays drawn); the software path stays for screen and picture effects, tints, rotations, a second video. Then (2026-11-16) the core's own loading: `misterstation-menu.rbf` next to the binary, `load_core` when a screen acquisition finds the official menu, Main's restart waited for on `CORENAME`, the screen taken again, a file that fails not loaded again until it changes; tested on the PC with fakes, board test pending. Not done: the background layer. See the [compositor notes](../porting/mister-fpga.md)[^fpga-notes] | step 2 on the board |
 | 4 | Later, if the measurements ask for it: zero copy through ACP and a kernel driver | step 3's numbers |
 
 Open questions, as answered by step 2 (2026-11-14, board test 2026-11-15):
 
 * Install way of §2: the core as its own file, loaded by MiSTerStation
-  when it sees the official menu. Updates keep the official `menu.rbf`,
+  when it sees the official menu (done 2026-11-16, automatic whenever
+  the file is there). Updates keep the official `menu.rbf`,
   and analog or direct-video users keep a fallback (the core composes at
   the HDMI output only, its analog output shows the menu's noise); the
   cost is about a second of

@@ -4,7 +4,7 @@ title: MiSTerStation on MiSTer FPGA
 description: How MiSTerStation takes over the MiSTer Linux framebuffer, launches cores through MGL and /dev/MiSTer_cmd, and comes back when the user returns to the menu core.
 tags: [mister, fpga, framebuffer, mgl, launcher, es_systems]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T21:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:00:00Z }
 sources:
   - { id: main-input, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/input.cpp", title: "Main_MiSTer input.cpp (command FIFO, uinput, EVIOCGRAB, input_switch)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/master/video.cpp", title: "Main_MiSTer video.cpp (video_fb_enable, video_cmd, fb_write_module_params, video_chvt)" }
@@ -44,6 +44,7 @@ with the game. The code is in `src/app/mister/`. The porting notes are in
 | `resources/` | `/media/fat/misterstation/resources/` |
 | `resources/mister/es_systems.cfg` | `/media/fat/misterstation/.emulationstation/es_systems.cfg` |
 | `resources/mister/misterstation.sh` | `/media/fat/Scripts/misterstation.sh` |
+| MiSTerStation's menu core (optional, built from its own repository) | `/media/fat/misterstation/misterstation-menu.rbf` |
 
 `resources/mister/install.sh [--autostart]` does all of the above. It
 checks `MiSTer.ini` but never edits it. `--autostart` adds
@@ -178,13 +179,28 @@ everything.
 
 ## MiSTerStation's menu core (FPGA compositor)
 
-When MiSTerStation's own menu core runs in place of the official
-`menu.rbf` (a fork of the menu core that composes layers at the HDMI
-output, see the [FPGA acceleration study](research/mister-fpga-acceleration.md)),
-MiSTerStation finds it by itself each time it takes the screen: the
-core's status block in DDR, with a frame counter that moves. Nothing is
-to configure, and the official menu keeps working exactly as before
-(MiSTerStation then draws everything itself, as always).
+MiSTerStation's own menu core is a fork of the menu core that composes
+layers at the HDMI output (see the [FPGA acceleration study](research/mister-fpga-acceleration.md)).
+To use it, copy it as `misterstation-menu.rbf` into MiSTerStation's
+folder, next to the `misterstation` binary:
+`/media/fat/misterstation/misterstation-menu.rbf`. Nothing is to
+configure, whatever the resolution:
+
+* each time MiSTerStation takes the screen (at startup, back from a
+  game, F9 from Main's menu) on the official menu, it asks Main to load
+  that file (`load_core`), waits for Main to restart, and takes the
+  screen again: about a second more than without the core (estimated);
+* it finds the core by its status block in DDR, with a frame counter
+  that moves; the official `menu.rbf` is never replaced or written, so
+  the updaters keep it and it stays the fallback;
+* a file that does not bring the core up (a corrupt or older copy,
+  another core) is not loaded again until it is replaced: MiSTerStation
+  logs a warning and goes on with the official menu, drawing everything
+  itself as always. Without the file nothing changes.
+
+Do not copy a file you are not sure of: a bitstream that fails to
+configure the FPGA makes Main quit, as it would from its own menu, and
+the board must then be restarted.
 
 With the core:
 
@@ -199,7 +215,10 @@ With the core:
   time, is drawn by the CPU as before.
 
 Launching a game or quitting MiSTerStation turns the core's table off,
-so the core shows Main's framebuffer as the official menu does. The
+so the core shows Main's framebuffer as the official menu does; the core
+stays loaded after `misterstation.sh --stop` and works as the menu. A
+game returns to the official menu, from which MiSTerStation loads its
+core again. The
 details, differences and costs are in the [compositor notes](porting/mister-fpga.md)[^fpga-notes].
 
 ## Input
@@ -285,7 +304,7 @@ the pipe would otherwise be read as one line.
 | 4 | `runSystemCommand` | `Launcher::launch`: set up the inotify watch on `/tmp`, send `load_core <mgl>`, wait (20 s) for the next `CORENAME` write. Returns `Started { core }` |
 | 5 | (emulator runs) | `Launcher::wait_until_menu_and_clean`: `poll(2)` on inotify until `CORENAME` is `MENU`, then the MGL of step 2 is removed. No CPU use; the caller has freed textures in `deinit` |
 | 6 | `game-end` event | same |
-| 7 | `window->init()`, input and volume init | `FbOwner::acquire()` (F9, `fb_cmd1`, `KD_GRAPHICS`), recreate the platform, init |
+| 7 | `window->init()`, input and volume init | `FbOwner::acquire()` (F9, MiSTerStation's menu core loaded first when its file is there, `fb_cmd1`, `KD_GRAPHICS`), recreate the platform, init |
 | 8 | `playcount`, `lastplayed`, save point | same, when the core started |
 
 What happens on the MiSTer side:

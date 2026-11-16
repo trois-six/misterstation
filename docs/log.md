@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-16
+* **Update**: [MiSTer FPGA compositor notes](porting/mister-fpga.md) "Loading the core" (the owner's decision: MiSTerStation loads its menu core by itself whenever `misterstation-menu.rbf` is next to the binary; what Main does on a menu-core load, with Main_MiSTer's lines; the retry rule; leaving; cost) and "Automatic load (to run)"; [MiSTer guide](MISTER.md): where to put the core's file and what happens; [FPGA acceleration study](research/mister-fpga-acceleration.md) §2 and §6: the install way done; [follow-ups](porting/follow-ups.md): the "does not load its menu core itself" row closed, the board test of the automatic load added.
+
 ## 2026-11-15
 * **Update**: [MiSTer guide](MISTER.md) "Resolution and pixel layout", [FPGA acceleration study](research/mister-fpga-acceleration.md) §3.1 and [compositor notes](porting/mister-fpga.md): the default render size follows the menu core (the owner's decision): 1920x1080 with MiSTerStation's menu core, 960x540 on the official one; the core is detected before the framebuffer's size is set.
 * **Update**: [MiSTer guide](MISTER.md) theme speed and [follow-ups](porting/follow-ups.md): Alekfull-ARTFLIX, Hypermax-Plus-PixN and knulli measured again on the DE10-Nano after the fixes (the players icon as on the PC; Hypermax's system view 355 -> 199 ms per frame; knulli's screen changes 420-430 -> 85-105 ms, list scrolling 68 -> 10 ms); a flaky D-Bus test.

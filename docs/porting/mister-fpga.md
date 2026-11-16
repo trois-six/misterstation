@@ -1,15 +1,16 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation drives its own menu core's compositor on the DE10-Nano (descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board test and the theme sweep with the core found.
+description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board test and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T21:40:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (local repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
   - { id: design, resource: "https://github.com/trois-six/misterstation-menu/blob/34637b2/docs/design.md", title: "MiSTerStation menu core: design, board test of 2026-11-15, what step 3 needs" }
   - { id: study, resource: ../research/mister-fpga-acceleration.md, title: "FPGA acceleration on the DE10-Nano" }
+  - { id: main, resource: "https://github.com/MiSTer-devel/Main_MiSTer/tree/7912f7693a2328ef5b53ac83be74d5c99b932a47", title: "Main_MiSTer at 7912f76 (input.cpp load_core and the FIFO, fpga_io.cpp fpga_load_rbf and app_restart, main.cpp, user_io.cpp user_io_init and CORENAME, video.cpp video_init)" }
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/video.cpp", title: "Main_MiSTer video.cpp (video_cmd fb_cmd1 window, video_fb_enable)" }
   - { id: sweep, resource: ../es-reference.md, title: "Reference comparison, theme sweep (MiSTer pass, FPGA core pass)" }
   - { id: swscale, resource: "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz", title: "FFmpeg 9.0.2 libswscale (default YUV to RGB matrix)" }
@@ -35,6 +36,8 @@ pixels as before (see [Free when unused](#free-when-unused)).
 |---|---|
 | `compositor/abi.rs` | Port of `model/mst_abi.h` (addresses, offsets, bits, limits) and of the formulas of `model/mst_ref.c` MiSTerStation needs: descriptor packing (`mst_desc_pack` / `unpack`), `mst_scale_centered` / `mst_scale_nearest`, the three colour matrices, and the per-pixel formulas (blend, bilinear, YUV to RGB, source indices) the tests use[^model] |
 | `compositor/mod.rs` | Detection, the descriptor writer (sequence lock), the UI layer, the release |
+| `menu_core.rs` | The core's automatic load: its file, the decision after each probe, `load_core` and the wait for Main's restart, the failed-file record |
+| `framebuffer.rs` | `FbOwner::acquire`: shows the framebuffer, probes, and takes the screen again after a load |
 | `compositor/video.rs` | The video layer: the ring of buffers, Main's window, the mapping of the video's quad to output pixels, what the player and the decoder call, the end-of-frame table |
 | `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
@@ -90,6 +93,92 @@ the compositor: before a core is loaded (`release_for_core`), when Main's
 menu loaded a core (`FbEvent::CoreRunning`), and at exit (`shutdown`,
 before F12). The decoder threads may still hold the mapping until their
 sessions end; they write nothing once it is released.
+
+## Loading the core
+
+The owner's decision of 2026-11-16: MiSTerStation loads its menu core by
+itself whenever the core's file is there, whatever the resolution, with
+no setting. This is the install way the study chose (§2): the core has
+its own file, the official `menu.rbf` is never replaced or written, so
+the updaters keep it and it stays the fallback[^study]. The code is
+`src/app/mister/menu_core.rs`.
+
+**The file**: `misterstation-menu.rbf` in the binary's folder, that is
+`/media/fat/misterstation/misterstation-menu.rbf` on an installation
+made by `install.sh`. The binary's folder is MiSTerStation's install
+directory, where `resources/` is found too (ES looks for its resources
+next to the binary), so the core sits with the build it belongs to, a
+test build started with `MS_BIN` uses the core next to it, and the
+user puts it where the rest of MiSTerStation already is. Nothing is
+configured; without the file nothing changes.
+
+**When**: in `FbOwner::acquire`, after `compositor::probe` (startup, the
+return from a game, F9 from Main's menu), only on a MiSTer, on the menu
+core (`CORENAME` = `MENU`), when the probe found no running compositor:
+
+1. one `stat` of the file: absent (or not a file), the official menu as
+   today;
+2. not loaded when its last load failed and the file is the same (see
+   below), nor while a system update waits for the restart (Main would
+   cold-reset the board, as for a game);
+3. an inotify watch on `/tmp` (as the launcher's), `load_core <file>`
+   on `/dev/MiSTer_cmd`, then the wait for Main to restart: the next
+   `CORENAME` write. While Main has not read the command the wait goes
+   on (the launcher's rule, at most 300 s); once read, 10 s;
+4. the screen is taken again from the start: the new Main starts with
+   the framebuffer hidden, so MiSTerStation waits for Main to open its
+   keyboard, sends F9, lets the console mode land, and probes again. The
+   framebuffer's size is set after that probe, so the 1920x1080 default
+   of the core applies at once.
+
+What Main does on a menu-core load (Main_MiSTer `7912f76`)[^main]:
+
+* `input.cpp:6579-6582`: `load_core` of an `.rbf` calls
+  `fpga_load_rbf(path)`;
+* `fpga_io.cpp:428`: `OsdDisable()`; `:443`: an absolute path is used as
+  is (only the name `menu.rbf` is looked up in the storage folder);
+  `:445-453`: a file it cannot open shows "Not Found" on the OSD and
+  returns **without restarting**; `:474-498`: core reset, bridges off,
+  `socfpga_load`, bridges back on only when the configuration worked;
+  `:506`: `app_restart`, **also after a failed configuration**;
+* `fpga_io.cpp:620-647` `app_restart`: core reset, `input_switch(0)`,
+  `input_uinp_destroy()`, the offload thread stopped, then fork, `setsid`,
+  `execl` of a new Main with the core's path;
+* `main.cpp:65`: the new Main quits ("FPGA is uninitialized or
+  incompatible core loaded") when the FPGA is not ready, which is what
+  a bitstream that failed to configure leaves;
+* `user_io.cpp:1478` `user_io_init`: reads the core's name (`MENU` from
+  our core's `CONF_STR`, so `is_menu()`, `user_io.cpp:220`, is true and
+  Main treats it as the menu: `fb_terminal`, F9, the menu background);
+  `:1592` `video_init`, which ends with `video_fb_enable(0)`
+  (`video.cpp:4256`): **the framebuffer is hidden again**;
+  `:1833` and `:1840`: `SetUARTMode` twice, each writing `/tmp/CORENAME`
+  (`user_io.cpp:1263`);
+* `input.cpp:5451-5454`: the command FIFO is recreated by the new Main's
+  first input poll, after `CORENAME`.
+
+**Bounded, no retry loop**: a load whose core the next probe does not
+find marks the file as failed, identified by its device, inode, size and
+modification time; it is not loaded again until one of them changes (the
+user copies a new file), and MiSTerStation goes on with the menu core
+that runs, exactly as without the file. This covers Main not restarting
+("Not Found", an older Main), a core of another ABI major version (its
+status block is not ours: the software path on that core, as the
+detection does), and a core whose status block never moves. A file that
+starts another core than a menu core (`CORENAME` not `MENU`) is marked
+too and the official menu is loaded back at once (`load_core menu.rbf`,
+once the new Main reads its FIFO). An error before the command is
+written (Main not reading its FIFO) marks nothing: the next acquisition
+tries again. So there is at most one load per acquisition and one failed
+load per version of the file. The record lives in the process: a new
+MiSTerStation tries a failed file once more.
+
+**Leaving**: nothing unloads the core. `ENABLE` is cleared before a game
+and at exit (`release`), so after `misterstation.sh --stop` the core
+shows Main's framebuffer and menu exactly as the official menu. A game
+loads as before; returning from it, Main loads the official `menu.rbf`
+(`fpga_load_rbf("menu.rbf")`), whose stale status block the probe does
+not take, and the core is loaded again.
 
 ## UI layer
 
@@ -227,7 +316,8 @@ otherwise the picture is converted to RGBA and drawn as before:
   frame `frame_end` reads one thread-local `None`.
 * Official menu: at each screen acquisition one `open`, one 4 KiB mapping
   and nine word reads (plus up to five 20 ms waits with a stale status
-  block), then everything is closed. The player asks
+  block), then everything is closed; then one `stat` of the core's file
+  (absent: nothing more). The player asks
   `video_compositor()` (a thread-local `None`), the renderer never sees
   a key: the same code path and the same pixels as before.
 * Nothing allocated per frame: the ring is device memory (no RAM), the
@@ -241,6 +331,7 @@ otherwise the picture is converted to RGBA and drawn as before:
 | What | Cost |
 |---|---|
 | Detection, official menu | under 0.1 ms; 100 ms with a stale status block (once per acquisition) |
+| Automatic load (estimated, to measure) | after each return from a game and at startup: one core load, about a second per the study (reading the bitstream from the SD card, configuring the FPGA, Main's restart), plus a second F9 and console-mode wait (about 0.5 s), plus the probe's 100 ms on the official menu's stale block; no memory kept, no thread, one inotify descriptor during the wait |
 | Core detected, no video | a 4 KiB mapping; per frame a mutex lock and a 256-byte comparison; no write |
 | A table | 64 uncached word writes, about 3 us |
 | Plane copy per picture (decoder thread, `/dev/mem` 98 MB/s measured) | 320x240: 115 KB, about 1.2 ms; 640x480: 460 KB, about 4.7 ms |
@@ -321,6 +412,34 @@ HDMI), with the menu core's `mstctl` (`tools/`) for reading the status:
 6. Clean up as in the core's board test (`mstctl clear`, official
    `menu.rbf`).
 
+### Automatic load (to run)
+
+With the core copied to `/media/fat/misterstation/misterstation-menu.rbf`
+and the official `menu.rbf` running:
+
+1. **Startup**: `misterstation.sh` from the Scripts menu (and `--boot`):
+   the log has `loading the menu core`, `menu core running` and `menu
+   core detected (output 1920x1080, framebuffer 1920x1080)`; the screen
+   shows MiSTerStation once, after the reload (Main's menu background is
+   seen for about a second in between); `mstctl status` state `0x07`.
+2. **Return from a game**: launch a game, come back (OSD core load of
+   the menu, or cold reset): `released`, then the same three lines; the
+   video layer works again.
+3. **Exit**: `misterstation.sh --stop`: state with `ENABLE` cleared, F12
+   shows the OSD, the core stays loaded and works as the menu (F9 shows
+   the console); a game launched from Main's own menu returns to the
+   official menu.
+4. **A corrupt file** (a truncated copy, then a text file renamed
+   `.rbf`): what Main does (a failed configuration makes it quit,
+   `main.cpp:65`, to be confirmed), the log's warning, no second
+   attempt after the next game while the file is unchanged; a file not
+   readable by Main (permissions): "Not Found" on the OSD, the warning,
+   MiSTerStation on the official menu.
+5. **Time added**: from the `CORENAME` write of the official menu to
+   MiSTerStation's first frame, with and without the file (the log's
+   timestamps, the webcam).
+6. Clean up: the file removed, the official `menu.rbf` loaded.
+
 ### Results (2026-11-15)
 
 Run with MiSTerStation `0.1.0-fdcada3` (FFmpeg build) and the menu core of
@@ -381,14 +500,16 @@ whole width), fixed by copying such pictures at their drawn size, see
 * Direct video (`direct_video=1`): Main offsets its window by the
   direct-video borders; the compositor composes at the HDMI output only,
   and the placement does not model those offsets. Untested.
-* Loading the menu core itself (`load_core` when the official one runs,
-  the install way the study chose) is not part of this step.
+* The automatic load is not tested on the board yet (see the
+  [follow-ups](follow-ups.md)); a bitstream that fails to configure
+  leaves Main quitting (`main.cpp:65`), which MiSTerStation cannot undo.
 * The VLC player (not built for MiSTer) does not use the layer.
 
 [^abi]: MiSTerStation menu core: compositor descriptor ABI 1.0
 [^model]: MiSTerStation menu core: C reference model
 [^design]: MiSTerStation menu core: design
 [^study]: FPGA acceleration on the DE10-Nano
+[^main]: Main_MiSTer at 7912f76
 [^main-video]: Main_MiSTer video.cpp
 [^swscale]: FFmpeg 9.0.2 libswscale
 [^sweep]: Reference comparison, theme sweep
