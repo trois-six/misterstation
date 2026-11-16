@@ -11,7 +11,12 @@
 //!   `/health` route, the game menu shows a ZAPAROO group with WRITE AN
 //!   NFC TAG FOR THIS GAME; the game's path is sent with
 //!   `readers.write`, and Zaparoo writes it to the tag placed on the
-//!   reader. [`add_game_menu_entries`] adds the group.
+//!   reader. [`add_game_menu_entries`] adds the group. Without Zaparoo,
+//!   on a Batocera installation whose own NFC service runs
+//!   (`batocera-nfc`, its reader ready: `api_system::nfc_is_available`),
+//!   the same entry is in an NFC group and writes the path with
+//!   `batocera-nfc --write`, as Batocera's `GuiGameOptions` does; the
+//!   service's on-connect scripts launch the game when the tag is read.
 //! * **Launching from a tag**: Zaparoo Core does it itself. On MiSTer it
 //!   uses its MiSTer platform: it writes an MGL and sends `load_core` to
 //!   `/dev/MiSTer_cmd`, the path MiSTerStation's own launches take
@@ -44,13 +49,14 @@ use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use crate::app::api_system;
 use crate::app::file_data::{FileDataRef, FileType};
 use crate::app::guis::gui_loading::GuiLoading;
 use crate::app::scrapers::rapid_json::{Document, Value};
 use crate::app::services::{http_server, json};
 use crate::core::components::menu_component::MenuComponent;
 use crate::core::gui_component;
-use crate::core::guis::gui_msg_box::GuiMsgBox;
+use crate::core::guis::gui_msg_box::{GuiMsgBox, GuiMsgBoxIcon};
 use crate::core::locale::{self, tr};
 use crate::core::window;
 
@@ -200,20 +206,56 @@ pub fn write_tag(port: u16, text: &str) -> Result<(), WriteError> {
     }
 }
 
-/// The game menu's ZAPAROO group (`GuiGameOptions`), when Zaparoo runs
-/// and `game` is a game: WRITE AN NFC TAG FOR THIS GAME explains, then
-/// writes the game's path while PLACE A TAG ON THE WRITER... shows.
+/// What writes the game's tag.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TagWriter {
+    /// Zaparoo Core (`hasZaparoo`).
+    Zaparoo,
+    /// Batocera's own NFC service, `batocera-nfc` (on a Batocera
+    /// installation, its script installed and its reader ready).
+    BatoceraNfc,
+}
+
+/// The writer the game menu offers: Zaparoo when it answers, else
+/// Batocera's NFC service on a Batocera installation
+/// (`isScriptingSupported(NFC) && nfc_is_available()`), else none.
+pub fn tag_writer() -> Option<TagWriter> {
+    if is_available() {
+        Some(TagWriter::Zaparoo)
+    } else if crate::core::installation::is_batocera() && api_system::nfc_is_available() {
+        Some(TagWriter::BatoceraNfc)
+    } else {
+        None
+    }
+}
+
+/// The game menu's ZAPAROO (or, with Batocera's NFC service, NFC) group
+/// (`GuiGameOptions`), when a writer is there and `game` is a game: WRITE
+/// AN NFC TAG FOR THIS GAME explains, then writes the game's path while
+/// PLACE A TAG ON THE WRITER... shows.
 pub fn add_game_menu_entries(menu: &Rc<RefCell<MenuComponent>>, game: &FileDataRef) {
-    if game.get_type() != FileType::Game || !is_available() {
+    if game.get_type() != FileType::Game {
         return;
     }
+    if let Some(writer) = tag_writer() {
+        add_writer_entries(menu, game, writer);
+    }
+}
+
+/// The group and its entry for `writer`.
+fn add_writer_entries(menu: &Rc<RefCell<MenuComponent>>, game: &FileDataRef, writer: TagWriter) {
     let game = game.clone();
     let mut menu = menu.borrow_mut();
-    menu.add_group(tr("ZAPAROO"), false, true);
+    // (Batocera's ZAPAROO is not translated, its NFC is)
+    let group = match writer {
+        TagWriter::Zaparoo => "ZAPAROO",
+        TagWriter::BatoceraNfc => tr("NFC"),
+    };
+    menu.add_group(group, false, true);
     menu.add_entry(
         tr("WRITE AN NFC TAG FOR THIS GAME"),
         false,
-        Some(Rc::new(move || confirm_write(&game))),
+        Some(Rc::new(move || confirm_write(&game, writer))),
         false,
         false,
         "",
@@ -222,7 +264,7 @@ pub fn add_game_menu_entries(menu: &Rc<RefCell<MenuComponent>>, game: &FileDataR
 }
 
 /// The explanation, then the write.
-fn confirm_write(game: &FileDataRef) {
+fn confirm_write(game: &FileDataRef, writer: TagWriter) {
     let path = game.get_full_path();
     let text = locale::fmt(
         tr(
@@ -233,7 +275,7 @@ fn confirm_write(game: &FileDataRef) {
     window::push_gui(gui_component::make(GuiMsgBox::new_ex(
         &text,
         tr("WRITE"),
-        Some(Rc::new(move || start_write(path.clone()))),
+        Some(Rc::new(move || start_write(path.clone(), writer))),
         tr("CANCEL"),
         None,
         "",
@@ -241,25 +283,40 @@ fn confirm_write(game: &FileDataRef) {
     )));
 }
 
-fn start_write(path: String) {
+/// Writes `path` with `writer` (Zaparoo's request, or `batocera-nfc
+/// --write`, which waits for the tag) behind the busy popup.
+fn start_write(path: String, writer: TagWriter) {
+    let write = api_system::runner::carry(move || match writer {
+        TagWriter::Zaparoo => write_tag(PORT, &path),
+        TagWriter::BatoceraNfc if api_system::nfc_write(&path) => Ok(()),
+        TagWriter::BatoceraNfc => Err(WriteError::Refused("batocera-nfc".to_owned())),
+    });
     window::push_gui(gui_component::make(GuiLoading::new(
         tr("PLACE A TAG ON THE WRITER..."),
-        move |_| write_tag(PORT, &path),
+        move |_| write(),
         Some(Box::new(|result: Result<(), WriteError>| {
-            let (text, button) = match result {
-                Ok(()) => (tr("THE TAG WAS WRITTEN SUCCESSFULLY"), tr("OK")),
-                Err(error) => {
-                    if error == WriteError::Unreachable {
-                        invalidate_cache();
-                    }
-                    (tr("AN ERROR OCCURRED"), tr("CLOSE"))
-                }
-            };
-            window::push_gui(gui_component::make(GuiMsgBox::new_ex(
-                text, button, None, "", None, "", None,
-            )));
+            window::push_gui(gui_component::make(result_box(result)));
         })),
     )));
+}
+
+/// The box saying how the write went (Batocera's information and error
+/// icons).
+fn result_box(result: Result<(), WriteError>) -> GuiMsgBox {
+    let (text, button, icon) = match result {
+        Ok(()) => (
+            tr("THE TAG WAS WRITTEN SUCCESSFULLY"),
+            tr("OK"),
+            GuiMsgBoxIcon::Information,
+        ),
+        Err(error) => {
+            if error == WriteError::Unreachable {
+                invalidate_cache();
+            }
+            (tr("AN ERROR OCCURRED"), tr("CLOSE"), GuiMsgBoxIcon::Error)
+        }
+    };
+    GuiMsgBox::new_with_icon(text, button, None, "", None, "", None, icon)
 }
 
 #[cfg(test)]

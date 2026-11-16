@@ -129,4 +129,20 @@ fn game_menu_entries() {
 
     invalidate_cache();
     assert!(!AVAILABLE.load(Ordering::Acquire));
+
+    // Batocera's NFC service: the same entry (under NFC)
+    let menu = gui_component::make(MenuComponent::new("Zelda"));
+    add_writer_entries(&menu, &zelda, TagWriter::BatoceraNfc);
+    assert_eq!(labels(&menu), ["WRITE AN NFC TAG FOR THIS GAME"]);
+}
+
+/// The result boxes have Batocera's information and error icons (the
+/// automatic choice gives none to the error's CLOSE box).
+#[test]
+fn write_results() {
+    let _fx = Fixture::new();
+    assert!(result_box(Ok(())).image().is_some());
+    let refused = result_box(Err(WriteError::Refused("batocera-nfc".to_owned())));
+    assert!(refused.image().is_some());
+    assert_eq!(refused.msg().borrow().text(), "AN ERROR OCCURRED");
 }

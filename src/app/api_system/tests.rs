@@ -35,6 +35,32 @@ fn suspend_asks_pm_is_supported() {
     assert!(!is_scripting_supported(ScriptId::Suspend));
 }
 
+/// Batocera's NFC: the script installed and its reader ready; a write
+/// waits for the script's answer, the path quoted for the shell.
+#[test]
+fn nfc_needs_the_script_and_a_ready_reader() {
+    reset();
+    assert!(!nfc_is_available());
+    set_executables(&["batocera-nfc"]);
+    assert!(!nfc_is_available());
+    super::runner::fake::add_files(&[NFC_RUNNING]);
+    assert!(nfc_is_available());
+    set_executables(&[]);
+    super::runner::fake::add_files(&[NFC_RUNNING]);
+    assert!(!nfc_is_available());
+
+    assert!(nfc_write("/userdata/roms/nes/it's.nes"));
+    set_code("batocera-nfc --write '/userdata/roms/nes/x.nes'", 1);
+    assert!(!nfc_write("/userdata/roms/nes/x.nes"));
+    assert_eq!(
+        take_commands(),
+        [
+            "batocera-nfc --write '/userdata/roms/nes/it'\\''s.nes'",
+            "batocera-nfc --write '/userdata/roms/nes/x.nes'",
+        ]
+    );
+}
+
 #[test]
 fn values_are_quoted_for_the_shell() {
     reset();

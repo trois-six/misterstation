@@ -1139,6 +1139,26 @@ pub fn detect_ev_key(device_path: &str) -> String {
         .unwrap_or_default()
 }
 
+// ---- NFC ---------------------------------------------------------------------
+
+/// The file `batocera-nfc` creates while its reader is ready.
+pub const NFC_RUNNING: &str = "/var/run/batocera-nfc.running";
+
+/// `isScriptingSupported(NFC) && nfc_is_available()`: `batocera-nfc` is
+/// installed and its service has a reader ready (the `simple_nfc` service
+/// of BATOCERA SERVICES runs it). Two `stat`s when the game menu opens.
+pub fn nfc_is_available() -> bool {
+    is_scripting_supported(ScriptId::Nfc) && runner::exists(NFC_RUNNING)
+}
+
+/// `nfc_write(game)`: `batocera-nfc --write <path>`, which waits up to
+/// 30 s for a tag on the reader and writes the path to it; whether it
+/// did. The service's own on-connect scripts launch the game when the
+/// tag is read later.
+pub fn nfc_write(game: &str) -> bool {
+    execute_script(&format!("batocera-nfc --write {}", shell_quote(game)))
+}
+
 // ---- external programs -------------------------------------------------------
 
 /// `launchControlcenter()`: Batocera's control center, waited for.
@@ -1376,6 +1396,14 @@ pub mod runner {
         pub fn set_executables(names: &[&str]) {
             with(&own(), |f| {
                 f.files = names.iter().map(|n| format!("/usr/bin/{n}")).collect();
+            });
+        }
+
+        /// Other files found (after [`set_executables`], which replaces
+        /// the list).
+        pub fn add_files(paths: &[&str]) {
+            with(&own(), |f| {
+                f.files.extend(paths.iter().map(|p| (*p).to_owned()));
             });
         }
 
