@@ -4,7 +4,7 @@ title: "Performance baseline (wave 6, phase A)"
 description: "The measurement harness of the wave 6 performance pass, how to run it, the per-screen baseline of MiSTerStation against the reference ES, and the ranked hot spots grouped for parallel work."
 tags: [performance, profiling, baseline, wave-6, de10-nano, harness]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:18:49Z }
 sources:
   - { id: es, resource: "https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d", title: "EmulationStation (RetroPie fork) at d9efd746, the reference build of target/es-reference" }
   - { id: roadmap, resource: /roadmap.md, title: "Roadmap — wave 6" }
@@ -126,6 +126,10 @@ a 1080p output.
   phase boundary with `callgrind_control` (deterministic up to the
   number of frames a phase gets, so compare `Ir` per frame), with the top
   functions per phase[^valgrind]. Waits are scaled by 4 (`--scale`).
+  The `perf-stats` clocks go through the C library's `clock_gettime`:
+  from 2026-11-09 to 2026-11-16 they used rustix's vDSO parser, which
+  faults under valgrind, and every harness binary crashed at start
+  under callgrind.
 
 Caveats:
 

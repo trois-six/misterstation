@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing, the frame elision and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-11T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:18:49Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -226,7 +226,10 @@ that cannot change is allowed; not in ES):
   changing its picture, the window put to sleep or woken, a toast or a
   progress card on screen, a running `AnimationController` (also while
   delayed) or Batocera `animate_to`, a video waiting for its delayed
-  start, opening or playing, an image loading asynchronously, a list
+  start, opening or playing (except one in MiSTer's FPGA video layer
+  under an unchanged frame, whose pictures reach the core without
+  frames: see the [compositor notes](mister-fpga.md#buffers-and-pictures)),
+  an image loading asynchronously, a list
   stepping on its own while a direction is held or fading its title
   overlay (`IList::list_update`: between two steps the screen is static
   for up to 500 ms).

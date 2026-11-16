@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:16:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:18:49Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -670,6 +670,7 @@ times are not; DE10-Nano estimates at 600 M instructions per second).
 | Allocation-free recency list | `gamelist-grid` / `list-idle` | 2,123 instructions per loop, 114 allocations | 462 instructions, 109 allocations | about 3 us and 5 allocations per frame |
 | SVGs not rasterized at their own size (phase B) | `huge-startup` (30 systems, 640x360, callgrind to the first frame) | 2,657.6 M instructions, 1,425.5 M on the main thread (`SystemView::populate` 1,125.6 M, `rasterize_svg` 1,145.4 M in all); 234 opens | 1,781.0 M, 550.0 M on the main thread (`SystemView::populate` 242.7 M); 231 opens; 44 screenshots of 11 scenarios pixel-identical, logs identical | about 1.45 s of CPU and of the serial path to the first frame with 30 systems; about 60 transient 0.8 MB rasters no longer allocated |
 | Bundled font files mapped | `menu` | light font read 8 times (32 KB each) | mapped once | a few file reads per menu |
+| Glyph map hashed with `FxHasher` (2026-11-16 performance review, PERF-9) | `system-scroll` hold (callgrind) | glyph lookup about 152 instructions (SipHash about 91 of them) | about 57 instructions, hash included | 95 fewer instructions per character of each text built (the 11-09 profile found 2 % of the menu openings' frames in that hash) |
 
 Rendered frames are unchanged: every harness screenshot of the five
 scenarios matches the same step of a run before the change, except for

@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:18:49Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1027,6 +1027,35 @@ Not changed: the `GL_LINEAR` logos (20 ms of CPU per 1080p carousel
 frame over both threads) and the copy to the framebuffer (13 ms: the
 write-combined memory takes 760 MB/s from one core and less from two).
 
+#### NEON without target-feature
+
+rustc 1.100 warns that `-C target-feature=+neon` names an unstable
+feature on 32-bit ARM and "will become a hard error". The stable
+alternatives were checked on 2026-11-16: `#[target_feature(enable =
+"neon")]` is unstable on 32-bit ARM as well (E0658), and the
+`thumbv7neon-unknown-linux-musleabihf` target is tier 3 (no prebuilt
+standard library, nightly `build-std`, and Thumb code). But
+`-C target-cpu=cortex-a9` alone now enables NEON: LLVM emits
+`.fpu neon-fp16` and vectorizes as with `+neon`, and `asm!` accepts the
+`q` registers. The flag was dropped; `cfg(neon_asm)` moved to
+`.cargo/config.toml`. The armv7 test binary (`--profile profiling`,
+`mister-linux-update,music`) built from the same source with the old and
+the new flags:
+
+| Check | Old flags (`+neon`) | New flags (`target-cpu` only) |
+|---|---|---|
+| `.text`, `.rodata` | 0x169addc, 0x197378 bytes | the same |
+| Functions, disassembly compared (addresses and literal pools aside) | 27,253 | 27,253, all identical (two local copies of `decode_error_kind` swap their numbered names) |
+| `bench_spans` system view, game list, Batocera list, grid (qemu-arm, ARM instructions per frame) | 20.82 M, 11.31 M, 25.55 M, 19.72 M | 20.83 M, 11.32 M, 25.54 M, 19.71 M |
+| `bench_static_frame`, `bench_triangles` | 491.1 k, 103.51 M | 493.2 k, 103.51 M |
+| rustc warnings "unstable feature specified" | 14 | 0 |
+
+The qemu counts of two builds of identical code differ by up to 0.5 %
+(run-to-run: allocation addresses and the random hash seeds). The worktrees
+of `.claude/worktrees/` sit inside the main checkout, whose
+`.cargo/config.toml` cargo merges too: a comparison there must set the
+flags with `RUSTFLAGS`, which replaces every configuration file's.
+
 ### Memory traffic: opaque videos, alpha runs, flat texels, hidden layers, layer cache
 
 The owner's cabinet theme (NeoGeo, Batocera dialect) lagged at
@@ -1065,7 +1094,11 @@ bit:
   opaque, or mixed (built from the texels once; dropped with the mip
   levels when they change; at most one run per 16 texels on average, else
   none: a sixteenth of the texels' memory at most, counted in `MaxVRAM`
-  with the texture). The nearest loop of a clamped texture's base level
+  with the texture). Texels that do not qualify are remembered with
+  their version and not scanned again until they change (before the
+  2026-11-16 performance review, PERF-4, every frame drawing them
+  scanned and allocated again: about 4 scans and 24 allocations per
+  carbon carousel frame). The nearest loop of a clamped texture's base level
   maps a texel row's runs to pixel spans (the columns are monotonic: two
   binary searches per run): a transparent span is neither gathered nor
   touched (`mix` by 0 is the destination), an opaque one is copied when
@@ -1328,7 +1361,8 @@ premultiplied by that alpha. `Blitter::passes_alpha` (32 bpp
 `XRGB8888`, copied as is) tells the compositor that this byte reaches
 the framebuffer. A key that appears, moves, changes color or goes marks
 its bounds dirty. Without a key nothing changes: the frame's top byte is
-`0xFF` as before. Details in the [compositor notes](mister-fpga.md).
+`0xFF` as before. The second pass's buffers are freed after 4 rendered
+frames without a key, as the layer cache (`layer_cache::IDLE_FRAMES`). Details in the [compositor notes](mister-fpga.md).
 
 ## Desktop window
 

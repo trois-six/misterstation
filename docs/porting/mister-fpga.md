@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board test and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:18:49Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -271,10 +271,25 @@ copies into the uncached mapping stay aligned), Y then U then V.
   the ring's end.
 * Each picture waits for a free buffer at most 200 ms (the core frees one
   per frame), then is converted to RGBA for the texture as before.
+* The copies into the ring (`DeviceMap::copy_from`) store 64 bytes at a
+  time with the renderer's NEON copy kernel (`copy_to_device`), each
+  store at the 16-byte alignment of the destination row; the C
+  library's `memcpy` used before aligned its loads instead, so with
+  FFmpeg's planes 8 bytes off a 16-byte boundary every 16-byte store
+  straddled two blocks of the uncached memory (2026-11-16 performance
+  review, PERF-3; the bus gain is to measure on the board).
 * The UI thread shows the due picture (same pacing as before) by
   updating the layer's bases and size; the picture it replaces retires
   with the next table and is reused once the status block's applied
-  sequence reached that table. Pictures skipped by the pacing, dropped at
+  sequence reached that table. Once the key is drawn and nothing else
+  on the screen changes, the player does this from its update
+  (`VideoPlayer::needs_frame`): the picture goes to the core placed
+  where the last rendered frame drew the video
+  (`Compositor::publish_unrendered`), and no frame is asked for, so
+  frame elision skips the frames that would only record and compare an
+  unchanged display list (PERF-7). A fade, subtitles, the end of the
+  media, a picture back on the software path, or the last frame not
+  having placed the video ask for frames as before. Pictures skipped by the pacing, dropped at
   a loop or left in the queue of a stopped session free their buffer at
   once (never published).
 * One player at a time holds the layer (`claim_video`); another video
@@ -350,7 +365,9 @@ otherwise the picture is converted to RGBA and drawn as before:
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
   key, 4 bytes per pixel, plus one pixel per column left of it,
-  allocated at the first key repaint) and builds no alpha runs, the
+  allocated at the first key repaint, freed after 4 rendered frames
+  without a key: up to 8 MB at 1920x1080 kept for good before, PERF-5)
+  and builds no alpha runs, the
   scaled-picture scratch (at most 512 KiB plus libswscale's tail) only
   exists for pictures that do not fit a buffer.
 
@@ -362,7 +379,8 @@ otherwise the picture is converted to RGBA and drawn as before:
 | Automatic load (estimated, to measure) | after each return from a game and at startup: one core load, about a second per the study (reading the bitstream from the SD card, configuring the FPGA, Main's restart), plus a second F9 and console-mode wait (about 0.5 s), plus the probe's 100 ms on the official menu's stale block; no memory kept, no thread, one inotify descriptor during the wait |
 | Core detected, no video | a 4 KiB mapping; per frame a mutex lock and a 256-byte comparison; no write |
 | A table | 64 uncached word writes, about 3 us |
-| Plane copy per picture (decoder thread, `/dev/mem` 98 MB/s measured) | 320x240: 115 KB, about 1.2 ms; 640x480: 460 KB, about 4.7 ms |
+| Plane copy per picture (decoder thread, `/dev/mem` 98 MB/s measured with `memcpy`) | 320x240: 115 KB, about 1.2 ms; 640x480: 460 KB, about 4.7 ms (before the aligned NEON stores: to measure again) |
+| Frames while a video plays in the layer | none rendered while nothing else changes (one every 250 ms, frame elision's safety): each skipped loop saves recording and comparing the display list (about 0.1-0.3 ms for a video view's list, est.) |
 | Saved per picture | the RGBA conversion (libswscale, about 2-3 ms per 320x240 picture on the A9, more when scaling), the texture upload, and the redraw of the video's box (at 1080p on the NeoGeo home about 22 ms of the 40 ms frame went to image drawing, mostly the video's 914x674 box) |
 | Key repaint | two passes over the repainted part of the key, only when it changes (fade-in: about 0.5 s) |
 | FPGA DDR traffic | 960x540 UI x2 + 640x360 video window: about 145 MB/s at 1080p60 (the design's measurement)[^design] |
