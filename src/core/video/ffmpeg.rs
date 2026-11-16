@@ -1031,7 +1031,22 @@ mod tests {
         assert!(c.is_paused() && !c.is_playing());
         let (paused, clock, _) = player(&c);
         assert!(paused);
-        std::thread::sleep(Duration::from_millis(100));
+        let media = |c: &VideoComponent| {
+            let p = c.player().as_any().downcast_ref::<VideoFfmpegComponent>();
+            p.and_then(|p| p.media.clone()).unwrap()
+        };
+        // the decoder fills its queue, then sleeps until a command (it
+        // used to wake every 50 ms)
+        let m = media(&c);
+        let deadline = Instant::now() + Duration::from_secs(10);
+        let mut queued = usize::MAX;
+        while m.queued() != queued && Instant::now() < deadline {
+            queued = m.queued();
+            std::thread::sleep(Duration::from_millis(30));
+        }
+        let before = m.wakeups();
+        std::thread::sleep(Duration::from_millis(120));
+        assert_eq!(m.wakeups(), before, "no wakeup while paused");
         // the clock stands still, the last picture is still drawn
         assert_eq!(player(&c).1, clock);
         c.update(16);

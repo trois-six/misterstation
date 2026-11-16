@@ -172,6 +172,9 @@ pub struct Session {
     cond: Condvar,
     quit: AtomicBool,
     epoch: Instant,
+    /// Tests: the decoder thread's returns from its waits for commands.
+    #[cfg(test)]
+    wakeups: std::sync::atomic::AtomicUsize,
 }
 
 /// The decoder threads not joined yet, each with its session (to stop a
@@ -208,6 +211,8 @@ impl Session {
             cond: Condvar::new(),
             quit: AtomicBool::new(false),
             epoch: Instant::now(),
+            #[cfg(test)]
+            wakeups: std::sync::atomic::AtomicUsize::new(0),
         });
         let s = session.clone();
         let path = path.to_owned();
@@ -423,6 +428,12 @@ impl Session {
         s.phase
     }
 
+    /// The decoder thread's returns from its waits for commands (tests).
+    #[cfg(test)]
+    pub fn wakeups(&self) -> usize {
+        self.wakeups.load(Ordering::Relaxed)
+    }
+
     /// Number of queued pictures (tests).
     #[cfg(test)]
     pub fn queued(&self) -> usize {
@@ -462,11 +473,11 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
             if let Some(p) = st.play.take() {
                 break p;
             }
-            st = s
-                .cond
-                .wait_timeout(st, Duration::from_millis(50))
-                .unwrap_or_else(PoisonError::into_inner)
-                .0;
+            // (`play` and `stop` notify: nothing to poll through the
+            // theme's start delay)
+            st = s.cond.wait(st).unwrap_or_else(PoisonError::into_inner);
+            #[cfg(test)]
+            s.wakeups.fetch_add(1, Ordering::Relaxed);
         }
     };
     let mut ring = play.ring;
@@ -523,11 +534,23 @@ fn run(s: &Session, path: &str, sidecar: Sidecar) {
                 if !ended && !blocked && sound_wanted {
                     break (st.out_size, st.effects, st.start_us, false, None);
                 }
-                st = s
-                    .cond
-                    .wait_timeout(st, Duration::from_millis(50))
-                    .unwrap_or_else(PoisonError::into_inner)
-                    .0;
+                // The sound's reader does not signal this condition: while
+                // it plays, the ring is looked at again every 50 ms. Every
+                // other change notifies (a command, a picture taken), so a
+                // paused (the ring paused too), ended or silent playback,
+                // or one waiting for room for its pictures, sleeps until
+                // one.
+                let polling = ring.is_some() && !ended && !blocked && st.paused_at.is_none();
+                st = if polling {
+                    s.cond
+                        .wait_timeout(st, Duration::from_millis(50))
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .0
+                } else {
+                    s.cond.wait(st).unwrap_or_else(PoisonError::into_inner)
+                };
+                #[cfg(test)]
+                s.wakeups.fetch_add(1, Ordering::Relaxed);
             }
         };
 
