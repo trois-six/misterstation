@@ -7,15 +7,16 @@
 //!   `linux/timezone`, then MiSTerStation's own clock follows
 //!   (`timezone::reload_local_time`, on the GUI thread).
 //! * Clock: the date, whether NTP synchronized it, SYNC CLOCK NOW (one SNTP
-//!   exchange), the RTC board's time and SAVE TIME TO THE RTC (offered
-//!   once the clock is synchronized).
+//!   exchange), NTP SERVERS (the `server` lines of `/etc/ntp.conf`, ntpd
+//!   restarted, kept after Linux updates), the RTC board's time and SAVE
+//!   TIME TO THE RTC (offered once the clock is synchronized).
 //! * MAC address (`open_mac_address`, also reachable from the network
 //!   menus): the current and the next boot's address, a random locally
 //!   administered one or one typed in; it applies at the next restart.
 //!
-//! Cost: nothing until opened; opening runs `adjtimex`, reads the RTC and
-//! finds the current zone (about 600 `stat`s on the root file system, in
-//! RAM) on the background worker. The pickers list directories of the
+//! Cost: nothing until opened; opening runs `adjtimex`, reads the RTC,
+//! `/etc/ntp.conf` (about 1 KB, RAM) and finds the current zone (about 600
+//! `stat`s on the root file system, in RAM) on the background worker. The pickers list directories of the
 //! root file system when opened.
 
 use std::sync::Arc;
@@ -24,6 +25,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::system_screen::{self, Loaded};
 use crate::app::guis::gui_settings::GuiSettings;
 use crate::app::mister::system::Roots;
+use crate::app::mister::system::services::{self, Host};
 use crate::app::mister::system::time::{self, ClockStatus};
 use crate::app::mister::system::timezone;
 use crate::app::mister::system::uboot::{self, Mac, MacStatus};
@@ -47,6 +49,8 @@ pub struct TimeState {
     /// `/etc/localtime` points to `linux/timezone`.
     pub linked: bool,
     pub clock: ClockStatus,
+    /// The servers of `/etc/ntp.conf`; `None` when it cannot be read.
+    pub ntp_servers: Option<Vec<String>>,
 }
 
 /// What the screens need from the system (a fake in tests).
@@ -61,6 +65,8 @@ pub trait TimeBackend: Send + Sync {
     /// Steps the clock from NTP; returns the correction in seconds.
     fn sync_now(&self) -> Result<f64, String>;
     fn save_to_rtc(&self) -> Result<(), String>;
+    /// Replaces the NTP servers (ntpd restarted, saved for Linux updates).
+    fn set_ntp_servers(&self, servers: &[String]) -> Result<(), String>;
     fn mac_status(&self) -> Result<MacStatus, String>;
     fn write_mac(&self, mac: Mac) -> Result<bool, String>;
 }
@@ -75,6 +81,7 @@ impl TimeBackend for SystemTime {
             zone: timezone::current_zone(&roots),
             linked: timezone::localtime_linked(&roots),
             clock: time::clock_status(&roots),
+            ntp_servers: services::ntp_servers(&roots).ok(),
         }
     }
 
@@ -100,6 +107,10 @@ impl TimeBackend for SystemTime {
 
     fn save_to_rtc(&self) -> Result<(), String> {
         time::save_to_rtc(&time::rtc_device(&Roots::system())).map_err(|e| e.to_string())
+    }
+
+    fn set_ntp_servers(&self, servers: &[String]) -> Result<(), String> {
+        services::set_ntp_servers(&Host::system(), servers).map_err(|e| e.to_string())
     }
 
     fn mac_status(&self) -> Result<MacStatus, String> {
@@ -146,6 +157,24 @@ pub fn sync_text(clock: &ClockStatus) -> String {
         tr("NTP STOPPED")
     };
     format!("{sync}, {ntp}")
+}
+
+/// The servers typed in the NTP SERVERS editor: names separated by
+/// spaces or commas. `Err` names the first invalid one (`ntpd` would not
+/// resolve it), or is empty when there is none at all.
+pub fn parse_ntp_servers(text: &str) -> Result<Vec<String>, String> {
+    let servers: Vec<String> = text
+        .split(|c: char| c.is_ascii_whitespace() || c == ',')
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect();
+    if servers.is_empty() {
+        return Err(String::new());
+    }
+    match servers.iter().find(|s| !services::valid_server_name(s)) {
+        Some(bad) => Err(bad.clone()),
+        None => Ok(servers),
+    }
 }
 
 /// A zone's label: `Buenos Aires` for `Argentina/Buenos_Aires`.
@@ -211,6 +240,7 @@ fn build(
             );
         });
     }
+    add_ntp_servers(s, backend, state.ntp_servers.as_deref(), screen);
     let rtc = match (state.clock.rtc_present, state.clock.rtc_time) {
         (false, _) => tr("NOT FITTED").to_owned(),
         (true, Some(t)) => local(t),
@@ -249,6 +279,59 @@ fn build(
     let backend = backend.clone();
     s.add_sub_menu(tr("MAC ADDRESS"), move || {
         open_mac_address_with(backend.clone())
+    });
+}
+
+/// NTP SERVERS: the servers ntpd uses, edited as one line.
+fn add_ntp_servers(
+    s: &mut GuiSettings,
+    backend: &Arc<dyn TimeBackend>,
+    servers: Option<&[String]>,
+    screen: &TimeScreen,
+) {
+    let Some(servers) = servers else {
+        system_screen::add_info(s, tr("NTP SERVERS"), tr("/ETC/NTP.CONF IS MISSING"), "");
+        return;
+    };
+    let current = servers.join(" ");
+    let backend = backend.clone();
+    let screen = screen.clone();
+    let description = if servers.is_empty() {
+        tr("NONE").to_owned()
+    } else {
+        servers.join(", ")
+    };
+    system_screen::add_action(s, tr("NTP SERVERS"), &description, "", move || {
+        let backend = backend.clone();
+        let screen = screen.clone();
+        let unchanged = current.clone();
+        system_screen::edit_text(tr("NTP SERVERS"), &current, move |text| {
+            let servers = match parse_ntp_servers(text) {
+                Ok(servers) => servers,
+                Err(bad) if bad.is_empty() => {
+                    system_screen::message(tr("ENTER AT LEAST ONE NTP SERVER"));
+                    return;
+                }
+                Err(bad) => {
+                    system_screen::message_fmt(tr("INVALID NTP SERVER:\n{}"), &bad);
+                    return;
+                }
+            };
+            if servers.join(" ") == unchanged {
+                return;
+            }
+            let backend = backend.clone();
+            screen.act(
+                tr("SAVING THE NTP SERVERS..."),
+                move || backend.set_ntp_servers(&servers),
+                |r| match r {
+                    Ok(()) => system_screen::toast(tr("NTP SERVERS SAVED")),
+                    Err(e) => {
+                        system_screen::message_fmt(tr("COULD NOT SAVE THE NTP SERVERS:\n{}"), &e)
+                    }
+                },
+            );
+        });
     });
 }
 
@@ -452,6 +535,7 @@ mod tests {
                 zone: None,
                 linked: true,
                 clock: clock(sync, rtc),
+                ntp_servers: Some(vec!["0.pool.ntp.org".into(), "1.pool.ntp.org".into()]),
             }),
             mac: Mutex::new(MacStatus {
                 current: Some(uboot::DEFAULT_MAC),
@@ -494,6 +578,14 @@ mod tests {
         }
         fn save_to_rtc(&self) -> Result<(), String> {
             self.calls.lock().unwrap().push("rtc".into());
+            Ok(())
+        }
+        fn set_ntp_servers(&self, servers: &[String]) -> Result<(), String> {
+            self.calls
+                .lock()
+                .unwrap()
+                .push(format!("ntp {}", servers.join(" ")));
+            self.state.lock().unwrap().ntp_servers = Some(servers.to_vec());
             Ok(())
         }
         fn mac_status(&self) -> Result<MacStatus, String> {
@@ -550,6 +642,78 @@ mod tests {
         select(&env, &gui, "SAVE TIME TO THE RTC");
         pump_until(|| f.calls.lock().unwrap().len() == 2);
         assert_eq!(*f.calls.lock().unwrap(), ["sync", "rtc"]);
+    }
+
+    #[test]
+    fn ntp_servers_are_typed_validated_and_saved() {
+        let env = Env::new();
+        let f = fake(true, false);
+        open_with(f.clone());
+        let gui = wait_for_menu("DATE & TIME");
+        assert_eq!(
+            row(&gui, "NTP SERVERS")[1],
+            "0.pool.ntp.org, 1.pool.ntp.org"
+        );
+
+        // a name ntpd cannot resolve is refused before anything runs
+        type_next("time.example.com bad_name");
+        select(&env, &gui, "NTP SERVERS");
+        assert_eq!(
+            top_message().as_deref(),
+            Some("INVALID NTP SERVER:\nbad_name")
+        );
+        press_button("OK");
+        // so is an empty list
+        type_next("  , ");
+        select(&env, &gui, "NTP SERVERS");
+        assert_eq!(
+            top_message().as_deref(),
+            Some("ENTER AT LEAST ONE NTP SERVER")
+        );
+        press_button("OK");
+        // the same servers change nothing
+        type_next("0.pool.ntp.org,1.pool.ntp.org");
+        select(&env, &gui, "NTP SERVERS");
+        assert!(f.calls.lock().unwrap().is_empty());
+
+        type_next("time.example.com, 192.168.1.1");
+        select(&env, &gui, "NTP SERVERS");
+        pump_until(|| row(&gui, "NTP SERVERS")[1] == "time.example.com, 192.168.1.1");
+        assert_eq!(
+            *f.calls.lock().unwrap(),
+            ["ntp time.example.com 192.168.1.1"]
+        );
+        // the editor starts from the servers, one line
+        assert_eq!(
+            editors().last().unwrap(),
+            &(
+                "NTP SERVERS".to_owned(),
+                "0.pool.ntp.org 1.pool.ntp.org".to_owned()
+            )
+        );
+    }
+
+    #[test]
+    fn without_ntp_conf_the_servers_are_not_editable() {
+        let env = Env::new();
+        let f = fake(true, false);
+        f.state.lock().unwrap().ntp_servers = None;
+        open_with(f.clone());
+        let gui = wait_for_menu("DATE & TIME");
+        assert_eq!(row(&gui, "NTP SERVERS")[1], "/ETC/NTP.CONF IS MISSING");
+        select(&env, &gui, "NTP SERVERS");
+        assert!(editors().is_empty());
+    }
+
+    #[test]
+    fn typed_ntp_servers() {
+        assert_eq!(
+            parse_ntp_servers(" a.org,b.org  10.0.0.1 "),
+            Ok(vec!["a.org".into(), "b.org".into(), "10.0.0.1".into()])
+        );
+        assert_eq!(parse_ntp_servers(""), Err(String::new()));
+        assert_eq!(parse_ntp_servers("a.org -b.org"), Err("-b.org".into()));
+        assert_eq!(parse_ntp_servers("a..org"), Err("a..org".into()));
     }
 
     #[test]
