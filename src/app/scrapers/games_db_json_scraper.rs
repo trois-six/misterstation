@@ -721,6 +721,19 @@ mod tests {
         test_api_url::set(None);
     }
 
+    /// The last request for games: the resource downloads `prepare` starts
+    /// are asynchronous, and one restarted by a search can land after the
+    /// game request on a loaded machine.
+    fn last_game_request(server: &TestServer) -> String {
+        server
+            .requests()
+            .iter()
+            .rev()
+            .find(|r| r.starts_with("/v1/Games"))
+            .unwrap()
+            .clone()
+    }
+
     #[test]
     fn request_urls() {
         let _home = home();
@@ -761,20 +774,20 @@ mod tests {
             "/roms/snes/a.sfc",
         );
         assert_eq!(
-            server.requests().last().unwrap(),
-            &format!("/v1/Games/ByGameID?apikey={KEY}&{FIELDS}&id=140%20%26")
+            last_game_request(&server),
+            format!("/v1/Games/ByGameID?apikey={KEY}&{FIELDS}&id=140%20%26")
         );
 
         // the override; no platform; a platform without id keeps an empty filter
         search(&server, "Zelda: Link", &[], "/roms/snes/a.sfc");
         assert_eq!(
-            server.requests().last().unwrap(),
-            &format!("/v1/Games/ByGameName?apikey={KEY}&{FIELDS}&name=Zelda%3A%20Link")
+            last_game_request(&server),
+            format!("/v1/Games/ByGameName?apikey={KEY}&{FIELDS}&name=Zelda%3A%20Link")
         );
         search(&server, "x", &[PlatformId::Scummvm], "/roms/snes/a.sfc");
         assert_eq!(
-            server.requests().last().unwrap(),
-            &format!("/v1/Games/ByGameName?apikey={KEY}&{FIELDS}&name=x&filter%5Bplatform%5D=")
+            last_game_request(&server),
+            format!("/v1/Games/ByGameName?apikey={KEY}&{FIELDS}&name=x&filter%5Bplatform%5D=")
         );
         test_api_url::set(None);
     }
