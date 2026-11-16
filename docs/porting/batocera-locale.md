@@ -4,7 +4,7 @@ title: Batocera UI translation, right-to-left layout and language switching
 description: How MiSTerStation translates its UI through gettext catalogs keyed on ES's English (re-keyed from Batocera's translations and completed with its own translations, under review, for ten languages), lays out Arabic and Hebrew right to left, and switches language from the LANGUAGE picker, with the costs and the differences from Batocera.
 tags: [batocera, locale, translation, gettext, rtl, bidi, fonts]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:16:00Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }

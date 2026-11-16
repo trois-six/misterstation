@@ -4,7 +4,7 @@ title: "Porting notes: MiSTer system integration foundations (src/app/mister/sys
 description: API, cost and Main_MiSTer behaviors reproduced by the foundations of the native MiSTer Linux system menus (worker, read-write root, atomic writer, system information, MiSTer.ini parser, network status), wave 1 of the system integration.
 tags: [porting, mister, system, mister-ini, network, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:16:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
