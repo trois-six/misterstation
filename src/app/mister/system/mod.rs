@@ -30,7 +30,7 @@
 //! * [`net`]: network status (interfaces, addresses, link state, gateway,
 //!   DNS) and a netlink listener for change events, opened only while a
 //!   network menu is open.
-//! * [`output`]: typed audio and video output settings of `MiSTer.ini`;
+//! * [`output`]: the file options of `MiSTer.ini` (filters, masks, presets);
 //!   [`ini`] also edits the file without reformatting it.
 //! * [`timezone`], [`uboot`] (MAC address), [`storage`] (drives, eject,
 //!   Main's storage switch), [`time`] (clock, NTP, RTC).

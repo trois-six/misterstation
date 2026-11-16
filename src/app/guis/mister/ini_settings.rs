@@ -39,7 +39,7 @@ use crate::app::mister::system::ini::{
     self, AltInis, IniDocument, IniError, IniFile, MAIN_SECTION, MenuOption, OptionGroup,
     ParseContext, VarType,
 };
-use crate::app::mister::system::output::{self, FileKind};
+use crate::app::mister::system::output::{self, FileKind, file_kind};
 use crate::app::mister::system::{Roots, main_root_dir};
 use crate::core::components::option_list_component::OptionListComponent;
 use crate::core::components::text_component::TextComponent;
@@ -108,7 +108,7 @@ pub const BOOT_OPTIONS: [&str; 5] = [
 pub const FRONTEND_OPTIONS: [&str; 2] = ["video_mode", "fb_size"];
 
 /// Named choices of the options that have them: (option, [(label, value)]).
-/// The values are Main's (`output.rs` types); the labels are translated
+/// The values are Main's (`cfg.cpp`, `video.cpp`); the labels are translated
 /// where shown (technical names have no catalog entry).
 pub const NAMED_CHOICES: &[(&str, &[(&str, &str)])] = &[
     (
@@ -169,20 +169,6 @@ pub const NAMED_CHOICES: &[(&str, &[(&str, &str)])] = &[
         ],
     ),
 ];
-
-/// The directory a file option picks from.
-pub fn file_kind(name: &str) -> Option<FileKind> {
-    Some(match name {
-        "vfilter_default"
-        | "vfilter_vertical_default"
-        | "vfilter_scanlines_default"
-        | "vfilter_interlace_default" => output::VfilterDefault::KIND,
-        "shmask_default" => output::ShmaskDefault::KIND,
-        "preset_default" => output::PresetDefault::KIND,
-        "afilter_default" => output::AfilterDefault::KIND,
-        _ => return None,
-    })
-}
 
 /// How an option is edited.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -1008,9 +994,6 @@ mod tests {
     use super::*;
     use crate::app::guis::gui_settings::test_util::{Env, KEY_RIGHT};
     use crate::app::guis::mister::system_screen::test_util::*;
-    use crate::app::mister::system::output::{
-        DirectVideo, HdmiLimited, Hdr, NtscMode, VrrMode, VscaleMode, VsyncAdjust,
-    };
 
     const INI: &str = "[MiSTer]\nvideo_mode=0         ; comment\nvsync_adjust=1\n;vrr_mode=0\n\n[SNES]\nvsync_adjust=2\n";
 
@@ -1130,19 +1113,23 @@ mod tests {
 
     #[test]
     fn named_choices_are_mains_values() {
-        let check = |name: &str, ok: &dyn Fn(u32) -> bool| {
+        // Main's values (cfg.cpp, video.cpp at afb917f), in its order
+        let values = |name: &str| -> Vec<&str> {
             let (_, choices) = NAMED_CHOICES.iter().find(|(n, _)| *n == name).unwrap();
-            for (_, v) in *choices {
-                assert!(ok(v.parse().unwrap()), "{name}={v}");
-            }
+            choices.iter().map(|(_, v)| *v).collect()
         };
-        check("vsync_adjust", &|v| VsyncAdjust::from_value(v).is_some());
-        check("vscale_mode", &|v| VscaleMode::from_value(v).is_some());
-        check("vrr_mode", &|v| VrrMode::from_value(v).is_some());
-        check("hdr", &|v| Hdr::from_value(v).is_some());
-        check("hdmi_limited", &|v| HdmiLimited::from_value(v).is_some());
-        check("ntsc_mode", &|v| NtscMode::from_value(v).is_some());
-        check("direct_video", &|v| DirectVideo::from_value(v).is_some());
+        assert_eq!(values("vsync_adjust"), ["0", "1", "2"]);
+        assert_eq!(values("vscale_mode"), ["0", "1", "2", "3", "4", "5"]);
+        assert_eq!(values("vrr_mode"), ["0", "1", "2", "3", "4"]);
+        assert_eq!(values("hdr"), ["0", "1", "2"]);
+        assert_eq!(values("hdmi_limited"), ["0", "1", "2"]);
+        assert_eq!(values("ntsc_mode"), ["0", "1", "2"]);
+        assert_eq!(values("direct_video"), ["0", "1", "2"]);
+        assert_eq!(values("dvi_mode"), ["0", "1"]);
+        assert_eq!(
+            values("vga_mode"),
+            ["rgb", "ypbpr", "svideo", "cvbs", "subcarrier"]
+        );
         // every named value is valid in the INI
         for (name, choices) in NAMED_CHOICES {
             for (_, v) in *choices {

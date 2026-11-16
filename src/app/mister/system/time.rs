@@ -19,10 +19,6 @@
 //! * [`save_to_rtc`]: "Save to RTC": `ioctl(RTC_SET_TIME)` on
 //!   `/dev/rtc0` in UTC, as `hwclock -wu`; no remount is needed (the
 //!   script's is not).
-//! * [`wait_for_plausible_clock`]: what the updater calls before HTTPS: it
-//!   sleeps on a `timerfd` with `TFD_TIMER_CANCEL_ON_SET`, which the
-//!   kernel wakes when the clock is stepped (ntpd's first sync), with a
-//!   timeout; no polling, `ntp.conf` is never rewritten.
 //!
 //! Cost: nothing until a menu calls these; the status is one `adjtimex`,
 //! a stat of `/dev/rtc0`, one `ioctl` and `ntpd`'s pid file (one scan of
@@ -31,12 +27,10 @@
 
 use std::io;
 use std::net::{SocketAddr, ToSocketAddrs, UdpSocket};
-use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use super::Roots;
-use super::worker::{Ready, Source, WorkerContext};
 
 /// The server `rtc.sh` queries.
 pub const NTP_SERVER: &str = "0.pool.ntp.org";
@@ -415,98 +409,6 @@ pub fn sync_now(server: &str, timeout: Duration) -> io::Result<f64> {
     Ok(offset)
 }
 
-/// A `timerfd` the kernel makes readable when the realtime clock is set
-/// (stepped), not when it advances (`TFD_TIMER_CANCEL_ON_SET` on an
-/// absolute timer in the far future).
-pub struct ClockSetWatch {
-    fd: OwnedFd,
-}
-
-impl ClockSetWatch {
-    pub fn open() -> io::Result<Self> {
-        use rustix::time::{TimerfdClockId, TimerfdFlags, timerfd_create};
-        let watch = Self {
-            fd: timerfd_create(
-                TimerfdClockId::Realtime,
-                TimerfdFlags::CLOEXEC | TimerfdFlags::NONBLOCK,
-            )?,
-        };
-        watch.arm()?;
-        Ok(watch)
-    }
-
-    fn arm(&self) -> io::Result<()> {
-        use rustix::time::{Itimerspec, TimerfdTimerFlags, Timespec, timerfd_settime};
-        let spec = Itimerspec {
-            it_interval: Timespec {
-                tv_sec: 0,
-                tv_nsec: 0,
-            },
-            it_value: Timespec {
-                tv_sec: i64::MAX,
-                tv_nsec: 0,
-            },
-        };
-        timerfd_settime(
-            &self.fd,
-            TimerfdTimerFlags::ABSTIME | TimerfdTimerFlags::CANCEL_ON_SET,
-            &spec,
-        )?;
-        Ok(())
-    }
-
-    /// The fd to poll for `POLLIN`.
-    pub fn fd(&self) -> BorrowedFd<'_> {
-        self.fd.as_fd()
-    }
-
-    /// After a wake-up: consumes the event (`ECANCELED`) and re-arms.
-    pub fn rearm(&self) -> io::Result<()> {
-        let mut buf = [0u8; 8];
-        let _ = rustix::io::read(&self.fd, &mut buf);
-        self.arm()
-    }
-}
-
-/// What [`wait_for_plausible_clock`] ended with.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ClockWait {
-    /// The clock is set (now or after a step).
-    Plausible,
-    TimedOut,
-    /// The worker is being stopped.
-    Stopped,
-}
-
-/// Waits, on a worker, until the clock is plausible (ntpd stepped it),
-/// at most `timeout`. Event-driven: sleeps on a [`ClockSetWatch`].
-pub fn wait_for_plausible_clock<T>(
-    ctx: &WorkerContext<T>,
-    timeout: Duration,
-) -> io::Result<ClockWait> {
-    if is_plausible(SystemTime::now()) {
-        return Ok(ClockWait::Plausible);
-    }
-    let watch = ClockSetWatch::open()?;
-    let deadline = Instant::now() + timeout;
-    loop {
-        // checked after arming, so a step in between is not missed
-        if is_plausible(SystemTime::now()) {
-            return Ok(ClockWait::Plausible);
-        }
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Ok(ClockWait::TimedOut);
-        }
-        let ms = left.as_millis().clamp(1, i32::MAX as u128) as i32;
-        match ctx.wait_timeout(&[Source::readable(watch.fd())], ms)? {
-            Ready::Stop => return Ok(ClockWait::Stopped),
-            Ready::Timeout => {}
-            Ready::Sources(_) => watch.rearm()?,
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -733,26 +635,5 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(e.kind(), io::ErrorKind::TimedOut);
-    }
-
-    #[test]
-    fn waits_on_clock_steps_only() {
-        let w = ClockSetWatch::open().unwrap();
-        assert!(!crate::core::sys::poll_in(w.fd(), 0).unwrap());
-        w.rearm().unwrap();
-        // the host's clock is set: no wait at all
-        let worker = super::super::worker::Worker::spawn("clock-test", None, |ctx| {
-            ctx.post(wait_for_plausible_clock(ctx, Duration::from_secs(1)).unwrap());
-        })
-        .unwrap();
-        let mut r = None;
-        for _ in 0..500 {
-            r = worker.take();
-            if r.is_some() {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(2));
-        }
-        assert_eq!(r, Some(ClockWait::Plausible));
     }
 }

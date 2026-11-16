@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "Porting notes: MiSTer system settings writers (MiSTer.ini, output settings, time zone, MAC address, storage, clock)"
-description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and typed output settings, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
+description: API, threads, costs and Main_MiSTer or Scripts behaviors of wave 2 of the MiSTer system integration, the settings writers that only touch the exFAT card (MiSTer.ini editor and its file pickers, time zone, u-boot.txt MAC address, drives and Main's storage switch, clock, NTP and RTC).
 tags: [porting, mister, system, mister-ini, timezone, storage, rtc, ntp, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T12:42:46Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -36,11 +36,11 @@ the `mister-system` feature, like the [foundations](mister-system.md)[^foundatio
 | File | Content |
 |---|---|
 | `ini.rs` (writer side) | `validate`, `IniDocument` (format-preserving editor), `IniFile` (open, conflict check, backup, atomic save), `MENU_OPTIONS` / `menu_options` (the study's option groups) |
-| `output.rs` | typed audio and video output settings of `MiSTer.ini` (`Setting`, `get`, `set`, `reset`, `VideoMode`, `list_files`) |
+| `output.rs` | the file options of `MiSTer.ini` (filters, shadow masks, presets, audio filters): `file_kind`, `list_files` |
 | `timezone.rs` | time zone lists, apply, current zone, C library reload |
 | `uboot.rs` | `u-boot.txt` editor and the MAC address |
 | `storage.rs` | drive list, `DriveMonitor`, eject, Main's SD/USB storage switch |
-| `time.rs` | clock status (`adjtimex`), RTC, "sync clock now" (SNTP), waiting for a set clock |
+| `time.rs` | clock status (`adjtimex`), RTC, "sync clock now" (SNTP) |
 
 # Cost
 
@@ -52,7 +52,6 @@ an API. Menus are expected to run the blocking calls on their
 |---|---|---|---|---|
 | `IniFile::open`, `IniDocument::*` | GUI or worker | no (one file read) | the INI (about 20 KB), held while the menu is open | none |
 | `IniFile::save` | worker | SD write | the INI again (conflict check) | only when modified: the backup and the INI, 2 atomic writes of about 20 KB |
-| `output::get/set/reset` | GUI | no | none (parsed INI / document in memory) | none (the document) |
 | `output::list_files` | worker | SD reads | one directory tree (filters: a few hundred entries) | none |
 | `timezone::regions/zones` | worker | no (rootfs in RAM) | directory listings | none |
 | `timezone::current_zone` | worker | no | one `stat` of `linux/timezone`; when it changed: about 1,800 `stat`s and 30 listings (RAM) and the few files of the same size | none |
@@ -66,7 +65,6 @@ an API. Menus are expected to run the blocking calls on their
 | `time::clock_status` | worker | no | `adjtimex`, a stat and an `ioctl` of `/dev/rtc0`, `ntpd`'s pid file and its `comm`, else one scan of `/proc` (about 100 `comm` reads, RAM) | none |
 | `time::sync_now` | worker | DNS + one UDP exchange, bounded by the timeout | none | none (the clock) |
 | `time::save_to_rtc` | worker | one `ioctl` | none | the RTC chip |
-| `time::wait_for_plausible_clock` | worker | sleeps on a `timerfd` | none | none |
 
 Memory: the INI document holds the file's lines (about 20 KB) while the
 INI menu is open; everything else is a few hundred bytes.
@@ -170,38 +168,36 @@ returns every other option of `INI_VARS`, in Main's order, so every
 option is reachable ("everything in MiSTerStation's UI"[^decisions]).
 `hdmi_audio_96k` is in both video output and audio, as in the study.
 
-# Typed output settings (`output.rs`)
+# File options (`output.rs`)
 
-Each setting is a type implementing `Setting` (`NAME`, `from_config`,
-`to_ini`); `get::<S>(&config)` reads what Main uses from a parsed INI,
-`set(&mut doc, section, &value)` writes it (validated), `reset::<S>(&mut
-doc, section)` unsets it.
+The audio and video options are read and written like every other INI
+option, through `ini`'s option table (`validate`, `IniDocument`,
+`MENU_OPTIONS`), which SYSTEM SETTINGS > VIDEO & AUDIO edits. `output.rs`
+keeps what the table has no notion of: where the file options pick
+from.
 
-| Group | Types |
-|---|---|
-| Choices (Main's numbers) | `VsyncAdjust`, `VscaleMode`, `VrrMode`, `Hdr`, `HdmiLimited`, `NtscMode`, `DirectVideo`, `DviMode` (`Auto` unsets), `VgaMode` (keyword; read from Main's resulting `ypbpr`, so an old `ypbpr=1` shows as YPbPr) |
-| On/off | `HdmiAudio96k`, `HdmiGameMode`, `CompositeSync`, `VgaScaler`, `VgaSog`, `ForcedScandoubler` |
-| Numbers | `VscaleBorder`, `RefreshMin`, `RefreshMax`, `VideoBrightness`, `VideoContrast`, `VideoSaturation`, `VideoHue`, `ShmaskModeDefault`, `HdrMaxNits`, `HdrAvgNits`, `VrrVesaFramerate` |
-| Files | `VfilterDefault`, `VfilterVerticalDefault`, `VfilterScanlinesDefault`, `VfilterInterlaceDefault`, `ShmaskDefault`, `PresetDefault`, `AfilterDefault`; `list_files(root, kind)` lists `Filters/`, `Shadow_Masks/`, `Presets/` (`.ini`), `Filters_Audio/`, `Gamma/` (`.txt`) up to 4 levels, without hidden entries and names Main could not read back (`Game & Watch.ini`) |
-| Video modes | `VideoModeSetting`, `VideoModeNtsc`, `VideoModePal` holding a `VideoMode`; `set_video_mode` refuses modes Main would reject or replace |
-| `video_gain_offset` | `VideoGainOffset([f32; 6])`, parsed as `video.cpp` does (numbers separated by spaces or commas, `sscanf("%f")`, missing ones default to `1, 0, 1, 0, 1, 0`) |
-
-`VideoMode::parse` is `parse_custom_video_mode`'s classification[^main-video]:
-tokens split on `,` with empty ones dropped (`strtok_r`), leading numbers
-read whole by `strtoul` (spaces before a number are skipped, after it
-they make the token a flag), a third token read by `strtod` after two
-numbers, then flags (`+hsync`, `-hsync`, `+vsync`, `-vsync`, `cvt`,
-`cvtrb`, `pr`, case-insensitive, the last one wins). One number is a
-preset (`VIDEO_MODE_PRESETS`, Main uses 0 past the table), three a
-calculated CVT mode, 9 or 11 a custom modeline, 21 or more raw values;
-anything else is `Invalid` (Main reports "Invalid video_mode" and uses its
-default). Changing `video_mode` also changes MiSTerStation's own
-framebuffer size, which `framebuffer.rs` already follows.
+* `file_kind(name)`: `vfilter_default`, `vfilter_vertical_default`,
+  `vfilter_scanlines_default`, `vfilter_interlace_default` pick from
+  `Filters/`, `shmask_default` from `Shadow_Masks/`, `preset_default`
+  from `Presets/` (`.ini`), `afilter_default` from `Filters_Audio/`
+  (`.txt` for the others; `Gamma/` has no INI option, only Main's OSD).
+* `list_files(root, kind)` lists a directory up to 4 levels, sorted
+  case-insensitively, without hidden entries and without the names Main
+  could not read back (`Game & Watch.ini`: `validate` refuses them).
 
 Filter values are relative to their directory under Main's root
 (`filters/` is `COEFF_DIR`)[^main-video][^main-audio]; the directories are
 spelled as the distribution installs them, which exFAT matches
 case-insensitively.
+
+An earlier typed layer (one Rust type per option, `VideoMode` and
+`VideoGainOffset` parsers) was superseded by the option table and
+removed (2026-11-16 review, DEAD-2): the table covers every option it
+had, `vfilter_interlace_default` and `vrr_vesa_framerate` in EXPERT.
+`video_mode` values are checked as Main's INI parser reads them (a
+string of at most 1,023 bytes), not as `parse_custom_video_mode`
+classifies them: a mode Main rejects makes it report "Invalid
+video_mode" and use its default mode, as when the line is typed by hand.
 
 # Time zone (`timezone.rs`)
 
@@ -336,20 +332,20 @@ case-insensitively.
   (`hwclock -wu`)[^rtc], refused while the clock is not plausible. No
   root remount: the script's is unnecessary (`/dev/rtc0` is a device on
   devtmpfs).
-* `wait_for_plausible_clock(ctx, timeout)`: for the updater, before
-  HTTPS. A `timerfd` armed far in the future with
+* The wait for a set clock before HTTPS is the updater's own
+  (`update/clock.rs`, see [the updater's notes](mister-system-update.md)):
+  a `timerfd` armed far in the future with
   `TFD_TIMER_ABSTIME | TFD_TIMER_CANCEL_ON_SET` becomes readable when the
-  clock is set (ntpd `-g` steps it at its first sync)[^timerfd]; the worker
-  sleeps on it and on its stop `eventfd`, with the timeout. Returns
-  `Plausible`, `TimedOut` or `Stopped`. `ntp.conf` is never rewritten
-  (the decision to keep NTP settings across Linux updates is wave 5's).
+  clock is set (ntpd `-g` steps it at its first sync)[^timerfd]. An
+  earlier copy here (`wait_for_plausible_clock`) had no caller and was
+  removed. `ntp.conf` is never rewritten by this module (the NTP servers
+  are edited in SERVICES, see [services](mister-system-services.md)).
 * `RtcTime::from_unix`/`to_unix`: `gmtime`/`timegm` without the C
   library (no `time_t` width issue on 32-bit musl), checked against
   chrono's proleptic Gregorian UTC (what `gmtime_r` computes). The
   structure itself is `core::sys::rtc::RtcTime`, read and written with
   the typed `RTC_RD_TIME` / `RTC_SET_TIME` wrappers; `adjtimex` is
-  `core::sys::time::adjtimex_read`; the clock-set `timerfd` and
-  `clock_settime` go through `rustix` (64-bit `time_t` on every target).
+  `core::sys::time::adjtimex_read`; `clock_settime` goes through `rustix` (64-bit `time_t` on every target).
 
 # Deviations and limitations
 
@@ -370,7 +366,7 @@ case-insensitively.
 
 # Tests
 
-41 unit tests (`cargo test`, and `scripts/test-arm.sh` under `qemu-arm`):
+35 unit tests (`cargo test`, and `scripts/test-arm.sh` under `qemu-arm`):
 
 * `tests/fixtures/mister-system/MiSTer_commented.ini`: the active settings
   of Main's shipped `MiSTer.ini` (afb917f) with comments written for the
@@ -391,9 +387,7 @@ case-insensitively.
   conflict detection, alternative INIs, a missing file's example
   (`exists`, `template`), unknown options listed apart from value
   errors;
-* output: every setting type read from a parsed INI and written back,
-  `video_mode` classification against `parse_custom_video_mode`'s rules,
-  `video_gain_offset`, the file pickers;
+* file options: the directory of each option and the file pickers;
 * u-boot: `himport_r` rules, editing that keeps every line, MAC
   validation, random addresses, status;
 * time zone: listings, names, apply, identification by content, the
@@ -404,7 +398,7 @@ case-insensitively.
   the host's real `/proc/self/mounts`, the monitor's worker;
 * time: `RtcTime` against chrono's UTC calendar over 1970 to 2100, the
   RTC ioctl numbers (in `core::sys::rtc`), `adjtimex` on the host, SNTP packets and an exchange with
-  a local UDP server (stray packet, timeout), the clock-set `timerfd`.
+  a local UDP server (stray packet, timeout).
 
 ## To check on a DE10-Nano
 
@@ -417,8 +411,7 @@ case-insensitively.
   screen taken back), including on a USB root.
 * `clock_settime` and `RTC_SET_TIME` on the board with the RTC add-on
   (DS1307/PCF8563/M41T80 drivers), and `RTC_RD_TIME` at boot.
-* That ntpd tolerates the step of `sync_now`, and that the `timerfd`
-  wakes when ntpd `-g` steps a 1970 clock.
+* That ntpd tolerates the step of `sync_now`.
 * That Main's core RTC (`localtime()`) follows a time zone change without
   a restart, and that MiSTerStation's dates follow after
   `reload_local_time` on musl.

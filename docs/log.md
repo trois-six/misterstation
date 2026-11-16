@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-16
+* **Update**: [MiSTer system settings notes](porting/mister-system-settings.md): the typed `MiSTer.ini` output settings layer removed (superseded by the option table, which covers every option it had; `output.rs` keeps the file pickers), and the unused `time::wait_for_plausible_clock` removed (the updater waits in `update/clock.rs`).
 * **Update**: [architecture](ARCHITECTURE.md) "Unsafe policy": the software renderer's two-thread frame (the job's `Sync`, the helper's pointer, the unborrowed texture reads) and its NEON row kernels (`renderer/software/simd.rs`) named among the places unsafe code is allowed, with why each is sound.
 * **Update**: [MiSTer FPGA compositor notes](porting/mister-fpga.md) "The key", "Buffers and pictures", "Free when unused" and [native backend notes](porting/backend-native.md) ("Alpha runs", "Video key"): the key's second pass drawn at the frame's coordinates (bit for bit the frame; the earlier moved pass let the video show through as single-pixel columns), off-frame rasterizations never build alpha runs, a picture no buffer holds stays on the software path (it used to overwrite the next buffers or abort past the ring).
 * **Update**: [MiSTer FPGA compositor notes](porting/mister-fpga.md) (sources, "ABI port and its checks") and [reference comparison](es-reference.md) (sources): the menu core's commits after its history was rewritten (`34637b2` is now `cb71861`, `ebc9281` is now `471761a`, same trees), the repository named private; the model fixture's header likewise.

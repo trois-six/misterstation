@@ -661,7 +661,7 @@ fn c_strto(s: &[u8]) -> (bool, u64, usize) {
 
 /// `strtoul(s, &end, 0)` with a 32-bit `unsigned long` (ARM): value and
 /// bytes consumed.
-pub(super) fn strtoul32(s: &[u8]) -> (u32, usize) {
+fn strtoul32(s: &[u8]) -> (u32, usize) {
     let (neg, mag, n) = c_strto(s);
     if n == 0 {
         return (0, 0);
