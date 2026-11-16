@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-13T12:00:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -283,9 +283,15 @@ replace it. The merged values are the ones Batocera has:
 
 Saving: ES and the port remove every entry of a changed file and append
 one. That entry holds the merged metadata, plus the elements and
-attributes the metadata does not hold of all the removed entries (each
-later entry's replacing the earlier one's of the same name,
-`merge_entry`), so nothing is lost and the duplicate is gone. Batocera
+attributes the metadata does not hold of all the removed entries (a
+later entry's elements of one name replacing all the earlier one's of
+that name, at the first one's place, and a `<scrap>` only its
+scraper's, matched by its `name` attribute: `merge_entry`), so nothing is
+lost and the duplicate is gone. Port bug fixed (Q-5, 2026-11-16): each
+later element replaced the first of its name only, so another program's
+repeated elements (`<x>1</x><x>2</x>`) lost one, and a later
+`<scrap name="ScreenScraper">` replaced an unknown scraper's
+`<scrap name="Foo">` (`merged_entries_keep_repeated_elements_and_other_scrapers`). Batocera
 bug not copied: Batocera removes only the last entry of the file and
 keeps the first, whose values come back at the next start over a change
 made since (a play count or a favorite reset, a genre cleared). The
@@ -607,7 +613,7 @@ Marked `// ES bug fixed:` in the code; the reference tests
 | `getNext` / `getPrev` on a system missing from `sSystemVector` | start from `end()` (undefined behavior) | start from the last / first system |
 | `deleteSystems` (`SystemData.cpp:439`[^es-systemdata]) | `sSystemVectorShuffled` is not cleared: after a reload, `getRandomSystem` returns destroyed systems (dangling pointers) until the round is over | cleared with the systems |
 | `getNext` / `getPrev` with no visible system (kid mode without kid games, favorites disabled: `goToStart` shows the first system anyway) | loop forever: L2 / R2 hang the UI | one round at most, then the same system |
-| `launchGame`: `%BASENAME%` (`FileData.cpp:296`[^es-filedata]) | the stem is inserted raw: a ROM named `$(reboot).zip` or ``a`reboot`.zip`` runs `reboot` when the command uses `%BASENAME%` (the MAME family, some ports) | `\`, `$`, `` ` `` and `"` are escaped with a backslash (`escape_basename`, security review S11, owner's decision): the same text bare and inside the `"%BASENAME%"` templates write, so command substitution is closed and names without these characters launch as before; no other quoting (ES quirk kept: templates add their own quotes, a bare `%BASENAME%` is still split into words). The `game-start` event keeps the raw stem (it quotes its arguments). Not observed by the reference tests (no launch there) |
+| `launchGame`: `%BASENAME%` (`FileData.cpp:296`[^es-filedata]) | the stem is inserted raw: a ROM named `$(reboot).zip` or ``a`reboot`.zip`` runs `reboot` when the command uses `%BASENAME%` (the MAME family, some ports); so does `a;reboot.zip` with a bare `%BASENAME%` | escaped for the quotes the template puts around it (`escape_basename`, security reviews S11 and SEC-7, owner's decisions): inside `"%BASENAME%"` (the usual form) `\`, `$`, `` ` `` and `"` are escaped with a backslash, so the program gets the stem as is; inside `'%BASENAME%'` each `'` becomes `'\''`; bare, `\`, `$`, `` ` ``, `"`, `'`, `;`, `\|`, `&`, `(`, `)`, `<`, `>` and the control characters are escaped with a backslash (a newline is then a line continuation), and the stem is still split into words at its spaces (ES quirk kept: templates add their own quotes). The `game-start` event keeps the raw stem (it quotes its arguments). Tested through `sh` (`basename_cannot_run_commands`); not observed by the reference tests (no launch there) |
 | `updateGamelist` never calls `resetChangedFlag` | a saved file stays changed: its entry is rebuilt (same content) at every later save, and its system's gamelist is read and rewritten at every save (every launch with `SaveGamelistsMode` "always", and at exit) | the flags of the files written are reset once the file is written (nothing to write counts as written; a failed read or write keeps them); with `AsyncFileIO` they are reset when the write starts, and the next save of that gamelist marks them changed again unless the write landed (`restore_unsaved_async_writes`), so the content read before an earlier write lands is never older than memory. Each entry is written as in ES; a later save no longer moves the entries saved earlier to the end of the file (the reference tests compare the entries sorted). Cost: one `Weak` per file written asynchronously, kept until the next save of that gamelist |
 
 ## Deliberate differences
