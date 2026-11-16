@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:32:13Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:46:00Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md

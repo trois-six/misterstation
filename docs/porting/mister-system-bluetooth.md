@@ -4,7 +4,7 @@ title: "Porting notes: Bluetooth on MiSTer Linux (src/app/mister/system/{dbus,bl
 description: The in-tree D-Bus client and the BlueZ backend of the MiSTer Bluetooth menus (adapters, power, discovery, pairing agent, pair/trust/connect/remove, batteries), their cost, robustness and coexistence with Main_MiSTer's own Bluetooth handling, wave 4 of the system integration.
 tags: [porting, mister, system, bluetooth, dbus, bluez, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:32:13Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:46:00Z }
 sources:
   - { id: study, resource: /research/mister-system.md, title: "Native MiSTer Linux system integration" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
