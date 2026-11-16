@@ -17,8 +17,8 @@
 //! * numbers that are not integers keep their text, so they are written
 //!   back as read.
 //!
-//! The parser is strict JSON (RFC 8259) over UTF-8 with a depth limit;
-//! Python's `NaN`/`Infinity` extensions are refused.
+//! The parser is strict JSON (RFC 8259) over UTF-8 with depth and memory
+//! limits; Python's `NaN`/`Infinity` extensions are refused.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -317,10 +317,42 @@ impl std::error::Error for JsonError {}
 /// Nesting limit (Python's default recursion limit stops near 1000).
 const MAX_DEPTH: usize = 256;
 
+/// The most memory a parsed document may take, as [`Parser::charge`]
+/// estimates it from the parser's allocations.
+///
+/// Downloader bug fixed: the parsed values had no bound but the input's
+/// size (64 MiB, [`super::fetch::MAX_IN_MEMORY`]), and each value takes
+/// many times its text (`0,` is 2 bytes, a [`Json`] 48 on armv7), so a
+/// database or a drive's store of 64 MiB of `[0,0,...` (65 KB zipped)
+/// became about 1.5 GB of values and the OOM killer picked MiSTerStation
+/// or Main_MiSTer. Real documents take about 10 times their text
+/// (Distribution's `db.json`: 315 KB, 32 k values and keys, in 2026-11);
+/// the largest, the store, is 10 to 20 MB parsed on the DE10-Nano: the
+/// limit leaves them several times that.
+const MAX_PARSED_BYTES: usize = if cfg!(target_pointer_width = "64") {
+    512 << 20
+} else {
+    128 << 20
+};
+
+/// What one heap block costs besides its bytes (the allocator's header
+/// and rounding), in the estimate.
+const BLOCK: usize = 16;
+
 /// Parses a whole document (UTF-8, an optional BOM is refused like
 /// Python's `json.loads` on `bytes.decode('utf-8')`).
 pub fn parse(text: &[u8]) -> Result<Json, JsonError> {
-    let mut p = Parser { s: text, pos: 0 };
+    parse_max(text, MAX_PARSED_BYTES)
+}
+
+/// [`parse`], failing once the values would take more than `max` bytes.
+fn parse_max(text: &[u8], max: usize) -> Result<Json, JsonError> {
+    let mut p = Parser {
+        s: text,
+        pos: 0,
+        mem: 0,
+        max_mem: max,
+    };
     p.ws();
     let v = p.value(0)?;
     p.ws();
@@ -333,6 +365,9 @@ pub fn parse(text: &[u8]) -> Result<Json, JsonError> {
 struct Parser<'a> {
     s: &'a [u8],
     pos: usize,
+    /// The memory the values parsed so far take (estimate).
+    mem: usize,
+    max_mem: usize,
 }
 
 impl Parser<'_> {
@@ -341,6 +376,23 @@ impl Parser<'_> {
             offset: self.pos,
             message,
         }
+    }
+
+    /// Counts `bytes` more of parsed values; fails past the limit.
+    fn charge(&mut self, bytes: usize) -> Result<(), JsonError> {
+        self.mem = self.mem.saturating_add(bytes);
+        if self.mem > self.max_mem {
+            return Err(self.err("document too large"));
+        }
+        Ok(())
+    }
+
+    /// The heap block of a string (none when empty).
+    fn charge_str(&mut self, s: &str) -> Result<(), JsonError> {
+        if s.is_empty() {
+            return Ok(());
+        }
+        self.charge(s.len() + BLOCK)
     }
 
     fn peek(&self) -> Option<u8> {
@@ -369,7 +421,11 @@ impl Parser<'_> {
         match self.peek() {
             Some(b'{') => self.object(depth),
             Some(b'[') => self.array(depth),
-            Some(b'"') => self.string().map(Json::Str),
+            Some(b'"') => {
+                let s = self.string()?;
+                self.charge_str(&s)?;
+                Ok(Json::Str(s))
+            }
             Some(b't') => self.expect_lit(b"true", Json::Bool(true)),
             Some(b'f') => self.expect_lit(b"false", Json::Bool(false)),
             Some(b'n') => self.expect_lit(b"null", Json::Null),
@@ -392,6 +448,7 @@ impl Parser<'_> {
                 return Err(self.err("expecting property name"));
             }
             let k = self.string()?;
+            self.charge_str(&k)?;
             self.ws();
             if self.peek() != Some(b':') {
                 return Err(self.err("expecting ':' delimiter"));
@@ -399,9 +456,24 @@ impl Parser<'_> {
             self.pos += 1;
             self.ws();
             let v = self.value(depth + 1)?;
+            let key_len = k.len();
+            let (entries, index) = (m.entries.capacity(), m.index.capacity());
             // Python keeps the last value of a repeated key, at the
             // position of the first.
-            m.insert(k, v);
+            if m.insert(k, v).is_none() && key_len > 0 {
+                // the index's copy of the key
+                self.charge(key_len + BLOCK)?;
+            }
+            if m.entries.capacity() != entries {
+                let slot = std::mem::size_of::<Option<(String, Json)>>();
+                self.charge((m.entries.capacity() - entries) * slot + BLOCK)?;
+            }
+            if m.index.capacity() != index {
+                // a hash table bucket per 7/8 of capacity, one control
+                // byte each
+                let slot = std::mem::size_of::<(String, usize)>() + 1;
+                self.charge((m.index.capacity() - index) * slot * 8 / 7 + BLOCK)?;
+            }
             self.ws();
             match self.peek() {
                 Some(b',') => self.pos += 1,
@@ -424,7 +496,13 @@ impl Parser<'_> {
         }
         loop {
             self.ws();
-            a.push(self.value(depth + 1)?);
+            let v = self.value(depth + 1)?;
+            let capacity = a.capacity();
+            a.push(v);
+            if a.capacity() != capacity {
+                let slot = std::mem::size_of::<Json>();
+                self.charge((a.capacity() - capacity) * slot + BLOCK)?;
+            }
             self.ws();
             match self.peek() {
                 Some(b',') => self.pos += 1,
@@ -555,6 +633,7 @@ impl Parser<'_> {
         if is_int && let Ok(i) = text.parse::<i64>() {
             return Ok(Json::Int(i));
         }
+        self.charge(text.len() + BLOCK)?;
         Ok(Json::Float(text.into()))
     }
 }
@@ -753,5 +832,46 @@ mod tests {
         assert_eq!(a, b);
         let c = parse(br#"{"b": {"c": [2]}, "a": 1}"#).unwrap();
         assert_ne!(a, c);
+    }
+
+    /// A database shaped like Distribution's: `n` files with a hash, a
+    /// size, a URL and tags.
+    fn db_like(n: usize) -> Vec<u8> {
+        use std::fmt::Write as _;
+        let mut s = String::from(r#"{"db_id": "x", "files": {"#);
+        for i in 0..n {
+            if i > 0 {
+                s.push_str(", ");
+            }
+            let _ = write!(
+                s,
+                r#""_Console/Core_{i}.rbf": {{"hash": "{i:032x}", "size": {}, "url": "https://example.org/Core_{i}.rbf", "tags": [1, {}, 7]}}"#,
+                i * 1000,
+                i % 50
+            );
+        }
+        s.push_str("}}");
+        s.into_bytes()
+    }
+
+    #[test]
+    fn parsed_values_are_bounded() {
+        // SEC-6: values far denser than their text are refused at the
+        // limit, whatever their shape
+        let zeros = format!("[{}0]", "0,".repeat(100_000));
+        let arrays = format!("[{}[0]]", "[0],".repeat(20_000));
+        let objects = format!("[{}{{}}]", r#"{"a": 0},"#.repeat(20_000));
+        let keys: String = (0..20_000).map(|i| format!(r#""{i}": 0,"#)).collect();
+        let keys = format!(r#"{{{keys}"x": 0}}"#);
+        let floats = format!("[{}1.5]", "1.5,".repeat(50_000));
+        for doc in [&zeros, &arrays, &objects, &keys, &floats] {
+            let e = parse_max(doc.as_bytes(), 1 << 20).unwrap_err();
+            assert_eq!(e.message, "document too large");
+            assert!(parse_max(doc.as_bytes(), 64 << 20).is_ok());
+        }
+        // a real database takes about 10 times its text (6 on armv7)
+        let db = db_like(2_000);
+        assert!(parse_max(&db, db.len() * 16).is_ok());
+        assert!(parse(&db).is_ok());
     }
 }
