@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:41:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:32:13Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -67,7 +67,6 @@ sources:
 | The atomic writers (`write_file_atomic`, `mister::system::atomic`, the scraper's `write_file_replacing`, the updater's `replace_file` / `copy_synced`) still each build their own temporary file | a shared temporary-file helper if a later change touches them; only the folder sync is shared (F-X-2) |
 | Status components (battery, network, clock, date/time, web image) forward 8-10 GuiComponent methods each by hand (F-UI-5) | factor only if a delegation that shows the overridden methods stays readable; skipped in R3-B |
 | Theme sweep, MiSTer pass[^es-reference]: carbon-batocera and ckau-book not re-run on the DE10-Nano after the fixes of 2026-11-15 (Alekfull-ARTFLIX, Hypermax-Plus-PixN and knulli were, official menu, `runs-recheck`: ARTFLIX's players icon identical to the PC; Hypermax's system view 355 -> 199 ms per frame with its background video, still about 5 frames per second; knulli's screen changes 420-430 -> 85-105 ms, list scrolling 68 -> 10 ms) | `SWEEP_MISTER=mister tools/theme-sweep/theme_sweep.py run carbon-batocera ckau-book`; Hypermax's system view: profile the frame with its video on the board (decode against drawing) |
-| `dbus::tests::connection_over_a_socket_pair` failed once in a full verification under load (the closed socket not seen within 100 reads, `dbus.rs` near line 2164), 0 failures in 90 re-runs | find the race (a reset before the end of stream, or the 100 x 1 ms loop) and make the test wait on the close itself |
 | Software renderer's rotated quads: the per-pixel `f32` work left is the reference loop's own (two weights, the color, the texture coordinates per pixel, `GL_LINEAR`'s four texels); lines (`line`) are unchanged | measure Hypermax-Plus-PixN on the DE10-Nano first; an incremental form of the weights would change pixels (the reference's rounding) |
 | Gradients the spans do not take: four different corners, textured horizontal gradients, other blend factors (`rect_general`) | a per-column color row for textured horizontal gradients if a theme draws large ones |
 | `scripts/compare-screens.sh` reads ImageMagick's `compare -metric AE`, which ImageMagick 7.1.2 no longer reports as a pixel count (the theme sweep counts the pixels itself since the MiSTer pass) | count the pixels as `theme_sweep.py`'s `pixel_diff` does |
@@ -80,9 +79,7 @@ sources:
 | `cargo clippy --features cec-rpi` fails in `cec_input.rs`'s VideoCore init (implicit borrow as raw pointer, several unsafe operations per block) | pass explicit raw pointers (`&raw mut`) and split the unsafe blocks |
 | `mister::system::storage::switch_main_storage` (Main's `setStorage`: write `device.bin`, reload the menu core) has no caller: the STORAGE menu's `set_main_storage` writes `device.bin` and reboots instead | check Main's behavior on the board, then keep one path (the menu on `switch_main_storage`, or delete it with `CommandWriter::path`) |
 | MiSTer menu texts added on 2026-11-16 (DATE & TIME's NTP SERVERS, NETWORK SHARES' UNMOUNT ALL, BLUETOOTH's PAIRING AGENT and its choices, CANCEL PAIRING, CONTROLLERS' NOT CONNECTED and KEYBOARDS groups, PER-CORE MAPPINGS, ARCADE GAME BUTTONS, KEYBOARD REMAP) are not in the catalogs yet | run `scripts/gen-locale.py` once merged (the catalogs are generated, so not regenerated per branch) and translate them in `scripts/locale-extra/*.po` |
-| `video_mode`, `video_mode_ntsc` and `video_mode_pal` are checked as Main's INI parser reads them (a string), not as `parse_custom_video_mode` classifies them: a mode Main rejects is written, and Main then reports "Invalid video_mode" and uses its default (the unused typed layer that classified them was removed, review DEAD-2) | if wanted, check the text editor's value with Main's classification (preset number in the table, 3, 9, 11 or 21+ numbers, known flags) before writing |
 | ARCADE GAME BUTTONS shows Main's default buttons of an `.mra`; no menu writes a per-core file with other buttons, and the core's own positional names (`jp`, `gamepad_defaults=1`) are not known offline | a per-button picker writing `MapFiles::save_map(core_map_name(..))`, once the core's configuration-string name can be known without running it |
-| KEYBOARD REMAP lists the connected keyboards only (`kbd_<id>.map` of a keyboard not plugged in is kept but not shown) | list the `kbd_*.map` files with no connected keyboard (CLEAR only: their id cannot be named) |
 | Game drives: gamelist recovery covers only the SD card's gamelist | journal the other storages' changes too, keyed per storage gamelist |
 | Game drives: no UI lists the drives ignored forever (a merge is undone by EJECT) | add a GAME DRIVES list in STORAGE (ignored drives, forget) |
 | Game drives: FORMAT & MERGE writes MBR, so disks over 2 TiB get a 2 TiB partition | write GPT for large disks |
