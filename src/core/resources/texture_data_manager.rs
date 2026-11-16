@@ -372,6 +372,19 @@ impl Textures {
     }
 }
 
+/// `MaxVRAM` (in MiB) in bytes, as `load` reads it: `(size_t)MaxVRAM *
+/// 1024 * 1024`.
+///
+/// ES bug fixed: the product wraps on 32-bit targets (the DE10-Nano) from
+/// 4096 MiB (`--max-vram 4096` gave 0 bytes: every texture evicted at
+/// once, 4100 gave 4 MiB); it saturates at the address space's size. A
+/// negative value is 0, as before.
+pub(crate) fn max_vram_bytes(max_vram: i32) -> usize {
+    usize::try_from(max_vram)
+        .unwrap_or(0)
+        .saturating_mul(1024 * 1024)
+}
+
 /// `class TextureDataManager`.
 pub struct TextureDataManager {
     textures: RefCell<Textures>,
@@ -510,8 +523,7 @@ impl TextureDataManager {
             return;
         }
         // Not loaded. Make sure there is room
-        let max_texture = settings::get_int("MaxVRAM").max(0) as usize * 1024 * 1024;
-        self.load_within(tex, block, max_texture);
+        self.load_within(tex, block, max_vram_bytes(settings::get_int("MaxVRAM")));
     }
 
     /// [`TextureDataManager::load`] with the `MaxVRAM` budget in bytes.
@@ -615,6 +627,20 @@ mod tests {
 
     fn shared() -> Arc<TextureDataShared> {
         Arc::new(TextureDataShared::default())
+    }
+
+    /// ES bug fixed (Q-9): `MaxVRAM` in bytes saturates instead of
+    /// wrapping on 32-bit targets.
+    #[test]
+    fn max_vram_in_bytes_does_not_wrap() {
+        assert_eq!(max_vram_bytes(80), 80 << 20);
+        assert_eq!(max_vram_bytes(0), 0);
+        assert_eq!(max_vram_bytes(-5), 0);
+        // 4 GiB: usize::MAX on 32-bit targets, where it wrapped to 0
+        let exact = |mib: u64| (mib << 20).min(usize::MAX as u64);
+        assert_eq!(max_vram_bytes(4096) as u64, exact(4096));
+        assert_eq!(max_vram_bytes(i32::MAX) as u64, exact(i32::MAX as u64));
+        assert!(max_vram_bytes(4100) >= max_vram_bytes(4096));
     }
 
     #[test]

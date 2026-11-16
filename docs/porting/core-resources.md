@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-15T17:42:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:00:12Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -1199,6 +1199,7 @@ Marked `// ES bug fixed:` in the code.
 | `loadFromMemoryRGBA32` (`ImageIO.cpp:12-19`[^es-image-io]) | decodes any size: a large image (a 10000x10000 scan is 400 MB of RGBA) exhausts a small board's memory, and the OOM killer may pick Main_MiSTer or ES | decoder allocations and the RGBA result are limited to `MAX_IMAGE_BYTES` (128 MiB on 32-bit targets such as the DE10-Nano, 512 MiB elsewhere); larger images fail like corrupt ones |
 | `TextureLoader::threadProc` (`TextureDataManager.cpp:197-216`[^es-texture-data-manager]) | an exception while loading ends the loader thread, and every later asynchronous load with it | a panic marks that texture as failed and the thread goes on (when panics unwind: release builds abort on panic, so this guards debug and test builds; the limits above are the release protection) |
 | `TextureData::load` (`TextureData.cpp`[^es-texture-data]) | `substr(size - 4)` throws (crash) on paths shorter than 4 bytes | such paths are not SVGs |
+| `TextureDataManager::load` (`TextureDataManager.cpp:123`[^es-texture-data-manager]) | `(size_t)MaxVRAM * 1024 * 1024` wraps on 32-bit targets (the DE10-Nano) from 4096: `--max-vram 4096` gives a 0-byte budget (every texture evicted at once), 4100 gives 4 MiB | the product saturates at the address space (`max_vram_bytes`, Q-9) |
 | `wrapText` (`Font.cpp`[^es-font]) | when the first character of a line is wider than the box and is not whitespace, the cut is 0 and the loop never ends | the line is cut after that character |
 | `ResourceManager::addReloadable` (`ResourceManager.cpp`[^es-resource-manager]) | the reloadable list only drops the entries of destroyed resources in `unloadAll` / `reloadAll` (game launches): it grows by one entry per texture or font ever created (every menu opening, every grid scroll) for as long as no game is launched | the expired entries are dropped when the list is full, before it grows (not while `unloadAll` / `reloadAll` walk it): at most twice the live resources, same order, amortized constant cost |
 | `TextureResource::rasterizeAt` (`TextureResource.cpp`[^es-texture-resource]) | a tiled image without a size rasterizes its texture at 0x0, which zeroed the source size of every image showing the file (a later resize was ignored) | a 0x0 raster keeps the source size; the overwrite by other sizes is a quirk kept (below) |
