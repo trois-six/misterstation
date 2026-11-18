@@ -140,16 +140,15 @@ pub fn ipv4_addresses() -> io::Result<Vec<IfAddr>> {
     Ok(crate::core::sys::ifaddrs::list()?
         .into_iter()
         .filter_map(|a| {
-            let Some(IpAddr::V4(addr)) = a.addr else {
+            let IpAddr::V4(addr) = a.addr else {
                 return None;
-            };
-            let prefix = match a.netmask {
-                Some(IpAddr::V4(mask)) => u32::from(mask).count_ones() as u8,
-                _ => 32,
             };
             Some(IfAddr {
                 name: a.name,
-                net: Ipv4Net { addr, prefix },
+                net: Ipv4Net {
+                    addr,
+                    prefix: a.prefix,
+                },
             })
         })
         .collect())
@@ -298,71 +297,24 @@ pub enum NetEvent {
     Overrun,
 }
 
-/// rtnetlink constants (`<linux/rtnetlink.h>`, `<linux/netlink.h>`).
+/// rtnetlink constants (`<linux/rtnetlink.h>`, `<linux/netlink.h>`): the
+/// core's, and the routes' and groups'.
 mod rt {
-    pub const NLMSG_HDRLEN: usize = 16;
-    pub const NLMSG_ERROR: u16 = 2;
-    pub const NLMSG_DONE: u16 = 3;
-    pub const RTM_NEWLINK: u16 = 16;
-    pub const RTM_DELLINK: u16 = 17;
-    pub const RTM_NEWADDR: u16 = 20;
-    pub const RTM_DELADDR: u16 = 21;
+    pub use crate::core::sys::rtnetlink::*;
     pub const RTM_NEWROUTE: u16 = 24;
     pub const RTM_DELROUTE: u16 = 25;
-    pub const IFINFOMSG_LEN: usize = 16;
-    pub const IFADDRMSG_LEN: usize = 8;
     pub const RTMSG_LEN: usize = 12;
-    pub const IFLA_IFNAME: u16 = 3;
-    pub const IFA_ADDRESS: u16 = 1;
-    pub const IFA_LOCAL: u16 = 2;
-    pub const IFF_UP: u32 = 0x1;
-    pub const IFF_LOWER_UP: u32 = 0x1_0000;
     pub const RTMGRP_LINK: u32 = 0x1;
     pub const RTMGRP_IPV4_IFADDR: u32 = 0x10;
     pub const RTMGRP_IPV4_ROUTE: u32 = 0x40;
-    pub const AF_INET: u8 = 2;
 }
 
-fn align4(n: usize) -> usize {
-    (n + 3) & !3
-}
-
-fn u16_at(b: &[u8], at: usize) -> Option<u16> {
-    Some(u16::from_ne_bytes(b.get(at..at + 2)?.try_into().ok()?))
-}
-
-fn u32_at(b: &[u8], at: usize) -> Option<u32> {
-    Some(u32::from_ne_bytes(b.get(at..at + 4)?.try_into().ok()?))
-}
-
-/// The `rtattr`s after a fixed header: `(type, payload)`.
-fn attributes(body: &[u8]) -> impl Iterator<Item = (u16, &[u8])> {
-    let mut at = 0;
-    std::iter::from_fn(move || {
-        let len = usize::from(u16_at(body, at)?);
-        let ty = u16_at(body, at + 2)?;
-        if len < 4 || at + len > body.len() {
-            return None;
-        }
-        let payload = &body[at + 4..at + len];
-        at += align4(len);
-        Some((ty & 0x3FFF, payload))
-    })
-}
+use rt::{attributes, u32_at};
 
 /// Parses a datagram of rtnetlink messages into `out`. Malformed or
 /// truncated messages end the parse; unknown ones are skipped.
 pub fn parse_messages(buf: &[u8], out: &mut Vec<NetEvent>) {
-    let mut at = 0;
-    while at + rt::NLMSG_HDRLEN <= buf.len() {
-        let (Some(len), Some(ty)) = (u32_at(buf, at), u16_at(buf, at + 4)) else {
-            return;
-        };
-        let len = len as usize;
-        if len < rt::NLMSG_HDRLEN || at + len > buf.len() {
-            return;
-        }
-        let msg = &buf[at + rt::NLMSG_HDRLEN..at + len];
+    for (ty, msg) in rt::messages(buf) {
         match ty {
             rt::NLMSG_DONE | rt::NLMSG_ERROR => {}
             rt::RTM_NEWLINK | rt::RTM_DELLINK if msg.len() >= rt::IFINFOMSG_LEN => {
@@ -370,10 +322,7 @@ pub fn parse_messages(buf: &[u8], out: &mut Vec<NetEvent>) {
                 let flags = u32_at(msg, 8).unwrap_or(0);
                 let name = attributes(&msg[rt::IFINFOMSG_LEN..])
                     .find(|(t, _)| *t == rt::IFLA_IFNAME)
-                    .map(|(_, p)| {
-                        let end = p.iter().position(|&c| c == 0).unwrap_or(p.len());
-                        String::from_utf8_lossy(&p[..end]).into_owned()
-                    });
+                    .map(|(_, p)| rt::c_string(p));
                 out.push(NetEvent::Link {
                     index,
                     name,
@@ -414,7 +363,6 @@ pub fn parse_messages(buf: &[u8], out: &mut Vec<NetEvent>) {
             }
             _ => {}
         }
-        at += align4(len);
     }
 }
 
@@ -645,7 +593,7 @@ mod tests {
             body.extend_from_slice(&(len as u16).to_ne_bytes());
             body.extend_from_slice(&t.to_ne_bytes());
             body.extend_from_slice(p);
-            body.resize(align4(body.len()), 0);
+            body.resize(rt::align4(body.len()), 0);
         }
         let mut m = Vec::new();
         m.extend_from_slice(&((16 + body.len()) as u32).to_ne_bytes());

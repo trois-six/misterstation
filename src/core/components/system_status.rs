@@ -158,7 +158,7 @@ fn link_addresses() -> Option<Vec<std::net::IpAddr>> {
     Some(
         list.into_iter()
             .filter(|a| is_link_name(&a.name))
-            .filter_map(|a| a.addr)
+            .map(|a| a.addr)
             .collect(),
     )
 }

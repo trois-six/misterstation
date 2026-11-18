@@ -44,7 +44,6 @@ const ALLOWED: &[(&str, usize)] = &[
     ("src/core/renderer/software.rs", 11),
     ("src/core/renderer/software/simd.rs", 16),
     ("src/core/resources/font.rs", 11),
-    ("src/core/sys/ifaddrs.rs", 10),
     ("src/core/sys/ioctl.rs", 5),
     ("src/core/sys/mmap.rs", 10),
     ("src/core/sys/mod.rs", 6),

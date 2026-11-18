@@ -37,6 +37,7 @@ pub mod kd;
 pub mod mmap;
 pub mod process;
 pub mod rtc;
+pub mod rtnetlink;
 pub mod signal;
 pub mod time;
 
