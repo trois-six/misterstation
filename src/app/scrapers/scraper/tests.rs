@@ -672,11 +672,7 @@ fn media_downloads() {
     assert_eq!(handle.status(), AsyncHandleStatus::Done);
 
     // network error
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let (_refusing, port) = crate::test_support::refused_port();
     let mut result = ScraperSearchResult::new();
     result.set_url("image", &format!("http://127.0.0.1:{port}/a.png"), ".png");
     let mut handle = MDResolveHandle::from_query(&result, &query, true);

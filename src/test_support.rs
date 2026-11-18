@@ -197,6 +197,25 @@ pub fn write_program(path: impl AsRef<Path>, contents: &str, mode: u32) {
     assert!(status.success(), "{} not written: {status}", path.display());
 }
 
+/// A local TCP port nobody listens on, kept so while the returned socket
+/// lives: it is bound without `listen`, so connections to it are refused
+/// and no other socket can take the port. (A port freed after a bind could
+/// be given to the server of a parallel test, which then answered.)
+pub fn refused_port() -> (std::os::fd::OwnedFd, u16) {
+    use rustix::net::{self, AddressFamily, SocketFlags, SocketType};
+    use std::net::{Ipv4Addr, SocketAddrV4};
+    let socket = net::socket_with(
+        AddressFamily::INET,
+        SocketType::STREAM,
+        SocketFlags::CLOEXEC,
+        None,
+    )
+    .unwrap();
+    net::bind(&socket, &SocketAddrV4::new(Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let addr = SocketAddrV4::try_from(net::getsockname(&socket).unwrap()).unwrap();
+    (socket, addr.port())
+}
+
 /// The variable listing what the test environment must provide:
 /// comma-separated requirements of [`skip`] (`dbus`, `7z`, `cjk`, `gl`,
 /// `vulkan`, `glslc`, `libvlc`, `sdl-audio`), or `all`.

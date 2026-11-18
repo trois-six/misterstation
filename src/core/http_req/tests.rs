@@ -160,11 +160,7 @@ fn requests() {
 #[test]
 fn errors() {
     // a port nobody listens on
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let (_refusing, port) = crate::test_support::refused_port();
     let mut req = HttpReq::new(&format!("http://127.0.0.1:{port}/"));
     assert_eq!(finish(&mut req), Status::IoError);
     assert_eq!(req.get_error_msg(), "Couldn't connect to server");
@@ -513,11 +509,7 @@ fn downloads_stream_to_a_temporary_file_then_replace_the_target() {
     assert!(!std::path::Path::new(&format!("{target}.tmp")).exists());
 
     // a network error too
-    let port = TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
+    let (_refusing, port) = crate::test_support::refused_port();
     let mut req = HttpReq::to_file(&format!("http://127.0.0.1:{port}/"), &target);
     assert!(!req.wait());
     assert_eq!(req.get_error_msg(), "Couldn't connect to server");
