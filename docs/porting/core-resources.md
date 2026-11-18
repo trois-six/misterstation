@@ -4,7 +4,7 @@ title: Core resources, textures, fonts, image decoding and MAME names
 description: How ES's ResourceManager, TextureData/TextureDataManager/TextureResource, Font/TextCache, ImageIO and MameNames map to MiSTerStation's Rust modules, with the FreeType, image and SVG choices.
 tags: [porting, es-core, resources, textures, fonts, freetype, svg, nanosvg]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:31:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T16:29:00Z }
 sources:
   - { id: es-resource-manager, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.cpp, title: ResourceManager.cpp }
   - { id: es-resource-manager-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/resources/ResourceManager.h, title: ResourceManager.h }
@@ -748,8 +748,12 @@ Looked at and left as is:
   the order is the glyph map's), at the new glyph's size. At 1920x1080
   the carousel's text logos drew their "a" as a "7", or as a sheared copy
   of a glyph of another width (the glyphs of large fonts reach the
-  second row, below the first 64, at once). The glyph is rendered again
-  after a growth (`FontInner::get_glyph`), and
+  second row, below the first 64, at once). Since 2026-11-18 the new
+  glyph is uploaded first and the atlas's other glyphs rendered into it
+  again afterwards (`FontInner::get_glyph`): FreeType's bitmap is a
+  borrow of its face (`font::ft`, the font code's only `unsafe`), which
+  the compiler keeps from outliving the next load. One `FT_Load_Char`
+  fewer per growth than the earlier fix, which rendered the glyph again;
   `a_glyph_growing_its_atlas_keeps_its_bitmap` checks every atlas
   against its glyphs rendered from scratch after each new glyph.
 * **Texture decoding off the main thread (Batocera report B13).** The

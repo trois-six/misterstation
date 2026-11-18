@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:34:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T16:29:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -128,23 +128,29 @@ its unsafe reviewed). The rules:
 * **Denied everywhere** (`[lints.rust] unsafe_code = "deny"` in
   `Cargo.toml`, also for `tests/` and `build.rs`). A module that needs
   it starts with `#![allow(unsafe_code)]` and is on the allow list of
-  `tests/unsafe_allowlist.rs`, which fails when a file outside the list
-  allows or contains unsafe code, and when a listed file no longer does
-  (the list only shrinks). Adding a file to it needs a reviewed reason.
+  `tests/unsafe_allowlist.rs`, with the number of `unsafe` keywords it
+  holds (blocks, `unsafe fn`, `unsafe impl`, `unsafe extern`, pointer
+  types, test code included; macro expansions not seen). The test fails
+  when a file outside the list allows or contains unsafe code, when a
+  listed file holds more `unsafe` than its number (new unsafe code), and
+  when it holds fewer (the number is lowered in the same change) or none
+  (it leaves the list): the counts only go down. Adding a file, or
+  raising a number, needs a reviewed reason.
 * **Where it is allowed**: the FFI modules (libVLC
   `video_vlc_component/ffi.rs`, libCEC `cec_input.rs` and
-  `cec_input/libcec.rs`, FreeType `resources/font.rs`, the FFmpeg shim
+  `cec_input/libcec.rs`, FreeType `resources/font/ft.rs`, the FFmpeg shim
   `video/ffmpeg_sys.rs`, the libc time functions `utils/time_util.rs`),
   the GPU backends (`backend/gl*.rs`, `backend/vulkan/**`) and SDL
   (`backend/sdl.rs`, the one SDL audio device `audio/sdl.rs`),
   `core::sys` (the system calls `rustix` cannot make safely: `poll` over
-  raw descriptors, `ioctl`, `mmap`, the signal handler, `getifaddrs`,
-  `system()`, `pre_exec`, `adjtimex`), the measurement allocator
-  (`perf_stats.rs`, feature `perf-stats`, never shipped), the `Send` of a
-  loaded system's `Rc` graph (`app/system_data.rs`), two measured
-  speed shortcuts (`renderer/software.rs`'s texel gather, `app/meta_data.rs`'s
-  UTF-8 read), and the software renderer's two speed-ups for the
-  DE10-Nano:
+  raw descriptors, `ioctl`, `mmap`, `sigaction`, `system()`, `pre_exec`,
+  `adjtimex`), the measurement allocator (`perf_stats.rs`, feature
+  `perf-stats`, never shipped), the `Send` of a loaded system's `Rc`
+  graph (`app/system_data.rs`), a measured speed shortcut
+  (`renderer/software.rs`'s texel gather: the columns of a quad checked
+  once against the texture's width by `CheckedCols`, then gathered
+  without a bounds check per texel), and the software renderer's two
+  speed-ups for the DE10-Nano:
   * **its two-thread frame** (`renderer/software.rs`): the `Sync` of a
     frame's job (`RenderJob`) and the `Send` of the helper thread's
     pointer to it (`JobPtr`), and both threads' reads of the textures'
@@ -157,7 +163,8 @@ its unsafe reviewed). The rules:
   * **its NEON row kernels** (`renderer/software/simd.rs`): `asm!`
     loops (the 32-bit ARM NEON intrinsics are unstable), compiled only
     for ARMv7 with NEON (`cfg(neon_asm)`), each one bit for bit its
-    scalar twin (tested on ARM under `scripts/test-arm.sh`).
+    scalar twin (tested on ARM under `scripts/test-arm.sh`), and safe
+    functions taking slices (their lengths asserted once per row).
 
   Test modules that call an FFI callback or compare with the C library
   allow it in the test module only.
@@ -175,15 +182,18 @@ its unsafe reviewed). The rules:
   the small FFI modules also deny `clippy::multiple_unsafe_ops_per_block`
   (one operation per block, each with its reason); the GL and Vulkan
   backends allow several, their blocks being command sequences under one
-  invariant (a current context, a live device).
+  invariant (a current context, a live device). The GL backend's context
+  is a `CurrentGl` token, made current once and never unbound: the
+  helpers taking it (shader programs, screen effects) are safe functions.
 * **Kernel structures** are `repr(C)` `Pod` types defined in `core::sys`
   next to the one function per `ioctl` request that uses them; the
   private helpers assert the size and direction the request number
   encodes. A structure with a pointer the kernel follows is built inside
   `core::sys` from a slice.
-* **Speed shortcuts** (`get_unchecked`, `from_utf8_unchecked`) stay only
-  where a measurement shows the checked version costs more than about 1 %,
-  with a `debug_assert!` of the invariant.
+* **Speed shortcuts** (`get_unchecked`) stay only where a measurement
+  shows the checked version costs more than about 1 %, behind a safe type
+  that checks the invariant once outside the loop (`CheckedCols`: the
+  columns of a quad, then the length of each row).
 
 ## Language and commits
 

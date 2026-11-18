@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:28:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T16:29:00Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -38,12 +38,12 @@ sources:
 
 | Item | Fix |
 |---|---|
-| Unchecked texel gather in renderer/software.rs filter_row | measure `row[t]` against `get_unchecked` on the DE10-Nano; drop the unsafe if the cost is under about 1 % |
-| `meta_data` `Values::get` uses `from_utf8_unchecked` (checked is about 2x slower on a 10,000-game sort on x86) | measure on the DE10-Nano; drop the unsafe if the A9 shows under 1 % |
+| Unchecked texel gather in renderer/software.rs (`CheckedCols`: columns checked once per quad, row lengths once per row, one unsafe block); bounds-checked reads cost 13 % more instructions on the grid's `bench_spans` frame (PC and qemu-arm counts only) | measure `row[t]` against `CheckedCols` on the DE10-Nano; drop the unsafe if the cost is under about 1 % |
+| `meta_data` `Values::get` reads `str` slices (two boundary checks) since the unchecked UTF-8 read left: a 10,000-game sort by name costs 6.7 % more ARM instructions (58.5 M -> 62.4 M, qemu-arm) | measure `bench_sort_by_name` on the DE10-Nano; bring the unchecked read back only if the A9 shows more than about 1 % |
+| `sdl2` 0.38 builds its own `Err` strings with `get_error()`, which unwraps the UTF-8 conversion: an SDL error quoting a non-UTF-8 device name or path in one of its safe calls (`gl_set_swap_interval`, `Window::surface`, `event_pump`, window and context creation...) panics, an abort with `panic = "abort"` (MiSTerStation's own reads of the error are lossy, `backend::sdl::last_error`) | patch the crate (`[patch.crates-io]`, `to_string_lossy`) or call those functions through `sdl2::sys` with `last_error` |
 | Fonts over 512 KB (CJK/Hangul fallbacks) and PDFs over 16 MB are still memory-mapped: a truncated or unplugged file faults (unsafe review S12) | read or stream them if the RAM allows |
 | core::sys on hardware: fbdev (FBIOGET_*, mapping, vsync), evdev hotplug, MrAudio / ALSA mixer, root remount rw/ro, the updater's loop mount, Bluetooth HCI reset, the timerfd armed at i64::MAX (layouts only checked under qemu-arm) | check on the DE10-Nano |
 | omxplayer through `Command` | check on a legacy Raspberry Pi: overlay placement, kill on stop |
-| FreeType FFI in font.rs | optional: a font/ft module whose glyphs borrow their face, so only it is allow-listed |
 | The 10 machine translations of "AN UPDATE IS RUNNING: GAMES CAN BE LAUNCHED ONCE IT HAS ENDED." | human review in scripts/locale-extra/*.po |
 | Texts Batocera translates and the port still builds in English (see the [locale notes](batocera-locale.md), "Deferred"): the collection folders' generated description (`This collection is empty.`, `This collection contains %i game:%s`, `None`, `Various`), the splash screen's `Loading system config...` and `Preloading UI`, the file tags' names (`SLOW`, `NOT WORKING`, `BUGGY`, `LIKED`, `DISLIKED`) | route them through `tr` as Batocera's `_()` does (the description on a Batocera installation in Batocera's wording, ES's English kept otherwise; the splash once the catalog is loaded before it) and regenerate the catalogs |
 | The ten completed languages but French lack `Config`, `Core provided`, `Square pixel`, the log levels (`warning`, `error`, `debug`), and Italian and Russian `NO DEVICE FOUND (JAMMASD, IPAC, ...)` / `WIFI COUNTRY` | translate them in scripts/locale-extra/<language>.po (`gen-locale.py --missing <language>`) |
@@ -95,7 +95,6 @@ sources:
 | Runtime gains are instruction counts (x86 callgrind, qemu-arm) | measure cycles on a real DE10-Nano |
 | Harness: per-loop instruction counts read 0 without perf counters; the frame log merges skipped loops into the next drawn frame | document it or add a per-loop column |
 | ArcadeDB over HTTPS checked through CT logs and an external fetch only (TLS intercepted on the dev network) | one real scrape on the cabinet |
-| `VideoVlcComponent::deinit()` can still release the libVLC instance under a live player (unsafe review S5, rest) | hold the instance through an Arc (unsafe wave, RAII player) |
 | `evdev::tests::empty_source_has_no_events` asserts a 20 ms wait lasts 20 ms, but a process-wide wake-up from another test can end it early | assert the duration only when no wake-up happened |
 | ScreenScraper's `.p2k.cfg` pad-to-keyboard files: Batocera imports them when scraping | with the scraper's media downloads, on a Batocera installation |
 | Carbon's grid showed empty tiles (frames and favorite stars, no images or names) on the Batocera cabinet, not reproduced on a PC (software and GLES, the cabinet's gamelists, images and videos) | check on the cabinet after the environment, autoLayout and tile-loading fixes; if still there, an es_log at debug level |

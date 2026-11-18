@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:31:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T16:29:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -828,7 +828,16 @@ every target):
   per texel row.
 
 The unchecked reads are measured: with bounds checks the grid's
-`bench_spans` frame costs 32.3 M instructions instead of 28.6 M.
+`bench_spans` frame costs 32.3 M instructions instead of 28.6 M. They
+sit behind `CheckedCols` (2026-11-18): a quad's columns are checked
+once against the texture's width (one vectorized pass), each texel
+row's length once, and the gather in between has no check per texel,
+in one `unsafe` block instead of five. The NEON kernels take slices
+(their lengths asserted once per row) instead of raw pointers. Both
+measured with qemu-arm instruction counts of one `bench_spans` frame
+(the frames' hashes unchanged): system view 20.83 M -> 20.81 M, game
+list 11.20 M -> 10.95 M, Batocera list 26.33 M -> 25.34 M, grid 19.73 M
+-> 19.73 M.
 Measured with callgrind on the PC (rasterizer `Ir`: the `software::`
 functions' own cost, inlined code included, per pixel drawn), before
 and after, two runs each:

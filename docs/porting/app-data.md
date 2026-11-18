@@ -4,7 +4,7 @@ title: App data model (FileData, SystemData, Gamelist, MetaData, sorts, filters,
 description: How ES's FileData, SystemData, Gamelist, MetaData, FileSorts, FileFilterIndex, PlatformId and UIModeController map to MiSTerStation's Rust modules, with the ownership design, the launch hook, Batocera's metadata keys, gamelist recovery and gamelist tools, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, filedata, systemdata, gamelist, metadata, sort, filter, uimode, launch, mister, batocera]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T15:15:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T16:29:00Z }
 sources:
   - { id: es-filedata, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.cpp, title: FileData.cpp }
   - { id: es-filedata-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/FileData.h, title: FileData.h }
@@ -682,13 +682,19 @@ model changed, same behavior:
   saved. The buffer is allocated zeroed (an exact-size iterator: still
   one allocation) and then filled, so no uninitialized memory is
   involved; the memset of a few hundred bytes per file is not
-  measurable. Reading a value back skips its UTF-8 validation
-  (`from_utf8_unchecked`, the buffer holds whole `str`s written by
-  `build`, checked by a `debug_assert!`): `get` runs inside the sort
-  comparators, and validating both values made a 10,000-game sort by
-  name about twice as slow on the development PC (x86-64, 20 sorts:
-  43-55 ms unchecked, 87-119 ms checked). A DE10-Nano measurement is
-  still to do.
+  measurable. The buffer is a `str` (2026-11-18, the unsafe reduction):
+  the end offsets are written as four 7-bit ASCII bytes each (28 bits:
+  256 MB of values per file), so a value is read back as a `str` slice,
+  two O(1) boundary checks instead of the UTF-8 scan that made a
+  10,000-game sort by name about twice as slow (x86-64, 20 sorts: 43-55
+  ms unchecked, 87-119 ms checked) or the `from_utf8_unchecked` read it
+  replaced. Built in a reused thread-local `String`, then one exact
+  allocation (`Arc<str>`). Cost against the unchecked read: one sort of
+  10,000 games by name 58.5 M -> 62.4 M ARM instructions (+6.7 %, qemu-arm,
+  `meta_data::tests::bench_sort_by_name`, construction subtracted),
+  about 6 ms on the A9 at its estimated 600 M instructions per second; a
+  DE10-Nano measurement decides whether the unchecked read comes back
+  (only if the board shows more than about 1 %, see the follow-ups).
 * `FileFilterIndex::getIndexableKey`: ES upper-cases and trims each value
   in two or three copies, ten keys per game, for every system and auto
   collection (370 k allocations); trimmed in place and copied once now,

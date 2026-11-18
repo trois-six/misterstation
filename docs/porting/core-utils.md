@@ -4,7 +4,7 @@ title: Core utilities, settings, log, platform, scripting, power saver, HTTP
 description: How ES's es-core utility layer (StringUtil, FileSystemUtil, TimeUtil, ThreadPool, ProfilingUtil, Log, Settings, platform, Scripting, PowerSaver, HttpReq, AsyncHandle) and pugixml's parser and writer map to MiSTerStation's Rust modules.
 tags: [porting, es-core, utils, settings, log, xml, pugixml, strftime, printf, strtod, http]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:44:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T16:29:00Z }
 sources:
   - { id: es-string-util, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.cpp, title: StringUtil.cpp }
   - { id: es-string-util-h, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/utils/StringUtil.h, title: StringUtil.h }
@@ -511,12 +511,12 @@ the kernel structures of the `ioctl` requests:
 | `sys` | `poll` over raw `pollfd` arrays (the backends' wait loops), `poll_in`, `netlink_socket`, `strerror` (std's `strerror_r` text), `online_cpus`, `shell` (C's `system()`, kept: it blocks `SIGCHLD` and ignores `SIGINT`/`SIGQUIT` while it waits, which `std::process::Command` does not) | `poll`, `system` |
 | `sys::eventfd` | `EventFd`: the wake-ups (power saver, `wait_fds`, workers), async-signal-safe `signal` | none |
 | `sys::inotify` | one watch and event reader for every watcher (scripts, `Volume.dat`, the evdev device folder, `corename`) | none |
-| `sys::ioctl` | the private helpers: the size and direction a request encodes are asserted against a `Pod` argument; `value` (requests taking an integer by value), `none`, `loop_set_fd`, `fionread` | the raw call |
+| `sys::ioctl` | the private helpers: the size and direction a request encodes are asserted against a `Pod` argument, which one memory helper (`mem`) passes as its bytes; `value` (requests taking an integer by value, `LOOP_SET_FD` among them), `none`, `fionread` | the raw call, `mem` |
 | `sys::input`, `kd`, `fb`, `rtc`, `alsa`, `block` | one function per request with its kernel structure (`Pod`, padding spelled out); ALSA's two structures holding a pointer are built from a slice inside `sys` | none |
 | `sys::mmap` | `Mmap`, `DeviceMap` (framebuffer, `/dev/mem`), `FileBytes` (read when small, mapped when large) | `mmap`, `munmap`, the slices |
-| `sys::signal` | the one signal handler: sets a flag, signals an `EventFd`, forwards to a thread (`tgkill`), installed without `SA_RESTART`; `IgnoredInterrupts`, `SIGINT` and `SIGQUIT` ignored while a game runs (`platform::run_game_command`, as `system()` does) | `sigaction`, `tgkill` |
-| `sys::ifaddrs` | `getifaddrs` as a `Vec` of names, flags and IP addresses | the list walk |
-| `sys::process`, `sys::time` | `kill`, `open_max`, the daemons' child set-up (`pre_exec`), `adjtimex` | `pre_exec`, `close_range`, `adjtimex` |
+| `sys::signal` | the one signal handler: sets a flag, signals an `EventFd` (both set by a signal's first `catch`, read lock-free from a `OnceLock`; another `catch` of it with other ones fails), forwards to a thread (`tgkill`), installed without `SA_RESTART`; `IgnoredInterrupts`, `SIGINT` and `SIGQUIT` ignored while a game runs (`platform::run_game_command`, as `system()` does) | `sigaction` (one helper), the zeroed action, `tgkill` |
+| `sys::ifaddrs`, `sys::rtnetlink` | `getifaddrs` as a `Vec` of names, flags, IP addresses and prefixes, from the rtnetlink dumps the C libraries make (`RTM_GETLINK`, then `RTM_GETADDR`), parsed with bounds checks (`rtnetlink`, shared with MiSTer's network events); musl's entries: link names and flags, IPv4 labels, `IFA_LOCAL` before `IFA_ADDRESS`; the `AF_PACKET` entries, which no caller reads, left out. Compared with glibc's and musl's `getifaddrs` (13 entries, IPv4 and IPv6, same order) | none |
+| `sys::process`, `sys::time` | `kill`, `open_max`, the daemons' child set-up (`pre_exec`: `setsid` and `umask` through `rustix`), `adjtimex` | `pre_exec`, `close_range`, `fcntl`, `adjtimex` |
 
 Differences from the libc calls they replace:
 
