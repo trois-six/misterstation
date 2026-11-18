@@ -2028,43 +2028,71 @@ impl Sources for Run<'_> {
     }
 }
 
-/// The texels of a row at the given columns (a tiled or scaled image).
-struct Gather<'a> {
-    cols: &'a [u32],
-    /// The texel row: every column is below its length.
-    texels: &'a [u32],
-}
+/// The texel columns of a quad's pixels (a tiled, scaled or filtered
+/// image), checked once against the texture's width so that each texel row
+/// is gathered without a bounds check per texel: the measured shortcut of
+/// the unsafe policy (`docs/ARCHITECTURE.md`, measured in
+/// `docs/porting/backend-native.md`).
+#[allow(unsafe_code)]
+mod checked {
+    /// Columns all below `width`, made by [`CheckedCols::new`] only.
+    #[derive(Clone, Copy)]
+    pub(super) struct CheckedCols<'a> {
+        cols: &'a [u32],
+        width: usize,
+    }
 
-impl Gather<'_> {
-    // the unchecked gather (see the unsafe policy, docs/ARCHITECTURE.md)
-    #[allow(unsafe_code)]
-    #[inline(always)]
-    fn texel(&self, x: u32) -> u32 {
-        // SAFETY: every column is `Sampler::wrap`ped (wrapped or clamped)
-        // to the texture's width, the length of `texels` (asserted in
-        // debug builds where a `Gather` is made): no bounds check per texel
-        *unsafe { self.texels.get_unchecked(x as usize) }
+    impl<'a> CheckedCols<'a> {
+        /// `cols`, all below `width` (they are `Sampler::wrap`ped or
+        /// `Sampler::taps`, wrapped or clamped to the texture's width):
+        /// one pass the compiler vectorizes, once per quad. Panics
+        /// otherwise.
+        #[inline]
+        pub(super) fn new(cols: &'a [u32], width: usize) -> Self {
+            let max = cols.iter().fold(0, |m, &c| m.max(c));
+            assert!(
+                cols.is_empty() || (max as usize) < width,
+                "texel column {max} outside a texture {width} wide"
+            );
+            Self { cols, width }
+        }
+
+        /// The columns `range` of these.
+        #[inline]
+        pub(super) fn slice(self, range: std::ops::Range<usize>) -> Self {
+            Self {
+                cols: &self.cols[range],
+                width: self.width,
+            }
+        }
+
+        /// The texels of `row` at each `N` columns in turn (`N` = 2: the
+        /// two taps of a filtered pixel column). Panics when `row` holds
+        /// fewer texels than the width (one test per row).
+        #[inline(always)]
+        pub(super) fn gather<const N: usize, T: Copy>(
+            self,
+            row: &[T],
+        ) -> impl Iterator<Item = [T; N]> {
+            assert!(
+                row.len() >= self.width,
+                "a texel row shorter than its texture"
+            );
+            let texel = move |x: u32| {
+                // SAFETY: `x` is one of the columns, all below `width`
+                // (`new`), and `row` holds at least `width` texels (above).
+                *unsafe { row.get_unchecked(x as usize) }
+            };
+            self.cols
+                .as_chunks::<N>()
+                .0
+                .iter()
+                .map(move |c| c.map(texel))
+        }
     }
 }
 
-impl Sources for Gather<'_> {
-    #[inline(always)]
-    fn chunk(&mut self) -> [u32; OVER_CHUNK] {
-        let (c, rest) = self
-            .cols
-            .split_first_chunk::<OVER_CHUNK>()
-            .expect("a source per pixel");
-        self.cols = rest;
-        c.map(|x| self.texel(x))
-    }
-
-    #[inline(always)]
-    fn one(&mut self) -> u32 {
-        let (&x, rest) = self.cols.split_first().expect("a source per pixel");
-        self.cols = rest;
-        self.texel(x)
-    }
-}
+use checked::CheckedCols;
 
 /// [`over`] of each source of `src` onto `dst` (a destination pixel is
 /// always opaque), in chunks of [`OVER_CHUNK`] pixels: a chunk of
@@ -2234,31 +2262,24 @@ impl Columns {
     /// The texels are gathered first (`out` and `right`), then interpolated
     /// in one pass over contiguous bytes that the compiler vectorizes (16
     /// channels per NEON or SSE2 operation).
-    // the unchecked gather (see the unsafe policy, docs/ARCHITECTURE.md)
-    #[allow(unsafe_code)]
     fn filter_row(
-        taps: &[u32],
+        taps: CheckedCols<'_>,
         weights: Option<&[[u8; 4]]>,
         row: &[u32],
         out: &mut [[u8; 4]],
         right: &mut [[u8; 4]],
     ) {
-        debug_assert!(taps.iter().all(|&t| (t as usize) < row.len()));
-        // SAFETY: every tap is a texel column `Sampler::taps` wrapped
-        // (`rem_euclid(w)`) or clamped (`clamp(0, w - 1)`) to the texture's
-        // width `w`, and `row` is a texel row of that texture: `w` texels.
-        let texel = |t: u32| unsafe { row.get_unchecked(t as usize) }.to_ne_bytes();
-        let taps = taps.as_chunks::<2>().0;
+        let texels = taps.gather::<2, _>(row);
         let Some(weights) = weights else {
             // lerp_texel(a, b, 0) is a
-            for (l, &[a, _]) in out.iter_mut().zip(taps) {
-                *l = texel(a);
+            for (l, [a, _]) in out.iter_mut().zip(texels) {
+                *l = a.to_ne_bytes();
             }
             return;
         };
-        for ((l, r), &[a, b]) in out.iter_mut().zip(right.iter_mut()).zip(taps) {
-            *l = texel(a);
-            *r = texel(b);
+        for ((l, r), [a, b]) in out.iter_mut().zip(right.iter_mut()).zip(texels) {
+            *l = a.to_ne_bytes();
+            *r = b.to_ne_bytes();
         }
         lerp_bytes(
             out.as_flattened_mut(),
@@ -2270,30 +2291,24 @@ impl Columns {
 
 /// [`Columns::filter_row`] of an alpha texel row (`row`, one byte per
 /// texel) into `out`, `right` holding the second taps.
-// the unchecked gather (see the unsafe policy, docs/ARCHITECTURE.md)
-#[allow(unsafe_code)]
 fn filter_alpha_row(
-    taps: &[u32],
+    taps: CheckedCols<'_>,
     weights: Option<&[u8]>,
     row: &[u8],
     out: &mut [u8],
     right: &mut [u8],
 ) {
-    debug_assert!(taps.iter().all(|&t| (t as usize) < row.len()));
-    // SAFETY: as in `Columns::filter_row`, every tap is a texel column
-    // wrapped or clamped to the texture's width, the length of `row`.
-    let texel = |t: u32| *unsafe { row.get_unchecked(t as usize) };
-    let taps = taps.as_chunks::<2>().0;
+    let texels = taps.gather::<2, _>(row);
     let Some(weights) = weights else {
         // lerp_channel(a, b, 0) is a
-        for (l, &[a, _]) in out.iter_mut().zip(taps) {
-            *l = texel(a);
+        for (l, [a, _]) in out.iter_mut().zip(texels) {
+            *l = a;
         }
         return;
     };
-    for ((l, r), &[a, b]) in out.iter_mut().zip(right.iter_mut()).zip(taps) {
-        *l = texel(a);
-        *r = texel(b);
+    for ((l, r), [a, b]) in out.iter_mut().zip(right.iter_mut()).zip(texels) {
+        *l = a;
+        *r = b;
     }
     lerp_bytes(out, right, weights);
 }
@@ -2450,7 +2465,8 @@ fn uniform_texel(sm: &Sampler<'_>, p: &[u32], quad: &Quad) -> Option<u32> {
 /// [`SolidBlend::TABLE_PIXELS`] pixels with any blend factors. Returns
 /// false (nothing drawn) for any other quad, which takes
 /// [`rect_general`].
-// the unchecked gather (see the unsafe policy, docs/ARCHITECTURE.md)
+// the alpha runs read during a frame (see the unsafe policy,
+// docs/ARCHITECTURE.md)
 #[allow(unsafe_code)]
 fn rect_spans(
     t: &mut Target<'_>,
@@ -2570,6 +2586,7 @@ fn rect_spans(
                 let mut h1 = &mut h1.as_flattened_mut()[..n];
                 let scratch = &mut scratch.as_flattened_mut()[..n];
                 let tw = sm.w as usize;
+                let taps = CheckedCols::new(taps, tw);
                 let texel_row = |y: u32| &p[y as usize * tw..][..tw];
                 let mut held = None;
                 for py in quad.py0..quad.py1 {
@@ -2620,6 +2637,7 @@ fn rect_spans(
         } = cols;
         let tint = tinted.then_some(tint.as_flattened());
         let weights = weighted.then_some(&weights[..]);
+        let taps = CheckedCols::new(taps, tw);
         // The texel rows filtered along the row in `h0` and `h1`: kept
         // from one pixel row to the next when the next one blends the same
         // rows, or starts at the lower one (a footprint below 2 steps one
@@ -2668,6 +2686,7 @@ fn rect_spans(
     let p = match sm.texels {
         Texels::Rgba(p) => p,
         Texels::Alpha(p) => {
+            let mut checked = None;
             for py in quad.py0..quad.py1 {
                 let ty = sm.wrap(quad.v(py), sm.h) as usize;
                 let dst = &mut frame[row(py)];
@@ -2678,15 +2697,8 @@ fn rect_spans(
                     }
                     Layout::Tiled(_) | Layout::Gather => {
                         let texels = &p[ty * tw..(ty + 1) * tw];
-                        debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
-                        // SAFETY: every column is `Sampler::wrap`ped (wrapped
-                        // or clamped) to the texture's width `tw`, the length
-                        // of `texels`: no bounds check per texel
-                        let gather = cols
-                            .cols
-                            .iter()
-                            .map(|&x| *unsafe { texels.get_unchecked(x as usize) });
-                        alpha_span(dst, gather, c);
+                        let cols = *checked.get_or_insert_with(|| CheckedCols::new(&cols.cols, tw));
+                        alpha_span(dst, cols.gather::<1, _>(texels).map(|[t]| t), c);
                     }
                 }
             }
@@ -2723,6 +2735,7 @@ fn rect_spans(
             ..
         } = cols;
         texels.resize(n, 0);
+        let checked = CheckedCols::new(cols, tw);
         // the texel row whose spans and texels are held
         let mut held = None;
         for py in quad.py0..quad.py1 {
@@ -2735,10 +2748,9 @@ fn rect_spans(
                         continue;
                     }
                     let (a, b) = (a as usize, b as usize);
-                    for (t, &x) in texels[a..b].iter_mut().zip(&cols[a..b]) {
-                        // SAFETY: every column is `Sampler::wrap`ped to the
-                        // texture's width `tw`, the length of `texel_row`.
-                        *t = *unsafe { texel_row.get_unchecked(x as usize) };
+                    let gathered = checked.slice(a..b).gather::<1, _>(texel_row);
+                    for (t, [x]) in texels[a..b].iter_mut().zip(gathered) {
+                        *t = x;
                     }
                     if tinted {
                         simd::tint(&mut texels[a..b], k);
@@ -2768,6 +2780,7 @@ fn rect_spans(
     // the texel row whose texels `cols.texels` holds (gathered, tinted):
     // the next pixel rows of a magnified texture sample it again
     let mut held = None;
+    let mut checked = None;
     for py in quad.py0..quad.py1 {
         let ty = sm.wrap(quad.v(py), sm.h) as usize;
         let dst = &mut frame[row(py)];
@@ -2791,12 +2804,9 @@ fn rect_spans(
                     match layout {
                         Layout::Run(f) => px.extend_from_slice(&texel_row[f..f + n]),
                         Layout::Tiled(_) | Layout::Gather => {
-                            debug_assert!(cols.cols.iter().all(|&x| (x as usize) < tw));
-                            let gather = Gather {
-                                cols: &cols.cols,
-                                texels: texel_row,
-                            };
-                            px.extend(cols.cols.iter().map(|&x| gather.texel(x)));
+                            let cols =
+                                *checked.get_or_insert_with(|| CheckedCols::new(&cols.cols, tw));
+                            px.extend(cols.gather::<1, _>(texel_row).map(|[t]| t));
                         }
                     }
                     if tinted {
@@ -4028,17 +4038,15 @@ mod tests {
             let mut got = dst.clone();
             over_span(&mut got, Run(&src));
             assert_eq!(got, expected, "{n} {kind}");
-            // the same sources gathered by column, and as bytes
+            // the same sources gathered by column
             let cols: Vec<u32> = (0..n as u32).rev().collect();
             let reversed: Vec<u32> = src.iter().rev().copied().collect();
+            let gathered: Vec<u32> = CheckedCols::new(&cols, n)
+                .gather::<1, _>(&reversed)
+                .map(|[t]| t)
+                .collect();
             let mut got = dst.clone();
-            over_span(
-                &mut got,
-                Gather {
-                    cols: &cols,
-                    texels: &reversed,
-                },
-            );
+            over_span(&mut got, Run(&gathered));
             assert_eq!(got, expected, "{n} {kind} gathered");
         }
     }
