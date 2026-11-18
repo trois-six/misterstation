@@ -1486,8 +1486,9 @@ impl FileData {
                     None => String::new(),
                 },
                 // the options engine's (E6): `%OPTION:<key>%`,
-                // `%RETROARCHCONFIG%`
-                _ if key == "RETROARCHCONFIG" || key.starts_with("OPTION:") => as_bare(
+                // `%RETROARCHCONFIG%` (SEC-7: only a key without blanks is
+                // one, `%OPTION: "$(...) %%ROM%` is template text)
+                _ if key == "RETROARCHCONFIG" || is_option_key(key) => as_bare(
                     custom_features::expand_command(
                         &format!("%{key}%"),
                         system.get_name(),
@@ -1864,10 +1865,18 @@ pub const MISTER_STARTUP_PREFIX: &str = "mister:";
 /// (a pad's name, from its USB or Bluetooth device) ran commands inside
 /// the template's quotes, and a copy of the placeholder inside a game's
 /// name was replaced too.
+///
+/// The stored command was checked against the accepted grammar when it was
+/// stored, and holds the values' own escapes (ES's backslashes in a bare
+/// `%ROM%`): it is only read for its quotes here, nothing refused.
 pub fn expand_startup_command(command: &str, controllers: &str) -> String {
-    expand_command(command, |key, quoting| {
-        (key == "CONTROLLERSCONFIG").then(|| as_bare(controllers.to_owned(), quoting))
-    })
+    expand_with(
+        command,
+        shell_lexer::ShellLexer::lenient(),
+        |key, quoting| {
+            (key == "CONTROLLERSCONFIG").then(|| as_bare(controllers.to_owned(), quoting))
+        },
+    )
 }
 
 /// STOP LAUNCHING THIS GAME AT STARTUP. The caller saves the settings.
@@ -1918,14 +1927,25 @@ pub fn clear_startup_game() {
 ///
 /// Not covered: a template evaluating its own text again
 /// (`sh -c "emu '%ROM%'"`, `su -c`, `ssh`) is read here as one shell reads it;
-/// the inner shell sees other quotes.
+/// the inner shell sees other quotes; neither does a value given to
+/// another interpreter (`awk`, `sed`, `perl -e`, `python -c`,
+/// `xargs sh -c`, `find -exec` with a bare split value): the template's
+/// responsibility.
 pub fn expand_command(
     template: &str,
+    value: impl FnMut(&str, Quoting) -> Option<String>,
+) -> String {
+    expand_with(template, shell_lexer::ShellLexer::default(), value)
+}
+
+/// [`expand_command`] read by `lexer` (the grammar checked or not).
+fn expand_with(
+    template: &str,
+    mut lexer: shell_lexer::ShellLexer,
     mut value: impl FnMut(&str, Quoting) -> Option<String>,
 ) -> String {
     let mut out = String::with_capacity(template.len() + 64);
     let mut rest = template;
-    let mut lexer = shell_lexer::ShellLexer::default();
     while let Some(start) = rest.find('%') {
         out.push_str(&rest[..start]);
         lexer.read(&rest[..start]);
@@ -1965,6 +1985,13 @@ pub fn expand_command(
         return String::new();
     }
     out
+}
+
+/// `OPTION:` followed by a key (at least one character, none of them a
+/// blank or `%`): a `%OPTION:<key>%` placeholder.
+fn is_option_key(key: &str) -> bool {
+    key.strip_prefix("OPTION:")
+        .is_some_and(|k| !k.is_empty() && !k.chars().any(|c| c.is_whitespace() || c == '%'))
 }
 
 /// The quotes a `<command>` template has opened where a placeholder

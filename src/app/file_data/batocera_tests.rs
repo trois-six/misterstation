@@ -487,6 +487,21 @@ fn later_placeholders_follow_the_quoting_values_leave() {
     }
 }
 
+/// `sh <script>`: a program printing its arguments as `[argument]...`, for
+/// the templates of the tests (`printf` and a value in one command are
+/// refused: SEC-7).
+fn argv_program() -> String {
+    static SCRIPT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    SCRIPT
+        .get_or_init(|| {
+            let dir = Box::leak(Box::new(tempfile::tempdir().unwrap()));
+            let path = dir.path().join("argv");
+            fs::write(&path, "for a; do printf '[%s]' \"$a\"; done\n").unwrap();
+            format!("sh {}", path.to_str().unwrap())
+        })
+        .clone()
+}
+
 /// What `sh` gives a program for `arg`, as `[argument]...`.
 fn shell_arguments(arg: &str) -> String {
     let output = std::process::Command::new("sh")
@@ -520,9 +535,12 @@ fn names_reach_the_command_verbatim() {
             format!("[{name}]")
         );
         // SEC-7: inside the template's own quotes, the same argument
-        let template = "printf '[%s]' %GAMENAME% \"%GAMENAME%\" '%GAMENAME%' \
-                        \"--title=%GAMENAME%\" '--title='%GAMENAME%";
-        let command = expand_command(template, |k, q| {
+        let template = format!(
+            "{} %GAMENAME% \"%GAMENAME%\" '%GAMENAME%' \
+             \"--title=%GAMENAME%\" '--title='%GAMENAME%",
+            argv_program()
+        );
+        let command = expand_command(&template, |k, q| {
             (k == "GAMENAME").then(|| format_command_line_argument(name, q))
         });
         let output = std::process::Command::new("sh")
@@ -798,20 +816,23 @@ fn no_template_lets_a_value_run_a_command() {
 fn the_accepted_grammar_and_the_refused_forms() {
     let dir = tempfile::tempdir().unwrap();
     let name = "it's \"a\" $b `c` d\\e #f";
+    let p = argv_program();
     let accepted = [
         (
-            "printf '[%s]' %GAMENAME% '%GAMENAME%' \"%GAMENAME%\"",
+            format!("{p} %GAMENAME% '%GAMENAME%' \"%GAMENAME%\""),
             format!("[{name}][{name}][{name}]"),
         ),
         (
-            "X=1; printf '[%s]' \"$X-${X}-%GAMENAME%\" --t=%GAMENAME% 2>/dev/null && true; true",
-            format!("[1-1-{name}][--t={name}]"),
+            format!(
+                "X=1; {p} --x=\"$X-${{X}}-%GAMENAME%\" --t=%GAMENAME% 2>/dev/null && true; true"
+            ),
+            format!("[--x=1-1-{name}][--t={name}]"),
         ),
         (
-            "printf '[%s]' %GAMENAME% # a comment: $( ` ' \" ${x:-y}\nprintf '[%s]' x",
-            format!("[{name}][x]"),
+            format!("{p} %GAMENAME%\n{p} x . read local"),
+            format!("[{name}][x][.][read][local]"),
         ),
-        ("printf '[%s]' %STATE_ARGS% >&2 | cat", String::new()),
+        (format!("{p} %STATE_ARGS% >&2 | cat"), String::new()),
     ];
     for shell in posix_shells() {
         for (template, expected) in &accepted {
@@ -857,9 +878,7 @@ fn the_accepted_grammar_and_the_refused_forms() {
         "[[ -n x ]]; emu %GAMENAME%",
         "[ -f %ROM% ] && emu %ROM%",
         "test -f %ROM% && emu %ROM%",
-        "printf -v x y; emu %GAMENAME%",
         "printf %GAMENAME% x",
-        "wait -np x; emu %GAMENAME%",
         "a[%GAMENAME%]=1 emu",
         "a[1]=%GAMENAME% emu",
         "emu %GAMENAME%; let n=1",
@@ -878,9 +897,58 @@ fn the_accepted_grammar_and_the_refused_forms() {
         // unterminated quotes
         "emu '%GAMENAME%",
         "emu \"%GAMENAME%",
+        // round 5: comments (Batocera's wrapper), name-taking commands and
+        // `$` command names wherever the command's name is, code variables
+        "emu '%GAMENAME%' # :-))))\nemu2",
+        "if test -v %GAMENAME%; then emu; fi",
+        "if [ -v %GAMENAME% ]; then emu; fi",
+        "while [ %OPTION% %GAMENAME% ]; do emu; done",
+        "n=%GAMENAME%; if [ -v \"$n\" ]; then emu; fi",
+        "command -p test -v %GAMENAME%",
+        "command -- test -v %GAMENAME%",
+        "time -p test -v %GAMENAME%",
+        "EMULATOR_HOME=/x test -v %GAMENAME%",
+        "abcdefghijklm=1 [ -v %GAMENAME% ]",
+        "%OPTION% test -v %GAMENAME%",
+        "emu >%ROM%&test -v %GAMENAME%",
+        "if printf -v %GAMENAME% x; then emu; fi",
+        "n=%GAMENAME%; if p[$n]=1; then emu; fi",
+        "L=x; if $L n=%GAMENAME%; then emu; fi",
+        "PS4=%GAMENAME%; set -x; emu %ROM%",
+        "export PS4=%GAMENAME%; emu",
+        "BASH_ENV=%GAMENAME% bash x",
+        "ENV=%GAMENAME% sh x",
+        "PROMPT_COMMAND=x emu %ROM%",
+        "set -o xtrace; emu %ROM%",
+        "n=%GAMENAME%; emu %STATE_ARGS%# ; eval \"$n\"",
+        ". ./x %ROM%",
+        "if source x; then emu %ROM%; fi",
+        "command read %GAMENAME%",
     ] {
         assert_eq!(expand_with(template, "x"), "", "{template:?}");
     }
+    // a `#` after a value holding a blank is mid-word: refused as any `#`
+    for template in [
+        "emu %BASENAME%#'\nemu %GAMENAME%\n#'",
+        "emu %ROM_RAW%#'\nemu %GAMENAME%\n#'",
+        "emu %STATE_ARGS%#'\nemu %GAMENAME%\n#'",
+    ] {
+        assert_eq!(expand_with(template, "a b"), "", "{template:?}");
+    }
+    // the words evaluating only as a command's name are plain arguments
+    // elsewhere
+    assert_eq!(
+        expand_with("find . -name %BASENAME% -print", "a"),
+        "find . -name a -print"
+    );
+    assert_eq!(
+        expand_with("emu read local alias bind fc source . %ROM%", "a"),
+        "emu read local alias bind fc source . /r/a.zip"
+    );
+    // an `%OPTION:<key>%` holding a blank is template text (round 5, 5)
+    assert!(!is_option_key("OPTION: \"$(dirname "));
+    assert!(!is_option_key("OPTION:"));
+    assert!(is_option_key("OPTION:videomode"));
     // without placeholders, ES runs the template as written
     for template in [
         "emu \"$(dirname /r/a)\" `true` ${X:-default}",
@@ -895,8 +963,10 @@ fn pad_arguments(name: &str) -> String {
     controllers::command_line(&[Some(device(0, name, "g1", "/dev/input/event3"))])
 }
 
-/// The review harnesses (`sec7_grid.txt`, 2 312 cases: the third and fourth
-/// reviews' targeted cases and 600 of the fourth's grammar fuzzer; arithmetic,
+/// The review harnesses (`sec7_grid.txt`, 2 869 cases: the third to fifth
+/// reviews' targeted cases, 600 templates of the fourth's grammar fuzzer
+/// and 500 of the fifth's, a placeholder never a command's name there, by
+/// design the template's choice; arithmetic,
 /// `${...}`, line continuations, `$$(`, `${ cmd; }`, the startup game's
 /// `%CONTROLLERSCONFIG%`, and the earlier rounds' templates x values),
 /// each placeholder escaped as `launch_command_in` does, and a startup
@@ -962,7 +1032,8 @@ fn the_review_harness_grid_runs_nothing() {
                     q,
                 ),
                 "STATE_FILE" => as_bare(file_system_util::get_escaped_path(&get("STATE")), q),
-                "OPTION" => as_bare(
+                // (`OPTION:<key>` as `launch_command_in` takes it)
+                _ if k == "OPTION" || is_option_key(k) => as_bare(
                     crate::app::custom_features::shell_quote(&get("OPTION")).into_owned(),
                     q,
                 ),
@@ -989,7 +1060,7 @@ fn the_review_harness_grid_runs_nothing() {
         }
         cases += 1;
     }
-    assert_eq!(cases, 2312);
+    assert_eq!(cases, 2869);
 }
 
 /// The third review's classes: each refused (an empty command), or, for
@@ -1054,6 +1125,42 @@ fn the_third_review_exploits_are_refused_or_escaped() {
     // the same words used otherwise are not refused
     assert_eq!(expand_with("emu -v %ROM%", "a"), "emu -v /r/a.zip");
     assert_eq!(expand_with("emu --x[1] %GAMENAME%", "a"), "emu --x[1] a");
+}
+
+/// SEC-7 (fifth review, regression): the startup game's stored command,
+/// checked when it was stored, holds ES's backslashes in a bare `%ROM%`;
+/// at boot it is only read for its quotes, not refused, and Batocera's
+/// `emulatorlauncher` line gets its arguments for a ROM holding spaces and
+/// parentheses.
+#[test]
+fn the_startup_command_of_a_rom_with_spaces_launches_at_boot() {
+    let rom = "/r/Super Mario World (USA).zip";
+    // as `startup_command` stores it (no controllers yet)
+    let template = format!(
+        "{} %CONTROLLERSCONFIG% -system snes -rom %ROM% -systemname %SYSTEMNAME%",
+        argv_program()
+    );
+    let stored = expand_command(&template, |k, q| match k {
+        "ROM" => Some(file_system_util::get_escaped_path(rom)),
+        "SYSTEMNAME" => Some(format_command_line_argument("Super Nintendo", q)),
+        _ => None,
+    });
+    assert!(stored.contains("%CONTROLLERSCONFIG%"), "{stored:?}");
+    let command = expand_startup_command(&stored, &pad_arguments("Pad"));
+    assert!(!command.is_empty());
+    let dir = tempfile::tempdir().unwrap();
+    for shell in posix_shells() {
+        let output = run_in(shell, &command, dir.path());
+        assert_eq!(
+            String::from_utf8(output.stdout).unwrap(),
+            format!(
+                "[-p1index][0][-p1guid][g1][-p1name][Pad][-p1devicepath][/dev/input/event3]\
+                 [-p1nbbuttons][12][-p1nbhats][1][-p1nbaxes][4]\
+                 [-system][snes][-rom][{rom}][-systemname][Super Nintendo]"
+            ),
+            "{shell:?} {command:?}"
+        );
+    }
 }
 
 /// SEC-7 (third review, 7): the startup game's `%CONTROLLERSCONFIG%` is
@@ -1128,8 +1235,8 @@ fn shipped_templates_are_not_refused() {
             "myemu 'Sonic (USA)' /r/Sonic\\ \\(USA\\).zip",
         ),
         (
-            "emu \"${HOME}/x\" $HOME %ROM% \"%BASENAME%\"",
-            "emu \"${HOME}/x\" $HOME /r/Sonic\\ \\(USA\\).zip \"Sonic (USA)\"",
+            "emu --dir=\"${HOME}/x\" -h=$HOME %ROM% \"%BASENAME%\"",
+            "emu --dir=\"${HOME}/x\" -h=$HOME /r/Sonic\\ \\(USA\\).zip \"Sonic (USA)\"",
         ),
     ] {
         assert_eq!(
@@ -1168,7 +1275,7 @@ fn rom_with_control_characters_launches_in_every_quoting() {
     let env_data = SystemEnvironmentData {
         start_path: path.clone(),
         search_extensions: vec![".nes".to_owned()],
-        launch_command: "printf '[%s]' %ROM% '%ROM%' \"%ROM%\"".to_owned(),
+        launch_command: format!("{} %ROM% '%ROM%' \"%ROM%\"", argv_program()),
         ..SystemEnvironmentData::default()
     };
     let s = SystemData::new("nes", "Nintendo NES", Rc::new(env_data), "nes", false);
@@ -1256,7 +1363,7 @@ fn quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes() {
         let env_data = SystemEnvironmentData {
             start_path: path.clone(),
             search_extensions: vec![".nes".to_owned()],
-            launch_command: format!("printf '[%s]' {template}"),
+            launch_command: format!("{} {template}", argv_program()),
             ..SystemEnvironmentData::default()
         };
         // (a raw `%SYSTEM%` with a quote: the configuration's own text,

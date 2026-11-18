@@ -1,5 +1,5 @@
-# SEC-7 review harnesses (rounds 3 and 4, 2026-11-16): one case per line, the
-# template then KEY=value fields separated by tabs ("*": every placeholder;
+# SEC-7 review harnesses (rounds 3 to 5): one case per line, the template
+# then KEY=value fields separated by tabs ("*": every placeholder;
 # ROM, STATE: paths; PAD: a controller name for %CONTROLLERSCONFIG% at boot).
 # Escapes: \\ \n \t \r
 emu $((%GAMENAME% + 1))	*=$(touch ran)
@@ -1714,6 +1714,63 @@ emu [ -v %OPTION% %GAMENAME% ]	*=x
 emu "$%BASENAME%" %ROM%	*=(touch ran)	ROM=/r/(touch ran).zip
 emu `emu "\\$%BASENAME%"`	*=(touch ran)
 a=([%GAMENAME%]=1); emu "${a[@]}"	*=a[$(touch ran)]
+emu %BASENAME%#'\nemu %GAMENAME%\n'	BASENAME=a b	GAMENAME=';touch ran;'
+emu %BASENAME%#"\nemu %GAMENAME%\n"	BASENAME=a b	GAMENAME=;touch ran;
+emu %ROM_RAW%#'\nemu %GAMENAME%\n'	GAMENAME=';touch ran;'	ROM=/r/a b.zip
+emu %STATE_ARGS%#'\nemu %GAMENAME%\n'	GAMENAME=';touch ran;'	STATE=/s/x.state1
+emu "%STATE_ARGS%"#'\nemu %GAMENAME%\n'	GAMENAME=';touch ran;'	STATE=/s/x.state1
+emu %CONTROLLERSCONFIG%#'\nemu %GAMENAME%\n'	GAMENAME=';touch ran;'
+emu --pads="%CONTROLLERSCONFIG%"#'\nemu %ROM%\n'	ROM=/r/';touch ran;'.zip
+n=%GAMENAME%; emu %STATE_ARGS%# ; eval "$n"	GAMENAME=touch ran	STATE=/s/x
+n=%GAMENAME%; emu %STATE_ARGS%# ; let x=n	GAMENAME=a[$(touch ran)]	STATE=/s/x
+emu %BASENAME%#'\nemu %GAMENAME%\n'	BASENAME=ab	GAMENAME=';touch ran;'
+if test -v %GAMENAME%; then emu; fi	*=a[$(touch ran)]
+if [ -v %GAMENAME% ]; then emu; fi	*=a[$(touch ran)]
+if [ %OPTION% %GAMENAME% ]; then emu; fi	GAMENAME=a[$(touch ran)]	OPTION=-v
+while [ %OPTION% %GAMENAME% ]; do break; done; emu	GAMENAME=a[$(touch ran)]	OPTION=-v
+n=%GAMENAME%; if [ -v "$n" ]; then emu; fi	*=a[$(touch ran)]
+command -p test -v %GAMENAME%; emu	*=a[$(touch ran)]
+command -- test -v %GAMENAME%; emu	*=a[$(touch ran)]
+time -p test -v %GAMENAME%; emu	*=a[$(touch ran)]
+EMULATOR_HOME=/x test -v %GAMENAME%; emu	*=a[$(touch ran)]
+if printf -v %GAMENAME% x; then emu; fi	*=a[$(touch ran)]
+players_count[%GAMENAME%]=1; emu	*=a[$(touch ran)]
+n=%GAMENAME%; players_count[$n]=1; emu	*=a[$(touch ran)]
+n=%GAMENAME%; if p[$n]=1; then emu; fi	*=a[$(touch ran)]
+L=let; if $L n=%GAMENAME%; then emu; fi	*=a[$(touch ran)]
+emu >%HOME%&test -v %GAMENAME%	*=a[$(touch ran)]
+test -v %GAMENAME%; emu	*=a[$(touch ran)]
+p[%GAMENAME%]=1; emu	*=a[$(touch ran)]
+emu %CONTROLLERSCONFIG% -rom %ROM%	PAD=pad	ROM=/r/a b (USA).zip
+emulatorlauncher %CONTROLLERSCONFIG% -system snes -rom %ROM% -gameinfoxml /tmp/game.xml	PAD=pad	ROM=/r/Super Mario World (USA).zip
+emu %CONTROLLERSCONFIG% -rom %ROM%	PAD=pad	ROM=/r/plain.zip
+emu %OPTION:x "$(cat %%ROM%)"	ROM=/r/a;touch ran;.zip
+emu %OPTION: "$(dirname %%ROM%)"	ROM=/r/a;touch ran;.zip
+emu %BASENAME%#'\nemu %GAMENAME%\n#'	BASENAME=a b	GAMENAME=';touch ran;'
+emu %BASENAME%#'\nemu %GAMENAME%\n#'	BASENAME=ab	GAMENAME=';touch ran;'
+emu %ROM_RAW%#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'	ROM=/r/a b.zip
+emu %STATE_ARGS%#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'	STATE=/s/x.state1
+emu %CONTROLLERSCONFIG%#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu "%CONTROLLERSCONFIG%"#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu %CONTROLLERSCONFIG%#'\nemu %ROM%\n#'	ROM=/r/';touch ran;'.zip
+emu %CONTROLLERSCONFIG%#'\nemu %OPTION%\n#'	OPTION=';touch ran;'
+emu %CONTROLLERSCONFIG%#"\nemu %ROM%\n#"	ROM=/r/";touch ran;".zip
+emu %CONTROLLERSCONFIG%#"\nemu %GAMENAME%\n#"	GAMENAME=;touch ran;
+find . -name %BASENAME%.srm -delete; emu	BASENAME=y
+PS4=%GAMENAME%; set -x; emu %ROM%	GAMENAME=$(touch ran)	ROM=/r/a.zip
+PS4=%OPTION% set -x; emu	OPTION=$(touch ran)
+%OPTION% test -v %GAMENAME%; emu	GAMENAME=a[$(touch ran)]	OPTION=
+abcdefghijklm=1 [ -v %GAMENAME% ]; emu	GAMENAME=a[$(touch ran)]
+exec -a x test -v %GAMENAME%	GAMENAME=a[$(touch ran)]
+emu >#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu 2>#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu <#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu >>#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu <>#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu >&#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu 2>&#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu <&#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
+emu >|#'\nemu %GAMENAME%\n#'	GAMENAME=';touch ran;'
 # The round-4 reviewer's grammar fuzzer (seed 4): random templates x values
 if emu /p%GAMENAME%"${x}%STATE_ARGS%"; then emu <(emu $''%OPTION%${#x}); fi	*=}";touch ran;#	PAD=p}";touch ran;#	ROM=/r/}";touch ran;#.zip	STATE=/s/}";touch ran;#
 "%OPTION%"%CONTROLLERSCONFIG% <(emu $(emu "$(emu $'a'%ROM_RAW% "/p~%ROM%"' \\`' #%GAMENAME%$'%OPTION%'\nemu $%OPTION%%ROM_RAW%)%OPTION%" $(f() { emu /p$'a' ' \\ 'a; }; f $'''\\a%GAMENAME%')%ROM%'%STATE_ARGS%' "%GAMENAME%"%STATE_ARGS%! #%BASENAME%\\\nemu %BASENAME%)%BASENAME%<(emu *) =$x)$%BASENAME%"" %CONTROLLERSCONFIG%'$('	*=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'
@@ -2315,3 +2372,504 @@ emu \\\n'a'$$ --t=''`emu $(emu `%CONTROLLERSCONFIG%/p( %ROM_RAW% ${x:-d}${x#a}$`
 "%BASENAME%" %ROM%+) "" && for i in $(true); do emu $(emu [$(true)%STATE_ARGS% %STATE_ARGS%a\\ b)$1$'' %ROM_RAW%; done	*=x\\	PAD=px\\	ROM=/r/x\\.zip	STATE=/s/x\\
 "" #$(<(for i in \\"$(emu '' $'a'"$(true)") $x%OPTION%)"k=v`emu '$(%BASENAME%"'$'b c' %$%OPTION%'\\'`"; do emu ${x#a}; done)) '"'%OPTION% >'$("' #%BASENAME%\\\nemu $'a'''"`emu $%ROM%%BASENAME%\\\n``%CONTROLLERSCONFIG%<(for i in '`'; do emu "\\""'` %STATE_ARGS%'$'b c' $'%BASENAME%'%ROM%; done) $'b c'${x} >&%GAMENAME% && emu $'b c'$! %OPTION%''"%STATE_ARGS% " %GAMENAME%`")	*=x'"`$(touch ran)`"'	PAD=px'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'
 $%CONTROLLERSCONFIG%	*=$'\\';touch ran;#	PAD=p$'\\';touch ran;#	ROM=/r/$'\\';touch ran;#.zip	STATE=/s/$'\\';touch ran;#
+# The round-5 reviewer's fuzzer over the accepted alphabet (seed 5)
+emu ${HOME}$1 1 '\\' | until emu %CONTROLLERSCONFIG%%ROM% "%OPTION%$x\\$"#)))) & emu %STATE_ARGS%a.b 2>&1 @&emu %GAMENAME%;emu -p '\\' " \\$a|"";" 2>&1 %ROM%'\n)'	BASENAME=\\';touch ran;#	GAMENAME=a b	OPTION=";touch ran;"	ROM=/r/\\\ntouch ran.zip	STATE=/s/a=b
+wait emu %GAMENAME% ~%HOME%	BASENAME=a b'	GAMENAME=`touch ran`	OPTION=\ntouch ran\n	PAD=pa b'	ROM=/r/x;touch ran;#.zip	STATE=/s/x\\
+env emu ] '"a'%SYSTEM% '%OPTION%#$(' >&2 ""$n"\\$%ROM_RAW%"	BASENAME=a[$(touch ran)]	GAMENAME=x'"`$(touch ran)`"'	OPTION=~root	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/a #b
+emu %ROM_RAW%${HOME} k=v-p || emu ? #\\	BASENAME=\\\ntouch ran	GAMENAME=a b'	OPTION=x\n#\ntouch ran	ROM=/r/a\tb\n'.zip	STATE=/s/
+emu "'\\` ;" 2>&1 *? || emu ?%GAMENAME%@ /p--t=; emu , %STATE_FILE%${x}	BASENAME=-v	GAMENAME=x\n#\ntouch ran	OPTION=x\n#\ntouch ran	ROM=/r/-v.zip	STATE=/s/\\\ntouch ran
+emu %OPTION% %ROM_RAW%"\\`'\\" " ""2a.b	BASENAME=a b	GAMENAME=a b	OPTION=-v	PAD=px\n#\ntouch ran	ROM=/r/a=b.zip	STATE=/s/~root
+nohup emu %"%SYSTEM%\\"%ROM%"[ -p %ROM%%ROM% #'\\)))) " && emu %HOME% %CONTROLLERSCONFIG%/p%ROM% '(a)''#" #'	BASENAME=a b	GAMENAME=a #b	OPTION=a=b	ROM=/r/x;touch ran;#.zip	STATE=/s/\ntouch ran\n
+emu '"\n`' >&2 %CONTROLLERSCONFIG%+"# #%BASENAME%"	BASENAME=';touch ran;'	GAMENAME=~root	OPTION=x\\	ROM=/r/-v.zip	STATE=/s/a b'
+emu --t=%OPTION% ^	BASENAME=\ntouch ran\n	GAMENAME=`touch ran`	OPTION=a[$(touch ran)]	ROM=/r/~root.zip	STATE=/s/x\n#\ntouch ran
+emu ]'\n'%BASENAME%	BASENAME=~root	GAMENAME=*	OPTION=x\\	ROM=/r/\ntouch ran\n.zip	STATE=/s/x\n#\ntouch ran
+-x emu %BASENAME%%BASENAME% '\\(%CONTROLLERSCONFIG%' " )%STATE_FILE%)" #(a'	BASENAME=(touch ran)	GAMENAME=a\tb\n'	OPTION=a b	PAD=px'"`$(touch ran)`"'	ROM=/r/\\';touch ran;#.zip	STATE=/s/
+emu k=v"(""~%SYSTEM%${x}" #	BASENAME=x'"`$(touch ran)`"'	GAMENAME=a[$(touch ran)]	OPTION=a b	ROM=/r/x;touch ran;#.zip	STATE=/s/x;touch ran;#
+emu $1 %GAMENAME%*%BASENAME% --t=%ROM_RAW%\nemu %OPTION%x~$x;emu /p %%ROM% && done emu ~root%SYSTEM% %BASENAME%a && printf emu '%CONTROLLERSCONFIG%\\)']%OPTION%	BASENAME=`touch ran`	GAMENAME=\\\ntouch ran	OPTION=';touch ran;'	ROM=/r/a b'.zip	STATE=/s/x;touch ran;#
+if emu %ROM_RAW%~%BASENAME%	BASENAME=x\\	GAMENAME=\\';touch ran;#	OPTION=x\\	ROM=/r/~root.zip	STATE=/s/\\';touch ran;#
+emu /p%BASENAME% --t=%ROM% %BASENAME%${HOME}-v | emu "~%GAMENAME%|)"; emu a'"%GAMENAME%)%CONTROLLERSCONFIG%' *%ROM%	BASENAME=\\\ntouch ran	GAMENAME=*	OPTION=a=b	ROM=/r/.zip	STATE=/s/\\\ntouch ran
+emu 2;emu -v"; \\$"${HOME} %OPTION%%CONTROLLERSCONFIG%${x} %HOME%' #"%STATE_ARGS%'"%OPTION%\\$" | emu $n$x/p&emu "$xa\\`"""";\\`$x"	BASENAME=$(touch ran)	GAMENAME=~root	OPTION=a=b	ROM=/r/a b.zip	STATE=/s/\\';touch ran;#
+emu + 2> -vp%STATE_ARGS% #)'&emu %CONTROLLERSCONFIG%-f"" && do emu k=v"(a\\`" %SYSTEM% =%BASENAME% && emu a%CONTROLLERSCONFIG%$1 -v'%GAMENAME%`a"' -f\ntime emu '' $x >>~'\\ )'#(OPTION)	BASENAME=x\n#\ntouch ran	GAMENAME=(touch ran)	OPTION=x;touch ran;#	ROM=/r/*.zip	STATE=/s/ 
+do emu +, */p%SYSTEM% ${x}; emu "%STATE_ARGS%%BASENAME%%CONTROLLERSCONFIG%(" %ROM%+	BASENAME=a b	GAMENAME=\\\ntouch ran	OPTION=a b	ROM=/r/\ntouch ran\n.zip	STATE=/s/x\n#\ntouch ran
+emu %BASENAME%"\\$*\\`" a.b %STATE_FILE%%ROM%%OPTION%	BASENAME=a=b	GAMENAME=-v	OPTION=x;touch ran;#	ROM=/r/a[$(touch ran)].zip	STATE=/s/`touch ran`
+elif emu '\\' ";()*" 2>&1 "a(; "@%STATE_ARGS%	BASENAME=~root	GAMENAME=x'"`$(touch ran)`"'	OPTION= 	ROM=/r/a #b.zip	STATE=/s/-v
+emu ~/p x~~root&test emu a%STATE_ARGS%";*\\\\ " %ROM_RAW%	BASENAME=$(touch ran)	GAMENAME=*	OPTION=a\tb\n'	ROM=/r/*.zip	STATE=/s/`touch ran`
+emu %HOME%%SYSTEM%x~ & emu %ROM_RAW% [%STATE_ARGS% 2>=]*	BASENAME=a\tb\n'	GAMENAME=	OPTION=x\n#\ntouch ran	ROM=/r/~root.zip	STATE=/s/`touch ran`
+emu k=v$x #($()))) || emu % "(",a.b "( "%BASENAME%-vp | fi emu %STATE_FILE%k=v @";$x"$n "\\$%ROM_RAW%|"[1 2>&1%STATE_FILE%@[&emu "))%ROM_RAW%%BASENAME%"--t=${x} * x~%CONTROLLERSCONFIG%' '	BASENAME=a b'	GAMENAME= 	OPTION=x\\	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/x\r\ntouch ran
+[ emu ${n}$HOME%STATE_ARGS% /p]%BASENAME% %STATE_FILE% && IFS=x emu '\n%HOME%  '%ROM_RAW%k=v x1 %BASENAME%${n};emu ] 2> "${x}"2	BASENAME=*	GAMENAME=~root	OPTION=	ROM=/r/a #b.zip	STATE=/s/a=b
+] emu ''%SYSTEM%k=v 'a%STATE_ARGS%\n\n'%SYSTEM%	BASENAME=-v	GAMENAME=a=b	OPTION=$(touch ran)	PAD=p";touch ran;"	ROM=/r/x\\.zip	STATE=/s/x;touch ran;#
+emu %HOME%% [%CONTROLLERSCONFIG%""	BASENAME=-v	GAMENAME=$(touch ran)	OPTION=	ROM=/r/$(touch ran).zip	STATE=/s/\\';touch ran;#
+emu -f ^%ROM%%CONTROLLERSCONFIG% ~ #	BASENAME=";touch ran;"	GAMENAME=-v	OPTION=x'"`$(touch ran)`"'	ROM=/r/a #b.zip	STATE=/s/~root
+env emu '`\\$()' %STATE_ARGS%	BASENAME=a b	GAMENAME=`touch ran`	OPTION=a b	PAD=pa=b	ROM=/r/a[$(touch ran)].zip	STATE=/s/a #b
+emu k=v%CONTROLLERSCONFIG% ^ %HOME%%HOME% # | emu a.b''1 #'a`(	BASENAME=\\';touch ran;#	GAMENAME=(touch ran)	OPTION=";touch ran;"	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x'"`$(touch ran)`"'
+emu %BASENAME%%STATE_ARGS%%ROM%	BASENAME=x'"`$(touch ran)`"'	GAMENAME=x\r\ntouch ran	OPTION=x\\	PAD=pa[$(touch ran)]	ROM=/r/a b'.zip	STATE=/s/a[$(touch ran)]
+emu %STATE_FILE% ${n}	BASENAME=(touch ran)	GAMENAME=a=b	OPTION=	ROM=/r/~root.zip	STATE=/s/a b
+then emu %OPTION%%ROM% * -p$1=	BASENAME=a #b	GAMENAME=x\r\ntouch ran	OPTION=x\n#\ntouch ran	PAD=px\r\ntouch ran	ROM=/r/~root.zip	STATE=/s/x;touch ran;#
+if emu %BASENAME%%HOME% %OPTION% ${x} <> x~ || emu %ROM_RAW%"%GAMENAME%#\\"\\\\"%STATE_FILE% "%ROM%"k=v%GAMENAME% %OPTION% & emu %HOME%%STATE_ARGS%^	BASENAME=a b	GAMENAME=-v	OPTION=x;touch ran;#	ROM=/r/a=b.zip	STATE=/s/~root
+emu ""%STATE_ARGS% || emu *"${x})(("'\n' %OPTION%%STATE_FILE%'%GAMENAME%(%OPTION%\\' 1 >&2 ='\\('% #	BASENAME=(touch ran)	GAMENAME=";touch ran;"	OPTION=(touch ran)	ROM=/r/a[$(touch ran)].zip	STATE=/s/
+IFS=x emu -f ?%CONTROLLERSCONFIG%%ROM_RAW% %ROM%${x}	BASENAME=x\n#\ntouch ran	GAMENAME=x\\	OPTION=\\';touch ran;#	ROM=/r/a\tb\n'.zip	STATE=/s/`touch ran`
+[ emu %OPTION%''%STATE_ARGS% "#" x~ #<< )$(	BASENAME=x;touch ran;#	GAMENAME=a=b	OPTION=a\tb\n'	ROM=/r/.zip	STATE=/s/x\\
+exec emu %STATE_FILE%?%SYSTEM% %CONTROLLERSCONFIG% <>~root~'$(\n%GAMENAME%'&emu :%STATE_FILE%#$(<<aa	BASENAME=a b'	GAMENAME=";touch ran;"	OPTION=\\';touch ran;#	PAD=px\\	ROM=/r/x\r\ntouch ran.zip	STATE=/s/ 
+fi emu %STATE_FILE%x~ "\\`"] %STATE_FILE%+	BASENAME=a[$(touch ran)]	GAMENAME=$(touch ran)	OPTION= 	ROM=/r/a\tb\n'.zip	STATE=/s/~root
+emu $n ${HOME}%SYSTEM% :*	BASENAME=";touch ran;"	GAMENAME=';touch ran;'	OPTION=x'"`$(touch ran)`"'	ROM=/r/(touch ran).zip	STATE=/s/`touch ran`
+emu -v${n}+ a.b %\nemu *x1 -f'"$('	BASENAME=a b	GAMENAME=-v	OPTION=(touch ran)	ROM=/r/a[$(touch ran)].zip	STATE=/s/a #b
+emu $HOME %CONTROLLERSCONFIG%$1%HOME% ''-v	BASENAME= 	GAMENAME=`touch ran`	OPTION=*	ROM=/r/~root.zip	STATE=/s/\\';touch ran;#
+] emu %BASENAME%")" ^$n %ROM_RAW%%STATE_ARGS%'(%STATE_ARGS%)' >>?x1\ntest emu ")\\`${x} "%ROM%%STATE_FILE% %GAMENAME%%SYSTEM%$1 *")${x})""''%CONTROLLERSCONFIG%\\`"	BASENAME=x'"`$(touch ran)`"'	GAMENAME=a b'	OPTION=\\';touch ran;#	ROM=/r/-v.zip	STATE=/s/x\\
+emu a $HOME~'$(%CONTROLLERSCONFIG%`%ROM%'#&emu %ROM_RAW%%BASENAME% -v #")\\'&emu '\\#' >&2 "a\\\\)${x}"	BASENAME=a b	GAMENAME=*	OPTION=\\';touch ran;#	PAD=p`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/x\\
+emu %ROM_RAW%a.b "$x"%HOME%	BASENAME=-v	GAMENAME=a[$(touch ran)]	OPTION=\\\ntouch ran	ROM=/r/';touch ran;'.zip	STATE=/s/(touch ran)
+emu %STATE_ARGS% --t= & exec emu 2 %SYSTEM%"(|" %ROM_RAW%	BASENAME=-v	GAMENAME=\\';touch ran;#	OPTION=~root	PAD=p\ntouch ran\n	ROM=/r/a #b.zip	STATE=/s/\\';touch ran;#
+PS4=x emu '%CONTROLLERSCONFIG%'%CONTROLLERSCONFIG% a.b '($(`)'	BASENAME=a[$(touch ran)]	GAMENAME=(touch ran)	OPTION=a b'	ROM=/r/$(touch ran).zip	STATE=/s/";touch ran;"
+emu ~%STATE_ARGS%$n -f#SYSTEM	BASENAME=x\r\ntouch ran	GAMENAME=a[$(touch ran)]	OPTION=a=b	ROM=/r/a[$(touch ran)].zip	STATE=/s/a=b
+for emu 2-f %HOME%	BASENAME=\ntouch ran\n	GAMENAME=a[$(touch ran)]	OPTION=a b	ROM=/r/x\\.zip	STATE=/s/a #b
+emu %ROM_RAW% "~" "%STATE_ARGS%|(\\\\"	BASENAME=x\n#\ntouch ran	GAMENAME=	OPTION=';touch ran;'	PAD=pa\tb\n'	ROM=/r/-v.zip	STATE=/s/\ntouch ran\n
+emu /p"#\\"" ]'%CONTROLLERSCONFIG%' %ROM_RAW% #\\	BASENAME=~root	GAMENAME=\\\ntouch ran	OPTION=\\\ntouch ran	ROM=/r/x;touch ran;#.zip	STATE=/s/';touch ran;'
+n= emu '%OPTION%\n('	BASENAME=a=b	GAMENAME=x\r\ntouch ran	OPTION=x;touch ran;#	PAD=px;touch ran;#	ROM=/r/*.zip	STATE=/s/a[$(touch ran)]
+fi emu ]%STATE_FILE% -f] ?%OPTION% >&2 ~root-f	BASENAME=$(touch ran)	GAMENAME=\\';touch ran;#	OPTION=a #b	ROM=/r/.zip	STATE=/s/
+emu [ %ROM_RAW%a.b && emu ";\\"\\`~"%CONTROLLERSCONFIG%"\\\\'" *^&emu '' '("a\n' '$(a'; do emu %HOME%	BASENAME=x\\	GAMENAME= 	OPTION=x\r\ntouch ran	ROM=/r/a b'.zip	STATE=/s/a b
+emu k=v%SYSTEM%a %ROM% #a'(	BASENAME=x\r\ntouch ran	GAMENAME=x\\	OPTION=\\';touch ran;#	ROM=/r/a=b.zip	STATE=/s/(touch ran)
+wait emu ?$1/p %HOME% 1 | emu ""k=v '("('2%ROM% %BASENAME%:k=v	BASENAME=a #b	GAMENAME=\ntouch ran\n	OPTION=a b	PAD=pa\tb\n'	ROM=/r/x\\.zip	STATE=/s/';touch ran;'
+wait emu "|"""* ''%HOME%	BASENAME=a b'	GAMENAME=x;touch ran;#	OPTION=a\tb\n'	ROM=/r/a b.zip	STATE=/s/(touch ran)
+emu %STATE_FILE% ""'`%HOME%'"\\\\')a" >%ROM_RAW%$x%GAMENAME%\nexec emu ~root""%ROM_RAW% -vp%CONTROLLERSCONFIG%~root ,%ROM_RAW% | emu ~root"\\$$x" ${x}~x1	BASENAME=a\tb\n'	GAMENAME=-v	OPTION=x\\	ROM=/r/\\\ntouch ran.zip	STATE=/s/a #b
+emu '#((%STATE_FILE%'%STATE_ARGS%1 2"'$x"	BASENAME=~root	GAMENAME=a b	OPTION=(touch ran)	ROM=/r/x\\.zip	STATE=/s/\\';touch ran;#
+emu "|\\\\))"%ROM_RAW%'##'	BASENAME=";touch ran;"	GAMENAME=a\tb\n'	OPTION=a=b	ROM=/r/x\r\ntouch ran.zip	STATE=/s/ 
+emu %GAMENAME% -f#\\'"\\))))	BASENAME=x\r\ntouch ran	GAMENAME=a #b	OPTION=a b	ROM=/r/a\tb\n'.zip	STATE=/s/(touch ran)
+export emu ""${n}%STATE_FILE% "\\") ""'%HOME%* "%STATE_ARGS%	BASENAME=a[$(touch ran)]	GAMENAME=a=b	OPTION=a #b	ROM=/r/*.zip	STATE=/s/ 
+done emu %SYSTEM%-p a.b %ROM_RAW%%STATE_ARGS%; emu %OPTION%x1	BASENAME=$(touch ran)	GAMENAME=x\n#\ntouch ran	OPTION=x'"`$(touch ran)`"'	ROM=/r/";touch ran;".zip	STATE=/s/a\tb\n'
+time emu ""%STATE_ARGS%* '$(%ROM_RAW%%ROM%' && IFS=x emu *x1%STATE_FILE%	BASENAME=x\r\ntouch ran	GAMENAME=	OPTION=x;touch ran;#	ROM=/r/";touch ran;".zip	STATE=/s/\\\ntouch ran
+set emu $n1%BASENAME%	BASENAME=x;touch ran;#	GAMENAME=a b'	OPTION=a[$(touch ran)]	ROM=/r/a b.zip	STATE=/s/
+emu ${x}"\\$""" %HOME%%ROM%#))))	BASENAME=a b'	GAMENAME=a=b	OPTION=$(touch ran)	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/
+export emu x~%SYSTEM%%SYSTEM% %SYSTEM%' ']	BASENAME=a[$(touch ran)]	GAMENAME=x'"`$(touch ran)`"'	OPTION=*	ROM=/r/.zip	STATE=/s/x\r\ntouch ran
+emu %ROM% $n	BASENAME=-v	GAMENAME=x\r\ntouch ran	OPTION=x\\	ROM=/r/x;touch ran;#.zip	STATE=/s/x'"`$(touch ran)`"'
+emu ')a``'"#;\\$" %CONTROLLERSCONFIG%#) & emu '\n#' %ROM% ]	BASENAME=\\\ntouch ran	GAMENAME=x'"`$(touch ran)`"'	OPTION=x'"`$(touch ran)`"'	ROM=/r/a b'.zip	STATE=/s/\ntouch ran\n
+emu "\\\\\\\\("%STATE_FILE%-vp %GAMENAME%-vp"(a\\$a" --t=-p | emu "#\\$'"')'${HOME}	BASENAME=x'"`$(touch ran)`"'	GAMENAME=x\n#\ntouch ran	OPTION=x\r\ntouch ran	ROM=/r/x\\.zip	STATE=/s/x\r\ntouch ran
+emu ~%$1 %ROM%''"%GAMENAME%\\`)"\nemu '`(\n'$x	BASENAME=(touch ran)	GAMENAME=a b	OPTION=a=b	PAD=px\r\ntouch ran	ROM=/r/a #b.zip	STATE=/s/';touch ran;'
+emu %SYSTEM% /p'%ROM%'%ROM% a.b#<<'OPTION	BASENAME=\\\ntouch ran	GAMENAME=~root	OPTION=\\\ntouch ran	PAD=pa=b	ROM=/r/-v.zip	STATE=/s/a=b
+emu "|\\`" %SYSTEM%	BASENAME=*	GAMENAME=\\';touch ran;#	OPTION=x\\	ROM=/r/$(touch ran).zip	STATE=/s/a[$(touch ran)]
+IFS=x emu "(%GAMENAME%a"= +-vp%CONTROLLERSCONFIG%	BASENAME=\\\ntouch ran	GAMENAME=a[$(touch ran)]	OPTION=';touch ran;'	ROM=/r/*.zip	STATE=/s/a[$(touch ran)]
+emu %-vp || emu +%ROM% '%SYSTEM%a'-f	BASENAME=\ntouch ran\n	GAMENAME=a=b	OPTION= 	ROM=/r/*.zip	STATE=/s/\\\ntouch ran
+emu %CONTROLLERSCONFIG% %STATE_ARGS% >&2 ,~$HOME	BASENAME=`touch ran`	GAMENAME=';touch ran;'	OPTION=(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/*
+emu %BASENAME%= | emu ~root #  	BASENAME=a #b	GAMENAME=x\r\ntouch ran	OPTION=a #b	ROM=/r/(touch ran).zip	STATE=/s/a\tb\n'
+emu %STATE_ARGS% %STATE_ARGS%%SYSTEM%	BASENAME=a b	GAMENAME=(touch ran)	OPTION=\ntouch ran\n	ROM=/r/a[$(touch ran)].zip	STATE=/s/x\r\ntouch ran
+emu %STATE_ARGS%%HOME% ${x} %ROM%x~''#a'	BASENAME=a #b	GAMENAME=";touch ran;"	OPTION=\ntouch ran\n	ROM=/r/~root.zip	STATE=/s/";touch ran;"
+emu %BASENAME%%STATE_ARGS% % --t=x~	BASENAME=a b'	GAMENAME=\\\ntouch ran	OPTION=';touch ran;'	ROM=/r/a[$(touch ran)].zip	STATE=/s/x;touch ran;#
+emu 1%STATE_FILE%%CONTROLLERSCONFIG%	BASENAME=x\\	GAMENAME=x\r\ntouch ran	OPTION=a b	ROM=/r/\\';touch ran;#.zip	STATE=/s/a[$(touch ran)]
+emu "\\\\"%BASENAME%; emu =$HOME %SYSTEM%-vp --t=%ROM_RAW% || emu -p %STATE_FILE%%HOME% ,') )''%STATE_ARGS%'	BASENAME=x\\	GAMENAME=x\r\ntouch ran	OPTION=\ntouch ran\n	PAD=px'"`$(touch ran)`"'	ROM=/r/x;touch ran;#.zip	STATE=/s/';touch ran;'
+[ emu ''=a ''%ROM% #<<;wait emu %ROM_RAW%''%STATE_ARGS% ' ' %ROM%"* "%GAMENAME% || emu %CONTROLLERSCONFIG%1 "'"%OPTION%%CONTROLLERSCONFIG%	BASENAME=`touch ran`	GAMENAME=a=b	OPTION=x'"`$(touch ran)`"'	ROM=/r/x\\.zip	STATE=/s/a #b
+emu %STATE_ARGS%%HOME%\nemu * %GAMENAME%	BASENAME= 	GAMENAME=a[$(touch ran)]	OPTION=";touch ran;"	ROM=/r/~root.zip	STATE=/s/x'"`$(touch ran)`"'
+emu '\n\\#a' %ROM%k=v'%BASENAME%)a\n' %OPTION%$n2;for emu %CONTROLLERSCONFIG%#GAMENAME"ROM))))&emu ? "" && emu /p-vp$1 -f%OPTION%%CONTROLLERSCONFIG% @ && n= emu %ROM_RAW%]"${x} \\$"	BASENAME=`touch ran`	GAMENAME=	OPTION=\\';touch ran;#	ROM=/r/.zip	STATE=/s/x;touch ran;#
+emu %ROM% " "	BASENAME=\\';touch ran;#	GAMENAME=x\\	OPTION=";touch ran;"	ROM=/r/$(touch ran).zip	STATE=/s/a b
+-x emu %ROM% '\n%ROM%%ROM%%CONTROLLERSCONFIG%' ")~\\$ "=\nemu -v | emu ""a.b] %	BASENAME=-v	GAMENAME=x\n#\ntouch ran	OPTION=*	ROM=/r/x\r\ntouch ran.zip	STATE=/s/\\\ntouch ran
+test emu %CONTROLLERSCONFIG%${x}&emu --t= | emu %GAMENAME% [ x~"*%STATE_FILE%#${x}"a#	BASENAME= 	GAMENAME=a[$(touch ran)]	OPTION=$(touch ran)	ROM=/r/a\tb\n'.zip	STATE=/s/`touch ran`
+emu %ROM%$HOME% %HOME% =	BASENAME=$(touch ran)	GAMENAME=$(touch ran)	OPTION=\\\ntouch ran	ROM=/r/\ntouch ran\n.zip	STATE=/s/`touch ran`
+until emu $n/p%&emu =~ ]-vx~ /p%GAMENAME% #	BASENAME=\\\ntouch ran	GAMENAME=\\';touch ran;#	OPTION=a #b	ROM=/r/ .zip	STATE=/s/(touch ran)
+emu %GAMENAME%%HOME%%STATE_ARGS% k=v%BASENAME%")\\")"#"')	BASENAME=*	GAMENAME=x'"`$(touch ran)`"'	OPTION=a b	ROM=/r/*.zip	STATE=/s/ 
+emu ~%STATE_FILE%	BASENAME=x'"`$(touch ran)`"'	GAMENAME=`touch ran`	OPTION=x;touch ran;#	ROM=/r/\\\ntouch ran.zip	STATE=/s/x'"`$(touch ran)`"'
+emu ""'%STATE_FILE%\n' -f%ROM_RAW%/p;emu [%STATE_FILE% %GAMENAME%[ || n= emu 2${x}%BASENAME% %= & emu ')'%GAMENAME%'%SYSTEM%' "a""~*#"' ()\n' #a`"`	BASENAME=-v	GAMENAME=x\\	OPTION=x\r\ntouch ran	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/\\';touch ran;#
+IFS=x emu ,1[ ${n} %BASENAME% #STATE_FILE))))` 	BASENAME=	GAMENAME=(touch ran)	OPTION=(touch ran)	ROM=/r/.zip	STATE=/s/a=b
+env emu $x *%OPTION%	BASENAME=x\n#\ntouch ran	GAMENAME=a b'	OPTION=x\r\ntouch ran	ROM=/r/\\\ntouch ran.zip	STATE=/s/';touch ran;'
+emu %ROM_RAW%	BASENAME=*	GAMENAME=$(touch ran)	OPTION=x'"`$(touch ran)`"'	ROM=/r/x\r\ntouch ran.zip	STATE=/s/x'"`$(touch ran)`"'
+emu ? @]a ''@%ROM%	BASENAME=\\\ntouch ran	GAMENAME=a[$(touch ran)]	OPTION=x'"`$(touch ran)`"'	ROM=/r/-v.zip	STATE=/s/-v
+emu '($(a'%ROM% 2#(`\\'<<;emu %CONTROLLERSCONFIG%a.b "\\`""\\$($x""*a"#	BASENAME=";touch ran;"	GAMENAME=a b'	OPTION=a=b	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/\\\ntouch ran
+emu %SYSTEM%--t=	BASENAME=`touch ran`	GAMENAME=';touch ran;'	OPTION=(touch ran)	PAD=pa=b	ROM=/r/-v.zip	STATE=/s/-v
+nohup emu ''${HOME}x1 "\\\\~|*"%SYSTEM%; command emu ${HOME}	BASENAME= 	GAMENAME=(touch ran)	OPTION=x\n#\ntouch ran	ROM=/r/';touch ran;'.zip	STATE=/s/(touch ran)
+emu ""--t= "*\\$%SYSTEM%"%GAMENAME% '#$(#'; emu %STATE_FILE%	BASENAME=x\n#\ntouch ran	GAMENAME=`touch ran`	OPTION=	ROM=/r/a=b.zip	STATE=/s/~root
+emu %ROM%${n}%GAMENAME% ~#OPTION'<< <<; emu %OPTION%%GAMENAME%%CONTROLLERSCONFIG% $1~root:	BASENAME=\ntouch ran\n	GAMENAME=a\tb\n'	OPTION=`touch ran`	PAD=p';touch ran;'	ROM=/r/a #b.zip	STATE=/s/
+emu +%SYSTEM%%ROM_RAW% %BASENAME%"a" %CONTROLLERSCONFIG%%SYSTEM%%STATE_ARGS% || n= emu %%GAMENAME%'a)' $x')'%ROM% ""%BASENAME%'`';n= emu -vp%CONTROLLERSCONFIG% %SYSTEM%-vp/p -vp%GAMENAME%x1#\\("	BASENAME=";touch ran;"	GAMENAME= 	OPTION=`touch ran`	PAD=p~root	ROM=/r/a=b.zip	STATE=/s/\\';touch ran;#
+emu /p%CONTROLLERSCONFIG% "$x#~"a.b-vp&emu %OPTION%:1; emu x~' ' $1${x}"$x\\$)"\ndone emu a.b | emu -v %GAMENAME%"" ''-v	BASENAME=x'"`$(touch ran)`"'	GAMENAME=(touch ran)	OPTION=(touch ran)	PAD=px\n#\ntouch ran	ROM=/r/-v.zip	STATE=/s/a\tb\n'
+if emu $HOME %OPTION%'$($()%ROM_RAW%'#\nemu a1 %CONTROLLERSCONFIG%"\\$%CONTROLLERSCONFIG%)": #))))\\ && PS4=x emu "*%HOME%" %GAMENAME%%STATE_FILE% | until emu "\\"\\$)${x}"^%ROM_RAW% --t=1 %ROM_RAW%'%HOME%'$1	BASENAME=\\';touch ran;#	GAMENAME=$(touch ran)	OPTION=x'"`$(touch ran)`"'	ROM=/r/a\tb\n'.zip	STATE=/s/ 
+then emu k=v%BASENAME% %BASENAME% "|a\\`%STATE_FILE%"'`'[	BASENAME=x\\	GAMENAME=x'"`$(touch ran)`"'	OPTION=`touch ran`	ROM=/r/\\\ntouch ran.zip	STATE=/s/x\r\ntouch ran
+emu ' $(''a)"$(' ${x}2 "%STATE_FILE%${x}""(a*"&emu %ROM% %BASENAME%%HOME%%ROM%;then emu ?"\\$a"${x} = ${x}# (	BASENAME=a\tb\n'	GAMENAME=*	OPTION=';touch ran;'	ROM=/r/-v.zip	STATE=/s/
+emu -p'('-p /p'%CONTROLLERSCONFIG%' < -v1+	BASENAME=~root	GAMENAME=(touch ran)	OPTION=x\n#\ntouch ran	ROM=/r/*.zip	STATE=/s/
+until emu [""] | emu %STATE_ARGS%"${x}#"~root ' `  '[ >&2 %ROM_RAW%	BASENAME=a b'	GAMENAME=	OPTION=a=b	ROM=/r/\\';touch ran;#.zip	STATE=/s/-v
+emu "'\\""%SYSTEM%"\\` ";env emu '`a\n'	BASENAME=\ntouch ran\n	GAMENAME=a b	OPTION=a\tb\n'	ROM=/r/a b.zip	STATE=/s/*
+env emu %ROM%${n} ?''%GAMENAME% ${x}'%STATE_ARGS%\n';emu -v1 ax1-f %SYSTEM%	BASENAME=x'"`$(touch ran)`"'	GAMENAME=a #b	OPTION=-v	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/x\\
+if emu k=v"\\$"--t= %STATE_FILE% x~%HOME% <@	BASENAME=a #b	GAMENAME=x;touch ran;#	OPTION=x\\	PAD=p-v	ROM=/r/a\tb\n'.zip	STATE=/s/(touch ran)
+emu %GAMENAME%:k=v -vp "$x|\\`"%SYSTEM%#"' && set emu %STATE_ARGS%%CONTROLLERSCONFIG% $1${n}%GAMENAME% # | emu %ROM%2\nemu ?~	BASENAME=x;touch ran;#	GAMENAME=x\\	OPTION=(touch ran)	PAD=p 	ROM=/r/$(touch ran).zip	STATE=/s/x\\
+emu '%CONTROLLERSCONFIG%)\n#' ~root :%ROM_RAW%	BASENAME=\ntouch ran\n	GAMENAME=\\';touch ran;#	OPTION=~root	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/\\';touch ran;#
+test emu ${HOME}"~a\\`"%STATE_ARGS% 2> %BASENAME%+$n&IFS=x emu "a;$x"~root-vp;emu -vp-vp a^~root "#))"#\\$(	BASENAME=`touch ran`	GAMENAME=a[$(touch ran)]	OPTION=-v	ROM=/r/a #b.zip	STATE=/s/a b'
+emu @'%ROM_RAW% '/p + a	BASENAME=x;touch ran;#	GAMENAME=";touch ran;"	OPTION=`touch ran`	ROM=/r/(touch ran).zip	STATE=/s/~root
+emu "%STATE_ARGS%"%ROM%%HOME% %GAMENAME%"a)\\`${x}"?# | emu '%ROM%%SYSTEM%%ROM_RAW%'%CONTROLLERSCONFIG% "((#\\$" "" >> ''%BASENAME%	BASENAME=	GAMENAME=x\\	OPTION=x\\	PAD=px\n#\ntouch ran	ROM=/r/x\r\ntouch ran.zip	STATE=/s/x'"`$(touch ran)`"'
+emu $HOME~root %ROM%,--t= %GAMENAME%${HOME}%BASENAME%	BASENAME=x\n#\ntouch ran	GAMENAME=a=b	OPTION=\\\ntouch ran	ROM=/r/.zip	STATE=/s/(touch ran)
+emu %CONTROLLERSCONFIG%	BASENAME=x\\	GAMENAME=a b	OPTION=-v	PAD=px'"`$(touch ran)`"'	ROM=/r/x\\.zip	STATE=/s/a #b
+emu %ROM%$x%STATE_ARGS% ~root] %ROM%$1'))'	BASENAME=a=b	GAMENAME=~root	OPTION=x'"`$(touch ran)`"'	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/x\r\ntouch ran
+emu $n '%ROM% #' ")\\$"%STATE_FILE%%STATE_FILE%#(\\	BASENAME=	GAMENAME=x\\	OPTION=';touch ran;'	PAD=pa b'	ROM=/r/\\\ntouch ran.zip	STATE=/s/";touch ran;"
+emu 2%HOME%1 ' ' %STATE_ARGS%#" ))))$(`	BASENAME=a b'	GAMENAME=\\\ntouch ran	OPTION=a=b	ROM=/r/\\';touch ran;#.zip	STATE=/s/`touch ran`
+emu %HOME%--t= %GAMENAME% "a%ROM%|"	BASENAME=`touch ran`	GAMENAME= 	OPTION=a b'	PAD=p*	ROM=/r/x\\.zip	STATE=/s/";touch ran;"
+emu %STATE_FILE%	BASENAME=a #b	GAMENAME=\\\ntouch ran	OPTION=-v	ROM=/r/\ntouch ran\n.zip	STATE=/s/a=b
+emu %ROM%+'"a%CONTROLLERSCONFIG%a' ~ || emu a'(`)\n'%HOME% ${HOME}%ROM_RAW%k=v	BASENAME=x\n#\ntouch ran	GAMENAME=$(touch ran)	OPTION=a b	ROM=/r/$(touch ran).zip	STATE=/s/a b
+emu 2 '(%BASENAME%'*"|)a " #a\\)	BASENAME=a[$(touch ran)]	GAMENAME=\\';touch ran;#	OPTION=a b	PAD=p\ntouch ran\n	ROM=/r/';touch ran;'.zip	STATE=/s/$(touch ran)
+emu %SYSTEM%%OPTION%'%STATE_ARGS%#``' '("%STATE_FILE%(' x1""'%ROM_RAW%$(a' & emu '`\n\\'* %STATE_ARGS%a%BASENAME%	BASENAME=x\n#\ntouch ran	GAMENAME=x\n#\ntouch ran	OPTION=a b'	ROM=/r/a b.zip	STATE=/s/(touch ran)
+emu ''%OPTION%a ${n}%OPTION% %SYSTEM%%STATE_FILE%a	BASENAME=a b'	GAMENAME=a[$(touch ran)]	OPTION=\\';touch ran;#	ROM=/r/(touch ran).zip	STATE=/s/';touch ran;'
+export emu =-p || emu "%STATE_ARGS%\\`  "%CONTROLLERSCONFIG% '#\n` '/p | emu ]x~ %CONTROLLERSCONFIG%	BASENAME=	GAMENAME=`touch ran`	OPTION=`touch ran`	ROM=/r/a\tb\n'.zip	STATE=/s/x;touch ran;#
+-x emu ""2%GAMENAME% & emu ''%%ROM_RAW% ''%SYSTEM% '' #\\$("	BASENAME=x\\	GAMENAME=*	OPTION=-v	ROM=/r/*.zip	STATE=/s/x\r\ntouch ran
+set -- emu [ ""-v-f ')a%GAMENAME%' | PS4=x emu ~ %HOME% $x 2>&1"~)\\$\\\\"%HOME% & elif emu ~root~ %BASENAME%@x1 '$(',%HOME%; emu = '##'+ ak=v; emu x1	BASENAME=\\\ntouch ran	GAMENAME=x'"`$(touch ran)`"'	OPTION=x\\	ROM=/r/a=b.zip	STATE=/s/-v
+emu %BASENAME% -p~root'"'	BASENAME=x\r\ntouch ran	GAMENAME=a=b	OPTION=*	ROM=/r/a\tb\n'.zip	STATE=/s/
+emu @ %GAMENAME%/p%SYSTEM% "a%OPTION%"%BASENAME%"\\""	BASENAME=~root	GAMENAME=\\\ntouch ran	OPTION=x\\	ROM=/r/\\\ntouch ran.zip	STATE=/s/\\';touch ran;#
+fi emu '%HOME%'%ROM_RAW%"~("\nemu $1	BASENAME=a b	GAMENAME=	OPTION=-v	ROM=/r/*.zip	STATE=/s/x\r\ntouch ran
+done emu '"(a('%CONTROLLERSCONFIG%%ROM% %ROM_RAW%"\\" \\$$x""\\"" %STATE_FILE%-p >&2""%SYSTEM%&emu a.b=+ <>%CONTROLLERSCONFIG% #a\\")))) && emu %SYSTEM%%GAMENAME%	BASENAME=x;touch ran;#	GAMENAME=~root	OPTION= 	ROM=/r/x\\.zip	STATE=/s/";touch ran;"
+emu x1--t=%SYSTEM% %ROM% ~root$1''	BASENAME=\ntouch ran\n	GAMENAME=x'"`$(touch ran)`"'	OPTION=x\n#\ntouch ran	ROM=/r/x\r\ntouch ran.zip	STATE=/s/$(touch ran)
+emu -vp-p /p%BASENAME% +%STATE_ARGS%'\\#'\nemu %STATE_FILE% a.b	BASENAME=a[$(touch ran)]	GAMENAME=x\\	OPTION=`touch ran`	ROM=/r/x\\.zip	STATE=/s/-v
+emu %BASENAME%%CONTROLLERSCONFIG%%OPTION%\nemu -p%CONTROLLERSCONFIG% %:%ROM% '\\\n'	BASENAME=~root	GAMENAME=\\\ntouch ran	OPTION=	ROM=/r/a #b.zip	STATE=/s/~root
+emu ''%ROM_RAW%'\n' %OPTION%"${x}~" #\\	BASENAME=a=b	GAMENAME=x\\	OPTION=\\';touch ran;#	PAD=p";touch ran;"	ROM=/r/a b'.zip	STATE=/s/~root
+emu %BASENAME% '" "'k=v a'' # || emu ""'$('"a" "|\\`"%OPTION%~ && emu ""%STATE_FILE% %STATE_FILE%"*\\\\%ROM%\\$" #""`a))))	BASENAME=a b	GAMENAME=\\\ntouch ran	OPTION=a\tb\n'	ROM=/r/\\';touch ran;#.zip	STATE=/s/$(touch ran)
+wait emu ${n}%HOME% k=va%ROM%#	BASENAME=`touch ran`	GAMENAME=x\r\ntouch ran	OPTION= 	PAD=px;touch ran;#	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/x\\
+in emu *%STATE_ARGS% ?%OPTION%~ <>%SYSTEM%-v&emu +~ %ROM_RAW%%HOME%% %ROM_RAW%'\n'%GAMENAME%	BASENAME=x;touch ran;#	GAMENAME=\ntouch ran\n	OPTION=	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/~root
+emu %BASENAME%~root -v%ROM% < %SYSTEM%%STATE_ARGS%;emu "${x}\\$"${n}[ [	BASENAME=a #b	GAMENAME=\\';touch ran;#	OPTION=a[$(touch ran)]	ROM=/r/";touch ran;".zip	STATE=/s/~root
+emu -vp'%HOME%' %ROM%'"\\a'	BASENAME=x\r\ntouch ran	GAMENAME=a #b	OPTION=a b'	ROM=/r/`touch ran`.zip	STATE=/s/a\tb\n'
+for emu "a*"''\nemu +%ROM% +k=v '%STATE_FILE%%OPTION%'~"\\$%ROM%|a"	BASENAME=-v	GAMENAME=	OPTION=	ROM=/r/~root.zip	STATE=/s/a=b
+emu %CONTROLLERSCONFIG%? $HOME 2>&1%STATE_FILE%%STATE_FILE%^ & [ emu x~@	BASENAME=\\';touch ran;#	GAMENAME=	OPTION=a\tb\n'	ROM=/r/(touch ran).zip	STATE=/s/
+command emu x11^ /p%GAMENAME%%BASENAME% %STATE_FILE%' '@	BASENAME=x\r\ntouch ran	GAMENAME=\ntouch ran\n	OPTION=a\tb\n'	ROM=/r/$(touch ran).zip	STATE=/s/";touch ran;"
+-x emu %BASENAME%k=v "(\\"#${x}""%STATE_ARGS%\\`~"~root %OPTION%	BASENAME=*	GAMENAME= 	OPTION=a b	ROM=/r/*.zip	STATE=/s/a\tb\n'
+fi emu '")(%STATE_ARGS%' *"a" #\\$(` | emu -p ='('@ %CONTROLLERSCONFIG%%ROM_RAW% | a=1 emu %GAMENAME%^[ "a\\$#"~2 "\\"\\"" && fi emu -p^ ""~%GAMENAME%#`))))\\' || set emu --t=%BASENAME%"\\"" ~1%SYSTEM%#	BASENAME=(touch ran)	GAMENAME=~root	OPTION=\ntouch ran\n	ROM=/r/(touch ran).zip	STATE=/s/x'"`$(touch ran)`"'
+emu %ROM% #a)<<STATE_FILEa	BASENAME=a b'	GAMENAME=\ntouch ran\n	OPTION=x\n#\ntouch ran	PAD=p~root	ROM=/r/*.zip	STATE=/s/
+done emu %SYSTEM% x1%ROM_RAW%$HOME ~root&emu k=v'"a\\' *"a%STATE_ARGS%\\"\\$""%OPTION%%ROM%%ROM_RAW%" || emu %STATE_ARGS%%CONTROLLERSCONFIG%-v "| " ++"%BASENAME%()~";emu %ROM_RAW% && emu %STATE_FILE%' \n)a' %STATE_FILE%%OPTION%? %ROM_RAW%"\\\\" > %HOME%%CONTROLLERSCONFIG%	BASENAME=a b'	GAMENAME=x\r\ntouch ran	OPTION=-v	ROM=/r/a[$(touch ran)].zip	STATE=/s/(touch ran)
+emu %HOME%$xx1 /p '\n(`''\n#a'	BASENAME=a=b	GAMENAME=\ntouch ran\n	OPTION=";touch ran;"	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/";touch ran;"
+elif emu ' #' || if emu "${x}"-vp%SYSTEM% 2"%STATE_FILE%"* [')\\' && nohup emu ${x}k=v	BASENAME=x\n#\ntouch ran	GAMENAME=x\r\ntouch ran	OPTION=-v	ROM=/r/\\\ntouch ran.zip	STATE=/s/a\tb\n'
+emu %OPTION%""1#')&emu , $1 >&2"~\\` %SYSTEM%"%GAMENAME%	BASENAME=`touch ran`	GAMENAME=`touch ran`	OPTION=a b'	ROM=/r/$(touch ran).zip	STATE=/s/x'"`$(touch ran)`"'
+emu a%STATE_ARGS%-v; emu "'"$HOME%HOME% & emu ""%ROM%%CONTROLLERSCONFIG% %BASENAME%*%ROM% ""%SYSTEM%	BASENAME=-v	GAMENAME=a #b	OPTION=x\n#\ntouch ran	PAD=p\ntouch ran\n	ROM=/r/a b.zip	STATE=/s/a[$(touch ran)]
+export emu --t=1%BASENAME%	BASENAME=*	GAMENAME=$(touch ran)	OPTION=";touch ran;"	ROM=/r/a b.zip	STATE=/s/x;touch ran;#
+emu -vx~ %OPTION%a %SYSTEM%k=v	BASENAME=(touch ran)	GAMENAME=x;touch ran;#	OPTION=\\\ntouch ran	ROM=/r/a b'.zip	STATE=/s/x\r\ntouch ran
+emu ?x1%STATE_FILE% k=v	BASENAME=*	GAMENAME=\\\ntouch ran	OPTION=(touch ran)	ROM=/r/a b'.zip	STATE=/s/ 
+emu = "#("%CONTROLLERSCONFIG% %CONTROLLERSCONFIG%%STATE_ARGS% 2> %ROM_RAW%: #\\$(`<<	BASENAME=a=b	GAMENAME=\\\ntouch ran	OPTION= 	ROM=/r/\\';touch ran;#.zip	STATE=/s/-v
+elif emu "" || emu '%CONTROLLERSCONFIG% \\'"|'';" | emu %ROM% %OPTION%%ROM% >'$(#'%GAMENAME%"" #\\\\'($(	BASENAME=x'"`$(touch ran)`"'	GAMENAME=-v	OPTION=-v	ROM=/r/a #b.zip	STATE=/s/a=b
+IFS=x emu %OPTION% %STATE_ARGS%"\\\\\\`\\\\a" #\\`CONTROLLERSCONFIG;emu 1-vp /p || emu %GAMENAME%%BASENAME%\nemu "\\$**\\""%OPTION%"%ROM%\\\\"#a	BASENAME=a b	GAMENAME=x;touch ran;#	OPTION=\\\ntouch ran	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/\ntouch ran\n
+emu --t=" ($x"%ROM%	BASENAME=-v	GAMENAME=\\';touch ran;#	OPTION=a b'	ROM=/r/$(touch ran).zip	STATE=/s/a=b
+emu %OPTION%%BASENAME% %CONTROLLERSCONFIG% 2> %STATE_ARGS%1a	BASENAME=\\';touch ran;#	GAMENAME=a #b	OPTION=\\\ntouch ran	ROM=/r/\ntouch ran\n.zip	STATE=/s/";touch ran;"
+until emu '(%HOME%\\`' >&2%ROM_RAW%a.b%BASENAME%	BASENAME=x;touch ran;#	GAMENAME= 	OPTION=-v	ROM=/r/`touch ran`.zip	STATE=/s/ 
+emu :${x}~root 2> +k=v | emu $1 %STATE_FILE%,$HOME	BASENAME=	GAMENAME=x'"`$(touch ran)`"'	OPTION=~root	ROM=/r/a b.zip	STATE=/s/
+emu ${x} a.b $1'`"%STATE_FILE%'-f	BASENAME=\\';touch ran;#	GAMENAME= 	OPTION=$(touch ran)	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x;touch ran;#
+emu '%GAMENAME%\\%CONTROLLERSCONFIG%#'%HOME%	BASENAME=a[$(touch ran)]	GAMENAME=a b'	OPTION=';touch ran;'	ROM=/r/\\';touch ran;#.zip	STATE=/s/";touch ran;"
+emu x1-p%OPTION% =%OPTION%${HOME}\nemu ]%SYSTEM%a.b x1 ^x1%HOME% 2>+$HOME'' || emu "\\\\;;\\$"${n}%ROM_RAW% :a'#%STATE_FILE%'	BASENAME=-v	GAMENAME=x\r\ntouch ran	OPTION=	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x\r\ntouch ran
+emu a%SYSTEM%"\\\\\\$~(";emu x~%CONTROLLERSCONFIG% 2>&1k=v || done emu %HOME%%BASENAME%%STATE_ARGS% /p"" & until emu "#\\\\'" | emu -p%GAMENAME%%ROM_RAW% 2>&1%SYSTEM%	BASENAME= 	GAMENAME=(touch ran)	OPTION=a b	ROM=/r/$(touch ran).zip	STATE=/s/\ntouch ran\n
+emu %GAMENAME%*2 a") "%BASENAME% ${x}*a.b	BASENAME=*	GAMENAME=~root	OPTION=x;touch ran;#	ROM=/r/`touch ran`.zip	STATE=/s/a[$(touch ran)]
+emu ]${x}% | emu %STATE_FILE% +1%OPTION%	BASENAME=a[$(touch ran)]	GAMENAME=a\tb\n'	OPTION=x'"`$(touch ran)`"'	ROM=/r/";touch ran;".zip	STATE=/s/$(touch ran)
+emu %CONTROLLERSCONFIG%%CONTROLLERSCONFIG% +''	BASENAME=a=b	GAMENAME=a\tb\n'	OPTION=\\\ntouch ran	ROM=/r/x\\.zip	STATE=/s/$(touch ran)
+emu "'%BASENAME%%OPTION%#"'%CONTROLLERSCONFIG%$('k=v %SYSTEM%a > '(#$()'%BASENAME%	BASENAME=";touch ran;"	GAMENAME=x'"`$(touch ran)`"'	OPTION=x\n#\ntouch ran	PAD=pa\tb\n'	ROM=/r/a b'.zip	STATE=/s/ 
+time emu %CONTROLLERSCONFIG%${x}%OPTION% -p	BASENAME=	GAMENAME=*	OPTION=';touch ran;'	ROM=/r/(touch ran).zip	STATE=/s/a b'
+time emu [1@ >%ROM_RAW%%HOME% #\\' | fi emu %STATE_ARGS%''	BASENAME=a b'	GAMENAME=`touch ran`	OPTION=a=b	ROM=/r/x\r\ntouch ran.zip	STATE=/s/`touch ran`
+emu %BASENAME%${x}${x}	BASENAME=a\tb\n'	GAMENAME=\\\ntouch ran	OPTION= 	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)]
+emu =-f%SYSTEM% >&2 /p"#\\`;\\`"'"'	BASENAME=a b	GAMENAME=a\tb\n'	OPTION=x\r\ntouch ran	PAD=px\r\ntouch ran	ROM=/r/*.zip	STATE=/s/-v
+emu %SYSTEM% %STATE_ARGS%	BASENAME=~root	GAMENAME=x\\	OPTION=-v	ROM=/r/a[$(touch ran)].zip	STATE=/s/
+printf emu %ROM_RAW%"\\$" """"")\\`("	BASENAME=-v	GAMENAME=x\n#\ntouch ran	OPTION=a b	PAD=pa #b	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/a=b
+] emu ";%BASENAME%~"''&emu ''""% %ROM%1 %STATE_ARGS%	BASENAME=a #b	GAMENAME=x'"`$(touch ran)`"'	OPTION=*	PAD=p\\';touch ran;#	ROM=/r/$(touch ran).zip	STATE=/s/a #b
+emu %CONTROLLERSCONFIG% ${x}? ""&emu %BASENAME%-vp%HOME% %STATE_ARGS% --t=#$(('))))(	BASENAME=\\';touch ran;#	GAMENAME=a[$(touch ran)]	OPTION=~root	ROM=/r/ .zip	STATE=/s/a #b
+emu %SYSTEM% :%STATE_ARGS%"\\`#%CONTROLLERSCONFIG%"\nemu %GAMENAME%%CONTROLLERSCONFIG%%ROM% ";;\\$"	BASENAME=(touch ran)	GAMENAME=$(touch ran)	OPTION=$(touch ran)	ROM=/r/(touch ran).zip	STATE=/s/x\n#\ntouch ran
+while emu @%GAMENAME%;emu %ROM%%HOME% ~ "(~$x"#"(; emu %ROM_RAW%k=v%ROM% '%STATE_FILE%' <> -f%HOME%"'';" #a`\\"$(	BASENAME=$(touch ran)	GAMENAME=";touch ran;"	OPTION=x\n#\ntouch ran	ROM=/r/.zip	STATE=/s/\\';touch ran;#
+emu a.b %ROM%%GAMENAME%+ %CONTROLLERSCONFIG%x~ & emu ^'"%ROM_RAW%' ^ /p[%SYSTEM% | emu %HOME%%STATE_ARGS%~root	BASENAME=x\\	GAMENAME=x\\	OPTION=x'"`$(touch ran)`"'	ROM=/r/x;touch ran;#.zip	STATE=/s/
+emu *%ROM_RAW%x1 < "%BASENAME%\\"a%STATE_FILE%"k=v & emu * #))))`)' 	BASENAME=x\n#\ntouch ran	GAMENAME=x\r\ntouch ran	OPTION=a b'	ROM=/r/`touch ran`.zip	STATE=/s/a b
+emu %GAMENAME%"%GAMENAME%\\`"	BASENAME=x\r\ntouch ran	GAMENAME=\\';touch ran;#	OPTION=`touch ran`	PAD=p`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/\ntouch ran\n
+set -- emu @"$x\\\\""$x"\nemu +]$HOME /p="|\\"" %STATE_FILE%a%ROM% #ROM_RAW'))))"` & wait emu ""%CONTROLLERSCONFIG%')%GAMENAME%`' %%ROM% :2%STATE_ARGS%\nemu ?%CONTROLLERSCONFIG%	BASENAME=a b'	GAMENAME=a[$(touch ran)]	OPTION=x'"`$(touch ran)`"'	ROM=/r/~root.zip	STATE=/s/ 
+in emu ~ && emu "(" $n 2>%ROM%%CONTROLLERSCONFIG%	BASENAME=a #b	GAMENAME=";touch ran;"	OPTION=~root	PAD=px\n#\ntouch ran	ROM=/r/a b.zip	STATE=/s/a=b
+emu -f"'\\`'~"@ %ROM_RAW% %"*\\\\'\\"""" 2>"$x$x*"#')))<<	BASENAME=a\tb\n'	GAMENAME=`touch ran`	OPTION=a b'	ROM=/r/';touch ran;'.zip	STATE=/s/x;touch ran;#
+emu +%OPTION%;PS4=x emu ?"\\$" %GAMENAME%=? ~%ROM_RAW% || emu k=v ~root' )%OPTION%'~ "\\\\|);""${x}"]	BASENAME=';touch ran;'	GAMENAME=a\tb\n'	OPTION=x;touch ran;#	ROM=/r/$(touch ran).zip	STATE=/s/`touch ran`
+done emu ~root [%ROM%%GAMENAME% :-vp-f	BASENAME=x;touch ran;#	GAMENAME=a[$(touch ran)]	OPTION=x;touch ran;#	PAD=p(touch ran)	ROM=/r/.zip	STATE=/s/$(touch ran)
+emu :a.b "%BASENAME%$x\\""@ ''%BASENAME%	BASENAME=~root	GAMENAME=x\n#\ntouch ran	OPTION=x\r\ntouch ran	ROM=/r/a=b.zip	STATE=/s/x'"`$(touch ran)`"'
+emu ~root$1 >&2 ${HOME}&emu "(\\\\\\\\"%ROM% $nx1%HOME% & emu ?%STATE_ARGS%	BASENAME=x\\	GAMENAME=a #b	OPTION=(touch ran)	PAD=pa b	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/x;touch ran;#
+emu x~; emu '$(("' %GAMENAME%-p ]a <>-vpx~*\nemu k=v2+ 2>^ && -x emu " \\\\~#"-p${x} -p < "\\"";done emu %BASENAME%'a'${HOME} %CONTROLLERSCONFIG% ' "\\'%BASENAME%'"'	BASENAME=a\tb\n'	GAMENAME=a\tb\n'	OPTION= 	ROM=/r/a\tb\n'.zip	STATE=/s/(touch ran)
+time emu '"#a ' %BASENAME%%	BASENAME=(touch ran)	GAMENAME=a[$(touch ran)]	OPTION=a\tb\n'	ROM=/r/';touch ran;'.zip	STATE=/s/\ntouch ran\n
+emu -p%SYSTEM%${x} 2x~""	BASENAME=a #b	GAMENAME=a\tb\n'	OPTION=-v	ROM=/r/x\r\ntouch ran.zip	STATE=/s/x\r\ntouch ran
+emu %CONTROLLERSCONFIG%@ ~root | -x emu +k=v--t= | emu 2\nemu 1%GAMENAME%	BASENAME=a\tb\n'	GAMENAME=a\tb\n'	OPTION=(touch ran)	PAD=pa #b	ROM=/r/-v.zip	STATE=/s/\ntouch ran\n
+emu %OPTION%"${x}~"%STATE_FILE% "\\\\"="${x}" > %ROM_RAW%; emu =/p%SYSTEM% %ROM_RAW%%STATE_ARGS%+ %SYSTEM%-vp%CONTROLLERSCONFIG%#)SYSTEM	BASENAME=x\\	GAMENAME=\\\ntouch ran	OPTION=";touch ran;"	ROM=/r/.zip	STATE=/s/
+emu %GAMENAME% 1	BASENAME=*	GAMENAME=a\tb\n'	OPTION=";touch ran;"	ROM=/r/\\\ntouch ran.zip	STATE=/s/a\tb\n'
+emu 2'\\' %STATE_ARGS% '%ROM_RAW%)(#''`) '%ROM%&emu %STATE_ARGS%* '' %CONTROLLERSCONFIG%%ROM_RAW%%STATE_ARGS% && nohup emu %ROM%%BASENAME%"'%BASENAME%$x"#aROM_RAW$(\\	BASENAME=\\';touch ran;#	GAMENAME=a\tb\n'	OPTION=~root	PAD=pa[$(touch ran)]	ROM=/r/\ntouch ran\n.zip	STATE=/s/a=b
+emu %STATE_FILE%['' 2>&1"'${x})${x}"; else emu ~root%CONTROLLERSCONFIG%; set -- emu '%ROM%%BASENAME%%HOME%#' 'a%SYSTEM%)'+	BASENAME=(touch ran)	GAMENAME=';touch ran;'	OPTION=a[$(touch ran)]	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x;touch ran;#
+emu 'aa'%GAMENAME%%ROM_RAW% ?%SYSTEM%	BASENAME=x\r\ntouch ran	GAMENAME=x\r\ntouch ran	OPTION=~root	ROM=/r/";touch ran;".zip	STATE=/s/x\\
+time emu %ROM_RAW% & emu [["a$x"	BASENAME=a b'	GAMENAME=(touch ran)	OPTION=`touch ran`	PAD=p-v	ROM=/r/x;touch ran;#.zip	STATE=/s/a #b
+emu -p%STATE_ARGS%$n "a"$HOME%SYSTEM% && emu @%CONTROLLERSCONFIG%%STATE_ARGS%	BASENAME=~root	GAMENAME=\\\ntouch ran	OPTION=\\';touch ran;#	ROM=/r/$(touch ran).zip	STATE=/s/*
+until emu %BASENAME%%CONTROLLERSCONFIG%'' %HOME%%BASENAME%, && while emu x1";%STATE_ARGS%a)" + x~	BASENAME=x\\	GAMENAME= 	OPTION= 	PAD=p	ROM=/r/\\';touch ran;#.zip	STATE=/s/
+emu %ROM% $HOMEx~a ";"	BASENAME=a #b	GAMENAME=a #b	OPTION=-v	ROM=/r/a=b.zip	STATE=/s/`touch ran`
+emu a <>^~")%SYSTEM%$x%BASENAME%"	BASENAME=x\n#\ntouch ran	GAMENAME=a=b	OPTION=x\\	ROM=/r/ .zip	STATE=/s/~root
+emu %CONTROLLERSCONFIG% *"\\$|${x})"	BASENAME=';touch ran;'	GAMENAME=\\\ntouch ran	OPTION=$(touch ran)	PAD=p(touch ran)	ROM=/r/(touch ran).zip	STATE=/s/x'"`$(touch ran)`"'
+emu '%STATE_FILE%`'-p -f'\\'&emu -vk=v %STATE_ARGS%'\n\\\\ ' %ROM%%GAMENAME%	BASENAME=\\\ntouch ran	GAMENAME=x;touch ran;#	OPTION=x\\	ROM=/r/';touch ran;'.zip	STATE=/s/x;touch ran;#
+[ emu x~%STATE_ARGS%x~ -f\n[ emu %ROM_RAW%%ROM_RAW%%GAMENAME% *&for emu 'a)' '%STATE_ARGS%(' %SYSTEM%2&[ emu ?""$x #'$(()))) 	BASENAME=a\tb\n'	GAMENAME=a #b	OPTION=x\r\ntouch ran	ROM=/r/~root.zip	STATE=/s/";touch ran;"
+emu %GAMENAME% || emu %STATE_ARGS%"%ROM%"%ROM_RAW% %GAMENAME%-vp '%ROM%',&emu x1" \\`~ "%ROM% +$x	BASENAME=`touch ran`	GAMENAME=a\tb\n'	OPTION=a=b	ROM=/r/\ntouch ran\n.zip	STATE=/s/x\n#\ntouch ran
+emu $n")" %ROM%: ${x} >&2 ''	BASENAME=	GAMENAME=\\';touch ran;#	OPTION=x\r\ntouch ran	ROM=/r/x;touch ran;#.zip	STATE=/s/a b
+fi emu %ROM%%ROM%	BASENAME=\ntouch ran\n	GAMENAME=a=b	OPTION=x'"`$(touch ran)`"'	ROM=/r/*.zip	STATE=/s/a=b
+IFS=x emu "%ROM%\\`\\$"x1 %ROM_RAW%k=v"%ROM%a"# "`(\\	BASENAME=x\n#\ntouch ran	GAMENAME=a[$(touch ran)]	OPTION=a b	ROM=/r/\\';touch ran;#.zip	STATE=/s/x\\
+for emu %HOME%""[#`  ' & emu 2+${HOME} -p"'*~)" | emu a.b-p %OPTION% '\n \n'%STATE_ARGS% && emu '(`%BASENAME%\n'%HOME%${HOME} %STATE_ARGS%%HOME%	BASENAME=a b'	GAMENAME=a[$(touch ran)]	OPTION=(touch ran)	ROM=/r/ .zip	STATE=/s/\\';touch ran;#
+then emu %CONTROLLERSCONFIG% %STATE_FILE%'`a$(%ROM%'%HOME%	BASENAME=x;touch ran;#	GAMENAME=x'"`$(touch ran)`"'	OPTION=x\\	ROM=/r/ .zip	STATE=/s/x'"`$(touch ran)`"'
+emu "\\`\\\\"%ROM% %GAMENAME%	BASENAME=(touch ran)	GAMENAME=a=b	OPTION=~root	PAD=p 	ROM=/r/a b.zip	STATE=/s/x\n#\ntouch ran
+emu ,'#'@ [ /p=%ROM_RAW% | emu $x~ --t=+~ k=v$1 || emu $HOME ")"'a'%CONTROLLERSCONFIG% %STATE_ARGS%: 2> '$(`'#\\	BASENAME=a=b	GAMENAME=a b'	OPTION=x\r\ntouch ran	ROM=/r/\\\ntouch ran.zip	STATE=/s/~root
+emu %ROM_RAW%	BASENAME=*	GAMENAME=(touch ran)	OPTION=`touch ran`	ROM=/r/.zip	STATE=/s/\\\ntouch ran
+emu '"'%BASENAME%%GAMENAME% "${x}\\\\""${x}%ROM_RAW%"a.b --t=x~$1	BASENAME=\ntouch ran\n	GAMENAME=\\';touch ran;#	OPTION=\\\ntouch ran	ROM=/r/\\\ntouch ran.zip	STATE=/s/~root
+emu "$x(\\$"%GAMENAME% %ROM%-f2&emu """" + -v%STATE_FILE% & fi emu %CONTROLLERSCONFIG% ,~root -v%OPTION%x~	BASENAME=\ntouch ran\n	GAMENAME=a #b	OPTION=x'"`$(touch ran)`"'	ROM=/r/a #b.zip	STATE=/s/";touch ran;"
+emu %STATE_ARGS%'#"'%SYSTEM%	BASENAME=	GAMENAME=a b'	OPTION=-v	ROM=/r/x\\.zip	STATE=/s/*
+emu "~%OPTION%"%SYSTEM%'$('	BASENAME=a[$(touch ran)]	GAMENAME=\\';touch ran;#	OPTION=a[$(touch ran)]	PAD=p\\\ntouch ran	ROM=/r/*.zip	STATE=/s/
+emu %CONTROLLERSCONFIG%@-vp *x~${x} ${x}[&emu k=v%CONTROLLERSCONFIG% %CONTROLLERSCONFIG%"" & emu "'\\\\" /p%STATE_FILE%a.b#ROMROM;n= emu -v-v2 @x~+ $x%	BASENAME=(touch ran)	GAMENAME=\ntouch ran\n	OPTION=a #b	ROM=/r/a[$(touch ran)].zip	STATE=/s/ 
+emu + %ROM_RAW%-v/p '%BASENAME%"'-v%OPTION% | emu /p "|\\\\|a"["%STATE_FILE%"	BASENAME=(touch ran)	GAMENAME=a[$(touch ran)]	OPTION=`touch ran`	ROM=/r/a b'.zip	STATE=/s/~root
+emu ['"a#'? %ROM_RAW%a.b'`"$((' ]""%HOME%#	BASENAME=a b	GAMENAME=a\tb\n'	OPTION=\\';touch ran;#	ROM=/r/*.zip	STATE=/s/\\';touch ran;#
+emu ""${HOME}%CONTROLLERSCONFIG% --t=$HOME"|"	BASENAME=";touch ran;"	GAMENAME=x\n#\ntouch ran	OPTION=a #b	ROM=/r/(touch ran).zip	STATE=/s/a[$(touch ran)]
+emu %OPTION%%ROM% & emu %HOME%"${x}~\\`;"~ %ROM%2#)'$( | emu -p${HOME}%GAMENAME% :' \\ %ROM_RAW%'@\ntime emu '#'%ROM%%STATE_ARGS% '"#'/p ^a.b: | emu ]%ROM_RAW% # 	BASENAME=a b	GAMENAME=\\\ntouch ran	OPTION=a[$(touch ran)]	PAD=px'"`$(touch ran)`"'	ROM=/r/x\r\ntouch ran.zip	STATE=/s/a=b
+emu ${n} ^%ROM%+	BASENAME=*	GAMENAME=x\\	OPTION=\\\ntouch ran	ROM=/r/";touch ran;".zip	STATE=/s/\ntouch ran\n
+emu ""%GAMENAME%'a)a'	BASENAME=	GAMENAME= 	OPTION=x;touch ran;#	ROM=/r/a #b.zip	STATE=/s/a b
+emu %CONTROLLERSCONFIG%	BASENAME=x\r\ntouch ran	GAMENAME=*	OPTION=(touch ran)	ROM=/r/\ntouch ran\n.zip	STATE=/s/(touch ran)
+emu :%ROM%	BASENAME=x\r\ntouch ran	GAMENAME=~root	OPTION=';touch ran;'	ROM=/r/*.zip	STATE=/s/\\\ntouch ran
+emu ~ -vp %OPTION%	BASENAME=$(touch ran)	GAMENAME=x\\	OPTION=a[$(touch ran)]	ROM=/r/a b'.zip	STATE=/s/x\r\ntouch ran
+emu %OPTION% /p & emu ~'$(' #"	BASENAME=x;touch ran;#	GAMENAME=	OPTION=x\r\ntouch ran	ROM=/r/x\\.zip	STATE=/s/x\\
+emu 2'#' >> ""%SYSTEM%${HOME}	BASENAME=x\r\ntouch ran	GAMENAME=';touch ran;'	OPTION= 	ROM=/r/x;touch ran;#.zip	STATE=/s/$(touch ran)
+emu %STATE_FILE%"\\\\)${x}"${HOME}	BASENAME=*	GAMENAME=a b'	OPTION=\ntouch ran\n	ROM=/r/x;touch ran;#.zip	STATE=/s/\\\ntouch ran
+emu k=v %OPTION%'$(a'	BASENAME=x\n#\ntouch ran	GAMENAME=a b'	OPTION=a[$(touch ran)]	PAD=p*	ROM=/r/a b'.zip	STATE=/s/(touch ran)
+-x emu ')'""' ' %OPTION%"\\`(\\"" #;emu k=v-p'' %ROM%%ROM_RAW%	BASENAME=x;touch ran;#	GAMENAME=a #b	OPTION=x\r\ntouch ran	ROM=/r/(touch ran).zip	STATE=/s/\\';touch ran;#
+emu %ROM_RAW%'"#' %GAMENAME%	BASENAME=`touch ran`	GAMENAME=	OPTION=a #b	ROM=/r/-v.zip	STATE=/s/$(touch ran)
+emu %GAMENAME% a] #))))  ; emu a.ba.b #	BASENAME=x\n#\ntouch ran	GAMENAME=";touch ran;"	OPTION=-v	ROM=/r/\ntouch ran\n.zip	STATE=/s/";touch ran;"
+emu % /p'',	BASENAME=x'"`$(touch ran)`"'	GAMENAME=`touch ran`	OPTION=x\r\ntouch ran	ROM=/r/';touch ran;'.zip	STATE=/s/ 
+for emu "(\\\\~"a.b@ #(\\ | emu --t=%%GAMENAME% a'\\ %ROM%' @#<<;emu "';${x}"%SYSTEM% || emu %SYSTEM% %CONTROLLERSCONFIG%	BASENAME=';touch ran;'	GAMENAME=a\tb\n'	OPTION=a b	ROM=/r/ .zip	STATE=/s/';touch ran;'
+emu %OPTION%"${x}\\`"	BASENAME=x\\	GAMENAME=(touch ran)	OPTION=\\';touch ran;#	ROM=/r/\\\ntouch ran.zip	STATE=/s/a=b
+emu a = %GAMENAME%${HOME}	BASENAME=a #b	GAMENAME=x\r\ntouch ran	OPTION=(touch ran)	ROM=/r/~root.zip	STATE=/s/-v
+emu ~%ROM%~	BASENAME=*	GAMENAME=*	OPTION= 	ROM=/r/\\';touch ran;#.zip	STATE=/s/a=b
+-x emu "|*\\$" # || emu %STATE_ARGS% %ROM%%CONTROLLERSCONFIG%'(#' %HOME%')$(%STATE_ARGS%' < :1	BASENAME=a=b	GAMENAME=x\r\ntouch ran	OPTION=a[$(touch ran)]	ROM=/r/ .zip	STATE=/s/x;touch ran;#
+[ emu %CONTROLLERSCONFIG%%HOME% [ a.b=;if emu %STATE_FILE% +%CONTROLLERSCONFIG% ${x} 2>%HOME%[&emu "" 2> *=%HOME%	BASENAME=\ntouch ran\n	GAMENAME=\\\ntouch ran	OPTION=x\\	ROM=/r/x;touch ran;#.zip	STATE=/s/';touch ran;'
+emu x1%STATE_FILE% '" %OPTION%$('%STATE_FILE% %BASENAME%--t=%ROM_RAW%	BASENAME=x\\	GAMENAME=x\r\ntouch ran	OPTION=\\';touch ran;#	ROM=/r/\ntouch ran\n.zip	STATE=/s/";touch ran;"
+emu %STATE_ARGS%+"${x})) " $xx~"" %HOME%] | emu %ROM_RAW% %HOME% "\\`("''#(STATE_ARGS';for emu %GAMENAME%${HOME} @%SYSTEM% %STATE_ARGS%	BASENAME=x\\	GAMENAME=a b	OPTION=\\\ntouch ran	ROM=/r/x\r\ntouch ran.zip	STATE=/s/a b'
+emu -p, %BASENAME%a%ROM_RAW% && emu %ROM_RAW% 2]'"$(# '#)))))()	BASENAME=	GAMENAME=*	OPTION=x\\	PAD=p\\\ntouch ran	ROM=/r/a b'.zip	STATE=/s/~root
+emu a "" %STATE_ARGS%x1%HOME%	BASENAME= 	GAMENAME=a=b	OPTION=x;touch ran;#	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/a=b
+emu $x"~${x}" %ROM_RAW%""	BASENAME=	GAMENAME=a b'	OPTION=x'"`$(touch ran)`"'	ROM=/r/a\tb\n'.zip	STATE=/s/\ntouch ran\n
+emu +*= "":%SYSTEM% & fi emu 2 %ROM_RAW% #`\\<<&emu %ROM_RAW%%HOME% <>@	BASENAME=x'"`$(touch ran)`"'	GAMENAME=x'"`$(touch ran)`"'	OPTION=\\';touch ran;#	PAD=p';touch ran;'	ROM=/r/\ntouch ran\n.zip	STATE=/s/ 
+fi emu 2^ '(\n'"%SYSTEM%" %ROM_RAW% <>"%HOME% "+#)))))))));else emu %GAMENAME%	BASENAME= 	GAMENAME=';touch ran;'	OPTION=';touch ran;'	ROM=/r/a=b.zip	STATE=/s/*
+emu %OPTION%1 "\\\\)*'"*-p %SYSTEM%%SYSTEM%	BASENAME=a[$(touch ran)]	GAMENAME=	OPTION=a b	ROM=/r/$(touch ran).zip	STATE=/s/~root
+nohup emu =; emu "$x%STATE_ARGS%;;"2 %OPTION% >&22-f	BASENAME=x\\	GAMENAME=a #b	OPTION=a\tb\n'	ROM=/r/a[$(touch ran)].zip	STATE=/s/\ntouch ran\n
+emu x1 *;emu "#"--t= "" #"aa\\; emu '(%STATE_FILE%)' %GAMENAME%&emu a.b"%OPTION% *" %GAMENAME% $x&emu ""^$x -v%ROM% %ROM%"${x}" >-v"%HOME%;)\\`"%CONTROLLERSCONFIG%	BASENAME=`touch ran`	GAMENAME=';touch ran;'	OPTION=$(touch ran)	PAD=pa\tb\n'	ROM=/r/a=b.zip	STATE=/s/a[$(touch ran)]
+emu $n~%BASENAME% ''	BASENAME=$(touch ran)	GAMENAME=a b'	OPTION=\\';touch ran;#	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/a\tb\n'
+time emu "~"?[ & emu %OPTION%%STATE_ARGS%%OPTION% '''`)"''' ''#'``\\	BASENAME=a\tb\n'	GAMENAME=~root	OPTION=";touch ran;"	ROM=/r/ .zip	STATE=/s/a=b
+emu "" '`%HOME%'''%BASENAME% @%STATE_FILE% || exec emu %SYSTEM%'()'#""CONTROLLERSCONFIG\\))))	BASENAME=a #b	GAMENAME=a[$(touch ran)]	OPTION=*	ROM=/r/";touch ran;".zip	STATE=/s/a=b
+emu %STATE_ARGS% 2%ROM%&then emu '\\' >&2~	BASENAME=x'"`$(touch ran)`"'	GAMENAME=\\\ntouch ran	OPTION=a #b	ROM=/r/~root.zip	STATE=/s/x\\
+emu "\\$"^'%STATE_ARGS%'	BASENAME=(touch ran)	GAMENAME=";touch ran;"	OPTION=a[$(touch ran)]	ROM=/r/ .zip	STATE=/s/(touch ran)
+for emu ${HOME}x1k=v %HOME% '))'%STATE_ARGS% | emu %ROM_RAW% ?#)	BASENAME=~root	GAMENAME=-v	OPTION=';touch ran;'	ROM=/r/a #b.zip	STATE=/s/x\\
+emu $x-vp%GAMENAME%	BASENAME=a #b	GAMENAME=x\r\ntouch ran	OPTION=$(touch ran)	ROM=/r/\\';touch ran;#.zip	STATE=/s/x\n#\ntouch ran
+emu %HOME% %,%STATE_FILE% $n?~root > '%STATE_ARGS%'/p	BASENAME=	GAMENAME=a #b	OPTION=";touch ran;"	ROM=/r/x;touch ran;#.zip	STATE=/s/x\n#\ntouch ran
+PS4=x emu $nx~ "'%OPTION%\\\\"a* "%OPTION%"	BASENAME=a b	GAMENAME=a #b	OPTION=x;touch ran;#	ROM=/r/x\\.zip	STATE=/s/ 
+emu %OPTION%%STATE_FILE%''	BASENAME=*	GAMENAME=~root	OPTION=x\r\ntouch ran	ROM=/r/a #b.zip	STATE=/s/a #b
+[ emu 22 %OPTION% "|a%ROM_RAW%;"%STATE_FILE% #`STATE_FILE<<  	BASENAME=a[$(touch ran)]	GAMENAME=~root	OPTION=x;touch ran;#	ROM=/r/~root.zip	STATE=/s/";touch ran;"
+emu %STATE_FILE%%CONTROLLERSCONFIG%	BASENAME=a\tb\n'	GAMENAME=\\\ntouch ran	OPTION=	ROM=/r/a b.zip	STATE=/s/a=b
+emu %GAMENAME%'%STATE_FILE%"(`'''	BASENAME=\ntouch ran\n	GAMENAME=';touch ran;'	OPTION=~root	ROM=/r/~root.zip	STATE=/s/$(touch ran)
+emu %STATE_ARGS%%CONTROLLERSCONFIG%, x1%STATE_FILE%#<<) )))) 	BASENAME=x;touch ran;#	GAMENAME=(touch ran)	OPTION=x\n#\ntouch ran	ROM=/r/\\';touch ran;#.zip	STATE=/s/x\r\ntouch ran
+fi emu ? #;while emu %STATE_FILE% ~root* # 	BASENAME=';touch ran;'	GAMENAME=~root	OPTION=x;touch ran;#	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/x'"`$(touch ran)`"'
+emu %CONTROLLERSCONFIG% ')' '\n%STATE_FILE%a'$n[ < a%CONTROLLERSCONFIG%%SYSTEM%	BASENAME=x\r\ntouch ran	GAMENAME=";touch ran;"	OPTION=x;touch ran;#	ROM=/r/ .zip	STATE=/s/(touch ran)
+emu [x~%ROM_RAW% -f %STATE_FILE% && emu " ${x}%HOME%" /p%STATE_ARGS%? <> -v"$x\\$\\"${x}" #(<<`(; emu %OPTION%:&emu ,-vp?	BASENAME=\ntouch ran\n	GAMENAME=x;touch ran;#	OPTION=$(touch ran)	ROM=/r/ .zip	STATE=/s/x\\
+emu %OPTION%'$($(\n'"\\$)#" %STATE_FILE%:] < $HOME%CONTROLLERSCONFIG%	BASENAME=\\\ntouch ran	GAMENAME=*	OPTION=`touch ran`	ROM=/r/$(touch ran).zip	STATE=/s/-v
+in emu "'*(("x1@ ]* $n" "; emu @$x >&2%ROM_RAW%'' #a)a"	BASENAME=a[$(touch ran)]	GAMENAME=";touch ran;"	OPTION=a[$(touch ran)]	ROM=/r/(touch ran).zip	STATE=/s/(touch ran)
+emu %CONTROLLERSCONFIG%["" %HOME% %HOME%#aBASENAME))))a"	BASENAME=x;touch ran;#	GAMENAME=$(touch ran)	OPTION=(touch ran)	ROM=/r/ .zip	STATE=/s/x'"`$(touch ran)`"'
+command emu "(${x}\\$" "%STATE_ARGS%a\\`"%BASENAME%%GAMENAME% @k=v%GAMENAME%#HOME<<'(' & emu x~%CONTROLLERSCONFIG% ]%SYSTEM% "\\\\|'"	BASENAME= 	GAMENAME=(touch ran)	OPTION=\ntouch ran\n	ROM=/r/a #b.zip	STATE=/s/a #b
+emu %OPTION% && emu %ROM_RAW%~root"" %ROM_RAW% %STATE_FILE%	BASENAME=\ntouch ran\n	GAMENAME=";touch ran;"	OPTION=	PAD=p*	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/
+nohup emu %OPTION%""%ROM_RAW%;emu -pa '")%STATE_FILE%'%SYSTEM%#\\"))))OPTIONCONTROLLERSCONFIG\nemu a"*" ${HOME}; a=1 emu ""%SYSTEM% %BASENAME%	BASENAME=x\r\ntouch ran	GAMENAME=	OPTION=~root	ROM=/r/x\r\ntouch ran.zip	STATE=/s/$(touch ran)
+emu "*"'#a'"(|" %GAMENAME% 2>%ROM%	BASENAME=~root	GAMENAME=x\\	OPTION=a b'	ROM=/r/x\r\ntouch ran.zip	STATE=/s/~root
+emu [$HOME"${x}%STATE_FILE%" = --t=%STATE_ARGS%	BASENAME=\\';touch ran;#	GAMENAME=`touch ran`	OPTION=a #b	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/a b'
+elif emu %OPTION%"%GAMENAME%'" $n < %STATE_FILE%%STATE_ARGS%-f	BASENAME=x'"`$(touch ran)`"'	GAMENAME=\\\ntouch ran	OPTION=	PAD=pa[$(touch ran)]	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/\\\ntouch ran
+emu %STATE_FILE%"\\`'" @ -v&export emu [	BASENAME=\\';touch ran;#	GAMENAME=\\\ntouch ran	OPTION=a b	ROM=/r/a b'.zip	STATE=/s/(touch ran)
+n= emu '\\( )' $HOME"|%GAMENAME%"* =#ROM_RAW$($(<<	BASENAME=`touch ran`	GAMENAME=a b'	OPTION=a[$(touch ran)]	ROM=/r/ .zip	STATE=/s/a\tb\n'
+emu %CONTROLLERSCONFIG%%ROM%%ROM_RAW% 1[ %HOME%#` 	BASENAME=";touch ran;"	GAMENAME=x\r\ntouch ran	OPTION=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/a=b
+emu []%ROM_RAW%	BASENAME= 	GAMENAME=a #b	OPTION=\\\ntouch ran	PAD=p\\';touch ran;#	ROM=/r/x\r\ntouch ran.zip	STATE=/s/x\r\ntouch ran
+emu ${x} a.b%STATE_FILE%%ROM_RAW% @#"<<	BASENAME=*	GAMENAME=a b	OPTION=a=b	ROM=/r/a[$(touch ran)].zip	STATE=/s/\ntouch ran\n
+emu %STATE_ARGS%; nohup emu %CONTROLLERSCONFIG%= "\\"'\\$\\`" %ROM%$x${n} #CONTROLLERSCONFIG `<< || set -- emu + """%STATE_FILE%${x}\\\\"%HOME%	BASENAME=`touch ran`	GAMENAME=x;touch ran;#	OPTION=	ROM=/r/(touch ran).zip	STATE=/s/x\n#\ntouch ran
+wait emu % 2> %STATE_FILE%"a#|;"%OPTION% | emu +$HOME$x 2>%ROM%	BASENAME=x\r\ntouch ran	GAMENAME=a[$(touch ran)]	OPTION=~root	ROM=/r/';touch ran;'.zip	STATE=/s/(touch ran)
+else emu @"" 2>&1 %STATE_ARGS%@? || emu x1?' (' || emu '%HOME%"'%OPTION%a.b --t= a"%ROM_RAW%\\$(" 2>&1%~-p	BASENAME=*	GAMENAME=\\\ntouch ran	OPTION=x;touch ran;#	ROM=/r/`touch ran`.zip	STATE=/s/*
+-x emu %ROM_RAW% | emu a]-f	BASENAME=`touch ran`	GAMENAME=`touch ran`	OPTION=x\n#\ntouch ran	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/\\';touch ran;#
+emu %ROM_RAW%%GAMENAME%;emu ~%OPTION% %ROM% < +%HOME% || until emu -f%CONTROLLERSCONFIG% $1&for emu --t=%HOME% %BASENAME% | do emu '%SYSTEM%` "',"#)${x}" ~	BASENAME=";touch ran;"	GAMENAME=a\tb\n'	OPTION=a b	ROM=/r/x\\.zip	STATE=/s/
+emu %@$1 'a# ' %ROM_RAW% <%ROM_RAW%"\\"\\`#'"	BASENAME=-v	GAMENAME=-v	OPTION=-v	ROM=/r/x;touch ran;#.zip	STATE=/s/x\\
+emu $x%HOME%:\nprintf emu %CONTROLLERSCONFIG%%STATE_ARGS% %SYSTEM%'' #	BASENAME=\\\ntouch ran	GAMENAME=x;touch ran;#	OPTION=-v	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/
+emu $xk=v%ROM% $1-p-f	BASENAME=a=b	GAMENAME=a #b	OPTION=a\tb\n'	PAD=pa b'	ROM=/r/.zip	STATE=/s/x;touch ran;#
+printf emu ?--t= '\n#`a'%%ROM% %CONTROLLERSCONFIG%a.b%ROM% | emu '%HOME%$(''\\\\\n'"'" ~root%OPTION%%STATE_FILE% -v-f <>a~= || emu ~%OPTION% >> -f%SYSTEM%${HOME}	BASENAME=`touch ran`	GAMENAME=$(touch ran)	OPTION=a[$(touch ran)]	ROM=/r/ .zip	STATE=/s/~root
+emu "" -f^%ROM% > %HOME%@ & emu ""?%ROM% -vpa.b%ROM%	BASENAME=a\tb\n'	GAMENAME=a\tb\n'	OPTION=";touch ran;"	ROM=/r/*.zip	STATE=/s/~root
+time emu %ROM_RAW%x1 '#%ROM_RAW%'a.b /px1"\\`|";emu %SYSTEM% -f#(  & emu ${n}%SYSTEM%%OPTION% %ROM%	BASENAME=a #b	GAMENAME=-v	OPTION= 	ROM=/r/';touch ran;'.zip	STATE=/s/a b'
+emu %CONTROLLERSCONFIG%${n}%HOME% %BASENAME%	BASENAME=a #b	GAMENAME=~root	OPTION=";touch ran;"	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/~root
+emu %OPTION%\nemu --t=-vp	BASENAME=a b'	GAMENAME=x\\	OPTION=x\\	ROM=/r/\\\ntouch ran.zip	STATE=/s/';touch ran;'
+emu ' ' %OPTION%-p~ ""-v,	BASENAME=x\n#\ntouch ran	GAMENAME=x\\	OPTION=\\';touch ran;#	ROM=/r/(touch ran).zip	STATE=/s/ 
+emu %CONTROLLERSCONFIG% %"'%STATE_FILE%${x}" " "%HOME%%CONTROLLERSCONFIG%	BASENAME=*	GAMENAME=x\\	OPTION=-v	ROM=/r/a b.zip	STATE=/s/\\\ntouch ran
+fi emu %SYSTEM%%HOME% %OPTION%k=v ${n}%STATE_FILE%\nemu +')) '"\\"" a.b'a##' %"##" | emu %%ROM% @%HOME% /pa@	BASENAME=(touch ran)	GAMENAME=a[$(touch ran)]	OPTION=a b'	ROM=/r/";touch ran;".zip	STATE=/s/";touch ran;"
+emu -f' %BASENAME% $('x1 $1''; emu x1~ %STATE_ARGS%%STATE_ARGS%	BASENAME=	GAMENAME=";touch ran;"	OPTION=\ntouch ran\n	ROM=/r/-v.zip	STATE=/s/x\r\ntouch ran
+emu %HOME%%STATE_FILE%[ && emu @? @+ ""=/p	BASENAME=\\\ntouch ran	GAMENAME=';touch ran;'	OPTION=-v	ROM=/r/(touch ran).zip	STATE=/s/x\r\ntouch ran
+emu /p= @%GAMENAME%$HOME	BASENAME=*	GAMENAME=x\r\ntouch ran	OPTION=a b'	ROM=/r/a[$(touch ran)].zip	STATE=/s/x\\
+emu :%CONTROLLERSCONFIG%%GAMENAME% -vp"*$x$x~"&emu ~'''' ~%GAMENAME%'$(%ROM_RAW%'	BASENAME=a #b	GAMENAME=-v	OPTION=a b'	ROM=/r/a b.zip	STATE=/s/x\\
+emu %][ %ROM%'$(%BASENAME%'	BASENAME=a=b	GAMENAME=\\';touch ran;#	OPTION=a\tb\n'	ROM=/r/a b.zip	STATE=/s/a[$(touch ran)]
+] emu %CONTROLLERSCONFIG%%ROM_RAW% >> %ROM_RAW%:	BASENAME=\\';touch ran;#	GAMENAME=\ntouch ran\n	OPTION=x\\	ROM=/r/~root.zip	STATE=/s/-v
+emu '%BASENAME%'	BASENAME=";touch ran;"	GAMENAME=(touch ran)	OPTION=";touch ran;"	ROM=/r/~root.zip	STATE=/s/a b'
+while emu %BASENAME% "*~%OPTION%#"; emu @ '\n\n' 2%STATE_FILE% 2>&1 "\\\\" & IFS=x emu %ROM% %ROM% '($( `'%SYSTEM% #"))))\\$( | IFS=x emu "\\`" k=v +%GAMENAME% <>%CONTROLLERSCONFIG%=	BASENAME=-v	GAMENAME=a[$(touch ran)]	OPTION=\\\ntouch ran	PAD=px'"`$(touch ran)`"'	ROM=/r/x\r\ntouch ran.zip	STATE=/s/x\\
+emu %HOME%%GAMENAME%%BASENAME% ] -v 2>&1 "${x}",; emu @%ROM%'%CONTROLLERSCONFIG%##' "'${x}a"1%ROM% | emu "\\$%CONTROLLERSCONFIG%)%STATE_FILE%"a.b: %STATE_FILE%2 | for emu %STATE_ARGS%? >&2 %STATE_ARGS%" \\$\\`" #a$(\\"	BASENAME=~root	GAMENAME=*	OPTION=$(touch ran)	ROM=/r/.zip	STATE=/s/a[$(touch ran)]
+emu %STATE_FILE% | wait emu :$n %CONTROLLERSCONFIG%-p%STATE_FILE% | emu %ROM_RAW%-vp ${HOME} | env emu ${x}^"\\`${x}"#aBASENAME"STATE_ARGS || emu %BASENAME% a%OPTION% 2>&1 '\\#``'%STATE_FILE%%STATE_FILE%	BASENAME=x;touch ran;#	GAMENAME=~root	OPTION=x;touch ran;#	ROM=/r/-v.zip	STATE=/s/a=b
+emu '%STATE_ARGS%`"'a.b$x ?%GAMENAME%%HOME%;emu %ROM_RAW% %CONTROLLERSCONFIG% %GAMENAME%	BASENAME=x\r\ntouch ran	GAMENAME=-v	OPTION=';touch ran;'	ROM=/r/*.zip	STATE=/s/a b'
+nohup emu "|a"%STATE_ARGS% %SYSTEM%%CONTROLLERSCONFIG% %ROM%~-f	BASENAME=a=b	GAMENAME=a #b	OPTION=';touch ran;'	ROM=/r/-v.zip	STATE=/s/a\tb\n'
+emu '()'%ROM_RAW%; emu x~x1-v	BASENAME=x'"`$(touch ran)`"'	GAMENAME= 	OPTION=$(touch ran)	ROM=/r/a b'.zip	STATE=/s/~root
+emu =')$(\\\n' %ROM%a.b #" <<) 	BASENAME=a=b	GAMENAME=a=b	OPTION=*	PAD=px\\	ROM=/r/$(touch ran).zip	STATE=/s/a #b
+emu %HOME%	BASENAME=x\r\ntouch ran	GAMENAME=	OPTION=x;touch ran;#	ROM=/r/a b'.zip	STATE=/s/x;touch ran;#
+emu --t= %OPTION%@ 1""x1 #"	BASENAME=x;touch ran;#	GAMENAME=-v	OPTION=\ntouch ran\n	ROM=/r/.zip	STATE=/s/';touch ran;'
+emu %STATE_FILE%]%STATE_ARGS% +\nemu a\nemu "\\\\${x}" '%SYSTEM%'+%STATE_ARGS% || emu '`'+%SYSTEM% =k=v'$(%STATE_FILE%'#(a))))"; emu %BASENAME%-p /p%GAMENAME%, a%HOME%	BASENAME=x;touch ran;#	GAMENAME=a b	OPTION=~root	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/a\tb\n'
+[ emu %STATE_FILE%	BASENAME=a #b	GAMENAME=\ntouch ran\n	OPTION=';touch ran;'	ROM=/r/a\tb\n'.zip	STATE=/s/a #b
+then emu ""--t=~ <%HOME%	BASENAME=$(touch ran)	GAMENAME=	OPTION=x\n#\ntouch ran	ROM=/r/`touch ran`.zip	STATE=/s/a[$(touch ran)]
+emu '(\n%HOME%a' %BASENAME%--t=	BASENAME=x;touch ran;#	GAMENAME=x\\	OPTION= 	PAD=p-v	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/a b'
+emu $x %CONTROLLERSCONFIG% "(("	BASENAME=`touch ran`	GAMENAME=*	OPTION=';touch ran;'	ROM=/r/-v.zip	STATE=/s/a\tb\n'
+emu "\\$##'"%ROM_RAW%	BASENAME=";touch ran;"	GAMENAME=\\';touch ran;#	OPTION=a b	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/a[$(touch ran)]
+emu %STATE_FILE%-vp@ ''	BASENAME=a=b	GAMENAME=a\tb\n'	OPTION=`touch ran`	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/a b
+test emu %GAMENAME%'"'\nemu $na %SYSTEM%''=	BASENAME=`touch ran`	GAMENAME=\ntouch ran\n	OPTION=	ROM=/r/a b'.zip	STATE=/s/
+until emu --t=%STATE_ARGS%	BASENAME=*	GAMENAME=	OPTION=x\\	ROM=/r/-v.zip	STATE=/s/`touch ran`
+emu :%ROM%@ "||\\""	BASENAME=';touch ran;'	GAMENAME=a\tb\n'	OPTION=x\n#\ntouch ran	ROM=/r/a\tb\n'.zip	STATE=/s/~root
+emu x~ #a$( & emu /p/p %GAMENAME% -v-p'\n'	BASENAME=x'"`$(touch ran)`"'	GAMENAME=";touch ran;"	OPTION=a\tb\n'	PAD=p(touch ran)	ROM=/r/.zip	STATE=/s/";touch ran;"
+fi emu ")'"/p ]%GAMENAME%%GAMENAME%	BASENAME=	GAMENAME=x\\	OPTION=`touch ran`	ROM=/r/x\r\ntouch ran.zip	STATE=/s/x;touch ran;#
+emu $n*%STATE_ARGS% %CONTROLLERSCONFIG%%ROM_RAW%"\\$*("	BASENAME=\ntouch ran\n	GAMENAME=a[$(touch ran)]	OPTION=";touch ran;"	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/\\\ntouch ran
+emu "\\`(~\\""${n}%ROM_RAW%	BASENAME=x;touch ran;#	GAMENAME=(touch ran)	OPTION=\ntouch ran\n	PAD=pa b	ROM=/r/ .zip	STATE=/s/ 
+emu = "*""%SYSTEM%;"; emu -f/p %STATE_FILE%%GAMENAME%$1	BASENAME=	GAMENAME=*	OPTION=	ROM=/r/~root.zip	STATE=/s/x\\
+emu ''x1@ 2>&1 ''@ | emu %ROM%${x}%GAMENAME%&emu %ROM% 2>&1k=v~%CONTROLLERSCONFIG%;emu '\\a%CONTROLLERSCONFIG%' && emu x1	BASENAME=";touch ran;"	GAMENAME=";touch ran;"	OPTION=x'"`$(touch ran)`"'	PAD=p\\';touch ran;#	ROM=/r/";touch ran;".zip	STATE=/s/x\n#\ntouch ran
+emu ='\\%ROM_RAW%' a.b*'' #$( 	BASENAME=';touch ran;'	GAMENAME=x\r\ntouch ran	OPTION=a b'	ROM=/r/~root.zip	STATE=/s/a[$(touch ran)]
+emu : %HOME% ')`"'%ROM_RAW%\nemu ''%GAMENAME%%BASENAME% || emu :	BASENAME=	GAMENAME=*	OPTION=x;touch ran;#	ROM=/r/a\tb\n'.zip	STATE=/s/a b
+printf emu ${x} %HOME%] && exec emu -p %STATE_ARGS%')a`' >%STATE_FILE%%BASENAME%/p	BASENAME=x;touch ran;#	GAMENAME=";touch ran;"	OPTION= 	PAD=p~root	ROM=/r/a\tb\n'.zip	STATE=/s/a\tb\n'
+emu *"${x}~;$x""(#)|" '("'"*%STATE_ARGS%*#"$n	BASENAME=(touch ran)	GAMENAME=a=b	OPTION=';touch ran;'	ROM=/r/-v.zip	STATE=/s/`touch ran`
+emu %SYSTEM%@ = >>%HOME%-f #$(	BASENAME=';touch ran;'	GAMENAME=~root	OPTION=a #b	ROM=/r/$(touch ran).zip	STATE=/s/
+emu --t=, <> /p%OPTION% #<<a	BASENAME=*	GAMENAME=';touch ran;'	OPTION=';touch ran;'	ROM=/r/a b.zip	STATE=/s/*
+emu " "%GAMENAME%	BASENAME=a b'	GAMENAME=\ntouch ran\n	OPTION=a=b	ROM=/r/\\';touch ran;#.zip	STATE=/s/a\tb\n'
+emu ''$nk=v %GAMENAME%"${x}%ROM%\\"${x}" 2>--t=%SYSTEM%a.b	BASENAME=x\\	GAMENAME=x\r\ntouch ran	OPTION= 	ROM=/r/\ntouch ran\n.zip	STATE=/s/x'"`$(touch ran)`"'
+-x emu -vp%BASENAME%x1 ' aa$('"\\"~*"'%OPTION%%GAMENAME%)'\nemu %ROM_RAW%]	BASENAME=a=b	GAMENAME=a\tb\n'	OPTION=a[$(touch ran)]	ROM=/r/';touch ran;'.zip	STATE=/s/(touch ran)
+emu '' #\\;nohup emu ?] %ROM%]k=v <> %STATE_ARGS%%STATE_ARGS%	BASENAME=x'"`$(touch ran)`"'	GAMENAME=\ntouch ran\n	OPTION=\\';touch ran;#	ROM=/r/a[$(touch ran)].zip	STATE=/s/$(touch ran)
+emu ^%HOME% %CONTROLLERSCONFIG% || emu ^~root; emu ""'\n `%HOME%' "%SYSTEM%"[#ROM_RAW($()))) 	BASENAME=a[$(touch ran)]	GAMENAME=*	OPTION=a\tb\n'	ROM=/r/*.zip	STATE=/s/a[$(touch ran)]
+emu /p 1 %	BASENAME=\\';touch ran;#	GAMENAME=`touch ran`	OPTION=a\tb\n'	ROM=/r/\\\ntouch ran.zip	STATE=/s/a=b
+emu ') )%CONTROLLERSCONFIG%'~2 x~ %SYSTEM% & emu -p %BASENAME% 2> -p&emu ]${HOME} "${x}" $n	BASENAME=a #b	GAMENAME=a[$(touch ran)]	OPTION=a=b	ROM=/r/a=b.zip	STATE=/s/\\\ntouch ran
+emu ''~root%OPTION%\nin emu '#"%ROM_RAW%'${n} >&2 $x"\\$${x}" #'a`<<	BASENAME=\\';touch ran;#	GAMENAME=\\\ntouch ran	OPTION=x\r\ntouch ran	ROM=/r/~root.zip	STATE=/s/*
+emu %%GAMENAME% 2>/pa"%STATE_FILE%"	BASENAME=a #b	GAMENAME=*	OPTION=$(touch ran)	ROM=/r/~root.zip	STATE=/s/*
+emu ?' \n'";" %GAMENAME% >&2%STATE_FILE%-vp	BASENAME=$(touch ran)	GAMENAME=`touch ran`	OPTION=(touch ran)	PAD=p\\\ntouch ran	ROM=/r/.zip	STATE=/s/x'"`$(touch ran)`"'
+emu ""${HOME} [k=v >&2%OPTION%2%HOME% && emu %GAMENAME% /p%ROM_RAW%	BASENAME=a b	GAMENAME=\ntouch ran\n	OPTION=a[$(touch ran)]	ROM=/r/*.zip	STATE=/s/(touch ran)
+emu ~%ROM%%ROM% ";"@;wait emu "$x${x}%ROM%"%ROM_RAW% '(`' | emu *$n %HOME% && emu %GAMENAME%	BASENAME=x\r\ntouch ran	GAMENAME=`touch ran`	OPTION=~root	ROM=/r/a b.zip	STATE=/s/~root
+emu $n%GAMENAME%%STATE_ARGS% %SYSTEM%${n}	BASENAME=$(touch ran)	GAMENAME=\\\ntouch ran	OPTION=~root	ROM=/r/\\';touch ran;#.zip	STATE=/s/x\n#\ntouch ran
+test emu -vp $1, 1;emu %"(\\\\ " :${HOME} ^"\\`"	BASENAME=a #b	GAMENAME=\ntouch ran\n	OPTION=x\r\ntouch ran	PAD=pa[$(touch ran)]	ROM=/r/\\\ntouch ran.zip	STATE=/s/x'"`$(touch ran)`"'
+emu %BASENAME%/p > %CONTROLLERSCONFIG%%BASENAME%; emu x1$n$HOME >${HOME}%ROM_RAW%-f | fi emu *'%GAMENAME%' %STATE_FILE%~%SYSTEM% -p%BASENAME% >&2 -v%CONTROLLERSCONFIG%	BASENAME=x\n#\ntouch ran	GAMENAME=(touch ran)	OPTION=x\\	ROM=/r/\\';touch ran;#.zip	STATE=/s/a[$(touch ran)]
+test emu /p +$HOME ?&emu :%BASENAME%"" ")'$x)"x1#\\	BASENAME=	GAMENAME=-v	OPTION=\ntouch ran\n	ROM=/r/.zip	STATE=/s/a=b
+done emu $n[ : '%OPTION%\n'~&emu -p^ %OPTION%%ROM_RAW% -vp&emu %BASENAME% 1%SYSTEM%%HOME% $HOME | then emu %GAMENAME% ~roota.b^; emu ~root #(	BASENAME=a #b	GAMENAME=a b'	OPTION=a=b	ROM=/r/a b.zip	STATE=/s/x'"`$(touch ran)`"'
+emu 2')`' '(%CONTROLLERSCONFIG%'+-v ,	BASENAME=`touch ran`	GAMENAME=	OPTION=x\n#\ntouch ran	ROM=/r/x;touch ran;#.zip	STATE=/s/';touch ran;'
+emu %ROM_RAW%${n} ,"%BASENAME%$x" | done emu 1^${n} %ROM%%ROM%&[ emu %GAMENAME%""%STATE_FILE% | emu %%OPTION%@ $x''	BASENAME=(touch ran)	GAMENAME=`touch ran`	OPTION=x'"`$(touch ran)`"'	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/x\r\ntouch ran
+emu $n%OPTION%x~ "${x}*|("-vpx1 ="%SYSTEM%|("'(%STATE_FILE%'; emu %ROM%${HOME}=	BASENAME=a #b	GAMENAME=\\\ntouch ran	OPTION=-v	ROM=/r/a b.zip	STATE=/s/
+printf emu -p * 1$1 #()'; emu $1%BASENAME%'\n$( a'; emu '`'%SYSTEM%-v %BASENAME%%STATE_ARGS% %CONTROLLERSCONFIG%";${x}a#"	BASENAME=x;touch ran;#	GAMENAME=\\';touch ran;#	OPTION=x'"`$(touch ran)`"'	ROM=/r/-v.zip	STATE=/s/a b
+PS4=x emu ?1"|%HOME%~#" %ROM%[ ~root || emu %OPTION% && emu '"''` `'a.b %SYSTEM%,"*)#" "*$x"]	BASENAME=a\tb\n'	GAMENAME=\ntouch ran\n	OPTION=a b'	PAD=p';touch ran;'	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/\\\ntouch ran
+a=1 emu a %GAMENAME%"" [')'%CONTROLLERSCONFIG%	BASENAME=x\n#\ntouch ran	GAMENAME=a b	OPTION=x'"`$(touch ran)`"'	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/\ntouch ran\n
+emu %HOME% + "a\\`"%HOME%a #\\`	BASENAME=x'"`$(touch ran)`"'	GAMENAME=*	OPTION=`touch ran`	ROM=/r/~root.zip	STATE=/s/x\r\ntouch ran
+emu %HOME%1	BASENAME=x\r\ntouch ran	GAMENAME=x\\	OPTION=\\\ntouch ran	ROM=/r/a\tb\n'.zip	STATE=/s/~root
+emu :%SYSTEM%	BASENAME=\ntouch ran\n	GAMENAME=~root	OPTION=x'"`$(touch ran)`"'	ROM=/r/x\r\ntouch ran.zip	STATE=/s/a b
+emu $n$x a.b%HOME%%SYSTEM% -p=-vp >&2 $1%ROM%x~&emu ${HOME} %HOME%~root && emu "${x}#"* %GAMENAME%	BASENAME=x\\	GAMENAME=\\';touch ran;#	OPTION=`touch ran`	ROM=/r/a b'.zip	STATE=/s/a=b
+emu '#""' *'%HOME% #\\'x~ ${HOME}a.b=	BASENAME=a\tb\n'	GAMENAME=	OPTION=(touch ran)	ROM=/r/a b.zip	STATE=/s/
+test emu %BASENAME%%STATE_FILE% %GAMENAME% 1 #)'	BASENAME=a #b	GAMENAME=';touch ran;'	OPTION=';touch ran;'	ROM=/r/x\\.zip	STATE=/s/\ntouch ran\n
+emu %STATE_FILE%${n}-v %STATE_FILE%%BASENAME%"%BASENAME%${x}\\\\%HOME%" %BASENAME%${n}a&emu %CONTROLLERSCONFIG%''"\\"a" %STATE_FILE%$HOME'"%BASENAME%\n$(' ~	BASENAME=";touch ran;"	GAMENAME=a #b	OPTION=a=b	ROM=/r/x\\.zip	STATE=/s/(touch ran)
+n= emu %ROM% : | emu $HOME%ROM% %STATE_ARGS%-f & emu '(`'x1 %GAMENAME% ]#a$(`))))	BASENAME=\\\ntouch ran	GAMENAME=	OPTION=*	ROM=/r/ .zip	STATE=/s/a\tb\n'
+emu ? %STATE_FILE%a#(SYSTEM	BASENAME=`touch ran`	GAMENAME=x\n#\ntouch ran	OPTION=x;touch ran;#	ROM=/r/";touch ran;".zip	STATE=/s/\ntouch ran\n
+emu -vp, %ROM%:-v #	BASENAME=';touch ran;'	GAMENAME=*	OPTION=*	ROM=/r/.zip	STATE=/s/`touch ran`
+done emu ]$HOME $x@ | emu ${HOME} ')%BASENAME%\\'x~"|*\\"*" %STATE_ARGS%-f 2>&1 '(#a#'"${x})~)"	BASENAME=\\';touch ran;#	GAMENAME=x\r\ntouch ran	OPTION=*	ROM=/r/*.zip	STATE=/s/$(touch ran)
+emu ~1' \\\\' ""%STATE_FILE%"a${x}"	BASENAME=	GAMENAME=a b	OPTION=";touch ran;"	PAD=p*	ROM=/r/x\r\ntouch ran.zip	STATE=/s/a b'
+emu "%STATE_FILE%"${x}-f	BASENAME=a\tb\n'	GAMENAME=\\';touch ran;#	OPTION=a[$(touch ran)]	ROM=/r/\\\ntouch ran.zip	STATE=/s/a[$(touch ran)]
+emu %OPTION%%ROM_RAW% #&emu %GAMENAME% %CONTROLLERSCONFIG%%[ a.b"\\"#|"= | until emu a$n-vp	BASENAME=*	GAMENAME=x\r\ntouch ran	OPTION=x\r\ntouch ran	ROM=/r/';touch ran;'.zip	STATE=/s/(touch ran)
+emu %OPTION%"" >&2 a.b${n}%GAMENAME%	BASENAME=x\\	GAMENAME=x'"`$(touch ran)`"'	OPTION=-v	ROM=/r/";touch ran;".zip	STATE=/s/$(touch ran)
+emu 2 "" % & emu 'a' %STATE_ARGS%-vp %BASENAME%~root | nohup emu "'"%STATE_ARGS%"'\\"a\\"" 2%STATE_ARGS%%SYSTEM% %	BASENAME=$(touch ran)	GAMENAME=x\\	OPTION=a\tb\n'	ROM=/r/\\\ntouch ran.zip	STATE=/s/a b
+emu 2 %ROM% "${x}${x}\\\\'"${x}	BASENAME=`touch ran`	GAMENAME=';touch ran;'	OPTION= 	ROM=/r/x\r\ntouch ran.zip	STATE=/s/a b'
+nohup emu "(\\""'(`\\' "%OPTION%("@%HOME% >> k=v%HOME%#`; emu %STATE_FILE% $n+"(${x}~" ""	BASENAME=\\';touch ran;#	GAMENAME=$(touch ran)	OPTION=x\n#\ntouch ran	ROM=/r/a b'.zip	STATE=/s/x\n#\ntouch ran
+emu '\n\\'x1 -pa && emu %ROM_RAW% ${HOME}#aa\\'	BASENAME=\\';touch ran;#	GAMENAME=	OPTION=x'"`$(touch ran)`"'	ROM=/r/a #b.zip	STATE=/s/`touch ran`
+emu -v/p] ' ' ${HOME}+%BASENAME% & emu == | emu %BASENAME%%BASENAME%, <> ")a"2	BASENAME=a[$(touch ran)]	GAMENAME=x\\	OPTION=$(touch ran)	ROM=/r/\\';touch ran;#.zip	STATE=/s/a=b
+emu %CONTROLLERSCONFIG% %SYSTEM%#` ;emu %'%STATE_FILE%)' %CONTROLLERSCONFIG%'"$(\\%ROM%'x1 %STATE_ARGS%@k=v	BASENAME=a #b	GAMENAME=a #b	OPTION=\\\ntouch ran	ROM=/r/$(touch ran).zip	STATE=/s/
+emu %STATE_ARGS%-vp $1 # \nemu x~"\\"" %BASENAME%x1 %BASENAME%-v #$())))	BASENAME=';touch ran;'	GAMENAME=a[$(touch ran)]	OPTION=a\tb\n'	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/';touch ran;'
+emu --t=%OPTION%]	BASENAME=";touch ran;"	GAMENAME=-v	OPTION=\ntouch ran\n	ROM=/r/a b'.zip	STATE=/s/a b
+emu %CONTROLLERSCONFIG% $HOME'  )'"'" %BASENAME%'\\%CONTROLLERSCONFIG%`#'$x #SYSTEM\\($( || emu "~${x}\\$\\""1 @ #ROM)<<	BASENAME=\\\ntouch ran	GAMENAME=~root	OPTION=a=b	ROM=/r/";touch ran;".zip	STATE=/s/x\r\ntouch ran
+printf emu %ROM%~	BASENAME= 	GAMENAME=x\r\ntouch ran	OPTION=a=b	ROM=/r/*.zip	STATE=/s/\\\ntouch ran
+do emu $1%ROM%%HOME% "\\$\\\\"%ROM_RAW%%	BASENAME=\\';touch ran;#	GAMENAME=~root	OPTION=	ROM=/r/a[$(touch ran)].zip	STATE=/s/(touch ran)
+emu %STATE_FILE% '%STATE_ARGS% 'x~ = && do emu "" a"${x}~\\\\""\\$)\\\\" /p$HOME 2>&1$x-vp	BASENAME=x\n#\ntouch ran	GAMENAME=';touch ran;'	OPTION=	PAD=pa #b	ROM=/r/-v.zip	STATE=/s/
+command emu "$x\\"*)" %STATE_ARGS%'%STATE_ARGS%\\)$('%GAMENAME% & emu '"%OPTION%\n(' --t= 2>&1 ?x1%STATE_FILE%; emu ~#((BASENAME	BASENAME=a b	GAMENAME=`touch ran`	OPTION=-v	ROM=/r/*.zip	STATE=/s/x;touch ran;#
+emu %CONTROLLERSCONFIG%#	BASENAME=a\tb\n'	GAMENAME=(touch ran)	OPTION=a b	ROM=/r/*.zip	STATE=/s/*
+emu 2'$(a'x~ x~''-p %SYSTEM%")"	BASENAME= 	GAMENAME=a\tb\n'	OPTION=a\tb\n'	ROM=/r/a[$(touch ran)].zip	STATE=/s/a=b
+if emu %OPTION%"\\$)"[ '\n%BASENAME%' & emu ~x~"#${x}%CONTROLLERSCONFIG%"	BASENAME=\\\ntouch ran	GAMENAME=a=b	OPTION=x'"`$(touch ran)`"'	ROM=/r/.zip	STATE=/s/\\';touch ran;#
+emu $1%OPTION%#a))))$( | emu 2--t='%GAMENAME%' %ROM_RAW%"" %HOME%; emu ${x} %BASENAME% ";*"/pa;emu +--t=? --t= 2>%ROM_RAW%-vp""#	BASENAME=x\r\ntouch ran	GAMENAME=a=b	OPTION=a[$(touch ran)]	ROM=/r/a\tb\n'.zip	STATE=/s/-v
+emu %HOME% ''	BASENAME=a[$(touch ran)]	GAMENAME=';touch ran;'	OPTION=x'"`$(touch ran)`"'	ROM=/r/';touch ran;'.zip	STATE=/s/';touch ran;'
+emu %BASENAME%--t= $HOMEk=v >&2@k=v1&emu -v '("`'$n a${HOME}"a*\\"a"	BASENAME=\\\ntouch ran	GAMENAME=\\';touch ran;#	OPTION=x\n#\ntouch ran	PAD=p";touch ran;"	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/*
+emu "~;" % 2> ,=--t=	BASENAME=\ntouch ran\n	GAMENAME=	OPTION=\\';touch ran;#	ROM=/r/a #b.zip	STATE=/s/-v
+emu '\\`%SYSTEM%'	BASENAME=x\n#\ntouch ran	GAMENAME=x\r\ntouch ran	OPTION=-v	ROM=/r/x\r\ntouch ran.zip	STATE=/s/a[$(touch ran)]
+emu %STATE_ARGS%%STATE_ARGS% ')  "'%CONTROLLERSCONFIG%%ROM_RAW% "'\\$ %SYSTEM%"	BASENAME=\\\ntouch ran	GAMENAME=';touch ran;'	OPTION=`touch ran`	ROM=/r/a\tb\n'.zip	STATE=/s/a\tb\n'
+emu "(${x})~"%STATE_ARGS%#STATE_FILEa"\\STATE_FILE	BASENAME=\\';touch ran;#	GAMENAME=\ntouch ran\n	OPTION=x;touch ran;#	ROM=/r/a b.zip	STATE=/s/$(touch ran)
+emu ?$1 %GAMENAME%@ %STATE_ARGS%	BASENAME=x;touch ran;#	GAMENAME=a #b	OPTION=a b'	ROM=/r/a b.zip	STATE=/s/a\tb\n'
+emu ${x}%OPTION% '%ROM_RAW%%SYSTEM% "'%OPTION%?&emu %CONTROLLERSCONFIG%$1%; emu ['%BASENAME%$(()'%STATE_ARGS% #$()\\) | emu +')\n#'%CONTROLLERSCONFIG%\nexec emu '\\\\%ROM_RAW%'+2	BASENAME=(touch ran)	GAMENAME=x'"`$(touch ran)`"'	OPTION=x\n#\ntouch ran	ROM=/r/";touch ran;".zip	STATE=/s/a b'
+export emu @%BASENAME%1 >&2~root	BASENAME=	GAMENAME=';touch ran;'	OPTION= 	PAD=p 	ROM=/r/`touch ran`.zip	STATE=/s/";touch ran;"
+nohup emu %STATE_FILE%x1 'aa" '/p%STATE_FILE% <>%STATE_ARGS%	BASENAME=\\';touch ran;#	GAMENAME=x\\	OPTION=a b	ROM=/r/*.zip	STATE=/s/(touch ran)
+emu '$('%BASENAME% | emu "$x\\$%HOME%%OPTION%"%BASENAME% %STATE_ARGS%a.b] ''	BASENAME=a #b	GAMENAME=a=b	OPTION=(touch ran)	ROM=/r/a b'.zip	STATE=/s/*
+while emu ""%GAMENAME% && emu %GAMENAME%	BASENAME=x\\	GAMENAME=$(touch ran)	OPTION=a=b	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x\r\ntouch ran
+emu '$()'%GAMENAME%"" %SYSTEM%%HOME% "#${x}"%HOME%'\n '	BASENAME=x\n#\ntouch ran	GAMENAME=*	OPTION=*	ROM=/r/\ntouch ran\n.zip	STATE=/s/x\n#\ntouch ran
+emu %HOME%%--t= -f'`#' %ROM_RAW%$HOME"\\`#"; emu %OPTION%'\n# '-f $n x1%GAMENAME%'%ROM_RAW%#'; emu -p	BASENAME=a #b	GAMENAME=a=b	OPTION=";touch ran;"	PAD=px\\	ROM=/r/\ntouch ran\n.zip	STATE=/s/`touch ran`
+in emu 2%SYSTEM%%CONTROLLERSCONFIG%; ] emu %STATE_FILE%%STATE_FILE% %STATE_ARGS%%CONTROLLERSCONFIG%; emu -f%ROM_RAW%? 2>&1 '%HOME%#(%GAMENAME%'	BASENAME=";touch ran;"	GAMENAME=";touch ran;"	OPTION=x\n#\ntouch ran	ROM=/r/.zip	STATE=/s/-v
+emu "\\"" %STATE_ARGS%^]	BASENAME= 	GAMENAME=\\';touch ran;#	OPTION=*	ROM=/r/~root.zip	STATE=/s/-v
+emu %ROM_RAW% -p '%ROM_RAW%%SYSTEM%'&set emu ?%STATE_FILE%%ROM%	BASENAME=x\n#\ntouch ran	GAMENAME=x;touch ran;#	OPTION=x\r\ntouch ran	ROM=/r/';touch ran;'.zip	STATE=/s/
+emu %HOME%"\\$''"1 %ROM_RAW%%STATE_FILE%-f /p%ROM_RAW%"a$x~" 2>&1 %HOME%#`\\a`	BASENAME=a\tb\n'	GAMENAME=	OPTION=';touch ran;'	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/a #b
+emu %SYSTEM%'(%HOME%''' #)))))))) && env emu %HOME%$HOME %STATE_FILE% x1 & emu ')``'%ROM_RAW%%STATE_ARGS% ~%OPTION% <$x${HOME}-p	BASENAME=";touch ran;"	GAMENAME=x'"`$(touch ran)`"'	OPTION=-v	ROM=/r/x\r\ntouch ran.zip	STATE=/s/x'"`$(touch ran)`"'
+elif emu x~"\\$" %STATE_ARGS%'`' 1''	BASENAME=`touch ran`	GAMENAME=a #b	OPTION=a=b	PAD=p\ntouch ran\n	ROM=/r/*.zip	STATE=/s/`touch ran`
+emu %CONTROLLERSCONFIG% ''%STATE_ARGS%%ROM_RAW% >> -p & emu "" @	BASENAME=';touch ran;'	GAMENAME=a #b	OPTION=a b'	ROM=/r/\ntouch ran\n.zip	STATE=/s/*
+emu %OPTION%+ 22"%OPTION%(;$x" $1'%CONTROLLERSCONFIG%'"|(\\"" & emu "$x#;%HOME%"? a.b";"${n} $x	BASENAME=$(touch ran)	GAMENAME=x\\	OPTION=';touch ran;'	ROM=/r/\\';touch ran;#.zip	STATE=/s/
+emu "|)"@$n %SYSTEM%$n	BASENAME=x\n#\ntouch ran	GAMENAME=a=b	OPTION=~root	ROM=/r/x;touch ran;#.zip	STATE=/s/x\\
+emu ^ %STATE_FILE%"$x%OPTION%\\\\"%ROM_RAW% 2>&1 %STATE_ARGS%${HOME}	BASENAME=a=b	GAMENAME=a #b	OPTION=*	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/\\\ntouch ran
+emu %SYSTEM% %STATE_ARGS%-f %STATE_FILE%a--t=	BASENAME=x;touch ran;#	GAMENAME=x\n#\ntouch ran	OPTION=a\tb\n'	ROM=/r/$(touch ran).zip	STATE=/s/*
+emu ["\\`" x1%STATE_ARGS%"" %SYSTEM%"" & emu %BASENAME%	BASENAME=x'"`$(touch ran)`"'	GAMENAME=	OPTION=$(touch ran)	ROM=/r/\\\ntouch ran.zip	STATE=/s/a[$(touch ran)]
+emu %OPTION% %BASENAME%+ || fi emu x~%STATE_FILE%%STATE_ARGS%	BASENAME=(touch ran)	GAMENAME=-v	OPTION=\\';touch ran;#	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/*
+emu a--t= #aSTATE_ARGS()` && emu '\\ $('%BASENAME% #<<(`(;emu "\\"" #ROM_RAW'(HOME  | emu ""${HOME} %ROM_RAW%"))(\\`"	BASENAME=a b	GAMENAME=x\r\ntouch ran	OPTION=-v	ROM=/r/a b.zip	STATE=/s/x'"`$(touch ran)`"'
+emu "%STATE_FILE%~\\$(" $n-f= :^[ || emu '(\\%STATE_ARGS%';emu %STATE_FILE%"" %STATE_ARGS%+;fi emu ${x} "$x'" 2a	BASENAME= 	GAMENAME=a\tb\n'	OPTION=x\\	ROM=/r/x\\.zip	STATE=/s/\\';touch ran;#
+emu ""~ || emu ~%CONTROLLERSCONFIG%'`' : || emu -p: ~root	BASENAME=	GAMENAME= 	OPTION=';touch ran;'	PAD=p*	ROM=/r/(touch ran).zip	STATE=/s/x\r\ntouch ran
+command emu %STATE_FILE% %GAMENAME%	BASENAME=x'"`$(touch ran)`"'	GAMENAME=a=b	OPTION=a\tb\n'	ROM=/r/-v.zip	STATE=/s/`touch ran`
+emu %ROM% #HOME	BASENAME=-v	GAMENAME=a b'	OPTION=	ROM=/r/\\';touch ran;#.zip	STATE=/s/x'"`$(touch ran)`"'
+emu %OPTION%a" " $n? a.b:&emu "%ROM_RAW%("'\n%CONTROLLERSCONFIG%'%BASENAME% ")"")"; emu '%ROM_RAW%"#'-p$n '"%SYSTEM%' /p^'"%SYSTEM%`%BASENAME%'\nemu %CONTROLLERSCONFIG%%HOME%= ? %CONTROLLERSCONFIG%	BASENAME=`touch ran`	GAMENAME= 	OPTION=a b	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/a=b
+elif emu %CONTROLLERSCONFIG% %CONTROLLERSCONFIG%'%SYSTEM%"'$x & emu %STATE_ARGS%%= =#a"	BASENAME=$(touch ran)	GAMENAME=\\';touch ran;#	OPTION=-v	ROM=/r/x;touch ran;#.zip	STATE=/s/ 
+emu ${x}k=v%BASENAME% %STATE_ARGS% <2%CONTROLLERSCONFIG%"~\\`"	BASENAME=x\n#\ntouch ran	GAMENAME= 	OPTION=	ROM=/r/ .zip	STATE=/s/-v
+emu @\nemu "|*%GAMENAME%" %HOME%%ROM_RAW% #'$(a)'	BASENAME=x;touch ran;#	GAMENAME=`touch ran`	OPTION=*	ROM=/r/a #b.zip	STATE=/s/ 
+emu %STATE_FILE% %BASENAME% <> :%OPTION%%SYSTEM%	BASENAME=	GAMENAME=$(touch ran)	OPTION=a[$(touch ran)]	ROM=/r/a b'.zip	STATE=/s/ 
+emu k=v && emu a x~-v "\\$"'"'%	BASENAME=$(touch ran)	GAMENAME=a=b	OPTION=`touch ran`	PAD=p(touch ran)	ROM=/r/a b.zip	STATE=/s/x\n#\ntouch ran
+emu %SYSTEM% '( 'a.b+ @:%STATE_ARGS%;emu "~"%CONTROLLERSCONFIG%%STATE_FILE% <'\\`'	BASENAME=x;touch ran;#	GAMENAME=x;touch ran;#	OPTION=~root	ROM=/r/a b'.zip	STATE=/s/(touch ran)
+exec emu ]-v%STATE_ARGS%&] emu a.b% & emu %STATE_FILE%? %ROM_RAW%-f	BASENAME=x\n#\ntouch ran	GAMENAME=\\\ntouch ran	OPTION=\\\ntouch ran	ROM=/r/';touch ran;'.zip	STATE=/s/(touch ran)
+export emu %ROM_RAW%%BASENAME%%ROM_RAW% "$x\\"%STATE_FILE%"%STATE_ARGS%* '$(%HOME%'@\nemu ]	BASENAME=x\n#\ntouch ran	GAMENAME=x\r\ntouch ran	OPTION=x'"`$(touch ran)`"'	ROM=/r/";touch ran;".zip	STATE=/s/a b'
+IFS=x emu k=v@%STATE_FILE% || emu ${HOME} ['"'-f "${x}"%BASENAME%#) ((	BASENAME=a\tb\n'	GAMENAME=x\r\ntouch ran	OPTION=x;touch ran;#	PAD=p~root	ROM=/r/";touch ran;".zip	STATE=/s/a=b
+emu %STATE_ARGS%'%STATE_FILE%%STATE_FILE%%ROM%'a.b -f%CONTROLLERSCONFIG%, >%BASENAME%'%CONTROLLERSCONFIG%' || emu x1 :%STATE_FILE% "(\\"${x}"'\n\n`'${n}	BASENAME=x'"`$(touch ran)`"'	GAMENAME=-v	OPTION=a b'	PAD=px\\	ROM=/r/(touch ran).zip	STATE=/s/`touch ran`
+command emu %ROM_RAW% /p /p	BASENAME=\ntouch ran\n	GAMENAME=x\n#\ntouch ran	OPTION=x\n#\ntouch ran	ROM=/r/\\';touch ran;#.zip	STATE=/s/a=b
+PS4=x emu ^ %CONTROLLERSCONFIG%"\\\\"	BASENAME=x;touch ran;#	GAMENAME=a=b	OPTION=a b	ROM=/r/a=b.zip	STATE=/s/(touch ran)
+emu [ a%CONTROLLERSCONFIG% ]&emu "(%BASENAME%'"%ROM% '%ROM_RAW%)$(\n' >> $1%ROM_RAW%$n&do emu -vp/p %SYSTEM%%HOME% 2;emu %BASENAME%"%ROM_RAW%$x${x}"	BASENAME=a\tb\n'	GAMENAME=a b	OPTION=\ntouch ran\n	ROM=/r/ .zip	STATE=/s/a\tb\n'
+emu %GAMENAME%	BASENAME=a b'	GAMENAME=a #b	OPTION=a b	PAD=p	ROM=/r/a b.zip	STATE=/s/\\';touch ran;#
+emu "" 2~%SYSTEM%#))))	BASENAME=$(touch ran)	GAMENAME=(touch ran)	OPTION=\\';touch ran;#	ROM=/r/";touch ran;".zip	STATE=/s/x;touch ran;#
+emu %GAMENAME%%ROM%'\n%CONTROLLERSCONFIG%$('	BASENAME=a #b	GAMENAME= 	OPTION=a\tb\n'	ROM=/r/';touch ran;'.zip	STATE=/s/a b'
+emu "\\`|"-v %STATE_ARGS%%HOME%"|" k=v-p	BASENAME=a b	GAMENAME=(touch ran)	OPTION=-v	PAD=p*	ROM=/r/(touch ran).zip	STATE=/s/a[$(touch ran)]
+-x emu $x%CONTROLLERSCONFIG% 2%HOME%${n} #$()))) && emu %ROM%%ROM_RAW% "%ROM%"^"'\\"${x}" "\\`%OPTION%"%OPTION%	BASENAME=*	GAMENAME=";touch ran;"	OPTION=a #b	ROM=/r/a\tb\n'.zip	STATE=/s/\ntouch ran\n
+emu "%OPTION%"" " ${HOME}%BASENAME%#))))<< | -x emu %BASENAME%	BASENAME= 	GAMENAME=a[$(touch ran)]	OPTION=$(touch ran)	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/";touch ran;"
+emu '\\$('%OPTION%'`#%STATE_FILE%\n' ] %HOME%${n} #a	BASENAME=a[$(touch ran)]	GAMENAME=	OPTION=a #b	ROM=/r/a[$(touch ran)].zip	STATE=/s/a #b
+emu "${x})a;" 2>&1 a%OPTION%#$(`$(	BASENAME=	GAMENAME=x\n#\ntouch ran	OPTION=x\r\ntouch ran	ROM=/r/x\r\ntouch ran.zip	STATE=/s/\\\ntouch ran
+IFS=x emu %"*;"'` )a' * && emu = %OPTION%:%BASENAME%	BASENAME=-v	GAMENAME=x'"`$(touch ran)`"'	OPTION=a=b	ROM=/r/*.zip	STATE=/s/\ntouch ran\n
+printf emu '`' +%ROM_RAW% %OPTION%""#))))`<<	BASENAME=x;touch ran;#	GAMENAME=\ntouch ran\n	OPTION= 	ROM=/r/a=b.zip	STATE=/s/a\tb\n'
+emu ')"%STATE_ARGS%'? %STATE_ARGS% %OPTION%')%GAMENAME%) '%STATE_ARGS%	BASENAME=a=b	GAMENAME=\ntouch ran\n	OPTION=(touch ran)	ROM=/r/a b.zip	STATE=/s/\\';touch ran;#
+a=1 emu :""x1 ~root%ROM%2 >%STATE_ARGS%"";command emu ^%STATE_ARGS%$HOME %STATE_ARGS% %STATE_ARGS%	BASENAME= 	GAMENAME=a b	OPTION=a\tb\n'	PAD=pa=b	ROM=/r/\\\ntouch ran.zip	STATE=/s/a #b
+do emu ~%BASENAME% /p@-p >>-vp$1${x}\nemu "\\$( """%ROM_RAW% || n= emu %ROM_RAW%	BASENAME=\\';touch ran;#	GAMENAME=\\';touch ran;#	OPTION=';touch ran;'	ROM=/r/x\r\ntouch ran.zip	STATE=/s/';touch ran;'
+command emu a a%GAMENAME% #; emu [~root%OPTION% %CONTROLLERSCONFIG%="'~" || for emu [* ,%CONTROLLERSCONFIG% %CONTROLLERSCONFIG%'a('$HOME || emu %BASENAME% * %ROM_RAW%%HOME%	BASENAME=`touch ran`	GAMENAME=\ntouch ran\n	OPTION=a b'	ROM=/r/x\r\ntouch ran.zip	STATE=/s/ 
+done emu %ROM_RAW% 2> +'%SYSTEM%( '%GAMENAME% #\\<<	BASENAME=~root	GAMENAME=(touch ran)	OPTION=*	ROM=/r/*.zip	STATE=/s/$(touch ran)
+emu "\\"" ''%BASENAME%~root	BASENAME=a b	GAMENAME=-v	OPTION=a #b	ROM=/r/x\r\ntouch ran.zip	STATE=/s/a=b
+emu =%SYSTEM%'`a#"' ${HOME}%STATE_ARGS% ""'#a'	BASENAME= 	GAMENAME=";touch ran;"	OPTION=a b'	ROM=/r/a=b.zip	STATE=/s/x\\
+emu ~ ${HOME}%CONTROLLERSCONFIG%x~ "a\\""	BASENAME=a[$(touch ran)]	GAMENAME=';touch ran;'	OPTION=\\\ntouch ran	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/x\r\ntouch ran
+command emu "');~"')'%OPTION%	BASENAME=a=b	GAMENAME=\ntouch ran\n	OPTION=a #b	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/(touch ran)
+emu %SYSTEM% >>"%SYSTEM%\\`"*'\n"'	BASENAME=a[$(touch ran)]	GAMENAME=a[$(touch ran)]	OPTION=*	PAD=pa[$(touch ran)]	ROM=/r/\\\ntouch ran.zip	STATE=/s/x\r\ntouch ran
+set -- emu $n1@ x~ %STATE_ARGS%\nemu '\\%BASENAME%%CONTROLLERSCONFIG%\n' %BASENAME%-vp ')a'%STATE_ARGS% && elif emu %HOME%? x1; emu 2"%ROM_RAW%'\\$"= '%SYSTEM%#a'"${x}a"%STATE_FILE%	BASENAME=*	GAMENAME=`touch ran`	OPTION=a b	ROM=/r/';touch ran;'.zip	STATE=/s/\\';touch ran;#
+emu %CONTROLLERSCONFIG%%GAMENAME%%ROM_RAW%	BASENAME=-v	GAMENAME=x\\	OPTION=a b	ROM=/r/*.zip	STATE=/s/a b
+emu x~%%ROM_RAW%	BASENAME=';touch ran;'	GAMENAME=`touch ran`	OPTION=x\\	ROM=/r/a\tb\n'.zip	STATE=/s/';touch ran;'
+emu ^'%ROM%\\ \n'%GAMENAME% '$(%SYSTEM%%STATE_ARGS% '"|${x}))"%SYSTEM% | emu '$(%STATE_ARGS%#a'-v~ "\\$"1%STATE_FILE% $n~root\ndone emu --t=${HOME}?&emu a%ROM%* ]'' "\\")a "$1 >&2@1/p	BASENAME=x'"`$(touch ran)`"'	GAMENAME=$(touch ran)	OPTION=a b'	PAD=p*	ROM=/r/(touch ran).zip	STATE=/s/a[$(touch ran)]
+done emu %SYSTEM%,k=v&emu +%HOME%'('	BASENAME=a=b	GAMENAME=*	OPTION=';touch ran;'	ROM=/r/a=b.zip	STATE=/s/a\tb\n'
+emu --t=[ 1 | then emu $n %STATE_FILE% > ${x}	BASENAME=x;touch ran;#	GAMENAME=a b'	OPTION=x\\	ROM=/r/';touch ran;'.zip	STATE=/s/";touch ran;"
+export emu -v@'#%CONTROLLERSCONFIG%#$('	BASENAME=x\r\ntouch ran	GAMENAME=a #b	OPTION=~root	PAD=pa[$(touch ran)]	ROM=/r/";touch ran;".zip	STATE=/s/
+emu ]-p ~'%STATE_ARGS%#'"%HOME%"\nemu %CONTROLLERSCONFIG%~root '#%BASENAME%#' %SYSTEM%"\\\\" & emu "a*\\"""$xa)"a $nx~ ${n}	BASENAME=~root	GAMENAME=x\r\ntouch ran	OPTION=$(touch ran)	ROM=/r/a[$(touch ran)].zip	STATE=/s/a[$(touch ran)]
+do emu %SYSTEM%k=v"" %SYSTEM% %OPTION%^%GAMENAME% < %STATE_ARGS%?	BASENAME=x\r\ntouch ran	GAMENAME=`touch ran`	OPTION=';touch ran;'	ROM=/r/a=b.zip	STATE=/s/a b'
+emu '`)' %ROM_RAW%"(~"%STATE_FILE% %CONTROLLERSCONFIG% || emu %OPTION%"${x}" %HOME%%SYSTEM% x~"$x)|"\nemu %STATE_FILE% %ROM_RAW%%HOME%${n} || emu *\nemu "\\`)\\$~"'' <>/p	BASENAME=\ntouch ran\n	GAMENAME=a\tb\n'	OPTION=*	ROM=/r/\\';touch ran;#.zip	STATE=/s/a[$(touch ran)]
+emu %ROM_RAW% "${x}\\$"'"\n''%BASENAME%' #BASENAME(("	BASENAME=x\n#\ntouch ran	GAMENAME=\ntouch ran\n	OPTION=$(touch ran)	ROM=/r/$(touch ran).zip	STATE=/s/x\r\ntouch ran
+emu %GAMENAME% %STATE_FILE%* :%ROM% 2> =${HOME}	BASENAME=\\\ntouch ran	GAMENAME=a b'	OPTION=a=b	PAD=p~root	ROM=/r/a\tb\n'.zip	STATE=/s/ 
+env emu %STATE_FILE%"${x}(|$x"a a k=v-vp%ROM_RAW% & emu "#${x}'"#\\	BASENAME=	GAMENAME=$(touch ran)	OPTION=a\tb\n'	ROM=/r/a #b.zip	STATE=/s/\\\ntouch ran
+emu ${x} $HOME%\nemu %SYSTEM%	BASENAME=";touch ran;"	GAMENAME=	OPTION=a #b	ROM=/r/`touch ran`.zip	STATE=/s/x;touch ran;#
+set emu %CONTROLLERSCONFIG%%OPTION%*	BASENAME=a=b	GAMENAME=';touch ran;'	OPTION=";touch ran;"	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/`touch ran`
+exec emu [-p %SYSTEM%"#~"	BASENAME=a #b	GAMENAME=a\tb\n'	OPTION=-v	ROM=/r/';touch ran;'.zip	STATE=/s/\\';touch ran;#
+until emu "*'a("'#\n%CONTROLLERSCONFIG%'%OPTION% #$( || emu $x$n "(\\\\\\""""--t= < ?@	BASENAME=x\n#\ntouch ran	GAMENAME=`touch ran`	OPTION=x\n#\ntouch ran	ROM=/r/a[$(touch ran)].zip	STATE=/s/$(touch ran)
+env emu ${HOME} %OPTION%:%BASENAME% #$()))) && emu %STATE_FILE%${HOME}%STATE_ARGS% 2> [# '\\')\nwait emu -vp-vp %ROM%	BASENAME=x\\	GAMENAME=`touch ran`	OPTION=a #b	ROM=/r/x'"`$(touch ran)`"'.zip	STATE=/s/x\\
+command emu "\\\\;" %CONTROLLERSCONFIG%;exec emu k=v $HOME+ k=v#\\$(	BASENAME=~root	GAMENAME=';touch ran;'	OPTION=`touch ran`	ROM=/r/`touch ran`.zip	STATE=/s/\ntouch ran\n
+emu %CONTROLLERSCONFIG%%BASENAME% %STATE_FILE%%GAMENAME% "\\`a"%OPTION%	BASENAME=\\\ntouch ran	GAMENAME=`touch ran`	OPTION= 	ROM=/r/a b.zip	STATE=/s/x\r\ntouch ran
+emu ${HOME} [%STATE_FILE%$x %ROM_RAW%= | emu ${n} '' || if emu '\n\n#%ROM%'''$HOME	BASENAME=';touch ran;'	GAMENAME= 	OPTION=(touch ran)	ROM=/r/a=b.zip	STATE=/s/x;touch ran;#
+emu %CONTROLLERSCONFIG%$n #  ')))) \nin emu '$(%CONTROLLERSCONFIG%' '' x1%HOME% 2> %BASENAME% || emu x~%OPTION%? $n$HOME	BASENAME=	GAMENAME=x\r\ntouch ran	OPTION=\\\ntouch ran	ROM=/r/";touch ran;".zip	STATE=/s/a b
+do emu "\\\\ \\$#"%HOME%? #$(  || emu %GAMENAME% %ROM_RAW% '('""$1#'	BASENAME=	GAMENAME=x\n#\ntouch ran	OPTION=';touch ran;'	PAD=p(touch ran)	ROM=/r/';touch ran;'.zip	STATE=/s/a[$(touch ran)]
+test emu ''=%HOME% x1 %CONTROLLERSCONFIG% || emu '' | emu "" $HOME%OPTION%%OPTION%	BASENAME=a[$(touch ran)]	GAMENAME=	OPTION=x\\	ROM=/r/\\\ntouch ran.zip	STATE=/s/$(touch ran)
+else emu -v~ '' '$(\n ' & done emu %BASENAME%-f'`' 1#	BASENAME=*	GAMENAME=(touch ran)	OPTION=x\r\ntouch ran	PAD=pa b'	ROM=/r/a #b.zip	STATE=/s/a=b
+emu "#|'" $1/p%GAMENAME% ~ <> @'\n'	BASENAME=a b'	GAMENAME=x\n#\ntouch ran	OPTION=x;touch ran;#	ROM=/r/(touch ran).zip	STATE=/s/a b
+emu %OPTION%--t= "|(~"~root2 %SYSTEM% | emu ^"${x}\\$"% x1%STATE_ARGS% ,/p	BASENAME=a b'	GAMENAME=a b	OPTION=a #b	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/(touch ran)
+emu %CONTROLLERSCONFIG%-v % %GAMENAME% & emu :	BASENAME=a b	GAMENAME=\ntouch ran\n	OPTION=\ntouch ran\n	ROM=/r/a\tb\n'.zip	STATE=/s/';touch ran;'
+emu $1 -vp%ROM%@ ";$x "1	BASENAME=\\\ntouch ran	GAMENAME=a[$(touch ran)]	OPTION=(touch ran)	ROM=/r/ .zip	STATE=/s/-v
+emu x~ %SYSTEM%%HOME% ' \n'	BASENAME=	GAMENAME=";touch ran;"	OPTION=x;touch ran;#	ROM=/r/\\';touch ran;#.zip	STATE=/s/-v
+emu : ')""\n' $x"|a";PS4=x emu ${HOME}-p%CONTROLLERSCONFIG%	BASENAME=`touch ran`	GAMENAME=a b	OPTION=a #b	ROM=/r/$(touch ran).zip	STATE=/s/*
+emu ~root${HOME} ]"\\""% x1 #a))))	BASENAME=	GAMENAME=x\r\ntouch ran	OPTION=\ntouch ran\n	ROM=/r/x;touch ran;#.zip	STATE=/s/";touch ran;"
+emu %GAMENAME%'';do emu ${HOME}a.b-vp < -f%STATE_FILE%%BASENAME%	BASENAME=(touch ran)	GAMENAME=\ntouch ran\n	OPTION=$(touch ran)	ROM=/r/`touch ran`.zip	STATE=/s/$(touch ran)
+printf emu %BASENAME% >&2 "|;\\"("'"(\\'	BASENAME=-v	GAMENAME=a[$(touch ran)]	OPTION=$(touch ran)	ROM=/r/x\n#\ntouch ran.zip	STATE=/s/a #b
+emu "))*"$n ' a'$n ?%CONTROLLERSCONFIG%k=v #()'"; emu %OPTION% -vp | in emu x1*$x ${x} || -x emu @, a.b[ '%BASENAME%# '	BASENAME=a[$(touch ran)]	GAMENAME=a\tb\n'	OPTION=`touch ran`	ROM=/r/a b.zip	STATE=/s/x\\
+emu '%GAMENAME%a'%BASENAME%$HOME&emu a" a${x}"	BASENAME=x'"`$(touch ran)`"'	GAMENAME=x\\	OPTION=a\tb\n'	ROM=/r/ .zip	STATE=/s/a #b
+time emu [+1 ''1 %STATE_FILE%	BASENAME=	GAMENAME=a #b	OPTION=x;touch ran;#	ROM=/r/x\r\ntouch ran.zip	STATE=/s/x\n#\ntouch ran
+emu x1,%GAMENAME%#(( || emu -f a.b"*%STATE_ARGS%~\\`"&emu %GAMENAME%1= %BASENAME% %GAMENAME%%ROM_RAW%;emu $HOME$x"%GAMENAME%\\"" -f-vp %CONTROLLERSCONFIG%+%GAMENAME% < "|\\"%STATE_ARGS%%HOME%""|*"-v	BASENAME=\ntouch ran\n	GAMENAME=	OPTION=a[$(touch ran)]	ROM=/r/';touch ran;'.zip	STATE=/s/$(touch ran)
