@@ -92,6 +92,9 @@ and a project rule (the full policy: "Unsafe policy" in
   block, function or impl, or a file to the allow list, says why in its
   commit and passes a review of that unsafe; a refactor that touches
   unsafe code first tries to remove it.
+* `tests/unsafe_allowlist.rs` counts each listed file's `unsafe`
+  keywords: it fails above the file's number (new unsafe) and below it
+  (lower the number in the same change).
 
 # Porting rules
 

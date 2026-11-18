@@ -1,54 +1,59 @@
 //! Ratchet on `unsafe` code. `unsafe_code` is denied crate-wide
 //! (`Cargo.toml`); only the files of [`ALLOWED`] may allow it
 //! (`allow(unsafe_code)`) and contain the `unsafe` keyword (blocks,
-//! `unsafe fn`, `unsafe impl`, `unsafe extern`), and every file of the
-//! list must still do both, so the list only shrinks (a child module of an
-//! allowed one inherits the allowance: it must still be listed and allow
-//! it itself). Comments and string literals are ignored. See the "Unsafe
-//! policy" section of `docs/ARCHITECTURE.md`.
+//! `unsafe fn`, `unsafe impl`, `unsafe extern`, `unsafe fn(..)` pointer
+//! types, test modules included), each exactly as many times as its
+//! baseline says: a file above its number has new unsafe code, a file
+//! below it must have its number lowered in the same change, so the
+//! counts only go down (a child module of an allowed one inherits the
+//! allowance: it must still be listed and allow it itself). Comments and
+//! string literals are ignored; macro expansions are not seen (one
+//! `unsafe` in a macro counts once). See the "Unsafe policy" section of
+//! `docs/ARCHITECTURE.md`.
 
 use std::fs;
 use std::path::{Path, PathBuf};
 
-/// Files allowed to contain `unsafe`, relative to the repository root:
-/// the FFI modules, the GPU and SDL backends, `core::sys`, the measured
-/// speed shortcuts and the tests that call C callbacks or compare with
-/// the C library.
-const ALLOWED: &[&str] = &[
-    "src/app/meta_data.rs",
-    "src/app/system_data.rs",
-    "src/core/audio/sdl.rs",
-    "src/core/backend/gl.rs",
-    "src/core/backend/gl/screen_effects.rs",
-    "src/core/backend/gl_legacy.rs",
-    "src/core/backend/gl_legacy/ffi.rs",
-    "src/core/backend/sdl.rs",
-    "src/core/backend/vulkan.rs",
-    "src/core/backend/vulkan/context.rs",
-    "src/core/backend/vulkan/effects.rs",
-    "src/core/backend/vulkan/painter.rs",
-    "src/core/backend/vulkan/swapchain.rs",
-    "src/core/backend/vulkan/tests.rs",
-    "src/core/cec_input.rs",
-    "src/core/cec_input/libcec.rs",
-    "src/core/cec_input/tests.rs",
-    "src/core/components/video_vlc_component/ffi.rs",
-    "src/core/guis/gui_text_edit_popup_keyboard/tests.rs",
-    "src/core/input_manager/tests.rs",
-    "src/core/perf_stats.rs",
-    "src/core/renderer/software.rs",
-    "src/core/renderer/software/simd.rs",
-    "src/core/resources/font.rs",
-    "src/core/sys/ifaddrs.rs",
-    "src/core/sys/ioctl.rs",
-    "src/core/sys/mmap.rs",
-    "src/core/sys/mod.rs",
-    "src/core/sys/process.rs",
-    "src/core/sys/signal.rs",
-    "src/core/sys/time.rs",
-    "src/core/utils/c_num/tests.rs",
-    "src/core/utils/time_util.rs",
-    "src/core/video/ffmpeg_sys.rs",
+/// Files allowed to contain `unsafe`, relative to the repository root,
+/// with the number of `unsafe` keywords each holds (see
+/// [`count_unsafe`]): the FFI modules, the GPU and SDL backends,
+/// `core::sys`, the measured speed shortcuts and the tests that call C
+/// callbacks or compare with the C library.
+const ALLOWED: &[(&str, usize)] = &[
+    ("src/app/meta_data.rs", 1),
+    ("src/app/system_data.rs", 1),
+    ("src/core/audio/sdl.rs", 19),
+    ("src/core/backend/gl.rs", 23),
+    ("src/core/backend/gl/screen_effects.rs", 8),
+    ("src/core/backend/gl_legacy.rs", 2),
+    ("src/core/backend/gl_legacy/ffi.rs", 54),
+    ("src/core/backend/sdl.rs", 7),
+    ("src/core/backend/vulkan.rs", 9),
+    ("src/core/backend/vulkan/context.rs", 12),
+    ("src/core/backend/vulkan/effects.rs", 11),
+    ("src/core/backend/vulkan/painter.rs", 27),
+    ("src/core/backend/vulkan/swapchain.rs", 4),
+    ("src/core/backend/vulkan/tests.rs", 5),
+    ("src/core/cec_input.rs", 21),
+    ("src/core/cec_input/libcec.rs", 12),
+    ("src/core/cec_input/tests.rs", 2),
+    ("src/core/components/video_vlc_component/ffi.rs", 39),
+    ("src/core/guis/gui_text_edit_popup_keyboard/tests.rs", 1),
+    ("src/core/input_manager/tests.rs", 1),
+    ("src/core/perf_stats.rs", 13),
+    ("src/core/renderer/software.rs", 11),
+    ("src/core/renderer/software/simd.rs", 16),
+    ("src/core/resources/font.rs", 11),
+    ("src/core/sys/ifaddrs.rs", 10),
+    ("src/core/sys/ioctl.rs", 10),
+    ("src/core/sys/mmap.rs", 10),
+    ("src/core/sys/mod.rs", 6),
+    ("src/core/sys/process.rs", 4),
+    ("src/core/sys/signal.rs", 3),
+    ("src/core/sys/time.rs", 2),
+    ("src/core/utils/c_num/tests.rs", 5),
+    ("src/core/utils/time_util.rs", 12),
+    ("src/core/video/ffmpeg_sys.rs", 12),
 ];
 
 fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
@@ -147,13 +152,20 @@ fn char_literal_len(s: &[u8]) -> Option<usize> {
     (s.get(1 + c.len_utf8()) == Some(&b'\'')).then_some(c.len_utf8() + 2)
 }
 
+/// The `unsafe` keywords of `code` (whole words).
+fn count_unsafe(code: &str) -> usize {
+    code.match_indices("unsafe")
+        .filter(|(at, _)| {
+            let before = code[..*at].bytes().next_back();
+            let after = code[at + 6..].bytes().next();
+            let ident = |c: Option<u8>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == b'_');
+            !ident(before) && !ident(after)
+        })
+        .count()
+}
+
 fn has_unsafe(code: &str) -> bool {
-    code.match_indices("unsafe").any(|(at, _)| {
-        let before = code[..at].bytes().next_back();
-        let after = code[at + 6..].bytes().next();
-        let ident = |c: Option<u8>| c.is_some_and(|c| c.is_ascii_alphanumeric() || c == b'_');
-        !ident(before) && !ident(after)
-    })
+    count_unsafe(code) > 0
 }
 
 #[test]
@@ -164,6 +176,7 @@ fn unsafe_only_in_allowed_files() {
     rust_files(&root.join("tests"), &mut files);
     files.push(root.join("build.rs"));
     let mut found = Vec::new();
+    let mut counts = Vec::new();
     let mut allowing = Vec::new();
     for path in &files {
         let text = fs::read_to_string(path).unwrap();
@@ -173,7 +186,9 @@ fn unsafe_only_in_allowed_files() {
         if code.contains("allow(unsafe_code)") {
             allowing.push(rel.clone());
         }
-        if has_unsafe(&code) {
+        let n = count_unsafe(&code);
+        if n > 0 {
+            counts.push((rel.clone(), n));
             found.push(rel);
         }
     }
@@ -185,10 +200,11 @@ fn unsafe_only_in_allowed_files() {
     );
     let new: Vec<_> = found
         .iter()
-        .filter(|f| !ALLOWED.contains(&f.as_str()))
+        .filter(|f| !ALLOWED.iter().any(|(a, _)| a == f))
         .collect();
     let gone: Vec<_> = ALLOWED
         .iter()
+        .map(|(f, _)| f)
         .filter(|f| !found.iter().any(|g| g == *f))
         .collect();
     assert!(
@@ -199,6 +215,26 @@ fn unsafe_only_in_allowed_files() {
     assert!(
         gone.is_empty(),
         "these files no longer contain unsafe code: remove them from ALLOWED: {gone:?}"
+    );
+    let mut more = Vec::new();
+    let mut fewer = Vec::new();
+    for (file, n) in &counts {
+        if let Some(&(_, allowed)) = ALLOWED.iter().find(|(a, _)| a == file) {
+            if *n > allowed {
+                more.push(format!("{file}: {n} (baseline {allowed})"));
+            } else if *n < allowed {
+                fewer.push(format!("(\"{file}\", {n}),"));
+            }
+        }
+    }
+    assert!(
+        more.is_empty(),
+        "new unsafe code in allowed files (each `unsafe` needs a reviewed reason, see the \
+         unsafe policy): {more:?}"
+    );
+    assert!(
+        fewer.is_empty(),
+        "unsafe code was removed: lower the baselines of ALLOWED to {fewer:?}"
     );
 }
 
@@ -212,4 +248,11 @@ fn code_only_strips_comments_and_literals() {
     assert!(code.contains("fn f<'a>"));
     assert!(has_unsafe(&code_only("x; unsafe { y }")));
     assert!(!has_unsafe(&code_only("let not_unsafe = unsafe_code;")));
+    assert_eq!(
+        count_unsafe(&code_only(
+            "unsafe extern \"C\" {} unsafe fn f() { unsafe { g() } } type F = unsafe fn(); \
+             // unsafe\n#[allow(unsafe_code)] unsafe impl Send for X {}"
+        )),
+        5
+    );
 }
