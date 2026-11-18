@@ -18,15 +18,17 @@
 //! Fonts are main-thread objects shared as `Rc<Font>`; their mutable state
 //! (glyph cache, atlases, face cache) sits behind a `RefCell` so every method
 //! takes `&self` like ES's (mostly non-const) methods on a `shared_ptr`.
+//!
+//! The FreeType calls are in [`ft`].
 
-#![allow(unsafe_code)]
+mod ft;
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BTreeMap, HashMap};
 use std::hash::BuildHasherDefault;
 use std::rc::{Rc, Weak};
 
-use freetype_sys_nopng as ft;
+use ft::{Face, FaceData, GlyphBitmap, Library};
 
 use super::resource_manager::{self, IReloadable, ResourceData};
 use super::rtl;
@@ -133,7 +135,7 @@ type TextureSlot = Rc<RefCell<Option<TextureRef>>>;
 
 thread_local! {
     /// `Font::sLibrary`.
-    static LIBRARY: Cell<ft::FT_Library> = const { Cell::new(std::ptr::null_mut()) };
+    static LIBRARY: Cell<Option<Library>> = const { Cell::new(None) };
     /// `Font::sFontMap`, also keyed by the fallback chain (see
     /// [`set_batocera_theme_fonts`]).
     static FONT_MAP: RefCell<HashMap<(String, i32, FallbackFonts), Weak<Font>>> =
@@ -271,29 +273,6 @@ impl Drop for FontTexture {
     }
 }
 
-/// The bytes of a font file a face reads from.
-enum FaceData {
-    /// ES's `ResourceData`, read for the face (the font itself).
-    Owned(ResourceData),
-    /// A fallback font file, mapped once per path and shared by every font
-    /// size (item B8 of the Batocera report).
-    Shared(Rc<SharedFontFile>),
-}
-
-impl FaceData {
-    fn as_slice(&self) -> &[u8] {
-        match self {
-            FaceData::Owned(data) => data.as_slice(),
-            FaceData::Shared(file) => file.as_slice(),
-        }
-    }
-
-    /// `ResourceData::length`.
-    fn len(&self) -> usize {
-        self.as_slice().len()
-    }
-}
-
 /// A fallback or bundled font file, shared by every face that reads it
 /// (see [`SharedFontFile::open`]).
 type SharedFontFile = crate::core::sys::mmap::FileBytes;
@@ -360,54 +339,6 @@ fn resource_font_file(path: &str) -> Option<Rc<SharedFontFile>> {
     shared_font_file(&file)
 }
 
-/// `Font::FontFace`: a FreeType face over the file bytes it keeps alive.
-struct FontFace {
-    data: FaceData,
-    face: ft::FT_Face,
-}
-
-impl FontFace {
-    fn new(data: FaceData, size: i32) -> Self {
-        let mut face: ft::FT_Face = std::ptr::null_mut();
-        let library = LIBRARY.with(Cell::get);
-        let bytes = data.as_slice();
-        // SAFETY: `bytes` stays alive and unmoved as long as the face (it is
-        // owned by `self.data`, whose heap buffer or mapping never moves);
-        // `face` is a valid out pointer. FreeType rejects a null library or
-        // empty data.
-        let err = unsafe {
-            ft::FT_New_Memory_Face(
-                library,
-                bytes.as_ptr(),
-                bytes.len() as ft::FT_Long,
-                0,
-                &raw mut face,
-            )
-        };
-        if err != 0 {
-            face = std::ptr::null_mut();
-        } else {
-            // SAFETY: `face` was just created successfully.
-            unsafe {
-                ft::FT_Set_Pixel_Sizes(face, 0, size as ft::FT_UInt);
-            }
-        }
-        FontFace { data, face }
-    }
-}
-
-impl Drop for FontFace {
-    fn drop(&mut self) {
-        if !self.face.is_null() {
-            // SAFETY: the face was created by FT_New_Memory_Face and is
-            // released once.
-            unsafe {
-                ft::FT_Done_Face(self.face);
-            }
-        }
-    }
-}
-
 /// `Font::Glyph`.
 #[derive(Debug, Clone, Copy)]
 struct Glyph {
@@ -422,49 +353,17 @@ struct Glyph {
     bearing: Vec2,
 }
 
-/// A glyph rendered by `FT_Load_Char(face, id, FT_LOAD_RENDER)`.
-struct RenderedGlyph {
-    width: i32,
-    rows: i32,
-    pitch: i32,
-    buffer: *const u8,
-    metrics: ft::FT_Glyph_Metrics,
-}
-
-/// `FT_Load_Char(face, id, FT_LOAD_RENDER)`; `None` on error.
-fn load_char(face: ft::FT_Face, id: u32) -> Option<RenderedGlyph> {
-    if face.is_null() {
-        return None;
-    }
-    // SAFETY: `face` is a live face; the glyph slot it points to is valid
-    // until the next FT_Load_Char on the same face.
-    unsafe {
-        if ft::FT_Load_Char(face, ft::FT_ULong::from(id), ft::FT_LOAD_RENDER) != 0 {
-            return None;
-        }
-        let g = &*(*face).glyph;
-        Some(RenderedGlyph {
-            width: g.bitmap.width,
-            rows: g.bitmap.rows,
-            pitch: g.bitmap.pitch,
-            buffer: g.bitmap.buffer,
-            metrics: g.metrics,
-        })
-    }
-}
-
 /// `Renderer::updateTexture(..., g->bitmap.buffer)`.
-fn upload_glyph(texture: &TextureSlot, cursor: Vec2i, glyph: &RenderedGlyph) {
+fn upload_glyph(texture: &TextureSlot, cursor: Vec2i, glyph: &GlyphBitmap<'_>) {
     let Some(texture) = texture.borrow().clone() else {
         return;
     };
     let (w, h) = (glyph.width.max(0) as usize, glyph.rows.max(0) as usize);
-    if w == 0 || h == 0 || glyph.buffer.is_null() {
+    if w == 0 || h == 0 || glyph.buffer.is_empty() {
         return;
     }
     if glyph.pitch == w as i32 {
-        // SAFETY: a rendered 8-bit bitmap holds `rows * pitch` bytes.
-        let data = unsafe { std::slice::from_raw_parts(glyph.buffer, w * h) };
+        let data = &glyph.buffer[..w * h];
         renderer::update_texture(
             &texture,
             cursor.x as u32,
@@ -476,8 +375,7 @@ fn upload_glyph(texture: &TextureSlot, cursor: Vec2i, glyph: &RenderedGlyph) {
     } else {
         // Padded or bottom-up rows (never produced by the gray renderer).
         let pitch = glyph.pitch.unsigned_abs() as usize;
-        // SAFETY: as above, `rows * |pitch|` bytes.
-        let src = unsafe { std::slice::from_raw_parts(glyph.buffer, pitch * h) };
+        let src = glyph.buffer;
         let mut data = Vec::with_capacity(w * h);
         for row in 0..h {
             let r = if glyph.pitch < 0 { h - 1 - row } else { row };
@@ -904,6 +802,9 @@ fn fallback_chain(fonts: FallbackFonts) -> Rc<Vec<FallbackFont>> {
     })
 }
 
+/// `Font::mGlyphMap`.
+type GlyphMap = HashMap<u32, Glyph, BuildHasherDefault<FxHasher>>;
+
 /// The mutable part of a `Font`.
 struct FontInner {
     /// This part itself, for the atlases' restorers.
@@ -913,11 +814,11 @@ struct FontInner {
     /// The fallback chain of its glyphs, fixed at its creation.
     fallback: FallbackFonts,
     textures: Vec<FontTexture>,
-    face_cache: BTreeMap<usize, FontFace>,
+    face_cache: BTreeMap<usize, Face>,
     /// Looked up for every character of every text built: hashed with
     /// [`FxHasher`] (the code points of the user's own texts need no
     /// protection against hash flooding; SipHash showed in the profiles).
-    glyph_map: HashMap<u32, Glyph, BuildHasherDefault<FxHasher>>,
+    glyph_map: GlyphMap,
     max_glyph_height: i32,
     loaded: bool,
 }
@@ -942,34 +843,43 @@ impl std::fmt::Debug for Font {
 impl FontInner {
     /// `getTextureForNewGlyph`: the atlas and the place of the new glyph,
     /// and whether the atlas grew for it ([`grow_atlas`](Self::grow_atlas):
-    /// its glyphs were rendered again, so FreeType's glyph slot no longer
-    /// holds the new glyph).
-    fn get_texture_for_new_glyph(&mut self, glyph_size: Vec2i) -> Option<(usize, Vec2i, bool)> {
-        if let Some(tex) = self.textures.last_mut() {
+    /// its other glyphs are then to be rendered into it again, once the new
+    /// one is uploaded).
+    /// (Given the fields it changes alone: the new glyph's bitmap borrows
+    /// its face meanwhile.)
+    fn get_texture_for_new_glyph(
+        textures: &mut Vec<FontTexture>,
+        glyph_map: &mut GlyphMap,
+        me: &Weak<RefCell<FontInner>>,
+        glyph_size: Vec2i,
+    ) -> Option<(usize, Vec2i, bool)> {
+        if let Some(tex) = textures.last_mut() {
             // check if the most recent texture has space
             // will this one work?
             if let Some(cursor) = tex.find_empty(glyph_size) {
-                let index = self.textures.len() - 1;
-                let grew = self.grow_atlas(index, cursor.y + glyph_size.y);
+                let index = textures.len() - 1;
+                let grew =
+                    Self::grow_atlas(textures, glyph_map, me, index, cursor.y + glyph_size.y);
                 return Some((index, cursor, grew)); // yes
             }
         }
 
-        if self.textures.len() >= MAX_TEXTURES {
+        if textures.len() >= MAX_TEXTURES {
             log::error!("Glyph too many to create a new texture!");
             return None;
         }
 
         // current textures are full,
         // make a new one
-        self.textures.push(FontTexture::new());
-        let index = self.textures.len() - 1;
-        let tex = &mut self.textures[index];
-        tex.init_texture(&self.me, index);
+        textures.push(FontTexture::new());
+        let index = textures.len() - 1;
+        let tex = &mut textures[index];
+        tex.init_texture(me, index);
 
         match tex.find_empty(glyph_size) {
             Some(cursor) => {
-                let grew = self.grow_atlas(index, cursor.y + glyph_size.y);
+                let grew =
+                    Self::grow_atlas(textures, glyph_map, me, index, cursor.y + glyph_size.y);
                 Some((index, cursor, grew))
             }
             None => {
@@ -987,14 +897,20 @@ impl FontInner {
     /// `bottom` (see [`FontTexture::height`]): with one row more, blank,
     /// which a filtered sample of the glyph's last row reads in ES's
     /// atlas too (`findEmpty` keeps it free there). The texture is made
-    /// again at the next power of two and its glyphs rendered into it
-    /// again (`rebuildTextures`), their texture coordinates scaled to it
-    /// (exactly: the heights are powers of two). The text caches built
-    /// before follow at their next draw ([`TextCache`]). Returns whether
-    /// it grew: the glyphs rendered again went through the faces' glyph
-    /// slots.
-    fn grow_atlas(&mut self, index: usize, bottom: i32) -> bool {
-        let tex = &mut self.textures[index];
+    /// again at the next power of two, its glyphs' texture coordinates
+    /// scaled to it (exactly: the heights are powers of two). The text
+    /// caches built before follow at their next draw ([`TextCache`]).
+    /// Returns whether it grew: its glyphs are then rendered into it again
+    /// (`rebuildTextures`) by [`get_glyph`](Self::get_glyph), after the new
+    /// one (whose bitmap FreeType's glyph slot holds until then).
+    fn grow_atlas(
+        textures: &mut [FontTexture],
+        glyph_map: &mut GlyphMap,
+        me: &Weak<RefCell<FontInner>>,
+        index: usize,
+        bottom: i32,
+    ) -> bool {
+        let tex = &mut textures[index];
         let rows = bottom + 1;
         if rows <= tex.height {
             return false;
@@ -1004,32 +920,27 @@ impl FontInner {
             .next_power_of_two()
             .min(tex.texture_size.y as u32) as i32;
         let scale = old as f32 / tex.height as f32;
-        for glyph in self.glyph_map.values_mut() {
+        for glyph in glyph_map.values_mut() {
             if glyph.texture == index {
                 glyph.tex_pos.y *= scale;
                 glyph.tex_size.y *= scale;
             }
         }
-        self.textures[index].init_texture(&self.me, index);
-        let glyphs: Vec<(u32, Glyph)> = self
-            .glyph_map
-            .iter()
-            .filter(|(_, g)| g.texture == index)
-            .map(|(k, v)| (*k, *v))
-            .collect();
-        self.upload_glyphs(glyphs);
+        textures[index].init_texture(me, index);
         true
     }
 
-    /// `getFaceForChar`: the font itself, then the fallback fonts, in order.
-    fn get_face_for_char(&mut self, id: u32) -> ft::FT_Face {
-        let face = match self.get_face_index_for_char(id) {
-            Some(i) => self.face_cache.get(&i),
+    /// `getFaceForChar`: the font itself, then the fallback fonts, in
+    /// order: the key of the face in the cache, `None` for ES's null face
+    /// (the face FreeType could not open, or none).
+    fn get_face_for_char(&mut self, id: u32) -> Option<usize> {
+        let key = match self.get_face_index_for_char(id) {
+            Some(i) => i,
             // nothing has a valid glyph - return the "real" face so we get a
             // "missing" character
-            None => self.face_cache.values().next(),
+            None => *self.face_cache.keys().next()?,
         };
-        face.map_or(std::ptr::null_mut(), |f| f.face)
+        self.face_cache[&key].is_open().then_some(key)
     }
 
     /// The face cache index of the first face of the chain (0: the font
@@ -1074,11 +985,10 @@ impl FontInner {
                         FaceData::Shared,
                     ),
                 };
-                FontFace::new(data, size)
+                Face::new(LIBRARY.with(Cell::get), data, size)
             });
 
-            // SAFETY: FT_Get_Char_Index accepts a null face (returns 0).
-            if unsafe { ft::FT_Get_Char_Index(face.face, ft::FT_ULong::from(id)) } != 0 {
+            if face.char_index(id) != 0 {
                 return Some(i);
             }
             i += 1;
@@ -1098,16 +1008,15 @@ impl FontInner {
         }
 
         // nope, need to make a glyph
-        let face = self.get_face_for_char(id);
-        if face.is_null() {
+        let Some(face) = self.get_face_for_char(id) else {
             log::error!(
                 "Could not find appropriate font face for character {id} for font {}",
                 self.path
             );
             return None;
-        }
+        };
 
-        let Some(mut g) = load_char(face, id) else {
+        let Some(g) = self.face_cache.get_mut(&face).and_then(|f| f.load_char(id)) else {
             log::error!(
                 "Could not find glyph for character {id} for font {}, size {}!",
                 self.path,
@@ -1120,7 +1029,12 @@ impl FontInner {
 
         // getTextureForNewGlyph can fail if the glyph is bigger than the max
         // texture size (absurdly large font size)
-        let Some((tex, cursor, grew)) = self.get_texture_for_new_glyph(glyph_size) else {
+        let Some((tex, cursor, grew)) = Self::get_texture_for_new_glyph(
+            &mut self.textures,
+            &mut self.glyph_map,
+            &self.me,
+            glyph_size,
+        ) else {
             log::error!(
                 "Could not create glyph for character {id} for font {}, size {} (no suitable texture found)!",
                 self.path,
@@ -1153,22 +1067,23 @@ impl FontInner {
         };
         self.glyph_map.insert(id, glyph);
 
-        // Bug fixed (MiSTerStation's growing atlases): the atlas grew for
-        // this glyph and rendered its other glyphs again through the same
-        // face, overwriting the glyph slot `g` points into: the bitmap of
-        // the last of them was uploaded in this glyph's place (an "a" drawn
-        // as a "7", or as a sheared copy of a glyph of another width).
-        // The glyph is rendered again (the same bitmap: same face, same
-        // size).
-        if grew {
-            match load_char(face, id) {
-                Some(again) => g = again,
-                None => return Some(glyph),
-            }
-        }
-
         // upload glyph bitmap to texture
         upload_glyph(&self.textures[tex].texture, cursor, &g);
+
+        // The atlas grew for this glyph: its other glyphs are rendered into
+        // it again, now that FreeType's glyph slot no longer holds what is
+        // needed of this one (rendering them first, through the same face,
+        // overwrote the slot `g` reads: the bitmap of the last of them was
+        // uploaded in this glyph's place, an "a" drawn as a "7").
+        if grew {
+            let others: Vec<(u32, Glyph)> = self
+                .glyph_map
+                .iter()
+                .filter(|(k, g)| g.texture == tex && **k != id)
+                .map(|(k, v)| (*k, *v))
+                .collect();
+            self.upload_glyphs(others);
+        }
 
         // update max glyph height
         if glyph_size.y > self.max_glyph_height {
@@ -1199,7 +1114,7 @@ impl FontInner {
             let face = self.get_face_for_char(id);
 
             // load the glyph bitmap through FT
-            let Some(g) = load_char(face, id) else {
+            let Some(g) = face.and_then(|f| self.face_cache.get_mut(&f)?.load_char(id)) else {
                 continue;
             };
 
@@ -1235,19 +1150,18 @@ impl FontInner {
         let open: Vec<usize> = self.face_cache.keys().copied().collect();
         for (id, glyph) in glyphs {
             let face = self.get_face_for_char(id);
-            let Some(g) = load_char(face, id) else {
+            let Some(g) = face.and_then(|f| self.face_cache.get_mut(&f)?.load_char(id)) else {
                 continue;
             };
             // the position, as rebuildTextures computes it
             let x = (glyph.tex_pos.x * size.x as f32) as usize;
             let y = (glyph.tex_pos.y * size.y as f32) as usize;
             let (gw, gh) = (g.width.max(0) as usize, g.rows.max(0) as usize);
-            if gw == 0 || gh == 0 || g.buffer.is_null() || x + gw > w || y + gh > h {
+            if gw == 0 || gh == 0 || g.buffer.is_empty() || x + gw > w || y + gh > h {
                 continue;
             }
             let pitch = g.pitch.unsigned_abs() as usize;
-            // SAFETY: a rendered 8-bit bitmap holds `rows * |pitch|` bytes.
-            let src = unsafe { std::slice::from_raw_parts(g.buffer, pitch * gh) };
+            let src = g.buffer;
             for row in 0..gh {
                 let r = if g.pitch < 0 { gh - 1 - row } else { row };
                 let start = (y + row) * w + x;
@@ -1418,11 +1332,9 @@ fn is_white_space(c: u32) -> bool {
 impl Font {
     /// `initLibrary`.
     pub fn init_library() {
-        debug_assert!(LIBRARY.with(Cell::get).is_null());
-        let mut library: ft::FT_Library = std::ptr::null_mut();
-        // SAFETY: `library` is a valid out pointer.
-        if unsafe { ft::FT_Init_FreeType(&raw mut library) } != 0 {
-            library = std::ptr::null_mut();
+        debug_assert!(LIBRARY.with(Cell::get).is_none());
+        let library = Library::init();
+        if library.is_none() {
             log::error!("Error initializing FreeType!");
         }
         LIBRARY.with(|l| l.set(library));
@@ -1499,7 +1411,7 @@ impl Font {
     fn new(size: i32, path: &str, fallback: FallbackFonts) -> Self {
         debug_assert!(size > 0);
 
-        if LIBRARY.with(Cell::get).is_null() {
+        if LIBRARY.with(Cell::get).is_none() {
             Self::init_library();
         }
 
@@ -1929,7 +1841,7 @@ impl Font {
         }
 
         for face in inner.face_cache.values() {
-            mem_usage += face.data.len();
+            mem_usage += face.data().len();
         }
 
         mem_usage
@@ -2773,21 +2685,16 @@ mod tests {
 
     /// The code points a font file maps (its Unicode cmap).
     fn file_code_points(path: &str) -> Vec<u32> {
-        if LIBRARY.with(Cell::get).is_null() {
+        if LIBRARY.with(Cell::get).is_none() {
             Font::init_library();
         }
-        let face = FontFace::new(FaceData::Owned(resource_manager::get_file_data(path)), 16);
-        assert!(!face.face.is_null(), "{path}");
-        let mut out = Vec::new();
-        let mut glyph: ft::FT_UInt = 0;
-        // SAFETY: a live face; `glyph` is a valid out pointer.
-        let mut c = unsafe { ft::FT_Get_First_Char(face.face, &raw mut glyph) };
-        while glyph != 0 {
-            out.push(c as u32);
-            // SAFETY: as above.
-            c = unsafe { ft::FT_Get_Next_Char(face.face, c, &raw mut glyph) };
-        }
-        out
+        let face = Face::new(
+            LIBRARY.with(Cell::get),
+            FaceData::Owned(resource_manager::get_file_data(path)),
+            16,
+        );
+        assert!(face.is_open(), "{path}");
+        face.code_points()
     }
 
     #[test]
@@ -3063,7 +2970,7 @@ mod tests {
             let bytes_of = |font: &Font| {
                 let mut inner = font.inner.borrow_mut();
                 assert_eq!(inner.get_face_index_for_char(0x3042), Some(cjk));
-                match &inner.face_cache[&cjk].data {
+                match inner.face_cache[&cjk].data() {
                     FaceData::Shared(file) => file.clone(),
                     FaceData::Owned(_) => panic!("fallback bytes not shared"),
                 }
@@ -3089,7 +2996,7 @@ mod tests {
         let bytes_of = |font: &Font| {
             let mut inner = font.inner.borrow_mut();
             assert_eq!(inner.get_face_index_for_char(u32::from('e')), Some(0));
-            match &inner.face_cache[&0].data {
+            match inner.face_cache[&0].data() {
                 FaceData::Shared(file) => file.clone(),
                 FaceData::Owned(_) => panic!("bundled font bytes not shared"),
             }
