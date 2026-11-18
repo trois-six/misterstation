@@ -273,7 +273,9 @@ fn other_settings_control_rows() {
     window::push_gui(gui_component::make(s));
     // (the rows with a description have no plain label)
     let labels = labels(&menu);
-    assert_eq!(labels.len(), 3);
+    // the three switches, then GUN MOVE TOLERENCE (I8)
+    assert_eq!(labels.len(), 4);
+    assert_eq!(labels[3], "GUN MOVE TOLERENCE");
     assert_eq!(labels[1], "CONTROL MISTERSTATION WITH FIRST JOYSTICK ONLY");
     assert!(!switch_state(&menu, 0) && !switch_state(&menu, 1) && switch_state(&menu, 2));
     // switching the confirm button reloads the views

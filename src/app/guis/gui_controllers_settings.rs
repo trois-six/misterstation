@@ -601,8 +601,8 @@ fn add_main_mappings(s: &mut GuiSettings, main: MainMappings) {
 fn add_main_mappings(_s: &mut GuiSettings, _main: MainMappings) {}
 
 /// OTHER SETTINGS, user interface: Batocera's control rows (I1, M24, the
-/// right stick volume). Batocera's GUN MOVE TOLERENCE only moves its mouse
-/// pointer, which is not ported (see the porting notes): not shown.
+/// right stick volume, GUN MOVE TOLERENCE: how far a light gun moves
+/// before it moves the mouse pointer, I8).
 pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::MenuFlagsRef) {
     let f = flags.clone();
     s.add_switch(
@@ -625,6 +625,17 @@ pub fn add_input_options_rows(s: &mut GuiSettings, flags: &super::menu_stubs::Me
         tr("Move the right stick up/down to raise or lower the audio volume."),
         "RightStickVolume",
         true,
+        None,
+    );
+    s.add_slider(
+        tr("GUN MOVE TOLERENCE"),
+        "",
+        "GunMoveTolerence",
+        super::gui_settings::SliderStore::Float,
+        0.0,
+        10.0,
+        0.1,
+        "%",
         None,
     );
 }

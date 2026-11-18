@@ -34,8 +34,9 @@
 //! change to find it at once (see the porting notes).
 //!
 //! The window draws [`render_borders`] (before the help prompts) and
-//! [`render_overlays`] (last); the mouse pointer of Batocera (hit-testing
-//! GUI elements with the gun) is not ported, see the porting notes.
+//! [`render_overlays`] (last). A gun moving by more than `GunMoveTolerence`
+//! moves the mouse pointer (hovering, the pointer not shown), and its
+//! trigger clicks where it aims (`core::mouse`, I8).
 
 use std::cell::RefCell;
 use std::os::fd::{AsFd, OwnedFd};
@@ -735,6 +736,18 @@ pub fn on_events(batch: Vec<(String, Option<Vec<RawEvent>>)>) {
 /// buttons, and the mouse buttons for the trigger and the second button,
 /// clicking where the gun aims.
 pub fn send_inputs(old: &GunData, new: &GunData) {
+    // Batocera (I8): a gun moved by more than `GunMoveTolerence` percent
+    // of the screen moves the mouse pointer (`processMouseMove(x, y,
+    // true)`: what is under it is hovered, the pointer is not shown)
+    let tolerance = settings::get_float("GunMoveTolerence") / 100.0;
+    if (old.x - new.x).abs() > tolerance || (old.y - new.y).abs() > tolerance {
+        let (w, h) = crate::core::mouse::window_size();
+        crate::core::mouse::queue_motion(
+            (new.x * w as f32) as i32,
+            (new.y * h as f32) as i32,
+            true,
+        );
+    }
     let gun_buttons = [
         (old.dpad_up, new.dpad_up, BTN_5),
         (old.dpad_down, new.dpad_down, BTN_6),
