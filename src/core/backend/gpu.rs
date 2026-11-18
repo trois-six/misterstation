@@ -225,7 +225,10 @@ pub fn set_swap_interval(video: &VideoSubsystem, vsync: bool) -> bool {
                 .gl_set_swap_interval(SwapInterval::LateSwapTearing)
                 .is_err()
         {
-            log::warn!("Tried to enable vsync, but failed! ({})", sdl2::get_error());
+            log::warn!(
+                "Tried to enable vsync, but failed! ({})",
+                super::sdl::last_error()
+            );
             return false;
         }
         true

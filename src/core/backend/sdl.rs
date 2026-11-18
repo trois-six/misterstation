@@ -455,6 +455,17 @@ pub fn create(config: &VideoConfig) -> Result<Platform, String> {
     })
 }
 
+/// `SDL_GetError()`, lossily decoded: `sdl2::get_error` unwraps its UTF-8
+/// conversion, so an error quoting a device name or path in another
+/// encoding would panic (abort, `panic = "abort"`).
+pub(crate) fn last_error() -> String {
+    // SAFETY: SDL_GetError returns a valid NUL-terminated string (owned by
+    // SDL, copied before any other SDL call).
+    unsafe { std::ffi::CStr::from_ptr(sys::SDL_GetError()) }
+        .to_string_lossy()
+        .into_owned()
+}
+
 // ---------------------------------------------------------------------------
 // Software renderer presentation
 
@@ -506,7 +517,7 @@ impl Surface for WindowSurface {
         unsafe {
             let surf = sys::SDL_GetWindowSurface(window);
             if surf.is_null() {
-                error!("SDL_GetWindowSurface failed: {}", sdl2::get_error());
+                error!("SDL_GetWindowSurface failed: {}", last_error());
                 return;
             }
             let s = &*surf;
@@ -532,7 +543,7 @@ impl Surface for WindowSurface {
             };
 
             if sys::SDL_LockSurface(surf) != 0 {
-                error!("SDL_LockSurface failed: {}", sdl2::get_error());
+                error!("SDL_LockSurface failed: {}", last_error());
                 return;
             }
             let format = (*s.format).format;
@@ -567,7 +578,7 @@ impl Surface for WindowSurface {
                     s.pitch,
                 ) != 0
                 {
-                    error!("SDL_ConvertPixels failed: {}", sdl2::get_error());
+                    error!("SDL_ConvertPixels failed: {}", last_error());
                 }
             }
             sys::SDL_UnlockSurface(surf);

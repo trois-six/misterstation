@@ -26,7 +26,6 @@
 
 #![allow(unsafe_code)]
 
-use std::ffi::CStr;
 use std::os::raw::{c_int, c_void};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, PoisonError};
@@ -35,6 +34,7 @@ use std::time::{Duration, Instant};
 use sdl2::sys;
 
 use super::{AudioDevice, AudioSpec, AudioStatus, MixCallback};
+use crate::core::backend::sdl::last_error as sdl_error;
 
 /// The callback of the open device (one device at a time, like device 1).
 static CALLBACK: Mutex<Option<MixCallback>> = Mutex::new(None);
@@ -49,13 +49,6 @@ fn latency_us(samples: u16, freq: c_int) -> u64 {
         Ok(freq) if freq > 0 => 2 * u64::from(samples) * 1_000_000 / freq,
         _ => 0,
     }
-}
-
-fn sdl_error() -> String {
-    // SAFETY: SDL_GetError returns a valid NUL-terminated string.
-    unsafe { CStr::from_ptr(sys::SDL_GetError()) }
-        .to_string_lossy()
-        .into_owned()
 }
 
 pub(super) fn init_subsystem() -> Result<(), String> {
