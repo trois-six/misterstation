@@ -1441,8 +1441,8 @@ pub fn joysticks() -> Vec<JoystickDescription> {
 }
 
 /// The battery level of joystick `device` in percent, when its driver
-/// reports one (read from sysfs on each call: for menus and overlays, not
-/// per frame).
+/// reports one (`sysfs::BATTERY_CHARGING` while it charges; read from
+/// sysfs on each call: for menus and overlays, not per frame).
 pub fn joystick_battery_level(device: JoystickId) -> Option<i32> {
     let path = with(|s| s.devices.get(&device).map(|d| d.path.clone()))?;
     sysfs::battery_level(&path)

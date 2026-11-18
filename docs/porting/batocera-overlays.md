@@ -4,7 +4,7 @@ title: Batocera window overlays, frame-rate box, frame limit and message box ico
 description: How MiSTerStation adds Batocera's on-screen clock, controller activity bar, network and battery indicator, volume box, frame-rate details, FPS limit and message box icons, event-driven and free when unused, with their costs on the DE10-Nano and the differences from Batocera.
 tags: [batocera, window, overlays, clock, battery, network, volume, framerate, msgbox]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:35:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:31:34Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -126,8 +126,10 @@ screens.
   as Batocera, see the [input notes](batocera-input.md)): read when a controller
   appears, then when the kernel reports a `power_supply` change: the
   uevent socket of the device battery (see below; one socket shared by
-  both), opened only while a shown controller reports a level (a
-  Bluetooth pad; wired pads have none, so no socket), closed when none
+  both), opened only while a shown controller reports a level or
+  charges (a Bluetooth pad; wired pads have none, so no socket; kept
+  while a pad charges, so unplugging the charger shows its level at
+  once, review W2-9), closed when none
   does or the option is turned off. As some drivers do not report each
   level change, the levels are also read on the minute tick seen by
   frames that run anyway. Without netlink, on the minute tick, which then

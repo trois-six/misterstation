@@ -534,11 +534,17 @@ fn pad_levels_shown(o: &Overlays) -> bool {
 
 /// Opens (when `open`) or closes the `power_supply` reports to match what
 /// is shown: the device battery while one was found, the controllers'
-/// levels while one shown reports a level.
+/// levels while one shown reports a level or charges (its level shows as
+/// soon as the charger is unplugged; review W2-9).
 fn follow_batteries(o: &mut Overlays, open: bool) {
+    use crate::core::input_manager::sysfs::BATTERY_CHARGING;
     let device =
         o.battery.is_some() && o.settings.indicators.battery != ShowBattery::No && o.has_battery;
-    let pads = pad_levels_shown(o) && o.pads.iter().flatten().any(|p| p.battery_level >= 0);
+    let pads = pad_levels_shown(o)
+        && o.pads
+            .iter()
+            .flatten()
+            .any(|p| p.battery_level >= 0 || p.battery_level == BATTERY_CHARGING);
     if !device && !pads {
         o.battery_source = StatusSource::Off;
     } else if open && matches!(o.battery_source, StatusSource::Off) {
@@ -586,7 +592,7 @@ fn pad_battery_level(device_id: i32) -> Option<i32> {
             .find(|(p, _)| p.device_id == device_id);
         Some(pad.map_or(-1, |(_, level)| *level))
     }) {
-        return (level >= 0).then_some(level);
+        return (level != -1).then_some(level);
     }
     crate::core::input_manager::joystick_battery_level(device_id)
 }
@@ -1259,14 +1265,27 @@ mod tests {
         assert_eq!(pad_reads(), start + 3);
         assert_eq!(levels()[..2], [Some(55), Some(-1)]);
 
+        // charging: no level shown, the reports kept (the charger
+        // unplugged is a report too, review W2-9)
+        let charging = crate::core::input_manager::sysfs::BATTERY_CHARGING;
+        set_pads(3, vec![pad(7, charging), pad(8, -1)]);
+        assert_eq!(report(), 1);
+        update(16);
+        assert_eq!(levels()[0], Some(charging));
+        assert!(with(|o| o.battery_source.is_watched()).unwrap());
+        set_pads(3, vec![pad(7, 45), pad(8, -1)]);
+        assert_eq!(report(), 1);
+        update(16);
+        assert_eq!(levels()[0], Some(45));
+
         // no level left: the reports are closed
-        set_pads(3, vec![pad(8, -1)]);
+        set_pads(4, vec![pad(8, -1)]);
         update(16);
         assert!(with(|o| matches!(o.battery_source, StatusSource::Off)).unwrap());
         assert_eq!(wait_fds::add_to_poll_set(&mut Vec::new()), 0);
 
         // a level again, then the option turned off: closed, not read
-        set_pads(4, vec![pad(7, 40)]);
+        set_pads(5, vec![pad(7, 40)]);
         update(16);
         assert!(with(|o| o.battery_source.is_watched()).unwrap());
         settings::set_bool("ShowControllerBattery", false);

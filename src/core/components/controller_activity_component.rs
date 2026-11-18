@@ -108,7 +108,8 @@ pub struct PadInfo {
     /// ES's device id, matched against the inputs.
     pub device_id: i32,
     pub is_wheel: bool,
-    /// Percent, `-1` when the driver reports none.
+    /// Percent, `-1` when the driver reports none, `sysfs::BATTERY_CHARGING`
+    /// (`-2`) while it charges (not shown either).
     pub battery_level: i32,
 }
 
