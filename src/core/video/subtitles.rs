@@ -79,6 +79,8 @@ fn is_srt_tag(tag: &str) -> bool {
 fn find_from(line: &str, c: char, from: usize, cache: &mut usize) -> Option<usize> {
     if *cache < from {
         *cache = line[from..].find(c).map_or(line.len(), |i| from + i);
+        #[cfg(test)]
+        tests::SEARCHED.with(|n| n.set(n.get() + (*cache - from)));
     }
     (*cache < line.len()).then_some(*cache)
 }
@@ -401,6 +403,13 @@ pub fn sidecar_cues(media: &Path, mode: Sidecar) -> Vec<Cue> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
+
+    thread_local! {
+        /// The bytes the closing-character searches of `find_from` read
+        /// on this thread.
+        pub(super) static SEARCHED: Cell<usize> = const { Cell::new(0) };
+    }
 
     #[test]
     fn parses_write_subtitle_output() {
@@ -450,12 +459,17 @@ mod tests {
     #[test]
     fn unclosed_tags_are_kept_in_linear_time() {
         // a megabyte of `<` with a single `>` at the end, then without:
-        // each `<` searched the whole rest of the line
+        // each `<` searched the whole rest of the line. The work is
+        // counted, not timed (a loaded machine or qemu made a time limit
+        // flaky): the closing-character searches read each byte at most
+        // once per character (`>` and `}`), where the quadratic search
+        // read about n^2 / 2 bytes, 2^39 here
         for close in [">", ""] {
             let line = format!("{}x{close}", "<".repeat(1 << 20));
-            let start = std::time::Instant::now();
+            SEARCHED.with(|n| n.set(0));
             let parsed = parse_line(&line);
-            assert!(start.elapsed() < std::time::Duration::from_secs(5));
+            let searched = SEARCHED.with(Cell::get);
+            assert!(searched <= 2 * line.len(), "{searched} bytes searched");
             assert_eq!(parsed.text, line);
         }
         // the cached closing character still ends the right tag
