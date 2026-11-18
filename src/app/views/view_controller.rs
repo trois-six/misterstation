@@ -2152,11 +2152,26 @@ impl GuiComponent for ViewControllerGui {
 
     /// Batocera's `ViewController::hitTest`: the views with the camera,
     /// the current one last (its own rectangle is not a hit).
+    ///
+    /// Batocera bug fixed (owner's decision, review W2-4): the mouse
+    /// ignored `mLockInput`, so a click during the launch animation could
+    /// launch the game a second time (a theme's `onclick="launch"`) and a
+    /// row click or a carousel drag moved the cursor during a rollover.
+    /// While the input is locked nothing is under the pointer (what was
+    /// hovered is left), as for the pads and the keyboard.
     fn hit_test(&mut self, x: i32, y: i32, parent_trans: &Transform, hits: &mut HitTest) -> bool {
+        let locked = self.vc.lock_input.get();
+        let (x, y) = if locked { (-1, -1) } else { (x, y) };
         let trans = self.vc.camera.get() * *parent_trans;
         let current = self.vc.current();
         let mut hit = false;
-        for child in self.vc.children_snapshot() {
+        // (by index: no copy of the list while the pointer moves)
+        let mut i = 0;
+        loop {
+            let Some(child) = self.vc.children.borrow().get(i).cloned() else {
+                break;
+            };
+            i += 1;
             if current.as_ref().is_none_or(|c| !Rc::ptr_eq(c, &child)) {
                 hit |= mouse::hit_test_child(&child, x, y, &trans, hits);
             }
@@ -2164,7 +2179,7 @@ impl GuiComponent for ViewControllerGui {
         if let Some(current) = current {
             mouse::hit_test_child(&current, x, y, &trans, hits);
         }
-        hit
+        hit && !locked
     }
 
     /// Batocera: START's MENU prompt opens the main menu; the others are
@@ -2637,6 +2652,40 @@ mod tests {
         vc.update(400);
         assert_eq!(c.borrow().get_position(), Vec3::new(2560.0, 1440.0, 0.0));
         assert_eq!(cam(&vc), Vec3::new(2560.0, 1440.0, 0.0));
+        deinit();
+    }
+
+    /// Batocera bug fixed (review W2-4): while the input is locked (a
+    /// rollover, the launch animation) the mouse finds nothing under the
+    /// pointer, as the pads and the keyboard are ignored.
+    #[test]
+    fn the_mouse_respects_the_input_lock() {
+        let env = setup();
+        let systems = three_systems(&env);
+        let log = Log::default();
+        init();
+        let vc = get();
+        fake_views(&vc, &systems, &log);
+        vc.go_to_system_view(&systems[2]);
+        vc.go_to_game_list(&systems[2]);
+        vc.update(400);
+        vc.update(400);
+        let gui = get_gui();
+        let hit = || {
+            let mut hits = HitTest::new();
+            let hit = mouse::hit_test_child(&gui, 640, 360, &Transform::IDENTITY, &mut hits);
+            (hit, hits.components().count())
+        };
+        let (_, count) = hit();
+        assert!(count >= 1, "the current view");
+
+        vc.go_to_next_game_list();
+        assert!(vc.is_input_locked());
+        assert_eq!(hit(), (false, 0), "nothing while locked");
+
+        vc.update(400);
+        assert!(!vc.is_input_locked());
+        assert!(hit().1 >= 1);
         deinit();
     }
 
