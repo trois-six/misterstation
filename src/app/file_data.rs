@@ -1903,19 +1903,18 @@ pub fn clear_startup_game() {
 /// path holding `%BASENAME%` was expanded again.
 ///
 /// `value` also gets the quoting the shell is in where the placeholder
-/// starts ([`Quoting`]), so that a value is escaped for it, as
-/// [`shell_lexer`] reads the line: the template's quotes, `$'...'`,
-/// command substitutions, backquotes and comments, as changed by the
-/// values inserted before (a raw value, or ES's `\'` in a bare `%ROM%`,
-/// opens or closes quotes). SEC-7: reading only the template's quotes, a
-/// `'` in a path, a `"$( )"`, a backquote, a comment, a `$'...'` or a
-/// here-document let a value run commands.
+/// starts ([`Quoting`]: bare, `'...'` or `"..."`), so that a value is
+/// escaped for it, as [`shell_lexer`] reads the line, the values inserted
+/// before included (a raw value, or ES's `\'` in a bare `%ROM%`, opens or
+/// closes quotes).
 ///
-/// Fail closed: a placeholder after a construct the lexer does not model
-/// (a here-document, arithmetic, `let`, a `${...}` with quotes or a
-/// placeholder inside, `$"..."`, nested backquotes, a `case` in a `$( )`,
-/// a backslash in a `$'...'`) refuses the whole command: an error is
-/// logged and the command is empty (the game does not launch).
+/// SEC-7, fail closed: a template that expands a placeholder is refused
+/// whole (an error is logged and the command is empty: the game does not
+/// launch) when it holds anything outside [`shell_lexer`]'s accepted
+/// grammar (plain words, `'...'`, `"..."`, `$NAME`, `${NAME}`, `;`, `&`,
+/// `&&`, `||`, `|`, newlines, plain redirections, comments), anywhere in
+/// it. A template without placeholders is not read: ES runs it as
+/// written.
 ///
 /// Not covered: a template evaluating its own text again
 /// (`sh -c "emu '%ROM%'"`, `su -c`, `ssh`) is read here as one shell reads it;
@@ -1932,32 +1931,21 @@ pub fn expand_command(
         lexer.read(&rest[..start]);
         let after = &rest[start + 1..];
         let Some(end) = after.find('%') else {
-            out.push_str(&rest[start..]);
-            return out;
+            rest = &rest[start..];
+            break;
         };
-        let placement = lexer.placement();
-        let quoting = placement.map_or(Quoting::Bare, |p| p.quoting);
+        // (the state as it is where the placeholder starts; a refusal is
+        // decided once the whole template is read)
+        let mut probe = lexer.clone();
+        let quoting = probe.placeholder();
         match value(&after[..end], quoting) {
             Some(v) => {
-                let placement = match placement {
-                    Ok(placement) => placement,
-                    Err(why) => {
-                        log::error!(
-                            "Launch command refused: the placeholder %{}% {why}: {template}",
-                            &after[..end]
-                        );
-                        return String::new();
-                    }
-                };
-                // (after a pending backslash, a newline first: a line
-                // continuation, both gone, instead of an escaped first
-                // character)
-                let text = placement.write(&v);
-                out.push_str(&text);
+                lexer = probe;
+                out.push_str(&v);
                 // the shell's state after the value: a raw value (or ES's
                 // `\'`) may open or close quotes, and the later
                 // placeholders are escaped for the state the shell is in
-                lexer.read_value(&text);
+                lexer.read_value(&v);
                 rest = &after[end + 1..];
             }
             None => {
@@ -1969,6 +1957,13 @@ pub fn expand_command(
         }
     }
     out.push_str(rest);
+    lexer.read(rest);
+    if let Err(why) = lexer.finish() {
+        log::error!(
+            "Launch command refused: it holds {why} (see the accepted grammar): {template}"
+        );
+        return String::new();
+    }
     out
 }
 

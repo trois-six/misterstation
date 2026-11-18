@@ -790,75 +790,104 @@ fn no_template_lets_a_value_run_a_command() {
     }
 }
 
-/// The ordinary uses of the contexts the lexer follows give the program
-/// the value as is; the forms it cannot follow refuse the command.
+/// SEC-7, round 5: the accepted grammar gives the program the value as
+/// is, in every context it accepts; a template holding anything else is
+/// refused whole (an empty command), wherever the construct is, and a
+/// template without placeholders is not read.
 #[test]
-fn values_reach_the_program_in_every_context() {
+fn the_accepted_grammar_and_the_refused_forms() {
     let dir = tempfile::tempdir().unwrap();
     let name = "it's \"a\" $b `c` d\\e #f";
-    let cases = [
+    let accepted = [
         (
-            "printf '[%s]' \"$(printf %s %GAMENAME%)\"",
-            format!("[{name}]"),
+            "printf '[%s]' %GAMENAME% '%GAMENAME%' \"%GAMENAME%\"",
+            format!("[{name}][{name}][{name}]"),
         ),
         (
-            "printf '[%s]' \"$(printf %s '%GAMENAME%')\"",
-            format!("[{name}]"),
+            "X=1; printf '[%s]' \"$X-${X}-%GAMENAME%\" --t=%GAMENAME% 2>/dev/null && true; true",
+            format!("[1-1-{name}][--t={name}]"),
         ),
         (
-            "printf '[%s]' `printf %s %GAMENAME%`",
-            "[it's][\"a\"][$b][`c`][d\\e][#f]".to_owned(),
+            "printf '[%s]' %GAMENAME% # a comment: $( ` ' \" ${x:-y}\nprintf '[%s]' x",
+            format!("[{name}][x]"),
         ),
-        (
-            "printf '[%s]' \"`printf %s %GAMENAME%`\"",
-            format!("[{name}]"),
-        ),
-        (
-            "printf '[%s]' \"`printf %s \\\"%GAMENAME%\\\"`\"",
-            format!("[{name}]"),
-        ),
-        ("printf '[%s]' %GAMENAME% # %GAMENAME%", format!("[{name}]")),
-        ("printf '[%s]' $'%GAMENAME%'", format!("[{name}]")),
-        (
-            "printf '[%s]' %STATE_ARGS%",
-            "[-state_slot][1][-state_file]".to_owned(),
-        ),
+        ("printf '[%s]' %STATE_ARGS% >&2 | cat", String::new()),
     ];
     for shell in posix_shells() {
-        // (dash reads `$'...'` as `$` and `'...'`)
-        let ansi_c = run_in(shell, "printf %s $'a'", dir.path()).stdout == b"a";
-        for (template, expected) in &cases {
+        for (template, expected) in &accepted {
             let command = expand_with(template, name);
+            assert!(!command.is_empty(), "{template:?}");
             let output = run_in(shell, &command, dir.path());
-            let got = String::from_utf8(output.stdout).unwrap();
-            if template.contains("$'") && !ansi_c {
-                assert_eq!(got, format!("[${name}]"), "{shell:?} {command:?}");
-            } else if template.ends_with("%STATE_ARGS%") {
-                assert_eq!(
-                    got,
-                    format!("{expected}[/s/{name}.state1]"),
-                    "{shell:?} {command:?}"
-                );
-            } else {
-                assert_eq!(&got, expected, "{shell:?} {command:?}");
-            }
+            assert_eq!(
+                &String::from_utf8(output.stdout).unwrap(),
+                expected,
+                "{shell:?} {command:?}"
+            );
         }
     }
-    // refused: an empty command, nothing launched
+    // refused: an empty command, nothing launched (before or after the
+    // placeholder, on any line)
     for template in [
+        // command substitutions, backquotes, subshells, groups
+        "emu \"$(dirname %ROM%)\"",
+        "emu $(true) %GAMENAME%",
+        "emu %GAMENAME% `true`",
+        "emu \"`true`\" %GAMENAME%",
+        "(emu %GAMENAME%)",
+        "{ emu %GAMENAME%; }",
+        "emu <(true) %GAMENAME%",
+        // $ forms other than $NAME and ${NAME}
+        "emu $'x' %GAMENAME%",
+        "emu $\"x\" %GAMENAME%",
+        "emu \"${X:-default}\" %GAMENAME%",
+        "emu ${#X} %GAMENAME%",
+        "emu $$ %GAMENAME%",
+        "emu $1x $? %GAMENAME%",
+        "emu \"$%GAMENAME%\"",
+        "emu $X%GAMENAME%",
+        "emu --x=$%OPTION%",
+        // backslashes, line continuations
+        "emu a\\ b %GAMENAME%",
+        "emu \\\n%GAMENAME%",
+        "emu \"\\%GAMENAME%\"",
+        "emu \"a\\\nb\" %GAMENAME%",
+        "emu \"\\a\" %GAMENAME%",
+        // arithmetic, tests, evaluating commands
+        "emu $((1)) %GAMENAME%",
+        "[[ -n x ]]; emu %GAMENAME%",
+        "[ -f %ROM% ] && emu %ROM%",
+        "test -f %ROM% && emu %ROM%",
+        "printf -v x y; emu %GAMENAME%",
+        "printf %GAMENAME% x",
+        "wait -np x; emu %GAMENAME%",
+        "a[%GAMENAME%]=1 emu",
+        "a[1]=%GAMENAME% emu",
+        "emu %GAMENAME%; let n=1",
+        "shopt -s extglob\nemu %GAMENAME%",
+        "$EMU %ROM%",
+        "\"${EMU}\" %ROM%",
+        // comments, here-documents, operators outside the grammar
+        "emu x # %GAMENAME%",
+        "emu x#%GAMENAME%",
         "emu <<EOF\n%GAMENAME%\nEOF",
-        "emu <<<x\n%GAMENAME%",
-        "emu `echo \\`echo %GAMENAME%\\``",
-        "emu $(case x in x) echo %GAMENAME%;; esac)",
-        "emu $'a\\n' %GAMENAME%",
+        "emu %GAMENAME% <<<x",
+        "emu %GAMENAME% &> /dev/null",
+        "emu %GAMENAME% |& cat",
+        "emu %GAMENAME% >| x",
+        "emu !x %GAMENAME%",
+        // unterminated quotes
+        "emu '%GAMENAME%",
+        "emu \"%GAMENAME%",
     ] {
         assert_eq!(expand_with(template, "x"), "", "{template:?}");
     }
-    // an unknown %...% there is template text
-    assert_eq!(
-        expand_with("cat <<EOF\n100%\nEOF", "x"),
-        "cat <<EOF\n100%\nEOF"
-    );
+    // without placeholders, ES runs the template as written
+    for template in [
+        "emu \"$(dirname /r/a)\" `true` ${X:-default}",
+        "cat <<EOF\n100%\nEOF",
+    ] {
+        assert_eq!(expand_with(template, "x"), template);
+    }
 }
 
 /// The arguments of one controller named `name` (`%CONTROLLERSCONFIG%`).
@@ -866,7 +895,8 @@ fn pad_arguments(name: &str) -> String {
     controllers::command_line(&[Some(device(0, name, "g1", "/dev/input/event3"))])
 }
 
-/// The third review's harness (`sec7_grid.txt`, 1 570 cases: arithmetic,
+/// The review harnesses (`sec7_grid.txt`, 2 312 cases: the third and fourth
+/// reviews' targeted cases and 600 of the fourth's grammar fuzzer; arithmetic,
 /// `${...}`, line continuations, `$$(`, `${ cmd; }`, the startup game's
 /// `%CONTROLLERSCONFIG%`, and the earlier rounds' templates x values),
 /// each placeholder escaped as `launch_command_in` does, and a startup
@@ -959,7 +989,7 @@ fn the_review_harness_grid_runs_nothing() {
         }
         cases += 1;
     }
-    assert_eq!(cases, 1570);
+    assert_eq!(cases, 2312);
 }
 
 /// The third review's classes: each refused (an empty command), or, for
@@ -1005,51 +1035,16 @@ fn the_third_review_exploits_are_refused_or_escaped() {
         "a[$(echo %GAMENAME%)]=1 emu",
         "eval emu %GAMENAME%",
         "trap \"emu %GAMENAME%\" EXIT",
+        // the forms round 4 still followed, outside the round 5 grammar
+        "printf '[%s]' \"$(echo ${x:-(}) %GAMENAME%\"",
+        "printf '[%s]' \"$$x-%GAMENAME%\" | tr -d 0-9",
+        "printf '[%s]' \"$\\\n(printf %s %GAMENAME%)\"",
+        "printf '[%s]' \\\n#%GAMENAME%\n",
+        "printf '[%s]' %GAMENAME%\\\n%GAMENAME%",
+        "printf '[%s]' \"${X:-default}\" %GAMENAME%",
     ];
     for template in refused {
         assert_eq!(expand_with(template, "x"), "", "{template:?}");
-    }
-    // followed: the shells' own reading
-    let dir = tempfile::tempdir().unwrap();
-    let name = "x;touch ran";
-    for (template, expected) in [
-        // the `(` inside `${...}` is not a `$( )`'s
-        (
-            "printf '[%s]' \"$(echo ${x:-(}) %GAMENAME%\"",
-            "[( x;touch ran]",
-        ),
-        // `$$` is the PID
-        (
-            "printf '[%s]' \"$$x-%GAMENAME%\" | tr -d 0-9",
-            "[x-x;touch ran]",
-        ),
-        // a line continuation removed before the line is read
-        (
-            "printf '[%s]' \"$\\\n(printf %s %GAMENAME%)\"",
-            "[x;touch ran]",
-        ),
-        ("printf '[%s]' \\\n#%GAMENAME%\n", "[]"),
-        (
-            "printf '[%s]' %GAMENAME%\\\n%GAMENAME%",
-            "[x;touch ranx;touch ran]",
-        ),
-        // the plain default-value idiom
-        (
-            "printf '[%s]' \"${X:-default}\" %GAMENAME%",
-            "[default][x;touch ran]",
-        ),
-    ] {
-        for shell in posix_shells() {
-            let command = expand_with(template, name);
-            assert!(!command.is_empty(), "{template:?}");
-            let output = run_in(shell, &command, dir.path());
-            assert_eq!(
-                String::from_utf8(output.stdout).unwrap(),
-                expected,
-                "{shell:?} {command:?}"
-            );
-            assert!(!dir.path().join("ran").exists(), "{shell:?} {command:?}");
-        }
     }
     // a game named after a keyword is not one of the template's
     assert_eq!(
@@ -1058,10 +1053,6 @@ fn the_third_review_exploits_are_refused_or_escaped() {
     );
     // the same words used otherwise are not refused
     assert_eq!(expand_with("emu -v %ROM%", "a"), "emu -v /r/a.zip");
-    assert_eq!(
-        expand_with("[ -f %ROM% ] && emu %ROM%", "a"),
-        "[ -f /r/a.zip ] && emu /r/a.zip"
-    );
     assert_eq!(expand_with("emu --x[1] %GAMENAME%", "a"), "emu --x[1] a");
 }
 
@@ -1116,8 +1107,13 @@ fn shipped_templates_are_not_refused() {
              -gameinfoxml %GAMEINFOXML% -systemname %SYSTEMNAME%",
         ),
         (
-            "steam steam://rungameid/$(tail %ROM%)",
-            "steam steam://rungameid/$(tail /r/Sonic\\ \\(USA\\).zip)",
+            "mednafen -video.fs 1 %ROM%",
+            "mednafen -video.fs 1 /r/Sonic\\ \\(USA\\).zip",
+        ),
+        (
+            "retroarch -L /usr/lib/libretro/snes9x_libretro.so --appendconfig %RETROARCHCONFIG% %ROM%",
+            "retroarch -L /usr/lib/libretro/snes9x_libretro.so --appendconfig %RETROARCHCONFIG% \
+             /r/Sonic\\ \\(USA\\).zip",
         ),
         (
             "ppsspp --fullscreen --escape-exit \"%ROM_RAW%\"",
@@ -1132,8 +1128,8 @@ fn shipped_templates_are_not_refused() {
             "myemu 'Sonic (USA)' /r/Sonic\\ \\(USA\\).zip",
         ),
         (
-            "emu \"${HOME}/x\" \"${X:-default}\" %ROM% \"%BASENAME%\"",
-            "emu \"${HOME}/x\" \"${X:-default}\" /r/Sonic\\ \\(USA\\).zip \"Sonic (USA)\"",
+            "emu \"${HOME}/x\" $HOME %ROM% \"%BASENAME%\"",
+            "emu \"${HOME}/x\" $HOME /r/Sonic\\ \\(USA\\).zip \"Sonic (USA)\"",
         ),
     ] {
         assert_eq!(
@@ -1142,6 +1138,13 @@ fn shipped_templates_are_not_refused() {
             "{template:?}"
         );
     }
+    // ES's own example (SYSTEMS.md, steam) puts `%ROM%` in a `$( )`:
+    // outside the round 5 grammar, refused (a wrapper script takes the
+    // path instead)
+    assert_eq!(
+        expand_with("steam steam://rungameid/$(tail %ROM%)", "a"),
+        ""
+    );
 }
 
 /// SEC-7: a ROM whose name holds a newline or a tab is launched with its
