@@ -420,6 +420,12 @@ fn load_sparse(
     }
 }
 
+thread_local! {
+    /// The buffer [`Values::build`] assembles a list's values in before
+    /// the one exact-size allocation of their `Arc<str>`.
+    static BUILD: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
+}
+
 /// The most keys a declaration list has (games: 18, folders: 13).
 const MAX_KEYS: usize = 18;
 
@@ -446,7 +452,7 @@ struct Values {
     /// at the `k`-th offset from the end of the buffer, so it is found
     /// without counting the values. `None` when no key has a value of its
     /// own.
-    data: Option<Arc<[u8]>>,
+    data: Option<Arc<str>>,
 }
 
 impl Values {
@@ -475,46 +481,53 @@ impl Values {
                 .iter()
                 .enumerate()
                 .filter(move |(i, _)| own & (1 << i) != 0)
-                .map(|(_, part)| part.as_bytes())
+                .map(|(_, &part)| part)
         };
         let count = own.count_ones() as usize;
-        let text: usize = own_parts().map(<[u8]>::len).sum();
-        u32::try_from(text).ok()?;
-        let len = text + count * END_BYTES;
-        // an exact-size iterator: one allocation of `len` zeroed bytes
-        let mut data: Arc<[u8]> = std::iter::repeat_n(0, len).collect();
-        let out = Arc::get_mut(&mut data).expect("a new Arc is unique");
-        let mut end = 0;
-        for (k, part) in own_parts().enumerate() {
-            out[end..end + part.len()].copy_from_slice(part);
-            end += part.len();
-            let at = len - (k + 1) * END_BYTES;
-            out[at..at + END_BYTES].copy_from_slice(&(end as u32).to_le_bytes());
+        let text: usize = own_parts().map(str::len).sum();
+        // 28-bit offsets (four 7-bit ASCII bytes keep the buffer UTF-8)
+        if text >= 1 << 28 {
+            return None;
         }
-        Some(Self {
-            own,
-            data: Some(data),
+        let len = text + count * END_BYTES;
+        BUILD.with_borrow_mut(|buf| {
+            buf.clear();
+            buf.reserve(len);
+            let mut ends = [0u32; MAX_KEYS];
+            for (k, part) in own_parts().enumerate() {
+                buf.push_str(part);
+                ends[k] = buf.len() as u32;
+            }
+            // the k-th value's end at the k-th slot from the end
+            for &e in ends[..count].iter().rev() {
+                for shift in [0, 7, 14, 21] {
+                    buf.push(char::from(((e >> shift) & 0x7F) as u8));
+                }
+            }
+            debug_assert_eq!(buf.len(), len);
+            Some(Self {
+                own,
+                data: Some(Arc::from(buf.as_str())),
+            })
         })
     }
 
     /// Where the `k`-th value of its own ends in the text of `data`.
-    fn end(data: &[u8], k: usize) -> usize {
+    fn end(data: &str, k: usize) -> usize {
         let at = data.len() - (k + 1) * END_BYTES;
-        let bytes = data[at..at + END_BYTES].try_into().expect("END_BYTES");
-        u32::from_le_bytes(bytes) as usize
+        let b = &data.as_bytes()[at..at + END_BYTES];
+        (u32::from(b[0]) | u32::from(b[1]) << 7 | u32::from(b[2]) << 14 | u32::from(b[3]) << 21)
+            as usize
     }
-
     /// The values of their own, end to end.
     #[cfg(test)]
     fn text(&self) -> &str {
         let data = self.data.as_deref().unwrap_or_default();
         let text = data.len() - self.own.count_ones() as usize * END_BYTES;
-        std::str::from_utf8(&data[..text]).expect("UTF-8")
+        &data[..text]
     }
 
     /// The value of the `i`-th key, `None` when it is its default.
-    // the unchecked UTF-8 read (see the unsafe policy, docs/ARCHITECTURE.md)
-    #[allow(unsafe_code)]
     fn get(&self, i: usize) -> Option<&str> {
         if self.own & (1 << i) == 0 {
             return None;
@@ -524,13 +537,8 @@ impl Values {
         let k = (self.own & ((1 << i) - 1)).count_ones() as usize;
         let start = if k == 0 { 0 } else { Self::end(data, k - 1) };
         let value = &data[start..Self::end(data, k)];
-        // Kept unchecked: `get` runs in the sort comparators, where
-        // validating both values doubled the time of a 10,000-game sort.
-        debug_assert!(std::str::from_utf8(value).is_ok());
-        // SAFETY: `build` wrote whole `str`s end to end from the start of
-        // the buffer and the offsets where each ends: `value` is one of
-        // them.
-        Some(unsafe { std::str::from_utf8_unchecked(value) })
+        // a `str` slice: two O(1) boundary checks, no UTF-8 scan
+        Some(value)
     }
 
     /// Sets (or, `None`, clears) the value of the `i`-th key. The values
@@ -985,7 +993,7 @@ impl MetaDataList {
     /// changed since; tests only).
     #[cfg(test)]
     pub(crate) fn shares_storage_with(&self, other: &MetaDataList) -> bool {
-        let same = |a: Option<&Arc<[u8]>>, b: Option<&Arc<[u8]>>| match (a, b) {
+        let same = |a: Option<&Arc<str>>, b: Option<&Arc<str>>| match (a, b) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             (a, b) => a.is_none() && b.is_none(),
         };

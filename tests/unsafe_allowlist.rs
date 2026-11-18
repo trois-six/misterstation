@@ -20,7 +20,6 @@ use std::path::{Path, PathBuf};
 /// `core::sys`, the measured speed shortcuts and the tests that call C
 /// callbacks or compare with the C library.
 const ALLOWED: &[(&str, usize)] = &[
-    ("src/app/meta_data.rs", 1),
     ("src/app/system_data.rs", 1),
     ("src/core/audio/sdl.rs", 18),
     ("src/core/backend/gl.rs", 20),
