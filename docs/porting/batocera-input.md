@@ -4,7 +4,7 @@ title: "Batocera input: configuration lookup, automatic pads, players, light gun
 description: "How MiSTerStation adds Batocera's input features (I2-I4, I6, I7, I9-I14, M24): Batocera input names, the es_input.cfg lookup and system file, pads configured from GameController mappings, controller toasts, player assignments and FirstJoystickOnly, trigger resting values, wheels, the light gun manager and Sinden border, and the CONTROLLER SETTINGS menu, with their costs, deviations and what is left to other files."
 tags: [porting, batocera, input, joystick, players, light-gun, sinden, mister, controllers]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:28:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:47:30Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -274,14 +274,18 @@ three small reads), dropped when closed.
 | libudev enumeration and monitor | sysfs and udev database reads, on hotplug | no libudev, no per-frame polling |
 | Gun position by `ioctl` each frame | `ABS` events, reader thread only with a gun | free when no gun |
 | SHOW CONTROLLER ACTIVITY rebuilds the menu to show or hide the battery row | the battery row is always shown | switches have no change callback; the row has no effect while the activity is off |
-| GUN MOVE TOLERENCE row | not shown | it only drives the mouse pointer, not ported |
 | Sinden camera, recoil, Wiimote and Steam Deck guns, joystick / global hotkeys, keyboard-to-pads, LEDs | not added | class B (Batocera's daemons) |
 | `es_last_input.cfg` copy of each saved configuration | not written | ES's `es_temporaryinput.cfg` role kept |
 | SDL mapping ids read with `toInteger`: an inverted axis (`a2~`) is axis 0 | the leading number (`c_num::atoi`): axis 2 | Batocera bug fixed |
 | Mouse: hit test composed `getTransform() * parentTransform` (reverse of rendering) | the rendering's order | Batocera bug fixed: a scaled element in a moved parent was hit away from where it is drawn |
 | Mouse: the window position taken as the screen position (`physicalScreenToRotatedScreen`) | the renderer's window-to-screen mapping | Batocera bug fixed: `ScreenOffsetX/Y` ignored, rotated positions a pixel off |
 | Mouse: a click under the screensaver reached the hidden element under the pointer | it only ends the screensaver | Batocera bug fixed |
-| Mouse: a capture kept on a deleted component (dangling pointer) | the capture ends | Batocera bug fixed |
+| Mouse: the wheel under the screensaver or the sleeping screen scrolled the hidden list | it only wakes them | Batocera bug fixed (review W2-10) |
+| Mouse: a capture kept on a deleted component (dangling pointer), also when its GUI is removed | the capture ends with the component or its GUI | Batocera bug fixed |
+| Mouse: clicks ignored the view controller's input lock (a second launch during the launch animation, a cursor moved during a rollover) | nothing is under the pointer while the input is locked | Batocera bug fixed (owner's decision, review W2-4) |
+| A click outside a GuiSettings, the metadata editor: `delete this` (changes discarded) | the same path as BACK: saved and finalized (the collections, scraper and keyboard-to-pads menus applied); the editor asks to save its changes | owner's decision (review W2-3); RetroPie's destructor saved without finalizing |
+| A long press on the selected grid tile: the release clicked OK in the game menu just opened | as Batocera, the press is forgotten at the long click | review W2-2 (the port had kept it) |
+| Absolute mice (a virtual machine's tablet): SDL 2.26 takes the raw axis values as pixels ("FIXME: Normalize") | scaled to the window, as touch screens | SDL's places the pointer anywhere |
 | Help prompts carry their action (`HelpPrompt::action`) | the prompts stay ES's (button, label); a click asks the top GUI for the action of the prompt's button (`help_prompt_action`) | same actions; no change to every prompt list |
 | Every mouse motion hit-tested at once | the last motion of a burst, at the next frame | one hit test per frame; nothing drawn in between |
 | The pointer is the system's (SDL) | the same with SDL and the desktop window; on the framebuffer (MiSTer, Pi without SDL), Batocera's `cursor.png` drawn by the window while shown | the framebuffer has no pointer |
@@ -309,7 +313,10 @@ default and no switch, free while no pointer device is present.
   only when given a window (`EvdevOptions::pointer_area`, the framebuffer
   does). Light guns are left to the gun manager, which clicks where the
   gun aims (`send_inputs`) when the platform does not report gun buttons
-  itself (SDL and the desktop window do).
+  itself (SDL and the desktop window do), and moves the pointer (as a
+  touch: hovering, not shown) when the gun moves by more than GUN MOVE
+  TOLERENCE (`GunMoveTolerence`, 2.5 % of the screen, the slider in
+  OTHER SETTINGS' control rows), as Batocera's `GunManager` does.
 * **Dispatch** (`core/mouse.rs`): Batocera's `Window` hit test (the top
   GUI, then the help bar), mouse capture, moves, buttons and wheel, and
   `GuiComponent`'s defaults (`hitTest`, `onMouseClick` running the theme
