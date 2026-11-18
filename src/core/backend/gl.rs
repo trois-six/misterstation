@@ -35,6 +35,8 @@
 
 use std::any::Any;
 use std::cell::{Cell, RefCell};
+use std::marker::PhantomData;
+use std::ops::Deref;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -56,6 +58,42 @@ use crate::core::renderer::{
 };
 
 mod screen_effects;
+
+/// The backend's GL context, current on this thread: [`CurrentGl::new`]
+/// makes it current, and the program never makes another one current
+/// while the backend lives (a backend's `Drop` makes its own current
+/// again first). Any GL call through it is then made with a current
+/// context, so the helpers taking a `&CurrentGl` (shader programs, the
+/// screen effects) are safe functions; the backend's own GL calls stay in
+/// `unsafe` blocks only because `glow`'s methods are all `unsafe fn`. Not
+/// `Send`: a context is current on one thread.
+pub(super) struct CurrentGl {
+    gl: glow::Context,
+    _thread: PhantomData<*const ()>,
+}
+
+impl CurrentGl {
+    /// Makes `context` current on this thread and loads its functions.
+    fn new(display: &SdlDisplay, context: &GLContext) -> Result<Self, String> {
+        display.window.gl_make_current(context)?;
+        // SAFETY: the context was just made current on this thread.
+        let gl = unsafe {
+            glow::Context::from_loader_function(|s| display.video.gl_get_proc_address(s).cast())
+        };
+        Ok(Self {
+            gl,
+            _thread: PhantomData,
+        })
+    }
+}
+
+impl Deref for CurrentGl {
+    type Target = glow::Context;
+
+    fn deref(&self) -> &glow::Context {
+        &self.gl
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Shaders (Renderer_GLES20::setupShaders)
@@ -181,12 +219,12 @@ fn log_info(what: &str, ok: bool, log: &str) {
 
 /// Compiles and links one program with the attribute locations shared by
 /// all programs (so one set of vertex attribute pointers serves them all).
-unsafe fn build_program(
-    gl: &glow::Context,
+fn build_program(
+    gl: &CurrentGl,
     fragment_body: &str,
     mvp: &[f32; 16],
 ) -> Result<glow::Program, String> {
-    // SAFETY: (whole body) the caller guarantees a current GL context.
+    // SAFETY: (whole body) the context is current (`CurrentGl`).
     unsafe {
         let vs = gl.create_shader(glow::VERTEX_SHADER)?;
         gl.shader_source(vs, VERTEX_SHADER);
@@ -296,7 +334,7 @@ const SCRATCH_KEEP: usize = 4 << 20;
 
 /// The OpenGL renderer: draws the display list into the SDL window.
 pub struct GlBackend {
-    gl: glow::Context,
+    gl: CurrentGl,
     programs: [glow::Program; 3],
     buffer: glow::Buffer,
     id: u64,
@@ -344,12 +382,7 @@ impl GlBackend {
             error!("Error creating GL context!\n\t{e}");
             format!("Error creating GL context: {e}")
         })?;
-        display.window.gl_make_current(&context)?;
-
-        // SAFETY: the context created above is current on this thread.
-        let gl = unsafe {
-            glow::Context::from_loader_function(|s| display.video.gl_get_proc_address(s).cast())
-        };
+        let gl = CurrentGl::new(&display, &context)?;
 
         // SAFETY: (all GL calls below) the context is current.
         let (programs, buffer, rgba_upload) = unsafe {
@@ -787,8 +820,7 @@ impl GlBackend {
         }
         let g = self.display.geometry;
         if self.effect_pass.is_none() {
-            // SAFETY: the context is current.
-            match unsafe { screen_effects::EffectPass::new(&self.gl, &g) } {
+            match screen_effects::EffectPass::new(&self.gl, &g) {
                 Ok(pass) => self.effect_pass = Some(pass),
                 Err(e) => {
                     error!("GL: screen effects unavailable: {e}");
@@ -801,13 +833,10 @@ impl GlBackend {
         let Some(pass) = self.effect_pass.as_mut() else {
             return;
         };
-        // SAFETY: the context is current; the vertex buffer and the
-        // attribute pointers set up in `new` are bound.
-        unsafe {
-            pass.apply(&self.gl, &self.effects, &g);
-            let vp = to_gl_rect(viewport(&g), g.window_height);
-            self.gl.viewport(vp.x, vp.y, vp.w, vp.h);
-        }
+        pass.apply(&self.gl, &self.effects, &g);
+        let vp = to_gl_rect(viewport(&g), g.window_height);
+        // SAFETY: the context is current.
+        unsafe { self.gl.viewport(vp.x, vp.y, vp.w, vp.h) };
         // program, texture and scissor were changed behind the cache
         self.cache = StateCache {
             blend: self.cache.blend,
@@ -906,8 +935,7 @@ impl Backend for GlBackend {
         if effects.is_empty() {
             self.effects = Vec::new();
             if let Some(pass) = self.effect_pass.take() {
-                // SAFETY: the context is current; the objects are ours.
-                unsafe { pass.delete(&self.gl) };
+                pass.delete(&self.gl);
                 self.cache = StateCache::default();
             }
         }
@@ -963,12 +991,12 @@ impl Drop for GlBackend {
             return;
         }
         self.collect_garbage();
+        if let Some(pass) = self.effect_pass.take() {
+            pass.delete(&self.gl);
+        }
         // SAFETY: this backend's context was made current above (it is
         // dropped after this).
         unsafe {
-            if let Some(pass) = self.effect_pass.take() {
-                pass.delete(&self.gl);
-            }
             for p in self.programs {
                 self.gl.delete_program(p);
             }

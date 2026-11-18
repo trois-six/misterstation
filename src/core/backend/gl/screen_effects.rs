@@ -18,7 +18,7 @@
 use glow::HasContext;
 
 use super::super::gpu::{GpuVertex, convert_color, effect_param, to_gl_rect, vertex_bytes};
-use super::build_program;
+use super::{CurrentGl, build_program};
 use crate::core::renderer::effects::{ScreenEffect, ScreenEffectRegion};
 use crate::core::renderer::{Geometry, Rect};
 
@@ -182,10 +182,7 @@ pub(super) struct EffectPass {
 impl EffectPass {
     /// Compiles the effect programs: ES's vertex shader with a projection
     /// mapping GL window pixels (bottom-left origin) to clip space.
-    ///
-    /// # Safety
-    /// The GL context must be current.
-    pub unsafe fn new(gl: &glow::Context, g: &Geometry) -> Result<Self, String> {
+    pub fn new(gl: &CurrentGl, g: &Geometry) -> Result<Self, String> {
         let (sx, sy) = (2.0 / g.window_width as f32, 2.0 / g.window_height as f32);
         #[rustfmt::skip]
         let mvp = [
@@ -199,7 +196,7 @@ impl EffectPass {
             format!("{TEXEL}{FRAGMENT_NEGATIVE}"),
             format!("{TEXEL}{FRAGMENT_SCANLINES}"),
         ];
-        // SAFETY: (whole body) the caller guarantees a current context.
+        // SAFETY: (whole body) the context is current (`CurrentGl`).
         unsafe {
             let mut programs = Vec::with_capacity(3);
             let mut failed = None;
@@ -253,17 +250,11 @@ impl EffectPass {
     /// drawn for `g`. Leaves the copy texture and an effect program bound,
     /// the scissor test disabled and the viewport on the whole window: the
     /// caller resets its state cache and viewport.
-    ///
-    /// # Safety
-    /// The GL context must be current, with the backend's vertex buffer and
-    /// attribute pointers bound.
-    pub unsafe fn apply(
-        &mut self,
-        gl: &glow::Context,
-        effects: &[ScreenEffectRegion],
-        g: &Geometry,
-    ) {
-        // SAFETY: (whole body) the caller guarantees a current context.
+    pub fn apply(&mut self, gl: &CurrentGl, effects: &[ScreenEffectRegion], g: &Geometry) {
+        // SAFETY: (whole body) the context is current (`CurrentGl`), with
+        // the backend's vertex buffer and attribute pointers bound: set up
+        // by `GlBackend::new` before any `EffectPass` exists (only a
+        // backend makes one), and never unbound.
         unsafe {
             gl.disable(glow::SCISSOR_TEST);
             gl.disable(glow::BLEND);
@@ -305,12 +296,9 @@ impl EffectPass {
         }
     }
 
-    /// Deletes the GL objects.
-    ///
-    /// # Safety
-    /// The GL context that created them must be current.
-    pub unsafe fn delete(self, gl: &glow::Context) {
-        // SAFETY: as the caller guarantees.
+    /// Deletes the GL objects (`gl`: the context that made them).
+    pub fn delete(self, gl: &CurrentGl) {
+        // SAFETY: the context is current (`CurrentGl`).
         unsafe {
             for p in self.programs {
                 gl.delete_program(p);
