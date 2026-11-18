@@ -171,10 +171,16 @@ impl ConfFile {
     /// Batocera bug fixed (SEC-7): the file has no escape, so a value
     /// holding a line break (a game name in the startup game's command)
     /// wrote lines of its own, any key read back at the next start; such a
-    /// value is refused (logged, nothing changed).
+    /// value, or a key holding one (a per-game key holds the game's file
+    /// name), is refused (logged, nothing changed).
     pub fn set(&mut self, name: &str, value: &str) -> bool {
         if value.contains(['\n', '\r']) {
             log::error!("SystemConf: the value of {name} holds a line break: not set");
+            return false;
+        }
+        // (a per-game key holds the game's file name)
+        if name.contains(['\n', '\r']) {
+            log::error!("SystemConf: the key {name:?} holds a line break: not set");
             return false;
         }
         if self.map.get(name).is_some_and(|v| v == value) {
@@ -698,6 +704,8 @@ mod tests {
             assert!(!conf.set("global.bootgame.cmd", value));
             assert!(!conf.set("global.bootgame.path", value));
         }
+        // a key holding the game's file name
+        assert!(!conf.set("snes[\"a\nglobal.bootgame.cmd=x\"].emulator", "b"));
         assert!(conf.save());
         let reloaded = ConfFile::load(path);
         assert_eq!(reloaded.get("global.bootgame.cmd"), "");
