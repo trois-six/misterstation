@@ -1942,4 +1942,45 @@ mod tests {
             assert_eq!(md, MetaDataList::new(r#type));
         }
     }
+
+    /// Sorts 10,000 games by name `BENCH_N` times (20 by default; 0
+    /// builds the lists only), the comparator reading two values per
+    /// compare as the gamelist sorts do (`cargo test --release
+    /// bench_sort_by_name -- --ignored --nocapture`; under qemu-arm for an
+    /// ARM instruction count).
+    #[test]
+    #[ignore]
+    fn bench_sort_by_name() {
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(20);
+        let mut seed = 0x2545_F491u32;
+        let games: Vec<MetaDataList> = (0..10_000)
+            .map(|i| {
+                seed ^= seed << 13;
+                seed ^= seed >> 17;
+                seed ^= seed << 5;
+                let mut md = MetaDataList::new(GameMetadata);
+                md.set_str("name", &format!("Game {seed:08x} {i}"));
+                md.set_str("desc", "A description of the game, a few words long.");
+                md.set_str("image", "./media/images/game.png");
+                md.set_str("developer", "Developer");
+                md
+            })
+            .collect();
+        let start = std::time::Instant::now();
+        for _ in 0..n {
+            // the games in their random order again (pointers copied)
+            let mut sorted: Vec<&MetaDataList> = games.iter().collect();
+            sorted.sort_by(|a, b| {
+                crate::core::utils::string_util::compare_ignore_case(a.get("name"), b.get("name"))
+            });
+            assert!(sorted[0].get("name") <= sorted[1].get("name"));
+        }
+        println!(
+            "{n} sorts: {:.2} ms",
+            start.elapsed().as_secs_f64() * 1000.0
+        );
+    }
 }
