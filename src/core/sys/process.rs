@@ -49,10 +49,9 @@ pub fn open_max() -> Option<u64> {
 pub fn daemon_child_on_exec(command: &mut Command, umask: u32, first_fd: i32, open_max: i32) {
     let umask = umask as libc::mode_t;
     let child = move || {
-        // SAFETY: setsid takes no argument.
-        unsafe { libc::setsid() };
-        // SAFETY: umask takes a mode by value.
-        unsafe { libc::umask(umask) };
+        // rustix: direct system calls, async-signal-safe
+        let _ = rustix::process::setsid();
+        rustix::process::umask(rustix::fs::Mode::from_raw_mode(umask));
         cloexec_from(first_fd, open_max);
         Ok(())
     };
