@@ -1820,6 +1820,61 @@ mod tests {
         }
     }
 
+    /// Batocera's mouse (I8): a drag moves the cursor a row per tile
+    /// distance crossed, the rows scrolling after it; a press that dragged
+    /// is no click, a click on the selected tile is OK.
+    #[test]
+    fn a_drag_scrolls_by_rows_and_is_no_click() {
+        use crate::core::mouse::test_util as mouse;
+        let _home = crate::test_support::TempHome::new();
+        mouse::init();
+        let log = mouse::push_input_log();
+        let (mut g, _dir) = grid(40, "");
+        let row = (g.tile_size.y + g.margin.y) as i32;
+        assert!(row > 0);
+
+        // half a row: nothing; past one row: the next row
+        assert_eq!(g.on_mouse_click(1, true, 100, 400), Some(true));
+        g.on_mouse_move(100, 400 - row / 2);
+        assert_eq!(g.list.cursor, 0);
+        g.on_mouse_move(100, 400 - row - row / 4);
+        assert_eq!(g.list.cursor, 4);
+        // two more rows: the camera scrolls after the cursor
+        g.on_mouse_move(100, 400 - 3 * row - row / 4);
+        assert_eq!(g.list.cursor, 12);
+        frame(&mut g, 250);
+        let start = g.start_position();
+        assert!(start > 0 && start <= 12 && 12 < start + 16, "start {start}");
+        // dragged back down a row
+        g.on_mouse_move(100, 400 - row - 3 * row / 4);
+        assert_eq!(g.list.cursor, 8);
+        assert_eq!(
+            g.on_mouse_click(1, false, 100, 400 - row - 3 * row / 4),
+            Some(true)
+        );
+        crate::core::window::flush_deferred();
+        assert!(log.borrow().is_empty(), "a drag is no click");
+
+        // the selected tile clicked without a drag: OK
+        frame(&mut g, 250);
+        // the center of the selected tile, where it is drawn
+        let tile = selected(&g)[0];
+        let center = g.tiles[tile].get_position();
+        let mut t = g.get_transform();
+        let camera = g.camera.get() * g.camera_direction * (g.tile_size.y + g.margin.y);
+        t.translate(Vec3::new(0.0, camera, 0.0));
+        let p = t * Vec3::new(center.x, center.y, 0.0);
+        let (x, y) = (p.x as i32, p.y as i32);
+        let mut hits = crate::core::mouse::HitTest::new();
+        assert!(g.hit_test(x, y, &Transform::IDENTITY, &mut hits));
+        assert_eq!(g.mouse.hot_entry, 8);
+        g.on_mouse_click(1, true, x, y);
+        g.on_mouse_click(1, false, x, y);
+        crate::core::window::flush_deferred();
+        assert_eq!(*log.borrow(), ["1=a", "0=a"]);
+        mouse::deinit();
+    }
+
     #[test]
     fn cursor_moves_scroll_the_rows_and_reuse_tiles() {
         let _lock = crate::core::test_lock::lock();

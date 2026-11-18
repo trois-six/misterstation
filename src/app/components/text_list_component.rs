@@ -2079,6 +2079,53 @@ mod tests {
     }
 
     #[test]
+    fn es_layout_drag_moves_the_cursor_by_rows_and_is_no_click() {
+        use crate::core::mouse::test_util as mouse;
+        let _home = crate::test_support::TempHome::new();
+        settings::set_bool("UseFullscreenPaging", false);
+        let _rec = Recorder::install(1280, 720);
+        mouse::init();
+        let log = mouse::push_input_log();
+        let mut l = list(20, 5);
+        l.render(&Transform::IDENTITY);
+        let es = entry_size(&font(), 1.5) as i32;
+        let row_y = |l: &List, i: i32| (i - l.get_viewport_top()) * es + es / 2;
+        let hit = |l: &mut List, y: i32| {
+            let mut hits = crate::core::mouse::HitTest::new();
+            l.hit_test(10, y, &Transform::IDENTITY, &mut hits);
+        };
+
+        // a press on the selected row, then a drag upwards
+        let y0 = row_y(&l, 0);
+        hit(&mut l, y0);
+        assert_eq!(l.hot_row(), 0);
+        assert_eq!(l.on_mouse_click(1, true, 10, y0), Some(true));
+        l.on_mouse_move(10, y0 - es / 2);
+        assert_eq!(l.list.cursor, 0, "half a row");
+        l.on_mouse_move(10, y0 - es - es / 4);
+        assert_eq!(l.list.cursor, 1);
+        l.on_mouse_move(10, y0 - 4 * es - es / 4);
+        assert_eq!(l.list.cursor, 4);
+        // the rows page after the cursor, as with the d-pad
+        l.render(&Transform::IDENTITY);
+        assert_eq!(l.get_viewport_top(), 2);
+        // released: a press that dragged is no click
+        l.on_mouse_click(1, false, 10, y0 - 4 * es);
+        window::flush_deferred();
+        assert!(log.borrow().is_empty(), "{:?}", log.borrow());
+
+        // a click on the selected row without a drag: OK
+        let y = row_y(&l, 4);
+        hit(&mut l, y);
+        l.on_mouse_click(1, true, 10, y);
+        hit(&mut l, y);
+        l.on_mouse_click(1, false, 10, y);
+        window::flush_deferred();
+        assert_eq!(*log.borrow(), ["1=a", "0=a"]);
+        mouse::deinit();
+    }
+
+    #[test]
     fn viewport_follows_the_cursor_in_the_middle() {
         let _lock = test_util::settings_lock();
         settings::set_bool("UseFullscreenPaging", false);
