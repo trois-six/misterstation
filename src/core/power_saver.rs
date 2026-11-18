@@ -487,6 +487,20 @@ pub(crate) struct TestState {
     refresh_hook: Option<fn()>,
 }
 
+/// Milliseconds until the [`wake_in`] deadline, `None` without one
+/// (tests).
+#[cfg(test)]
+pub(crate) fn wake_in_ms_for_test() -> Option<u64> {
+    let at = WAKE_AT.load(Ordering::Relaxed);
+    (at != u64::MAX).then(|| at.saturating_sub(clock()))
+}
+
+/// Forgets the [`wake_in`] deadline (tests).
+#[cfg(test)]
+pub(crate) fn clear_wake_for_test() {
+    WAKE_AT.store(u64::MAX, Ordering::Relaxed);
+}
+
 #[cfg(test)]
 pub(crate) fn test_state() -> TestState {
     TestState {

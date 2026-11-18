@@ -2959,6 +2959,13 @@ mod tests {
         let buttons: Vec<String> = v.get_help_prompts().into_iter().map(|p| p.0).collect();
         assert_eq!(buttons, ["up/down", "b", "x"]);
         settings::set_bool("ForceKiosk", false);
+
+        // a click on the prompts (I8): X RANDOM has no action in
+        // Batocera (review W2-10), a prompt not shown none either
+        let cursor = v.list.cursor;
+        assert!(!GuiComponent::help_prompt_action(&mut v, "x"));
+        assert!(!GuiComponent::help_prompt_action(&mut v, "y"));
+        assert_eq!(v.list.cursor, cursor);
     }
 
     #[test]

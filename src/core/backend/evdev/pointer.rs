@@ -8,7 +8,10 @@
 //!   reported.
 //! * An absolute pointer (a mouse with `ABS_X` / `ABS_Y`: a light gun, a
 //!   virtual machine's tablet) places the pointer at its position scaled
-//!   to the window.
+//!   to the window. Deviation: SDL 2.26 takes the raw axis values as
+//!   window pixels (`SDL_evdev.c`: "FIXME: Normalize"), which puts such a
+//!   pointer anywhere but where it points; it is scaled here as SDL scales
+//!   touch screens.
 //! * A touch screen (`BTN_TOUCH`) reports the kernel's single-touch
 //!   emulation (`ABS_X` / `ABS_Y`, which multi-touch drivers also send for
 //!   the first contact): a touch moves the pointer there and presses
@@ -79,12 +82,13 @@ enum Kind {
 /// `x` of an axis with `info`'s range scaled to `size` pixels (SDL's
 /// normalized touch position times the window size).
 fn scale(value: i32, info: &AbsInfo, size: i32) -> i32 {
-    let range = info.maximum - info.minimum;
+    // (in i64: a device's extreme range would overflow an i32)
+    let range = i64::from(info.maximum) - i64::from(info.minimum);
     if range <= 0 {
         return 0;
     }
-    let norm = (value - info.minimum) as f32 / range as f32;
-    (norm * size as f32) as i32
+    let norm = (i64::from(value) - i64::from(info.minimum)) as f64 / range as f64;
+    (norm * f64::from(size)) as i32
 }
 
 /// The pointer side of one event node.
@@ -451,6 +455,21 @@ mod tests {
             events(&mut p, &mut c, &[(KEY, BTN_TOUCH as u16, 0), SYN]),
             vec![button(false, 0, 240)]
         );
+    }
+
+    #[test]
+    fn extreme_axis_ranges_do_not_overflow() {
+        // review W2-10: `max - min` and `value - min` overflowed an i32
+        let full = AbsInfo {
+            minimum: i32::MIN,
+            maximum: i32::MAX,
+            ..AbsInfo::default()
+        };
+        assert_eq!(scale(i32::MIN, &full, 640), 0);
+        assert_eq!(scale(i32::MAX, &full, 640), 640);
+        assert_eq!(scale(0, &full, 640), 320);
+        // an empty range is the origin
+        assert_eq!(scale(5, &axis(0), 640), 0);
     }
 
     #[test]

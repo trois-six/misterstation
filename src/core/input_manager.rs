@@ -771,7 +771,11 @@ pub fn parse_event(ev: &Event) -> bool {
         }
 
         Event::MouseWheel { y } => {
-            super::mouse::process_mouse_wheel(y);
+            // Batocera bug fixed: under the screensaver or the sleeping
+            // screen the wheel scrolled the hidden list without waking it
+            if !window::wake_from_pointer() {
+                super::mouse::process_mouse_wheel(y);
+            }
             false
         }
 

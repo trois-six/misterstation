@@ -130,11 +130,6 @@ impl HitTest {
         self.hits.iter().map(|&i| &self.nodes[i].component)
     }
 
-    /// The hits, deepest last, as indexes for [`Self::chain`].
-    fn hit_indexes(&self) -> Vec<usize> {
-        self.hits.clone()
-    }
-
     /// The component of node `i` and every component above it.
     fn chain(&self, mut i: usize) -> Vec<Weak<RefCell<dyn GuiComponent>>> {
         let mut chain = Vec::new();
@@ -232,6 +227,8 @@ pub fn default_hit_test<C: GuiComponent + ?Sized>(
 struct Capture {
     id: ComponentId,
     chain: Vec<Weak<RefCell<dyn GuiComponent>>>,
+    /// The GUI it is in (the root of `chain`), once known.
+    root: Option<ComponentId>,
 }
 
 /// `mLastShowCursor`.
@@ -313,6 +310,7 @@ pub fn set_mouse_capture(id: ComponentId) {
         s.capture = Some(Capture {
             id,
             chain: Vec::new(),
+            root: None,
         });
     });
 }
@@ -329,9 +327,16 @@ pub fn has_mouse_capture(id: ComponentId) -> bool {
 
 /// `Window::removeGui`'s `if (mMouseCapture == gui) mMouseCapture =
 /// nullptr`.
+///
+/// Batocera bug fixed (review W2-10): a capture held by a component of
+/// the removed GUI (a list in a menu) was kept on a deleted component;
+/// it ends with its GUI.
 pub fn on_gui_removed(id: ComponentId) {
     with(|s| {
-        if s.capture.as_ref().is_some_and(|c| c.id == id) {
+        if s.capture
+            .as_ref()
+            .is_some_and(|c| c.id == id || c.root == Some(id))
+        {
             s.capture = None;
         }
     });
@@ -448,9 +453,14 @@ fn adopt_capture(id: ComponentId, chain: &dyn Fn() -> Vec<Weak<RefCell<dyn GuiCo
     });
     if needs {
         let chain = chain();
+        let root = chain
+            .last()
+            .and_then(Weak::upgrade)
+            .and_then(|c| c.try_borrow().ok().map(|c| c.id()));
         with(|s| {
             if let Some(c) = s.capture.as_mut() {
                 c.chain = chain;
+                c.root = root;
             }
         });
     }
@@ -594,7 +604,8 @@ pub fn process_mouse_button(button: i32, down: bool, x: i32, y: i32) -> bool {
     } else {
         let hits = window_hit_test(point.0, point.1);
         let mut handled = false;
-        for i in hits.hit_indexes().into_iter().rev() {
+        for k in (0..hits.hits.len()).rev() {
+            let i = hits.hits[k];
             let c = hits.nodes[i].component.clone();
             if mouse_click(&c, &|| hits.chain(i), button, down, point.0, point.1) {
                 handled = true;
@@ -673,6 +684,9 @@ pub fn update(delta_time: i32) {
                 true
             } else {
                 s.cursor = CursorState::Shown(ms);
+                // (the main loop's earliest wake may have been an
+                // earlier move's: the next one is asked again)
+                power_saver::wake_in(CURSOR_HIDE_MS + 1 - ms);
                 false
             }
         }

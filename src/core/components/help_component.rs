@@ -310,7 +310,7 @@ impl GuiComponent for HelpComponent {
         hits: &mut crate::core::mouse::HitTest,
     ) -> bool {
         use crate::core::mouse::screen_rect;
-        self.hot_item = -1;
+        let old_hot = std::mem::replace(&mut self.hot_item, -1);
         let Some(grid) = self.grid.clone() else {
             self.base.mouse_over = false;
             return false;
@@ -344,6 +344,10 @@ impl GuiComponent for HelpComponent {
             }
             trans.translate(crate::core::math::Vec3::new(width, 0.0, 0.0));
             i += 4;
+        }
+        // (the Ctrl-M view marks the prompt under the pointer)
+        if self.hot_item != old_hot && crate::core::mouse::debug_mouse() {
+            hits.set_changed();
         }
         hit
     }

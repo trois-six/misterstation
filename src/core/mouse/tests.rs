@@ -494,3 +494,84 @@ fn clicks_under_the_screensaver_only_wake_it() {
     assert!(!window::is_sleeping());
     drop(input_manager::deinit());
 }
+
+#[test]
+fn the_pointer_asks_again_for_its_hide_wake() {
+    // review W2-10: the main loop keeps the earliest wake, an earlier
+    // move's; each update while the pointer shows asks for the next one
+    let _lock = crate::core::test_lock::lock();
+    reset_for_test();
+    process_mouse_move(3, 4, false);
+    power_saver::clear_wake_for_test();
+    update(1000);
+    let left = power_saver::wake_in_ms_for_test().expect("a wake is asked");
+    assert!((3900..=4001).contains(&left), "{left}");
+    power_saver::clear_wake_for_test();
+}
+
+#[test]
+fn the_wheel_under_the_screensaver_only_wakes() {
+    let _home = TempHome::new();
+    reset_for_test();
+    let log = Log::default();
+    let mut gui = Probe::new("gui", &log, (0.0, 0.0), (640.0, 480.0));
+    gui.wheel = true;
+    window::push_gui(gui_component::as_ref(&probe(gui)));
+    process_mouse_move(5, 5, false);
+    take(&log);
+    crate::core::window::with(|w| w.sleeping = true);
+    input_manager::parse_event(&Event::MouseWheel { y: -1 });
+    assert!(!window::is_sleeping());
+    assert!(take(&log).is_empty(), "no scroll of the hidden GUI");
+    input_manager::parse_event(&Event::MouseWheel { y: -1 });
+    assert_eq!(take(&log), ["gui wheel -1"]);
+}
+
+#[test]
+fn a_capture_ends_with_the_gui_of_its_component() {
+    // review W2-10: a list of a menu held the capture after the menu went
+    let _lock = crate::core::test_lock::lock();
+    reset_for_test();
+    let log = Log::default();
+    let gui = probe(Probe::new("menu", &log, (0.0, 0.0), (640.0, 480.0)));
+    let mut list = Probe::new("list", &log, (0.0, 0.0), (100.0, 100.0));
+    list.click = Some(true);
+    list.captures = true;
+    let list = probe(list);
+    gui.borrow_mut()
+        .base_mut()
+        .add_child(gui_component::as_ref(&list));
+    window::push_gui(gui_component::as_ref(&gui));
+    assert!(press(10, 10));
+    let list_id = list.borrow().id();
+    assert!(has_mouse_capture(list_id));
+    window::remove_gui(gui.borrow().id());
+    assert!(!has_mouse_capture(list_id));
+}
+
+#[test]
+fn a_light_gun_moves_the_pointer_past_its_tolerance() {
+    use crate::core::gun_manager::{GunData, send_inputs};
+    let _home = TempHome::new();
+    reset_for_test();
+    let old = GunData {
+        x: 0.5,
+        y: 0.5,
+        ..GunData::default()
+    };
+    // within `GunMoveTolerence` (2.5 % of the screen): nothing
+    let near = GunData { x: 0.51, ..old };
+    send_inputs(&old, &near);
+    update(0);
+    assert_eq!(last_mouse_point(), (0, 0));
+    // past it: the pointer moves there, hovering, not shown (a touch)
+    let far = GunData { x: 0.75, ..old };
+    send_inputs(&old, &far);
+    update(0);
+    let (w, h) = window_size();
+    assert_eq!(
+        last_mouse_point(),
+        ((0.75 * w as f32) as i32, (0.5 * h as f32) as i32)
+    );
+    assert!(!is_cursor_shown());
+}

@@ -1107,6 +1107,25 @@ pub fn start_screen_saver(system: Option<SystemDataRef>) {
     }
 }
 
+/// [`super::wake_from_pointer`]: `Window::input`'s wake-up and
+/// screensaver end, for the wheel.
+pub(super) fn wake_from_pointer() -> bool {
+    if with(|w| w.sleeping) {
+        with(|w| {
+            w.sleeping = false;
+            w.time_since_last_input = 0;
+        });
+        on_wake();
+        return true;
+    }
+    if with(|w| w.render_screen_saver) {
+        with(|w| w.time_since_last_input = 0);
+        cancel_screen_saver();
+        return true;
+    }
+    false
+}
+
 /// `Window::cancelScreenSaver`.
 pub fn cancel_screen_saver() -> bool {
     let Some(ss) = screen_saver() else {

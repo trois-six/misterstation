@@ -380,6 +380,18 @@ pub fn is_sleeping() -> bool {
     with(|w| w.sleeping)
 }
 
+/// A pointer event that is no input (the wheel) while the screensaver or
+/// the sleeping screen hides the GUIs: it wakes the screen or ends the
+/// screensaver, as any input, and goes no further (review W2-10: the
+/// wheel scrolled the hidden list). False when nothing hid the GUIs.
+pub fn wake_from_pointer() -> bool {
+    let woke = window_impl::wake_from_pointer();
+    if woke {
+        flush_deferred();
+    }
+    woke
+}
+
 /// Whether the screensaver covers the screen (`mRenderScreenSaver`).
 pub fn is_screen_saver_shown() -> bool {
     with(|w| w.render_screen_saver)

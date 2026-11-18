@@ -167,7 +167,8 @@ impl SystemView {
         let action = match label.as_str() {
             "select" => "launch",
             "netplay" => "netplay",
-            "random" => "random",
+            // (Batocera's X RANDOM prompt has no action, its Y RANDOM one has)
+            "random" if button == "y" => "random",
             "navigation bar" => "navigationbar",
             l if l.contains(tr("search")) || l == "search" => "search",
             _ => return false,
