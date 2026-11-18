@@ -86,6 +86,36 @@ unsafe fn call(fd: impl AsFd, request: u32, arg: usize) -> io::Result<libc::c_in
     }
 }
 
+/// The memory an `ioctl` argument points to.
+enum Mem<'a> {
+    /// Read by the kernel only.
+    In(&'a [u8]),
+    /// Read and/or written by the kernel.
+    InOut(&'a mut [u8]),
+}
+
+/// `ioctl(fd, request, arg)` passing the address of `arg`'s bytes, where
+/// the kernel reads (and for [`Mem::InOut`] writes) at most their length.
+/// Its callers check that: the size the request encodes (asserted here
+/// too), or for the old requests that encode none, the size their caller
+/// states ([`legacy`]).
+fn mem(fd: impl AsFd, request: u32, arg: Mem<'_>) -> io::Result<libc::c_int> {
+    let (addr, len) = match arg {
+        Mem::In(b) => (b.as_ptr() as usize, b.len()),
+        Mem::InOut(b) => (b.as_mut_ptr() as usize, b.len()),
+    };
+    assert!(
+        dir(request) == IOC_NONE || size(request) <= len,
+        "ioctl {request:#x} uses more than {len} bytes"
+    );
+    // SAFETY: `addr` is valid for reads of `len` bytes, all initialized,
+    // and for `Mem::InOut` for writes of them as plain bytes; the kernel
+    // uses at most `len` of them (above, or the stated size of a legacy
+    // request) and writes only through a `Mem::InOut` (the callers pass
+    // `Mem::In` for `_IOW` requests alone).
+    unsafe { call(fd, request, addr) }
+}
+
 /// `ioctl(fd, request, arg)` for an `_IOR` request: the kernel writes a
 /// `T`. Panics when the request does not encode a read of `T`'s size.
 pub(super) fn read<T: Pod>(fd: impl AsFd, request: u32, arg: &mut T) -> io::Result<libc::c_int> {
@@ -94,9 +124,8 @@ pub(super) fn read<T: Pod>(fd: impl AsFd, request: u32, arg: &mut T) -> io::Resu
         "ioctl {request:#x} does not read a {}-byte value",
         size_of::<T>()
     );
-    // SAFETY: `arg` is valid for writes of `size_of::<T>()` bytes, the
-    // size the request encodes, and any bytes are a valid `T`.
-    unsafe { call(fd, request, std::ptr::from_mut(arg) as usize) }
+    // any bytes are a valid `T`
+    mem(fd, request, Mem::InOut(bytemuck::bytes_of_mut(arg)))
 }
 
 /// `ioctl(fd, request, arg)` for an `_IOW` request: the kernel reads a
@@ -107,10 +136,8 @@ pub(super) fn write<T: Pod>(fd: impl AsFd, request: u32, arg: &T) -> io::Result<
         "ioctl {request:#x} does not write a {}-byte value",
         size_of::<T>()
     );
-    // SAFETY: `arg` is valid for reads of `size_of::<T>()` bytes, the size
-    // the request encodes, all initialized (`Pod` has no padding); the
-    // kernel does not write.
-    unsafe { call(fd, request, std::ptr::from_ref(arg) as usize) }
+    // all initialized (`Pod` has no padding); the kernel does not write
+    mem(fd, request, Mem::In(bytemuck::bytes_of(arg)))
 }
 
 /// `ioctl(fd, request, arg)` for an `_IOWR` request: the kernel reads and
@@ -125,8 +152,7 @@ pub(super) fn read_write<T: Pod>(
         "ioctl {request:#x} does not read and write a {}-byte value",
         size_of::<T>()
     );
-    // SAFETY: as for `read` and `write`.
-    unsafe { call(fd, request, std::ptr::from_mut(arg) as usize) }
+    mem(fd, request, Mem::InOut(bytemuck::bytes_of_mut(arg)))
 }
 
 /// `ioctl(fd, request, buf)` for an `_IOR` request whose size is the
@@ -138,8 +164,7 @@ pub(super) fn read_bytes(fd: impl AsFd, request: u32, buf: &mut [u8]) -> io::Res
         "ioctl {request:#x} reads more than {} bytes",
         buf.len()
     );
-    // SAFETY: `buf` is valid for writes of at least the encoded size.
-    unsafe { call(fd, request, buf.as_mut_ptr() as usize) }
+    mem(fd, request, Mem::InOut(buf))
 }
 
 /// `ioctl(fd, request, arg)` for an old request that encodes neither
@@ -155,9 +180,9 @@ pub(super) fn legacy<T: Pod>(
         kernel_size <= size_of::<T>(),
         "ioctl {request:#x}: argument too small"
     );
-    // SAFETY: `arg` is valid for reads and writes of the `kernel_size`
-    // bytes the kernel uses, all initialized; any bytes are a valid `T`.
-    unsafe { call(fd, request, std::ptr::from_mut(arg) as usize) }
+    // the kernel uses the first `kernel_size` bytes; any bytes are a
+    // valid `T`
+    mem(fd, request, Mem::InOut(bytemuck::bytes_of_mut(arg)))
 }
 
 /// `ioctl(fd, request, value)` for a request that takes an integer by
@@ -187,14 +212,15 @@ pub enum ValueRequest {
     HciDevUp = iow(b'H', 201, size_of::<libc::c_int>()),
     /// `HCIDEVDOWN`: a Bluetooth controller's index.
     HciDevDown = iow(b'H', 202, size_of::<libc::c_int>()),
+    /// `LOOP_SET_FD`: a descriptor the loop device reads (see
+    /// [`loop_set_fd`]).
+    LoopSetFd = 0x4C00,
 }
 
 /// `LOOP_SET_FD`: makes the loop device `dev` read `file`.
 pub fn loop_set_fd(dev: impl AsFd, file: impl AsFd) -> io::Result<()> {
-    let file = file.as_fd().as_raw_fd();
-    // SAFETY: LOOP_SET_FD takes a descriptor by value; `file` is borrowed,
-    // so it stays open during the call.
-    unsafe { call(dev, 0x4C00, file as usize) }.map(|_| ())
+    // `file` is borrowed, so it stays open during the call
+    value(dev, ValueRequest::LoopSetFd, file.as_fd().as_raw_fd()).map(|_| ())
 }
 
 /// `ioctl(fd, request, NULL)` for a request without argument
