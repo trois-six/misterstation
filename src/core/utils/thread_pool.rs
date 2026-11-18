@@ -186,7 +186,7 @@ impl Drop for ThreadPool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
     #[test]
     fn runs_all_items() {
@@ -206,16 +206,30 @@ mod tests {
     fn wait_with_calls_back_and_survives_panics() {
         let pool = ThreadPool::new();
         let counter = Arc::new(AtomicUsize::new(0));
+        // the items finish only once the callback ran, so that a slow
+        // machine (qemu under load) cannot finish them before `wait_with`
+        // starts, when ES's loop calls back nothing
+        let called = Arc::new(AtomicBool::new(false));
         pool.queue_work_item(Box::new(|| panic!("ignored like ES's catch(...)")));
         for _ in 0..3 {
             let counter = counter.clone();
+            let called = called.clone();
             pool.queue_work_item(Box::new(move || {
-                std::thread::sleep(Duration::from_millis(20));
+                let deadline = std::time::Instant::now() + Duration::from_secs(30);
+                while !called.load(Ordering::SeqCst) && std::time::Instant::now() < deadline {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
                 counter.fetch_add(1, Ordering::SeqCst);
             }));
         }
         let mut calls = 0;
-        pool.wait_with(&mut || calls += 1, 5);
+        pool.wait_with(
+            &mut || {
+                calls += 1;
+                called.store(true, Ordering::SeqCst);
+            },
+            5,
+        );
         assert_eq!(counter.load(Ordering::SeqCst), 3);
         assert!(calls >= 1);
     }
