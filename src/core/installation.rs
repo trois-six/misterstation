@@ -147,9 +147,16 @@ pub fn batocera_launch_command(
         None => ("/dev/null".to_owned(), "/dev/null".to_owned()),
     };
     // getting the output when in a pipe is not easy (Batocera's comment):
-    // the status goes through file descriptor 3
+    // the status goes through file descriptor 3.
+    // Batocera bug fixed (SEC-7): Batocera writes `((((<command>`, which
+    // bash reads as a possible arithmetic command (`((`), scanning to the
+    // matching `)` without knowing comments or quotes: a comment's `))))`
+    // made the text arithmetic, where a value's `$( )` ran, and a quote or
+    // a trailing comment in the command broke the line. The groups are
+    // spaced, and the command stands on lines of its own, in a group of
+    // its own (its comment ends at its line).
     format!(
-        "(((({exports}{command} 2> {stderr} ; echo $? >&3) | head -300 > {stdout}) 3>&1) | (read xs; exit $xs))"
+        "( ( ( ( (\n{exports}{command}\n) 2> {stderr} ; echo $? >&3) | head -300 > {stdout}) 3>&1) | (read xs; exit $xs))"
     )
 }
 
@@ -321,7 +328,7 @@ mod tests {
     fn launch_commands_are_batocera_s() {
         assert_eq!(
             batocera_launch_command("emulatorlauncher -rom 'a b.zip'", &[], None),
-            "((((emulatorlauncher -rom 'a b.zip' 2> /dev/null ; echo $? >&3) | head -300 > /dev/null) 3>&1) | (read xs; exit $xs))"
+            "( ( ( ( (\nemulatorlauncher -rom 'a b.zip'\n) 2> /dev/null ; echo $? >&3) | head -300 > /dev/null) 3>&1) | (read xs; exit $xs))"
         );
         assert_eq!(
             batocera_launch_command(
@@ -329,8 +336,33 @@ mod tests {
                 &[("SWAYSOCK", "/var/run/sway-ipc.0.sock".to_owned())],
                 Some("/userdata/system/logs")
             ),
-            "((((export SWAYSOCK='/var/run/sway-ipc.0.sock'; run 2> '/userdata/system/logs/es_launch_stderr.log' ; echo $? >&3) | head -300 > '/userdata/system/logs/es_launch_stdout.log') 3>&1) | (read xs; exit $xs))"
+            "( ( ( ( (\nexport SWAYSOCK='/var/run/sway-ipc.0.sock'; run\n) 2> '/userdata/system/logs/es_launch_stderr.log' ; echo $? >&3) | head -300 > '/userdata/system/logs/es_launch_stdout.log') 3>&1) | (read xs; exit $xs))"
         );
+        // a comment's parentheses or quote no longer reach bash's `((`
+        // reading, nor end the wrapper (all three shells)
+        let dir = tempfile::tempdir().unwrap();
+        for command in [
+            "true '$(touch ran)' # :-))))\ntrue",
+            "true # it's\ntrue '))))\n'",
+            "true # a trailing comment",
+        ] {
+            for shell in ["sh", "bash", "busybox"] {
+                let mut c = std::process::Command::new(shell);
+                if shell == "busybox" {
+                    c.arg("sh");
+                }
+                let Ok(out) = c
+                    .arg("-c")
+                    .arg(batocera_launch_command(command, &[], None))
+                    .current_dir(dir.path())
+                    .output()
+                else {
+                    continue;
+                };
+                assert!(out.status.success(), "{shell} {command:?}");
+                assert!(!dir.path().join("ran").exists(), "{shell} {command:?}");
+            }
+        }
         // the exit status goes through
         let status = crate::core::platform::run_system_command(&batocera_launch_command(
             "echo out; sh -c 'exit 3'",
