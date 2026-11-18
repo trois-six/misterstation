@@ -362,31 +362,7 @@ fn the_wheel_goes_to_the_deepest_component_using_it() {
     assert_eq!(take(&log), ["grid wheel 1"]);
 }
 
-/// No device: the window draws the pointer.
-struct NoDevices;
-
-impl EventSource for NoDevices {
-    fn poll_event(&mut self) -> Option<Event> {
-        None
-    }
-    fn wait_event_timeout(&mut self, _timeout_ms: i32) -> Option<Event> {
-        None
-    }
-    fn num_joysticks(&mut self) -> i32 {
-        0
-    }
-    fn open_joystick(&mut self, _device_index: i32) -> Option<JoystickInfo> {
-        None
-    }
-    fn close_joystick(&mut self, _id: JoystickId) {}
-    fn joystick_axis(&mut self, _id: JoystickId, _axis: i32) -> i16 {
-        0
-    }
-    fn mod_state(&mut self) -> u16 {
-        0
-    }
-    fn set_text_input(&mut self, _enabled: bool) {}
-}
+use super::test_util::NoDevices;
 
 #[test]
 fn a_button_nobody_takes_is_an_input_of_the_mouse_configuration() {
