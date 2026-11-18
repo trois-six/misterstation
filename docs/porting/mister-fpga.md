@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board test and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:31:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:40:29Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -285,7 +285,8 @@ copies into the uncached mapping stay aligned), Y then U then V.
   on the screen changes, the player does this from its update
   (`VideoPlayer::needs_frame`): the picture goes to the core placed
   where the last rendered frame drew the video
-  (`Compositor::publish_unrendered`), and no frame is asked for, so
+  (`Compositor::publish_unrendered`, which writes nothing once the
+  compositor was released), and no frame is asked for, so
   frame elision skips the frames that would only record and compare an
   unchanged display list (PERF-7). A fade, subtitles, the end of the
   media, a picture back on the software path, or the last frame not

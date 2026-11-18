@@ -444,3 +444,47 @@ fn pictures_shrunk_more_than_the_core_can_are_copied_at_the_drawn_size() {
     assert!(c.claim_video(5));
     assert_eq!(c.picture_size(5, 640, 480), Some((320, 232)));
 }
+
+/// Between rendered frames, a new picture is published where the last
+/// frame placed the video; never for another owner, before a frame placed
+/// it, or through a released compositor.
+#[test]
+fn pictures_between_frames_go_where_the_last_frame_placed_the_video() {
+    let (tmp, mut file) = dev_mem();
+    put(&mut file, abi::STAT_ADDR, &status(1, 0));
+    let c = Arc::new(detect(tmp.path(), &mut file, true).unwrap());
+    lock(&c.state).video.display = Some(display());
+    assert!(c.claim_video(7));
+    let pic = picture(320, 240);
+    c.show(7, c.acquire_slot(7).unwrap(), pic);
+    // no frame placed it yet
+    assert!(!c.publish_unrendered(7));
+    // a rendered frame places it (`frame_end`'s steps)
+    c.place(7, whole([0.0, 0.0, 480.0, 270.0]));
+    {
+        let mut st = lock(&c.state);
+        c.publish_locked(&mut st);
+        st.video.last_placement = st.video.placement.take().zip(st.video.owner);
+    }
+    let placed = table(&mut file).0;
+    assert!(placed.video.enable);
+    // the next picture, no frame rendered: same place, new buffer
+    let b = c.acquire_slot(7).unwrap();
+    let ib = b.index;
+    c.show(7, b, pic);
+    assert!(!c.publish_unrendered(8), "another owner");
+    assert!(c.publish_unrendered(7));
+    let d = table(&mut file).0;
+    assert_eq!(d.video.base_y, RING_ADDR + ib as u32 * SLOT_BYTES);
+    assert_eq!(
+        (d.video.dst_w, d.video.dst_h),
+        (placed.video.dst_w, placed.video.dst_h)
+    );
+    assert!(lock(&c.state).video.placement.is_none(), "between frames");
+    // released (a core loaded meanwhile): nothing written any more
+    c.deactivate();
+    let off = table(&mut file).0;
+    assert_eq!(off.flags, 0);
+    assert!(!c.publish_unrendered(7));
+    assert_eq!(table(&mut file).0, off);
+}

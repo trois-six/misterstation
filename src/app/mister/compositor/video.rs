@@ -574,9 +574,14 @@ impl Compositor {
     /// MiSTerStation (frame elision): publishes `owner`'s picture shown
     /// between two rendered frames (the UI frame unchanged, so not
     /// rendered), placed where the last rendered frame drew the video.
-    /// False when that frame did not draw it for `owner`: a frame must be
-    /// rendered to place it.
+    /// False when that frame did not draw it for `owner`, or once the
+    /// compositor was released: a frame must be rendered.
     pub fn publish_unrendered(&self, owner: u64) -> bool {
+        // (a released compositor writes no table: its mapping may be a
+        // core that is gone)
+        if !self.active.load(Ordering::Acquire) {
+            return false;
+        }
         let mut st = lock(&self.state);
         let Some((p, _)) = st.video.last_placement.filter(|&(_, o)| o == owner) else {
             return false;
