@@ -467,3 +467,91 @@ fn pdf_pages_render_in_memory() {
     let zoomed = doc.render(0, 0, 0, true).unwrap();
     assert!(zoomed.width > 100);
 }
+
+/// Batocera's mouse in the viewer (I8): the wheel and a drag across half
+/// the screen turn pages, a short drag does not, a click without a drag
+/// zooms; in the zoom, the wheel zooms by a tenth, a drag pans, the L / R
+/// / BACK prompts act.
+#[test]
+fn the_mouse_turns_pages_zooms_and_pans() {
+    use crate::app::guis::gui_settings::test_util::{top_is, with_top};
+    use crate::core::mouse::test_util as mouse;
+    let _env = setup();
+    mouse::init();
+    let dir = tempfile::tempdir().unwrap();
+    let images: Vec<String> = (0..3)
+        .map(|i| {
+            let p = dir.path().join(format!("{i}.png"));
+            fs::write(&p, png(8, 4, [i * 50, 0, 0, 255])).unwrap();
+            p.to_str().unwrap().to_owned()
+        })
+        .collect();
+    let before = window::get_gui_stack_size();
+    show_images(&images);
+    window::update(400);
+    let cursor = || with_top(|v: &GuiImageViewer| v.cursor());
+
+    // the wheel: a page per notch (down is the next one)
+    mouse::move_to(640, 360);
+    mouse::wheel(-1);
+    assert_eq!(cursor(), 1);
+    mouse::wheel(1);
+    assert_eq!(cursor(), 0);
+
+    // a drag across half the screen (1280 / 2) turns a page; a shorter
+    // one does not, and neither is a click
+    mouse::drag((1000, 360), (300, 360), 7);
+    assert_eq!(cursor(), 1);
+    mouse::drag((300, 360), (1000, 360), 7);
+    assert_eq!(cursor(), 0);
+    mouse::drag((700, 360), (500, 360), 4);
+    assert_eq!(cursor(), 0);
+    assert_eq!(window::get_gui_stack_size(), before + 1);
+
+    // a click without a drag zooms
+    mouse::click(640, 360);
+    assert!(top_is::<ZoomableImage>());
+    window::update(16);
+    window::update(400);
+    let scale = || with_top(|z: &ZoomableImage| z.image.get_scale());
+    let origin = || with_top(|z: &ZoomableImage| z.image.get_origin());
+
+    // the wheel zooms by a tenth of the picture's size per notch
+    let s0 = scale();
+    mouse::wheel(1);
+    assert!((scale() - (s0 + 0.1)).abs() < 1e-4);
+    mouse::wheel(-2);
+    assert!((scale() - (s0 - 0.1)).abs() < 1e-4);
+
+    // a drag pans: the origin moves against the pointer, by the
+    // picture's scaled size
+    let o0 = origin();
+    let (size, s) = with_top(|z: &ZoomableImage| (z.image.get_size(), z.image.get_scale()));
+    mouse::drag((640, 360), (600, 340), 2);
+    let o1 = origin();
+    assert!((o1.x - (o0.x + 40.0 / (size.x * s))).abs() < 1e-4);
+    assert!((o1.y - (o0.y + 20.0 / (size.y * s))).abs() < 1e-4);
+    // released: moves no longer pan
+    mouse::move_to(100, 100);
+    assert_eq!(origin(), o1);
+
+    // the prompts: R zooms in, L zooms out, BACK closes
+    let prompt = |button: &str| {
+        let top = window::peek_gui().unwrap();
+        let acted = top.borrow_mut().help_prompt_action(button);
+        window::flush_deferred();
+        acted
+    };
+    let s1 = scale();
+    assert!(prompt("r"));
+    assert!((scale() - (s1 + 0.1)).abs() < 1e-4);
+    assert!(prompt("l"));
+    assert!((scale() - s1).abs() < 1e-4);
+    assert!(!prompt("x"));
+    assert!(prompt(crate::core::input_config::button_back()));
+    assert!(top_is::<GuiImageViewer>());
+    // the viewer's BACK closes it
+    assert!(prompt(crate::core::input_config::button_back()));
+    assert_eq!(window::get_gui_stack_size(), before);
+    mouse::deinit();
+}
