@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T14:46:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T17:14:28Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -379,6 +379,17 @@ the session (`app::mister::game_drives`).
   machine delays threads and fake daemons: a test waiting for another
   thread, a socket or a child uses `test_support::wait_until(WAIT, ..)`
   (a 30 s deadline, polled every 2 ms), never a number of tries.
+  A program a test writes and then runs (a script, a fake tool) is
+  written with `test_support::write_program`: the copy of a descriptor
+  the test opened for writing makes an `exec` of the file fail with
+  `ETXTBSY` (the shell's exit code 126) until the other test's child
+  execs; the helper writes the file from a child process, so no
+  descriptor open for writing is left when it returns.
+* A check of a duration or of an algorithm's cost bounds it by the wall
+  time the test measured around the operation, or counts the work (the
+  subtitle parser's linearity test counts the bytes its searches read),
+  rather than by a fixed time limit that a loaded machine or qemu
+  exceeds.
 * New process-wide state gets the same treatment: `assert_held` in its
   writers, `assert_read` in its readers when tests depend on its value,
   and a snapshot in `src/core/test_lock.rs`.
@@ -436,6 +447,8 @@ modules of their area (components, GUIs, views, scrapers).
 * `pump_until(done)`: updates the window until `done` (20 s timeout);
   `run_posted_until(done)`: runs the functions posted to the UI thread
   until `done` (30 s), for background runs.
+* `write_program(path, contents, mode)`: a script or fake tool the test
+  runs, written by a child process (see "Tests and global state").
 
 Accessors and helpers that only the unit tests use (read accessors of
 private state, test constructors, oracles) are compiled only in test
