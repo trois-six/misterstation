@@ -45,9 +45,7 @@ pub(super) fn over(dst: &mut [u32], src: &[u32]) {
     let (dst, src) = {
         let body = n - n % LANES;
         if body > 0 {
-            // SAFETY: `dst` and `src` hold `n >= body` pixels and `body` is
-            // a multiple of 8, as `neon::over` requires.
-            unsafe { neon::over(dst.as_mut_ptr(), src.as_ptr(), body) };
+            neon::over(&mut dst[..body], &src[..body]);
         }
         (&mut dst[body..], &src[body..])
     };
@@ -70,9 +68,7 @@ pub(super) fn over_const(dst: &mut [u32], s: u32, a: u32) {
         let body = n - n % LANES;
         if body > 0 {
             let k = |shift: u32| mul255((s >> shift) & 0xFF, a);
-            // SAFETY: `dst` holds `n >= body` pixels and `body` is a
-            // multiple of 8.
-            unsafe { neon::over_const(dst.as_mut_ptr(), body, [k(0), k(8), k(16)], 255 - a) };
+            neon::over_const(&mut dst[..body], [k(0), k(8), k(16)], 255 - a);
         }
         &mut dst[body..]
     };
@@ -97,9 +93,7 @@ pub(super) fn tint(buf: &mut [u32], k: u32) {
         let body = n - n % LANES;
         if body > 0 {
             let kb = k.to_le_bytes().map(u32::from);
-            // SAFETY: `buf` holds `n >= body` pixels and `body` is a
-            // multiple of 8.
-            unsafe { neon::tint(buf.as_mut_ptr(), body, kb) };
+            neon::tint(&mut buf[..body], kb);
         }
         &mut buf[body..]
     };
@@ -177,14 +171,14 @@ mod neon {
 
     /// The blend of `n` pixels of `src` over `dst`.
     ///
-    /// # Safety
-    ///
-    /// `dst` and `src` are valid for `n` pixels (reads; writes of `dst`),
-    /// `n` is a non-zero multiple of 8; they don't overlap unless equal.
-    pub(super) unsafe fn over(dst: *mut u32, src: *const u32, n: usize) {
-        // SAFETY: the loop reads and writes `n` pixels from each pointer,
-        // 8 at a time (the caller's contract); only the listed NEON
-        // registers are written.
+    /// Panics unless both hold the same non-zero multiple of 8 pixels.
+    pub(super) fn over(dst: &mut [u32], src: &[u32]) {
+        let n = dst.len();
+        assert!(n == src.len() && n > 0 && n.is_multiple_of(8));
+        let (dst, src) = (dst.as_mut_ptr(), src.as_ptr());
+        // SAFETY: the loop reads and writes `n` pixels from each slice
+        // (checked above), 8 at a time; `&mut` and `&` slices don't
+        // overlap; only the listed NEON registers are written.
         unsafe {
             asm!(
                 "1:",
@@ -231,14 +225,13 @@ mod neon {
     /// the source's channels already multiplied by its alpha, blue first),
     /// opaque.
     ///
-    /// # Safety
-    ///
-    /// `dst` is valid for reads and writes of `n` pixels, `n` a non-zero
-    /// multiple of 8.
-    pub(super) unsafe fn over_const(dst: *mut u32, n: usize, k: [u32; 3], ia: u32) {
-        // SAFETY: the loop reads and writes `n` pixels at `dst`, 8 at a
-        // time (the caller's contract); only the listed NEON registers are
-        // written.
+    /// Panics unless `dst` holds a non-zero multiple of 8 pixels.
+    pub(super) fn over_const(dst: &mut [u32], k: [u32; 3], ia: u32) {
+        let n = dst.len();
+        assert!(n > 0 && n.is_multiple_of(8));
+        let dst = dst.as_mut_ptr();
+        // SAFETY: the loop reads and writes `n` pixels at `dst` (checked
+        // above), 8 at a time; only the listed NEON registers are written.
         unsafe {
             asm!(
                 "vdup.8 d16, {kb}",
@@ -280,14 +273,13 @@ mod neon {
     /// Each byte of `n` pixels at `buf` multiplied by the same byte of `k`
     /// (blue, green, red, alpha), `mul255`.
     ///
-    /// # Safety
-    ///
-    /// `buf` is valid for reads and writes of `n` pixels, `n` a non-zero
-    /// multiple of 8.
-    pub(super) unsafe fn tint(buf: *mut u32, n: usize, k: [u32; 4]) {
-        // SAFETY: the loop reads and writes `n` pixels at `buf`, 8 at a
-        // time (the caller's contract); only the listed NEON registers are
-        // written.
+    /// Panics unless `buf` holds a non-zero multiple of 8 pixels.
+    pub(super) fn tint(buf: &mut [u32], k: [u32; 4]) {
+        let n = buf.len();
+        assert!(n > 0 && n.is_multiple_of(8));
+        let buf = buf.as_mut_ptr();
+        // SAFETY: the loop reads and writes `n` pixels at `buf` (checked
+        // above), 8 at a time; only the listed NEON registers are written.
         unsafe {
             asm!(
                 "vdup.8 d16, {kb}",
