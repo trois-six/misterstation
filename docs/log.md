@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-18
+* **Update**: wave 2 review fixes: [RetroAchievements notes](porting/batocera-retroachievements.md) (W2-1, W2-7: the menu shows Main_MiSTer's configuration and a close writes only what the user changed; trimmed keys, line breaks refused, CRLF kept), [web API notes](porting/batocera-web-api.md) (W2-8: the NFC write's quoting listed among the Batocera bugs fixed), [overlay notes](porting/batocera-overlays.md) (W2-9: the `power_supply` reports kept while a pad charges).
 * **Update**: [architecture](ARCHITECTURE.md) "Unsafe policy": the unsafe surface is kept as small as possible (safe alternatives first, measured speed-ups only, the amount only goes down), the owner's rule, also in CLAUDE.md.
 
 ## 2026-11-16

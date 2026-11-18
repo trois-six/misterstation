@@ -1156,6 +1156,8 @@ pub fn nfc_is_available() -> bool {
 /// did. The service's own on-connect scripts launch the game when the
 /// tag is read later.
 pub fn nfc_write(game: &str) -> bool {
+    // Batocera bug fixed: the path went between double quotes, so `$()`,
+    // backquotes or a `"` in a game's file name ran or broke the command
     execute_script(&format!("batocera-nfc --write {}", shell_quote(game)))
 }
 

@@ -4,7 +4,7 @@ title: Batocera web API and Zaparoo
 description: How MiSTerStation adds Batocera's web services (HTTP API on port 1234, web page, public access switch) behind the owner's access rules, with a std-only one-thread server, and Batocera's Zaparoo NFC tag writing, with their costs and the differences from Batocera.
 tags: [batocera, web-api, http, services, zaparoo, nfc, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:35:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:31:34Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -267,6 +267,10 @@ service's `on-nfc-connect` scripts launch the game when the tag is read
 
 ## Batocera bugs fixed
 
+* NFC tag writing (`ApiSystem::nfc_write`): the game's path went into
+  `batocera-nfc --write "<path>"` between double quotes, so `$()`,
+  backquotes or a `"` in a file name ran or broke the command; it is
+  quoted for the shell (`api_system::shell_quote`).
 * `/resources/../anything` read any file (path traversal).
 * `/systems/{s}/games/{id}/media/{type}` sent any file a media path
   named (a gamelist posted to `/addgames` could name `/etc/shadow` or
