@@ -1136,9 +1136,9 @@ mod tests {
     /// A fake espeak: logs its voice and its text, then writes a WAV
     /// header and the text's bytes as samples.
     fn fake_espeak(dir: &Path) -> PathBuf {
-        use std::os::unix::fs::PermissionsExt;
         let path = dir.join("espeak-ng");
-        std::fs::write(
+        // written by a child process (see `write_program`)
+        crate::test_support::write_program(
             &path,
             "#!/bin/sh\n\
              dir=$(dirname \"$0\")\n\
@@ -1147,9 +1147,8 @@ mod tests {
              echo \"say $text\" >> \"$dir/log\"\n\
              printf 'RIFF0000WAVEfmt 00000000000000000000data0000'\n\
              printf '%s' \"$text\"\n",
-        )
-        .unwrap();
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+            0o755,
+        );
         path
     }
 

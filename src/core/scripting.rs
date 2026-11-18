@@ -541,6 +541,7 @@ impl Watcher {
 mod tests {
     use super::*;
     use crate::core::utils::file_system_util::{set_home_path, test_home_lock};
+    use crate::test_support::write_program;
     use std::cell::RefCell;
     use std::os::unix::fs::PermissionsExt;
 
@@ -550,9 +551,10 @@ mod tests {
         pub(super) static RUN_DIR: RefCell<String> = const { RefCell::new(String::new()) };
     }
 
+    /// An executable script (written by a child process, see
+    /// `write_program`).
     fn script(path: &str, body: &str) {
-        std::fs::write(path, format!("#!/bin/sh\n{body}\n")).unwrap();
-        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        write_program(path, &format!("#!/bin/sh\n{body}\n"), 0o755);
     }
 
     /// A temporary home with `~/.emulationstation`; returns its path.
@@ -803,11 +805,11 @@ mod tests {
         // a script folder created afterwards is seen at the next event
         let scripts = format!("{home}/.emulationstation/scripts/game-end");
         std::fs::create_dir_all(&scripts).unwrap();
-        std::fs::write(
+        write_program(
             format!("{scripts}/a"),
-            format!("#!/bin/sh\necho a >> {out}\n"),
-        )
-        .unwrap();
+            &format!("#!/bin/sh\necho a >> {out}\n"),
+            0o644,
+        );
         assert_eq!(fire_event("game-end", &[]), 0);
         assert!(!std::path::Path::new(&out).exists(), "not executable yet");
 

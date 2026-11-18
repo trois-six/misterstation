@@ -173,6 +173,30 @@ pub fn pump_until(done: impl Fn() -> bool) {
     }
 }
 
+/// Writes `contents` to `path` with permissions `mode`, for a program a
+/// test runs (a script, a fake tool). A child process writes it: a
+/// descriptor this process opened for writing would be copied into the
+/// children the parallel tests fork, until their `exec` closes it, and an
+/// `exec` of the file meanwhile fails with `ETXTBSY` (the shell reports
+/// "not executable", exit code 126). The child forks nothing while the
+/// file is open, and has ended when this returns: no descriptor open for
+/// writing is left anywhere.
+pub fn write_program(path: impl AsRef<Path>, contents: &str, mode: u32) {
+    let path = path.as_ref();
+    let status = std::process::Command::new("/bin/sh")
+        .args([
+            "-c",
+            "printf %s \"$2\" > \"$1\" && chmod \"$3\" \"$1\"",
+            "sh",
+        ])
+        .arg(path)
+        .arg(contents)
+        .arg(format!("{mode:o}"))
+        .status()
+        .unwrap();
+    assert!(status.success(), "{} not written: {status}", path.display());
+}
+
 /// The variable listing what the test environment must provide:
 /// comma-separated requirements of [`skip`] (`dbus`, `7z`, `cjk`, `gl`,
 /// `vulkan`, `glslc`, `libvlc`, `sdl-audio`), or `all`.
