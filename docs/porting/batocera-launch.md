@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:13:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:46:31Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -126,10 +126,10 @@ one pass (`expand_command`):
   commands; it is escaped for the quotes the template puts around it
   (security reviews S11 and SEC-7), see [the data model notes](app-data.md).
 * Bug fixed (SEC-7, the owner's decision of 2026-11-16 to close every
-  form): a value never runs as a command. Four review rounds found a
-  shell construct the escaping did not follow in each; the accepted
-  command line is now small enough to be read the same way by dash,
-  bash and busybox's `ash` (`file_data/shell_lexer.rs`, round 5).
+  form): a value never runs as a command. Review rounds found a shell
+  construct the escaping did not follow in each; the accepted command
+  line is now small enough to be read the same way by dash, bash and
+  busybox's `ash` (`file_data/shell_lexer.rs`, rounds 5 and 6).
 
   **The accepted grammar.** A `<command>` that holds a placeholder is
   read whole, every line, before and after the placeholders, and may only
@@ -140,15 +140,19 @@ one pass (`expand_command`):
   * `"..."`, holding no backquote, and no `\` but in `\"`, `\\`, `\$`
     and `` \` ``;
   * plain parameter references `$NAME` and `${NAME}` (letters, digits,
-    `_`), unquoted or inside `"..."`;
+    `_`), unquoted or inside `"..."`, not starting a word
+    (`--dir="$HOME/x"` is fine, `$HOME/x` and `"$HOME/x"` are not);
   * the operators `;`, `&`, `&&`, `||`, `|` and newlines;
-  * the redirections `<`, `>`, `>>`, `<>`, `>&N` and `N>&M`;
-  * `#` comments, from the start of a word to the end of the line.
+  * the redirections `<`, `>`, `>>`, `<>`, `>&N` and `N>&M`.
 
-  A placeholder stands as (part of) an unquoted word, inside `'...'` or
-  inside `"..."`: never right after a `$` or a `$NAME` (`"$%X%"`,
-  `$HOME%X%`; `${HOME}%X%` is fine), never after a `\`, never in a
-  comment.
+  No comment (round 6: Batocera's launch wrapper put the command after
+  `((((`, where bash read a comment's `))))` as the end of an arithmetic
+  command; the wrapper is fixed too, see below). A placeholder stands as
+  (part of) an unquoted word, inside `'...'` or inside `"..."`: never
+  right after a `$` or a `$NAME` (`"$%X%"`, `$HOME%X%`; `${HOME}%X%` is
+  fine), never after a `\`. Only `%OPTION:<key>%` with a key of at least
+  one character, no blank and no `%`, is a placeholder: `%OPTION: ...%`
+  is template text.
 
   **Refused** (the error `Launch command refused: it holds ...` is
   logged, the game is not launched; LAUNCH THIS GAME AT STARTUP stores
@@ -163,16 +167,23 @@ one pass (`expand_command`):
     continuation) anywhere;
   * here-documents and here-strings (`<<`, `<<-`, `<<<`), `&>`, `|&`,
     `>|`, `;;`, `!`, `[[ ]]`;
-  * the commands evaluating their arguments, as a word anywhere: `let`,
-    `declare`, `typeset`, `local`, `readonly`, `read`, `unset`,
-    `mapfile`, `readarray`, `getopts`, `eval`, `trap`, `alias`,
-    `compgen`, `complete`, `bind`, `fc`, `shopt`, `source`, `.`; a
-    placeholder in a `test` or `[` command or in the options of `printf`
-    or `wait`, their `-v` / `-p` options, and a `$` expansion there (a
-    value may reach them through a variable: `n=%X%; test -v "$n"`); an
-    array element assignment `name[...]=`; a command name built from a
-    `$` expansion
-    (`$EMU %ROM%`: write the path, or use `%EMULATOR%`, `%HOME%`);
+  * a comment;
+  * the commands evaluating their arguments: as a word anywhere `let`,
+    `declare`, `typeset`, `readonly`, `unset`, `mapfile`, `readarray`,
+    `getopts`, `eval`, `trap`, `compgen`, `complete`, `shopt`; as a
+    command's name (after `if`, `then`, `while`, `command -p`,
+    `time -p`, assignments... too) `read`, `local`, `alias`, `bind`,
+    `fc`, `source`, `.` (plain arguments elsewhere:
+    `find . -name %BASENAME%` works);
+  * a simple command holding a `test`, `[`, `printf` or `wait` word and
+    a placeholder or a `$` expansion, wherever they stand in it (a value
+    may reach them through a variable: `n=%X%; if [ -v "$n" ]`);
+  * `set` with an option (`set -x`, `set -o xtrace`), an assignment to
+    `PS1` to `PS4`, `ENV`, `BASH_ENV` or `PROMPT_COMMAND` (the shells
+    expand them as code);
+  * an array element `name[...` (bash evaluates its subscript), and a
+    word starting with a `$` expansion (`$EMU %ROM%`, `if $L ...`: write
+    the path, or use `%EMULATOR%`, `%HOME%`);
   * a placeholder in the places listed above, and an unterminated quote.
 
   **What to write instead**: anything the grammar does not hold goes in
@@ -180,6 +191,32 @@ one pass (`expand_command`):
   (`/opt/bin/launch.sh %ROM% "%GAMENAME%"`), where the script quotes
   them (`"$1"`) as it needs. A `<command>` without placeholders is not
   read: ES runs it as written, whatever it holds.
+
+  **The template's responsibility** (by design, not refused):
+  * a bare `%BASENAME%` or `%ROM_RAW%` is split into words at its spaces
+    (ES quirk kept): a ROM name then adds arguments to the program
+    (`find ./ -name %BASENAME%.srm -delete` with a ROM named
+    `x -o -exec touch ran ; -o -name y` runs `touch`); quote it
+    (`"%BASENAME%"`) wherever the program could act on extra arguments;
+  * a value given to another interpreter (`awk '...%X%...'`,
+    `sed "s/x/%X%/"`, `perl -e`, `python -c`, `xargs sh -c`, `sh -c`,
+    `su -c`, `ssh`): that interpreter reads it with its own rules;
+  * a placeholder as a command's name (`%GAMENAME% x`): the template
+    runs the value.
+
+  Batocera bug fixed (round 6): Batocera's launch wrapper starts with
+  `((((<command>`, which bash reads as a possible arithmetic command,
+  scanning to the matching `)` without knowing comments or quotes: a
+  comment's `))))` made the text arithmetic (a value's `$( )` ran there),
+  and a quote or a trailing comment broke every launch. The groups are
+  spaced and the command stands on lines of its own
+  (`installation::batocera_launch_command`).
+
+  The startup game's stored command was checked when it was stored and
+  holds the values' escapes (ES's backslashes in a bare `%ROM%`): at boot
+  it is only read for the quotes around `%CONTROLLERSCONFIG%`, not
+  checked again (round 5 refused it for a ROM holding a space or a
+  parenthesis).
 
   Each value is escaped for the context it is in:
   * `%GAMENAME%`, `%SYSTEMNAME%`: bare, double-quoted as Batocera's
@@ -226,10 +263,11 @@ one pass (`expand_command`):
   one (`ConfFile::set`): the file has no escape, so a game named
   `x<LF>global.bootgame.cmd=...` wrote the command run at the next start.
 
-  Not covered, the only non-goal: a template evaluating its own text
-  again through another shell (`sh -c "..."`, `su -c`, `ssh`; `eval`,
-  `trap` and `alias` are refused), where that shell reads the line with
-  other quotes. Tested through dash, bash and busybox's `ash`
+  Not covered, the only non-goal: a value given to another interpreter
+  (`sh -c "..."`, `su -c`, `ssh`, `awk`, `perl -e`...; `eval`, `trap`
+  and `alias` are refused), which reads it with its own rules (see "The
+  template's responsibility" above). Tested through dash, bash and
+  busybox's `ash`
   (`names_reach_the_command_verbatim`, `placeholders_know_their_quoting`,
   `later_placeholders_follow_the_quoting_values_leave`,
   `quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes`,
@@ -238,13 +276,14 @@ one pass (`expand_command`):
   `the_accepted_grammar_and_the_refused_forms`,
   `the_third_review_exploits_are_refused_or_escaped`,
   `the_startup_controllers_are_escaped_for_their_context`,
+  `the_startup_command_of_a_rom_with_spaces_launches_at_boot`,
   `shipped_templates_are_not_refused` (RetroPie's, Batocera's, MiSTer's
   and ES's `<command>` examples expand as before, but for ES's steam
   example, refused), `no_template_lets_a_value_run_a_command`
   (26 templates x 26 values) and `the_review_harness_grid_runs_nothing`
-  (2 312 cases, `file_data/sec7_grid.txt`: the third and fourth reviews'
-  targeted cases and 600 templates of the fourth's grammar fuzzer), each
-  through every shell, no command run).
+  (2 869 cases, `file_data/sec7_grid.txt`: the third to fifth reviews'
+  targeted cases, 600 templates of the fourth's grammar fuzzer and 500
+  of the fifth's), each through every shell, no command run).
 * Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
   `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
   so `$( )` and `` ` `` (still expanded inside double quotes) and a
