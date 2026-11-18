@@ -24,7 +24,7 @@ pub(super) struct GridMouse {
     /// Milliseconds the press has been held, -1 for none.
     time_holding: i32,
     /// The entry of the tile under the pointer, -1 for none.
-    hot_entry: i32,
+    pub(super) hot_entry: i32,
     /// Batocera's `longMouseClick` listener.
     pub(super) long_click: Option<fn()>,
     /// `mPressedPoint`, the drag not turned into rows yet (pixels along
@@ -98,13 +98,18 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         trans.translate(Vec3::new(ox, oy, 0.0));
         let mut hot = -1;
         if hit {
+            // (a tile is placed by its center and drawn at the grid's
+            // tile size, as the render places them)
+            let half = self.tile_size / 2.0;
             for ti in 0..self.tiles.len() {
-                let tile = &mut self.tiles[ti];
+                let tile = &self.tiles[ti];
                 if !tile.is_visible() {
                     continue;
                 }
-                let tile_trans = trans * tile.get_transform();
-                if screen_rect(&tile_trans, tile.get_size()).contains(x, y) {
+                let p = tile.get_position();
+                let mut tile_trans = trans;
+                tile_trans.translate(Vec3::new(p.x - half.x, p.y - half.y, 0.0));
+                if screen_rect(&tile_trans, self.tile_size).contains(x, y) {
                     hot = self.entry_of_tile(ti as i32).unwrap_or(-1);
                     break;
                 }
