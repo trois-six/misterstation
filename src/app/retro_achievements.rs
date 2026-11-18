@@ -892,68 +892,213 @@ pub fn has_rcheevos_marker(path: &std::path::Path) -> bool {
     }
 }
 
-/// The text of the Main_MiSTer configuration `old` with the account
-/// (`Some((user name, password))`: RetroAchievements on; `None`: the
-/// account lines removed, which turns them off there) and the hardcore
-/// switch; every other line kept in its place.
-pub fn mister_config_text(old: &str, account: Option<(&str, &str)>, hardcore: bool) -> String {
-    // (one line per value: no line break may get in)
-    let clean = |v: &str| v.replace(['\r', '\n'], "");
-    let hardcore = if hardcore { "1" } else { "0" };
-    // name, value (`None`: removed), written
-    let mut values: [(&str, Option<String>, bool); 3] = [
-        ("username", account.map(|(u, _)| clean(u)), false),
-        ("password", account.map(|(_, p)| clean(p)), false),
-        ("hardcore", Some(hardcore.to_owned()), false),
-    ];
-    fn push(out: &mut String, name: &str, value: &str) {
-        out.push_str(name);
-        out.push('=');
-        out.push_str(value);
-        out.push('\n');
+/// The key of a configuration line (`key=value`, the key trimmed), `None`
+/// for a comment or a line without `=`.
+fn mister_config_key(line: &str) -> Option<&str> {
+    if line.starts_with('#') {
+        return None;
     }
-    let mut out = String::with_capacity(old.len() + 64);
-    for line in old.lines() {
-        let key = line
-            .split_once('=')
-            .filter(|_| !line.starts_with('#'))
-            .map(|(k, _)| k);
-        let slot = key.and_then(|k| values.iter_mut().find(|v| v.0.eq_ignore_ascii_case(k)));
-        match slot {
-            // the first line of a key takes the value, later ones go
-            Some((name, value, written)) => {
-                if let (false, Some(value)) = (*written, value.as_deref()) {
-                    push(&mut out, name, value);
-                }
-                *written = true;
-            }
-            None => {
-                out.push_str(line);
-                out.push('\n');
-            }
-        }
-    }
-    for (name, value, written) in &values {
-        if let (false, Some(value)) = (written, value) {
-            push(&mut out, name, value);
-        }
-    }
-    out
+    line.split_once('=').map(|(k, _)| k.trim())
 }
 
-/// Writes the account and the hardcore switch of the settings to the
-/// configuration of the Main_MiSTer `support` detected (RetroAchievements
-/// on: the user name and password; off: removed), when it changes; the
-/// file is replaced through a temporary file. Main_MiSTer reads it when a
-/// core loads.
-pub fn write_mister_config(support: &MisterUnlock, enabled: bool) {
-    let user = user_name();
-    let password = system_conf::get(PASSWORD);
-    let account = (enabled && !user.is_empty()).then_some((user.as_str(), password.as_str()));
-    let hardcore = system_conf::get_bool(UNLOCK_OPTIONS[0].0, false);
+/// What a Main_MiSTer configuration holds of the menu's values (`None`:
+/// no such line). As Main_MiSTer reads it: the last line of a key wins,
+/// the value's leading blanks skipped, `hardcore` a number.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MisterConfig {
+    pub username: Option<String>,
+    pub password: Option<String>,
+    pub hardcore: Option<bool>,
+}
+
+impl MisterConfig {
+    pub fn parse(text: &str) -> Self {
+        let mut config = Self::default();
+        for line in text.lines() {
+            let Some(key) = mister_config_key(line) else {
+                continue;
+            };
+            let value = line
+                .split_once('=')
+                .map_or("", |(_, v)| v.trim_start_matches([' ', '\t']));
+            if key.eq_ignore_ascii_case("username") {
+                config.username = Some(value.to_owned());
+            } else if key.eq_ignore_ascii_case("password") {
+                config.password = Some(value.to_owned());
+            } else if key.eq_ignore_ascii_case("hardcore") {
+                config.hardcore = Some(crate::core::utils::c_num::atoi(value) != 0);
+            }
+        }
+        config
+    }
+
+    /// RetroAchievements on there: a user name and a password.
+    pub fn has_account(&self) -> bool {
+        self.username.as_deref().is_some_and(|u| !u.is_empty())
+            && self.password.as_deref().is_some_and(|p| !p.is_empty())
+    }
+}
+
+/// The configuration of the Main_MiSTer `support` detected (empty when it
+/// does not exist yet).
+pub fn read_mister_config(support: &MisterUnlock) -> MisterConfig {
+    MisterConfig::parse(&std::fs::read_to_string(&support.config_path).unwrap_or_default())
+}
+
+/// The values RETROACHIEVEMENTS SETTINGS shows of Main_MiSTer's
+/// configuration.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct MisterMenuValues {
+    pub enabled: bool,
+    pub username: String,
+    pub password: String,
+    pub hardcore: bool,
+}
+
+impl MisterMenuValues {
+    /// The settings' values.
+    pub fn current() -> Self {
+        Self {
+            enabled: is_enabled(),
+            username: user_name(),
+            password: system_conf::get(PASSWORD),
+            hardcore: system_conf::get_bool(UNLOCK_OPTIONS[0].0, false),
+        }
+    }
+}
+
+/// The settings take what Main_MiSTer's configuration `file` holds (the
+/// menu then shows what Main_MiSTer uses): its account, when it has one
+/// (RetroAchievements then on), and its hardcore switch.
+pub fn seed_from_mister_config(file: &MisterConfig) {
+    if file.has_account() {
+        let set = |key: &str, value: &Option<String>| {
+            if let Some(value) = value
+                && system_conf::get(key) != *value
+            {
+                system_conf::set(key, value);
+            }
+        };
+        set(USERNAME, &file.username);
+        set(PASSWORD, &file.password);
+        if !is_enabled() {
+            system_conf::set_bool(ENABLED, true);
+        }
+    }
+    if let Some(hardcore) = file.hardcore
+        && system_conf::get_bool(UNLOCK_OPTIONS[0].0, false) != hardcore
+    {
+        system_conf::set_bool(UNLOCK_OPTIONS[0].0, hardcore);
+    }
+}
+
+/// The lines of Main_MiSTer's configuration `file` to change for the menu
+/// values `after`, shown as `before` (`Some`: set, `None`: removed): only
+/// what the user changed in the menu, or what the file lacks. Turned off
+/// in the menu, the account lines go (Main_MiSTer then earns nothing);
+/// left off, nothing is removed.
+pub fn mister_edits(
+    file: &MisterConfig,
+    before: &MisterMenuValues,
+    after: &MisterMenuValues,
+) -> Vec<(&'static str, Option<String>)> {
+    let mut edits = Vec::new();
+    if after.enabled && !after.username.is_empty() {
+        if file.username.as_deref() != Some(after.username.as_str()) {
+            edits.push(("username", Some(after.username.clone())));
+        }
+        if file.password.as_deref() != Some(after.password.as_str()) {
+            edits.push(("password", Some(after.password.clone())));
+        }
+    } else if before.enabled && !after.enabled {
+        if file.username.is_some() {
+            edits.push(("username", None));
+        }
+        if file.password.is_some() {
+            edits.push(("password", None));
+        }
+    }
+    // (the menu shows the file's switch; Main_MiSTer's default is off: an
+    // absent line stays absent when off)
+    if file.hardcore.unwrap_or(false) != after.hardcore {
+        let value = if after.hardcore { "1" } else { "0" };
+        edits.push(("hardcore", Some(value.to_owned())));
+    }
+    edits
+}
+
+/// The text of the Main_MiSTer configuration `old` with `edits` (key, new
+/// value or `None` to remove it): the first line of an edited key takes
+/// its value, its later lines go; a key the file lacks is added at the
+/// end; every other line, comment and the file's line ends (LF or CRLF)
+/// kept. A value holding a line break is refused (it would make another
+/// line).
+pub fn mister_config_text(
+    old: &str,
+    edits: &[(&'static str, Option<String>)],
+) -> Result<String, String> {
+    if let Some((key, _)) = edits
+        .iter()
+        .find(|(_, v)| v.as_deref().is_some_and(|v| v.contains(['\r', '\n'])))
+    {
+        return Err(format!("the {key} holds a line break"));
+    }
+    let eol = if old.contains("\r\n") { "\r\n" } else { "\n" };
+    let mut written = vec![false; edits.len()];
+    let mut out = String::with_capacity(old.len() + 64);
+    let push = |out: &mut String, line: &str| {
+        out.push_str(line);
+        out.push_str(eol);
+    };
+    for line in old.lines() {
+        let edit = mister_config_key(line).and_then(|k| {
+            edits
+                .iter()
+                .position(|(name, _)| name.eq_ignore_ascii_case(k))
+        });
+        match edit {
+            Some(i) => {
+                if let (false, Some(value)) = (written[i], &edits[i].1) {
+                    push(&mut out, &format!("{}={value}", edits[i].0));
+                }
+                written[i] = true;
+            }
+            None => push(&mut out, line),
+        }
+    }
+    for (i, (name, value)) in edits.iter().enumerate() {
+        if let (false, Some(value)) = (written[i], value) {
+            push(&mut out, &format!("{name}={value}"));
+        }
+    }
+    Ok(out)
+}
+
+/// Writes to the configuration of the Main_MiSTer `support` detected what
+/// changed in the menu ([`mister_edits`] of the configuration `file` read
+/// when the menu opened, the values `before` it showed and the values
+/// `after` it closed with), nothing when nothing did; the file is
+/// replaced through a temporary file. Main_MiSTer reads it when a core
+/// loads.
+pub fn write_mister_config(
+    support: &MisterUnlock,
+    file: &MisterConfig,
+    before: &MisterMenuValues,
+    after: &MisterMenuValues,
+) {
+    let edits = mister_edits(file, before, after);
+    if edits.is_empty() {
+        return;
+    }
     let path = std::path::Path::new(&support.config_path);
     let old = std::fs::read_to_string(path).unwrap_or_default();
-    let new = mister_config_text(&old, account, hardcore);
+    let new = match mister_config_text(&old, &edits) {
+        Ok(new) => new,
+        Err(e) => {
+            log::error!("RetroAchievements: {} not written: {e}", path.display());
+            return;
+        }
+    };
     if new == old {
         return;
     }

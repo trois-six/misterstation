@@ -63,66 +63,120 @@ fn rows_in_emulator_and_mister_modes() {
     test_mister::set(None);
 }
 
-/// On a MiSTer whose Main_MiSTer earns achievements: the hardcore switch,
-/// and the account written to its configuration (the other lines kept),
-/// removed when turned off.
+/// Sets the switch of row `row`.
+fn set_switch(s: &GuiSettings, row: usize, state: bool) {
+    let switch = gui_settings::test_util::row_component(s.menu(), row);
+    switch
+        .borrow_mut()
+        .as_any_mut()
+        .downcast_mut::<SwitchComponent>()
+        .unwrap()
+        .set_state(state);
+}
+
+/// The MiSTer menu's rows: RETROACHIEVEMENTS, USERNAME, PASSWORD, WEB API
+/// KEY, HARDCORE MODE...
+const HARDCORE_ROW: usize = 4;
+
+/// On a MiSTer whose Main_MiSTer earns achievements: the menu shows the
+/// account and hardcore switch of Main_MiSTer's configuration, and a
+/// close changes in it only what the user changed (review W2-1: a close
+/// erased the hand-written account and reset hardcore).
 #[test]
-fn mister_with_unlocking_writes_main_mister_s_configuration() {
+fn mister_with_unlocking_edits_main_mister_s_configuration() {
     let (_env, _t) = setup();
     let dir = tempfile::tempdir().unwrap();
     let cfg = dir.path().join("retroachievements.cfg");
-    std::fs::write(&cfg, "# mine\npopup_position=right\nhardcore=1\n").unwrap();
+    let written = "# mine\nusername = hand\npassword=good\nhardcore=1\npopup_position=right\n";
+    std::fs::write(&cfg, written).unwrap();
     test_mister::set(Some(true));
     // detected: not again when the menu opens
     ra::set_mister_unlock_for_test(Some(Some(ra::MisterUnlock {
         config_path: cfg.to_str().unwrap().to_owned(),
     })));
+    assert!(!ra::is_enabled());
+
+    // opened and closed: the settings show the file's, the file is kept
     open();
     assert!(top_is::<GuiSettings>());
+    assert!(ra::is_enabled());
+    assert_eq!(ra::user_name(), "hand");
+    assert!(system_conf::get_bool(ra::UNLOCK_OPTIONS[0].0, false));
     close_top();
+    // (no token yet: the account is checked)
+    run_loading::<Result<String, String>>();
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), written);
     let s = build();
     // one more row than display only: HARDCORE MODE (with its description)
     assert_eq!(rows(&s).len(), 8);
     drop(s);
 
-    system_conf::set(ra::USERNAME, "xelnia");
-    system_conf::set(ra::PASSWORD, "good");
+    // HARDCORE MODE turned off: that line only
     let s = build();
-    let switch = gui_settings::test_util::row_component(s.menu(), 0);
-    switch
-        .borrow_mut()
-        .as_any_mut()
-        .downcast_mut::<SwitchComponent>()
-        .unwrap()
-        .set_state(true);
+    set_switch(&s, HARDCORE_ROW, false);
+    window::push_gui(gui_component::make(s));
+    close_top();
+    assert_eq!(
+        std::fs::read_to_string(&cfg).unwrap(),
+        "# mine\nusername = hand\npassword=good\nhardcore=0\npopup_position=right\n"
+    );
+
+    // turned off in the menu: the account lines go
+    let s = build();
+    set_switch(&s, 0, false);
+    window::push_gui(gui_component::make(s));
+    close_top();
+    assert_eq!(
+        std::fs::read_to_string(&cfg).unwrap(),
+        "# mine\nhardcore=0\npopup_position=right\n"
+    );
+    // left off: nothing
+    window::push_gui(gui_component::make(build()));
+    close_top();
+    assert_eq!(
+        std::fs::read_to_string(&cfg).unwrap(),
+        "# mine\nhardcore=0\npopup_position=right\n"
+    );
+
+    // turned on with an account: added
+    system_conf::set(ra::USERNAME, "xelnia");
+    let s = build();
+    set_switch(&s, 0, true);
     window::push_gui(gui_component::make(s));
     close_top();
     run_loading::<Result<String, String>>();
-    assert!(ra::is_enabled());
     assert_eq!(
         std::fs::read_to_string(&cfg).unwrap(),
-        "# mine\npopup_position=right\nhardcore=0\nusername=xelnia\npassword=good\n"
+        "# mine\nhardcore=0\npopup_position=right\nusername=xelnia\npassword=good\n"
     );
 
-    // turned off: the account lines go
-    let s = build();
-    let switch = gui_settings::test_util::row_component(s.menu(), 0);
-    switch
-        .borrow_mut()
-        .as_any_mut()
-        .downcast_mut::<SwitchComponent>()
-        .unwrap()
-        .set_state(false);
-    window::push_gui(gui_component::make(s));
-    close_top();
-    assert_eq!(
-        std::fs::read_to_string(&cfg).unwrap(),
-        "# mine\npopup_position=right\nhardcore=0\n"
-    );
-
-    // without such a Main_MiSTer: nothing written, display only
+    // without such a Main_MiSTer: display only
     ra::set_mister_unlock_for_test(Some(None));
     assert_eq!(rows(&build()).len(), 7);
+    ra::set_mister_unlock_for_test(None);
+    test_mister::set(None);
+}
+
+/// A login that fails when the menu closes (no network, say) leaves
+/// Main_MiSTer's configuration alone.
+#[test]
+fn mister_failed_login_keeps_main_mister_s_account() {
+    let (_env, _t) = setup();
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = dir.path().join("retroachievements.cfg");
+    let written = "username=hand\r\npassword=bad\r\n";
+    std::fs::write(&cfg, written).unwrap();
+    test_mister::set(Some(true));
+    ra::set_mister_unlock_for_test(Some(Some(ra::MisterUnlock {
+        config_path: cfg.to_str().unwrap().to_owned(),
+    })));
+    window::push_gui(gui_component::make(build()));
+    close_top();
+    run_loading::<Result<String, String>>();
+    assert!(top_is::<GuiMsgBox>());
+    assert!(!ra::is_enabled());
+    assert_eq!(std::fs::read_to_string(&cfg).unwrap(), written);
+    crate::app::guis::test_util::clear_stack();
     ra::set_mister_unlock_for_test(None);
     test_mister::set(None);
 }

@@ -4,7 +4,7 @@ title: "Batocera RetroAchievements"
 description: "How MiSTerStation adds Batocera's RetroAchievements: the user's own account and web API key, the profile and per-game achievement screens, the RetroAchievements hash of each console computed by the hasher and matched to cheevosId, unlocking through RetroArch options in emulator mode and, on MiSTer, through a Main_MiSTer that supports it (else display only), with the costs and what is left to other files."
 tags: [batocera, retroachievements, cheevos, hasher, rcheevos, retroarch, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:35:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:31:34Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (H1-H7)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -323,17 +323,33 @@ integrator to call, see below).
   `/media/fat/MiSTer`) is searched for rcheevos' user agent marker
   (`rcheevos/`) in 64 KB chunks; the answer is kept for the session.
   The configuration file need not exist: it is created. When found, the
-  menu shows HARDCORE MODE (`global.retroachievements.hardcore`) and,
-  when it closes, `write_mister_config` writes the user name and
-  password (RetroAchievements on; removed when off or after a failed
-  login, which turns Main's off) and `hardcore=0|1`, keeping every other
-  line of the file in its place (one line per key, the first one kept),
-  replaced through a temporary file and only when it changes. The
-  password is in that file in clear text, as the fork requires (and as
-  in `es_settings.cfg`).
+  menu shows HARDCORE MODE (`global.retroachievements.hardcore`).
+* The fork is set up by editing that file by hand, so the menu reads it
+  when it opens (`read_mister_config`, as Main_MiSTer reads it: the
+  last line of a key wins, keys trimmed) and shows what it holds
+  (`seed_from_mister_config`): its account, with RETROACHIEVEMENTS then
+  on, and its hardcore switch. When the menu closes,
+  `write_mister_config` changes only what differs (`mister_edits`): the
+  user name and password when RetroAchievements is on and the file lacks
+  or differs from them, removed only when the user turned
+  RetroAchievements off in the menu; `hardcore=0|1` when it differs from
+  the file (an absent line counts as off, Main_MiSTer's default).
+  Opening and closing the menu changes nothing; a login that fails when
+  it closes (no network, say) leaves the file alone. The other lines,
+  comments and line ends (LF or CRLF) are kept; an edited key keeps its
+  first line, its later ones go; a value holding a line break is
+  refused, nothing written. The file is replaced through a temporary
+  file. The password is in it in clear text, as the fork requires (and
+  as in `es_settings.cfg`).
+* Fixed after review (W2-1, W2-7): every close used to rewrite the
+  account and hardcore lines from MiSTerStation's own settings, erasing
+  a hand-written account when RetroAchievements was off here; spaced
+  keys (`username = x`) were not matched; a password's line break was
+  dropped; CRLF files came back with LF ends.
   Cost: nothing until the menu opens on a MiSTer; then one read of the
-  binary (a few MB, mostly in the page cache, once per session), and a
-  small file write when the account or switch changes.
+  binary (a few MB, mostly in the page cache, once per session), one
+  small read of the configuration per opening, and a small file write
+  when the account or switch changes.
 
 # Costs
 

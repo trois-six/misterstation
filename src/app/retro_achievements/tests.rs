@@ -605,22 +605,112 @@ fn main_mister_binary_of_the_running_process() {
     assert_eq!(main_mister_binary(proc.path()), proc.path().join("812/exe"));
 }
 
-/// The account and hardcore lines of Main_MiSTer's configuration; the
-/// other lines, comments and order kept; one line per key.
+fn set(key: &'static str, value: &str) -> (&'static str, Option<String>) {
+    (key, Some(value.to_owned()))
+}
+
+/// The edited lines of Main_MiSTer's configuration; the other lines,
+/// comments, order and line ends kept; one line per edited key; keys
+/// matched trimmed and in any case (review W2-7).
 #[test]
 fn main_mister_configuration_text() {
     assert_eq!(
-        mister_config_text("", Some(("u", "p")), true),
+        mister_config_text(
+            "",
+            &[
+                set("username", "u"),
+                set("password", "p"),
+                set("hardcore", "1")
+            ]
+        )
+        .unwrap(),
         "username=u\npassword=p\nhardcore=1\n"
     );
     let old =
-        "# account\nUserName=old\npopup_position=left\npassword=x\nusername=dup\n#hardcore=1\n";
+        "# account\nUserName =old\npopup_position=left\n password=x\nusername=dup\n#hardcore=1\n";
     assert_eq!(
-        mister_config_text(old, Some(("new", "a=b\nc")), false),
-        "# account\nusername=new\npopup_position=left\npassword=a=bc\n#hardcore=1\nhardcore=0\n"
+        mister_config_text(old, &[set("username", "new"), set("hardcore", "0")]).unwrap(),
+        "# account\nusername=new\npopup_position=left\n password=x\n#hardcore=1\nhardcore=0\n"
     );
     assert_eq!(
-        mister_config_text(old, None, true),
-        "# account\npopup_position=left\n#hardcore=1\nhardcore=1\n"
+        mister_config_text(old, &[("username", None), ("password", None)]).unwrap(),
+        "# account\npopup_position=left\n#hardcore=1\n"
+    );
+    // nothing to edit: the same text
+    assert_eq!(mister_config_text(old, &[]).unwrap(), old);
+    // CRLF kept
+    assert_eq!(
+        mister_config_text("username=a\r\ndebug=1\r\n", &[set("username", "b")]).unwrap(),
+        "username=b\r\ndebug=1\r\n"
+    );
+    // a line break in a value is refused, not joined
+    assert!(mister_config_text(old, &[set("password", "a=b\nc")]).is_err());
+    assert!(mister_config_text(old, &[set("username", "a\r")]).is_err());
+}
+
+/// What Main_MiSTer reads of its configuration: the last line of a key,
+/// keys trimmed, the value's leading blanks skipped.
+#[test]
+fn main_mister_configuration_values() {
+    let c = MisterConfig::parse("# x\nusername = old\nUSERNAME=\t me\npassword=p w\nhardcore=2\n");
+    assert_eq!(c.username.as_deref(), Some("me"));
+    assert_eq!(c.password.as_deref(), Some("p w"));
+    assert_eq!(c.hardcore, Some(true));
+    assert!(c.has_account());
+    let c = MisterConfig::parse("username=me\r\n#password=x\r\nhardcore=0\r\n");
+    assert_eq!(c.username.as_deref(), Some("me"));
+    assert_eq!(c.password, None);
+    assert_eq!(c.hardcore, Some(false));
+    assert!(!c.has_account());
+}
+
+/// Only what the user changed in the menu, or what the file lacks, is
+/// written; nothing is removed unless RetroAchievements was turned off.
+#[test]
+fn main_mister_configuration_edits() {
+    let file = MisterConfig::parse("username=me\npassword=pw\nhardcore=1\n");
+    let shown = MisterMenuValues {
+        enabled: true,
+        username: "me".to_owned(),
+        password: "pw".to_owned(),
+        hardcore: true,
+    };
+    assert!(mister_edits(&file, &shown, &shown).is_empty());
+    let off = MisterMenuValues {
+        enabled: false,
+        ..shown.clone()
+    };
+    assert_eq!(
+        mister_edits(&file, &shown, &off),
+        [("username", None), ("password", None)]
+    );
+    // left off: nothing removed
+    assert!(mister_edits(&file, &off, &off).is_empty());
+    let changed = MisterMenuValues {
+        password: "new".to_owned(),
+        hardcore: false,
+        ..shown.clone()
+    };
+    assert_eq!(
+        mister_edits(&file, &shown, &changed),
+        [set("password", "new"), set("hardcore", "0")]
+    );
+    // an empty file: the account added; hardcore off is the default
+    let empty = MisterConfig::default();
+    let values = MisterMenuValues {
+        hardcore: false,
+        ..shown.clone()
+    };
+    assert_eq!(
+        mister_edits(&empty, &values, &values),
+        [set("username", "me"), set("password", "pw")]
+    );
+    let values = MisterMenuValues {
+        enabled: false,
+        ..shown
+    };
+    assert_eq!(
+        mister_edits(&empty, &values, &values),
+        [set("hardcore", "1")]
     );
 }

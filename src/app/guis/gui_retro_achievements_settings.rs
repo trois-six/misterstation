@@ -11,9 +11,11 @@
 //!   UNLOCK SOUND (when sounds are installed); then SHOW RETROACHIEVEMENTS
 //!   ENTRY IN MAIN MENU. On MiSTer only the last one, unless Main_MiSTer
 //!   earns achievements (`retro_achievements::mister_unlock_support`,
-//!   detected the first time the menu opens): then HARDCORE MODE too, and
-//!   the account and that switch go to Main_MiSTer's configuration when
-//!   the menu closes (`retro_achievements::write_mister_config`).
+//!   detected the first time the menu opens): then HARDCORE MODE too; the
+//!   menu shows the account and switch of Main_MiSTer's configuration,
+//!   and what the user changes goes to it when the menu closes
+//!   (`retro_achievements::write_mister_config`), never what the user
+//!   left alone.
 //! * GAME INDEXES: INDEX NEW GAMES AT STARTUP, INDEX GAMES.
 //!
 //! When the menu closes with RetroAchievements turned on, or the account
@@ -82,11 +84,39 @@ pub fn open() {
     window::push_gui(gui_component::make(build()));
 }
 
+/// A Main_MiSTer that earns achievements, as the menu found it.
+struct MainMister {
+    support: ra::MisterUnlock,
+    /// Its configuration when the menu opened.
+    file: ra::MisterConfig,
+    /// The values the menu showed (the settings, seeded from that file).
+    before: ra::MisterMenuValues,
+}
+
+/// On a MiSTer whose Main_MiSTer earns achievements: reads its
+/// configuration and makes the settings show what it holds (its account
+/// and hardcore switch), so that closing the menu changes in it only
+/// what the user changed.
+fn main_mister() -> Option<Rc<MainMister>> {
+    if !is_mister() {
+        return None;
+    }
+    let support = ra::mister_unlock_support()?;
+    let file = ra::read_mister_config(&support);
+    ra::seed_from_mister_config(&file);
+    Some(Rc::new(MainMister {
+        support,
+        file,
+        before: ra::MisterMenuValues::current(),
+    }))
+}
+
 /// The menu.
 pub fn build() -> GuiSettings {
     let mut s = GuiSettings::new(tr("RETROACHIEVEMENT SETTINGS"));
     s.add_group(tr("SETTINGS"));
 
+    let main = main_mister();
     let was_enabled = ra::is_enabled();
     let username = ra::user_name();
     let password = system_conf::get(ra::PASSWORD);
@@ -138,7 +168,7 @@ pub fn build() -> GuiSettings {
                 system_conf::set(ra::SOUND, &list.borrow().get_selected());
             });
         }
-    } else if ra::mister_unlock_support().is_some() {
+    } else if main.is_some() {
         // a Main_MiSTer that earns achievements: its hardcore switch
         let (key, _, label, description) = ra::UNLOCK_OPTIONS[0];
         s.add_switch(tr(label), tr(description), key, false, None);
@@ -175,13 +205,19 @@ pub fn build() -> GuiSettings {
     // the last save function: the account
     s.add_save_func(move || {
         let new_state = enabled.borrow().get_state();
-        on_saved(was_enabled, new_state, &username, &password);
+        on_saved(was_enabled, new_state, &username, &password, main.clone());
     });
     s
 }
 
 /// What happens when the menu closes (Batocera's last save function).
-fn on_saved(was_enabled: bool, new_state: bool, username: &str, password: &str) {
+fn on_saved(
+    was_enabled: bool,
+    new_state: bool,
+    username: &str,
+    password: &str,
+    main: Option<Rc<MainMister>>,
+) {
     let new_username = ra::user_name();
     let new_password = system_conf::get(ra::PASSWORD);
     let token = system_conf::get(ra::TOKEN);
@@ -199,7 +235,7 @@ fn on_saved(was_enabled: bool, new_state: bool, username: &str, password: &str) 
                 match result {
                     Ok(token) => {
                         system_conf::set(ra::TOKEN, &token);
-                        finish(was_enabled, true);
+                        finish(was_enabled, true, main.as_deref());
                     }
                     Err(e) => {
                         system_conf::set(ra::TOKEN, "");
@@ -213,7 +249,9 @@ fn on_saved(was_enabled: bool, new_state: bool, username: &str, password: &str) 
                             None,
                             GuiMsgBoxIcon::Error,
                         )));
-                        finish(was_enabled, false);
+                        // (Main_MiSTer's configuration left alone: the
+                        // login may have failed for want of a network)
+                        finish(was_enabled, false, None);
                     }
                 }
                 settings::save_file();
@@ -224,18 +262,18 @@ fn on_saved(was_enabled: bool, new_state: bool, username: &str, password: &str) 
     if !new_state {
         system_conf::set(ra::TOKEN, "");
     }
-    finish(was_enabled, new_state);
+    finish(was_enabled, new_state, main.as_deref());
 }
 
-/// Stores the state; turned on, indexes the new games silently.
-fn finish(was_enabled: bool, new_state: bool) {
+/// Stores the state; turned on, indexes the new games silently. With a
+/// Main_MiSTer that earns achievements, what changed in the menu goes to
+/// its configuration.
+fn finish(was_enabled: bool, new_state: bool, main: Option<&MainMister>) {
     let changed = system_conf::set_bool(ra::ENABLED, new_state);
     ra::sync_retroarch_options();
-    // MiSTer: the account and hardcore switch for Main_MiSTer
-    if is_mister()
-        && let Some(support) = ra::mister_unlock_support()
-    {
-        ra::write_mister_config(&support, new_state);
+    if let Some(main) = main {
+        let after = ra::MisterMenuValues::current();
+        ra::write_mister_config(&main.support, &main.file, &main.before, &after);
     }
     if changed && new_state && !was_enabled && !hasher::is_running() {
         ra::start_indexing(IndexType::Cheevos, false, true, None);
