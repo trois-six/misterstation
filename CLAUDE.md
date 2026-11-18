@@ -69,6 +69,30 @@ for ARMv7. Exceptions, built from bundled sources and statically linked
 because ES cannot work without them: FreeType (text layout depends on its
 exact glyph metrics) and `ring` (TLS for scrapers).
 
+# Unsafe code
+
+The `unsafe` surface is kept as small as possible: a basic Rust practice
+and a project rule (the full policy: "Unsafe policy" in
+`docs/ARCHITECTURE.md`).
+
+* `unsafe` is written only for what safe Rust cannot do. Before any
+  `unsafe`, use safe std, a safe API of a dependency already in the tree
+  (`rustix` for system calls, `bytemuck` for plain data, the safe layer
+  of a binding crate), or a safe redesign of the ownership (no
+  `unsafe impl Send`/`Sync` where a different structure avoids it). The
+  `// SAFETY:` comment of each block says why no safe alternative fits.
+* Each unsafe operation sits behind a small safe wrapper with a sound
+  interface, in a file on the allow list of `tests/unsafe_allowlist.rs`;
+  callers stay safe code. Several call sites of the same operation share
+  one wrapper.
+* A speed-up written with `unsafe` (NEON, unchecked access) is kept only
+  when measured faster than its safe version on the DE10-Nano, and the
+  measurement is recorded in its notes.
+* The amount of unsafe only goes down: a change that adds an unsafe
+  block, function or impl, or a file to the allow list, says why in its
+  commit and passes a review of that unsafe; a refactor that touches
+  unsafe code first tries to remove it.
+
 # Porting rules
 
 The full rules, layout and ownership model are in

@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-18
+* **Update**: [architecture](ARCHITECTURE.md) "Unsafe policy": the unsafe surface is kept as small as possible (safe alternatives first, measured speed-ups only, the amount only goes down), the owner's rule, also in CLAUDE.md.
+
 ## 2026-11-16
 * **Update**: [launch notes](porting/batocera-launch.md): SEC-7 round 5: the accepted grammar of a `<command>` holding a placeholder (the whole template read, everything else refused), what to write instead (a wrapper script), `batocera.conf` refusing line breaks in keys too.
 * **Update**: fixes of the 2026-11-16 performance review (PERF-2 to PERF-9): [backend notes](porting/backend-native.md) (alpha runs not rebuilt for textures that do not qualify; the video key's buffers freed after 4 frames without a key; NEON from `target-cpu=cortex-a9` alone, the unstable `+neon` dropped, with the check that the code is identical), [compositor notes](porting/mister-fpga.md) (planes copied into the ring with aligned NEON stores; pictures published without frames while the FPGA layer plays a video), [video notes](porting/core-video.md) (the decoder thread sleeps while paused or silent), [main loop notes](porting/app-main.md) (frame elision and the FPGA video layer), [Batocera theme rendering](porting/batocera-theme-rendering.md) (screen extras walked without a copy), [resources notes](porting/core-resources.md) (glyph map with `FxHasher`), [performance baseline](research/performance-baseline.md) (callgrind works again: the perf-stats clocks through the C library).

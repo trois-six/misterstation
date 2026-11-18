@@ -4,7 +4,7 @@ title: MiSTerStation architecture and porting rules
 description: How EmulationStation's C++ structure maps to Rust in MiSTerStation, and the rules every port follows.
 tags: [architecture, porting, rendering, ownership]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:34:00Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -117,7 +117,13 @@ notes which ES code it covers.
 
 ## Unsafe policy
 
-`unsafe` is kept to what cannot be written without it, and confined:
+`unsafe` is kept to what cannot be written without it, as small as
+possible, and confined. Before any `unsafe`, safe std, a safe API of a
+dependency already in the tree or a safe redesign is used; a speed-up
+written with `unsafe` stays only when measured faster than its safe
+version on the DE10-Nano; the amount only goes down (a new block, unsafe
+function or impl, or allow-listed file says why in its commit and gets
+its unsafe reviewed). The rules:
 
 * **Denied everywhere** (`[lints.rust] unsafe_code = "deny"` in
   `Cargo.toml`, also for `tests/` and `build.rs`). A module that needs
