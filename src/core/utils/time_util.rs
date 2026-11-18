@@ -38,6 +38,14 @@ unsafe extern "C" {
     fn tzset();
 }
 
+/// `tzset(3)`, [`ZONE`] already held (shared, or alone by
+/// [`reload_zone`]): no `TZ` change runs meanwhile.
+fn tzset_locked() {
+    // SAFETY: a libc call without arguments; `TZ`, which it reads, changes
+    // only with `ZONE` held alone (see the module documentation).
+    unsafe { tzset() };
+}
+
 /// Makes the C library read its time zone again, `TZ` set to `tz` first
 /// when given: what a time zone change calls, with no time conversion in
 /// progress on any thread (see the module documentation).
@@ -49,8 +57,7 @@ pub fn reload_zone(tz: Option<&str>) {
         // which wait for `ZONE`; Rust's own readers take std's lock.
         unsafe { std::env::set_var("TZ", tz) };
     }
-    // SAFETY: plain libc call without arguments.
-    unsafe { tzset() };
+    tzset_locked();
 }
 
 /// `time_t`.
@@ -157,10 +164,17 @@ fn zeroed_tm() -> libc::tm {
 fn mktime(tm: &mut Tm) -> TimeT {
     let mut c = tm.to_libc();
     let _zone = zone_shared();
-    // SAFETY: `c` is a valid, exclusively borrowed `struct tm`.
-    let time = unsafe { libc::mktime(&raw mut c) };
+    let time = mktime_locked(&mut c);
     *tm = Tm::from_libc(&c);
     time as TimeT
+}
+
+/// C `mktime` of a C `struct tm`, [`ZONE`] already held.
+#[allow(deprecated)]
+fn mktime_locked(tm: &mut libc::tm) -> libc::time_t {
+    // SAFETY: `tm` is a valid, exclusively borrowed `struct tm`; the zone
+    // does not change meanwhile (`ZONE`).
+    unsafe { libc::mktime(tm) }
 }
 
 /// C `localtime` (reentrant variant). ES bug fixed: ES dereferences the
@@ -704,8 +718,8 @@ fn zone_name(tm: &libc::tm) -> Vec<u8> {
     unsafe extern "C" {
         static tzname: [*const libc::c_char; 2];
     }
-    // SAFETY: plain libc call without arguments; it initializes `tzname`.
-    unsafe { tzset() };
+    // it initializes `tzname`
+    tzset_locked();
     // SAFETY: `tzname` is two pointers, written by `tzset` above.
     let name = unsafe { tzname[tm.tm_isdst as usize] };
     if name.is_null() {
@@ -981,9 +995,8 @@ fn strftime_into(out: &mut Out, format: &[u8], tm: &libc::tm) -> Option<()> {
             b'T' => subformat = Some(b"%H:%M:%S"),
             b's' => {
                 let mut copy = *tm;
-                // SAFETY: `copy` is a valid, exclusively borrowed `struct tm`.
                 #[allow(clippy::unnecessary_cast)]
-                let t = unsafe { libc::mktime(&raw mut copy) } as i64;
+                let t = mktime_locked(&mut copy) as i64;
                 // digits = 1: only the width pads
                 out.number(&mut spec, 1, t)?;
             }

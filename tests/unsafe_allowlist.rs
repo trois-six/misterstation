@@ -51,7 +51,7 @@ const ALLOWED: &[(&str, usize)] = &[
     ("src/core/sys/signal.rs", 3),
     ("src/core/sys/time.rs", 2),
     ("src/core/utils/c_num/tests.rs", 5),
-    ("src/core/utils/time_util.rs", 12),
+    ("src/core/utils/time_util.rs", 10),
     ("src/core/video/ffmpeg_sys.rs", 12),
 ];
 
