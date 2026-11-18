@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T17:14:28Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T17:29:30Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -384,7 +384,12 @@ the session (`app::mister::game_drives`).
   the test opened for writing makes an `exec` of the file fail with
   `ETXTBSY` (the shell's exit code 126) until the other test's child
   execs; the helper writes the file from a child process, so no
-  descriptor open for writing is left when it returns.
+  descriptor open for writing is left when it returns. Likewise, the
+  `IN_CLOSE_WRITE` of a file the test wrote comes when the last copy of
+  its descriptor closes: the test waits for it.
+* A port that must refuse connections is `test_support::refused_port()`,
+  held for the test: a port freed after a bind can be given to the
+  server of a parallel test, which then answers.
 * A check of a duration or of an algorithm's cost bounds it by the wall
   time the test measured around the operation, or counts the work (the
   subtitle parser's linearity test counts the bytes its searches read),
@@ -449,6 +454,8 @@ modules of their area (components, GUIs, views, scrapers).
   until `done` (30 s), for background runs.
 * `write_program(path, contents, mode)`: a script or fake tool the test
   runs, written by a child process (see "Tests and global state").
+* `refused_port()`: a local TCP port bound without `listen`, refusing
+  connections while the returned socket lives.
 
 Accessors and helpers that only the unit tests use (read accessors of
 private state, test constructors, oracles) are compiled only in test
