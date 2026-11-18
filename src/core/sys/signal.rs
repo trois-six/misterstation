@@ -7,7 +7,8 @@
 #![deny(clippy::multiple_unsafe_ops_per_block)]
 
 use std::io;
-use std::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, Ordering};
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use super::EventFd;
 
@@ -18,23 +19,20 @@ const MAX: usize = 64;
 
 /// What the handler does for one signal.
 struct Slot {
-    /// Set to true.
-    flag: AtomicPtr<AtomicBool>,
-    /// Signaled after the flag is set (null: none).
-    wake: AtomicPtr<EventFd>,
+    /// The flag set to true and the eventfd signaled, set once by the
+    /// first [`catch`] of the signal (a lock-free read in the handler).
+    target: OnceLock<(&'static AtomicBool, Option<&'static EventFd>)>,
     /// The kernel id of the thread the signal is passed on to when it
     /// lands on another one (0: none).
     thread: AtomicI32,
 }
 
-#[allow(clippy::declare_interior_mutable_const)]
-const EMPTY: Slot = Slot {
-    flag: AtomicPtr::new(std::ptr::null_mut()),
-    wake: AtomicPtr::new(std::ptr::null_mut()),
-    thread: AtomicI32::new(0),
-};
-
-static SLOTS: [Slot; MAX + 1] = [EMPTY; MAX + 1];
+static SLOTS: [Slot; MAX + 1] = [const {
+    Slot {
+        target: OnceLock::new(),
+        thread: AtomicI32::new(0),
+    }
+}; MAX + 1];
 
 /// What to do when a signal arrives.
 #[derive(Debug, Clone, Copy)]
@@ -52,15 +50,11 @@ extern "C" fn handler(sig: libc::c_int) {
     let Some(slot) = usize::try_from(sig).ok().and_then(|s| SLOTS.get(s)) else {
         return;
     };
-    let flag = slot.flag.load(Ordering::SeqCst);
-    let wake = slot.wake.load(Ordering::SeqCst);
     // the wake-up first, so that whoever sees the flag drains it
-    // SAFETY: only `&'static EventFd` values are stored (see `catch`).
-    if let Some(wake) = unsafe { wake.as_ref() } {
-        wake.signal();
-    }
-    // SAFETY: only `&'static AtomicBool` values are stored.
-    if let Some(flag) = unsafe { flag.as_ref() } {
+    if let Some((flag, wake)) = slot.target.get() {
+        if let Some(wake) = wake {
+            wake.signal();
+        }
         flag.store(true, Ordering::SeqCst);
     }
     let thread = slot.thread.load(Ordering::SeqCst);
@@ -78,31 +72,54 @@ extern "C" fn handler(sig: libc::c_int) {
     }
 }
 
-/// Catches `sig` (at most 64): `what` is done when it arrives. Replaces
-/// what was done before for it.
+/// Catches `sig` (at most 64): `what` is done when it arrives. The flag
+/// and eventfd of a signal are set by its first `catch` (the handler reads
+/// them lock-free); catching it again with the same ones only updates the
+/// thread and reinstalls the handler, with others it fails
+/// (`AlreadyExists`).
 pub fn catch(sig: libc::c_int, what: Catch) -> io::Result<()> {
     let slot = usize::try_from(sig)
         .ok()
         .and_then(|s| SLOTS.get(s))
         .ok_or_else(|| io::Error::from(io::ErrorKind::InvalidInput))?;
-    slot.flag
-        .store(std::ptr::from_ref(what.flag).cast_mut(), Ordering::SeqCst);
-    slot.wake.store(
-        what.wake
-            .map_or(std::ptr::null_mut(), |w| std::ptr::from_ref(w).cast_mut()),
-        Ordering::SeqCst,
-    );
+    let target = (what.flag, what.wake);
+    let stored = slot.target.get_or_init(|| target);
+    let same = std::ptr::eq(stored.0, target.0)
+        && match (stored.1, target.1) {
+            (Some(a), Some(b)) => std::ptr::eq(a, b),
+            (a, b) => a.is_none() && b.is_none(),
+        };
+    if !same {
+        return Err(io::ErrorKind::AlreadyExists.into());
+    }
     slot.thread
         .store(what.thread.unwrap_or(0), Ordering::SeqCst);
-    // SAFETY: an all-zero sigaction is a valid value (no handler, no flag,
-    // an empty mask), its fields are set below.
-    let mut sa: libc::sigaction = unsafe { std::mem::zeroed() };
+    let mut sa = empty_action();
     sa.sa_sigaction = handler as extern "C" fn(libc::c_int) as libc::sighandler_t;
-    // SAFETY: a valid, exclusively borrowed signal set.
-    unsafe { libc::sigemptyset(&raw mut sa.sa_mask) };
-    // SAFETY: `handler` is async-signal-safe and the action has no
-    // SA_RESTART (and no SA_SIGINFO: a one-argument handler).
-    if unsafe { libc::sigaction(sig, &raw const sa, std::ptr::null_mut()) } != 0 {
+    // `handler` is async-signal-safe and the action has no SA_RESTART (and
+    // no SA_SIGINFO: a one-argument handler)
+    set_action(sig, &sa, None)
+}
+
+/// An all-zero `sigaction`: no handler (`SIG_DFL`), no flag, an empty
+/// mask (the empty set is all zeros on Linux, glibc and musl alike).
+fn empty_action() -> libc::sigaction {
+    // SAFETY: all-zero bytes are a valid `sigaction` (plain integers, a
+    // handler address of 0 and a zeroed mask).
+    unsafe { std::mem::zeroed() }
+}
+
+/// `sigaction(sig, new, old)`. `new` holds no handler but [`handler`],
+/// `SIG_IGN`, `SIG_DFL` or one `sigaction` itself returned.
+fn set_action(
+    sig: libc::c_int,
+    new: &libc::sigaction,
+    old: Option<&mut libc::sigaction>,
+) -> io::Result<()> {
+    let old = old.map_or(std::ptr::null_mut(), std::ptr::from_mut);
+    // SAFETY: valid pointers (or null); the handlers installed are
+    // async-signal-safe or dispositions (see the callers).
+    if unsafe { libc::sigaction(sig, new, old) } != 0 {
         return Err(io::Error::last_os_error());
     }
     Ok(())
@@ -115,16 +132,12 @@ pub struct IgnoredInterrupts([libc::sigaction; 2]);
 
 impl IgnoredInterrupts {
     pub fn new() -> Self {
-        // SAFETY: an all-zero sigaction is a valid value (no handler, no
-        // flag, an empty mask); `ignore` is set to SIG_IGN below.
-        let mut ignore: libc::sigaction = unsafe { std::mem::zeroed() };
+        let mut ignore = empty_action();
         ignore.sa_sigaction = libc::SIG_IGN;
-        // SAFETY: as above; overwritten by `sigaction` with the previous
-        // actions.
-        let mut old: [libc::sigaction; 2] = unsafe { std::mem::zeroed() };
+        let mut old = [empty_action(), empty_action()];
         for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(&mut old) {
-            // SAFETY: valid pointers; ignoring a signal runs no code.
-            unsafe { libc::sigaction(sig, &raw const ignore, old) };
+            // ignoring a signal runs no code
+            let _ = set_action(sig, &ignore, Some(old));
         }
         Self(old)
     }
@@ -139,9 +152,8 @@ impl Default for IgnoredInterrupts {
 impl Drop for IgnoredInterrupts {
     fn drop(&mut self) {
         for (sig, old) in [libc::SIGINT, libc::SIGQUIT].into_iter().zip(&self.0) {
-            // SAFETY: restores an action `sigaction` itself returned in
-            // `new` (a handler installed then, or a disposition).
-            unsafe { libc::sigaction(sig, old, std::ptr::null_mut()) };
+            // restores an action `sigaction` itself returned in `new`
+            let _ = set_action(sig, old, None);
         }
     }
 }
@@ -208,5 +220,24 @@ mod tests {
             )
             .is_err()
         );
+        // the same targets again: accepted; others: refused
+        let again = Catch {
+            flag: &FLAG,
+            wake: Some(wake),
+            thread: Some(thread_id()),
+        };
+        catch(libc::SIGWINCH, again).unwrap();
+        static OTHER: AtomicBool = AtomicBool::new(false);
+        let other = Catch {
+            flag: &OTHER,
+            ..again
+        };
+        let err = catch(libc::SIGWINCH, other).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+        let no_wake = Catch {
+            wake: None,
+            ..again
+        };
+        assert!(catch(libc::SIGWINCH, no_wake).is_err());
     }
 }
