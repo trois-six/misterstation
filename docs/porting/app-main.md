@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing, the frame elision and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:31:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T12:40:29Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -225,8 +225,13 @@ that cannot change is allowed; not in ES):
   frame, glyphs added to an atlas), the screensaver started, stopped or
   changing its picture, the window put to sleep or woken, a toast or a
   progress card on screen, a running `AnimationController` (also while
-  delayed) or Batocera `animate_to`, a video waiting for its delayed
-  start, opening or playing (except one in MiSTer's FPGA video layer
+  delayed) or Batocera `animate_to`, a video's start delay while it
+  changes the frame (ES's snapshot fading in over its first 200 ms and
+  out over its last 200 ms, a snapshot still loading, and the end of the
+  delay, whose render starts the video; in between, and through
+  Batocera's whole delay, the loop is only woken for the next change by
+  `power_saver::wake_in`), a video opening or playing (not a paused one,
+  which shows its last picture; nor one in MiSTer's FPGA video layer
   under an unchanged frame, whose pictures reach the core without
   frames: see the [compositor notes](mister-fpga.md#buffers-and-pictures)),
   an image loading asynchronously, a list

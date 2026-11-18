@@ -1155,6 +1155,33 @@ impl VideoBase {
         }
     }
 
+    /// MiSTerStation (frame elision): whether the start delay changes the
+    /// next frame. ES's snapshot fades in over [`FADE_TIME_MS`] and out
+    /// over the last [`FADE_TIME_MS`] of the delay; while it is still
+    /// loading the render pushes the deadline back; when the delay ends
+    /// the render starts the video ([`handle_start_delay`]). In between
+    /// (and through Batocera's whole delay, its snapshot still) the frame
+    /// does not change: the loop is only woken for the next change
+    /// ([`power_saver::wake_in`]).
+    ///
+    /// [`handle_start_delay`]: Self::handle_start_delay
+    fn start_delay_changes(&self) -> bool {
+        if !self.start_delayed {
+            return false;
+        }
+        if self.config.show_snapshot_delay && self.static_image.is_async_pending() {
+            return true;
+        }
+        // (0 once `handle_start_delay`'s `start_time > ticks` fails)
+        let left = self.start_time.saturating_sub(get_ticks());
+        let fade_out = if self.batocera { 0 } else { FADE_TIME_MS };
+        if left <= fade_out || !self.batocera && self.fade_in < 1.0 {
+            return true;
+        }
+        power_saver::wake_in(i32::try_from(left - fade_out).unwrap_or(i32::MAX));
+        false
+    }
+
     /// `startVideoWithDelay`: start the video after any configured delay.
     fn start_video_with_delay(&mut self, p: &mut dyn VideoPlayer) {
         // If not playing and not already preparing to play, start the process
@@ -1180,11 +1207,16 @@ impl VideoBase {
     pub fn update(&mut self, p: &mut dyn VideoPlayer, delta_time: i32) {
         self.manage_state(p);
 
-        // MiSTerStation (frame elision): a video waiting for its start,
-        // opening or playing changes the screen without input (unless the
-        // player shows its pictures without frames)
-        let opening = !self.is_playing && !self.playing_video_path.is_empty();
-        if self.start_delayed || opening || self.is_playing && p.needs_frame(self) {
+        // MiSTerStation (frame elision): a video changes the screen without
+        // input while its start delay moves the snapshot (or ends: the
+        // render starts the video), while it opens, and while it plays
+        // (unless the player shows its pictures without frames). A paused
+        // video shows its last picture: nothing changes until it resumes.
+        let opening = !self.is_playing
+            && !self.start_delayed
+            && !self.playing_video_path.is_empty()
+            && !p.is_paused();
+        if self.start_delay_changes() || opening || self.is_playing && p.needs_frame(self) {
             crate::core::frame_elision::request();
         }
 
@@ -1878,6 +1910,74 @@ pub(crate) mod tests {
         clear_request();
         c.update(16);
         assert!(!is_requested(), "stopped");
+    }
+
+    /// Frame elision: a paused video asks for no frame, and a start delay
+    /// only for the frames its snapshot changes in and the one ending it
+    /// (they used to ask for every frame). Returns the frames asked for
+    /// from 10,000 ms, 16 ms apart, rendering those only, until the video
+    /// starts, and the ticks it started at.
+    fn delay_frames(c: &mut VideoComponent) -> (u32, u32) {
+        use crate::core::frame_elision::{clear_request, is_requested};
+        let mut frames = 0;
+        for k in 0..200 {
+            let t = 10_000 + 16 * k;
+            set_test_ticks(Some(t));
+            clear_request();
+            c.update(16);
+            if is_requested() {
+                frames += 1;
+                c.render(&Transform::IDENTITY);
+            }
+            if c.is_playing() {
+                return (frames, t);
+            }
+        }
+        (frames, 0)
+    }
+
+    #[test]
+    fn paused_and_delayed_videos_ask_for_no_idle_frames() {
+        use crate::core::frame_elision::{clear_request, is_requested};
+        let _env = TestEnv::new();
+        let _rec = Recorder::install(320, 240);
+        let ((mut c, calls), _) = fake_ex(true);
+        c.set_video("/a.mp4");
+        c.on_show();
+        assert_eq!(take(&calls), ["start /a.mp4"]);
+        // paused under a menu: 60 updates, no frame
+        c.top_window(false);
+        assert!(c.is_paused());
+        let mut frames = 0;
+        for _ in 0..60 {
+            clear_request();
+            c.update(16);
+            frames += u32::from(is_requested());
+        }
+        assert_eq!(frames, 0, "paused");
+        c.top_window(true);
+        clear_request();
+        c.update(16);
+        assert!(is_requested(), "resumed");
+        c.on_hide();
+
+        // ES's delay of 1 s: the snapshot's fade-in (13 frames of 16 ms
+        // over 200 ms), its fade-out over the last 200 ms (13), and the
+        // frame that starts the video, exactly when it used to start
+        c.set_start_delay(1000);
+        set_test_ticks(Some(10_000));
+        c.on_show();
+        assert!(c.video().is_start_delayed());
+        assert_eq!(delay_frames(&mut c), (27, 11_008));
+        c.on_hide();
+
+        // Batocera's snapshot stays still through the delay: one frame
+        c.v.batocera = true;
+        set_test_ticks(Some(10_000));
+        c.on_show();
+        assert!(c.video().is_start_delayed());
+        assert_eq!(delay_frames(&mut c), (1, 11_008));
+        c.on_hide();
     }
 
     #[test]
