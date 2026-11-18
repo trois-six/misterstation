@@ -1872,6 +1872,29 @@ mod tests {
         g.on_mouse_click(1, false, x, y);
         crate::core::window::flush_deferred();
         assert_eq!(*log.borrow(), ["1=a", "0=a"]);
+
+        // held 500 ms on the selected tile: the long click, and the
+        // release is no OK (review W2-2: it pressed the game menu's
+        // first row)
+        thread_local! {
+            static LONG_CLICKS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+        }
+        fn long_click() {
+            LONG_CLICKS.with(|c| c.set(c.get() + 1));
+        }
+        g.set_long_mouse_click(Some(long_click));
+        let mut hits = crate::core::mouse::HitTest::new();
+        g.hit_test(x, y, &Transform::IDENTITY, &mut hits);
+        g.on_mouse_click(1, true, x, y);
+        g.update(499);
+        crate::core::window::flush_deferred();
+        assert_eq!(LONG_CLICKS.with(std::cell::Cell::get), 0);
+        g.update(1);
+        crate::core::window::flush_deferred();
+        assert_eq!(LONG_CLICKS.with(std::cell::Cell::get), 1);
+        g.on_mouse_click(1, false, x, y);
+        crate::core::window::flush_deferred();
+        assert_eq!(*log.borrow(), ["1=a", "0=a"]);
         mouse::deinit();
     }
 

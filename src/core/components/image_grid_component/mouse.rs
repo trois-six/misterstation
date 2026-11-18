@@ -224,7 +224,11 @@ impl<T: ImageGridObject + 'static> ImageGridComponent<T> {
         }
         self.mouse.time_holding += delta_time;
         if self.mouse.time_holding >= HOLD_TIME {
+            // (Batocera's `mPressedCursor` and `mPressedPoint` too: the
+            // release is no click in the game menu just opened)
             self.mouse.time_holding = -1;
+            self.mouse.pressed_cursor = -1;
+            self.mouse.pressed_point = None;
             if let Some(action) = self.mouse.long_click {
                 window::defer(action);
             }
