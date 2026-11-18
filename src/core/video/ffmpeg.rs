@@ -1186,10 +1186,20 @@ mod tests {
         c.render(&Transform::IDENTITY);
         assert_eq!(rec.frame().len(), 1);
 
+        // resumed where it was: not restarted, and moved on by at most the
+        // time since the resume (whatever the machine's load), not by the
+        // time the pause lasted
+        let resuming = Instant::now();
         c.top_window(true);
         assert!(c.is_playing() && !c.is_paused());
         let resumed = player(&c).1.unwrap();
-        assert!(resumed - clock.unwrap() < 50_000, "resumed where it was");
+        let since = resuming.elapsed().as_micros() as i64;
+        let moved = resumed - clock.unwrap();
+        // + 1: both clocks round down to the microsecond
+        assert!(
+            (0..=since + 1).contains(&moved),
+            "moved {moved} us in {since} us"
+        );
         c.on_hide();
         settings::set_bool("OptimizeVideo", true);
         settings::set_bool("VideoAudio", true);
