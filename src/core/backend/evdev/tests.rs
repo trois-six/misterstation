@@ -879,4 +879,20 @@ fn pointers_are_not_read_without_a_window() {
     });
     assert_eq!(src.opts.pointer_area, None);
     assert_eq!(src.cursor, pointer::Cursor::default());
+
+    // a mouse is then neither a keyboard nor a pointer: no descriptor is
+    // kept for it (review W2-11); with a window it is a pointer
+    let mouse = DeviceCaps::default()
+        .with_rel(REL_X)
+        .with_rel(REL_Y)
+        .with_key(BTN_MOUSE);
+    let node = Path::new("/dev/input/event9");
+    let (keyboard, ptr) = src.reads_as(&mouse, node);
+    assert!(!keyboard && ptr.is_none());
+    let (_dir2, with_window) = empty_source();
+    let (keyboard, ptr) = with_window.reads_as(&mouse, node);
+    assert!(!keyboard && ptr.is_some());
+    // a keyboard stays one without a window
+    let (keyboard, ptr) = src.reads_as(&DeviceCaps::default().with_key(30), node);
+    assert!(keyboard && ptr.is_none());
 }

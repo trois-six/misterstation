@@ -1455,15 +1455,7 @@ impl EvdevEventSource {
         {
             return;
         }
-        // Batocera (I8): SDL's evdev layer also reads the mice and touch
-        // screens, joysticks included. Not the light guns: the gun manager
-        // reads them (crosshair, buttons clicking where they aim).
-        let pointer = self
-            .opts
-            .pointer_area
-            .and_then(|_| pointer::Pointer::from_caps(&caps))
-            .filter(|_| !is_gun(path));
-        let keyboard = self.opts.keyboards && is_keyboard(&caps);
+        let (keyboard, pointer) = self.reads_as(&caps, path);
         if let Some((name, guid)) = identify_joystick(&caps) {
             let instance_id = NEXT_INSTANCE_ID.fetch_add(1, Ordering::Relaxed);
             self.joylist.push(JoyItem {
@@ -1487,6 +1479,22 @@ impl EvdevEventSource {
                 pointer,
             });
         }
+    }
+
+    /// What the device is read as besides a joystick: a keyboard (unless
+    /// a window system provides the keyboard) and a pointer. Batocera
+    /// (I8): SDL's evdev layer also reads the mice and touch screens,
+    /// joysticks included, only with a window to move the pointer in. Not
+    /// the light guns: the gun manager reads them (crosshair, buttons
+    /// clicking where they aim). A device that is neither (nor a
+    /// joystick) keeps no descriptor.
+    fn reads_as(&self, caps: &DeviceCaps, path: &Path) -> (bool, Option<pointer::Pointer>) {
+        let pointer = self
+            .opts
+            .pointer_area
+            .and_then(|_| pointer::Pointer::from_caps(caps))
+            .filter(|_| !is_gun(path));
+        (self.opts.keyboards && is_keyboard(caps), pointer)
     }
 
     /// `MaybeRemoveDevice`.

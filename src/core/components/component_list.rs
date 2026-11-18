@@ -1572,9 +1572,10 @@ mod tests {
     /// without scrolling and being OK on it, the wheel, a drag.
     #[test]
     fn the_mouse_hovers_clicks_scrolls_and_drags_rows() {
-        let _lock = crate::core::test_lock::lock();
+        let _home = crate::test_support::TempHome::new();
         test_util::screen();
-        crate::core::mouse::reset_for_test();
+        crate::core::mouse::test_util::init();
+        let log = crate::core::mouse::test_util::push_input_log();
         let (list, _probes) = list_with_rows(200.0, 100.0, &[40.0; 6]);
         let list_ref: ComponentRef = list.clone();
         let hit = |y: i32| {
@@ -1594,6 +1595,9 @@ mod tests {
         // released on it: OK follows (deferred)
         assert!(list.borrow_mut().mouse_click(1, false, 10, 90));
         assert!(!crate::core::mouse::has_mouse_capture(list.borrow().id()));
+        assert!(log.borrow().is_empty());
+        window::flush_deferred();
+        assert_eq!(*log.borrow(), ["1=a", "0=a"]);
         // other buttons are not the list's
         assert!(!list.borrow_mut().mouse_click(3, true, 10, 90));
 
@@ -1612,6 +1616,9 @@ mod tests {
         assert_eq!(list.borrow().mouse.hot_row, -1);
         list.borrow_mut().mouse_click(1, false, 10, -500);
         window::flush_deferred();
+        // a press that dragged is no OK
+        assert_eq!(*log.borrow(), ["1=a", "0=a"]);
+        crate::core::mouse::test_util::deinit();
     }
 
     #[test]
