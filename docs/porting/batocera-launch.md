@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:43:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T21:24:02Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -126,63 +126,60 @@ one pass (`expand_command`):
   commands; it is escaped for the quotes the template puts around it
   (security reviews S11 and SEC-7), see [the data model notes](app-data.md).
 * Bug fixed (SEC-7, the owner's decision of 2026-11-16 to close every
-  form): `expand_command` reads the command line as `sh` does
-  (`file_data/shell_lexer.rs`), the template's text and every value it
-  inserts (a raw value, or ES's `\'` in a bare `%ROM%`, opens or closes
-  quotes), and gives each placeholder the quoting the shell is really in
-  (`Quoting`: bare, inside `'...'`, inside `"..."`). It fails closed: a
-  value is written only in the contexts it models exactly (the second
-  and third re-reviews of 2026-11-16 ran a command through each
-  construct it did not), which are:
-  * single and double quotes, the backslash, and the backslash-newline
-    (a line continuation), removed as the shells remove it before reading
-    the line (outside single quotes and comments): it no longer hides a
-    `$(`, a `#`, a `<<` or a `case` from the lexer;
-  * `$( )`, a new unquoted context even inside double quotes
-    (`"$(dirname %ROM%)"`), its parentheses counted;
-  * backquotes, whose body is read again without one backslash layer: a
-    value there gets that layer (`\`, `` ` ``, `$`, and `"` inside double
-    quotes) on top of the escaping for the body's own context;
-  * `#` at the start of an unquoted word, to the end of the line: a value
-    in a comment has its newlines made spaces (a newline ended it, the
-    next line ran), and a quote in a comment changes nothing;
-  * `$'...'` (bash, busybox's `ash`; dash reads `$` and `'...'`): a value
-    there leaves it (`''`) and is single-quoted, read the same by the
-    three shells (a `\'` in the value closed it);
-  * `${name}` and `${name:-word}`-style expansions holding none of
-    `' " \ $ ` { }`, with no placeholder inside (`"${X:-default}"`, the
-    usual idiom);
-  * `$$` (the shell's PID).
+  form): a value never runs as a command. Four review rounds found a
+  shell construct the escaping did not follow in each; the accepted
+  command line is now small enough to be read the same way by dash,
+  bash and busybox's `ash` (`file_data/shell_lexer.rs`, round 5).
 
-  A placeholder after any other construct refuses the whole command (the
-  error `Launch command refused: the placeholder %NAME% is after ...` is
-  logged, the game is not launched; LAUNCH THIS GAME AT STARTUP is not
-  set). The refused constructs, anywhere before the placeholder in the
-  template:
-  * a here-document or here-string (`<<`, `<<-`, `<<<`): its body has
-    other rules, a value line could end it;
-  * arithmetic: `$(( ))`, `(( ))`, `$[ ]`, and bash's `[[ ]]` (both
-    evaluate a value as an expression, where `a[$(cmd)]` runs `cmd`, and
-    single quotes do not quote there);
-  * the commands `let`, `declare`, `typeset`, `local`, `readonly`,
-    `read`, `unset`, `mapfile`, `readarray` and `getopts` (bash evaluates
-    the array subscript of a variable name given to them, the same
-    evaluation), `eval`, `trap` and `alias` (which run their text as a
-    command line again), as a word of the template anywhere (a value such
-    as a game named `local` does not count); `-v` or `-p` after
-    `printf`, `test`, `[` or `wait` in the same command (a variable name
-    follows); a placeholder inside a `name[...]` word, and a
-    `name[...]=` assignment (its subscript is evaluated);
-  * a `${...}` holding a quote, a backslash, a `$`, a backquote or a
-    brace (its quoting differs by operator and by shell), bash's
-    `${ cmd; }` and `${| cmd; }`, and any placeholder inside a `${...}`
-    (`${x:-%GAMENAME%}`, `${HOME:%OPTION%}`);
-  * bash's `$"..."` string;
-  * `$$(`, `$${` and `$$[` (dash and busybox read the PID and a `(`, but
-    bash, finding the end of the word, reads an expansion there);
-  * nested backquotes (`` `a \`b\`` ``);
-  * a `case` inside a `$( )` (its patterns' `)` would end it);
-  * a backslash inside a `$'...'` (dash reads it differently).
+  **The accepted grammar.** A `<command>` that holds a placeholder is
+  read whole, every line, before and after the placeholders, and may only
+  hold:
+  * unquoted words of plain characters: letters, digits, non-ASCII, and
+    `_ - . / : , + = @ % ~ ^ [ ] * ?`, separated by spaces or tabs;
+  * `'...'`, holding anything but `'`;
+  * `"..."`, holding no backquote, and no `\` but in `\"`, `\\`, `\$`
+    and `` \` ``;
+  * plain parameter references `$NAME` and `${NAME}` (letters, digits,
+    `_`), unquoted or inside `"..."`;
+  * the operators `;`, `&`, `&&`, `||`, `|` and newlines;
+  * the redirections `<`, `>`, `>>`, `<>`, `>&N` and `N>&M`;
+  * `#` comments, from the start of a word to the end of the line.
+
+  A placeholder stands as (part of) an unquoted word, inside `'...'` or
+  inside `"..."`: never right after a `$` or a `$NAME` (`"$%X%"`,
+  `$HOME%X%`; `${HOME}%X%` is fine), never after a `\`, never in a
+  comment.
+
+  **Refused** (the error `Launch command refused: it holds ...` is
+  logged, the game is not launched; LAUNCH THIS GAME AT STARTUP stores
+  an empty command), anywhere in a template holding a placeholder:
+  * command substitutions `$( )` and backquotes (`"$(dirname %ROM%)"`,
+    ES's own `steam://rungameid/$(tail %ROM%)` example), subshells
+    `( )`, groups `{ }`, process substitutions `<( )`, `>( )`;
+  * `$` forms other than `$NAME` and `${NAME}`: `$'...'`, `$"..."`,
+    `${X:-default}` and every `${...}` operator, `$$`, `$?`, `$#`,
+    arithmetic `$(( ))`, `$[ ]`;
+  * a `\` outside double quotes, and a backslash-newline (line
+    continuation) anywhere;
+  * here-documents and here-strings (`<<`, `<<-`, `<<<`), `&>`, `|&`,
+    `>|`, `;;`, `!`, `[[ ]]`;
+  * the commands evaluating their arguments, as a word anywhere: `let`,
+    `declare`, `typeset`, `local`, `readonly`, `read`, `unset`,
+    `mapfile`, `readarray`, `getopts`, `eval`, `trap`, `alias`,
+    `compgen`, `complete`, `bind`, `fc`, `shopt`, `source`, `.`; a
+    placeholder in a `test` or `[` command or in the options of `printf`
+    or `wait`, their `-v` / `-p` options, and a `$` expansion there (a
+    value may reach them through a variable: `n=%X%; test -v "$n"`); an
+    array element assignment `name[...]=`; a command name built from a
+    `$` expansion
+    (`$EMU %ROM%`: write the path, or use `%EMULATOR%`, `%HOME%`);
+  * a placeholder in the places listed above, and an unterminated quote.
+
+  **What to write instead**: anything the grammar does not hold goes in
+  a wrapper script, which gets the values as its arguments
+  (`/opt/bin/launch.sh %ROM% "%GAMENAME%"`), where the script quotes
+  them (`"$1"`) as it needs. A `<command>` without placeholders is not
+  read: ES runs it as written, whatever it holds.
 
   Each value is escaped for the context it is in:
   * `%GAMENAME%`, `%SYSTEMNAME%`: bare, double-quoted as Batocera's
@@ -207,10 +204,7 @@ one pass (`expand_command`):
   * `%SYSTEM%`, `%EMULATOR%`, `%CORE%`, `%HOME%`: the configuration's
     own values, raw as in ES and Batocera; a quote in them changes the
     shell's state, which the later placeholders follow (a syntax error
-    or a wrong argument, never their text run);
-  * a backslash written right before a placeholder (`\%ROM%`) would
-    escape the value's first character: a newline follows it (a line
-    continuation removes both).
+    or a wrong argument, never their text run).
 
   `%STATE_ARGS%` put the state file's path between double quotes as is
   (Batocera's `-state_file "<path>"`): a state named after a ROM
@@ -228,7 +222,7 @@ one pass (`expand_command`):
   pad's name, from its USB or Bluetooth device, ran commands inside the
   template's quotes, and a copy of the placeholder in a game's name was
   replaced too). The command and the game's path are not stored when
-  they hold a line break, and `batocera.conf` refuses any value holding
+  they hold a line break, and `batocera.conf` refuses any key or value holding
   one (`ConfFile::set`): the file has no escape, so a game named
   `x<LF>global.bootgame.cmd=...` wrote the command run at the next start.
 
@@ -241,13 +235,15 @@ one pass (`expand_command`):
   `quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes`,
   `rom_with_control_characters_launches_in_every_quoting`,
   `the_rereview_exploits_run_nothing`,
-  `values_reach_the_program_in_every_context`,
+  `the_accepted_grammar_and_the_refused_forms`,
   `the_third_review_exploits_are_refused_or_escaped`,
   `the_startup_controllers_are_escaped_for_their_context`,
   `shipped_templates_are_not_refused` (RetroPie's, Batocera's, MiSTer's
-  and ES's examples expand as before), `no_template_lets_a_value_run_a_command`
+  and ES's `<command>` examples expand as before, but for ES's steam
+  example, refused), `no_template_lets_a_value_run_a_command`
   (26 templates x 26 values) and `the_review_harness_grid_runs_nothing`
-  (the third review's 1 570 cases, `file_data/sec7_grid.txt`), each
+  (2 312 cases, `file_data/sec7_grid.txt`: the third and fourth reviews'
+  targeted cases and 600 templates of the fourth's grammar fuzzer), each
   through every shell, no command run).
 * Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
   `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
