@@ -1034,9 +1034,13 @@ impl GuiComponent for GuiMetaDataEd {
 
     /// Batocera's `onMouseClick` (I8): a press outside the editor closes
     /// it.
+    ///
+    /// Owner's decision (review W2-3): it closes as BACK does (asking to
+    /// save the changes, when there are some); Batocera's `delete this`
+    /// discarded them.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
         if pressed && button == 1 && !self.background.borrow().base().mouse_over {
-            window::remove_gui(self.id());
+            self.inner.close(false);
             return Some(true);
         }
         Some(button == 1)
@@ -1298,6 +1302,18 @@ mod tests {
         window::flush_deferred();
         assert!(window::peek_gui_id() != Some(id));
         assert!(log.borrow().is_empty(), "{:?}", log.borrow());
+
+        // with a change, it asks to save, as BACK does (review W2-3)
+        let gui = open(&zelda, false, &log);
+        let (name, _) = editor(&gui, "name");
+        name.borrow_mut().set_value("Zelda II");
+        mouse::move_to(1, 1);
+        mouse::click(1, 1);
+        window::flush_deferred();
+        assert!(crate::app::guis::gui_settings::test_util::top_is::<
+            crate::core::guis::gui_msg_box::GuiMsgBox,
+        >());
+        crate::app::guis::test_util::clear_stack();
         mouse::deinit();
     }
 

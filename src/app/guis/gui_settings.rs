@@ -919,11 +919,17 @@ impl GuiComponent for GuiSettings {
         &mut self.base
     }
 
-    /// Batocera's `onMouseClick` (I8): a click outside the menu closes it
-    /// (`delete this`).
+    /// Batocera's `onMouseClick` (I8): a click outside the menu closes it.
+    ///
+    /// Owner's decision (review W2-3): it closes as BACK does (`close()`:
+    /// saved, then the finalize step), so what the menu changed is applied
+    /// and written. Batocera's `delete this` discarded it (its
+    /// `~GuiSettings` is empty), while RetroPie's destructor saves without
+    /// finalizing: the collections menu, the scraper settings or the
+    /// keyboard-to-pads menu were left half applied.
     fn on_mouse_click(&mut self, button: i32, pressed: bool, _x: i32, _y: i32) -> Option<bool> {
         if pressed && button == 1 && !self.menu.borrow().base().mouse_over {
-            window::remove_gui(self.base.id());
+            self.close();
             return Some(true);
         }
         Some(button == 1)
@@ -1247,6 +1253,38 @@ mod tests {
         window::flush_deferred();
         assert_eq!(calls.get(), 1);
         settings::set_bool("QuickSystemSelect", true);
+    }
+
+    /// The mouse (I8, review W2-3): a click outside the menu closes it as
+    /// BACK does: saved and finalized; a click on it (its title) does
+    /// not.
+    #[test]
+    fn a_click_outside_saves_finalizes_and_closes() {
+        use crate::core::mouse::test_util as mouse;
+        let _env = Env::new();
+        mouse::init();
+        let calls = Rc::new(Cell::new(0));
+        let finalized = Rc::new(Cell::new(0));
+        let mut s = settings_gui(&calls);
+        let f = finalized.clone();
+        s.on_finalize(move || f.set(f.get() + 1));
+        let gui = gui_component::make(s);
+        window::push_gui(gui.clone());
+        window::flush_deferred();
+        let id = gui.borrow().id();
+        let gui_ref: ComponentRef = gui.clone();
+        let menu: ComponentRef = gui.borrow().menu().clone();
+        let (x, y) = mouse::point_in(&gui_ref, &menu, 0.5, 0.02);
+        mouse::move_to(x, y);
+        mouse::click(x, y);
+        assert_eq!(window::peek_gui_id(), Some(id));
+        assert_eq!((calls.get(), finalized.get()), (0, 0));
+        mouse::move_to(1, 1);
+        mouse::click(1, 1);
+        window::flush_deferred();
+        assert!(window::peek_gui_id() != Some(id));
+        assert_eq!((calls.get(), finalized.get()), (1, 1));
+        mouse::deinit();
     }
 
     #[test]
