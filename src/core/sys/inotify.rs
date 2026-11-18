@@ -118,7 +118,14 @@ mod tests {
         drain(&fd, |e| names.push((e.wd, e.name.to_vec()))).unwrap();
         assert!(names.is_empty());
         std::fs::write(dir.path().join("a.txt"), b"x").unwrap();
-        drain(&fd, |e| names.push((e.wd, e.name.to_vec()))).unwrap();
+        // the close is reported when the last copy of the descriptor
+        // closes: a child another test forked meanwhile holds one until
+        // its exec
+        let written = crate::test_support::wait_until(crate::test_support::WAIT, || {
+            drain(&fd, |e| names.push((e.wd, e.name.to_vec()))).unwrap();
+            !names.is_empty()
+        });
+        assert!(written, "no event");
         assert_eq!(names, [(wd, b"a.txt".to_vec())]);
     }
 }
