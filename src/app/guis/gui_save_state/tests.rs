@@ -269,3 +269,124 @@ fn picker_blurs_under_its_frame_with_a_batocera_theme() {
     save_states::reset();
     unload_systems();
 }
+
+/// A picker of Mario with two states (SLOT 1, SLOT 2) after START NEW
+/// GAME, opened and at rest.
+fn open_picker_with_states(
+    env: &crate::app::views::view_controller::test_util::Env,
+) -> (Rc<RefCell<GuiSaveState>>, FileDataRef) {
+    save_states::reset();
+    env.write("snes/Mario.nes", "");
+    let home = crate::core::utils::file_system_util::get_home_path();
+    fs::write(
+        format!("{home}/.emulationstation/es_savestates.cfg"),
+        r#"<savestates><emulator name="libretro" directory="{{system}}" file="{{romfilename}}.state{{slot}}"/></savestates>"#,
+    )
+    .unwrap();
+    let saves = format!(
+        "{}/saves/snes",
+        crate::core::utils::file_system_util::get_parent(&home)
+    );
+    fs::create_dir_all(&saves).unwrap();
+    fs::write(format!("{saves}/Mario.state1"), "1").unwrap();
+    fs::write(format!("{saves}/Mario.state2"), "2").unwrap();
+    let systems = load_systems(
+        env,
+        &[(
+            "snes",
+            "<emulators><emulator name=\"libretro\"/></emulators>",
+        )],
+    );
+    let mario = systems[0].get_root_folder().get_children()[0].clone();
+    crate::core::system_conf::set("global.incrementalsavestates", "0");
+    let gui = gui_component::make(GuiSaveState::new(&mario));
+    window::push_gui(gui.clone());
+    for _ in 0..100 {
+        if !gui.borrow().is_opening() {
+            break;
+        }
+        window::update(16);
+    }
+    window::update(16);
+    (gui, mario)
+}
+
+/// The screen point at the center of the tile showing entry `item`.
+fn tile_center(gui: &Rc<RefCell<GuiSaveState>>, item: usize) -> (i32, i32) {
+    let mut g = gui.borrow_mut();
+    let trans = g.get_transform();
+    let i = g
+        .tiles
+        .iter()
+        .position(|t| t.item == Some(item))
+        .expect("tile shown");
+    let p = trans
+        * Vec3::new(
+            g.grid_pos.x + column_x(i, g.tile_size) + g.tile_size.x / 2.0,
+            g.grid_pos.y + g.tile_size.y / 2.0,
+            0.0,
+        );
+    (p.x as i32, p.y as i32)
+}
+
+#[test]
+fn the_mouse_selects_launches_scrolls_and_closes_the_picker() {
+    use crate::core::mouse::test_util as mouse;
+    let env = setup();
+    mouse::init();
+    let (gui, mario) = open_picker_with_states(&env);
+    assert_eq!(gui.borrow().items().len(), 3);
+    assert_eq!(gui.borrow().cursor(), 0);
+
+    // a click on another tile selects it, launches nothing
+    let (x, y) = tile_center(&gui, 1);
+    mouse::move_to(x, y);
+    mouse::click(x, y);
+    assert_eq!(gui.borrow().cursor(), 1);
+    assert!(save_states::take_launched_for_tests().is_empty());
+
+    // the wheel moves the cursor, a notch per state
+    mouse::wheel(-1);
+    assert_eq!(gui.borrow().cursor(), 2);
+    mouse::wheel(1);
+    assert_eq!(gui.borrow().cursor(), 1);
+
+    // a click inside the panel but off the tiles keeps it open
+    let id = gui.borrow().id();
+    let (tx, ty) = {
+        let mut g = gui.borrow_mut();
+        let trans = g.get_transform() * g.background.get_transform();
+        let p = trans * Vec3::new(4.0, 4.0, 0.0);
+        (p.x as i32, p.y as i32)
+    };
+    mouse::move_to(tx, ty);
+    mouse::click(tx, ty);
+    assert_eq!(window::peek_gui_id(), Some(id));
+
+    // a click on the selected tile launches from its state
+    let (x, y) = tile_center(&gui, 1);
+    mouse::move_to(x, y);
+    mouse::click(x, y);
+    assert_eq!(
+        save_states::take_launched_for_tests(),
+        [mario.get_path().to_owned()]
+    );
+    assert_eq!(save_states::pending_for_tests().unwrap().1.slot, 1);
+    window::flush_deferred();
+    assert!(window::peek_gui_id() != Some(id));
+
+    // a click outside the panel closes it, without launching
+    let gui = gui_component::make(GuiSaveState::new(&mario));
+    let id = gui.borrow().id();
+    window::push_gui(gui);
+    mouse::move_to(2, 2);
+    mouse::click(2, 2);
+    window::flush_deferred();
+    assert!(window::peek_gui_id() != Some(id));
+    assert!(save_states::take_launched_for_tests().is_empty());
+
+    mouse::deinit();
+    crate::core::system_conf::set("global.incrementalsavestates", "");
+    save_states::reset();
+    unload_systems();
+}

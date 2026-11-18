@@ -1274,6 +1274,33 @@ mod tests {
         "REGION",
     ];
 
+    /// Batocera's mouse (I8): a click outside the editor's frame closes it
+    /// without saving, one on the frame (its title) does not.
+    #[test]
+    fn a_click_outside_the_editor_closes_it() {
+        use crate::core::mouse::test_util as mouse;
+        let fx = Fixture::new();
+        let system = fx.system("nes", &[], &["Zelda.nes"]);
+        let zelda = test_util::child(system.get_root_folder(), "Zelda");
+        let log = Log::default();
+        mouse::init();
+        let gui = open(&zelda, false, &log);
+        let id = gui.borrow().id();
+        let gui_ref: ComponentRef = gui.clone();
+        let frame: ComponentRef = gui.borrow().background.clone();
+        let (x, y) = mouse::point_in(&gui_ref, &frame, 0.5, 0.03);
+        mouse::move_to(x, y);
+        mouse::click(x, y);
+        window::flush_deferred();
+        assert_eq!(window::peek_gui_id(), Some(id));
+        mouse::move_to(1, 1);
+        mouse::click(1, 1);
+        window::flush_deferred();
+        assert!(window::peek_gui_id() != Some(id));
+        assert!(log.borrow().is_empty(), "{:?}", log.borrow());
+        mouse::deinit();
+    }
+
     #[test]
     fn rows_editors_and_buttons() {
         let fx = Fixture::new();

@@ -1222,6 +1222,35 @@ pub(crate) mod tests {
         window::flush_deferred();
     }
 
+    /// Batocera's mouse (I8): a click outside the menu closes it, one on
+    /// the menu (its title) does not.
+    #[test]
+    fn a_click_outside_the_menu_closes_it() {
+        use crate::core::mouse::test_util as mouse;
+        let fx = Fixture::new();
+        let system = nes(&fx);
+        let zelda = test_util::child(system.get_root_folder(), "Zelda");
+        ext::set_custom_collections(&[]);
+        mouse::init();
+        let gui = open(&zelda);
+        for _ in 0..20 {
+            window::update(50);
+        }
+        let id = gui.borrow().id();
+        let gui_ref: ComponentRef = gui.clone();
+        let menu: ComponentRef = gui.borrow().menu().clone();
+        let (x, y) = mouse::point_in(&gui_ref, &menu, 0.5, 0.02);
+        mouse::move_to(x, y);
+        mouse::click(x, y);
+        window::flush_deferred();
+        assert_eq!(window::peek_gui_id(), Some(id));
+        mouse::move_to(1, 1);
+        mouse::click(1, 1);
+        window::flush_deferred();
+        assert!(window::peek_gui_id() != Some(id));
+        mouse::deinit();
+    }
+
     #[test]
     fn rows_of_a_game() {
         let fx = Fixture::new();
