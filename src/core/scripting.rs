@@ -541,7 +541,7 @@ impl Watcher {
 mod tests {
     use super::*;
     use crate::core::utils::file_system_util::{set_home_path, test_home_lock};
-    use crate::test_support::write_program;
+    use crate::test_support::write_by_child;
     use std::cell::RefCell;
     use std::os::unix::fs::PermissionsExt;
 
@@ -552,9 +552,9 @@ mod tests {
     }
 
     /// An executable script (written by a child process, see
-    /// `write_program`).
+    /// `write_by_child`).
     fn script(path: &str, body: &str) {
-        write_program(path, &format!("#!/bin/sh\n{body}\n"), 0o755);
+        write_by_child(path, format!("#!/bin/sh\n{body}\n"), 0o755);
     }
 
     /// A temporary home with `~/.emulationstation`; returns its path.
@@ -805,9 +805,9 @@ mod tests {
         // a script folder created afterwards is seen at the next event
         let scripts = format!("{home}/.emulationstation/scripts/game-end");
         std::fs::create_dir_all(&scripts).unwrap();
-        write_program(
+        write_by_child(
             format!("{scripts}/a"),
-            &format!("#!/bin/sh\necho a >> {out}\n"),
+            format!("#!/bin/sh\necho a >> {out}\n"),
             0o644,
         );
         assert_eq!(fire_event("game-end", &[]), 0);

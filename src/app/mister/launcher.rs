@@ -1018,7 +1018,7 @@ mod tests {
         fs::create_dir_all(t.path().join("fat/_Console")).unwrap();
         fs::write(t.path().join("fat/_Console/SNES_20240101.rbf"), b"").unwrap();
         let corename = l.cfg.corename.clone();
-        fs::write(&corename, "MENU").unwrap();
+        crate::test_support::write_by_child(&corename, "MENU", 0o644);
         let fifo = l.writer.path().to_path_buf();
         let reader = fs::OpenOptions::new()
             .read(true)
@@ -1031,9 +1031,9 @@ mod tests {
             let n = reader.read(&mut buf).unwrap();
             let cmd = String::from_utf8(buf[..n].to_vec()).unwrap();
             thread::sleep(Duration::from_millis(50));
-            fs::write(&corename, "SNES").unwrap();
+            crate::test_support::write_by_child(&corename, "SNES", 0o644);
             thread::sleep(Duration::from_millis(100));
-            fs::write(&corename, "MENU").unwrap();
+            crate::test_support::write_by_child(&corename, "MENU", 0o644);
             cmd
         });
         let s = spec(
@@ -1079,7 +1079,7 @@ mod tests {
             loaded: loaded.to_path_buf(),
         };
         // the core still runs: kept
-        fs::write(&l.cfg.corename, "SNES").unwrap();
+        crate::test_support::write_by_child(&l.cfg.corename, "SNES", 0o644);
         assert_eq!(
             l.wait_until_menu_and_clean(&started(&mgl), Some(Duration::from_millis(20)))
                 .unwrap(),
@@ -1087,7 +1087,7 @@ mod tests {
         );
         assert!(mgl.exists());
         // the menu is back, but the target is not the launcher's MGL
-        fs::write(&l.cfg.corename, "MENU").unwrap();
+        crate::test_support::write_by_child(&l.cfg.corename, "MENU", 0o644);
         let startup = t.path().join("startup.mgl");
         fs::write(&startup, "<mistergamedescription/>").unwrap();
         let mra = l.cfg.mgl_dir.join("Pacman.mra");
@@ -1111,7 +1111,7 @@ mod tests {
         let mut l = test_launcher(t.path());
         l.cfg.check_installed = false;
         l.cfg.start_timeout = Duration::from_millis(50);
-        fs::write(&l.cfg.corename, "MENU").unwrap();
+        crate::test_support::write_by_child(&l.cfg.corename, "MENU", 0o644);
         let fifo = l.writer.path().to_path_buf();
         let reader = fs::OpenOptions::new()
             .read(true)
@@ -1138,7 +1138,7 @@ mod tests {
         l.cfg.check_installed = false;
         l.cfg.start_timeout = Duration::from_millis(100);
         let corename = l.cfg.corename.clone();
-        fs::write(&corename, "MENU").unwrap();
+        crate::test_support::write_by_child(&corename, "MENU", 0o644);
         let fifo = l.writer.path().to_path_buf();
         let reader = fs::OpenOptions::new()
             .read(true)
@@ -1153,7 +1153,7 @@ mod tests {
             let mut buf = [0u8; 1024];
             let n = reader.read(&mut buf).unwrap();
             thread::sleep(Duration::from_millis(20));
-            fs::write(&corename, "X").unwrap();
+            crate::test_support::write_by_child(&corename, "X", 0o644);
             n
         });
         let s = spec(r#"<system><name>x</name><mister rbf="_Console/X" type="f"/></system>"#);
@@ -1171,7 +1171,7 @@ mod tests {
         let t = tempfile::tempdir().unwrap();
         let mut l = test_launcher(t.path());
         l.cfg.check_installed = false;
-        fs::write(&l.cfg.corename, "MENU").unwrap();
+        crate::test_support::write_by_child(&l.cfg.corename, "MENU", 0o644);
         // a reader that would see any command
         let reader = fs::OpenOptions::new()
             .read(true)

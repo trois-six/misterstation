@@ -1137,8 +1137,8 @@ mod tests {
     /// header and the text's bytes as samples.
     fn fake_espeak(dir: &Path) -> PathBuf {
         let path = dir.join("espeak-ng");
-        // written by a child process (see `write_program`)
-        crate::test_support::write_program(
+        // written by a child process (see `write_by_child`)
+        crate::test_support::write_by_child(
             &path,
             "#!/bin/sh\n\
              dir=$(dirname \"$0\")\n\

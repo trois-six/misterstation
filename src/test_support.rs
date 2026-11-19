@@ -173,27 +173,36 @@ pub fn pump_until(done: impl Fn() -> bool) {
     }
 }
 
-/// Writes `contents` to `path` with permissions `mode`, for a program a
-/// test runs (a script, a fake tool). A child process writes it: a
-/// descriptor this process opened for writing would be copied into the
-/// children the parallel tests fork, until their `exec` closes it, and an
-/// `exec` of the file meanwhile fails with `ETXTBSY` (the shell reports
-/// "not executable", exit code 126). The child forks nothing while the
-/// file is open, and has ended when this returns: no descriptor open for
-/// writing is left anywhere.
-pub fn write_program(path: impl AsRef<Path>, contents: &str, mode: u32) {
+/// Writes `contents` to `path` with permissions `mode` from a child
+/// process. A descriptor this process opened for writing would be copied
+/// into the children the parallel tests fork, until their `exec` closes
+/// it: an `exec` of the file meanwhile fails with `ETXTBSY` (for a program
+/// a test runs, a script or a fake tool: the shell reports "not
+/// executable", exit code 126), and the `IN_CLOSE_WRITE` of the file comes
+/// only then (an inotify watch waiting for it sees nothing yet, one set up
+/// after the write still gets it). The child forks nothing while the file
+/// is open, and has ended when this returns: the write is closed
+/// everywhere.
+pub fn write_by_child(path: impl AsRef<Path>, contents: impl AsRef<[u8]>, mode: u32) {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
     let path = path.as_ref();
-    let status = std::process::Command::new("/bin/sh")
-        .args([
-            "-c",
-            "printf %s \"$2\" > \"$1\" && chmod \"$3\" \"$1\"",
-            "sh",
-        ])
+    let mut child = Command::new("/bin/sh")
+        .args(["-c", "cat > \"$1\" && chmod \"$2\" \"$1\"", "sh"])
         .arg(path)
-        .arg(contents)
         .arg(format!("{mode:o}"))
-        .status()
+        .stdin(Stdio::piped())
+        .spawn()
         .unwrap();
+    // the end of the pipe closed when written: `cat` sees the end of file
+    // (once the copies other tests' children hold are closed too)
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(contents.as_ref())
+        .unwrap();
+    let status = child.wait().unwrap();
     assert!(status.success(), "{} not written: {status}", path.display());
 }
 

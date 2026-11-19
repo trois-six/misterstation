@@ -1095,16 +1095,16 @@ mod tests {
         let c = CoreName::new(path.clone());
         assert!(c.watch.is_some());
         assert_eq!(c.get(), None);
-        fs::write(&path, "MENU").unwrap();
+        crate::test_support::write_by_child(&path, "MENU", 0o644);
         assert_eq!(c.get().as_deref(), Some("MENU"));
         assert_eq!(c.get().as_deref(), Some("MENU"));
-        fs::write(&path, "SNES\n").unwrap();
+        crate::test_support::write_by_child(&path, "SNES\n", 0o644);
         assert_eq!(c.get().as_deref(), Some("SNES"));
         // other files of the folder change nothing
         fs::write(t.path().join("OTHER"), "x").unwrap();
         assert_eq!(c.get().as_deref(), Some("SNES"));
         // a rename over it, as an atomic write does
-        fs::write(t.path().join("CORENAME.tmp"), "MENU").unwrap();
+        crate::test_support::write_by_child(t.path().join("CORENAME.tmp"), "MENU", 0o644);
         fs::rename(t.path().join("CORENAME.tmp"), &path).unwrap();
         assert_eq!(c.get().as_deref(), Some("MENU"));
     }

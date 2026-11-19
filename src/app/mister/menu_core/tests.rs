@@ -104,7 +104,7 @@ impl Setup {
         )
         .unwrap();
         let corename = dir.path().join("CORENAME");
-        fs::write(&corename, "MENU").unwrap();
+        crate::test_support::write_by_child(&corename, "MENU", 0o644);
         let core = dir.path().join(FILE_NAME);
         fs::write(&core, b"bitstream").unwrap();
         let idle = idle.then(|| {
@@ -150,7 +150,7 @@ impl Setup {
     /// Main restarting with `name` in `CORENAME` (as `user_io_init`).
     fn restart(corename: &Path, name: &str) {
         thread::sleep(Duration::from_millis(20));
-        fs::write(corename, name).unwrap();
+        crate::test_support::write_by_child(corename, name, 0o644);
     }
 
     /// Main loading our core: it comes up with ABI `version`.

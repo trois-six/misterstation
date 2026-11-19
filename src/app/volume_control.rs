@@ -846,7 +846,7 @@ mod tests {
         assert_eq!(volume_dat_filter(fd.as_fd()), Seen::Nothing);
         std::fs::write(dir.path().join("other.cfg"), [1]).unwrap();
         assert_eq!(volume_dat_filter(fd.as_fd()), Seen::Nothing);
-        std::fs::write(dir.path().join("Volume.dat.tmp"), [0x13]).unwrap();
+        crate::test_support::write_by_child(dir.path().join("Volume.dat.tmp"), [0x13], 0o644);
         std::fs::rename(dir.path().join("Volume.dat.tmp"), &path).unwrap();
         assert_eq!(volume_dat_filter(fd.as_fd()), Seen::Changed);
         assert_eq!(
@@ -857,7 +857,7 @@ mod tests {
             }
         );
         // an older Main writes the file in place
-        std::fs::write(&path, [0]).unwrap();
+        crate::test_support::write_by_child(&path, [0], 0o644);
         assert_eq!(volume_dat_filter(fd.as_fd()), Seen::Changed);
         assert_eq!(volume_dat_filter(fd.as_fd()), Seen::Nothing);
     }
