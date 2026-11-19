@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T17:29:30Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T17:57:15Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -373,20 +373,23 @@ the session (`app::mister::game_drives`).
   (`take_refresh_wake`), then the event. The release of the lock restores
   the pending flag with a matching descriptor.
 * Child processes forked by parallel tests share the test's open files
-  until their `exec` closes the descriptors (close-on-exec): a test that
-  releases a `flock` and takes it again waits for the copies to close.
+  until their `exec` closes the descriptors (close-on-exec): a `flock`
+  is released by unlocking before the close (the updater's run lock
+  does), since closing one descriptor leaves the lock to the copies.
   The same holds for a socket a test expects closed, and a loaded
   machine delays threads and fake daemons: a test waiting for another
   thread, a socket or a child uses `test_support::wait_until(WAIT, ..)`
   (a 30 s deadline, polled every 2 ms), never a number of tries.
   A program a test writes and then runs (a script, a fake tool) is
-  written with `test_support::write_program`: the copy of a descriptor
+  written with `test_support::write_by_child`: the copy of a descriptor
   the test opened for writing makes an `exec` of the file fail with
   `ETXTBSY` (the shell's exit code 126) until the other test's child
   execs; the helper writes the file from a child process, so no
   descriptor open for writing is left when it returns. Likewise, the
   `IN_CLOSE_WRITE` of a file the test wrote comes when the last copy of
-  its descriptor closes: the test waits for it.
+  its descriptor closes, late: a file an inotify watch of the code under
+  test sees (MiSTer's `CORENAME`, `Volume.dat`) is written with
+  `write_by_child` too, or the test waits for the event.
 * A port that must refuse connections is `test_support::refused_port()`,
   held for the test: a port freed after a bind can be given to the
   server of a parallel test, which then answers.
@@ -452,8 +455,9 @@ modules of their area (components, GUIs, views, scrapers).
 * `pump_until(done)`: updates the window until `done` (20 s timeout);
   `run_posted_until(done)`: runs the functions posted to the UI thread
   until `done` (30 s), for background runs.
-* `write_program(path, contents, mode)`: a script or fake tool the test
-  runs, written by a child process (see "Tests and global state").
+* `write_by_child(path, contents, mode)`: a file written by a child
+  process, for a script or fake tool the test runs, or a file an inotify
+  watch sees (see "Tests and global state").
 * `refused_port()`: a local TCP port bound without `listen`, refusing
   connections while the returned socket lives.
 
