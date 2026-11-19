@@ -800,7 +800,7 @@ mod tests {
     fn watcher_sees_main_style_rewrites() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("CORENAME");
-        fs::write(&path, "NES").unwrap();
+        crate::test_support::write_by_child(&path, "NES", 0o644);
         let w = CoreNameWatcher::new(&path).unwrap();
         assert_eq!(w.current().as_deref(), Some("NES"));
         assert_eq!(
@@ -812,9 +812,9 @@ mod tests {
         let writer = thread::spawn(move || {
             thread::sleep(Duration::from_millis(50));
             fs::write(dir_sibling(&p, "OTHER"), "x").unwrap(); // other file: ignored
-            fs::write(&p, "SNES").unwrap(); // other core: keep waiting
+            crate::test_support::write_by_child(&p, "SNES", 0o644); // other core: keep waiting
             thread::sleep(Duration::from_millis(50));
-            fs::write(&p, "MENU").unwrap();
+            crate::test_support::write_by_child(&p, "MENU", 0o644);
         });
         assert_eq!(
             w.wait_until(Some(Duration::from_secs(5)), |c| c == "MENU")
@@ -838,13 +838,13 @@ mod tests {
     fn watcher_wait_write_needs_a_new_write() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("CORENAME");
-        fs::write(&path, "MENU").unwrap();
+        crate::test_support::write_by_child(&path, "MENU", 0o644);
         let w = CoreNameWatcher::new(&path).unwrap();
         assert_eq!(
             w.wait_write(Some(Duration::from_millis(30))).unwrap(),
             WaitResult::Timeout
         );
-        fs::write(&path, "PSX").unwrap();
+        crate::test_support::write_by_child(&path, "PSX", 0o644);
         assert_eq!(
             w.wait_write(Some(Duration::from_secs(1))).unwrap(),
             WaitResult::Ready("PSX".into())
