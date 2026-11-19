@@ -189,7 +189,17 @@ impl std::error::Error for UpdateError {}
 /// An exclusive run: our lock file is held and neither Downloader nor
 /// Update_All is running. Released when dropped.
 pub struct RunLock {
-    _file: File,
+    file: File,
+}
+
+impl Drop for RunLock {
+    /// Unlocks before the close: the lock belongs to the open file, which
+    /// a child forked meanwhile by another thread shares until its `exec`;
+    /// closing only our descriptor would leave the lock held by that copy,
+    /// and the next run refused as "Another update".
+    fn drop(&mut self) {
+        let _ = self.file.unlock();
+    }
 }
 
 /// Processes that write the same files (`/proc/<pid>/cmdline` contains
@@ -230,10 +240,12 @@ pub fn acquire_lock(setup: &Setup) -> Result<RunLock, UpdateError> {
     if file.try_lock().is_err() {
         return Err(UpdateError::Busy("Another update".to_owned()));
     }
+    // unlocked when dropped, on the refusal below too
+    let lock = RunLock { file };
     if let Some(who) = concurrent_updater(&setup.roots.proc_dir) {
         return Err(UpdateError::Busy(who.to_owned()));
     }
-    Ok(RunLock { _file: file })
+    Ok(lock)
 }
 
 /// Runs `f` holding the run lock ([`acquire_lock`]): the Linux update.

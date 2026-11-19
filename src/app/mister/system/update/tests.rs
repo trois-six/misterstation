@@ -698,25 +698,10 @@ fn the_linux_update_waits_for_no_other_update() {
     ));
     assert!(!ran.get());
     drop(held);
-    // `flock` belongs to the open file, which a child process forked by a
-    // test running in parallel shares until its `exec` closes the
-    // inherited descriptor (close-on-exec): the release reaches the lock
-    // when that copy is closed too, a moment later
-    let start = std::time::Instant::now();
-    loop {
-        match super::with_run_lock(&setup, || ran.set(true)) {
-            Ok(()) => break,
-            Err(super::UpdateError::Busy(who)) => {
-                assert_eq!(who, "Another update");
-                assert!(
-                    start.elapsed() < std::time::Duration::from_secs(10),
-                    "the lock was not released"
-                );
-                std::thread::sleep(std::time::Duration::from_millis(1));
-            }
-            Err(e) => panic!("{e}"),
-        }
-    }
+    // released at once, even when a child process forked by a test running
+    // in parallel still shares the open file until its `exec` (the drop
+    // unlocks before the close)
+    super::with_run_lock(&setup, || ran.set(true)).unwrap();
     assert!(ran.get());
 }
 

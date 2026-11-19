@@ -6,7 +6,6 @@
 
 use std::path::Path;
 use std::sync::atomic::AtomicBool;
-use std::time::{Duration, Instant};
 
 use super::check::DbState;
 use super::fetch::NetFetcher;
@@ -36,20 +35,12 @@ fn ini(mister: &str) -> String {
     )
 }
 
-/// The run lock is free again: retried for a while, since a child process
-/// forked by a parallel test shares the lock's descriptor until its `exec`
-/// (`docs/development.md`, "Tests and global state").
-fn wait_for_the_lock(setup: &Setup) {
-    let deadline = Instant::now() + Duration::from_secs(10);
-    loop {
-        match acquire_lock(setup) {
-            Ok(_) => return,
-            Err(UpdateError::Busy(who)) if who == "Another update" => {
-                assert!(Instant::now() < deadline, "the run lock was not released");
-                std::thread::sleep(Duration::from_millis(1));
-            }
-            Err(e) => panic!("{e}"),
-        }
+/// The run lock is free again, at once: a child process forked by a
+/// parallel test may share the lock's open file until its `exec`, but the
+/// release unlocks it before the close.
+fn assert_the_lock_is_free(setup: &Setup) {
+    if let Err(e) = acquire_lock(setup) {
+        panic!("the run lock was not released: {e}");
     }
 }
 
@@ -101,7 +92,7 @@ fn an_update_installs_flags_the_restart_and_offers_linux() {
         Some(("260912".to_owned(), "261011".to_owned()))
     );
     // and the run lock is released
-    wait_for_the_lock(&setup);
+    assert_the_lock_is_free(&setup);
 }
 
 #[test]
@@ -139,7 +130,7 @@ fn an_update_waits_for_no_other_updater() {
         r => panic!("{:?}", r.map(|o| o.report)),
     }
     drop(held);
-    wait_for_the_lock(&setup);
+    assert_the_lock_is_free(&setup);
 
     // Update_All runs
     let pid = setup.roots.proc_dir.join("4242");
@@ -156,7 +147,7 @@ fn an_update_waits_for_no_other_updater() {
     assert!(!setup.roots.media_fat.join("MiSTer").exists());
     // the refused run released its lock
     std::fs::remove_dir_all(&pid).unwrap();
-    wait_for_the_lock(&setup);
+    assert_the_lock_is_free(&setup);
 }
 
 #[test]
@@ -212,5 +203,5 @@ fn a_broken_configuration_stops_before_anything_runs() {
         Err(UpdateError::Config(_))
     ));
     // the lock taken by the update is released with the error
-    wait_for_the_lock(&setup);
+    assert_the_lock_is_free(&setup);
 }
