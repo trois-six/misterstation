@@ -291,8 +291,8 @@ fn escapes(piece: &Piece, repair: &Repair, b: u8) -> bool {
         || match piece.style {
             Style::Path => ES_ESCAPED.contains(&b),
             Style::Name => b == b'"',
-            Style::Option => repair.unwrapped && (ES_ESCAPED.contains(&b) || SPECIAL.contains(&b)),
-            Style::Raw | Style::Quoted | Style::Literal => false,
+            // (an option written with backslashes: those a reading needs)
+            Style::Raw | Style::Quoted | Style::Literal | Style::Option => false,
         }
 }
 
@@ -317,8 +317,20 @@ fn render(pieces: &[Piece], repairs: &[Repair]) -> Vec<(u8, Tag)> {
             out.push((b'\'', tag(Role::Wrap, b'\'')));
             for &b in data {
                 if b == b'\'' {
-                    out.extend(b"'\\''".iter().map(|&q| (q, tag(Role::Wrap, q))));
+                    // (`'\''`: the value's quote, escaped between its
+                    // quotes; a later reading outside quotes sees it as
+                    // the value's)
+                    out.extend([
+                        (b'\'', tag(Role::Wrap, b'\'')),
+                        (b'\\', tag(Role::Escape, b'\'')),
+                        (b'\'', tag(Role::Data, b'\'')),
+                        (b'\'', tag(Role::Wrap, b'\'')),
+                    ]);
                 } else {
+                    // (for an outer reading: `sh -c "emu 'x\$y'"`)
+                    if escapes(piece, repair, b) {
+                        out.push((b'\\', tag(Role::Escape, b)));
+                    }
                     out.push((b, tag(Role::Data, b)));
                 }
             }
@@ -855,6 +867,13 @@ fn place_text(pieces: &[Piece], place: &Place) -> Result<(String, bool), Refusal
         }
     }
     let ess_text = bytes_of(&render(pieces, &vec![Repair::default(); pieces.len()]));
+    // (a reading outside quotes, among those the template shows, takes the
+    // options engine's quotes away)
+    let quotes_read = place
+        .levels
+        .iter()
+        .take_while(|l| l.recognized)
+        .any(|l| l.context == Context::Bare);
     loop {
         let text = render(pieces, &repairs);
         let Err(Fault { tag, why }) = check(&text, &place.levels, pieces) else {
@@ -869,7 +888,15 @@ fn place_text(pieces: &[Piece], place: &Place) -> Result<(String, bool), Refusal
             Role::Data if culprit == b'\n' || culprit == 0 || !culprit.is_ascii() => {
                 return Err(why);
             }
-            Role::Data if piece.style == Style::Option && !repair.unwrapped => {
+            // an option's value between the options engine's quotes: its
+            // backslash inside them when a later reading takes the quotes
+            // away, else the value without them (the program gets the
+            // value, not the quotes)
+            Role::Data
+                if piece.style == Style::Option
+                    && !repair.unwrapped
+                    && !(quotes_read && !escapes(piece, repair, culprit)) =>
+            {
                 repair.unwrapped = true;
             }
             Role::Data if !escapes(piece, repair, culprit) => repair.extra.push(culprit),
@@ -1100,6 +1127,27 @@ mod tests {
         assert_eq!(e.command, "emu \"Ren & Stimpy\"");
         let e = expand("emu \"%X%\"", PlaceholderValue::raw("Player's Edge"));
         assert_eq!(e.command, "emu \"Player's Edge\"");
+    }
+
+    /// SEC-7 (tenth review, 7): an option's value the template's quotes
+    /// hold gets only the backslashes a reading there needs (the program
+    /// gets the value), not every special character's.
+    #[test]
+    fn option_values_get_only_the_backslashes_needed() {
+        let option = || PlaceholderValue::option("x$(T) y");
+        for (template, command) in [
+            ("emu \"%X%\"", "emu \"x\\$(T) y\""),
+            ("emu '%X%'", "emu 'x$(T) y'"),
+            ("emu %X%", "emu 'x$(T) y'"),
+            ("sh -c \"emu %X%\"", "sh -c \"emu 'x\\$(T) y'\""),
+        ] {
+            let e = expand(template, option());
+            assert_eq!(e.command, command, "{template}");
+        }
+        // (its own quote: `'\''` holds one reading outside quotes, not two)
+        let quote = || PlaceholderValue::option("x'y");
+        assert_eq!(expand("emu %X%", quote()).command, "emu 'x'\\''y'");
+        assert!(expand("sh -c emu\\ %X%", quote()).refused.is_some());
     }
 
     #[test]

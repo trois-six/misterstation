@@ -30,8 +30,12 @@
 //!   `. _ - + , / @ :` and non-ASCII, else the game is refused):
 //!   arithmetic (`$(( ))`, `(( ))`, `$[ ]`, `let`, the operands of `[[`'s
 //!   arithmetic operators, `${X:offset}`, array subscripts),
-//!   `declare` / `local` / `typeset` arguments, the arguments of commands
-//!   running code (`eval`, `trap`, `alias`...), a `test` / `[` operand
+//!   `declare` / `local` / `typeset` values with `-i`, `-n`, `-a`, `-A`,
+//!   the arguments of commands running code later or in ways not followed
+//!   (`alias`, `trap`'s signals, `watch`, `env -S`...; `eval`'s
+//!   arguments and `trap`'s action are followed as scripts), a value in a
+//!   substitution whose output a shell the template names reads again
+//!   (`sh -c "x $(basename %ROM%)"`), a `test` / `[` operand
 //!   that could be an operator, `printf`'s format, `wait`'s arguments,
 //!   assignments to the variables the shells evaluate (`PS0`-`PS4`,
 //!   `BASH_ENV`, `ENV`, `PROMPT_COMMAND`, `OPTIND`, `RANDOM`...), a `for`
@@ -43,12 +47,13 @@
 //!   `#` right after `)`, a `'` in a double-quoted `${...}`);
 //! * [`Restriction::VariableName`] (harmless, and no variable the shells
 //!   evaluate): a name position (`export %X%=`, `read %X%`, `unset`,
-//!   `printf -v`, `wait -p`, `test -v`);
+//!   `printf -v`, `wait -p`, `test -v`, `declare %X%`);
 //! * [`Restriction::Command`] (the game is refused): a placeholder that is
 //!   no path (`%ROM%`, `%ROM_RAW%`, `%STATE_FILE%`, `%GAMEINFOXML%`,
 //!   `%RETROARCHCONFIG%` are) naming the command, directly, through a
-//!   program running another (`exec`, `env`, `nohup`, `sudo`, `timeout`,
-//!   `xargs`...), or as the first word of a script read again;
+//!   chain of programs running another (`exec`, `env`, `nohup`, `sudo`,
+//!   `nice`, `timeout`, `xargs`...), or as the first word of a script read
+//!   again;
 //! * [`Restriction::HereDoc`] (no line break, and the body's line never
 //!   becomes the delimiter): a here-document's body.
 //!
@@ -183,34 +188,133 @@ const RESERVED_PREFIXES: &[&[u8]] = &[
     b"!", b"{", b"if", b"then", b"else", b"elif", b"while", b"until", b"do", b"time", b"coproc",
 ];
 
-/// The programs running the program their arguments name.
-const RUNNERS: &[&[u8]] = &[
-    b"exec", b"env", b"nohup", b"sudo", b"doas", b"nice", b"ionice", b"timeout", b"xargs",
-    b"setsid", b"stdbuf", b"chrt", b"taskset", b"chroot", b"flock", b"watch", b"strace",
+/// A program running the program its arguments name, after its options
+/// and operands.
+#[derive(Debug)]
+struct Runner {
+    name: &'static [u8],
+    /// Its short options taking an argument: the rest of their word, or
+    /// the next word.
+    short: &'static [u8],
+    /// Its long options taking the next word as their argument (or the
+    /// text after `=`).
+    long: &'static [&'static [u8]],
+    /// Its operands before the program (`timeout DURATION`, `flock FILE`,
+    /// `chroot DIR`, `chrt PRIORITY`, `taskset MASK`).
+    operands: u8,
+}
+
+const fn runner(
+    name: &'static [u8],
+    short: &'static [u8],
+    long: &'static [&'static [u8]],
+    operands: u8,
+) -> Runner {
+    Runner {
+        name,
+        short,
+        long,
+        operands,
+    }
+}
+
+/// The programs running the program their arguments name, with their
+/// options taking an argument (bash's `exec`, coreutils, util-linux, sudo,
+/// doas, findutils' `xargs`, procps' `watch`, strace, GNU time).
+const RUNNERS: &[Runner] = &[
+    runner(b"exec", b"a", &[], 0),
+    // (`-S`: [`TemplateReader::split_string`])
+    runner(b"env", b"uC", &[b"--unset", b"--chdir"], 0),
+    runner(b"nohup", b"", &[], 0),
+    runner(
+        b"sudo",
+        b"CDghpRrtTUu",
+        &[
+            b"--close-from",
+            b"--chdir",
+            b"--group",
+            b"--host",
+            b"--prompt",
+            b"--chroot",
+            b"--role",
+            b"--type",
+            b"--command-timeout",
+            b"--other-user",
+            b"--user",
+        ],
+        0,
+    ),
+    runner(b"doas", b"uC", &[], 0),
+    runner(b"pkexec", b"", &[b"--user"], 0),
+    runner(b"nice", b"n", &[b"--adjustment"], 0),
+    runner(
+        b"ionice",
+        b"cnpPu",
+        &[b"--class", b"--classdata", b"--pid", b"--pgid", b"--uid"],
+        0,
+    ),
+    runner(b"timeout", b"sk", &[b"--signal", b"--kill-after"], 1),
+    runner(
+        b"xargs",
+        b"adEILnPs",
+        &[
+            b"--arg-file",
+            b"--delimiter",
+            b"--max-args",
+            b"--max-procs",
+            b"--max-chars",
+            b"--process-slot-var",
+        ],
+        0,
+    ),
+    runner(b"setsid", b"", &[], 0),
+    runner(b"stdbuf", b"ioe", &[b"--input", b"--output", b"--error"], 0),
+    runner(
+        b"chrt",
+        b"TPD",
+        &[b"--sched-runtime", b"--sched-period", b"--sched-deadline"],
+        1,
+    ),
+    runner(b"taskset", b"", &[], 1),
+    runner(b"chroot", b"", &[b"--userspec", b"--groups"], 1),
+    // (`flock FILE -c SCRIPT`: a shell reads the script)
+    runner(b"flock", b"wE", &[b"--timeout", b"--conflict-exit-code"], 1),
+    // (its arguments joined are a script `sh -c` reads, but with `-x`)
+    runner(b"watch", b"nq", &[b"--interval", b"--equexit"], 0),
+    runner(
+        b"strace",
+        b"abeEIOoPpSsuX",
+        &[
+            b"--output",
+            b"--signal",
+            b"--user",
+            b"--env",
+            b"--trace",
+            b"--attach",
+        ],
+        0,
+    ),
+    runner(b"time", b"fo", &[b"--format", b"--output"], 0),
+    runner(b"gamemoderun", b"", &[], 0),
+    runner(b"prime-run", b"", &[], 0),
+    // (the next word names a script)
+    runner(b"source", b"", &[], 0),
+    runner(b".", b"", &[], 0),
 ];
 
-/// The runners' options taking the next word as their argument.
-const RUNNER_ARGUMENT_OPTIONS: &[&[u8]] = &[
-    b"-u",
-    b"-g",
-    b"-C",
-    b"-D",
-    b"-h",
-    b"-p",
-    b"-r",
-    b"-t",
-    b"-U",
-    b"-n",
-    b"-c",
-    b"-s",
-    b"-k",
-    b"-S",
-    b"-a",
-    b"--user",
-    b"--group",
-    b"--signal",
-    b"--kill-after",
-];
+/// Whether the runner's option `text` takes the next word as its argument:
+/// a long option of its table without `=`, or a cluster of short options
+/// ending with the first one taking an argument (`-n`, `-un`; `-n5` holds
+/// it).
+fn runner_option_takes_next(runner: &Runner, text: &[u8]) -> bool {
+    if text.starts_with(b"--") {
+        return runner.long.contains(&text);
+    }
+    text.iter()
+        .skip(1)
+        .position(|c| runner.short.contains(c))
+        .is_some_and(|i| i + 2 == text.len())
+}
 
 /// The variables the shells evaluate: as code (prompts, traces, startup
 /// files) or as arithmetic (bash's integer variables).
@@ -346,9 +450,52 @@ enum Command {
     Declaring,
     Let,
     /// `eval`, `trap`, `alias`...: its arguments are a script.
-    Script,
+    Script(ScriptKind),
     /// `for NAME in ...`, `select`.
     For,
+}
+
+/// A command running its arguments as a script.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ScriptKind {
+    /// `eval`: its arguments joined by spaces, read now (followed).
+    Eval,
+    /// `trap`: its first argument, read at the signal (followed); the
+    /// others name signals.
+    Trap,
+    /// `alias`, `fc`, `bind`, `complete`, `compgen`: read later, in ways
+    /// the reading does not follow.
+    Other,
+}
+
+/// A runner's arguments being read.
+#[derive(Debug, Clone, Copy)]
+struct RunnerState {
+    /// Its index in [`RUNNERS`] (a small [`List`]).
+    index: u8,
+    /// Its operands still before the program.
+    operands: u8,
+    /// `--` or an operand was read: no more options.
+    options_done: bool,
+    /// `env -S`: the next word is a command line env splits.
+    split_next: bool,
+}
+
+impl RunnerState {
+    /// The runner named `base`.
+    fn named(base: &[u8]) -> Option<Self> {
+        let index = RUNNERS.iter().position(|r| r.name == base)?;
+        Some(Self {
+            index: u8::try_from(index).ok()?,
+            operands: RUNNERS[index].operands,
+            options_done: false,
+            split_next: false,
+        })
+    }
+
+    fn runner(self) -> &'static Runner {
+        &RUNNERS[usize::from(self.index)]
+    }
 }
 
 /// An argument of the simple command.
@@ -363,6 +510,20 @@ struct Arg {
     unknown: bool,
 }
 
+/// A word after a command's name, read for the inner shell or a runner.
+#[derive(Debug, Clone, Copy)]
+struct Argument<'a> {
+    /// The template's text (quotes removed, values left out).
+    text: &'a [u8],
+    has_value: bool,
+    /// A placeholder that is no path is in it.
+    nonpath: bool,
+    /// Where in `text` the first placeholder or expansion stands.
+    value_at: Option<usize>,
+    occurrences: &'a [usize],
+    refs: &'a [Vec<u8>],
+}
+
 /// Where the inner shell's script is in the simple command.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum ScriptSlot {
@@ -372,7 +533,7 @@ enum ScriptSlot {
     /// A shell is the command: its options until `-c` (an operand is a
     /// script file).
     Options,
-    /// `su`, `runuser`: options and a user name until `-c`.
+    /// `su`, `runuser`, `script`: options and operands until `-c`.
     UserOptions,
     /// After `-c`: the first operand (options, and `-o NAME`, skipped).
     Next,
@@ -389,8 +550,10 @@ struct List {
     command_pos: bool,
     /// After `command`, `builtin` or `time`: their options.
     after_prefix: bool,
-    /// After a program running another: its options.
-    runner: bool,
+    /// After a program running another: its options and operands.
+    runner: Option<RunnerState>,
+    /// After `watch`: its arguments are a script `sh -c` reads.
+    rereads: bool,
     /// The next word is an option's argument (a runner's, `bash -o`).
     skip_next: bool,
     command: Command,
@@ -426,7 +589,8 @@ impl List {
             word: Word::default(),
             command_pos: true,
             after_prefix: false,
-            runner: false,
+            runner: None,
+            rereads: false,
             skip_next: false,
             command: Command::Other,
             args: Vec::new(),
@@ -488,6 +652,8 @@ enum Frame {
         depth: u32,
         /// The parameter's name, then a subscript's text.
         name: Vec<u8>,
+        /// An array's name, once its subscript is read (`${X[0]@P}`).
+        array: Vec<u8>,
         /// The word is arithmetic (`${X:offset}`).
         arithmetic: bool,
         /// `${NAME=...}` of an evaluated variable, or `${!NAME}`.
@@ -652,6 +818,27 @@ impl TemplateReader {
             .count();
         if backquotes > 1 {
             harmless("a placeholder in nested backquotes");
+        }
+        // a substitution whose output is pasted into a script a shell the
+        // template names reads again (`sh -c "x $(basename %ROM%)"`,
+        // `eval "$(echo %X%)"`): that reading of the value is not followed
+        let innermost = self
+            .frames
+            .iter()
+            .rposition(|f| matches!(f, Frame::List(_)));
+        let pasted = innermost.is_some_and(|i| {
+            self.frames[..i].iter().any(|f| match f {
+                Frame::List(list) => {
+                    list.script.is_some()
+                        || list.beyond
+                        || list.word.beyond
+                        || list.word.reparse.as_ref().is_some_and(|s| s.recognized)
+                }
+                _ => false,
+            })
+        });
+        if pasted {
+            harmless("a substitution's output read again as a script");
         }
         if self.backquote_in_double() {
             harmless("a placeholder in backquotes inside double quotes");
@@ -1190,6 +1377,7 @@ impl TemplateReader {
                     stage: BraceStage::Start,
                     depth: 0,
                     name: Vec::new(),
+                    array: Vec::new(),
                     arithmetic: false,
                     evaluated: false,
                     indirect: false,
@@ -1244,6 +1432,7 @@ impl TemplateReader {
             stage,
             depth,
             name,
+            array,
             evaluated: is_evaluated,
             indirect,
             arithmetic,
@@ -1292,6 +1481,7 @@ impl TemplateReader {
                     b'[' => {
                         *stage = BraceStage::Subscript;
                         let n = std::mem::take(name);
+                        array.clone_from(&n);
                         self.brace_ref(n, indirect);
                     }
                     b'=' => {
@@ -1304,6 +1494,12 @@ impl TemplateReader {
                     _ => {
                         *stage = BraceStage::Word;
                         let n = std::mem::take(name);
+                        // (after a subscript: the array's, `${X[0]@P}`)
+                        let n = if n.is_empty() {
+                            std::mem::take(array)
+                        } else {
+                            n
+                        };
                         // bash's `${X@P}` runs the value's `$( )` (prompt
                         // expansion), `@E` reads its escapes, `@A` / `@K`
                         // quote it for a later `eval`: evaluating
@@ -1717,7 +1913,7 @@ impl TemplateReader {
                     list.slot = ScriptSlot::None;
                     self.merge(script);
                 }
-            } else if command != Command::Script {
+            } else if !matches!(command, Command::Script(_)) {
                 self.merge(script);
             }
         }
@@ -1803,8 +1999,8 @@ impl TemplateReader {
                 unknown: word.unknown,
             });
         }
-        // export / readonly: a name position, a brace expansion
-        if command == Command::Assigning && !list.command_pos {
+        // export / readonly / declare: a name position, a brace expansion
+        if matches!(command, Command::Assigning | Command::Declaring) && !list.command_pos {
             let eq = text.iter().position(|&c| c == b'=');
             let in_name: Vec<usize> = occurrences
                 .iter()
@@ -1815,72 +2011,27 @@ impl TemplateReader {
             if !in_name.is_empty() {
                 restrictions.push((
                     in_name,
-                    Restriction::VariableName("an export or readonly name"),
+                    Restriction::VariableName("an export, readonly or declare name"),
                 ));
             }
             if word.brace && has_value {
                 restrictions.push((
                     occurrences.clone(),
-                    Restriction::Harmless("an export or readonly argument with a brace expansion"),
+                    Restriction::Harmless("an export or declare argument with a brace expansion"),
                 ));
             }
         }
-        // the inner shell's options
-        match list.slot {
-            ScriptSlot::Applet if !list.command_pos => {
-                list.slot = if !has_value && SHELLS.contains(&&text[..]) {
-                    ScriptSlot::Options
-                } else {
-                    ScriptSlot::None
-                };
-            }
-            ScriptSlot::Options | ScriptSlot::UserOptions if !list.command_pos => {
-                if std::mem::take(&mut list.skip_next) {
-                    // an option's argument (`-o pipefail`, `--rcfile FILE`)
-                } else if !has_value && is_script_option(&text) {
-                    list.slot = ScriptSlot::Next;
-                    // (`-oc NAME script`: the option's argument first)
-                    list.skip_next = takes_argument(&text);
-                } else if !has_value && takes_argument(&text) {
-                    list.skip_next = true;
-                } else if (has_value || !(text.starts_with(b"-") || text.starts_with(b"+")))
-                    && list.slot == ScriptSlot::Options
-                {
-                    // `bash ~/launch.sh -c x`: a script file, its arguments
-                    list.slot = ScriptSlot::None;
-                }
-            }
-            _ => {}
-        }
-        // a program run by another (`exec %GAMENAME%`, `env X=1 %X%`)
-        if list.runner && !list.command_pos {
-            if std::mem::take(&mut list.skip_next) {
-                // a runner option's argument
-            } else {
-                let option = !has_value
-                    && (text.starts_with(b"-")
-                        || text.contains(&b'=')
-                        || text.first().is_some_and(u8::is_ascii_digit));
-                if option {
-                    list.skip_next =
-                        !text.contains(&b'=') && RUNNER_ARGUMENT_OPTIONS.contains(&&text[..]);
-                } else {
-                    list.runner = false;
-                    if word.nonpath {
-                        restrictions.push((
-                            occurrences.clone(),
-                            Restriction::Command(
-                                "a program named by a placeholder that is no path",
-                            ),
-                        ));
-                    }
-                    restrictions.push((
-                        self.tainted(&refs),
-                        Restriction::Command("a program named by a variable holding a placeholder"),
-                    ));
-                    self.check_shell(&text, has_value);
-                }
-            }
+        // the inner shell's options, a runner's arguments
+        if !list.command_pos {
+            let argument = Argument {
+                text: &text,
+                has_value,
+                nonpath: word.nonpath,
+                value_at: word.value_at,
+                occurrences: &occurrences,
+                refs: &refs,
+            };
+            self.argument_word(&argument, &mut restrictions);
         }
         // `$L` alone, the template having set `L=let`: `let`
         let literal_command = match &refs[..] {
@@ -1908,10 +2059,15 @@ impl TemplateReader {
                     self.tainted(&refs),
                     Restriction::Command("a command named by a variable holding a placeholder"),
                 ));
+                let shell = shell_variable(&text, has_value, &occurrences, &refs);
                 let list = self.top_list().expect("a list");
                 // (an unquoted expansion alone may give no word: the next
-                // one is the command then, `${a} eval x`)
-                list.command_pos = text.is_empty() && word.unknown;
+                // one is the command then, `${a} eval x`; `$SHELL -c` is a
+                // shell's)
+                list.command_pos = text.is_empty() && word.unknown && !shell;
+                if shell {
+                    self.check_shell(&text, has_value, shell);
+                }
             } else if !(list.after_prefix && text.starts_with(b"-")) {
                 list.command_pos = false;
                 list.after_prefix = false;
@@ -1935,7 +2091,11 @@ impl TemplateReader {
                         list.command = Command::Declaring;
                     }
                     _ if SCRIPT_COMMANDS.contains(&&base[..]) => {
-                        list.command = Command::Script;
+                        list.command = Command::Script(match &base[..] {
+                            b"eval" => ScriptKind::Eval,
+                            b"trap" => ScriptKind::Trap,
+                            _ => ScriptKind::Other,
+                        });
                         if self.depth < DEPTH {
                             let script = Script::new(self.depth + 1, self.seen, &self.taint, true);
                             let list = self.top_list().expect("a list");
@@ -1946,12 +2106,14 @@ impl TemplateReader {
                             list.beyond = seen;
                         }
                     }
-                    // (`source` / `.`: the next word names a script)
-                    b"source" | b"." => list.runner = true,
-                    _ if RUNNERS.contains(&&base[..]) => list.runner = true,
-                    _ => {}
+                    _ => {
+                        if let Some(runner) = RunnerState::named(&base) {
+                            list.runner = Some(runner);
+                            list.rereads = runner.runner().name == b"watch";
+                        }
+                    }
                 }
-                self.check_shell(&text, false);
+                self.check_shell(&text, false, false);
             }
         }
         for (occurrences, restriction) in restrictions {
@@ -1959,14 +2121,202 @@ impl TemplateReader {
         }
     }
 
-    /// The command word `text` is a shell: its `-c` script will be read
-    /// again.
-    fn check_shell(&mut self, text: &[u8], has_value: bool) {
+    /// A word after the command's name: the inner shell's options, a
+    /// runner's options, operands and program.
+    fn argument_word(
+        &mut self,
+        word: &Argument<'_>,
+        restrictions: &mut Vec<(Vec<usize>, Restriction)>,
+    ) {
+        let Argument {
+            text, has_value, ..
+        } = *word;
+        let Some(list) = self.top_list() else {
+            return;
+        };
+        if list.rereads && (has_value || !word.refs.is_empty()) {
+            // (`watch`: its arguments joined are read again by `sh -c`)
+            let mut all = word.occurrences.to_vec();
+            all.extend(self.tainted(word.refs));
+            restrictions.push((all, Restriction::Harmless("a script watch runs")));
+        }
+        let list = self.top_list().expect("a list");
+        match list.slot {
+            ScriptSlot::Applet => {
+                list.slot = if !has_value && SHELLS.contains(&text) {
+                    ScriptSlot::Options
+                } else {
+                    ScriptSlot::None
+                };
+            }
+            ScriptSlot::Options | ScriptSlot::UserOptions => {
+                if std::mem::take(&mut list.skip_next) {
+                    // an option's argument (`-o pipefail`, `--rcfile FILE`)
+                } else if !has_value && is_script_option(text) {
+                    list.slot = ScriptSlot::Next;
+                    // (`-oc NAME script`: the option's argument first)
+                    list.skip_next = takes_argument(text);
+                } else if !has_value && takes_argument(text) {
+                    list.skip_next = true;
+                } else if (has_value || !(text.starts_with(b"-") || text.starts_with(b"+")))
+                    && list.slot == ScriptSlot::Options
+                {
+                    // `bash ~/launch.sh -c x`: a script file, its arguments
+                    list.slot = ScriptSlot::None;
+                }
+            }
+            _ => {}
+        }
+        // a program run by another (`exec %GAMENAME%`, `env X=1 %X%`,
+        // `nice -n 5 ionice -c 3 sh -c ...`)
+        let Some(mut state) = list.runner else {
+            return;
+        };
+        let runner = state.runner();
+        if std::mem::take(&mut list.skip_next) {
+            // a runner option's argument
+            return;
+        }
+        if std::mem::take(&mut state.split_next) {
+            list.runner = Some(state);
+            self.split_string(word, restrictions);
+            return;
+        }
+        let option = !has_value
+            && !state.options_done
+            && text.starts_with(b"-")
+            && (text.len() > 1 || runner.name == b"env");
+        if option {
+            if text == b"--" {
+                state.options_done = true;
+            } else if runner.name == b"env" && matches!(text, b"-S" | b"--split-string") {
+                state.split_next = true;
+            } else if runner.name == b"env"
+                && let Some(rest) = text
+                    .strip_prefix(b"--split-string=")
+                    .or_else(|| text.strip_prefix(b"-S"))
+            {
+                list.runner = Some(state);
+                let split = Argument {
+                    text: rest,
+                    has_value: false,
+                    nonpath: false,
+                    value_at: None,
+                    occurrences: &[],
+                    refs: &[],
+                };
+                self.split_string(&split, restrictions);
+                return;
+            } else {
+                // (`watch -x`: the program run directly)
+                let exec = text == b"--exec" || (!text.starts_with(b"--") && text.contains(&b'x'));
+                if runner.name == b"watch" && exec {
+                    list.rereads = false;
+                }
+                list.skip_next = runner_option_takes_next(runner, text);
+            }
+            list.runner = Some(state);
+            return;
+        }
+        let assignment = !has_value
+            && !state.options_done
+            && matches!(runner.name, b"env" | b"sudo")
+            && assignment_prefix(text);
+        if assignment {
+            // `env X=1 ...`
+            list.runner = Some(state);
+            return;
+        }
+        if state.operands > 0 {
+            // `timeout 5`, `flock FILE`, `chroot DIR`
+            state.operands -= 1;
+            state.options_done = true;
+            list.runner = Some(state);
+            return;
+        }
+        if runner.name == b"flock" && !has_value && matches!(text, b"-c" | b"--command") {
+            // `flock FILE -c SCRIPT`: `sh -c SCRIPT`
+            list.runner = None;
+            list.slot = ScriptSlot::Next;
+            return;
+        }
+        // the program: another runner, or the end of the runners
+        let base = text.rsplit(|&c| c == b'/').next().unwrap_or(text);
+        if !has_value && let Some(next) = RunnerState::named(base) {
+            list.runner = Some(next);
+            list.rereads |= next.runner().name == b"watch";
+            return;
+        }
+        list.runner = None;
+        if word.nonpath {
+            restrictions.push((
+                word.occurrences.to_vec(),
+                Restriction::Command("a program named by a placeholder that is no path"),
+            ));
+        }
+        restrictions.push((
+            self.tainted(word.refs),
+            Restriction::Command("a program named by a variable holding a placeholder"),
+        ));
+        let shell = shell_variable(text, has_value, word.occurrences, word.refs);
+        self.check_shell(text, has_value, shell);
+    }
+
+    /// `env -S STRING`: env splits the string into the program and its
+    /// arguments.
+    fn split_string(
+        &mut self,
+        word: &Argument<'_>,
+        restrictions: &mut Vec<(Vec<usize>, Restriction)>,
+    ) {
+        if word.has_value || !word.refs.is_empty() {
+            // (env reads its own quotes, escapes and `${NAME}` there: not
+            // followed; the program it names is not known)
+            let mut all = word.occurrences.to_vec();
+            all.extend(self.tainted(word.refs));
+            restrictions.push((all.clone(), Restriction::Harmless("env -S's command line")));
+            if word.value_at == Some(0) && word.nonpath {
+                restrictions.push((
+                    all,
+                    Restriction::Command("a program named by a placeholder that is no path"),
+                ));
+            }
+            if let Some(list) = self.top_list() {
+                list.runner = None;
+            }
+            return;
+        }
+        for token in word
+            .text
+            .split(|&c| c == b' ' || c == b'\t')
+            .filter(|t| !t.is_empty())
+        {
+            let token = Argument {
+                text: token,
+                has_value: false,
+                nonpath: false,
+                value_at: None,
+                occurrences: &[],
+                refs: &[],
+            };
+            self.argument_word(&token, restrictions);
+        }
+    }
+
+    /// The command word `text` is a shell (`shell`: `$SHELL`): its `-c`
+    /// script will be read again.
+    fn check_shell(&mut self, text: &[u8], has_value: bool, shell: bool) {
+        if shell {
+            if let Some(list) = self.top_list() {
+                list.slot = ScriptSlot::Options;
+            }
+            return;
+        }
         if has_value {
             return;
         }
         let base = text.rsplit(|&c| c == b'/').next().unwrap_or(text);
-        let slot = if matches!(base, b"su" | b"runuser") {
+        let slot = if matches!(base, b"su" | b"runuser" | b"script") {
             ScriptSlot::UserOptions
         } else if SHELLS.contains(&base) {
             ScriptSlot::Options
@@ -2035,7 +2385,8 @@ impl TemplateReader {
         let redirected = std::mem::take(&mut list.redirected);
         list.command_pos = true;
         list.after_prefix = false;
-        list.runner = false;
+        list.runner = None;
+        list.rereads = false;
         list.skip_next = false;
         list.command = Command::Other;
         list.slot = ScriptSlot::None;
@@ -2095,9 +2446,30 @@ impl TemplateReader {
                     }
                 }
             }
-            Command::Declaring => {
+            Command::Assigning | Command::Declaring => {
+                // the options making the values arithmetic (`-i`), names
+                // (`-n`) or arrays a quoted `(...)` assigns (`-a`, `-A`)
+                let evaluating: &[u8] = if command == Command::Declaring {
+                    b"iaAn"
+                } else {
+                    b"aA"
+                };
+                let mut flagged = false;
                 for a in &args {
-                    self.restrict_arg(a, Restriction::Harmless("declare, local or typeset"));
+                    let option = !a.pinned
+                        && a.text.len() > 1
+                        && (a.text.starts_with(b"-") || a.text.starts_with(b"+"));
+                    if option {
+                        flagged |= a.text[1..].iter().any(|c| evaluating.contains(c));
+                    } else if flagged {
+                        self.restrict_arg(
+                            a,
+                            Restriction::Harmless("declare -i, -n, -a or -A (or readonly -a)"),
+                        );
+                    } else if a.pinned && !a.text.contains(&b'=') {
+                        // (a name: its subscript is arithmetic)
+                        self.restrict_arg(a, Restriction::VariableName("a declared name"));
+                    }
                 }
             }
             Command::Let => {
@@ -2109,12 +2481,21 @@ impl TemplateReader {
                     self.restrict(&all, &Restriction::Harmless(ARITHMETIC));
                 }
             }
-            Command::Script => {
-                for a in &args {
-                    self.restrict(
-                        &a.occurrences,
-                        &Restriction::Harmless("a script run again (eval, trap...)"),
-                    );
+            Command::Script(kind) => {
+                // `eval`'s arguments, `trap`'s first one: the script read
+                // is followed (its levels and restrictions merged); not
+                // after an option (`--`, `-p`), nor the others
+                let mut followed = kind != ScriptKind::Other;
+                for (i, a) in args.iter().enumerate() {
+                    if i == 0 && !a.pinned && a.text.starts_with(b"-") {
+                        followed = false;
+                    }
+                    if !(followed && (kind == ScriptKind::Eval || i == 0)) {
+                        self.restrict(
+                            &a.occurrences,
+                            &Restriction::Harmless("a script run again (alias, trap's signals...)"),
+                        );
+                    }
                     // (where a variable's value lands in the script is not
                     // read: it may be a command)
                     let tainted = self.tainted(&a.refs);
@@ -2140,7 +2521,7 @@ impl TemplateReader {
                     }
                 }
             }
-            Command::Assigning | Command::Other => {}
+            Command::Other => {}
         }
     }
 
@@ -2201,6 +2582,15 @@ impl TemplateReader {
             }
         }
     }
+}
+
+/// The word is `$SHELL` (`"$SHELL"`, `${SHELL:-sh}`) alone: a shell.
+fn shell_variable(text: &[u8], has_value: bool, occurrences: &[usize], refs: &[Vec<u8>]) -> bool {
+    has_value
+        && text.is_empty()
+        && occurrences.is_empty()
+        && !refs.is_empty()
+        && refs.iter().all(|r| r == b"SHELL")
 }
 
 /// `NAME=` or `NAME+=` starts `text`.
@@ -2392,8 +2782,8 @@ mod tests {
             ("emu $((%P% + 1)) %P%", &[true, false][..]),
             ("let x=%P%; emu %P%", &[true, false]),
             ("[[ %P% -eq 1 ]] && emu %P%", &[true, false]),
-            ("declare -x A=%P%; emu %P%", &[true, false]),
-            ("eval emu %P%; emu %P%", &[true, false]),
+            ("declare -i A=%P%; emu %P%", &[true, false]),
+            ("alias e=\"emu %P%\"; emu %P%", &[true, false]),
             ("n=%N%; eval \"$n\"; emu %P%", &[true, false]),
             ("for n in %N%; do eval $n; done; emu %P%", &[true, false]),
             ("read n <<< %N%; eval $n; emu %P%", &[true, false]),
@@ -2485,9 +2875,182 @@ mod tests {
             "X=%N%; emu ${X@E}",
             "for X in %N%; do emu \"${X@P}\"; done",
             "read -r X <<< %N%; emu \"${X@A}\"",
+            // (tenth review, 4: an array's element)
+            "X=%N%; emu \"${X[0]@P}\"",
+            "X=%N%; emu \"${X[@]@P}\"",
+            "X=%N%; emu ${X[*]@E}",
+            "mapfile -t A <<< %N%; emu \"${A[0]@P}\"",
         ] {
             assert!(!places(template)[0].restrictions.is_empty(), "{template:?}");
         }
-        assert!(places("X=%N%; emu \"${X}\"")[0].restrictions.is_empty());
+        for template in [
+            "X=%N%; emu \"${X}\"",
+            "X=%N%; emu \"${X[0]}\"",
+            "X=%N%; emu \"${X[@]:-x}\"",
+        ] {
+            assert!(places(template)[0].restrictions.is_empty(), "{template:?}");
+        }
+    }
+
+    /// SEC-7 (tenth review, 2): a runner running another runner, each
+    /// with its own options (those taking an argument, its operands), does
+    /// not hide the inner shell, nor the program a value names.
+    #[test]
+    fn runner_chains_show_the_inner_shell() {
+        let levels = |t: &str| -> Vec<Vec<(Context, bool)>> {
+            places(t)
+                .iter()
+                .map(|p| p.levels.iter().map(|l| (l.context, l.recognized)).collect())
+                .collect()
+        };
+        let script = vec![vec![(Context::Double, true), (Context::Bare, true)]];
+        for template in [
+            "nice -n 5 ionice -c 3 sh -c \"emu %P%\"",
+            "nice -n5 ionice -c3 -t sh -c \"emu %P%\"",
+            "sudo nice sh -c \"emu %P%\"",
+            "sudo -n -u pi nice -n 5 sh -c \"emu %P%\"",
+            "sudo -nu pi sh -c \"emu %P%\"",
+            "exec env sh -c \"emu %P%\"",
+            "exec -c sh -c \"emu %P%\"",
+            "exec -a emu sh -c \"emu %P%\"",
+            "nohup nice sh -c \"emu %P%\"",
+            "env - X=1 sh -c \"emu %P%\"",
+            "env -i -u X -C / sh -c \"emu %P%\"",
+            "env -S sh -c \"emu %P%\"",
+            "env -S \"sh -c\" \"emu %P%\"",
+            "env -S'sh -c' \"emu %P%\"",
+            "xargs -t sh -c \"emu %P%\"",
+            "xargs -0 -n 1 -I {} sh -c \"emu %P%\"",
+            "setsid -c sh -c \"emu %P%\"",
+            "stdbuf -o L sh -c \"emu %P%\"",
+            "stdbuf -oL sh -c \"emu %P%\"",
+            "timeout -s KILL 5 sh -c \"emu %P%\"",
+            "timeout --foreground 5m sh -c \"emu %P%\"",
+            "chrt -f 50 sh -c \"emu %P%\"",
+            "taskset -c 0,1 sh -c \"emu %P%\"",
+            "chroot /srv sh -c \"emu %P%\"",
+            "flock /tmp/l sh -c \"emu %P%\"",
+            "flock -w 5 /tmp/l -c \"emu %P%\"",
+            "script -qc \"emu %P%\" /dev/null",
+            "$SHELL -c \"emu %P%\"",
+            "\"$SHELL\" -c \"emu %P%\"",
+            "${SHELL:-sh} -c \"emu %P%\"",
+            "nice $SHELL -c \"emu %P%\"",
+            "/usr/bin/time -f %e nice sh -c \"emu %P%\"",
+        ] {
+            assert_eq!(levels(template), script, "{template:?}");
+        }
+        let refused = |t: &str| {
+            places(t)
+                .iter()
+                .map(|p| {
+                    p.restrictions
+                        .iter()
+                        .any(|r| matches!(r, Restriction::Command(_)))
+                })
+                .collect::<Vec<_>>()
+        };
+        for template in [
+            "nice env %N%",
+            "exec nohup %N%",
+            "sudo -n nice -n 5 %N%",
+            "timeout 5 %N%",
+            "env -S %N%",
+            "nice -n 5 ionice -c 3 sh -c \"X=%N%; eval \\$X\"",
+        ] {
+            assert_eq!(refused(template), [true], "{template:?}");
+        }
+        assert_eq!(refused("nice env emu %N%"), [false]);
+        // `watch`: its arguments joined are a script `sh -c` reads
+        let restricted = |t: &str| !places(t)[0].restrictions.is_empty();
+        assert!(restricted("watch -n 1 emu %P%"));
+        assert!(!restricted("watch -x emu %P%"));
+    }
+
+    /// SEC-7 (tenth review, 1): a placeholder in a substitution whose output
+    /// a shell the template names reads again as a script: harmless only (that
+    /// reading is not followed); a substitution whose output is an argument
+    /// is not concerned.
+    #[test]
+    fn substitutions_read_again_take_harmless_values() {
+        let restricted = |t: &str| -> Vec<bool> {
+            places(t)
+                .iter()
+                .map(|p| !p.restrictions.is_empty())
+                .collect()
+        };
+        for template in [
+            "sh -c \"argl $(basename %P%)\"",
+            "bash -c \"cd $(dirname %P%) && argl\"",
+            "eval \"argl $(basename %P%)\"",
+            "eval \"$(echo argl %P%)\"",
+            "eval $(echo argl %P%)",
+            "eval `echo argl %P%`",
+            "sh -c \"$(printf 'argl %s' %N%)\"",
+            "sh -c \"x=\\$(echo y); argl $(echo %P%)\"",
+            "nice sh -c \"argl $(basename %P%)\"",
+        ] {
+            assert_eq!(restricted(template), [true], "{template:?}");
+        }
+        for template in [
+            "argl \"$(basename %P%)\"",
+            "cd \"$(dirname %P%)\" && argl",
+            "sh -c \"argl \\$(basename %P%)\"",
+            "ssh h \"argl $(basename %P%)\"",
+            "argl `basename %P%`",
+        ] {
+            assert_eq!(restricted(template), [false], "{template:?}");
+        }
+    }
+
+    /// SEC-7 (tenth review, 6): `eval`'s arguments and `trap`'s action are
+    /// scripts the reading follows (ES's backslashes proven there, as for
+    /// `sh -c`), and `declare` / `typeset` / `local` / `export` / `readonly`
+    /// read only their names (or evaluate with `-i`, `-n`, `-a`, `-A`).
+    #[test]
+    fn eval_trap_and_declarations_are_followed() {
+        let restricted = |t: &str| -> Vec<bool> {
+            places(t)
+                .iter()
+                .map(|p| !p.restrictions.is_empty())
+                .collect()
+        };
+        for template in [
+            "eval \"emu %P%\"",
+            "eval 'emu %P%'",
+            "eval emu %P%",
+            "eval \"emu \\\"%P%\\\"\"",
+            "trap \"emu %P%\" EXIT",
+            "declare -x R=%P%; emu \"$R\"",
+            "typeset R=%P%; emu \"$R\"",
+            "f() { local R=%P%; emu \"$R\"; }; f",
+            "export R=%P%; emu \"$R\"",
+            "readonly R=%P%; emu \"$R\"",
+            "declare -r -x R=%N%; emu \"$R\"",
+        ] {
+            assert_eq!(restricted(template), [false], "{template:?}");
+        }
+        for template in [
+            "trap -- \"emu %P%\" EXIT",
+            "trap \"emu\" %P%",
+            "alias e=\"emu %P%\"",
+            "declare -i R=%P%",
+            "declare -n R=%P%",
+            "local -a R=%P%",
+            "typeset -A R=%P%",
+            "readonly -a R=%P%",
+            "declare %N%",
+            "declare %N%=1",
+            "eval \"%N% x\"",
+            "n=%N%; eval \"$n\"",
+        ] {
+            assert_eq!(restricted(template), [true], "{template:?}");
+        }
+        // (the levels of a followed script)
+        let levels: Vec<Vec<(Context, bool)>> = places("eval 'emu %P%'")
+            .iter()
+            .map(|p| p.levels.iter().map(|l| (l.context, l.recognized)).collect())
+            .collect();
+        assert_eq!(levels, [[(Context::Single, true), (Context::Bare, true)]]);
     }
 }
