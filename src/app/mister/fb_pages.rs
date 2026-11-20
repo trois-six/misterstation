@@ -200,12 +200,16 @@ impl<C: Console> Hold<C> {
             log::info!("MiSTer: one framebuffer page (the console is not held)");
             return false;
         };
-        if !console.active() {
-            log::warn!("MiSTer: one framebuffer page (another VT is active)");
-            return false;
-        }
+        // graphics mode first: once the VT is in graphics mode in front,
+        // the kernel ignores VT switches, so the check of the active VT
+        // that follows cannot be overtaken by one (in text mode, a switch
+        // could land between the two)
         if !console.ensure_graphics() {
             log::warn!("MiSTer: one framebuffer page (the console is not in graphics mode)");
+            return false;
+        }
+        if !console.active() {
+            log::warn!("MiSTer: one framebuffer page (another VT is active)");
             return false;
         }
         let two = main.doubled();
@@ -279,7 +283,9 @@ impl<C: Console> Drop for Hold<C> {
         if !self.leave_pages()
             && let Some(c) = self.console.take()
         {
+            // still held in graphics mode, for good
             std::mem::forget(c);
+            return;
         }
         set_console_held(false);
     }

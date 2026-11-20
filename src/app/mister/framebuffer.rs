@@ -558,12 +558,45 @@ impl ConsoleGuard {
     /// Puts VT `vt` in graphics mode.
     pub fn graphics(vt: u32) -> Result<Self> {
         let path = PathBuf::from(format!("/dev/tty{vt}"));
-        let tty = sys::open(&path, libc::O_RDWR | libc::O_NOCTTY)
+        let tty = Self::open_tty(vt)
             .map_err(|e| MisterError::io(format!("open {}", path.display()), e))?;
         let previous = kd::get_mode(&tty).unwrap_or(sys::KD_TEXT);
         kd::set_mode(&tty, sys::KD_GRAPHICS)
             .map_err(|e| MisterError::io(format!("KDSETMODE on {}", path.display()), e))?;
         Ok(Self { tty, previous, vt })
+    }
+
+    fn open_tty(vt: u32) -> io::Result<OwnedFd> {
+        sys::open(
+            Path::new(&format!("/dev/tty{vt}")),
+            libc::O_RDWR | libc::O_NOCTTY,
+        )
+    }
+
+    /// `op` on the tty, once more on a fresh descriptor when this one was
+    /// hung up (`EIO`: init respawning the VT's getty calls `vhangup`,
+    /// after which every ioctl on a descriptor opened before fails; the
+    /// VT's mode itself is kept).
+    fn on_tty<T>(&mut self, op: impl Fn(&OwnedFd) -> io::Result<T>) -> io::Result<T> {
+        let vt = self.vt;
+        retry_hung_up(&mut self.tty, || Self::open_tty(vt), op)
+    }
+}
+
+/// `op` on `fd`; when it fails with `EIO` (a hung-up tty), `fd` is
+/// replaced by `reopen`'s and `op` runs once more.
+fn retry_hung_up<T>(
+    fd: &mut OwnedFd,
+    reopen: impl FnOnce() -> io::Result<OwnedFd>,
+    op: impl Fn(&OwnedFd) -> io::Result<T>,
+) -> io::Result<T> {
+    match op(fd) {
+        Err(e) if e.raw_os_error() == Some(libc::EIO) => {
+            log::warn!("MiSTer: the console's descriptor was hung up, opened again");
+            *fd = reopen()?;
+            op(fd)
+        }
+        other => other,
     }
 }
 
@@ -574,7 +607,9 @@ impl Drop for ConsoleGuard {
         } else {
             self.previous
         };
-        let _ = kd::set_mode(&self.tty, mode);
+        if let Err(e) = self.on_tty(|tty| kd::set_mode(tty, mode)) {
+            log::warn!("MiSTer: cannot give tty{} back to text mode: {e}", self.vt);
+        }
     }
 }
 
@@ -584,10 +619,23 @@ impl Console for ConsoleGuard {
     }
 
     fn ensure_graphics(&mut self) -> bool {
-        if kd::get_mode(&self.tty).ok() != Some(sys::KD_GRAPHICS) {
-            let _ = kd::set_mode(&self.tty, sys::KD_GRAPHICS);
+        let r = self.on_tty(|tty| {
+            if kd::get_mode(tty)? != sys::KD_GRAPHICS {
+                kd::set_mode(tty, sys::KD_GRAPHICS)?;
+            }
+            kd::get_mode(tty)
+        });
+        match r {
+            Ok(mode) if mode == sys::KD_GRAPHICS => true,
+            Ok(mode) => {
+                log::warn!("MiSTer: tty{} in mode {mode}, not graphics", self.vt);
+                false
+            }
+            Err(e) => {
+                log::warn!("MiSTer: KDGETMODE / KDSETMODE on tty{}: {e}", self.vt);
+                false
+            }
         }
-        kd::get_mode(&self.tty).ok() == Some(sys::KD_GRAPHICS)
     }
 }
 
@@ -1201,6 +1249,58 @@ mod tests {
         let other = FbMode::parse("8888 1 1280 720 5120").unwrap();
         assert!(!may_resume(false, Some(other), main));
         assert!(!may_resume(false, None, main));
+    }
+
+    /// The review's R2: a console descriptor hung up (init respawning the
+    /// VT's getty) fails every ioctl with `EIO`: it is opened again and the
+    /// ioctl retried, once; other errors are not retried.
+    #[test]
+    fn a_hung_up_console_is_opened_again_once() {
+        let t = tempfile::tempdir().unwrap();
+        let open =
+            |name: &str| -> OwnedFd { fs::File::create(t.path().join(name)).unwrap().into() };
+        let calls = Cell::new(0);
+        let mut fd = open("first");
+        let first = format!("{:?}", fd);
+        let r = retry_hung_up(
+            &mut fd,
+            || Ok(open("second")),
+            |_| {
+                calls.set(calls.get() + 1);
+                if calls.get() == 1 {
+                    Err(io::Error::from_raw_os_error(libc::EIO))
+                } else {
+                    Ok(7)
+                }
+            },
+        );
+        assert_eq!(r.unwrap(), 7);
+        assert_eq!(calls.get(), 2);
+        assert_ne!(format!("{:?}", fd), first, "a new descriptor");
+        // hung up again after the reopen: not retried forever
+        calls.set(0);
+        let r: io::Result<()> = retry_hung_up(
+            &mut fd,
+            || Ok(open("third")),
+            |_| {
+                calls.set(calls.get() + 1);
+                Err(io::Error::from_raw_os_error(libc::EIO))
+            },
+        );
+        assert!(r.is_err());
+        assert_eq!(calls.get(), 2);
+        // another error: no reopen
+        calls.set(0);
+        let r: io::Result<()> = retry_hung_up(
+            &mut fd,
+            || panic!("reopened"),
+            |_| {
+                calls.set(calls.get() + 1);
+                Err(io::Error::from_raw_os_error(libc::ENOTTY))
+            },
+        );
+        assert!(r.is_err());
+        assert_eq!(calls.get(), 1);
     }
 
     #[test]

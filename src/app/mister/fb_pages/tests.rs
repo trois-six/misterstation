@@ -57,16 +57,20 @@ struct FakeConsole {
     mode: Arc<FakeMode>,
     active: bool,
     graphics: bool,
+    /// The checks, in order.
+    calls: Rc<RefCell<Vec<&'static str>>>,
     name: &'static str,
     events: Rc<RefCell<Vec<String>>>,
 }
 
 impl Console for FakeConsole {
     fn active(&self) -> bool {
+        self.calls.borrow_mut().push("active");
         self.active
     }
 
     fn ensure_graphics(&mut self) -> bool {
+        self.calls.borrow_mut().push("graphics");
         self.graphics
     }
 }
@@ -112,6 +116,7 @@ impl T {
             mode: self.io.clone(),
             active: true,
             graphics: true,
+            calls: Rc::default(),
             name,
             events: self.events.clone(),
         }
@@ -167,6 +172,45 @@ fn two_pages_only_while_the_console_is_in_graphics_mode() {
     assert!(!hold.enter_pages(t.io(), &t.marker, t.main));
     assert_eq!(t.rows(), 1080);
     assert!(!pages_on());
+}
+
+/// The review's R1: graphics mode is set before the active VT is checked
+/// (once in graphics mode in front, the VT cannot be switched away).
+#[test]
+fn graphics_mode_comes_before_the_check_of_the_active_vt() {
+    let t = T::new();
+    let mut hold = Hold::default();
+    let console = t.console("owner");
+    let calls = console.calls.clone();
+    hold.hold_console(console);
+    assert!(hold.enter_pages(t.io(), &t.marker, t.main));
+    assert_eq!(*calls.borrow(), ["graphics", "active"]);
+}
+
+/// The review's R3: a console kept in graphics mode (Main's mode could not
+/// be written back) is still held for the display's guard.
+#[test]
+fn a_console_kept_in_graphics_mode_stays_held() {
+    let t = T::new();
+    let mut hold = Hold::default();
+    hold.hold_console(t.console("owner"));
+    assert!(hold.enter_pages(t.io(), &t.marker, t.main));
+    assert!(console_held());
+    *t.io.fail_writes.lock().unwrap() = true;
+    drop(hold);
+    assert!(console_held());
+    // a display guard closing now leaves the console alone
+    set_console_managed();
+    assert!(!crate::core::backend::fbdev::gives_console_back());
+    set_test_console_managed(None);
+    with_pages(|p| *p = None);
+    // given back normally: no longer held
+    *t.io.fail_writes.lock().unwrap() = false;
+    t.io.set(t.main);
+    let mut hold = Hold::default();
+    hold.hold_console(t.console("owner"));
+    drop(hold);
+    assert!(!console_held());
 }
 
 /// The review's N5: a console taken while one is held and two pages are on
