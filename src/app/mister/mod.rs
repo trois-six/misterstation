@@ -29,6 +29,7 @@
 pub mod command;
 pub mod compositor;
 pub mod cores;
+pub mod fb_pages;
 pub mod framebuffer;
 pub mod fs_probe;
 pub mod game_drives;

@@ -228,6 +228,12 @@ impl Probe {
         );
         None
     }
+
+    /// Whether the core measured its output (Main's window, which two UI
+    /// pages need, is computed from it).
+    pub fn output_measured(&self) -> bool {
+        self.status.out_w > 0 && self.status.out_h > 0
+    }
 }
 
 impl Compositor {
@@ -302,12 +308,23 @@ impl Compositor {
         video::retire(st);
     }
 
-    /// Whether the core applied the table that showed the page last
-    /// written into a table (it no longer reads the other page); true
-    /// without pages.
-    fn page_applied(&self) -> bool {
-        let shown = lock(&self.state).page_shown;
-        shown.is_none_or(|(_, seq)| abi::seq_reached(self.mem.status().applied_seq, seq))
+    /// One read of the status block for the page flip (see
+    /// [`PageStatus`]). An output size that changed since detection (an
+    /// HDMI mode change keeping the framebuffer's size) moves Main's
+    /// window, and so the explicit UI layer, from the next table.
+    fn page_status(&self) -> PageStatus {
+        let s = self.mem.status();
+        let mut st = lock(&self.state);
+        if s.out_w > 0 && s.out_h > 0 && (s.out_w, s.out_h) != st.out {
+            log::info!("MiSTer compositor: output {}x{} now", s.out_w, s.out_h);
+            st.out = (s.out_w, s.out_h);
+        }
+        PageStatus {
+            fb_shown: s.state & abi::ST_FB_SHOWN != 0,
+            applied: st
+                .page_shown
+                .is_none_or(|(_, seq)| abi::seq_reached(s.applied_seq, seq)),
+        }
     }
 
     /// Clears `ENABLE` (the core shows Main's framebuffer as the official
@@ -380,8 +397,22 @@ thread_local! {
 }
 
 /// The installed compositor, for [`clear_on_crash`] (a panic may happen on
-/// any thread; `CURRENT` is the UI thread's).
+/// any thread; `CURRENT` is the UI thread's). Per thread in tests, which
+/// install compositors in parallel.
+#[cfg(not(test))]
 static CRASH: Mutex<Option<Arc<Compositor>>> = Mutex::new(None);
+
+#[cfg(test)]
+thread_local! {
+    static CRASH: Mutex<Option<Arc<Compositor>>> = const { Mutex::new(None) };
+}
+
+fn with_crash<R>(f: impl FnOnce(&Mutex<Option<Arc<Compositor>>>) -> R) -> R {
+    #[cfg(not(test))]
+    return f(&CRASH);
+    #[cfg(test)]
+    CRASH.with(f)
+}
 
 /// The compositor detected when the screen was last taken, if any.
 pub fn current() -> Option<Arc<Compositor>> {
@@ -424,7 +455,7 @@ pub fn on_screen_acquired(fb_w: u32, fb_h: u32, probe: Option<Probe>, two_pages:
 fn install(c: Compositor) {
     c.publish();
     let c = Arc::new(c);
-    *lock(&CRASH) = Some(c.clone());
+    with_crash(|k| *lock(k) = Some(c.clone()));
     CURRENT.with(|cur| *cur.borrow_mut() = Some(c));
 }
 
@@ -434,10 +465,12 @@ fn install(c: Compositor) {
 pub fn release() {
     if let Some(c) = CURRENT.with(|c| c.borrow_mut().take()) {
         c.deactivate();
-        let mut crash = lock(&CRASH);
-        if crash.as_ref().is_some_and(|k| Arc::ptr_eq(k, &c)) {
-            *crash = None;
-        }
+        with_crash(|k| {
+            let mut crash = lock(k);
+            if crash.as_ref().is_some_and(|k| Arc::ptr_eq(k, &c)) {
+                *crash = None;
+            }
+        });
         log::info!("MiSTer compositor: released");
     }
 }
@@ -447,11 +480,13 @@ pub fn release() {
 /// a UI page Main does not know is not left to a core loaded later (the
 /// table outlives the process, and a reloaded core obeys it).
 pub fn clear_on_crash() {
-    if let Ok(c) = CRASH.try_lock()
-        && let Some(c) = c.as_ref()
-    {
-        c.mem.clear_table();
-    }
+    with_crash(|k| {
+        if let Ok(c) = k.try_lock()
+            && let Some(c) = c.as_ref()
+        {
+            c.mem.clear_table();
+        }
+    });
 }
 
 /// Before taking the screen without a compositor installed (start-up, the
@@ -528,10 +563,47 @@ pub fn pages_in_use() -> bool {
     })
 }
 
-/// Whether the core applied the table that moved the UI to the page last
-/// shown, i.e. no longer reads the other one. True without pages.
-pub fn page_applied() -> bool {
-    CURRENT.with(|c| c.borrow().as_ref().is_none_or(|c| c.page_applied()))
+/// What the page flip needs of the status block (one read).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PageStatus {
+    /// Main shows the framebuffer (state bit 1): the core applies tables;
+    /// otherwise Main shows its OSD and may draw its menu background in
+    /// its buffers 1 and 2, over page 1.
+    pub fb_shown: bool,
+    /// The core applied the table that moved the UI to the page last
+    /// shown, i.e. no longer reads the other one.
+    pub applied: bool,
+}
+
+/// [`PageStatus`] now; both true without a compositor or pages.
+pub fn page_status() -> PageStatus {
+    CURRENT.with(|c| {
+        c.borrow().as_ref().map_or(
+            PageStatus {
+                fb_shown: true,
+                applied: true,
+            },
+            |c| c.page_status(),
+        )
+    })
+}
+
+/// The framebuffer owner turned the two-page mode on or off (a command
+/// running, the display backend declining page 1): off, the UI follows
+/// Main's framebuffer again from a table written at once. False without a
+/// compositor.
+pub fn set_two_pages(on: bool) -> bool {
+    let Some(c) = current() else {
+        return false;
+    };
+    let mut st = lock(&c.state);
+    st.two_pages = on;
+    if !on && st.pages.take().is_some() {
+        st.ui_page = 0;
+        st.page_shown = None;
+        c.publish_locked(&mut st);
+    }
+    true
 }
 
 /// The UI layer shows `page` from the next table (written at the end of

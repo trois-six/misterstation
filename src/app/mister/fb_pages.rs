@@ -1,0 +1,399 @@
+//! `mister::fb_pages`: not an ES file. The two-page mode of `MiSTer_fb`
+//! (P1080-1) and the console it depends on: what the framebuffer owner
+//! ([`super::framebuffer::FbOwner`]) holds while it draws, given back in
+//! the only order the kernel survives. See `docs/porting/mister-fpga.md`,
+//! "Two UI pages".
+//!
+//! The driver lets its `mode` parameter describe more memory than the
+//! 8 MiB it maps for the console ([`CONSOLE_BYTES`]), and fbcon redraws a
+//! VT in `KD_TEXT` at the mode's size through that mapping: writing the
+//! doubled mode in `KD_TEXT`, or a switch to `KD_TEXT` while it is on,
+//! makes fbcon draw past the mapping (a kernel oops that leaves the
+//! driver's parameters locked until a reboot, board test of 2026-11-20).
+//! So:
+//!
+//! * the doubled mode is written only while the console is held in
+//!   `KD_GRAPHICS` ([`Hold::enter_pages`], which checks the VT's mode
+//!   first);
+//! * Main's mode is written back before the console goes back to text,
+//!   and only if the driver still has ours doubled (Main may have set its
+//!   own since); when the driver's mode does not then fit the console's
+//!   mapping, the console stays in `KD_GRAPHICS` ([`Hold::release`],
+//!   `Drop`);
+//! * one process-wide record of the doubled mode ([`Restore`]) serves the
+//!   owner, the display backend declining page 1 ([`decline_pages`]) and
+//!   the panic hook ([`install_crash_cleanup`]); a marker file in `/tmp`
+//!   serves the next start after a kill ([`recover_pages`]);
+//! * when a screen owner manages the console, the display backend keeps
+//!   its hands off it ([`console_managed`]): a second `KDSETMODE` writer
+//!   restoring the mode it saw when the display opened could set
+//!   `KD_TEXT` at 2160 rows.
+
+use std::fmt;
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+
+use super::framebuffer::FbMode;
+
+/// Bytes the driver maps for the console and clears on a mode write: its
+/// 8 MiB device region less the 4 KiB before `smem_start`. A mode within
+/// them is safe in `KD_TEXT`.
+pub const CONSOLE_BYTES: u64 = 8 * 1024 * 1024 - 4096;
+
+/// Whether fbcon can draw `m` within the driver's own mapping.
+pub fn fits_console(m: &FbMode) -> bool {
+    u64::from(m.stride) * u64::from(m.height) <= CONSOLE_BYTES
+}
+
+/// Where the framebuffer owner notes Main's mode while the two-page mode
+/// is on, for the next start after a kill (`SIGKILL` runs no cleanup).
+pub const PAGES_MARKER: &str = "/tmp/misterstation.fb_pages";
+
+/// The driver's `mode` parameter (a fake in tests).
+pub trait ModeIo: Send + Sync + fmt::Debug {
+    fn read(&self) -> Option<FbMode>;
+    fn write(&self, mode: &FbMode) -> io::Result<()>;
+}
+
+/// `/sys/module/MiSTer_fb/parameters/mode` (or any file).
+#[derive(Debug)]
+pub struct SysfsMode(pub PathBuf);
+
+impl ModeIo for SysfsMode {
+    fn read(&self) -> Option<FbMode> {
+        FbMode::read(&self.0)
+    }
+
+    fn write(&self, mode: &FbMode) -> io::Result<()> {
+        mode.write(&self.0)
+    }
+}
+
+/// Main's mode, to write back when the two-page mode ends.
+#[derive(Debug, Clone)]
+pub struct Restore {
+    io: Arc<dyn ModeIo>,
+    /// Main's mode (`fb_cmd1`'s): one page.
+    main: FbMode,
+    /// [`PAGES_MARKER`].
+    marker: PathBuf,
+}
+
+impl Restore {
+    /// Main's mode back, if the driver still has ours doubled (a mode Main
+    /// set since is kept). True when the driver's mode then fits the
+    /// console's mapping: a switch to `KD_TEXT` is safe; the marker goes
+    /// then. `log`: false in the panic hook (the logger's lock may be the
+    /// one held).
+    fn apply(&self, log: bool) -> bool {
+        if self.io.read() == Some(self.main.doubled()) {
+            match self.io.write(&self.main) {
+                Ok(()) if log => log::info!(
+                    "MiSTer: framebuffer back to one page ({}x{})",
+                    self.main.width,
+                    self.main.height
+                ),
+                Err(e) if log => log::error!("MiSTer: cannot write the framebuffer mode: {e}"),
+                _ => {}
+            }
+        }
+        let safe = self.io.read().is_some_and(|m| fits_console(&m));
+        if safe {
+            let _ = fs::remove_file(&self.marker);
+        } else if log {
+            log::error!("MiSTer: the framebuffer mode is still larger than the console's mapping");
+        }
+        safe
+    }
+}
+
+// The doubled mode, while it is on: one record for the owner, the display
+// backend and the panic hook (per thread in tests, which run in parallel).
+
+#[cfg(not(test))]
+static PAGES: std::sync::Mutex<Option<Restore>> = std::sync::Mutex::new(None);
+
+#[cfg(test)]
+thread_local! {
+    static PAGES: std::cell::RefCell<Option<Restore>> = const { std::cell::RefCell::new(None) };
+}
+
+fn with_pages<R>(f: impl FnOnce(&mut Option<Restore>) -> R) -> R {
+    #[cfg(not(test))]
+    return f(&mut PAGES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner));
+    #[cfg(test)]
+    PAGES.with(|p| f(&mut p.borrow_mut()))
+}
+
+/// The record, without waiting (the panic hook: the panicking thread may
+/// hold the lock).
+fn try_take_pages() -> Option<Restore> {
+    #[cfg(not(test))]
+    return PAGES.try_lock().ok().and_then(|mut p| p.take());
+    #[cfg(test)]
+    PAGES.with(|p| p.try_borrow_mut().ok().and_then(|mut p| p.take()))
+}
+
+/// Whether the two-page mode is on.
+pub fn pages_on() -> bool {
+    with_pages(|p| p.is_some())
+}
+
+/// The console held in `KD_GRAPHICS` (`super::framebuffer::ConsoleGuard`;
+/// a fake in tests). Dropping it gives the VT back (`KD_TEXT`).
+pub trait Console {
+    /// Whether the VT is in `KD_GRAPHICS` now (set again when something,
+    /// an event script, switched it to text).
+    fn ensure_graphics(&mut self) -> bool;
+}
+
+/// What MiSTerStation holds while it draws: the console in `KD_GRAPHICS`
+/// and, with two UI pages, the doubled mode (see the module docs for the
+/// order).
+pub struct Hold<C: Console> {
+    console: Option<C>,
+}
+
+impl<C: Console> Default for Hold<C> {
+    fn default() -> Self {
+        Self { console: None }
+    }
+}
+
+impl<C: Console> Hold<C> {
+    /// Takes the console (in `KD_GRAPHICS`).
+    pub fn hold_console(&mut self, console: C) {
+        self.console = Some(console);
+    }
+
+    /// Whether the console is held.
+    pub fn holds_console(&self) -> bool {
+        self.console.is_some()
+    }
+
+    /// Doubles the rows of `main` (the mode Main set for us): two pages one
+    /// after the other. Only while the console is held in `KD_GRAPHICS`;
+    /// `marker` records Main's mode for the next start after a kill. False
+    /// (Main's mode kept) when the console is not held or the driver does
+    /// not take it.
+    pub fn enter_pages(&mut self, io: Arc<dyn ModeIo>, marker: &Path, main: FbMode) -> bool {
+        if pages_on() {
+            return true;
+        }
+        let Some(console) = self.console.as_mut() else {
+            log::info!("MiSTer: one framebuffer page (the console is not held)");
+            return false;
+        };
+        if !console.ensure_graphics() {
+            log::warn!("MiSTer: one framebuffer page (the console is not in graphics mode)");
+            return false;
+        }
+        let two = main.doubled();
+        if let Err(e) = fs::write(marker, main.line()) {
+            log::warn!("MiSTer: cannot write {}: {e}", marker.display());
+        }
+        let restore = Restore {
+            io: io.clone(),
+            main,
+            marker: marker.to_path_buf(),
+        };
+        // recorded first: a crash during the write undoes it
+        with_pages(|p| *p = Some(restore.clone()));
+        let applied = match io.write(&two) {
+            Ok(()) if io.read() == Some(two) => true,
+            Ok(()) => {
+                log::warn!("MiSTer: the two-page framebuffer mode did not apply, one page");
+                false
+            }
+            Err(e) => {
+                log::warn!("MiSTer: two framebuffer pages refused ({e}), one page");
+                false
+            }
+        };
+        if applied {
+            log::info!(
+                "MiSTer: two framebuffer pages ({}x{} each)",
+                main.width,
+                main.height
+            );
+            return true;
+        }
+        // (kept when the driver is left larger than the console's mapping:
+        // the console then stays in graphics mode)
+        if restore.apply(true) {
+            with_pages(|p| *p = None);
+        }
+        false
+    }
+
+    /// Main's mode back if the two-page mode is on (the console stays as
+    /// it is). True when the driver's mode is then safe for `KD_TEXT`.
+    pub fn leave_pages(&mut self) -> bool {
+        let Some(r) = with_pages(Option::take) else {
+            return true;
+        };
+        let safe = r.apply(true);
+        if !safe {
+            with_pages(|p| *p = Some(r));
+        }
+        safe
+    }
+
+    /// Gives everything back: Main's mode, then the console's text mode;
+    /// the console stays in graphics mode when the driver's mode is still
+    /// too large for it.
+    pub fn release(&mut self) {
+        if self.leave_pages() {
+            self.console = None;
+        } else if self.console.is_some() {
+            log::error!("MiSTer: the console stays in graphics mode (framebuffer mode too large)");
+        }
+    }
+}
+
+impl<C: Console> Drop for Hold<C> {
+    fn drop(&mut self) {
+        // before the console (a field) goes back to text; never to text
+        // while the driver's mode is too large for it
+        if !self.leave_pages()
+            && let Some(c) = self.console.take()
+        {
+            std::mem::forget(c);
+        }
+    }
+}
+
+/// The display backend will not use page 1 (its mapping failed, VSync
+/// off...): Main's mode back at once, before it draws on page 0.
+pub fn decline_pages() {
+    let Some(r) = with_pages(Option::take) else {
+        return;
+    };
+    log::warn!("MiSTer: the display uses one page, Main's framebuffer mode back");
+    super::compositor::set_two_pages(false);
+    if !r.apply(true) {
+        with_pages(|p| *p = Some(r));
+    }
+    note_res_count();
+}
+
+/// The panic hook's work: the compositor's table off (a table left on a
+/// UI page outlives the process: a core loaded later would show it), then
+/// Main's mode back if the two-page mode was on. Takes no lock the
+/// panicking thread may hold and logs nothing.
+fn crash_cleanup() {
+    super::compositor::clear_on_crash();
+    if let Some(r) = try_take_pages() {
+        r.apply(false);
+    }
+}
+
+/// Adds [`crash_cleanup`] to the panic hook, before the message is logged
+/// (installed once, by `FbOwner::new`). The console stays in `KD_GRAPHICS`
+/// (the release profile aborts: nothing is dropped): fbcon draws nothing,
+/// and Main's F9 does not change the VT's mode, so the console stays
+/// hidden until the next MiSTerStation run gives it back (or a reboot).
+pub fn install_crash_cleanup() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let previous = std::panic::take_hook();
+        std::panic::set_hook(Box::new(move |info| {
+            crash_cleanup();
+            previous(info);
+        }));
+    });
+}
+
+/// At start-up: a run killed while the two-page mode was on left `marker`
+/// (Main's mode). If the driver still has that mode doubled, Main's mode
+/// is written back (fewer rows: safe in any console mode), so that the
+/// console size read next is Main's. The marker goes either way.
+pub fn recover_pages(path: &Path, marker: &Path) {
+    let Some(main) = fs::read_to_string(marker)
+        .ok()
+        .and_then(|s| FbMode::parse(&s))
+    else {
+        return;
+    };
+    let io: Arc<dyn ModeIo> = Arc::new(SysfsMode(path.to_path_buf()));
+    if io.read() == Some(main.doubled()) {
+        log::warn!("MiSTer: an earlier run left two framebuffer pages, one page again");
+    }
+    Restore {
+        io,
+        main,
+        marker: marker.to_path_buf(),
+    }
+    .apply(true);
+    let _ = fs::remove_file(marker);
+}
+
+// ---------------------------------------------------------------------------
+// The console's owner
+
+static CONSOLE_MANAGED: AtomicBool = AtomicBool::new(false);
+
+#[cfg(test)]
+thread_local! {
+    static TEST_CONSOLE_MANAGED: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
+}
+
+/// A screen owner (`FbOwner`) manages the console from now on.
+pub fn set_console_managed() {
+    CONSOLE_MANAGED.store(true, Ordering::Relaxed);
+}
+
+/// Whether a screen owner manages the console: the display backend then
+/// leaves it alone (no `KDSETMODE` of its own).
+pub fn console_managed() -> bool {
+    #[cfg(test)]
+    if let Some(v) = TEST_CONSOLE_MANAGED.with(std::cell::Cell::get) {
+        return v;
+    }
+    CONSOLE_MANAGED.load(Ordering::Relaxed)
+}
+
+/// Tests: [`console_managed`] answers `v` on this thread.
+#[cfg(test)]
+pub(crate) fn set_test_console_managed(v: Option<bool>) {
+    TEST_CONSOLE_MANAGED.with(|c| c.set(v));
+}
+
+// ---------------------------------------------------------------------------
+// The driver's mode changes
+
+/// `res_count` after the last mode MiSTerStation wrote or saw applied
+/// (`u32::MAX`: unknown).
+static RES_SEEN: AtomicU32 = AtomicU32::new(u32::MAX);
+
+fn read_res_count() -> Option<u32> {
+    fs::read_to_string(super::paths::FB_RES_COUNT)
+        .ok()?
+        .trim()
+        .parse()
+        .ok()
+}
+
+/// Notes the driver's `res_count` after a mode MiSTerStation set.
+pub fn note_res_count() {
+    RES_SEEN.store(read_res_count().unwrap_or(u32::MAX), Ordering::Relaxed);
+}
+
+/// Whether someone else (Main's F9 within one poll of an F12, a late
+/// `fb_cmd1`) wrote the driver's mode since [`note_res_count`]: the write
+/// cleared page 0 and the top of page 1 while the screen stayed ours.
+pub fn mode_rewritten() -> bool {
+    rewritten(RES_SEEN.load(Ordering::Relaxed), read_res_count())
+}
+
+fn rewritten(seen: u32, now: Option<u32>) -> bool {
+    seen != u32::MAX && now.is_some_and(|n| n != seen)
+}
+
+#[cfg(test)]
+mod tests;

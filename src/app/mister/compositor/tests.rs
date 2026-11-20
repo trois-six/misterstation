@@ -202,7 +202,7 @@ fn two_pages_flip_through_the_table_and_the_applied_sequence() {
     assert_eq!(page_mode(), Some((960, 540)));
     assert!(!pages_in_use());
     // no page shown yet: nothing to wait for
-    assert!(page_applied());
+    assert!(page_status().applied);
     assert!(use_pages(pages));
     assert!(pages_in_use());
     let (d, w) = table(&mut file);
@@ -214,9 +214,9 @@ fn two_pages_flip_through_the_table_and_the_applied_sequence() {
     assert_eq!(w[abi::OFF_UI / 4] & abi::CTRL_FOLLOW_LFB, 0);
     // page 0 shown from sequence 10: until the core applies it, it may
     // still read what it showed before
-    assert!(!page_applied());
+    assert!(!page_status().applied);
     set_applied(&mut file, 10);
-    assert!(page_applied());
+    assert!(page_status().applied);
 
     // a frame into page 1, then its table
     show_page(1);
@@ -225,29 +225,92 @@ fn two_pages_flip_through_the_table_and_the_applied_sequence() {
     assert_eq!(d.seq, 12);
     let page1 = page_ui(0x2200_1000 + 3840 * 540, 3840, (960, 540), window);
     assert_eq!(d.ui, page1);
-    assert!(!page_applied());
+    assert!(!page_status().applied);
     set_applied(&mut file, 12);
-    assert!(page_applied());
+    assert!(page_status().applied);
     // the same page again (the core stalled, frames on one page): no table
     show_page(1);
     frame_end();
     assert_eq!(table(&mut file).0.seq, 12);
-    assert!(page_applied());
+    assert!(page_status().applied);
     // back to page 0; a later sequence applied counts too
     show_page(0);
     frame_end();
     assert_eq!(table(&mut file).0.ui.base, 0x2200_1000);
-    assert!(!page_applied());
+    assert!(!page_status().applied);
     set_applied(&mut file, 16);
-    assert!(page_applied());
+    assert!(page_status().applied);
 
     // released: the table off, nothing to wait for, no pages
     release();
     assert_eq!(table(&mut file).0.flags, 0);
     assert!(!pages_in_use());
     assert_eq!(page_mode(), None);
-    assert!(page_applied());
+    assert!(page_status().applied);
     assert!(!use_pages(pages));
+}
+
+/// The review's F5 and F9: whether Main shows the framebuffer (the
+/// state's bit 1) comes with the same read, and an output that changed
+/// moves Main's window from the next table.
+#[test]
+fn the_page_status_tells_main_s_framebuffer_hidden_and_a_new_output() {
+    let (tmp, mut file) = dev_mem();
+    let pages = with_pages(tmp.path(), &mut file);
+    assert!(use_pages(pages));
+    set_applied(&mut file, 10);
+    assert_eq!(
+        page_status(),
+        PageStatus {
+            fb_shown: true,
+            applied: true
+        }
+    );
+    // F12: Main hides the framebuffer (state 0x0C0 on the board)
+    put(&mut file, abi::STAT_ADDR + abi::S_STATE as u32, &[0xC0]);
+    assert!(!page_status().fb_shown);
+    put(&mut file, abi::STAT_ADDR + abi::S_STATE as u32, &[0x07]);
+    assert!(page_status().fb_shown);
+    // a 4K output now: Main's window doubles (960x540 x4)
+    put(
+        &mut file,
+        abi::STAT_ADDR + abi::S_OUT_SIZE as u32,
+        &[3840 | 2160 << 16],
+    );
+    let _ = page_status();
+    frame_end();
+    let d = table(&mut file).0;
+    assert_eq!((d.ui.dst_w, d.ui.dst_h), (3840, 2160));
+    assert_eq!(d.ui.step_x, 0x4000);
+    // (a status that does not measure the output changes nothing)
+    put(&mut file, abi::STAT_ADDR + abi::S_OUT_SIZE as u32, &[0]);
+    let _ = page_status();
+    frame_end();
+    assert_eq!(table(&mut file).0.ui.dst_w, 3840);
+    release();
+}
+
+/// A command (or the display declining page 1) turns the pages off: the
+/// UI follows Main's framebuffer again at once; on again, the display
+/// maps them again.
+#[test]
+fn the_two_pages_go_off_and_on_again() {
+    assert!(!set_two_pages(false));
+    let (tmp, mut file) = dev_mem();
+    let pages = with_pages(tmp.path(), &mut file);
+    assert!(use_pages(pages));
+    show_page(1);
+    frame_end();
+    assert!(!table(&mut file).0.ui.follow_lfb);
+    assert!(set_two_pages(false));
+    assert!(table(&mut file).0.ui.follow_lfb);
+    assert!(!pages_in_use());
+    assert_eq!(page_mode(), None);
+    assert!(set_two_pages(true));
+    assert_eq!(page_mode(), Some((960, 540)));
+    assert!(use_pages(pages));
+    assert_eq!(table(&mut file).0.ui.base, 0x2200_1000);
+    release();
 }
 
 #[test]
@@ -277,15 +340,24 @@ fn a_crash_or_a_stale_table_leaves_the_core_on_main_s_framebuffer() {
     show_page(1);
     frame_end();
     let seq = table(&mut file).0.seq;
-    // the panic hook's write (`clear_on_crash`, on the process-wide
-    // compositor other tests replace), even with the state locked
+    // the panic hook's path, through the compositor `install` registered,
+    // even with the compositor's state locked (the panicking thread's)
     let c = current().unwrap();
     let guard = lock(&c.state);
-    c.mem.clear_table();
+    clear_on_crash();
     drop(guard);
     let (d, w) = table(&mut file);
     assert_eq!((w[0], d.flags, d.seq), (abi::MAGIC, 0, seq + 2));
     release();
+    // released: no longer registered (a later crash writes nothing there)
+    let seq = table(&mut file).0.seq;
+    put(
+        &mut file,
+        abi::DESC_ADDR + abi::OFF_FLAGS as u32,
+        &[abi::FLAG_ENABLE],
+    );
+    clear_on_crash();
+    assert_eq!(table(&mut file).0.seq, seq);
     drop(c);
 
     // a table left on page 1 by a killed run

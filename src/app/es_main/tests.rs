@@ -803,6 +803,14 @@ fn launch_platform_hands_the_screen_to_cores_on_mister() {
     );
     assert_eq!(devices.borrow().len(), 3);
 
+    // the display recreated after the screen was regained: no command
+    // runs, the owner is not told of one
+    screen.borrow_mut().clear();
+    assert!(p.0.borrow_mut().reopen(false).is_some());
+    assert!(screen.borrow().is_empty());
+    assert!(p.0.borrow_mut().reopen(true).is_some());
+    assert_eq!(*screen.borrow(), ["acquire"]);
+
     p.0.borrow_mut().close();
     p.0.borrow_mut().shutdown_screen();
     assert_eq!(screen.borrow().last().unwrap(), "shutdown");

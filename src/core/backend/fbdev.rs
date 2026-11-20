@@ -563,12 +563,21 @@ const FLIP_WAITS: u32 = 3;
 /// microseconds after the blank), [`FlipCore::settle`] apart.
 const FLIP_CHECKS: u32 = 10;
 
+/// What the page flip reads of the core's status block (one read).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct CoreState {
+    /// Main shows the framebuffer: the core applies tables. Otherwise Main
+    /// shows its OSD, and may draw its menu background over page 1.
+    pub shown: bool,
+    /// The core applied the table that moved the UI to the page last
+    /// shown: it no longer reads the other page.
+    pub applied: bool,
+}
+
 /// What the page flip asks of the core (MiSTer's compositor; a fake in
 /// tests).
 pub(crate) trait FlipCore {
-    /// Whether the core applied the table that moved the UI to the page
-    /// last shown: it no longer reads the other page.
-    fn page_applied(&mut self) -> bool;
+    fn state(&mut self) -> CoreState;
     /// Waits for the next vertical blank.
     fn wait_vsync(&mut self);
     /// Waits a moment (between two reads of the status block).
@@ -582,7 +591,8 @@ pub(crate) enum NextPage {
     /// first); the core shows it from the next table on.
     Flip { page: usize, waited: bool },
     /// Into page 0 as with one page (the vertical blank waited for as
-    /// before): the core applies no table.
+    /// before): Main does not show the framebuffer, or the core applies no
+    /// table.
     Single,
 }
 
@@ -612,9 +622,15 @@ impl PageFlip {
     /// the core applied the table that moved it off it (waiting for up to
     /// [`FLIP_WAITS`] blanks: only when the previous frame was published
     /// less than a refresh ago).
+    /// Page 0 at once while Main does not show the framebuffer: page 1
+    /// overlaps Main's buffers 1 and 2, where it draws its menu background.
     pub(crate) fn next(&mut self, core: &mut dyn FlipCore) -> NextPage {
         let page = 1 - self.front;
-        if core.page_applied() {
+        let s = core.state();
+        if !s.shown {
+            return NextPage::Single;
+        }
+        if s.applied {
             if self.stalled {
                 log::info!("MiSTer compositor: the core applies the tables again");
                 self.stalled = false;
@@ -628,7 +644,11 @@ impl PageFlip {
             for _ in 0..FLIP_WAITS {
                 core.wait_vsync();
                 for _ in 0..FLIP_CHECKS {
-                    if core.page_applied() {
+                    let s = core.state();
+                    if !s.shown {
+                        return NextPage::Single;
+                    }
+                    if s.applied {
                         return NextPage::Flip { page, waited: true };
                     }
                     core.settle();
@@ -691,8 +711,8 @@ mod device {
     use std::io::Write;
 
     use super::{
-        Blitter, FlipCore, ModeTimings, NextPage, PageFlip, PixelFormat, Placement, Platform,
-        VideoConfig, VsyncWait, VsyncWaits, geometry_for, refresh_rate,
+        Blitter, CoreState, FlipCore, ModeTimings, NextPage, PageFlip, PixelFormat, Placement,
+        Platform, VideoConfig, VsyncWait, VsyncWaits, geometry_for, refresh_rate,
     };
     use crate::app::mister::compositor;
     use crate::core::backend::evdev::{EvdevEventSource, EvdevOptions};
@@ -781,8 +801,12 @@ mod device {
     }
 
     impl FlipCore for CoreFlip<'_> {
-        fn page_applied(&mut self) -> bool {
-            compositor::page_applied()
+        fn state(&mut self) -> CoreState {
+            let s = compositor::page_status();
+            CoreState {
+                shown: s.fb_shown,
+                applied: s.applied,
+            }
         }
 
         fn wait_vsync(&mut self) {
@@ -993,12 +1017,15 @@ mod device {
             geometry.screen_height
         );
 
-        let console = ConsoleGuard::new();
-        // Black outside the screen area (offsets, smaller screen).
-        blitter.clear(visible(&mut map, origin, page_size));
-        if two_pages {
-            blitter.clear(visible(&mut map, origin + page_size, page_size));
-        }
+        // MiSTer: the screen owner holds the console in graphics mode; a
+        // guard of our own would restore, when the display closes, the
+        // mode it saw when it opened (`KD_TEXT` after a failed first
+        // acquisition), possibly while the owner has two pages on
+        let console = if crate::app::mister::fb_pages::console_managed() {
+            None
+        } else {
+            ConsoleGuard::new()
+        };
         // the UI layer on page 0 (where it is), then flipped
         let two_pages = two_pages
             && base.is_some_and(|base| {
@@ -1010,6 +1037,13 @@ mod device {
             });
         if page_mode.is_some() && !two_pages {
             log::warn!("{path}: one UI page, drawn while it is on screen");
+            // Main's mode back before page 0 is drawn (nothing uses page 1)
+            crate::app::mister::fb_pages::decline_pages();
+        }
+        // Black outside the screen area (offsets, smaller screen).
+        blitter.clear(visible(&mut map, origin, page_size));
+        if two_pages {
+            blitter.clear(visible(&mut map, origin + page_size, page_size));
         }
         let surface = FbSurface {
             blitter,
@@ -1077,17 +1111,22 @@ mod tests {
     }
 
     /// The core of the page flip tests: applies the table after
-    /// `applied_after` waits for the blank (`None`: never).
+    /// `applied_after` waits for the blank (`None`: never); `hidden`: Main
+    /// does not show the framebuffer.
     #[derive(Default)]
     struct FakeCore {
         applied_after: Option<u32>,
+        hidden: bool,
         waits: u32,
         settles: u32,
     }
 
     impl FlipCore for FakeCore {
-        fn page_applied(&mut self) -> bool {
-            self.applied_after.is_some_and(|n| self.waits >= n)
+        fn state(&mut self) -> CoreState {
+            CoreState {
+                shown: !self.hidden,
+                applied: self.applied_after.is_some_and(|n| self.waits >= n),
+            }
         }
 
         fn wait_vsync(&mut self) {
@@ -1234,6 +1273,118 @@ mod tests {
             }
         );
         assert_eq!(sorted(&f.plan(1, &[r(1)], screen)), [screen]);
+    }
+
+    /// Main shows its OSD (F12): its menu background may be in its buffers
+    /// 1 and 2, over page 1. Frames go to page 0 at once, without waiting
+    /// for blanks, also when it happens during a wait.
+    #[test]
+    fn frames_go_to_page_0_while_main_hides_the_framebuffer() {
+        let mut f = PageFlip::default();
+        let mut core = FakeCore {
+            applied_after: Some(0),
+            hidden: true,
+            ..FakeCore::default()
+        };
+        // page 1 is the next one, and the table was applied: still page 0
+        assert_eq!(f.next(&mut core), NextPage::Single);
+        assert_eq!((core.waits, core.settles), (0, 0));
+        f.presented(0, &[]);
+        // hidden while waiting for the core to leave page 1
+        f.presented(1, &[]);
+        struct HidesAtBlank(FakeCore);
+        impl FlipCore for HidesAtBlank {
+            fn state(&mut self) -> CoreState {
+                self.0.state()
+            }
+            fn wait_vsync(&mut self) {
+                self.0.wait_vsync();
+                self.0.hidden = true;
+            }
+            fn settle(&mut self) {
+                self.0.settle();
+            }
+        }
+        let mut core = HidesAtBlank(FakeCore::default());
+        assert_eq!(f.next(&mut core), NextPage::Single);
+        assert_eq!((core.0.waits, core.0.settles), (1, 0));
+        // not counted as a stall: shown again, the next frame flips
+        let mut core = FakeCore::applying();
+        assert_eq!(
+            f.next(&mut core),
+            NextPage::Flip {
+                page: 0,
+                waited: false
+            }
+        );
+    }
+
+    /// A core that reads one page and moves to the page of the last table
+    /// at a blank, only when it applies tables: the page a frame is copied
+    /// into is never the one it reads, whatever the frames' timing, the
+    /// blanks, Main hiding the framebuffer or the core not applying tables.
+    #[test]
+    fn a_frame_never_goes_to_the_page_the_core_reads() {
+        struct ScanningCore {
+            reading: usize,
+            published: usize,
+            shown: bool,
+            accepts: bool,
+        }
+        impl FlipCore for ScanningCore {
+            fn state(&mut self) -> CoreState {
+                CoreState {
+                    shown: self.shown,
+                    applied: self.reading == self.published,
+                }
+            }
+            fn wait_vsync(&mut self) {
+                if self.shown && self.accepts {
+                    self.reading = self.published;
+                }
+            }
+            fn settle(&mut self) {}
+        }
+        let mut seed = 0x0bad_cafeu32;
+        let mut rand = move |n: u32| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12345);
+            (seed >> 8) % n
+        };
+        let mut core = ScanningCore {
+            reading: 0,
+            published: 0,
+            shown: true,
+            accepts: true,
+        };
+        let mut f = PageFlip::default();
+        let (mut flips, mut singles) = (0, 0);
+        for step in 0..5000 {
+            // Main hides the framebuffer now and then, the core stops
+            // applying tables now and then (a rejected table)
+            core.shown = (step / 97) % 7 != 6;
+            core.accepts = (step / 61) % 9 != 8;
+            // blanks between two frames: none (a short frame) to several
+            for _ in 0..rand(3) {
+                core.wait_vsync();
+            }
+            match f.next(&mut core) {
+                NextPage::Flip { page, .. } => {
+                    assert_ne!(page, core.reading, "frame {step} into the page read");
+                    flips += 1;
+                    f.presented(page, &[]);
+                    core.published = page;
+                }
+                NextPage::Single => {
+                    singles += 1;
+                    f.presented(0, &[]);
+                    core.published = 0;
+                }
+            }
+        }
+        assert!(
+            flips > 3000 && singles > 100,
+            "{flips} flips, {singles} singles"
+        );
     }
 
     /// Whatever the frames change, the page the core shows after each

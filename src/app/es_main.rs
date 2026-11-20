@@ -751,9 +751,7 @@ impl ScreenOwner for mister::framebuffer::FbOwner {
     }
 
     fn after_command(&mut self) {
-        if let Err(e) = mister::framebuffer::FbOwner::resume_pages(self) {
-            log::error!("MiSTer: cannot take the screen again: {e}");
-        }
+        mister::framebuffer::FbOwner::resume_pages(self);
     }
 
     fn shutdown(&mut self) {
@@ -836,6 +834,17 @@ impl PlatformState {
     /// source is gone too).
     pub fn close(&mut self) {
         drop(renderer::deinit());
+    }
+
+    /// The display recreated (the screen regained): closed, the screen
+    /// taken again first when `acquire`, opened. No command runs: the
+    /// screen owner is not told of one (not [`SharedPlatform::release`]).
+    pub fn reopen(&mut self, acquire: bool) -> Option<Box<dyn EventSource>> {
+        self.close();
+        if acquire {
+            self.acquire_screen();
+        }
+        self.open()
     }
 
     /// The periodic check of the screen owner.
@@ -983,6 +992,8 @@ fn create_platform_state(cmd: &CmdLine) -> Result<PlatformState, String> {
             resolution: mister_resolution(&config),
             device: config.fb_device.clone().into(),
             menu_core: Some(mister::menu_core::install_path()),
+            // P1080-1's flips are vertical-blank synced
+            two_pages: config.vsync,
             ..Default::default()
         };
         match mister::framebuffer::FbOwner::new(fb_config) {
@@ -1446,14 +1457,8 @@ impl EsLoop {
     fn recreate(platform: &Rc<RefCell<PlatformState>>, acquire: bool) {
         let events = input_manager::deinit();
         window::deinit();
-        // (not `SharedPlatform::release`: no command runs, the screen
-        // stays as the owner just took it)
         drop(events);
-        platform.borrow_mut().close();
-        if acquire {
-            platform.borrow_mut().acquire_screen();
-        }
-        let events = platform.borrow_mut().open();
+        let events = platform.borrow_mut().reopen(acquire);
         window::init();
         if let Some(events) = events {
             input_manager::init(events);

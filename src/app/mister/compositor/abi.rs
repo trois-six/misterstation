@@ -156,11 +156,11 @@ pub const S_LFB_SIZE: usize = 0x1C;
 #[cfg(test)]
 pub const S_CHECKSUM: usize = 0x20;
 
-// the `state` word's bits (MiSTerStation reads none of them; the core's
-// diagnostics tools do)
+// the `state` word's bits (MiSTerStation reads only `ST_FB_SHOWN`, for its
+// two UI pages; the core's diagnostics tools read the others)
 #[cfg(test)]
 pub const ST_DESC_ACTIVE: u32 = 1 << 0;
-#[cfg(test)]
+/// Main shows the framebuffer.
 pub const ST_FB_SHOWN: u32 = 1 << 1;
 #[cfg(test)]
 pub const ST_LFB_EN: u32 = 1 << 2;
