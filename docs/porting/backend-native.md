@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T20:56:17Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T22:36:24Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1614,9 +1614,14 @@ the same pixels bit for bit.
   and 255 elsewhere as long as the key keeps its area: a frame whose key
   changes is replayed. All of it rests on the frame holding the previous
   list drawn at full size: `SoftwareBackend::frame_is_prev`, set by every
-  `render_list`, is cleared by a path that shows a frame drawn elsewhere
-  (P1080-6's half-size motion frames), and the next frame is then
-  repainted whole.
+  frame drawn at full size, is cleared by every half-size motion frame
+  shown (P1080-6), and the next frame drawn at full size (the one that
+  ends the motion) is then repainted whole, nothing kept or drawn over.
+  The motion's own rule and the half-size buffer still see the real
+  changes (a stale frame does not turn the next motion frame into a
+  whole-screen change). Test:
+  `the_full_size_frame_after_a_motion_is_not_drawn_over` (a popup
+  appended on the frame that ends a motion).
 
 Tests: `flat_runs_draw_what_the_layers_draw` (4,000 random stacks of
 solid colors, gradients and one-color textures, any alpha and blend
@@ -1701,6 +1706,116 @@ the framebuffer. A key that appears, moves, changes color or goes marks
 its bounds dirty. Without a key nothing changes: the frame's top byte is
 `0xFF` as before. The second pass's buffers are freed after 4 rendered
 frames without a key, as the layer cache (`layer_cache::IDLE_FRAMES`). Details in the [compositor notes](mister-fpga.md).
+
+### Half-size motion frames (MiSTer menu core, P1080-6)
+
+**Owner's decision (P1080-6), a deviation from ES's pixels while the
+screen moves.** At 1920x1080 on the DE10-Nano a frame repainting the
+whole screen costs 4 to 10 million pixel-layers and an 8 MB copy. While
+a full-screen animation runs (carousel slides, view transitions, fades),
+the software renderer draws the same display list at half the size and
+the menu core shows it scaled 2x (nearest, the UI layer's `step` 0x8000:
+how the official menu's 960x540 framebuffer is shown on a 1080p output).
+Still frames are unchanged, bit for bit. Code:
+`src/core/renderer/software/half.rs` (the rule, the halved replay, the
+capture), two hooks in `software.rs` (`render_list`, `capture_shown`).
+
+* **The halved replay.** The list is copied with its vertices halved
+  (exact in `f32`), its clip rectangles as `[x0 >> 1, x1 >> 1)` each way
+  and its bounds rounded outwards, then replayed by the same bands, the
+  helper thread and the same pixel loops over a `width / 2` x
+  `height / 2` buffer. Half-size pixel (`hx`, `hy`) samples the 1080p
+  point (`2hx + 1`, `2hy + 1`), the corner of the four 1080p pixels it
+  covers on screen: a solid rectangle on whole pixels covers it exactly
+  when it covers the 1080p pixel (`2hx + 1`, `2hy + 1`), so positions and
+  clips match the 1080p frame (tests
+  `half_frame_pixels_are_where_the_full_frame_has_them`, and, against a
+  list halved by hand and the 1080p pixels at the sample points, with
+  nearest images, gradients, rotated quads, triangles and the video key:
+  `half_frames_match_a_list_halved_by_hand`,
+  `the_half_size_video_key_is_the_full_frame_s_at_the_sample_points`).
+  Textures are sampled at twice the texels per pixel **without building
+  a mip level** (`Target::built_mips`, set for the half frame's prepare
+  pass, bands and key pass): the deepest level already built up to the
+  one wanted, the base level when none is, filtered bilinearly (an image
+  drawn at its 1080p size gives each half-size pixel the 2x2 average of
+  the texels under it, test `half_size_frames_build_no_mip_level`).
+  Motion frames so add nothing to the textures' memory. Rotated quads
+  and triangles keep their own filter (nearest, unless Batocera's
+  `linear`). The video key's alpha is computed on the halved frame the
+  same way. After the first half-size frame, only the halved dirty
+  rectangles are repainted (the buffer holds the previous half-size
+  frame); the result is the halved list drawn whole, bit for bit (test
+  `half_frames_are_the_list_drawn_at_half_the_size`). The halved list's
+  vectors are emptied as they are, not shrunk: no allocation from a
+  half-size frame to the next (test
+  `the_halved_list_is_not_reallocated_per_frame`).
+* **The rule** (`Motion::plan`). Half-size frames start on the second
+  frame in a row whose dirty area covers at least half of the screen
+  (empty frames in between, up to two, are an animation skipping frames,
+  not an end; a small change ends the run). The motion ends, and the
+  next frame repaints the whole screen at 1080p and presents it whole
+  (diffs at 1080p follow), when three frames in a row repaint less than a
+  quarter of the screen (it stopped; empty ones show nothing new; three,
+  as the layer cache's animation gap: 24 or 30 fps animations on a 60 Hz
+  display skip one or two), or when none of the last eight frames
+  reached half of it (`SPAN`: an animation of a quarter to a half of the
+  screen going on after a slide, a storyboard or a list's held key, is
+  drawn at 1080p again after eight frames, as without the slide). A list
+  scrolling, a still screen and the first frame of any change stay
+  1080p.
+* **A full-screen animation that never stops** (a theme's animated
+  background, a full-screen storyboard) stays at half the size for as
+  long as it runs, its text included: **the owner's decision
+  (2026-11-20), no time limit** (test
+  `a_full_screen_animation_stays_half_size_while_it_runs`).
+* **The 1080p frame always comes.** While the motion is active, each
+  frame asks the main loop for the next one (`power_saver::wake_in(0)`
+  and `frame_elision::request`). Without it, the power saver's `instant`
+  and `enhanced` modes let the loop wait for input until the screensaver
+  is due once nothing holds it (a storyboard releases it with the update
+  that draws its final state, itself drawn at half the size): the still
+  screen kept its half-size frame. Now the calm frames and the 1080p
+  repaint come, at most three frames (50 ms at 60 Hz) after the motion
+  stops, then the loop waits (test
+  `a_motion_ending_in_the_power_saver_s_standby_still_gets_its_1080p_frame`,
+  a main loop with the real power saver in `instant`).
+* **Only where it can be shown.** `Surface::half_frames` (false by
+  default: the desktop window, the Raspberry Pi, the official menu's
+  framebuffer) and `Surface::present_half`, which may still decline a
+  frame (the frame is then drawn and presented at 1080p, whole). Frames
+  with screen effects (Batocera's `screenshader`, applied on 1080p rows)
+  and odd screen sizes stay 1080p.
+* **Captures are 1080p.** `capture_shown` (Batocera's `fadeShader`, the
+  frozen screen behind a menu, screenshots) with a half-size frame on
+  display first draws the shown list again over the whole 1080p frame
+  (presented to nothing: the display keeps the half-size frame until the
+  motion stops).
+* **Log.** One debug line when a motion stops (`N frames of motion at
+  half the size, then the whole screen`), none per frame.
+* **The layer cache and the parts drawn over the frame** are not used by
+  half-size frames: they count as frames without a repaint (the cache
+  is freed after four of them). Every half-size frame shown clears
+  `frame_is_prev`: the 1080p frame that ends the motion is a whole
+  repaint, with no prefix kept and nothing appended drawn over the
+  frame from before the motion (test
+  `the_full_size_frame_after_a_motion_is_not_drawn_over`).
+* **Frame pacing (P1080-5).** A half-size frame flips a page like a
+  full-size one: its table is held to the same grid
+  (`FbSurface::pace`, shared with the full-size present; the wait for
+  the core to leave the page is measured by `HalfPages::present` and
+  left out of the frame's time).
+* **Costs.** Unused (no surface showing half-size frames): one virtual
+  call and a branch per frame, nothing allocated (on the menu core the
+  surface's answer takes the compositor's lock once per frame). In use:
+  the half-size buffer (2 MB at 1920x1080) and the halved list's arena
+  (the frame's size in vertices and commands), allocated by the first
+  half-size frame, reused by the next ones, and freed after four rendered
+  frames without one; the halved list drops its texture references after
+  each frame; per frame a copy of the list (vertices and commands) into
+  that arena; a quarter of the pixels to draw and to copy. No mip level
+  and no texture memory: nothing outlives the motion. One full 1080p
+  repaint at the end of each motion. To measure on the DE10-Nano.
 
 ## Desktop window
 

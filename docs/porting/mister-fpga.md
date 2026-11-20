@@ -1,7 +1,7 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
+description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
 generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T22:06:00Z }
@@ -460,6 +460,78 @@ the page status), so the frame shows steadily for `n` refreshes (a
   oops.
 * **The owner's decision** (2026-11-20): keep the steady pacing, at the
   cost of that tenth of the average rate for frames near a slot's end.
+## Half-size motion frames (P1080-6)
+
+**Owner's decision (P1080-6), accepted as a deviation from ES's pixels
+while the screen moves.** At 1920x1080, a frame repainting the whole
+screen (carousel slides, view transitions, fades) costs the DE10-Nano 4
+to 10 million pixel-layers and an 8 MB copy. While such an animation
+runs, the software renderer draws the same display list at 960x540 and
+the core shows it scaled 2x, exactly as it shows the official menu's
+960x540 framebuffer: the UI layer's nearest scaler at `step` 0x8000.
+Every still frame, a list scrolling and the first frame of any change
+stay 1080p and unchanged; the first frame after the motion stops is a
+whole 1080p repaint, which always comes (the motion keeps the main loop
+awake, whatever the power saver's mode). A full-screen animation that
+never stops stays at 960x540 for as long as it runs (the owner's
+decision, 2026-11-20). The rule, the halved replay (positions and clips
+on the 1080p frame's sample points, textures sampled from the mip
+levels already built, none built) and
+the captures (always 1080p) are in the
+[backend notes](backend-native.md) ("Half-size motion frames").
+
+**Where the frame goes** (`fbdev/half_pages.rs`, `FbSurface::present_half`).
+No third page: the half-size frame goes into the page the core does not
+show, as a full-size frame does (`PageFlip::next`, the same wait for the
+core to leave it), in the page's top-left corner with the framebuffer's
+stride (7,680 bytes), and the table at the end of the frame shows that
+page as a framebuffer of half the size in the same window
+(`compositor::show_half_page`, `half_page_layer`: `src` 960x540,
+`step = (src << 16) / dst` and `offs = step / 2`, 0x8000 and 0x4000 on a
+1080p output; the regions rule of ABI 1.2 holds: the half frame lies
+inside the page). The full-size frames' page state learns that the page
+no longer holds a full-size frame, so the next full-size frame into
+either page copies the whole frame; a second page state of the half-size
+frames gives each half-size frame the rectangles its page missed (this
+frame's and the previous one's; the whole frame after a full-size one).
+A test replays runs of both sizes, with the core stalling now and then,
+and checks that the page shown always holds the last frame at its size.
+
+**Only where it fits.** Two UI pages in use (the menu core, not the
+official menu nor a window), the core applying the tables, Main showing
+the framebuffer (`HalfPages::eligible`: the last page flip found the
+core stalled, or Main's OSD up, and frames go to page 0: no half-size
+frame is drawn until a 1080p frame finds them back, so none is drawn
+only to be declined), the screen being the whole framebuffer (no
+`ScreenOffset`, no `ScreenRotate`, even size), no screen effect. Tests
+drive `HalfPages::present` and `eligible` directly against a core that
+scans one page, with blanks, Main's OSD and stalls between frames: the
+page written is never the one read, the table is told that page, and it
+holds the frame at its size at its own base.
+
+**Accepted, one refresh at most (the review's F5).** (a) A launch that
+is not a core while the last half-size frame is on page 0: between the
+one-page table and Main's mode write (which clears page 0), a frame
+start may show page 0 at 1080p, the half-size picture in its top-left
+quarter, where it showed an older whole frame before. Avoiding it means
+writing Main's mode before the table in `pause_pages`, an ordering of
+the two pages' rule 6, left to P1080-1. (b) A core applying a half-size
+table on page 0 more than three blanks late, after the stalled path
+wrote a 1080p frame there, shows its top-left quarter 2x for one frame:
+P1080-1's late-apply case with a change of scale.
+
+**Costs.** Unused: per frame one call answering from two `Option`s and
+the compositor's lock (`pages_in_use`). In use: no FPGA change and no
+reserved memory (the frame lies in the page); RAM: the renderer's 2 MB
+half-size buffer and the halved list, reused from frame to frame and
+freed four rendered frames after the motion; no mip level built (the
+textures' memory, `MaxVRAM`, does not grow with a motion: half-size
+frames sample the levels already built, the base level with the
+bilinear filter when none is); per motion frame a quarter of the pixels
+to draw and to copy (2 MB instead of 8 MB), the table as for any frame;
+the core's scanout of the UI drops from 498 to 132 MB/s while the
+motion lasts. To measure on the board (functional check only, per the
+owner's rule).
 
 ## Video layer
 
@@ -629,6 +701,9 @@ otherwise the picture is converted to RGBA and drawn as before:
   left enabled), one `stat` of the kill marker at start-up, and per frame
   the fbdev backend reads one `Option`; the official menu's frames take
   the one-page path unchanged.
+* Half-size motion frames (P1080-6): only with two UI pages; otherwise
+  the renderer asks the surface once per frame (false) and allocates
+  nothing.
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
   key, 4 bytes per pixel, plus one pixel per column left of it,
@@ -647,6 +722,7 @@ otherwise the picture is converted to RGBA and drawn as before:
 | Core detected, no video | a 4 KiB mapping; per frame a mutex lock and a 256-byte comparison; no write |
 | Two UI pages (measured) | per acquisition: one more mode write (`res_count` + 1), Main's MiSTer.ini read for `direct_video`, a marker file in `/tmp`, both pages cleared (two 8.3 MB write-combined fills, about 11 ms) and the whole frame copied into each once; after a command that is not a core: one mode write each way (no new acquisition); per poll (once a second) one `res_count` read; per presented frame: one status read (uncached), the table (one per frame instead of none), the copy of this frame's and the last frame's rectangles instead of this frame's (a carousel frame copies the whole screen either way: 13 ms); 8 MB more of the reserved FPGA memory, no RAM; no thread, no timer. Saves the vertical-blank wait of every frame: 13-15 ms per 1080p carousel frame, 3-10 ms per list frame |
 | A table | 64 uncached word writes, about 3 us |
+| Half-size motion frames (P1080-6, estimated) | per frame in motion a quarter of the pixels drawn and copied (a carousel frame's 13 ms copy becomes about 3 ms), the list copied with halved coordinates into a reused arena; 2 MB of RAM (the half-size buffer) plus the halved list while the motion lasts and four frames after, no mip level built (no texture memory); one whole 1080p repaint when it stops; no reserved memory, no FPGA change |
 | Plane copy per picture (decoder thread, `/dev/mem` 98 MB/s measured with `memcpy`) | 320x240: 115 KB, about 1.2 ms; 640x480: 460 KB, about 4.7 ms (before the aligned NEON stores: to measure again) |
 | Frames while a video plays in the layer | none rendered while nothing else changes (one every 250 ms, frame elision's safety): each skipped loop saves recording and comparing the display list (about 0.1-0.3 ms for a video view's list, est.) |
 | Saved per picture | the RGBA conversion (libswscale, about 2-3 ms per 320x240 picture on the A9, more when scaling), the texture upload, and the redraw of the video's box (at 1080p on the NeoGeo home about 22 ms of the 40 ms frame went to image drawing, mostly the video's 914x674 box) |
@@ -686,6 +762,14 @@ official menu); known deviations:
   until the next RGBA picture arrives (at most the decoder's queue, about
   100 ms); in the other direction the texture shows until the first
   picture reaches the layer.
+* **Frames in motion** (owner's decision P1080-6): while a full-screen
+  animation runs, the frames are a 960x540 rendering of ES's frame shown
+  2x2 (softer text and edges, positions identical, images minified
+  without new mip levels); a full-screen animation that never stops (an
+  animated background) stays so for as long as it runs (the owner's
+  decision of 2026-11-20, no time limit); an animation of a quarter to a
+  half of the screen after a slide returns to 1080p within eight frames;
+  still frames are ES's pixels at 1080p.
 * **Colorimetry**: BT.601 for every limited-range picture, like
   libswscale's default today; chroma siting chosen as above where
   libswscale interpolates its own way.
@@ -912,6 +996,30 @@ restored; the panic hook restores it too; the next start restores it
 after a kill, like the two-page marker), with the keymap reads in
 `K_UNICODE` around each table; it closes the login prompt typed into
 and removes the getty respawns that hang up the guard.
+### Half-size motion frames (2026-11-20)
+
+Functional check only (the owner's rule: no fps campaign), the build of
+P1080-6 on the two pages' review fixes, the sweep's fixture home,
+carbon-2021, 1920x1080 on a 1080p output:
+
+* Still frames: the core's checksums of the composed frame equal the
+  two-page build's on the same screens (start, a Right, a second Right, a
+  Left: `c6776f4c`, `ec4472a6`, `49f14a59`, `ec4472a6`); `fbx verify`
+  MATCH.
+* During a slide (Right tapped, Right held 2.5 s), the table's UI layer
+  sampled from the shell alternates between `src 960x540 step 0x8000
+  offs 0x4000` and the 1080p layer, same base, stride and window; after
+  each slide it is back to `src 1920x1080` and the screen is still. The
+  debug log counts 14 to 129 half-size frames per motion.
+* A list scrolling (Down held 2 s): every sample 1080p.
+* Underruns 0; no oops; the driver's mode, the table and the console
+  mode back to what they were after the stop.
+
+After the review fixes (same script): the same checksums on the same
+still screens, `fbx verify` MATCH, the UI layer at 960x540 only during
+slides, every sample 1080p while a list scrolls, underruns 0, no oops.
+Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
+129): the end of a slide, below half the screen, is drawn at 1080p.
 
 ## Gaps and follow-ups
 
