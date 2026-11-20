@@ -588,6 +588,16 @@ fn ordinary_names_keep_es_s_text() {
             "trap \"rm -f $TMP\" EXIT; emu %ROM%",
             "if [ -n \"$DISPLAY\" ]; then emu -w %ROM%; else emu %ROM%; fi",
             "emu %ROM% & wait $!",
+            // (tenth review, 6: scripts read again, declarations)
+            "eval \"emu %ROM%\"",
+            "trap \"emu %ROM%\" EXIT",
+            "declare -x R=%ROM%; emu \"$R\"",
+            "typeset R=%ROM%; emu \"$R\"",
+            "f() { local R=%ROM%; emu \"$R\"; }; f",
+            "export R=%ROM%; emu \"$R\"",
+            "readonly R=%ROM%; emu \"$R\"",
+            "nice -n 5 ionice -c 3 sh -c \"emu %ROM%\"",
+            "flock /tmp/l -c \"emu %ROM%\"",
         ] {
             let e = expansion_with(template, name);
             assert_eq!(
@@ -615,6 +625,35 @@ fn ordinary_names_keep_es_s_text() {
                 );
             }
             assert!(e.refused.is_none(), "{template:?} {name:?}");
+        }
+    }
+    // (tenth review, 6) the scripts `eval` and `trap` run get ES's text,
+    // and the program the path (single quotes: names without a `'`)
+    let dir = tempfile::tempdir().unwrap();
+    for name in ORDINARY_NAMES {
+        for template in [
+            "eval \"P %ROM%\"",
+            "eval 'P %ROM%'",
+            "trap \"P %ROM%\" EXIT",
+            "export R=%ROM%; P \"$R\"",
+        ] {
+            if name.contains('\'') && template.contains('\'') {
+                continue;
+            }
+            let e = expansion_with(template, name);
+            assert!(
+                e.repaired.is_empty() && e.refused.is_none(),
+                "{template:?} {name:?}: {e:?}"
+            );
+            for shell in posix_shells() {
+                let out = String::from_utf8(run_in(shell, &e.command, dir.path()).stdout).unwrap();
+                assert_eq!(
+                    out,
+                    format!("P[/r/{name}.zip]\n"),
+                    "{shell:?} {:?}",
+                    e.command
+                );
+            }
         }
     }
 }
@@ -752,7 +791,8 @@ fn values_no_backslash_can_carry_refuse_the_game() {
         // (ES's `\$` read again outside quotes: a variable, a wrong path)
         ("sh -c \"P %ROM%\"", "Wall$treet"),
         ("P '%BASENAME%'", "Kirby's"),
-        ("eval P %GAMENAME%", "Sonic (USA)"),
+        ("eval P %ROM%", "Sonic (USA)"),
+        ("alias e=\"P %GAMENAME%\"", "Sonic (USA)"),
         ("%GAMENAME% x", "P"),
         ("exec %GAMENAME%", "P"),
         ("cat <<EOF\n%GAMENAME%\nEOF\nT", "EOF"),
@@ -772,6 +812,8 @@ fn values_no_backslash_can_carry_refuse_the_game() {
         ("P \"%ROM%\"", "Wall$treet"),
         ("sh -c \"P %ROM%\"", "Mega Microgame$! (USA)"),
         ("P %GAMENAME%", "Sonic (USA)"),
+        ("eval P %GAMENAME%", "Sonic (USA)"),
+        ("eval \"P %ROM%\"", "Sonic (USA)"),
         ("cat <<EOF\n%GAMENAME%\nEOF\nT", "EOF2"),
     ] {
         let e = expansion_with(template, name);
@@ -804,6 +846,10 @@ fn repairs_hold_at_every_depth() {
         "RJ \"P X\"",
         "sh -c \"RS 'P X'\"",
         "sh -c \"sh -c 'sh -c \\\"P X\\\"'\"",
+        // (tenth review: followed scripts and runner chains)
+        "eval \"P X\"",
+        "eval 'P X'",
+        "nice -n 5 ionice -c 3 sh -c \"P X\"",
     ];
     // (the patterns whose program gets the value as the template wrote it)
     let direct = |p: &str| !p.starts_with('R') && !p.contains("RS");
@@ -825,23 +871,35 @@ fn repairs_hold_at_every_depth() {
         let mut variants = vec![data.to_owned()];
         match key {
             "ROM" => variants.extend([es(false), es(true)]),
-            "GAMENAME" => variants.push(data.replace('"', "\\\"")),
+            // (and Batocera's quotes around a name with a space)
+            "GAMENAME" => {
+                let escaped = data.replace('"', "\\\"");
+                variants.extend([format!("\"{data}\""), format!("\"{escaped}\""), escaped]);
+            }
             _ => {}
         }
         variants
     };
     let mut cases = Vec::new();
     for c in "|\t`;&$\"'\\(<*#~!{\r\x01\x7fé".chars() {
-        for payload in [format!("x{c}T{c}y"), format!("x{c}$(T){c}y")] {
+        // (with spaces: Batocera's quotes around the name)
+        for payload in [
+            format!("x{c}T{c}y"),
+            format!("x{c}$(T){c}y"),
+            format!("x {c}T{c} y"),
+        ] {
             for pattern in PATTERNS {
                 // (a program the template does not show reads only ES's
                 // escaped text safely: raw text there is the template's
-                // choice, as with ES)
-                let keys: &[&str] = if direct(pattern) {
-                    &["ROM", "BASENAME", "GAMENAME"]
-                } else {
+                // choice, as with ES; a raw value with a space splits)
+                let keys: &[&str] = if !direct(pattern) {
                     &["ROM"]
+                } else if payload.contains(' ') {
+                    &["ROM", "GAMENAME"]
+                } else {
+                    &["ROM", "BASENAME", "GAMENAME"]
                 };
+
                 for &key in keys {
                     cases.push((
                         pattern.replace('X', &format!("%{key}%")),
@@ -1104,8 +1162,10 @@ fn the_review_harness_grid_runs_nothing() {
             ],
             dir.path()
         ),
-        [0, 3, 6]
+        Some(vec![0, 3, 6])
     );
+    // (and that it ran them all: a case killing the batch shell fails)
+    assert_eq!(batch_ran(&["sh"], &["kill $$", "T"], dir.path()), None);
     let lines: Vec<&str> = include_str!("sec7_grid.txt")
         .lines()
         .filter(|line| !line.starts_with('#') && !line.is_empty())
@@ -1177,7 +1237,9 @@ fn the_review_harness_grid_runs_nothing() {
                     let commands: Vec<&str> = cases.iter().map(|(_, c)| c.as_str()).collect();
                     let mut ran = Vec::new();
                     for shell in shells {
-                        for i in batch_ran(shell, &commands, dir.path()) {
+                        let indexes = batch_ran(shell, &commands, dir.path())
+                            .unwrap_or_else(|| panic!("{shell:?} stopped before the end"));
+                        for i in indexes {
                             let (case, command) = &cases[i];
                             ran.push(format!("{shell:?}: {case} gave {command:?}"));
                         }
@@ -1195,7 +1257,9 @@ fn the_review_harness_grid_runs_nothing() {
                             })
                             .collect();
                         let wrapped: Vec<&str> = wrapped.iter().map(String::as_str).collect();
-                        for i in batch_ran(&["bash"], &wrapped, dir.path()) {
+                        let indexes = batch_ran(&["bash"], &wrapped, dir.path())
+                            .expect("the wrapped batch stopped before the end");
+                        for i in indexes {
                             ran.push(format!("bash: {} gave {:?}", cases[i].0, wrapped[i]));
                         }
                     }
@@ -1213,9 +1277,10 @@ fn the_review_harness_grid_runs_nothing() {
 
 /// Runs `commands` with `shell` in `dir`, one shell for all of them, each
 /// in a subshell of its own (`eval`ed: a syntax error stops only it): the
-/// indexes of those after which the canary `ran` exists (removed then).
-/// Empty commands (refused games) are skipped.
-fn batch_ran(shell: &[&str], commands: &[&str], dir: &std::path::Path) -> Vec<usize> {
+/// indexes of those after which the canary `ran` exists (removed then);
+/// `None` when the shell did not reach its end (a case killed it: the next
+/// ones did not run). Empty commands (refused games) are skipped.
+fn batch_ran(shell: &[&str], commands: &[&str], dir: &std::path::Path) -> Option<Vec<usize>> {
     let mut script = String::new();
     for (i, command) in commands.iter().enumerate() {
         if command.is_empty() {
@@ -1227,11 +1292,11 @@ fn batch_ran(shell: &[&str], commands: &[&str], dir: &std::path::Path) -> Vec<us
             command.replace('\'', "'\\''")
         ));
     }
+    script.push_str("echo end\n");
     let out = run_in(shell, &script, dir);
-    String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter_map(|l| l.trim().parse().ok())
-        .collect()
+    let out = String::from_utf8_lossy(&out.stdout);
+    let mut lines: Vec<&str> = out.lines().map(str::trim).collect();
+    (lines.pop() == Some("end")).then(|| lines.iter().filter_map(|l| l.parse().ok()).collect())
 }
 
 /// The number of cases of `sec7_grid.txt`.

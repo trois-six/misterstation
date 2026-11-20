@@ -5,7 +5,9 @@
 //! (`getlaunchCommand`), byte for byte, or differs only where ES's own
 //! command really fails: run with a canary, it runs code, or the program
 //! does not get the intended arguments (directly, or, for a value inside
-//! the template's quotes, read again by a shell). Identical, repaired and
+//! the template's quotes, read again by a shell); there ours runs nothing
+//! and the program gets the intended arguments, or the game is refused.
+//! Identical, repaired and
 //! refused commands are counted per template. Skipped when the reference
 //! is not built (see `docs/es-reference.md`).
 
@@ -349,29 +351,23 @@ fn our_command(template: &str, v: &Values, pads: &[Option<PlayerDevice>]) -> Opt
     e.refused.is_none().then_some(e.command)
 }
 
-/// Whether ES's own command fails for `v`: the canary runs, or the
-/// program does not get the arguments the template gives the sentinels
-/// with the values in their place (outside quotes, `%BASENAME%` and
-/// `%ROM_RAW%` split at their blanks: ES's design). Only the readings the
-/// template shows count (`ssh`'s goes through `RS`, which reads its
-/// argument again for real), never a hypothetical one.
-fn es_fails(
+/// The arguments the template gives the sentinels, with the values in
+/// their place (outside quotes, `%BASENAME%` and `%ROM_RAW%` split at
+/// their blanks: ES's design); `rom`: the text standing for `%ROM%`'s
+/// value.
+fn intended(
     es: &mut Harness,
     template: &Template,
     v: &Values,
+    rom: &str,
     controllers: &str,
     bin: &Path,
     dir: &Path,
-) -> bool {
-    let command = es_command(es, template.run, v, controllers);
-    let (ran, out) = run(bin, dir, &command);
-    if ran {
-        return true;
-    }
+) -> Vec<Vec<String>> {
     let s = Values::sentinel();
     let (_, sentinel_out) = run(bin, dir, &es_command(es, template.run, &s, controllers));
     let bare = |p: &str| template.run.contains(p) && !template.quoted.contains(&p);
-    let expected: Vec<Vec<String>> = arguments(&sentinel_out)
+    arguments(&sentinel_out)
         .into_iter()
         .map(|line| {
             let mut args = Vec::new();
@@ -383,7 +379,7 @@ fn es_fails(
                 let raw_alone =
                     (a == s.stem && bare("%BASENAME%")) || (a == s.raw && bare("%ROM_RAW%"));
                 // (the path first: the stem is in it)
-                let value = a.replace(&s.rom, &v.rom).replace(&s.stem, &v.stem);
+                let value = a.replace(&s.rom, rom).replace(&s.stem, &v.stem);
                 if raw_alone {
                     args.extend(
                         value
@@ -397,8 +393,64 @@ fn es_fails(
             }
             args
         })
+        .collect()
+}
+
+/// Whether ES's own command fails for `v`: the canary runs, or the
+/// program does not get the [`intended`] arguments. Only the readings the
+/// template shows count (`ssh`'s goes through `RS`, which reads its
+/// argument again for real), never a hypothetical one.
+fn es_fails(
+    es: &mut Harness,
+    template: &Template,
+    v: &Values,
+    controllers: &str,
+    bin: &Path,
+    dir: &Path,
+) -> bool {
+    let command = es_command(es, template.run, v, controllers);
+    let (ran, out) = run(bin, dir, &command);
+    ran || arguments(&out) != intended(es, template, v, &v.rom, controllers, bin, dir)
+}
+
+/// What is wrong with our command where ES's fails: it runs code, or the
+/// program does not get the [`intended`] arguments (or, for `%ROM%` inside
+/// the template's double quotes, its value in ES's backslash style, as
+/// ES's text leaves it there); `None` when it holds or the game is
+/// refused.
+fn ours_fails(
+    es: &mut Harness,
+    template: &Template,
+    v: &Values,
+    pads: &[Option<PlayerDevice>],
+    controllers: &str,
+    bin: &Path,
+    dir: &Path,
+) -> Option<String> {
+    let ours = our_command(template.run, v, pads)?;
+    let (ran, out) = run(bin, dir, &ours);
+    if ran {
+        return Some(format!("ours {ours:?} runs code"));
+    }
+    let delivered = arguments(&out);
+    if delivered == intended(es, template, v, &v.rom, controllers, bin, dir) {
+        return None;
+    }
+    // (inside double quotes ES's `\$`, `` \` ``, `\"` and `\\` lose their
+    // backslash; the others reach the program)
+    let es_style: String = v
+        .rom
+        .chars()
+        .flat_map(|c| {
+            let kept = "\\ '\"!$^&*(){}[]?;<>|`\t".contains(c) && !"$`\"\\".contains(c);
+            kept.then_some('\\').into_iter().chain([c])
+        })
         .collect();
-    arguments(&out) != expected
+    let quoted_rom = template.quoted.contains(&"%ROM%");
+    if quoted_rom && delivered == intended(es, template, v, &es_style, controllers, bin, dir) {
+        return None;
+    }
+    Some(format!("ours {ours:?} gives {delivered:?}"))
 }
 
 #[test]
@@ -466,6 +518,21 @@ fn launch_commands_are_es_s_but_where_es_fails() {
                     } else if !fails {
                         unexpected.push(format!(
                             "{template:?} {path:?}: ES's {reference:?} works, ours {ours:?}",
+                            template = template.text
+                        ));
+                    } else if let Some(wrong) = ours_fails(
+                        &mut es,
+                        template,
+                        &v,
+                        &pads,
+                        &controllers_text,
+                        bin.path(),
+                        dir.path(),
+                    ) {
+                        // (where ES fails, ours must hold: the program gets
+                        // the value, nothing runs; or the game is refused)
+                        unexpected.push(format!(
+                            "{template:?} {path:?}: ES's {reference:?} fails, {wrong}",
                             template = template.text
                         ));
                     }
