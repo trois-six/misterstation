@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T22:39:40Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T23:22:18Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -70,7 +70,7 @@ recipes, so a local run and a CI run check the same things.
 | Recipe | What it runs |
 |---|---|
 | `just docs` | the documentation test (`tests/okf_docs.rs`, built with rustc alone: about a second, no crate build) |
-| `just ci` | the light CI of pull requests: rustfmt, the unsafe allow-list, clippy of the default build |
+| `just ci` | the light CI of pull requests: rustfmt, the unsafe allow-list, cargo-deny, the guard baselines' format, clippy of the default build |
 | `just check` | `docs` when only `docs/` and markdown files changed since `origin/main`, `verify` otherwise |
 | `just verify` | the verification list below, as three parallel groups |
 | `just verify-host`, `just verify-armv7`, `just verify-aarch64` | one group each |
@@ -80,7 +80,10 @@ recipes, so a local run and a CI run check the same things.
 | `just build-mister`, `just build-pi` | the release binaries |
 | `just package-mister [rbf]`, `just package-pi` | the release tarballs in `dist/` (below) |
 | `just release [rbf]` | all of the above, as the release workflow |
-| `just guard` | reserved for the regression guards of a later wave (prints "not yet") |
+| `just deny` | cargo-deny (`deny.toml`): licenses, advisories, banned and duplicate crates, sources |
+| `just guard [--skip G,...]` | the heavy regression guards, summed up (below, "Regression guards"); `just guard-one NAME [--update]` one of them |
+| `just guard-check` | the guard baselines are well formed |
+| `just fuzz TARGET [SECONDS]` | one fuzz target (`fuzz/`, nightly cargo-fuzz) |
 
 Every change passes the verification list (`just verify`):
 
@@ -169,9 +172,9 @@ net, not the gate, and **nothing runs on a push to main**.
 
 | Workflow | Trigger | Jobs | Billed minutes per run (estimate) |
 |---|---|---|---|
-| `ci.yml` | pull request | `changes` (paths filter), `docs` (`just docs`), `light` (`just ci`) | code change: 1 + 1 + 4 = **6**; documentation only: **2** |
+| `ci.yml` | pull request | `changes` (paths filter), `docs` (`just docs`), `light` (`just ci`, the cheap guards included) | code change: 1 + 1 + 4 = **6**; documentation only: **2** |
 | `ci.yml` | by hand on main | the same, saving the dependency cache pull requests restore | ~10 (dependencies cold) |
-| `release.yml` | `v*` tag, or by hand | `host` (ES reference build, `just verify-host`), `armv7` (`just verify-armv7`, `just build-mister`), `aarch64` (`just verify-aarch64`, `just build-pi`), `features` (`just verify-features` under Xvfb), `msrv`, `menu` (menu core download, `just abi-fixture`), `package` (tarballs, draft release) | ~45 + 55 + 50 + 35 + 12 + 1 + 2 = **~200** |
+| `release.yml` | `v*` tag, or by hand | `host` (ES reference build, `just verify-host`), `armv7` (`just verify-armv7`, `just build-mister`), `aarch64` (`just verify-aarch64`, `just build-pi`), `features` (`just verify-features` under Xvfb), `msrv`, `menu` (menu core download, `just abi-fixture`), `guard` (`just guard`), `package` (tarballs, draft release) | ~45 + 55 + 50 + 35 + 12 + 1 + 110 + 2 = **~310** |
 
 Expected month for misterstation, with 30 pull requests (one run each on
 average, a third of them documentation only), 2 manual cache runs and
@@ -182,22 +185,25 @@ average, a third of them documentation only), 2 manual cache runs and
 | pull requests, code | 20 | 120 |
 | pull requests, documentation only | 10 | 20 |
 | manual cache runs | 2 | 20 |
-| releases | 2-4 | 400-800 |
-| **misterstation** | | **560-960** |
+| releases | 2-4 | 620-1,240 |
+| **misterstation** | | **780-1,400** |
 | misterstation-menu (its `docs/ci.md`) | | ~135 |
-| **both repositories** | | **~700-1,100** |
+| **both repositories** | | **~900-1,550** |
 
-That keeps 45-65 % of the quota free for re-runs, extra releases and the
-regression guards of a later wave (`just guard`, reserved: the cheap
-ones, such as cargo-deny or an unsafe count, will join `just ci`; the
-heavy ones, such as instruction-count baselines under qemu, fuzzing or a
-coverage floor, the release workflow). A release is the expensive unit:
-more than six in a month is what would reach the quota.
+That keeps 20-55 % of the quota free for re-runs and extra releases. A
+release is the expensive unit (about 310 minutes, a third of it the
+regression guards): more than five in a month is what would reach the
+quota. A run by hand can leave guards out (`guard_skip` input, e.g.
+`insn,coverage`: about 55 minutes less), which the integrator ran
+locally anyway.
 
-* **The light CI stays under 5 minutes of wall time, with about a minute
-  left for the cheap guards**: `just ci` is rustfmt, the unsafe
-  allow-list and clippy of every target of the default build
-  (type-checked, nothing linked). Measured on the development PC limited
+* **The light CI stays under 5 minutes of wall time, the cheap guards
+  included**: `just ci` is rustfmt (the crate and `fuzz/`), the unsafe
+  allow-list, cargo-deny (a prebuilt binary installed in a few seconds,
+  about 3 s to run with the advisory database fetch), the guard
+  baselines' format (Python, under a second) and clippy of every target
+  of the default build (type-checked, nothing linked): the guards take
+  well under the minute kept for them. Measured on the development PC limited
   to two cores (`taskset -c 0,1`, under the load of other builds,
   dependencies cached): clippy of the crate 1 min 26 s; on a runner,
   with setup (checkout, toolchain, `just`, cache restore: about a
@@ -211,8 +217,8 @@ more than six in a month is what would reach the quota.
   (GitHub evicts caches unused for 7 days); otherwise the first run of a
   pull request checks the dependencies too (about 8 minutes).
 * **Releases** run the whole verification list as parallel jobs (wall
-  time about an hour), plus every optional feature, the MSRV and the
-  packaging; the tarballs are attached to a draft release, published by
+  time about an hour, the `guard` job two), plus every optional feature,
+  the MSRV, the heavy regression guards and the packaging; the tarballs are attached to a draft release, published by
   hand after a board test.
 * **Docs-only changes** run `just docs` alone (the `changes` job's paths
   filter: everything but `docs/**` and `**/*.md`). A release always runs
@@ -235,6 +241,144 @@ main did not move since the last successful one) so that the ARM groups,
 the optional features and the heavy guards run every day rather than at
 each release. The menu repository's `docs/ci.md` says the same for its
 workflow.
+
+## Regression guards
+
+Ratchets: each guard measures something, compares it with its baseline
+and fails when it got worse; when it got better it says so, and the
+baseline is lowered (or, for a floor, raised) by hand. The owner's
+decision of 2026-11-20: the cheap guards run in the light CI of pull
+requests, the heavy ones locally (`just guard`, which the integrator runs
+before a push, after `just verify`) and in the release workflow.
+
+| Guard | Where | What it checks | Runtime (dev PC, warm) |
+|---|---|---|---|
+| `just deny` (`deny.toml`) | `just ci` | cargo-deny on every feature and the three targets: licenses compatible with the MIT binary (permissive only), RustSec advisories (unmaintained and yanked too; `chrono`'s unmaintained notice ignored with its reason), OpenSSL and `native-tls` banned (TLS is rustls and ring), duplicate crates as warnings (the small ones that cannot be unified skipped, so the warnings name the heavy ones), crates.io as the only source | ~2 s (+ the advisory database fetch) |
+| unsafe allow-list (`tests/unsafe_allowlist.rs`) | `just ci` | each listed file's `unsafe` count: above fails (new unsafe), below fails until the number is lowered (see CLAUDE.md, "Unsafe code"); it was already a per-file ratchet, so no baseline file | ~1 s |
+| `just guard-check` | `just ci` | the baseline files below are well formed | < 1 s |
+| `clippy-pedantic` | `just guard` | the warnings of clippy's pedantic group on every target of the default build, counted per lint: a lint's count may not rise, a new lint fails | 2.5 min (11,086 warnings, 76 lints on main) |
+| `dead-code` | `just guard` | the items `scripts/dead-code-probe.sh` reports (below), by file, kind, name and tags (lines left out, so an edit above an item moves nothing): a new dead item fails | 4 min (147 items on main) |
+| `alloc` | `just guard` | the per-frame allocation tests (`ALLOC_TESTS`, or `GUARD_ALLOC_TESTS`: `animated_frames_allocate_nothing`), feature `perf-stats`, each test run alone (the counting allocator counts every thread): pass or fail, no baseline; skipped while none is in the tree (not a missing tool: `GUARD_REQUIRE` leaves that skip alone) | 6 min with its build, seconds warm |
+| `idle` | `just guard` | free when unused (CLAUDE.md): the default binary idle on the reference fixture home under Xvfb, measured after 8 s for 5 s: threads and open descriptors (exact), wakeups (context switches) per second, CPU time per second and resident memory (25 %, measured again once before failing; only shown on a CI runner, whose machine is not the baseline's) | 30 s (build warm); on main 3 threads, 8 descriptors, about 480 wakeups per second (the main loop's frames), 31 MB |
+| `insn` | `just guard` | ARMv7 instructions of one frame of each bench test under qemu-arm (`BENCHES` in `tools/guard/guard.py`: the run with `BENCH_N=1` minus the run with `BENCH_N=0`), counted from qemu's `-d in_asm,exec,nochain` log; the release test binary of `armv7-unknown-linux-musleabihf` with `mister-linux-update,music`; 1 % tolerance (two builds of the same code differ by up to 0.5 %) | 4 min for the ten counts (about 11 s per qemu run); its release build of the armv7 tests took 35 min on the loaded development PC |
+| `coverage` | `just guard` | the test suite under cargo-llvm-cov (as `just test-host` runs it: ES reference strict and required, no tool-related skip), line, function and region coverage, each a floor (0.3 % tolerance); a failed test is rerun 3 times (`--reruns`): one that passes is a flake, listed in `target/guard/flaky.txt` and in the summary, one that never passes fails the guard | 8.5 min with its instrumented build (lines 90.19 %, functions 90.42 %, regions 90.56 % on main) |
+| `flaky` | `just guard-one flaky` | the same reruns on a plain `cargo test` (not in `just guard`: `coverage` does it) | the test suite |
+| `fuzz` | `just guard` | a 20 s run of each fuzz target (below, `--seconds`), the corpus kept between runs: no crash | about 30 s per target, 3.5 min (the first build of the targets: 15 min) |
+
+`tools/guard/guard.py` holds them (Python 3, standard library only;
+`just guard-one NAME [options]` runs one, `just guard` all of them with
+a summary, `just guard --skip insn,coverage` leaves some out, `tools/guard/guard.py list` shows the baselines). Each guard ends with one line
+`guard NAME: ok|FAILED|SKIPPED (detail, time)`. A guard skips only for a
+missing tool and says which (or, `alloc`, while its test is not in the
+tree); `GUARD_REQUIRE=all` (or a list of guards)
+makes those skips failures, as the release workflow does. Every build of
+a guard has its own target directory under `target/guard/` (the `idle`
+binary is the default one of `target/`, the dead code probe's
+`target/dead-code-probe`, the coverage build cargo-llvm-cov's
+`target/llvm-cov-target`, the fuzz builds `target/fuzz/build`), so a guard
+never invalidates the verification's builds; they run one after the
+other (parallel builds made the session's memory run out).
+
+Tools: Python 3, `rsync` (dead code probe), `xvfb` (idle), the nightly
+toolchain and `cargo install cargo-fuzz` (fuzz), `cargo install
+cargo-llvm-cov` with `rustup component add llvm-tools` (coverage),
+qemu-user, cargo-zigbuild, zig and the `armv7-unknown-linux-musleabihf`
+target (insn), `cargo install cargo-deny` (or a prebuilt binary).
+
+### Baselines
+
+`tools/guard/baselines/<guard>.json`, one file per guard:
+
+```json
+{
+ "guard": "insn",
+ "format": 1,
+ "direction": "down",
+ "tolerance": 0.01,
+ "unit": "ARMv7 instructions per frame",
+ "taken": { "commit": "1a2b3c4d", "at": "2026-11-20T22:00:00Z", "note": "..." },
+ "values": { "spans/game list": 11310000, "static_frame": 493200 }
+}
+```
+
+`direction` is `down` (lower is better: a key missing from the baseline
+counts as 0, so a new lint or dead item fails) or `up` (a floor:
+coverage); `tolerance` is relative. `taken` says where the values come
+from (`-dirty`: an uncommitted tree).
+
+* **Refreshing**: `just guard-one NAME --update [--note TEXT]` measures
+  and writes the file. It refuses a worse baseline: `--force` writes one
+  anyway, an owner's decision said in the commit message (for example a
+  bench that measures more work by design, a feature that needs a thread
+  while idle). A guard that reports improvements keeps passing; lower
+  its baseline in the change that made them (`--update`), so the gain
+  cannot be lost later.
+* **Seeded from main** (1249955c) on 2026-11-20 for the guards measured
+  here (`clippy-pedantic`, `dead-code`, `idle`, `insn`, `coverage`); the
+  owner's plan is to take them again from the final state of the
+  performance wave: run `just guard-one NAME --update --force --note
+  "end of the performance wave"` for each, on the merged main, and commit
+  the files in one `test(guard): ...` commit.
+* **Adding a measure**: a new bench goes into `BENCHES` (`insn`), a new
+  allocation test into `ALLOC_TESTS`, a new fuzz target into
+  `fuzz/Cargo.toml` and `FUZZ_TARGETS`; then `--update` (a new key is not
+  a regression for `insn`, it is reported until written).
+
+### Fuzzing
+
+`fuzz/` is a cargo-fuzz crate (libFuzzer, nightly) and a workspace of its
+own: the root's builds, tests and clippy never build it. Its targets feed
+the parsers that read user files, through the files they read, and the
+launch command's expansion:
+
+| Target | Input | Invariant |
+|---|---|---|
+| `gamelist` | a system's `gamelist.xml` (ROM folder with a few games, a subfolder, a hidden file) | the system loads without a panic |
+| `es_systems` | `~/.emulationstation/es_systems.cfg` (and its overlays) | read without a panic, no system created |
+| `es_settings` | `~/.emulationstation/es_settings.cfg` | loaded, read and saved without a panic |
+| `es_input` | the user's `es_input.cfg` | every `<inputConfig>` looked up and loaded without a panic; `<inputAction>` commands never run |
+| `theme` | a theme file next to the reference harness's theme fixtures (`<include>` targets) | loaded with the strict parser, `auto` and MiSTer's `auto` without a panic |
+| `expand_command` | a template, a NUL, a value | no panic; a template without `%` comes out as written; an empty template stays empty; the startup game's expansion of the result too |
+| `launch_command` | generated (`arbitrary`): the shipped placeholder forms with a value, or templates of commands whose name is never a placeholder, made of the accepted grammar's constructs and refused ones, with values made to break out of quotes | through `sh`, `bash` and busybox `sh` (`FUZZ_SHELLS`), with an empty environment and `touch` alone in `PATH`: the program gets exactly the intended arguments, and no value runs `touch ran` (the SEC-7 grid's invariants on new cases) |
+
+Two entry points exist only in `--cfg fuzzing` builds (cargo-fuzz sets
+it; `build.rs` declares it): `file_data::fuzz_expand_launch_command`
+(each placeholder escaped as a launch escapes it, the SEC-7 grid's
+mapping) and `input_manager::fuzz_load_input_configs` (the private
+`es_input.cfg` lookup); the other targets use the public API.
+
+```sh
+just fuzz theme 600        # scripts/fuzz.sh: ten minutes on one target
+just fuzz launch_command 0 # until stopped
+```
+
+The seeds are the repository's files of each kind (fixtures, shipped
+`es_systems.cfg`, the SEC-7 grid's templates), copied to
+`target/fuzz/seeds/`; the corpus grows in `target/fuzz/corpus/<target>`;
+a crash is saved in `target/fuzz/artifacts/<target>/` and replayed with
+`cargo +nightly fuzz run --fuzz-dir fuzz --target-dir target/fuzz/build
+TARGET FILE`. The dictionaries are `fuzz/dict/xml.dict` (XML syntax and
+the fixtures' tags and attributes) and `fuzz/dict/shell.dict`. A crash
+found is fixed like any bug, its input added as a unit test of the
+parser.
+
+### In the workflows
+
+* **Pull requests** (`just ci`): cargo-deny (installed prebuilt by
+  `taiki-e/install-action`, a few seconds), the unsafe allow-list and the
+  baselines' format: well under the minute kept for them.
+* **Releases** (`release.yml`, job `guard`): `just guard` with
+  `GUARD_REQUIRE=all`, the ES reference built from its cache (the
+  coverage run is the test suite as `just test-host` runs it). Estimate on
+  a 2-vCPU runner, dependencies cached: about 110 billed minutes (tools
+  and setup 6, clippy pedantic 3, dead code 10, idle 5, insn 28 (mostly
+  its armv7 release build), coverage 25, fuzz 22 (mostly the nightly
+  build of the targets), alloc 8 once its test is in the tree); a cold
+  cache adds up to 40. Its dependency cache (`release-guard`) holds
+  several target directories: if the repository's 10 GB of caches
+  overflow, GitHub evicts the oldest, and the next release rebuilds
+  them. The `guard_skip` input of a run by hand leaves guards out (e.g.
+  `insn,coverage`, about 55 minutes).
 
 ## Release packaging
 

@@ -251,13 +251,19 @@ scripts/check-compositor-fixture.sh ../misterstation-menu   # just abi-fixture
   does it all, as the release workflow does on a `v*` tag.
 * CI (GitHub-hosted runners, within GitHub Free's 2,000 minutes a month,
   never to be exceeded): pull requests only run the light `just ci`
-  (rustfmt, unsafe allow-list, default clippy; under 5 minutes, a minute
-  of it kept for the cheap regression guards to come) or `just docs`
-  alone for documentation-only changes; nothing runs on a push to main;
-  `v*` tags and manual runs run the whole list
-  (`.github/workflows/release.yml`). `just guard` is reserved for the
-  regression guards. Budget and cadence: `docs/development.md`
-  ("Continuous integration").
+  (rustfmt, unsafe allow-list, cargo-deny, the guard baselines' format,
+  default clippy; under 5 minutes) or `just docs` alone for
+  documentation-only changes; nothing runs on a push to main; `v*` tags
+  and manual runs run the whole list and the heavy regression guards
+  (`.github/workflows/release.yml`). Budget and cadence:
+  `docs/development.md` ("Continuous integration").
+* Regression guards (ratchets: a measure may only improve): the
+  integrator runs `just guard` before a push (clippy pedantic counts,
+  dead code, per-frame allocations, the idle process, qemu-arm
+  instruction counts, coverage floor with flaky reruns, fuzzing); a
+  baseline is refreshed with `just guard-one NAME --update`, never made
+  worse without the owner's decision. See `docs/development.md`
+  ("Regression guards").
 * Tests skip only for a missing tool and say so (`SKIPPED <test>` on
   stderr); `MISTERSTATION_TESTS_REQUIRE` turns those skips into failures,
   see `docs/development.md` ("Tests that skip").
