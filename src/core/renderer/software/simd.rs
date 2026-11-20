@@ -595,6 +595,11 @@ mod neon {
         // reads and writes 8 pixels of `dst` (`n` of each, checked above);
         // `pld` never faults; `&mut` and `&` slices don't overlap; only the
         // listed registers are written (d8-d12 are saved by the compiler).
+        //
+        // Two loops rather than one with a white tint (`mul255(x, 255)` is
+        // x, bit for bit): the tint's 12 instructions per 8 pixels cost
+        // 2.4 ns per pixel on the DE10-Nano (12.7 against 15.1), about a
+        // tenth of the whole `GL_LINEAR` loop, and most quads are white.
         unsafe {
             match tint {
                 None => asm!(
