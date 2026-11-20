@@ -15,6 +15,9 @@ use crate::core::renderer::effects::{self, ScreenEffectRegion};
 use crate::core::renderer::software::DirtyRects;
 use crate::core::renderer::{Geometry, Rect};
 
+#[cfg(any(target_os = "linux", test))]
+mod half_pages;
+
 /// A color channel of `struct fb_bitfield` (`msb_right` is assumed 0).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Bitfield {
@@ -661,6 +664,9 @@ pub(crate) struct PageFlip {
     /// The core applied no table within [`FLIP_WAITS`] blanks: frames go to
     /// page 0 until it applies one again.
     stalled: bool,
+    /// Main did not show the framebuffer at the last [`next`](Self::next)
+    /// (its OSD): no half-size frame is drawn meanwhile (P1080-6).
+    hidden: bool,
 }
 
 impl PageFlip {
@@ -673,6 +679,7 @@ impl PageFlip {
     pub(crate) fn next(&mut self, core: &mut dyn FlipCore) -> NextPage {
         let page = 1 - self.front;
         let s = core.state();
+        self.hidden = !s.shown;
         if !s.shown {
             return NextPage::Single;
         }
@@ -692,6 +699,7 @@ impl PageFlip {
                 for _ in 0..FLIP_CHECKS {
                     let s = core.state();
                     if !s.shown {
+                        self.hidden = true;
                         return NextPage::Single;
                     }
                     if s.applied {
@@ -756,6 +764,7 @@ mod device {
     use std::fs::File;
     use std::io::Write;
 
+    use super::half_pages::HalfPages;
     use super::{
         Blitter, CoreState, FlipCore, ModeTimings, NextPage, PageFlip, PixelFormat, Placement,
         Platform, VideoConfig, VsyncWait, VsyncWaits, geometry_for, pacing, refresh_rate,
@@ -838,6 +847,9 @@ mod device {
         /// The frame pacing of the flips (P1080-5) and its clock.
         pacer: pacing::Pacer,
         clock: std::time::Instant,
+        /// The half-size motion frames on those pages (P1080-6), when the
+        /// screen is the whole framebuffer.
+        half: Option<HalfPages>,
         _console: Option<ConsoleGuard>,
     }
 
@@ -870,6 +882,35 @@ mod device {
 
         fn settle(&mut self) {
             std::thread::sleep(std::time::Duration::from_micros(100));
+        }
+    }
+
+    impl FbSurface {
+        /// P1080-5: a flip's table held until its frame on the grid
+        /// (written right after this, at the end of the frame);
+        /// `flip_wait`: the wait for the core to leave the page (not the
+        /// frame's own time). A present on page 0 resets the pacing.
+        fn pace(&mut self, flipped: bool, flip_wait: std::time::Duration) {
+            if !flipped {
+                self.pacer.reset();
+                return;
+            }
+            let mut core = CoreFlip { fd: &self.fd };
+            let now = self.clock.elapsed();
+            if let Some(target) = self.pacer.plan(core.state().frame, now, flip_wait) {
+                #[cfg(feature = "perf-stats")]
+                let start = std::time::Instant::now();
+                wait_for_frame(&mut core, target);
+                #[cfg(feature = "perf-stats")]
+                if crate::core::perf_stats::timing() {
+                    crate::core::perf_stats::add_time(
+                        crate::core::perf_stats::Timer::Vsync,
+                        start.elapsed().as_nanos() as u64,
+                    );
+                }
+            }
+            self.pacer
+                .published(core.state().frame, self.clock.elapsed());
         }
     }
 
@@ -964,28 +1005,7 @@ mod device {
                     compositor::show_page(page);
                 }
             }
-            // P1080-5: a flip's table held until its frame on the grid
-            // (written right after this, at the end of the frame)
-            if flipped {
-                let mut core = CoreFlip { fd: &self.fd };
-                let now = self.clock.elapsed();
-                if let Some(target) = self.pacer.plan(core.state().frame, now, flip_wait) {
-                    #[cfg(feature = "perf-stats")]
-                    let start = std::time::Instant::now();
-                    wait_for_frame(&mut core, target);
-                    #[cfg(feature = "perf-stats")]
-                    if crate::core::perf_stats::timing() {
-                        crate::core::perf_stats::add_time(
-                            crate::core::perf_stats::Timer::Vsync,
-                            start.elapsed().as_nanos() as u64,
-                        );
-                    }
-                }
-                self.pacer
-                    .published(core.state().frame, self.clock.elapsed());
-            } else {
-                self.pacer.reset();
-            }
+            self.pace(flipped, flip_wait);
             #[cfg(feature = "perf-stats")]
             if crate::core::perf_stats::timing() {
                 crate::core::perf_stats::add_time(
@@ -997,6 +1017,55 @@ mod device {
 
         fn synced(&self) -> bool {
             self.synced
+        }
+
+        /// With two pages, while the core applies the tables and Main shows
+        /// the framebuffer (P1080-6, [`HalfPages::eligible`]).
+        fn half_frames(&self) -> bool {
+            self.half.as_ref().is_some_and(|half| {
+                self.flip
+                    .as_ref()
+                    .is_some_and(|flip| half.eligible(flip, compositor::pages_in_use()))
+            })
+        }
+
+        /// [`HalfPages::present`] into the two pages, the table showing
+        /// the page at the end of the frame, paced as a full-size flip
+        /// (P1080-5).
+        fn present_half(&mut self, frame: &[u32], width: i32, height: i32, rects: &[Rect]) -> bool {
+            let (Some(flip), Some(half)) = (&mut self.flip, &mut self.half) else {
+                return false;
+            };
+            if !compositor::pages_in_use() {
+                return false;
+            }
+            #[cfg(feature = "perf-stats")]
+            let start = std::time::Instant::now();
+            let size = self.blitter.memory_size();
+            let pages = visible(&mut self.map, self.origin, 2 * size);
+            let mut flip_wait = std::time::Duration::ZERO;
+            let shown = half.present(
+                flip,
+                &mut CoreFlip { fd: &self.fd },
+                pages,
+                (frame, width, height, rects),
+                &mut compositor::show_half_page,
+                &mut flip_wait,
+            );
+            // (declined: the full-size present that follows paces)
+            if shown {
+                self.pace(true, flip_wait);
+            }
+            #[cfg(feature = "perf-stats")]
+            if crate::core::perf_stats::timing() {
+                crate::core::perf_stats::add_time(
+                    crate::core::perf_stats::Timer::Blit,
+                    start.elapsed().as_nanos() as u64,
+                );
+            }
+            // shown at a blank, and the next frame waits for it
+            self.synced |= shown;
+            shown
         }
     }
 
@@ -1138,6 +1207,9 @@ mod device {
             flip: two_pages.then(PageFlip::default),
             pacer: pacing::Pacer::default(),
             clock: std::time::Instant::now(),
+            half: two_pages
+                .then(|| HalfPages::new(format, fix.line_length as usize, &placement))
+                .flatten(),
             _console: console,
         };
         log::info!("Created window successfully.");

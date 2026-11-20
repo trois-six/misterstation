@@ -178,6 +178,69 @@ fn a_page_shows_where_main_s_framebuffer_does() {
     assert_eq!((l.step_x, l.offs_x, l.dst_w), (0x8000, 0x4000, 3840));
 }
 
+/// P1080-6: a half-size frame on a page is shown as a framebuffer of that
+/// size in the same window (the official menu's 960x540 on 1080p: each
+/// pixel 2x2), from the page's base with the page's stride.
+#[test]
+fn a_half_size_page_shows_like_a_framebuffer_of_half_the_size() {
+    let p = UiPages {
+        base: 0x2200_1000,
+        page_bytes: 7680 * 1080,
+        stride: 7680,
+    };
+    let l = half_page_layer(page_layer(&p, 1, (1920, 1080), (1920, 1080)));
+    assert_eq!(
+        l,
+        page_ui(0x227E_A000, 7680, (960, 540), (0, 0, 1920, 1080))
+    );
+    assert_eq!(
+        (l.step_x, l.offs_x, l.step_y, l.offs_y),
+        (0x8000, 0x4000, 0x8000, 0x4000)
+    );
+    // the window an integer scale gives (720p on a 1080p output: 1x)
+    let p = UiPages {
+        base: 0x2200_1000,
+        page_bytes: 5120 * 720,
+        stride: 5120,
+    };
+    assert_eq!(
+        half_page_layer(page_layer(&p, 0, (1280, 720), (1920, 1080))),
+        page_ui(0x2200_1000, 5120, (640, 360), (320, 180, 1280, 720))
+    );
+}
+
+#[test]
+fn half_size_frames_flip_through_the_table() {
+    let (tmp, mut file) = dev_mem();
+    let pages = with_pages(tmp.path(), &mut file);
+    assert!(use_pages(pages));
+    set_applied(&mut file, 10);
+    let window = (0, 0, 1920, 1080);
+    let page = |n: u32| 0x2200_1000 + n * 3840 * 540;
+    show_half_page(1);
+    frame_end();
+    let (d, _) = table(&mut file);
+    assert_eq!(d.ui, page_ui(page(1), 3840, (480, 270), window));
+    assert!(!page_status().applied);
+    set_applied(&mut file, d.seq);
+    // a full-size frame after it: the page's whole frame again
+    show_page(0);
+    frame_end();
+    let (d, _) = table(&mut file);
+    assert_eq!(d.ui, page_ui(page(0), 3840, (960, 540), window));
+    set_applied(&mut file, d.seq);
+    show_half_page(1);
+    frame_end();
+    // released while half-size: the next pages start full-size
+    release();
+    let pages = with_pages(tmp.path(), &mut file);
+    assert!(use_pages(pages));
+    assert_eq!(
+        table(&mut file).0.ui,
+        page_ui(page(0), 3840, (960, 540), window)
+    );
+}
+
 fn with_pages(path: &Path, file: &mut File) -> UiPages {
     put(file, abi::DESC_ADDR, &[0, 0, 7]);
     put(file, abi::STAT_ADDR, &status(100, 0));

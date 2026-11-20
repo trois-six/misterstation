@@ -274,48 +274,54 @@ pub(super) fn general(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&V
     let Some(s) = Setup::new(clip, cmd, t) else {
         return;
     };
-    with_sampler(cmd, s.footprint, target.prepare, |sampler| {
-        let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
-        let inv = 1.0 / s.area;
-        let owned = s.owned();
-        let cols = s.cols;
-        for py in s.y0..s.y1 {
-            let y = py as f32 + 0.5;
-            let row = target.row(py);
-            for px in s.x0..s.x1 {
-                let x = px as f32 + 0.5;
-                let Some(w) = s.weights(x, y, inv, owned) else {
-                    continue;
-                };
-                let mut col = [0u32; 4];
-                for (ch, out) in col.iter_mut().enumerate() {
-                    *out = channel(
-                        [cols[0][ch] as f32, cols[1][ch] as f32, cols[2][ch] as f32],
-                        w,
-                    );
-                }
-                let src = match sampler {
-                    Some(sm) => {
-                        let (u, v) = s.tex(w);
-                        let texel = if s.linear {
-                            sm.fetch_linear(
-                                (u * sw * 256.0) as i32 - 128,
-                                (v * sh * 256.0) as i32 - 128,
-                            )
-                        } else {
-                            sm.fetch(
-                                math::to_i64(u * sw * 65536.0),
-                                math::to_i64(v * sh * 65536.0),
-                            )
-                        };
-                        modulate(texel, col)
+    with_sampler(
+        cmd,
+        s.footprint,
+        target.prepare,
+        target.built_mips,
+        |sampler| {
+            let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
+            let inv = 1.0 / s.area;
+            let owned = s.owned();
+            let cols = s.cols;
+            for py in s.y0..s.y1 {
+                let y = py as f32 + 0.5;
+                let row = target.row(py);
+                for px in s.x0..s.x1 {
+                    let x = px as f32 + 0.5;
+                    let Some(w) = s.weights(x, y, inv, owned) else {
+                        continue;
+                    };
+                    let mut col = [0u32; 4];
+                    for (ch, out) in col.iter_mut().enumerate() {
+                        *out = channel(
+                            [cols[0][ch] as f32, cols[1][ch] as f32, cols[2][ch] as f32],
+                            w,
+                        );
                     }
-                    None => col,
-                };
-                blend(&mut row[px as usize], src, cmd.src, cmd.dst);
+                    let src = match sampler {
+                        Some(sm) => {
+                            let (u, v) = s.tex(w);
+                            let texel = if s.linear {
+                                sm.fetch_linear(
+                                    (u * sw * 256.0) as i32 - 128,
+                                    (v * sh * 256.0) as i32 - 128,
+                                )
+                            } else {
+                                sm.fetch(
+                                    math::to_i64(u * sw * 65536.0),
+                                    math::to_i64(v * sh * 65536.0),
+                                )
+                            };
+                            modulate(texel, col)
+                        }
+                        None => col,
+                    };
+                    blend(&mut row[px as usize], src, cmd.src, cmd.dst);
+                }
             }
-        }
-    });
+        },
+    );
 }
 
 /// [`general`]'s pixels, faster (see the module documentation).
@@ -336,7 +342,7 @@ pub(super) fn draw(target: &mut Target<'_>, clip: Rect, cmd: &ListCmd, t: [&Vert
     }
     let bounds = RowBounds::new(&s);
     let c = s.cols[0];
-    with_sampler(cmd, s.footprint, false, |sampler| {
+    with_sampler(cmd, s.footprint, false, target.built_mips, |sampler| {
         let r = Raster {
             s: &s,
             bounds: bounds.as_ref(),

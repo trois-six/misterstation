@@ -28,6 +28,7 @@ use std::sync::{Arc, Condvar, Mutex};
 mod appended;
 mod flat;
 mod gradient;
+mod half;
 mod layer_cache;
 mod linear;
 mod simd;
@@ -100,6 +101,22 @@ pub trait Surface {
     fn synced(&self) -> bool {
         false
     }
+
+    /// Whether the surface can show a frame of half the screen's size
+    /// scaled 2x now ([`present_half`](Self::present_half)): MiSTer's menu
+    /// core (P1080-6, see `half`).
+    fn half_frames(&self) -> bool {
+        false
+    }
+
+    /// Shows `frame`, `width` x `height` pixels (half the screen's size),
+    /// scaled 2x. Only `rects` changed since the last call when no other
+    /// present came between. Returns false when it was not shown (the
+    /// frame is then drawn and presented at the full size).
+    fn present_half(&mut self, frame: &[u32], width: i32, height: i32, rects: &[Rect]) -> bool {
+        let _ = (frame, width, height, rects);
+        false
+    }
 }
 
 pub struct SoftwareBackend {
@@ -143,10 +160,13 @@ pub struct SoftwareBackend {
     /// `frame` holds the previous display list (the `prev` of the next
     /// [`Backend::render_list`]) drawn at full size: what the dirty
     /// rectangles, and the parts drawn over the frame ([`appended`]),
-    /// rely on. Set by every `render_list`; a path that shows a frame
-    /// drawn elsewhere (a half-size motion frame) clears it, and the next
-    /// frame is then repainted whole.
+    /// rely on. Set by every frame drawn at full size; a half-size motion
+    /// frame shown in its place clears it, and the next frame drawn at
+    /// full size is then repainted whole (the motion's rule still sees the
+    /// real changes).
     frame_is_prev: bool,
+    /// Full-screen motion drawn at half the size (MiSTer's menu core).
+    motion: half::Motion,
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
@@ -180,6 +200,7 @@ impl SoftwareBackend {
             key_idle: 0,
             // (black: the empty list drawn)
             frame_is_prev: true,
+            motion: half::Motion::default(),
             #[cfg(test)]
             test_bands: None,
             #[cfg(test)]
@@ -207,10 +228,11 @@ impl Backend for SoftwareBackend {
         let screen = Rect::new(0, 0, self.width, self.height);
         let mut dirty = DirtyRects::default();
         // the frame does not hold `prev` (a frame drawn elsewhere was
-        // shown): nothing can be kept, nothing drawn over it
-        let force = force || !self.frame_is_prev;
-        self.frame_is_prev = true;
-        let prefix = if force {
+        // shown: a half-size motion frame): nothing can be kept, nothing
+        // drawn over it, the frame is repainted whole below (after the
+        // motion's rule, which measures the real changes)
+        let stale = !self.frame_is_prev;
+        let mut prefix = if force {
             dirty.add(screen);
             None
         } else {
@@ -234,6 +256,20 @@ impl Backend for SoftwareBackend {
             }
         }
         self.last_swap = Swap::Unchanged;
+        // MiSTer's menu core: full-screen motion is drawn at half the size
+        // (P1080-6, see `half`); a half-size frame shown leaves the frame
+        // stale (nothing left to draw here), and the full-size frame
+        // after it (the one that ends the motion) is a whole repaint
+        if self.motion_frame(list, &mut dirty, force) {
+            self.frame_is_prev = false;
+        } else {
+            self.frame_is_prev = true;
+            if stale {
+                dirty = DirtyRects::default();
+                dirty.add(screen);
+                prefix = None;
+            }
+        }
         // the pieces drawn: the dirty rectangles, cut where only commands
         // appended past the common prefix draw (drawn over the frame, see
         // `appended`; the frame's alpha byte is the key's: only while the
@@ -357,6 +393,12 @@ impl Backend for SoftwareBackend {
         true
     }
 
+    fn capture_shown(&mut self, shown: &DisplayList, f: &mut dyn FnMut(&[u32], i32, i32)) -> bool {
+        // a frame read back is the full size's
+        self.full_size_for_capture(shown);
+        self.capture_frame(f)
+    }
+
     fn last_swap(&self) -> Swap {
         self.last_swap
     }
@@ -373,36 +415,16 @@ impl SoftwareBackend {
     /// video (to rounding); the larger channel difference is taken when a
     /// blend mode makes them differ.
     fn key_alpha(&mut self, list: &DisplayList, key: VideoKey, rects: &[Rect]) {
-        let Some(bounds) = list.cmds().get(key.cmd).map(|c| c.bounds) else {
-            return;
-        };
-        let width = self.width as usize;
-        for &r in rects {
-            let area = r.intersect(&bounds);
-            if area.is_empty() {
-                continue;
-            }
-            // the white pass at the frame's own coordinates: what it draws
-            // outside the key is the frame's pixels, bit for bit
-            rasterize_area_into(
-                list,
-                area,
-                Some(key),
-                &mut self.key_scratch,
-                &mut self.cols,
-                &mut self.key_verts,
-            );
-            let (x, w) = (area.x as usize, area.w as usize);
-            for (y, white) in self.key_scratch[x..].chunks_exact(w).enumerate() {
-                let start = (area.y as usize + y) * width + x;
-                for (b, &wp) in self.frame[start..start + w].iter_mut().zip(white) {
-                    let diff =
-                        |shift: u32| ((wp >> shift) & 0xFF).saturating_sub((*b >> shift) & 0xFF);
-                    let k = diff(16).max(diff(8)).max(diff(0));
-                    *b = (255 - k) << 24 | (*b & 0x00FF_FFFF);
-                }
-            }
-        }
+        key_alpha_into(
+            &mut self.frame,
+            self.width,
+            list,
+            key,
+            rects,
+            &mut self.key_scratch,
+            &mut self.cols,
+            &mut self.key_verts,
+        );
     }
 
     /// Frees the video key's buffers once [`layer_cache::IDLE_FRAMES`]
@@ -439,6 +461,44 @@ impl SoftwareBackend {
         }
         self.surface
             .present(&self.scratch, self.width, self.height, dirty);
+    }
+}
+
+/// [`SoftwareBackend::key_alpha`] over `frame`, `width` pixels wide;
+/// `scratch`, `cols` and `white` are reused buffers (see
+/// [`rasterize_area_into`]).
+#[allow(clippy::too_many_arguments)]
+fn key_alpha_into(
+    frame: &mut [u32],
+    width: i32,
+    list: &DisplayList,
+    key: VideoKey,
+    rects: &[Rect],
+    scratch: &mut Vec<u32>,
+    cols: &mut Columns,
+    white: &mut Vec<Vertex>,
+) {
+    let Some(bounds) = list.cmds().get(key.cmd).map(|c| c.bounds) else {
+        return;
+    };
+    let width = width as usize;
+    for &r in rects {
+        let area = r.intersect(&bounds);
+        if area.is_empty() {
+            continue;
+        }
+        // the white pass at the frame's own coordinates: what it draws
+        // outside the key is the frame's pixels, bit for bit
+        rasterize_area_into(list, area, Some(key), scratch, cols, white);
+        let (x, w) = (area.x as usize, area.w as usize);
+        for (y, white) in scratch[x..].chunks_exact(w).enumerate() {
+            let start = (area.y as usize + y) * width + x;
+            for (b, &wp) in frame[start..start + w].iter_mut().zip(white) {
+                let diff = |shift: u32| ((wp >> shift) & 0xFF).saturating_sub((*b >> shift) & 0xFF);
+                let k = diff(16).max(diff(8)).max(diff(0));
+                *b = (255 - k) << 24 | (*b & 0x00FF_FFFF);
+            }
+        }
     }
 }
 
@@ -523,6 +583,7 @@ fn rasterize_area_into(
         width: x + w,
         top: area.y,
         prepare: false,
+        built_mips: BUILT_MIPS_ONLY.get(),
     };
     for (i, (cmd, verts)) in list.iter().enumerate() {
         let clip = cmd.clip.intersect(&area);
@@ -655,7 +716,7 @@ fn repaint(
         let run = if i < probe {
             None
         } else {
-            match flat::run(list, i, end, dirty, &mut cols.flat) {
+            match flat::run(list, i, end, dirty, t.built_mips, &mut cols.flat) {
                 Ok(len) => Some(len),
                 Err(next) => {
                     // no run starts before `next`
@@ -867,6 +928,9 @@ struct Bands<'a> {
     end: i32,
     rows: i32,
     stride: i32,
+    /// [`Target::built_mips`] of the bands (read on the main thread, which
+    /// builds the job; the helper draws bands too).
+    built_mips: bool,
 }
 
 impl<'a> Bands<'a> {
@@ -893,6 +957,7 @@ impl<'a> Bands<'a> {
             end,
             rows,
             stride,
+            built_mips: BUILT_MIPS_ONLY.get(),
         }
     }
 
@@ -913,6 +978,7 @@ impl<'a> Bands<'a> {
             width: self.stride,
             top: self.top,
             prepare: false,
+            built_mips: self.built_mips,
         };
         self.top += h;
         Some((t, cache_band))
@@ -1432,6 +1498,10 @@ struct Target<'a> {
     /// Nothing is drawn: the mip levels the commands sample are built
     /// ([`prepare`]).
     prepare: bool,
+    /// A half-size frame (P1080-6, see `half`): no mip level is built;
+    /// the levels already built are sampled, the base level when none is
+    /// ([`BUILT_MIPS_ONLY`]).
+    built_mips: bool,
 }
 
 impl<'a> Target<'a> {
@@ -1443,6 +1513,7 @@ impl<'a> Target<'a> {
             width: stride,
             top: 0,
             prepare: false,
+            built_mips: BUILT_MIPS_ONLY.get(),
         }
     }
 
@@ -1469,6 +1540,7 @@ fn prepare(cmd: &ListCmd, v: &[Vertex], clip: Rect) {
         width: 0,
         top: 0,
         prepare: true,
+        built_mips: BUILT_MIPS_ONLY.get(),
     };
     draw_quads(&mut t, clip, cmd, v, None);
 }
@@ -1479,6 +1551,10 @@ thread_local! {
     /// alpha runs when a second frame draws them unchanged
     /// ([`Texture::prepare_alpha_runs`](super::Texture::prepare_alpha_runs)).
     static PREPARE_FRAME: std::cell::Cell<u64> = const { std::cell::Cell::new(0) };
+    /// The main thread draws a half-size frame (P1080-6, see `half`): the
+    /// targets made meanwhile build no mip level ([`Target::built_mips`]),
+    /// so motion frames add no memory to the textures.
+    static BUILT_MIPS_ONLY: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
 }
 
 /// [`prepare_list`] for the frame numbered `frame` (see `PREPARE_FRAME`).
@@ -1807,13 +1883,16 @@ fn span(a: f32, b: f32, lo: i32, hi: i32) -> (i32, i32) {
 /// is not run. Otherwise the level was built: drawing reads the textures
 /// without borrowing them (no `RefCell` flag, no `Rc` count changes), so
 /// that the helper thread and the main thread draw from the same textures
-/// at once ([`RenderJob`]).
+/// at once ([`RenderJob`]). With `built_mips` ([`Target::built_mips`]) no
+/// level is built, and the deepest level built so far up to the wanted
+/// one is sampled, the base level when none is.
 // the textures read during a frame (see the unsafe policy, docs/ARCHITECTURE.md)
 #[allow(unsafe_code)]
 fn with_sampler(
     cmd: &ListCmd,
     texels_per_pixel: f32,
     build: bool,
+    built_mips: bool,
     f: impl FnOnce(Option<&Sampler<'_>>),
 ) {
     let Some(tex) = &cmd.texture else {
@@ -1826,7 +1905,9 @@ fn with_sampler(
         if tex.mip_wanted(texels_per_pixel) == 0 {
             tex.prepare_alpha_runs(PREPARE_FRAME.get());
         }
-        drop(tex.mip_for(texels_per_pixel));
+        if !built_mips {
+            drop(tex.mip_for(texels_per_pixel));
+        }
         return;
     }
     let wanted = tex.mip_wanted(texels_per_pixel);
@@ -1837,9 +1918,10 @@ fn with_sampler(
         // thread, which is drawing now. A shared view of the vector,
         // without its borrow flag, is a read of memory no one writes.
         let mips = unsafe { &*tex.mips.as_ptr() };
-        // (a 1x1 texture has no level below its base)
+        // (a 1x1 texture has no level below its base; a half-size frame
+        // builds none)
         debug_assert!(
-            !mips.is_empty() || (tex.width <= 1 && tex.height <= 1),
+            !mips.is_empty() || (tex.width <= 1 && tex.height <= 1) || built_mips,
             "mip levels not prepared"
         );
         if let Some(level) = mips.get(wanted - 1).or(mips.last()) {
@@ -1930,7 +2012,7 @@ impl Quad {
 
 /// `cols: None` draws on the general pixel loop only (see [`draw_quads`]).
 fn rect(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, q: &[Vertex], cols: Option<&mut Columns>) {
-    with_quad(clip, cmd, q, t.prepare, |quad, sampler| {
+    with_quad(clip, cmd, q, t.prepare, t.built_mips, |quad, sampler| {
         let fast = cols.is_some_and(|cols| rect_spans(t, cmd, quad, sampler, cols));
         if !fast {
             rect_general(t, cmd, quad, sampler);
@@ -1941,12 +2023,14 @@ fn rect(t: &mut Target<'_>, clip: Rect, cmd: &ListCmd, q: &[Vertex], cols: Optio
 /// Sets up the axis-aligned quad `q` of `cmd` drawn inside `clip` for its
 /// pixel loops, and runs `f` with it and its sampler ([`with_sampler`]),
 /// unless it draws no pixel there. With `build` (the [`prepare`] pass),
-/// only builds the mip level it samples: `f` is not run.
+/// only builds the mip level it samples: `f` is not run. `built_mips`:
+/// [`Target::built_mips`].
 fn with_quad(
     clip: Rect,
     cmd: &ListCmd,
     q: &[Vertex],
     build: bool,
+    built_mips: bool,
     f: impl FnOnce(&Quad, Option<&Sampler<'_>>),
 ) {
     let (x0, x1) = (q[0].pos.x, q[2].pos.x);
@@ -1999,7 +2083,17 @@ fn with_quad(
             && footprint > 1.0
             && footprint < 2.0
     };
-    with_sampler(cmd, footprint, build, |sampler| {
+    // a half-size frame samples the levels already built, the base level
+    // when none is (P1080-6): minified with the bilinear filter, as GL's
+    // `GL_LINEAR` (between one and two texels per pixel of the level
+    // sampled, a 2x2 average at the half-size frame's sample points)
+    let linear = linear
+        || (built_mips
+            && cmd
+                .texture
+                .as_ref()
+                .is_some_and(|tex| tex.mip_wanted(footprint) > 0));
+    with_sampler(cmd, footprint, build, built_mips, |sampler| {
         let (sw, sh) = sampler.map_or((1.0, 1.0), |s| (s.w as f32, s.h as f32));
         let fx = 65536.0 * sw;
         let fy = 65536.0 * sh;
@@ -4704,7 +4798,7 @@ mod tests {
             assert!(a == b, "quad {i}: {verts:?} {:?}", (cmd.src, cmd.dst));
             // (how often the solid path is taken)
             if is_rect(verts) && (cmd.src, cmd.dst) == (Blend::SrcAlpha, Blend::OneMinusSrcAlpha) {
-                with_sampler(cmd, 1.0, false, |sm| {
+                with_sampler(cmd, 1.0, false, false, |sm| {
                     let Some(sm) = sm else { return };
                     if let Texels::Rgba(p) = sm.texels
                         && p.iter().all(|&t| t == p[0])

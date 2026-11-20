@@ -283,9 +283,14 @@ fn candidate(cmd: &ListCmd, v: &[Vertex]) -> bool {
 /// The layer `cmd` (a [`candidate`]) draws inside `clip`: `Some(None)`
 /// when it draws no pixel there, `None` when it is not flat over the rows
 /// (it samples different texels).
-fn classify(cmd: &ListCmd, v: &[Vertex], clip: Rect) -> Option<Option<FlatLayer>> {
+fn classify(
+    cmd: &ListCmd,
+    v: &[Vertex],
+    clip: Rect,
+    built_mips: bool,
+) -> Option<Option<FlatLayer>> {
     let mut out = Some(None);
-    with_quad(clip, cmd, v, false, |quad, sampler| {
+    with_quad(clip, cmd, v, false, built_mips, |quad, sampler| {
         let texel = match sampler.map(|sm| (sm, &sm.texels)) {
             None => None,
             Some((sm, Texels::Rgba(p))) => match uniform_texel(sm, p, quad) {
@@ -337,6 +342,7 @@ pub(super) fn run(
     i: usize,
     end: usize,
     area: Rect,
+    built_mips: bool,
     scratch: &mut Scratch,
 ) -> Result<usize, usize> {
     let cmds = &list.cmds()[..end];
@@ -373,7 +379,7 @@ pub(super) fn run(
         if !drawn(cmd, area) {
             continue;
         }
-        match classify(cmd, list.verts(cmd), cmd.clip.intersect(&area)) {
+        match classify(cmd, list.verts(cmd), cmd.clip.intersect(&area), built_mips) {
             // not flat: no run reaches past it, none starts there
             None if scratch.len >= 2 && pixels >= min => return Ok(m - i),
             None => {

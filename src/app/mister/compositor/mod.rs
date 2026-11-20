@@ -168,6 +168,8 @@ struct State {
     pages: Option<UiPages>,
     /// The page the wanted table shows.
     ui_page: usize,
+    /// That page holds a half-size frame, shown scaled 2x (P1080-6).
+    ui_half: bool,
     /// The page the last written table shows, and the sequence of the
     /// first table that showed it: the other page is free once the core
     /// applied that sequence.
@@ -273,6 +275,7 @@ impl Compositor {
                 two_pages: false,
                 pages: None,
                 ui_page: 0,
+                ui_half: false,
                 page_shown: None,
             }),
         }
@@ -289,6 +292,9 @@ impl Compositor {
         let mut want = st.want;
         if let Some(p) = &st.pages {
             want.ui = page_layer(p, st.ui_page, st.fb, st.out);
+            if st.ui_half {
+                want.ui = half_page_layer(want.ui);
+            }
         }
         video::table(st, &mut want);
         let unchanged = st
@@ -374,6 +380,29 @@ fn page_layer(p: &UiPages, page: usize, fb: (u32, u32), out: (u32, u32)) -> RgbL
         offs_y: (step_y >> 1) as i32,
         follow_lfb: false,
         ..ui_layer(RgbFormat::Xrgb8888)
+    }
+}
+
+/// `layer` ([`page_layer`]) reading a frame of half its source size from
+/// the same base and stride, in the same window (P1080-6): the core's
+/// default nearest placement of that size, `step = (src / 2 << 16) / dst`
+/// and `offs = step / 2` (0x8000 and 0x4000 for a 1920x1080 framebuffer
+/// on a 1080p output: each pixel shown 2x2, as the official menu's 960x540
+/// framebuffer is).
+fn half_page_layer(layer: RgbLayer) -> RgbLayer {
+    let step = |src: u32, dst: u32| {
+        (((u64::from(src) << 16) / u64::from(dst.max(1))) as u32) & 0x0FFF_FFFF
+    };
+    let (src_w, src_h) = (layer.src_w / 2, layer.src_h / 2);
+    let (step_x, step_y) = (step(src_w, layer.dst_w), step(src_h, layer.dst_h));
+    RgbLayer {
+        src_w,
+        src_h,
+        step_x,
+        step_y,
+        offs_x: (step_x >> 1) as i32,
+        offs_y: (step_y >> 1) as i32,
+        ..layer
     }
 }
 
@@ -545,6 +574,7 @@ pub fn use_pages(pages: UiPages) -> bool {
     }
     st.pages = Some(pages);
     st.ui_page = 0;
+    st.ui_half = false;
     st.page_shown = None;
     c.publish_locked(&mut st);
     log::info!(
@@ -606,6 +636,7 @@ pub fn set_two_pages(on: bool) -> bool {
     st.two_pages = on;
     if !on && st.pages.take().is_some() {
         st.ui_page = 0;
+        st.ui_half = false;
         st.page_shown = None;
         c.publish_locked(&mut st);
     }
@@ -615,9 +646,22 @@ pub fn set_two_pages(on: bool) -> bool {
 /// The UI layer shows `page` from the next table (written at the end of
 /// the frame, [`frame_end`]).
 pub fn show_page(page: usize) {
+    show(page, false);
+}
+
+/// The UI layer shows `page`, holding a frame of half the framebuffer's
+/// size in its top-left corner (the framebuffer's stride), scaled 2x from
+/// the next table (P1080-6, [`half_page_layer`]).
+pub fn show_half_page(page: usize) {
+    show(page, true);
+}
+
+fn show(page: usize, half: bool) {
     CURRENT.with(|c| {
         if let Some(c) = c.borrow().as_ref() {
-            lock(&c.state).ui_page = page;
+            let mut st = lock(&c.state);
+            st.ui_page = page;
+            st.ui_half = half;
         }
     });
 }

@@ -1,0 +1,1146 @@
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use super::super::effects::{ScreenEffect, ScreenEffectRegion};
+use super::*;
+use crate::core::renderer::{
+    Backend, Blend, DrawCmd, Primitive, Texture, TextureRef, TextureType, VideoKey,
+};
+
+/// What the surface was given.
+#[derive(Default)]
+struct Shown {
+    /// The full-size frame on the surface (only the presented areas
+    /// copied, as a framebuffer does), and the area of each present.
+    full: Vec<u32>,
+    full_dirty: Vec<Rect>,
+    /// The half-size frame on the surface (only the rectangles given
+    /// copied), and the number of them.
+    half: Vec<u32>,
+    halves: u32,
+    /// The last present was a half-size frame.
+    half_on_display: bool,
+    /// Half-size frames declined.
+    declined: u32,
+}
+
+/// A surface that can show half-size frames (`half`), and takes them
+/// (`accept`).
+#[derive(Clone)]
+struct Screen {
+    shown: Rc<RefCell<Shown>>,
+    half: bool,
+    accept: bool,
+}
+
+impl Screen {
+    fn new(half: bool, accept: bool) -> Self {
+        Self {
+            shown: Rc::default(),
+            half,
+            accept,
+        }
+    }
+}
+
+/// Copies `rects` of `frame` (`width` pixels wide) into `buf`.
+fn copy_rects(buf: &mut Vec<u32>, frame: &[u32], width: i32, rects: &[Rect]) {
+    buf.resize(frame.len(), 0);
+    for r in rects {
+        for y in r.y..r.y + r.h {
+            let row = (y * width) as usize;
+            let (a, b) = (row + r.x as usize, row + (r.x + r.w) as usize);
+            buf[a..b].copy_from_slice(&frame[a..b]);
+        }
+    }
+}
+
+impl Surface for Screen {
+    fn present(&mut self, frame: &[u32], width: i32, _: i32, dirty: Rect) {
+        let mut s = self.shown.borrow_mut();
+        copy_rects(&mut s.full, frame, width, &[dirty]);
+        s.full_dirty.push(dirty);
+        s.half_on_display = false;
+    }
+
+    fn present_rects(&mut self, frame: &[u32], width: i32, _: i32, rects: &[Rect], bounds: Rect) {
+        let mut s = self.shown.borrow_mut();
+        copy_rects(&mut s.full, frame, width, rects);
+        s.full_dirty.push(bounds);
+        s.half_on_display = false;
+    }
+
+    fn half_frames(&self) -> bool {
+        self.half
+    }
+
+    fn present_half(&mut self, frame: &[u32], width: i32, height: i32, rects: &[Rect]) -> bool {
+        if !self.accept {
+            self.shown.borrow_mut().declined += 1;
+            return false;
+        }
+        assert_eq!(frame.len(), (width * height) as usize);
+        let mut s = self.shown.borrow_mut();
+        copy_rects(&mut s.half, frame, width, rects);
+        s.halves += 1;
+        s.half_on_display = true;
+        true
+    }
+}
+
+const W: i32 = 64;
+const H: i32 = 48;
+
+/// A backend presenting to `screen`. The test lock is taken: a motion
+/// asks the main loop for its next frames (`power_saver::wake_in`).
+fn backend(screen: &Screen) -> SoftwareBackend {
+    let _lock = crate::core::test_lock::lock();
+    SoftwareBackend::new(W, H, Box::new(screen.clone()))
+}
+
+/// A solid rectangle in `col` (`0xRRGGBBAA`), source-over, clipped to
+/// `clip`, its bounds as the renderer records them.
+fn solid(x: f32, y: f32, w: f32, h: f32, col: u32, clip: Rect) -> DrawCmd {
+    quad(x, y, w, h, col, clip, None)
+}
+
+fn quad(
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    col: u32,
+    clip: Rect,
+    texture: Option<&TextureRef>,
+) -> DrawCmd {
+    let v = |px: f32, py: f32, u: f32, t: f32| Vertex::new(Vec2::new(px, py), Vec2::new(u, t), col);
+    let verts = vec![
+        v(x, y, 0.0, 0.0),
+        v(x, y + h, 0.0, 1.0),
+        v(x + w, y, 1.0, 0.0),
+        v(x + w, y + h, 1.0, 1.0),
+    ];
+    bounded(verts, clip, texture)
+}
+
+/// A triangle strip with the bounds `record` gives it.
+fn bounded(verts: Vec<Vertex>, clip: Rect, texture: Option<&TextureRef>) -> DrawCmd {
+    let (mut x0, mut y0, mut x1, mut y1) = (f32::MAX, f32::MAX, f32::MIN, f32::MIN);
+    for v in &verts {
+        x0 = x0.min(v.pos.x);
+        y0 = y0.min(v.pos.y);
+        x1 = x1.max(v.pos.x);
+        y1 = y1.max(v.pos.y);
+    }
+    let (bx, by) = (x0.floor() as i32 - 1, y0.floor() as i32 - 1);
+    let (bx1, by1) = (x1.ceil() as i32 + 1, y1.ceil() as i32 + 1);
+    DrawCmd {
+        kind: Primitive::TriangleStrip,
+        verts,
+        texture: texture.cloned(),
+        tex_version: texture.map_or(0, |t| t.version()),
+        src: Blend::SrcAlpha,
+        dst: Blend::OneMinusSrcAlpha,
+        clip,
+        bounds: Rect::new(bx, by, bx1 - bx, by1 - by).intersect(&clip),
+        smooth: false,
+    }
+}
+
+const SCREEN: Rect = Rect::new(0, 0, W, H);
+
+/// The commands of [`slide`].
+fn slide_cmds(x: f32) -> Vec<DrawCmd> {
+    vec![
+        solid(0.0, 0.0, W as f32, H as f32, 0x2040_60FF, SCREEN),
+        solid(x, 0.0, W as f32, H as f32, 0xC080_40FF, SCREEN),
+        solid(x + 3.0, 10.0, 20.0, 9.0, 0xFFFF_FF80, SCREEN),
+    ]
+}
+
+/// A full-screen opaque background and a band at `x` (a slide).
+fn slide(x: f32) -> DisplayList {
+    DisplayList::from_cmds(&slide_cmds(x))
+}
+
+/// The background and a small cursor at row `y` (a list scrolling).
+fn list_at(y: f32) -> DisplayList {
+    DisplayList::from_cmds(&[
+        solid(0.0, 0.0, W as f32, H as f32, 0x2040_60FF, SCREEN),
+        solid(4.0, y, 30.0, 4.0, 0xFFFF_FFFF, SCREEN),
+    ])
+}
+
+/// Renders `lists` in turn, each frame's previous list being the last one.
+fn play(
+    b: &mut SoftwareBackend,
+    prev: &mut DisplayList,
+    lists: impl IntoIterator<Item = DisplayList>,
+) {
+    for list in lists {
+        b.render_list(&list, prev, false);
+        *prev = list;
+    }
+}
+
+#[test]
+fn the_rule_starts_on_the_second_large_frame_and_stops_after_calm_ones() {
+    let screen = 100;
+    let mut m = Motion::default();
+    // a list scrolling never starts it
+    for _ in 0..10 {
+        assert_eq!(m.plan(20, screen, true), Plan::Full);
+    }
+    // the first large frame is drawn as before; the second is half-size
+    assert_eq!(m.plan(60, screen, true), Plan::Full);
+    assert_eq!(m.plan(100, screen, true), Plan::Half);
+    // a quarter of the screen keeps it (hysteresis)...
+    assert_eq!(m.plan(25, screen, true), Plan::Half);
+    // ...for less than `SPAN` frames: an animation of a quarter to a half
+    // of the screen after a slide ends it
+    for _ in 2..SPAN {
+        assert_eq!(m.plan(40, screen, true), Plan::Half);
+    }
+    assert_eq!(m.plan(40, screen, true), Plan::Leave);
+    // (and does not start it again)
+    for _ in 0..20 {
+        assert_eq!(m.plan(40, screen, true), Plan::Full);
+    }
+    // a large frame now and then keeps it going
+    assert_eq!(m.plan(60, screen, true), Plan::Full);
+    assert_eq!(m.plan(60, screen, true), Plan::Half);
+    for _ in 0..5 {
+        for _ in 1..SPAN {
+            assert_eq!(m.plan(30, screen, true), Plan::Half);
+        }
+        assert_eq!(m.plan(70, screen, true), Plan::Half);
+    }
+    // calm frames: the motion may only have skipped a frame
+    for _ in 1..CALM {
+        assert_eq!(m.plan(0, screen, true), Plan::Half);
+    }
+    assert_eq!(m.plan(0, screen, true), Plan::Leave);
+    assert_eq!(m.plan(0, screen, true), Plan::Full);
+    // an animation skipping frames still starts it
+    assert_eq!(m.plan(80, screen, true), Plan::Full);
+    assert_eq!(m.plan(0, screen, true), Plan::Full);
+    assert_eq!(m.plan(80, screen, true), Plan::Half);
+    // a surface that can no longer show it ends it at once
+    assert_eq!(m.plan(100, screen, false), Plan::Leave);
+    assert_eq!(m.plan(100, screen, true), Plan::Full);
+    // a small change between two large frames: no run
+    assert_eq!(m.plan(10, screen, true), Plan::Full);
+    assert_eq!(m.plan(100, screen, true), Plan::Full);
+    assert_eq!(m.plan(10, screen, true), Plan::Full);
+    assert_eq!(m.plan(100, screen, true), Plan::Full);
+}
+
+#[test]
+fn halved_clips_and_bounds_keep_the_sample_points() {
+    // half-size pixel `h` samples the 1080p point `2h + 1`: inside
+    // `[a, b)` iff the 1080p pixel `2h + 1` is
+    for a in -5..12 {
+        for b in a..14 {
+            let (h0, h1) = half_range(a, b);
+            for h in -4..8 {
+                assert_eq!(
+                    (h0..h1).contains(&h),
+                    (a..b).contains(&(2 * h + 1)),
+                    "[{a}, {b}) pixel {h}"
+                );
+            }
+            // the bounds hold every half-size pixel a primitive within
+            // `[a, b]` may cover (its center `h + 0.5` there)
+            let r = half_bounds(Rect::new(a, 0, b - a, 1));
+            for h in -4..8 {
+                let center = 2.0 * (h as f32 + 0.5);
+                if b > a && center >= a as f32 && center <= b as f32 {
+                    assert!(r.x <= h && h < r.x + r.w, "[{a}, {b}] pixel {h}: {r:?}");
+                }
+            }
+        }
+    }
+}
+
+/// A random test texture.
+fn texture(seed: u32, linear: bool) -> TextureRef {
+    let (w, h) = (8 + seed % 9, 5 + seed % 7);
+    let mut x = seed.wrapping_mul(0x9E37_79B9) | 1;
+    let data: Vec<u8> = (0..w * h * 4)
+        .map(|i| {
+            x ^= x << 13;
+            x ^= x >> 17;
+            x ^= x << 5;
+            if i % 4 == 3 && seed.is_multiple_of(2) {
+                255
+            } else {
+                x as u8
+            }
+        })
+        .collect();
+    Texture::new(TextureType::Rgba, linear, false, w, h, Some(&data))
+}
+
+/// Random frames of a slide: images (nearest and `GL_LINEAR`, scaled),
+/// gradients, translucent fills, clips at odd coordinates, a rotated
+/// quad, and a video key.
+fn random_frames(seed: u64, n: usize) -> Vec<DisplayList> {
+    let mut x = seed | 1;
+    let mut next = move || {
+        x ^= x << 13;
+        x ^= x >> 7;
+        x ^= x << 17;
+        (x >> 11) as u32
+    };
+    let textures: Vec<_> = (0..4).map(|i| texture(next() ^ i, i % 2 == 1)).collect();
+    (0..n)
+        .map(|f| {
+            let shift = f as f32 * 3.5;
+            let mut cmds = vec![solid(0.0, 0.0, W as f32, H as f32, 0x1020_30FF, SCREEN)];
+            for i in 0..8 {
+                let clip = if next() % 3 == 0 {
+                    let (cx, cy) = ((next() % 30) as i32, (next() % 20) as i32);
+                    Rect::new(cx, cy, 5 + (next() % 40) as i32, 5 + (next() % 30) as i32)
+                        .intersect(&SCREEN)
+                } else {
+                    SCREEN
+                };
+                let px = (next() % 50) as f32 + shift - 20.0 + (next() % 4) as f32 * 0.25;
+                let py = (next() % 40) as f32 - 5.0;
+                let (w, h) = (4.0 + (next() % 60) as f32, 3.0 + (next() % 40) as f32);
+                let col = next() | 0x40;
+                let tex = (i % 3 != 0).then(|| &textures[(next() % 4) as usize]);
+                let mut cmd = quad(px, py, w, h, col | 0xFFFF_FF00, clip, tex);
+                if i % 4 == 1 {
+                    // a vertical gradient
+                    cmd.verts[1].col = col;
+                    cmd.verts[3].col = col;
+                }
+                cmds.push(cmd);
+            }
+            // a rotated quad
+            let c = |px: f32, py: f32, u: f32, v: f32| {
+                Vertex::new(Vec2::new(px + shift, py), Vec2::new(u, v), 0xFFFF_FFC0)
+            };
+            cmds.push(bounded(
+                vec![
+                    c(10.0, 5.0, 0.0, 0.0),
+                    c(4.0, 25.0, 0.0, 1.0),
+                    c(30.0, 11.0, 1.0, 0.0),
+                    c(24.0, 31.0, 1.0, 1.0),
+                ],
+                SCREEN,
+                Some(&textures[0]),
+            ));
+            // a video key under a translucent bar
+            cmds.push(solid(21.0 + shift, 7.0, 26.0, 15.0, 0x0000_00FF, SCREEN));
+            cmds.push(solid(15.0, 18.0, 40.0, 7.0, 0xFF00_0080, SCREEN));
+            let mut list = DisplayList::from_cmds(&cmds);
+            list.video_key = Some(VideoKey {
+                cmd: cmds.len() - 2,
+                white: 0xFFFF_FFFF,
+            });
+            list
+        })
+        .collect()
+}
+
+/// The frame a 960x540-style backend draws for `list` halved, with the
+/// mip levels built so far (as half-size frames sample them): what the
+/// half-size frame repainted by its changes must be, bit for bit (video
+/// key alpha included). A consistency check of the repaints; the tests
+/// below check the halving against references of their own.
+fn halved_frame(list: &DisplayList) -> Vec<u32> {
+    let mut halved = DisplayList::new();
+    halve(list, &mut halved);
+    let mut b = SoftwareBackend::new(W / 2, H / 2, Box::new(NoSurface));
+    BUILT_MIPS_ONLY.set(true);
+    b.render_list(&halved, &DisplayList::new(), true);
+    BUILT_MIPS_ONLY.set(false);
+    b.frame().to_vec()
+}
+
+#[test]
+fn half_frames_are_the_list_drawn_at_half_the_size() {
+    for seed in 1..6 {
+        let screen = Screen::new(true, true);
+        let mut b = backend(&screen);
+        let mut prev = DisplayList::new();
+        for (i, list) in random_frames(seed, 6).into_iter().enumerate() {
+            b.render_list(&list, &prev, false);
+            if i >= 1 {
+                assert!(b.half_frames_shown().1, "seed {seed} frame {i}");
+                let shown = screen.shown.borrow();
+                assert!(shown.half_on_display);
+                // repainted where it changed, over the previous half frame
+                assert_eq!(shown.half, halved_frame(&list), "seed {seed} frame {i}");
+                assert_eq!(b.half_frame_pixels(), &shown.half[..]);
+            }
+            prev = list;
+        }
+    }
+}
+
+#[test]
+fn half_frame_pixels_are_where_the_full_frame_has_them() {
+    // solid fills on whole pixels, translucent ones over others, odd
+    // clips: each half-size pixel is the 1080p pixel (2x + 1, 2y + 1)
+    let mut x = 7u32;
+    let mut next = move || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    for _ in 0..20 {
+        let mut cmds = vec![];
+        for _ in 0..10 {
+            let clip = Rect::new(
+                (next() % 40) as i32 - 4,
+                (next() % 30) as i32 - 4,
+                (next() % 50) as i32,
+                (next() % 40) as i32,
+            )
+            .intersect(&SCREEN);
+            let (px, py) = ((next() % 70) as f32 - 6.0, (next() % 50) as f32 - 6.0);
+            let (w, h) = ((next() % 40) as f32 + 1.0, (next() % 30) as f32 + 1.0);
+            cmds.push(solid(px, py, w, h, next() | 0x10, clip));
+        }
+        let list = DisplayList::from_cmds(&cmds);
+        let full = crate::core::renderer::software::rasterize(&list, W, H);
+        let half = halved_frame(&list);
+        for hy in 0..H / 2 {
+            for hx in 0..W / 2 {
+                assert_eq!(
+                    half[(hy * W / 2 + hx) as usize] & 0x00FF_FFFF,
+                    full[((2 * hy + 1) * W + 2 * hx + 1) as usize] & 0x00FF_FFFF,
+                    "pixel {hx}, {hy}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn still_frames_and_lists_stay_full_size_and_identical() {
+    // a sequence with scrolling, a slide, a stop: every full-size frame
+    // presented is the one a backend without half-size frames presents
+    let lists = || {
+        let mut lists = vec![list_at(4.0), list_at(4.0), list_at(8.0), list_at(12.0)];
+        lists.extend((0..6).map(|i| slide(-40.0 + 8.0 * i as f32)));
+        lists.extend((0..5).map(|_| slide(8.0)));
+        lists.extend([list_at(16.0), list_at(20.0), list_at(20.0)]);
+        lists
+    };
+    let (half, plain) = (Screen::new(true, true), Screen::new(false, false));
+    let (mut a, mut b) = (backend(&half), backend(&plain));
+    let (mut pa, mut pb) = (DisplayList::new(), DisplayList::new());
+    let mut fulls = 0;
+    for (i, (list, twin)) in lists().into_iter().zip(lists()).enumerate() {
+        let n = half.shown.borrow().full_dirty.len();
+        a.render_list(&list, &pa, false);
+        b.render_list(&twin, &pb, false);
+        let (sa, sb) = (half.shown.borrow(), plain.shown.borrow());
+        if sa.full_dirty.len() > n {
+            fulls += 1;
+            assert!(!sa.half_on_display);
+            assert_eq!(sa.full, sb.full, "frame {i}");
+            assert_eq!(
+                sa.full,
+                crate::core::renderer::software::rasterize(&list, W, H)
+            );
+        }
+        drop((sa, sb));
+        if i < 4 {
+            // a list scrolling: no half-size frame
+            assert_eq!(half.shown.borrow().halves, 0);
+        }
+        pa = list;
+        pb = twin;
+    }
+    assert!(fulls >= 5);
+    // the slide's frames after its first were half-size; the end is not
+    let shown = half.shown.borrow();
+    assert_eq!(shown.halves, 6);
+    assert!(!shown.half_on_display);
+    assert_eq!(plain.shown.borrow().halves, 0);
+    // a surface that can't show them: nothing allocated
+    assert!(b.half_frame_pixels().is_empty());
+}
+
+#[test]
+fn the_first_frame_after_the_motion_is_a_full_repaint() {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    play(
+        &mut b,
+        &mut prev,
+        (0..4).map(|i| slide(-30.0 + 10.0 * i as f32)),
+    );
+    assert_eq!(b.half_frames_shown(), (3, true));
+    let presents = screen.shown.borrow().full_dirty.len();
+    // the motion stopped: calm frames show nothing new...
+    for _ in 1..CALM {
+        play(&mut b, &mut prev, [slide(0.0)]);
+        assert_eq!(b.last_swap(), Swap::Unchanged);
+        assert_eq!(screen.shown.borrow().full_dirty.len(), presents);
+    }
+    // ...then the whole screen at the full size
+    play(&mut b, &mut prev, [slide(0.0)]);
+    assert_eq!(b.last_swap(), Swap::Presented);
+    assert_eq!(b.half_frames_shown(), (3, false));
+    let shown = screen.shown.borrow();
+    assert_eq!(shown.full_dirty.last(), Some(&SCREEN));
+    assert_eq!(
+        shown.full,
+        crate::core::renderer::software::rasterize(&slide(0.0), W, H)
+    );
+    drop(shown);
+    // and the next frames are diffs at the full size again
+    play(&mut b, &mut prev, [list_at(3.0), list_at(5.0)]);
+    let shown = screen.shown.borrow();
+    assert_ne!(shown.full_dirty.last(), Some(&SCREEN));
+    assert_eq!(
+        shown.full,
+        crate::core::renderer::software::rasterize(&list_at(5.0), W, H)
+    );
+    assert_eq!(shown.halves, 3);
+}
+
+#[test]
+fn a_capture_during_the_motion_is_full_size() {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    play(
+        &mut b,
+        &mut prev,
+        (0..3).map(|i| slide(-30.0 + 10.0 * i as f32)),
+    );
+    assert!(b.half_frames_shown().1);
+    let presents = screen.shown.borrow().full_dirty.len();
+    let mut got = None;
+    assert!(b.capture_shown(&prev, &mut |px, w, h| got = Some((px.to_vec(), w, h))));
+    let (px, w, h) = got.unwrap();
+    assert_eq!((w, h), (W, H));
+    assert_eq!(px, crate::core::renderer::software::rasterize(&prev, W, H));
+    // nothing presented: the half-size frame stays on display, and the
+    // motion goes on
+    assert_eq!(screen.shown.borrow().full_dirty.len(), presents);
+    assert!(screen.shown.borrow().half_on_display);
+    play(&mut b, &mut prev, [slide(0.0)]);
+    assert_eq!(b.half_frames_shown(), (3, true));
+    assert_eq!(screen.shown.borrow().half, halved_frame(&slide(0.0)));
+}
+
+#[test]
+fn frames_stay_full_size_when_the_surface_declines_or_effects_apply() {
+    // the surface can't take the frame now: drawn at the full size
+    let screen = Screen::new(true, false);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    for i in 0..4 {
+        let list = slide(-30.0 + 10.0 * i as f32);
+        play(&mut b, &mut prev, [list]);
+        assert_eq!(
+            screen.shown.borrow().full,
+            crate::core::renderer::software::rasterize(&prev, W, H)
+        );
+    }
+    assert_eq!(screen.shown.borrow().halves, 0);
+    // (tried on the second large frame, then two frames later)
+    assert_eq!(screen.shown.borrow().declined, 2);
+    // screen effects are applied in full-size rows
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    b.set_screen_effects(&[ScreenEffectRegion {
+        rect: Rect::new(0, 0, 8, 8),
+        effect: ScreenEffect::Grayscale { colorize: 0 },
+        screen_height: H,
+    }]);
+    let mut prev = DisplayList::new();
+    play(
+        &mut b,
+        &mut prev,
+        (0..4).map(|i| slide(-30.0 + 10.0 * i as f32)),
+    );
+    assert_eq!(screen.shown.borrow().halves, 0);
+    assert!(b.half_frame_pixels().is_empty());
+}
+
+#[test]
+fn the_half_size_buffers_are_freed_when_idle() {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let mut prev = DisplayList::new();
+    play(
+        &mut b,
+        &mut prev,
+        (0..3).map(|i| slide(-30.0 + 10.0 * i as f32)),
+    );
+    assert_eq!(b.half_frame_pixels().len(), (W * H / 4) as usize);
+    // the end of the motion, then rendered frames without one
+    play(&mut b, &mut prev, (0..CALM).map(|_| slide(-10.0)));
+    assert!(!b.half_frames_shown().1);
+    play(
+        &mut b,
+        &mut prev,
+        (0..layer_cache::IDLE_FRAMES).map(|i| list_at(i as f32)),
+    );
+    assert!(b.half_frame_pixels().is_empty());
+    assert_eq!(b.motion.halved.cmds.capacity(), 0);
+}
+
+/// The owner's decision: a full-screen animation that never stops stays
+/// at half the size for as long as it runs (no time limit).
+#[test]
+fn a_full_screen_animation_stays_half_size_while_it_runs() {
+    let screen = 100;
+    let mut m = Motion::default();
+    assert_eq!(m.plan(100, screen, true), Plan::Full);
+    for _ in 0..10_000 {
+        assert_eq!(m.plan(100, screen, true), Plan::Half);
+    }
+}
+
+/// The review's F1: with the power saver's `instant` mode, a storyboard
+/// holding the power saver while it runs and releasing it with the frame
+/// of its final state (drawn at half the size: the motion is active),
+/// the main loop would then wait for input until the screensaver is due,
+/// leaving the half-size frame on a still screen. The motion asks for its
+/// next frames: the calm frames come, then the 1080p repaint, and only
+/// then does the loop wait.
+#[test]
+fn a_motion_ending_in_the_power_saver_s_standby_still_gets_its_1080p_frame() {
+    use crate::app::es_main::{MainLoopHooks, main_loop};
+    use crate::core::backend::Event;
+    use crate::core::{frame_elision, power_saver, settings};
+
+    struct Loop {
+        now: i32,
+        b: SoftwareBackend,
+        prev: DisplayList,
+        /// The storyboard's frames (`slide` positions), then the still
+        /// final state.
+        steps: std::collections::VecDeque<f32>,
+        last: f32,
+        /// The loop waited for input with the screensaver's timeout.
+        waited: bool,
+        frames: u32,
+    }
+
+    impl MainLoopHooks for Loop {
+        fn ticks(&mut self) -> i32 {
+            self.now
+        }
+        fn ps_state(&mut self) -> bool {
+            power_saver::get_state()
+        }
+        fn ps_mode(&mut self) -> i32 {
+            power_saver::get_mode().value()
+        }
+        fn ps_timeout(&mut self) -> i32 {
+            power_saver::get_timeout()
+        }
+        fn poll_event(&mut self) -> Option<Event> {
+            // (a safety net: the loop ends)
+            (self.frames > 1000).then_some(Event::Quit)
+        }
+        fn wait_event_timeout(&mut self, timeout_ms: i32) -> Option<Event> {
+            if timeout_ms > 1000 {
+                // the next input, minutes later
+                self.waited = true;
+                return Some(Event::Quit);
+            }
+            self.now += timeout_ms;
+            None
+        }
+        fn parse_event(&mut self, _: &Event) {}
+        fn is_sleeping(&mut self) -> bool {
+            false
+        }
+        fn delay(&mut self, ms: u32) {
+            self.now += ms as i32;
+        }
+        fn frame(&mut self, _: i32) -> Swap {
+            self.frames += 1;
+            let x = match self.steps.pop_front() {
+                Some(x) => {
+                    if self.steps.is_empty() {
+                        // the storyboard's last update
+                        power_saver::release();
+                    }
+                    self.last = x;
+                    x
+                }
+                None => self.last,
+            };
+            let now = self.now as u32;
+            self.now += 4;
+            if !frame_elision::should_render(now) {
+                return Swap::Unchanged;
+            }
+            let list = slide(x);
+            self.b.render_list(&list, &self.prev, false);
+            self.prev = list;
+            let swap = self.b.last_swap();
+            frame_elision::rendered(now, swap != Swap::Unchanged);
+            swap
+        }
+        fn frame_period(&mut self) -> i32 {
+            16
+        }
+        fn wait_input(&mut self, timeout_ms: i32) -> bool {
+            self.now += timeout_ms;
+            false
+        }
+    }
+
+    let screen = Screen::new(true, true);
+    let b = backend(&screen);
+    settings::set_string("PowerSaverMode", "instant");
+    settings::set_int("ScreenSaverTime", 600_000);
+    power_saver::init();
+    power_saver::clear_wake_for_test();
+    frame_elision::reset();
+    // the storyboard runs for 0.3 s (longer than the mode's 200 ms)
+    power_saver::hold();
+    let mut l = Loop {
+        now: 1000,
+        b,
+        prev: DisplayList::new(),
+        steps: (0..20).map(|i| -40.0 + 2.0 * i as f32).collect(),
+        last: 0.0,
+        waited: false,
+        frames: 0,
+    };
+    main_loop(&mut l);
+    assert!(l.waited, "the loop ends waiting for input");
+    let shown = screen.shown.borrow();
+    assert!(shown.halves > 10);
+    assert!(
+        !shown.half_on_display,
+        "a half-size frame left on a still screen"
+    );
+    assert!(!l.b.half_frames_shown().1);
+    assert_eq!(
+        shown.full,
+        crate::core::renderer::software::rasterize(&slide(l.last), W, H)
+    );
+}
+
+/// The review's F3: the halved list of a long list (above the lists' kept
+/// capacity) is not reallocated from a half-size frame to the next.
+#[test]
+fn the_halved_list_is_not_reallocated_per_frame() {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let list = |shift: f32| {
+        let mut cmds = vec![solid(shift, 0.0, W as f32, H as f32, 0x2040_60FF, SCREEN)];
+        // 5,000 quads: 20,000 vertices
+        for i in 0..5000 {
+            let (x, y) = ((i % 60) as f32, ((i / 60) % 44) as f32);
+            cmds.push(solid(
+                x + shift,
+                y,
+                2.0,
+                2.0,
+                0xFF00_00FF | (i << 8),
+                SCREEN,
+            ));
+        }
+        DisplayList::from_cmds(&cmds)
+    };
+    let mut prev = DisplayList::new();
+    // (the arena as the first half-size frame sized it: a shrink and a
+    // regrowth on the next frames would change its capacity)
+    play(&mut b, &mut prev, [list(0.0), list(-4.0)]);
+    assert_eq!(screen.shown.borrow().halves, 1);
+    let arena = |b: &SoftwareBackend| {
+        let h = &b.motion.halved;
+        (
+            h.verts.as_ptr(),
+            h.verts.capacity(),
+            h.cmds.as_ptr(),
+            h.cmds.capacity(),
+        )
+    };
+    let before = arena(&b);
+    assert!(before.1 >= 20_000 && before.3 >= 5000);
+    for i in 2..8 {
+        play(&mut b, &mut prev, [list(-4.0 * i as f32)]);
+        assert_eq!(arena(&b), before, "frame {i}");
+    }
+    assert_eq!(screen.shown.borrow().halves, 7);
+}
+
+/// The review's F4: a half-size frame builds no mip level (the textures'
+/// memory does not grow with the motion); a `GL_LINEAR` image drawn at
+/// its size at 1080p is sampled from its base level with the bilinear
+/// filter, each half-size pixel the average of the four 1080p pixels it
+/// stands for (to the filter's rounding).
+#[test]
+fn half_size_frames_build_no_mip_level() {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let tex = {
+        let mut x = 0x1234_5678u32;
+        let data: Vec<u8> = (0..W * H * 4)
+            .map(|i| {
+                x ^= x << 13;
+                x ^= x >> 17;
+                x ^= x << 5;
+                if i % 4 == 3 { 255 } else { x as u8 }
+            })
+            .collect();
+        Texture::new(
+            TextureType::Rgba,
+            true,
+            false,
+            W as u32,
+            H as u32,
+            Some(&data),
+        )
+    };
+    let image = |shift: f32| {
+        DisplayList::from_cmds(&[
+            solid(0.0, 0.0, W as f32, H as f32, 0x0000_00FF, SCREEN),
+            quad(
+                shift,
+                0.0,
+                W as f32,
+                H as f32,
+                0xFFFF_FFFF,
+                SCREEN,
+                Some(&tex),
+            ),
+        ])
+    };
+    let mut prev = DisplayList::new();
+    for i in 0..6 {
+        let shift = -2.0 * i as f32;
+        play(&mut b, &mut prev, [image(shift)]);
+        assert!(tex.mips.borrow().is_empty(), "frame {i}: a mip level built");
+        if i == 0 {
+            continue;
+        }
+        assert!(screen.shown.borrow().half_on_display);
+        let full = crate::core::renderer::software::rasterize(&image(shift), W, H);
+        let half = &screen.shown.borrow().half;
+        let ch = |p: u32, s: u32| ((p >> s) & 0xFF) as i32;
+        for hy in 0..H / 2 {
+            for hx in 0..W / 2 - i {
+                let at = |x: i32, y: i32| full[(y * W + x) as usize];
+                let (x, y) = (2 * hx, 2 * hy);
+                let got = half[(hy * W / 2 + hx) as usize];
+                for s in [0, 8, 16] {
+                    let avg = (ch(at(x, y), s)
+                        + ch(at(x + 1, y), s)
+                        + ch(at(x, y + 1), s)
+                        + ch(at(x + 1, y + 1), s))
+                        / 4;
+                    assert!(
+                        (ch(got, s) - avg).abs() <= 2,
+                        "frame {i} pixel {hx}, {hy}: {got:08x} vs {avg} (channel {s})"
+                    );
+                }
+            }
+        }
+    }
+}
+
+/// The whole half-size frame of `list`, as a fresh backend shows it
+/// (the second large frame in a row: forced, drawn whole).
+fn whole_half_frame(list: &DisplayList) -> Vec<u32> {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    b.render_list(list, &DisplayList::new(), true);
+    b.render_list(list, list, true);
+    assert!(b.half_frames_shown().1);
+    let half = screen.shown.borrow().half.clone();
+    assert_eq!(b.half_frame_pixels(), &half[..]);
+    half
+}
+
+/// The review's F7, against references of their own (not `halve`): a
+/// list with nearest textures (scaled and at their size), gradients, a
+/// rotated textured quad, solid triangles and translucent fills on even
+/// coordinates, drawn at half the size, is the list built by hand at half
+/// the size (each coordinate halved) drawn by a 960x540 backend; and
+/// where the images are drawn at their size on whole pixels, each
+/// half-size pixel is the 1080p frame's pixel (2x + 1, 2y + 1).
+#[test]
+fn half_frames_match_a_list_halved_by_hand() {
+    let mut x = 0x00C0_FFEEu32;
+    let mut next = move || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    let textures: Vec<_> = (0..3)
+        .map(|i| texture((next() & 0xFFFF) * 2 + i, false))
+        .collect();
+    for round in 0..12 {
+        // each command at 1080p, and the same at half the size, by hand
+        let (mut full, mut half) = (vec![], vec![]);
+        both(
+            &mut full,
+            &mut half,
+            quad(0.0, 0.0, W as f32, H as f32, 0x3050_70FF, SCREEN, None).verts,
+            SCREEN,
+            None,
+        );
+        for i in 0..10 {
+            let clip = if next() % 3 == 0 {
+                Rect::new(
+                    2 * (next() % 16) as i32,
+                    2 * (next() % 12) as i32,
+                    2 + 2 * (next() % 20) as i32,
+                    2 + 2 * (next() % 16) as i32,
+                )
+                .intersect(&SCREEN)
+            } else {
+                SCREEN
+            };
+            let tex = (i % 3 != 2).then(|| &textures[(next() % 3) as usize]);
+            let (px, py) = (even(next(), 30) - 4.0, even(next(), 22) - 4.0);
+            let (w, h) = match tex {
+                // at its size, or twice it
+                Some(t) if i % 2 == 0 => (t.width() as f32, t.height() as f32),
+                Some(t) => (2.0 * t.width() as f32, 2.0 * t.height() as f32),
+                None => (2.0 + even(next(), 20), 2.0 + even(next(), 14)),
+            };
+            let col = next() | 0x30;
+            let mut verts = quad(px, py, w, h, col | 0xFFFF_FF00, clip, tex).verts;
+            if i % 4 == 1 {
+                // a vertical gradient
+                verts[1].col = col;
+                verts[3].col = col;
+            }
+            both(&mut full, &mut half, verts, clip, tex);
+        }
+        // a rotated textured quad and a solid triangle
+        let v = |px: f32, py: f32, u: f32, t: f32, col: u32| {
+            Vertex::new(Vec2::new(px, py), Vec2::new(u, t), col)
+        };
+        let s = even(next(), 10);
+        both(
+            &mut full,
+            &mut half,
+            vec![
+                v(10.0 + s, 4.0, 0.0, 0.0, 0xFFFF_FFFF),
+                v(4.0 + s, 26.0, 0.0, 1.0, 0xFFFF_FFFF),
+                v(32.0 + s, 12.0, 1.0, 0.0, 0xFFFF_FFFF),
+                v(26.0 + s, 34.0, 1.0, 1.0, 0xFFFF_FFFF),
+            ],
+            SCREEN,
+            Some(&textures[0]),
+        );
+        both(
+            &mut full,
+            &mut half,
+            vec![
+                v(40.0, 2.0 + s, 0.0, 0.0, 0xFF80_20C0),
+                v(30.0, 40.0, 0.0, 0.0, 0xFF80_20C0),
+                v(62.0, 30.0, 0.0, 0.0, 0x20FF_80C0),
+            ],
+            SCREEN,
+            None,
+        );
+        let list = DisplayList::from_cmds(&full);
+        let by_hand = crate::core::renderer::software::rasterize(
+            &DisplayList::from_cmds(&half),
+            W / 2,
+            H / 2,
+        );
+        let shown = whole_half_frame(&list);
+        for hy in 0..H / 2 {
+            for hx in 0..W / 2 {
+                let i = (hy * W / 2 + hx) as usize;
+                assert_eq!(
+                    shown[i] & 0x00FF_FFFF,
+                    by_hand[i] & 0x00FF_FFFF,
+                    "round {round} pixel {hx}, {hy}"
+                );
+            }
+        }
+    }
+    // images at their size on whole pixels: the 1080p pixel (2x+1, 2y+1)
+    for round in 0..8 {
+        let mut cmds = vec![solid(0.0, 0.0, W as f32, H as f32, 0x1020_30FF, SCREEN)];
+        for _ in 0..6 {
+            let t = &textures[(next() % 3) as usize];
+            let (px, py) = (even(next(), 28) - 6.0, even(next(), 20) - 6.0);
+            cmds.push(quad(
+                px,
+                py,
+                t.width() as f32,
+                t.height() as f32,
+                0xFFFF_FFFF,
+                SCREEN,
+                Some(t),
+            ));
+        }
+        let list = DisplayList::from_cmds(&cmds);
+        let full = crate::core::renderer::software::rasterize(&list, W, H);
+        let shown = whole_half_frame(&list);
+        for hy in 0..H / 2 {
+            for hx in 0..W / 2 {
+                assert_eq!(
+                    shown[(hy * W / 2 + hx) as usize] & 0x00FF_FFFF,
+                    full[((2 * hy + 1) * W + 2 * hx + 1) as usize] & 0x00FF_FFFF,
+                    "round {round} pixel {hx}, {hy}"
+                );
+            }
+        }
+    }
+}
+
+/// Pushes a command to `full`, and the same with every coordinate halved
+/// by hand to `half` (`clip` on even coordinates).
+fn both(
+    full: &mut Vec<DrawCmd>,
+    half: &mut Vec<DrawCmd>,
+    verts: Vec<Vertex>,
+    clip: Rect,
+    tex: Option<&TextureRef>,
+) {
+    let halved = verts
+        .iter()
+        .map(|v| Vertex {
+            pos: Vec2::new(v.pos.x / 2.0, v.pos.y / 2.0),
+            ..*v
+        })
+        .collect();
+    full.push(bounded(verts, clip, tex));
+    let hclip = Rect::new(clip.x / 2, clip.y / 2, clip.w / 2, clip.h / 2);
+    half.push(bounded(halved, hclip, tex));
+}
+
+/// `even(n, m)`: an even coordinate below `2 m`.
+fn even(n: u32, m: u32) -> f32 {
+    (2 * (n % m)) as f32
+}
+
+/// The review's F7: the video key's alpha in a half-size frame is the
+/// 1080p frame's at (2x + 1, 2y + 1), with the key and translucent layers
+/// over it on even coordinates.
+#[test]
+fn the_half_size_video_key_is_the_full_frame_s_at_the_sample_points() {
+    let mut x = 0xBEEFu32;
+    let mut next = move || {
+        x ^= x << 13;
+        x ^= x >> 17;
+        x ^= x << 5;
+        x
+    };
+    for round in 0..10 {
+        let mut cmds = vec![solid(0.0, 0.0, W as f32, H as f32, 0x2030_40FF, SCREEN)];
+        let (kx, ky) = (even(next(), 16), even(next(), 12));
+        let (kw, kh) = (4.0 + even(next(), 14), 4.0 + even(next(), 10));
+        cmds.push(solid(kx, ky, kw, kh, 0x0000_00FF, SCREEN));
+        let key = cmds.len() - 1;
+        for _ in 0..3 {
+            let (px, py) = (even(next(), 28) - 4.0, even(next(), 20) - 4.0);
+            let (w, h) = (2.0 + even(next(), 16), 2.0 + even(next(), 12));
+            cmds.push(solid(px, py, w, h, next() | 0x20, SCREEN));
+        }
+        let mut list = DisplayList::from_cmds(&cmds);
+        list.video_key = Some(VideoKey {
+            cmd: key,
+            white: 0xFFFF_FFFF,
+        });
+        let mut b = SoftwareBackend::new(W, H, Box::new(NoSurface));
+        b.render_list(&list, &DisplayList::new(), true);
+        let full = b.frame().to_vec();
+        let shown = whole_half_frame(&list);
+        for hy in 0..H / 2 {
+            for hx in 0..W / 2 {
+                assert_eq!(
+                    shown[(hy * W / 2 + hx) as usize],
+                    full[((2 * hy + 1) * W + 2 * hx + 1) as usize],
+                    "round {round} pixel {hx}, {hy}"
+                );
+            }
+        }
+    }
+}
+
+/// The review's F7: a half-size frame changing two areas far apart is
+/// repainted and presented as both (the surface copies only the
+/// rectangles it is given, as the framebuffer does).
+#[test]
+fn half_frames_present_every_changed_area() {
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    let bands = |i: u32| {
+        DisplayList::from_cmds(&[
+            solid(0.0, 0.0, W as f32, H as f32, 0x2040_60FF, SCREEN),
+            solid(0.0, 0.0, 24.0, H as f32, 0x1000_00FF | (i << 16), SCREEN),
+            solid(40.0, 0.0, 24.0, H as f32, 0x0010_00FF | (i << 24), SCREEN),
+        ])
+    };
+    let mut prev = DisplayList::new();
+    for i in 0..8 {
+        let list = bands(i * 17);
+        b.render_list(&list, &prev, false);
+        if i >= 1 {
+            let shown = screen.shown.borrow();
+            assert!(shown.half_on_display, "frame {i}");
+            assert_eq!(shown.half, halved_frame(&list), "frame {i}");
+        }
+        prev = list;
+    }
+}
+
+/// The full-size frame after a motion is a whole repaint, not the commands
+/// appended past the common prefix drawn over the frame (`appended`): the
+/// frame still holds the frame from before the motion (`frame_is_prev`
+/// cleared by every half-size frame shown). A popup opening on the frame
+/// that ends the motion shows over the slide's final state.
+#[test]
+fn the_full_size_frame_after_a_motion_is_not_drawn_over() {
+    use crate::core::renderer::software::appended;
+
+    let screen = Screen::new(true, true);
+    let mut b = backend(&screen);
+    appended::TEST_MIN_PIXELS.set(Some(1));
+    let mut prev = DisplayList::new();
+    play(
+        &mut b,
+        &mut prev,
+        (0..4).map(|i| slide(-30.0 + 10.0 * i as f32)),
+    );
+    assert_eq!(b.half_frames_shown(), (3, true));
+    // the motion stops (calm frames), then a popup is appended
+    for _ in 1..CALM {
+        play(&mut b, &mut prev, [slide(0.0)]);
+    }
+    let mut cmds = slide_cmds(0.0);
+    cmds.push(solid(10.0, 10.0, 20.0, 12.0, 0xFFFF_FF80, SCREEN));
+    let next = DisplayList::from_cmds(&cmds);
+    let over = b.test_over;
+    play(&mut b, &mut prev, [next]);
+    assert!(!b.half_frames_shown().1);
+    let want = crate::core::renderer::software::rasterize(&prev, W, H);
+    assert!(
+        b.frame() == want.as_slice(),
+        "the frame drawn over a stale one"
+    );
+    assert_eq!(b.test_over, over);
+    let shown = screen.shown.borrow();
+    assert!(!shown.half_on_display);
+    assert!(shown.full == want, "the frame presented");
+    assert_eq!(shown.full_dirty.last(), Some(&SCREEN));
+    drop(shown);
+    // and the next frame draws the popup's change over the frame again
+    let mut cmds = slide_cmds(0.0);
+    cmds.push(solid(10.0, 10.0, 20.0, 12.0, 0xFFFF_FF80, SCREEN));
+    cmds.push(solid(14.0, 14.0, 6.0, 4.0, 0x0000_00FF, SCREEN));
+    play(&mut b, &mut prev, [DisplayList::from_cmds(&cmds)]);
+    assert!(b.test_over > over);
+    assert!(b.frame() == crate::core::renderer::software::rasterize(&prev, W, H).as_slice());
+    appended::TEST_MIN_PIXELS.set(None);
+}
