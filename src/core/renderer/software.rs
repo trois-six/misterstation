@@ -25,6 +25,7 @@ use crate::core::math::Vec2;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 
+mod flat;
 mod gradient;
 mod layer_cache;
 mod linear;
@@ -565,7 +566,9 @@ fn repaint(
         // a later command covers the cached layers
         Base::Copy(_) => {}
     }
-    for (i, (cmd, verts)) in list.iter().enumerate().skip(first) {
+    let cmds = list.cmds();
+    let mut i = first;
+    while i < cmds.len() {
         if let Some((n, start)) = capture
             && i == n
         {
@@ -573,34 +576,56 @@ fn repaint(
             out.cleared += save_base(t, &mut pending, dirty, cache);
             capture = None;
         }
+        let cmd = &cmds[i];
         let clip = cmd.clip.intersect(&dirty);
-        if !clip.is_empty() && !cmd.bounds.intersect(&clip).is_empty() {
-            if !pending.is_empty() {
-                #[cfg(feature = "perf-stats")]
-                let tm = timer_start();
-                out.cleared += match layer(cmd, verts, dirty) {
-                    // draws nothing there (an adjacent system's background
-                    // seen through its clip): the next command decides
-                    Layer::Empty => 0,
-                    Layer::Opaque(covered) => pending.cover(t, covered),
-                    Layer::Other => pending.clear_in(t, cmd.bounds.intersect(&clip)),
-                };
-                #[cfg(feature = "perf-stats")]
-                timer_end(tm, Timer::Clear);
+        if clip.is_empty() || cmd.bounds.intersect(&clip).is_empty() {
+            i += 1;
+            continue;
+        }
+        // stacked flat layers, drawn a row at a time (not past the cache's
+        // save point): what each one clears or covers first is the same
+        // before all of them as before each one (a pixel still pending was
+        // drawn by none of the layers before it)
+        let end = capture.map_or(cmds.len(), |(n, _)| n);
+        if let Some(len) = flat::run(list, i, end, dirty, &mut cols.flat) {
+            for cmd in &cmds[i..i + len] {
+                let clip = cmd.clip.intersect(&dirty);
+                let r = cmd.bounds.intersect(&clip);
+                if !clip.is_empty() && !r.is_empty() {
+                    out.cleared += settle(&mut pending, t, cmd, list.verts(cmd), dirty, clip);
+                    out.drawn += (r.w as u64) * (r.h as u64);
+                }
             }
-            let r = cmd.bounds.intersect(&clip);
-            out.drawn += (r.w as u64) * (r.h as u64);
             #[cfg(feature = "perf-stats")]
             let tm = timer_start();
-            draw(t, clip, cmd, verts, cols);
+            flat::draw(t, &mut cols.flat);
             #[cfg(feature = "perf-stats")]
             {
                 if perf_stats::dumping() {
-                    dump_cmd(cmd, verts, clip, tm);
+                    for cmd in &cmds[i..i + len] {
+                        dump_cmd(cmd, list.verts(cmd), cmd.clip.intersect(&dirty), tm);
+                    }
                 }
                 timer_end(tm, DRAW_PATH.get());
             }
+            i += len;
+            continue;
         }
+        let verts = list.verts(cmd);
+        out.cleared += settle(&mut pending, t, cmd, verts, dirty, clip);
+        let r = cmd.bounds.intersect(&clip);
+        out.drawn += (r.w as u64) * (r.h as u64);
+        #[cfg(feature = "perf-stats")]
+        let tm = timer_start();
+        draw(t, clip, cmd, verts, cols);
+        #[cfg(feature = "perf-stats")]
+        {
+            if perf_stats::dumping() {
+                dump_cmd(cmd, verts, clip, tm);
+            }
+            timer_end(tm, DRAW_PATH.get());
+        }
+        i += 1;
     }
     if let Some((_, start)) = capture {
         // every command is a cached layer
@@ -614,6 +639,35 @@ fn repaint(
     #[cfg(feature = "perf-stats")]
     timer_end(tm, Timer::Clear);
     out
+}
+
+/// What [`repaint`] does to the pixels no command drew yet before `cmd`
+/// (with vertices `verts`) draws over `dirty`, inside `clip`: those it may
+/// read are cleared, those it writes without reading are no longer
+/// pending. Returns the pixels cleared.
+fn settle(
+    pending: &mut Pending,
+    t: &mut Target<'_>,
+    cmd: &ListCmd,
+    verts: &[Vertex],
+    dirty: Rect,
+    clip: Rect,
+) -> u64 {
+    if pending.is_empty() {
+        return 0;
+    }
+    #[cfg(feature = "perf-stats")]
+    let tm = timer_start();
+    let cleared = match layer(cmd, verts, dirty) {
+        // draws nothing there (an adjacent system's background seen
+        // through its clip): the next command decides
+        Layer::Empty => 0,
+        Layer::Opaque(covered) => pending.cover(t, covered),
+        Layer::Other => pending.clear_in(t, cmd.bounds.intersect(&clip)),
+    };
+    #[cfg(feature = "perf-stats")]
+    timer_end(tm, Timer::Clear);
+    cleared
 }
 
 /// The last of the first `below` commands of `list` that writes every
@@ -1267,8 +1321,20 @@ fn diff_rects(
 
 fn fill(t: &mut Target<'_>, r: Rect, color: u32) {
     for y in r.y..r.y + r.h {
-        t.row(y)[r.x as usize..(r.x + r.w) as usize].fill(color);
+        fill_pixels(&mut t.row(y)[r.x as usize..(r.x + r.w) as usize], color);
     }
+}
+
+/// `pixels.fill(color)`, eight pixels per store pair: on ARMv7 `fill`
+/// stores one pixel at a time (about 3.5 instructions per pixel under
+/// qemu-arm, 1.7 this way: `bench_flat_and_appended`).
+#[inline]
+fn fill_pixels(pixels: &mut [u32], color: u32) {
+    let (chunks, rest) = pixels.as_chunks_mut::<8>();
+    for c in chunks {
+        *c = [color; 8];
+    }
+    rest.fill(color);
 }
 
 /// The pixels a repaint draws into: rows `top..` of the frame (all of it,
@@ -2198,6 +2264,9 @@ struct Columns {
     spans: Vec<(u32, u32, u32)>,
     /// `GL_LINEAR` RGBA quads with NEON ([`linear`]).
     linear: linear::Linear,
+    /// The stacked flat layers drawn row by row ([`flat`]): fixed-size,
+    /// no allocation.
+    flat: flat::Scratch,
 }
 
 impl Columns {
@@ -6066,5 +6135,145 @@ mod tests {
                 println!("  layer {i}: {:.3} -> {:.3} ms", t[0], t[1]);
             }
         }
+    }
+
+    /// A texture of one color (`white.png` and the like), clamped or not.
+    fn uniform_texture(rng: &mut Rng) -> TextureRef {
+        let (tw, th) = (1 + rng.below(8), 1 + rng.below(8));
+        let any = rng.below(256);
+        let alpha = rng.pick(&[255u32, 255, 0, any]);
+        let [b, g, r, _] = rng.next().to_le_bytes();
+        let data: Vec<u8> = (0..tw * th).flat_map(|_| [r, g, b, alpha as u8]).collect();
+        Texture::new(
+            TextureType::Rgba,
+            rng.below(2) == 0,
+            rng.below(4) == 0,
+            tw,
+            th,
+            Some(&data),
+        )
+    }
+
+    /// A layer flat over its rows, most of the time: a solid color or a
+    /// vertical gradient (the top corners alike, the bottom ones alike),
+    /// untextured or over a texture of one color, often covering most of
+    /// the screen, with opaque, transparent and translucent colors and
+    /// any blend factors; sometimes a texture of several colors or four
+    /// different corners (not flat).
+    fn random_flat(rng: &mut Rng, w: i32, h: i32) -> DrawCmd {
+        let mut cmd = random_quad(rng, w, h);
+        if rng.below(2) == 0 {
+            // most of the screen, or a band of it
+            let (x0, x1) = match rng.below(3) {
+                0 => (
+                    rng.coord(-3.0, 4.0),
+                    rng.coord(w as f32 - 4.0, w as f32 + 3.0),
+                ),
+                _ => (rng.coord(-3.0, w as f32), rng.coord(0.0, w as f32 + 3.0)),
+            };
+            let (y0, y1) = (rng.coord(-3.0, h as f32), rng.coord(0.0, h as f32 + 3.0));
+            for (v, (x, y)) in cmd
+                .verts
+                .iter_mut()
+                .zip([(x0, y0), (x0, y1), (x1, y0), (x1, y1)])
+            {
+                v.pos = Vec2::new(x, y);
+            }
+        }
+        match rng.below(8) {
+            0..=3 => cmd.texture = None,
+            4..=6 => cmd.texture = Some(uniform_texture(rng)),
+            // (several colors: not flat)
+            _ => {}
+        }
+        cmd.tex_version = cmd.texture.as_ref().map_or(0, |t| t.version());
+        let color = |rng: &mut Rng| match rng.below(5) {
+            0 => rng.next() | 0xFF,
+            1 => rng.next() & !0xFF,
+            2 => 0xFFFF_FFFF,
+            _ => rng.next(),
+        };
+        let (a, b) = (color(rng), color(rng));
+        let cols = match rng.below(8) {
+            0..=3 => [a; 4],
+            4..=6 => [a, b, a, b],
+            _ => [a, b, color(rng), color(rng)],
+        };
+        for (v, c) in cmd.verts.iter_mut().zip(cols) {
+            v.col = c;
+        }
+        if rng.below(3) != 0 {
+            (cmd.src, cmd.dst) = (Blend::SrcAlpha, Blend::OneMinusSrcAlpha);
+        }
+        cmd.bounds = random_bounds(&cmd);
+        cmd
+    }
+
+    /// Stacks of flat layers (solid colors, vertical gradients, textures
+    /// of one color; opaque, translucent and transparent; any blend
+    /// factors; clipped; other layers between them) repainted over any
+    /// area, a row at a time (`flat`), give the pixels of the layers drawn
+    /// one after the other.
+    #[test]
+    fn flat_runs_draw_what_the_layers_draw() {
+        let (w, h) = (61, 47);
+        let mut rng = Rng(0xF1A7_1A7E);
+        let mut cols = Columns::default();
+        flat::COUNTS.set([0; 4]);
+        for i in 0..4000 {
+            let mut cmds = Vec::new();
+            if rng.below(3) == 0 {
+                cmds.push(random_bounded_quad(&mut rng, w, h));
+            }
+            for _ in 0..1 + rng.below(2 * flat::MAX_LAYERS as u32) {
+                if rng.below(10) == 0 {
+                    cmds.push(random_bounded_quad(&mut rng, w, h));
+                } else {
+                    cmds.push(random_flat(&mut rng, w, h));
+                }
+            }
+            let list = DisplayList::from_cmds(&cmds);
+            let expected = rasterize(&list, w, h);
+            let area = if rng.below(2) == 0 {
+                Rect::new(0, 0, w, h)
+            } else {
+                let (x, y) = (rng.below(w as u32) as i32, rng.below(h as u32) as i32);
+                Rect::new(
+                    x,
+                    y,
+                    1 + rng.below((w - x) as u32) as i32,
+                    1 + rng.below((h - y) as u32) as i32,
+                )
+            };
+            let mut frame: Vec<u32> = (0..w * h).map(|_| rng.next() | 0xFF00_0000).collect();
+            prepare_list(&list, area);
+            repaint(
+                &mut Target::new(&mut frame, w),
+                &list,
+                area,
+                &mut cols,
+                Base::Draw,
+                &mut [],
+            );
+            for py in area.y..area.y + area.h {
+                for px in area.x..area.x + area.w {
+                    let k = (py * w + px) as usize;
+                    assert_eq!(
+                        frame[k],
+                        expected[k],
+                        "list {i}, pixel ({px}, {py}) of {area:?}: {:#?}",
+                        cmds.iter()
+                            .map(|c| (c.bounds, c.clip, c.src, c.dst, &c.verts))
+                            .collect::<Vec<_>>()
+                    );
+                }
+            }
+        }
+        // (runs are drawn, with opaque bottoms, tables and layers in turn)
+        let [runs, fills, tables, in_turn] = flat::COUNTS.get();
+        assert!(runs > 1500, "{runs}");
+        assert!(fills > 10_000, "{fills}");
+        assert!(tables > 200, "{tables}");
+        assert!(in_turn > 1000, "{in_turn}");
     }
 }
