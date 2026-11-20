@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T19:26:19Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T20:56:17Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1543,7 +1543,11 @@ the same pixels bit for bit.
   as `SolidBlend` for one layer). What each layer clears first (the
   pixels no command drew yet) is cleared before the run: a pixel still
   pending was drawn by none of the layers before. Runs under 8 K pixels
-  are drawn layer by layer.
+  are drawn layer by layer. The probe is cheap when nothing qualifies:
+  the candidates' bounds are summed before any quad is set up, and a
+  rejected probe tells `repaint` where the next run may start (none
+  starts on the commands it already looked at, their layers being a
+  part of the rejected run's), so each command is classified once.
 - **Textured column gradients** (`software/gradient.rs`). An image with
   `color`, `colorEnd` and ES's `gradientType` `vertical` (ES's names are
   swapped: its "vertical" gradient changes from left to right) over a
@@ -1552,7 +1556,11 @@ the same pixels bit for bit.
   pixel column has one color (the row's left and right colors are the
   corners'), so the rows are those of the flat-colored nearest and
   `GL_LINEAR` loops with a tint per column (`mul255_channel` of each
-  byte, as `modulate`) instead of one per quad.
+  byte, as `modulate`) instead of one per quad. The `GL_LINEAR` rows use
+  the byte-wise loop: the NEON loop ("`GL_LINEAR` with NEON") takes one
+  tint per quad in its last pass, and a pass with a tint per column is
+  left until a screen shows these bars to matter
+  ([follow-ups](follow-ups.md)).
 - **Commands appended over the frame** (`software/appended.rs`). When a
   menu, a popup, a message box or the on-screen keyboard opens over a
   view, the list goes from `[view][help]` to `[view][menu][help]`, and
@@ -1569,27 +1577,44 @@ the same pixels bit for bit.
   the parts outside them (drawn over the frame) and the parts inside
   (replayed, and planned with the layer cache as before): where the old
   help bar or a closing menu drew, the rectangle is replayed. Parts
-  under 4 K pixels are replayed with the rest. The frame's alpha byte
+  under 4 K pixels are replayed with the rest; nothing is walked when
+  the new list has no command past the prefix or the repaint is under
+  4 K pixels (a list scroll, a cursor). The frame's alpha byte
   (the video key) is rewritten over the key in every dirty rectangle
   and 255 elsewhere as long as the key keeps its area: a frame whose key
-  changes is replayed.
+  changes is replayed. All of it rests on the frame holding the previous
+  list drawn at full size: `SoftwareBackend::frame_is_prev`, set by every
+  `render_list`, is cleared by a path that shows a frame drawn elsewhere
+  (P1080-6's half-size motion frames), and the next frame is then
+  repainted whole.
 
 Tests: `flat_runs_draw_what_the_layers_draw` (4,000 random stacks of
 solid colors, gradients and one-color textures, any alpha and blend
 factors, clipped, with other layers between them, repainted over random
 areas against the layers drawn one after the other; fills, tables and
-layers in turn all taken), `gradients_draw_what_the_general_loop_draws`
-(which covers the column gradients),
+layers in turn all taken),
+`flat_runs_under_the_threshold_are_drawn_layer_by_layer` (the production
+threshold on a larger screen: runs taken and given up),
+`flat_runs_over_the_frame_keep_what_the_layers_keep` (runs drawn over a
+frame of random alpha bytes, as `Base::Over` does under a video key,
+against the layers drawn without clearing, alpha byte included),
+`gradients_draw_what_the_general_loop_draws` (which asserts it reaches
+the column gradients, nearest and `GL_LINEAR`),
 `appended_commands_are_drawn_over_the_frame` (600 frames, three band
 and thread set-ups, the layer cache forced or not: popups opening over a
-view with or without a dimmed screen, closing, moving, fading, the help
-bar and a clock above them changing or not, the view changing under
-them, forced repaints, every frame against the whole list drawn over
-black), `appended_commands_keep_the_video_key_alpha` (a popup over a
-video key, against a full repaint, the alpha byte included), and the
-existing dirty-rectangle and layer cache tests, whose random frames now
-take these paths too. Each was checked to fail with the code it covers
-broken.
+view with or without a dimmed screen, closing, moving, fading, their
+layers clipped to the screen, the popup or a part of it, the help bar
+and a clock above them changing or not, the view changing under them,
+forced repaints, every frame against the whole list drawn over black),
+`small_repaints_are_not_split` (the same with the production threshold:
+parts drawn over the frame and frames too small to split),
+`a_frame_drawn_elsewhere_is_not_drawn_over` (`frame_is_prev` cleared,
+then a popup appended to a list the frame does not hold),
+`appended_commands_keep_the_video_key_alpha` (a popup over a video key,
+against a full repaint, the alpha byte included), and the existing
+dirty-rectangle and layer cache tests, whose random frames take these
+paths too (the thresholds lowered on the test's thread). Each was
+checked to fail with the code it covers broken.
 
 Measured with `bench_flat_and_appended` at 1920x1080: ARMv7 instructions
 under qemu-arm (one frame, `BENCH_N=1` minus `BENCH_N=0`) and the PC's
@@ -1610,8 +1635,11 @@ pixel against 2.2 for the NEON source-over blend, so stacks of
 source-over layers are drawn layer by layer, a row at a time: as many
 instructions (4 % more, the rows' set-up), the gain being the memory
 traffic the instruction counts do not show (the second layer on reads
-the row from L1 instead of L2); to be measured on the board. Tables pay
-for other blend factors. The opaque fills store eight pixels per store
+the row from L1 instead of L2); to be measured on the board in the final
+measurement pass (`bench_flat_and_appended`, scenes `two` and `four`):
+with no gain there, the runs are limited to stacks that use a fill or a
+table, the others drawn layer by layer ([follow-ups](follow-ups.md)).
+Tables pay for other blend factors. The opaque fills store eight pixels per store
 pair (`fill_pixels`, also the clears of the dirty rectangles: `fill`
 stores one pixel at a time on ARMv7, 3.5 instructions per pixel against
 1.7).

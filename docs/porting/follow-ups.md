@@ -4,7 +4,7 @@ title: Open porting follow-ups
 description: Known gaps between MiSTerStation and EmulationStation or Batocera left open by the porting waves, each with its planned fix.
 tags: [porting, backlog, deviations]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T16:43:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T20:56:17Z }
 sources:
   - id: core-theme
     resource: /porting/core-theme.md
@@ -52,6 +52,8 @@ sources:
 | Game descriptions kept as plain text: 12.2 MB of metadata values at the heap's peak with 20,010 games (ES: std::map of strings) | store long values compressed behind an API that returns an owned or guarded string, measured on real scraped text (not the fixture's lorem) |
 | Collection entries are whole FileData copies of their game (about 4 MB with "all games" on 20,010 games), built on the main thread (ES: CollectionFileData built at start-up on the main thread) | a lighter entry type pointing at its source game, and per-system preparation in the loader threads if the remaining main-thread cost (inserts, sort: ~72 M instructions) matters on the board |
 | Static screens and screensavers still wake 60 times per second, frame elision only skips the drawing (ES renders and swaps at 60 Hz) | demand-driven frames: each component reports its next deadline and the loop blocks in wait_input until the earliest one |
+| Software renderer, flat runs of translucent layers only (P1080-3; see the [backend notes](backend-native.md), "Flat layers, column gradients and appended commands"): drawn a row at a time for the L1 cache, 4 % more ARM instructions than layer by layer (qemu-arm), the gain unmeasured | final measurement pass: `bench_flat_and_appended` scenes `two` and `four` on the DE10-Nano; with no gain there, limit the runs to stacks that use a fill or a table (draw the others layer by layer) |
+| Software renderer, column gradients filtered with `GL_LINEAR` use the byte-wise loop, not P1080-2's NEON one (its last pass takes one tint per quad) | a NEON pass with a tint per column, kept only if measured faster on the DE10-Nano, when a screen shows these bars to matter |
 | `scripts/fix-tr-imports.py` one-shot companion of `wrap-tr.py` | fold into `wrap-tr.py` or drop both once the translation migration is final |
 | `docs/porting/mister.md` "44 tests" count is stale | recount or drop the number |
 | JSON control characters: `multi_disk` writes `\u0008`/`\u000c`, the web API `\b`/`\f`, both lower-case `\u00xx`; RapidJSON (Batocera) writes `\b`, `\f` and upper-case `\u00XX` | align both writers on RapidJSON's escapes, then share `services::json::push_string` (F-X-12) |
