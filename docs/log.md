@@ -1,5 +1,8 @@
 # Directory Update Log
 
+## 2026-11-20
+* **Update**: [backend notes](porting/backend-native.md) "`GL_LINEAR` with NEON" (P1080-2): RGBA quads filtered from 16-texel windows with table lookups, planar filtered rows, the interpolation between the rows, tint and blend in one NEON pass, the columns' set-ups kept for eight quads; the safe versions measured first on the DE10-Nano, `bench_linear` before and after (2.0-2.4x); the destination preloaded in the NEON blends (`over`, `over_const` on a band's rows: 12.6 to 8.4 and 10.4 to 5.6 ns per pixel); the cache of filtered quads not done, with why; [architecture](ARCHITECTURE.md) "Unsafe policy": the windows' reach checked once per row.
+
 ## 2026-11-18
 * **Update**: [development guide](development.md) "Tests and global state" and "Test helpers": `write_by_child` (formerly `write_program`) also writes the files an inotify watch sees (`CORENAME`, `Volume.dat`), a `flock` is released by unlocking before the close; [updater notes](porting/mister-system-update.md) "Concurrency": the run lock unlocks before its close.
 * **Update**: [development guide](development.md) "Tests and global state" and "Test helpers": a port that must refuse connections is `test_support::refused_port()` (bound without `listen`, held by the test), and an `IN_CLOSE_WRITE` is waited for (a forked child's copy of the descriptor delays it).

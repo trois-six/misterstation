@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T16:43:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T18:11:10Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -1354,6 +1354,148 @@ from 70 to about 25-30 ms. To be measured on the board (see the
 [follow-ups](follow-ups.md)). Memory: none (the bounds and constants on
 the stack; the horizontal gradient's row in the existing texel row
 buffer).
+
+### `GL_LINEAR` with NEON
+
+The 1080p study (P1080-2) found `GL_LINEAR` the largest single cost
+of the heavy themes on the DE10-Nano: 75-125 ns per pixel in their
+carousel frames against 14 for the nearest image loop (art-book-next's
+seven 454x1080 arts stretched to 502x1080, carbon-batocera's overlays).
+`software/linear.rs` draws the same pixels, bit for bit, with NEON on
+ARMv7 (`cfg(neon_asm)`); other targets keep the interleaved loop of
+`rect_spans`, which LLVM vectorizes there.
+
+- **Windows instead of a gather.** A footprint below two texels per
+  pixel (every `GL_LINEAR` quad but the font atlases) never spans more
+  than 16 texels over eight pixel columns. Per quad, each group of eight
+  columns gets a window (`simd::Window`: the first of 16 texels, both
+  taps of each column as offsets in it, the 8-bit weights). Along a
+  texel row, the NEON loop loads the 16 texels split into channels
+  (`vld4.8`), picks each tap with a table lookup (`vtbl.8`) and
+  interpolates as `lerp_channel` (`vshll`, `vmlal`, `vmlsl`, high
+  bytes): eight columns in about 30 instructions, instead of two loads
+  and two stores per column and the interleaved bytes' passes. Groups
+  whose taps don't fit (a tiled texture wrapping inside the group) are
+  filtered one by one from their taps; a texture narrower than 16
+  texels is read from a padded copy of its row.
+- **Planar rows, one pass per pixel row.** The filtered rows are kept
+  planar (eight blue bytes, eight green, eight red, eight alpha), as the
+  second kernel (`simd::lerp_tint_over`) reads them: the interpolation
+  between the rows, the tint and the blend over the frame in one pass,
+  the destination preloaded ahead (`pld`), instead of three passes over
+  screen-wide buffers (interpolate, copy to pixels, blend) that did not
+  fit the 32 KB L1 cache together.
+- **Kept set-ups.** The columns' taps (a float computation per column,
+  `Quad::u_linear`) are kept for the last eight quads, keyed by what
+  they depend on (pixel columns, the terms of `u_linear`, the level's
+  width and wrapping): the bands of a repaint draw the same quads again
+  (25 rows each at 1920), and so do the next frames while a quad stays.
+- **Memory:** per drawing thread, the windows of up to eight quads (4
+  bytes per pixel column: 61 KB at 1920) and two planar rows (15 KB),
+  allocated by the first `GL_LINEAR` quad and kept with the other
+  column buffers.
+
+**Exactness.** Each kernel is tested against its scalar twin
+(`filter_windows_is_filter_window_scalar`,
+`lerp_tint_over_is_lerp_tint_over_scalar`, under qemu-arm with
+`scripts/test-arm.sh`), each twin against the interleaved loop's
+arithmetic (`filter_window_scalar_is_lerp_texel`,
+`lerp_tint_over_scalar_is_lerp_modulate_over`), and the whole loop
+against the general loop: `linear_spans_draw_what_the_general_loop_draws`
+and `smooth_spans_draw_what_the_general_loop_draws` draw each random quad
+with both `GL_LINEAR` loops (the scalar twins off ARM), and
+`bands_and_kept_setups_draw_what_the_general_loop_draws` draws twelve
+quads band by band, twice (kept set-ups, evicted ones).
+
+**Safe versions first.** Measured on the DE10-Nano before writing the
+assembly (a stand-alone copy of the loops, 960x540 quads drawn in bands
+of 25 rows, one thread, ns per pixel, every variant's frame checked
+equal to the interleaved loop's):
+
+| Case | Interleaved (before) | Safe, chunked | Safe, packed | Safe, planar | NEON |
+|---|---|---|---|---|---|
+| mag 1.00, opaque | 58.3 | 59.9 | 64.4 | 106.4 | 31.5 |
+| mag 1.50, translucent, tinted | 53.9 | 53.7 | 56.2 | 165.2 | 29.2 |
+| mag 6.00, opaque | 35.3 | 33.3 | 34.0 | 52.2 | 20.6 |
+| min 1.20, opaque | 65.2 | 68.1 | 72.9 | 121.7 | 35.3 |
+| min 1.67, translucent, tinted | 89.7 | 92.7 | 99.4 | 235.6 | 47.5 |
+
+"Safe, chunked" filters and blends 64 pixels at a time through
+L1-sized buffers (the interleaved arithmetic, the NEON blend);
+"packed" interpolates the two taps as `lerp_texel` per column; "planar"
+is the planar layout in Rust (LLVM does not vectorize its byte
+transposes on ARMv7). None is faster than the interleaved loop: what
+costs is the gather (30 ns per column of a filtered texel row in
+Rust, 11 with the table lookups) and the separate passes (22 ns per
+pixel between the rows, tint and blend, 12.7 in one NEON pass). The
+first NEON version, without `pld` nor interleaved instruction chains,
+took 45.2 ns per pixel at 1.0: the in-order Cortex-A9 stalls on each
+result it waits for.
+
+**Measured** (`bench_linear`, DE10-Nano, 2026-11-20: 960x540 quads
+drawn in bands of 25 rows of a 1920-pixel frame through `draw`, one
+thread, ns per pixel; "before" is the interleaved loop, still in the
+binary for the other targets):
+
+| Case | Opaque, white: before | after | Translucent, tinted: before | after |
+|---|---|---|---|---|
+| Batocera, magnified 1.0 (sub-pixel offset) | 57.1 | 24.9 (2.3x) | 63.9 | 27.4 (2.3x) |
+| Batocera, magnified 1.1 | 55.5 | 23.8 (2.3x) | 62.4 | 26.3 (2.4x) |
+| Batocera, magnified 1.5 | 48.6 | 21.4 (2.3x) | 54.9 | 23.8 (2.3x) |
+| Batocera, magnified 6 | 35.4 | 15.9 (2.2x) | 40.5 | 18.3 (2.2x) |
+| ES, minified 1.2 | 65.1 | 28.8 (2.3x) | 72.1 | 31.2 (2.3x) |
+| ES, minified 1.67 | 82.9 | 37.6 (2.2x) | 90.3 | 39.9 (2.3x) |
+
+What remains per pixel: the pass between the rows, tint and blend
+(12.7 ns, 15.1 tinted: about the NEON blend's own cost on rows in the
+L2 cache), plus 11-15 ns per texel row filtered (one per pixel row at
+1.0, 1.7 at 1.67, a sixth at 6). Two threads: not measured here (on
+2026-11-20 the core's 1080p scanout took 21-24 % of the memory
+bandwidth of two-thread passes on the board). Estimated with the same ratio
+(2.3) for the board's 1080p carousel frames (P1080-2 targeted 25-30 ns
+per pixel): art-book-next's 1.74 M pixels of `GL_LINEAR` from 214 to
+about 95 ms of CPU per frame (both threads), carbon-batocera's from 304
+to about 130 ms; to be confirmed by the next board pass at 1080p.
+
+**Preloading in the blends.** The same measurements showed the NEON
+blends waiting on the L2 cache: `over` cost 7.8 ns per pixel on a row
+in the L1 cache (`bench_over`'s 914 pixels) but 12.6 over a band's rows
+(25 rows of 1920 pixels, 192 KB: in the L2 cache, as the bands keep
+them), `over_const` 10.4. A `pld` of the destination three iterations
+ahead (192 bytes) in their loops, as in the new kernel, brings them to
+8.4 and 5.6 ns per pixel (`bench_over`, band rows; the L1 row
+unchanged at 7.8): every image, translucent fill and glyph run drawn
+by the spans pays the blend. With it, the interleaved `GL_LINEAR` loop
+measures 54.4 / 61.7 (magnified 1.0), 45.3 / 52.1 (1.5), 31.8 / 37.3
+(6), 62.3 / 69.7 (minified 1.2) and 80.1 / 87.5 ns per pixel (1.67),
+the NEON one the same as above (its kernel already preloads): 2.0-2.3x.
+
+**A cache of filtered quads: not done.** The plan's second part kept the
+filtered texels of `GL_LINEAR` quads at their drawn size (4 bytes per
+pixel), to draw a quad that comes back unchanged (or moved by whole
+pixels, ES's rounded positions) with the blend alone. With the loop
+above, a hit would save 7-31 ns per pixel (the blend of a kept row
+costs 8.4 ns in a band, `bench_over`), but only where repaints draw an
+unchanged `GL_LINEAR` quad again, which the frame already avoids:
+
+- a still screen draws nothing (dirty rectangles), and the layers
+  under an animation are kept by the layer cache (a list scrolling over
+  a Batocera background, a menu opening over a view);
+- the large `GL_LINEAR` quads of the heavy carousels move with the
+  slide at sub-pixel positions (Batocera's rendering does not round
+  them: art-book-next's arts, carbon-batocera's 1280x720 overlay and
+  853x480 background are the system's extras), so their phase changes
+  every frame and no kept copy matches;
+- what is left is a `GL_LINEAR` quad drawn unchanged over something that
+  moves under it (an overlay over a playing video or a scrolling
+  image), at up to 8.3 MB for a full screen at 1080p (as much as the
+  layer cache), built on one thread or with a second synchronization
+  between the bands.
+
+Until a measured screen shows such a quad, the memory and the
+complexity are not worth it; the 1080p sweep's frame dumps
+(`MISTERSTATION_PERF_DUMP`) would show it as the same `ImageLinear`
+command repainted frame after frame.
 
 ### Video key (MiSTer compositor)
 
