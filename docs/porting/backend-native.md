@@ -648,7 +648,8 @@ all of that out of the pixel loop:
 | RGBA texture minified between one and two texels per pixel (`GL_LINEAR`, see below), flat color, source-over | the two texel columns and the weight of each pixel column once per quad; per pixel row its two texel rows filtered along the row into two row buffers (kept for the next pixel row when it blends the same rows or starts at the lower one: texels gathered, then interpolated byte-wise in one vectorized pass), then one vectorized pass interpolating between them and applying the tint; then `over` |
 | Vertical gradient (`gradientType`: top corners alike, bottom corners alike) | each row is flat: bands of rows of the same color drawn as flat quads by the rows above (`gradient_spans`, see "Rotated quads and gradients") |
 | Horizontal gradient, source-over, untextured or over one texel | the row of sources computed once, blended over every row (`gradient_spans`) |
-| Anything else (four different corners, textured horizontal gradients, textured quads with other blend factors) | `rect_general` |
+| Horizontal gradient, source-over, over an RGBA texture | the nearest and `GL_LINEAR` loops above with a tint per pixel column (`gradient::columns`, see "Flat layers, column gradients and appended commands") |
+| Anything else (four different corners, horizontal gradients over alpha textures, textured quads with other blend factors) | `rect_general` |
 
 Shared by all of them:
 
@@ -1511,6 +1512,119 @@ Until a measured screen shows such a quad, the memory and the
 complexity are not worth it; the 1080p sweep's frame dumps
 (`MISTERSTATION_PERF_DUMP`) would show it as the same `ImageLinear`
 command repainted frame after frame.
+
+### Flat layers, column gradients and appended commands (1080p)
+
+The 1920x1080 study (plan items P1080-3 and P1080-4) found three kinds
+of work a frame did again for nothing; each is now drawn otherwise, with
+the same pixels bit for bit.
+
+- **Stacked flat layers** (`software/flat.rs`). knulli's system view
+  stacks an opaque color, a gradient color mask over half the screen, a
+  translucent color and a transparent one over the whole screen: each a
+  read-modify-write pass over up to the whole frame. A command is *flat
+  over its rows* when it is a single axis-aligned quad, untextured or
+  sampling one texel (`uniform_texel`), whose top corners are alike and
+  bottom corners alike: each row blends one constant source, and
+  `blend` of a constant source reads only the same channel of the
+  destination. `repaint` hands a run of two such commands or more
+  (`flat::run`, at most 8, not past the layer cache's save point; the
+  commands drawing nothing there are part of it) to `flat::draw`, which
+  draws them a row at a time, every layer over a row before the next
+  row, so that the row stays in the L1 cache. Over each span of a row
+  covered by the same layers: when one of them writes a value that does
+  not depend on the pixel (an opaque color blended source-over), the
+  span is a fill of that color with the layers above it blended once
+  (`blend` on one pixel); otherwise each layer's kernel runs in turn
+  (`over_const`), or, where that costs more than a lookup per channel
+  (eight source-over layers, or other blend factors) and the
+  table is used again on the next rows, a table per channel of the
+  stacked `blend`s of the 256 values (the same calls in the same order,
+  as `SolidBlend` for one layer). What each layer clears first (the
+  pixels no command drew yet) is cleared before the run: a pixel still
+  pending was drawn by none of the layers before. Runs under 8 K pixels
+  are drawn layer by layer.
+- **Textured column gradients** (`software/gradient.rs`). An image with
+  `color`, `colorEnd` and ES's `gradientType` `vertical` (ES's names are
+  swapped: its "vertical" gradient changes from left to right) over a
+  texture of several colors stayed on the general loop
+  (carbon-batocera's top bar, `General 334K` per 1080p frame). Each
+  pixel column has one color (the row's left and right colors are the
+  corners'), so the rows are those of the flat-colored nearest and
+  `GL_LINEAR` loops with a tint per column (`mul255_channel` of each
+  byte, as `modulate`) instead of one per quad.
+- **Commands appended over the frame** (`software/appended.rs`). When a
+  menu, a popup, a message box or the on-screen keyboard opens over a
+  view, the list goes from `[view][help]` to `[view][menu][help]`, and
+  each dirty rectangle was cleared and the whole list replayed: the
+  view's layers under the menu drawn again, before the menu over them
+  (the layer cache starts on the second frame). The frame holds the
+  previous list drawn; where none of its commands past the prefix shared
+  with the new list drew (their bounds within their clip, what the dirty
+  rectangles already rely on), it holds what the prefix draws, so the
+  new list's other commands are drawn over those pixels without
+  clearing (`Base::Over`). `appended::split` gathers the bounds of the
+  old commands past the prefix into at most 8 rectangles (stopping when
+  they cover every dirty rectangle), and cuts each dirty rectangle into
+  the parts outside them (drawn over the frame) and the parts inside
+  (replayed, and planned with the layer cache as before): where the old
+  help bar or a closing menu drew, the rectangle is replayed. Parts
+  under 4 K pixels are replayed with the rest. The frame's alpha byte
+  (the video key) is rewritten over the key in every dirty rectangle
+  and 255 elsewhere as long as the key keeps its area: a frame whose key
+  changes is replayed.
+
+Tests: `flat_runs_draw_what_the_layers_draw` (4,000 random stacks of
+solid colors, gradients and one-color textures, any alpha and blend
+factors, clipped, with other layers between them, repainted over random
+areas against the layers drawn one after the other; fills, tables and
+layers in turn all taken), `gradients_draw_what_the_general_loop_draws`
+(which covers the column gradients),
+`appended_commands_are_drawn_over_the_frame` (600 frames, three band
+and thread set-ups, the layer cache forced or not: popups opening over a
+view with or without a dimmed screen, closing, moving, fading, the help
+bar and a clock above them changing or not, the view changing under
+them, forced repaints, every frame against the whole list drawn over
+black), `appended_commands_keep_the_video_key_alpha` (a popup over a
+video key, against a full repaint, the alpha byte included), and the
+existing dirty-rectangle and layer cache tests, whose random frames now
+take these paths too. Each was checked to fail with the code it covers
+broken.
+
+Measured with `bench_flat_and_appended` at 1920x1080: ARMv7 instructions
+under qemu-arm (one frame, `BENCH_N=1` minus `BENCH_N=0`) and the PC's
+time (x86, loaded machine: indicative only). "Before" draws the layers
+one after the other (the general loop for the column gradient; the dirty
+rectangle replayed for the menu).
+
+| Scene | ARMv7 before | ARMv7 after | PC before | PC after |
+|---|---|---|---|---|
+| knulli's flat layers (an opaque fill, a gradient mask over half the screen, a translucent and a transparent full-screen color) | 13.2 M | 3.8 M | 16.5 ms | 1.2 ms |
+| two translucent full-screen colors over a tiled image | 14.3 M | 14.8 M | 25.3 ms | 21.8 ms |
+| four translucent full-screen colors over a tiled image | 23.3 M | 24.3 M | 41.9 ms | 30.9 ms |
+| carbon-batocera's top bar, a gradient over a 1280x720 image on 1920x174 (`GL_LINEAR`, then nearest) | 215.9 M | 64.2 M | 24.9 + 12.5 ms | 8.7 + 3.2 ms |
+| a menu box with 8 translucent rows opening over carbon's system view (scaled to 1080p) | 18.8 M | 6.4 M | 7.8 ms | 0.35 ms |
+
+On ARMv7 a table lookup per channel costs about 15 instructions per
+pixel against 2.2 for the NEON source-over blend, so stacks of
+source-over layers are drawn layer by layer, a row at a time: as many
+instructions (4 % more, the rows' set-up), the gain being the memory
+traffic the instruction counts do not show (the second layer on reads
+the row from L1 instead of L2); to be measured on the board. Tables pay
+for other blend factors. The opaque fills store eight pixels per store
+pair (`fill_pixels`, also the clears of the dirty rectangles: `fill`
+stores one pixel at a time on ARMv7, 3.5 instructions per pixel against
+1.7).
+
+The draw path allocates nothing per frame:
+`animated_frames_allocate_nothing` (feature `perf-stats`, run alone)
+renders 60 frames of the benchmark scenes through the renderer, the view
+moving and a box appended every third frame, without an allocation (the
+allocations per carousel frame the 2026-11-16 review could not
+attribute are outside the renderer).
+
+Memory: none on the heap (the runs' layers and 4 tables, 3.5 KB, in each
+thread's `Columns`; the split on the stack).
 
 ### Video key (MiSTer compositor)
 
