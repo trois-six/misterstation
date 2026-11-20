@@ -305,6 +305,41 @@ const RUNNERS: &[Runner] = &[
     ),
     runner(b"time", b"fo", &[b"--format", b"--output"], 0),
     runner(b"gamemoderun", b"", &[], 0),
+    runner(
+        b"xvfb-run",
+        b"efnpsw",
+        &[
+            b"--error-file",
+            b"--auth-file",
+            b"--server-num",
+            b"--xauth-protocol",
+            b"--server-args",
+            b"--wait",
+        ],
+        0,
+    ),
+    runner(
+        b"dbus-run-session",
+        b"",
+        &[b"--config-file", b"--dbus-daemon"],
+        0,
+    ),
+    runner(
+        b"unshare",
+        b"GRSw",
+        &[
+            b"--setgid",
+            b"--root",
+            b"--setuid",
+            b"--wd",
+            b"--map-user",
+            b"--map-group",
+        ],
+        0,
+    ),
+    runner(b"fakeroot", b"bfils", &[b"--lib", b"--faked"], 0),
+    // (its options are `--name=value`)
+    runner(b"firejail", b"", &[], 0),
     runner(b"prime-run", b"", &[], 0),
     // (the next word names a script)
     runner(b"source", b"", &[], 0),
@@ -395,11 +430,18 @@ struct Script {
 }
 
 impl Script {
-    fn new(depth: u8, seen: bool, taint: &HashMap<Vec<u8>, Vec<usize>>, recognized: bool) -> Self {
+    fn new(
+        depth: u8,
+        seen: bool,
+        taint: &HashMap<Vec<u8>, Vec<usize>>,
+        recognized: bool,
+        redefined: bool,
+    ) -> Self {
         Self {
             reader: Box::new(TemplateReader {
                 depth,
                 seen: seen && recognized,
+                redefined,
                 // (the variables of a script the template has a shell read
                 // are the template's)
                 taint: if recognized {
@@ -736,6 +778,12 @@ pub(super) struct TemplateReader {
     literals: HashMap<Vec<u8>, Vec<u8>>,
     /// From here on the shells may read the template differently.
     drift: Option<Refusal>,
+    /// The template defines a function or an alias, or changes how a
+    /// command name is found (`hash`, `enable`): `dirname` may not be
+    /// the program.
+    redefined: bool,
+    /// A command's name ended, no argument after it yet (`NAME ()`).
+    name_alone: bool,
     /// The here-documents whose body starts at the next line.
     pending: Vec<HereDoc>,
     /// The places waiting for the byte after them, and those whose tail
@@ -758,6 +806,8 @@ impl Default for TemplateReader {
             taint: HashMap::new(),
             literals: HashMap::new(),
             drift: None,
+            redefined: false,
+            name_alone: false,
             pending: Vec::new(),
             awaiting: Vec::new(),
             tails: Vec::new(),
@@ -1024,7 +1074,7 @@ impl TemplateReader {
         list.prev = 0;
         list.opened = false;
         list.here = false;
-        Self::start_word(list, depth, self.seen, &self.taint);
+        Self::start_word(list, depth, self.seen, &self.taint, self.redefined);
         let beyond = list.word.beyond || list.beyond;
         let word = &mut list.word;
         word.pasted |= pasted_operand;
@@ -1162,7 +1212,13 @@ impl TemplateReader {
 
     /// A word of `list` starts: it will be read again (by the shell the
     /// template names when the last word was its `-c`).
-    fn start_word(list: &mut List, depth: u8, seen: bool, taint: &HashMap<Vec<u8>, Vec<usize>>) {
+    fn start_word(
+        list: &mut List,
+        depth: u8,
+        seen: bool,
+        taint: &HashMap<Vec<u8>, Vec<usize>>,
+        redefined: bool,
+    ) {
         if list.word.started {
             return;
         }
@@ -1175,7 +1231,7 @@ impl TemplateReader {
             list.word.beyond = recognized && seen;
             return;
         }
-        list.word.reparse = Some(Script::new(depth + 1, seen, taint, recognized));
+        list.word.reparse = Some(Script::new(depth + 1, seen, taint, recognized, redefined));
     }
 
     /// Feeds the scripts reading the current word again with a byte.
@@ -1200,7 +1256,7 @@ impl TemplateReader {
     fn mark_expansion_fed(&mut self, unknown: bool, feed: bool) {
         let depth = self.depth;
         if let Some(list) = Self::top_list_in(&mut self.frames) {
-            Self::start_word(list, depth, self.seen, &self.taint);
+            Self::start_word(list, depth, self.seen, &self.taint, self.redefined);
             let word = &mut list.word;
             word.value_at.get_or_insert(word.text.len());
             word.expansion = true;
@@ -1263,10 +1319,10 @@ impl TemplateReader {
         let in_brace = self.in_brace_word();
         if let Some(list) = Self::top_list_in(&mut self.frames) {
             if in_brace {
-                Self::start_word(list, depth, self.seen, &self.taint);
+                Self::start_word(list, depth, self.seen, &self.taint, self.redefined);
                 return;
             }
-            Self::start_word(list, depth, self.seen, &self.taint);
+            Self::start_word(list, depth, self.seen, &self.taint, self.redefined);
             list.word.text.push(b);
             Self::feed(list, b);
             // `su --command=...`: the script is the rest of the word
@@ -1275,7 +1331,13 @@ impl TemplateReader {
                 && list.word.text == b"--command="
             {
                 if depth < DEPTH {
-                    list.word.reparse = Some(Script::new(depth + 1, self.seen, &self.taint, true));
+                    list.word.reparse = Some(Script::new(
+                        depth + 1,
+                        self.seen,
+                        &self.taint,
+                        true,
+                        self.redefined,
+                    ));
                 } else {
                     list.word.beyond = self.seen;
                 }
@@ -1287,7 +1349,7 @@ impl TemplateReader {
     fn word_quoted(&mut self) {
         let depth = self.depth;
         if let Some(list) = Self::top_list_in(&mut self.frames) {
-            Self::start_word(list, depth, self.seen, &self.taint);
+            Self::start_word(list, depth, self.seen, &self.taint, self.redefined);
             list.word.quoted = true;
         }
     }
@@ -1918,6 +1980,14 @@ impl TemplateReader {
                     });
                     return;
                 }
+                // `NAME ()` / `NAME()`: a function's definition
+                let defines = self.name_alone
+                    || matches!(self.frames.last(), Some(Frame::List(list))
+                        if list.command_pos
+                            && list.word.started
+                            && !list.word.text.is_empty()
+                            && !assignment_prefix(&list.word.text));
+                self.redefined |= defines;
                 self.end_command();
                 if let Some(Frame::List(list)) = self.frames.last_mut() {
                     list.parens += 1;
@@ -1962,7 +2032,7 @@ impl TemplateReader {
             }
             b'\\' => self.escaped = true,
             b'$' => {
-                Self::start_word(list, depth, self.seen, &self.taint);
+                Self::start_word(list, depth, self.seen, &self.taint, self.redefined);
                 self.dollar = true;
             }
             b'#' if !list.word.started => {
@@ -1973,7 +2043,7 @@ impl TemplateReader {
                 self.frames.push(Frame::Comment);
             }
             b'{' => {
-                Self::start_word(list, depth, self.seen, &self.taint);
+                Self::start_word(list, depth, self.seen, &self.taint, self.redefined);
                 list.word.brace = true;
                 self.word_byte(b);
             }
@@ -1990,6 +2060,7 @@ impl TemplateReader {
     /// The end of a word of the innermost list: its checks.
     fn end_word(&mut self) {
         self.end_dollar_name();
+        let redefined = self.redefined;
         let Some(list) = self.top_list() else {
             return;
         };
@@ -1997,6 +2068,10 @@ impl TemplateReader {
         if !word.started {
             return;
         }
+        self.name_alone = false;
+        let Some(list) = self.top_list() else {
+            return;
+        };
         let command = list.command;
         let target = std::mem::take(&mut list.target);
         let has_value = word.value_at.is_some();
@@ -2011,7 +2086,7 @@ impl TemplateReader {
                 && text.is_empty()
                 && word.refs.is_empty()
                 && !word.unknown;
-            let restriction = if word.pasted && operand && !target {
+            let restriction = if word.pasted && operand && !target && !redefined {
                 Some(Restriction::HarmlessDirectory(
                     "a directory dirname gives a script read again",
                 ))
@@ -2235,7 +2310,13 @@ impl TemplateReader {
                             _ => ScriptKind::Other,
                         });
                         if self.depth < DEPTH {
-                            let script = Script::new(self.depth + 1, self.seen, &self.taint, true);
+                            let script = Script::new(
+                                self.depth + 1,
+                                self.seen,
+                                &self.taint,
+                                true,
+                                self.redefined,
+                            );
                             let list = self.top_list().expect("a list");
                             list.script = Some(script);
                         } else {
@@ -2252,6 +2333,12 @@ impl TemplateReader {
                     }
                 }
                 self.check_shell(&text, false, false);
+                // (a definition, or a command found elsewhere: `dirname`
+                // may not be the program any more)
+                self.name_alone = true;
+                if matches!(&base[..], b"function" | b"alias" | b"hash" | b"enable") {
+                    self.redefined = true;
+                }
             }
         }
         for (occurrences, restriction) in restrictions {
@@ -2286,6 +2373,13 @@ impl TemplateReader {
                 } else {
                     ScriptSlot::None
                 };
+                // (`busybox env`, `busybox timeout 5`: the applet runs the
+                // program its arguments name)
+                if !has_value && let Some(runner) = RunnerState::named(text) {
+                    list.runner = Some(runner);
+                    list.rereads = runner.runner().name == b"watch";
+                    return;
+                }
             }
             ScriptSlot::Options | ScriptSlot::UserOptions => {
                 if std::mem::take(&mut list.skip_next) {
@@ -2327,13 +2421,19 @@ impl TemplateReader {
         if option {
             if text == b"--" {
                 state.options_done = true;
-            } else if runner.name == b"env" && matches!(text, b"-S" | b"--split-string") {
+            } else if runner.name == b"env" && text == b"--split-string" {
                 state.split_next = true;
             } else if runner.name == b"env"
                 && let Some(rest) = text
                     .strip_prefix(b"--split-string=")
-                    .or_else(|| text.strip_prefix(b"-S"))
+                    .or_else(|| env_split_string(text))
             {
+                if rest.is_empty() {
+                    // (`-S`, `-iS`: the next word)
+                    state.split_next = true;
+                    list.runner = Some(state);
+                    return;
+                }
                 list.runner = Some(state);
                 let split = Argument {
                     text: rest,
@@ -2478,6 +2578,8 @@ impl TemplateReader {
             map,
             recognized,
         } = script;
+        // (a definition in a script the template's shell runs: `eval`)
+        self.redefined |= recognized && reader.redefined;
         let inner = reader.finish();
         for (outer, i) in map {
             let Some(found) = inner.get(i) else {
@@ -2513,6 +2615,7 @@ impl TemplateReader {
     /// a newline, a parenthesis...).
     fn end_command(&mut self) {
         self.end_word();
+        self.name_alone = false;
         let Some(list) = self.top_list() else {
             return;
         };
@@ -2724,13 +2827,31 @@ impl TemplateReader {
     }
 }
 
-/// The word is `$SHELL` (`"$SHELL"`, `${SHELL:-sh}`) alone: a shell.
+/// The word is `$SHELL` or `$BASH` (`"$SHELL"`, `${SHELL:-sh}`) alone: a
+/// shell.
 fn shell_variable(text: &[u8], has_value: bool, occurrences: &[usize], refs: &[Vec<u8>]) -> bool {
     has_value
         && text.is_empty()
         && occurrences.is_empty()
         && !refs.is_empty()
-        && refs.iter().all(|r| r == b"SHELL")
+        && refs.iter().all(|r| r == b"SHELL" || r == b"BASH")
+}
+
+/// `env`'s short option cluster holding `-S` (`-S`, `-iS`, `-vS'sh -c'`):
+/// the text after it (empty: the next word), unless an option taking an
+/// argument comes first in the cluster (`-uS`: `S` is `-u`'s).
+fn env_split_string(text: &[u8]) -> Option<&[u8]> {
+    if !text.starts_with(b"-") || text.starts_with(b"--") {
+        return None;
+    }
+    for (i, &c) in text.iter().enumerate().skip(1) {
+        match c {
+            b'S' => return Some(&text[i + 1..]),
+            b'u' | b'C' => return None,
+            _ => {}
+        }
+    }
+    None
 }
 
 /// `NAME=` or `NAME+=` starts `text`.
@@ -3077,6 +3198,20 @@ mod tests {
             "${SHELL:-sh} -c \"emu %P%\"",
             "nice $SHELL -c \"emu %P%\"",
             "/usr/bin/time -f %e nice sh -c \"emu %P%\"",
+            // (round 11: `env`'s clusters, busybox's applets, more runners)
+            "env -iS 'sh -c' \"emu %P%\"",
+            "env -vS'sh -c' \"emu %P%\"",
+            "env -uS sh -c \"emu %P%\"",
+            "busybox env sh -c \"emu %P%\"",
+            "busybox timeout 5 sh -c \"emu %P%\"",
+            "busybox nohup busybox sh -c \"emu %P%\"",
+            "xvfb-run -a sh -c \"emu %P%\"",
+            "xvfb-run -s '-screen 0 1x1x8' sh -c \"emu %P%\"",
+            "dbus-run-session -- sh -c \"emu %P%\"",
+            "unshare -r sh -c \"emu %P%\"",
+            "fakeroot sh -c \"emu %P%\"",
+            "firejail --quiet sh -c \"emu %P%\"",
+            "$BASH -c \"emu %P%\"",
         ] {
             assert_eq!(levels(template), script, "{template:?}");
         }
@@ -3193,6 +3328,23 @@ mod tests {
         assert_eq!(
             kinds("sh -c \"argl $(dirname %P% %P%)\""),
             [vec!["directory"], vec!["harmless"]]
+        );
+        // (round 11: a template defining a function or an alias, or
+        // changing how a name is found: `dirname` may not be the program)
+        for template in [
+            "dirname() { echo \"$1\"; }; sh -c \"argl $(dirname %P%)\"",
+            "dirname () { echo \"$1\"; }\nsh -c \"argl $(dirname %P%)\"",
+            "function dirname { echo $1; }; bash -c \"argl $(dirname %P%)\"",
+            "alias dirname=echo\nsh -c \"argl $(dirname %P%)\"",
+            "command() { echo \"$2\"; }; sh -c \"argl $(command dirname %P%)\"",
+            "eval 'dirname() { echo \"$1\"; }'; sh -c \"argl $(dirname %P%)\"",
+            "hash -p /bin/echo dirname; sh -c \"argl $(dirname %P%)\"",
+        ] {
+            assert_eq!(kinds(template), [vec!["harmless"]], "{template:?}");
+        }
+        assert_eq!(
+            kinds("A=(x y); sh -c \"argl $(dirname %P%)\""),
+            [vec!["directory"]]
         );
         // (an argument, not read again: unrestricted)
         assert!(kinds("argl \"$(dirname %P%)\"")[0].is_empty());
