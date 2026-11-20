@@ -573,6 +573,24 @@ fn empty_source_has_no_events() {
     assert_eq!(src.joystick_axis(0, 0), 0);
 }
 
+/// `SDL_EVDEV_Init`: the console's keymap is chosen (and the console
+/// muted) when the source starts with keyboards, before any key event.
+#[test]
+fn the_console_is_opened_when_the_source_starts() {
+    let (_dir, src) = empty_source();
+    assert!(matches!(src.text_keymap, TextKeymap::Us));
+    let dir = tempfile::tempdir().unwrap();
+    let src = EvdevEventSource::new(EvdevOptions {
+        input_dir: dir.path().to_path_buf(),
+        sys_class_input: dir.path().join("sys"),
+        keyboards: false,
+        pointer_area: None,
+        ignored_names: Vec::new(),
+        console: None,
+    });
+    assert!(matches!(src.text_keymap, TextKeymap::NotOpened));
+}
+
 #[test]
 fn non_input_files_are_ignored_on_hotplug() {
     let (dir, mut src) = empty_source();
