@@ -491,11 +491,12 @@ reports are honored.
   kernel's `fb_var_to_videomode`[^linux-modedb]), or 60 Hz when the driver
   gives no pixel clock (MiSTer_fb[^mister-fb]).
 - **Console.** With a screen owner (MiSTer's `FbOwner`), the backend
-  leaves the console alone (`fb_pages::console_managed`): the owner holds
-  it in `KD_GRAPHICS`, and a second writer restoring, when the display
-  closes, the mode it saw when it opened could set `KD_TEXT` while the
-  owner has two pages on (a kernel oops), or `KD_GRAPHICS` on the VT of
-  Main's Scripts. Otherwise the tty (`/dev/tty`, `/dev/tty0` or `/dev/console`, the
+  takes the console only while the owner holds none (`takes_console`)
+  and gives it back only while the owner still holds none
+  (`gives_console_back`): the owner holds it in `KD_GRAPHICS`, and a
+  second writer restoring, when the display closes, the mode it saw when
+  it opened could set `KD_TEXT` while the owner has two pages on (a
+  kernel oops), or `KD_GRAPHICS` on the VT of Main's Scripts. Otherwise the tty (`/dev/tty`, `/dev/tty0` or `/dev/console`, the
   first that accepts `KDGETMODE`) is switched to `KD_GRAPHICS` and the
   cursor is hidden with `ESC[?25l`. Both are restored on drop. A killed
   process can't restore them.

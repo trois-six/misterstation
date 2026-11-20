@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:56:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T18:16:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -286,13 +286,19 @@ backend and the panic hook:
    (`fb_pages::fits_console`), the console stays in `KD_GRAPHICS` (also
    in `Drop`, where the guard is forgotten) and the record stays for a
    later release.
-3. With a screen owner, the display backend takes no console guard of its
-   own (`fb_pages::console_managed`): it restored, when the display
-   closed, the mode it saw when it opened. After a first acquisition
-   that failed (the display opened with the VT in `KD_TEXT`) and a later
-   one doubling the mode while the display stayed open, that was
-   `KD_TEXT` at 2160 rows; with `SIGUSR1` from Main's Scripts it put
-   `KD_GRAPHICS` on tty2. The owner's guard alone sets the VT's mode.
+3. With a screen owner (set where the display platform gets one,
+   `PlatformState::new`), the display backend takes a console guard of
+   its own only while the owner holds none (a first acquisition that
+   failed: fbcon would draw over the UI), and that guard gives the
+   console back only while the owner still holds none
+   (`fbdev::takes_console`, `gives_console_back`). Its guard restored,
+   when the display closed, the mode it saw when it opened: after a first
+   acquisition that failed (the display opened with the VT in `KD_TEXT`)
+   and a later one doubling the mode while the display stayed open, that
+   was `KD_TEXT` at 2160 rows; with `SIGUSR1` from Main's Scripts it put
+   `KD_GRAPHICS` on tty2. A console taken while one is held and two pages
+   are on keeps the first in graphics mode. While Main's mode could not
+   be written back, the display lays out at Main's size.
 4. The doubled mode only where the display uses it: `VSync` on (the
    flips are blank-synced; `FbConfig::two_pages`), an output the core
    measured, Main's `8888 1` layout, not direct video (an INI that
@@ -313,9 +319,15 @@ backend and the panic hook:
    turns the two pages off in the compositor (the UI follows Main's
    framebuffer) and writes Main's mode back; the screen shows Main's
    framebuffer, cleared, while the command runs, instead of the last
-   frame. After it (`after_command`) the doubled mode is written again
-   if the VT is (again) in `KD_GRAPHICS`, without a new acquisition:
-   nothing blocks. The game's `game-start` and `game-end` event scripts
+   frame. After it (`after_command`) the doubled mode is written again,
+   without a new acquisition (nothing blocks), only if the held VT is
+   still the active one (fbcon redraws the *active* VT on a mode change,
+   whatever the mode of ours: a command that gave its VT back to text and
+   switched VTs would otherwise oops), is (again) in `KD_GRAPHICS`,
+   nobody wrote the driver's mode meanwhile (`res_count`) and the driver
+   still has Main's mode as left; otherwise one page, and the next poll
+   takes the screen again. The held VT is checked to be the active one
+   before every doubled-mode write. The game's `game-start` and `game-end` event scripts
    run inside that window.
 7. The table is cleared whenever the screen is released (Main's F12
    included: the core ignores the table while the framebuffer is hidden,
@@ -786,7 +798,12 @@ leaving the console alone is checked by a unit test), a menu background
 * Two UI pages: the copy still runs after the drawing, on the main
   thread (13 ms of a 1080p carousel frame); copying each band right after
   it is drawn, on both threads (P1080-1's second half), is not done.
-  Frames of 20-30 ms now alternate one and two refreshes (P1080-5, even
+  On F12 Main draws its menu background (into its buffer 1, under page
+  1) before it hides the framebuffer: until the status block says it is
+  hidden (and one frame of status lag), a frame or two of ours can still
+  be copied over the picture, until Main draws it again (cosmetic; a
+  possible mitigation: going to page 0 on seeing F12 on our own
+  keyboard). Frames of 20-30 ms now alternate one and two refreshes (P1080-5, even
   pacing). Event scripts outside a launch (`scripting::fire_event`) and
   API-system commands run while two pages are on: a child program that
   sets `KD_TEXT` itself (an SDL or fbdev program) would make fbcon draw
