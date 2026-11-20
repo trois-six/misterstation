@@ -4,7 +4,7 @@ title: Main program and screensaver (main.cpp, SystemScreenSaver)
 description: How ES's main.cpp (command line, startup, main loop, shutdown) and SystemScreenSaver map to es_main.rs and system_screen_saver.rs, with the platform relaunch design, the frame pacing, the frame elision and the MiSTer screen ownership in the main loop, the ES bugs fixed, preserved quirks and deliberate differences.
 tags: [porting, es-app, main, command-line, main-loop, frame-pacing, performance, power-saver, screensaver, platform, mister]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T13:17:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:10:00Z }
 sources:
   - { id: es-main, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/main.cpp, title: main.cpp }
   - { id: es-screensaver, resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-app/src/SystemScreenSaver.cpp, title: SystemScreenSaver.cpp }
@@ -337,8 +337,8 @@ owner. `SharedPlatform(Rc<RefCell<PlatformState>>)` is registered with
 
 | `launchGame` step | `SharedPlatform` |
 |---|---|
-| after `InputManager::deinit` + `Window::deinit` | `release(events, for_core)`: drops the shut-down event source, `renderer::deinit()` (window destroyed, `SDL_Quit`); for a MiSTer core also `FbOwner::release_for_core()` |
-| before `Window::init` | `reacquire(for_core)`: for a core `FbOwner::acquire()` first (the device it returns is used), then a new platform: `renderer::init` and the event source returned for `InputManager::init` |
+| after `InputManager::deinit` + `Window::deinit` | `release(events, for_core)`: drops the shut-down event source, `renderer::deinit()` (window destroyed, `SDL_Quit`); for a MiSTer core also `FbOwner::release_for_core()`, for another command `ScreenOwner::before_command()` (MiSTer: one framebuffer page while it runs) |
+| before `Window::init` | `reacquire(for_core)`: for a core `FbOwner::acquire()` first (the device it returns is used), for another command `ScreenOwner::after_command()` (MiSTer: the two pages again), then a new platform: `renderer::init` and the event source returned for `InputManager::init` |
 
 A display that cannot be reopened returns no event source: `Window::init`
 then fails, as ES ignores its result there.

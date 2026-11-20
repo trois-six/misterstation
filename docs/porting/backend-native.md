@@ -381,7 +381,10 @@ The desktop window forwards both to its evdev joysticks on Linux.
 
 `geometry_for` applies `Renderer::createWindow`'s rules:[^es-renderer]
 
-- A window size of 0 means the framebuffer mode (`xres` × `yres`).
+- A window size of 0 means the framebuffer mode (`xres` × `yres`); with
+  two UI pages on MiSTer's menu core, the mode has twice the rows and the
+  visible size is one page (`compositor::page_mode`, see "Display
+  behavior").
 - A screen size of 0 means the window size.
 - An out-of-range `ScreenRotate` is kept, like ES: `renderer::swap_buffers`
   then hands the backend an empty frame, so the screen stays black (ES
@@ -445,7 +448,24 @@ reports are honored.
   then paced by the timer.
   MiSTer_fb implements the call with its vsync interrupt (50 ms timeout,
   `ETIMEDOUT` without the interrupt, which turns vsync off)[^mister-fb].
-  There is no double buffering.
+  There is no double buffering, except on MiSTer's menu core (below).
+- **Two pages on MiSTer's menu core** (P1080-1). When the framebuffer
+  owner doubled the rows of `MiSTer_fb`'s mode, the backend maps both
+  pages (all of `smem_len`, write-combined), clears both, and hands the
+  compositor their physical base (`compositor::use_pages`). Each present
+  goes to the page the core does not show (`PageFlip`): it waits for a
+  blank only while the core still reads that page (its applied sequence
+  has not reached the table that moved the UI off it), copies this
+  frame's rectangles and the previous frame's (merged by the renderer's
+  `DirtyRects`: no pixel copied twice; the whole frame into a page never
+  written or two frames behind), and asks the compositor to show that
+  page in the table written at the end of the frame. Such a present is
+  synced. A core that applies no table within three blanks gets the
+  frames on page 0 with the usual wait until it applies one again. VSync
+  off, a layout the explicit UI layer cannot read (not `Copy32`), or a
+  failed 16.6 MB mapping (then one page is mapped) keep one page, logged.
+  Design, kernel rules and board measurements: the
+  [compositor notes](mister-fpga.md), "Two UI pages".
 - **A wait that does not wait.** The Raspberry Pi's vc4 DRM framebuffer
   accepts `FBIO_WAITFORVSYNC` but returns at once (about 6 µs a call):
   the presents counted as synced, the pacing timer was skipped, and

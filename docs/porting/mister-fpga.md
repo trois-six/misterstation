@@ -1,10 +1,10 @@
 ---
 type: Porting Notes
 title: "MiSTer FPGA compositor (src/app/mister/compositor)"
-description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board test and the theme sweep with the core found.
-tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer]
+description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
+tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T13:17:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:15:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -14,6 +14,8 @@ sources:
   - { id: main-video, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/video.cpp", title: "Main_MiSTer video.cpp (video_cmd fb_cmd1 window, video_fb_enable)" }
   - { id: sweep, resource: ../es-reference.md, title: "Reference comparison, theme sweep (MiSTer pass, FPGA core pass)" }
   - { id: swscale, resource: "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz", title: "FFmpeg 9.0.2 libswscale (default YUV to RGB matrix)" }
+  - { id: mister-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb.c, the MiSTer framebuffer driver (mode parameter, mmap of smem_len)" }
+  - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/menu.cpp", title: "Main_MiSTer menu.cpp (F1, F9, F12, the Scripts menu's VT switch)" }
 ---
 
 # MiSTer FPGA compositor
@@ -35,14 +37,14 @@ pixels as before (see [Free when unused](#free-when-unused)).
 | File | Role |
 |---|---|
 | `compositor/abi.rs` | Port of `model/mst_abi.h` (addresses, offsets, bits, limits) and of the formulas of `model/mst_ref.c` MiSTerStation needs: descriptor packing (`mst_desc_pack` / `unpack`), `mst_scale_centered` / `mst_scale_nearest`, the three colour matrices, and the per-pixel formulas (blend, bilinear, YUV to RGB, source indices) the tests use[^model] |
-| `compositor/mod.rs` | Detection, the descriptor writer (sequence lock), the UI layer, the release |
+| `compositor/mod.rs` | Detection, the descriptor writer (sequence lock), the UI layer and its two pages (`page_mode`, `use_pages`, `page_applied`, `show_page`), the release, the crash path and the stale table |
 | `menu_core.rs` | The core's automatic load: its file, the decision after each probe, `load_core` and the wait for Main's restart, the failed-file record |
-| `framebuffer.rs` | `FbOwner::acquire`: shows the framebuffer, probes, and takes the screen again after a load |
+| `framebuffer.rs` | `FbOwner::acquire`: shows the framebuffer, probes, and takes the screen again after a load; `Hold`: the console in `KD_GRAPHICS` and the two-page mode, given back in the safe order |
 | `compositor/video.rs` | The video layer: the ring of buffers, Main's window, the mapping of the video's quad to output pixels, what the player and the decoder call, the end-of-frame table |
 | `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
 | `core/renderer/software.rs` | the key's second pass and the alpha it leaves in the frame's top byte |
-| `core/backend/fbdev.rs` | `Blitter::passes_alpha`; tells the compositor where the screen is in the framebuffer |
+| `core/backend/fbdev.rs` | `Blitter::passes_alpha`; tells the compositor where the screen is in the framebuffer; `PageFlip`: which page each frame goes to and what it copies there |
 | `core/video/decoder.rs`, `ffmpeg_sys.rs`, `ffmpeg_shim.c` | the 4:2:0 planes copied into the compositor's buffers |
 | `core/video/ffmpeg.rs`, `core/components/video_component.rs` | the player's choice between the layer and the texture; `draw_picture_key` |
 
@@ -90,8 +92,9 @@ framebuffer's size (step 4). Together they:
 
 `compositor::release` clears `ENABLE` through the sequence lock and drops
 the compositor: before a core is loaded (`release_for_core`), when Main's
-menu loaded a core (`FbEvent::CoreRunning`), and at exit (`shutdown`,
-before F12). The decoder threads may still hold the mapping until their
+menu loaded a core (`FbEvent::CoreRunning`), when Main hides the
+framebuffer (F12, `FbEvent::Hidden`), before a command that is not a core
+runs with two UI pages, and at exit (`shutdown`, before F12). The decoder threads may still hold the mapping until their
 sessions end; they write nothing once it is released.
 
 ## Loading the core
@@ -200,6 +203,143 @@ While a video shows in the video layer, `FMT` becomes `PARGB8888`
 (premultiplied): every pixel outside the video's key has alpha 255
 (the software renderer writes `0xFF` in the top byte), which that format
 shows unchanged.
+
+## Two UI pages (P1080-1)
+
+With one page, every frame was copied into the framebuffer the core
+scans out, after a wait for the vertical blank (racing the beam): at
+1920x1080 the wait and the copy took 13 ms each of a carousel frame, on
+the main thread. With the menu core, the UI now has two pages, and the
+core flips between them at its frame start through the table.
+
+**The second page.** `MiSTer_fb`'s `mode` parameter sets `smem_len =
+stride * height` with no limit, and its `mmap` maps `smem_start ..
++smem_len` write-combined[^mister-fb]. After `fb_cmd1` set Main's mode
+(`8888 1 1920 1080 7680`), the framebuffer owner writes the same mode
+with twice the rows (`8888 1 1920 2160 7680`): a 16.6 MB mapping whose
+page 0 is Main's framebuffer (`0x22001000`) and page 1 follows it
+(`0x227EA000`, inside the regions of ABI 1.2[^abi]). Main's registers
+(`UIO_SET_FBUF`, the table's `LFB_GUARD`) still say 1920x1080; the fbdev
+backend draws at that visible size (`compositor::page_mode`), not at the
+driver's `yres`.
+
+**The UI layer** reads the page last drawn from an explicit base, without
+`FOLLOW_LFB`: Main's window as `video_cmd`'s `fb_cmd1` computes it (the
+largest integer scale, centred[^main-video]), `step = (src << 16) / dst`
+and `offs = step / 2` (the core's default nearest placement, the model's
+`lfb_window`[^model]), `XRGB8888` without the red/blue swap (Main's `8888
+1`), the premultiplied format while a video shows through, as before.
+That is what `FOLLOW_LFB` with `dst_size` 0 shows; the tests compare the
+layer with the model's `scale_nearest` for Main's windows.
+
+**A frame** (`fbdev::PageFlip`): drawn as before into the renderer's
+cached frame; then copied into the page the core does not show, with the
+rectangles this frame and the previous one changed (that page last got
+the frame before; a page never written since the mapping, or two frames
+behind, gets the whole frame); the table moves the UI there at the end of
+the frame (`frame_end`, one sequence with the video layer's changes). The
+copy waits only while the core still reads that page: when the status
+block's applied sequence has not reached the table that moved the UI off
+it (`page_applied`), i.e. only when the previous frame was published less
+than a refresh ago; the wait is an `FBIO_WAITFORVSYNC`, then up to ten
+reads of the status block 100 µs apart (the core writes it a few
+microseconds after the blank). Such a present counts as synced (the
+main loop's pacing): the flip happens at a blank and the next frame
+waits for it. The pixels in the page the core shows are those the single
+framebuffer held (a test replays random frames with every rotation and
+screen offset and compares the page shown with one page after each
+frame).
+
+**A core that applies no table** within three blanks (Main hid the
+framebuffer and the program has not noticed yet, the table rejected):
+frames go to page 0, Main's own framebuffer, which the core shows without
+a table, with the old vertical-blank wait, until the core applies a
+table again.
+
+**The kernel's rules** (board test of 2026-11-20). The driver maps only
+its 8 MiB device region for itself (fbcon, the `memset` of a mode
+write), so fbcon drawing a VT in `KD_TEXT` at 2160 rows writes past that
+mapping: writing the doubled mode while the active VT was in `KD_TEXT`
+oopsed the kernel inside the mode write, holding the module parameter
+lock (every later read of a parameter hung until a reboot). Hence
+`framebuffer::Hold`, which owns both the console and the mode:
+
+1. The doubled mode is written only while the console is held in
+   `KD_GRAPHICS` (`ConsoleGuard` first, then the mode, read back; a
+   refused or not applied write leaves Main's mode, one page).
+2. Main's mode is written back before the console returns to `KD_TEXT`:
+   `Hold::release` (a core launch, Main's F12, a core loaded from Main's
+   menu, exit), `Hold`'s `Drop` (it runs before its console field's),
+   and before the screen is taken again while ours (`SIGUSR1`), the
+   console still in graphics mode. A launch that is not a core keeps the
+   screen and the console in graphics mode, but the command may switch
+   the console to text: the launch platform tells the owner
+   (`ScreenOwner::before_command`), which turns the table off and writes
+   Main's mode back (the screen shows Main's framebuffer, cleared, while
+   the command runs, instead of the last frame), then takes the screen
+   again with its two pages after it (`after_command`).
+3. A mode write clears 8,384,512 bytes (all of page 0 and the top 11.7
+   rows of page 1), and Main's F9 writes its own mode: every acquisition
+   maps again and the backend clears both pages and copies the whole
+   frame into each.
+4. The table is cleared whenever the screen is released (Main's F12
+   included: the core ignores the table while the framebuffer is hidden,
+   but Main's F9 would show the stale page at once), in the panic hook
+   (`clear_on_crash`: the descriptor written without the compositor's
+   lock, then Main's mode written back; the release profile aborts, so
+   the console stays in `KD_GRAPHICS`), and before taking the screen
+   without a compositor installed (`clear_stale_table`: a table left
+   enabled, with the core's status block in DDR; a reloaded core obeys
+   the table it finds, which outlives the process).
+5. A run killed with two pages (`SIGKILL` runs nothing) leaves
+   `/tmp/misterstation.fb_pages` with Main's mode: the next start writes
+   it back if the driver still has it doubled (fewer rows: safe in any
+   console mode).
+
+The fbdev backend's own console guard captures the mode the framebuffer
+owner already set (`KD_GRAPHICS`) and restores that, so it never
+switches the VT to `KD_TEXT` while two pages are on.
+
+**F1** with MiSTerStation shown does nothing (it reaches Main only while
+the OSD has focus); with the OSD open, and **F12** with a menu background
+set, Main draws into its buffer 1 or 2, over page 1, while MiSTerStation
+is hidden; showing it again goes through F9, a mode write and a new
+acquisition, which repaint both pages[^main-menu].
+
+**Fallbacks** (one page, as before, logged): the official menu (no
+compositor: nothing of this runs), Main's direct video (its window is
+offset by the direct-video borders, which the explicit layer does not
+model; read from Main's INI once per acquisition with the core), a
+layout other than Main's `8888 1`, `VSync` off, a doubled mode the
+driver refuses, a 16.6 MB mapping that fails, an output the core has not
+measured. Builds without the MiSTer system layer (no INI reader) keep one
+page.
+
+**Measured** (DE10-Nano, 1920x1080 on 1080p60, the sweep's fixture home,
+the `profiling` + `perf-stats` builds of `1249955c` and of this change;
+carousel: Right held 2.5 s, frames presenting over 800,000 pixels; list:
+Down held 2.5 s; ms, median / worst):
+
+| Screen | One page: interval, frame, vsync wait, copy | Two pages: interval, frame, wait, copy |
+|---|---|---|
+| carbon-2021 carousel | 66.7 (14.7 fps), 66.0 / 114.5, 13.4, 13.3 | 51.8 (18.2 fps), 50.4 / 86.5, 0.0, 13.1 |
+| carbon carousel | 66.7 (14.8 fps), 66.2 / 98.9, 15.2, 12.8 | 52.4 (18.1 fps), 51.5 / 93.4, 0.0, 13.0 |
+| art-book-next carousel | 150.5 (6.1 fps), 149.1 / 216.1, 9.5, 12.8 | 142.3 (6.6 fps), 139.7 / 207.2, 0.0, 12.8 |
+| carbon-2021 list | frame 18.0 / 62.3, wait 2.7 (25.6 % of frame time) | 13.3 / 64.4, 0.0 (2.2 %) |
+| carbon list | frame 16.4 / 87.3, wait 8.4 (40.5 %) | 10.5 / 59.6, 0.0 (2.9 %) |
+| art-book-next list | frame 15.9 / 120.7, wait 10.2 (48.4 %) | 7.3 / 146.4, 0.0 (10.2 %) |
+
+The lists' frame intervals follow the key repeat (50-80 ms) in both
+builds. Underruns: 0 in every run. `fbx verify` (the reference model over
+a 2-page snapshot): MATCH with the UI on page 0 and on page 1. Same
+pixels: the core's checksum of the composed frame on the screens reached
+by single key presses from a fresh home (system view, two Rights, a Left,
+the game list, the main menu, the menu closed, back; carbon-2021 and
+art-book-next) equals the one-page build's on every still screen, except
+art-book-next's main menu, whose captures differ only in the build's
+version string at its foot (3,598 pixels inside 414x19); screens with
+an animation running (carbon-2021's game list) differ between any two
+runs.
 
 ## Video layer
 
@@ -363,6 +503,12 @@ otherwise the picture is converted to RGBA and drawn as before:
   (absent: nothing more). The player asks
   `video_compositor()` (a thread-local `None`), the renderer never sees
   a key: the same code path and the same pixels as before.
+* Two UI pages, only with the core detected. Otherwise: per screen
+  acquisition on the menu core one more `/dev/mem` mapping and a few
+  word reads (`clear_stale_table`; nothing written unless a table was
+  left enabled), one `stat` of the kill marker at start-up, and per frame
+  the fbdev backend reads one `Option`; the official menu's frames take
+  the one-page path unchanged.
 * Nothing allocated per frame: the ring is device memory (no RAM), the
   key's second pass reuses its buffer (the largest repainted part of the
   key, 4 bytes per pixel, plus one pixel per column left of it,
@@ -379,6 +525,7 @@ otherwise the picture is converted to RGBA and drawn as before:
 | Detection, official menu | under 0.1 ms; 100 ms with a stale status block (once per acquisition) |
 | Automatic load (estimated, to measure) | after each return from a game and at startup: one core load, about a second per the study (reading the bitstream from the SD card, configuring the FPGA, Main's restart), plus a second F9 and console-mode wait (about 0.5 s), plus the probe's 100 ms on the official menu's stale block; no memory kept, no thread, one inotify descriptor during the wait |
 | Core detected, no video | a 4 KiB mapping; per frame a mutex lock and a 256-byte comparison; no write |
+| Two UI pages (measured) | per acquisition: one more mode write (`res_count` + 1), Main's MiSTer.ini read for `direct_video`, a marker file in `/tmp`, both pages cleared (two 8.3 MB write-combined fills, about 11 ms) and the whole frame copied into each once; per presented frame: one status read (uncached), the table (one per frame instead of none), the copy of this frame's and the last frame's rectangles instead of this frame's (a carousel frame copies the whole screen either way: 13 ms); 8 MB more of the reserved FPGA memory, no RAM; no thread, no timer. Saves the vertical-blank wait of every frame: 13-15 ms per 1080p carousel frame, 3-10 ms per list frame |
 | A table | 64 uncached word writes, about 3 us |
 | Plane copy per picture (decoder thread, `/dev/mem` 98 MB/s measured with `memcpy`) | 320x240: 115 KB, about 1.2 ms; 640x480: 460 KB, about 4.7 ms (before the aligned NEON stores: to measure again) |
 | Frames while a video plays in the layer | none rendered while nothing else changes (one every 250 ms, frame elision's safety): each skipped loop saves recording and comparing the display list (about 0.1-0.3 ms for a video view's list, est.) |
@@ -537,7 +684,45 @@ minimal's detailed view: 16 to 131 lines per frame, black across the
 whole width), fixed by copying such pictures at their drawn size, see
 [Pictures shrunk more than 2x](#pictures-shrunk-more-than-2x).
 
+### Two UI pages (2026-11-20)
+
+The owner's DE10-Nano at 1920x1080 (`video_mode=8`), the menu core of ABI
+1.2, the `profiling` + `perf-stats` build, the sweep's fixture home with
+carbon-2021, keys from a uinput keyboard, nobody watching the TV: the
+evidence is the driver's parameters, the VT's `KDGETMODE`, the table and
+the status block (`fbx`, which checks the core's checksum against the
+reference model over a 2-page snapshot). Frame times: see
+[Two UI pages](#two-ui-pages-p1080-1).
+
+| Step | Result |
+|---|---|
+| Start | mode `8888 1 1920 2160 7680`, tty1 `KD_GRAPHICS`, the marker written; UI on page 1 (`0x227EA000`, explicit, 1:1); `verify` MATCH; idle: no table written in 2 s |
+| F1 (OSD closed) | nothing changes; no `MENU.CFG` written |
+| F12 | `screen hidden`, table off (`ENABLE` clear), mode back to 1080 rows, then tty1 `KD_TEXT`, marker removed |
+| F12 again (OSD closes) | unchanged |
+| F12, F9 | taken again: 2160 rows, `KD_GRAPHICS`, UI on page 0, `verify` MATCH, the composed checksum the same as before F12 |
+| A core loaded from outside (NES), then the official `menu.rbf` | table off and 1080 rows when the core is seen; back on the official menu, MiSTerStation loads its core again and takes the screen: 2160 rows, `verify` MATCH (a new core instance, frame counter from 0) |
+| A command launch (the fixture's `true %ROM%`, release build) | `released`, one page while it runs, then two pages again; on a still screen after it `verify` MATCH |
+| `misterstation.sh --stop` | table off, 1080 rows, `KD_TEXT`, no marker |
+| `SIGKILL` with two pages | 2160 rows, `KD_GRAPHICS`, table enabled (as the rules expect); the next start: `an earlier run left two framebuffer pages`, `cleared a table left enabled by an earlier run`, two pages again, `verify` MATCH |
+| Kernel | no oops, no warning in `dmesg` |
+
+Not tested on the board: F1 with the OSD open (it writes the owner's
+`MENU.CFG`), Main's Scripts menu, a crash (the panic hook: unit-tested
+pieces only), direct video.
+
 ## Gaps and follow-ups
+
+* Two UI pages: the copy still runs after the drawing, on the main
+  thread (13 ms of a 1080p carousel frame); copying each band right after
+  it is drawn, on both threads (P1080-1's second half), is not done.
+  Frames of 20-30 ms now alternate one and two refreshes (P1080-5, even
+  pacing). Main's Scripts menu switches to tty2 (`video_chvt(2)`); the
+  framebuffer owner notices Main's F12 within its one-second poll and
+  writes Main's mode back then, so a script started from the OSD within
+  that second would switch VTs with two pages on (not tested; the board
+  test of 2026-11-20 left a VT switch at 2160 rows open). The menu core's
+  `mstctl verify` snapshots only page 0 (`fbx verify` does both).
 
 * The background layer (a theme's still background converted once to
   RGB565 in the free region, scaled by the core) is not used yet.
@@ -560,3 +745,5 @@ whole width), fixed by copying such pictures at their drawn size, see
 [^main-video]: Main_MiSTer video.cpp
 [^swscale]: FFmpeg 9.0.2 libswscale
 [^sweep]: Reference comparison, theme sweep
+[^mister-fb]: MiSTer_fb.c, the MiSTer framebuffer driver
+[^main-menu]: Main_MiSTer menu.cpp
