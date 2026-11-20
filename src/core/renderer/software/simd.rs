@@ -215,13 +215,19 @@ pub(super) struct Windows {
 
 impl Windows {
     /// Fills the windows with `fill`, then measures their reach.
+    ///
+    /// A `fill` that panics (caught by an unwind) leaves windows that no
+    /// texel row reaches: [`filter_windows`] then panics instead of reading
+    /// past the row.
     pub(super) fn fill(&mut self, fill: impl FnOnce(&mut Vec<Window>)) {
         self.windows.clear();
+        self.reach = usize::MAX;
         fill(&mut self.windows);
+        // (saturating: a base near `u32::MAX` doesn't wrap on 32 bits)
         self.reach = self
             .windows
             .iter()
-            .map(|w| w.base as usize + 16)
+            .map(|w| (w.base as usize).saturating_add(16))
             .max()
             .unwrap_or(0);
     }
@@ -504,7 +510,9 @@ mod neon {
         assert!(n > 0 && out.len() == n && windows.reach <= row.len());
         let (w, o, r) = (windows.windows.as_ptr(), out.as_mut_ptr(), row.as_ptr());
         // SAFETY: each iteration reads one window (32 bytes, `n` of them),
-        // the 16 texels from its base (in `row`, checked above) and writes
+        // the 16 texels from its base (in `row`, checked above: `reach` is
+        // the furthest window's end, saturated, or `usize::MAX` after a
+        // `fill` that unwound, which no row satisfies) and writes
         // one entry of `out` (`n` of them); the next window's base is read
         // only while one is left; `pld` never faults; `&mut` and `&`
         // slices don't overlap; only the listed registers are written.
@@ -1061,6 +1069,37 @@ mod tests {
         let reach = windows.get().iter().map(|w| w.base as usize + 16).max();
         let row = rng.pixels(reach.unwrap() - 1);
         filter_windows(&windows, &row, &mut [[0; 32]; 4]);
+    }
+
+    /// A `fill` that panics after pushing windows (caught by an unwind)
+    /// does not leave the previous reach: the windows it pushed are not
+    /// read past a row that the previous ones fitted (the review's proof
+    /// of concept: texel 31 of a 16-texel row).
+    #[test]
+    #[should_panic(expected = "assertion failed")]
+    fn a_fill_that_unwinds_leaves_no_reach() {
+        let big: Vec<u32> = (0..32).collect();
+        let mut windows = Windows::default();
+        windows.fill(|w| w.push(Window::new(0, [0; 8], [0; 8], [0; 8])));
+        let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            windows.fill(|w| {
+                w.push(Window::new(16, [15; 8], [15; 8], [0; 8]));
+                panic!("in fill");
+            });
+        }));
+        assert!(unwound.is_err());
+        filter_windows(&windows, &big[..16], &mut [[0; 32]; 1]);
+    }
+
+    /// A base near `u32::MAX` reaches no row (its end saturates rather
+    /// than wrapping on 32 bits).
+    #[test]
+    #[should_panic(expected = "assertion failed")]
+    fn a_window_near_the_end_of_the_address_space_reaches_no_row() {
+        let row: Vec<u32> = (0..64).collect();
+        let mut windows = Windows::default();
+        windows.fill(|w| w.push(Window::new(u32::MAX - 3, [0; 8], [1; 8], [128; 8])));
+        filter_windows(&windows, &row, &mut [[0; 32]; 1]);
     }
 
     /// Planar rows of random texels, alphas biased to 0 and 255.

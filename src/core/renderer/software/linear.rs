@@ -48,7 +48,9 @@ pub(super) struct Linear {
 /// as windows.
 #[derive(Default)]
 struct Setup {
-    key: Key,
+    /// `None` while the windows are filled (and after a fill that
+    /// unwound): a half-filled set-up matches no quad.
+    key: Option<Key>,
     windows: Windows,
     /// The windows whose taps don't fit in 16 texels (a tiled texture
     /// wrapping inside the group): their index and their taps, filtered
@@ -57,15 +59,15 @@ struct Setup {
 }
 
 /// What a quad's columns depend on: its pixel columns, the terms of
-/// [`Quad::u_linear`] (bits), the sampled level's width and wrapping.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+/// [`Quad::u_linear`] (bits), the sampled level's width (`Quad::sw` is the
+/// same width as a float) and wrapping.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 struct Key {
     px0: i32,
     px1: i32,
     u0: u32,
     x0: u32,
     du_dx: u32,
-    sw: u32,
     width: i32,
     repeat: bool,
 }
@@ -78,7 +80,6 @@ impl Key {
             u0: quad.u0.to_bits(),
             x0: quad.x0.to_bits(),
             du_dx: quad.du_dx.to_bits(),
-            sw: quad.sw.to_bits(),
             width: sm.w,
             repeat: sm.repeat,
         }
@@ -138,7 +139,8 @@ impl Linear {
     /// The set-up of the quad's columns, first in `setups`: found among
     /// the kept ones or filled, in place of the least recent one.
     fn setup(&mut self, sm: &Sampler<'_>, quad: &Quad) {
-        let key = Key::new(sm, quad);
+        debug_assert_eq!(quad.sw, sm.w as f32);
+        let key = Some(Key::new(sm, quad));
         if let Some(i) = self.setups.iter().position(|s| s.key == key) {
             self.setups[..=i].rotate_right(1);
             return;
@@ -148,6 +150,7 @@ impl Linear {
         }
         self.setups.rotate_right(1);
         let setup = &mut self.setups[0];
+        setup.key = None;
         setup.fill(sm, quad);
         setup.key = key;
     }
@@ -369,6 +372,63 @@ mod tests {
             }
         }
         force(None);
+    }
+
+    /// A set-up whose fill panics (caught by an unwind: the helper thread
+    /// runs its bands so) is not taken again by the quad that had its slot
+    /// before: the windows are those of a fresh set-up.
+    #[test]
+    #[cfg(debug_assertions)]
+    fn a_setup_that_unwinds_matches_no_quad() {
+        use super::super::Texels;
+        let quad = |u0: f32| Quad {
+            px0: 0,
+            px1: 40,
+            py0: 0,
+            py1: 1,
+            x0: 0.0,
+            x1: 40.0,
+            y0: 0.0,
+            y1: 1.0,
+            colors: [[255; 4]; 4],
+            flat: true,
+            u_start: 0,
+            u_step: 0,
+            v0: 0.0,
+            dv_dy: 0.0,
+            fy: 0.0,
+            linear: true,
+            u0,
+            du_dx: 1.0 / 40.0,
+            sw: 64.0,
+            sh: 1.0,
+        };
+        let texels = vec![0u32; 64];
+        let sm = Sampler {
+            texels: Texels::Rgba(&texels),
+            w: 64,
+            h: 1,
+            repeat: false,
+        };
+        let mut linear = Linear::default();
+        let quads: Vec<Quad> = (0..SETUPS).map(|i| quad(i as f32 / 64.0)).collect();
+        for q in &quads {
+            linear.setup(&sm, q);
+        }
+        // the oldest slot (`quads[0]`'s) is refilled for a quad whose
+        // texel coordinate overflows `u_linear` (a panic with overflow
+        // checks)
+        let unwound = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            linear.setup(&sm, &quad(-1e9));
+        }));
+        assert!(unwound.is_err());
+        linear.setup(&sm, &quads[0]);
+        let mut fresh = Linear::default();
+        fresh.setup(&sm, &quads[0]);
+        assert_eq!(
+            linear.setups[0].windows.get(),
+            fresh.setups[0].windows.get()
+        );
     }
 
     /// Times `GL_LINEAR` RGBA quads of 960x540 pixels drawn in bands of
