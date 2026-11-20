@@ -173,10 +173,21 @@ pub(super) fn wait_restart(
     sent: &SentCommand,
     step: Duration,
 ) -> Result<WaitResult> {
+    wait_restart_with(|step| watcher.wait_write(Some(step)), sent, step)
+}
+
+/// [`wait_restart`], `wait_step` waiting one `step` for the restart
+/// ([`WaitResult::Timeout`]: the step passed without it). The steps are
+/// counted, not timed: a test passes them at will, with no clock to race.
+fn wait_restart_with(
+    mut wait_step: impl FnMut(Duration) -> Result<WaitResult>,
+    sent: &SentCommand,
+    step: Duration,
+) -> Result<WaitResult> {
     let mut waited = Duration::ZERO;
     let mut read_seen = false;
     loop {
-        match watcher.wait_write(Some(step))? {
+        match wait_step(step)? {
             WaitResult::Timeout => {}
             done => return Ok(done),
         }
@@ -360,6 +371,16 @@ impl Launcher {
     /// `load_core` of a prepared target (an MGL, `.mra` or `.rbf`), then
     /// the wait until Main restarted with it.
     pub fn launch_target(&self, target: &Path) -> Result<LaunchOutcome> {
+        self.launch_target_with(target, |watcher, step| watcher.wait_write(Some(step)))
+    }
+
+    /// [`Self::launch_target`], `wait_step` waiting one start timeout for
+    /// Main's restart (see [`wait_restart_with`]).
+    fn launch_target_with(
+        &self,
+        target: &Path,
+        mut wait_step: impl FnMut(&CoreNameWatcher, Duration) -> Result<WaitResult>,
+    ) -> Result<LaunchOutcome> {
         // Main would cold-reset the board instead of loading the core
         if reboot_pending() {
             return Err(MisterError::RebootPending);
@@ -377,7 +398,8 @@ impl Launcher {
         // (`wait_restart`): while Main has not read it, the wait goes on
         // (up to MAX_UNREAD_WAIT); once it has, it gets one more start
         // timeout.
-        match wait_restart(&watcher, &sent, self.cfg.start_timeout)? {
+        let wait_step = |step| wait_step(&watcher, step);
+        match wait_restart_with(wait_step, &sent, self.cfg.start_timeout)? {
             WaitResult::Ready(core) => {
                 log::info!("MiSTer: core \"{core}\" started");
                 Ok(LaunchOutcome::Started {
@@ -1131,38 +1153,104 @@ mod tests {
         assert!(drain.join().unwrap() > 0);
     }
 
-    #[test]
-    fn a_launch_main_reads_late_is_waited_for() {
+    /// Main, played by a test at each start timeout of a launch
+    /// ([`launch_in_steps`]).
+    struct FakeMain<'a> {
+        fifo: &'a mut fs::File,
+        watcher: &'a CoreNameWatcher,
+        corename: &'a Path,
+        target: &'a Path,
+    }
+
+    impl FakeMain<'_> {
+        /// Main reads its FIFO: the launch's `load_core`.
+        fn read_command(&mut self) {
+            let mut buf = [0u8; 1024];
+            let n = self.fifo.read(&mut buf).unwrap();
+            assert_eq!(
+                String::from_utf8_lossy(&buf[..n]),
+                format!("load_core {}\n", self.target.display())
+            );
+        }
+
+        /// Main restarts with `core`: the start timeout's wait sees it
+        /// (the real one, on the watcher).
+        fn restart(&self, core: &str) -> Result<WaitResult> {
+            crate::test_support::write_by_child(self.corename, core, 0o644);
+            self.watcher.wait_write(Some(crate::test_support::WAIT))
+        }
+    }
+
+    /// Launches a core, Main played by `main`: called at each start
+    /// timeout of the wait for the restart (numbered from 1), it returns
+    /// that start timeout's wait ([`WaitResult::Timeout`]: it passed).
+    /// The start timeouts are counted, not timed: how late Main is does
+    /// not depend on how fast the machine runs the test. Returns the
+    /// launch's result, its target and the number of start timeouts.
+    fn launch_in_steps(
+        mut main: impl FnMut(u32, &mut FakeMain<'_>) -> Result<WaitResult>,
+    ) -> (Result<LaunchOutcome>, PathBuf, u32) {
         let t = tempfile::tempdir().unwrap();
         let mut l = test_launcher(t.path());
         l.cfg.check_installed = false;
-        l.cfg.start_timeout = Duration::from_millis(100);
-        let corename = l.cfg.corename.clone();
-        crate::test_support::write_by_child(&corename, "MENU", 0o644);
-        let fifo = l.writer.path().to_path_buf();
-        let reader = fs::OpenOptions::new()
+        crate::test_support::write_by_child(&l.cfg.corename, "MENU", 0o644);
+        let mut fifo = fs::OpenOptions::new()
             .read(true)
             .write(true)
-            .open(&fifo)
+            .open(l.writer.path())
             .unwrap();
-        // Main busy: it reads the command after several start timeouts,
-        // then loads the core
-        let main = thread::spawn(move || {
-            thread::sleep(Duration::from_millis(450));
-            let mut reader = reader;
-            let mut buf = [0u8; 1024];
-            let n = reader.read(&mut buf).unwrap();
-            thread::sleep(Duration::from_millis(20));
-            crate::test_support::write_by_child(&corename, "X", 0o644);
-            n
-        });
         let s = spec(r#"<system><name>x</name><mister rbf="_Console/X" type="f"/></system>"#);
-        let r = l.launch(&s, Path::new("/g/a.bin"));
-        assert!(
-            matches!(&r, Ok(LaunchOutcome::Started { core, .. }) if core == "X"),
-            "{r:?}"
+        let target = l.prepare(&s, Path::new("/g/a.bin")).unwrap();
+        let mut steps = 0;
+        let r = l.launch_target_with(&target, |watcher, step| {
+            assert_eq!(step, l.cfg.start_timeout);
+            steps += 1;
+            let mut fake = FakeMain {
+                fifo: &mut fifo,
+                watcher,
+                corename: &l.cfg.corename,
+                target: &target,
+            };
+            main(steps, &mut fake)
+        });
+        (r, target, steps)
+    }
+
+    #[test]
+    fn a_launch_main_reads_late_is_waited_for() {
+        let (r, target, steps) = launch_in_steps(|step, main| match step {
+            // Main busy: start timeouts pass, the command unread
+            1 | 2 => Ok(WaitResult::Timeout),
+            // it reads the command at last...
+            3 => {
+                main.read_command();
+                Ok(WaitResult::Timeout)
+            }
+            // ...and loads the core within one more start timeout
+            _ => main.restart("X"),
+        });
+        assert_eq!(
+            r.unwrap(),
+            LaunchOutcome::Started {
+                core: "X".into(),
+                loaded: target
+            }
         );
-        assert!(main.join().unwrap() > 0);
+        assert_eq!(steps, 4);
+    }
+
+    /// Once Main has read the command late, it gets one more start
+    /// timeout, not more.
+    #[test]
+    fn a_late_read_gets_one_more_start_timeout() {
+        let (r, _, steps) = launch_in_steps(|step, main| {
+            if step == 3 {
+                main.read_command();
+            }
+            Ok(WaitResult::Timeout)
+        });
+        assert!(matches!(r, Err(MisterError::Timeout(_))), "{r:?}");
+        assert_eq!(steps, 4);
     }
 
     #[test]

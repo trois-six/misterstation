@@ -4,7 +4,7 @@ title: Development — Environment, Checks and Conventions
 description: The development packages, feature flags, verification commands, ARM builds (DE10-Nano, Raspberry Pi) and test runs, and contribution conventions of MiSTerStation.
 tags: [misterstation, development, testing, conventions]
 status: stable
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T17:57:15Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T22:39:40Z }
 sources:
   - id: architecture
     resource: /ARCHITECTURE.md
@@ -393,6 +393,11 @@ the session (`app::mister::game_drives`).
 * A port that must refuse connections is `test_support::refused_port()`,
   held for the test: a port freed after a bind can be given to the
   server of a parallel test, which then answers.
+* A wait of the code under test made of timed steps (the MiSTer
+  launcher's start timeouts) takes the step's wait as a parameter
+  (`wait_restart_with`, `Launcher::launch_target_with`): the test counts
+  the steps and plays the other side (Main reading the FIFO, restarting)
+  at a given step, instead of racing a short timeout with sleeps.
 * A check of a duration or of an algorithm's cost bounds it by the wall
   time the test measured around the operation, or counts the work (the
   subtitle parser's linearity test counts the bytes its searches read),
