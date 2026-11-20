@@ -36,7 +36,8 @@ const LANES: usize = 8;
 /// (`bench_over` on the DE10-Nano: 3.3 and 5.2 ns per pixel against 7.8
 /// for those, 10.2 against 7.8 for translucent ones); the image loops skip
 /// and copy those from the texture's alpha runs instead
-/// (`super::run_spans`).
+/// (`super::run_spans`). The destination is preloaded ahead (`pld`): 8.4
+/// instead of 12.6 ns per pixel over a band's rows in the L2 cache.
 #[inline]
 pub(super) fn over(dst: &mut [u32], src: &[u32]) {
     let n = dst.len().min(src.len());
@@ -59,7 +60,8 @@ pub(super) fn over_scalar(dst: &mut [u32], src: &[u32]) {
 }
 
 /// `dst[i] = mix(dst[i], s, a)`: the color `s` (`0x..RRGGBB`) with the
-/// alpha `a` blended over each pixel.
+/// alpha `a` blended over each pixel (the destination preloaded ahead, as
+/// in [`over`]: 5.6 instead of 10.4 ns per pixel over a band's rows).
 #[inline]
 pub(super) fn over_const(dst: &mut [u32], s: u32, a: u32) {
     #[cfg(neon_asm)]
@@ -349,11 +351,12 @@ mod neon {
         assert!(n == src.len() && n > 0 && n.is_multiple_of(8));
         let (dst, src) = (dst.as_mut_ptr(), src.as_ptr());
         // SAFETY: the loop reads and writes `n` pixels from each slice
-        // (checked above), 8 at a time; `&mut` and `&` slices don't
-        // overlap; only the listed NEON registers are written.
+        // (checked above), 8 at a time; `pld` never faults; `&mut` and `&`
+        // slices don't overlap; only the listed NEON registers are written.
         unsafe {
             asm!(
                 "1:",
+                "pld [{d}, #192]",
                 "vld4.8 {{d0-d3}}, [{s}]!",
                 "vld4.8 {{d4-d7}}, [{d}]",
                 "vmvn d7, d3",
@@ -403,7 +406,8 @@ mod neon {
         assert!(n > 0 && n.is_multiple_of(8));
         let dst = dst.as_mut_ptr();
         // SAFETY: the loop reads and writes `n` pixels at `dst` (checked
-        // above), 8 at a time; only the listed NEON registers are written.
+        // above), 8 at a time; `pld` never faults; only the listed NEON
+        // registers are written.
         unsafe {
             asm!(
                 "vdup.8 d16, {kb}",
@@ -411,6 +415,7 @@ mod neon {
                 "vdup.8 d18, {kr}",
                 "vdup.8 d19, {ia}",
                 "1:",
+                "pld [{d}, #192]",
                 "vld4.8 {{d0-d3}}, [{d}]",
                 "vmull.u8 q10, d0, d19",
                 "vmull.u8 q11, d1, d19",
@@ -874,8 +879,9 @@ mod tests {
     }
 
     /// Times `over` on rows of transparent, opaque, translucent and mixed
-    /// sources (`cargo test --release bench_over -- --ignored
-    /// --nocapture`, on the board for NEON).
+    /// sources, then `over` and `over_const` over a band's rows (in the L2
+    /// cache rather than the L1) (`cargo test --release bench_over --
+    /// --ignored --nocapture`, on the board for NEON).
     #[test]
     #[ignore]
     fn bench_over() {
@@ -903,7 +909,35 @@ mod tests {
             let ns = t.elapsed().as_secs_f64() * 1e9 / (reps * n) as f64;
             println!("over {name}: {ns:.2} ns/pixel");
         }
-        std::hint::black_box(&dst);
+        // a band's rows (25 rows of 1920 pixels, as `super::Bands` draws
+        // them): the destination in the L2 cache, not the L1
+        let (width, band) = (1920, 25);
+        let mut frame: Vec<u32> = rng
+            .pixels(width * band)
+            .iter()
+            .map(|p| p | 0xFF00_0000)
+            .collect();
+        let translucent = &rows[2].1;
+        let reps = 400;
+        let t = std::time::Instant::now();
+        for _ in 0..reps {
+            for row in frame.chunks_exact_mut(width) {
+                for part in row.chunks_mut(n) {
+                    over(part, std::hint::black_box(&translucent[..part.len()]));
+                }
+            }
+        }
+        let ns = t.elapsed().as_secs_f64() * 1e9 / (reps * width * band) as f64;
+        println!("over translucent, band: {ns:.2} ns/pixel");
+        let t = std::time::Instant::now();
+        for _ in 0..reps {
+            for row in frame.chunks_exact_mut(width) {
+                over_const(row, std::hint::black_box(0x00C0_8040), 0xD8);
+            }
+        }
+        let ns = t.elapsed().as_secs_f64() * 1e9 / (reps * width * band) as f64;
+        println!("over_const, band: {ns:.2} ns/pixel");
+        std::hint::black_box((&dst, &frame));
     }
 
     #[test]
