@@ -4,7 +4,7 @@ title: Reference comparison against the real EmulationStation
 description: How to build the pinned EmulationStation and its differential-test harness, run the differential tests and ES headless (under Xvfb or offscreen on a real GPU), sweep 23 RetroPie and Batocera themes against ES and Batocera (and on the MiSTer itself, with the official menu and with MiSTerStation's menu core), what they cover, the divergences found and the plan for golden screenshots.
 tags: [testing, differential, reference, emulationstation, freetype, xml, strftime, gpu, egl]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T13:26:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:06:16Z }
 sources:
   - id: es
     resource: https://github.com/RetroPie/EmulationStation/tree/d9efd746a983a382d9fe031b5336317455dd0d4d
@@ -261,6 +261,7 @@ Corpora are edge cases plus random inputs from a fixed seed
 | `es_reference_data.rs` | metadata declarations and 800 random round trips, `PlatformIds`, `InputConfig` (400 random configs with lookups), `MameNames` on resource-derived names | ~4 400 |
 | `es_reference_gamelist.rs` | 150 random ROM trees + gamelists (hidden files, symlink loops, folders matching extensions, arcade assets, missing / absolute / `~` paths, unknown tags): system trees, names, `getFilesRecursive`, all 20 sort types, two `updateGamelist` rounds byte-exact (~720 files, ~270 KB of gamelists, scraped descriptions with control characters, CDATA, comments, `]]>`), plus loading and rewriting ten special gamelists (control characters, text after the root, empty or element-less files, Latin-1, UTF-16) | ~4 400 |
 | `es_reference_font.rs` | three fonts at 8 to 100 px with the DejaVu / FreeMono / DroidSansFallback fallbacks: heights, code points, 300 random texts through every layout function and `buildTextCache`; SVG sizes of ES's and carbon's SVGs at five requested sizes; SVG pixels (`initSVGFromMemory`, byte for byte) of the 322 SVG files of MiSTerStation's resources and of carbon at their own height and five others | ~3 500 |
+| `es_reference_launch.rs` | the game launch command (SEC-7): 596 generated No-Intro / Redump style ROM paths (and names with `$` and hostile ones) x 15 templates (RetroPie's `runcommand.sh` forms, ES's examples, Batocera's `emulatorlauncher` forms, inner shells, quoted placeholders, `ssh`) against ES's `launchGame` substitution and Batocera's `getlaunchCommand` (the harness's `launch.es` / `launch.batocera`): the command ES's byte for byte, or, where it is repaired or the game refused, ES's own command run and checked to fail (a canary runs, or the program the template names does not get the intended arguments; only the readings the template shows count) or to give exactly our arguments; counted per template | ~8 900 |
 
 All pass; the whole run takes about 30 s.
 

@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-18T13:27:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:06:16Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -33,8 +33,8 @@ compatible.
 | D10 play time | `FileData::add_game_time`, called by `launch_game` |
 | D12 extended local art | `FileData::{get_thumbnail_path, get_image_path, get_video_path, get_marquee_path}` |
 | E1 several emulators and cores per system | the system model's (`system_data::{EmulatorData, CoreData}`, `SystemData::{get_emulators, get_emulator, get_core, get_default_core, get_launch_command}`), used by `FileData` through the private `SystemEmulators` trait; `file_data::is_extension_compatible_in` |
-| E6 option delivery | `custom_features::expand_command` called by the launch command; `mister::launcher::GameChoice` on MiSTer |
-| E7 launch placeholders | `file_data::expand_command`, `FileData::launch_command` |
+| E6 option delivery | `custom_features::placeholder_value` called by the launch command; `mister::launcher::GameChoice` on MiSTer |
+| E7 launch placeholders | `file_data::{expand_command, PlaceholderValue}` (`file_data/command_text.rs`), `file_data/shell_lexer.rs`, `FileData::launch_command` |
 | E8 launch error popup | `FileData::launch_game`, `get_message_from_exit_code` |
 | E9 statistics only after a clean exit | `FileData::launch_game` |
 | E10 launch a game at startup | `FileData::{set_startup_game, is_startup_game}`, `file_data::clear_startup_game`, `es_main::{startup_game, launch_startup_game}`, `mister::launcher::{prepare_startup, launch_startup_game}` |
@@ -104,200 +104,271 @@ compatible.
 # E7, E6, E12: launch command
 
 `launch_command()` expands the command of the game's emulator and core in
-one pass (`expand_command`):
+one pass (`expand_command`, `file_data/command_text.rs`), with ES's and
+Batocera's own text for each value:
 
-| Placeholder | Value |
-|---|---|
-| `%ROM%`, `%BASENAME%`, `%ROM_RAW%` | ES's[^es-filedata], escaped for the quotes the shell is in there (below) |
-| `%SYSTEM%`, `%SYSTEMNAME%` | system name, full name (quoted when it has a space or shell syntax, see below) |
-| `%EMULATOR%`, `%CORE%` | the game's emulator and core |
-| `%HOME%` | the home folder |
-| `%GAMENAME%` | the game's name (quoted when it has a space or shell syntax, see below) |
-| `%GAMEINFOXML%` | `/tmp/game.xml`: the game as a one-entry gamelist with absolute paths; `""` when the game has only its default name |
-| `%CONTROLLERSCONFIG%` | `-p<n>index -p<n>guid -p<n>name -p<n>devicepath -p<n>nbbuttons -p<n>nbhats -p<n>nbaxes` per player, mappings in `/tmp/es_input_players.cfg`; `-p<n>devicepath` (the pad's `/dev/input/eventN`, left out for a pad known only by its `index@guid` key) is Batocera 43's: its launcher opens each pad by it and fails without it (seen on a Batocera 43 cabinet), the Batocera source this port follows predates it |
-| `%NETPLAY%` | `""` (netplay is not supported) |
-| `%OPTION:<key>%` | the options engine's: the game's value of an option (game, system, `global.`), quoted for the shell |
-| `%RETROARCHCONFIG%` | the options engine's: a RetroArch config file of the game's `retroarch.` options, for `--appendconfig` |
+| Placeholder | ES's / Batocera's text | The value |
+|---|---|---|
+| `%ROM%` | ES's `getEscapedPath`[^es-filedata]: a `\` before each of `\ ' " ! $ ^ & * ( ) { } [ ] ? ; < >` | the path, one argument |
+| `%BASENAME%`, `%ROM_RAW%` | raw (ES) | the stem, the path: split at its blanks outside quotes (ES quirk), one argument inside them |
+| `%SYSTEM%`, `%EMULATOR%`, `%CORE%`, `%HOME%` | raw: the configuration's text | (written as is) |
+| `%GAMENAME%`, `%SYSTEMNAME%` | Batocera's `formatCommandLineArgument`: `"` written `\"`, the whole between double quotes when it has a space[^batocera-filedata] | the name, one argument |
+| `%GAMEINFOXML%` | `getEscapedPath` of `/tmp/game.xml` (the game as a one-entry gamelist with absolute paths), nothing when the game has only its default name | the path, one argument |
+| `%CONTROLLERSCONFIG%` | Batocera's: `-p<n>index <i> -p<n>guid <g> -p<n>name "<name>" -p<n>devicepath <path> -p<n>nbbuttons <b> -p<n>nbhats <h> -p<n>nbaxes <a> ` per player[^batocera-input], mappings in `/tmp/es_input_players.cfg`; `-p<n>devicepath` (the pad's `/dev/input/eventN`, left out for a pad known only by its `index@guid` key) is Batocera 43's: its launcher opens each pad by it and fails without it (seen on a Batocera 43 cabinet) | the arguments |
+| `%NETPLAY%` | Batocera's arguments on a Batocera installation (R3), the lobby's values as is; nothing elsewhere | the arguments |
+| `%STATE_SLOT%`, `%STATE_FILE%`, `%AUTOSAVE%`, `%STATE_ARGS%` | Batocera's save-state arguments (K3): `-state_slot <n> -state_file "<path>"`; `%STATE_FILE%` escaped as `%ROM%` | one argument each; the arguments |
+| `%OPTION:<key>%` | the options engine's: the game's value of an option (game, system, `global.`) in single quotes unless plain | the value, one argument (none when unset) |
+| `%RETROARCHCONFIG%` | the options engine's: a RetroArch config file of the game's `retroarch.` options, its path quoted as above | the path, one argument |
 
 * ES bug fixed: ES replaced its placeholders one after the other, so a
   value holding a placeholder name (a ROM called `%BASENAME%.nes`) was
   expanded again. Unknown `%NAME%` and lone `%` are kept.
-* ES bug fixed: `%BASENAME%` was inserted raw, so a ROM's name could run
-  commands; it is escaped for the quotes the template puts around it
-  (security reviews S11 and SEC-7), see [the data model notes](app-data.md).
-* Bug fixed (SEC-7, the owner's decision of 2026-11-16 to close every
-  form): a value never runs as a command. Review rounds found a shell
-  construct the escaping did not follow in each; the accepted command
-  line is now small enough to be read the same way by dash, bash and
-  busybox's `ash` (`file_data/shell_lexer.rs`, rounds 5 and 6).
 
-  **The accepted grammar.** A `<command>` that holds a placeholder is
-  read whole, every line, before and after the placeholders, and may only
-  hold:
-  * unquoted words of plain characters: letters, digits, non-ASCII, and
-    `_ - . / : , + = @ % ~ ^ [ ] * ?`, separated by spaces or tabs;
-  * `'...'`, holding anything but `'`;
-  * `"..."`, holding no backquote, and no `\` but in `\"`, `\\`, `\$`
-    and `` \` ``;
-  * plain parameter references `$NAME` and `${NAME}` (letters, digits,
-    `_`), unquoted or inside `"..."`, not starting a word
-    (`--dir="$HOME/x"` is fine, `$HOME/x` and `"$HOME/x"` are not);
-  * the operators `;`, `&`, `&&`, `||`, `|` and newlines;
-  * the redirections `<`, `>`, `>>`, `<>`, `>&N` and `N>&M`.
+## SEC-7: ES's text everywhere
 
-  No comment (round 6: Batocera's launch wrapper put the command after
-  `((((`, where bash read a comment's `))))` as the end of an arithmetic
-  command; the wrapper is fixed too, see below). A placeholder stands as
-  (part of) an unquoted word, inside `'...'` or inside `"..."`: never
-  right after a `$` or a `$NAME` (`"$%X%"`, `$HOME%X%`; `${HOME}%X%` is
-  fine), never after a `\`. Only `%OPTION:<key>%` with a key of at least
-  one character, no blank and no `%`, is a placeholder: `%OPTION: ...%`
-  is template text.
+The owner's rule (2026-11-20, after eight reviews): the command is
+always ES's text (Batocera's for its placeholders). A value is repaired
+only with ES's own escaping, a backslash before a character, and only
+where that backslash holds at any depth and through any program that
+reads the text again with a shell, whatever the program: its safety
+never depends on recognizing it. A game is refused only where no
+backslash can carry its value; the template itself is never refused.
 
-  **Refused** (the error `Launch command refused: it holds ...` is
-  logged, the game is not launched; LAUNCH THIS GAME AT STARTUP stores
-  an empty command), anywhere in a template holding a placeholder:
-  * command substitutions `$( )` and backquotes (`"$(dirname %ROM%)"`,
-    ES's own `steam://rungameid/$(tail %ROM%)` example), subshells
-    `( )`, groups `{ }`, process substitutions `<( )`, `>( )`;
-  * `$` forms other than `$NAME` and `${NAME}`: `$'...'`, `$"..."`,
-    `${X:-default}` and every `${...}` operator, `$$`, `$?`, `$#`,
-    arithmetic `$(( ))`, `$[ ]`;
-  * a `\` outside double quotes, and a backslash-newline (line
-    continuation) anywhere;
-  * here-documents and here-strings (`<<`, `<<-`, `<<<`), `&>`, `|&`,
-    `>|`, `;;`, `!`, `[[ ]]`;
-  * a comment;
-  * the commands evaluating their arguments: as a word anywhere `let`,
-    `declare`, `typeset`, `readonly`, `unset`, `mapfile`, `readarray`,
-    `getopts`, `eval`, `trap`, `compgen`, `complete`, `shopt`; as a
-    command's name (after `if`, `then`, `while`, `command -p`,
-    `time -p`, assignments... too) `read`, `local`, `alias`, `bind`,
-    `fc`, `source`, `.` (plain arguments elsewhere:
-    `find . -name %BASENAME%` works);
-  * a simple command holding a `test`, `[`, `printf` or `wait` word and
-    a placeholder or a `$` expansion, wherever they stand in it (a value
-    may reach them through a variable: `n=%X%; if [ -v "$n" ]`);
-  * `set` with an option (`set -x`, `set -o xtrace`), an assignment to
-    `PS1` to `PS4`, `ENV`, `BASH_ENV` or `PROMPT_COMMAND` (the shells
-    expand them as code);
-  * an array element `name[...` (bash evaluates its subscript), and a
-    word starting with a `$` expansion (`$EMU %ROM%`, `if $L ...`: write
-    the path, or use `%EMULATOR%`, `%HOME%`);
-  * a placeholder in the places listed above, and an unterminated quote.
+**The guarantee.** The command run is the command logged (`\t<command>`,
+ES's log line) and the command stored for the startup game. It is ES's
+(or Batocera's) text byte for byte, but for a value whose text would run
+code or not stay one value there: that value gets ES's backslash before
+the characters its text leaves as syntax (`Launch of "<path>": %<KEY>%
+given ES's backslashes where its text would not hold`, logged), or the
+game is refused (`Launch of "<path>" refused: its %<KEY>% value cannot
+stand where the command template puts it (<reason>): <template>`). For
+the shipped templates and every ordinary name the command is ES's; the
+differential test against the reference ES checks that every other
+command is an ES failure (below).
 
-  **What to write instead**: anything the grammar does not hold goes in
-  a wrapper script, which gets the values as its arguments
-  (`/opt/bin/launch.sh %ROM% "%GAMENAME%"`), where the script quotes
-  them (`"$1"`) as it needs. A `<command>` without placeholders is not
-  read: ES runs it as written, whatever it holds.
+**Where a value stands** (`file_data/shell_lexer.rs`, the template read
+alone, never a value). Each placeholder occurrence gets its *levels*: the
+quotes the shell is in there (none, `"..."`, `'...'`, the first reading
+of backquotes, a comment, a here-document's body), then, when its word is
+read again as a script, where it stands in that script, and so on (4
+readings at most: a value a shell the template names would read a fifth
+time, in a `-c` script, `eval`'s arguments or its quotes, refuses the
+game: the reading fails closed):
 
-  **The template's responsibility** (by design, not refused):
-  * a bare `%BASENAME%` or `%ROM_RAW%` is split into words at its spaces
-    (ES quirk kept): a ROM name then adds arguments to the program
-    (`find ./ -name %BASENAME%.srm -delete` with a ROM named
-    `x -o -exec touch ran ; -o -name y` runs `touch`); quote it
-    (`"%BASENAME%"`) wherever the program could act on extra arguments;
-  * a value given to another interpreter (`awk '...%X%...'`,
-    `sed "s/x/%X%/"`, `perl -e`, `python -c`, `xargs sh -c`, `sh -c`,
-    `su -c`, `ssh`): that interpreter reads it with its own rules;
-  * a placeholder as a command's name (`%GAMENAME% x`): the template
-    runs the value.
+* by a shell the template names: `sh`, `bash`, `dash`, `ash`, `hush`,
+  `zsh`, `ksh`, `mksh` with `-c` (option clusters `-lc`; the options and
+  their arguments before it, `-o NAME`, `+o NAME`, `-O NAME`, `+O NAME`,
+  `-eo NAME`, `--rcfile FILE`, `--init-file FILE`, bash's, dash's and
+  busybox's only options taking one; the options, `-o NAME`, `--` and
+  redirections after `-c`: `bash -c -- "..."`, `sh -c 2>/dev/null
+  "..."`), `--command=`, `su` / `runuser` (a user name before `-c`),
+  `busybox sh -c`, a shell run by `sudo`, `env`, `exec`,
+  `nohup`, `timeout`... (their options skipped), the arguments of `eval`,
+  `trap`, `alias`, backquotes. The shell must be the command (`bash
+  script.sh -c x` and `busybox unzip -c x` are not);
+* by a program the template does not show, for ES's escaped text only
+  (`%ROM%`, `%GAMEINFOXML%`, `%STATE_FILE%`): inside the template's quotes
+  it is assumed read once more as a script, its word's text being it
+  (`ssh host "emu %ROM%"`, `tmux new "..."`, `script -c "..."`, any
+  `sh -c "$1"` wrapper). ES's text holds there for every character ES
+  escapes (its backslashes survive the quotes), which is why the
+  re-parsing setups worked with ES; a character ES's list misses (`|`, a
+  tab) gets ES's backslash there too, as ES's own characters have it.
 
-  Batocera bug fixed (round 6): Batocera's launch wrapper starts with
-  `((((<command>`, which bash reads as a possible arithmetic command,
-  scanning to the matching `)` without knowing comments or quotes: a
-  comment's `))))` made the text arithmetic (a value's `$( )` ran there),
-  and a quote or a trailing comment broke every launch. The groups are
-  spaced and the command stands on lines of its own
-  (`installation::batocera_launch_command`).
+  Text ES (or Batocera) writes raw (`%BASENAME%`, `%ROM_RAW%`, a name, an
+  option's value) is not assumed read again (owner's decision, ninth
+  review): inside the template's quotes a program called directly gets
+  exactly ES's argument (ES's README recommends `"%ROM_RAW%"`), and
+  `ssh host "emu %BASENAME%"` runs a `;` of the name as ES did. Nor is any
+  value outside the template's quotes: ES's backslashes protect one
+  reading (`ssh host emu %ROM%` runs a `;` of ES's text, as it did with
+  ES). Both are the template's choice.
 
-  The startup game's stored command was checked when it was stored and
-  holds the values' escapes (ES's backslashes in a bare `%ROM%`): at boot
-  it is only read for the quotes around `%CONTROLLERSCONFIG%`, not
-  checked again (round 5 refused it for a ROM holding a space or a
-  parenthesis).
+**The check** (`command_text::check`). The value's text is read through
+its levels as dash, bash and busybox read it, each byte tagged as a
+character of the value, its style's backslash, its style's quote
+(Batocera's `"..."`, the options engine's `'...'`) or Batocera's own text
+(the controllers' option names). Every byte of the value must stay text
+at every level: an escaped character, a character inside the template's
+quotes or inside the value's own quotes (closed by the value), a blank
+where the value is split as in ES (`%BASENAME%`, `%ROM_RAW%`, Batocera's
+arguments). A fault is any other reading: an operator (`; & | < >`, a
+line break), a parenthesis, a quote opening or closing the template's, a
+backquote, an expansion (`$(`, `${`, `$[`, or `$NAME` whose value the
+next level reads again), a comment (`#` starting a word, a line break in
+a comment), a pattern or a brace (`* ? [ {`), a tilde, a value's
+backslash escaping the template's next character, a NUL, a blank ending
+an assignment (`A=%BASENAME% emu`) or before the template's `#`, a `}`
+ending a `${...}`, a line in a here-document equal to its delimiter. At
+the last reading by a program the template does not show, a parenthesis
+(not opening a command), a quote left open with nothing of the template
+after it, the value's own quotes, a pattern and a variable are accepted:
+a syntax error or another argument, nothing run, as with ES's text.
 
-  Each value is escaped for the context it is in:
-  * `%GAMENAME%`, `%SYSTEMNAME%`: bare, double-quoted as Batocera's
-    (below); inside the template's quotes (`"%GAMENAME%"`,
-    `'%GAMENAME%'`, `"--title=%GAMENAME%"`), escaped for them without
-    quotes of their own (the added quotes closed the template's, so a
-    name `a;reboot` ran `reboot`);
-  * `%ROM%`: bare, ES's backslashes; inside the template's single
-    quotes, the path with each `'` written `'\''`; inside its double
-    quotes, the path with `$`, `` ` `` and `"` escaped (see the
-    [utilities notes](core-utils.md)). ES's `\'` inside single quotes
-    closed them: with `emu '%ROM%' '%GAMENAME%'`, a ROM `Kirby's.zip` and
-    a name `x;touch CANARY #`, the rest of the line was bare and `touch`
-    ran (found by the wave 1 review of 2026-11-16);
-  * `%BASENAME%` and `%ROM_RAW%` (raw in ES): see
-    [the data model notes](app-data.md);
-  * the values written for a bare context (`%GAMEINFOXML%`,
-    `%CONTROLLERSCONFIG%`, `%NETPLAY%`, the save-state placeholders,
-    `%OPTION:<key>%`, `%RETROARCHCONFIG%`): inside the template's quotes,
-    the quotes are closed before them and reopened after (`as_bare`), so
-    they are read as bare;
-  * `%SYSTEM%`, `%EMULATOR%`, `%CORE%`, `%HOME%`: the configuration's
-    own values, raw as in ES and Batocera; a quote in them changes the
-    shell's state, which the later placeholders follow (a syntax error
-    or a wrong argument, never their text run).
+**Repairs** (ES's or Batocera's text with ES's backslash added before the
+character the check stopped at, then checked again; `// ES bug fixed` /
+`Batocera bug fixed` in the code). A backslash before a character other
+than `$`, `` ` ``, `"`, `\` and a line break stays in double quotes and in
+single quotes, and is removed by the reading outside quotes: through any
+nesting of quotes, the character reaches the last reading still escaped,
+and is text there. So:
 
-  `%STATE_ARGS%` put the state file's path between double quotes as is
-  (Batocera's `-state_file "<path>"`): a state named after a ROM
-  `x$(reboot)` ran `reboot` at a plain launch with auto-save. The path is
-  quoted for the shell (`shell_quote`): the same text for an ordinary
-  path. A bare `%BASENAME%` or `%ROM_RAW%` also escapes `#` (a word
-  starting with it opened a comment, where `\<newline>` is text and the
-  next line ran) and `~ = * ? [ ] { } !`.
+| Value (style) | ES's / Batocera's text leaves | Repair |
+|---|---|---|
+| `%ROM%`, `%GAMEINFOXML%`, `%STATE_FILE%` (ES's `getEscapedPath`[^es-filedata]) | `\|`, a tab and a backquote are not escaped (the other control characters are text) | `\|`, `\<tab>`; a backquote gets `` \` `` where no double-quoted reading comes before the last one (its backslash is removed in double quotes): bare, in single quotes |
+| `%BASENAME%`, `%ROM_RAW%` (raw in ES), outside quotes in the template or in a script a shell it names reads | everything (ES ran `;`, `$( )`, globbed `*`, broke on `(`) | every special character (`\ ' " ! $ ^ & * ( ) { } [ ] ? ; < > \| `` ` `` # ~`) but its blanks, which still split it (ES quirk kept) |
+| the same inside the template's quotes | the characters the template's own quotes do not hold: `$( )`, `$NAME`, a backquote, `"`, `\` before them inside double quotes; `'` inside single quotes (refused) | a backslash before those only; everything else ES's raw text, byte for byte (`"%ROM_RAW%"` gives `Sonic & Knuckles`, `#Reload`, `STEINS;GATE` as ES does) |
+| `%GAMENAME%`, `%SYSTEMNAME%` (Batocera's `formatCommandLineArgument`[^batocera-filedata]) | inside its quotes, `$( )`, a backquote, `\`; without a space (no quotes) and outside the template's quotes, every special character; its quotes inside the template's quotes (`-gamename "%GAMENAME%"`, which split the name in Batocera, or broke on its `(`) | a backslash before those characters; before its own quotes (`"\"Super Mario\""`: one argument, the quotes kept); a name without a space inside the template's quotes (`"###"`) keeps Batocera's text |
+| a pad's name, the save state's path (Batocera's `"..."` as is), the netplay lobby's values (raw) | the same | the same |
+| `%OPTION:<key>%`, `%RETROARCHCONFIG%` (the options engine's `'...'`) | its quotes where they would not hold (inside the template's single quotes, a script read again) | the value written with backslashes instead |
 
-  The program receives every name and path as is in each quoting (a bare
-  `%BASENAME%` or `%ROM_RAW%` is still split at its spaces, as in ES).
-  The LAUNCH THIS GAME AT STARTUP command (Batocera) keeps
-  `%CONTROLLERSCONFIG%` for the boot, where it is now expanded the same
-  way (`expand_startup_command`; it was replaced as plain text, so a
-  pad's name, from its USB or Bluetooth device, ran commands inside the
-  template's quotes, and a copy of the placeholder in a game's name was
-  replaced too). The command and the game's path are not stored when
-  they hold a line break, and `batocera.conf` refuses any key or value holding
-  one (`ConfFile::set`): the file has no escape, so a game named
-  `x<LF>global.bootgame.cmd=...` wrote the command run at the next start.
+The proof: `repairs_hold_at_every_depth` runs each character in `%ROM%`, `%BASENAME%`
+and `%GAMENAME%` through bare, `"..."`, `'...'`, `sh -c "..."`,
+`sh -c '...'`, `sh -c "sh -c '...'"`, `sh -c 'sh -c "..."'`,
+`sh -c "sh -c \"...\""`, `bash -c -- "..."`, `RS "..."` and `RS '...'`
+(`RS`: `sh -c "$1"`, an `ssh`-like wrapper), `RJ "..."` (`sh -c "$*"`),
+`sh -c "RS '...'"` and depth 3 (the `RS` / `RJ` ones with `%ROM%` only:
+raw text there is the template's choice), in dash, bash and busybox, bare
+and in Batocera's wrapper: no canary runs, and a program the template
+names directly gets exactly the value, or, inside quotes, ES's text of it
+(ES's own backslashes in `%ROM%`) or Batocera's (`\"`); never a
+backslash a repair added to raw text.
 
-  Not covered, the only non-goal: a value given to another interpreter
-  (`sh -c "..."`, `su -c`, `ssh`, `awk`, `perl -e`...; `eval`, `trap`
-  and `alias` are refused), which reads it with its own rules (see "The
-  template's responsibility" above). Tested through dash, bash and
-  busybox's `ash`
-  (`names_reach_the_command_verbatim`, `placeholders_know_their_quoting`,
-  `later_placeholders_follow_the_quoting_values_leave`,
-  `quotes_in_paths_and_names_keep_every_placeholder_in_its_quotes`,
-  `rom_with_control_characters_launches_in_every_quoting`,
-  `the_rereview_exploits_run_nothing`,
-  `the_accepted_grammar_and_the_refused_forms`,
-  `the_third_review_exploits_are_refused_or_escaped`,
-  `the_startup_controllers_are_escaped_for_their_context`,
-  `the_startup_command_of_a_rom_with_spaces_launches_at_boot`,
-  `shipped_templates_are_not_refused` (RetroPie's, Batocera's, MiSTer's
-  and ES's `<command>` examples expand as before, but for ES's steam
-  example, refused), `no_template_lets_a_value_run_a_command`
-  (26 templates x 26 values) and `the_review_harness_grid_runs_nothing`
-  (2 869 cases, `file_data/sec7_grid.txt`: the third to fifth reviews'
-  targeted cases, 600 templates of the fourth's grammar fuzzer and 500
-  of the fifth's), each through every shell, no command run).
-* Batocera bug fixed: `formatCommandLineArgument` (`%GAMENAME%`,
-  `%SYSTEMNAME%`) only escaped `"` and only quoted a name with a space,
-  so `$( )` and `` ` `` (still expanded inside double quotes) and a
-  spaceless `;` or `|` ran commands from a scraped, shared or web-edited
-  game name, as root[^batocera-filedata]. A name with any character
-  outside letters, digits, non-ASCII and `._/:+,@%=-` is double-quoted
-  with `\`, `"`, `$` and `` ` `` escaped; a plain name is inserted as
-  before, and the program receives the same argument for every name that
-  worked before.
-* Batocera bug fixed: `%CONTROLLERSCONFIG%` put each pad's name (the USB
-  product string or the Bluetooth device name) in double quotes without
-  escaping, so a device named `Pad $(reboot)` or `Pad" ; reboot ; "` ran
-  commands at every launch[^batocera-input]. `\`, `"`, `$` and `` ` ``
-  are escaped inside the quotes: the launcher gets the same names.
+**Refused**, because no backslash carries the character there:
+
+* a line break (or NUL) read outside quotes: `\<newline>` is a line
+  continuation (inside Batocera's quotes, a pad's or game's name's line
+  break is text);
+* a backquote, `"`, `\` or a `$NAME` that a double-quoted reading turns
+  raw before a later reading the template shows (`sh -c "sh -c \"emu
+  %ROM%\""` holding `$`; `"%ROM%"` holding a backquote, for the reading
+  assumed for ES's escaped text), and ES's `\$` read again outside quotes
+  by a shell the template names (`sh -c "emu %ROM%"` with `Wall$treet`:
+  ES expanded `$treet`);
+* `'` inside single quotes, the template's or a script's
+  (`'%ROM%'`, `bash -c 'emu %ROM%'`): `\'` closes them;
+* a value in an evaluating construct with a character outside the
+  harmless set (below), or naming a command.
+
+Measured on the review's corpus (114 404 ROM names from No-Intro, Redump,
+MAME and TOSEC DATs, 51 + 10 templates): the 51 templates give 5 834 604 commands: 4 970 050 ES's byte for byte, 839 276 repaired, 25 278 refused; the second set (the eighth review's 10 ordinary templates: `[[ ]]`, `$EMU`, `declare`, `. ~/.profile`, `printf`, a here-document, `ssh`, `bash -c --`, arithmetic) 1 144 040: 1 143 990 ES's, 27 repaired, 23 refused; the ninth review's 7 (Batocera's current `batocera-launch ...`, `ppsspp ... "%ROM_RAW%"`, `mame -rompath "$(dirname %ROM%)" "%BASENAME%"`, `emu "%GAMENAME%"`, `sh -c "emu \"%ROM_RAW%\""`, MiSTer's `mister`, `emu "%BASENAME%" --sav "$HOME/saves/%BASENAME%.srm"`) 800 828: 706 139 ES's, 94 663 repaired, 26 refused. The repairs are a bare `%BASENAME%` / `%ROM_RAW%` (every special character escaped: 93 033 names per such template, ES's text broke on their parentheses), `"%GAMENAME%"` with a space (94 580: Batocera's quotes inside the template's, which split the name or broke on its `(`), the names Batocera's bare `-gamename %GAMENAME%` let run (245), and inside the template's quotes only the names whose `$`, backquote or `"` ES's text expanded or ran (26 per `"%ROM_RAW%"` / `"%BASENAME%"` template, out of the ~1 815 the eighth version changed). The shipped RetroPie, Batocera (old and current) and MiSTer templates are ES's text for every name but the 3 synthetic ones (a backquote, `|`, a tab). The refused set is 6 327 distinct names: 6 302 holding a `'`, refused only where the template puts the value in single quotes (where ES's text left the quote open), 25 holding `$` before a name, a digit or `!` (`Inve$t`, `Wall$treet`, `$100,000`, `1$$MESTA`, `Microgame$!`), refused only where a shell the template names reads ES's text again (`sh -c "...%ROM%"`, `sudo ... sh -c`, `su -c`, `bash -c --`, `sh -c "emu \"%ROM_RAW%\""`), where ES's text expanded it, and the synthetic backquote name inside double quotes. The ninth review's check, run on the final code (every template and kind, all synthetic names and 40 random ones, ES's and Batocera's own command in dash, bash and busybox), finds every repaired or refused command an ES or Batocera failure (a canary ran, or the program did not get the intended arguments), but: a bare `%BASENAME%` / `%ROM_RAW%` whose escaped pattern matched nothing (the same arguments as ES), `%ROM%` with a `|`, a tab or a backquote inside the template's quotes (ES's backslash style, for the reading assumed for its escaped text: synthetic names only), and the 3 synthetic names in templates whose program is not the argument logger (`bash %ROM%`, `cd ... && emu`, `[ -f %ROM% ]`), where ES's text ran `b` or piped.
+
+**Evaluating constructs**, per occurrence: only the placeholders standing
+inside the construct, or reaching it through a variable the template
+assigned from one (`n=%GAMENAME%`, `for n in %X%`, `read n <<< %X%`,
+`printf -v n ... %X%`), are restricted; a construct elsewhere in the
+template changes nothing (`[[ -f %ROM% ]]`, `"$EMU" %ROM%`,
+`declare -x A=1`, `. "$HOME/.profile"`, `printf '%s\n' %ROM%`,
+`eval "$(ssh-agent -s)"`, `trap "rm -f $TMP" EXIT`, a here-document, an
+arithmetic `$((1+1))` are ordinary). Such a value keeps ES's text when
+made of harmless characters (letters, digits, space, `. _ - + , / @ :`,
+non-ASCII), else its game is refused:
+
+* arithmetic: `$(( ))`, `(( ))`, `$[ ]`, `let`, the operands of `[[`'s
+  `-eq`... operators, `${X:offset}`, array subscripts, and variables read
+  there by name, an assignment to `OPTIND`, `RANDOM`, `SECONDS`... (also
+  through `read`), `${!n}`, and bash's `${n@P}` (prompt expansion, which
+  runs `$( )`) and other `@` operators;
+* `declare`, `local`, `typeset` arguments; `printf`'s format; `wait`'s
+  arguments; a `test` / `[` operand that could be an operator;
+* the arguments of `eval`, `trap`, `alias`, `fc`, `bind`, `complete`,
+  `compgen` (read again as a script: a value at a command's position
+  there is refused, and so is a variable the template assigned from a
+  placeholder, whose place there is not read);
+* `PS0`-`PS4`, `ENV`, `BASH_ENV`, `PROMPT_COMMAND` assigned, a `for` over
+  them; a name position (`export %X%=`, `read %X%`, `unset`, `printf -v`,
+  `wait -p`, `test -v`), where the variables the shells evaluate are
+  refused too;
+* the places the reading does not model, or where the shells disagree:
+  after `\`, `$` or `$NAME`, in a `${...}` name, in `$'...'`, nested
+  quotes in a double-quoted `${...}` (bash reads them unquoted), nested
+  backquotes or backquotes inside double quotes, and anything after
+  `$'...'`, `<( )`, an extended glob `@( )`, a `#` right after `)`, a
+  `'` in a double-quoted `${...}`.
+
+A placeholder that is no path (`%GAMENAME%`, `%BASENAME%`, `%OPTION%`...)
+never names a command (`%GAMENAME% x`, `exec %GAMENAME%`, `source
+%GAMENAME%`, the first word of an `eval` or `sh -c` script, `n=%X%; $n`):
+the game is refused. `%ROM%`, `%ROM_RAW%`, `%STATE_FILE%`,
+`%GAMEINFOXML%` and `%RETROARCHCONFIG%` may (a path is never a builtin).
+A command named by an expansion is the template's own code (`"$EMU"
+%ROM%`, as with ES), but `L=let; $L ...` is `let`.
+
+**Here-documents**: a value in a body is held to no line break, and its
+line, with the template's text around it, must not be the delimiter
+(`<<-`: once its tabs are removed); the body is read again as a script
+(`sh <<EOF`), so the check reads it as a double-quoted text read again.
+
+**The startup game**: the stored command is Batocera's text with
+`%CONTROLLERSCONFIG%` kept where the template puts it; a game whose
+values hold the text `%CONTROLLERSCONFIG%` is not stored (the boot would
+fill it in). At boot (`expand_startup_command`), the stored command (also
+one stored by Batocera or an earlier version) is read as a template whose
+only placeholder is `%CONTROLLERSCONFIG%`, never reading a value again:
+the pads' text is Batocera's, repaired, or the startup game is not
+launched (logged: a pad's name with `$( )` inside a stored
+`sh -c "emu %CONTROLLERSCONFIG%"`, the eighth review's finding 8).
+
+**Not detected (the template's responsibility, as with ES and Batocera)**:
+
+* a value outside the template's quotes, or text ES writes raw inside
+  them, read again by a program the template does not show
+  (`ssh host emu %ROM%`, `ssh host "emu %BASENAME%"`: a `;` runs, as it
+  did with ES; above);
+* a shell fed a value on its standard input (`echo %GAMENAME% | sh`,
+  `sh <<< %GAMENAME%`, `. /dev/stdin <<< %GAMENAME%`, a here-document
+  read by `sh` holding the value alone on a line): the template runs the
+  name on purpose (`%ROM%` inside such a here-document is checked as
+  text read again, raw text is not: as with ES);
+* a bare `%BASENAME%` / `%ROM_RAW%` split into a program's options
+  (`find . -name %BASENAME%`: the ES quirk), and the netplay lobby's
+  values (Batocera's raw text) split at their blanks into
+  `emulatorlauncher`'s arguments (`-netplayip 1.2.3.4 -rom /etc/passwd`:
+  arguments, nothing run);
+* a `~` value assigned to a variable (`X=%GAMENAME%`: tilde expansion, a
+  wrong argument, as with ES);
+* a value given to another interpreter (`awk`, `perl -e`, `python -c`, a
+  ROM run by `bash %ROM%`); a command named by an expansion the template
+  builds (`l${x}et`); a value reaching an evaluator through files the
+  template writes.
+
+Batocera bug fixed (round 6): Batocera's launch wrapper starts with
+`((((<command>`, which bash reads as a possible arithmetic command: the
+groups are spaced and the command stands on lines of its own
+(`installation::batocera_launch_command`).
+
+**Tests**: the reading alone (`shell_lexer.rs`'s own tests): the levels
+of each placeholder through its scripts, the restrictions only inside
+the constructs, shell options taking an argument before `-c`, scripts
+deeper than the reading follows refused, `${X@P}`. Through dash, bash and
+busybox's `ash`, bare and inside Batocera's wrapper:
+`command_placeholders`, `ordinary_names_keep_es_s_text` (21 names x 21
+templates, the eighth review's ordinary templates among them: ES's text,
+nothing repaired), `quoted_raw_values_keep_es_s_text` (`"%ROM_RAW%"`,
+`"%BASENAME%"`, `'%BASENAME%'`, `"%GAMENAME%"`: ES's or Batocera's text,
+and exactly ES's argument), `es_s_misses_get_its_backslash`,
+`values_no_backslash_can_carry_refuse_the_game`,
+`repairs_hold_at_every_depth` (1 428 cases; a program named directly
+gets exactly the value, or ES's or Batocera's text of it inside quotes:
+no backslash of a repair), `the_rereview_exploits_run_nothing`,
+`no_template_lets_a_value_run_a_command`,
+`the_review_harness_grid_runs_nothing` (`file_data/sec7_grid.txt`,
+4 980 cases: the nine reviews' exploits, their fuzzers' templates and
+hits, shell chains to depth 6, re-parsing programs given `%ROM%`,
+here-document delimiters, the startup command's controllers inside
+scripts; each run in one shell per thread, every case in a subshell of
+its own), the startup tests,
+`shipped_templates_are_not_refused`, `rom_with_control_characters`,
+`quotes_in_paths_and_names_never_leave_the_template_s_quotes`. Against
+the reference ES (`tests/es_reference_launch.rs`, [reference
+comparison](../es-reference.md)): 596 generated ROM paths (No-Intro and Redump style, `$` names, a few hostile ones) x 15 templates (RetroPie's `runcommand.sh` forms, ES's examples, Batocera's `emulatorlauncher` forms, inner shells, quoted placeholders, `ssh`), 8 940 commands: 7 922 ES's byte for byte, 747 repaired, 271 refused; every one of the 1 018 run with ES's own command is an ES failure (a canary ran, or the program the template names did not get the intended arguments: only the readings the template shows count, `ssh`'s through an `sh -c "$1"` wrapper), but 31 repairs giving ES's exact arguments (a bare `%BASENAME%` pattern matching no file, `Q*bert`) and 2 `%ROM%` names with `|` or a tab inside quotes, which get ES's backslash style for the reading assumed for its escaped text. The test fails on the eighth version's behavior (143 cases: `"%ROM_RAW%"` with `&`, `"%BASENAME%"`...), as `repairs_hold_at_every_depth` does (177). Run on this version, bare and in Batocera's wrapper, the earlier reviews' drivers and fuzzers (round 6 and 7 targeted cases, the builtins sweep, `vars6`, `vars7b`, `gfuzz6` x 5, `gfuzz6b` x 2, `gfuzz7` x 3, `argv7`, `boot6`, `boot7`, NUL, `panic7` x 3, `compat7`, `h1`-`h5`, `fz8` x 3, `fz8b` x 3) ran no command but the documented ones (a bare `%BASENAME%` split into `find -exec` arguments, the template's own `%OPTION: $(...)%` and `exec {a[$(...)]}>`, `ssh host emu %ROM%` outside quotes). The ninth review's depth fuzzer (`fz9`, 3 x 4 000 templates and 3 x 4 000 in its strict mode: chains of 0 to 6 readers, named shells, `eval`, `ssh`-like programs) ran nothing where ES's text did not run but through programs the template does not show: a raw value or a value outside quotes read again by them, or `%ROM%` read again by two of them in a row (one reading is assumed); its findings (a `-c` script at depth 5, options with an argument before `-c`, `${X@P}`) are refused now, and its cases are in the grid.
+
+* `%OPTION:<key>%` and `%RETROARCHCONFIG%` (the RetroArch decision[^decisions])
+  belong to the options engine[^options]: inside the single pass, their
+  value is `custom_features::placeholder_value` of the placeholder (for
+  the game's own system). Only `%OPTION:<key>%` with a key of at least one
+  character, no blank and no `%` is a placeholder: `%OPTION: ...%` is
+  template text.
 * Batocera bug fixed: `/tmp/game.xml` (`%GAMEINFOXML%`) and
   `/tmp/es_input_players.cfg` were written through whatever was at that
   path, so on a desktop shared with other users a symbolic link planted
@@ -313,25 +384,23 @@ one pass (`expand_command`):
   `-monitor`, save-state arguments, `-lightgun`/`-wheel` flags) are not
   added to commands: an ES command only changes through its own
   placeholders.
-* `%OPTION:<key>%` and `%RETROARCHCONFIG%` (the RetroArch decision[^decisions])
-  belong to the options engine[^options]: inside the single pass, their
-  value is `custom_features::expand_command` of the placeholder alone
-  (for the game's own system), so its quoting and file are used and the
-  inserted text is never scanned again.
 * `%CONTROLLERSCONFIG%` (E12): `controllers::assign_players` is
   Batocera's player assignment (`INPUT P<n>PATH`, then `INPUT P<n>GUID` +
   `INPUT P<n>NAME`, then `INPUT P<n>NAME`, then the free joysticks in path
   order, holes filled from the last players)[^batocera-input]. **Integration
   point**: the input layer registers the configured joysticks with
   `controllers::set_provider`; until it does, there are none and the
-  placeholder expands to `""`.
+  placeholder gives no argument.
 * Lean: Batocera computed the controllers and removed `/tmp/game.xml` on
   every launch; here a file is written only when its placeholder is in the
   command, and nothing is done otherwise.
 * MiSTer mode: no command and no RetroArch option; the core choice goes
   into the MGL (below).
-* Cost: one pass over the command and a few lookups per launch; one small
-  write on `/tmp` per placeholder that needs a file. Off: none.
+* Cost: one pass over the template, each byte also read by the readers
+  of the words it is in (4 levels at most), one check per value
+  occurrence (its text read once per level, again after each repair: a
+  few dozen passes at most), a few small allocations per launch. One
+  small write on `/tmp` per placeholder that needs a file. Off: none.
 
 # Launching (`launch_game`)
 
@@ -396,8 +465,8 @@ The order follows Batocera's `launchGame`:
 * At boot, after the log starts and before the display is created
   (Batocera: before the window[^batocera-main]): unless
   `--no-startup-game`, when the game file still exists, the command runs
-  (`%CONTROLLERSCONFIG%` expanded first) and MiSTerStation starts once it
-  ends. On a MiSTer the target is `load_core`ed before MiSTerStation takes
+  (`%CONTROLLERSCONFIG%` filled in first, see "The startup game" above)
+  and MiSTerStation starts once it ends. On a MiSTer the target is `load_core`ed before MiSTerStation takes
   the screen, and the UI starts when the user is back on the menu core.
   Main_MiSTer's own `bootcore=` overlaps: both may be set, Main's runs
   first.

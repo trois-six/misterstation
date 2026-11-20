@@ -4,7 +4,7 @@ title: "Batocera options engine: es_features.cfg catalog and option delivery (E4
 description: "How MiSTerStation re-implements Batocera's es_features.cfg catalog of emulator, core and system options, loads it lazily, and delivers the chosen values itself through command placeholders, a generated RetroArch config file and MGL options and core choice on MiSTer, with the costs and the Batocera bugs fixed."
 tags: [batocera, options, es-features, retroarch, mister, mgl, launch]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-16T20:35:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:06:16Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (E4, E6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -28,7 +28,7 @@ and on MiSTer the MGL file, never `MiSTer.ini`[^decisions].
 | Item | Rust |
 |---|---|
 | E4 catalog, flags, presets, menu helpers | `app::custom_features` (new) |
-| E6 values of a game, placeholders, RetroArch file | `app::custom_features::{game_options, option_value, expand_command, retroarch_config}` |
+| E6 values of a game, placeholders, RetroArch file | `app::custom_features::{game_options, option_value, placeholder_value, retroarch_config}` |
 | E6 on MiSTer: core choice, options | `app::mister::mgl::{Mgl::set_core, Mgl::set_option, Mgl::merge_options, pinned_rbf_reference}`, `custom_features::mister_options` |
 | RetroArch example | `resources/examples/retroarch/es_features.cfg` |
 
@@ -170,17 +170,22 @@ parses `es_features.cfg`.
 
 ## Placeholders in `<command>`
 
-`expand_command(command, system, rom_path)`, for the launch code to call
-after ES's `%ROM%`, `%BASENAME%`, `%ROM_RAW%` (and E7's tags), so that
-inserted values are never expanded again:
+`placeholder_value(key, system, rom_path)` gives the value of one of them,
+called by the launch's single pass over the command
+(`file_data::expand_command`, see the [launch notes](batocera-launch.md)),
+which writes its text quoted for the shell (as `shell_quote` does), or,
+where the template puts it where those quotes would not hold (inside the
+template's single quotes, a script read again), with a backslash before
+each special character instead, the game being refused where no backslash
+carries it (SEC-7); a value is never expanded again:
 
 | Placeholder | Becomes |
 |---|---|
-| `%OPTION:<key>%` | the game's value of `<key>` (game → system → global), quoted for the shell (single quotes unless only `[A-Za-z0-9_./:=,+@%-]`), nothing when unset |
+| `%OPTION:<key>%` | the game's value of `<key>` (game → system → global), one argument (single quotes unless only `[A-Za-z0-9_./:=,+@%-]`); none when unset |
 | `%RETROARCHCONFIG%` | the path of a RetroArch config file written for this launch: each `retroarch.<key>` value as `<key> = "<value>"` |
 
-* A command without them is returned as is (borrowed): nothing read or
-  written, ES's commands unchanged.
+* A command without them reads and writes nothing: ES's commands
+  unchanged.
 * `%OPTION:%` with an empty key or a key with spaces is left as text.
 * The choice-is-the-argument pattern: `<choice name="ON"
   value="-fullscreen"/>` with `myemu %OPTION:fullscreen% %ROM%`; unset,
@@ -288,7 +293,7 @@ Example (OSD labels are the core's own; check them in the core's menu):
 # Integration (other agents' files)
 
 All done: `FileData::launch_command` calls
-`custom_features::expand_command` (with the game's own system for
+`custom_features::placeholder_value` (with the game's own system for
 collection entries); MiSTer launches take the game's core and `mister.`
 options (`FileData::mister_choice`, then `mister::launcher` with
 `mgl::pinned_rbf_reference` and `merge_options`); the option menus use
