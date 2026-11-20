@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the half-size motion frames, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-sonnet-5-5, at: 2026-11-25T13:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T09:00:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -16,6 +16,7 @@ sources:
   - { id: swscale, resource: "https://ffmpeg.org/releases/ffmpeg-9.0.2.tar.xz", title: "FFmpeg 9.0.2 libswscale (default YUV to RGB matrix)" }
   - { id: mister-fb, resource: "https://github.com/MiSTer-devel/Linux-Kernel_MiSTer/blob/MiSTer-v6.18/drivers/video/fbdev/MiSTer_fb.c", title: "MiSTer_fb.c, the MiSTer framebuffer driver (mode parameter, mmap of smem_len)" }
   - { id: main-menu, resource: "https://github.com/MiSTer-devel/Main_MiSTer/blob/7912f7693a2328ef5b53ac83be74d5c99b932a47/menu.cpp", title: "Main_MiSTer menu.cpp (F1, F9, F12, the Scripts menu's VT switch)" }
+  - { id: sdl-evdev-kbd, resource: "https://github.com/libsdl-org/SDL/blob/release-2.26.4/src/core/linux/SDL_evdev_kbd.c", title: "SDL 2.26.4 SDL_evdev_kbd.c (the console keyboard's mute and emergency cleanup; vendored by sdl2-sys 0.38.0)" }
 ---
 
 # MiSTer FPGA compositor
@@ -1056,7 +1057,7 @@ respawn as well; the two-page builds do not do worse, and the reopen
 gives tty1 back to text in every run. The mode was 1080 rows in every
 case.
 
-### The console keyboard while the UI is shown (investigated, not done)
+### The console keyboard while the UI is shown
 
 MiSTer's init runs `agetty --nohostname -L tty1 linux` (respawned) on
 tty1, the VT MiSTerStation draws over, and tty1's keyboard is in
@@ -1083,13 +1084,43 @@ shows with F9 takes no keys until the next MiSTerStation run or a
 reboot; and the keymap reads must then switch to `K_UNICODE` around
 each table read (SDL's way) or read all tables before muting.
 
-Recommendation (owner's decision: it deviates from the `evdev_kbd.rs`
-choice): mute tty1 with `K_OFF` for the same lifetime as the owner's
-`KD_GRAPHICS` guard (taken and given back with it, the previous mode
-restored; the panic hook restores it too; the next start restores it
-after a kill, like the two-page marker), with the keymap reads in
-`K_UNICODE` around each table; it closes the login prompt typed into
-and removes the getty respawns that hang up the guard.
+Done (the owner's decision of 2026-11-21, reversing the
+`evdev_kbd.rs` choice; SDL is the model for the console keyboard,
+`core::backend::console_kbd`): the reason is the login prompt the UI's
+keys typed into as root, and the getty respawns its failed or timed-out
+logins caused, which hang up the console guard's descriptor.
+
+* SDL's order and cleanup[^sdl-evdev-kbd]: the VT's keyboard mode saved
+  (`KDGKBMODE`), then `KDSKBMODE K_OFF`, the saved mode recorded first
+  (process-wide, read lock-free) so that SDL's emergency cleanup on its
+  fatal signals (`SIGHUP`, `SIGQUIT`, `SIGILL`, `SIGABRT`, `SIGFPE`,
+  `SIGSEGV`, `SIGPIPE`, `SIGBUS`, `SIGSYS`; see
+  `docs/porting/backend-native.md`) gives it back, and the saved mode
+  back when the hold ends. The keymap is read by `evdev_kbd` in
+  `K_UNICODE` (SDL's order: save, Unicode, read, mute); on MiSTer
+  MiSTerStation has no controlling terminal (`setsid`), so it keeps the
+  US tables, as before.
+* On top of SDL, MiSTer's: the mute lives as long as the owner's
+  `KD_GRAPHICS` hold of tty1 (taken with it, given back with it: F12, a
+  core loaded, the exit, `SIGUSR1`'s new acquisition), and around a
+  command run while the UI waits (the command may read the console),
+  muted again after it if the console is still held; a console the hold
+  keeps in graphics mode (Main's mode cannot be written back) still has
+  its keyboard back, before any other is muted; the panic hook gives it
+  back without logging, after the compositor's table and Main's mode;
+  `/tmp/misterstation.kbd_mode` (the VT and its saved mode) serves the
+  next start after a `SIGKILL`, which gives the mode back if the
+  keyboard is still off; the guard's `EIO` reopen covers the keyboard
+  calls too, and the emergency cleanup opens the VT again.
+* Cost: two `ioctl`s per acquisition and per release (four around a
+  command), one small file written and removed in `/tmp` (tmpfs), the
+  signal handlers installed once at the first mute; nothing while the
+  UI runs. Main_MiSTer reads evdev directly and is unaffected, and so
+  are Main's Scripts on tty2 (the mode is per VT). The risk left: a
+  `SIGKILL` leaves tty1's keyboard off until the next MiSTerStation
+  start (or a reboot): the console Main shows with F9 takes no keys
+  meanwhile.
+
 ### Half-size motion frames (2026-11-20)
 
 Functional check only (the owner's rule: no fps campaign), the build of
@@ -1161,3 +1192,4 @@ Motions are shorter (8 to 43 half-size frames per slide instead of 14 to
 [^sweep]: Reference comparison, theme sweep
 [^mister-fb]: MiSTer_fb.c, the MiSTer framebuffer driver
 [^main-menu]: Main_MiSTer menu.cpp
+[^sdl-evdev-kbd]: SDL 2.26.4 SDL_evdev_kbd.c

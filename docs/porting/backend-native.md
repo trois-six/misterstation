@@ -4,7 +4,7 @@ title: "Native platform backend: fbdev, evdev and SDL2 compatibility"
 description: How the framebuffer, evdev and desktop-window backends replace SDL2 while producing SDL 2.26.5's keycodes, joystick numbering and GUIDs so es_input.cfg files keep working.
 tags: [backend, sdl2, evdev, fbdev, input, joystick, keyboard, mister, de10-nano]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-25T16:30:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-26T09:00:00Z }
 sources:
   - id: es-inputmanager
     resource: https://github.com/RetroPie/EmulationStation/blob/d9efd746a983a382d9fe031b5336317455dd0d4d/es-core/src/InputManager.cpp
@@ -106,6 +106,8 @@ meaning.
 | `src/core/backend/evdev.rs` | `EvdevEventSource`: keyboards and joysticks read from `/dev/input/event*`, hotplug, SDL event queue |
 | `src/core/backend/evdev_kbd.rs` | The text of `SDL_TEXTINPUT` from the console's keymap: SDL's `SDL_EVDEV_kbd_keycode` (`SDL_evdev_kbd.c`) |
 | `src/core/backend/evdev_kbd/tests.rs` | Characterization tests on a fake French console keymap |
+| `src/core/backend/console_kbd.rs` | The console keyboard's mode saved, muted (`K_OFF`) and given back, and SDL's emergency cleanup on fatal signals (`SDL_evdev_kbd.c`); MiSTer's marker for the next start after a kill |
+| `src/core/backend/console_kbd/tests.rs` | The mute's order, record, marker and recovery against a fake tty |
 | `src/core/backend/evdev/sdl_tables.rs` | SDL's `arrControllers` table (`GuessControllerName` / `GuessControllerType`) and the `SDL_ShouldIgnoreJoystick` block lists, generated from SDL 2.26.5 |
 | `src/core/backend/evdev/tests.rs` | Characterization tests for the evdev source |
 | `src/core/backend/fbdev.rs` | `/dev/fb0` display: `Blitter` (pixel conversion, dirty rectangle, ES placement and rotation), console graphics mode, platform creation |
@@ -184,28 +186,60 @@ through it, text input on or off (the modifiers are keys of the keymap);
 character, and nothing is sent while text input is off. Key codes stay
 the default keymap's (see the keyboard section above).
 
-- **Lazy.** The console is opened at the first key event (one `open`,
-  three `ioctl`s: the kernel's modifier state, LED state and keyboard
-  mode). A table is read the first time a modifier combination needs it:
-  one `KDGKBENT` probe, then 256 for a table that exists (512 bytes kept;
-  about half a millisecond on the DE10-Nano, estimated). Typing with and
-  without Shift reads two tables. SDL reads all of them (up to 256) when
-  the keyboard starts. The accent table (`KDGKBDIACR`) is read at the
-  first dead key.
+- **SDL's order** (`SDL_EVDEV_kbd_init`)[^sdl-evdev-kbd]: when the
+  event source starts with keyboards, the console is opened and its
+  modifier state, LED state and accent table (`KDGKBDIACR`) read; its
+  keyboard mode is saved (`KDGKBMODE`), set to `K_UNICODE` (in any other
+  mode the kernel reports the keys of a keymap loaded in Unicode as
+  holes), and every table read (256 `KDGKBENT` probes, then 256 entries
+  per table that exists: about 1,300 calls with the kernel's default
+  keymap, 512 bytes kept per table; a few milliseconds per start on the
+  DE10-Nano, estimated); then the console keyboard is muted
+  (`KDSKBMODE K_OFF`, unless `SDL_INPUT_LINUX_KEEP_KBD` is set) so that
+  the keys only reach the evdev readers and no longer type into the
+  console (a login prompt), and SDL's emergency cleanup is registered
+  (below). When the source stops (a game launched, the exit), the saved
+  mode comes back (`SDL_EVDEV_kbd_quit`). This replaces the earlier lazy
+  reads (a table at the first key needing it, the mode left as it was):
+  the owner's decision of 2026-11-21, SDL being the model for the
+  console keyboard.
+- **Emergency cleanup** (`kbd_register_emerg_cleanup`,
+  `kbd_cleanup_signal_action`): unless `SDL_NO_SIGNAL_HANDLERS` is true,
+  a handler on SDL's fatal signals (`SIGHUP`, `SIGQUIT`, `SIGILL`,
+  `SIGABRT`, `SIGFPE`, `SIGSEGV`, `SIGPIPE`, `SIGBUS`, `SIGSYS`; `SIGHUP`
+  and `SIGPIPE` only when nothing handles them yet: Rust ignores
+  `SIGPIPE`) puts the previous action back, sets the saved mode
+  (`KDSKBMODE` only, async-signal-safe) and raises the signal again for
+  that action, flags kept (the action it replaced, `SA_ONSTACK`
+  included). Added to SDL's: the handler opens the tty again rather than
+  using the kept descriptor (a getty respawn hangs that one up, `EIO`),
+  without allocating; it also covers `SIGINT` when nothing handles it
+  (SDL's `SDL_QuitInit` makes `SIGINT` a quit event, the native backends
+  do not); the signal is delivered as the handler returns, where SDL
+  unblocks it to deliver it inside `raise` (same outcome, without a
+  `sigprocmask` wrapper); the handlers stay installed after a quit (SDL
+  removes them), only chaining while nothing is muted. SDL's
+  `KDSKBMUTE` does not exist in this SDL (2.26) nor in Linux's
+  `linux/kd.h`: not used.
+- **LEDs** (`KDSETLED`): set as SDL sets them, at each Caps Lock, Num
+  Lock or CapsShift change (the LEDs then show the flags SDL tracks;
+  the kernel stops driving them for that console until something sets
+  them back, as with SDL).
 - **Not a console** (`KDGKBMODE` fails: no controlling terminal, a
   pseudo-terminal, `/dev/tty` missing): SDL falls back to its built-in
   copy of the kernel's default US tables; this port to the equivalent
   US map described below. Under a desktop session SDL uses the window
   system's text instead (the SDL backend, and the desktop window's own
   text input).
-- **Differences from SDL**: the console's keyboard mode is left as it
-  is (SDL switches it to `K_UNICODE` to read the tables, then mutes it
-  with `K_OFF` until it quits; outside the Unicode mode, the kernel's
-  default, the kernel reports the Unicode keys of a keymap as holes,
-  which type nothing), and the keyboard LEDs are not set (`KDSETLED`):
-  the console, not muted, follows Caps Lock and Num Lock itself. Out of
-  range table values (an index past SDL's arrays) are ignored where SDL
-  reads past them.
+- **Differences from SDL**: with a screen owner managing the console
+  (MiSTer), the saved mode comes back right after the tables are read:
+  the owner mutes the VT it draws over for as long as it holds it (see
+  `docs/porting/mister-fpga.md`; on MiSTer MiSTerStation runs under
+  `setsid`, without a controlling terminal, so this path only matters
+  for a run started from a shell on the console). A table whose read
+  fails counts as missing (SDL drops every table for its built-in US
+  ones). Out of range table values (an index past SDL's arrays) are
+  ignored where SDL reads past them.
 
 Without a console, the kernel's default US map:
 
