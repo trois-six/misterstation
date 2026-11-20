@@ -5352,7 +5352,7 @@ mod tests {
     /// the bottom bar and the help prompts), of a game list (the list's
     /// rows of text and the selector bar over the background) and of a
     /// grid of minified game images.
-    fn bench_scenes() -> Vec<(&'static str, DisplayList)> {
+    pub(super) fn bench_scenes() -> Vec<(&'static str, DisplayList)> {
         let (w, h) = (1280, 720);
         let mut rng = Rng(42);
         let rgba = |w: u32, h: u32, rng: &mut Rng, alpha: &dyn Fn(u32, u32, &mut Rng) -> u8| {
@@ -6521,5 +6521,308 @@ mod tests {
             prev = list;
         }
         assert!(backend.test_over > 0);
+    }
+
+    /// Flat layers at 1920x1080, drawn one after the other and as runs
+    /// (`flat`): knulli's system view (an opaque fill, a gradient color
+    /// mask over the top half, a translucent color and a transparent one
+    /// over the whole screen), and two translucent colors then four over
+    /// an image (no opaque bottom). Then a menu opening over carbon's
+    /// system view (scaled to 1920x1080): the dirty rectangle replayed
+    /// against the menu drawn over the frame (`appended`).
+    /// `BENCH_MODE=0` draws the layers one after the other only, `1` the
+    /// runs only (for qemu-arm's instruction counts), unset both, timed;
+    /// `BENCH_SCENE` (`knulli`, `two`, `four`, `columns`, `menu`) one scene
+    /// only.
+    #[test]
+    #[ignore = "benchmark"]
+    fn bench_flat_and_appended() {
+        let (w, h) = (1920, 1080);
+        let (fw, fh) = (w as f32, h as f32);
+        let n: u32 = std::env::var("BENCH_N")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(10);
+        let mode: Option<u32> = std::env::var("BENCH_MODE")
+            .ok()
+            .and_then(|v| v.parse().ok());
+        let scene = std::env::var("BENCH_SCENE").ok();
+        let wanted = |name: &str| scene.as_deref().is_none_or(|s| s == name);
+        let white = Texture::new(TextureType::Rgba, true, false, 2, 2, Some(&[255; 16]));
+        let full = [0.0, 0.0, fw, fh];
+        let uv = [0.0, 0.0, 1.0, 1.0];
+        let mut mask = quad(
+            Some(&white),
+            [0.0, 0.0, fw, fh / 2.0],
+            uv,
+            0x1020_40FF,
+            w,
+            h,
+        );
+        mask.verts[1].col = 0x1020_4000;
+        mask.verts[3].col = 0x1020_4000;
+        // a tiled background (32x32, opaque)
+        let mut rng = Rng(7);
+        let tile: Vec<u8> = (0..32 * 32)
+            .flat_map(|_| {
+                let [r, g, b, _] = rng.next().to_le_bytes();
+                [r, g, b, 255]
+            })
+            .collect();
+        let image = Texture::new(TextureType::Rgba, false, true, 32, 32, Some(&tile));
+        let knulli = vec![
+            quad(None, full, uv, 0x2233_44FF, w, h),
+            mask,
+            quad(None, full, uv, 0x0000_0060, w, h),
+            quad(None, full, uv, 0xFFFF_FF00, w, h),
+        ];
+        let image_bg = quad(
+            Some(&image),
+            full,
+            [0.0, 0.0, 60.0, 33.75],
+            0xFFFF_FFFF,
+            w,
+            h,
+        );
+        let two = vec![
+            image_bg.clone(),
+            quad(None, full, uv, 0x0000_0060, w, h),
+            quad(None, full, uv, 0x4080_C030, w, h),
+        ];
+        let four = vec![
+            image_bg,
+            quad(None, full, uv, 0x0000_0060, w, h),
+            quad(None, full, uv, 0x4080_C030, w, h),
+            quad(None, full, uv, 0x8080_8020, w, h),
+            quad(None, full, uv, 0x1010_1050, w, h),
+        ];
+        let mut cols = Columns::default();
+        let screen = Rect::new(0, 0, w, h);
+        for (name, cmds) in [("knulli", knulli), ("two", two), ("four", four)] {
+            if !wanted(name) {
+                continue;
+            }
+            let list = DisplayList::from_cmds(&cmds);
+            prepare_list(&list, screen);
+            let mut frames = [
+                vec![0xFF00_0000; (w * h) as usize],
+                vec![0xFF00_0000; (w * h) as usize],
+            ];
+            let mut times = [0.0; 2];
+            for (k, frame) in frames.iter_mut().enumerate() {
+                if mode.is_some_and(|m| m != k as u32) {
+                    continue;
+                }
+                let start = std::time::Instant::now();
+                for _ in 0..n {
+                    let t = &mut Target::new(frame, w);
+                    if k == 0 {
+                        // (the image's tiles are opaque: nothing to clear)
+                        for (cmd, verts) in list.iter() {
+                            draw(t, cmd.clip, cmd, verts, &mut cols);
+                        }
+                    } else {
+                        repaint(t, &list, screen, &mut cols, Base::Draw, &mut []);
+                    }
+                }
+                times[k] = start.elapsed().as_secs_f64() * 1000.0 / f64::from(n.max(1));
+            }
+            assert!(mode.is_some() || frames[0] == frames[1], "{name}");
+            println!("{name}: layers {:.2} ms, runs {:.2} ms", times[0], times[1]);
+        }
+        // carbon-batocera's top bar: a 1280x720 image under a gradient from
+        // left to right over 1920x174, `GL_LINEAR`, then nearest: the
+        // general loop against the column tints (`gradient`)
+        if wanted("columns") {
+            let mut rng = Rng(11);
+            let texels: Vec<u8> = (0..1280 * 720)
+                .flat_map(|_| {
+                    let [r, g, b, a] = rng.next().to_le_bytes();
+                    [r, g, b, a | 0x80]
+                })
+                .collect();
+            let image = Texture::new(TextureType::Rgba, true, false, 1280, 720, Some(&texels));
+            for smooth in [true, false] {
+                // (the top of the image, as the bar crops the background)
+                let top = [0.0, 0.0, 1.0, 174.0 / 1080.0];
+                let mut bar = quad(Some(&image), [0.0, 0.0, fw, 174.0], top, 0x0000_0020, w, h);
+                bar.verts[2].col = 0x0000_00C0;
+                bar.verts[3].col = 0x0000_00C0;
+                bar.smooth = smooth;
+                let list = DisplayList::from_cmds(&[bar]);
+                prepare_list(&list, screen);
+                let (cmd, verts) = list.iter().next().unwrap();
+                let mut frames = [
+                    vec![0xFF10_2030; (w * h) as usize],
+                    vec![0xFF10_2030; (w * h) as usize],
+                ];
+                let mut times = [0.0; 2];
+                for (k, frame) in frames.iter_mut().enumerate() {
+                    if mode.is_some_and(|m| m != k as u32) {
+                        continue;
+                    }
+                    let start = std::time::Instant::now();
+                    for _ in 0..n {
+                        let t = &mut Target::new(frame, w);
+                        let cols = (k == 1).then_some(&mut cols);
+                        draw_quads(t, cmd.clip, cmd, verts, cols);
+                    }
+                    times[k] = start.elapsed().as_secs_f64() * 1000.0 / f64::from(n.max(1));
+                }
+                assert!(mode.is_some() || frames[0] == frames[1]);
+                println!(
+                    "columns (smooth {smooth}): general {:.2} ms, column tints {:.2} ms",
+                    times[0], times[1]
+                );
+            }
+        }
+        // the menu opening: carbon's system view, then a menu over it
+        let scale = |cmds: &mut Vec<DrawCmd>| {
+            for c in cmds.iter_mut() {
+                for v in &mut c.verts {
+                    v.pos *= 1.5;
+                }
+                c.clip = screen;
+                c.bounds = random_bounds(c);
+            }
+        };
+        let mut view: Vec<DrawCmd> = bench_scenes()[0]
+            .1
+            .iter()
+            .map(|(c, v)| DrawCmd {
+                kind: c.kind,
+                verts: v.to_vec(),
+                texture: c.texture.clone(),
+                tex_version: c.tex_version,
+                src: c.src,
+                dst: c.dst,
+                clip: c.clip,
+                bounds: c.bounds,
+                smooth: c.smooth,
+            })
+            .collect();
+        scale(&mut view);
+        let mut menu = view.clone();
+        let mut boxed = quad(None, [420.0, 160.0, 1500.0, 920.0], uv, 0xEEEE_EEFF, w, h);
+        boxed.bounds = random_bounds(&boxed);
+        menu.push(boxed);
+        for row in 0..8 {
+            let y = 200.0 + 80.0 * row as f32;
+            let mut r = quad(None, [460.0, y, 1460.0, y + 60.0], uv, 0x8080_8040, w, h);
+            r.bounds = random_bounds(&r);
+            menu.push(r);
+        }
+        let (view, menu) = (DisplayList::from_cmds(&view), DisplayList::from_cmds(&menu));
+        let mut times = [0.0; 2];
+        for (k, time) in times.iter_mut().enumerate() {
+            if mode.is_some_and(|m| m != k as u32) || !wanted("menu") {
+                continue;
+            }
+            struct Null;
+            impl Surface for Null {
+                fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
+            }
+            let mut backend = SoftwareBackend::new(w, h, Box::new(Null));
+            backend.test_bands = Some((band_rows(w), u64::MAX));
+            backend.render_list(&view, &DisplayList::new(), true);
+            let saved = backend.frame.clone();
+            let mut elapsed = std::time::Duration::ZERO;
+            for _ in 0..n {
+                backend.frame.copy_from_slice(&saved);
+                let start = std::time::Instant::now();
+                if k == 0 {
+                    // the dirty rectangle replayed: the frame before
+                    // `appended`
+                    let mut dirty = DirtyRects::default();
+                    diff_rects(&view, &menu, screen, &mut dirty);
+                    for &r in dirty.rects() {
+                        prepare_list(&menu, r);
+                        repaint(
+                            &mut Target::new(&mut backend.frame, w),
+                            &menu,
+                            r,
+                            &mut backend.cols,
+                            Base::Draw,
+                            &mut [],
+                        );
+                    }
+                } else {
+                    backend.render_list(&menu, &view, false);
+                }
+                elapsed += start.elapsed();
+            }
+            *time = elapsed.as_secs_f64() * 1000.0 / f64::from(n.max(1));
+        }
+        println!(
+            "menu opening: replayed {:.2} ms, drawn over the frame {:.2} ms",
+            times[0], times[1]
+        );
+    }
+}
+
+/// The draw path allocates nothing per frame. The `perf-stats` feature's
+/// allocator counts every thread's allocations: run alone, as `cargo test
+/// --lib --features perf-stats -- --ignored --exact
+/// core::renderer::software::allocations::animated_frames_allocate_nothing`.
+#[cfg(all(test, feature = "perf-stats"))]
+mod allocations {
+    use super::*;
+    use crate::core::math::{Transform, Vec2i, Vec3};
+    use crate::core::renderer::{self, Geometry};
+
+    struct Null;
+    impl Surface for Null {
+        fn present(&mut self, _: &[u32], _: i32, _: i32, _: Rect) {}
+    }
+
+    /// Frames of the benchmark scenes recorded through the renderer and
+    /// drawn by the software backend, the system view moving and a box
+    /// appended over them every third frame: no allocation once warm.
+    #[test]
+    #[ignore = "process-wide counters: run alone"]
+    fn animated_frames_allocate_nothing() {
+        let (w, h) = (1280, 720);
+        let geometry = Geometry {
+            window_width: w,
+            window_height: h,
+            screen_width: w,
+            screen_height: h,
+            ..Geometry::default()
+        };
+        renderer::init(
+            geometry,
+            Box::new(SoftwareBackend::new(w, h, Box::new(Null))),
+        );
+        let scenes = super::tests::bench_scenes();
+        let frame = |i: u32| {
+            for (k, (_, list)) in scenes.iter().enumerate() {
+                let mut trans = Transform::IDENTITY;
+                if k == 0 {
+                    trans.translate(Vec3::new((i % 7) as f32, 0.0, 0.0));
+                }
+                renderer::set_matrix(&trans);
+                for (cmd, verts) in list.iter() {
+                    renderer::push_clip_rect(
+                        Vec2i::new(cmd.clip.x, cmd.clip.y),
+                        Vec2i::new(cmd.clip.w, cmd.clip.h),
+                    );
+                    renderer::bind_texture(cmd.texture.as_ref());
+                    renderer::draw_triangle_strips_ex(verts, cmd.src, cmd.dst);
+                    renderer::pop_clip_rect();
+                }
+            }
+            if i.is_multiple_of(3) {
+                renderer::draw_rect(100.0, 100.0, 400.0, 300.0, 0x2040_60C0, 0x2040_60C0);
+            }
+            renderer::swap_buffers();
+        };
+        for i in 0..20 {
+            frame(i);
+        }
+        let before = crate::core::perf_stats::heap().0;
+        for i in 20..80 {
+            frame(i);
+        }
+        assert_eq!(crate::core::perf_stats::heap().0, before);
     }
 }
