@@ -263,7 +263,8 @@ fn the_page_status_tells_main_s_framebuffer_hidden_and_a_new_output() {
         page_status(),
         PageStatus {
             fb_shown: true,
-            applied: true
+            applied: true,
+            frame: 101,
         }
     );
     // F12: Main hides the framebuffer (state 0x0C0 on the board)

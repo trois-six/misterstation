@@ -324,6 +324,7 @@ impl Compositor {
             applied: st
                 .page_shown
                 .is_none_or(|(_, seq)| abi::seq_reached(s.applied_seq, seq)),
+            frame: s.frame,
         }
     }
 
@@ -573,15 +574,20 @@ pub struct PageStatus {
     /// The core applied the table that moved the UI to the page last
     /// shown, i.e. no longer reads the other one.
     pub applied: bool,
+    /// The core's frame counter (one per output frame, written a few
+    /// microseconds after the vertical blank): the frame pacing's clock
+    /// (P1080-5).
+    pub frame: u32,
 }
 
-/// [`PageStatus`] now; both true without a compositor or pages.
+/// [`PageStatus`] now; shown and applied without a compositor or pages.
 pub fn page_status() -> PageStatus {
     CURRENT.with(|c| {
         c.borrow().as_ref().map_or(
             PageStatus {
                 fb_shown: true,
                 applied: true,
+                frame: 0,
             },
             |c| c.page_status(),
         )
