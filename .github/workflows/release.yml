@@ -4,7 +4,7 @@
 # (`just msrv`), the compositor ABI fixture against the menu core
 # (`just abi-fixture`), then the release binaries and tarballs
 # (`just build-mister`, `just build-pi`, `just package-mister`,
-# `just package-pi`).
+# `just package-pi`); and the heavy regression guards (`just guard`).
 #
 # On a version tag: a draft GitHub release with both tarballs, published
 # by hand after a board test. Run by hand (workflow_dispatch) on any
@@ -19,8 +19,10 @@
 # (install.sh keeps the installed one) and the fixture check is skipped,
 # with a warning.
 #
-# Budget (GitHub Free, 2-vCPU runners): about 200 runner minutes per
-# release, estimated; see docs/development.md ("Continuous integration").
+# Budget (GitHub Free, 2-vCPU runners): about 310 runner minutes per
+# release, about 110 of them the regression guards (the `guard_skip` input
+# leaves some out of a run by hand), estimated; see docs/development.md
+# ("Continuous integration").
 name: release
 
 on:
@@ -30,6 +32,10 @@ on:
     inputs:
       menu_tag:
         description: "misterstation-menu release tag to take the menu core from (default: its latest release)"
+        required: false
+        default: ""
+      guard_skip:
+        description: "regression guards left out of this run, comma-separated (e.g. insn,coverage; default: none)"
         required: false
         default: ""
 
@@ -45,6 +51,8 @@ env:
   JUST_VERSION: "1.40.0"
   ZIG_VERSION: "0.17.1"
   CARGO_ZIGBUILD_VERSION: "0.24.1"
+  CARGO_LLVM_COV_VERSION: "0.9.1"
+  CARGO_FUZZ_VERSION: "0.13.2"
   # Debian/Ubuntu packages of the host tests (docs/development.md): the
   # D-Bus, 7z and CJK tests must run (MISTERSTATION_TESTS_REQUIRE).
   HOST_TEST_PACKAGES: >-
@@ -265,8 +273,56 @@ jobs:
           path: menu-core/misterstation-menu.rbf
           retention-days: 7
 
+  # The heavy regression guards (`just guard`, docs/development.md,
+  # "Regression guards"): clippy pedantic counts, dead code, per-frame
+  # allocations, the idle process, qemu-arm instruction counts, the
+  # coverage floor with flaky reruns, a short run of every fuzz target.
+  # No tool may be missing (GUARD_REQUIRE=all).
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      GUARD_REQUIRE: all
+      GUARD_SKIP: ${{ inputs.guard_skip }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          targets: armv7-unknown-linux-musleabihf
+          components: clippy, llvm-tools-preview
+      - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
+        with:
+          just-version: ${{ env.JUST_VERSION }}
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
+        with:
+          tool: cargo-zigbuild@${{ env.CARGO_ZIGBUILD_VERSION }},cargo-llvm-cov@${{ env.CARGO_LLVM_COV_VERSION }}
+      - name: Tools
+        run: |
+          sudo apt-get update
+          # shellcheck disable=SC2086 # a list of package names
+          sudo apt-get install -y --no-install-recommends $HOST_TEST_PACKAGES qemu-user rsync
+          pipx install "ziglang==$ZIG_VERSION"
+          # the fuzz targets: libFuzzer needs nightly
+          rustup toolchain install nightly --profile minimal --no-self-update
+          cargo install --locked "cargo-fuzz@$CARGO_FUZZ_VERSION"
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
+        with:
+          shared-key: release-guard
+          workspaces: |
+            .
+            fuzz -> ../target/fuzz/build
+      # the coverage run is the test suite as `just test-host` runs it
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: target/es-reference
+          key: es-reference-${{ hashFiles('scripts/build-es-reference.sh', 'tools/es-reference/**', 'Cargo.lock') }}
+      - run: just es-reference
+      - run: just guard --skip="$GUARD_SKIP"
+
   package:
-    needs: [host, armv7, aarch64, features, msrv, menu]
+    needs: [host, armv7, aarch64, features, msrv, menu, guard]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
