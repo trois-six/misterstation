@@ -140,6 +140,13 @@ pub struct SoftwareBackend {
     /// freed after [`layer_cache::IDLE_FRAMES`] of them, as the layer
     /// cache (up to 8 MB at 1920x1080 once a full-screen video was shown).
     key_idle: u32,
+    /// `frame` holds the previous display list (the `prev` of the next
+    /// [`Backend::render_list`]) drawn at full size: what the dirty
+    /// rectangles, and the parts drawn over the frame ([`appended`]),
+    /// rely on. Set by every `render_list`; a path that shows a frame
+    /// drawn elsewhere (a half-size motion frame) clears it, and the next
+    /// frame is then repainted whole.
+    frame_is_prev: bool,
     /// Tests: the band height and the repaint size drawn by two threads.
     #[cfg(test)]
     test_bands: Option<(i32, u64)>,
@@ -168,6 +175,8 @@ impl SoftwareBackend {
             key_scratch: Vec::new(),
             key_verts: Vec::new(),
             key_idle: 0,
+            // (black: the empty list drawn)
+            frame_is_prev: true,
             #[cfg(test)]
             test_bands: None,
             #[cfg(test)]
@@ -192,6 +201,10 @@ impl Backend for SoftwareBackend {
         let frame_start = timer_start();
         let screen = Rect::new(0, 0, self.width, self.height);
         let mut dirty = DirtyRects::default();
+        // the frame does not hold `prev` (a frame drawn elsewhere was
+        // shown): nothing can be kept, nothing drawn over it
+        let force = force || !self.frame_is_prev;
+        self.frame_is_prev = true;
         let prefix = if force {
             dirty.add(screen);
             None
@@ -6475,6 +6488,29 @@ mod tests {
         }
         // (the case under test is common)
         assert!(over > 300, "{over}");
+    }
+
+    /// A frame the backend did not draw was shown (a half-size motion
+    /// frame): the next frame, a popup appended to a list the frame does
+    /// not hold, is repainted whole, not drawn over the stale pixels.
+    #[test]
+    fn a_frame_drawn_elsewhere_is_not_drawn_over() {
+        let (w, h) = (48, 32);
+        let bg = |c: u32| quad(None, [0.0, 0.0, 48.0, 32.0], [0.0; 4], c, w, h);
+        let mut popup = quad(None, [10.0, 10.0, 40.0, 30.0], [0.0; 4], 0xFFFF_FF80, w, h);
+        popup.bounds = random_bounds(&popup);
+        let shown = DisplayList::from_cmds(&[bg(0x2040_60FF)]);
+        let elsewhere = DisplayList::from_cmds(&[bg(0x6040_20FF)]);
+        let next = DisplayList::from_cmds(&[bg(0x6040_20FF), popup]);
+        let mut backend = SoftwareBackend::new(w, h, Box::new(Probe::default()));
+        backend.render_list(&shown, &DisplayList::new(), false);
+        // `elsewhere` shown without the backend drawing it
+        backend.frame_is_prev = false;
+        let over = backend.test_over;
+        backend.render_list(&next, &elsewhere, false);
+        assert!(backend.frame() == rasterize(&next, w, h).as_slice());
+        assert_eq!(backend.test_over, over);
+        assert!(backend.frame_is_prev);
     }
 
     /// With MiSTer's video key in the view (its alpha in the frame's top
