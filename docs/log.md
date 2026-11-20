@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-20
+* **Update**: [compositor notes](porting/mister-fpga.md) "Even frame pacing (P1080-5)": the owner's decision to keep the steady pacing.
 * **Update**: [compositor notes](porting/mister-fpga.md) "Even frame pacing (P1080-5)": the flips held to a steady multiple of the refresh period chosen from the recent frame times, with hysteresis, the time ES's update sees, what does not change; [backend notes](porting/backend-native.md): the pacing in the present.
 * **Update**: [compositor notes](porting/mister-fpga.md) "Two UI pages": tty1's mode after a stop with and without a getty hangup, main's build against the two-page builds (the reopen gives tty1 back to text in every run).
 * **Update**: [compositor notes](porting/mister-fpga.md) "Two UI pages": the second re-review (graphics mode set before the active VT is checked, a hung-up console descriptor reopened, a console kept in graphics mode stays held), the likely cause of the board's one declined resume (tty1's `agetty` respawned), and the investigation of muting the console keyboard while the UI is shown, with a recommendation.

@@ -458,6 +458,8 @@ the page status), so the frame shows steadily for `n` refreshes (a
   frames about a tenth of their rate (16.6 to 15 frames a second on
   average). `verify` MATCH after, one page and `KD_TEXT` at exit, no
   oops.
+* **The owner's decision** (2026-11-20): keep the steady pacing, at the
+  cost of that tenth of the average rate for frames near a slot's end.
 
 ## Video layer
 
