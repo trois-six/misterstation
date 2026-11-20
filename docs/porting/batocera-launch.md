@@ -4,7 +4,7 @@ title: "Batocera file data and launch: languages, game lists, local art, emulato
 description: "How MiSTerStation adds Batocera's per-game data and launch features to FileData (languages and regions, folder modes, hidden and favorite games on top, file names, extended local art, emulators and cores, command placeholders and RetroArch options, play time, exit codes, multi-file deletion, startup game) and the theme environment wiring, with their costs and how each stays free when unused."
 tags: [batocera, file-data, launch, emulators, cores, mister, mgl, startup-game, local-art, languages, themes]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T21:37:01Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T23:13:22Z }
 sources:
   - { id: features, resource: /research/batocera/features.md, title: "Inventory of Batocera EmulationStation features (D8, D9, D10, D12, E1, E6-E13, F4, F5, F13, G-3, V5, V6)" }
   - { id: decisions, resource: /research/decisions.md, title: "Decisions on Batocera features, theme extensions and MiSTer system integration" }
@@ -162,13 +162,15 @@ game: the reading fails closed):
   busybox's only options taking one; the options, `-o NAME`, `--` and
   redirections after `-c`: `bash -c -- "..."`, `sh -c 2>/dev/null
   "..."`), `--command=`, `su` / `runuser` / `script` (a user name or a
-  file before `-c`), `busybox sh -c`, `$SHELL -c` (`"$SHELL"`,
-  `${SHELL:-sh}`), a shell run by a chain of runners (`sudo nice ionice
-  sh -c`, `exec env sh -c`: `exec`, `env`, `env -S STRING` (the string
-  split into the program and its arguments), `nohup`, `sudo`, `doas`,
-  `pkexec`, `nice`, `ionice`, `timeout`, `xargs`, `setsid`, `stdbuf`,
-  `chrt`, `taskset`, `chroot`, `flock`, `strace`, `time`, `gamemoderun`,
-  `prime-run`, each with its own table of the options taking an argument
+  file before `-c`), `busybox sh -c`, `$SHELL -c` and `$BASH -c`
+  (`"$SHELL"`, `${SHELL:-sh}`), a shell run by a chain of runners (`sudo
+  nice ionice sh -c`, `exec env sh -c`, busybox's applets `busybox env`,
+  `busybox timeout 5`...: `exec`, `env`, `env -S STRING` (also in a
+  cluster, `-iS`, `-vS'sh -c'`: the string split into the program and
+  its arguments), `nohup`, `sudo`, `doas`, `pkexec`, `nice`, `ionice`,
+  `timeout`, `xargs`, `setsid`, `stdbuf`, `chrt`, `taskset`, `chroot`,
+  `flock`, `strace`, `time`, `gamemoderun`, `prime-run`, `xvfb-run`,
+  `dbus-run-session`, `unshare`, `fakeroot`, `firejail`, each with its own table of the options taking an argument
   (`sudo -u USER`, `nice -n N`, `exec -a NAME`; `exec -c`, `xargs -t`,
   `sudo -n`, `setsid -c` take none) and its operands before the program
   (`timeout DURATION`, `flock FILE`, `chroot DIR`, `chrt PRIORITY`,
@@ -306,7 +308,11 @@ non-ASCII), else its game is refused:
   output is the value's directory alone, so only the text before the
   value's last `/` is held to harmless characters (owner's compatibility
   point: nearly every ROM name has parentheses, and ES's text worked
-  there). A value that is no path pasted as the command of the script
+  there). Not once the template defines a function or an alias (`dirname()
+  { ... }`, `function dirname`, `alias dirname=...`, also through `eval`,
+  or around `command`), or changes how a name is found (`hash`,
+  `enable`): `dirname` may not be the program then, the generic rule
+  holds. A value that is no path pasted as the command of the script
   read again (`sh -c "$(echo %GAMENAME%) x"`) is refused;
 * `PS0`-`PS4`, `ENV`, `BASH_ENV`, `PROMPT_COMMAND` assigned, a `for` over
   them; a name position (`export %X%=`, `read %X%`, `unset`, `printf -v`,
@@ -398,7 +404,7 @@ nothing repaired; `eval`, `trap` and `export` forms run: the program gets the pa
 `"%BASENAME%"`, `'%BASENAME%'`, `"%GAMENAME%"`: ES's or Batocera's text,
 and exactly ES's argument), `es_s_misses_get_its_backslash`,
 `values_no_backslash_can_carry_refuse_the_game`,
-`repairs_hold_at_every_depth` (2 320 cases, names with spaces through Batocera's quotes, `eval`, runner chains; a program named directly
+`repairs_hold_at_every_depth` (2 320 cases, names with spaces through Batocera's quotes, `eval`, runner chains, run in one shell per thread and shell, each case in a subshell between markers; a program named directly
 gets exactly the value, or ES's or Batocera's text of it inside quotes:
 no backslash of a repair), `the_rereview_exploits_run_nothing`,
 `no_template_lets_a_value_run_a_command`,

@@ -1,6 +1,7 @@
 # Directory Update Log
 
 ## 2026-11-20
+* **Update**: [launch notes](porting/batocera-launch.md) after the eleventh review: `env`'s `-S` in an option cluster (`-iS`), busybox's applets looked up as runners, `xvfb-run`, `dbus-run-session`, `unshare`, `fakeroot`, `firejail` and `$BASH -c` followed; the `dirname` exception dropped once the template defines a function or an alias (or uses `hash` / `enable`).
 * **Update**: [compositor notes](porting/mister-fpga.md) "Even frame pacing (P1080-5)": the owner's decision to keep the steady pacing.
 * **Update**: [compositor notes](porting/mister-fpga.md) "Even frame pacing (P1080-5)": the flips held to a steady multiple of the refresh period chosen from the recent frame times, with hysteresis, the time ES's update sees, what does not change; [backend notes](porting/backend-native.md): the pacing in the present.
 * **Update**: [compositor notes](porting/mister-fpga.md) "Two UI pages": tty1's mode after a stop with and without a getty hangup, main's build against the two-page builds (the reopen gives tty1 back to text in every run).
