@@ -460,10 +460,13 @@ reports are honored.
   `DirtyRects`: no pixel copied twice; the whole frame into a page never
   written or two frames behind), and asks the compositor to show that
   page in the table written at the end of the frame. Such a present is
-  synced. A core that applies no table within three blanks gets the
-  frames on page 0 with the usual wait until it applies one again. VSync
-  off, a layout the explicit UI layer cannot read (not `Copy32`), or a
-  failed 16.6 MB mapping (then one page is mapped) keep one page, logged.
+  synced. While Main does not show the framebuffer (the status block's
+  state bit 1, its OSD and maybe its menu background over page 1), and
+  when the core applies no table within three blanks, frames go to page
+  0 with the usual wait. VSync off, a layout the explicit UI layer cannot
+  read (not `Copy32`), or a failed 16.6 MB mapping (then one page is
+  mapped) keep one page, logged; the backend then declines page 1
+  (`fb_pages::decline_pages`: Main's mode back before page 0 is drawn).
   Design, kernel rules and board measurements: the
   [compositor notes](mister-fpga.md), "Two UI pages".
 - **A wait that does not wait.** The Raspberry Pi's vc4 DRM framebuffer
@@ -487,7 +490,12 @@ reports are honored.
   mode's refresh rate (`refresh_rate`: `pixclock` and the margins, as the
   kernel's `fb_var_to_videomode`[^linux-modedb]), or 60 Hz when the driver
   gives no pixel clock (MiSTer_fb[^mister-fb]).
-- **Console.** The tty (`/dev/tty`, `/dev/tty0` or `/dev/console`, the
+- **Console.** With a screen owner (MiSTer's `FbOwner`), the backend
+  leaves the console alone (`fb_pages::console_managed`): the owner holds
+  it in `KD_GRAPHICS`, and a second writer restoring, when the display
+  closes, the mode it saw when it opened could set `KD_TEXT` while the
+  owner has two pages on (a kernel oops), or `KD_GRAPHICS` on the VT of
+  Main's Scripts. Otherwise the tty (`/dev/tty`, `/dev/tty0` or `/dev/console`, the
   first that accepts `KDGETMODE`) is switched to `KD_GRAPHICS` and the
   cursor is hidden with `ESC[?25l`. Both are restored on drop. A killed
   process can't restore them.

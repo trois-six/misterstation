@@ -4,7 +4,7 @@ title: "MiSTer FPGA compositor (src/app/mister/compositor)"
 description: How MiSTerStation loads and drives its own menu core's compositor on the DE10-Nano (the automatic load, descriptor ABI port, detection, UI layer and its two pages flipped by the core, the FFmpeg video in the FPGA's video layer under a transparent key), what stays on the software path, the visible differences, the costs, and what the board tests and the theme sweep with the core found.
 tags: [porting, mister, fpga, compositor, video, ffmpeg, de10-nano, renderer, page-flip]
 status: draft
-generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:15:00Z }
+generated: { by: claude-code/claude-opus-5-5, at: 2026-11-20T16:56:00Z }
 sources:
   - { id: abi, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/docs/compositor-abi.md", title: "MiSTerStation menu core: compositor descriptor ABI 1.0 (private repository, not published yet)" }
   - { id: model, resource: "https://github.com/trois-six/misterstation-menu/blob/cb71861/model/mst_ref.c", title: "MiSTerStation menu core: C reference model (mst_ref.c, mst_abi.h)" }
@@ -39,7 +39,8 @@ pixels as before (see [Free when unused](#free-when-unused)).
 | `compositor/abi.rs` | Port of `model/mst_abi.h` (addresses, offsets, bits, limits) and of the formulas of `model/mst_ref.c` MiSTerStation needs: descriptor packing (`mst_desc_pack` / `unpack`), `mst_scale_centered` / `mst_scale_nearest`, the three colour matrices, and the per-pixel formulas (blend, bilinear, YUV to RGB, source indices) the tests use[^model] |
 | `compositor/mod.rs` | Detection, the descriptor writer (sequence lock), the UI layer and its two pages (`page_mode`, `use_pages`, `page_applied`, `show_page`), the release, the crash path and the stale table |
 | `menu_core.rs` | The core's automatic load: its file, the decision after each probe, `load_core` and the wait for Main's restart, the failed-file record |
-| `framebuffer.rs` | `FbOwner::acquire`: shows the framebuffer, probes, and takes the screen again after a load; `Hold`: the console in `KD_GRAPHICS` and the two-page mode, given back in the safe order |
+| `framebuffer.rs` | `FbOwner::acquire`: shows the framebuffer, probes, and takes the screen again after a load (or after Main rewrote the mode) |
+| `fb_pages.rs` | The two-page mode and the console it depends on: `Hold` (the console in `KD_GRAPHICS` and the doubled mode, given back in the safe order), the shared record of the doubled mode, the display declining page 1, the panic hook, the kill marker, the display's hands off the console |
 | `compositor/video.rs` | The video layer: the ring of buffers, Main's window, the mapping of the video's quad to output pixels, what the player and the decoder call, the end-of-frame table |
 | `core/sys/mmap.rs` | `DeviceMap::read_u32_volatile` / `write_u32_volatile` / `copy_from`: the `/dev/mem` accesses (the only `unsafe`, in an already allowed file) |
 | `core/renderer/mod.rs` | `draw_video_key`, `DisplayList::video_key`, `scissor`, `has_screen_effects`; `swap_buffers` calls `compositor::frame_end` |
@@ -250,11 +251,17 @@ framebuffer held (a test replays random frames with every rotation and
 screen offset and compares the page shown with one page after each
 frame).
 
-**A core that applies no table** within three blanks (Main hid the
-framebuffer and the program has not noticed yet, the table rejected):
-frames go to page 0, Main's own framebuffer, which the core shows without
-a table, with the old vertical-blank wait, until the core applies a
-table again.
+**Main showing its OSD** (the status block's state bit 1, from the same
+read): frames go to page 0 at once, without waiting. Page 1 overlaps
+Main's buffers 1 and 2 (it starts 4 KiB after buffer 1, its last 4 KiB is
+buffer 2's first), where Main draws its menu background after F12 or F1
+while the OSD is open: a frame copied there before the owner's poll
+notices F12 would scribble on it.
+
+**A core that applies no table** within three blanks while Main shows the
+framebuffer (a rejected table): frames go to page 0, Main's own
+framebuffer, which the core shows without a table, with the old
+vertical-blank wait, until the core applies a table again.
 
 **The kernel's rules** (board test of 2026-11-20). The driver maps only
 its 8 MiB device region for itself (fbcon, the `memset` of a mode
@@ -262,43 +269,77 @@ write), so fbcon drawing a VT in `KD_TEXT` at 2160 rows writes past that
 mapping: writing the doubled mode while the active VT was in `KD_TEXT`
 oopsed the kernel inside the mode write, holding the module parameter
 lock (every later read of a parameter hung until a reboot). Hence
-`framebuffer::Hold`, which owns both the console and the mode:
+`fb_pages::Hold`, which owns both the console and the mode, with one
+process-wide record of the doubled mode shared by the owner, the display
+backend and the panic hook:
 
-1. The doubled mode is written only while the console is held in
-   `KD_GRAPHICS` (`ConsoleGuard` first, then the mode, read back; a
-   refused or not applied write leaves Main's mode, one page).
-2. Main's mode is written back before the console returns to `KD_TEXT`:
-   `Hold::release` (a core launch, Main's F12, a core loaded from Main's
-   menu, exit), `Hold`'s `Drop` (it runs before its console field's),
-   and before the screen is taken again while ours (`SIGUSR1`), the
-   console still in graphics mode. A launch that is not a core keeps the
-   screen and the console in graphics mode, but the command may switch
-   the console to text: the launch platform tells the owner
-   (`ScreenOwner::before_command`), which turns the table off and writes
-   Main's mode back (the screen shows Main's framebuffer, cleared, while
-   the command runs, instead of the last frame), then takes the screen
-   again with its two pages after it (`after_command`).
-3. A mode write clears 8,384,512 bytes (all of page 0 and the top 11.7
+1. The doubled mode is written only while the console is held and the VT
+   reads back `KD_GRAPHICS` (set again if an event script switched it to
+   text), then read back; a refused or not applied write leaves Main's
+   mode, one page.
+2. Main's mode is written back before the console returns to `KD_TEXT`
+   (`Hold::release`: a core launch, Main's F12, a core loaded from Main's
+   menu, exit; `Hold`'s `Drop`; before the screen is taken again while
+   ours, `SIGUSR1`), **only if the driver still has ours doubled** (a
+   mode Main set since, a core's console or F9's, is kept), and the mode
+   is then read back: while it does not fit the console's 8 MiB mapping
+   (`fb_pages::fits_console`), the console stays in `KD_GRAPHICS` (also
+   in `Drop`, where the guard is forgotten) and the record stays for a
+   later release.
+3. With a screen owner, the display backend takes no console guard of its
+   own (`fb_pages::console_managed`): it restored, when the display
+   closed, the mode it saw when it opened. After a first acquisition
+   that failed (the display opened with the VT in `KD_TEXT`) and a later
+   one doubling the mode while the display stayed open, that was
+   `KD_TEXT` at 2160 rows; with `SIGUSR1` from Main's Scripts it put
+   `KD_GRAPHICS` on tty2. The owner's guard alone sets the VT's mode.
+4. The doubled mode only where the display uses it: `VSync` on (the
+   flips are blank-synced; `FbConfig::two_pages`), an output the core
+   measured, Main's `8888 1` layout, not direct video (an INI that
+   cannot be read counts as direct video). When the display still cannot
+   use page 1 (its 16.6 MB mapping fails), it declines it
+   (`fb_pages::decline_pages`): Main's mode back at once, before page 0
+   is drawn.
+5. A mode write clears 8,384,512 bytes (all of page 0 and the top 11.7
    rows of page 1), and Main's F9 writes its own mode: every acquisition
    maps again and the backend clears both pages and copies the whole
-   frame into each.
-4. The table is cleared whenever the screen is released (Main's F12
+   frame into each. A mode written by someone else while the screen
+   stayed ours (F12 then F9 within one poll; a late `fb_cmd1`) moves
+   `res_count` past the value noted after our own last write: the owner's
+   poll then takes the screen again.
+6. A launch that is not a core keeps the screen and the console in
+   graphics mode, but the command may switch the console to text: the
+   launch platform tells the owner (`ScreenOwner::before_command`), which
+   turns the two pages off in the compositor (the UI follows Main's
+   framebuffer) and writes Main's mode back; the screen shows Main's
+   framebuffer, cleared, while the command runs, instead of the last
+   frame. After it (`after_command`) the doubled mode is written again
+   if the VT is (again) in `KD_GRAPHICS`, without a new acquisition:
+   nothing blocks. The game's `game-start` and `game-end` event scripts
+   run inside that window.
+7. The table is cleared whenever the screen is released (Main's F12
    included: the core ignores the table while the framebuffer is hidden,
-   but Main's F9 would show the stale page at once), in the panic hook
-   (`clear_on_crash`: the descriptor written without the compositor's
-   lock, then Main's mode written back; the release profile aborts, so
-   the console stays in `KD_GRAPHICS`), and before taking the screen
-   without a compositor installed (`clear_stale_table`: a table left
-   enabled, with the core's status block in DDR; a reloaded core obeys
-   the table it finds, which outlives the process).
-5. A run killed with two pages (`SIGKILL` runs nothing) leaves
+   but Main's F9 would show the stale page at once), in the panic hook,
+   and before taking the screen without a compositor installed
+   (`clear_stale_table`: a table left enabled, with the core's status
+   block in DDR; a reloaded core obeys the table it finds, which
+   outlives the process). The panic hook (`fb_pages::install_crash_cleanup`)
+   first disables the table (without the compositor's lock) and writes
+   Main's mode back (without logging: the logger's lock may be the one
+   held), then runs the logger. The release profile aborts: the console
+   stays in `KD_GRAPHICS`, which Main's F9 does not change, so the console
+   stays hidden until the next MiSTerStation run or a reboot.
+8. A run killed with two pages (`SIGKILL` runs nothing) leaves
    `/tmp/misterstation.fb_pages` with Main's mode: the next start writes
    it back if the driver still has it doubled (fewer rows: safe in any
    console mode).
 
-The fbdev backend's own console guard captures the mode the framebuffer
-owner already set (`KD_GRAPHICS`) and restores that, so it never
-switches the VT to `KD_TEXT` while two pages are on.
+**Main's VT switches while 2160 rows are on** (its Scripts and document
+viewer call `video_chvt(2)` before any mode write) are not a hazard: the
+kernel ignores every VT switch while the foreground VT is in
+`KD_GRAPHICS` in `VT_AUTO` mode, which tty1 is whenever the mode is
+doubled (and stays after a kill). `VT_PROCESS` must not be used: with a
+dead owner the kernel resets the VT to `KD_TEXT` and finishes the switch.
 
 **F1** with MiSTerStation shown does nothing (it reaches Main only while
 the OSD has focus); with the OSD open, and **F12** with a menu background
@@ -313,7 +354,15 @@ model; read from Main's INI once per acquisition with the core), a
 layout other than Main's `8888 1`, `VSync` off, a doubled mode the
 driver refuses, a 16.6 MB mapping that fails, an output the core has not
 measured. Builds without the MiSTer system layer (no INI reader) keep one
-page.
+page. There is no setting to turn the two pages off: features are on by
+default (CLAUDE.md), and every condition above falls back to one page by
+itself, logged.
+
+An output size that changes while the screen stays ours (an HDMI mode
+change keeping the framebuffer's size) is seen in the status block read
+of each frame and moves Main's window in the next table. Interlaced
+outputs are not verified: Main's window follows its video timings, the
+explicit layer the output the core measures.
 
 **Measured** (DE10-Nano, 1920x1080 on 1080p60, the sweep's fixture home,
 the `profiling` + `perf-stats` builds of `1249955c` and of this change;
@@ -525,7 +574,7 @@ otherwise the picture is converted to RGBA and drawn as before:
 | Detection, official menu | under 0.1 ms; 100 ms with a stale status block (once per acquisition) |
 | Automatic load (estimated, to measure) | after each return from a game and at startup: one core load, about a second per the study (reading the bitstream from the SD card, configuring the FPGA, Main's restart), plus a second F9 and console-mode wait (about 0.5 s), plus the probe's 100 ms on the official menu's stale block; no memory kept, no thread, one inotify descriptor during the wait |
 | Core detected, no video | a 4 KiB mapping; per frame a mutex lock and a 256-byte comparison; no write |
-| Two UI pages (measured) | per acquisition: one more mode write (`res_count` + 1), Main's MiSTer.ini read for `direct_video`, a marker file in `/tmp`, both pages cleared (two 8.3 MB write-combined fills, about 11 ms) and the whole frame copied into each once; per presented frame: one status read (uncached), the table (one per frame instead of none), the copy of this frame's and the last frame's rectangles instead of this frame's (a carousel frame copies the whole screen either way: 13 ms); 8 MB more of the reserved FPGA memory, no RAM; no thread, no timer. Saves the vertical-blank wait of every frame: 13-15 ms per 1080p carousel frame, 3-10 ms per list frame |
+| Two UI pages (measured) | per acquisition: one more mode write (`res_count` + 1), Main's MiSTer.ini read for `direct_video`, a marker file in `/tmp`, both pages cleared (two 8.3 MB write-combined fills, about 11 ms) and the whole frame copied into each once; after a command that is not a core: one mode write each way (no new acquisition); per poll (once a second) one `res_count` read; per presented frame: one status read (uncached), the table (one per frame instead of none), the copy of this frame's and the last frame's rectangles instead of this frame's (a carousel frame copies the whole screen either way: 13 ms); 8 MB more of the reserved FPGA memory, no RAM; no thread, no timer. Saves the vertical-blank wait of every frame: 13-15 ms per 1080p carousel frame, 3-10 ms per list frame |
 | A table | 64 uncached word writes, about 3 us |
 | Plane copy per picture (decoder thread, `/dev/mem` 98 MB/s measured with `memcpy`) | 320x240: 115 KB, about 1.2 ms; 640x480: 460 KB, about 4.7 ms (before the aligned NEON stores: to measure again) |
 | Frames while a video plays in the layer | none rendered while nothing else changes (one every 250 ms, frame elision's safety): each skipped loop saves recording and comparing the display list (about 0.1-0.3 ms for a video view's list, est.) |
@@ -572,7 +621,7 @@ official menu); known deviations:
 
 ## ES bugs fixed, quirks
 
-None: this has no ES counterpart.
+None: this has no ES counterpart (the two UI pages included: the fixes of their review, `fb_pages`, are MiSTerStation's own).
 
 ## Board test
 
@@ -717,12 +766,16 @@ pieces only), direct video.
   thread (13 ms of a 1080p carousel frame); copying each band right after
   it is drawn, on both threads (P1080-1's second half), is not done.
   Frames of 20-30 ms now alternate one and two refreshes (P1080-5, even
-  pacing). Main's Scripts menu switches to tty2 (`video_chvt(2)`); the
-  framebuffer owner notices Main's F12 within its one-second poll and
-  writes Main's mode back then, so a script started from the OSD within
-  that second would switch VTs with two pages on (not tested; the board
-  test of 2026-11-20 left a VT switch at 2160 rows open). The menu core's
-  `mstctl verify` snapshots only page 0 (`fbx verify` does both).
+  pacing). Event scripts outside a launch (`scripting::fire_event`) and
+  API-system commands run while two pages are on: a child program that
+  sets `KD_TEXT` itself (an SDL or fbdev program) would make fbcon draw
+  past the driver's mapping; the game's own `game-start` / `game-end`
+  scripts run inside the one-page window of a launch. Pre-existing, not
+  from the pages: while MiSTerStation holds tty1 in `KD_GRAPHICS` (and
+  after a kill), Main's `VT_WAITACTIVE(2)` for its Scripts menu waits for
+  a switch the kernel ignores (unconfirmed on the board). Interlaced
+  outputs are not verified with two pages. The menu core's `mstctl
+  verify` snapshots only page 0 (`fbx verify` does both).
 
 * The background layer (a theme's still background converted once to
   RGB565 in the free region, scaled by the core) is not used yet.
