@@ -58,8 +58,8 @@ docs: (_std-test "okf_docs")
 # Type-checks the lib, the binary and every test target; nothing is linked
 # or run (see docs/development.md, "Continuous integration", for why the
 # test suite is not in it).
-[doc("Light CI of pull requests: rustfmt, unsafe allow-list, clippy (default)")]
-ci: fmt (_std-test "unsafe_allowlist") clippy-default
+[doc("Light CI of pull requests: rustfmt, unsafe allow-list, cargo-deny, clippy (default)")]
+ci: fmt (_std-test "unsafe_allowlist") deny clippy-default
 
 [doc("rustfmt check")]
 fmt:
@@ -68,6 +68,12 @@ fmt:
 [doc("Clippy of the default build, warnings denied")]
 clippy-default:
     cargo clippy --all-targets -- -D warnings
+
+# deny.toml: every feature, the three targets built; a few seconds (the
+# advisory database is fetched on each run).
+[doc("cargo-deny: licenses, advisories, banned and duplicate crates, sources")]
+deny:
+    cargo deny --locked check
 
 # A std-only integration test, compiled with rustc alone.
 _std-test name:

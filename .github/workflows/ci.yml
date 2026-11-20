@@ -5,8 +5,9 @@
 # verification list locally (`just verify`) before every push to main, so
 # this is a safety net for pull requests, kept under 5 minutes of wall
 # time with about a minute left for the cheap regression guards to come
-# (`just guard`): rustfmt, the unsafe allow-list and clippy of the default build
-# (every target type-checked, nothing linked or run). The test suite, the
+# (`just guard`): rustfmt, the unsafe allow-list, cargo-deny (deny.toml) and
+# clippy of the default build (every target type-checked, nothing linked or
+# run). The test suite, the
 # ARM targets and the optional features run in the release workflow.
 # Minutes per run and per month: docs/development.md ("Continuous
 # integration").
@@ -36,6 +37,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   JUST_VERSION: "1.40.0"
+  CARGO_DENY_VERSION: "0.20.2"
 
 jobs:
   changes:
@@ -87,6 +89,10 @@ jobs:
       - uses: extractions/setup-just@f8a3cce218d9f83db3a2ecd90e41ac3de6cdfd9b # v3
         with:
           just-version: ${{ env.JUST_VERSION }}
+      # a prebuilt binary (a few seconds), for `just deny`
+      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2
+        with:
+          tool: cargo-deny@${{ env.CARGO_DENY_VERSION }}
       # Dependencies only (the crate itself is always rechecked); saved by
       # a manual run on main, restored by every pull request.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
