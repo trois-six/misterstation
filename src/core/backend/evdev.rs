@@ -1251,8 +1251,9 @@ pub struct EvdevOptions {
     /// Main.
     pub ignored_names: Vec<String>,
     /// The console whose keymap the keyboards' text follows (SDL's
-    /// `/dev/tty`), opened at the first key event; `None`: the kernel's
-    /// default US keymap.
+    /// `/dev/tty`), opened when the source starts (with keyboards: SDL's
+    /// `SDL_EVDEV_kbd_init`, which mutes it until the source stops);
+    /// `None`: the kernel's default US keymap.
     pub console: Option<PathBuf>,
 }
 
@@ -1296,15 +1297,15 @@ pub struct EvdevEventSource {
     queue: VecDeque<Event>,
     keyboard: KeyboardState,
     text_input: bool,
-    /// The keymap of the typed text (`SDL_EVDEV_kbd_init`), chosen at the
-    /// first key event.
+    /// The keymap of the typed text (`SDL_EVDEV_kbd_init`), chosen when
+    /// the source starts.
     text_keymap: TextKeymap,
     pollfds: Vec<libc::pollfd>,
 }
 
 /// Where the keyboards' text comes from.
 enum TextKeymap {
-    /// No key event yet: the console is not opened.
+    /// Not started (no keyboards, or stopped): the console is not opened.
     NotOpened,
     /// The console's keymap (SDL's).
     Console(Box<KbdState>),
@@ -1337,10 +1338,23 @@ impl EvdevEventSource {
             text_keymap: TextKeymap::NotOpened,
             pollfds: Vec::new(),
         };
+        // SDL_EVDEV_Init: SDL_EVDEV_kbd_init first (the console muted
+        // before any keyboard is read)
+        if src.opts.keyboards {
+            src.open_text_keymap();
+        }
         // Manually scan first, since we sort by device number
         src.fallback_detect(true);
         src.inotify = src.init_inotify();
         src
+    }
+
+    /// `SDL_EVDEV_kbd_init`: the console's keymap, or the default US one.
+    fn open_text_keymap(&mut self) {
+        self.text_keymap = match self.opts.console.as_deref().and_then(KbdState::open) {
+            Some(kbd) => TextKeymap::Console(Box::new(kbd)),
+            None => TextKeymap::Us,
+        };
     }
 
     fn init_inotify(&self) -> Option<OwnedFd> {
@@ -1664,10 +1678,7 @@ impl EvdevEventSource {
         }
         // SDL_EVDEV_kbd_keycode
         if matches!(self.text_keymap, TextKeymap::NotOpened) {
-            self.text_keymap = match self.opts.console.as_deref().and_then(KbdState::open) {
-                Some(kbd) => TextKeymap::Console(Box::new(kbd)),
-                None => TextKeymap::Us,
-            };
+            self.open_text_keymap();
         }
         let text = match &mut self.text_keymap {
             // (every key event: the console's modifiers are its own keys)

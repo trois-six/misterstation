@@ -10,31 +10,37 @@
 //! default (US) keymap, as with SDL on the console (see
 //! `docs/porting/backend-native.md`).
 //!
-//! Lean: nothing is opened before the first key event, and the console's
-//! tables are read one at a time, the first time a modifier combination
-//! needs one (one `KDGKBENT` probe, then 256 for a table that exists:
-//! about half a millisecond, 512 bytes kept), where SDL reads every table
-//! (up to 256) when the keyboard starts. The accent table is read at the
-//! first dead key.
+//! As SDL (`SDL_EVDEV_kbd_init`, the owner's decision of 2026-11-21: SDL
+//! is the model for the console keyboard), when the keyboard starts (the
+//! event source opens): the console's modifier and LED state, its accent
+//! table, its keyboard mode saved, the keyboard set to Unicode
+//! (`KDSKBMODE K_UNICODE`: in any other mode the kernel reports the keys
+//! of a keymap loaded in Unicode as holes), every table read (256
+//! `KDGKBENT` probes, then 256 entries per table that exists: about
+//! 1,300 calls with the kernel's default keymap, 512 bytes kept per
+//! table), then the console muted (`K_OFF`, [`super::console_kbd`]) so
+//! that the keys do not also type into it (a login prompt); the saved
+//! mode comes back when the keyboard stops. The keyboard LEDs follow
+//! Caps Lock and Num Lock (`KDSETLED`), as SDL sets them.
 //!
 //! Differences from SDL:
 //!
-//! * the console's keyboard mode is not changed: SDL switches it to
-//!   Unicode (`KDSKBMODE K_UNICODE`) to read the tables, then mutes it
-//!   (`K_OFF`) and restores it at exit. Here the tables are read in the
-//!   console's mode; outside the Unicode mode (the kernel's default,
-//!   `vt.default_utf8=1`) the kernel reports the keys of a keymap loaded
-//!   in Unicode as holes, which then type nothing;
-//! * the keyboard LEDs are not set (`KDSETLED`): the console, not muted,
-//!   follows Caps Lock and Num Lock itself;
+//! * when a screen owner manages the console (MiSTer,
+//!   `app::mister::fb_pages::console_managed`), the saved mode comes back
+//!   right after the tables are read: the owner mutes the VT it draws
+//!   over for as long as it holds it;
+//! * a table whose read fails counts as missing (SDL then drops every
+//!   table for its built-in US ones);
 //! * without a console (no controlling terminal, a pseudo-terminal), SDL
 //!   uses the kernel's default US tables built into it; this port uses
 //!   the equivalent `keycodes::us_text`, as before.
 
+use std::io;
 use std::os::fd::OwnedFd;
 use std::path::Path;
 
 use super::InputText;
+use super::console_kbd::{KbdIo, KbdMute, Tty};
 use crate::core::sys::kd;
 
 /// `NR_KEYS`: entries per table.
@@ -76,27 +82,27 @@ const FN_CAPS_ON: u8 = 13;
 const FN_COMPOSE: u8 = 14;
 const FN_BARE_NUM: u8 = 19;
 
-/// What the keymap tables and the accent table are read from (the
-/// console's `ioctl`s; tests use a fake).
-pub trait Console {
+/// The console the keymap tables and the accent table are read from, its
+/// keyboard mode set and its LEDs lit (its `ioctl`s; tests use a fake).
+pub trait Console: KbdIo {
     /// `KDGKBENT`: entry `index` of table `table`, as the kernel reports
     /// it; `None` when the call fails.
     fn entry(&mut self, table: u8, index: u8) -> Option<u16>;
     /// `KDGKBDIACR`: the accent table (diacritic, base, result); `None`
     /// when the call fails.
     fn accents(&mut self) -> Option<Vec<[u8; 3]>>;
+    /// `KDSETLED`.
+    fn set_leds(&mut self, leds: u8);
 }
-
-/// A keymap table: read, or known to be missing.
-type KeyMap = Option<Box<[u16; NR_KEYS]>>;
 
 /// `SDL_EVDEV_keyboard_state`, text part.
 pub struct KbdState {
     console: Box<dyn Console>,
-    /// The tables read so far (`key_maps`), by modifier combination.
-    key_maps: Vec<(u8, KeyMap)>,
-    /// `accents`, read at the first dead key.
-    accents: Option<Vec<[u8; 3]>>,
+    /// The console keyboard's saved mode, and its mute.
+    mute: KbdMute,
+    /// `key_maps`: the tables that exist, by modifier combination.
+    key_maps: Vec<(u8, Box<[u16; NR_KEYS]>)>,
+    accents: Vec<[u8; 3]>,
     /// shift state counters..
     shift_down: [u8; NR_SHIFT],
     dead_key_next: bool,
@@ -114,13 +120,22 @@ pub struct KbdState {
 }
 
 impl KbdState {
-    /// A keyboard state reading `console`, with the console's modifier
-    /// and LED state.
-    pub fn new(console: Box<dyn Console>, shift_state: u8, ledflagstate: u8) -> Self {
-        Self {
+    /// The rest of `SDL_EVDEV_kbd_init` on `console`, given the console's
+    /// modifier and LED state: the accent table, then, if the keyboard
+    /// mode can be read (a virtual console), the keymap read in Unicode
+    /// and the console muted. `None` when it cannot be read: SDL keeps
+    /// its built-in US tables.
+    pub fn new(mut console: Box<dyn Console>, shift_state: u8, ledflagstate: u8) -> Option<Self> {
+        let accents = console.accents().unwrap_or_default();
+        let mut mute = KbdMute::new(Tty::Controlling, None);
+        if !mute.save(console.as_mut()) {
+            return None;
+        }
+        let mut kbd = Self {
             console,
+            mute,
             key_maps: Vec::new(),
-            accents: None,
+            accents,
             shift_down: [0; NR_SHIFT],
             dead_key_next: false,
             npadch: None,
@@ -132,42 +147,60 @@ impl KbdState {
             shift_state,
             text: [0; InputText::CAPACITY],
             text_len: 0,
+        };
+        // Set the keyboard in UNICODE mode and load the keymaps
+        let _ = kbd.console.set(kd::K_UNICODE);
+        kbd.load_keymaps();
+        let Self { console, mute, .. } = &mut kbd;
+        if crate::app::mister::fb_pages::console_managed() {
+            // (the screen owner mutes the VT it holds)
+            mute.restore(console.as_mut());
+        } else {
+            // Mute the keyboard so keystrokes only generate evdev events
+            // and do not leak through to the console
+            mute.mute(console.as_mut());
         }
+        Some(kbd)
     }
 
     /// `SDL_EVDEV_kbd_init` on the console: opens `tty` and reads its
-    /// modifier and LED state; `None` when it is not a virtual console
-    /// (`KDGKBMODE` fails), where SDL keeps its built-in US tables.
+    /// modifier and LED state, then [`Self::new`]; `None` when it is not
+    /// a virtual console (`KDGKBMODE` fails), where SDL keeps its
+    /// built-in US tables.
     pub fn open(tty: &Path) -> Option<Self> {
         let console = TtyConsole::open(tty)?;
         let fd = &console.fd;
         // TIOCL_GETSHIFTSTATE: the kernel's modifier state
         let shift_state = kd::get_shift_state(fd).unwrap_or(0);
         let ledflagstate = kd::get_kb_led(fd).unwrap_or(0);
-        kd::get_kb_mode(fd).ok()?;
+        let kbd = Self::new(Box::new(console), shift_state, ledflagstate)?;
         log::info!("Typed text follows the console keymap of {}", tty.display());
-        Some(Self::new(Box::new(console), shift_state, ledflagstate))
+        Some(kbd)
     }
 
-    /// `key_maps[table]`, read the first time it is needed.
-    fn key_map(&mut self, table: u8) -> Option<&[u16; NR_KEYS]> {
-        let i = match self.key_maps.iter().position(|(t, _)| *t == table) {
-            Some(i) => i,
-            None => {
-                let map = self.load_key_map(table);
-                self.key_maps.push((table, map));
-                self.key_maps.len() - 1
+    /// `key_maps[table]`.
+    fn key_map(&self, table: u8) -> Option<&[u16; NR_KEYS]> {
+        self.key_maps
+            .iter()
+            .find(|(t, _)| *t == table)
+            .map(|(_, m)| &**m)
+    }
+
+    /// `SDL_EVDEV_kbd_load_keymaps`: every table that exists (of
+    /// `MAX_NR_KEYMAPS`, 256).
+    fn load_keymaps(&mut self) {
+        for table in 0..=u8::MAX {
+            match self.console.entry(table, 0) {
+                None | Some(K_NOSUCHMAP) => continue,
+                Some(_) => {}
             }
-        };
-        self.key_maps[i].1.as_deref()
+            if let Some(map) = self.read_key_map(table) {
+                self.key_maps.push((table, map));
+            }
+        }
     }
 
-    /// `SDL_EVDEV_kbd_load_keymaps` for one table.
-    fn load_key_map(&mut self, table: u8) -> KeyMap {
-        match self.console.entry(table, 0) {
-            None | Some(K_NOSUCHMAP) => return None,
-            Some(_) => {}
-        }
+    fn read_key_map(&mut self, table: u8) -> Option<Box<[u16; NR_KEYS]>> {
         let mut map = Box::new([0u16; NR_KEYS]);
         for (j, entry) in map.iter_mut().enumerate() {
             *entry = self.console.entry(table, j as u8)? ^ 0xf000;
@@ -206,11 +239,8 @@ impl KbdState {
         let d = self.diacr;
         self.diacr = 0;
 
-        let console = &mut self.console;
-        let accents = self
+        if let Some(a) = self
             .accents
-            .get_or_insert_with(|| console.accents().unwrap_or_default());
-        if let Some(a) = accents
             .iter()
             .find(|a| u32::from(a[0]) == d && u32::from(a[1]) == ch)
         {
@@ -230,6 +260,21 @@ impl KbdState {
         self.ledflagstate & flag != 0
     }
 
+    fn set_vc_kbd_led(&mut self, flag: u8) {
+        self.ledflagstate |= flag;
+        self.console.set_leds(self.ledflagstate);
+    }
+
+    fn clr_vc_kbd_led(&mut self, flag: u8) {
+        self.ledflagstate &= !flag;
+        self.console.set_leds(self.ledflagstate);
+    }
+
+    fn chg_vc_kbd_led(&mut self, flag: u8) {
+        self.ledflagstate ^= flag;
+        self.console.set_leds(self.ledflagstate);
+    }
+
     // Special function handlers ---------------------------------------------
 
     fn fn_enter(&mut self) {
@@ -243,19 +288,19 @@ impl KbdState {
         if self.rep {
             return;
         }
-        self.ledflagstate ^= K_CAPSLOCK;
+        self.chg_vc_kbd_led(K_CAPSLOCK);
     }
 
     fn fn_caps_on(&mut self) {
         if self.rep {
             return;
         }
-        self.ledflagstate |= K_CAPSLOCK;
+        self.set_vc_kbd_led(K_CAPSLOCK);
     }
 
     fn fn_num(&mut self) {
         if !self.rep {
-            self.ledflagstate ^= K_NUMLOCK;
+            self.chg_vc_kbd_led(K_NUMLOCK);
         }
     }
 
@@ -346,7 +391,7 @@ impl KbdState {
         if value == KG_CAPSSHIFT {
             value = KG_SHIFT;
             if !up_flag {
-                self.ledflagstate &= !K_CAPSLOCK;
+                self.clr_vc_kbd_led(K_CAPSLOCK);
             }
         }
         // (SDL indexes past its counters for a value it does not know)
@@ -497,9 +542,17 @@ impl KbdState {
     }
 }
 
+impl Drop for KbdState {
+    /// `SDL_EVDEV_kbd_quit`: "Restore the original keyboard mode".
+    fn drop(&mut self) {
+        let Self { console, mute, .. } = self;
+        mute.restore(console.as_mut());
+    }
+}
+
 // The console -----------------------------------------------------------------
 
-/// The console (`/dev/tty`), read-only.
+/// The console (`/dev/tty`).
 struct TtyConsole {
     fd: OwnedFd,
 }
@@ -514,6 +567,16 @@ impl TtyConsole {
     }
 }
 
+impl KbdIo for TtyConsole {
+    fn get(&mut self) -> io::Result<libc::c_int> {
+        kd::get_kb_mode(&self.fd)
+    }
+
+    fn set(&mut self, mode: libc::c_int) -> io::Result<()> {
+        kd::set_kb_mode(&self.fd, mode)
+    }
+}
+
 impl Console for TtyConsole {
     fn entry(&mut self, table: u8, index: u8) -> Option<u16> {
         kd::get_kb_entry(&self.fd, table, index).ok()
@@ -521,6 +584,10 @@ impl Console for TtyConsole {
 
     fn accents(&mut self) -> Option<Vec<[u8; 3]>> {
         kd::get_kb_diacr(&self.fd).ok()
+    }
+
+    fn set_leds(&mut self, leds: u8) {
+        let _ = kd::set_led(&self.fd, leds);
     }
 }
 

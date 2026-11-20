@@ -10,6 +10,7 @@
 //! `es_input.cfg` files written by EmulationStation keep working whichever
 //! backend produced the events.
 
+pub mod console_kbd;
 #[cfg(feature = "desktop")]
 pub mod desktop_window;
 pub mod evdev;
