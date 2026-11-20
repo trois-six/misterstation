@@ -769,6 +769,28 @@ fn launch_platform_recreates_the_display() {
     assert_eq!(dropped.get(), 2);
 }
 
+/// With a screen owner, the display backend leaves the console to it
+/// (MiSTer's two pages); without one, it takes it as before.
+#[test]
+fn a_screen_owner_manages_the_console() {
+    crate::app::mister::fb_pages::set_test_console_managed(Some(false));
+    let _ = fake_platform(
+        None,
+        Rc::default(),
+        Rc::default(),
+        Rc::new(Cell::new(false)),
+    );
+    assert!(!crate::app::mister::fb_pages::console_managed());
+    let _ = fake_platform(
+        Some(Rc::default()),
+        Rc::default(),
+        Rc::default(),
+        Rc::new(Cell::new(false)),
+    );
+    assert!(crate::app::mister::fb_pages::console_managed());
+    crate::app::mister::fb_pages::set_test_console_managed(None);
+}
+
 #[test]
 fn launch_platform_hands_the_screen_to_cores_on_mister() {
     let dropped = Rc::new(Cell::new(0));

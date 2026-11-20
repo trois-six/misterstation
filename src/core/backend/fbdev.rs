@@ -551,6 +551,28 @@ impl VsyncWaits {
 }
 
 // ---------------------------------------------------------------------------
+// The console under a screen owner (MiSTer's `FbOwner`)
+
+/// Whether the display takes a console guard of its own (`KD_GRAPHICS`,
+/// cursor hidden): always without a screen owner; with one, only while the
+/// owner holds no console (its first acquisition failed), so that fbcon
+/// does not draw over the UI.
+pub(crate) fn takes_console() -> bool {
+    use crate::app::mister::fb_pages;
+    !fb_pages::console_managed() || !fb_pages::console_held()
+}
+
+/// Whether that guard gives the console back when the display closes: not
+/// while the screen owner holds it. The owner may have doubled the
+/// driver's mode meanwhile: `KD_TEXT` then makes fbcon draw past the
+/// driver's mapping (a kernel oops); the owner gives the console back
+/// itself, in the safe order.
+pub(crate) fn gives_console_back() -> bool {
+    use crate::app::mister::fb_pages;
+    !(fb_pages::console_managed() && fb_pages::console_held())
+}
+
+// ---------------------------------------------------------------------------
 // Two UI pages (MiSTer's menu core, P1080-1)
 
 /// Blanks a frame waits at most for the core to leave the page it is about
@@ -714,7 +736,7 @@ mod device {
         Blitter, CoreState, FlipCore, ModeTimings, NextPage, PageFlip, PixelFormat, Placement,
         Platform, VideoConfig, VsyncWait, VsyncWaits, geometry_for, refresh_rate,
     };
-    use crate::app::mister::compositor;
+    use crate::app::mister::{compositor, fb_pages};
     use crate::core::backend::evdev::{EvdevEventSource, EvdevOptions};
     use crate::core::renderer::Rect;
     use crate::core::renderer::software::{SoftwareBackend, Surface};
@@ -760,6 +782,9 @@ mod device {
 
     impl Drop for ConsoleGuard {
         fn drop(&mut self) {
+            if !super::gives_console_back() {
+                return;
+            }
             let _ = kd::set_mode(&self.tty, self.old_mode);
             write_all(&self.tty, b"\x1b[?25h");
         }
@@ -942,7 +967,10 @@ mod device {
         };
         // MiSTer's menu core with two UI pages (P1080-1): the driver's mode
         // has twice the rows Main set, the visible size is one page
-        let page_mode = compositor::page_mode().filter(|&(w, h)| w <= var.xres && h <= var.yres);
+        // (or Main's mode, while the doubled one could not be undone)
+        let page_mode = compositor::page_mode()
+            .or_else(|| fb_pages::kept_mode().map(|m| (m.width, m.height)))
+            .filter(|&(w, h)| w <= var.xres && h <= var.yres);
         let (xres, yres) = page_mode.unwrap_or((var.xres, var.yres));
         let geometry = geometry_for(config, xres as i32, yres as i32);
         let placement = Placement {
@@ -1021,10 +1049,10 @@ mod device {
         // guard of our own would restore, when the display closes, the
         // mode it saw when it opened (`KD_TEXT` after a failed first
         // acquisition), possibly while the owner has two pages on
-        let console = if crate::app::mister::fb_pages::console_managed() {
-            None
-        } else {
+        let console = if super::takes_console() {
             ConsoleGuard::new()
+        } else {
+            None
         };
         // the UI layer on page 0 (where it is), then flipped
         let two_pages = two_pages
@@ -1038,7 +1066,7 @@ mod device {
         if page_mode.is_some() && !two_pages {
             log::warn!("{path}: one UI page, drawn while it is on screen");
             // Main's mode back before page 0 is drawn (nothing uses page 1)
-            crate::app::mister::fb_pages::decline_pages();
+            fb_pages::decline_pages();
         }
         // Black outside the screen area (offsets, smaller screen).
         blitter.clear(visible(&mut map, origin, page_size));

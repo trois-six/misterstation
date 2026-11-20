@@ -147,6 +147,9 @@ pub fn pages_on() -> bool {
 /// The console held in `KD_GRAPHICS` (`super::framebuffer::ConsoleGuard`;
 /// a fake in tests). Dropping it gives the VT back (`KD_TEXT`).
 pub trait Console {
+    /// Whether this VT is the active one: fbcon redraws the *active* VT on
+    /// a mode change, whatever the mode of the one held.
+    fn active(&self) -> bool;
     /// Whether the VT is in `KD_GRAPHICS` now (set again when something,
     /// an event script, switched it to text).
     fn ensure_graphics(&mut self) -> bool;
@@ -166,9 +169,17 @@ impl<C: Console> Default for Hold<C> {
 }
 
 impl<C: Console> Hold<C> {
-    /// Takes the console (in `KD_GRAPHICS`).
+    /// Takes the console (in `KD_GRAPHICS`). A console already held is
+    /// given back only when the driver's mode is safe for `KD_TEXT`;
+    /// otherwise it is kept in graphics mode (forgotten).
     pub fn hold_console(&mut self, console: C) {
-        self.console = Some(console);
+        if let Some(old) = self.console.replace(console)
+            && pages_on()
+        {
+            log::error!("MiSTer: a second console taken while two pages are on");
+            std::mem::forget(old);
+        }
+        set_console_held(true);
     }
 
     /// Whether the console is held.
@@ -189,6 +200,10 @@ impl<C: Console> Hold<C> {
             log::info!("MiSTer: one framebuffer page (the console is not held)");
             return false;
         };
+        if !console.active() {
+            log::warn!("MiSTer: one framebuffer page (another VT is active)");
+            return false;
+        }
         if !console.ensure_graphics() {
             log::warn!("MiSTer: one framebuffer page (the console is not in graphics mode)");
             return false;
@@ -250,6 +265,7 @@ impl<C: Console> Hold<C> {
     pub fn release(&mut self) {
         if self.leave_pages() {
             self.console = None;
+            set_console_held(false);
         } else if self.console.is_some() {
             log::error!("MiSTer: the console stays in graphics mode (framebuffer mode too large)");
         }
@@ -265,7 +281,15 @@ impl<C: Console> Drop for Hold<C> {
         {
             std::mem::forget(c);
         }
+        set_console_held(false);
     }
+}
+
+/// Main's mode while the two-page record is kept although the compositor
+/// has no pages (Main's mode could not be written back): the display lays
+/// out at this size, not at the driver's doubled one.
+pub fn kept_mode() -> Option<FbMode> {
+    with_pages(|p| p.as_ref().map(|r| r.main))
 }
 
 /// The display backend will not use page 1 (its mapping failed, VSync
@@ -343,13 +367,18 @@ thread_local! {
     static TEST_CONSOLE_MANAGED: std::cell::Cell<Option<bool>> = const { std::cell::Cell::new(None) };
 }
 
-/// A screen owner (`FbOwner`) manages the console from now on.
+/// A screen owner manages the console from now on (set where the
+/// display platform gets one, `es_main::PlatformState::new`).
 pub fn set_console_managed() {
+    #[cfg(test)]
+    TEST_CONSOLE_MANAGED.with(|c| c.set(Some(true)));
+    #[cfg(not(test))]
     CONSOLE_MANAGED.store(true, Ordering::Relaxed);
 }
 
 /// Whether a screen owner manages the console: the display backend then
-/// leaves it alone (no `KDSETMODE` of its own).
+/// takes a console guard only while the owner holds none, and that guard
+/// gives the console back only if the owner still holds none.
 pub fn console_managed() -> bool {
     #[cfg(test)]
     if let Some(v) = TEST_CONSOLE_MANAGED.with(std::cell::Cell::get) {
@@ -362,6 +391,29 @@ pub fn console_managed() -> bool {
 #[cfg(test)]
 pub(crate) fn set_test_console_managed(v: Option<bool>) {
     TEST_CONSOLE_MANAGED.with(|c| c.set(v));
+}
+
+#[cfg(not(test))]
+static CONSOLE_HELD: AtomicBool = AtomicBool::new(false);
+
+#[cfg(test)]
+thread_local! {
+    static TEST_CONSOLE_HELD: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+fn set_console_held(v: bool) {
+    #[cfg(test)]
+    TEST_CONSOLE_HELD.with(|c| c.set(v));
+    #[cfg(not(test))]
+    CONSOLE_HELD.store(v, Ordering::Relaxed);
+}
+
+/// Whether the screen owner holds the console (in `KD_GRAPHICS`).
+pub fn console_held() -> bool {
+    #[cfg(test)]
+    return TEST_CONSOLE_HELD.with(std::cell::Cell::get);
+    #[cfg(not(test))]
+    CONSOLE_HELD.load(Ordering::Relaxed)
 }
 
 // ---------------------------------------------------------------------------

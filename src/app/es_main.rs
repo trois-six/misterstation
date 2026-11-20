@@ -786,6 +786,11 @@ impl PlatformState {
         create: PlatformFactory,
         screen: Option<Box<dyn ScreenOwner>>,
     ) -> Self {
+        if screen.is_some() {
+            // the screen owner holds the console; the display backend
+            // leaves it to it (MiSTer's two pages, P1080-1)
+            mister::fb_pages::set_console_managed();
+        }
         Self {
             config,
             create,

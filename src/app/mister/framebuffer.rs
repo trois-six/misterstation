@@ -550,6 +550,8 @@ impl Drop for VirtualKeyboard {
 pub struct ConsoleGuard {
     tty: OwnedFd,
     previous: libc::c_int,
+    /// The VT (`tty<vt>`).
+    vt: u32,
 }
 
 impl ConsoleGuard {
@@ -561,7 +563,7 @@ impl ConsoleGuard {
         let previous = kd::get_mode(&tty).unwrap_or(sys::KD_TEXT);
         kd::set_mode(&tty, sys::KD_GRAPHICS)
             .map_err(|e| MisterError::io(format!("KDSETMODE on {}", path.display()), e))?;
-        Ok(Self { tty, previous })
+        Ok(Self { tty, previous, vt })
     }
 }
 
@@ -577,6 +579,10 @@ impl Drop for ConsoleGuard {
 }
 
 impl Console for ConsoleGuard {
+    fn active(&self) -> bool {
+        active_vt() == Some(self.vt)
+    }
+
     fn ensure_graphics(&mut self) -> bool {
         if kd::get_mode(&self.tty).ok() != Some(sys::KD_GRAPHICS) {
             let _ = kd::set_mode(&self.tty, sys::KD_GRAPHICS);
@@ -601,6 +607,13 @@ fn direct_video() -> bool {
     let roots = super::system::Roots::system();
     let config = super::system::ini::main_config(&roots, &super::system::main_root_dir(&roots));
     direct_video_of(config.map(|c| c.uint("direct_video")))
+}
+
+/// Whether the two pages may come back after a command: nobody wrote the
+/// driver's mode since the pause (`rewritten`: `res_count` moved), and it
+/// is still `main`, the mode the pages were left for.
+fn may_resume(rewritten: bool, mode: Option<FbMode>, main: FbMode) -> bool {
+    !rewritten && mode == Some(main)
 }
 
 /// [`direct_video`] from the INI read (`None`: not read) and its value
@@ -754,12 +767,9 @@ impl FbOwner {
         let core_name = CoreName::new(cfg.corename.clone());
         let menu_core =
             super::menu_core::MenuCore::new(cfg.menu_core.clone(), cfg.corename.clone());
-        // P1080-1: what a killed run left, the crash path of this one, and
-        // the console is ours alone from now on (the display backend
-        // leaves it)
+        // P1080-1: what a killed run left, and the crash path of this one
         fb_pages::recover_pages(&cfg.fb_mode, &cfg.pages_marker);
         fb_pages::install_crash_cleanup();
-        fb_pages::set_console_managed();
         Ok(Self {
             cfg,
             menu_core,
@@ -1077,14 +1087,29 @@ impl FbOwner {
     /// again, while the console is still held in graphics mode (set again
     /// if the command switched it to text). No new acquisition: Main did
     /// not change anything; nothing blocks. One page when that fails.
+    ///
+    /// Only when nobody wrote the driver's mode while the command ran (Main's
+    /// F12 / F9, a core loaded) and it is still Main's mode as saved:
+    /// otherwise one page, and the next poll takes the screen again. The
+    /// held VT must still be the active one ([`Console::ensure_graphics`]).
     pub fn resume_pages(&mut self) {
         if !std::mem::take(&mut self.pages_paused) {
             return;
         }
-        if let Some(main) = self.main_mode
-            && self
-                .hold
-                .enter_pages(self.mode_io(), &self.cfg.pages_marker, main)
+        let Some(main) = self.main_mode else {
+            return;
+        };
+        if !may_resume(
+            fb_pages::mode_rewritten(),
+            FbMode::read(&self.cfg.fb_mode),
+            main,
+        ) {
+            log::info!("MiSTer: the framebuffer mode changed during the command, one page");
+            return;
+        }
+        if self
+            .hold
+            .enter_pages(self.mode_io(), &self.cfg.pages_marker, main)
             && !super::compositor::set_two_pages(true)
         {
             // the compositor went meanwhile: nothing would use page 1
@@ -1162,6 +1187,20 @@ mod tests {
         assert!(!direct_video_of(Some(None)));
         assert!(!direct_video_of(Some(Some(0))));
         assert!(direct_video_of(Some(Some(1))));
+    }
+
+    /// The review's N1 (b): after a command, the two pages come back only
+    /// over Main's mode as it was left, written by nobody since.
+    #[test]
+    fn the_pages_come_back_only_over_the_mode_left() {
+        let main = FbMode::parse("8888 1 1920 1080 7680").unwrap();
+        assert!(may_resume(false, Some(main), main));
+        // res_count moved (Main's F12 / F9, a core)
+        assert!(!may_resume(true, Some(main), main));
+        // another mode (a core's console), or none read
+        let other = FbMode::parse("8888 1 1280 720 5120").unwrap();
+        assert!(!may_resume(false, Some(other), main));
+        assert!(!may_resume(false, None, main));
     }
 
     #[test]

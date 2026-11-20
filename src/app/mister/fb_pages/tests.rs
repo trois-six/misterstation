@@ -55,12 +55,17 @@ impl ModeIo for FakeMode {
 /// to `KD_TEXT`, which must find a mode within the console's mapping.
 struct FakeConsole {
     mode: Arc<FakeMode>,
+    active: bool,
     graphics: bool,
     name: &'static str,
     events: Rc<RefCell<Vec<String>>>,
 }
 
 impl Console for FakeConsole {
+    fn active(&self) -> bool {
+        self.active
+    }
+
     fn ensure_graphics(&mut self) -> bool {
         self.graphics
     }
@@ -105,6 +110,7 @@ impl T {
     fn console(&self, name: &'static str) -> FakeConsole {
         FakeConsole {
             mode: self.io.clone(),
+            active: true,
             graphics: true,
             name,
             events: self.events.clone(),
@@ -153,6 +159,28 @@ fn two_pages_only_while_the_console_is_in_graphics_mode() {
     assert_eq!(t.rows(), 1080);
     assert!(!t.marker.exists());
     assert!(!pages_on());
+    // the review's N1 (a): in graphics mode, but another VT is active (a
+    // command switched VTs): fbcon would redraw that one at 2160 rows
+    let mut behind = t.console("owner");
+    behind.active = false;
+    hold.hold_console(behind);
+    assert!(!hold.enter_pages(t.io(), &t.marker, t.main));
+    assert_eq!(t.rows(), 1080);
+    assert!(!pages_on());
+}
+
+/// The review's N5: a console taken while one is held and two pages are on
+/// does not give the first one back to text.
+#[test]
+fn a_second_console_does_not_give_the_first_back_at_2160_rows() {
+    let t = T::new();
+    let mut hold = Hold::default();
+    hold.hold_console(t.console("first"));
+    assert!(hold.enter_pages(t.io(), &t.marker, t.main));
+    hold.hold_console(t.console("second"));
+    assert!(t.events().is_empty());
+    hold.release();
+    assert_eq!(t.events(), ["second text at 1080"]);
 }
 
 #[test]
@@ -256,28 +284,62 @@ fn a_mode_main_set_since_is_kept() {
     assert!(!t.marker.exists());
 }
 
+/// The display's console guard as fbdev's `create` takes it and its drop
+/// gives it back ([`takes_console`], [`gives_console_back`]).
+///
+/// [`takes_console`]: crate::core::backend::fbdev::takes_console
+/// [`gives_console_back`]: crate::core::backend::fbdev::gives_console_back
+struct DisplayGuard(Option<FakeConsole>);
+
+impl DisplayGuard {
+    fn open(t: &T) -> Self {
+        Self(crate::core::backend::fbdev::takes_console().then(|| t.console("display")))
+    }
+}
+
+impl Drop for DisplayGuard {
+    fn drop(&mut self) {
+        if let Some(c) = self.0.take() {
+            if crate::core::backend::fbdev::gives_console_back() {
+                drop(c);
+            } else {
+                std::mem::forget(c);
+            }
+        }
+    }
+}
+
 /// The review's F1: after a first acquisition that failed, the display
-/// opened with the VT in text mode; the owner then took the screen and
-/// doubled the mode while the display stayed open; the display closes.
-/// A display guard of its own would put back the text mode it saw: at
-/// 2160 rows. With a screen owner, the display takes no guard.
+/// opened with the VT in text mode (and hid fbcon itself, the owner
+/// holding nothing); the owner then took the screen and doubled the mode
+/// while the display stayed open; the display closes. Its guard giving
+/// back the text mode it saw would do it at 2160 rows.
 #[test]
 fn the_display_leaves_the_console_to_the_screen_owner() {
     let t = T::new();
-    set_test_console_managed(Some(true));
+    // as `es_main::PlatformState::new` sets it with a screen owner
+    set_console_managed();
     // 1. the owner's first acquisition failed: nothing held
     let mut hold: Hold<FakeConsole> = Hold::default();
-    // 2. the display opens (fbdev's `create`): a guard only without an
-    // owner managing the console
-    let display = (!console_managed()).then(|| t.console("display"));
+    // 2. the display opens: fbcon hidden by its own guard meanwhile
+    let display = DisplayGuard::open(&t);
+    assert!(display.0.is_some());
     // 3. the owner takes the screen while the display is open
     hold.hold_console(t.console("owner"));
     assert!(hold.enter_pages(t.io(), &t.marker, t.main));
-    // 4. the display closes (recreated after the acquisition)
+    // a display opened now takes no guard
+    let second = DisplayGuard::open(&t);
+    assert!(second.0.is_none());
+    // 4. the displays close (recreated after the acquisition)
     drop(display);
+    drop(second);
     assert!(t.events().is_empty());
     hold.release();
     assert_eq!(t.events(), ["owner text at 1080"]);
+    // without a screen owner, the display's guard gives the console back
+    set_test_console_managed(Some(false));
+    drop(DisplayGuard::open(&t));
+    assert_eq!(t.events().len(), 2);
     set_test_console_managed(None);
 }
 
@@ -300,6 +362,8 @@ fn the_display_declining_page_1_brings_main_s_mode_back() {
 /// previous hook (the logger) runs, and without logging.
 #[test]
 fn a_panic_gives_main_s_mode_back() {
+    // (`core::log`'s test takes the panic hook down: not in between)
+    let _lock = crate::core::test_lock::lock();
     let t = T::new();
     let mut hold = Hold::default();
     hold.hold_console(t.console("owner"));
