@@ -574,7 +574,10 @@ def report_tests(failed, flakes, failures):
 
 def guard_flaky(args):
     need("cargo")
-    out, _ = run(["cargo", "test", "--no-fail-fast"], env=TEST_ENV, check=False)
+    log = os.path.join(WORK, "flaky-tests.log")
+    if os.path.exists(log):
+        os.remove(log)
+    out, _ = run(["cargo", "test", "--no-fail-fast"], env=TEST_ENV, check=False, log=log)
     failed = failed_tests(out)
     if not failed and "test result: FAILED" in out:
         raise Failed("the test build or a doctest failed")
@@ -590,7 +593,12 @@ def guard_coverage(args):
     if subprocess.run(["cargo", "llvm-cov", "--version"], capture_output=True).returncode != 0:
         raise Skip("cargo-llvm-cov not found (cargo install cargo-llvm-cov; rustup component add llvm-tools)")
     env = dict(TEST_ENV)
-    out, _ = run(["cargo", "llvm-cov", "--no-report", "--no-fail-fast"], env=env, check=False)
+    log = os.path.join(WORK, "coverage-tests.log")
+    if os.path.exists(log):
+        os.remove(log)
+    out, _ = run(["cargo", "llvm-cov", "--no-report", "--no-fail-fast"], env=env, check=False, log=log)
+    passed = sum(int(n) for n in re.findall(r"^test result: \w+\. (\d+) passed", out, re.M))
+    print(f"coverage: {passed} tests passed (output in {os.path.relpath(log, ROOT)})")
     failed = failed_tests(out)
     if not failed and "test result: FAILED" in out:
         raise Failed("the test build or a doctest failed")

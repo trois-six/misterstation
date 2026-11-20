@@ -1,0 +1,17 @@
+{
+ "guard": "coverage",
+ "format": 1,
+ "direction": "up",
+ "tolerance": 0.003,
+ "unit": "percent",
+ "taken": {
+  "commit": "1249955c",
+  "at": "2026-11-20T23:27:00Z",
+  "note": "seeded from main (1249955c); to be taken again at the end of the performance wave"
+ },
+ "values": {
+  "functions": 90.42,
+  "lines": 90.19,
+  "regions": 90.56
+ }
+}
